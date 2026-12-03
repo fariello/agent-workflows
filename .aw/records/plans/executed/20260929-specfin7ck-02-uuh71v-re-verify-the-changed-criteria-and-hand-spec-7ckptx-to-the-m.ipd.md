@@ -1,31 +1,17 @@
+---
+id: uuh71v
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/uuh71v.jsonl; use `aw show uuh71v`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Re-verify the changed criteria and hand spec 7ckptx to the maintainer with an evidenced transition recommendation
 
-- Date: 2026-09-29
-- Kind: child
-- Concern: Whether spec `7ckptx` is genuinely satisfied at HEAD, given that two acceptance criteria were amended after the only whole-Set verification ran, and producing the evidence packet the maintainer needs to decide the `approved -> implementing -> implemented` transition.
-- Scope: Re-derive the live criterion list at HEAD, demonstrate the criteria whose text or behavior changed since `4fodkt` verified, perform the `approved -> implementing` transition (an executor transition), and recommend the human `-> implemented` decision with cited evidence. Explicitly NOT setting `implemented`, which requires evidence this plan produces but a judgement it does not own.
-- Scope-Paths: .aw/records/specs/approved/20260901-7ckptx-01-7ckptx-worker-lane-containment.spec.md, .aw/records/walkthroughs
-- Item-Dependencies: executed:e9ekuj
-- Status: executed
-- Readiness: go-pending-approval
-- From-Spec: 7ckptx
-- Work-Kind: chore
-- Priority: medium
-- From-Backlog: eozq91
-- Set: specfin7ck
-- Order: 2
-- Highest E allocated: 06
-- Author: opencode model=its_direct/pt3-claude-opus-5-1m-us
-- Id: uuh71v
+## Concern
 
-## Workflow history
-- 2026-10-08 executed (aw agy run model=Gemini-3.8-Flash-High): aw agy run self-finalize: uuh71v verified (set specfin7ck, attempt 1). [Scope reconciliation - out-of-scope .aw/records/specs/implementing/20260901-7ckptx-01-7ckptx-worker-lane-containment.spec.md: changed by the plan's approved execution (auto-reconciled by aw agy run); in-scope-unmodified .aw/records/specs/approved/20260901-7ckptx-01-7ckptx-worker-lane-containment.spec.md: declared-but-unmodified (auto-acknowledged by aw agy run)]
-- 2026-09-30 approved (aw set): status set to approved
-- 2026-09-30 reviewed (aw set): status set to reviewed
-- 2026-09-29 /plan-review (opencode/its_direct/pt3-claude-opus-5-1m-us): APPROVE WITH REVISIONS APPLIED; PR-401 (MEDIUM), PR-402 (MEDIUM), PR-403 (LOW), all FIXED. Structural lint conformed at `author` and again at `review-finalize`. THIS PLAN'S CENTRAL CORRECTION OF ITS OWN BACKLOG ITEM IS RIGHT, AND I VERIFIED IT MECHANICALLY: `TRANSITION_AUTHORITY["->implemented"]` really is `{'who': 'executor', 'by_human': False, 'human_token': False, 'evidence': True}` while the `by_human`/`human_token` gate sits on `->approved`, so the item's claim that an agent is mechanically barred is false and the plan's policy-floor reading is correct. Also confirmed: `SPEC_TRANSITIONS['approved']` contains `implementing` and NOT `implemented` (F-5, so the two-step is forced); `_SPEC_MAP` maps approved->ready, implementing->active, implemented->done (F-1); the spec's live attention record reads `native_status: approved, attention_class: ready` exactly as claimed; the criterion split is EXACTLY 36 total / 5 withdrawn (A7b, A7b-1, A7b-2, A7b-3, A7c) / 31 live (F-4); the spec defines 43 distinct `R*` ids, vindicating E-01's correction of the item's 42; both amendments appear in the spec history verbatim (2026-09-18 A15/R5.5, 2026-09-25 R5.1a); all 8 `lanectn` plans read `Status: executed`; all four adjacent backlog items carry the exact statuses claimed; `aw specs check` conforms; and the suite is green (`3312 passed, 2 skipped`). THREE FINDINGS ADDED, each from measurement rather than reading. FIRST and most consequential (PR-401/F-8): the spec ITSELF carries `- Blocks-Release: next`, resolving to the `planned` release `f33nrj` (2.0.0), and the plan never mentioned it anywhere; that one fact turns the packet's question from bookkeeping into "does 2.0.0 ship", so E-05 must now confirm it and E-06 must state it prominently. No inheritance obligation is breached (AGENTS.md keys that rule on the BACKLOG item's gate and `eozq91` carries none), which is why OQ-04 records the reasoning instead of adding a field. SECOND (PR-402/F-10): the plan's diff-computed delta of exactly two criteria is CORRECT, but a naive reading of that same diff yields ONE, because A12b's amendment lands on continuation lines while its `- A12b.` label sits on an unchanged line, so `grep '^[+-]- A'` returns A15 alone; E-02 and V-02 now require hunk-level attribution and name the trap explicitly. THIRD (PR-403/F-9): `aw check` reported a live advisory `check.plan-spec-link-missing` against this plan, fixed at review with `aw ipd set ... --from-spec 7ckptx` and verified cleared; Order 01's identical finding was deliberately left to Order 01. No production file was modified by this review.
+Whether spec `7ckptx` is genuinely satisfied at HEAD, given that two acceptance criteria were amended after the only whole-Set verification ran, and producing the evidence packet the maintainer needs to decide the `approved -> implementing -> implemented` transition.
 
-- 2026-09-29 to-review (opencode model=its_direct/pt3-claude-opus-5-1m-us): Authored from backlog `eozq91`. THE ITEM'S DIAGNOSIS IS CORRECT AND ITS PRESCRIPTION IS INCOMPLETE, and this plan is written to the corrected version. What the item gets RIGHT: spec `7ckptx` reads `approved`, `attention_contract._SPEC_MAP` maps `approved` to READY, so `aw attention` reports a spec whose implementing Set is complete as work waiting to START (confirmed at authoring: the spec's attention record reads `"native_status": "approved", "attention_class": "ready"`), and all 8 `lanectn` plans are in `.aw/records/plans/executed/`. What it gets WRONG, and the correction matters because it changes who may act: the item says an agent "may not set a spec `implemented`" and that "the fix is a human act, not code". MEASURED, the first half is false as stated. `attention_contract.TRANSITION_AUTHORITY["->implemented"]` records `"who": "executor"` with `by_human: False` and `evidence: True`, and the human-only gate (`by_human`/`human_token`) is on `->approved`, NOT on `->implemented`; no role check on `AW_EXECUTION_ROLE` exists in `specs.py` or `status_set.py`. So the mechanism permits an executor to set `implemented` with a resolvable citation. AGENTS.md nonetheless withholds it from an agent ("may NOT set `implemented` (needs cited evidence)"), which is a POLICY floor above the mechanical one, and this plan honors the policy: it performs `approved -> implementing`, which IS an executor transition on both the mechanism and the policy, and it STOPS at a recommendation for `-> implemented`. WHY RE-VERIFICATION IS NEEDED AT ALL, which the item does not anticipate: `4fodkt` verified all 31 live criteria on 2026-09-17 at HEAD `e299a9a5`, and the spec was amended TWICE afterwards (2026-09-18, R5.5 and A15; 2026-09-25, R5.1a and A12b). The criteria as they read today were therefore never demonstrated, so adopting `4fodkt`'s verdict wholesale would claim a verification that did not happen against the current text. The live/withdrawn split is unchanged (36 total, 5 withdrawn, 31 live at both HEADs), so the DELTA is small and nameable, which is what makes a targeted re-verification honest rather than a token one.
-- 2026-09-29 draft (opencode model=its_direct/pt3-claude-opus-5-1m-us): created.
+## Scope
+
+Re-derive the live criterion list at HEAD, demonstrate the criteria whose text or behavior changed since `4fodkt` verified, perform the `approved -> implementing` transition (an executor transition), and recommend the human `-> implemented` decision with cited evidence. Explicitly NOT setting `implemented`, which requires evidence this plan produces but a judgement it does not own.
 
 ## Goal
 

@@ -1,29 +1,17 @@
+---
+id: 9epp40
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/9epp40.jsonl; use `aw show 9epp40`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Amend spec 25kzda 1.2 step 8 and 5.1 to scope the hash-chained run ledger to aw run
 
-- Date: 2026-10-14
-- Kind: child
-- Concern: Align spec `25kzda` Section 1.2 step 8 and Section 5.1 with the 2026-10-08 maintainer Option (b) decision (`rdjka2` OQ-01, decision record `utb2qr`) so the spec states that driver runs (`aw oc run` / `aw agy run`) record execution in `state.json` and `events.jsonl` while the append-only, hash-chained run ledger (`ledger.jsonl`) is scoped to the discrete `aw run` / `aw runs` workflow execution path.
-- Scope: Amend `.aw/records/specs/approved/20260826-25kzda-01-25kzda-aw-run-deterministic-run-and-verify.spec.md` Section 1.2 step 8, Section 5.1's admissible completion inputs bullet, and the four Section 5.3 sentences that make the same driver-run ledger claim (the durable-state intro, the snapshot/replay sentence, the 5.3a telemetry "hash-chained ledger is the run's record" clause, and resume algorithm step 1) in place with dated provenance citing `rdjka2` OQ-01 and `utb2qr`; correct the matching user-facing claim in `docs/evidence.md`; record the amendment in `## Workflow history` via `aw specs note`; and verify that all spec-citation and ledger-vs-driver boundary tests pass.
-- Scope-Paths: .aw/records/specs/approved/20260826-25kzda-01-25kzda-aw-run-deterministic-run-and-verify.spec.md, docs/evidence.md
-- Item-Dependencies: none
-- Status: executed
-- Readiness: go-pending-approval
-- Work-Kind: chore
-- Priority: low
-- From-Backlog: 66ls4r
-- Set: runledger
-- Order: 4
-- Highest E allocated: 05
-- Author: AI Agent
-- Id: 9epp40
+## Concern
 
-## Workflow history
-- 2026-10-16 executed (aw agy run model=Gemini-3.8-Flash-High): aw agy run self-finalize: 9epp40 verified (set runledger, attempt 1).
-- 2026-10-16 approved (aw set): status set to approved
-- 2026-10-15 reviewed (aw set): /plan-review (opencode its_direct/pt3-claude-opus-5.5-1m-us): APPROVE WITH REVISIONS APPLIED; PR-001, PR-002, PR-003, PR-004, PR-005, PR-006, PR-007
-- 2026-10-14 to-review (aw set): Ready for review; graduates backlog 66ls4r
+Align spec `25kzda` Section 1.2 step 8 and Section 5.1 with the 2026-10-08 maintainer Option (b) decision (`rdjka2` OQ-01, decision record `utb2qr`) so the spec states that driver runs (`aw oc run` / `aw agy run`) record execution in `state.json` and `events.jsonl` while the append-only, hash-chained run ledger (`ledger.jsonl`) is scoped to the discrete `aw run` / `aw runs` workflow execution path.
 
-- 2026-10-14 draft (AI Agent): created from backlog `66ls4r` (`aw ipd scaffold --from-backlog 66ls4r`).
+## Scope
+
+Amend `.aw/records/specs/approved/20260826-25kzda-01-25kzda-aw-run-deterministic-run-and-verify.spec.md` Section 1.2 step 8, Section 5.1's admissible completion inputs bullet, and the four Section 5.3 sentences that make the same driver-run ledger claim (the durable-state intro, the snapshot/replay sentence, the 5.3a telemetry "hash-chained ledger is the run's record" clause, and resume algorithm step 1) in place with dated provenance citing `rdjka2` OQ-01 and `utb2qr`; correct the matching user-facing claim in `docs/evidence.md`; record the amendment in `## Workflow history` via `aw specs note`; and verify that all spec-citation and ledger-vs-driver boundary tests pass.
 
 ## Goal
 

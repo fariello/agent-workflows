@@ -1,16 +1,13 @@
-- Id: xrpkdb
-- Status: done
-- Set: xrpkdb
-- Work-Kind: followup
-- Priority: high
-- Summary: Proposal from 5chdxb: Land the separate rebase of
-- Short-Description: Proposal from 5chdxb: Land the separate rebase of
-
+---
+id: xrpkdb
+status: done
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/xrpkdb.jsonl; use `aw show xrpkdb`; agents read .aw/AGENT_QUICKSTART.md -->
 > Write and proofread this backlog item per the technical writing standard, `.aw/system/workflows/technical-writing/technical-writing.md` (`.agents/workflows/technical-writing/technical-writing.md` in a legacy-layout install), including requirement 12 (diagrams).
 
-## Workflow history
-- 2026-11-30 done (aw set): Rebased both metastore cutover patches onto main in commit 75e31aee2; ready to resume Batch U05 (5chdxb)
-- 2026-11-30 created (aw backlog): Proposal from 5chdxb: Land the separate rebase of
+## Summary
+
+Proposal from 5chdxb: Land the separate rebase of
 
 ## Agent Proposal from 5chdxb
 

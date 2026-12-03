@@ -1,22 +1,17 @@
+---
+id: u4q8ml
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/u4q8ml.jsonl; use `aw show u4q8ml`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: aw specs owner verbs (Set attnview, Order 2)
 
-- Date: 2026-08-08
-- Kind: child
-- Concern: give the specs tree a machine-legible status + history and the OWNER write verbs that maintain them, so status transitions and `## Workflow history` are made by a validating tool (not hand-edited prose), enforcing the transition/authority table (human token for `approved`, cited evidence for `implemented`) and typed gates.
-- Scope: add `agent_workflows/specs.py` (or equivalent) providing `aw specs set`/`note`/`check`, wired as an `aw specs` namespace. Consumes the Order 01 contracts (status enum, transition/authority table, gate validators, history grammar, output safety). Does NOT build the cross-tree `aw attention` scanner (Order 03) and does NOT migrate the existing specs (Order 04). Requires Order 01 executed.
-- Status: executed
-- Set: attnview
-- Order: 2
-- Highest E allocated: 06
-- Author: opencode (its_direct/pt3-claude-opus-4.8-1m-us)
-- Id: u4q8ml
+## Concern
 
-## Workflow history
+give the specs tree a machine-legible status + history and the OWNER write verbs that maintain them, so status transitions and `## Workflow history` are made by a validating tool (not hand-edited prose), enforcing the transition/authority table (human token for `approved`, cited evidence for `implemented`) and typed gates.
 
-- 2026-08-08 draft (opencode (its_direct/pt3-claude-opus-4.8-1m-us)): created. Child of Set `attnview`, authored from the approved spec Sections 7 (transitions/authority), 8.2 (owner verbs), 8.4 (gates), 8.8 (output safety); requires the Order 01 contracts.
-- 2026-08-08 reviewed /plan-review (opencode its_direct/pt3-claude-opus-4.8-1m-us): APPROVE WITH REVISIONS APPLIED. FIXED L2-01 (HIGH, security: enforce the anti-self-approval floor - `approved` mechanism must not be agent-satisfiable; V-03 asserts a no-TTY `set --status approved` is refused; do not assume flag names, consume the Order 01 frozen mechanism; escalate to Order 01 if its mechanism is hollow), L2-02 (state that `implemented` enforcement is presence + format + resolvability, not semantic verification), L2-03 (V-03 asserts the deferred gate add/remove round-trip + history-preserved resolution), L2-04 (V-03/V-04 assert no git index change after set/note). Status draft -> reviewed.
-- 2026-08-08 approved (human maintainer): "Approved all. Go." Status reviewed -> approved; cleared for execution via ipd-lifecycle.
-- 2026-08-08 executed (opencode its_direct/pt3-claude-opus-4.8-1m-us): built agent_workflows/specs.py (aw specs set/note/check) + wired the aw specs CLI namespace + tests/test_specs_verbs.py (11 tests). Enforces the transition/authority table, the anti-self-approval floor (reviewed->approved refused without an interactive TTY human confirmation; a no-TTY agent cannot self-approve), implemented-needs-resolvable-evidence, typed gates (add/remove across deferred), atomic single-file writes via artifact_core.atomic_write, no git side effects. E-01..E-06 performed; V-01..V-06 pass. Full suite Ran 704 tests OK (skipped=1); leak-clean; no em/en dashes. Product commit 53c35c8.
+## Scope
+
+add `agent_workflows/specs.py` (or equivalent) providing `aw specs set`/`note`/`check`, wired as an `aw specs` namespace. Consumes the Order 01 contracts (status enum, transition/authority table, gate validators, history grammar, output safety). Does NOT build the cross-tree `aw attention` scanner (Order 03) and does NOT migrate the existing specs (Order 04). Requires Order 01 executed.
 
 ## Goal
 

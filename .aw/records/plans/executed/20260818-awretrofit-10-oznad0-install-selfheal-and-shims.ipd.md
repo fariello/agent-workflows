@@ -1,21 +1,17 @@
+---
+id: oznad0
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/oznad0.jsonl; use `aw show oznad0`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Fix aw install: workflow-artifacts README git-add on a gitignored path + regenerate stale host shims
 
-- Date: 2026-08-18
-- Kind: child
-- Concern: Discovered executing Order 09 (2026-08-18): `aw install .` on this repo is BROKEN and leaves stale host shims. (1) `ensure_workflow_artifacts_readme` (engine.py:4082) writes `workflow-artifacts/README.md` and the install `git add`s it, but `workflow-artifacts/` is gitignored -> the whole install FAILS ("The following paths are ignored... Use -f"). (2) 42 host shims (21 `.claude/commands/*` + 21 `.opencode/commands/*`) still say `Read and execute @.agents/workflows/...` - never regenerated after the migration; a fresh `aw install` would fix them but currently can't (it fails at (1)).
-- Scope: (a) Make the installer tolerant when its `git add` target is gitignored - skip/soft-warn instead of failing the whole install (a gitignored `workflow-artifacts/` is a legitimate config, and the migration deliberately gitignores run scratch). (b) Regenerate the 42 stale `.claude`/`.opencode` command shims to `.aw/system/workflows/...`. This UNBLOCKS Order 09 (manifest regen via a now-working `aw install .`). OUT: the managed-sections manifest rekey itself (Order 09).
-- Status: executed
-- Set: awretrofit
-- Order: 10
-- Highest E allocated: 03
-- Author: opencode Opus 4.8 (its_direct/pt3-claude-opus-4.8-1m-us)
-- Id: oznad0
+## Concern
 
-## Workflow history
+Discovered executing Order 09 (2026-08-18): `aw install .` on this repo is BROKEN and leaves stale host shims. (1) `ensure_workflow_artifacts_readme` (engine.py:4082) writes `workflow-artifacts/README.md` and the install `git add`s it, but `workflow-artifacts/` is gitignored -> the whole install FAILS ("The following paths are ignored... Use -f"). (2) 42 host shims (21 `.claude/commands/*` + 21 `.opencode/commands/*`) still say `Read and execute @.agents/workflows/...` - never regenerated after the migration; a fresh `aw install` would fix them but currently can't (it fails at (1)).
 
-- 2026-08-18 authored (opencode Opus 4.8): created after Order 09 hit a broken `aw install .` (git-add of a gitignored path) + found 42 stale host shims. Unblocks Order 09.
-- 2026-08-18 /plan-review (opencode Opus 4.8 its_direct/pt3-claude-opus-4.8-1m-us): APPROVE WITH REVISIONS APPLIED. PR-001: `git_add_optional` (engine.py:1456) already does skip-when-ignored + is used by sibling ensurers; :4110 is the lone raw outlier, so E-01 is a one-line swap. GO - PENDING HUMAN APPROVAL.
-- 2026-08-18 executed (opencode Opus 4.8 its_direct/pt3-claude-opus-4.8-1m-us): human approved. Implemented E-01 (ensure_workflow_artifacts_readme -> git_add_optional, engine.py) + E-02 (regenerated 42 .claude/.opencode shims to @.aw/system/workflows via a now-completing `aw install .`) + E-03 (tests/test_awretrofit_install_selfheal.py + fixed test_plan_review_parity shim assertion) in commit 8ab840d. V-01..V-03 verified (install completes; shims 0 legacy; mutation RED->GREEN; full serial suite 1011 passed / 1 skipped; sanitize+attention clean). During execution the install auto-committed a broad sync (shims + a DUAL-keyed manifest); I soft-reset it, kept ONLY the shims + E-01 fix path-scoped, and reverted the manifest (aw install ACCUMULATES keys, does not prune - recorded as a finding on Order 09). pre-transition lint conforming; moved pending -> executed/. Order 09 unblocked (with the new purge-not-just-install caveat).
+## Scope
+
+(a) Make the installer tolerant when its `git add` target is gitignored - skip/soft-warn instead of failing the whole install (a gitignored `workflow-artifacts/` is a legitimate config, and the migration deliberately gitignores run scratch). (b) Regenerate the 42 stale `.claude`/`.opencode` command shims to `.aw/system/workflows/...`. This UNBLOCKS Order 09 (manifest regen via a now-working `aw install .`). OUT: the managed-sections manifest rekey itself (Order 09).
 
 ## Goal
 
@@ -53,7 +49,7 @@ Add further leaves as `- [ ] E-NEW <action>` and run `aw ipd sync` to assign ids
 
 ## Project conventions discovered (Step 0)
 
-- The `workflow-artifacts/` README template asserts "DO NOT gitignore this folder", but Order 07 (spec 20260817-2124-01) deliberately gitignores run scratch (`.aw/workflow-artifacts/` + repo-root `workflow-artifacts/`). So the installer must TOLERATE a gitignored target, not force it tracked - the design says run scratch is ephemeral/untracked.
+- The `workflow-artifacts/` README template asserts "DO NOT gitignore this folder", but Order 07 (spec 20260817-3nao8m-01) deliberately gitignores run scratch (`.aw/workflow-artifacts/` + repo-root `workflow-artifacts/`). So the installer must TOLERATE a gitignored target, not force it tracked - the design says run scratch is ephemeral/untracked.
 - Command shims are GENERATED from the workflow manifest during install (never hand-maintained); regenerate via the installer.
 - Firm rule: the installer must not `-f` force-add against the user's gitignore.
 - `git_add_optional` (engine.py:1456) is the CANONICAL skip-when-ignored staging helper (it warns once + continues, raising only on non-ignore git failures); the fix is to route the one raw-add outlier (4110) through it, matching the sibling ensurers - not to invent new tolerance logic.

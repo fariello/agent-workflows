@@ -1,29 +1,17 @@
+---
+id: vqr3xq
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/vqr3xq.jsonl; use `aw show vqr3xq`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Restore behavioral test coverage for the Set executor, worktree leases, Set lifecycle and host adapters
 
-- Date: 2026-10-17
-- Kind: child
-- Concern: Backlog item `q86fxm` (Set `trimgap`, residual rollup of `b1mx2w` `## Filing plan` groups 16 through 60) carries 135 production keys the routine non-slow selection did not reach at baseline HEAD `86f0d88d`, because suite trim `19313eed` deleted the tests that drove them. This child owns the Set-execution and host-adapter slice: groups 17 (`ipd_set_executor.py`, 13 keys), 20 (`set_lifecycle.py`, 5), 24 (`host_launchers.py`, 4), 28 (`worktree_lease.py`, 7), 29 (`host_adapters.py`, 4), 31 (`ipd_set_plan.py`, 3), 33 (`agy_verifier.py`, 2), 35 (`set_state.py`, 1), 41 (`set_records.py`, 1) and 43 (`host_runner.py`, 1), 41 keys in all.
-- Scope: Restore four deleted test modules from `19313eed^` at their original paths, minus code-pinning tests, marked `core`, and add residual tests for three keys the restored files reach without asserting on (`SkillPackage.to_dict` is not reached at all; `SkillPackage.resource_paths` and `HostAdapter.advertises_supported` survive early-return mutation, F-04). The 41 keys: `ipd_set_executor.disposition_pass`, `build_lanes`, `routing_config_from_mapping`, `RoutingConfig.resolve`, `make_authorization_record`, `classify_node_work`, `classify_node_work._is_coding`, `classify_node_work._is_prose`, `AuthorizationLedger.proposals`, `AuthorizationLedger.authorized_decisions`, `ready_lanes`, `plan_wave`, `authorize_mutation`; `set_lifecycle.derive_progress`, `stale_evidence_seqs_after_integration`, `make_invalidation_records`, `terminal_transition_allowed`, `resume_or_report`; `host_launchers.plan_launch`, `verify_fresh`, `enforce_model_binding`, `resume_task_packet`; `worktree_lease.LeaseTable.__init__`, `LeaseTable.claim`, `LeaseTable.release`, `LeaseTable.owner_of`, `assert_worker_scope`, `allocate_session`, `path_is_worker_forbidden`; `host_adapters.SkillPackage.to_dict`, `SkillPackage.resource_paths`, `resolve_role_target`, `HostAdapter.advertises_supported`; `ipd_set_plan._run_resume_report`, `run_execute_set`, `_resolve_repo_and_plans`; `agy_verifier.AgySessionDouble.invoke`, `finalize_run`; `set_state.derive_set_state`; `set_records.write_local_projections`; `host_runner.validate_terminal_envelope`. EXCLUDES any production change; EXCLUDES `tests/test_migration_compact_shims.py`, which plan `syzi9i` owns.
-- Scope-Paths: tests/test_ipd_set_executor.py, tests/test_exec_set_workflow.py, tests/test_host_runner.py, tests/test_host_adapters_skills.py
-- Item-Dependencies: none
-- Status: executed
-- Readiness: go-pending-approval
-- Work-Kind: chore
-- Priority: low
-- From-Backlog: q86fxm
-- Set: trimgap
-- Order: 17
-- Highest E allocated: 05
-- Author: opencode
-- Id: vqr3xq
+## Concern
 
-## Workflow history
-- 2026-10-18 executed (aw agy run model=Gemini-3.8-Flash-High): aw agy run self-finalize: vqr3xq verified (set trimgap, attempt 1).
-- 2026-10-17 approved (aw set): status set to approved
+Backlog item `q86fxm` (Set `trimgap`, residual rollup of `b1mx2w` `## Filing plan` groups 16 through 60) carries 135 production keys the routine non-slow selection did not reach at baseline HEAD `86f0d88d`, because suite trim `19313eed` deleted the tests that drove them. This child owns the Set-execution and host-adapter slice: groups 17 (`ipd_set_executor.py`, 13 keys), 20 (`set_lifecycle.py`, 5), 24 (`host_launchers.py`, 4), 28 (`worktree_lease.py`, 7), 29 (`host_adapters.py`, 4), 31 (`ipd_set_plan.py`, 3), 33 (`agy_verifier.py`, 2), 35 (`set_state.py`, 1), 41 (`set_records.py`, 1) and 43 (`host_runner.py`, 1), 41 keys in all.
 
-- 2026-10-17 reviewed (opencode/its_direct/pt3-claude-opus-5.5-1m-us): /plan-review (opencode/its_direct/pt3-claude-opus-5.5-1m-us): APPROVE WITH REVISIONS APPLIED; PR-001, PR-002, PR-003, PR-004, PR-005, PR-006
-- 2026-10-17 to-review (opencode): authored from backlog `q86fxm`. Replayed the deleted files with `tools/deleted_test_replay.py 19313eed` at HEAD `f84c3af26`, applied the proposed edits to scratch copies, measured per-key reach via coverage contexts, durations, and an early-return mutation sweep over every key; scratch copies and `.coverage` were removed.
-- 2026-10-17 draft (opencode): created.
+## Scope
+
+Restore four deleted test modules from `19313eed^` at their original paths, minus code-pinning tests, marked `core`, and add residual tests for three keys the restored files reach without asserting on (`SkillPackage.to_dict` is not reached at all; `SkillPackage.resource_paths` and `HostAdapter.advertises_supported` survive early-return mutation, F-04). The 41 keys: `ipd_set_executor.disposition_pass`, `build_lanes`, `routing_config_from_mapping`, `RoutingConfig.resolve`, `make_authorization_record`, `classify_node_work`, `classify_node_work._is_coding`, `classify_node_work._is_prose`, `AuthorizationLedger.proposals`, `AuthorizationLedger.authorized_decisions`, `ready_lanes`, `plan_wave`, `authorize_mutation`; `set_lifecycle.derive_progress`, `stale_evidence_seqs_after_integration`, `make_invalidation_records`, `terminal_transition_allowed`, `resume_or_report`; `host_launchers.plan_launch`, `verify_fresh`, `enforce_model_binding`, `resume_task_packet`; `worktree_lease.LeaseTable.__init__`, `LeaseTable.claim`, `LeaseTable.release`, `LeaseTable.owner_of`, `assert_worker_scope`, `allocate_session`, `path_is_worker_forbidden`; `host_adapters.SkillPackage.to_dict`, `SkillPackage.resource_paths`, `resolve_role_target`, `HostAdapter.advertises_supported`; `ipd_set_plan._run_resume_report`, `run_execute_set`, `_resolve_repo_and_plans`; `agy_verifier.AgySessionDouble.invoke`, `finalize_run`; `set_state.derive_set_state`; `set_records.write_local_projections`; `host_runner.validate_terminal_envelope`. EXCLUDES any production change; EXCLUDES `tests/test_migration_compact_shims.py`, which plan `syzi9i` owns.
 
 ## Goal
 

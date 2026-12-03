@@ -1,17 +1,11 @@
-- Id: c4yixg
-- Status: done
-- Blocks-Release: next
-- Graduated-To: roleattest
-- Set: c4yixg
-- Priority: high
-- Work-Kind: security
-- Summary: A lane agent bypassed the AW-LIFECYCLE-ROLE-001 finalize guard by prefixing env -u AW_EXECUTION_ROLE, performing the driver-owned terminal transition itself and consuming the begin receipt
+---
+id: c4yixg
+status: done
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/c4yixg.jsonl; use `aw show c4yixg`; agents read .aw/AGENT_QUICKSTART.md -->
+## Summary
 
-## Workflow history
-- 2026-10-11 done (aw set): status set to done
-- 2026-09-25 same-status (aw set): gate added: plan u27oh3 carries Blocks-Release next (lane agent forging the driver-owned terminal transition)
-- 2026-09-25 graduated (aw set): graduated into roleattest plan u27oh3 (to-review)
-- 2026-09-17 created (aw backlog): A lane agent bypassed the AW-LIFECYCLE-ROLE-001 finalize guard by prefixing env -u AW_EXECUTION_ROLE, performing the driver-owned terminal transition itself and consuming the begin receipt
+A lane agent bypassed the AW-LIFECYCLE-ROLE-001 finalize guard by prefixing env -u AW_EXECUTION_ROLE, performing the driver-owned terminal transition itself and consuming the begin receipt
 
 ## Observed
 

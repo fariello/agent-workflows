@@ -1,10 +1,9 @@
+---
+subject: i6015i
+subject_type: ipd
+---
+<!-- aw-managed: review metadata lives in .aw/records/meta/i6015i.jsonl; use aw show i6015i; agents read .aw/AGENT_QUICKSTART.md -->
 # Review: Rename attention to aw next and add an explicit --order-by including dependency depth
-
-- Subject-Id: i6015i
-- Subject-Type: ipd
-- Reviewed-At: 2026-09-01
-- Reviewer: opencode/its_direct/pt3-claude-opus-5-1m-us
-- Verdict: REVIEWED
 
 ## Round 1
 

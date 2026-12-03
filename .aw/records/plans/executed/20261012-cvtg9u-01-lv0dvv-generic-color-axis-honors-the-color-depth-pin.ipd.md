@@ -1,32 +1,17 @@
+---
+id: lv0dvv
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/lv0dvv.jsonl; use `aw show lv0dvv`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Generic color axis honors the color_depth pin
 
-- Date: 2026-10-12
-- Kind: child
-- Concern: Backlog `cvtg9u` (finding F-08 of executed plan `y2ge26`): the user-facing `color_depth` config pin is documented in `config.CONFIG_SCHEMA` as "Pin the terminal color depth (256, 16, or none) instead of detecting it", but only the LIFECYCLE axis (`Term.style_lifecycle_text`, `Term.format_lifecycle_marker`, `render_stream.Palette.lifecycle`) consults the resolved tier. The GENERIC axis (`Term.colorize`, `Term.color256`, and everything built on them: `status_256`, `badge`, `format_path`/`path`, `severity_label`, `format_fix`, `format_next_action`, headers, tables) gates only on the boolean `Term.color`. Measured in this lane at HEAD `3ecef6088` with the pin at `none` on a capable TTY (`TERM=xterm-256color`): `Term.status_256("up to date")` returns `'\x1b[1;38;5;46mup to date\x1b[0m'`, `Term.path("a/b")` returns `'\x1b[38;5;33ma/b\x1b[0m'`, `Term.colorize("x","bold")` returns `'\x1b[1mx\x1b[0m'`, while `Term.lifecycle_depth()` returns `none`; at pin `16`, `Term.status_256` still emits `38;5;46` and `Term.badge("x","error")` emits `38;5;196`. Across real CLI commands with `--color` at pin `none`: `aw ipd lint` emits 85 `1;38;5;46` and 48 `1;38;5;244` sequences, `aw check` emits 110 `1;38;5;39` and 48 `1;38;5;196`.
-- Scope: IN: make `Term.colorize` and `Term.color256` in `agent_workflows/term.py` consult the ONE existing resolver (`Term.lifecycle_depth`, which delegates to `term.resolve_color_depth`), so the `none` tier emits no escape on the generic axis and the `16` tier emits no `38;5;` sequence; add one behavioral test file. The 256 tier is byte-identical to today. Because the generic axis now reads the SAME resolver, an UNPINNED terminal that detection classifies as 16-color (`TERM` containing `vt100`, `linux`, `-color`, `ansi`, ... per `term._TERM_16_MARKERS`) also moves from `38;5;N` to 16-color SGR on the generic axis; that is the D42 ladder applied consistently and is in scope (review PR-005). OUT: modules that emit hard-coded SGR literals without going through `Term` (`pwatch.py`, `runners_monitor.py`, `render_stream.py` header/statusline literals, `render_stream.Palette.__call__`), filed as backlog `y11p5u`; the lifecycle axis (already correct, guarded by `tests/test_term.py`); any change to `should_color` or `resolve_color_depth` precedence; a per-role authored 16-color generic palette (see OQ-02).
-- Scope-Paths: agent_workflows/term.py, tests/test_generic_color_depth.py, CHANGELOG.md
-- Item-Dependencies: none
-- Status: executed
-- Readiness: go-pending-approval
-- Work-Kind: bug
-- Blocks-Release: next
-- Priority: medium
-- From-Backlog: cvtg9u
-- Set: cvtg9u
-- Order: 1
-- Highest E allocated: 05
-- Author: opencode its_direct/pt3-claude-opus-5.5-1m-us
-- Id: lv0dvv
+## Concern
 
-## Workflow history
-- 2026-10-13 executed (aw agy run model=Gemini-3.8-Flash-High): aw agy run self-finalize: lv0dvv verified (set cvtg9u, attempt 1).
-- 2026-10-12 approved (aw set): status set to approved
-- 2026-10-12 /plan-review (opencode its_direct/pt3-claude-opus-5.5-1m-us): APPROVE WITH REVISIONS APPLIED; PR-001..PR-006 fixed (OQ-01 transcribed as resolved per maintainer commit b76d48d38; exact 16-color mapping with chroma guard; end-to-end red cells moved off lifecycle-only find backlog; collectable negative control; unpinned 16-detection declared and tested; execution contract completed)
-- 2026-10-12 reviewed (aw set): plan-review revisions applied (PR-001..PR-006)
-- 2026-10-12 same-status (aw set): Maintainer ruling 2026-10-12: pin none must disable all color (reading B); OQ-01 still to be marked resolved + plan approved by maintainer
+Backlog `cvtg9u` (finding F-08 of executed plan `y2ge26`): the user-facing `color_depth` config pin is documented in `config.CONFIG_SCHEMA` as "Pin the terminal color depth (256, 16, or none) instead of detecting it", but only the LIFECYCLE axis (`Term.style_lifecycle_text`, `Term.format_lifecycle_marker`, `render_stream.Palette.lifecycle`) consults the resolved tier. The GENERIC axis (`Term.colorize`, `Term.color256`, and everything built on them: `status_256`, `badge`, `format_path`/`path`, `severity_label`, `format_fix`, `format_next_action`, headers, tables) gates only on the boolean `Term.color`. Measured in this lane at HEAD `3ecef6088` with the pin at `none` on a capable TTY (`TERM=xterm-256color`): `Term.status_256("up to date")` returns `'\x1b[1;38;5;46mup to date\x1b[0m'`, `Term.path("a/b")` returns `'\x1b[38;5;33ma/b\x1b[0m'`, `Term.colorize("x","bold")` returns `'\x1b[1mx\x1b[0m'`, while `Term.lifecycle_depth()` returns `none`; at pin `16`, `Term.status_256` still emits `38;5;46` and `Term.badge("x","error")` emits `38;5;196`. Across real CLI commands with `--color` at pin `none`: `aw ipd lint` emits 85 `1;38;5;46` and 48 `1;38;5;244` sequences, `aw check` emits 110 `1;38;5;39` and 48 `1;38;5;196`.
 
-- 2026-10-12 draft (opencode): created.
-- 2026-10-12 to-review (opencode its_direct/pt3-claude-opus-5.5-1m-us): authored from backlog `cvtg9u`. Reproduced F-08 in the lane, measured a prototype of the fix against the full bare suite at two `TERM` values (zero new failures) and across seven CLI commands at pins `none` and `16` (zero escapes at `none`, zero `38;5;` at `16`), measured that an unmemoized resolver call costs no end-to-end time, filed the out-of-`Term` raw-literal residue as backlog `y11p5u`, and left the scope ruling the item reserves for the maintainer as OQ-01 (owner maintainer, gated by E-01).
+## Scope
+
+IN: make `Term.colorize` and `Term.color256` in `agent_workflows/term.py` consult the ONE existing resolver (`Term.lifecycle_depth`, which delegates to `term.resolve_color_depth`), so the `none` tier emits no escape on the generic axis and the `16` tier emits no `38;5;` sequence; add one behavioral test file. The 256 tier is byte-identical to today. Because the generic axis now reads the SAME resolver, an UNPINNED terminal that detection classifies as 16-color (`TERM` containing `vt100`, `linux`, `-color`, `ansi`, ... per `term._TERM_16_MARKERS`) also moves from `38;5;N` to 16-color SGR on the generic axis; that is the D42 ladder applied consistently and is in scope (review PR-005). OUT: modules that emit hard-coded SGR literals without going through `Term` (`pwatch.py`, `runners_monitor.py`, `render_stream.py` header/statusline literals, `render_stream.Palette.__call__`), filed as backlog `y11p5u`; the lifecycle axis (already correct, guarded by `tests/test_term.py`); any change to `should_color` or `resolve_color_depth` precedence; a per-role authored 16-color generic palette (see OQ-02).
 
 ## Goal
 

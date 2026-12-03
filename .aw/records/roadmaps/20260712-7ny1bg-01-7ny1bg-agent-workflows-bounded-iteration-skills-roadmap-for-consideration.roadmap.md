@@ -1,3 +1,7 @@
+---
+id: 7ny1bg
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/7ny1bg.jsonl; use `aw show 7ny1bg`; agents read .aw/AGENT_QUICKSTART.md -->
 # Roadmap for Consideration: Bounded Iteration and Agent-Agnostic Skill Modifiers for `agent-workflows`
 
 - **Created:** 2026-07-12 14:26 America/New_York

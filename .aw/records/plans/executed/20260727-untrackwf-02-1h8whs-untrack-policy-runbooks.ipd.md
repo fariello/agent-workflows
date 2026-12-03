@@ -1,22 +1,17 @@
+---
+id: 1h8whs
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/1h8whs.jsonl; use `aw show 1h8whs`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: flip the workflow-artifacts/ policy in the workflow runbooks + setup-repo
 
-- Date: 2026-07-27
-- Concern: honest guidance - every runbook that emits `workflow-artifacts/` must stop calling it a committed deliverable and stop telling agents to track/force-add it; run records are local-only
-- Scope: the workflow runbooks that assert the old policy (release-review 00-run-protocol/README/MANIFEST/01-current-state, assess, advise, verify) + `setup-repo` (write the gitignore rule). Prose workflow edits + setup-repo prose; DECISIONS/CHANGELOG.
-- Status: executed
-- Set: untrackwf (untrack workflow artifacts)
-- Order: 2
-- Author: opencode (its_direct/pt3-claude-opus-4.8-1m-us)
-- Id: 1h8whs
+## Concern
 
-## Workflow history
+honest guidance - every runbook that emits `workflow-artifacts/` must stop calling it a committed deliverable and stop telling agents to track/force-add it; run records are local-only
 
-- 2026-07-27 created (opencode its_direct/pt3-claude-opus-4.8-1m-us): child 02 of the `untrack-workflow-artifacts` Set (see the `-00-` orchestrator). Depends on child 01 (the new default + DECISIONS rationale). Flips the workflow prose that child 01's code flip must be consistent with.
+## Scope
 
-- 2026-07-27 /plan-review (opencode its_direct/pt3-claude-opus-4.8-1m-us): APPROVE WITH REVISIONS APPLIED; PR-001. Verified the cited runbook anchors assert the old policy and that assess states it in MULTIPLE places (:138 AND :184); fixed R2/Step 2 to flip ALL assess mentions (not just :182-184). <=5 steps; both checklists present. Readiness: GO - PENDING HUMAN APPROVAL.
-
-- 2026-07-27 executed (Antigravity): Flipped all workflow runbooks (`release-review`, `assess`, `advise`, `verify`, `benchmark`) and `setup-repo` to specify `workflow-artifacts/` is local-only, gitignored, and never force-added. Added DECISION D118 and CHANGELOG entry.
-
+the workflow runbooks that assert the old policy (release-review 00-run-protocol/README/MANIFEST/01-current-state, assess, advise, verify) + `setup-repo` (write the gitignore rule). Prose workflow edits + setup-repo prose; DECISIONS/CHANGELOG.
 
 ## Goal
 

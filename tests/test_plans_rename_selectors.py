@@ -28,54 +28,62 @@ def repo_with_plans(tmp_path: Path) -> tuple[Path, dict[str, Path]]:
         ["git", "config", "user.email", "test@example.com"], cwd=tmp_path, check=True
     )
 
-    plans_dir = tmp_path / ".aw" / "records" / "plans" / "pending"
-    plans_dir.mkdir(parents=True, exist_ok=True)
+    builder = RecordBuilder(tmp_path)
 
     # Clustered plan fixture
-    p_clustered = plans_dir / "20260929-mytest-01-ab12cd-my-plan.ipd.md"
-    p_clustered.write_text(
-        RecordBuilder().plan(
-            title="My Plan",
-            when="2026-09-29",
-            plan_role="child",
-            id6="ab12cd",
-            set="mytest",
-            order=1,
-            raw_fields={"Status": "pending"},
-            text_only=True,
-        ),
-        encoding="utf-8",
+    p_clustered = builder.materialize(
+        "ipd",
+        id6="ab12cd",
+        fields={
+            "status": "draft",
+            "plan_role": "child",
+            "title": "My Plan",
+            "author": "tester",
+            "set": "mytest",
+            "order": 1,
+            "priority": "medium",
+            "work_kind": "chore",
+            "created_day": "2026-09-29",
+        },
+        body="# IPD: My Plan\n\n## Goal\n\nTest goal.\n",
+        destination="plans/pending/20260929-mytest-01-ab12cd-my-plan.ipd.md",
     )
 
     # Legacy plan fixture
-    p_legacy = plans_dir / "20260808-0004-06-migrate-existing-plans.ipd.md"
-    p_legacy.write_text(
-        RecordBuilder().plan(
-            title="Migrate Existing Plans",
-            when="2026-08-08",
-            plan_role="child",
-            id6="7qx7ys",
-            set="plans-adopter (plans adopter)",
-            order=6,
-            raw_fields={"Status": "pending"},
-            text_only=True,
-        ),
-        encoding="utf-8",
+    p_legacy = builder.materialize(
+        "ipd",
+        id6="7qx7ys",
+        fields={
+            "status": "draft",
+            "plan_role": "child",
+            "title": "Migrate Existing Plans",
+            "author": "tester",
+            "set": "plans-adopter",
+            "order": 6,
+            "priority": "medium",
+            "work_kind": "chore",
+            "created_day": "2026-08-08",
+        },
+        body="# IPD: Migrate Existing Plans\n\n## Goal\n\nTest goal.\n",
+        destination="plans/pending/20260808-plans-adopter-06-7qx7ys-migrate-existing-plans.ipd.md",
     )
 
     # Standalone (set-less) plan fixture for E-02
-    p_standalone = plans_dir / "20260929-st99zz-01-st99zz-standalone-plan.ipd.md"
-    p_standalone.write_text(
-        RecordBuilder().plan(
-            title="Standalone Plan",
-            when="2026-09-29",
-            plan_role="child",
-            id6="st99zz",
-            order=1,
-            raw_fields={"Status": "pending", "Set": None},
-            text_only=True,
-        ),
-        encoding="utf-8",
+    p_standalone = builder.materialize(
+        "ipd",
+        id6="st99zz",
+        fields={
+            "status": "draft",
+            "plan_role": "child",
+            "title": "Standalone Plan",
+            "author": "tester",
+            "order": 1,
+            "priority": "medium",
+            "work_kind": "chore",
+            "created_day": "2026-09-29",
+        },
+        body="# IPD: Standalone Plan\n\n## Goal\n\nTest goal.\n",
+        destination="plans/pending/20260929-st99zz-01-st99zz-standalone-plan.ipd.md",
     )
 
     subprocess.run(["git", "add", "."], cwd=tmp_path, check=True)
@@ -352,33 +360,26 @@ def test_guard_setid_expansion_ordering(repo_with_plans: tuple[Path, dict[str, P
     """
     repo, _ = repo_with_plans
     plans_dir = repo / ".aw" / "records" / "plans" / "pending"
-    p1 = plans_dir / "20260929-expdemo-02-aa1111-plan-a.ipd.md"
-    p1.write_text(
-        RecordBuilder().plan(
-            title="Plan A",
-            when="2026-09-29",
-            plan_role="child",
-            id6="aa1111",
-            set="expdemo",
-            order=2,
-            raw_fields={"Status": "pending"},
-            text_only=True,
-        ),
-        encoding="utf-8",
+    builder = RecordBuilder(repo)
+    builder.plan(
+        title="Plan A",
+        when="2026-09-29",
+        plan_role="child",
+        id6="aa1111",
+        set="expdemo",
+        order=2,
+        slug="plan-a",
+        status="draft",
     )
-    p2 = plans_dir / "20260929-expdemo-01-bb2222-plan-b.ipd.md"
-    p2.write_text(
-        RecordBuilder().plan(
-            title="Plan B",
-            when="2026-09-29",
-            plan_role="child",
-            id6="bb2222",
-            set="expdemo",
-            order=1,
-            raw_fields={"Status": "pending"},
-            text_only=True,
-        ),
-        encoding="utf-8",
+    builder.plan(
+        title="Plan B",
+        when="2026-09-29",
+        plan_role="child",
+        id6="bb2222",
+        set="expdemo",
+        order=1,
+        slug="plan-b",
+        status="draft",
     )
     subprocess.run(["git", "add", "."], cwd=repo, check=True)
     subprocess.run(["git", "commit", "-m", "add expdemo plans"], cwd=repo, check=True)
@@ -417,18 +418,16 @@ def test_guard_foreign_type_path_refusal_eby93o(
 ):
     """(e) Order 01 / eby93o containment: a foreign-type path handed to `aw rename plans` refuses."""
     repo, _ = repo_with_plans
-    specs_dir = repo / ".aw" / "records" / "specs" / "pending"
-    specs_dir.mkdir(parents=True, exist_ok=True)
-    spec_path = specs_dir / "20260929-demospec-01-sp1111-demo-spec.spec.md"
-    spec_content = RecordBuilder().spec(
+    spec_path = RecordBuilder(repo).spec(
         title="Demo Spec",
         when="2026-09-29",
         status="draft",
         id6="sp1111",
         set="demospec",
-        text_only=True,
+        slug="demo-spec",
     )
-    spec_path.write_text(spec_content, encoding="utf-8")
+    assert isinstance(spec_path, Path)
+    spec_content = spec_path.read_text(encoding="utf-8")
     subprocess.run(["git", "add", "."], cwd=repo, check=True)
     subprocess.run(["git", "commit", "-m", "add spec"], cwd=repo, check=True)
 
@@ -459,30 +458,31 @@ def test_guard_multi_match_refusal_and_force_f15(
     """
     repo, _ = repo_with_plans
     plans_dir = repo / ".aw" / "records" / "plans" / "pending"
-    p1 = plans_dir / "20260929-multiset-01-m11111-first.ipd.md"
-    p1_content = RecordBuilder().plan(
+    builder = RecordBuilder(repo)
+    p1 = builder.plan(
         title="First",
         when="2026-09-29",
         plan_role="child",
         id6="m11111",
         set="multiset",
         order=1,
-        raw_fields={"Status": "pending"},
-        text_only=True,
+        slug="first",
+        status="draft",
     )
-    p1.write_text(p1_content, encoding="utf-8")
-    p2 = plans_dir / "20260929-multiset-02-m22222-second.ipd.md"
-    p2_content = RecordBuilder().plan(
+    assert isinstance(p1, Path)
+    p1_content = p1.read_text(encoding="utf-8")
+    p2 = builder.plan(
         title="Second",
         when="2026-09-29",
         plan_role="child",
         id6="m22222",
         set="multiset",
         order=2,
-        raw_fields={"Status": "pending"},
-        text_only=True,
+        slug="second",
+        status="draft",
     )
-    p2.write_text(p2_content, encoding="utf-8")
+    assert isinstance(p2, Path)
+    p2_content = p2.read_text(encoding="utf-8")
     subprocess.run(["git", "add", "."], cwd=repo, check=True)
     subprocess.run(["git", "commit", "-m", "add multiset plans"], cwd=repo, check=True)
 

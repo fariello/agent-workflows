@@ -1,31 +1,17 @@
+---
+id: 7hvkk0
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/7hvkk0.jsonl; use `aw show 7hvkk0`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Repair the two red home-backend tests in test_records_root_accessor
 
-- Date: 2026-10-16
-- Kind: child
-- Concern: `python3 -m pytest -o addopts="" -q tests/test_records_root_accessor.py` reports `2 failed, 16 passed` at HEAD `f0ac1c64c`. `test_home_records_runner_discovery` reads its plan fixture from the LIVE corpus path `.aw/records/plans/pending/20261015-cleantgt-01-kfnfji-...ipd.md`, which no longer exists because kfnfji moved to `executed/`. `test_home_records_reproduction_prompts_index` expects `aw index prompts` to create the home-backed prompts directory, but plan fbdxmh (commit `8bad89081`) deliberately made every index write REFUSE (exit 2, `cannot-run`) when the resolved records directory is absent, and the `home_records_env` fixture never materializes that directory the way `aw install` does. Both are test defects: production behavior is correct in both cases (measured, see Findings).
-- Scope: IN: make `test_home_records_reproduction_prompts_index` materialize the home-backed `records/prompts` directory (as `aw install` does) before asserting the write lands under `AW_HOME`, and add a sibling test pinning the fbdxmh refusal for the absent-directory case on a home-backed project (exit 2, nothing created in the target or under `AW_HOME`, no traceback). The OTHER half of backlog 5mnbaz, decoupling `test_home_records_runner_discovery` from the live `.aw/records/` corpus, is OWNED by the already-approved plan `4v8s0m` (Set g9kupi, backlog g9kupi, same defect, same test), and is NOT duplicated here (review PR-001). The two plans are independent and may execute in either order; this plan's module-level bar tolerates exactly the known runner-discovery failure while `4v8s0m` is unexecuted (E-01, E-05). OUT: any change to `agent_workflows/` (production behavior is correct); `test_home_records_runner_discovery` (owned by `4v8s0m`); the `home_records_env` fixture shape used by the other tests in the module; ki6t17's walkers.
-- Scope-Paths: tests/test_records_root_accessor.py
-- Item-Dependencies: executed:kfnfji, executed:fbdxmh
-- Status: executed
-- Readiness: go-pending-approval
-- Work-Kind: bug
-- Priority: medium
-- From-Backlog: 5mnbaz
-- Blocks-Release: next
-- Set: cleantgt
-- Order: 9
-- Highest E allocated: 05
-- Author: opencode its_direct/pt3-claude-opus-5.5-1m-us
-- Id: 7hvkk0
+## Concern
 
-## Workflow history
-- 2026-10-17 executed (aw oc run model=uri/its_direct/pt3-claude-opus-5.5-1m-us variant=high profile=opus): aw oc run self-finalize: 7hvkk0 verified (set cleantgt, attempt 1).
-- 2026-10-16 approved (aw set): status set to approved
-- 2026-10-16 reviewed (aw set): plan-review: revisions applied (PR-001..PR-005)
+`python3 -m pytest -o addopts="" -q tests/test_records_root_accessor.py` reports `2 failed, 16 passed` at HEAD `f0ac1c64c`. `test_home_records_runner_discovery` reads its plan fixture from the LIVE corpus path `.aw/records/plans/pending/20261015-cleantgt-01-kfnfji-...ipd.md`, which no longer exists because kfnfji moved to `executed/`. `test_home_records_reproduction_prompts_index` expects `aw index prompts` to create the home-backed prompts directory, but plan fbdxmh (commit `8bad89081`) deliberately made every index write REFUSE (exit 2, `cannot-run`) when the resolved records directory is absent, and the `home_records_env` fixture never materializes that directory the way `aw install` does. Both are test defects: production behavior is correct in both cases (measured, see Findings).
 
-- 2026-10-16 /plan-review (opencode its_direct/pt3-claude-opus-5.5-1m-us): APPROVE WITH REVISIONS APPLIED; PR-001, PR-002, PR-003, PR-004, PR-005
-- 2026-10-16 draft (opencode its_direct/pt3-claude-opus-5.5-1m-us): created.
-- 2026-10-16 to-review (opencode its_direct/pt3-claude-opus-5.5-1m-us): authored from backlog 5mnbaz at HEAD f0ac1c64c; both failures reproduced and root-caused by measurement.
+## Scope
+
+IN: make `test_home_records_reproduction_prompts_index` materialize the home-backed `records/prompts` directory (as `aw install` does) before asserting the write lands under `AW_HOME`, and add a sibling test pinning the fbdxmh refusal for the absent-directory case on a home-backed project (exit 2, nothing created in the target or under `AW_HOME`, no traceback). The OTHER half of backlog 5mnbaz, decoupling `test_home_records_runner_discovery` from the live `.aw/records/` corpus, is OWNED by the already-approved plan `4v8s0m` (Set g9kupi, backlog g9kupi, same defect, same test), and is NOT duplicated here (review PR-001). The two plans are independent and may execute in either order; this plan's module-level bar tolerates exactly the known runner-discovery failure while `4v8s0m` is unexecuted (E-01, E-05). OUT: any change to `agent_workflows/` (production behavior is correct); `test_home_records_runner_discovery` (owned by `4v8s0m`); the `home_records_env` fixture shape used by the other tests in the module; ki6t17's walkers.
 
 ## Goal
 

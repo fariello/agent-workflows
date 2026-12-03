@@ -1,10 +1,9 @@
+---
+subject: 2vev8j
+subject_type: spec
+---
+<!-- aw-managed: review metadata lives in .aw/records/meta/2vev8j.jsonl; use aw show 2vev8j; agents read .aw/AGENT_QUICKSTART.md -->
 # Review: artifact metadata storage (spec 2vev8j)
-
-- Subject-Id: 2vev8j
-- Subject-Type: spec
-- Reviewed-At: 2026-09-08
-- Reviewer: opencode its_direct/pt3-claude-opus-5-1m-us
-- Verdict: APPROVE WITH REVISIONS APPLIED
 
 ## Round 1
 

@@ -1,29 +1,17 @@
+---
+id: 9rthek
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/9rthek.jsonl; use `aw show 9rthek`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Retire or repoint the dangling test citations in the host drivers and runner peripherals
 
-- Date: 2026-10-11
-- Kind: child
-- Concern: The two host drivers and four runner-adjacent modules carry 19 comment/docstring citations of test files that commit `19313eed` deleted, that do not exist at HEAD, that no sibling plan owns, and whose surrounding prose (3 lines either side) does not already record the deletion. Measured at authoring HEAD `8538be828` with the Set measurement command over `agent_workflows/oc_runipd.py agent_workflows/agy_runipd.py agent_workflows/ipd_lint.py agent_workflows/runner_shutdown.py agent_workflows/run_viewer.py agent_workflows/artifact_audit.py`: `UNRETIRED 19`.
-- Scope: IN: comment and docstring prose at the 19 sites in Findings, in those six files. Each site is dispositioned REPOINT, RETIRE-PIN or RETIRE-UNGUARDED (definitions in Project conventions), preserving each comment's design reason. OUT: any executable change; restoring any test; the sites in these files owned by other plans (`3tov52`/`65d5zf` for `test_review_findings_cascade.py`/`test_runner_stop_triggers.py`/`test_orchestrator_probe_cache.py`, `046nys`/`dtelfb`, `yf1p8y` for `test_runner_backlog_close.py`), excluded by the measurement regex; the `__all__`/re-export rework (`fh8x8k`/`vzk1iw`); filing backlog for unguarded properties (Order 04 `ellenm`).
-- Scope-Paths: agent_workflows/oc_runipd.py, agent_workflows/agy_runipd.py, agent_workflows/ipd_lint.py, agent_workflows/runner_shutdown.py, agent_workflows/run_viewer.py, agent_workflows/artifact_audit.py, .aw/records/plans/pending/20261011-iosmvn-02-9rthek-retire-or-repoint-the-dangling-test-citations-in-the-host-dr.ipd.md
-- Item-Dependencies: none
-- Status: executed
-- Readiness: go-pending-approval
-- Work-Kind: chore
-- Priority: low
-- From-Backlog: iosmvn
-- Set: iosmvn
-- Order: 2
-- Highest E allocated: 04
-- Author: opencode its_direct/pt3-claude-opus-5.5-1m-us
-- Id: 9rthek
+## Concern
 
-## Workflow history
-- 2026-10-13 executed (aw agy run model=Gemini-3.8-Flash-High): aw agy run self-finalize: 9rthek verified (set iosmvn, attempt 1).
-- 2026-10-13 approved (aw set): status set to approved
-- 2026-10-13 reviewed (opencode its_direct/pt3-claude-opus-5.5-1m-us): /plan-review: APPROVE WITH REVISIONS APPLIED; PR-001..PR-005 fixed.
+The two host drivers and four runner-adjacent modules carry 19 comment/docstring citations of test files that commit `19313eed` deleted, that do not exist at HEAD, that no sibling plan owns, and whose surrounding prose (3 lines either side) does not already record the deletion. Measured at authoring HEAD `8538be828` with the Set measurement command over `agent_workflows/oc_runipd.py agent_workflows/agy_runipd.py agent_workflows/ipd_lint.py agent_workflows/runner_shutdown.py agent_workflows/run_viewer.py agent_workflows/artifact_audit.py`: `UNRETIRED 19`.
 
-- 2026-10-12 draft (opencode its_direct/pt3-claude-opus-5.5-1m-us): created.
-- 2026-10-12 to-review (opencode its_direct/pt3-claude-opus-5.5-1m-us): authored review-ready from backlog `iosmvn`; 19 sites measured at HEAD `8538be828`.
+## Scope
+
+IN: comment and docstring prose at the 19 sites in Findings, in those six files. Each site is dispositioned REPOINT, RETIRE-PIN or RETIRE-UNGUARDED (definitions in Project conventions), preserving each comment's design reason. OUT: any executable change; restoring any test; the sites in these files owned by other plans (`3tov52`/`65d5zf` for `test_review_findings_cascade.py`/`test_runner_stop_triggers.py`/`test_orchestrator_probe_cache.py`, `046nys`/`dtelfb`, `yf1p8y` for `test_runner_backlog_close.py`), excluded by the measurement regex; the `__all__`/re-export rework (`fh8x8k`/`vzk1iw`); filing backlog for unguarded properties (Order 04 `ellenm`).
 
 ## Goal
 

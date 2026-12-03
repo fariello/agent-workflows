@@ -1,32 +1,17 @@
+---
+id: i8u6hh
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/i8u6hh.jsonl; use `aw show i8u6hh`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Stop stamping a stale VERSION into every target: the installer copies the baked file verbatim, bypassing the resolver
 
-- Date: 2026-09-12
-- Kind: child
-- Concern: The installer treats VERSION as an ordinary file member and copies its bytes verbatim from the source tree, so an install from a dev checkout stamps whatever the last `make version-file` baked (here `1.2.1`) rather than the version of the code being installed. `read_version()` already resolves the correct value from git but is not consulted on the write path, so `versioning.status()` then reports freshly upgraded repos as STALE.
-- Scope: Make the VERSION written into a target reflect the framework actually being installed, by resolving the value on the write path instead of copying bytes. Decide and implement the dev-checkout policy, and record the manifest's `installed_version` consistently.
-- Scope-Paths: agent_workflows/engine.py, tests/test_installer.py
-- Item-Dependencies: none
-- Status: executed
-- Work-Kind: bug
-- Priority: medium
-- Blocks-Release: next
-- Readiness: go-pending-approval
-- Set: verstamp
-- Order: 1
-- Highest E allocated: 04
-- Author: opencode
-- Id: i8u6hh
-- From-Backlog: ygtykn
+## Concern
 
-## Workflow history
-- 2026-09-23 executed (aw oc run model=uri/its_direct/pt3-claude-opus-5-1m-us variant=high profile=opus): aw oc run self-finalize: i8u6hh verified (set verstamp, attempt 1).
-- 2026-09-23 approved (aw set): Backfilled Priority and Work-Kind by inheritance from source backlog item ygtykn (planprio Order 02, plan 8u6770, E-03); no lifecycle transition occurred.
-- 2026-09-19 approved (aw set): status set to approved
-- 2026-09-18 reviewed (aw set): status set to reviewed
-- 2026-09-12 reviewed (aw set): /plan-review: APPROVE WITH REVISIONS APPLIED
+The installer treats VERSION as an ordinary file member and copies its bytes verbatim from the source tree, so an install from a dev checkout stamps whatever the last `make version-file` baked (here `1.2.1`) rather than the version of the code being installed. `read_version()` already resolves the correct value from git but is not consulted on the write path, so `versioning.status()` then reports freshly upgraded repos as STALE.
 
-- 2026-09-12 to-review (opencode): authored from backlog item ygtykn; write-path root cause verified in-tree.
-- 2026-09-12 draft (opencode): created.
+## Scope
+
+Make the VERSION written into a target reflect the framework actually being installed, by resolving the value on the write path instead of copying bytes. Decide and implement the dev-checkout policy, and record the manifest's `installed_version` consistently.
 
 ## Goal
 

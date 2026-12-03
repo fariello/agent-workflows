@@ -1,32 +1,17 @@
+---
+id: 69pxm5
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/69pxm5.jsonl; use `aw show 69pxm5`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Guard aw rename/group citation rewrites against in-flight begin receipts
 
-- Date: 2026-10-11
-- Kind: child
-- Concern: `aw rename` and `aw group` (and their plans/research spellings `aw plans mv`/`set-assign`, `aw research mv`/`set-assign`) rewrite every citation of a renamed artifact across `artifact_core.REFERENCE_SCAN_ROOTS`, which includes `.aw/records/plans`, and NONE of the three rewrite backends (`artifact_rename`, `plans_refs`, `research_refs`) consults a begin receipt first. A plan mid-execution has a receipt that FREEZES its `Scope-Paths` and its E/V action blocks (`ipd_lifecycle.frozen_region_digest`), so a rewritten citation inside that frozen region makes `ipd_lifecycle.receipt_is_current` False, and because a rename is a removal plus an addition, rcptwiden `63425h`'s additive-widening accept (`ipd_lifecycle.widening_is_acceptable`, which requires `not cmp.removed`) does not rescue it: `finalize_precheck` refuses as STALE and the lane strands. Backlog `23p80m` (raised as F-06 of executed plan `5h3qyy`) carries this; authoring REPRODUCED it end to end on all three backends (F-01).
-- Scope: IN: (a) one shared, generic in-flight edit filter in `artifact_refs` that drops every planned rewrite whose target file is a plan file with a begin receipt present, REUSING `artifact_refs.classify_citing_plans_for_rewrite` (5h3qyy E-04) as the liveness predicate rather than defining liveness a second time, and returns one human-readable skip note per skipped file; (b) wiring that filter immediately after edit PLANNING at each of the four planning call sites (`artifact_rename.run_rename_generic`, `artifact_rename.run_group_generic`, `plans_refs.apply_renames`, `research_refs._apply_renames`), so preview and apply, human and `--agent`/`--json`, all see the same filtered edit set and the skip notes flow through each backend's existing `warnings` -> printed line + `MutationResult.notes` channel; (c) behavior tests driving the real CLI verbs; (d) a DECISIONS.md entry recording skip-and-report over refuse; (e) a one-sentence amendment to the plans-adopter spec Section 4.5, whose "rewriting citations" contract this narrows; (f) one CHANGELOG line. OUT: `plans_archive` (a shard move is DIR-only and its module docstring records it is "a CITATION NO-OP (no reference rewrite)", so it has no rewrite to guard); the status setters (already guarded by `5h3qyy`); any override flag to force-rewrite an in-flight plan (`--no-refs` already exists for the opposite direction, and a force flag would re-create the hazard on demand; see OQ-01); repairing citations left stale by a skip (the in-flight plan's own author fixes them after finalize, exactly as D159 leaves skipped status-setter citations).
-- Scope-Paths: agent_workflows/artifact_refs.py, agent_workflows/artifact_rename.py, agent_workflows/plans_refs.py, agent_workflows/research_refs.py, tests/test_rename_receipt_guard.py, DECISIONS.md, CHANGELOG.md, .aw/records/specs/implemented/20260808-0004-01-artifact-organization-plans-adopter.spec.md
-- Scope-Exceeded: .aw/records/backlog/open/20261012-nj13xp-01-nj13xp-test-finalize-sendback-e2e-runs-aw-ipd-scaffold-wi.backlog.md (follow-up defect the executor found and filed instead of fixing out of scope); .aw/records/backlog/open/20261012-t8icgt-01-t8icgt-renaming-an-in-flight-plan-s-own-file-while-its-be.backlog.md (E-08 files F-07 as a new backlog item whose id6 is minted, so it cannot be declared in advance plan Scope check)
-- Item-Dependencies: executed:5h3qyy
-- Status: executed
-- Readiness: go-pending-approval
-- Work-Kind: bug
-- Priority: low
-- From-Backlog: 23p80m
-- Blocks-Release: next
-- Set: scoperewrite
-- Order: 2
-- Highest E allocated: 08
-- Author: opencode/claude-opus
-- Id: 69pxm5
+## Concern
 
-## Workflow history
-- 2026-10-13 executed (opencode its_direct/pt3-claude-opus-5.5-1m-us): finalized during stranded-lane recovery 2026-10-12: the lane's suite_check failed only on host-environment tests later traced to a stray /tmp/.aw (backlog 5tj8g4); the merge of this lane onto current main re-ran green (69pxm5: 7296 passed; akhwp7: 7295 passed) [Scope reconciliation - out-of-scope .aw/records/backlog/open/20261012-nj13xp-01-nj13xp-test-finalize-sendback-e2e-runs-aw-ipd-scaffold-wi.backlog.md: follow-up defect the executor found and filed instead of fixing out of scope; out-of-scope .aw/records/backlog/open/20261012-t8icgt-01-t8icgt-renaming-an-in-flight-plan-s-own-file-while-its-be.backlog.md: E-08 files F-07 as a new backlog item whose id6 is minted, so it cannot be declared in advance (plan Scope check)]
-- 2026-10-12 executing (opencode/its_direct/pt3-claude-opus-5.5-1m-us): E-01..E-08 performed and V-01..V-08 pass in lane 69pxm5 (run run-20261012T170951Z-1138207); filed F-07 as backlog t8icgt; runner owns finalize.
-- 2026-10-12 approved (aw set): status set to approved
+`aw rename` and `aw group` (and their plans/research spellings `aw plans mv`/`set-assign`, `aw research mv`/`set-assign`) rewrite every citation of a renamed artifact across `artifact_core.REFERENCE_SCAN_ROOTS`, which includes `.aw/records/plans`, and NONE of the three rewrite backends (`artifact_rename`, `plans_refs`, `research_refs`) consults a begin receipt first. A plan mid-execution has a receipt that FREEZES its `Scope-Paths` and its E/V action blocks (`ipd_lifecycle.frozen_region_digest`), so a rewritten citation inside that frozen region makes `ipd_lifecycle.receipt_is_current` False, and because a rename is a removal plus an addition, rcptwiden `63425h`'s additive-widening accept (`ipd_lifecycle.widening_is_acceptable`, which requires `not cmp.removed`) does not rescue it: `finalize_precheck` refuses as STALE and the lane strands. Backlog `23p80m` (raised as F-06 of executed plan `5h3qyy`) carries this; authoring REPRODUCED it end to end on all three backends (F-01).
 
-- 2026-10-12 reviewed (opencode/its_direct/pt3-claude-opus-5.5-1m-us): /plan-review (opencode/its_direct/pt3-claude-opus-5.5-1m-us): APPROVE WITH REVISIONS APPLIED; PR-001 (MEDIUM, fixed: E-04(h) demanded note text on compact --agent output, which projects evidence to key names; now --json data.notes), PR-002 (MEDIUM, fixed: in-flight plan self-rename unguarded, recorded as F-07, pinned by E-04(i), handed off via 23p80m), PR-003 (LOW, fixed: E-02 path resolution for absolute vs relative edit files), PR-004 (LOW, fixed: E-08 files F-07 so it outlives 23p80m). F-01 re-reproduced on all three backends at HEAD ebe34e463; E-02/E-03 design prototyped by wrapping the three planners: in-flight plan unchanged, sibling plan and tests/ file rewritten, rc 0, SKIPPED printed on apply and preview. Record: .aw/records/reviews/20261011-scoperewrite-02-69pxm5-guard-aw-rename-group-citation-rewrites-against-in-flight-be.review.md.
-- 2026-10-12 to-review (opencode/claude-opus): graduated from backlog `23p80m`. Authoring reproduced the defect on all three rewrite backends with a live receipt present (F-01), confirmed `classify_citing_plans_for_rewrite` from `5h3qyy` is directly reusable (F-03), and found that the guard must skip the WHOLE citing file rather than only its `Scope-Paths` line because the frozen region also covers E/V action blocks (F-02).
-- 2026-10-12 draft (opencode/claude-opus): created.
+## Scope
+
+IN: (a) one shared, generic in-flight edit filter in `artifact_refs` that drops every planned rewrite whose target file is a plan file with a begin receipt present, REUSING `artifact_refs.classify_citing_plans_for_rewrite` (5h3qyy E-04) as the liveness predicate rather than defining liveness a second time, and returns one human-readable skip note per skipped file; (b) wiring that filter immediately after edit PLANNING at each of the four planning call sites (`artifact_rename.run_rename_generic`, `artifact_rename.run_group_generic`, `plans_refs.apply_renames`, `research_refs._apply_renames`), so preview and apply, human and `--agent`/`--json`, all see the same filtered edit set and the skip notes flow through each backend's existing `warnings` -> printed line + `MutationResult.notes` channel; (c) behavior tests driving the real CLI verbs; (d) a DECISIONS.md entry recording skip-and-report over refuse; (e) a one-sentence amendment to the plans-adopter spec Section 4.5, whose "rewriting citations" contract this narrows; (f) one CHANGELOG line. OUT: `plans_archive` (a shard move is DIR-only and its module docstring records it is "a CITATION NO-OP (no reference rewrite)", so it has no rewrite to guard); the status setters (already guarded by `5h3qyy`); any override flag to force-rewrite an in-flight plan (`--no-refs` already exists for the opposite direction, and a force flag would re-create the hazard on demand; see OQ-01); repairing citations left stale by a skip (the in-flight plan's own author fixes them after finalize, exactly as D159 leaves skipped status-setter citations).
 
 ## Goal
 
@@ -71,7 +56,7 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
   - Expected outcome: an append-only diff adding exactly one decision entry.
   - Execution state: performed
 
-- [x] E-06 Amend Section 4.5 ("Regroup / rename verb") of `.aw/records/specs/implemented/20260808-0004-01-artifact-organization-plans-adopter.spec.md` with ONE added sentence after "rewriting citations by the stable id.": a citing plan holding a live begin receipt is NOT rewritten; the skip is reported and the citation is left for that plan's author to fix after it finalizes (decision D<n> from E-05). Change no other text and do not change the spec's `- Status:`.
+- [x] E-06 Amend Section 4.5 ("Regroup / rename verb") of `.aw/records/specs/implemented/20260808-w5hwa2-01-w5hwa2-artifact-organization-plans-adopter.spec.md` with ONE added sentence after "rewriting citations by the stable id.": a citing plan holding a live begin receipt is NOT rewritten; the skip is reported and the citation is left for that plan's author to fix after it finalizes (decision D<n> from E-05). Change no other text and do not change the spec's `- Status:`.
   - Depends on: E-05
   - Expected outcome: a one-sentence additive diff in that spec section.
   - Execution state: performed
@@ -140,7 +125,7 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
 
 ## Spec / documentation sync
 
-AMENDS `.aw/records/specs/implemented/20260808-0004-01-artifact-organization-plans-adopter.spec.md` Section 4.5 (E-06), declared in `- Scope-Paths:` so both runners announce the spec edit. WHY: that section states the regroup/rename verb works by "rewriting citations by the stable id" with no exception, and this plan adds one (a citing plan with a live begin receipt is skipped and reported). Leaving the spec unamended would make the shipped behavior contradict its own contract. The amendment is one additive sentence; no requirement is removed. No user README enumerates rename's rewrite behavior; the CHANGELOG line (E-07) is the user-facing note.
+AMENDS `.aw/records/specs/implemented/20260808-w5hwa2-01-w5hwa2-artifact-organization-plans-adopter.spec.md` Section 4.5 (E-06), declared in `- Scope-Paths:` so both runners announce the spec edit. WHY: that section states the regroup/rename verb works by "rewriting citations by the stable id" with no exception, and this plan adds one (a citing plan with a live begin receipt is skipped and reported). Leaving the spec unamended would make the shipped behavior contradict its own contract. The amendment is one additive sentence; no requirement is removed. No user README enumerates rename's rewrite behavior; the CHANGELOG line (E-07) is the user-facing note.
 
 ## Open questions
 

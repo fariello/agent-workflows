@@ -1,11 +1,9 @@
+---
+subject: b9n3ad
+subject_type: ipd
+---
+<!-- aw-managed: review metadata lives in .aw/records/meta/b9n3ad.jsonl; use aw show b9n3ad; agents read .aw/AGENT_QUICKSTART.md -->
 # Review findings: plan b9n3ad
-
-- Subject-Id: b9n3ad
-- Subject-Type: ipd
-- Reviewed-At: 2026-10-23
-- Reviewer: opencode/its_direct/pt3-claude-opus-5.5-1m-us
-- Verdict: APPROVE WITH REVISIONS APPLIED
-- Findings: PR-001 (MEDIUM, fixed), PR-002 (MEDIUM, fixed), PR-003 (MEDIUM, fixed), PR-004 (MEDIUM, fixed), PR-005 (LOW, fixed), PR-006 (LOW, fixed)
 
 ## Round 1
 

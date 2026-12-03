@@ -19,7 +19,6 @@ from agent_workflows import agy_runipd, oc_runipd, render_stream, runner_shared
 from tests import support
 from tests.repo_template import copy_template_repo
 from tests.record_builder import RecordBuilder
-from tests.test_oc_runipd import _CONFORMING_PLAN
 
 BOTH = ("oc_runipd", "agy_runipd")
 _MODULES = {
@@ -74,16 +73,32 @@ class TestFrozenFixItCaps(unittest.TestCase):
         with tempfile.TemporaryDirectory() as td:
             repo = copy_template_repo(pathlib.Path(td))
             cfg_dir = repo / ".aw" / "config"
-            cfg_dir.mkdir(parents=True)
+            cfg_dir.mkdir(parents=True, exist_ok=True)
             (cfg_dir / "project.json").write_text(
-                json.dumps({"run": {"fix_it_caps": {"per_artifact": 7}}}),
+                json.dumps(
+                    {
+                        "metadata_schema": 2,
+                        "run": {"fix_it_caps": {"per_artifact": 7}},
+                    }
+                ),
                 encoding="utf-8",
             )
-            pending = repo / ".aw" / "records" / "plans" / "pending"
-            pending.mkdir(parents=True, exist_ok=True)
-            plan_file = pending / "20261003-test-01-tst001-sample.ipd.md"
-            plan_file.write_text(
-                _CONFORMING_PLAN.format(id6="tst001"), encoding="utf-8"
+            RecordBuilder(repo).plan(
+                id6="tst001",
+                title="Sample plan",
+                when="2026-10-03",
+                set="test",
+                order=1,
+                slug="sample",
+                status="approved",
+                scope_paths="src/demo.txt",
+                item_dependencies="none",
+                priority="medium",
+                work_kind="chore",
+                author="test",
+                approval="2026-10-03, human: approved",
+                readiness="go-pending-approval",
+                disposition="pending",
             )
             subprocess.run(["git", "add", "-A"], cwd=repo, check=True)
             subprocess.run(["git", "commit", "-qm", "initial"], cwd=repo, check=True)
@@ -720,9 +735,7 @@ class TestEndToEndGlobalCaps(unittest.TestCase):
             "- Cohesion rationale: not required\n\n"
             "Execution contract: commit path-scoped; do not push."
         )
-        pending = repo / ".aw" / "records" / "plans" / "pending"
-        pending.mkdir(parents=True, exist_ok=True)
-        plan_text = RecordBuilder().plan(
+        plan = RecordBuilder(repo).plan(
             id6=id6,
             title="Demo self-finalize",
             when="2026-08-28",
@@ -737,21 +750,10 @@ class TestEndToEndGlobalCaps(unittest.TestCase):
             author="test",
             approval="2026-08-28, recorded via aw ipd set: status set to approved",
             readiness="go-pending-approval",
-            history=[
-                "- 2026-08-28 approved (aw set): status set to approved",
-                "- 2026-08-28 /plan-review (test): APPROVE",
-                "- 2026-08-28 draft (test): created.",
-            ],
+            disposition="pending",
             body=body,
-            raw_fields={
-                "Concern": "demo concern for the self-finalize test.",
-                "Scope": "demo scope.",
-            },
-            text_only=True,
         )
-        assert isinstance(plan_text, str)
-        plan = pending / f"20260828-{setid}-01-{id6}-demo.ipd.md"
-        plan.write_text(plan_text, encoding="utf-8")
+        assert isinstance(plan, pathlib.Path)
         return plan
 
     def _setup_driver_fixture(
@@ -815,7 +817,7 @@ class TestEndToEndGlobalCaps(unittest.TestCase):
         self, repo: pathlib.Path, id6: str, setid: str, position: int
     ) -> dict:
         plan = self._create_caps_plan(repo, id6, setid)
-        subprocess.run(["git", "add", str(plan)], cwd=repo, check=True)
+        subprocess.run(["git", "add", ".aw/records"], cwd=repo, check=True)
         subprocess.run(
             ["git", "commit", "-qm", f"add plan {id6}"], cwd=repo, check=True
         )

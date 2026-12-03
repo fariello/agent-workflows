@@ -1,11 +1,13 @@
+---
+subject: 3i6rso
+subject_type: ipd
+---
+<!-- aw-managed: review metadata lives in .aw/records/meta/3i6rso.jsonl; use aw show 3i6rso; agents read .aw/AGENT_QUICKSTART.md -->
 # Review: report every record whose declared Id or Set is absent from its filename, child 3i6rso (Set findtier)
 
-- Subject-Id: 3i6rso
-- Subject-Type: ipd
-- Reviewed-At: 2026-09-10
-- Reviewer: opencode its_direct/pt3-claude-opus-5-1m-us
-- Verdict: APPROVE WITH REVISIONS APPLIED
-- Readiness: go-pending-approval
+## Readiness
+
+go-pending-approval
 
 ## Round 2
 
@@ -46,7 +48,7 @@ since `aw check all` still exits 1 unpiped.
 
 THE FINDING THAT MOST CHANGES THE PLAN IS A NEW ARTIFACT MEMBER THAT BREAKS THE BUCKET'S ASSUMED SHAPE. The
 `- Set:` case is EIGHT, not the seven Round 1 measured, and the eighth is `aw-delivery`, declared at
-`.aw/records/specs/20260730-2152-01-agents-artifact-organization.spec.md:198` INSIDE a fenced block captioned
+`.aw/records/specs/20260730-oho30q-01-oho30q-agents-artifact-organization.spec.md:198` INSIDE a fenced block captioned
 "Frontmatter schema (authored/tool-written; the source of truth)". That is the same quoted-example class as
 `uyeko5` and `runflags`, but reached through a SPEC and through the `set:` field rather than a research
 document and `- Id:`. So the parser-artifact bucket has FIVE members spanning TWO fields and THREE record
@@ -86,7 +88,7 @@ is correct for a REPORT, and `check_collisions` (which this plan extends) reads 
 
 | ID | Severity | Scope | Area | Evidence | Finding | Remediation Risk | Decision | Resolution |
 |----|----------|-------|------|----------|---------|------------------|----------|------------|
-| PR-201 | HIGH | UNDER-SCOPE | A. Correctness / G. Plan executability | `.aw/records/specs/20260730-2152-01-agents-artifact-organization.spec.md:198` | A FIFTH PARSER-ARTIFACT MEMBER BREAKS THE BUCKET'S ASSUMED SHAPE. The `- Set:` case is EIGHT, not seven; the eighth is `aw-delivery` declared inside a fenced "Frontmatter schema" block in a SPEC. So the artifact class spans two fields and three record types, not a research-only `- Id:` pair. A classifier keyed on type or field (which the plan's prose and fixture list invite) would miss it and suggest renaming an `implemented` spec whose name is correct. | C:Low; U:Low; S:Low; F:Medium; Overall:Medium | FIXED | Concern, E-01, E-02, F-3, F-8, new F-16, conventions, Required tests and the execution contract all updated: bucket (b) must be detected POSITIONALLY, the count is eight, the third file is named as a must-not-report, and the class is described as spanning both fields and three types. |
+| PR-201 | HIGH | UNDER-SCOPE | A. Correctness / G. Plan executability | `.aw/records/specs/20260730-oho30q-01-oho30q-agents-artifact-organization.spec.md:198` | A FIFTH PARSER-ARTIFACT MEMBER BREAKS THE BUCKET'S ASSUMED SHAPE. The `- Set:` case is EIGHT, not seven; the eighth is `aw-delivery` declared inside a fenced "Frontmatter schema" block in a SPEC. So the artifact class spans two fields and three record types, not a research-only `- Id:` pair. A classifier keyed on type or field (which the plan's prose and fixture list invite) would miss it and suggest renaming an `implemented` spec whose name is correct. | C:Low; U:Low; S:Low; F:Medium; Overall:Medium | FIXED | Concern, E-01, E-02, F-3, F-8, new F-16, conventions, Required tests and the execution contract all updated: bucket (b) must be detected POSITIONALLY, the count is eight, the third file is named as a must-not-report, and the class is described as spanning both fields and three types. |
 | PR-202 | MEDIUM | IN-SCOPE | E. Testing and verification | `aw check all --agent` parsed per rule; bare suite | FOUR CITED BASELINES WENT STALE IN 24 HOURS AND ONE WOULD INVERT A TEST. `check.id6-identity-slot` now emits ZERO findings, not 2, while E-05/V-04 demand proof the count "MUST NOT CHANGE", so a stale 2 makes a correct 0 look like a regression. Also: `aw check` total 170 -> 169, `check.setid-collision` 86 -> 38 (`check.scope-drift` now dominant at 110), suite `5929` -> `5958 passed`. | C:Low; U:Low; S:Low; F:Medium; Overall:Medium | FIXED | New F-15; Concern, E-06, E-05, conventions, Required tests and the execution contract now carry the re-measured figures AND an explicit instruction to measure your own and never assert against a count recorded in the plan, since these have already drifted once. |
 | PR-203 | MEDIUM | IN-SCOPE | G. Plan executability | timed at review; `find`/`aw find` run | THE SIBLING PARAGRAPH CITES NUMBERS NO REVIEW PRODUCED: "12% of end-to-end cost (54ms of 456ms)" and a benchmark returning "ZERO results". Measured: ~42.5ms of ~450ms (~9%) with only ~12.8ms removable (~3% of the wait), and the benchmark compares a filename search returning ZERO files against an `aw find` correctly returning ONE, i.e. a miss against a hit. The paragraph's conclusion is correct but its evidence was not. | C:Low; U:Low; S:Low; F:Low; Overall:Low | FIXED | New F-17; the gate paragraph rewritten with the measured decomposition, the accurate miss-versus-hit statement, Order 01's current `no-go` and blocking OQ-03, and the structural basis for the independence claim. |
 | PR-204 | LOW | IN-SCOPE | C. Architecture and operability | `Scope-Paths` re-scan | THE CONCURRENT-EDIT LIST IS STALE AND UNDERSTATED: the plan names four other pending plans editing `check_engine.py`; twelve declare it, `dw7i3m` is NOT among them, and `76w6mq` - whose bounded reader E-02 wants to consume - IS one of them, which the plan does not connect. | C:Low; U:Low; S:Low; F:Low; Overall:Low | FIXED | New F-18; the concurrent-edit note and the execution contract now list all twelve, drop `dw7i3m`, and flag that `76w6mq` edits the same file whose reader E-02 consumes. |

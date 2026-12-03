@@ -1,16 +1,8 @@
-- Id: j0ag0u
-- Status: done
-- Graduated-To: spec25kfix
-- Set: trailread
-- Priority: low
-- Work-Kind: chore
-- Summary: Spec 25kzda still says NOTHING PASSES the AW-Run/AW-Item trailers, which wao266 made false for the driver-side commit
-
-## Workflow history
-- 2026-09-27 done (aw set): Done: plan olkeju executed (manual recovery of its stranded lane, 2026-09-27).
-- 2026-09-26 graduated (aw set): Graduated 2026-09-26 into plan olkeju (Set spec25kfix), re-verified live at HEAD.
-- 2026-09-22 created (aw backlog): Spec 25kzda still says NOTHING PASSES the AW-Run/AW-Item trailers, which wao266 made false for the driver-side commit
-
+---
+id: j0ag0u
+status: done
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/j0ag0u.jsonl; use `aw show j0ag0u`; agents read .aw/AGENT_QUICKSTART.md -->
 MEASURED 2026-09-22 at plan wao266's finalize.
 
 WHAT IS NOW STALE. Spec `25kzda` (`.aw/records/specs/approved/20260826-25kzda-01-25kzda-aw-run-deterministic-run-and-verify.spec.md`) says in its infrastructure paragraph, around `:59-62`: 'STILL NET-NEW and to be built: the hash-chained run ledger's `AW-Run:`/`AW-Item:` commit trailers (the ledger AND the writer are built - `git_commit_helper.run_item_trailers` formats them - but NOTHING PASSES THEM: zero of 3764 commits across all refs carry an `AW-Run` trailer; plan `wao266` from backlog `a8eufb` owns the wiring)'.
@@ -24,3 +16,7 @@ The 'zero of 3764 commits' figure will also stay true until a run closes a backl
 WHY NOT FIXED IN wao266. `Scope-Paths` did not include the spec, and the plan's own spec-sync section explicitly instructed the executor NOT to edit the 4.2 rows and did not authorize a preamble edit; the plan's gate additionally forbids editing an approved spec's declared regions without declaring it. Recording it is the conservative act.
 
 RELATED: backlog `sbh1o1` already tracks citation rot in this same spec paragraph, and `sd2wz5` tracked an earlier restaling of it. Consider fixing all of them in one pass, since the paragraph is a point-in-time snapshot the spec's own preamble says nothing enforces.
+
+## Summary
+
+Spec 25kzda still says NOTHING PASSES the AW-Run/AW-Item trailers, which wao266 made false for the driver-side commit

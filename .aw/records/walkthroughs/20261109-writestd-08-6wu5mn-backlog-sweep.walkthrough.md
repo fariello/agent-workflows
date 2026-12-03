@@ -1,6 +1,7 @@
-- Id: 6wu5mn
-- Target-Id: uog8nc
-
+---
+id: 6wu5mn
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/6wu5mn.jsonl; use `aw show 6wu5mn`; agents read .aw/AGENT_QUICKSTART.md -->
 ## Summary
 
 This walkthrough records the execution and verification of plan `uog8nc` (Set `writestd`, Order 8). Every live backlog item (statuses `open`, `graduated`, `parked`) at baseline commit `4ec01293618ccd240cd8b97db9c3ebefa147a8e4` was swept against the technical writing standard (`.aw/system/workflows/technical-writing/technical-writing.md`).

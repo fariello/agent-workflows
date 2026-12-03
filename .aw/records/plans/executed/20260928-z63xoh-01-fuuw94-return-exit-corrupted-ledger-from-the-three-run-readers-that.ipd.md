@@ -1,31 +1,17 @@
+---
+id: fuuw94
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/fuuw94.jsonl; use `aw show fuuw94`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Return EXIT_CORRUPTED_LEDGER from the three run readers that hardcode exit 2
 
-- Date: 2026-09-28
-- Kind: child
-- Concern: `aw runs show|evidence|verify-ledger` report ledger corruption with exit 2 (the invalid-invocation code) instead of `EXIT_CORRUPTED_LEDGER` (5), so a machine caller cannot distinguish a damaged ledger from a mistyped command.
-- Scope: Replace the hardcoded `2` with `run_cli.EXIT_CORRUPTED_LEDGER` at the three corruption sites in `run_cli._run_show`, `run_cli._run_evidence`, and `run_cli._run_verify_ledger` (both the returned code and the `exit_code` key in the machine payload); correct the module docstring's exit-code contract, which currently states the wrong code; and add behavioral coverage asserting the code and payload for every affected verb. Out of scope: the unrelated `except Exception` fallbacks, `EXIT_NOT_A_LEDGER`, and the spec-5.6-versus-`run_cli` table reconciliation.
-- Scope-Paths: agent_workflows/run_cli.py, tests/test_run_cli_corruption_exit.py
-- Item-Dependencies: none
-- Status: executed
-- Readiness: go-pending-approval
-- Work-Kind: bug
-- Priority: medium
-- From-Backlog: z63xoh
-- Blocks-Release: next
-- Set: z63xoh
-- Order: 1
-- Highest E allocated: 06
-- Author: opencode its_direct/pt3-claude-opus-5-1m-us
-- Id: fuuw94
+## Concern
 
-## Workflow history
-- 2026-09-30 executed (aw agy run model=Gemini-3.8-Flash-High): aw agy run self-finalize: fuuw94 verified (set z63xoh, attempt 1).
-- 2026-09-30 approved (aw set): status set to approved
-- 2026-09-29 reviewed (aw set): plan-review complete: APPROVE WITH REVISIONS APPLIED; PR-701..PR-705 all FIXED
+`aw runs show|evidence|verify-ledger` report ledger corruption with exit 2 (the invalid-invocation code) instead of `EXIT_CORRUPTED_LEDGER` (5), so a machine caller cannot distinguish a damaged ledger from a mistyped command.
 
-- 2026-09-28 /plan-review (opencode its_direct/pt3-claude-opus-5-1m-us): APPROVE WITH REVISIONS APPLIED; PR-701..PR-705 all FIXED, none deferred, no finding escalated. Reviewed at HEAD `9c665d00` in a lane worktree; `aw ipd lint --phase author --agent` conformed before revision (exit 0, `findings: 0`). ALL SEVEN authored findings reproduced exactly, including the `2,2,2,5,5,5` six-verb sweep and both git-provenance claims. E-01..E-03 were staged IN MEMORY via a pytest plugin outside the tree and the bare suite was unchanged at `3160 passed, 2 skipped` with the post-fix sweep reading `5,5,5` and both payload keys preserved (F-10), so the change is verified safe before approval. Review added F-08..F-11. The two consequential findings: E-04 as written would have traded one false docstring claim for another, because the `Contract:` block lists only exits 0/1/2/7 and `EXIT_INVALID_INVOCATION` is also the read-failure code the preserved `except Exception` branches return (F-08); and E-05's ledger fixture is refused by schema validation in five distinct ways that the plan did not record, which is the likeliest place execution stalls (F-09). Also recorded that a docstring the plan quotes faithfully cites a deleted test file (F-11). No production code was modified by this review.
-- 2026-09-28 draft (opencode its_direct/pt3-claude-opus-5-1m-us): created.
-- 2026-09-28 to-review (opencode its_direct/pt3-claude-opus-5-1m-us): authored from backlog item `z63xoh`; resolved the item's DECISION NEEDED from repository evidence (see Findings F-3/F-4) and widened scope from the one verb the item named to the three that actually carry the defect (F-2).
+## Scope
+
+Replace the hardcoded `2` with `run_cli.EXIT_CORRUPTED_LEDGER` at the three corruption sites in `run_cli._run_show`, `run_cli._run_evidence`, and `run_cli._run_verify_ledger` (both the returned code and the `exit_code` key in the machine payload); correct the module docstring's exit-code contract, which currently states the wrong code; and add behavioral coverage asserting the code and payload for every affected verb. Out of scope: the unrelated `except Exception` fallbacks, `EXIT_NOT_A_LEDGER`, and the spec-5.6-versus-`run_cli` table reconciliation.
 
 ## Goal
 

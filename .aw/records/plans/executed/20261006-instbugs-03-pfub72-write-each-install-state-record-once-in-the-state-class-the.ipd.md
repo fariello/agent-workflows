@@ -1,31 +1,17 @@
+---
+id: pfub72
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/pfub72.jsonl; use `aw show pfub72`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Write each install state record once, in the state class the spec names, with the real version
 
-- Date: 2026-10-06
-- Kind: child
-- Concern: Defect D05 of research report `l6cbbb` plus a new defect N2 found while reproducing it, both present at HEAD `474b037a9`. D05: a fresh scratch install contains BOTH `.aw/state/install.json` and `.aw/state/durable/install.json`, and BOTH `.aw/state/history/installs.jsonl` and `.aw/state/durable/history/installs.jsonl`. Two writers produce them: `install_history.record_install_history` (called from `cli.py` after every install, writing under the LOGICAL `state` root `ctx.logical_roots["state"]`, i.e. `.aw/state/`), and `install_wizard.persist_project_policy` steps 3 and 4 (writing under `durable_state_dir`). Spec `kw5y2s` Section 3.3 puts install receipts and history under `state/durable/` and runtime material under `state/runtime/`; nothing belongs at the `state/` root. N2: `persist_project_policy` step 3 writes `"installed_version": "2026.8.10"` as a LITERAL, and writes `policy.to_dict()` unredacted (including `aw_home`, an absolute home path, which is `null` on a fresh install but is filled from `resolve_existing_policy`'s `aw_home=str(ctx.effective_aw_home)` on every reinstall), whereas `record_install_history` redacts its `details` through `_redact_details`.
-- Scope: IN: one writer for the install snapshot and the install history, writing under `state/durable/` (`install.json`, `history/installs.jsonl`); the snapshot carries the running version (`agent_workflows.__version__`) and no absolute home path; `persist_project_policy` stops writing state (it keeps writing `config/project.json` and `config/local.json`); an upgrade migrates any root-level `state/install.json` and `state/history/installs.jsonl` into `state/durable/` (merging history lines without duplication) and removes the root copies; readers (`config._find_install_history_cutover`) read the durable path first and keep the legacy root as a fallback. OUT: the git policy of `state_durable` (Order 02 `gi1w75`); what is staged (Order 04 `gzsfqn`); any other `state/runtime/` producer.
-- Scope-Paths: agent_workflows/install_history.py, agent_workflows/install_wizard.py, agent_workflows/config.py, agent_workflows/engine.py, tests/test_install_state_records.py, tests/test_config.py
-- Item-Dependencies: executed:gi1w75
-- Status: executed
-- Readiness: go-pending-approval
-- Blocks-Release: f33nrj
-- From-Spec: kw5y2s
-- Work-Kind: bug
-- Priority: high
-- Set: instbugs
-- Order: 3
-- Highest E allocated: 05
-- Author: antigravity/claude-opus-5.5
-- Id: pfub72
+## Concern
 
-## Workflow history
-- 2026-10-08 executed (aw agy run model=Gemini-3.8-Flash-High): aw agy run self-finalize: pfub72 verified (set instbugs, attempt 1). [Scope reconciliation - in-scope-unmodified tests/test_config.py: declared-but-unmodified (auto-acknowledged by aw agy run)]
-- 2026-10-07 approved (aw set): status set to approved
-- 2026-10-07 same-status (aw set): gate on release 2.0.0 (f33nrj) at the maintainer's instruction 2026-10-06: all instbugs plans block 2.0.0
+Defect D05 of research report `l6cbbb` plus a new defect N2 found while reproducing it, both present at HEAD `474b037a9`. D05: a fresh scratch install contains BOTH `.aw/state/install.json` and `.aw/state/durable/install.json`, and BOTH `.aw/state/history/installs.jsonl` and `.aw/state/durable/history/installs.jsonl`. Two writers produce them: `install_history.record_install_history` (called from `cli.py` after every install, writing under the LOGICAL `state` root `ctx.logical_roots["state"]`, i.e. `.aw/state/`), and `install_wizard.persist_project_policy` steps 3 and 4 (writing under `durable_state_dir`). Spec `kw5y2s` Section 3.3 puts install receipts and history under `state/durable/` and runtime material under `state/runtime/`; nothing belongs at the `state/` root. N2: `persist_project_policy` step 3 writes `"installed_version": "2026.8.10"` as a LITERAL, and writes `policy.to_dict()` unredacted (including `aw_home`, an absolute home path, which is `null` on a fresh install but is filled from `resolve_existing_policy`'s `aw_home=str(ctx.effective_aw_home)` on every reinstall), whereas `record_install_history` redacts its `details` through `_redact_details`.
 
-- 2026-10-07 reviewed (aw set): /plan-review (opencode its_direct/pt3-claude-opus-5.5-1m-us): APPROVE WITH REVISIONS APPLIED; PR-001..PR-008. Reviewed at lane HEAD `2493daf03`; plan committed and byte-identical to the lane input, so no pre-review snapshot. Reproduced D05 and N2 in a scratch target with a distinctive temp HOME, and found the `aw_home` leak appears only on reinstall (F-05); measured that `check-local-leaks` reports clean on the gitignored state tree (F-06). Fixed: leak oracle replaced with a direct HOME-name search (PR-001); nested policy excluded by a portable-field whitelist instead of top-level-only `_redact_details`, reinstall added to E-01, V-02 and E-05 (PR-002); E-04 migration placement, ordering, reporting, dry run and reader reorder specified, `tests/test_config.py` added to Scope-Paths (PR-003); third test-only writer `project_layout.install_system_tree` recorded (PR-004); V-03 behavioral evidence (PR-005); spec `install/` vs `install.json` divergence noted and `- From-Spec: kw5y2s` added (PR-006); `- Blocks-Release: next` (PR-007); gate gains honesty rule, scope fence, temp HOME and conditional finalize ownership (PR-008).
-- 2026-10-07 draft (antigravity/claude-opus-5.5): created.
-- 2026-10-07 to-review (antigravity/claude-opus-5.5): authored as Order 03 of Set `instbugs` after reproducing D05 in a scratch target at HEAD `474b037a9` and finding N2 while tracing the two writers.
+## Scope
+
+IN: one writer for the install snapshot and the install history, writing under `state/durable/` (`install.json`, `history/installs.jsonl`); the snapshot carries the running version (`agent_workflows.__version__`) and no absolute home path; `persist_project_policy` stops writing state (it keeps writing `config/project.json` and `config/local.json`); an upgrade migrates any root-level `state/install.json` and `state/history/installs.jsonl` into `state/durable/` (merging history lines without duplication) and removes the root copies; readers (`config._find_install_history_cutover`) read the durable path first and keep the legacy root as a fallback. OUT: the git policy of `state_durable` (Order 02 `gi1w75`); what is staged (Order 04 `gzsfqn`); any other `state/runtime/` producer.
 
 ## Goal
 

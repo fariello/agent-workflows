@@ -9,23 +9,36 @@ Tests observable behavior and outcomes:
 
 from __future__ import annotations
 
+from pathlib import Path
 import re
+import tempfile
 
+from agent_workflows import artifact_meta
 from agent_workflows import ipd_lint as lint
 from agent_workflows import ipd_schema as S
 from tests.record_builder import RecordBuilder
 
 
-def _make_orchestrator_doc(action_row: str) -> str:
-    """Build a minimal valid orchestrator IPD document containing the given action row."""
-    return RecordBuilder().plan(
-        title="Test orchestrator doc",
-        plan_role="orchestrator",
-        order=0,
-        set="testset",
-        body=f"## Child IPDs, sequence, and dependencies\n\n| Order | Id | File | What it does | Depends on |\n|---|---|---|---|---|\n| 01 | `c0ch01` | 20261001-testset-01-c0ch01-child.ipd.md | child task | none |\n\n## Detailed Implementation Checklist (TODO)\n\n{action_row}\n  - Depends on: none",
-        text_only=True,
-    )
+def _check_orchestrator_row_conformance(action_row: str) -> lint.OrchestratorRowResult:
+    """Build a minimal valid log-format orchestrator IPD containing the given action row and run conformance."""
+    with tempfile.TemporaryDirectory() as td:
+        repo = Path(td)
+        path = RecordBuilder(repo).plan(
+            id6="orc001",
+            title="Test orchestrator doc",
+            plan_role="orchestrator",
+            order=0,
+            set="testset",
+            body=f"## Child IPDs, sequence, and dependencies\n\n| Order | Id | File | What it does | Depends on |\n|---|---|---|---|---|\n| 01 | `c0ch01` | 20261001-testset-01-c0ch01-child.ipd.md | child task | none |\n\n## Detailed Implementation Checklist (TODO)\n\n{action_row}\n  - Depends on: none",
+        )
+        assert isinstance(path, Path)
+        text = path.read_text(encoding="utf-8")
+        st = artifact_meta.read(
+            "orc001", project_context=artifact_meta.legacy_context(repo)
+        )
+        return lint.orchestrator_row_conformance(
+            text, doc=lint.parse(text, state=st, path=path)
+        )
 
 
 def test_01_all_statuses_and_checkbox_states_conform():
@@ -38,8 +51,7 @@ def test_01_all_statuses_and_checkbox_states_conform():
                 status=status,
                 ticked=ticked,
             )
-            doc_text = _make_orchestrator_doc(row)
-            res = lint.orchestrator_row_conformance(doc_text)
+            res = _check_orchestrator_row_conformance(row)
             assert res.conforming, f"Expected conforming for status={status}, ticked={ticked}: {res.findings}"
             assert len(res.rows) == 1
             r = res.rows[0]
@@ -100,14 +112,12 @@ def test_03_anchor_enforcement_and_refusal_reason():
         child_id6="c0ch01",
         status="executed",
     )
-    res_ok = lint.orchestrator_row_conformance(_make_orchestrator_doc(conforming_row))
+    res_ok = _check_orchestrator_row_conformance(conforming_row)
     assert res_ok.conforming
 
     # Trailing prose after status is refused with ORCH_ROW_NOT_TYPED (pins '$' anchor)
     mangled_trailing = conforming_row + " and then run tests"
-    res_trailing = lint.orchestrator_row_conformance(
-        _make_orchestrator_doc(mangled_trailing)
-    )
+    res_trailing = _check_orchestrator_row_conformance(mangled_trailing)
     assert not res_trailing.conforming
     assert len(res_trailing.findings) == 1
     assert res_trailing.findings[0].reason == lint.ORCH_ROW_NOT_TYPED
@@ -121,7 +131,7 @@ def test_03_anchor_enforcement_and_refusal_reason():
 def test_04_refusal_message_contains_canonical():
     """Behavior 4: refusal message for a non-conforming row contains the canonical row format."""
     mangled_row = "- [ ] E-01 invalid non-typed row"
-    res = lint.orchestrator_row_conformance(_make_orchestrator_doc(mangled_row))
+    res = _check_orchestrator_row_conformance(mangled_row)
     assert not res.conforming
     assert len(res.findings) == 1
     finding = res.findings[0]

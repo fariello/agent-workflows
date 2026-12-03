@@ -1,29 +1,17 @@
+---
+id: h5pyqa
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/h5pyqa.jsonl; use `aw show h5pyqa`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Act on the integration-refusal answer at the turn seam so a lane is not lost to an unrelated red test
 
-- Date: 2026-09-20
-- Kind: child
-- Concern: A lane's trust signal is a FULL TEST SUITE run, and a single red test refuses that lane's integration with NO way for the agent to say anything about it. Measured in run `run-20260919T194413Z-2056285`: one test unrelated to any lane's work went red, THREE lanes were refused, nothing merged, eight further items cascaded to `dependency-blocked`, and the run spent 2h 10m and $55.02 producing no integrated work. Every one of those lanes had done its job. The vocabulary to answer that refusal now EXISTS and is inert: `GATE_ANSWERS` (`not-mine`/`fixed`/`mine`/`needs-human`), `validate_gate_answer` and `gate_answer_question` are on main at `395fc06b`, and nothing reads them. This plan wires them in.
-- Scope: IN: at the seam where `integration_is_earned` refuses for a suite failure, ask the agent the question, validate the answer, and act on it: `not-mine` integrates, `fixed` re-runs the full test suite and the RE-RUN decides, `mine` and `needs-human` refuse and preserve. Record the answer durably on the run record and surface `needs-human` in the run report. A failed `fixed` retries within the run's existing `--retry-budget`. OUT: any change to `integration_is_earned`'s own verdict logic (the gate stays hard 100% of the time), any new retry knob, any mechanical verification of a `not-mine` claim, and the review path (a review turn has no suite result to refuse on).
-- Scope-Paths: agent_workflows/runner_shared.py, agent_workflows/oc_runipd.py, agent_workflows/agy_runipd.py, agent_workflows/render_stream.py, agent_workflows/run_evidence.py, tests/test_runner_shared.py, tests/test_gate_answer_wiring.py
-- Item-Dependencies: none
-- Status: executed
-- Readiness: go-pending-approval
-- Set: gatewire
-- Order: 1
-- Highest E allocated: 07
-- Author: opencode its_direct/pt3-claude-opus-5-1m-us
-- Id: h5pyqa
-- Blocks-Release: next
-- Work-Kind: bug
+## Concern
 
-## Workflow history
-- 2026-09-20 executed (aw oc run model=uri/its_direct/pt3-claude-opus-5-1m-us variant=high profile=opus): aw oc run self-finalize: h5pyqa verified (set gatewire, attempt 1). [Scope reconciliation - widened-scope agent_workflows/render_stream.py: declared in Scope-Paths during execution because the approved work required it (additive widening, auto-reconciled by aw oc run); widened-scope agent_workflows/run_evidence.py: declared in Scope-Paths during execution because the approved work required it (additive widening, auto-reconciled by aw oc run); in-scope-unmodified agent_workflows/agy_runipd.py: declared-but-unmodified (auto-acknowledged by aw oc run); in-scope-unmodified tests/test_runner_shared.py: declared-but-unmodified (auto-acknowledged by aw oc run)]
-- 2026-09-20 executed (opencode its_direct/pt3-claude-opus-5-1m-us): all 7 E-items performed, all 7 V-items verified with pasted evidence and 9 sabotage checks. Suite run BARE: `3 failed, 7442 passed, 3 skipped, 2 xfailed in 168.90s`; the 3 failures are PRE-EXISTING, proven identical on the stashed unmodified tree at base `8b25d779`, and filed as backlog `ad87ah`/`rfu7mk`. SCOPE WIDENED additively by two files, each forced: `render_stream.py` (E-06's operator block lives there, and the refusal code's one definition must too, because the reverse import is circular) and `run_evidence.py` (E-02 was UNSATISFIABLE without it: `run_suite_check` read `tool_event["stdout_excerpt"]`, a key `build_tool_event` never wrote, so `summary` had ALWAYS been empty). Two adjacent defects were found and repaired in passing, both filed: `he9x6j` (the missing output text, which also silently broke `host_runner`'s read) and `cv5n6t` (`build_lane_outcome` called without its required `run_checked`, the `TypeError` eaten by a `suppress`, so `integration_changed_files` was never recorded). `agy_runipd.py` and `tests/test_runner_shared.py` were declared but needed NO edit: both hosts inherit the wiring through the shared `execute_item_core`.
-- 2026-09-20 approved (aw set): status set to approved
-- 2026-09-20 reviewed (aw set): /plan-review: APPROVE WITH REVISIONS APPLIED; PR-001 (HIGH) and PR-002 fixed; OQ-01 resolved from evidence, OQ-02 by maintainer ruling; readiness go-pending-approval
+A lane's trust signal is a FULL TEST SUITE run, and a single red test refuses that lane's integration with NO way for the agent to say anything about it. Measured in run `run-20260919T194413Z-2056285`: one test unrelated to any lane's work went red, THREE lanes were refused, nothing merged, eight further items cascaded to `dependency-blocked`, and the run spent 2h 10m and $55.02 producing no integrated work. Every one of those lanes had done its job. The vocabulary to answer that refusal now EXISTS and is inert: `GATE_ANSWERS` (`not-mine`/`fixed`/`mine`/`needs-human`), `validate_gate_answer` and `gate_answer_question` are on main at `395fc06b`, and nothing reads them. This plan wires them in.
 
-- 2026-09-20 /plan-review (opencode/its_direct-pt3-claude-opus-5-1m-us): APPROVE WITH REVISIONS APPLIED; PR-001 (HIGH) and PR-002 FIXED, none deferred, none open; readiness go-pending-approval. SELF-REVIEW DISCLOSED: I authored this plan, so the findings were kept mechanical and every claim was re-derived by executing code or reading a cited line. PR-001 is the one that mattered: the plan's central mechanism could not work, because it built the question from `suite_result.summary`, which `_SUITE_SUMMARY_RE` (oc_runipd.py:3845-3847) reduces to a COUNT LINE - measured, the `FAILED <nodeid>` lines are dropped and `stdout_excerpt` is discarded at :3907. The agent would have been asked to attribute a failure it was never shown. Split into E-02 (capture the names) and E-07 (ask, using them), with V-02 now failing a count-only field. PR-002 recorded the `needs-human` exit-code gap as a declined deferral rather than half-wiring an aggregator that has zero driver call sites (runner_shared.py:11267-11269). OQ-01 resolved FROM EVIDENCE (the `Diagnostics / Blocked Items:` block already exists at render_stream.py:2530-2533, is already conditional, and is where an operator looks), so no maintainer turn was spent on placement. OQ-02 was the maintainer's alone and they ruled 2026-09-20 that `not-mine` integrates in ANY run: attribution is the safeguard, and refusing unattended would preserve the measured 2026-09-19 loss exactly where it costs most. Five decisions recorded as D-1..D-5. Structural lint conforming at author AND review-finalize.
-- 2026-09-20 to-review (opencode its_direct/pt3-claude-opus-5-1m-us): Authored as part 2 of defect 2 from the 2026-09-19 incident. Part 1 (vocabulary, validator, question) merged at `395fc06b` and is inert. Carries `Blocks-Release: next` because the defect it closes cost a full run.
+## Scope
+
+IN: at the seam where `integration_is_earned` refuses for a suite failure, ask the agent the question, validate the answer, and act on it: `not-mine` integrates, `fixed` re-runs the full test suite and the RE-RUN decides, `mine` and `needs-human` refuse and preserve. Record the answer durably on the run record and surface `needs-human` in the run report. A failed `fixed` retries within the run's existing `--retry-budget`. OUT: any change to `integration_is_earned`'s own verdict logic (the gate stays hard 100% of the time), any new retry knob, any mechanical verification of a `not-mine` claim, and the review path (a review turn has no suite result to refuse on).
 
 ## Goal
 

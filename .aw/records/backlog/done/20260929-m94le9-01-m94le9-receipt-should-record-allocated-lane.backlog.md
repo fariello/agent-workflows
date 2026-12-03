@@ -1,16 +1,8 @@
-- Id: m94le9
-- Status: done
-- Graduated-To: m94le9
-- Set: m94le9
-- Priority: low
-- Work-Kind: followup
-- Summary: Decide whether the begin receipt should record the allocated lane branch, making the lane-name enumerating resolver in plan iqtt8d unnecessary
-
-## Workflow history
-- 2026-10-07 done (aw backlog): closed by aw agy run: IPD 42ertq executed (every IPD carrier is executed and this run executed .aw/records/plans/executed/20261001-m94le9-01-42ertq-record-the-allocated-lane-in-the-begin-receipt-so-the-scope.ipd.md); evidence .aw/records/plans/executed/20261001-m94le9-01-42ertq-record-the-allocated-lane-in-the-begin-receipt-so-the-scope.ipd.md
-- 2026-10-01 set (aw backlog): graduated by run run-20260930T053059Z-3200713: 42ertq
-- 2026-09-29 created (aw backlog): Filed as the durable carrier for OQ-02 of plan iqtt8d (Set fkmjoy).
-
+---
+id: m94le9
+status: done
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/m94le9.jsonl; use `aw show m94le9`; agents read .aw/AGENT_QUICKSTART.md -->
 CARRIER for OQ-02 of plan `iqtt8d` (Set `fkmjoy`, from backlog `fkmjoy`).
 
 THE QUESTION. Plan `iqtt8d` makes `check.scope-drift` find the lane an execution ACTUALLY ran in by ENUMERATING git refs (`refs/heads/aw/lane/*`) and selecting the candidate whose HEAD descends from the receipt's frozen `base_head`. It does that because nothing records WHICH lane an execution got. Should the begin receipt (or durable run state) simply record the allocated lane branch instead, so the identity is read rather than inferred?
@@ -26,3 +18,7 @@ IF ADOPTED, `iqtt8d`'s resolver becomes redundant for new receipts. That plan st
 OWNER: maintainer (a design-direction call).
 
 PRECONDITION: plan `iqtt8d` should be executed or retired first, since the two are alternative implementations of the same repair.
+
+## Summary
+
+Decide whether the begin receipt should record the allocated lane branch, making the lane-name enumerating resolver in plan iqtt8d unnecessary

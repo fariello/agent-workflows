@@ -1,10 +1,9 @@
+---
+subject: vddpml
+subject_type: ipd
+---
+<!-- aw-managed: review metadata lives in .aw/records/meta/vddpml.jsonl; use aw show vddpml; agents read .aw/AGENT_QUICKSTART.md -->
 # Review findings: plan vddpml
-
-- Subject-Id: vddpml
-- Subject-Type: ipd
-- Reviewed-At: 2026-09-22
-- Reviewer: opencode/its_direct-pt3-claude-opus-5-1m-us
-- Verdict: APPROVE WITH REVISIONS APPLIED
 
 ## Round 1
 

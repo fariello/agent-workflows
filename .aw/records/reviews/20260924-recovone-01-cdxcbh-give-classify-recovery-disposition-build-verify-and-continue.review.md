@@ -1,10 +1,9 @@
+---
+subject: cdxcbh
+subject_type: ipd
+---
+<!-- aw-managed: review metadata lives in .aw/records/meta/cdxcbh.jsonl; use aw show cdxcbh; agents read .aw/AGENT_QUICKSTART.md -->
 # Review findings: plan cdxcbh
-
-- Subject-Id: cdxcbh
-- Subject-Type: ipd
-- Reviewed-At: 2026-09-25
-- Reviewer: opencode/its_direct-pt3-claude-opus-5-1m-us
-- Verdict: APPROVE WITH REVISIONS APPLIED
 
 ## Round 1
 

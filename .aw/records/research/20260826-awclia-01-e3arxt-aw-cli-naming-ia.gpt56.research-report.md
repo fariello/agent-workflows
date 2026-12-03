@@ -1,13 +1,8 @@
 ---
 id: e3arxt
-created: 20260826
-set: awclia
-order: 01
-topic: [cli, information-architecture, naming, pre-release]
-model: gpt56
-kind: research-report
 status: todo
-outcome: none-yet
-summary: gpt56 report.
-consumed-by: []
 ---
+<!-- aw-managed: metadata lives in .aw/records/meta/e3arxt.jsonl; use `aw show e3arxt`; agents read .aw/AGENT_QUICKSTART.md -->
+## Summary
+
+gpt56 report.

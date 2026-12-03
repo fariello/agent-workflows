@@ -1,10 +1,9 @@
+---
+subject: t18l64
+subject_type: ipd
+---
+<!-- aw-managed: review metadata lives in .aw/records/meta/t18l64.jsonl; use aw show t18l64; agents read .aw/AGENT_QUICKSTART.md -->
 # Review findings: plan t18l64
-
-- Subject-Id: t18l64
-- Subject-Type: ipd
-- Reviewed-At: 2026-10-02
-- Reviewer: opencode/its_direct/pt3-claude-opus-5.5-1m-us
-- Verdict: APPROVE WITH REVISIONS APPLIED
 
 ## Round 1
 

@@ -1,10 +1,9 @@
+---
+subject: bvw2nd
+subject_type: ipd
+---
+<!-- aw-managed: review metadata lives in .aw/records/meta/bvw2nd.jsonl; use aw show bvw2nd; agents read .aw/AGENT_QUICKSTART.md -->
 # Review: Evict one entry from the artifact-audit index cache instead of clearing all of it
-
-- Subject-Id: bvw2nd
-- Subject-Type: ipd
-- Reviewed-At: 2026-10-02
-- Reviewer: opencode its_direct/pt3-claude-opus-5.5-1m-us
-- Verdict: APPROVE WITH REVISIONS APPLIED
 
 ## Round 1
 

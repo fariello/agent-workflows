@@ -1,22 +1,17 @@
+---
+id: 65t5sk
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/65t5sk.jsonl; use `aw show 65t5sk`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: consolidate untracked-lane gitignore to a single framework-owned .aw/.gitignore
 
-- Date: 2026-08-19
-- Kind: child
-- Concern: The `untracked/` quarantine lanes are ignored by TWO nested per-lane files (`.aw/records/comms/.gitignore`, `.aw/records/prompts/.gitignore`), scattered + duplicated + needing `_ensure_untracked_gitignore` upkeep. The stated reason for nesting ("not a root .gitignore edit") conflated the USER's `repo/.gitignore` (which the framework must not touch) with `repo/.aw/.gitignore` (INSIDE the framework-owned `.aw/` tree - entirely ours, the whole point of the `.agents/`->`.aw/` rename). `.aw/` is framework-exclusive, so a single owned `.aw/.gitignore` is the clean design.
-- Scope: `agent_workflows/engine.py` (replace the two nested-gitignore deliverables + `_ensure_untracked_gitignore` with a single `.aw/.gitignore` deliverable + writer); the comms-convention spec `20260715-1722-01` (rewrite the nested-gitignore prescription to the consolidated file); the affected tests; migrate THIS repo. Nothing has shipped since before the `.aw/` migration, so there is NO compatibility burden - do the right thing and rewrite the spec to match (do not preserve the nested design for users who do not exist).
-- Status: executed
-- Set: awgitignore
-- Order: 1
-- Highest E allocated: 04
-- Author: opencode (its_direct/pt3-claude-opus-4.8-1m-us)
-- Id: 65t5sk
+## Concern
 
-## Workflow history
+The `untracked/` quarantine lanes are ignored by TWO nested per-lane files (`.aw/records/comms/.gitignore`, `.aw/records/prompts/.gitignore`), scattered + duplicated + needing `_ensure_untracked_gitignore` upkeep. The stated reason for nesting ("not a root .gitignore edit") conflated the USER's `repo/.gitignore` (which the framework must not touch) with `repo/.aw/.gitignore` (INSIDE the framework-owned `.aw/` tree - entirely ours, the whole point of the `.agents/`->`.aw/` rename). `.aw/` is framework-exclusive, so a single owned `.aw/.gitignore` is the clean design.
 
-- 2026-08-19 draft (opencode (its_direct/pt3-claude-opus-4.8-1m-us)): created - `.aw/` is framework-owned (unlike the shared `.agents/`), so the two nested per-lane `.gitignore`s consolidate into one `.aw/.gitignore` (`records/*/untracked/`). Nothing shipped since pre-`.aw/`, so the comms spec is rewritten, not preserved.
-- 2026-08-19 /plan-review (opencode its_direct/pt3-claude-opus-4.8-1m-us): reviewed - verified `.aw/` is the exclusive framework namespace (spec 20260810-1447-01:19), the root-gitignore rule is about repo/.gitignore not repo/.aw/.gitignore, `.aw/.gitignore` with records/*/untracked/ ignores both lanes (git check-ignore), scaffold deliverable sites (engine.py:4321/4324), and nothing shipped since pre-.aw/. Verdict: GO - PENDING HUMAN APPROVAL. Awaiting explicit human approval.
-- 2026-08-19 approved (maintainer, human): explicitly approved this plan and instructed execute now.
-- 2026-08-19 executed (opencode Opus 4.8): E-01..E-04 performed, V pass; single framework-owned .aw/.gitignore consolidates the untracked-lane ignores; comms spec rewritten; proven in an installed wheel; full serial suite 1176 passed, 1 skipped.
+## Scope
+
+`agent_workflows/engine.py` (replace the two nested-gitignore deliverables + `_ensure_untracked_gitignore` with a single `.aw/.gitignore` deliverable + writer); the comms-convention spec `20260715-4qkg03-01` (rewrite the nested-gitignore prescription to the consolidated file); the affected tests; migrate THIS repo. Nothing has shipped since before the `.aw/` migration, so there is NO compatibility burden - do the right thing and rewrite the spec to match (do not preserve the nested design for users who do not exist).
 
 ## Goal
 
@@ -42,7 +37,7 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
 
 ### Task group 3: spec + tests + this repo
 
-- [x] E-03 Rewrite the nested-gitignore prescription in the comms-convention spec `.aw/records/specs/20260715-1722-01-agent-comms-convention.spec.md` (the `.gitignore  # nested; ignores local/` line ~28 and any prose) to describe the CONSOLIDATED design: the canonical `.aw/` layout ignores lanes via a single framework-owned `repo/.aw/.gitignore` (`records/*/untracked/`); nested per-lane `.gitignore` remains only for the legacy shared `.agents/` layout. Note in the spec's history that nothing had shipped, so this supersedes (not migrates) the earlier nested-only design. Keep the spec's `local/`->`untracked/` naming already reconciled by awuntracked-01.
+- [x] E-03 Rewrite the nested-gitignore prescription in the comms-convention spec `.aw/records/specs/20260715-4qkg03-01-4qkg03-agent-comms-convention.spec.md` (the `.gitignore  # nested; ignores local/` line ~28 and any prose) to describe the CONSOLIDATED design: the canonical `.aw/` layout ignores lanes via a single framework-owned `repo/.aw/.gitignore` (`records/*/untracked/`); nested per-lane `.gitignore` remains only for the legacy shared `.agents/` layout. Note in the spec's history that nothing had shipped, so this supersedes (not migrates) the earlier nested-only design. Keep the spec's `local/`->`untracked/` naming already reconciled by awuntracked-01.
   - Depends on: E-01
   - Expected outcome: the comms spec describes the single `.aw/.gitignore` for the owned layout; `aw specs check` conforms.
   - Execution state: performed
@@ -54,7 +49,7 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
 
 ## Project conventions discovered (Step 0)
 
-- `.aw/` is the framework's EXCLUSIVE canonical namespace (migration spec `20260810-1447-01`:19); the `.agents/`->`.aw/` rename was done precisely because `.agents/` is shared with other tools and `.aw/` is not.
+- `.aw/` is the framework's EXCLUSIVE canonical namespace (migration spec `20260810-hc47zz-01`:19); the `.agents/`->`.aw/` rename was done precisely because `.agents/` is shared with other tools and `.aw/` is not.
 - The "installer does not touch the root .gitignore" rule (engine.py:4290, comms spec:28) is about the USER's `repo/.gitignore` (+ the `aw:untracked` managed block at engine.py:2408) - it does NOT apply to `repo/.aw/.gitignore`, which is inside the owned tree.
 - Nested gitignores are scaffold deliverables (engine.py:4321/4324) + upkept by `_ensure_untracked_gitignore` (awuntrackedfix Order 01). Verified: `.aw/.gitignore` with `records/*/untracked/` correctly ignores `.aw/records/comms/untracked/...` and `.aw/records/prompts/untracked/...` (git check-ignore).
 - Nothing has shipped since before the `.aw/` migration (last release v1.2.0 / v1.3.0-rc.1 both predate awphysical, Aug 10), so there is NO installed base or compatibility burden; the comms spec is rewritten, not preserved.
@@ -86,7 +81,7 @@ Updated scaffold/comms/installer/lane tests assert the single `.aw/.gitignore` (
 
 ## Spec / documentation sync
 
-REQUIRED: rewrite the nested-gitignore prescription in comms-convention spec `20260715-1722-01` (E-03).
+REQUIRED: rewrite the nested-gitignore prescription in comms-convention spec `20260715-4qkg03-01` (E-03).
 
 ## Open questions
 
@@ -112,8 +107,8 @@ Validation-state rule: inspect evidence in a separate pass. Do not mark a `V-*` 
   - Result: pass
 
 - [x] V-03 validates E-03
-  - Required evidence: the comms spec `20260715-1722-01` describes the single `.aw/.gitignore` design (quote the revised line); `aw specs check` exits 0.
-  - Observed evidence: comms spec 20260715-1722-01 rewritten to the single .aw/.gitignore design (superseded note added, nothing shipped); aw specs check exit 0.
+  - Required evidence: the comms spec `20260715-4qkg03-01` describes the single `.aw/.gitignore` design (quote the revised line); `aw specs check` exits 0.
+  - Observed evidence: comms spec 20260715-4qkg03-01 rewritten to the single .aw/.gitignore design (superseded note added, nothing shipped); aw specs check exit 0.
   - Result: pass
 
 - [x] V-04 validates E-04

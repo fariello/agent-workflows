@@ -1,36 +1,19 @@
+---
+id: 3xpxrk
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/3xpxrk.jsonl; use `aw show 3xpxrk`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Honor m0001 marker in status-untooled gate, preserve file modes, and format cutover code patch
-
-- Date: 2026-11-30
-- Kind: child
-- Concern: Rehearsal plan `5qyba0` (`run-20261130T043438Z-3007337`) uncovered three commit-gate, patch-hygiene, and rollback defects for the metadata migration (`m0001`, specification `4sd62s`), tracked in backlog item `lhwdtb`: (1) `agent_workflows/hooks/status_untooled_gate.py::check` never consults `m0001`'s `terminal_commit_marker.json`, so `ipd-status-untooled-gate` refuses the single cutover commit on 10 historical `not-executed`/`superseded` plans whose legacy `## Workflow history` lacked a terminal line; (2) `.aw/system/cutover/metastore-code.cutover.patch` introduces an extra end-of-file (EOF) blank line and `ruff 0.4.4` lint and format diffs (`.pre-commit-config.yaml` pins `ruff-pre-commit` `rev: v0.4.4`, distinct from venv `ruff 0.16.3`), so mutating pre-commit hooks rewrite staged files after step 4a records `tree_id` in `terminal_commit_marker.json` and cause `ipd-executed-transition-gate` to fail closed on retry; and (3) `agent_workflows/migrations/m0001_metadata_v2.py` drops POSIX executable file mode bits (`0755 -> 0644`) during apply and rollback, leaving 10 tracked executable research `.md` files dirty after rollback.
-- Scope: Honor `terminal_commit_marker.json` in `agent_workflows/hooks/status_untooled_gate.py::check` after the fast no-op drift check; preserve POSIX file mode bits across backup, atomic write, and rollback in `agent_workflows/migrations/m0001_metadata_v2.py` without changing existing backup-helper return arity; add behavioral tests in `tests/test_m0001_gate_marker.py` and `tests/test_m0001_roundtrip.py` and commit the verified `main` changes before regenerating the stacked code patch; then in a `HEAD`-based scratch worktree, reconcile `.aw/system/cutover/metastore-code.cutover.patch` (including adapting `TestStatusUntooledGateMarker` to log-format fixtures), re-derive and fix every EOF, trailing-whitespace, and `ruff 0.4.4` lint/format finding across all non-excluded files touched by the combined patches, and regenerate `.aw/system/cutover/metastore-code.cutover.patch` cleanly against `HEAD` plus `.aw/system/cutover/metastore-docs.cutover.patch`.
-- Scope-Paths: .aw/records/plans/pending/20261130-metastore-345-3xpxrk-honor-m0001-marker-in-status-untooled-gate-preserve-file-mod.ipd.md, agent_workflows/hooks/status_untooled_gate.py, agent_workflows/migrations/m0001_metadata_v2.py, .aw/system/cutover/metastore-code.cutover.patch, tests/test_m0001_gate_marker.py, tests/test_m0001_roundtrip.py
-- Item-Dependencies: executed:i1gsan
-- Status: executed
-- Review-Depth: standard
-- Readiness: go-pending-approval
-- Short-Description: Honor m0001 terminal_commit_marker in ipd-status-untooled-gate, preserve file modes in m0001, and format/lint cutover code patch under ruff 0.4.4
-- Work-Kind: bug
-- Priority: high
-- From-Spec: 4sd62s
-- From-Backlog: lhwdtb
-- Blocks-Release: next
-- Set: metastore
-- Order: 345
-- Highest E allocated: 05
-- Author: antigravity/gemini
-- Id: 3xpxrk
 
 > Write and proofread this plan per the technical writing standard, `.aw/system/workflows/technical-writing/technical-writing.md` (`.agents/workflows/technical-writing/technical-writing.md` in a legacy-layout install), including requirement 12 (diagrams).
 
-## Workflow history
+## Concern
 
-- 2026-12-01 executed (aw agy run model=Gemini-4-Neon-High): aw agy run self-finalize: 3xpxrk verified (set metastore, attempt 1).
-- 2026-12-01 approved (aw set): status set to approved
-- 2026-12-01 reviewed (aw set): /plan-review: APPROVE WITH REVISIONS APPLIED; PR-001, PR-002, PR-003, PR-004, PR-005, PR-006
-- 2026-12-01 /plan-review (antigravity/gemini): APPROVE WITH REVISIONS APPLIED; PR-001, PR-002, PR-003, PR-004, PR-005, PR-006
-- 2026-12-01 to-review (aw set): Authored review-ready metastore cutover rehearsal prerequisite plan from 5qyba0 findings
-- 2026-12-01 draft (antigravity/gemini): created.
+Rehearsal plan `5qyba0` (`run-20261130T043438Z-3007337`) uncovered three commit-gate, patch-hygiene, and rollback defects for the metadata migration (`m0001`, specification `4sd62s`), tracked in backlog item `lhwdtb`: (1) `agent_workflows/hooks/status_untooled_gate.py::check` never consults `m0001`'s `terminal_commit_marker.json`, so `ipd-status-untooled-gate` refuses the single cutover commit on 10 historical `not-executed`/`superseded` plans whose legacy `## Workflow history` lacked a terminal line; (2) `.aw/system/cutover/metastore-code.cutover.patch` introduces an extra end-of-file (EOF) blank line and `ruff 0.4.4` lint and format diffs (`.pre-commit-config.yaml` pins `ruff-pre-commit` `rev: v0.4.4`, distinct from venv `ruff 0.16.3`), so mutating pre-commit hooks rewrite staged files after step 4a records `tree_id` in `terminal_commit_marker.json` and cause `ipd-executed-transition-gate` to fail closed on retry; and (3) `agent_workflows/migrations/m0001_metadata_v2.py` drops POSIX executable file mode bits (`0755 -> 0644`) during apply and rollback, leaving 10 tracked executable research `.md` files dirty after rollback.
+
+## Scope
+
+Honor `terminal_commit_marker.json` in `agent_workflows/hooks/status_untooled_gate.py::check` after the fast no-op drift check; preserve POSIX file mode bits across backup, atomic write, and rollback in `agent_workflows/migrations/m0001_metadata_v2.py` without changing existing backup-helper return arity; add behavioral tests in `tests/test_m0001_gate_marker.py` and `tests/test_m0001_roundtrip.py` and commit the verified `main` changes before regenerating the stacked code patch; then in a `HEAD`-based scratch worktree, reconcile `.aw/system/cutover/metastore-code.cutover.patch` (including adapting `TestStatusUntooledGateMarker` to log-format fixtures), re-derive and fix every EOF, trailing-whitespace, and `ruff 0.4.4` lint/format finding across all non-excluded files touched by the combined patches, and regenerate `.aw/system/cutover/metastore-code.cutover.patch` cleanly against `HEAD` plus `.aw/system/cutover/metastore-docs.cutover.patch`.
 
 ## Goal
 

@@ -1,11 +1,13 @@
+---
+subject: y9s4vm
+subject_type: ipd
+---
+<!-- aw-managed: review metadata lives in .aw/records/meta/y9s4vm.jsonl; use aw show y9s4vm; agents read .aw/AGENT_QUICKSTART.md -->
 # Review: show what a source already graduated to before authoring another plan for it, orchestrator y9s4vm (Set graduate)
 
-- Subject-Id: y9s4vm
-- Subject-Type: ipd
-- Reviewed-At: 2026-09-09
-- Reviewer: opencode its_direct/pt3-claude-opus-5-1m-us
-- Verdict: APPROVE WITH REVISIONS APPLIED
-- Readiness: go-pending-approval
+## Readiness
+
+go-pending-approval
 
 ## Round 1
 

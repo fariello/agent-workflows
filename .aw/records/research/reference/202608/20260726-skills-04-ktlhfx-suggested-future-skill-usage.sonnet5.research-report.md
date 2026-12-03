@@ -1,16 +1,8 @@
 ---
 id: ktlhfx
-created: 20260802
-set: skills
-order: 04
-topic: []
-model: sonnet5
-kind: research-report
 status: reference
-outcome: informational
-summary: Migrated from 20260726-skills-04-ktlhfx-suggested-future-skill-usage.sonnet5.research-report.md.
-consumed-by: []
 ---
+<!-- aw-managed: metadata lives in .aw/records/meta/ktlhfx.jsonl; use `aw show ktlhfx`; agents read .aw/AGENT_QUICKSTART.md -->
 # Suggested Future Skill Usage for `fariello/agent-workflows`
 
 **Prepared by:** Claude Sonnet 5
@@ -22,6 +14,10 @@ consumed-by: []
 **What this document is not:** a replacement for the reconciliation reports' own detail. Where a recommendation here compresses a longer discussion, the relevant section number in the delivery reconciliation report is cited so you can go back to the full reasoning.
 
 ---
+
+## Summary
+
+Migrated from 20260726-skills-04-ktlhfx-suggested-future-skill-usage.sonnet5.research-report.md.
 
 ## 1. Executive summary
 

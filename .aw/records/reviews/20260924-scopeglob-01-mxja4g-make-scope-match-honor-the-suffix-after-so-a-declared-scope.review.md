@@ -1,10 +1,9 @@
+---
+subject: mxja4g
+subject_type: ipd
+---
+<!-- aw-managed: review metadata lives in .aw/records/meta/mxja4g.jsonl; use aw show mxja4g; agents read .aw/AGENT_QUICKSTART.md -->
 # Review findings: plan mxja4g
-
-- Subject-Id: mxja4g
-- Subject-Type: ipd
-- Reviewed-At: 2026-09-24
-- Reviewer: opencode/its_direct-pt3-claude-opus-5-1m-us
-- Verdict: APPROVE WITH REVISIONS APPLIED
 
 ## Round 1
 

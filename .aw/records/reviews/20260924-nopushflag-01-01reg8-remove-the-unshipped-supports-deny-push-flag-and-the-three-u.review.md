@@ -1,10 +1,9 @@
+---
+subject: 01reg8
+subject_type: ipd
+---
+<!-- aw-managed: review metadata lives in .aw/records/meta/01reg8.jsonl; use aw show 01reg8; agents read .aw/AGENT_QUICKSTART.md -->
 # Review: Remove the unshipped supports_deny_push flag and the three unenforced action verdicts
-
-- Subject-Id: 01reg8
-- Subject-Type: ipd
-- Reviewed-At: 2026-09-25
-- Reviewer: opencode its_direct/pt3-claude-opus-5-1m-us
-- Verdict: APPROVE WITH REVISIONS APPLIED
 
 ## Round 1
 

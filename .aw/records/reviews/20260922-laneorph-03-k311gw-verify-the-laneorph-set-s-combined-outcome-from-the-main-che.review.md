@@ -1,10 +1,9 @@
+---
+subject: k311gw
+subject_type: ipd
+---
+<!-- aw-managed: review metadata lives in .aw/records/meta/k311gw.jsonl; use aw show k311gw; agents read .aw/AGENT_QUICKSTART.md -->
 # Review: Verify the laneorph Set's combined outcome from the main checkout
-
-- Subject-Id: k311gw
-- Subject-Type: ipd
-- Reviewed-At: 2026-09-22
-- Reviewer: opencode its_direct/pt3-claude-opus-5-1m-us
-- Verdict: APPROVE WITH REVISIONS APPLIED
 
 ## Round 1
 

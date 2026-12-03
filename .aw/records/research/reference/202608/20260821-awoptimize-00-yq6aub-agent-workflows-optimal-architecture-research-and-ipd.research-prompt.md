@@ -1,17 +1,8 @@
 ---
 id: yq6aub
-created: 20260821
-set: awoptimize
-order: 00
-topic: [workflow-reliability, anti-false-completion, portability, orchestration, verification]
-model:
-kind: research-prompt
 status: reference
-outcome: adopted
-summary: Originating prompt: optimal-architecture research + conformant IPD Set for the reusable coding-agent workflows (run on GPT 5.6 Sol Extra High)
-consumed-by: [p070c8]
 ---
-
+<!-- aw-managed: metadata lives in .aw/records/meta/yq6aub.jsonl; use `aw show yq6aub`; agents read .aw/AGENT_QUICKSTART.md -->
 <!-- aw-prompt: Kind: research | Status: pending | Created: 2026-08-21 | Author: Codex (GPT-5.6 Sol) | Targets: Codex GPT-5.6 Sol, Gemini 3.7 Flash Medium, Claude Opus 5, GLM 5.3, and capable successor coding models | Concerns: workflow reliability, anti-false-completion controls, cross-model and cross-host portability, skills, orchestration, context isolation, verification, and coding-agent effectiveness | Results-go-to: FILED under .aw/records/research/ and .aw/records/plans/ once completed. This HTML comment is pipeline metadata only; it is invisible when pasted into a chat and is not part of the prompt. -->
 You are the principal investigator and implementation architect for a rigorous redesign of the reusable coding-agent workflows in the `fariello/agent-workflows` repository. Combine the judgment of a senior agent-harness engineer, prompt and context engineer, applied evaluation scientist, developer-tools architect, software verification lead, and skeptical staff engineer. Your job is not to produce generic prompt-engineering advice. You must inspect the real repository, research the real capabilities and constraints of the named models and hosts, test important assumptions where practical, and produce an implementation-ready IPD Set that identifies the optimal architecture for this project.
 
@@ -67,6 +58,10 @@ Important existing repository principles include:
 Treat these as the current design baseline to inspect, not as conclusions that may not be questioned. Preserve good invariants, identify obsolete or contradictory rules, and propose changes only when supported by repository evidence, model/host documentation, experiments, or careful engineering reasoning.
 
 # Non-negotiable investigation method
+
+## Summary
+
+Originating prompt: optimal-architecture research + conformant IPD Set for the reusable coding-agent workflows (run on GPT 5.6 Sol Extra High)
 
 ## 1. Inspect the repository comprehensively
 

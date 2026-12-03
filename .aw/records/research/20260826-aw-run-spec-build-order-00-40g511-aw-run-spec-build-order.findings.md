@@ -1,22 +1,17 @@
 ---
 id: 40g511
-created: 20260826
-set: aw-run-spec-build-order
-order: 00
-topic: [runner, dependencies, build-order, agentadhere, awoptimize]
-model:
-kind: findings
 status: todo
-outcome: adopted
-summary: What exists vs net-new for the aw run deterministic run-and-verify spec (25kzda): build-order dependency map
-consumed-by: [25kzda]
 ---
-
+<!-- aw-managed: metadata lives in .aw/records/meta/40g511.jsonl; use `aw show 40g511`; agents read .aw/AGENT_QUICKSTART.md -->
 # Build-order map: `aw <host> run` spec (25kzda) vs. the existing codebase
 
 Companion to spec `.aw/records/specs/approved/20260826-25kzda-01-25kzda-aw-run-deterministic-run-and-verify.spec.md`
 (id `25kzda`). Verdicts are evidence-backed from a code sweep on 2026-08-26. Purpose: sequence the
 IPD Set(s) that implement the spec, reusing what exists instead of rebuilding it.
+
+## Summary
+
+What exists vs net-new for the aw run deterministic run-and-verify spec (25kzda): build-order dependency map
 
 ## The central finding
 

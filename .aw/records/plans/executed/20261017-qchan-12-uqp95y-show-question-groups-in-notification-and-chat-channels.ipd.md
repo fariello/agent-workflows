@@ -1,29 +1,17 @@
+---
+id: uqp95y
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/uqp95y.jsonl; use `aw show uqp95y`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Show question groups in notification and chat channels
 
-- Date: 2026-10-17
-- Kind: child
-- Concern: In large queues where multiple sibling artifacts ask the same question (such as 74 artifacts sharing a fingerprint), Order 08 (`jshwxb`) groups open questions by fingerprint via `question_inbox.group_open_questions` and provides group-level answering via `question_inbox.write_group_answer` and `aw runs answer --group`. However, notification channels (Order 09 `txl556`) and chat channels were deferred (backlog `4brk8a`). Currently, `notify.core.dispatch_checkpoint` reads ungrouped open questions with `question_inbox.read_open_questions`, and `notify.core.build_batch` creates notifications per individual question. In terse mode, channels report total questions without group awareness; in full mode, channels output redundant question blocks per artifact prompting individual question answers (`aw runs answer <run_id> <qid>`) instead of group answers (`aw runs answer <run_id> --group <group_id>`); and inbound event routing (`notify.core.apply_inbound`) resolves only individual question routes.
-- Scope: IN: extending `OutboundQuestion` and `OutboundBatch` in `agent_workflows/notify/core.py` with question group metadata (`group_id`, member question IDs, raiser artifact id6s, unblock count, total member count); updating `build_batch` to accept `question_inbox.QuestionGroup` objects and render one entry per deduplicated group with the group answer command (`aw runs answer <run_id> --group <group_id>`); updating `dispatch_checkpoint` to consume `question_inbox.group_open_questions(run_dir, state)`, track every member question in `notify/sent.jsonl`, and send ONE acknowledgement per answered group instead of one per member; updating `agent_workflows/notify/registry.py` and `apply_inbound` in `notify/core.py` to register and route inbound group events to `question_inbox.write_group_answer`; updating `agent_workflows/notify/webhook.py` to add the group fields to the `aw.notify/v1` JSON; updating `TelegramChannel.send` in `agent_workflows/notify/telegram.py` so full mode sends one message per group and registers its routes with the `group_id` (without this no channel ever creates a group route, so inbound group routing would be unreachable); a CHANGELOG line and the terse/full-mode description in `docs/notifications.md` (written by `mrlblc`, hence the dependency); and behavioral tests in `tests/test_notify_groups.py`. OUT: implementing `group_open_questions` or `write_group_answer` (owned by `jshwxb`, executed); the Telegram receiver, poller, verification and offset handling (owned by `qrup8m`, executed; only `TelegramChannel.send`'s full-mode loop and its route registration change here); `aw notify` CLI commands and the creation of `docs/notifications.md` (owned by `mrlblc`).
-- Scope-Paths: agent_workflows/notify/core.py, agent_workflows/notify/registry.py, agent_workflows/notify/webhook.py, agent_workflows/notify/telegram.py, tests/test_notify_groups.py, CHANGELOG.md, docs/notifications.md
-- Item-Dependencies: executed:jshwxb, executed:txl556, executed:qrup8m, executed:mrlblc
-- Status: executed
-- Readiness: go-pending-approval
-- Work-Kind: feature
-- Priority: low
-- From-Backlog: 4brk8a
-- Set: qchan
-- Order: 12
-- Highest E allocated: 08
-- Author: antigravity
-- Id: uqp95y
+## Concern
 
-## Workflow history
-- 2026-10-18 executed (aw oc run model=uri/its_direct/pt3-claude-opus-5.5-1m-us variant=high profile=opus): aw oc run self-finalize: uqp95y verified (set qchan, attempt 1).
-- 2026-10-18 approved (aw set): status set to approved
-- 2026-10-18 reviewed (aw set): /plan-review (opencode/its_direct/pt3-claude-opus-5.5-1m-us): APPROVE WITH REVISIONS APPLIED; PR-001..PR-010
+In large queues where multiple sibling artifacts ask the same question (such as 74 artifacts sharing a fingerprint), Order 08 (`jshwxb`) groups open questions by fingerprint via `question_inbox.group_open_questions` and provides group-level answering via `question_inbox.write_group_answer` and `aw runs answer --group`. However, notification channels (Order 09 `txl556`) and chat channels were deferred (backlog `4brk8a`). Currently, `notify.core.dispatch_checkpoint` reads ungrouped open questions with `question_inbox.read_open_questions`, and `notify.core.build_batch` creates notifications per individual question. In terse mode, channels report total questions without group awareness; in full mode, channels output redundant question blocks per artifact prompting individual question answers (`aw runs answer <run_id> <qid>`) instead of group answers (`aw runs answer <run_id> --group <group_id>`); and inbound event routing (`notify.core.apply_inbound`) resolves only individual question routes.
 
-- 2026-10-18 to-review (antigravity): authored review-ready from backlog 4brk8a.
-- 2026-10-18 draft (antigravity): created.
+## Scope
+
+IN: extending `OutboundQuestion` and `OutboundBatch` in `agent_workflows/notify/core.py` with question group metadata (`group_id`, member question IDs, raiser artifact id6s, unblock count, total member count); updating `build_batch` to accept `question_inbox.QuestionGroup` objects and render one entry per deduplicated group with the group answer command (`aw runs answer <run_id> --group <group_id>`); updating `dispatch_checkpoint` to consume `question_inbox.group_open_questions(run_dir, state)`, track every member question in `notify/sent.jsonl`, and send ONE acknowledgement per answered group instead of one per member; updating `agent_workflows/notify/registry.py` and `apply_inbound` in `notify/core.py` to register and route inbound group events to `question_inbox.write_group_answer`; updating `agent_workflows/notify/webhook.py` to add the group fields to the `aw.notify/v1` JSON; updating `TelegramChannel.send` in `agent_workflows/notify/telegram.py` so full mode sends one message per group and registers its routes with the `group_id` (without this no channel ever creates a group route, so inbound group routing would be unreachable); a CHANGELOG line and the terse/full-mode description in `docs/notifications.md` (written by `mrlblc`, hence the dependency); and behavioral tests in `tests/test_notify_groups.py`. OUT: implementing `group_open_questions` or `write_group_answer` (owned by `jshwxb`, executed); the Telegram receiver, poller, verification and offset handling (owned by `qrup8m`, executed; only `TelegramChannel.send`'s full-mode loop and its route registration change here); `aw notify` CLI commands and the creation of `docs/notifications.md` (owned by `mrlblc`).
 
 ## Goal
 

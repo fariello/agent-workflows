@@ -1,10 +1,9 @@
+---
+subject: c8wjpi
+subject_type: ipd
+---
+<!-- aw-managed: review metadata lives in .aw/records/meta/c8wjpi.jsonl; use aw show c8wjpi; agents read .aw/AGENT_QUICKSTART.md -->
 # Review findings: plan c8wjpi
-
-- Subject-Id: c8wjpi
-- Subject-Type: ipd
-- Reviewed-At: 2026-09-26
-- Reviewer: antigravity
-- Verdict: APPROVE WITH REVISIONS APPLIED
 
 ## Round 1
 

@@ -1,10 +1,9 @@
+---
+subject: 3e0vfy
+subject_type: ipd
+---
+<!-- aw-managed: review metadata lives in .aw/records/meta/3e0vfy.jsonl; use aw show 3e0vfy; agents read .aw/AGENT_QUICKSTART.md -->
 # Review findings: ipd 3e0vfy
-
-- Subject-Id: 3e0vfy
-- Subject-Type: ipd
-- Reviewed-At: 2026-11-26
-- Reviewer: antigravity/gemini
-- Verdict: APPROVE WITH REVISIONS APPLIED
 
 ## Round 1
 

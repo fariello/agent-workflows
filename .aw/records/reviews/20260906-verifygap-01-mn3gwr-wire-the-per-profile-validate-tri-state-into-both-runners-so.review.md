@@ -1,11 +1,13 @@
+---
+subject: mn3gwr
+subject_type: ipd
+---
+<!-- aw-managed: review metadata lives in .aw/records/meta/mn3gwr.jsonl; use aw show mn3gwr; agents read .aw/AGENT_QUICKSTART.md -->
 # Review: wire the per-profile validate tri-state into both runners (child mn3gwr, Set verifygap)
 
-- Subject-Id: mn3gwr
-- Subject-Type: ipd
-- Reviewed-At: 2026-09-06
-- Reviewer: opencode its_direct/pt3-claude-opus-5-1m-us
-- Verdict: APPROVE WITH REVISIONS APPLIED
-- Readiness: go-pending-approval
+## Readiness
+
+go-pending-approval
 
 ## Round 1
 

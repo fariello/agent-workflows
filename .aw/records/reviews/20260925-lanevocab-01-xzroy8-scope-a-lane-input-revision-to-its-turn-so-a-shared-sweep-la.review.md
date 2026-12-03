@@ -1,10 +1,9 @@
+---
+subject: xzroy8
+subject_type: ipd
+---
+<!-- aw-managed: review metadata lives in .aw/records/meta/xzroy8.jsonl; use aw show xzroy8; agents read .aw/AGENT_QUICKSTART.md -->
 # Review: Scope a lane input revision to its turn so a shared sweep lane attaches the right plan
-
-- Subject-Id: xzroy8
-- Subject-Type: ipd
-- Reviewed-At: 2026-09-25
-- Reviewer: opencode its_direct/pt3-claude-opus-5-1m-us
-- Verdict: APPROVE WITH REVISIONS APPLIED
 
 ## Round 1
 

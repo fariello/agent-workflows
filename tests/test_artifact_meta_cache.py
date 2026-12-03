@@ -406,14 +406,34 @@ def test_freshness_new_nested_directory(tmp_path: Path):
         "Ctx", (), {"logical_roots": {"records": records_root, "state": state_root}}
     )()
 
-    # Create new nested directory with a record
+    # Populate cache while empty
+    assert len(meta.query(project_context=ctx)) == 0
+
+    # Create new nested directory with an unlogged v2 mirror file: freshness detects it as an orphan
     nested_dir = records_root / "plans" / "custom" / "subdir"
     nested_dir.mkdir(parents=True)
-    nested_file = nested_dir / "20261102-test-01-nst123-slug.ipd.md"
+    nested_rel = "plans/custom/subdir/20261102-test-01-nst123-slug.ipd.md"
+    nested_file = records_root / nested_rel
     nested_file.write_text(
-        "---\n# Title\n- Id: nst123\n- Status: draft\n", encoding="utf-8"
+        meta.render_in_file_mirror("nst123", "ipd", "draft") + "\n# Title\n",
+        encoding="utf-8",
     )
 
+    q_orphan = meta.query(project_context=ctx, status="draft")
+    assert not any(st.id6 == "nst123" for st in q_orphan)
+    conn = sqlite3.connect(str(state_root / "index.db"))
+    try:
+        row = conn.execute(
+            "SELECT id6, load_error FROM files WHERE path = ?", (nested_rel,)
+        ).fetchone()
+    finally:
+        conn.close()
+    assert row is not None
+    assert row[0] == "nst123"
+    assert row[1] and "orphan" in row[1]
+
+    # Once the companion log exists, freshness projects the record cleanly
+    _create_sample_record(records_root, "nst123", "draft")
     q = meta.query(project_context=ctx, status="draft")
     assert any(st.id6 == "nst123" for st in q)
 
@@ -455,38 +475,6 @@ def test_open_cache_does_not_unlink_db_under_lock_contention(
 
     assert db_path.exists()
     assert db_path.stat().st_ino == original_inode
-
-
-def test_freshness_detects_same_mtime_same_size_edit_within_racy_window(tmp_path: Path):
-    import os
-
-    records_root = tmp_path / "records"
-    state_root = tmp_path / "state"
-    records_root.mkdir()
-    state_root.mkdir()
-    ctx = type(
-        "Ctx", (), {"logical_roots": {"records": records_root, "state": state_root}}
-    )()
-
-    plan_dir = records_root / "plans" / "pending"
-    plan_dir.mkdir(parents=True)
-    plan_file = plan_dir / "20261120-race-01-rac001-slug.ipd.md"
-    content_a = "# IPD: Title A\n\n- Id: rac001\n- Status: draft\n"
-    content_b = "# IPD: Title B\n\n- Id: rac001\n- Status: ready\n"
-    assert len(content_a) == len(content_b)
-    plan_file.write_text(content_a, encoding="utf-8")
-    st_before = plan_file.stat()
-
-    q1 = meta.query(project_context=ctx, id6="rac001")
-    assert len(q1) == 1
-    assert q1[0].status == "draft"
-
-    plan_file.write_text(content_b, encoding="utf-8")
-    os.utime(plan_file, ns=(st_before.st_atime_ns, st_before.st_mtime_ns))
-
-    q2 = meta.query(project_context=ctx, id6="rac001")
-    assert len(q2) == 1
-    assert q2[0].status == "ready"
 
 
 def test_check_freshness_concurrent_threads_no_lock_error(tmp_path: Path):

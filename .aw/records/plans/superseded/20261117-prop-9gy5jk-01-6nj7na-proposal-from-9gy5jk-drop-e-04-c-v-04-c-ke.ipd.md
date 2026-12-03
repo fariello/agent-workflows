@@ -1,27 +1,19 @@
+---
+id: 6nj7na
+status: superseded
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/6nj7na.jsonl; use `aw show 6nj7na`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Proposal from 9gy5jk: Drop E-04(c)/V-04(c) (ke
-
-- Date: 2026-11-17
-- Kind: child
-- Concern: TODO.
-- Scope: TODO.
-- Scope-Paths: TODO (comma-separated repo-relative paths or pathspecs)
-- Item-Dependencies: unresolved
-- Status: superseded
-- Blocks-Release: next
-- Work-Kind: feature
-- Priority: high
-- Set: prop-9gy5jk
-- Order: 1
-- Highest E allocated: 01
-- Author: aw agy run model=Gemini-4-Hydrogen-High
-- Id: 6nj7na
 
 > Write and proofread this plan per the technical writing standard, `.aw/system/workflows/technical-writing/technical-writing.md` (`.agents/workflows/technical-writing/technical-writing.md` in a legacy-layout install), including requirement 12 (diagrams).
 
-## Workflow history
+## Concern
 
-- 2026-11-17 superseded (aw set): Superseded: 9gy5jk completed via maintainer answers and finalized as executed; 6nj7na was scaffolded from stale attempt-1 proposal
-- 2026-11-17 draft (aw agy run model=Gemini-4-Hydrogen-High): created.
+TODO.
+
+## Scope
+
+TODO.
 
 ## Goal
 

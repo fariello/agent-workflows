@@ -1,16 +1,8 @@
-- Id: awqzuh
-- Status: done
-- Graduated-To: histlabel
-- Set: histlabel
-- Priority: low
-- Work-Kind: chore
-- Summary: aw backlog set writes a different history label depending on spelling: done (aw set) positionally versus set (aw backlog) with --status
-
-## Workflow history
-- 2026-10-01 set (aw backlog): closed by aw oc run: IPD jbipfa executed (every IPD carrier is executed and this run executed .aw/records/plans/executed/20260930-histlabel-01-jbipfa-give-the-shared-backlog-history-writer-its-transition-label.ipd.md); evidence .aw/records/plans/executed/20260930-histlabel-01-jbipfa-give-the-shared-backlog-history-writer-its-transition-label.ipd.md
-- 2026-09-30 set (aw backlog): graduated by run run-20260930T053053Z-3200037: jbipfa
-- 2026-09-28 created (aw backlog): aw backlog set writes a different history label depending on spelling: done (aw set) positionally versus set (aw backlog) with --status
-
+---
+id: awqzuh
+status: done
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/awqzuh.jsonl; use `aw show awqzuh`; agents read .aw/AGENT_QUICKSTART.md -->
 Measured at plan review of eikajx (2026-09-28) by driving both spellings over identical fixtures in scratch repositories.
 
 THE OBSERVATION. The two spellings of the same transition write DIFFERENT history labels:
@@ -31,3 +23,7 @@ SUGGESTED FIX, with its risk stated. Give `backlog._reattach_history` the label 
 DO NOT 'FIX' THIS BY MAKING close_on_answer PATCH THE LABEL AFTER THE CALL. That re-creates the bespoke per-caller history writer that eikajx exists to delete.
 
 NOTED AT: plan eikajx review, finding F-13 / decision D-3. eikajx deliberately ACCEPTS the `set (aw backlog)` label rather than widening the shared writer.
+
+## Summary
+
+aw backlog set writes a different history label depending on spelling: done (aw set) positionally versus set (aw backlog) with --status

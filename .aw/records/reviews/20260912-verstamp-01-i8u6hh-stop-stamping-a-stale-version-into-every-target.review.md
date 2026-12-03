@@ -1,11 +1,13 @@
+---
+subject: i8u6hh
+subject_type: ipd
+---
+<!-- aw-managed: review metadata lives in .aw/records/meta/i8u6hh.jsonl; use aw show i8u6hh; agents read .aw/AGENT_QUICKSTART.md -->
 # Review: stop stamping a stale VERSION into every target, child i8u6hh (Set verstamp)
 
-- Subject-Id: i8u6hh
-- Subject-Type: ipd
-- Reviewed-At: 2026-09-12
-- Reviewer: opencode its_direct/pt3-claude-opus-5-1m-us
-- Verdict: APPROVE WITH REVISIONS APPLIED
-- Readiness: go-pending-approval
+## Readiness
+
+go-pending-approval
 
 ## Round 1
 

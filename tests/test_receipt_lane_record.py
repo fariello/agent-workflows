@@ -13,6 +13,7 @@ from unittest import mock
 
 from agent_workflows import (
     agy_runipd,
+    artifact_meta,
     check_engine,
     ipd_lifecycle,
     oc_runipd,
@@ -287,8 +288,11 @@ class TestReceiptLaneRecord(unittest.TestCase):
                 / "20260901-demo-01-pid005-demo.ipd.md"
             )
             plan_text = plan_p.read_text(encoding="utf-8")
+            plan_state = artifact_meta.read(
+                "pid005", project_context=artifact_meta.legacy_context(root)
+            )
             p_digest = ipd_lifecycle.plan_content_digest(plan_text)
-            f_digest = ipd_lifecycle.frozen_region_digest(plan_text)
+            f_digest = ipd_lifecycle.frozen_region_digest(plan_text, state=plan_state)
 
             # 1. Schema v1 receipt (no frozen_region_digest, no lane)
             rcpt_v1 = {
@@ -298,7 +302,9 @@ class TestReceiptLaneRecord(unittest.TestCase):
                 "base_head": base,
                 "plan_content_digest": p_digest,
             }
-            self.assertTrue(ipd_lifecycle.receipt_is_current(rcpt_v1, plan_text))
+            self.assertTrue(
+                ipd_lifecycle.receipt_is_current(rcpt_v1, plan_text, state=plan_state)
+            )
 
             # 2. Schema v2 receipt (frozen_region_digest, no lane)
             rcpt_v2 = {
@@ -309,7 +315,9 @@ class TestReceiptLaneRecord(unittest.TestCase):
                 "plan_content_digest": p_digest,
                 "frozen_region_digest": f_digest,
             }
-            self.assertTrue(ipd_lifecycle.receipt_is_current(rcpt_v2, plan_text))
+            self.assertTrue(
+                ipd_lifecycle.receipt_is_current(rcpt_v2, plan_text, state=plan_state)
+            )
 
             # 3. Schema v3 receipt written by real ipd_lifecycle.begin (no lane)
             rcpt_path = ipd_lifecycle.receipt_path_for(root, "pid005")
@@ -329,7 +337,9 @@ class TestReceiptLaneRecord(unittest.TestCase):
             assert rcpt_v3 is not None
             self.assertEqual(rcpt_v3["schema_version"], 3)
             self.assertNotIn("lane", rcpt_v3)
-            self.assertTrue(ipd_lifecycle.receipt_is_current(rcpt_v3, plan_text))
+            self.assertTrue(
+                ipd_lifecycle.receipt_is_current(rcpt_v3, plan_text, state=plan_state)
+            )
 
             # Candidate enumeration fallback runs cleanly on all
             exec_tree = check_engine._plan_execution_tree(root, "pid005", base)
@@ -432,20 +442,15 @@ class TestReceiptLaneRecord(unittest.TestCase):
                     )
 
                     plan_id = "pid007"
-                    plan_dir = repo / ".aw/records/plans/pending"
-                    plan_dir.mkdir(parents=True)
-                    plan_p = plan_dir / f"20261001-demo-01-{plan_id}-demo.ipd.md"
-                    plan_p.write_text(
-                        RecordBuilder().plan(
-                            title="Demo",
-                            id6=plan_id,
-                            set="demo",
-                            status="approved",
-                            scope_paths="src/demo.py",
-                            body="## Goal\nDemo",
-                            text_only=True,
-                        ),
-                        encoding="utf-8",
+                    plan_p = RecordBuilder(repo).plan(
+                        title="Demo",
+                        id6=plan_id,
+                        set="demo",
+                        when="2026-10-01",
+                        slug="demo",
+                        status="approved",
+                        scope_paths="src/demo.py",
+                        body="## Goal\nDemo",
                     )
                     subprocess.run(["git", "-C", str(repo), "add", "."], check=True)
                     subprocess.run(
@@ -641,20 +646,15 @@ class TestReceiptLaneRecord(unittest.TestCase):
             subprocess.run(["git", "-C", str(repo), "commit", "-m", "init"], check=True)
 
             plan_id = "pid008"
-            plan_dir = repo / ".aw/records/plans/pending"
-            plan_dir.mkdir(parents=True)
-            plan_p = plan_dir / f"20261001-demo-01-{plan_id}-demo.ipd.md"
-            plan_p.write_text(
-                RecordBuilder().plan(
-                    title="Demo",
-                    id6=plan_id,
-                    set="demo",
-                    status="approved",
-                    scope_paths="src/demo.py",
-                    body="## Goal\nDemo",
-                    text_only=True,
-                ),
-                encoding="utf-8",
+            plan_p = RecordBuilder(repo).plan(
+                title="Demo",
+                id6=plan_id,
+                set="demo",
+                when="2026-10-01",
+                slug="demo",
+                status="approved",
+                scope_paths="src/demo.py",
+                body="## Goal\nDemo",
             )
             subprocess.run(["git", "-C", str(repo), "add", "."], check=True)
             subprocess.run(["git", "-C", str(repo), "commit", "-m", "plan"], check=True)

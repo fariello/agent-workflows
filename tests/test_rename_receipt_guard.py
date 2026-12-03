@@ -48,34 +48,37 @@ class _GuardCase(unittest.TestCase):
         self.research = self.tmp / ".aw" / "records" / "research"
         for d in (self.specs, self.plans, self.research):
             d.mkdir(parents=True)
-        (self.specs / SPEC).write_text(
-            RecordBuilder().spec(
-                title="My",
-                when="2026-07-01",
-                id6="s11111",
-                set="grp",
-                status="draft",
-                text_only=True,
-            ),
-            encoding="utf-8",
+        rb = RecordBuilder(self.tmp)
+        rb.materialize(
+            "spec",
+            id6="s11111",
+            fields={"status": "draft", "set": "grp", "order": 1},
+            body="# Spec: My\n",
+            destination=self.specs / SPEC,
         )
-        (self.plans / TARGET_PLAN).write_text(
-            RecordBuilder().plan(
-                title="tgt",
-                when="2026-07-01",
-                id6="p33333",
-                status="draft",
-                set="p33333",
-                order=1,
-                text_only=True,
-            ),
-            encoding="utf-8",
+        rb.plan(
+            title="tgt",
+            when="2026-07-01",
+            id6="p33333",
+            status="draft",
+            set="p33333",
+            order=1,
+            slug="tgt",
         )
-        (self.research / RESEARCH).write_text(
-            RecordBuilder().research(
-                when="2026-07-01", id6="r44444", set="seta", text_only=True
-            ),
-            encoding="utf-8",
+        rb.materialize(
+            "research",
+            id6="r44444",
+            fields={
+                "created": "2026-07-01",
+                "set": "seta",
+                "order": 1,
+                "research_kind": "research-report",
+                "topic": ["Demo research topic"],
+                "status": "reference",
+                "outcome": "informational",
+            },
+            body="# Research\n",
+            destination=self.research / RESEARCH,
         )
 
     def _cite(self, cite: str, *, in_action_only: bool = False, receipt: bool = True):
@@ -84,35 +87,28 @@ class _GuardCase(unittest.TestCase):
             f"- [ ] E-01 Update the behavior described by {cite}.\n"
             "  - Execution state: pending"
         )
-        self.in_flight = self.plans / IN_FLIGHT
-        self.in_flight.write_text(
-            RecordBuilder().plan(
-                title="p22222",
-                when="2026-07-01",
-                id6="p22222",
-                status="approved",
-                set="x",
-                order=1,
-                scope_paths="agent_workflows/x.py" if in_action_only else cite,
-                body=body,
-                text_only=True,
-            ),
-            encoding="utf-8",
+        rb = RecordBuilder(self.tmp)
+        self.in_flight = rb.plan(
+            title="p22222",
+            when="2026-07-01",
+            id6="p22222",
+            status="approved",
+            set="x",
+            order=1,
+            slug="x",
+            scope_paths="agent_workflows/x.py" if in_action_only else cite,
+            body=body,
         )
-        self.sibling = self.plans / SIBLING
-        self.sibling.write_text(
-            RecordBuilder().plan(
-                title="p55555",
-                when="2026-07-01",
-                id6="p55555",
-                status="approved",
-                set="x",
-                order=1,
-                scope_paths=cite,
-                body=body,
-                text_only=True,
-            ),
-            encoding="utf-8",
+        self.sibling = rb.plan(
+            title="p55555",
+            when="2026-07-01",
+            id6="p55555",
+            status="approved",
+            set="y",
+            order=1,
+            slug="y",
+            scope_paths=cite,
+            body=body,
         )
         self.test_file = self.tmp / "tests" / "test_cites.py"
         self.test_file.parent.mkdir(exist_ok=True)

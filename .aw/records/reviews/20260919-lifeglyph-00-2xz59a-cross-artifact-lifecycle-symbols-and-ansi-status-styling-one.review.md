@@ -1,11 +1,13 @@
+---
+subject: 2xz59a
+subject_type: ipd
+---
+<!-- aw-managed: review metadata lives in .aw/records/meta/2xz59a.jsonl; use aw show 2xz59a; agents read .aw/AGENT_QUICKSTART.md -->
 # Review findings: plan 2xz59a
 
-- Subject-Id: 2xz59a
-- Subject-Type: ipd
-- Reviewed-At: 2026-09-19
-- Reviewer: opencode/its_direct-pt3-claude-opus-5-1m-us
-- Verdict: REVIEWED - OPEN QUESTIONS
-- Readiness: no-go
+## Readiness
+
+no-go
 
 ## Round 1
 

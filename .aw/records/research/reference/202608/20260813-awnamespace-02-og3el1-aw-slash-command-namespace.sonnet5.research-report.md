@@ -1,20 +1,15 @@
 ---
 id: og3el1
-created: 20260813
-set: awnamespace
-order: 02
-topic: [slash-commands, namespace, installer, host-adapters]
-model: sonnet5
-kind: research-report
 status: reference
-outcome: none-yet
-summary: sonnet5 report.
-consumed-by: []
 ---
-
+<!-- aw-managed: metadata lives in .aw/records/meta/og3el1.jsonl; use `aw show og3el1`; agents read .aw/AGENT_QUICKSTART.md -->
 # AI coding agent slash commands: namespacing research for `/aw <verb>`
 
 All sources accessed August 13, 2026 unless a different access/publication date is noted inline. Documented facts are attributed to specific URLs; anything not directly stated in official documentation is explicitly marked as inference or unverified.
+
+## Summary
+
+sonnet5 report.
 
 ## 1. Executive summary and recommendation
 

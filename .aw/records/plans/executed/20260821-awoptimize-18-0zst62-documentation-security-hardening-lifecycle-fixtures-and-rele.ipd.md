@@ -1,23 +1,17 @@
+---
+id: 0zst62
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/0zst62.jsonl; use `aw show 0zst62`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Documentation Security Hardening Lifecycle Fixtures and Release Readiness
 
-- Date: 2026-08-21
-- Kind: child
-- Concern: Make the cutover truthful, safe, and reversible, and produce a GO/NO-GO without publishing.
-- Scope: Operator/author/security docs (generated from evidence registries) + threat-model hardening + clean-install/update/rollback lifecycle fixtures + a final release-readiness review that never tags/publishes/pushes.
-- Status: executed
-- Set: awoptimize
-- Order: 18
-- Highest E allocated: 05
-- Author: opencode (its_direct/pt3-claude-opus-4.8-1m-us)
-- Id: 0zst62
+## Concern
 
-## Workflow history
+Make the cutover truthful, safe, and reversible, and produce a GO/NO-GO without publishing.
 
-- 2026-08-21 draft (opencode (its_direct/pt3-claude-opus-4.8-1m-us)): created.
-- 2026-08-21 authored (opencode (its_direct/pt3-claude-opus-4.8-1m-us)): body carved from superseded old-Order-08 E-05..E-09 into 5 right-sized E-items (docs rendered from registries, model-profile docs, security hardening, lifecycle matrix fixtures, GO/NO-GO release-readiness); the final Order.
-- 2026-08-21 /plan-review (opencode (its_direct/pt3-claude-opus-4.8-1m-us)): APPROVE WITH REVISIONS APPLIED; GO - PENDING HUMAN APPROVAL. Deps on 17 + all prior justified; the never-tag/publish/push + GO/NO-GO-only invariant is airtight (9 hits) and cites RELEASING.md / release-review Section 9; docs render from registries (no prose exceeding claims). PR-002 (MEDIUM, rubric C): E-03/E-05 said generic "leak scan" without naming the repo's canonical security tools - FIXED by naming `aw sanitize`/`check-local-leaks` (leak sanitizer) + `scan_secrets.py` (secret scanner) in E-03, and `aw sanitize --agent` + `aw ipd lint --all --agent` in E-05 and the required-tests, so the release gate reuses existing tooling not a fork. V-01..V-05 map 1:1 with falsifiable evidence. OQ-01 resolved.
-- 2026-08-22 approved (Gabriele Fariello, human): explicit human approval of the awoptimize Set after /plan-review; reviewed -> approved.
-- 2026-08-22 executed (opencode (its_direct/pt3-claude-opus-4.8-1m-us)): E-01..E-05 implemented directly (general subagent under opencode direction) - 18 ASCII-only docs + docs_render.py/docs_check.py (registry-driven tables), security_hardening.py (7 boundary checkers REUSING aw sanitize + scan_secrets.py, no new scanner), lifecycle_fixtures.py (11 real-legacy-state fixtures), release_readiness.py (GO/NO-GO over 11 gates, assert_no_release_action) + 4 test modules (76 tests). opencode independently verified: no em/en dashes in docs, ruff clean, live `aw sanitize --agent` exit 0, 76 module tests + full suite 1866 passed 1 skipped (pytest rc=0), release-readiness verdict GO with NO tag/publish/push. V-01..V-05 filled. Terminal transition to executed/ (final child of the Set).
+## Scope
+
+Operator/author/security docs (generated from evidence registries) + threat-model hardening + clean-install/update/rollback lifecycle fixtures + a final release-readiness review that never tags/publishes/pushes.
 
 ## Goal
 

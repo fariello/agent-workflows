@@ -1,30 +1,17 @@
+---
+id: 4eecvh
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/4eecvh.jsonl; use `aw show 4eecvh`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Make aw status use the content-aware split-brain detector so a migrated repo is not flagged
 
-- Date: 2026-09-26
-- Kind: child
-- Concern: `aw status` REPORTS A FALSE SPLIT-BRAIN ON EVERY CORRECTLY MIGRATED REPO. `cli._collect_repo_status_details` sets `split_brain = True` whenever `.aw/` and `.agents/` both exist as directories (the `if has_aw and has_agents:` arm), and the human renderer in `cli` then prints the layout in bold orange with `[dual layout / split-brain - run aw migrate-layout]`. Because `.agents/skills` is the intended skills location for BOTH layouts (`engine.SKILLS_DIR = ".agents/skills"`), `.agents/` is a PERMANENT resident of a migrated repo, so the warning can never clear and it advises a migration that already ran. This is exactly the defect plan `z1yefm` E-06 fixed in `doctor.probe_environment`, which now asks the shared content-aware `engine.detect_split_brain_layout`; `aw status` was not repointed. Re-measured at HEAD `61ef21d8` on a scratch repo holding `.aw/system/VERSION` and `.agents/skills/x/SKILL.md`: `_collect_repo_status_details` -> `layout='.aw + .agents'`, `split_brain=True`; `engine.detect_split_brain_layout` -> `False`; `doctor.probe_environment(...).layout` -> `'.aw'`. The audit backlog `ovjx46` originally asked for (check_engine's own layout rules) is NEGATIVE and is recorded in Findings.
-- Scope: IN: (a) `cli._collect_repo_status_details` decides `split_brain` as `has_aw and engine.detect_split_brain_layout(repo)`, mirroring `doctor.probe_environment`, and labels the layout `.aw` (not `.aw + .agents`) when `.aw` exists and the detector says no split-brain, following doctor's label precedent; (b) a behavioral consistency test that `aw status`'s collector, `doctor.probe_environment` and `engine.detect_split_brain_layout` agree on a residue-only migrated fixture, a clean migrated fixture carrying `.agents/skills`, and a genuine split-brain fixture, plus the legacy-only and no-layout controls; (c) recording the negative `check_engine` audit. OUT: any change to `engine.detect_split_brain_layout` itself, to `doctor`, to `check_engine`, to the `--json` key names, or to the renderer's wording.
-- Scope-Paths: agent_workflows/cli.py, tests/test_doctor.py
-- Item-Dependencies: none
-- Status: executed
-- Readiness: go-pending-approval
-- Work-Kind: bug
-- Priority: low
-- From-Backlog: ovjx46
-- Blocks-Release: next
-- Set: statuslayout
-- Order: 1
-- Highest E allocated: 04
-- Author: opencode/its_direct/pt3-claude-opus-5.5-1m-us
-- Id: 4eecvh
+## Concern
 
-## Workflow history
-- 2026-09-27 executed (opencode manual-recovery model=its_direct/pt3-claude-opus-5.5-1m-us): Recovered stranded lane: work verified in run-20260927T051110Z-3282017; finalize refused only because another run held the finalize writer lock (backlog duac3v). Plan tests 35 passed; full suite 2797 passed on the merged tree.
-- 2026-09-27 approved (aw set): status set to approved
-- 2026-09-27 reviewed (opencode/its_direct/pt3-claude-opus-5-1m-us): /plan-review (opencode/its_direct/pt3-claude-opus-5-1m-us): APPROVE WITH REVISIONS APPLIED; PR-001, PR-002, PR-003 all FIXED in place. Defect independently re-measured at HEAD 8b64b198 (the collector returns the identical split-brain verdict on clean, residue and genuine shapes; engine and doctor disagree with it) and the false warning reproduced through the real status command. Structural lint conformed before and after. Findings and decisions D-1..D-3 recorded in .aw/records/reviews/20260926-statuslayout-01-4eecvh-make-aw-status-use-the-content-aware-split-brain-detector-so.review.md
+`aw status` REPORTS A FALSE SPLIT-BRAIN ON EVERY CORRECTLY MIGRATED REPO. `cli._collect_repo_status_details` sets `split_brain = True` whenever `.aw/` and `.agents/` both exist as directories (the `if has_aw and has_agents:` arm), and the human renderer in `cli` then prints the layout in bold orange with `[dual layout / split-brain - run aw migrate-layout]`. Because `.agents/skills` is the intended skills location for BOTH layouts (`engine.SKILLS_DIR = ".agents/skills"`), `.agents/` is a PERMANENT resident of a migrated repo, so the warning can never clear and it advises a migration that already ran. This is exactly the defect plan `z1yefm` E-06 fixed in `doctor.probe_environment`, which now asks the shared content-aware `engine.detect_split_brain_layout`; `aw status` was not repointed. Re-measured at HEAD `61ef21d8` on a scratch repo holding `.aw/system/VERSION` and `.agents/skills/x/SKILL.md`: `_collect_repo_status_details` -> `layout='.aw + .agents'`, `split_brain=True`; `engine.detect_split_brain_layout` -> `False`; `doctor.probe_environment(...).layout` -> `'.aw'`. The audit backlog `ovjx46` originally asked for (check_engine's own layout rules) is NEGATIVE and is recorded in Findings.
 
-- 2026-09-26 to-review (opencode/its_direct/pt3-claude-opus-5.5-1m-us): Graduated from backlog ovjx46 (reclassified bug + Blocks-Release next on 2026-09-26). The check_engine audit the item asked for is negative; the same defect was found and reproduced in aw status at HEAD 61ef21d8, which is what this plan fixes.
-- 2026-09-26 draft (opencode/its_direct/pt3-claude-opus-5.5-1m-us): created.
+## Scope
+
+IN: (a) `cli._collect_repo_status_details` decides `split_brain` as `has_aw and engine.detect_split_brain_layout(repo)`, mirroring `doctor.probe_environment`, and labels the layout `.aw` (not `.aw + .agents`) when `.aw` exists and the detector says no split-brain, following doctor's label precedent; (b) a behavioral consistency test that `aw status`'s collector, `doctor.probe_environment` and `engine.detect_split_brain_layout` agree on a residue-only migrated fixture, a clean migrated fixture carrying `.agents/skills`, and a genuine split-brain fixture, plus the legacy-only and no-layout controls; (c) recording the negative `check_engine` audit. OUT: any change to `engine.detect_split_brain_layout` itself, to `doctor`, to `check_engine`, to the `--json` key names, or to the renderer's wording.
 
 ## Goal
 
@@ -124,7 +111,7 @@ No source-text or structure assertion appears anywhere in this plan (maintainer 
 
 ## Spec / documentation sync
 
-- N/A for specs: no spec defines `aw status`'s layout label or split-brain rule; the physical-layout contract already names `.agents/skills` as permanent, and this plan makes `aw status` agree with it. No `.spec.md` is in `- Scope-Paths:`. VERIFIED AT REVIEW: `rg 'split.brain|dual layout' .aw/records/specs/` returns no hits, and the one spec naming the path (`20260810-1447-01-physical-aw-hierarchy-placement-and-migration.spec.md`) lists `.agents/skills/` among the host-mandated discovery paths that are "permitted", which is the premise this plan relies on rather than changes.
+- N/A for specs: no spec defines `aw status`'s layout label or split-brain rule; the physical-layout contract already names `.agents/skills` as permanent, and this plan makes `aw status` agree with it. No `.spec.md` is in `- Scope-Paths:`. VERIFIED AT REVIEW: `rg 'split.brain|dual layout' .aw/records/specs/` returns no hits, and the one spec naming the path (`20260810-hc47zz-01-hc47zz-physical-aw-hierarchy-placement-and-migration.spec.md`) lists `.agents/skills/` among the host-mandated discovery paths that are "permitted", which is the premise this plan relies on rather than changes.
 - No user docs change, VERIFIED AT REVIEW rather than asserted: `rg 'split.brain|dual layout|Layout:' docs/` returns no hits, so no document describes this line, and `docs/cli-output-contract.md` does not name the `layout` or `split_brain` keys. The `--json` / `--agent` payload keys are unchanged in NAME and TYPE (only the computed VALUE changes, and only for a repo the old code misclassified), so no published-contract amendment is owed.
 
 ## Open questions

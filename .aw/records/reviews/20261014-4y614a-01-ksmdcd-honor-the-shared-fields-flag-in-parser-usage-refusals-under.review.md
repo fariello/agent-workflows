@@ -1,10 +1,9 @@
+---
+subject: ksmdcd
+subject_type: ipd
+---
+<!-- aw-managed: review metadata lives in .aw/records/meta/ksmdcd.jsonl; use aw show ksmdcd; agents read .aw/AGENT_QUICKSTART.md -->
 # Review findings: plan ksmdcd
-
-- Subject-Id: ksmdcd
-- Subject-Type: ipd
-- Reviewed-At: 2026-10-15
-- Reviewer: opencode/its_direct/pt3-claude-opus-5.5-1m-us
-- Verdict: APPROVE WITH REVISIONS APPLIED
 
 ## Round 1
 

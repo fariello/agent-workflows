@@ -1,10 +1,9 @@
+---
+subject: swps4w
+subject_type: ipd
+---
+<!-- aw-managed: review metadata lives in .aw/records/meta/swps4w.jsonl; use aw show swps4w; agents read .aw/AGENT_QUICKSTART.md -->
 # Review: Guard test_run_viewer against reading the live runs tree
-
-- Subject-Id: swps4w
-- Subject-Type: ipd
-- Reviewed-At: 2026-09-25
-- Reviewer: opencode its_direct/pt3-claude-opus-5-1m-us
-- Verdict: APPROVE WITH REVISIONS APPLIED
 
 ## Round 1
 

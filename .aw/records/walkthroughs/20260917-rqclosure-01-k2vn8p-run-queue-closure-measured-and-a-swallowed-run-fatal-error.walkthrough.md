@@ -1,12 +1,20 @@
+---
+id: k2vn8p
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/k2vn8p.jsonl; use `aw show k2vn8p`; agents read .aw/AGENT_QUICKSTART.md -->
 # Walkthrough: `run_queue` was MEASURED, and a swallowed run-fatal error fell out (`rununify` Order 08, `ty3cj6`)
 
-- Date: 2026-09-17
-- Id: k2vn8p
-- Target-Id: ty3cj6
-- Plan: `.aw/records/plans/pending/20260915-rununify-08-ty3cj6-split-run-queue-into-a-shared-core-and-a-thin-host-hook.ipd.md`
-- Base commit: `24932638`
-- Executed by: opencode/its_direct-pt3-claude-opus-5-1m-us, in lane `aw/lane/ty3cj6`
-- Set: rqclosure (this walkthrough's own Set; the plan it documents belongs to `rununify`, referenced above by `Target-Id`; a setid is a shared cross-type topic label, and this walkthrough carries its own Set while `Target-Id` points at the plan)
+## Plan
+
+`.aw/records/plans/pending/20260915-rununify-08-ty3cj6-split-run-queue-into-a-shared-core-and-a-thin-host-hook.ipd.md`
+
+## Base commit
+
+`24932638`
+
+## Executed by
+
+opencode/its_direct-pt3-claude-opus-5-1m-us, in lane `aw/lane/ty3cj6`
 
 ## Why this walkthrough exists
 

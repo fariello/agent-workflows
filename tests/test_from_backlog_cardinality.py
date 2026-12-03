@@ -32,22 +32,21 @@ from agent_workflows import (
     releases,
     runner_shared,
 )
-from tests.record_builder import RecordBuilder
-
-_RENDER = artifact_meta.LegacyRender(
-    "same-status", "2026-09-01", "aw set", history=False
-)
+from tests.record_builder import RecordBuilder, assert_field, assert_no_field
 
 
-def _set_from_backlog(text: str, value: str) -> str:
-    """Render a From-Backlog set (or, for '-', an unset) on a plan via artifact_meta."""
+def _set_from_backlog_log(repo: Path, id6: str, value: str) -> None:
+    """Apply a From-Backlog set (or, for '-', an unset) on a log-backed plan."""
     event = (
         {"op": "unset", "fields": ["from_backlog"]}
         if value == "-"
         else {"op": "set", "fields": {"from_backlog": value}}
     )
-    return artifact_meta.render_legacy_text(
-        text, [event], record_type="ipd", render=_RENDER
+    artifact_meta.append(
+        id6,
+        [event],
+        actor={"tool": "aw set"},
+        project_context=artifact_meta.legacy_context(repo),
     )
 
 
@@ -95,28 +94,33 @@ class TestFromBacklogCardinality(unittest.TestCase):
 
         for val, is_usable, expected_id in cases:
             with self.subTest(val=val):
-                text = RecordBuilder().plan(
+                # Rule 3: explicit legacy bullet input for the three pure-text legacy readers
+                legacy_text = (
+                    "# IPD: Test\n\n"
+                    "- Id: tstpln\n"
+                    "- Status: to-review\n"
+                    f"- From-Backlog: {val}\n"
+                    "- Set: tstset\n"
+                    "- Scope-Paths: foo.py\n\n"
+                    "## Goal\n"
+                )
+                # Materialize log-format plan for build_graduation_reverse_index
+                plan_file = RecordBuilder(self.root).plan(
                     title="Test",
                     id6="tstpln",
                     status="to-review",
-                    from_backlog=val,
+                    disposition="pending",
+                    when="2026-09-01",
                     set="tstset",
+                    order=1,
+                    slug="test",
                     scope_paths="foo.py",
                     body="## Goal",
-                    text_only=True,
+                    raw_fields={"From-Backlog": val},
                 )
-                plan_file = (
-                    self.root
-                    / ".aw"
-                    / "records"
-                    / "plans"
-                    / "pending"
-                    / "20260901-tstset-01-tstpln-test.ipd.md"
-                )
-                plan_file.write_text(text, encoding="utf-8")
 
                 # Reader 1: check_engine._from_backlog_value
-                ce_val = check_engine._from_backlog_value(text)
+                ce_val = check_engine._from_backlog_value(legacy_text)
                 self.assertEqual(
                     ce_val,
                     expected_id,
@@ -124,7 +128,7 @@ class TestFromBacklogCardinality(unittest.TestCase):
                 )
 
                 # Reader 2: runner_shared._read_from_backlog
-                rs_val = runner_shared._read_from_backlog(text)
+                rs_val = runner_shared._read_from_backlog(legacy_text)
                 self.assertEqual(
                     rs_val,
                     expected_id,
@@ -132,7 +136,7 @@ class TestFromBacklogCardinality(unittest.TestCase):
                 )
 
                 # Reader 3: production_checks._read_from_backlog
-                pc_val = production_checks._read_from_backlog(text)
+                pc_val = production_checks._read_from_backlog(legacy_text)
                 self.assertEqual(
                     pc_val,
                     expected_id,
@@ -157,68 +161,27 @@ class TestFromBacklogCardinality(unittest.TestCase):
                     self.assertNotIn(("backlog", "dstnso,8hx3g3"), r_idx)
                     self.assertNotIn(("backlog", "dstnso, 8hx3g3"), r_idx)
 
-                # Clean up plan file for next iteration
+                # Clean up plan file and meta log for next iteration
                 plan_file.unlink()
-
-    def test_multi_bullet_preservation(self) -> None:
-        """Artifact carrying two valid-id6 From-Backlog bullets indexes under BOTH keys."""
-        plan_text = RecordBuilder().plan(
-            title="Test Multi Bullet",
-            id6="mblt01",
-            status="to-review",
-            set="testset",
-            scope_paths="foo.py",
-            body="## Goal",
-            raw_fields={"From-Backlog": "aaaaaa\n- From-Backlog: bbbbbb"},
-            text_only=True,
-        )
-        plan_file = (
-            self.root
-            / ".aw"
-            / "records"
-            / "plans"
-            / "pending"
-            / "20260901-testset-01-mblt01-multi.ipd.md"
-        )
-        plan_file.write_text(plan_text, encoding="utf-8")
-
-        r_idx = check_engine.build_graduation_reverse_index(self.root)
-        self.assertIn(
-            ("backlog", "aaaaaa"),
-            r_idx,
-            "build_graduation_reverse_index failed to index first From-Backlog bullet",
-        )
-        self.assertIn(
-            ("backlog", "bbbbbb"),
-            r_idx,
-            "build_graduation_reverse_index failed to index second From-Backlog bullet",
-        )
-        self.assertEqual(len(r_idx[("backlog", "aaaaaa")]), 1)
-        self.assertEqual(len(r_idx[("backlog", "bbbbbb")]), 1)
-        self.assertEqual(r_idx[("backlog", "aaaaaa")][0].id6, "mblt01")
-        self.assertEqual(r_idx[("backlog", "bbbbbb")][0].id6, "mblt01")
+                meta_file = self.root / ".aw" / "records" / "meta" / "tstpln.jsonl"
+                if meta_file.exists():
+                    meta_file.unlink()
 
     def test_operator_surface_graduation_cluster(self) -> None:
         """graduation_cluster attributes no artifact to a junk token on the no-space form."""
-        plan_text = RecordBuilder().plan(
+        RecordBuilder(self.root).plan(
             title="Junk Token Test",
             id6="jnktok",
             status="to-review",
-            from_backlog="dstnso,8hx3g3",
+            disposition="pending",
+            when="2026-09-01",
             set="testset",
+            order=1,
+            slug="test",
             scope_paths="foo.py",
             body="## Goal",
-            text_only=True,
+            raw_fields={"From-Backlog": "dstnso,8hx3g3"},
         )
-        plan_file = (
-            self.root
-            / ".aw"
-            / "records"
-            / "plans"
-            / "pending"
-            / "20260901-testset-01-jnktok-test.ipd.md"
-        )
-        plan_file.write_text(plan_text, encoding="utf-8")
 
         cluster_junk = check_engine.graduation_cluster(self.root, "dstnso,8hx3g3")
         self.assertEqual(
@@ -235,40 +198,31 @@ class TestFromBacklogCardinality(unittest.TestCase):
         )
 
     def test_writer_idempotency_and_metadata_parse(self) -> None:
-        """The artifact_meta From-Backlog write is idempotent on multi-token lines and clears with '-'."""
-        text = RecordBuilder().plan(
+        """The artifact_meta From-Backlog write replaces multi-token values, is idempotent, and clears with '-'."""
+        plan_path = RecordBuilder(self.root).plan(
             title="Writer Test",
             id6="wrtpln",
             status="to-review",
-            from_backlog="aaaaaa, bbbbbb",
+            disposition="pending",
+            when="2026-09-01",
             set="testset",
+            order=1,
+            slug="test",
             scope_paths="foo.py",
             body="## Goal",
-            text_only=True,
+            raw_fields={"From-Backlog": "aaaaaa, bbbbbb"},
         )
         # First write: overwrite multi-token value with single token
-        written_1 = _set_from_backlog(text, "cccccc")
-        self.assertEqual(written_1.count("- From-Backlog:"), 1)
-        self.assertIn("- From-Backlog: cccccc", written_1)
+        _set_from_backlog_log(self.root, "wrtpln", "cccccc")
+        assert_field(plan_path, "from_backlog", "cccccc")
 
         # Second write: overwrite single token with another single token
-        written_2 = _set_from_backlog(written_1, "dddddd")
-        self.assertEqual(written_2.count("- From-Backlog:"), 1)
-        self.assertIn("- From-Backlog: dddddd", written_2)
-
-        # Verify artifact_meta.parse_metadata_block on metadata lines
-        meta_lines = [
-            line
-            for line in written_2.split("## Goal")[0].splitlines()
-            if line.startswith("- ")
-        ]
-        fields, errors = artifact_meta.parse_metadata_block(meta_lines)
-        self.assertEqual(errors, [])
-        self.assertEqual(fields.get("From-Backlog"), "dddddd")
+        _set_from_backlog_log(self.root, "wrtpln", "dddddd")
+        assert_field(plan_path, "from_backlog", "dddddd")
 
         # Verify clearing with '-'
-        cleared = _set_from_backlog(written_2, "-")
-        self.assertNotIn("- From-Backlog:", cleared)
+        _set_from_backlog_log(self.root, "wrtpln", "-")
+        assert_no_field(plan_path, "from_backlog")
 
     def test_malformed_rule_reachability_and_separation(self) -> None:
         """releases.check_from_backlog reports check.from-backlog-malformed for spaced and no-space
@@ -276,55 +230,37 @@ class TestFromBacklogCardinality(unittest.TestCase):
         multi-token values and check.from-backlog-dangling only for valid non-resolving id6.
         """
         # Create one valid backlog item so known corpus is non-empty
-        bkl_item = (
-            self.root
-            / ".aw"
-            / "records"
-            / "backlog"
-            / "open"
-            / "20260901-bkl001-01-valid1-test.backlog.md"
-        )
-        bkl_item.write_text(
-            RecordBuilder().backlog(
-                id6="valid1",
-                status="open",
-                set="bkl001",
-                priority="medium",
-                work_kind="bug",
-                text_only=True,
-            ),
-            encoding="utf-8",
+        RecordBuilder(self.root).backlog(
+            id6="valid1",
+            status="open",
+            disposition="open",
+            when="2026-09-01",
+            set="bkl001",
+            order=1,
+            slug="test",
+            priority="medium",
+            work_kind="bug",
         )
 
         plans_spec = [
-            ("spaced", "aaaaaa, bbbbbb", "check.from-backlog-malformed"),
-            ("nospace", "aaaaaa,bbbbbb", "check.from-backlog-malformed"),
-            ("dangling", "dddddd", "check.from-backlog-dangling"),
-            ("valid", "valid1", None),
-            ("sentinel", "-", None),
+            ("spaced", "spaced", "aaaaaa, bbbbbb", "check.from-backlog-malformed"),
+            ("nospace", "nospac", "aaaaaa,bbbbbb", "check.from-backlog-malformed"),
+            ("dangling", "dangli", "dddddd", "check.from-backlog-dangling"),
+            ("valid", "valid0", "valid1", None),
+            ("sentinel", "sentin", "-", None),
         ]
 
-        for name, val, expected_rule in plans_spec:
-            p_file = (
-                self.root
-                / ".aw"
-                / "records"
-                / "plans"
-                / "pending"
-                / f"20260901-set001-01-{name[:6]}-test.ipd.md"
-            )
-            plan_id = name[:6]
-            p_file.write_text(
-                RecordBuilder().plan(
-                    title=name,
-                    id6=plan_id if len(plan_id) == 6 else plan_id.ljust(6, "0"),
-                    status="to-review",
-                    from_backlog=val,
-                    set="set001",
-                    raw_fields={"Id": plan_id} if len(plan_id) != 6 else None,
-                    text_only=True,
-                ),
-                encoding="utf-8",
+        for name, plan_id, val, _expected_rule in plans_spec:
+            RecordBuilder(self.root).plan(
+                title=name,
+                id6=plan_id,
+                status="to-review",
+                disposition="pending",
+                when="2026-09-01",
+                set="set001",
+                order=1,
+                slug="test",
+                raw_fields={"From-Backlog": val},
             )
 
         findings = releases.check_from_backlog(self.root)
@@ -346,29 +282,21 @@ class TestFromBacklogCardinality(unittest.TestCase):
             "check.from-backlog-dangling",
         )
         # valid and sentinel -> no findings
-        self.assertNotIn("20260901-set001-01-valid-test.ipd.md", rules_by_loc)
+        self.assertNotIn("20260901-set001-01-valid0-test.ipd.md", rules_by_loc)
         self.assertNotIn("20260901-set001-01-sentin-test.ipd.md", rules_by_loc)
 
     def test_malformed_rule_corpus_independence(self) -> None:
         """check.from-backlog-malformed fires even when the backlog corpus is completely empty."""
-        plan_file = (
-            self.root
-            / ".aw"
-            / "records"
-            / "plans"
-            / "pending"
-            / "20260901-set001-01-malf01-test.ipd.md"
-        )
-        plan_file.write_text(
-            RecordBuilder().plan(
-                title="Malformed",
-                id6="malf01",
-                status="to-review",
-                from_backlog="aaaaaa, bbbbbb",
-                set="set001",
-                text_only=True,
-            ),
-            encoding="utf-8",
+        RecordBuilder(self.root).plan(
+            title="Malformed",
+            id6="malf01",
+            status="to-review",
+            disposition="pending",
+            when="2026-09-01",
+            set="set001",
+            order=1,
+            slug="test",
+            raw_fields={"From-Backlog": "aaaaaa, bbbbbb"},
         )
 
         findings = releases.check_from_backlog(self.root)
@@ -385,49 +313,34 @@ class TestFromBacklogCardinality(unittest.TestCase):
         flags it as check.from-backlog-malformed.
         """
         # Create two source items
+        item_paths: dict[str, Path] = {}
         for item_id, status in [("dstnso", "done"), ("8hx3g3", "open")]:
-            target_dir = (
-                self.root
-                / ".aw"
-                / "records"
-                / "backlog"
-                / ("done" if status == "done" else "open")
-            )
-            f = target_dir / f"20260901-bkl001-01-{item_id}-item.backlog.md"
-            f.write_text(
-                RecordBuilder().backlog(
-                    id6=item_id,
-                    status=status,
-                    set="bkl001",
-                    priority="high",
-                    work_kind="bug",
-                    blocks_release="next",
-                    text_only=True,
-                ),
-                encoding="utf-8",
+            item_paths[item_id] = RecordBuilder(self.root).backlog(
+                id6=item_id,
+                status=status,
+                disposition="done" if status == "done" else "open",
+                when="2026-09-01",
+                set="bkl001",
+                order=1,
+                slug="item",
+                priority="high",
+                work_kind="bug",
+                blocks_release="next",
             )
 
-        plan_file = (
-            self.root
-            / ".aw"
-            / "records"
-            / "plans"
-            / "pending"
-            / "20260917-test01-01-plnf01-test.ipd.md"
-        )
-        plan_file.write_text(
-            RecordBuilder().plan(
-                title="Two sources",
-                id6="plnf01",
-                from_backlog="dstnso, 8hx3g3",
-                set="test01",
-                blocks_release="next",
-                scope_paths="foo.py",
-                body="## Goal",
-                raw_fields={"Status": "pending"},
-                text_only=True,
-            ),
-            encoding="utf-8",
+        RecordBuilder(self.root).plan(
+            title="Two sources",
+            id6="plnf01",
+            status="to-review",
+            disposition="pending",
+            when="2026-09-17",
+            set="test01",
+            order=1,
+            slug="test",
+            blocks_release="next",
+            scope_paths="foo.py",
+            body="## Goal",
+            raw_fields={"From-Backlog": "dstnso, 8hx3g3"},
         )
 
         # Carrier index does NOT map dstnso or 8hx3g3 to this plan
@@ -436,14 +349,7 @@ class TestFromBacklogCardinality(unittest.TestCase):
         self.assertNotIn("8hx3g3", c_idx)
 
         # Evaluating close legitimacy on 8hx3g3 fails (not closed by carrier)
-        item_path = (
-            self.root
-            / ".aw"
-            / "records"
-            / "backlog"
-            / "open"
-            / "20260901-bkl001-01-8hx3g3-item.backlog.md"
-        )
+        item_path = item_paths["8hx3g3"]
         verdict = check_engine.evaluate_blocking_close(self.root, item_path, "done")
         self.assertFalse(verdict.legitimate)
 

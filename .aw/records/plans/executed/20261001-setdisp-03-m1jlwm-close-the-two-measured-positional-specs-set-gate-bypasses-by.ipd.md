@@ -1,35 +1,17 @@
+---
+id: m1jlwm
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/m1jlwm.jsonl; use `aw show m1jlwm`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Close the two measured positional specs set gate bypasses by unioning the refusals
 
-- Date: 2026-10-01
-- Kind: child
-- Concern: Two gates on `aw specs set` are reachable through only ONE of that verb's two spellings, and in both cases the spelling that SKIPS the gate is the shorter, more idiomatic one an agent is likelier to type. MEASURED 2026-10-01 at HEAD `ec857565a` in scratch repositories over identical fixtures. (1) `aw specs set <path> --status implemented` on an `implementing` spec exits 1 with `requires a resolvable --evidence citation` and writes nothing, while `aw specs set implemented <id6>` exits 0 and relocates the file into `specs/implemented/`. `AGENTS.md` states as policy that an agent "may NOT set `implemented` (needs cited evidence)", so the positional spelling lets an agent assert a spec is implemented with no cited executed IPD, which is a forged attestation of the same class the `Readiness` and `--by-human` rules exist to prevent. Filed `h4fiwa`. (2) `aw specs set <path> --status deferred --gate-kind bogus-kind --gate-ref x` exits 1 and writes nothing, while the positional spelling exits 0 and writes `- Gate-Kind: bogus-kind` to disk, producing a spec that violates the typed-gate contract `AGENTS.md` states ("A `deferred` spec MUST carry a typed gate") and converting a fail-closed refusal into an at-rest checker finding. Filed `fv4b6s`. Both are the fourth and fifth instances of the recurring class backlog `fcnz1r` documents.
-- Scope: IN: make both refusals fire on BOTH spellings by having the shared engine consume the SAME predicates `specs.run_set` already consumes, never a second copy; author outcome tests pinning each refusal on both spellings; close the two carriers with cited evidence. OUT, each with a reason recorded under "Deferred": moving either spelling's dispatch route (children 04, 05, gated on spec `wy9aru` OQ-1); the third `specs.run_set`-only refusal (the post-write `validate_spec` conformance check), which is a different shape and is carried by child 04; every axis `wy9aru` Section 7 assigns elsewhere.
-- Scope-Paths: agent_workflows/status_set.py, agent_workflows/specs.py, tests/test_specs_set_gate_parity.py, CHANGELOG.md
-- Item-Dependencies: executed:afdmn6
-- Status: executed
-- Readiness: go-pending-approval
-- From-Spec: wy9aru
-- Work-Kind: bug
-- Priority: high
-- Blocks-Release: next
-- From-Backlog: fcnz1r
-- Set: setdisp
-- Order: 3
-- Highest E allocated: 05
-- Author: opencode/its_direct/pt3-claude-opus-5-1m-us
-- Id: m1jlwm
+## Concern
 
-## Workflow history
-- 2026-10-09 executed (aw agy run model=Gemini-3.8-Flash-High): aw agy run self-finalize: m1jlwm verified (set setdisp, attempt 1). [Scope reconciliation - in-scope-unmodified CHANGELOG.md: declared-but-unmodified (auto-acknowledged by aw agy run); in-scope-unmodified agent_workflows/specs.py: declared-but-unmodified (auto-acknowledged by aw agy run); in-scope-unmodified agent_workflows/status_set.py: declared-but-unmodified (auto-acknowledged by aw agy run)]
-- 2026-10-08 approved (aw set): status set to approved
-- 2026-10-07 /plan-review (opencode uri/its_direct/pt3-claude-opus-5.5-1m-us): APPROVE WITH REVISIONS APPLIED; PR-001, PR-002, PR-003, PR-004, PR-005 (all fixed; F-02 already closed by `ju3rhs` so E-02 is confirm-only; carriers close via HANDOFF; record `.aw/records/reviews/20261007-setdisp-03-m1jlwm-close-the-two-measured-positional-specs-set-gate-bypasses-by.review.md`)
-- 2026-10-07 reviewed (aw set): APPROVE WITH REVISIONS APPLIED; PR-001..PR-005 fixed
-- 2026-10-07 to-review (aw set): returned to review: Set-level checks now owned by new Order 06 7zb4ny; coverage pass recorded; open questions are non-blocking executor measurements
-- 2026-10-06 draft (aw set): demoted to-review -> draft: returned to authoring by gradcover 52opph: uncovered obligation: The bare suite pytest after the final child compared by name against baseline
-- 2026-10-01 same-status (aw set): status unchanged (to-review)
+Two gates on `aw specs set` are reachable through only ONE of that verb's two spellings, and in both cases the spelling that SKIPS the gate is the shorter, more idiomatic one an agent is likelier to type. MEASURED 2026-10-01 at HEAD `ec857565a` in scratch repositories over identical fixtures. (1) `aw specs set <path> --status implemented` on an `implementing` spec exits 1 with `requires a resolvable --evidence citation` and writes nothing, while `aw specs set implemented <id6>` exits 0 and relocates the file into `specs/implemented/`. `AGENTS.md` states as policy that an agent "may NOT set `implemented` (needs cited evidence)", so the positional spelling lets an agent assert a spec is implemented with no cited executed IPD, which is a forged attestation of the same class the `Readiness` and `--by-human` rules exist to prevent. Filed `h4fiwa`. (2) `aw specs set <path> --status deferred --gate-kind bogus-kind --gate-ref x` exits 1 and writes nothing, while the positional spelling exits 0 and writes `- Gate-Kind: bogus-kind` to disk, producing a spec that violates the typed-gate contract `AGENTS.md` states ("A `deferred` spec MUST carry a typed gate") and converting a fail-closed refusal into an at-rest checker finding. Filed `fv4b6s`. Both are the fourth and fifth instances of the recurring class backlog `fcnz1r` documents.
 
-- 2026-10-01 to-review (opencode/its_direct/pt3-claude-opus-5-1m-us): authored from backlog `fcnz1r` under spec `wy9aru`. Both bypasses were MEASURED, not inferred, by driving both spellings over identical fixtures at HEAD `ec857565a`; each was filed as its own release-gated carrier (`h4fiwa`, `fv4b6s`) so the gate is not silently absorbed into the `chore`-classified parent item. This plan carries `- Work-Kind: bug` and `- Blocks-Release: next` accordingly (`AGENTS.md`: every live bug gates the next release).
-- 2026-10-01 draft (opencode/its_direct/pt3-claude-opus-5-1m-us): created.
+## Scope
+
+IN: make both refusals fire on BOTH spellings by having the shared engine consume the SAME predicates `specs.run_set` already consumes, never a second copy; author outcome tests pinning each refusal on both spellings; close the two carriers with cited evidence. OUT, each with a reason recorded under "Deferred": moving either spelling's dispatch route (children 04, 05, gated on spec `wy9aru` OQ-1); the third `specs.run_set`-only refusal (the post-write `validate_spec` conformance check), which is a different shape and is carried by child 04; every axis `wy9aru` Section 7 assigns elsewhere.
 
 ## Goal
 
@@ -211,7 +193,7 @@ Validation-state rule: inspect evidence in a separate pass. Do not mark a `V-*` 
     (c) resolvable --evidence: rc=0, stdout: `aw specs set: .../.aw/records/specs/implemented/20261002-test-01-sp0006-spec.spec.md -> implemented`, stderr: ``, location on disk: `.aw/records/specs/implemented/20261002-test-01-sp0006-spec.spec.md` (relocated to implemented).
 
     OQ-01 resolved: `specs._evidence_resolvable` accepts `.aw/records/plans/executed/`, confirmed by direct call:
-    `python3 -c "from pathlib import Path; from agent_workflows import specs; p = Path('.aw/records/specs/implemented/20260810-1447-01-physical-aw-hierarchy-placement-and-migration.spec.md'); ev = '.aw/records/plans/executed/20261002-setdispgate-01-wdyz5n-run-the-shared-evidence-predicate-on-the-positional-aw-specs.ipd.md'; print('Resolves:', specs._evidence_resolvable(p, ev))"` produced:
+    `python3 -c "from pathlib import Path; from agent_workflows import specs; p = Path('.aw/records/specs/implemented/20260810-hc47zz-01-hc47zz-physical-aw-hierarchy-placement-and-migration.spec.md'); ev = '.aw/records/plans/executed/20261002-setdispgate-01-wdyz5n-run-the-shared-evidence-predicate-on-the-positional-aw-specs.ipd.md'; print('Resolves:', specs._evidence_resolvable(p, ev))"` produced:
     `Resolves: True`.
     The refusal message wording in both `specs.py` and `status_set.py` specifies `(an existing .aw/records/plans/executed/ IPD path)`.
   - Result: pass

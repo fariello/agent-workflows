@@ -1,17 +1,8 @@
 ---
 id: bv6n38
-created: 20260808
-set: attention-registry-cross-tree-status-and-whatnext
-order: 00
-topic: [attention-registry, status-model, whatnext, tooling]
-model:
-kind: survey
 status: reference
-outcome: none-yet
-summary: Design survey for a cross-tree attention registry: standardized status vocabulary, deterministic aw attention scanner+writer, and whatnext-as-reader
-consumed-by: []
 ---
-
+<!-- aw-managed: metadata lives in .aw/records/meta/bv6n38.jsonl; use `aw show bv6n38`; agents read .aw/AGENT_QUICKSTART.md -->
 # Survey: cross-tree attention registry (status model, deterministic scanner+writer, whatnext-as-reader)
 
 Grounding research for a forthcoming functional and design spec. The problem: the repo has a mature,
@@ -21,6 +12,10 @@ git, and TODO.md every time. That is expensive (many tokens), non-deterministic,
 to trees it was never told to scan (specs, research, roadmaps, walkthroughs). This survey records the
 measured landscape and the reusable primitives a cheap deterministic tool would stand on, so the spec
 can be authored against evidence rather than assertion.
+
+## Summary
+
+Design survey for a cross-tree attention registry: standardized status vocabulary, deterministic aw attention scanner+writer, and whatnext-as-reader
 
 ## 1. The measured asymmetry (which trees have machine-legible state)
 

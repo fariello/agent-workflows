@@ -1,10 +1,9 @@
+---
+subject: 6cltab
+subject_type: ipd
+---
+<!-- aw-managed: review metadata lives in .aw/records/meta/6cltab.jsonl; use aw show 6cltab; agents read .aw/AGENT_QUICKSTART.md -->
 # Review findings: ipd 6cltab
-
-- Subject-Id: 6cltab
-- Subject-Type: ipd
-- Reviewed-At: 2026-11-27
-- Reviewer: antigravity/gemini
-- Verdict: APPROVE WITH REVISIONS APPLIED
 
 ## Round 1
 

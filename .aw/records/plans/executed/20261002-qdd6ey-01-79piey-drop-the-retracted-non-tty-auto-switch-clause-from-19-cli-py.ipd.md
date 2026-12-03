@@ -1,30 +1,17 @@
+---
+id: 79piey
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/79piey.jsonl; use `aw show 79piey`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Drop the retracted non-TTY auto-switch clause from 19 cli.py help and docstring sites
 
-- Date: 2026-10-02
-- Kind: child
-- Concern: `aw --help` promises a machine-readable auto-switch on piped stdout that was retracted on 2026-09-10 and never shipped, so 18 help surfaces describe behavior the CLI refutes when run exactly as described.
-- Scope: Correct the false clause at all 19 source sites in `agent_workflows/cli.py` (16 epilog `OUTPUT & EXITS` lines, 2 parser `description=` strings, 1 internal docstring), and add one behavior test that fails if any help surface re-asserts the retracted auto-switch.
-- Scope-Paths: agent_workflows/cli.py, tests/test_help_nontty_claim.py, CHANGELOG.md
-- Item-Dependencies: none
-- Status: executed
-- Readiness: go-pending-approval
-- Work-Kind: bug
-- Priority: medium
-- From-Backlog: qdd6ey
-- Blocks-Release: next
-- Set: qdd6ey
-- Order: 1
-- Highest E allocated: 04
-- Author: opencode its_direct/pt3-claude-opus-5-1m-us
-- Id: 79piey
+## Concern
 
-## Workflow history
-- 2026-10-03 executed (aw agy run model=Gemini-3.8-Flash-High): aw agy run self-finalize: 79piey verified (set qdd6ey, attempt 1).
-- 2026-10-03 approved (aw set): status set to approved
-- 2026-10-02 reviewed (opencode its_direct/pt3-claude-opus-5.5-1m-us): /plan-review: APPROVE WITH REVISIONS APPLIED; PR-001, PR-002, PR-003, PR-004, PR-005. Re-verified at lane HEAD e28ab5005: 16/3/16 site counts and 12/2/1/1 shapes; parser walk 17 raw vs 18 normalized (agy profile list); all 18 accept --agent and --json. Fixed: re-derived suite baseline (PR-001) and Agent-mode count (PR-002); ANSI strip, claim-shape regex, positive limb and reworded/deletion negative controls in E-03/V-03 (PR-003); gate scope fence + conditional finalize (PR-004); rg -rn typo and OQ-01 owner (PR-005).
+`aw --help` promises a machine-readable auto-switch on piped stdout that was retracted on 2026-09-10 and never shipped, so 18 help surfaces describe behavior the CLI refutes when run exactly as described.
 
-- 2026-10-02 draft (opencode its_direct/pt3-claude-opus-5-1m-us): created.
-- 2026-10-02 to-review (opencode its_direct/pt3-claude-opus-5-1m-us): authored from backlog item `qdd6ey` (graduation). Measured the defect at lane HEAD `37ab8a287`, widened the site count from the item's 16 to 19 source sites / 18 help surfaces after finding two sibling `description=` strings and one docstring carrying the same false claim in different wording, and confirmed no test or golden pins the current bytes.
+## Scope
+
+Correct the false clause at all 19 source sites in `agent_workflows/cli.py` (16 epilog `OUTPUT & EXITS` lines, 2 parser `description=` strings, 1 internal docstring), and add one behavior test that fails if any help surface re-asserts the retracted auto-switch.
 
 ## Goal
 

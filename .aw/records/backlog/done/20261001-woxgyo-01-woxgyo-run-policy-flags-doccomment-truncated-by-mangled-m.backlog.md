@@ -1,16 +1,8 @@
-- Id: woxgyo
-- Status: done
-- Graduated-To: woxgyo
-- Set: woxgyo
-- Priority: low
-- Work-Kind: chore
-- Summary: runner_shared RUN_POLICY_FLAGS doc-comment lost its final two lines to a mangled merge in 7dd1c486c, which also double-prefixed an ON_CONFLICT comment
-
-## Workflow history
-- 2026-10-03 done (aw backlog): closed by aw agy run: IPD 57v89t executed (every IPD carrier is executed and this run executed .aw/records/plans/executed/20261002-woxgyo-01-57v89t-restore-the-two-truncated-run-policy-flags-doc-comment-lines.ipd.md); evidence .aw/records/plans/executed/20261002-woxgyo-01-57v89t-restore-the-two-truncated-run-policy-flags-doc-comment-lines.ipd.md
-- 2026-10-02 graduated (aw backlog): graduated by run run-20261001T222151Z-2118435: 57v89t
-- 2026-10-01 created (aw backlog): Found while measuring rcp8c4's seven stale test_run_flag_surface citations: the same doc-comment block carries a separate, unrelated defect
-
+---
+id: woxgyo
+status: done
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/woxgyo.jsonl; use `aw show woxgyo`; agents read .aw/AGENT_QUICKSTART.md -->
 MEASURED at HEAD `af30ba67f`. The `#:` doc-comment block immediately above `agent_workflows/runner_shared.RUN_POLICY_FLAGS` ends mid-sentence. Its last line reads:
 
     #: spells it `[--type <...>]...` - REPEATABLE, with 2.3 making repetition mean the UNION of the named
@@ -25,3 +17,7 @@ WHY THIS IS A `chore` AND NOT A `bug`, on the repository's perceptibility test: 
 THE FIX IS MECHANICAL AND THE PRIOR TEXT IS RECOVERABLE VERBATIM from `7dd1c486c^`: restore the two truncated lines to the end of the `RUN_POLICY_FLAGS` doc-comment, and give the `ON_CONFLICT` constants their own single-prefixed `#:` comment above `ON_CONFLICT_DROP`. No behavior changes and no test is needed beyond showing the module still imports and the suite count is unmoved.
 
 NOT THE SAME DEFECT AS `rcp8c4`, which owns the seven stale `tests/test_run_flag_surface.py` guard citations in this same file (one of which sits in this very block). That item corrects FALSE CLAIMS about a deleted test; this one restores LOST PROSE and unpicks a misplaced comment. Surfaced by the measurement pass of `rcp8c4`'s graduation.
+
+## Summary
+
+runner_shared RUN_POLICY_FLAGS doc-comment lost its final two lines to a mangled merge in 7dd1c486c, which also double-prefixed an ON_CONFLICT comment

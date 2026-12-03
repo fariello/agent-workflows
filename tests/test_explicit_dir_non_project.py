@@ -53,19 +53,16 @@ class ExplicitDirNonProjectMatrixTests(unittest.TestCase):
 
         # 6. Real AW project with an open backlog item and a deep subdirectory
         self.real_proj = self.fix_root / "real_project"
-        backlog_open = self.real_proj / ".aw" / "records" / "backlog" / "open"
-        backlog_open.mkdir(parents=True)
-        (backlog_open / "20260930-ci9kx2-01-abc123-test.backlog.md").write_text(
-            RecordBuilder().backlog(
-                id6="abc123",
-                status="open",
-                when="2026-09-30",
-                work_kind="feature",
-                priority="low",
-                summary="Test item",
-                body="## Description\nTest backlog item",
-                text_only=True,
-            )
+        RecordBuilder(self.real_proj).backlog(
+            id6="abc123",
+            status="open",
+            set="ci9kx2",
+            when="2026-09-30",
+            slug="test",
+            work_kind="feature",
+            priority="low",
+            summary="Test item",
+            body="## Description\nTest backlog item",
         )
         self.deep_subdir = self.real_proj / "src" / "deep"
         self.deep_subdir.mkdir(parents=True)

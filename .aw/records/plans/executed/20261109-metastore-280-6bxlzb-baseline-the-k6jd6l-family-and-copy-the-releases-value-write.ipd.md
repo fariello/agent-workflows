@@ -1,32 +1,19 @@
+---
+id: 6bxlzb
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/6bxlzb.jsonl; use `aw show 6bxlzb`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Baseline the k6jd6l family and copy the releases value writers into artifact_meta
-
-- Date: 2026-11-09
-- Kind: child
-- Concern: Spec `4sd62s` C5 allows exactly one metadata reader and writer (`artifact_meta`). Plan `k6jd6l` (Order 43) removes the four groups of metadata code that still live outside it after phase B (value writers, thin adapters, borrowed grammars, record text readers). Research `nj8zdp` guidance (at most 5 E-items, 8 work Scope-Paths, about 8 named units per item) split `k6jd6l` into Orders 280 to 299 plus `k6jd6l` itself as the finishing gate. This first part records the baseline every later part compares against, and copies the seven `releases` value writers into `artifact_meta` so the later parts can retarget callers before the originals are deleted.
-- Scope: `k6jd6l` E-01 (baseline, re-derive F-24 and F-25) split into three items, plus the first half of `k6jd6l` E-08 (copy, not yet delete, `releases._in_metadata_region` and the seven `releases.set_*_line` writers into private `artifact_meta` functions and point `artifact_meta._render_field` at them). EXCLUDES: the `backlog` and `research_cmd` writers and the production caller retargets (Order 281), the test retargets (Orders 282 and 283), deleting the originals (Order 284).
-- Scope-Paths: agent_workflows/artifact_meta.py, .aw/records/plans/pending/20261109-metastore-280-6bxlzb-baseline-the-k6jd6l-family-and-copy-the-releases-value-write.ipd.md
-- Item-Dependencies: executed:1ajqaa, executed:59aiyh, executed:dcerjg, executed:ffceq0, executed:g5hpbb, executed:t4gl15
-- Status: executed
-- Readiness: go-pending-approval
-- Review-Depth: complex
-- From-Spec: 4sd62s
-- Work-Kind: feature
-- Priority: high
-- Blocks-Release: next
-- Set: metastore
-- Order: 280
-- Highest E allocated: 05
-- Author: opencode its_direct/pt3-claude-opus-5.5-1m-us
-- Id: 6bxlzb
 
 > Write and proofread this plan per the technical writing standard, `.aw/system/workflows/technical-writing/technical-writing.md` (`.agents/workflows/technical-writing/technical-writing.md` in a legacy-layout install), including requirement 12 (diagrams).
 
-## Workflow history
-- 2026-11-23 executed (aw oc run model=uri/its_direct/pt3-claude-opus-5.5-1m-us variant=high profile=opus): aw oc run self-finalize: 6bxlzb verified (set metastore, attempt 1). [Scope attribution - 2 changed path(s) OUTSIDE Scope-Paths were DISREGARDED as not attributable to this execution (evidence: run-record-exact), so no --scope-reason was demanded for them: .aw/records/backlog/open/20261123-metastore-01-bdimw6-unowned-reader-and-grammar-hits.backlog.md, .aw/records/backlog/open/20261123-metastore-01-gapf1m-plans-cite-deleted-in-metadata-region.backlog.md]
-- 2026-11-16 approved (aw set): status set to approved
+## Concern
 
-- 2026-11-14 reviewed (antigravity): plan-review verified E/V bijection, Scope-Paths, baseline rules, and execution gate; marked reviewed and go-pending-approval.
-- 2026-11-09 to-review (opencode its_direct/pt3-claude-opus-5.5-1m-us): split from k6jd6l (round 3, research nj8zdp guidance).
+Spec `4sd62s` C5 allows exactly one metadata reader and writer (`artifact_meta`). Plan `k6jd6l` (Order 43) removes the four groups of metadata code that still live outside it after phase B (value writers, thin adapters, borrowed grammars, record text readers). Research `nj8zdp` guidance (at most 5 E-items, 8 work Scope-Paths, about 8 named units per item) split `k6jd6l` into Orders 280 to 299 plus `k6jd6l` itself as the finishing gate. This first part records the baseline every later part compares against, and copies the seven `releases` value writers into `artifact_meta` so the later parts can retarget callers before the originals are deleted.
+
+## Scope
+
+`k6jd6l` E-01 (baseline, re-derive F-24 and F-25) split into three items, plus the first half of `k6jd6l` E-08 (copy, not yet delete, `releases._in_metadata_region` and the seven `releases.set_*_line` writers into private `artifact_meta` functions and point `artifact_meta._render_field` at them). EXCLUDES: the `backlog` and `research_cmd` writers and the production caller retargets (Order 281), the test retargets (Orders 282 and 283), deleting the originals (Order 284).
 
 ## Goal
 

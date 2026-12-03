@@ -1,10 +1,9 @@
+---
+subject: eulhzt
+subject_type: ipd
+---
+<!-- aw-managed: review metadata lives in .aw/records/meta/eulhzt.jsonl; use aw show eulhzt; agents read .aw/AGENT_QUICKSTART.md -->
 # Review: Anchor control state on the checkout, not the cwd (close dh0uno and retire wtiso)
-
-- Subject-Id: eulhzt
-- Subject-Type: ipd
-- Reviewed-At: 2026-09-03
-- Reviewer: opencode/its_direct/pt3-claude-opus-5-1m-us
-- Verdict: REVIEWED
 
 ## Round 1
 

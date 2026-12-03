@@ -1,10 +1,9 @@
+---
+subject: d1lo52
+subject_type: ipd
+---
+<!-- aw-managed: review metadata lives in .aw/records/meta/d1lo52.jsonl; use aw show d1lo52; agents read .aw/AGENT_QUICKSTART.md -->
 # Review: Make one lifecycle-subdir table the only source every placement consumer reads
-
-- Subject-Id: d1lo52
-- Subject-Type: ipd
-- Reviewed-At: 2026-09-25
-- Reviewer: opencode its_direct/pt3-claude-opus-5-1m-us
-- Verdict: APPROVE WITH REVISIONS APPLIED
 
 ## Round 1
 

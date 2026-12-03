@@ -1,25 +1,17 @@
+---
+id: a5ni7v
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/a5ni7v.jsonl; use `aw show a5ni7v`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Installed agent contract must state the checkout is shared and require verifying the staged set before committing
 
-- Date: 2026-08-29
-- Kind: child
-- From-Backlog: suugsf
-- Concern: An interactive `agy` session committed `bd3fed1` and SWEPT another session's uncommitted `run_viewer.py`/`cli.py` edits into it, with a one-line message that never mentioned the swept work. Root cause: the `AGENTS.md` block installed by `engine.py:1137` (`### Agent execution contract`) says "commit ONLY files you changed... never `git add -A`" but NEVER states that other agents or humans may be working in the same checkout. Verified absent from that block: `concurrent`, `other agent`, `another agent`, `shared checkout`, `unrelated`, `sweep`, `git status`, `staged`. The `## Concurrent Work` warning that DOES say this lives only in the driver prompt (`agy_runipd.py:1573-1579` + `oc` twin), and `host_adapters.py:83` maps the `antigravity` host's pointer file to `AGENTS.md`, so for an interactive session the rule does not exist anywhere it can be read. Second, host-independent gap: nothing tells an agent HOW to check what it is about to commit, so "stage only your files" is unactionable; prose alone demonstrably failed, since the driver prompt already forbade `git add -A` and a sweep still happened.
-- Scope: Add a shared-checkout section plus a MANDATORY pre-commit verification step to the INSTALLED `AGENTS.md` block in `engine.py`, so every managed repo receives it on install/update; align both driver prompts (`oc_runipd.py`, `agy_runipd.py`) with the same rule so runner and interactive sessions agree; fix the curly apostrophe in the delivered prompt text; and regenerate this repo's own `AGENTS.md` block from `engine.py` so source and delivered copy do not drift. Documentation/prose only. Does NOT add a pre-commit hook, does NOT change git behavior, and does NOT attempt to attribute file edits to a session (rejected: a hook is local, uncloned, `--no-verify`-skippable, and cannot reliably know which agent edited a file, so it would produce false refusals).
-- Scope-Paths: agent_workflows/engine.py, agent_workflows/oc_runipd.py, agent_workflows/agy_runipd.py, AGENTS.md, tests/test_shared_checkout_contract.py
-- Item-Dependencies: none
-- Status: executed
-- Set: coauthor
-- Order: 1
-- Highest E allocated: 05
-- Author: opencode its_direct/pt3-claude-opus-5-1m-us
-- Id: a5ni7v
+## Concern
 
-## Workflow history
-- 2026-08-29 executed (opencode its_direct/pt3-claude-opus-5-1m-us): Implemented E-01..E-05: shared-checkout rule + mandatory staged-set verification now ship in the installed AGENTS block; both driver prompts aligned; ASCII fixed; AGENTS.md byte-equal to generated. 19 new tests; full suite 2819 passed. [Scope reconciliation - in-scope-unmodified AGENTS.md: already-committed in the product commit for this plan; in-scope-unmodified agent_workflows/agy_runipd.py: already-committed in the product commit for this plan; in-scope-unmodified agent_workflows/engine.py: already-committed in the product commit for this plan; in-scope-unmodified agent_workflows/oc_runipd.py: already-committed in the product commit for this plan; in-scope-unmodified tests/test_shared_checkout_contract.py: already-committed in the product commit for this plan]
-- 2026-08-29 approved (aw set, --by-human): Maintainer directed this fix (update the agent-workflows files so it installs).
-- 2026-08-29 to-review (aw set): Authored review-ready from backlog suugsf.
+An interactive `agy` session committed `bd3fed1` and SWEPT another session's uncommitted `run_viewer.py`/`cli.py` edits into it, with a one-line message that never mentioned the swept work. Root cause: the `AGENTS.md` block installed by `engine.py:1137` (`### Agent execution contract`) says "commit ONLY files you changed... never `git add -A`" but NEVER states that other agents or humans may be working in the same checkout. Verified absent from that block: `concurrent`, `other agent`, `another agent`, `shared checkout`, `unrelated`, `sweep`, `git status`, `staged`. The `## Concurrent Work` warning that DOES say this lives only in the driver prompt (`agy_runipd.py:1573-1579` + `oc` twin), and `host_adapters.py:83` maps the `antigravity` host's pointer file to `AGENTS.md`, so for an interactive session the rule does not exist anywhere it can be read. Second, host-independent gap: nothing tells an agent HOW to check what it is about to commit, so "stage only your files" is unactionable; prose alone demonstrably failed, since the driver prompt already forbade `git add -A` and a sweep still happened.
 
-- 2026-08-29 draft (opencode its_direct/pt3-claude-opus-5-1m-us): created.
+## Scope
+
+Add a shared-checkout section plus a MANDATORY pre-commit verification step to the INSTALLED `AGENTS.md` block in `engine.py`, so every managed repo receives it on install/update; align both driver prompts (`oc_runipd.py`, `agy_runipd.py`) with the same rule so runner and interactive sessions agree; fix the curly apostrophe in the delivered prompt text; and regenerate this repo's own `AGENTS.md` block from `engine.py` so source and delivered copy do not drift. Documentation/prose only. Does NOT add a pre-commit hook, does NOT change git behavior, and does NOT attempt to attribute file edits to a session (rejected: a hook is local, uncloned, `--no-verify`-skippable, and cannot reliably know which agent edited a file, so it would produce false refusals).
 
 ## Goal
 

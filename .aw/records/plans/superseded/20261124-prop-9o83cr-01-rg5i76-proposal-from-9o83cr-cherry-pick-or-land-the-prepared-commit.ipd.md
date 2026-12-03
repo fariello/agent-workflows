@@ -1,27 +1,19 @@
+---
+id: rg5i76
+status: superseded
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/rg5i76.jsonl; use `aw show rg5i76`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Proposal from 9o83cr: Cherry-pick or land the prepared commits from branch
-
-- Date: 2026-11-24
-- Kind: child
-- Concern: TODO.
-- Scope: TODO.
-- Scope-Paths: TODO (comma-separated repo-relative paths or pathspecs)
-- Item-Dependencies: unresolved
-- Status: superseded
-- Blocks-Release: next
-- Work-Kind: feature
-- Priority: high
-- Set: prop-9o83cr
-- Order: 1
-- Highest E allocated: 01
-- Author: aw agy run model=Gemini-4-Neon-High
-- Id: rg5i76
 
 > Write and proofread this plan per the technical writing standard, `.aw/system/workflows/technical-writing/technical-writing.md` (`.agents/workflows/technical-writing/technical-writing.md` in a legacy-layout install), including requirement 12 (diagrams).
 
-## Workflow history
+## Concern
 
-- 2026-11-25 superseded (aw set): Superseded by direct split of rgva3w into Orders 301-304 (wgn3bl, t3t7za, fkvrc7, 75jciz) ahead of 9o83cr
-- 2026-11-25 draft (aw agy run model=Gemini-4-Neon-High): created.
+TODO.
+
+## Scope
+
+TODO.
 
 ## Goal
 

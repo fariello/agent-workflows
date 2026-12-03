@@ -1,34 +1,17 @@
+---
+id: itamry
+status: not-executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/itamry.jsonl; use `aw show itamry`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Enforce the descriptive bound on a composed drift detail structurally, rather than per site by test
 
-- Date: 2026-10-01
-- Kind: orchestrator
-- Concern: Backlog `0livgf` carries TWO deferred rows from executed plan `mc6r92`, and they are a mechanism and a site rather than one defect. Residue 1: nothing structurally enforces the Section 8.8 descriptive bound on a composed drift detail, because `artifact_core.Drift` does not validate its own `detail` and `attention_contract.is_safe_descriptive` is applied to no composed detail anywhere, so the bound rests on one per-site test on one producer out of 171 construction sites. Residue 2: the stranded-lane detail is not bounded by construction, because its prefix embeds a `run_id`, a worktree path, an `integration_signal` and a commit count, each of which can grow past the budget `mc6r92` derived from the then-observable worst case. This Set closes both, in the order measurement forces.
-- Scope: Order the two children so the bound becomes a property of the `Drift` type without crashing `aw check` on the way. Order 01 bounds the lane producer by construction; Order 02 cleans the live over-bound population, adds the constructor refusal, and amends the spec. This plan itself carries NO implementation work.
-- Scope-Paths: .aw/records/plans/pending/20261001-driftbound-00-itamry-enforce-the-descriptive-bound-on-a-composed-drift-detail-str.ipd.md
-- Item-Dependencies: none
-- Status: not-executed
-- Readiness: go-pending-approval
-- Coverage: pass
-- Coverage-Fingerprint: 378987f1123b3af6572cfd4d130a940bf6ef8e6ab99d8d5699de26c52ee45da3
-- Coverage-Checked: 2026-10-07 by uri/its_direct/pt3-claude-opus-5.5-1m-us
-- Work-Kind: chore
-- Priority: low
-- From-Backlog: 0livgf
-- Set: driftbound
-- Order: 0
-- Highest E allocated: 02
-- Author: opencode its_direct/pt3-claude-opus-5-1m-us
-- Id: itamry
+## Concern
 
-## Workflow history
-- 2026-10-07 not-executed (aw set): Maintainer ruling 2026-10-07: do not length-enforce tool-composed drift details; sibling 62pkkg already retired not-executed and backlog 0livgf closed. Retiring the rest of Set driftbound.
-- 2026-10-07 reviewed (aw set): plan-review: APPROVE WITH REVISIONS APPLIED
+Backlog `0livgf` carries TWO deferred rows from executed plan `mc6r92`, and they are a mechanism and a site rather than one defect. Residue 1: nothing structurally enforces the Section 8.8 descriptive bound on a composed drift detail, because `artifact_core.Drift` does not validate its own `detail` and `attention_contract.is_safe_descriptive` is applied to no composed detail anywhere, so the bound rests on one per-site test on one producer out of 171 construction sites. Residue 2: the stranded-lane detail is not bounded by construction, because its prefix embeds a `run_id`, a worktree path, an `integration_signal` and a commit count, each of which can grow past the budget `mc6r92` derived from the then-observable worst case. This Set closes both, in the order measurement forces.
 
-- 2026-10-07 /plan-review (opencode its_direct/pt3-claude-opus-5.5-1m-us): APPROVE WITH REVISIONS APPLIED; PR-001, PR-002, PR-003, PR-004, PR-005. Reviewed at HEAD `fe2ee961c` in an isolated review lane; plan byte-identical to the lane input, so no pre-review snapshot. Both children pending (`9sbfea` reviewed this sweep, `62pkkg` to-review with `executed:9sbfea`); child table, ordering edge and coverage confirmed (`aw ipd coverage itamry`: ready). Fixed: carriers `7stpjm` and `3jez8u` both finished, so Carrier-Evidence cited and stale bidi prose corrected (PR-001); E-02/V-02 demanded `0livgf` at `graduated` NOT `done`, but a runner closes the item `done` when its last carrier executes (precedent `7stpjm`), and the item is still `open` today, so the expectation now accepts either and forbids writing it (PR-002); suite bar made a by-name failure-set comparison and the byte-identical bar aligned with `9sbfea` (PR-003); gate given paste-output, scope-fence declaration, runner-retires vs hand-finalize ownership and Readiness ownership (PR-004); OQ owners recorded (PR-005). Coverage re-probed after edits (IPD-S408 repair attempt 1 of 2): pass.
-- 2026-10-07 coverage pass (aw oc run): fingerprint 378987f1123b, model uri/its_direct/pt3-claude-opus-5.5-1m-us
-- 2026-10-06 coverage pass (aw oc run): fingerprint 7d1b71157b63, model uri/its_direct/pt3-claude-opus-5.5-1m-us
-- 2026-10-01 to-review (opencode its_direct/pt3-claude-opus-5-1m-us): Authored from backlog `0livgf` as the parent of a two-child Set. THE SPLIT IS FORCED BY A MEASURED ORDERING CONSTRAINT, not by size. Driven in this lane: with a validating `Drift` constructor patched in, the exception propagates OUT of `check_engine.check_durable_carrier` on the FIRST over-bound finding, so `aw check` CRASHES rather than reporting; and the same evaluator backs `aw ipd lint --phase pre-transition`, so the plan transition gate would break too. Meanwhile the lane producer's worst reachable composition is 370 characters against a 300 bound, so the refusal landing before the lane fix would raise inside `aw attention --check` on a sufficiently long worktree path. Hence Order 01 (bound the lane) strictly precedes Order 02 (refuse at the type), declared as `- Item-Dependencies: executed:9sbfea` on the child rather than left to Set order. THE TWO CHILDREN ALSO DIFFER IN CONTRACT AUTHORITY, which is the second reason not to merge them: Order 02 must AMEND spec Section 8.8 (whose subject today is an authored artifact field, not a tool-composed detail), while Order 01 needs no amendment, and keeping the spec edit in exactly one child means one plan in the Set declares the `.spec.md` path.
-- 2026-10-01 draft (opencode its_direct/pt3-claude-opus-5-1m-us): created.
+## Scope
+
+Order the two children so the bound becomes a property of the `Drift` type without crashing `aw check` on the way. Order 01 bounds the lane producer by construction; Order 02 cleans the live over-bound population, adds the constructor refusal, and amends the spec. This plan itself carries NO implementation work.
 
 ## Goal
 

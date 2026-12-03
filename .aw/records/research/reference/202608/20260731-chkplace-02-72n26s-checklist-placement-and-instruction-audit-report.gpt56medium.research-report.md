@@ -1,20 +1,16 @@
 ---
 id: 72n26s
-created: 20260802
-set: chkplace
-order: 02
-topic: []
-model: gpt56medium
-kind: research-report
 status: reference
-outcome: adopted
-summary: Migrated from 20260731-chkplace-02-72n26s-checklist-placement-and-instruction-audit-report.gpt56medium.research-report.md.
-consumed-by: []
 ---
+<!-- aw-managed: metadata lives in .aw/records/meta/72n26s.jsonl; use `aw show 72n26s`; agents read .aw/AGENT_QUICKSTART.md -->
 # Checklist Placement and Instruction Audit
 
 Date: 2026-07-31
 Scope: `ipd.md`, `ipd-spec.md`, `plan-review.md`, `review-rubric.md`, and `03-resolve-and-finalize.md`
+
+## Summary
+
+Migrated from 20260731-chkplace-02-72n26s-checklist-placement-and-instruction-audit-report.gpt56medium.research-report.md.
 
 ## Evidence labels used in this report
 

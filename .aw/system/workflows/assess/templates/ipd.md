@@ -1,25 +1,11 @@
+---
+id: tmp1d6
+status: draft
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/tmp1d6.jsonl; use `aw show tmp1d6`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: <short title of the change>
 
-- Date: <YYYY-MM-DD>
-- Kind: child
-- Concern: TODO.
-- Scope: TODO.
-- Scope-Paths: TODO (comma-separated repo-relative paths or pathspecs)
-- Item-Dependencies: unresolved
-- Status: draft
-- Work-Kind: unresolved
-- Priority: unresolved
-- Set: <set-id>
-- Order: 1
-- Highest E allocated: 01
-- Author: <agent/model>
-- Id: tmp1d6
-
 > Write and proofread this plan per the technical writing standard, `.aw/system/workflows/technical-writing/technical-writing.md` (`.agents/workflows/technical-writing/technical-writing.md` in a legacy-layout install), including requirement 12 (diagrams).
-
-## Workflow history
-
-- <YYYY-MM-DD> draft (<agent/model>): created.
 
 ## Goal
 

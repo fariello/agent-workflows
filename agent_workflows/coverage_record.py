@@ -20,7 +20,7 @@ import os
 import re
 import subprocess
 import tempfile
-from typing import NamedTuple, Sequence
+from typing import Any, Mapping, NamedTuple, Sequence
 
 COVERAGE_PASS = "pass"
 COVERAGE_FAIL = "fail"
@@ -48,37 +48,143 @@ class CoverageWriteResult(NamedTuple):
     detail: str = ""
 
 
-def read(plan_text: str) -> CoverageRecord:
-    """Read the coverage record from `plan_text`.
+def _resolve_log_state_and_history(
+    plan_text: str,
+    *,
+    state: Any = None,
+    history: Sequence[Mapping[str, Any]] | None = None,
+    plan_path: Path | str | None = None,
+    repo: Path | str | None = None,
+) -> tuple[Any, Sequence[Mapping[str, Any]]]:
+    """Resolve log-backed `artifact_meta.State` and event history, falling back to `read_text`."""
+    from agent_workflows import artifact_core as _core
+    from agent_workflows import artifact_meta as _meta
+    from agent_workflows import artifact_naming as _naming
+    from agent_workflows import project_context as _proj_ctx
+
+    resolved_state = state
+    resolved_history: Sequence[Mapping[str, Any]] | None = history
+
+    path: Path | None = Path(plan_path) if plan_path is not None else None
+    resolved_repo: Path | None = Path(repo) if repo is not None else None
+    if resolved_repo is None and path is not None:
+        owner = _proj_ctx.record_owner_root(path)
+        if owner is not None:
+            resolved_repo = owner
+        else:
+            cand = _core.repo_root_of(path)
+            resolved_repo = path.parent if cand == path.resolve() else cand
+
+    cand_id6: str | None = None
+    if (
+        resolved_state is not None
+        and getattr(resolved_state, "id6", None)
+        and not getattr(resolved_state, "id_derived", False)
+    ):
+        cand_id6 = str(resolved_state.id6).strip() or None
+    if not cand_id6:
+        cand_id6 = _meta.read_mirror_id6(plan_text) or _meta.read_loose_id(plan_text)
+    if not cand_id6 and path is not None:
+        parts = _naming.identity_parts(path.name)
+        if parts and parts[3]:
+            cand_id6 = parts[3]
+
+    if resolved_repo is not None and cand_id6:
+        ctx = _meta.legacy_context(resolved_repo)
+        log_path = Path(ctx.logical_roots["records"]) / "meta" / f"{cand_id6}.jsonl"
+        if log_path.is_file():
+            with _meta.ephemeral_if_uninitialized():
+                if resolved_state is None:
+                    try:
+                        resolved_state = _meta.read(cand_id6, project_context=ctx)
+                    except Exception:
+                        resolved_state = None
+                if resolved_history is None:
+                    try:
+                        resolved_history = _meta.history(cand_id6, project_context=ctx)
+                    except Exception:
+                        resolved_history = ()
+
+    if resolved_state is None:
+        resolved_state = _meta.read_text(
+            _meta.metadata_region(plan_text), record_type="ipd"
+        )
+
+    return resolved_state, (resolved_history if resolved_history is not None else ())
+
+
+def _date_and_model_from_history(
+    history: Sequence[Mapping[str, Any]],
+) -> tuple[str, str] | None:
+    """Derive coverage `(date, model)` from the newest `op == 'coverage'` log event, or None."""
+    for ev in reversed(list(history)):
+        if ev.get("op") != "coverage":
+            continue
+        obs = str(ev.get("observed_day") or "").strip()
+        at_val = str(ev.get("at") or "").strip()
+        date = obs if obs else (at_val[:10] if len(at_val) >= 10 else at_val)
+        actor = ev.get("actor")
+        raw_model = (
+            str(actor.get("model") or "").strip() if isinstance(actor, Mapping) else ""
+        )
+        if not raw_model or raw_model in ("host-default", "by host-default"):
+            model = "by host-default"
+        else:
+            model = raw_model
+        return date, model
+    return None
+
+
+def read(
+    plan_text: str,
+    *,
+    state: Any = None,
+    history: Sequence[Mapping[str, Any]] | None = None,
+    plan_path: Path | str | None = None,
+    repo: Path | str | None = None,
+) -> CoverageRecord:
+    """Read the coverage record from log state/history or `plan_text`.
 
     Returns a :class:`CoverageRecord` with verdict `pass`, `fail`, or `absent`.
     On `fail`, parses quotes from the `## Coverage findings` section if present.
     """
-    from agent_workflows import artifact_meta as _meta
-
-    state = _meta.read_text(_meta.metadata_region(plan_text), record_type="ipd")
-    verdict = str(state.fields.get("coverage") or "").strip()
+    resolved_state, resolved_history = _resolve_log_state_and_history(
+        plan_text,
+        state=state,
+        history=history,
+        plan_path=plan_path,
+        repo=repo,
+    )
+    fields = getattr(resolved_state, "fields", None) or {}
+    verdict = str(fields.get("coverage") or "").strip()
     if verdict not in (COVERAGE_PASS, COVERAGE_FAIL):
         return CoverageRecord(verdict=COVERAGE_ABSENT)
 
-    raw_fp = str(state.fields.get("coverage_fingerprint") or "").strip()
+    raw_fp = str(fields.get("coverage_fingerprint") or "").strip()
     fingerprint = raw_fp if (raw_fp and len(raw_fp.split()) == 1) else ""
 
-    raw_checked = str(state.fields.get("coverage_checked") or "").strip()
-    if " by " in raw_checked:
-        date_part, model_part = raw_checked.split(" by ", 1)
-        date = date_part.strip()
-        raw_model = model_part.strip()
-    elif raw_checked.endswith(" by"):
-        date = raw_checked[:-3].strip()
-        raw_model = ""
+    from_history = _date_and_model_from_history(resolved_history)
+    if from_history is not None:
+        date, model = from_history
     else:
-        date = raw_checked
-        raw_model = ""
-    if not raw_model or raw_model == "host-default":
-        model = "by host-default"
-    else:
-        model = raw_model
+        raw_checked = str(fields.get("coverage_checked") or "").strip()
+        if raw_checked:
+            if " by " in raw_checked:
+                date_part, model_part = raw_checked.split(" by ", 1)
+                date = date_part.strip()
+                raw_model = model_part.strip()
+            elif raw_checked.endswith(" by"):
+                date = raw_checked[:-3].strip()
+                raw_model = ""
+            else:
+                date = raw_checked
+                raw_model = ""
+            if not raw_model or raw_model == "host-default":
+                model = "by host-default"
+            else:
+                model = raw_model
+        else:
+            date, model = "", "by host-default"
 
     quotes: list[str] = []
     if verdict == COVERAGE_FAIL:
@@ -110,9 +216,22 @@ def read(plan_text: str) -> CoverageRecord:
     )
 
 
-def is_current(plan_text: str) -> bool:
-    """Return True iff `plan_text` contains a current coverage record matching its fingerprint."""
-    rec = read(plan_text)
+def is_current(
+    plan_text: str,
+    *,
+    state: Any = None,
+    history: Sequence[Mapping[str, Any]] | None = None,
+    plan_path: Path | str | None = None,
+    repo: Path | str | None = None,
+) -> bool:
+    """Return True iff the plan contains a current coverage record matching its fingerprint."""
+    rec = read(
+        plan_text,
+        state=state,
+        history=history,
+        plan_path=plan_path,
+        repo=repo,
+    )
     if rec.verdict not in (COVERAGE_PASS, COVERAGE_FAIL) or not rec.fingerprint:
         return False
     from agent_workflows.runner_shared import probe_cache_digest
@@ -207,7 +326,6 @@ def write(
     from agent_workflows.runner_shared import probe_cache_digest
 
     fingerprint = probe_cache_digest(plan_text)
-    today = _core.utc_history_date()
 
     raw_model = (model or "").strip()
     if not raw_model or raw_model in ("host-default", "by host-default"):
@@ -231,16 +349,40 @@ def write(
             resolved_repo = path.parent if cand == path.resolve() else cand
 
     git_repo = _proj_ctx.record_git_root(path) or resolved_repo
+    git_repo_res = Path(git_repo).resolve()
+    path_res = path.resolve()
     rel_path = (
-        str(path.relative_to(git_repo)) if path.is_relative_to(git_repo) else str(path)
+        str(path_res.relative_to(git_repo_res))
+        if path_res.is_relative_to(git_repo_res)
+        else str(path)
     )
 
-    # 1. Dirty-plan check before writing if commit=True
+    try:
+        id6 = _meta.file_id6(
+            path, _meta.read_mirror_id6(plan_text) or _meta.read_loose_id(plan_text)
+        )
+    except Exception as exc:
+        return CoverageWriteResult(
+            written=False,
+            committed=False,
+            detail=str(exc),
+        )
+
+    ctx = _meta.legacy_context(resolved_repo)
+    log_path = (Path(ctx.logical_roots["records"]) / "meta" / f"{id6}.jsonl").resolve()
+    log_in_git = log_path.is_relative_to(git_repo_res)
+    log_rel = str(log_path.relative_to(git_repo_res)) if log_in_git else str(log_path)
+
+    dirty_paths = [rel_path]
+    if log_in_git and log_rel != rel_path:
+        dirty_paths.append(log_rel)
+
+    # 1. Dirty-plan and dirty-log check before writing if commit=True
     dirty = False
     dirty_reason = ""
     if commit:
         st_proc = subprocess.run(
-            ["git", "--no-optional-locks", "status", "--porcelain", "--", rel_path],
+            ["git", "--no-optional-locks", "status", "--porcelain", "--", *dirty_paths],
             cwd=str(git_repo),
             capture_output=True,
             text=True,
@@ -249,12 +391,11 @@ def write(
         if st_proc.returncode == 0 and st_proc.stdout.strip():
             dirty = True
             dirty_reason = (
-                f"plan file {rel_path} already has uncommitted changes; "
-                "record written without commit"
+                f"plan or companion log ({', '.join(dirty_paths)}) already has "
+                "uncommitted changes; record written without commit"
             )
 
     # 2. Update/remove ## Coverage findings body section (N3) and append op="coverage".
-    id6_or_none = _meta.read_loose_id(plan_text)
     body_text = _update_coverage_findings_section(plan_text, verdict, quotes)
 
     event: dict[str, object] = {
@@ -266,25 +407,29 @@ def write(
     actor_dict: dict[str, str] = {"tool": tool_str}
     if clean_model:
         actor_dict["model"] = clean_model
-    render = _meta.LegacyRender(
-        tag=f"coverage {verdict}",
-        day=today,
-        actor_label=tool_str,
-        checked_by=clean_model or "host-default",
-        history=True,
-    )
 
     try:
         if body_text != plan_text:
             _core.atomic_write(path, body_text)
-        _meta.append(
-            _meta.LegacyTarget(path, "plans", id6_or_none),
+        append_res = _meta.append(
+            id6,
             [event],
             actor=actor_dict,
-            legacy_render=render,
-            repo_root=resolved_repo,
-            project_context=_meta.legacy_context(resolved_repo),
+            project_context=ctx,
         )
+        if not isinstance(append_res, Mapping) or not append_res.get("committed"):
+            err_detail = (
+                str(append_res.get("error") or "artifact_meta.append did not commit")
+                if isinstance(append_res, Mapping)
+                else "artifact_meta.append did not commit"
+            )
+            if path.is_file() and path.read_bytes() != pre_bytes:
+                _restore_file_bytes(path, pre_bytes)
+            return CoverageWriteResult(
+                written=False,
+                committed=False,
+                detail=err_detail,
+            )
     except Exception as exc:
         if path.is_file() and path.read_bytes() != pre_bytes:
             _restore_file_bytes(path, pre_bytes)
@@ -294,17 +439,19 @@ def write(
             detail=str(exc),
         )
 
-    final_text = path.read_text(encoding="utf-8")
-
     if not commit:
         return CoverageWriteResult(written=True, committed=False, detail="")
 
     if dirty:
         return CoverageWriteResult(written=True, committed=False, detail=dirty_reason)
 
-    # 3. Git add and commit
+    # 3. Git add and commit (plan file + companion log)
+    stage_paths = [rel_path]
+    if log_in_git and log_rel != rel_path and log_path.exists():
+        stage_paths.append(log_rel)
+
     add_proc = subprocess.run(
-        ["git", "add", "--", rel_path],
+        ["git", "add", "--", *stage_paths],
         cwd=str(git_repo),
         capture_output=True,
         text=True,
@@ -317,14 +464,6 @@ def write(
             detail=f"git add failed: {add_proc.stderr.strip()}",
         )
 
-    # Derive id6 from plan text or filename
-    declared_id6 = _meta.read_loose_id(final_text)
-    if declared_id6:
-        id6 = declared_id6
-    else:
-        fname_match = re.search(r"\b([0-9a-z]{6})\b", path.name)
-        id6 = fname_match.group(1) if fname_match else path.stem
-
     from agent_workflows import git_commit_helper as _gch
 
     commit_msg = f"coverage({resolved_host}): record the coverage answer for {id6}"
@@ -335,7 +474,7 @@ def write(
         message=commit_msg,
     )
     commit_proc = subprocess.run(
-        ["git", "commit", "-m", ident.message, "--", rel_path],
+        ["git", "commit", "-m", ident.message, "--", *stage_paths],
         cwd=str(git_repo),
         env=ident.env,
         capture_output=True,
@@ -344,7 +483,7 @@ def write(
     )
     if commit_proc.returncode != 0:
         subprocess.run(
-            ["git", "restore", "--staged", "--", rel_path],
+            ["git", "restore", "--staged", "--", *stage_paths],
             cwd=str(git_repo),
             capture_output=True,
             text=True,

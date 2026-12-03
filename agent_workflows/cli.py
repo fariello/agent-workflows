@@ -397,7 +397,7 @@ _DESCRIPTIONS = {
     ),
     "research new": (
         "Create a correctly-named research doc (per the naming grammar) plus starter front "
-        "matter for a given --kind/--slug/--model. Dry-run by default; --apply to write. "
+        "matter for a given --research-kind/--slug/--model. Dry-run by default; --apply to write. "
         "Follow with 'research index' to refresh the manifest."
     ),
     "research new-comparison": (
@@ -600,9 +600,9 @@ _DESCRIPTIONS = {
         "Use --dir to point the records lookup at a specific repo."
     ),
     "record-history": (
-        "Print workflow history from the machine-local .aw/records/history.jsonl activity log by "
-        "6-char id6. The sidecar is gitignored, does not survive a clone, and covers only the "
-        "writers that feed it; durable history lives in the record's own inline ## Workflow history."
+        "Print workflow history by 6-char id6 from a leftover .aw/records/history.jsonl, the "
+        "retired machine-local activity log. No aw command writes it since the metadata cutover; "
+        "durable history lives in the record's own metadata log (`aw show <id6> --history`)."
     ),
     "graduation": (
         "Pre-graduation view: report every PLAN and SPEC that already carries a `- From-Spec:` or "
@@ -2193,7 +2193,7 @@ def _build_parser_impl(_only_cmd: Optional[str] = None) -> argparse.ArgumentPars
             "EXAMPLES\n"
             "  aw ipd board                         # the plan/IPD readiness board (also bare 'aw ipd')\n"
             "  aw ipd lint --phase author FILE      # structural lint of a freshly drafted plan\n"
-            "  aw ipd scaffold --kind child ...     # create a new conformant IPD skeleton\n"
+            "  aw ipd scaffold --plan-role child ...  # create a new conformant IPD skeleton\n"
             "  aw ipd sync FILE --apply             # assign step ids + validation skeletons;\n"
             "                                       # also adds a missing '- Id:' (any status)\n"
             "  aw ipd sync --all --apply            # add missing '- Id:' to every non-terminal plan\n"
@@ -2274,7 +2274,13 @@ def _build_parser_impl(_only_cmd: Optional[str] = None) -> argparse.ArgumentPars
         default=None,
         help="Target repository root (default: discovered project root or CWD).",
     )
-    p_ipd_scaffold.add_argument("--kind", required=True, help="child or orchestrator.")
+    p_ipd_scaffold.add_argument(
+        "--plan-role",
+        "--kind",
+        dest="plan_role",
+        required=True,
+        help="Plan role (plan_role): child or orchestrator (--kind is an alias).",
+    )
     p_ipd_scaffold.add_argument(
         "--title", required=True, help="IPD title (after the H1 'IPD: ')."
     )
@@ -3991,7 +3997,7 @@ def _build_parser_impl(_only_cmd: Optional[str] = None) -> argparse.ArgumentPars
     #
     # THE CONSENT FLAGS ARE `--by-human` / `--actor`, NOT A PROMPT, and that is a decided question in
     # this repository rather than a style choice. Implemented spec
-    # `20260815-0151-01-honest-human-approval-attestation` replaced a `sys.stdin.isatty()` requirement
+    # `20260815-52ajew-01-52ajew-honest-human-approval-attestation` replaced a `sys.stdin.isatty()` requirement
     # plus a typed confirmation with exactly this attestation, on the reasoning that "an executing
     # agent has no TTY, so it can NEVER record an approval, even one the human explicitly gave in
     # chat". `--yes` is deliberately NOT accepted as consent by either leaf: it is a broad
@@ -4025,7 +4031,7 @@ def _build_parser_impl(_only_cmd: Optional[str] = None) -> argparse.ArgumentPars
             "  aw runs export --tier raw --include prompt --by-human --actor 'me' --apply\n"
             "\n"
             "WHY --by-human AND NOT A PROMPT\n"
-            "  Spec 20260815-0151-01 retired TTY-gated consent: an agent shell has no TTY, so a\n"
+            "  Spec 20260815-52ajew-01 retired TTY-gated consent: an agent shell has no TTY, so a\n"
             "  prompt cannot record an approval a human really gave. --yes NEVER authorizes `raw`.\n"
             "\n"
             "OUTPUT & EXITS\n"
@@ -4229,7 +4235,7 @@ def _build_parser_impl(_only_cmd: Optional[str] = None) -> argparse.ArgumentPars
             "EXAMPLES\n"
             "  aw research find --topic perf       # query index by topic\n"
             "  aw research index --check          # verify index currency (CI gate)\n"
-            "  aw research new --slug memory-audit --kind spike --apply  # create research doc\n"
+            "  aw research new --slug memory-audit --research-kind spike --apply  # create research doc\n"
             "\n"
             "SAFETY & DEFAULTS\n"
             "  'new' and 'new-comparison' are dry-run by default; pass --apply to write.\n"
@@ -4249,7 +4255,11 @@ def _build_parser_impl(_only_cmd: Optional[str] = None) -> argparse.ArgumentPars
         "dir", nargs="?", default=None, help="Repo root (default: current directory)."
     )
     p_research_new.add_argument(
-        "--kind", required=True, help="Research kind (see the contract vocab)."
+        "--research-kind",
+        "--kind",
+        dest="research_kind",
+        required=True,
+        help="Research kind (research_kind; see the contract vocab; --kind is an alias).",
     )
     p_research_new.add_argument(
         "--slug", default=None, help="Short descriptive kebab slug."
@@ -4363,7 +4373,13 @@ def _build_parser_impl(_only_cmd: Optional[str] = None) -> argparse.ArgumentPars
     )
     p_research_mv.add_argument("id", help="The <id6> of the doc to rename.")
     p_research_mv.add_argument("--slug", default=None, help="New slug.")
-    p_research_mv.add_argument("--kind", default=None, help="New kind.")
+    p_research_mv.add_argument(
+        "--research-kind",
+        "--kind",
+        dest="research_kind",
+        default=None,
+        help="New research kind (research_kind; --kind is an alias).",
+    )
     p_research_mv.add_argument("--model", default=None, help="New model facet.")
     p_research_mv.add_argument(
         "--dir", default=None, help="Repo root (default: current directory)."
@@ -5522,15 +5538,15 @@ def _build_parser_impl(_only_cmd: Optional[str] = None) -> argparse.ArgumentPars
     # setupmarker Order 01: the operational-action ledger was removed (redundant with backlog);
     # the complete/dismiss/reopen/history action verbs are gone. The post-install "run setup"
     # reminder is now the `.aw/setup-repo-needed.md` marker, cleared by `aw setup` / the /setup-repo
-    # workflow / deleting the file. `aw record-history` (the records sidecar) is unrelated and stays.
+    # workflow / deleting the file. `aw record-history` (a reader of the retired records sidecar) is unrelated and stays.
 
     p_record_history = sub.add_parser(
         "record-history",
         parents=[common],
         help=(
-            "Print workflow history from the machine-local activity log (by id6). The sidecar is "
-            "gitignored, does not survive a clone, and covers only writers that feed it; durable "
-            "history lives in the record's own inline ## Workflow history."
+            "Print workflow history from the retired machine-local activity log (by id6). No aw "
+            "command writes the sidecar since the metadata cutover; durable history lives in the "
+            "record's own metadata log (`aw show <id6> --history`)."
         ),
     )
     p_record_history.add_argument(
@@ -5540,7 +5556,7 @@ def _build_parser_impl(_only_cmd: Optional[str] = None) -> argparse.ArgumentPars
         "--dir", default=None, help="Repo root (default: current directory)."
     )
 
-    # awcmdsurf Order 01: the six noun-verb top-level verbs (spec 20260818-1525-01). Each takes a
+    # awcmdsurf Order 01: the six noun-verb top-level verbs (spec 20260818-syhlhc-01). Each takes a
     # positional TYPE (plans/specs/... or `all`, validated at dispatch) + a minimal selector + the
     # shared --json/--agent. Backends are wired lazily via artifact_types.TYPE_BACKENDS; verbs/types
     # without a backend report "not supported for <type>" (exit 2). The existing top-level `archive`
@@ -8189,9 +8205,9 @@ def _build_parser_impl(_only_cmd: Optional[str] = None) -> argparse.ArgumentPars
         formatter_class=_AlphaHelpFormatter,
         epilog=(
             "EXAMPLES\n"
-            "  aw prompts new --kind research --slug token-compression\n"
-            "  aw prompts new --kind research --slug token-compression --apply\n"
-            "  aw prompts new --kind research --slug token-compression --set tokenwork --apply\n"
+            "  aw prompts new --prompt-kind research --slug token-compression\n"
+            "  aw prompts new --prompt-kind research --slug token-compression --apply\n"
+            "  aw prompts new --prompt-kind research --slug token-compression --set tokenwork --apply\n"
             "  aw prompts set executed <id6>\n"
             '  aw prompts set superseded <id6> --message "superseded by new work"\n'
             "\n"
@@ -8238,9 +8254,11 @@ def _build_parser_impl(_only_cmd: Optional[str] = None) -> argparse.ArgumentPars
         help="Set id for the filename's set slot (default: the slug, i.e. a singleton set of one).",
     )
     p_prompts_new.add_argument(
+        "--prompt-kind",
         "--kind",
+        dest="prompt_kind",
         default="research",
-        help="Prompt kind: run-once, research, or session-handoff (default: research).",
+        help="Prompt kind (prompt_kind): run-once, research, or session-handoff (default: research; --kind is an alias).",
     )
     p_prompts_new.add_argument(
         "--status",
@@ -14667,7 +14685,6 @@ def _run_describe(
     args: argparse.Namespace, term: Term, context: Optional[Any] = None
 ) -> int:
     """Preview, set, or clear short_description on a single existing record via artifact_meta."""
-    import hashlib
     import shlex
 
     from agent_workflows import artifact_core as _core
@@ -14795,7 +14812,6 @@ def _run_describe(
         text = raw_bytes.decode("utf-8")
     except (OSError, UnicodeDecodeError) as exc:
         return _emit_error(f"cannot read target record: {exc}")
-    source_digest = hashlib.sha256(raw_bytes).hexdigest()
 
     id6: Optional[str] = None
     if record_type == "prompts" and _meta.has_prompt_metadata_comment(text):
@@ -14829,40 +14845,14 @@ def _run_describe(
         ]
 
     apply = bool(getattr(args, "apply", False))
-    ltarget = _meta.LegacyTarget(
-        path=target_path,
-        record_type=record_type,
-        id6=id6,
-        source_digest=source_digest,
-    )
-    lrender = _meta.LegacyRender(
-        tag="describe",
-        day=_core.utc_history_date(),
-        actor_label="aw describe",
-        history=True,
-        is_prompt=(record_type == "prompts"),
-    )
-    sidecar = (
-        _meta.SidecarRecord(
-            tree=record_type,
-            workflow="aw describe",
-            actor="aw describe",
-            message=msg,
-        )
-        if record_type in ("specs", "backlog")
-        else None
-    )
     ctx_meta = _meta.legacy_context(repo_root)
 
     try:
         append_res = _meta.append(
-            ltarget,
+            _meta.file_id6(target_path, id6),
             events,
             dry_run=not apply,
-            legacy_render=lrender,
-            repo_root=repo_root,
             project_context=ctx_meta,
-            sidecar=sidecar,
             actor={"tool": "aw describe"},
             message=msg,
         )
@@ -16036,7 +16026,6 @@ def _find_type_records(
     from agent_workflows import agent_schema as _schema
     from agent_workflows import artifact_core as _core
     from agent_workflows import artifact_meta as _meta
-    from agent_workflows import project_context as _proj_ctx
     from agent_workflows import selectors as sel_mod
 
     highlight_tokens = list(selectors_list)
@@ -16048,7 +16037,7 @@ def _find_type_records(
         highlight_tokens.append(args.topic)
 
     with _meta.scan_once(), _meta.ephemeral_if_uninitialized(), sel_mod.scan_once():
-        ctx = _proj_ctx.resolve_project_context(target_repo=str(repo_root))
+        ctx = _meta.legacy_context(repo_root)
         records_root = Path(ctx.logical_roots["records"])
         scan_repo = _meta._scan_repo_root(ctx, records_root)
 
@@ -16442,8 +16431,11 @@ def _find_type_records(
                 )
             rel = _core.repo_relative_posix(p, repo_root)
             raw_id: Optional[str] = None if st.id_derived else (st.id6 or None)
-            if artifact_type == "prompts" and raw_id is None:
-                raw_id = sel_mod.filename_slot_id6(p)
+            if artifact_type == "prompts":
+                if raw_id is not None and not _core.ID6_RE.fullmatch(raw_id):
+                    raw_id = None
+                if raw_id is None:
+                    raw_id = sel_mod.filename_slot_id6(p)
             if explicit_id and raw_id != explicit_id:
                 continue
 
@@ -17806,6 +17798,10 @@ def _run_search(
 
     search_ctx = _proj_ctx.resolve_project_context(target_repo=str(repo_root))
     search_records_root = Path(search_ctx.logical_roots["records"])
+    in_tree_records = Path(repo_root) / ".aw" / "records"
+    if not search_records_root.is_dir() and in_tree_records.is_dir():
+        search_ctx = _meta.legacy_context(repo_root)
+        search_records_root = Path(search_ctx.logical_roots["records"])
     search_scan_repo = _meta._scan_repo_root(search_ctx, search_records_root)
     search_has_tree = search_records_root.is_dir() or (
         search_scan_repo is not None
@@ -17815,9 +17811,9 @@ def _run_search(
         )
     )
     cached_by_path: Dict[Path, _meta.State] = {}
-    if (status_filters or status_not_filters) and search_has_tree:
+    if search_has_tree:
         with _meta.ephemeral_if_uninitialized():
-            _qrows = _meta.query(project_context=search_ctx).rows
+            _qrows = _meta.query(project_context=search_ctx, include_fields=True).rows
         for st_row in _qrows:
             if not st_row.path:
                 continue
@@ -17829,6 +17825,37 @@ def _run_search(
                 ] = st_row
             except Exception:
                 continue
+
+    def _log_metadata_candidates(st_row: _meta.State) -> List[tuple[str, str]]:
+        """Collect ordered, deduplicated (label, value) header/descriptive metadata from a State."""
+        entries: List[tuple[str, str]] = []
+        seen_vals: set[str] = set()
+
+        def _add(label: str, raw_val: Any) -> None:
+            if not isinstance(raw_val, str):
+                return
+            val = raw_val.strip()
+            if not val or val in seen_vals:
+                return
+            seen_vals.add(val)
+            entries.append((label, val))
+
+        fields = st_row.fields if isinstance(st_row.fields, dict) else {}
+        _add("title", st_row.title)
+        _add("title", fields.get("title"))
+        _add("summary", fields.get("summary"))
+        _add("short_description", st_row.short_description)
+        _add("short_description", fields.get("short_description"))
+        _add("set", st_row.set_id)
+        _add("status", st_row.status)
+        _add("id", st_row.id6)
+        for fk in sorted(fields):
+            if fk in ("title", "summary", "short_description", "set", "status", "id"):
+                continue
+            fv = fields[fk]
+            if isinstance(fv, str):
+                _add(fk, fv)
+        return entries
 
     def _artifact_status(p: Path, text: str) -> str:
         st_row = cached_by_path.get(p.resolve())
@@ -17945,7 +17972,10 @@ def _run_search(
                             end_offset = m_close.end()
                             line_count = text[:end_offset].count("\n") + 1
                             post_fence = text[end_offset:]
-                            m_h1 = re.search(r"\A([ \t]*\r?\n)*#\s+[^\n]+", post_fence)
+                            m_h1 = re.search(
+                                r"\A(?:[ \t]*\r?\n)*(?:[ \t]*<!--\s*aw-managed(?:-prompt)?:[^\n]*?-->[ \t]*\r?\n)?(?:[ \t]*\r?\n)*#\s+[^\n]+",
+                                post_fence,
+                            )
                             if m_h1 is not None:
                                 line_count += text[
                                     end_offset : end_offset + m_h1.end()
@@ -17968,6 +17998,22 @@ def _run_search(
                         file_matches.append((i, line))
                         json_results.append(
                             {"path": str(p), "line": i, "text": line.strip()}
+                        )
+
+                st_row = cached_by_path.get(resolved_p)
+                if st_row is not None:
+                    matched_line_texts = [ln for _, ln in file_matches]
+                    for meta_label, meta_val in _log_metadata_candidates(st_row):
+                        if not rx.search(meta_val):
+                            continue
+                        if any(meta_val in existing for existing in matched_line_texts):
+                            continue
+                        meta_display = f"{meta_label}: {meta_val}"
+                        hits += 1
+                        file_matches.append((0, meta_display))
+                        matched_line_texts.append(meta_display)
+                        json_results.append(
+                            {"path": str(p), "line": 0, "text": meta_display}
                         )
 
                 if filename_matched and not file_matches:
@@ -18223,6 +18269,7 @@ def _run_check(
     from agent_workflows import artifact_core as core
     from agent_workflows import artifact_types as at
     from agent_workflows.artifact_types import EXIT_CANNOT_RUN
+    from agent_workflows.migrations.chain import MetadataSchemaError
     from agent_workflows.project_context import (
         nonsurveyable_root_refusal,
         resolve_verb_repo_root,
@@ -18370,7 +18417,7 @@ def _run_check(
             evidence=evidence,
             data={
                 "target": "source-citations",
-                "repo_root": repo_root,
+                "repo_root": str(repo_root),
                 "human_rendered": human_rendered,
                 "skipped_test_files": skipped_tests,
                 "scanned_files": scanned_count,
@@ -18470,7 +18517,7 @@ def _run_check(
             evidence=evidence,
             data={
                 "target": "source-anchors",
-                "repo_root": repo_root,
+                "repo_root": str(repo_root),
                 "human_rendered": human_rendered,
                 "findings_count": len(findings),
             },
@@ -18574,7 +18621,7 @@ def _run_check(
             evidence=evidence,
             data={
                 "target": "source-offsets",
-                "repo_root": repo_root,
+                "repo_root": str(repo_root),
                 "human_rendered": human_rendered,
                 "findings_count": len(findings),
             },
@@ -18592,13 +18639,32 @@ def _run_check(
             repo_root=repo_root,
         )
 
+    def _emit_schema_refusal(exc: MetadataSchemaError, target: str) -> int:
+        if ctx.is_agent or ctx.is_json:
+            refusal_result = CommandResult(
+                command="check",
+                status="cannot-run",
+                exit_code=EXIT_CANNOT_RUN,
+                summary=str(exc),
+                next_actions=[NextAction(command="aw migrate metadata")],
+                data={"target": target, "repo_root": str(repo_root)},
+                verified=True,
+                complete=False,
+            )
+            return get_renderer(ctx).emit(refusal_result, ctx)
+        ctx.stderr.write(f"error: {exc}\n")
+        return EXIT_CANNOT_RUN
+
     if raw_type in ("release-gates", "release-gate", "release_gates", "release_gate"):
         norm = "release-gates"
         target_types = ["backlog", "specs", "plans", "releases"]
-        drift = ce.check_release_gates(
-            repo_root,
-            grandfathered=bool(getattr(args, "grandfathered", False)),
-        )
+        try:
+            drift = ce.check_release_gates(
+                repo_root,
+                grandfathered=bool(getattr(args, "grandfathered", False)),
+            )
+        except MetadataSchemaError as exc:
+            return _emit_schema_refusal(exc, norm)
     else:
         try:
             norm = at.normalize_type(raw_type)
@@ -18610,7 +18676,7 @@ def _run_check(
                 exit_code=2,
                 summary=err_msg,
                 next_actions=[NextAction(command="aw check --help")],
-                data={"target": raw_type, "repo_root": repo_root},
+                data={"target": raw_type, "repo_root": str(repo_root)},
                 verified=True,
                 complete=True,
             )
@@ -18630,6 +18696,8 @@ def _run_check(
                 strict_setid_length=bool(getattr(args, "strict_setid_length", False)),
                 grandfathered=bool(getattr(args, "grandfathered", False)),
             )
+        except MetadataSchemaError as exc:
+            return _emit_schema_refusal(exc, norm)
         except Exception:
             fn = at.resolve_backend(norm, "check")
             if fn is None:
@@ -18639,7 +18707,7 @@ def _run_check(
                     exit_code=2,
                     summary=f"'check' is not supported for {norm}.",
                     next_actions=[NextAction(command="aw check --help")],
-                    data={"target": norm, "repo_root": repo_root},
+                    data={"target": norm, "repo_root": str(repo_root)},
                 )
                 return get_renderer(ctx).emit(result, ctx)
             res_code = fn(_nv_backend_args(args, norm))
@@ -22605,8 +22673,8 @@ def _dispatch(argv: Optional[Sequence[str]]) -> int:
                 mr = rr.run_mv(args, emit_human=emit_human)
                 _verb = "mv"
                 _sel = str(getattr(args, "id", None) or "records")
-            # The regenerated research INDEX.json/INDEX.md are deliberately absent from this
-            # path-set: still refreshed on disk, never committed (idxuntrack `4r0qp1` E-03).
+            # Static research index manifests are retired (replaced by the SQLite metadata cache)
+            # and are never included in this commit path-set.
             if mr.touched_paths:
                 repo_root = resolve_verb_repo_root(getattr(args, "dir", None))
                 _offer_records_commit(

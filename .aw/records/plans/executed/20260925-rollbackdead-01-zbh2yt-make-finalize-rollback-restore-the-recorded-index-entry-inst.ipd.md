@@ -1,30 +1,17 @@
+---
+id: zbh2yt
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/zbh2yt.jsonl; use `aw show zbh2yt`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Make finalize rollback restore the recorded index entry instead of unstaging to HEAD
 
-- Date: 2026-09-25
-- Kind: child
-- Concern: `ipd_lifecycle._rollback_precommit` step 3 ignores the journal's recorded `git_index_entries` (both arms of its `if p in prior_index:` issue the same `git restore --staged`), so a pre-commit rollback resets an owned path's index entry to HEAD instead of to the recorded prior state, discarding a staged edit to the plan file and emitting a spurious pathspec error for the never-indexed destination.
-- Scope: IN: step 3 of `ipd_lifecycle._rollback_precommit` (restore each owned path's index entry to exactly what `_git_index_entries` recorded, no-op when already equal, and WRITE NOTHING when no entry was recorded) and one regression test. OUT: steps 1, 2 and 4 of the rollback; the journal schema; `_git_index_entries` itself; the post-commit paths.
-- Scope-Paths: agent_workflows/ipd_lifecycle.py, tests/test_ipd_lifecycle_cli.py
-- Item-Dependencies: none
-- Status: executed
-- Readiness: go-pending-approval
-- Work-Kind: bug
-- Priority: low
-- From-Backlog: 67k1ol
-- Blocks-Release: next
-- Set: rollbackdead
-- Order: 1
-- Highest E allocated: 05
-- Author: opencode/its_direct/pt3-claude-opus-5.5-1m-us
-- Id: zbh2yt
+## Concern
 
-## Workflow history
-- 2026-09-26 executed (aw agy run model=Gemini-3.8-Flash-High): aw agy run self-finalize: zbh2yt verified (set rollbackdead, attempt 1).
-- 2026-09-25 approved (aw set): status set to approved
-- 2026-09-25 reviewed (aw set): status set to reviewed
+`ipd_lifecycle._rollback_precommit` step 3 ignores the journal's recorded `git_index_entries` (both arms of its `if p in prior_index:` issue the same `git restore --staged`), so a pre-commit rollback resets an owned path's index entry to HEAD instead of to the recorded prior state, discarding a staged edit to the plan file and emitting a spurious pathspec error for the never-indexed destination.
 
-- 2026-09-25 /plan-review (opencode/its_direct/pt3-claude-opus-5-1m-us): APPROVE WITH REVISIONS APPLIED; PR-801..PR-806 all FIXED, no open blocking question. All four probe findings reproduced exactly at review (F-1 identical arms, F-2 the staged blob reset to HEAD's with status flipping `M ` to ` M`, F-3 the rc-1 pathspec error, F-4 `update-index --index-info` restoring byte-for-byte). The REMEDY needed correcting: the proposed `--force-remove` arm stages a DELETION (`D  <path>`) on the strength of an ABSENT journal key, inverting the refuse-rather-than-overwrite discipline steps 1 and 2 establish, and OQ-01's empty-dict guard would not fire on a partially-recorded journal. That arm is removed; review measured that removing it costs no coverage. F-6's mechanism was also wrong: the fixture is not tracked at HEAD (it never commits), it is staged with no HEAD, which is what implies a per-path rather than empty-dict guard. Record: `.aw/records/reviews/20260925-rollbackdead-01-zbh2yt-make-finalize-rollback-restore-the-recorded-index-entry-inst.review.md`.
-- 2026-09-25 to-review (opencode/its_direct/pt3-claude-opus-5.5-1m-us): Graduated from backlog 67k1ol; re-measured that the identical-arm branch is still present in `_rollback_precommit` step 3 and, in a scratch repo, that it resets a staged plan edit to HEAD (recorded blob `9c5043ab` became `dcc27807`), confirming the backlog's reading (2) rather than mere dead code.
+## Scope
+
+IN: step 3 of `ipd_lifecycle._rollback_precommit` (restore each owned path's index entry to exactly what `_git_index_entries` recorded, no-op when already equal, and WRITE NOTHING when no entry was recorded) and one regression test. OUT: steps 1, 2 and 4 of the rollback; the journal schema; `_git_index_entries` itself; the post-commit paths.
 
 ## Goal
 

@@ -1,10 +1,9 @@
+---
+subject: m0kl28
+subject_type: ipd
+---
+<!-- aw-managed: review metadata lives in .aw/records/meta/m0kl28.jsonl; use aw show m0kl28; agents read .aw/AGENT_QUICKSTART.md -->
 # Review findings: plan m0kl28
-
-- Subject-Id: m0kl28
-- Subject-Type: ipd
-- Reviewed-At: 2026-10-07
-- Reviewer: opencode/its_direct/pt3-claude-opus-5.5-1m-us
-- Verdict: APPROVE WITH REVISIONS APPLIED
 
 ## Round 1
 

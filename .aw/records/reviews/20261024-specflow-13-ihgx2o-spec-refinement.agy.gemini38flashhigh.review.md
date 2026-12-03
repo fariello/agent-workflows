@@ -1,10 +1,10 @@
+---
+subject: 18hh1u
+subject_type: spec
+ref: ihgx2o
+---
+<!-- aw-managed: review metadata lives in .aw/records/meta/18hh1u.jsonl; use aw show 18hh1u; agents read .aw/AGENT_QUICKSTART.md -->
 # Review: Configurable Spec and Research Synthesis Design Refinement (Iteration 8)
-
-- Subject-Id: 18hh1u
-- Subject-Type: spec
-- Reviewed-At: 2026-10-24
-- Reviewer: agy/gemini-3.8-flash-high
-- Verdict: REVIEWED - NO MATERIAL IMPROVEMENTS FOUND IN THIS ITERATION
 
 ## Round 8
 

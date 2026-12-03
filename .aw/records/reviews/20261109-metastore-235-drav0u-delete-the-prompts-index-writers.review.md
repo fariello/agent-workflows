@@ -1,10 +1,9 @@
+---
+subject: drav0u
+subject_type: ipd
+---
+<!-- aw-managed: review metadata lives in .aw/records/meta/drav0u.jsonl; use aw show drav0u; agents read .aw/AGENT_QUICKSTART.md -->
 # Review findings: plan drav0u
-
-- Subject-Id: drav0u
-- Subject-Type: ipd
-- Reviewed-At: 2026-11-14
-- Reviewer: antigravity/gemini-3.8-flash
-- Verdict: APPROVE WITH REVISIONS APPLIED
 
 ## Round 1
 

@@ -1,31 +1,19 @@
+---
+id: r4mbcw
+status: superseded
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/r4mbcw.jsonl; use `aw show r4mbcw`; agents read .aw/AGENT_QUICKSTART.md -->
 RETIRED 2026-08-30: the whole `detrun` Set is retired, its residue re-homed into four narrower successors; superseded by `hostcap-01` (`mjx7ne`), `runmixed-01` (`6lu3rq`), `runtrail-01` (`m73aet`), and `runcodes-01` (`wlxkoz`). This orchestrator is retired LAST, after every child, exactly as its own REPLAN NOTICE directed. The root cause, recorded so it is not repeated: this Set was authored at `453673b6`/`647bfd32` (00:08/00:14) against a paragraph of spec `25kzda` that declared the whole design net-new; the maintainer corrected that paragraph 21 minutes later at `a59f2c53` (00:35), and the corrected spec says a graduating Set "must CONSUME, not rebuild" the shipped machinery. Every child inherited the false premise, which is why all six plans reviewed as `REJECT - NEEDS REPLAN` rather than as flawed craft. Disposition of the five children, each verified individually rather than assumed: `bmh754` retired because its residue LANDED (commit `8c437188`, merged `b0eb74e6`); `a54m79` retired 2026-08-30 into `hostcap-01`; `kaygwo` into `runmixed-01`; `k7o7el` into `runtrail-01`; `7f7782` into `runcodes-01`. The Set's own two BLOCKING questions are both resolved WITHOUT a maintainer decision: OQ-02 (who owns the runner-safety capability contract) was answered from repository evidence when `hostcap-01` assigned it to the shipped `host_sandbox_profile.py`, and OQ-03 (must this wait for `rununify`) is DISSOLVED rather than answered, because all four successors defer the runner wiring and touch neither `oc_runipd.py` nor `agy_runipd.py`. Release gate PRESERVED, not dropped: all four live successors carry `- Blocks-Release: next`, and `bmh754`'s gate is discharged by its landed commit. Retired, not deleted; NOT filed under `executed/`, because this Set was never implemented as written.
 
 # IPD: Deterministic run-and-verify with enforced cross-item dependencies and fault containment
 
-- Date: 2026-08-30
-- Kind: orchestrator
-- Concern: Runner consolidation, multi-type selector resolution, mandatory cross-item `Item-Dependencies` graph enforcement, fail-closed per-host capability gating, worktree fault containment, and deterministic completion verification.
-- Scope: Orchestrates the 5 child implementation plans of Set `detrun` implementing approved spec `25kzda` (`20260826-25kzda-01-25kzda-aw-run-deterministic-run-and-verify.spec.md`). Defines the child plan sequence, dependency graph, integration validation, and Set completion criteria.
-- Scope-Paths: agent_workflows/**, tests/**, .aw/records/specs/**
-- Item-Dependencies: none
-- Status: superseded
-- Set: detrun
-- Order: 0
-- Highest E allocated: 05
-- Author: antigravity
-- Id: r4mbcw
-- Blocks-Release: next
+## Concern
 
-## Workflow history
-- 2026-08-31 superseded (aw set): RETIRED: the whole detrun Set is retired, residue re-homed into four narrower successors (hostcap-01 mjx7ne, runmixed-01 6lu3rq, runtrail-01 m73aet, runcodes-01 wlxkoz). Orchestrator retired LAST, after every child, as its own REPLAN NOTICE directed. Root cause recorded: the Set was authored at 453673b6/647bfd32 against a spec 25kzda paragraph that called the design net-new; the maintainer corrected it 21 minutes later at a59f2c53, and every child inherited the false premise. Child disposition verified individually: bmh754 residue LANDED (8c437188, merged b0eb74e6); a54m79 -> hostcap-01; kaygwo -> runmixed-01; k7o7el -> runtrail-01; 7f7782 -> runcodes-01. Both Set-level BLOCKING OQs resolved WITHOUT a maintainer decision: OQ-02 answered from repository evidence by hostcap-01 assigning the capability contract to the shipped host_sandbox_profile.py; OQ-03 DISSOLVED because all four successors defer the runner wiring and touch neither runner. Release gate PRESERVED: all four live successors carry Blocks-Release: next; bmh754's is discharged by its landed commit.
-- 2026-08-31 to-review (aw set): REVERTING MY OWN ERRONEOUS APPROVAL. I set this approved on 2026-08-30 from the maintainer's blanket instruction 'I APPROVE all the reviewed IPDs', which swept up a plan whose OWN newest /plan-review verdict is REJECT - NEEDS REPLAN. The --by-human attestation was real but the maintainer plainly did not intend to approve a do-not-execute plan; approving on status alone without reading each verdict was my mistake. Flagged by a peer agent (comms fyi 20260831-0126-01) and independently verified: all FIVE detrun plans carry REJECT, not just bmh754. Returning to to-review so 'approved' does not license a rebuild of shipped machinery.
-- 2026-08-30 approved (aw set, --by-human): Approved by the maintainer: 'I APPROVE all the reviewed IPDs' (2026-08-30 session, verbatim standing instruction before stepping away).
-- 2026-08-30 /plan-review (OpenCode its_direct/pt3-claude-opus-5-1m-us): PR-006 fix. Normalized this history block to NEWEST-FIRST, the order `ipd_lifecycle._plan_status_events` assumes (it reverses to derive oldest-first). As authored the block was oldest-first, so the derived event stream read `to-review -> draft` and `aw check plans` reported `check.lifecycle-transition-invalid` ("backwards transition") on all 6 detrun plans. Verified pre-existing at pre-review commit `d4d265b6` (6 findings) and 0 after this fix. Content of every entry is unchanged; only line order.
-- 2026-08-30 reviewed (aw set): plan-review: REJECT - NEEDS REPLAN (most of Set already shipped; collides with 3 approved Sets)
-- 2026-08-30 /plan-review (OpenCode its_direct/pt3-claude-opus-5-1m-us): REJECT - NEEDS REPLAN; PR-001..PR-006. The Set was authored at 00:08/00:14 against a spec paragraph that declared the whole design net-new; the maintainer corrected that paragraph at `a59f2c53` (00:35), 21 minutes later, and the corrected spec says a graduating Set "must CONSUME, not rebuild" the shipped machinery. Verified at HEAD `d4d265b6` that most of the Set re-implements working code: child 01's parser/evaluator/rules/lint/setter/hook/tests all ship (graduated from this same spec by the executed `ipddeps` Set); child 05's ledger, inspection CLI, completion checker, and resume all ship as `run_ledger_store.py`/`run_cli.py`/`run_evidence.py`/`run_recovery.py`; child 02's descriptor and probe harness largely duplicate `host_capability_registry.py`. Also found three collisions with APPROVED sibling Sets that the Set never reconciled: `lanetruth-03` (`8guhs0`) owns runner consumption of the dependency predicate that child 03 E-05/E-06 rebuilds, `wtiso-07` (`1o4eif`) owns the typed host capability contract that child 02 rebuilds, and `rununify` (`5e4sb6`) is de-duplicating the two runners that children 02-05 each add code to. Recorded the per-item evidence in each child, closed all six gates, added the missing execution contract to the parent gate, and opened two BLOCKING maintainer questions (OQ-02 contract ownership, OQ-03 sequencing against `rununify`). NO-GO. Retire rather than execute; the surviving residue is enumerated in the REPLAN NOTICE.
-- 2026-08-30 to-review (antigravity): deepened edge case integration, verification evidence matrices, and Set-level validation.
-- 2026-08-30 to-review (antigravity): authored from approved spec 25kzda (20260826-25kzda-01-25kzda-aw-run-deterministic-run-and-verify.spec.md).
-- 2026-08-30 draft (antigravity): created.
+Runner consolidation, multi-type selector resolution, mandatory cross-item `Item-Dependencies` graph enforcement, fail-closed per-host capability gating, worktree fault containment, and deterministic completion verification.
+
+## Scope
+
+Orchestrates the 5 child implementation plans of Set `detrun` implementing approved spec `25kzda` (`20260826-25kzda-01-25kzda-aw-run-deterministic-run-and-verify.spec.md`). Defines the child plan sequence, dependency graph, integration validation, and Set completion criteria.
 
 ## Goal
 

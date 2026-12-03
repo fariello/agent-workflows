@@ -242,7 +242,7 @@ class Attestation:
     """An explicit, non-TTY consent record naming the tier and the destination.
 
     THIS IS NOT A TTY CONFIRMATION, AND THE DIFFERENCE IS A DECIDED QUESTION IN THIS REPOSITORY.
-    Spec ``20260815-0151-01-honest-human-approval-attestation`` is ``Status: implemented`` and
+    Spec ``20260815-52ajew-01-52ajew-honest-human-approval-attestation`` is ``Status: implemented`` and
     replaced a ``sys.stdin.isatty()`` requirement plus a typed confirmation with ``--by-human``, an
     explicit attestation, on the reasoning that "an executing agent has no TTY, so it can NEVER
     record an approval, even one the human explicitly gave in chat", and that no surface should

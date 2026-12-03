@@ -46,10 +46,12 @@ from unittest import mock
 
 from agent_workflows import (
     agy_runipd,
+    artifact_meta as _meta,
     oc_runipd,
     production_checks,
     runner_shared as rs,
 )
+from agent_workflows.migrations import chain as _chain
 from tests.record_builder import RecordBuilder, assert_field
 
 _HOSTS = (("oc", oc_runipd), ("agy", agy_runipd))
@@ -61,8 +63,16 @@ def _make_test_repo(path: Path) -> Path:
         ["git", "config", "user.email", "test@example.com"], cwd=path, check=True
     )
     subprocess.run(["git", "config", "user.name", "Tester"], cwd=path, check=True)
+    _chain.write_metadata_schema(path, 2)
+    (path / ".gitignore").write_text(
+        ".aw/records/runs/\n.aw/worktrees/\n.aw/state/\n", encoding="utf-8"
+    )
     (path / "README.md").write_text("# Test Repo\n", encoding="utf-8")
-    subprocess.run(["git", "add", "README.md"], cwd=path, check=True)
+    subprocess.run(
+        ["git", "add", "README.md", ".gitignore", ".aw/config/project.json"],
+        cwd=path,
+        check=True,
+    )
     subprocess.run(["git", "commit", "-qm", "initial commit"], cwd=path, check=True)
     return path
 
@@ -139,7 +149,26 @@ Validation-state rule: inspect evidence.
 ## Approval and execution gate
 - None.
 """
-    content = RecordBuilder().plan(
+    meta_log = repo / ".aw" / "records" / "meta" / f"{id6}.jsonl"
+    if meta_log.exists():
+        ctx = _meta.legacy_context(repo)
+        st = _meta.read(id6, project_context=ctx)
+        events: list[dict[str, Any]] = []
+        if st.status != status:
+            events.append({"op": "transition", "from": st.status, "to": status})
+        if readiness is not None and st.fields.get("readiness") != readiness:
+            events.append(
+                {
+                    "op": "review",
+                    "review_kind": "gate",
+                    "round": 1,
+                    "readiness": readiness,
+                }
+            )
+        if events:
+            _meta.append(id6, events, project_context=ctx, actor={"tool": "test"})
+        return file_path
+    built = RecordBuilder(repo).plan(
         id6=id6,
         plan_role="child",
         title=f"Test Child Plan {id6}",
@@ -148,6 +177,7 @@ Validation-state rule: inspect evidence.
         set_name=setid,
         order=order,
         status=status,
+        disposition=bucket,
         approval=approval,
         readiness=readiness,
         scope_paths=scope_paths,
@@ -161,11 +191,9 @@ Validation-state rule: inspect evidence.
         history=history,
         raw_fields={"Concern": "Test child concern.", "Scope": "Test child scope."},
         body=body,
-        text_only=True,
     )
-    assert isinstance(content, str)
-    file_path.write_text(content, encoding="utf-8")
-    return file_path
+    assert isinstance(built, Path)
+    return built
 
 
 def _write_orchestrator_plan(
@@ -269,7 +297,26 @@ def _write_orchestrator_plan(
             "",
         ]
     )
-    content = RecordBuilder().plan(
+    meta_log = repo / ".aw" / "records" / "meta" / f"{id6}.jsonl"
+    if meta_log.exists():
+        ctx = _meta.legacy_context(repo)
+        st = _meta.read(id6, project_context=ctx)
+        events: list[dict[str, Any]] = []
+        if st.status != status:
+            events.append({"op": "transition", "from": st.status, "to": status})
+        if readiness is not None and st.fields.get("readiness") != readiness:
+            events.append(
+                {
+                    "op": "review",
+                    "review_kind": "gate",
+                    "round": 1,
+                    "readiness": readiness,
+                }
+            )
+        if events:
+            _meta.append(id6, events, project_context=ctx, actor={"tool": "test"})
+        return file_path
+    built = RecordBuilder(repo).plan(
         id6=id6,
         plan_role="orchestrator",
         title=f"Test Orchestrator {id6}",
@@ -278,6 +325,7 @@ def _write_orchestrator_plan(
         set_name=setid,
         order=0,
         status=status,
+        disposition=bucket,
         approval=approval,
         readiness=readiness,
         scope_paths="README.md",
@@ -294,11 +342,9 @@ def _write_orchestrator_plan(
             "Scope": "Test orchestrator scope.",
         },
         body="\n".join(body_lines),
-        text_only=True,
     )
-    assert isinstance(content, str)
-    file_path.write_text(content, encoding="utf-8")
-    return file_path
+    assert isinstance(built, Path)
+    return built
 
 
 def _patch_host_agent(module: Any, agent_fn: Any) -> Any:
@@ -377,6 +423,7 @@ class TestProductionResumeHandoffUnit(unittest.TestCase):
             self.assertIn("set001", f_second[0][2])
             self.assertIn("set002", f_second[0][2])
             p_second.unlink()
+            (repo / ".aw" / "records" / "meta" / "chd003.jsonl").unlink()
 
             # 5. Pre-existing two-Set source plus a new plan in one of them -> PASS
             # Make chd001 setA, chd002 setB in baseline, add chd004 in setA
@@ -446,6 +493,7 @@ class TestProductionResumeHandoffUnit(unittest.TestCase):
             self.assertIn("set001", f_second[0][2])
             self.assertIn("set002", f_second[0][2])
             p_second.unlink()
+            (repo / ".aw" / "records" / "meta" / "chd003.jsonl").unlink()
 
             # 5. Pre-existing two-Set source plus a new plan in one of them -> PASS
             _write_child_plan(
@@ -667,7 +715,8 @@ class TestProductionResumeHandoffUnit(unittest.TestCase):
             )
             self.assertIsNotNone(commit_sha)
             self.assertEqual(len(out_of_scope), 0)
-            self.assertEqual(len(committed), 2)
+            plan_committed = [p for p in committed if p.endswith(".ipd.md")]
+            self.assertEqual(len(plan_committed), 2, committed)
             committed_str = " ".join(committed)
             self.assertIn("old001", committed_str)
             self.assertIn("new001", committed_str)
@@ -932,12 +981,17 @@ class TestProductionResumeHandoffIntegration(unittest.TestCase):
                     )
                     self.assertEqual(len(bkl_files), 1)
                     self.assertIn("/graduated/", str(bkl_files[0]).replace("\\", "/"))
-                    bkl_txt = bkl_files[0].read_text(encoding="utf-8")
                     assert_field(bkl_files[0], "status", "graduated")
 
                     # Transition message names existing and new ids
-                    self.assertIn("chd401", bkl_txt)
-                    self.assertIn("orc401", bkl_txt)
+                    bkl_hist = "\n".join(
+                        str(ev.get("message") or "")
+                        for ev in _meta.history(
+                            "bkl401", project_context=_meta.legacy_context(repo)
+                        )
+                    )
+                    self.assertIn("chd401", bkl_hist)
+                    self.assertIn("orc401", bkl_hist)
 
                     # - Graduated-To: set401
                     assert_field(bkl_files[0], "graduated_to", "set401")
@@ -1150,10 +1204,15 @@ class TestProductionResumeHandoffIntegration(unittest.TestCase):
                     self.assertIn(
                         "/implementing/", str(spec_files[0]).replace("\\", "/")
                     )
-                    spec_txt = spec_files[0].read_text(encoding="utf-8")
                     assert_field(spec_files[0], "status", "implementing")
-                    self.assertIn("chd403", spec_txt)
-                    self.assertIn("orc403", spec_txt)
+                    spec_hist = "\n".join(
+                        str(ev.get("message") or "")
+                        for ev in _meta.history(
+                            "spc403", project_context=_meta.legacy_context(repo)
+                        )
+                    )
+                    self.assertIn("chd403", spec_hist)
+                    self.assertIn("orc403", spec_hist)
 
     def test_case_iv_commit_edits_to_existing_plan(self) -> None:
         """Integration case (iv): agent edits existing plan and adds new plan -> driver commit

@@ -26,39 +26,33 @@ class TestOrchestratorNotApprovedReason(unittest.TestCase):
     ) -> Path:
         """Create a minimal repo holding an orchestrator and child plans."""
         repo = Path(temp)
-        pending = repo / ".aw" / "records" / "plans" / "pending"
-        pending.mkdir(parents=True, exist_ok=True)
-        (pending / "20260908-finalback-00-par001-orch.ipd.md").write_text(
-            RecordBuilder().plan(
-                title="orch",
-                id6="par001",
-                set="finalback",
-                order=0,
-                plan_role="orchestrator",
-                text_only=True,
-            ),
-            encoding="utf-8",
+        cfg = repo / ".aw" / "config" / "project.json"
+        cfg.parent.mkdir(parents=True, exist_ok=True)
+        cfg.write_text('{"metadata_schema": 2}\n', encoding="utf-8")
+        RecordBuilder(repo).plan(
+            title="orch",
+            slug="orch",
+            when="2026-09-08",
+            id6="par001",
+            set="finalback",
+            order=0,
+            plan_role="orchestrator",
         )
         for idx, (cid, st) in enumerate(child_specs, start=1):
             if st is not None and st in plans.RECOGNIZED:
                 plan_kwargs: dict = {"status": st}
             else:
                 plan_kwargs = {"status": "draft", "raw_fields": {"Status": st}}
-            (pending / f"20260908-finalback-{idx:02d}-{cid}-child.ipd.md").write_text(
-                str(
-                    RecordBuilder().plan(
-                        title="child",
-                        id6=cid,
-                        set="finalback",
-                        order=idx,
-                        plan_role="child",
-                        when="2026-09-08",
-                        body="## Goal\n\nChild.\n",
-                        text_only=True,
-                        **plan_kwargs,
-                    )
-                ),
-                encoding="utf-8",
+            RecordBuilder(repo).plan(
+                title="child",
+                slug="child",
+                id6=cid,
+                set="finalback",
+                order=idx,
+                plan_role="child",
+                when="2026-09-08",
+                body="## Goal\n\nChild.\n",
+                **plan_kwargs,
             )
         return repo
 

@@ -1,11 +1,9 @@
+---
+subject: p47qfu
+subject_type: ipd
+---
+<!-- aw-managed: review metadata lives in .aw/records/meta/p47qfu.jsonl; use aw show p47qfu; agents read .aw/AGENT_QUICKSTART.md -->
 # Review findings: plan p47qfu
-
-- Subject-Id: p47qfu
-- Subject-Type: ipd
-- Reviewed-At: 2026-10-07
-- Reviewer: opencode/its_direct/pt3-claude-opus-5.5-1m-us
-- Verdict: REJECT - NEEDS REPLAN
-- Findings: PR-001 (BLOCKER, replan), PR-002 (HIGH, open), PR-003 (LOW, fixed)
 
 ## Round 1
 

@@ -1,16 +1,13 @@
-- Id: 8q9sfu
-- Status: open
-- Set: 8q9sfu
-- Work-Kind: bug
-- Priority: medium
-- Summary: Isolated execute lanes in companion-records repos do not stage other companion records declared in Scope-Paths
-- Short-Description: Isolated execute lanes in companion-records repos do not stage other companion records declared in Scope-Paths
-- Blocks-Release: next
-
+---
+id: 8q9sfu
+status: open
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/8q9sfu.jsonl; use `aw show 8q9sfu`; agents read .aw/AGENT_QUICKSTART.md -->
 > Write and proofread this backlog item per the technical writing standard, `.aw/system/workflows/technical-writing/technical-writing.md` (`.agents/workflows/technical-writing/technical-writing.md` in a legacy-layout install), including requirement 12 (diagrams).
 
-## Workflow history
-- 2026-11-25 created (aw backlog): Isolated execute lanes in companion-records repos do not stage other companion records declared in Scope-Paths
+## Summary
+
+Isolated execute lanes in companion-records repos do not stage other companion records declared in Scope-Paths
 
 ## Symptom
 

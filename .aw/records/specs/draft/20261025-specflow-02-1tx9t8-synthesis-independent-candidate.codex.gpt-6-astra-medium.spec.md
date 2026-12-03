@@ -1,17 +1,13 @@
+---
+id: 1tx9t8
+status: draft
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/1tx9t8.jsonl; use `aw show 1tx9t8`; agents read .aw/AGENT_QUICKSTART.md -->
 # Spec: Configurable spec and research synthesis: independent candidate
 
-- Date: 2026-10-25
-- Status: draft
-- Id: 1tx9t8
-- Author: aw specs new
-- Scope: Bounded synthesis with auditable contributions and capability-checked participants
+## Scope
 
-- Set: specflow
-- Order: 2
-## Workflow history
-
-- 2026-11-09 note (aw specs): proofread per the technical writing standard (spec ecmw83 R-08); meaning unchanged
-- 2026-10-26 created (aw specs): Bounded synthesis with auditable contributions and capability-checked participants
+Bounded synthesis with auditable contributions and capability-checked participants
 
 ## 1. Summary and release boundary
 

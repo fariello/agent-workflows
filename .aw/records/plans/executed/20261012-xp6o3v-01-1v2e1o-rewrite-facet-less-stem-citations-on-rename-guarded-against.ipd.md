@@ -1,29 +1,17 @@
+---
+id: 1v2e1o
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/1v2e1o.jsonl; use `aw show 1v2e1o`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Rewrite facet-less stem citations on rename, guarded against stems shared by sibling records
 
-- Date: 2026-10-12
-- Kind: child
-- Concern: `artifact_refs.plan_reference_rewrites_with_warnings` builds only two match keys from an old/new filename pair (the full filename and the facet-bearing whole stem from `artifact_refs._whole_stem`), so a citation that names a record by its FACET-LESS stem (ending at the slug, no `.ipd`, no `.md`) is never rewritten by `aw rename`/`aw group`, and the preview looks complete while the citation is left dangling.
-- Scope: IN: add a third, guarded match key (the facet-less stem, derived by stripping a `.<facet>.md` suffix drawn from the closed enum `artifact_naming.ARTIFACT_TYPE_FACETS`) to the shared reference planner and applier, with a sibling-collision guard that skips and warns when another record shares that facet-less stem, plus CLI-driven outcome tests and one CHANGELOG line. OUT: scanning `.json` files (measured unnecessary, F-05); scanning `README.md` files that `artifact_refs._SKIP_NAMES` excludes (filed as backlog `0u0ako`, F-06); research's own `.<model>.<kind>.md` naming (measured zero facet-less citations, F-04); any hand repair of an existing citation (that is plan `j7dsci`).
-- Scope-Paths: agent_workflows/artifact_refs.py, tests/test_artifact_refs_rewrite.py, CHANGELOG.md
-- Item-Dependencies: executed:j7dsci
-- Status: executed
-- Readiness: go-pending-approval
-- Work-Kind: chore
-- Priority: low
-- From-Backlog: xp6o3v
-- Set: xp6o3v
-- Order: 1
-- Highest E allocated: 05
-- Author: opencode
-- Id: 1v2e1o
+## Concern
 
-## Workflow history
-- 2026-10-14 executed (aw agy run model=Gemini-3.8-Flash-High): aw agy run self-finalize: 1v2e1o verified (set xp6o3v, attempt 2).
-- 2026-10-12 approved (aw set): status set to approved
-- 2026-10-12 reviewed (aw set): /plan-review (opencode model=its_direct/pt3-claude-opus-5.5-1m-us): APPROVE WITH REVISIONS APPLIED; PR-001..PR-006. Record: .aw/records/reviews/20261012-xp6o3v-01-1v2e1o-rewrite-facet-less-stem-citations-on-rename-guarded-against.review.md Round 1
+`artifact_refs.plan_reference_rewrites_with_warnings` builds only two match keys from an old/new filename pair (the full filename and the facet-bearing whole stem from `artifact_refs._whole_stem`), so a citation that names a record by its FACET-LESS stem (ending at the slug, no `.ipd`, no `.md`) is never rewritten by `aw rename`/`aw group`, and the preview looks complete while the citation is left dangling.
 
-- 2026-10-12 draft (opencode): created.
-- 2026-10-12 to-review (opencode its_direct/pt3-claude-opus-5.5-1m-us): graduated backlog `xp6o3v`. The item's open question (is a facet-less key safe across the whole corpus?) is RESOLVED FROM A CORPUS MEASUREMENT rather than deferred (F-03, F-04): every sampled facet-less occurrence of a unique record stem is a file citation, and a full stem always carries date, set, order and id6, so it cannot be confused with a bare slug. The one real ambiguity (714 `.ipd.md`/`.review.md` pairs share a facet-less stem) is closed by a skip-and-warn guard modelled on the existing `count_legacy_prefix_records` precedent. The `.json` blind spot is resolved by evidence that `rlcq7g` already re-keyed the only affected fixture.
+## Scope
+
+IN: add a third, guarded match key (the facet-less stem, derived by stripping a `.<facet>.md` suffix drawn from the closed enum `artifact_naming.ARTIFACT_TYPE_FACETS`) to the shared reference planner and applier, with a sibling-collision guard that skips and warns when another record shares that facet-less stem, plus CLI-driven outcome tests and one CHANGELOG line. OUT: scanning `.json` files (measured unnecessary, F-05); scanning `README.md` files that `artifact_refs._SKIP_NAMES` excludes (filed as backlog `0u0ako`, F-06); research's own `.<model>.<kind>.md` naming (measured zero facet-less citations, F-04); any hand repair of an existing citation (that is plan `j7dsci`).
 
 ## Goal
 
@@ -122,7 +110,7 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
 
 ## Spec / documentation sync
 
-No spec governs the live rewriter's key set: spec `20260808-0004-01-artifact-organization-plans-adopter` Section 4.7 lists citation forms for the ONE-TIME migration script and is `implemented` history, not the routine rename contract, so it is not amended and no `.spec.md` is in Scope-Paths. User-visible behavior changes (a rename now rewrites more citations and may print a new warning), so `CHANGELOG.md` gets one line (E-05).
+No spec governs the live rewriter's key set: spec `20260808-w5hwa2-01-w5hwa2-artifact-organization-plans-adopter` Section 4.7 lists citation forms for the ONE-TIME migration script and is `implemented` history, not the routine rename contract, so it is not amended and no `.spec.md` is in Scope-Paths. User-visible behavior changes (a rename now rewrites more citations and may print a new warning), so `CHANGELOG.md` gets one line (E-05).
 
 ## Open questions
 

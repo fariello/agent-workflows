@@ -1,12 +1,20 @@
+---
+id: ryn48z
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/ryn48z.jsonl; use `aw show ryn48z`; agents read .aw/AGENT_QUICKSTART.md -->
 # Walkthrough: `build_parser`, two CLI contracts rather than one with drift (`rununify` Order 10, `s16omw`)
 
-- Date: 2026-09-17
-- Id: ryn48z
-- Target-Id: s16omw
-- Plan: `.aw/records/plans/pending/20260915-rununify-10-s16omw-split-build-parser-into-a-shared-core-and-a-thin-host-hook.ipd.md`
-- Base commit: `4a1bb873`
-- Executed by: opencode/its_direct-pt3-claude-opus-5-1m-us, in lane `aw/lane/s16omw`
-- Set: bpclosure (this walkthrough's own Set; the plan it documents belongs to `rununify`, referenced above by `Target-Id`; a setid is a shared cross-type topic label, and this walkthrough carries its own Set while `Target-Id` points at the plan)
+## Plan
+
+`.aw/records/plans/pending/20260915-rununify-10-s16omw-split-build-parser-into-a-shared-core-and-a-thin-host-hook.ipd.md`
+
+## Base commit
+
+`4a1bb873`
+
+## Executed by
+
+opencode/its_direct-pt3-claude-opus-5-1m-us, in lane `aw/lane/s16omw`
 
 ## What this plan did, and what it did not
 

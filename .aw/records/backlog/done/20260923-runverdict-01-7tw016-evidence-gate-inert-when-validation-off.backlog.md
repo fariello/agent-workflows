@@ -1,14 +1,8 @@
-- Id: 7tw016
-- Status: done
-- Set: runverdict
-- Priority: medium
-- Work-Kind: followup
-- Summary: The verifier-evidence gate has no effect when validation is OFF, which is oc's shipped default
-
-## Workflow history
-- 2026-09-26 done (aw set): NOT A DEFECT (retired, not implemented): the premise cannot occur. runner_shared computes validate once and the SAME variable guards the whole verifier block and is passed to integration_is_earned; every verify_disp assignment is inside that guard, so with validation OFF no verifier runs and no failed-evidence state exists. Reachable only by calling integration_is_earned directly in a test. Whether oc should validate by default is a separate policy question (runner_profiles RUNNER_REGISTRY oc validate_default), not this defect.
-- 2026-09-23 created (aw backlog): The verifier-evidence gate has no effect when validation is OFF, which is oc's shipped default
-
+---
+id: 7tw016
+status: done
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/7tw016.jsonl; use `aw show 7tw016`; agents read .aw/AGENT_QUICKSTART.md -->
 MEASURED while executing plan `bxx9af` (runverdict Order 05), by calling the real `runner_shared.integration_is_earned` rather than reasoning about it.
 
 WHAT IS WRONG. `bxx9af` makes a VERIFIED verdict with no test activity record as `unverified`, which correctly refuses integration on the validation-ON path. But the validation-OFF branch of `integration_is_earned` NEVER READS `verify_disp` at all, so the new refusal is inert there:
@@ -23,3 +17,7 @@ WHY IT WAS NOT FIXED IN `bxx9af`. It is arguably CORRECT as it stands: when vali
 THE REAL QUESTION FOR A HUMAN, which is why this is `followup` and not `bug`: should an item whose verifier PRODUCED an outcome that failed the evidence check be treated differently from an item where NO verifier ran at all? Today both are invisible to the validation-OFF branch. A defensible fix is to refuse when a verification was ATTEMPTED and failed its evidence check, while leaving the no-verifier-ran case on the suite signal. That distinction is already available in state: `verify_evidence_absent` is set only in the first case.
 
 NOT A DEFECT INTRODUCED BY `bxx9af`: this is pre-existing behavior of `integration_is_earned` (plan F-17 measured it at review and it reproduced at execution unchanged).
+
+## Summary
+
+The verifier-evidence gate has no effect when validation is OFF, which is oc's shipped default

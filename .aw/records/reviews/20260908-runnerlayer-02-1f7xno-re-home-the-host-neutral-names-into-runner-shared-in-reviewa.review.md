@@ -1,11 +1,13 @@
+---
+subject: 1f7xno
+subject_type: ipd
+---
+<!-- aw-managed: review metadata lives in .aw/records/meta/1f7xno.jsonl; use aw show 1f7xno; agents read .aw/AGENT_QUICKSTART.md -->
 # Review: re-home the host-neutral names into runner_shared in reviewable batches without a cycle or a lost re-export, child 1f7xno (Set runnerlayer)
 
-- Subject-Id: 1f7xno
-- Subject-Type: ipd
-- Reviewed-At: 2026-09-09
-- Reviewer: opencode its_direct/pt3-claude-opus-5-1m-us
-- Verdict: APPROVE WITH REVISIONS APPLIED
-- Readiness: go-pending-approval
+## Readiness
+
+go-pending-approval
 
 ## Round 1
 

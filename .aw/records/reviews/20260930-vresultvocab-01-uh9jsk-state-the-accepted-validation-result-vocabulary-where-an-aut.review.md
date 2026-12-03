@@ -1,11 +1,9 @@
+---
+subject: uh9jsk
+subject_type: ipd
+---
+<!-- aw-managed: review metadata lives in .aw/records/meta/uh9jsk.jsonl; use aw show uh9jsk; agents read .aw/AGENT_QUICKSTART.md -->
 # Review findings: plan uh9jsk
-
-- Subject-Id: uh9jsk
-- Subject-Type: ipd
-- Reviewed-At: 2026-10-01
-- Reviewer: opencode/its_direct/pt3-claude-opus-5-1m-us
-- Verdict: REVIEWED - OPEN QUESTIONS
-- Findings: PR-001 (BLOCKER, fixed), PR-002 (HIGH, fixed), PR-003 (HIGH, fixed), PR-004 (MEDIUM, fixed), PR-005 (MEDIUM, fixed), PR-006 (MEDIUM, fixed), PR-007 (LOW, fixed), PR-008 (LOW, fixed)
 
 ## Round 1
 

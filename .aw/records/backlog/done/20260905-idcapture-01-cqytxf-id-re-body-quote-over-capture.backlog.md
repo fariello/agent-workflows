@@ -1,14 +1,8 @@
-- Id: cqytxf
-- Status: done
-- Blocks-Release: next
-- Set: idcapture
-- Priority: high
-- Work-Kind: bug
-- Summary: selectors._ID_RE harvests a body-quoted '- Id:' as an identity claim, so a doc that merely QUOTES an example id6 collides with the real artifact and makes it unresolvable to aw set/aw show (no --force escape)
-
-## Workflow history
-- 2026-09-21 set (aw backlog): closed by aw oc run: IPD 76w6mq executed (every IPD carrier is executed and this run executed .aw/records/plans/executed/20260908-idcapture-01-76w6mq-bound-identity-extraction-to-the-metadata-region-so-a-quoted.ipd.md); evidence .aw/records/plans/executed/20260908-idcapture-01-76w6mq-bound-identity-extraction-to-the-metadata-region-so-a-quoted.ipd.md
-
+---
+id: cqytxf
+status: done
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/cqytxf.jsonl; use `aw show cqytxf`; agents read .aw/AGENT_QUICKSTART.md -->
 Problem: `selectors._ID_RE` (`agent_workflows/selectors.py:110`) is
 `re.compile(r"(?m)^- Id:\s*([0-9a-z]{6})\s*$")`, applied to a whole file body via `_read_id`. It is
 multiline and unanchored to position, so ANY line anywhere in a document claims that document's
@@ -60,3 +54,7 @@ Discovered while siting the `.aw/inbox/` raw-drop lane (commit b534fee9): a drop
 that quoted an example block was harvested the same way, which is WHY the inbox lane was placed
 outside `.aw/records/`. That placement removes the inbox exposure only; this reader bug remains live
 for every tracked artifact.
+
+## Summary
+
+selectors._ID_RE harvests a body-quoted '- Id:' as an identity claim, so a doc that merely QUOTES an example id6 collides with the real artifact and makes it unresolvable to aw set/aw show (no --force escape)

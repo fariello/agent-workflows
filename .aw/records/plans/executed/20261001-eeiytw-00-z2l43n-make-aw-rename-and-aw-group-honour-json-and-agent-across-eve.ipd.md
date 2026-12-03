@@ -1,39 +1,17 @@
+---
+id: z2l43n
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/z2l43n.jsonl; use `aw show z2l43n`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Make aw rename and aw group honour --json and --agent across every artifact type
 
-- Date: 2026-10-01
-- Kind: orchestrator
-- Concern: `aw rename <type>` and `aw group <type>` emit NO `aw.agent/v1` payload under `--json` or `--agent`. Measured at HEAD: `'aw.agent/v1' in stdout` is False, stdout contains no `{` whatsoever, `json.loads(stdout)` raises, and a per-line JSONL scan recovers ZERO payload-shaped records on BOTH flags. This holds on all NINE artifact types, on preview and apply, on every refusal path, and on two further command spellings (`aw research mv`, `aw research set-assign`). A programmatic consumer cannot script either verb today. Three written contracts are violated at once: `docs/cli-output-contract.md` Section 7 (stdout "reserved strictly for final structured results"), Section 11.3 (the mutation feedback convention, which specifies the preview record field by field), and implemented spec `command-surface-redesign` R4/AC5 ("Every cross-cutting verb honors `--json`/`--agent`"). The repository's own `command_surface` inventory ALREADY declares both flags on both verbs, so the promise is made in machine-readable form and then not kept.
-- Scope: Orchestrate the three children that close backlog item `eeiytw`: carry the facts out of the backends (Order 01), emit the payload once at each dispatch site (Order 02), and silence the nested manifest-refresh line so stdout is strictly parseable (Order 03). This plan performs NO work of its own; every deliverable belongs to a child.
-- Scope-Paths: .aw/records/plans/pending/20261001-eeiytw-01-x7unul-carry-the-rename-and-group-facts-out-of-the-backends-in-a-ty.ipd.md, .aw/records/plans/pending/20261001-eeiytw-02-vfqjc0-emit-the-aw-agent-v1-payload-once-at-the-rename-and-group-di.ipd.md, .aw/records/plans/pending/20261001-eeiytw-03-gzb2rq-silence-the-nested-index-refresh-and-pin-the-machine-surface.ipd.md
-- Item-Dependencies: none
-- Status: executed
-- Readiness: go-pending-approval
-- Coverage: pass
-- Coverage-Fingerprint: 5aa8e931bef7d7271a7e6fd1aae9ded0c6784b348b0704be92c24c4861a8a649
-- Coverage-Checked: 2026-10-07 by uri/its_direct/pt3-claude-opus-5.5-1m-us
-- Work-Kind: bug
-- Priority: low
-- From-Backlog: eeiytw
-- Blocks-Release: next
-- Set: eeiytw
-- Order: 0
-- Highest E allocated: 03
-- Author: opencode its_direct/pt3-claude-opus-5-1m-us
-- Id: z2l43n
+## Concern
 
-## Workflow history
-- 2026-10-09 executed (aw agy run model=Gemini-3.8-Flash-High): RETIRED as the orchestrator rollup step of a runner Set completion, not executed by an agent: every child of Set eeiytw reached executed, so the runner (run run-20261009T024714Z-1667714) retired this Order-0 plan as bookkeeping. Its own E-*/V-* items were NOT performed; the runner superseded them by enforcing the ordering, the isolation and the per-child merge gate. Justifying children: x7unul, vfqjc0, gzb2rq.
-- 2026-10-08 approved (aw set): status set to approved
-- 2026-10-07 reviewed (aw set): /plan-review (opencode/its_direct/pt3-claude-opus-5.5-1m-us): APPROVE WITH REVISIONS APPLIED; PR-001, PR-002, PR-003, PR-004, PR-005. Reviewed at HEAD e643abfd5. Cross-IPD checks each name their real owning child V-item; 87m438 recorded as executed; index exclusion now cites open carrier 4izduy (4uw9gy is done); eeiytw open state noted; scope-fence wording added. Coverage repair 2 attempts, passing. Review record .aw/records/reviews/20261001-eeiytw-00-z2l43n-make-aw-rename-and-aw-group-honour-json-and-agent-across-eve.review.md.
-- 2026-10-07 coverage pass (aw oc run): fingerprint 5aa8e931bef7, model uri/its_direct/pt3-claude-opus-5.5-1m-us
-- 2026-10-07 coverage fail (aw oc run): fingerprint 9c6fbbdb55a9, model uri/its_direct/pt3-claude-opus-5.5-1m-us
-- 2026-10-07 to-review (aw set): returned to review: every Set-level check the coverage probe quoted now names its owning child (Order 03 gzb2rq) and the backlog close is the runner's; coverage pass recorded
-- 2026-10-07 coverage pass (aw oc run): fingerprint 714c6c0da391, model uri/its_direct/pt3-claude-opus-5.5-1m-us
-- 2026-10-07 coverage fail (aw oc run): fingerprint 12f5ccbc860e, model uri/its_direct/pt3-claude-opus-5.5-1m-us
-- 2026-10-06 draft (aw set): demoted to-review -> draft: returned to authoring by gradcover 52opph: uncovered obligation: Close backlog item eeiytw by making both verbs emit exactly one parseable aw.agent/v1 record
+`aw rename <type>` and `aw group <type>` emit NO `aw.agent/v1` payload under `--json` or `--agent`. Measured at HEAD: `'aw.agent/v1' in stdout` is False, stdout contains no `{` whatsoever, `json.loads(stdout)` raises, and a per-line JSONL scan recovers ZERO payload-shaped records on BOTH flags. This holds on all NINE artifact types, on preview and apply, on every refusal path, and on two further command spellings (`aw research mv`, `aw research set-assign`). A programmatic consumer cannot script either verb today. Three written contracts are violated at once: `docs/cli-output-contract.md` Section 7 (stdout "reserved strictly for final structured results"), Section 11.3 (the mutation feedback convention, which specifies the preview record field by field), and implemented spec `command-surface-redesign` R4/AC5 ("Every cross-cutting verb honors `--json`/`--agent`"). The repository's own `command_surface` inventory ALREADY declares both flags on both verbs, so the promise is made in machine-readable form and then not kept.
 
-- 2026-10-06 coverage fail (aw oc run): fingerprint c90c03dc9e47, model uri/its_direct/pt3-claude-opus-5.5-1m-us
-- 2026-10-01 to-review (opencode its_direct/pt3-claude-opus-5-1m-us): Authored from backlog item `eeiytw` together with its three children. Every claim in this plan and its children was MEASURED at HEAD `f824b915f` through the real CLI in throwaway git repos. The item's diagnosis is CORRECT on its headline claim and NARROWER than the defect in two measured ways, both corrected in the children rather than repeated: it says "plans" where the defect spans all nine types, and it names one un-quieted `run_index` call where there are two.
+## Scope
+
+Orchestrate the three children that close backlog item `eeiytw`: carry the facts out of the backends (Order 01), emit the payload once at each dispatch site (Order 02), and silence the nested manifest-refresh line so stdout is strictly parseable (Order 03). This plan performs NO work of its own; every deliverable belongs to a child.
 
 ## Goal
 

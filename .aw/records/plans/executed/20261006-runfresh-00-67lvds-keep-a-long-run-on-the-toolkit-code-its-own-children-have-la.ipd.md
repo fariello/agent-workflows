@@ -1,37 +1,17 @@
+---
+id: 67lvds
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/67lvds.jsonl; use `aw show 67lvds`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Keep a long run on the toolkit code its own children have landed
 
-- Date: 2026-10-06
-- Kind: orchestrator
-- Concern: `aw oc run` and `aw agy run` import the toolkit's Python code once, when the run starts, and use that copy for the whole run, while the run's own children change that code on `main`. Measured on run `run-20261006T134924Z-332833` (Set `gradcover`, 11 hours): the driver started at 09:49 on 2026-10-06 against code at `3f4763b56`; child `8mabmu` landed the `- Coverage:` metadata fields at 11:30; at 20:57 the driver retired orchestrator `1f4faf`, whose file now carried those fields, and its in-memory linter (still the 09:49 code) rejected them as `IPD-M103 Coverage: unknown field` (three findings), so the retirement ended `committed-incomplete` and the item `fail-depend`. Reproduced: linting the retired file with the 09:49 code gives `error` with those three findings; with current code it is `conforming`, which is why the hand resume (`aw ipd finalize 1f4faf ... --apply`) succeeded. The run's own record kept only "post-transition validation failed", not the findings, so the cause took a code reconstruction to find. Any run whose children change the toolkit is exposed: later checks run on outdated rules and can refuse valid work (as here) or pass work the new rules reject. The maintainer is holding every approved plan that changes the toolkit until this is fixed (ruling 2026-10-06).
-- Scope: ORCHESTRATION ONLY. This plan sequences six children and contributes no implementation, no test and no deliverable of its own. IN: the dependency order, the Set-level completion criteria with the child that owns each, and the cross-child checks. OUT: everything the children do: the spec amendment (Order 01), detecting that an integrated item changed the toolkit code (Order 02), restarting the driver on current code and resuming the same run (Order 03), recording lint findings on a finalize or retirement refusal (Order 04), the end-to-end proof (Order 05), and stopping `aw ipd coverage` and the other asking checks from reporting a plan ready when its coverage answer was not saved (Order 06).
-- Scope-Paths: .aw/records/plans/pending/20261006-runfresh-01-0bjke0-amend-the-run-spec-so-a-run-restarts-on-the-toolkit-code-its.ipd.md, .aw/records/plans/pending/20261006-runfresh-02-34zv7d-detect-when-an-integrated-item-changed-the-toolkit-code-the.ipd.md, .aw/records/plans/pending/20261006-runfresh-03-re15ol-restart-the-runner-on-the-current-code-between-items-and-res.ipd.md, .aw/records/plans/pending/20261006-runfresh-04-vvqr34-record-the-findings-when-a-finalize-or-retirement-lint-refus.ipd.md, .aw/records/plans/pending/20261006-runfresh-05-hohlc6-prove-a-run-that-changes-its-own-linter-retires-its-orchestr.ipd.md, .aw/records/plans/pending/20261006-runfresh-06-7kczdo-never-report-a-coverage-answer-as-recorded-when-it-was-not-w.ipd.md
-- Item-Dependencies: none
-- Status: executed
-- Readiness: go-pending-approval
-- Coverage: pass
-- Coverage-Fingerprint: 075fd266849a7dcfd932bad79dc221ef06fdd2ec8d62a5b35af69eb8fb77c2df
-- Coverage-Checked: 2026-10-06 by uri/its_direct/pt3-claude-opus-5.5-1m-us
-- From-Spec: none
-- Work-Kind: bug
-- Priority: high
-- Blocks-Release: f33nrj
-- Set: runfresh
-- Order: 0
-- Highest E allocated: 06
-- Author: opencode its_direct/pt3-claude-opus-5.5-1m-us
-- Id: 67lvds
+## Concern
 
-## Workflow history
-- 2026-10-08 executed (aw agy run model=Gemini-3.8-Flash-High): RETIRED as the orchestrator rollup step of a runner Set completion, not executed by an agent: every child of Set runfresh reached executed, so the runner (run run-20261007T182049Z-1725924) retired this Order-0 plan as bookkeeping. Its own E-*/V-* items were NOT performed; the runner superseded them by enforcing the ordering, the isolation and the per-child merge gate. Justifying children: 0bjke0, 34zv7d, re15ol, vvqr34, hohlc6, 7kczdo.
-- 2026-10-07 approved (aw set): status set to approved
-- 2026-10-07 reviewed (aw set): plan-review: APPROVE WITH REVISIONS APPLIED
-- 2026-10-06 coverage pass (aw oc run): fingerprint 075fd266849a, model uri/its_direct/pt3-claude-opus-5.5-1m-us
-- 2026-10-07 /plan-review (opencode its_direct/pt3-claude-opus-5.5-1m-us): APPROVE WITH REVISIONS APPLIED; PR-001, PR-002, PR-003, PR-004, PR-005, PR-006
-- 2026-10-06 coverage pass (aw oc run): fingerprint 1e0ad585ff6c, model uri/its_direct/pt3-claude-opus-5.5-1m-us
-- 2026-10-06 note (opencode its_direct/pt3-claude-opus-5.5-1m-us): added Order 06 `7kczdo` at the maintainer's instruction, for the silent loss of a coverage answer on a plan with uncommitted changes, found while recording this plan's own answer.
+`aw oc run` and `aw agy run` import the toolkit's Python code once, when the run starts, and use that copy for the whole run, while the run's own children change that code on `main`. Measured on run `run-20261006T134924Z-332833` (Set `gradcover`, 11 hours): the driver started at 09:49 on 2026-10-06 against code at `3f4763b56`; child `8mabmu` landed the `- Coverage:` metadata fields at 11:30; at 20:57 the driver retired orchestrator `1f4faf`, whose file now carried those fields, and its in-memory linter (still the 09:49 code) rejected them as `IPD-M103 Coverage: unknown field` (three findings), so the retirement ended `committed-incomplete` and the item `fail-depend`. Reproduced: linting the retired file with the 09:49 code gives `error` with those three findings; with current code it is `conforming`, which is why the hand resume (`aw ipd finalize 1f4faf ... --apply`) succeeded. The run's own record kept only "post-transition validation failed", not the findings, so the cause took a code reconstruction to find. Any run whose children change the toolkit is exposed: later checks run on outdated rules and can refuse valid work (as here) or pass work the new rules reject. The maintainer is holding every approved plan that changes the toolkit until this is fixed (ruling 2026-10-06).
 
-- 2026-10-06 coverage pass (aw oc run): fingerprint e1d11a14b45f, model uri/its_direct/pt3-claude-opus-5.5-1m-us
-- 2026-10-06 to-review (opencode its_direct/pt3-claude-opus-5.5-1m-us): Authored at the maintainer's instruction (2026-10-06: "Option 2, in an IWT. Build the plan/plan set. We'll hold the approved plans until we fix this."). Option 2 was chosen over (1) running only the final lint as a separate process, which fixes the one failure but leaves every other in-process check on old code, and (3) only recording the findings, which explains failures but prevents none; (3) is still included here as Order 04 because without it the next such failure is equally opaque. No backlog item, per the maintainer's direction; `- Blocks-Release: f33nrj` because every plan is `Work-Kind: bug`. `- From-Spec: none`: this Set amends `25kzda` (Order 01) rather than being produced from it.
+## Scope
+
+ORCHESTRATION ONLY. This plan sequences six children and contributes no implementation, no test and no deliverable of its own. IN: the dependency order, the Set-level completion criteria with the child that owns each, and the cross-child checks. OUT: everything the children do: the spec amendment (Order 01), detecting that an integrated item changed the toolkit code (Order 02), restarting the driver on current code and resuming the same run (Order 03), recording lint findings on a finalize or retirement refusal (Order 04), the end-to-end proof (Order 05), and stopping `aw ipd coverage` and the other asking checks from reporting a plan ready when its coverage answer was not saved (Order 06).
 
 ## Goal
 

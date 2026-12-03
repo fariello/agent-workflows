@@ -1,10 +1,9 @@
+---
+subject: 8ath4d
+subject_type: ipd
+---
+<!-- aw-managed: review metadata lives in .aw/records/meta/8ath4d.jsonl; use aw show 8ath4d; agents read .aw/AGENT_QUICKSTART.md -->
 # Review findings: ipd 8ath4d
-
-- Subject-Id: 8ath4d
-- Subject-Type: ipd
-- Reviewed-At: 2026-11-28
-- Reviewer: antigravity/gemini
-- Verdict: APPROVE WITH REVISIONS APPLIED
 
 ## Round 1
 

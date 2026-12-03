@@ -20,11 +20,13 @@ from pathlib import Path
 from unittest import mock
 from typing import Any
 
+from agent_workflows import artifact_meta as _meta
 from agent_workflows import attention as att
 from agent_workflows import attention_contract as A
 from agent_workflows import agent_schema
 from agent_workflows import backlog as backlog_mod
 from agent_workflows.artifact_core import Drift as core_Drift
+from agent_workflows.migrations import chain as _chain
 from tests.record_builder import RecordBuilder
 
 # This repository's own root, for the few cases that legitimately measure the REAL corpus (the E-08
@@ -35,42 +37,39 @@ REPO_ROOT = Path(__file__).resolve().parent.parent
 def _mk_repo(tmp: Path):
     """Build a tiny tracked-tree repo: one clean spec, one plan, one research doc."""
 
-    specs = tmp / ".agents" / "docs" / "specs"
-    research = tmp / ".agents" / "docs" / "research"
-    plans = tmp / ".agents" / "plans" / "pending"
-    for d in (specs, research, plans):
-        d.mkdir(parents=True, exist_ok=True)
-    (specs / "s.md").write_text(
-        RecordBuilder().spec(
-            title="s",
-            when="2026-08-08",
-            status="approved",
-            author="t",
-            history=["- 2026-08-08 draft (t): created."],
-            body="## Body\n\nx",
-            text_only=True,
-        ),
-        encoding="utf-8",
+    _chain.write_metadata_schema(tmp, 2)
+    rb = RecordBuilder(tmp)
+    rb.spec(
+        id6="spc001",
+        title="s",
+        when="2026-08-08",
+        set="s",
+        order=1,
+        slug="s",
+        status="approved",
+        author="t",
+        history=["- 2026-08-08 draft (t): created."],
+        body="## Body\n\nx",
     )
-    (plans / "20260808-x-01-abc123-p.md").write_text(
-        RecordBuilder().plan(
-            title="p",
-            status="draft",
-            id6="abc123",
-            history=["- 2026-08-08 draft (t): created."],
-            text_only=True,
-        ),
-        encoding="utf-8",
+    rb.plan(
+        title="p",
+        when="2026-08-08",
+        set="x",
+        order=1,
+        slug="p",
+        status="draft",
+        id6="abc123",
+        history=["- 2026-08-08 draft (t): created."],
     )
-    (research / "20260808-r-00-def456-r.survey.md").write_text(
-        RecordBuilder().research(
-            id6="def456",
-            status="active",
-            research_kind="survey",
-            body="\n# r\n\n## Workflow history\n- 2026-08-08 draft (t): x.\n",
-            text_only=True,
-        ),
-        encoding="utf-8",
+    rb.research(
+        id6="def456",
+        when="2026-08-08",
+        set="rset",
+        order=0,
+        slug="r",
+        status="active",
+        research_kind="survey",
+        body="\n# r\n\n## Workflow history\n- 2026-08-08 draft (t): x.\n",
     )
     return tmp
 
@@ -119,14 +118,15 @@ class ScanTests(unittest.TestCase):
             self.assertEqual(set(before), set(after))
 
             # unclassified and violations
-            (root / ".agents" / "docs" / "specs" / "bad.md").write_text(
-                RecordBuilder().spec(
-                    title="bad",
-                    history=["- 2026-08-08 x (t): y."],
-                    raw_fields={"Status": "frobnicated"},
-                    text_only=True,
-                ),
-                encoding="utf-8",
+            RecordBuilder(root).spec(
+                id6="bad001",
+                title="bad",
+                when="2026-08-08",
+                set="bad001",
+                order=1,
+                slug="bad",
+                history=["- 2026-08-08 x (t): y."],
+                raw_fields={"Status": "frobnicated"},
             )
             odd = root / ".agents" / "docs" / "weird"
             odd.mkdir(parents=True)
@@ -153,14 +153,15 @@ class ScanTests(unittest.TestCase):
             with redirect_stdout(io.StringIO()):
                 self.assertEqual(att.run(args), 0)
 
-            (root / ".agents" / "docs" / "specs" / "bad.md").write_text(
-                RecordBuilder().spec(
-                    title="bad",
-                    status="deferred",
-                    history=["- 2026-08-08 x (t): y."],
-                    text_only=True,
-                ),
-                encoding="utf-8",
+            RecordBuilder(root).spec(
+                id6="bad002",
+                title="bad",
+                when="2026-08-08",
+                set="bad002",
+                order=1,
+                slug="bad",
+                status="deferred",
+                history=["- 2026-08-08 x (t): y."],
             )
             args_bad = argparse.Namespace(
                 dir=str(root), check=True, agent=True, format=None, all=False
@@ -171,14 +172,15 @@ class ScanTests(unittest.TestCase):
             self.assertIn("attention.gate-missing", buf.getvalue())
 
             # board hides done/parked by default
-            (root / ".agents" / "docs" / "specs" / "done.md").write_text(
-                RecordBuilder().spec(
-                    title="done",
-                    status="implemented",
-                    history=["- 2026-08-08 x (t): y."],
-                    text_only=True,
-                ),
-                encoding="utf-8",
+            RecordBuilder(root).spec(
+                id6="don001",
+                title="done",
+                when="2026-08-08",
+                set="don001",
+                order=1,
+                slug="done",
+                status="implemented",
+                history=["- 2026-08-08 x (t): y."],
             )
             items_d, drift_d = att.scan(root)
             self.assertIn(
@@ -241,27 +243,17 @@ class StaleResearchReclassifyTests(unittest.TestCase):
                 topic=["t"],
                 summary="s",
             )
-            (
-                root
-                / ".aw"
-                / "records"
-                / "research"
-                / "20260801-runset-01-recon01-recon.reconciliation-report.md"
-            ).write_text(
-                RecordBuilder().research(
-                    set="runset",
-                    order=1,
-                    slug="recon",
-                    status="reference",
-                    research_kind="reconciliation-report",
-                    outcome="none-yet",
-                    when="2026-08-01",
-                    topic=["t"],
-                    summary="s",
-                    raw_fields={"id": "recon01"},
-                    text_only=True,
-                ),
-                encoding="utf-8",
+            builder.research(
+                set="runset",
+                order=1,
+                id6="rcn001",
+                slug="recon",
+                status="reference",
+                research_kind="reconciliation-report",
+                outcome="none-yet",
+                when="2026-08-01",
+                topic=["t"],
+                summary="s",
             )
             builder.research(
                 set="runset",
@@ -463,7 +455,9 @@ class StaleResearchReclassifyTests(unittest.TestCase):
             self.assertEqual(
                 len(att.filter_items_by_selectors(items, ["abc123"], root)), 1
             )
-            self.assertEqual(len(att.filter_items_by_selectors(items, ["r"], root)), 1)
+            self.assertEqual(
+                len(att.filter_items_by_selectors(items, ["rset"], root)), 1
+            )
             self.assertEqual(
                 len(att.filter_items_by_selectors(items, ["specs"], root)), 1
             )
@@ -474,7 +468,7 @@ class StaleResearchReclassifyTests(unittest.TestCase):
                 len(att.filter_items_by_selectors(items, ["abc123", "def456"], root)), 2
             )
             self.assertEqual(
-                len(att.filter_items_by_selectors(items, ["s.md"], root)), 1
+                len(att.filter_items_by_selectors(items, ["spc001"], root)), 1
             )
 
             # run with selectors
@@ -547,18 +541,17 @@ class StaleResearchReclassifyTests(unittest.TestCase):
         # run with --details
         with tempfile.TemporaryDirectory() as td:
             root = _mk_repo(Path(td))
-            (
-                root / ".agents" / "plans" / "pending" / "20260808-x-01-abc123-p.md"
-            ).write_text(
-                RecordBuilder().plan(
-                    title="p",
-                    status="draft",
-                    id6="abc123",
-                    history=["- 2026-08-08 draft (t): created."],
-                    raw_fields={"Scope": "Build test subsystem."},
-                    text_only=True,
-                ),
-                encoding="utf-8",
+            _meta.append(
+                "abc123",
+                [
+                    {
+                        "op": "set",
+                        "fields": {"short_description": "Build test subsystem."},
+                    }
+                ],
+                project_context=_meta.legacy_context(root),
+                actor={"tool": "test"},
+                dry_run=False,
             )
             args = argparse.Namespace(
                 dir=str(root),
@@ -573,7 +566,7 @@ class StaleResearchReclassifyTests(unittest.TestCase):
             buf = io.StringIO()
             with mock.patch("sys.stdout", buf):
                 self.assertEqual(att.run(args), 0)
-            self.assertIn("scope: Build test subsystem.", buf.getvalue())
+            self.assertIn("summary: Build test subsystem.", buf.getvalue())
 
     def test_type_filters_parsing_and_execution(self):
         self.assertEqual(att.parse_type_filters(None), set())
@@ -627,30 +620,22 @@ class StaleResearchReclassifyTests(unittest.TestCase):
     def test_release_blockers_and_interactive_headers(self):
         with tempfile.TemporaryDirectory() as td:
             root = _mk_repo(Path(td))
-            rel_dir = root / ".aw" / "records" / "releases"
-            rel_dir.mkdir(parents=True, exist_ok=True)
-            (rel_dir / "20260830-rel001-01-rel001-release.release.md").write_text(
-                RecordBuilder().release(
-                    version="1.0.0",
-                    id6="rel001",
-                    status="planned",
-                    summary="Test",
-                    text_only=True,
-                ),
-                encoding="utf-8",
+            RecordBuilder(root).release(
+                version="1.0.0",
+                id6="rel001",
+                when="2026-08-30",
+                set="rel001",
+                order=1,
+                slug="release",
+                status="planned",
+                summary="Test",
             )
-            (root / ".agents" / "docs" / "specs" / "s.md").write_text(
-                RecordBuilder().spec(
-                    title="s",
-                    when="2026-08-08",
-                    status="approved",
-                    blocks_release="next",
-                    author="t",
-                    history=["- 2026-08-08 draft (t): created."],
-                    body="## Body\n\nx",
-                    text_only=True,
-                ),
-                encoding="utf-8",
+            _meta.append(
+                "spc001",
+                [{"op": "set", "fields": {"blocks_release": "next"}}],
+                project_context=_meta.legacy_context(root),
+                actor={"tool": "test"},
+                dry_run=False,
             )
             args = argparse.Namespace(
                 dir=str(root),
@@ -668,7 +653,7 @@ class StaleResearchReclassifyTests(unittest.TestCase):
                 self.assertEqual(att.run(args), 0)
             output = buf.getvalue()
             self.assertIn("## release-blockers", output)
-            self.assertIn(".agents/docs/specs/s.md", output)
+            self.assertIn("spc001", output)
             self.assertNotIn("## ready", output)
 
             from agent_workflows import engine
@@ -1237,50 +1222,38 @@ class AttentionFilteringTests(unittest.TestCase):
         # Open questions filter and research blocks release frontmatter vs body
         with tempfile.TemporaryDirectory() as td:
             root = Path(td)
-            (root / ".aw").mkdir(parents=True)
-            plans_dir = root / ".aw" / "records" / "plans" / "pending"
-            plans_dir.mkdir(parents=True)
+            rb = RecordBuilder(root)
 
-            p1 = plans_dir / "20260901-test-01-aaaaaa-has-oq.ipd.md"
-            p1.write_text(
-                RecordBuilder().plan(
-                    title="has oq",
-                    status="to-review",
-                    set="test",
-                    order=1,
-                    id6="aaaaaa",
-                    open_questions="### OQ-01: Open\n- Status: open",
-                    text_only=True,
-                ),
-                encoding="utf-8",
+            rb.plan(
+                title="has oq",
+                when="2026-09-01",
+                status="to-review",
+                set="test",
+                order=1,
+                slug="has-oq",
+                id6="aaaaaa",
+                open_questions="### OQ-01: Open\n- Status: open",
             )
-            p2 = plans_dir / "20260901-test-02-bbbbbb-resolved-oq.ipd.md"
-            p2.write_text(
-                RecordBuilder().plan(
-                    title="resolved oq",
-                    status="to-review",
-                    set="test",
-                    order=2,
-                    id6="bbbbbb",
-                    open_questions="### OQ-01: Resolved\n- Status: resolved",
-                    text_only=True,
-                ),
-                encoding="utf-8",
+            rb.plan(
+                title="resolved oq",
+                when="2026-09-01",
+                status="to-review",
+                set="test",
+                order=2,
+                slug="resolved-oq",
+                id6="bbbbbb",
+                open_questions="### OQ-01: Resolved\n- Status: resolved",
             )
-            executed_dir = root / ".aw" / "records" / "plans" / "executed"
-            executed_dir.mkdir(parents=True)
-            p3 = executed_dir / "20260901-test-03-cccccc-executed-with-oq.ipd.md"
-            p3.write_text(
-                RecordBuilder().plan(
-                    title="executed with oq",
-                    status="executed",
-                    set="test",
-                    order=3,
-                    id6="cccccc",
-                    open_questions="### OQ-01: Still open in old plan\n- Status: open",
-                    text_only=True,
-                ),
-                encoding="utf-8",
+            rb.plan(
+                title="executed with oq",
+                when="2026-09-01",
+                status="executed",
+                disposition="executed",
+                set="test",
+                order=3,
+                slug="executed-with-oq",
+                id6="cccccc",
+                open_questions="### OQ-01: Still open in old plan\n- Status: open",
             )
 
             args_oq = argparse.Namespace(
@@ -1332,39 +1305,35 @@ class AttentionFilteringTests(unittest.TestCase):
             self.assertNotIn("cccccc", human_out)
             self.assertIn("hidden; use --all", human_out)
 
-            # Research doc frontmatter vs quoted body
-            research_dir = root / ".aw" / "records" / "research"
-            research_dir.mkdir(parents=True)
-            releases_dir = root / ".aw" / "records" / "releases"
-            releases_dir.mkdir(parents=True)
-            (releases_dir / "20260901-rel001-01-rel001-1-0-0.release.md").write_text(
-                RecordBuilder().release(
-                    version="1.0.0",
-                    id6="rel001",
-                    status="planned",
-                    body="# Release: 1.0.0\n\n## Summary\n\nfixture release.",
-                    text_only=True,
-                ),
-                encoding="utf-8",
+            # Research doc metadata vs quoted body
+            rb.release(
+                version="1.0.0",
+                id6="rel001",
+                when="2026-09-01",
+                set="rel001",
+                order=1,
+                slug="1-0-0",
+                status="planned",
+                body="# Release: 1.0.0\n\n## Summary\n\nfixture release.",
             )
-            (research_dir / "20260901-test-01-res001-real.md").write_text(
-                RecordBuilder().research(
-                    id6="res001",
-                    status="todo",
-                    body="\n# Real research blocker\n",
-                    raw_fields={"blocks-release": "next"},
-                    text_only=True,
-                ),
-                encoding="utf-8",
+            rb.research(
+                id6="res001",
+                when="2026-09-01",
+                set="test",
+                order=1,
+                slug="real",
+                status="todo",
+                blocks_release="next",
+                body="\n# Real research blocker\n",
             )
-            (research_dir / "20260901-test-02-res002-quote.md").write_text(
-                RecordBuilder().research(
-                    id6="res002",
-                    status="todo",
-                    body="\n# Prompt quoting an IPD\n\n```markdown\n- Blocks-Release: next\n```\n",
-                    text_only=True,
-                ),
-                encoding="utf-8",
+            rb.research(
+                id6="res002",
+                when="2026-09-01",
+                set="test",
+                order=2,
+                slug="quote",
+                status="todo",
+                body="\n# Prompt quoting an IPD\n\n```markdown\n- Blocks-Release: next\n```\n",
             )
 
             items, _drift = att.scan(root)
@@ -2669,39 +2638,41 @@ class DriftSurvivesEveryNarrowingTests(unittest.TestCase):
     """
 
     def _fixture(self, tmp: Path) -> Path:
-        plans = tmp / ".aw" / "records" / "plans" / "pending"
+        _chain.write_metadata_schema(tmp, 2)
+        rb = RecordBuilder(tmp)
         # A GOOD plan, so the plans tree has a surviving item and the narrowing is not vacuous.
-        _mk_plan(
-            plans,
-            setid="fix",
-            order="01",
+        rb.plan(
+            title="good",
+            when="2026-01-01",
+            set="fix",
+            order=1,
             id6="aaaaaa",
             slug="good",
-            body="# IPD: good\n\n- Status: to-review\n- Id: aaaaaa\n\n"
-            "## Workflow history\n- 2026-01-01 draft (t): created.\n",
+            status="to-review",
+            history=["- 2026-01-01 draft (t): created."],
         )
-        # The UNPARSEABLE plan: an unknown status yields drift and NO item.
-        _mk_plan(
-            plans,
-            setid="fix",
-            order="02",
+        # The UNPARSEABLE plan: an unknown status yields drift and a degraded item.
+        rb.plan(
+            title="bad",
+            when="2026-01-01",
+            set="fix",
+            order=2,
             id6="bbbbbb",
             slug="bad",
-            body="# IPD: bad\n\n- Status: frobnicated\n- Id: bbbbbb\n\n"
-            "## Workflow history\n- 2026-01-01 draft (t): created.\n",
+            status="to-review",
+            history=["- 2026-01-01 draft (t): created."],
+            raw_fields={"Status": "frobnicated"},
         )
-        specs = tmp / ".aw" / "records" / "specs"
-        specs.mkdir(parents=True, exist_ok=True)
-        (specs / "20260101-cccccc-01-cccccc-s.spec.md").write_text(
-            RecordBuilder().spec(
-                title="s",
-                status="approved",
-                id6="cccccc",
-                history=["- 2026-01-01 draft (t): created."],
-                body="## Body\n\nx",
-                text_only=True,
-            ),
-            encoding="utf-8",
+        rb.spec(
+            title="s",
+            when="2026-01-01",
+            set="cccccc",
+            order=1,
+            slug="s",
+            status="approved",
+            id6="cccccc",
+            history=["- 2026-01-01 draft (t): created."],
+            body="## Body\n\nx",
         )
         return tmp
 
@@ -2732,21 +2703,15 @@ class DriftSurvivesEveryNarrowingTests(unittest.TestCase):
                 self.assertIn("bbbbbb", out)
 
             # Drift from unselected tree pruned
-            (
-                root
-                / ".aw"
-                / "records"
-                / "specs"
-                / "20260101-dddddd-01-dddddd-bad.spec.md"
-            ).write_text(
-                RecordBuilder().spec(
-                    title="bad",
-                    id6="dddddd",
-                    history=["- 2026-01-01 draft (t): created."],
-                    raw_fields={"Status": "frobnicated"},
-                    text_only=True,
-                ),
-                encoding="utf-8",
+            RecordBuilder(root).spec(
+                title="bad",
+                when="2026-01-01",
+                set="dddddd",
+                order=1,
+                slug="bad",
+                id6="dddddd",
+                history=["- 2026-01-01 draft (t): created."],
+                raw_fields={"Status": "frobnicated"},
             )
             rc_p, out_p = self._run_check(root, types=["plans"])
             self.assertEqual(rc_p, 1, out_p)
@@ -2806,6 +2771,7 @@ class SpecDriftLocationIsRepoRelativeTests(unittest.TestCase):
             self.assertEqual(drift_rel[0].location, "s.md")
 
             # Human and JSON surfaces
+            _chain.write_metadata_schema(root, 2)
             human = io.StringIO()
             with mock.patch.object(att, "stranded_lane_drift", return_value=[]):
                 with redirect_stdout(human):
@@ -2827,48 +2793,44 @@ class SpecDriftLocationIsRepoRelativeTests(unittest.TestCase):
 
 class BlockingNextResolvesAgainstThePlannedReleaseTests(unittest.TestCase):
     def _fixture(self, tmp: Path, *, planned: bool = True) -> Path:
-        releases = tmp / ".aw" / "records" / "releases"
-        releases.mkdir(parents=True)
-        (releases / "20260101-pppppp-01-pppppp-1-0-0.release.md").write_text(
-            RecordBuilder().release(
-                version="1.0.0",
-                id6="pppppp",
-                status="planned" if planned else "shipped",
-                body="# Release: 1.0.0\n\n## Summary\n\nx.",
-                text_only=True,
-            ),
-            encoding="utf-8",
+        rb = RecordBuilder(tmp)
+        rb.release(
+            version="1.0.0",
+            id6="pppppp",
+            when="2026-01-01",
+            set="pppppp",
+            order=1,
+            slug="1-0-0",
+            status="planned" if planned else "shipped",
+            body="# Release: 1.0.0\n\n## Summary\n\nx.",
         )
-        (releases / "20251201-ssssss-01-ssssss-0-9-0.release.md").write_text(
-            RecordBuilder().release(
-                version="0.9.0",
-                id6="ssssss",
-                status="shipped",
-                body="# Release: 0.9.0\n\n## Summary\n\nx.",
-                text_only=True,
-            ),
-            encoding="utf-8",
+        rb.release(
+            version="0.9.0",
+            id6="ssssss",
+            when="2025-12-01",
+            set="ssssss",
+            order=1,
+            slug="0-9-0",
+            status="shipped",
+            body="# Release: 0.9.0\n\n## Summary\n\nx.",
         )
-        backlog = tmp / ".aw" / "records" / "backlog" / "open"
-        backlog.mkdir(parents=True)
         for order, id6, gate in (
-            ("01", "aaaaaa", "next"),
-            ("02", "bbbbbb", "ssssss"),
-            ("03", "cccccc", "pppppp"),
+            (1, "aaaaaa", "next"),
+            (2, "bbbbbb", "ssssss"),
+            (3, "cccccc", "pppppp"),
         ):
-            (backlog / f"20260101-b-{order}-{id6}-gate.backlog.md").write_text(
-                RecordBuilder().backlog(
-                    id6=id6,
-                    status="open",
-                    set="b",
-                    priority="high",
-                    work_kind="chore",
-                    blocks_release=gate,
-                    summary="fixture",
-                    history=["- 2026-01-01 created (aw backlog): fixture"],
-                    text_only=True,
-                ),
-                encoding="utf-8",
+            rb.backlog(
+                id6=id6,
+                when="2026-01-01",
+                status="open",
+                set="b",
+                order=order,
+                slug="gate",
+                priority="high",
+                work_kind="chore",
+                blocks_release=gate,
+                summary="fixture",
+                history=["- 2026-01-01 created (aw backlog): fixture"],
             )
         return tmp
 
@@ -2906,14 +2868,6 @@ class BlockingNextResolvesAgainstThePlannedReleaseTests(unittest.TestCase):
 
 
 class DispositionMismatchFiresUnderTheModernLayoutTests(unittest.TestCase):
-    _TERMINAL_MISMATCH = RecordBuilder().plan(
-        title="mismatch",
-        status="superseded",
-        history=["- 2026-01-01 draft (t): created."],
-        raw_fields={"Id": "{id6}"},
-        text_only=True,
-    )
-
     def _rules_for(self, root: Path):
         items, drift = att.scan(root)
         return [(d.location, d.rule) for d in drift]
@@ -2921,13 +2875,18 @@ class DispositionMismatchFiresUnderTheModernLayoutTests(unittest.TestCase):
     def test_disposition_mismatch_fires_under_modern_layout(self):
         with tempfile.TemporaryDirectory() as td:
             root = Path(td)
-            _mk_plan(
-                root / ".aw" / "records" / "plans" / "executed",
-                setid="d",
-                order="01",
+            _chain.write_metadata_schema(root, 2)
+            rb = RecordBuilder(root)
+            rb.plan(
+                title="mismatch",
+                when="2026-01-01",
+                set="d",
+                order=1,
                 id6="aaaaaa",
                 slug="mismatch",
-                body=self._TERMINAL_MISMATCH.format(id6="aaaaaa"),
+                status="superseded",
+                disposition="executed",
+                history=["- 2026-01-01 draft (t): created."],
             )
             found = self._rules_for(root)
             self.assertIn(
@@ -2939,13 +2898,21 @@ class DispositionMismatchFiresUnderTheModernLayoutTests(unittest.TestCase):
             )
 
             # Archive sharded plan
-            _mk_plan(
-                root / ".aw" / "records" / "plans" / "executed" / "202609",
-                setid="d",
-                order="02",
-                id6="bbbbbb",
-                slug="shard",
-                body=self._TERMINAL_MISMATCH.format(id6="bbbbbb"),
+            ctx = _meta.legacy_context(root)
+            _meta.create(
+                "bbbbbb",
+                "ipd",
+                {
+                    "title": "mismatch",
+                    "plan_role": "child",
+                    "status": "superseded",
+                    "set": "d",
+                    "order": 2,
+                },
+                "# IPD: mismatch\n",
+                destination="plans/executed/202609/20260101-d-02-bbbbbb-shard.ipd.md",
+                project_context=ctx,
+                dry_run=False,
             )
             found_shard = self._rules_for(root)
             self.assertIn(
@@ -2957,22 +2924,27 @@ class DispositionMismatchFiresUnderTheModernLayoutTests(unittest.TestCase):
             )
 
             # Matching status and non-terminal status emit nothing
-            plans = root / ".aw" / "records" / "plans"
-            _mk_plan(
-                plans / "superseded",
-                setid="d",
-                order="03",
+            rb.plan(
+                title="ok",
+                when="2026-01-01",
+                set="d",
+                order=3,
                 id6="cccccc",
                 slug="ok",
-                body=self._TERMINAL_MISMATCH.format(id6="cccccc"),
+                status="superseded",
+                disposition="superseded",
+                history=["- 2026-01-01 draft (t): created."],
             )
-            _mk_plan(
-                plans / "executed",
-                setid="d",
-                order="04",
+            rb.plan(
+                title="draft",
+                when="2026-01-01",
+                set="d",
+                order=4,
                 id6="dddddd",
                 slug="draft-in-executed",
-                body="# IPD: draft\n\n- Status: draft\n- Id: dddddd\n\n## Workflow history\n- 2026-01-01 draft (t): created.\n",
+                status="draft",
+                disposition="executed",
+                history=["- 2026-01-01 draft (t): created."],
             )
             mismatches = [
                 loc
@@ -3086,43 +3058,21 @@ class BlocksReleaseDashSortsAsAbsentTests(unittest.TestCase):
 
 class UnbulletedFrontmatterDetailTests(unittest.TestCase):
     def test_unbulleted_frontmatter_detail(self):
-        text = RecordBuilder().research(
-            id6="aaaaaa",
-            status="todo",
-            summary="The real summary.",
-            body="\n# Research: a title\n",
-            text_only=True,
-        )
+        # Legacy frontmatter and bullet parsing is the subject of _extract_detail.
+        text = "---\nid: aaaaaa\nstatus: todo\nsummary: The real summary.\n---\n\n# Research: a title\n"
         self.assertEqual(att._extract_detail(text), ("summary", "The real summary."))
 
-        text_noh1 = RecordBuilder().research(
-            id6="aaaaaa",
-            status="todo",
-            summary="Only the summary exists.",
-            body="\nbody text\n",
-            text_only=True,
-        )
+        text_noh1 = "---\nid: aaaaaa\nstatus: todo\nsummary: Only the summary exists.\n---\n\nbody text\n"
         self.assertEqual(
             att._extract_detail(text_noh1), ("summary", "Only the summary exists.")
         )
 
-        text_body = RecordBuilder().research(
-            id6="aaaaaa",
-            status="todo",
-            body="\n# Real Title\n\n```yaml\nsummary: THIS IS QUOTED PROSE\n```\n",
-            text_only=True,
-        )
+        text_body = "---\nid: aaaaaa\nstatus: todo\n---\n\n# Real Title\n\n```yaml\nsummary: THIS IS QUOTED PROSE\n```\n"
         kind, val = att._extract_detail(text_body)
         self.assertEqual((kind, val), ("title", "Real Title"))
         self.assertNotIn("QUOTED PROSE", val or "")
 
-        plan = RecordBuilder().plan(
-            title="p",
-            status="to-review",
-            id6="aaaaaa",
-            raw_fields={"Scope": "the declared scope"},
-            text_only=True,
-        )
+        plan = "# IPD: p\n\n- Status: to-review\n- Id: aaaaaa\n- Scope: the declared scope\n"
         self.assertEqual(att._extract_detail(plan), ("scope", "the declared scope"))
         both = "---\nid: aaaaaa\nsummary: the frontmatter one\n---\n\n# T\n\n- Summary: the bulleted one\n"
         self.assertEqual(att._extract_detail(both), ("summary", "the bulleted one"))
@@ -3282,57 +3232,51 @@ class NoProjectAgentEnvelopeTests(unittest.TestCase):
 
 
 def _attsel_repo(tmp: Path) -> Path:
-    specs = tmp / ".aw" / "records" / "specs"
-    research = tmp / ".aw" / "records" / "research"
-    plans = tmp / ".aw" / "records" / "plans" / "pending"
-    backlog = tmp / ".aw" / "records" / "backlog" / "parked"
-    for d in (specs, research, plans, backlog):
-        d.mkdir(parents=True, exist_ok=True)
-    (specs / "20260808-s-01-spc001-s.spec.md").write_text(
-        RecordBuilder().spec(
-            title="s",
-            when="2026-08-08",
-            status="approved",
-            id6="spc001",
-            author="t",
-            history=["- 2026-08-08 draft (t): created."],
-            body="## Body\n\nx",
-            text_only=True,
-        ),
-        encoding="utf-8",
+    _chain.write_metadata_schema(tmp, 2)
+    rb = RecordBuilder(tmp)
+    rb.spec(
+        title="s",
+        when="2026-08-08",
+        set="s",
+        order=1,
+        slug="s",
+        status="approved",
+        id6="spc001",
+        author="t",
+        history=["- 2026-08-08 draft (t): created."],
+        body="## Body\n\nx",
     )
-    (plans / "20260808-x-01-abc123-p.ipd.md").write_text(
-        RecordBuilder().plan(
-            title="p",
-            status="draft",
-            id6="abc123",
-            history=["- 2026-08-08 draft (t): created."],
-            text_only=True,
-        ),
-        encoding="utf-8",
+    rb.plan(
+        title="p",
+        when="2026-08-08",
+        set="x",
+        order=1,
+        slug="p",
+        status="draft",
+        id6="abc123",
+        history=["- 2026-08-08 draft (t): created."],
     )
-    (research / "20260808-r-00-def456-r.survey.md").write_text(
-        RecordBuilder().research(
-            id6="def456",
-            status="active",
-            research_kind="survey",
-            body="\n# r\n\n## Workflow history\n- 2026-08-08 draft (t): x.\n",
-            text_only=True,
-        ),
-        encoding="utf-8",
+    rb.research(
+        id6="def456",
+        when="2026-08-08",
+        set="rset",
+        order=0,
+        slug="r",
+        status="active",
+        research_kind="survey",
+        body="\n# r\n\n## Workflow history\n- 2026-08-08 draft (t): x.\n",
     )
-    (backlog / "20260808-b-01-prk001-b.backlog.md").write_text(
-        RecordBuilder().backlog(
-            id6="prk001",
-            status="parked",
-            set="b",
-            priority="medium",
-            work_kind="chore",
-            summary="a parked maybe",
-            history=["- 2026-08-08 parked (t): created."],
-            text_only=True,
-        ),
-        encoding="utf-8",
+    rb.backlog(
+        id6="prk001",
+        when="2026-08-08",
+        status="parked",
+        set="b",
+        order=1,
+        slug="b",
+        priority="medium",
+        work_kind="chore",
+        summary="a parked maybe",
+        history=["- 2026-08-08 parked (t): created."],
     )
     return tmp
 
@@ -3658,17 +3602,17 @@ class AttentionMatchingArtifactsCountTests(unittest.TestCase):
         return rc, buf.getvalue()
 
     def _add_done_spec(self, root):
-        (root / ".agents" / "docs" / "specs" / "done.md").write_text(
-            RecordBuilder().spec(
-                title="done",
-                when="2026-08-08",
-                status="implemented",
-                author="t",
-                history=["- 2026-08-08 draft (t): created."],
-                body="## Body\n\nx",
-                text_only=True,
-            ),
-            encoding="utf-8",
+        RecordBuilder(root).spec(
+            id6="don002",
+            title="done",
+            when="2026-08-08",
+            set="don002",
+            order=1,
+            slug="done",
+            status="implemented",
+            author="t",
+            history=["- 2026-08-08 draft (t): created."],
+            body="## Body\n\nx",
         )
 
     def test_count_all_visible(self):
@@ -3713,15 +3657,11 @@ class PlansIdWindowTests(unittest.TestCase):
     """
 
     def _text_with_id_at(self, offset: int, id6: str) -> str:
-        builder = RecordBuilder()
-        base = builder.plan(
-            title="p", id6=id6, raw_fields={"Concern": ""}, text_only=True
-        )
-        id_line_start = base.rfind("\n", 0, base.index(id6)) + 1
-        pad = "x" * (offset - id_line_start)
-        text = builder.plan(
-            title="p", id6=id6, raw_fields={"Concern": pad}, text_only=True
-        )
+        # Legacy bullet parsing is the subject of _plans_id window tests.
+        prefix = "# IPD: p\n\n- Concern: "
+        suffix = f"\n- Id: {id6}\n"
+        pad = "x" * (offset - len(prefix) - 1)
+        text = f"{prefix}{pad}{suffix}"
         self.assertEqual(text.index(f"- Id: {id6}"), offset)
         return text
 
@@ -3969,6 +3909,7 @@ class InboxFooterNudgeTests(unittest.TestCase):
 
     def test_rendering_the_board_creates_nothing(self):
         (self._inbox() / "drop.md").write_text("x", encoding="utf-8")
+        att.scan(self.root)
         before = {p: p.read_bytes() for p in self.root.rglob("*") if p.is_file()}
         self._human()
         after = {p: p.read_bytes() for p in self.root.rglob("*") if p.is_file()}
@@ -4400,153 +4341,87 @@ class SelectorDirectIdentityVisibilityTests(unittest.TestCase):
     """Option 4 visibility: sets hide done/parked without --all; directly named IDs/paths always show."""
 
     def _build_fixture_repo(self, root: Path) -> dict[str, Path]:
-        (root / ".aw" / "records" / "plans" / "pending").mkdir(parents=True)
-        (root / ".aw" / "records" / "plans" / "executed").mkdir(parents=True)
-        (root / ".aw" / "records" / "plans" / "superseded").mkdir(parents=True)
-        (root / ".aw" / "records" / "specs" / "implemented").mkdir(parents=True)
-
-        rb = RecordBuilder()
-        p_open = (
-            root
-            / ".aw"
-            / "records"
-            / "plans"
-            / "pending"
-            / "20261120-demo-01-aaa111-open-work.ipd.md"
+        _chain.write_metadata_schema(root, 2)
+        rb = RecordBuilder(root)
+        p_open = rb.plan(
+            title="Open work",
+            id6="aaa111",
+            status="approved",
+            set_name="demo",
+            order=1,
+            slug="open-work",
+            when="2026-11-20",
         )
-        p_open.write_text(
-            rb.plan(
-                title="Open work",
-                id6="aaa111",
-                status="approved",
-                set_name="demo",
-                order=1,
-                when="2026-11-20",
-                text_only=True,
-            ),
-            encoding="utf-8",
+        p_exec = rb.plan(
+            title="Done work",
+            id6="bbb222",
+            status="executed",
+            disposition="executed",
+            set_name="demo",
+            order=2,
+            slug="done-work",
+            when="2026-11-20",
         )
-        p_exec = (
-            root
-            / ".aw"
-            / "records"
-            / "plans"
-            / "executed"
-            / "20261120-demo-02-bbb222-done-work.ipd.md"
-        )
-        p_exec.write_text(
-            rb.plan(
-                title="Done work",
-                id6="bbb222",
-                status="executed",
-                set_name="demo",
-                order=2,
-                when="2026-11-20",
-                text_only=True,
-            ),
-            encoding="utf-8",
-        )
-        p_sup = (
-            root
-            / ".aw"
-            / "records"
-            / "plans"
-            / "superseded"
-            / "20261120-demo-03-ccc333-parked-work.ipd.md"
-        )
-        p_sup.write_text(
-            rb.plan(
-                title="Parked work",
-                id6="ccc333",
-                status="superseded",
-                set_name="demo",
-                order=3,
-                when="2026-11-20",
-                text_only=True,
-            ),
-            encoding="utf-8",
+        p_sup = rb.plan(
+            title="Parked work",
+            id6="ccc333",
+            status="superseded",
+            disposition="superseded",
+            set_name="demo",
+            order=3,
+            slug="parked-work",
+            when="2026-11-20",
         )
         # 6-char setid that collides with a done spec's own id6 ("spc999")
-        s_done = (
-            root
-            / ".aw"
-            / "records"
-            / "specs"
-            / "implemented"
-            / "20261120-spc999-01-spc999-legacy-spec.spec.md"
+        s_done = rb.spec(
+            title="Legacy spec",
+            id6="spc999",
+            set="spc999",
+            order=1,
+            slug="legacy-spec",
+            status="implemented",
+            when="2026-11-20",
+            history=["- 2026-11-20 implemented (t): done."],
+            body="## Body\n\nok",
         )
-        s_done.write_text(
-            rb.spec(
-                title="Legacy spec",
-                id6="spc999",
-                status="implemented",
-                when="2026-11-20",
-                history=["- 2026-11-20 implemented (t): done."],
-                body="## Body\n\nok",
-                text_only=True,
-            ),
-            encoding="utf-8",
+        p_child_exec = rb.plan(
+            title="Spec child done",
+            id6="ddd444",
+            status="executed",
+            disposition="executed",
+            set_name="spc999",
+            order=1,
+            slug="spec-child-done",
+            when="2026-11-20",
         )
-        p_child_exec = (
-            root
-            / ".aw"
-            / "records"
-            / "plans"
-            / "executed"
-            / "20261120-spc999-01-ddd444-spec-child-done.ipd.md"
-        )
-        p_child_exec.write_text(
-            rb.plan(
-                title="Spec child done",
-                id6="ddd444",
-                status="executed",
-                set_name="spc999",
-                order=1,
-                when="2026-11-20",
-                text_only=True,
-            ),
-            encoding="utf-8",
-        )
-        p_child_open = (
-            root
-            / ".aw"
-            / "records"
-            / "plans"
-            / "pending"
-            / "20261120-spc999-02-eee555-spec-child-open.ipd.md"
-        )
-        p_child_open.write_text(
-            rb.plan(
-                title="Spec child open",
-                id6="eee555",
-                status="approved",
-                set_name="spc999",
-                order=2,
-                when="2026-11-20",
-                text_only=True,
-            ),
-            encoding="utf-8",
+        p_child_open = rb.plan(
+            title="Spec child open",
+            id6="eee555",
+            status="approved",
+            set_name="spc999",
+            order=2,
+            slug="spec-child-open",
+            when="2026-11-20",
         )
         # Completed-only 6-char setid ("attcor") with zero open items
-        p_attcor_done = (
-            root
-            / ".aw"
-            / "records"
-            / "plans"
-            / "executed"
-            / "20261120-attcor-01-fff666-finished-set.ipd.md"
+        p_attcor_done = rb.plan(
+            title="Finished set item",
+            id6="fff666",
+            status="executed",
+            disposition="executed",
+            set_name="attcor",
+            order=1,
+            slug="finished-set",
+            when="2026-11-20",
         )
-        p_attcor_done.write_text(
-            rb.plan(
-                title="Finished set item",
-                id6="fff666",
-                status="executed",
-                set_name="attcor",
-                order=1,
-                when="2026-11-20",
-                text_only=True,
-            ),
-            encoding="utf-8",
+        assert (
+            isinstance(p_open, Path)
+            and isinstance(p_exec, Path)
+            and isinstance(p_sup, Path)
+            and isinstance(s_done, Path)
+            and isinstance(p_child_exec, Path)
+            and isinstance(p_child_open, Path)
+            and isinstance(p_attcor_done, Path)
         )
         return {
             "open": p_open,

@@ -1,20 +1,17 @@
+---
+id: ykdobx
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/ykdobx.jsonl; use `aw show ykdobx`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: prose-quality corrections from the re-review of the dual-checklist + untrack-artifacts Sets
 
-- Date: 2026-07-27
-- Concern: instruction effectiveness across diverse agents - a holistic re-review of the shipped prose from the two recent Sets (dual-checklist D114-D116; untrack-workflow-artifacts D117-D120) found the conventions landed well but with a few gaps that could trip a weaker model (Gemini Flash tier): a missed workflow-artifacts flip, an ambiguous commit phrase, an under-guarded destructive command, and an always-loaded pointer that names only one of the two mandatory checklists
-- Scope: fix the concrete prose gaps in `release-review/README.md`, `release-review/01-current-state.md`, `tools/README.md`, the always-loaded `agents_pointer_prose` (regenerate AGENTS.md), `assess/assess.md`, `plan-review-long` (definition parity), and `00-run-protocol.md` (cosmetic). Prose + one engine template string + AGENTS.md regeneration; DECISIONS/CHANGELOG.
-- Status: executed
-- Approval: 2026-07-27 human maintainer ("Approved, go.")
-- Author: opencode (its_direct/pt3-claude-opus-4.8-1m-us)
-- Id: ykdobx
-- Set: two-sets (two sets prose quality fixes)
-- Order: 0
+## Concern
 
-## Workflow history
+instruction effectiveness across diverse agents - a holistic re-review of the shipped prose from the two recent Sets (dual-checklist D114-D116; untrack-workflow-artifacts D117-D120) found the conventions landed well but with a few gaps that could trip a weaker model (Gemini Flash tier): a missed workflow-artifacts flip, an ambiguous commit phrase, an under-guarded destructive command, and an always-loaded pointer that names only one of the two mandatory checklists
 
-- 2026-07-27 created (opencode its_direct/pt3-claude-opus-4.8-1m-us): authored from a maintainer-requested re-review of all *.md files touched by the two Sets, judged by "will diverse agents (Gemini 3.5/3.6 Flash, Opus 4.6-4.8, GPT 5.5-5.6) follow them faithfully with appropriate discretion?" The re-review (a full read of the core artifacts + a thorough sub-agent audit of all 15 files, top findings verified against the files) found both conventions landed cleanly (no em/en dashes; local-only default consistent; discretion well-calibrated) but surfaced the fixes below. This corrects them in place; it does not re-open the executed Set plans.
-- 2026-07-27 /plan-review (opencode its_direct/pt3-claude-opus-4.8-1m-us): APPROVE WITH REVISIONS APPLIED; PR-001..PR-004. Verified all five findings (F1-F5) exact against the repo. Applied PR-002 in place: F3's empty-diff check now names the literal `aw install .` command (idempotent; no separate `update`) and the `AGENT-PLANS` byte-identical guard, in the Required-validation section and both matching Task-2 checklists. No BLOCKER/HIGH; both checklists present and 1:1; execution contract complete. Readiness: GO - PENDING HUMAN APPROVAL.
-- 2026-07-27 executed (opencode its_direct/pt3-claude-opus-4.8-1m-us): all five findings applied and both checklists verified with evidence; DECISIONS D121; suite 445 passed / 1 skipped; leak-clean; committed path-scoped as `8067c42` (10 files, this plan only). NOTE: `aw install --yes` regenerated pre-existing unrelated install drift and auto-committed it (`c7e3c36`); that commit was soft-reset and the drift left uncommitted for a separate decision (reported to the maintainer).
+## Scope
+
+fix the concrete prose gaps in `release-review/README.md`, `release-review/01-current-state.md`, `tools/README.md`, the always-loaded `agents_pointer_prose` (regenerate AGENTS.md), `assess/assess.md`, `plan-review-long` (definition parity), and `00-run-protocol.md` (cosmetic). Prose + one engine template string + AGENTS.md regeneration; DECISIONS/CHANGELOG.
 
 ## Goal
 

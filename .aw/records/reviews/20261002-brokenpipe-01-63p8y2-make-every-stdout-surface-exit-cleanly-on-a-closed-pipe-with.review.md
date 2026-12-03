@@ -1,11 +1,9 @@
+---
+subject: 63p8y2
+subject_type: ipd
+---
+<!-- aw-managed: review metadata lives in .aw/records/meta/63p8y2.jsonl; use aw show 63p8y2; agents read .aw/AGENT_QUICKSTART.md -->
 # Review findings: plan 63p8y2
-
-- Subject-Id: 63p8y2
-- Subject-Type: ipd
-- Reviewed-At: 2026-10-02
-- Reviewer: opencode/its_direct/pt3-claude-opus-5.5-1m-us
-- Verdict: APPROVE WITH REVISIONS APPLIED
-- Findings: PR-001 (HIGH, fixed), PR-002 (HIGH, fixed), PR-003 (MEDIUM, fixed), PR-004 (MEDIUM, fixed), PR-005 (LOW, fixed)
 
 ## Round 1
 

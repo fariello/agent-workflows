@@ -57,6 +57,10 @@ OQ02_EXCLUDED_DIRNAMES: frozenset[str] = m0001_discover.EXCLUDED_DIRNAMES
 
 OQ02_EXCLUDED_FILENAMES: frozenset[str] = frozenset({"README.md", "STATUS.md"})
 
+# The generated manifests a legacy repository can still hold when this step runs; step 5 deletes
+# them. Owned here because the live scan code no longer knows these names (plan `g45vyv`).
+_GENERATED_MANIFEST_NAMES: frozenset[str] = frozenset({"INDEX.md", "STATUS.md"})
+
 _PROMPT_COMMENT_RE = re.compile(
     r"\A<!--\s*(?:aw-prompt|aw-managed-prompt):\s*(.*?)\s*-->", re.DOTALL
 )
@@ -1138,6 +1142,9 @@ def plan_citation_rewrites(
     edits, warnings = artifact_refs.plan_reference_rewrites_with_warnings(
         scratch_path, name_map, scan_roots=M0001_SCAN_ROOTS
     )
+    # The live planner no longer skips the generated manifests (plan `g45vyv`), but this step runs
+    # before step 5 deletes them, so they are dropped here and never rewritten.
+    edits = [e for e in edits if e.file.name not in _GENERATED_MANIFEST_NAMES]
     if warnings:
         raise RenameRefusalError(
             "Refused: citation planner returned ambiguity warning(s):\n"
@@ -1187,7 +1194,7 @@ def plan_citation_rewrites(
         suffixes=artifact_core._REFERENCE_TEXT_SUFFIXES,
     )
     for fpath in scan_files:
-        if fpath.name in artifact_refs._GENERATED_MANIFEST_NAMES:
+        if fpath.name in _GENERATED_MANIFEST_NAMES:
             continue
         f_res = fpath.resolve()
         if f_res == sidecar_resolved:

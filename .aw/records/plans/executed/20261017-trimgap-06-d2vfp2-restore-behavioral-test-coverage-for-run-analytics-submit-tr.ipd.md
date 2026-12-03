@@ -1,29 +1,17 @@
+---
+id: d2vfp2
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/d2vfp2.jsonl; use `aw show d2vfp2`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Restore behavioral test coverage for run_analytics_submit (transport, consent, validation)
 
-- Date: 2026-10-17
-- Kind: child
-- Concern: Backlog item `gjmiuw` (Set `trimgap`, group 6 of the `z2xs98` filing plan) records that 14 production keys in `agent_workflows/run_analytics_submit.py` (311 exclusive lines) are `unreached` by the routine non-slow test selection at baseline HEAD `86f0d88d`, final verdict `unguarded-unreached` in `b1mx2w` `## Rollup mutation results`. This module is the ONLY code path that can transmit analytics off the machine, and its guarantees are privacy guarantees: refuse `file:`/`data:`/`ftp:` targets and redirects to them, never retry, never record the auth token, refuse a raw-tier bundle, and refuse without an explicit attestation even under `--yes`. Its behavioral test file `tests/test_run_analytics_submit.py` was deleted by the suite trim `19313eed` ("test: trim test suite from 9,136 to under 2,000 tests"). The only surviving test touching the module is `tests/test_core_module_coverage.py::test_run_analytics_submit_helpers`, which calls `_redact_url` and `_sha256` once each. So a mutation that, for example, made `url_policy_refusal` return `None` for every url, made `RefusingRedirectHandler.redirect_request` follow a redirect to `file:///etc/passwd`, or made `attestation_refusal` accept `yes=True` with no attestation would pass the routine suite.
-- Scope: Restore the module-level sections (the deleted file's E-06 transport, E-07 validation/receipt/unavailable, and E-08 consent sections) of `tests/test_run_analytics_submit.py` from `19313eed^`, add `pytestmark = pytest.mark.core` so the bare core-tier gate selects it, drop the three restored tests that are code-pinning or that test another module (Finding F-03), and add residual edge-case tests for the 11 module lines the restored tests leave unexecuted (Finding F-04). The 14 keys: `open_url`, `_redact_url`, `_refusal_result`, `url_policy_refusal`, `attestation_refusal`, `Attestation.to_dict`, `RefusingRedirectHandler.redirect_request`, `build_restricted_opener`, `_sha256`, `SubmitRefusal.__init__`, `RefusingRedirectHandler.__init__`, `submit_bundle`, `validate_bundle`, `build_receipt`. EXCLUDES any change to `agent_workflows/run_analytics_submit.py` or any other production file; EXCLUDES the deleted file's `cli.main` section (`runs export` / `runs submit` leaves, which exercise `agent_workflows/run_analytics_cli.py` and `agent_workflows/run_analytics_export.py`); EXCLUDES `tests/test_run_analytics_privacy_boundary.py` and `tests/test_run_analytics_wizard.py` (see Deferred).
-- Scope-Paths: tests/test_run_analytics_submit.py
-- Item-Dependencies: none
-- Status: executed
-- Readiness: go-pending-approval
-- Work-Kind: chore
-- Priority: low
-- From-Backlog: gjmiuw
-- Set: trimgap
-- Order: 6
-- Highest E allocated: 03
-- Author: opencode
-- Id: d2vfp2
+## Concern
 
-## Workflow history
-- 2026-10-18 executed (aw agy run model=Gemini-3.8-Flash-High): aw agy run self-finalize: d2vfp2 verified (set trimgap, attempt 1).
-- 2026-10-17 approved (aw set): status set to approved
-- 2026-10-17 reviewed (aw set): /plan-review (opencode/its_direct/pt3-claude-opus-5.5-1m-us): APPROVE WITH REVISIONS APPLIED; PR-001, PR-002, PR-003, PR-004
+Backlog item `gjmiuw` (Set `trimgap`, group 6 of the `z2xs98` filing plan) records that 14 production keys in `agent_workflows/run_analytics_submit.py` (311 exclusive lines) are `unreached` by the routine non-slow test selection at baseline HEAD `86f0d88d`, final verdict `unguarded-unreached` in `b1mx2w` `## Rollup mutation results`. This module is the ONLY code path that can transmit analytics off the machine, and its guarantees are privacy guarantees: refuse `file:`/`data:`/`ftp:` targets and redirects to them, never retry, never record the auth token, refuse a raw-tier bundle, and refuse without an explicit attestation even under `--yes`. Its behavioral test file `tests/test_run_analytics_submit.py` was deleted by the suite trim `19313eed` ("test: trim test suite from 9,136 to under 2,000 tests"). The only surviving test touching the module is `tests/test_core_module_coverage.py::test_run_analytics_submit_helpers`, which calls `_redact_url` and `_sha256` once each. So a mutation that, for example, made `url_policy_refusal` return `None` for every url, made `RefusingRedirectHandler.redirect_request` follow a redirect to `file:///etc/passwd`, or made `attestation_refusal` accept `yes=True` with no attestation would pass the routine suite.
 
-- 2026-10-17 to-review (opencode): authored from backlog `gjmiuw`. Replayed the deleted test file against HEAD `dc434adcb` (55 passed, 2 failed on a missing helper import) and the trimmed module-level subset (37 passed, 94 percent line coverage, 11 missed lines), and measured each residual branch value by direct call before writing any step.
-- 2026-10-17 draft (opencode): created.
+## Scope
+
+Restore the module-level sections (the deleted file's E-06 transport, E-07 validation/receipt/unavailable, and E-08 consent sections) of `tests/test_run_analytics_submit.py` from `19313eed^`, add `pytestmark = pytest.mark.core` so the bare core-tier gate selects it, drop the three restored tests that are code-pinning or that test another module (Finding F-03), and add residual edge-case tests for the 11 module lines the restored tests leave unexecuted (Finding F-04). The 14 keys: `open_url`, `_redact_url`, `_refusal_result`, `url_policy_refusal`, `attestation_refusal`, `Attestation.to_dict`, `RefusingRedirectHandler.redirect_request`, `build_restricted_opener`, `_sha256`, `SubmitRefusal.__init__`, `RefusingRedirectHandler.__init__`, `submit_bundle`, `validate_bundle`, `build_receipt`. EXCLUDES any change to `agent_workflows/run_analytics_submit.py` or any other production file; EXCLUDES the deleted file's `cli.main` section (`runs export` / `runs submit` leaves, which exercise `agent_workflows/run_analytics_cli.py` and `agent_workflows/run_analytics_export.py`); EXCLUDES `tests/test_run_analytics_privacy_boundary.py` and `tests/test_run_analytics_wizard.py` (see Deferred).
 
 ## Goal
 

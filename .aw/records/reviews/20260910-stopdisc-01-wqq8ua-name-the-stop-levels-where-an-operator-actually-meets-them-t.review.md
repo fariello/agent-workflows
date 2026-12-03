@@ -1,11 +1,13 @@
+---
+subject: wqq8ua
+subject_type: ipd
+---
+<!-- aw-managed: review metadata lives in .aw/records/meta/wqq8ua.jsonl; use aw show wqq8ua; agents read .aw/AGENT_QUICKSTART.md -->
 # Review: name the stop levels where an operator actually meets them, child wqq8ua (Set stopdisc)
 
-- Subject-Id: wqq8ua
-- Subject-Type: ipd
-- Reviewed-At: 2026-09-10
-- Reviewer: opencode its_direct/pt3-claude-opus-5-1m-us
-- Verdict: APPROVE WITH REVISIONS APPLIED
-- Readiness: go-pending-approval
+## Readiness
+
+go-pending-approval
 
 ## Round 1
 

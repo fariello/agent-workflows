@@ -18,36 +18,31 @@ from tests.record_builder import RecordBuilder
 @pytest.fixture
 def fixture_dep_tree(tmp_path: Path):
     """Build an isolated fixture tree with a real plan and a quoting research doc."""
-    records_dir = tmp_path / ".aw" / "records"
-    plans_dir = records_dir / "plans"
-    research_dir = records_dir / "research"
-    plans_dir.mkdir(parents=True)
-    research_dir.mkdir(parents=True)
-
-    plan_file = plans_dir / "20260901-test-01-ddd444-plan.ipd.md"
-    plan_file.write_text(
-        RecordBuilder().plan(
-            id6="ddd444",
-            status="approved",
-            set="fxset",
-            title="Plan Title",
-            body="Plan body.",
-            text_only=True,
-        ),
-        encoding="utf-8",
+    (tmp_path / ".aw" / "config").mkdir(parents=True, exist_ok=True)
+    (tmp_path / ".aw" / "config" / "project.json").write_text(
+        '{"metadata_schema": 2}\n', encoding="utf-8"
     )
-
-    research_file = research_dir / "20260901-test-01-eee555-report.research-report.md"
-    research_file.write_text(
-        RecordBuilder().research(
-            id6="eee555",
-            status="active",
-            set="fxset",
-            body="\n# Research Report\n\nThis document quotes another plan's metadata block:\n- Id: ddd444\n- Status: approved\n- Set: fxset\n",
-            text_only=True,
-        ),
-        encoding="utf-8",
+    rb = RecordBuilder(tmp_path)
+    plan_file = rb.plan(
+        id6="ddd444",
+        status="approved",
+        set="fxset",
+        when="2026-09-01",
+        slug="plan",
+        title="Plan Title",
+        body="Plan body.",
     )
+    assert isinstance(plan_file, Path)
+
+    research_file = rb.research(
+        id6="eee555",
+        status="active",
+        set="fxset",
+        when="2026-09-01",
+        slug="report",
+        body="\n# Research Report\n\nThis document quotes another plan's metadata block:\n- Id: ddd444\n- Status: approved\n- Set: fxset\n",
+    )
+    assert isinstance(research_file, Path)
 
     return tmp_path, plan_file, research_file
 
@@ -83,18 +78,15 @@ def test_bounded_accessors_ignore_body_quotations():
 
     ignore metadata-shaped lines in body text beyond the metadata region.
     """
-    body_quoted_text = RecordBuilder().plan(
-        id6="real01",
-        status="draft",
-        title="Document Header",
-        body=(
-            "## Body Section\n\n"
-            "Here is a quoted block:\n"
-            "- Id: fff666\n"
-            "- Blocks-Release: next\n"
-            "- Status: reviewed"
-        ),
-        text_only=True,
+    body_quoted_text = (
+        "# IPD: Document Header\n\n"
+        "- Id: real01\n"
+        "- Status: draft\n\n"
+        "## Body Section\n\n"
+        "Here is a quoted block:\n"
+        "- Id: fff666\n"
+        "- Blocks-Release: next\n"
+        "- Status: reviewed\n"
     )
 
     assert ce._read_item_id(body_quoted_text) == "real01"

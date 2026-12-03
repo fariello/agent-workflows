@@ -1,10 +1,9 @@
+---
+subject: 73tx2x
+subject_type: ipd
+---
+<!-- aw-managed: review metadata lives in .aw/records/meta/73tx2x.jsonl; use aw show 73tx2x; agents read .aw/AGENT_QUICKSTART.md -->
 # Review findings: ipd 73tx2x
-
-- Subject-Id: 73tx2x
-- Subject-Type: ipd
-- Reviewed-At: 2026-11-28
-- Reviewer: antigravity/gemini
-- Verdict: APPROVE WITH REVISIONS APPLIED
 
 ## Round 1
 

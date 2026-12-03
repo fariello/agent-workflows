@@ -1,18 +1,13 @@
 ---
 id: jc105r
-created: 20260813
-set: awnamespace
-order: 03
-topic: [slash-commands, namespace, installer, host-adapters]
-model: gemini31pro
-kind: research-report
 status: reference
-outcome: none-yet
-summary: gemini31pro report.
-consumed-by: []
 ---
-
+<!-- aw-managed: metadata lives in .aw/records/meta/jc105r.jsonl; use `aw show jc105r`; agents read .aw/AGENT_QUICKSTART.md -->
 # Slash Command Namespacing Across AI Coding Agents
+
+## Summary
+
+gemini31pro report.
 
 ## 1. Executive Summary & Recommended Portable Design
 Creating a true nested namespace for slash commands (e.g., typing exactly `/aw migrate`) is highly host-dependent and generally **not portable** across the current landscape of AI coding agents. While some CLI-first tools offer namespace-like features—such as Claude Code's argument dispatch [cite: 2, 3] or Gemini CLI's colon-separated subdirectory namespacing [cite: 11]—the vast majority of IDE-integrated agents use a strict 1:1 mapping where a filename or folder name dictates the literal command string [cite: 1, 4, 7, 9, 12]. None of the surveyed tools natively support a space-separated nested command namespace through directories.

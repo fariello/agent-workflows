@@ -1,14 +1,8 @@
-- Id: 0zj66l
-- Status: done
-- Blocks-Release: next
-- Set: apprvguard
-- Priority: high
-- Work-Kind: bug
-- Summary: aw set approved must refuse a plan whose newest review verdict is negative or that has unanswered blocking open questions, with an explicit override arg for the OQ case only
-
-## Workflow history
-- 2026-09-04 set (aw backlog): closed by aw oc run: IPD d7bnhc executed (every IPD carrier is executed and this run executed .aw/records/plans/executed/20260831-apprvguard-01-d7bnhc-aw-set-approved-must-refuse-a-plan-whose-newest-review-verdi.ipd.md); evidence .aw/records/plans/executed/20260831-apprvguard-01-d7bnhc-aw-set-approved-must-refuse-a-plan-whose-newest-review-verdi.ipd.md
-
+---
+id: 0zj66l
+status: done
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/0zj66l.jsonl; use `aw show 0zj66l`; agents read .aw/AGENT_QUICKSTART.md -->
 OBSERVED 2026-08-30, and it caused real damage rather than being theoretical.
 
 WHAT HAPPENED. The maintainer gave a standing instruction, "I APPROVE all the reviewed IPDs", before
@@ -79,3 +73,7 @@ one session, which argues for one coherent review of the gate model rather than 
 
 DISCOVERED by a peer agent auditing plan states (comms fyi `20260831-0126-01`), which reported
 `bmh754`; the orchestrator verified independently and found all five.
+
+## Summary
+
+aw set approved must refuse a plan whose newest review verdict is negative or that has unanswered blocking open questions, with an explicit override arg for the OQ case only

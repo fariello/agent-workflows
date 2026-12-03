@@ -1,10 +1,9 @@
+---
+subject: dky26u
+subject_type: ipd
+---
+<!-- aw-managed: review metadata lives in .aw/records/meta/dky26u.jsonl; use aw show dky26u; agents read .aw/AGENT_QUICKSTART.md -->
 # Review findings: plan dky26u
-
-- Subject-Id: dky26u
-- Subject-Type: ipd
-- Reviewed-At: 2026-11-13
-- Reviewer: opencode its_direct/pt3-claude-opus-5.5-1m-us
-- Verdict: APPROVE WITH REVISIONS APPLIED
 
 ## Round 1
 

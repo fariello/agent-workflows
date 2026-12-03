@@ -1,34 +1,17 @@
+---
+id: 0a7v0x
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/0a7v0x.jsonl; use `aw show 0a7v0x`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Close the artifact-audit cache's blindness to an in-place record Id rewrite, by verifying a tier-one identity hit instead of widening the signature
 
-- Date: 2026-10-01
-- Kind: child
-- Concern: `artifact_audit.find_artifact`'s tier one answers an id6 query from `ArtifactIndex.by_declared_id`, a map built by reading every record's `- Id:` once. An IN-PLACE rewrite of that line changes no filename and no directory mtime, so `_dir_signature` (the recursive mtime-plus-entry-name fingerprint IPD `dea7dr` installed) cannot see it and the cached map keeps asserting an identity the file no longer declares. Re-measured in this lane: after rewriting a record's `- Id:` from `aaaaaa` to `cccccc` with a 50ms sleep, a cached lookup of `aaaaaa` still returns the file (want False) and `cccccc` is not found (want True). THREE WRONG ANSWERS FOLLOW, and two of them are worse than the item's framing: a STALE POSITIVE (an id6 resolving to a file that disowns it), a WRONG PATH (with two in-place rewrites and no filename change anywhere, the cached lookup returns file X while the truth is file Y), and a PHANTOM COLLISION (a maintainer who FIXES a duplicate id6 in place is still told it collides). The item names only the first.
-- Scope: Verify a tier-one identity CLAIM against the file on disk before returning it, and re-derive once when the claim does not hold, so the three wrong answers close without touching the signature. IN: `artifact_audit.find_artifact`'s tier one (the verification and the one re-derivation), the `_INDEX_CACHE` commentary's RESIDUAL LIMIT 1 paragraph naming this item as carrier, and a new `tests/test_artifact_audit_identity_staleness.py` pinning the three wrong answers plus the two cost-shape invariants. OUT: `_dir_signature` (unchanged, deliberately: see F-03, the item's own named remedy is FALSIFIED here), the MISS-ON-NEW half (F-05, which no in-lookup verification can close and which needs a different instrument), `_INDEX_CACHE_MAX`'s wholesale clear (carrier `an1a33`), `build_index`'s traversal, `audit_artifact`'s fresh status read, and `selectors`.
-- Scope-Paths: agent_workflows/artifact_audit.py, tests/test_artifact_audit_identity_staleness.py
-- Item-Dependencies: none
-- Status: executed
-- Readiness: go-pending-approval
-- Work-Kind: chore
-- Priority: low
-- From-Backlog: ieg7q6
-- Set: 8mkt5l
-- Order: 2
-- Highest E allocated: 06
-- Author: opencode its_direct/pt3-claude-opus-5-1m-us
-- Id: 0a7v0x
+## Concern
 
-## Workflow history
-- 2026-10-03 executed (aw agy run model=Gemini-3.8-Flash-High): aw agy run self-finalize: 0a7v0x verified (set 8mkt5l, attempt 1).
-- 2026-10-03 approved (aw set): status set to approved
-- 2026-10-02 reviewed (aw set): /plan-review: APPROVE WITH REVISIONS APPLIED; PR-001..PR-006 fixed; review record .aw/records/reviews/20261001-8mkt5l-02-0a7v0x-...review.md
+`artifact_audit.find_artifact`'s tier one answers an id6 query from `ArtifactIndex.by_declared_id`, a map built by reading every record's `- Id:` once. An IN-PLACE rewrite of that line changes no filename and no directory mtime, so `_dir_signature` (the recursive mtime-plus-entry-name fingerprint IPD `dea7dr` installed) cannot see it and the cached map keeps asserting an identity the file no longer declares. Re-measured in this lane: after rewriting a record's `- Id:` from `aaaaaa` to `cccccc` with a 50ms sleep, a cached lookup of `aaaaaa` still returns the file (want False) and `cccccc` is not found (want True). THREE WRONG ANSWERS FOLLOW, and two of them are worse than the item's framing: a STALE POSITIVE (an id6 resolving to a file that disowns it), a WRONG PATH (with two in-place rewrites and no filename change anywhere, the cached lookup returns file X while the truth is file Y), and a PHANTOM COLLISION (a maintainer who FIXES a duplicate id6 in place is still told it collides). The item names only the first.
 
-- 2026-10-02 /plan-review (opencode its_direct/pt3-claude-opus-5.5-1m-us): APPROVE WITH REVISIONS APPLIED; PR-001, PR-002, PR-003, PR-004, PR-005, PR-006. Re-derived at review: the RESIDUAL LIMIT 1 comment, the tier ordering in `find_artifact`, the three `_ID_LINE_RE` twins, the insert-only guards in `artifact_rename`/`ipd_authoring`, the 9 `artifact_index=` sites in `run_viewer`, the backlog falsification note, and the three carriers (`ieg7q6`, `an1a33`, `1sn4h0` each resolve via `aw find`). Fixed: the explicit-index re-derivation route (a `build_index` call returns the SAME stale object because run_viewer's index IS the cache entry and the signature is unchanged; now pop-only-if-same-object then rebuild), wholesale `clear()` narrowed to the one key, inner pass runs all three tiers, a sixth test pinning the explicit-index path, a newly found in-place-created-collision residual documented and deferred with the miss half, a stale OQ-02 cross-reference, and the finalize-ownership clause made conditional.
-- 2026-10-01 to-review (opencode its_direct/pt3-claude-opus-5-1m-us): Authored from backlog `ieg7q6`. Every number below was MEASURED in this lane at HEAD `8ca1d979c`; none is transcribed from the item. The item's core reproduction HOLDS and three of its surrounding claims MOVED, which is why this plan does not implement the remedy the item names.
-  CONFIRMED: the route reproduces exactly (cached `aaaaaa` still found True, new `cccccc` found False, with a 50ms sleep and no pinning), and the shipped signature is provably blind to it (`sig_before == sig_after` is True across the rewrite).
-  FALSIFIED, and this is the finding that changes the fix: THE ITEM'S NAMED REMEDY DOES NOT WORK. The item says candidate B (per-file mtime and size) "does close this route unpinned" and is defeated only by PINNING. It is defeated with no pinning at all, because an id6 rewrite is SIZE-PRESERVING (`len('aaaaaa') == len('cccccc')`) so the size component can never discriminate, leaving only the file mtime and the same ~1ms tick the directory mtime had: measured BLIND in 149 of 200 trials on an immediate rewrite. It costs 4.10x the shipped signature here (71.18ms against 17.34ms) for a fix that fails half the time. So adopting it, as the item instructs a future executor to do, would buy a 4x per-lookup cost and still leave the defect.
-  FOUND, and larger than the item: the stale positive is not the only wrong answer. A WRONG PATH is reachable with NO filename change anywhere (two in-place rewrites: cached returns X, truth is Y), and a PHANTOM COLLISION is reachable in the opposite direction (an in-place fix to a duplicate id6 still reports the collision). The item's own transcript also CONFLATES two mechanisms: its `stale aaaaaa still found: True` line reproduces on a NEVER-CACHED lookup too, because `find_artifact`'s tier TWO matches the FILENAME id6, so that line is not by itself evidence of staleness. F-02 disentangles it.
-  FOUND, and it bounds the whole item: the DOMINANT production path never consults this cache. `run_viewer` builds ONE index per invocation and threads it through 9 call sites as an explicit `artifact_index=`, which bypasses `_INDEX_CACHE` and `_dir_signature` entirely, so on that path staleness is bounded by the caller's index lifetime and not by the signature at all. That is why this plan places its remedy in `find_artifact` rather than in the signature (F-06).
-  CLASSIFICATION: `chore` is INHERITED from the item and re-examined rather than assumed; F-08 records why it still holds and what would move it to `bug`. The item carries no `- Blocks-Release:`, so this plan invents none.
+## Scope
+
+Verify a tier-one identity CLAIM against the file on disk before returning it, and re-derive once when the claim does not hold, so the three wrong answers close without touching the signature. IN: `artifact_audit.find_artifact`'s tier one (the verification and the one re-derivation), the `_INDEX_CACHE` commentary's RESIDUAL LIMIT 1 paragraph naming this item as carrier, and a new `tests/test_artifact_audit_identity_staleness.py` pinning the three wrong answers plus the two cost-shape invariants. OUT: `_dir_signature` (unchanged, deliberately: see F-03, the item's own named remedy is FALSIFIED here), the MISS-ON-NEW half (F-05, which no in-lookup verification can close and which needs a different instrument), `_INDEX_CACHE_MAX`'s wholesale clear (carrier `an1a33`), `build_index`'s traversal, `audit_artifact`'s fresh status read, and `selectors`.
 
 ## Goal
 

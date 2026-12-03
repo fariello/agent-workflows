@@ -1,11 +1,9 @@
+---
+subject: a1ygjp
+subject_type: ipd
+---
+<!-- aw-managed: review metadata lives in .aw/records/meta/a1ygjp.jsonl; use aw show a1ygjp; agents read .aw/AGENT_QUICKSTART.md -->
 # Review findings: plan a1ygjp
-
-- Subject-Id: a1ygjp
-- Subject-Type: ipd
-- Reviewed-At: 2026-09-30
-- Reviewer: opencode/its_direct/pt3-claude-opus-5-1m-us
-- Verdict: APPROVE WITH REVISIONS APPLIED
-- Findings: PR-401 (HIGH, fixed), PR-402 (MEDIUM, fixed), PR-403 (MEDIUM, fixed), PR-404 (MEDIUM, fixed), PR-405 (LOW, fixed), PR-406 (LOW, fixed)
 
 ## Round 1
 

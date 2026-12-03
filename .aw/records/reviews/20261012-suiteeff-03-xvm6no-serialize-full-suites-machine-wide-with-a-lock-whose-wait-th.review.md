@@ -1,10 +1,9 @@
+---
+subject: xvm6no
+subject_type: ipd
+---
+<!-- aw-managed: review metadata lives in .aw/records/meta/xvm6no.jsonl; use aw show xvm6no; agents read .aw/AGENT_QUICKSTART.md -->
 # Review findings: plan xvm6no
-
-- Subject-Id: xvm6no
-- Subject-Type: ipd
-- Reviewed-At: 2026-10-12
-- Reviewer: opencode/its_direct/pt3-claude-opus-5.5-1m-us
-- Verdict: APPROVE WITH REVISIONS APPLIED
 
 ## Round 1
 

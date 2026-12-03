@@ -1,10 +1,9 @@
+---
+subject: 0i0zsg
+subject_type: ipd
+---
+<!-- aw-managed: review metadata lives in .aw/records/meta/0i0zsg.jsonl; use aw show 0i0zsg; agents read .aw/AGENT_QUICKSTART.md -->
 # Review: 0i0zsg - Move the review sequence, tier, rereview and orchestrator readiness reads onto artifact_meta
-
-- Subject-Id: 0i0zsg
-- Subject-Type: ipd
-- Reviewed-At: 2026-11-14
-- Reviewer: antigravity/gemini
-- Verdict: APPROVE WITH REVISIONS APPLIED
 
 ## Round 1
 

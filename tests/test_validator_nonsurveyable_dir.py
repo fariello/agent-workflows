@@ -87,22 +87,40 @@ class ValidatorNonsurveyableDirTests(unittest.TestCase):
                     "preset": "private-target",
                     "records_backend": "repository",
                     "delivery_mode": "tracked",
+                    "metadata_schema": 2,
                 }
             ),
             encoding="utf-8",
         )
 
-        # Real spec
-        specs_dir = self.proj_root / ".aw" / "records" / "specs" / "approved"
-        specs_dir.mkdir(parents=True)
-        self.spec_file = specs_dir / "20260908-test01-01-test.spec.md"
-        self.spec_file.write_text(_SPEC_CONTENT, encoding="utf-8")
+        # Real spec (log-backed via RecordBuilder)
+        self.spec_file = RecordBuilder(self.proj_root).spec(
+            title="Test Spec",
+            slug="test",
+            when="2026-09-08",
+            status="approved",
+            author="tester",
+            id6="test01",
+            history=[
+                "- 2026-09-08 draft (tester): created.",
+                "- 2026-09-08 approved (tester): approved.",
+            ],
+            body="## Body\n\nSpec body text.",
+        )
 
-        # Real backlog item
-        backlog_dir = self.proj_root / ".aw" / "records" / "backlog" / "open"
-        backlog_dir.mkdir(parents=True)
-        self.backlog_file = backlog_dir / "20260908-b00001-01-test.item.md"
-        self.backlog_file.write_text(_BACKLOG_CONTENT, encoding="utf-8")
+        # Real backlog item (log-backed via RecordBuilder)
+        self.backlog_file = RecordBuilder(self.proj_root).backlog(
+            id6="b00001",
+            slug="test",
+            status="open",
+            set="testset",
+            priority="high",
+            work_kind="bug",
+            summary="Test item summary",
+            when="2026-09-08",
+            history=["- 2026-01-01 created (aw backlog): fixture"],
+            body="## Details\nDetails text.",
+        )
 
         # Deep subdirectory inside real project
         self.deep_subdir = self.proj_root / "src" / "deep"
@@ -115,6 +133,7 @@ class ValidatorNonsurveyableDirTests(unittest.TestCase):
         # Subprocess environment with isolated HOME and lane PYTHONPATH
         self.repo_root = Path(__file__).resolve().parents[1]
         self.env = dict(os.environ)
+        self.env.pop("AW_HOME", None)
         self.env["PYTHONPATH"] = str(self.repo_root)
         self.env["AW_NO_REEXEC"] = "1"
         self.env["HOME"] = str(self.fakehome)

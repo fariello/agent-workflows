@@ -1,21 +1,17 @@
+---
+id: ksim8l
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/ksim8l.jsonl; use `aw show ksim8l`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Install scaffolder + uninstall --deep + README-stub placement: layout-aware and flat
 
-- Date: 2026-08-17
-- Kind: child
-- Concern: Release-review 20260817-153418 findings S2-B02, S2-B03 + the README-stub placement handed over from Order 07 (split out of Order 04, 2026-08-17). (B02) `create_setup_artifacts` scaffolds the records tree from hardcoded legacy `.agents/*` constants (engine.py:3701 PLANS_DIR / 3709 DOCS_DIR / 3727 PROMPTS_DIR / 3752 COMMS_DIR) - a fresh install re-introduces split-brain; (README) the README-stub placement tables `_PLANS_README_TARGETS`/`_DOCS_README_TARGETS`/`_PROMPTS_README_TARGETS` (engine.py:4061/4105/4147) + `ensure_*_readmes` are legacy-hardcoded and `_DOCS_README_TARGETS` targets the Order-07-obsoleted `.agents/docs/README.md`; (B03) `aw uninstall --deep` `_DEEP_CLEANUP_ROOTS` (engine.py:3425) cleans only `.agents/*` despite cli.py:523 help promising `.aw/records/`.
-- Scope: Make the install scaffolder, its README-stub placement, and `uninstall --deep` layout-aware and FLAT, DERIVING the record roots from the canonical resolver (`record_producers.resolve_record_path`/RecordClass) so they cannot drift from the layout again. Per D136 a fresh install materializes `.aw/` only; the FINAL layout is flat `.aw/records/{plans,prompts,comms,backlog,research,specs,walkthroughs,roadmaps,prompt-library}` (Order 07, no `docs/`). OUT: migration-engine safety (Order 04, done); record verbs (Order 01); shipped docs (Order 02).
-- Status: executed
-- Set: awretrofit
-- Order: 8
-- Highest E allocated: 04
-- Author: opencode Opus 4.8 (its_direct/pt3-claude-opus-4.8-1m-us)
-- Id: ksim8l
+## Concern
 
-## Workflow history
+Release-review 20260817-153418 findings S2-B02, S2-B03 + the README-stub placement handed over from Order 07 (split out of Order 04, 2026-08-17). (B02) `create_setup_artifacts` scaffolds the records tree from hardcoded legacy `.agents/*` constants (engine.py:3701 PLANS_DIR / 3709 DOCS_DIR / 3727 PROMPTS_DIR / 3752 COMMS_DIR) - a fresh install re-introduces split-brain; (README) the README-stub placement tables `_PLANS_README_TARGETS`/`_DOCS_README_TARGETS`/`_PROMPTS_README_TARGETS` (engine.py:4061/4105/4147) + `ensure_*_readmes` are legacy-hardcoded and `_DOCS_README_TARGETS` targets the Order-07-obsoleted `.agents/docs/README.md`; (B03) `aw uninstall --deep` `_DEEP_CLEANUP_ROOTS` (engine.py:3425) cleans only `.agents/*` despite cli.py:523 help promising `.aw/records/`.
 
-- 2026-08-17 authored (opencode Opus 4.8): split out of Order 04; carries findings B02, B03, and the README-stub placement (PR-001/PR-002/PR-003 from the Order-04 dual /plan-review). Ready for /plan-review.
-- 2026-08-17 /plan-review (opencode Opus 4.8 its_direct/pt3-claude-opus-4.8-1m-us): APPROVE WITH REVISIONS APPLIED. PR-001 (MEDIUM): E-01 said "derive from RecordClass" but RecordClass OMITS backlog/roadmaps/prompt-library; hardened E-01 to enumerate the authoritative flat set explicitly. GO - PENDING HUMAN APPROVAL.
-- 2026-08-17 executed (opencode Opus 4.8 its_direct/pt3-claude-opus-4.8-1m-us): human approved. Implemented E-01/E-02/E-03/E-04 in commit 6f10f94: `_record_scaffold_dirs` layout-aware helper; `create_setup_artifacts` + the 3 README ensurers derive the FLAT `.aw/records/*` set (incl. backlog/roadmaps/prompt-library, no docs/; PR-001 fix) with dry-run/real parity; `_DEEP_CLEANUP_ROOTS` gains the 9 flat roots; legacy `.agents/workflows` repo still scaffolds `.agents/*`. Removed dead `_PLANS_README_TARGETS`. V-01..V-04 verified (fresh+legacy repro, README placement, deep-cleanup flat on this repo, mutation RED->GREEN); updated 10 legacy-asserting tests (count 24->26); full serial suite 1009 passed / 1 skipped; sanitize+attention clean. pre-transition lint conforming; moved pending -> executed/.
+## Scope
+
+Make the install scaffolder, its README-stub placement, and `uninstall --deep` layout-aware and FLAT, DERIVING the record roots from the canonical resolver (`record_producers.resolve_record_path`/RecordClass) so they cannot drift from the layout again. Per D136 a fresh install materializes `.aw/` only; the FINAL layout is flat `.aw/records/{plans,prompts,comms,backlog,research,specs,walkthroughs,roadmaps,prompt-library}` (Order 07, no `docs/`). OUT: migration-engine safety (Order 04, done); record verbs (Order 01); shipped docs (Order 02).
 
 ## Goal
 

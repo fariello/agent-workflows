@@ -1,24 +1,17 @@
+---
+id: 77ukqh
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/77ukqh.jsonl; use `aw show 77ukqh`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: mutation verbs rename group archive
 
-- Date: 2026-08-18
-- Kind: child
-- Concern: awcmdsurf Order 03 (spec 20260818-1525-01). Implement the mutating cross-cutting verbs: `aw rename <type> <selector...>` (re-slug/re-name to the grammar, keeping Id), `aw group <type> <selector...> --set S` (assign into a Set), `aw archive <type> <selector...>` (deep-shelve terminal/aged). All default to UPDATING references across the repo (with `--no-refs` to disable) and preview-by-default with `--apply`, routing into the existing backends.
-- Scope: cli.py routers into plans_refs/plans_archive/research_refs/research_archive. IN: `rename` -> plans_refs.run_mv/research_refs.run_mv; `group` -> plans_refs.run_set_assign/research_refs.run_set_assign; `archive` -> plans_archive.run_archive/research_archive.run_archive; the default-update-references behavior + `--no-refs`; preview/`--apply`; `--json` where meaningful; `all` fan-out where it makes sense. OUT: read verbs (Order 02), merge/renames-of-list/todo (Order 04), removals (Order 05); the full selector grammar (Set E). Reference-updating already exists inside plans_refs (it rewrites citations ALWAYS); this Order EXPOSES it as the default and adds `--no-refs`, which requires a SMALL bounded backend change: an `update_refs: bool = True` kwarg on `apply_renames` (plans_refs.py:304) that gates the `apply_reference_rewrites` call (plans_refs.py:350), threaded from run_mv/run_set_assign. That backend touch is IN scope for this Order (it is the only way to honor --no-refs; the router cannot skip a rewrite buried inside apply_renames).
-- Status: executed
-- Set: awcmdsurf
-- Order: 3
-- Highest E allocated: 05
-- Author: opencode Opus 4.8 (its_direct/pt3-claude-opus-4.8-1m-us)
-- Id: 77ukqh
+## Concern
 
-## Workflow history
+awcmdsurf Order 03 (spec 20260818-syhlhc-01). Implement the mutating cross-cutting verbs: `aw rename <type> <selector...>` (re-slug/re-name to the grammar, keeping Id), `aw group <type> <selector...> --set S` (assign into a Set), `aw archive <type> <selector...>` (deep-shelve terminal/aged). All default to UPDATING references across the repo (with `--no-refs` to disable) and preview-by-default with `--apply`, routing into the existing backends.
 
-- 2026-08-18 draft (opencode Opus 4.8 (its_direct/pt3-claude-opus-4.8-1m-us)): created.
-- 2026-08-18 authored (opencode Opus 4.8): from spec 20260818-1525-01 + investigation (plans_refs.run_mv:404, run_set_assign:377; plans_archive.run_archive:168; research_refs.run_mv:286, run_set_assign:261; research_archive.run_archive:227).
-- 2026-08-18 /plan-review (Antigravity (Gemini 3.7 Flash High)): APPROVE; verified citations against plans_refs.py:377/404, plans_archive.py:168, research_refs.py:261/286, and research_archive.py:227; structural lint conforming; no findings; no blocking open questions; GO - PENDING HUMAN APPROVAL.
-- 2026-08-18 /plan-review (opencode Opus 4.8): APPROVE WITH REVISIONS APPLIED; re-review (opencode): PR-001 downstream - this Order now OWNS generalizing the `archive` parser atomically + repoints old `aw archive <id6>` to `aw archive research`. Conforming.
-- 2026-08-18 /plan-review (opencode Opus 4.8, RIGOROUS): APPROVE WITH REVISIONS APPLIED. PR-002 (MEDIUM): verified `apply_renames` (plans_refs.py:304) ALWAYS calls apply_reference_rewrites (line 350) with NO skip param, so the promised `--no-refs` flag was NOT implementable in the router alone (this Order's stated method). Made E-01/E-02 + Scope explicit that a small bounded backend change is required: an `update_refs: bool=True` kwarg on apply_renames gated + threaded from run_mv/run_set_assign. Conforms at review-finalize. GO - PENDING HUMAN APPROVAL.
-- 2026-08-18 executed (opencode Opus 4.8): E-01..E-05 performed, V pass; rename/group wired + --no-refs (apply_renames update_refs) + archive generalized (type-led + back-compat); full serial suite 1101 passed 1 skipped.
+## Scope
+
+cli.py routers into plans_refs/plans_archive/research_refs/research_archive. IN: `rename` -> plans_refs.run_mv/research_refs.run_mv; `group` -> plans_refs.run_set_assign/research_refs.run_set_assign; `archive` -> plans_archive.run_archive/research_archive.run_archive; the default-update-references behavior + `--no-refs`; preview/`--apply`; `--json` where meaningful; `all` fan-out where it makes sense. OUT: read verbs (Order 02), merge/renames-of-list/todo (Order 04), removals (Order 05); the full selector grammar (Set E). Reference-updating already exists inside plans_refs (it rewrites citations ALWAYS); this Order EXPOSES it as the default and adds `--no-refs`, which requires a SMALL bounded backend change: an `update_refs: bool = True` kwarg on `apply_renames` (plans_refs.py:304) that gates the `apply_reference_rewrites` call (plans_refs.py:350), threaded from run_mv/run_set_assign. That backend touch is IN scope for this Order (it is the only way to honor --no-refs; the router cannot skip a rewrite buried inside apply_renames).
 
 ## Goal
 

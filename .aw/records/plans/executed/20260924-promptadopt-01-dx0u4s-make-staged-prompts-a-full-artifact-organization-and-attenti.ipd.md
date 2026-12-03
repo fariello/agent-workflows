@@ -1,28 +1,17 @@
+---
+id: dx0u4s
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/dx0u4s.jsonl; use `aw show dx0u4s`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Make staged prompts a full artifact-organization and attention adopter
 
-- Date: 2026-09-24
-- Kind: child
-- Concern: Graduates backlog `oxjt1d` (apply the artifact-organization model to `prompts/` reusing `artifact_core`) AND the first part of `mc5xts` (prompts as a Phase-3 attention adopter). MEASURED, the NAMING half of `oxjt1d` is ALREADY DONE: IPD `ubac5n` made staged prompts carry `<id6>` in the name and in the `<!-- aw-prompt: ... -->` comment, `check_engine._prompt_requires_id6` enforces it from cutover `20260921`, and spec `20260730-2152-01` Section 7 item 3 already reads "`prompts/`: DONE (`promptid6` `ubac5n`...)". What is NOT done is everything else the model promises: `aw index prompts` prints "WARN 'index' is not supported for prompts." (`artifact_types.TYPE_BACKENDS["prompts"]` has only `new`/`rename`/`group`); `check_engine.SUPPORTED["prompts"]` is `("names",)` with the comment "prompts / walkthroughs / roadmaps: no content validator today"; and `attention_contract.TREE_POLICY` still carries `TreePolicy("prompts", ".agents/prompts", False, "", "deferred to Phase 3 (OQ3)...")`, while `core.SCAN_ROOTS` lists no `.aw/records/prompts`, so `aw attention -t prompts --format json` reports `valid: true` with ZERO items over a 17-file corpus with 2 queued prompts in `pending/`.
-- Scope: PROMPTS ONLY. IN: (a) attention adoption: flip the `prompts` TreePolicy to tracked, add a pure/total `_PROMPTS_MAP` over the prompt DISPOSITION enum, add the scan root, add a `_prompts_record` builder; (b) a generated, gitignored `INDEX.json`/`INDEX.md` manifest with `--check` via a new `prompts_index` module reusing `artifact_core`; (c) a prompts CONTENT validator so `aw check prompts` checks metadata, not just names; (d) reconcile the 2 live metadata/disposition mismatches; (e) amend the two specs whose text says prompts are deferred. OUT: comms and walkthroughs adoption, `mc5xts`'s persisted snapshot and plans `executing` state, prompt archive shards (see Deferred).
-- Scope-Paths: agent_workflows/attention_contract.py, agent_workflows/attention.py, agent_workflows/artifact_core.py, agent_workflows/artifact_types.py, agent_workflows/check_engine.py, agent_workflows/prompts_index.py, agent_workflows/engine.py, .aw/.gitignore, .aw/records/prompts/README.md, .aw/records/prompts/executed/20260808-oujnft-01-oujnft-attention-registry-spec-external-review.prompt.md, .aw/records/prompts/executed/20260828-exnwoz-01-exnwoz-research-worktree-isolation-state-model.prompt.md, .aw/records/specs/implemented/20260808-1945-01-attention-registry-and-cross-tree-status.spec.md, .aw/records/specs/implemented/20260730-2152-01-agents-artifact-organization.spec.md, tests/test_prompts_attention.py, tests/test_prompts_index.py, tests/test_attention_contract.py, tests/test_check_engine.py
-- Item-Dependencies: none
-- Status: executed
-- Readiness: go-pending-approval
-- Work-Kind: feature
-- Priority: low
-- Set: promptadopt
-- Order: 1
-- Highest E allocated: 10
-- Author: opencode/its_direct/pt3-claude-opus-5.5-1m-us
-- Id: dx0u4s
-- From-Backlog: oxjt1d
+## Concern
 
-## Workflow history
-- 2026-09-25 executed (aw agy run model=gemini-3.7-flash-high): aw agy run self-finalize: dx0u4s verified (set promptadopt, attempt 1).
-- 2026-09-25 approved (aw set): status set to approved
-- 2026-09-25 reviewed (opencode/its_direct/pt3-claude-opus-5-1m-us): Reviewed via /plan-review; 8 findings (PR-801..PR-808), all FIXED. REORDERED E-03..E-05: the authored order flipped the prompts TreePolicy to tracked BEFORE widening SCAN_ROOTS, which leaves the shipped TrackedTreeScanCoverageTests guard RED across three items (measured: no current scan root covers prompts); widening first is inert. Measured that only 1 of 17 prompts carries an id6, so an empty id is the norm the record builder and fixture must reflect. Measured that _prompt_requires_id6 is False for ALL 17 files, so two of E-07's three rules fire on zero live files and can only be evidenced on fixtures. Corrected the inverted 8/9 comment-coverage figure, replaced the nonexistent ScanRootClassificationInvariantTests citation, and measured the SCAN_ROOTS widening to add zero dangling citations. Rewrote the gate.
+Graduates backlog `oxjt1d` (apply the artifact-organization model to `prompts/` reusing `artifact_core`) AND the first part of `mc5xts` (prompts as a Phase-3 attention adopter). MEASURED, the NAMING half of `oxjt1d` is ALREADY DONE: IPD `ubac5n` made staged prompts carry `<id6>` in the name and in the `<!-- aw-prompt: ... -->` comment, `check_engine._prompt_requires_id6` enforces it from cutover `20260921`, and spec `20260730-oho30q-01` Section 7 item 3 already reads "`prompts/`: DONE (`promptid6` `ubac5n`...)". What is NOT done is everything else the model promises: `aw index prompts` prints "WARN 'index' is not supported for prompts." (`artifact_types.TYPE_BACKENDS["prompts"]` has only `new`/`rename`/`group`); `check_engine.SUPPORTED["prompts"]` is `("names",)` with the comment "prompts / walkthroughs / roadmaps: no content validator today"; and `attention_contract.TREE_POLICY` still carries `TreePolicy("prompts", ".agents/prompts", False, "", "deferred to Phase 3 (OQ3)...")`, while `core.SCAN_ROOTS` lists no `.aw/records/prompts`, so `aw attention -t prompts --format json` reports `valid: true` with ZERO items over a 17-file corpus with 2 queued prompts in `pending/`.
 
-- 2026-09-24 to-review (opencode/its_direct/pt3-claude-opus-5.5-1m-us): Graduated from backlog oxjt1d, mc5xts (first part only: prompts as attention adopters); re-measured that prompt naming/id6 is already done (`ubac5n`) while `aw index prompts` is unsupported, `aw check prompts` is names-only, and `aw attention -t prompts` yields 0 items because the tree is excluded and unscanned.
+## Scope
+
+PROMPTS ONLY. IN: (a) attention adoption: flip the `prompts` TreePolicy to tracked, add a pure/total `_PROMPTS_MAP` over the prompt DISPOSITION enum, add the scan root, add a `_prompts_record` builder; (b) a generated, gitignored `INDEX.json`/`INDEX.md` manifest with `--check` via a new `prompts_index` module reusing `artifact_core`; (c) a prompts CONTENT validator so `aw check prompts` checks metadata, not just names; (d) reconcile the 2 live metadata/disposition mismatches; (e) amend the two specs whose text says prompts are deferred. OUT: comms and walkthroughs adoption, `mc5xts`'s persisted snapshot and plans `executing` state, prompt archive shards (see Deferred).
 
 ## Goal
 
@@ -80,7 +69,7 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
 
 ### Task group 4: spec and docs sync, full suite
 
-- [x] E-09 Amend the specs and README: append a dated AMENDED note to spec `20260808-1945-01` beside OQ3 recording that prompts are now a tracked tree with the disposition map (comms still deferred to Phase 3); extend spec `20260730-2152-01` Section 7 item 3 to say the manifest and content check landed (plan `dx0u4s`), `comms/`/`walkthroughs/` still subsequent; add an "Index and attention" paragraph to `.aw/records/prompts/README.md` naming `aw index prompts [--check]`, `aw check prompts`, and the class mapping. Update `tests/test_attention_contract.py` so any assertion that prompts is excluded or unmapped reflects the new contract (the `class_of("prompts", "anything")` raise stays valid).
+- [x] E-09 Amend the specs and README: append a dated AMENDED note to spec `20260808-9143a1-01` beside OQ3 recording that prompts are now a tracked tree with the disposition map (comms still deferred to Phase 3); extend spec `20260730-oho30q-01` Section 7 item 3 to say the manifest and content check landed (plan `dx0u4s`), `comms/`/`walkthroughs/` still subsequent; add an "Index and attention" paragraph to `.aw/records/prompts/README.md` naming `aw index prompts [--check]`, `aw check prompts`, and the class mapping. Update `tests/test_attention_contract.py` so any assertion that prompts is excluded or unmapped reflects the new contract (the `class_of("prompts", "anything")` raise stays valid).
   - Depends on: E-08
   - Expected outcome: no spec or README text still says staged prompts are deferred or unindexed.
   - Execution state: performed
@@ -92,9 +81,9 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
 
 ## Project conventions discovered (Step 0)
 
-- A prompt's metadata lives in ONE leading HTML comment, never a `- Id:` bullet (spec `20260808-1958-01-prompt-purity-lint` R1/P4, restated in `prompts.py` module docstring). So the attention record must read the id via `prompts.read_metadata_id6`, not `_plans_id`.
+- A prompt's metadata lives in ONE leading HTML comment, never a `- Id:` bullet (spec `20260808-dwlyjq-01-dwlyjq-prompt-purity-lint` R1/P4, restated in `prompts.py` module docstring). So the attention record must read the id via `prompts.read_metadata_id6`, not `_plans_id`.
 - Generated manifests are GITIGNORED, anchored per path, and a missing one is `info` (`plans_index.check_drift` comment "idxuntrack 02 (yvvf98)"; `.aw/.gitignore` "Written as four ANCHORED specific paths").
-- `class_of` must be PURE and TOTAL over the native enum and the scanner may not infer state from prose (spec `20260808-1945-01` Section 6, quoted in the `reviews` TreePolicy comment).
+- `class_of` must be PURE and TOTAL over the native enum and the scanner may not infer state from prose (spec `20260808-9143a1-01` Section 6, quoted in the `reviews` TreePolicy comment).
 - A TRACKED tree with no `SCAN_ROOTS` entry is INVISIBLE while `aw attention` still reports `valid: true`, and a shipped guard exists to stop exactly that (`tests/test_attention_contract.py::TrackedTreeScanCoverageTests`, added by `m867ox` after `releases` shipped in that state). The guard reads `TRACKED_TREES` against `SCAN_ROOTS`, so the two edits must land scan-root-first.
 - `attention_contract.is_nonartifact_name` is what keeps README files out of the view; `attention.scan` applies it before `_record_for`, so a widened scan root does not require per-builder README handling.
 - `.aw/records/prompts` and `.aw/records/prompt-library` are DIFFERENT trees and `attention._classify_tree` already separates them (`prompts` versus `docs-prompts`, verified by driving it). Do not "fix" the `prompts` `TreePolicy.root` spelling; the rewrite handles the `.aw/` twin.
@@ -104,7 +93,7 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
 
 | # | Finding | Evidence |
 |---|---|---|
-| F-1 | Naming/id6 adoption already done | `prompts.py` docstring "IPD `ubac5n`"; spec `20260730-2152-01` Section 7 item 3 "DONE" |
+| F-1 | Naming/id6 adoption already done | `prompts.py` docstring "IPD `ubac5n`"; spec `20260730-oho30q-01` Section 7 item 3 "DONE" |
 | F-2 | No index backend | `aw index prompts` -> "WARN 'index' is not supported for prompts." |
 | F-3 | Names-only check | `check_engine.SUPPORTED["prompts"] = ("names",)` |
 | F-4 | Tree excluded and unscanned | `TreePolicy("prompts", ".agents/prompts", False, ...)`; `.aw/records/prompts` absent from `artifact_core.SCAN_ROOTS`; attention `-t prompts` gives 0 items |
@@ -129,7 +118,7 @@ Proposed class mapping (disposition -> attention class): pending -> ready; execu
 
 - comms/ as an artifact-organization and attention adopter: its ack lifecycle is not contracted (`TreePolicy("comms", ..., "own ack lifecycle not contracted here")`), a separate migration.
   - Carrier: oxjt1d
-- walkthroughs/ adoption: no lifecycle status (OQ8 of spec `20260808-1945-01`).
+- walkthroughs/ adoption: no lifecycle status (OQ8 of spec `20260808-9143a1-01`).
   - Carrier: oxjt1d
 - mc5xts part 2, an optional persisted attention snapshot: OQ9 keeps it out until a non-CLI consumer exists.
   - Carrier: mc5xts
@@ -152,7 +141,7 @@ New `tests/test_prompts_attention.py` and `tests/test_prompts_index.py`, each sh
 
 ## Spec / documentation sync
 
-Two implemented specs are AMENDED, declared in Scope-Paths: `20260808-1945-01` (attention registry) because its OQ3 says prompts are deferred to Phase 3 and this plan tracks them, which changes the tree inventory every attention reviewer reads; and `20260730-2152-01` (artifact organization) because Section 7 item 3 marks prompts DONE on naming alone and should record the manifest and check. The plans-adopter spec `20260808-0004-01` is the MODEL reused (`plans_index` shape) and needs no edit. `.aw/records/prompts/README.md` gains the index/attention paragraph.
+Two implemented specs are AMENDED, declared in Scope-Paths: `20260808-9143a1-01` (attention registry) because its OQ3 says prompts are deferred to Phase 3 and this plan tracks them, which changes the tree inventory every attention reviewer reads; and `20260730-oho30q-01` (artifact organization) because Section 7 item 3 marks prompts DONE on naming alone and should record the manifest and check. The plans-adopter spec `20260808-w5hwa2-01` is the MODEL reused (`plans_index` shape) and needs no edit. `.aw/records/prompts/README.md` gains the index/attention paragraph.
 
 ## Open questions
 
@@ -202,7 +191,7 @@ Validation-state rule: inspect evidence in a separate pass. Do not mark a `V-*` 
   - Result: pass
 - [x] V-09 validates E-09
   - Required evidence: paste `git diff` hunks for both specs and the README, and `grep -n 'deferred to Phase 3' agent_workflows/attention_contract.py` showing only the comms entry remains.
-  - Observed evidence: Verified specs `20260808-1945-01` (OQ3 amended) and `20260730-2152-01` (Section 7 item 3 updated) and `.aw/records/prompts/README.md` (Index and attention section added) updated per diff; `grep -n 'deferred to Phase 3' agent_workflows/attention_contract.py` shows only comms remains deferred to Phase 3.
+  - Observed evidence: Verified specs `20260808-9143a1-01` (OQ3 amended) and `20260730-oho30q-01` (Section 7 item 3 updated) and `.aw/records/prompts/README.md` (Index and attention section added) updated per diff; `grep -n 'deferred to Phase 3' agent_workflows/attention_contract.py` shows only comms remains deferred to Phase 3.
   - Result: pass
 - [x] V-10 validates E-10
   - Required evidence: paste the final summary line of the bare `python3 -m pytest` (the `N passed` line, zero failed), the `python3 -m agent_workflows attention --check` exit status 0, and `python3 -m agent_workflows check prompts` showing 0 errors.

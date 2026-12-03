@@ -1,10 +1,9 @@
+---
+subject: gvf2sq
+subject_type: ipd
+---
+<!-- aw-managed: review metadata lives in .aw/records/meta/gvf2sq.jsonl; use aw show gvf2sq; agents read .aw/AGENT_QUICKSTART.md -->
 # Review: record the in-flight item interrupted at the terminal SIGINT rung instead of resetting it to queued, child gvf2sq (Set pe7g6r)
-
-- Subject-Id: gvf2sq
-- Subject-Type: ipd
-- Reviewed-At: 2026-09-28
-- Reviewer: opencode its_direct/pt3-claude-opus-5-1m-us
-- Verdict: APPROVE WITH REVISIONS APPLIED
 
 ## Round 1
 

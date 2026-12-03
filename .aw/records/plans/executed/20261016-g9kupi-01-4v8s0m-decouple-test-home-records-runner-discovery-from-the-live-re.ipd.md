@@ -1,31 +1,17 @@
+---
+id: 4v8s0m
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/4v8s0m.jsonl; use `aw show 4v8s0m`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Decouple test_home_records_runner_discovery from the live records corpus
 
-- Date: 2026-10-16
-- Kind: child
-- Concern: `tests/test_records_root_accessor.py::test_home_records_runner_discovery` reads a hardcoded live-corpus path (`.aw/records/plans/pending/20261015-cleantgt-01-kfnfji-...ipd.md`) that no longer exists because plan `kfnfji` was executed and moved to `.aw/records/plans/executed/`, so the test fails with `FileNotFoundError` on every run.
-- Scope: Replace the live-corpus read in that one test with a self-contained synthetic fixture plan written by the test itself, preserving every behavioral assertion (home-backend `aw show` and `aw oc run start --prepare-only` discovery). No production code changes.
-- Scope-Paths: tests/test_records_root_accessor.py
-- Item-Dependencies: none
-- Status: executed
-- Readiness: go-pending-approval
-- Work-Kind: bug
-- Priority: low
-- From-Backlog: g9kupi
-- Blocks-Release: next
-- Set: g9kupi
-- Order: 1
-- Highest E allocated: 03
-- Author: opencode
-- Id: 4v8s0m
+## Concern
 
-## Workflow history
-- 2026-10-16 executed (aw agy run model=Gemini-3.8-Flash-High): aw agy run self-finalize: 4v8s0m verified (set g9kupi, attempt 1).
-- 2026-10-16 approved (aw set): status set to approved
-- 2026-10-16 /plan-review (opencode its_direct/pt3-claude-opus-5.5-1m-us): APPROVE WITH REVISIONS APPLIED; PR-001, PR-002, PR-003, PR-004
-- 2026-10-16 reviewed (aw set): plan-review: revisions applied (PR-001..PR-004)
+`tests/test_records_root_accessor.py::test_home_records_runner_discovery` reads a hardcoded live-corpus path (`.aw/records/plans/pending/20261015-cleantgt-01-kfnfji-...ipd.md`) that no longer exists because plan `kfnfji` was executed and moved to `.aw/records/plans/executed/`, so the test fails with `FileNotFoundError` on every run.
 
-- 2026-10-16 draft (opencode): created.
-- 2026-10-16 to-review (opencode): authored from backlog g9kupi; failure reproduced in lane before authoring.
+## Scope
+
+Replace the live-corpus read in that one test with a self-contained synthetic fixture plan written by the test itself, preserving every behavioral assertion (home-backend `aw show` and `aw oc run start --prepare-only` discovery). No production code changes.
 
 ## Goal
 

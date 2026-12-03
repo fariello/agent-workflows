@@ -1,14 +1,8 @@
-- Id: 18nlx8
-- Status: done
-- Set: 18nlx8
-- Priority: medium
-- Work-Kind: followup
-- Summary: plan 3dki3o's Goal table and F-7 blocker are stale: sibling i3d6ml lifted EmptyStatusSelection into runner_shared, so the closure is 9/2/5/8/3 not 8/2/5/9/3 and the proven exit-0-becomes-exit-2 hazard is structurally gone
-
-## Workflow history
-- 2026-09-25 done (aw set): OBSOLETE at 877545fc, closed during graduate-top10 triage: moot: 3dki3o executed; single EmptyStatusSelection in runner_shared
-- 2026-09-17 created (aw backlog): plan 3dki3o's Goal table and F-7 blocker are stale: sibling i3d6ml lifted EmptyStatusSelection into runner_shared, so the closure is 9/2/5/8/3 not 8/2/5/9/3 and the proven exit-0-becomes-exit-2 hazard is structurally gone
-
+---
+id: 18nlx8
+status: done
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/18nlx8.jsonl; use `aw show 18nlx8`; agents read .aw/AGENT_QUICKSTART.md -->
 FOUND BY: rununify Order 11 (`3dki3o`) E-01, re-deriving the closure at execution HEAD as its own
 E-item demands ('refuse to proceed to E-04 on a stale list').
 
@@ -44,3 +38,7 @@ GUARDED, so this cannot silently regress:
 fails if the class is re-forked, and
 `tests/test_rununify_main_characterization.py::TheEmptySweepExitCodeContract` pins both the behavior
 (exit 0) and the structural precondition (one shared class).
+
+## Summary
+
+plan 3dki3o's Goal table and F-7 blocker are stale: sibling i3d6ml lifted EmptyStatusSelection into runner_shared, so the closure is 9/2/5/8/3 not 8/2/5/9/3 and the proven exit-0-becomes-exit-2 hazard is structurally gone

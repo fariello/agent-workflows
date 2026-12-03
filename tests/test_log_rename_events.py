@@ -4,7 +4,8 @@ IPD `v45j1n` (spec `4sd62s` 4.2 PATH HISTORY, AC-31, AC-34, C10a). Each log-form
 `git init` repository under `tmp_path` whose `project.json` carries `metadata_schema: 2` and whose
 record has a `.aw/records/meta/<id6>.jsonl` log; each legacy fixture has no log, which is the state
 of every record before the cutover. The tests drive the real CLI through `cli.main` and assert on
-exit codes, the bytes of the log, the files on disk, the rename ledger and `aw show --history`.
+exit codes, the bytes of the log, the files on disk, the absence of the retired rename ledger
+(plan `g45vyv`) and `aw show --history`.
 
 Node names carry `rename`, `group` or `archive` so the plan's `-k` selections pick them.
 """
@@ -111,26 +112,6 @@ def log_spec(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
     return repo
 
 
-@pytest.fixture
-def legacy_spec(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
-    """An unmigrated repository holding one legacy (bullet front matter) spec, no log."""
-    repo = _init_repo(tmp_path, monkeypatch, schema=None)
-    p = _records(repo) / _SPEC_PATH
-    p.parent.mkdir(parents=True)
-    p.write_text(
-        "# Spec: sample\n\n"
-        f"- Id: {_SPEC_ID}\n"
-        "- Status: draft\n"
-        "- Set: sp34ef\n\n"
-        "Body.\n\n"
-        "## Workflow history\n\n"
-        "- 2026-11-09 created (aw test)\n",
-        encoding="utf-8",
-    )
-    _commit_all(repo)
-    return repo
-
-
 def _history_rows(
     repo: Path, id6: str, capsys: pytest.CaptureFixture[str]
 ) -> List[Dict[str, Any]]:
@@ -207,33 +188,6 @@ def test_rename_with_set_on_log_format_pairs_rename_and_set_in_one_append(
     assert len({e["append"] for e in added}) == 1
 
 
-def test_rename_on_legacy_format_keeps_bytes_and_ledger(legacy_spec: Path) -> None:
-    repo = legacy_spec
-    src = _records(repo) / _SPEC_PATH
-    original = src.read_bytes()
-    rc = _run(
-        [
-            "rename",
-            "specs",
-            _SPEC_ID,
-            "--slug",
-            "renamed",
-            "--dir",
-            str(repo),
-            "--apply",
-        ]
-    )
-    assert rc == 0
-    dst = _records(repo) / "specs/draft/20261109-sp34ef-01-sp34ef-renamed.spec.md"
-    assert not src.exists()
-    assert dst.read_bytes() == original
-    assert not (_records(repo) / "meta").exists()
-    [line] = _ledger(repo)
-    assert line["verb"] == "rename"
-    assert line["from_name"] == "20261109-sp34ef-01-sp34ef-sample.spec.md"
-    assert line["to_name"] == dst.name
-
-
 def test_rename_refused_by_the_log_leaves_the_file_in_place(
     log_spec: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -302,30 +256,6 @@ def test_group_on_log_format_appends_rename_and_set_in_one_append(
     assert "- Set:" not in text
     st = meta.read(_SPEC_ID, project_context=meta_cli.meta_context(repo))
     assert st.set_id == "newset" and st.path == new_rel
-
-
-def test_group_on_legacy_format_keeps_ledger_and_bullet(legacy_spec: Path) -> None:
-    repo = legacy_spec
-    rc = _run(
-        [
-            "group",
-            "specs",
-            _SPEC_ID,
-            "--set",
-            "newset",
-            "--rename",
-            "--dir",
-            str(repo),
-            "--apply",
-        ]
-    )
-    assert rc == 0
-    dst = _records(repo) / "specs/draft/20261109-newset-01-sp34ef-sample.spec.md"
-    assert "- Set: newset" in dst.read_text(encoding="utf-8")
-    assert not (_records(repo) / "meta").exists()
-    [line] = _ledger(repo)
-    assert line["verb"] == "group"
-    assert line["to_name"] == dst.name
 
 
 # --------------------------------------------------------------------------------------
@@ -397,27 +327,6 @@ def log_plan(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
     return repo
 
 
-@pytest.fixture
-def legacy_plan(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
-    """An unmigrated repository holding one executed legacy plan, no log."""
-    repo = _init_repo(tmp_path, monkeypatch, schema=None)
-    p = _records(repo) / _PLAN_EXECUTED
-    p.parent.mkdir(parents=True)
-    p.write_text(
-        "# IPD: sample\n\n"
-        f"- Id: {_PLAN_ID}\n"
-        "- Status: executed\n"
-        "- Set: demo\n"
-        "- Created: 2026-11-09\n\n"
-        "body\n\n"
-        "## Workflow history\n\n"
-        "- 2026-11-09 executed (aw test)\n",
-        encoding="utf-8",
-    )
-    _commit_all(repo)
-    return repo
-
-
 def _sharded(repo: Path) -> List[Path]:
     return sorted(
         p
@@ -446,13 +355,3 @@ def test_archive_on_log_format_appends_archive_rename_event(
         new_rel,
     ]
     assert _ledger(repo) == []
-
-
-def test_archive_on_legacy_format_moves_bytes_unchanged(legacy_plan: Path) -> None:
-    repo = legacy_plan
-    original = (_records(repo) / _PLAN_EXECUTED).read_bytes()
-    rc = _run(["archive", "plans", _PLAN_ID, "--dir", str(repo), "--apply"])
-    assert rc == 0
-    [moved] = _sharded(repo)
-    assert moved.read_bytes() == original
-    assert not (_records(repo) / "meta").exists()

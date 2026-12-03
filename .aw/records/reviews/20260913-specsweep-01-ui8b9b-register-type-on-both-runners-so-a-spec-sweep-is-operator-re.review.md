@@ -1,10 +1,9 @@
+---
+subject: ui8b9b
+subject_type: ipd
+---
+<!-- aw-managed: review metadata lives in .aw/records/meta/ui8b9b.jsonl; use aw show ui8b9b; agents read .aw/AGENT_QUICKSTART.md -->
 # Review: register --type on both runners so a spec sweep is operator-reachable, child ui8b9b (Set specsweep)
-
-- Subject-Id: ui8b9b
-- Subject-Type: ipd
-- Reviewed-At: 2026-09-13
-- Reviewer: opencode its_direct/pt3-claude-opus-5-1m-us
-- Verdict: APPROVE WITH REVISIONS APPLIED
 
 ## Round 1
 

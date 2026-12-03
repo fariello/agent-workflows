@@ -1,30 +1,17 @@
+---
+id: 9vsezc
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/9vsezc.jsonl; use `aw show 9vsezc`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Restore behavioral coverage of _record_checkpoint_stop git status recording on a dirty isolated worktree
 
-- Date: 2026-10-14
-- Kind: child
-- Concern: The level-3 checkpoint stop record (`_record_checkpoint_stop`) lost its only behavioral guard when `tests/test_runner_stop.py` was deleted in `19313eed7`; nothing now proves that a stop on a dirty isolated worktree records that worktree's real `git status` instead of an `<unobserved: ...>` error string.
-- Scope: Add behavioral tests that call `_record_checkpoint_stop` (both host wrappers and the shared definition) against a real dirty git repository and assert on the returned record, the item's `stopped` field, and the appended `events.jsonl` line; then repoint the one docstring sentence in `runner_shared._record_checkpoint_stop` that claims "no live guard currently asserts this" at the new tests. No executable production change.
-- Scope-Paths: tests/test_liftaudit_stop_halts_run.py, agent_workflows/runner_shared.py
-- Item-Dependencies: none
-- Status: executed
-- Readiness: go-pending-approval
-- Work-Kind: chore
-- Priority: low
-- From-Backlog: 09f6x3
-- Set: 09f6x3
-- Order: 1
-- Highest E allocated: 04
-- Author: OpenCode Claude Opus
-- Id: 9vsezc
+## Concern
 
-## Workflow history
-- 2026-10-16 executed (aw agy run model=Gemini-3.8-Flash-High): aw agy run self-finalize: 9vsezc verified (set 09f6x3, attempt 1).
-- 2026-10-15 approved (aw set): status set to approved
-- 2026-10-15 /plan-review (opencode/its_direct/pt3-claude-opus-5.5-1m-us): APPROVE WITH REVISIONS APPLIED; PR-001, PR-002, PR-003, PR-004, PR-005, PR-006
-- 2026-10-15 reviewed (aw set): plan-review applied revisions
+The level-3 checkpoint stop record (`_record_checkpoint_stop`) lost its only behavioral guard when `tests/test_runner_stop.py` was deleted in `19313eed7`; nothing now proves that a stop on a dirty isolated worktree records that worktree's real `git status` instead of an `<unobserved: ...>` error string.
 
-- 2026-10-14 draft (OpenCode Claude Opus): created.
-- 2026-10-14 to-review (OpenCode Claude Opus): authored from backlog `09f6x3`; Step 0 evidence gathered; ready for `/plan-review`.
+## Scope
+
+Add behavioral tests that call `_record_checkpoint_stop` (both host wrappers and the shared definition) against a real dirty git repository and assert on the returned record, the item's `stopped` field, and the appended `events.jsonl` line; then repoint the one docstring sentence in `runner_shared._record_checkpoint_stop` that claims "no live guard currently asserts this" at the new tests. No executable production change.
 
 ## Goal
 

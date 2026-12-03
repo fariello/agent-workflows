@@ -1,31 +1,17 @@
+---
+id: on0keo
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/on0keo.jsonl; use `aw show on0keo`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Preserve project.json policy keys, cutover dates, and local.json settings across aw install
 
-- Date: 2026-10-14
-- Kind: child
-- Concern: `install_wizard.persist_project_policy` constructs fresh `ProjectPolicySchema` and `LocalBindingSchema` instances from only the wizard's `ProjectPolicy` fields and overwrites `project.json` and `local.json` via `os.replace` without reading existing files on disk, wiping `cutovers` (which `sync_cutovers_on_install` then re-stamps with today's install date over any hand-set or earlier-stamped cutover), `setids`, `unknown_fields` (`run`, `release_gate_work_kinds`, `review_findings_gate`, `run_analytics_telemetry`, `ci_checkup_interval_commits`, `ci_checkup_workflow`, `ci_checkup_branch`, `ci_red_exempt_sets`, `dependency_schema_cutover`), and `local.json` settings (`run_analytics_sharing`, `runtime_overrides`, `local_aliases`, `human_slug`, `worktree_path`, `common_dir`, `companion_dir`), while `resolve_existing_policy`, `resolve_project_context`, and `cli._run_install` also drop `enabled_hosts`, `role`, `non_secret_consent`, `companion_dir`, and non-default presets on `aw install -y`.
-- Scope: Preserve `cutovers`, `setids`, `unknown_fields`, and `non_secret_consent` when writing `project.json` and preserve `human_slug`, `worktree_path`, `common_dir`, `local_aliases`, `runtime_overrides`, `companion_dir`, and `unknown_fields` (`run_analytics_sharing`, `run_analytics_telemetry`) when writing `local.json` in `install_wizard.persist_project_policy` (`replace_config=False`); preserve empty-dict `cutovers`/`setids` in `ProjectPolicySchema.to_dict`; preserve `enabled_hosts`, `role`, `companion_dir`, `non_secret_consent`, and existing presets across `resolve_project_context`, `resolve_existing_policy`, `resolve_policy_noninteractive`, and `cli._run_install`; refuse a reinstall preset switch that would move config between the target and `AW_HOME` (relocation deferred to backlog `ui1aln`); add `CHANGELOG.md` entry; and add unit + subprocess regression tests in `tests/test_reinstall_preserves_config.py`.
-- Scope-Paths: agent_workflows/project_schema.py, agent_workflows/project_context.py, agent_workflows/install_wizard.py, agent_workflows/cli.py, CHANGELOG.md, tests/test_reinstall_preserves_config.py
-- Item-Dependencies: executed:p425hv
-- Status: executed
-- Readiness: go-pending-approval
-- Work-Kind: bug
-- Priority: high
-- From-Backlog: qyevpr
-- Blocks-Release: next
-- Set: cleancfg
-- Order: 3
-- Highest E allocated: 09
-- Author: antigravity
-- Id: on0keo
+## Concern
 
-## Workflow history
-- 2026-10-16 executed (aw agy run model=Gemini-3.8-Flash-High): aw agy run self-finalize: on0keo verified (set cleancfg, attempt 1).
-- 2026-10-15 approved (aw set): status set to approved
-- 2026-10-15 reviewed (aw set): APPROVE WITH REVISIONS APPLIED; PR-001..PR-010
-- 2026-10-15 /plan-review (opencode/its_direct/pt3-claude-opus-5.5-1m-us): APPROVE WITH REVISIONS APPLIED; PR-001..PR-010; new backlog ui1aln carries cross-placement relocation
-- 2026-10-14 to-review (aw set): ready for review (from backlog qyevpr)
+`install_wizard.persist_project_policy` constructs fresh `ProjectPolicySchema` and `LocalBindingSchema` instances from only the wizard's `ProjectPolicy` fields and overwrites `project.json` and `local.json` via `os.replace` without reading existing files on disk, wiping `cutovers` (which `sync_cutovers_on_install` then re-stamps with today's install date over any hand-set or earlier-stamped cutover), `setids`, `unknown_fields` (`run`, `release_gate_work_kinds`, `review_findings_gate`, `run_analytics_telemetry`, `ci_checkup_interval_commits`, `ci_checkup_workflow`, `ci_checkup_branch`, `ci_red_exempt_sets`, `dependency_schema_cutover`), and `local.json` settings (`run_analytics_sharing`, `runtime_overrides`, `local_aliases`, `human_slug`, `worktree_path`, `common_dir`, `companion_dir`), while `resolve_existing_policy`, `resolve_project_context`, and `cli._run_install` also drop `enabled_hosts`, `role`, `non_secret_consent`, `companion_dir`, and non-default presets on `aw install -y`.
 
-- 2026-10-14 draft (antigravity): created from backlog item `qyevpr`.
+## Scope
+
+Preserve `cutovers`, `setids`, `unknown_fields`, and `non_secret_consent` when writing `project.json` and preserve `human_slug`, `worktree_path`, `common_dir`, `local_aliases`, `runtime_overrides`, `companion_dir`, and `unknown_fields` (`run_analytics_sharing`, `run_analytics_telemetry`) when writing `local.json` in `install_wizard.persist_project_policy` (`replace_config=False`); preserve empty-dict `cutovers`/`setids` in `ProjectPolicySchema.to_dict`; preserve `enabled_hosts`, `role`, `companion_dir`, `non_secret_consent`, and existing presets across `resolve_project_context`, `resolve_existing_policy`, `resolve_policy_noninteractive`, and `cli._run_install`; refuse a reinstall preset switch that would move config between the target and `AW_HOME` (relocation deferred to backlog `ui1aln`); add `CHANGELOG.md` entry; and add unit + subprocess regression tests in `tests/test_reinstall_preserves_config.py`.
 
 ## Goal
 
@@ -49,7 +35,7 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
 
 ### Task group 2: Merge existing `project.json` and `local.json` in `persist_project_policy`
 
-- [x] E-03 Update `install_wizard.persist_project_policy` (`agent_workflows/install_wizard.py:920`) so that when `replace_config` is `False` (the default) and `proj_json` already exists on disk, it reads the existing file as JSON and, when it is a `dict`, parses it via `project_schema.parse_portable_policy` and carries the parsed `cutovers`, `setids`, `unknown_fields`, and merged `non_secret_consent` (`{**existing_consent, **policy.non_secret_consent}`) into the `ProjectPolicySchema` written to `proj_json` before `_config.sync_cutovers_on_install` runs. `parse_portable_policy` already accepts a partial pre-wizard document (it defaults missing `preset`/`role`/`placements`, F-07), so no separate partial-document parser is needed. When the existing file is unreadable, not a JSON object, or `parse_portable_policy` raises `ValueError` (unknown `preset` such as a previously stored un-normalized alias, unknown `role`, or `schema_version > 2`), fall back to the raw dict: carry `cutovers` and `setids` only when each is a `dict`, `non_secret_consent` only when a `dict`, and every other top-level key not in the `ProjectPolicySchema` field set as an unknown field, so nothing a human wrote is dropped (spec `20260810-1447-01` Section 7, "unknown fields ... remain preserved"); a file that is not valid JSON at all is left to be overwritten exactly as today (no new failure mode). When `replace_config=True`, write a fresh `ProjectPolicySchema` without merging prior policy keys.
+- [x] E-03 Update `install_wizard.persist_project_policy` (`agent_workflows/install_wizard.py:920`) so that when `replace_config` is `False` (the default) and `proj_json` already exists on disk, it reads the existing file as JSON and, when it is a `dict`, parses it via `project_schema.parse_portable_policy` and carries the parsed `cutovers`, `setids`, `unknown_fields`, and merged `non_secret_consent` (`{**existing_consent, **policy.non_secret_consent}`) into the `ProjectPolicySchema` written to `proj_json` before `_config.sync_cutovers_on_install` runs. `parse_portable_policy` already accepts a partial pre-wizard document (it defaults missing `preset`/`role`/`placements`, F-07), so no separate partial-document parser is needed. When the existing file is unreadable, not a JSON object, or `parse_portable_policy` raises `ValueError` (unknown `preset` such as a previously stored un-normalized alias, unknown `role`, or `schema_version > 2`), fall back to the raw dict: carry `cutovers` and `setids` only when each is a `dict`, `non_secret_consent` only when a `dict`, and every other top-level key not in the `ProjectPolicySchema` field set as an unknown field, so nothing a human wrote is dropped (spec `20260810-hc47zz-01` Section 7, "unknown fields ... remain preserved"); a file that is not valid JSON at all is left to be overwritten exactly as today (no new failure mode). When `replace_config=True`, write a fresh `ProjectPolicySchema` without merging prior policy keys.
   - Depends on: E-02
   - Expected outcome: Calling `persist_project_policy(repo_path, policy)` on a repository with existing `project.json` preserves `cutovers` (including earlier or hand-set dates such as `cutovers.spec_id6 = "2020-01-01"` so `sync_cutovers_on_install` only fills missing feature keys), `setids`, `unknown_fields` (`run`, `release_gate_work_kinds`, `review_findings_gate`, `run_analytics_telemetry`, `ci_checkup_*`, `ci_red_exempt_sets`, `dependency_schema_cutover`, and custom keys), and existing `non_secret_consent` entries, while `persist_project_policy(..., replace_config=True)` resets `project.json` to the fresh wizard schema plus newly synced cutovers.
   - Execution state: performed
@@ -157,7 +143,7 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
 
 ## Spec / documentation sync
 
-- Add one `- Fixed:` bullet to the `## 2.0.0 (pending)` section of `CHANGELOG.md` with zero em or en dashes (E-07). No spec amendment is required: `.aw/records/specs/implemented/20260810-1447-01-physical-aw-hierarchy-placement-and-migration.spec.md` Section 7 (`## 7. Configuration and precedence`) already defines `project.json`/`local.json` as versioned JSON whose unknown fields "remain preserved", and `project_schema.parse_portable_policy` / `parse_local_binding` already round-trip `unknown_fields`, `cutovers`, and `setids`; this plan makes the install writer honor that existing contract. The new cross-placement refusal is install-wizard behavior, not a spec-governed contract change, and the relocation design that would need spec text is carried by `ui1aln`.
+- Add one `- Fixed:` bullet to the `## 2.0.0 (pending)` section of `CHANGELOG.md` with zero em or en dashes (E-07). No spec amendment is required: `.aw/records/specs/implemented/20260810-hc47zz-01-hc47zz-physical-aw-hierarchy-placement-and-migration.spec.md` Section 7 (`## 7. Configuration and precedence`) already defines `project.json`/`local.json` as versioned JSON whose unknown fields "remain preserved", and `project_schema.parse_portable_policy` / `parse_local_binding` already round-trip `unknown_fields`, `cutovers`, and `setids`; this plan makes the install writer honor that existing contract. The new cross-placement refusal is install-wizard behavior, not a spec-governed contract change, and the relocation design that would need spec text is carried by `ui1aln`.
 
 ## Open questions
 

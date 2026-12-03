@@ -1,31 +1,17 @@
+---
+id: y5od1h
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/y5od1h.jsonl; use `aw show y5od1h`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Bounded missing-input repair without original-checkout access
 
-- Date: 2026-09-01
-- Kind: child
-- Concern: Once an isolated worker is told to use only lane-relative paths, a genuinely missing file becomes a dead end: the worker's only recourse would be to reach out of the lane, which is exactly what containment forbids. Without a bounded way to REPORT the need, strictness alone converts a recoverable situation into a silent failure or a permission hang. AMENDED 2026-09-01: this plan formerly also repaired the need by copying the file in, which required classifying secrets; spec `R3.3a` withdrew both, so the cycle now reports and refuses.
-- Scope: Implement the missing-input REPORT-AND-REFUSE cycle: a deterministic report token, preserve-and-pause, coordinator-only resolution, one shared classification path for a denied permission event, and a precise refusal record. Implements spec `7ckptx` R3.1, R3.2, R3.3, R3.5, R3.6, R3.7 and nothing else. AMENDED 2026-09-01: R3.3a withdrew the permit-and-copy branch, the secret vocabulary (R3.3a-1/1a/1b/2), R3.3b's tracked-file test, and R3.4's copy; this plan no longer implements any of them.
-- Scope-Paths: agent_workflows/lane_containment.py, agent_workflows/oc_runipd.py, agent_workflows/agy_runipd.py, agent_workflows/worktree_lease.py, tests/test_missing_input_repair.py
-- Item-Dependencies: executed:lhmrhx, executed:nna8yz
-- From-Spec: 7ckptx
-- Blocks-Release: next
-- Status: executed
-- Readiness: go-pending-approval
-- Set: lanectn
-- Order: 4
-- Highest E allocated: 06
-- Author: opencode/its_direct/pt3-claude-opus-5-1m-us
-- Id: y5od1h
+## Concern
 
-## Workflow history
-- 2026-09-06 executed (aw oc run): aw oc run self-finalize: y5od1h verified (set lanectn, attempt 1). [Scope reconciliation - in-scope-unmodified agent_workflows/worktree_lease.py: declared-but-unmodified (auto-acknowledged by aw oc run)]
-- 2026-09-06 executed (aw oc run, opencode/its_direct/pt3-claude-opus-5-1m-us): E-01..E-06 performed (E-03 discharged by WITHDRAWAL, no secret vocabulary added), V-01..V-06 pass with five sabotage runs. Host-neutral cycle in `lane_containment.py`; both drivers wired identically. FOUR DECISIONS recorded, of which two matter: prerequisite `nna8yz` is `executed` but on an UNMERGED lane, and I proceeded because its only cited consumer (R3.4's manifest revision) was withdrawn by `R3.3a`, so this plan imports nothing from it; and `wtiso_gate`'s two missing-input stubs were LEFT RAISING for `604wra`, whose measured ownership table claims those bodies and whose scope fence (not mine) includes that module. TWO SELF-INFLICTED PROBLEMS DISCLOSED: I initially edited the MAIN CHECKOUT by absolute path instead of my lane (captured, path-scoped-reverted, re-applied in-lane; a co-worker's staged deletion left untouched), and my first wiring placement broke `test_runner_stop.py::PollWiringTests` by widening a character-distance window it asserts - fixed by MOVING my call after the poll in both drivers rather than relaxing the sibling's bound.
-- 2026-09-05 approved (aw set): status set to approved
-- 2026-09-01 /plan-review (opencode/its_direct/pt3-claude-opus-5-1m-us): REVIEWED; round 2 is a DISCLOSED SELF-REVIEW (I authored this plan, so it is weaker evidence than round 1, which was independent and performed by codex/gpt-5). Round 1's PR-* findings were all resolved and moved to FIXED in the typed review record; round 2 then found 2 further findings, SR-001, SR-002 (both FIXED; also amended by the R3.3a withdrawal), of which four across the Set were defects I INTRODUCED while fixing round 1. Round 2 is appended to the plan-specific typed review record.
-- 2026-09-01 reviewed (aw set): /aw plan-review round 1 complete; all findings ACCEPTED and resolved. Every one was verified against the artifact before fixing. Two were serious: (1) my orchestrator claimed a proven-complete dependency graph while two children's metadata omitted edges their own prose required, which is the same CLASS of defect that got the predecessor tch3bo rejected - the proof had checked acyclicity only and never metadata-vs-prose agreement; (2) the spec's secret vocabulary was derived from THIS repository's ignore file with no floor, which would admit secrets in a managed target repo, fixed by a maintainer-approved spec amendment adding a built-in floor, union-only composition, and fail-closed behavior. Also fixed: the right-sizing complaint that I complied on E-item count while hiding each second driver's whole implementation in one 'mirror' item (now host-neutral code plus thin adapters), stale hardcoded suite baselines (now measure-at-execution-time and compare failures by identity), a genuine data-model error where retention read the input manifest for OUTPUT collection state (now an attempt-keyed collection receipt owned by the plan that owns collection), and an unfollowable instruction to read docstring owner labels that name superseded phases (now a measured predicate ownership table).
-- 2026-09-01 to-review (aw set): plan-review 04/PR-001: E-04 routes a DENIED host-permission event through the classifier, and that seam is owned by lhmrhx. The prose said so; the metadata did not. A scheduler reading metadata could have started this plan before the event schema existed.
+Once an isolated worker is told to use only lane-relative paths, a genuinely missing file becomes a dead end: the worker's only recourse would be to reach out of the lane, which is exactly what containment forbids. Without a bounded way to REPORT the need, strictness alone converts a recoverable situation into a silent failure or a permission hang. AMENDED 2026-09-01: this plan formerly also repaired the need by copying the file in, which required classifying secrets; spec `R3.3a` withdrew both, so the cycle now reports and refuses.
 
-- 2026-09-01 to-review (opencode/its_direct/pt3-claude-opus-5-1m-us): fourth child of Set `lanectn`. Requires `nna8yz` executed, because R3.4's manifest REVISION uses the sealing and revision mechanism that plan builds. The predecessor `tch3bo` was rejected partly here (PR-004): it implemented classification and copying only, covering three of the research's five steps, and called that a bounded repair cycle. This plan implements all five.
-- 2026-09-01 draft (opencode/its_direct/pt3-claude-opus-5-1m-us): created.
+## Scope
+
+Implement the missing-input REPORT-AND-REFUSE cycle: a deterministic report token, preserve-and-pause, coordinator-only resolution, one shared classification path for a denied permission event, and a precise refusal record. Implements spec `7ckptx` R3.1, R3.2, R3.3, R3.5, R3.6, R3.7 and nothing else. AMENDED 2026-09-01: R3.3a withdrew the permit-and-copy branch, the secret vocabulary (R3.3a-1/1a/1b/2), R3.3b's tracked-file test, and R3.4's copy; this plan no longer implements any of them.
 
 ## Goal
 

@@ -1,10 +1,9 @@
+---
+subject: 5q9a6a
+subject_type: ipd
+---
+<!-- aw-managed: review metadata lives in .aw/records/meta/5q9a6a.jsonl; use aw show 5q9a6a; agents read .aw/AGENT_QUICKSTART.md -->
 # Review: Record the runtime-demonstration reachability property of Required evidence in spec Section 5.4
-
-- Subject-Id: 5q9a6a
-- Subject-Type: ipd
-- Reviewed-At: 2026-10-02
-- Reviewer: opencode its_direct/pt3-claude-opus-5.5-1m-us
-- Verdict: APPROVE WITH REVISIONS APPLIED
 
 ## Round 1
 

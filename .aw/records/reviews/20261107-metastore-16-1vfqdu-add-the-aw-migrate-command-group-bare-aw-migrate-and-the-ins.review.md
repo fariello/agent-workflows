@@ -1,10 +1,9 @@
+---
+subject: 1vfqdu
+subject_type: ipd
+---
+<!-- aw-managed: review metadata lives in .aw/records/meta/1vfqdu.jsonl; use aw show 1vfqdu; agents read .aw/AGENT_QUICKSTART.md -->
 # Review findings: plan 1vfqdu
-
-- Subject-Id: 1vfqdu
-- Subject-Type: ipd
-- Reviewed-At: 2026-11-14
-- Reviewer: antigravity/claude-opus-5.5
-- Verdict: REVIEWED - OPEN QUESTIONS
 
 ## Round 1
 

@@ -1,14 +1,8 @@
-- Id: xv2zhy
-- Status: done
-- Set: xv2zhy
-- Priority: medium
-- Work-Kind: chore
-- Summary: Five runner_shared definitions are unreachable dead copies, and unreachable shared code rots undetected
-
-## Workflow history
-- 2026-09-26 done (aw set): Retired MOOT (verified 2026-09-26 at 2f77995d): 4 of the 5 dead copies are gone (classify_recovery_disposition/build_verify_and_continue_notice via cdxcbh adef0e6a, reconcile_disposition 6b94a4d9, route_recovery_turn now delegated). The remaining _record_forced_stop host copies are owned by approved plan 184tn9, and the general --triples guard by open backlog yo0ooe.
-- 2026-09-22 created (aw backlog): Five runner_shared definitions are unreachable dead copies, and unreachable shared code rots undetected
-
+---
+id: xv2zhy
+status: done
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/xv2zhy.jsonl; use `aw show xv2zhy`; agents read .aw/AGENT_QUICKSTART.md -->
 Found while executing plan li44r9 (hostdedup Order 01). REPORTED AS A CLASS, because one instance of it
 was a real latent defect that li44r9 had to fix mid-execution.
 
@@ -47,3 +41,7 @@ is its first test.
 GENERALIZABLE GUARD WORTH CONSIDERING: a shared definition that no host reaches is invisible to every
 test, so a cheap check for 'defined in runner_shared and also defined in every host' would surface this
 class automatically. `tools/runner_fork_scan.py --triples` reports it today but nothing gates on it.
+
+## Summary
+
+Five runner_shared definitions are unreachable dead copies, and unreachable shared code rots undetected

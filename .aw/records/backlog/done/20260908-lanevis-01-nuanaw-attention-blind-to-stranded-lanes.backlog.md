@@ -1,17 +1,15 @@
-- Id: nuanaw
-- Status: done
-- Blocks-Release: next
-- Set: lanevis
-- Priority: high
-- Work-Kind: bug
-- Summary: aw attention is blind to a stranded lane, so unintegrated work is invisible to the one cross-tree view: 11 lanes sat unnoticed and plan 03ie04 was paid for twice ($49.42) because the first lane stranded silently
-
-## Workflow history
-- 2026-09-17 set (aw backlog): closed by aw oc run: IPD pr5b0t executed (every IPD carrier is executed and this run executed .aw/records/plans/executed/20260908-lanestrand-01-pr5b0t-report-every-stranded-lane-in-aw-attention-and-fail-its-chec.ipd.md); evidence .aw/records/plans/executed/20260908-lanestrand-01-pr5b0t-report-every-stranded-lane-in-aw-attention-and-fail-its-chec.ipd.md
-
+---
+id: nuanaw
+status: done
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/nuanaw.jsonl; use `aw show nuanaw`; agents read .aw/AGENT_QUICKSTART.md -->
 FOUND 2026-09-08 by the maintainer, after ELEVEN lanes sat unnoticed in `.aw/worktrees/` holding
 fully validated, unintegrated work. The maintainer's words: "IT CONSISTENTLY RESULTS IN DOZENS OF
 POTENTIALLY LOST WORKSTREAMS."
+
+## Summary
+
+aw attention is blind to a stranded lane, so unintegrated work is invisible to the one cross-tree view: 11 lanes sat unnoticed and plan 03ie04 was paid for twice ($49.42) because the first lane stranded silently
 
 ## The gap
 

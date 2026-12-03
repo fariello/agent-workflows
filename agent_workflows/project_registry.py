@@ -1,7 +1,7 @@
 """AW project identity, Git common-dir probe, and versioned registry (IPD 20260809-awlayout-02).
 
 This module implements the project identity, matching engine, and durable AW_HOME registry
-specified by ``.agents/docs/specs/20260809-2211-01-aw-project-layout-storage-wizard-and-state.spec.md`` Section 8.
+specified by ``.agents/docs/specs/20260809-kso0s4-01-kso0s4-aw-project-layout-storage-wizard-and-state.spec.md`` Section 8.
 
 Invariants:
 - ATOMIC & LOCKED: Registry writes use a same-directory lock file (`registry.json.lock`),

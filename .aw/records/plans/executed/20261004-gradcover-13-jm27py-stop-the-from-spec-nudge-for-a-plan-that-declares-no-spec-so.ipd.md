@@ -1,30 +1,17 @@
+---
+id: jm27py
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/jm27py.jsonl; use `aw show jm27py`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Stop the From-Spec nudge for a plan that declares no spec source or edits the cited spec
 
-- Date: 2026-10-04
-- Kind: child
-- Concern: `check_engine.check_plan_spec_link_missing` (rule `check.plan-spec-link-missing`, severity `info`) flags every pending plan whose `- Concern:`, `- Scope:` or `- Scope-Paths:` mentions a known spec id6 and whose `- From-Spec:` is missing or an absent sentinel. It treats a mention as evidence that the plan was produced FROM that spec, which is a guess: a plan that amends a spec, or is merely constrained by one, mentions it too. It also cannot be silenced honestly: `ipd_schema.source_link_is_absent` maps `-`, `none` and `unresolved` alike to "absent", so writing `- From-Spec: none` (the author's explicit answer "not produced from a spec") still fires the nudge, and the shipped test `test_plan_carrying_absent_sentinel` pins that for `-`. Measured 2026-10-04: 23 live findings, nine of them on plans of Set `gradcover`, which amends `25kzda` and must NOT carry `From-Spec: 25kzda` because Order 08 (`24qw39`) counts active plans with a real `From-Spec` as that spec's continued handoff output. The rule should fire exactly when a plan mentions a spec and its author has not declared the relationship.
-- Scope: IN: in `check_plan_spec_link_missing`, treat two declarations as an answer: (a) `- From-Spec:` set to an explicit "no spec source" sentinel (`none` or `-`), and (b) the plan's `- Scope-Paths:` containing the cited spec's own file path (the plan edits that spec, which `AGENTS.md` requires to be declared there); keep `unresolved` and a missing field as "not answered"; update the shipped test that pins `-` as firing, and add tests. OUT: the meaning of `-` in `aw ipd set --from-spec -` (it still REMOVES the line, so it stays "not answered"; only a written `- From-Spec: -` value counts); `source_link_is_absent` and every other caller of it (production counting, gate handoff and dangling checks keep treating `none` as no link); the rule's severity.
-- Scope-Paths: agent_workflows/check_engine.py, tests/test_check_engine_from_spec_missing.py
-- Item-Dependencies: none
-- Status: executed
-- Readiness: go-pending-approval
-- From-Spec: none
-- Work-Kind: bug
-- Priority: high
-- Blocks-Release: f33nrj
-- Set: gradcover
-- Order: 13
-- Highest E allocated: 03
-- Author: opencode its_direct/pt3-claude-opus-5.5-1m-us
-- Id: jm27py
+## Concern
 
-## Workflow history
-- 2026-10-06 executed (aw agy run model=Gemini-3.8-Flash-High): aw agy run self-finalize: jm27py verified (set gradcover, attempt 1).
-- 2026-10-06 approved (aw set): status set to approved
-- 2026-10-04 reviewed (aw set): /plan-review: APPROVE WITH REVISIONS APPLIED; PR-001..PR-005
+`check_engine.check_plan_spec_link_missing` (rule `check.plan-spec-link-missing`, severity `info`) flags every pending plan whose `- Concern:`, `- Scope:` or `- Scope-Paths:` mentions a known spec id6 and whose `- From-Spec:` is missing or an absent sentinel. It treats a mention as evidence that the plan was produced FROM that spec, which is a guess: a plan that amends a spec, or is merely constrained by one, mentions it too. It also cannot be silenced honestly: `ipd_schema.source_link_is_absent` maps `-`, `none` and `unresolved` alike to "absent", so writing `- From-Spec: none` (the author's explicit answer "not produced from a spec") still fires the nudge, and the shipped test `test_plan_carrying_absent_sentinel` pins that for `-`. Measured 2026-10-04: 23 live findings, nine of them on plans of Set `gradcover`, which amends `25kzda` and must NOT carry `From-Spec: 25kzda` because Order 08 (`24qw39`) counts active plans with a real `From-Spec` as that spec's continued handoff output. The rule should fire exactly when a plan mentions a spec and its author has not declared the relationship.
 
-- 2026-10-04 /plan-review (opencode its_direct/pt3-claude-opus-5.5-1m-us): APPROVE WITH REVISIONS APPLIED; PR-001 to PR-005. Spec-edit exemption made literal-file only (PR-001); remedy text names all three answers and the hand-edit form of `none` (PR-002); `hm1h3l` given `- From-Spec: none` so the Set is actually silenced (PR-003); quote/case normalization and extra tests (PR-004); gate honesty rule and F-03 context (PR-005).
-- 2026-10-04 to-review (opencode its_direct/pt3-claude-opus-5.5-1m-us): Authored as Order 13 of Set `gradcover` at the maintainer's request (2026-10-04) to stop the nudge firing on this Set's plans "in a manner that is consistently reliable to not give false positives or false negatives". The rule is made exact by keying on what the author DECLARED rather than inferring from prose. It is independent of every other child, so it carries no dependency.
+## Scope
+
+IN: in `check_plan_spec_link_missing`, treat two declarations as an answer: (a) `- From-Spec:` set to an explicit "no spec source" sentinel (`none` or `-`), and (b) the plan's `- Scope-Paths:` containing the cited spec's own file path (the plan edits that spec, which `AGENTS.md` requires to be declared there); keep `unresolved` and a missing field as "not answered"; update the shipped test that pins `-` as firing, and add tests. OUT: the meaning of `-` in `aw ipd set --from-spec -` (it still REMOVES the line, so it stays "not answered"; only a written `- From-Spec: -` value counts); `source_link_is_absent` and every other caller of it (production counting, gate handoff and dangling checks keep treating `none` as no link); the rule's severity.
 
 ## Goal
 

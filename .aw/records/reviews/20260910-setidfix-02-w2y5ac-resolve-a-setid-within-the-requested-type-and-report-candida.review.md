@@ -1,11 +1,13 @@
+---
+subject: w2y5ac
+subject_type: ipd
+---
+<!-- aw-managed: review metadata lives in .aw/records/meta/w2y5ac.jsonl; use aw show w2y5ac; agents read .aw/AGENT_QUICKSTART.md -->
 # Review: resolve a setid within the requested type and report candidates per type when it cannot, child w2y5ac (Set setidfix)
 
-- Subject-Id: w2y5ac
-- Subject-Type: ipd
-- Reviewed-At: 2026-09-10
-- Reviewer: opencode its_direct/pt3-claude-opus-5-1m-us
-- Verdict: APPROVE WITH REVISIONS APPLIED
-- Readiness: go-pending-approval
+## Readiness
+
+go-pending-approval
 
 ## Round 1
 

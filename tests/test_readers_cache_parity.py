@@ -12,6 +12,7 @@ from __future__ import annotations
 import io
 import json
 import os
+import shutil
 import subprocess
 from pathlib import Path
 from typing import Dict, List, Tuple
@@ -159,6 +160,7 @@ def _build_corpus_repo(tmp_path: Path, name: str = "corpus") -> Tuple[Path, Path
         json.dumps(
             {
                 "schema_version": 2,
+                "metadata_schema": 2,
                 "preset": "private-target",
                 "role": "target",
                 "placements": {
@@ -190,126 +192,158 @@ def _build_corpus_repo(tmp_path: Path, name: str = "corpus") -> Tuple[Path, Path
     ):
         (recs / sub).mkdir(parents=True, exist_ok=True)
 
-    plan_p = recs / "plans" / "pending" / "20261101-cset-01-pln001-clean-plan.ipd.md"
-    plan_p.write_text(_plan_text("draft"), encoding="utf-8")
-
-    (
-        recs / "specs" / "approved" / "20261101-spc001-01-spc001-clean-spec.spec.md"
-    ).write_text(
-        RecordBuilder().spec(
-            title="Clean Spec",
+    builder = RecordBuilder(repo)
+    plan_p = Path(
+        builder.plan(
+            title="Clean Parity Plan",
             when="2026-11-01",
-            id6="spc001",
-            status="approved",
-            set="spc001",
-            order=1,
-            history=["- 2026-11-01 approved (by-human): approved"],
-            body="## Overview\n\nClean spec body.",
-            text_only=True,
-        ),
-        encoding="utf-8",
-    )
-
-    (
-        recs / "backlog" / "open" / "20261101-bklset-01-bkl001-clean-item.backlog.md"
-    ).write_text(
-        RecordBuilder().backlog(
-            id6="bkl001",
-            status="open",
-            set="bklset",
-            priority="low",
+            plan_role="child",
+            scope_paths="tests/test_readers_cache_parity.py",
+            item_dependencies="none",
+            status="draft",
             work_kind="chore",
-            summary="Clean backlog item",
-            when="2026-11-01",
-            body="### Problem Statement\n\nClean backlog body.",
-            text_only=True,
-        ),
-        encoding="utf-8",
-    )
-
-    (
-        recs
-        / "research"
-        / "20261101-rset-01-res001-clean-study-claude.research-report.md"
-    ).write_text(
-        RecordBuilder().research(
-            id6="res001",
-            when="2026-11-01",
-            set="rset",
+            priority="low",
+            set="cset",
             order=1,
-            topic=["cache"],
-            model="claude",
-            research_kind="research-report",
-            status="reference",
-            outcome="informational",
-            summary="Clean study",
-            consumed_by=[],
-            body="# Clean Study\n\nStudy body.\n",
-            text_only=True,
-        ),
-        encoding="utf-8",
+            slug="clean-plan",
+            highest_e_allocated="01",
+            author="tester",
+            review_depth="simple",
+            id6="pln001",
+            history=["- 2026-11-01 draft (tester): fixture state"],
+            open_questions="None.",
+            body=(
+                "## Goal\n\n"
+                "Verify cache parity across all five moved reader surfaces.\n\n"
+                "## Detailed Implementation Checklist (TODO)\n\n"
+                "- [ ] E-01 Run parity command\n"
+                "  - Depends on: none\n"
+                "  - Expected outcome: command outputs match across cache states\n"
+                "  - Execution state: pending\n\n"
+                "## Project conventions discovered (Step 0)\n\n"
+                "- Core tests run via pytest.\n\n"
+                "## Findings\n\n"
+                "- None.\n\n"
+                "## Proposed changes (ordered, validatable)\n\n"
+                "1. Run parity assertions.\n\n"
+                "## Deferred / out of scope (with reason)\n\n"
+                "None.\n\n"
+                "## Scope check\n\n"
+                "- Over-scope: none.\n"
+                "- Under-scope: none.\n\n"
+                "## Required tests / validation\n\n"
+                "Run pytest on the cache parity suite.\n\n"
+                "## Spec / documentation sync\n\n"
+                "N/A.\n\n"
+                "## Open questions\n\n"
+                "None.\n\n"
+                "## Validation and cross-check (verify before reporting done)\n\n"
+                "- [ ] V-01 validates E-01\n"
+                "  - Required evidence: paste pytest output showing every case passed\n"
+                "  - Observed evidence:\n"
+                "  - Result: pending\n\n"
+                "## Approval and execution gate\n\n"
+                "- Size assessment: standard\n"
+                "- Cohesion rationale: not required"
+            ),
+            raw_fields={
+                "Concern": "Verify cache parity across reader commands.",
+                "Scope": "Exercise cache states on a minimal fixture.",
+            },
+        )
     )
 
-    (
-        recs
-        / "prompts"
-        / "pending"
-        / "20261101-pset-01-prm001-clean-prompt.research-prompt.md"
-    ).write_text(
-        RecordBuilder().prompt(
-            prompt_kind="research",
-            id6="prm001",
-            set="pset",
-            status="pending",
-            when="2026-11-01",
-            body="# Clean Prompt\n\nPrompt body.",
-            text_only=True,
-        ),
-        encoding="utf-8",
+    builder.spec(
+        title="Clean Spec",
+        when="2026-11-01",
+        id6="spc001",
+        status="approved",
+        set="spc001",
+        order=1,
+        slug="clean-spec",
+        disposition="approved",
+        history=["- 2026-11-01 approved (by-human): approved"],
+        body="## Overview\n\nClean spec body.",
     )
 
-    (recs / "releases" / "20261101-rel001-01-rel001-v1-0-0.release.md").write_text(
-        RecordBuilder().release(
-            version="1.0.0",
-            when="2026-11-01",
-            id6="rel001",
-            status="planned",
-            set="rel001 (1.0.0)",
-            order=1,
-            body="# Release: 1.0.0\n\n## Summary\n\nRelease body.",
-            text_only=True,
-        ),
-        encoding="utf-8",
+    builder.backlog(
+        id6="bkl001",
+        status="open",
+        set="bklset",
+        order=1,
+        slug="clean-item",
+        disposition="open",
+        priority="low",
+        work_kind="chore",
+        summary="Clean backlog item",
+        when="2026-11-01",
+        body="### Problem Statement\n\nClean backlog body.",
     )
 
-    (
-        recs
-        / "walkthroughs"
-        / "20261101-wset-01-wlk001-clean-walkthrough.walkthrough.md"
-    ).write_text(
-        RecordBuilder().walkthrough(
-            when="2026-11-01",
-            id6="wlk001",
-            set="wset",
-            order=1,
-            body="# Walkthrough: wset\n\n## Summary\n\nWalkthrough body.",
-            text_only=True,
-        ),
-        encoding="utf-8",
+    builder.research(
+        id6="res001",
+        when="2026-11-01",
+        set="rset",
+        order=1,
+        slug="clean-study",
+        topic=["cache"],
+        model="claude",
+        research_kind="research-report",
+        status="reference",
+        outcome="informational",
+        summary="Clean study",
+        consumed_by=[],
+        body="# Clean Study\n\nStudy body.\n",
     )
 
-    (
-        recs / "roadmaps" / "20261101-rmset-01-rmp001-clean-roadmap.roadmap.md"
-    ).write_text(
-        "# Roadmap: Clean Roadmap\n\n"
-        "- Date: 2026-11-01\n"
-        "- Id: rmp001\n"
-        "- Set: rmset\n"
-        "- Order: 01\n\n"
-        "## Summary\n\nRoadmap body.\n",
-        encoding="utf-8",
+    builder.materialize(
+        "prompt",
+        id6="prm001",
+        fields={
+            "prompt_kind": "research",
+            "set": "pset",
+            "order": 1,
+            "status": "pending",
+            "created_day": "2026-11-01",
+            "short_description": "Clean prompt",
+        },
+        body="# Clean Prompt\n\nPrompt body.\n",
+        destination="prompts/pending/20261101-pset-01-prm001-clean-prompt.research-prompt.md",
     )
 
+    builder.release(
+        version="1.0.0",
+        when="2026-11-01",
+        id6="rel001",
+        status="planned",
+        set="rel001",
+        order=1,
+        slug="v1-0-0",
+        body="# Release: 1.0.0\n\n## Summary\n\nRelease body.\n",
+    )
+
+    builder.walkthrough(
+        when="2026-11-01",
+        id6="wlk001",
+        set="wset",
+        order=1,
+        slug="clean-walkthrough",
+        body="# Walkthrough: wset\n\n## Summary\n\nWalkthrough body.\n",
+    )
+
+    builder.materialize(
+        "roadmap",
+        id6="rmp001",
+        fields={
+            "title": "Clean Roadmap",
+            "set": "rmset",
+            "order": 1,
+        },
+        body="# Roadmap: Clean Roadmap\n\n## Summary\n\nRoadmap body.\n",
+        destination="roadmaps/20261101-rmset-01-rmp001-clean-roadmap.roadmap.md",
+    )
+
+    _delete_cache(repo / ".aw" / "state")
     return repo, plan_p
 
 
@@ -365,14 +399,32 @@ def _invoke_surface(repo: Path, plan_p: Path, command: str) -> Tuple[int, str]:
 
 
 @pytest.fixture(scope="module")
+def _corpus_template(tmp_path_factory: pytest.TempPathFactory) -> Tuple[Path, str]:
+    """Build one canonical corpus repo per module so log timestamps match across all clones."""
+    base = tmp_path_factory.mktemp("parity_corpus_tpl")
+    repo, plan_p = _build_corpus_repo(base, "tpl")
+    return repo, plan_p.relative_to(repo).as_posix()
+
+
+def _clone_corpus(
+    template: Tuple[Path, str], tmp_path: Path, name: str
+) -> Tuple[Path, Path]:
+    src, plan_rel = template
+    dst = (tmp_path / name).resolve()
+    shutil.copytree(src, dst)
+    return dst, dst / plan_rel
+
+
+@pytest.fixture(scope="module")
 def _cold_references(
     tmp_path_factory: pytest.TempPathFactory,
+    _corpus_template: Tuple[Path, str],
 ) -> Dict[str, Tuple[int, str]]:
     """Compute the cold-cache reference `(exit_code, output)` once per command."""
     refs: Dict[str, Tuple[int, str]] = {}
     base = tmp_path_factory.mktemp("parity_refs")
     for cmd in _COMMANDS:
-        ref_repo, ref_plan = _build_corpus_repo(base, f"ref_{cmd}")
+        ref_repo, ref_plan = _clone_corpus(_corpus_template, base, f"ref_{cmd}")
         assert not (ref_repo / ".aw" / "state" / "index.db").exists()
         ref_rc, ref_out = _invoke_surface(ref_repo, ref_plan, cmd)
         assert ref_out.strip() != ""
@@ -426,13 +478,16 @@ def _cold_references(
 @pytest.mark.parametrize("cache_state", _CACHE_STATES)
 def test_command_cache_state_parity(
     tmp_path: Path,
+    _corpus_template: Tuple[Path, str],
     _cold_references: Dict[str, Tuple[int, str]],
     command: str,
     cache_state: str,
 ) -> None:
     ref_rc, ref_out = _cold_references[command]
 
-    repo, plan_p = _build_corpus_repo(tmp_path, f"target_{command}_{cache_state}")
+    repo, plan_p = _clone_corpus(
+        _corpus_template, tmp_path, f"target_{command}_{cache_state}"
+    )
     state_dir = repo / ".aw" / "state"
     db_path = state_dir / "index.db"
 
@@ -498,8 +553,33 @@ def test_external_status_edit_visible_without_rebuild(tmp_path: Path) -> None:
     plan_item0 = next(it for it in data0["items"] if it["id"] == "pln001")
     assert plan_item0["native_status"] == "draft"
 
-    # Edit `- Status:` directly on disk outside artifact_meta (as git pull does).
-    plan_p.write_text(_plan_text("to-review"), encoding="utf-8")
+    # Mutate the authoritative log meta/pln001.jsonl and mirror directly on disk outside
+    # artifact_meta (as git pull does).
+    log_p = repo / ".aw" / "records" / "meta" / "pln001.jsonl"
+    existing_lines = [
+        ln for ln in log_p.read_text(encoding="utf-8").splitlines() if ln.strip()
+    ]
+    next_seq = len(existing_lines) + 1
+    transition_ev = artifact_meta.encode_event(
+        {
+            "v": 1,
+            "seq": next_seq,
+            "append": next_seq,
+            "at": "2026-11-02T00:00:00Z",
+            "actor": {"tool": "git-pull"},
+            "op": "transition",
+            "from": "draft",
+            "to": "to-review",
+            "message": "external pull transition",
+        }
+    )
+    log_p.write_text("\n".join(existing_lines) + "\n" + transition_ev, encoding="utf-8")
+    plan_p.write_text(
+        plan_p.read_text(encoding="utf-8").replace(
+            "status: draft\n", "status: to-review\n", 1
+        ),
+        encoding="utf-8",
+    )
 
     # Next aw find and aw attention must reflect the change with no rebuild.
     rc_f1, out_f1, _ = _run_cli(
@@ -533,18 +613,15 @@ def test_invalid_replacement_reported_not_omitted_or_stale(tmp_path: Path) -> No
     ctx = meta_cli.meta_context(repo)
 
     # Warm the cache with the valid draft plan.
+    orig_plan_text = plan_p.read_text(encoding="utf-8")
     rc_a0, out_a0, _ = _run_cli(
         ["attention", "--all", "--format", "json", "--dir", str(repo)]
     )
     assert rc_a0 == 0
     assert json.loads(out_a0)["valid"] is True
 
-    # Case 1: replace record with invalid UTF-8 bytes.
+    # Case 1: replace the record markdown file with invalid UTF-8 bytes -> attention flags unreadable.
     plan_p.write_bytes(b"\xff\xfe\x00\x00unparseable-record")
-    q1 = artifact_meta.query(project_context=ctx)
-    assert "pln001" in q1.incomplete
-    assert all(st.id6 != "pln001" for st in q1)
-
     rc_a1, out_a1, _ = _run_cli(
         ["attention", "--all", "--format", "json", "--dir", str(repo)]
     )
@@ -557,18 +634,9 @@ def test_invalid_replacement_reported_not_omitted_or_stale(tmp_path: Path) -> No
         for v in att1["violations"]
     )
 
-    rc_m1, out_m1, _ = _run_cli(["check", "meta", "--agent", "--dir", str(repo)])
-    assert rc_m1 == 1
-    meta_items1 = [json.loads(ln) for ln in out_m1.splitlines() if ln.strip()]
-    assert any(
-        rec.get("kind") == "item"
-        and rec.get("rule") == "meta.invalid-record"
-        and "pln001" in rec.get("location", "")
-        for rec in meta_items1
-    )
-
-    # Case 2: restore valid markdown and introduce a corrupt metadata log.
-    plan_p.write_text(_plan_text("draft"), encoding="utf-8")
+    # Case 2: restore valid markdown and corrupt the authoritative metadata log ->
+    # artifact_meta.query marks incomplete, attention fails invalid, check meta emits meta.invalid-log.
+    plan_p.write_text(orig_plan_text, encoding="utf-8")
     meta_dir = repo / ".aw" / "records" / "meta"
     meta_dir.mkdir(parents=True, exist_ok=True)
     (meta_dir / "pln001.jsonl").write_text("{corrupt json line\n", encoding="utf-8")
@@ -599,68 +667,6 @@ def test_invalid_replacement_reported_not_omitted_or_stale(tmp_path: Path) -> No
         and "pln001.jsonl" in rec.get("location", "")
         for rec in meta_items2
     )
-
-
-# --------------------------------------------------------------------------------------------------
-# Legacy .agents/ record root parity
-# --------------------------------------------------------------------------------------------------
-
-
-def test_legacy_agents_record_root_visible_in_find_and_attention(
-    tmp_path: Path,
-) -> None:
-    repo = (tmp_path / "legacy_agents").resolve()
-    repo.mkdir()
-    _git(repo, "init", "-q")
-
-    plan_rel = ".agents/plans/pending/20261101-legset-01-leg001-legacy-plan.ipd.md"
-    plan_p = repo / plan_rel
-    plan_p.parent.mkdir(parents=True, exist_ok=True)
-    plan_p.write_text(
-        RecordBuilder().plan(
-            title="Legacy Root Plan",
-            when="2026-11-01",
-            id6="leg001",
-            status="approved",
-            set="legset",
-            order=1,
-            body="## Goal\n\nVerify legacy .agents/ record root stays visible.",
-            text_only=True,
-        ),
-        encoding="utf-8",
-    )
-
-    # Cold run
-    rc_f_cold, out_f_cold, err_f_cold = _run_cli(
-        ["find", "plans", "leg001", "--paths", "--dir", str(repo)]
-    )
-    assert rc_f_cold == 0 and err_f_cold == ""
-    assert out_f_cold.strip() == plan_rel
-
-    rc_a_cold, out_a_cold, err_a_cold = _run_cli(
-        ["attention", "--all", "--format", "json", "--dir", str(repo)]
-    )
-    assert rc_a_cold == 0 and err_a_cold == ""
-    att_cold = json.loads(out_a_cold)
-    assert att_cold["valid"] is True
-    assert len(att_cold["items"]) == 1
-    assert att_cold["items"][0]["id"] == "leg001"
-    assert att_cold["items"][0]["path"] == plan_rel
-    assert att_cold["items"][0]["native_status"] == "approved"
-    assert att_cold["items"][0]["attention_class"] == "ready"
-
-    # Warm run must be byte-identical
-    rc_f_warm, out_f_warm, _ = _run_cli(
-        ["find", "plans", "leg001", "--paths", "--dir", str(repo)]
-    )
-    assert rc_f_warm == 0
-    assert out_f_warm == out_f_cold
-
-    rc_a_warm, out_a_warm, _ = _run_cli(
-        ["attention", "--all", "--format", "json", "--dir", str(repo)]
-    )
-    assert rc_a_warm == 0
-    assert out_a_warm == out_a_cold
 
 
 # --------------------------------------------------------------------------------------------------
@@ -702,27 +708,28 @@ def test_companion_fixture_find_cache_parity(tmp_path: Path) -> None:
         encoding="utf-8",
     )
 
-    comp_plan = (
-        companion
-        / "records"
-        / "plans"
-        / "pending"
-        / "20261101-cmpset-01-cmp001-companion-plan.ipd.md"
+    ctx = meta_cli.meta_context(target)
+    res = artifact_meta.create(
+        "cmp001",
+        "ipd",
+        {
+            "title": "Companion Plan",
+            "status": "approved",
+            "plan_role": "child",
+            "set": "cmpset",
+            "order": 1,
+            "author": "tester",
+            "priority": "medium",
+            "work_kind": "chore",
+            "scope_paths": "README.md",
+            "item_dependencies": "none",
+        },
+        "# IPD: Companion Plan\n\n## Goal\n\nCompanion records lookup parity.\n",
+        destination="plans/pending/20261101-cmpset-01-cmp001-companion-plan.ipd.md",
+        project_context=ctx,
+        actor={"tool": "test"},
     )
-    comp_plan.parent.mkdir(parents=True, exist_ok=True)
-    comp_plan.write_text(
-        RecordBuilder().plan(
-            title="Companion Plan",
-            when="2026-11-01",
-            id6="cmp001",
-            status="approved",
-            set="cmpset",
-            order=1,
-            body="## Goal\n\nCompanion records lookup parity.",
-            text_only=True,
-        ),
-        encoding="utf-8",
-    )
+    assert res.get("committed") is True
 
     state_dir = target / ".aw" / "state"
     rc_cold, out_cold, err_cold = _run_cli(

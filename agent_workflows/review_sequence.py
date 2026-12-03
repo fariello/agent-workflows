@@ -273,19 +273,31 @@ def render_prompt(
     return content
 
 
-def structural_diff(before: str, after: str) -> tuple[list[str], list[str]]:
+def structural_diff(
+    before: str,
+    after: str,
+    *,
+    state_before: Any = None,
+    state_after: Any = None,
+) -> tuple[list[str], list[str]]:
     """Implement the structural preservation check of spec Section 6.1 over ipd_lint.parse.
 
     Returns (refused_list, confirm_only_list).
     """
-    doc_b = ipd_lint.parse(before or "")
-    doc_a = ipd_lint.parse(after or "")
-    fm_b = _state_to_front_matter(
-        artifact_meta.read_text(before or "", record_type="ipd")
+    st_b = (
+        state_before
+        if state_before is not None
+        else artifact_meta.read_text(before or "", record_type="ipd")
     )
-    fm_a = _state_to_front_matter(
-        artifact_meta.read_text(after or "", record_type="ipd")
+    st_a = (
+        state_after
+        if state_after is not None
+        else artifact_meta.read_text(after or "", record_type="ipd")
     )
+    doc_b = ipd_lint.parse(before or "", state=st_b)
+    doc_a = ipd_lint.parse(after or "", state=st_a)
+    fm_b = _state_to_front_matter(st_b)
+    fm_a = _state_to_front_matter(st_a)
 
     refused: list[str] = []
     confirm: list[str] = []
@@ -497,6 +509,7 @@ def check_S5(
     *,
     repo_root: Path | None = None,
     plan_path: Path | None = None,
+    state_after: Any = None,
 ) -> str | None:
     """Postcondition check for S5 (Open questions).
 
@@ -504,7 +517,7 @@ def check_S5(
     check.review-finding-unescalated reports nothing for this review record.
     """
     try:
-        doc = ipd_lint.parse(plan_text_after or "")
+        doc = ipd_lint.parse(plan_text_after or "", state=state_after)
     except Exception:
         return "Every open question has `Blocking:` and `Status:`."
 
@@ -515,11 +528,19 @@ def check_S5(
             return "Every open question has `Blocking:` and `Status:`."
 
     if review_text:
-        plan_id6 = None
-        if plan_path is not None:
+        plan_id6: str | None = None
+        if (
+            state_after is not None
+            and getattr(state_after, "id6", None)
+            and not getattr(state_after, "id_derived", False)
+        ):
+            plan_id6 = str(state_after.id6).strip() or None
+        if not plan_id6 and plan_path is not None:
             m = re.search(r"-([a-z0-9]{6})-", plan_path.name)
             if m:
                 plan_id6 = m.group(1)
+        if not plan_id6:
+            plan_id6 = artifact_meta.read_mirror_id6(plan_text_after or "")
         if not plan_id6:
             st_after = artifact_meta.read_text(plan_text_after or "", record_type="ipd")
             if st_after.id6 and not getattr(st_after, "id_derived", False):
@@ -527,21 +548,41 @@ def check_S5(
         if not plan_id6:
             plan_id6 = check_engine._read_item_id(plan_text_after)
 
-        # Ensure minimal review metadata if missing in snippet
+        # Preserve spec 4sd62s Section 4.1a YAML review mirrors (valid or malformed)
+        # without prepending legacy bullets so valid mirrors are not corrupted and
+        # malformed YAML headers fail closed in evaluate_review_finding_escalation.
+        first_rev_lines = (review_text or "").lstrip("\ufeff").splitlines()
+        starts_with_yaml_mirror = bool(
+            first_rev_lines and first_rev_lines[0].strip() == "---"
+        )
+
+        # Ensure minimal legacy review metadata if missing in snippet
         fixed_rev_text = review_text
-        meta_needed: list[str] = []
-        if "- subject-id:" not in review_text.lower():
-            meta_needed.append(f"- Subject-Id: {plan_id6 or 'pln001'}")
-        if "- subject-type:" not in review_text.lower():
-            meta_needed.append("- Subject-Type: ipd")
-        if "- reviewed-at:" not in review_text.lower():
-            meta_needed.append("- Reviewed-At: 2026-10-25")
-        if "- reviewer:" not in review_text.lower():
-            meta_needed.append("- Reviewer: test")
-        if "- verdict:" not in review_text.lower():
-            meta_needed.append("- Verdict: APPROVE")
-        if meta_needed:
-            fixed_rev_text = "\n".join(meta_needed) + "\n\n" + review_text
+        if not starts_with_yaml_mirror:
+            meta_needed: list[str] = []
+            if "- subject-id:" not in review_text.lower():
+                meta_needed.append(f"- Subject-Id: {plan_id6 or 'pln001'}")
+            if "- subject-type:" not in review_text.lower():
+                meta_needed.append("- Subject-Type: ipd")
+            if "- reviewed-at:" not in review_text.lower():
+                meta_needed.append("- Reviewed-At: 2026-10-25")
+            if "- reviewer:" not in review_text.lower():
+                meta_needed.append("- Reviewer: test")
+            if "- verdict:" not in review_text.lower():
+                meta_needed.append("- Verdict: APPROVE")
+            if meta_needed:
+                fixed_rev_text = "\n".join(meta_needed) + "\n\n" + review_text
+
+        eval_plan_text = plan_text_after or ""
+        if (
+            plan_id6
+            and not artifact_meta.read_mirror_id6(eval_plan_text)
+            and not check_engine._read_item_id(eval_plan_text)
+        ):
+            eval_plan_text = (
+                artifact_meta.render_in_file_mirror(plan_id6, "ipd", "to-review")
+                + eval_plan_text
+            )
 
         with tempfile.TemporaryDirectory() as td:
             tmp_dir = Path(td)
@@ -553,7 +594,7 @@ def check_S5(
             drift = check_engine.evaluate_review_finding_escalation(
                 r_root,
                 plan_path=p_path,
-                plan_text=plan_text_after,
+                plan_text=eval_plan_text,
                 open_questions=doc.open_questions,
                 review_index={plan_id6: [rev_file]} if plan_id6 else None,
             )
@@ -563,8 +604,70 @@ def check_S5(
     return None
 
 
-def count_verdict_bearing_entries(plan_text: str) -> int:
+def _log_event_verdict_summary(ev: Mapping[str, Any]) -> str | None:
+    """Return a stable verdict summary string for a verdict-bearing log event, or None."""
+    op = ev.get("op")
+    if op == "review":
+        if ev.get("source") == "review-file":
+            return None
+        if ev.get("review_kind") != "gate":
+            return None
+        actor = ev.get("actor")
+        tool = (
+            str(actor.get("tool") or "").strip() if isinstance(actor, Mapping) else ""
+        )
+        if tool == "aw ipd recheck-readiness":
+            return None
+        token = None
+        for cand in (ev.get("verdict"), ev.get("legacy_verdict"), ev.get("message")):
+            if isinstance(cand, str) and cand.strip():
+                token, _ = plan_readiness.classify_verdict(cand)
+                if token is not None:
+                    break
+        if token is None:
+            return None
+        return (
+            f"seq={ev.get('seq')} op=review round={ev.get('round')} "
+            f"verdict={token} readiness={ev.get('readiness') or ''}"
+        )
+    if op in ("transition", "status"):
+        to_val = str(ev.get("to") or ev.get("to_status") or "").strip().lower()
+        if to_val != "reviewed":
+            return None
+        msg = str(ev.get("message") or "").strip()
+        if not msg:
+            return None
+        is_tagged = bool(plan_readiness._LEADING_VERDICT_RE.search(msg))
+        if not is_tagged:
+            first_clause = re.split(r"[:;]", msg, maxsplit=1)[0]
+            is_tagged = bool(
+                plan_readiness._WORKFLOW_NAME_CLAUSE_RE.search(first_clause)
+            )
+        if not is_tagged:
+            return None
+        token, _ = plan_readiness.classify_verdict(msg)
+        if token is None:
+            return None
+        return f"seq={ev.get('seq')} op={op} to=reviewed verdict={token}"
+    if op == "legacy":
+        line = ev.get("line")
+        if isinstance(line, str) and plan_readiness.is_review_history_entry(line):
+            m = plan_readiness._HISTORY_RECORD_PARTS_RE.match(line)
+            msg = m.group("msg") if m else line
+            token, _ = plan_readiness.classify_verdict(msg)
+            if token is not None:
+                return line
+    return None
+
+
+def count_verdict_bearing_entries(
+    plan_text: str,
+    *,
+    history: Sequence[Mapping[str, Any]] | None = None,
+) -> int:
     """Count history entries that are review records and contain a classified verdict."""
+    if history is not None:
+        return sum(1 for ev in history if _log_event_verdict_summary(ev) is not None)
     count = 0
     for candidate in artifact_meta.history_records(plan_text or "").records:
         if not plan_readiness.is_review_history_entry(candidate):
@@ -577,16 +680,34 @@ def count_verdict_bearing_entries(plan_text: str) -> int:
     return count
 
 
-def verdict_outputs(plan_text: str) -> tuple[str | None, str | None, str]:
+def verdict_outputs(
+    plan_text: str,
+    *,
+    state: Any = None,
+    history: Sequence[Mapping[str, Any]] | None = None,
+) -> tuple[str | None, str | None, str]:
     """Return (readiness, Status value, newest_verdict raw entry) for the MD-15 guard."""
     try:
-        state = artifact_meta.read_text(plan_text or "", record_type="ipd")
-        rd = _readiness_from_state(state)
-        st = _status_from_state(state)
+        resolved_state = (
+            state
+            if state is not None
+            else artifact_meta.read_text(plan_text or "", record_type="ipd")
+        )
+        rd = _readiness_from_state(resolved_state)
+        st = _status_from_state(resolved_state)
     except Exception:
         rd = None
         st = None
-    newest = plan_readiness.newest_verdict(plan_text)[1]
+
+    if history is not None:
+        newest = ""
+        for ev in reversed(list(history)):
+            summary = _log_event_verdict_summary(ev)
+            if summary is not None:
+                newest = summary
+                break
+    else:
+        newest = plan_readiness.newest_verdict(plan_text)[1]
     return (rd, st, newest)
 
 
@@ -594,19 +715,20 @@ def restore_pre_s7_plan(
     pre_pass_text: str,
     current_text: str,
 ) -> str:
-    """Restore Readiness, Status, and remove added review history entries before S7 (MD-15 guard)."""
+    """Restore the pre-pass in-file mirror over the current body before S7 (MD-15 guard).
+
+    Post-cutover (spec 4.1) readiness and review history live in the plan's log and its
+    `.review.md` records, not in the file; the file carries only the in-file mirror (id and status)
+    and the body. So the restore puts back the pre-pass mirror and keeps the current body.
+    """
     from agent_workflows import artifact_meta as _am
 
-    return _am.restore_legacy_snapshot(
-        current_text,
-        pre_pass_text,
-        record_type="ipd",
-        drop_history_predicate=lambda stripped: (
-            plan_readiness.is_review_history_entry(stripped)
-            or "reviewed" in stripped.lower()
-            or "(aw set): status set to reviewed" in stripped
-        ),
-    )
+    pre_id = _am.read_mirror_id6(pre_pass_text or "")
+    if not pre_id:
+        return current_text
+    pre_body = _am._strip_leading_yaml_mirror(pre_pass_text)
+    pre_mirror = pre_pass_text[: len(pre_pass_text) - len(pre_body)]
+    return pre_mirror + _am._strip_leading_yaml_mirror(current_text)
 
 
 def check_S6(
@@ -640,6 +762,11 @@ def check_S7(
     plan_text_after: str,
     review_text: str,
     reply_text: str,
+    *,
+    state_before: Any = None,
+    state_after: Any = None,
+    history_before: Sequence[Mapping[str, Any]] | None = None,
+    history_after: Sequence[Mapping[str, Any]] | None = None,
 ) -> str | None:
     """Postcondition check for S7 (Finalize).
 
@@ -650,7 +777,11 @@ def check_S7(
     aw ipd lint --phase author reports no new error except IPD-Q501.
     """
     try:
-        state_a = artifact_meta.read_text(plan_text_after or "", record_type="ipd")
+        state_a = (
+            state_after
+            if state_after is not None
+            else artifact_meta.read_text(plan_text_after or "", record_type="ipd")
+        )
         rd = _readiness_from_state(state_a)
         st = _status_from_state(state_a)
     except Exception:
@@ -674,15 +805,27 @@ def check_S7(
             "`to-review`, and the round records an exhausted orchestrator repair."
         )
 
-    cb = count_verdict_bearing_entries(plan_text_before)
-    ca = count_verdict_bearing_entries(plan_text_after)
+    cb = count_verdict_bearing_entries(plan_text_before, history=history_before)
+    ca = count_verdict_bearing_entries(plan_text_after, history=history_after)
     if (ca - cb) != 1:
         return (
             "Exactly one verdict-bearing history entry was added during the invocation."
         )
 
-    res_b = ipd_lint.lint_text(plan_text_before or "", checkpoint="author")
-    res_a = ipd_lint.lint_text(plan_text_after or "", checkpoint="author")
+    loader_b = (lambda: list(history_before)) if history_before is not None else None
+    loader_a = (lambda: list(history_after)) if history_after is not None else None
+    res_b = ipd_lint.lint_text(
+        plan_text_before or "",
+        checkpoint="author",
+        state=state_before,
+        _history_loader=loader_b,
+    )
+    res_a = ipd_lint.lint_text(
+        plan_text_after or "",
+        checkpoint="author",
+        state=state_after,
+        _history_loader=loader_a,
+    )
     codes_b = {d.code for d in res_b.diagnostics}
     codes_a = {d.code for d in res_a.diagnostics}
     new_errs = (codes_a - codes_b) - {"IPD-Q501"}

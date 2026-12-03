@@ -1,35 +1,17 @@
+---
+id: g4719s
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/g4719s.jsonl; use `aw show g4719s`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Ship the writing standard file and point prompt wcisgc at it
 
-- Date: 2026-10-25
-- Kind: child
-- Concern: Spec `ecmw83` R-01 to R-04 require one shipped writing standard. Maintainer commit `0cbfcc706` (2026-11-02) shipped it at `.aw/system/workflows/technical-writing/technical-writing.md` with requirements 1 to 11, no dash rule (maintainer ruling), an install test, and the `AGENTS.md` pointer. The shipped file lacks the diagram requirement (R-04) and the proofreading procedure section (R-03), and prompt `wcisgc` still holds the procedure under `.aw/records/`, which the installer does not ship. Spec `ecmw83` still names the old path and the widened dash rule. The maintainer answered OQ-02 on 2026-11-05: keep the shipped file, amend the spec, and re-scope this plan.
-- Scope: Amend spec `ecmw83` R-01, R-02, MD-2, AC-01, AC-02, and its entity-table row to match the shipped file. Add requirement 12 (diagrams) and a proofreading procedure section to the shipped file. Reduce `wcisgc` to a pointer. Add a CHANGELOG line. EXCLUDES a new install test (the shipped `tests/test_technical_writing_delivery.py` covers installation), every other surface that references the standard (Orders 02, 04, 05, 06), the dash advisory (Order 03), and the spec's dash-dependent rows R-05 and R-07 and non-goals N1 and N2, which Orders 02 and 03 must be re-reviewed against.
-- Scope-Paths: .aw/system/workflows/technical-writing/technical-writing.md, .aw/records/prompts/reusable/20261017-revsteps-01-wcisgc-technical-artifact-proofreading.prompt.md, .aw/records/specs/to-review/20261025-writestd-01-ecmw83-writing-standard.spec.md, CHANGELOG.md
-- Item-Dependencies: none
-- Status: executed
-- Readiness: go-pending-approval
-- Review-Depth: standard
-- Work-Kind: feature
-- Priority: high
-- From-Backlog: qph7c5
-- From-Spec: ecmw83
-- Set: writestd
-- Order: 1
-- Highest E allocated: 06
-- Author: opencode its_direct/pt3-claude-opus-5.5-1m-us
-- Id: g4719s
+## Concern
 
-## Workflow history
-- 2026-11-07 executed (aw agy run model=Gemini-3.8-Flash-High): aw agy run self-finalize: g4719s verified (set writestd, attempt 1).
-- 2026-11-07 approved (aw set): status set to approved
-- 2026-11-05 /plan-review (opencode/its_direct/pt3-claude-opus-5.5-1m-us): APPROVE WITH REVISIONS APPLIED; round 4: maintainer answered OQ-02 (keep shipped file, amend spec, re-scope) and OQ-01 (moot); plan re-scoped; PR-001, PR-009 FIXED; PR-010 FIXED
-- 2026-11-05 /plan-review (opencode/its_direct/pt3-claude-opus-5.5-1m-us): REJECT - NEEDS REPLAN; round 3: PR-009 REPLAN (commit 0cbfcc706 shipped the standard at technical-writing/technical-writing.md, no dash rule; OQ-02 blocking); PR-001 still OPEN (OQ-01 blocking)
-- 2026-11-02 /plan-review (opencode/its_direct/pt3-claude-opus-5.5-1m-us): REVIEWED - OPEN QUESTIONS; round 2: round 1 (parked commit 9b2d88cfd) re-verified and carried forward; PR-001 still OPEN (OQ-01 blocking); PR-008 FIXED
-- 2026-11-02 reviewed (aw set): /plan-review round 1: REVIEWED - OPEN QUESTIONS; PR-001 open (OQ-01 blocking)
-- 2026-11-02 /plan-review (opencode/its_direct/pt3-claude-opus-5.5-1m-us): REVIEWED - OPEN QUESTIONS; PR-001 OPEN (escalated OQ-01, blocking); PR-002..PR-007 FIXED; review record .aw/records/reviews/20261025-writestd-01-g4719s-ship-the-writing-standard-file-and-point-prompt-wcisgc-at-it.review.md
-- 2026-10-26 to-review (aw set): authored review-ready from spec ecmw83 / backlog qph7c5
+Spec `ecmw83` R-01 to R-04 require one shipped writing standard. Maintainer commit `0cbfcc706` (2026-11-02) shipped it at `.aw/system/workflows/technical-writing/technical-writing.md` with requirements 1 to 11, no dash rule (maintainer ruling), an install test, and the `AGENTS.md` pointer. The shipped file lacks the diagram requirement (R-04) and the proofreading procedure section (R-03), and prompt `wcisgc` still holds the procedure under `.aw/records/`, which the installer does not ship. Spec `ecmw83` still names the old path and the widened dash rule. The maintainer answered OQ-02 on 2026-11-05: keep the shipped file, amend the spec, and re-scope this plan.
 
-- 2026-10-26 draft (opencode its_direct/pt3-claude-opus-5.5-1m-us): created.
+## Scope
+
+Amend spec `ecmw83` R-01, R-02, MD-2, AC-01, AC-02, and its entity-table row to match the shipped file. Add requirement 12 (diagrams) and a proofreading procedure section to the shipped file. Reduce `wcisgc` to a pointer. Add a CHANGELOG line. EXCLUDES a new install test (the shipped `tests/test_technical_writing_delivery.py` covers installation), every other surface that references the standard (Orders 02, 04, 05, 06), the dash advisory (Order 03), and the spec's dash-dependent rows R-05 and R-07 and non-goals N1 and N2, which Orders 02 and 03 must be re-reviewed against.
 
 ## Goal
 

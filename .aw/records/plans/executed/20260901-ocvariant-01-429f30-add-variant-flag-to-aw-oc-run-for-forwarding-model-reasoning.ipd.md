@@ -1,24 +1,17 @@
+---
+id: 429f30
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/429f30.jsonl; use `aw show 429f30`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Add variant flag to aw oc run for forwarding model reasoning effort
 
-- Date: 2026-09-01
-- Kind: child
-- Concern: The `aw oc runipd` (and `aw oc run`) driver exposes `--model` but does not expose `--variant` to forward model variant / reasoning effort (e.g. `high`, `medium`, `low`, `minimal`) to the underlying `opencode run` invocation.
-- Scope: Add `--variant` to the `start` and `resume` CLI parsers in `agent_workflows/oc_runipd.py`, track `options["variant"]` in the run state, pass `["--variant", options["variant"]]` when constructing the child OpenCode process arguments in `build_launch_cmd`, and add unit test coverage in `tests/test_oc_runipd.py` and `tests/test_oc_runipd_cli.py`.
-- Scope-Paths: agent_workflows/oc_runipd.py, tests/test_oc_runipd.py, tests/test_oc_runipd_cli.py
-- Item-Dependencies: none
-- Status: executed
-- Set: ocvariant
-- Order: 1
-- Highest E allocated: 03
-- Author: antigravity
-- Id: 429f30
+## Concern
 
-## Workflow history
-- 2026-09-01 executed (antigravity): finalize plan 429f30 for adding --variant to aw oc run
+The `aw oc runipd` (and `aw oc run`) driver exposes `--model` but does not expose `--variant` to forward model variant / reasoning effort (e.g. `high`, `medium`, `low`, `minimal`) to the underlying `opencode run` invocation.
 
-- 2026-09-01 draft (antigravity): created.
-- 2026-09-01 to-review (antigravity): authored complete plan.
-- 2026-09-01 approved (antigravity): human approval attested per user directive.
+## Scope
+
+Add `--variant` to the `start` and `resume` CLI parsers in `agent_workflows/oc_runipd.py`, track `options["variant"]` in the run state, pass `["--variant", options["variant"]]` when constructing the child OpenCode process arguments in `build_launch_cmd`, and add unit test coverage in `tests/test_oc_runipd.py` and `tests/test_oc_runipd_cli.py`.
 
 ## Goal
 

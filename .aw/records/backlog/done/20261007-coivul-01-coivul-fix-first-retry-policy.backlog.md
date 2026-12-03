@@ -1,16 +1,8 @@
-- Id: coivul
-- Status: done
-- Blocks-Release: f33nrj
-- Set: coivul
-- Priority: high
-- Work-Kind: bug
-- Summary: Fix first: send every agent-caused run failure back to the agent with what went wrong, instead of failing the item or the run
-
-## Workflow history
-- 2026-10-15 done (aw backlog): status set to done
-- 2026-10-07 graduated (aw set): status set to graduated
-- 2026-10-07 created (aw backlog): Maintainer ruling 2026-10-07 (session on plan p47qfu / spec 25kzda 5.5, 5.7)
-
+---
+id: coivul
+status: done
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/coivul.jsonl; use `aw show coivul`; agents read .aw/AGENT_QUICKSTART.md -->
 USER-PERCEPTIBLE IMPACT (the bug test): the maintainer reports losing HOURS on unattended runs that stopped on a failure an agent fixes in one turn when told what went wrong ("99% of the time the intervention is telling an agent to investigate and fix"). That is a correct-but-blocking path a human waits on.
 
 MEASURED 2026-10-07 (code read, runner_shared.py / oc_runipd.py):
@@ -21,3 +13,7 @@ MEASURED 2026-10-07 (code read, runner_shared.py / oc_runipd.py):
 - Agent proposals (gate/tool must change, different approach) have no durable channel: outcome-file fields sit in the gitignored run dir and nothing surfaces them.
 
 MAINTAINER RULINGS 2026-10-07: every agent-caused failure gets a fix-it turn naming what failed; the message says fix the cause, not the gate, and allows a small, clearly-a-bug fix to a gate or tool with a stated reason, otherwise propose; proposals are filed as a plan (small, no behavior change) or a backlog item (everything else) and the item stops needs-human while the run continues; out-of-scope edits go back as revert-or-justify, with the agent (not the runner) writing the reason and the plan recording a `- Scope-Exceeded:` flag; detect untooled status changes and hook bypass now, leave push detection to Set `denypush`; resume the agent's session where possible; keep per-kind retry budgets (global caps are `38hwvk`). Supersedes plan `p47qfu` (backlog `vmrhj0`).
+
+## Summary
+
+Fix first: send every agent-caused run failure back to the agent with what went wrong, instead of failing the item or the run

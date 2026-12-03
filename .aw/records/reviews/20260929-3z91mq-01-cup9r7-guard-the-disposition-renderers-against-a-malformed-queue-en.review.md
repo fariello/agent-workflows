@@ -1,10 +1,9 @@
+---
+subject: cup9r7
+subject_type: ipd
+---
+<!-- aw-managed: review metadata lives in .aw/records/meta/cup9r7.jsonl; use aw show cup9r7; agents read .aw/AGENT_QUICKSTART.md -->
 # Review findings: plan cup9r7
-
-- Subject-Id: cup9r7
-- Subject-Type: ipd
-- Reviewed-At: 2026-09-29
-- Reviewer: opencode/its_direct/pt3-claude-opus-5-1m-us
-- Verdict: APPROVE WITH REVISIONS APPLIED
 
 ## Round 1
 

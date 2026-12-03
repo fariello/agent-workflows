@@ -1,18 +1,13 @@
 ---
 id: tgmqnb
-created: 20260808
-set: attention-registry-spec-review
-order: 01
-topic: [attention-registry, spec-review, external-review]
-model: gemini31pro
-kind: assessment
 status: reference
-outcome: none-yet
-summary: Gemini 3.1 Pro review of the attention-registry spec
-consumed-by: []
 ---
-
+<!-- aw-managed: metadata lives in .aw/records/meta/tgmqnb.jsonl; use `aw show tgmqnb`; agents read .aw/AGENT_QUICKSTART.md -->
 # attention-registry-spec-review-gemini.md
+
+## Summary
+
+Gemini 3.1 Pro review of the attention-registry spec
 
 ## A. Overall Assessment
 

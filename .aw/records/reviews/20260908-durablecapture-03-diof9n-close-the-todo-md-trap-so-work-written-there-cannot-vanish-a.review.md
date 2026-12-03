@@ -1,11 +1,13 @@
+---
+subject: diof9n
+subject_type: ipd
+---
+<!-- aw-managed: review metadata lives in .aw/records/meta/diof9n.jsonl; use aw show diof9n; agents read .aw/AGENT_QUICKSTART.md -->
 # Review: close the TODO.md trap so work written there cannot vanish and repoint the two spec gates that resolve to it, child diof9n (Set durablecapture)
 
-- Subject-Id: diof9n
-- Subject-Type: ipd
-- Reviewed-At: 2026-09-10
-- Reviewer: opencode its_direct/pt3-claude-opus-5-1m-us
-- Verdict: APPROVE WITH REVISIONS APPLIED
-- Readiness: go-pending-approval
+## Readiness
+
+go-pending-approval
 
 ## Round 1
 

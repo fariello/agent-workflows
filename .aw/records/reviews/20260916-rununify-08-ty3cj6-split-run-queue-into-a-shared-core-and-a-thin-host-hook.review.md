@@ -1,10 +1,9 @@
+---
+subject: ty3cj6
+subject_type: ipd
+---
+<!-- aw-managed: review metadata lives in .aw/records/meta/ty3cj6.jsonl; use aw show ty3cj6; agents read .aw/AGENT_QUICKSTART.md -->
 # Review findings: plan ty3cj6
-
-- Subject-Id: ty3cj6
-- Subject-Type: ipd
-- Reviewed-At: 2026-09-16
-- Reviewer: opencode/its_direct-pt3-claude-opus-5-1m-us
-- Verdict: REVIEWED - OPEN QUESTIONS
 
 ## Round 1
 

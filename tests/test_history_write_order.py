@@ -6,7 +6,6 @@ write succeeds, so a failed durable write leaves no phantom event in the sidecar
 
 from __future__ import annotations
 
-import json
 import os
 import shutil
 import subprocess
@@ -16,6 +15,7 @@ from pathlib import Path
 
 import pytest
 
+from agent_workflows import artifact_meta as _meta
 from agent_workflows import cli
 from tests.record_builder import RecordBuilder
 
@@ -68,6 +68,12 @@ class HistoryWriteOrderTests(unittest.TestCase):
         self._restorations.append((path, old_mode))
         path.chmod(mode)
 
+    def _events_for(self, id6: str) -> list[dict]:
+        return _meta.history(id6, project_context=_meta.legacy_context(self.repo))
+
+    def _meta_dir(self) -> Path:
+        return self.repo / ".aw" / "records" / "meta"
+
     # ----------------------------------------------------------------------------------
     # backlog set
     # ----------------------------------------------------------------------------------
@@ -76,24 +82,21 @@ class HistoryWriteOrderTests(unittest.TestCase):
         self,
     ) -> None:
         _skip_if_root()
-        open_dir = self.repo / ".aw" / "records" / "backlog" / "open"
         parked_dir = self.repo / ".aw" / "records" / "backlog" / "parked"
-        open_dir.mkdir(parents=True)
         parked_dir.mkdir(parents=True)
 
-        item = open_dir / "20261001-demo01-01-bk0001-open-item.backlog.md"
-        item.write_text(
-            RecordBuilder().backlog(
+        item = Path(
+            RecordBuilder(self.repo).backlog(
                 id6="bk0001",
                 status="open",
                 priority="medium",
                 work_kind="feature",
                 set="demo01",
+                slug="open-item",
+                when="2026-10-01",
                 summary="test open item",
                 history=["- 2026-10-01 created (tester): initial"],
-                text_only=True,
-            ),
-            encoding="utf-8",
+            )
         )
         subprocess.run(
             ["git", "add", "-A"], cwd=self.repo, check=True, capture_output=True
@@ -106,9 +109,10 @@ class HistoryWriteOrderTests(unittest.TestCase):
         )
 
         before_bytes = item.read_bytes()
-        self._set_mode_with_cleanup(parked_dir, 0o500)
+        before_events = self._events_for("bk0001")
+        self._set_mode_with_cleanup(self._meta_dir(), 0o500)
 
-        with pytest.raises(OSError):
+        with pytest.raises((OSError, ValueError)):
             cli.main(
                 [
                     "backlog",
@@ -121,30 +125,28 @@ class HistoryWriteOrderTests(unittest.TestCase):
                     "--no-commit",
                 ]
             )
-
         self.assertFalse(self.sidecar.exists())
         self.assertTrue(item.exists())
         self.assertEqual(item.read_bytes(), before_bytes)
+        self.assertEqual(list(parked_dir.iterdir()), [])
+        self.assertEqual(self._events_for("bk0001"), before_events)
 
     def test_backlog_set_successful_write_records_sidecar_event(self) -> None:
-        open_dir = self.repo / ".aw" / "records" / "backlog" / "open"
         parked_dir = self.repo / ".aw" / "records" / "backlog" / "parked"
-        open_dir.mkdir(parents=True)
         parked_dir.mkdir(parents=True)
 
-        item = open_dir / "20261001-demo01-01-bk0001-open-item.backlog.md"
-        item.write_text(
-            RecordBuilder().backlog(
+        item = Path(
+            RecordBuilder(self.repo).backlog(
                 id6="bk0001",
                 status="open",
                 priority="medium",
                 work_kind="feature",
                 set="demo01",
+                slug="open-item",
+                when="2026-10-01",
                 summary="test open item",
                 history=["- 2026-10-01 created (tester): initial"],
-                text_only=True,
-            ),
-            encoding="utf-8",
+            )
         )
         subprocess.run(
             ["git", "add", "-A"], cwd=self.repo, check=True, capture_output=True
@@ -155,6 +157,7 @@ class HistoryWriteOrderTests(unittest.TestCase):
             check=True,
             capture_output=True,
         )
+        before_count = len(self._events_for("bk0001"))
 
         rc = cli.main(
             [
@@ -169,22 +172,17 @@ class HistoryWriteOrderTests(unittest.TestCase):
             ]
         )
         self.assertEqual(rc, 0)
-        dest_item = parked_dir / "20261001-demo01-01-bk0001-open-item.backlog.md"
+        dest_item = parked_dir / item.name
         self.assertTrue(dest_item.exists())
         self.assertFalse(item.exists())
 
-        self.assertTrue(self.sidecar.exists())
-        lines = [
-            line.strip()
-            for line in self.sidecar.read_text(encoding="utf-8").splitlines()
-            if line.strip()
-        ]
-        self.assertEqual(len(lines), 1)
-        record = json.loads(lines[0])
-        self.assertEqual(record["id6"], "bk0001")
-        self.assertEqual(record["tree"], "backlog")
-        self.assertEqual(record["workflow"], "aw backlog set")
-        self.assertEqual(record["message"], "status -> parked")
+        # Retired global sidecar is not created (spec 4sd62s 5.2 step 2, AC-31);
+        # the durable event is appended to meta/bk0001.jsonl.
+        self.assertFalse(self.sidecar.exists())
+        events = self._events_for("bk0001")
+        self.assertEqual(len(events), before_count + 1)
+        self.assertEqual(events[-1].get("op"), "transition")
+        self.assertEqual(events[-1].get("to"), "parked")
 
     # ----------------------------------------------------------------------------------
     # backlog note
@@ -194,22 +192,18 @@ class HistoryWriteOrderTests(unittest.TestCase):
         self,
     ) -> None:
         _skip_if_root()
-        open_dir = self.repo / ".aw" / "records" / "backlog" / "open"
-        open_dir.mkdir(parents=True)
-
-        item = open_dir / "20261001-demo01-01-bk0002-open-item.backlog.md"
-        item.write_text(
-            RecordBuilder().backlog(
+        item = Path(
+            RecordBuilder(self.repo).backlog(
                 id6="bk0002",
                 status="open",
                 priority="medium",
                 work_kind="feature",
                 set="demo01",
+                slug="open-item",
+                when="2026-10-01",
                 summary="test note item",
                 history=["- 2026-10-01 created (tester): initial"],
-                text_only=True,
-            ),
-            encoding="utf-8",
+            )
         )
         subprocess.run(
             ["git", "add", "-A"], cwd=self.repo, check=True, capture_output=True
@@ -222,42 +216,39 @@ class HistoryWriteOrderTests(unittest.TestCase):
         )
 
         before_bytes = item.read_bytes()
-        self._set_mode_with_cleanup(open_dir, 0o500)
+        before_events = self._events_for("bk0002")
+        self._set_mode_with_cleanup(self._meta_dir(), 0o500)
 
-        with pytest.raises(OSError):
-            cli.main(
-                [
-                    "backlog",
-                    "note",
-                    str(item),
-                    "--message",
-                    "first note",
-                    "--dir",
-                    str(self.repo),
-                ]
-            )
-
+        rc = cli.main(
+            [
+                "backlog",
+                "note",
+                str(item),
+                "--message",
+                "first note",
+                "--dir",
+                str(self.repo),
+            ]
+        )
+        self.assertNotEqual(rc, 0)
         self.assertFalse(self.sidecar.exists())
         self.assertTrue(item.exists())
         self.assertEqual(item.read_bytes(), before_bytes)
+        self.assertEqual(self._events_for("bk0002"), before_events)
 
     def test_backlog_note_successful_write_records_sidecar_event(self) -> None:
-        open_dir = self.repo / ".aw" / "records" / "backlog" / "open"
-        open_dir.mkdir(parents=True)
-
-        item = open_dir / "20261001-demo01-01-bk0002-open-item.backlog.md"
-        item.write_text(
-            RecordBuilder().backlog(
+        item = Path(
+            RecordBuilder(self.repo).backlog(
                 id6="bk0002",
                 status="open",
                 priority="medium",
                 work_kind="feature",
                 set="demo01",
+                slug="open-item",
+                when="2026-10-01",
                 summary="test note item",
                 history=["- 2026-10-01 created (tester): initial"],
-                text_only=True,
-            ),
-            encoding="utf-8",
+            )
         )
         subprocess.run(
             ["git", "add", "-A"], cwd=self.repo, check=True, capture_output=True
@@ -268,6 +259,7 @@ class HistoryWriteOrderTests(unittest.TestCase):
             check=True,
             capture_output=True,
         )
+        before_count = len(self._events_for("bk0002"))
 
         rc = cli.main(
             [
@@ -281,20 +273,12 @@ class HistoryWriteOrderTests(unittest.TestCase):
             ]
         )
         self.assertEqual(rc, 0)
-        self.assertIn("first note", item.read_text(encoding="utf-8"))
 
-        self.assertTrue(self.sidecar.exists())
-        lines = [
-            line.strip()
-            for line in self.sidecar.read_text(encoding="utf-8").splitlines()
-            if line.strip()
-        ]
-        self.assertEqual(len(lines), 1)
-        record = json.loads(lines[0])
-        self.assertEqual(record["id6"], "bk0002")
-        self.assertEqual(record["tree"], "backlog")
-        self.assertEqual(record["workflow"], "aw backlog note")
-        self.assertEqual(record["message"], "note: first note")
+        self.assertFalse(self.sidecar.exists())
+        events = self._events_for("bk0002")
+        self.assertEqual(len(events), before_count + 1)
+        self.assertEqual(events[-1].get("op"), "note")
+        self.assertEqual(events[-1].get("message"), "first note")
 
     # ----------------------------------------------------------------------------------
     # specs set (directory-crossing)
@@ -304,23 +288,20 @@ class HistoryWriteOrderTests(unittest.TestCase):
         self,
     ) -> None:
         _skip_if_root()
-        draft_dir = self.repo / ".aw" / "records" / "specs" / "draft"
         to_review_dir = self.repo / ".aw" / "records" / "specs" / "to-review"
-        draft_dir.mkdir(parents=True)
         to_review_dir.mkdir(parents=True)
 
-        spec = draft_dir / "20261001-sp0001-01-sp0001-spec.spec.md"
-        spec.write_text(
-            RecordBuilder().spec(
+        spec = Path(
+            RecordBuilder(self.repo).spec(
                 title="Spec One",
+                slug="spec",
                 when="2026-10-01",
                 status="draft",
+                disposition="draft",
                 id6="sp0001",
                 author="tester",
                 history=["- 2026-10-01 draft (tester): initial"],
-                text_only=True,
-            ),
-            encoding="utf-8",
+            )
         )
         subprocess.run(
             ["git", "add", "-A"], cwd=self.repo, check=True, capture_output=True
@@ -333,9 +314,10 @@ class HistoryWriteOrderTests(unittest.TestCase):
         )
 
         before_bytes = spec.read_bytes()
-        self._set_mode_with_cleanup(to_review_dir, 0o500)
+        before_events = self._events_for("sp0001")
+        self._set_mode_with_cleanup(self._meta_dir(), 0o500)
 
-        with pytest.raises(OSError):
+        with pytest.raises((OSError, ValueError)):
             cli.main(
                 [
                     "specs",
@@ -348,30 +330,27 @@ class HistoryWriteOrderTests(unittest.TestCase):
                     "--no-commit",
                 ]
             )
-
         self.assertFalse(self.sidecar.exists())
         self.assertTrue(spec.exists())
         self.assertEqual(spec.read_bytes(), before_bytes)
         self.assertEqual(list(to_review_dir.iterdir()), [])
+        self.assertEqual(self._events_for("sp0001"), before_events)
 
     def test_specs_set_successful_write_records_sidecar_event(self) -> None:
-        draft_dir = self.repo / ".aw" / "records" / "specs" / "draft"
         to_review_dir = self.repo / ".aw" / "records" / "specs" / "to-review"
-        draft_dir.mkdir(parents=True)
         to_review_dir.mkdir(parents=True)
 
-        spec = draft_dir / "20261001-sp0001-01-sp0001-spec.spec.md"
-        spec.write_text(
-            RecordBuilder().spec(
+        spec = Path(
+            RecordBuilder(self.repo).spec(
                 title="Spec One",
+                slug="spec",
                 when="2026-10-01",
                 status="draft",
+                disposition="draft",
                 id6="sp0001",
                 author="tester",
                 history=["- 2026-10-01 draft (tester): initial"],
-                text_only=True,
-            ),
-            encoding="utf-8",
+            )
         )
         subprocess.run(
             ["git", "add", "-A"], cwd=self.repo, check=True, capture_output=True
@@ -382,6 +361,7 @@ class HistoryWriteOrderTests(unittest.TestCase):
             check=True,
             capture_output=True,
         )
+        before_count = len(self._events_for("sp0001"))
 
         rc = cli.main(
             [
@@ -398,22 +378,16 @@ class HistoryWriteOrderTests(unittest.TestCase):
             ]
         )
         self.assertEqual(rc, 0)
-        dest_spec = to_review_dir / "20261001-sp0001-01-sp0001-spec.spec.md"
+        dest_spec = to_review_dir / spec.name
         self.assertTrue(dest_spec.exists())
         self.assertFalse(spec.exists())
 
-        self.assertTrue(self.sidecar.exists())
-        lines = [
-            line.strip()
-            for line in self.sidecar.read_text(encoding="utf-8").splitlines()
-            if line.strip()
-        ]
-        self.assertEqual(len(lines), 1)
-        record = json.loads(lines[0])
-        self.assertEqual(record["id6"], "sp0001")
-        self.assertEqual(record["tree"], "specs")
-        self.assertEqual(record["workflow"], "aw specs")
-        self.assertEqual(record["message"], "to-review: ready for review")
+        self.assertFalse(self.sidecar.exists())
+        events = self._events_for("sp0001")
+        self.assertEqual(len(events), before_count + 1)
+        self.assertEqual(events[-1].get("op"), "transition")
+        self.assertEqual(events[-1].get("to"), "to-review")
+        self.assertEqual(events[-1].get("message"), "ready for review")
 
     # ----------------------------------------------------------------------------------
     # specs note (no --dir passed)
@@ -423,21 +397,17 @@ class HistoryWriteOrderTests(unittest.TestCase):
         self,
     ) -> None:
         _skip_if_root()
-        draft_dir = self.repo / ".aw" / "records" / "specs" / "draft"
-        draft_dir.mkdir(parents=True)
-
-        spec = draft_dir / "20261001-sp0002-01-sp0002-spec.spec.md"
-        spec.write_text(
-            RecordBuilder().spec(
+        spec = Path(
+            RecordBuilder(self.repo).spec(
                 title="Spec Two",
+                slug="spec",
                 when="2026-10-01",
                 status="draft",
+                disposition="draft",
                 id6="sp0002",
                 author="tester",
                 history=["- 2026-10-01 draft (tester): initial"],
-                text_only=True,
-            ),
-            encoding="utf-8",
+            )
         )
         subprocess.run(
             ["git", "add", "-A"], cwd=self.repo, check=True, capture_output=True
@@ -450,39 +420,36 @@ class HistoryWriteOrderTests(unittest.TestCase):
         )
 
         before_bytes = spec.read_bytes()
-        self._set_mode_with_cleanup(draft_dir, 0o500)
+        before_events = self._events_for("sp0002")
+        self._set_mode_with_cleanup(self._meta_dir(), 0o500)
 
-        with pytest.raises(OSError):
-            cli.main(
-                [
-                    "specs",
-                    "note",
-                    str(spec),
-                    "--message",
-                    "a test spec note",
-                ]
-            )
-
+        rc = cli.main(
+            [
+                "specs",
+                "note",
+                str(spec),
+                "--message",
+                "a test spec note",
+            ]
+        )
+        self.assertNotEqual(rc, 0)
         self.assertFalse(self.sidecar.exists())
         self.assertTrue(spec.exists())
         self.assertEqual(spec.read_bytes(), before_bytes)
+        self.assertEqual(self._events_for("sp0002"), before_events)
 
     def test_specs_note_successful_write_records_sidecar_event(self) -> None:
-        draft_dir = self.repo / ".aw" / "records" / "specs" / "draft"
-        draft_dir.mkdir(parents=True)
-
-        spec = draft_dir / "20261001-sp0002-01-sp0002-spec.spec.md"
-        spec.write_text(
-            RecordBuilder().spec(
+        spec = Path(
+            RecordBuilder(self.repo).spec(
                 title="Spec Two",
+                slug="spec",
                 when="2026-10-01",
                 status="draft",
+                disposition="draft",
                 id6="sp0002",
                 author="tester",
                 history=["- 2026-10-01 draft (tester): initial"],
-                text_only=True,
-            ),
-            encoding="utf-8",
+            )
         )
         subprocess.run(
             ["git", "add", "-A"], cwd=self.repo, check=True, capture_output=True
@@ -493,6 +460,7 @@ class HistoryWriteOrderTests(unittest.TestCase):
             check=True,
             capture_output=True,
         )
+        before_count = len(self._events_for("sp0002"))
 
         rc = cli.main(
             [
@@ -504,17 +472,9 @@ class HistoryWriteOrderTests(unittest.TestCase):
             ]
         )
         self.assertEqual(rc, 0)
-        self.assertIn("a test spec note", spec.read_text(encoding="utf-8"))
 
-        self.assertTrue(self.sidecar.exists())
-        lines = [
-            line.strip()
-            for line in self.sidecar.read_text(encoding="utf-8").splitlines()
-            if line.strip()
-        ]
-        self.assertEqual(len(lines), 1)
-        record = json.loads(lines[0])
-        self.assertEqual(record["id6"], "sp0002")
-        self.assertEqual(record["tree"], "specs")
-        self.assertEqual(record["workflow"], "aw specs")
-        self.assertEqual(record["message"], "note: a test spec note")
+        self.assertFalse(self.sidecar.exists())
+        events = self._events_for("sp0002")
+        self.assertEqual(len(events), before_count + 1)
+        self.assertEqual(events[-1].get("op"), "note")
+        self.assertEqual(events[-1].get("message"), "a test spec note")

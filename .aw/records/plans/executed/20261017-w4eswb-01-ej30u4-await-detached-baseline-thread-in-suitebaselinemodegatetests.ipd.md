@@ -1,30 +1,17 @@
+---
+id: ej30u4
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/ej30u4.jsonl; use `aw show ej30u4`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: await detached baseline thread in SuiteBaselineModeGateTests to eliminate xdist timeout
 
-- Date: 2026-10-17
-- Kind: child
-- Concern: test suite baseline mode gate timeout under xdist CPU contention
-- Scope: tests/test_suite_baseline_mode_gate.py
-- Scope-Paths: tests/test_suite_baseline_mode_gate.py
-- Scope-Exceeded: .aw/records/backlog/open/20261018-twz0tw-01-twz0tw-tests-test-core-tier-selection-py-gate-suite-tests.backlog.md (defect-report contract requires a durable backlog carrier for the unrelated load-sensitive test_core_tier_selection failure observed twice in this plan's required routine gate run recording only, no c...)
-- Item-Dependencies: none
-- Status: executed
-- Readiness: go-pending-approval
-- Work-Kind: chore
-- Priority: low
-- From-Backlog: w4eswb
-- Set: w4eswb
-- Order: 1
-- Highest E allocated: 02
-- Author: Gabriele Fariello <gabriele.fariello@gmail.com>
-- Id: ej30u4
+## Concern
 
-## Workflow history
-- 2026-10-18 executed (aw oc run model=uri/its_direct/pt3-claude-opus-5.5-1m-us variant=high profile=opus): aw oc run self-finalize: ej30u4 verified (set w4eswb, attempt 2). [Scope reconciliation - out-of-scope .aw/records/backlog/open/20261018-twz0tw-01-twz0tw-tests-test-core-tier-selection-py-gate-suite-tests.backlog.md: defect-report contract requires a durable backlog carrier for the unrelated load-sensitive test_core_tier_selection failure observed twice in this plan's required routine gate run; recording only, no code change]
-- 2026-10-18 approved (aw set): status set to approved
+test suite baseline mode gate timeout under xdist CPU contention
 
-- 2026-10-18 reviewed (opencode/uri/its_direct/pt3-claude-opus-5.5-1m-us): /plan-review: APPROVE WITH REVISIONS APPLIED; PR-001, PR-002, PR-003, PR-004, PR-005
-- 2026-10-17 draft (Gabriele Fariello <gabriele.fariello@gmail.com>): created via `aw ipd scaffold --from-backlog w4eswb`.
-- 2026-10-17 to-review (Gabriele Fariello <gabriele.fariello@gmail.com>): authored review-ready plan to replace fixed sleep with active baseline drain join in SuiteBaselineModeGateTests and remove xfail quarantine.
+## Scope
+
+tests/test_suite_baseline_mode_gate.py
 
 ## Goal
 

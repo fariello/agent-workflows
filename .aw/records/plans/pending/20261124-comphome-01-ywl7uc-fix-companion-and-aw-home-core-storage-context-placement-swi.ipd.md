@@ -1,32 +1,19 @@
+---
+id: ywl7uc
+status: approved
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/ywl7uc.jsonl; use `aw show ywl7uc`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Fix companion and AW_HOME core storage context placement switch and git_mv bugs
-
-- Date: 2026-11-24
-- Kind: child
-- Concern: Core context, storage, and placement-switch modules have 14 verified defects affecting companion repositories (`records_backend == "companion"`) and `~/.aw/` (`AW_HOME` / `records_backend == "home"` / `clean-delta`): split-brain `AW_HOME` resolution between `agent_workflows/project_context.py`, `agent_workflows/config.py`, and `agent_workflows/project_registry.py`; stale `local.json:companion_dir` overriding `storage.py::move_companion`/`detach_companion`/`reattach_companion`; missing security and non-nesting validation on explicit or `local.json` `companion_dir`; companion `.gitignore` omitting runtime runs, history sidecar, untracked lanes, and generated indexes; unhashed machine-local path written to `.aw/companion_identity.json:git_common_dir_hash`; `placement_switch.py` rollback deleting pre-existing companion identity, attachment files, or tracked `.aw/.gitignore`, staging `repository-untracked` records, checking the wrong leftover root on `in-place` attach, dropping custom `project_id`, and dereferencing tracked symlinks; `record_placement.py::resolve_type_dir` falling back to `.agents/` before checking stored external placement; `artifact_core.py::git_mv` degrading to unstaged `shutil.move` on `home` local-git and custom companion repos while swallowing escape errors; `artifact_core.py::_is_verbatim_preserved` missing external research paths; `project_context.py` cache invalidation and `local-only` preset derivation bugs; `config.py::plan_cutovers_update` discarding `aw_home`; and `project_layout.py` dropping `companion_dir`/`preset`/`role` or hardcoding `.aw/system`.
-- Scope: Fix all 14 core storage, context, and placement bugs in `agent_workflows/project_context.py`, `agent_workflows/config.py`, `agent_workflows/project_registry.py`, `agent_workflows/storage.py`, `agent_workflows/placement_switch.py`, `agent_workflows/record_placement.py`, `agent_workflows/artifact_core.py`, and `agent_workflows/project_layout.py`, with behavioral tests covering both companion and `~/.aw/` modes. Excludes installer (`7gverp`), `status_set`/finalize (`mmuv3v`), CLI record verbs (`7eivm2`), hooks (`7hfx7r`), and runner lanes (`4vnd36`).
-- Scope-Paths: agent_workflows/project_context.py, agent_workflows/config.py, agent_workflows/project_registry.py, agent_workflows/storage.py, agent_workflows/placement_switch.py, agent_workflows/record_placement.py, agent_workflows/artifact_core.py, agent_workflows/project_layout.py, tests/test_companion_containment_and_storage.py, tests/test_home_isolation.py, tests/test_placement_switch_companion_execute.py, .aw/records/plans/pending/20261124-comphome-01-ywl7uc-fix-companion-and-aw-home-core-storage-context-placement-swi.ipd.md
-- Item-Dependencies: none
-- Status: approved
-- Readiness: go-pending-approval
-- Review-Depth: complex
-- Priority: high
-- Work-Kind: bug
-- Blocks-Release: next
-- Set: comphome
-- Order: 1
-- Highest E allocated: 6
-- Id: ywl7uc
-- Approval: 2026-11-27, recorded via aw ipd set: status set to approved
-- Author: antigravity
 
 > Write and proofread this plan per the technical writing standard, `.aw/system/workflows/technical-writing/technical-writing.md` (`.agents/workflows/technical-writing/technical-writing.md` in a legacy-layout install), including requirement 12 (diagrams).
 
-## Workflow history
+## Concern
 
-- 2026-11-27 approved (aw set): status set to approved
-- 2026-11-25 reviewed (aw set): APPROVE WITH REVISIONS APPLIED; PR-001..PR-010
-- 2026-11-25 /plan-review (antigravity/Gemini 4 Neon (High)): APPROVE WITH REVISIONS APPLIED; PR-001..PR-010
-- 2026-11-24 to-review (antigravity): authored Order 01 child IPD for `/assess-bugs` (Set `comphome`).
+Core context, storage, and placement-switch modules have 14 verified defects affecting companion repositories (`records_backend == "companion"`) and `~/.aw/` (`AW_HOME` / `records_backend == "home"` / `clean-delta`): split-brain `AW_HOME` resolution between `agent_workflows/project_context.py`, `agent_workflows/config.py`, and `agent_workflows/project_registry.py`; stale `local.json:companion_dir` overriding `storage.py::move_companion`/`detach_companion`/`reattach_companion`; missing security and non-nesting validation on explicit or `local.json` `companion_dir`; companion `.gitignore` omitting runtime runs, history sidecar, untracked lanes, and generated indexes; unhashed machine-local path written to `.aw/companion_identity.json:git_common_dir_hash`; `placement_switch.py` rollback deleting pre-existing companion identity, attachment files, or tracked `.aw/.gitignore`, staging `repository-untracked` records, checking the wrong leftover root on `in-place` attach, dropping custom `project_id`, and dereferencing tracked symlinks; `record_placement.py::resolve_type_dir` falling back to `.agents/` before checking stored external placement; `artifact_core.py::git_mv` degrading to unstaged `shutil.move` on `home` local-git and custom companion repos while swallowing escape errors; `artifact_core.py::_is_verbatim_preserved` missing external research paths; `project_context.py` cache invalidation and `local-only` preset derivation bugs; `config.py::plan_cutovers_update` discarding `aw_home`; and `project_layout.py` dropping `companion_dir`/`preset`/`role` or hardcoding `.aw/system`.
+
+## Scope
+
+Fix all 14 core storage, context, and placement bugs in `agent_workflows/project_context.py`, `agent_workflows/config.py`, `agent_workflows/project_registry.py`, `agent_workflows/storage.py`, `agent_workflows/placement_switch.py`, `agent_workflows/record_placement.py`, `agent_workflows/artifact_core.py`, and `agent_workflows/project_layout.py`, with behavioral tests covering both companion and `~/.aw/` modes. Excludes installer (`7gverp`), `status_set`/finalize (`mmuv3v`), CLI record verbs (`7eivm2`), hooks (`7hfx7r`), and runner lanes (`4vnd36`).
 
 ## Goal
 
@@ -194,7 +181,7 @@ flowchart TD
 
 ## Spec / documentation sync
 
-No spec or user-doc edit is required. Checked `.aw/records/specs/` (`20260706-0000-01-pip-distribution-and-multi-repo-setup.spec.md`, `11037v`, `yfz5u9`): those specs govern the user config file (`$XDG_CONFIG_HOME/agent-workflows/config.json`), which remains unchanged under `E-01`. Defaulting `AW_HOME` to `~/.aw` aligns `agent_workflows/project_context.py` with the already-documented behavior of `agent_workflows/config.py::get_aw_home` and `agent_workflows/project_registry.py::find_project` per resolved `OQ-01`.
+No spec or user-doc edit is required. Checked `.aw/records/specs/` (`20260706-s28026-01-s28026-pip-distribution-and-multi-repo-setup.spec.md`, `11037v`, `yfz5u9`): those specs govern the user config file (`$XDG_CONFIG_HOME/agent-workflows/config.json`), which remains unchanged under `E-01`. Defaulting `AW_HOME` to `~/.aw` aligns `agent_workflows/project_context.py` with the already-documented behavior of `agent_workflows/config.py::get_aw_home` and `agent_workflows/project_registry.py::find_project` per resolved `OQ-01`.
 
 ## Open questions
 

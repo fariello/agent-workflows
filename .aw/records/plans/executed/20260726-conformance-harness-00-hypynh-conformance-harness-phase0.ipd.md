@@ -1,22 +1,17 @@
+---
+id: hypynh
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/hypynh.jsonl; use `aw show hypynh`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Phase 0 conformance harness for host delivery (deterministic scaffolder + operator-run protocol)
 
-- Date: 2026-07-26
-- Concern: evidence before delivery - the clean-delta / skills work (D109) is documentation-graded, not reproduced; no delivery tier (skills T2, out-of-repo T1, global T3, excluded-in-repo fallback) may ship until a live per-host/version probe reproduces the documented behavior. This IPD builds the FIRST buildable step: the harness that produces that evidence.
-- Scope: build the DETERMINISTIC half of the conformance harness in this repo - a fixture scaffolder (clean temp home + temp git repo + external content + a unique nonce), a per-host command/diagnostic renderer driven by a host matrix, and a results recorder/validator that emits a durable report classifying Resolved vs Followed vs precedence per the research's 9-point recipe. The actual host launches (start OpenCode/Claude Code/Codex/etc., observe the nonce side effect) are the OPERATOR-RUN protocol this tool sets up and records; they are not automated in CI (the hosts are external and not present). Product code + unit tests + docs.
-- Status: executed
-- Author: opencode (its_direct/pt3-claude-opus-4.8-1m-us)
-- Id: hypynh
-- Set: conformance-harness (conformance harness phase0)
-- Order: 0
+## Concern
 
-## Workflow history
+evidence before delivery - the clean-delta / skills work (D109) is documentation-graded, not reproduced; no delivery tier (skills T2, out-of-repo T1, global T3, excluded-in-repo fallback) may ship until a live per-host/version probe reproduces the documented behavior. This IPD builds the FIRST buildable step: the harness that produces that evidence.
 
-- 2026-07-26 created (opencode its_direct/pt3-claude-opus-4.8-1m-us): Phase 0 of the clean-delta/skills workstream defined by the D109 spec (`.agents/docs/specs/20260726-1239-01-clean-delta-and-tracking-modes.spec.md`, "Build decomposition") and the host-probe reconciliation's 9-point required-release fixture (`.agents/docs/research/20260726-0054-aw-delivery-and-clean-delta-research/20260726-hostprobe-04-36rfym-external-delivery-host-probe.reconciliation.reconciliation-report.md`). Maintainer decision at authoring: build the deterministic harness (A) now as one IPD; the actual host runs (B) are the operator-run protocol it drives, not CI-automated.
+## Scope
 
-- 2026-07-26 /plan-review (opencode its_direct/pt3-claude-opus-4.8-1m-us): APPROVE WITH REVISIONS APPLIED; findings PR-001 (H2), PR-002 (E), PR-003 (OQs). Verified claims from evidence: the host-probe reconciliation T2-layout/T1-policy anchors (`...1045-05:498`/`:510`) and 9-point recipe exist; the D109 spec names Phases 0-4 as separate gated IPDs (`...1239-01:117-121`), so "Phase 0 is FIRST buildable" + the deferral hold; the `bench_env.py` + 191-line `test_bench_env.py` precedent exists. PR-001 (MEDIUM, security-critical, FIXED): the isolation guard was under-specified for a destructive operation (it writes host config); pinned a concrete contract - the base dir is a REQUIRED arg (no default to `~`), the scaffolder RAISES if the base is/parents the real home or would write outside the base, and it renders the HOME/XDG env the operator sets so the real host config is never touched. PR-002 (LOW, FIXED): tests must cover the isolation guard itself. PR-003 (LOW, FIXED): OQ1-OQ3 resolved from repo convention (tools/-module precedent; report under research/; matrix as a data file) - execution-time choices, no human decision blocked. No open questions remain; no unfixed BLOCKER/HIGH. Author was reviewer, so claims verified from files. Readiness: GO - PENDING HUMAN APPROVAL.
-
-- 2026-07-26 executed (Antigravity): Executed Phase 0 conformance harness implementation. Added `.agents/workflows/conformance/tools/conformance_harness.py`, `.agents/workflows/conformance/tools/host_matrix.json`, `.agents/docs/research/conformance-results-template.md`, `.agents/workflows/conformance/operator-protocol.md`, and 15 unit tests in `tests/test_conformance_harness.py`. All tests passing. DECISION D113 logged and CHANGELOG updated.
-
+build the DETERMINISTIC half of the conformance harness in this repo - a fixture scaffolder (clean temp home + temp git repo + external content + a unique nonce), a per-host command/diagnostic renderer driven by a host matrix, and a results recorder/validator that emits a durable report classifying Resolved vs Followed vs precedence per the research's 9-point recipe. The actual host launches (start OpenCode/Claude Code/Codex/etc., observe the nonce side effect) are the OPERATOR-RUN protocol this tool sets up and records; they are not automated in CI (the hosts are external and not present). Product code + unit tests + docs.
 
 ## Goal
 

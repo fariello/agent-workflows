@@ -1,16 +1,8 @@
-- Id: gcpj15
-- Status: done
-- Graduated-To: trimgap
-- Set: trimgap
-- Priority: low
-- Work-Kind: chore
-- Summary: Probe then restore behavioral test coverage for ipd_lifecycle
-
-## Workflow history
-- 2026-10-24 done (aw backlog): closed by aw agy run: IPD 2qlg0w executed (every IPD carrier is executed and this run executed .aw/records/plans/executed/20261023-trimgap-25-2qlg0w-probe-then-restore-core-tier-behavioral-coverage-for-ipd-lif.ipd.md); evidence .aw/records/plans/executed/20261023-trimgap-25-2qlg0w-probe-then-restore-core-tier-behavioral-coverage-for-ipd-lif.ipd.md
-- 2026-10-23 graduated (aw backlog): graduated by run run-20261023T175005Z-1383890: 2qlg0w
-- 2026-10-18 created (aw backlog): Probe then restore behavioral test coverage for ipd_lifecycle
-
+---
+id: gcpj15
+status: done
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/gcpj15.jsonl; use `aw show gcpj15`; agents read .aw/AGENT_QUICKSTART.md -->
 Carries 4 candidate production keys for agent_workflows/ipd_lifecycle.py with remedy shape 'probe then restore'.
 
 Details in Set findings doc wo21z5 ## Probe queue, ## Budget probe results, and ## Filing plan.
@@ -24,3 +16,7 @@ Keys covered:
 Deleted test files to mine: the queue's control files (tests/test_begin_dirty_gate_scope.py, tests/test_finalize_exact_attribution.py, tests/test_finalize_scope_ownership.py) plus hpjj44 ## Derived properties; source 19313eed^.
 Remedy: probe then restore.
 Carried from lrnh5f via plan b83dpg.
+
+## Summary
+
+Probe then restore behavioral test coverage for ipd_lifecycle

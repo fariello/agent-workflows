@@ -1,11 +1,9 @@
+---
+subject: vv9ki4
+subject_type: ipd
+---
+<!-- aw-managed: review metadata lives in .aw/records/meta/vv9ki4.jsonl; use aw show vv9ki4; agents read .aw/AGENT_QUICKSTART.md -->
 # Review findings: plan vv9ki4
-
-- Subject-Id: vv9ki4
-- Subject-Type: ipd
-- Reviewed-At: 2026-10-16
-- Reviewer: opencode/its_direct/pt3-claude-opus-5.5-1m-us
-- Verdict: APPROVE WITH REVISIONS APPLIED
-- Findings: PR-001 (HIGH, fixed), PR-002 (MEDIUM, fixed)
 
 ## Round 1
 

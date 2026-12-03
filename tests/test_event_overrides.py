@@ -24,12 +24,12 @@ from unittest.mock import patch
 import pytest
 
 from agent_workflows import artifact_meta as meta, cli
-from tests.record_builder import RecordBuilder
 
 pytestmark = pytest.mark.core
 
 _ID6 = "ov0001"
-_REL = f"specs/20261109-{_ID6}-01-{_ID6}-sample.spec.md"
+_REL = f"specs/reviewed/20261109-{_ID6}-01-{_ID6}-sample.spec.md"
+_APPROVED_REL = f"specs/approved/20261109-{_ID6}-01-{_ID6}-sample.spec.md"
 _AT = "2026-11-09T12:00:00Z"
 _BLOCKING_OQ = (
     "\n## Open questions\n\n### OQ-01: still open\n\n- Blocking: yes\n- Status: open\n"
@@ -69,6 +69,7 @@ def _commit_all(repo: Path) -> None:
 def _log_spec(repo: Path, *, open_question: bool) -> Path:
     """A log-format spec at `reviewed`: an in-file mirror plus its event log."""
     spec = repo / ".aw" / "records" / _REL
+    spec.parent.mkdir(parents=True, exist_ok=True)
     spec.write_text(
         meta.render_in_file_mirror(_ID6, "spec", "reviewed")
         + "# Spec: sample\n"
@@ -106,31 +107,6 @@ def _log_spec(repo: Path, *, open_question: bool) -> Path:
     meta_dir.mkdir(parents=True, exist_ok=True)
     (meta_dir / f"{_ID6}.jsonl").write_bytes(
         "".join(meta.encode_event(e) for e in events).encode("utf-8")
-    )
-    _commit_all(repo)
-    return spec
-
-
-def _legacy_spec(repo: Path, *, open_question: bool) -> Path:
-    spec = (
-        repo
-        / ".aw"
-        / "records"
-        / "specs"
-        / "reviewed"
-        / f"20261109-{_ID6}-01-{_ID6}-sample.spec.md"
-    )
-    spec.parent.mkdir(parents=True, exist_ok=True)
-    spec.write_text(
-        RecordBuilder().spec(
-            id6=_ID6,
-            status="reviewed",
-            when="2026-11-09",
-            history=["- 2026-11-09 reviewed (aw specs): reviewed"],
-            body="\n# Spec: sample\n" + (_BLOCKING_OQ if open_question else ""),
-            text_only=True,
-        ),
-        encoding="utf-8",
     )
     _commit_all(repo)
     return spec
@@ -190,7 +166,7 @@ def test_setter_writes_overrides_when_allow_open_questions_is_given(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     repo = _init_repo(tmp_path, monkeypatch, schema=2)
-    spec = _log_spec(repo, open_question=True)
+    _log_spec(repo, open_question=True)
 
     rc, out, err = _specs_set(repo, "--allow-open-questions")
     assert rc == 0, out + err
@@ -203,8 +179,11 @@ def test_setter_writes_overrides_when_allow_open_questions_is_given(
     assert newest["overrides"] == ["allow-open-questions"]
     assert newest["by_human"] is True
     assert "overrides" not in events[0]
+    approved_spec = repo / ".aw" / "records" / _APPROVED_REL
     assert (
-        meta.read_text(spec.read_text(encoding="utf-8"), record_type="spec").status
+        meta.read_text(
+            approved_spec.read_text(encoding="utf-8"), record_type="spec"
+        ).status
         == "approved"
     )
 
@@ -243,82 +222,6 @@ def test_specs_set_date_is_refused_at_schema_2_and_leaves_the_fixture_byte_ident
     assert _tree_bytes(repo) == before
 
 
-def test_specs_set_date_still_works_below_schema_2(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    repo = _init_repo(tmp_path, monkeypatch, schema=None)
-    _legacy_spec(repo, open_question=False)
-
-    rc, out, err = _specs_set(repo, "--date", "2026-11-01")
-    assert rc == 0, out + err
-    approved = (
-        repo
-        / ".aw"
-        / "records"
-        / "specs"
-        / "approved"
-        / f"20261109-{_ID6}-01-{_ID6}-sample.spec.md"
-    )
-    text = approved.read_text(encoding="utf-8")
-    assert "- 2026-11-01 approved (aw set, --by-human): approved for the test" in text
-    assert not (repo / ".aw" / "records" / "meta").exists()
-
-
-# --------------------------------------------------------------------------------------------------
-# legacy-format records keep today's bytes
-# --------------------------------------------------------------------------------------------------
-
-
-def test_legacy_setter_renders_the_override_as_an_actor_suffix_and_writes_no_log(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    repo = _init_repo(tmp_path, monkeypatch, schema=None)
-    _legacy_spec(repo, open_question=True)
-
-    rc, out, err = _specs_set(repo, "--allow-open-questions")
-    assert rc == 0, out + err
-
-    approved = (
-        repo
-        / ".aw"
-        / "records"
-        / "specs"
-        / "approved"
-        / f"20261109-{_ID6}-01-{_ID6}-sample.spec.md"
-    )
-    text = approved.read_text(encoding="utf-8")
-    assert "- Status: approved" in text
-    assert (
-        " approved (aw set, --by-human, --allow-open-questions): approved for the test"
-        in text
-    )
-    assert "overrides" not in text
-    assert not (repo / ".aw" / "records" / "meta").exists()
-
-
-def test_legacy_setter_without_an_override_has_no_suffix(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    repo = _init_repo(tmp_path, monkeypatch, schema=None)
-    _legacy_spec(repo, open_question=False)
-
-    rc, out, err = _specs_set(repo)
-    assert rc == 0, out + err
-
-    approved = (
-        repo
-        / ".aw"
-        / "records"
-        / "specs"
-        / "approved"
-        / f"20261109-{_ID6}-01-{_ID6}-sample.spec.md"
-    )
-    text = approved.read_text(encoding="utf-8")
-    assert " approved (aw set, --by-human): approved for the test" in text
-    assert "--allow-open-questions" not in text
-    assert not (repo / ".aw" / "records" / "meta").exists()
-
-
 def test_setter_self_commit_includes_the_event_log_of_a_log_format_record(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -350,7 +253,7 @@ def test_setter_self_commit_includes_the_event_log_of_a_log_format_record(
         text=True,
     ).stdout.split()
     assert sorted(committed) == sorted(
-        [f".aw/records/meta/{_ID6}.jsonl", f".aw/records/{_REL}"]
+        [f".aw/records/meta/{_ID6}.jsonl", f".aw/records/{_APPROVED_REL}"]
     )
     dirty = subprocess.run(
         ["git", "-C", str(repo), "status", "--porcelain", "--", ".aw/records"],

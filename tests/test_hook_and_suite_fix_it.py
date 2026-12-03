@@ -24,7 +24,7 @@ from unittest import mock
 
 from agent_workflows import agy_runipd, oc_runipd, runner_shared
 from tests import support
-from tests.test_oc_runipd import _CONFORMING_PLAN
+from tests.record_builder import RecordBuilder
 
 BOTH = ("oc_runipd", "agy_runipd")
 _MODULES = {
@@ -281,12 +281,49 @@ class DriverHookAndSuiteFixItTests(unittest.TestCase):
         )
         (repo / "base.txt").write_text("base\n", encoding="utf-8")
 
-        pending = repo / ".aw" / "records" / "plans" / "pending"
-        pending.mkdir(parents=True, exist_ok=True)
-        plan_text = _CONFORMING_PLAN.format(id6=id6)
-        plan_text = plan_text.replace("Scope-Paths: src/", "Scope-Paths: clash.txt")
-        plan = pending / f"20260828-demo-01-{id6}-demo.ipd.md"
-        plan.write_text(plan_text, encoding="utf-8")
+        plan = pathlib.Path(
+            RecordBuilder(repo).plan(
+                id6=id6,
+                title="Demo self-finalize",
+                slug="demo",
+                when="2026-08-28",
+                plan_role="child",
+                set="demo",
+                order=1,
+                status="approved",
+                approval="2026-08-28, recorded via aw ipd set: status set to approved",
+                readiness="go",
+                scope_paths="clash.txt",
+                item_dependencies="none",
+                priority="medium",
+                work_kind="chore",
+                author="test",
+                highest_e_allocated="01",
+                raw_fields={"Concern": "demo concern.", "Scope": "demo scope."},
+                body=(
+                    "## Goal\nDemo goal sentence.\n\n"
+                    "## Detailed Implementation Checklist (TODO)\n"
+                    "- [x] E-01 Create the demo file.\n"
+                    "  - Depends on: none\n"
+                    "  - Expected outcome: the demo file exists.\n"
+                    "  - Execution state: performed\n\n"
+                    "## Project conventions discovered (Step 0)\n- demo convention.\n\n"
+                    "## Findings\ndemo findings.\n\n"
+                    "## Proposed changes (ordered, validatable)\n1. clash.txt: create it.\n\n"
+                    "## Deferred / out of scope (with reason)\nnone.\n\n"
+                    "## Scope check\n- Over-scope: none.\n- Under-scope: none.\n\n"
+                    "## Required tests / validation\nManual check.\n\n"
+                    "## Spec / documentation sync\nN/A.\n\n"
+                    "## Open questions\nNone.\n\n"
+                    "## Validation and cross-check (verify before reporting done)\n"
+                    "- [x] V-01 validates E-01\n"
+                    "  - Required evidence: check.\n"
+                    "  - Observed evidence: verified.\n"
+                    "  - Result: pass\n\n"
+                    "## Approval and execution gate\n- Size assessment: standard\n"
+                ),
+            )
+        )
         subprocess.run(["git", "add", "-A"], cwd=repo, check=True)
         subprocess.run(["git", "commit", "-qm", "initial"], cwd=repo, check=True)
 

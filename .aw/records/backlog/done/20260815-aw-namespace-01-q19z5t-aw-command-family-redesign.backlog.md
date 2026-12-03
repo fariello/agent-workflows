@@ -1,9 +1,8 @@
-- Id: q19z5t
-- Status: done
-- Set: aw-namespace
-- Priority: medium
-- Work-Kind: feature
-- Summary: /aw <verb> command-family redesign: single /aw slash namespace over the workflows; per-host grammar verification + back-compat aliases
+---
+id: q19z5t
+status: done
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/q19z5t.jsonl; use `aw show q19z5t`; agents read .aw/AGENT_QUICKSTART.md -->
+## Summary
 
-## Workflow history
-- 2026-08-19 set (aw backlog): single /aw <verb> dispatcher generated per host; back-compat aliases retained; per-host grammar verified
+/aw <verb> command-family redesign: single /aw slash namespace over the workflows; per-host grammar verification + back-compat aliases

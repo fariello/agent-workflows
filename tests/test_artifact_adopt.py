@@ -645,8 +645,18 @@ class ConformanceOfTheAdoptedArtifactTests(_AdoptRepo):
         data = _meta.front_matter_mapping(files[0].read_text(encoding="utf-8"))
         self.assertIsNotNone(data)
         assert data is not None
-        self.assertEqual(R.validate_frontmatter(data), [])
         self.assertEqual(data["id"], parsed.id6)
+        self.assertEqual(data["status"], "todo")
+        st = _meta.read(parsed.id6, project_context=_meta.legacy_context(self.tmp))
+        self.assertEqual(st.id6, parsed.id6)
+        self.assertEqual(st.type, "research")
+        self.assertEqual(st.fields.get("status"), "todo")
+        self.assertEqual(st.fields.get("research_kind"), "research-report")
+        self.assertEqual(st.fields.get("set"), parsed.set_id)
+        self.assertEqual(st.fields.get("order"), 1)
+        self.assertEqual(st.fields.get("outcome"), "none-yet")
+        self.assertTrue(st.fields.get("created"))
+        self.assertTrue(st.fields.get("summary"))
 
     def test_id6_uniqueness_holds_under_the_existing_collision_check(self):
         from agent_workflows import check_engine as check

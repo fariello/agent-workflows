@@ -99,7 +99,7 @@ evidence in it.
 
 In a shared checkout, establish which records belong to this session.
 Confirm authorship before treating a record or question as yours (`git log`
-and the record's `- Author:` line settle it). Do not edit another agent's
+and `aw show <id6>` settle it). Do not edit another agent's
 work without authority.
 
 ## Compose a question the user can answer
@@ -216,8 +216,10 @@ record conventions. Do not create a backlog task merely to store a casual
 preference or repeat a record that already carries the decision.
 
 If an unanswered project decision blocks work and has no existing record,
-create a blocked backlog item with the existing decision-gate convention.
-Use the repository's tools and required fields; do not guess the record shape.
+create a blocked backlog item with the existing decision-gate convention
+(for example, `aw backlog new ...` followed by `aw backlog set blocked <id6>
+--gate-kind decision --gate-ref <ref>`). Use the repository's tools; do not
+hand-edit metadata logs or guess the record shape.
 
 Never store the only copy of a project decision in a gitignored run directory.
 This workflow does not implement code, approve a plan, change lifecycle

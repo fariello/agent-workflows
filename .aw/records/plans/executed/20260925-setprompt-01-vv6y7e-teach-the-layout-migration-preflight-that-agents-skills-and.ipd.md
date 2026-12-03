@@ -1,31 +1,17 @@
+---
+id: vv6y7e
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/vv6y7e.jsonl; use `aw show vv6y7e`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Teach the layout migration preflight that .agents/skills and the installer-written .aw files are known, so a legacy repo can migrate
 
-- Date: 2026-09-25
-- Kind: child
-- Concern: THE 2.0.0 LAYOUT MIGRATION REFUSES ESSENTIALLY EVERY REAL LEGACY REPO, FOR THREE INDEPENDENT REASONS, ALL OF THEM FILES THE INSTALLER ITSELF WRITES. `layout_inventory.classify_item` falls through to `{ownership: unknown, disposition: block-unknown}` for (1) anything under `.agents/skills/` in the `agents` arm, and for (2) `.aw/.gitignore` and (3) `.aw/setup-repo-needed.md` in the `partial-aw` arm. The inventory turns each into an `unknown-owner` error, and `layout_migration.MigrationManager.execute_migration` raises `PreflightGateError` ("Migration plan invalid"). Measured at HEAD `eec5dc49` on four scratch repos: legacy-without-skills migrates (dry run OK); legacy-with-skills, legacy-plus-`.aw/.gitignore`, and legacy-plus-`.aw/setup-repo-needed.md` each raise `PreflightGateError` naming exactly that path. `.agents/skills` is the intended skills location for BOTH layouts (`engine.SKILLS_DIR`, `engine.resolve_skills_dir`), and a keep-legacy install creates both it and `.aw/.gitignore` (plan `je74a0` F-6), so every repo installed by a recent version is in a refused shape.
-- Scope: IN: (a) an explicit `skills` branch in `classify_item`'s `agents` arm that PRESERVES the directory in place, with the prefix read from `engine.SKILLS_DIR` via the existing `layout_migration._skills_prefix` authority rather than re-spelled; (b) explicit `partial-aw` branches for `.gitignore` and `setup-repo-needed.md` that leave both where they already are (they are framework-owned files already at their final `.aw/` location); (c) behavioral tests over the four measured shapes plus a combined shape, driving the real inventory and a real dry-run `execute_migration`, and asserting skills content survives an APPLIED migration with `leftover_disposition="remove"`; (d) widening backlog `72qlya`'s text to name all three triggers, per the maintainer's 2026-09-25 ruling. OUT: the install-time default flip, the remembered-answer config, and the fail-soft guard (all plan `je74a0`, Order 2 of this Set, which depends on this plan); any other `block-unknown` path not measured here; changing the preflight's fail-closed rule itself.
-- Scope-Paths: agent_workflows/layout_inventory.py, tests/test_layout_inventory.py, .aw/records/backlog/graduated/20260923-72qlya-01-72qlya-migrate-layout-refuses-agents-skills.backlog.md
-- Item-Dependencies: none
-- Status: executed
-- Work-Kind: bug
-- Priority: high
-- From-Backlog: 72qlya
-- Blocks-Release: next
-- Set: setprompt
-- Order: 1
-- Highest E allocated: 06
-- Author: opencode/its_direct/pt3-claude-opus-5.5-1m-us
-- Id: vv6y7e
-- Readiness: go-pending-approval
+## Concern
 
-## Workflow history
-- 2026-09-26 executed (aw agy run model=Gemini-3.8-Flash-High): aw agy run self-finalize: vv6y7e verified (set setprompt, attempt 2). [Scope reconciliation - in-scope-unmodified .aw/records/backlog/graduated/20260923-72qlya-01-72qlya-migrate-layout-refuses-agents-skills.backlog.md: declared-but-unmodified (auto-acknowledged by aw agy run)]
-- 2026-09-25 approved (aw set): status set to approved
-- 2026-09-25 reviewed (aw set): /plan-review round 1: APPROVE WITH REVISIONS APPLIED; PR-001..PR-005 FIXED; Readiness: GO - PENDING HUMAN APPROVAL
+THE 2.0.0 LAYOUT MIGRATION REFUSES ESSENTIALLY EVERY REAL LEGACY REPO, FOR THREE INDEPENDENT REASONS, ALL OF THEM FILES THE INSTALLER ITSELF WRITES. `layout_inventory.classify_item` falls through to `{ownership: unknown, disposition: block-unknown}` for (1) anything under `.agents/skills/` in the `agents` arm, and for (2) `.aw/.gitignore` and (3) `.aw/setup-repo-needed.md` in the `partial-aw` arm. The inventory turns each into an `unknown-owner` error, and `layout_migration.MigrationManager.execute_migration` raises `PreflightGateError` ("Migration plan invalid"). Measured at HEAD `eec5dc49` on four scratch repos: legacy-without-skills migrates (dry run OK); legacy-with-skills, legacy-plus-`.aw/.gitignore`, and legacy-plus-`.aw/setup-repo-needed.md` each raise `PreflightGateError` naming exactly that path. `.agents/skills` is the intended skills location for BOTH layouts (`engine.SKILLS_DIR`, `engine.resolve_skills_dir`), and a keep-legacy install creates both it and `.aw/.gitignore` (plan `je74a0` F-6), so every repo installed by a recent version is in a refused shape.
 
-- 2026-09-25 /plan-review (opencode/its_direct/pt3-claude-opus-5.5-1m-us): APPROVE WITH REVISIONS APPLIED; PR-001..PR-005 all FIXED, no open questions. Every claim re-measured at HEAD dd9e7e62: all three PreflightGateError refusals and the BASE control reproduce exactly, and the proposed dispositions were PROTOTYPED on a scratch copy of the package: the combined shape then dry-runs, APPLIES, and ROLLS BACK with all three paths byte-identical and .agents/mystery.txt still block-unknown. Revisions: Scope-Paths named the backlog item's stale open/ path (it is in graduated/); E-05's note and graduation are already recorded, so E-05 now confirms rather than re-writes and uses the real --message flag; the skills branch is stated to cover the directory entries the walker yields; the deleted walker test and the mocked-only coverage are named; a rollback case was added; the _legacy_class clause was resolved (informational only, not a gate).
-- 2026-09-25 to-review (opencode/its_direct/pt3-claude-opus-5.5-1m-us): Authored on the maintainer's 2026-09-25 /askme rulings on plan je74a0 OQ-03 (fold the classifier fix into this Set, ordered first) and OQ-04 (cover the partial-aw files too). Graduated from backlog 72qlya. All three refusals re-measured at HEAD eec5dc49 on scratch repos.
-- 2026-09-25 draft (opencode/its_direct/pt3-claude-opus-5.5-1m-us): created.
+## Scope
+
+IN: (a) an explicit `skills` branch in `classify_item`'s `agents` arm that PRESERVES the directory in place, with the prefix read from `engine.SKILLS_DIR` via the existing `layout_migration._skills_prefix` authority rather than re-spelled; (b) explicit `partial-aw` branches for `.gitignore` and `setup-repo-needed.md` that leave both where they already are (they are framework-owned files already at their final `.aw/` location); (c) behavioral tests over the four measured shapes plus a combined shape, driving the real inventory and a real dry-run `execute_migration`, and asserting skills content survives an APPLIED migration with `leftover_disposition="remove"`; (d) widening backlog `72qlya`'s text to name all three triggers, per the maintainer's 2026-09-25 ruling. OUT: the install-time default flip, the remembered-answer config, and the fail-soft guard (all plan `je74a0`, Order 2 of this Set, which depends on this plan); any other `block-unknown` path not measured here; changing the preflight's fail-closed rule itself.
 
 ## Goal
 

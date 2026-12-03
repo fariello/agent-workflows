@@ -1,31 +1,17 @@
+---
+id: bmxgt7
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/bmxgt7.jsonl; use `aw show bmxgt7`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Restore the run-analytics privacy-doc and lifecycle-legend help-reach coverage deleted from tests/test_docs.py
 
-- Date: 2026-10-02
-- Kind: child
-- Concern: TWO DOC-TO-CODE COUPLING GUARDS SHIP WITH NO TEST CALLER, AND THE WEAKER OF THE TWO HAS A MEASURED BLIND SPOT THAT WOULD LET A PRIVACY CLAIM GO STALE WITHOUT ANY TEST FAILING. Commit `19313eed7` ("test: trim test suite from 9,136 to under 2,000 tests", 2026-09-24) deleted `tests/test_docs.py` whole. Plan `t9lcdu` (Set `gzmr54`, approved) restores the `docs_check`/`docs_render` arms and DELIBERATELY defers two classes with this item as the named carrier (its "Deferred / out of scope" section reads `Carrier: spvm3v`): `RunAnalyticsPrivacyDocTests`, which pins `docs/run-analytics.md` against `run_analytics_export.DETECTOR_BLIND_SPOTS`/`DETECTOR_COVERED_CLASSES`, and `LifecycleLegendAndDocsDriftGuardTests`, which pins `cli._build_parser().format_help()` against `lifecycle_style.STAGE_ORDER`. MEASURED AT AUTHORING BASE `0efc0cac5`: `rg -n 'DETECTOR_BLIND_SPOTS' tests/` and `rg -n 'LIFECYCLE LEGEND' tests/` BOTH return nothing, and `rg -n 'both_forms' tests/` likewise returns nothing, so the `both_forms=True` rendering branch that `cli.format_help` is the ONLY caller of has no test caller at all. I DID NOT STOP AT THE COVERAGE ARGUMENT. I recovered both classes into gitignored scratch, re-anchored `REPO_ROOT`, and ran them: `8 passed`, so nothing is newly broken and this is restoration rather than repair. But I then probed whether the recovered assertions are WORTH restoring as written, and one is not: the privacy arm asserts only that each class NAME appears somewhere in the document, which I proved cannot detect the single most consequential drift. Simulating `hostname` moving from blind spot to covered class in code with the document untouched, the recovered assertion STILL PASSES (every name is in the doc either way) while a set-equality assertion against the document's two list sections FAILS. That is a privacy claim silently going stale, which is the exact failure the class docstring says it exists to prevent ("a stale blind-spot list is worse than none").
-- Scope: Restore both deferred classes as two per-module test files, `tests/test_run_analytics_privacy_docs.py` and `tests/test_lifecycle_legend_help_reach.py`, STRENGTHENED at the two points where I measured the recovered assertions to be weaker than their own stated intent: the privacy arm gains set-equality against the document's covered/blind list sections (the recovered substring arm cannot see a blind-to-covered move), and the legend arm gains an assertion that the `__{LIFECYCLE_LEGEND}__` placeholder is SUBSTITUTED rather than leaked plus coverage of the `both_forms=True` branch that today has no test caller. Out of scope and named with reasons below: any edit to `agent_workflows/`, `docs/`, or `tests/test_term.py`, and any restoration of the eight other classes from the deleted file (all dispositioned by `t9lcdu`).
-- Scope-Paths: tests/test_run_analytics_privacy_docs.py, tests/test_lifecycle_legend_help_reach.py
-- Item-Dependencies: none
-- Status: executed
-- Readiness: go-pending-approval
-- Work-Kind: followup
-- Priority: medium
-- From-Backlog: spvm3v
-- Set: spvm3v
-- Order: 1
-- Highest E allocated: 05
-- Author: opencode its_direct/pt3-claude-opus-5-1m-us
-- Id: bmxgt7
+## Concern
 
-## Workflow history
-- 2026-10-03 executed (aw agy run model=Gemini-3.8-Flash-High): aw agy run self-finalize: bmxgt7 verified (set spvm3v, attempt 1).
-- 2026-10-03 approved (aw set): status set to approved
+TWO DOC-TO-CODE COUPLING GUARDS SHIP WITH NO TEST CALLER, AND THE WEAKER OF THE TWO HAS A MEASURED BLIND SPOT THAT WOULD LET A PRIVACY CLAIM GO STALE WITHOUT ANY TEST FAILING. Commit `19313eed7` ("test: trim test suite from 9,136 to under 2,000 tests", 2026-09-24) deleted `tests/test_docs.py` whole. Plan `t9lcdu` (Set `gzmr54`, approved) restores the `docs_check`/`docs_render` arms and DELIBERATELY defers two classes with this item as the named carrier (its "Deferred / out of scope" section reads `Carrier: spvm3v`): `RunAnalyticsPrivacyDocTests`, which pins `docs/run-analytics.md` against `run_analytics_export.DETECTOR_BLIND_SPOTS`/`DETECTOR_COVERED_CLASSES`, and `LifecycleLegendAndDocsDriftGuardTests`, which pins `cli._build_parser().format_help()` against `lifecycle_style.STAGE_ORDER`. MEASURED AT AUTHORING BASE `0efc0cac5`: `rg -n 'DETECTOR_BLIND_SPOTS' tests/` and `rg -n 'LIFECYCLE LEGEND' tests/` BOTH return nothing, and `rg -n 'both_forms' tests/` likewise returns nothing, so the `both_forms=True` rendering branch that `cli.format_help` is the ONLY caller of has no test caller at all. I DID NOT STOP AT THE COVERAGE ARGUMENT. I recovered both classes into gitignored scratch, re-anchored `REPO_ROOT`, and ran them: `8 passed`, so nothing is newly broken and this is restoration rather than repair. But I then probed whether the recovered assertions are WORTH restoring as written, and one is not: the privacy arm asserts only that each class NAME appears somewhere in the document, which I proved cannot detect the single most consequential drift. Simulating `hostname` moving from blind spot to covered class in code with the document untouched, the recovered assertion STILL PASSES (every name is in the doc either way) while a set-equality assertion against the document's two list sections FAILS. That is a privacy claim silently going stale, which is the exact failure the class docstring says it exists to prevent ("a stale blind-spot list is worse than none").
 
-- 2026-10-02 /plan-review (opencode its_direct/pt3-claude-opus-5.5-1m-us): APPROVE WITH REVISIONS APPLIED; PR-001, PR-002, PR-003, PR-004 (review record 20261002-spvm3v-01-bmxgt7-...review.md).
-- 2026-10-02 reviewed (opencode its_direct/pt3-claude-opus-5.5-1m-us): plan-review revisions applied; see review record
+## Scope
 
-- 2026-10-02 to-review (opencode its_direct/pt3-claude-opus-5-1m-us): authored from backlog item `spvm3v` in a non-interactive authoring turn. Both deferred classes were recovered into gitignored scratch and measured GREEN (`8 passed`) at base `0efc0cac5`, so this is restoration, not repair. The plan's subject grew past pure restoration on one measured point only: the privacy arm's name-appears-somewhere assertion was proven unable to detect a blind-to-covered move (F-05), so E-02 adds the set-equality arm that can. Scope-Paths deliberately avoids `tests/test_term.py`, which sibling pending plan `y2ge26` declares (F-09).
-- 2026-10-02 draft (opencode its_direct/pt3-claude-opus-5-1m-us): created.
+Restore both deferred classes as two per-module test files, `tests/test_run_analytics_privacy_docs.py` and `tests/test_lifecycle_legend_help_reach.py`, STRENGTHENED at the two points where I measured the recovered assertions to be weaker than their own stated intent: the privacy arm gains set-equality against the document's covered/blind list sections (the recovered substring arm cannot see a blind-to-covered move), and the legend arm gains an assertion that the `__{LIFECYCLE_LEGEND}__` placeholder is SUBSTITUTED rather than leaked plus coverage of the `both_forms=True` branch that today has no test caller. Out of scope and named with reasons below: any edit to `agent_workflows/`, `docs/`, or `tests/test_term.py`, and any restoration of the eight other classes from the deleted file (all dispositioned by `t9lcdu`).
 
 ## Goal
 

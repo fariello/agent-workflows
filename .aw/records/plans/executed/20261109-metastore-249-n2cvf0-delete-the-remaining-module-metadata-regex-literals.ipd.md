@@ -1,32 +1,19 @@
+---
+id: n2cvf0
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/n2cvf0.jsonl; use `aw show n2cvf0`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Delete the remaining module metadata regex literals
-
-- Date: 2026-11-09
-- Kind: child
-- Concern: Spec `4sd62s` C5 and 4.3 require deleting every `^-` metadata regex outside `artifact_meta`. Five more modules hold 12 such literals (`production_checks`, `work_cmd`, `set_records`, `hooks/executed_transition_gate`, `cli`), and six literals elsewhere only look like metadata (`non-metadata`). This is part 6 of the round-3 split of `0xsx2n` (Order 46), carrying `0xsx2n` E-24.
-- Scope: delete the 12 literals; confirm the 24 `backlog`, `specs` and `selectors` literals are gone with `k6jd6l` (expected none); class the `non-metadata` rows in `786w7r` F-27 for the `9o83cr` E-14 exclusion file. EXCLUDES every other module.
-- Scope-Paths: agent_workflows/production_checks.py, agent_workflows/work_cmd.py, agent_workflows/set_records.py, agent_workflows/hooks/executed_transition_gate.py, agent_workflows/cli.py, tests/test_production_checks_trace.py, .aw/records/plans/pending/20261109-metastore-249-n2cvf0-delete-the-remaining-module-metadata-regex-literals.ipd.md
-- Item-Dependencies: executed:1ajqaa, executed:59aiyh, executed:786w7r, executed:dcerjg, executed:ffceq0, executed:g5hpbb, executed:k6jd6l, executed:t4gl15
-- Status: executed
-- Readiness: go-pending-approval
-- Review-Depth: complex
-- From-Spec: 4sd62s
-- Work-Kind: feature
-- Priority: high
-- Blocks-Release: next
-- Set: metastore
-- Order: 249
-- Highest E allocated: 05
-- Author: opencode its_direct/pt3-claude-opus-5.5-1m-us
-- Id: n2cvf0
 
 > Write and proofread this plan per the technical writing standard, `.aw/system/workflows/technical-writing/technical-writing.md` (`.agents/workflows/technical-writing/technical-writing.md` in a legacy-layout install), including requirement 12 (diagrams).
 
-## Workflow history
-- 2026-11-24 executed (aw oc run model=uri/its_direct/pt3-claude-opus-5.5-1m-us variant=high profile=opus): aw oc run self-finalize: n2cvf0 verified (set metastore, attempt 1). [Scope reconciliation - in-scope-unmodified agent_workflows/cli.py: declared-but-unmodified (auto-acknowledged by aw oc run); in-scope-unmodified agent_workflows/hooks/executed_transition_gate.py: declared-but-unmodified (auto-acknowledged by aw oc run); in-scope-unmodified agent_workflows/production_checks.py: declared-but-unmodified (auto-acknowledged by aw oc run); in-scope-unmodified agent_workflows/set_records.py: declared-but-unmodified (auto-acknowledged by aw oc run); in-scope-unmodified agent_workflows/work_cmd.py: declared-but-unmodified (auto-acknowledged by aw oc run); in-scope-unmodified tests/test_production_checks_trace.py: declared-but-unmodified (auto-acknowledged by aw oc run)]
-- 2026-11-16 approved (aw set): status set to approved
+## Concern
 
-- 2026-11-14 reviewed (antigravity): plan-review verified E/V bijection, Scope-Paths, regex literal deletions, and execution gate; marked reviewed and go-pending-approval.
-- 2026-11-09 to-review (opencode its_direct/pt3-claude-opus-5.5-1m-us): split from 0xsx2n (round 3, research nj8zdp guidance).
+Spec `4sd62s` C5 and 4.3 require deleting every `^-` metadata regex outside `artifact_meta`. Five more modules hold 12 such literals (`production_checks`, `work_cmd`, `set_records`, `hooks/executed_transition_gate`, `cli`), and six literals elsewhere only look like metadata (`non-metadata`). This is part 6 of the round-3 split of `0xsx2n` (Order 46), carrying `0xsx2n` E-24.
+
+## Scope
+
+delete the 12 literals; confirm the 24 `backlog`, `specs` and `selectors` literals are gone with `k6jd6l` (expected none); class the `non-metadata` rows in `786w7r` F-27 for the `9o83cr` E-14 exclusion file. EXCLUDES every other module.
 
 ## Goal
 

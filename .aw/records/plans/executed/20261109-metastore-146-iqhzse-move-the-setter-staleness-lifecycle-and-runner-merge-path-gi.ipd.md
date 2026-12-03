@@ -1,34 +1,19 @@
+---
+id: iqhzse
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/iqhzse.jsonl; use `aw show iqhzse`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Move the setter, staleness, lifecycle and runner merge-path git readers onto read_at
-
-- Date: 2026-11-09
-- Kind: child
-- Concern: Split from `h58z9n` (Order 33) in round 3 of the metastore re-split, per research `nj8zdp` guidance: `h58z9n` E-04 named 11 distinct units in one item (8 functions in 4 modules and 6 baseline modules). Spec `4sd62s` 4.4 lists `status_set._prepare_status_change` (HEAD status through `check_engine._blob_text`), `plan_readiness.review_staleness_index` (`git cat-file --batch`), `ipd_lifecycle._release_own_plan_edit_before_landing` (`git show <landed>:<path>`) and five `runner_shared` functions among the readers that must call `artifact_meta.read_at` instead of parsing git content.
-- Scope: (a) The 4.4 search rows for `plan_readiness`, `ipd_lifecycle` and `artifact_meta` (the rest of `h58z9n` E-01's file subset; `snh19k` writes the `check_engine` and hook rows). (b) `h58z9n` E-04, divided into the setter, staleness and lifecycle readers (E-02) and the five `runner_shared` merge-path readers (E-03). EXCLUDES: the `check_engine` git readers and the hooks (`snh19k`), every other runner read (`y97k46` and its round-3 part), the residual audit (kept in `h58z9n`).
-- Scope-Paths: agent_workflows/status_set.py, agent_workflows/plan_readiness.py, agent_workflows/ipd_lifecycle.py, agent_workflows/runner_shared.py, agent_workflows/artifact_meta.py, tests/test_readers_read_at_gates.py, .aw/records/plans/pending/20261109-metastore-146-iqhzse-move-the-setter-staleness-lifecycle-and-runner-merge-path-gi.ipd.md
-- Item-Dependencies: executed:ffceq0, executed:g5hpbb, executed:tve77h, executed:xexn45, executed:snh19k
-- Status: executed
-- Readiness: go-pending-approval
-- Review-Depth: complex
-- From-Spec: 4sd62s
-- Work-Kind: feature
-- Priority: high
-- Blocks-Release: next
-- Set: metastore
-- Order: 146
-- Highest E allocated: 03
-- Author: opencode its_direct/pt3-claude-opus-5.5-1m-us
-- Id: iqhzse
 
 > Written to `.aw/system/workflows/technical-writing/technical-writing.md`. Every obligation, exact identifier, quotation, evidence record, and lifecycle status is preserved.
 
-## Workflow history
-- 2026-11-21 executed (aw agy run model=gemini-4-neon-high): aw agy run self-finalize: iqhzse verified (set metastore, attempt 1).
-- 2026-11-16 approved (aw set): status set to approved
-- 2026-11-14 reviewed (aw set): APPROVE WITH REVISIONS APPLIED; PR-001..PR-006 FIXED
+## Concern
 
-- 2026-11-14 /plan-review (antigravity/gemini-3.8-flash): APPROVE WITH REVISIONS APPLIED; PR-001..PR-006 FIXED; review record .aw/records/reviews/20261109-metastore-146-iqhzse-move-the-setter-staleness-lifecycle-and-runner-merge-path-gi.review.md
-- 2026-11-09 to-review (opencode its_direct/pt3-claude-opus-5.5-1m-us): split from h58z9n (round 3, research nj8zdp guidance).
-- 2026-11-09 draft (opencode its_direct/pt3-claude-opus-5.5-1m-us): created.
+Split from `h58z9n` (Order 33) in round 3 of the metastore re-split, per research `nj8zdp` guidance: `h58z9n` E-04 named 11 distinct units in one item (8 functions in 4 modules and 6 baseline modules). Spec `4sd62s` 4.4 lists `status_set._prepare_status_change` (HEAD status through `check_engine._blob_text`), `plan_readiness.review_staleness_index` (`git cat-file --batch`), `ipd_lifecycle._release_own_plan_edit_before_landing` (`git show <landed>:<path>`) and five `runner_shared` functions among the readers that must call `artifact_meta.read_at` instead of parsing git content.
+
+## Scope
+
+(a) The 4.4 search rows for `plan_readiness`, `ipd_lifecycle` and `artifact_meta` (the rest of `h58z9n` E-01's file subset; `snh19k` writes the `check_engine` and hook rows). (b) `h58z9n` E-04, divided into the setter, staleness and lifecycle readers (E-02) and the five `runner_shared` merge-path readers (E-03). EXCLUDES: the `check_engine` git readers and the hooks (`snh19k`), every other runner read (`y97k46` and its round-3 part), the residual audit (kept in `h58z9n`).
 
 ## Goal
 

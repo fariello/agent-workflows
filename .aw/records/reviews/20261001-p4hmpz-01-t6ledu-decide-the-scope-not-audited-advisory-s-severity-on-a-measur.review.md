@@ -1,10 +1,9 @@
+---
+subject: t6ledu
+subject_type: ipd
+---
+<!-- aw-managed: review metadata lives in .aw/records/meta/t6ledu.jsonl; use aw show t6ledu; agents read .aw/AGENT_QUICKSTART.md -->
 # Review findings: plan t6ledu
-
-- Subject-Id: t6ledu
-- Subject-Type: ipd
-- Reviewed-At: 2026-10-01
-- Reviewer: opencode/its_direct/pt3-claude-opus-5-1m-us
-- Verdict: APPROVE WITH REVISIONS APPLIED
 
 ## Round 1
 

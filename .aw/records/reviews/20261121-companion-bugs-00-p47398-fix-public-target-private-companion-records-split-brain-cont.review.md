@@ -1,10 +1,9 @@
+---
+subject: p47398
+subject_type: ipd
+---
+<!-- aw-managed: review metadata lives in .aw/records/meta/p47398.jsonl; use aw show p47398; agents read .aw/AGENT_QUICKSTART.md -->
 # Review findings: ipd p47398
-
-- Subject-Id: p47398
-- Subject-Type: ipd
-- Reviewed-At: 2026-11-21
-- Reviewer: antigravity/gemini-4-neon-high
-- Verdict: APPROVE WITH REVISIONS APPLIED
 
 ## Round 1
 

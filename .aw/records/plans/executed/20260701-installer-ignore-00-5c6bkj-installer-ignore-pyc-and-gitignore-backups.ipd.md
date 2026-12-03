@@ -1,15 +1,23 @@
+---
+id: 5c6bkj
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/5c6bkj.jsonl; use `aw show 5c6bkj`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Installer excludes __pycache__/*.pyc, and gitignores its backups dir in the target
 
-- Date: 2026-07-01
-- Concern: installer correctness + hygiene (framework tooling)
-- Scope: `.agents/workflows/install-workflows.py` (source-file collection, prune walker,
-  and gitignore handling), plus doc/decision sync (`README.md`, `ARCHITECTURE.md`,
-  `DECISIONS.md`). Also this repo's own `.gitignore` for the backups dir.
-- Status: EXECUTED (approved 2026-07-01; all steps applied and validated on scratch repos + a consuming repo dry-run)
-- Author: OpenCode (its_direct/pt3-claude-opus-4.8-1m-us)
-- Id: 5c6bkj
-- Set: installer-ignore (installer ignore pyc and gitignore backups)
-- Order: 0
+## Concern
+
+installer correctness + hygiene (framework tooling)
+
+## Scope
+
+`.agents/workflows/install-workflows.py` (source-file collection, prune walker,
+and gitignore handling), plus doc/decision sync (`README.md`, `ARCHITECTURE.md`,
+`DECISIONS.md`). Also this repo's own `.gitignore` for the backups dir.
+
+## Status-Note
+
+(approved 2026-07-01; all steps applied and validated on scratch repos + a consuming repo dry-run)
 
 ## Goal
 

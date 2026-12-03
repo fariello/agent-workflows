@@ -1,10 +1,9 @@
+---
+subject: rlcq7g
+subject_type: ipd
+---
+<!-- aw-managed: review metadata lives in .aw/records/meta/rlcq7g.jsonl; use aw show rlcq7g; agents read .aw/AGENT_QUICKSTART.md -->
 # Review findings: plan rlcq7g
-
-- Subject-Id: rlcq7g
-- Subject-Type: ipd
-- Reviewed-At: 2026-09-29
-- Reviewer: opencode/its_direct/pt3-claude-opus-5-1m-us
-- Verdict: APPROVE WITH REVISIONS APPLIED
 
 ## Round 1
 

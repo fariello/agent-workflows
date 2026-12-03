@@ -1,23 +1,17 @@
+---
+id: w2u8ws
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/w2u8ws.jsonl; use `aw show w2u8ws`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: migrate the existing research files onto the convention (Set `research-org`, Order 6)
 
-- Date: 2026-07-30
-- Kind: child
-- Concern: apply the convention to this repo's existing research corpus (the dogfood): back-fill frontmatter + `<id6>`, group cohorts into sets, normalize model-token drift, classify initial status/outcome, generate the index, and preserve all citations.
-- Scope: a one-time, reviewed data migration of `.agents/docs/research/**` using the Order 02 to 05 tools. Requires Orders 01 to 05 executed; if their tools are absent, STOP. Migratable = authored research `*.md` content files; EXCLUDED are nav/index files (`README.md`, `INDEX.json`, `INDEX.md`, `00-README-index.md`), `*template*.md`, `.gitkeep`, and non-`.md` artifacts under `research/**/prototype/` (`.ts`/`.py`/`.json`/`MANIFEST.json`), which stay VERBATIM in place under their parent set and receive no frontmatter/id6.
-- Status: executed
-- Set: researchorg (research-org)
-- Order: 6
-- Highest E allocated: 08
-- Author: opencode (its_direct/pt3-claude-opus-4.8-1m-us)
-- Id: w2u8ws
+## Concern
 
-## Workflow history
+apply the convention to this repo's existing research corpus (the dogfood): back-fill frontmatter + `<id6>`, group cohorts into sets, normalize model-token drift, classify initial status/outcome, generate the index, and preserve all citations.
 
-- 2026-07-30 to-review (opencode its_direct/pt3-claude-opus-4.8-1m-us): child of Set `research-org`; the accepted one-time cost that proves the convention on real data.
-- 2026-08-03 quarantined (opencode its_direct/pt3-claude-opus-4.8-1m-us): deferred by the maintainer's IPD-system-first sequencing; quarantined pending re-authoring to the new E-*/V-* shape.
-- 2026-08-03 re-authored (opencode its_direct/pt3-claude-opus-4.8-1m-us): lifted out of quarantine and converted to the new IPD shape (Kind + E-*/V-* bijection + Execution state / Result fields + allocation watermark + OQ-* grammar + Size assessment) per DECISIONS D122; content preserved. Conforms to `aw ipd lint --phase author`.
-- 2026-08-07 reviewed (opencode its_direct/pt3-claude-opus-4.8-1m-us): APPROVE WITH REVISIONS APPLIED; PR-001 (pytest->unittest), PR-002 (stale "78" removed; count re-counted at execution), PR-C06-6/E-07 (mandatory dry-run mapping + STOP gate before apply), PR-C06-2 (explicit migratable include/exclude list), PR-C06-4/E-08 (prompt-lineage per spec 4.6), PR-C06-5 (moves verified as git renames). Two new leaves E-07/E-08 assigned via `aw ipd sync`.
-- 2026-08-07 executed (opencode its_direct/pt3-claude-opus-4.8-1m-us): recounted 71 migratable content files (16 excluded); produced the full dry-run mapping and STOPPED for human review; on approval applied the migration (frontmatter back-fill + id6 + set/NN grouping + model-token normalization + reviewed status/outcome; 10 superseded planrev drafts sharded to archive/202607-W28/; 67 citations rewritten across 22 files; INDEX regenerated). Moves are tracked git renames (69 R). Product commit 6735f3b; full suite green (Ran 627 tests OK, skipped=1); index --check clean; leak-clean; no em/en dashes in authored frontmatter. All E-01..E-08 performed and V-01..V-08 pass. The two pending plans from another agent were left untouched.
+## Scope
+
+a one-time, reviewed data migration of `.agents/docs/research/**` using the Order 02 to 05 tools. Requires Orders 01 to 05 executed; if their tools are absent, STOP. Migratable = authored research `*.md` content files; EXCLUDED are nav/index files (`README.md`, `INDEX.json`, `INDEX.md`, `00-README-index.md`), `*template*.md`, `.gitkeep`, and non-`.md` artifacts under `research/**/prototype/` (`.ts`/`.py`/`.json`/`MANIFEST.json`), which stay VERBATIM in place under their parent set and receive no frontmatter/id6.
 
 ## Goal
 

@@ -441,7 +441,11 @@ def _is_yaml_front_matter(text: str) -> bool:
 def _read_id(text: str) -> str | None:
     from agent_workflows import artifact_meta as _meta
 
-    region = _meta.metadata_region(text)
+    mirror_id = _meta.read_mirror_id6(text)
+    if mirror_id:
+        return mirror_id
+    clean = text.lstrip("\ufeff") if text else ""
+    region = _meta.metadata_region(clean)
     st = _meta.read_text(region)
     if not st.id6:
         return None
@@ -458,11 +462,22 @@ def _read_status(text: str) -> str | None:
     from agent_workflows import artifact_meta as _meta
     from agent_workflows import plans as _plans
 
-    st = _meta.read_text(_meta.metadata_region(text))
-    raw = st.legacy_raw_status
+    clean = text.lstrip("\ufeff") if text else ""
+    if clean.startswith("<!--"):
+        try:
+            parsed_prompt = _meta.parse_staged_prompt_mirror(clean)
+            p_status = str(parsed_prompt.get("status") or "").strip()
+            if p_status:
+                return p_status
+        except ValueError:
+            pass
+    st = _meta.read_text(_meta.metadata_region(clean))
+    raw = getattr(st, "status", None) or getattr(st, "legacy_raw_status", None)
     if not raw:
         return None
-    toks = raw.split()
+    toks = str(raw).strip().split()
+    if not toks:
+        return None
     if len(toks) > 1:
         return _plans.normalize_status(toks[0])
     return toks[0]
@@ -849,8 +864,18 @@ def _cached_states_by_path(repo_root: Path, record_type: str) -> Dict[Path, Any]
     from agent_workflows import artifact_meta as _meta
     from agent_workflows import project_context as _proj_ctx
 
-    ctx = _proj_ctx.resolve_project_context(target_repo=str(repo_root))
+    root = Path(repo_root)
+    ctx = _proj_ctx.resolve_project_context(target_repo=str(root))
     records_root = Path(ctx.logical_roots["records"])
+    in_tree_records = root / ".aw" / "records"
+    if in_tree_records.is_dir():
+        if not records_root.is_dir() or (
+            in_tree_records.resolve() != records_root.resolve()
+            and not (records_root / "meta").is_dir()
+            and (in_tree_records / "meta").is_dir()
+        ):
+            ctx = _meta.legacy_context(root)
+            records_root = Path(ctx.logical_roots["records"])
     scan_repo = _meta._scan_repo_root(ctx, records_root)
     has_tree = records_root.is_dir() or (
         scan_repo is not None
@@ -906,19 +931,21 @@ def _state_id_for_resolve(st: Any) -> Optional[str]:
 def _state_set_for_resolve(st: Any) -> Optional[str]:
     if not st:
         return None
+    from agent_workflows import plans_index as _plans_index
+
     raw = getattr(st, "legacy_raw_set", None)
     if raw is not None:
-        return raw
-    return getattr(st, "set_id", None)
+        return _plans_index.set_terse_id(raw)
+    return _plans_index.set_terse_id(getattr(st, "set_id", None))
 
 
 def _state_matches_status(st: Any, tok: str, record_type: str) -> bool:
     if not st:
         return False
-    raw = getattr(st, "legacy_raw_status", None)
+    raw = getattr(st, "status", None) or getattr(st, "legacy_raw_status", None)
     if not raw:
         return False
-    toks = raw.strip().split()
+    toks = str(raw).strip().split()
     if not toks:
         return False
     if record_type == "plans":
@@ -1005,9 +1032,15 @@ def resolve(
             for p in cands:
                 st = by_path.get(p)
                 if st is None:
+                    with contextlib.suppress(OSError):
+                        st = by_path.get(p.resolve())
+                if st is None:
                     hdr = _read_header(p)
                     if hdr is not None:
-                        st = _meta.read_text(_meta.metadata_region(hdr))
+                        st = _meta.read_text(
+                            _meta.metadata_region(hdr.lstrip("\ufeff")),
+                            record_type=_META_TYPE_FOR_RECORD.get(record_type),
+                        )
                 if st is not None:
                     out.append((p, st))
             states = out
@@ -1207,14 +1240,79 @@ def id6_ownership(path: Path, id6: str) -> str:
     if declared == id6:
         return OWNERSHIP_DECLARED
     if declared is not None:
+        if _declares_typed_subject(path, id6):
+            return OWNERSHIP_REFERENCE
         return OWNERSHIP_FOREIGN_ID
     if filename_slot_id6(path) == id6 and not _declares_typed_subject(path, id6):
         return OWNERSHIP_SLOT_ONLY
     return OWNERSHIP_REFERENCE
 
 
+_TYPED_SUBJECT_FIELDS: Tuple[str, ...] = (
+    "subject_id",
+    "target_id",
+    "references",
+    "from_backlog",
+    "from_spec",
+    "reviewed_id",
+)
+
+
+def _owner_root_for_record(path: Path) -> Optional[Path]:
+    """Resolve the repository root that owns ``path`` without defaulting to process CWD."""
+    from agent_workflows import project_context as _proj_ctx
+
+    try:
+        resolved = path.resolve()
+    except OSError:
+        return None
+    owner = _proj_ctx.record_owner_root(resolved)
+    if owner is not None:
+        return owner
+    for anc in resolved.parents:
+        if (
+            (anc / ".aw").is_dir()
+            or (anc / ".agents").is_dir()
+            or (anc / ".git").exists()
+        ):
+            return anc
+    return None
+
+
+def _value_references_id6(value: Any, id6: str) -> bool:
+    """True iff a typed-reference field value names ``id6`` as a scalar, link, or list entry."""
+    if value is None:
+        return False
+    if isinstance(value, str):
+        raw = value.strip()
+        if not raw:
+            return False
+        if raw.strip("`\"'") == id6:
+            return True
+        if f"[{id6}]" in raw:
+            return True
+        for part in re.split(r"[\s,;]+", raw):
+            if part.strip("`\"'[]()<>") == id6:
+                return True
+        return False
+    if isinstance(value, (list, tuple, set)):
+        return any(_value_references_id6(item, id6) for item in value)
+    if isinstance(value, dict):
+        for k in ("id6", "id", "target_id6", "target_id", "subject_id", "ref"):
+            if k in value and _value_references_id6(value[k], id6):
+                return True
+        return False
+    return False
+
+
+def _fields_reference_id6(fields: Any, id6: str) -> bool:
+    if not isinstance(fields, dict):
+        return False
+    return any(_value_references_id6(fields.get(k), id6) for k in _TYPED_SUBJECT_FIELDS)
+
+
 def _declares_typed_subject(path: Path, id6: str) -> bool:
-    """True iff the file names ``id6`` through a TYPED reference field in its metadata region."""
+    """True iff the file (or its companion metadata log) names ``id6`` through a TYPED reference field."""
 
     if not id6 or not _core.ID6_RE.fullmatch(id6):
         return False
@@ -1224,18 +1322,26 @@ def _declares_typed_subject(path: Path, id6: str) -> bool:
         return False
     from agent_workflows import artifact_meta as _meta
 
-    st = _meta.read_text(_meta.metadata_region(text))
-    return any(
-        st.fields.get(k) == id6
-        for k in (
-            "subject_id",
-            "target_id",
-            "references",
-            "from_backlog",
-            "from_spec",
-            "reviewed_id",
-        )
-    )
+    if _meta.read_review_subject_id(text) == id6:
+        return True
+
+    own_id6 = _meta.read_mirror_id6(text)
+    if own_id6:
+        owner = _owner_root_for_record(path)
+        if owner is not None:
+            try:
+                ctx = _meta.legacy_context(owner)
+                records_root = Path(ctx.logical_roots["records"])
+                if (records_root / "meta" / f"{own_id6}.jsonl").is_file():
+                    with _meta.ephemeral_if_uninitialized():
+                        log_st = _meta.read(own_id6, project_context=ctx)
+                    if _fields_reference_id6(log_st.fields, id6):
+                        return True
+            except Exception:
+                pass
+
+    st = _meta.read_text(_meta.metadata_region(text.lstrip("\ufeff")))
+    return _fields_reference_id6(st.fields, id6)
 
 
 # ----------------------------------------------------------------------------------------------

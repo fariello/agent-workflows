@@ -1,11 +1,9 @@
+---
+subject: yi24m0
+subject_type: ipd
+---
+<!-- aw-managed: review metadata lives in .aw/records/meta/yi24m0.jsonl; use aw show yi24m0; agents read .aw/AGENT_QUICKSTART.md -->
 # Review findings: plan yi24m0
-
-- Subject-Id: yi24m0
-- Subject-Type: ipd
-- Reviewed-At: 2026-10-07
-- Reviewer: opencode/its_direct/pt3-claude-opus-5.5-1m-us
-- Verdict: APPROVE WITH REVISIONS APPLIED
-- Findings: PR-001 (MEDIUM, fixed), PR-002 (LOW, fixed), PR-003 (LOW, fixed)
 
 ## Round 1
 

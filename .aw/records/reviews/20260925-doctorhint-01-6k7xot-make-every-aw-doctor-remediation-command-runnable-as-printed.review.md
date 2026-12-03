@@ -1,10 +1,9 @@
+---
+subject: 6k7xot
+subject_type: ipd
+---
+<!-- aw-managed: review metadata lives in .aw/records/meta/6k7xot.jsonl; use aw show 6k7xot; agents read .aw/AGENT_QUICKSTART.md -->
 # Review: Make every aw doctor remediation command runnable as printed or explicitly advisory
-
-- Subject-Id: 6k7xot
-- Subject-Type: ipd
-- Reviewed-At: 2026-09-25
-- Reviewer: opencode its_direct/pt3-claude-opus-5-1m-us
-- Verdict: APPROVE WITH REVISIONS APPLIED
 
 ## Round 1
 

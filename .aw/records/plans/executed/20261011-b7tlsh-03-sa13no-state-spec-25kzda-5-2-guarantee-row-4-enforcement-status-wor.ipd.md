@@ -1,32 +1,17 @@
+---
+id: sa13no
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/sa13no.jsonl; use `aw show sa13no`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: State spec 25kzda 5.2 guarantee row 4 enforcement status: worktree isolation runs but no descriptor field proves the guarantee
 
-- Date: 2026-10-11
-- Kind: child
-- Concern: Spec `25kzda` 5.2's guarantee-classification table row 4 ("Item mutation is confined to an isolated worktree and coordinator-owned paths are inaccessible", Host-dependent) has the `Enforcement or proof` cell "Worktree isolation, filesystem policy, and timeout/cancel capabilities." It names three mechanisms as if they were in place and proven. All three capability names it depends on (`isolated_worktree`, `path_policy`, `timeout_cancel`) are keys of `host_sandbox_profile.UNREPRESENTED_SPEC_CAPABILITIES`, and none is a field of `HostSandboxCapabilities`, so the descriptor cannot carry the proof. Rows 1, 2 and 3 were already amended to state their enforcement STATUS (plans `00pirb` and `e6w056`); row 4 is the last row with the overclaim (backlog `gqy7yd`). Row 4 needs a different judgement from rows 1 and 3, whose mechanisms do not exist at all: parts of row 4's mechanism really RUN (default per-item worktree isolation, a per-turn ceiling, an opt-in fail-closed `hardened` OS sandbox), but none of them is proven by a descriptor field, and the default worktree is a driver convention rather than a boundary.
-- Scope: IN: amend ONE table cell (spec `25kzda` 5.2 guarantee row 4, `Enforcement or proof`) so it says what WOULD prove the guarantee, what runs today, and that the guarantee is not in force as a host-enforced property; add ONE behavioral regression test class pinning the measurements the cell will assert; record the amendment with `aw specs note`. OUT: rows 1, 2, 3 and 5; the `Bucket` column; the 5.2 host-requirement bullets, action table and 5.6 packet example; `UNREPRESENTED_SPEC_CAPABILITIES` and every production module; building any new capability field or probe.
-- Scope-Paths: .aw/records/specs/approved/20260826-25kzda-01-25kzda-aw-run-deterministic-run-and-verify.spec.md, tests/test_host_capability_extension.py
-- Item-Dependencies: none
-- Status: executed
-- Readiness: go-pending-approval
-- Work-Kind: bug
-- Priority: medium
-- From-Backlog: gqy7yd
-- From-Spec: 25kzda
-- Blocks-Release: next
-- Set: b7tlsh
-- Order: 3
-- Highest E allocated: 04
-- Author: opencode/claude-opus
-- Id: sa13no
+## Concern
 
-## Workflow history
-- 2026-10-14 executed (aw agy run model=Gemini-3.8-Flash-High): aw agy run self-finalize: sa13no verified (set b7tlsh, attempt 1).
-- 2026-10-12 approved (aw set): status set to approved
-- 2026-10-12 reviewed (opencode/its_direct/pt3-claude-opus-5.5-1m-us): plan-review: APPROVE WITH REVISIONS APPLIED
+Spec `25kzda` 5.2's guarantee-classification table row 4 ("Item mutation is confined to an isolated worktree and coordinator-owned paths are inaccessible", Host-dependent) has the `Enforcement or proof` cell "Worktree isolation, filesystem policy, and timeout/cancel capabilities." It names three mechanisms as if they were in place and proven. All three capability names it depends on (`isolated_worktree`, `path_policy`, `timeout_cancel`) are keys of `host_sandbox_profile.UNREPRESENTED_SPEC_CAPABILITIES`, and none is a field of `HostSandboxCapabilities`, so the descriptor cannot carry the proof. Rows 1, 2 and 3 were already amended to state their enforcement STATUS (plans `00pirb` and `e6w056`); row 4 is the last row with the overclaim (backlog `gqy7yd`). Row 4 needs a different judgement from rows 1 and 3, whose mechanisms do not exist at all: parts of row 4's mechanism really RUN (default per-item worktree isolation, a per-turn ceiling, an opt-in fail-closed `hardened` OS sandbox), but none of them is proven by a descriptor field, and the default worktree is a driver convention rather than a boundary.
 
-- 2026-10-12 /plan-review (opencode/its_direct/pt3-claude-opus-5.5-1m-us): APPROVE WITH REVISIONS APPLIED; PR-001, PR-002, PR-003. All E-01 measurements re-derived at HEAD and match F-1..F-6; added F-9 (hardened refusal is OpenCode-only, agy ignores it) into E-03's target text and V-03.
-- 2026-10-12 draft (opencode/claude-opus): created.
-- 2026-10-11 to-review (opencode/claude-opus): authored from backlog gqy7yd; premise re-measured in the authoring lane.
+## Scope
+
+IN: amend ONE table cell (spec `25kzda` 5.2 guarantee row 4, `Enforcement or proof`) so it says what WOULD prove the guarantee, what runs today, and that the guarantee is not in force as a host-enforced property; add ONE behavioral regression test class pinning the measurements the cell will assert; record the amendment with `aw specs note`. OUT: rows 1, 2, 3 and 5; the `Bucket` column; the 5.2 host-requirement bullets, action table and 5.6 packet example; `UNREPRESENTED_SPEC_CAPABILITIES` and every production module; building any new capability field or probe.
 
 ## Goal
 

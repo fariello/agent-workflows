@@ -1,16 +1,8 @@
-- Id: gia5i7
-- Status: done
-- Graduated-To: gia5i7
-- Set: gia5i7
-- Priority: low
-- Work-Kind: chore
-- Summary: runner_shared cites the test class NoRunnerImportTests at eight sites and it exists nowhere in tests/
-
-## Workflow history
-- 2026-10-03 done (aw backlog): closed by aw agy run: IPD 9vtas9 executed (every IPD carrier is executed and this run executed .aw/records/plans/executed/20261001-gia5i7-01-9vtas9-strike-the-seven-dangling-norunnerimporttests-citations-and.ipd.md); evidence .aw/records/plans/executed/20261001-gia5i7-01-9vtas9-strike-the-seven-dangling-norunnerimporttests-citations-and.ipd.md
-- 2026-10-01 set (aw backlog): graduated by run run-20260930T053059Z-3200713: 9vtas9
-- 2026-09-29 created (aw backlog): runner_shared cites the test class NoRunnerImportTests at eight sites and it exists nowhere in tests/
-
+---
+id: gia5i7
+status: done
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/gia5i7.jsonl; use `aw show gia5i7`; agents read .aw/AGENT_QUICKSTART.md -->
 MEASURED 2026-09-29 in lane nbu56f at HEAD 4bf73373 while authoring plan cvs2b7 (backlog nbu56f).
 
 `agent_workflows/runner_shared.py` cites `tests/test_runner_shared.py::NoRunnerImportTests` at EIGHT comment sites as the AST guard that enforces its no-runner-import layering rule, and `agent_workflows/oc_runipd.py` cites it once more. The class does not exist:
@@ -31,3 +23,7 @@ RELATIONSHIP TO `pn7rw3`, stated so a triager can decide whether to merge them: 
 RELATED BUT DISTINCT: pending plan `68hdic` builds a `--source-citations` detector for dangling RECORD-filename citations under `agent_workflows/` and `tools/`. It does not cover TEST-CLASS citations, so it will not catch this family. Whether the detector should be extended to cover `module::Class` citations is a reasonable follow-on question but is not this item.
 
 FOUND WHILE: authoring plan `cvs2b7`, which corrects a different stale claim in two of the very comments that carry this dangling citation. That plan declares this OUT OF SCOPE and carries this item as its carrier; its E-05 is required not to add a new citation to a nonexistent class.
+
+## Summary
+
+runner_shared cites the test class NoRunnerImportTests at eight sites and it exists nowhere in tests/

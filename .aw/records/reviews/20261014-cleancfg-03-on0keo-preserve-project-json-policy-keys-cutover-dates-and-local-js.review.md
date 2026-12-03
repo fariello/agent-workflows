@@ -1,10 +1,9 @@
+---
+subject: on0keo
+subject_type: ipd
+---
+<!-- aw-managed: review metadata lives in .aw/records/meta/on0keo.jsonl; use aw show on0keo; agents read .aw/AGENT_QUICKSTART.md -->
 # Review findings: plan on0keo
-
-- Subject-Id: on0keo
-- Subject-Type: ipd
-- Reviewed-At: 2026-10-15
-- Reviewer: opencode/its_direct/pt3-claude-opus-5.5-1m-us
-- Verdict: APPROVE WITH REVISIONS APPLIED
 
 ## Round 1
 
@@ -31,14 +30,14 @@ Re-verified at review HEAD (scratch repos under a temp dir, `AW_HOME`/`XDG_CONFI
 | PR-006 | MEDIUM | IN-SCOPE | G. Right-sizing | plan E-05 | E-05 bundled a pure resolver change in `project_context.py` with two `install_wizard` functions, covering separate test surfaces. | C:Low; U:Low; S:Low; F:Low; Overall:Low | FIXED | Split into E-05 (hosts precedence, V-05) and new E-09 (wizard round-trip, normalization, guard, V-09). Dependencies and `Highest E allocated: 09` updated. |
 | PR-007 | MEDIUM | IN-SCOPE | E. Testing | plan E-08, V-08 | There was one mutation proof covering both writers. Test isolation from the real home was not stated. The subprocess invocation used `agent_workflows.cli` (the repository convention is `-m agent_workflows`) with no child env. Adjacent suites were not named. | C:Low; U:Low; S:Low; F:Low; Overall:Low | FIXED | Two mutation proofs, each with a diff after restoration. Scratch `AW_HOME`/`XDG_CONFIG_HOME` required. Child env specified. Adjacent suites listed. Counts are re-derived at execution. The slow marker is decided by measurement. |
 | PR-008 | LOW | IN-SCOPE | Documentation | `CHANGELOG.md` `## 2.0.0 (pending)` section | E-07 targeted a `## [Unreleased]` heading and `### Fixed` subsection that do not exist. | C:Low; U:Low; S:Low; F:Low; Overall:Low | FIXED | E-07 now adds one flat `- Fixed:` bullet to the pending section (F-09). |
-| PR-009 | LOW | IN-SCOPE | G. Evidence | spec `20260810-1447-01` `## 7. Configuration and precedence` | Spec sync cited "Section 9.1" at an unarchived path. The section is 7 and the spec lives under `implemented/`. | C:Low; U:Low; S:Low; F:Low; Overall:Low | FIXED | Corrected the path and section, with the quoted "remain preserved" text. |
+| PR-009 | LOW | IN-SCOPE | G. Evidence | spec `20260810-hc47zz-01` `## 7. Configuration and precedence` | Spec sync cited "Section 9.1" at an unarchived path. The section is 7 and the spec lives under `implemented/`. | C:Low; U:Low; S:Low; F:Low; Overall:Low | FIXED | Corrected the path and section, with the quoted "remain preserved" text. |
 | PR-010 | LOW | IN-SCOPE | G. Execution contract | `## Approval and execution gate` | The gate lacked the honesty rule, never-push, a scope-fence declaration, OQ status and the scratch-home rule, and told the executor to finalize unconditionally. | C:Low; U:Low; S:Low; F:Low; Overall:Low | FIXED | Gate rewritten. The runner owns finalize; the executor finalizes only when executing by hand. |
 
 ### Decisions
 
 | ID | Question | Chosen | Alternatives considered | Basis | Reversible |
 |----|----------|--------|-------------------------|-------|------------|
-| D-1 | How should `persist_project_policy` handle a `project.json` that `parse_portable_policy` rejects? | Raw-dict fallback preserving every non-schema key | Refuse the install (new failure mode on a previously working path); overwrite (the bug) | spec `20260810-1447-01` Section 7 "unknown fields ... remain preserved"; probe F-06 | yes |
+| D-1 | How should `persist_project_policy` handle a `project.json` that `parse_portable_policy` rejects? | Raw-dict fallback preserving every non-schema key | Refuse the install (new failure mode on a previously working path); overwrite (the bug) | spec `20260810-hc47zz-01` Section 7 "unknown fields ... remain preserved"; probe F-06 | yes |
 | D-2 | Where does `resolve_existing_policy` get `companion_dir`? | Existing `local.json` `companion_dir` | Add a field to `ProjectContext` (wider surface, not needed) | `agent_workflows/project_context.py:1256` already reads `merged_local_binding.get("companion_dir")` | yes |
 | D-3 | What happens on a reinstall preset switch that changes config placement? | Refuse with `InvalidPolicyError`; defer relocation to `ui1aln` | Implement relocation here (migration plus deletion of tracked files: Medium-High risk, out of the backlog's scope); keep today's incoherent policy; write the new location and leave a split brain | probe: two `project.json` files, `project_config_dir` prefers the in-tree one | yes |
 | D-4 | Which role value should the tests use as non-default? | `source-checkout` | `companion` (rejected by schema) | `agent_workflows/project_schema.py:174` `ProjectRole` | yes |

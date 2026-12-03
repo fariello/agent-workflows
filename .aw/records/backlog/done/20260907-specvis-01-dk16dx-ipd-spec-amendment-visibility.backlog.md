@@ -1,16 +1,8 @@
-- Id: dk16dx
-- Status: done
-- Blocks-Release: next
-- Set: specvis
-- Priority: high
-- Work-Kind: feature
-- Summary: IPDs may amend specs: make a run's declared spec edits visible at run START and END, and cover both hosts
-
-## Workflow history
-- 2026-10-11 done (aw set): status set to done
-- 2026-09-08 graduated (aw set): Graduated to plan st5klo (to-review), which carries From-Backlog: dk16dx and inherits Blocks-Release: next.
-- 2026-09-07 created (aw backlog): IPDs may amend specs: make a run's declared spec edits visible at run START and END, and cover both hosts
-
+---
+id: dk16dx
+status: done
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/dk16dx.jsonl; use `aw show dk16dx`; agents read .aw/AGENT_QUICKSTART.md -->
 MAINTAINER RULING 2026-09-07, recorded verbatim in substance: an IPD MAY modify a spec. Specs are
 meant to EVOLVE as we learn and get new information, so a plan amending one is legitimate and is not
 a contract violation to be prevented. What must be guaranteed is VISIBILITY: whenever a runner run
@@ -52,3 +44,7 @@ end-of-run report names the specs ACTUALLY modified, reconciled against what was
 finalize scope gate already computes that reconciliation; a computation failure is reported rather
 than silently swallowed; and `AGENTS.md:82`'s present-tense claim is either made true or corrected.
 Verify the agy path by running it, not by reading the import.
+
+## Summary
+
+IPDs may amend specs: make a run's declared spec edits visible at run START and END, and cover both hosts

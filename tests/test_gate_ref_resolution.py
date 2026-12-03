@@ -39,29 +39,27 @@ def _create_backlog_item(
     gate_kind: str | None = None,
     gate_ref: str | None = None,
 ) -> Path:
-    item_dir = root / ".aw" / "records" / "backlog" / status
-    item_dir.mkdir(parents=True, exist_ok=True)
-    file_path = item_dir / f"20261001-test01-01-{id6}-item.backlog.md"
     extra: dict[str, str] = {}
     if gate_kind:
         extra["gate_kind"] = gate_kind
     if gate_ref:
         extra["gate_ref"] = gate_ref
-    content = RecordBuilder().backlog(
+    p = RecordBuilder(root).backlog(
         id6=id6,
         status=status,
         set="test01",
+        order=1,
+        slug="item",
         priority="low",
         work_kind="chore",
         summary=f"test item {id6}",
         when="2026-10-01",
         history=["- 2026-10-01 created (test): created"],
         body="Prose",
-        text_only=True,
         **extra,
     )
-    file_path.write_text(content, encoding="utf-8")
-    return file_path
+    assert isinstance(p, Path)
+    return p
 
 
 def _create_spec(
@@ -72,26 +70,25 @@ def _create_spec(
     gate_kind: str | None = None,
     gate_ref: str | None = None,
 ) -> Path:
-    spec_dir = root / ".aw" / "records" / "specs" / status
-    spec_dir.mkdir(parents=True, exist_ok=True)
-    file_path = spec_dir / f"20261001-test01-01-{id6}-spec.spec.md"
     extra: dict[str, str] = {}
     if gate_kind:
         extra["gate_kind"] = gate_kind
     if gate_ref:
         extra["gate_ref"] = gate_ref
-    content = RecordBuilder().spec(
+    p = RecordBuilder(root).spec(
         id6=id6,
         title=f"Test {id6}",
         status=status,
+        set="test01",
+        order=1,
+        slug="spec",
         when="2026-10-01",
         history=[f"- 2026-10-01 {status} (test): {status}"],
         body="Prose",
-        text_only=True,
         **extra,
     )
-    file_path.write_text(content, encoding="utf-8")
-    return file_path
+    assert isinstance(p, Path)
+    return p
 
 
 def _create_plan(
@@ -103,22 +100,26 @@ def _create_plan(
 ) -> Path:
     if plan_status is None:
         plan_status = status_dir
-    plan_dir = root / ".aw" / "records" / "plans" / status_dir
-    plan_dir.mkdir(parents=True, exist_ok=True)
-    file_path = plan_dir / f"20261001-test01-01-{id6}-plan.ipd.md"
-    content = RecordBuilder().plan(
+    p = RecordBuilder(root).plan(
         id6=id6,
         title=f"Test {id6}",
         status=plan_status,
         set="test01",
         order=1,
+        slug="plan",
+        disposition=status_dir,
         when="2026-10-01",
+        approval="2026-10-01, human: approved"
+        if plan_status in ("approved", "executed")
+        else None,
+        readiness="go-pending-approval"
+        if plan_status in ("approved", "executed")
+        else None,
         history=[f"- 2026-10-01 {status_dir} (test): done"],
         body="Prose",
-        text_only=True,
     )
-    file_path.write_text(content, encoding="utf-8")
-    return file_path
+    assert isinstance(p, Path)
+    return p
 
 
 class GateRefResolutionTests(unittest.TestCase):

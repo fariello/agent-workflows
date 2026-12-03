@@ -1,10 +1,9 @@
+---
+subject: rulopj
+subject_type: ipd
+---
+<!-- aw-managed: review metadata lives in .aw/records/meta/rulopj.jsonl; use aw show rulopj; agents read .aw/AGENT_QUICKSTART.md -->
 # Review findings: ipd rulopj
-
-- Subject-Id: rulopj
-- Subject-Type: ipd
-- Reviewed-At: 2026-11-21
-- Reviewer: antigravity/gemini-4-neon-high
-- Verdict: APPROVE WITH REVISIONS APPLIED
 
 ## Round 1
 

@@ -1,11 +1,13 @@
+---
+subject: st5klo
+subject_type: ipd
+---
+<!-- aw-managed: review metadata lives in .aw/records/meta/st5klo.jsonl; use aw show st5klo; agents read .aw/AGENT_QUICKSTART.md -->
 # Review: announce declared spec edits on both hosts at run start and run end, child st5klo (Set specvis)
 
-- Subject-Id: st5klo
-- Subject-Type: ipd
-- Reviewed-At: 2026-09-09
-- Reviewer: opencode its_direct/pt3-claude-opus-5-1m-us
-- Verdict: APPROVE WITH REVISIONS APPLIED
-- Readiness: go-pending-approval
+## Readiness
+
+go-pending-approval
 
 ## Round 1
 

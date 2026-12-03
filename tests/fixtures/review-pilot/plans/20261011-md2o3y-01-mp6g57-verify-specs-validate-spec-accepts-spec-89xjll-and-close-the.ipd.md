@@ -1,24 +1,17 @@
+---
+id: mp6g57
+status: to-review
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/mp6g57.jsonl; use `aw show mp6g57`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Verify specs.validate_spec accepts spec 89xjll and close the attention.unsafe-field defect with evidence
 
-- Date: 2026-10-11
-- Kind: child
-- Concern: `specs.validate_spec` reported `attention.unsafe-field` for spec `89xjll` because its `- Scope:` (343 chars at filing) exceeded the then single 300-char descriptive bound applied to Scope.
-- Scope: Confirm on current main that `specs.validate_spec` returns no drift for `89xjll` and for every real spec, that `aw specs check` reports no `attention.unsafe-field`, and that the prose length class guard tests pass; fix forward in the validator or bound only if a re-run fails.
-- Scope-Paths: agent_workflows/specs.py, agent_workflows/attention_contract.py, tests/test_length_classes_descriptive.py, tests/test_spec_review_attestation.py, .aw/records/specs/implemented/20260808-1945-01-attention-registry-and-cross-tree-status.spec.md
-- Item-Dependencies: none
-- Status: to-review
-- Work-Kind: bug
-- Priority: medium
-- From-Backlog: md2o3y
-- Blocks-Release: next
-- Set: md2o3y
-- Order: 1
-- Highest E allocated: 03
-- Author: opencode model=its_direct/pt3-claude-opus-5.5-1m-us
-- Id: mp6g57
+## Concern
 
-## Workflow history
-- 2026-10-25 to-review (pilot): fixture prepared for review pilot
+`specs.validate_spec` reported `attention.unsafe-field` for spec `89xjll` because its `- Scope:` (343 chars at filing) exceeded the then single 300-char descriptive bound applied to Scope.
+
+## Scope
+
+Confirm on current main that `specs.validate_spec` returns no drift for `89xjll` and for every real spec, that `aw specs check` reports no `attention.unsafe-field`, and that the prose length class guard tests pass; fix forward in the validator or bound only if a re-run fails.
 
 ## Goal
 

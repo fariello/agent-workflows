@@ -79,29 +79,29 @@ def _check_and_select_skew(target_zone: str) -> None:
 
 @pytest.mark.parametrize("zone", ZONES)
 def test_coverage_record_write_records_utc_date(zone: str) -> None:
-    """coverage_record.write stamps UTC date in - Coverage-Checked: and workflow history."""
+    """coverage_record.write stamps UTC date in log-backed coverage record and event history."""
     _check_and_select_skew(zone)
 
     with tempfile.TemporaryDirectory() as td:
         from tests.record_builder import RecordBuilder
 
-        plan_path = pathlib.Path(td) / "test.ipd.md"
-        plan_path.write_text(
-            RecordBuilder().plan(
+        repo = pathlib.Path(td)
+        plan_path = pathlib.Path(
+            RecordBuilder(repo).plan(
+                id6="cov001",
                 title="Test",
                 status="approved",
                 readiness="go",
                 history=["- 2026-10-01 draft: init"],
                 body="## Validation and cross-check",
-                text_only=True,
-            ),
-            encoding="utf-8",
+            )
         )
 
         child_code = f"""
 import datetime, pathlib, agent_workflows
-from agent_workflows import coverage_record
+from agent_workflows import artifact_meta, coverage_record
 
+repo = pathlib.Path({str(repo)!r})
 p = pathlib.Path({str(plan_path)!r})
 now_utc = datetime.datetime.now(datetime.timezone.utc).date().isoformat()
 now_local = datetime.date.today().isoformat()
@@ -109,9 +109,15 @@ pkg = agent_workflows.__file__
 print(f"child: utc={{now_utc}} local={{now_local}} pkg={{pkg}}")
 
 res = coverage_record.write(p, "pass", (), model="m", tool="aw oc run")
-content = p.read_text(encoding="utf-8")
-print("---FILE-CONTENT---")
-print(content)
+rec = coverage_record.read(p.read_text(encoding="utf-8"), plan_path=p, repo=repo)
+events = [
+    ev
+    for ev in artifact_meta.history("cov001", project_context=artifact_meta.legacy_context(repo))
+    if ev.get("op") == "coverage"
+]
+print(f"checked_date={{rec.date}}")
+print(f"hist_date={{events[-1]['at'][:10] if events else ''}}")
+print(f"hist_at_date={{events[-1]['at'][:10] if events else ''}}")
 """
 
         env = _child_env(zone)
@@ -140,130 +146,24 @@ print(content)
             child_local != child_utc
         ), f"Expected observable skew for {zone}, got local={child_local} utc={child_utc}"
 
-        file_content = stdout.split("---FILE-CONTENT---\n", 1)[1]
-
-        chk_match = re.search(
-            r"^-\s*Coverage-Checked:\s*(\S+)", file_content, re.MULTILINE
-        )
-        assert chk_match, f"Coverage-Checked line not found in:\n{file_content}"
+        chk_match = re.search(r"^checked_date=(\S+)", stdout, re.MULTILINE)
+        assert chk_match, f"checked_date not found in:\n{stdout}"
         checked_date = chk_match.group(1)
 
-        hist_match = re.search(
-            r"^-\s*(\S+)\s+coverage\s+pass\s+\(aw oc run\):", file_content, re.MULTILINE
-        )
-        assert hist_match, f"Coverage history line not found in:\n{file_content}"
+        hist_match = re.search(r"^hist_date=(\S+)", stdout, re.MULTILINE)
+        assert hist_match, f"hist_date not found in:\n{stdout}"
         hist_date = hist_match.group(1)
+
+        hist_at_match = re.search(r"^hist_at_date=(\S+)", stdout, re.MULTILINE)
+        assert hist_at_match, f"hist_at_date not found in:\n{stdout}"
+        hist_at_date = hist_at_match.group(1)
 
         assert (
             checked_date == child_utc
         ), f"Coverage-Checked date {checked_date} did not match UTC date {child_utc} (local was {child_local})"
         assert (
             hist_date == child_utc
-        ), f"Coverage workflow history date {hist_date} did not match UTC date {child_utc} (local was {child_local})"
-
-
-@pytest.mark.parametrize("zone", ZONES)
-def test_proposal_fallback_record_records_utc_date(zone: str) -> None:
-    """runner_shared fallback proposal record stamps UTC date in created history line."""
-    _check_and_select_skew(zone)
-
-    with tempfile.TemporaryDirectory() as td:
-        child_code = f"""
-import contextlib, datetime, pathlib, subprocess
-from unittest import mock
-import agent_workflows
-from agent_workflows import runner_shared
-
-repo = pathlib.Path({str(td)!r})
-subprocess.run(["git", "init", "-q"], cwd=repo, check=True)
-subprocess.run(["git", "config", "user.email", "t@e.com"], cwd=repo, check=True)
-subprocess.run(["git", "config", "user.name", "T"], cwd=repo, check=True)
-
-run_dir = repo / ".aw" / "records" / "runs" / "run-locked"
-run_dir.mkdir(parents=True, exist_ok=True)
-
-proposal = {{
-    "kind": "tool-defect",
-    "blocked_by": "lock error",
-    "why": "lock timeout test",
-    "proposed_change": "fix tool",
-    "paths": ["test.py"],
-    "size": "material",
-}}
-item = {{"id6": "fb0001"}}
-state = {{"repo": str(repo), "run_id": "run-locked"}}
-
-now_utc = datetime.datetime.now(datetime.timezone.utc).date().isoformat()
-now_local = datetime.date.today().isoformat()
-pkg = agent_workflows.__file__
-print(f"child: utc={{now_utc}} local={{now_local}} pkg={{pkg}}")
-
-@contextlib.contextmanager
-def fake_lock(*a, **k):
-    yield runner_shared.IntegrationLockOutcome(
-        acquired=False,
-        handle=None,
-        waited_seconds=5.0,
-        holder="peer-agent",
-        detail="held",
-    )
-
-with mock.patch("agent_workflows.runner_shared.integration_lock", side_effect=fake_lock):
-    res = runner_shared.perform_coordinator_proposal_file(
-        run_dir=run_dir,
-        state=state,
-        item=item,
-        proposal=proposal,
-        timeout=0.01,
-    )
-
-props = list((run_dir / "proposals").glob("*proposal.backlog.md"))
-if not props:
-    print("NO_PROPOSALS_FOUND")
-else:
-    print("---PROPOSAL-CONTENT---")
-    print(props[0].read_text(encoding="utf-8"))
-"""
-
-        env = _child_env(zone, drop_execution_role=True)
-        res = subprocess.run(
-            [sys.executable, "-c", child_code],
-            cwd=td,
-            env=env,
-            capture_output=True,
-            text=True,
-            check=True,
-        )
-
-        stdout = res.stdout
-        header_match = re.search(
-            r"child:\s+utc=(\S+)\s+local=(\S+)\s+pkg=(\S+)", stdout
-        )
-        assert header_match, f"Malformed child header: {stdout}"
-        child_utc, child_local, child_pkg = header_match.groups()
-
-        # Confirm child imported this worktree's code
+        ), f"Coverage workflow history observed_day {hist_date} did not match UTC date {child_utc} (local was {child_local})"
         assert (
-            str(REPO_ROOT) in child_pkg
-        ), f"Child imported unexpected package {child_pkg}, expected {REPO_ROOT}"
-        # Skew is observable
-        assert (
-            child_local != child_utc
-        ), f"Expected observable skew for {zone}, got local={child_local} utc={child_utc}"
-
-        assert (
-            "---PROPOSAL-CONTENT---\n" in stdout
-        ), f"No proposal content in:\n{stdout}"
-        file_content = stdout.split("---PROPOSAL-CONTENT---\n", 1)[1]
-
-        hist_match = re.search(
-            r"^-\s*(\S+)\s+created\s+\(proposal fallback\):", file_content, re.MULTILINE
-        )
-        assert (
-            hist_match
-        ), f"Proposal fallback history line not found in:\n{file_content}"
-        hist_date = hist_match.group(1)
-
-        assert (
-            hist_date == child_utc
-        ), f"Proposal fallback history date {hist_date} did not match UTC date {child_utc} (local was {child_local})"
+            hist_at_date == child_utc
+        ), f"Coverage workflow history at date {hist_at_date} did not match UTC date {child_utc} (local was {child_local})"

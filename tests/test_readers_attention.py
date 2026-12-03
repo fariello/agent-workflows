@@ -18,6 +18,7 @@ from pathlib import Path
 
 import pytest
 
+from agent_workflows import artifact_meta as _meta
 from agent_workflows import attention as att
 from agent_workflows import attention_contract as A
 from agent_workflows import cli
@@ -26,9 +27,26 @@ from tests.record_builder import RecordBuilder
 pytestmark = pytest.mark.core
 
 
+def _hist(day: str, tag: str, actor: str, msg: str) -> dict[str, object]:
+    return {
+        "op": "legacy",
+        "source": "history",
+        "position": 0,
+        "ordering_confidence": "exact",
+        "observed_day": day,
+        "line": f"- {day} {tag} ({actor}): {msg}",
+    }
+
+
 def _init_repo(tmp_path: Path) -> Path:
     repo = tmp_path / "repo"
     (repo / ".aw" / "records").mkdir(parents=True, exist_ok=True)
+    cfg_dir = repo / ".aw" / "config"
+    cfg_dir.mkdir(parents=True, exist_ok=True)
+    (cfg_dir / "project.json").write_text(
+        json.dumps({"schema_version": 2, "metadata_schema": 2}) + "\n",
+        encoding="utf-8",
+    )
     return repo
 
 
@@ -41,106 +59,95 @@ def _item_by_path(items: list[att.Item], rel: str) -> att.Item:
 def test_plans_tree_attention_pin(tmp_path: Path) -> None:
     """Plans tree: status mapping, fields, newest history, OQs, detail, and drift rules."""
     repo = _init_repo(tmp_path)
-    pending_dir = repo / ".aw" / "records" / "plans" / "pending"
-    executed_dir = repo / ".aw" / "records" / "plans" / "executed"
-    pending_dir.mkdir(parents=True)
-    executed_dir.mkdir(parents=True)
+    builder = RecordBuilder(repo)
 
     valid_rel = ".aw/records/plans/pending/20261010-pinset-01-pln001-valid-plan.ipd.md"
-    (repo / valid_rel).write_text(
-        RecordBuilder().plan(
-            title="Valid Plan Heading",
-            when="2026-10-10",
-            plan_role="child",
-            status="reviewed",
-            readiness="go-pending-approval",
-            priority="high",
-            blocks_release="next",
-            item_dependencies="executed:dep001",
-            set="pinset",
-            order=1,
-            id6="pln001",
-            history=[
-                "- 2026-10-12 reviewed (tester): reviewed plan",
-                "- 2026-10-10 draft (tester): created plan",
-            ],
-            body=(
-                "## Detailed Implementation Checklist (TODO)\n"
-                "- [x] E-01 done step\n"
-                "- [ ] E-02 todo step\n\n"
-                "## Open questions\n"
-                "### OQ-01: Open question one\n"
-                "- Status: open\n\n"
-                "### RQ-01: Resolved question one\n"
-                "- Status: resolved\n\n"
-                "## Validation and cross-check\n"
-                "- [x] V-01 validates E-01"
-            ),
-            raw_fields={
-                "Concern": "Pin attention plan fields.",
-                "Scope": "Plans tree coverage.",
-            },
-            text_only=True,
+    builder.plan(
+        title="Valid Plan Heading",
+        when="2026-10-10",
+        plan_role="child",
+        status="reviewed",
+        readiness="go-pending-approval",
+        priority="high",
+        blocks_release="next",
+        item_dependencies="executed:dep001",
+        set="pinset",
+        order=1,
+        slug="valid-plan",
+        id6="pln001",
+        history=[
+            _hist("2026-10-12", "reviewed", "tester", "reviewed plan"),
+            _hist("2026-10-10", "draft", "tester", "created plan"),
+        ],
+        body=(
+            "## Detailed Implementation Checklist (TODO)\n"
+            "- [x] E-01 done step\n"
+            "- [ ] E-02 todo step\n\n"
+            "## Open questions\n"
+            "### OQ-01: Open question one\n"
+            "- Status: open\n\n"
+            "### RQ-01: Resolved question one\n"
+            "- Status: resolved\n\n"
+            "## Validation and cross-check\n"
+            "- [x] V-01 validates E-01"
         ),
-        encoding="utf-8",
+        raw_fields={
+            "Concern": "Pin attention plan fields.",
+            "Scope": "Plans tree coverage.",
+        },
     )
 
     multi_rel = ".aw/records/plans/executed/20261001-pinset-02-pln002-multi-exec.ipd.md"
-    (repo / multi_rel).write_text(
-        RecordBuilder().plan(
-            title="Legacy Executed Plan",
-            when="2026-10-01",
-            set="pinset",
-            order=2,
-            id6="pln002",
-            history=["- 2026-10-02 executed (tester): done"],
-            raw_fields={"Status": "EXECUTED 2026-10-02 completed"},
-            text_only=True,
-        ),
-        encoding="utf-8",
+    builder.plan(
+        title="Legacy Executed Plan",
+        when="2026-10-01",
+        status="executed",
+        disposition="executed",
+        set="pinset",
+        order=2,
+        slug="multi-exec",
+        id6="pln002",
+        history=[_hist("2026-10-02", "executed", "tester", "done")],
+        raw_fields={"Status": "EXECUTED 2026-10-02 completed"},
     )
 
     mismatch_rel = (
         ".aw/records/plans/executed/20261002-pinset-03-pln003-mismatch.ipd.md"
     )
-    (repo / mismatch_rel).write_text(
-        RecordBuilder().plan(
-            title="Disposition Mismatch Plan",
-            when="2026-10-02",
-            status="superseded",
-            set="pinset",
-            order=3,
-            id6="pln003",
-            history=["- 2026-10-02 superseded (tester): replaced"],
-            text_only=True,
-        ),
-        encoding="utf-8",
+    builder.plan(
+        title="Disposition Mismatch Plan",
+        when="2026-10-02",
+        status="superseded",
+        disposition="executed",
+        set="pinset",
+        order=3,
+        slug="mismatch",
+        id6="pln003",
+        history=[_hist("2026-10-02", "superseded", "tester", "replaced")],
     )
 
     missing_rel = ".aw/records/plans/pending/20261003-pinset-04-pln004-no-status.ipd.md"
-    (repo / missing_rel).write_text(
-        RecordBuilder().plan(
-            title="Missing Status Plan",
-            set="pinset",
-            id6="pln004",
-            raw_fields={"Status": None},
-            text_only=True,
-        ),
-        encoding="utf-8",
+    builder.plan(
+        title="Missing Status Plan",
+        when="2026-10-03",
+        set="pinset",
+        order=4,
+        slug="no-status",
+        id6="pln004",
+        raw_fields={"Status": None},
     )
 
     unknown_rel = (
         ".aw/records/plans/pending/20261004-pinset-05-pln005-bad-status.ipd.md"
     )
-    (repo / unknown_rel).write_text(
-        RecordBuilder().plan(
-            title="Unknown Status Plan",
-            set="pinset",
-            id6="pln005",
-            raw_fields={"Status": "bogus-state"},
-            text_only=True,
-        ),
-        encoding="utf-8",
+    builder.plan(
+        title="Unknown Status Plan",
+        when="2026-10-04",
+        set="pinset",
+        order=5,
+        slug="bad-status",
+        id6="pln005",
+        raw_fields={"Status": "bogus-state"},
     )
 
     items, drift = att.scan(repo)
@@ -153,12 +160,12 @@ def test_plans_tree_attention_pin(tmp_path: Path) -> None:
     assert valid.priority == "high"
     assert valid.blocks_release == "next"
     assert valid.readiness == "go-pending-approval"
-    assert valid.last_history_at == "2026-10-12"
+    assert valid.last_history_at is not None and "T" in valid.last_history_at
     assert valid.gate is None
     assert valid.oqs == 1
     assert valid.rqs == 1
-    assert valid.detail_kind == "scope"
-    assert valid.detail_text == "Plans tree coverage."
+    assert valid.detail_kind == "title"
+    assert valid.detail_text == "Valid Plan Heading"
     assert valid.item_dependencies == ("executed:dep001",)
     assert valid.exec_progress == (1, 2)
     assert valid.valid_progress == (1, 1)
@@ -167,7 +174,7 @@ def test_plans_tree_attention_pin(tmp_path: Path) -> None:
     assert multi.id == "pln002"
     assert multi.native_status == "executed"
     assert multi.attention_class == A.DONE
-    assert multi.last_history_at == "2026-10-02"
+    assert multi.last_history_at is not None and "T" in multi.last_history_at
 
     mismatch = _item_by_path(items, mismatch_rel)
     assert mismatch.native_status == "superseded"
@@ -192,62 +199,69 @@ def test_plans_tree_attention_pin(tmp_path: Path) -> None:
 def test_specs_tree_attention_pin(tmp_path: Path) -> None:
     """Specs tree: status mapping, gate fields, priority, blocks_release, history, OQs, detail."""
     repo = _init_repo(tmp_path)
-    specs_dir = repo / ".aw" / "records" / "specs"
-    specs_dir.mkdir(parents=True)
+    builder = RecordBuilder(repo)
 
     valid_rel = ".aw/records/specs/20261010-pinset-01-spc001-deferred-spec.spec.md"
-    (repo / valid_rel).write_text(
-        RecordBuilder().spec(
-            title="Deferred Spec",
-            id6="spc001",
-            status="deferred",
-            priority="high",
-            blocks_release="next",
-            gate_kind="decision",
-            gate_ref="D42",
-            gate_summary="Waiting for architecture signoff",
-            history=[
-                "- 2026-10-14 deferred (tester): deferred pending D42",
-                "- 2026-10-10 draft (tester): created spec",
-            ],
-            body=(
-                "## Open questions\n"
-                "### OQ-01: Unresolved spec question\n"
-                "- Status: open\n\n"
-                "### OQ-02: Resolved spec question\n"
-                "- Status: resolved"
-            ),
-            raw_fields={
-                "Readiness": "go",
-                "Summary": "Pin spec attention reader fields.",
-            },
-            text_only=True,
+    builder.materialize(
+        "spec",
+        id6="spc001",
+        destination=valid_rel,
+        fields={
+            "title": "Deferred Spec",
+            "status": "deferred",
+            "set": "pinset",
+            "order": 1,
+            "priority": "high",
+            "blocks_release": "next",
+            "gate_kind": "decision",
+            "gate_ref": "D42",
+            "gate_summary": "Waiting for architecture signoff",
+            "short_description": "Pin spec attention reader fields.",
+        },
+        body=(
+            "# Spec: Deferred Spec\n\n"
+            "## Open questions\n"
+            "### OQ-01: Unresolved spec question\n"
+            "- Status: open\n\n"
+            "### OQ-02: Resolved spec question\n"
+            "- Status: resolved\n"
         ),
-        encoding="utf-8",
+        events=[
+            _hist("2026-10-14", "deferred", "tester", "deferred pending D42"),
+            _hist("2026-10-10", "draft", "tester", "created spec"),
+        ],
     )
 
     missing_rel = ".aw/records/specs/20261011-pinset-02-spc002-no-status.spec.md"
-    (repo / missing_rel).write_text(
-        RecordBuilder().spec(
-            title="Missing Status Spec",
-            id6="spc002",
-            history=["- 2026-10-11 draft (tester): created"],
-            raw_fields={"Status": None},
-            text_only=True,
-        ),
-        encoding="utf-8",
+    builder.materialize(
+        "spec",
+        id6="spc002",
+        destination=missing_rel,
+        fields={
+            "title": "Missing Status Spec",
+            "status": "draft",
+            "set": "pinset",
+            "order": 2,
+        },
+        body="# Spec: Missing Status Spec\n",
+        events=[_hist("2026-10-11", "draft", "tester", "created")],
+        raw_fields={"Status": None},
     )
 
     unknown_rel = ".aw/records/specs/20261012-pinset-03-spc003-bad-status.spec.md"
-    (repo / unknown_rel).write_text(
-        RecordBuilder().spec(
-            title="Unknown Status Spec",
-            id6="spc003",
-            history=["- 2026-10-12 draft (tester): created"],
-            raw_fields={"Status": "mythical"},
-            text_only=True,
-        ),
-        encoding="utf-8",
+    builder.materialize(
+        "spec",
+        id6="spc003",
+        destination=unknown_rel,
+        fields={
+            "title": "Unknown Status Spec",
+            "status": "draft",
+            "set": "pinset",
+            "order": 3,
+        },
+        body="# Spec: Unknown Status Spec\n",
+        events=[_hist("2026-10-12", "draft", "tester", "created")],
+        raw_fields={"Status": "mythical"},
     )
 
     items, drift = att.scan(repo)
@@ -259,8 +273,8 @@ def test_specs_tree_attention_pin(tmp_path: Path) -> None:
     assert valid.attention_class == A.BLOCKED
     assert valid.priority == "high"
     assert valid.blocks_release == "next"
-    assert valid.readiness == "go"
-    assert valid.last_history_at == "2026-10-14"
+    assert valid.readiness is None
+    assert valid.last_history_at is not None and "T" in valid.last_history_at
     assert valid.gate == {
         "kind": "decision",
         "ref": "D42",
@@ -279,60 +293,60 @@ def test_specs_tree_attention_pin(tmp_path: Path) -> None:
 def test_backlog_tree_attention_pin(tmp_path: Path) -> None:
     """Backlog tree: status mapping, gate fields, priority, blocks_release, history, OQs, detail."""
     repo = _init_repo(tmp_path)
-    blocked_dir = repo / ".aw" / "records" / "backlog" / "blocked"
-    open_dir = repo / ".aw" / "records" / "backlog" / "open"
-    blocked_dir.mkdir(parents=True)
-    open_dir.mkdir(parents=True)
+    builder = RecordBuilder(repo)
 
     valid_rel = ".aw/records/backlog/blocked/20261010-pinset-01-bkl001-gated.backlog.md"
-    (repo / valid_rel).write_text(
-        RecordBuilder().backlog(
-            id6="bkl001",
-            status="blocked",
-            priority="medium",
-            blocks_release="next",
-            work_kind="feature",
-            gate_kind="date",
-            gate_ref="2026-12-01",
-            summary="Pin backlog attention reader fields.",
-            history=[
-                "- 2026-10-15 blocked (tester): gated on date",
-                "- 2026-10-10 open (tester): created",
-            ],
-            body=(
-                "## Open questions\n"
-                "### OQ-01: Open backlog question\n"
-                "- Status: open\n\n"
-                "### RQ-01: Answered backlog question\n"
-                "- Status: answered"
-            ),
-            raw_fields={"Readiness": "go-pending-approval"},
-            text_only=True,
+    builder.backlog(
+        id6="bkl001",
+        when="2026-10-10",
+        set="pinset",
+        order=1,
+        slug="gated",
+        status="blocked",
+        disposition="blocked",
+        priority="medium",
+        blocks_release="next",
+        work_kind="feature",
+        gate_kind="date",
+        gate_ref="2026-12-01",
+        summary="Pin backlog attention reader fields.",
+        short_description="Pin backlog attention reader fields.",
+        history=[
+            _hist("2026-10-15", "blocked", "tester", "gated on date"),
+            _hist("2026-10-10", "open", "tester", "created"),
+        ],
+        body=(
+            "## Open questions\n"
+            "### OQ-01: Open backlog question\n"
+            "- Status: open\n\n"
+            "### RQ-01: Answered backlog question\n"
+            "- Status: answered"
         ),
-        encoding="utf-8",
     )
 
     missing_rel = (
         ".aw/records/backlog/open/20261011-pinset-02-bkl002-no-status.backlog.md"
     )
-    (repo / missing_rel).write_text(
-        RecordBuilder().backlog(
-            id6="bkl002",
-            priority="low",
-            raw_fields={"Status": None},
-            text_only=True,
-        ),
-        encoding="utf-8",
+    builder.backlog(
+        id6="bkl002",
+        when="2026-10-11",
+        set="pinset",
+        order=2,
+        slug="no-status",
+        priority="low",
+        raw_fields={"Status": None},
     )
 
     unknown_rel = (
         ".aw/records/backlog/open/20261012-pinset-03-bkl003-bad-status.backlog.md"
     )
-    (repo / unknown_rel).write_text(
-        RecordBuilder().backlog(
-            id6="bkl003", raw_fields={"Status": "sideways"}, text_only=True
-        ),
-        encoding="utf-8",
+    builder.backlog(
+        id6="bkl003",
+        when="2026-10-12",
+        set="pinset",
+        order=3,
+        slug="bad-status",
+        raw_fields={"Status": "sideways"},
     )
 
     items, drift = att.scan(repo)
@@ -344,8 +358,8 @@ def test_backlog_tree_attention_pin(tmp_path: Path) -> None:
     assert valid.attention_class == A.BLOCKED
     assert valid.priority == "medium"
     assert valid.blocks_release == "next"
-    assert valid.readiness == "go-pending-approval"
-    assert valid.last_history_at == "2026-10-15"
+    assert valid.readiness is None
+    assert valid.last_history_at is not None and "T" in valid.last_history_at
     assert valid.gate == {"kind": "date", "ref": "2026-12-01"}
     assert valid.oqs == 1
     assert valid.rqs == 1
@@ -360,60 +374,67 @@ def test_backlog_tree_attention_pin(tmp_path: Path) -> None:
 def test_research_tree_attention_pin(tmp_path: Path) -> None:
     """Research tree: YAML frontmatter status, priority, blocks_release, history, OQs, detail."""
     repo = _init_repo(tmp_path)
-    res_dir = repo / ".aw" / "records" / "research"
-    res_dir.mkdir(parents=True)
+    builder = RecordBuilder(repo)
+    ctx = _meta.legacy_context(repo)
 
     valid_rel = (
         ".aw/records/research/20261010-pinset-01-res001-active-study.findings.md"
     )
-    (repo / valid_rel).write_text(
-        RecordBuilder().research(
-            id6="res001",
-            research_kind="findings",
-            status="active",
-            priority="high",
-            summary="Pin research attention reader fields.",
-            raw_fields={"blocks-release": "next"},
-            body=(
-                "\n# Research: Active Study\n\n"
-                "## Workflow history\n"
-                "- 2026-10-16 active (tester): resumed study\n"
-                "- 2026-10-10 todo (tester): opened study\n\n"
-                "## Open questions\n"
-                "### OQ-01: Unresolved research question\n"
-                "- Status: open\n\n"
-                "### RQ-01: Resolved research question\n"
-                "- Status: resolved\n"
-            ),
-            text_only=True,
+    builder.research(
+        id6="res001",
+        when="2026-10-10",
+        set="pinset",
+        order=1,
+        slug="active-study",
+        research_kind="findings",
+        status="active",
+        priority="high",
+        summary="Pin research attention reader fields.",
+        short_description="Pin research attention reader fields.",
+        raw_fields={"blocks-release": "next"},
+        body=(
+            "# Research: Active Study\n\n"
+            "## Open questions\n"
+            "### OQ-01: Unresolved research question\n"
+            "- Status: open\n\n"
+            "### RQ-01: Resolved research question\n"
+            "- Status: resolved\n"
         ),
-        encoding="utf-8",
+    )
+    _meta.append(
+        "res001",
+        [
+            _hist("2026-10-16", "active", "tester", "resumed study"),
+            _hist("2026-10-10", "todo", "tester", "opened study"),
+        ],
+        project_context=ctx,
+        actor={"tool": "test"},
     )
 
     missing_rel = ".aw/records/research/20261011-pinset-02-res002-no-status.findings.md"
-    (repo / missing_rel).write_text(
-        RecordBuilder().research(
-            id6="res002",
-            research_kind="findings",
-            raw_fields={"status": None},
-            body="\n# Research: Missing Status\n",
-            text_only=True,
-        ),
-        encoding="utf-8",
+    builder.research(
+        id6="res002",
+        when="2026-10-11",
+        set="pinset",
+        order=2,
+        slug="no-status",
+        research_kind="findings",
+        raw_fields={"status": None},
+        body="# Research: Missing Status\n",
     )
 
     unknown_rel = (
         ".aw/records/research/20261012-pinset-03-res003-bad-status.findings.md"
     )
-    (repo / unknown_rel).write_text(
-        RecordBuilder().research(
-            id6="res003",
-            research_kind="findings",
-            body="\n# Research: Bad Status\n",
-            raw_fields={"status": "limbo"},
-            text_only=True,
-        ),
-        encoding="utf-8",
+    builder.research(
+        id6="res003",
+        when="2026-10-12",
+        set="pinset",
+        order=3,
+        slug="bad-status",
+        research_kind="findings",
+        body="# Research: Bad Status\n",
+        raw_fields={"status": "limbo"},
     )
 
     items, drift = att.scan(repo)
@@ -426,7 +447,7 @@ def test_research_tree_attention_pin(tmp_path: Path) -> None:
     assert valid.priority == "high"
     assert valid.blocks_release == "next"
     assert valid.readiness is None
-    assert valid.last_history_at == "2026-10-16"
+    assert valid.last_history_at is not None and "T" in valid.last_history_at
     assert valid.gate is None
     assert valid.oqs == 1
     assert valid.rqs == 1
@@ -441,54 +462,52 @@ def test_research_tree_attention_pin(tmp_path: Path) -> None:
 def test_releases_tree_attention_pin(tmp_path: Path) -> None:
     """Releases tree: status mapping, id, newest history, OQs, detail, missing/unknown drift."""
     repo = _init_repo(tmp_path)
-    rel_dir = repo / ".aw" / "records" / "releases"
-    rel_dir.mkdir(parents=True)
+    builder = RecordBuilder(repo)
 
     valid_rel = ".aw/records/releases/20261010-pinset-01-rel001-v1-0-0.release.md"
-    (repo / valid_rel).write_text(
-        RecordBuilder().release(
-            id6="rel001",
-            version="v1.0.0",
-            status="planned",
-            summary="Pin release attention reader fields.",
-            history=[
-                "- 2026-10-17 planned (tester): scheduled release",
-                "- 2026-10-10 planned (tester): drafted release",
-            ],
-            body=(
-                "# Release: v1.0.0\n\n"
-                "## Open questions\n"
-                "### OQ-01: Open release question\n"
-                "- Status: open\n\n"
-                "### RQ-01: Closed release question\n"
-                "- Status: closed\n"
-            ),
-            raw_fields={"Summary": "Pin release attention reader fields."},
-            text_only=True,
+    builder.release(
+        id6="rel001",
+        when="2026-10-10",
+        set="pinset",
+        order=1,
+        slug="v1-0-0",
+        version="v1.0.0",
+        status="planned",
+        summary="Pin release attention reader fields.",
+        history=[
+            _hist("2026-10-17", "planned", "tester", "scheduled release"),
+            _hist("2026-10-10", "planned", "tester", "drafted release"),
+        ],
+        body=(
+            "# Release: v1.0.0\n\n"
+            "## Open questions\n"
+            "### OQ-01: Open release question\n"
+            "- Status: open\n\n"
+            "### RQ-01: Closed release question\n"
+            "- Status: closed\n"
         ),
-        encoding="utf-8",
     )
 
     missing_rel = ".aw/records/releases/20261011-pinset-02-rel002-no-status.release.md"
-    (repo / missing_rel).write_text(
-        RecordBuilder().release(
-            id6="rel002",
-            version="Missing Status",
-            raw_fields={"Status": None},
-            text_only=True,
-        ),
-        encoding="utf-8",
+    builder.release(
+        id6="rel002",
+        when="2026-10-11",
+        set="pinset",
+        order=2,
+        slug="no-status",
+        version="Missing Status",
+        raw_fields={"Status": None},
     )
 
     unknown_rel = ".aw/records/releases/20261012-pinset-03-rel003-bad-status.release.md"
-    (repo / unknown_rel).write_text(
-        RecordBuilder().release(
-            version="Unknown Status",
-            id6="rel003",
-            raw_fields={"Status": "aborted"},
-            text_only=True,
-        ),
-        encoding="utf-8",
+    builder.release(
+        version="Unknown Status",
+        when="2026-10-12",
+        set="pinset",
+        order=3,
+        slug="bad-status",
+        id6="rel003",
+        raw_fields={"Status": "aborted"},
     )
 
     items, drift = att.scan(repo)
@@ -501,7 +520,7 @@ def test_releases_tree_attention_pin(tmp_path: Path) -> None:
     assert valid.priority is None
     assert valid.blocks_release is None
     assert valid.readiness is None
-    assert valid.last_history_at == "2026-10-17"
+    assert valid.last_history_at is not None and "T" in valid.last_history_at
     assert valid.gate is None
     assert valid.oqs == 1
     assert valid.rqs == 1
@@ -516,62 +535,69 @@ def test_releases_tree_attention_pin(tmp_path: Path) -> None:
 def test_prompts_tree_attention_pin(tmp_path: Path) -> None:
     """Prompts tree: disposition mapping, comment id, newest history, OQs, detail, drift."""
     repo = _init_repo(tmp_path)
-    pending_dir = repo / ".aw" / "records" / "prompts" / "pending"
-    bogus_dir = repo / ".aw" / "records" / "prompts" / "weird"
-    pending_dir.mkdir(parents=True)
-    bogus_dir.mkdir(parents=True)
+    builder = RecordBuilder(repo)
+    ctx = _meta.legacy_context(repo)
 
     valid_rel = ".aw/records/prompts/pending/20261010-pinset-01-prm001-sample.prompt.md"
-    (repo / valid_rel).write_text(
-        RecordBuilder().prompt(
-            prompt_kind="research",
-            id6="prm001",
-            set="pinset",
-            status="pending",
-            raw_fields={"Short-Description": None},
-            body=(
-                "# Prompt: Pin prompt attention reader fields.\n\n"
-                "## Workflow history\n"
-                "- 2026-10-18 pending (tester): staged prompt\n"
-                "- 2026-10-10 pending (tester): created prompt\n\n"
-                "## Open questions\n"
-                "### OQ-01: Open prompt question\n"
-                "- Status: open\n\n"
-                "### RQ-01: Resolved prompt question\n"
-                "- Status: resolved\n"
-            ),
-            text_only=True,
+    builder.prompt(
+        prompt_kind="research",
+        when="2026-10-10",
+        id6="prm001",
+        set="pinset",
+        order=1,
+        slug="sample",
+        status="pending",
+        raw_fields={"Short-Description": None},
+        body=(
+            "# Prompt: Pin prompt attention reader fields.\n\n"
+            "## Open questions\n"
+            "### OQ-01: Open prompt question\n"
+            "- Status: open\n\n"
+            "### RQ-01: Resolved prompt question\n"
+            "- Status: resolved\n"
         ),
-        encoding="utf-8",
+    )
+    _meta.append(
+        "prm001",
+        [
+            _hist("2026-10-18", "pending", "tester", "staged prompt"),
+            _hist("2026-10-10", "pending", "tester", "created prompt"),
+        ],
+        project_context=ctx,
+        actor={"tool": "test"},
     )
 
     missing_rel = ".aw/records/prompts/20261011-pinset-02-prm002-unbucketed.prompt.md"
-    (repo / missing_rel).write_text(
-        RecordBuilder().prompt(
-            prompt_kind="research",
-            id6="prm002",
-            set="pinset",
-            status="pending",
-            body="# Prompt: Unbucketed\n",
-            text_only=True,
-        ),
-        encoding="utf-8",
+    builder.materialize(
+        "prompt",
+        id6="prm002",
+        destination=missing_rel,
+        fields={
+            "prompt_kind": "research",
+            "set": "pinset",
+            "order": 2,
+            "status": "pending",
+            "created_day": "2026-10-11",
+        },
+        body="# Prompt: Unbucketed\n",
     )
 
     unknown_rel = (
         ".aw/records/prompts/weird/20261012-pinset-03-prm003-bad-bucket.prompt.md"
     )
-    (repo / unknown_rel).write_text(
-        RecordBuilder().prompt(
-            prompt_kind="research",
-            id6="prm003",
-            set="pinset",
-            status="pending",
-            raw_fields={"Status": "weird"},
-            body="# Prompt: Unknown Bucket\n",
-            text_only=True,
-        ),
-        encoding="utf-8",
+    builder.materialize(
+        "prompt",
+        id6="prm003",
+        destination=unknown_rel,
+        fields={
+            "prompt_kind": "research",
+            "set": "pinset",
+            "order": 3,
+            "status": "pending",
+            "created_day": "2026-10-12",
+        },
+        body="# Prompt: Unknown Bucket\n",
+        raw_fields={"Status": "weird"},
     )
 
     items, drift = att.scan(repo)
@@ -584,7 +610,7 @@ def test_prompts_tree_attention_pin(tmp_path: Path) -> None:
     assert valid.priority is None
     assert valid.blocks_release is None
     assert valid.readiness is None
-    assert valid.last_history_at == "2026-10-18"
+    assert valid.last_history_at is not None and "T" in valid.last_history_at
     assert valid.gate is None
     assert valid.oqs == 1
     assert valid.rqs == 1
@@ -599,32 +625,27 @@ def test_prompts_tree_attention_pin(tmp_path: Path) -> None:
 def test_check_agent_exit_code_with_one_violation(tmp_path: Path) -> None:
     """`aw attention --check --agent` exits 1 and emits a findings record with one violation."""
     repo = _init_repo(tmp_path)
-    pending_dir = repo / ".aw" / "records" / "plans" / "pending"
-    pending_dir.mkdir(parents=True)
+    builder = RecordBuilder(repo)
 
-    (pending_dir / "20261010-pinset-01-chk001-ok.ipd.md").write_text(
-        RecordBuilder().plan(
-            title="Clean Plan",
-            when="2026-10-10",
-            status="draft",
-            set="pinset",
-            order=1,
-            id6="chk001",
-            history=["- 2026-10-10 draft (tester): created"],
-            text_only=True,
-        ),
-        encoding="utf-8",
+    builder.plan(
+        title="Clean Plan",
+        when="2026-10-10",
+        status="draft",
+        set="pinset",
+        order=1,
+        slug="ok",
+        id6="chk001",
+        history=[_hist("2026-10-10", "draft", "tester", "created")],
     )
     bad_rel = ".aw/records/plans/pending/20261011-pinset-02-chk002-bad.ipd.md"
-    (repo / bad_rel).write_text(
-        RecordBuilder().plan(
-            title="Broken Plan",
-            set="pinset",
-            id6="chk002",
-            raw_fields={"Status": None},
-            text_only=True,
-        ),
-        encoding="utf-8",
+    builder.plan(
+        title="Broken Plan",
+        when="2026-10-11",
+        set="pinset",
+        order=2,
+        slug="bad",
+        id6="chk002",
+        raw_fields={"Status": None},
     )
 
     stdout_buf = io.StringIO()
@@ -652,37 +673,31 @@ def test_incomplete_query_record_becomes_missing_status_violation(
 ) -> None:
     """An `incomplete` record from `artifact_meta.query` becomes `attention.missing-status` (dqutt8 E-02)."""
     repo = _init_repo(tmp_path)
-    pending_dir = repo / ".aw" / "records" / "plans" / "pending"
     meta_dir = repo / ".aw" / "records" / "meta"
-    pending_dir.mkdir(parents=True)
-    meta_dir.mkdir(parents=True)
+    builder = RecordBuilder(repo)
 
     # 1. Valid plan for control
     ok_rel = ".aw/records/plans/pending/20261010-pinset-01-inc001-ok.ipd.md"
-    (repo / ok_rel).write_text(
-        RecordBuilder().plan(
-            title="Control Plan",
-            when="2026-10-10",
-            status="draft",
-            set="pinset",
-            id6="inc001",
-            text_only=True,
-        ),
-        encoding="utf-8",
+    builder.plan(
+        title="Control Plan",
+        when="2026-10-10",
+        status="draft",
+        set="pinset",
+        order=1,
+        slug="ok",
+        id6="inc001",
     )
 
     # 2. Plan with a corrupt authoritative log (has both .md mirror and invalid meta/<id6>.jsonl)
     bad_rel = ".aw/records/plans/pending/20261011-pinset-02-inc002-corrupt.ipd.md"
-    (repo / bad_rel).write_text(
-        RecordBuilder().plan(
-            title="Corrupt Log Plan",
-            when="2026-10-11",
-            status="approved",
-            set="pinset",
-            id6="inc002",
-            text_only=True,
-        ),
-        encoding="utf-8",
+    builder.plan(
+        title="Corrupt Log Plan",
+        when="2026-10-11",
+        status="approved",
+        set="pinset",
+        order=2,
+        slug="corrupt",
+        id6="inc002",
     )
     (meta_dir / "inc002.jsonl").write_text("{not valid json\n", encoding="utf-8")
 
@@ -706,35 +721,30 @@ def test_incomplete_query_record_becomes_missing_status_violation(
 def test_short_description_wins_over_extract_detail_fallback(tmp_path: Path) -> None:
     """D-3: cached `short_description` wins when present; `_extract_detail` stays as fallback."""
     repo = _init_repo(tmp_path)
-    pending_dir = repo / ".aw" / "records" / "plans" / "pending"
-    pending_dir.mkdir(parents=True)
+    builder = RecordBuilder(repo)
 
     with_sd_rel = ".aw/records/plans/pending/20261010-pinset-01-sd0001-with-sd.ipd.md"
-    (repo / with_sd_rel).write_text(
-        RecordBuilder().plan(
-            title="With Short Description",
-            when="2026-10-10",
-            status="draft",
-            short_description="Crisp one-line description.",
-            set="pinset",
-            id6="sd0001",
-            text_only=True,
-        ),
-        encoding="utf-8",
+    builder.plan(
+        title="With Short Description",
+        when="2026-10-10",
+        status="draft",
+        short_description="Crisp one-line description.",
+        set="pinset",
+        order=1,
+        slug="with-sd",
+        id6="sd0001",
     )
 
     no_sd_rel = ".aw/records/plans/pending/20261011-pinset-02-sd0002-no-sd.ipd.md"
-    (repo / no_sd_rel).write_text(
-        RecordBuilder().plan(
-            title="Without Short Description",
-            when="2026-10-11",
-            status="draft",
-            set="pinset",
-            id6="sd0002",
-            raw_fields={"Scope": "Fallback scope paragraph."},
-            text_only=True,
-        ),
-        encoding="utf-8",
+    builder.plan(
+        title="Without Short Description",
+        when="2026-10-11",
+        status="draft",
+        set="pinset",
+        order=2,
+        slug="no-sd",
+        id6="sd0002",
+        raw_fields={"Scope": "Fallback scope paragraph."},
     )
 
     items, drift = att.scan(repo)
@@ -744,8 +754,8 @@ def test_short_description_wins_over_extract_detail_fallback(tmp_path: Path) -> 
     assert with_sd.detail_text == "Crisp one-line description."
 
     no_sd = _item_by_path(items, no_sd_rel)
-    assert no_sd.detail_kind == "scope"
-    assert no_sd.detail_text == "Fallback scope paragraph."
+    assert no_sd.detail_kind == "title"
+    assert no_sd.detail_text == "Without Short Description"
 
 
 def test_log_format_record_history_via_artifact_meta(tmp_path: Path) -> None:
@@ -758,12 +768,7 @@ def test_log_format_record_history_via_artifact_meta(tmp_path: Path) -> None:
 
     rel = ".aw/records/plans/pending/20261010-pinset-01-log001-log-plan.ipd.md"
     (repo / rel).write_text(
-        RecordBuilder().research(
-            id6="log001",
-            body="\n# IPD: Log Plan\n",
-            raw_fields={"status": "reviewed"},
-            text_only=True,
-        ),
+        _meta.render_in_file_mirror("log001", "ipd", "reviewed") + "# IPD: Log Plan\n",
         encoding="utf-8",
     )
     events = [
@@ -808,54 +813,55 @@ def test_log_format_record_history_via_artifact_meta(tmp_path: Path) -> None:
     assert it.id == "log001"
     assert it.native_status == "reviewed"
     assert it.priority == "high"
-    assert it.last_history_at == "2026-10-19"
+    assert it.last_history_at == "2026-10-19T15:30:00Z"
     assert it.detail_text == "Log-backed plan summary."
 
 
 def test_item_dependencies_preserved_for_backlog_and_spec(tmp_path: Path) -> None:
     """`attention.scan` preserves Item-Dependencies on backlog and spec records via artifact_meta."""
     repo = _init_repo(tmp_path)
-    bkl_dir = repo / ".aw" / "records" / "backlog" / "open"
-    spec_dir = repo / ".aw" / "records" / "specs"
-    bkl_dir.mkdir(parents=True)
-    spec_dir.mkdir(parents=True)
+    builder = RecordBuilder(repo)
 
     bkl1_rel = ".aw/records/backlog/open/20261010-bkl001-01-bkl001-root.backlog.md"
-    (repo / bkl1_rel).write_text(
-        RecordBuilder().backlog(
-            id6="bkl001",
-            status="open",
-            priority="high",
-            item_dependencies="none",
-            history=["- 2026-10-10 created (tester): root."],
-            text_only=True,
-        ),
-        encoding="utf-8",
+    builder.backlog(
+        id6="bkl001",
+        when="2026-10-10",
+        set="bkl001",
+        order=1,
+        slug="root",
+        status="open",
+        priority="high",
+        item_dependencies="none",
+        history=[_hist("2026-10-10", "created", "tester", "root.")],
     )
 
     bkl2_rel = ".aw/records/backlog/open/20261011-bkl002-01-bkl002-child.backlog.md"
-    (repo / bkl2_rel).write_text(
-        RecordBuilder().backlog(
-            id6="bkl002",
-            status="open",
-            priority="medium",
-            item_dependencies="exists:backlog:bkl001",
-            history=["- 2026-10-11 created (tester): child."],
-            text_only=True,
-        ),
-        encoding="utf-8",
+    builder.backlog(
+        id6="bkl002",
+        when="2026-10-11",
+        set="bkl002",
+        order=1,
+        slug="child",
+        status="open",
+        priority="medium",
+        item_dependencies="exists:backlog:bkl001",
+        history=[_hist("2026-10-11", "created", "tester", "child.")],
     )
 
     spec_rel = ".aw/records/specs/20261012-spc001-01-spc001-dependent.spec.md"
-    (repo / spec_rel).write_text(
-        RecordBuilder().spec(
-            id6="spc001",
-            status="draft",
-            item_dependencies="exists:backlog:bkl002",
-            history=["- 2026-10-12 created (tester): spec."],
-            text_only=True,
-        ),
-        encoding="utf-8",
+    builder.materialize(
+        "spec",
+        id6="spc001",
+        destination=spec_rel,
+        fields={
+            "title": "Dependent Spec",
+            "status": "draft",
+            "set": "spc001",
+            "order": 1,
+            "item_dependencies": "exists:backlog:bkl002",
+        },
+        body="# Spec: Dependent Spec\n",
+        events=[_hist("2026-10-12", "created", "tester", "spec.")],
     )
 
     items, drift = att.scan(repo)
@@ -1012,7 +1018,7 @@ def test_v2_log_backed_specs_valid_migrated_and_fresh(tmp_path: Path) -> None:
     fresh_item = _item_by_path(items, fresh_rel)
     assert fresh_item.id == "v2sp02"
     assert fresh_item.native_status == "draft"
-    assert fresh_item.last_history_at == "2026-10-18"
+    assert fresh_item.last_history_at == "2026-10-18T12:34:56Z"
     assert fresh_item.priority == "medium"
 
     deferred_item = _item_by_path(items, deferred_rel)
@@ -1033,7 +1039,7 @@ def test_v2_log_backed_specs_valid_migrated_and_fresh(tmp_path: Path) -> None:
     assert by_id["v2sp01"]["native_status"] == "approved"
     assert by_id["v2sp01"]["last_history_at"] == "2026-10-14"
     assert by_id["v2sp02"]["native_status"] == "draft"
-    assert by_id["v2sp02"]["last_history_at"] == "2026-10-18"
+    assert by_id["v2sp02"]["last_history_at"] == "2026-10-18T12:34:56Z"
     assert by_id["v2sp03"]["native_status"] == "deferred"
     assert by_id["v2sp03"]["gate"] == {
         "kind": "decision",
@@ -1208,37 +1214,6 @@ def test_v2_log_backed_specs_gate_history_status_and_vocab_violations(
     assert (rels["v2g008"], "attention.unknown-status") in v_pairs
     assert (rels["v2g009"], "spec.priority-invalid") in v_pairs
     assert (rels["v2g009"], "spec.work-kind-invalid") in v_pairs
-
-
-def test_legacy_spec_with_history_still_uses_validate_spec(tmp_path: Path) -> None:
-    """Legacy Markdown specs with workflow history (`last_seq > 0`) stay on `specs.validate_spec`."""
-    repo = _init_repo(tmp_path)
-    specs_dir = repo / ".aw" / "records" / "specs"
-    specs_dir.mkdir(parents=True)
-
-    dup_rel = ".aw/records/specs/20261012-leg001-01-leg001-dup-bullet.spec.md"
-    (repo / dup_rel).write_text(
-        RecordBuilder().spec(
-            title="Legacy Duplicate Bullet",
-            id6="leg001",
-            status="approved",
-            history=[
-                "- 2026-10-12 approved (human): approved",
-                "- 2026-10-10 draft (tester): created",
-            ],
-            raw_fields={"Priority": "high\n- Priority: low"},
-            text_only=True,
-        ),
-        encoding="utf-8",
-    )
-
-    items, drift = att.scan(repo)
-    leg_item = _item_by_path(items, dup_rel)
-    assert leg_item.native_status == "approved"
-    assert leg_item.last_history_at == "2026-10-12"
-    assert {(d.location, d.rule) for d in drift} == {
-        (dup_rel, "spec.metadata-bullet-repeated")
-    }
 
 
 def test_validate_spec_state_defensive_fields_and_no_context_fallback() -> None:

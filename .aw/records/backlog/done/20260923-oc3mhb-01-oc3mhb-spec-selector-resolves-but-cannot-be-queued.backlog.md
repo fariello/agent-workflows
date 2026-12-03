@@ -1,20 +1,8 @@
-- Id: oc3mhb
-- Status: done
-- Graduated-To: artdispatch
-- Set: oc3mhb
-- Priority: medium
-- Work-Kind: feature
-- Summary: aw oc run refuses a spec selector it can now resolve, because the queue is plan-shaped; spec 25kzda 1.3/2.1 still describe graduation as shipped
-
-## Workflow history
-- 2026-10-11 done (aw set): status set to done
-- 2026-09-26 graduated (aw set): Graduated 2026-09-26 into Set artdispatch after the maintainer approved spec z7nbn1 (plan 7icz68 carries From-Backlog oc3mhb and Blocks-Release next).
-- 2026-09-26 same-status (aw set): Gate path corrected: spec z7nbn1 is now reviewed; graduate once it is approved.
-- 2026-09-26 same-status (aw set): Gate retyped: an artifact gate naming spec z7nbn1 (graduate from it once the maintainer approves it).
-- 2026-09-26 blocked (aw set): Blocked 2026-09-26: graduate from spec z7nbn1 immediately after the maintainer approves it (maintainer ruling).
-- 2026-09-26 note (aw backlog): Maintainer 2026-09-26 (/askme during batch graduation): the maintainer is reviewing spec z7nbn1 now; graduate this item from z7nbn1 immediately after it is approved. Blocked on that decision gate until then.
-- 2026-09-23 created (aw backlog): Filed by IPD iuxtjy (graduate Order 02), which fixed the RESOLUTION half and deliberately stopped short of dispatch per maintainer ruling on its OQ-03/OQ-04.
-
+---
+id: oc3mhb
+status: done
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/oc3mhb.jsonl; use `aw show oc3mhb`; agents read .aw/AGENT_QUICKSTART.md -->
 WHAT IS THE GAP. IPD `iuxtjy` made a spec selector resolve to the SPEC on both runner hosts, fixing a silent mis-resolution (a spec id6 matched an adopting plan's FILENAME, so naming a spec started a run about a different artifact). What it deliberately did NOT build is DISPATCH: a spec selector now produces a clear refusal naming the spec, because a run queue entry is plan-shaped.
 
 MEASURED AT HEAD 4c1fffde, the four seams that remain:
@@ -30,3 +18,7 @@ WHY THIS IS A REAL DISCREPANCY RATHER THAN A WISH. Spec `25kzda` carries `- Stat
 OWNERSHIP OVERLAPS AND SHOULD BE RECONCILED BEFORE ANY WORK STARTS. Spec `z7nbn1` (universal artifact dispatch, `- Status: to-review`) 4.1 names this exact plans-only queue as 'the single structural blocker' and 4.3 records that `ACTION_PLAN` has no consumer, so it already claims this territory. Whoever picks this up should decide whether it graduates from `z7nbn1` rather than becoming a fourth parallel effort; that decision is precisely the duplication the `graduate` Set exists to prevent.
 
 THE BACKLOG HALF IS ALSO UNBUILT AND IS SMALLER THAN EARLIER PROSE CLAIMED. There is no `discover_backlog`, but `check_engine._type_dirs(repo,'backlog')` already resolves the tree and `selectors.resolve(repo,'backlog',<id6>)` already resolves a backlog id6 to its file, so the enumeration is thin. The cost is the four seams above, which BOTH halves must cross identically. A backlog selector today refuses informatively via `describe_unresolved_plan_selector`; verified it does not silently no-op.
+
+## Summary
+
+aw oc run refuses a spec selector it can now resolve, because the queue is plan-shaped; spec 25kzda 1.3/2.1 still describe graduation as shipped

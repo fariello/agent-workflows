@@ -297,7 +297,7 @@ class TestProductionBaselineSameCommit(unittest.TestCase):
                     # Write an uncommitted unrelated plan in the shared checkout
                     _write_conforming_backlog_plan(
                         repo,
-                        id6="uncomm01",
+                        id6="uncm01",
                         backlog_id6="bkl999",
                         setid="foreign",
                     )
@@ -305,7 +305,7 @@ class TestProductionBaselineSameCommit(unittest.TestCase):
                     status_out = subprocess.check_output(
                         ["git", "status", "--porcelain", "-uall"], cwd=repo, text=True
                     )
-                    self.assertIn("uncomm01", status_out)
+                    self.assertIn("uncm01", status_out)
 
                     run_id = f"run-{host_label}-bkl-noniso"
                     cmd = [
@@ -358,14 +358,14 @@ class TestProductionBaselineSameCommit(unittest.TestCase):
                     self.assertEqual(len(bkl_files), 1)
                     self.assertIn("/graduated/", str(bkl_files[0]).replace("\\", "/"))
 
-                    # Assert uncomm01 was not committed as this item's production
+                    # Assert uncm01 was not committed as this item's production
                     attempts = item.get("attempts", [])
                     self.assertTrue(len(attempts) > 0)
                     committed_paths = attempts[0].get(
                         "backlog_production_committed_paths", []
                     )
                     self.assertFalse(
-                        any("uncomm01" in str(p) for p in committed_paths),
+                        any("uncm01" in str(p) for p in committed_paths),
                         f"uncommitted plan should not be committed: {committed_paths}",
                     )
 

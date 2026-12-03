@@ -1,10 +1,9 @@
+---
+subject: a63epo
+subject_type: ipd
+---
+<!-- aw-managed: review metadata lives in .aw/records/meta/a63epo.jsonl; use aw show a63epo; agents read .aw/AGENT_QUICKSTART.md -->
 # Review findings: plan a63epo
-
-- Subject-Id: a63epo
-- Subject-Type: ipd
-- Reviewed-At: 2026-10-12
-- Reviewer: opencode/its_direct/pt3-claude-opus-5.5-1m-us
-- Verdict: APPROVE WITH REVISIONS APPLIED
 
 ## Round 1
 

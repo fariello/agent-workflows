@@ -1,11 +1,13 @@
+---
+subject: 92u0v9
+subject_type: ipd
+---
+<!-- aw-managed: review metadata lives in .aw/records/meta/92u0v9.jsonl; use aw show 92u0v9; agents read .aw/AGENT_QUICKSTART.md -->
 # Review: report and remediate a completion install that cannot take effect, child 92u0v9 (Set compinert)
 
-- Subject-Id: 92u0v9
-- Subject-Type: ipd
-- Reviewed-At: 2026-09-12
-- Reviewer: opencode its_direct/pt3-claude-opus-5-1m-us
-- Verdict: APPROVE WITH REVISIONS APPLIED
-- Readiness: go-pending-approval
+## Readiness
+
+go-pending-approval
 
 ## Round 1
 

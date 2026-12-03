@@ -1,29 +1,17 @@
+---
+id: df486j
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/df486j.jsonl; use `aw show df486j`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Restore behavioral test coverage for manifest_entry_is_selectable preserving executed entries
 
-- Date: 2026-10-12
-- Kind: child
-- Concern: The production property "an `executed` plan stays a selectable queue entry, while only the deliberately retired (`superseded`, `not-executed`, by status or directory) are refused" has zero surviving test coverage since commit 19313eed deleted `tests/test_runner_item_dependencies.py`.
-- Scope: Add one new behavioral test module that drives `runner_shared.manifest_entry_is_selectable` and, end to end, both hosts' `initialize_run` over a Set selector, asserting on real return values and the persisted queue. No production code changes.
-- Scope-Paths: tests/test_manifest_entry_selectable.py
-- Item-Dependencies: none
-- Status: executed
-- Readiness: go-pending-approval
-- Work-Kind: chore
-- Priority: medium
-- From-Backlog: mv18lz
-- Set: mv18lz
-- Order: 1
-- Highest E allocated: 04
-- Author: OpenCode model=Claude
-- Id: df486j
+## Concern
 
-## Workflow history
-- 2026-10-13 executed (aw agy run model=Gemini-3.8-Flash-High): aw agy run self-finalize: df486j verified (set mv18lz, attempt 1).
-- 2026-10-12 approved (aw set): status set to approved
-- 2026-10-12 reviewed (opencode/its_direct/pt3-claude-opus-5.5-1m-us): APPROVE WITH REVISIONS APPLIED; PR-001, PR-002, PR-003
+The production property "an `executed` plan stays a selectable queue entry, while only the deliberately retired (`superseded`, `not-executed`, by status or directory) are refused" has zero surviving test coverage since commit 19313eed deleted `tests/test_runner_item_dependencies.py`.
 
-- 2026-10-12 draft (OpenCode model=Claude): created.
-- 2026-10-12 to-review (OpenCode model=Claude): authored review-ready plan graduating backlog mv18lz.
+## Scope
+
+Add one new behavioral test module that drives `runner_shared.manifest_entry_is_selectable` and, end to end, both hosts' `initialize_run` over a Set selector, asserting on real return values and the persisted queue. No production code changes.
 
 ## Goal
 

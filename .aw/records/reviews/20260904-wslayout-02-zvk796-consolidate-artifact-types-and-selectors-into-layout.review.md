@@ -1,10 +1,9 @@
+---
+subject: zvk796
+subject_type: ipd
+---
+<!-- aw-managed: review metadata lives in .aw/records/meta/zvk796.jsonl; use aw show zvk796; agents read .aw/AGENT_QUICKSTART.md -->
 # Review: Consolidate artifact_types.py and selectors.py into layout model
-
-- Subject-Id: zvk796
-- Subject-Type: ipd
-- Reviewed-At: 2026-09-04
-- Reviewer: opencode its_direct/pt3-claude-opus-5-1m-us
-- Verdict: APPROVE WITH REVISIONS APPLIED
 
 ## Round 6
 

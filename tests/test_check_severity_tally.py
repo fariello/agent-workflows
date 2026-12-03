@@ -12,6 +12,7 @@ from pathlib import Path
 import tempfile
 import unittest
 
+from agent_workflows.migrations import chain
 from tests.conformance_matrix import run_cli_inproc
 from tests.support import init_repo
 from tests.record_builder import RecordBuilder
@@ -25,40 +26,30 @@ class CheckSeverityTallyTests(unittest.TestCase):
     """Behavior tests pinning the aw check severity-based tally."""
 
     def _setup_mixed_severity_repo(self, root: Path) -> Path:
-        """Create a fixture repo that provokes error, warning, and info findings."""
+        """Create a schema-2 log-format fixture repo with error, warning, and info findings."""
         repo = init_repo(root)
+        chain.write_metadata_schema(repo, 2)
+        rb = RecordBuilder(repo)
 
         # 1. Warning finding: setid length > 14 with --strict-setid-length
-        specs_dir = repo / ".aw" / "records" / "specs"
-        specs_dir.mkdir(parents=True, exist_ok=True)
-        fn_spec = "20261001-abcdefghijklmno-01-a1b2c3-test.spec.md"
-        (specs_dir / fn_spec).write_text(
-            RecordBuilder().spec(
-                title="Test",
-                when="2026-10-01",
-                status="draft",
-                id6="a1b2c3",
-                history=["- 2026-10-01 draft: created"],
-                text_only=True,
-            ),
-            encoding="utf-8",
+        rb.spec(
+            title="Test",
+            slug="test",
+            when="2026-10-01",
+            status="draft",
+            set="abcdefghijklmno",
+            id6="a1b2c3",
         )
 
         # 2. Info finding: draft plan in pending
-        plans_dir = repo / ".aw" / "records" / "plans" / "pending"
-        plans_dir.mkdir(parents=True, exist_ok=True)
-        fn_plan = "20261001-testset-01-p1p2p3-test.ipd.md"
-        (plans_dir / fn_plan).write_text(
-            RecordBuilder().plan(
-                title="Test Plan",
-                when="2026-10-01",
-                status="draft",
-                set="testset",
-                id6="p1p2p3",
-                body="",
-                text_only=True,
-            ),
-            encoding="utf-8",
+        rb.plan(
+            title="Test Plan",
+            slug="test",
+            when="2026-10-01",
+            status="draft",
+            set="testset",
+            id6="p1p2p3",
+            body="",
         )
 
         # 3. Error findings: non-conforming file in backlog
@@ -167,6 +158,57 @@ class CheckSeverityTallyTests(unittest.TestCase):
             data_mixed = json.loads(res_mixed.stdout)
             self.assertEqual(data_mixed["exit_code"], 1)
             self.assertEqual(data_mixed["status"], "findings")
+
+    def test_unmigrated_schema1_repo_check_json_refuses_cleanly(self):
+        """Regression (876ozw): schema-1 repo check --json exits 2 with valid JSON and no PosixPath TypeError."""
+        with tempfile.TemporaryDirectory() as td:
+            repo = init_repo(Path(td))
+            chain.write_metadata_schema(repo, 1)
+            specs_dir = repo / ".aw" / "records" / "specs"
+            specs_dir.mkdir(parents=True, exist_ok=True)
+            (specs_dir / "20261001-demo-01-a1b2c3-legacy.spec.md").write_text(
+                "# Spec: Legacy\n\n- Id: a1b2c3\n- Status: draft\n",
+                encoding="utf-8",
+            )
+
+            res_all = run_cli("check", "all", "--json", cwd=repo)
+            self.assertEqual(res_all.returncode, 2)
+            payload_all = json.loads(res_all.stdout)
+            self.assertEqual(payload_all["status"], "cannot-run")
+            self.assertEqual(payload_all["exit_code"], 2)
+            self.assertEqual(payload_all["data"]["target"], "all")
+            self.assertIsInstance(payload_all["data"]["repo_root"], str)
+            self.assertIn("aw migrate metadata", payload_all["summary"])
+            self.assertTrue(
+                any(
+                    a.get("command") == "aw migrate metadata"
+                    for a in payload_all.get("next_actions", [])
+                ),
+                f"Expected aw migrate metadata next_action, got: {payload_all.get('next_actions')}",
+            )
+
+            res_rg = run_cli("check", "release-gates", "--json", cwd=repo)
+            self.assertEqual(res_rg.returncode, 2)
+            payload_rg = json.loads(res_rg.stdout)
+            self.assertEqual(payload_rg["status"], "cannot-run")
+            self.assertEqual(payload_rg["exit_code"], 2)
+            self.assertEqual(payload_rg["data"]["target"], "release-gates")
+            self.assertIsInstance(payload_rg["data"]["repo_root"], str)
+            self.assertTrue(
+                any(
+                    a.get("command") == "aw migrate metadata"
+                    for a in payload_rg.get("next_actions", [])
+                )
+            )
+
+            res_human = run_cli("check", "all", "--no-color", cwd=repo)
+            self.assertEqual(res_human.returncode, 2)
+            self.assertIn("aw migrate metadata", res_human.stderr)
+
+            res_unknown = run_cli("check", "not-a-real-type", "--json", cwd=repo)
+            self.assertEqual(res_unknown.returncode, 2)
+            payload_unknown = json.loads(res_unknown.stdout)
+            self.assertIsInstance(payload_unknown["data"]["repo_root"], str)
 
 
 if __name__ == "__main__":

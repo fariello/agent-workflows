@@ -1,10 +1,9 @@
+---
+subject: gjni4c
+subject_type: ipd
+---
+<!-- aw-managed: review metadata lives in .aw/records/meta/gjni4c.jsonl; use aw show gjni4c; agents read .aw/AGENT_QUICKSTART.md -->
 # Review findings: plan gjni4c
-
-- Subject-Id: gjni4c
-- Subject-Type: ipd
-- Reviewed-At: 2026-09-28
-- Reviewer: opencode/its_direct/pt3-claude-opus-5-1m-us
-- Verdict: APPROVE WITH REVISIONS APPLIED
 
 ## Round 1
 

@@ -1,25 +1,17 @@
+---
+id: 4f1j25
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/4f1j25.jsonl; use `aw show 4f1j25`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Dynamic contextual artifact resolver and argcomplete soft-import for aw tab-completion
 
-- Date: 2026-08-28
-- Kind: child
-- Concern: Static completion can suggest subcommands and flags, but cannot complete dynamic repository artifacts such as Set IDs (e.g. `tabcomp`, `xprio`, `reslife`), plan IDs (`id6`), spec IDs, backlog IDs, run IDs, or status keywords based on the current repository state.
-- Scope: Implement dynamic contextual artifact completion and argcomplete ecosystem support: (1) Add `complete_query(words, cword, repo_root)` and artifact completers to `agent_workflows/completion.py`; (2) Wire hidden `aw __complete` subparser in `agent_workflows/cli.py` to handle shell query callbacks; (3) Add `# PYTHON_ARGCOMPLETE_OK` header and soft-imported `argcomplete.autocomplete(parser)` with custom completers in `agent_workflows/cli.py`; (4) Add comprehensive unit tests in `tests/test_completion.py`.
-- Scope-Paths: agent_workflows/completion.py, agent_workflows/cli.py, tests/test_completion.py
-- Item-Dependencies: executed:bja8og
-- Status: executed
-- Set: tabcomp
-- Order: 2
-- Highest E allocated: 04
-- Author: Antigravity
-- Id: 4f1j25
+## Concern
 
-## Workflow history
-- 2026-08-29 executed (opencode its_direct/pt3-claude-opus-4.8-1m-us): Finalize tabcomp-02 (4f1j25): dynamic contextual completion + argcomplete soft-import; implemented+verified this run (impl commit 0568c69, evidence 8304041; 35 passed, 2 skipped) [Scope reconciliation - in-scope-unmodified agent_workflows/cli.py: implemented in commit 0568c69 (E-02/E-03) before begin froze base 8304041; in-scope-unmodified agent_workflows/completion.py: implemented in commit 0568c69 (E-01) before begin froze base 8304041; in-scope-unmodified tests/test_completion.py: implemented in commit 0568c69 (E-04) before begin froze base 8304041]
-- 2026-08-28 approved (aw set): status set to approved
+Static completion can suggest subcommands and flags, but cannot complete dynamic repository artifacts such as Set IDs (e.g. `tabcomp`, `xprio`, `reslife`), plan IDs (`id6`), spec IDs, backlog IDs, run IDs, or status keywords based on the current repository state.
 
-- 2026-08-28 reviewed (OpenCode/its_direct/pt3-claude-opus-4.8): APPROVE WITH REVISIONS APPLIED; PR-001..PR-007. Verified against the real APIs and corrected four evidence-backed correctness gaps: `resolve_selectors` returns `Path` objects + needs a `record_type` (id6-extraction now specified in E-01); run/Set IDs are not selector record types (real sources named); `aw ipd set` status is free-form `nargs="+"` not argparse `choices` (per-type status now sourced from `ipd_schema`); and the <50ms budget was contradicted by a measured ~458ms unscoped plans scan (scan-scoping + a latency test now required). Corrected E-03 argcomplete scope to the generated console-script-wrapper reality, specified the `aw __complete --cword N --` wire protocol (E-02), and fixed the factually wrong test expectations.
-- 2026-08-28 to-review (Antigravity): authored detailed atomic implementation plan for dynamic artifact resolution and argcomplete integration.
-- 2026-08-28 draft (Antigravity): scaffolded skeleton.
+## Scope
+
+Implement dynamic contextual artifact completion and argcomplete ecosystem support: (1) Add `complete_query(words, cword, repo_root)` and artifact completers to `agent_workflows/completion.py`; (2) Wire hidden `aw __complete` subparser in `agent_workflows/cli.py` to handle shell query callbacks; (3) Add `# PYTHON_ARGCOMPLETE_OK` header and soft-imported `argcomplete.autocomplete(parser)` with custom completers in `agent_workflows/cli.py`; (4) Add comprehensive unit tests in `tests/test_completion.py`.
 
 ## Goal
 

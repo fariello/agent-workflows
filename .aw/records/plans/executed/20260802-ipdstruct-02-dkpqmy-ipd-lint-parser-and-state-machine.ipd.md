@@ -1,23 +1,17 @@
+---
+id: dkpqmy
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/dkpqmy.jsonl; use `aw show dkpqmy`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: fence-aware parser + `aw ipd lint` + state machine (Set `ipd-structure`, Order 2)
 
-- Date: 2026-08-02
-- Kind: child
-- Concern: build the deterministic, read-only `aw ipd lint` that enforces the Order-01 schema: a fence-aware Markdown parser, the execution/validation state machine, the `E-*`/`V-*` bijection, evidence/state legality, explicit `--phase` checkpoints, stable diagnostics + exit codes. No model calls, no network, no writes.
-- Scope: the parser + linter + state-machine consuming the Order-01 schema, including the legacy AND quarantine dispositions and the metadata-block/watermark checks. No authoring tools (Order 03), no template/spec edits (04), no review wiring (05). Requires Order 01 executed (imports `ipd_schema`); if its symbols are absent, STOP.
-- Status: executed
-- Set: ipdstruct (ipd-structure)
-- Order: 2
-- Highest E allocated: 07
-- Author: opencode (its_direct/pt3-claude-opus-4.8-1m-us)
-- Id: dkpqmy
+## Concern
 
-## Workflow history
+build the deterministic, read-only `aw ipd lint` that enforces the Order-01 schema: a fence-aware Markdown parser, the execution/validation state machine, the `E-*`/`V-*` bijection, evidence/state legality, explicit `--phase` checkpoints, stable diagnostics + exit codes. No model calls, no network, no writes.
 
-- 2026-08-02 to-review (opencode its_direct/pt3-claude-opus-4.8-1m-us): child of Set `ipd-structure`; the highest-value intervention (deterministic enforcement) per the research.
-- 2026-08-02 /plan-review (opencode its_direct/pt3-claude-opus-4.8-1m-us): APPROVE WITH REVISIONS APPLIED; PR-003 (added the legacy-disposition behavior + its tests to E-05/E-06/V-05, since spec 13.2/16.5 make the linter own `legacy/not evaluated` and Order 06 only consumes it). Bootstrap manual preflight. No BLOCKER/HIGH. GO - PENDING HUMAN APPROVAL.
-- 2026-08-03 revision (opencode its_direct/pt3-claude-opus-4.8-1m-us): substantive revisions: the linter now also implements the QUARANTINE disposition (spec Section 13.3) alongside legacy, the metadata-block checks incl. `auto-approved` and the `Order: 0` exception, the watermark checks (spec Section 5.6), and the deterministic-vs-semantic boundary is made explicit per checkpoint (spec Section 10.1); diagnostics carry line AND column; renamed `## Findings (drivers)` to `## Findings`. These SUPERSEDE the earlier GO verdict for readiness; returned to `Status: to-review`; a fresh independent `/plan-review` is required; the revising agent does NOT self-approve.
-- 2026-08-03 /plan-review (Codex gpt-5.6): REVIEWED - OPEN QUESTIONS; PR-001 through PR-010 repaired where in scope. The controlling spec provenance contradiction remains outside the seven-plan candidate ledger and blocks GO.
-- 2026-08-03 executed (opencode its_direct/pt3-claude-opus-4.8-1m-us): executed Order 02 (after Order 01). Added `agent_workflows/ipd_lint.py` (fence-aware structural reader; metadata/heading/id-bijection/dependency/state/checkpoint/OQ/size/dash checks against `ipd_schema`; disposition model conforming/quarantined/legacy/error; exit 0/1/2 with disposition separate from exit; `--phase`, `--all`, `--legacy`, `--agent`) + `aw ipd lint` CLI wiring in `cli.py` + `tests/test_ipd_lint.py` (32 tests). Deterministic: no model/network/writes. Targeted `Ran 32 tests OK`; full suite `Ran 515 tests OK (skipped=1)` (+32, no regressions); leak-clean. Dogfood `aw ipd lint --all .`: the 6 pending ipd-structure plans report `conforming`, terminal plans `legacy/not evaluated`, the old-shape research-org plans `error` (they await Order-06 quarantine). All E-01..E-07 performed, V-01..V-07 pass with evidence. Terminal move as a post-gate transaction.
+## Scope
+
+the parser + linter + state-machine consuming the Order-01 schema, including the legacy AND quarantine dispositions and the metadata-block/watermark checks. No authoring tools (Order 03), no template/spec edits (04), no review wiring (05). Requires Order 01 executed (imports `ipd_schema`); if its symbols are absent, STOP.
 
 ## Goal
 

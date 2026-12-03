@@ -28,9 +28,9 @@ from agent_workflows import artifact_core as _core
 from agent_workflows import cli
 from agent_workflows import command_surface as _cs
 from agent_workflows import model_vocab as _mv
-from agent_workflows import research_cmd as _rc
 from agent_workflows import research_contract as _contract
 from agent_workflows import research_index as _ri
+from tests.record_builder import RecordBuilder
 
 EXPECTED_HEAD_MODELS = frozenset(
     {
@@ -89,38 +89,24 @@ def _create_research_doc(
     date_str: str = "20260901",
     corrupt_frontmatter: bool = False,
 ) -> Path:
-    findings_dir = repo_root / ".aw" / "records" / "research" / "findings"
-    findings_dir.mkdir(parents=True, exist_ok=True)
-    name = _contract.ResearchName(
-        date=date_str,
-        set_id=set_id,
-        order=f"{order:02d}",
+    when = f"{date_str[:4]}-{date_str[4:6]}-{date_str[6:8]}"
+    raw_fields = {"status": "not-a-valid-status"} if corrupt_frontmatter else None
+    doc_path = RecordBuilder(repo_root).research(
         id6=id6,
+        when=when,
+        set=set_id,
+        order=order,
         slug=slug,
-        model=model,
-        kind=kind,
+        topic=["test"],
+        model=model or "",
+        research_kind=kind,
+        status=status,
+        outcome="none-yet",
+        summary=f"summary for {id6}",
+        body=f"# Title\n\nContent for {id6}\n",
+        raw_fields=raw_fields,
     )
-    filename = _contract.format_name(name)
-    if corrupt_frontmatter:
-        content = "---\ninvalid_yaml: [unclosed\n---\nBody\n"
-    else:
-        content = (
-            _rc.build_frontmatter(
-                id6=id6,
-                created=date_str,
-                set_id=set_id,
-                order=f"{order:02d}",
-                topic=["test"],
-                model=model,
-                kind=kind,
-                status=status,
-                outcome="none-yet",
-                summary=f"summary for {id6}",
-            )
-            + f"# Title\n\nContent for {id6}\n"
-        )
-    doc_path = findings_dir / filename
-    _core.atomic_write(doc_path, content)
+    assert isinstance(doc_path, Path)
     return doc_path
 
 

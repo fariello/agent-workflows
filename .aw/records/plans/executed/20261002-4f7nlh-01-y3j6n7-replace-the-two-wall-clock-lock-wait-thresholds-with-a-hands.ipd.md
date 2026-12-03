@@ -1,30 +1,17 @@
+---
+id: y3j6n7
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/y3j6n7.jsonl; use `aw show y3j6n7`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Replace the two wall-clock lock-wait thresholds with a handshake so the finalize-lock contention tests prove waiting instead of timing it
 
-- Date: 2026-10-02
-- Kind: child
-- Concern: Two tests in `RollbackFailureSemanticsTests` assert that `acquire_finalize_lock` waited by measuring WALL-CLOCK elapsed time against a fixed-duration holder, so ordinary scheduling delay under `-n auto` makes them fail on correct code.
-- Scope: Rewrite `test_two_process_lock_wait_succeeds` and `test_finalize_lock_WAITS_for_a_short_lived_live_holder` in `tests/test_ipd_lifecycle_cli.py` to release their holder on a handshake and to assert on observed poll attempts plus lock ownership. No production code changes.
-- Scope-Paths: tests/test_ipd_lifecycle_cli.py
-- Item-Dependencies: none
-- Status: executed
-- Readiness: go-pending-approval
-- Work-Kind: bug
-- Priority: low
-- From-Backlog: 4f7nlh
-- Blocks-Release: next
-- Set: 4f7nlh
-- Order: 1
-- Highest E allocated: 04
-- Author: opencode
-- Id: y3j6n7
+## Concern
 
-## Workflow history
-- 2026-10-08 executed (aw agy run model=Gemini-3.8-Flash-High): aw agy run self-finalize: y3j6n7 verified (set 4f7nlh, attempt 1).
-- 2026-10-07 approved (aw set): status set to approved
-- 2026-10-07 reviewed (aw set): /plan-review (opencode its_direct/pt3-claude-opus-5.5-1m-us): APPROVE WITH REVISIONS APPLIED; PR-001, PR-002, PR-003, PR-004, PR-005. Re-verified both tests and the wait_until ordering at a2b959f5a; probed the mutation and found functools.partial(timeout=0) is a silent no-op and a closing lambda recurses, so validation now names a default-arg-capture mock that measured TransactionLockError polls 0; restored the dropped take-on-release property as a poll bound; made the liveness assertion satisfiable via per-poll samples; added finalize ownership, scope fence, and backlog filing for E-04.
+Two tests in `RollbackFailureSemanticsTests` assert that `acquire_finalize_lock` waited by measuring WALL-CLOCK elapsed time against a fixed-duration holder, so ordinary scheduling delay under `-n auto` makes them fail on correct code.
 
-- 2026-10-02 draft (opencode): created.
-- 2026-10-02 to-review (opencode): authored from backlog `4f7nlh`; root cause reproduced deterministically and the proposed fix mutation-checked before writing.
+## Scope
+
+Rewrite `test_two_process_lock_wait_succeeds` and `test_finalize_lock_WAITS_for_a_short_lived_live_holder` in `tests/test_ipd_lifecycle_cli.py` to release their holder on a handshake and to assert on observed poll attempts plus lock ownership. No production code changes.
 
 ## Goal
 

@@ -1,14 +1,8 @@
-- Id: yocdq4
-- Status: done
-- Blocks-Release: next
-- Set: integdefer
-- Priority: high
-- Work-Kind: bug
-- Summary: no way to re-integrate a verified lane without a full agent re-run, and resume re-dispatches finished work instead of merging it: add aw <host> integrate and call it from resume
-
-## Workflow history
-- 2026-09-17 set (aw backlog): closed by aw oc run: IPD rl67b0 executed (every IPD carrier is executed and this run executed .aw/records/plans/executed/20260906-integpath-04-rl67b0-add-an-integrate-verb-and-make-resume-merge-finished-lanes-i.ipd.md); evidence .aw/records/plans/executed/20260906-integpath-04-rl67b0-add-an-integrate-verb-and-make-resume-merge-finished-lanes-i.ipd.md
-
+---
+id: yocdq4
+status: done
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/yocdq4.jsonl; use `aw show yocdq4`; agents read .aw/AGENT_QUICKSTART.md -->
 TWO DEFECTS, ONE FIX.
 
 DEFECT 1 - NO RE-INTEGRATE PATH EXISTS. When a lane finishes, verifies, finalizes, and then fails to
@@ -76,3 +70,7 @@ items, so it cannot land until this is resolved by hand or by Part A.
 STATE OF THE FOUR LANES as of 2026-09-05 (all intact, nothing lost): `76gsmv` 2 commits,
 `eyh1fu` 2 commits, `txc9l1` 3 commits, `uyeko5` 3 commits; worktrees present under
 `.aw/worktrees/<id6>`; each plan is `executed/` on its lane and `pending/` on main.
+
+## Summary
+
+no way to re-integrate a verified lane without a full agent re-run, and resume re-dispatches finished work instead of merging it: add aw <host> integrate and call it from resume

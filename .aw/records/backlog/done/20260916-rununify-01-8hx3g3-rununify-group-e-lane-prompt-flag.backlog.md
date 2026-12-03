@@ -1,16 +1,8 @@
-- Id: 8hx3g3
-- Status: done
-- Graduated-To: forkresid
-- Set: rununify
-- Priority: medium
-- Work-Kind: followup
-- Summary: Group E of the rununify lift is blocked on a DESIGN act, not a constant move: _lane_reclaim_prompt reads the same _LANE_PROMPT_DISABLED global that the permanently-unmovable disable_lane_prompt writes
-
-## Workflow history
-- 2026-10-11 done (aw set): status set to done
-- 2026-09-25 graduated (aw set): folded into forkresid plan 184tn9 (_lane_reclaim_prompt; design settled as an injected flag)
-- 2026-09-16 created (aw backlog): Filed by rununify 03 (i3d6ml) execution 2026-09-17 as a defect-report finding.
-
+---
+id: 8hx3g3
+status: done
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/8hx3g3.jsonl; use `aw show 8hx3g3`; agents read .aw/AGENT_QUICKSTART.md -->
 MEASURED AT i3d6ml's EXECUTION HEAD e93ba3de by the closure method that plan's E-01 prescribes.
 
 WHAT THE PLAN SAID. Plan i3d6ml classified 6 symbols as group E, 'blocked on a module CONSTANT (directly or transitively)', and its OQ-03 resolution ruled group E IN SCOPE for the lift on the premise that the fix is mechanical: 'perform the precursor move and then the lift, in the same pass'. The named precursors were the byte-identical constants LANE_PROMPT_TIMEOUT, _SIGINT_GRACE_SECONDS, _SIGTERM_GRACE_SECONDS and TERMINAL_STATES.
@@ -24,3 +16,7 @@ WHAT THE ACTUAL WORK IS. Making these two symbols share requires the FLAG to sto
 NOTE ALSO that runner_shared's 'NO module-level mutable state' prohibition (its docstring) independently forbids the naive fix of moving the flag, and records that a registration seam was already considered and DECLINED by the maintainer because process-global state makes behavior depend on import order.
 
 SCOPE OF THIS ITEM. Just this pair plus `reclaim_lanes_on_interrupt`, which calls the prompt and is therefore transitively blocked on the same decision. It does NOT cover the other three group-E symbols (terminate_process, reconcile_disposition, locked_run), whose blockers really are a constant or an import.
+
+## Summary
+
+Group E of the rununify lift is blocked on a DESIGN act, not a constant move: _lane_reclaim_prompt reads the same _LANE_PROMPT_DISABLED global that the permanently-unmovable disable_lane_prompt writes

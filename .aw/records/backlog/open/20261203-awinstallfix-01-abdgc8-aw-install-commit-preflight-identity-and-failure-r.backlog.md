@@ -1,16 +1,13 @@
-- Id: abdgc8
-- Status: open
-- Set: awinstallfix
-- Work-Kind: bug
-- Priority: high
-- Summary: aw install: add git commit pre-flight checks, missing identity recovery, dirty-index isolation, and classified failure handling
-- Short-Description: aw install: add git commit pre-flight checks, missing identity recovery, dirty-index isolation, and classified failure handling
-- Blocks-Release: next
-
+---
+id: abdgc8
+status: open
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/abdgc8.jsonl; use `aw show abdgc8`; agents read .aw/AGENT_QUICKSTART.md -->
 > Write and proofread this backlog item per the technical writing standard, `.aw/system/workflows/technical-writing/technical-writing.md` (`.agents/workflows/technical-writing/technical-writing.md` in a legacy-layout install), including requirement 12 (diagrams).
 
-## Workflow history
-- 2026-12-03 created (aw backlog): aw install: add git commit pre-flight checks, missing identity recovery, dirty-index isolation, and classified failure handling
+## Summary
+
+aw install: add git commit pre-flight checks, missing identity recovery, dirty-index isolation, and classified failure handling
 
 ## Problem
 

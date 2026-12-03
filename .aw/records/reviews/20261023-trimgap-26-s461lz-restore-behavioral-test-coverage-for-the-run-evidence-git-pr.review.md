@@ -1,11 +1,9 @@
+---
+subject: s461lz
+subject_type: ipd
+---
+<!-- aw-managed: review metadata lives in .aw/records/meta/s461lz.jsonl; use aw show s461lz; agents read .aw/AGENT_QUICKSTART.md -->
 # Review findings: plan s461lz
-
-- Subject-Id: s461lz
-- Subject-Type: ipd
-- Reviewed-At: 2026-10-23
-- Reviewer: opencode/its_direct/pt3-claude-opus-5.5-1m-us
-- Verdict: APPROVE WITH REVISIONS APPLIED
-- Findings: PR-001 (HIGH, fixed), PR-002 (MEDIUM, fixed), PR-003 (MEDIUM, fixed), PR-004 (MEDIUM, fixed), PR-005 (MEDIUM, fixed)
 
 ## Round 1
 

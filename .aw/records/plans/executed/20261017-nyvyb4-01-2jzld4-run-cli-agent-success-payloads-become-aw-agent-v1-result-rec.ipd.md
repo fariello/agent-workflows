@@ -1,29 +1,17 @@
+---
+id: 2jzld4
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/2jzld4.jsonl; use `aw show 2jzld4`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: run_cli --agent success payloads become aw.agent/v1 result records and honor --fields
 
-- Date: 2026-10-17
-- Kind: child
-- Concern: Every `aw run` / `aw runs` ledger leaf (`runs status|show|next|resume|evidence|verify-ledger|decisions|questions`, `run start|record|cancel|finalize|verify`) prints its SUCCESS answer under `--agent` as a bare dict through `run_cli._emit_machine`, not an `aw.agent/v1` record, so `agent_schema.validate_agent_record` reports three violations against it and the shared `--fields` projection is ignored (measured 2026-10-17 in this lane: `runs status <id> --agent --fields cmd` printed the full snapshot dict, exit 1; `runs show <id> --agent` fails validation with `Invalid schema`, `Invalid kind`, `Field 'cmd' must be a non-empty string`).
-- Scope: Under `--agent` only, when a ledger leaf's answer exits 0 or 1, emit it as one validated `aw.agent/v1` `kind: "result"` record that keeps every existing top-level payload key (additive envelope: `schema`, `kind`, `cmd`, `exit`, `outcome`, `verified`, `complete`), is home-path-redacted and ANSI-free, and honors `--fields`. Leave `--json`, human output, every refusal payload (owned by `2t033b` for exit 2 and `p7bvku` for 1/3/4/5/6/7), and every success-shaped payload that exits 3 unchanged. Retire the now-false `sanctioned_raw` conformance exemptions, strengthen the live ledger sweep to validate the records, and update the docs, comments and CHANGELOG that describe the bare shape.
-- Scope-Paths: agent_workflows/run_cli.py, agent_workflows/command_surface.py, tests/test_run_cli_agent_success_records.py, tests/test_live_conformance_sweep.py, tests/conformance_matrix.py, docs/cli-output-contract.md, CHANGELOG.md
-- Item-Dependencies: executed:2t033b
-- Status: executed
-- Readiness: go-pending-approval
-- Work-Kind: followup
-- Priority: low
-- From-Backlog: nyvyb4
-- Set: nyvyb4
-- Order: 1
-- Highest E allocated: 08
-- Author: opencode
-- Id: 2jzld4
+## Concern
 
-## Workflow history
-- 2026-10-18 executed (aw agy run model=Gemini-3.8-Flash-High): aw agy run self-finalize: 2jzld4 verified (set nyvyb4, attempt 1).
-- 2026-10-17 approved (aw set): status set to approved
-- 2026-10-17 reviewed (aw set): /plan-review (opencode/uri/its_direct/pt3-claude-opus-5.5-1m-us): APPROVE WITH REVISIONS APPLIED; PR-001..PR-008 fixed. Readiness go-pending-approval. Review record .aw/records/reviews/20261017-nyvyb4-01-2jzld4-run-cli-agent-success-payloads-become-aw-agent-v1-result-rec.review.md
+Every `aw run` / `aw runs` ledger leaf (`runs status|show|next|resume|evidence|verify-ledger|decisions|questions`, `run start|record|cancel|finalize|verify`) prints its SUCCESS answer under `--agent` as a bare dict through `run_cli._emit_machine`, not an `aw.agent/v1` record, so `agent_schema.validate_agent_record` reports three violations against it and the shared `--fields` projection is ignored (measured 2026-10-17 in this lane: `runs status <id> --agent --fields cmd` printed the full snapshot dict, exit 1; `runs show <id> --agent` fails validation with `Invalid schema`, `Invalid kind`, `Field 'cmd' must be a non-empty string`).
 
-- 2026-10-17 to-review (aw set): authored from backlog nyvyb4; review-ready
-- 2026-10-17 draft (opencode): created.
+## Scope
+
+Under `--agent` only, when a ledger leaf's answer exits 0 or 1, emit it as one validated `aw.agent/v1` `kind: "result"` record that keeps every existing top-level payload key (additive envelope: `schema`, `kind`, `cmd`, `exit`, `outcome`, `verified`, `complete`), is home-path-redacted and ANSI-free, and honors `--fields`. Leave `--json`, human output, every refusal payload (owned by `2t033b` for exit 2 and `p7bvku` for 1/3/4/5/6/7), and every success-shaped payload that exits 3 unchanged. Retire the now-false `sanctioned_raw` conformance exemptions, strengthen the live ledger sweep to validate the records, and update the docs, comments and CHANGELOG that describe the bare shape.
 
 ## Goal
 

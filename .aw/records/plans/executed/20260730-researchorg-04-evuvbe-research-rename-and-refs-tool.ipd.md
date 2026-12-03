@@ -1,23 +1,17 @@
+---
+id: evuvbe
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/evuvbe.jsonl; use `aw show evuvbe`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: research rename/regroup + reference integrity tool (Set `research-org`, Order 4)
 
-- Date: 2026-07-30
-- Kind: child
-- Concern: enable after-the-fact regrouping (C4) and prevent citation rot (F5): rename/move research files, update references repo-wide, and flag any `\b<id6>\b` match whose surrounding filename no longer resolves (a dangling citation).
-- Scope: the regroup/rename/reference verbs, consuming Orders 01 and 02. No archival policy (05), no migration (06). Requires Orders 01, 02 executed; if their symbols are absent, STOP. Executes BEFORE Order 03 so Order 03's `index --check` can consume this child's dangling-cite detector (the reference/dangling logic resolves against the filesystem + the Order 01 id6 regex, not the generated INDEX, so no dependency on Order 03 exists).
-- Status: executed
-- Set: researchorg (research-org)
-- Order: 4
-- Highest E allocated: 07
-- Author: opencode (its_direct/pt3-claude-opus-4.8-1m-us)
-- Id: evuvbe
+## Concern
 
-## Workflow history
+enable after-the-fact regrouping (C4) and prevent citation rot (F5): rename/move research files, update references repo-wide, and flag any `\b<id6>\b` match whose surrounding filename no longer resolves (a dangling citation).
 
-- 2026-07-30 to-review (opencode its_direct/pt3-claude-opus-4.8-1m-us): child of Set `research-org`; delivers the C4/F5 capability the timestamp scheme lacked.
-- 2026-08-03 quarantined (opencode its_direct/pt3-claude-opus-4.8-1m-us): deferred by the maintainer's IPD-system-first sequencing; quarantined pending re-authoring to the new E-*/V-* shape.
-- 2026-08-03 re-authored (opencode its_direct/pt3-claude-opus-4.8-1m-us): lifted out of quarantine and converted to the new IPD shape (Kind + E-*/V-* bijection + Execution state / Result fields + allocation watermark + OQ-* grammar + Size assessment) per DECISIONS D122; content preserved. Conforms to `aw ipd lint --phase author`.
-- 2026-08-07 reviewed (opencode its_direct/pt3-claude-opus-4.8-1m-us): APPROVE WITH REVISIONS APPLIED; PR-001 (pytest->unittest), PR-006 (deps narrowed to 01,02 so this runs before 03; dangling detector is a reusable primitive Order 03 consumes), PR-C04-3 (reference rewriter rewrites only the full old-name token, per-file preview+atomic write), PR-C04-4 (atomic tracked moves, `git mv`), PR-C04-5/E-07 (single pinned scan-root constant), PR-C04-8 (bare-id6 not falsely flagged).
-- 2026-08-07 executed (opencode its_direct/pt3-claude-opus-4.8-1m-us): built `agent_workflows/research_refs.py` (`set-assign`/`mv`/reference-updater/`find_dangling_citations` + `SCAN_ROOTS`) + wired subparsers in `cli.py` + `tests/test_research_refs.py` (10 tests); product commit e8c9e7b; new tests pass and the full suite is green (Ran 606 tests OK, skipped=1); leak-clean; no em/en dashes. All E-01..E-07 performed and V-01..V-07 pass.
+## Scope
+
+the regroup/rename/reference verbs, consuming Orders 01 and 02. No archival policy (05), no migration (06). Requires Orders 01, 02 executed; if their symbols are absent, STOP. Executes BEFORE Order 03 so Order 03's `index --check` can consume this child's dangling-cite detector (the reference/dangling logic resolves against the filesystem + the Order 01 id6 regex, not the generated INDEX, so no dependency on Order 03 exists).
 
 ## Goal
 

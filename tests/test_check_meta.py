@@ -35,6 +35,12 @@ def _init_repo(tmp_path: Path, name: str = "repo") -> Path:
     _git(repo, "init", "-q")
     (repo / ".gitignore").write_text(".aw/state/\n", encoding="utf-8")
     (repo / ".aw" / "records" / "plans" / "pending").mkdir(parents=True, exist_ok=True)
+    cfg_dir = repo / ".aw" / "config"
+    cfg_dir.mkdir(parents=True, exist_ok=True)
+    (cfg_dir / "project.json").write_text(
+        json.dumps({"schema_version": 2, "metadata_schema": 2}),
+        encoding="utf-8",
+    )
     return repo
 
 
@@ -74,27 +80,30 @@ def _write_clean_plan(
         filename_override
         or f"{date_compact}-{set_id}-{order:02d}-{id6}-clean-plan.ipd.md"
     )
-    p = repo / ".aw" / "records" / "plans" / disposition / fname
-    p.parent.mkdir(parents=True, exist_ok=True)
-    raw_fields: dict[str, Any] = {}
+    rel_dest = f".aw/records/plans/{disposition}/{fname}"
+    fields: dict[str, Any] = {
+        "title": f"Clean plan {id6}",
+        "status": status,
+        "set": set_id,
+        "order": order,
+        "created_day": date_iso,
+        "plan_role": "child",
+        "priority": "medium",
+        "work_kind": "chore",
+        "scope_paths": "agent_workflows/demo.py",
+        "item_dependencies": "none",
+    }
     if ace is not None:
-        raw_fields["Ace"] = ace
+        fields["ace"] = ace
     if model is not None:
-        raw_fields["Model"] = model
-    text = RecordBuilder().plan(
+        fields["model"] = model
+    return RecordBuilder(repo).materialize(
+        "ipd",
         id6=id6,
-        title=f"Clean plan {id6}",
-        when=date_iso,
-        status=status,
-        set_name=set_id,
-        order=order,
-        raw_fields=raw_fields or None,
-        body="## Goal\n\nBody text.\n",
-        text_only=True,
+        fields=fields,
+        body=f"# IPD: Clean plan {id6}\n\n## Goal\n\nBody text.\n",
+        destination=rel_dest,
     )
-    assert isinstance(text, str)
-    p.write_text(text, encoding="utf-8")
-    return p
 
 
 def _write_log(repo: Path, id6: str, events: List[Dict[str, Any]]) -> Path:
@@ -113,7 +122,7 @@ def _finding_rules(records: List[Dict[str, Any]]) -> List[str]:
 
 
 # --------------------------------------------------------------------------------------------------
-# Clean fixture and not-applicable rows
+# Clean fixture
 # --------------------------------------------------------------------------------------------------
 
 
@@ -121,82 +130,46 @@ def test_clean_fixture_exits_zero_and_names_not_applicable_rows(tmp_path: Path) 
     repo = _init_repo(tmp_path, "clean")
     _write_clean_plan(repo, "cl0001", order=1)
 
-    spec_p = (
-        repo
-        / ".aw"
-        / "records"
-        / "specs"
-        / "approved"
-        / "20261109-cmset-01-cl0002-clean-spec.spec.md"
-    )
-    spec_p.parent.mkdir(parents=True, exist_ok=True)
-    spec_p.write_text(
-        RecordBuilder().spec(
-            title="Clean",
-            when="2026-11-09",
-            id6="cl0002",
-            status="approved",
-            set="cmset",
-            order=1,
-            body="## Scope\n\nText.",
-            text_only=True,
-        ),
-        encoding="utf-8",
+    RecordBuilder(repo).spec(
+        title="Clean",
+        when="2026-11-09",
+        id6="cl0002",
+        status="approved",
+        disposition="approved",
+        set="cmset",
+        order=1,
+        slug="clean-spec",
+        body="## Scope\n\nText.",
     )
 
-    walk_p = (
-        repo
-        / ".aw"
-        / "records"
-        / "walkthroughs"
-        / "20261109-cmset-01-cl0003-clean-walk.walkthrough.md"
-    )
-    walk_p.parent.mkdir(parents=True, exist_ok=True)
-    walk_p.write_text(
-        RecordBuilder().walkthrough(
-            id6="cl0003",
-            when="2026-11-09",
-            set_name="cmset",
-            order=1,
-            body="# Walkthrough: Clean\n\nText.\n",
-            text_only=True,
-        ),
-        encoding="utf-8",
+    RecordBuilder(repo).walkthrough(
+        id6="cl0003",
+        when="2026-11-09",
+        set_name="cmset",
+        order=1,
+        slug="clean-walk",
+        body="# Walkthrough: Clean\n\nText.\n",
     )
 
-    res_p = (
-        repo
-        / ".aw"
-        / "records"
-        / "research"
-        / "20261109-cmset-01-cl0004-clean-note.opus.findings.md"
-    )
-    res_p.parent.mkdir(parents=True, exist_ok=True)
-    res_p.write_text(
-        RecordBuilder().research(
-            id6="cl0004",
-            set="cmset",
-            order=1,
-            model="opus",
-            research_kind="findings",
-            status="active",
-            body="\n# Clean Research\n\nBody.\n",
-            text_only=True,
-        ),
-        encoding="utf-8",
+    RecordBuilder(repo).research(
+        id6="cl0004",
+        when="2026-11-09",
+        set="cmset",
+        order=1,
+        model="opus",
+        research_kind="findings",
+        status="active",
+        slug="clean-note",
+        body="\n# Clean Research\n\nBody.\n",
     )
 
-    rev_p = (
-        repo
-        / ".aw"
-        / "records"
-        / "reviews"
-        / "20261109-cmset-01-cl0001-clean-plan.review.md"
-    )
-    rev_p.parent.mkdir(parents=True, exist_ok=True)
-    rev_p.write_text(
-        RecordBuilder().review(subject="cl0001", verdict="APPROVE", text_only=True),
-        encoding="utf-8",
+    RecordBuilder(repo).review(
+        subject="cl0001",
+        when="2026-11-09",
+        set="cmset",
+        order=1,
+        slug="clean-plan",
+        verdict="APPROVE",
     )
 
     rc, out, _ = _run_check_meta(repo, "--agent")
@@ -210,15 +183,11 @@ def test_clean_fixture_exits_zero_and_names_not_applicable_rows(tmp_path: Path) 
     assert summary["exit"] == 0
     assert summary["total"] == 0
     assert summary["counts_by_rule"] == {}
-    na_map = {row["row"]: row["status"] for row in summary["not_applicable"]}
-    assert na_map == {
-        "logged-path": "not-applicable (legacy format)",
-        "orphan-record": "not-applicable (legacy format)",
-    }
+    assert summary["not_applicable"] == []
 
 
 # --------------------------------------------------------------------------------------------------
-# One named test per drift kind (all 11 phase-B drift kinds)
+# One named test per drift kind
 # --------------------------------------------------------------------------------------------------
 
 
@@ -229,12 +198,8 @@ def test_drift_status_mirror(tmp_path: Path) -> None:
     p = repo / ".aw" / "records" / rel
     p.parent.mkdir(parents=True, exist_ok=True)
     p.write_text(
-        RecordBuilder().research(
-            id6="sm0001",
-            body="# Plan\n\nBody.\n",
-            raw_fields={"status": "draft"},
-            text_only=True,
-        ),
+        artifact_meta.render_in_file_mirror("sm0001", "ipd", "draft")
+        + "\n# Plan\n\nBody.\n",
         encoding="utf-8",
     )
     _write_log(
@@ -275,12 +240,8 @@ def test_drift_id_mirror(tmp_path: Path) -> None:
     p = repo / ".aw" / "records" / rel
     p.parent.mkdir(parents=True, exist_ok=True)
     p.write_text(
-        RecordBuilder().research(
-            id6="zzzzzz",
-            body="# Plan\n\nBody.\n",
-            raw_fields={"status": "approved"},
-            text_only=True,
-        ),
+        artifact_meta.render_in_file_mirror("zzzzzz", "ipd", "approved")
+        + "\n# Plan\n\nBody.\n",
         encoding="utf-8",
     )
     _write_log(
@@ -310,7 +271,10 @@ def test_drift_id_mirror(tmp_path: Path) -> None:
     rc, out, _ = _run_check_meta(repo, "--agent")
     recs = _parse_jsonl(out)
     assert rc == 1
-    assert _finding_rules(recs) == ["meta.id-mirror-drift"]
+    assert sorted(_finding_rules(recs)) == [
+        "meta.id-mirror-drift",
+        "meta.invalid-record",
+    ]
 
 
 def test_drift_filename_set(tmp_path: Path) -> None:
@@ -361,13 +325,38 @@ def test_drift_filename_id6(tmp_path: Path) -> None:
 
 
 def test_drift_filename_date(tmp_path: Path) -> None:
-    """Filename date disagrees with declared Date -> meta.filename-date-drift."""
+    """Filename date disagrees with logged filename_date -> meta.filename-date-drift."""
     repo = _init_repo(tmp_path, "fn_date")
-    _write_clean_plan(
+    rel = "plans/pending/20261109-cmset-01-fd0001-clean-plan.ipd.md"
+    p = repo / ".aw" / "records" / rel
+    p.parent.mkdir(parents=True, exist_ok=True)
+    p.write_text(
+        artifact_meta.render_in_file_mirror("fd0001", "ipd", "approved")
+        + "\n# IPD: Clean plan fd0001\n\n## Goal\n\nBody text.\n",
+        encoding="utf-8",
+    )
+    _write_log(
         repo,
         "fd0001",
-        date_compact="20261109",
-        date_iso="2026-11-08",
+        [
+            {
+                "v": 1,
+                "seq": 1,
+                "append": 1,
+                "at": "2026-11-09T12:00:00Z",
+                "actor": {"tool": "test"},
+                "op": "create",
+                "path": rel,
+                "fields": {
+                    "id": "fd0001",
+                    "type": "ipd",
+                    "status": "approved",
+                    "set": "cmset",
+                    "order": 1,
+                    "filename_date": "2026-11-08",
+                },
+            }
+        ],
     )
 
     rc, out, _ = _run_check_meta(repo, "--agent")
@@ -394,28 +383,22 @@ def test_drift_d177_facet(tmp_path: Path) -> None:
 
 
 def test_drift_research_facet(tmp_path: Path) -> None:
-    """Research filename facets (order, model, kind) disagree with front matter -> meta.research-facet-drift."""
+    """Research filename facets (order, model, kind) disagree with log fields -> meta.research-facet-drift."""
     repo = _init_repo(tmp_path, "research_facet")
-    res_p = (
-        repo
-        / ".aw"
-        / "records"
-        / "research"
-        / "20261109-cmset-01-rf0001-study.opus.findings.md"
-    )
-    res_p.parent.mkdir(parents=True, exist_ok=True)
-    res_p.write_text(
-        RecordBuilder().research(
-            id6="rf0001",
-            set="cmset",
-            order=1,
-            model="opus",
-            research_kind="survey",
-            status="active",
-            body="\n# Study\n\nBody.\n",
-            text_only=True,
-        ),
-        encoding="utf-8",
+    RecordBuilder(repo).materialize(
+        "research",
+        id6="rf0001",
+        destination=".aw/records/research/20261109-cmset-01-rf0001-study.opus.findings.md",
+        fields={
+            "set": "cmset",
+            "order": 1,
+            "model": "opus",
+            "research_kind": "survey",
+            "status": "active",
+            "created_day": "2026-11-09",
+            "topic": "Study",
+        },
+        body="# Study\n\nBody.\n",
     )
 
     rc, out, _ = _run_check_meta(repo, "--agent")
@@ -441,18 +424,19 @@ def test_drift_disposition(tmp_path: Path) -> None:
 
 
 def test_drift_review_rounds(tmp_path: Path) -> None:
-    """Review file rounds with missing/duplicate round numbers -> meta.review-rounds-drift."""
+    """Review file rounds disagree with op=review events in subject log -> meta.review-rounds-drift."""
     repo = _init_repo(tmp_path, "review_rounds")
     _write_clean_plan(repo, "rr0001")
-    rev_p = (
-        repo
-        / ".aw"
-        / "records"
-        / "reviews"
-        / "20261109-cmset-01-rr0001-clean-plan.review.md"
+    rev_p = RecordBuilder(repo).review(
+        subject="rr0001",
+        when="2026-11-09",
+        set="cmset",
+        order=1,
+        slug="clean-plan",
+        verdict="APPROVE",
+        rounds=[{"number": 1}, {"number": 2}, {"number": 3}],
     )
-    rev_p.parent.mkdir(parents=True, exist_ok=True)
-    # Skips Round 2: file has [1, 3] while cached review rows expect [1, 2, 3].
+    # Skips Round 2 in the review file: file has [1, 3] while op="review" events have [1, 2, 3].
     rev_p.write_text(
         RecordBuilder().review(
             subject="rr0001",
@@ -499,8 +483,10 @@ def test_drift_orphan_log(tmp_path: Path) -> None:
     rc, out, _ = _run_check_meta(repo, "--agent")
     recs = _parse_jsonl(out)
     assert rc == 1
-    assert _finding_rules(recs) == ["meta.orphan-log"]
-    item = next(r for r in recs if r["kind"] == "item")
+    assert sorted(_finding_rules(recs)) == ["meta.orphan-log", "meta.path-drift"]
+    item = next(
+        r for r in recs if r["kind"] == "item" and r["rule"] == "meta.orphan-log"
+    )
     assert item["location"].endswith("meta/orp999.jsonl")
 
 
@@ -579,12 +565,8 @@ def test_duplicate_seq_log_never_passes_check_meta(tmp_path: Path) -> None:
     p = repo / ".aw" / "records" / rel
     p.parent.mkdir(parents=True, exist_ok=True)
     p.write_text(
-        RecordBuilder().research(
-            id6="dv0002",
-            body="# Plan\n\nBody.\n",
-            raw_fields={"status": "draft"},
-            text_only=True,
-        ),
+        artifact_meta.render_in_file_mirror("dv0002", "ipd", "draft")
+        + "\n# Plan\n\nBody.\n",
         encoding="utf-8",
     )
     _write_log(
@@ -646,3 +628,64 @@ def test_check_meta_outside_project_exits_two(tmp_path: Path) -> None:
     assert validate_agent_record(rec) == []
     assert rec["outcome"] == "cannot-run"
     assert rec["exit"] == 2
+
+
+def test_nonartifact_templates_and_prompt_library_excluded(tmp_path: Path) -> None:
+    """Files under prompt-library/ and *-template.md files are not indexed as records."""
+    repo = _init_repo(tmp_path, "templates_excl")
+    _write_clean_plan(repo, "tp0001")
+
+    pl_dir = repo / ".aw" / "records" / "prompt-library"
+    (pl_dir / "nested").mkdir(parents=True, exist_ok=True)
+    (pl_dir / "reusable-prompt.md").write_text(
+        "# Reusable prompt\n\nBody.\n", encoding="utf-8"
+    )
+    (pl_dir / "nested" / "sub-template.md").write_text(
+        "# Nested\n\nBody.\n", encoding="utf-8"
+    )
+
+    res_dir = repo / ".aw" / "records" / "research"
+    res_dir.mkdir(parents=True, exist_ok=True)
+    (res_dir / "conformance-results-template.md").write_text(
+        "---\ntitle: Conformance template\n---\n\n# Template\n",
+        encoding="utf-8",
+    )
+
+    rc, out, _ = _run_check_meta(repo, "--agent")
+    recs = _parse_jsonl(out)
+    assert rc == 0, out
+    assert _finding_rules(recs) == []
+    assert not any(
+        r.get("kind") == "item" and r.get("rule") == "meta.invalid-record" for r in recs
+    )
+
+
+def test_review_round_escalation_heading_not_counted_as_duplicate(
+    tmp_path: Path,
+) -> None:
+    """A heading such as '## Round 1 escalation' is not counted as a duplicate Round 1."""
+    repo = _init_repo(tmp_path, "round_escalation")
+    _write_clean_plan(repo, "re0001")
+    rev_p = RecordBuilder(repo).review(
+        subject="re0001",
+        when="2026-11-09",
+        set="cmset",
+        order=1,
+        slug="clean-plan",
+        verdict="APPROVE",
+        rounds=[{"number": 1}],
+    )
+    rev_p.write_text(
+        rev_p.read_text(encoding="utf-8")
+        + "\n## Round 1 escalation\n\nEscalation notes.\n",
+        encoding="utf-8",
+    )
+
+    rc, out, _ = _run_check_meta(repo, "--agent")
+    recs = _parse_jsonl(out)
+    assert rc == 0, out
+    assert _finding_rules(recs) == []
+    assert not any(
+        r.get("kind") == "item" and r.get("rule") == "meta.review-rounds-drift"
+        for r in recs
+    )

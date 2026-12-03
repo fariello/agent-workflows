@@ -4,7 +4,7 @@ Treat this file as the controlling instruction for BEGINNING execution of an app
 performing its TERMINAL lifecycle transition. It is the single authoritative gate for both moments.
 It exists because the repository has no other general execution/transition workflow: `verify-execution`
 is POST-execution only (it cross-checks an already-executed plan and never gates pre-execution or
-pre-transition). This workflow closes that gap (spec `.aw/records/specs/20260802-1904-01-ipd-structure-and-linting.spec.md`, Sections 11 and 12.1).
+pre-transition). This workflow closes that gap (spec `.aw/records/specs/20260802-wq0s7h-01-wq0s7h-ipd-structure-and-linting.spec.md`, Sections 11 and 12.1).
 
 The deterministic structural linter `aw ipd lint` is the gate at every checkpoint. It proves
 STRUCTURE and STATE only; it never establishes semantic correctness, coverage, evidence
@@ -14,9 +14,10 @@ pasted evidence real) remains the executor's and reviewer's responsibility.
 ## Preconditions (before execution may start)
 
 1. The controlling SPEC (if the plan implements one) is formally approved by the human maintainer.
-2. The PLAN is `Status: approved` (a human sign-off recorded in its `Approval:` metadata) or, for a
-   low-complexity mechanical corrective, `auto-approved` per the repository's rules. Neither this
-   workflow nor any agent may self-approve a plan it authored.
+2. The PLAN has status `approved` (inspected with `aw show <id6>`; human sign-off recorded via
+   `aw ipd set approved <id6> --by-human`) or, for a low-complexity mechanical corrective,
+   `auto-approved` per the repository's rules. Neither this workflow nor any agent may self-approve
+   a plan it authored.
 3. If either is missing, STOP and report; do not begin execution.
 
 > Scope of `STOP and report` (additive clarification; execset Order 02): when a single IPD is run on
@@ -80,7 +81,7 @@ checklist items; it happens only at Checkpoint 2 below.
 
 When an agent writes or revises plan text during execution (for example a re-scope or a new open
 question), it follows `../technical-writing/technical-writing.md`; it never rewrites recorded evidence,
-results, or `## Workflow history` entries to improve their wording.
+results, or recorded metadata log history (`aw show <id6> --history`) to improve their wording.
 
 ## Checkpoint 2: pre-transition gate
 
@@ -101,11 +102,12 @@ paths this execution changed SINCE the receipt's frozen base HEAD against the re
 it REFUSES (plan left unmoved) on any unexplained path outside `Scope-Paths` (the exact p7dqwz
 signature: an extra `tests/test_empty_state_ux.py`), and computes+surfaces the in-scope
 intervening-commit set as evidence (authorship-aware collision enforcement is the rollback order's
-adversarial surface). On a clean in-scope precheck it appends the attributed `<agent/model>` history
-entry (never a generic actor), sets terminal status, moves the plan, refreshes the owned plans index
-FAIL-LOUD (a failed refresh aborts the transaction, never a silent stale index), creates the
-path-scoped lifecycle commit (only the plan file + the owned index), runs `post-transition` lint, and
-reports the commit hash plus the captured pre-execution/pre-transition/post-transition gate evidence.
+adversarial surface). On a clean in-scope precheck it appends the attributed `<agent/model>` transition
+and finalize scope events to `.aw/records/meta/<id6>.jsonl` (never a generic actor), updates the
+two-key front-matter `status` mirror to `executed`, moves the plan, updates the local metadata cache
+(no generated INDEX files), creates the path-scoped lifecycle commit (the plan file and its metadata
+log), runs `post-transition` lint, and reports the commit hash plus the captured
+pre-execution/pre-transition/post-transition gate evidence.
 Preview by default; `--apply` performs the transition. Exit 0 = finalized, 1 = refusal (gate/scope),
 2 = cannot run. This is the ONLY supported terminal path; the manual ordered steps below are the
 contract it implements.
@@ -116,42 +118,43 @@ the `done` alias) no longer perform an ungated move - they TRANSPARENTLY DELEGAT
 `executed` is unreachable without the receipt, scope reconciliation, three gates, attributed history,
 and lifecycle commit. They require an attributed `--actor <agent/model>`; a missing actor fails closed
 naming the exact command (never a fabricated generic actor, never a bare dead-end). Plan RETIREMENT
-(`superseded`/`not-executed`) keeps its separate `RETIRED ...` header + `git mv` flow (finalize does
-not perform retirement), and every non-plan artifact terminal transition (prompt/spec/backlog/release)
-plus every nonterminal plan transition is unchanged. The post-transition attribution lint additionally
-rejects a generic (`aw set`)/empty actor or empty summary on the newest terminal history entry,
-forward-only (the existing executed tree is grandfathered via Order oorry1's `Scope-Paths` cutoff).
+(`superseded`/`not-executed`) uses `aw ipd set superseded <id6> --message "<reason>"` or
+`aw ipd set not-executed <id6> --message "<reason>"` (finalize does not perform retirement), and every
+non-plan artifact terminal transition (prompt/spec/backlog/release) plus every nonterminal plan
+transition is unchanged. The post-transition attribution lint additionally rejects a generic
+(`aw set`)/empty actor or empty summary on the newest terminal transition event, forward-only (the
+existing executed tree is grandfathered via Order oorry1's `Scope-Paths` cutoff).
 
 Local commit gate (Order dulzpy, defense-in-depth for the raw-commit path): Order wezhxg's delegation
-covers the CLI, but an agent that never touches the CLI can still hand-edit a plan's `- Status:` to
-`executed` (or `git mv` it into `executed/`) and `git commit` it raw, running no finalize. A LOCAL
-`repo: local` pre-commit hook (`python3 -m agent_workflows ipd-executed-gate`, installed into
-`.pre-commit-config.yaml` by `aw install`/`setup-repo`) inspects the staged diff and, for each PLAN
-gaining `- Status: executed`/`done` or moved into `executed/`, requires matching finalize evidence in
-`.aw/state/` (the finalize transaction journal proving `aw ipd finalize` performed THIS transition);
-absent evidence REFUSES the commit naming `aw ipd finalize <plan>`. Honest limits: git hooks are LOCAL,
-not cloned by default, and skippable with `--no-verify`, so this is PREVENTION, not an absolute gate;
-the deterministic backstop is the `proclint` detector via `aw check`/`aw doctor`. There is deliberately
-NO remote/CI enforcement. It does NOT fire on prompts (which share the `executed` token), non-plan
-artifacts, nonterminal plan changes, or ordinary commits.
+covers the CLI, but an agent that never touches the CLI can still hand-edit a plan's `status` mirror or
+metadata log to `executed` (or `git mv` it into `executed/`) and `git commit` it raw, running no
+finalize. A LOCAL `repo: local` pre-commit hook (`python3 -m agent_workflows ipd-executed-gate`,
+installed into `.pre-commit-config.yaml` by `aw install`/`setup-repo`) inspects the staged diff and
+metadata log and, for each PLAN transitioning to `executed`/`done` or moved into `executed/`, requires
+matching finalize evidence in `.aw/state/` (the finalize transaction journal proving `aw ipd finalize`
+performed THIS transition) or a valid orchestrator rollup-retirement append; absent evidence REFUSES
+the commit naming `aw ipd finalize <plan>`. Honest limits: git hooks are LOCAL, not cloned by default,
+and skippable with `--no-verify`, so this is PREVENTION, not an absolute gate; the deterministic
+backstop is `aw check meta` and the `proclint` detector via `aw check`/`aw doctor`. There is
+deliberately NO remote/CI enforcement. It does NOT fire on prompts (which share the `executed` token),
+non-plan artifacts, nonterminal plan changes, or ordinary commits.
 
 Untooled INTERMEDIATE status detector (proclint Order 79li67, the sibling of Order dulzpy): the dulzpy
-gate covers the TERMINAL `->executed` commit, but nothing catches a hand-edited INTERMEDIATE transition
-(`draft`->`to-review`->`reviewed`->`approved`, and `approved` is a trust boundary). Lifecycle status is
-meant to change via `aw set`/`aw ipd set`, which append an attributed `- <date> <status> (<actor>): <msg>`
-line to `## Workflow history` on every transition; a hand-edited `- Status:` produces no such line. A
-COMMIT-SCOPED detector (`check.status-untooled`) compares the STAGED plan content against HEAD and flags
-each plan whose `- Status:` changed in this commit with NO matching tool-authored history line for the new
-status, surfaced BOTH through `aw check`/`aw doctor` (over changed files - a fast no-op when nothing is
-staged) AND, primarily, a LOCAL `repo: local` pre-commit hook (`python3 -m agent_workflows
+gate covers the TERMINAL `->executed` commit, while intermediate transitions
+(`draft`->`to-review`->`reviewed`->`approved`, where `approved` is a trust boundary) are guarded by the
+commit-scoped detector (`check.status-untooled`) and `aw check meta`. Lifecycle status changes ONLY via
+`aw set`/`aw ipd set`, which append an attributed `transition` event to `.aw/records/meta/<id6>.jsonl`
+and update the `status` front-matter mirror; a hand-edited front-matter `status` produces mirror drift
+and no matching tool-authored transition event. The commit-scoped detector compares the STAGED content
+against HEAD and flags each plan whose status changed in this commit without a matching tool-authored
+transition event, surfaced BOTH through `aw check`/`aw doctor` (over changed files - a fast no-op when
+nothing is staged) AND, primarily, a LOCAL `repo: local` pre-commit hook (`python3 -m agent_workflows
 ipd-status-untooled-gate`, installed into `.pre-commit-config.yaml` by `aw install`/`setup-repo`) that
 refuses the commit naming `aw set <status> <id6>`. It is commit-scoped: only files changed in the commit
 are examined (so historical records are NEVER scanned - no grandfathering), `executed/` records are
-excluded (terminal; a move OUT of `executed/` is a staged change and IS checked), and history-less types
-(prompts/releases carry no `## Workflow history`) are excluded. Honest limits: this is predicate A
-(textual) - it catches the CARELESS omission (a status flip with no note) but is EVADABLE by a hand-edit
-that also writes a plausible line, and `--no-verify` bypasses the hook; it is a safety net, not a proof
-(the preventive layer is the `aw set` delegation + the `ipdgates` gates). There is deliberately NO CI.
+excluded (terminal; a move OUT of `executed/` is a staged change and IS checked), and status-less
+types are excluded. Honest limits: `--no-verify` bypasses the hook; it is a safety net alongside
+`aw check meta`, the `aw set` delegation, and the `ipdgates` gates. There is deliberately NO CI.
 
 Recovery paths (no bypass MUST NOT mean no way forward): each stuck case has an honest, non-fabricating
 recovery. (1) MISSING begin receipt: finalize refuses and points to running `aw ipd begin` (it does NOT
@@ -165,8 +168,8 @@ sufficiency - those remain the V-item evidence, a fresh-context verifier, and hu
 
 Two-way scope reconciliation (DECISIONS.md D141): rather than a bare refusal on any unforeseen edit,
 finalize reconciles the scope delta in BOTH directions at this one unskippable step and RECORDS the
-answers verbatim into the terminal history (it SURFACES + ATTRIBUTES deviations; it does not judge
-their legitimacy). For each path this execution changed that is OUTSIDE the frozen `Scope-Paths`, a
+answers verbatim in the plan's metadata log events (`aw show <id6> --history`; it SURFACES + ATTRIBUTES
+deviations; it does not judge their legitimacy). For each path this execution changed that is OUTSIDE the frozen `Scope-Paths`, a
 short RECORDED REASON is required (reason given -> record + proceed; empty/missing -> do not finalize).
 For each path DECLARED in `Scope-Paths` but NOT modified (the only check that catches MISSING work), a
 one-word ACKNOWLEDGMENT is required (e.g. `not-needed`; acknowledge-and-proceed). On a TTY these are
@@ -182,9 +185,9 @@ durable journal + exclusive writer lock under the gitignored `.aw/state/runtime/
 `layout_migration.MigrationManager` pattern), with a two-phase boundary at the lifecycle commit. The
 journal moves through phases `prepared` -> `mutating` -> `ready-to-commit` -> (`committed-incomplete` |
 `complete`), with `unknown-outcome` as a fail-closed terminal-ambiguous state. BEFORE the commit, any
-failed or interrupted step (status set, move, index refresh, staging) rolls back idempotently to the
-pre-finalize plan bytes/path and the exact prior Git-index entries for lifecycle-owned paths, WITHOUT
-touching disjoint dirty or staged work, then regenerates the plans index from the current corpus. A
+failed or interrupted step (log append, mirror update, move, staging) rolls back idempotently to the
+pre-finalize plan and metadata log bytes/path and the exact prior Git-index entries for lifecycle-owned
+paths, WITHOUT touching disjoint dirty or staged work. A
 second finalizer for the same shared manifest fails with an actionable lock-owner/retry diagnostic; a
 stale lock (dead PID) is reclaimed after consulting the journal. The commit boundary is classified by
 OBSERVED repository state (the lifecycle commit's marker), never by whether the commit subprocess was
@@ -201,11 +204,10 @@ pre-commit journal is rolled back idempotently before a fresh attempt.
 
 These ordered steps are what `aw ipd finalize` performs internally (see :105-107); they are documented here for understanding and recovery reasoning, not to be performed by hand:
 
-1. Append the required `## Workflow history` entry (`<date> executed (<agent/model>): ...`).
-2. Set the terminal `Status:` (`executed`, or `superseded`/`not-executed` with a `RETIRED ...`
-   header).
+1. Append the attributed `transition` (`-> executed`) and finalize scope events to `.aw/records/meta/<id6>.jsonl` (inspected with `aw show <id6> --history`).
+2. Update the two-key front-matter `status` mirror to `executed` (retirements to `superseded` or `not-executed` use `aw ipd set`, not finalize).
 3. `git mv` the file from `.aw/records/plans/pending/` to the matching terminal directory.
-4. Create the path-scoped lifecycle commit (only the plan file and, if not already committed, its
+4. Create the path-scoped lifecycle commit (the plan file, its metadata log `.aw/records/meta/<id6>.jsonl`, and, if not already committed, its
    product changes; never `git add -A`; never push).
 5. Run the post-transition check on the MOVED file:
 

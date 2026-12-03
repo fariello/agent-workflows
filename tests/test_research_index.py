@@ -13,14 +13,23 @@ import unittest
 from pathlib import Path
 
 from agent_workflows import artifact_core as _core
+from agent_workflows import artifact_meta as _meta
 from agent_workflows import research_contract as R
-from agent_workflows import research_cmd as C
 from agent_workflows import research_index as I
 
 import pytest
 from tests.record_builder import RecordBuilder
 
 pytestmark = pytest.mark.core
+
+
+_RECORDS_RESEARCH = Path(".aw") / "records" / "research"
+
+
+def _stamp_schema_v2(root: Path) -> None:
+    cfg = root / ".aw" / "config" / "project.json"
+    cfg.parent.mkdir(parents=True, exist_ok=True)
+    cfg.write_text('{"metadata_schema": 2}\n', encoding="utf-8")
 
 
 def _write(
@@ -36,8 +45,11 @@ def _write(
     model=None,
     body: str | None = None,
     outcome: str = "none-yet",
+    consumed_by: list[str] | None = None,
+    tier: str = "root",
+    shard_month: str = "202607",
 ):
-    rroot = root / R.RESEARCH_ROOT
+    rroot = root / _RECORDS_RESEARCH
     rroot.mkdir(parents=True, exist_ok=True)
     name = R.format_name(
         R.ResearchName(
@@ -50,28 +62,45 @@ def _write(
             kind=kind,
         )
     )
-    content = C.build_frontmatter(
+    if tier == "root":
+        rel_dest = f"research/{name}"
+    else:
+        rel_dest = f"research/{tier}/{shard_month}/{name}"
+
+    fields: dict[str, object] = {
+        "created": created,
+        "set": set_id,
+        "order": int(order),
+        "topic": ["t1"],
+        "model": model or None,
+        "research_kind": kind,
+        "outcome": outcome,
+        "summary": f"summary {id6}",
+        "consumed_by": list(consumed_by) if consumed_by is not None else [],
+    }
+    raw_fields: dict[str, object] | None = None
+    if status in R.STATUSES:
+        fields["status"] = status
+    elif status is not None:
+        fields["status"] = "todo"
+        raw_fields = {"status": status}
+
+    body_text = f"\n{body}\n" if body else "\n"
+    return RecordBuilder(root).materialize(
+        "research",
         id6=id6,
-        created=created,
-        set_id=set_id,
-        order=f"{order:02d}",
-        topic=["t1"],
-        model=model,
-        kind=kind,
-        status=status,
-        outcome=outcome,
-        summary=f"summary {id6}",
+        destination=rel_dest,
+        fields=fields,
+        body=body_text,
+        raw_fields=raw_fields,
+        overwrite=True,
     )
-    if body:
-        content += f"\n{body}\n"
-    (rroot / name).write_text(content, encoding="utf-8")
-    return rroot / name
 
 
 class IndexBuildTests(unittest.TestCase):
     def setUp(self):
         self.root = Path(tempfile.mkdtemp())
-        self.rroot = self.root / R.RESEARCH_ROOT
+        self.rroot = self.root / _RECORDS_RESEARCH
         _write(
             self.root,
             set_id="alpha",
@@ -114,7 +143,7 @@ class IndexBuildTests(unittest.TestCase):
 class FindTests(unittest.TestCase):
     def setUp(self):
         self.root = Path(tempfile.mkdtemp())
-        self.rroot = self.root / R.RESEARCH_ROOT
+        self.rroot = self.root / _RECORDS_RESEARCH
         _write(
             self.root,
             set_id="alpha",
@@ -174,7 +203,7 @@ class FindTests(unittest.TestCase):
 class CheckDriftTests(unittest.TestCase):
     def setUp(self):
         self.root = Path(tempfile.mkdtemp())
-        self.rroot = self.root / R.RESEARCH_ROOT
+        self.rroot = self.root / _RECORDS_RESEARCH
         _write(
             self.root,
             set_id="alpha",
@@ -208,19 +237,17 @@ class CheckDriftTests(unittest.TestCase):
         self.assertEqual(_core.drift_exit_code(drift), 0)
 
     def test_invalid_frontmatter_detected(self):
-        # A file with frontmatter missing 'id'.
+        # A file whose log/mirror is missing 'id'.
+        cfg = self.root / ".aw" / "config" / "project.json"
+        cfg.parent.mkdir(parents=True, exist_ok=True)
+        cfg.write_text('{"metadata_schema": 2}\n', encoding="utf-8")
         bad = self.rroot / "20260701-alpha-01-zzzzzz-bad.notes.md"
         bad.write_text(
-            RecordBuilder().research(
-                when="2026-07-01",
-                research_kind="notes",
-                raw_fields={"id": None, "status": "intake"},
-                text_only=True,
-            ),
+            "---\nstatus: todo\n---\n# Bad\n",
             encoding="utf-8",
         )
         drift = I.check_drift(self.root, self.rroot)
-        self.assertTrue(any(d.rule == "frontmatter-invalid" for d in drift))
+        self.assertTrue(any(d.rule == "frontmatter-invalid" for d in drift), drift)
 
     def test_dangling_citation_detected(self):
         (self.root / "DECISIONS.md").write_text(
@@ -235,7 +262,7 @@ class UnrunDerivationTests(unittest.TestCase):
 
     def setUp(self):
         self.root = Path(tempfile.mkdtemp())
-        self.rroot = self.root / R.RESEARCH_ROOT
+        self.rroot = self.root / _RECORDS_RESEARCH
         # UNRUN: a bare NN=00 research-prompt with no NN>=01 sibling.
         _write(
             self.root,
@@ -299,7 +326,7 @@ class StaleStateDriftTests(unittest.TestCase):
 
     def setUp(self):
         self.root = Path(tempfile.mkdtemp())
-        self.rroot = self.root / R.RESEARCH_ROOT
+        self.rroot = self.root / _RECORDS_RESEARCH
 
     def test_trigger_a_run_set_flags_intake_and_clean_after_promote(self):
         # A RUN (synthesized) prompt-set with an intake report member -> stale-state-to-promote.
@@ -324,7 +351,7 @@ class StaleStateDriftTests(unittest.TestCase):
             kind="reconciliation-report",
             body="## Reconciliation\nSynthesized findings.",
         )
-        rpt = _write(
+        _write(
             self.root,
             set_id="runset",
             order=2,
@@ -342,11 +369,12 @@ class StaleStateDriftTests(unittest.TestCase):
             f"expected stale flag for the intake report; got {stale}",
         )
         # Promote it out of the hot band -> the stale flag clears (only stale rule considered).
-        rpt.write_text(
-            rpt.read_text(encoding="utf-8").replace(
-                "status: intake", "status: reference"
-            ),
-            encoding="utf-8",
+        _meta.append(
+            "rprt01",
+            [{"op": "transition", "from": "intake", "to": "reference"}],
+            dry_run=False,
+            project_context=_meta.legacy_context(self.root),
+            actor={"tool": "test"},
         )
         drift2 = I.check_drift(self.root, self.rroot)
         self.assertFalse(
@@ -411,36 +439,26 @@ class StaleStateDriftTests(unittest.TestCase):
             kind="notes",
         )
         # spec implemented citer
-        sp = self.root / ".aw" / "records" / "specs"
-        sp.mkdir(parents=True, exist_ok=True)
-        (sp / "20260801-01-spc001-x.spec.md").write_text(
-            RecordBuilder().spec(
-                id6="spc001",
-                title="Spec",
-                when="2026-08-01",
-                order=1,
-                slug="x",
-                status="implemented",
-                body="cites RSCH-solo11 here",
-                text_only=True,
-            ),
-            encoding="utf-8",
+        RecordBuilder(self.root).spec(
+            id6="spc001",
+            title="Spec",
+            when="2026-08-01",
+            order=1,
+            slug="x",
+            status="implemented",
+            body="cites RSCH-solo11 here",
         )
         cited = I.cited_by_executed_ids(self.root, self.rroot)
         self.assertIn("solo11", cited)
         # a draft spec citer does NOT count
-        (sp / "20260801-02-spc002-y.spec.md").write_text(
-            RecordBuilder().spec(
-                id6="spc002",
-                title="Spec",
-                when="2026-08-01",
-                order=2,
-                slug="y",
-                status="draft",
-                body="cites RSCH-nofind here",
-                text_only=True,
-            ),
-            encoding="utf-8",
+        RecordBuilder(self.root).spec(
+            id6="spc002",
+            title="Spec",
+            when="2026-08-01",
+            order=2,
+            slug="y",
+            status="draft",
+            body="cites RSCH-nofind here",
         )
         cited2 = I.cited_by_executed_ids(self.root, self.rroot)
         self.assertNotIn("nofind", cited2)
@@ -451,8 +469,8 @@ class ConsumedByIndexTests(unittest.TestCase):
 
     def setUp(self):
         self.root = Path(tempfile.mkdtemp())
-        self.rroot = self.root / R.RESEARCH_ROOT
-        p = _write(
+        self.rroot = self.root / _RECORDS_RESEARCH
+        _write(
             self.root,
             set_id="alpha",
             order=0,
@@ -460,13 +478,7 @@ class ConsumedByIndexTests(unittest.TestCase):
             slug="a",
             status="reference",
             created="20260701",
-        )
-        # give it a consumed-by
-        p.write_text(
-            p.read_text(encoding="utf-8").replace(
-                "consumed-by: []", "consumed-by: [pln001]"
-            ),
-            encoding="utf-8",
+            consumed_by=["pln001"],
         )
 
     def test_docentry_and_json_carry_consumed_by(self):
@@ -480,10 +492,10 @@ class ConsumedByValidationTests(unittest.TestCase):
 
     def setUp(self):
         self.root = Path(tempfile.mkdtemp())
-        self.rroot = self.root / R.RESEARCH_ROOT
+        self.rroot = self.root / _RECORDS_RESEARCH
 
     def test_dangling_consumed_by_flagged(self):
-        p = _write(
+        _write(
             self.root,
             set_id="alpha",
             order=0,
@@ -491,12 +503,7 @@ class ConsumedByValidationTests(unittest.TestCase):
             slug="a",
             status="reference",
             created="20260701",
-        )
-        p.write_text(
-            p.read_text(encoding="utf-8").replace(
-                "consumed-by: []", "consumed-by: [nofind]"
-            ),
-            encoding="utf-8",
+            consumed_by=["nofind"],
         )
         drift = I.check_drift(self.root, self.rroot)
         self.assertTrue(
@@ -506,11 +513,12 @@ class ConsumedByValidationTests(unittest.TestCase):
             )
         )
         # add a real plan with that id -> resolves, clears.
-        p.write_text(
-            p.read_text(encoding="utf-8").replace(
-                "consumed-by: [nofind]", "consumed-by: [pln001]"
-            ),
-            encoding="utf-8",
+        _meta.append(
+            "aaaaaa",
+            [{"op": "set", "fields": {"consumed_by": ["pln001"]}}],
+            dry_run=False,
+            project_context=_meta.legacy_context(self.root),
+            actor={"tool": "test"},
         )
         RecordBuilder(self.root).plan(
             id6="pln001",
@@ -527,7 +535,7 @@ class ConsumedByValidationTests(unittest.TestCase):
         self.assertFalse(any(d.rule == I.DANGLING_CONSUMED_RULE for d in drift2))
 
     def test_adopted_without_consumer_flagged(self):
-        p = _write(
+        _write(
             self.root,
             set_id="beta",
             order=0,
@@ -535,12 +543,7 @@ class ConsumedByValidationTests(unittest.TestCase):
             slug="b",
             status="reference",
             created="20260701",
-        )
-        p.write_text(
-            p.read_text(encoding="utf-8").replace(
-                "outcome: none-yet", "outcome: adopted"
-            ),
-            encoding="utf-8",
+            outcome="adopted",
         )
         drift = I.check_drift(self.root, self.rroot)
         self.assertTrue(any(d.rule == I.ADOPTED_NO_CONSUMER_RULE for d in drift))
@@ -556,11 +559,12 @@ class ConsumedByValidationTests(unittest.TestCase):
             disposition="executed",
             body="body",
         )
-        p.write_text(
-            p.read_text(encoding="utf-8").replace(
-                "consumed-by: []", "consumed-by: [pln002]"
-            ),
-            encoding="utf-8",
+        _meta.append(
+            "bbbbbb",
+            [{"op": "set", "fields": {"consumed_by": ["pln002"]}}],
+            dry_run=False,
+            project_context=_meta.legacy_context(self.root),
+            actor={"tool": "test"},
         )
         drift2 = I.check_drift(self.root, self.rroot)
         self.assertFalse(any(d.rule == I.ADOPTED_NO_CONSUMER_RULE for d in drift2))
@@ -578,17 +582,8 @@ class ConsumedByValidationTests(unittest.TestCase):
             disposition="executed",
             body="body",
         )
-        sp = self.root / ".aw" / "records" / "specs"
-        sp.mkdir(parents=True, exist_ok=True)
-        (sp / "20260801-01-spc003-x.spec.md").write_text(
-            RecordBuilder().spec(id6="spc003", text_only=True), encoding="utf-8"
-        )
-        bk = self.root / ".aw" / "records" / "backlog" / "open"
-        bk.mkdir(parents=True, exist_ok=True)
-        (bk / "item.md").write_text(
-            RecordBuilder().backlog(id6="bkl003", status="open", text_only=True),
-            encoding="utf-8",
-        )
+        RecordBuilder(self.root).spec(id6="spc003", when="2026-08-01")
+        RecordBuilder(self.root).backlog(id6="bkl003", status="open", when="2026-08-01")
         ids = I.resolvable_consumer_ids(self.root)
         self.assertTrue({"pln003", "spc003", "bkl003"}.issubset(ids))
 
@@ -598,7 +593,7 @@ class PendingQueryTests(unittest.TestCase):
 
     def setUp(self):
         self.root = Path(tempfile.mkdtemp())
-        self.rroot = self.root / ".agents" / "docs" / "research"
+        self.rroot = self.root / _RECORDS_RESEARCH
         # UNRUN: bare NN=00 prompt.
         _write(
             self.root,
@@ -662,7 +657,7 @@ class PendingQueryTests(unittest.TestCase):
 class PipelinePositionDerivationTests(unittest.TestCase):
     def setUp(self):
         self.root = Path(tempfile.mkdtemp())
-        self.rroot = self.root / R.RESEARCH_ROOT
+        self.rroot = self.root / _RECORDS_RESEARCH
 
     def tearDown(self):
         import shutil
@@ -824,7 +819,7 @@ class PipelinePositionDerivationTests(unittest.TestCase):
 class PositionFilterTests(unittest.TestCase):
     def setUp(self):
         self.root = Path(tempfile.mkdtemp())
-        self.rroot = self.root / R.RESEARCH_ROOT
+        self.rroot = self.root / _RECORDS_RESEARCH
         _write(
             self.root,
             set_id="unrunset",
@@ -902,6 +897,7 @@ class RepeatedFrontmatterKeyTests(unittest.TestCase):
 
     def setUp(self):
         self.root = Path(tempfile.mkdtemp())
+        _stamp_schema_v2(self.root)
         self.rroot = self.root / ".aw" / "records" / "research"
         self.rroot.mkdir(parents=True, exist_ok=True)
 
@@ -918,39 +914,41 @@ class RepeatedFrontmatterKeyTests(unittest.TestCase):
         body: str = "",
         custom_frontmatter: str | None = None,
     ) -> Path:
-        name = R.format_name(
-            R.ResearchName(
-                date="20261002",
-                set_id="test",
-                order="01",
-                id6=id6,
-                slug=slug,
-                model=None,
-                kind="notes",
-            )
-        )
-        doc_path = self.rroot / name
         if custom_frontmatter is not None:
-            raw = custom_frontmatter + (f"\n\n{body}\n" if body else "\n")
-        else:
-            base_fm = C.build_frontmatter(
-                id6=id6,
-                created="20261002",
-                set_id="test",
-                order="01",
-                topic=["t1"],
-                model=None,
-                kind="notes",
-                status="todo",
-                outcome="none-yet",
-                summary=f"Summary {id6}",
-                consumed_by=[],
+            name = R.format_name(
+                R.ResearchName(
+                    date="20261002",
+                    set_id="test",
+                    order="01",
+                    id6=id6,
+                    slug=slug,
+                    model=None,
+                    kind="notes",
+                )
             )
-            lines = base_fm.splitlines()
-            extras = extra_fm_lines or []
-            injected_lines = lines[:-1] + extras + ["---"]
-            raw = "\n".join(injected_lines) + (f"\n\n{body}\n" if body else "\n")
-        doc_path.write_text(raw, encoding="utf-8")
+            doc_path = self.rroot / name
+            raw = custom_frontmatter + (f"\n\n{body}\n" if body else "\n")
+            doc_path.write_text(raw, encoding="utf-8")
+            return doc_path
+        doc_path = _write(
+            self.root,
+            set_id="test",
+            order=1,
+            id6=id6,
+            slug=slug,
+            status="todo",
+            created="20261002",
+            kind="notes",
+            body=body or None,
+        )
+        if extra_fm_lines:
+            text = doc_path.read_text(encoding="utf-8")
+            parts = text.split("---\n", 2)
+            assert len(parts) == 3, text
+            injected = (
+                "---\n" + parts[1] + "\n".join(extra_fm_lines) + "\n---\n" + parts[2]
+            )
+            doc_path.write_text(injected, encoding="utf-8")
         return doc_path
 
     def test_case_1_two_status_lines(self):
@@ -994,33 +992,22 @@ class RepeatedFrontmatterKeyTests(unittest.TestCase):
 
     def test_case_4_two_id_lines_last_matching_filename(self):
         # F-03 case: last id matches filename; name-frontmatter-mismatch cannot see it
-        name = R.format_name(
-            R.ResearchName(
-                date="20261002",
-                set_id="test",
-                order="01",
-                id6="rep004",
-                slug="two-id",
-                model=None,
-                kind="notes",
-            )
-        )
-        base_fm = C.build_frontmatter(
-            id6="aaaaaa",
-            created="20261002",
+        doc_path = _write(
+            self.root,
             set_id="test",
-            order="01",
-            topic=["t1"],
-            model=None,
-            kind="notes",
+            order=1,
+            id6="rep004",
+            slug="two-id",
             status="todo",
-            outcome="none-yet",
-            summary="summary rep004",
-            consumed_by=[],
+            created="20261002",
+            kind="notes",
         )
-        lines = base_fm.splitlines()
-        raw = "\n".join(lines[:-1] + ["id: rep004", "---"]) + "\n"
-        (self.rroot / name).write_text(raw, encoding="utf-8")
+        text = doc_path.read_text(encoding="utf-8")
+        parts = text.split("---\n", 2)
+        assert len(parts) == 3, text
+        doc_path.write_text(
+            "---\nid: aaaaaa\n" + parts[1] + "---\n" + parts[2], encoding="utf-8"
+        )
         drift = I.check_drift(self.root, self.rroot)
         rep = [d for d in drift if d.rule == I.FRONTMATTER_KEY_REPEATED_RULE]
         self.assertEqual(len(rep), 1)
@@ -1123,7 +1110,8 @@ class StatusTierMismatchTests(unittest.TestCase):
 
     def setUp(self):
         self.root = Path(tempfile.mkdtemp())
-        self.rroot = self.root / R.RESEARCH_ROOT
+        _stamp_schema_v2(self.root)
+        self.rroot = self.root / _RECORDS_RESEARCH
         self.rroot.mkdir(parents=True, exist_ok=True)
 
     def _write_doc(
@@ -1136,37 +1124,18 @@ class StatusTierMismatchTests(unittest.TestCase):
         created: str = "20260701",
         kind: str = "notes",
     ) -> Path:
-        name = R.format_name(
-            R.ResearchName(
-                date=created,
-                set_id="testset",
-                order="00",
-                id6=id6,
-                slug="testdoc",
-                model=None,
-                kind=kind,
-            )
-        )
-        content = C.build_frontmatter(
-            id6=id6,
-            created=created,
+        return _write(
+            self.root,
             set_id="testset",
-            order="00",
-            topic=["test"],
-            model=None,
-            kind=kind,
+            order=0,
+            id6=id6,
+            slug="testdoc",
             status=status,
-            outcome="none-yet",
-            summary=f"summary {id6}",
+            created=created,
+            kind=kind,
+            tier=tier,
+            shard_month=shard_month,
         )
-        if tier == "root":
-            target_dir = self.rroot
-        else:
-            target_dir = self.rroot / tier / shard_month
-        target_dir.mkdir(parents=True, exist_ok=True)
-        doc_path = target_dir / name
-        doc_path.write_text(content, encoding="utf-8")
-        return doc_path
 
     def test_case_1_cold_status_at_hot_root_flagged(self):
         # Case 1: cold-status doc at hot root is flagged (catches F-09 .value trap).

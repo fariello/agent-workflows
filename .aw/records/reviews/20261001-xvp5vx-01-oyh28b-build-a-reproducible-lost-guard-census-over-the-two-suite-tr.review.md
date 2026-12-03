@@ -1,11 +1,9 @@
+---
+subject: oyh28b
+subject_type: ipd
+---
+<!-- aw-managed: review metadata lives in .aw/records/meta/oyh28b.jsonl; use aw show oyh28b; agents read .aw/AGENT_QUICKSTART.md -->
 # Review findings: plan oyh28b
-
-- Subject-Id: oyh28b
-- Subject-Type: ipd
-- Reviewed-At: 2026-10-01
-- Reviewer: opencode/its_direct/pt3-claude-opus-5-1m-us
-- Verdict: APPROVE WITH REVISIONS APPLIED
-- Findings: PR-001 (BLOCKER, fixed), PR-002 (HIGH, fixed), PR-003 (MEDIUM, fixed), PR-004 (BLOCKER, fixed), PR-005 (HIGH, fixed), PR-006 (MEDIUM, fixed), PR-007 (MEDIUM, fixed), PR-008 (HIGH, fixed), PR-009 (MEDIUM, fixed), PR-010 (HIGH, fixed), PR-011 (HIGH, fixed), PR-012 (HIGH, fixed), PR-013 (MEDIUM, fixed), PR-014 (LOW, fixed)
 
 ## Round 1
 

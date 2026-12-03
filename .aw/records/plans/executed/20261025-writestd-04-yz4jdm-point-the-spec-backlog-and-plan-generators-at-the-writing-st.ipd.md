@@ -1,32 +1,17 @@
+---
+id: yz4jdm
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/yz4jdm.jsonl; use `aw show yz4jdm`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Point the spec, backlog, and plan generators at the writing standard
 
-- Date: 2026-10-25
-- Kind: child
-- Concern: Spec `ecmw83` R-06 requires the skeletons that `aw ipd scaffold`, `aw specs new`, and `aw backlog new` write, and the `assess` IPD templates, to name the writing standard, because the skeleton is what an author reads while writing. Maintainer commit `0cbfcc706` shipped the standard at `.aw/system/workflows/technical-writing/technical-writing.md` (`.agents/workflows/technical-writing/technical-writing.md` in a legacy-layout install). None of the generators names it: `ipd_authoring.build_skeleton`, `specs._render_new_spec`, and `backlog._render_item` write no such line. `assess/templates/ipd.md` and `assess/templates/orchestrator-ipd.md` are byte-identical copies of `build_skeleton` output (`tests/test_ipd_templates.py::TemplateParityTests`), so they change with the scaffold.
-- Scope: Define the pointer line once, emit it after the metadata block of every new plan (child and orchestrator), spec, and backlog item, regenerate the two `assess` templates, and test that each verb writes the line, that the written file still passes its own lint or check, and that the line survives a status transition. EXCLUDES runner prompts (Order 05), workflow bodies (Order 06), existing artifacts (Orders 07 to 09 sweep them), and the checked-in fixtures under `tests/fixtures/` (none is compared byte for byte with the scaffold).
-- Scope-Paths: agent_workflows/artifact_core.py, agent_workflows/ipd_authoring.py, agent_workflows/specs.py, agent_workflows/backlog.py, .aw/system/workflows/assess/templates/ipd.md, .aw/system/workflows/assess/templates/orchestrator-ipd.md, tests/test_generators_writing_standard_pointer.py, CHANGELOG.md
-- Item-Dependencies: executed:g4719s
-- Status: executed
-- Readiness: go-pending-approval
-- Review-Depth: standard
-- Work-Kind: feature
-- Priority: high
-- From-Backlog: qph7c5
-- From-Spec: ecmw83
-- Set: writestd
-- Order: 4
-- Highest E allocated: 05
-- Author: opencode its_direct/pt3-claude-opus-5.5-1m-us
-- Id: yz4jdm
+## Concern
 
-## Workflow history
-- 2026-11-07 executed (aw agy run model=Gemini-3.8-Flash-High): aw agy run self-finalize: yz4jdm verified (set writestd, attempt 1).
-- 2026-11-07 approved (aw set): status set to approved
-- 2026-11-06 reviewed (aw set): /plan-review round 1: APPROVE WITH REVISIONS APPLIED; PR-001..PR-009 fixed
-- 2026-11-06 /plan-review (opencode/its_direct/pt3-claude-opus-5.5-1m-us): APPROVE WITH REVISIONS APPLIED; re-scoped to the standard shipped by 0cbfcc706 (g4719s OQ-02 answer); PR-001..PR-009 FIXED; review record .aw/records/reviews/20261025-writestd-04-yz4jdm-point-the-spec-backlog-and-plan-generators-at-the-writing-st.review.md
-- 2026-10-26 to-review (aw set): authored review-ready from spec ecmw83 / backlog qph7c5
+Spec `ecmw83` R-06 requires the skeletons that `aw ipd scaffold`, `aw specs new`, and `aw backlog new` write, and the `assess` IPD templates, to name the writing standard, because the skeleton is what an author reads while writing. Maintainer commit `0cbfcc706` shipped the standard at `.aw/system/workflows/technical-writing/technical-writing.md` (`.agents/workflows/technical-writing/technical-writing.md` in a legacy-layout install). None of the generators names it: `ipd_authoring.build_skeleton`, `specs._render_new_spec`, and `backlog._render_item` write no such line. `assess/templates/ipd.md` and `assess/templates/orchestrator-ipd.md` are byte-identical copies of `build_skeleton` output (`tests/test_ipd_templates.py::TemplateParityTests`), so they change with the scaffold.
 
-- 2026-10-26 draft (opencode its_direct/pt3-claude-opus-5.5-1m-us): created.
+## Scope
+
+Define the pointer line once, emit it after the metadata block of every new plan (child and orchestrator), spec, and backlog item, regenerate the two `assess` templates, and test that each verb writes the line, that the written file still passes its own lint or check, and that the line survives a status transition. EXCLUDES runner prompts (Order 05), workflow bodies (Order 06), existing artifacts (Orders 07 to 09 sweep them), and the checked-in fixtures under `tests/fixtures/` (none is compared byte for byte with the scaffold).
 
 ## Goal
 

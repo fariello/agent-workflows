@@ -1,11 +1,9 @@
+---
+subject: 7sc8fk
+subject_type: ipd
+---
+<!-- aw-managed: review metadata lives in .aw/records/meta/7sc8fk.jsonl; use aw show 7sc8fk; agents read .aw/AGENT_QUICKSTART.md -->
 # Review findings: plan 7sc8fk
-
-- Subject-Id: 7sc8fk
-- Subject-Type: ipd
-- Reviewed-At: 2026-09-30
-- Reviewer: opencode/its_direct/pt3-claude-opus-5-1m-us
-- Verdict: APPROVE WITH REVISIONS APPLIED
-- Findings: PR-901 (MEDIUM, fixed), PR-902 (MEDIUM, fixed), PR-903 (MEDIUM, fixed), PR-904 (LOW, fixed), PR-905 (LOW, fixed), PR-906 (LOW, fixed)
 
 ## Round 1
 

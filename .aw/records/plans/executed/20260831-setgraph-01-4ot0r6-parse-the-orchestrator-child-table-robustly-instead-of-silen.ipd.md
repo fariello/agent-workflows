@@ -1,22 +1,17 @@
+---
+id: 4ot0r6
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/4ot0r6.jsonl; use `aw show 4ot0r6`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: parse the orchestrator child table robustly instead of silently guessing the Set order
 
-- Date: 2026-08-31
-- Kind: child
-- Concern: `aw ipd execute-set` decides the order it would run a Set's children in by parsing the orchestrator's `## Child IPDs, sequence, and dependencies` table. That parser rejects 28 of the 46 orchestrator tables in this repository (60 percent) and then SILENTLY falls back to guessing a serial chain by Order number. The fallback is signalled only by a `cross_edges_source: legacy-inference` field; nothing warns the operator that their declared dependency table was thrown away. Today the guess usually matches because authors write plans in dependency order, so the defect is invisible until a Set declares an order that differs from its Order numbering, at which point the planner reports a confidently wrong sequence.
-- Scope: Make the child-table parser handle the four measured real-world causes of rejection (inline pipes inside cells, a column count other than four, a parenthetical or prose comment in the Depends-on cell, and an `executed:<id6>` typed edge), and make every remaining rejection VISIBLE to the caller instead of silent. Excludes changing the fallback's conservative serial behavior, excludes the scheduler or any execution authority, excludes editing any orchestrator plan file, and excludes a new lint rule (see OQ-02).
-- Scope-Paths: agent_workflows/ipd_set_plan.py, tests/test_ipd_set_plan.py
-- Item-Dependencies: none
-- Status: executed
-- Set: setgraph
-- Order: 1
-- Highest E allocated: 06
-- Author: opencode/its_direct/pt3-claude-opus-5-1m-us
-- Id: 4ot0r6
+## Concern
 
-## Workflow history
-- 2026-08-31 executed (opencode/its_direct/pt3-claude-opus-5-1m-us): Fixed the orchestrator child-table parser: 18/47 -> 37/47 tables now parse, and every remaining refusal states a reason so the conservative serial fallback is never silent again. Four measured causes fixed (an inline pipe inside backticks shifting the hard-coded cells[3]; column indices hard-coded against 17 real header shapes; trailing prose in the Depends-on cell; and the canonical executed:<id6> grammar being rejected by the tool that defines it). Fallback ORDER and existing cross_edges_source values deliberately unchanged; new fields additive and defaulted. Ambiguity still fails closed, because a wrong edge is worse than a reported failure. Product change is commit 17871a1e. Validated in the PRIMARY checkout: tests/test_ipd_set_plan.py 34 passed (was 19, 15 new cases, no existing assertion weakened), bare pytest 3832 passed / 3 skipped / 4 xfailed (baseline 3816), all 18 previously-parsing Sets byte-identical, deliberate sabotage runs prove the new tests are not vacuous, aw sanitize clean. HONEST SCOPE: aw ipd execute-set cannot execute anything, so this fixes a PREVIEW, not execution; and it does not settle whether the hand-written table or the machine-readable Item-Dependencies field should be authoritative. Two follow-ups deliberately NOT done: a lint rule for the column layout (would put 28 existing plans, some immutable, into violation at once) and the misleading verb name, which belongs to the command-surface owners. [Scope reconciliation - in-scope-unmodified agent_workflows/ipd_set_plan.py: changed in commit 17871a1e, which precedes this receipt's baseline; in-scope-unmodified tests/test_ipd_set_plan.py: changed in commit 17871a1e, which precedes this receipt's baseline]
-- 2026-08-31 approved (aw set, --by-human): Approved by the maintainer, verbatim: 'I would then have you fix the bug in the tool, even if that means you do the write ipd -> review -> approve -> execute.' Given after I measured and reported that 28 of 46 orchestrator child tables are rejected by the parser, and after the maintainer explicitly rejected the alternative of fixing the table inside the runprofile Set ('Why go back to backlog with this?' -> then, on seeing the blast radius, directing the fix into the tool). Scope authorized: the parser in ipd_set_plan.py only, no plan-file edits, no verb rename.
-- 2026-08-31 to-review (opencode/its_direct/pt3-claude-opus-5-1m-us): authored after a general (NOT `/plan-review`) read of the `runprofile` Set surfaced its child table being rejected. Measured the blast radius before scoping: 28 of 46 orchestrators are rejected, so the defect is in the TOOL, not in `runprofile`. The maintainer's decision was explicit: fix it in the tool rather than editing one Set's table, and carry it through write -> review -> approve -> execute in one pass.
+`aw ipd execute-set` decides the order it would run a Set's children in by parsing the orchestrator's `## Child IPDs, sequence, and dependencies` table. That parser rejects 28 of the 46 orchestrator tables in this repository (60 percent) and then SILENTLY falls back to guessing a serial chain by Order number. The fallback is signalled only by a `cross_edges_source: legacy-inference` field; nothing warns the operator that their declared dependency table was thrown away. Today the guess usually matches because authors write plans in dependency order, so the defect is invisible until a Set declares an order that differs from its Order numbering, at which point the planner reports a confidently wrong sequence.
+
+## Scope
+
+Make the child-table parser handle the four measured real-world causes of rejection (inline pipes inside cells, a column count other than four, a parenthetical or prose comment in the Depends-on cell, and an `executed:<id6>` typed edge), and make every remaining rejection VISIBLE to the caller instead of silent. Excludes changing the fallback's conservative serial behavior, excludes the scheduler or any execution authority, excludes editing any orchestrator plan file, and excludes a new lint rule (see OQ-02).
 
 ## Goal
 

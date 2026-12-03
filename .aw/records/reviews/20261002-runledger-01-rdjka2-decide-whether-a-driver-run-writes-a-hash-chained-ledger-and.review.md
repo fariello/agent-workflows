@@ -1,10 +1,9 @@
+---
+subject: rdjka2
+subject_type: ipd
+---
+<!-- aw-managed: review metadata lives in .aw/records/meta/rdjka2.jsonl; use aw show rdjka2; agents read .aw/AGENT_QUICKSTART.md -->
 # Review: Decide whether a driver run writes a hash-chained ledger
-
-- Subject-Id: rdjka2
-- Subject-Type: ipd
-- Reviewed-At: 2026-10-07
-- Reviewer: opencode its_direct/pt3-claude-opus-5.5-1m-us
-- Verdict: APPROVE WITH REVISIONS APPLIED
 
 ## Round 1
 

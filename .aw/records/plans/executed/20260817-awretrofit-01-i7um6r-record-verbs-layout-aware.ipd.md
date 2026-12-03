@@ -1,22 +1,17 @@
+---
+id: i7um6r
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/i7um6r.jsonl; use `aw show i7um6r`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Make record writer/board/lint verbs layout-aware (plans/research/ipd-lint) + dual-layout regression tests
 
-- Date: 2026-08-17
-- Kind: child
-- Concern: Post-migration record-verb regression cluster (release-review 20260817-153418 finding S2-B01 + S3-T01): the `.aw/` migration retrofit was applied to the reader/index verbs but not to the writer/board/lint verbs, which remain hardcoded to legacy `.agents/` and are blind/misleading on a migrated repo.
-- Scope: Make the legacy-hardcoded record verbs layout-aware using the existing `resolve_record_path(<area>)` + legacy-read-fallback idiom (as in `plans_index._dirs`), and add falsifiable dual-layout regression tests. Verbs: `aw plans` board + `--write-index`, `aw plans set-assign`/`mv`/`archive`, `aw research new`/`new-comparison`/`set-assign`/`mv`/`check-refs`/`archive`/`promote`/`check-miscategorized`, `aw ipd lint --all`. Then regenerate the stale `.aw/records/plans/STATUS.md`. OUT: shipped docs/AGENTS.md (Order 02), install/uninstall/migration-engine (Order 04).
-- Status: executed
-- Set: awretrofit
-- Order: 1
-- Highest E allocated: 07
-- Author: opencode Opus 4.8 (its_direct/pt3-claude-opus-4.8-1m-us)
-- Id: i7um6r
+## Concern
 
-## Workflow history
+Post-migration record-verb regression cluster (release-review 20260817-153418 finding S2-B01 + S3-T01): the `.aw/` migration retrofit was applied to the reader/index verbs but not to the writer/board/lint verbs, which remain hardcoded to legacy `.agents/` and are blind/misleading on a migrated repo.
 
-- 2026-08-17 draft (opencode Opus 4.8 (its_direct/pt3-claude-opus-4.8-1m-us)): created.
-- 2026-08-17 authored (opencode Opus 4.8): filled from release-review run 20260817-153418 findings S2-B01 + S3-T01 (Set awretrofit Order 01).
-- 2026-08-17 /plan-review (opencode Opus 4.8 its_direct/pt3-claude-opus-4.8-1m-us): APPROVE WITH REVISIONS APPLIED. Structural preflight conforming (author). Verified the finding citations against the real code (plans.py:155, cli.py:2824/2837, plans_refs.py:317, plans_archive.py:153, research_cmd.py:277, research_refs.py:124/260/285, research_archive.py:221, ipd_lint.py:745) and the fix idiom (plans_index._dirs:301-311, research_index._roots). PR-001 (LOW, IN-SCOPE, rubric C): the cluster's root cause is a second divergent resolver, so the plan now mandates ONE shared resolver per area (plans._resolve_area_dir, research_contract.resolve_research_root) reused by board+scan+write-index+refs. E/V bijection verified 1:1; E-06 covers every fixed verb with a fail-before/pass-after mutation probe. OQ-01 resolved (keep legacy read-fallback). No open questions; NO-GO only in the sense of pending human approval.
-- 2026-08-17 executed (opencode Opus 4.8 its_direct/pt3-claude-opus-4.8-1m-us): human approved Order 01; implemented E-01..E-07 in commit 30d35dc (plans/cli/plans_refs/plans_archive/research_cmd/research_refs/research_archive/research_contract/ipd_lint + tests/test_awretrofit_layout_verbs.py + regenerated STATUS.md); V-01..V-07 verified (reproduced aw plans/ipd lint --all/research check-refs on this repo, 9 new tests pass, mutation probe RED->GREEN, full serial suite 982 passed / 1 skipped); pre-transition lint conforming; moved pending -> executed/.
+## Scope
+
+Make the legacy-hardcoded record verbs layout-aware using the existing `resolve_record_path(<area>)` + legacy-read-fallback idiom (as in `plans_index._dirs`), and add falsifiable dual-layout regression tests. Verbs: `aw plans` board + `--write-index`, `aw plans set-assign`/`mv`/`archive`, `aw research new`/`new-comparison`/`set-assign`/`mv`/`check-refs`/`archive`/`promote`/`check-miscategorized`, `aw ipd lint --all`. Then regenerate the stale `.aw/records/plans/STATUS.md`. OUT: shipped docs/AGENTS.md (Order 02), install/uninstall/migration-engine (Order 04).
 
 ## Goal
 

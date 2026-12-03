@@ -1,29 +1,17 @@
+---
+id: s461lz
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/s461lz.jsonl; use `aw show s461lz`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Restore behavioral test coverage for the run_evidence git provenance helpers (get_git_head, _porcelain_paths, dirty_within) and record validate_evidence as guarded
 
-- Date: 2026-10-23
-- Kind: child
-- Concern: Backlog item `i2g20d` (Set `trimgap`, group 6 of the `wo21z5` `## Filing plan`) carries four `agent_workflows/run_evidence.py` keys whose `wo21z5` `## Budget probe results` verdict is `budget-exhausted` (never mutation-probed): `validate_evidence` (control `tests/test_benchmark_corpus.py`) and the three git provenance helpers `_porcelain_paths`, `dirty_within` and `get_git_head` (control `tests/test_begin_dirty_gate_scope.py`, deleted by the suite trim `19313eed`). Probing at authoring HEAD `b169e12bb` (F-01 to F-05) shows `validate_evidence` is GUARDED, including under the routine `core` selection, while the three git helpers are guarded ONLY by the non-core (thorough-tier) suite: under a bare `python3 -m pytest` (the core tier and the runner merge gate) a `return-none` mutant of each survives with zero newly failing tests. These helpers feed `aw ipd begin`'s in-scope dirty gate (`ipd_lifecycle._baseline_ambiguity` delegates to `run_evidence.dirty_within`) and the receipt's `base_head` (`ipd_lifecycle.begin` calls `run_evidence.get_git_head`), so a regression that makes begin stop refusing in-scope dirt, or record a wrong base commit, would pass the routine gate today.
-- Scope: Restore the deleted `tests/test_begin_dirty_gate_scope.py` from `19313eed^` as a `core`-marked behavioral module, dropping the one test that pins a function signature via `inspect` (forbidden by P16); and add a new `core`-marked module `tests/test_run_evidence_git_provenance.py` with direct behavioral tests of `run_evidence.get_git_head`, `run_evidence._porcelain_paths` and `run_evidence.dirty_within` against throwaway git repositories. Record `validate_evidence` as guarded with re-run probe evidence; no new tests are owed for it. EXCLUDES any change to `agent_workflows/run_evidence.py`, `agent_workflows/ipd_lifecycle.py` or any other production file; EXCLUDES `get_git_dirty_digest` and `get_worktree_path` (measured guarded by `wo21z5` itself, not in this item); EXCLUDES `run_cli._run_evidence` (a different module's key).
-- Scope-Paths: tests/test_begin_dirty_gate_scope.py, tests/test_run_evidence_git_provenance.py
-- Item-Dependencies: none
-- Status: executed
-- Readiness: go-pending-approval
-- Work-Kind: chore
-- Priority: low
-- From-Backlog: i2g20d
-- Set: trimgap
-- Order: 26
-- Highest E allocated: 06
-- Author: opencode
-- Id: s461lz
+## Concern
 
-## Workflow history
-- 2026-10-24 executed (aw agy run model=Gemini-3.8-Flash-High): aw agy run self-finalize: s461lz verified (set trimgap, attempt 1).
-- 2026-10-23 approved (aw set): status set to approved
-- 2026-10-23 reviewed (aw set): /plan-review (opencode/uri/its_direct/pt3-claude-opus-5.5-1m-us): APPROVE WITH REVISIONS APPLIED; PR-001 (core re-probes need a commit first: new E-06 owns commit, probes and bare gate), PR-002 (unsatisfiable budget and count bars), PR-003 (provenance line vs inspect grep), PR-004 (head/baseline_failing/base evidence), PR-005 (execution contract) fixed; F-04/F-06/F-02 reproduced at baeb8d0cc (F-08)
+Backlog item `i2g20d` (Set `trimgap`, group 6 of the `wo21z5` `## Filing plan`) carries four `agent_workflows/run_evidence.py` keys whose `wo21z5` `## Budget probe results` verdict is `budget-exhausted` (never mutation-probed): `validate_evidence` (control `tests/test_benchmark_corpus.py`) and the three git provenance helpers `_porcelain_paths`, `dirty_within` and `get_git_head` (control `tests/test_begin_dirty_gate_scope.py`, deleted by the suite trim `19313eed`). Probing at authoring HEAD `b169e12bb` (F-01 to F-05) shows `validate_evidence` is GUARDED, including under the routine `core` selection, while the three git helpers are guarded ONLY by the non-core (thorough-tier) suite: under a bare `python3 -m pytest` (the core tier and the runner merge gate) a `return-none` mutant of each survives with zero newly failing tests. These helpers feed `aw ipd begin`'s in-scope dirty gate (`ipd_lifecycle._baseline_ambiguity` delegates to `run_evidence.dirty_within`) and the receipt's `base_head` (`ipd_lifecycle.begin` calls `run_evidence.get_git_head`), so a regression that makes begin stop refusing in-scope dirt, or record a wrong base commit, would pass the routine gate today.
 
-- 2026-10-23 to-review (opencode): authored from backlog `i2g20d`; probed all four keys at HEAD `b169e12bb` under both the per-file non-slow selection and the routine `-m core` selection, and probed the deleted control file, before writing expected outcomes (F-01..F-06).
-- 2026-10-23 draft (opencode): created.
+## Scope
+
+Restore the deleted `tests/test_begin_dirty_gate_scope.py` from `19313eed^` as a `core`-marked behavioral module, dropping the one test that pins a function signature via `inspect` (forbidden by P16); and add a new `core`-marked module `tests/test_run_evidence_git_provenance.py` with direct behavioral tests of `run_evidence.get_git_head`, `run_evidence._porcelain_paths` and `run_evidence.dirty_within` against throwaway git repositories. Record `validate_evidence` as guarded with re-run probe evidence; no new tests are owed for it. EXCLUDES any change to `agent_workflows/run_evidence.py`, `agent_workflows/ipd_lifecycle.py` or any other production file; EXCLUDES `get_git_dirty_digest` and `get_worktree_path` (measured guarded by `wo21z5` itself, not in this item); EXCLUDES `run_cli._run_evidence` (a different module's key).
 
 ## Goal
 

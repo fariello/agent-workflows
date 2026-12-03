@@ -1,29 +1,17 @@
+---
+id: 8bhcd3
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/8bhcd3.jsonl; use `aw show 8bhcd3`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Restore behavioral test coverage for run_analytics_telemetry
 
-- Date: 2026-10-17
-- Kind: child
-- Concern: Backlog item `yqpb7q` (Set `trimgap`, group 15 of the `b1mx2w` `## Filing plan`) records that 24 production keys in `agent_workflows/run_analytics_telemetry.py` (151 exclusive lines) are `unreached` by the routine non-slow test selection at baseline HEAD `86f0d88d`, final verdict `unguarded-unreached` in `b1mx2w` `## Rollup mutation results`. The module's own behavioral test file, `tests/test_run_analytics_telemetry.py`, was deleted by the suite trim `19313eed`, and the surviving tests that import the module (`tests/test_run_id_collision.py`, `tests/test_telemetry_platform_release.py`, plus runner tests that drive `TelemetryCollector` indirectly) reach only validation and collector plumbing. So a mutation that, for example, made `_parse_accelerator_csv` return `None` for good vendor output, made `build_event` return `None`, made `ResourceSampler.tick` report the opposite outcome, or made `FakeResourceProbeAdapter._count` raise would pass the routine suite.
-- Scope: Restore `tests/test_run_analytics_telemetry.py` from `19313eed^` minus its code-pinning parts (the unused `ast` helpers `_code_identifiers`/`_imported_modules`/`_FORBIDDEN_CODE_IDENTIFIERS`, and three tests that assert on the module docstring text or on this test file's own source, F-03), replace the fragment-assembled maintainer-handle canary with a neutral one (F-04), add `pytestmark = pytest.mark.core` so the bare core-tier gate selects it, and append residual tests for the branches of the 24 keys the restored file still leaves unexecuted (F-05). The 24 keys: `_parse_accelerator_csv`, `SystemResourceProbeAdapter._run_bounded`, `build_event`, `ResourceSampler.tick`, `_validate_accelerators`, `FakeResourceProbeAdapter._count`, `FakeResourceProbeAdapter.cpu`, `FakeResourceProbeAdapter.load`, `FakeResourceProbeAdapter.memory`, `FakeResourceProbeAdapter.process`, `ProbeOutcome.to_dict`, `FakeResourceProbeAdapter.accelerators`, `FakeResourceProbeAdapter.tool_versions`, `ResourceSampler.__enter__`, `ResourceSampler._run`, `TelemetryCollector.__enter__`, `TelemetryCollector._note`, `TelemetryCollector.sample`, `_as_int`, `ResourceSampler.__exit__`, `ResourceSampler.running`, `TelemetryCollector.__exit__`, `TelemetryCollector.note_skipped_sample`, `FakeResourceProbeAdapter.__init__`. EXCLUDES any change to `agent_workflows/run_analytics_telemetry.py` or any other production file; EXCLUDES restoring `tests/test_run_analytics_packaging.py` (F-06); EXCLUDES driving the non-key missed lines of `_validate_scalar`, `_validate_number_map`, `node_identity_input` and the `SystemResourceProbeAdapter` procfs readers (F-05).
-- Scope-Paths: tests/test_run_analytics_telemetry.py
-- Item-Dependencies: none
-- Status: executed
-- Readiness: go-pending-approval
-- Work-Kind: chore
-- Priority: low
-- From-Backlog: yqpb7q
-- Set: trimgap
-- Order: 15
-- Highest E allocated: 02
-- Author: opencode
-- Id: 8bhcd3
+## Concern
 
-## Workflow history
-- 2026-10-17 executed (aw agy run model=Gemini-3.8-Flash-High): aw agy run self-finalize: 8bhcd3 verified (set trimgap, attempt 1).
-- 2026-10-17 approved (aw set): status set to approved
-- 2026-10-17 reviewed (aw set): /plan-review (opencode/its_direct/pt3-claude-opus-5.5-1m-us): APPROVE WITH REVISIONS APPLIED; PR-001, PR-002, PR-003, PR-004, PR-005, PR-006
+Backlog item `yqpb7q` (Set `trimgap`, group 15 of the `b1mx2w` `## Filing plan`) records that 24 production keys in `agent_workflows/run_analytics_telemetry.py` (151 exclusive lines) are `unreached` by the routine non-slow test selection at baseline HEAD `86f0d88d`, final verdict `unguarded-unreached` in `b1mx2w` `## Rollup mutation results`. The module's own behavioral test file, `tests/test_run_analytics_telemetry.py`, was deleted by the suite trim `19313eed`, and the surviving tests that import the module (`tests/test_run_id_collision.py`, `tests/test_telemetry_platform_release.py`, plus runner tests that drive `TelemetryCollector` indirectly) reach only validation and collector plumbing. So a mutation that, for example, made `_parse_accelerator_csv` return `None` for good vendor output, made `build_event` return `None`, made `ResourceSampler.tick` report the opposite outcome, or made `FakeResourceProbeAdapter._count` raise would pass the routine suite.
 
-- 2026-10-17 to-review (opencode): authored from backlog `yqpb7q`. Replayed both deleted files named by the item against HEAD `f71c0d0a6` in a scratch copy under `tests/`, applied the proposed subset edits, and measured module line coverage and per-test durations before writing any step; scratch copies and the `.coverage` file were removed.
-- 2026-10-17 draft (opencode): created.
+## Scope
+
+Restore `tests/test_run_analytics_telemetry.py` from `19313eed^` minus its code-pinning parts (the unused `ast` helpers `_code_identifiers`/`_imported_modules`/`_FORBIDDEN_CODE_IDENTIFIERS`, and three tests that assert on the module docstring text or on this test file's own source, F-03), replace the fragment-assembled maintainer-handle canary with a neutral one (F-04), add `pytestmark = pytest.mark.core` so the bare core-tier gate selects it, and append residual tests for the branches of the 24 keys the restored file still leaves unexecuted (F-05). The 24 keys: `_parse_accelerator_csv`, `SystemResourceProbeAdapter._run_bounded`, `build_event`, `ResourceSampler.tick`, `_validate_accelerators`, `FakeResourceProbeAdapter._count`, `FakeResourceProbeAdapter.cpu`, `FakeResourceProbeAdapter.load`, `FakeResourceProbeAdapter.memory`, `FakeResourceProbeAdapter.process`, `ProbeOutcome.to_dict`, `FakeResourceProbeAdapter.accelerators`, `FakeResourceProbeAdapter.tool_versions`, `ResourceSampler.__enter__`, `ResourceSampler._run`, `TelemetryCollector.__enter__`, `TelemetryCollector._note`, `TelemetryCollector.sample`, `_as_int`, `ResourceSampler.__exit__`, `ResourceSampler.running`, `TelemetryCollector.__exit__`, `TelemetryCollector.note_skipped_sample`, `FakeResourceProbeAdapter.__init__`. EXCLUDES any change to `agent_workflows/run_analytics_telemetry.py` or any other production file; EXCLUDES restoring `tests/test_run_analytics_packaging.py` (F-06); EXCLUDES driving the non-key missed lines of `_validate_scalar`, `_validate_number_map`, `node_identity_input` and the `SystemResourceProbeAdapter` procfs readers (F-05).
 
 ## Goal
 

@@ -1,41 +1,17 @@
+---
+id: u4glub
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/u4glub.jsonl; use `aw show u4glub`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Replace the location-plus-token lifecycle gate with one plan-scoped live-holder check
 
-- Date: 2026-09-30
-- Kind: orchestrator
-- Concern: The terminal lifecycle gate shipped by executed plan `u27oh3` decides "a runner owns this plan" from the FOLDER PATH and then demands a per-run secret to proceed, and both halves are wrong under GUIDING_PRINCIPLES P15, which names this very mechanism as its measured example. The location guess (`ipd_lifecycle.lane_worktree_active`, true for anything under `.aw/worktrees/` or on an `aw/lane/*` branch) wrongly refused a human's own feature worktree (measured 2026-09-26, `feat-partition`, `AW-LIFECYCLE-ROLE-001`) and blocks recovery of a lane whose runner died, because a dead runner's lane is indistinguishable from a live one to a path test. The token stops only honest actors, as the gate's own comment concedes, and honest actors are already stopped by the worker label and its clear message. Backlog `dvonrn` settled the replacement with the maintainer as decisions D1 through D8 on 2026-09-26: refuse only when a LIVE run holds THIS PLAN, allow begin and finalize anywhere, nudge toward the lane, and delete the token and the location guess. Authoring measured that this cannot be one plan: the run records cannot answer the new question at all today (no machine is recorded anywhere, and no predicate is plan-keyed), so the records work must land and be tested BEFORE any refusal changes, and the advisory nudge is a print with no gate that must not be entangled with a deletion of eleven token sites across five modules.
-- Scope: Orchestrate three children that together implement decisions D1 through D8. `urv602` records the machine in `driver.lock` and adds the one plan-scoped three-valued live-holder predicate, changing no refusal. `e25iy9` deletes the token and the location guess, places the worker-label and holder checks inside all three core transition functions, adds the recorded `--take-over` override, and amends specs `7ckptx` and `llbr2b`. `m47znv` emits the advisory lane nudge D1 requires, refusing nothing. This plan holds ORCHESTRATION ONLY: every deliverable belongs to a child, and this file contributes no code, no test, no record and no spec edit of its own. EXCLUDES, in every child without exception: the worker-label check's semantics (D1 keeps them verbatim), the opt-in OS sandbox (D7 keeps it as optional isolation), every other anti-malice mechanism in the tree (D5 hands those to backlog `ariaau`), and any attempt to make the new check a hard boundary rather than guidance.
-- Scope-Paths: .aw/records/plans/pending/20260930-lifegate-00-u4glub-replace-the-location-plus-token-lifecycle-gate-with-one-plan.ipd.md
-- Item-Dependencies: none
-- Status: executed
-- Readiness: go-pending-approval
-- Coverage: pass
-- Coverage-Fingerprint: 471fccd8c79f3174ba991b1e1d902c52ccd1f0e6fc31e6d05355cfec20beaec4
-- Coverage-Checked: 2026-10-07 by uri/its_direct/pt3-claude-opus-5.5-1m-us
-- Work-Kind: bug
-- Priority: high
-- From-Backlog: dvonrn
-- Blocks-Release: next
-- From-Spec: none
-- Set: lifegate
-- Order: 0
-- Highest E allocated: 03
-- Author: opencode its_direct/pt3-claude-opus-5-1m-us
-- Id: u4glub
+## Concern
 
-## Workflow history
-- 2026-10-11 executed (aw agy run model=Gemini-3.8-Flash-High): RETIRED as the orchestrator rollup step of a runner Set completion, not executed by an agent: every child of Set lifegate reached executed, so the runner (run run-20261011T141448Z-2272908) retired this Order-0 plan as bookkeeping. Its own E-*/V-* items were NOT performed; the runner superseded them by enforcing the ordering, the isolation and the per-child merge gate. Justifying children: urv602, e25iy9, m47znv.
-- 2026-10-08 approved (aw set): status set to approved
-- 2026-10-07 /plan-review (opencode uri/its_direct/pt3-claude-opus-5.5-1m-us): APPROVE WITH REVISIONS APPLIED; PR-001, PR-002, PR-003, PR-004, PR-005 (all fixed; record `.aw/records/reviews/20261007-lifegate-00-u4glub-replace-the-location-plus-token-lifecycle-gate-with-one-plan.review.md`)
-- 2026-10-07 reviewed (aw set): APPROVE WITH REVISIONS APPLIED; PR-001..PR-005 fixed
-- 2026-10-07 coverage pass (aw oc run): fingerprint 471fccd8c79f, model uri/its_direct/pt3-claude-opus-5.5-1m-us
-- 2026-10-07 to-review (aw set): returned to review: four cross-child checks owned by m47znv E-05 (runs last); coverage pass recorded; open questions non-blocking
-- 2026-10-07 coverage pass (aw oc run): fingerprint 3e499960104c, model uri/its_direct/pt3-claude-opus-5.5-1m-us
-- 2026-10-07 note (opencode its_direct/pt3-claude-opus-5.5-1m-us): each criterion and Set-level check now leads with its owner; the four cross-child checks are owned by `m47znv` E-05, which runs last.
-- 2026-10-06 draft (aw set): demoted to-review -> draft: returned to authoring by gradcover 52opph: uncovered obligation: Four checks span the children. [Owner of all four: `m47znv` E-05/V-05, which runs last, after `urv602` and `e25iy9`, against the combined diff. This plan performs none of them.]
+The terminal lifecycle gate shipped by executed plan `u27oh3` decides "a runner owns this plan" from the FOLDER PATH and then demands a per-run secret to proceed, and both halves are wrong under GUIDING_PRINCIPLES P15, which names this very mechanism as its measured example. The location guess (`ipd_lifecycle.lane_worktree_active`, true for anything under `.aw/worktrees/` or on an `aw/lane/*` branch) wrongly refused a human's own feature worktree (measured 2026-09-26, `feat-partition`, `AW-LIFECYCLE-ROLE-001`) and blocks recovery of a lane whose runner died, because a dead runner's lane is indistinguishable from a live one to a path test. The token stops only honest actors, as the gate's own comment concedes, and honest actors are already stopped by the worker label and its clear message. Backlog `dvonrn` settled the replacement with the maintainer as decisions D1 through D8 on 2026-09-26: refuse only when a LIVE run holds THIS PLAN, allow begin and finalize anywhere, nudge toward the lane, and delete the token and the location guess. Authoring measured that this cannot be one plan: the run records cannot answer the new question at all today (no machine is recorded anywhere, and no predicate is plan-keyed), so the records work must land and be tested BEFORE any refusal changes, and the advisory nudge is a print with no gate that must not be entangled with a deletion of eleven token sites across five modules.
 
-- 2026-10-06 coverage fail (aw oc run): fingerprint 738eddaa0f01, model uri/its_direct/pt3-claude-opus-5.5-1m-us
-- 2026-09-30 to-review (opencode its_direct/pt3-claude-opus-5-1m-us): Graduated backlog `dvonrn` as a Set of three children rather than one plan. Decisions D1-D8 were settled with the maintainer on 2026-09-26 and are IMPLEMENTED here, not reopened. THREE MEASUREMENTS IN THIS LANE CHANGED THE SET'S SHAPE FROM THE ITEM'S DESCRIPTION. FIRST, D2's liveness rule is unimplementable against today's records: `runner_shared.run_lock` writes only `pid=` and `started=` into `driver.lock`, and `state.json` has no machine field at all (its `host` means the agent program, `oc` or `agy`), so the cross-machine case D3 exists to make safe has no input to read. That is what makes Order 01 a separate, refusal-free plan rather than a paragraph inside the deletion. SECOND, D2 specifies the runner passes its own run id as the holder exception, and the transport already exists AND already reaches the worker: both hosts export `git_commit_helper.RUN_ID_ENV` (`AW_RUN_ID`) into the child environment for commit trailers. That simplifies Order 02 (no new variable) and creates the Set's sharpest hazard, since an environment default for the exception would hand the lane agent exactly the bypass D2 denies it; Order 02's E-05 fences it and its V-05 pins the fence with a mutation case. THIRD, the token's surface is eleven sites across five modules, not the two gate blocks the item describes, including a `get_run_attestation` that lazily MINTS a token for any existing run directory and a `_call_driver_finalize` that signature-inspects for the `attestation` keyword; a two-site deletion would have left a dead parameter threaded through five functions.
-- 2026-09-30 draft (opencode its_direct/pt3-claude-opus-5-1m-us): created.
+## Scope
+
+Orchestrate three children that together implement decisions D1 through D8. `urv602` records the machine in `driver.lock` and adds the one plan-scoped three-valued live-holder predicate, changing no refusal. `e25iy9` deletes the token and the location guess, places the worker-label and holder checks inside all three core transition functions, adds the recorded `--take-over` override, and amends specs `7ckptx` and `llbr2b`. `m47znv` emits the advisory lane nudge D1 requires, refusing nothing. This plan holds ORCHESTRATION ONLY: every deliverable belongs to a child, and this file contributes no code, no test, no record and no spec edit of its own. EXCLUDES, in every child without exception: the worker-label check's semantics (D1 keeps them verbatim), the opt-in OS sandbox (D7 keeps it as optional isolation), every other anti-malice mechanism in the tree (D5 hands those to backlog `ariaau`), and any attempt to make the new check a hard boundary rather than guidance.
 
 ## Goal
 

@@ -1,22 +1,17 @@
+---
+id: e8hu4s
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/e8hu4s.jsonl; use `aw show e8hu4s`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Output Conformance Harness Documentation and Rollout
 
-- Date: 2026-08-22
-- Kind: child
-- Concern: Prove output quality and prevent regression.
-- Scope: Generated matrix, PTY/golden/schema/token tests, documentation, compatibility, and release gates.
-- Status: executed
-- Set: awcliux
-- Order: 5
-- Highest E allocated: 03
-- Author: OpenAI
-- Id: e8hu4s
+## Concern
 
-## Workflow history
-- 2026-08-23 approved (aw set): status set to approved
+Prove output quality and prevent regression.
 
-- 2026-08-22 draft (OpenAI): created to close the program with reproducible evidence.
-- 2026-08-22 /plan-review (opencode its_direct/pt3-claude-opus-4.8-1m-us): APPROVE WITH REVISIONS APPLIED; PR-001 (blocking OQ-01 resolved: hard cutover), PR-002 (E-03 supersede spec 1525-01 G6 + loud byte-break docs), PR-003 (execution contract + release-record note + no tag/publish), PR-004 (V-02/V-03 concrete evidence), PR-005 (paste actual gating output), PR-006 (pin argparse color in goldens), Status draft->reviewed.
-- 2026-08-23 executed (opencode (its_direct/pt3-claude-opus-4.8-1m-us)): E-01..E-03 implemented directly (general subagent under opencode direction) - tests/conformance_matrix.py + 3 conformance test modules (40 tests, generated per-leaf matrix + quality gates + 12 goldens pinned across Py3.9-3.14), docs/cli-human-guide.md + cli-agent-protocol.md + cli-migration.md + README/CHANGELOG/CONTRIBUTING/docs-README, CI output-conformance job, spec 20260818-1525-01 G6 supersession via `aw specs note` (status stays implemented). No domain/renderer change; no em/en dashes. opencode independently verified: 40 conformance tests + full suite 2016 passed 1 skipped (pytest rc=0), aw sanitize --agent exit 0. NOTE: Blocks-Release not wired - owning awcliux IPDs are terminal-transitioning and spec 1525-01 is already implemented; release f33nrj (2.0.0) already names the command-surface hard cutover as a ship gate. Terminal transition to executed/ (final child of awcliux).
+## Scope
+
+Generated matrix, PTY/golden/schema/token tests, documentation, compatibility, and release gates.
 
 ## Goal
 
@@ -42,7 +37,7 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
 
 ### Material change 3: Docs and rollout
 
-- [x] E-03 Publish human/agent guides, release notes, migration recipes, and compatibility schedule; LOUDLY document the hard-cutover byte break (piped `status` JSON, `render_agent_drift` TSV, and `find`/`search` path lines all become `aw.agent/v1`) in release notes and the migration guide; and update or supersede the implemented spec `20260818-1525-01-command-surface-redesign.spec.md` G6 via `aw specs` so the repository no longer mandates the retired `Drift` machine convention. Run full suite and sanitizer before release.
+- [x] E-03 Publish human/agent guides, release notes, migration recipes, and compatibility schedule; LOUDLY document the hard-cutover byte break (piped `status` JSON, `render_agent_drift` TSV, and `find`/`search` path lines all become `aw.agent/v1`) in release notes and the migration guide; and update or supersede the implemented spec `20260818-syhlhc-01-syhlhc-command-surface-redesign.spec.md` G6 via `aw specs` so the repository no longer mandates the retired `Drift` machine convention. Run full suite and sanitizer before release.
   - Depends on: E-01, E-02
   - Expected outcome: users know the auto non-TTY hard cutover, overrides, schema, exits, and rollback; and no implemented spec still mandates a superseded machine convention.
   - Execution state: performed
@@ -100,7 +95,7 @@ Create a human TTY guide and agent protocol reference; update root help, README,
 - Blocking: yes
 - Status: resolved
 - Owner: maintainer
-- Resolution or deferral rationale: HARD CUTOVER now, no compatibility window (maintainer decision 2026-08-22 via /plan-review, recorded on orchestrator awcliux-00 OQ-01 and Order 01 hd3kln OQ-01; consistent with the pre-release hard cutover in spec `20260818-1525-01`). This plan therefore does NOT build a deprecation-window path; instead E-03 documents the byte break loudly in release notes and the migration guide and supersedes spec 1525-01 G6.
+- Resolution or deferral rationale: HARD CUTOVER now, no compatibility window (maintainer decision 2026-08-22 via /plan-review, recorded on orchestrator awcliux-00 OQ-01 and Order 01 hd3kln OQ-01; consistent with the pre-release hard cutover in spec `20260818-syhlhc-01`). This plan therefore does NOT build a deprecation-window path; instead E-03 documents the byte break loudly in release notes and the migration guide and supersedes spec 1525-01 G6.
 
 ## Validation and cross-check (verify before reporting done)
 
@@ -115,8 +110,8 @@ Validation-state rule: inspect evidence in a separate pass. Do not mark a `V-*` 
   - Observed evidence: test_cli_quality_gates.py (14 tests) + 12 reviewed goldens: schema (aw.agent/v1 valid), human/agent fact-parity, ANSI-free agent streams, deterministic bytes, ASCII-glyph fallback, truncation totals retained (emitted+omitted==total, complete=False), per-leaf byte/token budget; goldens pinned (NO_COLOR + fixed COLUMNS) stable across Python 3.9-3.14 (CI job output-conformance). PASS.
   - Result: pass
 - [x] V-03 validates E-03
-  - Required evidence: the human TTY guide and agent protocol reference exist and describe the hard-cutover auto non-TTY behavior, overrides, schema, exits, and rollback; release notes/migration guide name the byte break; spec `20260818-1525-01` G6 is updated/superseded (cite the `aw specs` change); and the full suite, `aw check all`, `aw doctor --agent`, and `aw sanitize --agent` all pass. Paste the ACTUAL runner output with versions, exits, totals, and hashes.
-  - Observed evidence: docs/cli-human-guide.md + docs/cli-agent-protocol.md exist and describe hard-cutover auto non-TTY, overrides, schema, exits, rollback; docs/cli-migration.md + CHANGELOG loudly name the byte break (piped status JSON, render_agent_drift TSV, find/search path lines -> aw.agent/v1) + compatibility schedule + rollback; spec 20260818-1525-01 G6 supersession recorded via `aw specs note` (status stays implemented; no hand-edit). test_cli_output_docs_rollout.py (15 tests). Full suite 2016 passed 1 skipped (pytest rc=0); aw sanitize --agent exit 0 (clean); aw check all/doctor exit 1 on PRE-EXISTING repo hygiene findings unrelated to this Order. No em/en dashes; no domain/renderer change. PASS.
+  - Required evidence: the human TTY guide and agent protocol reference exist and describe the hard-cutover auto non-TTY behavior, overrides, schema, exits, and rollback; release notes/migration guide name the byte break; spec `20260818-syhlhc-01` G6 is updated/superseded (cite the `aw specs` change); and the full suite, `aw check all`, `aw doctor --agent`, and `aw sanitize --agent` all pass. Paste the ACTUAL runner output with versions, exits, totals, and hashes.
+  - Observed evidence: docs/cli-human-guide.md + docs/cli-agent-protocol.md exist and describe hard-cutover auto non-TTY, overrides, schema, exits, rollback; docs/cli-migration.md + CHANGELOG loudly name the byte break (piped status JSON, render_agent_drift TSV, find/search path lines -> aw.agent/v1) + compatibility schedule + rollback; spec 20260818-syhlhc-01 G6 supersession recorded via `aw specs note` (status stays implemented; no hand-edit). test_cli_output_docs_rollout.py (15 tests). Full suite 2016 passed 1 skipped (pytest rc=0); aw sanitize --agent exit 0 (clean); aw check all/doctor exit 1 on PRE-EXISTING repo hygiene findings unrelated to this Order. No em/en dashes; no domain/renderer change. PASS.
   - Result: pass
 
 
@@ -130,7 +125,7 @@ Review and explicit approval required. Release stays blocked on matrix, schemas,
 ### Execution contract
 
 1. Open questions RESOLVED: OQ-01 above is resolved (hard cutover); no blocking question remains. This plan proves and gates the whole Set, so it may execute only AFTER Order 04 (10jpsa) is executed; if the migrated surface or per-leaf contract declarations are absent, STOP and report.
-2. Scope fence: touch only the test harness and fixtures under `tests/`, CI workflow files, the documentation (human TTY guide, agent protocol reference, README, root help text, contributor command checklist, release notes), and the `aw specs` update to spec `20260818-1525-01`. Do NOT change command DOMAIN behavior or the renderers here; if a conformance failure reveals a code defect, fix it in the owning child's scope or a corrective IPD and STOP-and-report rather than widening this plan.
+2. Scope fence: touch only the test harness and fixtures under `tests/`, CI workflow files, the documentation (human TTY guide, agent protocol reference, README, root help text, contributor command checklist, release notes), and the `aw specs` update to spec `20260818-syhlhc-01`. Do NOT change command DOMAIN behavior or the renderers here; if a conformance failure reveals a code defect, fix it in the owning child's scope or a corrective IPD and STOP-and-report rather than widening this plan.
 3. Honesty rule (hard MUST): when you report the matrix, full suite, `aw check all`, `aw doctor --agent`, or `aw sanitize --agent` passed, paste the ACTUAL runner output (versions, exits, totals, hashes); never claim a pass you did not run. This is the release-gating evidence.
 4. Commit ONLY this plan's own changed files, path-scoped (`git commit -- <path>`); never `git add -A`/bare/`-a`; never push. Never create a git tag, GitHub Release, or PyPI upload here (that is release-review Section 9 after an explicit human GO).
 5. Lifecycle move: on completion, after every E item is performed and every V item is verified with pasted evidence, append the `## Workflow history` line, set `Status: executed`, `git mv` this file from `pending/` to `executed/`, and make the path-scoped lifecycle commit. The orchestrator (awcliux-00) transitions after this plan.

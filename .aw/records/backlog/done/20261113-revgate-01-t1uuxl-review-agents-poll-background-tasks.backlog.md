@@ -1,15 +1,13 @@
-- Id: t1uuxl
-- Status: done
-- Set: revgate
-- Priority: medium
-- Work-Kind: chore
-- Summary: Review agents push long commands to the background and poll them, costing cached tokens; the review prompt should require foreground commands and no polling
-
+---
+id: t1uuxl
+status: done
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/t1uuxl.jsonl; use `aw show t1uuxl`; agents read .aw/AGENT_QUICKSTART.md -->
 > Write and proofread this backlog item per the technical writing standard, `.aw/system/workflows/technical-writing/technical-writing.md` (`.agents/workflows/technical-writing/technical-writing.md` in a legacy-layout install), including requirement 12 (diagrams).
 
-## Workflow history
-- 2026-11-14 done (aw set): status set to done
-- 2026-11-14 created (aw backlog): Review agents push long commands to the background and poll them, costing cached tokens; the review prompt should require foreground commands and no polling
+## Summary
+
+Review agents push long commands to the background and poll them, costing cached tokens; the review prompt should require foreground commands and no polling
 
 ## Observed
 

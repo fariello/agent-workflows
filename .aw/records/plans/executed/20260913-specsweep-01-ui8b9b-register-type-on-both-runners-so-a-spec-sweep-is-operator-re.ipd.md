@@ -1,31 +1,18 @@
+---
+id: ui8b9b
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/ui8b9b.jsonl; use `aw show ui8b9b`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Register --type on both runners so a spec sweep is operator-reachable
 
-- Date: 2026-09-13
-- Kind: child
-- Concern: CROSS-TYPE NEEDS-REVIEW DISCOVERY IS BUILT AND UNREACHABLE, so spec `6m4kow` R-15 is satisfied at the function boundary and by nothing an operator can type. MEASURED at HEAD `9697856e`: `runner_shared.sweep_review_candidates_for_type(repo, "spec")` returned exactly the four specs then at `to-review` (`6m4kow`, `2lcqno`, `6kwd2e`, `w15vzb`), and `grep '"--type"'` returns ZERO in both `oc_runipd.py` and `agy_runipd.py`, so `aw oc run reviews --type spec` is an unrecognized-argument error. THE POPULATION FIGURE IS ALREADY STALE, corrected at review and left visible rather than quietly rewritten: at HEAD `2674c250` that same call returns `[]`, because the spec-review round that authored this plan advanced all four specs to `approved`, and no spec sits at `to-review` anywhere in the repository. THE UNREACHABILITY CLAIM, which is this plan's whole reason to exist, was RE-VERIFIED and is unchanged: zero `--type` registrations on either host. What the staleness changes is the VALIDATION, not the premise (see F-7 and E-02). The gap is deliberate and documented at the function's own definition ("An OPERATOR typing `--type spec` still cannot, because the flag does not exist yet. Reporting the latter as working would be the false claim this comment exists to prevent") and executed plan `uyeko5` excluded the flag by name.
-  WHY THIS PLAN EXISTS RATHER THAN A NOTE IN THE SPEC: the maintainer ruled on 2026-09-13, during `6m4kow`'s spec review, that a release gate belongs on a PLAN and not on the spec, and that the spec's `- Blocks-Release:` is cleared once the plan carrying it is filed. This plan is that carrier. It inherits `- Blocks-Release: next` from `6m4kow`.
-- Scope: Register `--type` on both host runners' `run` and `resume` parsers and thread it to the ALREADY-SHIPPED type-scoped sweep, so a spec awaiting review is reachable from the command line. IN: the flag on both hosts, its default (IPDs only, per spec `25kzda` 2.4a property 1), threading it to `sweep_review_candidates_for_type`, freezing it into run state per the resume rule, and the mixed-type gate becoming reachable for the first time. OUT: what a runner DOES with a selected spec once queued, which is the per-type dispatch table and is NOT this plan (see Deferred); multi-type SELECTION semantics beyond passing the operator's value through; any change to the sweep predicate or the dispatch table, both already correct.
-- Scope-Paths: agent_workflows/oc_runipd.py, agent_workflows/agy_runipd.py, agent_workflows/runner_shared.py, tests/test_run_flag_surface.py, .aw/records/specs/20260904-6m4kow-01-6m4kow-cross-type-review.spec.md
-- Item-Dependencies: none
-- Status: executed
-- Readiness: go-pending-approval
-- Set: specsweep
-- Order: 1
-- Highest E allocated: 05
-- Author: opencode/its_direct/pt3-claude-opus-5-1m-us
-- Id: ui8b9b
-- Priority: medium
-- Work-Kind: feature
-- Blocks-Release: next
-- From-Spec: 6m4kow
+## Concern
 
-## Workflow history
-- 2026-09-23 executed (aw oc run model=uri/its_direct/pt3-claude-opus-5-1m-us variant=high profile=opus): aw oc run self-finalize: ui8b9b verified (set specsweep, attempt 1). [Scope reconciliation - out-of-scope tests/test_rununify_build_parser.py: changed by the plan's approved execution (auto-reconciled by aw oc run); out-of-scope tests/test_rununify_initialize_run.py: changed by the plan's approved execution (auto-reconciled by aw oc run)]
-- 2026-09-19 approved (aw set): status set to approved
-- 2026-09-13 reviewed (opencode (its_direct/pt3-claude-opus-5-1m-us)): /plan-review ROUND 1: APPROVE WITH REVISIONS APPLIED; readiness GO - PENDING HUMAN APPROVAL. PR-701..PR-704, all FIXED, no open questions. The premise re-verified and holds: zero --type registrations on either host, so the capability is built and unreachable. Four corrections, each measured at HEAD 2674c250: F-7 the headline population went stale within hours (the sweep now returns [] because the same spec-review round that authored this plan advanced all four specs to approved, and NO spec is at to-review repo-wide), so E-02's positive case must use a fixture and must not be manufactured by moving a real spec's status; F-8 the gate paragraph asserted OQ-01 was 'Blocking: yes and unresolved' while its fields read Blocking: no / resolved, so the plan refused itself while the linter and a runner would dispatch it; F-9 half of E-05 is already done (6m4kow carries no Blocks-Release and its history records the clearing in b16e1108), so its evidence as written was unobtainable and the item is re-aimed at the two genuinely stale assertions; F-10 E-01 named a 'run' subparser that does not exist (both hosts expose start/resume). No product code changed.
+CROSS-TYPE NEEDS-REVIEW DISCOVERY IS BUILT AND UNREACHABLE, so spec `6m4kow` R-15 is satisfied at the function boundary and by nothing an operator can type. MEASURED at HEAD `9697856e`: `runner_shared.sweep_review_candidates_for_type(repo, "spec")` returned exactly the four specs then at `to-review` (`6m4kow`, `2lcqno`, `6kwd2e`, `w15vzb`), and `grep '"--type"'` returns ZERO in both `oc_runipd.py` and `agy_runipd.py`, so `aw oc run reviews --type spec` is an unrecognized-argument error. THE POPULATION FIGURE IS ALREADY STALE, corrected at review and left visible rather than quietly rewritten: at HEAD `2674c250` that same call returns `[]`, because the spec-review round that authored this plan advanced all four specs to `approved`, and no spec sits at `to-review` anywhere in the repository. THE UNREACHABILITY CLAIM, which is this plan's whole reason to exist, was RE-VERIFIED and is unchanged: zero `--type` registrations on either host. What the staleness changes is the VALIDATION, not the premise (see F-7 and E-02). The gap is deliberate and documented at the function's own definition ("An OPERATOR typing `--type spec` still cannot, because the flag does not exist yet. Reporting the latter as working would be the false claim this comment exists to prevent") and executed plan `uyeko5` excluded the flag by name.
+WHY THIS PLAN EXISTS RATHER THAN A NOTE IN THE SPEC: the maintainer ruled on 2026-09-13, during `6m4kow`'s spec review, that a release gate belongs on a PLAN and not on the spec, and that the spec's `- Blocks-Release:` is cleared once the plan carrying it is filed. This plan is that carrier. It inherits `- Blocks-Release: next` from `6m4kow`.
 
-- 2026-09-13 to-review (opencode/its_direct/pt3-claude-opus-5-1m-us): Authored during `/spec-review` of spec `6m4kow` to CARRY that spec's release gate, per the maintainer's ruling that a gate belongs on a plan rather than on a spec and that plans are preferred to backlog items. Every claim below was measured at HEAD `9697856e` rather than inherited from the spec: the sweep returning the four `to-review` specs, the zero `--type` registrations on both hosts, the flag's exclusion by executed plan `uyeko5`, the `DECLARED_BUT_NOT_OWNED_HERE` row that currently names it, and the fact that queueing a spec would reach plan-shaped code. THE SCOPE WAS CUT DOWN DURING AUTHORING, and the reason is the most important thing here: registering the flag is small, but making a selected spec actually RUN is the whole per-type dispatch table, so this plan delivers REACHABILITY and refuses to pretend it delivers execution. OQ-01 is BLOCKING and asks the maintainer to confirm that boundary is the one they want.
-- 2026-09-13 draft (opencode/its_direct/pt3-claude-opus-5-1m-us): created.
+## Scope
+
+Register `--type` on both host runners' `run` and `resume` parsers and thread it to the ALREADY-SHIPPED type-scoped sweep, so a spec awaiting review is reachable from the command line. IN: the flag on both hosts, its default (IPDs only, per spec `25kzda` 2.4a property 1), threading it to `sweep_review_candidates_for_type`, freezing it into run state per the resume rule, and the mixed-type gate becoming reachable for the first time. OUT: what a runner DOES with a selected spec once queued, which is the per-type dispatch table and is NOT this plan (see Deferred); multi-type SELECTION semantics beyond passing the operator's value through; any change to the sweep predicate or the dispatch table, both already correct.
 
 ## Goal
 

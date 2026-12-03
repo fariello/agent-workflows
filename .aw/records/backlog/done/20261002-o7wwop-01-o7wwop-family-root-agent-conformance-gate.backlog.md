@@ -1,16 +1,8 @@
-- Id: o7wwop
-- Status: done
-- Graduated-To: o7wwop
-- Set: o7wwop
-- Priority: low
-- Work-Kind: followup
-- Summary: no conformance gate asserts that every CLI family root emits a schema-valid agent record under --agent
-
-## Workflow history
-- 2026-10-13 done (aw backlog): closed by aw agy run: IPD 0qdl9e executed (every IPD carrier is executed and this run executed .aw/records/plans/executed/20261012-o7wwop-01-0qdl9e-family-root-agent-conformance-gate-for-every-cli-subparser-r.ipd.md); evidence .aw/records/plans/executed/20261012-o7wwop-01-0qdl9e-family-root-agent-conformance-gate-for-every-cli-subparser-r.ipd.md
-- 2026-10-12 graduated (aw backlog): graduated by run run-20261012T005650Z-2322198: 0qdl9e
-- 2026-10-02 created (aw backlog): no conformance gate asserts that every CLI family root emits a schema-valid agent record under --agent
-
+---
+id: o7wwop
+status: done
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/o7wwop.jsonl; use `aw show o7wwop`; agents read .aw/AGENT_QUICKSTART.md -->
 Measured in lane lbbo9s at HEAD b8e1e0157 while authoring plan 7pnneh (from backlog lbbo9s).
 
 THE GAP. The CLI parser tree has 22 nodes carrying an `_SubParsersAction` (family roots): `agy`, `agy profile`, `backlog`, `config`, `config exclude`, `host`, `ipd`, `ipd dependencies`, `oc`, `oc profile`, `project`, `prompts`, `releases`, `research`, `reviews`, `run`, `runs`, `specs`, `storage`, `upgrade-test`, `work`, `workflow`. NOT ONE of them is driven by any conformance sweep, because every existing sweep draws its universe from `command_surface.discover_parser_leaves`, and that function only yields a parser with NO subparsers, so a family root is never a leaf by construction. `tests/test_agent_surface_conformance.py` UNIVERSE (42 members) contains none of the 22.
@@ -24,3 +16,7 @@ FEASIBILITY IS MEASURED: a subprocess sweep over all 22 roots took 28.93 seconds
 WHY IT IS FILED AS `followup` AND NOT `bug`: this is MISSING COVERAGE, not a user-visible defect. The three defects it would have caught are each filed on their own merits. Per the repository perceptibility test, an absent test is not itself something a user can notice, so it does not carry a release gate.
 
 SEQUENCING, which is the one thing that must not be missed: this gate CANNOT be added green today. It would be RED on `runs` and on `config exclude`, both of which have their own open items. So it should land AFTER those two are fixed, or land with an exemption registry entry per outstanding root citing those item ids (the pattern `tests/conformance_matrix.EXEMPTION_REGISTRY` already uses, whose own module comment warns that adding an entry to silence a red sweep is the prohibited failure mode, so entries must cite a live item and be deleted by its executor). Also check first whether pending plan `gm9baj` behavioral `COMMAND_INVENTORY` gate has landed, since it occupies the same test module and a second root-sweep should be designed against whatever it lands rather than racing it.
+
+## Summary
+
+no conformance gate asserts that every CLI family root emits a schema-valid agent record under --agent

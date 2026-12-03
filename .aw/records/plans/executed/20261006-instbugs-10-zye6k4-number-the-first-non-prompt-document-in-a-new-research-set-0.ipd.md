@@ -1,30 +1,17 @@
+---
+id: zye6k4
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/zye6k4.jsonl; use `aw show zye6k4`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Number the first non-prompt document in a new research set 01, keeping 00 for the originating prompt
 
-- Date: 2026-10-06
-- Kind: child
-- Concern: Defect D12 of research report `l6cbbb`, present at HEAD `474b037a9`. `research_cmd.plan_new` takes the order from `research_cmd._next_order_for_set`, whose docstring is "Return the next NN for an existing set (max existing + 1), or 0 for a new set." So the FIRST document of a new set is numbered `00` whatever its kind; in the scratch target `aw research new --kind research-report --apply` and `aw adopt --apply` (which derives names through `research_cmd.plan_new`) both produced `...-00-<id6>-...research-report.md`. The naming contract reserves `00` for the originating prompt: spec `.aw/records/specs/implemented/20260730-2152-01-agents-artifact-organization.spec.md` says "`00` is the originating prompt (Section 4.6); `01..NN` are members", the installed research README says "(`00` is the originating prompt)", and `research_cmd.plan_new_comparison` already scaffolds "# 00 = originating prompt". But the same spec's Section 5.1 says `aw research new` should "create a new set at `NN=00`", which is the contradiction the code implemented. There is also no way to choose an order explicitly.
-- Scope: IN: when a NEW set's first document is not a `research-prompt`, number it `01` (a `research-prompt` opening a new set stays `00`); existing sets keep max+1; add `--order NN` to `aw research new` and `aw adopt` (refused if that order is already taken in the set); amend spec Section 5.1 to match Section 4.6 and record the amendment with `aw specs note`; adjust the research README template line if wording needs it; tests. OUT: renaming existing files numbered `00` that are not prompts (maintainer ruling: existing files are not renamed); the comparison scaffold (already correct); companion files (backlog `bh1cy5`).
-- Scope-Paths: agent_workflows/research_cmd.py, agent_workflows/artifact_adopt.py, agent_workflows/cli.py, .aw/records/specs/implemented/20260730-2152-01-agents-artifact-organization.spec.md, .aw/system/workflows/templates/agents-docs-research-README.md, tests/test_research_first_order.py, tests/test_research_cmd_create.py, tests/test_artifact_adopt.py, tests/test_research_date_containment.py
-- Item-Dependencies: none
-- Status: executed
-- Readiness: go-pending-approval
-- Blocks-Release: f33nrj
-- Work-Kind: bug
-- Priority: medium
-- Set: instbugs
-- Order: 10
-- Highest E allocated: 05
-- Author: antigravity/claude-opus-5.5
-- Id: zye6k4
+## Concern
 
-## Workflow history
-- 2026-10-08 executed (aw agy run model=Gemini-3.8-Flash-High): aw agy run self-finalize: zye6k4 verified (set instbugs, attempt 1). [Scope reconciliation - out-of-scope tests/test_research_index_name_fm_mismatch.py: changed by the plan's approved execution (auto-reconciled by aw agy run); in-scope-unmodified .aw/system/workflows/templates/agents-docs-research-README.md: declared-but-unmodified (auto-acknowledged by aw agy run)]
-- 2026-10-07 approved (aw set): status set to approved
-- 2026-10-07 same-status (aw set): gate on release 2.0.0 (f33nrj) at the maintainer's instruction 2026-10-06: all instbugs plans block 2.0.0
+Defect D12 of research report `l6cbbb`, present at HEAD `474b037a9`. `research_cmd.plan_new` takes the order from `research_cmd._next_order_for_set`, whose docstring is "Return the next NN for an existing set (max existing + 1), or 0 for a new set." So the FIRST document of a new set is numbered `00` whatever its kind; in the scratch target `aw research new --kind research-report --apply` and `aw adopt --apply` (which derives names through `research_cmd.plan_new`) both produced `...-00-<id6>-...research-report.md`. The naming contract reserves `00` for the originating prompt: spec `.aw/records/specs/implemented/20260730-oho30q-01-oho30q-agents-artifact-organization.spec.md` says "`00` is the originating prompt (Section 4.6); `01..NN` are members", the installed research README says "(`00` is the originating prompt)", and `research_cmd.plan_new_comparison` already scaffolds "# 00 = originating prompt". But the same spec's Section 5.1 says `aw research new` should "create a new set at `NN=00`", which is the contradiction the code implemented. There is also no way to choose an order explicitly.
 
-- 2026-10-07 reviewed (aw set): /plan-review (opencode its_direct/pt3-claude-opus-5.5-1m-us): APPROVE WITH REVISIONS APPLIED; PR-001..PR-006. Reviewed at lane HEAD `24891c7c0`; plan committed and byte-identical to the lane input, so no pre-review snapshot. Reproduced D12 for new-set report, prompt, singleton and adopt in a scratch target (F-05); a throwaway-copy mutation of exactly the proposed rule failed five existing tests (F-06). Fixed: the five tests pinning the old `00` rule are named in E-02 and their files added to Scope-Paths (PR-001); singleton path probed and tested (PR-002); `--order` threading, exit 2, range, refusal before mint or write, and `--order 00` into an existing set specified (PR-003); spec 5.1 Inputs list gains `--order`, `aw specs check` and the spec-edit rationale added (PR-004); `Carrier-Declined:` replaces the malformed carrier failing `check.ipd-uncarried-obligation`, `- Blocks-Release: next` added (PR-005); gate gains honesty rule, scope fence, spec-edit declaration, temp HOME and conditional finalize ownership (PR-006).
-- 2026-10-07 draft (antigravity/claude-opus-5.5): created.
-- 2026-10-07 to-review (antigravity/claude-opus-5.5): authored as Order 10 of Set `instbugs` after reproducing `00` on a new-set `research-report` from both `aw research new --apply` and `aw adopt --apply`, and recording the maintainer's 2026-10-06 ruling (OQ-01).
+## Scope
+
+IN: when a NEW set's first document is not a `research-prompt`, number it `01` (a `research-prompt` opening a new set stays `00`); existing sets keep max+1; add `--order NN` to `aw research new` and `aw adopt` (refused if that order is already taken in the set); amend spec Section 5.1 to match Section 4.6 and record the amendment with `aw specs note`; adjust the research README template line if wording needs it; tests. OUT: renaming existing files numbered `00` that are not prompts (maintainer ruling: existing files are not renamed); the comparison scaffold (already correct); companion files (backlog `bh1cy5`).
 
 ## Goal
 
@@ -53,7 +40,7 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
   - Expected outcome: `--order 03` on a new set yields `03`; `--order 00` adds a `research-prompt` to an existing set whose `00` is free; `--order` on an occupied slot exits 2 naming the occupant and writes nothing; `--order 100` exits 2.
   - Execution state: performed
 
-- [x] E-04 Amend spec `20260730-2152-01` Section 5.1: replace "or create a new set at `NN=00`" with wording that a new set starts at `NN=01` unless the document is a `research-prompt` (Section 4.6), and add `--order` to that section's "Inputs" list as an explicit override refused on an occupied slot; record it with `aw specs note .aw/records/specs/implemented/20260730-2152-01-agents-artifact-organization.spec.md --message "..."` citing this plan and the maintainer ruling. Check the research README template's "`00` is the originating prompt" line still reads correctly and adjust only if needed (expected: unchanged, since the rule now matches it).
+- [x] E-04 Amend spec `20260730-oho30q-01` Section 5.1: replace "or create a new set at `NN=00`" with wording that a new set starts at `NN=01` unless the document is a `research-prompt` (Section 4.6), and add `--order` to that section's "Inputs" list as an explicit override refused on an occupied slot; record it with `aw specs note .aw/records/specs/implemented/20260730-oho30q-01-oho30q-agents-artifact-organization.spec.md --message "..."` citing this plan and the maintainer ruling. Check the research README template's "`00` is the originating prompt" line still reads correctly and adjust only if needed (expected: unchanged, since the rule now matches it).
   - Depends on: E-03
   - Expected outcome: the naming list ("`00` is the originating prompt (Section 4.6)"), Section 4.6 ("the prompt is `NN=00` of its research set") and Section 5.1 agree; the spec's workflow history carries the note; `aw specs check` reports no new finding on the spec.
   - Execution state: performed
@@ -81,7 +68,7 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
 |---|---|---|
 | F-01 | A new set always starts at 0. | `research_cmd._next_order_for_set` docstring "or 0 for a new set" and `return (max(orders) + 1) if orders else 0` |
 | F-02 | Both verbs produce `00` reports. | scratch target: `aw research new --kind research-report --apply` and `aw adopt --apply` both wrote `-00-` names |
-| F-03 | The spec contradicts itself. | spec `20260730-2152-01` naming list "`00` is the originating prompt (Section 4.6)" versus Section 5.1 "create a new set at `NN=00`" |
+| F-03 | The spec contradicts itself. | spec `20260730-oho30q-01` naming list "`00` is the originating prompt (Section 4.6)" versus Section 5.1 "create a new set at `NN=00`" |
 | F-04 | The comparison scaffold is already right. | `research_cmd.plan_new_comparison` "# 00 = originating prompt" then "# 01..N = one report per model" |
 | F-05 | Reproduced at review HEAD `24891c7c0`. | scratch `private-target` install: `aw research new` report in new set `zprobe1` -> `-zprobe1-00-`; prompt in `zprobe2` -> `-00-`; second doc in `zprobe1` -> `-01-`; singleton findings -> `-zsingle-00-`; `aw adopt --set zprobe3 --apply` -> `-zprobe3-00-`; neither `research new --help` nor `adopt --help` mentions `--order` |
 | F-06 | Five existing tests pin the old rule. | in a throwaway copy, `if order_n == 0 and kind != "research-prompt": order_n = 1` after `_next_order_for_set` in `plan_new`, then the research and adopt test files: "5 failed, 182 passed" (the five named in E-02) |
@@ -116,7 +103,7 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
 
 ## Spec / documentation sync
 
-- Spec `20260730-2152-01` Section 5.1 amended and noted (E-04); research README template checked (E-04). WHY a plan edits an implemented spec: Section 5.1 contradicts the same spec's naming list and Section 4.6, the code implemented the contradicting sentence, and the maintainer ruled for the naming-list reading (OQ-01); leaving 5.1 unedited would make the spec contradict the shipped code instead.
+- Spec `20260730-oho30q-01` Section 5.1 amended and noted (E-04); research README template checked (E-04). WHY a plan edits an implemented spec: Section 5.1 contradicts the same spec's naming list and Section 4.6, the code implemented the contradicting sentence, and the maintainer ruled for the naming-list reading (OQ-01); leaving 5.1 unedited would make the spec contradict the shipped code instead.
 
 ## Open questions
 
@@ -125,7 +112,7 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
 - Blocking: no
 - Status: resolved
 - Owner: maintainer
-- Resolution or deferral rationale: RESOLVED by the maintainer on 2026-10-06, choosing the recommended option when asked: a non-prompt document that opens a new set gets `01` (`00` stays reserved for a prompt); add `--order` to `aw research new` and `aw adopt`; amend spec `20260730-2152-01` Section 5.1; existing files are not renamed.
+- Resolution or deferral rationale: RESOLVED by the maintainer on 2026-10-06, choosing the recommended option when asked: a non-prompt document that opens a new set gets `01` (`00` stays reserved for a prompt); add `--order` to `aw research new` and `aw adopt`; amend spec `20260730-oho30q-01` Section 5.1; existing files are not renamed.
 
 ## Validation and cross-check (verify before reporting done)
 
@@ -281,4 +268,4 @@ Validation-state rule: inspect evidence in a separate pass. Do not mark a `V-*` 
 - Size assessment: standard
 - Cohesion rationale: the numbering rule, its override, and the spec sentence that states it are one contract change.
 
-EXECUTION CONTRACT. OQ-01 is resolved (maintainer, 2026-10-06); no question is open. Execute E-items in order (E-01 to E-05). Commit only files changed for this plan through `aw commit zye6k4 -- <paths>`, never `git add -A`, never push; verify the staged set with `git diff --cached --name-only` first, since this is a shared checkout. HONESTY RULE (hard MUST): every `V-*` demands PASTED actual output; run the suite BARE as `python3 -m pytest` and paste the actual summary line; a claim without pasted output satisfies no item. Run every scratch install and `aw` subprocess with `AW_NO_REEXEC=1` and `HOME` pointed at a temp dir. SPEC EDIT: this plan amends implemented spec `20260730-2152-01` (declared in `- Scope-Paths:`, reason in the spec-sync section). SCOPE FENCE: `- Scope-Paths:` is a DECLARATION; an out-of-scope edit (for example another test found pinning the old rule) is made and then justified at finalize with `--scope-reason`, and a declared path left unmodified is acknowledged with `--scope-ack`. LIFECYCLE, CONDITIONAL OWNERSHIP: under `aw oc run` / `aw agy run` the runner finalizes this plan after its merge-and-revalidate gate, so the executor does not; in a hand execution, the executor fills every `V-*`, confirms `aw ipd lint --phase pre-transition` conforms, and transitions with `aw ipd finalize zye6k4`, never by a hand `git mv`.
+EXECUTION CONTRACT. OQ-01 is resolved (maintainer, 2026-10-06); no question is open. Execute E-items in order (E-01 to E-05). Commit only files changed for this plan through `aw commit zye6k4 -- <paths>`, never `git add -A`, never push; verify the staged set with `git diff --cached --name-only` first, since this is a shared checkout. HONESTY RULE (hard MUST): every `V-*` demands PASTED actual output; run the suite BARE as `python3 -m pytest` and paste the actual summary line; a claim without pasted output satisfies no item. Run every scratch install and `aw` subprocess with `AW_NO_REEXEC=1` and `HOME` pointed at a temp dir. SPEC EDIT: this plan amends implemented spec `20260730-oho30q-01` (declared in `- Scope-Paths:`, reason in the spec-sync section). SCOPE FENCE: `- Scope-Paths:` is a DECLARATION; an out-of-scope edit (for example another test found pinning the old rule) is made and then justified at finalize with `--scope-reason`, and a declared path left unmodified is acknowledged with `--scope-ack`. LIFECYCLE, CONDITIONAL OWNERSHIP: under `aw oc run` / `aw agy run` the runner finalizes this plan after its merge-and-revalidate gate, so the executor does not; in a hand execution, the executor fills every `V-*`, confirms `aw ipd lint --phase pre-transition` conforms, and transitions with `aw ipd finalize zye6k4`, never by a hand `git mv`.

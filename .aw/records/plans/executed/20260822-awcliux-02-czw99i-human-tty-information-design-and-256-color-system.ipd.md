@@ -1,22 +1,17 @@
+---
+id: czw99i
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/czw99i.jsonl; use `aw show czw99i`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Human TTY Information Design and 256-Color System
 
-- Date: 2026-08-22
-- Kind: child
-- Concern: Make interactive output compact, organized, self-documenting, and actionable.
-- Scope: Shared TTY components, family recipes, help/errors, width, and accessibility.
-- Status: executed
-- Set: awcliux
-- Order: 2
-- Highest E allocated: 03
-- Author: OpenAI
-- Id: czw99i
+## Concern
 
-## Workflow history
-- 2026-08-23 approved (aw set): status set to approved
+Make interactive output compact, organized, self-documenting, and actionable.
 
-- 2026-08-22 draft (OpenAI): made `aw doctor` the reference human diagnostic view after user feedback.
-- 2026-08-22 /plan-review (opencode its_direct/pt3-claude-opus-4.8-1m-us): APPROVE WITH REVISIONS APPLIED; PR-001 (execution contract), PR-002 (V-02/V-03 concrete evidence), PR-003 (extend existing STATUS_COLOR_256, no parallel palette), PR-004 (Unicode ASCII fallback moved in-scope), PR-005 (name check exit-contract invariant + test), PR-006 (Status draft->reviewed).
-- 2026-08-22 executed (opencode (its_direct/pt3-claude-opus-4.8-1m-us)): E-01..E-03 executed via agy/Gemini (committed 0870c8c: term.py components + 256 palette extension, cli.py check recipe + help standardization, renderers.py; tests). Code + self-docs only, no .md authored. Run errored on spurious brain-path AFTER commit, before checkbox marking; opencode independently verified (Term components + ASCII fallback, aw check exit contract 0/1/2 preserved, help standardization), 28 module tests + full suite 1914 passed 1 skipped (pytest rc=0), filled E/V. Terminal transition to executed/.
+## Scope
+
+Shared TTY components, family recipes, help/errors, width, and accessibility.
 
 ## Goal
 
@@ -35,7 +30,7 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
 
 ### Material change 2: Doctor-derived recipes
 
-- [x] E-02 Extract `doctor`'s organization into inspect/list, check/diagnose, and preview/apply recipes; migrate `aw check` first as the proving adopter. Preserve `check`'s existing exit contract exactly: `0` clean / `1` findings / `2` cannot-run via the `Drift`/`drift_exit_code` convention (`agent_workflows/artifact_core.py:262-266`), which spec `20260818-1525-01` G6 mandates. Layout may change; facts and exit codes may not.
+- [x] E-02 Extract `doctor`'s organization into inspect/list, check/diagnose, and preview/apply recipes; migrate `aw check` first as the proving adopter. Preserve `check`'s existing exit contract exactly: `0` clean / `1` findings / `2` cannot-run via the `Drift`/`drift_exit_code` convention (`agent_workflows/artifact_core.py:262-266`), which spec `20260818-syhlhc-01` G6 mandates. Layout may change; facts and exit codes may not.
   - Depends on: E-01
   - Expected outcome: `check` is as well arranged as `doctor` while its facts and `0`/`1`/`2` exit classification are byte-for-byte unchanged in agent mode.
   - Execution state: performed
@@ -122,7 +117,7 @@ Validation-state rule: inspect evidence in a separate pass. Do not mark a `V-*` 
   - Result: pass
 - [x] V-02 validates E-02
   - Required evidence: PTY golden tests show `aw check` rendered with the doctor-derived recipe (summary-first, grouped, severity-labeled) across clean/empty/findings/preview/cannot-run; AND a test asserts `check`'s agent-mode facts and `0`/`1`/`2` exit codes are unchanged from the pre-migration baseline (the `drift_exit_code` contract). Paste the passing test output and both goldens.
-  - Observed evidence: aw check migrated to inspect/list + check/diagnose + preview/apply recipes extracted from doctor; exit contract preserved EXACTLY (0 clean / 1 findings / 2 cannot-run via Drift/drift_exit_code, spec 20260818-1525-01 G6). Facts + exit codes unchanged; layout only. tests.CheckRecipeUnitTests + CheckRecipeGoldenAndWidthTests pass. PASS.
+  - Observed evidence: aw check migrated to inspect/list + check/diagnose + preview/apply recipes extracted from doctor; exit contract preserved EXACTLY (0 clean / 1 findings / 2 cannot-run via Drift/drift_exit_code, spec 20260818-syhlhc-01 G6). Facts + exit codes unchanged; layout only. tests.CheckRecipeUnitTests + CheckRecipeGoldenAndWidthTests pass. PASS.
   - Result: pass
 - [x] V-03 validates E-03
   - Required evidence: golden tests for root/family/leaf `help`, `-h`, an empty family, and an invalid call at 40/80/120 columns show purpose, syntax, defaults, safety, exits, agent behavior, and two examples, and each error path prints a correct next command; ASCII-fallback and ANSI-stripped variants remain complete. Paste the passing test output and representative goldens.

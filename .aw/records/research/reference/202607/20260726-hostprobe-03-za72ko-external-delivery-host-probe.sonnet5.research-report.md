@@ -1,16 +1,8 @@
 ---
 id: za72ko
-created: 20260726
-set: hostprobe
-order: 03
-topic: []
-model: sonnet5
-kind: research-report
 status: reference
-outcome: adopted
-summary: Migrated from 20260726-hostprobe-03-za72ko-external-delivery-host-probe.sonnet5.research-report.md.
-consumed-by: []
 ---
+<!-- aw-managed: metadata lives in .aw/records/meta/za72ko.jsonl; use `aw show za72ko`; agents read .aw/AGENT_QUICKSTART.md -->
 # External Delivery of Agent-Workflow Content: Host Resolution/Follow Probe
 
 **Scope:** For each host, can it RESOLVE (load into context) and then FOLLOW (act on) agent-workflow instruction content that lives outside the working repository (T1), in a host-native skill file with no in-repo pointer (T2), or at a home-dir/global location (T3)?
@@ -18,6 +10,10 @@ consumed-by: []
 **Method note:** This report is built entirely from published, dated vendor documentation, official GitHub repos, and public issue trackers retrieved via web search on 2026-07-26. No host application was actually launched and probed with a live `PROBE-OK.txt`-style fixture in this pass — that would require shell access to each tool's runtime, which was not available here. Every claim below is therefore a **documentation-verified** claim, not a **live-tested** one, and is labeled accordingly. Where docs are silent or sources conflict, this is stated explicitly rather than inferred.
 
 ---
+
+## Summary
+
+Migrated from 20260726-hostprobe-03-za72ko-external-delivery-host-probe.sonnet5.research-report.md.
 
 ## 1. Executive summary
 

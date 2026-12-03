@@ -1,30 +1,17 @@
+---
+id: 0hz005
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/0hz005.jsonl; use `aw show 0hz005`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Remove partition's unreachable 'unknown' key from both machine surfaces
 
-- Date: 2026-10-02
-- Kind: child
-- Concern: `aw partition` emits an `unknown` key on BOTH of its machine surfaces (the `--agent` `aw.agent/v1` record and the `--json` payload) that is unconditionally the empty list, so no caller can ever learn anything from it. `partition.collect` has exactly ONE `return` statement in its own body, `return candidates, []`, which constructs the second tuple element as a literal at the return site; there is no accumulator, no `append`, and no name bound to it anywhere in the function, so no code path can populate it. An unknown selector does not flow into it but raises `ValueError` from one of eleven raise sites, which `run_partition` catches and reports on stderr at exit 2 with no record built at all. This is a REGRESSION and not an original design: the key was genuinely populated when `xu3yxw` introduced it and was still live at `jfza7e`, and commit `36f23dc04` (plan `j3rlrf`, "Require artifact type flag in aw partition and support backlog and specs") deleted the accumulator and the stderr reporting loop in favor of refusing explicitly selected unknown ids with exit 2, while leaving both dict keys in place. The refuse-don't-report decision was deliberate and shipped; the vestigial key was left behind.
-- Scope: Delete the dead field and the dead plumbing that feeds it. IN: `collect`'s return type narrows from `Tuple[List[_att.Item], List[str]]` to `List[_att.Item]` and its one `return` drops the literal `[]`; `run_partition`'s single call site stops unpacking a two-tuple; the `"unknown"` entry is removed from the `is_agent` record and from the `is_json` payload; the six unpacking test call sites stop unpacking and the one assertion pinning the key's presence is INVERTED to assert its absence, so the removal is guarded rather than merely performed; a `Changed` CHANGELOG entry records the surface change. OUT: every other output key (`shards`, `commands`, `split_components`, `cycles`) is untouched in name, order and value; no selector, filter, ordering, packing or formatting behavior changes; the eleven `ValueError` raise sites and their messages are untouched, including both "unknown selector" messages, which are the refusal path and are NOT this key; `partition`'s unredacted `commands` leak is `z7ci8k`'s work and is not touched here; and `partition`'s total non-support for `--fields` projection is a separate pre-existing gap recorded in Deferred.
-- Scope-Paths: agent_workflows/partition.py, tests/test_partition.py, CHANGELOG.md
-- Item-Dependencies: none
-- Status: executed
-- Readiness: go-pending-approval
-- Work-Kind: chore
-- Priority: low
-- From-Backlog: vf3mw2
-- Set: vf3mw2
-- Order: 1
-- Highest E allocated: 05
-- Author: opencode its_direct/pt3-claude-opus-5-1m-us
-- Id: 0hz005
+## Concern
 
-## Workflow history
-- 2026-10-03 executed (aw agy run model=Gemini-3.8-Flash-High): aw agy run self-finalize: 0hz005 verified (set vf3mw2, attempt 1).
-- 2026-10-03 approved (aw set): status set to approved
-- 2026-10-02 reviewed (aw set): /plan-review: APPROVE WITH REVISIONS APPLIED; PR-001..PR-006 fixed
+`aw partition` emits an `unknown` key on BOTH of its machine surfaces (the `--agent` `aw.agent/v1` record and the `--json` payload) that is unconditionally the empty list, so no caller can ever learn anything from it. `partition.collect` has exactly ONE `return` statement in its own body, `return candidates, []`, which constructs the second tuple element as a literal at the return site; there is no accumulator, no `append`, and no name bound to it anywhere in the function, so no code path can populate it. An unknown selector does not flow into it but raises `ValueError` from one of eleven raise sites, which `run_partition` catches and reports on stderr at exit 2 with no record built at all. This is a REGRESSION and not an original design: the key was genuinely populated when `xu3yxw` introduced it and was still live at `jfza7e`, and commit `36f23dc04` (plan `j3rlrf`, "Require artifact type flag in aw partition and support backlog and specs") deleted the accumulator and the stderr reporting loop in favor of refusing explicitly selected unknown ids with exit 2, while leaving both dict keys in place. The refuse-don't-report decision was deliberate and shipped; the vestigial key was left behind.
 
-- 2026-10-02 /plan-review (opencode its_direct/pt3-claude-opus-5.5-1m-us): APPROVE WITH REVISIONS APPLIED; PR-001, PR-002, PR-003, PR-004, PR-005, PR-006. All load-bearing claims re-measured at HEAD `45529f342` and hold (one return in `collect`, five `unknown` hits, exit 2 with no record, no tag contains `309bc7909`, 22 tests pass, mypy clean). Fixed: wrong helper name for the `Tuple` use, a grep classification that named a producer the grep cannot see, a no-op en/em dash grep, an unconditional begin/finalize instruction, a test count used as a bar, and two self-resolved questions with `Owner: none`.
-- 2026-10-02 draft (opencode its_direct/pt3-claude-opus-5-1m-us): created.
-- 2026-10-02 to-review (opencode its_direct/pt3-claude-opus-5-1m-us): Authored from backlog item `vf3mw2` (graduating it). Re-measured every claim in the item at HEAD `96c6d153d` and both hold: `collect` has exactly one return statement returning a literal `[]` for the unknown list, and an unknown selector raises instead. Resolved the item's one real obstacle, the "a consumer may read the key's presence" objection, from repository evidence rather than deferring it to the maintainer: `aw partition` has NEVER shipped in a tagged release (F-05), so the published-contract concern it rests on does not apply, and the key's removal is additive-safe under the `aw.agent/v1` evolution contract it would otherwise collide with. Found and recorded that the dead key is a REGRESSION from a deliberate policy change (F-02) rather than an original design, which is what makes removal the honest fix rather than re-populating it.
+## Scope
+
+Delete the dead field and the dead plumbing that feeds it. IN: `collect`'s return type narrows from `Tuple[List[_att.Item], List[str]]` to `List[_att.Item]` and its one `return` drops the literal `[]`; `run_partition`'s single call site stops unpacking a two-tuple; the `"unknown"` entry is removed from the `is_agent` record and from the `is_json` payload; the six unpacking test call sites stop unpacking and the one assertion pinning the key's presence is INVERTED to assert its absence, so the removal is guarded rather than merely performed; a `Changed` CHANGELOG entry records the surface change. OUT: every other output key (`shards`, `commands`, `split_components`, `cycles`) is untouched in name, order and value; no selector, filter, ordering, packing or formatting behavior changes; the eleven `ValueError` raise sites and their messages are untouched, including both "unknown selector" messages, which are the refusal path and are NOT this key; `partition`'s unredacted `commands` leak is `z7ci8k`'s work and is not touched here; and `partition`'s total non-support for `--fields` projection is a separate pre-existing gap recorded in Deferred.
 
 ## Goal
 

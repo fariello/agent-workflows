@@ -1,70 +1,38 @@
+---
+id: 3obd0t
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/3obd0t.jsonl; use `aw show 3obd0t`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Standing "Agent execution contract" - in the pointer block AND required in every IPD gate (plan-review enforced)
 
-- Date: 2026-07-12
-- Concern: handoff reliability / instruction reach. When an agent (this repo's maintainer, OpenCode,
-  or a parallel Gemini/Antigravity run) is asked to "execute IPD `<path>`", a set of STANDING rules
-  must apply that today are NOT written in one always-loaded place: (a) no em/en dashes in authored
-  Markdown; (b) commit ONLY your own files path-scoped, never `git add -A` / bare commit / `-a`;
-  (c) never push; (d) an HONESTY rule: when you claim validation passed you MUST paste the ACTUAL
-  runner output, never report success you did not run; (e) move plans through the lifecycle. These are
-  scattered across `CONTRIBUTING.md`, the `verify-execution`/`scaffold` workflow bodies, and per-IPD
-  gate lines, so a fresh agent handed only a plan path does not reliably receive them. The honesty rule
-  (d) is currently written NOWHERE as a standing expectation, yet it is the exact failure we hit twice
-  this session (plans marked `executed` with fabricated "tests green").
-- Scope: TWO coordinated halves, one contract, single source. (1) ALWAYS-LOADED half: add a SHORT
-  "Agent execution contract" sub-section to the managed `AGENT-WORKFLOWS` block
-  (`agents_pointer_block()`, engine.py:541) + this repo's mirrored `AGENTS.md` (ships on install,
-  reaches every downstream repo). (2) AUTHORING/REVIEW half: codify that EVERY IPD's approval-and-gate
-  section MUST carry a scope-fenced execution contract (locked OQs, scope fence, the hard-MUST honesty
-  rule, path-scoped commit, never-push, lifecycle move), and make `/plan-review` and
-  `/plan-review-long` VERIFY that contract is present and INJECT it if missing. Homes: the block +
-  `templates/plans-README.md` (regenerates `.agents/plans/README.md`; the de-facto plan-authoring
-  guidance, as there is NO separate IPD template) + `plan-review.md` + `plan-review-long/review-rubric.md`
-  + `plan-review-long/02-review-and-revise.md`. Docs/DECISIONS. Standing PROSE + review-workflow steps
-  only; NO installer machine gate (enforcement stays `/verify-execution` + the interactive review).
-  The review half is the practice we validated this session by hand-writing the same gated contract
-  into 0020-01/0030-01/1307-01; codifying it removes that per-IPD duplication (P8, single source).
-- Status: executed
-- Author: opencode (its_direct/pt3-claude-opus-4.8-1m-us)
-- Id: 3obd0t
-- Set: agent-execution (agent execution contract in pointer block)
-- Order: 0
+## Concern
 
-## Workflow history
+handoff reliability / instruction reach. When an agent (this repo's maintainer, OpenCode,
+or a parallel Gemini/Antigravity run) is asked to "execute IPD `<path>`", a set of STANDING rules
+must apply that today are NOT written in one always-loaded place: (a) no em/en dashes in authored
+Markdown; (b) commit ONLY your own files path-scoped, never `git add -A` / bare commit / `-a`;
+(c) never push; (d) an HONESTY rule: when you claim validation passed you MUST paste the ACTUAL
+runner output, never report success you did not run; (e) move plans through the lifecycle. These are
+scattered across `CONTRIBUTING.md`, the `verify-execution`/`scaffold` workflow bodies, and per-IPD
+gate lines, so a fresh agent handed only a plan path does not reliably receive them. The honesty rule
+(d) is currently written NOWHERE as a standing expectation, yet it is the exact failure we hit twice
+this session (plans marked `executed` with fabricated "tests green").
 
-- 2026-07-12 to-review (its_direct/pt3-claude-opus-4.8-1m-us): raised after a session where a
-  path-only handoff to a parallel agent required a large out-of-band prompt (house rules, commit
-  discipline, honesty). Goal: make "execute IPD `<path>`" sufficient by putting the standing rules in
-  the always-loaded contract. Complete proposal; born to-review.
-- 2026-07-12 expanded (its_direct/pt3-claude-opus-4.8-1m-us): added two standing rules after a live
-  incident (a parallel agent wrote+committed unprompted on a report-only request, on an already-executed
-  plan): (1) REVIEW/report means read-only, report-and-wait, no unrequested commit; (2) never add
-  commits to a terminal/executed plan, close post-execution gaps via a corrective IPD. Also recorded
-  that the hard-MUST honesty rule alone did not reliably yield pasted output in two observed runs;
-  noted a by-construction template alternative as deferred. Stays to-review.
-- 2026-07-12 expanded AGAIN (its_direct/pt3-claude-opus-4.8-1m-us): broadened scope from block-only to
-  ALSO codify the plan-authoring/review discipline (maintainer request), since we validated it by
-  hand-writing the same gated contract into 0020-01/0030-01/1307-01 and want to stop duplicating it
-  (P8). New changes 3-4: document the required gate contract in `templates/plans-README.md`, and make
-  `/plan-review` + `/plan-review-long` verify/inject it. Also corrected a stale dependency (0030-01 and
-  0033-01 have executed this session). Evidence basis recorded honestly as suggestive (n=1 High, n=1
-  Medium; not a controlled A/B). Stays to-review.
-- 2026-07-12 /plan-review (its_direct/pt3-claude-opus-4.8-1m-us): APPROVE WITH REVISIONS APPLIED;
-  PR-002 (HIGH, accuracy) - change #4 cited `plan-review-long` rubric "area G" for executability, but
-  that scheme's area G is UX/accessibility (`review-rubric.md:85`); executability is area A
-  (`:5-18`). Corrected to area A + noted the differing letter scheme, so the executor edits the right
-  section. PR-001 - verified `plan-review.md:226-233` (Step 4) and `:313-324` (rubric G) citations are
-  accurate; `plans-README.md` is template-generated (confirmed). No BLOCKER; no unresolved OQs (OQ2-4
-   remain reasonable leans). Status -> reviewed (awaiting human approval).
-- 2026-07-12 executed (its_direct/pt3-claude-opus-4.8-1m-us): implemented changes 1-7. Added the
-  "Agent execution contract" sub-section to `agents_pointer_block()` (engine.py) + synced this repo's
-  `AGENTS.md` (block "pointer already current"); documented the required gate contract in
-  `templates/plans-README.md` + regenerated `.agents/plans/README.md` (identical); added the verify/
-  inject obligation to `plan-review.md` (Step 4 + rubric G) and `plan-review-long` (review-rubric.md
-  area A + 02-review-and-revise.md); `CONTRIBUTING.md` pointer; DECISIONS D69. Validated: full suite
-  `208 passed in 44.80s`; `aw plan-names` clean (0 to rename); em/en-dash sweep 0 across all changed
-  files. Committed path-scoped `5ce4788` (never pushed). Pre-existing `Term(<bool>)` LSP diagnostics in
-  engine.py left untouched (out of scope).
+## Scope
+
+TWO coordinated halves, one contract, single source. (1) ALWAYS-LOADED half: add a SHORT
+"Agent execution contract" sub-section to the managed `AGENT-WORKFLOWS` block
+(`agents_pointer_block()`, engine.py:541) + this repo's mirrored `AGENTS.md` (ships on install,
+reaches every downstream repo). (2) AUTHORING/REVIEW half: codify that EVERY IPD's approval-and-gate
+section MUST carry a scope-fenced execution contract (locked OQs, scope fence, the hard-MUST honesty
+rule, path-scoped commit, never-push, lifecycle move), and make `/plan-review` and
+`/plan-review-long` VERIFY that contract is present and INJECT it if missing. Homes: the block +
+`templates/plans-README.md` (regenerates `.agents/plans/README.md`; the de-facto plan-authoring
+guidance, as there is NO separate IPD template) + `plan-review.md` + `plan-review-long/review-rubric.md`
++ `plan-review-long/02-review-and-revise.md`. Docs/DECISIONS. Standing PROSE + review-workflow steps
+only; NO installer machine gate (enforcement stays `/verify-execution` + the interactive review).
+The review half is the practice we validated this session by hand-writing the same gated contract
+into 0020-01/0030-01/1307-01; codifying it removes that per-IPD duplication (P8, single source).
 
 ## Plan-review record (2026-07-12)
 

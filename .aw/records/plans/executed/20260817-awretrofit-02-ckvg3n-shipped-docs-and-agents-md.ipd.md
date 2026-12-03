@@ -1,23 +1,17 @@
+---
+id: ckvg3n
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/ckvg3n.jsonl; use `aw show ckvg3n`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Sweep shipped/executed workflow bodies + index.md + templates + AGENTS.md generator to .aw/ paths
 
-- Date: 2026-08-17
-- Kind: child
-- Concern: Release-review 20260817-153418 findings S4-D01 + S4-D02: the SHIPPED, agent-executed workflow bodies, the workflow `index.md`, the record-README templates, and the always-loaded AGENTS.md managed block still instruct agents to use legacy `.agents/` paths that do not exist in a fresh/migrated `.aw/` repo. Additionally one SHIPPED TOOL (`normalize_plan_names.py`) is behaviorally legacy-only (scans `.agents/` not `.aw/records/`), a Order-01-class bug hiding among the prose.
-- Scope: Correct every SHIPPED instruction/tool that misdirects an agent post-migration: (1) workflow bodies under `.aw/system/workflows/**` that give executable `.agents/` paths; (2) `index.md` invocation catalog + VERSION-source note; (3) `.aw/system/templates/**` record-README stubs; (4) the AGENTS.md managed-block GENERATOR (fix the template in engine.py, regenerate, do NOT hand-edit the artifact); (5) `normalize_plan_names.py` behavioral scan root (layout-aware + fallback, like Order 01). PRESERVE the deliberately layout-agnostic release-review runbook fallbacks (lead with `.aw/`, keep `.agents/` as named legacy). OUT: CLI help strings + module docstrings (Order 05), historical DECISIONS/CHANGELOG (acceptable history).
-- Status: executed
-- Set: awretrofit
-- Order: 2
-- Highest E allocated: 06
-- Author: opencode Opus 4.8 (its_direct/pt3-claude-opus-4.8-1m-us)
-- Id: ckvg3n
+## Concern
 
-## Workflow history
+Release-review 20260817-153418 findings S4-D01 + S4-D02: the SHIPPED, agent-executed workflow bodies, the workflow `index.md`, the record-README templates, and the always-loaded AGENTS.md managed block still instruct agents to use legacy `.agents/` paths that do not exist in a fresh/migrated `.aw/` repo. Additionally one SHIPPED TOOL (`normalize_plan_names.py`) is behaviorally legacy-only (scans `.agents/` not `.aw/records/`), a Order-01-class bug hiding among the prose.
 
-- 2026-08-17 draft (opencode Opus 4.8 (its_direct/pt3-claude-opus-4.8-1m-us)): created.
-- 2026-08-17 authored (opencode Opus 4.8): filled from release-review run 20260817-153418 findings S4-D01 + S4-D02 (Set awretrofit Order 02).
-- 2026-08-17 /plan-review (opencode Opus 4.8 its_direct/pt3-claude-opus-4.8-1m-us): APPROVE WITH REVISIONS APPLIED. Structural preflight conforming. Verified citations against real code: E-01 tool-invocation lines (setup-repo.md:33/126 -> `.agents/workflows/...tools/...` while tools ship at `.aw/system/workflows/...tools/`) accurate; E-04 generator location confirmed (engine.py agents_managed_block). Findings: PR-001 (HIGH) E-04 was materially incomplete - the generator is ALREADY layout-parameterized (engine.py:867-884) but its `aw` branch emits `.aw/records/{research,walkthroughs,specs}` while the real layout is `.aw/records/docs/{...}` (verified via `aw path records`+`ls`), AND this repo's AGENTS.md is in legacy mode (24 `.agents/` refs), so E-04 rescoped to fix both the docs/ sub-paths and the legacy target_layout selection; PR-002 (LOW) E-05 miscited `plans.py:62` -> corrected to `normalize_plan_names.py:62`; PR-003 (MEDIUM) the tool is a SHIPPED standalone script and cannot import `resolve_record_path`, so E-05 must inline its resolution. All FIXED in place. OQ-01 already resolved. No open questions; GO - PENDING HUMAN APPROVAL.
-- 2026-08-17 renamed to Set-clustering grammar (opencode Opus 4.8): `aw plans mv ckvg3n` -> 20260817-awretrofit-02-ckvg3n-shipped-docs-and-agents-md.md (canonical YYYYMMDD-<set-id>-NN-<id6>-<slug>); the whole awretrofit Set was renamed for consistency and the tooling gaps captured in backlog vf03z3.
-- 2026-08-17 executed (opencode Opus 4.8 its_direct/pt3-claude-opus-4.8-1m-us): human approved Order 02; implemented E-01..E-06 in commit e2a362b (swept ~34 shipped bodies + index.md + templates + AGENTS.md generator/regeneration + AGENT-PLANS block + normalize_plan_names.py + drift-guard test). During execution refined PR-001: there was NO legacy-mode SELECTION bug (the installer already resolves aw for this repo); the tracked AGENTS.md was simply stale, so E-04(b) resolved to a plain regenerate via the real code path. V-01..V-06 verified (bundle .aw/-clean outside allowlist, index.md 0 legacy, templates retitled, AGENTS.md 0 legacy with docs/ sub-paths + round-trip no-op, tool layout-aware repro, drift-guard mutation RED->GREEN, wheel ships corrected bundle, full serial suite 986 passed / 1 skipped). pre-transition lint conforming; moved pending -> executed/.
+## Scope
+
+Correct every SHIPPED instruction/tool that misdirects an agent post-migration: (1) workflow bodies under `.aw/system/workflows/**` that give executable `.agents/` paths; (2) `index.md` invocation catalog + VERSION-source note; (3) `.aw/system/templates/**` record-README stubs; (4) the AGENTS.md managed-block GENERATOR (fix the template in engine.py, regenerate, do NOT hand-edit the artifact); (5) `normalize_plan_names.py` behavioral scan root (layout-aware + fallback, like Order 01). PRESERVE the deliberately layout-agnostic release-review runbook fallbacks (lead with `.aw/`, keep `.agents/` as named legacy). OUT: CLI help strings + module docstrings (Order 05), historical DECISIONS/CHANGELOG (acceptable history).
 
 ## Goal
 
@@ -129,7 +123,7 @@ From release-review run 20260817-153418 (per-file counts re-measured post-Order-
 
 ## Spec / documentation sync
 
-- The controlling spec 20260810-1447-01 is already `implemented`; this Order fixes shipped artifacts that
+- The controlling spec 20260810-hc47zz-01 is already `implemented`; this Order fixes shipped artifacts that
   should have been reconciled during that migration. No spec status change; note the completion in the
   orchestrator. AGENTS.md is regenerated, not hand-synced.
 

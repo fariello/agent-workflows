@@ -108,10 +108,10 @@ durable, pushable file. While drafting:
 Write ONE document to `.aw/records/prompts/untracked/YYYYMMDD-HHMM-NN-session-handoff-<slug>.md` (slug is a
 short focus, or `resume`). Create the `untracked/` dir if absent (`mkdir -p .aw/records/prompts/untracked`);
 it is gitignored (by `records/*/untracked/` in `.aw/.gitignore`) so nothing there can be committed.
-Front-matter: `Kind: session-handoff`, `Status: draft`,
+Front-matter: `prompt_kind: session-handoff`, `status: draft`,
 date, purpose, and a "read this first" line. Order the body so the session-context core leads:
 
-1. Header (`Kind: session-handoff`, date, purpose, read-this-first).
+1. Header (`prompt_kind: session-handoff`, date, purpose, read-this-first).
 2. Session context (Step 1) - the main body.
 3. Working style, preferences, and nuance (Step 2).
 4. How to use this / recommended first moves (an ordered short list).
@@ -132,7 +132,7 @@ is a hand-authored example of the sections and the nuance layer. Copy its struct
 - [ ] Every required section is present or explicitly "N/A because ...".
 - [ ] The Sensitivity and privacy contract was applied: sensitive items omitted, or reframed WITH
       the human's approval of the wording; no raw secrets; when unsure, asked.
-- [ ] The file is in `.aw/records/prompts/untracked/`, `Kind: session-handoff`, `Status: draft`.
+- [ ] The file is in `.aw/records/prompts/untracked/`, `prompt_kind: session-handoff`, `status: draft`.
 - [ ] `aw check-local-leaks <the file>` (or `python -m agent_workflows check-local-leaks .`) run and
       any hit resolved.
 - [ ] NOT staged, committed, or pushed. No product-code change.

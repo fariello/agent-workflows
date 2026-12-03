@@ -1,29 +1,17 @@
+---
+id: vql6j0
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/vql6j0.jsonl; use `aw show vql6j0`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Settle the gate-summary refusal wording on the shared descriptive vocabulary and retire its last inline copy
 
-- Date: 2026-10-12
-- Kind: child
-- Concern: Backlog `303k5n` asks whether the `--gate-summary` refusal should adopt the shared Section 8.8 descriptive-refusal vocabulary. Re-verification at HEAD `76204c8f4` shows the CLI half of that decision was already made and shipped by plan `m94eht`, but the old one-sentence wording survives in `attention_contract.validate_gate_flags`, and the non-regression test still carries a comment describing the retired wording, so the decision is not yet recorded or finished.
-- Scope: Route the `summary` arm of `attention_contract.validate_gate_flags` through `attention_contract.refuse_unsafe_descriptive` so every `--gate-summary` refusal in the code base speaks one vocabulary; correct the stale comment in `tests/test_specs_releases_descriptive_safety.py::test_non_regression_already_validated_run_set_flags_preserved`; add behavioral tests for the validator's summary arm; record the decision in the CHANGELOG.
-- Scope-Paths: agent_workflows/attention_contract.py, tests/test_specs_releases_descriptive_safety.py, tests/test_gate_summary_refusal_vocabulary.py, CHANGELOG.md
-- Item-Dependencies: none
-- Status: executed
-- Readiness: go-pending-approval
-- Work-Kind: chore
-- Priority: low
-- From-Backlog: 303k5n
-- Set: 303k5n
-- Order: 1
-- Highest E allocated: 04
-- Author: opencode
-- Id: vql6j0
+## Concern
 
-## Workflow history
-- 2026-10-13 executed (aw agy run model=Gemini-3.8-Flash-High): aw agy run self-finalize: vql6j0 verified (set 303k5n, attempt 1).
-- 2026-10-12 approved (aw set): status set to approved
+Backlog `303k5n` asks whether the `--gate-summary` refusal should adopt the shared Section 8.8 descriptive-refusal vocabulary. Re-verification at HEAD `76204c8f4` shows the CLI half of that decision was already made and shipped by plan `m94eht`, but the old one-sentence wording survives in `attention_contract.validate_gate_flags`, and the non-regression test still carries a comment describing the retired wording, so the decision is not yet recorded or finished.
 
-- 2026-10-12 reviewed (opencode/its_direct/pt3-claude-opus-5.5-1m-us): /plan-review: APPROVE WITH REVISIONS APPLIED; PR-001..PR-004 fixed. Re-verified at ba0fb6975: F-01..F-06 reproduce; validate_gate_flags returns the old wording for newline, BEL, 301 and 400 chars and None at 300; refuse_unsafe_descriptive gives the three specific messages; the five related test files pass (1051 passed).
-- 2026-10-12 draft (opencode): created.
-- 2026-10-12 to-review (opencode): authored from backlog 303k5n after re-verifying the premise against HEAD 76204c8f4; premise found drifted (inline refusal already removed by m94eht), plan scoped to the residue.
+## Scope
+
+Route the `summary` arm of `attention_contract.validate_gate_flags` through `attention_contract.refuse_unsafe_descriptive` so every `--gate-summary` refusal in the code base speaks one vocabulary; correct the stale comment in `tests/test_specs_releases_descriptive_safety.py::test_non_regression_already_validated_run_set_flags_preserved`; add behavioral tests for the validator's summary arm; record the decision in the CHANGELOG.
 
 ## Goal
 
@@ -106,7 +94,7 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
 
 ## Spec / documentation sync
 
-- No spec edit. Spec `20260808-1945-01-attention-registry-and-cross-tree-status.spec.md` Section 8.8 / F10 requires that unsafe descriptive values be refused but does not prescribe refusal wording, so the contract is unchanged.
+- No spec edit. Spec `20260808-9143a1-01-9143a1-attention-registry-and-cross-tree-status.spec.md` Section 8.8 / F10 requires that unsafe descriptive values be refused but does not prescribe refusal wording, so the contract is unchanged.
 - CHANGELOG: one `Changed` line (E-04), because a library-level refusal message changes.
 
 ## Open questions

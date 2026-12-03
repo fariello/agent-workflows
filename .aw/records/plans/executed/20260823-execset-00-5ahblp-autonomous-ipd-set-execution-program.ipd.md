@@ -1,24 +1,17 @@
+---
+id: 5ahblp
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/5ahblp.jsonl; use `aw show 5ahblp`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Autonomous IPD Set Execution Program
 
-- Date: 2026-08-23
-- Kind: orchestrator
-- Concern: Execute complete approved IPD Sets with maximal safe parallelism and almost no interruption.
-- Scope: Set planning, decision/defer records, scheduler, model routing, host launchers, workflow/skill packaging, and conformance.
-- Scope-Paths: grandfathered
-- Status: executed
-- Set: execset
-- Order: 0
-- Highest E allocated: 03
-- Author: OpenAI GPT 5.6 Sol
-- Id: 5ahblp
+## Concern
 
-## Workflow history
-- 2026-08-24 executed (opencode its_direct/pt3-claude-opus-4.8-1m-us (ipdrunner run-20260824T150827Z-2301181)): execset Order 00 orchestrator: all five children verified terminal; Set-wide adversarial + full-suite + check/doctor/sanitize evidence green
-- 2026-08-24 approved (aw set, --by-human): status set to approved
-- 2026-08-23 /plan-review (opencode its_direct/pt3-claude-opus-4.8-1m-us): APPROVE WITH REVISIONS APPLIED; PR-005 (added full execution contract to orchestrator gate). Reuse premise verified: awoptimize Orders 00-18 present in executed/.
-- 2026-08-23 to-review (aw set): Authored from current runtime, lifecycle, isolation, and cross-host capability research; ready for plan review.
+Execute complete approved IPD Sets with maximal safe parallelism and almost no interruption.
 
-- 2026-08-23 draft (OpenAI GPT 5.6 Sol): created from repository and cross-host investigation at `05910e16ca9aa005b8bb76cf789b5c17d5dd7dcc`.
+## Scope
+
+Set planning, decision/defer records, scheduler, model routing, host launchers, workflow/skill packaging, and conformance.
 
 ## Goal
 

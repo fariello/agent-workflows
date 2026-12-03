@@ -1,17 +1,8 @@
 ---
 id: q48a20
-created: 20260907
-set: runanalytics
-order: 00
-topic: [run-analytics, telemetry, spa, prompt-provenance]
-model:
-kind: research-prompt
 status: reference
-outcome: adopted
-summary: The plan-authoring prompt that produced the eleven-plan runanalytics Set (telemetry capture, per-run fact cache, normalized ingestion, offline SPA report and the agent-facing query surface); kept as the provenance of that Set
-consumed-by: [5lxvl3, xbwq8n, bzz5e6, lhccjf, 5f2h8i, 8hald1, aflsz3, 6eq3oq, mm5p3v, ixis0c, 9xycbh]
 ---
-
+<!-- aw-managed: metadata lives in .aw/records/meta/q48a20.jsonl; use `aw show q48a20`; agents read .aw/AGENT_QUICKSTART.md -->
 <!-- PROVENANCE, added on adoption 2026-09-20.
      This is a PLAN-AUTHORING prompt, not a research question: it asked a model to author an IPD Set
      rather than to report findings. It is filed here because a prompt that produced a design is the
@@ -35,6 +26,10 @@ You are implementing a production-quality analytics capability for the public `a
 https://github.com/fariello/agent-workflows
 
 The repository is the codebase under discussion and is a citable source. Inspect the current source, current repository instructions, current command surface, and actual local run artifacts before designing or changing anything. Do not reconstruct current behavior from this prompt when the repository can answer it directly.
+
+## Summary
+
+The plan-authoring prompt that produced the eleven-plan runanalytics Set (telemetry capture, per-run fact cache, normalized ingestion, offline SPA report and the agent-facing query surface); kept as the provenance of that Set
 
 ## Role and perspective
 

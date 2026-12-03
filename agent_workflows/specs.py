@@ -103,7 +103,7 @@ def _spec_files(repo_root: Path) -> List[Path]:
     recursive without this filter would cause gitignored specs to be returned
     and validated, potentially refusing on box-local files that are never committed.
 
-    Skips `README.md`, `INDEX.md`, and `STATUS.md`, using `layout.RECORD_SCAN_SKIP_NAMES`.
+    Skips `README.md`, using `layout.RECORD_SCAN_SKIP_NAMES`.
     De-duplicates by resolved path while returning Path instances.
     """
     from agent_workflows.record_producers import resolve_record_read_paths
@@ -132,7 +132,7 @@ def _spec_files(repo_root: Path) -> List[Path]:
     if legacy not in roots:
         roots.append(legacy)
 
-    # Skip names from layout.RECORD_SCAN_SKIP_NAMES (README.md, INDEX.md, STATUS.md)
+    # Skip names from layout.RECORD_SCAN_SKIP_NAMES (README.md)
     ignored_dirs = core.get_ignored_dirs(repo_root)
     files: List[Path] = []
     seen_resolved: set = set()
@@ -175,7 +175,7 @@ SPEC_MULTI_VALUED_KEYS: frozenset[str] = frozenset(
 
 def _repo_root_of(spec_path: Path) -> Path:
     """Walk up from a spec file to the repo root (a dir containing `.aw` or `.agents` or `.git`),
-    falling back to spec_path parent. Used to locate the repo root and global history sidecar.
+    falling back to spec_path parent. Used to locate the repo root.
     Routes through project_context.record_owner_root first to map records under AW_HOME to their owning repository (backlog 4uw2a6)."""
     p = (Path.cwd() / spec_path).resolve()
     from agent_workflows import project_context
@@ -218,7 +218,7 @@ def drift_location(path: Path) -> str:
     attcor `rkn8ya` E-02: `validate_spec` used to emit ``str(path)`` verbatim, and its two callers
     pass an ABSOLUTE path (`attention._spec_record` and `run_check`'s `_spec_files` list), so a
     machine-local absolute path leaked into `aw attention --check`'s human line and into the JSON
-    `location` field. Spec `20260808-1945-01-attention-registry-and-cross-tree-status` Section 8.5
+    `location` field. Spec `20260808-9143a1-01-9143a1-attention-registry-and-cross-tree-status` Section 8.5
     requires "repo-relative POSIX paths" and forbids absolute paths outright.
 
     PURE AND CWD-INDEPENDENT BY CONSTRUCTION, which is why this truncates at a known RECORDS SEGMENT
@@ -260,9 +260,235 @@ def prose_dash_advisories(path: Path, text: str) -> List[core.Drift]:
     return out
 
 
-def validate_spec(path: Path, text: str) -> List[core.Drift]:
+def _resolve_spec_roots(
+    path: Path, *, repo_root: Optional[Path] = None
+) -> tuple[List[Path], Optional[Path]]:
+    """Return ``(candidate_records_roots, owner_repo_root)`` for a spec file path.
+
+    Supports canonical ``.aw/records/specs/...``, legacy ``.agents/docs/specs/...``,
+    nested status subdirectories under ``specs/``, and companion/home roots via
+    ``project_context.record_owner_root``.
+    """
+    from agent_workflows import project_context as _proj_ctx
+
+    p = Path(path)
+    if not p.is_absolute() and repo_root is not None:
+        p = Path(repo_root) / p
+
+    candidates: List[Path] = []
+
+    def _add_candidate(cand: Optional[Path]) -> None:
+        if cand is None:
+            return
+        try:
+            res = cand.resolve()
+        except OSError:
+            res = cand
+        if res not in candidates:
+            candidates.append(res)
+
+    specs_dir: Optional[Path] = None
+    for parent in p.parents:
+        if parent.name == "specs":
+            specs_dir = parent
+            break
+
+    if specs_dir is not None:
+        if (
+            specs_dir.parent.name == "docs"
+            and specs_dir.parent.parent.name == ".agents"
+        ):
+            _add_candidate(specs_dir.parent.parent)
+            _add_candidate(specs_dir.parent)
+        else:
+            _add_candidate(specs_dir.parent)
+
+    owner: Optional[Path] = Path(repo_root).resolve() if repo_root is not None else None
+    if owner is None:
+        try:
+            owner = _proj_ctx.record_owner_root(p.resolve())
+        except OSError:
+            owner = _proj_ctx.record_owner_root(p)
+    if owner is None and candidates:
+        rr = candidates[0]
+        if rr.name == "records" and rr.parent.name == ".aw":
+            owner = rr.parent.parent
+        elif rr.name == ".agents":
+            owner = rr.parent
+        elif rr.name == "docs" and rr.parent.name == ".agents":
+            owner = rr.parent.parent
+        else:
+            for anc in [rr] + list(rr.parents):
+                if (
+                    (anc / ".aw").is_dir()
+                    or (anc / ".agents").is_dir()
+                    or (anc / ".git").exists()
+                ):
+                    owner = anc
+                    break
+            if owner is None:
+                owner = rr
+
+    if owner is not None:
+        _add_candidate(_proj_ctx.project_records_dir(owner))
+        legacy_agents = owner / ".agents"
+        if legacy_agents.is_dir():
+            _add_candidate(legacy_agents)
+
+    return candidates, owner
+
+
+def _records_context(records_root: Path, owner: Optional[Path]) -> Any:
+    """Build a LegacyContext pointing ``records`` at ``records_root``."""
+    from agent_workflows import artifact_meta as _meta
+
+    rr = records_root.resolve()
+    repo = owner.resolve() if owner is not None else rr
+    base_ctx = _meta.legacy_context(repo)
+    return type(
+        "LegacyContext",
+        (),
+        {
+            "logical_roots": {
+                "records": str(rr),
+                "state": base_ctx.logical_roots["state"],
+            },
+            "repo_root": repo,
+        },
+    )()
+
+
+def companion_log_path(
+    path: Path, text: str, *, repo_root: Optional[Path] = None
+) -> Optional[Path]:
+    """Return the companion ``<records_root>/meta/<id6>.jsonl`` path for ``path``, or ``None``.
+
+    Extracts ``id6`` via ``artifact_meta.read_mirror_id6(text)`` without raising on legacy or
+    pure-text inputs. Does not require the log file to exist on disk so callers (such as the
+    freeze-time refusal cache) can distinguish absent vs present companion logs.
+    """
+    from agent_workflows import artifact_meta as _meta
+
+    id6 = _meta.read_mirror_id6(text)
+    if not id6 or not core.is_valid_id6(id6):
+        return None
+    candidates, _owner = _resolve_spec_roots(path, repo_root=repo_root)
+    if not candidates:
+        return None
+    for rr in candidates:
+        cand = rr / "meta" / f"{id6}.jsonl"
+        if cand.is_file():
+            return cand
+    return candidates[0] / "meta" / f"{id6}.jsonl"
+
+
+def read_spec_state(
+    path: Path,
+    text: str,
+    *,
+    repo_root: Optional[Path] = None,
+) -> tuple[Any, Optional[bool], Optional[str]]:
+    """Load a spec's ``(state, has_history, log_error)`` from its companion log if present.
+
+    Extracts ``id6`` via ``artifact_meta.read_mirror_id6(text)``. When
+    ``<records_root>/meta/<id6>.jsonl`` exists, reads ``artifact_meta.read`` and
+    ``artifact_meta.history`` inside ``artifact_meta.ephemeral_if_uninitialized()``.
+    ``MetadataSchemaError`` propagates untouched (spec 4sd62s AC-11). A corrupt or invalid
+    companion log returns ``(None, False, <error detail>)`` so validators fail closed cleanly.
+
+    Returns ``(None, None, None)`` when no companion log exists on disk so callers fall back
+    to legacy bullet validation.
+    """
+    from agent_workflows import artifact_meta as _meta
+
+    id6 = _meta.read_mirror_id6(text)
+    if id6 and core.is_valid_id6(id6):
+        candidates, owner = _resolve_spec_roots(path, repo_root=repo_root)
+        for rr in candidates:
+            log_path = rr / "meta" / f"{id6}.jsonl"
+            if log_path.is_file():
+                ctx = _records_context(rr, owner)
+                try:
+                    with _meta.ephemeral_if_uninitialized():
+                        st = _meta.read(id6, project_context=ctx)
+                        events = _meta.history(id6, project_context=ctx)
+                    return st, bool(events), None
+                except ValueError as exc:
+                    return None, False, str(exc)
+    return None, None, None
+
+
+def _validate_spec_with_state(
+    path: Path, text: str, state: Any, *, has_history: bool
+) -> List[core.Drift]:
+    """Validate a log-backed spec from ``state`` plus mirror/leading-bullet checks on ``text``."""
+    from agent_workflows import artifact_meta as _meta
+
+    loc = drift_location(path)
+    drift: List[core.Drift] = []
+
+    key_counts: Dict[str, int] = {}
+    for k, _ in _meta.list_metadata_bullets(text, leading_block_only=True):
+        key_counts[k] = key_counts.get(k, 0) + 1
+    for k, count in key_counts.items():
+        if count > 1 and k not in SPEC_MULTI_VALUED_KEYS:
+            drift.append(
+                core.Drift(
+                    loc,
+                    "spec.metadata-bullet-repeated",
+                    f"metadata bullet - {k}: appears {count} times",
+                )
+            )
+
+    stripped = (text or "").lstrip("\ufeff")
+    if stripped.startswith("---"):
+        try:
+            mirror = _meta.parse_artifact_mirror(stripped)
+        except ValueError as exc:
+            drift.append(
+                core.Drift(
+                    loc,
+                    "attention.missing-status",
+                    f"malformed YAML mirror: {exc}",
+                )
+            )
+        else:
+            state_id = getattr(state, "id6", None)
+            mirror_id = mirror.get("id")
+            if state_id and mirror_id != state_id:
+                drift.append(
+                    core.Drift(
+                        loc,
+                        "attention.missing-status",
+                        f"YAML mirror id {mirror_id!r} != metadata log id {state_id!r}",
+                    )
+                )
+            state_status = getattr(state, "status", None)
+            mirror_status = mirror.get("status")
+            if state_status and mirror_status != state_status:
+                drift.append(
+                    core.Drift(
+                        loc,
+                        "attention.unknown-status",
+                        f"YAML mirror status {mirror_status!r} != metadata log status {state_status!r}",
+                    )
+                )
+
+    drift.extend(validate_spec_state(path, state, has_history=has_history))
+    return drift
+
+
+def validate_spec(
+    path: Path,
+    text: str,
+    *,
+    state: Any = None,
+    has_history: Optional[bool] = None,
+    repo_root: Optional[Path] = None,
+) -> List[core.Drift]:
     """Return every spec-contract violation for one spec file, as Drift records (rule ids from the
-    Order 01 catalog). Pure; does not read anything but the passed text.
+    Order 01 catalog). Log-aware when ``state`` is supplied or a companion ``meta/<id6>.jsonl``
+    exists, falling back to legacy bullet-format validation otherwise.
 
     The Drift ``location`` is the REPO-RELATIVE POSIX path (see `drift_location`), never the
     absolute path the callers pass in: spec Section 8.5 forbids an absolute path on any output
@@ -270,6 +496,37 @@ def validate_spec(path: Path, text: str) -> List[core.Drift]:
     """
 
     loc = drift_location(path)
+
+    if state is not None:
+        eff_has_history = (
+            bool(has_history)
+            if has_history is not None
+            else bool(
+                getattr(state, "last_seq", 0) > 0
+                or getattr(state, "last_history_day", None)
+            )
+        )
+        return _validate_spec_with_state(path, text, state, has_history=eff_has_history)
+
+    resolved_state, log_has_history, log_error = read_spec_state(
+        path, text, repo_root=repo_root
+    )
+    if log_error is not None:
+        return [
+            core.Drift(
+                loc,
+                "attention.unreadable",
+                f"corrupt/invalid metadata log: {log_error}",
+            )
+        ]
+    if log_has_history is not None and resolved_state is not None:
+        eff_has_history = (
+            bool(has_history) if has_history is not None else bool(log_has_history)
+        )
+        return _validate_spec_with_state(
+            path, text, resolved_state, has_history=eff_has_history
+        )
+
     drift: List[core.Drift] = []
 
     from agent_workflows import artifact_meta as _meta
@@ -646,21 +903,26 @@ def run_check(args) -> int:
             sys.stderr.write((refusal.human_message or "") + "\n")
             return EXIT_CANNOT_RUN
         paths = _spec_files(repo_root)
+    from agent_workflows import artifact_meta as _meta
+
     drift: List[core.Drift] = []
-    for p in paths:
-        try:
-            text = p.read_text(encoding="utf-8")
-        except (OSError, UnicodeDecodeError):
-            drift.append(
-                # attcor `rkn8ya` E-02: the unreadable-file path carried the same `str(p)` absolute
-                # leak as `validate_spec`; route it through the same repo-relative helper.
-                core.Drift(
-                    drift_location(p), "attention.unreadable", "cannot read/decode spec"
+    with _meta.scan_once(), _meta.ephemeral_if_uninitialized():
+        for p in paths:
+            try:
+                text = p.read_text(encoding="utf-8")
+            except (OSError, UnicodeDecodeError):
+                drift.append(
+                    # attcor `rkn8ya` E-02: the unreadable-file path carried the same `str(p)` absolute
+                    # leak as `validate_spec`; route it through the same repo-relative helper.
+                    core.Drift(
+                        drift_location(p),
+                        "attention.unreadable",
+                        "cannot read/decode spec",
+                    )
                 )
-            )
-            continue
-        drift.extend(validate_spec(p, text))
-        drift.extend(prose_dash_advisories(p, text))
+                continue
+            drift.extend(validate_spec(p, text, repo_root=repo_root))
+            drift.extend(prose_dash_advisories(p, text))
 
     exit_code = core.drift_exit_code(drift)
     status = "clean" if exit_code == 0 else "findings"
@@ -823,8 +1085,33 @@ def run_migrate(args) -> int:
 
     from agent_workflows import artifact_meta as _meta
 
-    # Capture the old status prose (from an in-front `- Status:` bullet or a bare `Status:` line)
-    # and any `- Implemented:` line for the migration history record.
+    raw_id = _meta.read_text(text, record_type="spec").id6
+    id6 = raw_id if core.is_valid_id6(raw_id) else None
+    repo_root = _repo_root_of(path)
+    meta_ctx = _meta.legacy_context(repo_root)
+    target_id6 = _meta.file_id6(path, id6)
+
+    prior_state = None
+    prior_events: List[Dict[str, object]] = []
+    log_path = Path(meta_ctx.logical_roots["records"]) / "meta" / f"{target_id6}.jsonl"
+    if log_path.is_file():
+        try:
+            raw_lines = log_path.read_text(encoding="utf-8").splitlines(keepends=True)
+            if raw_lines:
+                prior_events = [_meta.decode_line(ln) for ln in raw_lines if ln.strip()]
+                prior_state, _, _, _ = _meta.replay(
+                    target_id6,
+                    "spec",
+                    raw_lines,
+                    records_root=Path(meta_ctx.logical_roots["records"]),
+                    migration_import=True,
+                )
+        except Exception:
+            prior_state = None
+            prior_events = []
+
+    # Capture the old status prose (from an in-front `- Status:` bullet, a bare `Status:` line,
+    # or the companion metadata log) and any `implemented` value for the migration history record.
     old_prose = None
     status_bullet_idx = _find_status_index(lines)
     if status_bullet_idx >= 0:
@@ -839,12 +1126,18 @@ def run_migrate(args) -> int:
                 if line.startswith("Status:"):
                     old_prose = line[len("Status:") :].strip()
                     break
+        if old_prose is None and prior_state is not None and prior_state.status:
+            old_prose = str(prior_state.status).strip()
 
     implemented_prose = None
     for line in lines:
         if line.startswith("- Implemented:"):
             implemented_prose = line[len("- Implemented:") :].strip()
             break
+    if implemented_prose is None and prior_state is not None:
+        raw_impl = prior_state.fields.get("implemented")
+        if raw_impl is not None and str(raw_impl).strip():
+            implemented_prose = str(raw_impl).strip()
 
     date = getattr(args, "date", None) or core.utc_history_date()
     hist_msg = f"normalized status to `{new}`"
@@ -858,9 +1151,15 @@ def run_migrate(args) -> int:
     from agent_workflows.status_set import same_status_message_is_duplicate
 
     is_dup = same_status_message_is_duplicate(
-        text, status="migrated", date=date, message=hist_msg
+        text,
+        status="migrated",
+        date=date,
+        message=hist_msg,
+        history_events=prior_events or None,
     )
     trans_ev: Dict[str, object] = {"op": "transition", "to": new}
+    if prior_state is not None and prior_state.status is not None:
+        trans_ev["from"] = prior_state.status
     if not is_dup:
         trans_ev["message"] = hist_msg
     events: List[Dict[str, object]] = [trans_ev]
@@ -877,25 +1176,19 @@ def run_migrate(args) -> int:
         events.append({"op": "set", "fields": set_fields})
     events.append({"op": "unset", "fields": ["implemented"]})
 
-    raw_id = _meta.read_text(text, record_type="spec").id6
-    id6 = raw_id if core.is_valid_id6(raw_id) else None
-    target = _meta.LegacyTarget(path, "specs", id6)
-    repo_root = _repo_root_of(path)
-    render_cfg = _meta.LegacyRender(
-        tag="migrated",
-        day=date,
-        actor_label="aw specs",
-        history=not is_dup,
-    )
-
-    preview = _meta.append(
-        target,
-        events,
-        dry_run=True,
-        repo_root=repo_root,
-        legacy_render=render_cfg,
-    )
-    residual = validate_spec(path, preview.text)
+    try:
+        preview = _meta.append(
+            target_id6,
+            events,
+            dry_run=True,
+            project_context=meta_ctx,
+            actor={"tool": "aw specs"},
+            migration_import=True,
+        )
+    except ValueError as exc:
+        sys.stderr.write(f"aw specs migrate: {exc}\n")
+        return 1
+    residual = validate_spec_state(path, preview.get("state"), has_history=True)
     if residual:
         sys.stderr.write(
             "aw specs migrate: the resulting spec would not conform; refused (file unchanged):\n"
@@ -903,13 +1196,18 @@ def run_migrate(args) -> int:
         for d in residual:
             sys.stderr.write(f"  {d.rule}: {d.detail}\n")
         return 1
-    _meta.append(
-        target,
+    res = _meta.append(
+        target_id6,
         events,
-        dry_run=False,
-        repo_root=repo_root,
-        legacy_render=render_cfg,
+        project_context=meta_ctx,
+        actor={"tool": "aw specs"},
+        migration_import=True,
     )
+    if not res.get("committed"):
+        sys.stderr.write(
+            f"aw specs migrate: {res.get('error') or 'the write failed'}\n"
+        )
+        return 1
     sys.stdout.write(f"aw specs migrate: {path} -> {new}\n")
     return 0
 
@@ -936,29 +1234,39 @@ def run_note(args) -> int:
     from agent_workflows import artifact_meta as _meta
     from agent_workflows.status_set import same_status_message_is_duplicate
 
+    raw_id = _meta.read_text(text, record_type="spec").id6
+    id6 = raw_id if core.is_valid_id6(raw_id) else None
+    meta_ctx = _meta.legacy_context(_repo_root_of(path))
+    target_id6 = _meta.file_id6(path, id6)
+    _log_history: Optional[List[Dict[str, object]]] = None
+    try:
+        _log_history = _meta.history(target_id6, project_context=meta_ctx)
+    except Exception:
+        _log_history = None
+
     if not same_status_message_is_duplicate(
-        text, status="note", date=date, message=args.message
+        text,
+        status="note",
+        date=date,
+        message=args.message,
+        history_events=_log_history,
     ):
-        raw_id = _meta.read_text(text, record_type="spec").id6
-        id6 = raw_id if core.is_valid_id6(raw_id) else None
-        _meta.append(
-            _meta.LegacyTarget(path, "specs", id6),
-            [{"op": "note", "message": args.message}],
-            repo_root=_repo_root_of(path),
-            legacy_render=_meta.LegacyRender(
-                tag="note",
-                day=date,
-                actor_label="aw specs",
-                history=True,
-            ),
-            sidecar=_meta.SidecarRecord(
-                tree="specs",
-                workflow="aw specs",
-                actor="aw specs",
-                message=f"note: {args.message}",
-            ),
-        )
-    sys.stdout.write(f"aw specs note: appended a history record to {path}\n")
+        try:
+            note_res = _meta.append(
+                target_id6,
+                [{"op": "note", "message": args.message}],
+                project_context=meta_ctx,
+                actor={"tool": "aw specs"},
+            )
+        except ValueError as exc:
+            sys.stderr.write(f"aw specs note: {exc}\n")
+            return 2
+        if not note_res.get("committed"):
+            sys.stderr.write(
+                f"aw specs note: {note_res.get('error') or 'the write failed'}\n"
+            )
+            return 1
+    sys.stdout.write(f"aw specs note: appended a note event to {path}\n")
     return 0
 
 
@@ -969,9 +1277,11 @@ def _existing_spec_ids(repo_root: Path) -> set:
     ids: set = set()
     for p in _spec_files(repo_root):
         try:
-            raw_id = _meta.read_text(
-                p.read_text(encoding="utf-8"), record_type="spec"
-            ).id6
+            spec_text = p.read_text(encoding="utf-8")
+            raw_id = (
+                _meta.read_mirror_id6(spec_text)
+                or _meta.read_text(spec_text, record_type="spec").id6
+            )
         except (OSError, UnicodeDecodeError):
             continue
         if core.is_valid_id6(raw_id):
@@ -987,48 +1297,6 @@ def _new_spec_body(title: str, summary: str) -> str:
     else:
         body += "\n"
     return body
-
-
-def _render_new_spec(
-    *,
-    title: str,
-    id6: str,
-    date_iso: str,
-    summary: str,
-    history_date_iso: Optional[str] = None,
-) -> str:
-    """A minimal but contract-conformant spec skeleton (IPD ha55fi E-01).
-
-    Carries a bare-enum `- Status: draft`, the minted `- Id:`, `- Author: aw specs new`,
-    and a conformant history record rendered through ``artifact_meta.render_legacy_text``.
-    """
-    from agent_workflows import artifact_meta as _meta
-
-    hdate = history_date_iso or date_iso
-    body = _new_spec_body(title, summary)
-    create_ev = {
-        "op": "create",
-        "path": f"specs/draft/{id6}.spec.md",
-        "fields": {
-            "id": id6,
-            "type": "spec",
-            "status": "draft",
-            "title": title,
-            "author": "aw specs new",
-        },
-        "message": summary or title,
-    }
-    return _meta.render_legacy_text(
-        body,
-        [create_ev],
-        record_type="spec",
-        render=_meta.LegacyRender(
-            tag="created",
-            day=hdate,
-            actor_label="aw specs",
-            history=True,
-        ),
-    )
 
 
 def _specs_root(repo_root: Path) -> Path:
@@ -1108,12 +1376,10 @@ def run_new(args) -> int:
     explicit_date = getattr(args, "date", None)
     if explicit_date is not None:
         date_iso = explicit_date.strip()
-        history_date = date_iso
     else:
         # DECISIONS.md D55: Human-facing timestamps use LOCAL time, so the filename prefix remains local.
+        # The create event's `at` (UTC, spec 4.2b) is the record's history timestamp.
         date_iso = _today()
-        # Spec 4sd62s Section 4.2b: Every writer records UTC for history records.
-        history_date = core.utc_history_date()
 
     if not re.match(r"\A\d{4}-\d{2}-\d{2}\Z", date_iso):
         return _refuse(f"aw specs new: --date must be YYYY-MM-DD (got {date_iso!r})")
@@ -1186,6 +1452,8 @@ def run_new(args) -> int:
     spec_fields: Dict[str, object] = {
         "status": "draft",
         "title": title,
+        "set": id6,
+        "order": 1,
         "author": "aw specs new",
     }
     if (
@@ -1201,16 +1469,10 @@ def run_new(args) -> int:
         destination=rel_dest,
         dry_run=not apply,
         project_context=create_ctx,
-        legacy_render=_meta.LegacyRender(
-            tag="created",
-            day=history_date,
-            actor_label="aw specs",
-            history=True,
-        ),
-        repo_root=Path(repo_root).resolve(),
+        actor={"tool": "aw specs"},
         message=summary or title,
     )
-    rendered = preview.text
+    rendered = preview["text"]
 
     if not apply:
         if ctx.is_agent or ctx.is_json:
@@ -1286,7 +1548,7 @@ def _review_attestation_refusal(spec_path: Path, text: str) -> Optional[str]:
     from agent_workflows import artifact_meta as _meta
     from agent_workflows import review_findings as _rf
 
-    id6 = _meta.read_loose_id(text or "") or ""
+    id6 = _meta.read_mirror_id6(text or "") or _meta.read_loose_id(text or "") or ""
     repo_root = _spec_repo_root(spec_path)
     try:
         missing = _rf.review_attestation_missing(repo_root, id6, "spec")
@@ -1340,7 +1602,11 @@ def _deferred_ids_refusal(spec_path: Path, text: str) -> Optional[str]:
     from agent_workflows import artifact_meta as _meta
     from agent_workflows import production_checks as _pc
 
-    spec_id = _meta.read_loose_id(text or "") or spec_path.name
+    spec_id = (
+        _meta.read_mirror_id6(text or "")
+        or _meta.read_loose_id(text or "")
+        or spec_path.name
+    )
     try:
         markers = _pc.parse_spec_id_markers(text or "")
     except Exception:

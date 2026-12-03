@@ -22,7 +22,6 @@ from agent_workflows.plans_refs import (
 from agent_workflows import artifact_naming as _naming
 from agent_workflows import artifact_refs as _refs
 from agent_workflows import project_context as _proj_ctx
-from agent_workflows import record_history as _rh
 from agent_workflows import selectors
 from agent_workflows.project_context import resolve_verb_repo_root
 
@@ -281,8 +280,8 @@ def _meta_target_for_file(
     *,
     repo_root: Optional[Path] = None,
     fallback_id6: Optional[str] = None,
-) -> Tuple[Path, object, str, _meta.LegacyTarget, str]:
-    """Resolve repo root, legacy context, plural record type, LegacyTarget, and records-rel path."""
+) -> Tuple[Path, object, str, Optional[str], str]:
+    """Resolve repo root, project context, plural record type, target id6, and records-rel path."""
     rroot = (
         repo_root
         if repo_root is not None
@@ -306,7 +305,7 @@ def _meta_target_for_file(
         rroot,
         ctx,
         plural,
-        _meta.LegacyTarget(file_path, plural, id6=target_id6),
+        target_id6,
         rel_path,
     )
 
@@ -407,6 +406,12 @@ def _id6_write_message(
             _src_text = src.read_text(encoding="utf-8")
         except OSError:
             _src_text = ""
+        if _meta.read_mirror_id6(_src_text):
+            verb = "would write" if preview else "wrote"
+            return (
+                f"{verb} YAML mirror 'id: {id6}' and metadata log meta/{id6}.jsonl "
+                f"for {target_name}"
+            )
         _src_bullets = _metadata_bullets(_src_text)
         if not (_src_bullets.get("Status") or _src_bullets.get("Date")):
             # a88210: mirrors `run_rename_generic`'s metadata write, which writes no bullet into a
@@ -426,14 +431,17 @@ def _read_existing_id6(
 ) -> Optional[str]:
     """Return the id6 a file already declares, or None (IPD ha55fi E-04 idempotence read).
 
-    ``artifact_type`` (IPD `ubac5n` E-04): a PROMPT declares its id6 inside the single
-    `<!-- aw-prompt: ... -->` comment rather than in a `- Id:` bullet, so the reader must match the
-    writer or a `--to-id6` re-run would re-mint over an identity the file already holds.
+    Checks post-cutover in-file mirrors (YAML and ``<!-- aw-managed-prompt: ... -->`` via
+    ``artifact_meta.read_mirror_id6``) first, then falls back to legacy ``<!-- aw-prompt: ... -->``
+    comments for prompts and ``- Id:`` bullets for other record types.
     """
     try:
         text = file_path.read_text(encoding="utf-8")
     except OSError:
         return None
+    mirror_id = _meta.read_mirror_id6(text)
+    if mirror_id:
+        return mirror_id
     if artifact_type == "prompts":
         if not _meta.has_prompt_metadata_comment(text):
             return None
@@ -588,8 +596,10 @@ def find_unrewritable_path_citations(
 def _existing_type_id6s(repo_root: Path, artifact_type: str) -> set:
     """Every id6 already used by any artifact of ``artifact_type`` (mint collision set, E-04).
 
-    Scans that type's on-disk names for a clustered id6 AND each file's ``- Id:`` metadata bullet,
-    so a freshly minted id6 never collides with an existing standalone/legacy-with-Id artifact.
+    Scans that type's on-disk names for a clustered id6 AND each file's declared identity
+    (post-cutover YAML/staged-prompt mirrors via ``artifact_meta.read_mirror_id6``, legacy
+    ``aw-prompt`` comments for prompts, and legacy ``- Id:`` metadata bullets), so a freshly
+    minted id6 never collides with an existing artifact.
     """
     ids: set = set()
     try:
@@ -597,12 +607,126 @@ def _existing_type_id6s(repo_root: Path, artifact_type: str) -> set:
             m_name = _UNIFORM_RE.match(p.name)
             if m_name:
                 ids.add(m_name.group("id6"))
-            declared = _bullet_id6(text)
-            if declared:
-                ids.add(declared)
+            mirror_id = _meta.read_mirror_id6(text)
+            if mirror_id:
+                ids.add(mirror_id)
+                continue
+            if artifact_type == "prompts":
+                if _meta.has_prompt_metadata_comment(text):
+                    declared = _meta.read_text(
+                        text.split("\n", 1)[0], record_type="prompt"
+                    ).id6
+                    if declared and _core.ID6_RE.fullmatch(declared):
+                        ids.add(declared)
+            else:
+                declared = _bullet_id6(text)
+                if declared:
+                    ids.add(declared)
     except Exception:
         pass
     return ids
+
+
+def _has_to_id6_metadata(text: str, artifact_type: str, plural: str) -> bool:
+    """True when an unlogged file carries metadata bullets or a prompt metadata comment."""
+    if artifact_type == "prompts" or plural == "prompts":
+        return _meta.has_prompt_metadata_comment(text)
+    bullets = _metadata_bullets(text)
+    return bool(bullets.get("Status") or bullets.get("Date"))
+
+
+def _fields_for_to_id6_create(
+    text: str,
+    registry_type: str,
+    *,
+    inject_id6: str,
+    new_set: Optional[str],
+    new_order: Optional[int],
+) -> dict:
+    """Map parsed legacy metadata into registry-valid ``artifact_meta.create`` fields."""
+    reg = _meta.REGISTRY.get(registry_type, {})
+    parsed = _meta.read_text(text, record_type=registry_type)
+    fields: dict = {}
+
+    if parsed.title and "title" in reg:
+        fields["title"] = parsed.title
+
+    if "status" in reg:
+        status_val = parsed.status
+        if not status_val and parsed.legacy_raw_status:
+            toks = parsed.legacy_raw_status.strip().split()
+            if toks:
+                status_val = toks[0].lower()
+        if status_val:
+            fields["status"] = status_val
+        else:
+            fields["status"] = "pending" if registry_type == "prompt" else "draft"
+
+    kind_target = {
+        "prompt": "prompt_kind",
+        "ipd": "plan_role",
+        "backlog": "work_kind",
+        "research": "research_kind",
+    }.get(registry_type)
+
+    for raw_k, raw_v in (parsed.fields or {}).items():
+        if raw_v is None:
+            continue
+        fk = raw_k
+        if fk in ("date", "created") and "created_day" in reg:
+            fk = "created_day"
+        elif fk == "kind" and kind_target and kind_target in reg:
+            fk = kind_target
+        if fk in ("id", "type", "status", "path") or fk in fields:
+            continue
+        fdef = reg.get(fk)
+        if fdef is None or fdef.ownership == "path-event":
+            continue
+        if fdef.value_type == "integer":
+            try:
+                fields[fk] = int(str(raw_v).strip())
+            except (ValueError, TypeError):
+                continue
+        elif fdef.value_type == "string list":
+            if isinstance(raw_v, list):
+                vals = [str(x).strip() for x in raw_v if str(x).strip()]
+            else:
+                vals = [t.strip() for t in str(raw_v).split(",") if t.strip()]
+            if vals:
+                fields[fk] = vals
+        elif fdef.value_type == "closed enum":
+            cand = str(raw_v).strip().lower()
+            if cand and (fdef.allowed_values is None or cand in fdef.allowed_values):
+                fields[fk] = cand
+        elif fdef.value_type == "structured dependency list":
+            if isinstance(raw_v, list):
+                fields[fk] = raw_v
+            else:
+                sval = str(raw_v).strip()
+                if sval:
+                    fields[fk] = sval
+        else:
+            sval = str(raw_v).strip()
+            if sval:
+                fields[fk] = sval
+
+    if "set" in reg:
+        if new_set:
+            fields["set"] = _core.kebab(new_set)
+        elif parsed.set_id:
+            fields["set"] = parsed.set_id
+        else:
+            fields["set"] = inject_id6
+
+    if "order" in reg:
+        if new_order is not None:
+            fields["order"] = int(new_order)
+        elif parsed.order_nn is not None:
+            fields["order"] = int(parsed.order_nn)
+        elif "order" not in fields:
+            fields["order"] = 1
+
+    return fields
 
 
 def _group_set_fields(set_id: str, order: Optional[int]) -> dict:
@@ -611,16 +735,6 @@ def _group_set_fields(set_id: str, order: Optional[int]) -> dict:
     if order is not None:
         fields["order"] = int(order)
     return fields
-
-
-def _group_legacy_render(rec_type: str) -> "_meta.LegacyRender":
-    return _meta.LegacyRender(
-        "group",
-        _core.utc_history_date(),
-        "aw",
-        history=False,
-        is_prompt=(rec_type == "prompts"),
-    )
 
 
 def _mutation_ref_edits(repo_root: Path, edits: List[RefEdit]) -> Tuple:
@@ -1085,29 +1199,25 @@ def run_rename_generic(
 
     # Apply changes
     touched: List[str] = []
-    if src.resolve() != dst.resolve():
-        src_rel = src.relative_to(repo_root).as_posix()
-        dst_rel = dst.relative_to(repo_root).as_posix()
+    moved = src.resolve() != dst.resolve()
+    src_rel = (
+        src.relative_to(repo_root).as_posix() if moved else _rel_to_repo(src, repo_root)
+    )
+    dst_rel = (
+        dst.relative_to(repo_root).as_posix() if moved else _rel_to_repo(dst, repo_root)
+    )
+    if moved:
         _core.git_mv(repo_root, src_rel, dst_rel)
-        if emit_human:
-            print(f"renamed {src_rel} -> {dst_rel}")
-        # IPD 52zgqr: additive, failure-isolated rename ledger record (never breaks the rename).
-        _rh.record_rename(
-            repo_root,
-            tree=artifact_type,
-            verb="rename",
-            actor="aw",
-            from_name=src.name,
-            to_name=dst.name,
-        )
         touched.append(src_rel)
         touched.append(dst_rel)
     else:
-        touched.append(_rel_to_repo(dst, repo_root))
+        touched.append(dst_rel)
 
     applied_notes: List[str] = []
     if new_set is not None or new_order is not None or inject_id6 is not None:
-        # IPD ha55fi E-04: same atomic transaction writes Set/Order AND injects the minted `- Id:`.
+        # IPD ha55fi E-04 / j1f454 E-03: initialize log + mirror via artifact_meta.create when
+        # minting an id6 for a metadata-bearing unlogged record; keep bulletless/commentless files
+        # filename-only without mutating body bytes or creating a log.
         try:
             dst_text: Optional[str] = dst.read_text(encoding="utf-8")
         except OSError:
@@ -1116,33 +1226,91 @@ def run_rename_generic(
             m_rroot, m_ctx, m_type, m_target, m_rel = _meta_target_for_file(
                 dst, artifact_type, repo_root=repo_root, fallback_id6=inject_id6
             )
-            m_events = _rename_metadata_events(
-                dst_text,
-                m_type,
-                m_rel,
-                existing_id6=_read_existing_id6(dst, m_type),
-                set_id=_core.kebab(new_set) if new_set else None,
-                order=new_order,
-                id6=inject_id6,
-            )
-            if m_events:
-                _meta.append(
-                    m_target,
-                    m_events,
-                    legacy_render=_meta.LegacyRender(
-                        "rename",
-                        _core.utc_history_date(),
-                        "aw",
-                        history=False,
-                        is_prompt=(m_type == "prompts"),
-                    ),
-                    repo_root=m_rroot,
-                    project_context=m_ctx,
+            if inject_id6 is not None:
+                records_root = Path(m_ctx.logical_roots["records"])
+                registry_type, plural = _meta._normalize_legacy_types(
+                    artifact_type, dst, records_root
                 )
+                if registry_type == "roadmaps":
+                    registry_type = "roadmap"
+                if _has_to_id6_metadata(dst_text, artifact_type, plural):
+                    if not registry_type or registry_type not in _meta.REGISTRY:
+                        if moved:
+                            _core.git_mv(repo_root, dst_rel, src_rel)
+                        return _log_refusal(
+                            src.name,
+                            ValueError(
+                                f"unknown artifact registry type {registry_type!r} for {artifact_type!r}"
+                            ),
+                            emit_human,
+                        )
+                    create_fields = _fields_for_to_id6_create(
+                        dst_text,
+                        registry_type,
+                        inject_id6=inject_id6,
+                        new_set=new_set,
+                        new_order=new_order,
+                    )
+                    clean_body = _meta.strip_legacy_metadata_for_create(
+                        dst_text, registry_type
+                    )
+                    try:
+                        create_res = _meta.create(
+                            inject_id6,
+                            registry_type,
+                            create_fields,
+                            clean_body,
+                            destination=m_rel,
+                            dry_run=False,
+                            overwrite=True,
+                            project_context=m_ctx,
+                            actor={"tool": "aw rename"},
+                        )
+                    except Exception as exc:
+                        if moved:
+                            _core.git_mv(repo_root, dst_rel, src_rel)
+                        return _log_refusal(src.name, exc, emit_human)
+                    if not (
+                        isinstance(create_res, dict) and create_res.get("committed")
+                    ):
+                        if moved:
+                            _core.git_mv(repo_root, dst_rel, src_rel)
+                        err_msg = (
+                            create_res.get("error")
+                            if isinstance(create_res, dict)
+                            else None
+                        ) or f"log creation for {inject_id6} did not commit"
+                        return _log_refusal(
+                            src.name, RuntimeError(str(err_msg)), emit_human
+                        )
+                    touched.append(
+                        _rel_to_repo(
+                            records_root / "meta" / f"{inject_id6}.jsonl", repo_root
+                        )
+                    )
+            else:
+                m_events = _rename_metadata_events(
+                    dst_text,
+                    m_type,
+                    m_rel,
+                    existing_id6=_read_existing_id6(dst, m_type),
+                    set_id=_core.kebab(new_set) if new_set else None,
+                    order=new_order,
+                    id6=inject_id6,
+                )
+                if m_events:
+                    _meta.append(
+                        _meta.file_id6(dst, m_target),
+                        m_events,
+                        project_context=m_ctx,
+                        actor={"tool": "aw rename"},
+                    )
+        if moved and emit_human:
+            print(f"renamed {src_rel} -> {dst_rel}")
         if inject_id6 is not None:
             # Read `dst` (post-write) rather than `src` (already moved away): for a prompt WITH a
-            # comment the id6 is now in it, and for one WITHOUT the file is untouched, so the message
-            # reflects what is actually on disk in both cases.
+            # comment or a metadata-bearing record the mirror is now on disk, and for a
+            # bulletless/commentless file the body is untouched, so the message matches disk state.
             msg = _id6_write_message(
                 artifact_type, inject_id6, dst.name, preview=False, src=dst
             )
@@ -1150,6 +1318,8 @@ def run_rename_generic(
                 print(msg)
             applied_notes.append(msg)
         touched.append(_rel_to_repo(dst, repo_root))
+    elif moved and emit_human:
+        print(f"renamed {src_rel} -> {dst_rel}")
 
     for w in warnings:
         if emit_human:
@@ -1457,18 +1627,17 @@ def run_group_generic(
             notes=tuple(group_notes),
         )
 
-    # Pre-flight validate every target on disk before any git_mv, record_rename, or file write.
+    # Pre-flight validate every target on disk before any git_mv or file write.
     for src, _dst, order_val in targets:
         try:
             g_rroot, g_ctx, g_type, g_target, _g_rel = _meta_target_for_file(
                 src, artifact_type, repo_root=repo_root
             )
             _meta.append(
-                g_target,
+                _meta.file_id6(src, g_target),
                 [{"op": "set", "fields": _group_set_fields(set_k, order_val)}],
-                legacy_render=_group_legacy_render(g_type),
-                repo_root=g_rroot,
                 project_context=g_ctx,
+                actor={"tool": "aw group"},
                 dry_run=True,
             )
         except ValueError as exc:
@@ -1536,15 +1705,6 @@ def run_group_generic(
             _core.git_mv(repo_root, src_rel, dst_rel)
             if emit_human:
                 print(f"renamed {src_rel} -> {dst_rel}")
-            # IPD 52zgqr: additive, failure-isolated rename ledger record.
-            _rh.record_rename(
-                repo_root,
-                tree=artifact_type,
-                verb="group",
-                actor="aw",
-                from_name=src.name,
-                to_name=dst.name,
-            )
             touched.append(src_rel)
             touched.append(dst_rel)
             applied_targets.append(
@@ -1560,11 +1720,10 @@ def run_group_generic(
             dst, artifact_type, repo_root=repo_root
         )
         _meta.append(
-            g_target,
+            _meta.file_id6(dst, g_target),
             [{"op": "set", "fields": _group_set_fields(set_k, order_val)}],
-            legacy_render=_group_legacy_render(g_type),
-            repo_root=g_rroot,
             project_context=g_ctx,
+            actor={"tool": "aw group"},
         )
         dst_rel = dst.relative_to(repo_root).as_posix()
         if emit_human:

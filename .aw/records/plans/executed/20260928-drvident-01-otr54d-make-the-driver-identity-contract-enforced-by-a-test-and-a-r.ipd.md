@@ -1,30 +1,17 @@
+---
+id: otr54d
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/otr54d.jsonl; use `aw show otr54d`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Make the driver-identity contract enforced by a test and a required parameter instead of a docstring
 
-- Date: 2026-09-28
-- Kind: child
-- Concern: A run's host attribution is frozen once, by `runner_shared.initialize_run_core`, from the `driver_path` each host passes as `Path(__file__)`. That parameter is OPTIONAL (`driver_path: Path | None = None`) and `__file__` is evaluated in the DEFINING module, so a refactor that relocates either host's call into shared code, or simply omits the argument, writes a wrong or null `driver.path`/`driver.sha256` into every later run's durable `state.json` with NO test objecting. Re-measured at HEAD `7f7efe87`: the producer-side test that plan `orziju` added for exactly this (`EachHostRecordsItsOwnDriverIdentity`) WAS DELETED on 2026-09-24 by commit `19313eed`, so the coverage the backlog item recorded as "now exists" no longer does, and both sabotage modes now pass the FULL suite at `2935 passed, 2 skipped`.
-- Scope: Restore producer-side enforcement and generalize it, without changing any shipped value. Make `driver_path` AND its sibling `labels` REQUIRED keyword parameters of `initialize_run_core` (verified to break nothing: all FOUR call sites already pass both explicitly - corrected at review from the authored "three", PR-906). Add one test that, for every `HostLabels` instance defined in `runner_shared`, asserts the run that host CREATES records that host's own module basename and that same module's digest, and that both consumers (`run_analytics_sources.driver_generation`/`generation_host` and `run_viewer.load_run_summary`) return the host's labels rather than `unknown`. Add a registry-closure test so a THIRD host cannot be added without its generation being routable. Write the invariant into spec `25kzda` Section 5.3, which enumerates the durable state contract and today says nothing about it.
-- Scope-Paths: agent_workflows/runner_shared.py, tests/test_hostdedup_third_host.py, .aw/records/specs/approved/20260826-25kzda-01-25kzda-aw-run-deterministic-run-and-verify.spec.md
-- Item-Dependencies: none
-- Status: executed
-- Readiness: go-pending-approval
-- Work-Kind: bug
-- Priority: high
-- From-Backlog: 9zyanj
-- Blocks-Release: next
-- Set: drvident
-- Order: 1
-- Highest E allocated: 06
-- Author: opencode
-- Id: otr54d
+## Concern
 
-## Workflow history
-- 2026-09-28 executed (aw agy run model=Gemini-3.8-Flash-High): aw agy run self-finalize: otr54d verified (set drvident, attempt 1).
-- 2026-09-28 approved (aw set): status set to approved
+A run's host attribution is frozen once, by `runner_shared.initialize_run_core`, from the `driver_path` each host passes as `Path(__file__)`. That parameter is OPTIONAL (`driver_path: Path | None = None`) and `__file__` is evaluated in the DEFINING module, so a refactor that relocates either host's call into shared code, or simply omits the argument, writes a wrong or null `driver.path`/`driver.sha256` into every later run's durable `state.json` with NO test objecting. Re-measured at HEAD `7f7efe87`: the producer-side test that plan `orziju` added for exactly this (`EachHostRecordsItsOwnDriverIdentity`) WAS DELETED on 2026-09-24 by commit `19313eed`, so the coverage the backlog item recorded as "now exists" no longer does, and both sabotage modes now pass the FULL suite at `2935 passed, 2 skipped`.
 
-- 2026-09-28 reviewed (opencode): /plan-review: APPROVE WITH REVISIONS APPLIED; PR-901..PR-910 all FIXED, none OPEN or DEFERRED. THE DIAGNOSIS VERIFIED IN FULL AND MORE STRONGLY THAN AUTHORED: F-02 (both deleted files absent, `rg` empty), F-03, F-04, F-05, F-06, F-07, F-08, F-09 and F-10 all reproduce at review HEAD `babcd235`, and the two sabotages were re-measured END TO END rather than accepted, each leaving the tracked tree untouched. PR-901 (HIGH) is the finding an executor most needed: E-04's two "equivalent for this purpose" closure formulations are NOT equivalent, measured - `scripted` is a `_GENERATION_HOSTS` key but NOT a `DRIVER_GENERATIONS` value, so the authored conjunction REFUSES a legitimate descriptor-only host while the alternative accepts it; E-04 now mandates one formulation and states why the other is wrong. PR-902 (HIGH): the three deliberate-failure demonstrations instructed mutating the two tracked host files in a SHARED CHECKOUT with a hand-rolled backup/restore, on a lane that runs `python3 -m pytest` for 40-plus seconds with another party possibly editing; all three are now demanded via in-memory patching, each demonstrated at review. PR-903 (HIGH): the authored `2935 passed, 2 skipped` baseline is SPENT and the tree is already red for an unrelated reason (`test_drain_and_cascade_mapped_reasons_rendered_once`, filed as backlog `1bxw6o`), which the honesty rule would have made the executor own; re-measured to `1 failed, 3038 passed, 2 skipped` with the failure named and its cause. PR-904 (MEDIUM): a THIRD consumer exists that nobody named - `run_dashboard._run_host` prefix-matches `driver.id` and returns `unknown` for any host whose id does not start `oc`/`agy`, measured; declared as an out-of-scope limit with a carrier rather than silently omitted. PR-905 (MEDIUM): the SIBLING hazard `labels` is the same optional-default shape one field over and is what `driver.id` (F-04's shield) is computed FROM; measured to pass the full suite when dropped, now fixed in the same one-token way as `driver_path` by new E-06. PR-906, PR-907, PR-908, PR-909, PR-910: the call-site count was stated as three and is four; F-10's "two hand-written fixtures" miscounts which file they are in; the gate carried no scope fence, no out-of-scope-edit disposition and no conditional finalize ownership; V-02's non-vacuity control asserted the wrong thing (both consumer files stay green under the relocation because they never call a producer at all, which is stronger than authored); and the `10 tests` per-file baseline needed its post-change target stated. Review record written with 10 findings and 5 decisions, no `Reversible: no`.
-- 2026-09-28 draft (opencode): created.
-- 2026-09-28 to-review (opencode): authored from backlog item `9zyanj`. EVERY measurement in Findings was re-taken against the working tree at HEAD `7f7efe87` rather than carried over from the item, and that re-measurement changed the plan's premise twice: the item's "the producer half is now covered" is FALSE at this HEAD (the `orziju` test was deleted, F-02), and the item's stated blast radius is now WRONG because a `driver.id` field added after the item was filed shields both consumers from the relocation sabotage (F-04). The surviving defect is narrower than the item claims and is stated as measured, not as filed.
+## Scope
+
+Restore producer-side enforcement and generalize it, without changing any shipped value. Make `driver_path` AND its sibling `labels` REQUIRED keyword parameters of `initialize_run_core` (verified to break nothing: all FOUR call sites already pass both explicitly - corrected at review from the authored "three", PR-906). Add one test that, for every `HostLabels` instance defined in `runner_shared`, asserts the run that host CREATES records that host's own module basename and that same module's digest, and that both consumers (`run_analytics_sources.driver_generation`/`generation_host` and `run_viewer.load_run_summary`) return the host's labels rather than `unknown`. Add a registry-closure test so a THIRD host cannot be added without its generation being routable. Write the invariant into spec `25kzda` Section 5.3, which enumerates the durable state contract and today says nothing about it.
 
 ## Goal
 

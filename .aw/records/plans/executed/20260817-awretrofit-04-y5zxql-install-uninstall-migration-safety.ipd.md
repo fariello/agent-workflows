@@ -1,24 +1,17 @@
+---
+id: y5zxql
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/y5zxql.jsonl; use `aw show y5zxql`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Migration-engine cleanup/move/rollback safety (M01, L01)
 
-- Date: 2026-08-17
-- Kind: child
-- Concern: Release-review 20260817-153418 findings S2-M01, S2-L01: (M01) `cleanup_migration` can `rmtree`/`unlink` a re-created legacy source path (blanket `ignore_errors`) and `_perform_move` clobbers a pre-existing destination unconditionally; (L01) leftover `remove` marks a path "removed" on `git rm` failure then force-unlinks (index/fs may disagree), and the rollback config write is non-atomic. NOTE: this Order was SPLIT (2026-08-17) - the install-scaffolder + uninstall-deep findings (B02/B03) + the README-stub placement moved to a new Order 08 (`awretrofit-08`), since making `create_setup_artifacts` layout-aware+flat is a substantial separate change on the core install path.
-- Scope: Harden the migration engine's cleanup/move/rollback against destroying re-created or foreign content, and make the leftover-remove result honest. OUT: the install scaffolder + `uninstall --deep` + README-stub placement (Order 08); the record-VERB cluster (Order 01); shipped docs (Order 02).
-- Status: executed
-- Set: awretrofit
-- Order: 4
-- Highest E allocated: 06
-- Author: opencode Opus 4.8 (its_direct/pt3-claude-opus-4.8-1m-us)
-- Id: y5zxql
+## Concern
 
-## Workflow history
+Release-review 20260817-153418 findings S2-M01, S2-L01: (M01) `cleanup_migration` can `rmtree`/`unlink` a re-created legacy source path (blanket `ignore_errors`) and `_perform_move` clobbers a pre-existing destination unconditionally; (L01) leftover `remove` marks a path "removed" on `git rm` failure then force-unlinks (index/fs may disagree), and the rollback config write is non-atomic. NOTE: this Order was SPLIT (2026-08-17) - the install-scaffolder + uninstall-deep findings (B02/B03) + the README-stub placement moved to a new Order 08 (`awretrofit-08`), since making `create_setup_artifacts` layout-aware+flat is a substantial separate change on the core install path.
 
-- 2026-08-17 draft (opencode Opus 4.8 (its_direct/pt3-claude-opus-4.8-1m-us)): created.
-- 2026-08-17 authored (opencode Opus 4.8): filled from release-review run 20260817-153418 findings S2-B02/B03/M01/L01 (Set awretrofit Order 04).
-- 2026-08-17 /plan-review (opencode Opus 4.8 + Antigravity Gemini, two passes): APPROVE WITH REVISIONS APPLIED. Verified all citations against current code (leftover-remove 414-417, rollback config 1042-1043 vs atomic idiom 834-837, _perform_move clobber 304-308, cleanup_migration 1107/1162). Both passes also raised PR-001/PR-002/PR-003 (install-scaffolder flatten, README-stub placement, uninstall-deep) - which, on execution, were SPLIT OUT to Order 08 (they are the install path, not the migration engine; create_setup_artifacts is a substantial separate change). This Order is now migration-engine safety only (E-03/E-04/E-05 + tests).
-- 2026-08-17 SPLIT (opencode Opus 4.8): during execution, re-scoped this Order to migration-engine safety (M01/L01) only; the install scaffolder + uninstall --deep + README-stub placement (B02/B03/PR-002) moved to a new Order 08. E-01/E-02/E-07 + V-01/V-02/V-07 removed here; E-06 retargeted to the migration-engine cases; watermark 07->06.
-- 2026-08-17 executed (opencode Opus 4.8 its_direct/pt3-claude-opus-4.8-1m-us): human approved (two independent /plan-review passes). Implemented E-03 (cleanup preserves re-created content + dir hash-check guard), E-04 (_perform_move fail-closed on foreign destination), E-05 (leftover degraded label + atomic rollback) in commit c7bcac7; E-06 Order04MigrationSafetyTests (7 tests + mutation probe). V-03..V-06 verified with pasted evidence (mutation RED->GREEN; migration suites 75 passed; full serial suite 1004 passed / 1 skipped; attention/sanitize clean). pre-transition lint conforming; moved pending -> executed/. Install-side (B02/B03) carried to Order 08.
-- 2026-08-17 /plan-review (Antigravity (Gemini 3.7 Flash High)): APPROVE; verified citations against engine.py:3701/3709/3727/3752, engine.py:3425, and layout_migration.py:304-308/1042/1159-1165; structural lint conforming; no findings; no open questions; GO - PENDING HUMAN APPROVAL.
+## Scope
+
+Harden the migration engine's cleanup/move/rollback against destroying re-created or foreign content, and make the leftover-remove result honest. OUT: the install scaffolder + `uninstall --deep` + README-stub placement (Order 08); the record-VERB cluster (Order 01); shipped docs (Order 02).
 
 ## Goal
 

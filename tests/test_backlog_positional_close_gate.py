@@ -25,25 +25,19 @@ from tests.record_builder import RecordBuilder, assert_field, assert_no_field
 
 def _setup_repo(root: Path) -> Path:
     """Create a minimal repository structure with planned release."""
+    (root / ".aw" / "config").mkdir(parents=True, exist_ok=True)
+    (root / ".aw" / "config" / "project.json").write_text(
+        '{"metadata_schema": 2}\n', encoding="utf-8"
+    )
     for sub in ("open", "parked", "graduated", "done", "blocked"):
         (root / ".aw" / "records" / "backlog" / sub).mkdir(parents=True, exist_ok=True)
-    (root / ".aw" / "records" / "releases").mkdir(parents=True, exist_ok=True)
-    rel = (
-        root
-        / ".aw"
-        / "records"
-        / "releases"
-        / "20260901-rel001-01-rel001-v1.release.md"
-    )
-    rel.write_text(
-        RecordBuilder().release(
-            version="1.0.0",
-            id6="rel001",
-            status="planned",
-            summary="Test release",
-            text_only=True,
-        ),
-        encoding="utf-8",
+    RecordBuilder(root).release(
+        version="1.0.0",
+        id6="rel001",
+        status="planned",
+        summary="Test release",
+        when="2026-09-01",
+        slug="v1",
     )
     return root
 
@@ -61,29 +55,19 @@ def _create_item(
     extra: dict[str, str] = {}
     if blocks_release is not None:
         extra["blocks_release"] = blocks_release
-    p = (
-        repo
-        / ".aw"
-        / "records"
-        / "backlog"
-        / status
-        / f"20260928-{item_id}-01-{item_id}-test.backlog.md"
+    p = RecordBuilder(repo).backlog(
+        id6=item_id,
+        status=status,
+        set=item_id,
+        priority=priority,
+        work_kind=work_kind,
+        summary="Test defect",
+        when="2026-09-28",
+        slug="test",
+        history=["- 2026-09-28 created (tester): initial"],
+        **extra,
     )
-    p.write_text(
-        RecordBuilder().backlog(
-            id6=item_id,
-            status=status,
-            set=item_id,
-            priority=priority,
-            work_kind=work_kind,
-            summary="Test defect",
-            when="2026-09-28",
-            history=["- 2026-09-28 created (tester): initial"],
-            text_only=True,
-            **extra,
-        ),
-        encoding="utf-8",
-    )
+    assert isinstance(p, Path)
     return p
 
 
@@ -803,24 +787,15 @@ class TestBacklogPositionalCloseGate(unittest.TestCase):
                 blocks_release="next",
             )
             # Create executed plan for bk0001
-            plan = (
-                repo
-                / ".aw"
-                / "records"
-                / "plans"
-                / "executed"
-                / "20260928-bk0001-01-pl0001-test.ipd.md"
-            )
-            plan.parent.mkdir(parents=True, exist_ok=True)
-            plan.write_text(
-                RecordBuilder().plan(
-                    id6="pl0001",
-                    status="executed",
-                    blocks_release="next",
-                    from_backlog="bk0001",
-                    text_only=True,
-                ),
-                encoding="utf-8",
+            RecordBuilder(repo).plan(
+                id6="pl0001",
+                status="executed",
+                disposition="executed",
+                set="bk0001",
+                when="2026-09-28",
+                slug="test",
+                blocks_release="next",
+                from_backlog="bk0001",
             )
             ev_path = repo / ".aw" / "records" / "reviews" / "20260901-test.review.md"
             ev_path.parent.mkdir(parents=True, exist_ok=True)
@@ -896,7 +871,7 @@ class TestBacklogPositionalCloseGate(unittest.TestCase):
             )
             (repo / ".aw" / "config").mkdir(parents=True, exist_ok=True)
             (repo / ".aw" / "config" / "project.json").write_text(
-                '{"cutovers": {"release_gate_at_rest": "2026-10-01"}}\n',
+                '{"metadata_schema": 2, "cutovers": {"release_gate_at_rest": "2026-10-01"}}\n',
                 encoding="utf-8",
             )
             _create_item(

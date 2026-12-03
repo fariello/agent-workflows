@@ -1,17 +1,8 @@
 ---
 id: 6mye7n
-created: 20260908
-set: awmetastore
-order: 05
-topic: [artifact-storage, token-cost, history, schema]
-model: reconciliation
-kind: reconciliation-report
 status: reference
-outcome: adopted
-summary: Consolidated finding across GPT-5.6, Sonnet 5, Gemini 3.1 Pro and Gemini 3.8 Flash: all four converge on inline front matter plus git-tracked per-artifact JSONL history keyed by id6, ordered by explicit seq rather than date; live disagreements are inline residue, IPD-S405, and write locking
-consumed-by: [ms06pi, tk1gqo]
 ---
-
+<!-- aw-managed: metadata lives in .aw/records/meta/6mye7n.jsonl; use `aw show 6mye7n`; agents read .aw/AGENT_QUICKSTART.md -->
 # Where `aw` artifact metadata should live: consolidated finding
 
 Synthesis of four independent research reports answering prompt `27rjro`, written to close the gate
@@ -28,6 +19,10 @@ the four sources stay in the set for provenance.
 A fifth report (Gemini 3.1 Pro DeepThink) was produced and DELIBERATELY EXCLUDED on the maintainer's
 instruction: it states in its own author's note that network restrictions prevented it from reading
 the repository, so it reasoned from the prompt's prose alone. It is not in this set.
+
+## Summary
+
+Consolidated finding across GPT-5.6, Sonnet 5, Gemini 3.1 Pro and Gemini 3.8 Flash: all four converge on inline front matter plus git-tracked per-artifact JSONL history keyed by id6, ordered by explicit seq rather than date; live disagreements are inline residue, IPD-S405, and write locking
 
 ## 1. The answer, and it is unanimous
 

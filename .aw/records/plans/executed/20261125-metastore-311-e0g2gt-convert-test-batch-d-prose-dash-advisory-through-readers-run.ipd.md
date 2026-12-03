@@ -1,37 +1,19 @@
+---
+id: e0g2gt
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/e0g2gt.jsonl; use `aw show e0g2gt`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Convert test batch D (prose_dash_advisory through readers_runner) in the cutover code patch
-
-- Date: 2026-11-25
-- Kind: child
-- Concern: Backlog `ldfefd`: on the switched tree these 10 test modules (batch D, alphabetical slice from `tests/test_prose_dash_advisory.py` through `tests/test_readers_runner.py`) fail or exercise legacy bullet-format fixtures and Phase-B reader behavior removed by `.aw/system/cutover/metastore-code.cutover.patch`; the historical `x1mmdp` attempt-1 pre-split census (2026-11-25) counted 134 failing core tests among them before `89mtbl` switched `tests/record_builder.py`. Most failures are `MetadataSchemaError` refusals of `text_only=True` bullet fixtures written to disk without `meta/<id6>.jsonl`, legacy inline-header/Phase-B reader assumptions, or the six production cutover gaps (`F-05`) now owned by prerequisite Orders 317 (`p109wy`) and 318 (`q6fiws`) per resolved `OQ-01`. Execution anchors on the authoritative post-builder census in `89mtbl` F-04.
-- Scope: In a scratch worktree with both cutover patches applied (including `hdwqex`, `89mtbl`, `fljn9b`, `szykgd`, `otin36`, the earlier batch children, and prerequisite production-fix children `p109wy` and `q6fiws`), convert the 10 batch D modules under the shared conversion rules, run them on both tiers, record any rule-4 retirements in F-02 and any remaining refusal of this repository's own records in F-03, and regenerate `.aw/system/cutover/metastore-code.cutover.patch`. No live code changes.
-- Scope-Paths: .aw/records/plans/pending/20261125-metastore-311-e0g2gt-convert-test-batch-d-prose-dash-advisory-through-readers-run.ipd.md, .aw/system/cutover/metastore-code.cutover.patch
-- Item-Dependencies: executed:x8id25
-- Status: executed
-- Review-Depth: standard
-- Readiness: go-pending-approval
-- From-Spec: 4sd62s
-- Work-Kind: followup
-- Priority: high
-- From-Backlog: ldfefd
-- Blocks-Release: next
-- Set: metastore
-- Order: 311
-- Highest E allocated: 05
-- Author: opencode its_direct/pt3-claude-opus-5.5-1m-us
-- Id: e0g2gt
 
 > Write and proofread this plan per the technical writing standard, `.aw/system/workflows/technical-writing/technical-writing.md` (`.agents/workflows/technical-writing/technical-writing.md` in a legacy-layout install), including requirement 12 (diagrams).
 
-## Workflow history
+## Concern
 
-- 2026-11-28 executed (aw agy run model=Gemini-4-Neon-High): aw agy run self-finalize: e0g2gt verified (set metastore, attempt 1).
-- 2026-11-26 same-status (aw set): OQ-02 Option 1: re-chain production-fix plans otin36..3e0vfy ahead of test batches psm9ac..x3mig6
-- 2026-11-26 approved (aw set): status set to approved
-- 2026-11-26 /plan-review (antigravity/gemini): APPROVE WITH REVISIONS APPLIED; PR-001 (FIXED via OQ-01 split into Order 317 p109wy and Order 318 q6fiws); review record .aw/records/reviews/20261125-metastore-311-e0g2gt-convert-test-batch-d-prose-dash-advisory-through-readers-run.review.md
-- 2026-11-26 reviewed (aw set): REVIEWED - OPEN QUESTIONS; PR-001 OPEN (OQ-01); PR-002..PR-006 FIXED
-- 2026-11-26 /plan-review (antigravity/gemini): REVIEWED - OPEN QUESTIONS; PR-001 (OPEN -> OQ-01), PR-002, PR-003, PR-004, PR-005, PR-006 (FIXED); review record .aw/records/reviews/20261125-metastore-311-e0g2gt-convert-test-batch-d-prose-dash-advisory-through-readers-run.review.md
-- 2026-11-26 to-review (aw set): authored as part of the x1mmdp split per maintainer answer to run-20261125T162650Z-1337442 question 06-x1mmdp-a1-Q-01 (Split into new children; fix jycxw8 first)
-- 2026-11-26 draft (opencode its_direct/pt3-claude-opus-5.5-1m-us): created.
+Backlog `ldfefd`: on the switched tree these 10 test modules (batch D, alphabetical slice from `tests/test_prose_dash_advisory.py` through `tests/test_readers_runner.py`) fail or exercise legacy bullet-format fixtures and Phase-B reader behavior removed by `.aw/system/cutover/metastore-code.cutover.patch`; the historical `x1mmdp` attempt-1 pre-split census (2026-11-25) counted 134 failing core tests among them before `89mtbl` switched `tests/record_builder.py`. Most failures are `MetadataSchemaError` refusals of `text_only=True` bullet fixtures written to disk without `meta/<id6>.jsonl`, legacy inline-header/Phase-B reader assumptions, or the six production cutover gaps (`F-05`) now owned by prerequisite Orders 317 (`p109wy`) and 318 (`q6fiws`) per resolved `OQ-01`. Execution anchors on the authoritative post-builder census in `89mtbl` F-04.
+
+## Scope
+
+In a scratch worktree with both cutover patches applied (including `hdwqex`, `89mtbl`, `fljn9b`, `szykgd`, `otin36`, the earlier batch children, and prerequisite production-fix children `p109wy` and `q6fiws`), convert the 10 batch D modules under the shared conversion rules, run them on both tiers, record any rule-4 retirements in F-02 and any remaining refusal of this repository's own records in F-03, and regenerate `.aw/system/cutover/metastore-code.cutover.patch`. No live code changes.
 
 ## Goal
 

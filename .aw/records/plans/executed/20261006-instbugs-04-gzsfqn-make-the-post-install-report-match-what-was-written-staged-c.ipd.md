@@ -1,31 +1,17 @@
+---
+id: gzsfqn
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/gzsfqn.jsonl; use `aw show gzsfqn`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Make the post-install report match what was written, staged, committed and ignored
 
-- Date: 2026-10-06
-- Kind: child
-- Concern: Defect D03 of research report `l6cbbb` and a new defect N1, both reproduced at HEAD `474b037a9` and re-reproduced at review HEAD `dcffc9691` in a package.json-only scratch target. D03: `aw install . --preset private-target -y --no-interactive` printed "Changes committed successfully", yet afterwards `git status --short` shows `?? .aw/config/` and `git ls-files .aw/config` is empty: `config/project.json`, the portable policy the `.aw/.gitignore` template says "SHOULD be committed", was written by `install_wizard.persist_project_policy` (called from `cli._run_install` BEFORE `cli._install_one`) but never staged, because `engine.prompt_and_run_commit` builds its path list from `result["installed"]`, `pruned`, `agents_status`, `artifacts` and the ignore statuses, and the wizard's writes are in none of them; nor does the "Installed or updated" listing show it. The same run also printed "Git: staging changes (no commit)" and "Changes are STAGED but NOT committed. Review and commit" (both from `engine.print_summary`, which runs before the commit offer) and then "Changes committed successfully", so the log contradicts itself. N1: the same fresh install printed "Gitignore (run scratch): .aw/workflow-artifacts/ is NOT ignored (... re-run `aw install` to add the framework-owned .aw/.gitignore rule)" although `git check-ignore -v` attributes `.aw/workflow-artifacts/README.md` to `.aw/.gitignore:75:/workflow-artifacts/`. In `engine.install_into_repo`, `gitignore_status = check_gitignore(plan)` is computed before `create_setup_artifacts` (which reaches `_ensure_aw_gitignore`) writes the framework `.aw/.gitignore`, so on a fresh repo the advisory reports a state that the same run then fixes; on an upgrade the same line correctly says "is ignored by .aw/.gitignore".
-- Scope: IN: (1) every file the install writes into a TRACKED class (per the policy's git policies after Order 02) is staged together with the framework files and appears in the "Installed or updated" listing, so the suggested commit (or the `-y` auto-commit) captures the whole install; (2) the run-scratch and other gitignore advisories are computed after every ignore file the run writes; (3) the closing report states what actually happened: the summary describes the staged set without claiming a final outcome, and exactly one closing line follows the commit offer: committed (with the commit sha), staged-not-committed with the command to run, or commit failed. OUT: what is written and where (Orders 02 and 03); ignored classes are never staged (they stay ignored); the separate listing of the gitignored `.aw/workflow-artifacts/README.md` as `[added]` (see Deferred).
-- Scope-Paths: agent_workflows/engine.py, agent_workflows/cli.py, agent_workflows/install_wizard.py, tests/test_install_report_truth.py
-- Item-Dependencies: executed:pfub72
-- Status: executed
-- Readiness: go-pending-approval
-- Blocks-Release: f33nrj
-- Work-Kind: bug
-- Priority: medium
-- Set: instbugs
-- Order: 4
-- Highest E allocated: 05
-- Author: antigravity/claude-opus-5.5
-- Id: gzsfqn
+## Concern
 
-## Workflow history
-- 2026-10-08 executed (aw agy run model=Gemini-3.8-Flash-High): aw agy run self-finalize: gzsfqn verified (set instbugs, attempt 1). [Scope reconciliation - in-scope-unmodified agent_workflows/cli.py: declared-but-unmodified (auto-acknowledged by aw agy run)]
-- 2026-10-07 approved (aw set): status set to approved
-- 2026-10-07 reviewed (opencode/its_direct/pt3-claude-opus-5.5-1m-us): plan-review
-- 2026-10-07 same-status (aw set): gate on release 2.0.0 (f33nrj) at the maintainer's instruction 2026-10-06: all instbugs plans block 2.0.0
+Defect D03 of research report `l6cbbb` and a new defect N1, both reproduced at HEAD `474b037a9` and re-reproduced at review HEAD `dcffc9691` in a package.json-only scratch target. D03: `aw install . --preset private-target -y --no-interactive` printed "Changes committed successfully", yet afterwards `git status --short` shows `?? .aw/config/` and `git ls-files .aw/config` is empty: `config/project.json`, the portable policy the `.aw/.gitignore` template says "SHOULD be committed", was written by `install_wizard.persist_project_policy` (called from `cli._run_install` BEFORE `cli._install_one`) but never staged, because `engine.prompt_and_run_commit` builds its path list from `result["installed"]`, `pruned`, `agents_status`, `artifacts` and the ignore statuses, and the wizard's writes are in none of them; nor does the "Installed or updated" listing show it. The same run also printed "Git: staging changes (no commit)" and "Changes are STAGED but NOT committed. Review and commit" (both from `engine.print_summary`, which runs before the commit offer) and then "Changes committed successfully", so the log contradicts itself. N1: the same fresh install printed "Gitignore (run scratch): .aw/workflow-artifacts/ is NOT ignored (... re-run `aw install` to add the framework-owned .aw/.gitignore rule)" although `git check-ignore -v` attributes `.aw/workflow-artifacts/README.md` to `.aw/.gitignore:75:/workflow-artifacts/`. In `engine.install_into_repo`, `gitignore_status = check_gitignore(plan)` is computed before `create_setup_artifacts` (which reaches `_ensure_aw_gitignore`) writes the framework `.aw/.gitignore`, so on a fresh repo the advisory reports a state that the same run then fixes; on an upgrade the same line correctly says "is ignored by .aw/.gitignore".
 
-- 2026-10-07 /plan-review (opencode its_direct/pt3-claude-opus-5.5-1m-us): APPROVE WITH REVISIONS APPLIED; PR-001..PR-008. Reviewed at lane HEAD `dcffc9691`; plan committed and byte-identical to the lane input, so no pre-review snapshot. Re-reproduced D03 and N1 with a scratch `-y` install (F-04), and measured that a non-interactive run without `-y` aborts at `cli._confirm_install` before writing anything and that an upgrade over a committed install leaves an empty `git status` while still printing the STAGED line (F-05, F-06). Fixed: the wizard write site is `cli._run_install`, outside `install_into_repo`, and `_install_one` is shared with `aw install all` and `aw setup`, so the staging handoff is specified (PR-001); E-05(c)'s decline case was unreachable non-interactively, rewritten to drive `engine.prompt_and_run_commit` directly (PR-002); E-04 left "Git: staging changes (no commit)" and the stale STAGED line on a no-change upgrade, now covered (PR-003); `sync_cutovers_on_install` rewrites `project.json` on upgrade too, so upgrade staging is covered by E-02 and tested (PR-004); E-03's "batch path" premise corrected (one shared core) (PR-005); OQ-01 premise corrected (no decline path through the confirm gate) (PR-006); `- Blocks-Release: next` (PR-007); gate gains resolved-OQ statement, honesty rule, scope fence, temp HOME and conditional finalize ownership (PR-008).
-- 2026-10-07 draft (antigravity/claude-opus-5.5): created.
-- 2026-10-07 to-review (antigravity/claude-opus-5.5): authored as Order 04 of Set `instbugs` after reproducing D03 and finding N1 in a scratch target at HEAD `474b037a9`.
+## Scope
+
+IN: (1) every file the install writes into a TRACKED class (per the policy's git policies after Order 02) is staged together with the framework files and appears in the "Installed or updated" listing, so the suggested commit (or the `-y` auto-commit) captures the whole install; (2) the run-scratch and other gitignore advisories are computed after every ignore file the run writes; (3) the closing report states what actually happened: the summary describes the staged set without claiming a final outcome, and exactly one closing line follows the commit offer: committed (with the commit sha), staged-not-committed with the command to run, or commit failed. OUT: what is written and where (Orders 02 and 03); ignored classes are never staged (they stay ignored); the separate listing of the gitignored `.aw/workflow-artifacts/README.md` as `[added]` (see Deferred).
 
 ## Goal
 

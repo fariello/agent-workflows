@@ -1,23 +1,17 @@
+---
+id: g6zjao
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/g6zjao.jsonl; use `aw show g6zjao`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Compact Workflow Migration Generated Shims and Promotion Gates
 
-- Date: 2026-08-21
-- Kind: child
-- Concern: Migrate the compact workflows without needless orchestration and gate every family on benchmark evidence.
-- Scope: Migrate getting-started/list-workflows/whatnext/handoff/research/verify/spec/release-notes/scaffold + generate all legacy command shims and selected skills from canonical packages + run per-family benchmark promotion gates (failing families stay legacy with a corrective backlog item).
-- Status: executed
-- Set: awoptimize
-- Order: 16
-- Highest E allocated: 04
-- Author: opencode (its_direct/pt3-claude-opus-4.8-1m-us)
-- Id: g6zjao
+## Concern
 
-## Workflow history
+Migrate the compact workflows without needless orchestration and gate every family on benchmark evidence.
 
-- 2026-08-21 draft (opencode (its_direct/pt3-claude-opus-4.8-1m-us)): created.
-- 2026-08-21 authored (opencode (its_direct/pt3-claude-opus-4.8-1m-us)): body carved from superseded old-Order-07 E-08..E-10 into 4 right-sized E-items (compact-workflow migration, generated shims/skills with parity, per-family benchmark promotion gates, tests); carries the auto-activate OQ.
-- 2026-08-21 /plan-review (opencode (its_direct/pt3-claude-opus-4.8-1m-us)): APPROVE WITH REVISIONS APPLIED; GO - PENDING HUMAN APPROVAL. Deps on 14 (inventory), 15 (complex), 13 (benchmark for promotion gates) all justified. Sound: shims reuse the Order-11/engine.py generator (no duplicate path), aliases bound to canonical digest + parity, per-family promotion gate keeps failing families on legacy with a corrective item (never advertised as migrated). PR-001 (LOW): E-01 listed `research` (whose body dir is `research-prompt/`) which could mislead an executor - FIXED by noting the command->body-dir mapping and directing to Order 14's inventory for exact resolution. V-01..V-04 map 1:1 with falsifiable evidence. OQ-01 (auto-activate skills) non-blocking, deferred to benchmark activation-precision evidence.
-- 2026-08-22 approved (Gabriele Fariello, human): explicit human approval of the awoptimize Set after /plan-review; reviewed -> approved.
-- 2026-08-22 executed (opencode (its_direct/pt3-claude-opus-4.8-1m-us)): E-01..E-04 implemented directly (general subagent under opencode direction) - migration_compact.py (9 compact typed contracts + shim/skill generation REUSING engine.py generator, identity-asserted; Order-13 promotion gates w/ legacy fallback + corrective item; no threshold weakened) + tests/test_migration_compact_shims.py (22 tests). Non-destructive (no manifest/body edits). opencode independently verified: 22 module tests + full suite 1749 passed 1 skipped (pytest rc=0). V-01..V-04 filled. Terminal transition to executed/.
+## Scope
+
+Migrate getting-started/list-workflows/whatnext/handoff/research/verify/spec/release-notes/scaffold + generate all legacy command shims and selected skills from canonical packages + run per-family benchmark promotion gates (failing families stay legacy with a corrective backlog item).
 
 ## Goal
 

@@ -1,10 +1,9 @@
+---
+subject: y6gsqw
+subject_type: ipd
+---
+<!-- aw-managed: review metadata lives in .aw/records/meta/y6gsqw.jsonl; use aw show y6gsqw; agents read .aw/AGENT_QUICKSTART.md -->
 # Review: Publish the excluded-tree selector answer as the third zero-match class in Section 11.1
-
-- Subject-Id: y6gsqw
-- Subject-Type: ipd
-- Reviewed-At: 2026-10-07
-- Reviewer: opencode/its_direct/pt3-claude-opus-5.5-1m-us
-- Verdict: APPROVE WITH REVISIONS APPLIED
 
 ## Round 1
 

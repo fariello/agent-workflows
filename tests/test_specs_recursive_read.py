@@ -3,7 +3,7 @@
 Verifies that specs placed in subdirectories (such as lifecycle status directories)
 are discovered by `specs._spec_files` and `aw specs check`, while gitignored
 directories (such as `records/*/untracked/`) and standard skip names (README.md,
-INDEX.md, STATUS.md) are excluded.
+the INDEX.md and STATUS.md entries were retired by plan g45vyv) are excluded.
 """
 
 from __future__ import annotations
@@ -53,10 +53,19 @@ class SpecsRecursiveReadTests(unittest.TestCase):
                 "records/*/untracked/\n", encoding="utf-8"
             )
 
-            spec_dir = repo / ".aw" / "records" / "specs" / "approved"
-            spec_dir.mkdir(parents=True)
-            spec_file = spec_dir / "20260908-test01-01-test.spec.md"
-            spec_file.write_text(_spec_content("approved", "test01"), encoding="utf-8")
+            spec_file = RecordBuilder(repo).spec(
+                title="Test Spec test01",
+                slug="test",
+                when="2026-09-08",
+                status="approved",
+                author="tester",
+                id6="test01",
+                history=[
+                    "- 2026-09-08 draft (tester): created.",
+                    "- 2026-09-08 approved (tester): approved.",
+                ],
+                body="## Body\n\nSpec body text.",
+            )
 
             # Helper assertion by COUNT
             found_files = specs._spec_files(repo)
@@ -121,10 +130,19 @@ class SpecsRecursiveReadTests(unittest.TestCase):
             repo = Path(td)
             subprocess.run(["git", "init"], cwd=repo, capture_output=True, check=True)
 
-            spec_dir = repo / ".aw" / "records" / "specs" / "approved"
-            spec_dir.mkdir(parents=True)
-            spec_file = spec_dir / "20260908-test01-01-test.spec.md"
-            spec_file.write_text(_spec_content("approved", "test01"), encoding="utf-8")
+            RecordBuilder(repo).spec(
+                title="Test Spec test01",
+                slug="test",
+                when="2026-09-08",
+                status="approved",
+                author="tester",
+                id6="test01",
+                history=[
+                    "- 2026-09-08 draft (tester): created.",
+                    "- 2026-09-08 approved (tester): approved.",
+                ],
+                body="## Body\n\nSpec body text.",
+            )
 
             check_engine_files = list(check_engine._iter_type_files(repo, "specs"))
             self.assertEqual(len(check_engine_files), 1)
@@ -179,7 +197,7 @@ class SpecsRecursiveReadTests(unittest.TestCase):
             self.assertEqual(len(found), 1)
 
     def test_skip_names_excluded(self):
-        """E-03: README.md, INDEX.md, and STATUS.md are skipped in root and subdirectories."""
+        """E-03: README.md is skipped in root and subdirectories (INDEX/STATUS retired, plan g45vyv)."""
         with tempfile.TemporaryDirectory() as td:
             repo = Path(td)
             subprocess.run(["git", "init"], cwd=repo, capture_output=True, check=True)
@@ -189,11 +207,7 @@ class SpecsRecursiveReadTests(unittest.TestCase):
             sub_dir.mkdir(parents=True)
 
             (specs_root / "README.md").write_text("# Specs README", encoding="utf-8")
-            (specs_root / "INDEX.md").write_text("# Specs INDEX", encoding="utf-8")
-            (specs_root / "STATUS.md").write_text("# Specs STATUS", encoding="utf-8")
             (sub_dir / "README.md").write_text("# Approved README", encoding="utf-8")
-            (sub_dir / "INDEX.md").write_text("# Approved INDEX", encoding="utf-8")
-            (sub_dir / "STATUS.md").write_text("# Approved STATUS", encoding="utf-8")
 
             real_spec = sub_dir / "20260908-test01-01-test.spec.md"
             real_spec.write_text(_spec_content("approved", "test01"), encoding="utf-8")

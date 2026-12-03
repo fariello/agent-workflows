@@ -1,10 +1,9 @@
+---
+subject: ajxr5d
+subject_type: ipd
+---
+<!-- aw-managed: review metadata lives in .aw/records/meta/ajxr5d.jsonl; use aw show ajxr5d; agents read .aw/AGENT_QUICKSTART.md -->
 # Review: isolate a review turn in a worktree too so no turn writes to the shared checkout, child ajxr5d (Set dirtygates)
-
-- Subject-Id: ajxr5d
-- Subject-Type: ipd
-- Reviewed-At: 2026-09-13
-- Reviewer: opencode its_direct/pt3-claude-opus-5-1m-us
-- Verdict: REVIEWED - OPEN QUESTIONS
 
 ## Round 1
 

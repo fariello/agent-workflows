@@ -3509,7 +3509,7 @@ class PhysicalSystemInstallTests(unittest.TestCase):
 class SameSecondBackupCollisionTests(unittest.TestCase):
     """Regression: two install runs in the same wall-clock second must not collide into one
     backup directory, and --undo must restore the state before the MOST RECENT run
-    (IPD 20260815-2156-01 / backlog qver7w).
+    (IPD 20260815-4o5lt9-01 / backlog qver7w).
 
     Left un-merged, and the reason is in the setup: both tests need the engine CLOCK FROZEN to a single
     second, which is a materially different harness from every other test in this file, and the first is
@@ -5387,16 +5387,6 @@ class AwGitignoreLaneTests(unittest.TestCase):
             "ephemeral. Deliberately UNANCHORED, because it is a `records/`-relative path rather than "
             "a top-level directory name, so it is the row that shows anchoring is a per-pattern "
             "judgement and not a blanket rule",
-        ),
-        (
-            "the append-only workflow-history sidecar",
-            "records/history.jsonl",
-            False,
-            "records/*/untracked/\nsetup-repo-needed.md\n",
-            "appended on EVERY `aw` status write, so a tracked copy is a diff on nearly every command "
-            "and a conflict on every concurrent lane. Its back-fill body predates BOTH it and the "
-            "runs lane, which is what proves the back-fill adds each missing pattern independently "
-            "rather than all-or-nothing",
         ),
         (
             "the raw-drop inbox",

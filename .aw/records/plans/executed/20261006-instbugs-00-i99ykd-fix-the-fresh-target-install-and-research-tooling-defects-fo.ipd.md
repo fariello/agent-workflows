@@ -1,38 +1,17 @@
+---
+id: i99ykd
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/i99ykd.jsonl; use `aw show i99ykd`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Fix the fresh-target install and research-tooling defects found in a downstream install
 
-- Date: 2026-10-06
-- Kind: orchestrator
-- Concern: Research report `l6cbbb` (`.aw/records/research/20261006-instbugs-00-l6cbbb-fresh-target-install-defects.research-report.md`) lists fifteen defects (D01 to D15) observed while installing AW into a private Node target. The install it describes ran a build 6424 commits stale, so every defect was RE-REPRODUCED at HEAD `474b037a9` before planning: HEAD was built with `pip install .` into a throwaway venv under `/tmp`, a scratch git repo with only `package.json` (an `npm test` script) and `.gitignore` was created, and `aw install . --preset private-target -y --no-interactive` was run with `AW_NO_REEXEC=1`, then the research verbs, `aw adopt`, and an upgrade over a simulated stale install were exercised. Eleven defects (plus two new ones found during reproduction) are present at HEAD; four are fixed at HEAD; one half of D13 is a feature request. The triage table is in Findings.
-- Scope: ORCHESTRATION ONLY. This plan sequences eleven child plans and contributes no implementation, no test and no deliverable of its own. Every artifact is owned by exactly one child named in the child table. IN: dependency order, the triage that assigns each present-at-HEAD defect to exactly one child, the Set-level completion criteria with the owning child of each, and the cross-child checks with the owning child of each. OUT: everything the children do (listed per row in the child table), and the D13 companion-file feature, recorded as backlog `bh1cy5`.
-- Scope-Paths: .aw/records/plans/pending/20261006-instbugs-00-i99ykd-fix-the-fresh-target-install-and-research-tooling-defects-fo.ipd.md
-- Item-Dependencies: none
-- Status: executed
-- Readiness: go-pending-approval
-- Coverage: pass
-- Coverage-Fingerprint: 5891d6bc5dee78106d0c0e40f9cb0c8ed4aae79fe167b54d977f5074ae15da0b
-- Coverage-Checked: 2026-10-06 by uri/its_direct/pt3-claude-opus-5.5-1m-us
-- Work-Kind: bug
-- Priority: high
-- Blocks-Release: f33nrj
-- Set: instbugs
-- Order: 0
-- Highest E allocated: 11
-- Author: antigravity/claude-opus-5.5
-- Id: i99ykd
+## Concern
 
-## Workflow history
-- 2026-10-09 executed (aw agy run model=Gemini-3.8-Flash-High): RETIRED as the orchestrator rollup step of a runner Set completion, not executed by an agent: every child of Set instbugs reached executed, so the runner (run run-20261007T182117Z-1726614) retired this Order-0 plan as bookkeeping. Its own E-*/V-* items were NOT performed; the runner superseded them by enforcing the ordering, the isolation and the per-child merge gate. Justifying children: whz0oi, gi1w75, pfub72, gzsfqn, xzlu9b, jbnkkh, ka0g86, okw4ke, ic4eg0, zye6k4, kck7a5.
-- 2026-10-07 approved (aw set): status set to approved
-- 2026-10-07 same-status (aw set): gate on release 2.0.0 (f33nrj) at the maintainer's instruction 2026-10-06: all instbugs plans block 2.0.0
-- 2026-10-07 reviewed (aw set): plan-review
+Research report `l6cbbb` (`.aw/records/research/20261006-instbugs-00-l6cbbb-fresh-target-install-defects.research-report.md`) lists fifteen defects (D01 to D15) observed while installing AW into a private Node target. The install it describes ran a build 6424 commits stale, so every defect was RE-REPRODUCED at HEAD `474b037a9` before planning: HEAD was built with `pip install .` into a throwaway venv under `/tmp`, a scratch git repo with only `package.json` (an `npm test` script) and `.gitignore` was created, and `aw install . --preset private-target -y --no-interactive` was run with `AW_NO_REEXEC=1`, then the research verbs, `aw adopt`, and an upgrade over a simulated stale install were exercised. Eleven defects (plus two new ones found during reproduction) are present at HEAD; four are fixed at HEAD; one half of D13 is a feature request. The triage table is in Findings.
 
-- 2026-10-06 coverage pass (aw oc run): fingerprint 5891d6bc5dee, model uri/its_direct/pt3-claude-opus-5.5-1m-us
-- 2026-10-06 coverage fail (aw oc run): fingerprint 889a94431aa7, model uri/its_direct/pt3-claude-opus-5.5-1m-us
-- 2026-10-06 /plan-review (opencode its_direct/pt3-claude-opus-5.5-1m-us): APPROVE WITH REVISIONS APPLIED; PR-001, PR-002, PR-003. Reviewed at HEAD `fe2ee961c` in an isolated review-sweep lane; plan committed and byte-identical to the lane input, so no pre-review snapshot. Verified: all eleven children exist in `pending/` with Orders, `- Item-Dependencies:` edges and Kind matching the child table; `aw ipd coverage i99ykd` ready; triage spot-checks at HEAD agree (`.aw/system/VERSION` = `1.2.1`; `install_wizard.py` `f"{repo_formatted}/.aw/{cls}"` and literal `"installed_version": "2026.8.10"`; `.aw/.gitignore` `/inbox/` and `/state/`; `research_cmd._next_order_for_set` returns 0 for a new set); `kck7a5` E-items pin D02 and D06 as the Deferred row claims; backlog `bh1cy5` open. Fixed: deferred row 3 `Carrier: none (...)` was a malformed carrier that made `check.ipd-uncarried-obligation` (severity `error`) fire on this plan, replaced with `Carrier-Declined:` (PR-001); live-bug release gate absent on this plan and on ten bug children, contrary to AGENTS.md 'Every live bug gates the next release' - this plan gains `- Blocks-Release: next`; the ten bug children's missing gate is recorded in the review record and reported to the maintainer, not in this plan, since those files are outside this review's ledger and the coverage gate correctly refuses parent text that implies child work (PR-002); gate gains resolved-OQ statement, pasted-output honesty rule, scope fence as declaration and conditional finalize/retirement ownership (PR-003).
+## Scope
 
-- 2026-10-06 coverage pass (aw oc run): fingerprint 5891d6bc5dee, model uri/its_direct/pt3-claude-opus-5.5-1m-us
-- 2026-10-07 draft (antigravity/claude-opus-5.5): created.
-- 2026-10-07 to-review (antigravity/claude-opus-5.5): authored from research report `l6cbbb` after reproducing every defect at HEAD `474b037a9` in a throwaway venv and scratch target (evidence in Findings). The maintainer ruled the one product decision (D12 numbering) interactively on 2026-10-06; recorded in child `zye6k4` OQ-01.
+ORCHESTRATION ONLY. This plan sequences eleven child plans and contributes no implementation, no test and no deliverable of its own. Every artifact is owned by exactly one child named in the child table. IN: dependency order, the triage that assigns each present-at-HEAD defect to exactly one child, the Set-level completion criteria with the owning child of each, and the cross-child checks with the owning child of each. OUT: everything the children do (listed per row in the child table), and the D13 companion-file feature, recorded as backlog `bh1cy5`.
 
 ## Goal
 
@@ -139,7 +118,7 @@ Triage of report `l6cbbb`, reproduced at HEAD `474b037a9` (2026-10-06). "Present
 | D09 | Stale `.agents/` paths, contradictory spec naming | present-at-HEAD | Install log: "use the gitignored untracked lanes: .agents/prompts/untracked/ and .agents/comms/untracked/" (engine.py) and "Read and execute .agents/workflows/index.md" (engine.py, cli.py); installed comms README line 1 `# .agents/comms/` and "spec under `.agents/docs/specs/`"; root `.gitignore` block "e.g. .agents/plans/pending/untracked/"; specs README "Named `YYYYMMDD-HHMM-NN-<slug>.md`". `.agents/skills/` is NOT stale (it is the cross-tool Agent Skills location the installer deliberately writes). | `jbnkkh` |
 | D10 | set-assign leaves stale `order:`; `index --check` blind | split: rename half fixed-at-HEAD, check half present-at-HEAD | `set-assign --order 1` now rewrites `order: 01`/`02` (plan `ax8eg1`, commit `e21ba4378`). Hand-edited mismatch probe: `set` and `id` mismatches are reported, `order: 05` and `kind: findings` mismatches print `index --check: clean`. `research_index` compares only `id` and `set`. | `okw4ke` |
 | D11 | Research writers create 0600 files | present-at-HEAD (research docs); fixed for INDEX | Under `umask 022`, `aw research new --apply` and `aw adopt --apply` produce `-rw-------`; `INDEX.json`/`INDEX.md` are now `-rw-r--r--`. `artifact_core.atomic_write` uses `tempfile.mkstemp` then `os.replace`. | `ic4eg0` |
-| D12 | First doc in a new set gets `00` regardless of kind | present-at-HEAD | `aw research new --kind research-report --set acelmmkt` wrote `...-acelmmkt-00-...`; `aw adopt` also wrote `-00-` for a report. `research_cmd._next_order_for_set` returns 0 for an empty set. Spec `20260730-2152-01` contradicts itself (line 106 "`00` is the originating prompt" versus Section 5.1 "create a new set at `NN=00`"). Maintainer ruled 2026-10-06. | `zye6k4` |
+| D12 | First doc in a new set gets `00` regardless of kind | present-at-HEAD | `aw research new --kind research-report --set acelmmkt` wrote `...-acelmmkt-00-...`; `aw adopt` also wrote `-00-` for a report. `research_cmd._next_order_for_set` returns 0 for an empty set. Spec `20260730-oho30q-01` contradicts itself (line 106 "`00` is the originating prompt" versus Section 5.1 "create a new set at `NN=00`"). Maintainer ruled 2026-10-06. | `zye6k4` |
 | D13 | No adopt verb; no companion-file convention | split: adopt half fixed-at-HEAD, companion half feature request | `aw adopt` (plan `lznpv6`, Set awinbox) filed a dropped file whose body is a byte-exact suffix of the original (checked with a Python `endswith` over bytes: `True`). Companion convention: absent; recorded as backlog. | backlog `bh1cy5` |
 | D14 | `.aw/inbox/` and README never installed | present-at-HEAD | Scratch install has no `.aw/inbox/`; packaged `_data/.aw/` holds only `system/`. In this repo `git check-ignore -v --no-index .aw/inbox/README.md` prints `.aw/.gitignore:28:/inbox/` while `git ls-files` lists it (force-added). | `xzlu9b` |
 | D15 | Tracking-policy contradictions | split: policy contradiction present-at-HEAD; INDEX advice and upgrade warning fixed-at-HEAD | Scratch `project.json` declares `"state_durable": "target-git"` while `.aw/.gitignore` ignores `/state/` (D92 leak containment); the consent text says ".aw/state/durable created/updated" as a target delta. The research README now says INDEX files are GITIGNORED (idxuntrack `ila6vl`), and an upgrade over force-committed `state/durable/install.json` and `INDEX.json` printed "these files are ALREADY git-tracked ... git rm --cached <path>" (commit `86caa8830`). | `gi1w75` |

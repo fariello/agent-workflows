@@ -1,29 +1,17 @@
+---
+id: qp9lh0
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/qp9lh0.jsonl; use `aw show qp9lh0`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Diagnose and fix the load-sensitive flake in SelfFinalizeWiringTests::test_begin_precedes_run_opencode_on_success
 
-- Date: 2026-10-23
-- Kind: child
-- Concern: `tests/test_oc_runipd.py::SelfFinalizeWiringTests::test_begin_precedes_run_opencode_on_success` failed once (`1 failed, 385 passed in 446.09s`) during a 7-module related-modules run recorded in executed plan `h8peam` V-05, then passed on three reruns (alone, whole file, whole class). Only the `FAILED` node line was preserved, not the assertion or traceback, so the failure mode and cause are unknown. A test that fails intermittently on the merge-gate path erodes trust in the suite and can spuriously refuse a runner integration.
-- Scope: Reproduce the failure under load and capture its full traceback; make the test's ordering assertion self-diagnosing so any future failure records WHY `run_opencode` was not reached; fix the root cause if the reproduction identifies one. Edits are confined to `tests/test_oc_runipd.py` unless the reproduction proves a production defect (see Scope check).
-- Scope-Paths: tests/test_oc_runipd.py
-- Item-Dependencies: none
-- Status: executed
-- Readiness: go-pending-approval
-- Work-Kind: chore
-- Priority: low
-- From-Backlog: 8hs2kx
-- Set: 8hs2kx
-- Order: 1
-- Highest E allocated: 04
-- Author: opencode
-- Id: qp9lh0
+## Concern
 
-## Workflow history
-- 2026-10-24 executed (aw agy run model=Gemini-3.8-Flash-High): aw agy run self-finalize: qp9lh0 verified (set 8hs2kx, attempt 1).
-- 2026-10-23 approved (aw set): status set to approved
-- 2026-10-23 reviewed (opencode its_direct/pt3-claude-opus-5.5-1m-us): /plan-review: APPROVE WITH REVISIONS APPLIED; PR-001..PR-004
+`tests/test_oc_runipd.py::SelfFinalizeWiringTests::test_begin_precedes_run_opencode_on_success` failed once (`1 failed, 385 passed in 446.09s`) during a 7-module related-modules run recorded in executed plan `h8peam` V-05, then passed on three reruns (alone, whole file, whole class). Only the `FAILED` node line was preserved, not the assertion or traceback, so the failure mode and cause are unknown. A test that fails intermittently on the merge-gate path erodes trust in the suite and can spuriously refuse a runner integration.
 
-- 2026-10-23 draft (opencode): created.
-- 2026-10-23 to-review (opencode): authored from backlog 8hs2kx with findings, checklist, and validation.
+## Scope
+
+Reproduce the failure under load and capture its full traceback; make the test's ordering assertion self-diagnosing so any future failure records WHY `run_opencode` was not reached; fix the root cause if the reproduction identifies one. Edits are confined to `tests/test_oc_runipd.py` unless the reproduction proves a production defect (see Scope check).
 
 ## Goal
 

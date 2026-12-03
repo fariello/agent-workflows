@@ -1,23 +1,17 @@
+---
+id: 5xwaxi
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/5xwaxi.jsonl; use `aw show 5xwaxi`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: migrate nonterminal IPDs, dogfood, and adopt (Set `ipd-structure`, Order 6)
 
-- Date: 2026-08-02
-- Kind: child
-- Concern: complete adoption: migrate or explicitly quarantine this repo's nonterminal IPDs to the new schema (incl. the research-org Set's explicit bootstrap quarantine), replace the always-loaded structural prose in `agents_pointer_prose()` with a thin pointer, dogfood `aw ipd lint` across the repo (nonterminal pass; quarantined report `quarantined`; terminal grandfathered), and record the convention (docs + DECISIONS pointer + thin AGENTS.md pointer).
-- Scope: migration/quarantine of nonterminal plans + the thin `agents_pointer_prose` pointer + dogfood + adoption docs. No new tool/linter logic. Requires Orders 01 to 05 executed; if their tools/wiring are absent, STOP.
-- Status: executed
-- Set: ipdstruct (ipd-structure)
-- Order: 6
-- Highest E allocated: 05
-- Author: opencode (its_direct/pt3-claude-opus-4.8-1m-us)
-- Id: 5xwaxi
+## Concern
 
-## Workflow history
+complete adoption: migrate or explicitly quarantine this repo's nonterminal IPDs to the new schema (incl. the research-org Set's explicit bootstrap quarantine), replace the always-loaded structural prose in `agents_pointer_prose()` with a thin pointer, dogfood `aw ipd lint` across the repo (nonterminal pass; quarantined report `quarantined`; terminal grandfathered), and record the convention (docs + DECISIONS pointer + thin AGENTS.md pointer).
 
-- 2026-08-02 to-review (opencode its_direct/pt3-claude-opus-4.8-1m-us): final child of Set `ipd-structure`; proves the convention on the repo's own plans and records adoption.
-- 2026-08-02 /plan-review (opencode its_direct/pt3-claude-opus-4.8-1m-us): APPROVE; no findings (deps 01-05 correct; migrate/quarantine + dogfood + grandfather + thin AGENTS pointer match spec Sections 12/13; relies on Order 02's legacy disposition, now explicitly owned there per PR-003). Bootstrap manual preflight. GO - PENDING HUMAN APPROVAL.
-- 2026-08-03 revision (opencode its_direct/pt3-claude-opus-4.8-1m-us): substantive revisions: quarantine is now the DEFINED metadata mechanism (spec Section 13.3), the research-org Set gets an EXPLICIT bootstrap quarantine (reason/owner/follow-up), the always-loaded relational structural prose in `agent_workflows/engine.py` `agents_pointer_prose()` (the "near the top"/"near the end" language) is REPLACED with a thin pointer to the spec + `aw ipd` commands (not merely appended to), and the dogfood distinguishes conforming/quarantined/grandfathered/erroneous; renamed `## Findings (drivers)` to `## Findings`. These SUPERSEDE the earlier GO verdict for readiness; returned to `Status: to-review`; a fresh independent `/plan-review` is required; the revising agent does NOT self-approve.
-- 2026-08-03 /plan-review (Codex gpt-5.6): REVIEWED - OPEN QUESTIONS; PR-001 through PR-010 repaired where in scope. The controlling spec provenance contradiction remains outside the seven-plan candidate ledger and blocks GO.
-- 2026-08-03 executed (opencode its_direct/pt3-claude-opus-4.8-1m-us): executed Order 06 (after Orders 01-05), the final child. Quarantined the 8 old-shape research-org `20260730-2201-*` plans (metadata trio + workflow-history authorization; deferred to re-author after this Set); left the plans README + AGENT-PLANS untouched (verified free of the old language); added DECISIONS D122 (pointer to the spec); REPLACED the relational "near the top/end" prose in `agents_pointer_prose()` with a thin `aw ipd` + ipd-spec pointer and regenerated AGENTS.md (1-line diff, AGENT-PLANS byte-identical); fixed a linter scoping bug (STATUS.md/index files excluded from `--all`). Dogfood `aw ipd lint --all .` -> conforming=2, quarantined=8, legacy=107, error=0. Full suite `Ran 556 tests OK (skipped=1)`; leak-clean. All E-01..E-05 performed, V-01..V-05 pass with evidence. Terminal move as a post-gate transaction.
+## Scope
+
+migration/quarantine of nonterminal plans + the thin `agents_pointer_prose` pointer + dogfood + adoption docs. No new tool/linter logic. Requires Orders 01 to 05 executed; if their tools/wiring are absent, STOP.
 
 ## Goal
 

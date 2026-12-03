@@ -1,10 +1,9 @@
+---
+subject: k3yx72
+subject_type: spec
+---
+<!-- aw-managed: review metadata lives in .aw/records/meta/k3yx72.jsonl; use aw show k3yx72; agents read .aw/AGENT_QUICKSTART.md -->
 # Review findings: spec k3yx72
-
-- Subject-Id: k3yx72
-- Subject-Type: spec
-- Reviewed-At: 2026-10-18
-- Reviewer: opencode/its_direct/pt3-claude-opus-5.5-1m-us
-- Verdict: APPROVE WITH REVISIONS APPLIED
 
 ## Round 1
 

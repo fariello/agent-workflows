@@ -1,29 +1,17 @@
+---
+id: diya77
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/diya77.jsonl; use `aw show diya77`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Map record files under a companion records root to their owning repository
 
-- Date: 2026-10-16
-- Kind: child
-- Concern: Plan `ki6t17` (backlog `4uw2a6`) adds `project_context.record_owner_root`, the inverse of `project_context.project_records_dir`, and routes thirteen record-file-to-root walkers through it, but only for records under `AW_HOME/projects/<id>/records/`; for any other path it returns `None` and the walker's `.aw`/`.agents`/`.git` parent climb runs. Backlog `miq4mi` asked whether a record under a COMPANION records root (`records_backend: companion`, records at `<companion_dir>/records`, default `<repo>.aw/records`) misroutes the same way. Measured at HEAD `36c9f21ff` on a real `aw install --preset public-target-private-companion`: it does (F-01..F-05). The walkers return the record's own directory, the companion root, or cwd instead of the target; `aw ipd lint --phase pre-execution` reports a FALSE `check.ipd-dependency-dangling` for an existing sibling plan; `aw specs note` creates a stray `.aw/records/history.jsonl` INSIDE the companion's `records/specs/draft/` directory; and `check_engine._identity_rename_hint` suggests nothing.
-- Scope: IN: (1) extending `project_context.record_owner_root` with a companion branch: for a path that lies under a `records` directory whose parent is not `.aw`/`.agents` (cheap string fast path), try in order a cwd-anchored candidate, the default sibling-companion convention (`<X>.aw/records/...` -> candidate `<X>`), and every `registry.json` `target_paths` entry (whatever the entry's own `records_backend` field says: `aw project attach` records `home` for every project, F-11), ACCEPTING a candidate only when the path lies under `project_records_dir(candidate)` and that candidate's resolved `records_backend` is `companion`; (2) keeping every GIT-BOUND consumer of the routed walkers (review staleness, record moves, path-scoped commits) on the git repository that actually holds the companion record, so routing the record's owner to the target does not regress them (F-10, E-06); (3) a behavioral test module; (4) a placement-spec amendment and a CHANGELOG line. Because `ki6t17` routes every walker through the resolver, no walker's ROOT LOOKUP is edited here; only the git-bound call sites E-06 inventories are. OUT: writing any back-pointer into the companion repository or the target (OQ-01); a custom (non-sibling) `--companion-dir` resolved from an unrelated cwd for a project not attached via `aw project attach` (a documented limit, pinned by a test); the walkers themselves and the AW_HOME branch (owned by `ki6t17`); the companion installer's placement of `config/project.json` (F-06, not a walker defect).
-- Scope-Paths: agent_workflows/project_context.py, agent_workflows/ipd_lint.py, agent_workflows/specs.py, agent_workflows/status_set.py, agent_workflows/artifact_core.py, tests/test_companion_record_owner_root.py, .aw/records/specs/implemented/20260810-1447-01-physical-aw-hierarchy-placement-and-migration.spec.md, CHANGELOG.md
-- Item-Dependencies: executed:ki6t17
-- Status: executed
-- Readiness: go-pending-approval
-- Work-Kind: followup
-- Priority: low
-- From-Backlog: miq4mi
-- Set: cleantgt
-- Order: 9
-- Highest E allocated: 06
-- Author: opencode
-- Id: diya77
+## Concern
 
-## Workflow history
-- 2026-10-17 executed (aw agy run model=Gemini-3.8-Flash-High): aw agy run self-finalize: diya77 verified (set cleantgt, attempt 1). [Scope reconciliation - in-scope-unmodified agent_workflows/specs.py: declared-but-unmodified (auto-acknowledged by aw agy run)]
-- 2026-10-16 approved (aw set): status set to approved
-- 2026-10-16 reviewed (aw set): /plan-review (opencode/its_direct/pt3-claude-opus-5.5-1m-us): APPROVE WITH REVISIONS APPLIED; PR-001, PR-002, PR-003, PR-004, PR-005, PR-006
+Plan `ki6t17` (backlog `4uw2a6`) adds `project_context.record_owner_root`, the inverse of `project_context.project_records_dir`, and routes thirteen record-file-to-root walkers through it, but only for records under `AW_HOME/projects/<id>/records/`; for any other path it returns `None` and the walker's `.aw`/`.agents`/`.git` parent climb runs. Backlog `miq4mi` asked whether a record under a COMPANION records root (`records_backend: companion`, records at `<companion_dir>/records`, default `<repo>.aw/records`) misroutes the same way. Measured at HEAD `36c9f21ff` on a real `aw install --preset public-target-private-companion`: it does (F-01..F-05). The walkers return the record's own directory, the companion root, or cwd instead of the target; `aw ipd lint --phase pre-execution` reports a FALSE `check.ipd-dependency-dangling` for an existing sibling plan; `aw specs note` creates a stray `.aw/records/history.jsonl` INSIDE the companion's `records/specs/draft/` directory; and `check_engine._identity_rename_hint` suggests nothing.
 
-- 2026-10-16 draft (opencode): created.
-- 2026-10-16 to-review (opencode): authored from backlog miq4mi at HEAD 36c9f21ff; measured the walkers on a real public-target-private-companion install.
+## Scope
+
+IN: (1) extending `project_context.record_owner_root` with a companion branch: for a path that lies under a `records` directory whose parent is not `.aw`/`.agents` (cheap string fast path), try in order a cwd-anchored candidate, the default sibling-companion convention (`<X>.aw/records/...` -> candidate `<X>`), and every `registry.json` `target_paths` entry (whatever the entry's own `records_backend` field says: `aw project attach` records `home` for every project, F-11), ACCEPTING a candidate only when the path lies under `project_records_dir(candidate)` and that candidate's resolved `records_backend` is `companion`; (2) keeping every GIT-BOUND consumer of the routed walkers (review staleness, record moves, path-scoped commits) on the git repository that actually holds the companion record, so routing the record's owner to the target does not regress them (F-10, E-06); (3) a behavioral test module; (4) a placement-spec amendment and a CHANGELOG line. Because `ki6t17` routes every walker through the resolver, no walker's ROOT LOOKUP is edited here; only the git-bound call sites E-06 inventories are. OUT: writing any back-pointer into the companion repository or the target (OQ-01); a custom (non-sibling) `--companion-dir` resolved from an unrelated cwd for a project not attached via `aw project attach` (a documented limit, pinned by a test); the walkers themselves and the AW_HOME branch (owned by `ki6t17`); the companion installer's placement of `config/project.json` (F-06, not a walker defect).
 
 ## Goal
 
@@ -73,7 +61,7 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
 
 - [x] E-04 Amend the placement spec and add a CHANGELOG line.
   - Depends on: E-06
-  - Expected outcome: `.aw/records/specs/implemented/20260810-1447-01-physical-aw-hierarchy-placement-and-migration.spec.md` gains one `AMENDED <date> (cleantgt diya77, backlog miq4mi):` paragraph directly after `ki6t17`'s amendment, stating: a record path under a companion records root maps to its owning repository through the same `project_context.record_owner_root`; candidates are cwd, the default sibling `<repo>.aw` convention, and `registry.json` `target_paths`; every candidate is accepted only when the records-root accessor maps it to a companion records root containing the path; git operations on a companion record (review staleness, moves, commits) run in the companion repository that holds it; nothing is written into the companion or the target; a custom companion directory resolves from an unrelated cwd only once the project is attached. `CHANGELOG.md` gains one `- Fixed:` line under `## 2.0.0 (pending)` saying that commands acting on a record stored in a companion records repository now find the owning repository, so plan dependency checks, spec history, id6 collision checks, and rename hints work there. No em or en dashes in the CHANGELOG line (user-facing prose, AGENTS.md).
+  - Expected outcome: `.aw/records/specs/implemented/20260810-hc47zz-01-hc47zz-physical-aw-hierarchy-placement-and-migration.spec.md` gains one `AMENDED <date> (cleantgt diya77, backlog miq4mi):` paragraph directly after `ki6t17`'s amendment, stating: a record path under a companion records root maps to its owning repository through the same `project_context.record_owner_root`; candidates are cwd, the default sibling `<repo>.aw` convention, and `registry.json` `target_paths`; every candidate is accepted only when the records-root accessor maps it to a companion records root containing the path; git operations on a companion record (review staleness, moves, commits) run in the companion repository that holds it; nothing is written into the companion or the target; a custom companion directory resolves from an unrelated cwd only once the project is attached. `CHANGELOG.md` gains one `- Fixed:` line under `## 2.0.0 (pending)` saying that commands acting on a record stored in a companion records repository now find the owning repository, so plan dependency checks, spec history, id6 collision checks, and rename hints work there. No em or en dashes in the CHANGELOG line (user-facing prose, AGENTS.md).
   - Execution state: performed
 
 - [x] E-05 Run the targeted suites, the end-to-end re-measure, docs and leak checks, the timing check, and the bare suite.
@@ -135,7 +123,7 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
 
 ## Spec / documentation sync
 
-- `.aw/records/specs/implemented/20260810-1447-01-physical-aw-hierarchy-placement-and-migration.spec.md` gains a dated `AMENDED` paragraph (E-04). WHY: that spec owns where records live for each backend, including the companion default `<repo>.aw/records`, and `ki6t17` amends it to state the inverse mapping for AW_HOME records; extending the inverse to companion roots, and stating its candidates and its limit, is a contract other plans and reviewers read, so it belongs beside `ki6t17`'s paragraph. It changes no existing rule.
+- `.aw/records/specs/implemented/20260810-hc47zz-01-hc47zz-physical-aw-hierarchy-placement-and-migration.spec.md` gains a dated `AMENDED` paragraph (E-04). WHY: that spec owns where records live for each backend, including the companion default `<repo>.aw/records`, and `ki6t17` amends it to state the inverse mapping for AW_HOME records; extending the inverse to companion roots, and stating its candidates and its limit, is a contract other plans and reviewers read, so it belongs beside `ki6t17`'s paragraph. It changes no existing rule.
 - `CHANGELOG.md` gains one `- Fixed:` line (E-04).
 - No `docs/` page describes record-to-root resolution, so no `docs/` change.
 

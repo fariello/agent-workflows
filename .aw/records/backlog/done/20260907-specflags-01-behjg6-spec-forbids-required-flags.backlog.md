@@ -1,14 +1,8 @@
-- Id: behjg6
-- Status: done
-- Set: specflags
-- Priority: high
-- Work-Kind: bug
-- Summary: Spec 25kzda 2.1 wrongly forbids operationally-required flags by name: capture the requirement instead of prohibiting it
-
-## Workflow history
-- 2026-09-08 done (aw set): OBSOLETE: the 2.1 correction this item asked for landed in 844d195c on 2026-09-06, one day BEFORE this item was created. Verified at HEAD: the prohibition sentence is gone (:162 records the supersession), the requirement is captured positively by 7ckptx R4.1c (:277) and pinned by tests/test_lane_permission_posture.py:315, and :161 keeps only the two real prohibitions. Gate RELEASED rather than transferred: ki6tom named this item as its Blocks-Release carrier, but there is no remaining work to carry.
-- 2026-09-07 created (aw backlog): Spec 25kzda 2.1 wrongly forbids operationally-required flags by name: capture the requirement instead of prohibiting it
-
+---
+id: behjg6
+status: done
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/behjg6.jsonl; use `aw show behjg6`; agents read .aw/AGENT_QUICKSTART.md -->
 OBSOLETE 2026-09-08, VERIFIED IN-REPO. DO NOT GRADUATE THIS ITEM: the correction it asks for HAS
 ALREADY LANDED, and it landed BEFORE this item was even written. This item was created 2026-09-07 while
 resolving plan `ki6tom` OQ-01, on the belief that spec `25kzda` 2.1 still forbade the operationally
@@ -75,3 +69,7 @@ is controlled by CONFIGURATION per profile, and no CLI bypass is needed for it.
 
 RELATED: `dk16dx` (spec-amendment visibility at run start and end) is the mechanism that makes any
 amendment to `25kzda` visible; this item is a specific amendment that will use it.
+
+## Summary
+
+Spec 25kzda 2.1 wrongly forbids operationally-required flags by name: capture the requirement instead of prohibiting it

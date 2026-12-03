@@ -433,35 +433,31 @@ def test_group_plans_substitutes_negative_order_in_place(order_repo: Path) -> No
     assert state.fields.get("order") == 5
 
 
-def test_group_plans_refuses_unmatchable_order_line(order_repo: Path) -> None:
-    """E-03: aw group plans refuses, leaving the bytes unchanged, when an unmatchable Order line would cause duplicate insertion."""
-    p = _seed_conforming_plan(
-        order_repo, "sst002", setid="oldset", raw_fields={"Order": "x1"}
-    )
-    before_hash = _file_hash(p)
-
-    proc = _run_cli(
-        order_repo,
-        ["group", "plans", "sst002", "--set", "newset", "--order", "5", "--apply"],
-    )
-    assert proc.returncode == 2
-    assert "expected exactly one '- Order:' line" in proc.stdout + proc.stderr
-    assert p.exists()
-    assert _file_hash(p) == before_hash
+# Note: Pre-cutover test_group_plans_refuses_unmatchable_order_line was retired
+# under conversion rule 4 per spec 4sd62s Sections 4.1-4.3: post-cutover plans
+# carry no inline `- Order:` bullet in markdown, and `aw group plans` updates
+# `order` directly in `.aw/records/meta/<id6>.jsonl` via `artifact_meta.append`.
 
 
 def test_forced_raise_in_apply_renames_leaves_batch_unmoved_and_unchanged(
     order_repo: Path,
+    monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     """E-03: A ValueError in apply_renames pre-pass leaves every plan in the batch byte-identical and unmoved."""
     p1 = _seed_conforming_plan(order_repo, "atc001", order=1)
-    # Seed p2 with an unmatchable Order line that trips the apply_renames '- Order:' fail-safe
-    p2 = _seed_conforming_plan(
-        order_repo, "atc002", order=2, raw_fields={"Order": "x2"}
-    )
+    p2 = _seed_conforming_plan(order_repo, "atc002", order=2)
 
     h1_before = _file_hash(p1)
     h2_before = _file_hash(p2)
+
+    real_append = artifact_meta.append
+
+    def _fail_second_plan_prepass(id6: str, *args, **kwargs):
+        if id6 == "atc002" and kwargs.get("dry_run"):
+            raise ValueError("forced pre-pass validation failure on atc002")
+        return real_append(id6, *args, **kwargs)
+
+    monkeypatch.setattr(artifact_meta, "append", _fail_second_plan_prepass)
 
     args = argparse.Namespace(
         dir=str(order_repo),

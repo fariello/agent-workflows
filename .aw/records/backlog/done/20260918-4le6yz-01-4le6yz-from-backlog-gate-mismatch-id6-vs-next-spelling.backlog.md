@@ -1,17 +1,8 @@
-- Id: 4le6yz
-- Status: done
-- Graduated-To: gatesame
-- Blocks-Release: next
-- Set: 4le6yz
-- Priority: medium
-- Work-Kind: bug
-- Summary: check.from-backlog-gate-mismatch fires on an id6-vs-next gate spelling difference that denotes the SAME release
-
-## Workflow history
-- 2026-09-26 set (aw backlog): closed by aw oc run: IPD ooydp3 executed (every IPD carrier is executed and this run executed .aw/records/plans/executed/20260925-gatesame-01-ooydp3-compare-release-gates-by-the-release-they-resolve-to-not-by.ipd.md); evidence .aw/records/plans/executed/20260925-gatesame-01-ooydp3-compare-release-gates-by-the-release-they-resolve-to-not-by.ipd.md
-- 2026-09-25 graduated (aw set): graduated into gatesame (plan ooydp3); verified live at 8e74dcac
-- 2026-09-18 created (aw backlog): check.from-backlog-gate-mismatch fires on an id6-vs-next gate spelling difference that denotes the SAME release
-
+---
+id: 4le6yz
+status: done
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/4le6yz.jsonl; use `aw show 4le6yz`; agents read .aw/AGENT_QUICKSTART.md -->
 Found while executing plan `di08i9` (Set `nobugship`), establishing that plan's required CHECKER
 baseline. It is adjacent to that plan's concern but outside its declared `- Scope-Paths:`, so it is
 filed rather than fixed there.
@@ -51,3 +42,7 @@ detection exactly while removing the spelling sensitivity.
 RELATED, worth checking in the same pass: `evaluate_blocking_close`'s HANDOFF branch also compares
 `carrier_br == blocks_release` by raw string, so the same spelling difference could make a
 legitimate handoff close be refused.
+
+## Summary
+
+check.from-backlog-gate-mismatch fires on an id6-vs-next gate spelling difference that denotes the SAME release

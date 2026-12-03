@@ -6,6 +6,7 @@ No code-pinning tests: no inspect, no ast, no regex over source files, no line c
 
 from __future__ import annotations
 
+import json
 import os
 import shlex
 import subprocess
@@ -15,6 +16,7 @@ from pathlib import Path
 from typing import Optional, Tuple
 
 from agent_workflows import attention_contract, backlog, check_engine
+from agent_workflows.migrations import chain as _chain
 from tests.record_builder import RecordBuilder
 
 
@@ -37,6 +39,78 @@ def _init_repo(td: str | Path) -> None:
     _run("git config user.email 'test@example.com'", td)
     for st in backlog.STATUSES:
         os.makedirs(os.path.join(td, f".aw/records/backlog/{st}"), exist_ok=True)
+    os.makedirs(os.path.join(td, ".aw/records/meta"), exist_ok=True)
+    _chain.write_metadata_schema(Path(td), 2)
+    _run("git add .aw/config/project.json", td)
+
+
+def _write_item(
+    td: str | Path,
+    rel_path: str,
+    id6: str,
+    status: str,
+    summary: str = "Test item",
+    history: Optional[str] = None,
+    extra_body: str = "",
+    omit_id: bool = False,
+) -> list[str]:
+    """Write the backlog markdown at rel_path and its companion meta log (when id6 is present)."""
+    full_path = Path(td) / rel_path
+    full_path.parent.mkdir(parents=True, exist_ok=True)
+    full_path.write_text(
+        _make_item(
+            id6,
+            status,
+            summary=summary,
+            history=history,
+            extra_body=extra_body,
+            omit_id=omit_id,
+        ),
+        encoding="utf-8",
+    )
+    paths = [rel_path]
+    if not omit_id:
+        with tempfile.TemporaryDirectory() as tmp:
+            eff_status = status if status in backlog.STATUSES else "open"
+            extra_fields: dict[str, str] = {}
+            if eff_status == "blocked":
+                extra_fields["gate_kind"] = "branch"
+                extra_fields["gate_ref"] = "main"
+            hist_lines = (
+                [ln for ln in history.splitlines() if ln.strip()]
+                if history is not None
+                else [f"- 2026-10-01 {eff_status} (aw backlog): initial"]
+            )
+            RecordBuilder(Path(tmp)).backlog(
+                id6=id6,
+                status=eff_status,
+                summary=summary,
+                priority="low",
+                work_kind="chore",
+                when="2026-10-01",
+                set="testset",
+                history=hist_lines,
+                **extra_fields,
+            )
+            src_log = Path(tmp) / ".aw" / "records" / "meta" / f"{id6}.jsonl"
+            events = [
+                json.loads(line)
+                for line in src_log.read_text(encoding="utf-8").splitlines()
+                if line.strip()
+            ]
+        # Align path and hand-edited status (including out-of-vocabulary status for test_k).
+        records_rel = rel_path.removeprefix(".aw/records/")
+        events[0]["path"] = records_rel
+        events[0]["fields"]["status"] = status
+        meta_rel = f".aw/records/meta/{id6}.jsonl"
+        meta_full = Path(td) / meta_rel
+        meta_full.parent.mkdir(parents=True, exist_ok=True)
+        meta_full.write_text(
+            "\n".join(json.dumps(ev, sort_keys=True) for ev in events) + "\n",
+            encoding="utf-8",
+        )
+        paths.append(meta_rel)
+    return paths
 
 
 def _make_item(
@@ -103,17 +177,13 @@ class TestStagedIllegalBacklogTransitionGate(unittest.TestCase):
             id6 = "item01"
             rel_from = f".aw/records/backlog/{from_st}/20261001-{id6}-test.md"
             full_from = os.path.join(td, rel_from)
-            with open(full_from, "w", encoding="utf-8") as f:
-                f.write(_make_item(id6, from_st))
-            _run(f"git add {rel_from}", td)
+            _run("git add " + " ".join(_write_item(td, rel_from, id6, from_st)), td)
             _run("git commit -m 'initial' -q", td)
 
             # Move and edit to illegal status
             rel_to = f".aw/records/backlog/{to_st}/20261001-{id6}-test.md"
             _run(f"git mv {rel_from} {rel_to}", td)
-            with open(os.path.join(td, rel_to), "w", encoding="utf-8") as f:
-                f.write(_make_item(id6, to_st))
-            _run(f"git add {rel_to}", td)
+            _run("git add " + " ".join(_write_item(td, rel_to, id6, to_st)), td)
 
             findings = check_engine.check_staged_illegal_backlog_transition(Path(td))
             self.assertEqual(len(findings), 1)
@@ -133,10 +203,7 @@ class TestStagedIllegalBacklogTransitionGate(unittest.TestCase):
             _init_repo(td)
             id6 = "item02"
             rel_from = f".aw/records/backlog/{from_st}/20261001-{id6}-test.md"
-            full_from = os.path.join(td, rel_from)
-            with open(full_from, "w", encoding="utf-8") as f:
-                f.write(_make_item(id6, from_st))
-            _run(f"git add {rel_from}", td)
+            _run("git add " + " ".join(_write_item(td, rel_from, id6, from_st)), td)
             _run("git commit -m 'initial' -q", td)
 
             # Heavy rewrite: replace body with 120 unique lines so similarity drops below rename threshold
@@ -146,9 +213,11 @@ class TestStagedIllegalBacklogTransitionGate(unittest.TestCase):
                 f"Completely new rewritten line {i} replacing content {i * 997}."
                 for i in range(120)
             )
-            with open(os.path.join(td, rel_to), "w", encoding="utf-8") as f:
-                f.write(_make_item(id6, to_st, extra_body=heavy_lines))
-            _run(f"git add {rel_to}", td)
+            _run(
+                "git add "
+                + " ".join(_write_item(td, rel_to, id6, to_st, extra_body=heavy_lines)),
+                td,
+            )
 
             # Verify git diff reports D + A (not R)
             diff_out = _run("git diff --cached --name-status -M", td).strip()
@@ -177,16 +246,11 @@ class TestStagedIllegalBacklogTransitionGate(unittest.TestCase):
             _init_repo(td)
             id6 = "item03"
             rel_path = f".aw/records/backlog/{from_st}/20261001-{id6}-test.md"
-            full_path = os.path.join(td, rel_path)
-            with open(full_path, "w", encoding="utf-8") as f:
-                f.write(_make_item(id6, from_st))
-            _run(f"git add {rel_path}", td)
+            _run("git add " + " ".join(_write_item(td, rel_path, id6, from_st)), td)
             _run("git commit -m 'initial' -q", td)
 
             # Lazy edit: rewrite status in place
-            with open(full_path, "w", encoding="utf-8") as f:
-                f.write(_make_item(id6, to_st))
-            _run(f"git add {rel_path}", td)
+            _run("git add " + " ".join(_write_item(td, rel_path, id6, to_st)), td)
 
             findings = check_engine.check_staged_illegal_backlog_transition(Path(td))
             self.assertEqual(len(findings), 1)
@@ -203,10 +267,7 @@ class TestStagedIllegalBacklogTransitionGate(unittest.TestCase):
             _init_repo(td)
             id6 = "item04"
             rel_from = f".aw/records/backlog/{from_st}/20261001-{id6}-test.md"
-            full_from = os.path.join(td, rel_from)
-            with open(full_from, "w", encoding="utf-8") as f:
-                f.write(_make_item(id6, from_st))
-            _run(f"git add {rel_from}", td)
+            _run("git add " + " ".join(_write_item(td, rel_from, id6, from_st)), td)
             _run("git commit -m 'initial' -q", td)
 
             # Thorough move with plausible added history line
@@ -216,9 +277,11 @@ class TestStagedIllegalBacklogTransitionGate(unittest.TestCase):
                 f"- 2026-10-01 {from_st} (aw backlog): initial\n"
                 f"- 2026-10-02 {to_st} (aw backlog): hand moved to {to_st}\n"
             )
-            with open(os.path.join(td, rel_to), "w", encoding="utf-8") as f:
-                f.write(_make_item(id6, to_st, history=hist))
-            _run(f"git add {rel_to}", td)
+            _run(
+                "git add "
+                + " ".join(_write_item(td, rel_to, id6, to_st, history=hist)),
+                td,
+            )
 
             findings = check_engine.check_staged_illegal_backlog_transition(Path(td))
             self.assertEqual(len(findings), 1)
@@ -234,16 +297,12 @@ class TestStagedIllegalBacklogTransitionGate(unittest.TestCase):
             _init_repo(td)
             id6 = "item05"
             rel_from = f".aw/records/backlog/done/20261001-{id6}-test.md"
-            with open(os.path.join(td, rel_from), "w", encoding="utf-8") as f:
-                f.write(_make_item(id6, "done"))
-            _run(f"git add {rel_from}", td)
+            _run("git add " + " ".join(_write_item(td, rel_from, id6, "done")), td)
             _run("git commit -m 'initial' -q", td)
 
             rel_to = f".aw/records/backlog/open/20261001-{id6}-test.md"
             _run(f"git mv {rel_from} {rel_to}", td)
-            with open(os.path.join(td, rel_to), "w", encoding="utf-8") as f:
-                f.write(_make_item(id6, "open"))
-            _run(f"git add {rel_to}", td)
+            _run("git add " + " ".join(_write_item(td, rel_to, id6, "open")), td)
 
             findings = check_engine.check_staged_illegal_backlog_transition(Path(td))
             self.assertEqual(findings, [])
@@ -258,16 +317,12 @@ class TestStagedIllegalBacklogTransitionGate(unittest.TestCase):
             _init_repo(td)
             id6 = "item06"
             rel_from = f".aw/records/backlog/graduated/20261001-{id6}-test.md"
-            with open(os.path.join(td, rel_from), "w", encoding="utf-8") as f:
-                f.write(_make_item(id6, "graduated"))
-            _run(f"git add {rel_from}", td)
+            _run("git add " + " ".join(_write_item(td, rel_from, id6, "graduated")), td)
             _run("git commit -m 'initial' -q", td)
 
             rel_to = f".aw/records/backlog/open/20261001-{id6}-test.md"
             _run(f"git mv {rel_from} {rel_to}", td)
-            with open(os.path.join(td, rel_to), "w", encoding="utf-8") as f:
-                f.write(_make_item(id6, "open"))
-            _run(f"git add {rel_to}", td)
+            _run("git add " + " ".join(_write_item(td, rel_to, id6, "open")), td)
 
             findings = check_engine.check_staged_illegal_backlog_transition(Path(td))
             self.assertEqual(findings, [])
@@ -282,16 +337,12 @@ class TestStagedIllegalBacklogTransitionGate(unittest.TestCase):
             _init_repo(td)
             id6 = "item07"
             rel_from = f".aw/records/backlog/open/20261001-{id6}-test.md"
-            with open(os.path.join(td, rel_from), "w", encoding="utf-8") as f:
-                f.write(_make_item(id6, "open"))
-            _run(f"git add {rel_from}", td)
+            _run("git add " + " ".join(_write_item(td, rel_from, id6, "open")), td)
             _run("git commit -m 'initial' -q", td)
 
             rel_to = f".aw/records/backlog/graduated/20261001-{id6}-test.md"
             _run(f"git mv {rel_from} {rel_to}", td)
-            with open(os.path.join(td, rel_to), "w", encoding="utf-8") as f:
-                f.write(_make_item(id6, "graduated"))
-            _run(f"git add {rel_to}", td)
+            _run("git add " + " ".join(_write_item(td, rel_to, id6, "graduated")), td)
 
             findings = check_engine.check_staged_illegal_backlog_transition(Path(td))
             self.assertEqual(findings, [])
@@ -302,9 +353,7 @@ class TestStagedIllegalBacklogTransitionGate(unittest.TestCase):
             _init_repo(td)
             id6 = "item08"
             rel_path = f".aw/records/backlog/open/20261001-{id6}-test.md"
-            with open(os.path.join(td, rel_path), "w", encoding="utf-8") as f:
-                f.write(_make_item(id6, "open"))
-            _run(f"git add {rel_path}", td)
+            _run("git add " + " ".join(_write_item(td, rel_path, id6, "open")), td)
 
             findings = check_engine.check_staged_illegal_backlog_transition(Path(td))
             self.assertEqual(findings, [])
@@ -315,12 +364,11 @@ class TestStagedIllegalBacklogTransitionGate(unittest.TestCase):
             _init_repo(td)
             id6 = "item09"
             rel_path = f".aw/records/backlog/open/20261001-{id6}-test.md"
-            with open(os.path.join(td, rel_path), "w", encoding="utf-8") as f:
-                f.write(_make_item(id6, "open"))
-            _run(f"git add {rel_path}", td)
+            paths = _write_item(td, rel_path, id6, "open")
+            _run("git add " + " ".join(paths), td)
             _run("git commit -m 'initial' -q", td)
 
-            _run(f"git rm {rel_path}", td)
+            _run("git rm " + " ".join(paths), td)
 
             findings = check_engine.check_staged_illegal_backlog_transition(Path(td))
             self.assertEqual(findings, [])
@@ -331,16 +379,22 @@ class TestStagedIllegalBacklogTransitionGate(unittest.TestCase):
             _init_repo(td)
             id6 = "item10"
             rel_path = f".aw/records/backlog/open/20261001-{id6}-test.md"
-            with open(os.path.join(td, rel_path), "w", encoding="utf-8") as f:
-                f.write(_make_item(id6, "open"))
-            _run(f"git add {rel_path}", td)
+            _run("git add " + " ".join(_write_item(td, rel_path, id6, "open")), td)
             _run("git commit -m 'initial' -q", td)
 
-            with open(os.path.join(td, rel_path), "w", encoding="utf-8") as f:
-                f.write(
-                    _make_item(id6, "open", extra_body="Updated notes and context.")
-                )
-            _run(f"git add {rel_path}", td)
+            _run(
+                "git add "
+                + " ".join(
+                    _write_item(
+                        td,
+                        rel_path,
+                        id6,
+                        "open",
+                        extra_body="Updated notes and context.",
+                    )
+                ),
+                td,
+            )
 
             findings = check_engine.check_staged_illegal_backlog_transition(Path(td))
             self.assertEqual(findings, [])
@@ -351,15 +405,13 @@ class TestStagedIllegalBacklogTransitionGate(unittest.TestCase):
             _init_repo(td)
             id6 = "item11"
             rel_path = f".aw/records/backlog/open/20261001-{id6}-test.md"
-            with open(os.path.join(td, rel_path), "w", encoding="utf-8") as f:
-                f.write(_make_item(id6, "open"))
-            _run(f"git add {rel_path}", td)
+            _run("git add " + " ".join(_write_item(td, rel_path, id6, "open")), td)
             _run("git commit -m 'initial' -q", td)
 
             # Change status to invalid vocabulary token 'nonexistent'
-            with open(os.path.join(td, rel_path), "w", encoding="utf-8") as f:
-                f.write(_make_item(id6, "nonexistent"))
-            _run(f"git add {rel_path}", td)
+            _run(
+                "git add " + " ".join(_write_item(td, rel_path, id6, "nonexistent")), td
+            )
 
             findings = check_engine.check_staged_illegal_backlog_transition(Path(td))
             self.assertEqual(findings, [])
@@ -371,16 +423,20 @@ class TestStagedIllegalBacklogTransitionGate(unittest.TestCase):
             _init_repo(td)
             id6 = "item12"
             rel_path = f".aw/records/backlog/{from_st}/20261001-{id6}-test.md"
-            with open(os.path.join(td, rel_path), "w", encoding="utf-8") as f:
-                f.write(_make_item(id6, from_st, omit_id=True))
-            _run(f"git add {rel_path}", td)
+            _run(
+                "git add "
+                + " ".join(_write_item(td, rel_path, id6, from_st, omit_id=True)),
+                td,
+            )
             _run("git commit -m 'initial' -q", td)
 
             rel_to = f".aw/records/backlog/{to_st}/20261001-{id6}-test.md"
             _run(f"git mv {rel_path} {rel_to}", td)
-            with open(os.path.join(td, rel_to), "w", encoding="utf-8") as f:
-                f.write(_make_item(id6, to_st, omit_id=True))
-            _run(f"git add {rel_to}", td)
+            _run(
+                "git add "
+                + " ".join(_write_item(td, rel_to, id6, to_st, omit_id=True)),
+                td,
+            )
 
             findings = check_engine.check_staged_illegal_backlog_transition(Path(td))
             self.assertEqual(findings, [])
@@ -392,15 +448,13 @@ class TestStagedIllegalBacklogTransitionGate(unittest.TestCase):
             _init_repo(td)
             id6_lazy = "item13"
             rel_lazy = f".aw/records/backlog/{from_st}/20261001-{id6_lazy}-lazy.md"
-            with open(os.path.join(td, rel_lazy), "w", encoding="utf-8") as f:
-                f.write(_make_item(id6_lazy, from_st))
-            _run(f"git add {rel_lazy}", td)
+            _run(
+                "git add " + " ".join(_write_item(td, rel_lazy, id6_lazy, from_st)), td
+            )
             _run("git commit -m 'initial lazy' -q", td)
 
             # Lazy edit: rewrite status in place, leave in old directory
-            with open(os.path.join(td, rel_lazy), "w", encoding="utf-8") as f:
-                f.write(_make_item(id6_lazy, to_st))
-            _run(f"git add {rel_lazy}", td)
+            _run("git add " + " ".join(_write_item(td, rel_lazy, id6_lazy, to_st)), td)
 
             # Both this rule AND backlog.status-dir-mismatch report lazy edit
             staged_findings = check_engine.check_staged_illegal_backlog_transition(
@@ -421,17 +475,18 @@ class TestStagedIllegalBacklogTransitionGate(unittest.TestCase):
             rel_from = (
                 f".aw/records/backlog/{from_st}/20261001-{id6_thorough}-thorough.md"
             )
-            with open(os.path.join(td, rel_from), "w", encoding="utf-8") as f:
-                f.write(_make_item(id6_thorough, from_st))
-            _run(f"git add {rel_from}", td)
+            _run(
+                "git add " + " ".join(_write_item(td, rel_from, id6_thorough, from_st)),
+                td,
+            )
             _run("git commit -m 'initial thorough' -q", td)
 
             # Thorough edit: git mv to new directory AND rewrite status
             rel_to = f".aw/records/backlog/{to_st}/20261001-{id6_thorough}-thorough.md"
             _run(f"git mv {rel_from} {rel_to}", td)
-            with open(os.path.join(td, rel_to), "w", encoding="utf-8") as f:
-                f.write(_make_item(id6_thorough, to_st))
-            _run(f"git add {rel_to}", td)
+            _run(
+                "git add " + " ".join(_write_item(td, rel_to, id6_thorough, to_st)), td
+            )
 
             # This rule reports thorough edit, but at-rest backlog.status-dir-mismatch reports NOTHING
             staged_findings = check_engine.check_staged_illegal_backlog_transition(

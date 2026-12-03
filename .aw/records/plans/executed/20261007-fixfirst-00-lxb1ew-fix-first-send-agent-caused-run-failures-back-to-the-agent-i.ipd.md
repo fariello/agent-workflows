@@ -1,38 +1,17 @@
+---
+id: lxb1ew
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/lxb1ew.jsonl; use `aw show lxb1ew`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Fix first: send agent-caused run failures back to the agent instead of failing the item or the run
 
-- Date: 2026-10-07
-- Kind: orchestrator
-- Concern: Unattended `aw oc run` / `aw agy run` runs stop on failures an agent fixes in one turn when told what went wrong, and the maintainer loses hours to it ("99% of the time the intervention is telling an agent to investigate and fix"). Measured 2026-10-07 at HEAD `03ddbcb83`: the turn retry can never fire (`runner_shared.TURN_RETRYABLE_DISPOSITIONS` admits only `failed-safely`, which nothing reaching `handle_turn_failure_retry` carries); a crash, stall, spawn failure, hook refusal or red merged suite fails the item with no fix-it turn; spec `25kzda` 4.1/5.5/5.7 promises run aborts the code never performs; out-of-scope edits are auto-justified by the runner; and an agent's "the gate or tool must change" has no durable channel.
-- Scope: Orchestrate eight children that together make the runner FIX FIRST: every agent-caused failure gets a bounded fix-it turn naming what failed; the agent may propose a gate, tool or approach change and that proposal lands durably while the item stops `needs-human`; only runner-state failures and human gates stop an item without a fix-it turn; only the abort set amended spec `25kzda` 4.1 names aborts the run: a corrupt ledger ONLY (maintainer ruling 2026-10-08, `tb6lw3` OQ-02 Option B). The shipped run abort on a runner tool-identity mismatch is NOT removed by this Set; backlog `03y5g6` carries that code change. This plan holds ORCHESTRATION ONLY: every deliverable belongs to a child. EXCLUDES, in every child: push detection (Set `denypush`, `l4vw9o`), global fix-it caps across kinds (backlog `38hwvk`), changing the per-kind retry budget default, and converting the tool-identity abort to an item failure (backlog `03y5g6`).
-- Scope-Paths: .aw/records/plans/pending/20261007-fixfirst-00-lxb1ew-fix-first-send-agent-caused-run-failures-back-to-the-agent-i.ipd.md
-- Item-Dependencies: none
-- Status: executed
-- Readiness: go-pending-approval
-- Coverage: pass
-- Coverage-Fingerprint: b8a8f9625139e3dfb2172702a8d354d127b376d25b53ceb787d2d765595697db
-- Coverage-Checked: 2026-10-10 by uri/its_direct/pt3-claude-opus-5.5-1m-us
-- Work-Kind: bug
-- Priority: high
-- From-Backlog: coivul
-- From-Spec: 25kzda
-- Blocks-Release: f33nrj
-- Set: fixfirst
-- Order: 0
-- Highest E allocated: 08
-- Author: opencode its_direct/pt3-claude-opus-5.5-1m-us
-- Id: lxb1ew
+## Concern
 
-## Workflow history
-- 2026-10-14 executed (aw agy run model=Gemini-3.8-Flash-High): RETIRED as the orchestrator rollup step of a runner Set completion, not executed by an agent: every child of Set fixfirst reached executed, so the runner (run run-20261014T055521Z-2108793) retired this Order-0 plan as bookkeeping. Its own E-*/V-* items were NOT performed; the runner superseded them by enforcing the ordering, the isolation and the per-child merge gate. Justifying children: tb6lw3, tha7a6, mcbph5, ytas91, w9nvq4, psgyzw, 62sdwr, iksylm.
-- 2026-10-12 approved (aw set): status set to approved
-- 2026-10-11 reviewed (opencode/its_direct/pt3-claude-opus-5.5-1m-us): /plan-review (opencode/its_direct/pt3-claude-opus-5.5-1m-us): APPROVE WITH REVISIONS APPLIED; PR-001 (cleared: OQ-02 answered, Option B), PR-006, PR-007, PR-008. Reviewed at HEAD 4b191408f. Criteria 4 and 5 now name the shipped tool-identity abort as the one permitted divergence, carried by backlog 03y5g6; stale cross-IPD and gate prose re-measured. Record: .aw/records/reviews/20261007-fixfirst-00-lxb1ew-fix-first-send-agent-caused-run-failures-back-to-the-agent-i.review.md (round 2).
-- 2026-10-10 coverage pass (aw oc run): fingerprint b8a8f9625139, model uri/its_direct/pt3-claude-opus-5.5-1m-us
-- 2026-10-08 /plan-review (opencode/its_direct/pt3-claude-opus-5.5-1m-us): REVIEWED - OPEN QUESTIONS; PR-001 (HIGH, open: abort set depends on blocking child OQ tb6lw3 OQ-02, escalated as OQ-02), PR-002 (MEDIUM, fixed: Cross-IPD claim that child V-items quote spec rows was false, reassigned to iksylm E-05), PR-003 (MEDIUM, fixed: builder naming gap in Orders 05/07 noted), PR-004 (LOW, fixed: execution contract), PR-005 (LOW, fixed: stale coverage record refreshed). IPD-S408 child-lint-failing (tb6lw3) unresolvable by the reviewer; repair budget exhausted, Status left to-review, Readiness absent. Record: `.aw/records/reviews/20261007-fixfirst-00-lxb1ew-fix-first-send-agent-caused-run-failures-back-to-the-agent-i.review.md`.
-- 2026-10-08 coverage pass (aw oc run): fingerprint fd50f81b2152, model uri/its_direct/pt3-claude-opus-5.5-1m-us
-- 2026-10-07 to-review (aw set): authored review-ready from backlog coivul; coverage pass
+Unattended `aw oc run` / `aw agy run` runs stop on failures an agent fixes in one turn when told what went wrong, and the maintainer loses hours to it ("99% of the time the intervention is telling an agent to investigate and fix"). Measured 2026-10-07 at HEAD `03ddbcb83`: the turn retry can never fire (`runner_shared.TURN_RETRYABLE_DISPOSITIONS` admits only `failed-safely`, which nothing reaching `handle_turn_failure_retry` carries); a crash, stall, spawn failure, hook refusal or red merged suite fails the item with no fix-it turn; spec `25kzda` 4.1/5.5/5.7 promises run aborts the code never performs; out-of-scope edits are auto-justified by the runner; and an agent's "the gate or tool must change" has no durable channel.
 
-- 2026-10-07 coverage pass (aw oc run): fingerprint f5a0e34276e3, model uri/its_direct/pt3-claude-opus-5.5-1m-us
-- 2026-10-07 draft (opencode its_direct/pt3-claude-opus-5.5-1m-us): created.
+## Scope
+
+Orchestrate eight children that together make the runner FIX FIRST: every agent-caused failure gets a bounded fix-it turn naming what failed; the agent may propose a gate, tool or approach change and that proposal lands durably while the item stops `needs-human`; only runner-state failures and human gates stop an item without a fix-it turn; only the abort set amended spec `25kzda` 4.1 names aborts the run: a corrupt ledger ONLY (maintainer ruling 2026-10-08, `tb6lw3` OQ-02 Option B). The shipped run abort on a runner tool-identity mismatch is NOT removed by this Set; backlog `03y5g6` carries that code change. This plan holds ORCHESTRATION ONLY: every deliverable belongs to a child. EXCLUDES, in every child: push detection (Set `denypush`, `l4vw9o`), global fix-it caps across kinds (backlog `38hwvk`), changing the per-kind retry budget default, and converting the tool-identity abort to an item failure (backlog `03y5g6`).
 
 ## Goal
 

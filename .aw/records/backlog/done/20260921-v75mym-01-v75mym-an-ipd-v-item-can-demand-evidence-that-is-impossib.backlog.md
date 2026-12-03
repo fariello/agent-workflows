@@ -1,16 +1,8 @@
-- Id: v75mym
-- Status: done
-- Graduated-To: vreach
-- Set: v75mym
-- Priority: medium
-- Work-Kind: chore
-- Summary: An IPD V-item can demand evidence that is impossible to produce, and nothing catches it before execution
-
-## Workflow history
-- 2026-10-01 done (aw backlog): closed by aw oc run: IPD 9aprci executed (every IPD carrier is executed and this run executed .aw/records/plans/executed/20260929-vreach-01-9aprci-catch-a-v-item-whose-demanded-runtime-demonstration-no-code.ipd.md); evidence .aw/records/plans/executed/20260929-vreach-01-9aprci-catch-a-v-item-whose-demanded-runtime-demonstration-no-code.ipd.md
-- 2026-09-29 set (aw backlog): graduated by run run-20260928T235632Z-1358353: 9aprci
-- 2026-09-21 created (aw backlog): Found while executing akzy45.
-
+---
+id: v75mym
+status: done
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/v75mym.jsonl; use `aw show v75mym`; agents read .aw/AGENT_QUICKSTART.md -->
 MEASURED while executing plan `akzy45`, and it cost a real decision mid-run.
 
 That plan's E-03/V-03 require demonstrating that "an item blocked on a prerequisite that later succeeds
@@ -39,3 +31,7 @@ symbols, and it would have caught this one, since the answer is "no such path ex
 
 WHY `chore`: no shipped behavior is wrong and no user waits. The cost is executor time plus the risk of
 a fabricated evidence block, which is a process risk rather than a defect in the product.
+
+## Summary
+
+An IPD V-item can demand evidence that is impossible to produce, and nothing catches it before execution

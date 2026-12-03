@@ -1,10 +1,9 @@
+---
+subject: bv4kkj
+subject_type: ipd
+---
+<!-- aw-managed: review metadata lives in .aw/records/meta/bv4kkj.jsonl; use aw show bv4kkj; agents read .aw/AGENT_QUICKSTART.md -->
 # Review findings: plan bv4kkj
-
-- Subject-Id: bv4kkj
-- Subject-Type: ipd
-- Reviewed-At: 2026-11-14
-- Reviewer: antigravity/gemini-4-carbon
-- Verdict: APPROVE WITH REVISIONS APPLIED
 
 ## Round 1
 

@@ -1,10 +1,9 @@
+---
+subject: 1u4olp
+subject_type: ipd
+---
+<!-- aw-managed: review metadata lives in .aw/records/meta/1u4olp.jsonl; use aw show 1u4olp; agents read .aw/AGENT_QUICKSTART.md -->
 # Review: Record the resolved model per attempt so run analytics can compare models
-
-- Subject-Id: 1u4olp
-- Subject-Type: ipd
-- Reviewed-At: 2026-10-07
-- Reviewer: opencode uri/its_direct/pt3-claude-opus-5.5-1m-us
-- Verdict: APPROVE WITH REVISIONS APPLIED
 
 ## Round 1
 

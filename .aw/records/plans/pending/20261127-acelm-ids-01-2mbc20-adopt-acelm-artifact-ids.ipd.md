@@ -1,27 +1,19 @@
+---
+id: 2mbc20
+status: to-review
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/2mbc20.jsonl; use `aw show 2mbc20`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Adopt AceLM artifact IDs
-
-- Date: 2026-11-27
-- Kind: child
-- Concern: New artifact IDs are hard to recall and differ from the AceLM format.
-- Scope: Agent Workflows artifact ID readers, new ID issuance, repository upgrade, and compatibility checks.
-- Scope-Paths: agent_workflows/artifact_core.py, agent_workflows/artifact_naming.py, agent_workflows/artifact_adopt.py, agent_workflows/artifact_meta.py, agent_workflows/artifact_refs.py, agent_workflows/selectors.py, agent_workflows/check_engine.py, agent_workflows/research_contract.py, agent_workflows/ipd_schema.py, agent_workflows/ipd_lint.py, agent_workflows/completion.py, agent_workflows/runner_shared.py, agent_workflows/git_commit_helper.py, agent_workflows/cli.py, agent_workflows/config.py, agent_workflows/migrations/chain.py, agent_workflows/migrations/artifact_ids.py, tests/test_artifact_id_transition.py, .aw/system/cutover/metastore-code.cutover.patch, .aw/system/workflows/migrate/migrate.md, .aw/records/specs/**/20260817-2147-01-uniform-artifact-naming-grammar.spec.md, .aw/records/specs/**/20260925-metastore-01-4sd62s-artifact-metadata-store.spec.md, .aw/records/specs/**/20260730-2152-01-agents-artifact-organization.spec.md
-- Item-Dependencies: none
-- Status: to-review
-- Short-Description: Adopt the AceLM ID format for newly issued artifacts and preserve issued IDs
-- Work-Kind: feature
-- Priority: medium
-- Set: acelm-ids
-- Order: 1
-- Highest E allocated: 04
-- Author: OpenAI
-- Id: 2mbc20
 
 > Write and proofread this plan per the technical writing standard, `.aw/system/workflows/technical-writing/technical-writing.md` (`.agents/workflows/technical-writing/technical-writing.md` in a legacy-layout install), including requirement 12 (diagrams).
 
-## Workflow history
+## Concern
 
-- 2026-11-28 to-review (aw set): Prepared the AceLM ID adoption plan for review
-- 2026-11-28 draft (OpenAI): created.
+New artifact IDs are hard to recall and differ from the AceLM format.
+
+## Scope
+
+Agent Workflows artifact ID readers, new ID issuance, repository upgrade, and compatibility checks.
 
 ## Goal
 

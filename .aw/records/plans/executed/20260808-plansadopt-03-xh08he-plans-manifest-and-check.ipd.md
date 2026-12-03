@@ -1,22 +1,17 @@
+---
+id: xh08he
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/xh08he.jsonl; use `aw show xh08he`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: plans manifest + browse-by-Set + `--check` (Set `plans-adopter`, Order 3)
 
-- Date: 2026-08-08
-- Kind: child
-- Concern: make "what plans did we do about X?" answerable at a glance by surfacing the existing `Set:` grouping in a generated manifest, and prevent the filesystem and the manifest from silently diverging via a `--check` drift gate.
-- Scope: `aw plans index [--check]` building `INDEX.json` (every plan) + a browse-by-`Set:` human view bounded to the 40 most-recent Sets; `--check` fails on drift (missing/invalid `Id`, name-vs-metadata mismatch, stale generated view, dangling plan citation). Consumes the Order-01 core and Order-02 `Id`; complements (does not replace) the existing `STATUS.md`. No rename, no shards, no migration. Requires Orders 01, 02.
-- Status: executed
-- Set: plansadopt (plans-adopter)
-- Order: 3
-- Highest E allocated: 06
-- Author: opencode (its_direct/pt3-claude-opus-4.8-1m-us)
-- Id: xh08he
+## Concern
 
-## Workflow history
+make "what plans did we do about X?" answerable at a glance by surfacing the existing `Set:` grouping in a generated manifest, and prevent the filesystem and the manifest from silently diverging via a `--check` drift gate.
 
-- 2026-08-08 to-review (opencode its_direct/pt3-claude-opus-4.8-1m-us): child of Set `plans-adopter`; the browse-by-topic payoff. Authored from spec `20260808-plansadopt-01-qkc93l-shared-artifact-core` Section 4.4 + OQ5.
-- 2026-08-08 reviewed (opencode its_direct/pt3-claude-opus-4.8-1m-us): APPROVE WITH REVISIONS APPLIED; PR-003/D4: the plans manifest scan MUST be recursive so sharded plans are visible (plans.py:scan is non-recursive and would miss them); added the plans.py/STATUS.md recursion reconciliation as a tracked follow-up.
-- 2026-08-08 executed (opencode its_direct/pt3-claude-opus-4.8-1m-us): built `agent_workflows/plans_index.py` (`aw plans index [--check]` recursive scan + browse-by-Set INDEX.md bounded to 40 + `aw plans find`) reusing the Order-01 core; wired `plans-index`/`plans-find` + the `aw plans index`/`find` alias; `tests/test_plans_index.py` (14). Caught + fixed a real clustered-name false-positive (old HHMM-stem names) and a `plans <dir> --status` argparse regression during execution. Product commit da1962d; full suite green (Ran 661 tests OK, skipped=1); leak-clean; no em/en dashes. All E-01..E-06 performed and V-01..V-06 pass.
-- 2026-08-08 /plan-review (Antigravity Agent): APPROVE; (none)
+## Scope
+
+`aw plans index [--check]` building `INDEX.json` (every plan) + a browse-by-`Set:` human view bounded to the 40 most-recent Sets; `--check` fails on drift (missing/invalid `Id`, name-vs-metadata mismatch, stale generated view, dangling plan citation). Consumes the Order-01 core and Order-02 `Id`; complements (does not replace) the existing `STATUS.md`. No rename, no shards, no migration. Requires Orders 01, 02.
 
 ## Goal
 

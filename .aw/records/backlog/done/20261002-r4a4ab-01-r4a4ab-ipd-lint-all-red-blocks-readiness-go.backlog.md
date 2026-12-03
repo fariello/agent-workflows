@@ -1,16 +1,8 @@
-- Id: r4a4ab
-- Status: done
-- Graduated-To: r4a4ab
-- Set: r4a4ab
-- Priority: medium
-- Work-Kind: chore
-- Summary: aw ipd lint --all exits 1 on the live tree, so release_readiness.gate_ipd_lint reports NO-GO and no test can assert a GO verdict
-
-## Workflow history
-- 2026-10-13 done (aw backlog): closed by aw agy run: IPD 514wv3 executed (every IPD carrier is executed and this run executed .aw/records/plans/executed/20261012-r4a4ab-01-514wv3-prove-build-report-yields-go-with-the-subprocess-gates-live.ipd.md); evidence .aw/records/plans/executed/20261012-r4a4ab-01-514wv3-prove-build-report-yields-go-with-the-subprocess-gates-live.ipd.md
-- 2026-10-12 graduated (aw backlog): graduated by run run-20261012T005606Z-2321569: 514wv3
-- 2026-10-02 created (aw backlog): Filed while authoring plan dyiasf (backlog 3rmvik).
-
+---
+id: r4a4ab
+status: done
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/r4a4ab.jsonl; use `aw show r4a4ab`; agents read .aw/AGENT_QUICKSTART.md -->
 Measured at HEAD 75c78b668 by driving the code, not reading it:
 
 1. release_readiness.gate_ipd_lint(repo_root) returns passed=False, detail='ipd lint exit 1', evidence={'returncode': 1}.
@@ -25,3 +17,7 @@ Consequence worth stating plainly: until this is resolved, no test anywhere may 
 Work-Kind rationale:
 - Selected: chore. build_report has no production caller (tree-wide search outside the module matches only tests/test_release_readiness_child_pin.py), so no user receives a wrong answer or waits longer today.
 - Rejected bug: not user-perceptible under the AGENTS.md perceptibility test, since nothing a user runs renders this report.
+
+## Summary
+
+aw ipd lint --all exits 1 on the live tree, so release_readiness.gate_ipd_lint reports NO-GO and no test can assert a GO verdict

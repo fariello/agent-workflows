@@ -1,22 +1,17 @@
+---
+id: 0drnpf
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/0drnpf.jsonl; use `aw show 0drnpf`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: research topic producer workflow drafts a handoff prompt into prompts pending
 
-- Date: 2026-08-19
-- Kind: child
-- Concern: There is no in-agent capability that turns a research topic into a house-conformant, upload-ready research handoff PROMPT and stages it. Authors hand-write these prompts, drifting from the AGENTS.md "Writing prompts for another AI" contract and the prompts staging lifecycle.
-- Scope: Add ONE new standalone producer workflow (markdown body plus README) that, given a topic, DRAFTS an upload-ready research handoff prompt into the tracked prompts pending lane; register it in the workflows manifest; regenerate its per-host slash shim; add a test asserting the workflow file, index entry, shim, and prompt-purity rules are present. Not python beyond the manifest-driven shim. OUT: implementing the research itself, an `aw prompts` lint verb, and any change to `aw research`.
-- Status: executed
-- Set: backlog-medhigh-260819
-- Order: 6
-- Highest E allocated: 06
-- Author: opencode (its_direct/pt3-claude-opus-4.8-1m-us)
-- Id: 0drnpf
+## Concern
 
-## Workflow history
+There is no in-agent capability that turns a research topic into a house-conformant, upload-ready research handoff PROMPT and stages it. Authors hand-write these prompts, drifting from the AGENTS.md "Writing prompts for another AI" contract and the prompts staging lifecycle.
 
-- 2026-08-19 executed (agy_run.py Gemini 3.7 + opencode independent-validate): E performed; agy added the research-prompt producer workflow (body+README), registered it as the `research` VERB in the manifest (invoked /aw research via the Order 05 dispatcher, NO standalone shim), + test + closed 6wlo04. opencode INDEPENDENTLY verified: workflow encodes the 3 prompt-purity rules + writes to prompts/pending, manifest routes /aw research, no standalone research-prompt shim, test_research_prompt_workflow 6 pass, set-boundary full serial suite 1227 passed 1 skipped, 6wlo04 done. (agy status ERROR = write_to_file false-ERROR uhbdt1; committed 7e73254.)
-- 2026-08-19 draft (opencode (its_direct/pt3-claude-opus-4.8-1m-us)): created.
-- 2026-08-19 authored (opencode (its_direct/pt3-claude-opus-4.8-1m-us)): drafted body from investigation of the handoff producer, the workflows manifest, the shim generator, and the prompts staging lifecycle.
-- 2026-08-19 /plan-review (opencode (its_direct/pt3-claude-opus-4.8-1m-us)): APPROVE WITH REVISIONS APPLIED; PR-06-1 status->to-review->reviewed. Uses the canonical `python3 -m unittest discover` serial runner already (no runner fix needed). `.prompt.md` facet target confirmed against the live prompts lane and `ARTIFACT_TYPE_FACETS`. Anchors verified (index.md manifest markers/family prose:213, cli.py:771 `aw research`, handoff producer precedent). OQ-01 remains non-blocking OPEN (maintainer slash-name choice `/research-prompt` vs reserved `/research`, a one-line manifest rename). Verdict per open question: REVIEWED - OPEN QUESTIONS; readiness NO-GO until the maintainer confirms the name at approval.
+## Scope
+
+Add ONE new standalone producer workflow (markdown body plus README) that, given a topic, DRAFTS an upload-ready research handoff prompt into the tracked prompts pending lane; register it in the workflows manifest; regenerate its per-host slash shim; add a test asserting the workflow file, index entry, shim, and prompt-purity rules are present. Not python beyond the manifest-driven shim. OUT: implementing the research itself, an `aw prompts` lint verb, and any change to `aw research`.
 
 ## Goal
 
@@ -81,7 +76,7 @@ Add further leaves as `- [ ] E-NEW <action>` and run `aw ipd sync` to assign ids
 | F1 | The backlog says `/research [topic]`, but `/research` is already reserved as a future name and `aw research` is a live verb. | `.aw/system/workflows/index.md:213`; `agent_workflows/cli.py:771`; backlog `6wlo04` summary. |
 | F2 | A producer that drafts into the prompts lane already exists as a pattern (handoff), so this is a variation, not new machinery. | `.aw/system/workflows/handoff/handoff.md:15`, `:108`. |
 | F3 | The target lane must be tracked `pending/`, not the gitignored `local/` handoff uses. | `.aw/records/prompts/README.md:33`, `:44`. |
-| F4 | There is no `aw prompts check` verb yet, so prompt-purity cannot be lint-gated by a CLI; the workflow must enforce the contract by construction and the test asserts the contract text is present in the body. | `aw --help` command list has no `prompts`; spec `.aw/records/specs/20260808-1958-01-prompt-purity-lint.spec.md:67` is unimplemented. |
+| F4 | There is no `aw prompts check` verb yet, so prompt-purity cannot be lint-gated by a CLI; the workflow must enforce the contract by construction and the test asserts the contract text is present in the body. | `aw --help` command list has no `prompts`; spec `.aw/records/specs/20260808-dwlyjq-01-dwlyjq-prompt-purity-lint.spec.md:67` is unimplemented. |
 | F5 | Wiring a workflow is a fixed sequence: create files, add a manifest row, regenerate shims via `aw install .`. | `.aw/system/workflows/scaffold/scaffold.md:72`, `:82`. |
 
 ## Proposed changes (ordered, validatable)
@@ -96,7 +91,7 @@ Add further leaves as `- [ ] E-NEW <action>` and run `aw ipd sync` to assign ids
 ## Deferred / out of scope (with reason)
 
 - Implementing the research itself: out of scope; this is a PRODUCER that emits a prompt for another AI to run.
-- An `aw prompts check` prompt-purity lint verb: deferred to its own spec (`20260808-1958-01-prompt-purity-lint.spec.md`); this Order enforces purity by construction plus a text-presence test, not a new CLI gate.
+- An `aw prompts check` prompt-purity lint verb: deferred to its own spec (`20260808-dwlyjq-01-dwlyjq-prompt-purity-lint.spec.md`); this Order enforces purity by construction plus a text-presence test, not a new CLI gate.
 - Any change to `aw research` / research records: out of scope; kept deliberately distinct to avoid the naming collision.
 - Folding the shim into a single `/aw` namespace: owned by Order 05 of this Set; this Order only generates the standard per-host shim.
 

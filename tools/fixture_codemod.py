@@ -48,6 +48,7 @@ from agent_workflows import plan_readiness as _plan_readiness  # noqa: E402
 from agent_workflows import prompts as _prompts_mod  # noqa: E402
 from agent_workflows import research_contract as _research_contract  # noqa: E402
 from agent_workflows import review_findings as _review_findings  # noqa: E402
+from agent_workflows.migrations import m0001_convert as _m0001_convert  # noqa: E402
 from tests import record_builder as _record_builder  # noqa: E402
 
 # --------------------------------------------------------------------------------------
@@ -1083,28 +1084,23 @@ def _is_body_prose_text(template: str) -> bool:
 
 
 def _registry_field_map(record_type: str) -> tuple[set[str], dict[str, str]]:
-    """Build (allowed_registry_fields, legacy_label_lower -> registry_field) from artifact_meta."""
+    """Build (allowed_registry_fields, legacy_label_lower -> registry_field) from m0001_convert.FIELD_DESTINATIONS."""
     if record_type == "review":
         return set(_REVIEW_FIELD_MAP.values()), dict(_REVIEW_FIELD_MAP)
 
     allowed = set(_artifact_meta.registry_fields(record_type))
     label_map: dict[str, str] = {}
 
-    # Derive canonical mappings from artifact_meta single-authority dicts.
-    for reg_name, label in _artifact_meta._LEGACY_BULLET_LABEL.items():
-        if reg_name in allowed:
-            label_map[label.lower()] = reg_name
-            label_map[label.lower().replace("-", "_").replace(" ", "_")] = reg_name
-    if record_type == "research":
-        for reg_name, ykey in _artifact_meta._RESEARCH_YAML_KEY.items():
-            if reg_name in allowed:
-                label_map[ykey.lower()] = reg_name
-                label_map[ykey.lower().replace("-", "_")] = reg_name
-    if record_type == "prompt":
-        for reg_name, pkey in _artifact_meta._PROMPT_COMMENT_KEY.items():
-            if reg_name in allowed:
-                label_map[pkey.lower()] = reg_name
-                label_map[pkey.lower().replace("-", "_")] = reg_name
+    # Derive canonical legacy-label mappings from m0001_convert.FIELD_DESTINATIONS.
+    dest_map = _m0001_convert.FIELD_DESTINATIONS.get(record_type, {})
+    for legacy_label, dest in dest_map.items():
+        if dest.kind not in ("identity", "status", "log_field"):
+            continue
+        reg_name = dest.target
+        if reg_name in allowed or reg_name in ("id", "status"):
+            low = legacy_label.lower()
+            label_map[low] = reg_name
+            label_map[low.replace("-", "_").replace(" ", "_")] = reg_name
 
     # Every registry field maps directly from its hyphen/space-normalized label.
     for reg_name in allowed:

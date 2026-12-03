@@ -1,32 +1,19 @@
+---
+id: aqc3m6
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/aqc3m6.jsonl; use `aw show aqc3m6`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Move setter-byte assertions of batches S15 to S17 onto the format-aware field helper
-
-- Date: 2026-11-08
-- Kind: child
-- Concern: Spec `4sd62s` C10a requires `main` to read and write exactly one metadata format at every commit, so the cutover commit (Order 13, `cxxmyv`) must switch the format and every test that asserts on it at once. `cxxmyv` E-07 carried, as one item, "convert the setter-byte assertions to `artifact_meta.read` plus the in-file mirror" (`59aiyh` Deferred row). Measured 2026-11-07 at `ac76110f4`: `rg -n "assert.*['\"]- (Status|Priority|Blocks-Release|Work-Kind|From-Backlog|From-Spec|Readiness|Approval|Set|Order|Kind|Id|Gate-Kind|Gate-Ref|Item-Dependencies|Graduated-To|Close-Evidence|Release-Exempt-(Kind|Ref)):" tests`, minus lines over command output and minus the legacy-grammar test modules, prints 518 candidate lines in 81 test modules; the 7 modules that `k6jd6l` E-08 already retargets hold 51 of them, leaving 467 in 74 modules. Converting them inside the attended cutover would hide several hundred steps in one item of a plan that cannot be retried cheaply. This work CAN move earlier without changing `main`'s on-disk format: the helper asserts through the ACTIVE format, which is the legacy format until the cutover, so every converted test still checks the same bytes today and needs no edit when the cutover flips the builder. Part of the split of `w13bkp` (Order 47); the helper is `j5fqax` E-01 (formerly `iog3cw` E-01).
-- Scope: `cxxmyv` E-07 (setter-byte half), batches S15, S16, S17 moved verbatim from `w13bkp` (module and class lists unchanged; 8 module entries, 62 candidate lines at the split); E-04 finishes. The helper is `j5fqax` E-01 (formerly `iog3cw` E-01). EXCLUDES: switching `RECORD_FORMAT` to `log` and the log-format branch of the helper (`cxxmyv` E-07, the cutover commit); displayed-output assertions; legacy-format subject tests; the `review-pilot` corpus; production code; every other batch.
-- Scope-Paths: tests/test_specs_from_backlog.py, tests/test_specs_releases_descriptive_safety.py, tests/test_specs_set_adapter.py, tests/test_specs_set_gate_parity.py, tests/test_specs_status_dirs.py, tests/test_specs_verbs.py, tests/test_status_set_meta_writer.py, tests/test_status_set_partial_batch.py, .aw/records/plans/pending/20261108-metastore-61-aqc3m6-move-setter-byte-assertions-of-batches-s15-to-s17-onto-the-f.ipd.md
-- Item-Dependencies: executed:1ajqaa, executed:59aiyh, executed:90iqr1, executed:dcerjg, executed:g5hpbb, executed:iog3cw, executed:ya4ee4
-- Status: executed
-- Readiness: go-pending-approval
-- Review-Depth: standard
-- From-Spec: 4sd62s
-- Work-Kind: feature
-- Priority: high
-- Blocks-Release: next
-- Set: metastore
-- Order: 61
-- Highest E allocated: 04
-- Author: opencode its_direct/pt3-claude-opus-5.5-1m-us
-- Id: aqc3m6
 
 > Write and proofread this plan per the technical writing standard, `.aw/system/workflows/technical-writing/technical-writing.md` (`.agents/workflows/technical-writing/technical-writing.md` in a legacy-layout install), including requirement 12 (diagrams).
 
-## Workflow history
-- 2026-11-25 executed (human-assisted finalize): Finalize aqc3m6 from preserved lane aw/lane/aqc3m6 (run-20261125T103744Z-2547641). [Scope reconciliation - in-scope-unmodified tests/test_specs_releases_descriptive_safety.py: not-needed: remaining matches are non-setter assertions]
-- 2026-11-16 approved (aw set): status set to approved
+## Concern
 
-- 2026-11-14 reviewed (antigravity/gemini-3.8-flash): /plan-review (antigravity/gemini-3.8-flash): APPROVE WITH REVISIONS APPLIED; PR-001, PR-002, PR-003, PR-004.
-- 2026-11-08 to-review (opencode its_direct/pt3-claude-opus-5.5-1m-us): split from w13bkp (batches S15, S16, S17) per maintainer step-complexity rule (no single E/V item hides hundreds of steps; at most 4 batch items per plan).
+Spec `4sd62s` C10a requires `main` to read and write exactly one metadata format at every commit, so the cutover commit (Order 13, `cxxmyv`) must switch the format and every test that asserts on it at once. `cxxmyv` E-07 carried, as one item, "convert the setter-byte assertions to `artifact_meta.read` plus the in-file mirror" (`59aiyh` Deferred row). Measured 2026-11-07 at `ac76110f4`: `rg -n "assert.*['\"]- (Status|Priority|Blocks-Release|Work-Kind|From-Backlog|From-Spec|Readiness|Approval|Set|Order|Kind|Id|Gate-Kind|Gate-Ref|Item-Dependencies|Graduated-To|Close-Evidence|Release-Exempt-(Kind|Ref)):" tests`, minus lines over command output and minus the legacy-grammar test modules, prints 518 candidate lines in 81 test modules; the 7 modules that `k6jd6l` E-08 already retargets hold 51 of them, leaving 467 in 74 modules. Converting them inside the attended cutover would hide several hundred steps in one item of a plan that cannot be retried cheaply. This work CAN move earlier without changing `main`'s on-disk format: the helper asserts through the ACTIVE format, which is the legacy format until the cutover, so every converted test still checks the same bytes today and needs no edit when the cutover flips the builder. Part of the split of `w13bkp` (Order 47); the helper is `j5fqax` E-01 (formerly `iog3cw` E-01).
+
+## Scope
+
+`cxxmyv` E-07 (setter-byte half), batches S15, S16, S17 moved verbatim from `w13bkp` (module and class lists unchanged; 8 module entries, 62 candidate lines at the split); E-04 finishes. The helper is `j5fqax` E-01 (formerly `iog3cw` E-01). EXCLUDES: switching `RECORD_FORMAT` to `log` and the log-format branch of the helper (`cxxmyv` E-07, the cutover commit); displayed-output assertions; legacy-format subject tests; the `review-pilot` corpus; production code; every other batch.
 
 ## Goal
 

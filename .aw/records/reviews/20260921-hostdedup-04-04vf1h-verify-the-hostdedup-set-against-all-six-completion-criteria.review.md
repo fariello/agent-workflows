@@ -1,10 +1,9 @@
+---
+subject: 04vf1h
+subject_type: ipd
+---
+<!-- aw-managed: review metadata lives in .aw/records/meta/04vf1h.jsonl; use aw show 04vf1h; agents read .aw/AGENT_QUICKSTART.md -->
 # Review findings: plan 04vf1h
-
-- Subject-Id: 04vf1h
-- Subject-Type: ipd
-- Reviewed-At: 2026-09-22
-- Reviewer: opencode/its_direct-pt3-claude-opus-5-1m-us
-- Verdict: APPROVE WITH REVISIONS APPLIED
 
 ## Round 1
 

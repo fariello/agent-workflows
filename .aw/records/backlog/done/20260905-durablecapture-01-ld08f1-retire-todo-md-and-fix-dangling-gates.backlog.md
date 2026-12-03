@@ -1,13 +1,8 @@
-- Id: ld08f1
-- Status: done
-- Set: durablecapture
-- Priority: medium
-- Work-Kind: chore
-- Summary: retire TODO.md as a work surface: it holds zero items, is scanned but silently dropped by attention, and two deferred specs still gate on it
-
-## Workflow history
-- 2026-09-18 set (aw backlog): closed by aw oc run: IPD diof9n executed (every IPD carrier is executed and this run executed .aw/records/plans/executed/20260908-durablecapture-03-diof9n-close-the-todo-md-trap-so-work-written-there-cannot-vanish-a.ipd.md); evidence .aw/records/plans/executed/20260908-durablecapture-03-diof9n-close-the-todo-md-trap-so-work-written-there-cannot-vanish-a.ipd.md
-
+---
+id: ld08f1
+status: done
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/ld08f1.jsonl; use `aw show ld08f1`; agents read .aw/AGENT_QUICKSTART.md -->
 THE SITUATION. `TODO.md` is functionally retired but structurally still load-bearing, which is the
 worst of both worlds.
 
@@ -66,6 +61,10 @@ precondition for the enforcement rule in `jys5dp` being honest.
 
 Current backlog tree for scale: open 46, graduated 4, blocked 3, parked 11, done 59.
 
+## Summary
+
+retire TODO.md as a work surface: it holds zero items, is scanned but silently dropped by attention, and two deferred specs still gate on it
+
 ## CORRECTION AND RE-MEASUREMENT, 2026-09-08 at HEAD a2e0438a during graduation
 
 ALL THREE DEFECTS RE-VERIFIED LIVE by importing the modules and reading the files, not by trusting
@@ -81,7 +80,7 @@ DEFECT 1 CONFIRMED EXACTLY, including the mechanism that makes it silent. Measur
 `attention.scan`'s `pol is None` branch appends `attention.unclassified-tree` drift ONLY when the path
 starts with `.agents/`, so a repository-root file is `continue`d with no violation recorded. The
 controlling spec's verbatim prediction at
-`.aw/records/specs/20260813-1833-01-attention-visible-backlog-tier.spec.md:102-103` re-read and
+`.aw/records/specs/20260813-ngidsa-01-ngidsa-attention-visible-backlog-tier.spec.md:102-103` re-read and
 confirmed.
 
 DEFECT 2 CONFIRMED: both specs still carry `Gate-Kind: artifact` / `Gate-Ref: TODO.md` at `:5-6`, both

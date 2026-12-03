@@ -1,14 +1,8 @@
-- Id: js1oun
-- Status: done
-- Set: js1oun
-- Priority: low
-- Work-Kind: chore
-- Summary: runner_shared carries two dead FULL_AUTO_* constants whose values match no host
-
-## Workflow history
-- 2026-09-25 done (aw set): OBSOLETE at 877545fc, closed during graduate-top10 triage: duplicate of zf999x
-- 2026-09-22 created (aw backlog): runner_shared carries two dead FULL_AUTO_* constants whose values match no host
-
+---
+id: js1oun
+status: done
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/js1oun.jsonl; use `aw show js1oun`; agents read .aw/AGENT_QUICKSTART.md -->
 Found while executing plan li44r9 (hostdedup Order 01).
 
 `agent_workflows/runner_shared.py` defines `FULL_AUTO_ACTOR = "aw-driver/full-auto"` and
@@ -31,3 +25,7 @@ at their definition stating that they are dead, that they match no host, and tha
 
 WHY `li44r9` DID NOT DELETE THEM: removing a public module attribute is a compatibility change, and
 that plan's scope is a pure code MOVE with no behavior change authorized.
+
+## Summary
+
+runner_shared carries two dead FULL_AUTO_* constants whose values match no host

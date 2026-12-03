@@ -1,10 +1,9 @@
+---
+subject: gftvh6
+subject_type: ipd
+---
+<!-- aw-managed: review metadata lives in .aw/records/meta/gftvh6.jsonl; use aw show gftvh6; agents read .aw/AGENT_QUICKSTART.md -->
 # Review findings: ipd gftvh6
-
-- Subject-Id: gftvh6
-- Subject-Type: ipd
-- Reviewed-At: 2026-11-24
-- Reviewer: opencode/claude-opus-5.5
-- Verdict: APPROVE WITH REVISIONS APPLIED
 
 ## Round 1
 

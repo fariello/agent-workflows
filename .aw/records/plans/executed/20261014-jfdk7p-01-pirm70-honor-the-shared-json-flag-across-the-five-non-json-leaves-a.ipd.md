@@ -1,30 +1,17 @@
+---
+id: pirm70
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/pirm70.jsonl; use `aw show pirm70`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Honor the shared --json flag across the five non-JSON leaves and their sibling branches
 
-- Date: 2026-10-14
-- Kind: child
-- Concern: Five leaves advertising the shared `--json` flag (`config get`, `config is`, `upgrade-test env`, `upgrade-test probe`, and `upgrade-test clean`) fail to emit parseable JSON on stdout along their error or dry-run/valid-sandbox branches, requiring five `("...", "--json"): "jfdk7p"` entries in `tests/test_shared_flag_honored.KNOWN_BROKEN`.
-- Scope: Teach `agent_workflows/cli._emit_config_agent_error`, the `upgrade-test` `HarnessError` handlers in `agent_workflows/cli._dispatch` and `agent_workflows/upgrade_rehearsal.main`, `agent_workflows/upgrade_rehearsal.cmd_env`, and `agent_workflows/upgrade_rehearsal.cmd_clean` to emit parseable, home-path-redacted JSON on stdout whenever `--json` is passed, remove the five `(leaf, "--json"): "jfdk7p"` entries from `tests/test_shared_flag_honored.KNOWN_BROKEN`, add branch-level behavioral regression coverage in `tests/test_shared_flag_honored.py`, and add one `Fixed:` line to `CHANGELOG.md`. Every `--json` error branch reuses the canonical `renderers.emit_usage_refusal` (a `CommandResult` rendered by `JsonRenderer`, `summary` home-redacted), so no new error shape is introduced.
-- Scope-Paths: agent_workflows/cli.py, agent_workflows/upgrade_rehearsal.py, tests/test_shared_flag_honored.py, CHANGELOG.md, .aw/records/plans/pending/20261014-jfdk7p-01-pirm70-honor-the-shared-json-flag-across-the-five-non-json-leaves-a.ipd.md
-- Item-Dependencies: none
-- Status: executed
-- Readiness: go-pending-approval
-- From-Backlog: jfdk7p
-- Blocks-Release: next
-- Work-Kind: bug
-- Priority: medium
-- Set: jfdk7p
-- Order: 1
-- Highest E allocated: 05
-- Author: agy/gemini-4-argon-high
-- Id: pirm70
+## Concern
 
-## Workflow history
-- 2026-10-16 executed (aw agy run model=Gemini-3.8-Flash-High): aw agy run self-finalize: pirm70 verified (set jfdk7p, attempt 1).
-- 2026-10-15 approved (aw set): status set to approved
-- 2026-10-15 reviewed (opencode/its_direct/pt3-claude-opus-5.5-1m-us): /plan-review (opencode/its_direct/pt3-claude-opus-5.5-1m-us): APPROVE WITH REVISIONS APPLIED; PR-001, PR-002, PR-003, PR-004, PR-005, PR-006, PR-007
-- 2026-10-14 to-review (agy/gemini-4-argon-high): Authored review-ready child IPD from backlog item jfdk7p
+Five leaves advertising the shared `--json` flag (`config get`, `config is`, `upgrade-test env`, `upgrade-test probe`, and `upgrade-test clean`) fail to emit parseable JSON on stdout along their error or dry-run/valid-sandbox branches, requiring five `("...", "--json"): "jfdk7p"` entries in `tests/test_shared_flag_honored.KNOWN_BROKEN`.
 
-- 2026-10-14 draft (agy/gemini-4-argon-high): created.
+## Scope
+
+Teach `agent_workflows/cli._emit_config_agent_error`, the `upgrade-test` `HarnessError` handlers in `agent_workflows/cli._dispatch` and `agent_workflows/upgrade_rehearsal.main`, `agent_workflows/upgrade_rehearsal.cmd_env`, and `agent_workflows/upgrade_rehearsal.cmd_clean` to emit parseable, home-path-redacted JSON on stdout whenever `--json` is passed, remove the five `(leaf, "--json"): "jfdk7p"` entries from `tests/test_shared_flag_honored.KNOWN_BROKEN`, add branch-level behavioral regression coverage in `tests/test_shared_flag_honored.py`, and add one `Fixed:` line to `CHANGELOG.md`. Every `--json` error branch reuses the canonical `renderers.emit_usage_refusal` (a `CommandResult` rendered by `JsonRenderer`, `summary` home-redacted), so no new error shape is introduced.
 
 ## Goal
 

@@ -22,7 +22,7 @@ import tempfile
 import unittest
 
 from agent_workflows import artifact_meta as _meta
-from agent_workflows import backlog, cli
+from agent_workflows import cli
 from tests.record_builder import RecordBuilder
 
 _ACTOR_PAREN = re.compile(r"\((?:aw backlog|aw set)\)")
@@ -45,12 +45,10 @@ def _write_conforming_plan(
     backlog_id6: str = "bk0001",
     set_id: str = "demo",
 ) -> Path:
-    plan_dir = root / ".aw" / "records" / "plans" / "pending"
-    plan_dir.mkdir(parents=True, exist_ok=True)
-    p = plan_dir / f"20260901-{set_id}-01-{id6}-plan.ipd.md"
-    p.write_text(
-        RecordBuilder().plan(
+    return Path(
+        RecordBuilder(root).plan(
             title=f"Plan {id6}",
+            slug="plan",
             when="2026-09-01",
             plan_role="child",
             status="to-review",
@@ -99,11 +97,8 @@ def _write_conforming_plan(
                 "- Size assessment: standard\n"
                 "- Cohesion rationale: not required"
             ),
-            text_only=True,
-        ),
-        encoding="utf-8",
+        )
     )
-    return p
 
 
 def _setup_backlog_repo(root: Path) -> None:
@@ -111,6 +106,26 @@ def _setup_backlog_repo(root: Path) -> None:
         (root / ".aw" / "records" / "backlog" / sub).mkdir(parents=True, exist_ok=True)
     _write_conforming_plan(root, id6="pl0001", backlog_id6="bk0001")
     _write_conforming_plan(root, id6="pl0002", backlog_id6="bk0002")
+
+
+def _normalize_event_for_parity(ev: dict) -> dict:
+    """Normalize actor tool, record path, and timestamp across --status and positional spellings."""
+    copy = dict(ev)
+    copy.pop("at", None)
+    if isinstance(copy.get("actor"), dict):
+        actor = dict(copy["actor"])
+        if actor.get("tool") in ("aw backlog", "aw set"):
+            actor["tool"] = "HIST_ACTOR"
+        copy["actor"] = actor
+    if isinstance(copy.get("path"), str):
+        copy["path"] = (
+            copy["path"]
+            .replace("bk0001", "bkXXXX")
+            .replace("bk0002", "bkXXXX")
+            .replace("item-1", "item-X")
+            .replace("item-2", "item-X")
+        )
+    return copy
 
 
 class HistoryLabelParityTests(unittest.TestCase):
@@ -122,29 +137,24 @@ class HistoryLabelParityTests(unittest.TestCase):
     def tearDown(self) -> None:
         self._tmp.cleanup()
 
+    def _events(self, id6: str) -> list[dict]:
+        return _meta.history(id6, project_context=_meta.legacy_context(self.root))
+
     def test_a_genuine_transition_status_spelling_records_graduated_label(self) -> None:
-        """(a) Genuine transition (open -> graduated) via --status spelling records 'graduated' label."""
-        item = (
-            self.root
-            / ".aw"
-            / "records"
-            / "backlog"
-            / "open"
-            / "20260901-demo-01-bk0001-test-item.backlog.md"
-        )
-        item.write_text(
-            RecordBuilder().backlog(
+        """(a) Genuine transition (open -> graduated) via --status spelling records transition event to 'graduated'."""
+        item = Path(
+            RecordBuilder(self.root).backlog(
                 id6="bk0001",
                 status="open",
                 set="demo",
+                slug="test-item",
+                when="2026-09-01",
                 priority="high",
                 work_kind="feature",
                 summary="test item",
                 history=["- 2026-09-01 created (tester): initial"],
                 body="Prose body",
-                text_only=True,
-            ),
-            encoding="utf-8",
+            )
         )
 
         with contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(
@@ -168,60 +178,45 @@ class HistoryLabelParityTests(unittest.TestCase):
 
         moved = self.root / ".aw" / "records" / "backlog" / "graduated" / item.name
         self.assertTrue(moved.exists(), f"expected moved item at {moved}")
-        text = moved.read_text(encoding="utf-8")
-        records = _meta.history_records(text).records
-        self.assertGreaterEqual(len(records), 2)
-        newest = records[0]
-        # Assert the label token is positively 'graduated'
-        self.assertIn(" graduated (aw backlog): carrier handed off", newest)
+        events = self._events("bk0001")
+        self.assertGreaterEqual(len(events), 2)
+        newest = events[-1]
+        self.assertEqual(newest.get("op"), "transition")
+        self.assertEqual(newest.get("to"), "graduated")
+        self.assertEqual(newest.get("message"), "carrier handed off")
+        self.assertEqual((newest.get("actor") or {}).get("tool"), "aw backlog")
 
     def test_b_genuine_transition_positional_spelling_agrees_with_status_spelling(
         self,
     ) -> None:
-        """(b) Genuine transition via positional spelling records 'graduated' label and agrees with --status."""
-        f1 = (
-            self.root
-            / ".aw"
-            / "records"
-            / "backlog"
-            / "open"
-            / "20260901-demo-01-bk0001-item-1.backlog.md"
-        )
-        f2 = (
-            self.root
-            / ".aw"
-            / "records"
-            / "backlog"
-            / "open"
-            / "20260901-demo-01-bk0002-item-2.backlog.md"
-        )
-        f1.write_text(
-            RecordBuilder().backlog(
+        """(b) Genuine transition via positional spelling records 'graduated' event and agrees with --status."""
+        f1 = Path(
+            RecordBuilder(self.root).backlog(
                 id6="bk0001",
                 status="open",
                 set="demo",
+                slug="item-1",
+                when="2026-09-01",
                 priority="high",
                 work_kind="feature",
                 summary="item 1",
                 history=["- 2026-09-01 created (tester): initial"],
                 body="Prose body",
-                text_only=True,
-            ),
-            encoding="utf-8",
+            )
         )
-        f2.write_text(
-            RecordBuilder().backlog(
+        f2 = Path(
+            RecordBuilder(self.root).backlog(
                 id6="bk0002",
                 status="open",
                 set="demo",
+                slug="item-2",
+                when="2026-09-01",
                 priority="high",
                 work_kind="feature",
                 summary="item 2",
                 history=["- 2026-09-01 created (tester): initial"],
                 body="Prose body",
-                text_only=True,
-            ),
-            encoding="utf-8",
+            )
         )
 
         # Route 1: --status spelling
@@ -269,63 +264,48 @@ class HistoryLabelParityTests(unittest.TestCase):
         self.assertTrue(res1_file.exists())
         self.assertTrue(res2_file.exists())
 
-        rec1 = _meta.history_records(res1_file.read_text(encoding="utf-8")).records[0]
-        rec2 = _meta.history_records(res2_file.read_text(encoding="utf-8")).records[0]
+        ev1 = self._events("bk0001")[-1]
+        ev2 = self._events("bk0002")[-1]
 
-        # Positively assert label tokens
-        self.assertIn(" graduated (aw backlog): handed off to plan", rec1)
-        self.assertIn(" graduated (aw set): handed off to plan", rec2)
+        self.assertEqual(ev1.get("op"), "transition")
+        self.assertEqual(ev1.get("to"), "graduated")
+        self.assertEqual((ev1.get("actor") or {}).get("tool"), "aw backlog")
+        self.assertEqual(ev2.get("op"), "transition")
+        self.assertEqual(ev2.get("to"), "graduated")
+        self.assertEqual((ev2.get("actor") or {}).get("tool"), "aw set")
 
-        # Normalized comparison (hiding actor)
-        norm1 = _normalize_history_record(rec1)
-        norm2 = _normalize_history_record(rec2)
-        self.assertEqual(norm1, norm2)
+        # Normalized comparison (hiding actor tool and sub-second timestamp)
+        self.assertEqual(
+            _normalize_event_for_parity(ev1), _normalize_event_for_parity(ev2)
+        )
 
     def test_c_same_status_write_records_same_status_on_both_spellings(self) -> None:
-        """(c) Same-status write (open -> open with explicit message) records 'same-status' through both."""
-        f1 = (
-            self.root
-            / ".aw"
-            / "records"
-            / "backlog"
-            / "open"
-            / "20260901-demo-01-bk0001-item-1.backlog.md"
-        )
-        f2 = (
-            self.root
-            / ".aw"
-            / "records"
-            / "backlog"
-            / "open"
-            / "20260901-demo-01-bk0002-item-2.backlog.md"
-        )
-        f1.write_text(
-            RecordBuilder().backlog(
+        """(c) Same-status write (open -> open with explicit message) records matching note event through both."""
+        f1 = Path(
+            RecordBuilder(self.root).backlog(
                 id6="bk0001",
                 status="open",
                 set="demo",
+                slug="item-1",
+                when="2026-09-01",
                 priority="high",
                 work_kind="feature",
                 summary="item 1",
                 history=["- 2026-09-01 created (tester): initial"],
                 body="Prose body",
-                text_only=True,
-            ),
-            encoding="utf-8",
+            )
         )
-        f2.write_text(
-            RecordBuilder().backlog(
-                id6="bk0002",
-                status="open",
-                set="demo",
-                priority="high",
-                work_kind="feature",
-                summary="item 2",
-                history=["- 2026-09-01 created (tester): initial"],
-                body="Prose body",
-                text_only=True,
-            ),
-            encoding="utf-8",
+        RecordBuilder(self.root).backlog(
+            id6="bk0002",
+            status="open",
+            set="demo",
+            slug="item-2",
+            when="2026-09-01",
+            priority="high",
+            work_kind="feature",
+            summary="item 2",
+            history=["- 2026-09-01 created (tester): initial"],
+            body="Prose body",
         )
 
         with contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(
@@ -366,46 +346,42 @@ class HistoryLabelParityTests(unittest.TestCase):
             )
         self.assertEqual(rc2, 0)
 
-        rec1 = _meta.history_records(f1.read_text(encoding="utf-8")).records[0]
-        rec2 = _meta.history_records(f2.read_text(encoding="utf-8")).records[0]
+        ev1 = self._events("bk0001")[-1]
+        ev2 = self._events("bk0002")[-1]
 
-        # Positively assert label tokens
-        self.assertIn(" same-status (aw backlog): clarification note", rec1)
-        self.assertIn(" same-status (aw set): clarification note", rec2)
+        self.assertEqual(ev1.get("op"), "note")
+        self.assertEqual(ev1.get("message"), "clarification note")
+        self.assertEqual((ev1.get("actor") or {}).get("tool"), "aw backlog")
+        self.assertEqual(ev2.get("op"), "note")
+        self.assertEqual(ev2.get("message"), "clarification note")
+        self.assertEqual((ev2.get("actor") or {}).get("tool"), "aw set")
 
-        norm1 = _normalize_history_record(rec1)
-        norm2 = _normalize_history_record(rec2)
-        self.assertEqual(norm1, norm2)
+        self.assertEqual(
+            _normalize_event_for_parity(ev1), _normalize_event_for_parity(ev2)
+        )
 
     def test_d_status_spelling_preserves_prior_history_records(self) -> None:
-        """(d) Transition label does not compromise the prior-history preservation property (3 -> 4)."""
-        item = (
-            self.root
-            / ".aw"
-            / "records"
-            / "backlog"
-            / "open"
-            / "20260901-demo-01-bk0001-multi.backlog.md"
-        )
+        """(d) Transition event preserves all prior log events in order."""
         original_records = [
             "- 2026-03-03 set (aw backlog): third",
             "- 2026-02-02 set (aw backlog): second",
             "- 2026-01-01 created (aw backlog): first",
         ]
-        item.write_text(
-            RecordBuilder().backlog(
+        item = Path(
+            RecordBuilder(self.root).backlog(
                 id6="bk0001",
                 status="open",
                 set="demo",
+                slug="multi",
+                when="2026-09-01",
                 priority="medium",
                 work_kind="chore",
                 summary="multi",
                 history=original_records,
                 body="Prose body",
-                text_only=True,
-            ),
-            encoding="utf-8",
+            )
         )
+        before = self._events("bk0001")
 
         with contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(
             io.StringIO()
@@ -428,39 +404,12 @@ class HistoryLabelParityTests(unittest.TestCase):
 
         moved = self.root / ".aw" / "records" / "backlog" / "graduated" / item.name
         self.assertTrue(moved.exists())
-        text = moved.read_text(encoding="utf-8")
-        records = _meta.history_records(text).records
-        self.assertEqual(len(records), 4)
-        self.assertIn("transitioning", records[0])
-        self.assertEqual(records[1:], original_records)
-
-    def test_e_reattach_history_default_label_is_legacy_set(self) -> None:
-        """(e) backlog._reattach_history without explicit label emits legacy 'set (aw backlog)'."""
-        prior_records = [
-            "- 2026-03-03 note (tester): note 3",
-            "- 2026-02-02 note (tester): note 2",
-            "- 2026-01-01 created (tester): initial",
-        ]
-        old_text = RecordBuilder().backlog(
-            id6="bk0001",
-            status="open",
-            history=prior_records,
-            body="Body",
-            text_only=True,
-        )
-        rendered = RecordBuilder().backlog(
-            id6="bk0001",
-            status="done",
-            history=["- 2026-10-01 created (aw backlog): item"],
-            body="Body",
-            text_only=True,
-        )
-
-        res = backlog._reattach_history(old_text, rendered, "done", "test message")
-        history_lines = _meta.history_records(res).records
-        self.assertEqual(len(history_lines), 4)
-        self.assertIn(" set (aw backlog): test message", history_lines[0])
-        self.assertEqual(history_lines[1:], prior_records)
+        after = self._events("bk0001")
+        self.assertEqual(len(after), len(before) + 1)
+        self.assertEqual(after[-1].get("op"), "transition")
+        self.assertEqual(after[-1].get("to"), "graduated")
+        self.assertEqual(after[-1].get("message"), "transitioning")
+        self.assertEqual(after[:-1], before)
 
 
 if __name__ == "__main__":

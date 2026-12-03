@@ -1,30 +1,17 @@
+---
+id: u1ujw9
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/u1ujw9.jsonl; use `aw show u1ujw9`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Decide the aw.agent/v1 protocol boundary for run_cli wide-exit refusals and convert the exit-1 class
 
-- Date: 2026-10-17
-- Kind: child
-- Concern: After plan `2t033b` (Set `jndec6`) makes every `aw run`/`aw runs` exit-2 refusal under `--agent` an `aw.agent/v1` `kind: "error"` record, the refusals that exit 1 (`EXIT_INCOMPLETE`), 3 (`EXIT_BLOCKED`), 4 (`EXIT_INVALID_EVIDENCE`), 5 (`EXIT_CORRUPTED_LEDGER`), 6 (`EXIT_OPERATIONAL`) and 7 (`EXIT_NOT_A_LEDGER`) are still bare `{"ok": false, "error": ..., "exit_code": N}` dicts. Backlog `p7bvku` records that converting them "needs a protocol decision", because `agent_schema.validate_agent_record` caps `exit` at (0, 1, 2), `docs/cli-output-contract.md` Section 4 requires the record's `exit` to equal the process exit code, and spec `25kzda` Section 5.6 row 4 (citing spec `6kwd2e` R7.3) forbids renumbering the run family into {0, 1, 2}. Nobody has written that decision down, so the boundary looks like an unfinished conversion rather than a contract.
-- Scope: Record the protocol decision (OQ-01): the exit-1 refusal class IS representable in `aw.agent/v1` without renumbering anything, so convert it to a `kind: "result"`, `outcome: "fail"`, `exit: 1` record under `--agent` (legacy `ok`/`error`/`exit_code` and extra keys retained, home-path-redacted, `--fields` honored); codes 3 to 7 are NOT representable without either renumbering (forbidden) or breaking exit parity / the {0, 1, 2} bound (an `aw.agent/v1` breaking change, Section 8), so they stay bare by documented design. Implement the exit-1 conversion in `run_cli`, correct the comments and docs that describe the boundary, add behavioral tests that pin both halves, and add a CHANGELOG line. `--json` output, human output, every success payload, and every exit code value stay unchanged.
-- Scope-Paths: agent_workflows/run_cli.py, agent_workflows/command_surface.py, tests/test_run_cli_wide_exit_refusal_shape.py, docs/cli-output-contract.md, CHANGELOG.md
-- Item-Dependencies: executed:2t033b
-- Status: executed
-- Readiness: go-pending-approval
-- Work-Kind: followup
-- Priority: low
-- From-Backlog: p7bvku
-- From-Spec: none
-- Set: p7bvku
-- Order: 1
-- Highest E allocated: 05
-- Author: opencode
-- Id: u1ujw9
+## Concern
 
-## Workflow history
-- 2026-10-18 executed (aw agy run model=Gemini-3.8-Flash-High): aw agy run self-finalize: u1ujw9 verified (set p7bvku, attempt 1).
-- 2026-10-17 approved (aw set): status set to approved
-- 2026-10-17 reviewed (aw set): /plan-review (opencode/uri/its_direct/pt3-claude-opus-5.5-1m-us): APPROVE WITH REVISIONS APPLIED; PR-001..PR-006 fixed. Readiness go-pending-approval. Review record .aw/records/reviews/20261017-p7bvku-01-u1ujw9-decide-the-aw-agent-v1-protocol-boundary-for-run-cli-wide-ex.review.md
+After plan `2t033b` (Set `jndec6`) makes every `aw run`/`aw runs` exit-2 refusal under `--agent` an `aw.agent/v1` `kind: "error"` record, the refusals that exit 1 (`EXIT_INCOMPLETE`), 3 (`EXIT_BLOCKED`), 4 (`EXIT_INVALID_EVIDENCE`), 5 (`EXIT_CORRUPTED_LEDGER`), 6 (`EXIT_OPERATIONAL`) and 7 (`EXIT_NOT_A_LEDGER`) are still bare `{"ok": false, "error": ..., "exit_code": N}` dicts. Backlog `p7bvku` records that converting them "needs a protocol decision", because `agent_schema.validate_agent_record` caps `exit` at (0, 1, 2), `docs/cli-output-contract.md` Section 4 requires the record's `exit` to equal the process exit code, and spec `25kzda` Section 5.6 row 4 (citing spec `6kwd2e` R7.3) forbids renumbering the run family into {0, 1, 2}. Nobody has written that decision down, so the boundary looks like an unfinished conversion rather than a contract.
 
-- 2026-10-17 to-review (opencode): authored from backlog p7bvku; review-ready.
-- 2026-10-17 draft (opencode): created.
+## Scope
+
+Record the protocol decision (OQ-01): the exit-1 refusal class IS representable in `aw.agent/v1` without renumbering anything, so convert it to a `kind: "result"`, `outcome: "fail"`, `exit: 1` record under `--agent` (legacy `ok`/`error`/`exit_code` and extra keys retained, home-path-redacted, `--fields` honored); codes 3 to 7 are NOT representable without either renumbering (forbidden) or breaking exit parity / the {0, 1, 2} bound (an `aw.agent/v1` breaking change, Section 8), so they stay bare by documented design. Implement the exit-1 conversion in `run_cli`, correct the comments and docs that describe the boundary, add behavioral tests that pin both halves, and add a CHANGELOG line. `--json` output, human output, every success payload, and every exit code value stay unchanged.
 
 ## Goal
 

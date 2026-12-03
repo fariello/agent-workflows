@@ -1,16 +1,8 @@
 ---
 id: 0aftrn
-created: 20260712
-set: gpt56-generic-guiding-principles-source-draft
-order: 00
-topic: []
-model: gpt56
-kind: source-draft
 status: archive
-outcome: informational
-summary: Migrated from 20260712-gpt56-generic-guiding-principles-source-draft-00-0aftrn-gpt56-generic-guiding-principles-source-draft.gpt56.source-draft.md.
-consumed-by: []
 ---
+<!-- aw-managed: metadata lives in .aw/records/meta/0aftrn.jsonl; use `aw show 0aftrn`; agents read .aw/AGENT_QUICKSTART.md -->
 <!--
 PROVENANCE (archived 2026-07-12): external source draft, generated with GPT-5.6, 2026-07-11.
 This is the ORIGIN material for IPD 20260712-ux-and-00-ob9h6r-ux-and-data-modeling-principles-import (D67), which filtered a subset of these
@@ -31,6 +23,10 @@ This document defines the default product, architecture, quality, security, and 
 Project-specific rules may add constraints. They may not silently weaken this baseline.
 
 ---
+
+## Summary
+
+Migrated from 20260712-gpt56-generic-guiding-principles-source-draft-00-0aftrn-gpt56-generic-guiding-principles-source-draft.gpt56.source-draft.md.
 
 ## 1. Core Rules
 

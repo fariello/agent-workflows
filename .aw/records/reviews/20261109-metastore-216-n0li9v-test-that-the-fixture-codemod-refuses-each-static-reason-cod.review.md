@@ -1,10 +1,9 @@
+---
+subject: n0li9v
+subject_type: ipd
+---
+<!-- aw-managed: review metadata lives in .aw/records/meta/n0li9v.jsonl; use aw show n0li9v; agents read .aw/AGENT_QUICKSTART.md -->
 # Review findings: plan n0li9v
-
-- Subject-Id: n0li9v
-- Subject-Type: ipd
-- Reviewed-At: 2026-11-14
-- Reviewer: antigravity/claude-opus-5.5
-- Verdict: APPROVE WITH REVISIONS APPLIED
 
 ## Round 1
 

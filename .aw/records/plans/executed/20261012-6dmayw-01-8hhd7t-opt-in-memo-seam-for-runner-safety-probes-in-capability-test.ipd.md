@@ -1,29 +1,17 @@
+---
+id: 8hhd7t
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/8hhd7t.jsonl; use `aw show 8hhd7t`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Opt-in memo seam for runner-safety probes in capability test suites
 
-- Date: 2026-10-12
-- Kind: child
-- Concern: Host capability test suites re-execute the runner-safety probes (fresh-verifier, deny-tcp-port, egress-filtering) on every `detect_host_capabilities` call, spending measurable wall time on identical verdicts.
-- Scope: Add an OPT-IN, default-off, restore-on-exit memo seam to `host_sandbox_profile.probe_runner_safety_capabilities`, and enable it in the capability test classes that consume `detect_host_capabilities` output but do not test the runner-safety probes themselves. Production behavior (uncached) is unchanged.
-- Scope-Paths: agent_workflows/host_sandbox_profile.py, tests/test_host_capability_extension.py, tests/test_host_sandbox_profile.py, tests/test_hostcapgate_descriptor_freeze.py, tests/test_hostdedup_third_host.py, tests/test_runner_safety_probe_memo.py
-- Item-Dependencies: none
-- Status: executed
-- Readiness: go-pending-approval
-- Work-Kind: chore
-- Priority: low
-- From-Backlog: 6dmayw
-- Set: 6dmayw
-- Order: 1
-- Highest E allocated: 05
-- Author: opencode
-- Id: 8hhd7t
+## Concern
 
-## Workflow history
-- 2026-10-13 executed (aw agy run model=Gemini-3.8-Flash-High): aw agy run self-finalize: 8hhd7t verified (set 6dmayw, attempt 1).
-- 2026-10-12 approved (aw set): status set to approved
-- 2026-10-12 reviewed (opencode/its_direct/pt3-claude-opus-5.5-1m-us): APPROVE WITH REVISIONS APPLIED; PR-001, PR-002, PR-003, PR-004, PR-005
+Host capability test suites re-execute the runner-safety probes (fresh-verifier, deny-tcp-port, egress-filtering) on every `detect_host_capabilities` call, spending measurable wall time on identical verdicts.
 
-- 2026-10-12 draft (opencode): created.
-- 2026-10-12 to-review (opencode): authored from backlog 6dmayw with measured baseline; review-ready.
+## Scope
+
+Add an OPT-IN, default-off, restore-on-exit memo seam to `host_sandbox_profile.probe_runner_safety_capabilities`, and enable it in the capability test classes that consume `detect_host_capabilities` output but do not test the runner-safety probes themselves. Production behavior (uncached) is unchanged.
 
 ## Goal
 

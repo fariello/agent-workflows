@@ -1,10 +1,9 @@
+---
+subject: jq82as
+subject_type: ipd
+---
+<!-- aw-managed: review metadata lives in .aw/records/meta/jq82as.jsonl; use aw show jq82as; agents read .aw/AGENT_QUICKSTART.md -->
 # Review findings: plan jq82as
-
-- Subject-Id: jq82as
-- Subject-Type: ipd
-- Reviewed-At: 2026-11-14
-- Reviewer: antigravity/gemini-3.8-flash
-- Verdict: APPROVE WITH REVISIONS APPLIED
 
 ## Round 1
 

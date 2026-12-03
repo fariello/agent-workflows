@@ -399,19 +399,21 @@ class TestSpecReviewDispatchE07(unittest.TestCase):
                     def fake_agent(
                         state, rdir, item, plan_path, prompt_path, attempt_no, **kwargs
                     ):
-                        # Hand-edit status without creating a review record
-                        plan_path.write_text(
-                            RecordBuilder().spec(
-                                id6="spc004",
-                                status="reviewed",
-                                title="Test Spec",
-                                slug="test-spec",
-                                when="2026-09-27",
-                                author="tester",
-                                history=["- 2026-09-27 to-review (tester): set status"],
-                                text_only=True,
-                            ),
-                            encoding="utf-8",
+                        # Mutate status to reviewed without creating a review record
+                        from agent_workflows import artifact_meta as _meta
+
+                        _meta.append(
+                            "spc004",
+                            [
+                                {
+                                    "op": "transition",
+                                    "from": "to-review",
+                                    "to": "reviewed",
+                                    "message": "forged status",
+                                }
+                            ],
+                            project_context=_meta.legacy_context(repo),
+                            actor={"tool": "test"},
                         )
                         return 0, "session", rdir / "log.txt", ["cmd"]
 
@@ -607,21 +609,22 @@ class TestSpecReviewApprovalAndScopeE08(unittest.TestCase):
             with self.subTest(host=host_label):
                 with tempfile.TemporaryDirectory() as td:
                     repo = _make_test_repo(Path(td))
-                    # Write legacy-named spec lacking id6 in filename
+                    # Write legacy-named spec lacking id6 in filename (with companion metadata log)
                     specs_dir = repo / ".aw" / "records" / "specs" / "to-review"
                     specs_dir.mkdir(parents=True, exist_ok=True)
                     spec_path = specs_dir / "20260827-1514-01-test-spec.spec.md"
-                    spec_path.write_text(
-                        RecordBuilder().spec(
-                            id6="4w7d6s",
-                            status="to-review",
-                            title="Test Spec",
-                            slug="test-spec",
-                            when="2026-09-27",
-                            author="tester",
-                            text_only=True,
-                        ),
-                        encoding="utf-8",
+                    RecordBuilder(repo).materialize(
+                        "spec",
+                        id6="4w7d6s",
+                        fields={
+                            "status": "to-review",
+                            "title": "Test Spec",
+                            "author": "tester",
+                            "set": "4w7d6s",
+                            "order": 1,
+                        },
+                        body="# Spec: Test Spec\n\n## Scope\n\nSpec scope.\n",
+                        destination=spec_path,
                     )
                     subprocess.run(["git", "add", "-A"], cwd=repo, check=True)
                     subprocess.run(

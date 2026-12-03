@@ -1,30 +1,17 @@
+---
+id: 9mi8eg
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/9mi8eg.jsonl; use `aw show 9mi8eg`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Restore the anti-widening guard that keeps a release gate off the re-derivation allow-list
 
-- Date: 2026-09-30
-- Kind: child
-- Concern: THE SAFETY PROPERTY BACKLOG ITEM `mgz3f1` RELIES ON DOES NOT EXIST, AND THE ITEM COULD NOT HAVE KNOWN IT. The item's central reassurance is that the re-derivation allow-list cannot be widened to admit a release gate because "`tests/test_records_only_lane_rederive.py` fails if the allow-list is widened to include it, deliberately." MEASURED AT AUTHORING HEAD `a579db9f`: that file does not exist. Commit `19313eed` ("test: trim test suite from 9,136 to under 2,000 tests", 2026-09-24) deleted it entirely, 679 lines and 25 test functions, two days after the item was filed on 2026-09-22. `rg REDERIVABLE_FRONT_MATTER_KEYS tests/` returns ZERO hits, as do `classify_records_only_front_matter_conflict`, `rederive_front_matter` and `REDERIVE_SHAPE`, so the entire carve-out ships with no test caller of any kind. I DEMONSTRATED THE CONSEQUENCE RATHER THAN ARGUING IT (F-03): I edited `REDERIVABLE_FRONT_MATTER_KEYS` to `frozenset(("Work-Kind", "Priority", "Blocks-Release"))`, ran the full bare suite, and nothing objected (pass count at authoring `3284`, context only; re-measured at review as `3414` beside one unrelated pre-existing failure, see F-11 and F-12, with the no-objection PROPERTY unchanged). Isolated at review, the same widening makes `rederive_front_matter` WRITE `- Blocks-Release: next` onto executed-plan text without raising. The exact widening that spec `25kzda` Section 2.1a calls "strictly worse than the conflict it resolves" is now a silent one-token edit. THIS INVERTS THE ITEM'S PREMISE, so this plan does NOT decide the item's options (a)/(b)/(c): it restores the guard those options all presuppose, which is prerequisite to deciding them and is not itself the maintainer's judgement call.
-- Scope: Restore behavioral test coverage for the records-only front-matter re-derivation mechanism (`agent_workflows/runner_shared.py`), reinstating in particular the two named controls the deleted file existed for (the ANTI-REVERT control and the ALLOW-LIST control), and correct the one stale in-repo citation that still points at the deleted path. Out of scope: deciding backlog `mgz3f1`'s options (a)/(b)/(c), any edit to `REDERIVABLE_FRONT_MATTER_KEYS` itself, and any change to classifier, writer or integration behavior.
-- Scope-Paths: tests/test_records_only_lane_rederive.py, agent_workflows/runner_shared.py
-- Item-Dependencies: none
-- Status: executed
-- Readiness: go-pending-approval
-- Work-Kind: followup
-- Priority: medium
-- From-Backlog: mgz3f1
-- Set: rederiveguard
-- Order: 1
-- Highest E allocated: 05
-- Author: opencode its_direct/pt3-claude-opus-5-1m-us
-- Id: 9mi8eg
+## Concern
 
-## Workflow history
-- 2026-10-01 executed (aw agy run model=Gemini-3.8-Flash-High): aw agy run self-finalize: 9mi8eg verified (set rederiveguard, attempt 1). [Scope reconciliation - in-scope-unmodified agent_workflows/runner_shared.py: declared-but-unmodified (auto-acknowledged by aw agy run)]
-- 2026-10-01 approved (aw set): status set to approved
+THE SAFETY PROPERTY BACKLOG ITEM `mgz3f1` RELIES ON DOES NOT EXIST, AND THE ITEM COULD NOT HAVE KNOWN IT. The item's central reassurance is that the re-derivation allow-list cannot be widened to admit a release gate because "`tests/test_records_only_lane_rederive.py` fails if the allow-list is widened to include it, deliberately." MEASURED AT AUTHORING HEAD `a579db9f`: that file does not exist. Commit `19313eed` ("test: trim test suite from 9,136 to under 2,000 tests", 2026-09-24) deleted it entirely, 679 lines and 25 test functions, two days after the item was filed on 2026-09-22. `rg REDERIVABLE_FRONT_MATTER_KEYS tests/` returns ZERO hits, as do `classify_records_only_front_matter_conflict`, `rederive_front_matter` and `REDERIVE_SHAPE`, so the entire carve-out ships with no test caller of any kind. I DEMONSTRATED THE CONSEQUENCE RATHER THAN ARGUING IT (F-03): I edited `REDERIVABLE_FRONT_MATTER_KEYS` to `frozenset(("Work-Kind", "Priority", "Blocks-Release"))`, ran the full bare suite, and nothing objected (pass count at authoring `3284`, context only; re-measured at review as `3414` beside one unrelated pre-existing failure, see F-11 and F-12, with the no-objection PROPERTY unchanged). Isolated at review, the same widening makes `rederive_front_matter` WRITE `- Blocks-Release: next` onto executed-plan text without raising. The exact widening that spec `25kzda` Section 2.1a calls "strictly worse than the conflict it resolves" is now a silent one-token edit. THIS INVERTS THE ITEM'S PREMISE, so this plan does NOT decide the item's options (a)/(b)/(c): it restores the guard those options all presuppose, which is prerequisite to deciding them and is not itself the maintainer's judgement call.
 
-- 2026-09-30 /plan-review (opencode its_direct/pt3-claude-opus-5-1m-us): APPROVE WITH REVISIONS APPLIED; PR-R01, PR-R02, PR-R03, PR-R04, PR-R05, PR-R06, PR-R07 all FIXED in place. Structural lint conformed at `author` and at `review-finalize`. Re-measured the plan's own central claims at HEAD `a14f96d58`: the deleted guard is really gone and the widening really is silent (both confirmed, and isolated at the writer), but three authored facts had drifted or were wrong, recorded as new F-10 (the recovered file does not pass as recovered: `INTEGRATION_REFUSAL_CONFLICT` was renamed to `fail-merge` by `6b94a4d9d` one day after the trim), F-11 (the suite is NOT green here: one pre-existing failure owned by backlog `fnb8pl`, so the authored green-suite bar was unreachable) and F-12 (the `3284 passed` baseline is stale at `3414`). Added OQ-03 recording the reviewer's demonstrated decision that the restoration shape is right. Human approval is still required. (Review record: `.aw/records/reviews/20260930-rederiveguard-01-9mi8eg-restore-the-anti-widening-guard-that-keeps-a-release-gate-of.review.md`.)
-- 2026-10-01 reviewed (opencode its_direct/pt3-claude-opus-5-1m-us): status transition applied by `aw ipd set reviewed 9mi8eg`, which is the attributed record of the transition itself and is kept beside the `/plan-review` line above rather than replaced by it. Its date is the setter's own UTC stamp while the local date was 2026-09-30, which is the clock skew backlog `fnb8pl` owns (see F-11); left exactly as the tool wrote it rather than hand-corrected.
-- 2026-09-30 draft (opencode its_direct/pt3-claude-opus-5-1m-us): created.
-- 2026-09-30 to-review (opencode its_direct/pt3-claude-opus-5-1m-us): authored from backlog item `mgz3f1` during a non-interactive authoring turn. Measurement at HEAD `a579db9f` found the item's cited guard test deleted by `19313eed`, so the plan's subject is the missing guard rather than the item's stated options; recorded as F-01 through F-08 with the widening demonstration at F-03.
+## Scope
+
+Restore behavioral test coverage for the records-only front-matter re-derivation mechanism (`agent_workflows/runner_shared.py`), reinstating in particular the two named controls the deleted file existed for (the ANTI-REVERT control and the ALLOW-LIST control), and correct the one stale in-repo citation that still points at the deleted path. Out of scope: deciding backlog `mgz3f1`'s options (a)/(b)/(c), any edit to `REDERIVABLE_FRONT_MATTER_KEYS` itself, and any change to classifier, writer or integration behavior.
 
 ## Goal
 

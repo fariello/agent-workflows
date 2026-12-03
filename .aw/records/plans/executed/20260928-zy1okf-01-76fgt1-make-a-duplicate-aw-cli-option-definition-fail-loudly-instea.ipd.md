@@ -1,31 +1,17 @@
+---
+id: 76fgt1
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/76fgt1.jsonl; use `aw show 76fgt1`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Make a duplicate aw CLI option definition fail loudly instead of silently replacing
 
-- Date: 2026-09-28
-- Kind: child
-- Concern: `_AwArgumentParser.__init__` does `kwargs.setdefault("conflict_handler", "resolve")`, which puts EVERY parser in `agent_workflows/cli.py` on argparse's resolve handler. A duplicate option definition therefore SILENTLY REPLACES the earlier one instead of raising, and which definition wins (and so which `dest`, default and help text survive) is invisible at the registration site. This is not a theoretical concern: it already shipped a defect. Executed plan `p0l1to` recorded that declaring `--agent` on a `parents=[common]` subparser EMPTIED the shared repo-wide flag's `option_strings` in place, after which `aw attention` parsed with `agent=True` permanently on and `aw oc profile add --agent build` reported "unrecognized arguments". The workaround was to rename the new flag `--oc-agent`; the handler that made the failure silent was left in place, and `yaxr4i` re-measured it as a live latent hazard (its F-14) and filed this item.
-- Scope: Remove the blanket resolve default so a duplicate option definition raises at parser build, and add a durable guard that keeps it removed. IN: the one-line policy change in `_AwArgumentParser.__init__` with its rationale comment, a guard test asserting the error handler is in force across every reachable parser in every builder plus a mutation proving a duplicate now raises, and correction of the one in-tree comment whose stated mechanism the change makes false. OUT: renaming any shipped flag (including reverting `p0l1to`'s `--oc-agent`), any change to what a flag MEANS or to any parser's option set, and the `agy_runipd` comments that discuss `resolve` as a hazard they deliberately avoid (those stay true).
-- Scope-Paths: agent_workflows/cli.py, tests/test_cli_parser_conflict_policy.py
-- Item-Dependencies: none
-- Status: executed
-- Readiness: go-pending-approval
-- Work-Kind: chore
-- Priority: low
-- From-Backlog: zy1okf
-- Set: zy1okf
-- Order: 1
-- Highest E allocated: 03
-- Author: opencode its_direct/pt3-claude-opus-5-1m-us
-- Id: 76fgt1
+## Concern
 
-## Workflow history
-- 2026-09-28 executed (aw agy run model=Gemini-3.8-Flash-High): aw agy run self-finalize: 76fgt1 verified (set zy1okf, attempt 1).
-- 2026-09-28 approved (aw set): status set to approved
-- 2026-09-28 reviewed (opencode/its_direct/pt3-claude-opus-5-1m-us): /plan-review: APPROVE WITH REVISIONS APPLIED; PR-501, PR-502, PR-503, PR-504, PR-505, PR-506. All nine authored findings reproduce exactly: 0 resolve firings across all seven builders, cli alone on resolve, all 174 parser objects converting together, the p0l1to defect reproducing (option_strings emptied, agent=True with no flag), 599 add_argument calls and 153 parents= usages, and 2935 passed / 2 skipped on the clean tree. Review independently confirmed the post-change state by rebuilding the tree under a patched class: 174 objects, all on _handle_conflict_error, no exception. The code change is untouched. Corrected the EVIDENCE: V-03 demanded a state that cannot exist (--agent absent from 'aw oc profile add --help'), whose only satisfaction would be deleting the repo-wide machine-output flag from the shared parent (new F-10, OQ-03, requirement inverted); the comment E-03 rewrites carries two further falsehoods beyond the one the plan noticed, a drifted line citation and a 'declared once' claim contradicted by a second --agent declaration on common_upgrade (new F-11, F-12); one of F-07's three counts does not reproduce, so all three are marked for re-derivation (new F-13); and the removed line's unargued provenance is now recorded for the rationale comment (new F-14, F-15).
+`_AwArgumentParser.__init__` does `kwargs.setdefault("conflict_handler", "resolve")`, which puts EVERY parser in `agent_workflows/cli.py` on argparse's resolve handler. A duplicate option definition therefore SILENTLY REPLACES the earlier one instead of raising, and which definition wins (and so which `dest`, default and help text survive) is invisible at the registration site. This is not a theoretical concern: it already shipped a defect. Executed plan `p0l1to` recorded that declaring `--agent` on a `parents=[common]` subparser EMPTIED the shared repo-wide flag's `option_strings` in place, after which `aw attention` parsed with `agent=True` permanently on and `aw oc profile add --agent build` reported "unrecognized arguments". The workaround was to rename the new flag `--oc-agent`; the handler that made the failure silent was left in place, and `yaxr4i` re-measured it as a live latent hazard (its F-14) and filed this item.
 
-- 2026-09-28 to-review (opencode its_direct/pt3-claude-opus-5-1m-us): Authored from backlog item `zy1okf`. GATE NOTE: item `zy1okf` carries NO `- Blocks-Release:`, so this plan inherits none.
-  THE ITEM'S CENTRAL QUESTION IS ANSWERED BY MEASUREMENT, AND THE ANSWER INVERTS THE ITEM'S OWN STATED FEAR. The item asks to "decide whether to remove the blanket `resolve`, and if so, fix whatever duplicate definitions it is currently hiding", and it predicts the blocker: "flipping it repo-wide could surface duplicate definitions across all 229 subcommands at import time". It also prescribes the cheap first step, "a test that builds the parser with `conflict_handler='error'` and reports every collision, so the size of the problem is known before the policy changes". THAT STEP WAS PERFORMED DURING AUTHORING and the size of the problem is ZERO. Instrumenting argparse's own `_handle_conflict_resolve` across a real `cli._build_parser()` records 0 firings, and 0 across all seven parser builders in the package. So there is nothing hidden to fix first, and this plan is a one-line policy change plus a guard rather than the multi-stage cleanup the item braced for. See F-01.
-  THE FULL SUITE WAS RUN WITH THE CHANGE APPLIED BEFORE THIS PLAN WAS WRITTEN, because a policy flip whose failure mode is "every `aw` invocation dies at import" should not be proposed on inference. Measured `2935 passed, 2 skipped, 3 warnings in 43.91s`. The probe edit was then REVERTED, and this turn commits no source change; E-01 re-applies it under the lifecycle. See F-02.
-  THE STRONGEST ARGUMENT FOR THE CHANGE IS ONE THE ITEM DOES NOT MAKE: `cli.py` IS THE ONLY OUTLIER. The other six builders in the package (`oc_runipd`, `agy_runipd`, `layout_inventory`, `oc_models`, `upgrade_rehearsal`, `pwatch`) all use plain `argparse.ArgumentParser` and therefore already run on the default `error` handler. So this does not impose a new policy, it removes a local exception, and `agy_runipd` independently documents `resolve` as the outcome it must avoid. See F-03.
+## Scope
+
+Remove the blanket resolve default so a duplicate option definition raises at parser build, and add a durable guard that keeps it removed. IN: the one-line policy change in `_AwArgumentParser.__init__` with its rationale comment, a guard test asserting the error handler is in force across every reachable parser in every builder plus a mutation proving a duplicate now raises, and correction of the one in-tree comment whose stated mechanism the change makes false. OUT: renaming any shipped flag (including reverting `p0l1to`'s `--oc-agent`), any change to what a flag MEANS or to any parser's option set, and the `agy_runipd` comments that discuss `resolve` as a hazard they deliberately avoid (those stay true).
 
 ## Goal
 

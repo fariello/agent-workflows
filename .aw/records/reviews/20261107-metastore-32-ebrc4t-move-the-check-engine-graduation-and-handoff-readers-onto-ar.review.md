@@ -1,10 +1,9 @@
+---
+subject: ebrc4t
+subject_type: ipd
+---
+<!-- aw-managed: review metadata lives in .aw/records/meta/ebrc4t.jsonl; use aw show ebrc4t; agents read .aw/AGENT_QUICKSTART.md -->
 # Review findings: plan ebrc4t
-
-- Subject-Id: ebrc4t
-- Subject-Type: ipd
-- Reviewed-At: 2026-11-14
-- Reviewer: antigravity/claude-opus-5.5
-- Verdict: APPROVE WITH REVISIONS APPLIED
 
 ## Round 1
 

@@ -1,5 +1,5 @@
 """Closed TYPE-noun vocabulary + verb->backend routing for the noun-verb command surface
-(spec 20260818-1525-01, awcmdsurf Set). This module imports NONE of the backend modules at load
+(spec 20260818-syhlhc-01, awcmdsurf Set). This module imports NONE of the backend modules at load
 time: TYPE_BACKENDS stores DOTTED-NAME STRINGS resolved lazily at dispatch, so it never reintroduces
 the import cycles the map exists to avoid.
 

@@ -1,33 +1,17 @@
+---
+id: 381ml6
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/381ml6.jsonl; use `aw show 381ml6`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Sweep pending and reusable plans against the writing standard
 
-- Date: 2026-10-25
-- Kind: child
-- Concern: Spec `ecmw83` R-08 to R-11 require a one-time proofread of every live plan in `.aw/records/plans/pending/` and `reusable/` against the writing standard, with diagrams where requirement 12 applies (`ecmw83` R-04). Approved plans keep their approval (`ecmw83` MD-4). For a plan in `reviewed`, `approved`, or `auto-approved`, the sweep must not change the inputs of `ipd_lifecycle.frozen_region_digest` (`- Scope-Paths:` and every E-item and V-item action block), because `plan_readiness.review_staleness_index` then reports `substantive-edit` (`ecmw83` R-09). Plans that a live run is executing or has queued are skipped (`ecmw83` R-10). Measured at review (2026-11-07, HEAD `417785106`, context only; E-01 re-derives the set): 23 live plans besides this one, all `reviewed` with `- Readiness: go-pending-approval`, two of them orchestrators (`8fvkmp`, `63ib9r`), about 786 KB; `reusable/` holds only its README.
-- Scope: Proofread every live plan in `pending/` and `reusable/` that is not skipped at execution time; add or correct diagrams per requirement 12; append one sweep line to the `## Workflow history` of every swept plan; write the sweep walkthrough; file one backlog carrier for any skipped plan, any defect left inside a protected region, or any `Unresolved` annotation. EXCLUDES this plan's own file; plans in terminal directories (`ecmw83` N3); any change to a plan's title line or metadata fields (every `- Key:` line before the first `## ` heading, which includes `Status`, `Readiness`, `Review-Depth`, `Approval`, `Coverage*`, `Blocks-Release`, `Id`, `From-*`, `Item-Dependencies`, and `Scope-Paths`); any change to an E/V id, a checkbox, a `Depends on`, `Execution state`, `Result`, or `Observed evidence` value, or an open-question or deferral field; for a plan in `reviewed`, `approved`, or `auto-approved`, any change to an E-item or V-item action block or any of its indented sub-fields; for an orchestrator, any change to the text its coverage fingerprint covers; and any change to a heading, a stable ID, an inline code span, a number, a non-diagram fenced block, a `## Workflow history` record, or text that another tracked file quotes.
-- Scope-Paths: .aw/records/plans/pending/, .aw/records/plans/reusable/, .aw/records/walkthroughs/, .aw/records/backlog/open/
-- Item-Dependencies: executed:g4719s, executed:gzhw9c, executed:k2x0yl, executed:e4n4p3, executed:sfez3e, executed:uog8nc
-- Status: executed
-- Readiness: go-pending-approval
-- Review-Depth: standard
-- Work-Kind: feature
-- Priority: high
-- From-Backlog: qph7c5
-- From-Spec: ecmw83
-- Set: writestd
-- Order: 9
-- Highest E allocated: 07
-- Author: opencode its_direct/pt3-claude-opus-5.5-1m-us
-- Id: 381ml6
+## Concern
 
-## Workflow history
-- 2026-11-09 executed (aw agy run model=Gemini-3.8-Flash-High): aw agy run self-finalize: 381ml6 verified (set writestd, attempt 1). [Scope reconciliation - in-scope-unmodified .aw/records/plans/reusable/: declared-but-unmodified (auto-acknowledged by aw agy run)]
-- 2026-11-09 note (opencode its_direct/pt3-claude-opus-5.5-1m-us): maintainer 2026-11-09 excluded Set metastore from this sweep ("Run all 3 except metastore"); added as a Deferred entry carried by 63ib9r.
-- 2026-11-07 approved (aw set): status set to approved
-- 2026-11-07 reviewed (aw set): /plan-review round 1: APPROVE WITH REVISIONS APPLIED; PR-001..PR-012 FIXED
-- 2026-11-07 /plan-review (opencode/its_direct/pt3-claude-opus-5.5-1m-us): APPROVE WITH REVISIONS APPLIED; PR-001..PR-012 FIXED; review record .aw/records/reviews/20261025-writestd-09-381ml6-sweep-pending-and-reusable-plans-against-the-writing-standar.review.md
-- 2026-10-26 to-review (aw set): authored review-ready from spec ecmw83 / backlog qph7c5
+Spec `ecmw83` R-08 to R-11 require a one-time proofread of every live plan in `.aw/records/plans/pending/` and `reusable/` against the writing standard, with diagrams where requirement 12 applies (`ecmw83` R-04). Approved plans keep their approval (`ecmw83` MD-4). For a plan in `reviewed`, `approved`, or `auto-approved`, the sweep must not change the inputs of `ipd_lifecycle.frozen_region_digest` (`- Scope-Paths:` and every E-item and V-item action block), because `plan_readiness.review_staleness_index` then reports `substantive-edit` (`ecmw83` R-09). Plans that a live run is executing or has queued are skipped (`ecmw83` R-10). Measured at review (2026-11-07, HEAD `417785106`, context only; E-01 re-derives the set): 23 live plans besides this one, all `reviewed` with `- Readiness: go-pending-approval`, two of them orchestrators (`8fvkmp`, `63ib9r`), about 786 KB; `reusable/` holds only its README.
 
-- 2026-10-26 draft (opencode its_direct/pt3-claude-opus-5.5-1m-us): created.
+## Scope
+
+Proofread every live plan in `pending/` and `reusable/` that is not skipped at execution time; add or correct diagrams per requirement 12; append one sweep line to the `## Workflow history` of every swept plan; write the sweep walkthrough; file one backlog carrier for any skipped plan, any defect left inside a protected region, or any `Unresolved` annotation. EXCLUDES this plan's own file; plans in terminal directories (`ecmw83` N3); any change to a plan's title line or metadata fields (every `- Key:` line before the first `## ` heading, which includes `Status`, `Readiness`, `Review-Depth`, `Approval`, `Coverage*`, `Blocks-Release`, `Id`, `From-*`, `Item-Dependencies`, and `Scope-Paths`); any change to an E/V id, a checkbox, a `Depends on`, `Execution state`, `Result`, or `Observed evidence` value, or an open-question or deferral field; for a plan in `reviewed`, `approved`, or `auto-approved`, any change to an E-item or V-item action block or any of its indented sub-fields; for an orchestrator, any change to the text its coverage fingerprint covers; and any change to a heading, a stable ID, an inline code span, a number, a non-diagram fenced block, a `## Workflow history` record, or text that another tracked file quotes.
 
 ## Goal
 

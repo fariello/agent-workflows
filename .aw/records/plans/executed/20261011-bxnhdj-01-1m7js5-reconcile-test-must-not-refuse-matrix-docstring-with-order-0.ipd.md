@@ -1,29 +1,17 @@
+---
+id: 1m7js5
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/1m7js5.jsonl; use `aw show 1m7js5`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Reconcile test_must_not_refuse_matrix docstring with Order 02 plans selector routing
 
-- Date: 2026-10-11
-- Kind: child
-- Concern: `tests/test_selector_type_containment.py::test_must_not_refuse_matrix` was authored (awrenamesel Order 01) to PIN a pre-existing refusal (`rc == 2`, `no plan has Id`) for path selectors on `aw rename plans`, and Order 02 (`87m438`) routed plans through the shared selector resolver so that refusal no longer happens. The assertions were already flipped in commit `8c460a9a1`, but the test's docstring still states the obsolete rc=2 contract, so the test documents a behavior it no longer asserts.
-- Scope: Bring the docstring of `test_must_not_refuse_matrix` into agreement with its (already correct) assertions for the plans arm, and verify by running the test that relpath, abspath and id6 selectors all reach the rename preview for plans. No production code change.
-- Scope-Paths: tests/test_selector_type_containment.py
-- Item-Dependencies: none
-- Status: executed
-- Readiness: go-pending-approval
-- Work-Kind: followup
-- Priority: medium
-- From-Backlog: bxnhdj
-- Set: bxnhdj
-- Order: 1
-- Highest E allocated: 03
-- Author: opencode
-- Id: 1m7js5
+## Concern
 
-## Workflow history
-- 2026-10-13 executed (aw agy run model=Gemini-3.8-Flash-High): aw agy run self-finalize: 1m7js5 verified (set bxnhdj, attempt 1).
-- 2026-10-12 approved (aw set): status set to approved
-- 2026-10-12 reviewed (aw set): APPROVE WITH REVISIONS APPLIED; PR-001, PR-002
+`tests/test_selector_type_containment.py::test_must_not_refuse_matrix` was authored (awrenamesel Order 01) to PIN a pre-existing refusal (`rc == 2`, `no plan has Id`) for path selectors on `aw rename plans`, and Order 02 (`87m438`) routed plans through the shared selector resolver so that refusal no longer happens. The assertions were already flipped in commit `8c460a9a1`, but the test's docstring still states the obsolete rc=2 contract, so the test documents a behavior it no longer asserts.
 
-- 2026-10-12 draft (opencode): created.
-- 2026-10-12 to-review (opencode): authored review-ready from backlog `bxnhdj`.
+## Scope
+
+Bring the docstring of `test_must_not_refuse_matrix` into agreement with its (already correct) assertions for the plans arm, and verify by running the test that relpath, abspath and id6 selectors all reach the rename preview for plans. No production code change.
 
 ## Goal
 

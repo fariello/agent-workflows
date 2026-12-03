@@ -1,29 +1,17 @@
+---
+id: ld8lb3
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/ld8lb3.jsonl; use `aw show ld8lb3`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Make the driver finalize idempotent and tell a consumed receipt from a never-issued one
 
-- Date: 2026-09-17
-- Kind: child
-- Concern: A begin receipt is a SINGLE-USE token with TWO consumers, so a completed item can be reported as unauthorized. Measured in run `run-20260917T210518Z-1714328`, IPD `63425h`: the driver ran `aw ipd begin` and it succeeded; the agent turn did its work and then finalized the plan ITSELF at 21:45:49Z (`575f0b32 lifecycle(63425h): finalize 63425h -> executed`); a successful finalize CONSUMES the receipt (`ipd_lifecycle.py:3570-3573`, "the transaction is cleanly complete"); the driver's own `driver_finalize` then ran finalize a SECOND time at 21:51:27Z, found no receipt, and refused with "no begin receipt for 63425h: run `aw ipd begin` first (fail-closed: no receipt = no execution authority)". The item was recorded `substantially-complete` and its lane PRESERVED as not-integrated while its work was complete, committed, and already in `executed/` on the lane. A human had to diagnose and merge it by hand (`2cfdb85d`).
-- Scope: TWO changes, one per defect, in the two places that own them. (1) BEHAVIOR: make the driver's finalize step idempotent, so an already-finalized item proceeds to INTEGRATION instead of being refused. (2) DIAGNOSIS: make `finalize_precheck` distinguish a CONSUMED receipt (the transition already succeeded) from a NEVER-ISSUED one (genuinely no authority), with distinct findings a caller can branch on. THIRD ITEM AMENDED AT REVIEW: the transition owner is NOT undecided (the driver owns it whenever `self_finalize` is true, enforced since `cdef9c90` by the `AW_EXECUTION_ROLE=worker` guard, and APPROVED plan `8b9ufm` already states it at turn start), so E-06 no longer "decides and documents" an owner. It instead closes the measured DELEGATION HOLE in that guard: `worker_role_active` is checked only in the CLI wrappers, so `aw set executed` reaches `finalize()` from a worker lane unguarded.
-- Scope-Paths: agent_workflows/ipd_lifecycle.py, agent_workflows/oc_runipd.py, agent_workflows/agy_runipd.py, agent_workflows/runner_shared.py, tests/test_finidem_double_finalize.py, tests/test_ipd_lifecycle_cli.py
-- Item-Dependencies: none
-- Status: executed
-- Blocks-Release: next
-- Readiness: go-pending-approval
-- From-Backlog: 02371s
-- Set: finidem
-- Order: 1
-- Highest E allocated: 07
-- Author: opencode/its_direct-pt3-claude-opus-5-1m-us
-- Id: ld8lb3
+## Concern
 
-## Workflow history
-- 2026-09-22 executed (aw oc run model=uri/its_direct/pt3-claude-opus-5-1m-us variant=high profile=opus): aw oc run self-finalize: ld8lb3 verified (set finidem, attempt 1). [Scope reconciliation - in-scope-unmodified tests/test_ipd_lifecycle_cli.py: declared-but-unmodified (auto-acknowledged by aw oc run)]
-- 2026-09-19 approved (aw set): status set to approved
-- 2026-09-18 reviewed (aw set): status set to reviewed
-- 2026-09-18 reviewed (opencode/its_direct-pt3-claude-opus-5-1m-us): APPROVE WITH REVISIONS APPLIED; PR-001..PR-009 all FIXED; OQ-01 resolved from evidence; corrected a fail-open predicate, a false finding, and an E-06 that duplicated approved plan 8b9ufm
-- 2026-09-17 to-review (aw set): Authored 2026-09-17 from run-20260917T210518Z-1714328 (IPD 63425h false refusal); graduates backlog 02371s and 894vzu; complete enough to critique
+A begin receipt is a SINGLE-USE token with TWO consumers, so a completed item can be reported as unauthorized. Measured in run `run-20260917T210518Z-1714328`, IPD `63425h`: the driver ran `aw ipd begin` and it succeeded; the agent turn did its work and then finalized the plan ITSELF at 21:45:49Z (`575f0b32 lifecycle(63425h): finalize 63425h -> executed`); a successful finalize CONSUMES the receipt (`ipd_lifecycle.py:3570-3573`, "the transaction is cleanly complete"); the driver's own `driver_finalize` then ran finalize a SECOND time at 21:51:27Z, found no receipt, and refused with "no begin receipt for 63425h: run `aw ipd begin` first (fail-closed: no receipt = no execution authority)". The item was recorded `substantially-complete` and its lane PRESERVED as not-integrated while its work was complete, committed, and already in `executed/` on the lane. A human had to diagnose and merge it by hand (`2cfdb85d`).
 
-- 2026-09-17 draft (opencode/its_direct-pt3-claude-opus-5-1m-us): created.
+## Scope
+
+TWO changes, one per defect, in the two places that own them. (1) BEHAVIOR: make the driver's finalize step idempotent, so an already-finalized item proceeds to INTEGRATION instead of being refused. (2) DIAGNOSIS: make `finalize_precheck` distinguish a CONSUMED receipt (the transition already succeeded) from a NEVER-ISSUED one (genuinely no authority), with distinct findings a caller can branch on. THIRD ITEM AMENDED AT REVIEW: the transition owner is NOT undecided (the driver owns it whenever `self_finalize` is true, enforced since `cdef9c90` by the `AW_EXECUTION_ROLE=worker` guard, and APPROVED plan `8b9ufm` already states it at turn start), so E-06 no longer "decides and documents" an owner. It instead closes the measured DELEGATION HOLE in that guard: `worker_role_active` is checked only in the CLI wrappers, so `aw set executed` reaches `finalize()` from a worker lane unguarded.
 
 ## Backlog provenance
 

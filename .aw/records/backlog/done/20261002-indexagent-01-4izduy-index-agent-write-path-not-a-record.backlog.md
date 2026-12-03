@@ -1,17 +1,8 @@
-- Id: 4izduy
-- Status: done
-- Graduated-To: indexagent
-- Blocks-Release: next
-- Set: indexagent
-- Priority: medium
-- Work-Kind: bug
-- Summary: aw index --agent emits bare human text instead of an aw.agent/v1 record on its write path, for every type
-
-## Workflow history
-- 2026-10-13 done (aw backlog): closed by aw agy run: IPD sn2svz executed (every IPD carrier is executed and this run executed .aw/records/plans/executed/20261011-indexagent-01-sn2svz-aw-index-write-path-emits-an-aw-agent-v1-record-under-agent.ipd.md); evidence .aw/records/plans/executed/20261011-indexagent-01-sn2svz-aw-index-write-path-emits-an-aw-agent-v1-record-under-agent.ipd.md
-- 2026-10-12 graduated (aw backlog): graduated by run run-20261012T005606Z-2321569: sn2svz
-- 2026-10-02 created (aw backlog): aw index --agent emits bare human text instead of an aw.agent/v1 record on its write path, for every type
-
+---
+id: 4izduy
+status: done
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/4izduy.jsonl; use `aw show 4izduy`; agents read .aw/AGENT_QUICKSTART.md -->
 MEASURED 2026-10-02 at HEAD cb61fe319 while authoring plan 2zvxhx from backlog item 4uw9gy.
 
 THE WRITE PATH OF 'aw index' IGNORES --agent AND PRINTS HUMAN TEXT. Measured per type:
@@ -33,3 +24,7 @@ NOT A --limit DEFECT, AND THIS CORRECTS THE RECORD. Backlog item 4uw9gy states -
 THE FIX NEEDS A DESIGN DECISION, which is why it is filed rather than folded into 2zvxhx. 'index' is a MUTATION verb that reports what it wrote, so the record needs a shape for that: the three observed outcomes (wrote / updated / up to date) map naturally onto CommandResult.changes plus the 'applied' flag, and the unsupported-type case should be a cannot-run record at exit 2 like _run_check's unknown-type branch already is. Deciding that shape touches plans_index.run_index, prompts_index and research_index together, since all three carry the same human-print write path. Note also that INDEX.md and INDEX.json are gitignored (.aw/.gitignore), so a test must assert on the file it writes rather than on git state.
 
 Related: 4uw9gy (the --limit item this was found under, and whose index claim this corrects), plan 2zvxhx (which proves index untouched in its V-07), n9ua3b (the executed plan that converted the --check surfaces), 9qya0k.
+
+## Summary
+
+aw index --agent emits bare human text instead of an aw.agent/v1 record on its write path, for every type

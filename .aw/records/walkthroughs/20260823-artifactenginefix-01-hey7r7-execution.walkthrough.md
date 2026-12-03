@@ -1,10 +1,16 @@
+---
+id: hey7r7
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/hey7r7.jsonl; use `aw show hey7r7`; agents read .aw/AGENT_QUICKSTART.md -->
 # Walkthrough: Execution of artifactenginefix-01 (p7dqwz)
 
-- Date: 2026-08-23
-- Author: Antigravity
-- Id: hey7r7
-- Target-Id: p7dqwz
-- Target IPD: `.aw/records/plans/executed/20260823-artifactenginefix-01-p7dqwz-corrective-parameterized-artifact-engine-stale-research-inde.ipd.md`
+## Author
+
+Antigravity
+
+## Target IPD
+
+`.aw/records/plans/executed/20260823-artifactenginefix-01-p7dqwz-corrective-parameterized-artifact-engine-stale-research-inde.ipd.md`
 
 ## Summary
 

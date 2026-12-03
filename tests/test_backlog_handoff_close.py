@@ -23,10 +23,11 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 from typing import Optional
 
+from agent_workflows import artifact_meta
 from agent_workflows import check_engine
 from agent_workflows import cli
 from agent_workflows import runner_shared
-from tests.record_builder import RecordBuilder
+from tests.record_builder import RecordBuilder, assert_field, assert_no_field
 
 
 def _make_scratch_repo(root: Path) -> Path:
@@ -54,22 +55,15 @@ def _make_scratch_repo(root: Path) -> Path:
         p.mkdir(parents=True, exist_ok=True)
         (p / ".gitkeep").touch()
 
-    rel_file = (
-        repo
-        / ".aw"
-        / "records"
-        / "releases"
-        / "20260901-rel001-01-rel001-v1.release.md"
-    )
-    rel_file.write_text(
-        RecordBuilder().release(
-            version="1.0.0",
-            id6="rel001",
-            status="planned",
-            summary="Test release",
-            text_only=True,
-        ),
-        encoding="utf-8",
+    RecordBuilder(repo).release(
+        version="1.0.0",
+        id6="rel001",
+        status="planned",
+        summary="Test release",
+        when="2026-09-01",
+        set="rel001",
+        order=1,
+        slug="v1",
     )
     subprocess.run(["git", "add", "."], cwd=repo, check=True)
     subprocess.run(["git", "commit", "-m", "init", "-q"], cwd=repo, check=True)
@@ -85,30 +79,22 @@ def _write_backlog_item(
     extra: dict[str, str] = {}
     if blocks_release:
         extra["blocks_release"] = blocks_release
-    item_path = (
-        repo
-        / ".aw"
-        / "records"
-        / "backlog"
-        / status
-        / f"20260920-{item_id}-01-{item_id}-test-item.backlog.md"
+    item_path = RecordBuilder(repo).backlog(
+        id6=item_id,
+        status=status,
+        disposition=status,
+        set="testset",
+        order=1,
+        priority="high",
+        work_kind="bug",
+        summary=f"Test item {item_id}",
+        when="2026-09-20",
+        slug="test-item",
+        body="## Summary\nTest item.",
+        **extra,
     )
-    item_path.write_text(
-        RecordBuilder().backlog(
-            id6=item_id,
-            status=status,
-            set="testset",
-            priority="high",
-            work_kind="bug",
-            summary=f"Test item {item_id}",
-            when="2026-09-20",
-            body="## Summary\nTest item.",
-            text_only=True,
-            **extra,
-        ),
-        encoding="utf-8",
-    )
-    subprocess.run(["git", "add", str(item_path)], cwd=repo, check=True)
+    meta_path = repo / ".aw" / "records" / "meta" / f"{item_id}.jsonl"
+    subprocess.run(["git", "add", str(item_path), str(meta_path)], cwd=repo, check=True)
     subprocess.run(
         ["git", "commit", "-m", f"add backlog {item_id}", "-q"],
         cwd=repo,
@@ -134,15 +120,6 @@ def _write_plan(
         extra["from_backlog"] = from_backlog
     if blocks_release:
         extra["blocks_release"] = blocks_release
-    plan_path = (
-        repo
-        / ".aw"
-        / "records"
-        / "plans"
-        / bucket
-        / f"20260926-testset-01-{plan_id}-test-plan.ipd.md"
-    )
-    plan_path.parent.mkdir(parents=True, exist_ok=True)
     plan_body = (
         "## Goal\nTest\n\n"
         "## Detailed Implementation Checklist (TODO)\n"
@@ -176,34 +153,33 @@ def _write_plan(
         "- Size assessment: standard\n"
         "- Cohesion rationale: not required\n"
     )
-    plan_path.write_text(
-        RecordBuilder().plan(
-            id6=plan_id,
-            title=f"Test plan {plan_id}",
-            when="2026-09-26",
-            status=status,
-            approval="test" if status == "approved" else None,
-            readiness="go-pending-approval" if gated else None,
-            work_kind="chore",
-            priority="medium",
-            set="testset",
-            order=1,
-            scope_paths="foo.py",
-            highest_e_allocated="01",
-            author="test",
-            item_dependencies="none",
-            history=history,
-            body=plan_body,
-            raw_fields={
-                "Concern": "Test concern.",
-                "Scope": "Test",
-            },
-            text_only=True,
-            **extra,
-        ),
-        encoding="utf-8",
+    plan_path = RecordBuilder(repo).plan(
+        id6=plan_id,
+        title=f"Test plan {plan_id}",
+        when="2026-09-26",
+        status=status,
+        disposition=bucket,
+        approval="test" if status == "approved" else None,
+        readiness="go-pending-approval" if gated else None,
+        work_kind="chore",
+        priority="medium",
+        set="testset",
+        order=1,
+        slug="test-plan",
+        scope_paths="foo.py",
+        highest_e_allocated="01",
+        author="test",
+        item_dependencies="none",
+        history=history,
+        body=plan_body,
+        raw_fields={
+            "Concern": "Test concern.",
+            "Scope": "Test",
+        },
+        **extra,
     )
-    subprocess.run(["git", "add", str(plan_path)], cwd=repo, check=True)
+    meta_path = repo / ".aw" / "records" / "meta" / f"{plan_id}.jsonl"
+    subprocess.run(["git", "add", str(plan_path), str(meta_path)], cwd=repo, check=True)
     subprocess.run(
         ["git", "commit", "-m", f"add plan {plan_id}", "-q"],
         cwd=repo,
@@ -225,27 +201,20 @@ def _write_spec(
         extra["from_backlog"] = from_backlog
     if blocks_release:
         extra["blocks_release"] = blocks_release
-    spec_path = (
-        repo
-        / ".aw"
-        / "records"
-        / "specs"
-        / subdir
-        / f"20260926-{spec_id}-01-{spec_id}-test-spec.spec.md"
+    spec_path = RecordBuilder(repo).spec(
+        id6=spec_id,
+        title=f"Test spec {spec_id}",
+        status=status,
+        disposition=subdir,
+        when="2026-09-26",
+        set=spec_id,
+        order=1,
+        slug="test-spec",
+        body="## Goal\nTest",
+        **extra,
     )
-    spec_path.write_text(
-        RecordBuilder().spec(
-            id6=spec_id,
-            title=f"Test spec {spec_id}",
-            status=status,
-            when="2026-09-26",
-            body="## Goal\nTest",
-            text_only=True,
-            **extra,
-        ),
-        encoding="utf-8",
-    )
-    subprocess.run(["git", "add", str(spec_path)], cwd=repo, check=True)
+    meta_path = repo / ".aw" / "records" / "meta" / f"{spec_id}.jsonl"
+    subprocess.run(["git", "add", str(spec_path), str(meta_path)], cwd=repo, check=True)
     subprocess.run(
         ["git", "commit", "-m", f"add spec {spec_id}", "-q"],
         cwd=repo,
@@ -688,20 +657,28 @@ class BacklogHandoffCloseBehaviorTests(unittest.TestCase):
         # Part 2: update spec to implemented -> allowed
         imp_dir = self.repo / ".aw" / "records" / "specs" / "implemented"
         new_spec_path = imp_dir / spec_path.name
-        spec_content = RecordBuilder().spec(
+        spec_meta = self.repo / ".aw" / "records" / "meta" / "spec01.jsonl"
+        spec_path.unlink()
+        spec_meta.unlink()
+        new_spec_path = RecordBuilder(self.repo).spec(
             id6="spec01",
             title="Test spec spec01",
             status="implemented",
+            disposition="implemented",
             when="2026-09-26",
+            set="spec01",
+            order=1,
+            slug="test-spec",
             from_backlog="item01",
             blocks_release="next",
             body="## Goal\nTest",
-            text_only=True,
         )
-        spec_path.unlink()
-        new_spec_path.write_text(spec_content, encoding="utf-8")
         subprocess.run(["git", "rm", str(spec_path)], cwd=self.repo, check=True)
-        subprocess.run(["git", "add", str(new_spec_path)], cwd=self.repo, check=True)
+        subprocess.run(
+            ["git", "add", str(new_spec_path), str(spec_meta)],
+            cwd=self.repo,
+            check=True,
+        )
         subprocess.run(
             ["git", "commit", "-m", "implement spec01", "-q"],
             cwd=self.repo,
@@ -885,14 +862,13 @@ class BacklogHandoffCloseBehaviorTests(unittest.TestCase):
         done_path = self.repo / ".aw" / "records" / "backlog" / "done" / item_path.name
         self.assertTrue(done_path.exists())
 
-        # Remove the - Close-Evidence: bullet if present, or ensure it is absent
-        content = done_path.read_text(encoding="utf-8")
-        lines = [
-            line
-            for line in content.splitlines(keepends=True)
-            if not line.startswith("- Close-Evidence:")
-        ]
-        done_path.write_text("".join(lines), encoding="utf-8")
+        # Unset close_evidence in the metadata log
+        artifact_meta.append(
+            "item01",
+            [{"op": "unset", "fields": ["close_evidence"]}],
+            actor={"tool": "test"},
+            project_context=artifact_meta.legacy_context(self.repo),
+        )
 
         verdict = check_engine.evaluate_blocking_close(self.repo, done_path, "done")
         self.assertFalse(verdict.legitimate)
@@ -911,28 +887,30 @@ class BacklogHandoffCloseBehaviorTests(unittest.TestCase):
             from_backlog="item01",
             blocks_release="next",
         )
-        done_path = self.repo / ".aw" / "records" / "backlog" / "done" / item_path.name
-        content = RecordBuilder().backlog(
+        item_path.unlink()
+        (self.repo / ".aw" / "records" / "meta" / "item01.jsonl").unlink()
+        done_path = RecordBuilder(self.repo).backlog(
             id6="item01",
             status="done",
+            disposition="done",
             blocks_release="next",
             close_evidence=".aw/records/plans/nonexistent.ipd.md",
             set="testset",
+            order=1,
             priority="high",
             work_kind="bug",
             summary="Test item item01",
+            when="2026-09-20",
+            slug="test-item",
             body="## Summary\nTest item.",
-            text_only=True,
         )
-        done_path.write_text(content, encoding="utf-8")
-        item_path.unlink()
 
         verdict = check_engine.evaluate_blocking_close(self.repo, done_path, "done")
         self.assertFalse(verdict.legitimate)
         self.assertEqual(verdict.severity, "error")
 
     def test_case_6d_handoff_and_degated_closes_leave_no_close_evidence(self) -> None:
-        """(6d) HANDOFF close (even if --evidence passed) and DE-GATED close leave NO Close-Evidence bullet."""
+        """(6d) HANDOFF close (even if --evidence passed) and DE-GATED close leave NO Close-Evidence field."""
         # 1. HANDOFF close with executed plan and --evidence passed
         item_path = _write_backlog_item(
             self.repo, "item01", status="graduated", blocks_release="next"
@@ -977,7 +955,7 @@ class BacklogHandoffCloseBehaviorTests(unittest.TestCase):
         self.assertEqual(rc, 0)
         done_path = self.repo / ".aw" / "records" / "backlog" / "done" / item_path.name
         self.assertTrue(done_path.exists())
-        self.assertNotIn("- Close-Evidence:", done_path.read_text(encoding="utf-8"))
+        assert_no_field(done_path, "close_evidence")
 
         # 2. DE-GATED close with --blocks-release -
         item_path2 = _write_backlog_item(
@@ -1015,7 +993,7 @@ class BacklogHandoffCloseBehaviorTests(unittest.TestCase):
             self.repo / ".aw" / "records" / "backlog" / "done" / item_path2.name
         )
         self.assertTrue(done_path2.exists())
-        self.assertNotIn("- Close-Evidence:", done_path2.read_text(encoding="utf-8"))
+        assert_no_field(done_path2, "close_evidence")
 
     def test_case_6e_satisfied_evidence_absolute_citation_stored_relative_and_relocation_safe(
         self,
@@ -1066,10 +1044,12 @@ class BacklogHandoffCloseBehaviorTests(unittest.TestCase):
         self.assertEqual(rc, 0)
         done_path = self.repo / ".aw" / "records" / "backlog" / "done" / item_path.name
         self.assertTrue(done_path.exists())
-        content = done_path.read_text(encoding="utf-8")
         # Stored value must be repo-relative POSIX path, not the absolute path passed
-        self.assertIn(f"- Close-Evidence: {rel_ev}", content)
-        self.assertNotIn(f"- Close-Evidence: {str(ev_file)}", content)
+        assert_field(done_path, "close_evidence", rel_ev)
+        st = artifact_meta.read(
+            "item01", project_context=artifact_meta.legacy_context(self.repo)
+        )
+        self.assertNotEqual(st.fields.get("close_evidence"), str(ev_file))
 
         # In-place evaluation succeeds
         verdict_inplace = check_engine.evaluate_blocking_close(
@@ -1095,7 +1075,7 @@ class BacklogHandoffCloseBehaviorTests(unittest.TestCase):
         """(6f) An absolute citation under a home-shaped root is never stored: the artifact_meta
         write refuses the raw home path, and the repo-relative form it is normalized to is stored
         with zero leak scanner findings."""
-        from agent_workflows import artifact_meta, leak_sanitizer
+        from agent_workflows import leak_sanitizer
 
         # Construct path from runtime fragments to avoid tripping local-leaks scan on this file
         fake_home = "/home/" + "fixtureuser"
@@ -1104,9 +1084,10 @@ class BacklogHandoffCloseBehaviorTests(unittest.TestCase):
             fake_root / ".aw" / "records" / "reviews" / "20260901-test.review.md"
         )
 
-        item_text = RecordBuilder().backlog(
+        item_path = RecordBuilder(self.repo).backlog(
             id6="item01",
             status="done",
+            disposition="done",
             blocks_release="next",
             set="testset",
             priority="high",
@@ -1114,37 +1095,35 @@ class BacklogHandoffCloseBehaviorTests(unittest.TestCase):
             summary="Test item",
             when="2026-10-02",
             history=["- 2026-10-02 done (tester): closed"],
-            text_only=True,
         )
-        render = artifact_meta.LegacyRender(
-            "same-status", "2026-10-02", "aw backlog", history=False
-        )
+        ctx = artifact_meta.legacy_context(self.repo)
 
-        def _write(value: str) -> str:
-            return artifact_meta.render_legacy_text(
-                item_text,
+        def _write(value: str) -> None:
+            artifact_meta.append(
+                "item01",
                 [{"op": "set", "fields": {"close_evidence": value}}],
-                record_type="backlog",
-                render=render,
-                repo_root=fake_root,
+                actor={"tool": "aw backlog"},
+                project_context=ctx,
             )
 
-        # The raw absolute home-shaped citation is refused before anything is rendered.
+        # The raw absolute home-shaped citation is refused before anything is written.
         with self.assertRaises(ValueError) as refused:
             _write(fake_abs_ev.as_posix())
         self.assertIn("home-path", str(refused.exception))
 
         # The repo-relative form (what the backlog setter normalizes an absolute citation to
         # before it writes) is the value stored.
-        stored_text = _write(fake_abs_ev.relative_to(fake_root).as_posix())
-        self.assertIn(
-            "- Close-Evidence: .aw/records/reviews/20260901-test.review.md", stored_text
+        rel_val = fake_abs_ev.relative_to(fake_root).as_posix()
+        _write(rel_val)
+        assert_field(item_path, "close_evidence", rel_val)
+        log_text = (self.repo / ".aw" / "records" / "meta" / "item01.jsonl").read_text(
+            encoding="utf-8"
         )
-        self.assertNotIn(fake_home, stored_text)
+        self.assertNotIn(fake_home, log_text)
 
         ruleset = leak_sanitizer.build_ruleset(self.repo)
         findings = leak_sanitizer.scan_text(
-            stored_text, ".aw/records/backlog/done/item01.md", ruleset
+            log_text, ".aw/records/meta/item01.jsonl", ruleset
         )
         self.assertEqual(findings, [])
 
@@ -1166,7 +1145,11 @@ class BacklogHandoffCloseBehaviorTests(unittest.TestCase):
         ev_dir = self.repo / ".aw" / "records" / "reviews"
         ev_dir.mkdir(parents=True, exist_ok=True)
         ev_file = ev_dir / "a b.review.md"
-        ev_file.write_text("# Review with space in name\n", encoding="utf-8")
+        ev_file.write_text(
+            artifact_meta.render_review_mirror("plan01", "ipd")
+            + "\n# Review with space in name\n",
+            encoding="utf-8",
+        )
         rel_ev = ev_file.relative_to(self.repo).as_posix()
 
         stderr_buf = io.StringIO()
@@ -1192,15 +1175,14 @@ class BacklogHandoffCloseBehaviorTests(unittest.TestCase):
         self.assertEqual(rc, 0)
         done_path = self.repo / ".aw" / "records" / "backlog" / "done" / item_path.name
         self.assertTrue(done_path.exists())
-        content = done_path.read_text(encoding="utf-8")
-        self.assertIn(f"- Close-Evidence: {rel_ev}", content)
+        assert_field(done_path, "close_evidence", rel_ev)
 
         verdict = check_engine.evaluate_blocking_close(self.repo, done_path, "done")
         self.assertTrue(verdict.legitimate)
         self.assertEqual(verdict.path, "SATISFIED")
 
     def test_case_6h_close_evidence_bounded_to_metadata_region(self) -> None:
-        """(6h) Body-quoted - Close-Evidence: does not legitimize close, but front matter does."""
+        """(6h) Body-quoted - Close-Evidence: does not legitimize close, but log metadata does."""
         ev_file = (
             self.repo
             / ".aw"
@@ -1211,53 +1193,39 @@ class BacklogHandoffCloseBehaviorTests(unittest.TestCase):
         rel_ev = ev_file.relative_to(self.repo).as_posix()
 
         # 1. Item with body-quoted bullet only
-        body_quoted_text = RecordBuilder().backlog(
+        p1 = RecordBuilder(self.repo).backlog(
             id6="item01",
             status="done",
+            disposition="done",
             blocks_release="next",
             set="testset",
             priority="high",
             work_kind="bug",
             summary="Test item item01",
+            when="2026-10-02",
+            slug="test",
             body=f"## Summary\nQuoting an example bullet:\n- Close-Evidence: {rel_ev}",
-            text_only=True,
         )
-        p1 = (
-            self.repo
-            / ".aw"
-            / "records"
-            / "backlog"
-            / "done"
-            / "20261002-testset-01-item01-test.backlog.md"
-        )
-        p1.write_text(body_quoted_text, encoding="utf-8")
 
         verdict_body = check_engine.evaluate_blocking_close(self.repo, p1, "done")
         self.assertFalse(verdict_body.legitimate)
         self.assertEqual(verdict_body.severity, "error")
 
-        # 2. Item with front-matter bullet
-        fm_text = RecordBuilder().backlog(
+        # 2. Item with real metadata close_evidence
+        p2 = RecordBuilder(self.repo).backlog(
             id6="item02",
             status="done",
+            disposition="done",
             blocks_release="next",
             close_evidence=rel_ev,
             set="testset",
             priority="high",
             work_kind="bug",
             summary="Test item item02",
+            when="2026-10-02",
+            slug="test",
             body="## Summary\nClean item.",
-            text_only=True,
         )
-        p2 = (
-            self.repo
-            / ".aw"
-            / "records"
-            / "backlog"
-            / "done"
-            / "20261002-testset-01-item02-test.backlog.md"
-        )
-        p2.write_text(fm_text, encoding="utf-8")
 
         verdict_fm = check_engine.evaluate_blocking_close(self.repo, p2, "done")
         self.assertTrue(verdict_fm.legitimate)
@@ -2040,63 +2008,61 @@ class BacklogGateDirSplitTests(unittest.TestCase):
             from_backlog="item01",
             blocks_release="next",
         )
-        gate_doc = (
-            self.main_repo
-            / ".aw"
-            / "records"
-            / "plans"
-            / "executed"
-            / "20260901-testset-01-ext001-gate-doc.ipd.md"
+        gate_doc = RecordBuilder(self.main_repo).plan(
+            title="Gate doc",
+            id6="ext001",
+            status="executed",
+            disposition="executed",
+            when="2026-09-01",
+            set="testset",
+            order=1,
+            slug="gate-doc",
+            scope_paths="x",
         )
-        gate_doc.write_text(
-            RecordBuilder().plan(
-                title="Gate doc",
-                id6="ext001",
-                status="executed",
-                set="testset",
-                scope_paths="x",
-                text_only=True,
-            ),
-            encoding="utf-8",
+        subprocess.run(
+            [
+                "git",
+                "add",
+                str(gate_doc),
+                str(self.main_repo / ".aw" / "records" / "meta" / "ext001.jsonl"),
+            ],
+            cwd=self.main_repo,
+            check=True,
         )
-        subprocess.run(["git", "add", str(gate_doc)], cwd=self.main_repo, check=True)
         subprocess.run(
             ["git", "commit", "-m", "add gate doc", "-q"],
             cwd=self.main_repo,
             check=True,
         )
-        rel_gate_doc = (
-            ".aw/records/plans/executed/20260901-testset-01-ext001-gate-doc.ipd.md"
-        )
+        rel_gate_doc = gate_doc.relative_to(self.main_repo).as_posix()
 
-        lane_doc = (
-            self.lane_repo
-            / ".aw"
-            / "records"
-            / "plans"
-            / "executed"
-            / "20260901-testset-01-ext002-lane-doc.ipd.md"
+        lane_doc = RecordBuilder(self.lane_repo).plan(
+            title="Lane doc",
+            id6="ext002",
+            status="executed",
+            disposition="executed",
+            when="2026-09-01",
+            set="testset",
+            order=1,
+            slug="lane-doc",
+            scope_paths="x",
         )
-        lane_doc.write_text(
-            RecordBuilder().plan(
-                title="Lane doc",
-                id6="ext002",
-                status="executed",
-                set="testset",
-                scope_paths="x",
-                text_only=True,
-            ),
-            encoding="utf-8",
+        subprocess.run(
+            [
+                "git",
+                "add",
+                str(lane_doc),
+                str(self.lane_repo / ".aw" / "records" / "meta" / "ext002.jsonl"),
+            ],
+            cwd=self.lane_repo,
+            check=True,
         )
-        subprocess.run(["git", "add", str(lane_doc)], cwd=self.lane_repo, check=True)
         subprocess.run(
             ["git", "commit", "-m", "add lane doc", "-q"],
             cwd=self.lane_repo,
             check=True,
         )
-        rel_lane_doc = (
-            ".aw/records/plans/executed/20260901-testset-01-ext002-lane-doc.ipd.md"
-        )
+        rel_lane_doc = lane_doc.relative_to(self.lane_repo).as_posix()
 
         # (4a) Citing evidence that exists ONLY in gate tree succeeds
         rc_a, stdout_text_a, stderr_text_a = self._run_cli(
@@ -2218,29 +2184,30 @@ class BacklogGateDirSplitTests(unittest.TestCase):
             from_backlog="item01",
             blocks_release="next",
         )
-        plan_exec = (
-            self.lane_repo
-            / ".aw"
-            / "records"
-            / "plans"
-            / "executed"
-            / "20260926-testset-01-plan01-test-plan.ipd.md"
+        plan_exec = RecordBuilder(self.lane_repo).plan(
+            title="Test plan plan01",
+            id6="plan01",
+            status="executed",
+            disposition="executed",
+            when="2026-09-26",
+            from_backlog="item01",
+            blocks_release="next",
+            set="testset",
+            order=1,
+            slug="test-plan",
+            scope_paths="x",
+            body="## Goal\nTest",
         )
-        plan_exec.write_text(
-            RecordBuilder().plan(
-                title="Test plan plan01",
-                id6="plan01",
-                status="executed",
-                from_backlog="item01",
-                blocks_release="next",
-                set="testset",
-                scope_paths="x",
-                body="## Goal\nTest",
-                text_only=True,
-            ),
-            encoding="utf-8",
+        subprocess.run(
+            [
+                "git",
+                "add",
+                str(plan_exec),
+                str(self.lane_repo / ".aw" / "records" / "meta" / "plan01.jsonl"),
+            ],
+            cwd=self.lane_repo,
+            check=True,
         )
-        subprocess.run(["git", "add", str(plan_exec)], cwd=self.lane_repo, check=True)
         subprocess.run(
             ["git", "commit", "-m", "execute plan01 in lane", "-q"],
             cwd=self.lane_repo,
@@ -2288,29 +2255,30 @@ class BacklogGateDirSplitTests(unittest.TestCase):
             from_backlog="item01",
             blocks_release="next",
         )
-        plan_exec = (
-            self.lane_repo
-            / ".aw"
-            / "records"
-            / "plans"
-            / "executed"
-            / "20260926-testset-01-plan01-test-plan.ipd.md"
+        plan_exec = RecordBuilder(self.lane_repo).plan(
+            title="Test plan plan01",
+            id6="plan01",
+            status="executed",
+            disposition="executed",
+            when="2026-09-26",
+            from_backlog="item01",
+            blocks_release="next",
+            set="testset",
+            order=1,
+            slug="test-plan",
+            scope_paths="x",
+            body="## Goal\nTest",
         )
-        plan_exec.write_text(
-            RecordBuilder().plan(
-                title="Test plan plan01",
-                id6="plan01",
-                status="executed",
-                from_backlog="item01",
-                blocks_release="next",
-                set="testset",
-                scope_paths="x",
-                body="## Goal\nTest",
-                text_only=True,
-            ),
-            encoding="utf-8",
+        subprocess.run(
+            [
+                "git",
+                "add",
+                str(plan_exec),
+                str(self.lane_repo / ".aw" / "records" / "meta" / "plan01.jsonl"),
+            ],
+            cwd=self.lane_repo,
+            check=True,
         )
-        subprocess.run(["git", "add", str(plan_exec)], cwd=self.lane_repo, check=True)
         subprocess.run(
             ["git", "commit", "-m", "execute plan01 in lane", "-q"],
             cwd=self.lane_repo,
@@ -2361,29 +2329,30 @@ class BacklogGateDirSplitTests(unittest.TestCase):
             from_backlog="item01",
             blocks_release="next",
         )
-        plan_exec = (
-            self.lane_repo
-            / ".aw"
-            / "records"
-            / "plans"
-            / "executed"
-            / "20260926-testset-01-plan01-test-plan.ipd.md"
+        plan_exec = RecordBuilder(self.lane_repo).plan(
+            title="Test plan plan01",
+            id6="plan01",
+            status="executed",
+            disposition="executed",
+            when="2026-09-26",
+            from_backlog="item01",
+            blocks_release="next",
+            set="testset",
+            order=1,
+            slug="test-plan",
+            scope_paths="x",
+            body="## Goal\nTest",
         )
-        plan_exec.write_text(
-            RecordBuilder().plan(
-                title="Test plan plan01",
-                id6="plan01",
-                status="executed",
-                from_backlog="item01",
-                blocks_release="next",
-                set="testset",
-                scope_paths="x",
-                body="## Goal\nTest",
-                text_only=True,
-            ),
-            encoding="utf-8",
+        subprocess.run(
+            [
+                "git",
+                "add",
+                str(plan_exec),
+                str(self.lane_repo / ".aw" / "records" / "meta" / "plan01.jsonl"),
+            ],
+            cwd=self.lane_repo,
+            check=True,
         )
-        subprocess.run(["git", "add", str(plan_exec)], cwd=self.lane_repo, check=True)
         subprocess.run(
             ["git", "commit", "-m", "execute plan01 in lane", "-q"],
             cwd=self.lane_repo,
@@ -2430,29 +2399,30 @@ class BacklogGateDirSplitTests(unittest.TestCase):
             from_backlog="item01",
             blocks_release="next",
         )
-        plan_exec = (
-            self.lane_repo
-            / ".aw"
-            / "records"
-            / "plans"
-            / "executed"
-            / "20260926-testset-01-plan01-test-plan.ipd.md"
+        plan_exec = RecordBuilder(self.lane_repo).plan(
+            title="Test plan plan01",
+            id6="plan01",
+            status="executed",
+            disposition="executed",
+            when="2026-09-26",
+            from_backlog="item01",
+            blocks_release="next",
+            set="testset",
+            order=1,
+            slug="test-plan",
+            scope_paths="x",
+            body="## Goal\nTest",
         )
-        plan_exec.write_text(
-            RecordBuilder().plan(
-                title="Test plan plan01",
-                id6="plan01",
-                status="executed",
-                from_backlog="item01",
-                blocks_release="next",
-                set="testset",
-                scope_paths="x",
-                body="## Goal\nTest",
-                text_only=True,
-            ),
-            encoding="utf-8",
+        subprocess.run(
+            [
+                "git",
+                "add",
+                str(plan_exec),
+                str(self.lane_repo / ".aw" / "records" / "meta" / "plan01.jsonl"),
+            ],
+            cwd=self.lane_repo,
+            check=True,
         )
-        subprocess.run(["git", "add", str(plan_exec)], cwd=self.lane_repo, check=True)
         subprocess.run(
             ["git", "commit", "-m", "execute plan01 in lane", "-q"],
             cwd=self.lane_repo,

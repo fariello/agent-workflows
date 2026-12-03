@@ -1,11 +1,9 @@
+---
+subject: 62pkkg
+subject_type: ipd
+---
+<!-- aw-managed: review metadata lives in .aw/records/meta/62pkkg.jsonl; use aw show 62pkkg; agents read .aw/AGENT_QUICKSTART.md -->
 # Review findings: plan 62pkkg
-
-- Subject-Id: 62pkkg
-- Subject-Type: ipd
-- Reviewed-At: 2026-10-07
-- Reviewer: opencode/its_direct/pt3-claude-opus-5.5-1m-us
-- Verdict: REVIEWED - OPEN QUESTIONS
-- Findings: PR-001 (HIGH, open), PR-002 (MEDIUM, fixed), PR-003 (LOW, fixed), PR-004 (LOW, fixed), PR-005 (MEDIUM, fixed), PR-006 (LOW, fixed), PR-007 (MEDIUM, open)
 
 ## Round 1
 

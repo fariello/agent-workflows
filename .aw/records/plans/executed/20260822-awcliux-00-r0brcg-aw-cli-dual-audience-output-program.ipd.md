@@ -1,22 +1,17 @@
+---
+id: r0brcg
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/r0brcg.jsonl; use `aw show r0brcg`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: AW CLI Dual-Audience Output Program
 
-- Date: 2026-08-22
-- Kind: orchestrator
-- Concern: Make every `aw` command communicate optimally to humans and coding agents.
-- Scope: Output contract, two renderers, command migration, conformance tests, and documentation; no domain redesign.
-- Status: executed
-- Set: awcliux
-- Order: 0
-- Highest E allocated: 03
-- Author: OpenAI
-- Id: r0brcg
+## Concern
 
-## Workflow history
-- 2026-08-23 approved (aw set): status set to approved
+Make every `aw` command communicate optimally to humans and coding agents.
 
-- 2026-08-22 draft (OpenAI): created from origin/main `546373c40c84c7fb7576ad381f1b260bdf46cb99`.
-- 2026-08-22 /plan-review (opencode its_direct/pt3-claude-opus-4.8-1m-us): APPROVE WITH REVISIONS APPLIED; PR-001 (Drift/spec-1525-01 reconciliation), PR-002 (execution contract), PR-003 (V-item evidence), PR-004 (blocking OQ-01 resolved: hard cutover), PR-005 (Status draft->reviewed).
-- 2026-08-23 executed (opencode (its_direct/pt3-claude-opus-4.8-1m-us)): awcliux Set complete. All 5 children (Orders 01-05) executed + independently verified; Orders 01/02/03/04 via agy/Gemini (code + code/self-docs; 01/03 also authored the shared docs/cli-output-contract.md), Order 05 (conformance harness + docs + rollout) direct. E-01 (contract frozen in Order 01), E-02 (01-05 executed), E-03 (conformance report + migration guide delivered) performed. Residual audit: full suite 2016 passed 1 skipped (pytest rc=0), aw sanitize --agent exit 0, git tags unchanged, branch NOT pushed. V-01..V-03 filled. NO tag/publish/push. Terminal transition to executed/ - final artifact of awcliux.
+## Scope
+
+Output contract, two renderers, command migration, conformance tests, and documentation; no domain redesign.
 
 ## Goal
 
@@ -74,10 +69,10 @@ Add further leaves as `- [ ] E-NEW <action>` and run `aw ipd sync` to assign ids
 
 ## Relationship to the implemented command-surface spec (mandatory reconciliation)
 
-Spec `20260818-1525-01-command-surface-redesign.spec.md` (Status: implemented, a release blocker) G6 requires that every cross-cutting verb's machine mode REUSE the existing `Drift`/`drift_exit_code` convention (`agent_workflows/artifact_core.py:247-266`) with exit codes `0` ok / `1` findings / `2` cannot-run. This program's new `aw.agent/v1` JSONL schema (Order 03) and typed result types (Order 01) SUPERSEDE that `Drift`-based machine convention. That is a deliberate contract change, not an accident, and it MUST be reconciled explicitly:
+Spec `20260818-syhlhc-01-syhlhc-command-surface-redesign.spec.md` (Status: implemented, a release blocker) G6 requires that every cross-cutting verb's machine mode REUSE the existing `Drift`/`drift_exit_code` convention (`agent_workflows/artifact_core.py:247-266`) with exit codes `0` ok / `1` findings / `2` cannot-run. This program's new `aw.agent/v1` JSONL schema (Order 03) and typed result types (Order 01) SUPERSEDE that `Drift`-based machine convention. That is a deliberate contract change, not an accident, and it MUST be reconciled explicitly:
 
 - Order 01 MUST decide and record whether `aw.agent/v1` subsumes, wraps, or replaces `Drift`/`render_agent_drift`, and whether the `0/1/2` exit semantics carry over unchanged (they are stated to in Order 01's proposed exits).
-- Order 05 MUST update or supersede spec `20260818-1525-01` G6 (via `aw specs`) so the repository's implemented spec set no longer mandates a convention the release replaces. Shipping a new machine convention while an implemented release-blocker spec still mandates the old one is a spec-drift release blocker.
+- Order 05 MUST update or supersede spec `20260818-syhlhc-01` G6 (via `aw specs`) so the repository's implemented spec set no longer mandates a convention the release replaces. Shipping a new machine convention while an implemented release-blocker spec still mandates the old one is a spec-drift release blocker.
 - Preserve `artifact_core.py`'s exit-code helper behavior (or migrate every caller in lockstep); do not leave two live machine conventions.
 
 ## Deferred / out of scope (with reason)
@@ -101,7 +96,7 @@ Run unit, PTY golden, pipe, schema, alias, stream, compatibility, and full-suite
 - Blocking: yes
 - Status: resolved
 - Owner: maintainer
-- Resolution or deferral rationale: HARD CUTOVER now (maintainer decision, 2026-08-22 via /plan-review). Piped/non-TTY output becomes `aw.agent/v1` immediately with no compatibility window, consistent with the pre-release hard cutover already accepted for the command surface in spec `20260818-1525-01`. No deprecation window and no major-version gate. Consequence Order 01 MUST record and Order 05 MUST discharge: any script parsing the current piped bytes (`status` JSON, `render_agent_drift` TSV, `find`/`search` path lines) breaks at the release, so Order 05 MUST document the change loudly in the release notes and migration guide, and Order 01's `Drift` reconciliation (see "Relationship to the implemented command-surface spec") applies. This resolves the duplicate blocking OQ-01 in Order 01 (hd3kln) and Order 05 (e8hu4s) identically; those children must copy this resolution before they execute.
+- Resolution or deferral rationale: HARD CUTOVER now (maintainer decision, 2026-08-22 via /plan-review). Piped/non-TTY output becomes `aw.agent/v1` immediately with no compatibility window, consistent with the pre-release hard cutover already accepted for the command surface in spec `20260818-syhlhc-01`. No deprecation window and no major-version gate. Consequence Order 01 MUST record and Order 05 MUST discharge: any script parsing the current piped bytes (`status` JSON, `render_agent_drift` TSV, `find`/`search` path lines) breaks at the release, so Order 05 MUST document the change loudly in the release notes and migration guide, and Order 01's `Drift` reconciliation (see "Relationship to the implemented command-surface spec") applies. This resolves the duplicate blocking OQ-01 in Order 01 (hd3kln) and Order 05 (e8hu4s) identically; those children must copy this resolution before they execute.
 
 ## Validation and cross-check (verify before reporting the Set complete)
 

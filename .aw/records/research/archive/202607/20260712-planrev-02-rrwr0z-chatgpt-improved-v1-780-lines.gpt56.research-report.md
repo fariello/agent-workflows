@@ -1,16 +1,8 @@
 ---
 id: rrwr0z
-created: 20260712
-set: planrev
-order: 02
-topic: []
-model: gpt56
-kind: research-report
 status: archive
-outcome: rejected
-summary: Migrated from 20260712-planrev-02-rrwr0z-chatgpt-improved-v1-780-lines.gpt56.research-report.md.
-consumed-by: []
 ---
+<!-- aw-managed: metadata lives in .aw/records/meta/rrwr0z.jsonl; use `aw show rrwr0z`; agents read .aw/AGENT_QUICKSTART.md -->
 # Plan Review (pre-execution plan / IPD reviewer)
 
 Treat this file as the controlling instruction for reviewing a proposed plan
@@ -40,6 +32,10 @@ If either sibling file is absent, apply the same rules from memory:
 - Review from multiple technical, user, and stakeholder perspectives.
 
 ---
+
+## Summary
+
+Migrated from 20260712-planrev-02-rrwr0z-chatgpt-improved-v1-780-lines.gpt56.research-report.md.
 
 ## What this command does NOT do
 

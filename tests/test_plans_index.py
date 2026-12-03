@@ -15,6 +15,7 @@ from pathlib import Path
 
 from agent_workflows import artifact_core as _core
 from agent_workflows import plans_index as I
+from agent_workflows.migrations import chain
 from tests.record_builder import RecordBuilder
 
 import pytest
@@ -33,38 +34,41 @@ def _plan(
     status="executed",
     date="20260701",
 ):
-    d = root / ".agents" / "plans" / disposition
+    d = root / ".aw" / "records" / "plans" / disposition
     d.mkdir(parents=True, exist_ok=True)
     when = f"{date[:4]}-{date[4:6]}-{date[6:8]}" if len(date) == 8 else date
-    raw_fields: dict[str, str | None] = {"Date": date}
     if plan_id is None:
-        raw_fields["Id"] = None
-    if set_id is None:
-        raw_fields["Set"] = None
-        raw_fields["Order"] = None
-    elif order is None:
-        raw_fields["Order"] = None
-    text = RecordBuilder().plan(
-        id6=plan_id or "tmp001",
-        title="x",
-        when=when,
-        plan_role="child",
-        set=set_id or "demo",
-        order=order if order is not None else 1,
-        status=status,
-        author="t",
-        body="## Goal\n\nx",
-        raw_fields=raw_fields,
-        text_only=True,
+        # Deliberately malformed/idless plan fixture for id-missing negative drift tests.
+        text = "---\n" f"status: {status}\n" "---\n\n" "# IPD: x\n\n" "## Goal\n\nx\n"
+        (d / name).write_text(text, encoding="utf-8")
+        return d / name
+    target = d / name
+    fields: dict[str, object] = {
+        "title": "x",
+        "plan_role": "child",
+        "status": status,
+        "author": "t",
+        "created_day": when,
+    }
+    if set_id is not None:
+        fields["set"] = set_id
+    if order is not None:
+        fields["order"] = order
+    RecordBuilder(root).materialize(
+        "ipd",
+        id6=plan_id,
+        fields=fields,
+        body="# IPD: x\n\n## Goal\n\nx\n",
+        destination=target,
     )
-    (d / name).write_text(text, encoding="utf-8")
-    return d / name
+    return target
 
 
 class ScanTests(unittest.TestCase):
     def setUp(self):
         self.root = Path(tempfile.mkdtemp())
-        self.pdir = self.root / ".agents" / "plans"
+        chain.write_metadata_schema(self.root, 2)
+        self.pdir = self.root / ".aw" / "records" / "plans"
         _plan(
             self.root,
             "executed",
@@ -118,7 +122,8 @@ class ScanTests(unittest.TestCase):
 class FindTests(unittest.TestCase):
     def setUp(self):
         self.root = Path(tempfile.mkdtemp())
-        self.pdir = self.root / ".agents" / "plans"
+        chain.write_metadata_schema(self.root, 2)
+        self.pdir = self.root / ".aw" / "records" / "plans"
         _plan(
             self.root,
             "executed",
@@ -154,7 +159,8 @@ class FindTests(unittest.TestCase):
 class CheckDriftTests(unittest.TestCase):
     def setUp(self):
         self.root = Path(tempfile.mkdtemp())
-        self.pdir = self.root / ".agents" / "plans"
+        chain.write_metadata_schema(self.root, 2)
+        self.pdir = self.root / ".aw" / "records" / "plans"
         _plan(
             self.root,
             "executed",
@@ -213,15 +219,6 @@ class CheckDriftTests(unittest.TestCase):
         )
         drift = I.check_drift(self.root, self.pdir)
         self.assertFalse(any(d.rule == "name-metadata-mismatch" for d in drift))
-
-    def test_stale_index_file_is_not_drift(self):
-        # Plan w819as (spec 4sd62s 4.5): the INDEX-file drift rules are deleted with the INDEX files.
-        # A leftover manifest with arbitrary bytes is no longer a finding at all.
-        (self.pdir / "INDEX.json").write_text("[]\n", encoding="utf-8")
-        (self.pdir / "INDEX.md").write_text("stale", encoding="utf-8")
-        drift = I.check_drift(self.root, self.pdir)
-        self.assertEqual(drift, [])
-        self.assertEqual(_core.drift_exit_code(drift), 0)
 
     def test_missing_index_file_is_not_drift(self):
         """A never-generated manifest is the normal state of a fresh clone or worktree.

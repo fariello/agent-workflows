@@ -1,16 +1,13 @@
-- Id: t5t02b
-- Status: open
-- Set: readdecode
-- Work-Kind: bug
-- Priority: medium
-- Summary: aw search and aw ipd board crash with UnicodeDecodeError on a non-UTF-8 record file
-- Short-Description: aw search and aw ipd board crash with UnicodeDecodeError on a non-UTF-8 record file
-- Blocks-Release: next
-
+---
+id: t5t02b
+status: open
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/t5t02b.jsonl; use `aw show t5t02b`; agents read .aw/AGENT_QUICKSTART.md -->
 > Write and proofread this backlog item per the technical writing standard, `.aw/system/workflows/technical-writing/technical-writing.md` (`.agents/workflows/technical-writing/technical-writing.md` in a legacy-layout install), including requirement 12 (diagrams).
 
-## Workflow history
-- 2026-11-24 created (aw backlog): aw search and aw ipd board crash with UnicodeDecodeError on a non-UTF-8 record file
+## Summary
+
+aw search and aw ipd board crash with UnicodeDecodeError on a non-UTF-8 record file
 
 ## Problem
 

@@ -1,11 +1,9 @@
+---
+subject: qqrgv3
+subject_type: ipd
+---
+<!-- aw-managed: review metadata lives in .aw/records/meta/qqrgv3.jsonl; use aw show qqrgv3; agents read .aw/AGENT_QUICKSTART.md -->
 # Review findings: plan qqrgv3
-
-- Subject-Id: qqrgv3
-- Subject-Type: ipd
-- Reviewed-At: 2026-10-16
-- Reviewer: opencode/its_direct/pt3-claude-opus-5.5-1m-us
-- Verdict: APPROVE WITH REVISIONS APPLIED
-- Findings: PR-001 (HIGH, fixed), PR-002 (MEDIUM, fixed), PR-003 (MEDIUM, fixed), PR-004 (MEDIUM, fixed), PR-005 (MEDIUM, fixed), PR-006 (MEDIUM, fixed), PR-007 (LOW, fixed), PR-008 (LOW, fixed)
 
 ## Round 1
 

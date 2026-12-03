@@ -1,20 +1,16 @@
 ---
 id: 047vzk
-created: 20260712
-set: planrev
-order: 08
-topic: []
-model: gpt56
-kind: research-report
 status: archive
-outcome: adopted
-summary: Migrated from 20260712-planrev-08-047vzk-chatgpt-modular-orchestrator-chosen-for-plan-review-long.gpt56.research-report.md.
-consumed-by: []
 ---
+<!-- aw-managed: metadata lives in .aw/records/meta/047vzk.jsonl; use `aw show 047vzk`; agents read .aw/AGENT_QUICKSTART.md -->
 # Plan Review Orchestrator
 
 Treat this file as the controlling instruction for reviewing and improving a
 proposed implementation plan before code is written.
+
+## Summary
+
+Migrated from 20260712-planrev-08-047vzk-chatgpt-modular-orchestrator-chosen-for-plan-review-long.gpt56.research-report.md.
 
 ## Memory kernel
 

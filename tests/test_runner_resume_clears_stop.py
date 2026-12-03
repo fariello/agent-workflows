@@ -265,7 +265,9 @@ class ResumeReconciliationAndStopLevelsTests(unittest.TestCase):
                         runner_shared.save_state(rd, st)
 
                     env_manual = {
-                        k: v for k, v in os.environ.items() if k != "AW_DRIVER_RESTART"
+                        k: v
+                        for k, v in os.environ.items()
+                        if k not in ("AW_DRIVER_RESTART", "AW_INVOCATION_START_WALL")
                     }
                     stderr_buf = io.StringIO()
                     with (
@@ -335,7 +337,9 @@ class ResumeReconciliationAndStopLevelsTests(unittest.TestCase):
                 stop_path = self._backdate_stop_file(run_dir)
 
                 env_manual = {
-                    k: v for k, v in os.environ.items() if k != "AW_DRIVER_RESTART"
+                    k: v
+                    for k, v in os.environ.items()
+                    if k not in ("AW_DRIVER_RESTART", "AW_INVOCATION_START_WALL")
                 }
                 stderr_buf = io.StringIO()
                 with (
@@ -419,7 +423,9 @@ class ResumeReconciliationAndStopLevelsTests(unittest.TestCase):
                     runner_shared.save_state(rd, st)
 
                 env_manual = {
-                    k: v for k, v in os.environ.items() if k != "AW_DRIVER_RESTART"
+                    k: v
+                    for k, v in os.environ.items()
+                    if k not in ("AW_DRIVER_RESTART", "AW_INVOCATION_START_WALL")
                 }
 
                 # Pass 1: reconcile ONLY ind201 -> ind202 MUST still refuse, nothing dispatched, stop file kept.
@@ -567,7 +573,9 @@ class ResumeReconciliationAndStopLevelsTests(unittest.TestCase):
                 stop_path = self._backdate_stop_file(run_dir)
 
                 env_manual = {
-                    k: v for k, v in os.environ.items() if k != "AW_DRIVER_RESTART"
+                    k: v
+                    for k, v in os.environ.items()
+                    if k not in ("AW_DRIVER_RESTART", "AW_INVOCATION_START_WALL")
                 }
                 for bad_args, expected_err in (
                     (
@@ -663,7 +671,9 @@ class ResumeCLIClearsStaleStopTests(unittest.TestCase):
                 # 2. Manual resume (no AW_DRIVER_RESTART) clears stale stop-request.json,
                 #    prints notice, records ledger event, and lets run_queue see no stop.
                 env_manual = {
-                    k: v for k, v in os.environ.items() if k != "AW_DRIVER_RESTART"
+                    k: v
+                    for k, v in os.environ.items()
+                    if k not in ("AW_DRIVER_RESTART", "AW_INVOCATION_START_WALL")
                 }
                 stderr_buf = io.StringIO()
                 with (
@@ -720,7 +730,9 @@ class ResumeCLIClearsStaleStopTests(unittest.TestCase):
                 os.utime(stop_path, (past, past))
 
                 env_manual = {
-                    k: v for k, v in os.environ.items() if k != "AW_DRIVER_RESTART"
+                    k: v
+                    for k, v in os.environ.items()
+                    if k not in ("AW_DRIVER_RESTART", "AW_INVOCATION_START_WALL")
                 }
                 # Hold the run lock to simulate an active live driver.
                 with runner_shared.run_lock(run_dir):
@@ -775,7 +787,9 @@ class ResumeCLIClearsStaleStopTests(unittest.TestCase):
                 os.utime(stop_path, (past, past))
 
                 env_manual = {
-                    k: v for k, v in os.environ.items() if k != "AW_DRIVER_RESTART"
+                    k: v
+                    for k, v in os.environ.items()
+                    if k not in ("AW_DRIVER_RESTART", "AW_INVOCATION_START_WALL")
                 }
                 stderr_buf = io.StringIO()
                 with (

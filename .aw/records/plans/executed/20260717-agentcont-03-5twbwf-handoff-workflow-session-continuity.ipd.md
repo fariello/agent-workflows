@@ -1,21 +1,19 @@
+---
+id: 5twbwf
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/5twbwf.jsonl; use `aw show 5twbwf`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: `/handoff` workflow - on-demand session-continuity handoff generator
 
-- Date: 2026-07-17
-- Concern: agent workflow / session continuity (cold-start after context loss, compaction, or a deliberate fresh start)
-- Scope: add one new portable workflow under `.agents/workflows/handoff/`; docs/manifest wiring; no product/package code required for v1
-- Status: executed
-- Approval: approved by the human (repo maintainer) 2026-07-21
-- Author: opencode (its_direct/pt3-claude-opus-4.8-1m-us)
-- Id: 5twbwf
-- Set: agentcont (agent-continuity workflows)
-- Order: 3
 <!-- Set note (RECONCILED 2026-07-20, via IPD 20260717-agentcont-01-6a3myl-whatnext-surveyor-workflow): the workflow-command family `agent-continuity-workflows` is /whatnext=Order 1, /research=Order 2, /handoff=Order 3. The prompt-pipeline is now the DISTINCT `research-prompt-pipeline` Set (the prompts-scaffold IPD was re-tagged there). OQ1 is therefore RESOLVED: two Sets. /whatnext (Order 1) is BUILT as of 2026-07-20 (`.agents/workflows/whatnext/`); /research (Order 2) is not built. This IPD (Order 3) can now concretely reuse /whatnext's survey sources. Order numbers are advisory (D82). -->
 
-## Workflow history
+## Concern
 
-- 2026-07-17 created (opencode its_direct/pt3-claude-opus-4.8-1m-us): drafted from a live need. The maintainer asked mid-session for a `/handoff` command after hand-authoring a session-handoff doc (`.agents/plans/pending/20260717-1950-01-session-handoff-resume-here.md`); this IPD generalizes that hand-authored artifact into a repeatable workflow. The key lesson driving the spec: the first hand-authored pass captured facts but was thin on NUANCE (working preferences, why-we-chose directions, in-flight external threads), and the maintainer had to explicitly ask for that layer to be added. The workflow must produce the nuance layer by default.
-- 2026-07-20 /plan-review (opencode its_direct/pt3-claude-opus-4.8-1m-us): APPROVE WITH REVISIONS APPLIED. Verified against current source: `/whatnext` (Order 1) is now BUILT, the Sets are reconciled, golden example exists, DECISIONS max D93. Findings fixed: PR-001/PR-002 staleness (whatnext built; reuse = doc cross-link not code); PR-003 test-baseline honesty; PR-004 golden example is a SHAPE reference not factual; PR-005 (major, human-driven) reframed the workflow's PRIMARY purpose from on-disk record to EPHEMERAL SESSION CONTEXT (on-disk is a thin supporting frame; cold-invocation is near-useless-by-design, not a graceful-degrade edge case); PR-006/OQ6 (human) the generated artifact is a resume PROMPT living in `.agents/prompts/` (not a plan), broadening the D91 convention + relocating the golden example; PR-007 corrected the `aw handoff` deferral reasoning (a CLI can never access session context, so it is the wrong tool by nature, not merely deferred); PR-008 added the missing execution contract to the gate. OQ1-OQ6 resolved (OQ6 with the human). Status -> reviewed.
-- 2026-07-20 /plan-review re-review (security/privacy lens, human-prompted): PR-009 (HIGH). The PR-005 reframe made the RAW SESSION CONVERSATION the primary input written to a durable, pushable file, but privacy handling was one buried passive clause. Added a MANDATORY "Sensitivity and privacy contract": actively classify sensitive/personal/embarrassing/third-party/secret/identity-leak content while drafting; omit-if-not-needed / reframe-to-minimum-and-confirm-wording-via-the-question-tool-if-needed / never write raw secrets; run `aw check-local-leaks` on the output; and NEVER auto-stage/commit/push - the human promotes the file to durable/tracked (output posture changed accordingly). Validation + the runbook exit-gate updated to enforce it. Still `reviewed`.
+agent workflow / session continuity (cold-start after context loss, compaction, or a deliberate fresh start)
+
+## Scope
+
+add one new portable workflow under `.agents/workflows/handoff/`; docs/manifest wiring; no product/package code required for v1
 
 ## Goal
 

@@ -1,10 +1,9 @@
+---
+subject: 604wra
+subject_type: ipd
+---
+<!-- aw-managed: review metadata lives in .aw/records/meta/604wra.jsonl; use aw show 604wra; agents read .aw/AGENT_QUICKSTART.md -->
 # Review: Shared containment predicates and their fail-loud discipline
-
-- Subject-Id: 604wra
-- Subject-Type: ipd
-- Reviewed-At: 2026-09-01
-- Reviewer: codex/gpt-5
-- Verdict: REVIEWED
 
 ## Round 1
 

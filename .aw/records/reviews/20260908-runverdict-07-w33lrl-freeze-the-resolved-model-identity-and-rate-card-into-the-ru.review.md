@@ -1,11 +1,13 @@
+---
+subject: w33lrl
+subject_type: ipd
+---
+<!-- aw-managed: review metadata lives in .aw/records/meta/w33lrl.jsonl; use aw show w33lrl; agents read .aw/AGENT_QUICKSTART.md -->
 # Review: freeze the resolved model identity and rate card into the run record, child w33lrl (Set runverdict)
 
-- Subject-Id: w33lrl
-- Subject-Type: ipd
-- Reviewed-At: 2026-09-09
-- Reviewer: opencode its_direct/pt3-claude-opus-5-1m-us
-- Verdict: APPROVE WITH REVISIONS APPLIED
-- Readiness: go-pending-approval
+## Readiness
+
+go-pending-approval
 
 ## Round 1
 

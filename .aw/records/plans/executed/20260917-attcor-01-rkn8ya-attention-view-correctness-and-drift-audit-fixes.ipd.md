@@ -1,25 +1,17 @@
+---
+id: rkn8ya
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/rkn8ya.jsonl; use `aw show rkn8ya`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Attention view correctness and drift audit fixes
 
-- Date: 2026-09-17
-- Kind: child
-- Concern: bugs
-- Scope: agent_workflows/attention.py, agent_workflows/specs.py, and attention regression tests
-- Scope-Paths: agent_workflows/attention.py,agent_workflows/specs.py,tests/test_attention.py
-- Item-Dependencies: none
-- Status: executed
-- Readiness: go-pending-approval
-- Set: attcor (attention-correctness)
-- Order: 1
-- Highest E allocated: 13
-- Author: Antigravity
-- Id: rkn8ya
+## Concern
 
-## Workflow history
-- 2026-09-21 executed (aw oc run model=uri/its_direct/pt3-claude-opus-5-1m-us variant=high profile=opus): aw oc run self-finalize: rkn8ya verified (set attcor, attempt 1). [Scope reconciliation - out-of-scope agent_workflows/artifact_naming.py: changed by the plan's approved execution (auto-reconciled by aw oc run)]
-- 2026-09-19 approved (aw set): status set to approved
+bugs
 
-- 2026-09-18 reviewed (opencode/its_direct-pt3-claude-opus-5-1m-us): /plan-review round 1: APPROVE WITH REVISIONS APPLIED; PR-001..PR-014, all 14 FIXED, none deferred, none open (three of the plan's own FINDINGS, F-04/F-09/F-10, are now explicitly out of scope with typed reasons, which is a scope decision recorded in the plan and not an unfixed review finding). Every one of the 14 authored findings was re-derived from the code rather than trusted, and the finding-to-E-item mapping was wrong in five ways: E-01 covered ONE of THREE identical prune sites; V-05 demanded evidence the rule can never produce; E-03 was a measured no-op; E-06 named a derived table the code comments forbid editing; and E-12 instructed the executor to DELETE `arcive_state`, which is a shipped, tested CLI alias, not a typo. F-09 and F-10 had no E-item at all while the plan claimed all 14 were proposed for remediation. Eleven E-items survive with corrected sites, fixtures, and per-item tests.
-- 2026-09-17 to-review (Antigravity): /assess bugs: assessed; proposed 14 changes.
+## Scope
+
+agent_workflows/attention.py, agent_workflows/specs.py, and attention regression tests
 
 ## Goal
 
@@ -40,7 +32,7 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
 
 - [x] E-01 Fix the drift pruning in `run()` so a contract violation from a SELECTED TREE survives every narrowing, at ALL THREE prune sites. REVIEW WIDENED THIS ITEM: the authored version named only the `--types` prune, and the identical five-line prune appears three times: types (`attention.py:2884-2886`), selectors (`:2892-2896`), and the combined status/priority/blocking/readiness/open-questions/run-status prune (`:2990-2993`). Fixing one leaves two live. The bug is that each prunes drift to `selected_paths`, the paths of surviving ITEMS, but an artifact that fails to parse yields drift and NO item (`_plans_record` returns `None, drift` at `:977-979`; `scan()` does `if rec is None: continue` at `:461-462` AFTER `drift.extend`), so its violation is silently deleted. Measured with one unparseable plan present: bare `--check` exits 1, `-t plans --check` exits 0, `selectors=['abc123'] --check` exits 0. THE RETENTION RULE, decided by review (D-4) and not left to the executor: retain a drift record whose location is under a SELECTED TREE, not all drift unconditionally. Retaining all drift would resurrect stranded-lane drift under an explicit narrowing, contradicting the deliberate suppression documented at `:3005-3010` and spec `F3a`'s normative exclusions. Prefer ONE shared helper called from all three sites over three edited copies, since three copies is what let this bug hide.
   - Depends on: none
-  - Expected outcome: `aw attention --check` fails closed with an unparseable artifact present under EACH of `-t plans`, a selector narrowing, and a status/priority narrowing; and stranded-lane drift is still suppressed under an explicit `--types`/selector narrowing (no change to that behavior). Cites spec `20260808-1945-01-attention-registry-and-cross-tree-status.spec.md:202` ("never silently skips a malformed included artifact") as the invariant restored. A regression test covers all three narrowings.
+  - Expected outcome: `aw attention --check` fails closed with an unparseable artifact present under EACH of `-t plans`, a selector narrowing, and a status/priority narrowing; and stranded-lane drift is still suppressed under an explicit `--types`/selector narrowing (no change to that behavior). Cites spec `20260808-9143a1-01-9143a1-attention-registry-and-cross-tree-status.spec.md:202` ("never silently skips a malformed included artifact") as the invariant restored. A regression test covers all three narrowings.
   - Execution state: performed
 - [x] E-02 Stop leaking the machine-local absolute path from spec validation: make the Drift `location` repo-relative. `_spec_record` (`attention.py:932`) passes the ABSOLUTE `path` to `specs_mod.validate_spec`, which sets `loc = str(path)` (`specs.py:211-215`) and uses it for every Drift. Reproduced by review with a temp-dir fixture: both the human `--check` line and the JSON `location` carried `/tmp/.../bad.spec.md`. THREE FACTS REVIEW ADDED, because without them an executor may conclude there is no bug. (1) `_spec_record` is the ONLY offender: every sibling builder already passes the relative `rel` (`_plans_record:978,983,1001`; `_research_record:1061,1074`; `_backlog_record:1127,1132`; `_release_record:897,904`; `scan()`'s own drift at `:449,454,479`), so passing `rel` matches an established precedent rather than inventing one. (2) `aw check` MASKS the leak by relativizing defensively (`check_engine.py:386-393`), which is why `aw specs check` prints clean; a fix inside `validate_spec` is therefore safe for that other caller. (3) `specs.py:437` has the same `str(p)` pattern on the unreadable-file path in `check` and should be fixed in the same pass. Violates spec section 8.5 ("NO ... absolute paths").
   - Depends on: none
@@ -99,7 +91,7 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
 ## Project conventions discovered (Step 0)
 
 - Clustered plan naming `YYYYMMDD-<setid>-NN-<id6>-<slug>.ipd.md` in `.aw/records/plans/pending/`.
-- Fail-closed invariant on `aw attention --check`, normative in spec `20260808-1945-01-attention-registry-and-cross-tree-status.spec.md:202`: "`--check` completes a FULL scan, collects ALL detectable violations, and returns them together; it never silently skips a malformed included artifact." F-01 violates this directly.
+- Fail-closed invariant on `aw attention --check`, normative in spec `20260808-9143a1-01-9143a1-attention-registry-and-cross-tree-status.spec.md:202`: "`--check` completes a FULL scan, collects ALL detectable violations, and returns them together; it never silently skips a malformed included artifact." F-01 violates this directly.
 - Absolute path sanitization in all agent/human outputs, normative in the same spec's section 8.5 ("NO generation timestamps, mtimes, absolute paths"). F-05 violates this directly.
 - `artifact_naming.py` is the SINGLE naming authority (`_CLUSTERED_RE`, `parse_clustered`, `build_clustered_name`); a second private copy of that grammar is the defect behind F-06, and `attention.py` currently holds two (`_NAME_GRAMMAR_RE:520`, `_STEM_RE:1732`).
 - One shared vocabulary per concept: `attention_contract.PRIORITY_ORDER` is the priority vocabulary and `_PRIORITY_SORT_RANK:528` derives from it, with the comment at `:524-527` recording that a duplicated copy desynced once already. This is why E-06 normalizes at the parse boundary and touches neither.

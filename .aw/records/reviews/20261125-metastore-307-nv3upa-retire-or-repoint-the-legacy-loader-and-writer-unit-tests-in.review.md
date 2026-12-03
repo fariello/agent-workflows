@@ -1,10 +1,9 @@
+---
+subject: nv3upa
+subject_type: ipd
+---
+<!-- aw-managed: review metadata lives in .aw/records/meta/nv3upa.jsonl; use aw show nv3upa; agents read .aw/AGENT_QUICKSTART.md -->
 # Review findings: ipd nv3upa
-
-- Subject-Id: nv3upa
-- Subject-Type: ipd
-- Reviewed-At: 2026-11-26
-- Reviewer: antigravity/gemini
-- Verdict: APPROVE WITH REVISIONS APPLIED
 
 ## Round 1
 

@@ -1,10 +1,9 @@
+---
+subject: tx6q0h
+subject_type: ipd
+---
+<!-- aw-managed: review metadata lives in .aw/records/meta/tx6q0h.jsonl; use aw show tx6q0h; agents read .aw/AGENT_QUICKSTART.md -->
 # Review findings: plan tx6q0h
-
-- Subject-Id: tx6q0h
-- Subject-Type: ipd
-- Reviewed-At: 2026-09-16
-- Reviewer: opencode/its_direct-pt3-claude-opus-5-1m-us
-- Verdict: REVIEWED - OPEN QUESTIONS
 
 ## Round 1
 

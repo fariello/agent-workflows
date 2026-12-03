@@ -1,10 +1,9 @@
+---
+subject: ex539u
+subject_type: ipd
+---
+<!-- aw-managed: review metadata lives in .aw/records/meta/ex539u.jsonl; use aw show ex539u; agents read .aw/AGENT_QUICKSTART.md -->
 # Review: Comms broker discovery registry of live OpenCode targets (filesystem descriptor, mDNS optional)
-
-- Subject-Id: ex539u
-- Subject-Type: ipd
-- Reviewed-At: 2026-09-25
-- Reviewer: opencode its_direct/pt3-claude-opus-5-1m-us
-- Verdict: APPROVE WITH REVISIONS APPLIED
 
 ## Round 1
 

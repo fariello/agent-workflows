@@ -1,14 +1,8 @@
-- Id: p9ag41
-- Status: done
-- Set: p9ag41
-- Priority: medium
-- Work-Kind: bug
-- Summary: test_defect_report's bare-except tripwire fails at HEAD: 894d7924 added 'except Exception: pass' inside the defect-report section of runner_shared.py
-
-## Workflow history
-- 2026-09-25 done (aw set): OBSOLETE at 877545fc, closed during graduate-top10 triage: moot: tripwire test removed by 19313eed
-- 2026-09-22 created (aw backlog): Found while executing plan ld8lb3 (finidem). Pre-existing at HEAD 301a1d8f, independent of that plan's Scope-Paths.
-
+---
+id: p9ag41
+status: done
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/p9ag41.jsonl; use `aw show p9ag41`; agents read .aw/AGENT_QUICKSTART.md -->
 MEASURED AT HEAD 301a1d8f, with plan ld8lb3's changes stashed out, so this is NOT caused by that plan:
 
     $ python3 -m pytest tests/test_defect_report.py::ValidatorTests::test_no_bare_except_was_introduced_around_the_new_code -o addopts=""
@@ -45,3 +39,7 @@ NOT IN SCOPE FOR ld8lb3: that plan declares `ipd_lifecycle.py`, `oc_runipd.py`,
 `agy_runipd.py`, `runner_shared.py` and two test files, and while `runner_shared.py` IS
 declared, the swallow is another agent's code serving another purpose, so changing it there
 would have been an unrelated opportunistic edit.
+
+## Summary
+
+test_defect_report's bare-except tripwire fails at HEAD: 894d7924 added 'except Exception: pass' inside the defect-report section of runner_shared.py

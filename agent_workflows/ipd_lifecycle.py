@@ -156,17 +156,153 @@ def worker_role_active(env: "Mapping[str, str]") -> bool:
     return str(env.get(EXECUTION_ROLE_ENV) or "").strip() == ROLE_WORKER
 
 
+def _resolve_plan_records_roots(
+    plan_path: Path, *, repo_root: Optional[Path] = None
+) -> Tuple[List[Path], Optional[Path]]:
+    """Return ordered candidate records roots and inferred owner repo root for ``plan_path``."""
+    from agent_workflows import project_context as _pc
+
+    candidates: List[Path] = []
+    seen: Set[Path] = set()
+
+    def _add(p: Optional[Path]) -> None:
+        if p is None:
+            return
+        try:
+            res = p.resolve()
+        except OSError:
+            res = p
+        if res not in seen:
+            seen.add(res)
+            candidates.append(res)
+
+    try:
+        resolved = plan_path.resolve()
+    except OSError:
+        resolved = plan_path
+
+    for parent in resolved.parents:
+        if parent.name == "plans":
+            _add(parent.parent)
+            break
+
+    owner: Optional[Path] = repo_root.resolve() if repo_root is not None else None
+    if owner is None and candidates:
+        rr = candidates[0]
+        if rr.name == "records" and rr.parent.name == ".aw":
+            owner = rr.parent.parent
+        elif rr.name == ".agents":
+            owner = rr.parent
+        else:
+            for anc in [rr] + list(rr.parents):
+                if (
+                    (anc / ".aw").is_dir()
+                    or (anc / ".agents").is_dir()
+                    or (anc / ".git").exists()
+                ):
+                    owner = anc
+                    break
+            if owner is None:
+                owner = rr
+
+    if owner is not None:
+        try:
+            _add(_pc.project_records_dir(owner))
+        except Exception:
+            pass
+        _add(owner / ".aw" / "records")
+        legacy_agents = owner / ".agents"
+        if legacy_agents.is_dir():
+            _add(legacy_agents)
+
+    return candidates, owner
+
+
+def _records_context(records_root: Path, owner: Optional[Path]) -> Any:
+    """Build a lightweight project context pointing ``records`` at ``records_root``."""
+    from agent_workflows import artifact_meta as _meta
+
+    rr = records_root.resolve()
+    repo = owner.resolve() if owner is not None else rr
+    base_ctx = _meta.legacy_context(repo)
+    return type(
+        "LegacyContext",
+        (),
+        {
+            "logical_roots": {
+                "records": str(rr),
+                "state": base_ctx.logical_roots["state"],
+            },
+            "repo_root": repo,
+        },
+    )()
+
+
+def _resolve_plan_state(
+    plan_path: Path,
+    text: str,
+    *,
+    repo_root: Optional[Path] = None,
+) -> Optional[Any]:
+    """Resolve optional companion ``artifact_meta.State`` for ``plan_path`` if a log exists.
+
+    Reads ``id6`` via ``artifact_meta.read_mirror_id6(text)`` and loads ``meta/<id6>.jsonl``
+    inside ``artifact_meta.ephemeral_if_uninitialized()``. Lets ``MetadataSchemaError``
+    propagate untouched; returns ``None`` for unlogged legacy text or an unreadable log.
+    """
+    from agent_workflows import artifact_core as _core
+    from agent_workflows import artifact_meta as _meta
+
+    id6 = _meta.read_mirror_id6(text)
+    if not id6 or not _core.is_valid_id6(id6):
+        return None
+    candidates, owner = _resolve_plan_records_roots(plan_path, repo_root=repo_root)
+    for rr in candidates:
+        log_path = rr / "meta" / f"{id6}.jsonl"
+        if log_path.is_file():
+            ctx = _records_context(rr, owner)
+            try:
+                with _meta.ephemeral_if_uninitialized():
+                    return _meta.read(id6, project_context=ctx)
+            except ValueError:
+                return None
+    return None
+
+
+def _companion_meta_log_path(plans_dir: Path, plan_id: str) -> Optional[Path]:
+    """Return ``<records_root>/meta/<plan_id>.jsonl`` if present beside ``plans_dir``."""
+    if not plan_id:
+        return None
+    cand = plans_dir.parent / "meta" / f"{plan_id}.jsonl"
+    return cand if cand.is_file() else None
+
+
+def _companion_meta_log_rel(
+    base_root: Path, plans_dir: Path, plan_id: str
+) -> Optional[str]:
+    """Return the POSIX path of ``meta/<plan_id>.jsonl`` relative to ``base_root``, or ``None``."""
+    cand = _companion_meta_log_path(plans_dir, plan_id)
+    if cand is None or not _is_subpath(cand, base_root):
+        return None
+    return cand.resolve().relative_to(base_root.resolve()).as_posix()
+
+
 def _extract_plan_id(plan_path: Path) -> Optional[str]:
     """Extract the - Id: id6 from an IPD plan path, or fallback to filename parse."""
     if plan_path.is_file():
+        from agent_workflows.migrations.chain import MetadataSchemaError
+
         try:
             from agent_workflows import ipd_lint as _lint
 
             text = plan_path.read_text(encoding="utf-8")
-            doc = _lint.parse(text)
+            state = _resolve_plan_state(plan_path, text)
+            doc = _lint.parse(text, state=state, path=plan_path)
             pid = (doc.meta_fields.get("Id") or "").strip()
             if pid:
                 return pid
+        except MetadataSchemaError:
+            raise
         except Exception:
             pass
     from agent_workflows import artifact_naming as _naming
@@ -931,7 +1067,7 @@ def plan_content_digest(text: str) -> str:
     return hashlib.sha256(text.encode("utf-8")).hexdigest()
 
 
-def frozen_region_digest(text: str) -> str:
+def frozen_region_digest(text: str, *, state: Optional[Any] = None) -> str:
     """A stable sha256 over ONLY the plan invariants that must not change mid-execution.
 
     wtiso-03 (`rchpms`) E-01, fixing backlog `xmqv5l`. The receipt's ORIGINAL validity key was the
@@ -1000,7 +1136,7 @@ def frozen_region_digest(text: str) -> str:
     "the feature does not work" rather than as a diff.
     """
     serialized = json.dumps(
-        _frozen_region_payload(text), sort_keys=True, ensure_ascii=True
+        _frozen_region_payload(text, state=state), sort_keys=True, ensure_ascii=True
     )
     return hashlib.sha256(serialized.encode("utf-8")).hexdigest()
 
@@ -1009,6 +1145,7 @@ def _frozen_region_payload(
     text: str,
     *,
     scope_paths_override: Optional[Sequence[str]] = None,
+    state: Optional[Any] = None,
 ) -> Dict[str, Any]:
     """THE ONE payload shape the frozen-region digest hashes (rcptwiden `63425h` E-03).
 
@@ -1031,9 +1168,11 @@ def _frozen_region_payload(
     """
     requirements = {
         category: sorted(values)
-        for category, values in sorted(_requirements_from_plan(text).items())
+        for category, values in sorted(
+            _requirements_from_plan(text, state=state).items()
+        )
     }
-    scope_paths = sorted(_frozen_scope_paths(text))
+    scope_paths = sorted(_frozen_scope_paths(text, state=state))
     if scope_paths_override is not None:
         scope_paths = sorted(scope_paths_override)
         # The `scope` requirement category mirrors the allowlist for a non-grandfathered plan, so it
@@ -1047,7 +1186,12 @@ def _frozen_region_payload(
     return {"scope_paths": scope_paths, "requirements": requirements}
 
 
-def _requirements_from_plan(text: str) -> Dict[str, List[str]]:
+def _requirements_from_plan(
+    text: str,
+    *,
+    state: Optional[Any] = None,
+    doc: Optional[Any] = None,
+) -> Dict[str, List[str]]:
     """Extract the freezable requirement categories from an IPD's parsed structure.
 
     Maps the IPD's own structure onto the four `run_freeze` categories:
@@ -1061,31 +1205,33 @@ def _requirements_from_plan(text: str) -> Dict[str, List[str]]:
     from agent_workflows import ipd_lint as _lint
     from agent_workflows import ipd_schema as _schema
 
-    doc = _lint.parse(text)
+    parsed_doc = doc if doc is not None else _lint.parse(text, state=state)
 
     scope: List[str] = []
-    sp_value = doc.meta_fields.get(_schema.META_SCOPE_PATHS)
+    sp_value = parsed_doc.meta_fields.get(_schema.META_SCOPE_PATHS)
     if sp_value:
         paths, is_grandfathered, _errs = _schema.parse_scope_paths(sp_value)
         if is_grandfathered:
             # Freeze the sentinel plus the free-form Scope: prose so the scope fence is still bound.
             scope.append("grandfathered")
-            free_scope = doc.meta_fields.get("Scope")
+            free_scope = parsed_doc.meta_fields.get("Scope")
             if free_scope:
                 scope.append(free_scope)
         else:
             scope.extend(paths)
     else:
-        free_scope = doc.meta_fields.get("Scope")
+        free_scope = parsed_doc.meta_fields.get("Scope")
         if free_scope:
             scope.append(free_scope)
 
     must = list(
-        _lint.leaf_action_blocks(text, [lf for lf in doc.exec_leaves if lf.kind == "E"])
+        _lint.leaf_action_blocks(
+            text, [lf for lf in parsed_doc.exec_leaves if lf.kind == "E"]
+        )
     )
     validation = list(
         _lint.leaf_action_blocks(
-            text, [lf for lf in doc.valid_leaves if lf.kind == "V"]
+            text, [lf for lf in parsed_doc.valid_leaves if lf.kind == "V"]
         )
     )
 
@@ -1099,7 +1245,12 @@ def _requirements_from_plan(text: str) -> Dict[str, List[str]]:
     return requirements
 
 
-def _frozen_scope_paths(text: str) -> List[str]:
+def _frozen_scope_paths(
+    text: str,
+    *,
+    state: Optional[Any] = None,
+    doc: Optional[Any] = None,
+) -> List[str]:
     """The plan's declared ``Scope-Paths`` entries (empty list for a grandfathered/absent value).
 
     This is the concrete path allowlist Order 04's finalize compares against; for a grandfathered
@@ -1109,8 +1260,8 @@ def _frozen_scope_paths(text: str) -> List[str]:
     from agent_workflows import ipd_schema as _schema
     from agent_workflows import ipd_lint as _lint
 
-    doc = _lint.parse(text)
-    sp_value = doc.meta_fields.get(_schema.META_SCOPE_PATHS)
+    parsed_doc = doc if doc is not None else _lint.parse(text, state=state)
+    sp_value = parsed_doc.meta_fields.get(_schema.META_SCOPE_PATHS)
     if not sp_value:
         return []
     paths, is_grandfathered, _errs = _schema.parse_scope_paths(sp_value)
@@ -1635,7 +1786,9 @@ def plan_already_finalized(
     return AlreadyFinalizedVerdict(True, bucket, commit)
 
 
-def receipt_is_current(receipt: Dict[str, Any], plan_text: str) -> bool:
+def receipt_is_current(
+    receipt: Dict[str, Any], plan_text: str, *, state: Optional[Any] = None
+) -> bool:
     """True when ``receipt`` still matches the plan's FROZEN REQUIREMENT+SCOPE contract.
 
     INVARIANT (wtiso-03 `rchpms` E-03, fixing backlog `xmqv5l`): a receipt is current iff the plan's
@@ -1670,7 +1823,7 @@ def receipt_is_current(receipt: Dict[str, Any], plan_text: str) -> bool:
         # Legacy (schema v1) receipt: no frozen-region binding to compare, so fall back to the
         # original whole-file rule rather than accepting it under a key it never recorded.
         return receipt.get("plan_content_digest") == plan_content_digest(plan_text)
-    return stored_frozen == frozen_region_digest(plan_text)
+    return stored_frozen == frozen_region_digest(plan_text, state=state)
 
 
 # --------------------------------------------------------------------------------------
@@ -1778,6 +1931,7 @@ def frozen_region_comparison(
     plan_text: str,
     *,
     repo_root: Optional[Path] = None,
+    state: Optional[Any] = None,
 ) -> FrozenRegionComparison:
     """Decompose a frozen-region MISMATCH into scope delta + "did anything else change?" (E-03).
 
@@ -1824,8 +1978,8 @@ def frozen_region_comparison(
         )
 
     stored_scope = list(receipt.get("scope_paths") or [])
-    current_scope = _frozen_scope_paths(plan_text)
-    current_is_grandfathered = _plan_is_grandfathered(plan_text)
+    current_scope = _frozen_scope_paths(plan_text, state=state)
+    current_is_grandfathered = _plan_is_grandfathered(plan_text, state=state)
 
     added = tuple(sorted(set(current_scope) - set(stored_scope)))
     removed = tuple(sorted(set(stored_scope) - set(current_scope)))
@@ -1856,7 +2010,9 @@ def frozen_region_comparison(
 
     # The substitution test: does anything OTHER than scope differ?
     substituted = json.dumps(
-        _frozen_region_payload(plan_text, scope_paths_override=stored_scope),
+        _frozen_region_payload(
+            plan_text, scope_paths_override=stored_scope, state=state
+        ),
         sort_keys=True,
         ensure_ascii=True,
     )
@@ -1885,7 +2041,12 @@ def frozen_region_comparison(
     return FrozenRegionComparison(added, removed, non_scope_identical, True, "")
 
 
-def _plan_is_grandfathered(text: str) -> bool:
+def _plan_is_grandfathered(
+    text: str,
+    *,
+    state: Optional[Any] = None,
+    doc: Optional[Any] = None,
+) -> bool:
     """True when the plan's ``Scope-Paths`` is exactly the reserved ``grandfathered`` sentinel.
 
     Needed because :func:`_frozen_scope_paths` returns ``[]`` for BOTH a grandfathered plan and a plan
@@ -1895,8 +2056,8 @@ def _plan_is_grandfathered(text: str) -> bool:
     from agent_workflows import ipd_lint as _lint
     from agent_workflows import ipd_schema as _schema
 
-    doc = _lint.parse(text)
-    sp_value = doc.meta_fields.get(_schema.META_SCOPE_PATHS)
+    parsed_doc = doc if doc is not None else _lint.parse(text, state=state)
+    sp_value = parsed_doc.meta_fields.get(_schema.META_SCOPE_PATHS)
     if not sp_value:
         return False
     _paths, is_grandfathered, _errs = _schema.parse_scope_paths(sp_value)
@@ -2118,7 +2279,8 @@ def begin(
         return BeginResult(
             EXIT_CANNOT_RUN, None, None, f"cannot read plan file {plan_path}: {exc}"
         )
-    doc = _lint.parse(plan_text)
+    plan_state = _resolve_plan_state(plan_path, plan_text, repo_root=repo_root)
+    doc = _lint.parse(plan_text, state=plan_state, path=plan_path)
     plan_id = (doc.meta_fields.get("Id") or "").strip()
     if not plan_id or not _schema._core.is_valid_id6(plan_id):
         return BeginResult(
@@ -2165,7 +2327,9 @@ def begin(
 
     # 5. freeze requirements + Scope-Paths (BEFORE the baseline check, which scopes to these paths).
     try:
-        frozen = run_freeze.freeze_requirements(_requirements_from_plan(plan_text))
+        frozen = run_freeze.freeze_requirements(
+            _requirements_from_plan(plan_text, state=plan_state, doc=doc)
+        )
     except ValueError as exc:
         return BeginResult(
             EXIT_CANNOT_RUN,
@@ -2182,7 +2346,7 @@ def begin(
     #    UNOWNED dirty path, which is exactly the rule applied here, so the two gates now agree.
     #    WHICH baseline is measured depends on `isolated_baseline` (lanetruth-02, z2isfg): this tree
     #    when the turn will execute here, the frozen base COMMIT when it will execute in a fresh lane.
-    scope_paths = _frozen_scope_paths(plan_text)
+    scope_paths = _frozen_scope_paths(plan_text, state=plan_state, doc=doc)
     in_scope_dirty = _baseline_ambiguity(
         repo_root, scope_paths, isolated_baseline=isolated_baseline
     )
@@ -2223,9 +2387,9 @@ def begin(
         "plan_content_digest": plan_content_digest(plan_text),
         # The validity key as of schema v2 (wtiso-03 E-02, fixing xmqv5l): the frozen
         # requirements+scope contract, which a correct self-execution does not change.
-        "frozen_region_digest": frozen_region_digest(plan_text),
+        "frozen_region_digest": frozen_region_digest(plan_text, state=plan_state),
         "requirement_digest": frozen.requirement_digest,
-        "scope_paths": _frozen_scope_paths(plan_text),
+        "scope_paths": _frozen_scope_paths(plan_text, state=plan_state, doc=doc),
         "base_head": head,
         "actor": actor,
         "timestamp": timestamp,
@@ -2286,7 +2450,9 @@ def refreeze_receipt(
         plan_text = plan_path.read_text(encoding="utf-8")
     except OSError as exc:
         return False, f"could not read plan {plan_path}: {exc}"
-    plan_id = (_lint.parse(plan_text).meta_fields.get("Id") or "").strip()
+    plan_state = _resolve_plan_state(plan_path, plan_text, repo_root=repo_root)
+    doc = _lint.parse(plan_text, state=plan_state, path=plan_path)
+    plan_id = (doc.meta_fields.get("Id") or "").strip()
     if not plan_id:
         return (
             False,
@@ -2299,7 +2465,9 @@ def refreeze_receipt(
     except (OSError, ValueError):
         return False, f"no readable begin receipt at {rcpt_path} to re-freeze"
     try:
-        frozen = run_freeze.freeze_requirements(_requirements_from_plan(plan_text))
+        frozen = run_freeze.freeze_requirements(
+            _requirements_from_plan(plan_text, state=plan_state, doc=doc)
+        )
     except ValueError as exc:
         return False, f"the plan's requirements could not be frozen: {exc}"
     previous = {
@@ -2309,9 +2477,9 @@ def refreeze_receipt(
         "scope_paths": receipt.get("scope_paths"),
     }
     receipt["plan_content_digest"] = plan_content_digest(plan_text)
-    receipt["frozen_region_digest"] = frozen_region_digest(plan_text)
+    receipt["frozen_region_digest"] = frozen_region_digest(plan_text, state=plan_state)
     receipt["requirement_digest"] = frozen.requirement_digest
-    receipt["scope_paths"] = _frozen_scope_paths(plan_text)
+    receipt["scope_paths"] = _frozen_scope_paths(plan_text, state=plan_state, doc=doc)
     receipt.setdefault("refrozen", []).append(
         {"at": timestamp, "actor": actor, "reason": reason, "previous": previous}
     )
@@ -3362,6 +3530,7 @@ class DerivedBaseline(NamedTuple):
     date: str  # committer date, ISO-8601
     plan_text: str
     path_at_sha: str
+    state: Any = None
 
 
 def derive_baseline(
@@ -3399,12 +3568,20 @@ def derive_baseline(
             return None
         sha = out.strip()
         text = _show(sha, rel) if storage_ctx.mode == "in-tree" else None
-        if text is None:
+        base_state: Any = None
+        if text is not None:
+            from agent_workflows import artifact_meta as _meta
+            from agent_workflows import check_engine as _ce
+
+            with _meta.ephemeral_if_uninitialized():
+                base_state, _bh, _bid = _ce._read_plan_state_at(repo_root, sha, rel)
+        else:
             try:
                 text = plan_path.read_text(encoding="utf-8")
             except OSError:
                 return None
-        return DerivedBaseline(sha, _date(sha), text, rel)
+            base_state = _resolve_plan_state(plan_path, text, repo_root=repo_root)
+        return DerivedBaseline(sha, _date(sha), text, rel, state=base_state)
 
     if storage_ctx.mode != "in-tree":
         return None
@@ -3450,7 +3627,7 @@ def derive_baseline(
             if st_status in ("approved", "auto-approved"):
                 text = _show(sha, path_at)
                 if text is not None:
-                    return DerivedBaseline(sha, _date(sha), text, path_at)
+                    return DerivedBaseline(sha, _date(sha), text, path_at, state=st)
     return None
 
 
@@ -3478,7 +3655,12 @@ def _no_cutover_hint(repo_root: Path, feature: str) -> str:
 
 
 def _synthetic_receipt(
-    plan_id: str, plan_rel: str, baseline: DerivedBaseline, source: str
+    plan_id: str,
+    plan_rel: str,
+    baseline: DerivedBaseline,
+    source: str,
+    *,
+    state: Optional[Any] = None,
 ) -> Dict[str, Any]:
     """An IN-MEMORY receipt equivalent to the one `begin` would have written at ``baseline``.
 
@@ -3488,14 +3670,15 @@ def _synthetic_receipt(
     """
 
     text = baseline.plan_text
+    use_state = state if state is not None else baseline.state
     return {
         "schema_version": RECEIPT_SCHEMA_VERSION,
         "kind": "ipd_begin_receipt",
         "plan_id": plan_id,
         "plan_path": plan_rel,
         "plan_content_digest": plan_content_digest(text),
-        "frozen_region_digest": frozen_region_digest(text),
-        "scope_paths": _frozen_scope_paths(text),
+        "frozen_region_digest": frozen_region_digest(text, state=use_state),
+        "scope_paths": _frozen_scope_paths(text, state=use_state),
         "base_head": baseline.sha,
         "actor": None,
         "timestamp": baseline.date,
@@ -3575,7 +3758,8 @@ def finalize_precheck(
             evidence,
             (),
         )
-    doc = _lint.parse(plan_text)
+    plan_state = _resolve_plan_state(plan_path, plan_text, repo_root=repo_root)
+    doc = _lint.parse(plan_text, state=plan_state, path=plan_path)
     plan_id = (doc.meta_fields.get("Id") or "").strip()
     if not plan_id:
         return (
@@ -3697,7 +3881,7 @@ def finalize_precheck(
     else:
         evidence["receipt_source"] = RECEIPT_SOURCE_BEGIN
     widened_paths: List[str] = []
-    if not receipt_is_current(receipt, plan_text):
+    if not receipt_is_current(receipt, plan_text, state=plan_state):
         # THE ONE MISMATCH CLASS THAT IS A DECLARATION, NOT A CONTRACT REWRITE (rcptwiden `63425h`
         # E-04). The digest is still the fast path and still the authority for "unchanged"; this
         # structural comparison runs ONLY here, after the digest has already said "different", so an
@@ -3707,7 +3891,9 @@ def finalize_precheck(
         # `run-20260917T023628Z-4108757` while the CONCEALED equivalent finalized. Every other
         # mismatch - a removal, a mixed add-and-remove, a rewritten requirement, a directory/glob
         # addition, an ineligible receipt shape - still refuses with the identical message below.
-        cmp_result = frozen_region_comparison(receipt, plan_text, repo_root=repo_root)
+        cmp_result = frozen_region_comparison(
+            receipt, plan_text, repo_root=repo_root, state=plan_state
+        )
         if not widening_is_acceptable(cmp_result):
             # `FINDING_RECEIPT_STALE` IS this shipped string (see the constant), so naming it here
             # changes no emitted byte while giving a caller the third id to branch on.
@@ -4028,7 +4214,7 @@ def _pre_commit_phase_leaves_manifests_untouched() -> str:
 
     Stated as one named, testable claim rather than left implicit in a comment, because the whole
     correctness of plan `4xt6u4`'s fix rests on it and a future change could silently break it. If the
-    pre-commit phase ever starts writing the shared `INDEX.json`/`INDEX.md` again, this claim becomes
+    pre-commit phase ever starts writing the shared static index manifests again, this claim becomes
     false and a rollback would once more have real damage to repair - at which point the journal
     snapshot that `4xt6u4` OQ-01 considered (`index_json_before`/`index_md_before`) becomes the right
     mechanism after all. The test that pins this is what should fail first in that future.
@@ -4049,7 +4235,7 @@ def _pre_commit_phase_leaves_manifests_untouched() -> str:
     return (
         "the pre-commit phase performs its mutations in a coordinator worktree and the plans "
         "manifests are gitignored, and no phase of finalize regenerates them, so the SHARED "
-        "INDEX.json/INDEX.md are never written; a rollback therefore restores them by not writing them."
+        "static index manifests are never written; a rollback therefore restores them by not writing them."
     )
 
 
@@ -4763,11 +4949,11 @@ def _rollback_precommit(
 
     IT DELIBERATELY DOES NOT TOUCH THE PLANS MANIFESTS, AND THAT IS WHAT MAKES A FAILED TRANSITION
     LEAVE NO TRACE (plan `4xt6u4`). It used to "regenerate the plans index from the CURRENT corpus"
-    as its last step, which WROTE `INDEX.json`/`INDEX.md` rather than restoring whatever state they
+    as its last step, which WROTE the retired static index manifests rather than restoring whatever state they
     were in. MEASURED at HEAD `daa48f42` with `fault_injection="after_move"` against a tree that had
     no manifests: the plan was correctly restored to `pending/`, the `executed/` copy was removed and
     HEAD was unmoved, yet `git status --porcelain` went from `''` to
-    `?? .aw/records/plans/INDEX.json` + `?? .aw/records/plans/INDEX.md`. A rollback whose documented
+    untracked plans index manifest files. A rollback whose documented
     job is to restore the tree it started from was itself the only thing changing it.
 
     WHY NOT WRITING IS THE COMPLETE FIX, rather than snapshotting the manifests in the journal and
@@ -4911,6 +5097,57 @@ def _rollback_precommit(
         except OSError as exc:
             return (False, f"rollback could not restore {orig_rel}: {exc}")
 
+    # 2b. Restore companion `meta/<plan_id>.jsonl` to its pre-mutation bytes when snapshotted
+    #     (non-git / companion-lane-staged direct mutation). Never deletes a pre-existing log;
+    #     refuses with unknown-outcome if a concurrent writer altered the log outside our write.
+    meta_rel = journal.get("meta_log_path")
+    meta_orig_bytes = journal.get("meta_log_original_bytes")
+    if meta_rel and isinstance(meta_orig_bytes, str):
+        meta_p = Path(meta_rel)
+        meta_abs = meta_p if meta_p.is_absolute() else (plan_root / meta_rel)
+        meta_written = journal.get("meta_log_written_bytes")
+        try:
+            current_meta: Optional[str] = meta_abs.read_text(encoding="utf-8")
+        except OSError:
+            current_meta = None
+        if current_meta is None:
+            restore_meta = True
+        elif current_meta == meta_orig_bytes:
+            restore_meta = False
+        elif isinstance(meta_written, str) and current_meta == meta_written:
+            restore_meta = True
+        elif meta_written is None and current_meta.startswith(meta_orig_bytes):
+            restore_meta = True
+        elif shared_tree_untouched:
+            restore_meta = False
+        else:
+            return (
+                False,
+                "unknown-outcome: the plan's companion metadata log {0} holds content this "
+                "transaction did not write (a concurrent writer's in-flight edit); refusing a "
+                "destructive restore. Those bytes are intact and were NOT overwritten.".format(
+                    meta_rel
+                ),
+            )
+        if restore_meta:
+            try:
+                meta_abs.parent.mkdir(parents=True, exist_ok=True)
+                meta_mode = journal.get("meta_log_original_mode")
+                if meta_mode is None:
+                    meta_mode = replacement_mode(meta_abs)
+                fd, tmp = tempfile.mkstemp(
+                    dir=str(meta_abs.parent), prefix=".rb-meta-", suffix=".jsonl"
+                )
+                with os.fdopen(fd, "w", encoding="utf-8") as fh:
+                    fh.write(meta_orig_bytes)
+                os.chmod(tmp, meta_mode)
+                os.replace(tmp, str(meta_abs))
+            except OSError as exc:
+                return (
+                    False,
+                    f"rollback could not restore companion metadata log {meta_rel}: {exc}",
+                )
+
     # 3. Restore the exact prior Git-index entries for lifecycle-owned paths (no disjoint work).
     #    Since mutations moved into a coordinator-owned worktree (plan `u23gbn`), the shared index
     #    is normally untouched, so the common case is a no-op that writes nothing (F-5). When an
@@ -4954,10 +5191,10 @@ def _rollback_precommit(
                 pass
 
     # 4. The plans manifests are DELIBERATELY NOT TOUCHED. See this function's docstring for the
-    #    measurement: nothing in the pre-commit phase writes the shared `INDEX.json`/`INDEX.md`, so
+    #    measurement: nothing in the pre-commit phase writes the shared static index manifests, so
     #    they are already in their pre-attempt state by the time we get here, and regenerating them
     #    (which is what this step used to do) is the ONLY thing that made a failed transition leave
-    #    `?? INDEX.json` / `?? INDEX.md` behind in a tree that had none. Do not "helpfully" restore
+    #    untracked index manifest files behind in a tree that had none. Do not "helpfully" restore
     #    the refresh here: a rollback that writes a generated view cannot leave the tree as it found
     #    it, and on the ABSENT path it cannot even tell created-and-ignored from never-existed.
     #    The success path's fail-loud refresh is the one that matters and is untouched.
@@ -4990,13 +5227,19 @@ def _early_recovery_result(
     A PRE-COMMIT phase deliberately returns None: the plan is still in its origin directory, and the
     transaction's own resume-rollback (in `_finalize_transaction`) handles it.
     """
+    from agent_workflows import artifact_meta as _meta
     from agent_workflows import ipd_lint as _lint0
 
     try:
         plan_text = plan_path.read_text(encoding="utf-8")
     except OSError:
         return None
-    early_id = (_lint0.parse(plan_text).meta_fields.get("Id") or "").strip()
+    plan_state = _resolve_plan_state(plan_path, plan_text, repo_root=repo_root)
+    early_id = (
+        _lint0.parse(plan_text, state=plan_state, path=plan_path).meta_fields.get("Id")
+        or _meta.read_mirror_id6(plan_text)
+        or ""
+    ).strip()
     if not early_id:
         return None
     journal = read_finalize_journal(repo_root, early_id)
@@ -5116,7 +5359,7 @@ ROLLUP_SHARED_GATES: Tuple[str, ...] = (
     # COORDINATOR-OWNED WORKTREE since plan `u23gbn`, not in the shared checkout, so the shared tree is
     # never mid-move; the shared tree is then brought into line by the refusing fast-forward below.
     "plan-move",
-    # NO PLANS-INDEX REFRESH (plan `lywgzs`). Neither path regenerates `INDEX.json`/`INDEX.md` any
+    # NO PLANS-INDEX REFRESH (plan `lywgzs`). Neither path regenerates static index manifests any
     # more: spec `4sd62s` 4.5 replaces the INDEX files with the SQLite metadata cache, and AC-26 makes
     # finalize rely on that cache's freshness rule instead, so there is no index gate to share.
     # The single PATH-SCOPED lifecycle commit over exactly `owned_paths` (never `git add -A`), produced
@@ -5260,33 +5503,56 @@ def rollup_history_message(
 
 
 def _assert_rollup_touched_only_owned_paths(
-    repo_root: Path, plan_rel: str
+    repo_root: Path,
+    plan_rel: str,
+    *,
+    meta_rel: Optional[str] = None,
 ) -> Optional[str]:
-    """Refuse if the orchestrator's own plan file is DIRTY before the rollup mutates anything.
+    """Refuse if the orchestrator's own plan file or companion log is DIRTY before the rollup mutates anything.
 
     THE PROPERTY THIS DEFENDS, per `ROLLUP_OMITTED_GATES['scope-delta-reconciliation']`. Dropping the
     receipt drops `base_head`, hence the whole scope delta. That is safe only because a rollup makes
     no code edits, so its only changed paths are the lifecycle artifacts the transaction owns. This
     verifies the one part of that which could be false: someone (an agent mid-edit, a human) having
-    uncommitted changes to the very plan the rollup is about to rewrite and commit. Committing that
-    would sweep another party's work into a lifecycle commit and attribute it to the runner.
+    uncommitted changes to the very plan or companion `meta/<id6>.jsonl` log the rollup is about to
+    rewrite and commit. Committing that would sweep another party's work into a lifecycle commit and
+    attribute it to the runner.
 
     Deliberately NARROW. It does NOT inspect the rest of the working tree, because in a shared
     checkout a co-worker's unrelated dirty file is expected, is not the rollup's business, and is
     exactly what `_working_tree_path_is_owned` already declines to judge on the main path. Returns a
     refusal string, or None when clean.
     """
-    rc, out, _err = _git(repo_root, ["status", "--porcelain", "--", plan_rel])
+    if meta_rel is None:
+        plan_abs = repo_root / plan_rel
+        if plan_abs.is_file():
+            try:
+                from agent_workflows import artifact_meta as _meta
+
+                pid = _meta.read_mirror_id6(plan_abs.read_text(encoding="utf-8"))
+                if pid:
+                    meta_rel = _companion_meta_log_rel(
+                        repo_root, _plans_dir_of(repo_root, plan_abs), pid
+                    )
+            except Exception:
+                meta_rel = None
+    paths = [plan_rel] + ([meta_rel] if meta_rel else [])
+    rc, out, _err = _git(repo_root, ["status", "--porcelain", "--", *paths])
     if rc != 0:
         return None  # not a git repo / git unavailable: the commit step reports authoritatively
     dirty = [ln for ln in out.splitlines() if ln.strip()]
     if not dirty:
         return None
+    target_desc = (
+        f"the orchestrator's own plan file {plan_rel} or companion metadata log {meta_rel}"
+        if meta_rel
+        else f"the orchestrator's own plan file {plan_rel}"
+    )
     return (
-        f"the orchestrator's own plan file {plan_rel} has UNCOMMITTED changes "
+        f"{target_desc} has UNCOMMITTED changes "
         f"({'; '.join(s.strip() for s in dirty)}). A rollup makes no code edits, so it performs no "
         "scope reconciliation (it has no begin receipt and therefore no base_head to diff against); "
-        "committing a dirty plan file would sweep someone else's in-flight edit into a lifecycle "
+        "committing a dirty plan file or companion log would sweep someone else's in-flight edit into a lifecycle "
         "commit and attribute it to the runner. Land or set that edit aside and re-run."
     )
 
@@ -5455,7 +5721,9 @@ def retire_orchestrator(
         return FinalizeResult(
             EXIT_CANNOT_RUN, None, f"cannot read plan: {exc}", evidence
         )
-    meta = _lint.parse(plan_text).meta_fields
+    plan_state = _resolve_plan_state(plan_path, plan_text, repo_root=repo_root)
+    doc = _lint.parse(plan_text, state=plan_state, path=plan_path)
+    meta = doc.meta_fields
     plan_id = (meta.get("Id") or "").strip()
     if not plan_id:
         return FinalizeResult(
@@ -5532,8 +5800,11 @@ def retire_orchestrator(
     storage_ctx = _plan_storage_context(repo_root, plan_path)
     plan_rel = _repo_relative(repo_root, plan_path)
     if storage_ctx.git_root is not None:
+        rollup_meta_rel = _companion_meta_log_rel(
+            storage_ctx.git_root, _plans_dir_of(repo_root, plan_path), plan_id
+        )
         unowned = _assert_rollup_touched_only_owned_paths(
-            storage_ctx.git_root, storage_ctx.plan_git_rel
+            storage_ctx.git_root, storage_ctx.plan_git_rel, meta_rel=rollup_meta_rel
         )
         if unowned is not None:
             return FinalizeResult(
@@ -5548,7 +5819,7 @@ def retire_orchestrator(
     # Audited before retirement so an orchestrator cannot reach executed carrying untyped or
     # uncovered checklist rows (spec 77tr3o / IPD kjqqzf E-02).
     row_result = _lint.orchestrator_row_conformance(
-        plan_text, doc=_lint.parse(plan_text)
+        plan_text, doc=_lint.parse(plan_text, state=plan_state, path=plan_path)
     )
     if row_result.applies and not row_result.conforming:
         finding_messages = "; ".join(r.message for r in row_result.findings)
@@ -5787,8 +6058,10 @@ def finalize(
         try:
             from agent_workflows import ipd_lint as _lint
 
+            p_text = plan_path.read_text(encoding="utf-8")
+            p_state = _resolve_plan_state(plan_path, p_text, repo_root=repo_root)
             plan_id = (
-                _lint.parse(plan_path.read_text(encoding="utf-8")).meta_fields.get("Id")
+                _lint.parse(p_text, state=p_state, path=plan_path).meta_fields.get("Id")
                 or ""
             ).strip()
         except OSError:
@@ -6064,6 +6337,27 @@ def _finalize_transaction(
         )
         rc, pre_head, _err = _git(repo_root, ["rev-parse", "HEAD"])
         pre_head = pre_head.strip() if rc == 0 else "unversioned"
+        meta_abs = _companion_meta_log_path(plans_dir, plan_id)
+        meta_rel: Optional[str] = None
+        meta_orig_bytes: Optional[str] = None
+        meta_orig_mode: Optional[int] = None
+        if meta_abs is not None:
+            try:
+                meta_orig_bytes = meta_abs.read_text(encoding="utf-8")
+            except OSError as exc:
+                return FinalizeResult(
+                    EXIT_CANNOT_RUN,
+                    None,
+                    f"cannot read companion metadata log {meta_abs}: {exc}",
+                    evidence,
+                )
+            meta_orig_mode = replacement_mode(meta_abs)
+            meta_rel = (
+                meta_abs.resolve().relative_to(plan_root.resolve()).as_posix()
+                if _is_subpath(meta_abs, plan_root)
+                else str(meta_abs.resolve())
+            )
+        nongit_owned = [orig_rel, dest_rel] + ([meta_rel] if meta_rel else [])
         journal: Dict[str, Any] = {
             "schema_version": FINALIZE_JOURNAL_SCHEMA_VERSION,
             "plan_id": plan_id,
@@ -6073,7 +6367,7 @@ def _finalize_transaction(
             "original_mode": replacement_mode(plan_path),
             "dest_path": dest_rel,
             "pre_head": pre_head,
-            "owned_paths": [orig_rel, dest_rel],
+            "owned_paths": nongit_owned,
             "git_index_entries": {},
             "plan_git_mode": storage_ctx.mode,
             "receipt_id": plan_id,
@@ -6082,6 +6376,10 @@ def _finalize_transaction(
             "phase": PHASE_PREPARED,
             "created_at": _utc_now(),
         }
+        if meta_rel is not None and meta_orig_bytes is not None:
+            journal["meta_log_path"] = meta_rel
+            journal["meta_log_original_bytes"] = meta_orig_bytes
+            journal["meta_log_original_mode"] = meta_orig_mode
         if plan_root.resolve() != repo_root.resolve():
             journal["plan_git_root"] = str(plan_root.resolve())
         _write_finalize_journal(repo_root, journal)
@@ -6130,8 +6428,17 @@ def _finalize_transaction(
                 journal["moved_bytes"] = dest_path.read_text(encoding="utf-8")
             except OSError:
                 journal["moved_bytes"] = None
+            if meta_abs is not None and meta_abs.is_file():
+                try:
+                    journal["meta_log_written_bytes"] = meta_abs.read_text(
+                        encoding="utf-8"
+                    )
+                except OSError:
+                    journal["meta_log_written_bytes"] = None
             journal["dest_path"] = dest_rel
-            journal["owned_paths"] = [orig_rel, dest_rel]
+            journal["owned_paths"] = [orig_rel, dest_rel] + (
+                [meta_rel] if meta_rel else []
+            )
             _write_finalize_journal(repo_root, journal)
             _fault("after_move")
         except _InjectedFault as exc:
@@ -6155,7 +6462,8 @@ def _finalize_transaction(
         .relative_to(tx_git_root.resolve())
         .as_posix()
     )
-    # The generated plans manifests (INDEX.json/INDEX.md) are deliberately ABSENT here. Finalize no
+    meta_rel = _companion_meta_log_rel(tx_git_root, plans_dir, plan_id)
+    # The retired static plans manifests are deliberately ABSENT here. Finalize no
     # longer writes them at all (plan `lywgzs`, spec `4sd62s` 4.5: the SQLite metadata cache replaces
     # them), and they are generated output that no `aw` verb commits, so naming
     # them here would (a) put a gitignored path in the `git add` set, which exits 1 and stages
@@ -6163,7 +6471,7 @@ def _finalize_transaction(
     # `git restore --staged -- <p>` emit a spurious "pathspec did not match" error for an untracked
     # path, precisely when something has already gone wrong. `aw index plans --check` byte-compares
     # a rebuild against the file ON DISK, never against git, so it is unaffected.
-    owned_paths = [tx_plan_rel, dest_rel]
+    owned_paths = [tx_plan_rel, dest_rel] + ([meta_rel] if meta_rel else [])
 
     # --- PREPARED: snapshot everything needed to roll back, atomically, before any mutation. ---
     rc, pre_head, _err = _git(tx_git_root, ["rev-parse", "HEAD"])
@@ -6175,7 +6483,7 @@ def _finalize_transaction(
     # rollback and nothing read them, because rollback regenerated the manifests from the corpus
     # instead; they were dead weight describing a restore that never happened, and they were removed
     # in `674f2c68`. `4xt6u4` then measured that the REGENERATION was itself the bug: it left
-    # `?? INDEX.json` / `?? INDEX.md` in a tree that had none, so a failed transition did not leave
+    # untracked index manifest files in a tree that had none, so a failed transition did not leave
     # the tree as it found it. The fix removed the regeneration rather than adding a restore, because
     # NOTHING in the pre-commit phase writes the shared manifests (they are gitignored and the
     # mutations happen in a coordinator worktree - see
@@ -6325,7 +6633,13 @@ def _finalize_transaction(
             # old path from disk, and `git add` on a vanished path exits 128 ("pathspec did not match
             # any files"), which would abort the whole transaction. The rename is already in this
             # worktree's index, so the commit carries BOTH halves of the move.
-            owned_paths = [tx_plan_rel, dest_rel]
+            wt_meta_rel = (
+                _companion_meta_log_rel(coord.path, wt_dest.parent.parent, plan_id)
+                or meta_rel
+            )
+            owned_paths = [tx_plan_rel, dest_rel] + (
+                [wt_meta_rel] if wt_meta_rel else []
+            )
             stage = list(owned_paths)
             add_paths = [p for p in owned_paths if (coord.path / p).exists()]
             if add_paths:
@@ -6473,7 +6787,7 @@ def _finalize_transaction(
     journal["lifecycle_commit"] = lifecycle_commit
     _write_finalize_journal(repo_root, journal)
 
-    # NO PLANS-INDEX REFRESH HERE (plan `lywgzs`). Finalize used to regenerate `INDEX.json`/`INDEX.md`
+    # NO PLANS-INDEX REFRESH HERE (plan `lywgzs`). Finalize used to regenerate static index manifests
     # at this point and fail the transaction when they did not converge. Spec `4sd62s` 4.5 replaces the
     # INDEX files with the SQLite metadata cache, and AC-26 makes finalize rely on that cache's
     # freshness rule instead, so a landed lifecycle commit goes straight to post-transition lint.

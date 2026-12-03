@@ -704,6 +704,46 @@ def stage_companion_lane_artifact(
 
     baseline = read_companion_staged_baseline(lane_root_res)
     baseline[rel.as_posix()] = _sha256_file(dest_res_target)
+
+    # Stage companion `meta/<id6>.jsonl` alongside v2 mirror artifacts so in-lane lint,
+    # status transitions, and finalize operate on the lane copy without mutating the live
+    # companion repo prior to integration.
+    meta_id6: str | None = None
+    try:
+        from agent_workflows import artifact_meta as _am
+
+        meta_id6 = _am.read_mirror_id6(payload.decode("utf-8", errors="replace"))
+    except Exception:
+        meta_id6 = None
+    if not meta_id6:
+        try:
+            from agent_workflows import artifact_naming as _an
+
+            parts = _an.identity_parts(source_res.name)
+            if parts:
+                meta_id6 = parts[3]
+        except Exception:
+            meta_id6 = None
+    if meta_id6:
+        meta_rel = Path("meta") / f"{meta_id6}.jsonl"
+        meta_src = records_root_res / meta_rel
+        if meta_src.is_file() and not meta_src.is_symlink():
+            try:
+                meta_src_res = meta_src.resolve()
+                meta_src_res.relative_to(records_root_res)
+            except (OSError, ValueError):
+                meta_src_res = None
+            if meta_src_res is not None and meta_src_res.is_file():
+                _assert_no_symlink_components(
+                    lane_root_res, Path(".aw") / "records" / meta_rel
+                )
+                meta_dest = dest_records_root / meta_rel
+                meta_dest.parent.mkdir(parents=True, exist_ok=True)
+                if not meta_dest.is_symlink():
+                    _atomic_write_bytes(meta_dest, meta_src_res.read_bytes())
+                    os.chmod(meta_dest, 0o644)
+                    baseline[meta_rel.as_posix()] = _sha256_file(meta_dest)
+
     write_companion_staged_baseline(lane_root_res, baseline)
 
     return lane_root_path / ".aw" / "records" / rel
@@ -3975,13 +4015,12 @@ def inventory_lane(
         if _is_within(path, accounted) or runner_shared.generated_manifest_paths(
             [path]
         ):
-            # THE GENERATED INDEX MANIFESTS (`INDEX.json`/`INDEX.md`) are driver-written too, and this
+            # RETIRED GENERATED INDEX MANIFESTS were driver-written prior to spec `4sd62s` 4.5, and this
             # was MEASURED rather than anticipated: `aw ipd finalize` - which the DRIVER runs, inside
             # the lane - used to regenerate them on every success, so EVERY successfully finalized lane
-            # held them. Finalize no longer writes them (plan `lywgzs`, spec `4sd62s` 4.5), but other
-            # `aw` verbs a lane may run can still regenerate them, and a lane can inherit stale copies.
-            # Without this clause the gate preserved every such lane forever, which is the "refusing
-            # always" failure that would make the whole rule useless.
+            # held them. Finalize no longer writes them (plan `lywgzs`, spec `4sd62s` 4.5), and
+            # `generated_manifest_paths` now returns an empty list while keeping the shared predicate
+            # call site intact.
             #
             # THE PREDICATE IS THE EXISTING SHARED ONE (`generated_manifest_paths`, spec R6.1), not a
             # second name list: the repository already has ONE definition of "this file is a generated
@@ -4026,6 +4065,10 @@ def inventory_lane(
             # SCOPED NARROWLY AND ON PURPOSE: exactly this one relative path, taken from
             # `record_history.SIDECAR_RELPATH` rather than pattern-matched, so no other `.jsonl` and no
             # other file under the records tree is swept in by accident.
+            #
+            # The metadata cutover (spec `4sd62s` 5.2 step 2, plan `g45vyv`) retired every sidecar
+            # writer, so no lane writes this file any more; the rule stays so a lane that still holds
+            # a leftover copy is not preserved for it.
             discardable.append(path)
         elif status == PORCELAIN_UNTRACKED:
             unknown_untracked.append(path)

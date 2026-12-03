@@ -1,41 +1,17 @@
+---
+id: xhr0dj
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/xhr0dj.jsonl; use `aw show xhr0dj`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Refuse an unsafe descriptive value at spec and release creation and give both trees the checker rule they never had
 
-- Date: 2026-09-29
-- Kind: orchestrator
-- Concern: BACKLOG ITEM `qbz8i1` REPORTS ONE DEFECT AND AUTHORING MEASURED THREE SEPARABLE ONES ON THE SAME VERBS, which is why this is a Set rather than a single plan. The item reports that `aw specs new` and `aw releases new` write an unvalidated `--summary` into front matter, so a newline injects real metadata. Reproduced exactly. But the same pass measured that (1) the injection is WORSE than filed, because through `--title` it FORGES A SPEC APPROVAL that `specs._read_status` returns and `aw attention` reports, contradicting the item's explicit claim that no approval can be forged; (2) `--date` is a PATH TRAVERSAL that writes a spec outside the records tree entirely, a different defect class the descriptive predicate provably cannot detect; and (3) the checker half the item calls for is NOT new policy, because `attention.unsafe-field` is already in the closed rule catalog, but it does need a decision about two committed specs that already violate the bound.
-- Scope: Orchestrate three children that together close the descriptive-value write paths (`uz05bl`), the filename derivation (`ribg85`), and the checker coverage (`ynhst5`) for the `specs` and `releases` trees. This plan holds ORCHESTRATION ONLY: every deliverable belongs to a child, and this file contributes no code, no test and no records repair of its own. EXCLUDES, in every child without exception: minting a new rule id, changing `attention_contract.is_safe_descriptive` or `MAX_DESCRIPTIVE_LEN`, changing the on-disk record grammar, guarding the shared positional `aw <tree> set` setter, and bounding a history-record message on LENGTH.
-- Scope-Paths: .aw/records/plans/pending/20260929-qbz8i1-00-xhr0dj-refuse-an-unsafe-descriptive-value-at-spec-and-release-creat.ipd.md
-- Item-Dependencies: none
-- Status: executed
-- Readiness: go-pending-approval
-- Coverage: pass
-- Coverage-Fingerprint: 87f85a3fe477e202d958f343bd304b715ffe81f2a1e2b4617294f8d21c53e6c1
-- Coverage-Checked: 2026-10-07 by uri/its_direct/pt3-claude-opus-5.5-1m-us
-- Work-Kind: bug
-- Priority: medium
-- From-Backlog: qbz8i1
-- Blocks-Release: next
-- Set: qbz8i1
-- Order: 0
-- Highest E allocated: 03
-- Author: opencode its_direct/pt3-claude-opus-5-1m-us
-- Id: xhr0dj
+## Concern
 
-## Workflow history
-- 2026-10-09 executed (aw agy run model=Gemini-3.8-Flash-High): RETIRED as the orchestrator rollup step of a runner Set completion, not executed by an agent: every child of Set qbz8i1 reached executed, so the runner (run run-20261009T024714Z-1667714) retired this Order-0 plan as bookkeeping. Its own E-*/V-* items were NOT performed; the runner superseded them by enforcing the ordering, the isolation and the per-child merge gate. Justifying children: uz05bl, ribg85, ynhst5.
-- 2026-10-08 approved (aw set): status set to approved
-- 2026-10-07 reviewed (aw set): APPROVE WITH REVISIONS APPLIED; PR-601 (MEDIUM, fixed), PR-602 (LOW, fixed), PR-603 (LOW, fixed), PR-604 (LOW, fixed). All three children re-verified executed with the evidence V-01..V-03 demand present; the four vectors were re-driven and all refused on the current tree; bare suite 5233 passed, 2 skipped; aw check specs/releases conforms. PR-601: the 'aw check all CLEAN' bar was unsatisfiable (exit 1 on unrelated findings), restated as no attention.unsafe-field finding and no worse than baseline. Coverage loop: 2 attempts, rows 3 -> 3. Record: .aw/records/reviews/20260929-qbz8i1-00-xhr0dj-refuse-an-unsafe-descriptive-value-at-spec-and-release-creat.review.md.
-- 2026-10-07 coverage pass (aw oc run): fingerprint 87f85a3fe477, model uri/its_direct/pt3-claude-opus-5.5-1m-us
-- 2026-10-07 coverage fail (aw oc run): fingerprint 7ec13aad3cdf, model uri/its_direct/pt3-claude-opus-5.5-1m-us
-- 2026-10-07 coverage pass (aw oc run): fingerprint c11a8b1ee377, model uri/its_direct/pt3-claude-opus-5.5-1m-us
-- 2026-10-07 to-review (aw set): returned to review: every child executed; each completion criterion and the Set-level gate names its owning child; coverage pass recorded
-- 2026-10-07 coverage pass (aw oc run): fingerprint ac87cdabcc3c, model uri/its_direct/pt3-claude-opus-5.5-1m-us
-- 2026-10-07 note (opencode its_direct/pt3-claude-opus-5.5-1m-us): every child is executed; each completion criterion and the Set-level gate now names the child that performed it.
-- 2026-10-06 draft (aw set): demoted to-review -> draft: returned to authoring by gradcover 52opph: uncovered obligation: The Set-level gate an executor must apply after the last child
+BACKLOG ITEM `qbz8i1` REPORTS ONE DEFECT AND AUTHORING MEASURED THREE SEPARABLE ONES ON THE SAME VERBS, which is why this is a Set rather than a single plan. The item reports that `aw specs new` and `aw releases new` write an unvalidated `--summary` into front matter, so a newline injects real metadata. Reproduced exactly. But the same pass measured that (1) the injection is WORSE than filed, because through `--title` it FORGES A SPEC APPROVAL that `specs._read_status` returns and `aw attention` reports, contradicting the item's explicit claim that no approval can be forged; (2) `--date` is a PATH TRAVERSAL that writes a spec outside the records tree entirely, a different defect class the descriptive predicate provably cannot detect; and (3) the checker half the item calls for is NOT new policy, because `attention.unsafe-field` is already in the closed rule catalog, but it does need a decision about two committed specs that already violate the bound.
 
-- 2026-10-06 coverage fail (aw oc run): fingerprint c97ac056fead, model uri/its_direct/pt3-claude-opus-5.5-1m-us
-- 2026-09-29 to-review (opencode its_direct/pt3-claude-opus-5-1m-us): Graduated backlog `qbz8i1` as a Set of three independent children rather than one plan, because authoring measured three distinct defect classes on the same verbs that no single predicate closes: `is_safe_descriptive` returns True for the traversal string, and no checker can see the newline, so each half needs its own fix and its own evidence. The item's own severity assessment was also corrected: it states the injection "does not currently forge an approval", which is true for `--summary` and FALSE for `--title`, where the injected bullet wins the first-match race. Four sibling residues found while measuring were filed as durable carriers rather than left in prose (`nw9dmz`, `7w6zsl`, `m5csyi`, `llnvwj`).
-- 2026-09-29 draft (opencode): created.
+## Scope
+
+Orchestrate three children that together close the descriptive-value write paths (`uz05bl`), the filename derivation (`ribg85`), and the checker coverage (`ynhst5`) for the `specs` and `releases` trees. This plan holds ORCHESTRATION ONLY: every deliverable belongs to a child, and this file contributes no code, no test and no records repair of its own. EXCLUDES, in every child without exception: minting a new rule id, changing `attention_contract.is_safe_descriptive` or `MAX_DESCRIPTIVE_LEN`, changing the on-disk record grammar, guarding the shared positional `aw <tree> set` setter, and bounding a history-record message on LENGTH.
 
 ## Goal
 

@@ -1,11 +1,9 @@
+---
+subject: l85xvi
+subject_type: ipd
+---
+<!-- aw-managed: review metadata lives in .aw/records/meta/l85xvi.jsonl; use aw show l85xvi; agents read .aw/AGENT_QUICKSTART.md -->
 # Review findings: plan l85xvi
-
-- Subject-Id: l85xvi
-- Subject-Type: ipd
-- Reviewed-At: 2026-10-12
-- Reviewer: opencode/its_direct/pt3-claude-opus-5.5-1m-us
-- Verdict: REVIEWED - OPEN QUESTIONS
-- Findings: PR-001 (HIGH, fixed), PR-002 (MEDIUM, fixed), PR-003 (MEDIUM, fixed), PR-004 (MEDIUM, fixed), PR-005 (LOW, fixed), PR-006 (LOW, fixed)
 
 ## Round 1
 

@@ -1,27 +1,32 @@
+---
+id: 5tapom
+status: approved
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/5tapom.jsonl; use `aw show 5tapom`; agents read .aw/AGENT_QUICKSTART.md -->
 # Spec: research lifecycle reliability (make research state, outcome, and provenance tool-owned and verifiable)
-
-- Date: 2026-08-24
-- Status: approved
-- Author: opencode its_direct/pt3-claude-opus-4.8-1m-us
-- Id: 5tapom
-- Blocks-Release: next
-- Parent: `.aw/records/specs/implemented/20260730-2152-01-agents-artifact-organization.spec.md` (the research-org
-  design, shipped as DECISIONS D123). This follow-on spec CORRECTS the gap between what the parent
-  REQUIRES (B1/B2/H2/F2: reliably identify not-yet-ingested research, compartmentalize by outcome, and
-  keep state tool-owned BECAUSE hand-typed status is unreliable) and what the parent's follow-on IPD
-  Set actually SHIPPED (a tool that writes `status: intake` and `consumed-by: []` only at CREATION and
-  never advances or validates them). It does not edit the parent (an `implemented` spec is
-  transition-frozen to deferred/superseded); it extends it.
-- Scope: the research lifecycle's RELIABILITY surfaces only - state advancement + unrun detection,
-  the `outcome`/`consumed-by` provenance fields as tooled and validated, and the attention/query
-  surfacing that consumes them. Implementation is a follow-on IPD Set (`reslife`). No change to the
-  filename grammar, the four-state vocabulary, or the shard layout (those shipped and work).
 
 This spec is the load-bearing rationale for the `reslife` IPD Set. It records the observed failure,
 the parent requirements it violates, the chosen design and why, and the acceptance criteria, so the
 IPD Set can be authored and reviewed against a single source of truth.
 
 ---
+
+## Parent
+
+`.aw/records/specs/implemented/20260730-oho30q-01-oho30q-agents-artifact-organization.spec.md` (the research-org
+design, shipped as DECISIONS D123). This follow-on spec CORRECTS the gap between what the parent
+REQUIRES (B1/B2/H2/F2: reliably identify not-yet-ingested research, compartmentalize by outcome, and
+keep state tool-owned BECAUSE hand-typed status is unreliable) and what the parent's follow-on IPD
+Set actually SHIPPED (a tool that writes `status: intake` and `consumed-by: []` only at CREATION and
+never advances or validates them). It does not edit the parent (an `implemented` spec is
+transition-frozen to deferred/superseded); it extends it.
+
+## Scope
+
+the research lifecycle's RELIABILITY surfaces only - state advancement + unrun detection,
+the `outcome`/`consumed-by` provenance fields as tooled and validated, and the attention/query
+surfacing that consumes them. Implementation is a follow-on IPD Set (`reslife`). No change to the
+filename grammar, the four-state vocabulary, or the shard layout (those shipped and work).
 
 ## 1. Problem statement (observed, with evidence)
 
@@ -144,12 +149,3 @@ This derivation is computed from the manifest (set membership, kind, and non-whi
   behavior to reproduce tool-assisted. Note: only the PACKAGING (new verb vs `aw archive`/`promote
   --suggest`) is deferred; the classifier deliverable ITSELF is now a hard acceptance criterion
   (Section 5, AC 5) so it cannot be silently dropped, closing the review finding SR-001.
-
-## Workflow history
-
-- 2026-11-09 note (aw specs): proofread per the technical writing standard (spec ecmw83 R-08); meaning unchanged
-- 2026-10-26 note (aw specs): 2026-10-25 spec audit: AC-5 back-fill of outcome/consumed-by (and dead-end archive proposal outside run sets) not built; maintainer chose via /askme to build it, tracked by backlog n4a06q. All other criteria verified at HEAD 5db4791c1.
-- 2026-09-25 note (aw specs): Amended via IPD 5e3nj2: two-axis research state (shelf status for answer docs, derived pipeline position unrun/partial/synthesized for prompt sets) and body-aware unrun derivation.
-- 2026-08-28 approved (aw set, --by-human): status set to approved
-
-- 2026-08-27 note (aw specs): Cross-ref: backlog sr47pt renames research status 'intake' -> 'todo' (intuitive 'you still need to do this'). The rename should RIDE WITH this spec's tool-owned state-advancement so 'todo' means genuinely-not-started (not the current overload where finished-but-unadvanced docs also read 'intake'). Same reliability gap this spec (H2) targets.

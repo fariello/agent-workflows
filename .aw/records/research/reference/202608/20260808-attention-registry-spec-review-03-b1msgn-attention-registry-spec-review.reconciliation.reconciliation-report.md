@@ -1,18 +1,13 @@
 ---
 id: b1msgn
-created: 20260808
-set: attention-registry-spec-review
-order: 03
-topic: [attention-registry, spec-review, external-review]
-model: reconciliation
-kind: reconciliation-report
 status: reference
-outcome: none-yet
-summary: Consolidated reconciliation of the gpt-5.6/Gemini/Sonnet-5 reviews of the attention-registry spec
-consumed-by: []
 ---
-
+<!-- aw-managed: metadata lives in .aw/records/meta/b1msgn.jsonl; use `aw show b1msgn`; agents read .aw/AGENT_QUICKSTART.md -->
 # Consolidated findings: attention registry and cross-tree status model
+
+## Summary
+
+Consolidated reconciliation of the gpt-5.6/Gemini/Sonnet-5 reviews of the attention-registry spec
 
 ## Executive conclusion
 

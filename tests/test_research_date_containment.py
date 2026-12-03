@@ -27,6 +27,7 @@ from agent_workflows import cli
 from agent_workflows import research_cmd
 from agent_workflows import research_contract as R
 from agent_workflows.project_context import resolve_verb_repo_root
+from tests.record_builder import RecordBuilder, assert_field
 
 
 class _ResearchContainmentTestCase(unittest.TestCase):
@@ -557,20 +558,26 @@ class TestResearchDetectionAsymmetry(_ResearchContainmentTestCase):
 
     def test_malformed_in_tree_detection_asymmetry(self):
         """Pin F-13: malformed-but-in-tree record is caught by index --check but passes check research."""
+        cfg = self.repo_dir / ".aw" / "config"
+        cfg.mkdir(parents=True, exist_ok=True)
+        (cfg / "project.json").write_text('{"metadata_schema": 2}\n', encoding="utf-8")
         malformed = self.research_root / "9999-99-99-mal-00-bei2d5-mal.findings.md"
-        content = research_cmd.build_frontmatter(
+        RecordBuilder(self.repo_dir).materialize(
+            "research",
             id6="bei2d5",
-            created="9999-99-99",
-            set_id="mal",
-            order="00",
-            topic=[],
-            model=None,
-            kind="findings",
-            status="todo",
-            outcome="none-yet",
-            summary="malformed in-tree doc",
+            fields={
+                "created": "9999-99-99",
+                "set": "mal",
+                "order": 0,
+                "topic": [],
+                "research_kind": "findings",
+                "status": "todo",
+                "outcome": "none-yet",
+                "summary": "malformed in-tree doc",
+            },
+            body="# Malformed\n",
+            destination=malformed,
         )
-        malformed.write_text(content, encoding="utf-8")
 
         # 1. index --check flags name-invalid
         rc_idx, out_idx, err_idx = self._run(["research", "index", "--check"])
@@ -609,11 +616,10 @@ class TestResearchNonRegressions(_ResearchContainmentTestCase):
             self.research_root / "20260929-conf1-01-fx1234-conf1.findings.md"
         )
         self.assertTrue(expected_file.exists())
-        text = expected_file.read_text(encoding="utf-8")
-        self.assertIn("id: fx1234", text)
-        self.assertIn("created: 20260929", text)
-        self.assertIn("set: conf1", text)
-        self.assertIn("kind: findings", text)
+        assert_field(expected_file, "id", "fx1234")
+        assert_field(expected_file, "created", "20260929")
+        assert_field(expected_file, "set", "conf1")
+        assert_field(expected_file, "research_kind", "findings")
 
     def test_omitted_date_defaults_to_today(self):
         """Omitting --date defaults to today's date for new, new-comparison, and adopt."""

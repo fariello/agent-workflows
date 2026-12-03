@@ -1,10 +1,9 @@
+---
+subject: 6kwd2e
+subject_type: spec
+---
+<!-- aw-managed: review metadata lives in .aw/records/meta/6kwd2e.jsonl; use aw show 6kwd2e; agents read .aw/AGENT_QUICKSTART.md -->
 # Review findings: spec 6kwd2e
-
-- Subject-Id: 6kwd2e
-- Subject-Type: spec
-- Reviewed-At: 2026-09-13
-- Reviewer: opencode/its_direct/pt3-claude-opus-5-1m-us
-- Verdict: APPROVE WITH REVISIONS APPLIED
 
 ## Round 1
 

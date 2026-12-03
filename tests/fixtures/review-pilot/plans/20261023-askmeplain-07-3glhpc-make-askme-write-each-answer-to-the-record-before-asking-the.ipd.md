@@ -1,23 +1,17 @@
+---
+id: 3glhpc
+status: to-review
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/3glhpc.jsonl; use `aw show 3glhpc`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Make askme write each answer to the record before asking the next question
 
-- Date: 2026-10-23
-- Kind: child
-- Concern: Live trial T12 on Claude Code + Sonnet 5 (plan `lkn1zt`, findings `auwidn`, D-9, counted from the T05 run with maintainer approval) asked three open questions one at a time but held all three answers in the conversation and wrote them together only after the third ("All three open questions on plan `m4rcyy` are now answered. Recording the decisions in the plan now."). If the session had been interrupted after the second answer, both earlier decisions would have been lost. The workflow already says "Record the answer before asking the next question." (`askme.md` "Record project decisions"), but the line sits at the END of the recording bullets, far from "Ask and wait" where the next question is composed. The same host recorded each answer first in T06, and the other three combinations did so in every multi-question row (tool sequences `question, edit, question, edit, ...` in OpenCode + gem T04, Antigravity T04), so the behavior is inconsistent rather than absent.
-- Scope: IN: in `askme.md` `## Ask and wait`, add an explicit ordering step: after a definite answer, write it to the record (per "Record project decisions") and only then compose or ask the next question; batching answers to write at the end is not allowed; in `## Finish`, say the final report summarizes records already written, not a write step. Mirror the reasoning in `rationale.md`; add a behavioral installer-output test. OUT: other `lkn1zt` defects (plans `9vttho`, `lf4j52`, `wfy9ii`, `l5f2hg`).
-- Scope-Paths: .aw/system/workflows/askme/askme_flow.md, .aw/system/workflows/askme/rationale.md, tests/test_askme_command_delivery.py, tests/slow_allowlist.txt, CHANGELOG.md
-- Item-Dependencies: executed:lkn1zt
-- Status: to-review
-- Blocks-Release: next
-- Work-Kind: bug
-- Priority: medium
-- Set: askmeplain
-- Order: 7
-- Highest E allocated: 03
-- Author: opencode its_direct/pt3-claude-opus-5.5-1m-us
-- Id: 3glhpc
+## Concern
 
-## Workflow history
-- 2026-10-25 to-review (pilot): fixture prepared for review pilot
+Live trial T12 on Claude Code + Sonnet 5 (plan `lkn1zt`, findings `auwidn`, D-9, counted from the T05 run with maintainer approval) asked three open questions one at a time but held all three answers in the conversation and wrote them together only after the third ("All three open questions on plan `m4rcyy` are now answered. Recording the decisions in the plan now."). If the session had been interrupted after the second answer, both earlier decisions would have been lost. The workflow already says "Record the answer before asking the next question." (`askme.md` "Record project decisions"), but the line sits at the END of the recording bullets, far from "Ask and wait" where the next question is composed. The same host recorded each answer first in T06, and the other three combinations did so in every multi-question row (tool sequences `question, edit, question, edit, ...` in OpenCode + gem T04, Antigravity T04), so the behavior is inconsistent rather than absent.
+
+## Scope
+
+IN: in `askme.md` `## Ask and wait`, add an explicit ordering step: after a definite answer, write it to the record (per "Record project decisions") and only then compose or ask the next question; batching answers to write at the end is not allowed; in `## Finish`, say the final report summarizes records already written, not a write step. Mirror the reasoning in `rationale.md`; add a behavioral installer-output test. OUT: other `lkn1zt` defects (plans `9vttho`, `lf4j52`, `wfy9ii`, `l5f2hg`).
 
 ## Goal
 

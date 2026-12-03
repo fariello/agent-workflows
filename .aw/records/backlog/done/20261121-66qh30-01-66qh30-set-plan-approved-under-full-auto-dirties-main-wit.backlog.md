@@ -1,16 +1,13 @@
-- Id: 66qh30
-- Status: done
-- Set: 66qh30
-- Work-Kind: bug
-- Priority: high
-- Summary: set_plan_approved under --full-auto dirties main with --no-commit causing 100% fail-merge on verified lanes
-- Short-Description: set_plan_approved under --full-auto dirties main with --no-commit causing 100% fail-merge on verified lanes
-
+---
+id: 66qh30
+status: done
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/66qh30.jsonl; use `aw show 66qh30`; agents read .aw/AGENT_QUICKSTART.md -->
 > Write and proofread this backlog item per the technical writing standard, `.aw/system/workflows/technical-writing/technical-writing.md` (`.agents/workflows/technical-writing/technical-writing.md` in a legacy-layout install), including requirement 12 (diagrams).
 
-## Workflow history
-- 2026-11-21 done (aw set): Fixed directly by commit 03a7dc3f5 (commits auto-approved under integration_lock; verified 3 passed in tests/test_runner_fullauto_and_sweep_fixes.py and live on pbdtss commit 53a698394)
-- 2026-11-21 created (aw backlog): set_plan_approved under --full-auto dirties main with --no-commit causing 100% fail-merge on verified lanes
+## Summary
+
+set_plan_approved under --full-auto dirties main with --no-commit causing 100% fail-merge on verified lanes
 
 ## Problem
 

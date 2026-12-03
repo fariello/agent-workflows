@@ -1,17 +1,8 @@
-- Id: rcjorx
-- Status: done
-- Graduated-To: rcjorx
-- Blocks-Release: next
-- Set: rcjorx
-- Priority: medium
-- Work-Kind: bug
-- Summary: Docs advertise --fields as a general agent-mode flag but only four runs subcommands accept it, so the documented example exits 2
-
-## Workflow history
-- 2026-10-01 set (aw backlog): closed by aw oc run: IPD 75ic2f executed (every IPD carrier is executed and this run executed .aw/records/plans/executed/20260929-rcjorx-01-75ic2f-wire-fields-onto-the-shared-output-mode-parents-so-every-age.ipd.md); evidence .aw/records/plans/executed/20260929-rcjorx-01-75ic2f-wire-fields-onto-the-shared-output-mode-parents-so-every-age.ipd.md
-- 2026-09-29 set (aw backlog): graduated by run run-20260929T021205Z-3914774: 75ic2f
-- 2026-09-28 created (aw backlog): Filed while authoring plan gygujf (from backlog 3f4ayi): the human guide's --fields example exits 2 with unrecognized arguments, and only the four runs subcommands wire the flag.
-
+---
+id: rcjorx
+status: done
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/rcjorx.jsonl; use `aw show rcjorx`; agents read .aw/AGENT_QUICKSTART.md -->
 MEASURED 2026-09-28 at HEAD `71aee0d3` while authoring plan `gygujf` from backlog item `3f4ayi`.
 
 THREE USER-FACING DOCUMENTS DESCRIBE `--fields` AS A GENERAL AGENT-MODE FLAG, AND IT IS NOT ONE. `docs/cli-human-guide.md` gives it as a worked example in its how-do-I table:
@@ -41,3 +32,7 @@ TWO CANDIDATE FIXES, and choosing between them is a real decision rather than a 
 RELATED BUT DISTINCT: `3f4ayi` (bug, gated) and its plan `gygujf` concern whether a projection produces a VALID record, i.e. the correctness of `agent_schema.filter_record_fields` once the flag IS accepted. This item concerns WHICH COMMANDS accept the flag at all. Fixing either leaves the other live, and note the interaction: fix (a) here would widen the blast radius of `3f4ayi`'s latent crash from four commands to all of them, so `gygujf` should land first.
 
 NOT FIXED IN `gygujf`: that plan's Scope-Paths cover `agent_schema.py`, its new test, and the `--fields` bullets in the two protocol documents. It does not touch `cli.py` (a CLI surface change) and does not touch `docs/cli-human-guide.md`. Filed so the defect has a carrier rather than living in that plan's prose.
+
+## Summary
+
+Docs advertise --fields as a general agent-mode flag but only four runs subcommands accept it, so the documented example exits 2

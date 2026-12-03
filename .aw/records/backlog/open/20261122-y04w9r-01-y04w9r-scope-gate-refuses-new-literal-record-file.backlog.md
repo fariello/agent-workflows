@@ -1,16 +1,13 @@
-- Id: y04w9r
-- Status: open
-- Set: y04w9r
-- Work-Kind: bug
-- Priority: medium
-- Summary: Do not refuse dispatch in stale_record_scope_paths when a plan creates a new literal file under .aw/records/
-- Short-Description: Do not refuse dispatch in stale_record_scope_paths when a plan creates a new literal file under .aw/records/
-- Blocks-Release: next
-
+---
+id: y04w9r
+status: open
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/y04w9r.jsonl; use `aw show y04w9r`; agents read .aw/AGENT_QUICKSTART.md -->
 > Write and proofread this backlog item per the technical writing standard, `.aw/system/workflows/technical-writing/technical-writing.md` (`.agents/workflows/technical-writing/technical-writing.md` in a legacy-layout install), including requirement 12 (diagrams).
 
-## Workflow history
-- 2026-11-22 created (aw backlog): Do not refuse dispatch in stale_record_scope_paths when a plan creates a new literal file under .aw/records/
+## Summary
+
+Do not refuse dispatch in stale_record_scope_paths when a plan creates a new literal file under .aw/records/
 
 ### Problem
 

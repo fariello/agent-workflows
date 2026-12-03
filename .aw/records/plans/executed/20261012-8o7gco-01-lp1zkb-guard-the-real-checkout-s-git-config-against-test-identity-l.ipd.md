@@ -1,30 +1,17 @@
+---
+id: lp1zkb
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/lp1zkb.jsonl; use `aw show lp1zkb`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Guard the real checkout's git config against test identity leaks and pin the leaking test
 
-- Date: 2026-10-12
-- Kind: child
-- Concern: Something in the test suite wrote `user.name = Test` / `user.email = test@example.com` into this repository's SHARED `.git/config` (the common dir every worktree reads), so 322 real runner and agent commits between 2026-10-08 01:31:49 and 2026-10-09 09:06:05 carry the test identity (backlog `8o7gco`). Nothing in the suite detects such a write, so it can recur silently.
-- Scope: (1) a pytest plugin, loaded by the root `conftest.py`, that snapshots the identity-bearing keys of the real checkout's git config files at session start, re-checks them after every test, FAILS the test that observed a change (naming the key, old and new value, and the file), and restores the snapshot so the damage is contained; (2) harden `tests/support.init_repo` so a failed `git init` can never fall through and run `git config` against an enclosing repository; (3) behavior tests for both; (4) one full-suite run including `slow` under the guard to pin and fix the leaking test, if it still leaks. No history rewrite, no change to product code under `agent_workflows/`.
-- Scope-Paths: conftest.py, tests/git_config_guard.py, tests/support.py, tests/test_git_config_guard.py
-- Item-Dependencies: none
-- Status: executed
-- Readiness: go-pending-approval
-- Work-Kind: bug
-- Priority: high
-- From-Backlog: 8o7gco
-- Blocks-Release: next
-- Set: 8o7gco
-- Order: 1
-- Highest E allocated: 05
-- Author: opencode model=its_direct/pt3-claude-opus-5.5-1m-us
-- Id: lp1zkb
+## Concern
 
-## Workflow history
-- 2026-10-13 executed (aw agy run model=Gemini-3.8-Flash-High): aw agy run self-finalize: lp1zkb verified (set 8o7gco, attempt 1).
-- 2026-10-12 approved (aw set): status set to approved
-- 2026-10-12 reviewed (opencode/its_direct/pt3-claude-opus-5.5-1m-us): /plan-review: APPROVE WITH REVISIONS APPLIED; PR-001, PR-002, PR-003, PR-004
+Something in the test suite wrote `user.name = Test` / `user.email = test@example.com` into this repository's SHARED `.git/config` (the common dir every worktree reads), so 322 real runner and agent commits between 2026-10-08 01:31:49 and 2026-10-09 09:06:05 carry the test identity (backlog `8o7gco`). Nothing in the suite detects such a write, so it can recur silently.
 
-- 2026-10-12 to-review (opencode model=its_direct/pt3-claude-opus-5.5-1m-us): authored from backlog 8o7gco; review-ready.
-- 2026-10-12 draft (opencode): created.
+## Scope
+
+(1) a pytest plugin, loaded by the root `conftest.py`, that snapshots the identity-bearing keys of the real checkout's git config files at session start, re-checks them after every test, FAILS the test that observed a change (naming the key, old and new value, and the file), and restores the snapshot so the damage is contained; (2) harden `tests/support.init_repo` so a failed `git init` can never fall through and run `git config` against an enclosing repository; (3) behavior tests for both; (4) one full-suite run including `slow` under the guard to pin and fix the leaking test, if it still leaks. No history rewrite, no change to product code under `agent_workflows/`.
 
 ## Goal
 

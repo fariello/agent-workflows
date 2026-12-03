@@ -1,10 +1,9 @@
+---
+subject: 1hfmpb
+subject_type: ipd
+---
+<!-- aw-managed: review metadata lives in .aw/records/meta/1hfmpb.jsonl; use aw show 1hfmpb; agents read .aw/AGENT_QUICKSTART.md -->
 # Review findings: plan 1hfmpb
-
-- Subject-Id: 1hfmpb
-- Subject-Type: ipd
-- Reviewed-At: 2026-11-12
-- Reviewer: antigravity/gemini
-- Verdict: APPROVE WITH REVISIONS APPLIED
 
 ## Round 1
 
@@ -38,7 +37,7 @@ This review ran at HEAD `bbbed0bb4` in a non-interactive runner review-sweep lan
 2. Yes. Moving `_update_frontmatter_metadata`, `_update_or_inject_set_metadata`, and `run_group_generic` onto `artifact_meta.append` governs per-record file locks (`platform_lock.held`), `artifact_core.atomic_write`, `4sd62s` AC-15 identity-field refusal (`id`), and pre-move batch refusal before `git_mv` or sidecar writes.
 3. Yes. Four `E-*` items span two core infrastructure modules (`agent_workflows/artifact_rename.py`, `agent_workflows/artifact_meta.py`) and coordinate behavior across seven existing test modules (`96` tests) plus `7yr827`'s legacy-writer suite.
 4. No. All three `- Scope-Paths:` entries are explicit file paths, not directory globs, though two are foundational shared modules.
-5. Yes. A defect in `--to-id6` identity minting, `aw group` batch refusal, or `prompts` rendering either breaks `4sd62s` AC-15 (`set id` refusal), violates prompt purity (`20260808-1958-01-prompt-purity-lint` R1/P4), leaves partial `git mv` state on batch refusal, or corrupts front matter across seven record types.
+5. Yes. A defect in `--to-id6` identity minting, `aw group` batch refusal, or `prompts` rendering either breaks `4sd62s` AC-15 (`set id` refusal), violates prompt purity (`20260808-dwlyjq-01-dwlyjq-prompt-purity-lint` R1/P4), leaves partial `git mv` state on batch refusal, or corrupts front matter across seven record types.
 
 AW-TIER: complex
 
@@ -56,7 +55,7 @@ AW-TIER: complex
 
 ### Step R3
 
-- Checked: `4sd62s` AC-15 identity-field refusal (`_check_owned_fields`), `validate_new_events` path-traversal check (`_check_path_safety` on `checkpoint.path`), descriptive-safety and leak-sanitizer checks (`_writer_ruleset`), per-record write locking (`platform_lock.held` under `.aw/state/locks/meta-<key>.lock`), prompt purity (`20260808-1958-01-prompt-purity-lint` R1/P4 and `ubac5n`), and pre-move batch validation in `run_group_generic`.
+- Checked: `4sd62s` AC-15 identity-field refusal (`_check_owned_fields`), `validate_new_events` path-traversal check (`_check_path_safety` on `checkpoint.path`), descriptive-safety and leak-sanitizer checks (`_writer_ruleset`), per-record write locking (`platform_lock.held` under `.aw/state/locks/meta-<key>.lock`), prompt purity (`20260808-dwlyjq-01-dwlyjq-prompt-purity-lint` R1/P4 and `ubac5n`), and pre-move batch validation in `run_group_generic`.
 - Encoding `--to-id6` identity minting as `checkpoint` (`PR-001`) preserves `_check_owned_fields`'s unconditional refusal of `op == "set"` on `"id"`, runs `_check_path_safety` on `checkpoint.path`, and preserves comment-less prompt purity (`test_rename_prompts`) as well as prose-only non-prompt purity (`a88210`). Running `dry_run=True` across all `targets` before `run_group_generic`'s `git_mv` loop (`PR-003`) prevents partial filesystem, git-index, or sidecar mutation when any target fails `validate_new_events`.
 
 ### Step R4
@@ -105,5 +104,5 @@ AW-TIER: complex
 |----|----------|--------|-------------------------|-------|------------|
 | D-1 | Which `artifact_meta` event op should represent `aw rename <type> --to-id6` initial identity minting without violating `4sd62s` AC-15 (`set id` refused)? | Emit `op: "checkpoint"` (`{"op": "checkpoint", "path": <records_rel_path>, "fields": {"id": id6}}`) when `_read_existing_id6` returns `None`, and render `"id"` idempotently in `artifact_meta.render_legacy` while keeping `op == "set"` strictly refused for `"id"`. | Relax `_check_owned_fields` to allow `op == "set"` on `"id"` (violates `4sd62s` AC-15); use `artifact_meta.create` (rewrites body + metadata from scratch rather than editing an existing legacy file in place). | `agent_workflows/artifact_meta.py:151`, `agent_workflows/artifact_meta.py:646`, `agent_workflows/artifact_meta.py:3872`, `4sd62s` AC-15 and AC-34 | yes |
 | D-2 | How should `_update_frontmatter_metadata` (`aw rename`) vs `_update_or_inject_set_metadata` (`aw group`) emit `Set` and `Order` events? | `_update_frontmatter_metadata` emits `op: "set"` fields only when `Set` or `Order` is already present in the file (`_SET_LINE_RE`/`_ORDER_LINE_RE` or `aw-prompt`), whereas `_update_or_inject_set_metadata` always emits `op: "set"` so `write_legacy` updates in place or injects per `D-2`, with `"order"` passed as `int` and formatted via `str(value)`. | Unconditionally emit `set` for `Set`/`Order` in both helpers (injects unwanted `- Set:`/`- Order:` bullets on `aw rename --order` or `--to-id6` for specs and walkthroughs). | `agent_workflows/artifact_rename.py:297`, `agent_workflows/artifact_rename.py:484`, `tests/test_artifact_rename.py:110`, `tests/test_spec_id6_filenames.py:316` | yes |
-| D-3 | How should `write_legacy` handle `plural == "prompts"` so both `test_rename_prompts` (`aw-prompt` comment + comment-less prose purity) and `test_group_prompts_with_order` (legacy bullet-header `.prompt.md` fixture) pass? | Update `<!-- aw-prompt: ... -->` when `prompts.has_metadata_comment(text)` is True; when False, allow `op == "set"` to update an existing metadata bullet block before `## ` while keeping `checkpoint` `"id"` and comment-less prose prompts lacking a bullet block byte-identical. | Route `prompts` exclusively to `aw-prompt` comments (breaks `tests/test_artifact_group.py::test_group_prompts_with_order`); inject bullets into comment-less prompts (violates `20260808-1958-01-prompt-purity-lint` R1/P4 and breaks `test_rename_prompts`). | `agent_workflows/prompts.py:314`, `tests/test_artifact_rename.py:150`, `tests/test_artifact_group.py:154` | yes |
+| D-3 | How should `write_legacy` handle `plural == "prompts"` so both `test_rename_prompts` (`aw-prompt` comment + comment-less prose purity) and `test_group_prompts_with_order` (legacy bullet-header `.prompt.md` fixture) pass? | Update `<!-- aw-prompt: ... -->` when `prompts.has_metadata_comment(text)` is True; when False, allow `op == "set"` to update an existing metadata bullet block before `## ` while keeping `checkpoint` `"id"` and comment-less prose prompts lacking a bullet block byte-identical. | Route `prompts` exclusively to `aw-prompt` comments (breaks `tests/test_artifact_group.py::test_group_prompts_with_order`); inject bullets into comment-less prompts (violates `20260808-dwlyjq-01-dwlyjq-prompt-purity-lint` R1/P4 and breaks `test_rename_prompts`). | `agent_workflows/prompts.py:314`, `tests/test_artifact_rename.py:150`, `tests/test_artifact_group.py:154` | yes |
 | D-4 | Where must `run_group_generic` run batch validation so a refused `aw group` batch leaves disk, git index, and rename sidecar untouched? | Run `artifact_meta.append(..., dry_run=True)` over every `(src, dst, order_val)` target in `targets` before entering the `for src, dst, order_val in targets:` `git_mv` + `record_rename` + `append` loop. | Validate inside `_update_or_inject_set_metadata` only (runs after `git_mv` and `record_rename` for the current and prior targets). | `agent_workflows/artifact_rename.py:1266`, `agent_workflows/artifact_rename.py:1275`, `agent_workflows/artifact_rename.py:1298` | yes |

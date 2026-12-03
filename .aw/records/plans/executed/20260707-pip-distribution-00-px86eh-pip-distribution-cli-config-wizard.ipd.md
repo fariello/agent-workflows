@@ -1,22 +1,33 @@
+---
+id: px86eh
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/px86eh.jsonl; use `aw show px86eh`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD-2: pip distribution + CLI + config + multi-repo wizard + cross-OS CI
 
-- Date: 2026-07-07
-- Concern: distribution / packaging / developer-experience (the main deliverable; IPD-1
-  versioning was its prerequisite and is DONE)
-- Scope: package the framework as a pip/pipx-installable wheel with a real CLI
-  (`agent-workflows` / `aw` / `agentwf`), a JSON config under `~/.config/agent-workflows/`,
-  a guided multi-repo setup wizard, deterministic setup-artifact creation on install, an
-  accessible ANSI terminal UX, and a cross-OS CI matrix. Does NOT change what any workflow
-  DOES, nor the per-repo self-contained install model, nor the stage-not-commit safety posture.
-- Status: DONE (plan-reviewed + all 6 OQs resolved; executed 2026-07-07 in batches A-F;
-  see DECISIONS D46). Suite 75 -> 129 green. CROSS-OS CI green is pending real-runner
-  verification on push (no macOS/Windows runners locally).
-- Author: opencode (its_direct/pt3-claude-opus-4.8-1m-us)
-- Id: px86eh
-- Set: pip-distribution (pip distribution cli config wizard)
-- Order: 0
-- Source spec: `docs/specs/2026-07-06-pip-distribution-and-multi-repo-setup.md` (this IPD
-  expands that spec's 12-point IPD-2 checklist; all listed decisions are already resolved there).
+## Concern
+
+distribution / packaging / developer-experience (the main deliverable; IPD-1
+versioning was its prerequisite and is DONE)
+
+## Scope
+
+package the framework as a pip/pipx-installable wheel with a real CLI
+(`agent-workflows` / `aw` / `agentwf`), a JSON config under `~/.config/agent-workflows/`,
+a guided multi-repo setup wizard, deterministic setup-artifact creation on install, an
+accessible ANSI terminal UX, and a cross-OS CI matrix. Does NOT change what any workflow
+DOES, nor the per-repo self-contained install model, nor the stage-not-commit safety posture.
+
+## Status-Note
+
+(plan-reviewed + all 6 OQs resolved; executed 2026-07-07 in batches A-F;
+see DECISIONS D46). Suite 75 -> 129 green. CROSS-OS CI green is pending real-runner
+verification on push (no macOS/Windows runners locally).
+
+## Source spec
+
+`docs/specs/2026-07-06-pip-distribution-and-multi-repo-setup.md` (this IPD
+expands that spec's 12-point IPD-2 checklist; all listed decisions are already resolved there).
 
 ## Goal
 

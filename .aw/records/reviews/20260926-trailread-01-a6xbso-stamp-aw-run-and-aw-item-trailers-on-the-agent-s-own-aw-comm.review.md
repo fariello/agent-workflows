@@ -1,10 +1,9 @@
+---
+subject: a6xbso
+subject_type: ipd
+---
+<!-- aw-managed: review metadata lives in .aw/records/meta/a6xbso.jsonl; use aw show a6xbso; agents read .aw/AGENT_QUICKSTART.md -->
 # Review: Stamp AW-Run and AW-Item trailers on the agent's own aw commit calls inside a run
-
-- Subject-Id: a6xbso
-- Subject-Type: ipd
-- Reviewed-At: 2026-09-26
-- Reviewer: opencode its_direct/pt3-claude-opus-5-1m-us
-- Verdict: APPROVE WITH REVISIONS APPLIED
 
 ## Round 1
 

@@ -21,7 +21,7 @@ import subprocess
 import pytest
 
 from agent_workflows import artifact_meta as _meta, cli, research_contract as R
-from tests.record_builder import RecordBuilder
+from tests.record_builder import RecordBuilder, assert_field
 
 
 @pytest.fixture
@@ -36,16 +36,55 @@ def temp_git_repo(tmp_path: Path) -> Path:
     return tmp_path
 
 
-def _commit_research_shard_file(repo_dir: Path, filename: str, content: str) -> Path:
+def _commit_research_shard_file(
+    repo_dir: Path,
+    filename: str,
+    *,
+    id6: str = "k7m2xq",
+    when: str = "2026-09-01",
+    set_id: str = "oldsetid",
+    order: int = 3,
+    topic: list[str] | None = None,
+    model: str = "",
+    research_kind: str = "notes",
+    status: str = "reference",
+    outcome: str = "none-yet",
+    summary: str = "A demo doc",
+    consumed_by: list[str] | None = None,
+    body: str = "\n## Notes\nSome demo notes.\n",
+) -> Path:
     rdir = repo_dir / ".aw" / "records" / "research" / "reference" / "202609"
     rdir.mkdir(parents=True, exist_ok=True)
-    path = rdir / filename
-    path.write_text(content, encoding="utf-8")
+    fields: dict[str, object] = {
+        "created": when,
+        "set": set_id,
+        "order": order,
+        "topic": topic if topic is not None else ["demo"],
+        "research_kind": research_kind,
+        "status": status,
+        "outcome": outcome,
+        "summary": summary,
+    }
+    if model:
+        fields["model"] = model
+    if consumed_by is not None:
+        fields["consumed_by"] = consumed_by
+    path = RecordBuilder(repo_dir).materialize(
+        "research",
+        id6=id6,
+        fields=fields,
+        body=body,
+        destination=rdir / filename,
+    )
     subprocess.run(["git", "add", "."], cwd=repo_dir, check=True)
     subprocess.run(
         ["git", "commit", "-m", f"seed {filename}", "-q"], cwd=repo_dir, check=True
     )
     return path
+
+
+def _meta_fields(repo_dir: Path, id6: str) -> dict:
+    return dict(_meta.read(id6, project_context=_meta.legacy_context(repo_dir)).fields)
 
 
 def _run_cli(args: list[str]) -> tuple[int, str, str]:
@@ -64,26 +103,10 @@ def _find_doc_by_id6(repo_dir: Path, id6: str) -> Path:
 
 
 def test_regroup_updates_set_and_order_frontmatter(temp_git_repo: Path):
-    """E-01(a): aw group research updates set: and order: in frontmatter to match destination filename."""
+    """E-01(a): aw group research updates set: and order: in metadata to match destination filename."""
     _commit_research_shard_file(
         temp_git_repo,
         "20260901-oldsetid-03-k7m2xq-a-demo-doc.notes.md",
-        str(
-            RecordBuilder().research(
-                id6="k7m2xq",
-                when="2026-09-01",
-                set="oldsetid",
-                order=3,
-                topic=["demo"],
-                model="",
-                research_kind="notes",
-                status="reference",
-                outcome="none-yet",
-                summary="A demo doc",
-                body="\n## Notes\nSome demo notes.\n",
-                text_only=True,
-            )
-        ),
     )
     rc, out, err = _run_cli(
         [
@@ -101,33 +124,15 @@ def test_regroup_updates_set_and_order_frontmatter(temp_git_repo: Path):
     )
     assert rc == 0, f"group failed: {out}\n{err}"
     dst = _find_doc_by_id6(temp_git_repo, "k7m2xq")
-    fm = _meta.read_text(dst.read_text(encoding="utf-8"), record_type="research").fields
-    assert fm
-    assert fm["set"] == "newsetid"
-    assert fm["order"] == "01"
+    assert_field(dst, "set", "newsetid")
+    assert_field(dst, "order", 1)
 
 
 def test_mv_model_updates_model_frontmatter(temp_git_repo: Path):
-    """E-01(b): aw research mv --model updates model: in frontmatter."""
+    """E-01(b): aw research mv --model updates model: in metadata."""
     _commit_research_shard_file(
         temp_git_repo,
         "20260901-oldsetid-03-k7m2xq-a-demo-doc.notes.md",
-        str(
-            RecordBuilder().research(
-                id6="k7m2xq",
-                when="2026-09-01",
-                set="oldsetid",
-                order=3,
-                topic=["demo"],
-                model="",
-                research_kind="notes",
-                status="reference",
-                outcome="none-yet",
-                summary="A demo doc",
-                body="\n## Notes\nSome demo notes.\n",
-                text_only=True,
-            )
-        ),
     )
     rc, out, err = _run_cli(
         [
@@ -143,32 +148,14 @@ def test_mv_model_updates_model_frontmatter(temp_git_repo: Path):
     )
     assert rc == 0, f"mv --model failed: {out}\n{err}"
     dst = _find_doc_by_id6(temp_git_repo, "k7m2xq")
-    fm = _meta.read_text(dst.read_text(encoding="utf-8"), record_type="research").fields
-    assert fm
-    assert fm["model"] == "sonnet5high"
+    assert_field(dst, "model", "sonnet5high")
 
 
 def test_mv_kind_updates_kind_frontmatter(temp_git_repo: Path):
-    """E-01(c): aw research mv --kind updates kind: in frontmatter."""
+    """E-01(c): aw research mv --kind updates research_kind in metadata."""
     _commit_research_shard_file(
         temp_git_repo,
         "20260901-oldsetid-03-k7m2xq-a-demo-doc.notes.md",
-        str(
-            RecordBuilder().research(
-                id6="k7m2xq",
-                when="2026-09-01",
-                set="oldsetid",
-                order=3,
-                topic=["demo"],
-                model="",
-                research_kind="notes",
-                status="reference",
-                outcome="none-yet",
-                summary="A demo doc",
-                body="\n## Notes\nSome demo notes.\n",
-                text_only=True,
-            )
-        ),
     )
     rc, out, err = _run_cli(
         [
@@ -184,9 +171,7 @@ def test_mv_kind_updates_kind_frontmatter(temp_git_repo: Path):
     )
     assert rc == 0, f"mv --kind failed: {out}\n{err}"
     dst = _find_doc_by_id6(temp_git_repo, "k7m2xq")
-    fm = _meta.read_text(dst.read_text(encoding="utf-8"), record_type="research").fields
-    assert fm
-    assert fm["kind"] == "findings"
+    assert_field(dst, "research_kind", "findings")
 
 
 def test_regroup_find_resolves_regrouped_path(temp_git_repo: Path):
@@ -194,22 +179,6 @@ def test_regroup_find_resolves_regrouped_path(temp_git_repo: Path):
     _commit_research_shard_file(
         temp_git_repo,
         "20260901-oldsetid-03-k7m2xq-a-demo-doc.notes.md",
-        str(
-            RecordBuilder().research(
-                id6="k7m2xq",
-                when="2026-09-01",
-                set="oldsetid",
-                order=3,
-                topic=["demo"],
-                model="",
-                research_kind="notes",
-                status="reference",
-                outcome="none-yet",
-                summary="A demo doc",
-                body="\n## Notes\nSome demo notes.\n",
-                text_only=True,
-            )
-        ),
     )
 
     rc, out, err = _run_cli(
@@ -241,26 +210,10 @@ def test_regroup_find_resolves_regrouped_path(temp_git_repo: Path):
 
 
 def test_alternate_spelling_research_set_assign(temp_git_repo: Path):
-    """E-06(a): aw research set-assign updates set: and order: in frontmatter."""
+    """E-06(a): aw research set-assign updates set: and order: in metadata."""
     _commit_research_shard_file(
         temp_git_repo,
         "20260901-oldsetid-03-k7m2xq-a-demo-doc.notes.md",
-        str(
-            RecordBuilder().research(
-                id6="k7m2xq",
-                when="2026-09-01",
-                set="oldsetid",
-                order=3,
-                topic=["demo"],
-                model="",
-                research_kind="notes",
-                status="reference",
-                outcome="none-yet",
-                summary="A demo doc",
-                body="\n## Notes\nSome demo notes.\n",
-                text_only=True,
-            )
-        ),
     )
     rc, out, err = _run_cli(
         [
@@ -278,33 +231,16 @@ def test_alternate_spelling_research_set_assign(temp_git_repo: Path):
     )
     assert rc == 0, f"set-assign failed: {out}\n{err}"
     dst = _find_doc_by_id6(temp_git_repo, "k7m2xq")
-    fm = _meta.read_text(dst.read_text(encoding="utf-8"), record_type="research").fields
-    assert fm
-    assert fm["set"] == "newsetid"
-    assert fm["order"] == "01"
+    assert_field(dst, "set", "newsetid")
+    assert_field(dst, "order", 1)
 
 
 def test_alternate_spelling_rename_research(temp_git_repo: Path):
-    """E-06(b): aw rename research reconciles frontmatter order: to match destination filename."""
+    """E-06(b): aw rename research reconciles metadata order to match destination filename."""
     _commit_research_shard_file(
         temp_git_repo,
         "20260901-oldsetid-01-k7m2xq-a-demo-doc.notes.md",
-        str(
-            RecordBuilder().research(
-                id6="k7m2xq",
-                when="2026-09-01",
-                set="oldsetid",
-                order=3,
-                topic=["demo"],
-                model="",
-                research_kind="notes",
-                status="reference",
-                outcome="none-yet",
-                summary="A demo doc",
-                body="\n## Notes\nSome demo notes.\n",
-                text_only=True,
-            )
-        ),
+        order=3,
     )
     rc, out, err = _run_cli(
         [
@@ -320,32 +256,15 @@ def test_alternate_spelling_rename_research(temp_git_repo: Path):
     )
     assert rc == 0, f"rename research failed: {out}\n{err}"
     dst = _find_doc_by_id6(temp_git_repo, "k7m2xq")
-    fm = _meta.read_text(dst.read_text(encoding="utf-8"), record_type="research").fields
-    assert fm
-    assert fm["order"] == "01"
+    assert_field(dst, "order", 1)
 
 
 def test_rename_research_with_set(temp_git_repo: Path):
-    """aw rename research <id6> --set updates set in name and frontmatter, preserving date and order."""
+    """aw rename research <id6> --set updates set in name and metadata, preserving date and order."""
     _commit_research_shard_file(
         temp_git_repo,
         "20261014-oldsetid-01-k7m2xq-a-demo-doc.notes.md",
-        str(
-            RecordBuilder().research(
-                id6="k7m2xq",
-                when="2026-09-01",
-                set="oldsetid",
-                order=1,
-                topic=["demo"],
-                model="",
-                research_kind="notes",
-                status="reference",
-                outcome="none-yet",
-                summary="A demo doc",
-                body="\n## Notes\nSome demo notes.\n",
-                text_only=True,
-            )
-        ),
+        order=1,
     )
     rc, out, err = _run_cli(
         [
@@ -362,10 +281,8 @@ def test_rename_research_with_set(temp_git_repo: Path):
     assert rc == 0, f"rename research failed: {out}\n{err}"
     dst = _find_doc_by_id6(temp_git_repo, "k7m2xq")
     assert dst.name == "20261014-testmonsel-01-k7m2xq-a-demo-doc.notes.md"
-    fm = _meta.read_text(dst.read_text(encoding="utf-8"), record_type="research").fields
-    assert fm
-    assert fm["set"] == "testmonsel"
-    assert fm["order"] == "01"
+    assert_field(dst, "set", "testmonsel")
+    assert_field(dst, "order", 1)
 
 
 def test_rename_research_with_set_and_slug(temp_git_repo: Path):
@@ -373,22 +290,7 @@ def test_rename_research_with_set_and_slug(temp_git_repo: Path):
     _commit_research_shard_file(
         temp_git_repo,
         "20261014-oldsetid-01-k7m2xq-a-demo-doc.notes.md",
-        str(
-            RecordBuilder().research(
-                id6="k7m2xq",
-                when="2026-09-01",
-                set="oldsetid",
-                order=1,
-                topic=["demo"],
-                model="",
-                research_kind="notes",
-                status="reference",
-                outcome="none-yet",
-                summary="A demo doc",
-                body="\n## Notes\nSome demo notes.\n",
-                text_only=True,
-            )
-        ),
+        order=1,
     )
     rc, out, err = _run_cli(
         [
@@ -407,9 +309,7 @@ def test_rename_research_with_set_and_slug(temp_git_repo: Path):
     assert rc == 0, f"rename research failed: {out}\n{err}"
     dst = _find_doc_by_id6(temp_git_repo, "k7m2xq")
     assert dst.name == "20261014-testmonsel-01-k7m2xq-new-demo-slug.notes.md"
-    fm = _meta.read_text(dst.read_text(encoding="utf-8"), record_type="research").fields
-    assert fm
-    assert fm["set"] == "testmonsel"
+    assert_field(dst, "set", "testmonsel")
 
 
 def test_rename_research_refuses_too_long_setid(temp_git_repo: Path):
@@ -417,22 +317,7 @@ def test_rename_research_refuses_too_long_setid(temp_git_repo: Path):
     _commit_research_shard_file(
         temp_git_repo,
         "20261014-oldsetid-01-k7m2xq-a-demo-doc.notes.md",
-        str(
-            RecordBuilder().research(
-                id6="k7m2xq",
-                when="2026-09-01",
-                set="oldsetid",
-                order=1,
-                topic=["demo"],
-                model="",
-                research_kind="notes",
-                status="reference",
-                outcome="none-yet",
-                summary="A demo doc",
-                body="\n## Notes\nSome demo notes.\n",
-                text_only=True,
-            )
-        ),
+        order=1,
     )
     rc, out, err = _run_cli(
         [
@@ -463,22 +348,7 @@ def test_body_preservation_with_literal_frontmatter_keys(temp_git_repo: Path):
     _commit_research_shard_file(
         temp_git_repo,
         "20260901-oldsetid-03-k7m2xq-a-demo-doc.notes.md",
-        str(
-            RecordBuilder().research(
-                id6="k7m2xq",
-                when="2026-09-01",
-                set="oldsetid",
-                order=3,
-                topic=["demo"],
-                model="",
-                research_kind="notes",
-                status="reference",
-                outcome="none-yet",
-                summary="A demo doc",
-                body=body_text,
-                text_only=True,
-            )
-        ),
+        body=body_text,
     )
     rc, out, err = _run_cli(
         [
@@ -498,10 +368,8 @@ def test_body_preservation_with_literal_frontmatter_keys(temp_git_repo: Path):
     dst = _find_doc_by_id6(temp_git_repo, "k7m2xq")
     text = dst.read_text(encoding="utf-8")
     assert text.endswith(body_text), "Body region must be byte-for-byte preserved"
-    fm = _meta.read_text(text, record_type="research").fields
-    assert fm
-    assert fm["set"] == "newsetid"
-    assert fm["order"] == "01"
+    assert_field(dst, "set", "newsetid")
+    assert_field(dst, "order", 1)
 
 
 def test_regroup_frontmatter_write_idempotence(temp_git_repo: Path):
@@ -509,22 +377,6 @@ def test_regroup_frontmatter_write_idempotence(temp_git_repo: Path):
     _commit_research_shard_file(
         temp_git_repo,
         "20260901-oldsetid-03-k7m2xq-a-demo-doc.notes.md",
-        str(
-            RecordBuilder().research(
-                id6="k7m2xq",
-                when="2026-09-01",
-                set="oldsetid",
-                order=3,
-                topic=["demo"],
-                model="",
-                research_kind="notes",
-                status="reference",
-                outcome="none-yet",
-                summary="A demo doc",
-                body="\n## Notes\nSome demo notes.\n",
-                text_only=True,
-            )
-        ),
     )
     rc1, out1, err1 = _run_cli(
         [
@@ -568,27 +420,14 @@ def test_regroup_frontmatter_write_idempotence(temp_git_repo: Path):
 
 
 def test_unrelated_frontmatter_keys_are_unmutated(temp_git_repo: Path):
-    """E-05(c): Unrelated frontmatter keys (id, created, topic, status, outcome, summary, consumed-by) are untouched."""
+    """E-05(c): Unrelated metadata keys (id, created, topic, status, outcome, summary, consumed_by) are untouched."""
     _commit_research_shard_file(
         temp_git_repo,
         "20260901-oldsetid-03-k7m2xq-a-demo-doc.notes.md",
-        str(
-            RecordBuilder().research(
-                id6="k7m2xq",
-                when="2026-09-01",
-                set="oldsetid",
-                order=3,
-                topic=["testing", "guards"],
-                model="",
-                research_kind="notes",
-                status="todo",
-                outcome="none-yet",
-                summary="Detailed custom summary for regression test",
-                consumed_by=["plan-ref-123456"],
-                body="\n## Notes\nSome demo notes.\n",
-                text_only=True,
-            )
-        ),
+        topic=["testing", "guards"],
+        status="todo",
+        summary="Detailed custom summary for regression test",
+        consumed_by=["plan-ref-123456"],
     )
     rc, out, err = _run_cli(
         [
@@ -606,15 +445,14 @@ def test_unrelated_frontmatter_keys_are_unmutated(temp_git_repo: Path):
     )
     assert rc == 0, f"group failed: {out}\n{err}"
     dst = _find_doc_by_id6(temp_git_repo, "k7m2xq")
-    fm = _meta.front_matter_mapping(dst.read_text(encoding="utf-8"))
-    assert fm is not None
-    assert fm["id"] == "k7m2xq"
-    assert fm["created"] == "20260901"
+    assert_field(dst, "id", "k7m2xq")
+    fm = _meta_fields(temp_git_repo, "k7m2xq")
+    assert fm["created"] == "2026-09-01"
     assert fm["topic"] == ["testing", "guards"]
     assert fm["status"] == "todo"
     assert fm["outcome"] == "none-yet"
     assert fm["summary"] == "Detailed custom summary for regression test"
-    assert fm["consumed-by"] == ["plan-ref-123456"]
+    assert fm["consumed_by"] == ["plan-ref-123456"]
 
 
 def test_gate_agreement_on_all_four_fields(temp_git_repo: Path):
@@ -622,22 +460,7 @@ def test_gate_agreement_on_all_four_fields(temp_git_repo: Path):
     _commit_research_shard_file(
         temp_git_repo,
         "20260901-oldsetid-03-k7m2xq-a-demo-doc.sonnet5high.notes.md",
-        str(
-            RecordBuilder().research(
-                id6="k7m2xq",
-                when="2026-09-01",
-                set="oldsetid",
-                order=3,
-                topic=["demo"],
-                model="sonnet5high",
-                research_kind="notes",
-                status="reference",
-                outcome="none-yet",
-                summary="A demo doc",
-                body="\n## Notes\nSome demo notes.\n",
-                text_only=True,
-            )
-        ),
+        model="sonnet5high",
     )
     rc, out, err = _run_cli(
         [
@@ -680,26 +503,11 @@ def test_gate_agreement_on_all_four_fields(temp_git_repo: Path):
 
 
 def test_model_provenance_preserved_on_facetless_name(temp_git_repo: Path):
-    """E-05(e): A record with no model facet in filename retains populated model: in frontmatter on regroup."""
+    """E-05(e): A record with no model facet in filename retains populated model in metadata on regroup."""
     _commit_research_shard_file(
         temp_git_repo,
         "20260901-oldsetid-03-k7m2xq-a-demo-doc.notes.md",
-        str(
-            RecordBuilder().research(
-                id6="k7m2xq",
-                when="2026-09-01",
-                set="oldsetid",
-                order=3,
-                topic=["demo"],
-                model="sonnet5high",
-                research_kind="notes",
-                status="reference",
-                outcome="none-yet",
-                summary="A demo doc",
-                body="\n## Notes\nSome demo notes.\n",
-                text_only=True,
-            )
-        ),
+        model="sonnet5high",
     )
     rc, out, err = _run_cli(
         [
@@ -717,32 +525,15 @@ def test_model_provenance_preserved_on_facetless_name(temp_git_repo: Path):
     )
     assert rc == 0, f"group failed: {out}\n{err}"
     dst = _find_doc_by_id6(temp_git_repo, "k7m2xq")
-    fm = _meta.read_text(dst.read_text(encoding="utf-8"), record_type="research").fields
-    assert fm
-    assert fm["model"] == "sonnet5high"
+    assert_field(dst, "model", "sonnet5high")
 
 
 def test_model_and_kind_preserved_through_mv_slug(temp_git_repo: Path):
-    """E-05(f): aw research mv --slug preserves existing model and kind in frontmatter."""
+    """E-05(f): aw research mv --slug preserves existing model and kind in metadata."""
     _commit_research_shard_file(
         temp_git_repo,
         "20260901-oldsetid-03-k7m2xq-a-demo-doc.sonnet5high.notes.md",
-        str(
-            RecordBuilder().research(
-                id6="k7m2xq",
-                when="2026-09-01",
-                set="oldsetid",
-                order=3,
-                topic=["demo"],
-                model="sonnet5high",
-                research_kind="notes",
-                status="reference",
-                outcome="none-yet",
-                summary="A demo doc",
-                body="\n## Notes\nSome demo notes.\n",
-                text_only=True,
-            )
-        ),
+        model="sonnet5high",
     )
     rc, out, err = _run_cli(
         [
@@ -758,33 +549,16 @@ def test_model_and_kind_preserved_through_mv_slug(temp_git_repo: Path):
     )
     assert rc == 0, f"mv --slug failed: {out}\n{err}"
     dst = _find_doc_by_id6(temp_git_repo, "k7m2xq")
-    fm = _meta.read_text(dst.read_text(encoding="utf-8"), record_type="research").fields
-    assert fm
-    assert fm["model"] == "sonnet5high"
-    assert fm["kind"] == "notes"
+    assert_field(dst, "model", "sonnet5high")
+    assert_field(dst, "research_kind", "notes")
 
 
 def test_tier_independence_sibling_interaction(temp_git_repo: Path):
-    """E-05(g): Disagreement between initial filename NN and frontmatter order resolves to destination name."""
+    """E-05(g): Disagreement between initial filename NN and metadata order resolves to destination name."""
     _commit_research_shard_file(
         temp_git_repo,
         "20260901-oldsetid-01-k7m2xq-a-demo-doc.notes.md",
-        str(
-            RecordBuilder().research(
-                id6="k7m2xq",
-                when="2026-09-01",
-                set="oldsetid",
-                order=3,
-                topic=["demo"],
-                model="",
-                research_kind="notes",
-                status="reference",
-                outcome="none-yet",
-                summary="A demo doc",
-                body="\n## Notes\nSome demo notes.\n",
-                text_only=True,
-            )
-        ),
+        order=3,
     )
     rc, out, err = _run_cli(
         [
@@ -805,9 +579,7 @@ def test_tier_independence_sibling_interaction(temp_git_repo: Path):
     parsed, _ = R.parse_name(dst.name)
     assert parsed is not None
     assert parsed.order == "02"
-    fm = _meta.read_text(dst.read_text(encoding="utf-8"), record_type="research").fields
-    assert fm
-    assert fm["order"] == "02"
+    assert_field(dst, "order", 2)
 
 
 def test_preview_announces_frontmatter_metadata_write(temp_git_repo: Path):
@@ -816,22 +588,7 @@ def test_preview_announces_frontmatter_metadata_write(temp_git_repo: Path):
     _commit_research_shard_file(
         temp_git_repo,
         "20260901-oldsetid-03-k7m2xq-a-demo-doc.sonnet5high.notes.md",
-        str(
-            RecordBuilder().research(
-                id6="k7m2xq",
-                when="2026-09-01",
-                set="oldsetid",
-                order=3,
-                topic=["demo"],
-                model="sonnet5high",
-                research_kind="notes",
-                status="reference",
-                outcome="none-yet",
-                summary="A demo doc",
-                body="\n## Notes\nSome demo notes.\n",
-                text_only=True,
-            )
-        ),
+        model="sonnet5high",
     )
     rc1, out1, err1 = _run_cli(
         [
@@ -853,22 +610,7 @@ def test_preview_announces_frontmatter_metadata_write(temp_git_repo: Path):
     _commit_research_shard_file(
         temp_git_repo,
         "20260901-oldsetid-03-ab12cd-a-demo-doc.notes.md",
-        str(
-            RecordBuilder().research(
-                id6="ab12cd",
-                when="2026-09-01",
-                set="oldsetid",
-                order=3,
-                topic=["demo"],
-                model="",
-                research_kind="notes",
-                status="reference",
-                outcome="none-yet",
-                summary="A demo doc",
-                body="\n## Notes\nSome demo notes.\n",
-                text_only=True,
-            )
-        ),
+        id6="ab12cd",
     )
     rc2, out2, err2 = _run_cli(
         [

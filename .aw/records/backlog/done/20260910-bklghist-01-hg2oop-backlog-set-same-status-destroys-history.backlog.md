@@ -1,25 +1,18 @@
-- Id: hg2oop
-- Status: done
-- Graduated-To: bklghist
-- Blocks-Release: next
-- Set: bklghist
-- Priority: high
-- Work-Kind: bug
-- Summary: The durable workflow history lives in a GITIGNORED sidecar while the inline record is slimmed to one line, so reasoning recorded by aw specs note / aw backlog set does not survive a clone
+---
+id: hg2oop
+status: done
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/hg2oop.jsonl; use `aw show hg2oop`; agents read .aw/AGENT_QUICKSTART.md -->
+## Summary
 
-## Workflow history
-- 2026-09-30 set (aw backlog): closed by aw oc run: IPD eikajx executed (every IPD carrier is executed and this run executed .aw/records/plans/executed/20260928-bklghist-01-eikajx-close-the-surviving-history-provenance-holes-close-on-answer.ipd.md); evidence .aw/records/plans/executed/20260928-bklghist-01-eikajx-close-the-surviving-history-provenance-holes-close-on-answer.ipd.md
-- 2026-09-30 note (aw backlog): Carried by plan eikajx: headline defect was re-measured as already fixed by vhbvwz (inline history is preserved across transitions); eikajx closes the remaining provenance residue (close_on_answer, dead slimmer, misleading help and spec passages).
-- 2026-09-28 set (aw backlog): graduated by run run-20260928T034313Z-2200079: eikajx
-- 2026-09-13 open (aw set): Gate on next per the all-bugs-block-release ruling: every bug blocks the next release
-- 2026-09-10 created (aw backlog): aw backlog set on a same-status item DESTROYS the existing workflow history, replacing every prior line with one new line, and exits 0
+The durable workflow history lives in a GITIGNORED sidecar while the inline record is slimmed to one line, so reasoning recorded by aw specs note / aw backlog set does not survive a clone
 
 ## CORRECTED 2026-09-10, SAME DAY IT WAS FILED: THE TRUNCATION IS DELIBERATE, THE DEFECT IS ELSEWHERE
 
 I FILED THIS WRONG AND AM CORRECTING IT RATHER THAN QUIETLY CLOSING IT. The original report below said
 the history truncation is an accidental data-loss bug in a fixed-template renderer. It is not. Slimming
 the inline `## Workflow history` to the LATEST ONE record is an INTENTIONAL, reviewed, executed design
-decision: plan `awhistory-02` (`b0behn`, executed 2026-08-18, spec `20260818-1525-02` OQ-2) routed the
+decision: plan `awhistory-02` (`b0behn`, executed 2026-08-18, spec `20260818-68ifnu-02` OQ-2) routed the
 specs and backlog writers to a global sidecar and deliberately slimmed the inline block, keeping exactly
 one line so `aw attention`'s `last_history_at` derivation keeps working. `backlog._reattach_history`
 (`backlog.py:628-649`) implements it, and its own comment says so: "the inline block keeps only the

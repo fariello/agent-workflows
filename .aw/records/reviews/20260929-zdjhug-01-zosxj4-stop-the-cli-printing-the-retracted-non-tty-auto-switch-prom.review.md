@@ -1,11 +1,9 @@
+---
+subject: zosxj4
+subject_type: ipd
+---
+<!-- aw-managed: review metadata lives in .aw/records/meta/zosxj4.jsonl; use aw show zosxj4; agents read .aw/AGENT_QUICKSTART.md -->
 # Review findings: plan zosxj4
-
-- Subject-Id: zosxj4
-- Subject-Type: ipd
-- Reviewed-At: 2026-09-29
-- Reviewer: opencode/its_direct/pt3-claude-opus-5-1m-us
-- Verdict: APPROVE WITH REVISIONS APPLIED
-- Findings: PR-A01 (HIGH, fixed), PR-A02 (HIGH, fixed), PR-A03 (MEDIUM, fixed), PR-A04 (MEDIUM, fixed), PR-A05 (LOW, fixed)
 
 ## Round 1
 

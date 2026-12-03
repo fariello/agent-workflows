@@ -1,20 +1,15 @@
 ---
 id: ear8qy
-created: 20261025
-set: specflow
-order: 18
-topic: []
-model: 
-kind: assessment
 status: active
-outcome: adopted
-summary: Repository evidence and CLI design rationale for the independent synthesis candidate
-consumed-by: [1tx9t8]
 ---
-
+<!-- aw-managed: metadata lives in .aw/records/meta/ear8qy.jsonl; use `aw show ear8qy`; agents read .aw/AGENT_QUICKSTART.md -->
 # Repository evidence for the independent synthesis candidate
 
 This assessment supports candidate spec `1tx9t8`, created from prompt `g1k32q`. It records inspected implementation, design decisions and authoring validation. It is not an external-model comparison or a `/spec-review` attestation.
+
+## Summary
+
+Repository evidence and CLI design rationale for the independent synthesis candidate
 
 ## Baseline and method
 

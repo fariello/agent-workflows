@@ -1,11 +1,13 @@
+---
+subject: 6sb3yu
+subject_type: ipd
+---
+<!-- aw-managed: review metadata lives in .aw/records/meta/6sb3yu.jsonl; use aw show 6sb3yu; agents read .aw/AGENT_QUICKSTART.md -->
 # Review: extract the integration refusal and dirty-overlap check into one shared module, child 6sb3yu (Set integpath)
 
-- Subject-Id: 6sb3yu
-- Subject-Type: ipd
-- Reviewed-At: 2026-09-07
-- Reviewer: opencode its_direct/pt3-claude-opus-5-1m-us
-- Verdict: APPROVE WITH REVISIONS APPLIED
-- Readiness: go-pending-approval
+## Readiness
+
+go-pending-approval
 
 ## Round 1
 

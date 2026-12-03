@@ -1,10 +1,9 @@
+---
+subject: 0yrtne
+subject_type: ipd
+---
+<!-- aw-managed: review metadata lives in .aw/records/meta/0yrtne.jsonl; use aw show 0yrtne; agents read .aw/AGENT_QUICKSTART.md -->
 # Review: Declare the five aw oc profile commands and restore the whole-CLI declaration test
-
-- Subject-Id: 0yrtne
-- Subject-Type: ipd
-- Reviewed-At: 2026-09-25
-- Reviewer: opencode its_direct/pt3-claude-opus-5-1m-us
-- Verdict: APPROVE WITH REVISIONS APPLIED
 
 ## Round 1
 

@@ -656,8 +656,10 @@ class TestBoundaryAndNonRegressions(_BaseResearchRepo):
         self.assertEqual(rc, 0, f"Expected 0 exit, got {rc}: {err}")
         docs = self._all_research_docs()
         self.assertTrue(docs)
-        content = docs[-1].read_text(encoding="utf-8")
-        self.assertIn("topic: [topic1, topic2]", content)
+        id6 = R.parse_name(docs[-1].name)[0].id6
+        ctx = _meta.legacy_context(self.tmp)
+        st = _meta.read(id6, project_context=ctx)
+        self.assertEqual(st.fields.get("topic"), ["topic1", "topic2"])
 
         # Index and check on fixture
         rc_idx, _, _ = _run_cli(["research", "index"], cwd=self.tmp)
@@ -677,8 +679,7 @@ class TestBoundaryAndNonRegressions(_BaseResearchRepo):
         self.assertIsNone(err_comp)
         self.assertEqual(len(files_comp), 4)  # prompt + 2 models + recon
 
-        # Conforming set-outcome updates
-        id6 = R.parse_name(docs[-1].name)[0].id6
+        # Conforming set-outcome updates (plan and apply)
         path_set, new_text, err_set = C.plan_set_outcome(
             self.research,
             id6,
@@ -688,7 +689,24 @@ class TestBoundaryAndNonRegressions(_BaseResearchRepo):
         )
         self.assertIsNone(err_set)
         self.assertIsNotNone(new_text)
-        self.assertIn("consumed-by: [plan01, spec02]", new_text)
+        rc_set, _, err_cli_set = _run_cli(
+            [
+                "research",
+                "set-outcome",
+                id6,
+                "--to",
+                "adopted",
+                "--consumed-by",
+                "plan01,spec02",
+                "--apply",
+                "--dir",
+                str(self.tmp),
+            ],
+            cwd=self.tmp,
+        )
+        self.assertEqual(rc_set, 0, f"set-outcome failed: {err_cli_set}")
+        st_after = _meta.read(id6, project_context=ctx)
+        self.assertEqual(st_after.fields.get("consumed_by"), ["plan01", "spec02"])
 
         # Conforming set-outcome clear sentinel '-'
         path_clr, new_clr, err_clr = C.plan_set_outcome(
@@ -701,7 +719,24 @@ class TestBoundaryAndNonRegressions(_BaseResearchRepo):
         )
         self.assertIsNone(err_clr)
         self.assertIsNotNone(new_clr)
-        self.assertIn("consumed-by: []", new_clr)
+        rc_clr, _, err_cli_clr = _run_cli(
+            [
+                "research",
+                "set-outcome",
+                id6,
+                "--to",
+                "adopted",
+                "--consumed-by",
+                "-",
+                "--apply",
+                "--dir",
+                str(self.tmp),
+            ],
+            cwd=self.tmp,
+        )
+        self.assertEqual(rc_clr, 0, f"set-outcome clear failed: {err_cli_clr}")
+        st_clr = _meta.read(id6, project_context=ctx)
+        self.assertEqual(st_clr.fields.get("consumed_by"), [])
 
     def test_slug_and_set_remain_unguarded_and_kebabed(self):
         """E-06(c), V-06, OQ-03: --slug and --set remain unguarded and kebab a newline-bearing value safely."""
@@ -714,9 +749,8 @@ class TestBoundaryAndNonRegressions(_BaseResearchRepo):
         self.assertIsNone(err)
         self.assertIsNotNone(files)
         self.assertIn("legit-status-active", files[0].path.name)
-        parsed = _meta.read_text(files[0].content, record_type="research").fields
         self.assertNotIn("status: active", files[0].content)
-        self.assertEqual(parsed.get("status"), "todo")
+        self.assertEqual((files[0].fields or {}).get("status"), "todo")
 
         files_set, err_set = C.plan_new(
             research_root=self.research,
@@ -728,10 +762,7 @@ class TestBoundaryAndNonRegressions(_BaseResearchRepo):
         self.assertIsNone(err_set)
         self.assertIsNotNone(files_set)
         self.assertIn("my-set", files_set[0].path.name)
-        parsed_set = _meta.read_text(
-            files_set[0].content, record_type="research"
-        ).fields
-        self.assertEqual(parsed_set.get("set"), "my-set")
+        self.assertEqual((files_set[0].fields or {}).get("set"), "my-set")
 
     def test_refusal_writes_nothing_listing_unchanged(self):
         """E-06(d), V-06: refused plan_new call leaves research tree directory listing unchanged."""
@@ -747,8 +778,8 @@ class TestBoundaryAndNonRegressions(_BaseResearchRepo):
 
     def test_deliberate_under_scope_text_writers_unchanged(self):
         """E-06(e), V-06: update_frontmatter_fields remains a text writer (deliberate under-scope);
-        the research priority write now goes through artifact_meta, which refuses the same unsafe
-        multi-line value instead of splicing it into the front matter."""
+        the research priority write goes through artifact_meta.append, which refuses the same unsafe
+        multi-line value instead of storing it in the log."""
         base = C.build_frontmatter(
             id6="t3st99",
             created="20261001",
@@ -766,24 +797,38 @@ class TestBoundaryAndNonRegressions(_BaseResearchRepo):
         substituted = C.update_frontmatter_fields(base, {"consumed-by": unsafe_raw})
         self.assertIn(unsafe_raw, substituted)
 
-        from agent_workflows import artifact_meta
+        from tests.record_builder import RecordBuilder, assert_field
 
-        render = artifact_meta.LegacyRender(
-            "set-priority", "2026-10-01", "aw research", history=False
+        doc_path = Path(
+            RecordBuilder(self.tmp).research(
+                id6="t3st99",
+                when="2026-10-01",
+                set="x",
+                order=0,
+                topic=[],
+                research_kind="findings",
+                status="todo",
+                outcome="none-yet",
+                summary="ok",
+                consumed_by=[],
+            )
         )
+        ctx = _meta.legacy_context(self.tmp)
 
-        def _set_priority(value: str) -> str:
-            return artifact_meta.render_legacy_text(
-                base,
+        def _set_priority(value: str) -> dict[str, object]:
+            return _meta.append(
+                "t3st99",
                 [{"op": "set", "fields": {"priority": value}}],
-                record_type="research",
-                render=render,
+                dry_run=False,
+                project_context=ctx,
+                actor={"tool": "aw research"},
             )
 
         unsafe_prio = "high\nstatus: active"
         with self.assertRaises(ValueError) as refused:
             _set_priority(unsafe_prio)
         self.assertIn("newline", str(refused.exception))
-        prio_sub = _set_priority("high")
-        self.assertIn("priority: high\n", prio_sub)
-        self.assertNotIn("status: active", prio_sub)
+        res = _set_priority("high")
+        self.assertTrue(res.get("committed"))
+        assert_field(doc_path, "priority", "high")
+        assert_field(doc_path, "status", "todo")

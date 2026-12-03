@@ -1,11 +1,9 @@
+---
+subject: mzrr7x
+subject_type: ipd
+---
+<!-- aw-managed: review metadata lives in .aw/records/meta/mzrr7x.jsonl; use aw show mzrr7x; agents read .aw/AGENT_QUICKSTART.md -->
 # Review findings: plan mzrr7x
-
-- Subject-Id: mzrr7x
-- Subject-Type: ipd
-- Reviewed-At: 2026-10-01
-- Reviewer: opencode/its_direct/pt3-claude-opus-5-1m-us
-- Verdict: APPROVE WITH REVISIONS APPLIED
-- Findings: PR-001 (HIGH, fixed), PR-002 (MEDIUM, fixed), PR-003 (MEDIUM, fixed), PR-004 (MEDIUM, fixed), PR-005 (LOW, fixed)
 
 ## Round 1
 

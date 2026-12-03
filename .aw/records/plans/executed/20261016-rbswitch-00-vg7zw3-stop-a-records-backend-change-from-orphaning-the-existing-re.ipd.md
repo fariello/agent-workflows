@@ -1,34 +1,17 @@
+---
+id: vg7zw3
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/vg7zw3.jsonl; use `aw show vg7zw3`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Stop a records-backend change from orphaning the existing records tree
 
-- Date: 2026-10-16
-- Kind: orchestrator
-- Concern: Backlog `wbz75c`: `aw install <repo> --records-backend home -y --no-interactive` on an installed `private-target` repo exits `0`, rewrites `project.json` to `records_backend: home`, and `project_context.resolve_project_context` then resolves `<AW_HOME>/projects/<id>/records` while every existing record stays in `<repo>/.aw/records/`, unseen by any reader (authoring probe reproduced it at HEAD). The config directory does not move, so the Set `cfgreloc` guards and relocation (which key on config placement) never engage. Spec `20260810-1447-01` Section 8 requires that a placement change invoke migration planning rather than silently switching.
-- Scope: Orchestration only: sequence the three children below and confirm each reaches `executed`. No code, test, spec or record work of its own.
-- Scope-Paths: .aw/records/plans/pending/20261016-rbswitch-00-vg7zw3-stop-a-records-backend-change-from-orphaning-the-existing-re.ipd.md
-- Item-Dependencies: none
-- Status: executed
-- Readiness: go-pending-approval
-- Coverage: pass
-- Coverage-Fingerprint: a9685d7b1970dfd323440ae8659ff39dd4ca7ea358c46f0de3a2e6d3de0a8feb
-- Coverage-Checked: 2026-10-16 by uri/its_direct/pt3-claude-opus-5.5-1m-us
-- Work-Kind: bug
-- Priority: medium
-- From-Backlog: wbz75c
-- Blocks-Release: next
-- Set: rbswitch
-- Order: 0
-- Highest E allocated: 03
-- Author: opencode
-- Id: vg7zw3
+## Concern
 
-## Workflow history
-- 2026-10-17 executed (aw agy run model=Gemini-3.8-Flash-High): RETIRED as the orchestrator rollup step of a runner Set completion, not executed by an agent: every child of Set rbswitch reached executed, so the runner (run run-20261017T051058Z-101571) retired this Order-0 plan as bookkeeping. Its own E-*/V-* items were NOT performed; the runner superseded them by enforcing the ordering, the isolation and the per-child merge gate. Justifying children: s07f73, fxbm7j, vv9ki4.
-- 2026-10-16 approved (aw set): status set to approved
-- 2026-10-16 reviewed (aw set): APPROVE WITH REVISIONS APPLIED; PR-001
+Backlog `wbz75c`: `aw install <repo> --records-backend home -y --no-interactive` on an installed `private-target` repo exits `0`, rewrites `project.json` to `records_backend: home`, and `project_context.resolve_project_context` then resolves `<AW_HOME>/projects/<id>/records` while every existing record stays in `<repo>/.aw/records/`, unseen by any reader (authoring probe reproduced it at HEAD). The config directory does not move, so the Set `cfgreloc` guards and relocation (which key on config placement) never engage. Spec `20260810-hc47zz-01` Section 8 requires that a placement change invoke migration planning rather than silently switching.
 
-- 2026-10-16 coverage pass (aw oc run): fingerprint a9685d7b1970, model uri/its_direct/pt3-claude-opus-5.5-1m-us
-- 2026-10-16 draft (opencode): created.
-- 2026-10-16 to-review (opencode): authored review-ready orchestrator graduating backlog wbz75c.
+## Scope
+
+Orchestration only: sequence the three children below and confirm each reaches `executed`. No code, test, spec or record work of its own.
 
 ## Goal
 
@@ -71,7 +54,7 @@ Orders run strictly in sequence, and each also waits on the `cfgreloc` child who
 ## Completion criteria (the whole Set is done only when)
 
 1. No install entry point (noninteractive `--records-backend`, interactive wizard, `persist_project_policy`) changes the resolved records root of a repository whose current root holds records unless a relocation was requested. Owner: s07f73 (E-02, E-03).
-2. The records-root switch contract is written into spec `20260810-1447-01` Section 8.2. Owner: s07f73 (E-04).
+2. The records-root switch contract is written into spec `20260810-hc47zz-01` Section 8.2. Owner: s07f73 (E-04).
 3. A journaled records-only move ends with every record at the new root, `project.json` changed only in its records keys, the resolver agreeing, and resumes or rolls back after an injected crash. Owner: fxbm7j (E-01..E-05).
 4. `aw install --records-backend <new> --relocate` performs the move end-to-end in both directions, `--dry-run` previews it, the recovery flags finish or undo it, and every user-facing surface describes it. Owner: vv9ki4 (E-01..E-05).
 

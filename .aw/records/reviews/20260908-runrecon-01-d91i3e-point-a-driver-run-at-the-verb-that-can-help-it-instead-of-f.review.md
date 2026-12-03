@@ -1,11 +1,13 @@
+---
+subject: d91i3e
+subject_type: ipd
+---
+<!-- aw-managed: review metadata lives in .aw/records/meta/d91i3e.jsonl; use aw show d91i3e; agents read .aw/AGENT_QUICKSTART.md -->
 # Review: point a driver run at the verb that can help it, child d91i3e (Set runrecon)
 
-- Subject-Id: d91i3e
-- Subject-Type: ipd
-- Reviewed-At: 2026-09-08
-- Reviewer: opencode its_direct/pt3-claude-opus-5-1m-us
-- Verdict: APPROVE WITH REVISIONS APPLIED
-- Readiness: go-pending-approval
+## Readiness
+
+go-pending-approval
 
 ## Round 1
 

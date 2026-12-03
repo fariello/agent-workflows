@@ -1,16 +1,8 @@
-- Id: d07nz2
-- Status: done
-- Blocks-Release: next
-- Set: rununbound
-- Priority: medium
-- Work-Kind: feature
-- Summary: RUN-BASELINE-OWNERSHIP and RUN-NO-PUSH land as names with no predicate; the machinery behind them is unbuilt
-
-## Workflow history
-- 2026-09-22 done (aw set): Closed on execution of plan 4h7tt0, which carries From-Backlog: d07nz2 and inherited this item's Blocks-Release: next. THE CLOSE COVERS ONE HALF AND SAYS SO: the RUN-NO-PUSH half is resolved by RETIREMENT, not by implementation. Per the maintainer's OQ-01 decision (b23d447d, outcome (c)), spec 25kzda 4.2 no longer carries the RUN-NO-PUSH row, so the name-with-no-predicate this item reported no longer exists; nothing was built, and no push-denial enforcement exists. THE RUN-BASELINE-OWNERSHIP HALF WAS NOT BUILT BY THIS CLOSE EITHER: it was already BOUND before the item graduated (worktree_lease.LeaseTable.claim plus run_evidence.dirty_within, both re-verified by symbol during execution), as the item's own PARTIALLY OBSOLETE note records. Release gate preserved via the plan handoff, not dropped. NOTE on the history line this replaced: the previous entry read the literal placeholder 'test' because the setter applied immediately where a dry run was expected; corrected in place rather than left, since a placeholder in permanent history is worse than the edit.
-- 2026-09-08 graduated (aw set): Graduated to plan 4h7tt0 (to-review), which carries From-Backlog: d07nz2 and inherits Blocks-Release: next.
-- 2026-09-04 created (aw backlog): RUN-BASELINE-OWNERSHIP and RUN-NO-PUSH land as names with no predicate; the machinery behind them is unbuilt
-
+---
+id: d07nz2
+status: done
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/d07nz2.jsonl; use `aw show d07nz2`; agents read .aw/AGENT_QUICKSTART.md -->
 PARTIALLY OBSOLETE 2026-09-08, VERIFIED IN-TREE. HALF OF THIS ITEM IS DEAD. Graduate ONLY the
 `RUN-NO-PUSH` half; `RUN-BASELINE-OWNERSHIP` was BUILT after this item was written and is now BOUND.
 
@@ -52,3 +44,7 @@ The other two unbound codes DO have owners and are not part of this item: `RUN-C
 WHY THIS IS FILED RATHER THAN FIXED: `wlxkoz` is deliberately a NAMING layer over predicates that already ship, and its own design rule is that a code honestly reporting itself unbound is safe while a code silently wired to a predicate that does not answer its question is a fail-OPEN checker. So leaving these two unbound is correct for that plan. What was missing is any record that the underlying machinery is owed.
 
 HONEST STATUS: `open` rather than `blocked`, because neither is gated on a specific artifact - they need design, not a prerequisite. `RUN-NO-PUSH` in particular is a security-boundary design of `1o4eif` magnitude and should not be picked up casually; treat it as needing a spec-level decision first, and do NOT let a future plan bind either code to a presence-based inference, which is the fail-open pattern already rejected once for the host capabilities.
+
+## Summary
+
+RUN-BASELINE-OWNERSHIP and RUN-NO-PUSH land as names with no predicate; the machinery behind them is unbuilt

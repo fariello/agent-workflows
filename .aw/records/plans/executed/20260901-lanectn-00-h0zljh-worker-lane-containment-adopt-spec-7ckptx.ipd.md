@@ -1,31 +1,17 @@
+---
+id: h0zljh
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/h0zljh.jsonl; use `aw show h0zljh`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Worker lane containment: adopt spec 7ckptx
 
-- Date: 2026-09-01
-- Kind: orchestrator
-- Concern: Approved spec `7ckptx` defines 36 requirements for containing an isolated (lane) turn, and NONE of them are implemented. The shipped driver emits five absolute out-of-lane paths and then declares them authorized exceptions, so containment currently depends on an agent resolving a self-contradiction correctly on every turn. The predecessor attempt (`tch3bo`) was REJECTED for bundling all of it into one plan with a circular dependency graph that `aw ipd lint` reported as conforming.
-- Scope: Sequence six small, independently-executable children that together satisfy every requirement of `7ckptx`, define their dependency order, own the whole-Set verification, and carry the shared anti-greenwash execution contract. Implements no product code itself.
-- Scope-Paths: .aw/records/plans/pending, .aw/records/plans/executed, .aw/records/walkthroughs
-- Item-Dependencies: none
-- From-Spec: 7ckptx
-- From-Backlog: vqv9im
-- Blocks-Release: next
-- Status: executed
-- Readiness: go-pending-approval
-- Set: lanectn
-- Order: 0
-- Highest E allocated: 03
-- Author: opencode/its_direct/pt3-claude-opus-5-1m-us
-- Id: h0zljh
+## Concern
 
-## Workflow history
-- 2026-09-18 executed (aw oc run): RETIRED as the orchestrator rollup step of a runner Set completion, not executed by an agent: every child of Set lanectn reached executed, so the runner (run run-20260918T015435Z-84931) retired this Order-0 plan as bookkeeping. Its own E-*/V-* items were NOT performed; the runner superseded them by enforcing the ordering, the isolation and the per-child merge gate. Justifying children: cqx5v7, nna8yz, lhmrhx, y5od1h, xdr83v, 604wra, 4fodkt.
-- 2026-09-05 approved (aw set): status set to approved
-- 2026-09-01 /plan-review (opencode/its_direct/pt3-claude-opus-5-1m-us): REVIEWED; round 2 is a DISCLOSED SELF-REVIEW (I authored this plan, so it is weaker evidence than round 1, which was independent and performed by codex/gpt-5). Round 1's PR-* findings were all resolved and moved to FIXED in the typed review record; round 2 then found 4 further findings, SR-001, SR-002, SR-004, SR-005 (all FIXED), of which four across the Set were defects I INTRODUCED while fixing round 1. Round 2 is appended to the plan-specific typed review record.
-- 2026-09-01 reviewed (aw set): /aw plan-review round 1 complete; all findings ACCEPTED and resolved. Every one was verified against the artifact before fixing. Two were serious: (1) my orchestrator claimed a proven-complete dependency graph while two children's metadata omitted edges their own prose required, which is the same CLASS of defect that got the predecessor tch3bo rejected - the proof had checked acyclicity only and never metadata-vs-prose agreement; (2) the spec's secret vocabulary was derived from THIS repository's ignore file with no floor, which would admit secrets in a managed target repo, fixed by a maintainer-approved spec amendment adding a built-in floor, union-only composition, and fail-closed behavior. Also fixed: the right-sizing complaint that I complied on E-item count while hiding each second driver's whole implementation in one 'mirror' item (now host-neutral code plus thin adapters), stale hardcoded suite baselines (now measure-at-execution-time and compare failures by identity), a genuine data-model error where retention read the input manifest for OUTPUT collection state (now an attempt-keyed collection receipt owned by the plan that owns collection), and an unfollowable instruction to read docstring owner labels that name superseded phases (now a measured predicate ownership table).
+Approved spec `7ckptx` defines 36 requirements for containing an isolated (lane) turn, and NONE of them are implemented. The shipped driver emits five absolute out-of-lane paths and then declares them authorized exceptions, so containment currently depends on an agent resolving a self-contradiction correctly on every turn. The predecessor attempt (`tch3bo`) was REJECTED for bundling all of it into one plan with a circular dependency graph that `aw ipd lint` reported as conforming.
 
+## Scope
 
-- 2026-09-01 to-review (opencode/its_direct/pt3-claude-opus-5-1m-us): authored after spec `7ckptx` was APPROVED by the maintainer (`59e68d5a`). Supersedes the rejected single-plan approach `tch3bo` (PR-001 right-sizing, PR-002 dependency cycle). The partition was validated programmatically BEFORE any child was written: 36 of 36 requirements owned exactly once, zero duplicates, zero unowned, and the dependency graph proven acyclic. The maintainer additionally asked for smaller children and maximum resistance to greenwashing and to a weak executing model, which is why Section "Shared execution contract" below is unusually prescriptive and every child inherits it verbatim.
-- 2026-09-01 draft (opencode/its_direct/pt3-claude-opus-5-1m-us): created.
+Sequence six small, independently-executable children that together satisfy every requirement of `7ckptx`, define their dependency order, own the whole-Set verification, and carry the shared anti-greenwash execution contract. Implements no product code itself.
 
 ## Goal
 

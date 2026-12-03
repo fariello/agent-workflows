@@ -1,32 +1,19 @@
+---
+id: 9ifwdx
+status: approved
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/9ifwdx.jsonl; use `aw show 9ifwdx`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Clear review staleness on human approval and add aw show stale-reviews
-
-- Date: 2026-11-22
-- Kind: child
-- Concern: ui-ux (review staleness lifecycle, human-approval clearing, unified read-only stale-review inspection under `aw show`, and `aw att` filtering/legend completeness).
-- Scope: Update the review-staleness baseline (`agent_workflows/plan_readiness.py`), human approval and re-affirmation (`agent_workflows/status_set.py`), local review-basis clearing (`agent_workflows/review_basis.py`), host-aware re-review hints at all three hint sites (`agent_workflows/check_engine.py`, `agent_workflows/ipd_lint.py`, `agent_workflows/status_set.py`), the read-only `aw show stale-reviews [--diff]` view (`agent_workflows/cli.py`, `agent_workflows/command_surface.py`), the `aw att --stale-review` filter and legend (`agent_workflows/attention.py`, `agent_workflows/cli.py`), behavioral tests (`tests/test_review_staleness_advisory.py`), the CHANGELOG, and the two specs that define the staleness baseline and the basis-record deletion rule. EXCLUDES `aw partition --action review` explicit re-review support (shipped separately in this session), verb-first top-level CLI routing and the `aw show artifact <selector>` escape hatch (`i8dc07`), and normalized selector flag unification (`1iojci`).
-- Scope-Paths: agent_workflows/plan_readiness.py, agent_workflows/status_set.py, agent_workflows/review_basis.py, agent_workflows/check_engine.py, agent_workflows/ipd_lint.py, agent_workflows/cli.py, agent_workflows/command_surface.py, agent_workflows/attention.py, tests/test_review_staleness_advisory.py, CHANGELOG.md, .aw/records/specs/implemented/20260726-1340-01-ipd-spec.spec.md, .aw/records/specs/approved/20260826-25kzda-01-25kzda-aw-run-deterministic-run-and-verify.spec.md, .aw/records/plans/pending/20261122-rereviewux-01-9ifwdx-clear-review-staleness-on-human-approval-and-add-aw-show-sta.ipd.md
-- Item-Dependencies: none
-- Status: approved
-- Short-Description: Clear self-stale and basis-stale warnings on human approval, add aw show stale-reviews --diff, and add aw att --stale-review
-- Work-Kind: feature
-- Priority: medium
-- Readiness: go-pending-approval
-- Review-Depth: complex
-- Set: rereviewux
-- Order: 1
-- Highest E allocated: 08
-- Author: antigravity
-- Id: 9ifwdx
-- Approval: 2026-11-27, recorded via aw ipd set: status set to approved
 
 > Write and proofread this plan per the technical writing standard, `.aw/system/workflows/technical-writing/technical-writing.md` (`.agents/workflows/technical-writing/technical-writing.md` in a legacy-layout install), including requirement 12 (diagrams).
 
-## Workflow history
+## Concern
 
-- 2026-11-27 approved (aw set): status set to approved
-- 2026-11-23 reviewed (/plan-review model=claude-opus-5.5): APPROVE WITH REVISIONS APPLIED; F1..F11 FIXED; review record .aw/records/reviews/20261122-rereviewux-01-9ifwdx-clear-review-staleness-on-human-approval-and-add-aw-show-sta.review.md
-- 2026-11-22 to-review (aw set): status set to to-review
-- 2026-11-22 draft (antigravity): created from `/assess-ui-ux` review-staleness assessment after maintainer selected Option A on Question 1 (human approval clears staleness with bulk-approval guard) and directed `aw show` as the read-only inspection surface.
+ui-ux (review staleness lifecycle, human-approval clearing, unified read-only stale-review inspection under `aw show`, and `aw att` filtering/legend completeness).
+
+## Scope
+
+Update the review-staleness baseline (`agent_workflows/plan_readiness.py`), human approval and re-affirmation (`agent_workflows/status_set.py`), local review-basis clearing (`agent_workflows/review_basis.py`), host-aware re-review hints at all three hint sites (`agent_workflows/check_engine.py`, `agent_workflows/ipd_lint.py`, `agent_workflows/status_set.py`), the read-only `aw show stale-reviews [--diff]` view (`agent_workflows/cli.py`, `agent_workflows/command_surface.py`), the `aw att --stale-review` filter and legend (`agent_workflows/attention.py`, `agent_workflows/cli.py`), behavioral tests (`tests/test_review_staleness_advisory.py`), the CHANGELOG, and the two specs that define the staleness baseline and the basis-record deletion rule. EXCLUDES `aw partition --action review` explicit re-review support (shipped separately in this session), verb-first top-level CLI routing and the `aw show artifact <selector>` escape hatch (`i8dc07`), and normalized selector flag unification (`1iojci`).
 
 ## Goal
 
@@ -86,7 +73,7 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
   - Expected outcome: every behavior in E-01 through E-04, E-06, and E-07 has at least one passing test that would fail without the change.
   - Execution state: pending
 
-- [ ] E-08 Sync the contracts and user docs. In `.aw/records/specs/implemented/20260726-1340-01-ipd-spec.spec.md`, amend the "Review staleness advisory" paragraph's honest-limits sentence so the baseline is "the newest of the latest `plan-review:` commit and any later committed blob whose newest history record is a `--by-human` approval or re-affirmation", and state that an uncommitted approval does not clear staleness; the "no new front-matter attestation field" property still holds. In `.aw/records/specs/approved/20260826-25kzda-01-25kzda-aw-run-deterministic-run-and-verify.spec.md` section 2.9, extend "A record is deleted when ..." with "or when a human approves or re-affirms the dependent with `--by-human`". Record each amendment with `aw specs note <path> --message "<summary> (plan 9ifwdx)"`. Add `Added:` lines to the pending release section of `CHANGELOG.md`, beside the existing "review may be stale" entry, for human-approval clearing with `--accept-stale`, `aw show stale-reviews [--diff]`, `aw att --stale-review`, and host-aware re-review hints, written without em or en dashes (user-facing prose).
+- [ ] E-08 Sync the contracts and user docs. In `.aw/records/specs/implemented/20260726-rhchfc-01-rhchfc-ipd-spec.spec.md`, amend the "Review staleness advisory" paragraph's honest-limits sentence so the baseline is "the newest of the latest `plan-review:` commit and any later committed blob whose newest history record is a `--by-human` approval or re-affirmation", and state that an uncommitted approval does not clear staleness; the "no new front-matter attestation field" property still holds. In `.aw/records/specs/approved/20260826-25kzda-01-25kzda-aw-run-deterministic-run-and-verify.spec.md` section 2.9, extend "A record is deleted when ..." with "or when a human approves or re-affirms the dependent with `--by-human`". Record each amendment with `aw specs note <path> --message "<summary> (plan 9ifwdx)"`. Add `Added:` lines to the pending release section of `CHANGELOG.md`, beside the existing "review may be stale" entry, for human-approval clearing with `--accept-stale`, `aw show stale-reviews [--diff]`, `aw att --stale-review`, and host-aware re-review hints, written without em or en dashes (user-facing prose).
   - Depends on: E-01, E-02, E-03, E-04, E-06, E-07
   - Expected outcome: both specs describe the shipped behavior, each carries a workflow-history note citing `9ifwdx`, `aw specs check` passes, and CHANGELOG names the four user-visible changes.
   - Execution state: pending
@@ -157,7 +144,7 @@ From the `/assess-ui-ux` assessment of `aw` re-review and review-staleness workf
 
 ## Spec / documentation sync
 
-- `.aw/records/specs/implemented/20260726-1340-01-ipd-spec.spec.md` (E-08): its "Review staleness advisory" paragraph says detection locates "the newest git commit on the plan's path whose commit subject begins with `plan-review:`". E-01 changes that baseline, so the paragraph must be amended in the same change, or every later review and `aw check` would be judged against a contract the code no longer follows.
+- `.aw/records/specs/implemented/20260726-rhchfc-01-rhchfc-ipd-spec.spec.md` (E-08): its "Review staleness advisory" paragraph says detection locates "the newest git commit on the plan's path whose commit subject begins with `plan-review:`". E-01 changes that baseline, so the paragraph must be amended in the same change, or every later review and `aw check` would be judged against a contract the code no longer follows.
 - `.aw/records/specs/approved/20260826-25kzda-01-25kzda-aw-run-deterministic-run-and-verify.spec.md` section 2.9 (E-08): it lists the only two conditions under which a basis record is deleted. E-02 adds a third (human approval), so the list must grow to match.
 - `CHANGELOG.md` (E-08): four user-visible CLI changes.
 - CLI help for `aw show --diff`, `aw att --stale-review`, and `aw set --accept-stale` lives in `agent_workflows/cli.py` (E-03, E-04, E-06).

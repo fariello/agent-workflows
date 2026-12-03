@@ -1,10 +1,9 @@
+---
+subject: mlhryi
+subject_type: ipd
+---
+<!-- aw-managed: review metadata lives in .aw/records/meta/mlhryi.jsonl; use aw show mlhryi; agents read .aw/AGENT_QUICKSTART.md -->
 # Review findings: plan mlhryi
-
-- Subject-Id: mlhryi
-- Subject-Type: ipd
-- Reviewed-At: 2026-09-28
-- Reviewer: Codex/GPT-6
-- Verdict: APPROVE WITH REVISIONS APPLIED
 
 ## Round 1
 

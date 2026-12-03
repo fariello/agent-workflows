@@ -1,16 +1,8 @@
-- Id: aluots
-- Status: done
-- Graduated-To: agentident
-- Set: aluots
-- Priority: medium
-- Work-Kind: feature
-- Summary: Mark every aw-made commit as agent-made: author stays the user, committer becomes 'AW Agent (<model>) <user+aw@...>', plus runner trailers on every commit
-
-## Workflow history
-- 2026-10-14 done (aw backlog): closed by aw agy run: IPD yr3d4o executed (every IPD carrier is executed and this run executed .aw/records/plans/executed/20261012-agentident-01-yr3d4o-mark-every-aw-made-commit-as-agent-made-with-an-agent-commit.ipd.md); evidence .aw/records/plans/executed/20261012-agentident-01-yr3d4o-mark-every-aw-made-commit-as-agent-made-with-an-agent-commit.ipd.md
-- 2026-10-12 graduated (aw set): graduated to plan yr3d4o (Set agentident) on the maintainer's instruction
-- 2026-10-11 created (aw backlog): Mark every aw-made commit as agent-made: author stays the user, committer becomes 'AW Agent (<model>) <user+aw@...>', plus runner trailers on every commit
-
+---
+id: aluots
+status: done
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/aluots.jsonl; use `aw show aluots`; agents read .aw/AGENT_QUICKSTART.md -->
 MAINTAINER DECISION 2026-10-11: agent commits must be distinguishable from the maintainer's own, without new accounts or GitHub setup (the toolkit must stay zero-setup for other users). Chosen design, and ONLY this (separate keys, bot accounts, credential hiding and PR requirements were considered and declined):
 
 1. AUTHOR stays the user's own git identity (unchanged, so GitHub attribution and contribution stats are unaffected).
@@ -24,3 +16,7 @@ WHERE IT PLUGS IN: git honors `GIT_COMMITTER_NAME` / `GIT_COMMITTER_EMAIL` from 
 HONEST LIMIT: this LABELS commits made through aw's tooling. It is not tamper-proof: an agent running raw `git commit` outside aw still gets the user's identity. Accepted as sufficient for telling agent work from the user's own at a glance.
 
 ACCEPTANCE: driving `aw commit`, a runner work commit, a lifecycle finalize and an integrate merge in a fixture repo each yields author = the repo's user identity, committer = `AW Agent (<model>) <user+aw@...>`, and the trailers; a commit the user makes with plain `git commit` is unchanged.
+
+## Summary
+
+Mark every aw-made commit as agent-made: author stays the user, committer becomes 'AW Agent (<model>) <user+aw@...>', plus runner trailers on every commit

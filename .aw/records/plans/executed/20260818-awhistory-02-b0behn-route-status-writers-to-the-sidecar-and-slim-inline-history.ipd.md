@@ -1,23 +1,17 @@
+---
+id: b0behn
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/b0behn.jsonl; use `aw show b0behn`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: route status writers to the sidecar and slim inline history
 
-- Date: 2026-08-18
-- Kind: child
-- Concern: awhistory Order 02 (spec 20260818-1525-02; RELEASE BLOCKER; requirement R2; acceptance AC1). Route the EXISTING status-transition writers so that, in ADDITION to their current inline-history append, they ALSO append one record to the ONE GLOBAL sidecar `.aw/records/history.jsonl` (the Order 01 module), and slim the inline `## Workflow history` block down to the LATEST ONE record line (spec Section 3 + OQ-2). The writers touched are `agent_workflows/specs.py` (`_append_history` specs.py:224, `run_set` specs.py:330, `run_note` specs.py:550) and `agent_workflows/backlog.py` (the history append in `_reattach_history` backlog.py:413). CRITICAL: `aw attention`'s `last_history_at` derivation reads the inline `## Workflow history` record DATE (attention_contract.py:434, grammar attention_contract.py:431), so this Order KEEPS the latest-one inline record line (it must NOT remove the `## Workflow history` section) or that derivation breaks (spec R6 / AC4).
-- Scope: EDIT two existing modules + ONE new test file. IN: (1) route `specs.py`'s three writers to ALSO call `record_history.append(...)` and slim the inline block to the latest one line; (2) route `backlog.py`'s history append likewise; (3) `tests/test_history_routing.py` proving a routed write appends exactly one sidecar record AND that a slimmed file still yields the correct `attention` `last_history_at`. OUT: the store/append/read writer (Order 01, consumed here), the legacy inline-history migration + the read verb (Order 03), the `- Managed-by:` directive + templates (spec R5), any manifest/index/attention derivation CHANGE (spec R6 leaves those reading inline state unchanged - this Order keeps the inline latest-one line precisely so `attention` is untouched); and - EXPLICIT GUARD - PLANS/IPD `## Workflow history` (this Order touches ONLY specs.py + backlog.py; it MUST NOT slim any plan/IPD history, because `ipd_lint` IPD-S405 (ipd_lint.py:666) requires the inline `executed` entry at post-transition; the IPD lifecycle transition + research writers are a separate follow-up, not this Order).
-- Status: executed
-- Set: awhistory
-- Order: 2
-- Highest E allocated: 04
-- Author: opencode Opus 4.8 (its_direct/pt3-claude-opus-4.8-1m-us)
-- Id: b0behn
+## Concern
 
-## Workflow history
+awhistory Order 02 (spec 20260818-68ifnu-02; RELEASE BLOCKER; requirement R2; acceptance AC1). Route the EXISTING status-transition writers so that, in ADDITION to their current inline-history append, they ALSO append one record to the ONE GLOBAL sidecar `.aw/records/history.jsonl` (the Order 01 module), and slim the inline `## Workflow history` block down to the LATEST ONE record line (spec Section 3 + OQ-2). The writers touched are `agent_workflows/specs.py` (`_append_history` specs.py:224, `run_set` specs.py:330, `run_note` specs.py:550) and `agent_workflows/backlog.py` (the history append in `_reattach_history` backlog.py:413). CRITICAL: `aw attention`'s `last_history_at` derivation reads the inline `## Workflow history` record DATE (attention_contract.py:434, grammar attention_contract.py:431), so this Order KEEPS the latest-one inline record line (it must NOT remove the `## Workflow history` section) or that derivation breaks (spec R6 / AC4).
 
-- 2026-08-18 draft (opencode Opus 4.8 (its_direct/pt3-claude-opus-4.8-1m-us)): created.
-- 2026-08-18 authored (opencode Opus 4.8): Medium-grade from spec 20260818-1525-02.
-- 2026-08-18 to-review (opencode Opus 4.8): authored + lint-conforming; advanced draft->to-review (readiness, not a review).
-- 2026-08-18 /plan-review (opencode Opus 4.8, RIGOROUS): APPROVE WITH REVISIONS APPLIED. Verified anchors (specs _append_history:224/run_set:330/run_note:550, backlog _reattach_history:413) and that attention `last_history_at` returns the LAST record date, so slimming to latest-one is safe for attention. PR-002 (MEDIUM): added an EXPLICIT guard that this Order touches ONLY specs.py+backlog.py and MUST NOT slim plans/IPD history (IPD-S405 needs the inline executed entry). Conforms at review-finalize. GO - PENDING HUMAN APPROVAL.
-- 2026-08-18 executed (opencode Opus 4.8): E performed, V pass; backlog+specs writers route to sidecar + slim inline to latest-one; plans/IPD untouched; full serial suite 1076 passed 1 skipped.
+## Scope
+
+EDIT two existing modules + ONE new test file. IN: (1) route `specs.py`'s three writers to ALSO call `record_history.append(...)` and slim the inline block to the latest one line; (2) route `backlog.py`'s history append likewise; (3) `tests/test_history_routing.py` proving a routed write appends exactly one sidecar record AND that a slimmed file still yields the correct `attention` `last_history_at`. OUT: the store/append/read writer (Order 01, consumed here), the legacy inline-history migration + the read verb (Order 03), the `- Managed-by:` directive + templates (spec R5), any manifest/index/attention derivation CHANGE (spec R6 leaves those reading inline state unchanged - this Order keeps the inline latest-one line precisely so `attention` is untouched); and - EXPLICIT GUARD - PLANS/IPD `## Workflow history` (this Order touches ONLY specs.py + backlog.py; it MUST NOT slim any plan/IPD history, because `ipd_lint` IPD-S405 (ipd_lint.py:666) requires the inline `executed` entry at post-transition; the IPD lifecycle transition + research writers are a separate follow-up, not this Order).
 
 ## Goal
 
@@ -201,7 +195,7 @@ If an Order-01 symbol name differs at execution time, adapt the CALL SITE (not t
 
 ## Spec / documentation sync
 
-No `AGENTS.md`/README grammar change here (the `- Managed-by:` directive + user-facing docs are spec R5, separate work). No spec transition in this Order: awhistory is a multi-Order Set and the orchestrator (Order 00) advances spec `20260818-1525-02` (draft -> implemented) only on Set completion, after the terminal Order (03) lands.
+No `AGENTS.md`/README grammar change here (the `- Managed-by:` directive + user-facing docs are spec R5, separate work). No spec transition in this Order: awhistory is a multi-Order Set and the orchestrator (Order 00) advances spec `20260818-68ifnu-02` (draft -> implemented) only on Set completion, after the terminal Order (03) lands.
 
 ## Open questions
 
@@ -242,8 +236,8 @@ Execution requires human approval (`Status: approved` + an attributed `- Approva
 (Gemini 3.7 Flash Medium via `agy`, with opencode Opus 4.8 owning verification + path-scoped commits)
 performs each E exactly as written, verifies each V with pasted evidence, commits ONLY the three touched
 files path-scoped (`git commit -- agent_workflows/specs.py agent_workflows/backlog.py tests/test_history_routing.py`;
-never `git add -A`), and NEVER pushes. This is a RELEASE BLOCKER (spec 20260818-1525-02, OQ-3) and Order 02
+never `git add -A`), and NEVER pushes. This is a RELEASE BLOCKER (spec 20260818-68ifnu-02, OQ-3) and Order 02
 of the awhistory Set: it depends on Order 01 (the `record_history` store/writer) and is depended on by
 Order 03 (which backfills the LEGACY inline history + adds the read verb). The plan moves to
 `.aw/records/plans/executed/` only after `aw ipd lint --phase pre-transition` conforms and every V-item is
-`pass`; on Set completion the orchestrator (awhistory Order 00) advances spec `20260818-1525-02`.
+`pass`; on Set completion the orchestrator (awhistory Order 00) advances spec `20260818-68ifnu-02`.

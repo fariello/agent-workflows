@@ -80,16 +80,9 @@ class CheckEngineStatusMetaTests(unittest.TestCase):
         with no '##' heading, so only search's first-match semantics keep the answer
         right; this guards against a future last-match or findall rewrite.
         """
-        header = (
-            RecordBuilder()
-            .plan(id6="ut0003", status="approved", text_only=True)
-            .split("\n## ", 1)[0]
-        )
-        header_bullets = "\n".join(
-            line for line in header.splitlines() if line.startswith("- ")
-        )
         text_c = (
-            f"{header_bullets}\n\n"
+            "- Id: ut0003\n"
+            "- Status: approved\n\n"
             "Some body text quoting:\n"
             "```\n"
             "- Status: executed\n"

@@ -1,32 +1,19 @@
+---
+id: 7hfx7r
+status: approved
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/7hfx7r.jsonl; use `aw show 7hfx7r`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Fix pre-commit hooks staged gates runners monitor run viewer checkup and clean-delta inbox
-
-- Date: 2026-11-24
-- Kind: child
-- Concern: Eight verified bugs break pre-commit hooks, staged `agent_workflows/check_engine.py` governance rules, run monitoring and viewing, checkup, and `clean-delta` inbox adoption in companion repositories (`records_backend == "companion"`) and `~/.aw/` (`AW_HOME` / `records_backend == "home"` / `clean-delta`) layouts: (1) `agent_workflows/hooks/executed_transition_gate.py` hardcodes `.aw/records/plans/` (failing open on companion `records/plans/` and `home` local-git `plans/`), misses companion `records/meta/*.jsonl`, and looks for finalize journals and `m0001` migration markers in the companion repository instead of the owning target repository; (2) `agent_workflows/hooks/meta_log_append_gate.py` and `agent_workflows/check_engine.py::_git_read_at_context` miss companion `records/meta/*.jsonl`; (3) `agent_workflows/check_engine.py::check_status_untooled`, `check_status_untooled_range`, `check_staged_illegal_backlog_transition`, `_staged_backlog_done_items`, `check_release_gate_consistency`, `check_commit_invariants`, and `_lane_carrier_is_executed` (plus `_is_plan_ipd_path` and `_plan_lifecycle_bucket`) hardcode `target_repo` and `.aw/records/...` pathspecs, causing `hooks/status_untooled_gate.py`, `hooks/backlog_blocking_close_gate.py`, `hooks/precommit_scope_gate.py`, and staged `aw check` rules to fail open or misresolve companion carriers; (4) `agent_workflows/hooks/ipd_dependency_statement_gate.py` falsely rejects valid companion dependencies as `dangling` because it passes the companion repository root instead of the owning target repository resolved via `project_context.py::record_owner_root(root / "records")` to `check_engine.py::evaluate_ipd_dependencies`; (5) `agent_workflows/runners_monitor.py::find_active_runners` hardcodes `.aw/records/runs` and reports zero active runners; (6) `agent_workflows/run_viewer.py::discover_runs_in_directory` misses companion `records/runs` and external `runner_shared.py::state_root(p)`, and `run_viewer.py::_find_stem_for_id6` hardcodes `.aw/records/plans`; (7) `agent_workflows/checkup.py::run_start_checkup` (when `events_path` and `run_dir` are omitted) and `agent_workflows/set_records.py::run_artifacts_dir` hardcode target `.aw/` paths; and (8) `agent_workflows/artifact_adopt.py` and `agent_workflows/attention.py::inbox_waiting` hardcode `<repo_root>/.aw/inbox`, violating `clean-delta`'s zero-footprint contract.
-- Scope: Fix all eight bugs across `agent_workflows/hooks/executed_transition_gate.py`, `agent_workflows/hooks/meta_log_append_gate.py`, `agent_workflows/hooks/ipd_dependency_statement_gate.py`, `agent_workflows/check_engine.py`, `agent_workflows/runners_monitor.py`, `agent_workflows/run_viewer.py`, `agent_workflows/checkup.py`, `agent_workflows/artifact_adopt.py`, `agent_workflows/attention.py`, and `agent_workflows/set_records.py`, with behavioral tests covering companion, `~/.aw/`, and `clean-delta` repositories.
-- Scope-Paths: agent_workflows/hooks/executed_transition_gate.py, agent_workflows/hooks/meta_log_append_gate.py, agent_workflows/hooks/ipd_dependency_statement_gate.py, agent_workflows/check_engine.py, agent_workflows/runners_monitor.py, agent_workflows/run_viewer.py, agent_workflows/checkup.py, agent_workflows/artifact_adopt.py, agent_workflows/attention.py, agent_workflows/set_records.py, tests/test_companion_doctor_and_carriers.py, tests/test_home_isolation.py, .aw/records/plans/pending/20261124-comphome-05-7hfx7r-fix-pre-commit-hooks-staged-gates-runners-monitor-run-viewer.ipd.md
-- Item-Dependencies: executed:ywl7uc
-- Status: approved
-- Readiness: go-pending-approval
-- Review-Depth: complex
-- Priority: high
-- Work-Kind: bug
-- Blocks-Release: next
-- Set: comphome
-- Order: 5
-- Highest E allocated: 6
-- Id: 7hfx7r
-- Approval: 2026-11-27, recorded via aw ipd set: status set to approved
-- Author: antigravity
 
 > Write and proofread this plan per the technical writing standard, `.aw/system/workflows/technical-writing/technical-writing.md` (`.agents/workflows/technical-writing/technical-writing.md` in a legacy-layout install), including requirement 12 (diagrams).
 
-## Workflow history
+## Concern
 
-- 2026-11-27 approved (aw set): status set to approved
-- 2026-11-25 reviewed (aw set): APPROVE WITH REVISIONS APPLIED; PR-001..PR-007
-- 2026-11-25 /plan-review (antigravity/Gemini 4 Neon (High)): APPROVE WITH REVISIONS APPLIED; PR-001..PR-007
-- 2026-11-24 to-review (antigravity): authored Order 05 child IPD for `/assess-bugs` (Set `comphome`).
+Eight verified bugs break pre-commit hooks, staged `agent_workflows/check_engine.py` governance rules, run monitoring and viewing, checkup, and `clean-delta` inbox adoption in companion repositories (`records_backend == "companion"`) and `~/.aw/` (`AW_HOME` / `records_backend == "home"` / `clean-delta`) layouts: (1) `agent_workflows/hooks/executed_transition_gate.py` hardcodes `.aw/records/plans/` (failing open on companion `records/plans/` and `home` local-git `plans/`), misses companion `records/meta/*.jsonl`, and looks for finalize journals and `m0001` migration markers in the companion repository instead of the owning target repository; (2) `agent_workflows/hooks/meta_log_append_gate.py` and `agent_workflows/check_engine.py::_git_read_at_context` miss companion `records/meta/*.jsonl`; (3) `agent_workflows/check_engine.py::check_status_untooled`, `check_status_untooled_range`, `check_staged_illegal_backlog_transition`, `_staged_backlog_done_items`, `check_release_gate_consistency`, `check_commit_invariants`, and `_lane_carrier_is_executed` (plus `_is_plan_ipd_path` and `_plan_lifecycle_bucket`) hardcode `target_repo` and `.aw/records/...` pathspecs, causing `hooks/status_untooled_gate.py`, `hooks/backlog_blocking_close_gate.py`, `hooks/precommit_scope_gate.py`, and staged `aw check` rules to fail open or misresolve companion carriers; (4) `agent_workflows/hooks/ipd_dependency_statement_gate.py` falsely rejects valid companion dependencies as `dangling` because it passes the companion repository root instead of the owning target repository resolved via `project_context.py::record_owner_root(root / "records")` to `check_engine.py::evaluate_ipd_dependencies`; (5) `agent_workflows/runners_monitor.py::find_active_runners` hardcodes `.aw/records/runs` and reports zero active runners; (6) `agent_workflows/run_viewer.py::discover_runs_in_directory` misses companion `records/runs` and external `runner_shared.py::state_root(p)`, and `run_viewer.py::_find_stem_for_id6` hardcodes `.aw/records/plans`; (7) `agent_workflows/checkup.py::run_start_checkup` (when `events_path` and `run_dir` are omitted) and `agent_workflows/set_records.py::run_artifacts_dir` hardcode target `.aw/` paths; and (8) `agent_workflows/artifact_adopt.py` and `agent_workflows/attention.py::inbox_waiting` hardcode `<repo_root>/.aw/inbox`, violating `clean-delta`'s zero-footprint contract.
+
+## Scope
+
+Fix all eight bugs across `agent_workflows/hooks/executed_transition_gate.py`, `agent_workflows/hooks/meta_log_append_gate.py`, `agent_workflows/hooks/ipd_dependency_statement_gate.py`, `agent_workflows/check_engine.py`, `agent_workflows/runners_monitor.py`, `agent_workflows/run_viewer.py`, `agent_workflows/checkup.py`, `agent_workflows/artifact_adopt.py`, `agent_workflows/attention.py`, and `agent_workflows/set_records.py`, with behavioral tests covering companion, `~/.aw/`, and `clean-delta` repositories.
 
 ## Goal
 

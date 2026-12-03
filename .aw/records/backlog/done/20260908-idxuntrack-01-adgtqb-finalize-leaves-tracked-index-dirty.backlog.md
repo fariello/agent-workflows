@@ -1,17 +1,8 @@
-- Id: adgtqb
-- Status: done
-- Close-Evidence: .aw/records/plans/executed/20260906-idxuntrack-02-yvvf98-untrack-the-four-generated-index-manifests-and-reconcile-sta.ipd.md
-- Blocks-Release: next
-- Set: idxuntrack
-- Priority: high
-- Work-Kind: bug
-- Summary: Every aw ipd finalize leaves the tracked plans manifests dirty: idxuntrack child 4r0qp1 removed INDEX.json from every commit path-set but child yvvf98 never untracked it, so HEAD's index goes stale while aw index plans --check reads disk and reports clean
-
-## Workflow history
-- 2026-10-15 done (aw backlog): status set to done
-- 2026-09-13 blocked (aw set): Gate on next per the all-bugs-block-release ruling: every bug blocks the next release
-- 2026-09-08 created (aw backlog): FILED from a measured incident during aw agy run 3m0urk (run-20260908T212520Z-3675719): the orchestrator retirement committed only the plan file and left .aw/records/plans/INDEX.json modified. Investigated rather than assumed: the runner and _finalize_transaction both behaved exactly as written and TESTED, so this is filed as a half-landed Set, not as a runner bug. BLOCKED on yvvf98 (idxuntrack Order 02, approved, pending, dependency satisfied) because that plan IS the fix; a typed gate refuses a graduation attempt that would otherwise re-add the manifests to owned_paths and break the three tests pinning their absence.
-
+---
+id: adgtqb
+status: done
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/adgtqb.jsonl; use `aw show adgtqb`; agents read .aw/AGENT_QUICKSTART.md -->
 MEASURED 2026-09-08 during `aw agy run 3m0urk` (run `run-20260908T212520Z-3675719`). The runner
 retired Order-0 orchestrator `3m0urk` (Set `runprofile`) in 9s with no agent turn, committed
 `6d433620 lifecycle(3m0urk): finalize 3m0urk -> executed` containing EXACTLY ONE FILE (the plan), and
@@ -81,3 +72,7 @@ SECOND-ORDER RISK WORTH RECORDING: `_assert_rollup_touched_only_owned_paths` (`:
 when the orchestrator's own plan file is dirty, and the surrounding design assumes generated manifests
 are ignorable. A permanently-dirty TRACKED manifest erodes that assumption, so this is not merely
 cosmetic untidiness.
+
+## Summary
+
+Every aw ipd finalize leaves the tracked plans manifests dirty: idxuntrack child 4r0qp1 removed INDEX.json from every commit path-set but child yvvf98 never untracked it, so HEAD's index goes stale while aw index plans --check reads disk and reports clean

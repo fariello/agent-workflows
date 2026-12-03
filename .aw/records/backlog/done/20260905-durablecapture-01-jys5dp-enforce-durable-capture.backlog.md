@@ -1,14 +1,8 @@
-- Id: jys5dp
-- Status: done
-- Blocks-Release: next
-- Set: durablecapture
-- Priority: high
-- Work-Kind: feature
-- Summary: a known unfixed defect named in an IPD's prose vanishes when the plan reaches executed: require handoff to a durable carrier, mirroring the release-gate close predicate
-
-## Workflow history
-- 2026-09-18 set (aw backlog): closed by aw oc run: IPD rnkqrc executed (every IPD carrier is executed and this run executed .aw/records/plans/executed/20260907-durablecapture-01-rnkqrc-require-a-durable-carrier-for-an-unfixed-defect-an-ipd-names.ipd.md); evidence .aw/records/plans/executed/20260907-durablecapture-01-rnkqrc-require-a-durable-carrier-for-an-unfixed-defect-an-ipd-names.ipd.md
-
+---
+id: jys5dp
+status: done
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/jys5dp.jsonl; use `aw show jys5dp`; agents read .aw/AGENT_QUICKSTART.md -->
 THE PROBLEM, in the maintainer's words (2026-09-05): "A note in an executed IPD is 100% guaranteed
 to be the same as not writing it anywhere."
 
@@ -112,3 +106,7 @@ walkthroughs are untracked and names-only checked; source-code comments are neve
 (`artifact_core.py:174` limits reading to .md/.txt); `releases` is a declared tracked tree with NO
 scan root, so the one release record is invisible to `aw attention`; the `reviews` tree has no
 TreePolicy at all.
+
+## Summary
+
+a known unfixed defect named in an IPD's prose vanishes when the plan reaches executed: require handoff to a durable carrier, mirroring the release-gate close predicate

@@ -135,50 +135,30 @@ class TestAgyTurnArgvDefault:
         assert "--dangerously-skip-permissions" not in argv
 
 
-PLAN_FIXTURE = str(
-    RecordBuilder().plan(
-        title="test fixture",
-        when="2026-10-14",
-        plan_role="child",
-        scope_paths="README.md",
-        status="approved",
-        set="fixture",
-        order=1,
-        highest_e_allocated="01",
-        author="test",
-        priority="low",
-        work_kind="chore",
-        approval="2026-10-14, fixture",
-        readiness="go-pending-approval",
-        history=["- 2026-10-14 reviewed (test): APPROVE; no blocking findings."],
-        raw_fields={"Id": "{id6}", "Concern": "fixture", "Scope": "fixture"},
-        body=(
-            "## Goal\nFixture.\n\n"
-            "## Detailed Implementation Checklist (TODO)\n"
-            "### Task group 1: work\n"
-            "- [ ] E-01 Step 1\n"
-            "  - Depends on: none\n"
-            "  - Expected outcome: done\n"
-            "  - Execution state: pending\n\n"
-            "## Project conventions discovered (Step 0)\nNone.\n\n"
-            "## Findings\nNone.\n\n"
-            "## Proposed changes (ordered, validatable)\nNone.\n\n"
-            "## Deferred / out of scope (with reason)\nNone.\n\n"
-            "## Scope check\nNone.\n\n"
-            "## Required tests / validation\nNone.\n\n"
-            "## Spec / documentation sync\nNone.\n\n"
-            "## Open questions\nNone.\n\n"
-            "## Validation and cross-check (verify before reporting done)\n"
-            "- [ ] V-01 validates E-01\n"
-            "  - Required evidence: done\n"
-            "  - Observed evidence:\n"
-            "  - Result: pending\n\n"
-            "## Approval and execution gate\n"
-            "- Size assessment: standard\n"
-            "- Cohesion rationale: not required"
-        ),
-        text_only=True,
-    )
+_PLAN_BODY = (
+    "## Goal\nFixture.\n\n"
+    "## Detailed Implementation Checklist (TODO)\n"
+    "### Task group 1: work\n"
+    "- [ ] E-01 Step 1\n"
+    "  - Depends on: none\n"
+    "  - Expected outcome: done\n"
+    "  - Execution state: pending\n\n"
+    "## Project conventions discovered (Step 0)\nNone.\n\n"
+    "## Findings\nNone.\n\n"
+    "## Proposed changes (ordered, validatable)\nNone.\n\n"
+    "## Deferred / out of scope (with reason)\nNone.\n\n"
+    "## Scope check\nNone.\n\n"
+    "## Required tests / validation\nNone.\n\n"
+    "## Spec / documentation sync\nNone.\n\n"
+    "## Open questions\nNone.\n\n"
+    "## Validation and cross-check (verify before reporting done)\n"
+    "- [ ] V-01 validates E-01\n"
+    "  - Required evidence: done\n"
+    "  - Observed evidence:\n"
+    "  - Result: pending\n\n"
+    "## Approval and execution gate\n"
+    "- Size assessment: standard\n"
+    "- Cohesion rationale: not required"
 )
 
 
@@ -192,10 +172,25 @@ def _make_temp_repo(root: Path, id6: str = "fix001") -> Path:
     ):
         subprocess.run(cmd, cwd=repo, check=True)
     (repo / ".gitignore").write_text(".aw/records/runs/\n", encoding="utf-8")
-    pending = repo / ".aw" / "records" / "plans" / "pending"
-    pending.mkdir(parents=True)
-    (pending / f"20261014-fixture-01-{id6}-test.ipd.md").write_text(
-        PLAN_FIXTURE.format(id6=id6), encoding="utf-8"
+    RecordBuilder(repo).plan(
+        id6=id6,
+        title="test fixture",
+        when="2026-10-14",
+        slug="test",
+        plan_role="child",
+        scope_paths="README.md",
+        status="approved",
+        set="fixture",
+        order=1,
+        highest_e_allocated="01",
+        author="test",
+        priority="low",
+        work_kind="chore",
+        approval="2026-10-14, fixture",
+        readiness="go-pending-approval",
+        history=["- 2026-10-14 /plan-review (test): APPROVE; no blocking findings."],
+        raw_fields={"Concern": "fixture", "Scope": "fixture"},
+        body=_PLAN_BODY,
     )
     subprocess.run(["git", "add", "-A"], cwd=repo, check=True)
     subprocess.run(["git", "commit", "-qm", "initial"], cwd=repo, check=True)

@@ -1,11 +1,13 @@
+---
+subject: akzy45
+subject_type: ipd
+---
+<!-- aw-managed: review metadata lives in .aw/records/meta/akzy45.jsonl; use aw show akzy45; agents read .aw/AGENT_QUICKSTART.md -->
 # Review: distinguish not-ready-yet from can-never-be-ready so a transiently blocked item is retried instead of parked forever, child akzy45 (Set depblock)
 
-- Subject-Id: akzy45
-- Subject-Type: ipd
-- Reviewed-At: 2026-09-09
-- Reviewer: opencode its_direct/pt3-claude-opus-5-1m-us
-- Verdict: APPROVE WITH REVISIONS APPLIED
-- Readiness: go-pending-approval
+## Readiness
+
+go-pending-approval
 
 ## Round 1
 

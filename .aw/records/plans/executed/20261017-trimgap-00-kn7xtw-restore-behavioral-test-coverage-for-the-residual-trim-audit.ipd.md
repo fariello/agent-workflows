@@ -1,34 +1,17 @@
+---
+id: kn7xtw
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/kn7xtw.jsonl; use `aw show kn7xtw`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Restore behavioral test coverage for the residual trim-audit gaps across 45 modules
 
-- Date: 2026-10-17
-- Kind: orchestrator
-- Concern: Backlog item `q86fxm` is the residual rollup of the uncited trim-audit (`b1mx2w` `## Filing plan` groups 16 through 60): 135 production keys across 44 modules that the routine non-slow test selection did not reach at baseline HEAD `86f0d88d`, plus 34 test names missing from the recreated `tests/test_run_summary_table.py` (group 40, `render_stream.py`), all because suite trim `19313eed` deleted the behavioral tests that drove them. This orchestrator sequences the eight child plans that restore that coverage, and is ALSO the Order-0 parent of the Set's thirteen per-item children (Orders 02, 04 to 15), each graduated from its own `trimgap` backlog item (groups 2 to 15 of the same filing plan), because the runner reads Set membership from disk (`runner_shared.read_set_membership`) and gates retirement on every one of them.
-- Scope: Orchestration only: confirm each of the twenty-one children below reaches `executed`. No code, test, spec or record work of its own. The eight `q86fxm` children partition the 45 residual groups by module family; the thirteen per-item children each own one backlog item. No Scope-Paths file is shared between any two of the 21 children (checked at review).
-- Scope-Paths: .aw/records/plans/pending/20261017-trimgap-00-kn7xtw-restore-behavioral-test-coverage-for-the-residual-trim-audit.ipd.md
-- Item-Dependencies: none
-- Status: executed
-- Readiness: go-pending-approval
-- Coverage: pass
-- Coverage-Fingerprint: fe4925e03a985f5112101827836a35fa4032a3a47b035731c23925f5b23e8005
-- Coverage-Checked: 2026-10-17 by uri/its_direct/pt3-claude-opus-5.5-1m-us
-- Work-Kind: chore
-- Priority: low
-- From-Backlog: q86fxm
-- Set: trimgap
-- Order: 0
-- Highest E allocated: 21
-- Author: opencode
-- Id: kn7xtw
+## Concern
 
-## Workflow history
-- 2026-10-18 executed (aw agy run model=Gemini-3.8-Flash-High): RETIRED as the orchestrator rollup step of a runner Set completion, not executed by an agent: every child of Set trimgap reached executed, so the runner (run run-20261017T220340Z-1894944) retired this Order-0 plan as bookkeeping. Its own E-*/V-* items were NOT performed; the runner superseded them by enforcing the ordering, the isolation and the per-child merge gate. Justifying children: znjxom, t8j7mn, 5jevb2, d2vfp2, 438gkf, pdemar, 33f8tn, jy7439, syzi9i, 94wi2f, dwjfu4, tf8fwt, 8bhcd3, ivap17, vqr3xq, zhoul7, 78g6ic, 5e7czd, y4bt1c, 9gjvrq, ya63p5.
-- 2026-10-17 approved (aw set): status set to approved
-- 2026-10-17 reviewed (opencode/its_direct/pt3-claude-opus-5.5-1m-us): /plan-review: APPROVE WITH REVISIONS APPLIED; PR-001, PR-002, PR-003
+Backlog item `q86fxm` is the residual rollup of the uncited trim-audit (`b1mx2w` `## Filing plan` groups 16 through 60): 135 production keys across 44 modules that the routine non-slow test selection did not reach at baseline HEAD `86f0d88d`, plus 34 test names missing from the recreated `tests/test_run_summary_table.py` (group 40, `render_stream.py`), all because suite trim `19313eed` deleted the behavioral tests that drove them. This orchestrator sequences the eight child plans that restore that coverage, and is ALSO the Order-0 parent of the Set's thirteen per-item children (Orders 02, 04 to 15), each graduated from its own `trimgap` backlog item (groups 2 to 15 of the same filing plan), because the runner reads Set membership from disk (`runner_shared.read_set_membership`) and gates retirement on every one of them.
 
-- 2026-10-17 coverage pass (aw oc run): fingerprint fe4925e03a98, model uri/its_direct/pt3-claude-opus-5.5-1m-us
-- 2026-10-17 coverage pass (aw oc run): fingerprint c002fda2872c, model uri/its_direct/pt3-claude-opus-5.5-1m-us
-- 2026-10-17 to-review (opencode): authored from backlog `q86fxm` together with children `ivap17`, `vqr3xq`, `zhoul7`, `78g6ic`, `5e7czd`, `y4bt1c`, `9gjvrq`, `ya63p5`.
-- 2026-10-17 draft (opencode): created.
+## Scope
+
+Orchestration only: confirm each of the twenty-one children below reaches `executed`. No code, test, spec or record work of its own. The eight `q86fxm` children partition the 45 residual groups by module family; the thirteen per-item children each own one backlog item. No Scope-Paths file is shared between any two of the 21 children (checked at review).
 
 ## Goal
 

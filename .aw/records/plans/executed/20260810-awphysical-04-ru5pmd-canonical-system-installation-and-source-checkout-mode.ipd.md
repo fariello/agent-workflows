@@ -1,29 +1,17 @@
+---
+id: ru5pmd
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/ru5pmd.jsonl; use `aw show ru5pmd`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Canonical system installation and source-checkout mode
 
-- Date: 2026-08-10
-- Kind: child
-- Concern: Move canonical installed framework content from `.agents/` into `.aw/system/` while protecting the agent-workflows source checkout from self-overwrite or duplicate sources.
-- Scope: Packaged system-source layout, installer/materializer transaction, manifests, versioning, adapters' source inputs, source-checkout detection/protection, install/update/uninstall behavior, and focused tests.
-- Status: executed
-- Set: awphysical (physical .aw hierarchy, storage policy, and migration)
-- Order: 4
-- Highest E allocated: 07
-- Author: Codex (GPT-5)
-- Id: ru5pmd
+## Concern
 
-## Workflow history
+Move canonical installed framework content from `.agents/` into `.aw/system/` while protecting the agent-workflows source checkout from self-overwrite or duplicate sources.
 
-- 2026-08-10 draft (Codex (GPT-5)): created to make `.aw/system/` the physical canonical system root and give the source repository a safe explicit role.
-- 2026-08-10 /plan-review (opencode Opus 4.8 its_direct/pt3-claude-opus-4.8-1m-us): REVIEWED - OPEN QUESTIONS; NO-GO pending the superseding physical-layout spec (authored+approved by GPT-5.6 High + human). Set-wide invalid `--phase executor` corrected to `--phase pre-transition`; `tools/awphysical/` tracking + per-plan findings handed to GPT-5.6 in .agents/prompts/pending/20260810-1417-01-...md. Status to-review -> reviewed.
-- 2026-08-10 /plan-review (Codex (GPT-5)): REVIEWED - OPEN QUESTIONS; reconciled the Set to the superseding physical-layout spec, corrected the child DAG and implementation anchors, resolved tracked prototype ownership, and replaced generic validation evidence with per-item commands/fixtures/failure conditions. NO-GO until the human maintainer approves the superseding spec.
-- 2026-08-10 /plan-review-long (opencode Opus 4.8 its_direct/pt3-claude-opus-4.8-1m-us): independent re-review (14 parallel evidence lanes) VERIFIED prior handoff findings resolved from repository evidence; REVIEWED - OPEN QUESTIONS, NO-GO pending human spec approval. Residual LOW/MEDIUM findings (crosswalk evidence gap, V-evidence discrimination, durability-enum drift, postcheck independence, Order-11 packaging/integrity) handed back to GPT-5.6 High; see the orchestrator's independent re-review outcome + the residual-reconciliation prompt. Status unchanged (reviewed); human-approval blocker preserved.
-- 2026-08-10 /plan-review (Codex (GPT-5)): residual reconciliation resolved R1-R5 and LOW follow-ups across the spec, catalog, prototypes, schema, storage classifier, and affected E/V contracts. NO-GO remains until human approval of the superseding spec.
-- 2026-08-10 /plan-review-long (opencode Opus 4.8 its_direct/pt3-claude-opus-4.8-1m-us): SECOND independent re-review after GPT-5.6 1530-01 reconciliation (cc2d184) VERIFIED residuals materially resolved from repository evidence (full suite 825 OK; gates conform). Remaining LOW/MEDIUM residuals (spec text S2.1-S2.3; L07-01 Order-07 test-module collision; L04-01 is_self positive-identity; S-02 enum alias; R2 set-wide V-evidence; NEW-01 clean_delta) appended to prompt 20260810-1544-01. REVIEWED - OPEN QUESTIONS, NO-GO pending human spec approval. Status unchanged (reviewed); human-approval blocker preserved.
-- 2026-08-10 /plan-review-long (opencode Opus 4.8 its_direct/pt3-claude-opus-4.8-1m-us): final cursory re-review after GPT-5.6 1544-01 closeout (0f6f238) - all 13 conforming at review-finalize, residuals closed (Order 01/02/05/06 canary fixtures, Order 04 path-equality-only, Order 07 test-module + per-fault, Order 09 clean_delta planted-write, Order 12 token->test binding), full suite 825 OK. Controlling spec 20260810-1447-01 advanced to reviewed. Set remains NO-GO pending HUMAN approval of the spec (the sole remaining gate); Status unchanged (reviewed).
-- 2026-08-10 approved (human maintainer via chat, recorded by opencode Opus 4.8): controlling spec 20260810-1447-01 human-approved; Set cleared to execute. Status reviewed -> approved; OQ-01 resolved. Not yet executed.
-- 2026-08-11 executed (Antigravity CLI): implemented canonical system installation, source checkout detection, staging/pivot transactions, and falsifiable tests (Order 04). Execute commits ce6441d (feat), 5752127 (engine namespace .aw/system/). Wrapper reported ERROR: timeout waiting for response because the turn exceeded the print-timeout, but work and plan bookkeeping completed and were committed.
-- 2026-08-11 orchestrator verification + terminal transition (opencode Opus 4.8 its_direct/pt3-claude-opus-4.8-1m-us): Independent verification, NO fix required. Full suite `python3 -m unittest discover -s tests -t .` = Ran 844 OK (skipped=2) exit 0 (baseline 843 + Order-04 tests). Confirmed the install machinery is dual-path: pyproject force-include + sdist include add `.aw/system` alongside legacy `.agents/workflows`; `_compat` resolves SYSTEM_DATA_RELATIVE then LEGACY; `engine.is_source_checkout` and `in_framework_namespace` accept `.aw/system/`. The PHYSICAL relocation of this repo's own `.agents/workflows/` -> `.aw/system/` is correctly NOT performed here: the plan defers "the actual agent-workflows self-migration" to Order 11 and the scope fence forbids "the final source-repository migration", so today's install still materializes from `.agents/workflows/` (legacy default) - in scope and intended. Read the Order-04 tests: test_e05 asserts real spoof REJECTION (copied-marker, origin-only, ambiguous, path-equality-only all return is_source_checkout False) beyond the prior path-equality-only check (closes review finding L04-01); test_e06 asserts human files + config_local survive uninstall (conservative ownership). Mutation-probe: neutralizing the package-metadata gate in engine.is_source_checkout makes test_e05 fail RED (spoof wrongly accepted); restored -> GREEN. Pre-transition ipd lint conforming. Status approved -> executed; Approval line removed; moved pending/ -> executed/.
+## Scope
 
+Packaged system-source layout, installer/materializer transaction, manifests, versioning, adapters' source inputs, source-checkout detection/protection, install/update/uninstall behavior, and focused tests.
 
 ## Goal
 
@@ -149,7 +137,7 @@ Each row is mandatory for its matching `V-*` item. The executor creates the name
 - Blocking: no
 - Status: resolved
 - Owner: human maintainer
-- Resolution or deferral rationale: RESOLVED 2026-08-10 - the controlling spec `.agents/docs/specs/20260810-1447-01-physical-aw-hierarchy-placement-and-migration.spec.md` was human-approved (Status: approved). The Set is cleared to execute via ipd-lifecycle in dependency order.
+- Resolution or deferral rationale: RESOLVED 2026-08-10 - the controlling spec `.agents/docs/specs/20260810-hc47zz-01-hc47zz-physical-aw-hierarchy-placement-and-migration.spec.md` was human-approved (Status: approved). The Set is cleared to execute via ipd-lifecycle in dependency order.
 
 ## Validation and cross-check (verify before reporting done)
 

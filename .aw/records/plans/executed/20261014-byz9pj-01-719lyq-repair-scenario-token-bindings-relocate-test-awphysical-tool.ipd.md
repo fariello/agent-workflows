@@ -1,30 +1,17 @@
+---
+id: 719lyq
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/719lyq.jsonl; use `aw show 719lyq`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Repair scenario-token bindings, relocate test_awphysical_tools into tests, and drop collection exemption
 
-- Date: 2026-10-14
-- Kind: child
-- Concern: `tools/awphysical/test_awphysical_tools.py` sits outside `pyproject.toml` `testpaths = ["tests"]` (and outside `Makefile` `test`/`test-all` and `.github/workflows/tests.yml`), so no standard gate collects it (`tests.test_uncollected_test_modules.EXEMPT` carries a temporary exemption owned by backlog `byz9pj`). Running the module directly reports `1 failed, 30 passed`: `ScenarioBindingTests.test_every_binding_loads_a_real_test_method_and_names_an_assertion` fails on the first alphabetical token (`acknowledged-remote`) because commit `19313eed7` removed four test modules (`tests/test_acceptance_matrix.py`, `tests/test_layout_migration.py`, `tests/test_awphysical_migration.py`, `tests/test_awphysical_routing.py`) to which 117 of the 139 tokens in `tools/awphysical/scenario-token-bindings.json` were bound, while the remaining 22 tokens bind by dotted name to `tools.awphysical.test_awphysical_tools.*`.
-- Scope: Relocate `tools/awphysical/test_awphysical_tools.py` to `tests/test_awphysical_tools.py` (adjusting its `TOOLS_DIR` and fixture path anchors), add focused behavioral test methods in `tests/test_awphysical_tools.py` for the scenario tokens whose behavioral coverage was lost when commit `19313eed7` deleted their host modules, rewrite `tools/awphysical/scenario-token-bindings.json` so all 139 tokens bind to real collected test methods under `tests/`, update `tools/awphysical/README.md`, and remove the `"tools/awphysical/test_awphysical_tools.py"` exemption from `tests/test_uncollected_test_modules.py`.
-- Scope-Paths: tools/awphysical/test_awphysical_tools.py, tests/test_awphysical_tools.py, tools/awphysical/scenario-token-bindings.json, tools/awphysical/README.md, tests/test_uncollected_test_modules.py
-- Item-Dependencies: none
-- Status: executed
-- Readiness: go-pending-approval
-- From-Backlog: byz9pj
-- Work-Kind: followup
-- Priority: medium
-- Set: byz9pj
-- Order: 1
-- Highest E allocated: 06
-- Author: antigravity
-- Id: 719lyq
+## Concern
 
-## Workflow history
-- 2026-10-16 executed (aw agy run model=Gemini-3.8-Flash-High): aw agy run self-finalize: 719lyq verified (set byz9pj, attempt 1).
-- 2026-10-15 approved (aw set): status set to approved
-- 2026-10-15 reviewed (aw set): /plan-review: APPROVE WITH REVISIONS APPLIED; PR-001..PR-007
-- 2026-10-15 /plan-review (opencode its_direct/pt3-claude-opus-5.5-1m-us): APPROVE WITH REVISIONS APPLIED; PR-001..PR-007 fixed (review record 20261014-byz9pj-01-719lyq)
-- 2026-10-14 to-review (aw set): authored review-ready IPD from backlog byz9pj
+`tools/awphysical/test_awphysical_tools.py` sits outside `pyproject.toml` `testpaths = ["tests"]` (and outside `Makefile` `test`/`test-all` and `.github/workflows/tests.yml`), so no standard gate collects it (`tests.test_uncollected_test_modules.EXEMPT` carries a temporary exemption owned by backlog `byz9pj`). Running the module directly reports `1 failed, 30 passed`: `ScenarioBindingTests.test_every_binding_loads_a_real_test_method_and_names_an_assertion` fails on the first alphabetical token (`acknowledged-remote`) because commit `19313eed7` removed four test modules (`tests/test_acceptance_matrix.py`, `tests/test_layout_migration.py`, `tests/test_awphysical_migration.py`, `tests/test_awphysical_routing.py`) to which 117 of the 139 tokens in `tools/awphysical/scenario-token-bindings.json` were bound, while the remaining 22 tokens bind by dotted name to `tools.awphysical.test_awphysical_tools.*`.
 
-- 2026-10-14 draft (antigravity): created.
+## Scope
+
+Relocate `tools/awphysical/test_awphysical_tools.py` to `tests/test_awphysical_tools.py` (adjusting its `TOOLS_DIR` and fixture path anchors), add focused behavioral test methods in `tests/test_awphysical_tools.py` for the scenario tokens whose behavioral coverage was lost when commit `19313eed7` deleted their host modules, rewrite `tools/awphysical/scenario-token-bindings.json` so all 139 tokens bind to real collected test methods under `tests/`, update `tools/awphysical/README.md`, and remove the `"tools/awphysical/test_awphysical_tools.py"` exemption from `tests/test_uncollected_test_modules.py`.
 
 ## Goal
 
@@ -185,7 +172,7 @@ Measured at starting HEAD `9bd7f2b3c` in this lane.
 
 ## Spec / documentation sync
 
-`tools/awphysical/README.md` (`## Files`) lists `test_awphysical_tools.py` as a local file in `tools/awphysical/` and is updated in `E-05` to reference `tests/test_awphysical_tools.py`. Implemented spec `.aw/records/specs/implemented/20260810-1447-01-physical-aw-hierarchy-placement-and-migration.spec.md` names only the three production tools (`aw_layout_inventory.py`, `aw_layout_compare.py`, `aw_layout_postcheck.py`) and `migration-scenarios.json`, not `test_awphysical_tools.py` (`git grep -n "test_awphysical_tools" .aw/records/specs/` returns zero matches), so no spec amendment is needed.
+`tools/awphysical/README.md` (`## Files`) lists `test_awphysical_tools.py` as a local file in `tools/awphysical/` and is updated in `E-05` to reference `tests/test_awphysical_tools.py`. Implemented spec `.aw/records/specs/implemented/20260810-hc47zz-01-hc47zz-physical-aw-hierarchy-placement-and-migration.spec.md` names only the three production tools (`aw_layout_inventory.py`, `aw_layout_compare.py`, `aw_layout_postcheck.py`) and `migration-scenarios.json`, not `test_awphysical_tools.py` (`git grep -n "test_awphysical_tools" .aw/records/specs/` returns zero matches), so no spec amendment is needed.
 
 ## Open questions
 

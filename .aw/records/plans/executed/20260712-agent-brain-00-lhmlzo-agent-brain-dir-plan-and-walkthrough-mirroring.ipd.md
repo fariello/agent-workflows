@@ -1,54 +1,26 @@
+---
+id: lhmlzo
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/lhmlzo.jsonl; use `aw show lhmlzo`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: MUST-mirror rules for agent private "brain" IPDs and walkthroughs into .agents/
 
-- Date: 2026-07-12
-- Concern: convention enforcement across agent toolchains. Some agents (notably Antigravity IDE with
-  Gemini) create IPDs and "walkthrough" documents in a private/hidden "brain" directory that is
-  REQUIRED for the agent to operate, and by default do NOT mirror them into the project's tracked
-  `.agents/` tree. That loses provenance and breaks this repo's plan lifecycle + doc conventions.
-  This IPD adds the MUST-mirror RULES to the managed contract block; the `.agents/docs/walkthroughs/`
-  HOME is provided by IPD 0033-01.
-- Scope: the MUST-mirror RULES only - authored into the managed `AGENT-WORKFLOWS` block (which the
-  installer writes to `AGENTS.md` and, per IPD 0030-01, to any existing `CLAUDE.md`/`GEMINI.md`), plus
-  a reference to the plan + walkthrough naming conventions. Docs/DECISIONS. The `.agents/docs/`
-  tree + `walkthroughs/` scaffold and its README are NOT in this IPD - they are provided by IPD
-  `20260712-agents-docs-00-98dj6q-agents-docs-research-and-walkthroughs-convention` (this IPD DEPENDS on that home existing).
-- Status: executed
-- Author: opencode (its_direct/pt3-claude-opus-4.8-1m-us)
-- Id: lhmlzo
-- Set: agent-brain (agent brain dir plan and walkthrough mirroring)
-- Order: 0
+## Concern
 
-## Workflow history
+convention enforcement across agent toolchains. Some agents (notably Antigravity IDE with
+Gemini) create IPDs and "walkthrough" documents in a private/hidden "brain" directory that is
+REQUIRED for the agent to operate, and by default do NOT mirror them into the project's tracked
+`.agents/` tree. That loses provenance and breaks this repo's plan lifecycle + doc conventions.
+This IPD adds the MUST-mirror RULES to the managed contract block; the `.agents/docs/walkthroughs/`
+HOME is provided by IPD 0033-01.
 
-- 2026-07-12 drafted (its_direct/pt3-claude-opus-4.8-1m-us): captured from an interactive session
-  (ITEM-08). Awaiting flesh-out.
-- 2026-07-12 to-review (its_direct/pt3-claude-opus-4.8-1m-us): fleshed out and RE-SCOPED after two
-  dependencies landed in review: the `.agents/docs/walkthroughs/` HOME moved to IPD 0033-01, and the
-  AGENTS.md-reach reality (Claude Code + default Gemini do NOT read AGENTS.md; survey
-  `docs/research/2026-07-12-agent-instruction-file-discovery-survey.md`) means these rules must ride
-  the SAME managed block that IPD 0030-01 mirrors into `CLAUDE.md`/`GEMINI.md`. This IPD is now just
-  the RULES. Approach committed; promoted to to-review.
-- 2026-07-12 /plan-review-long (its_direct/pt3-claude-opus-4.8-1m-us): APPROVE WITH REVISIONS APPLIED;
-  PB4-1 (survey citation -> note canonical .agents/docs/research archive), PB4-2 (added a ~6-8-line
-  combined AGENTS-block brevity budget across the three block-editing IPDs, overflow to docs), PB4-3
-  (name the AGENT-PLANS block + .agents/plans README as the doc home). All 5 OQs resolved
-  interactively with the maintainer (universal rule + example; prose-only enforcement; independent
-  walkthrough NN; 0033-01 -> 0030-01 -> this order). Evidence re-verified against source. No
-  BLOCKER/HIGH. Status -> reviewed (awaiting human approval to execute).
-- 2026-07-12 external review (Gemini in Antigravity IDE, relayed by maintainer): corroborated the
-  plan set and the execution order; supplied the concrete Antigravity brain-dir path
-  (`~/.gemini/antigravity-ide/brain/<conversation-id>`) now captured in Step 0 as reported/to-verify.
-  Also asserted Antigravity reads AGENTS.md (unconfirmed vs. the survey); noted as a reach caveat.
-  Enrichment only; approach and findings unchanged; remains reviewed.
-- 2026-07-12 executed (its_direct/pt3-claude-opus-4.8-1m-us): implemented changes 1-4. Per maintainer
-  decision, FOLDED the brain-dir MUST-mirror rule into the existing "Durable reference and walkthroughs"
-  sub-section of `agents_pointer_block()` (item 3) rather than adding a 6th sub-section, honoring the
-  ~6-8 line brevity budget (change #2, P9); synced this repo's `AGENTS.md` (block "pointer already
-  current"); added a brain-dir mirroring note to `templates/plans-README.md` + regenerated
-  `.agents/plans/README.md` (identical); DECISIONS D70. Both hard deps (0033-01 walkthroughs home,
-  0030-01 native-file reach) already executed this session. Validated: full suite `208 passed in
-  44.86s`; `aw plan-names` clean; em/en-dash sweep 0. Committed path-scoped `b787704` (never pushed).
-  Pre-existing `Term(<bool>)` LSP diagnostics in engine.py left untouched (out of scope).
+## Scope
+
+the MUST-mirror RULES only - authored into the managed `AGENT-WORKFLOWS` block (which the
+installer writes to `AGENTS.md` and, per IPD 0030-01, to any existing `CLAUDE.md`/`GEMINI.md`), plus
+a reference to the plan + walkthrough naming conventions. Docs/DECISIONS. The `.agents/docs/`
+tree + `walkthroughs/` scaffold and its README are NOT in this IPD - they are provided by IPD
+`20260712-agents-docs-00-98dj6q-agents-docs-research-and-walkthroughs-convention` (this IPD DEPENDS on that home existing).
 
 ## Project conventions discovered (Step 0, VERIFIED against source)
 

@@ -1,17 +1,8 @@
-- Id: rgl2d4
-- Status: done
-- Blocks-Release: next
-- Set: dirsilent
-- Priority: medium
-- Work-Kind: bug
-- Summary: The other ~35 resolve_verb_repo_root callers fall back silently for a non-surveyable --dir: specs check and backlog check report conformance having examined ZERO artifacts at a project subdirectory
-
-## Workflow history
-- 2026-10-11 done (aw backlog): status set to done
-- 2026-10-06 open (aw set): axozpe returned to authoring: uncovered obligation: Check by reading each converted call site for a call to the primitive; re-run graduation to complete the handoff
-- 2026-10-02 graduated (aw backlog): status -> graduated
-- 2026-09-30 created (aw backlog): Filed while authoring plan lmyeas (from backlog 5gmi12), which scoped this but deliberately converted only the two verbs that already guard.
-
+---
+id: rgl2d4
+status: done
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/rgl2d4.jsonl; use `aw show rgl2d4`; agents read .aw/AGENT_QUICKSTART.md -->
 MEASURED in lane 5gmi12 at HEAD 950ae59ff while authoring IPD lmyeas (its F-03 and F-09), from a cwd OUTSIDE any AW project, fixtures under a temp dir, via 'python3 -m agent_workflows' with PYTHONPATH=<lane> and AW_NO_REEXEC=1.
 
 REPRODUCTION, in a temp project holding one open backlog item and one spec, where <deep> is <root>/src/deep:
@@ -34,3 +25,7 @@ A PREREQUISITE THE CONVERSION MUST HANDLE, measured in lmyeas F-04: several call
 DO NOT 'FIX' THIS BY CLIMBING. lmyeas decided against it with measured evidence; a climb would retarget worktree allocation, git_mv, lifecycle moves and a recursive delete at an ancestor project, and the climb target can be $HOME or (from a runner lane) the shared checkout. The correct remedy is refuse-and-name-the-root, the shape backlog.run_set's --gate-dir branch already uses.
 
 SUB-CASE, doctor.run RESOLUTION DRIFT (lmyeas F-09): 'aw doctor' reads --dir but BYPASSES the resolver entirely with its own 'Path(getattr(args,"dir",None) or os.getcwd())'. So it neither climbs from cwd like its siblings nor inherits any decision recorded at the resolver, and it will silently drift from every sibling verb as they are converted. Route it through resolve_verb_repo_root as part of this work.
+
+## Summary
+
+The other ~35 resolve_verb_repo_root callers fall back silently for a non-surveyable --dir: specs check and backlog check report conformance having examined ZERO artifacts at a project subdirectory

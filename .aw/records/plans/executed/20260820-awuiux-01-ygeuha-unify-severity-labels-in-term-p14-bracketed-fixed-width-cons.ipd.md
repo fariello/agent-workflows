@@ -1,22 +1,17 @@
+---
+id: ygeuha
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/ygeuha.jsonl; use `aw show ygeuha`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: unify severity labels in Term (P14 bracketed fixed-width) + consistent machine-output flags
 
-- Date: 2026-08-20
-- Concern: ui-ux (CLI output UX): concise + colorful for human TTYs, machine-targeted for non-TTYs. Assessed via /assess ui-ux.
-- Scope: `agent_workflows/term.py` (the shared label/color helper, 195 status call sites) + `agent_workflows/doctor.py` (private duplicate labels) + the machine-output flag surface on read verbs (`cli.py`) + a short output-conventions doc note. Does NOT restyle every line or add features; it unifies the existing severity-label convention and the non-TTY flag surface. Read-only assessment produced this plan; no code changed.
-- Kind: child
-- Status: executed
-- Set: awuiux
-- Order: 1
-- Highest E allocated: 05
-- Author: opencode (its_direct/pt3-claude-opus-4.8-1m-us)
-- Id: ygeuha
+## Concern
 
-## Workflow history
+ui-ux (CLI output UX): concise + colorful for human TTYs, machine-targeted for non-TTYs. Assessed via /assess ui-ux.
 
-- 2026-08-20 /assess ui-ux (opencode its_direct/pt3-claude-opus-4.8-1m-us): assessed; proposed 5 changes.
-- 2026-08-20 /plan-review (opencode its_direct/pt3-claude-opus-4.8-1m-us): APPROVE WITH REVISIONS APPLIED; PR-001..PR-003 fixed; OQ-01 resolved out-of-scope (release-blocking backlog oijafw filed), OQ-02 resolved (standardize --agent flag name, per-verb format).
-- 2026-08-20 approved (maintainer, human): cleared for execution.
-- 2026-08-20 executed (agy gemini exec + opencode independent validation): all E-01..E-05 implemented in commit dd1b964; V-01..V-05 independently verified (full serial suite 1243 passed, 1 skipped; sanitize clean; attention valid). agy reported status ERROR (known false-error, backlog uhbdt1: write_to_file sandbox rejected the new test path) but the work committed cleanly; validated against actual repo state.
+## Scope
+
+`agent_workflows/term.py` (the shared label/color helper, 195 status call sites) + `agent_workflows/doctor.py` (private duplicate labels) + the machine-output flag surface on read verbs (`cli.py`) + a short output-conventions doc note. Does NOT restyle every line or add features; it unifies the existing severity-label convention and the non-TTY flag surface. Read-only assessment produced this plan; no code changed.
 
 ## Goal
 

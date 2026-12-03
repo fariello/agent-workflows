@@ -1,17 +1,8 @@
 ---
 id: x03wgn
-created: 20260828
-set: wtiso
-order: 00
-topic: [worktree-isolation, state-model, multi-agent-runner, orchestration]
-model: gpt56
-kind: research-report
 status: todo
-outcome: none-yet
-summary: GPT-5.6 architecture for isolating concurrent agent lanes with a driver-owned control plane and out-of-repo machine state
-consumed-by: []
 ---
-
+<!-- aw-managed: metadata lives in .aw/records/meta/x03wgn.jsonl; use `aw show x03wgn`; agents read .aw/AGENT_QUICKSTART.md -->
 # Worktree Isolation and State Model Research Report
 
 **Repository examined:** [`fariello/agent-workflows`](https://github.com/fariello/agent-workflows)
@@ -19,6 +10,10 @@ consumed-by: []
 **Research and access date:** 2026-08-29
 **Revision focus:** runner-controlled execution, forgetful agents, enforceable authority, and recovery
 **Final hardening pass:** lane self-sufficiency, local artifact retention, protected Git administration, and durable publication
+
+## Summary
+
+GPT-5.6 architecture for isolating concurrent agent lanes with a driver-owned control plane and out-of-repo machine state
 
 ## 1. Executive summary and the single recommended design
 

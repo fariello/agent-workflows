@@ -1,31 +1,17 @@
+---
+id: qi5ljl
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/qi5ljl.jsonl; use `aw show qi5ljl`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Route project_context user config reads through config.config_dir()
 
-- Date: 2026-10-14
-- Kind: child
-- Concern: Backlog `m9dobx`: `project_context.resolve_project_context` (and its extracted helper `project_context._resolve_effective_aw_home`) reads the user configuration from a hard-coded `os.path.expanduser("~/.config/agent-workflows")` at two sites when `user_config_dir` is omitted, ignoring `XDG_CONFIG_HOME` and `AW_CONFIG_DIR` that `config.config_dir()` honors. Operators who export `XDG_CONFIG_HOME` write `aw_home` and global defaults to `$XDG_CONFIG_HOME/agent-workflows/config.json` via `aw config set` while `resolve_project_context` reads `~/.config/agent-workflows/config.json`, and tests that omit `user_config_dir=` bypass the `conftest.py` `XDG_CONFIG_HOME` sandbox and read the developer's real `~/.config/agent-workflows/config.json`.
-- Scope: IN: a lazy, fail-open `_config_dir()` helper in `agent_workflows/project_context.py` delegating to `config.config_dir()` (mirroring `leak_sanitizer._config_dir` and `model_vocab._user_config_dir`); routing both hard-coded `os.path.expanduser("~/.config/agent-workflows")` fallbacks in `project_context._resolve_effective_aw_home` and `project_context.resolve_project_context` through `_config_dir()` when `user_config_dir` is not supplied; behavioral unit tests in `tests/test_project_context.py` covering `XDG_CONFIG_HOME` and `AW_CONFIG_DIR` resolution across `effective_aw_home`, `project_config_dir`, `GLOBAL_DEFAULTS`, and `NAMED_GLOBAL_PROFILE`; and a `CHANGELOG.md` entry. OUT: changing `project_context.get_default_aw_home()` (which already reads `AW_HOME` and `XDG_CONFIG_HOME` for the platform-default `AW_HOME` fallback); `AW_HOME` runner containment (tracked separately by backlog `s4pys7`).
-- Scope-Paths: agent_workflows/project_context.py, tests/test_project_context.py, CHANGELOG.md, agent_workflows/runner_shared.py, tests/test_agent_user_config_containment.py, .aw/records/plans/pending/20261014-m9dobx-01-qi5ljl-route-project-context-user-config-reads-through-config-confi.ipd.md
-- Item-Dependencies: none
-- Status: executed
-- Readiness: go-pending-approval
-- Work-Kind: bug
-- Priority: medium
-- From-Backlog: m9dobx
-- Blocks-Release: next
-- Set: m9dobx
-- Order: 1
-- Highest E allocated: 05
-- Author: antigravity Gemini-4-Argon-High
-- Id: qi5ljl
+## Concern
 
-## Workflow history
-- 2026-10-16 executed (aw agy run model=Gemini-3.8-Flash-High): aw agy run self-finalize: qi5ljl verified (set m9dobx, attempt 1).
-- 2026-10-15 approved (aw set): status set to approved
-- 2026-10-15 reviewed (aw set): /plan-review: APPROVE WITH REVISIONS APPLIED; PR-001..PR-005
-- 2026-10-15 /plan-review (opencode its_direct/pt3-claude-opus-5.5-1m-us): APPROVE WITH REVISIONS APPLIED; PR-001..PR-005 fixed (review record 20261014-m9dobx-01-qi5ljl)
-- 2026-10-14 to-review (aw set): authored from backlog m9dobx
+Backlog `m9dobx`: `project_context.resolve_project_context` (and its extracted helper `project_context._resolve_effective_aw_home`) reads the user configuration from a hard-coded `os.path.expanduser("~/.config/agent-workflows")` at two sites when `user_config_dir` is omitted, ignoring `XDG_CONFIG_HOME` and `AW_CONFIG_DIR` that `config.config_dir()` honors. Operators who export `XDG_CONFIG_HOME` write `aw_home` and global defaults to `$XDG_CONFIG_HOME/agent-workflows/config.json` via `aw config set` while `resolve_project_context` reads `~/.config/agent-workflows/config.json`, and tests that omit `user_config_dir=` bypass the `conftest.py` `XDG_CONFIG_HOME` sandbox and read the developer's real `~/.config/agent-workflows/config.json`.
 
-- 2026-10-14 draft (antigravity Gemini-4-Argon-High): created.
+## Scope
+
+IN: a lazy, fail-open `_config_dir()` helper in `agent_workflows/project_context.py` delegating to `config.config_dir()` (mirroring `leak_sanitizer._config_dir` and `model_vocab._user_config_dir`); routing both hard-coded `os.path.expanduser("~/.config/agent-workflows")` fallbacks in `project_context._resolve_effective_aw_home` and `project_context.resolve_project_context` through `_config_dir()` when `user_config_dir` is not supplied; behavioral unit tests in `tests/test_project_context.py` covering `XDG_CONFIG_HOME` and `AW_CONFIG_DIR` resolution across `effective_aw_home`, `project_config_dir`, `GLOBAL_DEFAULTS`, and `NAMED_GLOBAL_PROFILE`; and a `CHANGELOG.md` entry. OUT: changing `project_context.get_default_aw_home()` (which already reads `AW_HOME` and `XDG_CONFIG_HOME` for the platform-default `AW_HOME` fallback); `AW_HOME` runner containment (tracked separately by backlog `s4pys7`).
 
 ## Goal
 
@@ -113,7 +99,7 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
 
 ## Spec / documentation sync
 
-- No spec amendment required: `.aw/records/specs/implemented/20260706-0000-01-pip-distribution-and-multi-repo-setup.spec.md` ("4. A JSON config file under `~/.config/agent-workflows/` (honoring `XDG_CONFIG_HOME`)") already specifies that the user config file honors `XDG_CONFIG_HOME`; this fix brings `project_context` into compliance with that contract.
+- No spec amendment required: `.aw/records/specs/implemented/20260706-s28026-01-s28026-pip-distribution-and-multi-repo-setup.spec.md` ("4. A JSON config file under `~/.config/agent-workflows/` (honoring `XDG_CONFIG_HOME`)") already specifies that the user config file honors `XDG_CONFIG_HOME`; this fix brings `project_context` into compliance with that contract.
 - `CHANGELOG.md` updated with a `- Fixed:` entry (E-04).
 
 ## Open questions

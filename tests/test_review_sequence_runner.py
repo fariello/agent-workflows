@@ -26,7 +26,7 @@ from unittest import mock
 
 from agent_workflows import (
     agy_runipd,
-    ipd_schema,
+    artifact_meta as _meta,
     oc_runipd,
     runner_shared,
 )
@@ -162,6 +162,37 @@ def _render_plan_text(
     )
 
 
+def _repo_root_for_plan(plan_path: Path) -> Path:
+    for parent in plan_path.parents:
+        if (parent / ".aw").is_dir():
+            return parent
+    return plan_path.parent
+
+
+def _normalize_history_entries(history: list[str] | None) -> list[str]:
+    entries = list(_DEFAULT_PLAN_HISTORY if history is None else history)
+    normalized: list[str] = []
+    for line in entries:
+        s = line.strip()
+        # Normalize `- YYYY-MM-DD reviewed (actor): /plan-review ...: VERDICT` to
+        # `- YYYY-MM-DD /plan-review (actor): VERDICT` so RecordBuilder emits a real
+        # `op: "review"` event in the companion log.
+        if "/plan-review" in s and s.startswith("- "):
+            head_day = s[2:12]
+            if len(head_day) == 10 and head_day[4] == "-" and head_day[7] == "-":
+                after_pr = s.split("/plan-review", 1)[1].strip()
+                if after_pr.startswith("(") and "):" in after_pr:
+                    normalized.append(f"- {head_day} /plan-review {after_pr}")
+                    continue
+                if after_pr.startswith(":"):
+                    normalized.append(
+                        f"- {head_day} /plan-review (test): {after_pr[1:].strip()}"
+                    )
+                    continue
+        normalized.append(line)
+    return normalized
+
+
 def _rewrite_plan_via_builder(
     plan_path: Path,
     *,
@@ -176,24 +207,47 @@ def _rewrite_plan_via_builder(
     history: list[str] | None = None,
     open_questions: str | list[str] | None = None,
 ) -> str:
+    if kind == "orchestrator":
+        order = 0
     existing = plan_path.read_text(encoding="utf-8")
     idx = existing.find("\n## Goal")
-    body = existing[idx + 1 :] if idx != -1 else None
-    rendered = _render_plan_text(
-        id6=id6,
-        setid=setid,
-        order=order,
-        status=status,
-        kind=kind,
-        readiness=readiness,
-        review_depth=review_depth,
-        highest_e_allocated=highest_e_allocated,
-        history=history,
-        open_questions=open_questions,
-        body=body,
+    body = existing[idx + 1 :] if idx != -1 else _default_plan_body(setid, kind)
+    repo = _repo_root_for_plan(plan_path)
+    meta_log = repo / ".aw" / "records" / "meta" / f"{id6}.jsonl"
+    if meta_log.exists():
+        meta_log.unlink()
+    if plan_path.exists():
+        plan_path.unlink()
+    extra: dict[str, object] = {}
+    if review_depth:
+        extra["review_depth"] = review_depth
+    written = Path(
+        RecordBuilder(repo).plan(
+            title=f"Test Plan {id6}",
+            when="2026-10-15",
+            id6=id6,
+            set=setid,
+            order=order,
+            slug="test-plan",
+            status=status,
+            plan_role=kind,
+            scope_paths="none",
+            item_dependencies="none",
+            priority="medium",
+            work_kind="feature",
+            author="test",
+            highest_e_allocated=highest_e_allocated,
+            readiness=readiness,
+            history=_normalize_history_entries(history),
+            open_questions=open_questions,
+            body=body,
+            raw_fields={"Concern": "Test concern.", "Scope": "Test scope."},
+            **extra,
+        )
     )
-    plan_path.write_text(rendered, encoding="utf-8")
-    return rendered
+    if written != plan_path:
+        written.rename(plan_path)
+    return plan_path.read_text(encoding="utf-8")
 
 
 def _write_plan(
@@ -207,24 +261,39 @@ def _write_plan(
     readiness: str | None = None,
     review_depth: str | None = None,
 ) -> Path:
-    plan_dir = repo / ".aw" / "records" / "plans" / "pending"
-    plan_dir.mkdir(parents=True, exist_ok=True)
     if kind == "orchestrator":
         order = 0
-    plan_path = plan_dir / f"20261015-{setid}-{order:02d}-{id6}-test-plan.ipd.md"
-    plan_path.write_text(
-        _render_plan_text(
+    extra: dict[str, object] = {}
+    if review_depth:
+        extra["review_depth"] = review_depth
+    plan_path = Path(
+        RecordBuilder(repo).plan(
+            title=f"Test Plan {id6}",
+            when="2026-10-15",
             id6=id6,
-            setid=setid,
+            set=setid,
             order=order,
+            slug="test-plan",
             status=status,
-            kind=kind,
+            plan_role=kind,
+            scope_paths="none",
+            item_dependencies="none",
+            priority="medium",
+            work_kind="feature",
+            author="test",
+            highest_e_allocated="01",
             readiness=readiness,
-            review_depth=review_depth,
-        ),
-        encoding="utf-8",
+            history=list(_DEFAULT_PLAN_HISTORY),
+            body=_default_plan_body(setid, kind),
+            raw_fields={"Concern": "Test concern.", "Scope": "Test scope."},
+            **extra,
+        )
     )
-    subprocess.run(["git", "add", str(plan_path)], cwd=repo, check=True)
+    to_add = [str(plan_path), str(repo / ".aw" / "records" / "meta" / f"{id6}.jsonl")]
+    proj_json = repo / ".aw" / "config" / "project.json"
+    if proj_json.is_file():
+        to_add.append(str(proj_json))
+    subprocess.run(["git", "add", *to_add], cwd=repo, check=True)
     subprocess.run(["git", "commit", "-qm", f"add plan {id6}"], cwd=repo, check=True)
     return plan_path
 
@@ -579,13 +648,13 @@ class TestReviewSequenceRunner(unittest.TestCase):
         """AC-07 (first half): Readiness written before S7 is reverted and re-asked."""
         with tempfile.TemporaryDirectory() as td:
             repo = _make_test_repo(Path(td))
-            plan_path = _write_plan(repo, id6="ac07chk")
+            plan_path = _write_plan(repo, id6="ac07ck")
             run_dir = repo / ".aw" / "records" / "runs" / "run-test-ac07"
             run_dir.mkdir(parents=True)
 
             item = {
                 "position": 1,
-                "id6": "ac07chk",
+                "id6": "ac07ck",
                 "setid": "revsteps",
                 "configured_file": str(plan_path.relative_to(repo)),
                 "artifact_type": "ipd",
@@ -613,17 +682,17 @@ class TestReviewSequenceRunner(unittest.TestCase):
                 nonlocal turn_count
                 turn_count += 1
                 curr_plan = repo / it["configured_file"]
-                txt = curr_plan.read_text(encoding="utf-8")
                 # Illegally write Readiness before S7
-                if ipd_schema.read_readiness(txt) is None:
+                st = _meta.read("ac07ck", project_context=_meta.legacy_context(repo))
+                if not (st.fields or {}).get("readiness"):
                     _rewrite_plan_via_builder(
                         curr_plan,
-                        id6="ac07chk",
+                        id6="ac07ck",
                         setid="revsteps",
                         status="to-review",
                         readiness="go",
                     )
-                _write_review_record(repo, "ac07chk", proofreading=True, step_t=True)
+                _write_review_record(repo, "ac07ck", proofreading=True, step_t=True)
                 step_log = rd / f"log-ac07-{turn_count}.jsonl"
                 step_log.write_text("AW-TIER: standard", encoding="utf-8")
                 return 0, "ses-ac07", str(step_log), ["oc"]
@@ -643,13 +712,13 @@ class TestReviewSequenceRunner(unittest.TestCase):
         """AC-08: tier and tier answers recorded in run state; runner keeps agent tier."""
         with tempfile.TemporaryDirectory() as td:
             repo = _make_test_repo(Path(td))
-            plan_path = _write_plan(repo, id6="ac08chk")
+            plan_path = _write_plan(repo, id6="ac08ck")
             run_dir = repo / ".aw" / "records" / "runs" / "run-test-ac08"
             run_dir.mkdir(parents=True)
 
             item = {
                 "position": 1,
-                "id6": "ac08chk",
+                "id6": "ac08ck",
                 "setid": "revsteps",
                 "configured_file": str(plan_path.relative_to(repo)),
                 "artifact_type": "ipd",
@@ -673,7 +742,7 @@ class TestReviewSequenceRunner(unittest.TestCase):
                 p_text = Path(prompt_f).read_text(encoding="utf-8")
                 _write_review_record(
                     repo,
-                    "ac08chk",
+                    "ac08ck",
                     proofreading=True,
                     step_t=True,
                     steps=["Q", "R1", "R2"],
@@ -690,7 +759,7 @@ class TestReviewSequenceRunner(unittest.TestCase):
                     curr_plan = repo / it["configured_file"]
                     _rewrite_plan_via_builder(
                         curr_plan,
-                        id6="ac08chk",
+                        id6="ac08ck",
                         setid="revsteps",
                         status="reviewed",
                         readiness="go-pending-approval",

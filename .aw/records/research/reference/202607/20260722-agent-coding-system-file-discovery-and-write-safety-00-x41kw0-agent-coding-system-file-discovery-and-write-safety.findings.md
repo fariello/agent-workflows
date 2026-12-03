@@ -1,16 +1,8 @@
 ---
 id: x41kw0
-created: 20260722
-set: agent-coding-system-file-discovery-and-write-safety
-order: 00
-topic: []
-model:
-kind: findings
 status: reference
-outcome: informational
-summary: Migrated from 20260722-agent-coding-system-file-discovery-and-write-safety-00-x41kw0-agent-coding-system-file-discovery-and-write-safety.findings.md.
-consumed-by: []
 ---
+<!-- aw-managed: metadata lives in .aw/records/meta/x41kw0.jsonl; use `aw show x41kw0`; agents read .aw/AGENT_QUICKSTART.md -->
 # Agentic Coding Systems: Project File Discovery, Installation Targets, and Write-Safety Research
 
 **Prepared for:** [`fariello/agent-workflows`](https://github.com/fariello/agent-workflows/)
@@ -18,6 +10,10 @@ consumed-by: []
 **Primary consumer:** Claude Opus 4.8 coding agent and maintainers of the `agent-workflows` installer
 **Scope:** Fifteen representative, widely used agentic coding systems discussed in the preceding analysis
 **Confidence convention:** **High** means current official documentation or upstream source explicitly names the path or behavior; **Medium** means official documentation establishes most of the behavior but leaves precedence or mutation details incomplete; **Low** means the behavior is version-sensitive or not publicly specified and must be probed before enabling writes.
+
+## Summary
+
+Migrated from 20260722-agent-coding-system-file-discovery-and-write-safety-00-x41kw0-agent-coding-system-file-discovery-and-write-safety.findings.md.
 
 ## Executive summary
 

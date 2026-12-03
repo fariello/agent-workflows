@@ -195,6 +195,7 @@ def _spec_5_5_owner_problems(spec_text: str, repo_root: Path) -> list[str]:
 def _spec_5_5_owner_problems_scan(
     table_rows: list[str], repo_root: Path, problems: list[str]
 ) -> list[str]:
+    meta_ctx = artifact_meta.legacy_context(repo_root)
     for row_line in table_rows:
         cells = [c.strip() for c in row_line.split("|")[1:-1]]
         if len(cells) < 5:
@@ -231,21 +232,22 @@ def _spec_5_5_owner_problems_scan(
                     f"Row '{spec_class}': cited plan `{cited_id}` for Order {order_num_str} does not resolve to exactly 1 plan"
                 )
                 continue
-            plan_path = p_res.paths[0]
-            plan_text = plan_path.read_text(encoding="utf-8")
-            m_order = re.search(r"^- Order:\s*(\S+)", plan_text, re.MULTILINE)
-            if not m_order or int(m_order.group(1)) != int(order_num_str):
-                actual_order = m_order.group(1) if m_order else "missing"
+            plan_state = artifact_meta.read(cited_id, project_context=meta_ctx)
+            if plan_state.order_nn is None or plan_state.order_nn != int(order_num_str):
+                actual_order = (
+                    plan_state.order_nn
+                    if plan_state.order_nn is not None
+                    else "missing"
+                )
                 problems.append(
                     f"Row '{spec_class}': Order mismatch for plan `{cited_id}`: table has {order_num_str}, plan has {actual_order}"
                 )
-            m_set = re.search(r"^- Set:\s*(\S+)", plan_text, re.MULTILINE)
-            set_first_token = m_set.group(1).lstrip("`").rstrip("`") if m_set else ""
+            set_first_token = (plan_state.set_id or "").strip().strip("`")
             if set_first_token != "fixfirst":
                 problems.append(
                     f"Row '{spec_class}': plan `{cited_id}` has set '{set_first_token}', expected 'fixfirst'"
                 )
-            plan_status = artifact_meta.read_text(plan_text).loose_status
+            plan_status = plan_state.status
             if plan_status != "executed":
                 problems.append(
                     f"Row '{spec_class}': plan `{cited_id}` has status '{plan_status}', expected 'executed'"
@@ -863,7 +865,7 @@ class TestFixFirstEndToEnd(unittest.TestCase):
         self._run_matrix_out_of_scope_edit("agy", agy_runipd)
 
     def _run_matrix_untooled_status_change(self, host_label: str, mod: Any) -> None:
-        id6 = f"uts{host_label}"
+        id6 = "utsoc1" if host_label == "oc" else f"uts{host_label}"
         repo, run_dir, state, item = _setup_matrix_run(
             self.root, mod, id6, isolate=True
         )

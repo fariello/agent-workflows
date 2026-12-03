@@ -1,14 +1,8 @@
-- Id: vaboqp
-- Status: done
-- Set: vaboqp
-- Priority: medium
-- Work-Kind: bug
-- Summary: runner statusline always shows Review: both drivers derive the action label from a queue status that is never approved/to-review
-
-## Workflow history
-- 2026-09-08 done (aw set): OBSOLETE: the fix landed in 7884379a on 2026-09-04, in the exact shape this item recommended. Verified at HEAD by symbol: both drivers call the shared render_stream.statusline_action_for_item:874 (oc_runipd.py:5538, agy_runipd.py:2904) whose docstring names vaboqp; the defective status-based expression is gone from both; ACTION_DISPLAY_MAP gained explicit orchestrate/orchest entries (render_stream.py:836-837), which was the open sub-decision; and the regression test this item specified exists as tests/test_render_stream.py:1559 StatuslineActionDerivationTests (3 passed) with both-driver coverage pinned by tests/test_runner_refork_guard.py:97 (9 passed). Gate RELEASED rather than transferred: no remaining work carries it. The item's separate closing note (format_action_label's quiet None -> Review default) is deliberately not carried forward, because statusline_action_for_item never returns empty so that branch is unreachable from either driver.
-- 2026-09-03 set (aw backlog): GATED by the 2026-09-03 all-bugs-block-release audit (maintainer rule: we do not ship with known bugs). Work-Kind is bug and the defect is live on main, so the item now carries Blocks-Release: next. Status and Priority unchanged; no code touched.
-
+---
+id: vaboqp
+status: done
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/vaboqp.jsonl; use `aw show vaboqp`; agents read .aw/AGENT_QUICKSTART.md -->
 OBSOLETE 2026-09-08, VERIFIED IN-REPO. DO NOT GRADUATE THIS ITEM: the fix it asks for HAS ALREADY
 LANDED, and it landed in the exact shape this item recommended. Commit `7884379a` (2026-09-04,
 "fix(render_stream): derive statusline action from item action instead of queue status") replaced the
@@ -60,6 +54,10 @@ ORIGINAL ITEM TEXT BELOW, PRESERVED. Its diagnosis was correct and its recommend
 verbatim; only its status is stale.
 
 OBSERVED by the maintainer during a live run of y6mfgo (run-20260831T153226Z-3424176), an EXECUTE run whose statusline read `Review IPD` for its whole duration.
+
+## Summary
+
+runner statusline always shows Review: both drivers derive the action label from a queue status that is never approved/to-review
 
 ## The bug
 

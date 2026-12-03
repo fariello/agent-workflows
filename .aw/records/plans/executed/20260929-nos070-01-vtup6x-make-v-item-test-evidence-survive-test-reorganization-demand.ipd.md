@@ -1,29 +1,17 @@
+---
+id: vtup6x
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/vtup6x.jsonl; use `aw show vtup6x`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Make V-item test evidence survive test reorganization: demand behaviour plus mechanism, and define the row substitution rule
 
-- Date: 2026-09-29
-- Kind: child
-- Concern: An approved plan's `Required evidence:` can become literally unsatisfiable between review and execution when a suite is tabulated, because the demand names a test FUNCTION or asserts a COLLECTED COUNT rather than the behaviour pinned and the mechanism that pins it.
-- Scope: Two workflow bodies (`plan-review` single-file and the long-form `review-rubric`), the `verify-execution` intent audit, and the `ipd-structure-and-linting` spec's evidence section. Prose conventions only; no production Python and no lint rule.
-- Scope-Paths: .aw/system/workflows/plan-review/plan-review.md, .aw/system/workflows/plan-review-long/review-rubric.md, .aw/system/workflows/verify-execution/intent-audit.md, .aw/records/specs/implemented/20260802-1904-01-ipd-structure-and-linting.spec.md, tests/test_v_item_evidence_durability.py
-- Item-Dependencies: none
-- Status: executed
-- Readiness: go-pending-approval
-- Work-Kind: followup
-- Priority: medium
-- From-Backlog: nos070
-- Set: nos070
-- Order: 1
-- Highest E allocated: 07
-- Author: opencode/its_direct/pt3-claude-opus-5-1m-us
-- Id: vtup6x
+## Concern
 
-## Workflow history
-- 2026-10-01 executed (aw agy run model=Gemini-3.8-Flash-High): aw agy run self-finalize: vtup6x verified (set nos070, attempt 1).
-- 2026-09-30 approved (aw set): status set to approved
+An approved plan's `Required evidence:` can become literally unsatisfiable between review and execution when a suite is tabulated, because the demand names a test FUNCTION or asserts a COLLECTED COUNT rather than the behaviour pinned and the mechanism that pins it.
 
-- 2026-09-29 draft (opencode/its_direct/pt3-claude-opus-5-1m-us): created.
-- 2026-09-29 to-review (opencode/its_direct/pt3-claude-opus-5-1m-us): authored in full from backlog `nos070`; ready for `/plan-review`.
-- 2026-09-29 reviewed (opencode/its_direct/pt3-claude-opus-5-1m-us): APPROVE WITH REVISIONS APPLIED; PR-001..PR-008 all FIXED. Every one of F-01 through F-10 was independently re-measured at review HEAD `650f6772` and ALL REPRODUCE, including F-06's empirical falsification (corrupting one `MERGE_DECISIONS` row makes the suite FAIL while an `addSubTest` driver prints PASS for all seven rows including the corrupted one) and F-07's census (exactly 4 such blocks in 1 file, out of 266 subTest blocks measured). The BLOCKER (PR-001) is that E-02 prescribed DUPLICATING the rule into the long-form variant, while the repository's established and TEST-ENFORCED parity mechanism for this exact pair of files is a POINTER plus anchor phrases: `tests/test_plan_review_feasibility_rule.py` asserts the long-form carries `../plan-review/plan-review.md` and `per the parity note in \u0060plan-review-long.md\u0060`, so a duplicated paragraph creates precisely the silent-drift hazard this plan exists to prevent. A second measured correction (PR-002): the calibrated example this plan tells auditors to follow, `i4c0c3` V-03, pastes `[PASS]` lines from exactly the unsound driver shape F-06 falsifies, so E-03 must cite it for its SUBSTITUTION discipline while explicitly warning that its verdict lines are not a model to copy.
+## Scope
+
+Two workflow bodies (`plan-review` single-file and the long-form `review-rubric`), the `verify-execution` intent audit, and the `ipd-structure-and-linting` spec's evidence section. Prose conventions only; no production Python and no lint rule.
 
 ## Goal
 
@@ -60,7 +48,7 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
   - Expected outcome: the intent audit tells an auditor how to grade a tabulation substitution instead of leaving it to judgement, and cites a real in-repo example of a substitution that met the bar.
   - Execution state: performed
 
-- [x] E-04 Amend Section 5.4 (`### 5.4 Evidence requirements`) of the spec `.aw/records/specs/implemented/20260802-1904-01-ipd-structure-and-linting.spec.md` to record the DURABILITY property of an authored evidence demand: `Required evidence:` is authored before approval and executed later, so it MUST be expressed in terms that survive a refactor that changes no behaviour. Add the test-organization case explicitly (a collected count and a test function name are not durable; the behaviour plus the mechanism that pins it is), and add one sentence stating that when the named mechanism has been reorganized the executor substitutes the successor and records the substitution, rather than either reporting the item unverifiable or silently swapping in different evidence. State plainly, in the same place, that this is a CONVENTION the linter does not and will not check, consistent with the section's existing closing sentence that the linter `checks presence and state consistency` and `MUST NOT claim that evidence is authentic, relevant, or sufficient`.
+- [x] E-04 Amend Section 5.4 (`### 5.4 Evidence requirements`) of the spec `.aw/records/specs/implemented/20260802-wq0s7h-01-wq0s7h-ipd-structure-and-linting.spec.md` to record the DURABILITY property of an authored evidence demand: `Required evidence:` is authored before approval and executed later, so it MUST be expressed in terms that survive a refactor that changes no behaviour. Add the test-organization case explicitly (a collected count and a test function name are not durable; the behaviour plus the mechanism that pins it is), and add one sentence stating that when the named mechanism has been reorganized the executor substitutes the successor and records the substitution, rather than either reporting the item unverifiable or silently swapping in different evidence. State plainly, in the same place, that this is a CONVENTION the linter does not and will not check, consistent with the section's existing closing sentence that the linter `checks presence and state consistency` and `MUST NOT claim that evidence is authentic, relevant, or sufficient`.
   - Depends on: E-01
   - Expected outcome: the spec section that defines what `Required evidence:` must be now also says it must be durable, with the test-count and test-name cases named, and with the linter boundary restated so no reader expects mechanical enforcement.
   - Execution state: performed
@@ -102,7 +90,7 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
 | Id | Finding | Evidence |
 |---|---|---|
 | F-01 | The repository's ONLY rule about count-based success criteria currently EXEMPTS the exact case that broke. Rubric G's re-derivation bullet in `plan-review/plan-review.md` requires re-derivation for `live artifacts` but declares criteria counting `stable code facts (test assertions, schema keys, enum members)` EXEMPT `because these are fixed authored facts rather than drifting live populations`. A collected test count is NOT a fixed authored fact: commit `75b90271` changed it from 27 to 6 while removing no behaviour. E-01 corrects precisely this clause. | `.aw/system/workflows/plan-review/plan-review.md`, rubric G section `### G. Plan executability`, the bullet beginning `**Live-artifact success criteria vs. stable code facts` |
-| F-02 | Nothing in the spec forbids the broken demand, so the author who wrote i4c0c3's V-03/V-04 violated no rule. Spec Section 5.4 lists five acceptable evidence forms including `a test report or structured result file` and says `Required evidence:` `MUST describe evidence capable of revealing failure`; it never mentions test names or counts, and never mentions durability across a refactor. E-04 adds that property. | `.aw/records/specs/implemented/20260802-1904-01-ipd-structure-and-linting.spec.md`, `### 5.4 Evidence requirements` |
+| F-02 | Nothing in the spec forbids the broken demand, so the author who wrote i4c0c3's V-03/V-04 violated no rule. Spec Section 5.4 lists five acceptable evidence forms including `a test report or structured result file` and says `Required evidence:` `MUST describe evidence capable of revealing failure`; it never mentions test names or counts, and never mentions durability across a refactor. E-04 adds that property. | `.aw/records/specs/implemented/20260802-wq0s7h-01-wq0s7h-ipd-structure-and-linting.spec.md`, `### 5.4 Evidence requirements` |
 | F-03 | The re-derivation bullet is MISSING from the long-form variant, a pre-existing parity hole. `grep -rln 'Live-artifact' .aw/system/workflows/` matches `plan-review/plan-review.md` alone, while the neighbouring right-sizing and maintainer-sizing bullets DO appear in both. So an agent running the long-form flow never sees the rule at all. E-02 closes this. | `grep -rln 'Live-artifact' .aw/system/workflows/` -> one path; `.aw/system/workflows/plan-review-long/review-rubric.md` `## A. Plan completeness` carries the sibling bullets but not this one |
 | F-04 | An unsatisfiable-demand bar ALREADY EXISTS and is the right place to hang the substitution rule, so this plan extends rather than invents. `verify-execution/intent-audit.md` already grades such an item `done` only on a three-part bar (state why it cannot be met, prove impossibility by MEASUREMENT not prose, evidence the satisfiable counterpart) and still requires reporting the contradiction as a finding. i4c0c3's substitution already satisfies that bar in substance. E-03 names the tabulation case as an instance. | `.aw/system/workflows/verify-execution/intent-audit.md`, the paragraph beginning `An item whose evidence reports the demand itself as unsatisfiable` |
 | F-05 | The i4c0c3 substitution is a sound worked precedent and should be cited rather than re-derived. Its V-03 observed evidence records `THE TWO NAMED TESTS NO LONGER EXIST AS FUNCTIONS, and the substance they pinned does`, names commit `75b90271`, names both successor rows by case string and table (`PreCommitExecutedGateTests.SITUATIONS`, `MergeAwareInTreeEvidenceTests.MERGE_DECISIONS`), and pastes per-row verdicts; its V-04 records `THE EXPECTED COUNT OF 31 IS UNREACHABLE AND ITS PURPOSE IS SERVED A DIFFERENT WAY` and counts ROWS off the tables instead. | `.aw/records/plans/executed/20260908-gatejrnl-01-i4c0c3-stop-the-executed-transition-gate-firing-on-a-follow-up-edit.ipd.md`, V-03 and V-04 observed-evidence blocks |
@@ -150,7 +138,7 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
 
 ## Spec / documentation sync
 
-- `.aw/records/specs/implemented/20260802-1904-01-ipd-structure-and-linting.spec.md` Section 5.4 is AMENDED by E-04, and is declared in `- Scope-Paths:` so both runners announce the spec edit before the run and reconcile it afterwards. WHY the amendment belongs in this change: Section 5.4 is the single definition of what `Required evidence:` must be, and the durability property is a property OF that definition. Leaving it out would put the operative rule in a workflow body while the spec that governs the field stayed silent, which is the drift this repository's single-source-of-truth principle exists to prevent, and would leave the next author reading the spec with no reason not to write the demand that broke.
+- `.aw/records/specs/implemented/20260802-wq0s7h-01-wq0s7h-ipd-structure-and-linting.spec.md` Section 5.4 is AMENDED by E-04, and is declared in `- Scope-Paths:` so both runners announce the spec edit before the run and reconcile it afterwards. WHY the amendment belongs in this change: Section 5.4 is the single definition of what `Required evidence:` must be, and the durability property is a property OF that definition. Leaving it out would put the operative rule in a workflow body while the spec that governs the field stayed silent, which is the drift this repository's single-source-of-truth principle exists to prevent, and would leave the next author reading the spec with no reason not to write the demand that broke.
 - The spec's `- Status:` is `implemented`. E-04 changes the contract it states, not the record of whether it was built, so the status is left alone; the amendment is additive and no implemented behaviour is retracted. The spec carries no `- Id:` bullet (it is a legacy pre-cutover name), so it is cited here by path and section.
 - `.aw/system/workflows/plan-review/plan-review.md`, `.aw/system/workflows/plan-review-long/review-rubric.md` and `.aw/system/workflows/verify-execution/intent-audit.md` are workflow bodies shipped by the installer; no generated or managed block in `agent_workflows/engine.py` restates rubric G, so no managed-block regeneration is required. Re-measured at review HEAD `650f6772`: a grep for `rubric G`, `Live-artifact` and `re-derivation` over `agent_workflows/engine.py` returns nothing. The executor MUST re-derive this by search rather than assume it (E-07, V-07).
 
@@ -326,8 +314,8 @@ Validation-state rule: inspect evidence in a separate pass. Do not mark a `V-*` 
   - Result: pass
 
 - [x] V-04 validates E-04
-  - Required evidence: paste `git diff -- .aw/records/specs/implemented/20260802-1904-01-ipd-structure-and-linting.spec.md` showing the amended Section 5.4. Confirm the section's five existing acceptable-evidence forms and its closing linter-boundary sentence are intact (paste them), since an amendment that quietly drops the boundary would license the lint rule this plan deferred. Paste the run-end spec-edit reconciliation (or, if executed by hand, `git status --short` plus the `- Scope-Paths:` line) showing this spec edit was DECLARED and not an undeclared spec change.
-  - Observed evidence: `git diff -- .aw/records/specs/implemented/20260802-1904-01-ipd-structure-and-linting.spec.md`:
+  - Required evidence: paste `git diff -- .aw/records/specs/implemented/20260802-wq0s7h-01-wq0s7h-ipd-structure-and-linting.spec.md` showing the amended Section 5.4. Confirm the section's five existing acceptable-evidence forms and its closing linter-boundary sentence are intact (paste them), since an amendment that quietly drops the boundary would license the lint rule this plan deferred. Paste the run-end spec-edit reconciliation (or, if executed by hand, `git status --short` plus the `- Scope-Paths:` line) showing this spec edit was DECLARED and not an undeclared spec change.
+  - Observed evidence: `git diff -- .aw/records/specs/implemented/20260802-wq0s7h-01-wq0s7h-ipd-structure-and-linting.spec.md`:
     ```diff
     diff --git a/.aw/records/specs/implemented/20260802-1904-01-ipd-structure-and-linting.spec.md b/.aw/records/specs/implemented/20260802-1904-01-ipd-structure-and-linting.spec.md
     index f84a7bd08..31b9a46b8 100644
@@ -356,9 +344,9 @@ Validation-state rule: inspect evidence in a separate pass. Do not mark a `V-*` 
 
     Spec edit declaration check:
     `git status --short`:
-    `M .aw/records/specs/implemented/20260802-1904-01-ipd-structure-and-linting.spec.md`
+    `M .aw/records/specs/implemented/20260802-wq0s7h-01-wq0s7h-ipd-structure-and-linting.spec.md`
     Plan `- Scope-Paths:` line:
-    `- Scope-Paths: .aw/system/workflows/plan-review/plan-review.md, .aw/system/workflows/plan-review-long/review-rubric.md, .aw/system/workflows/verify-execution/intent-audit.md, .aw/records/specs/implemented/20260802-1904-01-ipd-structure-and-linting.spec.md, tests/test_v_item_evidence_durability.py`
+    `- Scope-Paths: .aw/system/workflows/plan-review/plan-review.md, .aw/system/workflows/plan-review-long/review-rubric.md, .aw/system/workflows/verify-execution/intent-audit.md, .aw/records/specs/implemented/20260802-wq0s7h-01-wq0s7h-ipd-structure-and-linting.spec.md, tests/test_v_item_evidence_durability.py`
     The spec path is explicitly declared in `- Scope-Paths:`.
   - Result: pass
 
@@ -565,7 +553,7 @@ WHY THIS IS CONVENTION AND NOT CODE, since that is the obvious objection. The re
 
 SCOPE FENCE, DECLARED SO THE RUNNER CAN RECONCILE IT AFTERWARDS (not an instruction to stop). Five paths, all in `- Scope-Paths:`: the two plan-review variants, `verify-execution/intent-audit.md`, the `ipd-structure-and-linting` spec, and the new `tests/test_v_item_evidence_durability.py`. FOUR NEGATIVE CONSTRAINTS CARRY WEIGHT. ZEROTH AND MOST IMPORTANT AFTER REVIEW: do NOT duplicate the amended rule's full text into `review-rubric.md` (F-11); write the pointer bullet E-02 specifies. THEN: FIRST, do NOT add a lint rule and do NOT touch `agent_workflows/ipd_lint.py` or `agent_workflows/ipd_schema.py`; the deferral above is a decision, not an oversight, and `IPD-S402`/`IPD-S404` deliberately test only that evidence is non-empty. SECOND, do NOT edit `.aw/system/workflows/assess/templates/ipd.md` or `agent_workflows/ipd_authoring.py`: the `Required evidence: TODO falsifiable evidence.` string is a tracked placeholder marker (`I-12`) and changing it can break placeholder detection; OQ-01 settled this. THIRD, do NOT edit any plan under `.aw/records/plans/executed/`, i4c0c3 included: it is cited as evidence and its record must not be rewritten.
 
-A SPEC EDIT IS DECLARED. `.aw/records/specs/implemented/20260802-1904-01-ipd-structure-and-linting.spec.md` is amended by E-04 and is declared in `- Scope-Paths:`, so both runners announce it before the run and reconcile it at run end. The reason is in Spec sync: Section 5.4 is the single definition of what `Required evidence:` must be, so the durability property belongs there and nowhere else.
+A SPEC EDIT IS DECLARED. `.aw/records/specs/implemented/20260802-wq0s7h-01-wq0s7h-ipd-structure-and-linting.spec.md` is amended by E-04 and is declared in `- Scope-Paths:`, so both runners announce it before the run and reconcile it at run end. The reason is in Spec sync: Section 5.4 is the single definition of what `Required evidence:` must be, so the durability property belongs there and nowhere else.
 
 EXECUTION CONTRACT. Commit only the five declared paths plus this plan, through `aw commit <plan> -- <paths>`; never `git add -A`, never `-a`, never `--no-verify`, and do not push. Paste ACTUAL runner output for every test claim. The mutation proof in V-05 edits a SHARED-CHECKOUT file, so restore it by reverting your own edit and prove the restore with an empty diff rather than a broad `git checkout` that could discard a co-worker's concurrent work.
 

@@ -1,10 +1,9 @@
+---
+subject: g8na48
+subject_type: ipd
+---
+<!-- aw-managed: review metadata lives in .aw/records/meta/g8na48.jsonl; use aw show g8na48; agents read .aw/AGENT_QUICKSTART.md -->
 # Review findings: plan g8na48
-
-- Subject-Id: g8na48
-- Subject-Type: ipd
-- Reviewed-At: 2026-11-12
-- Reviewer: antigravity/gemini
-- Verdict: APPROVE WITH REVISIONS APPLIED
 
 ## Round 1
 

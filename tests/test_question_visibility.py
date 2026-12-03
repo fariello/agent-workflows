@@ -388,10 +388,7 @@ class TestAttentionQuestionVisibility(unittest.TestCase):
     def setUp(self) -> None:
         self.tmp_dir = tempfile.TemporaryDirectory()
         self.repo_root = init_repo(Path(self.tmp_dir.name))
-        self.plan_dir = self.repo_root / ".aw" / "records" / "plans" / "pending"
-        self.plan_dir.mkdir(parents=True, exist_ok=True)
-        self.plan_file = self.plan_dir / "20261017-qchan-01-y1vjzp-test.ipd.md"
-        self.initial_plan_content = RecordBuilder().plan(
+        self.plan_file = RecordBuilder(self.repo_root).plan(
             title="test plan",
             when="2026-10-17",
             plan_role="child",
@@ -402,10 +399,11 @@ class TestAttentionQuestionVisibility(unittest.TestCase):
             set="qchan",
             order=1,
             id6="y1vjzp",
+            slug="test",
             body="## Body\nTest",
-            text_only=True,
         )
-        self.plan_file.write_text(self.initial_plan_content, encoding="utf-8")
+        assert isinstance(self.plan_file, Path)
+        self.initial_plan_content = self.plan_file.read_text(encoding="utf-8")
 
         self.runs_dir = self.repo_root / ".aw" / "records" / "runs"
         self.run_id = "run-20261017T220000Z-100"

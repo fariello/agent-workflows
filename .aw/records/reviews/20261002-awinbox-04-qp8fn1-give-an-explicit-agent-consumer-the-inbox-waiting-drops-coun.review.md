@@ -1,11 +1,9 @@
+---
+subject: qp8fn1
+subject_type: ipd
+---
+<!-- aw-managed: review metadata lives in .aw/records/meta/qp8fn1.jsonl; use aw show qp8fn1; agents read .aw/AGENT_QUICKSTART.md -->
 # Review findings: plan qp8fn1
-
-- Subject-Id: qp8fn1
-- Subject-Type: ipd
-- Reviewed-At: 2026-10-07
-- Reviewer: opencode/its_direct/pt3-claude-opus-5.5-1m-us
-- Verdict: APPROVE WITH REVISIONS APPLIED
-- Findings: PR-001 (MEDIUM, fixed)
 
 ## Round 1
 

@@ -1,11 +1,9 @@
+---
+subject: oq4ual
+subject_type: ipd
+---
+<!-- aw-managed: review metadata lives in .aw/records/meta/oq4ual.jsonl; use aw show oq4ual; agents read .aw/AGENT_QUICKSTART.md -->
 # Review findings: plan oq4ual
-
-- Subject-Id: oq4ual
-- Subject-Type: ipd
-- Reviewed-At: 2026-09-30
-- Reviewer: opencode/its_direct/pt3-claude-opus-5-1m-us
-- Verdict: APPROVE WITH REVISIONS APPLIED
-- Findings: PR-1001 (HIGH, fixed), PR-1002 (HIGH, fixed), PR-1003 (MEDIUM, fixed), PR-1004 (MEDIUM, fixed), PR-1005 (LOW, fixed)
 
 ## Round 1
 

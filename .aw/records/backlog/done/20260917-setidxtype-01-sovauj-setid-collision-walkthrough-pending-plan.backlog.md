@@ -1,18 +1,8 @@
-- Id: sovauj
-- Status: done
-- Graduated-To: setidxtype
-- Blocks-Release: next
-- Set: setidxtype
-- Priority: low
-- Work-Kind: bug
-- Summary: check.setid-collision reports a false cross-type collision when a walkthrough declares the Set of a plan still in pending/
-
-## Workflow history
-- 2026-09-28 set (aw backlog): closed by aw oc run: IPD jji5zx executed (every IPD carrier is executed and this run executed .aw/records/plans/executed/20260928-setidxtype-01-jji5zx-pin-the-cross-type-setid-silence-sovauj-reported-and-retire.ipd.md); evidence .aw/records/plans/executed/20260928-setidxtype-01-jji5zx-pin-the-cross-type-setid-silence-sovauj-reported-and-retire.ipd.md
-- 2026-09-28 set (aw backlog): graduated by run run-20260928T034313Z-2200079: jji5zx
-- 2026-09-18 open (aw set): Gated on next per the every-live-bug-gates-the-release rule (AGENTS.md); backfilled by nobugship rgaasb E-04.
-- 2026-09-17 created (aw backlog): check.setid-collision reports a false cross-type collision when a walkthrough declares the Set of a plan still in pending/
-
+---
+id: sovauj
+status: done
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/sovauj.jsonl; use `aw show sovauj`; agents read .aw/AGENT_QUICKSTART.md -->
 MEASURED 2026-09-18 at HEAD 36129255 while executing integpath child 05 (3v7wo6).
 
 A walkthrough that declares '- Set: integpath' alongside its subject plan is reported as
@@ -39,3 +29,7 @@ Candidate fix: either exempt walkthrough-vs-plan from the different-type arm (a 
 DEFINITION about another type's artifact), or evaluate the rule against non-retired AND retired
 plans so the verdict stops depending on lifecycle position. Do not fix by removing the rule; the
 same-setid-different-descriptive arm is still worth keeping.
+
+## Summary
+
+check.setid-collision reports a false cross-type collision when a walkthrough declares the Set of a plan still in pending/

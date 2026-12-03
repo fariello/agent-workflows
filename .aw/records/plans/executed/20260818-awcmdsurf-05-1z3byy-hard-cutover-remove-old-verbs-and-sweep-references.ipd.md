@@ -1,24 +1,17 @@
+---
+id: 1z3byy
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/1z3byy.jsonl; use `aw show 1z3byy`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: hard cutover remove old verbs and sweep references
 
-- Date: 2026-08-18
-- Kind: child
-- Concern: awcmdsurf Order 05 (spec 20260818-1525-01, D1 hard cutover). With the new grammar fully in place (Orders 01-04), REMOVE the old verbs and the argv shim, then sweep + update EVERY in-repo reference to a removed verb across shipped docs/workflows/tests. This is the terminal, breaking Order; it runs LAST so all prior intermediate states stayed runnable.
-- Scope: cli.py removals + a repo-wide reference sweep. IN: remove parsers + dispatch for `plans`, `plans-mv`, `plans-find`, `plans-index`, `plans-set-assign`, `plans-archive`, `plan-names`, `list`, and the old `todo` action-list behavior superseded by the attention alias; remove the `plans <verb>` argv-rewrite shim (cli.py:4023-4031); update every reference in `.aw/system/workflows/**`, `AGENTS.md`, `RELEASING.md`, `CONTRIBUTING.md`, READMEs, and `tests/**` to the new grammar; advance spec 20260818-1525-01 to implemented (orchestrator does the spec transition). OUT: the behavior of the new verbs (Orders 01-04); the check engine / selector grammar (Sets D/E).
-- Status: executed
-- Set: awcmdsurf
-- Order: 5
-- Highest E allocated: 06
-- Author: opencode Opus 4.8 (its_direct/pt3-claude-opus-4.8-1m-us)
-- Id: 1z3byy
+## Concern
 
-## Workflow history
+awcmdsurf Order 05 (spec 20260818-syhlhc-01, D1 hard cutover). With the new grammar fully in place (Orders 01-04), REMOVE the old verbs and the argv shim, then sweep + update EVERY in-repo reference to a removed verb across shipped docs/workflows/tests. This is the terminal, breaking Order; it runs LAST so all prior intermediate states stayed runnable.
 
-- 2026-08-18 draft (opencode Opus 4.8 (its_direct/pt3-claude-opus-4.8-1m-us)): created.
-- 2026-08-18 authored (opencode Opus 4.8): from spec 20260818-1525-01 D1 + investigation (old parsers cli.py:532/545/576/600/619/642/660/1626; argv shim cli.py:4023-4031; dispatch chain 4018-4241).
-- 2026-08-18 /plan-review (Antigravity (Gemini 3.7 Flash High)): APPROVE; verified citations against cli.py:532-660, cli.py:1626, and cli.py:4023-4031; cutover sequencing and reference sweep completeness sound; structural lint conforming; no findings; no open questions; GO - PENDING HUMAN APPROVAL.
-- 2026-08-18 /plan-review (opencode Opus 4.8): APPROVE; re-review (opencode): verified removal targets + argv shim 4023-4031; hard-cutover reference sweep is the completeness gate; conforming; no findings.
-- 2026-08-18 /plan-review (opencode Opus 4.8, RIGOROUS): APPROVE WITH REVISIONS APPLIED. RAN the actual repo-wide enumeration (which prior passes asserted "sound" without running). PR-001 (MEDIUM, UNDER-SCOPE): removed-verb references also live IN `agent_workflows/**/*.py` (docstrings/help/comments: plans_refs.py:8/141, plans.py, plans_index.py, plans_archive.py, attention_contract.py, engine.py, cli.py) - NOT covered by the docs+workflows+tests sweep, so the shipped source would keep advertising dead verbs. Extended E-04 + E-06 to sweep `agent_workflows/**/*.py` user-facing verb strings (excluding kept function names + DECISIONS.md/CHANGELOG.md history). Confirmed the overall sweep is bounded/tractable (a handful of files per target). Conforms at review-finalize. GO - PENDING HUMAN APPROVAL.
-- 2026-08-18 executed (opencode Opus 4.8): E-01..E-06 performed, V pass; hard cutover complete (old verbs removed + refs swept); full serial suite 1107 passed 1 skipped; aw sanitize/index/attention clean; check all reports only pre-existing legacy drift.
+## Scope
+
+cli.py removals + a repo-wide reference sweep. IN: remove parsers + dispatch for `plans`, `plans-mv`, `plans-find`, `plans-index`, `plans-set-assign`, `plans-archive`, `plan-names`, `list`, and the old `todo` action-list behavior superseded by the attention alias; remove the `plans <verb>` argv-rewrite shim (cli.py:4023-4031); update every reference in `.aw/system/workflows/**`, `AGENTS.md`, `RELEASING.md`, `CONTRIBUTING.md`, READMEs, and `tests/**` to the new grammar; advance spec 20260818-syhlhc-01 to implemented (orchestrator does the spec transition). OUT: the behavior of the new verbs (Orders 01-04); the check engine / selector grammar (Sets D/E).
 
 ## Goal
 
@@ -101,7 +94,7 @@ Full serial suite + all `--check`s + `aw sanitize --agent` + the repo-wide remov
 
 ## Spec / documentation sync
 
-Docs/workflows/AGENTS.md updated to the new grammar (E-03,E-04). Spec 20260818-1525-01 -> implemented
+Docs/workflows/AGENTS.md updated to the new grammar (E-03,E-04). Spec 20260818-syhlhc-01 -> implemented
 by the orchestrator after this Order completes the Set.
 
 ## Open questions
@@ -111,7 +104,7 @@ by the orchestrator after this Order completes the Set.
 - Blocking: no
 - Status: resolved
 - Owner: maintainer (2026-08-18)
-- Resolution or deferral rationale: NO - the maintainer confirmed agent-workflows is not yet widely used and prefers a clean hard cutover over back-compat (spec 20260818-1525-01 D1). No deprecation shims.
+- Resolution or deferral rationale: NO - the maintainer confirmed agent-workflows is not yet widely used and prefers a clean hard cutover over back-compat (spec 20260818-syhlhc-01 D1). No deprecation shims.
 
 ## Validation and cross-check (verify before reporting done)
 
@@ -151,4 +144,4 @@ Execution requires human approval (`Status: approved` + attributed `- Approval:`
 (opencode Opus 4.8, or Gemini via `agy` with opencode owning verification + commits) performs each E,
 verifies each V with pasted evidence, commits path-scoped, never pushes, and transitions only after
 `aw ipd lint --phase pre-transition` conforms and every V is `pass`. Terminal Order of awcmdsurf;
-depends on 01-04. On Set completion the orchestrator advances spec 20260818-1525-01 to implemented.
+depends on 01-04. On Set completion the orchestrator advances spec 20260818-syhlhc-01 to implemented.

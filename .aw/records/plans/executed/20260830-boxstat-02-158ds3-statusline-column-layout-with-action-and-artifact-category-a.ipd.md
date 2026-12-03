@@ -1,24 +1,17 @@
+---
+id: 158ds3
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/158ds3.jsonl; use `aw show 158ds3`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Statusline column layout with action and artifact category and streamlined last activity
 
-- Date: 2026-08-30
-- Kind: child
-- Concern: The runner statusline lacked a dedicated category column for tracking the active workflow action and artifact type (e.g. Review/Execute/Graduat/Validat on IPD/Spec/Prompt/Roadmap/Walkthr/Backlog), used verbose idle/source formatting in column 2, and lowercased token column headers.
-- Scope: Implement action and artifact type formatting helpers and column rendering in `agent_workflows/render_stream.py`, update `format_statusline_lines`, `format_statusline`, and `Statusline` signatures and logic, update Column 2 last-activity formatting and Column 3 set/id6 positioning, capitalize In/Out/Cache headers, and update tests.
-- Scope-Paths: agent_workflows/agy_runipd.py, agent_workflows/oc_runipd.py, agent_workflows/render_stream.py, tests/test_render_stream.py, tests/test_stall_countdown_display.py
-- Item-Dependencies: executed:iy5u3m
-- Status: executed
-- Set: boxstat
-- Order: 2
-- Highest E allocated: 03
-- Author: antigravity
-- Id: 158ds3
+## Concern
 
-## Workflow history
-- 2026-08-31 executed (antigravity): Implement 10-column statusline with action and artifact categories [Scope reconciliation - in-scope-unmodified agent_workflows/agy_runipd.py: acknowledged; in-scope-unmodified agent_workflows/oc_runipd.py: acknowledged; in-scope-unmodified agent_workflows/render_stream.py: acknowledged; in-scope-unmodified tests/test_render_stream.py: acknowledged; in-scope-unmodified tests/test_stall_countdown_display.py: acknowledged]
+The runner statusline lacked a dedicated category column for tracking the active workflow action and artifact type (e.g. Review/Execute/Graduat/Validat on IPD/Spec/Prompt/Roadmap/Walkthr/Backlog), used verbose idle/source formatting in column 2, and lowercased token column headers.
 
-- 2026-08-30 draft (antigravity): created.
-- 2026-08-30 to-review (antigravity): authored complete plan.
-- 2026-08-30 approved (antigravity): human approval attested per user directive.
+## Scope
+
+Implement action and artifact type formatting helpers and column rendering in `agent_workflows/render_stream.py`, update `format_statusline_lines`, `format_statusline`, and `Statusline` signatures and logic, update Column 2 last-activity formatting and Column 3 set/id6 positioning, capitalize In/Out/Cache headers, and update tests.
 
 ## Goal
 

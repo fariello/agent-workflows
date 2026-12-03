@@ -1,10 +1,9 @@
+---
+subject: hrbbhy
+subject_type: ipd
+---
+<!-- aw-managed: review metadata lives in .aw/records/meta/hrbbhy.jsonl; use aw show hrbbhy; agents read .aw/AGENT_QUICKSTART.md -->
 # Review findings: plan hrbbhy
-
-- Subject-Id: hrbbhy
-- Subject-Type: ipd
-- Reviewed-At: 2026-11-14
-- Reviewer: antigravity/gemini-3.8-flash
-- Verdict: APPROVE WITH REVISIONS APPLIED
 
 ## Round 1
 

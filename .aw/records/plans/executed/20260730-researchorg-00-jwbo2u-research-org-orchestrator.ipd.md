@@ -1,23 +1,17 @@
+---
+id: jwbo2u
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/jwbo2u.jsonl; use `aw show jwbo2u`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD (ORCHESTRATOR): research-organization convention and tooling (Set `research-org`)
 
-- Date: 2026-07-30
-- Kind: orchestrator
-- Concern: implement the approved `.agents/` artifact-organization design for `.agents/docs/research/` (the spec `.agents/docs/specs/20260730-2152-01-agents-artifact-organization.spec.md`): stable greppable ids, filename-encoded set grouping, tool-owned lifecycle, a tiered generated manifest, weekly cold shards, and progressive-disclosure tooling, so a human and an agent can cheaply answer "what did we find re X?" and "what still needs addressing?" at scale.
-- Scope: ORCHESTRATOR for the ordered Set `research-org`. Defines the child sequence, dependencies, whole-Set completion criteria, and cross-IPD validation. It does NOT itself change files (each child does its own edits). Implementation is scoped to `research/` only; `plans/executed/` and other areas are named future adopters (tracked in TODO, Child 07).
-- Status: executed
-- Set: researchorg (research-org)
-- Order: 0
-- Highest E allocated: 09
-- Author: opencode (its_direct/pt3-claude-opus-4.8-1m-us)
-- Id: jwbo2u
+## Concern
 
-## Workflow history
+implement the approved `.agents/` artifact-organization design for `.agents/docs/research/` (the spec `.agents/docs/specs/20260730-oho30q-01-oho30q-agents-artifact-organization.spec.md`): stable greppable ids, filename-encoded set grouping, tool-owned lifecycle, a tiered generated manifest, weekly cold shards, and progressive-disclosure tooling, so a human and an agent can cheaply answer "what did we find re X?" and "what still needs addressing?" at scale.
 
-- 2026-07-30 to-review (opencode its_direct/pt3-claude-opus-4.8-1m-us): authored from the approved spec `20260730-2152-01-agents-artifact-organization.spec.md`. Split into a Set because the work spans a naming/schema contract, three distinct tool surfaces, a data migration of the existing research corpus, and framework scaffolding + convention edits (well beyond one IPD's size guidance) with clear dependency ordering.
-- 2026-08-03 quarantined (opencode its_direct/pt3-claude-opus-4.8-1m-us): deferred by the maintainer's IPD-system-first sequencing; quarantined pending re-authoring to the new E-*/V-* shape.
-- 2026-08-03 re-authored (opencode its_direct/pt3-claude-opus-4.8-1m-us): lifted out of quarantine and converted to the new IPD shape (Kind + E-*/V-* bijection + Execution state / Result fields + allocation watermark + OQ-* grammar + Size assessment) per DECISIONS D122; content preserved. Conforms to `aw ipd lint --phase author`.
-- 2026-08-07 reviewed (opencode its_direct/pt3-claude-opus-4.8-1m-us): APPROVE WITH REVISIONS APPLIED; PR-001 (pytest->unittest), PR-002 (stale "78"->re-count), PR-006 (dependency reorder 01,02,04,03,05,06,07 + dangling-detector single source), PR-011 (OQ2/OQ3 pinned N=40), plus the cross-IPD dangling-gate consistency check. Independent parallel read-only audit lanes + human decisions on 7 open questions.
-- 2026-08-07 executed (opencode its_direct/pt3-claude-opus-4.8-1m-us): all seven children executed in dependency order 01 -> 02 -> 04 -> 03 -> 05 -> 06 -> 07 via the ipd-lifecycle gate, each with its own V-* verified. Cross-IPD validation passed: contract defined once (research_contract) with no forks, dangling detector single-source (research_refs) consumed by index+archive, execution order respected. Final dogfood: full suite green (Ran 628 tests OK, skipped=1); aw research index --check clean (only a doc-example self-reference); leak-clean; no em/en dashes. The existing 71-file research corpus is migrated onto the convention. All E-01..E-09 performed and V-01..V-09 pass. The Set is complete.
+## Scope
+
+ORCHESTRATOR for the ordered Set `research-org`. Defines the child sequence, dependencies, whole-Set completion criteria, and cross-IPD validation. It does NOT itself change files (each child does its own edits). Implementation is scoped to `research/` only; `plans/executed/` and other areas are named future adopters (tracked in TODO, Child 07).
 
 ## Goal
 

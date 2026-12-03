@@ -1,10 +1,9 @@
+---
+subject: uyeko5
+subject_type: ipd
+---
+<!-- aw-managed: review metadata lives in .aw/records/meta/uyeko5.jsonl; use aw show uyeko5; agents read .aw/AGENT_QUICKSTART.md -->
 # Review: Wire the spec 2.1 run flag surface onto both host runners
-
-- Subject-Id: uyeko5
-- Subject-Type: ipd
-- Reviewed-At: 2026-09-04
-- Reviewer: opencode its_direct/pt3-claude-opus-5-1m-us
-- Verdict: APPROVE WITH REVISIONS APPLIED
 
 ## Round 1
 

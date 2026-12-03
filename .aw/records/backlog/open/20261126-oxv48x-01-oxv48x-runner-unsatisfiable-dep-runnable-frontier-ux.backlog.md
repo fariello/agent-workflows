@@ -1,15 +1,13 @@
-- Id: oxv48x
-- Status: open
-- Set: oxv48x
-- Work-Kind: feature
-- Priority: medium
-- Summary: aw oc/agy run aborts on RUN-DEPENDENCY-UNSATISFIABLE without surfacing the runnable frontier or grouping root blockers
-- Short-Description: aw oc/agy run aborts on RUN-DEPENDENCY-UNSATISFIABLE without surfacing the runnable frontier or grouping root blockers
-
+---
+id: oxv48x
+status: open
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/oxv48x.jsonl; use `aw show oxv48x`; agents read .aw/AGENT_QUICKSTART.md -->
 > Write and proofread this backlog item per the technical writing standard, `.aw/system/workflows/technical-writing/technical-writing.md` (`.agents/workflows/technical-writing/technical-writing.md` in a legacy-layout install), including requirement 12 (diagrams).
 
-## Workflow history
-- 2026-11-26 created (aw backlog): aw oc/agy run aborts on RUN-DEPENDENCY-UNSATISFIABLE without surfacing the runnable frontier or grouping root blockers
+## Summary
+
+aw oc/agy run aborts on RUN-DEPENDENCY-UNSATISFIABLE without surfacing the runnable frontier or grouping root blockers
 
 ## Problem
 

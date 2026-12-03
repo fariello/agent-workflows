@@ -1,10 +1,9 @@
+---
+subject: pfub72
+subject_type: ipd
+---
+<!-- aw-managed: review metadata lives in .aw/records/meta/pfub72.jsonl; use aw show pfub72; agents read .aw/AGENT_QUICKSTART.md -->
 # Review findings: plan pfub72
-
-- Subject-Id: pfub72
-- Subject-Type: ipd
-- Reviewed-At: 2026-10-07
-- Reviewer: opencode/its_direct/pt3-claude-opus-5.5-1m-us
-- Verdict: APPROVE WITH REVISIONS APPLIED
 
 ## Round 1
 

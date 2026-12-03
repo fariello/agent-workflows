@@ -1,19 +1,19 @@
+---
+id: lud5t5
+status: not-executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/lud5t5.jsonl; use `aw show lud5t5`; agents read .aw/AGENT_QUICKSTART.md -->
 RETIRED 2026-07-22: superseded by subsequent capability changes (D96-D102 and the shipped work since). This documentation-reconciliation assessment predates that work and its "current capability set" basis is stale; retired to not-executed per the maintainer rather than executed. A fresh documentation assessment should be run against the current state if desired.
 
 # IPD: Assess documentation - reconcile user-facing docs with the current capability set
 
-- Date: 2026-07-19
-- Concern: documentation
-- Scope: whole project's written documentation (README.md, ARCHITECTURE.md, and the top-level docs), assessed for ACCURACY against what the toolkit does today. Excludes the framework's own `.agents/workflows/` content and `workflow-artifacts/` run records (review-scope exclusion).
-- Status: not-executed
-- Author: opencode (its_direct/pt3-claude-opus-4.8-1m-us)
-- Id: lud5t5
-- Set: assess-documentation (assess documentation)
-- Order: 0
+## Concern
 
-## Workflow history
+documentation
 
-- 2026-07-19 /assess documentation (opencode its_direct/pt3-claude-opus-4.8-1m-us): assessed; proposed 6 changes.
+## Scope
+
+whole project's written documentation (README.md, ARCHITECTURE.md, and the top-level docs), assessed for ACCURACY against what the toolkit does today. Excludes the framework's own `.agents/workflows/` content and `workflow-artifacts/` run records (review-scope exclusion).
 
 ## Goal
 

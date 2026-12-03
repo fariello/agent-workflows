@@ -1,29 +1,17 @@
+---
+id: z2xs98
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/z2xs98.jsonl; use `aw show z2xs98`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: File grouped backlog items for every rollup gap and reconcile the 770 outcomes
 
-- Date: 2026-10-16
-- Kind: child
-- Concern: Orders 01 to 05 measure and settle the 770 carrier-needed outcomes rolled into backlog `9qvfie` (1 `unprovable` + 764 `triaged-not-mutated` + 1 `replay-env-limited` + 4 `recreated` files with missing names), but a measurement in a findings doc is invisible to `aw attention` (`AGENTS.md` "What needs attention": "Do NOT keep committed backlog only in prose"). Every outcome the Set leaves unguarded needs a tracked carrier, and the Set needs one place that proves no outcome was dropped.
-- Scope: IN: group every remaining gap (`unguarded`, `unguarded-unreached`, `unprovable`, `property-unidentifiable`, `budget-exhausted` keys; `exclusive-now` and `replay-unverified` pass-shared files; `gap` and `regression` recreated names; `PROP-02` when Order 01 did not end `guarded`; any suspected regression Order 02 recorded) by (production module, remedy shape); dedupe each group against live items; file one backlog item per group with `aw backlog new` (cap 15 groups, the rest in ONE residual rollup item naming them); write `## Filing plan`, `## Filed items` and `## Reconciliation` in the Set's findings doc; run the whole-Set checks. OUT: writing replacement tests or fixing regressions (each filed item's own work); changing backlog `9qvfie`'s status (the runner sets `graduated`; closing it `done` follows from this Set executing).
-- Scope-Paths: .aw/records/backlog/, .aw/records/research/*-trimcarry-01-*.findings.md
-- Item-Dependencies: executed:24h56i, executed:x9z0ve, executed:8dyt88, executed:we3kkb, executed:rf1xxr
-- Status: executed
-- Readiness: go-pending-approval
-- Work-Kind: chore
-- Priority: low
-- From-Backlog: 9qvfie
-- Set: trimcarry
-- Order: 6
-- Highest E allocated: 04
-- Author: opencode
-- Id: z2xs98
+## Concern
 
-## Workflow history
-- 2026-10-17 executed (aw agy run model=Gemini-3.8-Flash-High): aw agy run self-finalize: z2xs98 verified (set trimcarry, attempt 1).
-- 2026-10-16 approved (aw set): status set to approved
-- 2026-10-16 reviewed (aw set): /plan-review (opencode/its_direct/pt3-claude-opus-5.5-1m-us): APPROVE WITH REVISIONS APPLIED; PR-001, PR-002, PR-003, PR-004
+Orders 01 to 05 measure and settle the 770 carrier-needed outcomes rolled into backlog `9qvfie` (1 `unprovable` + 764 `triaged-not-mutated` + 1 `replay-env-limited` + 4 `recreated` files with missing names), but a measurement in a findings doc is invisible to `aw attention` (`AGENTS.md` "What needs attention": "Do NOT keep committed backlog only in prose"). Every outcome the Set leaves unguarded needs a tracked carrier, and the Set needs one place that proves no outcome was dropped.
 
-- 2026-10-16 draft (opencode): created.
-- 2026-10-16 to-review (opencode): authored review-ready child of Set trimcarry graduating backlog 9qvfie.
+## Scope
+
+IN: group every remaining gap (`unguarded`, `unguarded-unreached`, `unprovable`, `property-unidentifiable`, `budget-exhausted` keys; `exclusive-now` and `replay-unverified` pass-shared files; `gap` and `regression` recreated names; `PROP-02` when Order 01 did not end `guarded`; any suspected regression Order 02 recorded) by (production module, remedy shape); dedupe each group against live items; file one backlog item per group with `aw backlog new` (cap 15 groups, the rest in ONE residual rollup item naming them); write `## Filing plan`, `## Filed items` and `## Reconciliation` in the Set's findings doc; run the whole-Set checks. OUT: writing replacement tests or fixing regressions (each filed item's own work); changing backlog `9qvfie`'s status (the runner sets `graduated`; closing it `done` follows from this Set executing).
 
 ## Goal
 

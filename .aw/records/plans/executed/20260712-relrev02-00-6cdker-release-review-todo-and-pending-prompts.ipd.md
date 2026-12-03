@@ -1,39 +1,21 @@
+---
+id: 6cdker
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/6cdker.jsonl; use `aw show 6cdker`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: /release-review pre-flight gates - cursory TODO.md review + pending plans/prompts prompt
 
-- Date: 2026-07-12
-- Concern: release-review completeness. Two related "did you mean to ship without addressing this?"
-  gates that should be surfaced to the human EARLY, with an explicit abort-to-discuss path, rather
-  than only noted in the final report.
-- Scope: `.agents/workflows/release-review/` (Section 1 pre-flight / `00-run-protocol.md`,
-  `08-final-ship-review.md`, and the pending-plans handling that already exists) + docs/DECISIONS.
-  Behavioral: adds interactive prompts + an ABORT path; does not change the audit sections' substance.
-- Status: executed
-- Approval: approved by maintainer 2026-07-12 (reviewed; OQ1-6 leans confirmed - early Section-1
-  pre-flight gate; non-interactive falls back to the loud WARNING; keep existing Section 7/8
-  reconciliation; cursory not a second triage; covers plans+prompts pending + status mismatches;
-  ABORT recorded in run metadata; ONE combined pre-flight prompt). Executed 2026-07-12 (changes 1-5);
-  suite green (183 tests).
-- Author: opencode (its_direct/pt3-claude-opus-4.8-1m-us)
-- Id: 6cdker
-- Set: relrev02
-- Order: 0
-## Workflow history
+## Concern
 
-- 2026-07-12 drafted (its_direct/pt3-claude-opus-4.8-1m-us): captured from an interactive session
-  (ITEM-02 + ITEM-03). Awaiting flesh-out.
-- 2026-07-12 to-review (its_direct/pt3-claude-opus-4.8-1m-us): fleshed out against the existing
-  release-review structure (Section 1 discovery; the TODO + pending-plans policies; the
-  ask-the-user bounded exception). OQs leaned. Approach committed; promoted to to-review.
-- 2026-07-12 /plan-review (its_direct/pt3-claude-opus-4.8-1m-us): APPROVE WITH REVISIONS APPLIED.
-  Verified: no existing pre-flight gate to duplicate; `:166-168` intent-ask is the right precedent;
-  Section 1 exit gate is the checkbox home. PB-1: state the gate is SERIAL/pre-lane (before parallel
-  audit lanes) so an abort saves the whole run. PB-2: "forget and proceed" must not leak cursory
-  judgments into findings/plan/report - Section 7 reconciles independently from the full list. OQs
-  leaned; none escalated. Status -> reviewed.
-- 2026-07-12 approved (maintainer): OQ1-6 leans confirmed. Status -> approved.
-- 2026-07-12 executed (its_direct/pt3-claude-opus-4.8-1m-us): Section 1 pre-flight gate added to
-  00-run-protocol.md + wired into 01-current-state.md + README note + DECISIONS D57, committed
-  bc04e6b. Suite green (183). Status -> executed; git mv to executed/.
+release-review completeness. Two related "did you mean to ship without addressing this?"
+gates that should be surfaced to the human EARLY, with an explicit abort-to-discuss path, rather
+than only noted in the final report.
+
+## Scope
+
+`.agents/workflows/release-review/` (Section 1 pre-flight / `00-run-protocol.md`,
+`08-final-ship-review.md`, and the pending-plans handling that already exists) + docs/DECISIONS.
+Behavioral: adds interactive prompts + an ABORT path; does not change the audit sections' substance.
 
 ## Project conventions discovered (Step 0, VERIFIED against source)
 

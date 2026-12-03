@@ -1,11 +1,13 @@
+---
+subject: fujm0y
+subject_type: ipd
+---
+<!-- aw-managed: review metadata lives in .aw/records/meta/fujm0y.jsonl; use aw show fujm0y; agents read .aw/AGENT_QUICKSTART.md -->
 # Review: widen the pre-merge dirty check to every path the merge would write, child fujm0y (Set mergedirty)
 
-- Subject-Id: fujm0y
-- Subject-Type: ipd
-- Reviewed-At: 2026-09-10
-- Reviewer: opencode its_direct/pt3-claude-opus-5-1m-us
-- Verdict: REVIEWED - OPEN QUESTIONS
-- Readiness: no-go
+## Readiness
+
+no-go
 
 ## Round 1
 

@@ -1,14 +1,11 @@
-- Id: mniobx
-- Status: open
-- Blocks-Release: f33nrj
-- Set: adopttypes
-- Priority: high
-- Work-Kind: bug
-- Summary: aw adopt supports only the research tree: add prompts (and stop defaulting every inbox drop to research)
+---
+id: mniobx
+status: open
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/mniobx.jsonl; use `aw show mniobx`; agents read .aw/AGENT_QUICKSTART.md -->
+## Summary
 
-## Workflow history
-- 2026-11-09 note (aw backlog): proofread per the technical writing standard (spec ecmw83 R-08); meaning unchanged
-- 2026-11-07 created (aw backlog): aw adopt supports only the research tree: add prompts (and stop defaulting every inbox drop to research)
+aw adopt supports only the research tree: add prompts (and stop defaulting every inbox drop to research)
 
 ## Problem
 

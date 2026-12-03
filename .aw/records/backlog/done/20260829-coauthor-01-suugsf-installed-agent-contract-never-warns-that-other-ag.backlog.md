@@ -1,15 +1,8 @@
-- Id: suugsf
-- Status: done
-- Set: coauthor
-- Priority: high
-- Work-Kind: bug
-- Summary: installed agent contract never warns that other agents or humans share the checkout, so agents sweep others' uncommitted work into their own commits
-
-## Workflow history
-- 2026-09-03 done (aw set): Closing done: the graduated design SHIPPED. Plan a5ni7v (From-Backlog: suugsf) is in executed/, so the fix is on main and the item was only still 'graduated' because nobody closed it. Found during the 2026-09-03 all-bugs-block-release audit; closed rather than gated, since gating a shipped fix would record a release blocker for finished work.
-- 2026-08-29 graduated (aw set): Graduated to plan a5ni7v (review-ready).
-- 2026-08-29 created (aw backlog): installed agent contract never warns that other agents/humans share the checkout; agents sweep others' uncommitted work into their commits (observed: Gemini under agy committed another session's run_viewer.py edits)
-
+---
+id: suugsf
+status: done
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/suugsf.jsonl; use `aw show suugsf`; agents read .aw/AGENT_QUICKSTART.md -->
 Observed 2026-08-29 in this repo. Gemini (running under `aw agy run`) committed `bd3fed1`
 "feat(run_viewer): add pid liveness, runtime, and multi-line run header", which SWEPT another
 session's uncommitted `agent_workflows/run_viewer.py` and `agent_workflows/cli.py` edits into it. The
@@ -58,3 +51,7 @@ Minor, same area: the delivered prompt text at `agy_runipd.py:1577` uses a CURLY
 Scope note: this must land in the INSTALLED artifacts (the `engine.py` AGENTS block, so every managed
 repo gets it on install/update) and not only in this repo's own `AGENTS.md`, or it fixes one repo and
 no adopters.
+
+## Summary
+
+installed agent contract never warns that other agents or humans share the checkout, so agents sweep others' uncommitted work into their own commits

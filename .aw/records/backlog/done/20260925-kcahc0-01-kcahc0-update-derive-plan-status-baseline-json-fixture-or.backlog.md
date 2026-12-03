@@ -1,11 +1,8 @@
-- Id: kcahc0
-- Status: done
-- Blocks-Release: next
-- Set: kcahc0
-- Priority: low
-- Work-Kind: bug
-- Summary: Update derive_plan_status_baseline.json fixture or make test_whole_tree_derivation_is_unchanged resilient to plan approval transitions
+---
+id: kcahc0
+status: done
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/kcahc0.jsonl; use `aw show kcahc0`; agents read .aw/AGENT_QUICKSTART.md -->
+## Summary
 
-## Workflow history
-- 2026-09-26 done (aw set): Fixed in 146c8e2b: baseline guard compares terminal (frozen) plans only
-- 2026-09-25 created (aw backlog): Update derive_plan_status_baseline.json fixture or make test_whole_tree_derivation_is_unchanged resilient to plan approval transitions
+Update derive_plan_status_baseline.json fixture or make test_whole_tree_derivation_is_unchanged resilient to plan approval transitions

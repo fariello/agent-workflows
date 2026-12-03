@@ -1,10 +1,9 @@
+---
+subject: kifrou
+subject_type: ipd
+---
+<!-- aw-managed: review metadata lives in .aw/records/meta/kifrou.jsonl; use aw show kifrou; agents read .aw/AGENT_QUICKSTART.md -->
 # Review findings: plan kifrou
-
-- Subject-Id: kifrou
-- Subject-Type: ipd
-- Reviewed-At: 2026-09-26
-- Reviewer: opencode/its_direct/pt3-claude-opus-5-1m-us
-- Verdict: APPROVE WITH REVISIONS APPLIED
 
 ## Round 1
 

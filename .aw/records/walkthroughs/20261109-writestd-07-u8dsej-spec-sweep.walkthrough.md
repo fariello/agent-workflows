@@ -1,10 +1,12 @@
+---
+id: u8dsej
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/u8dsej.jsonl; use `aw show u8dsej`; agents read .aw/AGENT_QUICKSTART.md -->
 # Walkthrough: Technical writing standard sweep of live specs (sfez3e)
 
-- Date: 2026-11-09
-- Author: antigravity (run-20261109T154200Z-1081790)
-- Set: writestd
-- Id: u8dsej
-- Target-Id: sfez3e
+## Author
+
+antigravity (run-20261109T154200Z-1081790)
 
 ## 1. Overview
 

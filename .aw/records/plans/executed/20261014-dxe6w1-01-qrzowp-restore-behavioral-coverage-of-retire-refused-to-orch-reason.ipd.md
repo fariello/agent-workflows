@@ -1,30 +1,17 @@
+---
+id: qrzowp
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/qrzowp.jsonl; use `aw show qrzowp`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Restore behavioral coverage of RETIRE_REFUSED to ORCH_REASON translation and the unrecognized-reason fallback
 
-- Date: 2026-10-14
-- Kind: child
-- Concern: Two properties of the orchestrator refusal path lost their only guard when `tests/test_orchestrator_deferral_reporting.py` was deleted in `19313eed7` (yuhl6o sites S-10, S-11): (a) `runner_shared.decide_orchestrator_dispatch` translates every `RETIRE_REFUSED_*` value produced by `evaluate_set_retirement` into an `ORCH_REASON_*` value that `orchestrator_refusal_text` maps, including the near-miss pair `unfinished-children` versus `children-unfinished`; and (b) `orchestrator_refusal_text` reports an unrecognized or empty code verbatim with a non-empty, renderable reason and remedy instead of raising.
-- Scope: Add one new behavioral test module that builds temp-repo Set fixtures, drives the real `evaluate_set_retirement`, `decide_orchestrator_dispatch`, `dispatch_orchestrator_item`, and `orchestrator_refusal_text`, and asserts on their returned values and the item's rendered `Refusal`. Test-only; no production change.
-- Scope-Paths: tests/test_orchestrator_refusal_reason_translation.py
-- Item-Dependencies: none
-- Status: executed
-- Readiness: go-pending-approval
-- Work-Kind: chore
-- Priority: low
-- From-Backlog: dxe6w1
-- Set: dxe6w1
-- Order: 1
-- Highest E allocated: 04
-- Author: OpenCode Claude Opus
-- Id: qrzowp
+## Concern
 
-## Workflow history
-- 2026-10-16 executed (aw agy run model=Gemini-3.8-Flash-High): aw agy run self-finalize: qrzowp verified (set dxe6w1, attempt 1).
-- 2026-10-15 approved (aw set): status set to approved
-- 2026-10-15 reviewed (aw set): APPROVE WITH REVISIONS APPLIED; PR-001..PR-006
+Two properties of the orchestrator refusal path lost their only guard when `tests/test_orchestrator_deferral_reporting.py` was deleted in `19313eed7` (yuhl6o sites S-10, S-11): (a) `runner_shared.decide_orchestrator_dispatch` translates every `RETIRE_REFUSED_*` value produced by `evaluate_set_retirement` into an `ORCH_REASON_*` value that `orchestrator_refusal_text` maps, including the near-miss pair `unfinished-children` versus `children-unfinished`; and (b) `orchestrator_refusal_text` reports an unrecognized or empty code verbatim with a non-empty, renderable reason and remedy instead of raising.
 
-- 2026-10-15 /plan-review (opencode/its_direct/pt3-claude-opus-5.5-1m-us): APPROVE WITH REVISIONS APPLIED; PR-001..PR-006
-- 2026-10-14 draft (OpenCode Claude Opus): created.
-- 2026-10-14 to-review (OpenCode Claude Opus): authored from backlog `dxe6w1`; Step 0 evidence gathered; ready for `/plan-review`.
+## Scope
+
+Add one new behavioral test module that builds temp-repo Set fixtures, drives the real `evaluate_set_retirement`, `decide_orchestrator_dispatch`, `dispatch_orchestrator_item`, and `orchestrator_refusal_text`, and asserts on their returned values and the item's rendered `Refusal`. Test-only; no production change.
 
 ## Goal
 

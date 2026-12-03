@@ -1,17 +1,8 @@
-- Id: go8ztx
-- Status: done
-- Graduated-To: newgatevocab
-- Blocks-Release: next
-- Set: newgatevocab
-- Priority: medium
-- Work-Kind: bug
-- Summary: aw backlog new --status blocked writes an out-of-vocabulary Gate-Kind that every set verb refuses
-
-## Workflow history
-- 2026-10-13 done (aw backlog): closed by aw agy run: IPD 7vs14y executed (every IPD carrier is executed and this run executed .aw/records/plans/executed/20261012-newgatevocab-01-7vs14y-validate-the-typed-gate-pair-at-creation-so-aw-backlog-new-r.ipd.md); evidence .aw/records/plans/executed/20261012-newgatevocab-01-7vs14y-validate-the-typed-gate-pair-at-creation-so-aw-backlog-new-r.ipd.md
-- 2026-10-12 graduated (aw backlog): graduated by run run-20261012T005650Z-2322198: 7vs14y
-- 2026-10-02 created (aw backlog): aw backlog new --status blocked writes an out-of-vocabulary Gate-Kind that every set verb refuses
-
+---
+id: go8ztx
+status: done
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/go8ztx.jsonl; use `aw show go8ztx`; agents read .aw/AGENT_QUICKSTART.md -->
 MEASURED 2026-10-02 at HEAD 45bd52b2f in a scratch repo, while authoring plan ju3rhs from backlog fv4b6s:
 
   aw backlog new --summary ... --status blocked --gate-kind bogus-kind --gate-ref x --apply
@@ -28,3 +19,7 @@ CAUSE: backlog.run_new validates only presence ('if status == "blocked" and (not
 RELATIONSHIP TO fv4b6s: the same vocabulary hole on the SET verbs is filed as fv4b6s and fixed by plan ju3rhs, which adds ONE shared gate-pair validator to attention_contract and wires it into status_set.validate_transition_allowed and backlog.run_set. This item is the CREATE verb, deliberately excluded from that plan (its F-08 and OQ-02) so a release-gated fix with a measured two-test blast radius was not widened into one whose radius was unmeasured.
 
 SUGGESTED FIX: consume the same shared validator ju3rhs adds, at the same point backlog.run_new already validates --release-exempt-kind/--release-exempt-ref. That makes it a one-line change once ju3rhs lands, which is why this is sequencing rather than a design question. Confirm whether aw specs new / aw ipd scaffold need the same treatment: measured, neither declares --gate-kind or --gate-ref at all, so neither can reach this hole today.
+
+## Summary
+
+aw backlog new --status blocked writes an out-of-vocabulary Gate-Kind that every set verb refuses

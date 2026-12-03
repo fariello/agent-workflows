@@ -1,31 +1,17 @@
+---
+id: 18kg7o
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/18kg7o.jsonl; use `aw show 18kg7o`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Finalize and lint legacy plans: git-derived baseline, legacy-format check, --without-receipt
 
-- Date: 2026-11-05
-- Kind: child
-- Concern: A plan migrated from a pre-receipt, pre-current-format repo (`aw migrate-layout`) can be listed but never finalized: `aw ipd finalize` refuses without a begin receipt that could not have existed, and the pre-execution/pre-transition lint refuses fields and headings the format did not have when the plan was written.
-- Scope: Two repo-stamped cutovers (`ipd_begin_receipt`, `ipd_plan_format`), a shared legacy predicate, a git-derived finalize baseline for pre-cutover plans, a reasoned `--without-receipt` bypass for post-cutover plans, a reduced lint for pre-cutover pending plans, a no-receipt warning in `aw commit`/`aw test`, cutover stamping in `aw migrate-layout`, and the spec amendment.
-- Scope-Paths: agent_workflows/config.py, agent_workflows/ipd_lifecycle.py, agent_workflows/ipd_lint.py, agent_workflows/status_set.py, agent_workflows/cli.py, agent_workflows/work_cmd.py, agent_workflows/layout_migration.py, tests/test_legacy_finalize.py, tests/test_config.py, .aw/records/specs/implemented/20260802-1904-01-ipd-structure-and-linting.spec.md
-- Scope-Exceeded: tests/test_migrate_layout_cli.py (E-02 cutover stamping is exercised through the existing migrate-layout CLI test class)
-- Item-Dependencies: none
-- Status: executed
-- Work-Kind: bug
-- Priority: high
-- Blocks-Release: next
-- Set: legacyfin
-- Order: 1
-- Highest E allocated: 08
-- Readiness: go
-- Review-Depth: standard
-- Author: opencode/claude-opus
-- Id: 18kg7o
+## Concern
 
-## Workflow history
-- 2026-11-06 executed (opencode/claude-opus): executed: legacy plans finish through the normal finalize (git-derived baseline, NOTICE, history), --without-receipt REASON after the cutover, reduced legacy-format lint, migrate-layout stamps cutovers; core 1859 passed, non-slow 10469 passed [Scope reconciliation - out-of-scope tests/test_migrate_layout_cli.py: E-02 cutover stamping is exercised through the existing migrate-layout CLI test class; in-scope-unmodified tests/test_config.py: predicate tests live in tests/test_legacy_finalize.py]
-- 2026-11-06 approved (opencode/claude-opus, --by-human): maintainer approved in chat 2026-11-05: 'Yes' to build the recommended design
-- 2026-11-06 reviewed (opencode/claude-opus): plan-review: APPROVE WITH REVISIONS APPLIED
+A plan migrated from a pre-receipt, pre-current-format repo (`aw migrate-layout`) can be listed but never finalized: `aw ipd finalize` refuses without a begin receipt that could not have existed, and the pre-execution/pre-transition lint refuses fields and headings the format did not have when the plan was written.
 
-- 2026-11-05 /plan-review (opencode/claude-opus): APPROVE WITH REVISIONS APPLIED; R-1, R-2 fixed in place (standard tier: references, executability, security, engineering).
-- 2026-11-05 to-review (opencode/claude-opus): authored to the design the maintainer accepted in chat on 2026-11-05.
+## Scope
+
+Two repo-stamped cutovers (`ipd_begin_receipt`, `ipd_plan_format`), a shared legacy predicate, a git-derived finalize baseline for pre-cutover plans, a reasoned `--without-receipt` bypass for post-cutover plans, a reduced lint for pre-cutover pending plans, a no-receipt warning in `aw commit`/`aw test`, cutover stamping in `aw migrate-layout`, and the spec amendment.
 
 ## Goal
 
@@ -120,7 +106,7 @@ New `tests/test_legacy_finalize.py` drives `finalize`, `aw ipd finalize`, `aw ip
 
 ## Spec / documentation sync
 
-Amends `.aw/records/specs/implemented/20260802-1904-01-ipd-structure-and-linting.spec.md` Sections 11 and 13 (declared in Scope-Paths) because the finalize gate and the legacy rules are the contract every other plan is reviewed against.
+Amends `.aw/records/specs/implemented/20260802-wq0s7h-01-wq0s7h-ipd-structure-and-linting.spec.md` Sections 11 and 13 (declared in Scope-Paths) because the finalize gate and the legacy rules are the contract every other plan is reviewed against.
 
 ## Open questions
 
@@ -165,7 +151,7 @@ Validation-state rule: inspect evidence in a separate pass. Do not mark a `V-*` 
   - Result: pass
 - [x] V-08 validates E-08
   - Required evidence: diff of the spec Sections 11/13 and its history note.
-  - Observed evidence: `git show --stat HEAD -- .aw/records/specs`: `20260802-1904-01-ipd-structure-and-linting.spec.md | 15 +++` adding the Section 11 paragraph `FINALIZING WITHOUT A RECEIPT (legacyfin 18kg7o)`, `### 13.2a Legacy-format nonterminal plans`, and history note `2026-11-05 note (aw specs): Sections 11 and 13.2a amended (legacyfin 18kg7o E-08)`; `aw specs check`: `all specs conform. 1 specs checked.`
+  - Observed evidence: `git show --stat HEAD -- .aw/records/specs`: `20260802-wq0s7h-01-wq0s7h-ipd-structure-and-linting.spec.md | 15 +++` adding the Section 11 paragraph `FINALIZING WITHOUT A RECEIPT (legacyfin 18kg7o)`, `### 13.2a Legacy-format nonterminal plans`, and history note `2026-11-05 note (aw specs): Sections 11 and 13.2a amended (legacyfin 18kg7o E-08)`; `aw specs check`: `all specs conform. 1 specs checked.`
   - Result: pass
 
 ## Approval and execution gate

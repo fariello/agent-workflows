@@ -1,18 +1,8 @@
-- Id: 2t4v1j
-- Status: done
-- Close-Evidence: .aw/records/plans/executed/20260924-recovone-01-cdxcbh-give-classify-recovery-disposition-build-verify-and-continue.ipd.md
-- Graduated-To: recovone
-- Blocks-Release: next
-- Set: 2t4v1j
-- Priority: high
-- Work-Kind: bug
-- Summary: oc_runipd.reconcile_disposition raises KeyError('configured_file') where agy and the shared copy return cleanly, on the deliberate-stop path
-
-## Workflow history
-- 2026-10-11 done (aw set): status set to done
-- 2026-09-25 graduated (aw set): folded into recovone plan cdxcbh (reconcile_disposition single definition)
-- 2026-09-22 created (aw backlog): oc_runipd.reconcile_disposition raises KeyError('configured_file') where agy and the shared copy return cleanly, on the deliberate-stop path
-
+---
+id: 2t4v1j
+status: done
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/2t4v1j.jsonl; use `aw show 2t4v1j`; agents read .aw/AGENT_QUICKSTART.md -->
 MEASURED 2026-09-23 at HEAD 2d04ef8b while executing IPD gqo6if (runresidue 01). Reported rather than fixed, per that plan's OQ-02: it is an extraction plan whose validation rests on 'no behavior changed', so reconciling a behavioral divergence inside it would make the move unverifiable.
 
 THE DIVERGENCE, reproduced directly:
@@ -50,3 +40,7 @@ has drifted further than the subscript (it routes through `read_recorded_outcome
 `outcome_precedence_disposition` where the host copies inline that logic). That reconciliation is
 a behavior question about which body is correct, which is why it needs its own plan and a
 maintainer decision rather than being absorbed into an extraction.
+
+## Summary
+
+oc_runipd.reconcile_disposition raises KeyError('configured_file') where agy and the shared copy return cleanly, on the deliberate-stop path

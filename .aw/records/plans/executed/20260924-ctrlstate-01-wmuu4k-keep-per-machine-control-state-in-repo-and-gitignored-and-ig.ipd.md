@@ -1,30 +1,17 @@
+---
+id: wmuu4k
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/wmuu4k.jsonl; use `aw show wmuu4k`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Keep per-machine control state in-repo and gitignored, and ignore the lane worktrees root in managed repos
 
-- Date: 2026-09-24
-- Kind: child
-- Concern: Backlog `e820ka` asks WHETHER to relocate per-machine control state out of the repository now that the state-fork defect (`dh0uno`) is closed. Re-measured at HEAD `cfc7f5c1`: the fork is closed by `ipd_lifecycle.checkout_control_root` (one in-repo root keyed on `git rev-parse --git-common-dir`), so LOCATION causes no live failure and relocation is hygiene only. The decision is therefore KEEP IN-REPO, GITIGNORED. But the inventory found ONE remaining concrete harm: the lane worktrees root `.aw/worktrees/` (`worktree_lease.WORKTREES_SUBDIR`, plus owner records under `worktree_lease.OWNERS_SUBDIR`) is ignored in THIS repo only by its hand-written root `.gitignore` (".aw/worktrees/"), and NOT by the framework-owned `engine._AW_GITIGNORE_TEMPLATE` nor the `engine._ensure_aw_gitignore` back-fill. Probe in a fresh `git init` repo after `_ensure_aw_gitignore`: `.aw/state/x`, `.aw/config/local.json`, `.aw/records/runs/x`, `.aw/workflow-artifacts/x` are all ignored, while a real `git worktree add .aw/worktrees/abc123` plus `.aw/worktrees/.owners/abc123.json` shows `?? .aw/worktrees/.owners/abc123.json` and `?? .aw/worktrees/abc123/` in `git status --porcelain`. In a managed repo a driver run therefore offers every lane checkout (as an embedded gitlink) and every owner record to `git add -A`, contradicting the module's own comment "Inside the gitignored worktrees root, so it is never committed".
-- Scope: IN: (a) add the anchored `/worktrees/` pattern to `engine._AW_GITIGNORE_TEMPLATE` and to the `engine._ensure_aw_gitignore` back-fill; (b) add a `/worktrees/` row to `tests/test_installer.py` `AwGitignoreLaneTests.LANES`; (c) add an end-to-end guard test asserting real `git check-ignore` ignores every per-machine control path in a freshly installed repo; (d) record the keep-in-repo decision in spec `20260810-1447-01` Section 5 and resolve it as OQ-01. OUT: any XDG relocation, migration path, Windows fallback (moot under the decision); the root `.gitignore` of this repo (already correct); non-repository records backends.
-- Scope-Paths: agent_workflows/engine.py, tests/test_installer.py, .aw/.gitignore, .aw/records/specs/implemented/20260810-1447-01-physical-aw-hierarchy-placement-and-migration.spec.md
-- Item-Dependencies: none
-- Status: executed
-- Readiness: go-pending-approval
-- Work-Kind: followup
-- Priority: low
-- Set: ctrlstate
-- Order: 1
-- Highest E allocated: 05
-- Author: opencode/its_direct/pt3-claude-opus-5.5-1m-us
-- Id: wmuu4k
-- From-Backlog: e820ka
+## Concern
 
-## Workflow history
-- 2026-09-25 executed (aw agy run model=gemini-3.7-flash-high): aw agy run self-finalize: wmuu4k verified (set ctrlstate, attempt 1).
-- 2026-09-25 approved (aw set): status set to approved
+Backlog `e820ka` asks WHETHER to relocate per-machine control state out of the repository now that the state-fork defect (`dh0uno`) is closed. Re-measured at HEAD `cfc7f5c1`: the fork is closed by `ipd_lifecycle.checkout_control_root` (one in-repo root keyed on `git rev-parse --git-common-dir`), so LOCATION causes no live failure and relocation is hygiene only. The decision is therefore KEEP IN-REPO, GITIGNORED. But the inventory found ONE remaining concrete harm: the lane worktrees root `.aw/worktrees/` (`worktree_lease.WORKTREES_SUBDIR`, plus owner records under `worktree_lease.OWNERS_SUBDIR`) is ignored in THIS repo only by its hand-written root `.gitignore` (".aw/worktrees/"), and NOT by the framework-owned `engine._AW_GITIGNORE_TEMPLATE` nor the `engine._ensure_aw_gitignore` back-fill. Probe in a fresh `git init` repo after `_ensure_aw_gitignore`: `.aw/state/x`, `.aw/config/local.json`, `.aw/records/runs/x`, `.aw/workflow-artifacts/x` are all ignored, while a real `git worktree add .aw/worktrees/abc123` plus `.aw/worktrees/.owners/abc123.json` shows `?? .aw/worktrees/.owners/abc123.json` and `?? .aw/worktrees/abc123/` in `git status --porcelain`. In a managed repo a driver run therefore offers every lane checkout (as an embedded gitlink) and every owner record to `git add -A`, contradicting the module's own comment "Inside the gitignored worktrees root, so it is never committed".
 
-- 2026-09-25 /plan-review (opencode/its_direct/pt3-claude-opus-5-1m-us): APPROVE WITH REVISIONS APPLIED. Reproduced the plan's central `git check-ignore` probe end to end in a fresh repo with a REAL `git worktree add`: every claim in its Findings table is TRUE, and one `/worktrees/` line is sufficient. PR-001 (E-01's `anchored=True` activates a repair branch hardcoded to `inbox`, so the new row would fail PERMANENTLY; measured `/worktrees/` -> `['worktrees/']`, and `/state/`/`/workflow-artifacts/` fail it too, which is why neither has a row), PR-002 (E-03's regen command is a measured no-op on an existing file and would then append a comment-less bare line, failing its own V-03 `SAME`), PR-003 (`git add -A` stages a lane as an embedded GITLINK at mode `160000`, a worse harm than recorded), PR-004 (gate carried almost no execution contract and did not preserve the test-first structure), PR-005 (uncarriered OQ, `check.ipd-uncarried-obligation` at `error`) all FIXED. Added F-4..F-7 and OQ-02 (carrying `- Finding: F-6`, the pre-existing `inbox`-only repair gap, recommended for a separate plan). Findings in `.aw/records/reviews/20260924-ctrlstate-01-wmuu4k-keep-per-machine-control-state-in-repo-and-gitignored-and-ig.review.md`. Readiness go-pending-approval.
-- 2026-09-25 reviewed (aw set): plan-review round 1: APPROVE WITH REVISIONS APPLIED; PR-001..PR-005 all FIXED (two were unrunnable instructions found by executing the code)
+## Scope
 
-- 2026-09-24 to-review (opencode/its_direct/pt3-claude-opus-5.5-1m-us): Graduated from backlog e820ka; re-measured with `git check-ignore` in a fresh repo after `_ensure_aw_gitignore` that every control path is ignored EXCEPT `.aw/worktrees/`, which a real `git worktree add` shows as untracked.
+IN: (a) add the anchored `/worktrees/` pattern to `engine._AW_GITIGNORE_TEMPLATE` and to the `engine._ensure_aw_gitignore` back-fill; (b) add a `/worktrees/` row to `tests/test_installer.py` `AwGitignoreLaneTests.LANES`; (c) add an end-to-end guard test asserting real `git check-ignore` ignores every per-machine control path in a freshly installed repo; (d) record the keep-in-repo decision in spec `20260810-hc47zz-01` Section 5 and resolve it as OQ-01. OUT: any XDG relocation, migration path, Windows fallback (moot under the decision); the root `.gitignore` of this repo (already correct); non-repository records backends.
 
 ## Goal
 
@@ -60,7 +47,7 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
 
 ### Task group 3: record the decision
 
-- [x] E-04 Append to spec `20260810-1447-01` Section 5 ("Placement and Git policy") a short paragraph: per-machine control state (`.aw/state/`, `.aw/config/local.json`, `.aw/records/runs/`, `.aw/workflow-artifacts/`, `.aw/worktrees/`) stays IN the target repository and is covered by the framework-owned `.aw/.gitignore`; its location is decided in one accessor (`ipd_lifecycle.checkout_control_root`, driver runs via `runner_shared.state_root`), so relocation out of the repo (retired `58ha43`) is not pursued; decided by plan `wmuu4k` from backlog `e820ka`; guarded by the E-02 test.
+- [x] E-04 Append to spec `20260810-hc47zz-01` Section 5 ("Placement and Git policy") a short paragraph: per-machine control state (`.aw/state/`, `.aw/config/local.json`, `.aw/records/runs/`, `.aw/workflow-artifacts/`, `.aw/worktrees/`) stays IN the target repository and is covered by the framework-owned `.aw/.gitignore`; its location is decided in one accessor (`ipd_lifecycle.checkout_control_root`, driver runs via `runner_shared.state_root`), so relocation out of the repo (retired `58ha43`) is not pursued; decided by plan `wmuu4k` from backlog `e820ka`; guarded by the E-02 test.
   - Depends on: E-03
   - Expected outcome: the spec names all five paths and the guard test.
   - Execution state: performed
@@ -109,7 +96,7 @@ Inventory of per-machine control state and its ignore coverage (measured at HEAD
 - XDG relocation, migration of existing receipts, Windows/XDG-absent fallback, and moving the driver run root (backlog `e820ka` questions 2 to 4): moot under the keep-in-repo decision; revisitable in one function if a future need appears.
   - Carrier-Declined: decided against by OQ-01; no successor work exists to carry.
 - Ignore coverage for non-repository records backends (companion/home), where `runner_shared.state_root` follows the records root outside the target: not a target-repo tracking hazard and not measured here.
-  - Carrier-Declined: no observed harm; companion ignore policy is owned by spec `20260810-1447-01` Section 5 `companion-untracked`.
+  - Carrier-Declined: no observed harm; companion ignore policy is owned by spec `20260810-hc47zz-01` Section 5 `companion-untracked`.
 
 ## Scope check
 
@@ -125,7 +112,7 @@ Inventory of per-machine control state and its ignore coverage (measured at HEAD
 
 ## Spec / documentation sync
 
-- Amend spec `.aw/records/specs/implemented/20260810-1447-01-physical-aw-hierarchy-placement-and-migration.spec.md` Section 5 (declared in `- Scope-Paths:`). WHY: that section owns the `target-ignored` placement policy and says `config_local` and `state_runtime` MUST be untracked; it is the natural home for the decision that per-machine control state stays target-ignored rather than relocated, and for naming the worktrees root, which it currently omits. The edit adds a policy statement and does not change any existing rule.
+- Amend spec `.aw/records/specs/implemented/20260810-hc47zz-01-hc47zz-physical-aw-hierarchy-placement-and-migration.spec.md` Section 5 (declared in `- Scope-Paths:`). WHY: that section owns the `target-ignored` placement policy and says `config_local` and `state_runtime` MUST be untracked; it is the natural home for the decision that per-machine control state stays target-ignored rather than relocated, and for naming the worktrees root, which it currently omits. The edit adds a policy statement and does not change any existing rule.
 
 ## Open questions
 
@@ -165,8 +152,8 @@ Validation-state rule: inspect evidence in a separate pass. Do not mark a `V-*` 
   - Observed evidence: `git diff -- .aw/.gitignore agent_workflows/engine.py` showed added commented `/worktrees/` block in template and `.aw/.gitignore`, plus back-fill loop entry in `_ensure_aw_gitignore`. `diff <(python3 -c "from agent_workflows import engine as E; print(E._AW_GITIGNORE_TEMPLATE, end='')") .aw/.gitignore && echo SAME` printed `SAME`.
   - Result: pass
 - [x] V-04 validates E-04
-  - Required evidence: paste `grep -n "worktrees\|wmuu4k\|e820ka" .aw/records/specs/implemented/20260810-1447-01-physical-aw-hierarchy-placement-and-migration.spec.md` showing the new Section 5 paragraph naming all five paths, `checkout_control_root`, and the guard test.
-  - Observed evidence: `grep -n "worktrees\|wmuu4k\|e820ka" .aw/records/specs/implemented/20260810-1447-01-physical-aw-hierarchy-placement-and-migration.spec.md` -> `93:Per-machine control state (.aw/state/, .aw/config/local.json, .aw/records/runs/, .aw/workflow-artifacts/, .aw/worktrees/) stays IN the target repository and is covered by the framework-owned .aw/.gitignore. Its location is decided in one accessor (ipd_lifecycle.checkout_control_root, driver runs via runner_shared.state_root), so relocation out of the repo (retired 58ha43) is not pursued. Decided by plan wmuu4k from backlog e820ka; guarded by the AwGitignoreLaneTests.test_git_ignores_every_per_machine_control_path guard test.`
+  - Required evidence: paste `grep -n "worktrees\|wmuu4k\|e820ka" .aw/records/specs/implemented/20260810-hc47zz-01-hc47zz-physical-aw-hierarchy-placement-and-migration.spec.md` showing the new Section 5 paragraph naming all five paths, `checkout_control_root`, and the guard test.
+  - Observed evidence: `grep -n "worktrees\|wmuu4k\|e820ka" .aw/records/specs/implemented/20260810-hc47zz-01-hc47zz-physical-aw-hierarchy-placement-and-migration.spec.md` -> `93:Per-machine control state (.aw/state/, .aw/config/local.json, .aw/records/runs/, .aw/workflow-artifacts/, .aw/worktrees/) stays IN the target repository and is covered by the framework-owned .aw/.gitignore. Its location is decided in one accessor (ipd_lifecycle.checkout_control_root, driver runs via runner_shared.state_root), so relocation out of the repo (retired 58ha43) is not pursued. Decided by plan wmuu4k from backlog e820ka; guarded by the AwGitignoreLaneTests.test_git_ignores_every_per_machine_control_path guard test.`
   - Result: pass
 - [x] V-05 validates E-05
   - Required evidence: paste the final summary line of bare `python3 -m pytest` showing `N passed` and 0 failed.
@@ -184,9 +171,9 @@ OPEN QUESTIONS: OQ-01 is `resolved` (keep in-repo, gitignored) and is the plan's
 
 TEST-FIRST IS THE POINT OF THIS PLAN, SO DO NOT REORDER IT. E-01 and E-02 must be written and shown FAILING before E-03 lands; V-01 and V-02 each demand a BEFORE and an AFTER paste. A plan whose only product is a one-line gitignore pattern earns its confidence entirely from the guard tests failing first, so an AFTER-only paste does not satisfy either item.
 
-SCOPE FENCE, DECLARED SO THE RUNNER CAN RECONCILE IT AFTERWARDS: `- Scope-Paths:` is `agent_workflows/engine.py`, `tests/test_installer.py`, `.aw/.gitignore`, and spec `20260810-1447-01`. It is a DECLARATION, not a stop order: an out-of-scope edit that is genuinely required must be MADE and then JUSTIFIED to `aw ipd finalize` with a `--scope-reason` per path, and a declared path left unmodified needs a `--scope-ack`. Do not halt over a scope question. DO halt for a genuinely unsafe condition (an unresolvable concurrent-edit conflict in `engine.py` or `tests/test_installer.py`, both high-traffic files). This repo's ROOT `.gitignore` is deliberately OUT of scope and must not be touched.
+SCOPE FENCE, DECLARED SO THE RUNNER CAN RECONCILE IT AFTERWARDS: `- Scope-Paths:` is `agent_workflows/engine.py`, `tests/test_installer.py`, `.aw/.gitignore`, and spec `20260810-hc47zz-01`. It is a DECLARATION, not a stop order: an out-of-scope edit that is genuinely required must be MADE and then JUSTIFIED to `aw ipd finalize` with a `--scope-reason` per path, and a declared path left unmodified needs a `--scope-ack`. Do not halt over a scope question. DO halt for a genuinely unsafe condition (an unresolvable concurrent-edit conflict in `engine.py` or `tests/test_installer.py`, both high-traffic files). This repo's ROOT `.gitignore` is deliberately OUT of scope and must not be touched.
 
-SPEC EDIT DECLARED: this plan amends `.aw/records/specs/implemented/20260810-1447-01-physical-aw-hierarchy-placement-and-migration.spec.md` Section 5, so both runners will announce it before the run and reconcile it at the end. The spec is `- Status: implemented` and `- Canonical: true`; E-04 ADDS a policy paragraph and must not alter the existing placement vocabulary or the `config_local`/`state_runtime` MUST-be-untracked rule.
+SPEC EDIT DECLARED: this plan amends `.aw/records/specs/implemented/20260810-hc47zz-01-hc47zz-physical-aw-hierarchy-placement-and-migration.spec.md` Section 5, so both runners will announce it before the run and reconcile it at the end. The spec is `- Status: implemented` and `- Canonical: true`; E-04 ADDS a policy paragraph and must not alter the existing placement vocabulary or the `config_local`/`state_runtime` MUST-be-untracked rule.
 
 HONESTY RULE (hard MUST): paste the ACTUAL command output for every `V-*` above, including both the BEFORE-failing and AFTER-passing runs for V-01 and V-02. Never mark a `V-*` from the matching `E-*` checkmark or from memory, and never claim a test pass that was not run.
 

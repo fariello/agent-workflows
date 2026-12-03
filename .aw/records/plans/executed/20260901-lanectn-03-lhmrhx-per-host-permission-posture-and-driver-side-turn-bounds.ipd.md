@@ -1,30 +1,17 @@
+---
+id: lhmrhx
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/lhmrhx.jsonl; use `aw show lhmrhx`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Per-host permission posture and driver-side turn bounds
 
-- Date: 2026-09-01
-- Kind: child
-- Concern: Containment currently has no layer that works without the worker's cooperation. On OpenCode the host permits out-of-lane access by default and nothing requests otherwise; on Antigravity no denial posture exists at all and auto-approve is a DECIDED constraint, so that host contributes nothing at the permission layer. Meanwhile an unanswerable permission request is bounded only by a coarse no-progress timeout, so a turn can wait far longer than it should.
-- Scope: Request the strongest permission posture each host actually supports, OBSERVE what took effect rather than assuming, preserve any operator-supplied configuration, and add driver-side deadlines that fire regardless of what the host decides. Implements spec `7ckptx` R4.1, R4.1a, R4.1b, R4.1c, R4.2, R4.3, R4.4, R4.5, R4.6 and nothing else. Also implements R4.4a (added 2026-09-01 by maintainer ruling). Also implements R4.4b (the permission bound ships disabled until detection is proven), R4.4c (no new config or CLI surface; KISS), and R4.4d (document the antigravity 240m overlap).
-- Scope-Paths: agent_workflows/lane_containment.py, agent_workflows/oc_runipd.py, agent_workflows/agy_runipd.py, tests/test_lane_permission_posture.py, tests/test_turn_bounds.py
-- Item-Dependencies: executed:cqx5v7
-- From-Spec: 7ckptx
-- Blocks-Release: next
-- Status: executed
-- Readiness: go-pending-approval
-- Set: lanectn
-- Order: 3
-- Highest E allocated: 06
-- Author: opencode/its_direct/pt3-claude-opus-5-1m-us
-- Id: lhmrhx
+## Concern
 
-## Workflow history
-- 2026-09-06 executed (aw oc run): aw oc run self-finalize: lhmrhx verified (set lanectn, attempt 1).
-- 2026-09-05 executed (aw oc run, run-20260905T211011Z-3780617 position 8): all six E-items performed and all six V-items verified with pasted evidence. THREE THINGS A READER SHOULD KNOW. (1) `PERMISSION_TIMEOUT` SHIPS AT `0`, NOT 30s: V-04's required-evidence text says 30s, but E-04 / spec R4.4b / criterion A10c all require it disabled until detection is proven against a real ask, and detection is NOT proven (the host exposes no flag to force an ask, the last real run's stdout carried zero permission events, and the motivating evidence came from opencode's log file rather than stdout). A10c option (ii) was taken and the consequence is written down: `MAX_TURN_TIMEOUT` is currently the only bound covering a permission deadlock. See DECISION 08-lhmrhx-D1 and D2. (2) SABOTAGE CAUGHT A REAL TEST DEFECT: V-01's first test asserted the injection by SOURCE TEXT and stayed GREEN while the product was broken; it was replaced with one that captures the env actually handed to `Popen`, which fails on the sabotaged product. (3) ONE PRE-EXISTING TEST NEEDED ACCOMMODATION: `test_runner_stop.py::PollWiringTests` measures character distance between `watchdog.touch()` and the in-turn poll, and my comment pushed the poll out of its window; since that file is outside this plan's Scope-Paths I shortened my own comment rather than widening someone else's test. R4.4d resolved by OFFSET (D3) so the driver bound fires first on antigravity and a kill is attributable; the posture stays isolation-scoped while the bounds are uniform (D4).
-- 2026-09-05 approved (aw set): status set to approved
-- 2026-09-01 /plan-review (opencode/its_direct/pt3-claude-opus-5-1m-us): REVIEWED; round 2 is a DISCLOSED SELF-REVIEW (I authored this plan, so it is weaker evidence than round 1, which was independent and performed by codex/gpt-5). Round 1's PR-* findings were all resolved and moved to FIXED in the typed review record; round 2 then found 1 further findings, SR-002 (FIXED), of which four across the Set were defects I INTRODUCED while fixing round 1. Round 2 is appended to the plan-specific typed review record.
-- 2026-09-01 reviewed (aw set): /aw plan-review round 1 complete; all findings ACCEPTED and resolved. Every one was verified against the artifact before fixing. Two were serious: (1) my orchestrator claimed a proven-complete dependency graph while two children's metadata omitted edges their own prose required, which is the same CLASS of defect that got the predecessor tch3bo rejected - the proof had checked acyclicity only and never metadata-vs-prose agreement; (2) the spec's secret vocabulary was derived from THIS repository's ignore file with no floor, which would admit secrets in a managed target repo, fixed by a maintainer-approved spec amendment adding a built-in floor, union-only composition, and fail-closed behavior. Also fixed: the right-sizing complaint that I complied on E-item count while hiding each second driver's whole implementation in one 'mirror' item (now host-neutral code plus thin adapters), stale hardcoded suite baselines (now measure-at-execution-time and compare failures by identity), a genuine data-model error where retention read the input manifest for OUTPUT collection state (now an attempt-keyed collection receipt owned by the plan that owns collection), and an unfollowable instruction to read docstring owner labels that name superseded phases (now a measured predicate ownership table).
+Containment currently has no layer that works without the worker's cooperation. On OpenCode the host permits out-of-lane access by default and nothing requests otherwise; on Antigravity no denial posture exists at all and auto-approve is a DECIDED constraint, so that host contributes nothing at the permission layer. Meanwhile an unanswerable permission request is bounded only by a coarse no-progress timeout, so a turn can wait far longer than it should.
 
-- 2026-09-01 to-review (opencode/its_direct/pt3-claude-opus-5-1m-us): third child of Set `lanectn`. Requires `cqx5v7` executed, and that ordering is NORMATIVE not stylistic: spec R4.6 forbids the permission denial landing before the prompt stops naming out-of-lane paths, because the host CURRENTLY PERMITS those writes and denying them first would convert a working run into a hard failure.
-- 2026-09-01 draft (opencode/its_direct/pt3-claude-opus-5-1m-us): created.
+## Scope
+
+Request the strongest permission posture each host actually supports, OBSERVE what took effect rather than assuming, preserve any operator-supplied configuration, and add driver-side deadlines that fire regardless of what the host decides. Implements spec `7ckptx` R4.1, R4.1a, R4.1b, R4.1c, R4.2, R4.3, R4.4, R4.5, R4.6 and nothing else. Also implements R4.4a (added 2026-09-01 by maintainer ruling). Also implements R4.4b (the permission bound ships disabled until detection is proven), R4.4c (no new config or CLI surface; KISS), and R4.4d (document the antigravity 240m overlap).
 
 ## Goal
 

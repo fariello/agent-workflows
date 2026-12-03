@@ -1,10 +1,9 @@
+---
+subject: ahq0mq
+subject_type: ipd
+---
+<!-- aw-managed: review metadata lives in .aw/records/meta/ahq0mq.jsonl; use aw show ahq0mq; agents read .aw/AGENT_QUICKSTART.md -->
 # Review findings: plan ahq0mq
-
-- Subject-Id: ahq0mq
-- Subject-Type: ipd
-- Reviewed-At: 2026-09-26
-- Reviewer: opencode/its_direct/pt3-claude-opus-5-1m-us
-- Verdict: APPROVE WITH REVISIONS APPLIED
 
 ## Round 1
 

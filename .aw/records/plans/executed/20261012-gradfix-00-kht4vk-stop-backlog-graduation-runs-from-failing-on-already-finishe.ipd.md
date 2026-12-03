@@ -1,35 +1,17 @@
+---
+id: kht4vk
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/kht4vk.jsonl; use `aw show kht4vk`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Stop backlog graduation runs from failing on already-finished or concurrently-landed work
 
-- Date: 2026-10-12
-- Kind: orchestrator
-- Concern: The four overnight runs of 2026-10-12 (`run-20261012T005606Z-2321569`, `run-20261012T005617Z-2321742`, `run-20261012T005641Z-2321995`, `run-20261012T005650Z-2322198`) ended ten items `fail-gate`. All ten were backlog items queued for graduation (action `plan`), and all ten were failed by the same check, `production_checks.backlog_graduate_count` (`BACKLOG-GRADUATE-COUNT`). In every case the agent did the right thing and the runner failed it. There were no `fail-verify` or other failure statuses in these runs; each item's underlying attempt disposition was `fail-verify` and the queue status `fail-gate`, so this Set covers every failure in them.
-- Scope: Two independent root causes, one child each. Order 01: eight items had every linked plan executed but were still `open` (seven are provably finished; `vy20et` also has an unimplemented spec carrier), so the runner asked an agent to plan finished work and failed it for writing nothing. Order 02: two items were failed because other runs merged plans into main during the item's start, and the check counted those as plans this item produced. This plan coordinates and confirms both children.
-- Scope-Paths: .aw/records/plans/pending/20261012-gradfix-00-kht4vk-stop-backlog-graduation-runs-from-failing-on-already-finishe.ipd.md
-- Item-Dependencies: none
-- Status: executed
-- Readiness: go-pending-approval
-- Coverage: pass
-- Coverage-Fingerprint: 3a4f6e35bc6846351ec7c250bed126471f18995341c418e876844f41ec957c0a
-- Coverage-Checked: 2026-10-12 by uri/its_direct/pt3-claude-opus-5.5-1m-us
-- Work-Kind: bug
-- Priority: high
-- Blocks-Release: next
-- Set: gradfix
-- Order: 0
-- Highest E allocated: 02
-- Author: opencode model=its_direct/pt3-claude-opus-5.5-1m-us
-- Id: kht4vk
+## Concern
 
-## Workflow history
-- 2026-10-14 executed (aw agy run model=Gemini-3.8-Flash-High): RETIRED as the orchestrator rollup step of a runner Set completion, not executed by an agent: every child of Set gradfix reached executed, so the runner (run run-20261014T055436Z-2108478) retired this Order-0 plan as bookkeeping. Its own E-*/V-* items were NOT performed; the runner superseded them by enforcing the ordering, the isolation and the per-child merge gate. Justifying children: 0owirm, s95x79.
-- 2026-10-12 approved (aw set): status set to approved
-- 2026-10-12 reviewed (aw set): /plan-review (opencode model=its_direct/pt3-claude-opus-5.5-1m-us): APPROVE WITH REVISIONS APPLIED; PR-001..PR-007. Record: .aw/records/reviews/20261012-gradfix-00-kht4vk-stop-backlog-graduation-runs-from-failing-on-already-finishe.review.md Round 1
-- 2026-10-12 coverage pass (aw oc run): fingerprint 3a4f6e35bc68, model uri/its_direct/pt3-claude-opus-5.5-1m-us
-- 2026-10-12 to-review (aw set): authored to fix the 2026-10-12 fail-gate cluster; coverage pass recorded
+The four overnight runs of 2026-10-12 (`run-20261012T005606Z-2321569`, `run-20261012T005617Z-2321742`, `run-20261012T005641Z-2321995`, `run-20261012T005650Z-2322198`) ended ten items `fail-gate`. All ten were backlog items queued for graduation (action `plan`), and all ten were failed by the same check, `production_checks.backlog_graduate_count` (`BACKLOG-GRADUATE-COUNT`). In every case the agent did the right thing and the runner failed it. There were no `fail-verify` or other failure statuses in these runs; each item's underlying attempt disposition was `fail-verify` and the queue status `fail-gate`, so this Set covers every failure in them.
 
-- 2026-10-12 coverage pass (aw oc run): fingerprint 28b24ac431b7, model uri/its_direct/pt3-claude-opus-5.5-1m-us
-- 2026-10-12 coverage fail (aw oc run): fingerprint ad7be4b0e796, model uri/its_direct/pt3-claude-opus-5.5-1m-us
-- 2026-10-12 draft (opencode model=its_direct/pt3-claude-opus-5.5-1m-us): created.
+## Scope
+
+Two independent root causes, one child each. Order 01: eight items had every linked plan executed but were still `open` (seven are provably finished; `vy20et` also has an unimplemented spec carrier), so the runner asked an agent to plan finished work and failed it for writing nothing. Order 02: two items were failed because other runs merged plans into main during the item's start, and the check counted those as plans this item produced. This plan coordinates and confirms both children.
 
 ## Goal
 

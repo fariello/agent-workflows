@@ -1,17 +1,8 @@
 ---
 id: wknvyw
-created: 20260905
-set: hostskill
-order: 02
-topic: []
-model: sonnet5high
-kind: research-report
 status: reference
-outcome: none-yet
-summary: what agent "skill" runtimes actually discover, and what makes a skill.md reliable
-consumed-by: []
 ---
-
+<!-- aw-managed: metadata lives in .aw/records/meta/wknvyw.jsonl; use `aw show wknvyw`; agents read .aw/AGENT_QUICKSTART.md -->
 <!-- aw-adopt: provenance -->
 > EXTERNAL PROVENANCE. This document was adopted from the gitignored `.aw/inbox/` raw-drop
 > lane on 20260920 by `aw adopt`. Original filename: `agent-skill-runtimes-research.sonnet5high.md`.
@@ -23,6 +14,10 @@ consumed-by: []
 **Scope note on method:** Every claim below is labeled **VERIFIED** (I fetched or was returned the primary source directly — official docs, an official blog/changelog, or source repository), **REPORTED** (secondary/community source: blog post, GitHub issue/discussion, third-party catalog), or **UNKNOWN** (no evidence found, or the question isn't something any vendor documents). Dates are the date on the page/commit where I could get one; where a page is a living doc with no visible "as of" date, I note that it reflects the tool's *current* (September 2026) behavior. Anthropic's own network access for this session could not clone the toolkit's git history, so anything about the toolkit's Python internals rests on what's publicly visible on GitHub's web UI and what web search could surface about it — noted explicitly where that matters.
 
 ---
+
+## Summary
+
+what agent "skill" runtimes actually discover, and what makes a skill.md reliable
 
 ## 0. First check: does the codebase match the premise?
 

@@ -1,31 +1,17 @@
+---
+id: re15ol
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/re15ol.jsonl; use `aw show re15ol`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Restart the runner on the current code between items and resume the same run
 
-- Date: 2026-10-06
-- Kind: child
-- Concern: After Order 02 the runner can tell that an integrated item changed the toolkit code under it, but it keeps running the old code anyway. Spec `25kzda` 5.3b (added by Order 01) requires the driver to restart itself between items on the current code and continue the same run, recorded and bounded, without restarting when the loaded package is not the checkout's own. Both hosts' dispatch loops (`oc_runipd.run_queue` and `agy_runipd.run_queue`) select the next item at the top of a `while True:` loop after reloading state with `load_state(run_dir)`, and both drivers already have a `resume` subcommand that reloads a run from `state.json` and re-enters `run_queue` under `locked_run`, so the restart can reuse that entry point instead of new recovery code.
-- Scope: IN: one shared function in `runner_shared`, `restart_on_new_code_if_needed(run_dir, state, *, host_labels, previous_id6, stop_level, replace=None, package_root=None)`, that calls `loaded_code.code_changed(repo, package_root=package_root)` and acts on a pure decision (`none`, `restart`, `unavailable`, `limit-reached`); on `restart` it appends a `driver-restarted` event and a new `state["driver"]["loaded_code"]` entry, increments `state["driver_restarts"]`, saves state, releases the run lock it finds in a process-level registry that `runner_shared.run_lock` maintains, flushes stdio, and replaces the process with the host's `resume` of the same run (POSIX `os.execv`; Windows child-and-exit). Call it from both hosts' `run_queue` loops once per iteration, after `_observe_between_turn_stop` and before `cascade_dependency_blocked`, and nowhere else. Never restart while a stop is requested (the existing stop path runs instead) or when nothing is left to dispatch. Show the restart count in the run summary. At the limit, record a run-level `driver-restart-limit` event and refusal and end the loop with the remainder `queued`. OUT: restarting inside an item; re-dispatching finished items; any change to `resume`'s semantics; detecting the change (Order 02); recording lint findings (Order 04); the full scripted-host end-to-end run (Order 05, `hohlc6`, which asserts the restart through the real driver on both hosts).
-- Scope-Paths: agent_workflows/runner_shared.py, agent_workflows/oc_runipd.py, agent_workflows/agy_runipd.py, agent_workflows/render_stream.py, tests/test_driver_restart.py
-- Item-Dependencies: executed:34zv7d
-- Status: executed
-- Readiness: go-pending-approval
-- From-Spec: none
-- Work-Kind: bug
-- Priority: high
-- Blocks-Release: f33nrj
-- Set: runfresh
-- Order: 3
-- Highest E allocated: 05
-- Author: opencode its_direct/pt3-claude-opus-5.5-1m-us
-- Id: re15ol
+## Concern
 
-## Workflow history
-- 2026-10-08 executed (aw agy run model=Gemini-3.8-Flash-High): aw agy run self-finalize: re15ol verified (set runfresh, attempt 1).
-- 2026-10-07 approved (aw set): status set to approved
+After Order 02 the runner can tell that an integrated item changed the toolkit code under it, but it keeps running the old code anyway. Spec `25kzda` 5.3b (added by Order 01) requires the driver to restart itself between items on the current code and continue the same run, recorded and bounded, without restarting when the loaded package is not the checkout's own. Both hosts' dispatch loops (`oc_runipd.run_queue` and `agy_runipd.run_queue`) select the next item at the top of a `while True:` loop after reloading state with `load_state(run_dir)`, and both drivers already have a `resume` subcommand that reloads a run from `state.json` and re-enters `run_queue` under `locked_run`, so the restart can reuse that entry point instead of new recovery code.
 
-- 2026-10-07 cross-reference (opencode its_direct/pt3-claude-opus-5.5-1m-us): conventions note on the fresh `tool-identity-verified` assertion now points at `hohlc6` E-05 (added by the `hohlc6` review, finding PR-008); no requirement of this plan changed.
-- 2026-10-07 reviewed (aw set): plan-review: APPROVE WITH REVISIONS APPLIED
-- 2026-10-07 /plan-review (opencode its_direct/pt3-claude-opus-5.5-1m-us): APPROVE WITH REVISIONS APPLIED; PR-001, PR-002, PR-003, PR-004, PR-005, PR-006, PR-007, PR-008
-- 2026-10-06 to-review (opencode its_direct/pt3-claude-opus-5.5-1m-us): Authored as Order 03 of Set `runfresh`. Implements spec `25kzda` 5.3b points 2 to 5 and 7, as amended by Order 01, using the existing `resume` path so no run state is reconstructed by new code.
+## Scope
+
+IN: one shared function in `runner_shared`, `restart_on_new_code_if_needed(run_dir, state, *, host_labels, previous_id6, stop_level, replace=None, package_root=None)`, that calls `loaded_code.code_changed(repo, package_root=package_root)` and acts on a pure decision (`none`, `restart`, `unavailable`, `limit-reached`); on `restart` it appends a `driver-restarted` event and a new `state["driver"]["loaded_code"]` entry, increments `state["driver_restarts"]`, saves state, releases the run lock it finds in a process-level registry that `runner_shared.run_lock` maintains, flushes stdio, and replaces the process with the host's `resume` of the same run (POSIX `os.execv`; Windows child-and-exit). Call it from both hosts' `run_queue` loops once per iteration, after `_observe_between_turn_stop` and before `cascade_dependency_blocked`, and nowhere else. Never restart while a stop is requested (the existing stop path runs instead) or when nothing is left to dispatch. Show the restart count in the run summary. At the limit, record a run-level `driver-restart-limit` event and refusal and end the loop with the remainder `queued`. OUT: restarting inside an item; re-dispatching finished items; any change to `resume`'s semantics; detecting the change (Order 02); recording lint findings (Order 04); the full scripted-host end-to-end run (Order 05, `hohlc6`, which asserts the restart through the real driver on both hosts).
 
 ## Goal
 

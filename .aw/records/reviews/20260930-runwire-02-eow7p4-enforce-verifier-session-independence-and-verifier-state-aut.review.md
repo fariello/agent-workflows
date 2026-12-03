@@ -1,10 +1,9 @@
+---
+subject: eow7p4
+subject_type: ipd
+---
+<!-- aw-managed: review metadata lives in .aw/records/meta/eow7p4.jsonl; use aw show eow7p4; agents read .aw/AGENT_QUICKSTART.md -->
 # Review: Enforce verifier session independence and verifier state authority through verify_roles at the one shared verify site
-
-- Subject-Id: eow7p4
-- Subject-Type: ipd
-- Reviewed-At: 2026-10-07
-- Reviewer: opencode uri/its_direct/pt3-claude-opus-5.5-1m-us
-- Verdict: APPROVE WITH REVISIONS APPLIED
 
 ## Round 1
 

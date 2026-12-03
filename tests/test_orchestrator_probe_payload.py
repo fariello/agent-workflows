@@ -29,14 +29,12 @@ KEY_HEADINGS = {
 
 
 def _append_workflow_history(text: str) -> str:
-    return meta.render_legacy_text(
-        text,
-        [{"op": "note", "message": "appended history line"}],
-        record_type="ipd",
-        render=meta.LegacyRender(
-            tag="note", day="2026-09-28", actor_label="test", history=True
-        ),
-    )
+    entry = "- 2026-09-28 note (test): appended history line"
+    m = re.search(r"(?m)^## Workflow history\s*$", text)
+    if m:
+        insert_at = m.end()
+        return text[:insert_at] + "\n" + entry + text[insert_at:]
+    return text.rstrip("\n") + "\n\n## Workflow history\n\n" + entry + "\n"
 
 
 SYNTHETIC_ORCHESTRATOR = str(
@@ -130,14 +128,21 @@ SYNTHETIC_ORCHESTRATOR_RESIDUAL_GAP = str(
 
 
 def _get_corpus_orchestrators() -> list[tuple[str, str]]:
-    """Return (filename, text) for every - Kind: orchestrator plan under .aw/records/plans/."""
-    plans_dir = REPO_ROOT / ".aw" / "records" / "plans"
+    """Return (filename, text) for every orchestrator plan under .aw/records/plans/ via artifact_meta."""
+    from pathlib import Path
+
+    ctx = meta.legacy_context(REPO_ROOT)
+    records_root = Path(ctx.logical_roots["records"])
+    with meta.ephemeral_if_uninitialized():
+        res = meta.query(type="ipd", project_context=ctx, include_fields=True)
     orchs: list[tuple[str, str]] = []
-    for p in sorted(plans_dir.rglob("*.md")):
-        text = p.read_text(encoding="utf-8")
-        m = re.search(r"(?m)^-\s+Kind:\s*(.+)$", text)
-        if m and m.group(1).strip() == "orchestrator":
-            orchs.append((p.name, text))
+    for st in sorted(res.rows, key=lambda r: r.path or ""):
+        role = str((st.fields or {}).get("plan_role") or "").strip().lower()
+        if role != "orchestrator" or not st.path:
+            continue
+        p = meta.source_path(st.path, records_root, REPO_ROOT)
+        if p.is_file():
+            orchs.append((p.name, p.read_text(encoding="utf-8")))
     return orchs
 
 

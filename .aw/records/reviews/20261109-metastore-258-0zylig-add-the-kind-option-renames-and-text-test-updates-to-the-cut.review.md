@@ -1,10 +1,9 @@
+---
+subject: 0zylig
+subject_type: ipd
+---
+<!-- aw-managed: review metadata lives in .aw/records/meta/0zylig.jsonl; use aw show 0zylig; agents read .aw/AGENT_QUICKSTART.md -->
 # Review findings: plan 0zylig
-
-- Subject-Id: 0zylig
-- Subject-Type: ipd
-- Reviewed-At: 2026-11-14
-- Reviewer: antigravity/gemini-3.8-flash
-- Verdict: APPROVE WITH REVISIONS APPLIED
 
 ## Round 1
 

@@ -1,18 +1,15 @@
-- Id: m1wdj8
-- Status: open
-- Blocks-Release: next
-- Set: compplace
-- Priority: medium
-- Work-Kind: bug
-- Summary: Companion preset leaves config_project untracked in the target and the companion directory is not a git repository, contrary to the companion-tracked placement contract
+---
+id: m1wdj8
+status: open
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/m1wdj8.jsonl; use `aw show m1wdj8`; agents read .aw/AGENT_QUICKSTART.md -->
+## Summary
 
-## Workflow history
-- 2026-11-09 note (aw backlog): proofread per the technical writing standard (spec ecmw83 R-08); meaning unchanged
-- 2026-11-02 created (aw backlog): Companion preset leaves config_project untracked in the target and the companion directory is not a git repository, contrary to the companion-tracked placement contract
+Companion preset leaves config_project untracked in the target and the companion directory is not a git repository, contrary to the companion-tracked placement contract
 
 ## Problem
 
-The `public-target-private-companion` preset declares `config_project`, `state_durable` and `records` as `companion-tracked` (`project_schema.py` `PRESET_PLACEMENTS`), which the layout spec `20260810-1447-01` defines as "under `<companion>/.aw/` and intentionally tracked by the companion Git repository" (its placement list, line 94). The observed behavior does not match.
+The `public-target-private-companion` preset declares `config_project`, `state_durable` and `records` as `companion-tracked` (`project_schema.py` `PRESET_PLACEMENTS`), which the layout spec `20260810-hc47zz-01` defines as "under `<companion>/.aw/` and intentionally tracked by the companion Git repository" (its placement list, line 94). The observed behavior does not match.
 
 Probe, 2026-11-01, scratch directory with an isolated `AW_HOME`: `git init` a target, then `aw install --preset public-target-private-companion --yes --no-interactive` (exit 0). Observed:
 

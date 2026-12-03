@@ -1,34 +1,17 @@
+---
+id: e5jijr
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/e5jijr.jsonl; use `aw show e5jijr`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Carry the uncited trim-audit carrier-needed outcomes to resolution
 
-- Date: 2026-10-16
-- Kind: orchestrator
-- Concern: Backlog `9qvfie` is the rollup carrier for 770 carrier-needed outcomes of the uncited trim-deleted test audit (findings `hpjj44`, Set `uncitedaudit`): 1 `unprovable` property (`PROP-02`), 764 `triaged-not-mutated` items (747 production keys and 17 `pass-shared` test files), 1 `replay-env-limited` file and 4 `recreated` files with missing test names. None of them has a guard verdict yet: the keys were never probed because the earlier budget went to two full-selection survivor runs (`hpjj44` `## Mutation totals`), and two of the outcomes turn out to be fixable directly (the `PROP-02` module and the env-limited module both pass at HEAD with at most a one-line fixture fix and superseded-contract assertions in three tests). This Set restores what can be restored, measures and probes the rest at one HEAD, and files every remaining gap.
-- Scope: Orchestration only: sequence the six children below and confirm each reaches `executed`. No code, test or record of its own.
-- Scope-Paths: .aw/records/plans/pending/20261016-trimcarry-00-e5jijr-carry-the-uncited-trim-audit-carrier-needed-outcomes-to-reso.ipd.md
-- Item-Dependencies: none
-- Status: executed
-- Readiness: go-pending-approval
-- Coverage: pass
-- Coverage-Fingerprint: 9206f2fa887b74a99c4bcaf92fbba2ab7a16618802ba0abad3dca9d274170826
-- Coverage-Checked: 2026-10-16 by uri/its_direct/pt3-claude-opus-5.5-1m-us
-- Work-Kind: chore
-- Priority: low
-- From-Backlog: 9qvfie
-- Set: trimcarry
-- Order: 0
-- Highest E allocated: 06
-- Author: opencode
-- Id: e5jijr
+## Concern
 
-## Workflow history
-- 2026-10-17 executed (aw agy run model=Gemini-3.8-Flash-High): RETIRED as the orchestrator rollup step of a runner Set completion, not executed by an agent: every child of Set trimcarry reached executed, so the runner (run run-20261016T221501Z-3469718) retired this Order-0 plan as bookkeeping. Its own E-*/V-* items were NOT performed; the runner superseded them by enforcing the ordering, the isolation and the per-child merge gate. Justifying children: 24h56i, x9z0ve, 8dyt88, we3kkb, rf1xxr, z2xs98.
-- 2026-10-16 approved (aw set): status set to approved
-- 2026-10-16 reviewed (aw set): /plan-review (opencode/its_direct/pt3-claude-opus-5.5-1m-us): APPROVE WITH REVISIONS APPLIED; PR-001, PR-002
+Backlog `9qvfie` is the rollup carrier for 770 carrier-needed outcomes of the uncited trim-deleted test audit (findings `hpjj44`, Set `uncitedaudit`): 1 `unprovable` property (`PROP-02`), 764 `triaged-not-mutated` items (747 production keys and 17 `pass-shared` test files), 1 `replay-env-limited` file and 4 `recreated` files with missing test names. None of them has a guard verdict yet: the keys were never probed because the earlier budget went to two full-selection survivor runs (`hpjj44` `## Mutation totals`), and two of the outcomes turn out to be fixable directly (the `PROP-02` module and the env-limited module both pass at HEAD with at most a one-line fixture fix and superseded-contract assertions in three tests). This Set restores what can be restored, measures and probes the rest at one HEAD, and files every remaining gap.
 
-- 2026-10-16 coverage pass (aw oc run): fingerprint 9206f2fa887b, model uri/its_direct/pt3-claude-opus-5.5-1m-us
-- 2026-10-16 coverage pass (aw oc run): fingerprint 8065c13063c0, model uri/its_direct/pt3-claude-opus-5.5-1m-us
-- 2026-10-16 draft (opencode): created.
-- 2026-10-16 to-review (opencode): authored review-ready orchestrator graduating backlog 9qvfie.
+## Scope
+
+Orchestration only: sequence the six children below and confirm each reaches `executed`. No code, test or record of its own.
 
 ## Goal
 

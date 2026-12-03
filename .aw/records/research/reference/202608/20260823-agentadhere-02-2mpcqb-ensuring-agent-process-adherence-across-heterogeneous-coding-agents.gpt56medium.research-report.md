@@ -1,22 +1,17 @@
 ---
 id: 2mpcqb
-created: 20260823
-set: agentadhere
-order: 02
-topic: [agent-adherence, enforcement, hooks, ci, lifecycle]
-model: gpt56medium
-kind: research-report
 status: reference
-outcome: adopted
-summary: Why soft prose fails; defense-in-depth for heterogeneous coding agents (ChatGPT 5.6 Sol Medium)
-consumed-by: [79li67]
 ---
-
+<!-- aw-managed: metadata lives in .aw/records/meta/2mpcqb.jsonl; use `aw show 2mpcqb`; agents read .aw/AGENT_QUICKSTART.md -->
 # Reliable Process Adherence for Heterogeneous Coding Agents
 
 **Research report for the maintainers of `agent-workflows`**
 **Research current through:** 2026-08-23
 **Scope:** Claude Code, OpenAI Codex, OpenCode, Gemini CLI, Google Antigravity, Cursor, Kiro, Git, and host-independent repository controls
+
+## Summary
+
+Why soft prose fails; defense-in-depth for heterogeneous coding agents (ChatGPT 5.6 Sol Medium)
 
 ## 1. Executive summary
 

@@ -1,29 +1,17 @@
+---
+id: p1kbhl
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/p1kbhl.jsonl; use `aw show p1kbhl`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Retarget the two stale severity-tier citations left pointing at cli-output-contract Section 3.1 after u28vqb renumbered it to 3.2
 
-- Date: 2026-10-11
-- Kind: child
-- Concern: backlog `2cqs11` warned that approved plan `u28vqb` would collide with the existing `docs/cli-output-contract.md` `### 3.1 Severity Tier Contract and Gate Semantics`, either by duplicating the heading or by renumbering a cross-referenced section. `u28vqb` has since EXECUTED (commit `e0b8d9bb8`) and took the renumber option: the run-execution vocabulary is now `### 3.1 Run-Execution Exit Vocabulary` and the severity section is now `### 3.2 Severity Tier Contract and Gate Semantics`. The heading collision is therefore resolved, and the only measured residue is two code comments in `agent_workflows/check_engine.py` that still cite "Section 3.1" for severity-tier content that now lives in Section 3.2.
-- Scope: IN: (1) retarget the two `check_engine.py` comments (the `check.plan-date-filename` rationale beginning "WHY `info` AND NOT `warning`" and the `check.ipd-carrier-ungated` rationale quoting "to author a rule that reports diagnostics without ever failing any gate or check") from Section 3.1 to Section 3.2 of `docs/cli-output-contract.md`, citing the section by its title as well as its number so the next renumber is detectable; (2) re-measure the whole tree at execution time for any other live reference to the severity contract by the old number, and retarget any found the same way (an edit outside Scope-Paths is made and then justified at finalize with `--scope-reason`, not a reason to stop). OUT: any change to `docs/cli-output-contract.md` headings or prose (already correct at HEAD); any edit to executed plan `u28vqb` (an executed record is never rewritten; F-04 here records its stale F-01 framing instead); any rule behavior or severity change.
-- Scope-Paths: agent_workflows/check_engine.py
-- Item-Dependencies: none
-- Status: executed
-- Readiness: go-pending-approval
-- Work-Kind: chore
-- Priority: medium
-- From-Backlog: 2cqs11
-- Set: runexitvocab
-- Order: 2
-- Highest E allocated: 03
-- Author: OpenCode Claude Opus
-- Id: p1kbhl
+## Concern
 
-## Workflow history
-- 2026-10-13 executed (aw agy run model=Gemini-3.8-Flash-High): aw agy run self-finalize: p1kbhl verified (set runexitvocab, attempt 2).
-- 2026-10-12 approved (aw set): status set to approved
-- 2026-10-12 reviewed (aw set): /plan-review (opencode/its_direct/pt3-claude-opus-5.5-1m-us): APPROVE WITH REVISIONS APPLIED; PR-001, PR-002, PR-003, PR-004, PR-005
+backlog `2cqs11` warned that approved plan `u28vqb` would collide with the existing `docs/cli-output-contract.md` `### 3.1 Severity Tier Contract and Gate Semantics`, either by duplicating the heading or by renumbering a cross-referenced section. `u28vqb` has since EXECUTED (commit `e0b8d9bb8`) and took the renumber option: the run-execution vocabulary is now `### 3.1 Run-Execution Exit Vocabulary` and the severity section is now `### 3.2 Severity Tier Contract and Gate Semantics`. The heading collision is therefore resolved, and the only measured residue is two code comments in `agent_workflows/check_engine.py` that still cite "Section 3.1" for severity-tier content that now lives in Section 3.2.
 
-- 2026-10-12 draft (OpenCode Claude Opus): created.
-- 2026-10-12 to-review (OpenCode Claude Opus): authored from backlog 2cqs11 after re-measuring HEAD; collision already resolved by u28vqb's execution, residue is two stale code-comment citations.
+## Scope
+
+IN: (1) retarget the two `check_engine.py` comments (the `check.plan-date-filename` rationale beginning "WHY `info` AND NOT `warning`" and the `check.ipd-carrier-ungated` rationale quoting "to author a rule that reports diagnostics without ever failing any gate or check") from Section 3.1 to Section 3.2 of `docs/cli-output-contract.md`, citing the section by its title as well as its number so the next renumber is detectable; (2) re-measure the whole tree at execution time for any other live reference to the severity contract by the old number, and retarget any found the same way (an edit outside Scope-Paths is made and then justified at finalize with `--scope-reason`, not a reason to stop). OUT: any change to `docs/cli-output-contract.md` headings or prose (already correct at HEAD); any edit to executed plan `u28vqb` (an executed record is never rewritten; F-04 here records its stale F-01 framing instead); any rule behavior or severity change.
 
 ## Goal
 

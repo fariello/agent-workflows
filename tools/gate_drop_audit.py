@@ -104,6 +104,59 @@ def extract_close_info(text: str) -> Tuple[Optional[str], Optional[str], Optiona
     return (None, None, None)
 
 
+def extract_close_info_from_events(
+    events: List[Dict[str, Any]],
+) -> Tuple[Optional[str], Optional[str], Optional[str]]:
+    """Extract (close_date, close_actor, close_message) from schema-2 metadata log events.
+
+    Recognizes:
+      - structured `transition` events with `to == "done"`, and
+      - `note` / legacy history events whose line matches `done (...)` or `set (aw backlog)`.
+
+    Excludes `create` and `graduated` events (creating or graduating is not closing).
+    Returns (None, None, None) if no datable close event is found.
+    """
+    candidates: List[Tuple[str, int, int, Optional[str], Optional[str]]] = []
+    for idx, ev in enumerate(events):
+        op = str(ev.get("op") or "").strip()
+        if op == "transition":
+            if str(ev.get("to") or "").strip() != "done":
+                continue
+            day = str(ev.get("observed_day") or "").strip()
+            if not re.fullmatch(r"\d{4}-\d{2}-\d{2}", day):
+                raw_at = str(ev.get("at") or "").strip()[:10]
+                day = raw_at if re.fullmatch(r"\d{4}-\d{2}-\d{2}", raw_at) else ""
+            if not day:
+                continue
+            actor = str(ev.get("actor") or "").strip() or None
+            msg = str(ev.get("message") or "").strip()
+            candidates.append((day, 1, idx, actor, msg))
+            continue
+
+        raw_line = ev.get("line")
+        if raw_line is None and op == "note":
+            raw_line = ev.get("message")
+        if not isinstance(raw_line, str) or not raw_line.strip():
+            continue
+        norm = raw_line.strip()
+        if not norm.startswith("- "):
+            norm = f"- {norm}"
+        m = _HIST_RECORD_RE.match(norm)
+        if not m:
+            continue
+        date_str = m.group("date")
+        label = m.group("label")
+        actor = m.group("actor")
+        msg = m.group("msg").strip()
+        if label == "done" or (label == "set" and actor == "aw backlog"):
+            candidates.append((date_str, 0, -idx, actor, msg))
+
+    if not candidates:
+        return (None, None, None)
+    best = max(candidates, key=lambda c: (c[0], c[1], c[2]))
+    return (best[0], best[3], best[4])
+
+
 def classify_reason(
     repo_root: Path,
     item_id6: Optional[str],
@@ -141,79 +194,112 @@ def census(repo_root: Path, *, naive: bool = False) -> Dict[str, Any]:
     """
     repo_root = Path(repo_root).resolve()
 
-    # 1. Iterate candidates: must be under done/ directory AND have - Status: done metadata
-    candidates: List[Tuple[Path, str]] = []
-    for item_path in backlog._iter_items(repo_root):
-        if "done" not in item_path.parts:
-            continue
-        try:
-            item_text = item_path.read_text(encoding="utf-8")
-        except OSError:
-            continue
-        if artifact_meta.read_text(item_text, record_type="backlog").status != "done":
-            continue
-        if not check_engine._read_blocks_release(item_text):
-            continue
-        candidates.append((item_path, item_text))
+    with artifact_meta.scan_once(), artifact_meta.force_in_memory_cache():
+        ctx = check_engine._meta_context_for_repo(repo_root)
 
-    # 2. Build carrier index once (unless naive mode requested)
-    carrier_idx: Optional[Dict[str, List[Tuple[Path, Optional[str]]]]] = None
-    if not naive:
-        carrier_idx = check_engine._from_backlog_carrier_index(repo_root)
-
-    # 3. Evaluate each candidate using evaluate_blocking_close as single authority
-    findings: List[Dict[str, Any]] = []
-    release_cache: Dict[str, Optional[Path]] = {}
-
-    for item_path, item_text in candidates:
-        verdict = check_engine.evaluate_blocking_close(
-            repo_root,
-            item_path,
-            "done",
-            item_text=item_text,
-            carrier_index=carrier_idx,
-        )
-        if not verdict.legitimate and verdict.severity == "error":
-            item_id6 = check_engine._read_item_id(item_text)
-            gate = check_engine._read_blocks_release(item_text) or ""
-            reason_class = classify_reason(
-                repo_root, item_id6, gate, carrier_idx, release_cache
+        # 1. Iterate candidates: must be under done/ directory AND have status == done and a release gate
+        candidates: List[Tuple[Path, Any]] = []
+        for item_path in backlog._iter_items(repo_root):
+            if "done" not in item_path.parts:
+                continue
+            st = check_engine._meta_state_for_path(
+                repo_root, item_path, meta_type="backlog"
             )
-            close_date, close_actor, close_msg = extract_close_info(item_text)
+            if st is None:
+                try:
+                    item_text = item_path.read_text(encoding="utf-8")
+                except OSError:
+                    continue
+                st = artifact_meta.read_text(item_text, record_type="backlog")
+            if st.status != "done":
+                continue
+            if not check_engine._meta_single_token(
+                (st.fields or {}).get("blocks_release")
+            ):
+                continue
+            candidates.append((item_path, st))
 
-            if close_date is None:
-                partition = "undated"
-            elif close_date < PREDICATE_SHIP_DATE:
-                partition = "pre-predicate"
-            else:
-                partition = "post-predicate"
+        # 2. Build carrier index once (unless naive mode requested)
+        carrier_idx: Optional[Dict[str, List[Tuple[Path, Optional[str]]]]] = None
+        if not naive:
+            carrier_idx = check_engine._from_backlog_carrier_index(repo_root)
 
-            work_kind = (
-                artifact_meta.read_text(item_text, record_type="backlog").fields.get(
-                    "work_kind"
+        # 3. Evaluate each candidate using evaluate_blocking_close as single authority
+        findings: List[Dict[str, Any]] = []
+        release_cache: Dict[str, Optional[Path]] = {}
+
+        for item_path, st in candidates:
+            verdict = check_engine.evaluate_blocking_close(
+                repo_root,
+                item_path,
+                "done",
+                item_state=st,
+                carrier_index=carrier_idx,
+            )
+            if not verdict.legitimate and verdict.severity == "error":
+                item_id6 = check_engine._meta_declared_id6(st)
+                gate = (
+                    check_engine._meta_single_token(
+                        (st.fields or {}).get("blocks_release")
+                    )
+                    or ""
                 )
-                or "unknown"
-            )
+                reason_class = classify_reason(
+                    repo_root, item_id6, gate, carrier_idx, release_cache
+                )
+                close_date: Optional[str] = None
+                close_actor: Optional[str] = None
+                close_msg: Optional[str] = None
+                if item_id6:
+                    try:
+                        events = artifact_meta.history(item_id6, project_context=ctx)
+                    except Exception:
+                        events = []
+                    close_date, close_actor, close_msg = extract_close_info_from_events(
+                        events
+                    )
+                if close_date is None:
+                    try:
+                        item_text = item_path.read_text(encoding="utf-8")
+                    except OSError:
+                        item_text = ""
+                    if item_text:
+                        close_date, close_actor, close_msg = extract_close_info(
+                            item_text
+                        )
 
-            try:
-                rel_filename = str(item_path.relative_to(repo_root)).replace("\\", "/")
-            except ValueError:
-                rel_filename = str(item_path).replace("\\", "/")
+                if close_date is None:
+                    partition = "undated"
+                elif close_date < PREDICATE_SHIP_DATE:
+                    partition = "pre-predicate"
+                else:
+                    partition = "post-predicate"
 
-            findings.append(
-                {
-                    "id6": item_id6 or "",
-                    "filename": rel_filename,
-                    "work_kind": work_kind,
-                    "gate": gate,
-                    "reason": verdict.reason,
-                    "reason_class": reason_class,
-                    "close_date": close_date,
-                    "close_actor": close_actor,
-                    "close_message": close_msg,
-                    "partition": partition,
-                }
-            )
+                work_kind = (
+                    str((st.fields or {}).get("work_kind") or "").strip() or "unknown"
+                )
+
+                try:
+                    rel_filename = str(item_path.relative_to(repo_root)).replace(
+                        "\\", "/"
+                    )
+                except ValueError:
+                    rel_filename = str(item_path).replace("\\", "/")
+
+                findings.append(
+                    {
+                        "id6": item_id6 or "",
+                        "filename": rel_filename,
+                        "work_kind": work_kind,
+                        "gate": gate,
+                        "reason": verdict.reason,
+                        "reason_class": reason_class,
+                        "close_date": close_date,
+                        "close_actor": close_actor,
+                        "close_message": close_msg,
+                        "partition": partition,
+                    }
+                )
 
     # Deterministic sort: by id6
     findings.sort(key=lambda r: r["id6"])

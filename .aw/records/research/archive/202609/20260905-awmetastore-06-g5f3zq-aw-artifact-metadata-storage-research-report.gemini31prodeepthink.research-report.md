@@ -1,17 +1,8 @@
 ---
 id: g5f3zq
-created: 20260905
-set: awmetastore
-order: 06
-topic: [artifact-storage, token-cost, history, schema]
-model: gemini31prodeepthink
-kind: research-report
 status: archive
-outcome: rejected
-summary: Gemini 3.1 Pro Deep Think: fifth answer to prompt 27rjro, excluded from reconciliation 6mye7n by maintainer instruction because network restrictions prevented repo access (reasoned from prompt prose alone); adopted 2026-09-20 for provenance only
-consumed-by: []
 ---
-
+<!-- aw-managed: metadata lives in .aw/records/meta/g5f3zq.jsonl; use `aw show g5f3zq`; agents read .aw/AGENT_QUICKSTART.md -->
 <!-- PROVENANCE AND STANDING, added on adoption 2026-09-20.
      This is the FIFTH answer to research prompt `27rjro` and it is NOT part of the consolidated
      finding. Reconciliation `6mye7n` states that it was produced and DELIBERATELY EXCLUDED on the
@@ -37,6 +28,10 @@ consumed-by: []
 > **Author's Note on Codebase Access:** Due to execution environment network restrictions, I was unable to dynamically clone and verify against the live repository. My analysis and recommendations rely strictly on the extensive architectural constraints, file metrics, module names, and structural behaviors detailed in your prompt.
 
 ---
+
+## Summary
+
+Gemini 3.1 Pro Deep Think: fifth answer to prompt 27rjro, excluded from reconciliation 6mye7n by maintainer instruction because network restrictions prevented repo access (reasoned from prompt prose alone); adopted 2026-09-20 for provenance only
 
 ## 1. Recommendation
 

@@ -1,10 +1,9 @@
+---
+subject: jf3j4q
+subject_type: ipd
+---
+<!-- aw-managed: review metadata lives in .aw/records/meta/jf3j4q.jsonl; use aw show jf3j4q; agents read .aw/AGENT_QUICKSTART.md -->
 # Review: Correct the three shipped HANDOFF prose sites to state the ALL-carrier rule
-
-- Subject-Id: jf3j4q
-- Subject-Type: ipd
-- Reviewed-At: 2026-10-02
-- Reviewer: opencode its_direct/pt3-claude-opus-5.5-1m-us
-- Verdict: APPROVE WITH REVISIONS APPLIED
 
 ## Round 1
 

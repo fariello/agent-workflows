@@ -1,10 +1,9 @@
+---
+subject: baxbdh
+subject_type: ipd
+---
+<!-- aw-managed: review metadata lives in .aw/records/meta/baxbdh.jsonl; use aw show baxbdh; agents read .aw/AGENT_QUICKSTART.md -->
 # Review findings: plan baxbdh
-
-- Subject-Id: baxbdh
-- Subject-Type: ipd
-- Reviewed-At: 2026-09-26
-- Reviewer: opencode/its_direct/pt3-claude-opus-5-1m-us
-- Verdict: APPROVE WITH REVISIONS APPLIED
 
 ## Round 1
 

@@ -1,31 +1,17 @@
+---
+id: lqzoi9
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/lqzoi9.jsonl; use `aw show lqzoi9`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Pin the cleared-no-go verdict shape in the default suite and retire its dead predicate
 
-- Date: 2026-09-28
-- Kind: child
-- Concern: Backlog `a3ugp1` reports the approval gate refusing three `reaskscore` plans on a stale negative verdict. The SYMPTOM no longer reproduces at HEAD `020c90f2`, but the repair left three live defects that let the SAME class return unnoticed. (1) `plan_readiness.negative_readiness_asserted`, the predicate written to separate an ASSERTED negative readiness from one a record reports CLEARED, has ZERO callers and ZERO tests: `verdictread` `xpta5g` E-04 deliberately removed its only call from `newest_verdict` and kept the function, so the repository's one encoding of the cleared-versus-asserted distinction is now unreachable dead code that nothing would notice breaking. (2) The a3ugp1 `/askme` shape is not pinned by any test: it passes only INCIDENTALLY, because `is_review_history_entry` now returns False for a `/askme`-led record, so a future widening of the review-record rule silently restores the refusal. (3) The regression pin that the module's own incident comment names as the guard, `tests/test_review_record_classifier.py::TestLivePendingCorpus::test_no_pending_plan_has_verdict_class_refusal`, reads `.aw/records/plans/pending/` and is UNMARKED, so it runs in every lane. It is exactly the live-corpus shape `pyproject.toml`'s `livecorpus` marker was created to deselect, citing THIS incident by name and cost, and the three plans it was written to protect have since moved to `executed/` so it no longer covers them at all.
-- Scope: Give the cleared-versus-asserted distinction a real, data-driven test surface and a caller-or-removal decision; pin the a3ugp1 `/askme` record shape by behavior rather than by luck; and mark the live-corpus test `livecorpus` so it stops being the lane-wide integration hazard its own marker definition documents. Change NO classification behavior: every polarity this repository currently computes for every artifact must be byte-identical after this plan.
-- Scope-Paths: agent_workflows/plan_readiness.py, tests/test_review_record_classifier.py
-- Item-Dependencies: none
-- Status: executed
-- Readiness: go-pending-approval
-- Work-Kind: bug
-- Priority: high
-- From-Backlog: a3ugp1
-- Blocks-Release: next
-- Set: a3ugp1
-- Order: 1
-- Highest E allocated: 04
-- Author: opencode
-- Id: lqzoi9
+## Concern
 
-## Workflow history
-- 2026-09-28 executed (aw agy run model=Gemini-3.8-Flash-High): aw agy run self-finalize: lqzoi9 verified (set a3ugp1, attempt 1).
-- 2026-09-28 approved (aw set): status set to approved
-- 2026-09-28 reviewed (aw set): plan-review (opencode model=its_direct/pt3-claude-opus-5-1m-us): APPROVE WITH REVISIONS APPLIED; PR-701 (BLOCKER), PR-702, PR-703 all FIXED
-- 2026-09-28 /plan-review (opencode model=its_direct/pt3-claude-opus-5-1m-us): APPROVE WITH REVISIONS APPLIED; PR-701, PR-702, PR-703. Reviewed at HEAD `b4a7de46` in a lane worktree; `aw ipd lint` conformed at `--phase author` before revision and at `--phase review-finalize` after, `evaluate_durable_carrier` returns ZERO drifts, and the 3 repository `aw check` errors are all other agents' artifacts (two pending plans, one `system-layout-missing`), none naming this plan. THIRTEEN OF THE FOURTEEN AUTHORED FINDINGS REPRODUCED: the deleted `tests/test_plan_readiness.py` and its named class absent tree-wide (F-01), zero verdict-class refusals on all three named plans (F-02), `negative_readiness_asserted` with exactly two source hits and ZERO test hits (F-03/F-04), the six incident shapes all correct (F-05), both `/askme` variants classified False and True respectively (F-06), no marker and 5 collected in the classifier file against `test_ipd_lint.py`'s method-level precedent (F-07), the bare suite `2935 passed, 2 skipped` with the 201-deselected notice (F-08/F-11), zero `reaskscore` plans in `pending/` and six in `executed/` (F-09), the module comment naming the test verbatim (F-10), and `xpta5g`'s "Keep `negative_readiness_asserted` itself" plus its scope fence quoted verbatim (F-03/F-13). THE PLAN'S CENTRAL DIAGNOSIS IS RIGHT and its OQ-01 reasoning - that the item's subject is live even though its reproduction is not - is sound and well evidenced.
-  PR-701 (BLOCKER) MADE THE PLAN UNEXECUTABLE AS WRITTEN. E-03 required pinning the incident comment's claim that a record clearing one no-go and then asserting a new one "is still refused". MEASURED: it returns **False**, in four separate phrasings. The cause is structural - the predicate ends `return not _CLEARED_NEGATIVE_READINESS_RE.search(message)`, so the first clearing clause anywhere excuses the whole message; the `[^.]{0,80}` bound constrains each MATCH to one sentence, not the predicate. So E-03 as authored would have failed at HEAD, and V-03's mutation (drop `[^.]`) could not have revealed it either, since that row is False before and after. New F-14 records the measurement, the working discriminator (`we cleared OQ-01. readiness no-go` -> True, flipping to False when the bound is widened to `[\s\S]{0,400}?` while both controls stay True), and the corrected instruction: pin the limit truthfully, pin the adjacency row as the real guard, correct the false sentence in E-04, and do NOT change the regex. PR-702 (LOW): F-02 claimed `neutral` for all three plans; `svacmz` is `positive`, which strengthens rather than weakens the finding - new F-15 records it so a re-measuring executor does not read a mismatch as a regression. PR-703 (MEDIUM): the gate lacked a declared scope fence with its two load-bearing negative constraints, conditional finalize ownership, and any statement of the pin-a-false-claim failure mode; all three added.
-- 2026-09-28 draft (opencode): created.
-- 2026-09-28 to-review (opencode): authored from backlog item `a3ugp1`. Every measurement in Findings re-taken at HEAD `020c90f2` rather than carried from the item, because the item's headline symptom NO LONGER REPRODUCES: the test it names (`tests/test_plan_readiness.py::ApprovalGateRealCorpusTests::test_no_pending_plan_is_refused_on_a_verdict_today`) was deleted in `19313eed`, and the three plans it names are now under `executed/`. OQ-01 records why the item is nonetheless a real live bug rather than one to close as fixed, and what it actually is. Inherits `Blocks-Release: next`.
+Backlog `a3ugp1` reports the approval gate refusing three `reaskscore` plans on a stale negative verdict. The SYMPTOM no longer reproduces at HEAD `020c90f2`, but the repair left three live defects that let the SAME class return unnoticed. (1) `plan_readiness.negative_readiness_asserted`, the predicate written to separate an ASSERTED negative readiness from one a record reports CLEARED, has ZERO callers and ZERO tests: `verdictread` `xpta5g` E-04 deliberately removed its only call from `newest_verdict` and kept the function, so the repository's one encoding of the cleared-versus-asserted distinction is now unreachable dead code that nothing would notice breaking. (2) The a3ugp1 `/askme` shape is not pinned by any test: it passes only INCIDENTALLY, because `is_review_history_entry` now returns False for a `/askme`-led record, so a future widening of the review-record rule silently restores the refusal. (3) The regression pin that the module's own incident comment names as the guard, `tests/test_review_record_classifier.py::TestLivePendingCorpus::test_no_pending_plan_has_verdict_class_refusal`, reads `.aw/records/plans/pending/` and is UNMARKED, so it runs in every lane. It is exactly the live-corpus shape `pyproject.toml`'s `livecorpus` marker was created to deselect, citing THIS incident by name and cost, and the three plans it was written to protect have since moved to `executed/` so it no longer covers them at all.
+
+## Scope
+
+Give the cleared-versus-asserted distinction a real, data-driven test surface and a caller-or-removal decision; pin the a3ugp1 `/askme` record shape by behavior rather than by luck; and mark the live-corpus test `livecorpus` so it stops being the lane-wide integration hazard its own marker definition documents. Change NO classification behavior: every polarity this repository currently computes for every artifact must be byte-identical after this plan.
 
 ## Goal
 

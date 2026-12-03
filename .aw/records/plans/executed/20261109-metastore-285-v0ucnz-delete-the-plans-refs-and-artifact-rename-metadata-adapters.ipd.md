@@ -1,32 +1,19 @@
+---
+id: v0ucnz
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/v0ucnz.jsonl; use `aw show v0ucnz`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Delete the plans_refs and artifact_rename metadata adapters
-
-- Date: 2026-11-09
-- Kind: child
-- Concern: Spec `4sd62s` C5 allows exactly one metadata writer (`artifact_meta`), and `xexn45` F-08 kept four thin adapters between a caller and `artifact_meta`. Part 6 of the round-3 split of `k6jd6l` (Order 43, research `nj8zdp` guidance): this part deletes the two rename adapters, `plans_refs._set_metadata` (caller `plans_refs.apply_renames`) and `artifact_rename._update_frontmatter_metadata` (caller `artifact_rename.run_rename_generic`), plus `artifact_rename._update_or_inject_set_metadata` if Order 280's F-24 shows it is also an adapter. Measured at `f83159217`: `plans_refs` 2 references, `artifact_rename` 5, `tests/test_plans_order_grammar.py` 6, `tests/test_spec_id6_filenames.py` 1.
-- Scope: The `plans_refs` and `artifact_rename` half of `k6jd6l` E-09 and its two test modules. EXCLUDES the `prompts` and `runner_shared` adapters (Order 286) and the module-level `^-` regex literals of these two modules, which Orders 244 (`tbvx4r`) and 245 (`qttoyc`) delete after `k6jd6l` (do NOT delete `plans_refs._SET_LINE_RE`, `_ORDER_LINE_RE`, `artifact_rename._SET_LINE_RE`, `_ORDER_LINE_RE`, `_ID_LINE_RE`, `_STATUS_LINE_RE` or `_DATE_LINE_RE` here, even if they lose a use).
-- Scope-Paths: agent_workflows/plans_refs.py, agent_workflows/artifact_rename.py, tests/test_plans_order_grammar.py, tests/test_spec_id6_filenames.py, .aw/records/plans/pending/20261109-metastore-285-v0ucnz-delete-the-plans-refs-and-artifact-rename-metadata-adapters.ipd.md
-- Item-Dependencies: executed:1ajqaa, executed:59aiyh, executed:dcerjg, executed:ffceq0, executed:g5hpbb, executed:t4gl15, executed:zs7a45
-- Status: executed
-- Readiness: go-pending-approval
-- Review-Depth: standard
-- From-Spec: 4sd62s
-- Work-Kind: feature
-- Priority: high
-- Blocks-Release: next
-- Set: metastore
-- Order: 285
-- Highest E allocated: 04
-- Author: opencode its_direct/pt3-claude-opus-5.5-1m-us
-- Id: v0ucnz
 
 > Write and proofread this plan per the technical writing standard, `.aw/system/workflows/technical-writing/technical-writing.md` (`.agents/workflows/technical-writing/technical-writing.md` in a legacy-layout install), including requirement 12 (diagrams).
 
-## Workflow history
-- 2026-11-24 executed (aw oc run model=uri/its_direct/pt3-claude-opus-5.5-1m-us variant=high profile=opus): aw oc run self-finalize: v0ucnz verified (set metastore, attempt 1).
-- 2026-11-16 approved (aw set): status set to approved
+## Concern
 
-- 2026-11-14 reviewed (antigravity/gemini-3.8-flash): plan-review verified E/V bijection, Scope-Paths, deletion targets, execution gate, and state directory initialization; findings PR-001..PR-005 fixed; marked reviewed and go-pending-approval.
-- 2026-11-09 to-review (opencode its_direct/pt3-claude-opus-5.5-1m-us): split from k6jd6l (round 3, research nj8zdp guidance).
+Spec `4sd62s` C5 allows exactly one metadata writer (`artifact_meta`), and `xexn45` F-08 kept four thin adapters between a caller and `artifact_meta`. Part 6 of the round-3 split of `k6jd6l` (Order 43, research `nj8zdp` guidance): this part deletes the two rename adapters, `plans_refs._set_metadata` (caller `plans_refs.apply_renames`) and `artifact_rename._update_frontmatter_metadata` (caller `artifact_rename.run_rename_generic`), plus `artifact_rename._update_or_inject_set_metadata` if Order 280's F-24 shows it is also an adapter. Measured at `f83159217`: `plans_refs` 2 references, `artifact_rename` 5, `tests/test_plans_order_grammar.py` 6, `tests/test_spec_id6_filenames.py` 1.
+
+## Scope
+
+The `plans_refs` and `artifact_rename` half of `k6jd6l` E-09 and its two test modules. EXCLUDES the `prompts` and `runner_shared` adapters (Order 286) and the module-level `^-` regex literals of these two modules, which Orders 244 (`tbvx4r`) and 245 (`qttoyc`) delete after `k6jd6l` (do NOT delete `plans_refs._SET_LINE_RE`, `_ORDER_LINE_RE`, `artifact_rename._SET_LINE_RE`, `_ORDER_LINE_RE`, `_ID_LINE_RE`, `_STATUS_LINE_RE` or `_DATE_LINE_RE` here, even if they lose a use).
 
 ## Goal
 

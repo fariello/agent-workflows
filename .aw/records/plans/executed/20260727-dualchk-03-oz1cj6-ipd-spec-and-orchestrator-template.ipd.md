@@ -1,22 +1,18 @@
+---
+id: oz1cj6
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/oz1cj6.jsonl; use `aw show oz1cj6`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: update the canonical ipd-spec for the dual-checklist convention + add a 00 orchestrator template
 
-- Date: 2026-07-27
-- Concern: single-source consolidation - the canonical IPD spec (D112) and a reusable `00` orchestrator template must reflect the two-checklist + creator/reviewer + size/orchestrator convention so authors have one authoritative reference
-- Scope: update `.agents/docs/specs/...-ipd-spec.md` (D112) to describe the two checklists + creator/reviewer duties + size thresholds + the orchestrator, by REFERENCE; add a `00` ORCHESTRATOR TEMPLATE under the workflow templates. Prose/template edits + DECISIONS/CHANGELOG.
-- Status: executed
-- Set: dualchk (ipd dual-checklist convention)
-- Order: 3
-- Author: opencode (its_direct/pt3-claude-opus-4.8-1m-us)
-- Id: oz1cj6
-- Approval: 2026-07-27, human ("All approved.") after /plan-review (APPROVE / APPROVE WITH REVISIONS APPLIED). Executing per the 00 orchestrator.
+## Concern
 
-## Workflow history
+single-source consolidation - the canonical IPD spec (D112) and a reusable `00` orchestrator template must reflect the two-checklist + creator/reviewer + size/orchestrator convention so authors have one authoritative reference
 
-- 2026-07-27 created (opencode its_direct/pt3-claude-opus-4.8-1m-us): child 03 of the `ipd-dual-checklist-convention` Set (see the `-00-` orchestrator). Depends on children 01 (template structure) and 02 (plan-review duties). Updates the D112 canonical spec IN PLACE (not a fork) and adds the missing orchestrator TEMPLATE (the `00` name is reserved but no template exists).
+## Scope
 
-- 2026-07-27 /plan-review (opencode its_direct/pt3-claude-opus-4.8-1m-us): APPROVE; no defects. Verified the D112 spec exists at the cited path and the 00-orchestrator name is reserved but has no template; this updates the spec in place + adds the template. Depends on 01+02. <=4 steps. Readiness: GO - PENDING HUMAN APPROVAL.
+update `.agents/docs/specs/...-ipd-spec.md` (D112) to describe the two checklists + creator/reviewer duties + size thresholds + the orchestrator, by REFERENCE; add a `00` ORCHESTRATOR TEMPLATE under the workflow templates. Prose/template edits + DECISIONS/CHANGELOG.
 
-- 2026-07-27 executed (opencode its_direct/pt3-claude-opus-4.8-1m-us): updated ipd-spec.md in place (two checklists + completion rule + creator/reviewer duties + <=5/~10/12-18 + 00 orchestrator) and added .agents/workflows/assess/templates/orchestrator-ipd.md (sequence/deps/completion/cross-IPD validation + its own two checklists). Added DECISIONS D116 + CHANGELOG. Verified spec + template content; leak-clean; no em/en dashes; full suite 440 passed, 1 skipped. Path-scoped commit 2bd4fd7. Status: approved -> executed; moved to executed/.
 ## Goal
 
 Give authors one authoritative, current reference and a reusable orchestrator template: (1) UPDATE the canonical `ipd-spec.md` (D112) to describe, by reference, the two-checklist structure (execution top + verification/cross-check end, 1:1 with concrete evidence), the completion + honesty rule, the creator/reviewer duties (child 02), and the sharper size thresholds (<=5 preferred; ~10 max / 12-18 items -> a `00`-orchestrated Set); (2) ADD a `00` ORCHESTRATOR TEMPLATE under the workflow templates that defines what an orchestrator IPD must contain: the child sequence, dependencies, completion criteria, and cross-IPD validation. Consolidate by REFERENCE (P8), not duplication.

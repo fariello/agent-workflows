@@ -1,26 +1,17 @@
+---
+id: c621h9
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/c621h9.jsonl; use `aw show c621h9`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Record self-resolved decisions in the review artifact so a wrong turn is auditable
 
-- Date: 2026-08-29
-- Kind: child
-- Concern: Agents are instructed to resolve obstacles themselves rather than refuse, but a self-resolved judgement call is recorded nowhere the maintainer will see it, so an agent can take a road trip in the wrong direction invisibly.
-- Scope: Make a reviewer or executor RECORD each decision it made instead of asking, into the tracked `## Decisions` section defined by `15zvu6`, and give the maintainer one command to audit them. (The drafted second clause, "fix the location defect in the gitignored autonomous-decisions register", was REMOVED at review: F-7 refutes the premise and E-05 now leaves `set_records.py` untouched.)
-- Scope-Paths: .aw/system/workflows/plan-review/plan-review.md, .aw/system/workflows/plan-review-long/02-review-and-revise.md, .aw/system/workflows/plan-review-long/03-resolve-and-finalize.md, agent_workflows/review_findings.py, agent_workflows/reviews.py, agent_workflows/cli.py, agent_workflows/command_surface.py, agent_workflows/check_engine.py, .aw/records/reviews/README.md, tests/test_review_decisions.py, tests/test_plan_review_parity.py
-- Item-Dependencies: executed:15zvu6
-- Status: executed
-- Set: revgate
-- Order: 4
-- Highest E allocated: 08
-- Author: opencode its_direct/pt3-claude-opus-5-1m-us
-- Id: c621h9
-- Blocks-Release: next
+## Concern
 
-## Workflow history
-- 2026-08-30 executed (opencode its_direct/pt3-claude-opus-5-1m-us): revgate Order 04: recorded self-resolved review decisions are auditable; all 8 E and 8 V verified [Scope reconciliation - in-scope-unmodified .aw/system/workflows/plan-review-long/02-review-and-revise.md: E-02 makes this file CONDITIONAL (amend only if E-01 touched the single-file Step 2.2 findings-recording step). E-01 landed in Step 3.1 (question resolution) instead, so the corresponding long-variant surface is 03-resolve-and-finalize.md alone. Amending 02 would have duplicated a decision-recording instruction into the findings step where it does not belong.; in-scope-unmodified agent_workflows/review_findings.py: No change needed: Order 01 (15zvu6) already shipped the Decision NamedTuple, DECISION_COLUMNS, the Decisions parser/writer, and current_decisions(). This plan CONSUMES that API (check_engine.py:2613 calls doc.current_decisions(); reviews.py delegates all parsing and discovery to it) rather than extending it, which is the correct dependency direction for an Order 04 consumer.]
-- 2026-08-30 approved (aw set): status set to approved
-- 2026-08-30 reviewed (aw set): /plan-review (opencode its_direct/pt3-claude-opus-5-1m-us): APPROVE WITH REVISIONS APPLIED; PR-001..PR-007 fixed in place (wrong long-variant file; three unstated CLI declaration gates; unspecified selector + absent-tree crash; E-06 bundled build+test+parity and the check rule lacked placement/registry/grandfathering/fail-mode; duplicate parity harness; own history order invalid)
+Agents are instructed to resolve obstacles themselves rather than refuse, but a self-resolved judgement call is recorded nowhere the maintainer will see it, so an agent can take a road trip in the wrong direction invisibly.
 
-- 2026-08-29 to-review (opencode its_direct/pt3-claude-opus-5-1m-us): authored on maintainer instruction that decisions which would have been open questions, but for the resolve-before-refusing rule, must remain auditable.
-- 2026-08-29 draft (opencode its_direct/pt3-claude-opus-5-1m-us): created.
+## Scope
+
+Make a reviewer or executor RECORD each decision it made instead of asking, into the tracked `## Decisions` section defined by `15zvu6`, and give the maintainer one command to audit them. (The drafted second clause, "fix the location defect in the gitignored autonomous-decisions register", was REMOVED at review: F-7 refutes the premise and E-05 now leaves `set_records.py` untouched.)
 
 ## Goal
 

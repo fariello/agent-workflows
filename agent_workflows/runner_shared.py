@@ -592,16 +592,22 @@ def _run_git(
     return proc.returncode, proc.stdout, proc.stderr
 
 
-def declared_spec_paths(text: str) -> list[str]:
+def declared_spec_paths(text: str = "", *, state: Any = None) -> list[str]:
     """The SPEC files a plan's `- Scope-Paths:` says it will change, in declared order.
 
     A spec is identified by the `.spec.md` type facet of the uniform artifact-naming grammar, not by
     directory, so a spec is still recognized if the records tree is relocated. `grandfathered` and an
     empty value yield `[]`.
-    """
-    from agent_workflows import artifact_meta as _meta
 
-    st = _meta.read_text(text, record_type="ipd")
+    When ``state`` (an ``artifact_meta.State``) is supplied, ``scope_paths`` is read from
+    ``state.fields`` rather than re-parsing ``text``.
+    """
+    if state is not None:
+        st = state
+    else:
+        from agent_workflows import artifact_meta as _meta
+
+        st = _meta.read_text(text, record_type="ipd")
     raw_val = (getattr(st, "fields", None) or {}).get("scope_paths")
     if not raw_val:
         return []
@@ -624,32 +630,42 @@ def spec_impacts_for_queue(
 ) -> list[dict]:
     """Per queued item, the spec files it DECLARES it will change (for the pre-run announcement).
 
-    Reads each item's plan file from disk rather than trusting anything cached in run state, so the
-    announcement reflects the plan as it stands at dispatch. An unreadable plan is skipped rather than
-    failing the run: this is an advisory surface, and refusing to start a run because an announcement
-    could not be built would be a worse failure than a missing line of output.
+    Reads each item's plan metadata from disk (preferring its companion ``artifact_meta`` log with
+    legacy text fallback) rather than trusting anything cached in run state, so the announcement
+    reflects the plan as it stands at dispatch. An unreadable plan is skipped rather than failing
+    the run: this is an advisory surface, and refusing to start a run because an announcement could
+    not be built would be a worse failure than a missing line of output.
     """
+    from agent_workflows import artifact_meta as _meta
+
     impacts: list[dict] = []
-    for item in queue:
-        raw = item.get("path") or item.get("plan_path") or ""
-        if not raw:
-            continue
-        p = Path(raw)
-        if not p.is_absolute():
-            p = repo / p
-        try:
-            text = p.read_text(encoding="utf-8")
-        except OSError:
-            continue
-        specs = declared_spec_paths(text)
-        if specs:
-            impacts.append(
-                {
-                    "id6": item.get("id6"),
-                    "setid": item.get("setid"),
-                    "specs": specs,
-                }
-            )
+    with _meta.scan_once(), _meta.ephemeral_if_uninitialized():
+        for item in queue:
+            raw = item.get("path") or item.get("plan_path") or ""
+            if not raw:
+                continue
+            p = Path(raw)
+            if not p.is_absolute():
+                p = repo / p
+            raw_id6 = item.get("id6")
+            id6_arg = raw_id6 if isinstance(raw_id6, str) else None
+            try:
+                st, _raw_text = _read_state_for_path(
+                    repo, p, record_type="ipd", id6=id6_arg
+                )
+            except OSError:
+                continue
+            if st is None:
+                continue
+            specs = declared_spec_paths("", state=st)
+            if specs:
+                impacts.append(
+                    {
+                        "id6": item.get("id6"),
+                        "setid": item.get("setid"),
+                        "specs": specs,
+                    }
+                )
     return impacts
 
 
@@ -824,18 +840,14 @@ def format_foreign_merge_refusal_reason(repo: Path) -> str:
 
 
 def generated_manifest_paths(paths: Sequence[str]) -> list[str]:
-    """The subset of ``paths`` that are GENERATED index manifests (`INDEX.json` / `INDEX.md`).
+    """Return generated static index manifest paths from ``paths`` (empty after spec ``4sd62s`` 4.5).
 
-    These are byte-deterministically regenerated from the artifact files, so a conflict in one is not
-    a substantive disagreement and is NOT resolved by editing it: the fix is to regenerate. Kept as a
-    name test rather than a hardcoded path list so it holds for any record tree.
+    Static generated index manifests were retired in favor of the gitignored SQLite metadata
+    cache, so no tracked or untracked path is classified as a generated manifest. Signature
+    is retained for caller compatibility (re-exported by ``agy_runipd`` and ``oc_runipd``).
     """
-    out: list[str] = []
-    for p in paths:
-        name = p.rsplit("/", 1)[-1]
-        if name in ("INDEX.json", "INDEX.md"):
-            out.append(p)
-    return out
+    _ = paths
+    return []
 
 
 def format_merge_conflict_reason(
@@ -3102,6 +3114,22 @@ def _short_description_for_lane(
                 pass
         for cand in candidates:
             if cand.is_file():
+                meta_roots: list[Path] = []
+                if wt_str and Path(wt_str).is_dir():
+                    meta_roots.append(Path(wt_str))
+                meta_roots.append(repo)
+                for mroot in meta_roots:
+                    try:
+                        st, _ = _read_state_for_path(
+                            mroot, cand, record_type="ipd", id6=id6 or None
+                        )
+                    except Exception:
+                        st = None
+                    if st is not None:
+                        fields = getattr(st, "fields", None) or {}
+                        meta_desc = str(fields.get("short_description") or "").strip()
+                        if meta_desc:
+                            return meta_desc
                 try:
                     text = cand.read_text(encoding="utf-8", errors="replace")
                 except OSError:
@@ -4804,6 +4832,33 @@ def commit_review_shared_output(
     return (sha.strip() if rc == 0 else None), tuple(paths)
 
 
+def _normalize_status_path(p_str: str) -> str:
+    """Normalize a git status path to POSIX form without stripping leading dotfiles such as `.aw/`."""
+    norm_p = p_str.replace("\\", "/").strip()
+    while norm_p.startswith("./"):
+        norm_p = norm_p[2:]
+    return norm_p
+
+
+def _is_production_runtime_path(norm_p: str) -> bool:
+    """Return True when `norm_p` is a driver runtime or state path excluded from record commits."""
+    return (
+        norm_p.startswith(".aw/records/runs/")
+        or norm_p.startswith(".agents/runs/")
+        or norm_p.startswith(".aw/state/")
+        or norm_p.startswith(".agents/state/")
+        or "/runs/" in norm_p
+        or "/lane-submissions/" in norm_p
+    )
+
+
+def _companion_meta_log_id6(norm_p: str) -> str | None:
+    """Return `<id6>` when `norm_p` is a companion metadata event log path."""
+    from agent_workflows import artifact_meta as _meta
+
+    return _meta.meta_log_id6_from_path(norm_p)
+
+
 def commit_spec_production_output(
     target_dir: Path,
     spec_id6: str,
@@ -4813,12 +4868,13 @@ def commit_spec_production_output(
     run_id: str | None = None,
     continued_plan_ids: set[str] | None = None,
 ) -> tuple[str | None, tuple[str, ...], tuple[str, ...]]:
-    """Commit newly produced plan files under pending/ and report out-of-scope files (E-04).
+    """Commit newly produced plan files under pending/ (and companion meta logs) and report out-of-scope files (E-04).
 
     Returns `(commit_sha_or_None, committed_paths, out_of_scope_paths)`.
     New plan files (under .aw/records/plans/pending/ or .agents/plans/pending/
-    whose id6 is not in baseline_plan_ids) and modified continued plan files
-    (in continued_plan_ids) are committed.
+    whose id6 is not in baseline_plan_ids), modified continued plan files
+    (in continued_plan_ids), and their companion `.aw/records/meta/<id6>.jsonl`
+    or `.agents/meta/<id6>.jsonl` logs are committed.
     Any other changed or untracked file is classified as out_of_scope.
     """
     from agent_workflows import production_checks
@@ -4859,18 +4915,14 @@ def commit_spec_production_output(
     status_paths = sorted({p for p in status_paths if p})
 
     allowed: list[str] = []
+    allowed_plan_ids: set[str] = set()
+    remaining: list[tuple[str, str]] = []
     out_of_scope: list[str] = []
 
+    # Pass 1: admit produced and allowed continued `.ipd.md` files under `/plans/pending/`.
     for p_str in status_paths:
-        norm_p = p_str.replace("\\", "/").strip().lstrip("./")
-        if (
-            norm_p.startswith(".aw/records/runs/")
-            or norm_p.startswith(".agents/runs/")
-            or norm_p.startswith(".aw/state/")
-            or norm_p.startswith(".agents/state/")
-            or "/runs/" in norm_p
-            or "/lane-submissions/" in norm_p
-        ):
+        norm_p = _normalize_status_path(p_str)
+        if _is_production_runtime_path(norm_p):
             continue
         if is_companion and _is_target_records_path(norm_p):
             continue
@@ -4888,6 +4940,7 @@ def commit_spec_production_output(
             if p_id:
                 if p_id not in baseline_plan_ids:
                     allowed.append(p_str)
+                    allowed_plan_ids.add(p_id)
                     continue
                 if (
                     continued_plan_ids
@@ -4897,8 +4950,25 @@ def commit_spec_production_output(
                     and p_str not in renamed_paths
                 ):
                     allowed.append(p_str)
+                    allowed_plan_ids.add(p_id)
                     continue
+        remaining.append((p_str, norm_p))
+
+    # Pass 2: admit companion `meta/<id6>.jsonl` logs belonging to `allowed_plan_ids`.
+    for p_str, norm_p in remaining:
+        meta_id = _companion_meta_log_id6(norm_p)
+        if (
+            meta_id is not None
+            and meta_id in allowed_plan_ids
+            and (wt / p_str).is_file()
+            and p_str not in deleted_paths
+            and p_str not in renamed_paths
+        ):
+            allowed.append(p_str)
+            continue
         out_of_scope.append(p_str)
+
+    allowed = sorted(allowed)
 
     if is_companion or not allowed:
         return None, (), tuple(out_of_scope)
@@ -4950,7 +5020,7 @@ def commit_spec_transition_output(
     is_note: bool = False,
     host_label: str | None = None,
 ) -> tuple[str | None, tuple[str, ...]]:
-    """Commit the spec transition to implementing (or stage note) (path-scoped) (E-05)."""
+    """Commit the spec transition to implementing (or stage note) and companion meta log (path-scoped) (E-05)."""
     wt = Path(target_dir)
     if _is_companion_records_context(_resolve_companion_context(wt)):
         return None, ()
@@ -4969,15 +5039,20 @@ def commit_spec_transition_output(
             status_paths.append(entry.strip().strip('"'))
     status_paths = sorted({p for p in status_paths if p})
 
-    # Only RECORD paths can be the spec's own file. A lane-input copy (`.aw/state/lane-inputs/...
-    # plan-<spec>.spec.md`) also carries the id6 and the facet; once the setter's move was staged
-    # (2xwb9b), git's rename detection paired the old spec path with that untracked copy and this
-    # commit recorded the spec as MOVED INTO `.aw/state/`, which left the lane holding unmerged work.
-    allowed = [
-        p
-        for p in status_paths
-        if spec_id6 in p and p.endswith(".spec.md") and not p.startswith(".aw/state/")
-    ]
+    # Only RECORD paths can be the spec's own file or companion metadata log. A lane-input copy
+    # (`.aw/state/lane-inputs/.../plan-<spec>.spec.md`) also carries the id6 and the facet; once
+    # the setter's move was staged (2xwb9b), git's rename detection paired the old spec path with
+    # that untracked copy and this commit recorded the spec as MOVED INTO `.aw/state/`, which left
+    # the lane holding unmerged work.
+    allowed: list[str] = []
+    for p in status_paths:
+        norm_p = _normalize_status_path(p)
+        if _is_production_runtime_path(norm_p):
+            continue
+        if (spec_id6 in norm_p and norm_p.endswith(".spec.md")) or (
+            norm_p.endswith(f"/meta/{spec_id6}.jsonl")
+        ):
+            allowed.append(p)
     if not allowed:
         return None, ()
 
@@ -5042,12 +5117,13 @@ def commit_backlog_production_output(
     run_id: str | None = None,
     continued_plan_ids: set[str] | None = None,
 ) -> tuple[str | None, tuple[str, ...], tuple[str, ...]]:
-    """Commit newly produced plan files under pending/ and report out-of-scope files for backlog item (E-04).
+    """Commit newly produced plan files under pending/ (and companion meta logs) and report out-of-scope files for backlog item (E-04).
 
     Returns `(commit_sha_or_None, committed_paths, out_of_scope_paths)`.
     New plan files (under .aw/records/plans/pending/ or .agents/plans/pending/
-    whose id6 is not in baseline_plan_ids) and modified continued plan files
-    (in continued_plan_ids) are committed.
+    whose id6 is not in baseline_plan_ids), modified continued plan files
+    (in continued_plan_ids), and their companion `.aw/records/meta/<id6>.jsonl`
+    or `.agents/meta/<id6>.jsonl` logs are committed.
     Any other changed or untracked file is classified as out_of_scope.
     """
     from agent_workflows import production_checks
@@ -5088,18 +5164,14 @@ def commit_backlog_production_output(
     status_paths = sorted({p for p in status_paths if p})
 
     allowed: list[str] = []
+    allowed_plan_ids: set[str] = set()
+    remaining: list[tuple[str, str]] = []
     out_of_scope: list[str] = []
 
+    # Pass 1: admit produced and allowed continued `.ipd.md` files under `/plans/pending/`.
     for p_str in status_paths:
-        norm_p = p_str.replace("\\", "/").strip().lstrip("./")
-        if (
-            norm_p.startswith(".aw/records/runs/")
-            or norm_p.startswith(".agents/runs/")
-            or norm_p.startswith(".aw/state/")
-            or norm_p.startswith(".agents/state/")
-            or "/runs/" in norm_p
-            or "/lane-submissions/" in norm_p
-        ):
+        norm_p = _normalize_status_path(p_str)
+        if _is_production_runtime_path(norm_p):
             continue
         if is_companion and _is_target_records_path(norm_p):
             continue
@@ -5117,6 +5189,7 @@ def commit_backlog_production_output(
             if p_id:
                 if p_id not in baseline_plan_ids:
                     allowed.append(p_str)
+                    allowed_plan_ids.add(p_id)
                     continue
                 if (
                     continued_plan_ids
@@ -5126,8 +5199,25 @@ def commit_backlog_production_output(
                     and p_str not in renamed_paths
                 ):
                     allowed.append(p_str)
+                    allowed_plan_ids.add(p_id)
                     continue
+        remaining.append((p_str, norm_p))
+
+    # Pass 2: admit companion `meta/<id6>.jsonl` logs belonging to `allowed_plan_ids`.
+    for p_str, norm_p in remaining:
+        meta_id = _companion_meta_log_id6(norm_p)
+        if (
+            meta_id is not None
+            and meta_id in allowed_plan_ids
+            and (wt / p_str).is_file()
+            and p_str not in deleted_paths
+            and p_str not in renamed_paths
+        ):
+            allowed.append(p_str)
+            continue
         out_of_scope.append(p_str)
+
+    allowed = sorted(allowed)
 
     if is_companion or not allowed:
         return None, (), tuple(out_of_scope)
@@ -5178,7 +5268,7 @@ def commit_backlog_transition_output(
     run_id: str | None = None,
     host_label: str | None = None,
 ) -> tuple[str | None, tuple[str, ...]]:
-    """Commit the backlog transition (path-scoped) (E-05/E-06)."""
+    """Commit the backlog transition and companion meta log (path-scoped) (E-05/E-06)."""
     wt = Path(target_dir)
     if _is_companion_records_context(_resolve_companion_context(wt)):
         return None, ()
@@ -5197,7 +5287,15 @@ def commit_backlog_transition_output(
             status_paths.append(entry.strip().strip('"'))
     status_paths = sorted({p for p in status_paths if p})
 
-    allowed = [p for p in status_paths if item_id6 in p and p.endswith(".backlog.md")]
+    allowed: list[str] = []
+    for p in status_paths:
+        norm_p = _normalize_status_path(p)
+        if _is_production_runtime_path(norm_p):
+            continue
+        if (item_id6 in norm_p and norm_p.endswith(".backlog.md")) or (
+            norm_p.endswith(f"/meta/{item_id6}.jsonl")
+        ):
+            allowed.append(p)
     if not allowed:
         return None, ()
 
@@ -6302,7 +6400,7 @@ def apply_records_only_rederivation(
     against an old snapshot, so applying it as a patch would reintroduce the very staleness this
     function exists to remove. What is extracted is the KEY/VALUE pairs (already carried on the
     verdict) and the history bullet(s); what is written is those keys onto the CURRENT target (stage 2)
-    content, through the one metadata writer, ``artifact_meta.render_legacy_text`` (spec `4sd62s` C5).
+    content. After the metadata cutover the fields live in the record's log, so this refuses instead.
 
     THE WRITER'S OWN ALLOW-LIST IS CHECKED FOR EVERY VERDICT BEFORE ANY STAGE IS READ. The classifier
     accepts an injected allow-list so a test can prove that control is load-bearing; this function
@@ -6329,9 +6427,6 @@ def apply_records_only_rederivation(
                     f"{key!r} in {verdict.path!r} "
                     f"(allow-list: {sorted(REDERIVABLE_FRONT_MATTER_KEYS)})",
                 )
-
-    from agent_workflows import artifact_core as _core
-    from agent_workflows import artifact_meta as _am
 
     key_map = {
         "Work-Kind": "work_kind",
@@ -6365,18 +6460,14 @@ def apply_records_only_rederivation(
         if not events:
             prepared.append((verdict.path, target_text))
             continue
-        text = _am.render_legacy_text(
-            target_text,
-            events,
-            record_type="ipd",
-            render=_am.LegacyRender(
-                tag="legacy",
-                day=_core.utc_history_date(),
-                actor_label="aw run",
-                history=False,
-            ),
+        # Post-cutover (spec 4.1, 4.2) a record's fields and history live in its
+        # `meta/<id6>.jsonl` log and the file carries only the in-file mirror, so there is no
+        # front-matter bullet block to re-derive into. Refuse rather than drop the lane's intent.
+        return (
+            False,
+            f"refusing to re-derive: {verdict.path!r} would need {len(events)} metadata event(s), "
+            "and record metadata lives in the record's log after the metadata cutover",
         )
-        prepared.append((verdict.path, text))
 
     for path, text in prepared:
         dest = repo / path
@@ -8972,7 +9063,7 @@ def _filter_lifecycle_record_paths(paths: Iterable[str]) -> list[str]:
     out non-record furniture is THIS CALLER'S OBLIGATION.
 
     Applies the same exclusions as :func:`check_engine._iter_type_files`:
-    1. Skips non-record filenames in :data:`check_engine._SKIP_NAMES` ({'README.md', 'INDEX.md', 'STATUS.md'}).
+    1. Skips non-record filenames in :data:`check_engine._SKIP_NAMES` ({'README.md'}).
     2. Requires the file to sit under a recognized lifecycle bucket of a supported type
        (:data:`lifecycle_dirs.LIFECYCLE_SUBDIRS`).
     3. Requires the type's own facet suffix (:data:`artifact_naming.TYPE_FACET`, e.g. ``.ipd.md`` for
@@ -9146,13 +9237,134 @@ def check_review_lane_artifacts(
 
                 doc = None
                 try:
-                    doc = ipd_lint.parse(content)
-                    lint_res = ipd_lint.lint_text(
-                        content,
-                        checkpoint="author",
-                        directory="pending",
-                        doc=doc,
+                    plan_abs = (
+                        (wt_path / norm_p)
+                        if (wt_path and (wt_path / norm_p).is_file())
+                        else None
                     )
+                    tracked_state: Any = None
+                    tracked_ctx: Any = None
+                    plan_history_loader: Any = None
+                    with _meta.ephemeral_if_uninitialized(), _meta.scan_once():
+                        if plan_abs is not None:
+                            tracked_state, tracked_ctx = ipd_lint._lookup_tracked_state(
+                                plan_abs
+                            )
+                            if tracked_state is None:
+                                _cand_id6 = _meta.read_mirror_id6(content)
+                                if _cand_id6:
+                                    from agent_workflows import (
+                                        project_context as _proj_ctx,
+                                    )
+
+                                    for _fb_root in (eval_root, repo):
+                                        try:
+                                            _fb_ctx = _meta_context_for_repo(
+                                                _fb_root, _meta, _proj_ctx
+                                            )
+                                            _fb_st = _meta.read(
+                                                _cand_id6, project_context=_fb_ctx
+                                            )
+                                            if _fb_st is not None:
+                                                tracked_state = _fb_st
+                                                tracked_ctx = _fb_ctx
+                                                break
+                                        except Exception:
+                                            continue
+                            if tracked_state is not None and getattr(
+                                tracked_state, "id6", None
+                            ):
+                                _st_id6 = tracked_state.id6
+                                _st_ctx = tracked_ctx
+
+                                def _load_wt_history(
+                                    _id6: str = _st_id6, _ctx: Any = _st_ctx
+                                ) -> list[dict[str, Any]] | None:
+                                    try:
+                                        with (
+                                            _meta.ephemeral_if_uninitialized(),
+                                            _meta.scan_once(),
+                                        ):
+                                            return _meta.history(
+                                                _id6, project_context=_ctx
+                                            )
+                                    except Exception:
+                                        return None
+
+                                plan_history_loader = _load_wt_history
+                        elif branch:
+                            ctx = check_engine._git_read_at_context(
+                                repo, rel_path=norm_p
+                            )
+                            if (
+                                norm_p.startswith(".aw/records/")
+                                and (repo / ".git").exists()
+                            ):
+                                in_tree_rec = (repo / ".aw" / "records").resolve()
+                                if (
+                                    Path(ctx.logical_roots["records"]).resolve()
+                                    != in_tree_rec
+                                ):
+                                    ctx = type(
+                                        "_BranchPlanCtx",
+                                        (),
+                                        {
+                                            "logical_roots": {
+                                                **ctx.logical_roots,
+                                                "records": str(in_tree_rec),
+                                            },
+                                            "repo_root": getattr(
+                                                ctx, "repo_root", repo.resolve()
+                                            ),
+                                        },
+                                    )()
+                            tracked_state = _read_record_state_at_rev(
+                                repo, branch, norm_p, ctx=ctx
+                            )
+                            if tracked_state is not None and getattr(
+                                tracked_state, "id6", None
+                            ):
+                                _br_id6 = tracked_state.id6
+                                _br_rev = branch
+
+                                def _load_branch_history(
+                                    _id6: str = _br_id6, _rev: str = _br_rev
+                                ) -> list[dict[str, Any]] | None:
+                                    rc_h, out_h, _ = _run_git(
+                                        repo,
+                                        [
+                                            "show",
+                                            f"{_rev}:.aw/records/meta/{_id6}.jsonl",
+                                        ],
+                                    )
+                                    if rc_h != 0 or not out_h.strip():
+                                        return None
+                                    evs: list[dict[str, Any]] = []
+                                    for ln in out_h.splitlines():
+                                        s_ln = ln.strip()
+                                        if not s_ln:
+                                            continue
+                                        try:
+                                            evs.append(json.loads(s_ln))
+                                        except Exception:
+                                            continue
+                                    return evs or None
+
+                                plan_history_loader = _load_branch_history
+
+                        lint_path = plan_abs if plan_abs is not None else Path(norm_p)
+                        doc = ipd_lint.parse(
+                            content, state=tracked_state, path=lint_path
+                        )
+                        lint_res = ipd_lint.lint_text(
+                            content,
+                            checkpoint="author",
+                            directory="pending",
+                            doc=doc,
+                            path=lint_path,
+                            state=tracked_state,
+                            _history_loader=plan_history_loader,
+                        )
                     if not lint_res.passing:
                         blocking = [
                             d
@@ -9186,12 +9398,81 @@ def check_review_lane_artifacts(
 
         # 3. Specs (.spec.md)
         elif norm_p.endswith(".spec.md"):
-            from agent_workflows import specs
+            from agent_workflows import artifact_core as _core
+            from agent_workflows import check_engine, specs
 
             try:
-                spec_drifts = specs.validate_spec(Path(norm_p), content)
+                if wt_path and (wt_path / norm_p).is_file():
+                    spec_drifts = specs.validate_spec(
+                        wt_path / norm_p, content, repo_root=eval_root
+                    )
+                elif branch:
+                    with _meta.ephemeral_if_uninitialized(), _meta.scan_once():
+                        ctx = check_engine._git_read_at_context(repo, rel_path=norm_p)
+                        if (
+                            norm_p.startswith(".aw/records/")
+                            and (repo / ".git").exists()
+                        ):
+                            in_tree_rec = (repo / ".aw" / "records").resolve()
+                            if (
+                                Path(ctx.logical_roots["records"]).resolve()
+                                != in_tree_rec
+                            ):
+                                ctx = type(
+                                    "_BranchSpecCtx",
+                                    (),
+                                    {
+                                        "logical_roots": {
+                                            "records": in_tree_rec,
+                                            "state": (repo / ".aw" / "state").resolve(),
+                                        },
+                                        "repo_root": repo.resolve(),
+                                        "target_repo": str(repo.resolve()),
+                                    },
+                                )()
+                        spec_id = _meta.read_mirror_id6(content) or _meta.resolve_id_at(
+                            norm_p, branch, project_context=ctx
+                        )
+                        spec_res = (
+                            _meta.read_at(
+                                spec_id, branch, project_context=ctx, path_hint=norm_p
+                            )
+                            if (spec_id and _core.is_valid_id6(spec_id))
+                            else None
+                        )
+                    if (
+                        spec_res is not None
+                        and spec_res.kind == "ok"
+                        and spec_res.state is not None
+                    ):
+                        spec_drifts = specs.validate_spec(
+                            Path(norm_p),
+                            content,
+                            state=spec_res.state,
+                            has_history=bool(spec_res.history),
+                        )
+                    elif spec_res is not None and spec_res.kind == "corrupt":
+                        spec_drifts = [
+                            _core.Drift(
+                                specs.drift_location(Path(norm_p)),
+                                "attention.unreadable",
+                                f"corrupt/invalid metadata log: {spec_res.error or 'corrupt log'}",
+                            )
+                        ]
+                    elif content.lstrip("\ufeff").startswith("---"):
+                        spec_drifts = [
+                            _core.Drift(
+                                specs.drift_location(Path(norm_p)),
+                                "attention.history-missing",
+                                "YAML-mirror spec has no companion metadata log on branch",
+                            )
+                        ]
+                    else:
+                        spec_drifts = specs.validate_spec(Path(norm_p), content)
+                else:
+                    spec_drifts = specs.validate_spec(Path(norm_p), content)
                 for drift in spec_drifts:
-                    if drift.severity == "error":
+                    if (drift.severity or "error") == "error":
                         return (
                             False,
                             f"spec '{norm_p}' contract violation ({drift.rule}): {drift.detail}",
@@ -16908,6 +17189,28 @@ def _read_state_for_path(
     try:
         ctx = _meta_context_for_repo(repo, _meta, _proj_ctx)
         records_root = Path(ctx.logical_roots["records"])
+        from agent_workflows import lane_containment as _lc_rsp
+
+        staged_root = _lc_rsp.companion_staged_records_root(repo)
+        if staged_root is not None:
+            staged_res = staged_root.resolve()
+            if staged_res != records_root.resolve() and resolved.is_relative_to(
+                staged_res
+            ):
+                ctx = type(
+                    "_StagedRunnerPathCtx",
+                    (),
+                    {
+                        "logical_roots": {
+                            **ctx.logical_roots,
+                            "records": str(staged_res),
+                        },
+                        "physical_classes": getattr(ctx, "physical_classes", {}),
+                        "repo_root": getattr(ctx, "repo_root", Path(repo).resolve()),
+                        "target_repo": getattr(ctx, "target_repo", None),
+                    },
+                )()
+                records_root = staged_res
         state_root = Path(ctx.logical_roots["state"])
         scan_repo = _meta._scan_repo_root(ctx, records_root)
         records_root_res = records_root.resolve()
@@ -17174,19 +17477,35 @@ def parse_plan_file(path: Path, repo: Path) -> PlanRecord | None:
 
 
 def plan_kind_from_file(path: Path) -> str | None:
-    """The plan's `- Kind:` value, read through ``artifact_meta.read_text``. THE LEGACY-MANIFEST FALLBACK.
+    """The plan's `- Kind:` / log `plan_role` value, read via companion log state with text fallback.
 
     Returns None when the file is unreadable, which makes `action_for` fall back to
     `determine_action` -- the pre-`pgq326` behavior, and the safe direction (a plan is agent-handled,
     never silently retired).
     """
-    try:
-        text = path.read_text(encoding="utf-8")
-    except OSError:
+    from agent_workflows import artifact_core as _core
+    from agent_workflows import project_context as _proj_ctx
+
+    p = Path(path)
+    owner_root = _proj_ctx.record_owner_root(p)
+    if owner_root is None:
+        cand = _core.repo_root_of(p)
+        owner_root = p.parent if cand == p.resolve() else cand
+    st, raw_text = _read_state_for_path(owner_root, p, record_type="ipd")
+    if st is None:
         return None
-    st = _read_text_with_loose(text, record_type="ipd")
     raw_kind = (getattr(st, "fields", None) or {}).get("plan_role")
-    return str(raw_kind).strip().lower() if raw_kind else None
+    if raw_kind:
+        return str(raw_kind).strip().lower()
+    if raw_text is None:
+        try:
+            raw_text = p.read_text(encoding="utf-8")
+        except OSError:
+            return None
+        st_fb = _read_text_with_loose(raw_text, record_type="ipd")
+        raw_kind = (getattr(st_fb, "fields", None) or {}).get("plan_role")
+        return str(raw_kind).strip().lower() if raw_kind else None
+    return None
 
 
 def resolve_manifest_kind(
@@ -17445,7 +17764,7 @@ def discover_plans(
                 root == resolved or root in resolved.parents for root in plans_roots
             ):
                 continue
-            if resolved.name in {"README.md", "INDEX.md", "STATUS.md"}:
+            if resolved.name == "README.md":
                 continue
             if resolved in seen or not resolved.is_file():
                 continue
@@ -17554,7 +17873,7 @@ def discover_specs(repo: Path) -> dict[str, SpecRecord]:
                     sr == resolved or sr in resolved.parents for sr in spec_roots
                 ):
                     continue
-                if resolved.name in {"README.md", "INDEX.md", "STATUS.md"}:
+                if resolved.name == "README.md":
                     continue
                 if not resolved.is_file():
                     continue
@@ -17944,8 +18263,8 @@ def resolve_plan_path(repo: Path, configured: str, id6: str) -> Path:
                 raise DriverError(
                     f"Refusing {configured!r} for IPD {id6}: it is {what}, not an IPD plan"
                 )
-            if direct.name in {"README.md", "INDEX.md", "STATUS.md"}:
-                what = "a plans index file"
+            if direct.name == "README.md":
+                what = "a plans README"
                 raise DriverError(
                     f"Refusing {configured!r} for IPD {id6}: it is {what}, not an IPD plan"
                 )
@@ -18848,9 +19167,9 @@ def plan_authoring_complete(repo: Path | None, rel_or_abs_file: str) -> bool | N
         path = Path(rel_or_abs_file)
         if not path.is_absolute():
             path = Path(repo) / path
-        return ipd_authoring.authoring_placeholders_resolved(
-            path.read_text(encoding="utf-8")
-        )
+        plan_state, raw_text = _read_state_for_path(Path(repo), path, record_type="ipd")
+        text = raw_text if raw_text is not None else path.read_text(encoding="utf-8")
+        return ipd_authoring.authoring_placeholders_resolved(text, state=plan_state)
     except (OSError, UnicodeDecodeError):
         return None
 
@@ -24665,8 +24984,8 @@ def probe_orchestrator(
 
     options = state.get("options") or {}
     model = options.get("model") or ""
-    rec = coverage_record.read(target.text)
-    if coverage_record.is_current(target.text):
+    rec = coverage_record.read(target.text, plan_path=target.path, repo=Path(repo))
+    if coverage_record.is_current(target.text, plan_path=target.path, repo=Path(repo)):
         ans = (
             PROBE_ANSWER_NO_EXECUTIONS
             if rec.verdict == coverage_record.COVERAGE_PASS
@@ -25457,14 +25776,21 @@ def enforce_freeze_time_refusal(
             try:
                 content_bytes = abs_path.read_bytes()
                 digest = hashlib.sha256(content_bytes).hexdigest()
-                cache_key = (abs_path, digest, "spec")
+                text = content_bytes.decode("utf-8", errors="replace").replace(
+                    "\r\n", "\n"
+                )
+                comp_log = specs.companion_log_path(abs_path, text, repo_root=repo)
+                if comp_log is not None and comp_log.is_file():
+                    log_digest = (
+                        "present:" + hashlib.sha256(comp_log.read_bytes()).hexdigest()
+                    )
+                else:
+                    log_digest = "absent"
+                cache_key = (abs_path, digest, f"spec:{log_digest}")
                 if cache_key in _FREEZE_GATE_CACHE:
                     drifts = _FREEZE_GATE_CACHE[cache_key]
                 else:
-                    text = content_bytes.decode("utf-8", errors="replace").replace(
-                        "\r\n", "\n"
-                    )
-                    drifts = specs.validate_spec(abs_path, text)
+                    drifts = specs.validate_spec(abs_path, text, repo_root=repo)
                     _FREEZE_GATE_CACHE[cache_key] = drifts
                 for d in drifts:
                     if getattr(d, "severity", "") != "info":
@@ -25484,14 +25810,21 @@ def enforce_freeze_time_refusal(
             try:
                 content_bytes = abs_path.read_bytes()
                 digest = hashlib.sha256(content_bytes).hexdigest()
-                cache_key = (abs_path, digest, "backlog")
+                text = content_bytes.decode("utf-8", errors="replace").replace(
+                    "\r\n", "\n"
+                )
+                comp_log = backlog.companion_log_path(abs_path, text, repo_root=repo)
+                if comp_log is not None and comp_log.is_file():
+                    log_digest = (
+                        "present:" + hashlib.sha256(comp_log.read_bytes()).hexdigest()
+                    )
+                else:
+                    log_digest = "absent"
+                cache_key = (abs_path, digest, f"backlog:{log_digest}")
                 if cache_key in _FREEZE_GATE_CACHE:
                     drifts = _FREEZE_GATE_CACHE[cache_key]
                 else:
-                    text = content_bytes.decode("utf-8", errors="replace").replace(
-                        "\r\n", "\n"
-                    )
-                    drifts = backlog.validate_item(abs_path, text)
+                    drifts = backlog.validate_item(abs_path, text, repo_root=repo)
                     _FREEZE_GATE_CACHE[cache_key] = drifts
                 for d in drifts:
                     if getattr(d, "severity", "") != "info":
@@ -25816,7 +26149,11 @@ def enforce_orchestrator_shape_gate(
     targets = queued_orchestrator_targets(state, repo=Path(repo))
     outcomes: list[tuple[ProbeTarget, _lint.OrchestratorRowResult]] = []
     for target in targets:
-        res = _lint.orchestrator_row_conformance(target.text)
+        st, _raw = _read_state_for_path(
+            Path(repo), target.path, record_type="ipd", id6=target.id6
+        )
+        doc = _lint.parse(target.text, state=st, path=target.path)
+        res = _lint.orchestrator_row_conformance(target.text, doc=doc)
         outcomes.append((target, res))
 
     blocking = [(target, res) for target, res in outcomes if not res.conforming]
@@ -27925,13 +28262,31 @@ def hold_attended_plan(
     """
     if q_entry.get("action") != "execute" or plan_path is None:
         return False
+    from agent_workflows import artifact_core as _core
     from agent_workflows import ipd_schema as _schema
+    from agent_workflows import project_context as _proj_ctx
 
-    try:
-        text = Path(plan_path).read_text(encoding="utf-8")
-    except OSError:
+    p = Path(plan_path)
+    owner_root = _proj_ctx.record_owner_root(p)
+    if owner_root is None:
+        cand = _core.repo_root_of(p)
+        owner_root = p.parent if cand == p.resolve() else cand
+    st, raw_text = _read_state_for_path(owner_root, p, record_type="ipd")
+    if st is None:
         return False
-    if not _schema.plan_requires_attended(text):
+    attended_val = (
+        str((getattr(st, "fields", None) or {}).get("attended") or "").strip().lower()
+    )
+    if attended_val == "required":
+        requires_attended = True
+    else:
+        if raw_text is None:
+            try:
+                raw_text = p.read_text(encoding="utf-8")
+            except OSError:
+                return False
+        requires_attended = _schema.plan_requires_attended(raw_text)
+    if not requires_attended:
         return False
     if interactive:
         q_entry[ATTENDED_KEY] = True
@@ -34532,6 +34887,7 @@ def run_review_sequence(
     attempt: MutableMapping[str, Any],
     seq: int = 1,
     total: int = 1,
+    _allow_resume: bool = True,
 ) -> tuple[int, str | None, Path, list[str]]:
     """Execute a plan review as a tiered sequence of prompts (spec k3yx72, Set revsteps, IPD uiyoax)."""
     import hashlib
@@ -34558,17 +34914,86 @@ def run_review_sequence(
             else (target_root / item.get("configured_file", ""))
         )
 
+    def _read_plan_log_state_and_history(
+        p: Path | None = None,
+    ) -> tuple[Any | None, list[dict[str, Any]] | None]:
+        from agent_workflows import artifact_meta as _am
+        from agent_workflows import artifact_naming as _an_rev
+
+        pf = Path(p) if p is not None else plan_file
+        try:
+            cand_id6: str | None = None
+            raw_item_id = str(item.get("id6") or "").strip()
+            if raw_item_id and ID6_RE.fullmatch(raw_item_id):
+                cand_id6 = raw_item_id
+            if not cand_id6 and pf.is_file():
+                cand_id6 = _am.read_mirror_id6(pf.read_text(encoding="utf-8"))
+            if not cand_id6:
+                parts = _an_rev.identity_parts(pf.name)
+                if parts and parts[3] and ID6_RE.fullmatch(parts[3]):
+                    cand_id6 = parts[3]
+            if not cand_id6:
+                return None, None
+            meta_ctx = _am.legacy_context(target_root)
+            log_p = (
+                Path(meta_ctx.logical_roots["records"]) / "meta" / f"{cand_id6}.jsonl"
+            )
+            if not log_p.is_file():
+                return None, None
+            with _am.ephemeral_if_uninitialized():
+                st_val = _am.read(cand_id6, project_context=meta_ctx)
+                hist_val = _am.history(cand_id6, project_context=meta_ctx)
+            return st_val, hist_val
+        except Exception:
+            return None, None
+
+    def _resolve_plan_meta_log_path(p: Path | None = None) -> Path | None:
+        from agent_workflows import artifact_meta as _am
+        from agent_workflows import artifact_naming as _an_rev
+
+        pf = Path(p) if p is not None else plan_file
+        try:
+            cand_id6: str | None = None
+            raw_item_id = str(item.get("id6") or "").strip()
+            if raw_item_id and ID6_RE.fullmatch(raw_item_id):
+                cand_id6 = raw_item_id
+            if not cand_id6 and pf.is_file():
+                cand_id6 = _am.read_mirror_id6(pf.read_text(encoding="utf-8"))
+            if not cand_id6:
+                parts = _an_rev.identity_parts(pf.name)
+                if parts and parts[3] and ID6_RE.fullmatch(parts[3]):
+                    cand_id6 = parts[3]
+            if not cand_id6:
+                return None
+            meta_ctx = _am.legacy_context(target_root)
+            return (
+                Path(meta_ctx.logical_roots["records"]) / "meta" / f"{cand_id6}.jsonl"
+            )
+        except Exception:
+            return None
+
     plan_text_initial = (
         plan_file.read_text(encoding="utf-8") if plan_file.is_file() else ""
     )
-    doc = ipd_lint.parse(plan_text_initial)
+    meta_log_path = _resolve_plan_meta_log_path()
+    baseline_meta_log_bytes: bytes | None = (
+        meta_log_path.read_bytes()
+        if (meta_log_path is not None and meta_log_path.is_file())
+        else None
+    )
+    state_initial, history_initial = _read_plan_log_state_and_history()
+    doc = ipd_lint.parse(plan_text_initial, state=state_initial)
     kind = (doc.meta_fields.get("Kind") or "").strip()
     in_set = bool(doc.meta_fields.get("Set")) or bool(item.get("setid"))
 
     baseline_plan_sha = hashlib.sha256(plan_text_initial.encode("utf-8")).hexdigest()
-    baseline_frozen_digest = ipd_lifecycle.frozen_region_digest(plan_text_initial)
-    baseline_verdicts = review_sequence.verdict_outputs(plan_text_initial)
-    tf = review_tier.tier_facts(plan_text_initial)
+    baseline_frozen_digest = ipd_lifecycle.frozen_region_digest(
+        plan_text_initial, state=state_initial
+    )
+    baseline_verdicts = review_sequence.verdict_outputs(
+        plan_text_initial, state=state_initial, history=history_initial
+    )
+    tf = review_tier.tier_facts(plan_text_initial, state=state_initial)
     facts_md = review_tier.render_tier_facts(tf)
 
     _rc_h, head_out, _ = _run_git(target_root, ["rev-parse", "HEAD"])
@@ -34687,7 +35112,10 @@ def run_review_sequence(
         return 0, cur_session, run_dir / f"{log_suffix}.jsonl", []
 
     def _check_verdict_guard(cur_text: str) -> bool:
-        cur_verdicts = review_sequence.verdict_outputs(cur_text)
+        cur_st, cur_hist = _read_plan_log_state_and_history()
+        cur_verdicts = review_sequence.verdict_outputs(
+            cur_text, state=cur_st, history=cur_hist
+        )
         if cur_verdicts != baseline_verdicts:
             return True
         if baseline_head:
@@ -34704,6 +35132,8 @@ def run_review_sequence(
     def _revert_verdict_guard(pre_text: str, cur_text: str) -> None:
         reverted = review_sequence.restore_pre_s7_plan(pre_text, cur_text)
         plan_file.write_text(reverted, encoding="utf-8")
+        if meta_log_path is not None and baseline_meta_log_bytes is not None:
+            meta_log_path.write_bytes(baseline_meta_log_bytes)
         if baseline_head:
             _rc_l, log_out, _ = _run_git(
                 target_root,
@@ -34717,7 +35147,7 @@ def run_review_sequence(
     snap_dir = run_dir / "snapshots"
     snap_dir.mkdir(parents=True, exist_ok=True)
 
-    if not attempt.get("review_steps"):
+    if _allow_resume and not attempt.get("review_steps"):
         all_attempts = [
             a for a in item.get("attempts", []) if isinstance(a, MutableMapping)
         ]
@@ -34743,8 +35173,9 @@ def run_review_sequence(
     limit_reached = False
     limit_instruction = ""
     after_r_text: str | None = None
+    after_r_state: Any = None
 
-    if review_steps:
+    if _allow_resume and review_steps:
         last_step = review_steps[-1]
         last_sha = last_step.get("plan_sha256")
         step_session = last_step.get("session_id")
@@ -34814,27 +35245,27 @@ def run_review_sequence(
                 plan_file.write_text(plan_text_initial, encoding="utf-8")
         else:
             plan_file.write_text(plan_text_initial, encoding="utf-8")
+            if meta_log_path is not None and baseline_meta_log_bytes is not None:
+                meta_log_path.write_bytes(baseline_meta_log_bytes)
         cur = plan_file.read_text(encoding="utf-8")
-        doc_c = ipd_lint.parse(cur)
-        if doc_c.meta_fields.get("Status") != "to-review":
-            from agent_workflows import artifact_core as _core
-            from agent_workflows import artifact_meta as _am
+        cur_st, _ = _read_plan_log_state_and_history()
+        doc_c = ipd_lint.parse(cur, state=cur_st)
+        from agent_workflows import artifact_meta as _am
 
-            # The status MIRROR is rewritten through the one legacy writer: `LegacyRender.status`
-            # with no events, because a generic `set` of `status` is refused (it is event-owned) and
-            # a `transition` would also demand clearing `Readiness`/`Approval`, which this restore
-            # to the reviewed snapshot must not touch.
-            _am.append(
-                _am.LegacyTarget(plan_file, "plans", item.get("id6")),
-                [],
-                legacy_render=_am.LegacyRender(
-                    tag="legacy",
-                    day=_core.utc_history_date(),
-                    actor_label="aw run",
-                    history=False,
-                    status="to-review",
-                ),
-                repo_root=target_root,
+        mirror_status = _am.read_text(cur, record_type="ipd").status
+        if doc_c.meta_fields.get("Status") != "to-review" or (
+            cur_st is not None and mirror_status != cur_st.status
+        ):
+            from agent_workflows import artifact_core as _core
+
+            # The restored snapshot may carry a stale in-file mirror. The status lives in the
+            # plan's log (spec 4.1), so the mirror is re-rendered from the log's state; no event is
+            # appended, so `readiness`/`approval` are untouched.
+            _rid6 = _am.file_id6(plan_file, item.get("id6"))
+            _rstate = _am.read(_rid6, project_context=_am.legacy_context(target_root))
+            _core.atomic_write(
+                plan_file,
+                _am.apply_in_file_mirror(cur, _rid6, "ipd", _rstate.status),
             )
         save_state(run_dir, state)
         return 1, s_id, last_log, last_argv
@@ -34915,11 +35346,17 @@ def run_review_sequence(
 
         # Check structural diff on P
         if "P" in p1_checks:
+            state_after_p1, _ = _read_plan_log_state_and_history()
             refused_diff, confirm_changes = review_sequence.structural_diff(
-                plan_text_initial, plan_text_after
+                plan_text_initial,
+                plan_text_after,
+                state_before=state_initial,
+                state_after=state_after_p1,
             )
             if refused_diff:
                 plan_file.write_text(plan_text_initial, encoding="utf-8")
+                if meta_log_path is not None and baseline_meta_log_bytes is not None:
+                    meta_log_path.write_bytes(baseline_meta_log_bytes)
                 p1_was_reasked = True
                 reask_body = f"Proofreading edits contained refused structural changes: {'; '.join(refused_diff)}"
                 reask_prompt = review_sequence.render_reask("P", reask_body)
@@ -34935,8 +35372,12 @@ def run_review_sequence(
                 plan_text_after = plan_file.read_text(encoding="utf-8")
                 reply_text = _get_reply_text(log_path)
                 review_text = _get_review_text()
+                state_after_p1_reask, _ = _read_plan_log_state_and_history()
                 refused_diff2, confirm_changes = review_sequence.structural_diff(
-                    plan_text_initial, plan_text_after
+                    plan_text_initial,
+                    plan_text_after,
+                    state_before=state_initial,
+                    state_after=state_after_p1_reask,
                 )
                 if refused_diff2:
                     return _fail_incomplete(
@@ -35039,6 +35480,7 @@ def run_review_sequence(
 
         if any(c in ("R2", "R4") for c in p1_checks):
             after_r_text = plan_text_after
+            after_r_state, _ = _read_plan_log_state_and_history()
         p1_sha = hashlib.sha256(plan_text_after.encode("utf-8")).hexdigest()
         (snap_dir / f"{p1_sha}.plan.md").write_text(plan_text_after, encoding="utf-8")
         step_1_rec = {
@@ -35092,6 +35534,7 @@ def run_review_sequence(
             p_text = p_text + "\n\n" + limit_instruction
 
         plan_text_before = plan_file.read_text(encoding="utf-8")
+        state_before, history_before = _read_plan_log_state_and_history()
 
         if not (resumed_rereview and k == s6_idx):
             p_path = write_prompt(
@@ -35110,12 +35553,19 @@ def run_review_sequence(
             ):
                 raise
             except Exception as disp_err:
-                if (
-                    resumed_from_step > 0 and k == resumed_from_step + 1
-                ) or resumed_rereview:
+                if _allow_resume and (
+                    (resumed_from_step > 0 and k == resumed_from_step + 1)
+                    or resumed_rereview
+                ):
                     # Session is gone on resume (AC-14): restart at prompt 1 in a new session
                     attempt["review_steps"] = []
-                    attempt.pop("rereview", None)
+                    for _stale_key in (
+                        "rereview",
+                        "review_tier",
+                        "review_tier_answers",
+                        "review_tier_facts",
+                    ):
+                        attempt.pop(_stale_key, None)
                     plan_file.write_text(plan_text_initial, encoding="utf-8")
                     return run_review_sequence(
                         prompt_path,
@@ -35138,6 +35588,7 @@ def run_review_sequence(
                         attempt=attempt,
                         seq=seq,
                         total=total,
+                        _allow_resume=False,
                     )
                 return _fail_incomplete(
                     f"step {k} dispatch failed: {disp_err}",
@@ -35147,10 +35598,12 @@ def run_review_sequence(
                 )
 
             plan_text_after = plan_file.read_text(encoding="utf-8")
+            state_after, history_after = _read_plan_log_state_and_history()
             reply_text = _get_reply_text(step_log_path)
             review_text = _get_review_text()
         else:
             plan_text_after = plan_text_before
+            state_after, history_after = state_before, history_before
             reply_text = ""
             review_text = _get_review_text()
 
@@ -35187,6 +35640,7 @@ def run_review_sequence(
                     reply_text,
                     repo_root=target_root,
                     plan_path=plan_file,
+                    state_after=state_after,
                 )
                 if err:
                     failed_check, failed_reason = "S5", err
@@ -35207,7 +35661,14 @@ def run_review_sequence(
 
             if failed_check is None and "S7" in group_checks:
                 err = review_sequence.check_S7(
-                    plan_text_before, plan_text_after, review_text, reply_text
+                    plan_text_before,
+                    plan_text_after,
+                    review_text,
+                    reply_text,
+                    state_before=state_before,
+                    state_after=state_after,
+                    history_before=history_before,
+                    history_after=history_after,
                 )
                 if err:
                     failed_check, failed_reason = "S7", err
@@ -35215,7 +35676,9 @@ def run_review_sequence(
                     from agent_workflows import review_rereview
 
                     err_lim = review_rereview.check_limit_s7(
-                        plan_text_before, plan_text_after
+                        plan_text_before,
+                        plan_text_after,
+                        state_after=state_after,
                     )
                     if err_lim:
                         failed_check, failed_reason = "S7", err_lim
@@ -35246,6 +35709,7 @@ def run_review_sequence(
                     reask_p, k, f"{lbl}-reask", session_id
                 )
                 plan_text_after = plan_file.read_text(encoding="utf-8")
+                state_after, history_after = _read_plan_log_state_and_history()
                 reply_text = _get_reply_text(step_log_path)
                 review_text = _get_review_text()
 
@@ -35263,6 +35727,7 @@ def run_review_sequence(
                         reply_text,
                         repo_root=target_root,
                         plan_path=plan_file,
+                        state_after=state_after,
                     )
                 elif failed_check == "S6":
                     err2 = review_sequence.check_S6(
@@ -35270,13 +35735,22 @@ def run_review_sequence(
                     )
                 elif failed_check == "S7":
                     err2 = review_sequence.check_S7(
-                        plan_text_before, plan_text_after, review_text, reply_text
+                        plan_text_before,
+                        plan_text_after,
+                        review_text,
+                        reply_text,
+                        state_before=state_before,
+                        state_after=state_after,
+                        history_before=history_before,
+                        history_after=history_after,
                     )
                     if not err2 and limit_reached:
                         from agent_workflows import review_rereview
 
                         err2 = review_rereview.check_limit_s7(
-                            plan_text_before, plan_text_after
+                            plan_text_before,
+                            plan_text_after,
+                            state_after=state_after,
                         )
                 else:
                     err2 = review_sequence.check_steps(
@@ -35396,6 +35870,7 @@ def run_review_sequence(
 
             if any(c in ("R2", "R4") for c in group_checks):
                 after_r_text = plan_text_after
+                after_r_state, _ = _read_plan_log_state_and_history()
 
         # Delegate S6 if review_rereview is present
         if "S6" in group_checks:
@@ -35459,6 +35934,7 @@ def run_review_sequence(
                     )
                     last_rereview_log = Path(r_log_path)
                     plan_text_a = plan_file.read_text(encoding="utf-8")
+                    r_state_a, _ = _read_plan_log_state_and_history()
                     r_reply = _get_reply_text(r_log_path)
                     r_review = _get_review_text()
 
@@ -35481,6 +35957,7 @@ def run_review_sequence(
                                 r_reply,
                                 repo_root=target_root,
                                 plan_path=plan_file,
+                                state_after=r_state_a,
                             )
                             if err:
                                 failed_chk, failed_rsn = "S5", err
@@ -35506,6 +35983,7 @@ def run_review_sequence(
                             )
                             last_rereview_log = Path(r_log_path)
                             plan_text_a = plan_file.read_text(encoding="utf-8")
+                            r_state_a, _ = _read_plan_log_state_and_history()
                             r_reply = _get_reply_text(r_log_path)
                             r_review = _get_review_text()
                             if failed_chk == "S5":
@@ -35516,6 +35994,7 @@ def run_review_sequence(
                                     r_reply,
                                     repo_root=target_root,
                                     plan_path=plan_file,
+                                    state_after=r_state_a,
                                 )
                             else:
                                 err2 = review_sequence.check_steps(
@@ -35627,7 +36106,12 @@ def run_review_sequence(
                 try:
                     s6_arg = "" if resumed_rereview else reply_text
                     rereview_res = review_rereview.run_rereview_loop(
-                        ctx, s6_arg, after_r_text=after_r_text
+                        ctx,
+                        s6_arg,
+                        after_r_text=after_r_text,
+                        pass_start_state=state_initial,
+                        after_r_state=after_r_state,
+                        read_state=lambda p: _read_plan_log_state_and_history(p)[0],
                     )
                 except (
                     KeyboardInterrupt,
@@ -35637,12 +36121,19 @@ def run_review_sequence(
                 ):
                     raise
                 except Exception as r_err:
-                    if (
-                        resumed_from_step > 0 and k == resumed_from_step + 1
-                    ) or resumed_rereview:
+                    if _allow_resume and (
+                        (resumed_from_step > 0 and k == resumed_from_step + 1)
+                        or resumed_rereview
+                    ):
                         # Session is gone on resume (AC-14): restart at prompt 1 in a new session
                         attempt["review_steps"] = []
-                        attempt.pop("rereview", None)
+                        for _stale_key in (
+                            "rereview",
+                            "review_tier",
+                            "review_tier_answers",
+                            "review_tier_facts",
+                        ):
+                            attempt.pop(_stale_key, None)
                         plan_file.write_text(plan_text_initial, encoding="utf-8")
                         return run_review_sequence(
                             prompt_path,
@@ -35665,6 +36156,7 @@ def run_review_sequence(
                             attempt=attempt,
                             seq=seq,
                             total=total,
+                            _allow_resume=False,
                         )
                     return _fail_incomplete(
                         f"re-review loop failed: {r_err}",
@@ -42296,6 +42788,20 @@ def _initialize_run_core_once(
         #    and the probe gate. Siting this deterministic, free check before the run directory ensures
         #    `--prepare-only` evaluates orchestrator shape conformance and refuses invalid queues rather
         #    than printing a non-runnable queue.
+        # kqb9ok E-02: refuse at the queue-build seam ahead of durable state (and ahead of
+        # freeze-time linting, which would otherwise lint a misfiled log-format file outside
+        # the plans trees without its companion metadata log) any IPD queue entry whose
+        # configured file cannot be resolved by resolve_plan_path.
+        if unresolvable_ipds:
+            details = "; ".join(
+                f"IPD {item_id} (configured {item_cfg!r}): {item_err}"
+                for item_id, item_cfg, item_err in unresolvable_ipds
+            )
+            raise DriverError(
+                f"Cannot resolve plan path for queue entry: {details}. "
+                "No work started, and nothing durable was created"
+            )
+
         # artdispatch jdn790: THE FREEZE-TIME WHOLE-RUN REFUSAL GATE (spec z7nbn1 1.3, 1.4, 1.7)
         # Refuses before any durable state (run_dir, sessions, leases, worktrees) if any item has:
         # 1. Undetermined action (spec 5.1, 1.7)
@@ -42313,18 +42819,6 @@ def _initialize_run_core_once(
         )
 
         enforce_orchestrator_shape_gate({"queue": queue}, repo=repo)
-
-    # kqb9ok E-02: refuse at the queue-build seam ahead of durable state any IPD
-    # queue entry whose configured file cannot be resolved by resolve_plan_path.
-    if unresolvable_ipds:
-        details = "; ".join(
-            f"IPD {item_id} (configured {item_cfg!r}): {item_err}"
-            for item_id, item_cfg, item_err in unresolvable_ipds
-        )
-        raise DriverError(
-            f"Cannot resolve plan path for queue entry: {details}. "
-            "No work started, and nothing durable was created"
-        )
 
     preflight_events: list[dict[str, Any]] = []
     unanswered_preflight: list[tuple[dict[str, Any], PreflightQuestion]] = []
@@ -46165,16 +46659,33 @@ def _promote_reviewed_plan(
     """
     from agent_workflows import plan_readiness as _pr
 
-    if (
-        not text
-        or _readiness_from_state(_read_text_with_loose(text, record_type="ipd")) is None
-    ):
-        return None
-    if not _pr.history_has_review_record(text):
-        return None
     id6 = str(item.get("id6") or "").strip()
     if not id6:
         return None
+    has_log_readiness = False
+    has_log_review = False
+    try:
+        from agent_workflows import artifact_meta as _am
+
+        ctx = _am.legacy_context(tree)
+        st = _am.read(id6, project_context=ctx)
+        if _readiness_from_state(st) is not None:
+            has_log_readiness = True
+        hist = _am.history(id6, project_context=ctx)
+        has_log_review = any(
+            isinstance(ev, dict) and ev.get("op") == "review" for ev in hist
+        )
+    except Exception:
+        pass
+    if not (has_log_readiness and has_log_review):
+        if (
+            not text
+            or _readiness_from_state(_read_text_with_loose(text, record_type="ipd"))
+            is None
+        ):
+            return None
+        if not _pr.history_has_review_record(text):
+            return None
     cmd = pinned_module_argv(
         [
             "ipd",
@@ -46929,11 +47440,26 @@ def record_item_spec_edits(
                     refused = True
             except Exception:
                 refused = True
+    from agent_workflows import artifact_meta as _meta
+
+    meta_state: Any = None
+    if plan_path is not None:
+        raw_id6 = item.get("id6")
+        id6_arg = raw_id6 if isinstance(raw_id6, str) else None
+        try:
+            with _meta.scan_once(), _meta.ephemeral_if_uninitialized():
+                meta_state, _raw = _read_state_for_path(
+                    repo, plan_path, record_type="ipd", id6=id6_arg
+                )
+        except OSError:
+            meta_state = None
     record = spec_edit_record(
         plan_path,
         reasons,
         acks,
         state=SPEC_RECONCILE_REFUSED if refused else SPEC_RECONCILED,
+        repo=repo,
+        meta_state=meta_state,
     )
     item["spec_edits"] = record
     return record
@@ -47451,15 +47977,50 @@ def _close_already_complete_backlog_item(
     try:
         from agent_workflows import check_engine as _ce
 
-        item_text = item_path.read_text(encoding="utf-8")
-        item_gate = _ce._read_blocks_release(item_text)
+        item_state, item_raw = _read_state_for_path(
+            lane_root, item_path, record_type="backlog", id6=item["id6"]
+        )
+        item_gate: str | None = None
+        if item_state is not None:
+            raw_gate = item_state.fields.get("blocks_release")
+            if (
+                isinstance(raw_gate, str)
+                and raw_gate.strip()
+                and raw_gate.strip() != "-"
+            ):
+                item_gate = raw_gate.strip()
+        else:
+            item_text = (
+                item_raw
+                if item_raw is not None
+                else item_path.read_text(encoding="utf-8")
+            )
+            item_gate = _ce._read_blocks_release(item_text)
         if item_gate:
             carrier_path = repo / evidence
-            carrier_gate = (
-                _ce._read_blocks_release(carrier_path.read_text(encoding="utf-8"))
-                if carrier_path.is_file()
-                else None
-            )
+            carrier_gate: str | None = None
+            if carrier_path.is_file():
+                carrier_type = (
+                    "spec" if carrier_path.name.endswith(".spec.md") else "ipd"
+                )
+                carrier_state, carrier_raw = _read_state_for_path(
+                    repo, carrier_path, record_type=carrier_type
+                )
+                if carrier_state is not None:
+                    raw_cg = carrier_state.fields.get("blocks_release")
+                    if (
+                        isinstance(raw_cg, str)
+                        and raw_cg.strip()
+                        and raw_cg.strip() != "-"
+                    ):
+                        carrier_gate = raw_cg.strip()
+                else:
+                    carrier_text = (
+                        carrier_raw
+                        if carrier_raw is not None
+                        else carrier_path.read_text(encoding="utf-8")
+                    )
+                    carrier_gate = _ce._read_blocks_release(carrier_text)
             if not _ce._same_release(repo, carrier_gate, item_gate):
                 evidence = ""
     except Exception:
@@ -52701,6 +53262,11 @@ def execute_item_core(
                     )
                 save_state(run_dir, state)
 
+            _prior_review_incomplete = (
+                disposition == "fail-gate"
+                and (item.get("refusal") or {}).get("code")
+                == IPD_REVIEW_INCOMPLETE_REFUSAL_CODE
+            )
             review_orch_res = handle_review_orchestrator_readiness(
                 tree=Path(wt_handle.path),
                 item=item,
@@ -52719,6 +53285,17 @@ def execute_item_core(
                 save_state=save_state,
                 append_jsonl=append_jsonl,
             )
+            if (
+                review_orch_res.evaluated
+                and not review_orch_res.refused
+                and review_orch_res.disposition == "reviewed"
+                and _prior_review_incomplete
+            ):
+                disposition = "reviewed"
+                attempt["disposition"] = "reviewed"
+                item["status"] = "reviewed"
+                item.pop("refusal", None)
+                save_state(run_dir, state)
             if review_orch_res.refused:
                 disposition = "fail-gate"
                 attempt["disposition"] = "fail-gate"
@@ -52934,6 +53511,41 @@ def execute_item_core(
                         )
                     )
         elif is_review and wt_handle is None:
+            _shared_orch_checked = False
+            if (
+                disposition == "fail-gate"
+                and (item.get("refusal") or {}).get("code")
+                == IPD_REVIEW_INCOMPLETE_REFUSAL_CODE
+            ):
+                review_orch_res = handle_review_orchestrator_readiness(
+                    tree=repo,
+                    item=item,
+                    attempt=attempt,
+                    state=state,
+                    run_dir=run_dir,
+                    attempt_no=attempt_no,
+                    raw_launcher=raw_launcher,
+                    host_labels=host_labels,
+                    tracker=tracker,
+                    work_dir=None,
+                    wt_handle=None,
+                    plan_path=plan_path,
+                    disposition=disposition,
+                    exit_code=exit_code,
+                    save_state=save_state,
+                    append_jsonl=append_jsonl,
+                )
+                _shared_orch_checked = review_orch_res.evaluated
+                if (
+                    review_orch_res.evaluated
+                    and not review_orch_res.refused
+                    and review_orch_res.disposition == "reviewed"
+                ):
+                    disposition = "reviewed"
+                    attempt["disposition"] = "reviewed"
+                    item["status"] = "reviewed"
+                    item.pop("refusal", None)
+                    save_state(run_dir, state)
             if disposition == "fail-gate":
                 attempt["review_integrated"] = False
                 item["review_integrated"] = False
@@ -52992,29 +53604,30 @@ def execute_item_core(
                     item["review_integrated"] = True
                 save_state(run_dir, state)
 
-                review_orch_res = handle_review_orchestrator_readiness(
-                    tree=repo,
-                    item=item,
-                    attempt=attempt,
-                    state=state,
-                    run_dir=run_dir,
-                    attempt_no=attempt_no,
-                    raw_launcher=raw_launcher,
-                    host_labels=host_labels,
-                    tracker=tracker,
-                    work_dir=None,
-                    wt_handle=None,
-                    plan_path=plan_path,
-                    disposition=disposition,
-                    exit_code=exit_code,
-                    save_state=save_state,
-                    append_jsonl=append_jsonl,
-                )
-                if review_orch_res.refused:
-                    disposition = "fail-gate"
-                    attempt["disposition"] = "fail-gate"
-                    item["status"] = "fail-gate"
-                    save_state(run_dir, state)
+                if not _shared_orch_checked:
+                    review_orch_res = handle_review_orchestrator_readiness(
+                        tree=repo,
+                        item=item,
+                        attempt=attempt,
+                        state=state,
+                        run_dir=run_dir,
+                        attempt_no=attempt_no,
+                        raw_launcher=raw_launcher,
+                        host_labels=host_labels,
+                        tracker=tracker,
+                        work_dir=None,
+                        wt_handle=None,
+                        plan_path=plan_path,
+                        disposition=disposition,
+                        exit_code=exit_code,
+                        save_state=save_state,
+                        append_jsonl=append_jsonl,
+                    )
+                    if review_orch_res.refused:
+                        disposition = "fail-gate"
+                        attempt["disposition"] = "fail-gate"
+                        item["status"] = "fail-gate"
+                        save_state(run_dir, state)
         elif is_spec_production:
             target_tree = Path(work_dir) if work_dir else repo
             from agent_workflows import check_engine as _ce
@@ -56366,6 +56979,7 @@ def commit_backlog_close(
         rec_dir = project_records_dir(repo)
         rel_rec = rec_dir.resolve().relative_to(Path(repo).resolve()).as_posix()
         possible_roots.append(f"{rel_rec}/backlog")
+        possible_roots.append(f"{rel_rec}/meta")
     except Exception:
         pass
     possible_roots.append(".agents/backlog")
@@ -57162,35 +57776,128 @@ def _collect_lane_added_open_backlogs(
     return candidates, skipped
 
 
-def mark_plan_attended(text: str, *, why: str = "") -> str:
-    """Return plan TEXT carrying `- Attended: required` plus a dated workflow-history line.
+def _read_lane_companion_log(
+    repo: Path,
+    branch_ref: str,
+    log_rel: str,
+    *,
+    max_bytes: int = 500 * 1024,
+) -> tuple[str, str]:
+    """Read a companion ``meta/<id6>.jsonl`` blob from ``branch_ref`` with mode/size/UTF-8 guards.
 
-    Pure and idempotent: a plan already marked is returned unchanged. The field and history line
-    are rendered through `artifact_meta.render_legacy_text` (D-2).
+    Returns ``("present", utf8_text)``, ``("absent", "")``, or ``("error", skip_reason)``.
     """
-    from agent_workflows import artifact_core as _core
+    try:
+        ls_proc = subprocess.run(
+            _gch_lockfree(["ls-tree", "-z", branch_ref, "--", log_rel]),
+            cwd=str(repo),
+            stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE,
+        )
+    except (OSError, subprocess.SubprocessError):
+        return "error", "companion-log-unreadable"
+    if ls_proc.returncode != 0:
+        return "error", "companion-log-unreadable"
+    if not ls_proc.stdout:
+        return "absent", ""
+
+    entries = [rec for rec in ls_proc.stdout.split(b"\x00") if rec]
+    if not entries:
+        return "absent", ""
+    matched_mode: str | None = None
+    matched_type: str | None = None
+    for rec in entries:
+        if b"\t" not in rec:
+            continue
+        meta_part, path_part = rec.split(b"\t", 1)
+        try:
+            entry_path = path_part.decode("utf-8", errors="strict")
+        except UnicodeDecodeError:
+            return "error", "companion-log-invalid-path"
+        if entry_path == log_rel:
+            parts = meta_part.decode("ascii", errors="replace").split()
+            if len(parts) >= 2:
+                matched_mode, matched_type = parts[0], parts[1]
+            break
+    if matched_mode is None:
+        return "absent", ""
+    if matched_type != "blob" or matched_mode not in _LANE_BACKLOG_REGULAR_MODES:
+        return "error", f"companion-log-non-regular-mode:{matched_mode}"
+
+    try:
+        size_proc = subprocess.run(
+            _gch_lockfree(["cat-file", "-s", f"{branch_ref}:{log_rel}"]),
+            cwd=str(repo),
+            stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE,
+        )
+    except (OSError, subprocess.SubprocessError):
+        return "error", "companion-log-size-unreadable"
+    if size_proc.returncode != 0:
+        return "error", "companion-log-size-unreadable"
+    try:
+        blob_size = int(size_proc.stdout.decode("ascii", errors="strict").strip())
+    except (UnicodeDecodeError, ValueError):
+        return "error", "companion-log-size-unreadable"
+    if blob_size > max_bytes:
+        return "error", f"companion-log-too-large:{blob_size}>{max_bytes}"
+
+    try:
+        show_proc = subprocess.run(
+            _gch_lockfree(["show", f"{branch_ref}:{log_rel}"]),
+            cwd=str(repo),
+            stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE,
+        )
+    except (OSError, subprocess.SubprocessError):
+        return "error", "companion-log-unreadable"
+    if show_proc.returncode != 0:
+        return "error", "companion-log-unreadable"
+    raw_bytes = show_proc.stdout
+    if len(raw_bytes) > max_bytes:
+        return "error", f"companion-log-too-large:{len(raw_bytes)}>{max_bytes}"
+    try:
+        return "present", raw_bytes.decode("utf-8", errors="strict")
+    except UnicodeDecodeError:
+        return "error", "companion-log-invalid-utf8"
+
+
+def mark_plan_attended(
+    plan_path: Path, repo_root: Path, *, why: str = "", id6: str | None = None
+) -> bool:
+    """Record `attended: required` plus a note on the plan's `meta/<id6>.jsonl` log.
+
+    Idempotent: a plan already marked is left unchanged and False is returned; True means the log
+    was appended to. Post-cutover the field lives in the log (spec 4.1, 4.2), so this appends
+    events through `artifact_meta.append` rather than rendering text (D-2).
+    """
     from agent_workflows import artifact_meta as _am
     from agent_workflows import ipd_schema as _schema
 
-    if _schema.plan_requires_attended(text):
-        return text
+    ctx = _am.legacy_context(repo_root)
+    target_id6 = _am.file_id6(plan_path, id6)
+    state = _am.read(target_id6, project_context=ctx)
+    current = (getattr(state, "fields", None) or {}).get("attended")
+    if str(current or "").strip().lower() == _schema.ATTENDED_REQUIRED:
+        return False
     reason = re.sub(r"\s+", " ", why).strip()[:300]
     msg = "marked `Attended: required` from the agent's needs-attended proposal" + (
         f": {reason}" if reason else ""
     )
-    return _am.render_legacy_text(
-        text,
+    res = _am.append(
+        target_id6,
         [
             {"op": "set", "fields": {"attended": _schema.ATTENDED_REQUIRED}},
             {"op": "note", "message": msg},
         ],
-        record_type="ipd",
-        render=_am.LegacyRender(
-            tag="attended",
-            day=_core.utc_history_date(),
-            actor_label="aw run",
-        ),
+        project_context=ctx,
+        actor={"tool": "aw run"},
     )
+    if not res.get("committed"):
+        raise RuntimeError(
+            str(res.get("error") or f"{plan_path}: the metadata write failed")
+        )
+    return True
 
 
 _PROPOSAL_SUMMARY_STRIP_CHARS = " .,;:!?-_/([{'\""
@@ -57285,7 +57992,27 @@ def perform_coordinator_proposal_file(
     item_blocks_release: str | None = None
 
     item_plan_file = item.get("configured_file")
-    if item_plan_file:
+    log_state = None
+    if item_id6 and ID6_RE.fullmatch(item_id6):
+        try:
+            with _meta_reader.ephemeral_if_uninitialized():
+                log_state = _meta_reader.read(
+                    item_id6, project_context=_meta_reader.legacy_context(repo)
+                )
+        except Exception:
+            log_state = None
+    if log_state is not None:
+        lf = log_state.fields or {}
+        raw_prio = str(lf.get("priority") or "").split()
+        if raw_prio:
+            item_priority = raw_prio[0]
+        raw_kind = str(lf.get("work_kind") or "").split()
+        if raw_kind:
+            item_work_kind = raw_kind[0]
+        raw_br = lf.get("blocks_release")
+        if raw_br is not None and str(raw_br).strip():
+            item_blocks_release = str(raw_br).strip()
+    elif item_plan_file:
         try:
             p_path = resolve_plan_path(repo, str(item_plan_file), item_id6)
             if p_path and p_path.is_file():
@@ -57360,7 +58087,6 @@ def perform_coordinator_proposal_file(
         skipped_backlog_reasons: tuple[tuple[str, str], ...] = (),
     ) -> ProposalFilingResult:
         from agent_workflows import artifact_core as _core
-        from agent_workflows import artifact_meta as _am
 
         proposals_dir = run_dir / "proposals"
         proposals_dir.mkdir(parents=True, exist_ok=True)
@@ -57379,23 +58105,16 @@ def perform_coordinator_proposal_file(
                 f"- Id: {item_id6}\n\n"
                 f"{body_text}\n"
             )
-            set_fields: dict[str, Any] = {
-                "work_kind": item_work_kind,
-                "priority": item_priority,
-            }
-            if gate_to_pass:
-                set_fields["blocks_release"] = gate_to_pass
-            fallback_content = _am.render_legacy_text(
-                base_content,
-                [{"op": "set", "fields": set_fields}],
-                record_type="ipd",
-                render=_am.LegacyRender(
-                    tag="draft",
-                    day=_core.utc_history_date(),
-                    actor_label="proposal fallback",
-                    history=False,
-                ),
-                repo_root=repo,
+            # A fallback proposal is a plain file under the run directory, outside the records
+            # tree and with no log, so its fields are written as literal text for a human to adopt.
+            fallback_content = base_content.replace(
+                f"- Id: {item_id6}\n\n",
+                f"- Id: {item_id6}\n"
+                f"- Work-Kind: {item_work_kind}\n"
+                f"- Priority: {item_priority}\n"
+                + (f"- Blocks-Release: {gate_to_pass}\n" if gate_to_pass else "")
+                + "\n",
+                1,
             )
         else:
             base_content = (
@@ -57405,26 +58124,14 @@ def perform_coordinator_proposal_file(
                 f"- Summary: Proposal from {item_id6}: {clean_summary}\n\n"
                 f"{body_text}\n"
             )
-            set_fields = {
-                "priority": item_priority,
-                "work_kind": item_work_kind,
-            }
-            if gate_to_pass:
-                set_fields["blocks_release"] = gate_to_pass
-            fallback_content = _am.render_legacy_text(
-                base_content,
-                [
-                    {"op": "set", "fields": set_fields},
-                    {"op": "note", "message": f"Proposal from {item_id6}"},
-                ],
-                record_type="backlog",
-                render=_am.LegacyRender(
-                    tag="created",
-                    day=_core.utc_history_date(),
-                    actor_label="proposal fallback",
-                    history=True,
-                ),
-                repo_root=repo,
+            fallback_content = base_content.replace(
+                f"- Summary: Proposal from {item_id6}: {clean_summary}\n\n",
+                f"- Summary: Proposal from {item_id6}: {clean_summary}\n"
+                f"- Priority: {item_priority}\n"
+                f"- Work-Kind: {item_work_kind}\n"
+                + (f"- Blocks-Release: {gate_to_pass}\n" if gate_to_pass else "")
+                + "\n",
+                1,
             )
         _core.atomic_write(fallback_file, fallback_content)
         rel_path = str(fallback_file)
@@ -57450,12 +58157,18 @@ def perform_coordinator_proposal_file(
         *,
         records_dir_override: Path | None = None,
         commit_root_override: Path | None = None,
-    ) -> tuple[list[str], list[tuple[str, str]]]:
-        """Validate and atomically write qualifying lane open backlogs into `coord_path` (or external `records_dir_override`)."""
+    ) -> tuple[list[str], list[str], list[tuple[str, str]]]:
+        """Validate and atomically write qualifying lane open backlogs into `coord_path` (or external `records_dir_override`).
+
+        Returns ``(recovered_backlog_paths, recovered_log_paths, skipped_reasons)`` so callers
+        can commit/rollback companion ``meta/<id6>.jsonl`` logs while keeping
+        ``ProposalFilingResult.recovered_backlog_paths`` limited to ``.backlog.md`` paths.
+        """
         recovered: list[str] = []
+        recovered_logs: list[str] = []
         skipped: list[tuple[str, str]] = list(lane_pre_skipped)
         if not lane_candidates:
-            return recovered, skipped
+            return recovered, recovered_logs, skipped
 
         from agent_workflows import (
             artifact_core as _core,
@@ -57488,21 +58201,76 @@ def perform_coordinator_proposal_file(
                 skipped.append((rel_path, "invalid-utf8"))
                 continue
 
-            bk_state = _meta.read_text(text, record_type="backlog")
-            drift = _backlog.validate_item(target_path, text)
+            records_rel = Path(rel_path).parent.parent.parent.as_posix()
+            mirror_id = _meta.read_mirror_id6(text)
+            has_yaml_mirror = text.lstrip("\ufeff").startswith("---")
+            log_text: str | None = None
+            target_log_path: Path | None = None
+            log_rel_in_lane: str | None = None
+
+            if mirror_id and _core.is_valid_id6(mirror_id):
+                log_rel_in_lane = f"{records_rel}/meta/{mirror_id}.jsonl"
+                log_status, log_payload = _read_lane_companion_log(
+                    repo, effective_lane_branch, log_rel_in_lane
+                )
+                if log_status == "error":
+                    skipped.append((rel_path, log_payload))
+                    continue
+                if log_status == "present":
+                    target_records_root = (
+                        records_dir_override
+                        if records_dir_override is not None
+                        else coord_path / records_rel
+                    )
+                    target_log_path = (
+                        target_records_root / "meta" / f"{mirror_id}.jsonl"
+                    )
+                    if target_log_path.exists():
+                        skipped.append((rel_path, "companion-log-already-exists"))
+                        continue
+                    log_lines = [
+                        ln for ln in log_payload.splitlines(keepends=True) if ln.strip()
+                    ]
+                    try:
+                        bk_state, _fc, _ap, proj_data = _meta.replay(
+                            mirror_id, "backlog", log_lines
+                        )
+                    except ValueError as exc:
+                        skipped.append((rel_path, f"companion-log-invalid:{exc}"))
+                        continue
+                    drift = _backlog.validate_item(
+                        target_path,
+                        text,
+                        state=bk_state,
+                        has_history=bool(proj_data.get("events")),
+                    )
+                    log_text = log_payload
+                elif has_yaml_mirror:
+                    skipped.append((rel_path, "missing-companion-log"))
+                    continue
+                else:
+                    bk_state = _meta.read_text(text, record_type="backlog")
+                    drift = _backlog.validate_item(target_path, text)
+            elif has_yaml_mirror:
+                skipped.append((rel_path, "missing-companion-log"))
+                continue
+            else:
+                bk_state = _meta.read_text(text, record_type="backlog")
+                drift = _backlog.validate_item(target_path, text)
+
             if drift:
                 codes = ",".join(sorted({d.rule for d in drift}))
                 skipped.append((rel_path, f"backlog-validation-failed:{codes}"))
                 continue
 
             parsed_id = bk_state.id6 or None
-            raw_set_field = bk_state.fields.get("set")
+            raw_set_val = bk_state.set_id or bk_state.fields.get("set")
             parsed_set = (
-                bk_state.set_id
+                raw_set_val.strip()
                 if (
-                    raw_set_field
-                    and isinstance(raw_set_field, str)
-                    and len(raw_set_field.split()) == 1
+                    raw_set_val
+                    and isinstance(raw_set_val, str)
+                    and len(raw_set_val.split()) == 1
                 )
                 else None
             )
@@ -57552,6 +58320,23 @@ def perform_coordinator_proposal_file(
 
             target_path.parent.mkdir(parents=True, exist_ok=True)
             _core.atomic_write(target_path, text)
+            if target_log_path is not None and log_text is not None:
+                target_log_path.parent.mkdir(parents=True, exist_ok=True)
+                _core.atomic_write(target_log_path, log_text)
+                if commit_root_override is not None:
+                    try:
+                        log_recorded_rel = (
+                            target_log_path.resolve()
+                            .relative_to(commit_root_override.resolve())
+                            .as_posix()
+                        )
+                    except ValueError:
+                        log_recorded_rel = str(target_log_path.resolve())
+                    recovered_logs.append(log_recorded_rel)
+                elif records_dir_override is not None:
+                    recovered_logs.append(str(target_log_path.resolve()))
+                else:
+                    recovered_logs.append(log_rel_in_lane or str(target_log_path))
             if parsed_id:
                 existing_ids.add(parsed_id)
             if commit_root_override is not None:
@@ -57569,7 +58354,7 @@ def perform_coordinator_proposal_file(
             else:
                 recovered.append(rel_path)
 
-        return recovered, skipped
+        return recovered, recovered_logs, skipped
 
     from agent_workflows import project_context as _proj_ctx
 
@@ -57626,17 +58411,15 @@ def perform_coordinator_proposal_file(
                             f"needs-attended: the proposing plan could not be resolved: {exc}",
                             skipped_backlog_reasons=tuple(lane_pre_skipped),
                         )
-                    target_text = target.read_text(encoding="utf-8")
-                    marked = mark_plan_attended(target_text, why=why or blocked_by)
+                    marked = mark_plan_attended(
+                        target, repo, why=why or blocked_by, id6=item_id6
+                    )
                     record_id6 = item_id6
                     created_path = target.resolve()
-                    if marked == target_text:
+                    if not marked:
                         needs_attended_unchanged = True
                         commit_msg = f"Recover lane defect backlog items for {item_id6} (agent proposal)"
                     else:
-                        from agent_workflows import artifact_core as _core
-
-                        _core.atomic_write(target, marked)
                         commit_msg = f"plan({item_id6}): mark Attended: required (agent proposal)"
                 elif size == "small":
                     setid = f"prop-{item_id6}"
@@ -57709,25 +58492,27 @@ def perform_coordinator_proposal_file(
                     created_path = created_plan
                     created_is_new = True
                     plan_content = created_plan.read_text(encoding="utf-8")
-                    record_id6 = _meta_reader.read_loose_id(plan_content) or item_id6
+                    record_id6 = (
+                        _meta_reader.read_mirror_id6(plan_content)
+                        or _meta_reader.read_loose_id(plan_content)
+                        or item_id6
+                    )
 
                     from agent_workflows import artifact_core as _core
                     from agent_workflows import artifact_meta as _am
 
                     plan_content = plan_content.rstrip() + "\n\n" + body_text
                     _core.atomic_write(created_plan, plan_content)
-                    if gate_to_pass and "- Blocks-Release:" not in plan_content:
+                    _plan_ctx = _am.legacy_context(repo)
+                    _plan_state = _am.read(record_id6, project_context=_plan_ctx)
+                    if gate_to_pass and not (
+                        getattr(_plan_state, "fields", None) or {}
+                    ).get("blocks_release"):
                         _am.append(
-                            _am.LegacyTarget(created_plan, "plans", record_id6),
+                            record_id6,
                             [{"op": "set", "fields": {"blocks_release": gate_to_pass}}],
-                            legacy_render=_am.LegacyRender(
-                                tag="same-status",
-                                day=_core.utc_history_date(),
-                                actor_label="aw run",
-                                history=False,
-                            ),
-                            repo_root=repo,
-                            project_context=_am.legacy_context(repo),
+                            project_context=_plan_ctx,
+                            actor={"tool": "aw run"},
                         )
                     commit_msg = (
                         f"Scaffold draft plan for agent proposal from {item_id6}"
@@ -57799,7 +58584,11 @@ def perform_coordinator_proposal_file(
                     commit_msg = f"File backlog item for agent proposal from {item_id6}"
 
                 assert created_path is not None
-                recovered_paths, skipped_reasons = _stage_validated_lane_backlogs(
+                (
+                    recovered_paths,
+                    recovered_log_paths,
+                    skipped_reasons,
+                ) = _stage_validated_lane_backlogs(
                     repo,
                     record_id6,
                     records_dir_override=resolved_records_dir,
@@ -57841,10 +58630,27 @@ def perform_coordinator_proposal_file(
                         skipped_backlog_reasons=tuple(skipped_reasons),
                     )
 
+                proposal_commit_paths: list[str] = []
+                # The record's `meta/<id6>.jsonl` log is part of the record (spec 4.2).
+                if not needs_attended_unchanged:
+                    proposal_commit_paths.append(new_record_rel)
+                    if record_id6:
+                        _log_abs = resolved_records_dir / "meta" / f"{record_id6}.jsonl"
+                        if _log_abs.is_file():
+                            with contextlib.suppress(ValueError):
+                                proposal_commit_paths.append(
+                                    _log_abs.resolve()
+                                    .relative_to(git_root_res)
+                                    .as_posix()
+                                )
                 commit_paths = (
-                    list(recovered_paths)
+                    [*recovered_paths, *recovered_log_paths]
                     if needs_attended_unchanged
-                    else [new_record_rel, *recovered_paths]
+                    else [
+                        *proposal_commit_paths,
+                        *recovered_paths,
+                        *recovered_log_paths,
+                    ]
                 )
                 commit_sha = None
                 commit_exc = None
@@ -57866,11 +58672,22 @@ def perform_coordinator_proposal_file(
                         with contextlib.suppress(OSError):
                             (git_root_res / rec_rel).unlink()
                         skipped_reasons.append((rec_rel, "commit-hook-rejected"))
+                    for rec_log_rel in recovered_log_paths:
+                        with contextlib.suppress(OSError):
+                            (git_root_res / rec_log_rel).unlink()
                     _run_git(
                         git_root_res,
-                        ["reset", "--quiet", "HEAD", "--", *recovered_paths],
+                        [
+                            "reset",
+                            "--quiet",
+                            "HEAD",
+                            "--",
+                            *recovered_paths,
+                            *recovered_log_paths,
+                        ],
                     )
                     recovered_paths = []
+                    recovered_log_paths = []
                     if needs_attended_unchanged:
                         return ProposalFilingResult(
                             filed=True,
@@ -57887,7 +58704,7 @@ def perform_coordinator_proposal_file(
                     try:
                         commit_outcome = _gch.offer_commit(
                             git_root_res,
-                            [new_record_rel],
+                            proposal_commit_paths,
                             message=commit_msg,
                             assume_yes=True,
                             interactive=False,
@@ -57962,19 +58779,17 @@ def perform_coordinator_proposal_file(
                                 f"needs-attended: the proposing plan could not be resolved: {exc}",
                                 skipped_backlog_reasons=tuple(lane_pre_skipped),
                             )
-                        target_text = target.read_text(encoding="utf-8")
-                        marked = mark_plan_attended(target_text, why=why or blocked_by)
+                        marked = mark_plan_attended(
+                            target, coord.path, why=why or blocked_by, id6=item_id6
+                        )
                         record_id6 = item_id6
                         new_record_rel = str(target.relative_to(coord.path)).replace(
                             "\\", "/"
                         )
-                        if marked == target_text:
+                        if not marked:
                             needs_attended_unchanged = True
                             commit_msg = f"Recover lane defect backlog items for {item_id6} (agent proposal)"
                         else:
-                            from agent_workflows import artifact_core as _core
-
-                            _core.atomic_write(target, marked)
                             commit_msg = f"plan({item_id6}): mark Attended: required (agent proposal)"
                     elif size == "small":
                         setid = f"prop-{item_id6}"
@@ -58037,7 +58852,9 @@ def perform_coordinator_proposal_file(
                         created_plan = matching[0]
                         plan_content = created_plan.read_text(encoding="utf-8")
                         record_id6 = (
-                            _meta_reader.read_loose_id(plan_content) or item_id6
+                            _meta_reader.read_mirror_id6(plan_content)
+                            or _meta_reader.read_loose_id(plan_content)
+                            or item_id6
                         )
 
                         from agent_workflows import artifact_core as _core
@@ -58045,23 +58862,21 @@ def perform_coordinator_proposal_file(
 
                         plan_content = plan_content.rstrip() + "\n\n" + body_text
                         _core.atomic_write(created_plan, plan_content)
-                        if gate_to_pass and "- Blocks-Release:" not in plan_content:
+                        _plan_ctx = _am.legacy_context(coord.path)
+                        _plan_state = _am.read(record_id6, project_context=_plan_ctx)
+                        if gate_to_pass and not (
+                            getattr(_plan_state, "fields", None) or {}
+                        ).get("blocks_release"):
                             _am.append(
-                                _am.LegacyTarget(created_plan, "plans", record_id6),
+                                record_id6,
                                 [
                                     {
                                         "op": "set",
                                         "fields": {"blocks_release": gate_to_pass},
                                     }
                                 ],
-                                legacy_render=_am.LegacyRender(
-                                    tag="same-status",
-                                    day=_core.utc_history_date(),
-                                    actor_label="aw run",
-                                    history=False,
-                                ),
-                                repo_root=coord.path,
-                                project_context=_am.legacy_context(coord.path),
+                                project_context=_plan_ctx,
+                                actor={"tool": "aw run"},
                             )
                         new_record_rel = str(
                             created_plan.relative_to(coord.path)
@@ -58136,9 +58951,11 @@ def perform_coordinator_proposal_file(
 
                     # Validate and materialize lane defect backlogs AFTER new_record_rel and
                     # record_id6 are resolved so st_mtime selection cannot pick a recovered file.
-                    recovered_paths, skipped_reasons = _stage_validated_lane_backlogs(
-                        coord.path, record_id6
-                    )
+                    (
+                        recovered_paths,
+                        recovered_log_paths,
+                        skipped_reasons,
+                    ) = _stage_validated_lane_backlogs(coord.path, record_id6)
                     last_skipped = tuple(skipped_reasons)
 
                     if needs_attended_unchanged and not recovered_paths:
@@ -58154,10 +58971,40 @@ def perform_coordinator_proposal_file(
                             skipped_backlog_reasons=tuple(skipped_reasons),
                         )
 
+                    proposal_commit_paths = []
+                    # The record's `meta/<id6>.jsonl` log is part of the record (spec 4.2).
+                    if not needs_attended_unchanged:
+                        proposal_commit_paths.append(new_record_rel)
+                        if record_id6:
+                            from agent_workflows.project_context import (
+                                project_records_dir as _prd,
+                            )
+
+                            _log_abs = _prd(coord.path) / "meta" / f"{record_id6}.jsonl"
+                            if not _log_abs.is_file() and new_record_rel.startswith(
+                                ".agents/"
+                            ):
+                                _log_abs = (
+                                    coord.path
+                                    / ".agents"
+                                    / "meta"
+                                    / f"{record_id6}.jsonl"
+                                )
+                            if _log_abs.is_file():
+                                with contextlib.suppress(ValueError):
+                                    proposal_commit_paths.append(
+                                        str(_log_abs.relative_to(coord.path)).replace(
+                                            "\\", "/"
+                                        )
+                                    )
                     commit_paths = (
-                        list(recovered_paths)
+                        [*recovered_paths, *recovered_log_paths]
                         if needs_attended_unchanged
-                        else [new_record_rel, *recovered_paths]
+                        else [
+                            *proposal_commit_paths,
+                            *recovered_paths,
+                            *recovered_log_paths,
+                        ]
                     )
                     commit_sha = None
                     commit_exc = None
@@ -58179,11 +59026,22 @@ def perform_coordinator_proposal_file(
                             with contextlib.suppress(OSError):
                                 (coord.path / rec_rel).unlink()
                             skipped_reasons.append((rec_rel, "commit-hook-rejected"))
+                        for rec_log_rel in recovered_log_paths:
+                            with contextlib.suppress(OSError):
+                                (coord.path / rec_log_rel).unlink()
                         _run_git(
                             coord.path,
-                            ["reset", "--quiet", "HEAD", "--", *recovered_paths],
+                            [
+                                "reset",
+                                "--quiet",
+                                "HEAD",
+                                "--",
+                                *recovered_paths,
+                                *recovered_log_paths,
+                            ],
                         )
                         recovered_paths = []
+                        recovered_log_paths = []
                         last_skipped = tuple(skipped_reasons)
                         if needs_attended_unchanged:
                             return ProposalFilingResult(
@@ -58201,7 +59059,7 @@ def perform_coordinator_proposal_file(
                         try:
                             commit_outcome = _gch.offer_commit(
                                 coord.path,
-                                [new_record_rel],
+                                proposal_commit_paths,
                                 message=commit_msg,
                                 assume_yes=True,
                                 interactive=False,
@@ -58558,7 +59416,9 @@ def integration_is_earned(
 DEPENDENCY_FATAL_RULES = frozenset(("check.ipd-dependency-ambiguous",))
 
 
-def _consuming_actions_for(plans: list[tuple[Path, str]]) -> dict[str, str]:
+def _consuming_actions_for(
+    plans: list[tuple[Path, str]], *, repo: Path | None = None
+) -> dict[str, str]:
     """Map each selected plan's path to the action THIS run would take on it (`runner_shared.action_for`).
 
     Spec 25kzda 2.9 makes `executed:` satisfaction ACTION-DEPENDENT, so the shared evaluator needs to
@@ -58571,10 +59431,20 @@ def _consuming_actions_for(plans: list[tuple[Path, str]]) -> dict[str, str]:
 
     out: dict[str, str] = {}
     for path, text in plans:
+        plan_state = None
         try:
-            fields = _lint.parse(text).meta_fields
-            kind = (fields.get("Kind") or "").strip()
-            status = (fields.get("Status") or "").strip()
+            if repo is not None:
+                plan_state, _raw = _read_state_for_path(repo, path, record_type="ipd")
+            if plan_state is not None:
+                sfields = plan_state.fields
+                kind = str(
+                    sfields.get("plan_role") or sfields.get("kind") or ""
+                ).strip()
+                status = str(sfields.get("status") or "").strip()
+            else:
+                fields = _lint.parse(text).meta_fields
+                kind = (fields.get("Kind") or "").strip()
+                status = (fields.get("Status") or "").strip()
         except Exception:
             continue
         # FAIL CLOSED, EXPLICITLY. Only a plan whose `- Status:` we actually READ may claim the
@@ -58589,7 +59459,9 @@ def _consuming_actions_for(plans: list[tuple[Path, str]]) -> dict[str, str]:
             if status.strip().lower() == "draft":
                 from agent_workflows import ipd_authoring
 
-                complete = ipd_authoring.authoring_placeholders_resolved(text)
+                complete = ipd_authoring.authoring_placeholders_resolved(
+                    text, state=plan_state
+                )
             action = action_for(kind, status, authoring_complete=complete)
         except Exception:
             continue
@@ -58634,7 +59506,10 @@ def preflight_dependency_findings(
     if not plans:
         return []
     drift = _ce.evaluate_ipd_dependencies(
-        repo, phase=phase, plans=plans, actions=_consuming_actions_for(plans)
+        repo,
+        phase=phase,
+        plans=plans,
+        actions=_consuming_actions_for(plans, repo=repo),
     )
     return [(d.location, d.rule, d.detail) for d in drift]
 
@@ -60801,6 +61676,8 @@ def spec_edit_record(
     acks: "Mapping[str, str]",
     *,
     state: str,
+    repo: Path | None = None,
+    meta_state: Any = None,
 ) -> dict[str, Any]:
     """The durable, spec-FILTERED view of one item's two-way scope reconciliation (E-03).
 
@@ -60817,11 +61694,24 @@ def spec_edit_record(
     ``state`` must be one of the three constants above and is stored verbatim, because the renderer's
     honesty depends on distinguishing "reconciled and clean" from "we could not tell".
     """
-    if plan_path is not None:
-        try:
-            declared = declared_spec_paths(plan_path.read_text(encoding="utf-8"))
-        except OSError:
-            declared = []
+    if meta_state is not None:
+        declared = declared_spec_paths("", state=meta_state)
+    elif plan_path is not None:
+        if repo is not None:
+            from agent_workflows import artifact_meta as _meta
+
+            p = plan_path if plan_path.is_absolute() else (repo / plan_path)
+            try:
+                with _meta.scan_once(), _meta.ephemeral_if_uninitialized():
+                    st, _raw = _read_state_for_path(repo, p, record_type="ipd")
+                declared = declared_spec_paths("", state=st) if st is not None else []
+            except OSError:
+                declared = []
+        else:
+            try:
+                declared = declared_spec_paths(plan_path.read_text(encoding="utf-8"))
+            except OSError:
+                declared = []
     else:
         declared = []
     modified_not_declared = sorted(p for p in (reasons or {}) if p.endswith(".spec.md"))
@@ -60849,6 +61739,7 @@ def spec_edit_summary(repo: Path, state: "Mapping[str, Any]") -> dict[str, Any]:
     `spec_edit_record`, while one carrying neither degrades to `not_finalized`, which is the honest
     reading rather than a clean one.
     """
+    from agent_workflows import artifact_meta as _meta
     from agent_workflows import run_selection_policy as _rsp
 
     declared: dict[str, list[str]] = {}
@@ -60866,75 +61757,88 @@ def spec_edit_summary(repo: Path, state: "Mapping[str, Any]") -> dict[str, Any]:
             "reviewed",
         }
     )
-    for item in state.get("queue", []) or ():
-        if not isinstance(item, Mapping):
-            continue
-        has_spec_record = bool(item.get("spec_edits")) or isinstance(
-            item.get("spec_edits_reconciliation"), Mapping
-        )
-        if not has_spec_record:
-            if _rsp.is_pre_executed_skip_item(item):
+    with _meta.scan_once(), _meta.ephemeral_if_uninitialized():
+        for item in state.get("queue", []) or ():
+            if not isinstance(item, Mapping):
                 continue
-            if str(item.get("action") or "").strip() == "skip" and not item.get(
-                "attempts"
+            has_spec_record = bool(item.get("spec_edits")) or isinstance(
+                item.get("spec_edits_reconciliation"), Mapping
+            )
+            if not has_spec_record:
+                if _rsp.is_pre_executed_skip_item(item):
+                    continue
+                if str(item.get("action") or "").strip() == "skip" and not item.get(
+                    "attempts"
+                ):
+                    continue
+                if (
+                    not item.get("attempts")
+                    and str(item.get("status") or "").strip() in _undispatched_statuses
+                ):
+                    continue
+            id6 = str(item.get("id6") or "?")
+            plan_path = queue_plan_path(repo, item)
+            st: Any = None
+            if plan_path is not None:
+                raw_id6 = item.get("id6")
+                id6_arg = raw_id6 if isinstance(raw_id6, str) else None
+                try:
+                    st, _raw = _read_state_for_path(
+                        repo, plan_path, record_type="ipd", id6=id6_arg
+                    )
+                except OSError:
+                    st = None
+                specs = declared_spec_paths("", state=st) if st is not None else []
+                if specs:
+                    declared[id6] = specs
+            record = item.get("spec_edits") or None
+            if not record and isinstance(
+                item.get("spec_edits_reconciliation"), Mapping
             ):
+                legacy = item["spec_edits_reconciliation"]
+                if legacy.get("refused"):
+                    record = spec_edit_record(
+                        plan_path,
+                        legacy.get("reasons") or {},
+                        legacy.get("acks") or {},
+                        state=SPEC_RECONCILE_REFUSED,
+                        repo=repo,
+                        meta_state=st,
+                    )
+                else:
+                    record = spec_edit_record(
+                        plan_path,
+                        legacy.get("reasons") or {},
+                        legacy.get("acks") or {},
+                        state=SPEC_RECONCILED,
+                        repo=repo,
+                        meta_state=st,
+                    )
+            if not record:
+                # Only an item that could have finalized is interesting here. A queued/never-dispatched
+                # item is reported as not-finalized too, which is correct: nothing vouched for its scope.
+                not_finalized.append(id6)
                 continue
-            if (
-                not item.get("attempts")
-                and str(item.get("status") or "").strip() in _undispatched_statuses
-            ):
+            rec_state = record.get("state")
+            if rec_state == SPEC_RECONCILE_REFUSED:
+                refused.append(id6)
                 continue
-        id6 = str(item.get("id6") or "?")
-        plan_path = queue_plan_path(repo, item)
-        if plan_path is not None:
-            try:
-                specs = declared_spec_paths(plan_path.read_text(encoding="utf-8"))
-            except OSError:
-                specs = []
-            if specs:
-                declared[id6] = specs
-        record = item.get("spec_edits") or None
-        if not record and isinstance(item.get("spec_edits_reconciliation"), Mapping):
-            legacy = item["spec_edits_reconciliation"]
-            if legacy.get("refused"):
-                record = spec_edit_record(
-                    plan_path,
-                    legacy.get("reasons") or {},
-                    legacy.get("acks") or {},
-                    state=SPEC_RECONCILE_REFUSED,
-                )
-            else:
-                record = spec_edit_record(
-                    plan_path,
-                    legacy.get("reasons") or {},
-                    legacy.get("acks") or {},
-                    state=SPEC_RECONCILED,
-                )
-        if not record:
-            # Only an item that could have finalized is interesting here. A queued/never-dispatched
-            # item is reported as not-finalized too, which is correct: nothing vouched for its scope.
-            not_finalized.append(id6)
-            continue
-        rec_state = record.get("state")
-        if rec_state == SPEC_RECONCILE_REFUSED:
-            refused.append(id6)
-            continue
-        if rec_state == SPEC_NOT_FINALIZED:
-            not_finalized.append(id6)
-            continue
-        reconciled.append(
-            {
-                "id6": id6,
-                "setid": item.get("setid"),
-                "declared": list(record.get("declared") or []),
-                "modified_not_declared": list(
-                    record.get("modified_not_declared") or []
-                ),
-                "declared_not_modified": list(
-                    record.get("declared_not_modified") or []
-                ),
-            }
-        )
+            if rec_state == SPEC_NOT_FINALIZED:
+                not_finalized.append(id6)
+                continue
+            reconciled.append(
+                {
+                    "id6": id6,
+                    "setid": item.get("setid"),
+                    "declared": list(record.get("declared") or []),
+                    "modified_not_declared": list(
+                        record.get("modified_not_declared") or []
+                    ),
+                    "declared_not_modified": list(
+                        record.get("declared_not_modified") or []
+                    ),
+                }
+            )
     return {
         "declared": declared,
         "reconciled": reconciled,

@@ -1,11 +1,13 @@
+---
+subject: re772u
+subject_type: ipd
+---
+<!-- aw-managed: review metadata lives in .aw/records/meta/re772u.jsonl; use aw show re772u; agents read .aw/AGENT_QUICKSTART.md -->
 # Review: deliver Order 07's run-scratch relocation to the shipped surface, orchestrator re772u (Set wfartifacts)
 
-- Subject-Id: re772u
-- Subject-Type: ipd
-- Reviewed-At: 2026-09-12
-- Reviewer: opencode its_direct/pt3-claude-opus-5-1m-us
-- Verdict: APPROVE WITH REVISIONS APPLIED
-- Readiness: go-pending-approval
+## Readiness
+
+go-pending-approval
 
 ## Round 1
 

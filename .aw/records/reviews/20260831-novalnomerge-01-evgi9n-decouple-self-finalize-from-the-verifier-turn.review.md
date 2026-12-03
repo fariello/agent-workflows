@@ -1,10 +1,9 @@
+---
+subject: evgi9n
+subject_type: ipd
+---
+<!-- aw-managed: review metadata lives in .aw/records/meta/evgi9n.jsonl; use aw show evgi9n; agents read .aw/AGENT_QUICKSTART.md -->
 # Review: Decouple self-finalize from the verifier turn and earn integration with a driver-run suite
-
-- Subject-Id: evgi9n
-- Subject-Type: ipd
-- Reviewed-At: 2026-08-31
-- Reviewer: opencode/its_direct/pt3-claude-opus-5-1m-us
-- Verdict: APPROVE WITH REVISIONS APPLIED
 
 ## Round 1
 

@@ -1,15 +1,8 @@
-- Id: mzy2so
-- Status: done
-- Blocks-Release: next
-- Set: l2depgate
-- Priority: high
-- Work-Kind: bug
-- Summary: make test-all fails a level-2 wind-down test: an item with an UNMET dependency is started during a level-2 stop, blocking zpbx7o's whole-Set verification
-
-## Workflow history
-- 2026-09-01 done (aw set): FIXED by 33dc8264. Diagnosed as a FIXTURE bug, not a product defect: no product file was touched. Two independent faults, each silently yielding a dependency-FREE item so the driver correctly treated it as runnable: (1) _PLAN_TEMPLATE placed the metadata bullets BEFORE the H1 title, and the IPD spec defines the block as coming AFTER it, so the shared structural reader saw no fields (verified: template shape -> ([], None); canonical order -> the declared edge); (2) the test injected a LEGACY '- Dependencies:' field whose own comment claimed oc_runipd._DEPS_RE reads it, but 8guhs0 deliberately deleted _DEPS_RE, making '- Item-Dependencies:' canonical. The corrected fixture creates a REAL 'open' backlog item so the edge resolves (preflight passes) yet stays unsatisfied, keeping cb0001 at depth 0 as the genuine set-B competitor. IMPORTANT: my first fix passed VACUOUSLY (an executed:cb0001 edge made cb0001 a prerequisite, so sabotaging the gate outright still left it green); the final fixture is sabotage-verified twice, failing when the dependency gate always passes AND when the level-2 boundary decline is disabled. make test-all: 5 failed -> 4 failed, 4394 passed. The 4 remaining are pre-existing CLI-surface declaration checks (65 undeclared parser leaves), reproduced at 5e5da9a0 and owned by 0soncw's Scope-Paths (command_surface.py).
-- 2026-09-01 created (aw backlog): Found performing zpbx7o's whole-Set verification (checklist item 3), whose V-01 requires pasted make test-all output. Pre-existing (reproduced at 5e5da9a0, before this session's commits) and invisible to a bare pytest because the test is slow-marked. Falsified the obvious 'stale legacy dependency field' explanation by rewriting the fixture to the canonical field: it still fails. Carries a next-place-to-look pointer at oc_runipd.py:5837 as a hypothesis, not a diagnosis.
-
+---
+id: mzy2so
+status: done
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/mzy2so.jsonl; use `aw show mzy2so`; agents read .aw/AGENT_QUICKSTART.md -->
 `make test-all` fails `tests/test_runner_stop_levels12.py::Level2Tests::
 test_level_2_leaves_another_sets_runnable_item_queued_when_this_set_is_blocked`. Found while performing
 `zpbx7o`'s whole-Set verification (checklist item 3), whose V-01 REQUIRES pasted `make test-all` output
@@ -65,3 +58,7 @@ plausibly owned by the `awcmdsurf`/`0soncw` command-surface work; that attributi
 
 CONSEQUENCE FOR THE RELEASE: `zpbx7o` is a 2.0.0 release blocker and cannot honestly finalize while its
 required `make test-all` evidence is red. Spec `c4gd2h` therefore also stays `implementing`.
+
+## Summary
+
+make test-all fails a level-2 wind-down test: an item with an UNMET dependency is started during a level-2 stop, blocking zpbx7o's whole-Set verification

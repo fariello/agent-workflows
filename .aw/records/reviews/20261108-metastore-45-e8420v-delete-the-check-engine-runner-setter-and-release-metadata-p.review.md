@@ -1,10 +1,9 @@
+---
+subject: e8420v
+subject_type: ipd
+---
+<!-- aw-managed: review metadata lives in .aw/records/meta/e8420v.jsonl; use aw show e8420v; agents read .aw/AGENT_QUICKSTART.md -->
 # Review findings: plan e8420v
-
-- Subject-Id: e8420v
-- Subject-Type: ipd
-- Reviewed-At: 2026-11-14
-- Reviewer: antigravity/gemini-3.8-flash
-- Verdict: APPROVE WITH REVISIONS APPLIED
 
 ## Round 1
 

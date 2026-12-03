@@ -1,11 +1,13 @@
+---
+subject: wmnmei
+subject_type: ipd
+---
+<!-- aw-managed: review metadata lives in .aw/records/meta/wmnmei.jsonl; use aw show wmnmei; agents read .aw/AGENT_QUICKSTART.md -->
 # Review: decide what a frozen begin base means once main has moved, child wmnmei (Set rcptstale)
 
-- Subject-Id: wmnmei
-- Subject-Type: ipd
-- Reviewed-At: 2026-09-09
-- Reviewer: opencode its_direct/pt3-claude-opus-5-1m-us
-- Verdict: REVIEWED - OPEN QUESTIONS
-- Readiness: no-go
+## Readiness
+
+no-go
 
 ## Round 1
 

@@ -1,13 +1,13 @@
-- Id: i8dc07
-- Status: graduated
-- Graduated-To: cliverbs
-- Set: cliverbs
-- Work-Kind: feature
-- Priority: medium
-- Summary: Add verb-first top-level CLI commands and unify read-only views under aw show
-- Short-Description: Add verb-first top-level CLI commands and unify read-only views under aw show
-
+---
+id: i8dc07
+status: graduated
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/i8dc07.jsonl; use `aw show i8dc07`; agents read .aw/AGENT_QUICKSTART.md -->
 > Write and proofread this backlog item per the technical writing standard, `.aw/system/workflows/technical-writing/technical-writing.md` (`.agents/workflows/technical-writing/technical-writing.md` in a legacy-layout install), including requirement 12 (diagrams).
+
+## Summary
+
+Add verb-first top-level CLI commands and unify read-only views under aw show
 
 ## Scope
 
@@ -116,7 +116,3 @@ Every top-level verb is a thin, well-documented front door over the existing cor
   3. **Keep both `aw reviews` and `aw show` equally documented.** Avoids migration, but preserves two competing read-only surfaces.
 - Recommendation: Option 2 (remove `aw reviews` outright in 2.0.0 once `aw show decisions` ships, updating all 13 references).
 - Resolution or deferral rationale: RESOLVED 2026-11-22 by the user via /askme: Option B (remove `aw reviews` outright in 2.0.0 once `aw show decisions` ships, and update all 13 references across code, tests, and docs). No reason was given.
-
-## Workflow history
-- 2026-11-23 graduated (aw set): Graduated to spec ogd2nv (to-review) and review-ready Set cliverbs (lmlji2, m7jcis, p06t7i, xocj8i)
-- 2026-11-22 created (aw backlog): Add verb-first top-level CLI commands and unify read-only views under aw show

@@ -53,6 +53,7 @@ from pathlib import Path
 
 import pytest
 
+from agent_workflows import artifact_meta as _meta
 from agent_workflows import check_engine as ce
 from agent_workflows import ipd_lint
 from agent_workflows import ipd_schema as S
@@ -88,39 +89,84 @@ def _plan(
     date: str = "2026-08-27",
     setid: str = "demo",
 ) -> Path:
-    pend = repo / ".aw" / "records" / "plans" / "pending"
-    p = pend / f"{date.replace('-', '')}-{setid}-{order:02d}-{id6}-p.ipd.md"
-    text = RecordBuilder().plan(
-        title=id6,
-        when=date,
-        plan_role="child",
-        scope_paths="x.py",
-        item_dependencies=item_deps if item_deps is not None else "none",
-        status="draft",
-        set=setid,
-        order=order,
-        id6=id6,
-        history=[f"- {date} draft (t): x"],
-        body="## Goal\ng",
-        raw_fields={"Item-Dependencies": None} if item_deps is None else None,
-        text_only=True,
+    meta_log = repo / ".aw" / "records" / "meta" / f"{id6}.jsonl"
+    if meta_log.is_file():
+        # Deliberate duplicate-id6 collision fixture (two plan files claiming the same id6):
+        # keep the first plan's companion log intact and write a second plan file claiming id6.
+        pend = repo / ".aw" / "records" / "plans" / "pending"
+        pend.mkdir(parents=True, exist_ok=True)
+        p = pend / f"{date.replace('-', '')}-{setid}-{order:02d}-{id6}-p.ipd.md"
+        text = RecordBuilder().plan(
+            title=id6,
+            when=date,
+            plan_role="child",
+            scope_paths="x.py",
+            item_dependencies=item_deps if item_deps is not None else "none",
+            status="draft",
+            set=setid,
+            order=order,
+            id6=id6,
+            slug="p",
+            body="## Goal\ng",
+            text_only=True,
+        )
+        assert isinstance(text, str)
+        p.write_text(text, encoding="utf-8")
+        return p
+
+    raw_fields: dict[str, object] | None = None
+    eff_deps: object = item_deps if item_deps is not None else "none"
+    if item_deps is None:
+        raw_fields = {"Item-Dependencies": None}
+    elif isinstance(item_deps, str) and item_deps not in ("none", "unresolved"):
+        # If the string contains duplicate edges that artifact_meta.create validates on strings,
+        # encode the structured edge list so the event log stays valid while evaluate_ipd_dependencies
+        # sees the exact duplicate edge string and reports check.ipd-dependency-malformed.
+        _edges, _ready, err = S.parse_item_dependencies(item_deps)
+        if err and "duplicate Item-Dependencies edge" in err:
+            structured_edges = []
+            for tok in [t.strip() for t in item_deps.split(",") if t.strip()]:
+                e_one, _r, e_err = S.parse_item_dependencies(tok)
+                if not e_err and e_one:
+                    e0 = e_one[0]
+                    structured_edges.append(
+                        {
+                            "condition": e0.kind,
+                            "target_type": e0.target_type,
+                            "required_status": e0.status,
+                            "target_id6": e0.id6,
+                            "raw": e0.canonical(),
+                        }
+                    )
+            if structured_edges:
+                eff_deps = structured_edges
+    return Path(
+        RecordBuilder(repo).plan(
+            title=id6,
+            when=date,
+            plan_role="child",
+            scope_paths="x.py",
+            item_dependencies=eff_deps,  # type: ignore[arg-type]
+            status="draft",
+            set=setid,
+            order=order,
+            id6=id6,
+            slug="p",
+            body="## Goal\ng",
+            raw_fields=raw_fields,
+        )
     )
-    assert isinstance(text, str)
-    p.write_text(text, encoding="utf-8")
-    return p
 
 
 def _spec(repo: Path, *, id6: str, status: str = "draft") -> Path:
-    d = repo / ".aw" / "records" / "specs"
-    d.mkdir(parents=True, exist_ok=True)
-    p = d / f"20260101-1200-01-{id6}-s.spec.md"
-    p.write_text(
-        RecordBuilder().spec(
-            id6=id6, status=status, body="## Summary\ns", text_only=True
-        ),
-        encoding="utf-8",
+    return Path(
+        RecordBuilder(repo).spec(
+            id6=id6,
+            status=status,
+            slug="s",
+            body="## Summary\ns",
+        )
     )
-    return p
 
 
 # Rules sharing the `check.ipd-` prefix that are NOT cross-IPD dependency rules, and so must not be
@@ -605,18 +651,36 @@ class PhasedLintTests(unittest.TestCase):
             when="2026-08-27",
             plan_role="child",
             scope_paths="x.py",
-            item_dependencies=item_deps if item_deps is not None else "none",
+            item_dependencies="none",
             status="draft",
             set="demo",
             order=1,
             id6="aaaaaa",
-            history=["- 2026-08-27 draft (t): x"],
             body="## Goal\ng",
-            raw_fields={"Item-Dependencies": None} if item_deps is None else None,
             text_only=True,
         )
         assert isinstance(text, str)
-        return ipd_lint.parse(text)
+        fields: dict[str, object] = {
+            "plan_role": "child",
+            "author": "tester",
+            "scope_paths": "x.py",
+            "priority": "medium",
+            "work_kind": "chore",
+            "highest_e_allocated": "01",
+        }
+        if item_deps is not None:
+            fields["item_dependencies"] = item_deps
+        state = _meta.State(
+            id6="aaaaaa",
+            type="ipd",
+            status="draft",
+            title="x",
+            set_id="demo",
+            order_nn=1,
+            created_day="2026-08-27",
+            fields=fields,
+        )
+        return ipd_lint.parse(text, state=state)
 
     #: (case, the statement or None to omit the field, {phase: (blocking codes, advisory codes)}
     #: given as a dict keyed by phase or by the sentinel "*" meaning every phase, why this row exists)
@@ -974,12 +1038,9 @@ class GrandfatheringTests(unittest.TestCase):
 
 def _plan_from_spec(repo: Path, *, id6: str, order: int, from_spec: str) -> Path:
     """A plan carrying a `- From-Spec:` line (the fixture `_plan` does not emit one)."""
-    pend = repo / ".aw" / "records" / "plans" / "pending"
-    pend.mkdir(parents=True, exist_ok=True)
     date = "2026-08-30"
-    p = pend / f"{date.replace('-', '')}-demo-{order:02d}-{id6}-p.ipd.md"
-    p.write_text(
-        RecordBuilder().plan(
+    return Path(
+        RecordBuilder(repo).plan(
             title=id6,
             when=date,
             plan_role="child",
@@ -990,13 +1051,10 @@ def _plan_from_spec(repo: Path, *, id6: str, order: int, from_spec: str) -> Path
             set="demo",
             order=order,
             id6=id6,
-            history=[f"- {date} draft (t): x"],
+            slug="p",
             body="## Goal\ng",
-            text_only=True,
-        ),
-        encoding="utf-8",
+        )
     )
-    return p
 
 
 class FromSpecSchemaRecognitionTests(unittest.TestCase):
@@ -1200,17 +1258,12 @@ class FromSpecDanglingRuleTests(unittest.TestCase):
                 elif kind == "plain":
                     _plan(repo, id6=id6, order=1, item_deps="none")
                 else:
-                    d = repo / ".aw" / "records" / "specs"
-                    d.mkdir(parents=True, exist_ok=True)
-                    (d / f"20260101-1200-02-{id6}-s.spec.md").write_text(
-                        RecordBuilder().spec(
-                            id6=id6,
-                            status="draft",
-                            from_spec=from_spec,
-                            body="## Summary\ns",
-                            text_only=True,
-                        ),
-                        encoding="utf-8",
+                    RecordBuilder(repo).spec(
+                        id6=id6,
+                        status="draft",
+                        slug="s",
+                        from_spec=from_spec,
+                        body="## Summary\ns",
                     )
             drift = ce.check_from_spec_dangling(repo)
             problems = []

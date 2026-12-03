@@ -1,31 +1,17 @@
+---
+id: hdep9j
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/hdep9j.jsonl; use `aw show hdep9j`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Confirm render_stream.py typecheck fix and guard the non-dict reasons fallback
 
-- Date: 2026-10-11
-- Kind: child
-- Concern: The `make typecheck` gate (`python3 -m mypy agent_workflows`) reported an `[operator]` error in `agent_workflows/render_stream.py` because `d in reasons` was evaluated on a value mypy typed as a union (the `it.get("unsatisfied_dependency_reasons") or {}` result), which had been papered over with a `# type: ignore[operator]  # checker-limitation` comment.
-- Scope: Confirm the error is gone at HEAD, keep the narrowing fix (`reasons_map = reasons if isinstance(reasons, dict) else {}`) in `render_stream.render_run_summary_table`, and add a behavioral regression test proving the non-dict fallback renders bare dependency tokens instead of crashing or mis-rendering.
-- Scope-Paths: agent_workflows/render_stream.py, tests/test_dependency_block_reporting.py
-- Item-Dependencies: none
-- Status: executed
-- Readiness: go-pending-approval
-- Work-Kind: bug
-- Priority: medium
-- From-Backlog: 2rm0gz
-- Blocks-Release: next
-- Set: 2rm0gz
-- Order: 1
-- Highest E allocated: 03
-- Author: opencode
-- Id: hdep9j
+## Concern
 
-## Workflow history
-- 2026-10-13 executed (aw agy run model=Gemini-3.8-Flash-High): aw agy run self-finalize: hdep9j verified (set 2rm0gz, attempt 1). [Scope reconciliation - in-scope-unmodified agent_workflows/render_stream.py: declared-but-unmodified (auto-acknowledged by aw agy run)]
-- 2026-10-13 approved (aw set): status set to approved
-- 2026-10-13 reviewed (aw set): plan-review done
+The `make typecheck` gate (`python3 -m mypy agent_workflows`) reported an `[operator]` error in `agent_workflows/render_stream.py` because `d in reasons` was evaluated on a value mypy typed as a union (the `it.get("unsatisfied_dependency_reasons") or {}` result), which had been papered over with a `# type: ignore[operator]  # checker-limitation` comment.
 
-- 2026-10-12 /plan-review (opencode its_direct/pt3-claude-opus-5.5-1m-us): APPROVE WITH REVISIONS APPLIED; PR-001..PR-005
-- 2026-10-12 to-review (opencode): authored from backlog 2rm0gz; findings show the code fix already landed in 7f5b18f3d, plan scoped to verification plus a regression test.
-- 2026-10-12 draft (opencode): created.
+## Scope
+
+Confirm the error is gone at HEAD, keep the narrowing fix (`reasons_map = reasons if isinstance(reasons, dict) else {}`) in `render_stream.render_run_summary_table`, and add a behavioral regression test proving the non-dict fallback renders bare dependency tokens instead of crashing or mis-rendering.
 
 ## Goal
 

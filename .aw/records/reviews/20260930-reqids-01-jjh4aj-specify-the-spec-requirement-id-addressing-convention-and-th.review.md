@@ -1,11 +1,9 @@
+---
+subject: jjh4aj
+subject_type: ipd
+---
+<!-- aw-managed: review metadata lives in .aw/records/meta/jjh4aj.jsonl; use aw show jjh4aj; agents read .aw/AGENT_QUICKSTART.md -->
 # Review findings: plan jjh4aj
-
-- Subject-Id: jjh4aj
-- Subject-Type: ipd
-- Reviewed-At: 2026-09-30
-- Reviewer: opencode/its_direct/pt3-claude-opus-5-1m-us
-- Verdict: APPROVE WITH REVISIONS APPLIED
-- Findings: PR-R01 (HIGH, fixed), PR-R02 (HIGH, fixed), PR-R03 (MEDIUM, fixed), PR-R04 (MEDIUM, fixed), PR-R05 (MEDIUM, fixed), PR-R06 (LOW, fixed), PR-R07 (LOW, fixed)
 
 ## Round 1
 

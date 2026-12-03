@@ -1,10 +1,9 @@
+---
+subject: 9iq461
+subject_type: ipd
+---
+<!-- aw-managed: review metadata lives in .aw/records/meta/9iq461.jsonl; use aw show 9iq461; agents read .aw/AGENT_QUICKSTART.md -->
 # Review: close a backlog item inside the lane so nothing writes to the shared checkout mid-run, child 9iq461 (Set dirtygates)
-
-- Subject-Id: 9iq461
-- Subject-Type: ipd
-- Reviewed-At: 2026-09-13
-- Reviewer: opencode its_direct/pt3-claude-opus-5-1m-us
-- Verdict: APPROVE WITH REVISIONS APPLIED
 
 ## Round 1
 

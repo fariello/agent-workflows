@@ -1,18 +1,8 @@
-- Id: mw0s1y
-- Status: done
-- Graduated-To: id6slotgate
-- Blocks-Release: next
-- Set: id6slotgate
-- Priority: medium
-- Work-Kind: bug
-- Summary: Three walkthroughs reuse their source plan's id6 in their own filename identity slot, violating D140 and the walkthroughs README
-
-## Workflow history
-- 2026-10-01 set (aw backlog): closed by aw oc run: IPD aisk5z executed (every IPD carrier is executed and this run executed .aw/records/plans/executed/20260929-id6slotgate-01-aisk5z-retire-the-walkthrough-identity-slot-defect-unpin-the-census.ipd.md); evidence .aw/records/plans/executed/20260929-id6slotgate-01-aisk5z-retire-the-walkthrough-identity-slot-defect-unpin-the-census.ipd.md
-- 2026-10-01 note (aw backlog): Remediation confirmed shipped in IPD nrqo90 (commit e83cb542): the three walkthroughs were renamed with their own minted id6 and typed - Target-Id: pointers, and aw find y5od1h no longer returns a duplicate walkthrough record. The residual defect is the frozen census guard in test_walkthrough_id6.py, fixed by IPD aisk5z.
-- 2026-09-29 set (aw backlog): graduated by run run-20260928T235632Z-1358353: aisk5z
-- 2026-09-21 created (aw backlog): Three walkthroughs reuse their source plan's id6 in their own filename identity slot, violating D140 and the walkthroughs README
-
+---
+id: mw0s1y
+status: done
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/mw0s1y.jsonl; use `aw show mw0s1y`; agents read .aw/AGENT_QUICKSTART.md -->
 MEASURED 2026-09-21 while executing IPD paw8so. This is the DATA half of the defect; the missing DETECTION is filed separately as `e2j5w4`.
 
 THE VIOLATION. Three walkthroughs carry their source PLAN's id6 in their own `YYYYMMDD-<setid>-NN-<id6>-<slug>` filename identity slot while declaring no `- Id:` of their own:
@@ -30,3 +20,7 @@ MEASURED POPULATION CONTEXT. Of 24 walkthroughs: 8 are conformant (own `- Id:` e
 WHY IT GATES A RELEASE. `Work-Kind: bug`, and AGENTS.md's standing rule is that a live bug carries `Blocks-Release`. The user-perceptible effect: `aw find y5od1h` returns two artifacts for one identity, so an id6 no longer names exactly one file, which is the cross-tree handle every typed link depends on.
 
 DO NOT RENAME THESE RECORDS WITHOUT A MAINTAINER DECISION. Renaming a record under `.aw/records/` rewrites tracked history that other artifacts cite by name; paw8so's execution contract explicitly forbade the executor from doing it and required reporting instead. `aw rename --to-id6` is ALSO a measured no-op on an already-clustered name, so no single existing verb performs this repair.
+
+## Summary
+
+Three walkthroughs reuse their source plan's id6 in their own filename identity slot, violating D140 and the walkthroughs README

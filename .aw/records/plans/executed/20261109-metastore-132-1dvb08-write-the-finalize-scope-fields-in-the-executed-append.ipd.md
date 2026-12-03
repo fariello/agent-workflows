@@ -1,34 +1,19 @@
+---
+id: 1dvb08
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/1dvb08.jsonl; use `aw show 1dvb08`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Write the finalize scope fields in the executed append
-
-- Date: 2026-11-09
-- Kind: child
-- Concern: Spec `4sd62s` Sections 4.2c and 4.4 (artifact metadata store) require finalize to write `scope_result`, `out_of_scope_paths`, and `widened_paths` in the `executed` transition append. Today `agent_workflows/ipd_lifecycle.py::_finalize_transaction` rewrites `- Scope-Exceeded:` on disk after moving the plan (41 tracked plans carry it, plan `xexn45` F-05, metadata writer migration). This plan is a round-3 split from plan `8q27jt` (attestation, finalize scope, and retirement writers), itself split from `xexn45`.
-- Scope: Render and load `- Scope-Exceeded:` plus enforce finalize-owned field invariants in `agent_workflows/artifact_meta.py`, thread same-append `extra_events` through `agent_workflows/status_set.py` so `agent_workflows/ipd_lifecycle.py::_finalize_transaction` emits `scope_result`, `out_of_scope_paths`, and `widened_paths` in the `executed` append and deletes `_insert_scope_exceeded_metadata`, and add behavioral coverage in `tests/test_writers_scope_fields.py` (`8q27jt` E-03, finalize subset). Depends on plan `9qhtrc` (finalize scope path-root rule). EXCLUDES: orchestrator retirement checklist prose (`8q27jt`) and the `finalize` event payload (`nq1src`).
-- Scope-Paths: agent_workflows/artifact_meta.py, agent_workflows/status_set.py, agent_workflows/ipd_lifecycle.py, tests/test_writers_scope_fields.py, .aw/records/plans/pending/20261109-metastore-132-1dvb08-write-the-finalize-scope-fields-in-the-executed-append.ipd.md
-- Item-Dependencies: executed:tve77h, executed:2xwb9b, executed:7yr827, executed:9qhtrc
-- Status: executed
-- Readiness: go-pending-approval
-- Review-Depth: complex
-- From-Spec: 4sd62s
-- Work-Kind: feature
-- Priority: high
-- Blocks-Release: next
-- Set: metastore
-- Order: 132
-- Highest E allocated: 03
-- Author: opencode its_direct/pt3-claude-opus-5.5-1m-us
-- Id: 1dvb08
 
 > Write and proofread this plan per the technical writing standard, `.aw/system/workflows/technical-writing/technical-writing.md` (`.agents/workflows/technical-writing/technical-writing.md` in a legacy-layout install), including requirement 12 (diagrams).
 
-## Workflow history
-- 2026-11-17 executed (aw agy run model=Gemini-4-Hydrogen-High): aw agy run self-finalize: 1dvb08 verified (set metastore, attempt 1).
-- 2026-11-16 approved (aw set): status set to approved
-- 2026-11-13 reviewed (aw set): APPROVE WITH REVISIONS APPLIED; PR-001..PR-005 FIXED
+## Concern
 
-- 2026-11-13 /plan-review (antigravity/gemini): APPROVE WITH REVISIONS APPLIED; PR-001..PR-005 FIXED; review record .aw/records/reviews/20261109-metastore-132-1dvb08-write-the-finalize-scope-fields-in-the-executed-append.review.md
-- 2026-11-09 to-review (opencode its_direct/pt3-claude-opus-5.5-1m-us): split from 8q27jt (round 3, research nj8zdp guidance).
-- 2026-11-09 draft (opencode its_direct/pt3-claude-opus-5.5-1m-us): created.
+Spec `4sd62s` Sections 4.2c and 4.4 (artifact metadata store) require finalize to write `scope_result`, `out_of_scope_paths`, and `widened_paths` in the `executed` transition append. Today `agent_workflows/ipd_lifecycle.py::_finalize_transaction` rewrites `- Scope-Exceeded:` on disk after moving the plan (41 tracked plans carry it, plan `xexn45` F-05, metadata writer migration). This plan is a round-3 split from plan `8q27jt` (attestation, finalize scope, and retirement writers), itself split from `xexn45`.
+
+## Scope
+
+Render and load `- Scope-Exceeded:` plus enforce finalize-owned field invariants in `agent_workflows/artifact_meta.py`, thread same-append `extra_events` through `agent_workflows/status_set.py` so `agent_workflows/ipd_lifecycle.py::_finalize_transaction` emits `scope_result`, `out_of_scope_paths`, and `widened_paths` in the `executed` append and deletes `_insert_scope_exceeded_metadata`, and add behavioral coverage in `tests/test_writers_scope_fields.py` (`8q27jt` E-03, finalize subset). Depends on plan `9qhtrc` (finalize scope path-root rule). EXCLUDES: orchestrator retirement checklist prose (`8q27jt`) and the `finalize` event payload (`nq1src`).
 
 ## Goal
 

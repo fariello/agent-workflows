@@ -1,11 +1,9 @@
+---
+subject: kfbom1
+subject_type: ipd
+---
+<!-- aw-managed: review metadata lives in .aw/records/meta/kfbom1.jsonl; use aw show kfbom1; agents read .aw/AGENT_QUICKSTART.md -->
 # Review findings: plan kfbom1
-
-- Subject-Id: kfbom1
-- Subject-Type: ipd
-- Reviewed-At: 2026-10-01
-- Reviewer: opencode/its_direct/pt3-claude-opus-5-1m-us
-- Verdict: APPROVE WITH REVISIONS APPLIED
-- Findings: PR-001 (HIGH, fixed), PR-002 (MEDIUM, fixed), PR-003 (LOW, fixed), PR-004 (HIGH, fixed), PR-005 (LOW, fixed), PR-006 (LOW, fixed), PR-007 (LOW, fixed), PR-008 (HIGH, fixed), PR-009 (MEDIUM, fixed), PR-010 (LOW, fixed), PR-011 (MEDIUM, fixed), PR-012 (HIGH, fixed)
 
 ## Round 1
 

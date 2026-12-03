@@ -1,10 +1,9 @@
+---
+subject: pirm70
+subject_type: ipd
+---
+<!-- aw-managed: review metadata lives in .aw/records/meta/pirm70.jsonl; use aw show pirm70; agents read .aw/AGENT_QUICKSTART.md -->
 # Review findings: plan pirm70
-
-- Subject-Id: pirm70
-- Subject-Type: ipd
-- Reviewed-At: 2026-10-15
-- Reviewer: opencode/its_direct/pt3-claude-opus-5.5-1m-us
-- Verdict: APPROVE WITH REVISIONS APPLIED
 
 ## Round 1
 

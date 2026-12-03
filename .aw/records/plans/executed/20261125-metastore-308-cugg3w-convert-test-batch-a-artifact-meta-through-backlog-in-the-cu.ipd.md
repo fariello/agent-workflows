@@ -1,41 +1,19 @@
+---
+id: cugg3w
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/cugg3w.jsonl; use `aw show cugg3w`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Convert test batch A (artifact_meta through backlog) in the cutover code patch
-
-- Date: 2026-11-25
-- Kind: child
-- Concern: Backlog `ldfefd`: on the switched tree (HEAD plus both cutover patches), these 8 test modules (batch A, alphabetical slice from `test_artifact_meta_cache` to `test_backlog`) fail due to legacy bullet/YAML fixtures (`MetadataSchemaError` or orphan errors), removed Phase-B legacy loader and `read_at` behaviors, removed API calls (`backlog._render_item`), and post-cutover `artifact_meta.append` dry-run contract changes (the `agent_workflows/backlog.py` log-awareness gap documented in F-05 is fixed ahead of this plan by prerequisite Order 314 `fljn9b` per OQ-01). Historical attempt-1 core census provenance (`x1mmdp` attempt-1, 2026-11-25) counted 52 failing core tests across these 8 modules; execution starts from `89mtbl` F-04 after the builder switch.
-- Scope: In an isolated scratch worktree with both cutover patches applied (including `hdwqex`, `89mtbl`, `nv3upa`, and `fljn9b`), convert the batch A test modules under the shared conversion rules and per-module rules in E-02 and E-03, run them on both tiers, record deleted legacy-behavior tests in F-02 and any remaining refusal of this repository's own unmigrated records in F-03, and regenerate `.aw/system/cutover/metastore-code.cutover.patch`. No live code changes outside the cutover code patch.
-- Scope-Paths: .aw/records/plans/pending/20261125-metastore-308-cugg3w-convert-test-batch-a-artifact-meta-through-backlog-in-the-cu.ipd.md, .aw/system/cutover/metastore-code.cutover.patch
-- Item-Dependencies: executed:6cltab
-- Status: executed
-- Review-Depth: standard
-- Readiness: go-pending-approval
-- From-Spec: 4sd62s
-- Work-Kind: followup
-- Priority: high
-- From-Backlog: ldfefd
-- Blocks-Release: next
-- Set: metastore
-- Order: 308
-- Highest E allocated: 05
-- Author: opencode its_direct/pt3-claude-opus-5.5-1m-us
-- Id: cugg3w
 
 > Write and proofread this plan per the technical writing standard, `.aw/system/workflows/technical-writing/technical-writing.md` (`.agents/workflows/technical-writing/technical-writing.md` in a legacy-layout install), including requirement 12 (diagrams).
 
-## Workflow history
+## Concern
 
-- 2026-11-27 executed (aw agy run model=Gemini-4-Neon-High): aw agy run self-finalize: cugg3w verified (set metastore, attempt 1).
-- 2026-11-27 same-status (aw set): Option 2 re-chain (igbr4f): run batch A after prod-fix chain and 6cltab (2etrjf + 3pxjya)
-- 2026-11-27 approved (aw set): status set to approved
-- 2026-11-26 auto-approved (aw agy run --full-auto): auto-approved by --full-auto: review readiness cleared (not human approval)
-- 2026-11-26 /plan-review (antigravity/gemini): APPROVE WITH REVISIONS APPLIED; PR-007, PR-008, PR-009, PR-010; review record .aw/records/reviews/20261125-metastore-308-cugg3w-convert-test-batch-a-artifact-meta-through-backlog-in-the-cu.review.md
-- 2026-11-26 to-review (aw set): demoted reviewed -> to-review: These were flagged as '[stale-review]'
-- 2026-11-26 reviewed (aw set): APPROVE WITH REVISIONS APPLIED; PR-001 FIXED (OQ-01 resolved via Order 314 fljn9b)
-- 2026-11-26 /plan-review (antigravity/gemini): APPROVE WITH REVISIONS APPLIED; PR-001 (FIXED, OQ-01 resolved); review record .aw/records/reviews/20261125-metastore-308-cugg3w-convert-test-batch-a-artifact-meta-through-backlog-in-the-cu.review.md
-- 2026-11-26 reviewed (aw set): REVIEWED - OPEN QUESTIONS; PR-001 OPEN (OQ-01), PR-002..PR-006 FIXED
-- 2026-11-26 /plan-review (antigravity/gemini): REVIEWED - OPEN QUESTIONS; PR-001 (OPEN, OQ-01), PR-002, PR-003, PR-004, PR-005, PR-006; review record .aw/records/reviews/20261125-metastore-308-cugg3w-convert-test-batch-a-artifact-meta-through-backlog-in-the-cu.review.md
-- 2026-11-26 to-review (aw set): authored as part of the x1mmdp split per maintainer answer to run-20261125T162650Z-1337442 question 06-x1mmdp-a1-Q-01 (Split into new children; fix jycxw8 first)
-- 2026-11-26 draft (opencode its_direct/pt3-claude-opus-5.5-1m-us): created.
+Backlog `ldfefd`: on the switched tree (HEAD plus both cutover patches), these 8 test modules (batch A, alphabetical slice from `test_artifact_meta_cache` to `test_backlog`) fail due to legacy bullet/YAML fixtures (`MetadataSchemaError` or orphan errors), removed Phase-B legacy loader and `read_at` behaviors, removed API calls (`backlog._render_item`), and post-cutover `artifact_meta.append` dry-run contract changes (the `agent_workflows/backlog.py` log-awareness gap documented in F-05 is fixed ahead of this plan by prerequisite Order 314 `fljn9b` per OQ-01). Historical attempt-1 core census provenance (`x1mmdp` attempt-1, 2026-11-25) counted 52 failing core tests across these 8 modules; execution starts from `89mtbl` F-04 after the builder switch.
+
+## Scope
+
+In an isolated scratch worktree with both cutover patches applied (including `hdwqex`, `89mtbl`, `nv3upa`, and `fljn9b`), convert the batch A test modules under the shared conversion rules and per-module rules in E-02 and E-03, run them on both tiers, record deleted legacy-behavior tests in F-02 and any remaining refusal of this repository's own unmigrated records in F-03, and regenerate `.aw/system/cutover/metastore-code.cutover.patch`. No live code changes outside the cutover code patch.
 
 ## Goal
 

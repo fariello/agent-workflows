@@ -1,22 +1,17 @@
+---
+id: qkc93l
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/qkc93l.jsonl; use `aw show qkc93l`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: shared artifact-organization core (Set `plans-adopter`, Order 1)
 
-- Date: 2026-08-08
-- Kind: child
-- Concern: extract the area-agnostic pieces of the shipped research-org machinery into ONE shared module so plans (and later prompts/comms/walkthroughs) reuse them instead of forking: the `<id6>` primitive, the weekly-shard date math, the dangling-citation detector, the tiered-manifest + `--check` drift shape, and the deterministic writing-command safety helpers.
-- Scope: create `agent_workflows/artifact_core.py` and refactor `research_contract`/`research_index`/`research_refs`/`research_archive` to import from it, with NO behavior change (the research tests pass unchanged). No plans behavior yet. Requires the approved spec `.agents/docs/specs/20260808-0004-01-artifact-organization-plans-adopter.spec.md`.
-- Status: executed
-- Set: plansadopt (plans-adopter)
-- Order: 1
-- Highest E allocated: 06
-- Author: opencode (its_direct/pt3-claude-opus-4.8-1m-us)
-- Id: qkc93l
+## Concern
 
-## Workflow history
+extract the area-agnostic pieces of the shipped research-org machinery into ONE shared module so plans (and later prompts/comms/walkthroughs) reuse them instead of forking: the `<id6>` primitive, the weekly-shard date math, the dangling-citation detector, the tiered-manifest + `--check` drift shape, and the deterministic writing-command safety helpers.
 
-- 2026-08-08 to-review (opencode its_direct/pt3-claude-opus-4.8-1m-us): child of Set `plans-adopter`; the shared foundation every later child builds on. Authored from spec `20260808-plansadopt-01-qkc93l-shared-artifact-core` Section 4.1.
-- 2026-08-08 reviewed (opencode its_direct/pt3-claude-opus-4.8-1m-us): APPROVE WITH REVISIONS APPLIED; PR-006 corrected the 'welded to RESEARCH_ROOT' mis-statement (the root is already a param; the real coupling is the name-grammar/citation-matcher, which E-03 parameterizes).
-- 2026-08-08 executed (opencode its_direct/pt3-claude-opus-4.8-1m-us): built `agent_workflows/artifact_core.py` (id6, kebab, shard math, atomic-write/git-mv, scan roots, area-parameterized dangling detector, Drift shape) + refactored research_contract/refs/cmd/index to import+re-export it (no behavior change) + `tests/test_artifact_core.py` (15). Product commit 30e45ba; 71 research tests pass unchanged, 15 core tests pass; full suite green apart from the known non-reproducible test_undo flake (passes standalone); leak-clean; no em/en dashes. All E-01..E-06 performed and V-01..V-06 pass.
-- 2026-08-08 /plan-review (Antigravity Agent): APPROVE; (none)
+## Scope
+
+create `agent_workflows/artifact_core.py` and refactor `research_contract`/`research_index`/`research_refs`/`research_archive` to import from it, with NO behavior change (the research tests pass unchanged). No plans behavior yet. Requires the approved spec `.agents/docs/specs/20260808-w5hwa2-01-w5hwa2-artifact-organization-plans-adopter.spec.md`.
 
 ## Goal
 

@@ -1,11 +1,13 @@
+---
+subject: d0cbt3
+subject_type: ipd
+---
+<!-- aw-managed: review metadata lives in .aw/records/meta/d0cbt3.jsonl; use aw show d0cbt3; agents read .aw/AGENT_QUICKSTART.md -->
 # Review: require Priority and Work-Kind on a plan going forward, orchestrator d0cbt3 (Set planprio)
 
-- Subject-Id: d0cbt3
-- Subject-Type: ipd
-- Reviewed-At: 2026-09-12
-- Reviewer: opencode its_direct/pt3-claude-opus-5-1m-us
-- Verdict: REVIEWED - OPEN QUESTIONS
-- Readiness: go-pending-approval
+## Readiness
+
+go-pending-approval
 
 ## Round 1
 

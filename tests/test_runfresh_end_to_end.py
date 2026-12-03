@@ -25,6 +25,7 @@ from typing import Any
 
 import pytest
 
+from agent_workflows import artifact_meta
 from tests.record_builder import RecordBuilder, assert_field
 from tests.support import REPO_ROOT, make_fake_executable
 
@@ -152,26 +153,59 @@ if '"Runfresh-Probe"' not in schema_text:
 # (b) insert - Runfresh-Probe: x into the orchestrator's front matter
 pending_dir = repo / ".aw" / "records" / "plans" / "pending"
 for p in pending_dir.glob("*.ipd.md"):
-    text = p.read_text(encoding="utf-8")
-    if "- Kind: orchestrator" in text and "- Runfresh-Probe:" not in text:
-        text = text.replace("- Status: approved\n", "- Status: approved\n- Runfresh-Probe: x\n")
-        p.write_text(text, encoding="utf-8")
+    if "-orchestrator.ipd.md" in p.name:
+        text = p.read_text(encoding="utf-8")
+        if "- Runfresh-Probe:" not in text:
+            set_m = re.match(r"^\d{8}-([a-z0-9_-]+)-00-", p.name)
+            set_val = set_m.group(1) if set_m else "rfset1"
+            text = re.sub(
+                r"(?m)^(# IPD:[^\n]*\n)",
+                (
+                    r"\1\n"
+                    "- Concern: Test orchestrator concern.\n"
+                    "- Scope: Test orchestrator scope.\n"
+                    f"- Set: {set_val}\n"
+                    "- Order: 0\n"
+                    "- Runfresh-Probe: x\n"
+                ),
+                text,
+                count=1,
+            )
+            p.write_text(text, encoding="utf-8")
 
-# (c) move the child plan to executed/ with - Status: executed
+# (c) move the child plan to executed/ and transition its companion metadata log
 if plan_rel:
     src = repo / plan_rel
     dst = repo / plan_rel.replace("/pending/", "/executed/")
     dst.parent.mkdir(parents=True, exist_ok=True)
     if src.is_file():
         child_text = src.read_text(encoding="utf-8")
-        child_text = child_text.replace("- Status: approved\n", "- Status: executed\n")
-        child_text = re.sub(r"(?m)^- Approval:.*\n?", "", child_text)
-        child_text = child_text.replace(
-            "## Workflow history\n",
-            "## Workflow history\n- 2026-10-06 executed (tester): executed\n",
+        child_text = re.sub(
+            r"(?m)^status:\s*approved\s*$", "status: executed", child_text, count=1
         )
         dst.write_text(child_text, encoding="utf-8")
         src.unlink()
+        if str(repo) not in sys.path:
+            sys.path.insert(0, str(repo))
+        from agent_workflows import artifact_meta as _am
+        _ctx = _am.legacy_context(repo)
+        _res = _am.append(
+            id6,
+            [
+                {"op": "unset", "fields": ["approval"]},
+                {
+                    "op": "transition",
+                    "from": "approved",
+                    "to": "executed",
+                    "path": f"plans/executed/{dst.name}",
+                    "message": "executed",
+                },
+            ],
+            project_context=_ctx,
+            actor={"tool": "tester"},
+        )
+        if not _res.get("committed"):
+            raise RuntimeError(f"failed to transition child {id6}: {_res!r}")
 
 # (d) git add -A && git commit in the fixture
 subprocess.run(["git", "add", "-A"], cwd=repo, check=True)
@@ -335,6 +369,27 @@ def make_runfresh_fixture(
         )
     )
 
+    builder.review(
+        orch_id6,
+        when="2026-10-06",
+        set=setid,
+        order=0,
+        slug="orchestrator",
+        reviewer="test",
+        verdict="APPROVE",
+        readiness="go",
+    )
+    builder.review(
+        child_id6,
+        when="2026-10-06",
+        set=setid,
+        order=1,
+        slug="child",
+        reviewer="test",
+        verdict="APPROVE",
+        readiness="go",
+    )
+
     env = dict(os.environ)
     env["PYTHONPATH"] = str(fixture)
     subprocess.run(
@@ -399,17 +454,18 @@ class RunfreshEndToEndTests(unittest.TestCase):
             )
 
             # Make a scratch copy of the orchestrator under executed/ with Runfresh-Probe added
+            builder = RecordBuilder(fixture_root)
             scratch_orch = Path(
-                RecordBuilder(fixture_root).plan(
-                    id6="orc001",
-                    title="Test Orchestrator orc001",
+                builder.plan(
+                    id6="orc002",
+                    title="Test Orchestrator orc002",
                     when="2026-10-06",
                     plan_role="orchestrator",
                     set="rfset1",
                     order=0,
                     slug="orchestrator",
                     disposition="executed",
-                    status="executed",
+                    status="approved",
                     approval=None,
                     readiness="go",
                     priority="high",
@@ -418,20 +474,52 @@ class RunfreshEndToEndTests(unittest.TestCase):
                     highest_e_allocated="01",
                     scope_paths="tests/test_runfresh_end_to_end.py",
                     item_dependencies="none",
-                    history=[
-                        "- 2026-10-06 executed (tester): executed",
-                        "- 2026-10-06 approved (test): status set to approved",
-                        "- 2026-10-06 reviewed (test): plan-review passed with verdict APPROVE",
-                        "- 2026-10-06 created (test): created",
-                    ],
                     raw_fields={
                         "Concern": "Test orchestrator concern.",
                         "Scope": "Test orchestrator scope.",
-                        _PROBE_FIELD: "x",
                     },
                     body=_orchestrator_body("rfset1", "chd001"),
                 )
             )
+            builder.review(
+                "orc002",
+                when="2026-10-06",
+                set="rfset1",
+                order=0,
+                slug="orchestrator",
+                reviewer="test",
+                verdict="APPROVE",
+                readiness="go",
+            )
+            ctx = artifact_meta.legacy_context(fixture_root)
+            tr_res = artifact_meta.append(
+                "orc002",
+                [
+                    {
+                        "op": "transition",
+                        "from": "approved",
+                        "to": "executed",
+                        "message": "executed",
+                    }
+                ],
+                project_context=ctx,
+                actor={"tool": "tester"},
+            )
+            self.assertTrue(tr_res.get("committed"), f"transition failed: {tr_res!r}")
+            scratch_text = scratch_orch.read_text(encoding="utf-8")
+            scratch_text = scratch_text.replace(
+                "# IPD: Test Orchestrator orc002\n",
+                (
+                    "# IPD: Test Orchestrator orc002\n\n"
+                    "- Concern: Test orchestrator concern.\n"
+                    "- Scope: Test orchestrator scope.\n"
+                    "- Set: rfset1\n"
+                    "- Order: 0\n"
+                    f"- {_PROBE_FIELD}: x\n"
+                ),
+                1,
+            )
+            scratch_orch.write_text(scratch_text, encoding="utf-8")
 
             env = _clean_driver_env(fixture_root)
 

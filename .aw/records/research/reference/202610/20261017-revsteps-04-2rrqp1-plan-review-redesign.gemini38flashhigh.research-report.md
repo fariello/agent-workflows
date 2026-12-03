@@ -1,17 +1,8 @@
 ---
 id: 2rrqp1
-created: 20261017
-set: revsteps
-order: 04
-topic: [plan-review, runner]
-model: gemini38flashhigh
-kind: research-report
 status: reference
-outcome: adopted
-summary: Response to y6vfto by gemini38flashhigh: design review of the runner-enforced, depth-scaled plan review (spec k3yx72)
-consumed-by: [k3yx72]
 ---
-
+<!-- aw-managed: metadata lives in .aw/records/meta/2rrqp1.jsonl; use `aw show 2rrqp1`; agents read .aw/AGENT_QUICKSTART.md -->
 <!-- aw-adopt: provenance -->
 > EXTERNAL PROVENANCE. This document was adopted from the gitignored `.aw/inbox/` raw-drop
 > lane on 20261017 into the pre-scaffolded comparison slot (by hand, same verbatim-body rule as `aw adopt`). Original filename: `20261017-revsteps-plan-review-redesign.gemini38flashhigh.research-report.md`.
@@ -24,6 +15,10 @@ consumed-by: [k3yx72]
 - Materials read: `.aw/records/specs/draft/20261017-revsteps-01-k3yx72-plan-review-redesign.spec.md`, `.aw/records/prompts/reusable/20261017-revsteps-01-wcisgc-technical-artifact-proofreading.prompt.md`, `.aw/system/workflows/plan-review/plan-review.md`, `.aw/system/workflows/plan-review-long/plan-review-long.md`, `.aw/system/workflows/plan-review-long/01-discover-and-snapshot.md`, `.aw/system/workflows/plan-review-long/02-review-and-revise.md`, `.aw/system/workflows/plan-review-long/03-resolve-and-finalize.md`, `agent_workflows/runner_shared.py`, `agent_workflows/ipd_schema.py`, `agent_workflows/ipd_lint.py`, `agent_workflows/plan_readiness.py`, `agent_workflows/review_findings.py`, `agent_workflows/oc_runipd.py`, `agent_workflows/agy_runipd.py`, `.aw/records/plans/README.md`, `.aw/records/reviews/README.md`, `AGENTS.md`
 - Overall assessment: sound with changes
 - Summary: The redesign successfully addresses single-turn review superficiality by introducing runner-enforced discrete steps and complexity-scaled depth. However, the design has critical gaps in review record initialization, unhandled mid-review crash recovery, over-allocation of review effort on orchestrators while under-reviewing simple plans, and a high turn-count overhead (8 to 11 prompts) that will significantly increase token costs and execution latency. These issues can be resolved by tightening state transitions, adding atomic rollbacks on postcondition failure, and consolidating adjacent prompts into a leaner 3- to 4-stage pipeline.
+
+## Summary
+
+Response to y6vfto by gemini38flashhigh: design review of the runner-enforced, depth-scaled plan review (spec k3yx72)
 
 ## 6.2 Top issues
 

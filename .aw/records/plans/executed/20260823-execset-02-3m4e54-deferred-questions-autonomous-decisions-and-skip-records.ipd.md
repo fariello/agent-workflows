@@ -1,25 +1,17 @@
+---
+id: 3m4e54
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/3m4e54.jsonl; use `aw show 3m4e54`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Deferred Questions Autonomous Decisions and Skip Records
 
-- Date: 2026-08-23
-- Kind: child
-- Concern: Prevent needless interruption without hiding decisions or skipped work.
-- Scope: Versioned run events, exact stop/defer classifier, generated projections, durable summaries, and answer/resume linkage.
-- Scope-Paths: grandfathered
-- Status: executed
-- Set: execset
-- Order: 2
-- Highest E allocated: 03
-- Author: OpenAI GPT 5.6 Sol
-- Id: 3m4e54
+## Concern
 
-## Workflow history
-- 2026-08-24 executed (opencode its_direct/pt3-claude-opus-4.8-1m-us (ipdrunner run-20260824T150827Z-2301181)): execset Order 02: Set coordination records, no-stop classifier, and separate Set state machine
-- 2026-08-24 approved (aw set, --by-human): status set to approved
-- 2026-08-23 /plan-review focused (opencode its_direct/pt3-claude-opus-4.8-1m-us): APPROVE WITH REVISIONS APPLIED; PR-001 (versioning discipline is net-new, made explicit), PR-002 (per-kind _KIND_FIELDS + value rules, not a frozenset edit), PR-003 (OQ-02 human-resolved: separate Set machine, set_-prefixed names + run_state mapping), PR-004 (OQ-03 human-resolved: reuse append-a-newer-record supersession, no new `supersedes` kind), PR-005 (resume command cannot ride on decision Gate-Ref; close-on-answer is net-new), PR-006 (reconciled dense-vs-standard sizing note), PR-007 (corrected STOP wording + flagged shared always-loaded surface).
-- 2026-08-23 /plan-review (opencode its_direct/pt3-claude-opus-4.8-1m-us): APPROVE WITH REVISIONS APPLIED; PR-003 (right-sizing, human-resolved: keep exception-sized E-01, strengthen V-01 to per-event-kind + per-transition evidence; investigator-role divergence noted).
-- 2026-08-23 to-review (aw set): Authored from current runtime, lifecycle, isolation, and cross-host capability research; ready for plan review.
+Prevent needless interruption without hiding decisions or skipped work.
 
-- 2026-08-23 draft (OpenAI GPT 5.6 Sol): created from stop-policy and record-taxonomy audit.
+## Scope
+
+Versioned run events, exact stop/defer classifier, generated projections, durable summaries, and answer/resume linkage.
 
 ## Goal
 
@@ -97,7 +89,7 @@ Truth-table every classifier and Set-state transition; adversarially test trivia
 
 ## Spec / documentation sync
 
-Update lifecycle wording so a child's `STOP and report` returns control to the Set coordinator (the literal `STOP and report` text - not the plan-coined `STOP THIS IPD` - is what exists, and it lives on AUTHORITATIVE SHARED surfaces: `.aw/system/workflows/ipd-lifecycle/ipd-lifecycle.md:20`, the canonical spec `.aw/records/specs/20260726-1340-01-ipd-spec.spec.md:35`, and the always-loaded AGENTS block generated from `engine.py:1148`). Because today this text is NOT stated as child- vs Set-scoped, adding the "return control to the Set coordinator" semantics is a real doc change on a shared/always-loaded surface, not a child-local edit - keep it additive and backward-compatible for single-IPD (non-Set) execution. Also define local versus durable records and partial status.
+Update lifecycle wording so a child's `STOP and report` returns control to the Set coordinator (the literal `STOP and report` text - not the plan-coined `STOP THIS IPD` - is what exists, and it lives on AUTHORITATIVE SHARED surfaces: `.aw/system/workflows/ipd-lifecycle/ipd-lifecycle.md:20`, the canonical spec `.aw/records/specs/20260726-rhchfc-01-rhchfc-ipd-spec.spec.md:35`, and the always-loaded AGENTS block generated from `engine.py:1148`). Because today this text is NOT stated as child- vs Set-scoped, adding the "return control to the Set coordinator" semantics is a real doc change on a shared/always-loaded surface, not a child-local edit - keep it additive and backward-compatible for single-IPD (non-Set) execution. Also define local versus durable records and partial status.
 
 ## Open questions
 

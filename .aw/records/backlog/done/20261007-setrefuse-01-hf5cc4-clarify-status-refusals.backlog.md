@@ -1,16 +1,11 @@
-- Id: hf5cc4
-- Status: done
-- Blocks-Release: next
-- Graduated-To: setrefuse
-- Set: setrefuse
-- Priority: medium
-- Work-Kind: bug
-- Summary: Clarify and style status refusal messages and orchestrator readiness gates
+---
+id: hf5cc4
+status: done
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/hf5cc4.jsonl; use `aw show hf5cc4`; agents read .aw/AGENT_QUICKSTART.md -->
+## Summary
 
-## Workflow history
-- 2026-10-09 done (aw backlog): closed by aw agy run: IPD juu1rj executed (every IPD carrier is executed and this run executed .aw/records/plans/executed/20261007-setrefuse-01-juu1rj-clarify-and-style-status-refusal-messages-and-orchestrator-r.ipd.md); evidence .aw/records/plans/executed/20261007-setrefuse-01-juu1rj-clarify-and-style-status-refusal-messages-and-orchestrator-r.ipd.md
-- 2026-10-07 graduated (aw set): status set to graduated
-- 2026-10-07 created (aw backlog): Clarify and style status refusal messages and orchestrator readiness gates
+Clarify and style status refusal messages and orchestrator readiness gates
 
 ## Context
 

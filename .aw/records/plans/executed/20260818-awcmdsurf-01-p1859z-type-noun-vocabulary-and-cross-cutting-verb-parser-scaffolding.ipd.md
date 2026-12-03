@@ -1,24 +1,17 @@
+---
+id: p1859z
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/p1859z.jsonl; use `aw show p1859z`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: type-noun vocabulary and cross-cutting verb parser scaffolding
 
-- Date: 2026-08-18
-- Kind: child
-- Concern: awcmdsurf Order 01 (spec 20260818-1525-01). Lay the foundation for the noun-verb grammar: a single shared TYPE-noun vocabulary + a type->backend resolver, and the top-level argparse scaffolding for six cross-cutting verbs (`check`/`find`/`search`/`index`/`rename`/`group`), each dispatching to a thin router (the seventh verb `archive` is stood up by Order 03, which owns it, to avoid breaking the existing `aw archive` signature mid-Set). Added ALONGSIDE the existing verbs (nothing removed here) so every intermediate state stays runnable; removal is Order 05.
-- Scope: agent_workflows/cli.py (new parsers + dispatch) + a new small module for the type vocabulary. IN: the TYPE-noun constant + singular aliases + a resolver mapping each type to its backend module/callable; six new verb subparsers (`check`/`find`/`search`/`index`/`rename`/`group`; `archive` deferred to Order 03) (parsers + thin routers that currently delegate to the existing backends or a not-yet-wired stub for engine-dependent parts); a shared `--json`/`--agent` convention helper; tests. OUT: the actual read-verb behavior (Order 02), mutation-verb behavior (Order 03), the ipd merge (Order 04), removals (Order 05), the check ENGINE (Set D awcheck) and the full selector parser (Set E awselect).
-- Status: executed
-- Set: awcmdsurf
-- Order: 1
-- Highest E allocated: 05
-- Author: opencode Opus 4.8 (its_direct/pt3-claude-opus-4.8-1m-us)
-- Id: p1859z
+## Concern
 
-## Workflow history
+awcmdsurf Order 01 (spec 20260818-syhlhc-01). Lay the foundation for the noun-verb grammar: a single shared TYPE-noun vocabulary + a type->backend resolver, and the top-level argparse scaffolding for six cross-cutting verbs (`check`/`find`/`search`/`index`/`rename`/`group`), each dispatching to a thin router (the seventh verb `archive` is stood up by Order 03, which owns it, to avoid breaking the existing `aw archive` signature mid-Set). Added ALONGSIDE the existing verbs (nothing removed here) so every intermediate state stays runnable; removal is Order 05.
 
-- 2026-08-18 draft (opencode Opus 4.8 (its_direct/pt3-claude-opus-4.8-1m-us)): created.
-- 2026-08-18 authored (opencode Opus 4.8): from spec 20260818-1525-01 + cli.py investigation (flat dispatch chain cli.py:4018-4241; backend module map).
-- 2026-08-18 /plan-review (Antigravity (Gemini 3.7 Flash High)): APPROVE; verified citations against cli.py:369-1747, cli.py:1600, plans_refs.py:33, and artifact_core.py:255-262; structural lint conforming; no findings; no blocking open questions; GO - PENDING HUMAN APPROVAL.
-- 2026-08-18 /plan-review (opencode Opus 4.8): APPROVE WITH REVISIONS APPLIED; re-review (opencode): PR-001 fixed - Order 01 no longer stands up `archive` (would break `aw archive <id6>` mid-Set); defers archive parser to Order 03; six verbs here. Conforming.
-- 2026-08-18 /plan-review (opencode Opus 4.8, RIGOROUS): APPROVE WITH REVISIONS APPLIED. Empirically confirmed the six new verb names (check/find/search/index/rename/group) are collision-free top-level (all `invalid choice` today; only archive collides, already deferred). PR-001 (this pass, LOW-MEDIUM): `TYPE_BACKENDS` was described as a "pure data map" that "names" functions, ambiguous enough that an executor could store function OBJECTS - forcing eager backend imports and the exact cycles the map avoids; made E-02 explicit that the values are DOTTED-NAME STRINGS resolved lazily by the router, and that importing artifact_types must import no backend. Conforms at review-finalize. GO - PENDING HUMAN APPROVAL.
-- 2026-08-18 executed (opencode Opus 4.8): E-01..E-05 performed, V pass; artifact_types vocab + TYPE_BACKENDS + six noun-verb parsers/router; existing verbs unaffected; full serial suite 1087 passed 1 skipped.
+## Scope
+
+agent_workflows/cli.py (new parsers + dispatch) + a new small module for the type vocabulary. IN: the TYPE-noun constant + singular aliases + a resolver mapping each type to its backend module/callable; six new verb subparsers (`check`/`find`/`search`/`index`/`rename`/`group`; `archive` deferred to Order 03) (parsers + thin routers that currently delegate to the existing backends or a not-yet-wired stub for engine-dependent parts); a shared `--json`/`--agent` convention helper; tests. OUT: the actual read-verb behavior (Order 02), mutation-verb behavior (Order 03), the ipd merge (Order 04), removals (Order 05), the check ENGINE (Set D awcheck) and the full selector parser (Set E awselect).
 
 ## Goal
 
@@ -107,7 +100,7 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
 ## Spec / documentation sync
 
 No doc/AGENTS.md change here (the grammar is documented when it is complete, Order 05). Spec
-20260818-1525-01 stays draft; advanced by the orchestrator when the Set completes.
+20260818-syhlhc-01 stays draft; advanced by the orchestrator when the Set completes.
 
 ## Open questions
 

@@ -1,17 +1,8 @@
 ---
 id: effzzi
-created: 20260821
-set: awoptimize
-order: 03
-topic: [roadmap, plan-index, traceability]
-model:
-kind: roadmap
 status: reference
-outcome: adopted
-summary: Dependency-ordered IPD index, critical path, execution guidance, and human gates for the awoptimize plan Set
-consumed-by: [p070c8]
 ---
-
+<!-- aw-managed: metadata lives in .aw/records/meta/effzzi.jsonl; use `aw show effzzi`; agents read .aw/AGENT_QUICKSTART.md -->
 # Agent Workflows Optimal Architecture: IPD Index and Traceability Map
 
 - Set: `awoptimize`
@@ -21,6 +12,10 @@ consumed-by: [p070c8]
 - Lint checkpoint: author; all nine `DISPOSITION conforming`
 
 The IPDs are deliberately more detailed than an ordinary plan, but the detail is split by authority boundary. Order 00 coordinates without copying child checklists. Orders 01-08 each have atomic execution items, a strict one-to-one E/V map, falsifiable required evidence, pending observed evidence, explicit failure/rollback behavior, tests, security coverage, and deferred work.
+
+## Summary
+
+Dependency-ordered IPD index, critical path, execution guidance, and human gates for the awoptimize plan Set
 
 ## 1. Dependency graph
 

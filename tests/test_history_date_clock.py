@@ -21,6 +21,7 @@ import subprocess
 import sys
 import tempfile
 import unittest
+from agent_workflows import artifact_meta as _meta
 from tests.record_builder import RecordBuilder
 
 TIMEZONES = ["Pacific/Kiritimati", "Pacific/Honolulu"]
@@ -31,6 +32,10 @@ class HistoryDateClockTests(unittest.TestCase):
         self._tmp = tempfile.TemporaryDirectory()
         self.root = pathlib.Path(self._tmp.name)
         # Create records dirs so aw commands don't fall back to ~/.aw/projects/
+        (self.root / ".aw" / "config").mkdir(parents=True, exist_ok=True)
+        (self.root / ".aw" / "config" / "project.json").write_text(
+            '{"metadata_schema": 2}\n', encoding="utf-8"
+        )
         (self.root / ".aw" / "records" / "backlog" / "open").mkdir(parents=True)
         (self.root / ".aw" / "records" / "specs" / "draft").mkdir(parents=True)
         (self.root / ".aw" / "records" / "releases").mkdir(parents=True)
@@ -46,6 +51,9 @@ class HistoryDateClockTests(unittest.TestCase):
 
     def tearDown(self) -> None:
         self._tmp.cleanup()
+
+    def _events_for(self, id6: str) -> list[dict]:
+        return _meta.history(id6, project_context=_meta.legacy_context(self.root))
 
     def _expected_utc_dates(self) -> set[str]:
         # Tolerate execution crossing midnight UTC
@@ -74,32 +82,26 @@ class HistoryDateClockTests(unittest.TestCase):
 
     def test_backlog_set_both_spellings_record_utc_date(self) -> None:
         """Both aw backlog set <path> --status and aw backlog set <status> <path> record UTC date."""
-        for zone in TIMEZONES:
+        for idx, zone in enumerate(TIMEZONES, start=1):
             with self.subTest(zone=zone):
                 env = {**os.environ, "TZ": zone, "AW_NO_REEXEC": "1"}
                 utc_dates = self._expected_utc_dates()
+                zslug = zone.replace("/", "-").lower()
 
                 # Flag spelling: aw backlog set <path> --status open
-                f1 = (
-                    self.root
-                    / ".aw"
-                    / "records"
-                    / "backlog"
-                    / "open"
-                    / f"20261001-bk1-{zone.replace('/', '_')}.backlog.md"
-                )
-                f1.write_text(
-                    RecordBuilder().backlog(
-                        id6="bk0001",
+                id1 = f"bk{idx}001"
+                f1 = pathlib.Path(
+                    RecordBuilder(self.root).backlog(
+                        id6=id1,
                         status="open",
-                        set="bk1",
+                        set=f"bk{idx}a",
                         priority="high",
                         work_kind="bug",
                         summary="bug 1",
+                        slug=zslug,
+                        when="2026-10-01",
                         history=["- 2026-09-01 created (test): init"],
-                        text_only=True,
-                    ),
-                    encoding="utf-8",
+                    )
                 )
                 res1 = subprocess.run(
                     [
@@ -122,38 +124,33 @@ class HistoryDateClockTests(unittest.TestCase):
                     text=True,
                 )
                 self.assertEqual(res1.returncode, 0, f"res1 stderr: {res1.stderr}")
-                text1 = f1.read_text(encoding="utf-8")
-                hist_line1 = [
-                    line for line in text1.splitlines() if "via-flag" in line
-                ][0]
-                date_written1 = hist_line1.split()[1]
+                ev1 = [
+                    ev
+                    for ev in self._events_for(id1)
+                    if ev.get("message") == "via-flag"
+                ]
+                self.assertTrue(ev1, f"No via-flag event in {self._events_for(id1)}")
+                date_written1 = ev1[-1]["at"][:10]
                 self.assertIn(
                     date_written1,
                     utc_dates,
-                    f"Under {zone}, aw backlog set --status wrote {date_written1}, expected UTC in {utc_dates}. Line: {hist_line1}",
+                    f"Under {zone}, aw backlog set --status wrote {date_written1}, expected UTC in {utc_dates}. Event: {ev1[-1]}",
                 )
 
                 # Positional spelling: aw backlog set open <path>
-                f2 = (
-                    self.root
-                    / ".aw"
-                    / "records"
-                    / "backlog"
-                    / "open"
-                    / f"20261001-bk2-{zone.replace('/', '_')}.backlog.md"
-                )
-                f2.write_text(
-                    RecordBuilder().backlog(
-                        id6="bk0002",
+                id2 = f"bk{idx}002"
+                f2 = pathlib.Path(
+                    RecordBuilder(self.root).backlog(
+                        id6=id2,
                         status="open",
-                        set="bk2",
+                        set=f"bk{idx}b",
                         priority="high",
                         work_kind="bug",
                         summary="bug 2",
+                        slug=zslug,
+                        when="2026-10-01",
                         history=["- 2026-09-01 created (test): init"],
-                        text_only=True,
-                    ),
-                    encoding="utf-8",
+                    )
                 )
                 res2 = subprocess.run(
                     [
@@ -175,15 +172,15 @@ class HistoryDateClockTests(unittest.TestCase):
                     text=True,
                 )
                 self.assertEqual(res2.returncode, 0, f"res2 stderr: {res2.stderr}")
-                text2 = f2.read_text(encoding="utf-8")
-                hist_line2 = [line for line in text2.splitlines() if "via-pos" in line][
-                    0
+                ev2 = [
+                    ev for ev in self._events_for(id2) if ev.get("message") == "via-pos"
                 ]
-                date_written2 = hist_line2.split()[1]
+                self.assertTrue(ev2, f"No via-pos event in {self._events_for(id2)}")
+                date_written2 = ev2[-1]["at"][:10]
                 self.assertIn(
                     date_written2,
                     utc_dates,
-                    f"Under {zone}, aw backlog set <pos> wrote {date_written2}, expected UTC in {utc_dates}. Line: {hist_line2}",
+                    f"Under {zone}, aw backlog set <pos> wrote {date_written2}, expected UTC in {utc_dates}. Event: {ev2[-1]}",
                 )
 
     def test_backlog_new_records_utc_date_and_local_filename(self) -> None:
@@ -237,15 +234,16 @@ class HistoryDateClockTests(unittest.TestCase):
 
                 # Check created history record date is UTC per 4sd62s 4.2b
                 text = item_file.read_text(encoding="utf-8")
-                created_lines = [
-                    line for line in text.splitlines() if "created (aw backlog)" in line
-                ]
-                self.assertTrue(created_lines, f"No created line found in:\n{text}")
-                hist_date = created_lines[0].split()[1]
+                id6 = _meta.read_mirror_id6(text)
+                self.assertIsNotNone(id6, f"Missing mirror id in:\n{text}")
+                events = self._events_for(id6)
+                created_evs = [ev for ev in events if ev.get("op") == "create"]
+                self.assertTrue(created_evs, f"No create event found in:\n{events}")
+                hist_date = created_evs[0]["at"][:10]
                 self.assertIn(
                     hist_date,
                     utc_dates,
-                    f"Under {zone}, backlog created line wrote {hist_date}, expected UTC in {utc_dates}. Line: {created_lines[0]}",
+                    f"Under {zone}, backlog created event wrote {hist_date}, expected UTC in {utc_dates}. Event: {created_evs[0]}",
                 )
 
     def test_specs_set_records_utc_date(self) -> None:
@@ -253,31 +251,25 @@ class HistoryDateClockTests(unittest.TestCase):
         (self.root / ".aw" / "records" / "specs" / "to-review").mkdir(
             parents=True, exist_ok=True
         )
-        for zone in TIMEZONES:
+        for idx, zone in enumerate(TIMEZONES, start=1):
             with self.subTest(zone=zone):
                 env = {**os.environ, "TZ": zone, "AW_NO_REEXEC": "1"}
                 utc_dates = self._expected_utc_dates()
+                zslug = zone.replace("/", "-").lower()
 
-                spec_path = (
-                    self.root
-                    / ".aw"
-                    / "records"
-                    / "specs"
-                    / "draft"
-                    / f"20261001-sp1-{zone.replace('/', '_')}.spec.md"
-                )
-                spec_path.write_text(
-                    RecordBuilder().spec(
+                sp_id = f"sp{idx}001"
+                spec_path = pathlib.Path(
+                    RecordBuilder(self.root).spec(
                         title="Test Spec",
                         when="2026-10-01",
                         status="draft",
-                        id6="sp0001",
+                        disposition="draft",
+                        id6=sp_id,
+                        slug=zslug,
                         author="test",
                         summary="test",
                         history=["- 2026-10-01 created (test): init"],
-                        text_only=True,
-                    ),
-                    encoding="utf-8",
+                    )
                 )
                 res = subprocess.run(
                     [
@@ -308,16 +300,17 @@ class HistoryDateClockTests(unittest.TestCase):
                     / "to-review"
                     / spec_path.name
                 )
-                text = dest.read_text(encoding="utf-8")
-                hist_lines = [
-                    line for line in text.splitlines() if "moving to review" in line
+                self.assertTrue(dest.is_file(), f"Expected moved spec at {dest}")
+                events = self._events_for(sp_id)
+                hist_evs = [
+                    ev for ev in events if ev.get("message") == "moving to review"
                 ]
-                self.assertTrue(hist_lines, f"No transition line found in:\n{text}")
-                hist_date = hist_lines[0].split()[1]
+                self.assertTrue(hist_evs, f"No transition event found in:\n{events}")
+                hist_date = hist_evs[-1]["at"][:10]
                 self.assertIn(
                     hist_date,
                     utc_dates,
-                    f"Under {zone}, specs set wrote {hist_date}, expected UTC in {utc_dates}. Line: {hist_lines[0]}",
+                    f"Under {zone}, specs set wrote {hist_date}, expected UTC in {utc_dates}. Event: {hist_evs[-1]}",
                 )
 
     def test_specs_new_records_utc_date_and_local_filename(self) -> None:
@@ -369,15 +362,16 @@ class HistoryDateClockTests(unittest.TestCase):
 
                 # Check created history record date is UTC per 4sd62s 4.2b
                 text = spec_file.read_text(encoding="utf-8")
-                created_lines = [
-                    line for line in text.splitlines() if "created (aw specs)" in line
-                ]
-                self.assertTrue(created_lines, f"No created line found in:\n{text}")
-                hist_date = created_lines[0].split()[1]
+                id6 = _meta.read_mirror_id6(text)
+                self.assertIsNotNone(id6, f"Missing mirror id in:\n{text}")
+                events = self._events_for(id6)
+                created_evs = [ev for ev in events if ev.get("op") == "create"]
+                self.assertTrue(created_evs, f"No create event found in:\n{events}")
+                hist_date = created_evs[0]["at"][:10]
                 self.assertIn(
                     hist_date,
                     utc_dates,
-                    f"Under {zone}, specs created line wrote {hist_date}, expected UTC in {utc_dates}. Line: {created_lines[0]}",
+                    f"Under {zone}, specs created event wrote {hist_date}, expected UTC in {utc_dates}. Event: {created_evs[0]}",
                 )
 
     def test_releases_new_records_utc_date_and_local_filename(self) -> None:
@@ -427,17 +421,16 @@ class HistoryDateClockTests(unittest.TestCase):
 
                 # Check created history record date is UTC per 4sd62s 4.2b
                 text = rel_file.read_text(encoding="utf-8")
-                created_lines = [
-                    line
-                    for line in text.splitlines()
-                    if "created (aw releases)" in line
-                ]
-                self.assertTrue(created_lines, f"No created line found in:\n{text}")
-                hist_date = created_lines[0].split()[1]
+                id6 = _meta.read_mirror_id6(text)
+                self.assertIsNotNone(id6, f"Missing mirror id in:\n{text}")
+                events = self._events_for(id6)
+                created_evs = [ev for ev in events if ev.get("op") == "create"]
+                self.assertTrue(created_evs, f"No create event found in:\n{events}")
+                hist_date = created_evs[0]["at"][:10]
                 self.assertIn(
                     hist_date,
                     utc_dates,
-                    f"Under {zone}, release created line wrote {hist_date}, expected UTC in {utc_dates}. Line: {created_lines[0]}",
+                    f"Under {zone}, release created event wrote {hist_date}, expected UTC in {utc_dates}. Event: {created_evs[0]}",
                 )
 
 

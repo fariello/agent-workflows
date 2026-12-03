@@ -3,7 +3,7 @@
 This is the regression guard deleted by `19313eed` ("test: trim test suite from 9,136 to under 2,000 tests"),
 restored under plan `fzueyy` (Set `wfartgrowth`).
 
-Order 07 (spec `20260817-2124-01`) moved run scratch from a repo-root `workflow-artifacts/` to
+Order 07 (spec `20260817-3nao8m-01`) moved run scratch from a repo-root `workflow-artifacts/` to
 `.aw/workflow-artifacts/`. Order 03 (`9x1rps`) added the original regression guard in `tests/test_docs.py`
 to prevent recurrence of the D92 leak (where unignored run records carrying sensitive home paths and
 session detail could be created).
@@ -107,7 +107,7 @@ def sweep_surfaces(root=REPO_ROOT) -> dict[str, dict]:
 class ShippedRunScratchPathTests(unittest.TestCase):
     """wfartifacts Order 03: no shipped workflow body or doc may name the RETIRED run-scratch path.
 
-    Order 07 (spec `20260817-2124-01`) moved run scratch from a repo-root `workflow-artifacts/`
+    Order 07 (spec `20260817-3nao8m-01`) moved run scratch from a repo-root `workflow-artifacts/`
     to `.aw/workflow-artifacts/`, but references decayed across documentation surfaces.
     Plan `fzueyy` restored and widened this guard to protect shipped workflows, `docs/`, and
     user-facing root docs.

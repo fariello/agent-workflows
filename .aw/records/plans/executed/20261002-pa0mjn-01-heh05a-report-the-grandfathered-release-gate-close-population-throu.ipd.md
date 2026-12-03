@@ -1,29 +1,17 @@
+---
+id: heh05a
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/heh05a.jsonl; use `aw show heh05a`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Report the grandfathered release-gate close population through an opt-in advisory surface
 
-- Date: 2026-10-02
-- Kind: child
-- Concern: The release-gate close backstop now HAS a whole-tree arm, but it grandfathers per item against a cutover date, and on this tree the cutover (`2026-10-01`) is LATER than the newest illegitimate close (`2026-09-26`), so the arm skips the ENTIRE 53-item historical population and no shipped surface reports it. The backlog item's own diagnosis ("staged-scoped in every caller") is therefore STALE: `check.blocking-item-closed-without-gate` is no longer staged-only, yet its finding population on this tree is still exactly zero while 53 items on disk receive an `error` verdict from the shipped predicate. The question the item asks is still live and the answer it proposes is still the right shape; only the mechanism has moved.
-- Scope: Decide and implement the reporting surface for the GRANDFATHERED residue: items the at-rest arm deliberately skips because they closed before the cutover, but which the close predicate judges illegitimate. Ship (a) a new `info`-severity advisory rule reporting that population whole-tree, registered in `RULE_REGISTRY` so its severity is contractual rather than defaulted; (b) an opt-in plumbing path so the population is reportable on demand without changing any default exit code; and (c) behavioral tests over synthetic fixtures pinning both the advisory's findings and the unchanged default. EXCLUDES mutating ANY closed backlog record (no gate written onto, cleared from, or re-asserted on a `done` item), because `AGENTS.md` states the gate rule governs LIVE items only and that gating an already-done item "would assert a history that did not happen". EXCLUDES changing `evaluate_blocking_close`, its three legitimacy paths, `_carrier_is_executed`, or the severity of the existing `check.blocking-item-closed-without-gate`. EXCLUDES moving the repository's `release_gate_at_rest` cutover date, which would retroactively convert all 53 into exit-blocking errors and is the exact blast radius this plan exists to avoid. EXCLUDES the per-item adjudication of WHICH of the 53 are genuine drops, which is plan `1hrlp3`'s deliverable.
-- Scope-Paths: agent_workflows/check_engine.py, agent_workflows/cli.py, tests/test_check_engine_release_gate.py, AGENTS.md
-- Item-Dependencies: none
-- Status: executed
-- Readiness: go-pending-approval
-- Work-Kind: chore
-- Priority: medium
-- From-Backlog: pa0mjn
-- Set: pa0mjn
-- Order: 1
-- Highest E allocated: 06
-- Author: aw oc run model=opencode
-- Id: heh05a
+## Concern
 
-## Workflow history
-- 2026-10-07 executed (aw agy run model=Gemini-3.8-Flash-High): aw agy run self-finalize: heh05a verified (set pa0mjn, attempt 1).
-- 2026-10-03 approved (aw set): status set to approved
-- 2026-10-02 reviewed (aw set): plan-review complete; APPROVE WITH REVISIONS APPLIED
+The release-gate close backstop now HAS a whole-tree arm, but it grandfathers per item against a cutover date, and on this tree the cutover (`2026-10-01`) is LATER than the newest illegitimate close (`2026-09-26`), so the arm skips the ENTIRE 53-item historical population and no shipped surface reports it. The backlog item's own diagnosis ("staged-scoped in every caller") is therefore STALE: `check.blocking-item-closed-without-gate` is no longer staged-only, yet its finding population on this tree is still exactly zero while 53 items on disk receive an `error` verdict from the shipped predicate. The question the item asks is still live and the answer it proposes is still the right shape; only the mechanism has moved.
 
-- 2026-10-02 /plan-review (opencode its_direct/pt3-claude-opus-5.5-1m-us): APPROVE WITH REVISIONS APPLIED; PR-001 (HIGH, fixed), PR-002 (MEDIUM, fixed), PR-003 (MEDIUM, fixed), PR-004 (MEDIUM, fixed), PR-005 (LOW, fixed). Re-verified at lane HEAD `97c25afd1` with the shipped symbols: 581 done items, 303 gated, 53 illegitimate, cutover `20261001`, max close `20260926`, 0 undatable, 0 at or after the cutover. `aw check release-gates` conforms with exit 0. So the E-01 branch holds; the done counts drifted by one since authoring, which E-01 already re-derives. Changed: `drift_exit_code` reads the severity ON the drift and the CLI scores the RAW list, so registry `info` alone still exits 1, and E-02/E-03 now require `severity="info"` at construction (PR-001). The flag is now also threaded through `check_types`, so `aw check all --grandfathered` is not silently ignored (PR-002). The OQ-01 cohort classification is now a requirement in E-03 (PR-003). The no-cutover complement and the `RELEASE_GATE_RULES` membership are specified (PR-004). The gate gained the honesty rule, the scope fence and conditional runner ownership (PR-005). Record: `.aw/records/reviews/20261002-pa0mjn-01-heh05a-report-the-grandfathered-release-gate-close-population-throu.review.md`.
-- 2026-10-02 to-review (aw oc run model=opencode): authored from backlog `pa0mjn`. CORRECTS the item's central mechanical claim: an at-rest whole-tree arm shipped in `gateatrest` Order 02 (`b24o3q`, executed) after the item was filed, so the rule is NOT staged-scoped any more; the population is invisible for a DIFFERENT reason (cutover-based per-item grandfathering). Population re-measured on this tree. See `## Findings`.
+## Scope
+
+Decide and implement the reporting surface for the GRANDFATHERED residue: items the at-rest arm deliberately skips because they closed before the cutover, but which the close predicate judges illegitimate. Ship (a) a new `info`-severity advisory rule reporting that population whole-tree, registered in `RULE_REGISTRY` so its severity is contractual rather than defaulted; (b) an opt-in plumbing path so the population is reportable on demand without changing any default exit code; and (c) behavioral tests over synthetic fixtures pinning both the advisory's findings and the unchanged default. EXCLUDES mutating ANY closed backlog record (no gate written onto, cleared from, or re-asserted on a `done` item), because `AGENTS.md` states the gate rule governs LIVE items only and that gating an already-done item "would assert a history that did not happen". EXCLUDES changing `evaluate_blocking_close`, its three legitimacy paths, `_carrier_is_executed`, or the severity of the existing `check.blocking-item-closed-without-gate`. EXCLUDES moving the repository's `release_gate_at_rest` cutover date, which would retroactively convert all 53 into exit-blocking errors and is the exact blast radius this plan exists to avoid. EXCLUDES the per-item adjudication of WHICH of the 53 are genuine drops, which is plan `1hrlp3`'s deliverable.
 
 ## Goal
 

@@ -1,10 +1,9 @@
+---
+subject: je74a0
+subject_type: ipd
+---
+<!-- aw-managed: review metadata lives in .aw/records/meta/je74a0.jsonl; use aw show je74a0; agents read .aw/AGENT_QUICKSTART.md -->
 # Review: Remember answers to aw install policy prompts and default the layout migration to yes
-
-- Subject-Id: je74a0
-- Subject-Type: ipd
-- Reviewed-At: 2026-09-25
-- Reviewer: opencode its_direct/pt3-claude-opus-5-1m-us
-- Verdict: REVIEWED - OPEN QUESTIONS
 
 ## Round 1
 

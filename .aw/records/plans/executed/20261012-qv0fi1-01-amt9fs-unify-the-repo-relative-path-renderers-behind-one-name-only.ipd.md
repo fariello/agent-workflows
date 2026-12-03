@@ -1,29 +1,17 @@
+---
+id: amt9fs
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/amt9fs.jsonl; use `aw show amt9fs`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Unify the repo-relative path renderers behind one name-only fallback policy
 
-- Date: 2026-10-12
-- Kind: child
-- Concern: Four helpers render a path as repo-relative POSIX text, and they disagree on what to do when relativization fails. `artifact_rename._rel_to_repo` falls back to the RAW absolute posix path, `doctor._normalize_rel_path` also returns the absolute path (and does not resolve symlinks, so a symlink-spelled root leaks too), `specs.drift_location` truncates at a records segment and otherwise falls back to the FILE NAME, and `check_engine._finding_rel_path` (added by `2eubdn`) falls back to the file name. Two of the four therefore still emit an absolute path on exactly the inputs a fallback exists for, which is the defect class `2eubdn` fixed in the check engine (P8 duplication, filed as `qv0fi1` at `/plan-review` of `2eubdn`).
-- Scope: IN: one shared renderer in `agent_workflows/artifact_core.py` whose fallback policy is "relativize against the root, else truncate at a records segment, else the bare file name, never an absolute path"; make the four named helpers delegate to it (keeping each helper's name and signature so no caller changes); and one behavioral test file pinning the policy and the four callers' agreement. OUT: the other repo-relative helpers grep finds (`ipd_lifecycle._repo_relative`, `attention._rel_posix`, `layout_inventory._repo_relative`, the inline relativization in `doctor.probe_artifacts`, `check_engine.finding_dict`'s `location` relativization), whose contracts differ on purpose and are filed separately as backlog `rd6ei9`; `agent_schema.normalize_repo_path` (executed scope of `9yd6tx`); any change to which findings fire or to any message structure beyond the path form.
-- Scope-Paths: agent_workflows/artifact_core.py, agent_workflows/specs.py, agent_workflows/check_engine.py, agent_workflows/artifact_rename.py, agent_workflows/doctor.py, tests/test_repo_relative_posix.py
-- Item-Dependencies: none
-- Status: executed
-- Readiness: go-pending-approval
-- Work-Kind: chore
-- Priority: low
-- From-Backlog: qv0fi1
-- Set: qv0fi1
-- Order: 1
-- Highest E allocated: 06
-- Author: OpenCode Claude Opus
-- Id: amt9fs
+## Concern
 
-## Workflow history
-- 2026-10-13 executed (aw agy run model=Gemini-3.8-Flash-High): aw agy run self-finalize: amt9fs verified (set qv0fi1, attempt 1).
-- 2026-10-12 approved (aw set): status set to approved
-- 2026-10-12 reviewed (opencode/its_direct/pt3-claude-opus-5.5-1m-us): APPROVE WITH REVISIONS APPLIED; PR-001, PR-002, PR-003, PR-004
+Four helpers render a path as repo-relative POSIX text, and they disagree on what to do when relativization fails. `artifact_rename._rel_to_repo` falls back to the RAW absolute posix path, `doctor._normalize_rel_path` also returns the absolute path (and does not resolve symlinks, so a symlink-spelled root leaks too), `specs.drift_location` truncates at a records segment and otherwise falls back to the FILE NAME, and `check_engine._finding_rel_path` (added by `2eubdn`) falls back to the file name. Two of the four therefore still emit an absolute path on exactly the inputs a fallback exists for, which is the defect class `2eubdn` fixed in the check engine (P8 duplication, filed as `qv0fi1` at `/plan-review` of `2eubdn`).
 
-- 2026-10-12 draft (OpenCode Claude Opus): created.
-- 2026-10-12 to-review (OpenCode Claude Opus): authored from backlog item `qv0fi1`. Measured all four helpers on the same inputs in the lane (F-01..F-04), chose the fallback policy from that evidence and from `docs/cli-output-contract.md`'s leak posture (OQ-01), and filed the out-of-scope sibling helpers as backlog `rd6ei9` so this plan's deferral has a live carrier.
+## Scope
+
+IN: one shared renderer in `agent_workflows/artifact_core.py` whose fallback policy is "relativize against the root, else truncate at a records segment, else the bare file name, never an absolute path"; make the four named helpers delegate to it (keeping each helper's name and signature so no caller changes); and one behavioral test file pinning the policy and the four callers' agreement. OUT: the other repo-relative helpers grep finds (`ipd_lifecycle._repo_relative`, `attention._rel_posix`, `layout_inventory._repo_relative`, the inline relativization in `doctor.probe_artifacts`, `check_engine.finding_dict`'s `location` relativization), whose contracts differ on purpose and are filed separately as backlog `rd6ei9`; `agent_schema.normalize_repo_path` (executed scope of `9yd6tx`); any change to which findings fire or to any message structure beyond the path form.
 
 ## Goal
 

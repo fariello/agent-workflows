@@ -1,29 +1,17 @@
+---
+id: 6iab2o
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/6iab2o.jsonl; use `aw show 6iab2o`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Migrate the read-only history consumers onto the shared history-record reader
 
-- Date: 2026-10-12
-- Kind: child
-- Concern: After sibling `kgv213` the dedup predicate and the backlog writer read history through `attention_contract.history_block`, but every other reader still bounds the block with `attention._history_section_lines` (heading-to-heading) and matches records against `line.strip()`, which counts INDENTED history-shaped lines that the canonical rule says are not records. The backlog item asks to "migrate the consumers to it" rather than leave two partitioning rules, and warns that `_history_section_lines` has many consumers, including `plan_readiness` verdict reading, so this migration is its own reviewable change. Measured in this lane at HEAD `5ebf5364d`: substituting the canonical rule for every consumer below and recomputing over all 2489 tracked artifacts with a history heading changed ZERO answers.
-- Scope: IN: migrate the record-reading consumers to `attention_contract.history_block(text).records`: `attention` (`_prompts_record`, `_release_record`, `_spec_record`, `_plans_record`, `_research_record`, `_backlog_record`, each `A.last_history_at(_history_section_lines(text))`), `check_engine` (`_item_close_date`, `_item_graduated_date`, `_spec_implementing_date`), and `plan_readiness` (`extract_newest_history_entry`, `history_has_review_record`, `newest_verdict`); keep `attention._history_section_lines` as a function (tests and `tests/support.py` reference it) but document that record readers must use `history_block`; a corpus-equivalence test and fixtures fencing each consumer's indented-quotation behavior; one CHANGELOG entry. OUT: `status_set.same_status_message_is_duplicate` and `backlog` (done by `kgv213`); test modules that call `_history_section_lines` to inspect fixtures (they read their own outputs and are not consumers of the rule); any change to positional newest-first semantics; plan history writers.
-- Scope-Paths: agent_workflows/attention.py, agent_workflows/check_engine.py, agent_workflows/plan_readiness.py, tests/test_history_consumers_shared_reader.py, CHANGELOG.md
-- Item-Dependencies: executed:kgv213
-- Status: executed
-- Readiness: go-pending-approval
-- Work-Kind: chore
-- Priority: low
-- From-Backlog: wkpcop
-- Set: histdedup
-- Order: 4
-- Highest E allocated: 05
-- Author: opencode/its_direct/pt3-claude-opus-5.5-1m-us
-- Id: 6iab2o
+## Concern
 
-## Workflow history
-- 2026-10-13 executed (aw agy run model=Gemini-3.8-Flash-High): aw agy run self-finalize: 6iab2o verified (set histdedup, attempt 1).
-- 2026-10-12 approved (aw set): status set to approved
-- 2026-10-12 reviewed (aw set): /plan-review (opencode model=its_direct/pt3-claude-opus-5.5-1m-us): APPROVE WITH REVISIONS APPLIED; PR-001..PR-006. Record: .aw/records/reviews/20261012-histdedup-04-6iab2o-migrate-the-read-only-history-consumers-onto-the-shared-hist.review.md Round 1
+After sibling `kgv213` the dedup predicate and the backlog writer read history through `attention_contract.history_block`, but every other reader still bounds the block with `attention._history_section_lines` (heading-to-heading) and matches records against `line.strip()`, which counts INDENTED history-shaped lines that the canonical rule says are not records. The backlog item asks to "migrate the consumers to it" rather than leave two partitioning rules, and warns that `_history_section_lines` has many consumers, including `plan_readiness` verdict reading, so this migration is its own reviewable change. Measured in this lane at HEAD `5ebf5364d`: substituting the canonical rule for every consumer below and recomputing over all 2489 tracked artifacts with a history heading changed ZERO answers.
 
-- 2026-10-12 to-review (opencode/its_direct/pt3-claude-opus-5.5-1m-us): Authored from backlog item `wkpcop` to carry the consumer migration the item suggests, split from `kgv213` because these readers gate approval and attention surfaces. Zero-answer-change measured over 2489 artifacts at `5ebf5364d`. Blocking status: none.
-- 2026-10-12 draft (opencode/its_direct/pt3-claude-opus-5.5-1m-us): created.
+## Scope
+
+IN: migrate the record-reading consumers to `attention_contract.history_block(text).records`: `attention` (`_prompts_record`, `_release_record`, `_spec_record`, `_plans_record`, `_research_record`, `_backlog_record`, each `A.last_history_at(_history_section_lines(text))`), `check_engine` (`_item_close_date`, `_item_graduated_date`, `_spec_implementing_date`), and `plan_readiness` (`extract_newest_history_entry`, `history_has_review_record`, `newest_verdict`); keep `attention._history_section_lines` as a function (tests and `tests/support.py` reference it) but document that record readers must use `history_block`; a corpus-equivalence test and fixtures fencing each consumer's indented-quotation behavior; one CHANGELOG entry. OUT: `status_set.same_status_message_is_duplicate` and `backlog` (done by `kgv213`); test modules that call `_history_section_lines` to inspect fixtures (they read their own outputs and are not consumers of the rule); any change to positional newest-first semantics; plan history writers.
 
 ## Goal
 
@@ -106,7 +94,7 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
 
 ## Spec / documentation sync
 
-N/A. No spec states the bounding rule; the attention spec (`.aw/records/specs/implemented/20260808-1945-01-attention-registry-and-cross-tree-status.spec.md`) Section 8.5 requires `last_history_at` be "parsed from validated history, never mtime", which is preserved (still the newest record, now from the canonical reader).
+N/A. No spec states the bounding rule; the attention spec (`.aw/records/specs/implemented/20260808-9143a1-01-9143a1-attention-registry-and-cross-tree-status.spec.md`) Section 8.5 requires `last_history_at` be "parsed from validated history, never mtime", which is preserved (still the newest record, now from the canonical reader).
 
 ## Open questions
 

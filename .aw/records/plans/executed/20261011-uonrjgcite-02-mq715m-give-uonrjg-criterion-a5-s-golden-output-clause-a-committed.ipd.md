@@ -1,30 +1,17 @@
+---
+id: mq715m
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/mq715m.jsonl; use `aw show mq715m`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Give uonrjg criterion A5's golden-output clause a committed referent
 
-- Date: 2026-10-11
-- Kind: child
-- Concern: Spec `uonrjg` criterion A5 says the emoji forms `⚠️` and `↩️` must not occur in "lifecycle constants or golden output", but "golden output" has no defined referent: plan `xtensb` covered it only by rendering, so an emoji-presentation glyph could land in a committed snapshot file with nothing failing, and a later reader will re-raise the same question (backlog `0rnvj6`).
-- Scope: Amend A5 in spec `uonrjg` so "golden output" is defined as BOTH the rendered output of the shared lifecycle helpers at every tier and Unicode mode AND every committed golden fixture file under `tests/`; extend the existing A5 test to scan the committed golden corpus so the second half is asserted, including any lifecycle snapshot corpus added later. No production code, renderer, glyph, or mapping changes.
-- Scope-Paths: .aw/records/specs/approved/20260913-uonrjg-01-uonrjg-cross-artifact-lifecycle-symbols-and-ansi-status-styling.spec.md, tests/test_lifecycle_style.py
-- Item-Dependencies: executed:xtensb
-- Status: executed
-- Readiness: go-pending-approval
-- Work-Kind: followup
-- Priority: low
-- From-Backlog: 0rnvj6
-- From-Spec: uonrjg
-- Set: uonrjgcite
-- Order: 2
-- Highest E allocated: 04
-- Author: aw oc run model=agent
-- Id: mq715m
+## Concern
 
-## Workflow history
-- 2026-10-13 executed (aw agy run model=Gemini-3.8-Flash-High): aw agy run self-finalize: mq715m verified (set uonrjgcite, attempt 2).
-- 2026-10-12 approved (aw set): status set to approved
-- 2026-10-12 reviewed (aw set): /plan-review (opencode/its_direct/pt3-claude-opus-5.5-1m-us): APPROVE WITH REVISIONS APPLIED; PR-001, PR-002, PR-003, PR-004
+Spec `uonrjg` criterion A5 says the emoji forms `⚠️` and `↩️` must not occur in "lifecycle constants or golden output", but "golden output" has no defined referent: plan `xtensb` covered it only by rendering, so an emoji-presentation glyph could land in a committed snapshot file with nothing failing, and a later reader will re-raise the same question (backlog `0rnvj6`).
 
-- 2026-10-12 draft (aw oc run model=agent): created.
-- 2026-10-12 to-review (aw oc run model=agent): authored from backlog `0rnvj6` (raised as `xtensb` OQ-01); both closing routes the item names are combined: A5 is amended to define "golden output", and the committed golden corpus that already exists is scanned so the definition is asserted rather than only stated.
+## Scope
+
+Amend A5 in spec `uonrjg` so "golden output" is defined as BOTH the rendered output of the shared lifecycle helpers at every tier and Unicode mode AND every committed golden fixture file under `tests/`; extend the existing A5 test to scan the committed golden corpus so the second half is asserted, including any lifecycle snapshot corpus added later. No production code, renderer, glyph, or mapping changes.
 
 ## Goal
 

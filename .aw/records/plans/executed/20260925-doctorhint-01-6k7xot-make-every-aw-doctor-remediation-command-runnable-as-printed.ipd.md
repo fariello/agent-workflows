@@ -1,30 +1,17 @@
+---
+id: 6k7xot
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/6k7xot.jsonl; use `aw show 6k7xot`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Make every aw doctor remediation command runnable as printed or explicitly advisory
 
-- Date: 2026-09-25
-- Kind: child
-- Concern: `aw doctor` presents remediation commands as the fix, but five branches cannot succeed as printed: `aw rename <type> <path>` exits 2 (no mutation argument) and, for `plans`, refuses a path selector outright; `aw group ... --set` previews only and, without `--rename`, trades one finding for another; the `blocks-release-dangling` command exits 2 and can name the non-existent `aw plans`; the `status-untooled` command exits 0 reporting success while leaving the finding in place; and `git-dirty`/`git-staged` emit a runnable raw `git commit` that breaches the repository's `aw commit` contract.
-- Scope: `agent_workflows/doctor.py` `build_remediation` branches that return a non-None `command`, their paired `summary_fix` strings, plus the `resolve_next_actions` consumer; regression tests in `tests/test_doctor.py`. No change to `aw rename`, `aw group`, `aw set`, or any checker.
-- Scope-Paths: agent_workflows/doctor.py, tests/test_doctor.py
-- Item-Dependencies: none
-- Status: executed
-- Readiness: go-pending-approval
-- Work-Kind: bug
-- Priority: medium
-- From-Backlog: 9yf5u9
-- Blocks-Release: next
-- Set: doctorhint
-- Order: 1
-- Highest E allocated: 07
-- Author: opencode/its_direct/pt3-claude-opus-5.5-1m-us
-- Id: 6k7xot
+## Concern
 
-## Workflow history
-- 2026-09-26 executed (aw agy run model=Gemini-3.8-Flash-High): aw agy run self-finalize: 6k7xot verified (set doctorhint, attempt 1).
-- 2026-09-25 approved (aw set): status set to approved
-- 2026-09-25 reviewed (aw set): plan-review: 12 findings (1 BLOCKER, 4 HIGH, 4 MEDIUM, 3 LOW), all FIXED in place; 5 decisions recorded; added E-04/E-05 for two unaddressed branches and corrected four prescribed command shapes that were measured wrong
-- 2026-09-25 /plan-review (opencode/its_direct/pt3-claude-opus-5-1m-us): APPROVE WITH REVISIONS APPLIED; PR-001..PR-012 all FIXED; readiness go-pending-approval; record `.aw/records/reviews/20260925-doctorhint-01-6k7xot-make-every-aw-doctor-remediation-command-runnable-as-printed.review.md`
+`aw doctor` presents remediation commands as the fix, but five branches cannot succeed as printed: `aw rename <type> <path>` exits 2 (no mutation argument) and, for `plans`, refuses a path selector outright; `aw group ... --set` previews only and, without `--rename`, trades one finding for another; the `blocks-release-dangling` command exits 2 and can name the non-existent `aw plans`; the `status-untooled` command exits 0 reporting success while leaving the finding in place; and `git-dirty`/`git-staged` emit a runnable raw `git commit` that breaches the repository's `aw commit` contract.
 
-- 2026-09-25 to-review (opencode/its_direct/pt3-claude-opus-5.5-1m-us): Graduated from backlog 9yf5u9; re-measured both rename failure modes plus the group and blocks-release commands in a throwaway repo against current code.
+## Scope
+
+`agent_workflows/doctor.py` `build_remediation` branches that return a non-None `command`, their paired `summary_fix` strings, plus the `resolve_next_actions` consumer; regression tests in `tests/test_doctor.py`. No change to `aw rename`, `aw group`, `aw set`, or any checker.
 
 ## Goal
 

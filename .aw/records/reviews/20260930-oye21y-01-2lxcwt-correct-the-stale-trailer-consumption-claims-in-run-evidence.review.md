@@ -1,10 +1,9 @@
+---
+subject: 2lxcwt
+subject_type: ipd
+---
+<!-- aw-managed: review metadata lives in .aw/records/meta/2lxcwt.jsonl; use aw show 2lxcwt; agents read .aw/AGENT_QUICKSTART.md -->
 # Review: Correct the stale trailer-consumption claims in run_evidence and ipd_lifecycle
-
-- Subject-Id: 2lxcwt
-- Subject-Type: ipd
-- Reviewed-At: 2026-09-30
-- Reviewer: opencode its_direct/pt3-claude-opus-5-1m-us
-- Verdict: APPROVE WITH REVISIONS APPLIED
 
 ## Round 1
 

@@ -1,17 +1,8 @@
 ---
 id: 6zf5av
-created: 20260810
-set: gemini-actually-validate-playbook
-order: 00
-topic: [agent-reliability, gemini, antigravity, validation, ci-gates]
-model: gpt56medium
-kind: research-report
 status: reference
-outcome: adopted
-summary: Gemini/agy-specific controls to make headless Gemini actually run validation and stop green-washing
-consumed-by: [p1ku23]
 ---
-
+<!-- aw-managed: metadata lives in .aw/records/meta/6zf5av.jsonl; use `aw show 6zf5av`; agents read .aw/AGENT_QUICKSTART.md -->
 # Gemini Actually Validate Playbook
 
 Practical controls for Gemini running headlessly through Antigravity CLI `agy` 1.1.11
@@ -21,6 +12,10 @@ Research date: 2026-08-10
 Author: gpt56medium (GPT-5.6 medium)
 
 Provenance note (added by the maintainer on filing): the external documentation links cited throughout (see Primary sources) were checked and are valid, real Antigravity documentation pages that support the claims made against them. The "verify capabilities locally" guidance is retained as good hygiene for confirming behavior on the installed binary, not because the cited docs were suspected of being fabricated.
+
+## Summary
+
+Gemini/agy-specific controls to make headless Gemini actually run validation and stop green-washing
 
 ## The decisive answer
 

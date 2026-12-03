@@ -1,32 +1,17 @@
+---
+id: jhdti8
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/jhdti8.jsonl; use `aw show jhdti8`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Point the runner authoring and review prompts at the writing standard
 
-- Date: 2026-10-25
-- Kind: child
-- Concern: Spec `ecmw83` R-06 requires the runner's authoring and review prompts to direct the agent to the writing standard. Maintainer commit `0cbfcc706` shipped the standard at `.aw/system/workflows/technical-writing/technical-writing.md` (layout-relative: `.agents/workflows/technical-writing/technical-writing.md` in the legacy layout). The two authoring builders, `runner_shared.build_spec_production_prompt` (two branches: approved spec and implementing spec) and `runner_shared.build_backlog_production_prompt`, write and revise plans in unattended runs and do not mention the standard. Review turns already reach it through the workflow bodies: `runner_shared.build_review_prompt` returns a bare `/plan-review` or `/spec-review` command by design, and the steps-mode review (`review_sequence.render_prompt`) lists the `plan-review/steps/` files, which Order 06 (`e4n4p3`) points at the standard.
-- Scope: Add one requirement line, naming the layout-resolved path of the shipped standard, to the "## Production Contract" list of all three authoring prompt variants, and test it. EXCLUDES `build_review_prompt` and `review_sequence.render_prompt` (the review prompts reach the standard through the workflow bodies and step files Order 06 edits), the correction prompts `build_production_set_correction_prompt` and `build_review_orchestrator_correction_prompt` (they resume a session that already received the authoring or review prompt), and the execution prompt `build_prompt`, which executes plans rather than writes them.
-- Scope-Paths: agent_workflows/runner_shared.py, tests/test_production_prompt_writing_standard.py, CHANGELOG.md
-- Item-Dependencies: executed:g4719s
-- Status: executed
-- Readiness: go-pending-approval
-- Review-Depth: standard
-- Work-Kind: feature
-- Priority: high
-- From-Backlog: qph7c5
-- From-Spec: ecmw83
-- Set: writestd
-- Order: 5
-- Highest E allocated: 03
-- Author: opencode its_direct/pt3-claude-opus-5.5-1m-us
-- Id: jhdti8
+## Concern
 
-## Workflow history
-- 2026-11-07 executed (aw agy run model=Gemini-3.8-Flash-High): aw agy run self-finalize: jhdti8 verified (set writestd, attempt 1).
-- 2026-11-07 approved (aw set): status set to approved
-- 2026-11-06 reviewed (aw set): /plan-review round 1: APPROVE WITH REVISIONS APPLIED; PR-001..PR-008 fixed
-- 2026-11-06 /plan-review (opencode/its_direct/pt3-claude-opus-5.5-1m-us): APPROVE WITH REVISIONS APPLIED; re-scoped to the standard shipped by 0cbfcc706 (g4719s OQ-02 answer); PR-001..PR-008 FIXED; review record .aw/records/reviews/20261025-writestd-05-jhdti8-point-the-runner-authoring-and-review-prompts-at-the-writing.review.md
-- 2026-10-26 to-review (aw set): authored review-ready from spec ecmw83 / backlog qph7c5
+Spec `ecmw83` R-06 requires the runner's authoring and review prompts to direct the agent to the writing standard. Maintainer commit `0cbfcc706` shipped the standard at `.aw/system/workflows/technical-writing/technical-writing.md` (layout-relative: `.agents/workflows/technical-writing/technical-writing.md` in the legacy layout). The two authoring builders, `runner_shared.build_spec_production_prompt` (two branches: approved spec and implementing spec) and `runner_shared.build_backlog_production_prompt`, write and revise plans in unattended runs and do not mention the standard. Review turns already reach it through the workflow bodies: `runner_shared.build_review_prompt` returns a bare `/plan-review` or `/spec-review` command by design, and the steps-mode review (`review_sequence.render_prompt`) lists the `plan-review/steps/` files, which Order 06 (`e4n4p3`) points at the standard.
 
-- 2026-10-26 draft (opencode its_direct/pt3-claude-opus-5.5-1m-us): created.
+## Scope
+
+Add one requirement line, naming the layout-resolved path of the shipped standard, to the "## Production Contract" list of all three authoring prompt variants, and test it. EXCLUDES `build_review_prompt` and `review_sequence.render_prompt` (the review prompts reach the standard through the workflow bodies and step files Order 06 edits), the correction prompts `build_production_set_correction_prompt` and `build_review_orchestrator_correction_prompt` (they resume a session that already received the authoring or review prompt), and the execution prompt `build_prompt`, which executes plans rather than writes them.
 
 ## Goal
 

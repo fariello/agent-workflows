@@ -436,13 +436,23 @@ class TestImplementingSpecReplan(unittest.TestCase):
                     spec_p = spec_files[0]
                     self.assertIn("/implementing/", str(spec_p).replace("\\", "/"))
 
+                    from agent_workflows import artifact_meta as _meta
+
                     assert_field(spec_p, "status", "implementing")
-                    spec_text = spec_p.read_text(encoding="utf-8")
-                    self.assertIn(
-                        f"note (aw specs): stage planned by run {run_id}:", spec_text
+                    events = _meta.history(
+                        "spc003", project_context=_meta.legacy_context(repo)
+                    )
+                    self.assertTrue(
+                        any(
+                            ev.get("op") == "note"
+                            and f"stage planned by run {run_id}:"
+                            in str(ev.get("message") or "")
+                            for ev in events
+                        ),
+                        f"Expected stage planned note in events: {events}",
                     )
 
-                    # Git log shows note commit touching only spec file
+                    # Git log shows note commit touching only spec record / metadata log
                     log_res = subprocess.check_output(
                         ["git", "log", "-n", "1", "--stat", "--oneline"],
                         cwd=repo,
@@ -451,8 +461,10 @@ class TestImplementingSpecReplan(unittest.TestCase):
                     self.assertIn(
                         "note(spec): record planned stage for spc003", log_res
                     )
-                    self.assertIn(
-                        "20261001-spc003-01-spc003-test-spec.spec.md", log_res
+                    self.assertTrue(
+                        "20261001-spc003-01-spc003-test-spec.spec.md" in log_res
+                        or "meta/spc003.jsonl" in log_res,
+                        f"Expected spec or meta/spc003.jsonl in commit stat:\n{log_res}",
                     )
                     self.assertNotIn(".ipd.md", log_res)
 

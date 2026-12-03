@@ -1,10 +1,9 @@
+---
+subject: cf7f8z
+subject_type: ipd
+---
+<!-- aw-managed: review metadata lives in .aw/records/meta/cf7f8z.jsonl; use aw show cf7f8z; agents read .aw/AGENT_QUICKSTART.md -->
 # Review findings: plan cf7f8z
-
-- Subject-Id: cf7f8z
-- Subject-Type: ipd
-- Reviewed-At: 2026-09-28
-- Reviewer: opencode/its_direct/pt3-claude-opus-5-1m-us
-- Verdict: APPROVE WITH REVISIONS APPLIED
 
 ## Round 1
 

@@ -1,11 +1,9 @@
+---
+subject: h65phz
+subject_type: ipd
+---
+<!-- aw-managed: review metadata lives in .aw/records/meta/h65phz.jsonl; use aw show h65phz; agents read .aw/AGENT_QUICKSTART.md -->
 # Review findings: plan h65phz
-
-- Subject-Id: h65phz
-- Subject-Type: ipd
-- Reviewed-At: 2026-10-01
-- Reviewer: opencode/its_direct/pt3-claude-opus-5-1m-us
-- Verdict: APPROVE WITH REVISIONS APPLIED
-- Findings: PR-301 (HIGH, fixed), PR-302 (MEDIUM, fixed), PR-303 (MEDIUM, fixed), PR-304 (MEDIUM, fixed)
 
 ## Round 1
 

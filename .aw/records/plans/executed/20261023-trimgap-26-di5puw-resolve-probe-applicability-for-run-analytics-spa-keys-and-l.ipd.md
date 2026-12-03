@@ -1,29 +1,17 @@
+---
+id: di5puw
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/di5puw.jsonl; use `aw show di5puw`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Resolve probe applicability for run_analytics_spa keys and lock scan_for_network_references into the core tier
 
-- Date: 2026-10-23
-- Kind: child
-- Concern: Backlog item `aaud70` (Set `trimgap`, group 3 of the `wo21z5` `## Filing plan`) carries five keys of `agent_workflows/run_analytics_spa.py` that the `wo21z5` budget probe recorded `unprovable` with reason `target file not found`: `_render_findings`, `_render_pricing`, `_render_refusals`, `refusal_from_result`, `scan_for_network_references`. The cause is not a probe-tool limitation: commit `bf5057b69` (2026-10-17 18:16, two minutes after the `wo21z5` baseline `f3afece9`) deleted `run_analytics_spa.py` entirely, retiring the classic report and keeping only its HTML-safety helpers as `agent_workflows/run_analytics_html.py` (F-01). Four keys therefore no longer exist and owe no coverage. The fifth, `scan_for_network_references`, moved to `run_analytics_html.scan_for_network_references` and is still called in production by `run_dashboard` (`violations = spa.scan_for_network_references(doc)`). Re-probing it at authoring HEAD `ce72322b` shows its `return-none` and `raise` mutants are KILLED by the full non-slow selection but SURVIVE the whole routine core tier, because none of its three killing tests is `core`-marked (F-02, F-03). The routine merge gate therefore cannot detect a broken offline-reference scanner.
-- Scope: (a) record the disposition of the four deleted keys as "no longer exists; no coverage owed"; (b) add `@pytest.mark.core` to the two fast tests that kill the `scan_for_network_references` mutants (`OfflineReportTests.test_the_offline_harness_FAILS_when_a_network_reference_is_introduced` in `tests/test_run_analytics_e2e.py` and `RenderTests.test_offline_and_escaped` in `tests/test_run_dashboard.py`); (c) re-probe under `-m core` to prove the mutants are now killed by the routine gate. EXCLUDES any production-code change; EXCLUDES writing new tests (existing behavioral tests already kill the mutants); EXCLUDES other `run_analytics_html.py` keys (`escape_text`, `escape_attribute`, `escape_json_for_script`, `sanitize_control_characters` were not in this item); EXCLUDES restoring tests for deleted code from `19313eed^`.
-- Scope-Paths: tests/test_run_analytics_e2e.py, tests/test_run_dashboard.py
-- Item-Dependencies: none
-- Status: executed
-- Readiness: go-pending-approval
-- Work-Kind: chore
-- Priority: low
-- From-Backlog: aaud70
-- Set: trimgap
-- Order: 26
-- Highest E allocated: 04
-- Author: opencode
-- Id: di5puw
+## Concern
 
-## Workflow history
-- 2026-10-24 executed (aw agy run model=Gemini-3.8-Flash-High): aw agy run self-finalize: di5puw verified (set trimgap, attempt 1).
-- 2026-10-23 approved (aw set): status set to approved
-- 2026-10-23 reviewed (aw set): /plan-review (opencode/its_direct/pt3-claude-opus-5.5-1m-us): APPROVE WITH REVISIONS APPLIED; PR-001 (probe reads committed HEAD: commit before E-04), PR-002 (unsatisfiable 30s budget bar and mutant_failing count bar replaced), PR-003 (E-01 grep matched stale pyc: git grep), PR-004 (execution contract) fixed; F-02/F-03 reproduced at 16d8abbb8 (F-04)
+Backlog item `aaud70` (Set `trimgap`, group 3 of the `wo21z5` `## Filing plan`) carries five keys of `agent_workflows/run_analytics_spa.py` that the `wo21z5` budget probe recorded `unprovable` with reason `target file not found`: `_render_findings`, `_render_pricing`, `_render_refusals`, `refusal_from_result`, `scan_for_network_references`. The cause is not a probe-tool limitation: commit `bf5057b69` (2026-10-17 18:16, two minutes after the `wo21z5` baseline `f3afece9`) deleted `run_analytics_spa.py` entirely, retiring the classic report and keeping only its HTML-safety helpers as `agent_workflows/run_analytics_html.py` (F-01). Four keys therefore no longer exist and owe no coverage. The fifth, `scan_for_network_references`, moved to `run_analytics_html.scan_for_network_references` and is still called in production by `run_dashboard` (`violations = spa.scan_for_network_references(doc)`). Re-probing it at authoring HEAD `ce72322b` shows its `return-none` and `raise` mutants are KILLED by the full non-slow selection but SURVIVE the whole routine core tier, because none of its three killing tests is `core`-marked (F-02, F-03). The routine merge gate therefore cannot detect a broken offline-reference scanner.
 
-- 2026-10-23 to-review (opencode): authored from backlog `aaud70`. Traced the `target file not found` verdict to the deletion of `run_analytics_spa.py` in `bf5057b69`; located the surviving key in `run_analytics_html`; probed it at HEAD `ce72322b` (survives `-m core tests/`, killed by full selection and by the two named tests alone). Plan is a core-marking remedy plus a disposition record.
-- 2026-10-23 draft (opencode): created.
+## Scope
+
+(a) record the disposition of the four deleted keys as "no longer exists; no coverage owed"; (b) add `@pytest.mark.core` to the two fast tests that kill the `scan_for_network_references` mutants (`OfflineReportTests.test_the_offline_harness_FAILS_when_a_network_reference_is_introduced` in `tests/test_run_analytics_e2e.py` and `RenderTests.test_offline_and_escaped` in `tests/test_run_dashboard.py`); (c) re-probe under `-m core` to prove the mutants are now killed by the routine gate. EXCLUDES any production-code change; EXCLUDES writing new tests (existing behavioral tests already kill the mutants); EXCLUDES other `run_analytics_html.py` keys (`escape_text`, `escape_attribute`, `escape_json_for_script`, `sanitize_control_characters` were not in this item); EXCLUDES restoring tests for deleted code from `19313eed^`.
 
 ## Goal
 

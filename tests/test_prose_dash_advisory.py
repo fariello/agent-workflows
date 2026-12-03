@@ -7,6 +7,7 @@ import pytest
 
 from agent_workflows import (
     artifact_core,
+    artifact_meta,
     backlog,
     check_engine,
     ipd_lint,
@@ -15,7 +16,7 @@ from agent_workflows import (
     specs,
     status_set,
 )
-from tests.test_ipd_lint import _conforming_child
+from tests.test_ipd_lint import _CONFORMING_CHILD_BODY, _conforming_child
 from tests import support
 from tests.record_builder import RecordBuilder
 
@@ -142,9 +143,30 @@ class TestTableDrivenArtifactAdvisories:
         "region,body,meta_dash,expect_reported",
         REGION_CASES,
     )
-    def test_ipd_dash_advisory(self, region, body, meta_dash, expect_reported):
-        text = _make_ipd(body, meta_dash)
-        res = ipd_lint.lint_text(text, checkpoint="author", directory="pending")
+    def test_ipd_dash_advisory(
+        self, tmp_path, region, body, meta_dash, expect_reported
+    ):
+        plan_body = _CONFORMING_CHILD_BODY.replace("Sample goal.", body)
+        plan_path = Path(
+            RecordBuilder(tmp_path).plan(
+                id6="ab12cd",
+                title="sample (Set x, Order 1)",
+                when="2026-08-03",
+                plan_role="child",
+                status="to-review",
+                set="x",
+                order=1,
+                work_kind="chore",
+                priority="medium",
+                scope_paths="agent_workflows/demo.py",
+                item_dependencies="none",
+                author=f"tester{meta_dash}",
+                history=["- 2026-08-03 to-review (tester): created."],
+                body=plan_body,
+                raw_fields={"Concern": "sample.", "Scope": "sample."},
+            )
+        )
+        res = ipd_lint.lint_file(plan_path, checkpoint="author")
         # Disposition must always be conforming
         assert res.disposition == ipd_schema.DISPOSITION_CONFORMING
         assert res.passing is True
@@ -206,22 +228,55 @@ class TestTableDrivenArtifactAdvisories:
 class TestRequiredInvariants:
     """Specific required invariants (a) through (d) from plan k2x0yl E-04."""
 
-    def test_a_validators_return_no_prose_dash_drift(self):
+    def test_a_validators_return_no_prose_dash_drift(self, tmp_path):
         """(a) specs.validate_spec and backlog.validate_item return no *.prose-dash drift for a dash-bearing artifact."""
-        dash_spec = _make_spec("Prose with em dash \u2014 and en dash \u2013.")
+        builder = RecordBuilder(tmp_path)
+        ctx = artifact_meta.legacy_context(tmp_path)
+        spec_path = Path(
+            builder.spec(
+                title="Test Spec",
+                status="draft",
+                id6="spc001",
+                when="2026-10-25",
+                slug="test",
+                disposition="draft",
+                history=["- 2026-10-25 draft (test): created."],
+                body="## 1. Goal\nProse with em dash \u2014 and en dash \u2013.",
+            )
+        )
+        spec_state = artifact_meta.read("spc001", project_context=ctx)
         spec_drift = specs.validate_spec(
-            Path(".aw/records/specs/draft/20261025-spc001-01-spc001-test.spec.md"),
-            dash_spec,
+            spec_path,
+            spec_path.read_text(encoding="utf-8"),
+            state=spec_state,
+            has_history=True,
+            repo_root=tmp_path,
         )
         assert not any(d.rule == "spec.prose-dash" for d in spec_drift)
         assert spec_drift == []
 
-        dash_backlog = _make_backlog("Problem with em dash \u2014 and en dash \u2013.")
+        backlog_path = Path(
+            builder.backlog(
+                id6="bkl001",
+                set="writestd",
+                priority="high",
+                work_kind="feature",
+                summary="Test summary",
+                status="open",
+                when="2026-10-25",
+                slug="test",
+                disposition="open",
+                history=["- 2026-10-25 created (test): created."],
+                body="## Problem\nProblem with em dash \u2014 and en dash \u2013.",
+            )
+        )
+        backlog_state = artifact_meta.read("bkl001", project_context=ctx)
         backlog_drift = backlog.validate_item(
-            Path(
-                ".aw/records/backlog/open/20261025-writestd-01-bkl001-test.backlog.md"
-            ),
-            dash_backlog,
+            backlog_path,
+            backlog_path.read_text(encoding="utf-8"),
+            state=backlog_state,
+            has_history=True,
+            repo_root=tmp_path,
         )
         assert not any(d.rule == "backlog.prose-dash" for d in backlog_drift)
         assert backlog_drift == []
@@ -266,11 +321,15 @@ class TestRequiredInvariants:
         """(c) driving aw specs set (or status_set) on a dash-bearing spec still succeeds."""
         with tempfile.TemporaryDirectory() as td:
             repo_root = support.init_repo(Path(td) / "repo")
-            draft_dir = repo_root / ".aw/records/specs/draft"
-            draft_dir.mkdir(parents=True)
-            spec_file = draft_dir / "20261025-spc001-01-spc001-test-spec.spec.md"
-            spec_file.write_text(
-                _make_spec("Prose goal with em dash \u2014 and en dash \u2013.")
+            RecordBuilder(repo_root).spec(
+                title="Test Spec",
+                status="draft",
+                id6="spc001",
+                when="2026-10-25",
+                slug="test-spec",
+                disposition="draft",
+                history=["- 2026-10-25 draft (test): created."],
+                body="## 1. Goal\nProse goal with em dash \u2014 and en dash \u2013.",
             )
 
             ns = argparse.Namespace(

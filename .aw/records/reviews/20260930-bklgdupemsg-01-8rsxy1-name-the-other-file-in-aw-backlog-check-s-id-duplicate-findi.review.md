@@ -1,11 +1,9 @@
+---
+subject: 8rsxy1
+subject_type: ipd
+---
+<!-- aw-managed: review metadata lives in .aw/records/meta/8rsxy1.jsonl; use aw show 8rsxy1; agents read .aw/AGENT_QUICKSTART.md -->
 # Review findings: plan 8rsxy1
-
-- Subject-Id: 8rsxy1
-- Subject-Type: ipd
-- Reviewed-At: 2026-09-30
-- Reviewer: opencode/its_direct/pt3-claude-opus-5-1m-us
-- Verdict: APPROVE WITH REVISIONS APPLIED
-- Findings: PR-A01 (MEDIUM, fixed), PR-A02 (LOW, fixed), PR-A03 (LOW, fixed), PR-A04 (LOW, fixed), PR-A05 (LOW, fixed)
 
 ## Round 1
 

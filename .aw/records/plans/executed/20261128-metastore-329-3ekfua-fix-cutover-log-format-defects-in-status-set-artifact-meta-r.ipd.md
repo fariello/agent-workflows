@@ -1,35 +1,19 @@
+---
+id: 3ekfua
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/3ekfua.jsonl; use `aw show 3ekfua`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Fix cutover log-format defects in status_set, artifact_meta, runner_shared, and check_engine
-
-- Date: 2026-11-28
-- Kind: child
-- Concern: Unmarked-tier triage plan `goesob` (Order 328, research report `6wh98r`) verified four production log-format defects inside `.aw/system/cutover/metastore-code.cutover.patch` (backlog items `mquirg`, `vmkwi7`, `jxfxhu`, and `0dfbki`), alongside pre-existing open defect `1aoth6` filed during Order 325 (`0lt393`). First (`mquirg`), `agent_workflows/status_set.py::_prepare_status_change` emits a `set` event for `approval` during same-status updates on already-approved plans, and `agent_workflows/artifact_meta.py::replay` omits `"to-review"` from backward `readiness` unset validation on `to-review -> draft` demotions, crashing replay. Second (`vmkwi7`), `agent_workflows/runner_shared.py::run_review_sequence` recurses indefinitely when resumed step dispatch (`disp_err`) or pass-2 re-review (`r_err`) raises an exception, because clearing `attempt["review_steps"]` causes the restarted call to re-copy `review_steps` and `rereview` from the prior attempt in `item["attempts"]` (hanging `tests/test_review_rereview.py::TestReviewRereviewRunner::test_ac14_resume_inside_pass2` beyond 600 seconds). Third (`jxfxhu`), `agent_workflows/check_engine.py::check_staged_illegal_backlog_transition` ignores staged `.aw/records/meta/*.jsonl` edits and silently drops `corrupt` `illegal-transition:` results returned by `artifact_meta.read_at`. Fourth (`0dfbki`), `agent_workflows/check_engine.py::_item_graduated_date` and `_spec_implementing_date` ignore `op == "create"` events carrying `graduated` or `implementing` status, making `check_graduation_incomplete` return no findings on directly created records. Fifth (`1aoth6`), `agent_workflows/runner_shared.py::spec_edit_record`, `record_item_spec_edits`, and `spec_edit_summary` read only markdown text instead of companion-log `scope_paths`. Fixing all five defects first prevents downstream unmarked test-conversion batches U01 through U10 (`ucz8ng` through `8ath4d`) from hitting hidden production failures mid-run.
-- Scope: Work strictly inside an isolated scratch worktree `.aw/state/3ekfua/scratch` with both cutover patches applied, sequenced after triage plan `goesob` (Order 328) and ahead of CLI/template parity plan `m5z8h9` (Order 330). Fix all five verified production defects inside `.aw/system/cutover/metastore-code.cutover.patch` while leaving `.aw/system/cutover/metastore-docs.cutover.patch` unchanged: (1) `mquirg` in `agent_workflows/status_set.py::_prepare_status_change` and `agent_workflows/artifact_meta.py::replay`; (2) `vmkwi7` in `agent_workflows/runner_shared.py::run_review_sequence` (both recursive restart handlers and prior-attempt carry-forward); (3) `1aoth6` in `agent_workflows/runner_shared.py::spec_edit_record`, `record_item_spec_edits`, and `spec_edit_summary`; (4) `jxfxhu` in `agent_workflows/check_engine.py::check_staged_illegal_backlog_transition`; and (5) `0dfbki` in `agent_workflows/check_engine.py::_item_graduated_date` and `_spec_implementing_date`. Add focused behavioral regression tests in `tests/test_cutover_log_defects_unmarked_h1.py`, verify targeted probes and bare `python3 -m pytest --tb=line` pass with 0 failures, and regenerate `.aw/system/cutover/metastore-code.cutover.patch`. Existing unmarked test-module fixture conversions (including legacy `history=[...]` pre-cutover fixtures in `tests/test_handoff_ready_gate.py`, owned by Batch U04 plan `qh6a6q`) stay out of scope. Make no live code or test changes outside `- Scope-Paths:`.
-- Scope-Paths: .aw/records/plans/pending/20261128-metastore-329-3ekfua-fix-cutover-log-format-defects-in-status-set-artifact-meta-r.ipd.md, .aw/system/cutover/metastore-code.cutover.patch
-- Item-Dependencies: executed:goesob
-- Status: executed
-- Review-Depth: complex
-- Readiness: go-pending-approval
-- From-Spec: 4sd62s
-- Work-Kind: bug
-- Priority: high
-- From-Backlog: mquirg
-- Blocks-Release: next
-- Set: metastore
-- Order: 329
-- Highest E allocated: 05
-- Author: antigravity/gemini
-- Id: 3ekfua
 
 > Write and proofread this plan per the technical writing standard, `.aw/system/workflows/technical-writing/technical-writing.md` (`.agents/workflows/technical-writing/technical-writing.md` in a legacy-layout install), including requirement 12 (diagrams).
 
-## Workflow history
+## Concern
 
-- 2026-11-28 executed (aw agy run model=Gemini-4-Neon-High): aw agy run self-finalize: 3ekfua verified (set metastore, attempt 1).
-- 2026-11-28 approved (aw set): status set to approved
-- 2026-11-28 reviewed (aw set): APPROVE WITH REVISIONS APPLIED; PR-001, PR-002, PR-003, PR-004, PR-005
-- 2026-11-28 /plan-review (antigravity/gemini): APPROVE WITH REVISIONS APPLIED; PR-001, PR-002, PR-003, PR-004, PR-005
-- 2026-11-28 to-review (aw set): Authored review-ready by goesob E-05 from unmarked triage report 6wh98r
-- 2026-11-28 draft (antigravity/gemini): scaffolded by `goesob` E-05 from research report `6wh98r` (carriers `mquirg`, `vmkwi7`, `jxfxhu`, `0dfbki`, `1aoth6`).
+Unmarked-tier triage plan `goesob` (Order 328, research report `6wh98r`) verified four production log-format defects inside `.aw/system/cutover/metastore-code.cutover.patch` (backlog items `mquirg`, `vmkwi7`, `jxfxhu`, and `0dfbki`), alongside pre-existing open defect `1aoth6` filed during Order 325 (`0lt393`). First (`mquirg`), `agent_workflows/status_set.py::_prepare_status_change` emits a `set` event for `approval` during same-status updates on already-approved plans, and `agent_workflows/artifact_meta.py::replay` omits `"to-review"` from backward `readiness` unset validation on `to-review -> draft` demotions, crashing replay. Second (`vmkwi7`), `agent_workflows/runner_shared.py::run_review_sequence` recurses indefinitely when resumed step dispatch (`disp_err`) or pass-2 re-review (`r_err`) raises an exception, because clearing `attempt["review_steps"]` causes the restarted call to re-copy `review_steps` and `rereview` from the prior attempt in `item["attempts"]` (hanging `tests/test_review_rereview.py::TestReviewRereviewRunner::test_ac14_resume_inside_pass2` beyond 600 seconds). Third (`jxfxhu`), `agent_workflows/check_engine.py::check_staged_illegal_backlog_transition` ignores staged `.aw/records/meta/*.jsonl` edits and silently drops `corrupt` `illegal-transition:` results returned by `artifact_meta.read_at`. Fourth (`0dfbki`), `agent_workflows/check_engine.py::_item_graduated_date` and `_spec_implementing_date` ignore `op == "create"` events carrying `graduated` or `implementing` status, making `check_graduation_incomplete` return no findings on directly created records. Fifth (`1aoth6`), `agent_workflows/runner_shared.py::spec_edit_record`, `record_item_spec_edits`, and `spec_edit_summary` read only markdown text instead of companion-log `scope_paths`. Fixing all five defects first prevents downstream unmarked test-conversion batches U01 through U10 (`ucz8ng` through `8ath4d`) from hitting hidden production failures mid-run.
+
+## Scope
+
+Work strictly inside an isolated scratch worktree `.aw/state/3ekfua/scratch` with both cutover patches applied, sequenced after triage plan `goesob` (Order 328) and ahead of CLI/template parity plan `m5z8h9` (Order 330). Fix all five verified production defects inside `.aw/system/cutover/metastore-code.cutover.patch` while leaving `.aw/system/cutover/metastore-docs.cutover.patch` unchanged: (1) `mquirg` in `agent_workflows/status_set.py::_prepare_status_change` and `agent_workflows/artifact_meta.py::replay`; (2) `vmkwi7` in `agent_workflows/runner_shared.py::run_review_sequence` (both recursive restart handlers and prior-attempt carry-forward); (3) `1aoth6` in `agent_workflows/runner_shared.py::spec_edit_record`, `record_item_spec_edits`, and `spec_edit_summary`; (4) `jxfxhu` in `agent_workflows/check_engine.py::check_staged_illegal_backlog_transition`; and (5) `0dfbki` in `agent_workflows/check_engine.py::_item_graduated_date` and `_spec_implementing_date`. Add focused behavioral regression tests in `tests/test_cutover_log_defects_unmarked_h1.py`, verify targeted probes and bare `python3 -m pytest --tb=line` pass with 0 failures, and regenerate `.aw/system/cutover/metastore-code.cutover.patch`. Existing unmarked test-module fixture conversions (including legacy `history=[...]` pre-cutover fixtures in `tests/test_handoff_ready_gate.py`, owned by Batch U04 plan `qh6a6q`) stay out of scope. Make no live code or test changes outside `- Scope-Paths:`.
 
 ## Goal
 

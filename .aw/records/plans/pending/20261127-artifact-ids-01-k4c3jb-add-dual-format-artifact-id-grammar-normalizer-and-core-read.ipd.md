@@ -1,28 +1,19 @@
+---
+id: k4c3jb
+status: to-review
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/k4c3jb.jsonl; use `aw show k4c3jb`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Add dual-format artifact ID grammar, normalizer, and core readers
-
-- Date: 2026-11-27
-- Kind: child
-- Concern: Core ID validators, filename parsers, metadata stores, reference extractors, and selectors currently assume every artifact ID is an unbroken six-character base36 string, rejecting `MNCuVCu-CuVCuMN` IDs such as `43bim-tox82`.
-- Scope: Implement the authoritative `MNCuVCu-CuVCuMN` and legacy `id6` validators, explicit-lookup normalizer, hyphen-requiring free-text extractor, clustered filename parser update, and core metadata/adoption/reference/selector readers in `agent_workflows/artifact_core.py`, `agent_workflows/artifact_naming.py`, `agent_workflows/artifact_adopt.py`, `agent_workflows/artifact_meta.py`, `agent_workflows/artifact_refs.py`, and `agent_workflows/selectors.py`, with unit tests in `tests/test_artifact_id_readers.py`. EXCLUDES check engine, lint, and runner updates (`cjq541`), new-format ID allocation and mnemonic set ID enforcement (`k6s16e`), and migration/docs rollout (`1k9mzr`).
-- Scope-Paths: agent_workflows/artifact_core.py, agent_workflows/artifact_naming.py, agent_workflows/artifact_adopt.py, agent_workflows/artifact_meta.py, agent_workflows/artifact_refs.py, agent_workflows/selectors.py, tests/test_artifact_id_readers.py, .aw/records/plans/pending/20261127-artifact-ids-01-k4c3jb-add-dual-format-artifact-id-grammar-normalizer-and-core-read.ipd.md
-- Item-Dependencies: executed:63ib9r, executed:3xwbvs, executed:92ujfc
-- From-Spec: 2aqq1c
-- Status: to-review
-- Short-Description: Add MNCuVCu-CuVCuMN and legacy id6 validators, normalizer, filename parsing, and core metadata/selector readers
-- Work-Kind: feature
-- Priority: medium
-- Set: artifact-ids
-- Order: 1
-- Highest E allocated: 05
-- Author: antigravity
-- Id: k4c3jb
 
 > Write and proofread this plan per the technical writing standard, `.aw/system/workflows/technical-writing/technical-writing.md` (`.agents/workflows/technical-writing/technical-writing.md` in a legacy-layout install), including requirement 12 (diagrams).
 
-## Workflow history
+## Concern
 
-- 2026-11-28 to-review (aw set): status set to to-review
-- 2026-11-28 draft (antigravity): created as Order 01 of Set `artifact-ids` for spec `2aqq1c`.
+Core ID validators, filename parsers, metadata stores, reference extractors, and selectors currently assume every artifact ID is an unbroken six-character base36 string, rejecting `MNCuVCu-CuVCuMN` IDs such as `43bim-tox82`.
+
+## Scope
+
+Implement the authoritative `MNCuVCu-CuVCuMN` and legacy `id6` validators, explicit-lookup normalizer, hyphen-requiring free-text extractor, clustered filename parser update, and core metadata/adoption/reference/selector readers in `agent_workflows/artifact_core.py`, `agent_workflows/artifact_naming.py`, `agent_workflows/artifact_adopt.py`, `agent_workflows/artifact_meta.py`, `agent_workflows/artifact_refs.py`, and `agent_workflows/selectors.py`, with unit tests in `tests/test_artifact_id_readers.py`. EXCLUDES check engine, lint, and runner updates (`cjq541`), new-format ID allocation and mnemonic set ID enforcement (`k6s16e`), and migration/docs rollout (`1k9mzr`).
 
 ## Goal
 

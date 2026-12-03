@@ -308,8 +308,8 @@ def test_sidecar_classification_queueing_and_orphan_export(
         for ev in ev_list:
             assert set(ev.keys()).issubset(allowed_keys)
 
-    # Inline history from artifact_meta.load_legacy_artifact remains untouched with distinct source
-    _, inline_hist = artifact_meta.load_legacy_artifact(spec_path, rec_root)
+    # Inline history from m0001_metadata_v2.load_legacy_artifact remains untouched with distinct source
+    _, inline_hist = m0001_metadata_v2.load_legacy_artifact(spec_path, rec_root)
     assert len(inline_hist) == 1
     assert "human approved" in inline_hist[0]["line"]
 

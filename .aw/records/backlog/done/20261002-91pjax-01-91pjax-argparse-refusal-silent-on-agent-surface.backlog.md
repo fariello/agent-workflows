@@ -1,17 +1,8 @@
-- Id: 91pjax
-- Status: done
-- Graduated-To: 91pjax
-- Blocks-Release: next
-- Set: 91pjax
-- Priority: low
-- Work-Kind: bug
-- Summary: seven mutation leaves exit 2 with empty stdout under --agent when argparse refuses a missing required positional
-
-## Workflow history
-- 2026-10-13 done (aw backlog): closed by aw agy run: IPD 0z7ds3 executed (every IPD carrier is executed and this run executed .aw/records/plans/executed/20261012-91pjax-01-0z7ds3-emit-an-aw-agent-v1-cannot-run-record-when-argparse-or-an-ea.ipd.md); evidence .aw/records/plans/executed/20261012-91pjax-01-0z7ds3-emit-an-aw-agent-v1-cannot-run-record-when-argparse-or-an-ea.ipd.md
-- 2026-10-12 graduated (aw backlog): graduated by run run-20261012T005617Z-2321742: 0z7ds3
-- 2026-10-02 created (aw backlog): seven mutation leaves exit 2 with empty stdout under --agent when argparse refuses a missing required positional
-
+---
+id: 91pjax
+status: done
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/91pjax.jsonl; use `aw show 91pjax`; agents read .aw/AGENT_QUICKSTART.md -->
 Measured in lane lbbo9s at HEAD b8e1e0157 while authoring plan 7pnneh (from backlog lbbo9s).
 
 THE DEFECT. Seven mutation-class leaves, driven with `--agent` and no positional argument, exit 2 having written ZERO bytes to stdout: `ipd scaffold`, `research new`, `research new-comparison`, `storage move`, `backlog new`, `specs new`, `prompts new`. Each writes its argparse error to stderr and nothing at all to the machine stream, so a caller parsing stdout gets an empty string and cannot distinguish a refusal from a crash, a hang, or a successful no-op. `tests/test_agent_surface_conformance.py` asserts non-empty stdout as its FIRST property for exactly this reason.
@@ -23,3 +14,7 @@ SO `vfv2db` E-06 SHOULD BE RE-POINTED at this item id instead of at `lbbo9s`. Th
 WHAT TO DECIDE. The fix is architectural rather than per-verb: whether `_AwArgumentParser` overrides `error()` (and/or `exit()`) to emit an `aw.agent/v1` `error` record with `outcome: cannot-run` and `exit: 2` when the active output mode is agent/json, and if so how the output mode is known at parse time (it is currently resolved AFTER `parse_args` via `select_output(args)`, which is the crux: an argparse error fires BEFORE that call, so the mode must be sniffed from raw argv or the parse restructured). A naive per-verb fix in seven handlers would NOT work, because the handlers never run.
 
 SCOPE BOUNDARY: this item is about the argparse-level refusal path, which is CLI-wide and affects every leaf with a required positional, not only these seven. The seven are the measured instances in the mutation sweep; a complete fix should be gated by a behavioral sweep over every leaf with a required positional rather than by a hand list.
+
+## Summary
+
+seven mutation leaves exit 2 with empty stdout under --agent when argparse refuses a missing required positional

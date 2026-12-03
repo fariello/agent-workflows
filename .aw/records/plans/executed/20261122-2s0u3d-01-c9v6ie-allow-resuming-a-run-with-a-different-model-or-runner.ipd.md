@@ -1,34 +1,19 @@
+---
+id: c9v6ie
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/c9v6ie.jsonl; use `aw show c9v6ie`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Allow resuming a run with a different model or runner
-
-- Date: 2026-11-22
-- Kind: child
-- Concern: When credits or quota run out mid-run, operators cannot resume an existing `run_id` with a different model on the same runner (`aw agy run resume` / `aw oc run resume` reject `--model`) or hand off the run across runners (`aw agy run resume <oc-run-id>` / `aw oc run resume <agy-run-id>`) because `state.json` keeps the original `driver`, host-specific `options`, and incompatible `session_id`/`set_sessions`. Adding explicit model/host overrides on `resume` plus a shared cross-runner handoff helper lets operators continue a run seamlessly on another model or runner while preserving the queue, completed items, preserved lanes, retry counters, and answered questions.
-- Scope: Add a shared `apply_resume_host_and_model_switch` helper in `agent_workflows/runner_shared.py`; add `--model` and `--effort` on `agent_workflows/agy_runipd.py` `resume` and `--model` and `--opencode` on `agent_workflows/oc_runipd.py` `resume` (alongside existing `--variant`); wire both drivers' `resume` handlers through `apply_resume_host_and_model_switch` so same-host model/effort/variant switches and cross-host handoffs (`agy` <-> `oc`) update `state["driver"]`, `options`, and `cost_attribution`, clear incompatible session IDs (`state["session_id"]`, `state["set_sessions"]`, `options["session"]`, `state["session_item_count"]`, and non-terminal `question_resume_session`), record an audit entry in `state["resume_handoffs"]`, preserve `options["launch_profile"]` untouched, and refuse blank `--model` values; add behavioral tests in `tests/test_resume_switch.py`; and add one bullet to `CHANGELOG.md`. EXCLUDES: changing the `3cm15q`/`kgpptv` refusal of `as <profile>` and `--verify-with` on `resume`, modifying `aw runs resume` (the ledger verb), and adding automatic quota-exhaustion auto-failover.
-- Scope-Paths: agent_workflows/runner_shared.py, agent_workflows/agy_runipd.py, agent_workflows/oc_runipd.py, tests/test_resume_switch.py, CHANGELOG.md, .aw/records/plans/pending/20261122-2s0u3d-01-c9v6ie-allow-resuming-a-run-with-a-different-model-or-runner.ipd.md
-- Item-Dependencies: none
-- Status: executed
-- Readiness: go-pending-approval
-- Short-Description: Add --model/--effort/--opencode overrides on resume and cross-runner (agy <-> oc) resume handoff
-- Review-Depth: standard
-- Work-Kind: feature
-- Priority: medium
-- From-Backlog: 2s0u3d
-- Set: 2s0u3d
-- Order: 1
-- Highest E allocated: 04
-- Author: antigravity/gemini
-- Id: c9v6ie
 
 > Write and proofread this plan per the technical writing standard, `.aw/system/workflows/technical-writing/technical-writing.md` (`.agents/workflows/technical-writing/technical-writing.md` in a legacy-layout install), including requirement 12 (diagrams).
 
-## Workflow history
+## Concern
 
-- 2026-11-22 executed (antigravity/gemini): Implement and verify resume model/runner switching (agy <-> oc)
-- 2026-11-22 approved (aw set, --by-human): Maintainer approved: backlog, graduate, review, and implement resume model/runner switch
-- 2026-11-22 reviewed (aw set): APPROVE WITH REVISIONS APPLIED; PR-001..PR-002 FIXED
-- 2026-11-22 /plan-review (antigravity/gemini): APPROVE WITH REVISIONS APPLIED; PR-001..PR-002 FIXED; review record .aw/records/reviews/20261122-2s0u3d-01-c9v6ie-allow-resuming-a-run-with-a-different-model-or-runner.review.md
-- 2026-11-22 to-review (antigravity/gemini): authored review-ready child plan graduated from backlog 2s0u3d.
-- 2026-11-22 draft (antigravity/gemini): created.
+When credits or quota run out mid-run, operators cannot resume an existing `run_id` with a different model on the same runner (`aw agy run resume` / `aw oc run resume` reject `--model`) or hand off the run across runners (`aw agy run resume <oc-run-id>` / `aw oc run resume <agy-run-id>`) because `state.json` keeps the original `driver`, host-specific `options`, and incompatible `session_id`/`set_sessions`. Adding explicit model/host overrides on `resume` plus a shared cross-runner handoff helper lets operators continue a run seamlessly on another model or runner while preserving the queue, completed items, preserved lanes, retry counters, and answered questions.
+
+## Scope
+
+Add a shared `apply_resume_host_and_model_switch` helper in `agent_workflows/runner_shared.py`; add `--model` and `--effort` on `agent_workflows/agy_runipd.py` `resume` and `--model` and `--opencode` on `agent_workflows/oc_runipd.py` `resume` (alongside existing `--variant`); wire both drivers' `resume` handlers through `apply_resume_host_and_model_switch` so same-host model/effort/variant switches and cross-host handoffs (`agy` <-> `oc`) update `state["driver"]`, `options`, and `cost_attribution`, clear incompatible session IDs (`state["session_id"]`, `state["set_sessions"]`, `options["session"]`, `state["session_item_count"]`, and non-terminal `question_resume_session`), record an audit entry in `state["resume_handoffs"]`, preserve `options["launch_profile"]` untouched, and refuse blank `--model` values; add behavioral tests in `tests/test_resume_switch.py`; and add one bullet to `CHANGELOG.md`. EXCLUDES: changing the `3cm15q`/`kgpptv` refusal of `as <profile>` and `--verify-with` on `resume`, modifying `aw runs resume` (the ledger verb), and adding automatic quota-exhaustion auto-failover.
 
 ## Goal
 

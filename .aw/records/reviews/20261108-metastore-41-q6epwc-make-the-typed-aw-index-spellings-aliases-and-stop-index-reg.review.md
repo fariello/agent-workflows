@@ -1,10 +1,9 @@
+---
+subject: q6epwc
+subject_type: ipd
+---
+<!-- aw-managed: review metadata lives in .aw/records/meta/q6epwc.jsonl; use aw show q6epwc; agents read .aw/AGENT_QUICKSTART.md -->
 # Review findings: plan q6epwc
-
-- Subject-Id: q6epwc
-- Subject-Type: ipd
-- Reviewed-At: 2026-11-14
-- Reviewer: antigravity/gemini-3.8-flash
-- Verdict: APPROVE WITH REVISIONS APPLIED
 
 ## Round 1
 

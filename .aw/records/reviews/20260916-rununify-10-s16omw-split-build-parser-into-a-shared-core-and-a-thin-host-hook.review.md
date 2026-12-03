@@ -1,10 +1,9 @@
+---
+subject: s16omw
+subject_type: ipd
+---
+<!-- aw-managed: review metadata lives in .aw/records/meta/s16omw.jsonl; use aw show s16omw; agents read .aw/AGENT_QUICKSTART.md -->
 # Review findings: plan s16omw
-
-- Subject-Id: s16omw
-- Subject-Type: ipd
-- Reviewed-At: 2026-09-16
-- Reviewer: opencode/its_direct-pt3-claude-opus-5-1m-us
-- Verdict: REVIEWED - OPEN QUESTIONS
 
 ## Round 1
 

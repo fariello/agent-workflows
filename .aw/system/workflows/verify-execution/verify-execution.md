@@ -66,8 +66,8 @@ into the wrong commit, and a detached-HEAD investigation stranded a file.)
    - its ordered proposed changes;
    - its required tests / validation and acceptance criteria;
    - its spec/doc-sync obligations;
-   - any findings it agreed to fix during `/plan-review` (read the plan-review record / Workflow
-     history) - these are part of "what was required".
+   - any findings it agreed to fix during `/plan-review` (read the plan-review record and
+     `aw show <id6> --history`) - these are part of "what was required".
 3. **Discover the project's conventions** you will judge against (do not hardcode): guiding
    principles, the plan lifecycle/status vocabulary, the test/validation commands.
 
@@ -76,7 +76,7 @@ into the wrong commit, and a detached-HEAD investigation stranded a file.)
 ## Step 1: Discover the execution evidence
 
 1. Find the commit(s) that executed the plan. Use the argument if given; otherwise derive them from
-   `git log` and the plan's `## Workflow history`.
+   `git log` and `aw show <id6> --history`.
 2. Read the ACTUAL diff of those commit(s). Do NOT trust the commit message or any walkthrough's
    claim - read what changed.
 3. Note the pre-execution baseline where it matters (e.g. was the test suite already red BEFORE this
@@ -164,20 +164,20 @@ clean MATCHES.
 
 ### Corrective IPD (only when there are gaps)
 
-If MATCHES with green validation and no gaps, emit NO corrective IPD - say so. Otherwise write ONE
-corrective IPD into `.aw/records/plans/pending/`, named
-`YYYYMMDD-HHMM-NN-fix-<original-slug>-<short>.md`, that:
+If MATCHES with green validation and no gaps, emit NO corrective IPD - say so. Otherwise create ONE
+corrective IPD in `.aw/records/plans/pending/` using `aw ipd scaffold` that:
 
 - states exactly what was missed / diverged / left red and what must be done to close it;
 - cross-references the original plan and the execution commit(s);
 - carries findings with Severity + Remediation Risk; NEVER fixes in place.
 
-**Status of the corrective IPD (D65):** born `auto-approved` (ready to run without human review) when
+**Status of the corrective IPD (D65):** set to `auto-approved` (ready to run without human review) when
 the correction is fully specified, has zero open questions, corrects already-reviewed work, and is
 LOW-COMPLEXITY/low-risk - judged by COMPLEXITY, not file count (a large mechanical `foo`->`bar` sweep
-can auto-approve; a small risky refactor of critical logic cannot). Add an `Approval:` line
-`auto-approved by /verify-execution <date>; not human-reviewed` and a Workflow-history line with the
-rationale. Otherwise born `to-review`. Err toward `to-review` ONLY on genuine complexity uncertainty
+can auto-approve; a small risky refactor of critical logic cannot). Transition it via
+`aw ipd set auto-approved <id6> --message "auto-approved by /verify-execution <date>; not human-reviewed; <rationale>"`
+(never hand-edit front matter or add a `## Workflow history` section). Otherwise transition it with
+`aw ipd set to-review <id6> --message "..."`. Err toward `to-review` ONLY on genuine complexity uncertainty
 (do not be super-cautious for its own sake - this corrects an already-hyper-cautious reviewed plan).
 `auto-approved` is set by THIS checker, never by an executor fast-tracking its own work; and an
 `auto-approved` plan still must pass its stated validation before being marked `executed` (D64).

@@ -1,16 +1,8 @@
-- Id: v1ex5z
-- Status: done
-- Blocks-Release: next
-- Set: ttywedge
-- Priority: high
-- Work-Kind: bug
-- Summary: driver-spawned aw subprocesses inherit the operator TTY, so ipd finalize sees isatty() and blocks on input() forever
-
-## Workflow history
-- 2026-09-01 done (aw set): Design shipped: plan g40w37 is executed (From-Backlog: v1ex5z). Verified on main: oc_runipd denies the child a terminal (4 stdin=subprocess.DEVNULL sites), closing the tty-inherited finalize deadlock.
-- 2026-08-29 graduated (aw set): Graduated to plan g40w37.
-- 2026-08-29 created (aw backlog): driver-spawned aw subprocesses inherit the operator TTY, so ipd finalize sees isatty() and blocks on input() forever (observed: finalize 8zgybk wedged 1h49m)
-
+---
+id: v1ex5z
+status: done
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/v1ex5z.jsonl; use `aw show v1ex5z`; agents read .aw/AGENT_QUICKSTART.md -->
 Observed 2026-08-29. `aw runs -L -i` reported `20260828-wtiso-01-8zgybk: location: in pending/
 (expected executed/), status: file 'approved' != run 'complete'`. The run believed the item was
 complete but the plan never moved. Cause: its self-finalize was WEDGED, not lost.
@@ -63,3 +55,7 @@ leaves the drivers relying on the callee's heuristic. Do both.
 NOT FIXED IN THIS SESSION: the maintainer instructed not to touch anything currently running. PID
 3420249 is still wedged and `aw oc run wtiso` (3207626) is live, so the running finalize was left
 alone; the CODE fix above is safe to land because it only affects future invocations.
+
+## Summary
+
+driver-spawned aw subprocesses inherit the operator TTY, so ipd finalize sees isatty() and blocks on input() forever

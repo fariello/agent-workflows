@@ -1,22 +1,17 @@
+---
+id: 3e70cv
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/3e70cv.jsonl; use `aw show 3e70cv`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: CLI UX: repo exclude guard, alphabetical subcommands, and detailed per-command help
 
-- Date: 2026-08-10
-- Kind: child
-- Concern: The `aw` CLI has three usability gaps: (1) no way to mark repos that must never receive an install; (2) `--help` lists subcommands in code-insertion order, not alphabetical, so they are hard to scan; (3) `aw <command> --help` shows only the same one-line summary as the parent listing, with no fuller description of what the command does.
-- Scope: The `aw` CLI surface only: config schema + a repo exclude list consumed by discovery and by an interactive install guard; alphabetical ordering of subcommand listings in help; a fuller `description=` on each subparser so `aw <command> --help` is genuinely more informative. No workflow-body, records-layout, or storage-backend changes.
-- Status: executed
-- Set: clianx
-- Order: 1
-- Highest E allocated: 06
-- Author: opencode (its_direct/pt3-claude-opus-4.8-1m-us)
-- Id: 3e70cv
+## Concern
 
-## Workflow history
+The `aw` CLI has three usability gaps: (1) no way to mark repos that must never receive an install; (2) `--help` lists subcommands in code-insertion order, not alphabetical, so they are hard to scan; (3) `aw <command> --help` shows only the same one-line summary as the parent listing, with no fuller description of what the command does.
 
-- 2026-08-10 draft (opencode (its_direct/pt3-claude-opus-4.8-1m-us)): created.
-- 2026-08-10 /plan-review (opencode its_direct/pt3-claude-opus-4.8-1m-us): APPROVE WITH REVISIONS APPLIED; PR-001..PR-005 fixed; OQ-02 resolved (non-interactive/--yes on an excluded repo skips with a message, no override flag). Status draft -> reviewed. GO - PENDING HUMAN APPROVAL.
-- 2026-08-10 approved (human maintainer): "approved. go." Status reviewed -> approved; cleared for execution via ipd-lifecycle.
-- 2026-08-10 executed (opencode its_direct/pt3-claude-opus-4.8-1m-us): E-01..E-06 performed, V-01..V-06 pass with concrete evidence. Product commits f06b400 (E-01 config exclude), 0e9265d (E-02 discovery), 40109e4 (E-03 install guard), eed58b0 (E-04 config verb), a67a96e (E-05 alphabetical help), b3ce05b (E-06 descriptions), 89a0231 (docs). Full suite Ran 824 tests OK (skipped=1); sanitize clean; no ~/.aw leakage. Status approved -> executed.
+## Scope
+
+The `aw` CLI surface only: config schema + a repo exclude list consumed by discovery and by an interactive install guard; alphabetical ordering of subcommand listings in help; a fuller `description=` on each subparser so `aw <command> --help` is genuinely more informative. No workflow-body, records-layout, or storage-backend changes.
 
 ## Goal
 

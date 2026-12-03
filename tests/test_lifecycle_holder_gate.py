@@ -18,7 +18,6 @@ from contextlib import redirect_stderr, redirect_stdout
 from pathlib import Path
 
 from agent_workflows import cli, ipd_lifecycle as LC, oc_runipd, runner_shared as RS
-from tests import support
 from tests.record_builder import RecordBuilder
 
 
@@ -34,35 +33,64 @@ def _commit_all(root: Path, message: str) -> None:
     subprocess.run(["git", "commit", "-q", "-m", message], cwd=root, check=True)
 
 
-def _ready_plan_text(
+def _write_completed_plan(
+    repo: Path,
     *,
     plan_id: str = "abc123",
     set_name: str = "demo",
+    slug: str = "test-plan",
+    when: str = "2026-10-09",
+    status: str = "approved",
+    disposition: str = "pending",
     scope_paths: str = "agent_workflows/demo.py, tests/test_demo.py",
-) -> str:
-    return support.ready_plan_text(
-        plan_id=plan_id, set_name=set_name, scope_paths=scope_paths
+) -> Path:
+    body = (
+        "## Goal\n\nDemo goal.\n\n"
+        "## Detailed Implementation Checklist (TODO)\n\n"
+        "- [x] E-01 Demo step\n"
+        "  - Depends on: none\n"
+        "  - Expected outcome: done\n"
+        "  - Execution state: performed\n\n"
+        "## Project conventions discovered (Step 0)\n\n- None.\n\n"
+        "## Findings\n\nNone.\n\n"
+        "## Proposed changes (ordered, validatable)\n\n1. Update demo files.\n\n"
+        "## Deferred / out of scope (with reason)\n\n- None.\n\n"
+        "## Scope check\n\n- Over-scope: none.\n- Under-scope: none.\n\n"
+        "## Required tests / validation\n\n- Run pytest.\n\n"
+        "## Spec / documentation sync\n\n- None.\n\n"
+        "## Open questions\n\n- None.\n\n"
+        "## Validation and cross-check (verify before reporting done)\n\n"
+        "- [x] V-01 validates E-01\n"
+        "  - Required evidence: check.\n"
+        "  - Observed evidence: done, verified.\n"
+        "  - Result: pass\n\n"
+        "## Approval and execution gate\n\n"
+        "- Size assessment: standard\n"
+        "- Cohesion rationale: not required\n"
     )
-
-
-def _completed_plan_text(
-    *,
-    plan_id: str = "abc123",
-    set_name: str = "demo",
-    scope_paths: str = "agent_workflows/demo.py, tests/test_demo.py",
-) -> str:
-    t = _ready_plan_text(plan_id=plan_id, set_name=set_name, scope_paths=scope_paths)
-    t = t.replace("- [ ] E-01 ", "- [x] E-01 ", 1).replace(
-        "  - Execution state: pending", "  - Execution state: performed", 1
-    )
-    t = (
-        t.replace("- [ ] V-01 validates E-01", "- [x] V-01 validates E-01", 1)
-        .replace(
-            "  - Observed evidence:\n", "  - Observed evidence: done, verified.\n", 1
+    return Path(
+        RecordBuilder(repo).plan(
+            id6=plan_id,
+            title=f"Demo {plan_id}",
+            slug=slug,
+            when=when,
+            plan_role="child",
+            set=set_name,
+            order=1,
+            status=status,
+            disposition=disposition,
+            scope_paths=scope_paths,
+            item_dependencies="none",
+            priority="medium",
+            work_kind="chore",
+            author="test",
+            readiness="go-pending-approval",
+            approval="2026-10-09, recorded via aw ipd set: status set to approved",
+            highest_e_allocated="01",
+            raw_fields={"Concern": "Demo concern.", "Scope": "Demo scope."},
+            body=body,
         )
-        .replace("  - Result: pending", "  - Result: pass", 1)
     )
-    return t
 
 
 class LifecycleHolderGateMatrixTests(unittest.TestCase):
@@ -74,14 +102,10 @@ class LifecycleHolderGateMatrixTests(unittest.TestCase):
         _init_git(self.root)
 
         self.plan_id = "hld001"
-        self.plan_name = f"20261009-demo-01-{self.plan_id}-test-plan.ipd.md"
-        pending_dir = self.root / ".aw" / "records" / "plans" / "pending"
-        pending_dir.mkdir(parents=True, exist_ok=True)
-        self.plan_path = pending_dir / self.plan_name
-        self.plan_path.write_text(
-            _completed_plan_text(plan_id=self.plan_id, set_name="demo"),
-            encoding="utf-8",
+        self.plan_path = _write_completed_plan(
+            self.root, plan_id=self.plan_id, set_name="demo", slug="test-plan"
         )
+        self.plan_name = self.plan_path.name
         (self.root / "agent_workflows").mkdir(parents=True, exist_ok=True)
         (self.root / "tests").mkdir(parents=True, exist_ok=True)
         (self.root / "agent_workflows" / "demo.py").write_text(
@@ -364,14 +388,19 @@ class LifecycleHolderGateMatrixTests(unittest.TestCase):
     def test_entry_05_retire_orchestrator_in_process(self) -> None:
         """Entry 5: retire_orchestrator refuses when held; proceeds with matching run_id."""
         orch_id = "orch01"
-        executed_dir = self.root / ".aw" / "records" / "plans" / "executed"
-        executed_dir.mkdir(parents=True, exist_ok=True)
-        child_text = _completed_plan_text(
-            plan_id=self.plan_id, set_name="demo"
-        ).replace("Status: approved", "Status: executed")
-        (executed_dir / self.plan_name).write_text(child_text, encoding="utf-8")
         if self.plan_path.exists():
             self.plan_path.unlink()
+        old_log = self.root / ".aw" / "records" / "meta" / f"{self.plan_id}.jsonl"
+        if old_log.exists():
+            old_log.unlink()
+        _write_completed_plan(
+            self.root,
+            plan_id=self.plan_id,
+            set_name="demo",
+            slug="test-plan",
+            status="executed",
+            disposition="executed",
+        )
 
         orch_path = Path(
             RecordBuilder(self.root).plan(
@@ -381,6 +410,7 @@ class LifecycleHolderGateMatrixTests(unittest.TestCase):
                 order=0,
                 plan_role="orchestrator",
                 status="approved",
+                approval="2026-10-09, recorded via aw ipd set: status set to approved",
                 author="human",
                 when="2026-10-09",
                 readiness="go",
@@ -493,14 +523,10 @@ class RegressionAndFenceTests(unittest.TestCase):
         _init_git(self.root)
 
         self.plan_id = "reg001"
-        self.plan_name = f"20261009-demo-01-{self.plan_id}-regression-test.ipd.md"
-        pending_dir = self.root / ".aw" / "records" / "plans" / "pending"
-        pending_dir.mkdir(parents=True, exist_ok=True)
-        self.plan_path = pending_dir / self.plan_name
-        self.plan_path.write_text(
-            _completed_plan_text(plan_id=self.plan_id, set_name="demo"),
-            encoding="utf-8",
+        self.plan_path = _write_completed_plan(
+            self.root, plan_id=self.plan_id, set_name="demo", slug="regression-test"
         )
+        self.plan_name = self.plan_path.name
         (self.root / "agent_workflows").mkdir(parents=True, exist_ok=True)
         (self.root / "tests").mkdir(parents=True, exist_ok=True)
         (self.root / "agent_workflows" / "demo.py").write_text(
@@ -732,14 +758,23 @@ class RegressionAndFenceTests(unittest.TestCase):
             )
             self.assertEqual(res_f.exit_code, LC.EXIT_OK, res_f.message)
 
-            # Verify moved plan has history line
+            # Verify moved plan exists and log records the override reason
+            from agent_workflows import artifact_meta as _meta
+
             executed_p = (
                 self.root / ".aw" / "records" / "plans" / "executed" / self.plan_name
             )
             self.assertTrue(executed_p.is_file())
-            content = executed_p.read_text(encoding="utf-8")
-            self.assertIn(
-                f"live holder run '{run_id}' overridden: {reason_text}", content
+            events = _meta.history(
+                self.plan_id, project_context=_meta.legacy_context(self.root)
+            )
+            self.assertTrue(
+                any(
+                    f"live holder run '{run_id}' overridden: {reason_text}"
+                    in str(ev.get("message") or "")
+                    for ev in events
+                ),
+                f"Expected override reason in events: {events}",
             )
 
     def test_absent_runs_directory_is_not_held(self) -> None:
@@ -747,11 +782,9 @@ class RegressionAndFenceTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as fresh_repo_dir:
             repo_root = Path(fresh_repo_dir)
             _init_git(repo_root)
-            p_text = _completed_plan_text(plan_id="fresh1", set_name="demo")
-            pending_dir = repo_root / ".aw" / "records" / "plans" / "pending"
-            pending_dir.mkdir(parents=True, exist_ok=True)
-            plan_file = pending_dir / "20261009-demo-01-fresh1-fresh.ipd.md"
-            plan_file.write_text(p_text, encoding="utf-8")
+            plan_file = _write_completed_plan(
+                repo_root, plan_id="fresh1", set_name="demo", slug="fresh"
+            )
             (repo_root / "agent_workflows").mkdir(parents=True, exist_ok=True)
             (repo_root / "tests").mkdir(parents=True, exist_ok=True)
             (repo_root / "agent_workflows" / "demo.py").write_text(

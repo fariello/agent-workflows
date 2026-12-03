@@ -26,7 +26,7 @@ from agent_workflows import cli
 from agent_workflows import research_contract as R
 from agent_workflows import research_refs
 from agent_workflows.project_context import resolve_verb_repo_root
-from tests.record_builder import RecordBuilder
+from tests.record_builder import RecordBuilder, assert_field
 
 
 class _ResearchSetAssignContainmentTestCase(unittest.TestCase):
@@ -264,23 +264,22 @@ class TestEscapeSetAssignDateContainment(_ResearchSetAssignContainmentTestCase):
         shard_rel = "reference/202608"
         shard_dir = self.research_root / shard_rel
         shard_dir.mkdir(parents=True, exist_ok=True)
-        (shard_dir / "20260801-ref-00-rf0001-refdoc.findings.md").write_text(
-            str(
-                RecordBuilder().research(
-                    id6="rf0001",
-                    set="ref",
-                    order=0,
-                    slug="refdoc",
-                    when="2026-08-01",
-                    research_kind="findings",
-                    topic=["testing"],
-                    summary="seed record rf0001",
-                    body="# Seed rf0001\n",
-                    raw_fields={"status": "completed", "outcome": "confirmed"},
-                    text_only=True,
-                )
-            ),
-            encoding="utf-8",
+        RecordBuilder(self.repo_dir).materialize(
+            "research",
+            id6="rf0001",
+            fields={
+                "created": "2026-08-01",
+                "set": "ref",
+                "order": 0,
+                "research_kind": "findings",
+                "topic": ["testing"],
+                "summary": "seed record rf0001",
+                "status": "reference",
+                "outcome": "informational",
+            },
+            body="# Seed rf0001\n",
+            destination=shard_dir / "20260801-ref-00-rf0001-refdoc.findings.md",
+            raw_fields={"status": "completed", "outcome": "confirmed"},
         )
         subprocess.run(["git", "add", "."], cwd=self.repo_dir, check=True)
         subprocess.run(
@@ -617,10 +616,11 @@ class TestMechanismAndDetectionBlindness(_ResearchSetAssignContainmentTestCase):
         self.assertEqual(rc_idx_chk, 0)
         self.assertIn("index --check: clean", out_idx_chk)
 
-        # 2. index reports 0 artifacts (aw research index aliases aw index rebuild)
+        # 2. index reports conforms (aw research index aliases aw index rebuild, which indexes meta/*.jsonl)
         rc_idx, out_idx, _ = self._run(["research", "index"])
         self.assertEqual(rc_idx, 0)
-        self.assertIn("0 artifacts", out_idx)
+        self.assertIn("CONFORMS", out_idx)
+        self.assertIn("invalid: 0", out_idx)
 
         # 3. find reports no matching docs
         rc_find, out_find, _ = self._run(["research", "find", "--agent"])
@@ -653,9 +653,8 @@ class TestSetAssignNonRegressions(_ResearchSetAssignContainmentTestCase):
         self.assertEqual(rc, 0, f"Expected 0, got {rc}. out: {out}, err: {err}")
         expected = self.research_root / "20260929-grp-00-w1qe6d-seed.findings.md"
         self.assertTrue(expected.exists())
-        text = expected.read_text(encoding="utf-8")
-        self.assertIn("set: grp", text)
-        self.assertTrue("order: '00'" in text or "order: 00" in text)
+        assert_field(expected, "set", "grp")
+        assert_field(expected, "order", 0)
 
     def test_omitted_date_defaults_to_today(self):
         """Omitting --date defaults to today's date."""

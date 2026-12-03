@@ -1,10 +1,9 @@
+---
+subject: 3cm15q
+subject_type: ipd
+---
+<!-- aw-managed: review metadata lives in .aw/records/meta/3cm15q.jsonl; use aw show 3cm15q; agents read .aw/AGENT_QUICKSTART.md -->
 # Review: OpenCode runner model/variant/profile and durable-state integration
-
-- Subject-Id: 3cm15q
-- Subject-Type: ipd
-- Reviewed-At: 2026-08-31
-- Reviewer: opencode/its_direct/pt3-claude-opus-5-1m-us
-- Verdict: REVIEWED - OPEN QUESTIONS
 
 ## Round 1
 

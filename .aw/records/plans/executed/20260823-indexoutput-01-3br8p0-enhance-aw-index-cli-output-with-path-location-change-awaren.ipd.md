@@ -1,21 +1,17 @@
+---
+id: 3br8p0
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/3br8p0.jsonl; use `aw show 3br8p0`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Enhance aw index CLI output with path location change awareness and terminal styling
 
-- Date: 2026-08-23
-- Kind: child
-- Concern: The `aw index` command outputs bare `wrote INDEX.json + INDEX.md (304 plans)` without indicating the directory path location, without distinguishing between files that were updated versus already up to date, and without terminal color styling consistent with other `aw` commands.
-- Scope: Update `agent_workflows/term.py` to support index status colors, update `plans_index.py` and `research_index.py` to compare content before writing, print relative path locations, report up to date versus updated state, and style output using `Term`. Add unit tests.
-- Status: executed
-- Set: indexoutput
-- Order: 1
-- Highest E allocated: 04
-- Author: Gabriele Fariello
-- Id: 3br8p0
+## Concern
 
-## Workflow history
+The `aw index` command outputs bare `wrote INDEX.json + INDEX.md (304 plans)` without indicating the directory path location, without distinguishing between files that were updated versus already up to date, and without terminal color styling consistent with other `aw` commands.
 
-- 2026-08-23 draft (Gabriele Fariello): created.
-- 2026-08-23 approved (Gabriele Fariello): approved for immediate execution per maintainer request.
-- 2026-08-23 executed (Gabriele Fariello): implemented change awareness, path location visibility, and Term color styling for aw index.
+## Scope
+
+Update `agent_workflows/term.py` to support index status colors, update `plans_index.py` and `research_index.py` to compare content before writing, print relative path locations, report up to date versus updated state, and style output using `Term`. Add unit tests.
 
 ## Goal
 

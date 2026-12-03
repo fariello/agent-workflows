@@ -1,13 +1,8 @@
 ---
 id: 0my8eb
-created: 20260826
-set: awclia
-order: 02
-topic: [cli, information-architecture, naming, pre-release]
-model: sonnet5
-kind: research-report
 status: todo
-outcome: none-yet
-summary: sonnet5 report.
-consumed-by: []
 ---
+<!-- aw-managed: metadata lives in .aw/records/meta/0my8eb.jsonl; use `aw show 0my8eb`; agents read .aw/AGENT_QUICKSTART.md -->
+## Summary
+
+sonnet5 report.

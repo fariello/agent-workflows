@@ -1,17 +1,13 @@
-- Id: cm36w7
-- Status: done
-- Close-Evidence: .aw/records/walkthroughs/20261114-revgate-01-qub4s7-review-gate-fixes.walkthrough.md
-- Blocks-Release: next
-- Set: revgate
-- Priority: high
-- Work-Kind: bug
-- Summary: One refused review poisons the shared review-sweep lane: every later review in that run fails fail-merge with the first review's reason
-
+---
+id: cm36w7
+status: done
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/cm36w7.jsonl; use `aw show cm36w7`; agents read .aw/AGENT_QUICKSTART.md -->
 > Write and proofread this backlog item per the technical writing standard, `.aw/system/workflows/technical-writing/technical-writing.md` (`.agents/workflows/technical-writing/technical-writing.md` in a legacy-layout install), including requirement 12 (diagrams).
 
-## Workflow history
-- 2026-11-14 done (aw set): status set to done
-- 2026-11-14 created (aw backlog): One refused review poisons the shared review-sweep lane: every later review in that run fails fail-merge with the first review's reason
+## Summary
+
+One refused review poisons the shared review-sweep lane: every later review in that run fails fail-merge with the first review's reason
 
 ## Observed
 

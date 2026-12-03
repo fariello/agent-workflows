@@ -1,10 +1,9 @@
+---
+subject: d4w53g
+subject_type: ipd
+---
+<!-- aw-managed: review metadata lives in .aw/records/meta/d4w53g.jsonl; use aw show d4w53g; agents read .aw/AGENT_QUICKSTART.md -->
 # Review: d4w53g - Move the readiness re-check and coverage writers onto artifact_meta
-
-- Subject-Id: d4w53g
-- Subject-Type: ipd
-- Reviewed-At: 2026-11-13
-- Reviewer: antigravity/gemini
-- Verdict: APPROVE WITH REVISIONS APPLIED
 
 ## Round 1
 

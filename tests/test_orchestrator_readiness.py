@@ -19,10 +19,10 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-from agent_workflows import check_engine, coverage_record, ipd_lint
+from agent_workflows import artifact_meta, check_engine, coverage_record, ipd_lint
 from agent_workflows import orchestrator_readiness as readiness
 from agent_workflows import runner_shared as rs
-from tests.record_builder import RecordBuilder
+from tests.record_builder import RecordBuilder, assert_field
 from tests.test_ipd_lint import _CONFORMING_CHILD_BODY
 
 
@@ -446,15 +446,17 @@ class TestIpdM112LintCases(unittest.TestCase):
         with tempfile.TemporaryDirectory() as td:
             repo = _init_repo(Path(td))
             orch = _make_orchestrator(repo)
-            coverage_record.write(orch, "pass", model="fixture", tool="test")
-            # Strip Coverage-Fingerprint field
-            text = orch.read_text(encoding="utf-8")
-            lines = [
-                line
-                for line in text.splitlines()
-                if not line.startswith("- Coverage-Fingerprint:")
+            # Inject coverage field without coverage_fingerprint in the metadata log
+            log_path = repo / ".aw" / "records" / "meta" / "orc001.jsonl"
+            events = [
+                json.loads(line)
+                for line in log_path.read_text(encoding="utf-8").splitlines()
+                if line.strip()
             ]
-            orch.write_text("\n".join(lines), encoding="utf-8")
+            events[0]["fields"]["coverage"] = "pass"
+            log_path.write_text(
+                "\n".join(json.dumps(ev) for ev in events) + "\n", encoding="utf-8"
+            )
 
             res = ipd_lint.lint_file(orch, checkpoint="author")
             diag_codes = [d.code for d in res.diagnostics]
@@ -489,11 +491,18 @@ class TestIpdM112LintCases(unittest.TestCase):
         with tempfile.TemporaryDirectory() as td:
             repo = _init_repo(Path(td))
             orch = _make_orchestrator(repo)
-            coverage_record.write(orch, "pass", model="fixture", tool="test")
-            # Remove the workflow history line
-            text = orch.read_text(encoding="utf-8")
-            lines = [line for line in text.splitlines() if "coverage pass" not in line]
-            orch.write_text("\n".join(lines), encoding="utf-8")
+            # Inject coverage + coverage_fingerprint directly into create event with no op=coverage history event
+            log_path = repo / ".aw" / "records" / "meta" / "orc001.jsonl"
+            events = [
+                json.loads(line)
+                for line in log_path.read_text(encoding="utf-8").splitlines()
+                if line.strip()
+            ]
+            events[0]["fields"]["coverage"] = "pass"
+            events[0]["fields"]["coverage_fingerprint"] = "deadbeef1234"
+            log_path.write_text(
+                "\n".join(json.dumps(ev) for ev in events) + "\n", encoding="utf-8"
+            )
 
             res = ipd_lint.lint_file(orch, checkpoint="author")
             diag_codes = [d.code for d in res.diagnostics]
@@ -552,11 +561,18 @@ class TestIpdCoverageCommand(unittest.TestCase):
             self.assertEqual(res1.calls, 1)
             self.assertEqual(calls, 1)
 
-            # Record was written to plan
-            text_after = orch.read_text(encoding="utf-8")
-            self.assertIn("- Coverage: pass", text_after)
-            self.assertIn("- Coverage-Fingerprint:", text_after)
-            self.assertIn("coverage pass", text_after)
+            # Record was written to companion metadata log
+            assert_field(orch, "coverage", "pass")
+            ctx = artifact_meta.legacy_context(repo)
+            st = artifact_meta.read("orc001", project_context=ctx)
+            self.assertTrue(bool(st.fields.get("coverage_fingerprint")))
+            hist = artifact_meta.history("orc001", project_context=ctx)
+            self.assertTrue(
+                any(
+                    ev.get("op") == "coverage" and ev.get("coverage") == "pass"
+                    for ev in hist
+                )
+            )
 
             # Second invocation on unchanged plan reads from plan and spends 0 calls
             res2 = readiness.review_readiness(

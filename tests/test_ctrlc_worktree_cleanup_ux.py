@@ -56,17 +56,21 @@ def _create_dirty_lane(
     mtime_offset_seconds: float = 0.0,
 ) -> tuple[worktree_lease.WorktreeHandle, dict[str, str]]:
     handle = worktree_lease.allocate_worktree(repo, lane_id=lane_id, base_commit="main")
-    plan_file = handle.path / plan_rel
-    plan_file.parent.mkdir(parents=True, exist_ok=True)
-    plan_file.write_text(
-        RecordBuilder().plan(
+    parts = Path(plan_rel).name.split("-")
+    when_s = f"{parts[0][:4]}-{parts[0][4:6]}-{parts[0][6:8]}"
+    set_s = parts[1]
+    order_i = int(parts[2])
+    slug_s = Path(plan_rel).name.split(f"-{lane_id}-", 1)[1].removesuffix(".ipd.md")
+    plan_file = Path(
+        RecordBuilder(handle.path).plan(
             title=lane_id,
             id6=lane_id,
-            set="test-set",
+            when=when_s,
+            set=set_s,
+            order=order_i,
+            slug=slug_s,
             short_description=short_desc,
-            text_only=True,
-        ),
-        encoding="utf-8",
+        )
     )
     dirty_file = handle.path / dirty_filename
     dirty_file.write_text(f"work in {lane_id}\n" * 64, encoding="utf-8")

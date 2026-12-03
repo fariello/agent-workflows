@@ -1,11 +1,13 @@
+---
+subject: 7hfx7r
+subject_type: ipd
+---
+<!-- aw-managed: review metadata lives in .aw/records/meta/7hfx7r.jsonl; use aw show 7hfx7r; agents read .aw/AGENT_QUICKSTART.md -->
 # Review: Fix pre-commit hooks staged gates runners monitor run viewer checkup and clean-delta inbox
 
-- Subject-Id: 7hfx7r
-- Subject-Type: ipd
-- Subject-Path: .aw/records/plans/pending/20261124-comphome-05-7hfx7r-fix-pre-commit-hooks-staged-gates-runners-monitor-run-viewer.ipd.md
-- Reviewed-At: 2026-11-25
-- Reviewer: antigravity/Gemini 4 Neon (High)
-- Verdict: APPROVE WITH REVISIONS APPLIED
+## Subject-Path
+
+.aw/records/plans/pending/20261124-comphome-05-7hfx7r-fix-pre-commit-hooks-staged-gates-runners-monitor-run-viewer.ipd.md
 
 ## Round 1
 

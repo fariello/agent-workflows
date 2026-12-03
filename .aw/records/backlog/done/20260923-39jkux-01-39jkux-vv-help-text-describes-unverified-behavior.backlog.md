@@ -1,15 +1,8 @@
-- Id: 39jkux
-- Status: done
-- Blocks-Release: next
-- Set: 39jkux
-- Priority: low
-- Work-Kind: bug
-- Summary: the two host runners describe DIFFERENT -vv behavior in their --help text while driving the same clean renderer, so at most one was ever true and the surviving string is unverified
-
-## Workflow history
-- 2026-09-26 done (aw set): Retired DONE (verified 2026-09-26 at 2f77995d): 5d6013e5 made add_output_mode_flags' verbose_help a required per-host parameter; oc's help (-vv: diff hunks and diagnostics) and agy's (-vv: raw tool parameters) each match their own renderer when driven (oc render_stream vs agy render_agy_event are different renderers), so 'at most one is true' no longer holds.
-- 2026-09-23 created (aw backlog): Found by hostdedup Order 02 (nmlx47) E-04 while unifying _add_output_mode_flags. The DIVERGENCE is gone (commit 63b71d8b, both hosts now emit the opencode string); what is filed is that the surviving string's ACCURACY was never checked.
-
+---
+id: 39jkux
+status: done
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/39jkux.jsonl; use `aw show 39jkux`; agents read .aw/AGENT_QUICKSTART.md -->
 MEASURED 2026-09-23 at HEAD 525442c4.
 
 THE TWO STRINGS. Before unification, `-v/--verbose` help read:
@@ -24,3 +17,7 @@ WHY IT IS A BUG AND NOT A CHORE. A `--help` string is a documented interface an 
 WHAT THE UNIFICATION DID AND DID NOT DO. hostdedup Order 02 E-04 collapsed the two to the opencode string per the Set's oc-preferred ruling for drift, and DISCLOSED the change in its V-04 (the antigravity host's `--help` text changed, which is operator-visible). It did NOT verify that the surviving string is TRUE, because that is a question about the `clean` renderer's tier behavior rather than about de-duplication, and answering it inside a lift would have mixed a behavior investigation into a structural change.
 
 THE WORK. Read `render_stream`'s verbosity tiers and determine what `-vv` actually adds; then either confirm the surviving string or correct it. Spec 25kzda asserts nothing about either host's help strings (verified during that plan's review), so no spec amendment is implied either way. The one definition now lives in `runner_shared.add_output_mode_flags`, so a correction is a single edit reaching both hosts.
+
+## Summary
+
+the two host runners describe DIFFERENT -vv behavior in their --help text while driving the same clean renderer, so at most one was ever true and the surviving string is unverified

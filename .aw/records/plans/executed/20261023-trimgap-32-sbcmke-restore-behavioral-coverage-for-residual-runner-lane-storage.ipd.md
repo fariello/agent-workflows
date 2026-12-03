@@ -1,29 +1,17 @@
+---
+id: sbcmke
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/sbcmke.jsonl; use `aw show sbcmke`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Restore behavioral coverage for residual runner, lane, storage, telemetry and push-gate helpers
 
-- Date: 2026-10-23
-- Kind: child
-- Concern: Residual backlog item `nzc6dm` carries five runner-side keys the routine core tier does not guard, all with operator `return-none`: `runner_shared.attributed_away_failure_ids` (group 48, `wo21z5` `unguarded`), `worktree_lease.lane_id_from_branch` (group 52, `budget-exhausted`), `storage.get_git_common_dir` (group 50, `unprovable`), `run_analytics_telemetry.TelemetryCollector._observe_tool_versions` (group 46, `unprovable`) and `check_engine.check_push_authorization` (group 31, `unguarded`). Measured at authoring HEAD `6c0a6b72a` (F-01, F-02): `attributed_away_failure_ids` is not reached by core and its mutant survives every surviving file that reaches it; the other four ARE reached by core but their `return-none` mutants SURVIVE the core-reaching files. The verdict `unprovable` was a missing assertion, not an inapplicable probe: each key returns a non-None value that a test can observe (F-03). So a regression that dropped the gate-answer attribution, lost a lane id, lost the git common dir, dropped tool versions from telemetry or silently allowed every push would pass the routine gate.
-- Scope: Add ONE new core-marked test module, `tests/test_runner_residual_helpers.py`, with direct behavioral tests of the five keys (through `hooks.prepush_authorization_gate.check` for the push gate, through `TelemetryCollector.start` for the tool-version observation, and directly for the other three), asserting on returned tuples, strings, exit codes and emitted events (values measured at F-03); then probe all five under the core selection. EXCLUDES any production-code change; EXCLUDES restoring the deleted control files whole (`tests/test_gate_answer_propagation.py` is 1290 lines and 46 tests; `tests/test_resumedupe.py` 675 lines; `tests/test_phase4_hooks.py` patches the very rule it would guard), and EXCLUDES the other `runner_shared` keys owned by backlog `l2zsa9`.
-- Scope-Paths: tests/test_runner_residual_helpers.py
-- Item-Dependencies: none
-- Status: executed
-- Readiness: go-pending-approval
-- Work-Kind: chore
-- Priority: low
-- From-Backlog: nzc6dm
-- Set: trimgap
-- Order: 32
-- Highest E allocated: 07
-- Author: opencode
-- Id: sbcmke
+## Concern
 
-## Workflow history
-- 2026-10-24 executed (aw agy run model=Gemini-3.8-Flash-High): aw agy run self-finalize: sbcmke verified (set trimgap, attempt 1).
-- 2026-10-24 approved (aw set): status set to approved
-- 2026-10-23 reviewed (aw set): /plan-review (opencode/uri/its_direct/pt3-claude-opus-5.5-1m-us): APPROVE WITH REVISIONS APPLIED; PR-001..PR-003 fixed (execution contract, E-06 commit/parent recorded, hermetic git fixture in E-03); F-03 values, operator applicability and F-04 control facts reproduced at f76595a5a
+Residual backlog item `nzc6dm` carries five runner-side keys the routine core tier does not guard, all with operator `return-none`: `runner_shared.attributed_away_failure_ids` (group 48, `wo21z5` `unguarded`), `worktree_lease.lane_id_from_branch` (group 52, `budget-exhausted`), `storage.get_git_common_dir` (group 50, `unprovable`), `run_analytics_telemetry.TelemetryCollector._observe_tool_versions` (group 46, `unprovable`) and `check_engine.check_push_authorization` (group 31, `unguarded`). Measured at authoring HEAD `6c0a6b72a` (F-01, F-02): `attributed_away_failure_ids` is not reached by core and its mutant survives every surviving file that reaches it; the other four ARE reached by core but their `return-none` mutants SURVIVE the core-reaching files. The verdict `unprovable` was a missing assertion, not an inapplicable probe: each key returns a non-None value that a test can observe (F-03). So a regression that dropped the gate-answer attribution, lost a lane id, lost the git common dir, dropped tool versions from telemetry or silently allowed every push would pass the routine gate.
 
-- 2026-10-23 to-review (opencode): authored from backlog `nzc6dm` (groups 31, 46, 48, 50, 52). Measured core reach at HEAD `6c0a6b72a`, probed each key against its core-reaching or surviving files, and measured every asserted return value before writing expected outcomes.
-- 2026-10-23 draft (opencode): created.
+## Scope
+
+Add ONE new core-marked test module, `tests/test_runner_residual_helpers.py`, with direct behavioral tests of the five keys (through `hooks.prepush_authorization_gate.check` for the push gate, through `TelemetryCollector.start` for the tool-version observation, and directly for the other three), asserting on returned tuples, strings, exit codes and emitted events (values measured at F-03); then probe all five under the core selection. EXCLUDES any production-code change; EXCLUDES restoring the deleted control files whole (`tests/test_gate_answer_propagation.py` is 1290 lines and 46 tests; `tests/test_resumedupe.py` 675 lines; `tests/test_phase4_hooks.py` patches the very rule it would guard), and EXCLUDES the other `runner_shared` keys owned by backlog `l2zsa9`.
 
 ## Goal
 

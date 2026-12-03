@@ -1,29 +1,17 @@
+---
+id: pr6lo9
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/pr6lo9.jsonl; use `aw show pr6lo9`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Mutation-probe the subprocess-only budget-exhausted keys
 
-- Date: 2026-10-17
-- Kind: child
-- Concern: 25 of backlog `lrnh5f`'s 319 keys were `subprocess-only` at `86f0d88d` (`b1mx2w` `## Key reach`): a test reaches them only inside a child process, so coverage records their lines with no test context and nothing says WHICH test file to select. `rf1xxr` planned to probe them with the full non-slow `tests/` selection and never started them. They include the git hook entry points (`hooks/ipd_dependency_statement_gate.py::main`/`check`/`_staged_ipd_overlay`, `hooks/prepush_authorization_gate.py::main`/`check`, `hooks/status_untooled_gate.py::main`/`check`), CLI leaves (`run_analytics_cli.py::run_export_leaf`/`run_submit_leaf`, `cli.py::_run_storage_init`, `run_cli.py::_run_decisions`/`_run_questions`) and the companion-storage helpers in `storage.py`. Order 01 (`g00ljy`) puts every key still `subprocess-only` at the current HEAD into partition `P4`.
-- Scope: IN: for every `P4` key, a narrowed survivor over the test files that name the key's module, a positive control, and a full-selection fallback survivor while the 10,800s cap allows; write the `P4` rows of `## Budget probe results`. OUT: `P2`/`P3` (Orders 02 `lictgf`, 03 `f4pbs5`), filing (Order 05 `b83dpg`), any code or test edit.
-- Scope-Paths: .aw/records/research/*-trimprobe-01-*.findings.md
-- Item-Dependencies: executed:g00ljy, executed:f4pbs5
-- Status: executed
-- Readiness: go-pending-approval
-- Work-Kind: chore
-- Priority: low
-- From-Backlog: lrnh5f
-- Set: trimprobe
-- Order: 4
-- Highest E allocated: 03
-- Author: opencode
-- Id: pr6lo9
+## Concern
 
-## Workflow history
-- 2026-10-18 executed (aw agy run model=Gemini-3.8-Flash-High): aw agy run self-finalize: pr6lo9 verified (set trimprobe, attempt 2).
-- 2026-10-17 approved (aw set): status set to approved
-- 2026-10-17 reviewed (aw set): /plan-review (opencode/uri/its_direct/pt3-claude-opus-5.5-1m-us): APPROVE WITH REVISIONS APPLIED; PR-001, PR-002, PR-003, PR-004, PR-005
+25 of backlog `lrnh5f`'s 319 keys were `subprocess-only` at `86f0d88d` (`b1mx2w` `## Key reach`): a test reaches them only inside a child process, so coverage records their lines with no test context and nothing says WHICH test file to select. `rf1xxr` planned to probe them with the full non-slow `tests/` selection and never started them. They include the git hook entry points (`hooks/ipd_dependency_statement_gate.py::main`/`check`/`_staged_ipd_overlay`, `hooks/prepush_authorization_gate.py::main`/`check`, `hooks/status_untooled_gate.py::main`/`check`), CLI leaves (`run_analytics_cli.py::run_export_leaf`/`run_submit_leaf`, `cli.py::_run_storage_init`, `run_cli.py::_run_decisions`/`_run_questions`) and the companion-storage helpers in `storage.py`. Order 01 (`g00ljy`) puts every key still `subprocess-only` at the current HEAD into partition `P4`.
 
-- 2026-10-17 to-review (opencode): authored review-ready child of Set `trimprobe` graduating backlog `lrnh5f`.
-- 2026-10-17 draft (opencode): created.
+## Scope
+
+IN: for every `P4` key, a narrowed survivor over the test files that name the key's module, a positive control, and a full-selection fallback survivor while the 10,800s cap allows; write the `P4` rows of `## Budget probe results`. OUT: `P2`/`P3` (Orders 02 `lictgf`, 03 `f4pbs5`), filing (Order 05 `b83dpg`), any code or test edit.
 
 ## Goal
 

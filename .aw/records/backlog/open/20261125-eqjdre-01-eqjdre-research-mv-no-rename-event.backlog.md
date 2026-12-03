@@ -1,16 +1,9 @@
-- Id: eqjdre
-- Status: open
-- Set: eqjdre
-- Work-Kind: bug
-- Priority: high
-- Summary: After the metastore cutover, aw research mv and set-assign move a log-format research record with git mv but append no rename event, so the replayed path goes stale and no path history survives (AC-34)
-- Short-Description: After the metastore cutover, aw research mv and set-assign move a log-format research record with git mv but append no rename event, so the replayed path goes stale and no path history survives (AC-34)
-- Blocks-Release: next
-
+---
+id: eqjdre
+status: open
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/eqjdre.jsonl; use `aw show eqjdre`; agents read .aw/AGENT_QUICKSTART.md -->
 > Write and proofread this backlog item per the technical writing standard, `.aw/system/workflows/technical-writing/technical-writing.md` (`.agents/workflows/technical-writing/technical-writing.md` in a legacy-layout install), including requirement 12 (diagrams).
-
-## Workflow history
-- 2026-11-25 created (aw backlog): After the metastore cutover, aw research mv and set-assign move a log-format research record with git mv but append no rename event, so the replayed path goes stale and no path history survives (AC-34)
 
 Found while executing plan g45vyv (cutover code patch, rename-ledger retirement).
 
@@ -21,3 +14,7 @@ Why it matters after the cutover: before g45vyv the rename ledger (`record_histo
 Measured on a scratch worktree holding HEAD 4fe284f8d plus both cutover patches (after g45vyv): a log-format research record `rs34ef` created at `research/20261109-demo-01-rs34ef-sample.findings.md`, then `aw research mv rs34ef --slug moved --apply`: exit 0, events appended: none, file on disk `research/20261109-demo-01-rs34ef-moved.findings.md`, `artifact_meta.read("rs34ef").path` still `research/20261109-demo-01-rs34ef-sample.findings.md`.
 
 Fix direction: give `research_refs._apply_renames` the same path-bearing `rename` event the other rename verbs write (append the event and let `artifact_meta` move the file, as `_apply_log_rename` does), inside `metastore-code.cutover.patch`, with a behavioral test for `mv` and `set-assign`.
+
+## Summary
+
+After the metastore cutover, aw research mv and set-assign move a log-format research record with git mv but append no rename event, so the replayed path goes stale and no path history survives (AC-34)

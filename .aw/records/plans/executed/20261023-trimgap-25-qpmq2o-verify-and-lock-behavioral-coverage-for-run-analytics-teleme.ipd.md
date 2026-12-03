@@ -1,29 +1,17 @@
+---
+id: qpmq2o
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/qpmq2o.jsonl; use `aw show qpmq2o`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Verify and lock behavioral coverage for run_analytics_telemetry validator and pseudonym keys
 
-- Date: 2026-10-23
-- Kind: child
-- Concern: Backlog item `gmfupc` (Set `trimgap`, group 5 of the `wo21z5` `## Filing plan`) carries four production keys of `agent_workflows/run_analytics_telemetry.py` that the `wo21z5` budget probe classified `unguarded` under operator `return-none`: `_validate_label_list`, `_validate_tool_versions`, `node_pseudonym` and `_validate_number_map`. The probe ran at baseline HEAD `f3afece9`, where the surviving selection did not kill those mutants and only the deleted control file `tests/test_run_analytics_telemetry.py` did. That control file was restored by executed plan `8bhcd3` (commit `cbf70e39a`, 2026-10-17 19:34, NOT an ancestor of `f3afece9`), so the probe's verdict predates the restore. Re-probing at authoring HEAD `cfdb15970` (F-02) shows all four mutants are now KILLED under the routine `-m core` selection. The residual risk this plan closes is that the verdict is unrecorded: the backlog item still reads as an open gap.
-- Scope: Re-run the four `wo21z5` `return-none` mutation probes against `tests/test_run_analytics_telemetry.py` under the routine `core` selection at execution HEAD, and record the verdicts in this plan. ONLY IF a probe SURVIVES at execution HEAD, add one behavioral test to `tests/test_run_analytics_telemetry.py` that calls the surviving function and asserts on its returned value or raised error. EXCLUDES any production-code change; EXCLUDES other `run_analytics_telemetry.py` keys (owned by executed `8bhcd3` or other `trimgap` items); EXCLUDES other test files.
-- Scope-Paths: tests/test_run_analytics_telemetry.py
-- Item-Dependencies: none
-- Status: executed
-- Readiness: go-pending-approval
-- Work-Kind: chore
-- Priority: low
-- From-Backlog: gmfupc
-- Set: trimgap
-- Order: 25
-- Highest E allocated: 03
-- Author: opencode
-- Id: qpmq2o
+## Concern
 
-## Workflow history
-- 2026-10-24 executed (aw agy run model=Gemini-3.8-Flash-High): aw agy run self-finalize: qpmq2o verified (set trimgap, attempt 1). [Scope reconciliation - in-scope-unmodified tests/test_run_analytics_telemetry.py: declared-but-unmodified (auto-acknowledged by aw agy run)] [Scope delta - no declared Scope-Paths were modified since the frozen base (1 declared path(s) unmodified; work may have landed before the begin baseline or not at all): tests/test_run_analytics_telemetry.py]
-- 2026-10-23 approved (aw set): status set to approved
-- 2026-10-23 reviewed (aw set): /plan-review (opencode/uri/its_direct/pt3-claude-opus-5.5-1m-us): APPROVE WITH REVISIONS APPLIED; PR-001..PR-005 fixed (commit-before-reprobe, head/baseline_failing/newly_failing evidence and base sha, satisfiable budget bar, execution contract, target classes); four probes re-run killed at f1dbef8a7 (F-04)
+Backlog item `gmfupc` (Set `trimgap`, group 5 of the `wo21z5` `## Filing plan`) carries four production keys of `agent_workflows/run_analytics_telemetry.py` that the `wo21z5` budget probe classified `unguarded` under operator `return-none`: `_validate_label_list`, `_validate_tool_versions`, `node_pseudonym` and `_validate_number_map`. The probe ran at baseline HEAD `f3afece9`, where the surviving selection did not kill those mutants and only the deleted control file `tests/test_run_analytics_telemetry.py` did. That control file was restored by executed plan `8bhcd3` (commit `cbf70e39a`, 2026-10-17 19:34, NOT an ancestor of `f3afece9`), so the probe's verdict predates the restore. Re-probing at authoring HEAD `cfdb15970` (F-02) shows all four mutants are now KILLED under the routine `-m core` selection. The residual risk this plan closes is that the verdict is unrecorded: the backlog item still reads as an open gap.
 
-- 2026-10-23 to-review (opencode): authored from backlog `gmfupc`. Confirmed `8bhcd3` restored the control file after the `wo21z5` baseline (`git merge-base --is-ancestor cbf70e39a f3afece925` false), then re-ran `tools/mutation_probe.py` for all four keys at HEAD `cfdb15970`; every mutant was killed (F-02). The plan is therefore verification-first with a conditional restore step, following sibling `92tzo6`.
-- 2026-10-23 draft (opencode): created.
+## Scope
+
+Re-run the four `wo21z5` `return-none` mutation probes against `tests/test_run_analytics_telemetry.py` under the routine `core` selection at execution HEAD, and record the verdicts in this plan. ONLY IF a probe SURVIVES at execution HEAD, add one behavioral test to `tests/test_run_analytics_telemetry.py` that calls the surviving function and asserts on its returned value or raised error. EXCLUDES any production-code change; EXCLUDES other `run_analytics_telemetry.py` keys (owned by executed `8bhcd3` or other `trimgap` items); EXCLUDES other test files.
 
 ## Goal
 

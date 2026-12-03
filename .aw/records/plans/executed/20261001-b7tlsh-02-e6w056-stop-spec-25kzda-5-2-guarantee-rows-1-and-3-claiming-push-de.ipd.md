@@ -1,31 +1,17 @@
+---
+id: e6w056
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/e6w056.jsonl; use `aw show e6w056`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Stop spec 25kzda 5.2 guarantee rows 1 and 3 claiming push-denial and hook-preserving enforcement no field can carry
 
-- Date: 2026-10-01
-- Kind: child
-- Concern: Spec `25kzda` 5.2's guarantee-classification table has FIVE Host-dependent rows whose `Enforcement or proof` cells name mechanisms. Plan `00pirb` amended ROW 2 to state its enforcement STATUS. Backlog `ymlyqf` was filed AT REVIEW of that plan (finding PR-802) as the durable carrier for ROWS 1 AND 3, which carry the identical overclaim and were measured to have NO owner. Re-measured in this lane at HEAD `55c613d31`, both still do. Row 1 reads "Tool/network/credential denial plus captured process policy. An actual push attempt aborts the run." while no field names push at all (`hasattr(host_sandbox_profile, 'CAP_DENY_PUSH')` is False, and no `HostSandboxCapabilities` field contains `push`; both removed by `01reg8`), `RUN-NO-PUSH` is absent from `run_evidence.RUN_FINDING_CODES_BY_CODE` (retired by `4h7tt0`), and NO shipped finding code names the `Push attempt` abort class, so the asserted run-time abort is performed by nothing. Row 3 reads "Hook-preserving gateway and deny policy for `git commit --no-verify` or equivalent" while `hook_preserving_commit` is a member of `host_sandbox_profile.UNREPRESENTED_SPEC_CAPABILITIES` and is NOT a field of `HostSandboxCapabilities`, so there is not even a descriptor field that could carry the proof. ROW 1 IS THE WORSE OF THE TWO because it asserts a RUNTIME BEHAVIOR rather than merely naming a mechanism: a reader auditing what the host guarantees is told an abort happens that nothing performs.
-- Scope: IN: amend spec `25kzda` 5.2's guarantee-classification rows 1 and 3, each `Enforcement or proof` cell only, so it states its enforcement STATUS in the shape `00pirb` established for row 2; add ONE behavioral regression test pinning the two measurements those amendments assert (no shipped finding code names the `Push attempt` abort class; `hook_preserving_commit` is unrepresented by the capability contract) so the drift cannot silently recur; record the amendment through `aw specs note`; and VERIFY the carrier filed at this plan's authoring (`gqy7yd`) for guarantee ROW 4, which measurement showed carries the same defect class with no owner. OUT, each for a stated reason: ROW 4 itself, which needs the OPPOSITE judgement to rows 1 and 3 and is carried by `gqy7yd` (see F-7); row 2, already amended by `00pirb`; row 5, which is measured HONEST and needs no edit (F-8); the `Bucket` column of any row; the 5.2 host-requirement bullet, the 5.2 action table and the 5.6 packet example, all deliberately preserved by `01reg8` E-09; Section 6.1 limit 4, which pending plan `wn956n` E-02 explicitly declares DO-NOT-AMEND; Section 4.1's `Push attempt` abort-class membership, which the spec itself records as deliberately retained and unnamed; and BUILDING either mechanism, carried by `sv9ce4` (now graduated to Set `netnsfilter`).
-- Scope-Paths: .aw/records/specs/approved/20260826-25kzda-01-25kzda-aw-run-deterministic-run-and-verify.spec.md, tests/test_host_capability_extension.py, .aw/records/backlog/open
-- Item-Dependencies: none
-- Status: executed
-- Readiness: go-pending-approval
-- Work-Kind: bug
-- Priority: medium
-- From-Backlog: ymlyqf
-- From-Spec: 25kzda
-- Blocks-Release: next
-- Set: b7tlsh
-- Order: 2
-- Highest E allocated: 06
-- Author: opencode its_direct/pt3-claude-opus-5-1m-us
-- Id: e6w056
+## Concern
 
-## Workflow history
-- 2026-10-07 executed (opencode): finalize e6w056 verified lane [Scope reconciliation - in-scope-unmodified .aw/records/backlog/open: not-needed]
-- 2026-10-03 approved (aw set): status set to approved
+Spec `25kzda` 5.2's guarantee-classification table has FIVE Host-dependent rows whose `Enforcement or proof` cells name mechanisms. Plan `00pirb` amended ROW 2 to state its enforcement STATUS. Backlog `ymlyqf` was filed AT REVIEW of that plan (finding PR-802) as the durable carrier for ROWS 1 AND 3, which carry the identical overclaim and were measured to have NO owner. Re-measured in this lane at HEAD `55c613d31`, both still do. Row 1 reads "Tool/network/credential denial plus captured process policy. An actual push attempt aborts the run." while no field names push at all (`hasattr(host_sandbox_profile, 'CAP_DENY_PUSH')` is False, and no `HostSandboxCapabilities` field contains `push`; both removed by `01reg8`), `RUN-NO-PUSH` is absent from `run_evidence.RUN_FINDING_CODES_BY_CODE` (retired by `4h7tt0`), and NO shipped finding code names the `Push attempt` abort class, so the asserted run-time abort is performed by nothing. Row 3 reads "Hook-preserving gateway and deny policy for `git commit --no-verify` or equivalent" while `hook_preserving_commit` is a member of `host_sandbox_profile.UNREPRESENTED_SPEC_CAPABILITIES` and is NOT a field of `HostSandboxCapabilities`, so there is not even a descriptor field that could carry the proof. ROW 1 IS THE WORSE OF THE TWO because it asserts a RUNTIME BEHAVIOR rather than merely naming a mechanism: a reader auditing what the host guarantees is told an abort happens that nothing performs.
 
-- 2026-10-02 reviewed (opencode/its_direct/pt3-claude-opus-5.5-1m-us): /plan-review: APPROVE WITH REVISIONS APPLIED; PR-001 (V-05 cited `aw backlog show`, which does not exist: the verbs are new/set/note/check; replaced with reading the item file), PR-002 (E-05 corrective/re-file paths could write OUTSIDE the declared `.aw/records/backlog/open` directory: a status move or `aw backlog new` lands elsewhere; bounded to `aw backlog note` and a re-file must land in `open/` or be justified), PR-003 (authoring count `51 passed` stale: the three named files report `54 passed` at review; made a non-binding pointer), PR-004 (gate: runner/hand ownership of begin/finalize and `--scope-ack` for the declared-but-normally-untouched backlog directory). Every E-01/E-05 measurement re-driven at lane HEAD 7bd4f92bb and all hold; Set `netnsfilter` still entirely `pending` (`to-review`); spec rows 1-5 read as quoted.
-- 2026-10-01 to-review (opencode its_direct/pt3-claude-opus-5-1m-us): authored review-ready while graduating backlog `ymlyqf`. Re-measured every claim the item records before scoping, rather than trusting its text: both measurements hold at HEAD `55c613d31`. AUDITED ALL FIVE Host-dependent rows rather than only the two the item names, deliberately, because the item exists BECAUSE `00pirb` fixed one row and left its siblings unowned; that audit found ROW 4 carrying the same defect class with no owner and FILED backlog `gqy7yd` for it at authoring time (E-05 verifies it). Demonstrated both of E-02's falsification mechanisms at authoring rather than leaving them to the executor.
-- 2026-10-01 draft (opencode its_direct/pt3-claude-opus-5-1m-us): created.
+## Scope
+
+IN: amend spec `25kzda` 5.2's guarantee-classification rows 1 and 3, each `Enforcement or proof` cell only, so it states its enforcement STATUS in the shape `00pirb` established for row 2; add ONE behavioral regression test pinning the two measurements those amendments assert (no shipped finding code names the `Push attempt` abort class; `hook_preserving_commit` is unrepresented by the capability contract) so the drift cannot silently recur; record the amendment through `aw specs note`; and VERIFY the carrier filed at this plan's authoring (`gqy7yd`) for guarantee ROW 4, which measurement showed carries the same defect class with no owner. OUT, each for a stated reason: ROW 4 itself, which needs the OPPOSITE judgement to rows 1 and 3 and is carried by `gqy7yd` (see F-7); row 2, already amended by `00pirb`; row 5, which is measured HONEST and needs no edit (F-8); the `Bucket` column of any row; the 5.2 host-requirement bullet, the 5.2 action table and the 5.6 packet example, all deliberately preserved by `01reg8` E-09; Section 6.1 limit 4, which pending plan `wn956n` E-02 explicitly declares DO-NOT-AMEND; Section 4.1's `Push attempt` abort-class membership, which the spec itself records as deliberately retained and unnamed; and BUILDING either mechanism, carried by `sv9ce4` (now graduated to Set `netnsfilter`).
 
 ## Goal
 

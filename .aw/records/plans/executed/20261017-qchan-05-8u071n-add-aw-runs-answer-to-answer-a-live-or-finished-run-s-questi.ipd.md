@@ -1,29 +1,17 @@
+---
+id: 8u071n
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/8u071n.jsonl; use `aw show 8u071n`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Add aw runs answer to answer a live or finished run's questions
 
-- Date: 2026-10-17
-- Kind: child
-- Concern: With the inbox (Order 03) and live consumption (Order 04) in place, a human still has no tool to answer. Spec `6kwd2e` R9.5 (amended 2026-10-17) requires `aw runs answer` as the reference adapter: list a run's (or every live run's) open questions and answer them from a second terminal, interactively or with flags, writing only through the shared answer writer. It also requires `aw runs questions` to work against a live runner run (R4a.2); today it reads only `.aw/workflow-artifacts/<workflow>/<run-id>/open-questions.md`, which runner runs never write (`run_cli._run_questions`).
-- Scope: IN: the `answer` leaf under `aw runs` (registered with the other run-family leaves in `cli.py`), interactive and non-interactive forms, `--agent`/`--json` output, listing across live runs when no run id is given, and pointing `aw runs questions` at a runner run directory's inbox when the run id names one. OUT: chat channels (Orders 09-11).
-- Scope-Paths: agent_workflows/run_cli.py, agent_workflows/cli.py, agent_workflows/command_surface.py, agent_workflows/question_inbox.py, tests/test_runs_answer.py, CHANGELOG.md, docs/cli-output-contract.md
-- Item-Dependencies: executed:mtmqlm
-- Status: executed
-- Readiness: go-pending-approval
-- Work-Kind: feature
-- Priority: high
-- From-Spec: 6kwd2e
-- Set: qchan
-- Order: 5
-- Highest E allocated: 05
-- Author: opencode its_direct/pt3-claude-opus-5.5-1m-us
-- Id: 8u071n
+## Concern
 
-## Workflow history
-- 2026-10-18 executed (aw agy run model=Gemini-3.8-Flash-High): aw agy run self-finalize: 8u071n verified (set qchan, attempt 1). [Scope reconciliation - in-scope-unmodified agent_workflows/question_inbox.py: declared-but-unmodified (auto-acknowledged by aw agy run)]
-- 2026-10-17 approved (aw set): status set to approved
-- 2026-10-17 reviewed (aw set): /plan-review (opencode its_direct/pt3-claude-opus-5.5-1m-us): APPROVE WITH REVISIONS APPLIED; PR-001, PR-002, PR-003, PR-004, PR-005, PR-006, PR-007
-- 2026-10-17 to-review (aw set): authored review-ready against spec 6kwd2e (amended 2026-10-17)
+With the inbox (Order 03) and live consumption (Order 04) in place, a human still has no tool to answer. Spec `6kwd2e` R9.5 (amended 2026-10-17) requires `aw runs answer` as the reference adapter: list a run's (or every live run's) open questions and answer them from a second terminal, interactively or with flags, writing only through the shared answer writer. It also requires `aw runs questions` to work against a live runner run (R4a.2); today it reads only `.aw/workflow-artifacts/<workflow>/<run-id>/open-questions.md`, which runner runs never write (`run_cli._run_questions`).
 
-- 2026-10-17 draft (opencode its_direct/pt3-claude-opus-5.5-1m-us): created.
+## Scope
+
+IN: the `answer` leaf under `aw runs` (registered with the other run-family leaves in `cli.py`), interactive and non-interactive forms, `--agent`/`--json` output, listing across live runs when no run id is given, and pointing `aw runs questions` at a runner run directory's inbox when the run id names one. OUT: chat channels (Orders 09-11).
 
 ## Goal
 

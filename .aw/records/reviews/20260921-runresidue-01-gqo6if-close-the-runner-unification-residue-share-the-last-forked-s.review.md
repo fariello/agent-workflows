@@ -1,10 +1,9 @@
+---
+subject: gqo6if
+subject_type: ipd
+---
+<!-- aw-managed: review metadata lives in .aw/records/meta/gqo6if.jsonl; use aw show gqo6if; agents read .aw/AGENT_QUICKSTART.md -->
 # Review findings: plan gqo6if
-
-- Subject-Id: gqo6if
-- Subject-Type: ipd
-- Reviewed-At: 2026-09-22
-- Reviewer: opencode/its_direct-pt3-claude-opus-5-1m-us
-- Verdict: APPROVE WITH REVISIONS APPLIED
 
 ## Round 1
 

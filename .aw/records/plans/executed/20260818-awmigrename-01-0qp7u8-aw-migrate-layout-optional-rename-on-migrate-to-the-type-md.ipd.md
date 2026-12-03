@@ -1,22 +1,17 @@
+---
+id: 0qp7u8
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/0qp7u8.jsonl; use `aw show 0qp7u8`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: aw migrate-layout: optional rename-on-migrate to the .type.md grammar (ask-then-offer)
 
-- Date: 2026-08-18
-- Kind: child
-- Concern: Backlog u9cicx (awnaming Set OQ-02, resolved ask-then-offer). The awnaming Set (spec 20260817-2147-01) shipped the uniform `.type.md` naming grammar for NEW files and renamed THIS repo's records, but `aw migrate-layout` (which moves ANOTHER repo's legacy `.agents/` records into `.aw/records/`) does NOT rename those legacy files. Because the record readers are front-matter-driven, a migrated repo's bare-`.md` records keep working (permanent dual-read), so renaming is an OPTIONAL nicety, not a correctness requirement. This adds an opt-in rename-on-migrate: gentle by default, ASK when interactive, `--rename-to-grammar` flag when non-interactive.
-- Scope: The `aw migrate-layout` rename hook only. IN: an opt-in `--rename-to-grammar` CLI flag (default OFF) + a `rename_to_grammar` config key, an interactive ASK, and the rename transform that appends the correct `.<type>` facet to a migrated durable record's destination name (reusing the awnaming grammar map); tests. OUT: renaming by DEFAULT (rejected - too invasive on users' files); comms + research (documented exceptions, same as awnaming Order 02); the grammar/producers/validators (already shipped in awnaming Order 01); this repo's own files (already renamed in Order 02).
-- Status: executed
-- Set: awmigrename
-- Order: 1
-- Highest E allocated: 05
-- Author: opencode Opus 4.8 (its_direct/pt3-claude-opus-4.8-1m-us)
-- Id: 0qp7u8
+## Concern
 
-## Workflow history
+Backlog u9cicx (awnaming Set OQ-02, resolved ask-then-offer). The awnaming Set (spec 20260817-6pw6h5-01) shipped the uniform `.type.md` naming grammar for NEW files and renamed THIS repo's records, but `aw migrate-layout` (which moves ANOTHER repo's legacy `.agents/` records into `.aw/records/`) does NOT rename those legacy files. Because the record readers are front-matter-driven, a migrated repo's bare-`.md` records keep working (permanent dual-read), so renaming is an OPTIONAL nicety, not a correctness requirement. This adds an opt-in rename-on-migrate: gentle by default, ASK when interactive, `--rename-to-grammar` flag when non-interactive.
 
-- 2026-08-18 draft (opencode Opus 4.8 (its_direct/pt3-claude-opus-4.8-1m-us)): created.
-- 2026-08-18 authored (opencode Opus 4.8): from backlog u9cicx; grounded in layout_migration.py (_resolve_destination_path:254, _perform_move:290) + cli.py _run_migrate_layout:3574 (config/interactive flow).
-- 2026-08-18 /plan-review (opencode Opus 4.8): APPROVE WITH REVISIONS APPLIED. Verified apply-flow (layout_migration.py:737 dst compute, 764 dedup, 773 journal, 1095/1108 rollback) + destination_root_class is high-level (aw_layout_inventory.py:691-727). Fixed: PR-001 (no per-item sub-type field; derive sub-type from destination_relpath, class resolution is two-level), PR-002 (apply facet BEFORE dedup dest_seen check), PR-003 (journal the faceted destination so rollback reverses correctly; hook at call site not inside _resolve_destination_path which rollback pruning reuses), PR-004 (destination_root_class only gates records-eligibility). All folded into E-03/E-04 + conventions.
-- 2026-08-18 executed (opencode Opus 4.8): E-01..E-05 performed, V-01..V-05 pass; code committed dfa9efc (--rename-to-grammar flag + config key + interactive ask + class-correct facet transform riding the atomic move, comms/research excepted); full serial suite 1030 passed 1 skipped; sanitize clean; conforms at aw ipd lint --phase pre-transition. Closes backlog u9cicx.
+## Scope
+
+The `aw migrate-layout` rename hook only. IN: an opt-in `--rename-to-grammar` CLI flag (default OFF) + a `rename_to_grammar` config key, an interactive ASK, and the rename transform that appends the correct `.<type>` facet to a migrated durable record's destination name (reusing the awnaming grammar map); tests. OUT: renaming by DEFAULT (rejected - too invasive on users' files); comms + research (documented exceptions, same as awnaming Order 02); the grammar/producers/validators (already shipped in awnaming Order 01); this repo's own files (already renamed in Order 02).
 
 ## Goal
 
@@ -68,7 +63,7 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
 - Rollback reverses a move via the JOURNALED `entry["destination"]` (layout_migration.py:1095/1108), so as long as the faceted name is journaled, reversal is correct; the `_resolve_destination_path` re-derivation at 1118 is only for empty-dir pruning.
 - `_run_migrate_layout` (cli.py:3574) already parses a JSON `--config` with `target_backend`/`leftovers`/`roots`/`confirm` and supports both interactive and non-interactive flows; the new flag/key/ask slot into that shape.
 - The awnaming Set already provides the grammar primitives: `plans_refs.ARTIFACT_TYPE_FACETS` + `clustered_name(artifact_type=)`, and the class->facet mapping used in Order 02 (plans->ipd, specs->spec, walkthroughs->walkthrough, roadmaps->roadmap, backlog->backlog, prompts/prompt-library->prompt).
-- comms + research are documented naming EXCEPTIONS (awnaming Order 02 OQ-01 + spec 20260817-2147-01): comms are routing-named, research keeps `.<model>.<kind>.md`.
+- comms + research are documented naming EXCEPTIONS (awnaming Order 02 OQ-01 + spec 20260817-6pw6h5-01): comms are routing-named, research keeps `.<model>.<kind>.md`.
 - Dual-read is permanent + free (readers are front-matter-driven), so leaving migrated files bare is fully correct; this feature is purely a convenience.
 
 ## Findings
@@ -108,7 +103,7 @@ falsifiable evidence over a migration fixture.
 ## Spec / documentation sync
 
 Update the migrate-layout help text (the flag) and, if the migrate-layout behavior is documented in a
-shipped workflow/README, note the opt-in rename. No spec change: spec 20260817-2147-01 already records
+shipped workflow/README, note the opt-in rename. No spec change: spec 20260817-6pw6h5-01 already records
 (OQ-2/OQ-02) that the migration rename is optional; this IPD implements that resolution. On completion,
 move backlog u9cicx to done.
 

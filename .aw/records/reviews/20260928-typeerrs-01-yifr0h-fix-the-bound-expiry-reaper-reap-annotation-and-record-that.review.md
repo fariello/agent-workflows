@@ -1,10 +1,9 @@
+---
+subject: yifr0h
+subject_type: ipd
+---
+<!-- aw-managed: review metadata lives in .aw/records/meta/yifr0h.jsonl; use aw show yifr0h; agents read .aw/AGENT_QUICKSTART.md -->
 # Review findings: plan yifr0h
-
-- Subject-Id: yifr0h
-- Subject-Type: ipd
-- Reviewed-At: 2026-09-28
-- Reviewer: opencode its_direct/pt3-claude-opus-5-1m-us
-- Verdict: APPROVE WITH REVISIONS APPLIED
 
 ## Round 1
 

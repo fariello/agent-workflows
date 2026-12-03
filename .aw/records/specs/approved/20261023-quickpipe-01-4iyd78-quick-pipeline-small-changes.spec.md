@@ -1,35 +1,25 @@
+---
+id: 4iyd78
+status: approved
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/4iyd78.jsonl; use `aw show 4iyd78`; agents read .aw/AGENT_QUICKSTART.md -->
 # Spec: Quick pipeline for small changes
 
-- Date: 2026-10-23
-- Status: approved
-- Blocks-Release: next
-- Id: 4iyd78
-- Author: aw specs new
-- From-Backlog: rsisop
-- Work-Kind: feature
-- Priority: medium
-- Set: quickpipe
-- Scope: One shortened pipeline for small changes from plan straight to review and execution. Specification only; authorizes no code change.
-- Constrained-by: `.aw/records/specs/approved/20261017-revsteps-01-k3yx72-plan-review-redesign.spec.md`
-  (`k3yx72`, `approved`), which defines the `simple` review tier and the five tier questions the
-  review agent answers to choose it, and excludes the rest of the pipeline as non-goal N4. Under its
-  MD-20 the `simple` tier is built in Stage 1 and kept only if its pilot (Order 09) passes.
-- Constrained-by: `.aw/records/specs/approved/20260920-llbr2b-01-llbr2b-lifecycle-automation-policy.spec.md`
-  (`llbr2b`, `approved`), which owns the configurable per-(type, transition) permission surface.
+## Scope
 
-## Workflow history
+One shortened pipeline for small changes from plan straight to review and execution. Specification only; authorizes no code change.
 
-- 2026-11-09 note (aw specs): proofread per the technical writing standard (spec ecmw83 R-08); meaning unchanged
-- 2026-10-25 approved (aw set, --by-human): Approved by maintainer 2026-10-25 in session: 'Accept both defaults + approve'. OQ-01 (verb aw ipd quick + scaffold --quick alias) and OQ-02 (explicit Pipeline: quick field) resolved to the recommendations. OQ-03 and OQ-05 remain open, non-blocking.
+## Constrained-by
 
-- 2026-10-25 note (aw specs): /spec-review (opencode/its_direct/pt3-claude-opus-5.5-1m-us): REVIEWED - OPEN QUESTIONS; SR-001..SR-012 FIXED; OQ-05 added (Part 2 scope vs shipped --full-auto); OQ-03 decoupled from Part 1; OQ-04 resolved from evidence
-- 2026-10-25 reviewed (aw set): REVIEWED - OPEN QUESTIONS; SR-001..SR-012 FIXED; OQ-01, OQ-02, OQ-03, OQ-05 open (non-blocking); OQ-04 resolved
-- 2026-10-24 to-review (aw specs): Blocks release 2.0.0 (f33nrj, the planned release) per maintainer 2026-10-24
+`.aw/records/specs/approved/20261017-revsteps-01-k3yx72-plan-review-redesign.spec.md`
+(`k3yx72`, `approved`), which defines the `simple` review tier and the five tier questions the
+review agent answers to choose it, and excludes the rest of the pipeline as non-goal N4. Under its
+MD-20 the `simple` tier is built in Stage 1 and kept only if its pilot (Order 09) passes.
 
-- 2026-10-24 note (aw specs): Aligned with k3yx72 as of bbceabeb2: removed references to runner tier signals and review.sensitive_paths (k3yx72 MD-1 revised, OQ-08); the Section 3.2 rules are now this spec's own admission rules, with its own quickpipe.excluded_paths list; tier stays the review agent's choice. Maintainer decision 2026-10-24 (Option A): built in two parts; Part 1 (Orders 01, 02, Part 1 tests) needs no pilot; Part 2 (Order 03 auto-approval and its tests) depends on k3yx72 Order 09 recording BUILD THE REST (MD-20).
-- 2026-10-24 to-review (aw set): authored review-ready spec defining quick pipeline for small changes
+## Constrained-by
 
-- 2026-10-24 created (aw specs): Specify the quick pipeline for small changes from plan straight to review and execution
+`.aw/records/specs/approved/20260920-llbr2b-01-llbr2b-lifecycle-automation-policy.spec.md`
+(`llbr2b`, `approved`), which owns the configurable per-(type, transition) permission surface.
 
 ## 0. What this spec authorizes, and what it does not
 
@@ -511,7 +501,7 @@ Code surfaces extended by the implementing Set:
 | Order | Work | Depends on | Documentation to Amend |
 |---|---|---|---|
 | 00 | Orchestrator: Child tracking and rollup. | All children | None |
-| 01 | Plan schema and authoring entry point: Register `Pipeline` in `ipd_schema.META_RECOGNIZED`, implement `aw ipd quick`, and apply `backlog.decide_gate_default`. | Spec approval | `.aw/records/specs/implemented/20260802-1904-01-ipd-structure-and-linting.spec.md`, `.aw/records/plans/README.md` |
+| 01 | Plan schema and authoring entry point: Register `Pipeline` in `ipd_schema.META_RECOGNIZED`, implement `aw ipd quick`, and apply `backlog.decide_gate_default`. | Spec approval | `.aw/records/specs/implemented/20260802-wq0s7h-01-wq0s7h-ipd-structure-and-linting.spec.md`, `.aw/records/plans/README.md` |
 | 02 | Release gate integrity: Implement plan-side bug gate in `check_engine.py` ensuring active bug plans require `- Blocks-Release:`. | Order 01 | `docs/artifact-lifecycles.md` |
 | 03 | (Part 2) Runner integration: read the `- Review-Depth:` tier that `k3yx72` Order 02 records; when it is `simple`, the plan carries `- Pipeline: quick`, and every Section 3.2 admission rule passes on the current text, apply the auto-approval rule OQ-05 decides, through the `llbr2b` predicate once that exists. Contiguous review-then-execute dispatch is already shipped (Section 5.3) and needs no new work. | Order 01, OQ-05 answered, `k3yx72` Order 09 executed with a BUILD THE REST decision (MD-20), `llbr2b` | `docs/artifact-lifecycles.md` |
 | 04 | Verification and regression tests. Part 1: CLI tests and admission-rule rejection tests (with Orders 01 and 02). Part 2: runner simulation (with Order 03). May be two plans. | Orders 01, 02; Part 2 also 03 | None |

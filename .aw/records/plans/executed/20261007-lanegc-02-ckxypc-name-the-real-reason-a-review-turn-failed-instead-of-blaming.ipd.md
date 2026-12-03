@@ -1,30 +1,17 @@
+---
+id: ckxypc
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/ckxypc.jsonl; use `aw show ckxypc`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Name the real reason a review turn failed instead of blaming orchestrator readiness
 
-- Date: 2026-10-07
-- Kind: child
-- Concern: A review turn that fails for any reason is reported as "review orchestrator readiness failed", even for a child plan. Measured 2026-10-07 in run `run-20261007T165351Z-456357`: the review of child `2j4pd0` ended because the model provider's content filter blocked a reply (`ContentFilterError`, last session record `reason: content-filter`), the host exited 1, and the run recorded `fail-gate` with the lane-preserved reason "review orchestrator readiness failed; lane preserved for inspection" and code `review-orchestrator-failed`. The cause is in `runner_shared.execute_item_core`: after `handle_review_orchestrator_readiness` returns the incoming disposition unchanged for a nonzero exit or a non-orchestrator, the caller tests `review_orch_disp == "fail-gate"`, which is true whenever the turn already failed (`reconcile_disposition` returns `fail-gate` for a review that exited nonzero), and writes the orchestrator reason. The same conflation exists at TWO call sites: the isolated-lane review branch (which also calls `lane_containment.record_lane_preserved` with that reason) and the non-isolated review branch that calls the handler with `tree=repo` and `wt_handle=None` (which sets status only). The real cause (a provider error in the session stream) is never surfaced anywhere in the summary or report.
-- Scope: (1) Make the orchestrator-readiness branch fire only when `handle_review_orchestrator_readiness` itself refused (the item is an orchestrator, the turn exited 0, and its readiness check failed), and give every other failed review the preserved-lane reason of its actual cause; (2) read the host session stream's final error event (opencode `{"type":"error", ...}`, agy equivalent) and record it on the attempt as `host_error` with name and message; (3) show `host_error` in the run summary row and the execution report. EXCLUDES retrying the turn (that is `fixfirst` Order 04 `ytas91`), and EXCLUDES changing any disposition.
-- Scope-Paths: agent_workflows/runner_shared.py, agent_workflows/oc_runipd.py, agent_workflows/agy_runipd.py, agent_workflows/render_stream.py, tests/test_review_failure_reason.py, agent_workflows/lane_containment.py, tests/fixtures/session_content_filter_error.jsonl
-- Item-Dependencies: none
-- Status: executed
-- Work-Kind: bug
-- Priority: medium
-- Blocks-Release: next
-- Set: lanegc
-- Order: 2
-- Highest E allocated: 04
-- Author: opencode its_direct/pt3-claude-opus-5.5-1m-us
-- Id: ckxypc
-- Readiness: go-pending-approval
+## Concern
 
-## Workflow history
-- 2026-10-09 executed (aw agy run model=Gemini-3.8-Flash-High): aw agy run self-finalize: ckxypc verified (set lanegc, attempt 1). [Scope reconciliation - in-scope-unmodified agent_workflows/agy_runipd.py: declared-but-unmodified (auto-acknowledged by aw agy run); in-scope-unmodified agent_workflows/oc_runipd.py: declared-but-unmodified (auto-acknowledged by aw agy run)]
-- 2026-10-09 approved (aw set): status set to approved
-- 2026-10-08 reviewed (aw set): APPROVE WITH REVISIONS APPLIED; see /plan-review record
-- 2026-10-08 /plan-review (opencode its_direct/pt3-claude-opus-5.5-1m-us): APPROVE WITH REVISIONS APPLIED; PR-001 (HIGH, fixed: E-02 forked the error-event parser render_stream.render_event already owns), PR-002..PR-007 fixed. Record: .aw/records/reviews/20261007-lanegc-02-ckxypc-name-the-real-reason-a-review-turn-failed-instead-of-blaming.review.md Round 1.
-- 2026-10-07 to-review (aw set): authored review-ready at the maintainer's request 2026-10-07
+A review turn that fails for any reason is reported as "review orchestrator readiness failed", even for a child plan. Measured 2026-10-07 in run `run-20261007T165351Z-456357`: the review of child `2j4pd0` ended because the model provider's content filter blocked a reply (`ContentFilterError`, last session record `reason: content-filter`), the host exited 1, and the run recorded `fail-gate` with the lane-preserved reason "review orchestrator readiness failed; lane preserved for inspection" and code `review-orchestrator-failed`. The cause is in `runner_shared.execute_item_core`: after `handle_review_orchestrator_readiness` returns the incoming disposition unchanged for a nonzero exit or a non-orchestrator, the caller tests `review_orch_disp == "fail-gate"`, which is true whenever the turn already failed (`reconcile_disposition` returns `fail-gate` for a review that exited nonzero), and writes the orchestrator reason. The same conflation exists at TWO call sites: the isolated-lane review branch (which also calls `lane_containment.record_lane_preserved` with that reason) and the non-isolated review branch that calls the handler with `tree=repo` and `wt_handle=None` (which sets status only). The real cause (a provider error in the session stream) is never surfaced anywhere in the summary or report.
 
-- 2026-10-07 draft (opencode its_direct/pt3-claude-opus-5.5-1m-us): created.
+## Scope
+
+(1) Make the orchestrator-readiness branch fire only when `handle_review_orchestrator_readiness` itself refused (the item is an orchestrator, the turn exited 0, and its readiness check failed), and give every other failed review the preserved-lane reason of its actual cause; (2) read the host session stream's final error event (opencode `{"type":"error", ...}`, agy equivalent) and record it on the attempt as `host_error` with name and message; (3) show `host_error` in the run summary row and the execution report. EXCLUDES retrying the turn (that is `fixfirst` Order 04 `ytas91`), and EXCLUDES changing any disposition.
 
 ## Goal
 

@@ -1,31 +1,17 @@
+---
+id: 0z7ds3
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/0z7ds3.jsonl; use `aw show 0z7ds3`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Emit an aw.agent/v1 cannot-run record when argparse or an early required-flag check refuses under --agent
 
-- Date: 2026-10-12
-- Kind: child
-- Concern: Under `--agent`, a CLI-wide class of usage refusals exits `2` having written ZERO bytes to stdout, so a machine caller parsing stdout gets an empty string and cannot tell a refusal from a crash, a hang, or a no-op. `docs/cli-output-contract.md` Section 11.4 already requires the opposite ("Missing mandatory arguments ... MUST exit `2` ... Agent Mode: emits a `kind: "error"` record with `outcome: "cannot-run"` ... and a `next` recovery command (e.g. `aw <cmd> --help`)"). Backlog `91pjax` measured seven mutation leaves; re-measured at authoring HEAD `2a22b4ae2` all seven still exit `rc=2 bytes=0`, but they split into TWO mechanisms the item did not distinguish (F-01): four are refused INSIDE ARGPARSE (`_AwArgumentParser.error`) before any handler runs (`ipd scaffold`, `research new`, `research new-comparison`, `storage move`), and three are refused by an EARLY HANDLER CHECK that writes only to stderr (`backlog new` missing `--priority`/`--work-kind`, `specs new` missing `--title`, `prompts new` missing `--slug`). The argparse half is CLI-wide: 67 of 157 canonical leaves carry a required argument (F-03), plus every `invalid choice` and unknown-subcommand refusal on the same path.
-- Scope: IN: (1) re-measure the seven and the parser census at the executing HEAD, as a gate (E-01); (2) add ONE shared usage-refusal emitter that builds a schema-valid `kind: error` `outcome: cannot-run` `exit: 2` record with a `next` of `aw <leaf> --help` (E-02); (3) make `_AwArgumentParser.error` sniff the output mode from the raw argv it is parsing and, under `--agent` or `--json`/`--format json`, write that record to stdout while keeping the existing stderr diagnostic (E-03); (4) route the three handler-level missing-required refusals the sweep hits through the same emitter (E-04); (5) a behavioral sweep test over EVERY leaf with a required argument, driven from the live parser tree rather than a hand list (E-05); (6) remove the seven `owned_elsewhere` `91pjax` exemptions from `MUTATION_EXEMPTION_REGISTRY` so those leaves enter the mutation conformance universe (E-06); (7) a `CHANGELOG.md` `Fixed:` line and a doc note in Section 11.4 naming the parse-time path (E-07). OUT: the OTHER early refusals in those same handlers (`specs new --date` malformed, `backlog new` unsafe `--summary`, `ipd_authoring.run_scaffold`'s human `print` to stdout for an empty `--title`), filed at authoring as backlog `mmpjti`; the family-root (subcommand-less group) case, already owned by `_show_family_help` and closed under `lbbo9s`; the `aw config exclude` human-line case (`o8cz48`) and the `aw sanitize` branches (`k84fqu`), each owned by its own open item.
-- Scope-Paths: agent_workflows/cli.py, agent_workflows/renderers.py, agent_workflows/backlog.py, agent_workflows/specs.py, agent_workflows/prompts.py, tests/test_usage_refusal_agent_record.py, tests/conformance_matrix.py, docs/cli-output-contract.md, CHANGELOG.md
-- Item-Dependencies: none
-- Status: executed
-- Readiness: go-pending-approval
-- Work-Kind: bug
-- Priority: low
-- From-Backlog: 91pjax
-- Blocks-Release: next
-- Set: 91pjax
-- Order: 1
-- Highest E allocated: 07
-- Author: opencode
-- Id: 0z7ds3
+## Concern
 
-## Workflow history
-- 2026-10-13 executed (aw agy run model=Gemini-3.8-Flash-High): aw agy run self-finalize: 0z7ds3 verified (set 91pjax, attempt 1).
-- 2026-10-12 approved (aw set): status set to approved
-- 2026-10-12 reviewed (aw set): /plan-review APPROVE WITH REVISIONS APPLIED; PR-001..PR-005 fixed
+Under `--agent`, a CLI-wide class of usage refusals exits `2` having written ZERO bytes to stdout, so a machine caller parsing stdout gets an empty string and cannot tell a refusal from a crash, a hang, or a no-op. `docs/cli-output-contract.md` Section 11.4 already requires the opposite ("Missing mandatory arguments ... MUST exit `2` ... Agent Mode: emits a `kind: "error"` record with `outcome: "cannot-run"` ... and a `next` recovery command (e.g. `aw <cmd> --help`)"). Backlog `91pjax` measured seven mutation leaves; re-measured at authoring HEAD `2a22b4ae2` all seven still exit `rc=2 bytes=0`, but they split into TWO mechanisms the item did not distinguish (F-01): four are refused INSIDE ARGPARSE (`_AwArgumentParser.error`) before any handler runs (`ipd scaffold`, `research new`, `research new-comparison`, `storage move`), and three are refused by an EARLY HANDLER CHECK that writes only to stderr (`backlog new` missing `--priority`/`--work-kind`, `specs new` missing `--title`, `prompts new` missing `--slug`). The argparse half is CLI-wide: 67 of 157 canonical leaves carry a required argument (F-03), plus every `invalid choice` and unknown-subcommand refusal on the same path.
 
-- 2026-10-12 /plan-review (opencode/its_direct/pt3-claude-opus-5.5-1m-us): APPROVE WITH REVISIONS APPLIED; PR-001..PR-005 fixed (review record `.aw/records/reviews/20261012-91pjax-01-0z7ds3-emit-an-aw-agent-v1-cannot-run-record-when-argparse-or-an-ea.review.md`). PR-001 replaced the per-parser argv capture with a dispatch-level `ContextVar`, demonstrated on Python 3.14 and 3.12. Census and the 67-leaf bare `--agent` sweep re-measured at review HEAD `f52907adc` (157 / 67 / 0; all 67 `rc=2`, 0 stdout bytes).
-- 2026-10-12 to-review (opencode): authored from backlog item `91pjax`. Re-measured the seven leaves at HEAD `2a22b4ae2` (all `rc=2`, 0 stdout bytes) and found two mechanisms, four argparse-level and three handler-level (F-01). Resolved the item's open architectural question from repository evidence: sniff the mode from the raw argv inside `_AwArgumentParser.error` (OQ-01). Filed the handler refusals this plan does not convert as backlog `mmpjti` instead of widening scope.
-- 2026-10-12 draft (opencode): created.
+## Scope
+
+IN: (1) re-measure the seven and the parser census at the executing HEAD, as a gate (E-01); (2) add ONE shared usage-refusal emitter that builds a schema-valid `kind: error` `outcome: cannot-run` `exit: 2` record with a `next` of `aw <leaf> --help` (E-02); (3) make `_AwArgumentParser.error` sniff the output mode from the raw argv it is parsing and, under `--agent` or `--json`/`--format json`, write that record to stdout while keeping the existing stderr diagnostic (E-03); (4) route the three handler-level missing-required refusals the sweep hits through the same emitter (E-04); (5) a behavioral sweep test over EVERY leaf with a required argument, driven from the live parser tree rather than a hand list (E-05); (6) remove the seven `owned_elsewhere` `91pjax` exemptions from `MUTATION_EXEMPTION_REGISTRY` so those leaves enter the mutation conformance universe (E-06); (7) a `CHANGELOG.md` `Fixed:` line and a doc note in Section 11.4 naming the parse-time path (E-07). OUT: the OTHER early refusals in those same handlers (`specs new --date` malformed, `backlog new` unsafe `--summary`, `ipd_authoring.run_scaffold`'s human `print` to stdout for an empty `--title`), filed at authoring as backlog `mmpjti`; the family-root (subcommand-less group) case, already owned by `_show_family_help` and closed under `lbbo9s`; the `aw config exclude` human-line case (`o8cz48`) and the `aw sanitize` branches (`k84fqu`), each owned by its own open item.
 
 ## Goal
 

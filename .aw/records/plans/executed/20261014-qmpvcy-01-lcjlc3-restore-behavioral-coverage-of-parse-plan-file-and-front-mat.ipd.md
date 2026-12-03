@@ -1,30 +1,17 @@
+---
+id: lcjlc3
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/lcjlc3.jsonl; use `aw show lcjlc3`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Restore behavioral coverage of parse_plan_file and front-matter readers loose leading whitespace tolerance
 
-- Date: 2026-10-14
-- Kind: child
-- Concern: Commit `19313eed` deleted `tests/test_runner_refork_guard.py`, and with it `FrontMatterReaderBehaviorTests` (`test_public_readers_tolerate_loose_leading_whitespace`, `test_both_runners_still_accept_every_spelling_they_did_before`, `test_selector_internal_readers_stay_strict`, `test_public_status_reader_keeps_the_single_token_contract`), the only behavioral tests that the runners' plan parser `runner_shared.parse_plan_file` (bound to the PERMISSIVE public readers `selectors.read_front_matter_id` / `read_front_matter_status`) tolerates any whitespace after the leading `-`, while `selectors`' strict internal readers (the `aw find` matching contract) do not. Executed plan `yuhl6o` recorded that site as S-06 RETIRE-UNGUARDED. A regression is silent: if `parse_plan_file` were swapped to the strict readers, a plan spelled `-  Status: approved` or `-\tStatus: approved` would lose its declared status and degrade to the directory bucket (`pending`), so an approved plan would silently stop being selected for execution.
-- Scope: Add one new behavioral test module that drives the real `parse_plan_file` on both hosts against real temporary plan files, and the public and internal `selectors` readers on text, then repoint the one `runner_shared.parse_plan_file` docstring sentence that says "no live guard currently asserts this loose-whitespace tolerance". No production behavior change.
-- Scope-Paths: tests/test_front_matter_loose_whitespace.py, agent_workflows/runner_shared.py
-- Item-Dependencies: none
-- Status: executed
-- Readiness: go-pending-approval
-- Work-Kind: chore
-- Priority: low
-- From-Backlog: qmpvcy
-- Set: qmpvcy
-- Order: 1
-- Highest E allocated: 04
-- Author: opencode
-- Id: lcjlc3
+## Concern
 
-## Workflow history
-- 2026-10-16 executed (aw agy run model=Gemini-3.8-Flash-High): aw agy run self-finalize: lcjlc3 verified (set qmpvcy, attempt 1).
-- 2026-10-15 approved (aw set): status set to approved
-- 2026-10-15 reviewed (aw set): plan-review applied revisions
+Commit `19313eed` deleted `tests/test_runner_refork_guard.py`, and with it `FrontMatterReaderBehaviorTests` (`test_public_readers_tolerate_loose_leading_whitespace`, `test_both_runners_still_accept_every_spelling_they_did_before`, `test_selector_internal_readers_stay_strict`, `test_public_status_reader_keeps_the_single_token_contract`), the only behavioral tests that the runners' plan parser `runner_shared.parse_plan_file` (bound to the PERMISSIVE public readers `selectors.read_front_matter_id` / `read_front_matter_status`) tolerates any whitespace after the leading `-`, while `selectors`' strict internal readers (the `aw find` matching contract) do not. Executed plan `yuhl6o` recorded that site as S-06 RETIRE-UNGUARDED. A regression is silent: if `parse_plan_file` were swapped to the strict readers, a plan spelled `-  Status: approved` or `-\tStatus: approved` would lose its declared status and degrade to the directory bucket (`pending`), so an approved plan would silently stop being selected for execution.
 
-- 2026-10-15 /plan-review (opencode/its_direct/pt3-claude-opus-5.5-1m-us): APPROVE WITH REVISIONS APPLIED; PR-001, PR-002, PR-003, PR-004
-- 2026-10-15 draft (opencode): created.
-- 2026-10-14 to-review (opencode): authored from backlog `qmpvcy`; review-ready.
+## Scope
+
+Add one new behavioral test module that drives the real `parse_plan_file` on both hosts against real temporary plan files, and the public and internal `selectors` readers on text, then repoint the one `runner_shared.parse_plan_file` docstring sentence that says "no live guard currently asserts this loose-whitespace tolerance". No production behavior change.
 
 ## Goal
 

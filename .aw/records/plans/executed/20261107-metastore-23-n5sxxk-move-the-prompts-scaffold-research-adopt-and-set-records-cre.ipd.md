@@ -1,36 +1,19 @@
+---
+id: n5sxxk
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/n5sxxk.jsonl; use `aw show n5sxxk`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Move the prompts, scaffold, research, adopt and set_records create, note and setter writers onto artifact_meta
-
-- Date: 2026-11-07
-- Kind: child
-- Concern: Spec `4sd62s` section 7 step 4 requires every metadata writer to write through `artifact_meta` in phase B. The prompts, plan-scaffold, research, adopt and `set_records` writers still build metadata text and write files by hand (measured raw writes with `rg -c "atomic_write\(|write_text\(|git_mv\("`: `agent_workflows/ipd_authoring.py` 5, `agent_workflows/research_cmd.py` 5, `agent_workflows/set_records.py` 6, `agent_workflows/prompts.py` 1, `agent_workflows/artifact_adopt.py` 1). This plan is a part of `xexn45`, split 2026-11-07.
-- Scope: FINISHING PART of the prompts, scaffold, research, adopt and `set_records` writer move (`xexn45` E-02 subset B and E-05 subset B). Round-3 split 2026-11-09 per research `nj8zdp`: the eleven writer moves live in `s95hj6` (Order 122, research), `ernmom` (Order 123, plan scaffold, plan sync and prompts) and `x2dxvf` (Order 135, adopt and `set_records`); this plan keeps the five-module family audit (`E-03`) and the combined family regression and core-gate check (`E-04`) deferred here by those three parts. EXCLUDES: specs, backlog and releases (`g6tw94` and its parts `b3l7y6`, `jlwedt`, `3466h8`), `--summary` and `aw describe` (`6e93gt` and its parts `fekdwv`, `bir7xm`, `py2vu9`, `h06gs7`), the cross-family merge-independence test (`b4y4ee`), whole-move obligations and documentation (`xexn45`), and `agent_workflows/set_records.py::write_local_projections` (writes generated run-projection files, not record metadata).
-- Scope-Paths: .aw/records/plans/pending/20261107-metastore-23-n5sxxk-move-the-prompts-scaffold-research-adopt-and-set-records-cre.ipd.md
-- Scope-Exceeded: .aw/records/backlog/open/20261117-6o5aan-01-6o5aan-bare-python3-m-pytest-core-tier-2223-tests-48-6s-6.backlog.md (Defect report backlog item filed per driver turn defect-report obligation for persistent bare python3 -m pytest core-tier 30.00s wall-time budget overrun.)
-- Item-Dependencies: executed:tve77h, executed:2xwb9b, executed:7yr827, executed:g6tw94, executed:s95hj6, executed:ernmom, executed:x2dxvf
-- Status: executed
-- Readiness: go-pending-approval
-- Review-Depth: complex
-- From-Spec: 4sd62s
-- Work-Kind: feature
-- Priority: high
-- Blocks-Release: next
-- Set: metastore
-- Order: 23
-- Highest E allocated: 04
-- Author: opencode its_direct/pt3-claude-opus-5.5-1m-us
-- Id: n5sxxk
 
 > Write and proofread this plan per the technical writing standard, `.aw/system/workflows/technical-writing/technical-writing.md` (`.agents/workflows/technical-writing/technical-writing.md` in a legacy-layout install), including requirement 12 (diagrams).
 
-## Workflow history
-- 2026-11-17 executed (aw agy run model=Gemini-4-Hydrogen-High): aw agy run self-finalize: n5sxxk verified (set metastore, attempt 2). [Scope reconciliation - out-of-scope .aw/records/backlog/open/20261117-6o5aan-01-6o5aan-bare-python3-m-pytest-core-tier-2223-tests-48-6s-6.backlog.md: Defect report backlog item filed per driver turn defect-report obligation for persistent bare python3 -m pytest core-tier 30.00s wall-time budget overrun.]
-- 2026-11-16 approved (aw set): status set to approved
+## Concern
 
-- 2026-11-14 reviewed (aw set): APPROVE WITH REVISIONS APPLIED; PR-001..PR-004 FIXED
-- 2026-11-14 /plan-review (antigravity/gemini-4-carbon): APPROVE WITH REVISIONS APPLIED; PR-001..PR-004 FIXED; E-04/V-04 added; review record .aw/records/reviews/20261107-metastore-23-n5sxxk-move-the-prompts-scaffold-research-adopt-and-set-records-cre.review.md
-- 2026-11-09 note (opencode its_direct/pt3-claude-opus-5.5-1m-us): round-3 split per research nj8zdp; items E-01 (split by module), E-02 (split by module) moved to s95hj6, ernmom, x2dxvf.
-- 2026-11-07 to-review (opencode its_direct/pt3-claude-opus-5.5-1m-us): split from xexn45 per maintainer step-complexity rule (no single E/V item hides hundreds of steps).
-- 2026-11-07 draft (opencode its_direct/pt3-claude-opus-5.5-1m-us): created.
+Spec `4sd62s` section 7 step 4 requires every metadata writer to write through `artifact_meta` in phase B. The prompts, plan-scaffold, research, adopt and `set_records` writers still build metadata text and write files by hand (measured raw writes with `rg -c "atomic_write\(|write_text\(|git_mv\("`: `agent_workflows/ipd_authoring.py` 5, `agent_workflows/research_cmd.py` 5, `agent_workflows/set_records.py` 6, `agent_workflows/prompts.py` 1, `agent_workflows/artifact_adopt.py` 1). This plan is a part of `xexn45`, split 2026-11-07.
+
+## Scope
+
+FINISHING PART of the prompts, scaffold, research, adopt and `set_records` writer move (`xexn45` E-02 subset B and E-05 subset B). Round-3 split 2026-11-09 per research `nj8zdp`: the eleven writer moves live in `s95hj6` (Order 122, research), `ernmom` (Order 123, plan scaffold, plan sync and prompts) and `x2dxvf` (Order 135, adopt and `set_records`); this plan keeps the five-module family audit (`E-03`) and the combined family regression and core-gate check (`E-04`) deferred here by those three parts. EXCLUDES: specs, backlog and releases (`g6tw94` and its parts `b3l7y6`, `jlwedt`, `3466h8`), `--summary` and `aw describe` (`6e93gt` and its parts `fekdwv`, `bir7xm`, `py2vu9`, `h06gs7`), the cross-family merge-independence test (`b4y4ee`), whole-move obligations and documentation (`xexn45`), and `agent_workflows/set_records.py::write_local_projections` (writes generated run-projection files, not record metadata).
 
 ## Goal
 
@@ -66,7 +49,7 @@ Audit-only scope note: the per-part PIN-FIRST before/after diffs ran inside `s95
 - Pre-move history-insertion rules differed (`xexn45` F-04): `agent_workflows/status_set.py::_prepend_workflow_history_entry` and `agent_workflows/backlog.py::run_note` inserted directly under the heading, `agent_workflows/specs.py::_append_history` normalized to one blank line before the record, `agent_workflows/plan_readiness.py::_prepend_history_entry` kept an existing blank line, and `agent_workflows/coverage_record.py::write` inserted directly under the heading. The newest-history reader `agent_workflows/attention_contract.py::newest_history_record` over `history_block` ignores blank lines.
 - Descriptive string refusals use `agent_workflows/attention_contract.py::refuse_unsafe_descriptive` (`MAX_DESCRIPTIVE_LEN = 300`, `MAX_PROSE_DESCRIPTIVE_LEN = 4300`).
 - Recognized plan metadata bullets are `agent_workflows/ipd_schema.py::META_RECOGNIZED`; an unrecognized bullet triggers lint error `IPD-M103` (`agent_workflows/ipd_lint.py::C_META_UNKNOWN`). Backlog items preserve unrecognized bullets in order (`agent_workflows/backlog.py::_render_item`, IPD `2yqt0a`).
-- Staged prompts store metadata in a single leading HTML comment (`agent_workflows/prompts.py::render_metadata_comment`, `inject_metadata_id6`, `update_metadata_status`); no visible text may precede the prompt body (spec `20260808-1958-01-prompt-purity-lint` R1/P4).
+- Staged prompts store metadata in a single leading HTML comment (`agent_workflows/prompts.py::render_metadata_comment`, `inject_metadata_id6`, `update_metadata_status`); no visible text may precede the prompt body (spec `20260808-dwlyjq-01-dwlyjq-prompt-purity-lint` R1/P4).
 - Research artifacts store metadata in YAML front matter (`--- ... ---`), rendered before `s95hj6` by `agent_workflows/research_cmd.py::build_frontmatter`, `update_frontmatter_fields` and `_set_priority_line`, and reused by `agent_workflows/artifact_adopt.py::plan_adoption`.
 - Cite code by `path::Symbol` or by a quoted single-line string, never by a bare line number alone (advisory `IPD-C801`).
 

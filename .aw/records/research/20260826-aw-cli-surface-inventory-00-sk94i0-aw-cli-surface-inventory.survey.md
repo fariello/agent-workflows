@@ -1,17 +1,8 @@
 ---
 id: sk94i0
-created: 20260826
-set: aw-cli-surface-inventory
-order: 00
-topic: [cli, information-architecture, naming, inventory, pre-release]
-model:
-kind: survey
 status: todo
-outcome: adopted
-summary: Exhaustive named inventory of the full aw CLI surface (all ~44 verbs + subcommands, read/write + operates-on + naming smells) - ground truth for the naming/IA redesign
-consumed-by: [25kzda]
 ---
-
+<!-- aw-managed: metadata lives in .aw/records/meta/sk94i0.jsonl; use `aw show sk94i0`; agents read .aw/AGENT_QUICKSTART.md -->
 # Full `aw` CLI surface inventory (named ground truth)
 
 Verified against `--help` and source on 2026-08-26. This is the ACCURATE, NAMED reference. The
@@ -21,6 +12,10 @@ preserved) so frontier models name from first principles without anchoring on cu
 Global options on every command: `--no-color`, `--agent` (JSONL), `--json`, top-level `-V`. Exit
 contract: `0` clean, `1` findings/incomplete, `2` cannot-run/usage. R = read-only, W = writes, R/W =
 both (usually `--apply`/`--fix` gates the write; default preview).
+
+## Summary
+
+Exhaustive named inventory of the full aw CLI surface (all ~44 verbs + subcommands, read/write + operates-on + naming smells) - ground truth for the naming/IA redesign
 
 ## Framework lifecycle / repo-fleet management
 

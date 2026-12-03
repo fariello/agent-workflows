@@ -1,10 +1,9 @@
+---
+subject: behm9r
+subject_type: ipd
+---
+<!-- aw-managed: review metadata lives in .aw/records/meta/behm9r.jsonl; use aw show behm9r; agents read .aw/AGENT_QUICKSTART.md -->
 # Review findings: plan behm9r
-
-- Subject-Id: behm9r
-- Subject-Type: ipd
-- Reviewed-At: 2026-11-24
-- Reviewer: opencode/its_direct/pt3-claude-opus-5.5-1m-us
-- Verdict: APPROVE WITH REVISIONS APPLIED
 
 ## Round 1
 

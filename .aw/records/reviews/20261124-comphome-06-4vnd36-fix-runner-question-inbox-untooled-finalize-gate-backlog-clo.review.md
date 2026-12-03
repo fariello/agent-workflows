@@ -1,11 +1,13 @@
+---
+subject: 4vnd36
+subject_type: ipd
+---
+<!-- aw-managed: review metadata lives in .aw/records/meta/4vnd36.jsonl; use aw show 4vnd36; agents read .aw/AGENT_QUICKSTART.md -->
 # Review: Fix runner question inbox untooled finalize gate backlog close companion review and AW_HOME lanes
 
-- Subject-Id: 4vnd36
-- Subject-Type: ipd
-- Subject-Path: .aw/records/plans/pending/20261124-comphome-06-4vnd36-fix-runner-question-inbox-untooled-finalize-gate-backlog-clo.ipd.md
-- Reviewed-At: 2026-11-25
-- Reviewer: antigravity/Gemini 4 Neon (High)
-- Verdict: APPROVE WITH REVISIONS APPLIED
+## Subject-Path
+
+.aw/records/plans/pending/20261124-comphome-06-4vnd36-fix-runner-question-inbox-untooled-finalize-gate-backlog-clo.ipd.md
 
 ## Round 1
 

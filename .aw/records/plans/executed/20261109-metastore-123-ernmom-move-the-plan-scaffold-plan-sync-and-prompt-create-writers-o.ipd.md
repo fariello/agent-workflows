@@ -1,34 +1,19 @@
+---
+id: ernmom
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/ernmom.jsonl; use `aw show ernmom`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Move the plan scaffold, plan sync and prompt create writers onto artifact_meta
-
-- Date: 2026-11-09
-- Kind: child
-- Concern: Spec `4sd62s` section 7 step 4 requires every metadata writer to write through `artifact_meta` in phase B. `aw ipd scaffold`, `aw ipd sync` and `aw prompts new` still write metadata by hand (`rg -c "atomic_write\(|write_text\(|git_mv\("`: `ipd_authoring` 5, `prompts` 1). This is part of `n5sxxk` (itself part of `xexn45`), split 2026-11-09 so each item names one command's writers.
-- Scope: Register the plan fields `author` and `highest_e_allocated` in `artifact_meta.REGISTRY["ipd"]`, move `ipd_authoring.run_scaffold` and `prompts.run_new` (with `prompts.render_metadata_comment` kept as a pure helper) onto `artifact_meta.create` (`n5sxxk` E-01, scaffold and prompts subset), and move the watermark write of `ipd_authoring.run_sync` onto the phase-B legacy writer `artifact_meta.render_legacy_text` (`n5sxxk` E-02, sync subset). EXCLUDES: research (`s95hj6`), adopt and set_records (`x2dxvf`), `--summary` (`py2vu9`); `ipd_authoring.backfill_plan_ids` and `ipd_authoring._atomic_write` are not named writers (`xexn45` F-09 records them).
-- Scope-Paths: agent_workflows/ipd_authoring.py, agent_workflows/prompts.py, agent_workflows/artifact_meta.py, .aw/records/plans/pending/20261109-metastore-123-ernmom-move-the-plan-scaffold-plan-sync-and-prompt-create-writers-o.ipd.md
-- Item-Dependencies: executed:tve77h, executed:2xwb9b, executed:7yr827, executed:g6tw94
-- Status: executed
-- Readiness: go-pending-approval
-- Review-Depth: complex
-- From-Spec: 4sd62s
-- Work-Kind: feature
-- Priority: high
-- Blocks-Release: next
-- Set: metastore
-- Order: 123
-- Highest E allocated: 04
-- Author: opencode its_direct/pt3-claude-opus-5.5-1m-us
-- Id: ernmom
 
 > Write and proofread this plan per the technical writing standard, `.aw/system/workflows/technical-writing/technical-writing.md` (`.agents/workflows/technical-writing/technical-writing.md` in a legacy-layout install), including requirement 12 (diagrams).
 
-## Workflow history
-- 2026-11-17 executed (aw agy run model=Gemini-4-Hydrogen-High): aw agy run self-finalize: ernmom verified (set metastore, attempt 1).
-- 2026-11-16 approved (aw set): status set to approved
+## Concern
 
-- 2026-11-14 /plan-review (opencode its_direct/pt3-claude-opus-5.5-1m-us): APPROVE WITH REVISIONS APPLIED; PR-001..PR-010 FIXED; review record .aw/records/reviews/20261109-metastore-123-ernmom-move-the-plan-scaffold-plan-sync-and-prompt-create-writers-o.review.md
-- 2026-11-14 reviewed (aw set): APPROVE WITH REVISIONS APPLIED; PR-001..PR-010 FIXED
-- 2026-11-09 to-review (opencode its_direct/pt3-claude-opus-5.5-1m-us): split from n5sxxk (round 3, research nj8zdp guidance).
-- 2026-11-09 draft (opencode its_direct/pt3-claude-opus-5.5-1m-us): created.
+Spec `4sd62s` section 7 step 4 requires every metadata writer to write through `artifact_meta` in phase B. `aw ipd scaffold`, `aw ipd sync` and `aw prompts new` still write metadata by hand (`rg -c "atomic_write\(|write_text\(|git_mv\("`: `ipd_authoring` 5, `prompts` 1). This is part of `n5sxxk` (itself part of `xexn45`), split 2026-11-09 so each item names one command's writers.
+
+## Scope
+
+Register the plan fields `author` and `highest_e_allocated` in `artifact_meta.REGISTRY["ipd"]`, move `ipd_authoring.run_scaffold` and `prompts.run_new` (with `prompts.render_metadata_comment` kept as a pure helper) onto `artifact_meta.create` (`n5sxxk` E-01, scaffold and prompts subset), and move the watermark write of `ipd_authoring.run_sync` onto the phase-B legacy writer `artifact_meta.render_legacy_text` (`n5sxxk` E-02, sync subset). EXCLUDES: research (`s95hj6`), adopt and set_records (`x2dxvf`), `--summary` (`py2vu9`); `ipd_authoring.backfill_plan_ids` and `ipd_authoring._atomic_write` are not named writers (`xexn45` F-09 records them).
 
 ## Goal
 
@@ -70,7 +55,7 @@ Add further leaves as `- [ ] E-NEW <action>` and run `aw ipd sync` to assign ids
 - UTC history days come from `artifact_core.utc_history_date` (spec `2vev8j` 4.4); atomic replacement is `artifact_core.atomic_write(path, text, *, prefix)`.
 - Core tier: `pyproject.toml` marker `core`; modules set `pytestmark = pytest.mark.core`.
 - Cite code by SYMBOL (`module.function`) or by a quoted content string, never by a line number alone (advisory `IPD-C801`).
-- The prompt mirror is the single `aw-prompt` comment (`prompts.render_metadata_comment`, `inject_metadata_id6`, `update_metadata_status`); nothing visible may precede the prompt body (spec `20260808-1958-01-prompt-purity-lint` R1/P4).
+- The prompt mirror is the single `aw-prompt` comment (`prompts.render_metadata_comment`, `inject_metadata_id6`, `update_metadata_status`); nothing visible may precede the prompt body (spec `20260808-dwlyjq-01-dwlyjq-prompt-purity-lint` R1/P4).
 
 ## Findings
 

@@ -1,34 +1,19 @@
+---
+id: gftvh6
+status: approved
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/gftvh6.jsonl; use `aw show gftvh6`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Lock in aw install --no-interactive never prompting on a terminal with regression tests
-
-- Date: 2026-11-21
-- Kind: child
-- Concern: Backlog `n5tqib` reported that `aw install --no-interactive --dry-run` on a terminal (TTY or pseudo-terminal, PTY) waited forever at `Keep current policy and proceed? [Y/n/review]` until stdin was redirected from `/dev/null`. Executed plan `rznd0q` (commit `90132cb4f`, 2026-11-21) fixed this after this plan was written, so what remains is a regression lock. The existing tests cover the `--dry-run` spellings and the library function. They do not cover `--no-interactive` without `--dry-run`, and none runs `aw install` on a real PTY, the setting the bug was reported in.
-- Scope: Add behavioral regression tests in `tests/test_install_no_interactive_tty.py` that run `aw install --no-interactive` (with and without `--dry-run`) on a simulated TTY and on a real PTY, and assert that it never prompts, finishes, and exits 0. Change `agent_workflows/install_wizard.py` or `agent_workflows/cli.py` only if one of those tests fails on unmodified HEAD. Add one CHANGELOG bullet for the user-visible fix.
-- Scope-Paths: tests/test_install_no_interactive_tty.py, agent_workflows/install_wizard.py, agent_workflows/cli.py, CHANGELOG.md, .aw/records/plans/pending/20261121-dogfood-bugs-01-gftvh6-honor-no-interactive-in-aw-install-policy-update-checkpoint.ipd.md
-- Item-Dependencies: none
-- Status: approved
-- Readiness: go-pending-approval
-- Review-Depth: standard
-- Short-Description: Lock in that aw install --no-interactive never prompts on a TTY or PTY, with regression tests
-- Work-Kind: bug
-- Priority: high
-- From-Backlog: n5tqib
-- Blocks-Release: next
-- Set: dogfood-bugs
-- Order: 1
-- Highest E allocated: 04
-- Author: antigravity
-- Id: gftvh6
-- Approval: 2026-11-27, recorded via aw ipd set: status set to approved
 
 > Write and proofread this plan per the technical writing standard, `.aw/system/workflows/technical-writing/technical-writing.md` (`.agents/workflows/technical-writing/technical-writing.md` in a legacy-layout install), including requirement 12 (diagrams).
 
-## Workflow history
+## Concern
 
-- 2026-11-27 approved (aw set): status set to approved
-- 2026-11-24 reviewed (/plan-review model=claude-opus-5.5): APPROVE WITH REVISIONS APPLIED; F1..F5 FIXED, F6 and F7 DEFERRED; review record .aw/records/reviews/20261121-dogfood-bugs-01-gftvh6-honor-no-interactive-in-aw-install-policy-update-checkpoint.review.md
-- 2026-11-21 to-review (aw set): Review-ready child plans for dogfood-bugs
-- 2026-11-21 draft (antigravity): created.
+Backlog `n5tqib` reported that `aw install --no-interactive --dry-run` on a terminal (TTY or pseudo-terminal, PTY) waited forever at `Keep current policy and proceed? [Y/n/review]` until stdin was redirected from `/dev/null`. Executed plan `rznd0q` (commit `90132cb4f`, 2026-11-21) fixed this after this plan was written, so what remains is a regression lock. The existing tests cover the `--dry-run` spellings and the library function. They do not cover `--no-interactive` without `--dry-run`, and none runs `aw install` on a real PTY, the setting the bug was reported in.
+
+## Scope
+
+Add behavioral regression tests in `tests/test_install_no_interactive_tty.py` that run `aw install --no-interactive` (with and without `--dry-run`) on a simulated TTY and on a real PTY, and assert that it never prompts, finishes, and exits 0. Change `agent_workflows/install_wizard.py` or `agent_workflows/cli.py` only if one of those tests fails on unmodified HEAD. Add one CHANGELOG bullet for the user-visible fix.
 
 ## Goal
 

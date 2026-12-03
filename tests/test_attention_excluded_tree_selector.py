@@ -14,7 +14,7 @@ import unittest
 from contextlib import redirect_stderr, redirect_stdout
 from pathlib import Path
 
-from agent_workflows import agent_schema
+from agent_workflows import agent_schema, artifact_meta
 from agent_workflows import attention as att
 from agent_workflows import attention_contract as A
 from tests.record_builder import RecordBuilder
@@ -29,30 +29,39 @@ def _make_constructed_repo(root: Path) -> Path:
     for d in (plans, walkthroughs, roadmaps, config):
         d.mkdir(parents=True, exist_ok=True)
 
-    (config / "project.json").write_text("{}", encoding="utf-8")
+    (config / "project.json").write_text('{"metadata_schema": 2}', encoding="utf-8")
 
     # One tracked artifact: a pending IPD with id6 'pln001'
-    (plans / "20260901-test-01-pln001-sample.ipd.md").write_text(
-        RecordBuilder().plan(
-            title="sample plan",
-            status="draft",
-            id6="pln001",
-            history=["- 2026-09-01 draft (t): created."],
-            text_only=True,
-        ),
-        encoding="utf-8",
+    RecordBuilder(root).plan(
+        title="sample plan",
+        when="2026-09-01",
+        set="test",
+        order=1,
+        slug="sample",
+        status="draft",
+        id6="pln001",
+        history=["- 2026-09-01 draft (t): created."],
     )
 
     # One excluded artifact: a walkthrough with id6 'wlk001'
-    (walkthroughs / "20260901-test-01-wlk001-sample.walkthrough.md").write_text(
-        "# Walkthrough: sample\n\nNarrative record of execution.\n",
-        encoding="utf-8",
+    RecordBuilder(root).walkthrough(
+        id6="wlk001",
+        when="2026-09-01",
+        set="test",
+        order=1,
+        slug="sample",
+        body="# Walkthrough: sample\n\nNarrative record of execution.\n",
     )
 
     # An additional excluded artifact: a roadmap with id6 'rdm001'
-    (roadmaps / "20260901-test-01-rdm001-sample.roadmap.md").write_text(
-        "# Roadmap: sample\n\n- **Status:** DRAFT FOR CONSIDERATION\n\nRoadmap draft.\n",
-        encoding="utf-8",
+    artifact_meta.create(
+        "rdm001",
+        "roadmap",
+        {"set": "test", "order": 1, "target_id": "pln001"},
+        "# Roadmap: sample\n\nRoadmap draft.\n",
+        destination="roadmaps/20260901-test-01-rdm001-sample.roadmap.md",
+        project_context=artifact_meta.legacy_context(root),
+        dry_run=False,
     )
 
     return root

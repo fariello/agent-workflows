@@ -1,10 +1,9 @@
+---
+subject: h3jp4e
+subject_type: ipd
+---
+<!-- aw-managed: review metadata lives in .aw/records/meta/h3jp4e.jsonl; use aw show h3jp4e; agents read .aw/AGENT_QUICKSTART.md -->
 # Review findings: plan h3jp4e
-
-- Subject-Id: h3jp4e
-- Subject-Type: ipd
-- Reviewed-At: 2026-11-14
-- Reviewer: antigravity/gemini-3.8-flash
-- Verdict: APPROVE WITH REVISIONS APPLIED
 
 ## Round 1
 

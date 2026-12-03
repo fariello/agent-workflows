@@ -1,17 +1,8 @@
 ---
 id: 49sv63
-created: 20261017
-set: rq
-order: 07
-topic: [runner, questions, notifications, telegram, signal]
-model: gemini4argonmed
-kind: research-report
 status: reference
-outcome: informational
-summary: Response to bao493 by gemini4argonmed: two-way Telegram and Signal question channels for aw runners on macOS, Linux and Windows
-consumed-by: []
 ---
-
+<!-- aw-managed: metadata lives in .aw/records/meta/49sv63.jsonl; use `aw show 49sv63`; agents read .aw/AGENT_QUICKSTART.md -->
 <!-- aw-adopt: provenance -->
 > EXTERNAL PROVENANCE. This document was adopted from the gitignored `.aw/inbox/` raw-drop
 > lane on 2026-10-17 by hand (filed before `aw adopt` was used; same verbatim-body rule). Original
@@ -25,6 +16,10 @@ consumed-by: []
 - **Research Prompt**: `.aw/records/research/20261016-rq-02-bao493-telegram-signal-channels.claude-opus-5-5.research-prompt.md` (`bao493`)
 - **Upstream Context**: `.aw/records/research/20261016-rq-01-xjsc9k-runner-question-channels.findings.md` (`xjsc9k`) and `.aw/records/specs/approved/20260912-6kwd2e-01-6kwd2e-midrun-question-surfacing.spec.md` (`6kwd2e`)
 - **Verification Date**: `2026-10-17`
+
+## Summary
+
+Response to bao493 by gemini4argonmed: two-way Telegram and Signal question channels for aw runners on macOS, Linux and Windows
 
 ## 1. Summary
 

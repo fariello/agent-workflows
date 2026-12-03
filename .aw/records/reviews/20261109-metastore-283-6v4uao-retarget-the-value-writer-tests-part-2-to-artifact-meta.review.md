@@ -1,10 +1,9 @@
+---
+subject: 6v4uao
+subject_type: ipd
+---
+<!-- aw-managed: review metadata lives in .aw/records/meta/6v4uao.jsonl; use aw show 6v4uao; agents read .aw/AGENT_QUICKSTART.md -->
 # Review findings: plan 6v4uao
-
-- Subject-Id: 6v4uao
-- Subject-Type: ipd
-- Reviewed-At: 2026-11-14
-- Reviewer: antigravity/gemini-3.8-flash
-- Verdict: APPROVE WITH REVISIONS APPLIED
 
 ## Round 1
 

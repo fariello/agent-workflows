@@ -1,34 +1,19 @@
+---
+id: dd48b5
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/dd48b5.jsonl; use `aw show dd48b5`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Invalidate artifact_core.get_ignored_dirs cache when .aw/.gitignore or .git/index changes
-
-- Date: 2026-11-21
-- Kind: child
-- Concern: `agent_workflows/artifact_core.py::get_ignored_dirs` caches `git ls-files --others --ignored --exclude-standard --directory` results in `_cached_ignored_dirs` using only `(resolved_root_str, gi_mtime, ex_mtime)`, where `gi_mtime` is root `.gitignore` mtime and `ex_mtime` is `.git/info/exclude` mtime. When a legacy `.agents/` repository runs an in-process dry run that creates `.aw/state/`, `git ls-files` reports `.aw` as an ignored-only directory and caches `.aw` as ignored. When layout migration then creates `.aw/.gitignore` and commits tracked files under `.aw/records/`, neither root `.gitignore` nor `.git/info/exclude` changes mtime, so subsequent in-process `agent_workflows/artifact_core.py::iter_scan_files` calls treat `.aw` as ignored and return `[]`.
-- Scope: Extend the cache key of `agent_workflows/artifact_core.py::get_ignored_dirs` and `agent_workflows/artifact_core.py::_cached_ignored_dirs` to include `(st_mtime_ns, st_size, st_ino)` tokens for `.gitignore`, `.aw/.gitignore`, the resolved git `index`, and `info/exclude` (walking up to the enclosing `.git` root for subdirectory callers and resolving both normal `.git/` directories and git worktree `.git` pointer files with `commondir`). Add behavioral regression tests in `tests/test_records_untracked_backend.py` exercising both an in-process `.agents/`-to-tracked-`.aw/records/` transition in a standard repository and cache invalidation in a real `git worktree add` checkout without manually clearing `_cached_ignored_dirs`. EXCLUDES: changing gitignore policy or modifying `tests/test_m0001_any_repo.py` (`60mazt`).
-- Scope-Paths: agent_workflows/artifact_core.py, tests/test_records_untracked_backend.py, .aw/records/plans/pending/20261121-xl9xrm-01-dd48b5-invalidate-artifact-core-get-ignored-dirs-cache-when-aw-giti.ipd.md
-- Item-Dependencies: none
-- Status: executed
-- Readiness: go-pending-approval
-- Review-Depth: standard
-- Short-Description: Include .aw/.gitignore and .git/index stat tokens in artifact_core._cached_ignored_dirs so in-process layout migration does not hide .aw/records/.
-- Work-Kind: bug
-- Priority: medium
-- From-Backlog: xl9xrm
-- Blocks-Release: next
-- Set: xl9xrm
-- Order: 1
-- Highest E allocated: 02
-- Author: antigravity/gemini
-- Id: dd48b5
 
 > Write and proofread this plan per the technical writing standard, `.aw/system/workflows/technical-writing/technical-writing.md` (`.agents/workflows/technical-writing/technical-writing.md` in a legacy-layout install), including requirement 12 (diagrams).
 
-## Workflow history
+## Concern
 
-- 2026-11-21 executed (aw agy run model=Gemini-4-Neon-High): aw agy run self-finalize: dd48b5 verified (set xl9xrm, attempt 2).
-- 2026-11-21 reviewed (aw set): APPROVE WITH REVISIONS APPLIED; PR-001..PR-004 FIXED
-- 2026-11-21 /plan-review (antigravity/gemini-4-neon-high): APPROVE WITH REVISIONS APPLIED; PR-001..PR-004 FIXED; review record .aw/records/reviews/20261121-xl9xrm-01-dd48b5-invalidate-artifact-core-get-ignored-dirs-cache-when-aw-giti.review.md
-- 2026-11-21 to-review (aw set): Authored review-ready child plan graduated from backlog xl9xrm
-- 2026-11-21 draft (antigravity/gemini): created.
+`agent_workflows/artifact_core.py::get_ignored_dirs` caches `git ls-files --others --ignored --exclude-standard --directory` results in `_cached_ignored_dirs` using only `(resolved_root_str, gi_mtime, ex_mtime)`, where `gi_mtime` is root `.gitignore` mtime and `ex_mtime` is `.git/info/exclude` mtime. When a legacy `.agents/` repository runs an in-process dry run that creates `.aw/state/`, `git ls-files` reports `.aw` as an ignored-only directory and caches `.aw` as ignored. When layout migration then creates `.aw/.gitignore` and commits tracked files under `.aw/records/`, neither root `.gitignore` nor `.git/info/exclude` changes mtime, so subsequent in-process `agent_workflows/artifact_core.py::iter_scan_files` calls treat `.aw` as ignored and return `[]`.
+
+## Scope
+
+Extend the cache key of `agent_workflows/artifact_core.py::get_ignored_dirs` and `agent_workflows/artifact_core.py::_cached_ignored_dirs` to include `(st_mtime_ns, st_size, st_ino)` tokens for `.gitignore`, `.aw/.gitignore`, the resolved git `index`, and `info/exclude` (walking up to the enclosing `.git` root for subdirectory callers and resolving both normal `.git/` directories and git worktree `.git` pointer files with `commondir`). Add behavioral regression tests in `tests/test_records_untracked_backend.py` exercising both an in-process `.agents/`-to-tracked-`.aw/records/` transition in a standard repository and cache invalidation in a real `git worktree add` checkout without manually clearing `_cached_ignored_dirs`. EXCLUDES: changing gitignore policy or modifying `tests/test_m0001_any_repo.py` (`60mazt`).
 
 ## Goal
 

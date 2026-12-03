@@ -1,10 +1,9 @@
+---
+subject: 0p4b6x
+subject_type: ipd
+---
+<!-- aw-managed: review metadata lives in .aw/records/meta/0p4b6x.jsonl; use aw show 0p4b6x; agents read .aw/AGENT_QUICKSTART.md -->
 # Review findings: ipd 0p4b6x
-
-- Subject-Id: 0p4b6x
-- Subject-Type: ipd
-- Reviewed-At: 2026-12-01
-- Reviewer: antigravity/claude-opus-5.5
-- Verdict: APPROVE WITH REVISIONS APPLIED
 
 ## Round 1
 

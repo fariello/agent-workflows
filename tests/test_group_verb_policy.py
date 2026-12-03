@@ -415,28 +415,46 @@ def _seed_plan_record(
     kind: str | None = None,
     item_dependencies: str | None = None,
 ) -> Path:
+    import json
+
     pdir = repo_dir / ".aw" / "records" / "plans" / disposition
     pdir.mkdir(parents=True, exist_ok=True)
-    path = pdir / filename
-    raw_fields: dict[str, str | None] = {
-        "Set": set_line,
-        "Date": date_line,
-    }
-    if kind is None:
-        raw_fields["Kind"] = None
-    text = RecordBuilder().plan(
+    set_token = set_line.split()[0] if set_line.strip() else "oldset"
+    m_date = re.match(r"^(\d{4})(\d{2})(\d{2})-", filename)
+    when_str = (
+        f"{m_date.group(1)}-{m_date.group(2)}-{m_date.group(3)}"
+        if m_date
+        else "2026-08-24"
+    )
+    created = RecordBuilder(repo_dir).plan(
         id6=id6,
         title=f"Test plan {id6}",
         kind=kind or "child",
-        set="oldset",
+        set=set_token,
         order=order,
+        when=when_str,
+        disposition=disposition,
         item_dependencies=item_dependencies or "none",
         body="## Goal\n\nTest goal.\n",
-        raw_fields=raw_fields,
-        text_only=True,
     )
-    path.write_text(text, encoding="utf-8")
-    return path
+    assert isinstance(created, Path)
+    target = pdir / filename
+    if created != target:
+        created.rename(target)
+    log_path = repo_dir / ".aw" / "records" / "meta" / f"{id6}.jsonl"
+    raw_lines = [
+        ln for ln in log_path.read_text(encoding="utf-8").splitlines() if ln.strip()
+    ]
+    ev0 = json.loads(raw_lines[0])
+    ev0["path"] = f"plans/{disposition}/{filename}"
+    fields = ev0.setdefault("fields", {})
+    if kind is None:
+        fields.pop("plan_role", None)
+    if date_line is not None:
+        fields["created_day"] = date_line
+    raw_lines[0] = json.dumps(ev0, sort_keys=True, separators=(",", ":"))
+    log_path.write_text("\n".join(raw_lines) + "\n", encoding="utf-8")
+    return target
 
 
 def _run_group_plans(

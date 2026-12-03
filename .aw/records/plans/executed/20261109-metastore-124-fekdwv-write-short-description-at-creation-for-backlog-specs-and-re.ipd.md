@@ -1,33 +1,19 @@
+---
+id: fekdwv
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/fekdwv.jsonl; use `aw show fekdwv`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Write short_description at creation for backlog, specs and releases
-
-- Date: 2026-11-09
-- Kind: child
-- Concern: Spec `4sd62s` 4.2 SHORT DESCRIPTION and AC-36 case 1 require every creating command to accept `--summary` and write it as `short_description`. `aw backlog new`, `aw specs new` and `aw releases new` already take `--summary` (F-01) but write it only into body text. This is part of `6e93gt` (itself part of `xexn45`), split 2026-11-09 so each item names one command.
-- Scope: Make `aw backlog new`, `aw specs new` and `aw releases new` write `--summary` as `short_description` in their `create` event (`6e93gt` E-01, the backlog, specs and releases subset), update the exact-byte spec creation test in `tests/test_specs_date_containment.py`, and create the shared test module `tests/test_writers_create_summary.py`. EXCLUDES: research and adopt (`bir7xm`), plan scaffold and prompts with `ipd_schema.META_RECOGNIZED` (`py2vu9`), `aw describe` (`h06gs7`).
-- Scope-Paths: agent_workflows/backlog.py, agent_workflows/specs.py, agent_workflows/releases.py, agent_workflows/artifact_meta.py, tests/test_specs_date_containment.py, tests/test_writers_create_summary.py, .aw/records/plans/pending/20261109-metastore-124-fekdwv-write-short-description-at-creation-for-backlog-specs-and-re.ipd.md
-- Item-Dependencies: executed:tve77h, executed:2xwb9b, executed:7yr827, executed:g6tw94, executed:n5sxxk
-- Status: executed
-- Readiness: go-pending-approval
-- Review-Depth: complex
-- From-Spec: 4sd62s
-- Work-Kind: feature
-- Priority: high
-- Blocks-Release: next
-- Set: metastore
-- Order: 124
-- Highest E allocated: 03
-- Author: opencode its_direct/pt3-claude-opus-5.5-1m-us
-- Id: fekdwv
 
 > Write and proofread this plan per the technical writing standard, `.aw/system/workflows/technical-writing/technical-writing.md` (`.agents/workflows/technical-writing/technical-writing.md` in a legacy-layout install), including requirement 12 (diagrams).
 
-## Workflow history
-- 2026-11-17 executed (aw agy run model=Gemini-4-Hydrogen-High): aw agy run self-finalize: fekdwv verified (set metastore, attempt 1). [Scope reconciliation - in-scope-unmodified agent_workflows/artifact_meta.py: declared-but-unmodified (auto-acknowledged by aw agy run)]
-- 2026-11-16 approved (aw set): status set to approved
-- 2026-11-14 reviewed (antigravity/gemini-4-carbon): /plan-review (antigravity/gemini-4-carbon): APPROVE WITH REVISIONS APPLIED; PR-001, PR-002, PR-003, PR-004
+## Concern
 
-- 2026-11-09 to-review (opencode its_direct/pt3-claude-opus-5.5-1m-us): split from 6e93gt (round 3, research nj8zdp guidance).
-- 2026-11-09 draft (opencode its_direct/pt3-claude-opus-5.5-1m-us): created.
+Spec `4sd62s` 4.2 SHORT DESCRIPTION and AC-36 case 1 require every creating command to accept `--summary` and write it as `short_description`. `aw backlog new`, `aw specs new` and `aw releases new` already take `--summary` (F-01) but write it only into body text. This is part of `6e93gt` (itself part of `xexn45`), split 2026-11-09 so each item names one command.
+
+## Scope
+
+Make `aw backlog new`, `aw specs new` and `aw releases new` write `--summary` as `short_description` in their `create` event (`6e93gt` E-01, the backlog, specs and releases subset), update the exact-byte spec creation test in `tests/test_specs_date_containment.py`, and create the shared test module `tests/test_writers_create_summary.py`. EXCLUDES: research and adopt (`bir7xm`), plan scaffold and prompts with `ipd_schema.META_RECOGNIZED` (`py2vu9`), `aw describe` (`h06gs7`).
 
 ## Goal
 

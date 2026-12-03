@@ -1,41 +1,17 @@
+---
+id: t4gl15
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/t4gl15.jsonl; use `aw show t4gl15`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Move runner, gate, hook and module reads onto artifact_meta and read_at
 
-- Date: 2026-11-02
-- Kind: child
-- Concern: Spec `4sd62s` C5a requires every gate, hook and runner to read metadata through the cache, and 4.4 requires every reader of a HEAD, staged or branch revision to call `artifact_meta.read_at` instead of parsing git content. Measured 2026-11-02 at `0cbfcc706`: the runners and record modules outside Order 08's surfaces hold 27 reader modules (F-02 of `ffceq0`); `runner_shared` alone has 20 `^-` metadata regex sites and its own bullet parser `runner_shared._front_matter_bullets`; and 15 functions read metadata out of git blobs (`git show <rev>:<path>`, `git cat-file -p`, `:0:<path>`) and then apply a regex: `check_engine._blob_text`/`_status_meta` and their 6 callers, the four hooks in `agent_workflows/hooks/`, `status_set._prepare_status_change`, `plan_readiness.review_staleness_index`, five `runner_shared` functions and `ipd_lifecycle._release_own_plan_edit_before_landing`. Until they move, Order 11 (`9o83cr`) cannot delete the parsers, and a gate's verdict depends on which regex it happens to use.
-- Scope: Phase B readers, part 2 of 2 (`4sd62s` section 7 step 5), FINISHING PART after the 2026-11-07 split. The reader moves moved to four parts: (a) the 4.4 `read_at` gates, hooks, setter and merge-path readers, with the first rows of the re-run search and the `aw check` baseline, to `h58z9n` (Order 33); (b) the runner reads and own-log finalize scope to `y97k46` (Order 34); (c) the plans, research and prompts modules, the banner-blind research body test and the INDEX baseline to `jd7874` (Order 35); (d) the review, orchestration, production-check, work and adoption modules to `2zpw22` (Order 36). Round 3 (2026-11-09, research `nj8zdp` guidance): the 4.8 hook that refuses a staged non-append change to `meta/*.jsonl` (formerly E-05) moved to `jq82as` (Order 141). This plan keeps: the gate cache-parity test (E-13), the offline setter and gate proof (E-14), and the repository-wide residual audit, gates, `CHANGELOG.md` line and commit (E-15). EXCLUDES: the readers of Order 08 (`ffceq0`); writers (Orders 06/07); deleting parsers and INDEX code (Order 11); the event-ownership gate rules after the cutover (Order 13).
-- Scope-Paths: tests/test_readers_gate_cache_parity.py, CHANGELOG.md, .aw/records/plans/pending/20261102-metastore-09-t4gl15-move-runner-gate-hook-and-module-reads-onto-artifact-meta-an.ipd.md
-- Scope-Exceeded: .aw/records/backlog/open/20261122-qcvgy7-01-qcvgy7-fail-closed-in-ipd-dependency-statement-gate-stage.backlog.md (Durable backlog carrier required by driver defect_report contract for adjacent fail-open bug found in ipd_dependency_statement_gate._staged_ipd_overlay during t4gl15 execution.); agent_workflows/artifact_meta.py (Fix fail-open bug in _read_git_blob decoding invalid UTF-8 with errors=replace so read_at/read_path_at fail closed as corrupt per spec 4sd62s 4.4/AC-1a and t4gl15 E-13.); agent_workflows/check_engine.py (Fix fail-open bugs in _read_plan_state_at, check_status_untooled, and check_release_gate_consistency silently skipping corrupt staged records instead of failing closed per spec 4sd62s 4.4/AC-1a and t4...); agent_workflows/hooks/executed_transition_gate.py (Fix fail-open bug in _staged_plan_executed_transitions ignoring corrupt staged plan blobs/logs instead of failing closed per spec 4sd62s 4.4/AC-1a and t4gl15 E-13.)
-- Item-Dependencies: executed:2zpw22, executed:jq82as, executed:ffceq0, executed:g5hpbb, executed:h58z9n, executed:jd7874, executed:tve77h, executed:xexn45, executed:y97k46
-- Status: executed
-- Readiness: go-pending-approval
-- From-Spec: 4sd62s
-- Work-Kind: feature
-- Priority: high
-- Blocks-Release: next
-- Set: metastore
-- Order: 9
-- Highest E allocated: 16
-- Author: opencode its_direct/pt3-claude-opus-5.5-1m-us
-- Id: t4gl15
-- Review-Depth: complex
+## Concern
 
-## Workflow history
-- 2026-11-23 executed (aw agy run model=Gemini-4-Neon-High): aw agy run self-finalize: t4gl15 verified (set metastore, attempt 1). [Scope reconciliation - out-of-scope .aw/records/backlog/open/20261122-qcvgy7-01-qcvgy7-fail-closed-in-ipd-dependency-statement-gate-stage.backlog.md: Durable backlog carrier required by driver defect_report contract for adjacent fail-open bug found in ipd_dependency_statement_gate._staged_ipd_overlay during t4gl15 execution.; out-of-scope agent_workflows/artifact_meta.py: Fix fail-open bug in _read_git_blob decoding invalid UTF-8 with errors=replace so read_at/read_path_at fail closed as corrupt per spec 4sd62s 4.4/AC-1a and t4gl15 E-13.; out-of-scope agent_workflows/check_engine.py: Fix fail-open bugs in _read_plan_state_at, check_status_untooled, and check_release_gate_consistency silently skipping corrupt staged records instead of failing closed per spec 4sd62s 4.4/AC-1a and t4gl15 E-13.; out-of-scope agent_workflows/hooks/executed_transition_gate.py: Fix fail-open bug in _staged_plan_executed_transitions ignoring corrupt staged plan blobs/logs instead of failing closed per spec 4sd62s 4.4/AC-1a and t4gl15 E-13.]
-- 2026-11-16 approved (aw set): status set to approved
-- 2026-11-14 reviewed (aw set): APPROVE WITH REVISIONS APPLIED; PR-001..PR-005 FIXED
-- 2026-11-14 /plan-review (antigravity/gemini-3.8-flash): APPROVE WITH REVISIONS APPLIED; PR-001..PR-005 FIXED; review record .aw/records/reviews/20261102-metastore-09-t4gl15-move-runner-gate-hook-and-module-reads-onto-artifact-meta-an.review.md
-- 2026-11-09 note (opencode its_direct/pt3-claude-opus-5.5-1m-us): round-3 split per research nj8zdp; items E-05 moved to jq82as.
-- 2026-11-07 note (opencode its_direct/pt3-claude-opus-5.5-1m-us): split per maintainer step-complexity rule; items E-02, E-03, E-04 and the gate-file rows of E-01 moved to h58z9n; E-06, E-07, E-08 and the runner rows of E-01 moved to y97k46; E-09, E-10, E-16 and the remaining rows of E-01 moved to jd7874; E-11, E-12 moved to 2zpw22; each part also carries the E-15 residual-audit rows for its own modules.
-- 2026-11-07 same-status (aw set): maintainer direction 2026-11-07 (spec 4sd62s C12/5.2a step 3a): the any-repo migration and multi-shape cache (g5hpbb) must land before any reader move and before the cutover
-- 2026-11-07 to-review (aw set): demoted approved -> to-review: APPROVAL WITHDRAWN: maintainer direction 2026-11-07: paused before re-review; the metastore plans MUST build the tools that migrate ANY repo from ANY prior format (.agents layout, id-less/untitled records, no sidecar), not only this repository. Re-review against the amended spec 4sd62s before re-approval.
-- 2026-11-07 approved (aw set): status set to approved
-- 2026-11-06 reviewed (aw set): APPROVE WITH REVISIONS APPLIED; PR-001..PR-010 FIXED
-- 2026-11-06 /plan-review (opencode/its_direct/pt3-claude-opus-5.5-1m-us): APPROVE WITH REVISIONS APPLIED; PR-001..PR-010 FIXED; review record .aw/records/reviews/20261102-metastore-09-t4gl15-move-runner-gate-hook-and-module-reads-onto-artifact-meta-an.review.md
-- 2026-11-05 to-review (aw set): authored review-ready for spec 4sd62s (Set metastore)
-- 2026-11-05 note (opencode its_direct/pt3-claude-opus-5.5-1m-us): maintainer-agreed addition of E-16/V-16 and F-09 (research body test must ignore the 4.1 banner), found by research 53jbi5 E-2/E-3; status unchanged at to-review.
+Spec `4sd62s` C5a requires every gate, hook and runner to read metadata through the cache, and 4.4 requires every reader of a HEAD, staged or branch revision to call `artifact_meta.read_at` instead of parsing git content. Measured 2026-11-02 at `0cbfcc706`: the runners and record modules outside Order 08's surfaces hold 27 reader modules (F-02 of `ffceq0`); `runner_shared` alone has 20 `^-` metadata regex sites and its own bullet parser `runner_shared._front_matter_bullets`; and 15 functions read metadata out of git blobs (`git show <rev>:<path>`, `git cat-file -p`, `:0:<path>`) and then apply a regex: `check_engine._blob_text`/`_status_meta` and their 6 callers, the four hooks in `agent_workflows/hooks/`, `status_set._prepare_status_change`, `plan_readiness.review_staleness_index`, five `runner_shared` functions and `ipd_lifecycle._release_own_plan_edit_before_landing`. Until they move, Order 11 (`9o83cr`) cannot delete the parsers, and a gate's verdict depends on which regex it happens to use.
 
-- 2026-11-02 draft (opencode its_direct/pt3-claude-opus-5.5-1m-us): created.
+## Scope
+
+Phase B readers, part 2 of 2 (`4sd62s` section 7 step 5), FINISHING PART after the 2026-11-07 split. The reader moves moved to four parts: (a) the 4.4 `read_at` gates, hooks, setter and merge-path readers, with the first rows of the re-run search and the `aw check` baseline, to `h58z9n` (Order 33); (b) the runner reads and own-log finalize scope to `y97k46` (Order 34); (c) the plans, research and prompts modules, the banner-blind research body test and the INDEX baseline to `jd7874` (Order 35); (d) the review, orchestration, production-check, work and adoption modules to `2zpw22` (Order 36). Round 3 (2026-11-09, research `nj8zdp` guidance): the 4.8 hook that refuses a staged non-append change to `meta/*.jsonl` (formerly E-05) moved to `jq82as` (Order 141). This plan keeps: the gate cache-parity test (E-13), the offline setter and gate proof (E-14), and the repository-wide residual audit, gates, `CHANGELOG.md` line and commit (E-15). EXCLUDES: the readers of Order 08 (`ffceq0`); writers (Orders 06/07); deleting parsers and INDEX code (Order 11); the event-ownership gate rules after the cutover (Order 13).
 
 ## Goal
 

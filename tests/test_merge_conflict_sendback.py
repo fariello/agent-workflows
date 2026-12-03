@@ -14,7 +14,7 @@ from unittest import mock
 
 from agent_workflows import agy_runipd, commit_lock, oc_runipd, runner_shared
 from tests import support
-from tests.test_oc_runipd import _CONFORMING_PLAN
+from tests.test_oc_runipd import _write_conforming_plan
 
 BOTH = ("oc_runipd", "agy_runipd")
 _MODULES = {
@@ -301,12 +301,7 @@ class DriverConflictSendbackTests(unittest.TestCase):
         )
         (repo / "base.txt").write_text("base\n", encoding="utf-8")
 
-        pending = repo / ".aw" / "records" / "plans" / "pending"
-        pending.mkdir(parents=True, exist_ok=True)
-        plan_text = _CONFORMING_PLAN.format(id6=id6)
-        plan_text = plan_text.replace("Scope-Paths: src/", "Scope-Paths: clash.txt")
-        plan = pending / f"20260828-demo-01-{id6}-demo.ipd.md"
-        plan.write_text(plan_text, encoding="utf-8")
+        plan = _write_conforming_plan(repo, id6=id6, scope_paths="clash.txt")
         subprocess.run(["git", "add", "-A"], cwd=repo, check=True)
         subprocess.run(["git", "commit", "-qm", "initial"], cwd=repo, check=True)
 

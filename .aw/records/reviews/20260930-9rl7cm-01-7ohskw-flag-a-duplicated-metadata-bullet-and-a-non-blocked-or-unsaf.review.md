@@ -1,10 +1,9 @@
+---
+subject: 7ohskw
+subject_type: ipd
+---
+<!-- aw-managed: review metadata lives in .aw/records/meta/7ohskw.jsonl; use aw show 7ohskw; agents read .aw/AGENT_QUICKSTART.md -->
 # Review: Flag a duplicated metadata bullet and a non-blocked or unsafe Gate-Summary in backlog validate_item
-
-- Subject-Id: 7ohskw
-- Subject-Type: ipd
-- Reviewed-At: 2026-09-30
-- Reviewer: opencode its_direct/pt3-claude-opus-5-1m-us
-- Verdict: APPROVE WITH REVISIONS APPLIED
 
 ## Round 1
 

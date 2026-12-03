@@ -1,31 +1,17 @@
+---
+id: p47qfu
+status: superseded
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/p47qfu.jsonl; use `aw show p47qfu`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Make the turn-retry allowlist key on what happened, not on which vocabulary generation wrote the disposition
 
-- Date: 2026-10-02
-- Kind: child
-- Concern: The turn-retry allowlist admits exactly one token, `failed-safely`, which is a LEGACY alias whose canonical replacement `fail-gate` is non-retryable. Whether a host-failure turn earns its correction budget therefore depends on WHICH PRODUCER wrote the disposition rather than on WHAT HAPPENED, and one reachable producer (`reconcile_disposition`'s nonzero-exit fallback) already writes the non-retryable spelling for a class spec `25kzda` 5.5 names retryable.
-- Scope: Give the retry predicate a PRODUCER-DERIVED signal so a host failure is retryable under either spelling while every gate refusal stays refused, and pin the canonicalization hazard with a test. EXCLUDES widening the retryable CLASS SET (no new spec 5.5 class becomes retryable), EXCLUDES changing `TERMINAL_STATES`/`KNOWN_ITEM_STATUSES` membership, and EXCLUDES touching `finalize_retry_decision`.
-- Scope-Paths: agent_workflows/runner_shared.py, tests/test_retry_class_mapping.py, .aw/records/specs/approved/20260826-25kzda-01-25kzda-aw-run-deterministic-run-and-verify.spec.md
-- Item-Dependencies: none
-- Status: superseded
-- Readiness: no-go
-- From-Spec: 25kzda
-- Work-Kind: chore
-- Priority: medium
-- From-Backlog: vmrhj0
-- Set: vmrhj0
-- Order: 1
-- Highest E allocated: 05
-- Author: opencode its_direct/pt3-claude-opus-5-1m-us
-- Id: p47qfu
+## Concern
 
-## Workflow history
-- 2026-10-09 superseded (aw set): superseded by ytas91 (fixfirst-04): marks failures where the run learns them
-- 2026-10-07 reviewed (aw set): status transition for the /plan-review record below
-- 2026-10-07 /plan-review (opencode its_direct/pt3-claude-opus-5.5-1m-us): REJECT - NEEDS REPLAN; PR-001 (BLOCKER, replan: the F-03 marker producers never reach `turn_failure_is_retryable`, see F-12), PR-002 (HIGH, open: rung-5 side-effect discrimination is a maintainer decision, OQ-02), PR-003 (LOW, fixed: V-02 cross-reference). Review record `.aw/records/reviews/20261002-vmrhj0-01-p47qfu-make-the-turn-retry-allowlist-key-on-what-happened-not-on-wh.review.md`.
-- 2026-10-02 same-status (aw set): link the spec this plan amends (check.plan-spec-link-missing)
+The turn-retry allowlist admits exactly one token, `failed-safely`, which is a LEGACY alias whose canonical replacement `fail-gate` is non-retryable. Whether a host-failure turn earns its correction budget therefore depends on WHICH PRODUCER wrote the disposition rather than on WHAT HAPPENED, and one reachable producer (`reconcile_disposition`'s nonzero-exit fallback) already writes the non-retryable spelling for a class spec `25kzda` 5.5 names retryable.
 
-- 2026-10-02 draft (opencode its_direct/pt3-claude-opus-5-1m-us): created.
-- 2026-10-02 to-review (opencode its_direct/pt3-claude-opus-5-1m-us): authored from backlog item `vmrhj0`. Every claim in the Findings table was MEASURED in this lane at HEAD `eebcbef00` by importing the shipped module and driving the real predicates, not transcribed from the item. THE ITEM'S CENTRAL CLAIM REPRODUCED EXACTLY: `TURN_RETRYABLE_DISPOSITIONS == frozenset({'failed-safely'})`, that token aliases to `fail-gate`, it is NOT in `TERMINAL_STATES_CANONICAL`, and `turn_failure_is_retryable({}, 'fail-gate')` is False. The item's `chore` classification is RETAINED and the reasoning is recorded in F-07: the divergence fails CLOSED (a retryable turn is refused a correction, never a gate refusal retried), so no operator receives an unsafe verdict today and no user-perceptible defect exists. THE AUTHORING ALSO FOUND ONE HAZARD THE ITEM DID NOT RECORD, in F-05: `canonical_terminal_status('failed-safely')` already returns `fail-gate` today, so any future caller that canonicalizes a disposition before the retry predicate sees it silently empties the allowlist, which is the migration risk the item predicted arriving through a path the item did not name. The item's proposed remedy (admit `fail-gate`) is MEASURED UNSAFE in F-06 and REJECTED; E-02 adopts a producer-derived signal instead.
+## Scope
+
+Give the retry predicate a PRODUCER-DERIVED signal so a host failure is retryable under either spelling while every gate refusal stays refused, and pin the canonicalization hazard with a test. EXCLUDES widening the retryable CLASS SET (no new spec 5.5 class becomes retryable), EXCLUDES changing `TERMINAL_STATES`/`KNOWN_ITEM_STATUSES` membership, and EXCLUDES touching `finalize_retry_decision`.
 
 ## Goal
 

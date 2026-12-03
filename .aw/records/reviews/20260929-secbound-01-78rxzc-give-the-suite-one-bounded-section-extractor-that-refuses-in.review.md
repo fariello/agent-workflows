@@ -1,11 +1,9 @@
+---
+subject: 78rxzc
+subject_type: ipd
+---
+<!-- aw-managed: review metadata lives in .aw/records/meta/78rxzc.jsonl; use aw show 78rxzc; agents read .aw/AGENT_QUICKSTART.md -->
 # Review findings: plan 78rxzc
-
-- Subject-Id: 78rxzc
-- Subject-Type: ipd
-- Reviewed-At: 2026-09-29
-- Reviewer: opencode/its_direct/pt3-claude-opus-5-1m-us
-- Verdict: APPROVE WITH REVISIONS APPLIED
-- Findings: PR-301 (HIGH, fixed), PR-302, PR-303 (MEDIUM, fixed), PR-304 (LOW, fixed)
 
 ## Round 1
 

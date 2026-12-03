@@ -1,23 +1,19 @@
+---
+id: 39fz2x
+status: superseded
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/39fz2x.jsonl; use `aw show 39fz2x`; agents read .aw/AGENT_QUICKSTART.md -->
 <!-- RETIRED 2026-08-23: decomposed at /plan-review (verdict REJECT - NEEDS REPLAN, finding PR-001) into the orchestrated Set `ipdgates` (00 do64fh + children 01 v6zie5, 02 oorry1, 03 xjbvu2, 04 v7e88a, 05 3xh53a, 06 wezhxg). This single dense IPD is superseded by that Set; retained for the record and as the decomposition source. -->
 
 # IPD: Corrective: enforce single-IPD lifecycle and scope gates
 
-- Date: 2026-08-23
-- Kind: child
-- Concern: Verification of executed IPD p7dqwz found that Gemini completed the requested product work but committed an unrelated test change outside a hard scope fence and left no durable proof of the mandatory pre-execution and pre-transition gates. Prose-only STOP rules are not containing repeated executor behavior, while `aw set executed` still provides an ungated terminal-transition bypass.
-- Scope: Correct the specific p7dqwz test-scope residue; add a machine-readable IPD path allowlist and frozen execution-start receipt; add guarded single-IPD begin/finalize commands; block raw plan-to-terminal status transitions; strengthen lifecycle history validation, docs, and focused tests. Reuse run_freeze and existing path-scope verification primitives. Do not implement autonomous Set execution, rewrite the run ledger, retrofit terminal IPDs, or alter product behavior unrelated to IPD execution fidelity.
-- Status: superseded
-- Set: ipdfidelity
-- Order: 1
-- Highest E allocated: 05
-- Author: OpenAI Codex
-- Id: 39fz2x
+## Concern
 
-## Workflow history
+Verification of executed IPD p7dqwz found that Gemini completed the requested product work but committed an unrelated test change outside a hard scope fence and left no durable proof of the mandatory pre-execution and pre-transition gates. Prose-only STOP rules are not containing repeated executor behavior, while `aw set executed` still provides an ungated terminal-transition bypass.
 
-- 2026-08-23 to-review (OpenAI Codex): created from independent verify-execution findings for p7dqwz; substantive delivery succeeded, but deterministic scope and lifecycle enforcement were bypassable.
-- 2026-08-23 draft (OpenAI Codex): created.
-- 2026-08-23 /plan-review (opencode its_direct/pt3-claude-opus-4.8-1m-us): REJECT - NEEDS REPLAN (decompose). Approach is SOUND and factually verified (57a70b0 did edit tests/test_empty_state_ux.py outside p7dqwz's fence; p7dqwz record carries 'executed (aw set)'; run_freeze.freeze_requirements at run_freeze.py:131 and status_set index-swallow at status_set.py:580,617 confirmed), but PR-001 (HIGH): E-02/E-03/E-04 are conceptually over-dense (E-04 alone bundles ~6 deliverables incl. two-phase rollback); human chose to DECOMPOSE into an orchestrated Set - re-authoring one IPD into a 00+children Set is not a bounded in-place revision, hence REPLAN with the blueprint recorded under OQ-05. Fixed in place: PR-002/OQ-03 (grandfather pre-cutoff reviewed siblings as Scope-Paths-advisory, human-confirmed; E-02/V-02 updated), PR-003/OQ-04 (self-finalize/bootstrap order added to gate item 5), PR-004 (added ### Execution contract subheading). This plan is retained in pending/ as the decomposition source; do NOT execute it as a single IPD.
+## Scope
+
+Correct the specific p7dqwz test-scope residue; add a machine-readable IPD path allowlist and frozen execution-start receipt; add guarded single-IPD begin/finalize commands; block raw plan-to-terminal status transitions; strengthen lifecycle history validation, docs, and focused tests. Reuse run_freeze and existing path-scope verification primitives. Do not implement autonomous Set execution, rewrite the run ledger, retrofit terminal IPDs, or alter product behavior unrelated to IPD execution fidelity.
 
 ## Goal
 

@@ -1,30 +1,17 @@
+---
+id: vgus66
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/vgus66.jsonl; use `aw show vgus66`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Prove the pruned suite still catches regressions with coverage parity, a mutation spot-check, a flake check and final measurements
 
-- Date: 2026-10-16
-- Kind: child
-- Concern: Prompt `4ul37x` (Set `testprune`) Method steps 3 to 5 and "Evidence required in the final report". Children `tv72xy` (delete pins), `83nnyn` (consolidate) and `c8bfp9` (speed up) each prove their own batch, but the prompt's acceptance claim is Set-wide: the retained suite catches at least every regression the baseline suite caught. Coverage parity alone cannot prove that (equal lines can carry weaker assertions), so the prompt also requires a mutation spot-check over at least 20 sampled deleted or consolidated tests plus every deleted test citing a defect id. Authoring census: 345 test files cite an id6 in an `IPD`/`plan`/`backlog`/`incident` context, so the defect-citing population is large and must be enumerated from the decision table, not guessed. `mutmut` is not installed in this environment, so mutations are hand-applied one-line edits.
-- Scope: Read-only on production code except for temporary, reverted mutations. Measure the final suite against the Set baseline (THE baseline is the `qqrgv3` E-07 run directory and its `meta.json` HEAD recorded in the `qqrgv3` decision-table research; research `offdhr` and `7ry5kv` are pre-`qqrgv3` context, lines-only and under-recording per `offdhr`'s own CORRECTION section, and are never the coverage bar): union line and branch coverage of `agent_workflows/`, a list of every line or branch that lost all coverage with a justification or a restored behavioral test; the mutation spot-check; a flake check of three randomized runs plus a serial run; final counts and timings; a CHANGELOG line; finalize the decision-table research; and write the Set's final report as a research record. Restoring a test (or writing a better behavioral one) when a mutation survives is IN scope.
-- Scope-Paths: tests/, conftest.py, CHANGELOG.md, .aw/records/research/*testprune*, .aw/records/backlog/
-- Item-Dependencies: executed:c8bfp9
-- Status: executed
-- Readiness: go-pending-approval
-- Work-Kind: chore
-- Priority: high
-- Set: testprune
-- Order: 5
-- Highest E allocated: 10
-- Author: opencode its_direct/pt3-claude-opus-5.5-1m-us
-- Id: vgus66
+## Concern
 
-## Workflow history
-- 2026-10-17 executed (aw agy run model=Gemini-3.8-Flash-High): aw agy run self-finalize: vgus66 verified (set testprune, attempt 1). [Scope reconciliation - in-scope-unmodified conftest.py: declared-but-unmodified (auto-acknowledged by aw agy run)]
-- 2026-10-17 amended (qqrgv3): synced percov_run and percov_analyze tooling commands in E-01
-- 2026-10-16 approved (aw set): status set to approved
-- 2026-10-16 reviewed (aw set): status set to reviewed
-- 2026-10-16 /plan-review (opencode its_direct/pt3-claude-opus-5.5-1m-us): APPROVE WITH REVISIONS APPLIED; PR-001, PR-002, PR-003, PR-004, PR-005, PR-006, PR-007, PR-008, PR-009, PR-010, PR-011, PR-012
-- 2026-10-16 to-review (aw set): authored from prompt 4ul37x (Set testprune) with baseline research offdhr/7ry5kv
+Prompt `4ul37x` (Set `testprune`) Method steps 3 to 5 and "Evidence required in the final report". Children `tv72xy` (delete pins), `83nnyn` (consolidate) and `c8bfp9` (speed up) each prove their own batch, but the prompt's acceptance claim is Set-wide: the retained suite catches at least every regression the baseline suite caught. Coverage parity alone cannot prove that (equal lines can carry weaker assertions), so the prompt also requires a mutation spot-check over at least 20 sampled deleted or consolidated tests plus every deleted test citing a defect id. Authoring census: 345 test files cite an id6 in an `IPD`/`plan`/`backlog`/`incident` context, so the defect-citing population is large and must be enumerated from the decision table, not guessed. `mutmut` is not installed in this environment, so mutations are hand-applied one-line edits.
 
-- 2026-10-16 draft (opencode its_direct/pt3-claude-opus-5.5-1m-us): created.
+## Scope
+
+Read-only on production code except for temporary, reverted mutations. Measure the final suite against the Set baseline (THE baseline is the `qqrgv3` E-07 run directory and its `meta.json` HEAD recorded in the `qqrgv3` decision-table research; research `offdhr` and `7ry5kv` are pre-`qqrgv3` context, lines-only and under-recording per `offdhr`'s own CORRECTION section, and are never the coverage bar): union line and branch coverage of `agent_workflows/`, a list of every line or branch that lost all coverage with a justification or a restored behavioral test; the mutation spot-check; a flake check of three randomized runs plus a serial run; final counts and timings; a CHANGELOG line; finalize the decision-table research; and write the Set's final report as a research record. Restoring a test (or writing a better behavioral one) when a mutation survives is IN scope.
 
 ## Goal
 

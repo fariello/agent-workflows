@@ -1,51 +1,24 @@
+---
+id: 43zcc8
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/43zcc8.jsonl; use `aw show 43zcc8`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: PyPI publish support - absolute doc links + latest-version check for /release-review
 
-- Date: 2026-07-12
-- Concern: release / distribution correctness. Projects published to PyPI render a long-description
-  (almost always `README.md`) with NO repo context, so relative Markdown links (to the CLI docs,
-  functional specs, other `.md`) 404 on PyPI while working on GitHub. Also, `/release-review` has no
-  awareness of the currently-published PyPI version, so it cannot assert the "next" version is a
-  valid `>=` bump.
-- Scope: a build-time link rewriter (hatch build hook, operating on a COPY of the long-description;
-  source untouched), the packaging config that wires it, a PyPI latest-version lookup helper, and a
-  `/release-review` hook that consumes it. Docs + DECISIONS. `.md` only (PyPI renders the
-  long-description file; HTML/other docs are not published to PyPI - confirmed).
-- Status: executed
-- Approval: approved by maintainer 2026-07-12 (reviewed; OQ1-6 leans confirmed; spike PA-1 first).
-  Executed 2026-07-12 (changes 1-5; PA-1 spike confirmed the hook + version source coexist in
-  hatch_build.py; verified by a real wheel build); suite green (196 tests).
-- Author: opencode (its_direct/pt3-claude-opus-4.8-1m-us)
-- Id: 43zcc8
-- Set: pypi-publish (pypi publish doc links and version check)
-- Order: 0
+## Concern
 
-## Workflow history
+release / distribution correctness. Projects published to PyPI render a long-description
+(almost always `README.md`) with NO repo context, so relative Markdown links (to the CLI docs,
+functional specs, other `.md`) 404 on PyPI while working on GitHub. Also, `/release-review` has no
+awareness of the currently-published PyPI version, so it cannot assert the "next" version is a
+valid `>=` bump.
 
-- 2026-07-12 drafted (its_direct/pt3-claude-opus-4.8-1m-us): captured from an interactive session
-  (ITEM-01). Key decision taken: build-time rewrite via a hatch build hook on a COPY so the source
-  README keeps GitHub-correct relative links and only the published artifact gets absolute tagged
-  URLs. Awaiting flesh-out.
-- 2026-07-12 to-review (its_direct/pt3-claude-opus-4.8-1m-us): fleshed out against the real packaging
-  setup (hatchling; readme=README.md static; [project.urls] Repository; version resolver). Chose the
-  hatchling metadata-hook mechanism + a testable pure-function rewriter. OQs leaned. Promoted to
-  to-review.
-- 2026-07-12 /plan-review (its_direct/pt3-claude-opus-4.8-1m-us): APPROVE WITH REVISIONS APPLIED.
-  Verified the mechanism against hatchling docs: `MetadataHookInterface.update(metadata)` mutates the
-  `project` table in-place and can set `readme` (registered via `[tool.hatch.metadata.hooks.custom]`
-  + a root `hatch_build.py` with `@hookimpl hatch_register_metadata_hook`). Findings: PA-1 the repo
-  ALREADY uses `hatch_build.py` as the version `code` source (exposes `VERSION`); the metadata hook
-  needs a registration hook in the SAME root file - verify the two coexist, else use a separate
-  hook module referenced by the custom metadata hook (spike this first in execution). PA-2 explicitly
-  REJECT the third-party `hatch-fancy-pypi-readme` (it would do this, but it is a build DEP, violating
-  D46 zero-deps) - use a stdlib custom hook. PA-3 the sdist README file is shipped verbatim (source
-  links); only the METADATA long-description is rewritten - fine, since PyPI renders the metadata, not
-  the shipped file. OQs leaned; none escalated. Status -> reviewed.
-- 2026-07-12 approved (maintainer): OQ1-6 leans confirmed. Status -> approved.
-- 2026-07-12 executed (its_direct/pt3-claude-opus-4.8-1m-us): pypi_links.py rewriter + custom
-  metadata hook in hatch_build.py + pyproject dynamic readme + versioning PyPI helpers +
-  release-review Section 6 check (ce28d24); DECISIONS D58 + ARCHITECTURE note (c9ccc7f). PA-1 spike:
-  hook + version source coexist in hatch_build.py; real wheel build verified. 13 new tests; suite
-  green (196). Status -> executed; git mv to executed/.
+## Scope
+
+a build-time link rewriter (hatch build hook, operating on a COPY of the long-description;
+source untouched), the packaging config that wires it, a PyPI latest-version lookup helper, and a
+`/release-review` hook that consumes it. Docs + DECISIONS. `.md` only (PyPI renders the
+long-description file; HTML/other docs are not published to PyPI - confirmed).
 
 ## Project conventions discovered (Step 0, VERIFIED against source)
 

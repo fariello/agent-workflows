@@ -1,16 +1,8 @@
 ---
 id: 80eqy0
-created: 20260802
-set: chkplace
-order: 03
-topic: []
-model: sonnet5
-kind: research-report
 status: reference
-outcome: adopted
-summary: Migrated from 20260731-chkplace-03-80eqy0-checklist-placement-and-instruction-audit-report.sonnet5.research-report.md.
-consumed-by: []
 ---
+<!-- aw-managed: metadata lives in .aw/records/meta/80eqy0.jsonl; use `aw show 80eqy0`; agents read .aw/AGENT_QUICKSTART.md -->
 # Checklist Placement and Instruction Audit: Research Report
 
 **Date:** July 31, 2026
@@ -18,6 +10,10 @@ consumed-by: []
 **Attachments received:** `ipd.md`, `ipd-spec.md`, `plan-review.md`, `03-resolve-and-finalize.md`, `review-rubric.md` — all five expected attachments were present and are quoted verbatim below where relevant.
 
 ---
+
+## Summary
+
+Migrated from 20260731-chkplace-03-80eqy0-checklist-placement-and-instruction-audit-report.sonnet5.research-report.md.
 
 ## Executive summary
 

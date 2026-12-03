@@ -1,16 +1,8 @@
-- Id: ihgjii
-- Status: done
-- Graduated-To: selnarrow
-- Set: ihgjii
-- Priority: medium
-- Work-Kind: chore
-- Summary: match_selector's type narrowing is duplicated and unreachable from the production call shape, so a scoped-resolution test can pass vacuously
-
-## Workflow history
-- 2026-10-01 done (aw backlog): closed by aw oc run: IPD jw6cm3 executed (every IPD carrier is executed and this run executed .aw/records/plans/executed/20260929-selnarrow-01-jw6cm3-document-the-two-match-selector-narrowing-sites-as-independe.ipd.md); evidence .aw/records/plans/executed/20260929-selnarrow-01-jw6cm3-document-the-two-match-selector-narrowing-sites-as-independe.ipd.md
-- 2026-09-29 set (aw backlog): graduated by run run-20260928T235941Z-1396311: jw6cm3
-- 2026-09-21 created (aw backlog): match_selector's type narrowing is duplicated and unreachable from the production call shape, so a scoped-resolution test can pass vacuously
-
+---
+id: ihgjii
+status: done
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/ihgjii.jsonl; use `aw show ihgjii`; agents read .aw/AGENT_QUICKSTART.md -->
 MEASURED 2026-09-21 while executing plan `w2y5ac` (setidfix 02), whose V-01 mutation check found it.
 
 `status_set.match_selector` narrows by type in TWO places, and neither is observable from the shape
@@ -56,3 +48,7 @@ set command performance").
 FILED `chore`, NOT `bug`, DELIBERATELY: there is no wrong answer and no perceptible slowness, so it
 fails the AGENTS.md user-perceptibility test for a defect. Its cost is paid by the next author who
 writes a test believing it pins something it does not.
+
+## Summary
+
+match_selector's type narrowing is duplicated and unreachable from the production call shape, so a scoped-resolution test can pass vacuously

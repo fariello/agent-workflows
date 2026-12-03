@@ -1,10 +1,9 @@
+---
+subject: ad86ym
+subject_type: ipd
+---
+<!-- aw-managed: review metadata lives in .aw/records/meta/ad86ym.jsonl; use aw show ad86ym; agents read .aw/AGENT_QUICKSTART.md -->
 # Review findings: plan ad86ym
-
-- Subject-Id: ad86ym
-- Subject-Type: ipd
-- Reviewed-At: 2026-11-14
-- Reviewer: antigravity/gemini-3.8-flash
-- Verdict: APPROVE WITH REVISIONS APPLIED
 
 ## Round 1
 

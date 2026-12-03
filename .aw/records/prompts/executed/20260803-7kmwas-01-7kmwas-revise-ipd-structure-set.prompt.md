@@ -1,4 +1,4 @@
-<!-- aw-prompt: Kind: run-once | Id: 7kmwas | Status: executed | Created: 2026-08-03 . This HTML comment is pipeline metadata only; it is invisible when pasted into a chat and is not part of the prompt. -->
+<!-- aw-managed-prompt: id: 7kmwas | status: executed . Pipeline metadata only; not part of the prompt. Metadata: .aw/records/meta/7kmwas.jsonl -->
 # Revise and harden the `ipd-structure` specification and IPD Set
 
 You are a senior software and systems architect, specification engineer, deterministic-tooling designer, and expert in agent-executable Implementation Plan Documents (IPDs). You are working in the `fariello/agent-workflows` repository.
@@ -11,7 +11,7 @@ This is a document-and-plan revision task. Modify the specification, the orchest
 
 Read these files completely before editing:
 
-1. `.agents/docs/specs/20260802-1904-01-ipd-structure-and-linting.spec.md`
+1. `.agents/docs/specs/20260802-wq0s7h-01-wq0s7h-ipd-structure-and-linting.spec.md`
 2. `.agents/plans/pending/20260802-1944-00-ipd-structure-orchestrator.md`
 3. `.agents/plans/pending/20260802-1944-01-canonical-ipd-schema.md`
 4. `.agents/plans/pending/20260802-1944-02-ipd-lint-parser-and-state-machine.md`

@@ -1,16 +1,13 @@
-- Id: s1kxai
-- Status: open
-- Set: s1kxai
-- Work-Kind: bug
-- Priority: high
-- Summary: Child review sweeps leave parent orchestrators with stale IPD-S408 coverage records that block subsequent runs
-- Short-Description: Child review sweeps leave parent orchestrators with stale IPD-S408 coverage records that block subsequent runs
-- Blocks-Release: next
-
+---
+id: s1kxai
+status: open
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/s1kxai.jsonl; use `aw show s1kxai`; agents read .aw/AGENT_QUICKSTART.md -->
 > Write and proofread this backlog item per the technical writing standard, `.aw/system/workflows/technical-writing/technical-writing.md` (`.agents/workflows/technical-writing/technical-writing.md` in a legacy-layout install), including requirement 12 (diagrams).
 
-## Workflow history
-- 2026-11-26 created (aw backlog): Child review sweeps leave parent orchestrators with stale IPD-S408 coverage records that block subsequent runs
+## Summary
+
+Child review sweeps leave parent orchestrators with stale IPD-S408 coverage records that block subsequent runs
 
 ## Problem
 

@@ -1,11 +1,9 @@
+---
+subject: izh17y
+subject_type: ipd
+---
+<!-- aw-managed: review metadata lives in .aw/records/meta/izh17y.jsonl; use aw show izh17y; agents read .aw/AGENT_QUICKSTART.md -->
 # Review findings: plan izh17y
-
-- Subject-Id: izh17y
-- Subject-Type: ipd
-- Reviewed-At: 2026-09-30
-- Reviewer: opencode/its_direct/pt3-claude-opus-5-1m-us
-- Verdict: APPROVE WITH REVISIONS APPLIED
-- Findings: PR-1001 (HIGH, fixed), PR-1002 (MEDIUM, fixed), PR-1003 (MEDIUM, fixed), PR-1004 (MEDIUM, fixed), PR-1005 (LOW, fixed), PR-1006 (LOW, fixed), PR-1007 (MEDIUM, fixed)
 
 ## Round 1
 

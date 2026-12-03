@@ -1,32 +1,17 @@
+---
+id: 0o0wt2
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/0o0wt2.jsonl; use `aw show 0o0wt2`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Add aw suite: one full-suite entry point with a tree-keyed result cache and a bounded worker count
 
-- Date: 2026-10-12
-- Kind: child
-- Concern: Full suites run with no memory of identical prior runs and at `-n auto` regardless of how many other suites are running. Measured over October: 1,258 agent full-suite invocations (median 216s, p90 622s, 91.5h total); of the 322 runner baselines, 61 (19%) were at a code tree (`agent_workflows`, `tests`, `conftest.py`, `pyproject.toml`, `tools`) already seen; and three handoffs are exact repeats BY CONSTRUCTION: a fast-forward integration leaves `main`'s tree equal to the lane's last-tested tree, the next item's baseline is taken at the tip the integration gate just measured, and lanes dispatched from one base share it. The runner has three suite seams that each spawn their own pytest: `runner_shared.run_suite_check` (argv `SUITE_CHECK_ARGV`), `start_suite_baseline` (same argv in a detached checkout), and post-merge revalidation (`make_integration_validation_runner` -> injected `suite_check` in the materialized merge result). Agents are told only "e.g. `python3 -m pytest <test_file> -v`" (`runner_shared` execute/verify prompt templates, "Run the required tests and validation commands for this IPD").
-- Scope: IN: a new `agent_workflows/suite_cache.py` (key computation, store, lookup) and a new `aw suite` command that runs the repository's bare full suite through it with a bounded worker count; route the three runner seams through the same library function; update the execute and verify prompt templates to direct full-suite runs to `aw suite`; docs and CHANGELOG. OUT: narrowed runs (`aw suite` refuses a test selection and points at plain pytest, so quick checks stay fast and uncached); the machine-wide lock (Order 03); test selection (Order 04); changing `pyproject.toml` `addopts` for humans.
-- Scope-Paths: agent_workflows/suite_cache.py, agent_workflows/cli.py, agent_workflows/command_surface.py, agent_workflows/runner_shared.py, tests/test_suite_cache.py, tests/conformance_matrix.py, docs/cli-human-guide.md, CHANGELOG.md, .aw/records/specs/approved/20260826-25kzda-01-25kzda-aw-run-deterministic-run-and-verify.spec.md
-- Item-Dependencies: executed:9ec94f
-- Status: executed
-- Readiness: go-pending-approval
-- Work-Kind: bug
-- Priority: high
-- From-Backlog: 58x9mw
-- Blocks-Release: next
-- Set: suiteeff
-- Order: 2
-- Highest E allocated: 10
-- Author: opencode its_direct/pt3-claude-opus-5.5-1m-us
-- Id: 0o0wt2
+## Concern
 
-## Workflow history
-- 2026-10-14 executed (aw agy run model=Gemini-4-Argon-High): aw agy run self-finalize: 0o0wt2 verified (set suiteeff, attempt 1). [Scope reconciliation - in-scope-unmodified tests/conformance_matrix.py: declared-but-unmodified (auto-acknowledged by aw agy run)]
-- 2026-10-13 approved (aw set): status set to approved
+Full suites run with no memory of identical prior runs and at `-n auto` regardless of how many other suites are running. Measured over October: 1,258 agent full-suite invocations (median 216s, p90 622s, 91.5h total); of the 322 runner baselines, 61 (19%) were at a code tree (`agent_workflows`, `tests`, `conftest.py`, `pyproject.toml`, `tools`) already seen; and three handoffs are exact repeats BY CONSTRUCTION: a fast-forward integration leaves `main`'s tree equal to the lane's last-tested tree, the next item's baseline is taken at the tip the integration gate just measured, and lanes dispatched from one base share it. The runner has three suite seams that each spawn their own pytest: `runner_shared.run_suite_check` (argv `SUITE_CHECK_ARGV`), `start_suite_baseline` (same argv in a detached checkout), and post-merge revalidation (`make_integration_validation_runner` -> injected `suite_check` in the materialized merge result). Agents are told only "e.g. `python3 -m pytest <test_file> -v`" (`runner_shared` execute/verify prompt templates, "Run the required tests and validation commands for this IPD").
 
-- 2026-10-13 /plan-review (opencode its_direct/pt3-claude-opus-5.5-1m-us): APPROVE WITH REVISIONS APPLIED; PR-001 to PR-011 (record `.aw/records/reviews/20261012-suiteeff-02-0o0wt2-add-aw-suite-one-full-suite-entry-point-with-a-tree-keyed-re.review.md`)
-- 2026-10-13 reviewed (aw set): plan-review: APPROVE WITH REVISIONS APPLIED; PR-001..PR-011
+## Scope
 
-- 2026-10-12 draft (opencode its_direct/pt3-claude-opus-5.5-1m-us): created.
-- 2026-10-12 to-review (opencode its_direct/pt3-claude-opus-5.5-1m-us): authored as Order 02 of Set `suiteeff` from backlog `58x9mw`.
+IN: a new `agent_workflows/suite_cache.py` (key computation, store, lookup) and a new `aw suite` command that runs the repository's bare full suite through it with a bounded worker count; route the three runner seams through the same library function; update the execute and verify prompt templates to direct full-suite runs to `aw suite`; docs and CHANGELOG. OUT: narrowed runs (`aw suite` refuses a test selection and points at plain pytest, so quick checks stay fast and uncached); the machine-wide lock (Order 03); test selection (Order 04); changing `pyproject.toml` `addopts` for humans.
 
 ## Goal
 

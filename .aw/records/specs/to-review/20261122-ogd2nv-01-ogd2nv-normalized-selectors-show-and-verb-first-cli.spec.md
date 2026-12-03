@@ -1,18 +1,11 @@
+---
+id: ogd2nv
+status: to-review
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/ogd2nv.jsonl; use `aw show ogd2nv`; agents read .aw/AGENT_QUICKSTART.md -->
 # Spec: Normalized Artifact Selectors, Unified aw show Views, and Verb-First CLI
 
-- Id: ogd2nv
-- Status: to-review
-- Short-Description: Governing CLI contract for normalized artifact selectors (1iojci), unified aw show read-only views, retiring aw reviews decisions, and verb-first top-level commands with per-state runner profile routing (i8dc07).
-- Author: antigravity
-- Priority: medium
-- Work-Kind: feature
-
 > Write and proofread this spec per the technical writing standard, `.aw/system/workflows/technical-writing/technical-writing.md` (`.agents/workflows/technical-writing/technical-writing.md` in a legacy-layout install), including requirement 12 (diagrams).
-
-## Workflow history
-- 2026-11-27 note (antigravity/gemini): Amended R-09, R-11, and AC-05 per maintainer rulings on p06t7i parked questions g-2e41f7b9dfa2e5dc and g-8e8c6a651d06f8dd: rename aw show decisions to aw show review-decisions, route aw show history to durable tracked metadata history matching aw show <id6> --history, keep aw reviews solely for aw reviews record through metastore cutover cxxmyv, and track relocating aw reviews record and retiring aw reviews before 2.0.0 in backlog pqqqzf.
-- 2026-11-23 to-review (aw set): Authored from maintainer's 10 resolved OQs in 1iojci and i8dc07; ready for /spec-review
-- 2026-11-23 created (aw specs): Governing CLI contract for normalized artifact selectors (1iojci), unified aw show read-only views, retiring aw reviews, and verb-first top-level commands with per-state runner profile routing (i8dc07).
 
 ## Scope
 

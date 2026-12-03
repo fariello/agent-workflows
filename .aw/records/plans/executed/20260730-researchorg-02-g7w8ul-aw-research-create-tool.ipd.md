@@ -1,23 +1,17 @@
+---
+id: g7w8ul
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/g7w8ul.jsonl; use `aw show g7w8ul`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: `aw research new` / `new-comparison` creation tool (Set `research-org`, Order 2)
 
-- Date: 2026-07-30
-- Kind: child
-- Concern: give agents and humans a deterministic command to create a correctly-named research doc with starter frontmatter, so naming is a tool call (not a fallible convention). Encodes the multi-model comparison pattern as first-class.
-- Scope: the create verbs only, consuming the Order-01 contract. No indexing (Order 03), no rename (04), no archival (05). Requires Order 01 executed (imports `research_contract`); if its symbols are absent, STOP.
-- Status: executed
-- Set: researchorg (research-org)
-- Order: 2
-- Highest E allocated: 06
-- Author: opencode (its_direct/pt3-claude-opus-4.8-1m-us)
-- Id: g7w8ul
+## Concern
 
-## Workflow history
+give agents and humans a deterministic command to create a correctly-named research doc with starter frontmatter, so naming is a tool call (not a fallible convention). Encodes the multi-model comparison pattern as first-class.
 
-- 2026-07-30 to-review (opencode its_direct/pt3-claude-opus-4.8-1m-us): child of Set `research-org`; the first behavior on top of the Order-01 contract.
-- 2026-08-03 quarantined (opencode its_direct/pt3-claude-opus-4.8-1m-us): deferred by the maintainer's IPD-system-first sequencing; quarantined pending re-authoring to the new E-*/V-* shape.
-- 2026-08-03 re-authored (opencode its_direct/pt3-claude-opus-4.8-1m-us): lifted out of quarantine and converted to the new IPD shape (Kind + E-*/V-* bijection + Execution state / Result fields + allocation watermark + OQ-* grammar + Size assessment) per DECISIONS D122; content preserved. Conforms to `aw ipd lint --phase author`.
-- 2026-08-07 reviewed (opencode its_direct/pt3-claude-opus-4.8-1m-us): APPROVE WITH REVISIONS APPLIED; PR-001 (pytest->unittest), PR-C02-2 (writing-command safety: dry-run/`--apply`/atomic/no-clobber), PR-C02-4 (full spec-5.8 frontmatter incl. `outcome`), PR-C02-5 (reconciliation NN=N+1), PR-C02-3 (index-hint worded informational), PR-C02-6 (suggestion via contract API), PR-C02-7 (id collision-checked against on-disk ids), OQ-01 derivation pinned.
-- 2026-08-07 executed (opencode its_direct/pt3-claude-opus-4.8-1m-us): built `agent_workflows/research_cmd.py` (`aw research new`/`new-comparison`) + wired the `research` subparser in `cli.py` + `tests/test_research_cmd_create.py` (10 tests); product commit 0dd0afe; new tests pass and the full suite is green (Ran 596 tests OK, skipped=1); leak-clean; no em/en dashes. All E-01..E-06 performed and V-01..V-06 pass.
+## Scope
+
+the create verbs only, consuming the Order-01 contract. No indexing (Order 03), no rename (04), no archival (05). Requires Order 01 executed (imports `research_contract`); if its symbols are absent, STOP.
 
 ## Goal
 

@@ -1,15 +1,9 @@
+---
+id: by245s
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/by245s.jsonl; use `aw show by245s`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD (ORCHESTRATOR): IPD structure, stable E-*/V-* mapping, and deterministic linting (Set `ipd-structure`)
-
-- Date: 2026-08-02
-- Kind: orchestrator
-- Concern: implement the spec `.agents/docs/specs/20260802-1904-01-ipd-structure-and-linting.spec.md` (a gpt-5.6-revised working DRAFT that the maintainer asked to look at; NOT approved and NOT adopted; pending maintainer review and formal approval for execution): convert the IPD execution/validation checklist structure from relational prose ("near the top/end") into an EXACT, machine-checkable contract with stable `E-*`/`V-*` identifiers and an allocation watermark, a deterministic phase-aware linter, tool-assisted authoring, fixed lifecycle/checkbox/question/size semantics, quarantine semantics, and fail-closed review integration.
-- Scope: ORCHESTRATOR for the ordered Set `ipd-structure`. Defines the child sequence, dependencies, whole-Set completion criteria, and cross-IPD validation. It changes no product files itself; each child does its own edits. Applies to new and nonterminal IPDs; terminal `executed/` plans are grandfathered. Formal maintainer approval of the specification is an explicit prerequisite to executing this Set (spec Section 18).
-- Status: executed
-- Set: ipdstruct (ipd-structure)
-- Order: 0
-- Highest E allocated: 08
-- Author: opencode (its_direct/pt3-claude-opus-4.8-1m-us)
-- Id: by245s
 
 <!--
 Bootstrap note: this Set DEFINES the new IPD shape, but its own tooling (`aw ipd scaffold/sync/lint`)
@@ -18,13 +12,13 @@ shape under a labeled bootstrap exception: "machine preflight unavailable: boots
 lands, remaining unexecuted children SHOULD be linted with the real tool.
 -->
 
-## Workflow history
+## Concern
 
-- 2026-08-02 to-review (opencode its_direct/pt3-claude-opus-4.8-1m-us): authored from the gpt-5.6-revised spec. Split into a Set because the work spans a canonical schema, a parser+linter+state-machine, authoring tools, template/spec edits, review-workflow integration, and a migration, with strict dependency ordering and well beyond one IPD's size guidance.
-- 2026-08-02 /plan-review (opencode its_direct/pt3-claude-opus-4.8-1m-us): APPROVE WITH REVISIONS APPLIED; PR-001 (Order 04 dependency corrected 01,03 -> 01,02,03 in this table, since 04's validation runs `aw ipd lint` from Order 02), PR-004 (Orders 01/04 now explicitly capture the orchestrator heading order this file exemplifies). Bootstrap preflight applied manually ("machine preflight unavailable: bootstrap"). No BLOCKER/HIGH. Readiness: GO - PENDING HUMAN APPROVAL.
-- 2026-08-03 revision (opencode its_direct/pt3-claude-opus-4.8-1m-us): substantive post-review structural revisions applied to the whole Set (corrected false "approved/adopted" spec provenance to a draft pending approval; moved this orchestrator's execution checklist to immediately after `## Goal` per spec Section 4.2; renamed `## Findings (drivers)` to `## Findings` across the Set; added the allocation-watermark, quarantine, metadata-block, writing-safety, and NEW `ipd-lifecycle` enforcement-path scope to the children; expanded acceptance-case coverage). These revisions SUPERSEDE the earlier /plan-review GO verdict for readiness purposes. Returned to `Status: to-review`; a FRESH independent `/plan-review` is required (the revising agent does NOT self-approve). No `approved` status set; maintainer approval remains separate and is a prerequisite to execution.
-- 2026-08-03 /plan-review (Codex gpt-5.6): REVIEWED - OPEN QUESTIONS; PR-001 through PR-010 repaired in the seven-plan Set where in scope. The controlling spec remains outside this review's candidate ledger and contains a provenance contradiction that blocks GO until corrected and formally approved.
-- 2026-08-03 executed (opencode its_direct/pt3-claude-opus-4.8-1m-us): the whole Set is complete. All six children (01-06) are in `.agents/plans/executed/` with `Status: executed` and their own two checklists verified with evidence (commits 8d3247f, 3fa272f, 826b63b, 64fb51b, 6aa137e, 58202c2), executed in dependency order. Cross-IPD validation passed: single source of truth (`ipd_schema.py` imported by `ipd_lint`/`ipd_authoring`; templates byte-parity to `build_skeleton`); no fork/drift; dependency order respected; sizes within guidance. Final full suite `Ran 556 tests OK (skipped=1)`; dogfood `aw ipd lint --all .` -> conforming=1 (this orchestrator, transitioning now), quarantined=8, legacy=108, error=0; leak-clean; no em/en dashes. All E-01..E-08 performed, V-01..V-08 pass. Terminal move as a post-gate transaction.
+implement the spec `.agents/docs/specs/20260802-wq0s7h-01-wq0s7h-ipd-structure-and-linting.spec.md` (a gpt-5.6-revised working DRAFT that the maintainer asked to look at; NOT approved and NOT adopted; pending maintainer review and formal approval for execution): convert the IPD execution/validation checklist structure from relational prose ("near the top/end") into an EXACT, machine-checkable contract with stable `E-*`/`V-*` identifiers and an allocation watermark, a deterministic phase-aware linter, tool-assisted authoring, fixed lifecycle/checkbox/question/size semantics, quarantine semantics, and fail-closed review integration.
+
+## Scope
+
+ORCHESTRATOR for the ordered Set `ipd-structure`. Defines the child sequence, dependencies, whole-Set completion criteria, and cross-IPD validation. It changes no product files itself; each child does its own edits. Applies to new and nonterminal IPDs; terminal `executed/` plans are grandfathered. Formal maintainer approval of the specification is an explicit prerequisite to executing this Set (spec Section 18).
 
 ## Goal
 

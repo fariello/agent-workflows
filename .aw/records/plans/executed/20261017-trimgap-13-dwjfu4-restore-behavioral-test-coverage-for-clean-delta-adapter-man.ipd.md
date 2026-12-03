@@ -1,29 +1,17 @@
+---
+id: dwjfu4
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/dwjfu4.jsonl; use `aw show dwjfu4`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Restore behavioral test coverage for clean_delta adapter manifest, purity, conversion, drift, repair and uninstall
 
-- Date: 2026-10-17
-- Kind: child
-- Concern: Backlog item `otc788` (Set `trimgap`, group 13 of the `b1mx2w` filing plan `z2xs98`) records that 9 production keys in `agent_workflows/clean_delta.py` (160 exclusive lines) are `unreached` by the routine non-slow test selection at baseline HEAD `86f0d88d`, final verdict `unguarded-unreached` in `b1mx2w` `## Rollup mutation results`. Their only behavioral tests lived in `tests/test_clean_delta.py`, which the suite trim `19313eed` ("test: trim test suite from 9,136 to under 2,000 tests") deleted outright (`hpjj44` records it as `pass-exclusive`: 24 tests, 15 functions with exclusive reach, 239 exclusive lines). The surviving callers (`tests/test_awphysical_tools.py`, `tests/test_system_root_accessor.py`) reach only `CleanDeltaManager.install_clean_delta`, `snapshot_target_state`, `compute_target_delta`, `validate_host_evidence` and `resolve_system_provider`. So a mutation that, for example, made `uninstall_adapters` ignore `host_filter` (deleting another host's adapters), made the `prune_block` path drop a user's own `AGENTS.md` prose, or made `convert_legacy_adapters` rewrite a user's own command file, would pass the routine suite.
-- Scope: Restore `tests/test_clean_delta.py` from `19313eed^:tests/test_clean_delta.py` as a core-tier behavioral module that drives the 9 keys through their public call surfaces and asserts on return values, written files and file contents. The 9 keys: `convert_legacy_adapters`, `uninstall_adapters`, `detect_adapter_drift`, `repair_adapters`, `verify_adapter_purity`, `resolve_adapter_reference`, `_compute_sha256` (reached through `build_default_adapter_manifest` and `detect_adapter_drift`), `AdapterManifest.get` (reached through `repair_adapters`), `build_default_adapter_manifest`. EXCLUDES any change to `agent_workflows/clean_delta.py` or any other production file, and EXCLUDES the 6 already-reached clean_delta keys, which the restored file will also exercise incidentally but which are not this item's gap.
-- Scope-Paths: tests/test_clean_delta.py
-- Item-Dependencies: none
-- Status: executed
-- Readiness: go-pending-approval
-- Work-Kind: chore
-- Priority: low
-- From-Backlog: otc788
-- Set: trimgap
-- Order: 13
-- Highest E allocated: 06
-- Author: opencode
-- Id: dwjfu4
+## Concern
 
-## Workflow history
-- 2026-10-18 executed (aw agy run model=Gemini-3.8-Flash-High): aw agy run self-finalize: dwjfu4 verified (set trimgap, attempt 1).
-- 2026-10-17 approved (aw set): status set to approved
-- 2026-10-17 reviewed (aw set): /plan-review (opencode/its_direct/pt3-claude-opus-5.5-1m-us): APPROVE WITH REVISIONS APPLIED; PR-001, PR-002, PR-003, PR-004, PR-005
+Backlog item `otc788` (Set `trimgap`, group 13 of the `b1mx2w` filing plan `z2xs98`) records that 9 production keys in `agent_workflows/clean_delta.py` (160 exclusive lines) are `unreached` by the routine non-slow test selection at baseline HEAD `86f0d88d`, final verdict `unguarded-unreached` in `b1mx2w` `## Rollup mutation results`. Their only behavioral tests lived in `tests/test_clean_delta.py`, which the suite trim `19313eed` ("test: trim test suite from 9,136 to under 2,000 tests") deleted outright (`hpjj44` records it as `pass-exclusive`: 24 tests, 15 functions with exclusive reach, 239 exclusive lines). The surviving callers (`tests/test_awphysical_tools.py`, `tests/test_system_root_accessor.py`) reach only `CleanDeltaManager.install_clean_delta`, `snapshot_target_state`, `compute_target_delta`, `validate_host_evidence` and `resolve_system_provider`. So a mutation that, for example, made `uninstall_adapters` ignore `host_filter` (deleting another host's adapters), made the `prune_block` path drop a user's own `AGENTS.md` prose, or made `convert_legacy_adapters` rewrite a user's own command file, would pass the routine suite.
 
-- 2026-10-17 to-review (opencode): authored from backlog `otc788`. Ran the deleted `19313eed^:tests/test_clean_delta.py` verbatim against HEAD `7dbf402bc` before writing any expected outcome (Finding F-03: 24 passed in 1.27s), so the restore is known to apply cleanly and the expectations below are observed, not inferred.
-- 2026-10-17 draft (opencode): created.
+## Scope
+
+Restore `tests/test_clean_delta.py` from `19313eed^:tests/test_clean_delta.py` as a core-tier behavioral module that drives the 9 keys through their public call surfaces and asserts on return values, written files and file contents. The 9 keys: `convert_legacy_adapters`, `uninstall_adapters`, `detect_adapter_drift`, `repair_adapters`, `verify_adapter_purity`, `resolve_adapter_reference`, `_compute_sha256` (reached through `build_default_adapter_manifest` and `detect_adapter_drift`), `AdapterManifest.get` (reached through `repair_adapters`), `build_default_adapter_manifest`. EXCLUDES any change to `agent_workflows/clean_delta.py` or any other production file, and EXCLUDES the 6 already-reached clean_delta keys, which the restored file will also exercise incidentally but which are not this item's gap.
 
 ## Goal
 

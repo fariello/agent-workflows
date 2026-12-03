@@ -1,10 +1,9 @@
+---
+subject: 6oi2nu
+subject_type: ipd
+---
+<!-- aw-managed: review metadata lives in .aw/records/meta/6oi2nu.jsonl; use aw show 6oi2nu; agents read .aw/AGENT_QUICKSTART.md -->
 # Review: 6oi2nu - Make the artifact_meta cache scan every record tree and give id-less records a stable identity
-
-- Subject-Id: 6oi2nu
-- Subject-Type: ipd
-- Reviewed-At: 2026-11-14
-- Reviewer: opencode its_direct/pt3-claude-opus-5.5-1m-us
-- Verdict: APPROVE WITH REVISIONS APPLIED
 
 ## Round 1
 

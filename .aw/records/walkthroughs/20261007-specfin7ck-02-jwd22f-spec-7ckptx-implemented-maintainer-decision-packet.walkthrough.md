@@ -1,12 +1,20 @@
+---
+id: jwd22f
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/jwd22f.jsonl; use `aw show jwd22f`; agents read .aw/AGENT_QUICKSTART.md -->
 # Walkthrough: Decision packet for spec 7ckptx (worker lane containment) implemented transition
 
-- Date: 2026-10-07
-- Id: jwd22f
-- Set: specfin7ck
-- Target-Id: uuh71v
-- Spec: 7ckptx
-- From-Spec: 7ckptx
-- Author: Antigravity
+## Spec
+
+7ckptx
+
+## From-Spec
+
+7ckptx
+
+## Author
+
+Antigravity
 
 ## 1. Executive Summary & Core Release Significance
 

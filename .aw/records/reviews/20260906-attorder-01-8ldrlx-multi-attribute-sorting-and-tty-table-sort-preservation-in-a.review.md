@@ -1,10 +1,9 @@
+---
+subject: 8ldrlx
+subject_type: ipd
+---
+<!-- aw-managed: review metadata lives in .aw/records/meta/8ldrlx.jsonl; use aw show 8ldrlx; agents read .aw/AGENT_QUICKSTART.md -->
 # Review: Multi-attribute sorting and TTY table sort preservation in aw attention
-
-- Subject-Id: 8ldrlx
-- Subject-Type: ipd
-- Reviewed-At: 2026-09-06
-- Reviewer: antigravity/gemini-2.5-pro
-- Verdict: REVIEWED
 
 ## Round 1
 

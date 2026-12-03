@@ -1,19 +1,15 @@
 ---
 id: zhkhky
-created: 20260716
-set: ocsec
-order: 04
-topic: []
-model:
-kind: research-report
 status: archive
-outcome: adopted
-summary: Migrated from 20260716-ocsec-04-zhkhky-provenance-and-cross-validation.research-report.md.
-consumed-by: []
 ---
+<!-- aw-managed: metadata lives in .aw/records/meta/zhkhky.jsonl; use `aw show zhkhky`; agents read .aw/AGENT_QUICKSTART.md -->
 # Provenance and cross-validation
 
 This package is human-owned and AI-assisted. This document is deliberately explicit about how the analysis was produced, so the maintainers can weigh it accordingly. We are not presenting AI output as independent unaided human work; we are offering thorough, cross-reviewed assisted analysis to support a human-owned report, and we are asking permission to do so.
+
+## Summary
+
+Migrated from 20260716-ocsec-04-zhkhky-provenance-and-cross-validation.research-report.md.
 
 ## How the analysis was produced
 

@@ -1,10 +1,9 @@
+---
+subject: nna8yz
+subject_type: ipd
+---
+<!-- aw-managed: review metadata lives in .aw/records/meta/nna8yz.jsonl; use aw show nna8yz; agents read .aw/AGENT_QUICKSTART.md -->
 # Review: Lane input materialization with a sealed manifest and clean-base guard
-
-- Subject-Id: nna8yz
-- Subject-Type: ipd
-- Reviewed-At: 2026-09-01
-- Reviewer: codex/gpt-5
-- Verdict: REVIEWED
 
 ## Round 1
 

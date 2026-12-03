@@ -1,29 +1,17 @@
+---
+id: xdr83v
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/xdr83v.jsonl; use `aw show xdr83v`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Retention: preserve a lane holding unclassifiable content
 
-- Date: 2026-09-01
-- Kind: child
-- Concern: Teardown currently removes a lane without first asking what is in it, so content the driver cannot account for is destroyed silently. Ignored files are the specific hazard: treating "ignored" as "disposable" is what previously deleted lane content without a record, and a lane can legitimately hold a dirty tracked file or a submission that was never collected.
-- Scope: Inventory a lane before teardown and REFUSE while it holds content the driver cannot classify, recording the reason as an event so preservation is auditable. Implements spec `7ckptx` R5.5, R5.6 and nothing else. Also implements R5.6a (added 2026-09-01 by maintainer ruling).
-- Scope-Paths: agent_workflows/lane_containment.py, agent_workflows/oc_runipd.py, agent_workflows/agy_runipd.py, tests/test_lane_retention.py
-- Item-Dependencies: executed:nna8yz
-- From-Spec: 7ckptx
-- Blocks-Release: next
-- Status: executed
-- Readiness: go-pending-approval
-- Set: lanectn
-- Order: 5
-- Highest E allocated: 03
-- Author: opencode/its_direct/pt3-claude-opus-5-1m-us
-- Id: xdr83v
+## Concern
 
-## Workflow history
-- 2026-09-14 executed (aw oc run): aw oc run self-finalize: xdr83v verified (set lanectn, attempt 1). [Scope reconciliation - out-of-scope tests/test_lane_allocation_idempotent.py: changed by the plan's approved execution (auto-reconciled by aw oc run)]
-- 2026-09-05 approved (aw set): status set to approved
-- 2026-09-01 /plan-review (opencode/its_direct/pt3-claude-opus-5-1m-us): REVIEWED; round 2 is a DISCLOSED SELF-REVIEW (I authored this plan, so it is weaker evidence than round 1, which was independent and performed by codex/gpt-5). Round 1's PR-* findings were all resolved and moved to FIXED in the typed review record; round 2 then found 2 further findings, SR-002, SR-003 (both FIXED), of which four across the Set were defects I INTRODUCED while fixing round 1. Round 2 is appended to the plan-specific typed review record.
-- 2026-09-01 reviewed (aw set): /aw plan-review round 1 complete; all findings ACCEPTED and resolved. Every one was verified against the artifact before fixing. Two were serious: (1) my orchestrator claimed a proven-complete dependency graph while two children's metadata omitted edges their own prose required, which is the same CLASS of defect that got the predecessor tch3bo rejected - the proof had checked acyclicity only and never metadata-vs-prose agreement; (2) the spec's secret vocabulary was derived from THIS repository's ignore file with no floor, which would admit secrets in a managed target repo, fixed by a maintainer-approved spec amendment adding a built-in floor, union-only composition, and fail-closed behavior. Also fixed: the right-sizing complaint that I complied on E-item count while hiding each second driver's whole implementation in one 'mirror' item (now host-neutral code plus thin adapters), stale hardcoded suite baselines (now measure-at-execution-time and compare failures by identity), a genuine data-model error where retention read the input manifest for OUTPUT collection state (now an attempt-keyed collection receipt owned by the plan that owns collection), and an unfollowable instruction to read docstring owner labels that name superseded phases (now a measured predicate ownership table).
+Teardown currently removes a lane without first asking what is in it, so content the driver cannot account for is destroyed silently. Ignored files are the specific hazard: treating "ignored" as "disposable" is what previously deleted lane content without a record, and a lane can legitimately hold a dirty tracked file or a submission that was never collected.
 
-- 2026-09-01 to-review (opencode/its_direct/pt3-claude-opus-5-1m-us): fifth child of Set `lanectn`, and deliberately the smallest: 3 E-items. Requires `nna8yz` executed, because classification reads the sealed manifest that plan produces to decide what the driver itself wrote and may therefore discard. Narrower than it looks: the driver ALREADY emits a preservation event, so this plan adds the INVENTORY that decides when to emit it.
-- 2026-09-01 draft (opencode/its_direct/pt3-claude-opus-5-1m-us): created.
+## Scope
+
+Inventory a lane before teardown and REFUSE while it holds content the driver cannot classify, recording the reason as an event so preservation is auditable. Implements spec `7ckptx` R5.5, R5.6 and nothing else. Also implements R5.6a (added 2026-09-01 by maintainer ruling).
 
 ## Goal
 

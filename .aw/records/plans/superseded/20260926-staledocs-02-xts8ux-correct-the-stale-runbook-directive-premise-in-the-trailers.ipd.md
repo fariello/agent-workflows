@@ -1,31 +1,19 @@
+---
+id: xts8ux
+status: superseded
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/xts8ux.jsonl; use `aw show xts8ux`; agents read .aw/AGENT_QUICKSTART.md -->
 RETIRED 2026-09-27: superseded by executed plan `a6xbso` (`.aw/records/plans/executed/20260926-trailread-01-a6xbso-stamp-aw-run-and-aw-item-trailers-on-the-agent-s-own-aw-comm.ipd.md`). Premise spent: plan `a6xbso` landed first and rewrote `agent_workflows/work_cmd._trailers_from_args` docstring to document the `AW_RUN_ID`/`AW_ITEM_ID6` environment-variable channel; the stale "runbook directive" citation is already absent and rewriting the paragraph to claim no IDs are supplied would write a new falsehood. E-01 stop condition triggered.
 
 # IPD: Correct the stale runbook-directive premise in the _trailers_from_args docstring
 
-- Date: 2026-09-26
-- Kind: child
-- Concern: The docstring of `work_cmd._trailers_from_args` explains why agent code commits carry no `AW-Run`/`AW-Item` trailers by saying the agent commits with raw `git commit -m msg -- <path>` "per the runbook directive". That directive was removed by plan y9vpvv (commitguard Order 02): every driver prompt now instructs `aw commit <plan> -- <paths>`. The conclusion (agent commits are untrailered) is still true; the stated cause is false, so a reader trying to close the gap is pointed at a directive that no longer exists.
-- Scope: IN: the docstring of `agent_workflows/work_cmd._trailers_from_args` only. OUT: any behavior change, any new flag, wiring run/item ids into the agent's `aw commit` (that is the gap the docstring documents, and closing it is a separate design decision), the driver prompts.
-- Scope-Paths: agent_workflows/work_cmd.py
-- Item-Dependencies: none
-- Status: superseded
-- Readiness: go-pending-approval
-- Work-Kind: chore
-- Priority: low
-- From-Backlog: t5ycse
-- Set: staledocs
-- Order: 2
-- Highest E allocated: 03
-- Author: opencode/its_direct/pt3-claude-opus-5.5-1m-us
-- Id: xts8ux
+## Concern
 
-## Workflow history
-- 2026-09-27 superseded (aw set): Retired as superseded by executed plan a6xbso (trailread Order 01). Premise spent per E-01 stop condition: docstring already rewritten and stale runbook directive citation already absent.
-- 2026-09-27 approved (aw set): status set to approved
-- 2026-09-27 reviewed (opencode/its_direct/pt3-claude-opus-5-1m-us): APPROVE WITH REVISIONS APPLIED; PR-601..PR-605 all FIXED. Premise re-measured: the stale phrase occurs exactly once in the package and aw commit exposes no id flag. Found that deferral carrier a6xbso is a live reviewed plan rewriting this same paragraph to the opposite conclusion, so added a premise-check E-01 that stops and retires if it landed first; replaced V-01's positive grep, which passed before any edit, with a four-probe docstring check measured to flip.
-- 2026-09-26 to-review (opencode/its_direct/pt3-claude-opus-5.5-1m-us): Graduated from backlog t5ycse: Rewrite the _trailers_from_args docstring to name the real gap (aw commit gets no run/item ids).
+The docstring of `work_cmd._trailers_from_args` explains why agent code commits carry no `AW-Run`/`AW-Item` trailers by saying the agent commits with raw `git commit -m msg -- <path>` "per the runbook directive". That directive was removed by plan y9vpvv (commitguard Order 02): every driver prompt now instructs `aw commit <plan> -- <paths>`. The conclusion (agent commits are untrailered) is still true; the stated cause is false, so a reader trying to close the gap is pointed at a directive that no longer exists.
 
-- 2026-09-26 draft (opencode/its_direct/pt3-claude-opus-5.5-1m-us): created.
+## Scope
+
+IN: the docstring of `agent_workflows/work_cmd._trailers_from_args` only. OUT: any behavior change, any new flag, wiring run/item ids into the agent's `aw commit` (that is the gap the docstring documents, and closing it is a separate design decision), the driver prompts.
 
 ## Goal
 

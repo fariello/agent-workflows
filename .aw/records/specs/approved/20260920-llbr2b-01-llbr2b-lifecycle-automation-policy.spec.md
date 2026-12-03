@@ -1,44 +1,43 @@
+---
+id: llbr2b
+status: approved
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/llbr2b.jsonl; use `aw show llbr2b`; agents read .aw/AGENT_QUICKSTART.md -->
 # Spec: Lifecycle automation policy: one configurable per-(type, transition) permission surface
 
-- Date: 2026-09-20
-- Status: approved
-- Id: llbr2b
-- Author: opencode its_direct/pt3-claude-opus-5-1m-us
-- From-Backlog: rxya25
-- Priority: high
-- Work-Kind: feature
-- Scope: One configurable, argument-overridable policy deciding how far automation may advance an artifact along the lifecycle, consulted by a single shared predicate. Specification only; authorizes no code change.
-- Constrained-by: `.aw/records/specs/implemented/20260815-0151-01-honest-human-approval-attestation.spec.md`
-  (`implemented`), which OWNS the human-attestation model, `attention_contract.SPEC_TRANSITIONS`,
-  `attention_contract.TRANSITION_AUTHORITY` and the `APPROVAL_FLOOR`. This spec EXTENDS that table
-  and does not redefine it; every statement below about who may perform a spec transition is a
-  statement about that table's contents.
-- Constrained-by: `.aw/records/specs/implemented/20260802-1904-01-ipd-structure-and-linting.spec.md` and
-  `.aw/records/specs/implemented/20260726-1340-01-ipd-spec.spec.md`, which own the PLAN lifecycle's own status
-  vocabulary (`draft` -> `to-review` -> `reviewed` -> `approved`/`auto-approved` -> terminal). This
-  spec adds no status and renames none.
-- Constrained-by: `.aw/records/specs/approved/20260826-25kzda-01-25kzda-aw-run-deterministic-run-and-verify.spec.md`
-  (`25kzda`, `approved`) Sections 2.5, 2.5a and 2.5b, which own the runner's selection gates
-  (mixed-type, draft admission, orchestrator coverage). Those gates decide WHAT ENTERS A QUEUE; this
-  spec decides WHETHER A TRANSITION MAY BE WRITTEN. Section 4.4 states why they are different
-  questions and must not be merged.
-- Constrained-by: `.aw/records/specs/approved/20260906-77tr3o-01-77tr3o-runner-orchestrator-retirement.spec.md`
-  (`approved`) R-4/R-5/R-6, which own orchestrator rollup retirement, INCLUDING its deliberate
-  omission of the pre-transition `E-*`/`V-*` checkpoint. Section 3.6 brings that transition inside the
-  policy's INVENTORY without weakening or re-deciding R-5.
+## Scope
 
-## Workflow history
+One configurable, argument-overridable policy deciding how far automation may advance an artifact along the lifecycle, consulted by a single shared predicate. Specification only; authorizes no code change.
 
-- 2026-12-03 note (aw specs): Sync retired test-file citation(s) (lern3a / heujjc)
-- 2026-11-09 note (aw specs): proofread per the technical writing standard (spec ecmw83 R-08); meaning unchanged
-- 2026-10-24 approved (aw set, --by-human): status set to approved
+## Constrained-by
 
-- 2026-10-16 note (aw specs): /spec-review (opencode/its_direct/pt3-claude-opus-5.5-1m-us): REVIEWED - OPEN QUESTIONS; SR-001..SR-007; inventory extended with 3.10 (4 post-2c316ef0 advances), 6.4 re-keyed on target with wildcard source, D-1/D-2 recorded resolved, criteria 12-14 added, OQ-06 raised
-- 2026-10-16 reviewed (aw set): REVIEWED - OPEN QUESTIONS; SR-001..SR-007 (SR-001,002,003,005,006,007 FIXED; SR-004 OPEN as OQ-06, non-gating)
-- 2026-10-09 note (aw specs): AMENDED 2026-10-09 by lifegate Order 02 (e25iy9): 3.2 corrected to note that the worker-role check is inside the core functions (ipd_lifecycle.begin/finalize/retire_orchestrator), and C-8 extended to name the held-by-a-live-run refusal as a second lifecycle invariant.
-- 2026-09-20 to-review (aw set): Authored by plan u06zo2 from backlog rxya25. Inventories 6 automated lifecycle-advance surfaces at HEAD 2c316ef0 with citations plus the exhaustiveness searches; classifies 10 candidate conditions as POLICY or INVARIANT; answers all five of the item's design questions, THREE from attested maintainer rulings (OQ-01 default permissive 2026-09-08, OQ-02 both directions 2026-09-08, OQ-04 distinguishability 2026-09-10) and TWO from the plan's reviewed recommendation and explicitly marked UNATTESTED in section 5.6 (OQ-03 pair key, OQ-05 retirement scope). Specifies one predicate with a three-way verdict whose single-authority requirement covers the transition CALL as well as the decision, extends auto-approved and TRANSITION_AUTHORITY by name, and authorizes no code change. NOT approved: approving it is the act that attests the two open answers and is the maintainer's --by-human.
+`.aw/records/specs/implemented/20260815-52ajew-01-52ajew-honest-human-approval-attestation.spec.md`
+(`implemented`), which OWNS the human-attestation model, `attention_contract.SPEC_TRANSITIONS`,
+`attention_contract.TRANSITION_AUTHORITY` and the `APPROVAL_FLOOR`. This spec EXTENDS that table
+and does not redefine it; every statement below about who may perform a spec transition is a
+statement about that table's contents.
 
-- 2026-09-20 created (aw specs): One configurable, argument-overridable policy deciding how far automation may advance an artifact along the lifecycle, consulted by a single shared predicate. Specification only; authorizes no code change.
+## Constrained-by
+
+`.aw/records/specs/implemented/20260802-wq0s7h-01-wq0s7h-ipd-structure-and-linting.spec.md` and
+`.aw/records/specs/implemented/20260726-rhchfc-01-rhchfc-ipd-spec.spec.md`, which own the PLAN lifecycle's own status
+vocabulary (`draft` -> `to-review` -> `reviewed` -> `approved`/`auto-approved` -> terminal). This
+spec adds no status and renames none.
+
+## Constrained-by
+
+`.aw/records/specs/approved/20260826-25kzda-01-25kzda-aw-run-deterministic-run-and-verify.spec.md`
+(`25kzda`, `approved`) Sections 2.5, 2.5a and 2.5b, which own the runner's selection gates
+(mixed-type, draft admission, orchestrator coverage). Those gates decide WHAT ENTERS A QUEUE; this
+spec decides WHETHER A TRANSITION MAY BE WRITTEN. Section 4.4 states why they are different
+questions and must not be merged.
+
+## Constrained-by
+
+`.aw/records/specs/approved/20260906-77tr3o-01-77tr3o-runner-orchestrator-retirement.spec.md`
+(`approved`) R-4/R-5/R-6, which own orchestrator rollup retirement, INCLUDING its deliberate
+omission of the pre-transition `E-*`/`V-*` checkpoint. Section 3.6 brings that transition inside the
+policy's INVENTORY without weakening or re-deciding R-5.
 
 ## 0. What this spec authorizes, and what it does not
 
@@ -751,7 +750,7 @@ carries the distinction (Section 8.3).
 
 `TRANSITION_AUTHORITY` (`attention_contract.py:486`) is ALREADY a per-transition table of who may
 perform which transition, introduced by the implemented spec
-`20260815-0151-01-honest-human-approval-attestation.spec.md`. It carries `who`, `by_human`,
+`20260815-52ajew-01-52ajew-honest-human-approval-attestation.spec.md`. It carries `who`, `by_human`,
 `human_token`, `evidence`, `review_record` and `requires_gate` per entry, and it is consumed by BOTH
 spec-setting surfaces (`specs.py:524`, `status_set.py:523`).
 

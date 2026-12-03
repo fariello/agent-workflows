@@ -23,7 +23,6 @@ from unittest.mock import patch
 import pytest
 
 from agent_workflows import artifact_meta as meta, attention, cli
-from tests.record_builder import RecordBuilder
 
 pytestmark = pytest.mark.core
 
@@ -231,54 +230,6 @@ def test_artifact_meta_last_history_returns_value_and_precision(
         )
 
 
-def test_log_record_below_schema_2_keeps_the_day_form(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    repo = _init_repo(tmp_path, monkeypatch, schema=None)
-    _write_log_plan(repo)
-    _write_log(
-        repo,
-        _created_log(_ev(2, 2, "2026-11-10T08:30:00Z", "note", message="touched")),
-    )
-
-    (item,) = _attention_items(repo)
-    assert item["last_history_at"] == "2026-11-10"
-    assert "last_history_precision" not in item
-
-
-def test_legacy_record_output_is_unchanged_at_schema_2(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    def _legacy_items(schema: Optional[int], sub: str) -> List[Dict[str, Any]]:
-        base = tmp_path / sub
-        base.mkdir()
-        repo = _init_repo(base, monkeypatch, schema=schema)
-        (
-            repo
-            / ".aw"
-            / "records"
-            / "plans"
-            / "pending"
-            / "20261109-demo-01-lg0001-legacy.ipd.md"
-        ).write_text(
-            RecordBuilder().plan(
-                id6="lg0001",
-                status="to-review",
-                history=["- 2026-11-03 to-review (aw ipd scaffold): created"],
-                text_only=True,
-            ),
-            encoding="utf-8",
-        )
-        return _attention_items(repo)
-
-    with_schema = _legacy_items(2, "a")
-    without_schema = _legacy_items(None, "b")
-    assert with_schema == without_schema
-    (item,) = with_schema
-    assert item["last_history_at"] == "2026-11-03"
-    assert "last_history_precision" not in item
-
-
 def test_staleness_marker_reads_a_time_precision_value() -> None:
     from datetime import date
 
@@ -323,31 +274,3 @@ def test_check_meta_is_clean_when_logged_path_exists(
     assert summary["outcome"] == "clean"
     assert summary["counts_by_rule"] == {}
     assert summary["not_applicable"] == []
-
-
-def test_check_meta_logged_path_row_is_not_applicable_on_a_legacy_repo(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    repo = _init_repo(tmp_path, monkeypatch, schema=None)
-    (
-        repo
-        / ".aw"
-        / "records"
-        / "plans"
-        / "pending"
-        / "20261109-demo-01-lg0002-legacy.ipd.md"
-    ).write_text(
-        RecordBuilder().plan(
-            id6="lg0002",
-            status="to-review",
-            history=["- 2026-11-03 to-review (aw ipd scaffold): created"],
-            text_only=True,
-        ),
-        encoding="utf-8",
-    )
-
-    rc, recs = _check_meta_records(repo)
-    summary = recs[-1]
-    assert "meta.path-drift" not in summary["counts_by_rule"]
-    na_map = {row["row"]: row["status"] for row in summary["not_applicable"]}
-    assert na_map["logged-path"] == "not-applicable (legacy format)"

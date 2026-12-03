@@ -1,23 +1,17 @@
+---
+id: 71ibuy
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/71ibuy.jsonl; use `aw show 71ibuy`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: agy-run multi-mode executor and skeptical validator
 
-- Date: 2026-08-16
-- Kind: child
-- Concern: Antigravity/Gemini execution workflows require a unified, multi-mode runner that supports executing IPDs, authoring IPDs from specs, running prompt files, and executing raw prompts (`agy -c -p` equivalent) while enforcing a mandatory two-turn skeptical validation protocol to eliminate greenwashing, shallow tests, and unverified completion claims.
-- Scope: `tools/agy_run.py` (new unified runner), `tools/antigravity_execute_ipd.py` (compatibility wrapper), durable prompt templates in `tools/awphysical/` or `tools/prompts/`, and test coverage in `tools/test_agy_run.py` and `tools/awphysical/test_awphysical_tools.py`.
-- Status: executed
-- Set: agyrun
-- Order: 1
-- Highest E allocated: 07
-- Author: Antigravity (Gemini 3.7 Flash High)
-- Id: 71ibuy
-- Approval: 2026-08-16 human maintainer (chat) - approved IPD 71ibuy for execution
+## Concern
 
-## Workflow history
+Antigravity/Gemini execution workflows require a unified, multi-mode runner that supports executing IPDs, authoring IPDs from specs, running prompt files, and executing raw prompts (`agy -c -p` equivalent) while enforcing a mandatory two-turn skeptical validation protocol to eliminate greenwashing, shallow tests, and unverified completion claims.
 
-- 2026-08-16 draft (Antigravity (Gemini 3.7 Flash High)): created to address Gemini 3.7 Flash High execution faithfulness, multi-mode invocation, calibrated diligence framing, and automatic two-turn skeptical revalidation.
-- 2026-08-16 /plan-review (Antigravity (Gemini 3.7 Flash High)): APPROVE WITH REVISIONS APPLIED; readiness GO - PENDING HUMAN APPROVAL. Structural lint conforming. Applied PR-001 (Turn-1 failure halting before Turn-2 audit) and PR-002 (session continuity, isolation controls, and rich self-describing --help examples).
-- 2026-08-16 approved (human maintainer via chat): Status reviewed -> approved. Cleared for execution.
-- 2026-08-16 executed (Antigravity (Gemini 3.7 Flash High)): all E/V items completed and verified with automated test suite (59 unit tests passing).
+## Scope
+
+`tools/agy_run.py` (new unified runner), `tools/antigravity_execute_ipd.py` (compatibility wrapper), durable prompt templates in `tools/awphysical/` or `tools/prompts/`, and test coverage in `tools/test_agy_run.py` and `tools/awphysical/test_awphysical_tools.py`.
 
 ## Goal
 

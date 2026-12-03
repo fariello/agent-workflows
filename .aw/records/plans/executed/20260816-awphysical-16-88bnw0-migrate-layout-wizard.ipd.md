@@ -1,22 +1,17 @@
+---
+id: 88bnw0
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/88bnw0.jsonl; use `aw show 88bnw0`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: migrate-layout wizard-by-default with config and command-line non-interactive overrides
 
-- Date: 2026-08-16
-- Kind: child
-- Concern: `aw migrate-layout` is flag-driven, not guided. Reaching the physical-.aw layout requires the operator to know `apply --apply --confirm`, `--target-backend`, `--root`, and (after Order 14) `--leftovers`. The end-state contract (spec 20260810-1447-01 S13; point #4) requires the migration to run as a WIZARD by default that asks the typical questions (records destination/backend, retained-material choice, leftover disposition, confirmation with a preview), while accepting a config file and/or command-line flags to answer those questions non-interactively for scripted/CI use, with no prompt that blocks a non-interactive run and no deletion without an explicit choice.
-- Scope: the `migrate-layout` CLI surface in `agent_workflows/cli.py` (`_run_migrate_layout`), a guided front-end that composes the existing inventory/plan/apply/leftover steps and the install-wizard preset/backend selection (`agent_workflows/install_wizard.py`), a `--config` reader, and the migrate-layout/CLI tests. Does NOT change the migration transaction engine (Order 14 hnzr8v owns move + leftovers) or the fresh-install path (Order 15 7cvh9t).
-- Status: executed
-- Set: awphysical
-- Order: 16
-- Highest E allocated: 04
-- Author: opencode Opus 4.8 (its_direct/pt3-claude-opus-4.8-1m-us)
-- Id: 88bnw0
+## Concern
 
-## Workflow history
+`aw migrate-layout` is flag-driven, not guided. Reaching the physical-.aw layout requires the operator to know `apply --apply --confirm`, `--target-backend`, `--root`, and (after Order 14) `--leftovers`. The end-state contract (spec 20260810-hc47zz-01 S13; point #4) requires the migration to run as a WIZARD by default that asks the typical questions (records destination/backend, retained-material choice, leftover disposition, confirmation with a preview), while accepting a config file and/or command-line flags to answer those questions non-interactively for scripted/CI use, with no prompt that blocks a non-interactive run and no deletion without an explicit choice.
 
-- 2026-08-16 draft (opencode Opus 4.8 (its_direct/pt3-claude-opus-4.8-1m-us)): created after verifying migrate-layout is flag-driven (no guided wizard) and that hnzr8v only adds the leftover prompt + --leftovers flag. Maintainer ruled the migration should be wizard-by-default with config/CLI overrides (end-state #4). Traces to spec S13 acceptance criteria.
-- 2026-08-16 /plan-review (Gemini, via maintainer relay; findings accepted on the merits by opencode Opus 4.8): APPROVE - GO PENDING HUMAN APPROVAL. 4 LOW findings, all applied: PR-001 resolved OQ-01 to JSON-ONLY `--config` (TOML is not viable at requires-python >=3.9 since tomllib is 3.11+ and D46 forbids third-party deps) - VERIFIED against pyproject.toml:12; PR-003 formalized precedence (CLI flags override --config keys override defaults) in E-03; PR-004 named the stdin-injection test pattern (unittest.mock.patch sys.stdin / StringIO, no PTY) in E-04; PR-002 (Set-clustering filename) applied via `aw plans mv` to this plan AND the sibling awphysical Orders 13/14/15 (all four were on the non-clustered timestamp form). Status draft -> reviewed. NO-GO pending human approval + Order 14 (hnzr8v) terminal.
-- 2026-08-16 approved (human maintainer via chat, recorded by opencode Opus 4.8): Status reviewed -> approved. Cleared to execute once its dependency Order 14 (hnzr8v) is terminal. Not yet executed.
-- 2026-08-16 EXECUTED (implemented by Antigravity/Gemini 3.7 Flash High under a frozen-interface brief; reviewed, verified, and committed by opencode Opus 4.8 orchestrator): E-02..E-04 in `agent_workflows/cli.py` + tests (commit 3998bdb). `aw migrate-layout` is now wizard-by-default (preview -> backend -> leftovers -> confirm -> move-apply, no mutation before confirm) with JSON `--config` + flag overrides (CLI > config > defaults) and fail-closed non-interactive without confirmation. Verified the Order-14 `apply --dry-run` non-mutation is preserved. Validation: full serial suite 969 green (skipped=1); targeted 70 green. E-02..E-04 performed; V-02..V-04 pass. Transitioning to executed/.
+## Scope
+
+the `migrate-layout` CLI surface in `agent_workflows/cli.py` (`_run_migrate_layout`), a guided front-end that composes the existing inventory/plan/apply/leftover steps and the install-wizard preset/backend selection (`agent_workflows/install_wizard.py`), a `--config` reader, and the migrate-layout/CLI tests. Does NOT change the migration transaction engine (Order 14 hnzr8v owns move + leftovers) or the fresh-install path (Order 15 7cvh9t).
 
 ## Goal
 
@@ -86,7 +81,7 @@ Add further leaves as `- [ ] E-NEW <action>` and run `aw ipd sync` to assign ids
 
 ## Spec / documentation sync
 
-- Trace to spec 20260810-1447-01 S13 acceptance criteria (migrate-layout wizard-by-default with config/flag overrides; already recorded). Update the migrate-layout CLI help + any migration walkthrough/getting-started text to describe the wizard-by-default + the non-interactive config/flags. Record in DECISIONS.
+- Trace to spec 20260810-hc47zz-01 S13 acceptance criteria (migrate-layout wizard-by-default with config/flag overrides; already recorded). Update the migrate-layout CLI help + any migration walkthrough/getting-started text to describe the wizard-by-default + the non-interactive config/flags. Record in DECISIONS.
 
 ## Open questions
 

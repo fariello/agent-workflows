@@ -1,30 +1,17 @@
+---
+id: 45z93e
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/45z93e.jsonl; use `aw show 45z93e`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Remove a lane once its work is on main, at run end and on demand with aw lanes prune
 
-- Date: 2026-10-07
-- Kind: child
-- Concern: Lanes outlive their usefulness. Measured 2026-10-07: 11 lane worktrees under `.aw/worktrees/`, six of them with every commit already on `main` and nothing uncommitted (`3mv7li` and `9g97e5` merged on 2026-10-03, three review-sweep lanes whose runs had ended, `0bjke0` executed and merged), plus one branch git could not resolve (`aw/lane/685iq8`). Two gaps keep them: (1) a review-sweep lane is refused teardown when any review in it ended without a collected submission (event `review-sweep-lane-preserved`, reason `uncollected-submission` for `wn956n`, which never ran), because `lane_containment.teardown_review_sweep_lane` treats "no receipt" as "not collected" even for an item that started no turn; (2) the only path that reclaims a merged lane is `runner_shared.reclaim_lanes_on_interrupt`, which runs on interrupt only, so a lane that is merged later (by a later run, `aw oc integrate`, or a hand merge) is never revisited. There is no command to clean up.
-- Scope: (1) Count an item that started no turn (`fail-depend`, `not-run`, skipped before dispatch) as having nothing to collect in the review-sweep teardown; (2) at the END of every run, on both hosts, run the existing reclaim decision over this run's lanes (not only on interrupt); (3) add `aw lanes` with `list` (read-only table of every lane: owner, live or not, commits not on main, uncommitted files, verdict) and `prune` (dry run by default; `--apply` removes every lane that is reclaimable and not owned by a live process, through the existing R5.5 inventory gate); (4) report broken lane branches without touching them. EXCLUDES removing any lane with unmerged commits or uncommitted files, ever; author worktrees outside `aw/lane/*`; and the pre-existing interrupt path's behavior.
-- Scope-Paths: agent_workflows/lane_containment.py, agent_workflows/runner_shared.py, agent_workflows/oc_runipd.py, agent_workflows/agy_runipd.py, agent_workflows/lanes_cli.py, agent_workflows/cli.py, agent_workflows/command_surface.py, tests/test_lanes_prune.py, CHANGELOG.md, .aw/records/specs/implementing/20260901-7ckptx-01-7ckptx-worker-lane-containment.spec.md
-- Item-Dependencies: none
-- Status: executed
-- Work-Kind: bug
-- Priority: medium
-- Blocks-Release: next
-- Set: lanegc
-- Order: 1
-- Highest E allocated: 07
-- Author: opencode its_direct/pt3-claude-opus-5.5-1m-us
-- Id: 45z93e
-- Readiness: go-pending-approval
+## Concern
 
-## Workflow history
-- 2026-10-09 executed (aw agy run model=Gemini-3.8-Flash-High): aw agy run self-finalize: 45z93e verified (set lanegc, attempt 1).
-- 2026-10-09 approved (aw set): status set to approved
-- 2026-10-08 reviewed (aw set): APPROVE WITH REVISIONS APPLIED; see /plan-review record
-- 2026-10-08 /plan-review (opencode its_direct/pt3-claude-opus-5.5-1m-us): APPROVE WITH REVISIONS APPLIED; PR-001 (HIGH, fixed: run-end reuse of the interrupt reclaimer would snapshot preserved lanes and force-remove empty lanes around the R5.5 gate), PR-002 (HIGH, fixed: prune had no run/item context so the gate refuses every lane; new E-07 resolver), PR-003..PR-009 fixed. Record: .aw/records/reviews/20261007-lanegc-01-45z93e-remove-a-lane-once-its-work-is-on-main-at-run-end-and-on-dem.review.md Round 1.
-- 2026-10-07 to-review (aw set): authored review-ready at the maintainer's request 2026-10-07
+Lanes outlive their usefulness. Measured 2026-10-07: 11 lane worktrees under `.aw/worktrees/`, six of them with every commit already on `main` and nothing uncommitted (`3mv7li` and `9g97e5` merged on 2026-10-03, three review-sweep lanes whose runs had ended, `0bjke0` executed and merged), plus one branch git could not resolve (`aw/lane/685iq8`). Two gaps keep them: (1) a review-sweep lane is refused teardown when any review in it ended without a collected submission (event `review-sweep-lane-preserved`, reason `uncollected-submission` for `wn956n`, which never ran), because `lane_containment.teardown_review_sweep_lane` treats "no receipt" as "not collected" even for an item that started no turn; (2) the only path that reclaims a merged lane is `runner_shared.reclaim_lanes_on_interrupt`, which runs on interrupt only, so a lane that is merged later (by a later run, `aw oc integrate`, or a hand merge) is never revisited. There is no command to clean up.
 
-- 2026-10-07 draft (opencode its_direct/pt3-claude-opus-5.5-1m-us): created.
+## Scope
+
+(1) Count an item that started no turn (`fail-depend`, `not-run`, skipped before dispatch) as having nothing to collect in the review-sweep teardown; (2) at the END of every run, on both hosts, run the existing reclaim decision over this run's lanes (not only on interrupt); (3) add `aw lanes` with `list` (read-only table of every lane: owner, live or not, commits not on main, uncommitted files, verdict) and `prune` (dry run by default; `--apply` removes every lane that is reclaimable and not owned by a live process, through the existing R5.5 inventory gate); (4) report broken lane branches without touching them. EXCLUDES removing any lane with unmerged commits or uncommitted files, ever; author worktrees outside `aw/lane/*`; and the pre-existing interrupt path's behavior.
 
 ## Goal
 

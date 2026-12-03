@@ -1,37 +1,17 @@
+---
+id: wpv9r7
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/wpv9r7.jsonl; use `aw show wpv9r7`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Let runner turns ask the maintainer and take answers while the run is live (spec 6kwd2e)
 
-- Date: 2026-10-17
-- Kind: orchestrator
-- Concern: Spec `6kwd2e` (approved 2026-09-12, amended 2026-10-17 with R9 and R10) designs how a runner turn hands the maintainer a question and how the answer comes back while the run is still live, from a second terminal or a chat app; none of it is implemented. Measured 2026-10-17: the worker's question tool is denied, deferred questions are unread prose, no runner writes a question file, there is no answer command, and no notification exists (findings `xjsc9k`; reports `kdg4uz`, `cpcn9k`, `49sv63`, `js5p5k`).
-- Scope: Orchestration only: sequence the eleven children below and confirm each reaches `executed`. No code, test or record of its own.
-- Scope-Paths: .aw/records/plans/pending/20261017-qchan-00-wpv9r7-let-runner-turns-ask-the-maintainer-and-take-answers-while-t.ipd.md
-- Item-Dependencies: none
-- Status: executed
-- Readiness: go-pending-approval
-- Coverage: pass
-- Coverage-Fingerprint: b85cde20cc6e36c802f6da7579ba305f415cf0e130917abec4213e846fe312cd
-- Coverage-Checked: 2026-10-17 by uri/its_direct/pt3-claude-opus-5.5-1m-us
-- Work-Kind: feature
-- Priority: high
-- From-Spec: 6kwd2e
-- Set: qchan
-- Order: 0
-- Highest E allocated: 11
-- Author: opencode its_direct/pt3-claude-opus-5.5-1m-us
-- Id: wpv9r7
+## Concern
 
-## Workflow history
-- 2026-10-18 executed (aw oc run model=uri/its_direct/pt3-claude-opus-5.5-1m-us variant=high profile=opus): RETIRED as the orchestrator rollup step of a runner Set completion, not executed by an agent: every child of Set qchan reached executed, so the runner (run run-20261018T201524Z-4077155) retired this Order-0 plan as bookkeeping. Its own E-*/V-* items were NOT performed; the runner superseded them by enforcing the ordering, the isolation and the per-child merge gate. Justifying children: 0jooqz, epsti7, mtmqlm, j0ufrj, 8u071n, y1vjzp, 4kkcex, jshwxb, txl556, qrup8m, mrlblc, uqp95y.
-- 2026-10-18 note (opencode its_direct/pt3-claude-opus-5.5-1m-us): design input: until this Set lands, `Attended: required` plans run by opening an INTERACTIVE agent session (`aw work begin`, and the runners pause at a terminal) - DECISIONS D176, backlog rfofos. When runner turns can ask questions, attended plans should be able to run as ordinary turns through this channel, with the interactive hand-off kept as the fallback; keep the two consistent.
-- 2026-10-17 approved (aw set): status set to approved
-- 2026-10-17 reviewed (aw set): /plan-review (opencode its_direct/pt3-claude-opus-5.5-1m-us): APPROVE WITH REVISIONS APPLIED; PR-001, PR-002, PR-003
-- 2026-10-17 coverage pass (aw oc run): fingerprint b85cde20cc6e, model uri/its_direct/pt3-claude-opus-5.5-1m-us
-- 2026-10-17 coverage fail (aw oc run): fingerprint f631d4a35384, model uri/its_direct/pt3-claude-opus-5.5-1m-us
-- 2026-10-17 to-review (aw set): authored review-ready: orchestrates spec 6kwd2e (amended 2026-10-17) across 11 children; coverage pass
+Spec `6kwd2e` (approved 2026-09-12, amended 2026-10-17 with R9 and R10) designs how a runner turn hands the maintainer a question and how the answer comes back while the run is still live, from a second terminal or a chat app; none of it is implemented. Measured 2026-10-17: the worker's question tool is denied, deferred questions are unread prose, no runner writes a question file, there is no answer command, and no notification exists (findings `xjsc9k`; reports `kdg4uz`, `cpcn9k`, `49sv63`, `js5p5k`).
 
-- 2026-10-17 coverage pass (aw oc run): fingerprint 38eba791cd10, model uri/its_direct/pt3-claude-opus-5.5-1m-us
-- 2026-10-17 coverage fail (aw oc run): fingerprint ebd9fd2d83ab, model uri/its_direct/pt3-claude-opus-5.5-1m-us
-- 2026-10-17 draft (opencode its_direct/pt3-claude-opus-5.5-1m-us): created.
+## Scope
+
+Orchestration only: sequence the eleven children below and confirm each reaches `executed`. No code, test or record of its own.
 
 ## Goal
 

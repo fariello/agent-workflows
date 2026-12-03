@@ -1,18 +1,13 @@
 ---
 id: gczlvd
-created: 20261023
-set: revcost
-order: 01
-topic: []
-model: 
-kind: findings
 status: todo
-outcome: adopted
-summary: okj4bg Section 5 report: review-cost questions, commands, missing data, corrected facts
-consumed-by: [avg8qv]
 ---
-
+<!-- aw-managed: metadata lives in .aw/records/meta/gczlvd.jsonl; use `aw show gczlvd`; agents read .aw/AGENT_QUICKSTART.md -->
 # Research Findings: okj4bg Section 5 Report (Review-Cost Analysis)
+
+## Summary
+
+okj4bg Section 5 report: review-cost questions, commands, missing data, corrected facts
 
 ## 1. Questions and Commands
 

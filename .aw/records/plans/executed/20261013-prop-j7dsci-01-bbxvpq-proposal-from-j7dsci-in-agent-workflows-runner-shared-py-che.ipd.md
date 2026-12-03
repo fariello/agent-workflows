@@ -1,29 +1,17 @@
+---
+id: bbxvpq
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/bbxvpq.jsonl; use `aw show bbxvpq`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Make the lane hook-bypass check see a renamed file's deleted source so a rename inside executed/ is not refused
 
-- Date: 2026-10-13
-- Kind: child
-- Concern: Agent proposal from run `run-20261013T012222Z-1160687`, item `j7dsci`. `runner_shared.check_lane_hook_bypass` rebuilds a lane's net change in a disposable worktree at `base`, checks out `head` over it, and removes files deleted in `base..head` found with `git diff --name-only --diff-filter=D base head`. Git's default rename detection reports a moved file as `R`, not `D`, so the move's SOURCE is never removed: the disposable index shows the plan in BOTH `pending/` and `executed/`, which the staged-index `ipd-executed-transition-gate` hook reads as a raw ADD. That ADD is refused when the destination is in `executed/` and the source was ALREADY there (a rename inside `executed/`, e.g. a filename-date repair): the gate exempts an in-`executed/` edit only when `executed_transition_gate._staged_plan_executed_transitions` sees the same `- Id:` at the HEAD path, and an `A` has no HEAD blob. The observed case was exactly this: commit `0d15f3685` renamed `executed/20260101-instsafe-07-qrokie-...` to `executed/20260723-instsafe-07-qrokie-...` (`R099`). A pending->executed move is NOT affected: the gate refuses it without finalize evidence and accepts it with evidence whether or not the source is retained (review probe 2026-10-16). Measured 2026-10-16 (git 2.43.0, scratch repo, `git mv p/a.md e/a.md`): default `--diff-filter=D` prints nothing; with `--no-renames` it prints `p/a.md`. This repository only escapes the bug because its local `.git/config` sets `diff.renames false` (the proposal's interim workaround), which no clone, CI checkout, or managed repository inherits.
-- Scope: Pass `--no-renames` to the `git diff` in `check_lane_hook_bypass` so deleted rename sources are removed in the disposable worktree regardless of user or repo `diff.renames` config; add an outcome test that reproduces the refusal for a rename inside `executed/` under the REAL gate hook with rename detection forced ON (repo-local `git config diff.renames true`) and asserts it passes after the fix; give `leak_sanitizer._staged_files` (`--diff-filter=ACM`, which drops a renamed file from the staged leak scan under rename detection) the same `--no-renames` fix with its own test; audit the remaining `--diff-filter` calls in `agent_workflows/`. Does NOT change the hook, the gate, or the local `.git/config` (removing the workaround is the maintainer's choice, see OQ-01).
-- Scope-Paths: agent_workflows/runner_shared.py, tests/test_lane_rule_break_detection.py, agent_workflows/leak_sanitizer.py, tests/test_leak_sanitizer.py, CHANGELOG.md
-- Item-Dependencies: none
-- Status: executed
-- Readiness: go-pending-approval
-- Work-Kind: bug
-- Blocks-Release: next
-- Priority: medium
-- Set: prop-j7dsci
-- Order: 1
-- Highest E allocated: 04
-- Author: aw agy run model=Gemini-3.8-Flash-High (fleshed by opencode its_direct/pt3-claude-opus-5.5-1m-us)
-- Id: bbxvpq
+## Concern
 
-## Workflow history
-- 2026-10-16 executed (aw agy run model=Gemini-3.8-Flash-High): aw agy run self-finalize: bbxvpq verified (set prop-j7dsci, attempt 1).
-- 2026-10-16 approved (aw set): status set to approved
-- 2026-10-16 reviewed (opencode its_direct/pt3-claude-opus-5.5-1m-us): /plan-review: APPROVE WITH REVISIONS APPLIED; PR-001 PR-002 PR-003 PR-004
-- 2026-10-16 to-review (aw set): fleshed from the j7dsci agent proposal; defect reproduced 2026-10-16 (git 2.43.0); reclassified bug/medium gating next release
+Agent proposal from run `run-20261013T012222Z-1160687`, item `j7dsci`. `runner_shared.check_lane_hook_bypass` rebuilds a lane's net change in a disposable worktree at `base`, checks out `head` over it, and removes files deleted in `base..head` found with `git diff --name-only --diff-filter=D base head`. Git's default rename detection reports a moved file as `R`, not `D`, so the move's SOURCE is never removed: the disposable index shows the plan in BOTH `pending/` and `executed/`, which the staged-index `ipd-executed-transition-gate` hook reads as a raw ADD. That ADD is refused when the destination is in `executed/` and the source was ALREADY there (a rename inside `executed/`, e.g. a filename-date repair): the gate exempts an in-`executed/` edit only when `executed_transition_gate._staged_plan_executed_transitions` sees the same `- Id:` at the HEAD path, and an `A` has no HEAD blob. The observed case was exactly this: commit `0d15f3685` renamed `executed/20260101-instsafe-07-qrokie-...` to `executed/20260723-instsafe-07-qrokie-...` (`R099`). A pending->executed move is NOT affected: the gate refuses it without finalize evidence and accepts it with evidence whether or not the source is retained (review probe 2026-10-16). Measured 2026-10-16 (git 2.43.0, scratch repo, `git mv p/a.md e/a.md`): default `--diff-filter=D` prints nothing; with `--no-renames` it prints `p/a.md`. This repository only escapes the bug because its local `.git/config` sets `diff.renames false` (the proposal's interim workaround), which no clone, CI checkout, or managed repository inherits.
 
-- 2026-10-13 draft (aw agy run model=Gemini-3.8-Flash-High): created.
+## Scope
+
+Pass `--no-renames` to the `git diff` in `check_lane_hook_bypass` so deleted rename sources are removed in the disposable worktree regardless of user or repo `diff.renames` config; add an outcome test that reproduces the refusal for a rename inside `executed/` under the REAL gate hook with rename detection forced ON (repo-local `git config diff.renames true`) and asserts it passes after the fix; give `leak_sanitizer._staged_files` (`--diff-filter=ACM`, which drops a renamed file from the staged leak scan under rename detection) the same `--no-renames` fix with its own test; audit the remaining `--diff-filter` calls in `agent_workflows/`. Does NOT change the hook, the gate, or the local `.git/config` (removing the workaround is the maintainer's choice, see OQ-01).
 
 ## Goal
 

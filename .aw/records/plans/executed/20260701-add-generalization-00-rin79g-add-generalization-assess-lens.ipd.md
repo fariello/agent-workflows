@@ -1,17 +1,25 @@
+---
+id: rin79g
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/rin79g.jsonl; use `aw show rin79g`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Add an `assess-generalization` lens (productization / extensibility / configurability)
 
-- Date: 2026-07-01
-- Concern: framework capability addition (a new `assess-<concern>` lens)
-- Scope: add one lens to the `assess-*` family and wire it in. Touches
-  `.agents/workflows/assess/lenses/`, `.agents/workflows/index.md`, the generated
-  shims, `README.md`, `ARCHITECTURE.md`, `DECISIONS.md`. Source material: the review
-  prompt currently at `tmp/repository_generalization_extensibility_configurability_review_prompt.md`
-  (git-ignored scratch; to be discarded after distillation, per maintainer).
-- Status: EXECUTED (approved by maintainer 2026-07-01; slug "generalization" confirmed; all steps applied and validated)
-- Author: OpenCode (its_direct/pt3-claude-opus-4.8-1m-us)
-- Id: rin79g
-- Set: add-generalization (add generalization assess lens)
-- Order: 0
+## Concern
+
+framework capability addition (a new `assess-<concern>` lens)
+
+## Scope
+
+add one lens to the `assess-*` family and wire it in. Touches
+`.agents/workflows/assess/lenses/`, `.agents/workflows/index.md`, the generated
+shims, `README.md`, `ARCHITECTURE.md`, `DECISIONS.md`. Source material: the review
+prompt currently at `tmp/repository_generalization_extensibility_configurability_review_prompt.md`
+(git-ignored scratch; to be discarded after distillation, per maintainer).
+
+## Status-Note
+
+(approved by maintainer 2026-07-01; slug "generalization" confirmed; all steps applied and validated)
 
 ## Goal
 

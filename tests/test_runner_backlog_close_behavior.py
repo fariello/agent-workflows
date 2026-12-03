@@ -265,37 +265,133 @@ class _Repo:
             ".aw/records/specs",
         ):
             (root / rel).mkdir(parents=True, exist_ok=True)
+        (root / ".gitignore").write_text(".aw/state/\n", encoding="utf-8")
         subprocess.run(["git", "init", "-q", "."], cwd=root, check=True)
         subprocess.run(["git", "config", "user.email", "t@t"], cwd=root, check=True)
         subprocess.run(["git", "config", "user.name", "t"], cwd=root, check=True)
 
     def add_item(self, id6: str, **kw) -> Path:
         status = kw.get("status", "graduated")
-        path = (
-            self.root
-            / ".aw/records/backlog"
-            / status
-            / f"20260830-demo-01-{id6}-demo-item.backlog.md"
+        blocks_release = kw.get("blocks_release", "")
+        extra: dict[str, Any] = {}
+        if blocks_release:
+            extra["blocks_release"] = blocks_release
+        return Path(
+            RecordBuilder(self.root).backlog(
+                id6=id6,
+                status=status,
+                set="demo",
+                order=1,
+                slug="demo-item",
+                priority="medium",
+                work_kind="feature",
+                summary="a demo item",
+                when="2026-08-30",
+                history=[f"- 2026-08-30 {status} (test): created."],
+                **extra,
+            )
         )
-        path.write_text(_item_text(id6, **kw), encoding="utf-8")
-        return path
 
     def add_plan(self, id6: str, *, bucket: str = "pending", **kw) -> Path:
-        path = (
-            self.root
-            / ".aw/records/plans"
-            / bucket
-            / f"20260830-demo-0{kw.get('order', 1)}-{id6}-a-plan.ipd.md"
+        from_backlog = kw.get("from_backlog")
+        setid = kw.get("setid", "demo")
+        order = kw.get("order", 1)
+        status = kw.get("status", "executed" if bucket == "executed" else "approved")
+        raw_fields = kw.get("raw_fields")
+        extra: dict[str, Any] = {}
+        if from_backlog is not None:
+            extra["from_backlog"] = from_backlog
+        eff_raw: dict[str, Any] = {
+            "Concern": f"Test concern for plan {id6}.",
+            "Scope": f"Test scope for plan {id6}.",
+        }
+        if raw_fields:
+            eff_raw.update(raw_fields)
+        body = f"""## Goal
+Test goal for plan {id6}.
+
+## Detailed Implementation Checklist (TODO)
+### Task group 1: work
+- [ ] E-01 Work item
+  - Depends on: none
+  - Expected outcome: done
+  - Execution state: pending
+
+## Project conventions discovered (Step 0)
+None.
+
+## Findings
+None.
+
+## Proposed changes (ordered, validatable)
+1. E-01 do work.
+
+## Deferred / out of scope (with reason)
+- None.
+
+## Scope check
+- None.
+
+## Required tests / validation
+- None.
+
+## Spec / documentation sync
+- None.
+
+## Open questions
+- None.
+
+## Validation and cross-check (verify before reporting done)
+- [ ] V-01 validates E-01
+  - Required evidence: check.
+  - Observed evidence:
+  - Result: pending
+
+## Approval and execution gate
+- Size assessment: standard
+- Cohesion rationale: not required"""
+        return Path(
+            RecordBuilder(self.root).plan(
+                id6=id6,
+                plan_role="child",
+                title=f"Test Plan {id6}",
+                author="test",
+                when="2026-08-30",
+                set=setid,
+                order=order,
+                slug="a-plan",
+                status=status,
+                disposition=bucket,
+                scope_paths="README.md",
+                item_dependencies="none",
+                priority="medium",
+                work_kind="feature",
+                approval="2026-08-30, test",
+                readiness="go-pending-approval",
+                history=[
+                    "- 2026-08-30 /plan-review (test): APPROVE. Readiness: GO - PENDING HUMAN APPROVAL.",
+                    f"- 2026-08-30 {status} (test): created.",
+                ],
+                body=body,
+                raw_fields=eff_raw,
+                **extra,
+            )
         )
-        path.write_text(_plan_text(id6, **kw), encoding="utf-8")
-        return path
 
     def add_spec(self, id6: str, **kw) -> Path:
-        path = (
-            self.root / ".aw/records/specs" / f"20260830-{id6}-01-{id6}-a-spec.spec.md"
+        status = kw.get("status", "draft")
+        from_backlog = kw["from_backlog"]
+        return Path(
+            RecordBuilder(self.root).spec(
+                id6=id6,
+                title=id6,
+                when="2026-08-30",
+                status=status,
+                slug="a-spec",
+                from_backlog=from_backlog,
+                body="## Summary\n\nA spec.",
+            )
         )
-        path.write_text(_spec_text(id6, **kw), encoding="utf-8")
-        return path
 
     def rel(self, path: Path) -> str:
         return str(path.resolve().relative_to(self.root.resolve()))
@@ -454,7 +550,12 @@ class TestClosingRules(_RepoCase):
                     repo.root, "bbbbbb", [repo.rel(spec)]
                 )
                 self.assertTrue(verdict.close, f"{status}: {verdict.reason}")
-                verdicts[status] = (verdict.close, verdict.rule, verdict.evidence)
+                self.assertEqual(verdict.evidence, repo.rel(spec))
+                verdicts[status] = (
+                    verdict.close,
+                    verdict.rule,
+                    Path(verdict.evidence).name,
+                )
         self.assertEqual(
             len(set(verdicts.values())),
             1,
@@ -794,7 +895,15 @@ class TestClosesEndToEnd(_RepoCase):
         self.assertTrue(record["closed"], record["reason"])
         self.assertIsNotNone(record["commit"])
         porcelain = subprocess.run(
-            ["git", "status", "--porcelain", "-uall", "--", ".aw/records/backlog"],
+            [
+                "git",
+                "status",
+                "--porcelain",
+                "-uall",
+                "--",
+                ".aw/records/backlog",
+                ".aw/records/meta",
+            ],
             cwd=self.repo.root,
             capture_output=True,
             text=True,
@@ -802,13 +911,14 @@ class TestClosesEndToEnd(_RepoCase):
         ).stdout.strip()
         self.assertEqual(porcelain, "")
         files = subprocess.run(
-            ["git", "show", "--name-only", "--format=", "HEAD"],
+            ["git", "show", "--name-only", "--no-renames", "--format=", "HEAD"],
             cwd=self.repo.root,
             capture_output=True,
             text=True,
             check=True,
         ).stdout.split()
-        self.assertEqual(len(files), 2, files)
+        self.assertEqual(len(files), 3, files)
+        self.assertIn(".aw/records/meta/bbbbbb.jsonl", files)
         for path in files:
             self.assertIn("bbbbbb", Path(path).name)
 
@@ -1591,15 +1701,50 @@ class TestCommittedTreeBacklogCloseIntegritySelfCheck(unittest.TestCase):
             ".aw/records/plans/executed",
         ):
             (self.root / rel).mkdir(parents=True, exist_ok=True)
+        (self.root / ".gitignore").write_text(".aw/state/\n", encoding="utf-8")
 
     def _item(self, path: Path, id6: str, status: str) -> None:
-        path.write_text(_item_text(id6, status=status), encoding="utf-8")
+        meta_log = self.root / ".aw/records/meta" / f"{id6}.jsonl"
+        if meta_log.exists():
+            path.write_text(_item_text(id6, status=status), encoding="utf-8")
+            return
+        written = Path(
+            RecordBuilder(self.root).backlog(
+                id6=id6,
+                status=status,
+                set="demo",
+                order=1,
+                slug="test",
+                priority="medium",
+                work_kind="feature",
+                summary="a demo item",
+                when="2026-01-01",
+                history=[f"- 2026-01-01 {status} (test): created."],
+            )
+        )
+        assert written == path
 
     def _plan(self, path: Path, id6: str, from_backlog: str) -> None:
-        path.write_text(
-            _plan_text(id6, from_backlog=from_backlog, bucket="executed"),
-            encoding="utf-8",
+        written = Path(
+            RecordBuilder(self.root).plan(
+                id6=id6,
+                plan_role="child",
+                title=f"Test Plan {id6}",
+                author="test",
+                when="2026-01-01",
+                set="demo",
+                order=1,
+                slug="test",
+                status="executed",
+                disposition="executed",
+                scope_paths="README.md",
+                item_dependencies="none",
+                priority="medium",
+                work_kind="feature",
+                from_backlog=from_backlog,
+            )
         )
+        assert written == path
 
     def test_committed_tree_addition_only_duplicate_is_detected(self):
         """Shape A: A commit leaves two copies in HEAD, working tree has one."""

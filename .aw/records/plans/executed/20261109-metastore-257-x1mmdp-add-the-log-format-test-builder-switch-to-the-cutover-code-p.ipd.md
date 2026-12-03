@@ -1,47 +1,17 @@
+---
+id: x1mmdp
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/x1mmdp.jsonl; use `aw show x1mmdp`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Add the log-format test builder switch to the cutover code patch
 
-- Date: 2026-11-09
-- Kind: child
-- Concern: `cxxmyv` E-07 switched the shared test record builder and the field assertion helper to the log format inside the attended cutover turn. On `main` before the cutover that switch would make the suite test a format `main` does not use, so it belongs in the one cutover commit (spec `4sd62s` 5.2, C10a); it can be prepared as part of the inert cumulative code patch (round-3 split, research `nj8zdp`).
-- Scope: In an isolated scratch worktree `.aw/state/x1mmdp/scratch` with both cutover patches applied (after the split children `hdwqex`, `89mtbl`, the prerequisite production-fix children `fljn9b`, `szykgd`, `otin36`, `p109wy`, `q6fiws`, `j1f454`, `lec341`, `3e0vfy`, `6cltab`, `ztvubn`, `639g02`, `0lt393`, the test-conversion batch children `nv3upa`, `cugg3w`, `psm9ac`, `x8id25`, `e0g2gt`, `qi0kl6`, `x3mig6`, `pxg4li`, `rvwuqc`, and the unmarked-tier triage child `goesob` plus its follow-on batches have switched the builder, fixed production log-awareness and cutover defects, and converted the failing test modules), verify and settle every `setter-byte, exact spelling` row across `iog3cw` F-28, `rdg0qv` F-29, and `w13bkp` F-31, verify the literal-input legacy tests point at `m0001`, settle the `tests/fixtures/review-pilot/plans/` corpus and `tests/test_review_pilot.py`, pass the deferred slow integration suite `tests/test_record_builder_slow.py` (deferred from `89mtbl` OQ-01), run both the bare core gate and `make test-all` to assemble the authoritative final refusal list in F-03, and regenerate `.aw/system/cutover/metastore-code.cutover.patch`. The builder switch (former E-02) moved to `89mtbl`. Make no live code or test changes outside `- Scope-Paths:`.
-- Scope-Paths: .aw/records/plans/pending/20261109-metastore-257-x1mmdp-add-the-log-format-test-builder-switch-to-the-cutover-code-p.ipd.md, .aw/system/cutover/metastore-code.cutover.patch
-- Scope-Exceeded: .aw/records/backlog/open/20261130-xv1teq-01-xv1teq-fix-main-regression-from-05e11968a-in-tests-test-r.backlog.md (defect-report backlog carrier xv1teq filed per runner prompt auto-reconciled by aw agy run)
-- Item-Dependencies: executed:0lt393, executed:0udx0g, executed:1ajqaa, executed:3e0vfy, executed:3ekfua, executed:5chdxb, executed:639g02, executed:6cltab, executed:73tx2x, executed:87rvs2, executed:89mtbl, executed:8ath4d, executed:90iqr1, executed:9zkk8s, executed:aqc3m6, executed:clors0, executed:cugg3w, executed:dcerjg, executed:e0g2gt, executed:fljn9b, executed:g1hcns, executed:g45vyv, executed:g5hpbb, executed:goesob, executed:hdwqex, executed:iog3cw, executed:j1f454, executed:jyadvf, executed:lec341, executed:m5z8h9, executed:nv3upa, executed:otin36, executed:p109wy, executed:psm9ac, executed:pxg4li, executed:q0vo0y, executed:q6fiws, executed:qh6a6q, executed:qi0kl6, executed:rdg0qv, executed:rvwuqc, executed:szykgd, executed:ucz8ng, executed:w13bkp, executed:x3mig6, executed:x8id25, executed:ya4ee4, executed:zgyna1, executed:ztvubn
-- Status: executed
-- Review-Depth: standard
-- Readiness: go-pending-approval
-- From-Spec: 4sd62s
-- Work-Kind: feature
-- Priority: high
-- Blocks-Release: next
-- Set: metastore
-- Order: 257
-- Highest E allocated: 05
-- Author: opencode its_direct/pt3-claude-opus-5.5-1m-us
-- Id: x1mmdp
+## Concern
 
-## Workflow history
-- 2026-11-30 executed (aw agy run model=Gemini-4-Neon-High): aw agy run self-finalize: x1mmdp verified (set metastore, attempt 1). [Scope reconciliation - out-of-scope .aw/records/backlog/open/20261130-xv1teq-01-xv1teq-fix-main-regression-from-05e11968a-in-tests-test-r.backlog.md: defect-report backlog carrier xv1teq filed per runner prompt (auto-reconciled by aw agy run)]
-- 2026-11-28 note (antigravity/gemini): goesob E-05 (research 6wh98r) authored follow-on Orders 329-340 ahead of x1mmdp: 3ekfua (H1: fix mquirg, vmkwi7, jxfxhu, 0dfbki, 1aoth6), m5z8h9 (H2: fix 876ozw, uxbs0h, 65mw7f), and unmarked conversion batches U01-U10 (ucz8ng, jyadvf, g1hcns, qh6a6q, 5chdxb, 73tx2x, 9zkk8s, q0vo0y, 0udx0g, 8ath4d) covering all 225 class-(b) modules (1,342 nodes); added executed:<id6> edges to x1mmdp and E-238..E-249 to 63ib9r.
-- 2026-11-28 note (antigravity/gemini): run run-20261128T034644Z-479405 attempt 2: per maintainer Option 3 answer to 06-x1mmdp-a1-x1mmdp-full-suite-unmarked-split, resolved OQ-02 and authored prerequisite Orders 325-328 ahead of x1mmdp: 0lt393 (fix ysg51c, xozued, tceuo7, do9t8w), pxg4li (missed core batch G1: 4 lint/dependency modules), rvwuqc (missed core batch G2: 11 remaining core modules + 2 slow modules for 0 core failures), and goesob (chunked unmarked failure-class triage and follow-on batch plan authoring); updated x1mmdp and 63ib9r dependencies; code patch unchanged.
-- 2026-11-28 note (antigravity/gemini): run run-20261128T034644Z-479405 attempt 1 performed E-01 (V-01 pass, base tree 135a42d3a9c62e399a9c409a69bce5e549ac22ac), audited E-03 (test_backlog.py and test_spec_id6_filenames.py passed 66/66; m0001 imports verified; 4 rdg0qv rows remain in test_plan_priority_required.py) and tests/test_record_builder_slow.py (7/7 pass), and blocked at E-04: three-tier census found 1482 real failures across 253 modules (73 core across 15 missed modules, 1387 unmarked across 234 never-censused modules, 22 slow/livecorpus across 10 modules including 11 live-repo refusals) plus 4 production/docs-patch defects (ysg51c, xozued, tceuo7, do9t8w) and follow-up dx2zh7; OQ-02 opened; code patch unchanged.
-- 2026-11-27 same-status (aw set): Add prerequisite Orders 323 (ztvubn) and 324 (639g02) ahead of x1mmdp
-- 2026-11-27 note (antigravity/gemini): added Order 322 prerequisite 6cltab (CLI creator log fields 0b3ynm and aw find bare-repo context 2etrjf) and adopted deferred slow integration test tests/test_record_builder_slow.py in E-04/V-04 per maintainer answer to run-20261127T045218Z-1963184 question 219-89mtbl-a1-89mtbl-slow-tests-circular-dep.
-- 2026-11-26 approved (aw set): status set to approved
-- 2026-11-26 /plan-review (antigravity/gemini): APPROVE WITH REVISIONS APPLIED; PR-001..PR-005 FIXED; review record .aw/records/reviews/20261109-metastore-257-x1mmdp-add-the-log-format-test-builder-switch-to-the-cutover-code-p.review.md
-- 2026-11-26 to-review (aw set): demoted approved -> to-review: APPROVAL WITHDRAWN: re-review requested via agy review
-- 2026-11-26 note (antigravity/gemini): added Order 321 prerequisite 3e0vfy (plan_readiness, readiness_recheck, status_set, artifact_refs, and artifact_adopt log-awareness fix) ahead of x3mig6 per maintainer answer to run-20261126T055808Z-863961 question 06-x3mig6-a1-batch-f-production-log-aware-gaps.
-- 2026-11-26 note (antigravity/gemini): added Order 319 prerequisite j1f454 (selectors status matching, typed-subject ownership, and artifact_rename --to-id6 log-awareness fix) and Order 320 prerequisite lec341 (research_cmd create, research_refs renames, and research_archive moves log-awareness fix) ahead of qi0kl6 per maintainer answer to run-20261126T055808Z-863961 question 05-qi0kl6-a1-batch-e-production-log-aware-gaps.
-- 2026-11-26 note (antigravity/gemini): added Order 317 prerequisite p109wy (review mirrors, prompt metadata, and check_engine priority log-awareness fix) and Order 318 prerequisite q6fiws (coverage_record, readiness, runner, and review-sequence log-awareness fix) ahead of e0g2gt per maintainer answer to run-20261126T055808Z-863961 question 04-e0g2gt-a1-batch-d-production-log-aware-gaps.
-- 2026-11-26 note (antigravity/gemini): added Order 316 prerequisite otin36 (ipd_lifecycle, partition, plans, untooled-range, hooks, and meta_repair log-awareness fix) ahead of x8id25 per recovery of run-20261126T020242Z-3080634 parked x8id25 OQ-01 Option 1.
-- 2026-11-26 note (antigravity/gemini): added Order 315 prerequisite szykgd (specs, releases, spec-link, search, and dep-gate log-awareness fix) ahead of psm9ac per maintainer answer to run-20261126T020242Z-3080634 question 05-psm9ac-a1-batch-b-production-log-aware-gaps.
-- 2026-11-26 note (antigravity/gemini): added Order 314 prerequisite fljn9b (backlog log-awareness fix) ahead of cugg3w per maintainer answer to run-20261126T020242Z-3080634 question 04-cugg3w-a1-backlog-log-aware-gap.
-- 2026-11-26 note (opencode its_direct/pt3-claude-opus-5.5-1m-us): run run-20261125T162650Z-1337442 attempt 2: split per the maintainer answer to 06-x1mmdp-a1-Q-01 ("Split into new children; fix jycxw8 first"); E-02 moved to 89mtbl, test conversion to nv3upa..x3mig6, jycxw8 fix to hdwqex; this plan narrowed to E-03..E-05 and now depends on all nine; OQ-01 resolved.
-- 2026-11-25 note (opencode its_direct/pt3-claude-opus-5.5-1m-us): run run-20261125T162650Z-1337442 attempt 1 performed E-01 (V-01 pass) and blocked at E-02: the switch is a suite-wide conversion (F-05 to F-07, OQ-01, backlog ldfefd); code patch unchanged.
-- 2026-11-16 approved (aw set): status set to approved
-- 2026-11-14 reviewed (aw set): APPROVE WITH REVISIONS APPLIED; PR-001..PR-005 FIXED
-- 2026-11-14 /plan-review (antigravity/gemini): APPROVE WITH REVISIONS APPLIED; PR-001..PR-005 FIXED; review record .aw/records/reviews/20261109-metastore-257-x1mmdp-add-the-log-format-test-builder-switch-to-the-cutover-code-p.review.md
-- 2026-11-09 to-review (opencode its_direct/pt3-claude-opus-5.5-1m-us): split from cxxmyv (round 3, research nj8zdp guidance).
+`cxxmyv` E-07 switched the shared test record builder and the field assertion helper to the log format inside the attended cutover turn. On `main` before the cutover that switch would make the suite test a format `main` does not use, so it belongs in the one cutover commit (spec `4sd62s` 5.2, C10a); it can be prepared as part of the inert cumulative code patch (round-3 split, research `nj8zdp`).
+
+## Scope
+
+In an isolated scratch worktree `.aw/state/x1mmdp/scratch` with both cutover patches applied (after the split children `hdwqex`, `89mtbl`, the prerequisite production-fix children `fljn9b`, `szykgd`, `otin36`, `p109wy`, `q6fiws`, `j1f454`, `lec341`, `3e0vfy`, `6cltab`, `ztvubn`, `639g02`, `0lt393`, the test-conversion batch children `nv3upa`, `cugg3w`, `psm9ac`, `x8id25`, `e0g2gt`, `qi0kl6`, `x3mig6`, `pxg4li`, `rvwuqc`, and the unmarked-tier triage child `goesob` plus its follow-on batches have switched the builder, fixed production log-awareness and cutover defects, and converted the failing test modules), verify and settle every `setter-byte, exact spelling` row across `iog3cw` F-28, `rdg0qv` F-29, and `w13bkp` F-31, verify the literal-input legacy tests point at `m0001`, settle the `tests/fixtures/review-pilot/plans/` corpus and `tests/test_review_pilot.py`, pass the deferred slow integration suite `tests/test_record_builder_slow.py` (deferred from `89mtbl` OQ-01), run both the bare core gate and `make test-all` to assemble the authoritative final refusal list in F-03, and regenerate `.aw/system/cutover/metastore-code.cutover.patch`. The builder switch (former E-02) moved to `89mtbl`. Make no live code or test changes outside `- Scope-Paths:`.
 
 ## Goal
 

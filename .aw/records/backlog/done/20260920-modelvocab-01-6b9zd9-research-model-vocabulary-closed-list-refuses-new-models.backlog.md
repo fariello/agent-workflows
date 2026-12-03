@@ -1,17 +1,8 @@
-- Id: 6b9zd9
-- Status: done
-- Graduated-To: modelvocab
-- Blocks-Release: next
-- Set: modelvocab
-- Priority: high
-- Work-Kind: bug
-- Summary: Research model vocabulary is a closed list in code, so aw refuses correct artifacts from any new model or variant (Gemini 4, GPT-5.5, DeepSeek, a new reasoning tier); make it an editable data file with an add verb and a warn-not-refuse validator
-
-## Workflow history
-- 2026-09-30 set (aw backlog): closed by aw oc run: IPD t38a4o executed (every IPD carrier is executed and this run executed .aw/records/plans/executed/20260928-modelvocab-01-t38a4o-make-the-research-model-vocabulary-an-open-data-driven-set-w.ipd.md); evidence .aw/records/plans/executed/20260928-modelvocab-01-t38a4o-make-the-research-model-vocabulary-an-open-data-driven-set-w.ipd.md
-- 2026-09-28 set (aw backlog): graduated by run run-20260928T235632Z-1358353: t38a4o
-- 2026-09-20 created (aw backlog): Research model vocabulary is a closed list in code, so aw refuses correct artifacts from any new model or variant (Gemini 4, GPT-5.5, DeepSeek, a new reasoning tier); make it an editable data file with an add verb and a warn-not-refuse validator
-
+---
+id: 6b9zd9
+status: done
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/6b9zd9.jsonl; use `aw show 6b9zd9`; agents read .aw/AGENT_QUICKSTART.md -->
 MEASURED 2026-09-20 while filing three skill-runtime research reports. The third was written by
 Google Gemini 3.1 Pro with variant "Deep Think". `aw research mv i5gj61 --model gemini31prodeepthink`
 REFUSED:
@@ -21,6 +12,10 @@ REFUSED:
 There is no way to record the true author, so the artifact is filed with an EMPTY `model:` facet in a
 three-model comparison set whose other two members ARE named. The provenance the field exists to carry
 is simply lost.
+
+## Summary
+
+Research model vocabulary is a closed list in code, so aw refuses correct artifacts from any new model or variant (Gemini 4, GPT-5.5, DeepSeek, a new reasoning tier); make it an editable data file with an add verb and a warn-not-refuse validator
 
 ## The defect
 
@@ -79,7 +74,7 @@ it.
 - A typo (`sonnet5hgih`) would now be RECORDED rather than rejected, so the warning must be loud and
   `aw research index --check` should report an unrecognized model as drift, keeping a mechanical
   surface that catches it.
-- Spec `20260730-2152-01-agents-artifact-organization` requirement E3 makes `<model>` an ENUMERATED
+- Spec `20260730-oho30q-01-oho30q-agents-artifact-organization` requirement E3 makes `<model>` an ENUMERATED
   `[Must]` and section 5.4 carries the vocabulary plus the extension rule. E3 ITSELF must change, not
   just the token list, so this is a real spec amendment and not a list edit.
 - The reasoning-effort-in-identity decision from the 2026-09-08 amendment is CORRECT and must survive:

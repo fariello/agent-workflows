@@ -1,10 +1,9 @@
+---
+subject: 7dz3wv
+subject_type: ipd
+---
+<!-- aw-managed: review metadata lives in .aw/records/meta/7dz3wv.jsonl; use aw show 7dz3wv; agents read .aw/AGENT_QUICKSTART.md -->
 # Review: document the per-host verification flag contract in spec 25kzda and pin it with a test, child 7dz3wv (Set xdgorn)
-
-- Subject-Id: 7dz3wv
-- Subject-Type: ipd
-- Reviewed-At: 2026-09-28
-- Reviewer: opencode its_direct/pt3-claude-opus-5-1m-us
-- Verdict: APPROVE WITH REVISIONS APPLIED
 
 ## Round 1
 

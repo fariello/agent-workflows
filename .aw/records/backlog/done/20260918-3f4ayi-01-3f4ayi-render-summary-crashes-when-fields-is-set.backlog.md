@@ -1,17 +1,8 @@
-- Id: 3f4ayi
-- Status: done
-- Graduated-To: 3f4ayi
-- Blocks-Release: next
-- Set: 3f4ayi
-- Priority: medium
-- Work-Kind: bug
-- Summary: AgentRenderer.render_summary crashes whenever --fields is set
-
-## Workflow history
-- 2026-09-28 set (aw backlog): closed by aw oc run: IPD gygujf executed (every IPD carrier is executed and this run executed .aw/records/plans/executed/20260928-3f4ayi-01-gygujf-make-an-aw-agent-v1-field-projection-preserve-every-per-kind.ipd.md); evidence .aw/records/plans/executed/20260928-3f4ayi-01-gygujf-make-an-aw-agent-v1-field-projection-preserve-every-per-kind.ipd.md
-- 2026-09-28 set (aw backlog): graduated by run run-20260928T034313Z-2200079: gygujf
-- 2026-09-18 created (aw backlog): AgentRenderer.render_summary crashes whenever --fields is set
-
+---
+id: 3f4ayi
+status: done
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/3f4ayi.jsonl; use `aw show 3f4ayi`; agents read .aw/AGENT_QUICKSTART.md -->
 REPRODUCED 2026-09-18 while executing runanalytics Order 09 (ixis0c) E-01. Order 08 (mm5p3v) DOCUMENTED this defect in a code comment in `run_analytics_cli._emit_query_agent` and worked around it, but filed no backlog item, so it had no carrier a gate could see. This item is that carrier.
 
 REPRODUCTION, exact:
@@ -34,3 +25,7 @@ IT IS CURRENTLY MASKED, NOT ABSENT. `run_analytics_cli._emit_query_agent` avoids
 SUGGESTED FIX, one of: (a) make `filter_record_fields` preserve the per-kind required fields, not just the shared mandatory ones, so a projection can never produce an invalid record; or (b) make `render_summary` ignore `context.fields` explicitly and document that a summary's counts are never projectable. (a) is the more general fix; (b) matches the semantics Order 08 reasoned its way to. Either way, add a test that renders a summary with `fields` set and asserts a VALID record rather than a raise.
 
 NOT FIXED IN ixis0c: `renderers.py` and `agent_schema.py` are in neither Order 08's nor Order 09's Scope-Paths.
+
+## Summary
+
+AgentRenderer.render_summary crashes whenever --fields is set

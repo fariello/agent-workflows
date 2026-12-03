@@ -1,32 +1,17 @@
+---
+id: gzhw9c
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/gzhw9c.jsonl; use `aw show gzhw9c`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Align spec ecmw83 with the shipped AGENTS.md writing-standard paragraph and dash ruling
 
-- Date: 2026-10-25
-- Kind: child
-- Concern: Spec `ecmw83` R-05 requires a managed `AGENTS.md` paragraph pointing to the writing standard, and a dash rule widened to specs, backlog items, and plans in the execution contract, `GUIDING_PRINCIPLES.md` P13, `CONTRIBUTING.md`, `GEMINI.md`, `prose-style.md`, and `intent-audit.md`. Maintainer commit `0cbfcc706` already shipped the paragraph (`### Technical writing standard` in `engine.agents_pointer_prose`, regenerated into `AGENTS.md`, tested by `tests/test_technical_writing_delivery.py`) and deliberately kept the existing dash split. The maintainer confirmed that ruling on 2026-11-05 (plan `g4719s` OQ-02: keep the shipped file and its dash ruling, amend the spec, reconsider Orders 02 and 03). So the original E-items are either done or contradict that ruling. What remains is that spec `ecmw83` R-05, AC-03, N1, and N2 still describe the superseded design.
-- Scope: Amend spec `ecmw83` R-05, AC-03, N1, and N2 to describe the shipped paragraph, the kept dash split, and the shipped standard's scope; confirm the shipped state with the existing delivery test and the block regeneration check. EXCLUDES any change to `engine.py`, `AGENTS.md`, P13, `CONTRIBUTING.md`, `GEMINI.md`, `prose-style.md`, `intent-audit.md`, or DECISIONS (the shipped text already matches the ruling), the spec rows that Order 01 `g4719s` amends (R-01, R-02, MD-2, AC-01, AC-02), and R-07 (Order 03).
-- Scope-Paths: .aw/records/specs/to-review/20261025-writestd-01-ecmw83-writing-standard.spec.md
-- Item-Dependencies: executed:g4719s
-- Status: executed
-- Readiness: go-pending-approval
-- Review-Depth: simple
-- Work-Kind: feature
-- Priority: high
-- From-Backlog: qph7c5
-- From-Spec: ecmw83
-- Set: writestd
-- Order: 2
-- Highest E allocated: 02
-- Author: opencode its_direct/pt3-claude-opus-5.5-1m-us
-- Id: gzhw9c
+## Concern
 
-## Workflow history
-- 2026-11-07 executed (aw agy run model=Gemini-3.8-Flash-High): aw agy run self-finalize: gzhw9c verified (set writestd, attempt 1).
-- 2026-11-07 approved (aw set): status set to approved
-- 2026-11-06 reviewed (aw set): /plan-review round 1: APPROVE WITH REVISIONS APPLIED; PR-001..PR-005 fixed
-- 2026-11-05 /plan-review (opencode/its_direct/pt3-claude-opus-5.5-1m-us): APPROVE WITH REVISIONS APPLIED; re-scoped to a spec amendment after the g4719s OQ-02 ruling; PR-001..PR-005 FIXED; review record .aw/records/reviews/20261025-writestd-02-gzhw9c-add-the-writing-standard-paragraph-to-the-agents-md-managed.review.md
-- 2026-10-26 to-review (aw set): authored review-ready from spec ecmw83 / backlog qph7c5
+Spec `ecmw83` R-05 requires a managed `AGENTS.md` paragraph pointing to the writing standard, and a dash rule widened to specs, backlog items, and plans in the execution contract, `GUIDING_PRINCIPLES.md` P13, `CONTRIBUTING.md`, `GEMINI.md`, `prose-style.md`, and `intent-audit.md`. Maintainer commit `0cbfcc706` already shipped the paragraph (`### Technical writing standard` in `engine.agents_pointer_prose`, regenerated into `AGENTS.md`, tested by `tests/test_technical_writing_delivery.py`) and deliberately kept the existing dash split. The maintainer confirmed that ruling on 2026-11-05 (plan `g4719s` OQ-02: keep the shipped file and its dash ruling, amend the spec, reconsider Orders 02 and 03). So the original E-items are either done or contradict that ruling. What remains is that spec `ecmw83` R-05, AC-03, N1, and N2 still describe the superseded design.
 
-- 2026-10-26 draft (opencode its_direct/pt3-claude-opus-5.5-1m-us): created.
+## Scope
+
+Amend spec `ecmw83` R-05, AC-03, N1, and N2 to describe the shipped paragraph, the kept dash split, and the shipped standard's scope; confirm the shipped state with the existing delivery test and the block regeneration check. EXCLUDES any change to `engine.py`, `AGENTS.md`, P13, `CONTRIBUTING.md`, `GEMINI.md`, `prose-style.md`, `intent-audit.md`, or DECISIONS (the shipped text already matches the ruling), the spec rows that Order 01 `g4719s` amends (R-01, R-02, MD-2, AC-01, AC-02), and R-07 (Order 03).
 
 ## Goal
 

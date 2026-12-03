@@ -1,10 +1,9 @@
+---
+subject: sq61qd
+subject_type: ipd
+---
+<!-- aw-managed: review metadata lives in .aw/records/meta/sq61qd.jsonl; use aw show sq61qd; agents read .aw/AGENT_QUICKSTART.md -->
 # Review: bounds-check the retry budget at the spec's 0..10 on the shipped helper
-
-- Subject-Id: sq61qd
-- Subject-Type: ipd
-- Reviewed-At: 2026-09-04
-- Reviewer: opencode its_direct/pt3-claude-opus-5-1m-us
-- Verdict: APPROVE WITH REVISIONS APPLIED
 
 ## Round 1
 

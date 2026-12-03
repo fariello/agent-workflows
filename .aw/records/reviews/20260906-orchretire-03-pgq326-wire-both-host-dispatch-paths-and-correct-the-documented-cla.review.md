@@ -1,11 +1,13 @@
+---
+subject: pgq326
+subject_type: ipd
+---
+<!-- aw-managed: review metadata lives in .aw/records/meta/pgq326.jsonl; use aw show pgq326; agents read .aw/AGENT_QUICKSTART.md -->
 # Review: wire both host dispatch paths and correct the documented claim (child pgq326, Set orchretire)
 
-- Subject-Id: pgq326
-- Subject-Type: ipd
-- Reviewed-At: 2026-09-06
-- Reviewer: opencode its_direct/pt3-claude-opus-5-1m-us
-- Verdict: APPROVE WITH REVISIONS APPLIED
-- Readiness: go-pending-approval
+## Readiness
+
+go-pending-approval
 
 ## Round 1
 

@@ -1,12 +1,20 @@
+---
+id: 5gdzyz
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/5gdzyz.jsonl; use `aw show 5gdzyz`; agents read .aw/AGENT_QUICKSTART.md -->
 # Walkthrough: one cross-platform file lock via filelock (IPD y6mfgo)
 
-- Plan: `.aw/records/plans/executed/20260830-locksafe-01-y6mfgo-one-cross-platform-file-lock-via-filelock-replacing-every-ra.ipd.md`
-- Id: 5gdzyz
-- Target-Id: y6mfgo
-- Set: locksafe
-- Date: 2026-08-31
-- Driver run: `run-20260831T153226Z-3424176`
-- Measured at HEAD: `d4febb8e` (the commit the evidence below was taken at; the product commit follows it)
+## Plan
+
+`.aw/records/plans/executed/20260830-locksafe-01-y6mfgo-one-cross-platform-file-lock-via-filelock-replacing-every-ra.ipd.md`
+
+## Driver run
+
+`run-20260831T153226Z-3424176`
+
+## Measured at HEAD
+
+`d4febb8e` (the commit the evidence below was taken at; the product commit follows it)
 
 ## What this is
 

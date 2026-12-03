@@ -55,8 +55,11 @@ def _setup_fixture_for_verb(root: Path, verb: str) -> tuple[Path, str]:
         index_dir = root / ".aw" / "records" / "prompts"
         rel_dir = ".aw/records/prompts"
     elif verb == "research":
-        # Remove .aw/records/research so research_index._roots resolves .agents/docs/research
+        # Remove .aw/records/research and cccccc log so research_index._roots resolves .agents/docs/research
         shutil.rmtree(root / ".aw" / "records" / "research", ignore_errors=True)
+        meta_c = root / ".aw" / "records" / "meta" / "cccccc.jsonl"
+        if meta_c.exists():
+            meta_c.unlink()
         _write(
             root,
             set_id="seta",
@@ -274,6 +277,9 @@ class IndexWriteSubprocessTests(unittest.TestCase):
         subprocess.run(["git", "init"], cwd=self.root, capture_output=True, check=True)
         _create_fixture_repo(self.root, mode="missing")
         shutil.rmtree(self.root / ".aw" / "records" / "research", ignore_errors=True)
+        meta_c = self.root / ".aw" / "records" / "meta" / "cccccc.jsonl"
+        if meta_c.exists():
+            meta_c.unlink()
         _write(
             self.root,
             set_id="seta",

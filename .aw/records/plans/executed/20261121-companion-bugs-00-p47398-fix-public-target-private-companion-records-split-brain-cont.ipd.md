@@ -1,41 +1,19 @@
+---
+id: p47398
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/p47398.jsonl; use `aw show p47398`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Fix public-target-private-companion records split-brain, containment, and runner integration
-
-- Date: 2026-11-21
-- Kind: orchestrator
-- Concern: companion-records-split-brain
-- Scope: Companion storage layout (`agent_workflows/storage.py`, `agent_workflows/placement_switch.py`), target containment (`agent_workflows/work_cmd.py`, `agent_workflows/engine.py`, `.aw/.gitignore`, `AGENTS.md`, `.aw/system/workflows/assess/assess.md`), unified resolution (`agent_workflows/project_context.py`, `agent_workflows/doctor.py`, `agent_workflows/check_engine.py`, `agent_workflows/artifact_core.py`), and companion-safe runner integration (`agent_workflows/runner_shared.py`, `agent_workflows/lane_containment.py`) for backlog item `rvxmzz`
-- Scope-Paths: .aw/records/plans/pending/20261121-companion-bugs-00-p47398-fix-public-target-private-companion-records-split-brain-cont.ipd.md
-- Scope-Exceeded: .aw/records/backlog/open/20261121-diobl2-01-diobl2-full-auto-orchestrator-dispatched-as-execute.backlog.md (Backlog carrier diobl2 filed per defect-report contract for runner_shared.py --full-auto orchestrator dispatch bug)
-- Item-Dependencies: executed:mnsbzt, executed:pbdtss, executed:v8tqje
-- Status: executed
-- Readiness: go-pending-approval
-- Review-Depth: orchestrator
-- Coverage: pass
-- Coverage-Fingerprint: 3f7e83a807d024142307fd25e7db3d551a49adb6a2d488158e9505f3349c6427
-- Coverage-Checked: 2026-11-21 by uri/its_direct/pt3-claude-opus-5.5-1m-us
-- Short-Description: Coordinate companion storage layout, target containment, unified diagnostics, and companion-safe runner lanes for rvxmzz
-- Work-Kind: bug
-- Priority: high
-- From-Backlog: rvxmzz
-- Blocks-Release: next
-- Set: companion-bugs
-- Order: 0
-- Highest E allocated: 03
-- Author: Antigravity model=Gemini
-- Id: p47398
 
 > Write and proofread this plan per the technical writing standard, `.aw/system/workflows/technical-writing/technical-writing.md` (`.agents/workflows/technical-writing/technical-writing.md` in a legacy-layout install), including requirement 12 (diagrams).
 
-## Workflow history
+## Concern
 
-- 2026-11-21 executed (aw agy run model=Gemini-4-Neon-High): aw agy run self-finalize: p47398 verified (set companion-bugs, attempt 2). [Scope reconciliation - out-of-scope .aw/records/backlog/open/20261121-diobl2-01-diobl2-full-auto-orchestrator-dispatched-as-execute.backlog.md: Backlog carrier diobl2 filed per defect-report contract for runner_shared.py --full-auto orchestrator dispatch bug]
-- 2026-11-21 auto-approved (aw agy run --full-auto): auto-approved by --full-auto: review readiness cleared (not human approval)
-- 2026-11-21 reviewed (aw set): APPROVE WITH REVISIONS APPLIED; PR-001..PR-003 FIXED
-- 2026-11-21 /plan-review (antigravity/gemini-4-neon-high): APPROVE WITH REVISIONS APPLIED; PR-001..PR-003 FIXED; review record .aw/records/reviews/20261121-companion-bugs-00-p47398-fix-public-target-private-companion-records-split-brain-cont.review.md
-- 2026-11-21 coverage pass (aw oc run): fingerprint 3f7e83a807d0, model uri/its_direct/pt3-claude-opus-5.5-1m-us
-- 2026-11-21 to-review (aw set): review-ready orchestrator graduated from rvxmzz
-- 2026-11-21 coverage pass (aw oc run): fingerprint 26e6db5a61ce, model uri/its_direct/pt3-claude-opus-5.5-1m-us
-- 2026-11-21 draft (Antigravity model=Gemini): created.
+companion-records-split-brain
+
+## Scope
+
+Companion storage layout (`agent_workflows/storage.py`, `agent_workflows/placement_switch.py`), target containment (`agent_workflows/work_cmd.py`, `agent_workflows/engine.py`, `.aw/.gitignore`, `AGENTS.md`, `.aw/system/workflows/assess/assess.md`), unified resolution (`agent_workflows/project_context.py`, `agent_workflows/doctor.py`, `agent_workflows/check_engine.py`, `agent_workflows/artifact_core.py`), and companion-safe runner integration (`agent_workflows/runner_shared.py`, `agent_workflows/lane_containment.py`) for backlog item `rvxmzz`
 
 ## Goal
 

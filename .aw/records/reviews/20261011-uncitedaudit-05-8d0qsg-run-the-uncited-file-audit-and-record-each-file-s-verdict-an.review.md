@@ -1,11 +1,9 @@
+---
+subject: 8d0qsg
+subject_type: ipd
+---
+<!-- aw-managed: review metadata lives in .aw/records/meta/8d0qsg.jsonl; use aw show 8d0qsg; agents read .aw/AGENT_QUICKSTART.md -->
 # Review findings: plan 8d0qsg
-
-- Subject-Id: 8d0qsg
-- Subject-Type: ipd
-- Reviewed-At: 2026-10-12
-- Reviewer: opencode/its_direct/pt3-claude-opus-5.5-1m-us
-- Verdict: APPROVE WITH REVISIONS APPLIED
-- Findings: PR-001 (HIGH, fixed), PR-002 (MEDIUM, fixed), PR-003 (MEDIUM, fixed), PR-004 (MEDIUM, fixed), PR-005 (MEDIUM, fixed), PR-006 (LOW, fixed), PR-007 (LOW, fixed)
 
 ## Round 1
 

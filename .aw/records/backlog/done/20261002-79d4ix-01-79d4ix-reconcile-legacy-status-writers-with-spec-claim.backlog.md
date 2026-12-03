@@ -1,16 +1,8 @@
-- Id: 79d4ix
-- Status: done
-- Graduated-To: 79d4ix
-- Set: 79d4ix
-- Priority: low
-- Work-Kind: chore
-- Summary: Decide whether to migrate the eight live legacy-token write sites or soften spec 25kzda's claim that the runner no longer writes them
-
-## Workflow history
-- 2026-10-13 done (aw backlog): closed by aw agy run: IPD o58r3r executed (every IPD carrier is executed and this run executed .aw/records/plans/executed/20261011-79d4ix-01-o58r3r-reconcile-the-runner-s-live-failed-safely-writers-with-spec.ipd.md); evidence .aw/records/plans/executed/20261011-79d4ix-01-o58r3r-reconcile-the-runner-s-live-failed-safely-writers-with-spec.ipd.md
-- 2026-10-12 graduated (aw backlog): graduated by run run-20261012T005617Z-2321742: o58r3r
-- 2026-10-02 created (aw backlog): Measured while authoring plan fr19jr (backlog ku8szz): spec 25kzda asserts legacy terminal status tokens 'are no longer written by the runner', and that is false at HEAD.
-
+---
+id: 79d4ix
+status: done
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/79d4ix.jsonl; use `aw show 79d4ix`; agents read .aw/AGENT_QUICKSTART.md -->
 FILED BY PLAN `fr19jr` (from backlog `ku8szz`), whose F-08 measured this while sweeping for dead READERS of the terminal status vocabulary. That plan deliberately does not fix it, because the fix is a writer migration plus a spec reconciliation in the hottest file in the repository, and conflating it with an author-time checker would make both unreviewable.
 
 THE CONTRADICTION. Spec `25kzda`'s 2026-09-25 amendment (in its `## Workflow history`) states that the legacy terminal status tokens "remain readable forever for backward compatibility on historical run records (via `TERMINAL_STATUS_ALIASES`), but **are no longer written by the runner**." That last clause is FALSE at HEAD.
@@ -39,3 +31,7 @@ THE DECISION TO MAKE, and it is genuinely a choice rather than a lookup:
 EITHER WAY, the spec and the code must be changed TOGETHER in one plan, since `AGENTS.md` requires a plan that changes behavior a spec describes to carry the spec amendment in the same change, declared in `- Scope-Paths:`.
 
 SUGGESTED WORK: re-measure the write sites first (the tree may have moved), decide (a) or (b) with the maintainer since it is a public-contract question, then write one plan carrying both the code change and the `25kzda` amendment, with a behavioral test pinning whichever spelling is chosen at each of the three constants.
+
+## Summary
+
+Decide whether to migrate the eight live legacy-token write sites or soften spec 25kzda's claim that the runner no longer writes them

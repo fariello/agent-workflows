@@ -1,18 +1,8 @@
-- Id: 2oq6s8
-- Status: done
-- Graduated-To: 2oq6s8
-- Blocks-Release: next
-- Set: 2oq6s8
-- Priority: medium
-- Work-Kind: bug
-- Summary: The shipped agents-README.md template describes a records/workflows/ dir that no install creates
-
-## Workflow history
-- 2026-09-28 set (aw backlog): closed by aw oc run: IPD v3cw46 executed (every IPD carrier is executed and this run executed .aw/records/plans/executed/20260928-2oq6s8-01-v3cw46-make-the-shipped-records-root-readme-template-describe-the-t.ipd.md); evidence .aw/records/plans/executed/20260928-2oq6s8-01-v3cw46-make-the-shipped-records-root-readme-template-describe-the-t.ipd.md
-- 2026-09-28 set (aw backlog): graduated by run run-20260928T034313Z-2200079: v3cw46
-- 2026-09-18 open (aw set): Gated on next per the every-live-bug-gates-the-release rule (AGENTS.md); backfilled by nobugship rgaasb E-04.
-- 2026-09-18 created (aw backlog): The shipped agents-README.md template describes a records/workflows/ dir that no install creates
-
+---
+id: 2oq6s8
+status: done
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/2oq6s8.jsonl; use `aw show 2oq6s8`; agents read .aw/AGENT_QUICKSTART.md -->
 MEASURED 2026-09-18 while executing wfartifacts Order 04 (l1c1iz).
 
 WHAT IS WRONG. `.aw/system/workflows/templates/agents-README.md` is emitted to `.aw/records/README.md`
@@ -44,3 +34,7 @@ SUGGESTED FIX. Update the template to describe the trees the `aw` layout actuall
 `.aw/system/workflows/index.md` for the framework, and list the typed record trees), and add one
 CONTENT assertion so the next layout change cannot silently invalidate it. This repo's own
 `.aw/records/README.md", rewritten by Order 04 E-03, is a usable reference for the corrected shape.
+
+## Summary
+
+The shipped agents-README.md template describes a records/workflows/ dir that no install creates

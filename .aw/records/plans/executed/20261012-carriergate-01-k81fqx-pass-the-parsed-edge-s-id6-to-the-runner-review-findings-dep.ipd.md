@@ -1,31 +1,17 @@
+---
+id: k81fqx
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/k81fqx.jsonl; use `aw show k81fqx`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Pass the parsed edge's id6 to the runner review-findings dependency gate
 
-- Date: 2026-10-12
-- Kind: child
-- Concern: The runner's review-findings dependency gate in `runner_shared.dependency_status_detailed` never fires, because it hands `review_findings.subject_gating_blocks` the raw dependency token instead of the target id6.
-- Scope: Fix the one call site so the gate receives `edge.id6`, correct the comment that describes it, and add behavioral regression tests that drive `dependency_status_detailed` against a temp repo carrying a real `.review.md` record.
-- Scope-Paths: agent_workflows/runner_shared.py, tests/test_runner_findings_dependency_gate.py
-- Item-Dependencies: none
-- Status: executed
-- Readiness: go-pending-approval
-- Work-Kind: bug
-- Priority: medium
-- From-Backlog: bs850k
-- Blocks-Release: next
-- Set: carriergate
-- Order: 1
-- Highest E allocated: 03
-- Author: opencode/its_direct/pt3-claude-opus-5.5-1m-us
-- Id: k81fqx
+## Concern
 
-## Workflow history
-- 2026-10-13 executed (aw agy run model=Gemini-3.8-Flash-High): aw agy run self-finalize: k81fqx verified (set carriergate, attempt 1).
-- 2026-10-13 approved (aw set): status set to approved
-- 2026-10-13 reviewed (opencode/its_direct/pt3-claude-opus-5.5-1m-us): plan-review: APPROVE WITH REVISIONS APPLIED
+The runner's review-findings dependency gate in `runner_shared.dependency_status_detailed` never fires, because it hands `review_findings.subject_gating_blocks` the raw dependency token instead of the target id6.
 
-- 2026-10-13 /plan-review (opencode/its_direct/pt3-claude-opus-5.5-1m-us): APPROVE WITH REVISIONS APPLIED; PR-001, PR-002, PR-003. Re-measured at HEAD 559173a5c: defect reproduces for executed:<id6> out of queue and in queue (both admitted with a HIGH OPEN finding), the fix blocks both; bare-id6 already blocked pre-fix, so case (b) is now characterization; fixture must carry ### Findings or it passes vacuously; corpus 10 gating subjects, 0 pending dependents; Deferred rows carry Carrier-Declined.
-- 2026-10-12 draft (opencode/its_direct/pt3-claude-opus-5.5-1m-us): created.
-- 2026-10-12 to-review (opencode/its_direct/pt3-claude-opus-5.5-1m-us): authored from backlog `bs850k`; defect reproduced end to end on this lane's HEAD before writing.
+## Scope
+
+Fix the one call site so the gate receives `edge.id6`, correct the comment that describes it, and add behavioral regression tests that drive `dependency_status_detailed` against a temp repo carrying a real `.review.md` record.
 
 ## Goal
 

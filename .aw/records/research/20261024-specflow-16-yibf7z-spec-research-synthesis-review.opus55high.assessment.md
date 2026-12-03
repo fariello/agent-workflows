@@ -1,18 +1,13 @@
 ---
 id: yibf7z
-created: 20261024
-set: specflow
-order: 16
-topic: [specflow, spec-synthesis]
-model: opus55high
-kind: assessment
 status: active
-outcome: none-yet
-summary: Refinement iterations 1-8 (prompt khjc70) of candidate spec yfz5u9; not a /spec-review
-consumed-by: []
 ---
-
+<!-- aw-managed: metadata lives in .aw/records/meta/yibf7z.jsonl; use `aw show yibf7z`; agents read .aw/AGENT_QUICKSTART.md -->
 # Refinement record for candidate spec `yfz5u9` (review iterations)
+
+## Summary
+
+Refinement iterations 1-8 (prompt khjc70) of candidate spec yfz5u9; not a /spec-review
 
 ## Iteration 1
 

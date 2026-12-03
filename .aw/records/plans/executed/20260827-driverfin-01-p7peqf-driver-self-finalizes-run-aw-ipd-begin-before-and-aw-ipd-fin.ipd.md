@@ -1,28 +1,17 @@
+---
+id: p7peqf
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/p7peqf.jsonl; use `aw show p7peqf`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Driver self-finalizes: run aw ipd begin before and aw ipd finalize after each verified child turn, with scope reconciliation
 
-- Date: 2026-08-27
-- Kind: child
-- Concern: The driver executes a child IPD and the agent commits its work, but NOTHING runs `aw ipd begin` or `aw ipd finalize`, so verified children stay `Status: approved` in pending/ and sets never finish (this session's "nothing moved to executed"; we finalized 3 by hand). The gated lifecycle (`aw ipd begin` writes an execution-authority receipt; `aw ipd finalize` validates it, runs pre/post-transition lint, reconciles changed-paths vs Scope-Paths, moves the plan to executed/, path-scoped-commits) already exists (ipd_lifecycle / cli `ipd begin`/`finalize`) - the driver just doesn't call it. This child wires it in. (ctt412 core.)
-- Scope: In `oc_runipd.py` (and `agy_runipd.py`), make the driver drive the FULL lifecycle for an execute-action child: (1) run `aw ipd begin <id6> --actor <agent/model>` BEFORE the agent turn (fail-closed: no receipt = no execution authority), so scope + base HEAD are frozen; (2) after the agent turn completes AND the deterministic/verification checks pass, run `aw ipd finalize <id6> --actor ... [--scope-reason/--scope-ack ...]`, performing the two-way scope reconciliation programmatically (the driver knows the plan's Scope-Paths and the actual changed paths, so it can supply the acks/reasons that we did by hand); (3) on finalize success the child's runner status becomes `executed`; on finalize refusal (unresolved scope, failing lint, missing evidence) the child is recorded NOT-executed (substantially-complete/failed-safely) and the set stays unfinished - never fake executed. Do NOT isolate in a worktree yet (child 02) and do NOT change orchestrator handling (already done, 801dd28). Reuse the existing begin/finalize surface; do not fork a second finalize path.
-- Scope-Paths: agent_workflows/oc_runipd.py, agent_workflows/agy_runipd.py, agent_workflows/ipd_lifecycle.py, tests/
-- Item-Dependencies: none
-- Status: executed
-- Set: driverfin
-- Order: 1
-- Highest E allocated: 02
-- Author: opencode its_direct/pt3-claude-opus-4.8-1m-us
-- Id: p7peqf
+## Concern
 
-## Workflow history
-- 2026-08-28 executed (opencode its_direct/pt3-claude-opus-4.8-1m-us): Finalize p7peqf: driver self-finalize implemented+verified this run (code committed 682736e/5de7b6d); lifecycle move was blocked by a concurrent-run tests/ race, now clear. Unblocks emus4n. [Scope reconciliation - in-scope-unmodified agent_workflows/agy_runipd.py: already-committed; in-scope-unmodified agent_workflows/ipd_lifecycle.py: reused-not-modified; in-scope-unmodified agent_workflows/oc_runipd.py: already-committed; in-scope-unmodified tests/: already-committed]
-- 2026-08-28 approved (aw set): status set to approved
-- 2026-08-28 reviewed (/plan-review opencode its_direct/pt3-claude-opus-4.8-1m-us): APPROVE WITH REVISIONS APPLIED; PR-001..PR-005 fixed (receipt-path correction, finalize-gate precision, agy parity coverage, mid-execute_item path-move interaction, execution-contract completion). GO - PENDING HUMAN APPROVAL.
-- 2026-08-28 to-review (aw set): status set to to-review
-- 2026-08-28 reviewed (aw set): status set to reviewed
-- 2026-08-28 to-review (aw set): status set to to-review
+The driver executes a child IPD and the agent commits its work, but NOTHING runs `aw ipd begin` or `aw ipd finalize`, so verified children stay `Status: approved` in pending/ and sets never finish (this session's "nothing moved to executed"; we finalized 3 by hand). The gated lifecycle (`aw ipd begin` writes an execution-authority receipt; `aw ipd finalize` validates it, runs pre/post-transition lint, reconciles changed-paths vs Scope-Paths, moves the plan to executed/, path-scoped-commits) already exists (ipd_lifecycle / cli `ipd begin`/`finalize`) - the driver just doesn't call it. This child wires it in. (ctt412 core.)
 
-- 2026-08-28 reviewed (Antigravity): /plan-review passed with revisions; resolved Item-Dependencies to none, populated concrete V evidence, resolved OQ-01, and completed execution gate.
-- 2026-08-27 draft (opencode its_direct/pt3-claude-opus-4.8-1m-us): created.
+## Scope
+
+In `oc_runipd.py` (and `agy_runipd.py`), make the driver drive the FULL lifecycle for an execute-action child: (1) run `aw ipd begin <id6> --actor <agent/model>` BEFORE the agent turn (fail-closed: no receipt = no execution authority), so scope + base HEAD are frozen; (2) after the agent turn completes AND the deterministic/verification checks pass, run `aw ipd finalize <id6> --actor ... [--scope-reason/--scope-ack ...]`, performing the two-way scope reconciliation programmatically (the driver knows the plan's Scope-Paths and the actual changed paths, so it can supply the acks/reasons that we did by hand); (3) on finalize success the child's runner status becomes `executed`; on finalize refusal (unresolved scope, failing lint, missing evidence) the child is recorded NOT-executed (substantially-complete/failed-safely) and the set stays unfinished - never fake executed. Do NOT isolate in a worktree yet (child 02) and do NOT change orchestrator handling (already done, 801dd28). Reuse the existing begin/finalize surface; do not fork a second finalize path.
 
 ## Goal
 

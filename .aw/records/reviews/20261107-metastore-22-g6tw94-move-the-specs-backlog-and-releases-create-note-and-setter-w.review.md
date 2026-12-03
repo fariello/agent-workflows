@@ -1,10 +1,9 @@
+---
+subject: g6tw94
+subject_type: ipd
+---
+<!-- aw-managed: review metadata lives in .aw/records/meta/g6tw94.jsonl; use aw show g6tw94; agents read .aw/AGENT_QUICKSTART.md -->
 # Review findings: ipd g6tw94
-
-- Subject-Id: g6tw94
-- Subject-Type: ipd
-- Reviewed-At: 2026-11-14
-- Reviewer: antigravity/gemini
-- Verdict: APPROVE WITH REVISIONS APPLIED
 
 ## Round 1
 

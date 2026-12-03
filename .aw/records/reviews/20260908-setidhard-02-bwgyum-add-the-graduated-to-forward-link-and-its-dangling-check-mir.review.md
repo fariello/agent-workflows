@@ -1,11 +1,13 @@
+---
+subject: bwgyum
+subject_type: ipd
+---
+<!-- aw-managed: review metadata lives in .aw/records/meta/bwgyum.jsonl; use aw show bwgyum; agents read .aw/AGENT_QUICKSTART.md -->
 # Review: add the Graduated-To forward link and its dangling check mirroring From-Backlog, child bwgyum (Set setidhard)
 
-- Subject-Id: bwgyum
-- Subject-Type: ipd
-- Reviewed-At: 2026-09-09
-- Reviewer: opencode its_direct/pt3-claude-opus-5-1m-us
-- Verdict: APPROVE WITH REVISIONS APPLIED
-- Readiness: go-pending-approval
+## Readiness
+
+go-pending-approval
 
 ## Round 1
 

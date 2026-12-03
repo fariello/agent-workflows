@@ -1,16 +1,8 @@
-- Id: rfhiu2
-- Status: done
-- Graduated-To: rfhiu2
-- Set: rfhiu2
-- Priority: medium
-- Work-Kind: followup
-- Summary: The finalize re-resolution silently falls back to a known-stale plan path, the twin of the verify-side hole closed by fzxfph
-
-## Workflow history
-- 2026-10-01 done (aw backlog): closed by aw agy run: IPD 1fzist executed (every IPD carrier is executed and this run executed .aw/records/plans/executed/20260930-rfhiu2-01-1fzist-refuse-a-finalize-against-a-plan-path-the-runner-knows-may-b.ipd.md); evidence .aw/records/plans/executed/20260930-rfhiu2-01-1fzist-refuse-a-finalize-against-a-plan-path-the-runner-knows-may-b.ipd.md
-- 2026-09-30 set (aw backlog): graduated by run run-20260930T053059Z-3200713: 1fzist
-- 2026-09-22 created (aw backlog): Identified while executing IPD fzxfph (runverdict-06).
-
+---
+id: rfhiu2
+status: done
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/rfhiu2.jsonl; use `aw show rfhiu2`; agents read .aw/AGENT_QUICKSTART.md -->
 WHAT IS WRONG. In `runner_shared.execute_item_core`, the FINALIZE step re-resolves the plan path and
 then swallows the failure into a known-stale value:
 
@@ -45,3 +37,7 @@ SUGGESTED FIRST STEPS.
 3. If the hole is real, apply the same treatment `fzxfph` applied to the verify site: refuse with a
    named recorded reason (reuse `VERIFY_ABSENCE_*`'s shape, not its verify-specific codes) rather than
    proceeding against a path the runner knows may be stale.
+
+## Summary
+
+The finalize re-resolution silently falls back to a known-stale plan path, the twin of the verify-side hole closed by fzxfph

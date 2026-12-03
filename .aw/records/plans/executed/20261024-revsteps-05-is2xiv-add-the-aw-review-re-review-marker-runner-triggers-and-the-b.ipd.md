@@ -1,31 +1,17 @@
+---
+id: is2xiv
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/is2xiv.jsonl; use `aw show is2xiv`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Add the AW-REVIEW re-review marker, runner triggers, and the bounded re-review loop
 
-- Date: 2026-10-24
-- Kind: child
-- Concern: A review that edits a plan can leave its own edits unreviewed: an E/V pair added in the S5 questions step is never checked by R2. Spec `k3yx72` (approved) Section 8 closes this with a re-review loop: the agent ends check S6 with `AW-REVIEW: AGAIN` or `AW-REVIEW: DONE` (MD-3), the runner also forces a pass when the plan's structure changed (Section 8.2), at most two passes run, and the verdict is written only after the loop ends (MD-15). Order 04 sends S6 once and, by design, delegates the marker and the loop to this plan when it is present. This is the Stage 1 part of spec Section 15 Order 05 (MD-20); the no-go clearing path of Section 9.4 is Stage 2 and is not in this plan.
-- Scope: Add `agent_workflows/review_rereview.py` with the marker parser, the trigger check, and the loop driver that Order 04's `runner_shared.run_review_sequence` calls; record each pass in the review record layout (`### Pass <k>`) expectations and in run state; enforce the two-pass limit with the `no-go` plus blocking-question rule. EXCLUDES the `AW-MATERIAL` marker, `aw ipd recheck-readiness` automation, and targeted re-review after a human answer (spec Section 9.4, Stage 2), and any change to the single-turn `--review-mode single` path.
-- Scope-Paths: agent_workflows/review_rereview.py, agent_workflows/runner_shared.py, tests/test_review_rereview.py, CHANGELOG.md
-- Item-Dependencies: executed:uiyoax
-- Status: executed
-- Readiness: go-pending-approval
-- Work-Kind: feature
-- Priority: high
-- Blocks-Release: next
-- From-Spec: k3yx72
-- Set: revsteps
-- Order: 5
-- Highest E allocated: 07
-- Author: opencode its_direct/pt3-claude-opus-5.5-1m-us
-- Id: is2xiv
+## Concern
 
-## Workflow history
-- 2026-10-26 executed (aw agy run model=Gemini-3.8-Flash-High): aw agy run self-finalize: is2xiv verified (set revsteps, attempt 1).
-- 2026-10-25 approved (aw set): status set to approved
-- 2026-10-25 reviewed (aw set): /plan-review round 1: APPROVE WITH REVISIONS APPLIED; PR-001..PR-010 FIXED
-- 2026-10-25 /plan-review (opencode/its_direct/pt3-claude-opus-5.5-1m-us): APPROVE WITH REVISIONS APPLIED; PR-001..PR-010 FIXED; review record .aw/records/reviews/20261024-revsteps-05-is2xiv-add-the-aw-review-re-review-marker-runner-triggers-and-the-b.review.md
-- 2026-10-25 to-review (aw set): authored review-ready from spec k3yx72 Stage 1 (MD-20)
+A review that edits a plan can leave its own edits unreviewed: an E/V pair added in the S5 questions step is never checked by R2. Spec `k3yx72` (approved) Section 8 closes this with a re-review loop: the agent ends check S6 with `AW-REVIEW: AGAIN` or `AW-REVIEW: DONE` (MD-3), the runner also forces a pass when the plan's structure changed (Section 8.2), at most two passes run, and the verdict is written only after the loop ends (MD-15). Order 04 sends S6 once and, by design, delegates the marker and the loop to this plan when it is present. This is the Stage 1 part of spec Section 15 Order 05 (MD-20); the no-go clearing path of Section 9.4 is Stage 2 and is not in this plan.
 
-- 2026-10-25 draft (opencode its_direct/pt3-claude-opus-5.5-1m-us): created.
+## Scope
+
+Add `agent_workflows/review_rereview.py` with the marker parser, the trigger check, and the loop driver that Order 04's `runner_shared.run_review_sequence` calls; record each pass in the review record layout (`### Pass <k>`) expectations and in run state; enforce the two-pass limit with the `no-go` plus blocking-question rule. EXCLUDES the `AW-MATERIAL` marker, `aw ipd recheck-readiness` automation, and targeted re-review after a human answer (spec Section 9.4, Stage 2), and any change to the single-turn `--review-mode single` path.
 
 ## Goal
 

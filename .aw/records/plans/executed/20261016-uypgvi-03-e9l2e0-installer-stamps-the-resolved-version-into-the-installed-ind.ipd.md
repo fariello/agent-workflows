@@ -1,29 +1,17 @@
+---
+id: e9l2e0
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/e9l2e0.jsonl; use `aw show e9l2e0`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Installer stamps the resolved version into the installed index.md so artifact_manifest agrees on a dev-checkout install
 
-- Date: 2026-10-16
-- Kind: child
-- Concern: An install from a development checkout writes `.aw/system/VERSION` from the resolver (`1.3.0rc2.dev...`, per i8u6hh) but copies `.aw/system/workflows/index.md` verbatim, so its `<!-- WORKFLOWS-VERSION: ... -->` and `Version: \`...\`` stamps keep the last baked value (`1.2.1`). `release_readiness.gate_artifact_manifest` then FAILS the managed repo with "version stamp mismatch", a false NO-GO, and `/list-workflows` reads a version that misdescribes the installed framework.
-- Scope: IN: (1) make the installer's per-member byte producer `engine._member_source_bytes` rewrite the two version stamps in the installed `index.md` to the same `read_version(source_root)` value it already writes into VERSION, on both the install path (`engine.install_all`) and the preview path (`engine.show_install_diffs`), which share that producer; (2) behavioral regression tests in `tests/test_installer.py` (git-tagged diverging source, non-git source, idempotent re-install, and the `gate_artifact_manifest` outcome on the installed target); (3) a `CHANGELOG.md` entry. OUT: `agent_workflows/release_readiness.py` (the gate's stamp/VERSION equality check is correct and is kept; it detected a real installer inconsistency); re-baking this repository's own `.aw/system/VERSION` or `index.md` (`make version-file`, a release-time act under RELEASING.md); `versioning.status()` classifications; the `Makefile` `version-file` target (already syncs both stamps).
-- Scope-Paths: agent_workflows/engine.py, tests/test_installer.py, CHANGELOG.md
-- Item-Dependencies: none
-- Status: executed
-- Readiness: go-pending-approval
-- Work-Kind: followup
-- Priority: low
-- From-Backlog: 7rs77x
-- Set: uypgvi
-- Order: 3
-- Highest E allocated: 05
-- Author: opencode
-- Id: e9l2e0
+## Concern
 
-## Workflow history
-- 2026-10-17 executed (aw oc run model=uri/its_direct/pt3-claude-opus-5.5-1m-us variant=high profile=opus): aw oc run self-finalize: e9l2e0 verified (set uypgvi, attempt 1).
-- 2026-10-16 approved (aw set): status set to approved
-- 2026-10-16 reviewed (aw set): APPROVE WITH REVISIONS APPLIED; PR-001, PR-002, PR-003, PR-004
+An install from a development checkout writes `.aw/system/VERSION` from the resolver (`1.3.0rc2.dev...`, per i8u6hh) but copies `.aw/system/workflows/index.md` verbatim, so its `<!-- WORKFLOWS-VERSION: ... -->` and `Version: \`...\`` stamps keep the last baked value (`1.2.1`). `release_readiness.gate_artifact_manifest` then FAILS the managed repo with "version stamp mismatch", a false NO-GO, and `/list-workflows` reads a version that misdescribes the installed framework.
 
-- 2026-10-16 draft (opencode): created.
-- 2026-10-16 to-review (opencode): authored from backlog 7rs77x at HEAD dcb5a064d; root cause located in `engine._member_source_bytes`; decided installer-side reconciliation (OQ-01).
+## Scope
+
+IN: (1) make the installer's per-member byte producer `engine._member_source_bytes` rewrite the two version stamps in the installed `index.md` to the same `read_version(source_root)` value it already writes into VERSION, on both the install path (`engine.install_all`) and the preview path (`engine.show_install_diffs`), which share that producer; (2) behavioral regression tests in `tests/test_installer.py` (git-tagged diverging source, non-git source, idempotent re-install, and the `gate_artifact_manifest` outcome on the installed target); (3) a `CHANGELOG.md` entry. OUT: `agent_workflows/release_readiness.py` (the gate's stamp/VERSION equality check is correct and is kept; it detected a real installer inconsistency); re-baking this repository's own `.aw/system/VERSION` or `index.md` (`make version-file`, a release-time act under RELEASING.md); `versioning.status()` classifications; the `Makefile` `version-file` target (already syncs both stamps).
 
 ## Goal
 

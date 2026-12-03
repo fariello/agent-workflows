@@ -1,23 +1,17 @@
+---
+id: v1rj3p
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/v1rj3p.jsonl; use `aw show v1rj3p`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: aw ipd scaffold enforces clustering grammar and requires set metadata
 
-- Date: 2026-08-19
-- Kind: child
-- Concern: `aw ipd scaffold` can currently emit a plan that lacks Set/Order metadata and can honor an explicit `--path` that does not follow the clustering filename grammar, so a freshly scaffolded plan is not guaranteed to be groupable by Set or correctly named.
-- Scope: Change `aw ipd scaffold` (CLI parser + `run_scaffold` + `build_skeleton`) so it requires `--set`/`--order` and always writes `- Set:`/`- Order:` metadata, and so an explicit `--path` must match the clustering grammar (`YYYYMMDD-<setid>-NN-<id6>-<slug>.ipd.md`) unless an explicit legacy escape is passed. Add tests. Close backlog 7vd36f.
-- Status: executed
-- Set: backlog-medhigh-260819
-- Order: 4
-- Highest E allocated: 06
-- Author: opencode (its_direct/pt3-claude-opus-4.8-1m-us)
-- Id: v1rj3p
+## Concern
 
-## Workflow history
+`aw ipd scaffold` can currently emit a plan that lacks Set/Order metadata and can honor an explicit `--path` that does not follow the clustering filename grammar, so a freshly scaffolded plan is not guaranteed to be groupable by Set or correctly named.
 
-- 2026-08-19 executed (agy_run.py Gemini 3.7 + opencode independent-validate): E-01..E-06 performed; agy made aw ipd scaffold require --set/--order, enforce the clustering-grammar --path (--legacy-name escape), always emit Set/Order, + tests + closed 7vd36f. opencode INDEPENDENTLY verified live: scaffold errors without --set/--order, rejects nonconforming --path with the grammar message, conforming path works; test_awnaming_grammar_and_producers passes; full serial suite 1189 passed 1 skipped; 7vd36f done. (agy status ERROR = stale-path view_file exploration, false-ERROR uhbdt1; work committed c132c06.)
-- 2026-08-19 draft (opencode (its_direct/pt3-claude-opus-4.8-1m-us)): created.
-- 2026-08-19 authored (opencode (its_direct/pt3-claude-opus-4.8-1m-us)): investigated scaffold code, filled body.
-- 2026-08-19 /plan-review (opencode (its_direct/pt3-claude-opus-4.8-1m-us)): APPROVE WITH REVISIONS APPLIED; PR-04-1 status->to-review->reviewed, PR-04-2 canonical serial-runner note (E-06/V-06/required-tests). Anchors verified (cli.py:713-721, ipd_authoring.py:123/253, plans_refs._CLUSTERED_RE:48). OQ-01 resolved. GO - PENDING HUMAN APPROVAL.
-- 2026-08-19 executed (antigravity): implemented required Set/Order in scaffold CLI parser, enforced Set/Order and clustering grammar on explicit --path in ipd_authoring, updated templates and tests, synced specs, closed backlog 7vd36f.
+## Scope
+
+Change `aw ipd scaffold` (CLI parser + `run_scaffold` + `build_skeleton`) so it requires `--set`/`--order` and always writes `- Set:`/`- Order:` metadata, and so an explicit `--path` must match the clustering grammar (`YYYYMMDD-<setid>-NN-<id6>-<slug>.ipd.md`) unless an explicit legacy escape is passed. Add tests. Close backlog 7vd36f.
 
 ## Goal
 
@@ -147,7 +141,7 @@ Validation-state rule: inspect evidence in a separate pass. Do not mark a `V-*` 
 
 - [x] V-05 validates E-05
   - Required evidence: `aw ipd scaffold --help` output showing the updated help text; diff of the doc/spec line changed, or the recorded "N/A with reason".
-  - Observed evidence: Updated help strings in `cli.py`; updated authoring section in `20260726-1340-01-ipd-spec.spec.md` and Section 6.2 in `20260802-1904-01-ipd-structure-and-linting.spec.md`.
+  - Observed evidence: Updated help strings in `cli.py`; updated authoring section in `20260726-rhchfc-01-rhchfc-ipd-spec.spec.md` and Section 6.2 in `20260802-wq0s7h-01-wq0s7h-ipd-structure-and-linting.spec.md`.
   - Result: pass
 
 - [x] V-06 validates E-06

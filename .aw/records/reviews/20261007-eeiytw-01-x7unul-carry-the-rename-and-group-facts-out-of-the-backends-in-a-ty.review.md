@@ -1,11 +1,9 @@
+---
+subject: x7unul
+subject_type: ipd
+---
+<!-- aw-managed: review metadata lives in .aw/records/meta/x7unul.jsonl; use aw show x7unul; agents read .aw/AGENT_QUICKSTART.md -->
 # Review findings: plan x7unul
-
-- Subject-Id: x7unul
-- Subject-Type: ipd
-- Reviewed-At: 2026-10-07
-- Reviewer: opencode/its_direct/pt3-claude-opus-5.5-1m-us
-- Verdict: APPROVE WITH REVISIONS APPLIED
-- Findings: PR-001 (HIGH, fixed), PR-002 (MEDIUM, fixed), PR-003 (MEDIUM, fixed), PR-004 (MEDIUM, fixed), PR-005 (LOW, fixed), PR-006 (LOW, fixed), PR-007 (LOW, fixed)
 
 ## Round 1
 

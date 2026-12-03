@@ -1,16 +1,8 @@
-- Id: l8upzx
-- Status: done
-- Graduated-To: l8upzx
-- Set: l8upzx
-- Priority: medium
-- Work-Kind: chore
-- Summary: Restore the deleted Order regression guard for aw group plans and aw rename plans (PlansGroupPreservesOrderTests, deleted in 19313eed)
-
-## Workflow history
-- 2026-10-03 done (aw backlog): closed by aw agy run: IPD fv6kep executed (every IPD carrier is executed and this run executed .aw/records/plans/executed/20260930-l8upzx-01-fv6kep-restore-the-order-preservation-regression-guard-for-aw-group.ipd.md); evidence .aw/records/plans/executed/20260930-l8upzx-01-fv6kep-restore-the-order-preservation-regression-guard-for-aw-group.ipd.md
-- 2026-09-30 set (aw backlog): graduated by run run-20260930T053024Z-3198670: fv6kep
-- 2026-09-29 created (aw backlog): Filed at /plan-review of plan 949enf (finding PR-003/F-14).
-
+---
+id: l8upzx
+status: done
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/l8upzx.jsonl; use `aw show l8upzx`; agents read .aw/AGENT_QUICKSTART.md -->
 FOUND 2026-09-29 during /plan-review of plan 949enf (Set j84jg3), which restores the DATE half of a deleted regression guard and is the change that revealed the Order half is also gone.
 
 MEASURED. tests/test_awnaming_grammar_and_producers.py carried TWO regression classes for the plans rename/group verbs:
@@ -26,3 +18,7 @@ WHY NOT FOLDED INTO 949enf. That plan's Scope-Paths are agent_workflows/plans_re
 SCOPE. Restore Order-preservation coverage for both verbs and both group branches, reading the deleted classes for the case list ('git show 19313eed^:tests/test_awnaming_grammar_and_producers.py'). Do NOT reintroduce the deleted file's subprocess _run_cli shape: an editable install can make a subprocess import the main checkout rather than a lane (backlog ccbe60), so drive cli.main in-process. No production change is expected; if one proves necessary, that is a separate finding.
 
 WORK-KIND. Filed 'chore' rather than 'bug' deliberately: no user-visible behavior is wrong today (the code preserves Order correctly), so there is no live defect to gate a release on. The risk is future regression, which is a coverage debt.
+
+## Summary
+
+Restore the deleted Order regression guard for aw group plans and aw rename plans (PlansGroupPreservesOrderTests, deleted in 19313eed)

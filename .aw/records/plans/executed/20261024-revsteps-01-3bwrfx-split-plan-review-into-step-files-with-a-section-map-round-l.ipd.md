@@ -1,33 +1,17 @@
+---
+id: 3bwrfx
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/3bwrfx.jsonl; use `aw show 3bwrfx`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Split plan-review into step files with a section map, round layout, and five-level recommendation strength
 
-- Date: 2026-10-24
-- Kind: child
-- Concern: Spec `k3yx72` (approved) replaces the single-turn plan review with a sequence of review checks that the runner sends as separate prompts (MD-7). The runner can only send checks that exist as separate files. Today `/plan-review` is one 48,108-byte file, `.aw/system/workflows/plan-review/plan-review.md`, so every review loads all of it whatever the plan's size, and no single check can be sent alone. Spec Section 4.3 maps every part of that file to exactly one step file; nothing is written yet. The spec also requires a five-level recommendation strength (MD-9) in `/plan-review` and `/askme`, and a review-record round layout with per-check subsections (Section 7.1), neither of which exists.
-- Scope: Create the step files of spec `k3yx72` Section 4.3 under `.aw/system/workflows/plan-review/steps/`, turn `plan-review.md` into a checklist that runs those step files in order (so an interactive `/plan-review` still performs the whole review), keep every existing rule, add the old-to-new section map and the per-tier instruction byte totals to the `plan-review` README, amend `.aw/records/reviews/README.md` with the round layout of Section 7.1, and change `/askme` to the five-level recommendation strength (MD-9, Section 17.4). EXCLUDES all runner code (Orders 02, 04, 05), the citation resolver (Order 03, Stage 2), retiring `/plan-review-long` (Order 07, Stage 2: until then its parity references stay valid because no rule is deleted), and any change to `review_findings` parsing. BEHAVIOR CHANGE TO NOTE AT APPROVAL: from this plan's merge, every `/plan-review`, including the runner's default single-turn review (`runner_shared.build_review_prompt` sends `/plan-review <path>`), runs the tiered checklist, so a plan the agent rates `simple` gets checks P, T, Q, S5 to S7 instead of the full rubric. Spec `k3yx72` MD-7 and Section 4.3 require this, and it lands before the Order 09 pilot; the pre-change file stays readable at the baseline commit E-01 records.
-- Scope-Paths: .aw/system/workflows/plan-review/plan-review.md, .aw/system/workflows/plan-review/README.md, .aw/system/workflows/plan-review/steps/*.md, .aw/system/workflows/askme/askme.md, .aw/records/reviews/README.md, agent_workflows/review_findings.py, agent_workflows/plan_readiness.py, .aw/system/workflows/spec-review/spec-review.md, .aw/system/workflows/spec-review/README.md, .aw/system/workflows/plan-review-long/03-resolve-and-finalize.md, .aw/system/workflows/plan-review-long/plan-review-long.md, tests/test_plan_review_feasibility_rule.py, tests/test_v_item_demonstration_reachability.py, tests/test_v_item_evidence_durability.py, tests/test_plan_review_step_files.py, CHANGELOG.md
-- Item-Dependencies: executed:gv3smb
-- Status: executed
-- Readiness: go-pending-approval
-- Work-Kind: feature
-- Priority: high
-- Blocks-Release: next
-- From-Spec: k3yx72
-- Set: revsteps
-- Order: 1
-- Highest E allocated: 18
-- Author: opencode its_direct/pt3-claude-opus-5.5-1m-us
-- Id: 3bwrfx
+## Concern
 
-## Workflow history
-- 2026-10-26 executed (aw agy run model=Gemini-3.8-Flash-High): aw agy run self-finalize: 3bwrfx verified (set revsteps, attempt 1).
-- 2026-10-25 approved (aw set): status set to approved
-- 2026-10-25 re-scope (opencode/its_direct/pt3-claude-opus-5.5-1m-us): E-09 names the `review progress` history-line form (uiyoax review round 1, PR-004); no verdict change.
-- 2026-10-25 re-scope (opencode/its_direct/pt3-claude-opus-5.5-1m-us): E-04 names the `1.` to `5.` answer-line form that `gv3smb` E-04 parses (gv3smb review round 1, PR-008); no verdict change.
-- 2026-10-25 reviewed (aw set): /plan-review round 1: APPROVE WITH REVISIONS APPLIED; PR-001..PR-009 FIXED
-- 2026-10-25 /plan-review (opencode/its_direct/pt3-claude-opus-5.5-1m-us): APPROVE WITH REVISIONS APPLIED; PR-001..PR-009 FIXED; review record .aw/records/reviews/20261024-revsteps-01-3bwrfx-split-plan-review-into-step-files-with-a-section-map-round-l.review.md
-- 2026-10-25 to-review (aw set): authored review-ready from spec k3yx72 Stage 1 (MD-20)
+Spec `k3yx72` (approved) replaces the single-turn plan review with a sequence of review checks that the runner sends as separate prompts (MD-7). The runner can only send checks that exist as separate files. Today `/plan-review` is one 48,108-byte file, `.aw/system/workflows/plan-review/plan-review.md`, so every review loads all of it whatever the plan's size, and no single check can be sent alone. Spec Section 4.3 maps every part of that file to exactly one step file; nothing is written yet. The spec also requires a five-level recommendation strength (MD-9) in `/plan-review` and `/askme`, and a review-record round layout with per-check subsections (Section 7.1), neither of which exists.
 
-- 2026-10-25 draft (opencode its_direct/pt3-claude-opus-5.5-1m-us): created.
+## Scope
+
+Create the step files of spec `k3yx72` Section 4.3 under `.aw/system/workflows/plan-review/steps/`, turn `plan-review.md` into a checklist that runs those step files in order (so an interactive `/plan-review` still performs the whole review), keep every existing rule, add the old-to-new section map and the per-tier instruction byte totals to the `plan-review` README, amend `.aw/records/reviews/README.md` with the round layout of Section 7.1, and change `/askme` to the five-level recommendation strength (MD-9, Section 17.4). EXCLUDES all runner code (Orders 02, 04, 05), the citation resolver (Order 03, Stage 2), retiring `/plan-review-long` (Order 07, Stage 2: until then its parity references stay valid because no rule is deleted), and any change to `review_findings` parsing. BEHAVIOR CHANGE TO NOTE AT APPROVAL: from this plan's merge, every `/plan-review`, including the runner's default single-turn review (`runner_shared.build_review_prompt` sends `/plan-review <path>`), runs the tiered checklist, so a plan the agent rates `simple` gets checks P, T, Q, S5 to S7 instead of the full rubric. Spec `k3yx72` MD-7 and Section 4.3 require this, and it lands before the Order 09 pilot; the pre-change file stays readable at the baseline commit E-01 records.
 
 ## Goal
 

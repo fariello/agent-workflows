@@ -1,11 +1,13 @@
+---
+subject: ybkmzp
+subject_type: ipd
+---
+<!-- aw-managed: review metadata lives in .aw/records/meta/ybkmzp.jsonl; use aw show ybkmzp; agents read .aw/AGENT_QUICKSTART.md -->
 # Review: wire the resolved verification decision into both host drivers (child ybkmzp, Set hostdefault)
 
-- Subject-Id: ybkmzp
-- Subject-Type: ipd
-- Reviewed-At: 2026-09-08
-- Reviewer: opencode its_direct/pt3-claude-opus-5-1m-us
-- Verdict: APPROVE WITH REVISIONS APPLIED
-- Readiness: go-pending-approval
+## Readiness
+
+go-pending-approval
 
 ## Round 1
 

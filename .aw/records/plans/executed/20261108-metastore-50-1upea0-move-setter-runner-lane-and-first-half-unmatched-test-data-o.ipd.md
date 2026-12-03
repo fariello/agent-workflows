@@ -1,37 +1,19 @@
+---
+id: 1upea0
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/1upea0.jsonl; use `aw show 1upea0`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Move setter, runner-lane and first-half unmatched test data onto the record builder with the fixture codemod
-
-- Date: 2026-11-08
-- Kind: child
-- Concern: Spec `4sd62s` section 6 requires that test data be written by ONE shared record builder in phase B, so that the cutover (Order 13) changes the builder and not hundreds of test files, and C10a requires the suite to pass at every commit. The batch parts `x05v02`, `7qxey9` and `nbfg7w` (Orders 38 to 40) each carried five batch subsets; under the maintainer decision 2026-11-07 ("Codemod first, then small runs") every batch item runs the Order-49 codemod (`653ndz`) and hand-converts only its census-counted refusals, and each batch plan holds at most four batch items. This part carries the fifth subset of each: G3a (from `x05v02`), G5a (from `7qxey9`) and G7a (from `nbfg7w`). Measured 2026-11-07 at `ac76110f4`: 57 test modules, 1,044 F-01 legacy lines, 3 private record-building helpers.
-- Scope: FINISHING PART after the round-3 split (2026-11-09, research `nj8zdp` guidance): 8 modules of subset G7a in two items of 4 (E-03, E-05) and the finishing item E-04, which also converts any module the partition now places in subsets G3a, G5a, G7a that no plan names. The other modules of subsets G3a, G5a, G7a moved to the chunk plans `2ll84l`, `9hk3rh`, `5mg9g1`, `1cgrgp`, `z8hu7r`, `tsonlq`, `erulw3` (F-41). Before the round-3 split: Batch subsets G3a, G5a, G7a, moved verbatim (module lists unchanged) from `x05v02` E-05, `7qxey9` E-05 and `nbfg7w` E-05, plus a finishing item. Each subset runs the codemod and hand-converts only its census-counted refusals under the batch rule below. EXCLUDES: the builder and fixtures (`9rgn2w`); the codemod and its census (`653ndz`); every other subset (Orders 38 to 40 and `59aiyh`); the F-03 EXCLUDED modules; production code; the switch-point proof, census and full-suite comparison (`59aiyh` E-11, E-12).
-- Scope-Paths: tests/test_generators_writing_standard_pointer.py, tests/test_generic_color_depth.py, tests/test_id6_global_mint.py, tests/test_identity_rename_hint.py, tests/test_index_check_agent_records.py, tests/test_index_rebuild.py, tests/test_index_write_agent_records.py, tests/test_inlane_retirement_lands.py, .aw/records/plans/pending/20261108-metastore-50-1upea0-move-setter-runner-lane-and-first-half-unmatched-test-data-o.ipd.md
-- Scope-Exceeded: .aw/records/backlog/open/20261122-nlnvrn-01-nlnvrn-check-engine-identity-declared-values-omits-record.backlog.md (Defect carrier filed under defect-report rule for adjacent bug in check_engine._identity_declared_values missing record_type argument encountered while converting test_identity_rename_hint.py in E-03); tests/test_aw_repo_survey.py (E-04 late-module catch-up G7a partition module added after F-41 split, per Scope check); tests/test_companion_containment_and_storage.py (E-04 late-module catch-up G7a partition module added after F-41 split, per Scope check); tests/test_companion_doctor_and_carriers.py (E-04 late-module catch-up G7a partition module added after F-41 split, per Scope check); tests/test_companion_runner_integration.py (E-04 late-module catch-up G7a partition module added after F-41 split, per Scope check); tests/test_ctrlc_worktree_cleanup_ux.py (E-04 late-module catch-up G7a partition module added after F-41 split, per Scope check); tests/test_installer_scaffold_preview_parity.py (E-04 late-module catch-up G7a partition module added after F-41 split, per Scope check); tests/test_runner_fullauto_and_sweep_fixes.py (E-04 late-module catch-up G5a partition module added after F-41 split, per Scope check); tests/test_runner_startup_timings.py (E-04 late-module catch-up G5a partition module added after F-41 split, per Scope check)
-- Item-Dependencies: executed:653ndz, executed:9rgn2w, executed:g5hpbb, executed:tve77h, executed:xexn45, executed:2ll84l, executed:9hk3rh, executed:5mg9g1, executed:1cgrgp, executed:z8hu7r, executed:tsonlq, executed:erulw3
-- Status: executed
-- Readiness: go-pending-approval
-- Review-Depth: complex
-- From-Spec: 4sd62s
-- Work-Kind: feature
-- Priority: high
-- Blocks-Release: next
-- Set: metastore
-- Order: 50
-- Highest E allocated: 05
-- Author: opencode its_direct/pt3-claude-opus-5.5-1m-us
-- Id: 1upea0
 
 > Written to .aw/system/workflows/technical-writing/technical-writing.md. Every obligation, exact identifier, quotation, evidence record, and lifecycle status is preserved.
 
-## Workflow history
-- 2026-11-22 executed (aw agy run model=Gemini-4-Neon-High): aw agy run self-finalize: 1upea0 verified (set metastore, attempt 2). [Scope reconciliation - out-of-scope .aw/records/backlog/open/20261122-nlnvrn-01-nlnvrn-check-engine-identity-declared-values-omits-record.backlog.md: Defect carrier filed under defect-report rule for adjacent bug in check_engine._identity_declared_values (missing record_type argument) encountered while converting test_identity_rename_hint.py in E-03; out-of-scope tests/test_aw_repo_survey.py: E-04 late-module catch-up (G7a partition module added after F-41 split, per Scope check); out-of-scope tests/test_companion_containment_and_storage.py: E-04 late-module catch-up (G7a partition module added after F-41 split, per Scope check); out-of-scope tests/test_companion_doctor_and_carriers.py: E-04 late-module catch-up (G7a partition module added after F-41 split, per Scope check); out-of-scope tests/test_companion_runner_integration.py: E-04 late-module catch-up (G7a partition module added after F-41 split, per Scope check); out-of-scope tests/test_ctrlc_worktree_cleanup_ux.py: E-04 late-module catch-up (G7a partition module added after F-41 split, per Scope check); out-of-scope tests/test_installer_scaffold_preview_parity.py: E-04 late-module catch-up (G7a partition module added after F-41 split, per Scope check); out-of-scope tests/test_runner_fullauto_and_sweep_fixes.py: E-04 late-module catch-up (G5a partition module added after F-41 split, per Scope check); out-of-scope tests/test_runner_startup_timings.py: E-04 late-module catch-up (G5a partition module added after F-41 split, per Scope check); in-scope-unmodified tests/test_generators_writing_standard_pointer.py: declared-but-unmodified (auto-acknowledged by aw agy run)]
-- 2026-11-22 cap-update (maintainer decision): raised Batch rule step 4 hand-refusal cap from 150 to 300 so late-module batches (such as nbfg7w-late at 202 raw sites) complete without stalling.
-- 2026-11-22 cap-update (maintainer decision): raised Batch rule step 4 hand-refusal cap from 25 to 150 and late-module stop threshold from 8 to 20 (matching 6edbb2c83 rationale; raw site count over-counts list elements and .replace() pairs).
-- 2026-11-16 approved (aw set): status set to approved
+## Concern
 
-- 2026-11-14 reviewed (aw set): APPROVE WITH REVISIONS APPLIED; PR-001..PR-006 FIXED
-- 2026-11-14 /plan-review (antigravity/gemini): APPROVE WITH REVISIONS APPLIED; PR-001..PR-006 FIXED; review record .aw/records/reviews/20261108-metastore-50-1upea0-move-setter-runner-lane-and-first-half-unmatched-test-data-o.review.md
-- 2026-11-09 note (opencode its_direct/pt3-claude-opus-5.5-1m-us): round-3 split per research nj8zdp; items E-01, E-02 and 7 to 14 modules of E-03 moved to 2ll84l, 9hk3rh, 5mg9g1, 1cgrgp, z8hu7r, tsonlq, erulw3; kept 8 modules of G7a as E-03 and E-05; Highest E allocated raised to 05.
-- 2026-11-08 to-review (opencode its_direct/pt3-claude-opus-5.5-1m-us): split from x05v02, 7qxey9 and nbfg7w (their E-05 subsets G3a, G5a, G7a) per maintainer decision 2026-11-07 ("Codemod first, then small runs"; at most 4 batch items per plan; no single E/V item hides hundreds of steps).
+Spec `4sd62s` section 6 requires that test data be written by ONE shared record builder in phase B, so that the cutover (Order 13) changes the builder and not hundreds of test files, and C10a requires the suite to pass at every commit. The batch parts `x05v02`, `7qxey9` and `nbfg7w` (Orders 38 to 40) each carried five batch subsets; under the maintainer decision 2026-11-07 ("Codemod first, then small runs") every batch item runs the Order-49 codemod (`653ndz`) and hand-converts only its census-counted refusals, and each batch plan holds at most four batch items. This part carries the fifth subset of each: G3a (from `x05v02`), G5a (from `7qxey9`) and G7a (from `nbfg7w`). Measured 2026-11-07 at `ac76110f4`: 57 test modules, 1,044 F-01 legacy lines, 3 private record-building helpers.
+
+## Scope
+
+FINISHING PART after the round-3 split (2026-11-09, research `nj8zdp` guidance): 8 modules of subset G7a in two items of 4 (E-03, E-05) and the finishing item E-04, which also converts any module the partition now places in subsets G3a, G5a, G7a that no plan names. The other modules of subsets G3a, G5a, G7a moved to the chunk plans `2ll84l`, `9hk3rh`, `5mg9g1`, `1cgrgp`, `z8hu7r`, `tsonlq`, `erulw3` (F-41). Before the round-3 split: Batch subsets G3a, G5a, G7a, moved verbatim (module lists unchanged) from `x05v02` E-05, `7qxey9` E-05 and `nbfg7w` E-05, plus a finishing item. Each subset runs the codemod and hand-converts only its census-counted refusals under the batch rule below. EXCLUDES: the builder and fixtures (`9rgn2w`); the codemod and its census (`653ndz`); every other subset (Orders 38 to 40 and `59aiyh`); the F-03 EXCLUDED modules; production code; the switch-point proof, census and full-suite comparison (`59aiyh` E-11, E-12).
 
 ## Goal
 

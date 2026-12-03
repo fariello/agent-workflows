@@ -26,6 +26,16 @@ from agent_workflows import (
 )
 from agent_workflows.migrations import m0001_convert, m0001_discover, m0001_renames
 
+
+def _legacy_loader() -> Any:
+    """The schema-1 (bullet-block) loader, which lives in `m0001_metadata_v2` after the cutover.
+
+    Imported lazily: `m0001_metadata_v2` imports this module at load time."""
+    from agent_workflows.migrations import m0001_metadata_v2
+
+    return m0001_metadata_v2
+
+
 _SKIP_DIRNAMES = m0001_discover.EXCLUDED_DIRNAMES
 _SKIP_FILENAMES = frozenset({"README.md", "STATUS.md"})
 
@@ -134,7 +144,7 @@ def _collect_converted_records(
             except ValueError:
                 id6 = None
         if id6 is None:
-            art_row, _ = artifact_meta.load_legacy_artifact(
+            art_row, _ = _legacy_loader().load_legacy_artifact(
                 rec_path, converted_records_root, text=text
             )
             id6 = str(art_row["id6"])
@@ -261,7 +271,7 @@ def build_field_census(
     for rec_path in target_files:
         rel_path = rec_path.relative_to(legacy_root).as_posix()
         text = rec_path.read_text(encoding="utf-8")
-        art_row, _ = artifact_meta.load_legacy_artifact(
+        art_row, _ = _legacy_loader().load_legacy_artifact(
             rec_path, legacy_root, text=text
         )
         art_type = str(art_row["type"])

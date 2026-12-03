@@ -1,24 +1,17 @@
+---
+id: hq4p3a
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/hq4p3a.jsonl; use `aw show hq4p3a`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Assess bugs - Python scripts correctness issues
 
-- Date: 2026-07-12
-- Concern: bugs
-- Scope: python scripts (install-workflows.py, versioning.py, hatch_build.py, agent_workflows/*.py, tools under .agents/workflows/*)
-- Status: executed
-- Author: Antigravity (Gemini 1.5 Pro)
-- Id: hq4p3a
-- Set: assessbug01
-- Order: 0
-## Workflow history
+## Concern
 
-- 2026-07-12 /assess bugs (Antigravity/Gemini): assessed python scripts; proposed 4 changes.
-- 2026-07-12 /plan-review-long (opencode / its_direct/pt3-claude-opus-4.8-1m-us): APPROVE WITH
-  REVISIONS APPLIED. Independently re-verified all 4 findings against source - ALL REAL (BUG-01
-  run_checks.py:590 dead `and False`; BUG-02 normalize_plan_names.py:226 unguarded fromtimestamp;
-  BUG-03 versioning.py:319 `.get()` on possibly-non-dict PyPI JSON, uncaught AttributeError
-  contradicting its own docstring; BUG-04 scan_secrets.py unused line_no). PL-1 (per-bug regression
-  tests required, not just "run the suite"), PL-2 (disambiguate BUG-01 to the behavior-preserving
-  cleanup; resolved interactively). No BLOCKER/HIGH. Status -> reviewed.
-- 2026-07-12 executed (Antigravity/Gemini): implemented fixes for BUG-01, BUG-02, BUG-03, and BUG-04.
+bugs
+
+## Scope
+
+python scripts (install-workflows.py, versioning.py, hatch_build.py, agent_workflows/*.py, tools under .agents/workflows/*)
 
 ## Goal
 

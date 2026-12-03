@@ -16,7 +16,8 @@ import argparse
 from datetime import date, datetime
 from pathlib import Path
 import re
-from typing import List, NamedTuple, Optional, Tuple
+import sys
+from typing import Any, Dict, List, NamedTuple, Optional, Tuple
 
 from agent_workflows import artifact_core as _core
 from agent_workflows import attention_contract as A
@@ -150,10 +151,12 @@ def _set_date_for_set(research_root: Path, set_id: str, default: str) -> str:
     return default
 
 
-# A planned document: its resolved path and its starter content.
+# A planned document: its resolved path, starter content, optional structured fields, and id6.
 class PlannedFile(NamedTuple):
     path: Path
     content: str
+    fields: Optional[Dict[str, Any]] = None
+    id6: Optional[str] = None
 
 
 def _refuse_unsafe_descriptive(
@@ -302,6 +305,17 @@ def plan_new(
     )
     filename = R.format_name(name)
     dest_path = research_root / filename
+    fields = _build_research_create_fields(
+        created=today,
+        set_id=derived_set,
+        order=order_n,
+        topic=topic or [],
+        model=model,
+        kind=kind,
+        summary=summary,
+        short_description=short_description,
+        priority=priority,
+    )
     try:
         content = _render_research_create(
             research_root=research_root,
@@ -316,10 +330,11 @@ def plan_new(
             summary=summary,
             short_description=short_description,
             priority=priority,
+            fields=fields,
         )
     except ValueError as exc:
         return None, str(exc)
-    return [PlannedFile(dest_path, content)], None
+    return [PlannedFile(dest_path, content, fields=dict(fields), id6=id6)], None
 
 
 def _compose_comparison_summary(user_summary: str, role: str) -> str:
@@ -405,6 +420,15 @@ def plan_new_comparison(
             kind=kind,
         )
         dest_path = research_root / R.format_name(name)
+        fields = _build_research_create_fields(
+            created=today,
+            set_id=derived_set,
+            order=order_n,
+            topic=topic or [],
+            model=model,
+            kind=kind,
+            summary=sm,
+        )
         content = _render_research_create(
             research_root=research_root,
             dest_path=dest_path,
@@ -416,8 +440,9 @@ def plan_new_comparison(
             model=model,
             kind=kind,
             summary=sm,
+            fields=fields,
         )
-        return PlannedFile(dest_path, content)
+        return PlannedFile(dest_path, content, fields=dict(fields), id6=id6)
 
     try:
         # 00 = originating prompt
@@ -508,11 +533,8 @@ def _research_root_for_file(target: Path, args: Optional[argparse.Namespace]) ->
     return resolved_parent
 
 
-def _render_research_create(
+def _build_research_create_fields(
     *,
-    research_root: Path,
-    dest_path: Path,
-    id6: str,
     created: str,
     set_id: str,
     order: int,
@@ -522,14 +544,9 @@ def _render_research_create(
     summary: str,
     short_description: Optional[str] = None,
     priority: Optional[str] = None,
-) -> str:
-    """Render a new research document via ``artifact_meta.create(..., dry_run=True)``."""
-    from agent_workflows import artifact_meta as _meta
-
-    ctx = _research_legacy_context(research_root)
-    records_root = Path(ctx.logical_roots["records"])
-    rel_dest = dest_path.resolve().relative_to(records_root).as_posix()
-    fields: dict = {
+) -> Dict[str, Any]:
+    """Build the validated log field dictionary for a new research record."""
+    fields: Dict[str, Any] = {
         "created": created,
         "set": set_id,
         "order": int(order),
@@ -546,22 +563,59 @@ def _render_research_create(
         fields["priority"] = priority
     if short_description and short_description.strip():
         fields["short_description"] = short_description
+    return fields
+
+
+def _render_research_create(
+    *,
+    research_root: Path,
+    dest_path: Path,
+    id6: str,
+    created: str,
+    set_id: str,
+    order: int,
+    topic: List[str],
+    model: Optional[str],
+    kind: str,
+    summary: str,
+    short_description: Optional[str] = None,
+    priority: Optional[str] = None,
+    fields: Optional[Dict[str, Any]] = None,
+) -> str:
+    """Render a new research document via ``artifact_meta.create(..., dry_run=True)``."""
+    from agent_workflows import artifact_meta as _meta
+
+    ctx = _research_legacy_context(research_root)
+    records_root = Path(ctx.logical_roots["records"])
+    rel_dest = dest_path.resolve().relative_to(records_root).as_posix()
+    create_fields = (
+        dict(fields)
+        if fields is not None
+        else _build_research_create_fields(
+            created=created,
+            set_id=set_id,
+            order=order,
+            topic=topic,
+            model=model,
+            kind=kind,
+            summary=summary,
+            short_description=short_description,
+            priority=priority,
+        )
+    )
+    if "status" in create_fields and create_fields["status"] is None:
+        del create_fields["status"]
     preview = _meta.create(
         id6,
         "research",
-        fields,
+        create_fields,
         "",
         destination=rel_dest,
         dry_run=True,
         project_context=ctx,
-        legacy_render=_meta.LegacyRender(
-            tag="created",
-            day=_core.utc_history_date(),
-            actor_label="aw research",
-            history=False,
-        ),
+        actor={"tool": "aw research"},
     )
-    return preview.text
+    return preview["text"]
 
 
 def _write_planned_research_file(
@@ -576,22 +630,22 @@ def _write_planned_research_file(
     ctx = _research_legacy_context(research_root)
     records_root = Path(ctx.logical_roots["records"])
     rel_dest = planned.path.resolve().relative_to(records_root).as_posix()
-    fm = _meta.front_matter_mapping(planned.content)
-    body = ""
-    if fm is not None:
-        lines = planned.content.splitlines(keepends=True)
-        for i in range(1, len(lines)):
-            if lines[i].strip() == "---":
-                body = "".join(lines[i + 1 :])
-                break
-    else:
-        body = planned.content
+    content_no_bom = planned.content.lstrip("\ufeff")
+    body = _meta._strip_leading_yaml_mirror(content_no_bom)
+    fm = _meta.front_matter_mapping(content_no_bom) if planned.fields is None else None
     parsed_name, _ = R.parse_name(planned.path.name)
-    id6 = (str(fm.get("id") or "") if fm is not None else "") or (
-        parsed_name.id6 if parsed_name is not None else ""
-    )
-    fields: dict = {}
-    if fm is not None:
+    id6 = planned.id6 or _meta.read_mirror_id6(planned.content) or ""
+    if not id6:
+        fm_for_id = fm if fm is not None else _meta.front_matter_mapping(content_no_bom)
+        id6 = (str(fm_for_id.get("id") or "") if fm_for_id is not None else "") or (
+            parsed_name.id6 if parsed_name is not None else ""
+        )
+    fields: Dict[str, Any] = {}
+    if planned.fields is not None:
+        fields = dict(planned.fields)
+        if "status" in fields and fields["status"] is None:
+            del fields["status"]
+    elif fm is not None:
         if "created" in fm:
             fields["created"] = fm["created"]
         if "set" in fm:
@@ -609,7 +663,7 @@ def _write_planned_research_file(
             fields["model"] = fm["model"] or None
         if "kind" in fm:
             fields["research_kind"] = fm["kind"]
-        if "status" in fm:
+        if "status" in fm and fm["status"] is not None:
             fields["status"] = fm["status"]
         if "outcome" in fm:
             fields["outcome"] = fm["outcome"]
@@ -623,7 +677,7 @@ def _write_planned_research_file(
             fields["short_description"] = fm["short-description"]
         if "ace" in fm:
             fields["ace"] = fm["ace"]
-    _meta.create(
+    res = _meta.create(
         id6,
         "research",
         fields,
@@ -632,13 +686,12 @@ def _write_planned_research_file(
         dry_run=False,
         overwrite=overwrite,
         project_context=ctx,
-        legacy_render=_meta.LegacyRender(
-            tag="created",
-            day=_core.utc_history_date(),
-            actor_label="aw research",
-            history=False,
-        ),
+        actor={"tool": "aw research"},
     )
+    if not res.get("committed"):
+        raise RuntimeError(
+            str(res.get("error") or f"{planned.path}: the metadata write failed")
+        )
 
 
 def _research_root(args: argparse.Namespace) -> Path:
@@ -834,19 +887,20 @@ def _apply_research_meta_events(
 
     ctx = _research_legacy_context(research_root, repo_root=repo_root)
     target_id6 = _resolved_research_id6(target, requested_id)
-    preview = _meta.append(
-        _meta.LegacyTarget(target, "research", target_id6),
+    res = _meta.append(
+        _meta.file_id6(target, target_id6),
         events,
         dry_run=dry_run,
         project_context=ctx,
-        legacy_render=_meta.LegacyRender(
-            tag=tag,
-            day=_core.utc_history_date(),
-            actor_label="aw research",
-            history=False,
-        ),
+        actor={"tool": f"aw research {tag}"},
     )
-    return preview.text
+    if not dry_run and not res.get("committed"):
+        raise ValueError(
+            str(res.get("error") or f"{target}: the metadata write failed")
+        )
+    if dry_run and res.get("text") is not None:
+        return str(res["text"])
+    return target.read_text(encoding="utf-8")
 
 
 def _outcome_update_fields(
@@ -1109,10 +1163,26 @@ def run_new(args: argparse.Namespace) -> int:
         return _emit_new_error(args, _setid_err)
     if _setid_warn:
         print(f"note: {_setid_warn}")
+    kind_arg = getattr(args, "research_kind", None)
+    if kind_arg is None:
+        kind_arg = getattr(args, "kind", None)
+    if kind_arg is None:
+        from agent_workflows.renderers import emit_usage_refusal
+        from agent_workflows.result_types import select_output
+
+        ctx = select_output(args)
+        msg = "aw research new: --research-kind is required"
+        sys.stderr.write(f"{msg}\n")
+        return emit_usage_refusal(
+            "research new",
+            msg.removeprefix("aw research new: "),
+            "aw research new --help",
+            ctx,
+        )
     summary_val = getattr(args, "summary", "") or ""
     files, err = plan_new(
         research_root=root,
-        kind=getattr(args, "kind", ""),
+        kind=kind_arg,
         slug=getattr(args, "slug", "") or "",
         summary=summary_val,
         short_description=summary_val,

@@ -1,38 +1,19 @@
+---
+id: nv3upa
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/nv3upa.jsonl; use `aw show nv3upa`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Retire or repoint the legacy loader and writer unit tests in the cutover code patch
-
-- Date: 2026-11-25
-- Kind: child
-- Concern: Backlog `ldfefd`: five test modules fail on the switched log-format tree (`x1mmdp` F-05; historical attempt-1 counts: `tests/test_artifact_meta_legacy.py` 14 failing, `tests/test_artifact_meta_shapes.py` 15 failing, `tests/test_artifact_meta_legacy_write.py` 31 failing, `tests/test_artifact_meta_legacy_writer.py` 11 failing, `tests/test_m0001_sidecar.py` 1 failing) because the cutover code patch moves `load_legacy_artifact` and `derive_id6` out of `agent_workflows/artifact_meta.py` into `agent_workflows/migrations/m0001_metadata_v2.py` and removes the phase-B legacy cache scanner and legacy writer API (`LegacyRender`, `LegacyTarget`, `render_legacy_text`, `write_legacy`, `SidecarRecord`, `restore_legacy_snapshot`, `LEGACY_LOADER_VERSION`) per spec `4sd62s` C10a and Sections 5.2 and 5.3.
-- Scope: In an isolated scratch worktree with both cutover patches applied (including `hdwqex` and `89mtbl`), repoint `tests/test_artifact_meta_legacy.py` onto `agent_workflows/migrations/m0001_metadata_v2.py::load_legacy_artifact`, retain `m0001_metadata_v2.derive_id6` determinism/collision coverage from `tests/test_artifact_meta_shapes.py` while retiring its phase-B legacy cache-scan and `LegacyRender`/`SidecarRecord` tests, audit and retire `tests/test_artifact_meta_legacy_write.py` and `tests/test_artifact_meta_legacy_writer.py` (migrating any uncovered AC-14a, AC-15, or writer-leak invariant to `tests/test_artifact_meta_write.py` and citing the removing spec `4sd62s` clause per deleted node id in F-02), repoint `tests/test_m0001_sidecar.py` from `artifact_meta.load_legacy_artifact` to `m0001_metadata_v2.load_legacy_artifact`, verify all surviving modules pass with zero removed-symbol references, and regenerate `.aw/system/cutover/metastore-code.cutover.patch`. No live code changes.
-- Scope-Paths: .aw/records/plans/pending/20261125-metastore-307-nv3upa-retire-or-repoint-the-legacy-loader-and-writer-unit-tests-in.ipd.md, .aw/system/cutover/metastore-code.cutover.patch
-- Item-Dependencies: executed:89mtbl
-- Status: executed
-- Review-Depth: standard
-- Readiness: go-pending-approval
-- From-Spec: 4sd62s
-- Work-Kind: followup
-- Priority: high
-- From-Backlog: ldfefd
-- Blocks-Release: next
-- Set: metastore
-- Order: 307
-- Highest E allocated: 05
-- Author: opencode its_direct/pt3-claude-opus-5.5-1m-us
-- Id: nv3upa
 
 > Write and proofread this plan per the technical writing standard, `.aw/system/workflows/technical-writing/technical-writing.md` (`.agents/workflows/technical-writing/technical-writing.md` in a legacy-layout install), including requirement 12 (diagrams).
 
-## Workflow history
+## Concern
 
-- 2026-11-27 executed (aw agy run model=Gemini-4-Neon-High): aw agy run self-finalize: nv3upa verified (set metastore, attempt 1).
-- 2026-11-27 approved (aw set): status set to approved
-- 2026-11-26 auto-approved (aw agy run --full-auto): auto-approved by --full-auto: review readiness cleared (not human approval)
-- 2026-11-26 /plan-review (antigravity/gemini): APPROVE WITH REVISIONS APPLIED; PR-006, PR-007, PR-008, PR-009; review record .aw/records/reviews/20261125-metastore-307-nv3upa-retire-or-repoint-the-legacy-loader-and-writer-unit-tests-in.review.md
-- 2026-11-26 to-review (aw set): demoted reviewed -> to-review: These were flagged as '[stale-review]'
-- 2026-11-26 reviewed (aw set): APPROVE WITH REVISIONS APPLIED; PR-001..PR-005 FIXED
-- 2026-11-26 /plan-review (antigravity/gemini): APPROVE WITH REVISIONS APPLIED; PR-001, PR-002, PR-003, PR-004, PR-005; review record .aw/records/reviews/20261125-metastore-307-nv3upa-retire-or-repoint-the-legacy-loader-and-writer-unit-tests-in.review.md
-- 2026-11-26 to-review (aw set): authored as part of the x1mmdp split per maintainer answer to run-20261125T162650Z-1337442 question 06-x1mmdp-a1-Q-01 (Split into new children; fix jycxw8 first)
-- 2026-11-26 draft (opencode its_direct/pt3-claude-opus-5.5-1m-us): created.
+Backlog `ldfefd`: five test modules fail on the switched log-format tree (`x1mmdp` F-05; historical attempt-1 counts: `tests/test_artifact_meta_legacy.py` 14 failing, `tests/test_artifact_meta_shapes.py` 15 failing, `tests/test_artifact_meta_legacy_write.py` 31 failing, `tests/test_artifact_meta_legacy_writer.py` 11 failing, `tests/test_m0001_sidecar.py` 1 failing) because the cutover code patch moves `load_legacy_artifact` and `derive_id6` out of `agent_workflows/artifact_meta.py` into `agent_workflows/migrations/m0001_metadata_v2.py` and removes the phase-B legacy cache scanner and legacy writer API (`LegacyRender`, `LegacyTarget`, `render_legacy_text`, `write_legacy`, `SidecarRecord`, `restore_legacy_snapshot`, `LEGACY_LOADER_VERSION`) per spec `4sd62s` C10a and Sections 5.2 and 5.3.
+
+## Scope
+
+In an isolated scratch worktree with both cutover patches applied (including `hdwqex` and `89mtbl`), repoint `tests/test_artifact_meta_legacy.py` onto `agent_workflows/migrations/m0001_metadata_v2.py::load_legacy_artifact`, retain `m0001_metadata_v2.derive_id6` determinism/collision coverage from `tests/test_artifact_meta_shapes.py` while retiring its phase-B legacy cache-scan and `LegacyRender`/`SidecarRecord` tests, audit and retire `tests/test_artifact_meta_legacy_write.py` and `tests/test_artifact_meta_legacy_writer.py` (migrating any uncovered AC-14a, AC-15, or writer-leak invariant to `tests/test_artifact_meta_write.py` and citing the removing spec `4sd62s` clause per deleted node id in F-02), repoint `tests/test_m0001_sidecar.py` from `artifact_meta.load_legacy_artifact` to `m0001_metadata_v2.load_legacy_artifact`, verify all surviving modules pass with zero removed-symbol references, and regenerate `.aw/system/cutover/metastore-code.cutover.patch`. No live code changes.
 
 ## Goal
 

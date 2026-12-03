@@ -370,19 +370,30 @@ class TestFabricatedDatesAndNonRegressions(_ContainmentRepoTestCase):
         self.assertEqual(rc, 0, err)
         created = self.draft_dir / "20260929-8rt43x-01-8rt43x-conforming-spec.spec.md"
         self.assertTrue(created.exists())
+        from agent_workflows import artifact_meta as _meta
+        from tests.record_builder import assert_field
+
         expected = (
+            "---\n"
+            "id: 8rt43x\n"
+            "status: draft\n"
+            "---\n"
+            "<!-- aw-managed: metadata lives in .aw/records/meta/8rt43x.jsonl; "
+            "use `aw show 8rt43x`; agents read .aw/AGENT_QUICKSTART.md -->\n"
             "# Spec: Conforming Spec Title\n\n"
-            "- Id: 8rt43x\n"
-            "- Status: draft\n"
-            "- Short-Description: Conforming summary text.\n"
-            "- Author: aw specs new\n\n"
             f"{specs.core.writing_standard_pointer('spec')}\n\n"
-            "## Workflow history\n"
-            "- 2026-09-29 created (aw specs): Conforming summary text.\n\n"
             "## Scope\n\n"
             "Conforming summary text.\n"
         )
         self.assertEqual(created.read_text(encoding="utf-8"), expected)
+        assert_field(created, "status", "draft")
+        assert_field(created, "author", "aw specs new")
+        assert_field(created, "short_description", "Conforming summary text.")
+        events = _meta.history(
+            "8rt43x", project_context=_meta.legacy_context(self.repo_dir)
+        )
+        self.assertEqual(events[0]["op"], "create")
+        self.assertEqual(events[0]["message"], "Conforming summary text.")
 
     def test_non_regression_omitted_date_defaults_today(self):
         """(b) Omitting --date defaults to today's date."""
@@ -425,9 +436,10 @@ class TestFabricatedDatesAndNonRegressions(_ContainmentRepoTestCase):
             status="draft",
             author="me",
             history=["- 2026-09-29 created (aw specs): initial"],
-            raw_fields={"Scope": "test"},
-            body="",
+            body="## Scope\n\ntest",
         )
+
+        from agent_workflows import artifact_meta as _meta
 
         # 1. run_note
         args_note = argparse.Namespace(
@@ -441,9 +453,15 @@ class TestFabricatedDatesAndNonRegressions(_ContainmentRepoTestCase):
         )
         rc_note = specs.run_note(args_note)
         self.assertEqual(rc_note, 0)
-        self.assertIn(
-            "- ../../../ESCAPED note (aw specs): note message",
-            spec_path.read_text(encoding="utf-8"),
+        events_after_note = _meta.history(
+            "fn0101", project_context=_meta.legacy_context(self.repo_dir)
+        )
+        self.assertTrue(
+            any(
+                ev.get("op") == "note" and ev.get("message") == "note message"
+                for ev in events_after_note
+            ),
+            f"Expected note event in log: {events_after_note}",
         )
 
         # 2. run_set
@@ -466,9 +484,17 @@ class TestFabricatedDatesAndNonRegressions(_ContainmentRepoTestCase):
             self.specs_dir / "to-review" / "20260929-fn0101-01-fn0101-test.spec.md"
         )
         self.assertTrue(to_review_path.exists())
-        self.assertIn(
-            "- ../../../ESCAPED_SET to-review (aw specs): status change",
-            to_review_path.read_text(encoding="utf-8"),
+        events_after_set = _meta.history(
+            "fn0101", project_context=_meta.legacy_context(self.repo_dir)
+        )
+        self.assertTrue(
+            any(
+                ev.get("op") == "transition"
+                and ev.get("to") == "to-review"
+                and ev.get("message") == "status change"
+                for ev in events_after_set
+            ),
+            f"Expected transition event in log: {events_after_set}",
         )
 
         # Confirm no ESCAPED files exist anywhere under tmp_base

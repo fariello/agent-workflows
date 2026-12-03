@@ -1,18 +1,13 @@
 ---
 id: krgxp6
-created: 20260808
-set: attention-registry-spec-review
-order: 00
-topic: [attention-registry, spec-review, external-review]
-model: gpt56
-kind: assessment
 status: reference
-outcome: none-yet
-summary: gpt-5.6 (Codex) review of the attention-registry spec
-consumed-by: []
 ---
-
+<!-- aw-managed: metadata lives in .aw/records/meta/krgxp6.jsonl; use `aw show krgxp6`; agents read .aw/AGENT_QUICKSTART.md -->
 # Review of the attention registry and cross-tree status model
+
+## Summary
+
+gpt-5.6 (Codex) review of the attention-registry spec
 
 ## Overall assessment
 

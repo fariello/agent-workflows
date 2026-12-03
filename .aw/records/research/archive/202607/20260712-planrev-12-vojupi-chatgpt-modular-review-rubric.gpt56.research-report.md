@@ -1,19 +1,15 @@
 ---
 id: vojupi
-created: 20260712
-set: planrev
-order: 12
-topic: []
-model: gpt56
-kind: research-report
 status: archive
-outcome: rejected
-summary: Migrated from 20260712-planrev-12-vojupi-chatgpt-modular-review-rubric.gpt56.research-report.md.
-consumed-by: []
 ---
+<!-- aw-managed: metadata lives in .aw/records/meta/vojupi.jsonl; use `aw show vojupi`; agents read .aw/AGENT_QUICKSTART.md -->
 # Plan Review Engineering Rubric
 
 Apply only relevant items. `Not applicable` requires a reason.
+
+## Summary
+
+Migrated from 20260712-planrev-12-vojupi-chatgpt-modular-review-rubric.gpt56.research-report.md.
 
 ## A. Plan completeness
 

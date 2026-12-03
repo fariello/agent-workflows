@@ -1,24 +1,17 @@
+---
+id: o6b8l3
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/o6b8l3.jsonl; use `aw show o6b8l3`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Canonical artifact naming and filename-grammar authority
 
-- Date: 2026-08-23
-- Kind: child
-- Concern: The artifact filename grammar (`YYYYMMDD-<setid>-NN-<id6>-<slug>[.<facet>].md` and the legacy `YYYYMMDD-HHMM-NN-<slug>` / `<slug>-walkthrough.md` / dated-slug forms) is re-encoded in at least six independent regex/format sites across five modules, plus the `.<type>.md` facet enum is triplicated. These copies must be hand-synchronized; they have already drifted (e.g. walkthroughs validate against a `.walkthrough.md` facet form the builder never produces). There is no single authority that BOTH builds AND validates a name for every artifact type.
-- Scope: Create ONE canonical naming/grammar authority module and route every builder and validator through it. Touch: agent_workflows/artifact_rename.py (the `_UNIFORM_RE`/`_LEGACY_TIMESTAMP_RE`/`_WALKTHROUGH_*_RE`/`_DATED_SLUG_FACET_RE` regexes + `compute_target_name`), agent_workflows/plans_refs.py (`_CLUSTERED_RE`, `_BARE_STEM_RE`, `clustered_name`, `ARTIFACT_TYPE_FACETS`), agent_workflows/research_contract.py (`_CORE_RE`, `parse_name`, `format_name`), agent_workflows/plans_index.py (the inline clustered regex in `check_drift`), agent_workflows/check_engine.py (`_TYPE_FACET`, `check_names`), agent_workflows/status_set.py (suffix map / `detect_artifact_type`), agent_workflows/ipd_authoring.py (name derivation), .aw/system/workflows/setup-repo/tools/normalize_plan_names.py (`_NEW_RE`, `_CLUSTERED_RE`, `_LEGACY_RES`, `_ARTIFACT_TYPE_FACETS`, `is_conformant`, `parse_name`), and the naming tests. Does NOT change the grammar itself - byte-for-byte identical names must be produced/accepted.
-- Status: executed
-- Set: unifyfileio
-- Order: 1
-- Highest E allocated: 06
-- Author: Gabriele Fariello
-- Id: o6b8l3
-- Approval: 2026-08-24, human ("approved. go."): status set to approved
+## Concern
 
-## Workflow history
-- 2026-08-24 executed (opencode its_direct/pt3-claude-opus-4.8-1m-us, run-20260824T150827Z-2301181): consolidated the filename grammar into a single authority `agent_workflows/artifact_naming.py` (OQ-01 -> own module; OQ-03 -> closed facet enum + permissive open-facet rename parse to preserve behavior). Re-routed all builders (E-03: `plans_refs.clustered_name`, `research_contract._CORE_RE`, `artifact_rename` regexes) and validators (E-04: `check_engine._TYPE_FACET`, `plans_index.check_drift`, `status_set.detect_artifact_type`) to the authority; clustered regex + facet enum now exist in exactly one package module (normalize_plan_names kept standalone with a byte-identical drift-guard test - OQ-04 resolved on the safe path (a) since the shipped tool must run pre-install; the IPD's OQ-04 resolution text vs E-04 body contradiction is recorded as decision D3 for human confirmation). E-06 walkthrough facet migration verified already complete for tracked files (no suffix-form remains). Golden (E-01, 30 tests) + single-source/round-trip (E-05, 13 tests) green; `aw check all` finding set byte-for-byte unchanged; `pytest -n auto` = 2163 passed, 1 skipped. Status set to executed; moved pending/ -> executed/. See decisions D1-D4 in run-20260824T150827Z-2301181.
-- 2026-08-24 approved (aw set, --by-human): status set to approved
+The artifact filename grammar (`YYYYMMDD-<setid>-NN-<id6>-<slug>[.<facet>].md` and the legacy `YYYYMMDD-HHMM-NN-<slug>` / `<slug>-walkthrough.md` / dated-slug forms) is re-encoded in at least six independent regex/format sites across five modules, plus the `.<type>.md` facet enum is triplicated. These copies must be hand-synchronized; they have already drifted (e.g. walkthroughs validate against a `.walkthrough.md` facet form the builder never produces). There is no single authority that BOTH builds AND validates a name for every artifact type.
 
-- 2026-08-23 draft (Gabriele Fariello): created.
-- 2026-08-23 /plan-review (opencode its_direct/pt3-claude-opus-4.8-1m-us): APPROVE WITH REVISIONS APPLIED. PR-001 (closed-vs-open facet policy divergence between plans_refs._CLUSTERED_RE and artifact_rename._UNIFORM_RE - added OQ-03 + E-02 guidance); PR-002 (normalize_plan_names is a stdlib-only standalone bootstrap tool - added OQ-04 + E-04 constraint); PR-003 (strengthened V-05 single-source to include facet policy). OQ-02 resolved by human: MIGRATE walkthroughs to .walkthrough.md facet form (added E-06/V-06 migration). OQ-04 resolved by human: normalize_plan_names imports the authority (E-04 must verify setup-repo pre-install import path). Accepted advisory IPD-Z602 on E-04 (single cohesive concern - validator re-routing - with two OQ-gated constraints, not independent deliverables). Verified grammar-site claims at artifact_rename.py:20-38, plans_refs.py:44-55, check_engine.py:29-37, normalize_plan_names.py:107-114.
-- 2026-08-23 note (opencode its_direct/pt3-claude-opus-4.8-1m-us): added blocking OQ-05 (walkthrough builder mints its OWN id6; source-plan link is a typed frontmatter field, never the identity slot) per DECISIONS.md D140. The on-disk `p7dqwz` walkthrough fix rides the E-06 walkthrough migration; the `aw check`/`aw doctor` identity-slot enforcement is a separate new child IPD in this Set. Additive OQ only; E-items unchanged (the pre-existing E-04 IPD-Z602 advisory was already accepted above).
+## Scope
+
+Create ONE canonical naming/grammar authority module and route every builder and validator through it. Touch: agent_workflows/artifact_rename.py (the `_UNIFORM_RE`/`_LEGACY_TIMESTAMP_RE`/`_WALKTHROUGH_*_RE`/`_DATED_SLUG_FACET_RE` regexes + `compute_target_name`), agent_workflows/plans_refs.py (`_CLUSTERED_RE`, `_BARE_STEM_RE`, `clustered_name`, `ARTIFACT_TYPE_FACETS`), agent_workflows/research_contract.py (`_CORE_RE`, `parse_name`, `format_name`), agent_workflows/plans_index.py (the inline clustered regex in `check_drift`), agent_workflows/check_engine.py (`_TYPE_FACET`, `check_names`), agent_workflows/status_set.py (suffix map / `detect_artifact_type`), agent_workflows/ipd_authoring.py (name derivation), .aw/system/workflows/setup-repo/tools/normalize_plan_names.py (`_NEW_RE`, `_CLUSTERED_RE`, `_LEGACY_RES`, `_ARTIFACT_TYPE_FACETS`, `is_conformant`, `parse_name`), and the naming tests. Does NOT change the grammar itself - byte-for-byte identical names must be produced/accepted.
 
 ## Goal
 

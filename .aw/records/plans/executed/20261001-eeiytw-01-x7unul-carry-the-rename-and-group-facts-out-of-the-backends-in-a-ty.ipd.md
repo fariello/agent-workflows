@@ -1,31 +1,17 @@
+---
+id: x7unul
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/x7unul.jsonl; use `aw show x7unul`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Carry the rename and group facts out of the backends in a typed MutationResult
 
-- Date: 2026-10-01
-- Kind: child
-- Concern: `aw rename <type>` and `aw group <type>` DISCARD every fact a machine consumer would need, keeping only `rc` and a flat tuple of touched paths. `plans_refs.MutationResult` is `(rc: int, touched_paths: Tuple[str, ...])` and that is the entire structured surface; the per-file old/new pair, the preview-versus-applied distinction, the reference-rewrite edits, the setid warning and the error text all exist only as arguments to bare `print()` calls inside `plans_refs.apply_renames`, `artifact_rename.run_rename_generic`, `artifact_rename.run_group_generic` and `research_refs`. So no caller CAN build a payload today, however the renderer is wired: the facts are gone by the time the backend returns. This plan makes the backends return what they already computed. It emits nothing new on any stream.
-- Scope: Widen the shared `MutationResult` with optional, defaulted fields carrying the facts these backends ALREADY compute (per-target old/new path pairs, whether the run applied or previewed, the reference-rewrite edits, diagnostics for the refusal paths), and populate them in all four backend modules WITHOUT changing one byte of emitted output or one exit code. Human stdout stays byte-identical, measured, because the `print()` calls are left exactly where they are; the payload that consumes these fields is Order 02's job. EXCLUDES: emitting anything, reading `args.json`/`args.agent` anywhere in a backend, and touching `plans_index`/`research_index`.
-- Scope-Paths: agent_workflows/plans_refs.py, agent_workflows/artifact_rename.py, agent_workflows/research_refs.py, tests/test_mutation_result_facts.py
-- Item-Dependencies: none
-- Status: executed
-- Readiness: go-pending-approval
-- Work-Kind: bug
-- Priority: low
-- From-Backlog: eeiytw
-- Blocks-Release: next
-- Set: eeiytw
-- Order: 1
-- Highest E allocated: 05
-- Author: opencode its_direct/pt3-claude-opus-5-1m-us
-- Id: x7unul
+## Concern
 
-## Workflow history
-- 2026-10-09 executed (aw agy run model=Gemini-3.8-Flash-High): aw agy run self-finalize: x7unul verified (set eeiytw, attempt 1).
-- 2026-10-08 approved (aw set): status set to approved
-- 2026-10-07 reviewed (opencode uri/its_direct/pt3-claude-opus-5.5-1m-us): APPROVE WITH REVISIONS APPLIED; PR-001..PR-007 fixed
-- 2026-10-07 to-review (aw set): returned to review: every Set-level check the coverage probe quoted now names its owning child (Order 03 gzb2rq) and the backlog close is the runner's; coverage pass recorded
-- 2026-10-06 draft (aw set): demoted to-review -> draft: returned to authoring by gradcover 52opph: uncovered obligation: Close backlog item eeiytw by making both verbs emit exactly one parseable aw.agent/v1 record
+`aw rename <type>` and `aw group <type>` DISCARD every fact a machine consumer would need, keeping only `rc` and a flat tuple of touched paths. `plans_refs.MutationResult` is `(rc: int, touched_paths: Tuple[str, ...])` and that is the entire structured surface; the per-file old/new pair, the preview-versus-applied distinction, the reference-rewrite edits, the setid warning and the error text all exist only as arguments to bare `print()` calls inside `plans_refs.apply_renames`, `artifact_rename.run_rename_generic`, `artifact_rename.run_group_generic` and `research_refs`. So no caller CAN build a payload today, however the renderer is wired: the facts are gone by the time the backend returns. This plan makes the backends return what they already computed. It emits nothing new on any stream.
 
-- 2026-10-01 to-review (opencode its_direct/pt3-claude-opus-5-1m-us): Authored from backlog item `eeiytw` as Order 01 of three children. Every Findings row was MEASURED at HEAD `f824b915f` through the real CLI in throwaway git repos. The backlog item's diagnosis is correct and its scope is NARROWER than the defect: the item says "plans", and the defect is measured on all nine types and on two further command spellings (F-02, F-03).
+## Scope
+
+Widen the shared `MutationResult` with optional, defaulted fields carrying the facts these backends ALREADY compute (per-target old/new path pairs, whether the run applied or previewed, the reference-rewrite edits, diagnostics for the refusal paths), and populate them in all four backend modules WITHOUT changing one byte of emitted output or one exit code. Human stdout stays byte-identical, measured, because the `print()` calls are left exactly where they are; the payload that consumes these fields is Order 02's job. EXCLUDES: emitting anything, reading `args.json`/`args.agent` anywhere in a backend, and touching `plans_index`/`research_index`.
 
 ## Goal
 

@@ -1,11 +1,13 @@
+---
+subject: vdabn5
+subject_type: ipd
+---
+<!-- aw-managed: review metadata lives in .aw/records/meta/vdabn5.jsonl; use aw show vdabn5; agents read .aw/AGENT_QUICKSTART.md -->
 # Review: stop flagging an interrupted item as a status discrepancy, child vdabn5 (Set runviewdisc)
 
-- Subject-Id: vdabn5
-- Subject-Type: ipd
-- Reviewed-At: 2026-09-10
-- Reviewer: opencode its_direct/pt3-claude-opus-5-1m-us
-- Verdict: APPROVE WITH REVISIONS APPLIED
-- Readiness: go-pending-approval
+## Readiness
+
+go-pending-approval
 
 ## Round 1
 

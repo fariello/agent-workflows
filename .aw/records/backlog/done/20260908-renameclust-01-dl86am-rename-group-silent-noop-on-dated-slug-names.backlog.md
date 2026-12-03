@@ -1,16 +1,8 @@
-- Id: dl86am
-- Status: done
-- Blocks-Release: next
-- Set: renameclust
-- Priority: medium
-- Work-Kind: bug
-- Summary: aw rename and aw group silently no-op on a legacy dated-slug name: compute_target_name's _DATED_SLUG_FACET_RE branch discards to-id6/set/order and returns the input with err None, so a re-cluster reports success having changed nothing
-
-## Workflow history
-- 2026-09-25 done (aw set): fixed in ed10d555: --to-id6 converts dated legacy names and never writes an Id into a document body; tests TestToId6DatedLegacyNames (fail when either fix is reverted); suite 1865 passed, 1 skipped
-- 2026-09-13 open (aw set): Gate on next per the all-bugs-block-release ruling: every bug blocks the next release
-- 2026-09-08 created (aw backlog): aw rename and aw group silently no-op on a legacy dated-slug name: compute_target_name's _DATED_SLUG_FACET_RE branch discards to-id6/set/order and returns the input with err None, so a re-cluster reports success having changed nothing
-
+---
+id: dl86am
+status: done
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/dl86am.jsonl; use `aw show dl86am`; agents read .aw/AGENT_QUICKSTART.md -->
 FOUND 2026-09-08 while fixing `check.name-nonconformant` findings. Three legacy-named records cannot
 be brought onto the naming grammar by ANY shipped verb, and the verbs report success while doing
 nothing, so the condition is invisible unless someone diffs the result.
@@ -90,3 +82,7 @@ is about the TOOL LYING when asked to do it, which is true regardless of whether
 ever renamed. If the tool is fixed and the files are then renamed, note both walkthroughs are cited by
 executed plans (`o6b8l3`, `wot0nc`, `53yczi`) and the roadmap by `30jug9`, so citation rewriting
 matters; and per D140 a walkthrough must get its OWN minted id6 rather than reusing its source plan's.
+
+## Summary
+
+aw rename and aw group silently no-op on a legacy dated-slug name: compute_target_name's _DATED_SLUG_FACET_RE branch discards to-id6/set/order and returns the input with err None, so a re-cluster reports success having changed nothing

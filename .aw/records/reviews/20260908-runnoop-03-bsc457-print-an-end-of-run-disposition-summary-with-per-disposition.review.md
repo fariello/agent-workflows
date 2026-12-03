@@ -1,11 +1,13 @@
+---
+subject: bsc457
+subject_type: ipd
+---
+<!-- aw-managed: review metadata lives in .aw/records/meta/bsc457.jsonl; use aw show bsc457; agents read .aw/AGENT_QUICKSTART.md -->
 # Review: print an end-of-run disposition summary with per-disposition counts and the exact remedy command, child bsc457 (Set runnoop)
 
-- Subject-Id: bsc457
-- Subject-Type: ipd
-- Reviewed-At: 2026-09-09
-- Reviewer: opencode its_direct/pt3-claude-opus-5-1m-us
-- Verdict: APPROVE WITH REVISIONS APPLIED
-- Readiness: go-pending-approval
+## Readiness
+
+go-pending-approval
 
 ## Round 1
 

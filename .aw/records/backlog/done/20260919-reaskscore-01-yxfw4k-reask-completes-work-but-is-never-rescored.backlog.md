@@ -1,16 +1,8 @@
-- Id: yxfw4k
-- Status: done
-- Blocks-Release: next
-- Set: reaskscore
-- Priority: high
-- Work-Kind: bug
-- Summary: A defect re-ask that completes the work is never rescored, so a successful turn is recorded partial and cascades dependency-blocked to its whole Set
-
-## Workflow history
-- 2026-09-24 done (aw set): Verified and validated by svacmz (reaskscore Order 04): composed fix rescored after defect re-ask and proven against SHAPE A and SHAPE B without widening shared constants.
-- 2026-09-19 graduated (aw set): Design handed off to Set `reaskscore` (orchestrator `s0gnha` plus children `skn8uk`, `ty7w6o`, `dy9ymn`), all carrying `From-Backlog: yxfw4k` and inheriting `Blocks-Release: next`, so the release gate is preserved through the handoff. NOT `done`: the plans are `to-review` awaiting human approval and no code is written yet. This also resolves the `check.orphaned-live-blocker` advisory, whose suggested `aw backlog set done` would have claimed completion that has not happened.
-- 2026-09-19 created (aw backlog): Measured twice on 2026-09-18 (zqs0px, zz5yxq): the re-ask completed and committed the work, recollect wrote the executed outcome to the path reconcile_disposition reads, and nothing rescored it; both runs went BLOCKED with 3 siblings dependency-blocked each
-
+---
+id: yxfw4k
+status: done
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/yxfw4k.jsonl; use `aw show yxfw4k`; agents read .aw/AGENT_QUICKSTART.md -->
 MEASURED TWICE on 2026-09-18, on the antigravity host only, in two consecutive runs. In both, the
 item's work was COMPLETED, COMMITTED, and its outcome file says `executed`, and in both the driver
 recorded `partial` and cascaded `dependency-blocked` across the rest of the Set.
@@ -27,6 +19,10 @@ The work is NOT lost, which is why this is a scoring defect and not a data-loss 
 hold a real commit (`aw/lane/zqs0px_attempt3` -> `08416ebd`, `aw/lane/zz5yxq` -> `8247a13c`) and both
 were preserved with reason "the item finished 'partial' rather than executed". The cost is a wasted
 human recovery, a stranded lane, and three blocked siblings per occurrence.
+
+## Summary
+
+A defect re-ask that completes the work is never rescored, so a successful turn is recorded partial and cascades dependency-blocked to its whole Set
 
 ## The defect, precisely
 

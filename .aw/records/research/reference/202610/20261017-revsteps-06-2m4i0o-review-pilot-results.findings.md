@@ -1,17 +1,8 @@
 ---
 id: 2m4i0o
-created: 20261026
-set: revsteps
-order: 06
-topic: [plan-review, pilot, analytics]
-model: 
-kind: findings
 status: reference
-outcome: informational
-summary: k3yx72 pilot: proposed vs current plan-review, per-tier cost and quality, MD-20 gate decision
-consumed-by: [kk62qt]
 ---
-
+<!-- aw-managed: metadata lives in .aw/records/meta/2m4i0o.jsonl; use `aw show 2m4i0o`; agents read .aw/AGENT_QUICKSTART.md -->
 # Research Findings: Plan Review Redesign Pilot Results (k3yx72)
 
 - Date: 2026-10-26
@@ -20,6 +11,10 @@ consumed-by: [kk62qt]
 - Plan: kk62qt
 - Baseline commit: `bb094ca8ab37a04dec9f7aa431551d4c70764b86`
 - Pilot commit: `51d68b44e4589adf8c45bc4245f07f65ea4cbfa4`
+
+## Summary
+
+k3yx72 pilot: proposed vs current plan-review, per-tier cost and quality, MD-20 gate decision
 
 ## Decision Summary
 

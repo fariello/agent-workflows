@@ -1,16 +1,8 @@
-- Id: zllcnv
-- Status: done
-- Graduated-To: zllcnv
-- Set: zllcnv
-- Priority: low
-- Work-Kind: chore
-- Summary: Hoist the duplicated _refuse_unsafe_descriptive helper into attention_contract once backlog, specs and research all ship their own copy, reconciling the refusal wording deliberately rather than as collateral; recorded by uz05bl OQ-02 as a third-consumer decision
-
-## Workflow history
-- 2026-10-07 done (aw backlog): closed by aw agy run: IPD 685iq8 executed (every IPD carrier is executed and this run executed .aw/records/plans/executed/20261002-zllcnv-01-685iq8-hoist-the-duplicated-descriptive-refusal-helper-into-attenti.ipd.md); evidence .aw/records/plans/executed/20261002-zllcnv-01-685iq8-hoist-the-duplicated-descriptive-refusal-helper-into-attenti.ipd.md
-- 2026-10-02 graduated (aw backlog): graduated by run run-20261001T222151Z-2118435: 685iq8
-- 2026-10-01 created (aw backlog): Hoist the duplicated _refuse_unsafe_descriptive helper into attention_contract once backlog, specs and research all ship their own copy, reconciling the refusal wording deliberately rather than as collateral; recorded by uz05bl OQ-02 as a third-consumer decision
-
+---
+id: zllcnv
+status: done
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/zllcnv.jsonl; use `aw show zllcnv`; agents read .aw/AGENT_QUICKSTART.md -->
 FILED AS THE CARRIER for the hoist row in plan `deftzy` (Set `7w6zsl`), which is the THIRD consumer that pending plan `uz05bl` OQ-02 named as the point at which a hoist becomes worthwhile.
 
 THIS IS A `chore`, NOT A `bug`, AND CARRIES NO RELEASE GATE: all three copies will be correct and byte-compatible by construction, so nothing user-visible is wrong. The cost is three duplicated ~30-line helpers, which is a maintenance concern rather than a defect, and it is why the item is `low`.
@@ -22,3 +14,7 @@ WHAT MAKES IT A DECISION RATHER THAN A MOVE. `dtg7dz` declined the hoist for a r
 ONE DESIGN POINT FOR THE EVENTUAL PLAN. The helper's `bound_length` asymmetry is NOT uniform across trees and must not be collapsed on the way up: `specs` genuinely needs `bound_length=False` for history messages (60 of 148 committed spec messages exceed the 300-character bound, max 2594), while `research` uses `bound_length=True` everywhere (no research verb writes a history record at all, and its summary population is 3 of 124 over the bound). A hoist that drops the parameter because one caller never passes it would break the other.
 
 VERIFY BEFORE STARTING, do not trust this note: re-grep for the helper in each module and confirm all three copies are present and their message strings actually agree. If `uz05bl` or `deftzy` was executed with drifted wording, reconciling that drift is part of this work and should be reported, not silently normalized.
+
+## Summary
+
+Hoist the duplicated _refuse_unsafe_descriptive helper into attention_contract once backlog, specs and research all ship their own copy, reconciling the refusal wording deliberately rather than as collateral; recorded by uz05bl OQ-02 as a third-consumer decision

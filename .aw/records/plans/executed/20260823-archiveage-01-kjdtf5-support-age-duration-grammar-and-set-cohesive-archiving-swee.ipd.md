@@ -1,21 +1,17 @@
+---
+id: kjdtf5
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/kjdtf5.jsonl; use `aw show kjdtf5`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Support age duration grammar and set cohesive archiving sweep
 
-- Date: 2026-08-23
-- Kind: child
-- Concern: The `aw archive` command uses a hardcoded 14-day threshold, evaluates research documents individually (which can fragment multi-document sets), ignores un-sharded flat reference documents, lacks an `--age`/`-a` argument accepting duration formats (`1h`, `5d`, `10w`, `4m`, `1y`), and has minimal help text without usage examples.
-- Scope: Add a duration parser (`parse_age_duration`), wire `-a, --age` into `aw archive` in `cli.py`, implement set-cohesive sweep logic in `research_archive.py` and `plans_archive.py` (evaluating sets as a whole based on the most recently created/edited member), improve CLI help text with examples, and add comprehensive unit and CLI tests.
-- Status: executed
-- Set: archiveage
-- Order: 1
-- Highest E allocated: 04
-- Author: Gabriele Fariello
-- Id: kjdtf5
+## Concern
 
-## Workflow history
+The `aw archive` command uses a hardcoded 14-day threshold, evaluates research documents individually (which can fragment multi-document sets), ignores un-sharded flat reference documents, lacks an `--age`/`-a` argument accepting duration formats (`1h`, `5d`, `10w`, `4m`, `1y`), and has minimal help text without usage examples.
 
-- 2026-08-23 draft (Gabriele Fariello): created.
-- 2026-08-23 approved (Gabriele Fariello): approved for immediate execution per human request.
-- 2026-08-23 executed (Gabriele Fariello): implemented duration parser, set-cohesive sweeps in research/plans, CLI help text, and test coverage.
+## Scope
+
+Add a duration parser (`parse_age_duration`), wire `-a, --age` into `aw archive` in `cli.py`, implement set-cohesive sweep logic in `research_archive.py` and `plans_archive.py` (evaluating sets as a whole based on the most recently created/edited member), improve CLI help text with examples, and add comprehensive unit and CLI tests.
 
 ## Goal
 

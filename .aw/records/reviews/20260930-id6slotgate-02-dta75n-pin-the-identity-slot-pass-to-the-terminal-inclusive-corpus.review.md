@@ -1,11 +1,9 @@
+---
+subject: dta75n
+subject_type: ipd
+---
+<!-- aw-managed: review metadata lives in .aw/records/meta/dta75n.jsonl; use aw show dta75n; agents read .aw/AGENT_QUICKSTART.md -->
 # Review findings: plan dta75n
-
-- Subject-Id: dta75n
-- Subject-Type: ipd
-- Reviewed-At: 2026-09-30
-- Reviewer: opencode/its_direct/pt3-claude-opus-5-1m-us
-- Verdict: APPROVE WITH REVISIONS APPLIED
-- Findings: PR-D01 (HIGH, fixed), PR-D02 (HIGH, fixed), PR-D03 (HIGH, fixed), PR-D04 (MEDIUM, fixed), PR-D05 (MEDIUM, fixed), PR-D06 (MEDIUM, fixed), PR-D07 (LOW, fixed), PR-D08 (LOW, fixed)
 
 ## Round 1
 

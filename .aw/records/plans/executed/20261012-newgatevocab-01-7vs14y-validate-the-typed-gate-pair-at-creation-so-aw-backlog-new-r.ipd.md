@@ -1,30 +1,17 @@
+---
+id: 7vs14y
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/7vs14y.jsonl; use `aw show 7vs14y`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Validate the typed gate pair at creation so aw backlog new refuses an invalid Gate-Kind or Gate-Ref
 
-- Date: 2026-10-12
-- Kind: child
-- Concern: `aw backlog new --status blocked` writes a typed gate pair OUTSIDE the closed vocabulary, producing a record that the at-rest checker reports as a violation from the moment it is born. RE-MEASURED 2026-10-12 at lane HEAD `fb0072a17` in a scratch repo: `--gate-kind bogus-kind --gate-ref x` exits 0 and writes `- Gate-Kind: bogus-kind`; `--gate-kind date --gate-ref notadate` exits 0 and writes the malformed ref; `aw backlog check` on the result then exits 1 with `backlog.gate-kind-invalid` and `backlog.gate-ref-invalid`. CAUSE: `backlog.run_new` checks only presence (`if status == "blocked" and (not item.gate_kind or not item.gate_ref)`) and never consults `attention_contract.GATE_KINDS` or `attention_contract.validate_gate_ref`, although the at-rest validator `backlog.validate_item` checks both and the SET verbs were already closed by executed plan `ju3rhs` through the shared `attention_contract.validate_gate_flags`.
-- Scope: IN: make `backlog.run_new` consume the existing shared validator `attention_contract.validate_gate_flags` for a `blocked` item, so an out-of-vocabulary kind or a kind-invalid ref is refused at the point of typing with rc 2 and no file written; pin that with behavioral tests driving the real CLI; record the fix in `CHANGELOG.md`. OUT (reasons under "Deferred"): adding a `--gate-summary` flag to `aw backlog new`; validating gate flags passed with a NON-blocked status (they are never rendered, so cannot reach disk); `aw specs new` and `aw ipd scaffold` (neither declares `--gate-kind`/`--gate-ref`, measured); any change to `GATE_KINDS` or a per-kind ref regex.
-- Scope-Paths: agent_workflows/backlog.py, tests/test_backlog_new_gate_vocabulary.py, CHANGELOG.md
-- Item-Dependencies: none
-- Status: executed
-- Readiness: go-pending-approval
-- Work-Kind: bug
-- Priority: medium
-- From-Backlog: go8ztx
-- Blocks-Release: next
-- Set: newgatevocab
-- Order: 1
-- Highest E allocated: 03
-- Author: opencode/its_direct/pt3-claude-opus-5.5-1m-us
-- Id: 7vs14y
+## Concern
 
-## Workflow history
-- 2026-10-13 executed (aw agy run model=Gemini-3.8-Flash-High): aw agy run self-finalize: 7vs14y verified (set newgatevocab, attempt 1).
-- 2026-10-12 approved (aw set): status set to approved
-- 2026-10-12 reviewed (aw set): /plan-review (opencode model=its_direct/pt3-claude-opus-5.5-1m-us): APPROVE WITH REVISIONS APPLIED; PR-001..PR-004. Record: .aw/records/reviews/20261012-newgatevocab-01-7vs14y-validate-the-typed-gate-pair-at-creation-so-aw-backlog-new-r.review.md Round 1
+`aw backlog new --status blocked` writes a typed gate pair OUTSIDE the closed vocabulary, producing a record that the at-rest checker reports as a violation from the moment it is born. RE-MEASURED 2026-10-12 at lane HEAD `fb0072a17` in a scratch repo: `--gate-kind bogus-kind --gate-ref x` exits 0 and writes `- Gate-Kind: bogus-kind`; `--gate-kind date --gate-ref notadate` exits 0 and writes the malformed ref; `aw backlog check` on the result then exits 1 with `backlog.gate-kind-invalid` and `backlog.gate-ref-invalid`. CAUSE: `backlog.run_new` checks only presence (`if status == "blocked" and (not item.gate_kind or not item.gate_ref)`) and never consults `attention_contract.GATE_KINDS` or `attention_contract.validate_gate_ref`, although the at-rest validator `backlog.validate_item` checks both and the SET verbs were already closed by executed plan `ju3rhs` through the shared `attention_contract.validate_gate_flags`.
 
-- 2026-10-12 to-review (opencode/its_direct/pt3-claude-opus-5.5-1m-us): authored from backlog `go8ztx`. The item's measurement was re-reproduced at lane HEAD `fb0072a17` rather than trusted, and widened by one axis it did not record (a valid kind with a malformed ref is also written). The prerequisite the item named as sequencing (plan `ju3rhs`'s shared validator) was confirmed `executed` and its symbol `attention_contract.validate_gate_flags` present. The fix's blast radius was measured by applying the candidate edit in the lane and running 20 candidate test modules (1431 passed, 0 broken), then reverting.
-- 2026-10-12 draft (opencode/its_direct/pt3-claude-opus-5.5-1m-us): created.
+## Scope
+
+IN: make `backlog.run_new` consume the existing shared validator `attention_contract.validate_gate_flags` for a `blocked` item, so an out-of-vocabulary kind or a kind-invalid ref is refused at the point of typing with rc 2 and no file written; pin that with behavioral tests driving the real CLI; record the fix in `CHANGELOG.md`. OUT (reasons under "Deferred"): adding a `--gate-summary` flag to `aw backlog new`; validating gate flags passed with a NON-blocked status (they are never rendered, so cannot reach disk); `aw specs new` and `aw ipd scaffold` (neither declares `--gate-kind`/`--gate-ref`, measured); any change to `GATE_KINDS` or a per-kind ref regex.
 
 ## Goal
 

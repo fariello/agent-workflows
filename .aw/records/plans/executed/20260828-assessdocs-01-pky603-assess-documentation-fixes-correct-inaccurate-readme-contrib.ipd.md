@@ -1,24 +1,17 @@
+---
+id: pky603
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/pky603.jsonl; use `aw show pky603`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Assess-documentation fixes - correct inaccurate README/CONTRIBUTING/ARCHITECTURE/TODO/CHANGELOG claims
 
-- Date: 2026-08-28
-- Kind: child
-- Concern: documentation (accuracy-first): several top-level user-facing docs describe commands, install presets, and the on-disk layout that do NOT match what the software does today. A novice copy-pasting the README hits an "invalid choice" error on two of the four install presets, and looks for a `.aw/records/docs/` directory that does not exist. Distinct from the `docs/` operator-reference tree, which the assessment found accurate.
-- Scope: the project's tracked user-facing documentation only - README.md, CONTRIBUTING.md, ARCHITECTURE.md, TODO.md, CHANGELOG.md. Out of scope: `.aw/system/workflows/` (framework tooling), `workflow-artifacts/` (run records), and the `docs/` reference tree (verified accurate this run - no changes). No code/behavior changes: these are doc-accuracy corrections, so the fix is to make the docs match the code, never the reverse.
-- Scope-Paths: README.md, CONTRIBUTING.md, ARCHITECTURE.md, TODO.md, CHANGELOG.md
-- Item-Dependencies: none
-- Status: executed
-- Set: assessdocs
-- Order: 1
-- Highest E allocated: 09
-- Author: opencode its_direct/pt3-claude-opus-4.8-1m-us
-- Id: pky603
+## Concern
 
-## Workflow history
-- 2026-08-29 executed (opencode its_direct/pt3-claude-opus-4.8-1m-us): Finalize pky603 (assessdocs doc fixes): implemented+verified this run (855254b/ffe4394); lifecycle move stranded by the pre-isolation race. Docs scope committed. [Scope reconciliation - in-scope-unmodified ARCHITECTURE.md: already-committed; in-scope-unmodified CHANGELOG.md: already-committed; in-scope-unmodified CONTRIBUTING.md: already-committed; in-scope-unmodified README.md: already-committed; in-scope-unmodified TODO.md: already-committed]
-- 2026-08-28 approved (aw set): status set to approved
+documentation (accuracy-first): several top-level user-facing docs describe commands, install presets, and the on-disk layout that do NOT match what the software does today. A novice copy-pasting the README hits an "invalid choice" error on two of the four install presets, and looks for a `.aw/records/docs/` directory that does not exist. Distinct from the `docs/` operator-reference tree, which the assessment found accurate.
 
-- 2026-08-28 to-review (/assess documentation, opencode its_direct/pt3-claude-opus-4.8-1m-us): assessed the documentation concern for accuracy across README/CONTRIBUTING/ARCHITECTURE/TODO/CHANGELOG + the docs/ tree; proposed 5 changes (2 High, 3 Medium/Low). docs/ verified accurate (no changes). Run record: workflow-artifacts/assess-documentation/20260828-165500/.
-- 2026-08-28 reviewed (/plan-review, opencode its_direct/pt3-claude-opus-4.8-1m-us): APPROVE WITH REVISIONS APPLIED; PR-001..PR-004 (all LOW, all FIXED). Verified all five findings (F1-F5) TRUE against repo evidence (`aw install --help` enum, `ls -d .aw/records/*/`, `aw update`/`aw comms` absent, `.agents/` gone, both target specs resolve). Structural lint conforming (author + review-finalize). Revisions: E-05 per-line LIVE/HISTORICAL adjudication + `.spec.md` facet on both spec pointers; V-05 tightened; `docs_check` invocation named (`python -m pytest tests/test_docs.py`); F1 code-side twin (argparse help text) captured out-of-scope; OQ-01 resolved (silent correction) from repo evidence; execution contract hardened with the paste-actual-output honesty MUST. GO - PENDING HUMAN APPROVAL.
+## Scope
+
+the project's tracked user-facing documentation only - README.md, CONTRIBUTING.md, ARCHITECTURE.md, TODO.md, CHANGELOG.md. Out of scope: `.aw/system/workflows/` (framework tooling), `workflow-artifacts/` (run records), and the `docs/` reference tree (verified accurate this run - no changes). No code/behavior changes: these are doc-accuracy corrections, so the fix is to make the docs match the code, never the reverse.
 
 ## Goal
 
@@ -55,10 +48,10 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
 - [x] E-05 Rewrite TODO.md's LIVE `.agents/...` pointers to their post-migration `.aw/records/...` homes, applying the flatten (`docs/specs/` -> `specs/`) and appending the `.spec.md` facet to BOTH spec pointers. Adjudicate each `.agents/` occurrence explicitly, LIVE (rewrite) vs HISTORICAL (leave verbatim):
     - TODO.md:6-7 `materialized at .agents/backlog/ pre-migration, .aw/records/backlog/ post-migration` -> HISTORICAL (deliberate pre/post contrast). LEAVE the `.agents/backlog/` half UNCHANGED.
     - TODO.md:7 `See .agents/backlog/README.md` -> LIVE -> `.aw/records/backlog/README.md`.
-    - TODO.md:8 `.agents/docs/specs/20260813-1833-01-attention-visible-backlog-tier.spec.md` -> LIVE -> `.aw/records/specs/20260813-1833-01-attention-visible-backlog-tier.spec.md` (facet already present; only the path flattens).
+    - TODO.md:8 `.agents/docs/specs/20260813-ngidsa-01-ngidsa-attention-visible-backlog-tier.spec.md` -> LIVE -> `.aw/records/specs/20260813-ngidsa-01-ngidsa-attention-visible-backlog-tier.spec.md` (facet already present; only the path flattens).
     - TODO.md:10 `an IPD under .agents/plans/pending/` -> LIVE -> `.aw/records/plans/pending/`.
     - TODO.md:18 `the .agents/comms/ layout` (inside the "was FORMALIZED in DECISIONS D81" sentence) -> HISTORICAL (narrates what shipped at D81). LEAVE UNCHANGED.
-    - TODO.md:21 `the canonical spec is .agents/docs/specs/20260715-1722-01-agent-comms-convention.md` -> LIVE pointer to a file that still exists (verified `.aw/records/specs/20260715-1722-01-agent-comms-convention.spec.md`) -> rewrite to `.aw/records/specs/20260715-1722-01-agent-comms-convention.spec.md` (flatten AND append the missing `.spec.md` facet). Do NOT alter the surrounding historical narration.
+    - TODO.md:21 `the canonical spec is .agents/docs/specs/20260715-1722-01-agent-comms-convention.md` -> LIVE pointer to a file that still exists (verified `.aw/records/specs/20260715-4qkg03-01-4qkg03-agent-comms-convention.spec.md`) -> rewrite to `.aw/records/specs/20260715-4qkg03-01-4qkg03-agent-comms-convention.spec.md` (flatten AND append the missing `.spec.md` facet). Do NOT alter the surrounding historical narration.
   - Depends on: none
   - Expected outcome: every LIVE pointer above resolves via `ls`; the two HISTORICAL `.agents/` mentions (`:6-7` pre-migration half, `:18` D81 narration) remain verbatim; no LIVE pointer references the removed `.agents/` tree.
   - Execution state: performed
@@ -150,8 +143,8 @@ Validation-state rule: inspect evidence in a separate pass. Do not mark a `V-*` 
   - Result: pass
 
 - [x] V-05 validates E-05
-  - Required evidence: `grep -n "\.agents/" TODO.md` output pasted; confirm the ONLY remaining `.agents/` lines are the two adjudicated HISTORICAL ones (`:6-7` pre-migration half, `:18` D81 narration); `ls` each rewritten pointer to prove it resolves - specifically `ls .aw/records/backlog/README.md`, `ls .aw/records/plans/pending/`, and `ls .aw/records/specs/20260813-1833-01-attention-visible-backlog-tier.spec.md .aw/records/specs/20260715-1722-01-agent-comms-convention.spec.md` (both spec pointers, `.spec.md` facet present).
-  - Observed evidence: `grep -nE '\.agents/' TODO.md` -> only two lines remain, both HISTORICAL as adjudicated: `6:The tree is records/backlog/... (materialized at .agents/backlog/ pre-migration...)` (the deliberate pre/post contrast) and `18:- The agent-comms convention was FORMALIZED in DECISIONS D81 (2026-07-15): the .agents/comms/ layout...` (D81 narration). The four LIVE pointers were rewritten and resolve: `ls .aw/records/backlog/README.md` -> resolves; `ls -d .aw/records/plans/pending/` -> resolves; `ls .aw/records/specs/20260813-1833-01-attention-visible-backlog-tier.spec.md .aw/records/specs/20260715-1722-01-agent-comms-convention.spec.md` -> both resolve (the D81 comms-spec pointer was flattened AND gained the `.spec.md` facet). Cross-check: `python3 -m pytest tests/test_docs.py -o addopts=""` -> `14 passed` (this IPD touched no `docs/` file, so the docs-tree conformance stays green).
+  - Required evidence: `grep -n "\.agents/" TODO.md` output pasted; confirm the ONLY remaining `.agents/` lines are the two adjudicated HISTORICAL ones (`:6-7` pre-migration half, `:18` D81 narration); `ls` each rewritten pointer to prove it resolves - specifically `ls .aw/records/backlog/README.md`, `ls .aw/records/plans/pending/`, and `ls .aw/records/specs/20260813-ngidsa-01-ngidsa-attention-visible-backlog-tier.spec.md .aw/records/specs/20260715-4qkg03-01-4qkg03-agent-comms-convention.spec.md` (both spec pointers, `.spec.md` facet present).
+  - Observed evidence: `grep -nE '\.agents/' TODO.md` -> only two lines remain, both HISTORICAL as adjudicated: `6:The tree is records/backlog/... (materialized at .agents/backlog/ pre-migration...)` (the deliberate pre/post contrast) and `18:- The agent-comms convention was FORMALIZED in DECISIONS D81 (2026-07-15): the .agents/comms/ layout...` (D81 narration). The four LIVE pointers were rewritten and resolve: `ls .aw/records/backlog/README.md` -> resolves; `ls -d .aw/records/plans/pending/` -> resolves; `ls .aw/records/specs/20260813-ngidsa-01-ngidsa-attention-visible-backlog-tier.spec.md .aw/records/specs/20260715-4qkg03-01-4qkg03-agent-comms-convention.spec.md` -> both resolve (the D81 comms-spec pointer was flattened AND gained the `.spec.md` facet). Cross-check: `python3 -m pytest tests/test_docs.py -o addopts=""` -> `14 passed` (this IPD touched no `docs/` file, so the docs-tree conformance stays green).
   - Result: pass
 
 

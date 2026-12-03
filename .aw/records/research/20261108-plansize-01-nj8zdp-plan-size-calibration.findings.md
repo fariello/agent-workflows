@@ -1,19 +1,15 @@
 ---
 id: nj8zdp
-created: 20261108
-set: plansize
-order: 01
-topic: [runner, ipd, sizing]
-model: 
-kind: findings
 status: active
-outcome: none-yet
-summary: Calibrating IPD size caps against 425 runner execute turns: what predicts long or failed turns
-consumed-by: []
 ---
+<!-- aw-managed: metadata lives in .aw/records/meta/nj8zdp.jsonl; use `aw show nj8zdp`; agents read .aw/AGENT_QUICKSTART.md -->
 # Findings: calibrating IPD size caps against runner history
 
 Asked by the maintainer on 2026-11-08 after the metastore Set's step-complexity split, which used an uncalibrated cap of about 25 "units" per E-item. The question: what plan size actually predicts a long, retried or green-washed execute turn, measured on this repository's own runner history rather than guessed?
+
+## Summary
+
+Calibrating IPD size caps against 425 runner execute turns: what predicts long or failed turns
 
 ## Data
 

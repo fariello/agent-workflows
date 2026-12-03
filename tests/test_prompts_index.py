@@ -14,23 +14,31 @@ from pathlib import Path
 
 from agent_workflows import artifact_core as _core
 from agent_workflows import prompts_index
+from agent_workflows.migrations import chain as _chain
+from tests.record_builder import RecordBuilder
 
 
 class _PromptsFixtureBase(unittest.TestCase):
     def setUp(self):
         self.temp_dir = tempfile.TemporaryDirectory()
         self.root = Path(self.temp_dir.name)
+        _chain.write_metadata_schema(self.root, 2)
         self.prompts_dir = self.root / ".aw" / "records" / "prompts"
 
         for bucket in ("pending", "executed", "superseded", "untracked"):
             (self.prompts_dir / bucket).mkdir(parents=True, exist_ok=True)
 
-        # 1. Clustered prompt with metadata comment
-        (
-            self.prompts_dir / "pending" / "20260920-seta-01-abc123-slug-one.prompt.md"
-        ).write_text(
-            "<!-- aw-prompt: Kind: research | Id: abc123 | Set: seta | Order: 01 | Status: pending | Slug: slug-one -->\n\nPrompt one.\n",
-            encoding="utf-8",
+        # 1. Clustered prompt with companion metadata log
+        RecordBuilder(self.root).prompt(
+            id6="abc123",
+            prompt_kind="research",
+            set="seta",
+            order=1,
+            status="pending",
+            disposition="pending",
+            when="2026-09-20",
+            slug="slug-one",
+            body="Prompt one.\n",
         )
 
         # 2. Legacy prompt with metadata comment (no Id:)
@@ -94,12 +102,19 @@ class PromptsIndexTests(_PromptsFixtureBase):
         self.assertEqual(drift_stale, [])
 
     def test_check_drift_name_metadata_mismatch(self):
-        # Create a prompt where filename id6 != comment Id
-        (
-            self.prompts_dir / "pending" / "20260920-setb-01-xyz789-mismatch.prompt.md"
-        ).write_text(
-            "<!-- aw-prompt: Kind: research | Id: dif123 | Set: setb | Order: 01 | Status: pending | Slug: mismatch -->\n\nPrompt.\n",
-            encoding="utf-8",
+        # Create a prompt where filename id6 != companion metadata Id
+        RecordBuilder(self.root).materialize(
+            "prompt",
+            id6="dif123",
+            fields={
+                "status": "pending",
+                "prompt_kind": "research",
+                "set": "setb",
+                "order": 1,
+                "created_day": "2026-09-20",
+            },
+            body="Prompt.\n",
+            destination="prompts/pending/20260920-setb-01-xyz789-mismatch.prompt.md",
         )
         drift = prompts_index.check_drift(self.root, self.prompts_dir)
         mismatch_drifts = [d for d in drift if d.rule == "name-metadata-mismatch"]
@@ -111,6 +126,7 @@ class PromptsContentValidatorTests(unittest.TestCase):
     def setUp(self):
         self.temp_dir = tempfile.TemporaryDirectory()
         self.root = Path(self.temp_dir.name)
+        _chain.write_metadata_schema(self.root, 2)
         self.prompts_dir = self.root / ".aw" / "records" / "prompts"
         for bucket in ("pending", "executed", "superseded", "not-executed", "reusable"):
             (self.prompts_dir / bucket).mkdir(parents=True, exist_ok=True)

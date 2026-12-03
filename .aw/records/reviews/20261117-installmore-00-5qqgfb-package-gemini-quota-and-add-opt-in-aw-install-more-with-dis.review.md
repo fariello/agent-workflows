@@ -1,10 +1,9 @@
+---
+subject: 5qqgfb
+subject_type: ipd
+---
+<!-- aw-managed: review metadata lives in .aw/records/meta/5qqgfb.jsonl; use aw show 5qqgfb; agents read .aw/AGENT_QUICKSTART.md -->
 # Review findings: ipd 5qqgfb
-
-- Subject-Id: 5qqgfb
-- Subject-Type: ipd
-- Reviewed-At: 2026-11-18
-- Reviewer: antigravity/gemini-4-hydrogen-high
-- Verdict: APPROVE WITH REVISIONS APPLIED
 
 ## Round 1
 

@@ -1,24 +1,17 @@
+---
+id: crv40v
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/crv40v.jsonl; use `aw show crv40v`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Attention-visible backlog tier (records/backlog + aw backlog)
 
-- Date: 2026-08-13
-- Kind: child
-- Concern: `aw attention` (which feeds `/whatnext`) scans only plans/specs/research/actions, so committed work captured in the free-prose `TODO.md` is silently omitted - a false-comprehensiveness risk. Implement a lightweight, tracked, attention-visible backlog tier so committed work surfaces while uncommitted maybes stay quiet.
-- Scope: `agent_workflows/attention_contract.py` (`TREE_POLICY` + `CLASS_MAPS`/`_BACKLOG_MAP`), `agent_workflows/artifact_core.py` (`SCAN_ROOTS`), `agent_workflows/attention.py` (scan/`_classify_tree`/`_record_for` + a `_backlog_record` builder), a new `agent_workflows/backlog.py` (the `aw backlog new|set|check` verbs), `agent_workflows/cli.py` (wire `aw backlog` and the `aw att` alias; the parked reveal already exists as `aw attention --all`), the new `records/backlog/` tree scaffold + `README.md`, the `TODO.md` migration, docs (AGENTS.md pointer), and tests. Implements the approved spec `.agents/docs/specs/20260813-1833-01-attention-visible-backlog-tier.spec.md`.
-- Status: executed
-- Highest E allocated: 08
-- Author: opencode Opus 4.8
-- Id: crv40v
-- Set: backlogtier (attention-visible backlog tier)
-- Order: 1
-## Workflow history
+## Concern
 
-- 2026-08-13 draft (opencode Opus 4.8): authored from the approved spec 20260813-1833-01 (attention-visible backlog tier). Implements the records-class backlog/ sub-tree, the four attention touch-points, the aw backlog verbs, the aw att alias (parked reveal uses the existing aw attention --all), and the TODO.md migration, per the spec's resolved OQ1-OQ7.
-- 2026-08-13 pre-review hardening (opencode Opus 4.8): tightened E-05/E-06/E-07 - dropped the redundant `aw attention all` subcommand (the existing `--all` already reveals parked; render_board:354), replaced the hand-wavy TODO migration with an explicit 6-step procedure (inventory baseline, DONE-not-resurrected, gated->blocked, before->after reconciliation), fixed stale references.
-- 2026-08-13 /plan-review (opencode Opus 4.8 its_direct/pt3-claude-opus-4.8-1m-us): APPROVE WITH REVISIONS APPLIED; PR-001..PR-004. Verified every material `path:line` claim against code (CLASS_MAPS/TREE_POLICY/class_of; render_board:354 hides DONE/PARKED; _record_for:214 fall-through; SCAN_ROOTS dual plans layout; Item.gate render at 323/360). PR-001 (MED): made the `_record_for` backlog branch MANDATORY (fall-through silently drops the Item with no drift) + a mutation-probe in V-05. PR-002 (MED): `_backlog_record` MUST populate `Item.gate` for a `blocked` item (else the board/JSON lose the gate reason) + V-05 gate-render evidence. PR-003 (LOW): reconciled the backlog gate fields to the EXISTING `- Gate-Kind:`/`- Gate-Ref:` bullet grammar (GATE_KIND_RE/GATE_REF_RE), not a divergent lowercase frontmatter - fixed E-02/E-03/E-04/E-07. PR-004 (LOW): named the required TreePolicy fields (tracked=True, owner="aw backlog"). No open questions. Structural lint conforming (author + review-finalize). Status draft -> reviewed. Readiness: GO - PENDING HUMAN APPROVAL (also gated on the controlling spec 20260813-1833-01 reaching Status: approved).
-- 2026-08-13 approved (human maintainer via chat 'Approved. Go.', recorded by opencode Opus 4.8): cleared to execute. Status reviewed -> approved. Execution remains gated on the controlling spec 20260813-1833-01 reaching Status: approved (spec-gate override recorded above).
-- 2026-08-13 execution refinement (opencode Opus 4.8, human-confirmed): the backlog item uses `- Field:` BULLET metadata (`- Id:`/`- Status:`/`- Set:`/`- Priority:`/`- Kind:`/`- Summary:` + `- Gate-Kind:`/`- Gate-Ref:` when blocked), NOT the research-style `---` block the spec/IPD drew literally. Reason: the approved intent (reuse the existing attention gate grammar GATE_KIND_RE/GATE_REF_RE and match the other attention trees) is only achievable with bullet metadata; specs/plans use bullets and the gate/status regexes are bullet-based (attention_contract.py:265/340-341). Surface-form correction only; the design intent is preserved.
+`aw attention` (which feeds `/whatnext`) scans only plans/specs/research/actions, so committed work captured in the free-prose `TODO.md` is silently omitted - a false-comprehensiveness risk. Implement a lightweight, tracked, attention-visible backlog tier so committed work surfaces while uncommitted maybes stay quiet.
 
-- 2026-08-13 executed (opencode Opus 4.8 its_direct/pt3-claude-opus-4.8-1m-us): E-02..E-08 implemented + verified (commits 8c70be6, 4c9792f, 42b457d, 2a1d34b). backlog.py + aw backlog new|set|check; _BACKLOG_MAP + TreePolicy; SCAN_ROOTS + _backlog_record + mandatory _record_for branch (gate for blocked; parked auto-hidden); aw att alias; TODO.md migrated (16 open + 11 parked; 4 DONE dropped) + docs. All V-02..V-08 pass with concrete evidence + PR-001/PR-002 mutation probes RED->GREEN; full parallel suite exit 0; aw attention --check + aw backlog check clean; pre-transition lint conforming. Item format refined to  bullets (recorded above). Status approved -> executed; moved pending/ -> executed/.
+## Scope
+
+`agent_workflows/attention_contract.py` (`TREE_POLICY` + `CLASS_MAPS`/`_BACKLOG_MAP`), `agent_workflows/artifact_core.py` (`SCAN_ROOTS`), `agent_workflows/attention.py` (scan/`_classify_tree`/`_record_for` + a `_backlog_record` builder), a new `agent_workflows/backlog.py` (the `aw backlog new|set|check` verbs), `agent_workflows/cli.py` (wire `aw backlog` and the `aw att` alias; the parked reveal already exists as `aw attention --all`), the new `records/backlog/` tree scaffold + `README.md`, the `TODO.md` migration, docs (AGENTS.md pointer), and tests. Implements the approved spec `.agents/docs/specs/20260813-ngidsa-01-ngidsa-attention-visible-backlog-tier.spec.md`.
 
 ## Goal
 
@@ -88,7 +81,7 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
 
 ## Findings
 
-- The gap and design are fully specified and reviewed in `20260813-1833-01-attention-visible-backlog-tier.spec.md` (approved). This IPD implements it; OQ1-OQ7 are all resolved there (records location; open|blocked|parked|done + typed gate; priority high|medium|low + Set from v1; no v1 manifest; promotion = done+plan-cite; parked JSON-only, revealed by the existing `aw attention --all`; add `aw att` alias).
+- The gap and design are fully specified and reviewed in `20260813-ngidsa-01-ngidsa-attention-visible-backlog-tier.spec.md` (approved). This IPD implements it; OQ1-OQ7 are all resolved there (records location; open|blocked|parked|done + typed gate; priority high|medium|low + Set from v1; no v1 manifest; promotion = done+plan-cite; parked JSON-only, revealed by the existing `aw attention --all`; add `aw att` alias).
 
 ## Proposed changes (ordered, validatable)
 
@@ -120,7 +113,7 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
 
 ## Spec / documentation sync
 
-- Implements `20260813-1833-01-attention-visible-backlog-tier.spec.md` (approved); on completion, advance that spec to `implemented` (with evidence) via `aw specs set`.
+- Implements `20260813-ngidsa-01-ngidsa-attention-visible-backlog-tier.spec.md` (approved); on completion, advance that spec to `implemented` (with evidence) via `aw specs set`.
 - Add a DECISIONS entry recording the three-tier model + backlog-as-attention-adopter (extends D125), per the spec Section 7.
 - AGENTS.md pointer + `records/backlog/README.md` as in E-NEW Task group 4.
 
@@ -172,4 +165,4 @@ Validation-state rule: inspect evidence in a separate pass. Do not mark a `V-*` 
 - Size assessment: standard
 - Cohesion rationale: one coherent deliverable - a new records-class tree + its verbs + its attention integration + the migration that makes it useful - all implementing a single approved spec.
 
-Execution requires the controlling spec `20260813-1833-01` at `Status: approved` (human), a GO `/plan-review` on this IPD, and human approval of this IPD. Scope fence: the files in Scope only - the backlog tree/contract, `backlog.py` + `aw backlog`, the attention contract/discovery touch-points, the `aw att` alias, the TODO.md migration + docs, and tests. Do not add a manifest, do not build the `/aw` redesign, do not change the physical model or other attention trees. Paste actual outputs, commit only path-scoped files, never broad-stage, never push. Complete E/V evidence and pre-transition lint before moving this plan to `executed/`.
+Execution requires the controlling spec `20260813-ngidsa-01` at `Status: approved` (human), a GO `/plan-review` on this IPD, and human approval of this IPD. Scope fence: the files in Scope only - the backlog tree/contract, `backlog.py` + `aw backlog`, the attention contract/discovery touch-points, the `aw att` alias, the TODO.md migration + docs, and tests. Do not add a manifest, do not build the `/aw` redesign, do not change the physical model or other attention trees. Paste actual outputs, commit only path-scoped files, never broad-stage, never push. Complete E/V evidence and pre-transition lint before moving this plan to `executed/`.

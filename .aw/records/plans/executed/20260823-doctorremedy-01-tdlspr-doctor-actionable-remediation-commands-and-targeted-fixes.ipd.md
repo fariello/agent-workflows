@@ -1,22 +1,17 @@
+---
+id: tdlspr
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/tdlspr.jsonl; use `aw show tdlspr`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Doctor Actionable Remediation Commands and Targeted Fixes
 
-- Date: 2026-08-23
-- Kind: child
-- Concern: Doctor CLI usability and actionable remediation output.
-- Scope: agent_workflows/doctor.py, remediation generation, and doctor report tests.
-- Status: executed
-- Set: doctorremedy
-- Order: 1
-- Highest E allocated: 03
-- Author: Antigravity
-- Id: tdlspr
+## Concern
 
-## Workflow history
+Doctor CLI usability and actionable remediation output.
 
-- 2026-08-23 executed (Antigravity): verified implementation and full test suite pass.
-- 2026-08-23 approved (aw set, --by-human): User approved plan execution
-- 2026-08-23 draft (Antigravity): initial plan draft for copy-pasteable doctor remediation commands.
-- 2026-08-23 /plan-review (Antigravity): APPROVE WITH REVISIONS APPLIED; PR-001, PR-002, PR-003
+## Scope
+
+agent_workflows/doctor.py, remediation generation, and doctor report tests.
 
 ## Goal
 

@@ -13,6 +13,7 @@ import unittest
 import pytest
 
 from agent_workflows import (
+    artifact_meta,
     ipd_lifecycle,
     ipd_lint,
     review_tier,
@@ -152,19 +153,51 @@ Validation-state rule: inspect evidence in a separate pass.
     )
 
 
+def _conforming_child_state(
+    *,
+    scope_paths: str | None = None,
+    extra_e_count: int = 0,
+    review_depth: str | None = None,
+) -> artifact_meta.State:
+    fields: dict[str, object] = {
+        "plan_role": "child",
+        "work_kind": "chore",
+        "priority": "medium",
+        "highest_e_allocated": f"{1 + extra_e_count:02d}",
+        "author": "tester",
+        "item_dependencies": "none",
+    }
+    if scope_paths is not None:
+        fields["scope_paths"] = scope_paths
+    if review_depth is not None:
+        fields["review_depth"] = review_depth
+    return artifact_meta.State(
+        id6="abc123",
+        type="ipd",
+        status="to-review",
+        title="sample (Set x, Order 1)",
+        set_id="x",
+        order_nn=1,
+        created_day="2026-08-03",
+        fields=fields,
+    )
+
+
 def test_lint_text_review_depth_accepted() -> None:
     """(a) ipd_lint.lint_text on a minimal conformant plan with - Review-Depth: standard
 
     reports no IPD-M103/IPD-M104, and with huge reports IPD-M104.
     """
     text_std = _conforming_child(review_depth="standard")
-    res_std = ipd_lint.lint_text(text_std, checkpoint="author")
+    state_std = _conforming_child_state(review_depth="standard")
+    res_std = ipd_lint.lint_text(text_std, checkpoint="author", state=state_std)
     codes_std = [d.code for d in res_std.diagnostics]
     assert "IPD-M103" not in codes_std
     assert "IPD-M104" not in codes_std
 
     text_huge = _conforming_child(review_depth="huge")
-    res_huge = ipd_lint.lint_text(text_huge, checkpoint="author")
+    state_huge = _conforming_child_state(review_depth="huge")
+    res_huge = ipd_lint.lint_text(text_huge, checkpoint="author", state=state_huge)
     codes_huge = [d.code for d in res_huge.diagnostics]
     assert "IPD-M104" in codes_huge
 
@@ -191,7 +224,10 @@ def test_tier_facts_fixtures() -> None:
     plan_spec = _conforming_child(
         scope_paths="docs/sample.spec.md, agent_workflows/a.py"
     )
-    facts_spec = review_tier.tier_facts(plan_spec)
+    state_spec = _conforming_child_state(
+        scope_paths="docs/sample.spec.md, agent_workflows/a.py"
+    )
+    facts_spec = review_tier.tier_facts(plan_spec, state=state_spec)
     assert facts_spec["kind"] == "child"
     assert facts_spec["in_set"] is True
     assert facts_spec["names_spec"] is True
@@ -202,13 +238,17 @@ def test_tier_facts_fixtures() -> None:
 
     # 2. 19 E-items (1 + 18 extra)
     plan_19 = _conforming_child(extra_e_count=18, scope_paths="agent_workflows/a.py")
-    facts_19 = review_tier.tier_facts(plan_19)
+    state_19 = _conforming_child_state(
+        extra_e_count=18, scope_paths="agent_workflows/a.py"
+    )
+    facts_19 = review_tier.tier_facts(plan_19, state=state_19)
     assert facts_19["e_items"] == 19
     assert facts_19["exceeds_size"] is True
 
     # 3. No - Scope-Paths:
     plan_no_scope = _conforming_child(scope_paths=None)
-    facts_no_scope = review_tier.tier_facts(plan_no_scope)
+    state_no_scope = _conforming_child_state(scope_paths=None)
+    facts_no_scope = review_tier.tier_facts(plan_no_scope, state=state_no_scope)
     assert facts_no_scope["scope_paths"] is None
     assert facts_no_scope["names_spec"] is False
 

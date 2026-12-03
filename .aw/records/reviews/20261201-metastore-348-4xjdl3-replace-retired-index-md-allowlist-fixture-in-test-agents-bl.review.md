@@ -1,10 +1,9 @@
+---
+subject: 4xjdl3
+subject_type: ipd
+---
+<!-- aw-managed: review metadata lives in .aw/records/meta/4xjdl3.jsonl; use aw show 4xjdl3; agents read .aw/AGENT_QUICKSTART.md -->
 # Review findings: ipd 4xjdl3
-
-- Subject-Id: 4xjdl3
-- Subject-Type: ipd
-- Reviewed-At: 2026-12-02
-- Reviewer: antigravity/gemini
-- Verdict: APPROVE WITH REVISIONS APPLIED
 
 ## Round 1
 

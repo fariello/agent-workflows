@@ -1,19 +1,8 @@
-- Id: pfh5qa
-- Status: done
-- Close-Evidence: .aw/records/plans/executed/20260925-intrmeta-01-zrvtm2-persist-session-id-cost-and-tokens-for-an-interrupted-execut.ipd.md
-- Graduated-To: intrmeta
-- Blocks-Release: next
-- Set: runspendrep
-- Priority: medium
-- Work-Kind: bug
-- Summary: run summary table reports 0.00 spend and blank tokens for an interrupted item while aw runs reports 2.17 and 3.62M for the same item, so the two surfaces disagree and the table under-reports real spend
-
-## Workflow history
-- 2026-10-11 done (aw set): status set to done
-- 2026-09-25 graduated (aw set): folded into intrmeta plan zrvtm2 (same root cause as hyit04)
-- 2026-09-13 open (aw set): Gate on next per the all-bugs-block-release ruling: every bug blocks the next release
-- 2026-09-10 created (aw backlog): run summary table reports 0.00 spend and blank tokens for an interrupted item while aw runs reports 2.17 and 3.62M for the same item, so the two surfaces disagree and the table under-reports real spend
-
+---
+id: pfh5qa
+status: done
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/pfh5qa.jsonl; use `aw show pfh5qa`; agents read .aw/AGENT_QUICKSTART.md -->
 MEASURED 2026-09-10 in `run-20260910T004521Z-2724478` (opencode, 39 items, position 34, plan `utwr6y`,
 the one item of 39 that was interrupted by the stall guard).
 
@@ -49,3 +38,7 @@ ALSO WORTH DECIDING, and it is a genuine question rather than a task: whether a 
 should be counted in the run total at all. It is real money that was really spent, so counting it is
 defensible; excluding it while labelling it excluded is also defensible. Printing `$0.00` as if nothing
 was spent is the one option that is not.
+
+## Summary
+
+run summary table reports 0.00 spend and blank tokens for an interrupted item while aw runs reports 2.17 and 3.62M for the same item, so the two surfaces disagree and the table under-reports real spend

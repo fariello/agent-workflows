@@ -1,19 +1,17 @@
+---
+id: btn0my
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/btn0my.jsonl; use `aw show btn0my`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: add a gitignored `.agents/prompts/local/` quarantine lane (mirror comms local/shared)
 
-- Date: 2026-07-21
-- Concern: privacy / safety (prevent accidental commit of raw/sensitive staged prompts) + convention consistency
-- Scope: amend the `.agents/prompts/` staging convention (D91) to add a gitignored `local/` quarantine lane alongside the tracked lifecycle buckets, mirroring the shipped `.agents/comms/` `local/`(gitignored)+`shared/`(tracked) split (D81). Installer scaffold (nested `.gitignore` + `mkdir` the `local/` lane) + README/template + a DECISIONS note. ALSO (human decision at review): make the installer create ALL expected dirs uniformly, which means retrofitting `.agents/comms/` so `create_setup_artifacts` `mkdir`s its `local/` subdirs too (currently it does not). No behavior change to the tracked buckets or to comms messaging.
-- Status: executed
-- Approval: approved by the human (repo maintainer) 2026-07-21
-- Author: opencode (its_direct/pt3-claude-opus-4.8-1m-us)
-- Id: btn0my
-- Set: prompts-local (prompts local quarantine lane)
-- Order: 0
+## Concern
 
-## Workflow history
+privacy / safety (prevent accidental commit of raw/sensitive staged prompts) + convention consistency
 
-- 2026-07-21 created (opencode its_direct/pt3-claude-opus-4.8-1m-us): authored after the `/handoff` privacy re-review (PR-009). The maintainer proposed a gitignored quarantine dir under `.agents/prompts/` that raw/sensitive prompts (esp. `/handoff` output, which captures raw session context) are written to, then a human promotes a scrubbed/approved copy into a tracked bucket. Chosen shape: mirror the comms `local/`/`shared/` convention rather than a one-off dir. This IPD is a prerequisite the `/handoff` IPD (20260717-agentcont-03-5twbwf-handoff-workflow-session-continuity) will depend on (it will default its output to `.agents/prompts/local/`).
-- 2026-07-21 /plan-review (opencode its_direct/pt3-claude-opus-4.8-1m-us): APPROVE WITH REVISIONS APPLIED. Verified all engine/packaging/count claims against source (create_setup_artifacts real+dry-run branches; nested-gitignore-as-deliverable; `--undo` auto-records the created list; count assertion `== 21` at test_setup_artifacts.py:130; templates ship / source prompts tree does not). Surfaced Q3: the comms `local/` lane is NOT materialized by the installer today (verified). Human decided the installer should create ALL expected dirs -> Step 1 now `mkdir`s `.agents/prompts/local/` (reversing an initial "don't scaffold" lean), and Step 1b retrofits comms to `mkdir` its `local/` too. Pinned the design: `mkdir`'d local dirs are side-effect-only (not in the created list, not `--undo`-recorded, since a user may have written into them); only the prompts `.gitignore` file increments the count (21 -> 22). OQ1 (D-number) pins at execution; OQ2 (promote-time scan) deferred with a lean. Status -> reviewed.
+## Scope
+
+amend the `.agents/prompts/` staging convention (D91) to add a gitignored `local/` quarantine lane alongside the tracked lifecycle buckets, mirroring the shipped `.agents/comms/` `local/`(gitignored)+`shared/`(tracked) split (D81). Installer scaffold (nested `.gitignore` + `mkdir` the `local/` lane) + README/template + a DECISIONS note. ALSO (human decision at review): make the installer create ALL expected dirs uniformly, which means retrofitting `.agents/comms/` so `create_setup_artifacts` `mkdir`s its `local/` subdirs too (currently it does not). No behavior change to the tracked buckets or to comms messaging.
 
 ## Goal
 

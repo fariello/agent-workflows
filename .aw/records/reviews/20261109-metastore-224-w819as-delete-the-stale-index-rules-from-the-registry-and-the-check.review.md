@@ -1,10 +1,9 @@
+---
+subject: w819as
+subject_type: ipd
+---
+<!-- aw-managed: review metadata lives in .aw/records/meta/w819as.jsonl; use aw show w819as; agents read .aw/AGENT_QUICKSTART.md -->
 # Review findings: plan w819as
-
-- Subject-Id: w819as
-- Subject-Type: ipd
-- Reviewed-At: 2026-11-14
-- Reviewer: antigravity/gemini-3.8-flash
-- Verdict: APPROVE WITH REVISIONS APPLIED
 
 ## Round 1
 

@@ -1,10 +1,9 @@
+---
+subject: z4x192
+subject_type: ipd
+---
+<!-- aw-managed: review metadata lives in .aw/records/meta/z4x192.jsonl; use aw show z4x192; agents read .aw/AGENT_QUICKSTART.md -->
 # Review findings: ipd z4x192
-
-- Subject-Id: z4x192
-- Subject-Type: ipd
-- Reviewed-At: 2026-11-14
-- Reviewer: antigravity/gemini
-- Verdict: APPROVE WITH REVISIONS APPLIED
 
 ## Round 1
 

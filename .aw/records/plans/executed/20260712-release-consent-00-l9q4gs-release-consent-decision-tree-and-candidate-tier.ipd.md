@@ -1,49 +1,33 @@
+---
+id: l9q4gs
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/l9q4gs.jsonl; use `aw show l9q4gs`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Release consent decision tree (close-out / release-candidate / full release) + rc convention
 
-- Date: 2026-07-12
-- Concern: informed consent at the release moment / release-artifact hygiene. Root cause (identified
-  by the maintainer): the current release-review approval is a BINARY, BUNDLED "GO" - approving the
-  Section 8 review silently also authorizes tag + push (+ implies release-shaped artifacts). A user
-  context-switching between projects reads "GO" as "I approve what I just reviewed" (the findings),
-  while the system reads it as "execute the release." That divergence is a classic MODE ERROR: a
-  UX/consent-design defect, not user error. It is felt most acutely across the maintainer's OTHER
-  repos, but this repo GOVERNS agent behavior in those repos, so the fix belongs here and propagates
-  on install. Symptom: clean semver tags (`vX.Y.Z`) getting created on commits never intended for
-  PyPI, blurring "versioned" and "released".
-- Scope: `.agents/workflows/release-review/08-final-ship-review.md` (replace the binary GO handoff
-  with a 3-rung consent decision tree) and `09-release-execution.md` (split the terminal
-  externally-visible actions - tag / GitHub Release / PyPI - into individually named, separately
-  confirmed, default-NO steps; add the rc-vs-final tag rule); `.agents/workflows/release-notes/`
-  (teach the `-rc.N` pre-release convention when recommending the next version); the execution-contract
-  block from IPD `20260712-agent-execution-00-3obd0t-agent-execution-contract-in-pointer-block` (add "never create/push a tag, GitHub Release, or PyPI upload
-  except inside gated release-review Section 9"); a new single-source `RELEASING.md`; templates
-  (`templates/final-response.md` terminal block); docs + DECISIONS. Regenerate shims if any manifest
-  row changes (none expected).
-- Status: executed
-- Author: opencode (its_direct/pt3-claude-opus-4.8-1m-us)
-- Id: l9q4gs
-- Set: release-consent (release consent decision tree and candidate tier)
-- Order: 0
+## Concern
 
-## Workflow history
+informed consent at the release moment / release-artifact hygiene. Root cause (identified
+by the maintainer): the current release-review approval is a BINARY, BUNDLED "GO" - approving the
+Section 8 review silently also authorizes tag + push (+ implies release-shaped artifacts). A user
+context-switching between projects reads "GO" as "I approve what I just reviewed" (the findings),
+while the system reads it as "execute the release." That divergence is a classic MODE ERROR: a
+UX/consent-design defect, not user error. It is felt most acutely across the maintainer's OTHER
+repos, but this repo GOVERNS agent behavior in those repos, so the fix belongs here and propagates
+on install. Symptom: clean semver tags (`vX.Y.Z`) getting created on commits never intended for
+PyPI, blurring "versioned" and "released".
 
-- 2026-07-12 to-review (its_direct/pt3-claude-opus-4.8-1m-us): raised after the maintainer reflected
-  that saying "Go" had, across projects, conflated "approve the review" with "cut a release", and that
-  the missing safe middle option is a release CANDIDATE. Reframed from a pure versioning-convention fix
-  to a consent-design fix at the decision point. Complete proposal; born to-review.
-- 2026-07-12 OQs resolved + hardened for path-only handoff (its_direct/pt3-claude-opus-4.8-1m-us):
-  maintainer resolved OQ1-5 interactively (all recommended leans): `-rc.N` per target with a required
-  resolver PEP 440 test; rc push separate/default-NO; GitHub Release default `--draft`; rungs sit
-  UNDER GO/CONDITIONAL GO/NO-GO (D53 preserved); `RELEASING.md` at repo root. Wrote a scope-fenced
-  execution contract into the gate. Executable from its path once approved.
-- 2026-07-12 /plan-review (its_direct/pt3-claude-opus-4.8-1m-us): APPROVE WITH REVISIONS APPLIED;
-  PR-001 (HIGH, accuracy) - traced the resolver against source: the "no resolver change required"
-  claim was FALSE; `_normalize_tag` (versioning.py:55-59) does not normalize `-rc.N`, and `_next_patch`
-  (versioning.py:61-77) bumps the rc counter (`v1.2.0-rc.1-3-g` -> `1.2.0-rc.2.dev3`), so a resolver
-  fix is EXPECTED; corrected the evidence section + OQ1 + contract step 2. PR-002 (MEDIUM,
-  executability) - required test coverage for the ahead-of-rc `.devN` case, not only the clean-rc read.
-  Other cited evidence (08:139/157/170, release-notes:9/13-16/27-32/48, CONTRIBUTING:88/113, 09:35/93)
-  verified accurate. No BLOCKER. No unresolved OQs. Status -> reviewed (awaiting human approval).
+## Scope
+
+`.agents/workflows/release-review/08-final-ship-review.md` (replace the binary GO handoff
+with a 3-rung consent decision tree) and `09-release-execution.md` (split the terminal
+externally-visible actions - tag / GitHub Release / PyPI - into individually named, separately
+confirmed, default-NO steps; add the rc-vs-final tag rule); `.agents/workflows/release-notes/`
+(teach the `-rc.N` pre-release convention when recommending the next version); the execution-contract
+block from IPD `20260712-agent-execution-00-3obd0t-agent-execution-contract-in-pointer-block` (add "never create/push a tag, GitHub Release, or PyPI upload
+except inside gated release-review Section 9"); a new single-source `RELEASING.md`; templates
+(`templates/final-response.md` terminal block); docs + DECISIONS. Regenerate shims if any manifest
+row changes (none expected).
 
 ## Project conventions discovered (Step 0, VERIFIED against source)
 

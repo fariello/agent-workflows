@@ -198,9 +198,11 @@ What the fields mean:
 - **Experiment** gives one row per plan, review variant and model. Each row covers every attempt
   of that plan, and the verifier sessions that checked them. Where no cost was recorded it reports
   tokens. The outcome is the final disposition (`reviewed`, `approved`, `fail-gate`). The `readiness`
-  count map tallies the normalized `- Readiness:` value (`go`, `go-pending-approval`, `no-go`) recorded
-  on review attempts from this plan's commit onward; `absent` means the review wrote no valid value,
-  and `(not recorded)` means the run predates the recording.
+  count map tallies the normalized `readiness` value (`go`, `go-pending-approval`, `no-go`) recorded
+  by `aw reviews record` in the plan's metadata log (`.aw/records/meta/<id6>.jsonl`, replacing the
+  quoted legacy `- Readiness:` bullet) on review attempts from this plan's commit onward; `absent`
+  means the review recorded no valid value, and `(not recorded)` means the run predates the
+  recording.
 
 A group smaller than the shared minimum sample (12) keeps its counts and totals, but its medians and
 percentiles are withheld and the row says so.

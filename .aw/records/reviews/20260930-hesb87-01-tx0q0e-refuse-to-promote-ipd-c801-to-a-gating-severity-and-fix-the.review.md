@@ -1,11 +1,9 @@
+---
+subject: tx0q0e
+subject_type: ipd
+---
+<!-- aw-managed: review metadata lives in .aw/records/meta/tx0q0e.jsonl; use aw show tx0q0e; agents read .aw/AGENT_QUICKSTART.md -->
 # Review findings: plan tx0q0e
-
-- Subject-Id: tx0q0e
-- Subject-Type: ipd
-- Reviewed-At: 2026-09-30
-- Reviewer: opencode/its_direct/pt3-claude-opus-5-1m-us
-- Verdict: APPROVE WITH REVISIONS APPLIED
-- Findings: PR-A01 (HIGH, fixed), PR-A02 (HIGH, fixed), PR-A03 (MEDIUM, fixed), PR-A04 (MEDIUM, fixed), PR-A05 (LOW, fixed), PR-A06 (LOW, fixed)
 
 ## Round 1
 

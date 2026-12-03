@@ -1,12 +1,22 @@
+---
+id: ksvzgc
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/ksvzgc.jsonl; use `aw show ksvzgc`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Guided "walk me through using agent-workflows" onboarding workflow
 
-- Date: 2026-07-04
-- Concern: usability / adoption - a first-time user needs an in-agent, guided
-- Id: ksvzgc
-  introduction to the toolkit, not just a README to read.
-- Scope: one new guided workflow (wizard style, like setup-repo). No change to existing
-  workflow behavior.
-- Status: EXECUTED 2026-07-04. See DECISIONS.md D37.
+## Concern
+
+usability / adoption - a first-time user needs an in-agent, guided
+
+## Scope
+
+one new guided workflow (wizard style, like setup-repo). No change to existing
+workflow behavior.
+
+## Status-Note
+
+2026-07-04. See DECISIONS.md D37.
 
 ## Goal
 

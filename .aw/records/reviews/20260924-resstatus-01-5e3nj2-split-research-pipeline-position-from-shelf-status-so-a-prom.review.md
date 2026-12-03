@@ -1,10 +1,9 @@
+---
+subject: 5e3nj2
+subject_type: ipd
+---
+<!-- aw-managed: review metadata lives in .aw/records/meta/5e3nj2.jsonl; use aw show 5e3nj2; agents read .aw/AGENT_QUICKSTART.md -->
 # Review: Split research pipeline position from shelf status so a prompt carries no hot status
-
-- Subject-Id: 5e3nj2
-- Subject-Type: ipd
-- Reviewed-At: 2026-09-25
-- Reviewer: opencode its_direct/pt3-claude-opus-5-1m-us
-- Verdict: APPROVE WITH REVISIONS APPLIED
 
 ## Round 1
 

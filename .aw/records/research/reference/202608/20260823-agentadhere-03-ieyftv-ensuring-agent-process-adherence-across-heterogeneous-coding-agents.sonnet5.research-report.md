@@ -1,23 +1,18 @@
 ---
 id: ieyftv
-created: 20260823
-set: agentadhere
-order: 03
-topic: [agent-adherence, enforcement, hooks, ci, lifecycle]
-model: sonnet5
-kind: research-report
 status: reference
-outcome: adopted
-summary: Why soft prose fails; defense-in-depth for heterogeneous coding agents (Sonnet 5)
-consumed-by: [79li67]
 ---
-
+<!-- aw-managed: metadata lives in .aw/records/meta/ieyftv.jsonl; use `aw show ieyftv`; agents read .aw/AGENT_QUICKSTART.md -->
 # Agent Process Adherence: Why Soft Directives Fail and What Actually Works
 
 *Research findings for the maintainers of `agent-workflows`*
 *Prepared: August 2026*
 
 ---
+
+## Summary
+
+Why soft prose fails; defense-in-depth for heterogeneous coding agents (Sonnet 5)
 
 ## 1. Executive Summary
 

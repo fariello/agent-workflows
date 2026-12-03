@@ -1,34 +1,17 @@
+---
+id: rlhmt9
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/rlhmt9.jsonl; use `aw show rlhmt9`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Split the shared read-write helpers and convert the remaining resolver callers
 
-- Date: 2026-10-02
-- Kind: child
-- Concern: Backlog `rgl2d4` names the prerequisite this plan performs: "several call sites are SHARED HELPERS serving read AND write verbs through ONE resolve call (`releases._release_repo_root`, `research_archive._roots`, `research_refs._repo_root`, `plans_index._dirs`, `prompts_index._dirs`, `research_index._roots`). A per-verb READ/WRITE policy cannot even be EXPRESSED until those helpers are split." That is the blocker on the long tail: Order 02 converted the two validators and Order 03 the six bypass sites, both because they call the resolver DIRECTLY in their own function bodies. The remaining READ verbs reach it through a helper shared with a WRITE verb, so adding a refusal at the helper would also refuse for `aw releases new`, `aw research mv` and `aw group plans`, whose verbatim target is the operator's explicit intent and which `lmyeas` OQ-01 deliberately decided to leave alone. This plan splits the three genuinely mixed helpers, converts the READ side, and finally retires the duplicated refusal block in the two already-converted verbs.
-- Scope: Make the read/write policy EXPRESSIBLE and then apply it to the remaining read-class callers. IN: splitting the three MEASURED mixed helpers (`releases._release_repo_root`, `research_refs._repo_root`, `research_archive._roots`) into a read-class and a write-class entry point; adding Order 01's refusal to the READ verbs those helpers serve; refactoring `attention.run` and `cli._run_plans` onto Order 01's primitive to retire the two hand-rolled copies; a fresh census recorded in the plan rather than in code; and a regression test pinning each converted read verb's refusal and each write verb's unchanged behavior. OUT: adding a refusal to ANY write-class verb (`lmyeas` OQ-01 decided against it and F-05 re-measures why); making anything climb from an explicit `--dir`; changing `resolve_verb_repo_root`'s body; changing what any converted verb reads or reports for a surveyable root; the two validators (Order 02) and the six bypass sites (Order 03); and splitting a helper this plan measures as single-class, which would be churn with no policy to express.
-- Scope-Paths: agent_workflows/releases.py, agent_workflows/research_refs.py, agent_workflows/research_archive.py, agent_workflows/attention.py, agent_workflows/cli.py, tests/test_read_class_callers_refuse.py, tests/test_agent_field_projection.py
-- Item-Dependencies: executed:i6mby8, executed:jei45f, executed:sjsb04, executed:pua92o
-- Status: executed
-- Readiness: go-pending-approval
-- Work-Kind: bug
-- Priority: medium
-- From-Backlog: rgl2d4
-- Blocks-Release: next
-- Set: dirsilent
-- Order: 4
-- Highest E allocated: 05
-- Author: opencode its_direct/pt3-claude-opus-5-1m-us
-- Id: rlhmt9
+## Concern
 
-## Workflow history
-- 2026-10-09 executed (aw agy run model=Gemini-3.8-Flash-High): aw agy run self-finalize: rlhmt9 verified (set dirsilent, attempt 2).
-- 2026-10-08 approved (aw set): status set to approved
-- 2026-10-07 reviewed (aw set): /plan-review (opencode its_direct/pt3-claude-opus-5.5-1m-us): APPROVE WITH REVISIONS APPLIED; PR-001, PR-002, PR-003, PR-004, PR-005, PR-006. Projection-test fixture repair scoped (F-10); seeded nonzero read controls and complete install recipe (F-09); check-miscategorized refusal human-only; guard keys on resolved root; added executed:pua92o dependency (F-11); pre-edit captures for E-04.
-- 2026-10-07 to-review (aw set): returned to review: each Set-level check the coverage probe quoted now names its owning child; coverage pass recorded
-- 2026-10-06 draft (aw set): demoted to-review -> draft: returned to authoring by gradcover 52opph: uncovered obligation: Check by reading each converted call site for a call to the primitive
+Backlog `rgl2d4` names the prerequisite this plan performs: "several call sites are SHARED HELPERS serving read AND write verbs through ONE resolve call (`releases._release_repo_root`, `research_archive._roots`, `research_refs._repo_root`, `plans_index._dirs`, `prompts_index._dirs`, `research_index._roots`). A per-verb READ/WRITE policy cannot even be EXPRESSED until those helpers are split." That is the blocker on the long tail: Order 02 converted the two validators and Order 03 the six bypass sites, both because they call the resolver DIRECTLY in their own function bodies. The remaining READ verbs reach it through a helper shared with a WRITE verb, so adding a refusal at the helper would also refuse for `aw releases new`, `aw research mv` and `aw group plans`, whose verbatim target is the operator's explicit intent and which `lmyeas` OQ-01 deliberately decided to leave alone. This plan splits the three genuinely mixed helpers, converts the READ side, and finally retires the duplicated refusal block in the two already-converted verbs.
 
-- 2026-10-02 to-review (opencode its_direct/pt3-claude-opus-5-1m-us): Authored from backlog item `rgl2d4`. GATE NOTE: item `rgl2d4` carries `- Blocks-Release: next`, which this plan INHERITS as required.
-  THIS PLAN PERFORMS THE PREREQUISITE THE ITEM NAMES, and it CORRECTS the item's list on measurement. The item names SIX shared helpers. Measured here by walking each helper's callers and classifying each caller as read or write: only THREE are genuinely MIXED (`releases._release_repo_root`, `research_refs._repo_root`, `research_archive._roots`). Of the other three, `plans_index._dirs` and `research_index._roots` serve verbs that are ALL write-class because the index verbs regenerate `INDEX.json`/`INDEX.md`, and `prompts_index._dirs` has exactly ONE caller. A single-class helper needs no split: splitting it would be churn with no policy to express, which is the opposite of the item's stated reason for the split (F-01, F-02).
-  SO THE SPLIT IS SMALLER THAN FILED, AND THE REASON IS WORTH RECORDING: the item's list was assembled from "helpers that wrap the resolver", which is the right first cut but is not the same question as "helpers whose callers disagree about read versus write". This plan measures the second question, which is the one the policy actually turns on.
-  AND THIS PLAN FINALLY RETIRES THE DUPLICATION, which Order 01 deliberately deferred. `attention.run` and `cli._run_plans` each carry a ~45-line hand-rolled copy of the refusal; the `lmyeas` F-14 falsehood had to be fixed in both. With the primitive shipped (Order 01) and exercised by two real conversions (Orders 02 and 03), refactoring them onto it is now low-risk and is the last thing owed.
+## Scope
+
+Make the read/write policy EXPRESSIBLE and then apply it to the remaining read-class callers. IN: splitting the three MEASURED mixed helpers (`releases._release_repo_root`, `research_refs._repo_root`, `research_archive._roots`) into a read-class and a write-class entry point; adding Order 01's refusal to the READ verbs those helpers serve; refactoring `attention.run` and `cli._run_plans` onto Order 01's primitive to retire the two hand-rolled copies; a fresh census recorded in the plan rather than in code; and a regression test pinning each converted read verb's refusal and each write verb's unchanged behavior. OUT: adding a refusal to ANY write-class verb (`lmyeas` OQ-01 decided against it and F-05 re-measures why); making anything climb from an explicit `--dir`; changing `resolve_verb_repo_root`'s body; changing what any converted verb reads or reports for a surveyable root; the two validators (Order 02) and the six bypass sites (Order 03); and splitting a helper this plan measures as single-class, which would be churn with no policy to express.
 
 ## Goal
 

@@ -1,10 +1,9 @@
+---
+subject: k2x0yl
+subject_type: ipd
+---
+<!-- aw-managed: review metadata lives in .aw/records/meta/k2x0yl.jsonl; use aw show k2x0yl; agents read .aw/AGENT_QUICKSTART.md -->
 # Review findings: plan k2x0yl
-
-- Subject-Id: k2x0yl
-- Subject-Type: ipd
-- Reviewed-At: 2026-11-02
-- Reviewer: opencode/its_direct/pt3-claude-opus-5.5-1m-us
-- Verdict: APPROVE WITH REVISIONS APPLIED
 
 ## Round 1
 

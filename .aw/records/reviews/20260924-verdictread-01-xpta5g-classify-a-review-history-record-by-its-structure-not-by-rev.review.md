@@ -1,10 +1,9 @@
+---
+subject: xpta5g
+subject_type: ipd
+---
+<!-- aw-managed: review metadata lives in .aw/records/meta/xpta5g.jsonl; use aw show xpta5g; agents read .aw/AGENT_QUICKSTART.md -->
 # Review: Classify a review history record by its structure, not by review words in its prose
-
-- Subject-Id: xpta5g
-- Subject-Type: ipd
-- Reviewed-At: 2026-09-25
-- Reviewer: opencode its_direct/pt3-claude-opus-5-1m-us
-- Verdict: APPROVE WITH REVISIONS APPLIED
 
 ## Round 1
 

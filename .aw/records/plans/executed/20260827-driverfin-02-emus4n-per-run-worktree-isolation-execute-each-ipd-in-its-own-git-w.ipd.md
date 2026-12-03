@@ -1,28 +1,17 @@
+---
+id: emus4n
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/emus4n.jsonl; use `aw show emus4n`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Per-run worktree isolation: execute each IPD in its own git worktree via worktree_lease, then integrate the verified branch back to main
 
-- Date: 2026-08-27
-- Kind: child
-- Concern: The driver runs every IPD's agent in the ONE main working tree, so concurrent runs (and even a serial run inheriting a prior run's uncommitted leftovers) clobber each other's files and finalize refuses on foreign dirty paths - the root of this session's contamination. The `worktree_lease` module already provides `allocate_worktree`/`teardown_worktree`/`allocate_session`/`LeaseTable`/`assert_worker_scope` (an earlier vwios6ipd run DID use `/tmp/opencode/aw-*-wt` worktrees), but the current driver ignores it. This child makes the driver execute each IPD in its own isolated worktree/branch and integrate the verified result back to main.
-- Scope: Wrap the child-01 begin/execute/finalize pipeline in per-IPD worktree isolation: (1) before the agent turn, `allocate_worktree` a fresh worktree on a run/<id6> branch (via worktree_lease) and point the agent at it (`--dir <worktree>`); (2) begin/execute/verify/finalize all happen IN that worktree, so the main tree is untouched during the turn; (3) after finalize succeeds in the worktree, INTEGRATE the verified branch back to main (fast-forward if possible; else a controlled merge of only that IPD's commits); (4) `teardown_worktree` on success. Run-ledger + begin receipts remain anchored to the main repo's gitignored `.aw/` keyed by run-id (OQ from orchestrator) so finalize/state is findable regardless of worktree. This child delivers isolation + happy-path integration; the fail-closed guard + merge-CONFLICT handling is child 03. Reuse worktree_lease; do not fork worktree logic.
-- Scope-Paths: agent_workflows/oc_runipd.py, agent_workflows/agy_runipd.py, agent_workflows/worktree_lease.py, tests/
-- Item-Dependencies: executed:p7peqf
-- Status: executed
-- Set: driverfin
-- Order: 2
-- Highest E allocated: 02
-- Author: opencode its_direct/pt3-claude-opus-4.8-1m-us
-- Id: emus4n
+## Concern
 
-## Workflow history
-- 2026-08-29 executed (aw oc run model=its_direct/pt3-claude-opus-4.8-1m-us): driverfin-02 emus4n: per-run worktree isolation + integrate-back implemented and verified (code committed 1407330); E-01/E-02 performed, V-01/V-02 pass (89 passed Scope-Paths tests, 2607 passed full suite). Unblocks child-03 7kbtkw. [Scope reconciliation - in-scope-unmodified agent_workflows/agy_runipd.py: already-committed in 1407330 (agy parity); in-scope-unmodified agent_workflows/oc_runipd.py: already-committed in 1407330 (worktree alloc/integrate/teardown wiring); in-scope-unmodified agent_workflows/worktree_lease.py: reused verbatim, not modified (allocate/teardown); in-scope-unmodified tests/: already-committed in 1407330 (WorktreeIsolationTests + AgyWorktreeIsolationTests)]
-- 2026-08-28 approved (aw set): status set to approved
-- 2026-08-28 reviewed (/plan-review opencode its_direct/pt3-claude-opus-4.8-1m-us): APPROVE WITH REVISIONS APPLIED; PR-001..PR-006 fixed (corrected worktree path `.aw/worktrees/<lane>` + branch `aw/lane/<id6>`, resolved the plan-move vs worker path-fence architecture via OQ-02, routed E-02 through the reused `execute_merge_and_revalidate_gate`, added agy parity coverage, completed execution contract). GO - PENDING HUMAN APPROVAL (gated on child-01 p7peqf executed).
-- 2026-08-28 to-review (aw set): status set to to-review
-- 2026-08-28 reviewed (aw set): status set to reviewed
-- 2026-08-28 to-review (aw set): status set to to-review
+The driver runs every IPD's agent in the ONE main working tree, so concurrent runs (and even a serial run inheriting a prior run's uncommitted leftovers) clobber each other's files and finalize refuses on foreign dirty paths - the root of this session's contamination. The `worktree_lease` module already provides `allocate_worktree`/`teardown_worktree`/`allocate_session`/`LeaseTable`/`assert_worker_scope` (an earlier vwios6ipd run DID use `/tmp/opencode/aw-*-wt` worktrees), but the current driver ignores it. This child makes the driver execute each IPD in its own isolated worktree/branch and integrate the verified result back to main.
 
-- 2026-08-28 reviewed (Antigravity): /plan-review passed with revisions; resolved Item-Dependencies to executed:p7peqf, populated concrete V evidence, resolved OQ-01, and completed execution gate.
-- 2026-08-27 draft (opencode its_direct/pt3-claude-opus-4.8-1m-us): created.
+## Scope
+
+Wrap the child-01 begin/execute/finalize pipeline in per-IPD worktree isolation: (1) before the agent turn, `allocate_worktree` a fresh worktree on a run/<id6> branch (via worktree_lease) and point the agent at it (`--dir <worktree>`); (2) begin/execute/verify/finalize all happen IN that worktree, so the main tree is untouched during the turn; (3) after finalize succeeds in the worktree, INTEGRATE the verified branch back to main (fast-forward if possible; else a controlled merge of only that IPD's commits); (4) `teardown_worktree` on success. Run-ledger + begin receipts remain anchored to the main repo's gitignored `.aw/` keyed by run-id (OQ from orchestrator) so finalize/state is findable regardless of worktree. This child delivers isolation + happy-path integration; the fail-closed guard + merge-CONFLICT handling is child 03. Reuse worktree_lease; do not fork worktree logic.
 
 ## Goal
 

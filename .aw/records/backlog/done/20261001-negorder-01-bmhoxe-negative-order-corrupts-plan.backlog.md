@@ -1,16 +1,8 @@
-- Id: bmhoxe
-- Status: done
-- Blocks-Release: next
-- Set: negorder
-- Priority: low
-- Work-Kind: bug
-- Summary: aw group/rename plans accept a negative --order and corrupt the plan: a duplicate - Order: line plus a filename outside the NN grammar
-
-## Workflow history
-- 2026-10-09 done (aw backlog): closed by aw agy run: IPD yqv6b7 executed (every IPD carrier is executed and this run executed .aw/records/plans/executed/20261002-negorder-01-yqv6b7-refuse-an-out-of-grammar-order-in-aw-group-and-aw-rename-and.ipd.md); evidence .aw/records/plans/executed/20261002-negorder-01-yqv6b7-refuse-an-out-of-grammar-order-in-aw-group-and-aw-rename-and.ipd.md
-- 2026-10-02 graduated (aw backlog): status -> graduated
-- 2026-10-01 created (aw backlog): Measured while authoring plan xvi55d (from backlog oev4h7); see the body for the full reproduction and cause
-
+---
+id: bmhoxe
+status: done
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/bmhoxe.jsonl; use `aw show bmhoxe`; agents read .aw/AGENT_QUICKSTART.md -->
 MEASURED AT HEAD ee1f2eff2 while authoring plan xvi55d (from backlog oev4h7), in a throwaway git repo driving the real CLI with PYTHONPATH pinned to the lane under test (ccbe60: a bare -m agent_workflows from a lane imports the MAIN checkout, so an unpinned measurement tests the wrong source; the resolved agent_workflows.__file__ was printed and verified to point into the lane before any measurement was taken).
 
 THE MEASUREMENT, ON BOTH VERBS. A seeded plan was moved with a NEGATIVE order:
@@ -38,3 +30,7 @@ IF BUILT, the fix is in plans_refs and has two halves that should land together.
 TWO EXISTING PLANS ARE ADJACENT AND NEITHER COVERS THIS: qhcojn (approved, from r30nnz) closes the child half of the kind rule at these same two write sites, and xvi55d (to-review, from oev4h7) closes the orchestrator half. Read this item after those execute, since the refusal built here sits beside theirs.
 
 THE CORPUS IS CLEAN, so this is preventive and nothing needs repair. Measured over all 1135 .ipd.md files under .aw/records/plans/**: zero carry a negative '- Order:' and zero have a filename whose cluster facet is not two digits. Re-measure before acting; this is a shared checkout.
+
+## Summary
+
+aw group/rename plans accept a negative --order and corrupt the plan: a duplicate - Order: line plus a filename outside the NN grammar

@@ -1,18 +1,13 @@
 ---
 id: zsxu7f
-created: 20261017
-set: testprune
-order: 03
-topic: [testing]
-model: 
-kind: assessment
 status: active
-outcome: informational
-summary: Test prune final report: 8622 tests in 681s median wall time with coverage parity and zero surviving mutations
-consumed-by: []
 ---
-
+<!-- aw-managed: metadata lives in .aw/records/meta/zsxu7f.jsonl; use `aw show zsxu7f`; agents read .aw/AGENT_QUICKSTART.md -->
 # Test Prune Final Report (Set testprune)
+
+## Summary
+
+Test prune final report: 8622 tests in 681s median wall time with coverage parity and zero surviving mutations
 
 ## Suite Metrics (Before and After)
 

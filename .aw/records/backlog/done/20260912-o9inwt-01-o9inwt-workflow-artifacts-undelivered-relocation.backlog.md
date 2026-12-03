@@ -1,14 +1,11 @@
-- Id: o9inwt
-- Status: done
-- Blocks-Release: next
-- Set: o9inwt
-- Priority: high
-- Work-Kind: bug
-- Summary: Order 07's run-scratch relocation was never delivered to the shipped surface: 86 bare workflow-artifacts/ refs, the installer still creates a repo-root dir with a 'DO NOT gitignore' README, and 29 existing installs need migrating
+---
+id: o9inwt
+status: done
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/o9inwt.jsonl; use `aw show o9inwt`; agents read .aw/AGENT_QUICKSTART.md -->
+## Summary
 
-## Workflow history
-- 2026-09-13 done (aw set): Closed done per check.orphaned-live-blocker: the release gate is PRESERVED VIA HANDOFF, not dropped. All six wfartifacts plans (re772u, gzhd7t, vh14ku, 9x1rps, l1c1iz, y4pptx) carry From-Backlog: o9inwt and Blocks-Release: next, and the orchestrator re772u is approved, so 2.0.0 still cannot ship until the work lands. This closes the ITEM, not the work; I filed the plans earlier and left the item open, which is the bookkeeping gap the rule exists to catch.
-- 2026-09-12 created (aw backlog): Order 07's run-scratch relocation was never delivered to the shipped surface: 86 bare workflow-artifacts/ refs, the installer still creates a repo-root dir with a 'DO NOT gitignore' README, and 29 existing installs need migrating
+Order 07's run-scratch relocation was never delivered to the shipped surface: 86 bare workflow-artifacts/ refs, the installer still creates a repo-root dir with a 'DO NOT gitignore' README, and 29 existing installs need migrating
 
 ## Reported by the maintainer 2026-09-12
 
@@ -19,7 +16,7 @@ delivered to the shipped surface.
 
 ## The decision that was made
 
-Spec `20260817-2124-01-records-taxonomy-cleanup` (Order 07, `u7xtni`), `Status: implemented`, history
+Spec `20260817-3nao8m-01-3nao8m-records-taxonomy-cleanup` (Order 07, `u7xtni`), `Status: implemented`, history
 line: "run-artifacts -> `.aw/workflow-artifacts/`". Run scratch (release-review / assess / advise /
 verify run records) gets ONE home at `.aw/workflow-artifacts/<workflow>/<RUN_ID>/` and stays UNTRACKED
 because it holds local context, absolute home paths and session detail (D92). This repo's own root

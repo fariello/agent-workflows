@@ -1,22 +1,17 @@
+---
+id: n5kvff
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/n5kvff.jsonl; use `aw show n5kvff`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Fix agy_run.py False-ERROR on Sandboxed write_to_file Rejection
 
-- Date: 2026-08-22
-- Kind: child
-- Concern: `agy_run.py` reports a turn as ERROR when Antigravity rejects a sandboxed `write_to_file` even though the intended write already landed via `run_command` and the work committed, making agy status untrustworthy.
-- Scope: The turn-status classification in `tools/agy_run.py` and the execution/audit steering prompts under `tools/awphysical/`; no change to what the agent actually does to the repo.
-- Status: executed
-- Set: highpbacklog0822
-- Order: 2
-- Highest E allocated: 03
-- Author: opencode (its_direct/pt3-claude-opus-4.8-1m-us)
-- Id: n5kvff
+## Concern
 
-## Workflow history
+`agy_run.py` reports a turn as ERROR when Antigravity rejects a sandboxed `write_to_file` even though the intended write already landed via `run_command` and the work committed, making agy status untrustworthy.
 
-- 2026-08-22 draft (opencode (its_direct/pt3-claude-opus-4.8-1m-us)): created for backlog uhbdt1; false-ERROR observed executing backlog-medhigh-260819 Orders 01 + 07 (both ERROR-but-complete).
-- 2026-08-22 /plan-review (opencode its_direct/pt3-claude-opus-4.8-1m-us): APPROVE WITH REVISIONS APPLIED; maintainer confirmed the false-ERROR is STILL live under the current `--dangerous` invocation (permission-skip is orthogonal to the sandbox rejection); PR-001 (reconcile premise with --dangerous/--add-dir + record confirmation), PR-002 (capture the real rejection payload before writing the E-02 predicate), PR-003 (--add-dir considered/rejected), PR-004 (Status draft->reviewed).
-- 2026-08-23 approved (Gabriele Fariello, human): explicit human approval of the highpbacklog0822 Set for execution; reviewed -> approved.
-- 2026-08-23 executed (opencode (its_direct/pt3-claude-opus-4.8-1m-us)): E-01..E-03 executed via agy/Gemini (committed 2f263fc: agy_run.py _is_sandboxed_repo_write_rejection downgrades a benign sandboxed write_to_file rejection to success-with-warning ONLY when the rejected path is in-repo AND the file exists on disk; preamble notes; tools/test_agy_run.py 42 tests). Run ended context-canceled AFTER commit + full IPD marking. opencode independently verified the fix is fail-safe (out-of-repo or missing file stays a genuine error), agy_run.py --help works + parses clean, 42 module tests + full suite 2071 passed 1 skipped (pytest rc=0). V-01..V-03 pass. Terminal transition to executed/. Closes backlog uhbdt1.
+## Scope
+
+The turn-status classification in `tools/agy_run.py` and the execution/audit steering prompts under `tools/awphysical/`; no change to what the agent actually does to the repo.
 
 ## Goal
 

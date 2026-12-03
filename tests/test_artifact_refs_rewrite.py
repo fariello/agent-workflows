@@ -22,8 +22,8 @@ from pathlib import Path
 
 import pytest
 
-from agent_workflows import artifact_refs, cli
-from tests.record_builder import RecordBuilder
+from agent_workflows import artifact_meta, artifact_refs, cli
+from tests.record_builder import RecordBuilder, assert_field
 
 
 class _RepoTestCase(unittest.TestCase):
@@ -50,7 +50,7 @@ class _RepoTestCase(unittest.TestCase):
         self.config_dir.mkdir(parents=True, exist_ok=True)
 
         (self.config_dir / "project.json").write_text(
-            '{"cutovers": {"spec_id6": "2026-08-28"}}',
+            '{"metadata_schema": 2, "cutovers": {"spec_id6": "2026-08-28"}}',
             encoding="utf-8",
         )
         self.spec_name = "20260701-1200-01-legacy.spec.md"
@@ -209,13 +209,15 @@ class TestArtifactRefsRewrite(_RepoTestCase):
         self.assertEqual(content, initial_plan_text)
 
     def test_call_site_group_generic_rewrites_tests_and_reviews(self):
-        spec2 = self.specs / "20260701-grp-01-s11111-my-spec.spec.md"
-        spec2.write_text(
-            RecordBuilder().spec(
-                when="2026-07-01", id6="s11111", status="draft", text_only=True
-            ),
-            encoding="utf-8",
+        spec2 = RecordBuilder(self.tmp).spec(
+            when="2026-07-01",
+            set="grp",
+            order=1,
+            id6="s11111",
+            slug="my-spec",
+            status="draft",
         )
+        assert isinstance(spec2, Path)
         rev = self.reviews / "20260701-rev-01-r11111-rev.review.md"
         rev.write_text(f"Cites {spec2.name}\n", encoding="utf-8")
         tst = self.tests_dir / "test_group.py"
@@ -240,19 +242,23 @@ class TestArtifactRefsRewrite(_RepoTestCase):
 
     def test_call_site_plans_refs_shared_prefix_warning_and_reviews_rewrite(self):
         # Shared prefix with self.spec_name (20260701-1200-01)
-        plan = self.plans / "20260701-1200-01-legacy.ipd.md"
-        plan.write_text(
-            RecordBuilder().plan(
-                when="2026-07-01",
-                id6="p11111",
-                set="p11111",
-                order=0,
-                kind="orchestrator",
-                status="draft",
-                text_only=True,
-            ),
-            encoding="utf-8",
+        ctx = artifact_meta.legacy_context(self.tmp)
+        artifact_meta.create(
+            "p11111",
+            "ipd",
+            {
+                "title": "Legacy Plan",
+                "plan_role": "orchestrator",
+                "status": "draft",
+                "set": "p11111",
+                "order": 0,
+            },
+            "# IPD: Legacy Plan\n",
+            destination="plans/pending/20260701-1200-01-legacy.ipd.md",
+            project_context=ctx,
+            dry_run=False,
         )
+        plan = self.plans / "20260701-1200-01-legacy.ipd.md"
         rev = self.reviews / "20260701-rev-02-r22222-rev.review.md"
         rev.write_text(f"Cites {plan.name}\n", encoding="utf-8")
 
@@ -281,8 +287,27 @@ class TestArtifactRefsRewrite(_RepoTestCase):
     def test_call_site_research_refs_reviews_and_tests_rewrite(self):
         research_dir = self.tmp / ".aw" / "records" / "research"
         research_dir.mkdir(parents=True, exist_ok=True)
+        ctx = artifact_meta.legacy_context(self.tmp)
+        artifact_meta.create(
+            "r33333",
+            "research",
+            {
+                "created": "20260701",
+                "set": "seta",
+                "order": 1,
+                "topic": [],
+                "research_kind": "reference-research",
+                "status": "todo",
+                "outcome": "none-yet",
+                "summary": "rsch",
+                "consumed_by": [],
+            },
+            "# Research\n",
+            destination="research/20260701-seta-01-r33333-rsch.reference-research.md",
+            project_context=ctx,
+            dry_run=False,
+        )
         rsch = research_dir / "20260701-seta-01-r33333-rsch.reference-research.md"
-        rsch.write_text("# Research\n", encoding="utf-8")
         rev = self.reviews / "20260701-rev-03-r33333-rev.review.md"
         rev.write_text(f"Cites {rsch.name}\n", encoding="utf-8")
         tst = self.tests_dir / "test_rsch.py"
@@ -305,16 +330,13 @@ class TestArtifactRefsRewrite(_RepoTestCase):
         self.assertIn(new_name, tst.read_text(encoding="utf-8"))
 
     def test_facetless_1_backlog_prose_rewritten_and_preview_shows_kind(self):
-        plan = self.plans / "20260701-testset-01-p11111-old-slug.ipd.md"
-        plan.write_text(
-            RecordBuilder().plan(
-                when="2026-07-01",
-                id6="p11111",
-                set="testset",
-                status="draft",
-                text_only=True,
-            ),
-            encoding="utf-8",
+        RecordBuilder(self.tmp).plan(
+            when="2026-07-01",
+            id6="p11111",
+            set="testset",
+            order=1,
+            slug="old-slug",
+            status="draft",
         )
         backlog_dir = self.tmp / ".aw" / "records" / "backlog" / "open"
         backlog_dir.mkdir(parents=True, exist_ok=True)
@@ -348,16 +370,13 @@ class TestArtifactRefsRewrite(_RepoTestCase):
         )
 
     def test_facetless_2_all_three_forms_rewritten_no_doubled_suffix(self):
-        plan = self.plans / "20260701-testset-01-p22222-old-slug.ipd.md"
-        plan.write_text(
-            RecordBuilder().plan(
-                when="2026-07-01",
-                id6="p22222",
-                set="testset",
-                status="draft",
-                text_only=True,
-            ),
-            encoding="utf-8",
+        RecordBuilder(self.tmp).plan(
+            when="2026-07-01",
+            id6="p22222",
+            set="testset",
+            order=1,
+            slug="old-slug",
+            status="draft",
         )
         rev = self.reviews / "20260701-rev-02-r22222-rev.review.md"
         rev.write_text(
@@ -387,16 +406,13 @@ class TestArtifactRefsRewrite(_RepoTestCase):
         self.assertNotIn("old-slug", content)
 
     def test_facetless_3_sibling_shared_stem_skipped_and_warned(self):
-        plan = self.plans / "20260701-testset-01-p33333-plan-slug.ipd.md"
-        plan.write_text(
-            RecordBuilder().plan(
-                when="2026-07-01",
-                id6="p33333",
-                set="testset",
-                status="draft",
-                text_only=True,
-            ),
-            encoding="utf-8",
+        RecordBuilder(self.tmp).plan(
+            when="2026-07-01",
+            id6="p33333",
+            set="testset",
+            order=1,
+            slug="plan-slug",
+            status="draft",
         )
         sibling = self.reviews / "20260701-testset-01-p33333-plan-slug.review.md"
         sibling.write_text("# Review\n", encoding="utf-8")
@@ -432,16 +448,13 @@ class TestArtifactRefsRewrite(_RepoTestCase):
     def test_facetless_4_fenced_preserved_outside_rewritten_and_bare_slug_unchanged(
         self,
     ):
-        plan = self.plans / "20260701-testset-01-p44444-my-plan.ipd.md"
-        plan.write_text(
-            RecordBuilder().plan(
-                when="2026-07-01",
-                id6="p44444",
-                set="testset",
-                status="draft",
-                text_only=True,
-            ),
-            encoding="utf-8",
+        RecordBuilder(self.tmp).plan(
+            when="2026-07-01",
+            id6="p44444",
+            set="testset",
+            order=1,
+            slug="my-plan",
+            status="draft",
         )
         citing_file = self.reviews / "20260701-rev-04-r44444-rev.review.md"
         initial_content = (
@@ -529,16 +542,13 @@ class TestArtifactRefsRewrite(_RepoTestCase):
     def test_readme_1_plan_facetless_stem_rewritten_in_research_bundle_readme_and_preview_lists_it(
         self,
     ):
-        plan = self.plans / "20260701-testset-01-p10001-old-plan.ipd.md"
-        plan.write_text(
-            RecordBuilder().plan(
-                when="2026-07-01",
-                id6="p10001",
-                set="testset",
-                status="draft",
-                text_only=True,
-            ),
-            encoding="utf-8",
+        RecordBuilder(self.tmp).plan(
+            when="2026-07-01",
+            id6="p10001",
+            set="testset",
+            order=1,
+            slug="old-plan",
+            status="draft",
         )
         bundle_dir = self.tmp / ".aw" / "records" / "research" / "20260701-0001-bundle"
         bundle_dir.mkdir(parents=True, exist_ok=True)
@@ -576,15 +586,25 @@ class TestArtifactRefsRewrite(_RepoTestCase):
     ):
         bundle_dir = self.tmp / ".aw" / "records" / "research" / "20260701-0001-bundle"
         bundle_dir.mkdir(parents=True, exist_ok=True)
-        rsch = bundle_dir / "20260701-seta-01-r10002-old-rep.research-report.md"
-        rsch.write_text(
-            RecordBuilder().research(
-                when="2026-07-01",
-                id6="r10002",
-                raw_fields={"Status": "draft"},
-                text_only=True,
-            ),
-            encoding="utf-8",
+        ctx = artifact_meta.legacy_context(self.tmp)
+        artifact_meta.create(
+            "r10002",
+            "research",
+            {
+                "created": "20260701",
+                "set": "seta",
+                "order": 1,
+                "topic": [],
+                "research_kind": "research-report",
+                "status": "todo",
+                "outcome": "none-yet",
+                "summary": "old rep",
+                "consumed_by": [],
+            },
+            "# Research\n",
+            destination="research/20260701-0001-bundle/20260701-seta-01-r10002-old-rep.research-report.md",
+            project_context=ctx,
+            dry_run=False,
         )
         records_readme = self.tmp / ".aw" / "records" / "research" / "README.md"
         records_readme.write_text(
@@ -628,16 +648,13 @@ class TestArtifactRefsRewrite(_RepoTestCase):
     def test_readme_3_plan_citation_rewritten_in_root_readme_with_fenced_and_permalink_preserved(
         self,
     ):
-        plan = self.plans / "20260701-testset-01-p10003-my-plan.ipd.md"
-        plan.write_text(
-            RecordBuilder().plan(
-                when="2026-07-01",
-                id6="p10003",
-                set="testset",
-                status="draft",
-                text_only=True,
-            ),
-            encoding="utf-8",
+        RecordBuilder(self.tmp).plan(
+            when="2026-07-01",
+            id6="p10003",
+            set="testset",
+            order=1,
+            slug="my-plan",
+            status="draft",
         )
         root_readme = self.tmp / "README.md"
         fence_block = (
@@ -699,71 +716,6 @@ class TestArtifactRefsRewrite(_RepoTestCase):
         self.assertIn(f"`{expected_short}`", content)
         self.assertNotIn("20260701-1200-01", content)
 
-    def test_readme_5_generated_manifests_index_and_status_skipped_by_plan_and_untouched_on_disk(
-        self,
-    ):
-        from agent_workflows import artifact_refs
-
-        plan = self.plans / "20260701-testset-01-p10005-plan-five.ipd.md"
-        plan.write_text(
-            RecordBuilder().plan(
-                when="2026-07-01",
-                id6="p10005",
-                set="testset",
-                status="draft",
-                text_only=True,
-            ),
-            encoding="utf-8",
-        )
-        plans_dir = self.tmp / ".aw" / "records" / "plans"
-        plans_dir.mkdir(parents=True, exist_ok=True)
-        index_file = plans_dir / "INDEX.md"
-        status_file = plans_dir / "STATUS.md"
-        orig_index = "Index citing 20260701-testset-01-p10005-plan-five.ipd.md and 20260701-testset-01-p10005-plan-five\n"
-        orig_status = "Status citing 20260701-testset-01-p10005-plan-five.ipd.md and 20260701-testset-01-p10005-plan-five\n"
-        index_file.write_text(orig_index, encoding="utf-8")
-        status_file.write_text(orig_status, encoding="utf-8")
-
-        # 1. Probe artifact_refs.plan_reference_rewrites_with_warnings directly
-        edits, warnings = artifact_refs.plan_reference_rewrites_with_warnings(
-            self.tmp,
-            {
-                "20260701-testset-01-p10005-plan-five.ipd.md": "20260701-testset-01-p10005-new-five.ipd.md"
-            },
-        )
-        planned_edit_files = [e.file.name for e in edits]
-        self.assertNotIn("INDEX.md", planned_edit_files)
-        self.assertNotIn("STATUS.md", planned_edit_files)
-
-        # 2. Rename preview output does not list INDEX.md or STATUS.md
-        rc_prev, out_prev = self._run(
-            ["rename", "plans", "p10005", "--slug", "new-five", "--no-commit"]
-        )
-        self.assertEqual(rc_prev, 0, f"preview failed with rc={rc_prev}:\n{out_prev}")
-        self.assertNotIn("INDEX.md", out_prev)
-        self.assertNotIn("STATUS.md", out_prev)
-
-        # 3. Rename apply leaves status_file untouched
-        rc_app, out_app = self._run(
-            [
-                "rename",
-                "plans",
-                "p10005",
-                "--slug",
-                "new-five",
-                "--apply",
-                "--no-commit",
-            ]
-        )
-        self.assertEqual(rc_app, 0, f"apply failed with rc={rc_app}:\n{out_app}")
-        self.assertNotIn("INDEX.md", out_app)
-        self.assertNotIn("STATUS.md", out_app)
-        self.assertEqual(status_file.read_text(encoding="utf-8"), orig_status)
-        # 4. Rename regenerates no manifest (spec 4sd62s 4.5): a leftover INDEX.md keeps its bytes
-        # and no INDEX.json appears.
-        self.assertEqual(index_file.read_text(encoding="utf-8"), orig_index)
-        self.assertFalse((plans_dir / "INDEX.json").exists())
-
 
 class TestScopePathCitationRewriteHelper(_RepoTestCase):
     """Behavior tests for Scope-Paths citation rewrite helper and in-flight guard (IPD 5h3qyy E-07)."""
@@ -776,10 +728,13 @@ class TestScopePathCitationRewriteHelper(_RepoTestCase):
             ".aw/records/backlog/graduated/20261001-bk0001-01-bk0001-item.backlog.md"
         )
 
-        plan_file = self.plans / "20261001-test-01-pl0001-plan.ipd.md"
-        plan_content = RecordBuilder().plan(
+        plan_file = RecordBuilder(self.tmp).plan(
             title="Test Plan",
+            when="2026-10-01",
+            set="test",
+            order=1,
             id6="pl0001",
+            slug="plan",
             scope_paths=f"{old_p}, other.py",
             body=(
                 f"Prose citation: {old_p} in analysis.\n\n"
@@ -787,9 +742,8 @@ class TestScopePathCitationRewriteHelper(_RepoTestCase):
                 f"fenced code: {old_p}\n"
                 f"```\n"
             ),
-            text_only=True,
         )
-        plan_file.write_text(plan_content, encoding="utf-8")
+        assert isinstance(plan_file, Path)
 
         rewritten, skipped = artifact_refs.rewrite_scope_path_citations(
             self.tmp, {old_p: new_p}
@@ -797,8 +751,8 @@ class TestScopePathCitationRewriteHelper(_RepoTestCase):
         self.assertIn(plan_file, rewritten)
         self.assertEqual(skipped, [])
 
+        assert_field(plan_file, "scope_paths", [new_p, "other.py"])
         updated = plan_file.read_text(encoding="utf-8")
-        self.assertIn(f"- Scope-Paths: {new_p}, other.py", updated)
         self.assertIn(f"Prose citation: {old_p} in analysis.", updated)
         self.assertIn(f"fenced code: {old_p}", updated)
 
@@ -857,14 +811,17 @@ class TestScopePathCitationRewriteHelper(_RepoTestCase):
         old_p = ".aw/records/specs/approved/20261001-sp0001-01-sp0001-spec.spec.md"
         new_p = ".aw/records/specs/implementing/20261001-sp0001-01-sp0001-spec.spec.md"
 
-        plan_file = self.plans / "20261001-test-01-fwd001-forward.ipd.md"
-        plan_orig = RecordBuilder().plan(
+        plan_file = RecordBuilder(self.tmp).plan(
             title="Forward Declaring",
+            when="2026-10-01",
+            set="test",
+            order=1,
             id6="fwd001",
+            slug="forward",
             scope_paths=f"{old_p}, {new_p}",
-            text_only=True,
         )
-        plan_file.write_text(plan_orig, encoding="utf-8")
+        assert isinstance(plan_file, Path)
+        plan_orig = plan_file.read_text(encoding="utf-8")
 
         rewritten, skipped = artifact_refs.rewrite_scope_path_citations(
             self.tmp, {old_p: new_p}

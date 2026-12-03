@@ -1,29 +1,17 @@
+---
+id: syzi9i
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/syzi9i.jsonl; use `aw show syzi9i`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Restore behavioral test coverage for migration_compact contracts, projections, shim resolution and promotion gates
 
-- Date: 2026-10-17
-- Kind: child
-- Concern: Backlog item `fdyjv6` (Set `trimgap`, group 11 of the `b1mx2w` filing plan) records that all 24 production keys in `agent_workflows/migration_compact.py` (210 exclusive lines) are `unreached` by the routine non-slow test selection at baseline HEAD `86f0d88d`, final verdict `unguarded-unreached` in `b1mx2w` `## Rollup mutation results`. Their behavioral tests lived in `tests/test_migration_compact_shims.py` (22 tests), deleted by the suite trim `19313eed`; `hpjj44` `## Derived properties` attributes the exclusive reach of every one of these keys to that file. The only surviving test touching the module, `test_core_module_coverage.test_migration_compact_families`, calls `advertised_families(())` on an empty tuple, which cannot distinguish a passing family from a failing one. So a mutation that, for example, made `evaluate_promotion_gate` advertise a failing family as migrated, made `TypedContract.validate` accept `needs_subagent=True`, or made `detect_shim_drift` miss a hand-edit, would pass the routine suite.
-- Scope: Restore ONE behavioral test module at its original path, `tests/test_migration_compact_shims.py`, mined from `19313eed^:tests/test_migration_compact_shims.py`, marked `core` so the routine gate reaches it, and extended where the deleted file left a key's return value unasserted (the three `to_dict` methods and the fail-closed error branches). It drives all 24 keys named in `b1mx2w`: `evaluate_promotion_gate`, `build_metric_summary`, `_mv` (via `build_metric_summary`), `TypedContract.validate`, `TypedContract.to_dict`, `build_compact_package`, `build_all_compact_packages`, `generate_compact_projection`, `resolve_shim`, `check_compact_completeness`, `old_invocation_still_works`, `resolve_body_dir`, `_workflow_by_command` (via `resolve_body_dir` and `build_compact_package`), `argument_parity`, `render_agent_report`, `CompactPackage.to_dict`, `skill_resolves_package`, `advertised_families`, `legacy_fallback_families`, `CompactProjection.to_dict`, `CompactProjection.shim_for`, `assert_no_needless_subagent`, `_shim_view_digest` (via `detect_shim_drift`), `detect_shim_drift`. EXCLUDES any change to `agent_workflows/migration_compact.py` or any other production file; EXCLUDES the non-`migration_compact` keys that the same deleted file also reached (`benchmark_thresholds.evaluate_release_gate`, `host_adapters.SkillPackage.to_dict`, `engine.validate_shim_grammar`), which other `trimgap` items own; EXCLUDES the deleted `tests/test_exec_set_workflow.py`, whose only `migration_compact` use is one `detect_shim_drift(content, content)` call already covered here and whose remaining reach (`set_records`, `ipd_set_plan`) is not this item's module; and EXCLUDES the deleted `test_generator_is_reused_not_forked` `assertIs` symbol-identity assertions, which pin code structure (re-export identity) rather than behavior and so are forbidden by the AGENTS.md "TEST OUTCOMES, NOT CODE STRUCTURE" rule. Its behavioral half (projection shims equal the engine generator's output) IS restored.
-- Scope-Paths: tests/test_migration_compact_shims.py
-- Item-Dependencies: none
-- Status: executed
-- Readiness: go-pending-approval
-- Work-Kind: chore
-- Priority: low
-- From-Backlog: fdyjv6
-- Set: trimgap
-- Order: 11
-- Highest E allocated: 06
-- Author: opencode
-- Id: syzi9i
+## Concern
 
-## Workflow history
-- 2026-10-18 executed (aw agy run model=Gemini-3.8-Flash-High): aw agy run self-finalize: syzi9i verified (set trimgap, attempt 1).
-- 2026-10-17 approved (aw set): status set to approved
-- 2026-10-17 reviewed (opencode/its_direct/pt3-claude-opus-5.5-1m-us): /plan-review (opencode/its_direct/pt3-claude-opus-5.5-1m-us): APPROVE WITH REVISIONS APPLIED; PR-001, PR-002, PR-003, PR-004
+Backlog item `fdyjv6` (Set `trimgap`, group 11 of the `b1mx2w` filing plan) records that all 24 production keys in `agent_workflows/migration_compact.py` (210 exclusive lines) are `unreached` by the routine non-slow test selection at baseline HEAD `86f0d88d`, final verdict `unguarded-unreached` in `b1mx2w` `## Rollup mutation results`. Their behavioral tests lived in `tests/test_migration_compact_shims.py` (22 tests), deleted by the suite trim `19313eed`; `hpjj44` `## Derived properties` attributes the exclusive reach of every one of these keys to that file. The only surviving test touching the module, `test_core_module_coverage.test_migration_compact_families`, calls `advertised_families(())` on an empty tuple, which cannot distinguish a passing family from a failing one. So a mutation that, for example, made `evaluate_promotion_gate` advertise a failing family as migrated, made `TypedContract.validate` accept `needs_subagent=True`, or made `detect_shim_drift` miss a hand-edit, would pass the routine suite.
 
-- 2026-10-17 to-review (opencode): authored from backlog `fdyjv6`. Recovered the deleted module from `19313eed^`, ran it unchanged against HEAD `823b8e00e` (22 passed in 1.65s, slowest call 0.04s), and measured every expected value below by direct call (Findings F-02 to F-05) before writing it.
-- 2026-10-17 draft (opencode): created.
+## Scope
+
+Restore ONE behavioral test module at its original path, `tests/test_migration_compact_shims.py`, mined from `19313eed^:tests/test_migration_compact_shims.py`, marked `core` so the routine gate reaches it, and extended where the deleted file left a key's return value unasserted (the three `to_dict` methods and the fail-closed error branches). It drives all 24 keys named in `b1mx2w`: `evaluate_promotion_gate`, `build_metric_summary`, `_mv` (via `build_metric_summary`), `TypedContract.validate`, `TypedContract.to_dict`, `build_compact_package`, `build_all_compact_packages`, `generate_compact_projection`, `resolve_shim`, `check_compact_completeness`, `old_invocation_still_works`, `resolve_body_dir`, `_workflow_by_command` (via `resolve_body_dir` and `build_compact_package`), `argument_parity`, `render_agent_report`, `CompactPackage.to_dict`, `skill_resolves_package`, `advertised_families`, `legacy_fallback_families`, `CompactProjection.to_dict`, `CompactProjection.shim_for`, `assert_no_needless_subagent`, `_shim_view_digest` (via `detect_shim_drift`), `detect_shim_drift`. EXCLUDES any change to `agent_workflows/migration_compact.py` or any other production file; EXCLUDES the non-`migration_compact` keys that the same deleted file also reached (`benchmark_thresholds.evaluate_release_gate`, `host_adapters.SkillPackage.to_dict`, `engine.validate_shim_grammar`), which other `trimgap` items own; EXCLUDES the deleted `tests/test_exec_set_workflow.py`, whose only `migration_compact` use is one `detect_shim_drift(content, content)` call already covered here and whose remaining reach (`set_records`, `ipd_set_plan`) is not this item's module; and EXCLUDES the deleted `test_generator_is_reused_not_forked` `assertIs` symbol-identity assertions, which pin code structure (re-export identity) rather than behavior and so are forbidden by the AGENTS.md "TEST OUTCOMES, NOT CODE STRUCTURE" rule. Its behavioral half (projection shims equal the engine generator's output) IS restored.
 
 ## Goal
 

@@ -1,30 +1,17 @@
+---
+id: ic6vpg
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/ic6vpg.jsonl; use `aw show ic6vpg`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Update stale .agents prompt path assertion in test_tracking_warning_scan
 
-- Date: 2026-10-12
-- Kind: child
-- Concern: `tests/test_installer.py::TrackingWarningScanTests::test_tracking_warning_scan` asserts the legacy `.agents/prompts/untracked/` lane path, but a fresh install into a clean repo now resolves the canonical `.aw/records/` layout and prints `.aw/records/prompts/untracked/`, so the test fails.
-- Scope: Update the single stale assertion in `test_tracking_warning_scan` to the canonical `.aw/records/prompts/untracked/` path (and assert the sibling comms lane), leaving production code unchanged.
-- Scope-Paths: tests/test_installer.py
-- Item-Dependencies: none
-- Status: executed
-- Readiness: go-pending-approval
-- Work-Kind: bug
-- Priority: low
-- From-Backlog: upkghw
-- Blocks-Release: next
-- Set: upkghw
-- Order: 1
-- Highest E allocated: 02
-- Author: opencode
-- Id: ic6vpg
+## Concern
 
-## Workflow history
-- 2026-10-13 executed (aw agy run model=Gemini-3.8-Flash-High): aw agy run self-finalize: ic6vpg verified (set upkghw, attempt 1).
-- 2026-10-12 approved (aw set): status set to approved
-- 2026-10-12 reviewed (aw set): /plan-review (opencode its_direct/pt3-claude-opus-5.5-1m-us): APPROVE WITH REVISIONS APPLIED; PR-001..PR-002 fixed; review record .aw/records/reviews/20261012-upkghw-01-ic6vpg-update-stale-agents-prompt-path-assertion-in-test-tracking-w.review.md
+`tests/test_installer.py::TrackingWarningScanTests::test_tracking_warning_scan` asserts the legacy `.agents/prompts/untracked/` lane path, but a fresh install into a clean repo now resolves the canonical `.aw/records/` layout and prints `.aw/records/prompts/untracked/`, so the test fails.
 
-- 2026-10-12 draft (opencode): created.
-- 2026-10-12 to-review (opencode): authored from backlog upkghw; review-ready.
+## Scope
+
+Update the single stale assertion in `test_tracking_warning_scan` to the canonical `.aw/records/prompts/untracked/` path (and assert the sibling comms lane), leaving production code unchanged.
 
 ## Goal
 

@@ -606,52 +606,53 @@ class MissingBundleTests(unittest.TestCase):
             self.assertIn("aw runs analyze", str(ctx.exception))
 
 
-PLAN = str(
-    RecordBuilder().plan(
-        title="label probe",
-        when="2026-10-17",
-        plan_role="child",
-        scope_paths="README.md",
-        status="approved",
-        set="lblprobe",
-        order=1,
-        highest_e_allocated="01",
-        author="test",
-        priority="medium",
-        work_kind="feature",
-        id6="lbl001",
-        approval="2026-10-17, fixture",
-        readiness="go-pending-approval",
-        history=["- 2026-10-17 reviewed (test): APPROVE."],
-        raw_fields={"Concern": "fixture", "Scope": "fixture"},
-        body=(
-            "## Goal\nGoal.\n\n"
-            "## Detailed Implementation Checklist (TODO)\n"
-            "### Task group 1: work\n"
-            "- [ ] E-01 Step 1\n"
-            "  - Depends on: none\n"
-            "  - Expected outcome: done\n"
-            "  - Execution state: pending\n\n"
-            "## Project conventions discovered (Step 0)\nNone.\n\n"
-            "## Findings\nNone.\n\n"
-            "## Proposed changes (ordered, validatable)\nNone.\n\n"
-            "## Deferred / out of scope (with reason)\nNone.\n\n"
-            "## Scope check\nNone.\n\n"
-            "## Required tests / validation\nNone.\n\n"
-            "## Spec / documentation sync\nNone.\n\n"
-            "## Open questions\nNone.\n\n"
-            "## Validation and cross-check (verify before reporting done)\n"
-            "- [ ] V-01 validates E-01\n"
-            "  - Required evidence: done\n"
-            "  - Observed evidence:\n"
-            "  - Result: pending\n\n"
-            "## Approval and execution gate\n"
-            "- Size assessment: standard\n"
-            "- Cohesion rationale: not required"
-        ),
-        text_only=True,
+def _seed_label_probe_plan(repo: Path) -> Path:
+    return Path(
+        RecordBuilder(repo).plan(
+            title="label probe",
+            when="2026-10-17",
+            plan_role="child",
+            scope_paths="README.md",
+            status="approved",
+            set="lblprobe",
+            order=1,
+            slug="probe",
+            highest_e_allocated="01",
+            author="test",
+            priority="medium",
+            work_kind="feature",
+            id6="lbl001",
+            approval="2026-10-17, fixture",
+            readiness="go-pending-approval",
+            history=["- 2026-10-17 /plan-review (test): APPROVE"],
+            raw_fields={"Concern": "fixture", "Scope": "fixture"},
+            body=(
+                "## Goal\nGoal.\n\n"
+                "## Detailed Implementation Checklist (TODO)\n"
+                "### Task group 1: work\n"
+                "- [ ] E-01 Step 1\n"
+                "  - Depends on: none\n"
+                "  - Expected outcome: done\n"
+                "  - Execution state: pending\n\n"
+                "## Project conventions discovered (Step 0)\nNone.\n\n"
+                "## Findings\nNone.\n\n"
+                "## Proposed changes (ordered, validatable)\nNone.\n\n"
+                "## Deferred / out of scope (with reason)\nNone.\n\n"
+                "## Scope check\nNone.\n\n"
+                "## Required tests / validation\nNone.\n\n"
+                "## Spec / documentation sync\nNone.\n\n"
+                "## Open questions\nNone.\n\n"
+                "## Validation and cross-check (verify before reporting done)\n"
+                "- [ ] V-01 validates E-01\n"
+                "  - Required evidence: done\n"
+                "  - Observed evidence:\n"
+                "  - Result: pending\n\n"
+                "## Approval and execution gate\n"
+                "- Size assessment: standard\n"
+                "- Cohesion rationale: not required"
+            ),
+        )
     )
-)
 
 
 class RunStartRecordingTests(unittest.TestCase):
@@ -664,14 +665,12 @@ class RunStartRecordingTests(unittest.TestCase):
             with mock.patch.dict(os.environ, {"XDG_CONFIG_HOME": home}, clear=False):
                 repo = copy_template_repo(pathlib.Path(td) / "repo")
                 (repo / ".gitignore").write_text(
-                    ".aw/records/runs/\n", encoding="utf-8"
+                    ".aw/records/runs/\n.aw/state/\n", encoding="utf-8"
                 )
-                pending = repo / ".aw" / "records" / "plans" / "pending"
-                pending.mkdir(parents=True, exist_ok=True)
-                (pending / "20261017-lblprobe-01-lbl001-probe.ipd.md").write_text(
-                    PLAN, encoding="utf-8"
+                _seed_label_probe_plan(repo)
+                subprocess.run(
+                    ["git", "add", ".aw/records", ".gitignore"], cwd=repo, check=True
                 )
-                subprocess.run(["git", "add", "-A"], cwd=repo, check=True)
                 subprocess.run(
                     ["git", "commit", "-qm", "initial"], cwd=repo, check=True
                 )
@@ -887,16 +886,14 @@ class ReviewReadinessRecordingTests(unittest.TestCase):
         )
         subprocess.run(["git", "config", "user.name", "Tester"], cwd=repo, check=True)
 
-        plan_dir = repo / ".aw" / "records" / "plans" / "pending"
-        plan_dir.mkdir(parents=True, exist_ok=True)
-        plan_path = plan_dir / "20261015-revcost-01-rev001-test-plan.ipd.md"
-        plan_path.write_text(
-            RecordBuilder().plan(
+        plan_path = Path(
+            RecordBuilder(repo).plan(
                 title="Test Plan rev001",
                 when="2026-10-15",
                 id6="rev001",
                 set="revcost",
                 order=1,
+                slug="test-plan",
                 status="to-review",
                 plan_role="child",
                 scope_paths="none",
@@ -910,11 +907,9 @@ class ReviewReadinessRecordingTests(unittest.TestCase):
                     "- 2026-10-15 draft (test): created",
                 ],
                 body="## Goal\n\nA test goal.\n\n## Detailed Implementation Checklist (TODO)\n\n- [ ] E-01 Test action item\n  - Depends on: none\n  - Expected outcome: done\n  - Execution state: pending\n\n## Approval and execution gate\n\n- Size assessment: standard\n- Cohesion rationale: not required",
-                text_only=True,
-            ),
-            encoding="utf-8",
+            )
         )
-        subprocess.run(["git", "add", str(plan_path)], cwd=repo, check=True)
+        subprocess.run(["git", "add", ".aw/records"], cwd=repo, check=True)
         subprocess.run(["git", "commit", "-qm", "add plan"], cwd=repo, check=True)
 
         run_dir = repo / ".aw" / "records" / "runs" / "run-test-readiness"
@@ -943,21 +938,14 @@ class ReviewReadinessRecordingTests(unittest.TestCase):
         return repo, run_dir, state, item
 
     def test_review_turn_with_readiness_records_readiness_value(self) -> None:
-        """Case one: fake turn adds - Readiness: go-pending-approval; review_readiness is recorded."""
+        """Case one: fake turn records readiness=go-pending-approval; review_readiness is recorded."""
         with tempfile.TemporaryDirectory() as td:
             repo, run_dir, state, item = self._setup_repo_and_plan(td)
 
             def fake_run(st, rd, it, p_rec, prompt_file, att_no, *a, **kw):
-                curr_plan = Path(st["repo"]) / it["configured_file"]
-                text = curr_plan.read_text(encoding="utf-8")
-                updated = artifact_meta.render_legacy_text(
-                    text,
+                artifact_meta.append(
+                    it["id6"],
                     [
-                        {
-                            "op": "transition",
-                            "to": "reviewed",
-                            "message": "/plan-review: APPROVE",
-                        },
                         {
                             "op": "review",
                             "round": 1,
@@ -965,17 +953,17 @@ class ReviewReadinessRecordingTests(unittest.TestCase):
                             "verdict": "APPROVE",
                             "readiness": "go-pending-approval",
                         },
+                        {
+                            "op": "transition",
+                            "from": "to-review",
+                            "to": "reviewed",
+                            "message": "/plan-review: APPROVE",
+                        },
                     ],
-                    record_type="ipd",
-                    render=artifact_meta.LegacyRender(
-                        tag="reviewed",
-                        day="2026-10-16",
-                        actor_label="opencode",
-                        status="reviewed",
-                        history=True,
-                    ),
+                    dry_run=False,
+                    project_context=artifact_meta.legacy_context(Path(st["repo"])),
+                    actor={"tool": "opencode"},
                 )
-                curr_plan.write_text(updated, encoding="utf-8")
                 return 0, "ses1", str(rd / "log"), ["oc"]
 
             with mock.patch.object(oc_runipd, "run_opencode", fake_run):
@@ -992,32 +980,35 @@ class ReviewReadinessRecordingTests(unittest.TestCase):
             repo, run_dir, state, item = self._setup_repo_and_plan(td)
 
             def fake_run(st, rd, it, p_rec, prompt_file, att_no, *a, **kw):
-                curr_plan = Path(st["repo"]) / it["configured_file"]
-                text = curr_plan.read_text(encoding="utf-8")
-                updated = artifact_meta.render_legacy_text(
-                    text,
+                artifact_meta.append(
+                    it["id6"],
                     [
                         {
+                            "op": "review",
+                            "round": 1,
+                            "review_kind": "gate",
+                            "verdict": "APPROVE",
+                        },
+                        {
                             "op": "transition",
+                            "from": "to-review",
                             "to": "reviewed",
                             "message": "/plan-review: APPROVE",
-                        }
+                        },
                     ],
-                    record_type="ipd",
-                    render=artifact_meta.LegacyRender(
-                        tag="reviewed",
-                        day="2026-10-16",
-                        actor_label="opencode",
-                        status="reviewed",
-                        history=True,
-                    ),
+                    dry_run=False,
+                    project_context=artifact_meta.legacy_context(Path(st["repo"])),
+                    actor={"tool": "opencode"},
                 )
-                curr_plan.write_text(updated, encoding="utf-8")
                 return 0, "ses1", str(rd / "log"), ["oc"]
 
             with mock.patch.object(oc_runipd, "run_opencode", fake_run):
                 oc_runipd.execute_item(run_dir, state, item, recovery=False)
 
-            self.assertEqual(item["status"], "reviewed")
+            self.assertEqual(item["status"], "fail-gate")
+            self.assertEqual(
+                (item.get("refusal") or {}).get("code"),
+                runner_shared.IPD_REVIEW_INCOMPLETE_REFUSAL_CODE,
+            )
             self.assertIn("review_readiness", item["attempts"][-1])
             self.assertIsNone(item["attempts"][-1]["review_readiness"])

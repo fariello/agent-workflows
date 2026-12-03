@@ -1,22 +1,17 @@
 ---
 id: hesuzv
-created: 20261106
-set: specflow
-order: 20
-topic: [specflow, spec-synthesis]
-model: 
-kind: assessment
 status: active
-outcome: none-yet
-summary: Topic-by-topic keep/alter/discard comparison of third candidate 1tx9t8 against the 53jbi5 Section 7 merge outline
-consumed-by: []
 ---
-
+<!-- aw-managed: metadata lives in .aw/records/meta/hesuzv.jsonl; use `aw show hesuzv`; agents read .aw/AGENT_QUICKSTART.md -->
 # Comparison of third candidate `1tx9t8` against the merge outline of `53jbi5`
 
 This record compares a third candidate specification against the merge plan that research record `53jbi5` already made for two other candidates. For each idea in the third candidate, it states whether the merged specification keeps it, alters it, or discards it. The reader is the author of the merged specification. That author has read `53jbi5` but has not read the third candidate.
 
 The maintainer asked for this comparison on 2026-11-05 (`53jbi5` Q-7): compare `1tx9t8` topic by topic against the `53jbi5` Section 7 outline, then write the merged specification from all three candidates.
+
+## Summary
+
+Topic-by-topic keep/alter/discard comparison of third candidate 1tx9t8 against the 53jbi5 Section 7 merge outline
 
 ## 0. Labels and decision words
 

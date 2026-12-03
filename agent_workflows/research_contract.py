@@ -1,7 +1,7 @@
 """Canonical research-artifact contract: the single source of truth for research naming and metadata.
 
 This module OWNS the machine-checkable contract for `.agents/docs/research/` defined by the
-specification ``.agents/docs/specs/20260730-2152-01-agents-artifact-organization.spec.md`` (Set
+specification ``.agents/docs/specs/20260730-oho30q-01-oho30q-agents-artifact-organization.spec.md`` (Set
 ``research-org`` Order 01). The create tool (Order 02), the rename/refs tool (Order 04), the index
 generator (Order 03), the archival tool (Order 05), the migration (Order 06), and the scaffold
 (Order 07) all import from THIS module so the contract cannot fork or drift.
@@ -400,7 +400,7 @@ def resolve_research_root(repo_root) -> Path:
     """Resolve the physical research root, layout-aware (IPD awretrofit Order 01 + Order 07 flatten).
 
     Prefers the migrated FLAT ``.aw/records/research`` (via ``resolve_record_path``; the docs/ nesting
-    was removed in Order 07, spec 20260817-2124-01); falls back to the legacy ``.agents/docs/research``
+    was removed in Order 07, spec 20260817-3nao8m-01); falls back to the legacy ``.agents/docs/research``
     (which keeps its docs/ nesting) only when the resolved dir is absent AND the legacy dir exists.
     Mirrors ``research_index._roots`` so every research verb (new/refs/archive) shares one resolution.
     """

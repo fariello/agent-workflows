@@ -80,81 +80,69 @@ def _init_min_git_repo(root: Path) -> Path:
 
 
 def _write_approved_plan(repo: Path, id6: str = "st1001") -> Path:
-    path = (
-        repo
-        / ".aw"
-        / "records"
-        / "plans"
-        / "pending"
-        / f"20261120-stset-01-{id6}-sample-plan.ipd.md"
+    path = Path(
+        RecordBuilder(repo).plan(
+            title="Startup timing test plan",
+            when="2026-11-20",
+            plan_role="child",
+            scope_paths="README.md",
+            item_dependencies="none",
+            status="approved",
+            set="stset",
+            order=1,
+            slug="sample-plan",
+            highest_e_allocated="01",
+            priority="medium",
+            work_kind="chore",
+            author="test",
+            id6=id6,
+            approval="2026-11-20, recorded via aw ipd set: status set to approved",
+            readiness="go-pending-approval",
+            history=[
+                "- 2026-11-20 approved (aw set): status set to approved",
+                "- 2026-11-20 /plan-review (test): APPROVE",
+                "- 2026-11-20 draft (test): created.",
+            ],
+            raw_fields={
+                "Concern": "startup timing test concern.",
+                "Scope": "demo scope.",
+            },
+            body=(
+                "## Goal\n\nDemo goal sentence.\n\n"
+                "## Detailed Implementation Checklist (TODO)\n\n"
+                "Execution-state rule: mark an `E-*` item complete only after performing the action. That mark is not validation.\n\n"
+                "### Task group 1: demo\n\n"
+                "- [ ] E-01 Update README.md.\n"
+                "  - Depends on: none\n"
+                "  - Expected outcome: README.md updated.\n"
+                "  - Execution state: pending\n\n"
+                "## Project conventions discovered (Step 0)\n\n- demo convention.\n\n"
+                "## Findings\n\ndemo findings.\n\n"
+                "## Proposed changes (ordered, validatable)\n\n1. README.md: update it.\n\n"
+                "## Deferred / out of scope (with reason)\n\nnone.\n\n"
+                "## Scope check\n\n- Over-scope: none.\n- Under-scope: none.\n\n"
+                "## Required tests / validation\n\nManual check that README.md exists.\n\n"
+                "## Spec / documentation sync\n\nN/A: demo only.\n\n"
+                "## Open questions\n\n"
+                "### OQ-01: none?\n\n"
+                "- Blocking: no\n"
+                "- Status: resolved\n"
+                "- Owner: none\n"
+                "- Resolution or deferral rationale: none.\n\n"
+                "## Validation and cross-check (verify before reporting done)\n\n"
+                "Validation-state rule: inspect evidence in a separate pass.\n\n"
+                "- [ ] V-01 validates E-01\n"
+                "  - Required evidence: README.md present.\n"
+                "  - Observed evidence:\n"
+                "  - Result: pending\n\n"
+                "## Approval and execution gate\n\n"
+                "- Size assessment: standard\n"
+                "- Cohesion rationale: not required\n\n"
+                "Execution contract: commit path-scoped; do not push."
+            ),
+        )
     )
-    path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(
-        str(
-            RecordBuilder().plan(
-                title="Startup timing test plan",
-                when="2026-11-20",
-                plan_role="child",
-                scope_paths="README.md",
-                item_dependencies="none",
-                status="approved",
-                set="stset",
-                order=1,
-                highest_e_allocated="01",
-                priority="medium",
-                work_kind="chore",
-                author="test",
-                id6=id6,
-                approval="2026-11-20, recorded via aw ipd set: status set to approved",
-                readiness="go-pending-approval",
-                history=[
-                    "- 2026-11-20 approved (aw set): status set to approved",
-                    "- 2026-11-20 /plan-review (test): APPROVE",
-                    "- 2026-11-20 draft (test): created.",
-                ],
-                raw_fields={
-                    "Concern": "startup timing test concern.",
-                    "Scope": "demo scope.",
-                },
-                body=(
-                    "## Goal\n\nDemo goal sentence.\n\n"
-                    "## Detailed Implementation Checklist (TODO)\n\n"
-                    "Execution-state rule: mark an `E-*` item complete only after performing the action. That mark is not validation.\n\n"
-                    "### Task group 1: demo\n\n"
-                    "- [ ] E-01 Update README.md.\n"
-                    "  - Depends on: none\n"
-                    "  - Expected outcome: README.md updated.\n"
-                    "  - Execution state: pending\n\n"
-                    "## Project conventions discovered (Step 0)\n\n- demo convention.\n\n"
-                    "## Findings\n\ndemo findings.\n\n"
-                    "## Proposed changes (ordered, validatable)\n\n1. README.md: update it.\n\n"
-                    "## Deferred / out of scope (with reason)\n\nnone.\n\n"
-                    "## Scope check\n\n- Over-scope: none.\n- Under-scope: none.\n\n"
-                    "## Required tests / validation\n\nManual check that README.md exists.\n\n"
-                    "## Spec / documentation sync\n\nN/A: demo only.\n\n"
-                    "## Open questions\n\n"
-                    "### OQ-01: none?\n\n"
-                    "- Blocking: no\n"
-                    "- Status: resolved\n"
-                    "- Owner: none\n"
-                    "- Resolution or deferral rationale: none.\n\n"
-                    "## Validation and cross-check (verify before reporting done)\n\n"
-                    "Validation-state rule: inspect evidence in a separate pass.\n\n"
-                    "- [ ] V-01 validates E-01\n"
-                    "  - Required evidence: README.md present.\n"
-                    "  - Observed evidence:\n"
-                    "  - Result: pending\n\n"
-                    "## Approval and execution gate\n\n"
-                    "- Size assessment: standard\n"
-                    "- Cohesion rationale: not required\n\n"
-                    "Execution contract: commit path-scoped; do not push."
-                ),
-                text_only=True,
-            )
-        ),
-        encoding="utf-8",
-    )
-    subprocess.run(["git", "add", str(path)], cwd=repo, check=True, capture_output=True)
+    subprocess.run(["git", "add", ".aw"], cwd=repo, check=True, capture_output=True)
     subprocess.run(
         ["git", "commit", "-q", "-m", f"add plan {id6}"],
         cwd=repo,

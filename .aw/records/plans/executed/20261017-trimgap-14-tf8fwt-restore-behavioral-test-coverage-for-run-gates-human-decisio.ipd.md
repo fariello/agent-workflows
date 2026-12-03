@@ -1,29 +1,17 @@
+---
+id: tf8fwt
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/tf8fwt.jsonl; use `aw show tf8fwt`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Restore behavioral test coverage for run_gates human decision gates
 
-- Date: 2026-10-17
-- Kind: child
-- Concern: Backlog item `ziuj5c` (Set `trimgap`, group 14 of the `b1mx2w` filing plan) records that all 3 candidate production keys in `agent_workflows/run_gates.py` (157 exclusive lines), `evaluate_gate`, `GateDecision.is_approved` and `execute_gated_action`, are `unreached` by the routine non-slow test selection at baseline HEAD `86f0d88d`, final verdict `unguarded-unreached` in `b1mx2w` `## Rollup mutation results`. Their behavioral tests lived in class `TestHumanDecisionGates` of `tests/test_run_packet_gates.py` and in `tests/test_migration_complex.py`, both deleted by the suite trim `19313eed`. This module is the consent boundary: it is what guarantees a headless run stops at `needs_input` and that approval is never synthesized from a default. No routine test asserts that today, so a mutation that, for example, made a headless gate return `approved`, made a timeout apply an `approve` default, or made `execute_gated_action` call the action before checking the decision would pass the routine suite.
-- Scope: Add ONE new behavioral test module, `tests/test_run_gates_restored_behavior.py`, marked `core`, that drives the 3 keys through their public call surfaces (`run_gates.evaluate_gate`, `run_gates.execute_gated_action`, `GateDecision.is_approved` and `GateDecision.to_dict`, `DecisionGate.to_dict`) and asserts on returned decisions, whether the gated action ran, and the `human_approval` ledger record. It restores the 8 tests of the deleted `TestHumanDecisionGates` class in pytest form and adds the branch cases that class did not pin (handler exception, every timeout-default branch, custom options, case handling, the stdin fallback). EXCLUDES any change to `agent_workflows/run_gates.py` or any other production file. EXCLUDES the `run_packet` classes of the same deleted file (owned by sibling `5jevb2`, backlog `aq04yg`) and EXCLUDES restoring `tests/test_migration_complex.py` (owned by sibling `pdemar`, backlog `x62jok`, which reaches `run_gates` only incidentally and explicitly leaves asserting its contract to this item).
-- Scope-Paths: tests/test_run_gates_restored_behavior.py
-- Item-Dependencies: none
-- Status: executed
-- Readiness: go-pending-approval
-- Work-Kind: chore
-- Priority: low
-- From-Backlog: ziuj5c
-- Set: trimgap
-- Order: 14
-- Highest E allocated: 05
-- Author: opencode
-- Id: tf8fwt
+## Concern
 
-## Workflow history
-- 2026-10-18 executed (aw agy run model=Gemini-3.8-Flash-High): aw agy run self-finalize: tf8fwt verified (set trimgap, attempt 2). [Scope attribution - 3 changed path(s) OUTSIDE Scope-Paths were DISREGARDED as not attributable to this execution (evidence: run-record-exact), so no --scope-reason was demanded for them: agent_workflows/question_inbox.py, agent_workflows/runner_shared.py, tests/test_question_preflight.py]
-- 2026-10-17 approved (aw set): status set to approved
-- 2026-10-17 reviewed (opencode/its_direct/pt3-claude-opus-5.5-1m-us): /plan-review (opencode/its_direct/pt3-claude-opus-5.5-1m-us): APPROVE WITH REVISIONS APPLIED; PR-001, PR-002, PR-003, PR-004, PR-005
+Backlog item `ziuj5c` (Set `trimgap`, group 14 of the `b1mx2w` filing plan) records that all 3 candidate production keys in `agent_workflows/run_gates.py` (157 exclusive lines), `evaluate_gate`, `GateDecision.is_approved` and `execute_gated_action`, are `unreached` by the routine non-slow test selection at baseline HEAD `86f0d88d`, final verdict `unguarded-unreached` in `b1mx2w` `## Rollup mutation results`. Their behavioral tests lived in class `TestHumanDecisionGates` of `tests/test_run_packet_gates.py` and in `tests/test_migration_complex.py`, both deleted by the suite trim `19313eed`. This module is the consent boundary: it is what guarantees a headless run stops at `needs_input` and that approval is never synthesized from a default. No routine test asserts that today, so a mutation that, for example, made a headless gate return `approved`, made a timeout apply an `approve` default, or made `execute_gated_action` call the action before checking the decision would pass the routine suite.
 
-- 2026-10-17 to-review (opencode): authored from backlog `ziuj5c`. Ran the deleted `19313eed^:tests/test_run_packet_gates.py` `TestHumanDecisionGates` class unchanged against HEAD `1cba1220a` (8 passed) and measured every extra branch by direct call before writing an expected outcome (Findings F-02 to F-05), so the expected values below are observed rather than inferred from docstrings.
-- 2026-10-17 draft (opencode): created.
+## Scope
+
+Add ONE new behavioral test module, `tests/test_run_gates_restored_behavior.py`, marked `core`, that drives the 3 keys through their public call surfaces (`run_gates.evaluate_gate`, `run_gates.execute_gated_action`, `GateDecision.is_approved` and `GateDecision.to_dict`, `DecisionGate.to_dict`) and asserts on returned decisions, whether the gated action ran, and the `human_approval` ledger record. It restores the 8 tests of the deleted `TestHumanDecisionGates` class in pytest form and adds the branch cases that class did not pin (handler exception, every timeout-default branch, custom options, case handling, the stdin fallback). EXCLUDES any change to `agent_workflows/run_gates.py` or any other production file. EXCLUDES the `run_packet` classes of the same deleted file (owned by sibling `5jevb2`, backlog `aq04yg`) and EXCLUDES restoring `tests/test_migration_complex.py` (owned by sibling `pdemar`, backlog `x62jok`, which reaches `run_gates` only incidentally and explicitly leaves asserting its contract to this item).
 
 ## Goal
 

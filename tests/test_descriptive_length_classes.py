@@ -27,20 +27,34 @@ from pathlib import Path
 
 from agent_workflows import attention_contract as A
 from agent_workflows import cli, specs
-from tests.record_builder import RecordBuilder
 
 
 def _spec_with_metadata(id6: str, raw_fields: dict[str, str]) -> str:
-    return RecordBuilder().spec(
-        id6=id6,
-        title="Sample Spec",
-        author="test",
-        when="2026-10-07",
-        status="draft",
-        history=["- 2026-10-07 draft (test): created."],
-        raw_fields=raw_fields,
-        text_only=True,
+    """Build literal legacy bullet-format spec text for inline metadata validation unit tests."""
+    lines = [
+        "# Spec: Sample Spec",
+        "",
+        f"- Id: {id6}",
+        "- Status: draft",
+        "- Date: 2026-10-07",
+        "- Author: test",
+    ]
+    for k, v in raw_fields.items():
+        lines.append(f"- {k}: {v}")
+    lines.extend(
+        [
+            "",
+            "## Workflow history",
+            "",
+            "- 2026-10-07 draft (test): created.",
+            "",
+            "## Body",
+            "",
+            "Sample spec body.",
+            "",
+        ]
     )
+    return "\n".join(lines)
 
 
 class DescriptiveLengthClassesTests(unittest.TestCase):

@@ -15,7 +15,7 @@ It is pure and stdlib-only (zero runtime dependencies, D46), Python 3.9 compatib
 side effects beyond the explicit filesystem helpers (`atomic_write`, `git_mv`) that a caller
 invokes deliberately. Area-SPECIFIC things (filename grammar, kind/model vocab, frontmatter schema,
 the concrete manifest entry/render) stay in each area's module; only the area-agnostic shape lives
-here (research-org DECISIONS D123; plans-adopter spec 20260808-0004-01 Section 4.1).
+here (research-org DECISIONS D123; plans-adopter spec 20260808-w5hwa2-01 Section 4.1).
 """
 
 from __future__ import annotations
@@ -367,8 +367,8 @@ def normalize_artifact_markdown(text: str) -> str:
     now recovers from that in a single retry; this removes the trigger instead, which is strictly
     better because no retry is cheaper than one.
 
-    THE RENDERERS DO NOT ALREADY DO THIS, measured rather than assumed: ``backlog._render_item`` and
-    its siblings ``rstrip()`` the WHOLE FILE, which leaves per-line trailing whitespace untouched (a
+    THE RENDERERS DO NOT ALREADY DO THIS, measured rather than assumed: the record renderers
+    ``rstrip()`` the WHOLE FILE, which leaves per-line trailing whitespace untouched (a
     rendered body containing ``'body line with trailing   '`` kept that line verbatim).
 
     THE MARKDOWN HARD-LINE-BREAK TRADEOFF IS DELIBERATE AND OWNED HERE. A per-line rstrip destroys
@@ -746,7 +746,7 @@ SCAN_ROOTS = (
     ".agents/docs",
     ".agents/backlog",
     ".aw/records/plans",
-    # Docs types flattened out of docs/ in Order 07 (spec 20260817-2124-01); scan them directly.
+    # Docs types flattened out of docs/ in Order 07 (spec 20260817-3nao8m-01); scan them directly.
     ".aw/records/specs",
     ".aw/records/research",
     ".aw/records/walkthroughs",

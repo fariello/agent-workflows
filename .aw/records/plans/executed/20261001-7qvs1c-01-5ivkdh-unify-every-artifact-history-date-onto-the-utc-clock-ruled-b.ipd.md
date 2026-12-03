@@ -1,30 +1,17 @@
+---
+id: 5ivkdh
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/5ivkdh.jsonl; use `aw show 5ivkdh`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Unify every artifact history date onto the UTC clock ruled by spec 2vev8j 4.4 while keeping filename dates local per D55
 
-- Date: 2026-10-01
-- Kind: child
-- Concern: Two writers stamp an artifact's `## Workflow history` from two different clocks, so the same user intent records a different date depending on which CLI spelling the user typed. `status_set.apply_status_change` reads the UTC clock; `backlog._reattach_history`, `specs._today`, `releases.render_new_release` and `readiness_recheck` read the machine-local clock. Measured in this lane under `TZ=Pacific/Honolulu` (UTC-10, inside the live skew window at the time of measurement): `aw backlog set <id> --status open` wrote `- 2026-10-01 same-status (aw backlog): m` while `aw backlog set open <id>` wrote `- 2026-10-02 same-status (aw set): m` on an identical fixture. Spec `2vev8j` Section 4.4 ("One timezone for every writer") already RULES this in UTC's favor and is `approved` with a human attestation, so the clock is not an open question; it is an unimplemented ruling.
-- Scope: IN: add ONE shared UTC date helper to `artifact_core` and route every HISTORY-RECORD date writer through it, so `2vev8j` 4.4 holds for all of them; unmask the two date-normalizing parity tests so the UTC property is pinned by a test instead of hidden from one; add a timezone-parameterized regression guard that fails under a local/UTC skew. OUT, each with a reason under "Deferred": FILENAME date prefixes, which `DECISIONS.md` D55 deliberately rules LOCAL and which this plan must not touch; the `aw set` family's missing `--date` override; the dispatch-fork unification owned by the `setdisp` Set; closing the six sibling carrier items.
-- Scope-Paths: agent_workflows/artifact_core.py, agent_workflows/backlog.py, agent_workflows/specs.py, agent_workflows/status_set.py, agent_workflows/releases.py, agent_workflows/readiness_recheck.py, tests/test_history_date_clock.py, tests/test_backlog.py, tests/test_history_label_parity.py, CHANGELOG.md
-- Item-Dependencies: none
-- Status: executed
-- Work-Kind: bug
-- Priority: medium
-- From-Backlog: 7qvs1c
-- Blocks-Release: next
-- Set: 7qvs1c
-- Order: 1
-- Highest E allocated: 06
-- Readiness: go-pending-approval
-- Author: opencode/its_direct/pt3-claude-opus-5-1m-us
-- Id: 5ivkdh
+## Concern
 
-## Workflow history
-- 2026-10-03 executed (aw agy run model=Gemini-3.8-Flash-High): aw agy run self-finalize: 5ivkdh verified (set 7qvs1c, attempt 1).
-- 2026-10-03 approved (aw set): status set to approved
-- 2026-10-02 reviewed (opencode its_direct/pt3-claude-opus-5.5-1m-us): /plan-review: APPROVE WITH REVISIONS APPLIED; PR-001, PR-002, PR-003, PR-004, PR-005, PR-006, PR-007. Core defect re-reproduced at lane HEAD 4cfca3ecf under TZ=Pacific/Kiritimati (backlog --status wrote 2026-10-03, positional wrote 2026-10-02); 2vev8j 4.4 and D55 both verified. Fixed: skew-window time-of-day rule (PR-001), ipd_authoring draft record reclassified HISTORY and attributed to 9wcei0/rfyrvp (PR-002), sidecar reclassified user-visible and attributed to dmrbqa with compact variant dropped (PR-003), attention age reader attributed to 840y6i (PR-004), baseline made live (PR-005), mask-comment sweep + ayhveg overlap + TZ isolation + in-tree fixture (PR-006), gate scope fence and finalize ownership (PR-007).
+Two writers stamp an artifact's `## Workflow history` from two different clocks, so the same user intent records a different date depending on which CLI spelling the user typed. `status_set.apply_status_change` reads the UTC clock; `backlog._reattach_history`, `specs._today`, `releases.render_new_release` and `readiness_recheck` read the machine-local clock. Measured in this lane under `TZ=Pacific/Honolulu` (UTC-10, inside the live skew window at the time of measurement): `aw backlog set <id> --status open` wrote `- 2026-10-01 same-status (aw backlog): m` while `aw backlog set open <id>` wrote `- 2026-10-02 same-status (aw set): m` on an identical fixture. Spec `2vev8j` Section 4.4 ("One timezone for every writer") already RULES this in UTC's favor and is `approved` with a human attestation, so the clock is not an open question; it is an unimplemented ruling.
 
-- 2026-10-01 to-review (opencode/its_direct/pt3-claude-opus-5-1m-us): authored from backlog `7qvs1c`. The clock question the sibling items leave open was RESOLVED from repository evidence rather than referred to the maintainer: spec `2vev8j` 4.4 (approved, human-attested) rules history dates UTC, and `DECISIONS.md` D55 rules filename dates LOCAL. The divergence was reproduced end to end in this lane at HEAD `6c18c158f` under `TZ=Pacific/Honolulu`; the base suite measured bare at `4405 passed, 2 skipped`.
-- 2026-10-01 draft (opencode/its_direct/pt3-claude-opus-5-1m-us): created.
+## Scope
+
+IN: add ONE shared UTC date helper to `artifact_core` and route every HISTORY-RECORD date writer through it, so `2vev8j` 4.4 holds for all of them; unmask the two date-normalizing parity tests so the UTC property is pinned by a test instead of hidden from one; add a timezone-parameterized regression guard that fails under a local/UTC skew. OUT, each with a reason under "Deferred": FILENAME date prefixes, which `DECISIONS.md` D55 deliberately rules LOCAL and which this plan must not touch; the `aw set` family's missing `--date` override; the dispatch-fork unification owned by the `setdisp` Set; closing the six sibling carrier items.
 
 ## Goal
 

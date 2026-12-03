@@ -1,16 +1,8 @@
-- Id: nzc6dm
-- Status: done
-- Graduated-To: trimgap
-- Set: trimgap
-- Priority: low
-- Work-Kind: chore
-- Summary: Residual rollup of remaining budget probe gaps across 37 module groups
-
-## Workflow history
-- 2026-10-24 done (aw backlog): closed by aw agy run: IPD v44udc executed (every IPD carrier is executed and this run executed .aw/records/plans/executed/20261023-trimgap-29-1z19cn-restore-behavioral-coverage-for-benchmark-ablation-cell-key.ipd.md, .aw/records/plans/executed/20261023-trimgap-33-v44udc-restore-behavioral-coverage-for-agent-record-validation-id6.ipd.md, .aw/records/plans/executed/20261023-trimgap-34-e6lq6y-verify-and-record-the-core-tier-guard-for-the-24-residual-ke.ipd.md); evidence .aw/records/plans/executed/20261023-trimgap-29-1z19cn-restore-behavioral-coverage-for-benchmark-ablation-cell-key.ipd.md
-- 2026-10-23 graduated (aw backlog): graduated by run run-20261023T175032Z-1384916: 1z19cn, e6lq6y, j77z5h, qx3ppg, sbcmke, v44udc
-- 2026-10-18 created (aw backlog): Residual rollup of remaining budget probe gaps across 37 module groups
-
+---
+id: nzc6dm
+status: done
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/nzc6dm.jsonl; use `aw show nzc6dm`; agents read .aw/AGENT_QUICKSTART.md -->
 Carries the 37 residual budget probe gap groups (ranks 16 through 52) spanning 43 candidate production keys across 26 modules.
 
 Details in Set findings doc wo21z5 ## Probe queue, ## Budget probe results, and ## Filing plan.
@@ -57,3 +49,7 @@ Enumeration of rolled-up groups:
 Deleted test files to mine: the queue's control files plus hpjj44 ## Derived properties; source 19313eed^.
 Remedy: per-group remedy shapes (probe then restore, restore behavioral coverage, investigate probe).
 Carried from lrnh5f via plan b83dpg.
+
+## Summary
+
+Residual rollup of remaining budget probe gaps across 37 module groups

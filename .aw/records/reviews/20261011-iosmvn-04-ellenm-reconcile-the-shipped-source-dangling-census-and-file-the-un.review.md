@@ -1,10 +1,9 @@
+---
+subject: ellenm
+subject_type: ipd
+---
+<!-- aw-managed: review metadata lives in .aw/records/meta/ellenm.jsonl; use aw show ellenm; agents read .aw/AGENT_QUICKSTART.md -->
 # Review findings: plan ellenm
-
-- Subject-Id: ellenm
-- Subject-Type: ipd
-- Reviewed-At: 2026-10-13
-- Reviewer: opencode/its_direct/pt3-claude-opus-5.5-1m-us
-- Verdict: APPROVE WITH REVISIONS APPLIED
 
 ## Round 1
 

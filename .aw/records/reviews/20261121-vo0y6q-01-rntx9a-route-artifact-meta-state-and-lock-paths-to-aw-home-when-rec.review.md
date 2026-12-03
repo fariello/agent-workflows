@@ -1,10 +1,9 @@
+---
+subject: rntx9a
+subject_type: ipd
+---
+<!-- aw-managed: review metadata lives in .aw/records/meta/rntx9a.jsonl; use aw show rntx9a; agents read .aw/AGENT_QUICKSTART.md -->
 # Review findings: ipd rntx9a
-
-- Subject-Id: rntx9a
-- Subject-Type: ipd
-- Reviewed-At: 2026-11-21
-- Reviewer: antigravity/gemini-4-neon-high
-- Verdict: APPROVE WITH REVISIONS APPLIED
 
 ## Round 1
 
@@ -30,7 +29,7 @@ This review ran in an isolated review-sweep lane worktree (`review-sweep-run-202
 
 ### Step T
 
-1. No; internal `artifact_meta` / `meta_cli` state-root routing fix keeping `agent_workflows/project_context.py::resolve_project_context` and `spec 20260810-1447-01` Section 5 unchanged without altering any CLI option, output format, or file format.
+1. No; internal `artifact_meta` / `meta_cli` state-root routing fix keeping `agent_workflows/project_context.py::resolve_project_context` and `spec 20260810-hc47zz-01` Section 5 unchanged without altering any CLI option, output format, or file format.
 2. No; touches only metadata state/lock/cache path resolution in `agent_workflows/artifact_meta.py`, `agent_workflows/meta_cli.py`, and `tests/test_records_root_accessor.py`, with no private-data sanitizer, commit helper, worktree isolation, merge-to-main, or sandbox code.
 3. No; small and focused (`4` E-items in `1` task group across `2` production files and `1` test file).
 4. Yes; `- Scope-Paths:` explicitly lists `agent_workflows/artifact_meta.py`, `agent_workflows/meta_cli.py`, `tests/test_records_root_accessor.py`, and this IPD.
@@ -54,7 +53,7 @@ AW-TIER: standard
 
 ### Step R4
 
-- Checked: correctness and data integrity (`PR-001` honors `local.json` `state_root` first and preserves `5ca9a65a2`'s clean-target routing for `companion`; `PR-002` closes all 13 `artifact_meta.py` `logical_roots["state"]` sites including `resolve_mirror_at` and `read_path_at`), anti-regression and testing (`PR-004` adds direct `ProjectContext` `artifact_meta.query`, `aw index rebuild`, `companion` + `local.json` `state_root` parity, zero-source-inspection check, `tests/test_artifact_meta_shapes.py`, and `aw sanitize --agent`), right-sizing (`4` E-items, `4` Scope-Paths, cohesive single bugfix), and `## Spec / documentation sync` (`None` verified truthful against `spec 4sd62s` Section 4.5 and `spec 20260810-1447-01` Section 5).
+- Checked: correctness and data integrity (`PR-001` honors `local.json` `state_root` first and preserves `5ca9a65a2`'s clean-target routing for `companion`; `PR-002` closes all 13 `artifact_meta.py` `logical_roots["state"]` sites including `resolve_mirror_at` and `read_path_at`), anti-regression and testing (`PR-004` adds direct `ProjectContext` `artifact_meta.query`, `aw index rebuild`, `companion` + `local.json` `state_root` parity, zero-source-inspection check, `tests/test_artifact_meta_shapes.py`, and `aw sanitize --agent`), right-sizing (`4` E-items, `4` Scope-Paths, cohesive single bugfix), and `## Spec / documentation sync` (`None` verified truthful against `spec 4sd62s` Section 4.5 and `spec 20260810-hc47zz-01` Section 5).
 
 ### Step S5
 

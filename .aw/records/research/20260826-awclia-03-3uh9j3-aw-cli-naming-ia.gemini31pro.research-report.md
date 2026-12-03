@@ -1,13 +1,8 @@
 ---
 id: 3uh9j3
-created: 20260826
-set: awclia
-order: 03
-topic: [cli, information-architecture, naming, pre-release]
-model: gemini31pro
-kind: research-report
 status: todo
-outcome: none-yet
-summary: gemini31pro report.
-consumed-by: []
 ---
+<!-- aw-managed: metadata lives in .aw/records/meta/3uh9j3.jsonl; use `aw show 3uh9j3`; agents read .aw/AGENT_QUICKSTART.md -->
+## Summary
+
+gemini31pro report.

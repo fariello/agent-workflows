@@ -1,11 +1,9 @@
+---
+subject: 8u071n
+subject_type: ipd
+---
+<!-- aw-managed: review metadata lives in .aw/records/meta/8u071n.jsonl; use aw show 8u071n; agents read .aw/AGENT_QUICKSTART.md -->
 # Review findings: plan 8u071n
-
-- Subject-Id: 8u071n
-- Subject-Type: ipd
-- Reviewed-At: 2026-10-17
-- Reviewer: opencode/its_direct/pt3-claude-opus-5.5-1m-us
-- Verdict: APPROVE WITH REVISIONS APPLIED
-- Findings: PR-001 (HIGH, fixed), PR-002 (HIGH, fixed), PR-003 (MEDIUM, fixed), PR-004 (MEDIUM, fixed), PR-005 (MEDIUM, fixed), PR-006 (MEDIUM, fixed), PR-007 (LOW, fixed)
 
 ## Round 1
 

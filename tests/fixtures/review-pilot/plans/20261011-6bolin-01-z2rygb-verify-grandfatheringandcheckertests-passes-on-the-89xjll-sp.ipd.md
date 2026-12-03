@@ -1,25 +1,17 @@
+---
+id: z2rygb
+status: to-review
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/z2rygb.jsonl; use `aw show z2rygb`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Verify GrandfatheringAndCheckerTests passes on the 89xjll spec and pin the prose Scope bound against the real corpus
 
-- Date: 2026-10-11
-- Kind: child
-- Concern: `GrandfatheringAndCheckerTests.test_every_real_spec_in_this_repository_still_conforms` failed on spec `89xjll` with `attention.unsafe-field` because its 343-char `- Scope:` exceeded the then single 300-char descriptive bound.
-- Scope: Confirm on current main that the real-corpus spec conformance test and the descriptive-length tests pass, that `specs.validate_spec` reports no drift for `89xjll`, and that the cause (Scope over the one-line bound) is closed by the prose length class; fix forward only if the re-run fails.
-- Scope-Paths: tests/test_spec_attestation_reviews.py, tests/test_descriptive_length_classes.py, agent_workflows/specs.py, agent_workflows/attention_contract.py, .aw/records/specs/implemented/20260808-1945-01-attention-registry-and-cross-tree-status.spec.md
-- Item-Dependencies: none
-- Status: to-review
-- Work-Kind: bug
-- Priority: medium
-- From-Backlog: 6bolin
-- From-Spec: none
-- Blocks-Release: next
-- Set: 6bolin
-- Order: 1
-- Highest E allocated: 03
-- Author: opencode model=its_direct/pt3-claude-opus-5.5-1m-us
-- Id: z2rygb
+## Concern
 
-## Workflow history
-- 2026-10-25 to-review (pilot): fixture prepared for review pilot
+`GrandfatheringAndCheckerTests.test_every_real_spec_in_this_repository_still_conforms` failed on spec `89xjll` with `attention.unsafe-field` because its 343-char `- Scope:` exceeded the then single 300-char descriptive bound.
+
+## Scope
+
+Confirm on current main that the real-corpus spec conformance test and the descriptive-length tests pass, that `specs.validate_spec` reports no drift for `89xjll`, and that the cause (Scope over the one-line bound) is closed by the prose length class; fix forward only if the re-run fails.
 
 ## Goal
 

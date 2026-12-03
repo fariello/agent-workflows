@@ -1,17 +1,8 @@
-- Id: 8hcy97
-- Status: done
-- Graduated-To: bklgdupemsg
-- Blocks-Release: next
-- Set: bklgdupemsg
-- Priority: medium
-- Work-Kind: bug
-- Summary: aw backlog check's id-duplicate message names the file as its own duplicate, so it cannot locate the other copy
-
-## Workflow history
-- 2026-10-01 set (aw backlog): closed by aw oc run: IPD 8rsxy1 executed (every IPD carrier is executed and this run executed .aw/records/plans/executed/20260929-bklgdupemsg-01-8rsxy1-name-the-other-file-in-aw-backlog-check-s-id-duplicate-findi.ipd.md); evidence .aw/records/plans/executed/20260929-bklgdupemsg-01-8rsxy1-name-the-other-file-in-aw-backlog-check-s-id-duplicate-findi.ipd.md
-- 2026-09-29 set (aw backlog): graduated by run run-20260928T235632Z-1358353: 8rsxy1
-- 2026-09-22 created (aw backlog): Found while executing ty7w6o. All 20 violations read 'id X also in <the same filename>', which tells an operator nothing about where the other copy is.
-
+---
+id: 8hcy97
+status: done
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/8hcy97.jsonl; use `aw show 8hcy97`; agents read .aw/AGENT_QUICKSTART.md -->
 `aw backlog check` reports 20 violations at HEAD 64eb8406 and EVERY message is self-referential, e.g.
 
     20260830-gatejrnl-01-gjadwm-executed-transition-pre-commit-gate-false-positive.backlog.md: backlog.id-duplicate: id gjadwm also in 20260830-gatejrnl-01-gjadwm-executed-transition-pre-commit-gate-false-positive.backlog.md
@@ -25,3 +16,7 @@ FIX: remember and report the repo-relative path (`f.relative_to(repo_root)`) rat
 SCOPE NOTE, so this is not mistaken for a duplicate of existing items. The underlying DUPLICATION is already filed as `fwq5nu` (which says eight items; it is now 20, worth updating there) and `5bmq5f` (the `egqt32` instance). This item is ONLY about the checker's message being unable to name the second location, which is a separate defect in the reporting and survives fixing the data.
 
 USER-PERCEPTIBLE IMPACT, per the bug/chore test: an operator reading `aw backlog check` cannot act on any of the 20 findings without independently searching the tree, and is likely to conclude the checker is broken. That is a wrong-output defect, not merely an inefficiency.
+
+## Summary
+
+aw backlog check's id-duplicate message names the file as its own duplicate, so it cannot locate the other copy

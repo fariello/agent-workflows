@@ -1,16 +1,8 @@
-- Id: csjq81
-- Status: done
-- Graduated-To: csjq81
-- Set: csjq81
-- Priority: low
-- Work-Kind: chore
-- Summary: The dependency diagnostics line prints the dependency token twice, because dependency_status_detailed's reason strings already begin with the token the renderer parenthesizes them after
-
-## Workflow history
-- 2026-10-01 done (aw backlog): closed by aw agy run: IPD p22nrx executed (every IPD carrier is executed and this run executed .aw/records/plans/executed/20260930-csjq81-01-p22nrx-print-each-unmet-dependency-s-reason-once-by-stripping-the-r.ipd.md); evidence .aw/records/plans/executed/20260930-csjq81-01-p22nrx-print-each-unmet-dependency-s-reason-once-by-stripping-the-r.ipd.md
-- 2026-09-30 set (aw backlog): graduated by run run-20260930T053059Z-3200713: p22nrx
-- 2026-09-28 created (aw backlog): Filed at /plan-review of plan 5o1jye.
-
+---
+id: csjq81
+status: done
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/csjq81.jsonl; use `aw show csjq81`; agents read .aw/AGENT_QUICKSTART.md -->
 MEASURED 2026-09-28 at HEAD 04352120 while reviewing plan `5o1jye` (from backlog `fvsyqk`).
 
 Every reason string `dependency_status_detailed` produces is PREFIXED WITH ITS OWN TOKEN, because `edge_satisfied` composes each refusal as `f"{tok}: ..."`. Both consumers then compose `<token> (<reason>)`, so the token appears twice on one line.
@@ -28,3 +20,7 @@ THE FIX IS NOT AS LOCAL AS IT LOOKS, which is why it is filed rather than folded
 FIX DIRECTION (not decided): probably have the renderers print the reason ALONE when it already starts with `<token>:`, since that keeps the durable event records byte-identical and needs no change to the predicate that matches the prose. Decide whether `write_report`'s `- <token>: <reason>` form wants the same treatment.
 
 Plan `5o1jye` does not fix this; it only constrains its own NEW cascade prose (E-02) not to add a third instance of the pattern, and records the measurement as its F-11.
+
+## Summary
+
+The dependency diagnostics line prints the dependency token twice, because dependency_status_detailed's reason strings already begin with the token the renderer parenthesizes them after

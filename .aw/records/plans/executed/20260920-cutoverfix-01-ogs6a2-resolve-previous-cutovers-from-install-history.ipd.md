@@ -1,24 +1,17 @@
+---
+id: ogs6a2
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/ogs6a2.jsonl; use `aw show ogs6a2`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Resolve previous cutovers from install history
 
-- Date: 2026-09-20
-- Kind: child
-- Concern: Hardcoded calendar cutover dates in check_engine.py violate repo-independence and break external target repositories upon install or upgrade.
-- Scope: Replace static module constants for previous cutovers (spec_id6, carrier_obligations, dependency_schema) with dynamic resolution derived from the target repository's installation history or committed project configuration.
-- Scope-Paths: agent_workflows/config.py, agent_workflows/project_schema.py, agent_workflows/engine.py, agent_workflows/install_wizard.py, agent_workflows/check_engine.py, agent_workflows/artifact_naming.py, .aw/config/project.json, AGENTS.md, .aw/records/specs/20260817-2147-01-uniform-artifact-naming-grammar.spec.md, tests/test_config.py, tests/test_check_engine.py, tests/test_durable_capture.py, tests/test_spec_id6_filenames.py, tests/test_runner_item_dependencies.py
-- Item-Dependencies: none
-- Status: executed
-- Set: cutoverfix
-- Order: 1
-- Highest E allocated: 05
-- Author: antigravity
-- Id: ogs6a2
+## Concern
 
-## Workflow history
-- 2026-09-21 executed (antigravity): Resolve previous cutovers dynamically from install history [Scope reconciliation - in-scope-unmodified tests/test_durable_capture.py: acknowledged; in-scope-unmodified tests/test_runner_item_dependencies.py: acknowledged]
-- 2026-09-21 approved (aw set, --by-human): Approved by maintainer: resolve previous cutovers from install history
+Hardcoded calendar cutover dates in check_engine.py violate repo-independence and break external target repositories upon install or upgrade.
 
-- 2026-09-20 to-review (antigravity): authored complete review-ready IPD for dynamic install-based cutover resolution.
-- 2026-09-20 draft (antigravity): created via aw ipd scaffold.
+## Scope
+
+Replace static module constants for previous cutovers (spec_id6, carrier_obligations, dependency_schema) with dynamic resolution derived from the target repository's installation history or committed project configuration.
 
 ## Goal
 
@@ -54,7 +47,7 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
 
 - [x] E-05 Synchronize repository configuration, tests, and documentation.
   - Depends on: E-02, E-03, E-04
-  - Expected outcome: Update `.aw/config/project.json` with the stamped historical cutover dates corresponding to this repo's actual install history (`spec_id6`: `2026-08-29`, `carrier_obligations`: `2026-09-19`, `dependency_schema`: `2026-09-01`). Update `AGENTS.md` and spec `20260817-2147-01` to document that cutovers are bound to the repository's install date. Update test suites in `tests/test_config.py`, `tests/test_check_engine.py`, `tests/test_durable_capture.py`, `tests/test_spec_id6_filenames.py`, and `tests/test_runner_item_dependencies.py`.
+  - Expected outcome: Update `.aw/config/project.json` with the stamped historical cutover dates corresponding to this repo's actual install history (`spec_id6`: `2026-08-29`, `carrier_obligations`: `2026-09-19`, `dependency_schema`: `2026-09-01`). Update `AGENTS.md` and spec `20260817-6pw6h5-01` to document that cutovers are bound to the repository's install date. Update test suites in `tests/test_config.py`, `tests/test_check_engine.py`, `tests/test_durable_capture.py`, `tests/test_spec_id6_filenames.py`, and `tests/test_runner_item_dependencies.py`.
   - Execution state: performed
 
 ## Project conventions discovered (Step 0)
@@ -77,7 +70,7 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
 2. In `agent_workflows/engine.py` and `agent_workflows/install_wizard.py`: call `sync_cutovers_on_install` during repository install and update passes.
 3. In `agent_workflows/check_engine.py` and `agent_workflows/artifact_naming.py`: replace direct static constant evaluations in `_spec_requires_id6`, `check_names`, `carrier_severity_for_plan`, and `check_ipd_dependencies` with dynamic lookups using `repo_root`, while keeping backward-compatible aliases.
 4. In `.aw/config/project.json`: stamp the cutover dates reflecting this repository's install history.
-5. In `AGENTS.md` and spec `20260817-2147-01`: document the dynamic install cutover mechanism.
+5. In `AGENTS.md` and spec `20260817-6pw6h5-01`: document the dynamic install cutover mechanism.
 6. In `tests/test_durable_capture.py`, `tests/test_config.py`, `tests/test_check_engine.py`, `tests/test_spec_id6_filenames.py`, and `tests/test_runner_item_dependencies.py`: update tests to assert dynamic cutover resolution.
 
 ## Deferred / out of scope (with reason)
@@ -104,7 +97,7 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
 ## Spec / documentation sync
 
 - `AGENTS.md`: update mentions of cutover dates to reflect that they are determined by repository installation/update dates.
-- `.aw/records/specs/20260817-2147-01-uniform-artifact-naming-grammar.spec.md`: note that spec id6 cutover is dynamic per repo install.
+- `.aw/records/specs/20260817-6pw6h5-01-6pw6h5-uniform-artifact-naming-grammar.spec.md`: note that spec id6 cutover is dynamic per repo install.
 
 ## Open questions
 
@@ -144,7 +137,7 @@ Validation-state rule: inspect evidence in a separate pass. Do not mark a `V-*` 
   - Result: pass
 - [x] V-05 validates E-05
   - Required evidence: `python3 -m agent_workflows.cli check all` passes with 0 new drift findings, and documentation reflects the dynamic cutover contract.
-  - Observed evidence: Verified `python3 -m agent_workflows.cli check specs` passes with `✓ CONFORMS 19 specs checked`. Documentation updated in `AGENTS.md` and spec `20260817-2147-01`. Ran full bare test suite `python3 -m pytest`: 7598 passed, 3 skipped, 2 xfailed, 3 warnings in 129.36s.
+  - Observed evidence: Verified `python3 -m agent_workflows.cli check specs` passes with `✓ CONFORMS 19 specs checked`. Documentation updated in `AGENTS.md` and spec `20260817-6pw6h5-01`. Ran full bare test suite `python3 -m pytest`: 7598 passed, 3 skipped, 2 xfailed, 3 warnings in 129.36s.
   - Result: pass
 
 ## Approval and execution gate

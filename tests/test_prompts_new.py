@@ -38,7 +38,8 @@ from unittest import mock
 
 from agent_workflows import artifact_meta, cli
 from agent_workflows import prompts as prompts_mod
-from tests.record_builder import RecordBuilder
+from agent_workflows.migrations import chain as _chain
+from tests.record_builder import RecordBuilder, assert_field
 
 #: The uniform clustered prompt name this verb must now emit.
 _CLUSTERED_PROMPT_RE = re.compile(
@@ -51,6 +52,7 @@ class _PromptsRepoTestCase(unittest.TestCase):
     def setUp(self):
         self.tmp = Path(tempfile.mkdtemp(prefix="aw_test_prompts_new_"))
         self.addCleanup(lambda: shutil.rmtree(self.tmp, ignore_errors=True))
+        _chain.write_metadata_schema(self.tmp, 2)
         self.prompts = self.tmp / ".aw" / "records" / "prompts"
         self.pending = self.prompts / "pending"
         self.pending.mkdir(parents=True, exist_ok=True)
@@ -272,23 +274,26 @@ class TestApplyWritesConformingFile(_PromptsRepoTestCase):
         lines = text.splitlines()
         first = lines[0]
         # Purity property: the comment IS the first line (nothing precedes it) and it is exactly one
-        # line (it opens and closes on that line).
-        self.assertTrue(first.startswith("<!-- aw-prompt: "), first)
+        # line (it opens and closes on that line), carrying the id/status mirror (spec 4sd62s 4.1 OQ-25).
+        self.assertTrue(first.startswith("<!-- aw-managed-prompt: "), first)
         self.assertTrue(first.endswith("-->"), first)
-        self.assertEqual(text.count("<!-- aw-prompt:"), 1, text)
+        self.assertEqual(text.count("<!-- aw-managed-prompt:"), 1, text)
         self.assertEqual(text.count("-->"), 1, text)
-        for field in (
-            "Kind: research",
-            # ubac5n E-02: the id6 and set are carried INSIDE this one comment.
-            f"Id: {m.group('id6')}",
-            "Set: token-compression",
-            "Status: pending",
-            "Created: 2026-08-30",
-            "Author: opencode (provider/model)",
-            "Targets: GPT-5.6",
-            "Concerns: prompt staging is untooled",
-        ):
-            self.assertIn(field, first)
+        self.assertIn(f"id: {m.group('id6')}", first)
+        self.assertIn("status: pending", first)
+        self.assertIn(f".aw/records/meta/{m.group('id6')}.jsonl", first)
+        # All structured prompt fields live in the companion metadata log.
+        assert_field(path, "id", m.group("id6"))
+        assert_field(path, "status", "pending")
+        assert_field(path, "prompt_kind", "research")
+        assert_field(path, "set", "token-compression")
+        assert_field(path, "author", "opencode (provider/model)")
+        assert_field(path, "targets", "GPT-5.6")
+        assert_field(path, "concerns", "prompt staging is untooled")
+        st = artifact_meta.read(
+            m.group("id6"), project_context=artifact_meta.legacy_context(self.tmp)
+        )
+        self.assertEqual(st.created_day, "2026-08-30")
         # No YAML front-matter, no `- Id:` BULLET (which would be visible text above the prompt body
         # and an approved-spec violation), and no body boilerplate.
         self.assertFalse(text.startswith("---"), text)
@@ -374,18 +379,15 @@ class TestSetOrderSequence(_PromptsRepoTestCase):
         )
 
     def test_order_does_not_collide_with_a_set_member_in_executed(self):
-        executed = self.prompts / "executed"
-        executed.mkdir(parents=True, exist_ok=True)
-        (executed / "20260830-shared-01-aaa111-already-run.prompt.md").write_text(
-            RecordBuilder().prompt(
-                prompt_kind="research",
-                id6="aaa111",
-                set="shared",
-                status="executed",
-                when="2026-08-30",
-                text_only=True,
-            ),
-            encoding="utf-8",
+        RecordBuilder(self.tmp).prompt(
+            prompt_kind="research",
+            id6="aaa111",
+            set="shared",
+            order=1,
+            status="executed",
+            disposition="executed",
+            when="2026-08-30",
+            slug="already-run",
         )
         rc, out = self._run(
             [
@@ -431,17 +433,15 @@ class TestSetOrderSequence(_PromptsRepoTestCase):
     def test_a_minted_id6_never_collides_with_one_already_in_the_tree(self):
         """The mint consults the prompts tree's own ids (filename slot AND metadata comment)."""
 
-        executed = self.prompts / "executed"
-        executed.mkdir(parents=True, exist_ok=True)
-        (executed / "20260830-other-01-ccc333-prior.prompt.md").write_text(
-            RecordBuilder().prompt(
-                prompt_kind="research",
-                id6="ccc333",
-                status="executed",
-                when="2026-08-30",
-                text_only=True,
-            ),
-            encoding="utf-8",
+        RecordBuilder(self.tmp).prompt(
+            prompt_kind="research",
+            id6="ccc333",
+            set="other",
+            order=1,
+            status="executed",
+            disposition="executed",
+            when="2026-08-30",
+            slug="prior",
         )
         self.assertIn("ccc333", prompts_mod._existing_id6s(self.prompts))
         rc, out = self._run(

@@ -1,31 +1,17 @@
+---
+id: sbiv1j
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/sbiv1j.jsonl; use `aw show sbiv1j`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Refuse aw backlog set graduated and aw specs set implementing while a handed-off plan is not ready
 
-- Date: 2026-10-04
-- Kind: child
-- Concern: A backlog item may be set `graduated` by hand (or by an agent following the managed `AGENTS.md` instruction "set the item to `graduated`") with no check that the plans naming it in `- From-Backlog:` exist or are ready. `check_engine.evaluate_blocking_close`, the one predicate behind both `aw backlog set` spellings, treats `graduated` as always legitimate (its `bklgrad v58bvy E-03` branch returns ok for a gated item, and an ungated item falls through unchecked); the only Set-level check runs when the item reaches `done`. `aw specs set implementing` has the same gap for `- From-Spec:`. The maintainer stated on 2026-10-04 that a backlog item may be set `graduated` only when every plan it hands off to is complete, `to-review` or later, and lints, and that the system must report a partial graduation. Spec `77tr3o` R-13 (added by Order 01) requires it.
-- Scope: IN: a predicate `evaluate_handoff_ready(repo, source_type, source_id6)` in `check_engine.py` that collects every active plan whose `- From-Backlog:` (or `- From-Spec:`) names the source and returns not-ready findings when there is none, when any is below `to-review` or fails lint at `author`, or when any orchestrator among them fails `orchestrator_readiness.review_readiness(..., ask=False)`; calling it from both `aw backlog set` spellings for a `graduated` target and from `aw specs set` for an `implementing` target, refusing with the shared rendering; a check rule `check.graduation-incomplete` (severity `error`) reporting every `graduated` backlog item and `implementing` spec whose handoff is not ready and whose graduation is on or after a new stamped cutover `graduation_ready` (older graduations are grandfathered, see E-04), with remedy "`aw backlog set open <id6>` and re-run graduation"; the cutover's registration in `config.py` and stamp in `.aw/config/project.json`; fixture updates to existing tests that graduate an item with no handoff (E-06); tests. OUT: the `done` close-legitimacy rules (unchanged); the production path (already gated by Order 06, which runs before its own setter call and so passes this check); a spec produced FROM a backlog item (it is a valid handoff target and is checked by spec status, not by this rule's plan logic).
-- Scope-Paths: agent_workflows/check_engine.py, agent_workflows/backlog.py, agent_workflows/status_set.py, agent_workflows/specs.py, agent_workflows/config.py, .aw/config/project.json, tests/test_handoff_ready_gate.py, tests/test_backlog.py, tests/test_backlog_gate_follows_status.py, tests/test_backlog_history_dedup_parity.py, tests/test_backlog_production.py, tests/test_backlog_transition_gate.py, tests/test_history_label_parity.py, tests/test_plan_transition_gate.py, tests/test_status_set.py
-- Item-Dependencies: executed:52opph, executed:26m1nb, executed:r2wa38
-- Status: executed
-- Readiness: go-pending-approval
-- From-Spec: none
-- Work-Kind: bug
-- Priority: high
-- Blocks-Release: f33nrj
-- Set: gradcover
-- Order: 10
-- Highest E allocated: 06
-- Author: opencode its_direct/pt3-claude-opus-5.5-1m-us
-- Id: sbiv1j
+## Concern
 
-## Workflow history
-- 2026-10-06 executed (aw agy run model=Gemini-3.8-Flash-High): aw agy run self-finalize: sbiv1j verified (set gradcover, attempt 1). [Scope reconciliation - out-of-scope tests/test_backlog_handoff_close.py: changed by the plan's approved execution (auto-reconciled by aw agy run); out-of-scope tests/test_check_engine_spec_criteria.py: changed by the plan's approved execution (auto-reconciled by aw agy run)]
-- 2026-10-06 approved (aw set): status set to approved
-- 2026-10-06 reviewed (aw set): /plan-review: APPROVE WITH REVISIONS APPLIED; PR-001..PR-009 (all fixed)
-- 2026-10-06 /plan-review (opencode its_direct/pt3-claude-opus-5.5-1m-us): APPROVE WITH REVISIONS APPLIED; PR-001 to PR-009. Fixed: `check.graduation-incomplete` judges only graduations on or after a new stamped cutover, because 88 of 189 `graduated` items have no active handoff (46 with no linked plan or spec at all, 42 whose plans are all terminal; measured) and an ungrandfathered `error` rule would turn CI red on the very day it lands; a handoff whose plans are all terminal is a COMPLETED handoff, not a missing one (PR-001); E-04's `aw check` real-tree claim restated to that population (PR-002); existing tests that set `graduated` with no handoff measured by a setter spy over the bare suite (24 tests in 9 files, 0 carriers) and new E-06 fixes their fixtures, declared in scope (PR-003); a `- Graduated-To:` Set and a terminal-only handoff counted as handoff evidence (PR-004); the setter refusal ordered before any write and reusing the existing exit/agent-record shape, with the shared renderer from `orchestrator_readiness` (PR-005); the production regression stated, including `test_case5b` whose outcome changes because the agent's own early `graduated` call is now refused (PR-006); `--gate-dir` honored for an isolated runner call (PR-007); dependencies on `26m1nb` and `r2wa38` declared (PR-008); gate contract (PR-009).
-- 2026-10-04 note (opencode its_direct/pt3-claude-opus-5.5-1m-us): wording updated for the maintainer ruling 2026-10-04 (coverage answer stored in the plan).
+A backlog item may be set `graduated` by hand (or by an agent following the managed `AGENTS.md` instruction "set the item to `graduated`") with no check that the plans naming it in `- From-Backlog:` exist or are ready. `check_engine.evaluate_blocking_close`, the one predicate behind both `aw backlog set` spellings, treats `graduated` as always legitimate (its `bklgrad v58bvy E-03` branch returns ok for a gated item, and an ungated item falls through unchecked); the only Set-level check runs when the item reaches `done`. `aw specs set implementing` has the same gap for `- From-Spec:`. The maintainer stated on 2026-10-04 that a backlog item may be set `graduated` only when every plan it hands off to is complete, `to-review` or later, and lints, and that the system must report a partial graduation. Spec `77tr3o` R-13 (added by Order 01) requires it.
 
-- 2026-10-04 to-review (opencode its_direct/pt3-claude-opus-5.5-1m-us): Authored as Order 10 of Set `gradcover`. Implements spec `77tr3o` R-13's source-side half. Ordered after Order 09 so the items Order 09 reopens are `open` before `check.graduation-incomplete` exists, keeping `aw check` green in CI.
+## Scope
+
+IN: a predicate `evaluate_handoff_ready(repo, source_type, source_id6)` in `check_engine.py` that collects every active plan whose `- From-Backlog:` (or `- From-Spec:`) names the source and returns not-ready findings when there is none, when any is below `to-review` or fails lint at `author`, or when any orchestrator among them fails `orchestrator_readiness.review_readiness(..., ask=False)`; calling it from both `aw backlog set` spellings for a `graduated` target and from `aw specs set` for an `implementing` target, refusing with the shared rendering; a check rule `check.graduation-incomplete` (severity `error`) reporting every `graduated` backlog item and `implementing` spec whose handoff is not ready and whose graduation is on or after a new stamped cutover `graduation_ready` (older graduations are grandfathered, see E-04), with remedy "`aw backlog set open <id6>` and re-run graduation"; the cutover's registration in `config.py` and stamp in `.aw/config/project.json`; fixture updates to existing tests that graduate an item with no handoff (E-06); tests. OUT: the `done` close-legitimacy rules (unchanged); the production path (already gated by Order 06, which runs before its own setter call and so passes this check); a spec produced FROM a backlog item (it is a valid handoff target and is checked by spec status, not by this rule's plan logic).
 
 ## Goal
 

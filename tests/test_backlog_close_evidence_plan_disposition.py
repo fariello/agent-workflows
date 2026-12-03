@@ -28,25 +28,19 @@ from tests.record_builder import RecordBuilder, assert_field
 
 def _setup_repo(root: Path) -> Path:
     """Create a minimal repository structure with planned release."""
+    (root / ".aw" / "config").mkdir(parents=True, exist_ok=True)
+    (root / ".aw" / "config" / "project.json").write_text(
+        '{"metadata_schema": 2}\n', encoding="utf-8"
+    )
     for sub in ("open", "parked", "graduated", "done", "blocked"):
         (root / ".aw" / "records" / "backlog" / sub).mkdir(parents=True, exist_ok=True)
-    (root / ".aw" / "records" / "releases").mkdir(parents=True, exist_ok=True)
-    rel = (
-        root
-        / ".aw"
-        / "records"
-        / "releases"
-        / "20260901-rel001-01-rel001-v1.release.md"
-    )
-    rel.write_text(
-        RecordBuilder().release(
-            version="1.0.0",
-            id6="rel001",
-            status="planned",
-            summary="Test release",
-            text_only=True,
-        ),
-        encoding="utf-8",
+    RecordBuilder(root).release(
+        version="1.0.0",
+        id6="rel001",
+        status="planned",
+        summary="Test release",
+        when="2026-09-01",
+        slug="v1",
     )
     return root
 
@@ -71,29 +65,19 @@ def _create_item(
         extra["blocks_release"] = blocks_release
     if close_evidence is not None:
         extra["close_evidence"] = close_evidence
-    p = (
-        repo
-        / ".aw"
-        / "records"
-        / "backlog"
-        / status
-        / f"20260928-{item_id}-01-{item_id}-test.backlog.md"
+    p = RecordBuilder(repo).backlog(
+        id6=item_id,
+        status=status,
+        set=item_id,
+        priority=priority,
+        work_kind=work_kind,
+        summary="Test defect",
+        when="2026-09-28",
+        slug="test",
+        history=history,
+        **extra,
     )
-    p.write_text(
-        RecordBuilder().backlog(
-            id6=item_id,
-            status=status,
-            set=item_id,
-            priority=priority,
-            work_kind=work_kind,
-            summary="Test defect",
-            when="2026-09-28",
-            history=history,
-            text_only=True,
-            **extra,
-        ),
-        encoding="utf-8",
-    )
+    assert isinstance(p, Path)
     return p
 
 
@@ -106,18 +90,24 @@ def _create_plan(
     base: str = ".aw/records/plans",
 ) -> Path:
     """Create a real .ipd.md plan fixture with - Id: and - Status: in the named bucket."""
-    plan_dir = repo / base / bucket
-    plan_dir.mkdir(parents=True, exist_ok=True)
-    p = plan_dir / f"20261011-test01-01-{plan_id}-test.ipd.md"
-    content = RecordBuilder().plan(
+    top_disposition = bucket.split("/", 1)[0]
+    p = RecordBuilder(repo).plan(
         title=f"Test plan {plan_id}",
         id6=plan_id,
         status=status,
         set="test01",
         order=1,
-        text_only=True,
+        when="2026-10-11",
+        disposition=top_disposition,
+        slug="test",
     )
-    p.write_text(content, encoding="utf-8")
+    assert isinstance(p, Path)
+    target_dir = repo / base / bucket
+    target_dir.mkdir(parents=True, exist_ok=True)
+    target = target_dir / p.name
+    if target.resolve() != p.resolve():
+        p.rename(target)
+        return target
     return p
 
 
@@ -147,22 +137,23 @@ def _create_spec(
     else:
         # legacy flat .agents/docs/specs/
         spec_dir = repo / base
-    spec_dir.mkdir(parents=True, exist_ok=True)
-    p = spec_dir / f"20261011-{spec_id}-01-{spec_id}-test.spec.md"
-    valid_id6 = len(spec_id) == 6 and spec_id.isalnum() and spec_id == spec_id.lower()
-    raw_fields = None if valid_id6 else {"id": spec_id}
-    content = RecordBuilder().spec(
-        id6=spec_id if valid_id6 else "sp0001",
+    p = RecordBuilder(repo).spec(
+        id6=spec_id,
         title=f"Test spec {spec_id}",
         status=status,
         when="2026-10-11",
         author="tester",
+        disposition=dir_status,
+        slug="test",
         body="## Scope\n\ntest",
         history=[f"- 2026-10-11 {status} (tester): initial"],
-        raw_fields=raw_fields,
-        text_only=True,
     )
-    p.write_text(content, encoding="utf-8")
+    assert isinstance(p, Path)
+    spec_dir.mkdir(parents=True, exist_ok=True)
+    target = spec_dir / p.name
+    if target.resolve() != p.resolve():
+        p.rename(target)
+        return target
     return p
 
 
@@ -616,7 +607,7 @@ class TestBacklogCloseEvidencePlanDisposition(unittest.TestCase):
             )
             (repo / ".aw" / "config").mkdir(parents=True, exist_ok=True)
             (repo / ".aw" / "config" / "project.json").write_text(
-                '{"cutovers": {"release_gate_at_rest": "2026-10-01"}}\n',
+                '{"metadata_schema": 2, "cutovers": {"release_gate_at_rest": "2026-10-01"}}\n',
                 encoding="utf-8",
             )
             plan_path = _create_plan(
@@ -660,7 +651,7 @@ class TestBacklogCloseEvidencePlanDisposition(unittest.TestCase):
             )
             (repo / ".aw" / "config").mkdir(parents=True, exist_ok=True)
             (repo / ".aw" / "config" / "project.json").write_text(
-                '{"cutovers": {"release_gate_at_rest": "2026-10-01"}}\n',
+                '{"metadata_schema": 2, "cutovers": {"release_gate_at_rest": "2026-10-01"}}\n',
                 encoding="utf-8",
             )
             plan_path = _create_plan(
@@ -894,8 +885,8 @@ class TestBacklogCloseEvidencePlanDisposition(unittest.TestCase):
             item_path = _create_item(
                 repo, status="open", work_kind="bug", blocks_release="next"
             )
-            for st in non_implemented:
-                spec_path = _create_spec(repo, status=st, spec_id=f"sp_{st[:4]}")
+            for idx, st in enumerate(non_implemented, start=1):
+                spec_path = _create_spec(repo, status=st, spec_id=f"sp00{idx:02d}")
                 rel_spec = str(spec_path.relative_to(repo)).replace("\\", "/")
                 verdict = check_engine.evaluate_blocking_close(
                     repo, item_path, "done", evidence=rel_spec
@@ -1122,7 +1113,7 @@ class TestBacklogCloseEvidencePlanDisposition(unittest.TestCase):
             )
             (repo / ".aw" / "config").mkdir(parents=True, exist_ok=True)
             (repo / ".aw" / "config" / "project.json").write_text(
-                '{"cutovers": {"release_gate_at_rest": "2026-10-01"}}\n',
+                '{"metadata_schema": 2, "cutovers": {"release_gate_at_rest": "2026-10-01"}}\n',
                 encoding="utf-8",
             )
             spec_path = _create_spec(repo, status="approved", spec_id="sp0001")
@@ -1164,7 +1155,7 @@ class TestBacklogCloseEvidencePlanDisposition(unittest.TestCase):
             )
             (repo / ".aw" / "config").mkdir(parents=True, exist_ok=True)
             (repo / ".aw" / "config" / "project.json").write_text(
-                '{"cutovers": {"release_gate_at_rest": "2026-10-01"}}\n',
+                '{"metadata_schema": 2, "cutovers": {"release_gate_at_rest": "2026-10-01"}}\n',
                 encoding="utf-8",
             )
             spec_path = _create_spec(repo, status="implemented", spec_id="sp0001")

@@ -16,32 +16,30 @@ import unittest
 
 from agent_workflows import artifact_core as core
 from agent_workflows import check_engine as ce
-from tests.record_builder import RecordBuilder
 
 
 def _fixture_plan_text(id6: str, history_text: str, status: str = "approved") -> str:
-    history_lines = [line for line in history_text.splitlines() if line.strip()]
-    return str(
-        RecordBuilder().plan(
-            title=f"Fixture {id6}",
-            when="2026-09-01",
-            plan_role="child",
-            scope_paths="agent_workflows/check_engine.py",
-            item_dependencies="none",
-            status=status,
-            set="demo",
-            order=1,
-            priority="medium",
-            work_kind="chore",
-            author="fixture",
-            id6=id6,
-            approval=(
-                "2026-09-03, recorded via aw ipd set" if status == "approved" else None
-            ),
-            history=history_lines,
-            text_only=True,
-        )
-    )
+    # Rule 3: check_lifecycle_transition_coverage and check_lifecycle_transitions walk
+    # legacy inline ## Workflow history blocks directly, so fixtures retain literal text.
+    lines = [
+        f"# IPD: Fixture {id6}",
+        "",
+        "- Date: 2026-09-01",
+        "- Kind: child",
+        "- Scope-Paths: agent_workflows/check_engine.py",
+        "- Item-Dependencies: none",
+        f"- Status: {status}",
+        "- Set: demo",
+        "- Order: 1",
+        "- Priority: medium",
+        "- Work-Kind: chore",
+        "- Author: fixture",
+        f"- Id: {id6}",
+    ]
+    if status == "approved":
+        lines.append("- Approval: 2026-09-03, recorded via aw ipd set")
+    lines.extend(["", "## Workflow history", "", history_text, ""])
+    return "\n".join(lines)
 
 
 class LifecycleGateCoverageTests(unittest.TestCase):

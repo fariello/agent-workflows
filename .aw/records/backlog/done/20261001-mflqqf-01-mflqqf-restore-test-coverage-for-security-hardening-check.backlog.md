@@ -1,17 +1,8 @@
-- Id: mflqqf
-- Status: done
-- Graduated-To: mflqqf
-- Set: mflqqf
-- Priority: high
-- Work-Kind: security
-- Summary: Restore test coverage for security hardening checkers and packaging boundary
-
-## Workflow history
-- 2026-10-13 done (aw set): closed by 0owirm: every carrier executed (u57rfv, gqyold, d0lg63)
-- 2026-10-06 open (aw set): u57rfv returned to authoring: uncovered obligation: This plan runs no test itself; validation is an inspection of what the children actually produced; re-run graduation to complete the handoff
-- 2026-10-02 graduated (aw backlog): graduated by run run-20261001T222151Z-2118435: d0lg63, gqyold, u57rfv
-- 2026-10-01 created (aw backlog): Restore test coverage for security hardening checkers and packaging boundary
-
+---
+id: mflqqf
+status: done
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/mflqqf.jsonl; use `aw show mflqqf`; agents read .aw/AGENT_QUICKSTART.md -->
 Measured at execution HEAD (4e6cae0959d870fdd6cc0568f89a4dac57029f74):
 
 1. Searching tests/ for the seven checker functions in agent_workflows/security_hardening.py:
@@ -34,3 +25,7 @@ Work-Kind rationale:
 - Rejected bug: Missing tests are not user-perceptible runtime defects.
 - Rejected chore: Fails to reflect the security sensitivity of these boundaries.
 - Rejected followup: Not trailing work from an active plan.
+
+## Summary
+
+Restore test coverage for security hardening checkers and packaging boundary

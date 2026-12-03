@@ -1,30 +1,17 @@
+---
+id: 83ns86
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/83ns86.jsonl; use `aw show 83ns86`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Honor the shared --fields projection under --agent across the nine unprojected leaves
 
-- Date: 2026-10-14
-- Kind: child
-- Concern: Nine CLI leaves accept the shared `--fields` flag declared on `cli._build_parser`'s `common` parent yet emit unprojected terminal records under `--agent`, violating `docs/cli-output-contract.md` Section 6 and forcing agent callers to pay for unrequested tokens: `ipd coverage` (`[detail, summary]`), `partition` (`[commands, cycles, shards, split_components]` on exit 0 and `[blocked_sets]` on exit 2), `oc update-models` (`[findings]`), `storage reattach` (`[findings]`), and `upgrade-test env`, `list`, `probe`, `sandboxes`, and `clean` (`[findings]`). All nine are currently registered as strict-xfail ceiling entries in `tests/test_shared_flag_honored.KNOWN_BROKEN` citing backlog `aws1tg`.
-- Scope: Fix the five distinct bypass mechanisms across those nine leaves (plus `upgrade-test new` and the `oc sync-models` alias, which share the same handlers) so every `aw.agent/v1` terminal record they emit under `--agent` filters through `agent_schema.filter_record_fields` when `--fields` is supplied, while leaving `--json` payloads unprojected. Remove the nine `(leaf, "--fields"): "aws1tg"` entries from `tests/test_shared_flag_honored.KNOWN_BROKEN` and add branch-complete behavioral regression coverage (present without `--fields`, absent with `--fields`) in `tests/test_shared_flag_honored.py`. EXCLUDES the five `--json` parseability failures owned by `jfdk7p` and the four parser usage-refusal `--fields` failures owned by `4y614a`.
-- Scope-Paths: agent_workflows/cli.py, agent_workflows/oc_models.py, agent_workflows/orchestrator_readiness.py, agent_workflows/partition.py, agent_workflows/upgrade_rehearsal.py, tests/test_shared_flag_honored.py, .aw/records/plans/pending/20261014-aws1tg-01-83ns86-honor-the-shared-fields-projection-under-agent-across-the-ni.ipd.md
-- Item-Dependencies: none
-- Status: executed
-- Readiness: go-pending-approval
-- Work-Kind: bug
-- Priority: medium
-- From-Backlog: aws1tg
-- Blocks-Release: next
-- Set: aws1tg
-- Order: 1
-- Highest E allocated: 07
-- Author: agy/gemini-4-argon-high
-- Id: 83ns86
+## Concern
 
-## Workflow history
-- 2026-10-16 executed (aw agy run model=Gemini-3.8-Flash-High): aw agy run self-finalize: 83ns86 verified (set aws1tg, attempt 1).
-- 2026-10-15 approved (aw set): status set to approved
-- 2026-10-15 reviewed (aw set): /plan-review (opencode/its_direct/pt3-claude-opus-5.5-1m-us): APPROVE WITH REVISIONS APPLIED; PR-001, PR-002, PR-003, PR-004, PR-005
-- 2026-10-14 to-review (agy/gemini-4-argon-high): Authored review-ready child IPD from backlog item aws1tg
+Nine CLI leaves accept the shared `--fields` flag declared on `cli._build_parser`'s `common` parent yet emit unprojected terminal records under `--agent`, violating `docs/cli-output-contract.md` Section 6 and forcing agent callers to pay for unrequested tokens: `ipd coverage` (`[detail, summary]`), `partition` (`[commands, cycles, shards, split_components]` on exit 0 and `[blocked_sets]` on exit 2), `oc update-models` (`[findings]`), `storage reattach` (`[findings]`), and `upgrade-test env`, `list`, `probe`, `sandboxes`, and `clean` (`[findings]`). All nine are currently registered as strict-xfail ceiling entries in `tests/test_shared_flag_honored.KNOWN_BROKEN` citing backlog `aws1tg`.
 
-- 2026-10-14 draft (agy/gemini-4-argon-high): created.
+## Scope
+
+Fix the five distinct bypass mechanisms across those nine leaves (plus `upgrade-test new` and the `oc sync-models` alias, which share the same handlers) so every `aw.agent/v1` terminal record they emit under `--agent` filters through `agent_schema.filter_record_fields` when `--fields` is supplied, while leaving `--json` payloads unprojected. Remove the nine `(leaf, "--fields"): "aws1tg"` entries from `tests/test_shared_flag_honored.KNOWN_BROKEN` and add branch-complete behavioral regression coverage (present without `--fields`, absent with `--fields`) in `tests/test_shared_flag_honored.py`. EXCLUDES the five `--json` parseability failures owned by `jfdk7p` and the four parser usage-refusal `--fields` failures owned by `4y614a`.
 
 ## Goal
 

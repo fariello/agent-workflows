@@ -1,17 +1,13 @@
 ---
 id: en5c8i
-created: 20260802
-set: skills
-order: 02
-topic: []
-model: gpt56
-kind: research-report
 status: reference
-outcome: informational
-summary: Migrated from 20260726-skills-02-en5c8i-suggested-future-skill-usage.gpt56.research-report.md.
-consumed-by: []
 ---
+<!-- aw-managed: metadata lives in .aw/records/meta/en5c8i.jsonl; use `aw show en5c8i`; agents read .aw/AGENT_QUICKSTART.md -->
 # Suggested Future Skill Usage for `agent-workflows`
+
+## Summary
+
+Migrated from 20260726-skills-02-en5c8i-suggested-future-skill-usage.gpt56.research-report.md.
 
 ## Executive recommendation
 

@@ -1,29 +1,17 @@
+---
+id: 24h56i
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/24h56i.jsonl; use `aw show 24h56i`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Restore the deleted benchmark runners and reports tests and prove they guard compute_aggregate_metrics
 
-- Date: 2026-10-16
-- Kind: child
-- Concern: Rollup backlog `9qvfie` outcome 1 is property `PROP-02` (`agent_workflows/benchmark_metrics.py::compute_aggregate_metrics`, 195 exclusive lines) with final verdict `unprovable`: the survivor probe used the full default selection and "could not produce junit XML", while the control (the deleted `tests/test_benchmark_runners_reports.py` re-added) was killed by 4 tests (findings `hpjj44` `## Mutation results`, row `PROP-02`). The only test that reached it was deleted by commit `19313eed`, so today no surviving test guards the benchmark metrics aggregation.
-- Scope: Restore `tests/test_benchmark_runners_reports.py` byte-for-byte from `19313eed^` (it passes unchanged at authoring HEAD: `14 passed in 0.20s`), commit it, then re-run the audit's own instrument `tools/mutation_probe.py` with a NARROWED selection so the `unprovable` verdict is replaced by a measured `guarded` / `unguarded` verdict. No production code changes.
-- Scope-Paths: tests/test_benchmark_runners_reports.py
-- Item-Dependencies: none
-- Status: executed
-- Readiness: go-pending-approval
-- Work-Kind: chore
-- Priority: low
-- From-Backlog: 9qvfie
-- Set: trimcarry
-- Order: 1
-- Highest E allocated: 03
-- Author: opencode
-- Id: 24h56i
+## Concern
 
-## Workflow history
-- 2026-10-16 executed (aw agy run model=Gemini-3.8-Flash-High): aw agy run self-finalize: 24h56i verified (set trimcarry, attempt 1).
-- 2026-10-16 approved (aw set): status set to approved
-- 2026-10-16 reviewed (aw set): /plan-review (opencode/its_direct/pt3-claude-opus-5.5-1m-us): APPROVE WITH REVISIONS APPLIED; PR-001, PR-002, PR-003, PR-004, PR-005
+Rollup backlog `9qvfie` outcome 1 is property `PROP-02` (`agent_workflows/benchmark_metrics.py::compute_aggregate_metrics`, 195 exclusive lines) with final verdict `unprovable`: the survivor probe used the full default selection and "could not produce junit XML", while the control (the deleted `tests/test_benchmark_runners_reports.py` re-added) was killed by 4 tests (findings `hpjj44` `## Mutation results`, row `PROP-02`). The only test that reached it was deleted by commit `19313eed`, so today no surviving test guards the benchmark metrics aggregation.
 
-- 2026-10-16 draft (opencode): created.
-- 2026-10-16 to-review (opencode): authored review-ready child of Set trimcarry graduating backlog 9qvfie.
+## Scope
+
+Restore `tests/test_benchmark_runners_reports.py` byte-for-byte from `19313eed^` (it passes unchanged at authoring HEAD: `14 passed in 0.20s`), commit it, then re-run the audit's own instrument `tools/mutation_probe.py` with a NARROWED selection so the `unprovable` verdict is replaced by a measured `guarded` / `unguarded` verdict. No production code changes.
 
 ## Goal
 

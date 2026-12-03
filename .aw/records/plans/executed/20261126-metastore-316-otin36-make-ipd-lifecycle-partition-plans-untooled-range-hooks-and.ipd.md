@@ -1,38 +1,19 @@
+---
+id: otin36
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/otin36.jsonl; use `aw show otin36`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Make ipd_lifecycle, partition, plans, untooled-range, hooks, and meta_repair log-aware in the cutover code patch
-
-- Date: 2026-11-26
-- Kind: child
-- Concern: Backlog `ldfefd` (metastore cutover test conversion; recorded in batch C plan `x8id25` F-05 and OQ-01, recovered from `run-20261126T020242Z-3080634` parked branch `aw/parked/run-20261126T020242Z-3080634/x8id25` under Option 1): inside `.aw/system/cutover/metastore-code.cutover.patch`, writers already create post-cutover log-backed records whose `.md` file holds only the two-key YAML mirror (`id`, `status`) while all other fields and history live in `.aw/records/meta/<id6>.jsonl`. Five production areas were not updated to read or commit companion logs: (1) `agent_workflows/ipd_lifecycle.py` calls `_lint.parse` without log state at 10 sites (`_extract_plan_id`, `_requirements_from_plan`, `_frozen_scope_paths`, `_is_grandfathered_scope`, `begin`, `finalize_precheck`, `retire_orchestrator`, `finalize`) so log-format plans fail closed with missing `- Id:` or empty `Scope-Paths`, and `_finalize_transaction` sets `owned_paths = [tx_plan_rel, dest_rel]` without staging `.aw/records/meta/<plan_id>.jsonl`, dropping the appended `executed` log event on worktree teardown; (2) `agent_workflows/partition.py` (`_is_orchestrator_plan`, both `_selectors._read_setid` calls, and `classify_sets`'s `_read_item_dependencies` fallback) and `agent_workflows/plans.py` (`_status_from_state`, `read_set`, and `scan`) read legacy bullet fields (`legacy_raw_status`, `legacy_raw_set`, `read_text`) instead of log-backed `State`, returning `None`/`False`/`[]` on log-format plans; (3) `agent_workflows/check_engine.py` (`_read_plan_state_at_checked`, `_check_untooled_plan_transition`, `check_status_untooled`, and `check_status_untooled_range`) reads only replayed log state via `artifact_meta.read_at` and ignores hand-edited in-file YAML mirror `status:` flips; (4) `agent_workflows/hooks/executed_transition_gate.py::check` and `agent_workflows/hooks/backlog_blocking_close_gate.py::check` read metadata before calling `_migration_marker_accepts(root)`, raising `MetadataSchemaError` on unstamped legacy repositories before the `m0001` terminal-commit marker can short-circuit; and (5) `agent_workflows/meta_cli.py::meta_repair` calls `_meta.resolve` and `_meta.repair` without catching `MetadataSchemaError`, crashing with an uncaught exception on unmigrated legacy repositories instead of returning a structured exit-2 `CommandResult` naming `aw migrate metadata`. Together these five gaps block five batch C test modules (`x8id25`) and post-cutover lifecycle workflows.
-- Scope: In an isolated scratch worktree `.aw/state/otin36/scratch` with both cutover patches applied (including prerequisite plans `hdwqex`, `89mtbl`, `nv3upa`, `fljn9b`, `cugg3w`, and `szykgd`), make `agent_workflows/ipd_lifecycle.py`, `agent_workflows/partition.py`, `agent_workflows/plans.py`, `agent_workflows/check_engine.py::check_status_untooled` and `check_status_untooled_range`, `agent_workflows/hooks/executed_transition_gate.py::check`, `agent_workflows/hooks/backlog_blocking_close_gate.py::check`, and `agent_workflows/meta_cli.py::meta_repair` log-aware while keeping legacy bullet-format parity intact. Add and pass core behavioral test module `tests/test_cutover_log_lifecycle_and_hooks.py` in the scratch worktree, and regenerate `.aw/system/cutover/metastore-code.cutover.patch`. Make no live code changes outside `- Scope-Paths:`.
-- Scope-Paths: .aw/records/plans/pending/20261126-metastore-316-otin36-make-ipd-lifecycle-partition-plans-untooled-range-hooks-and.ipd.md, .aw/system/cutover/metastore-code.cutover.patch
-- Item-Dependencies: executed:szykgd
-- Status: executed
-- Review-Depth: standard
-- Readiness: go-pending-approval
-- From-Spec: 4sd62s
-- Work-Kind: bug
-- Priority: high
-- From-Backlog: ldfefd
-- Blocks-Release: next
-- Set: metastore
-- Order: 316
-- Highest E allocated: 05
-- Author: antigravity/gemini
-- Id: otin36
 
 > Write and proofread this plan per the technical writing standard, `.aw/system/workflows/technical-writing/technical-writing.md` (`.agents/workflows/technical-writing/technical-writing.md` in a legacy-layout install), including requirement 12 (diagrams).
 
-## Workflow history
+## Concern
 
-- 2026-11-27 executed (aw agy run model=Gemini-4-Neon-High): aw agy run self-finalize: otin36 verified (set metastore, attempt 1).
-- 2026-11-27 approved (aw set): status set to approved
-- 2026-11-26 /plan-review (antigravity/gemini): APPROVE WITH REVISIONS APPLIED; PR-006, PR-007, PR-008; review record .aw/records/reviews/20261126-metastore-316-otin36-make-ipd-lifecycle-partition-plans-untooled-range-hooks-and.review.md
-- 2026-11-26 same-status (aw set): OQ-02 Option 1: re-chain production-fix plans otin36..3e0vfy ahead of test batches psm9ac..x3mig6
-- 2026-11-26 to-review (aw set): demoted reviewed -> to-review: These were flagged as '[stale-review]'
-- 2026-11-26 reviewed (aw set): APPROVE WITH REVISIONS APPLIED; PR-001..PR-005 FIXED
-- 2026-11-26 /plan-review (antigravity/gemini): APPROVE WITH REVISIONS APPLIED; PR-001, PR-002, PR-003, PR-004, PR-005; review record .aw/records/reviews/20261126-metastore-316-otin36-make-ipd-lifecycle-partition-plans-untooled-range-hooks-and.review.md
-- 2026-11-26 to-review (aw set): authored as Order 316 ahead of x8id25 per recovery of run-20261126T020242Z-3080634 parked x8id25 OQ-01 Option 1
-- 2026-11-26 draft (antigravity/gemini): created.
+Backlog `ldfefd` (metastore cutover test conversion; recorded in batch C plan `x8id25` F-05 and OQ-01, recovered from `run-20261126T020242Z-3080634` parked branch `aw/parked/run-20261126T020242Z-3080634/x8id25` under Option 1): inside `.aw/system/cutover/metastore-code.cutover.patch`, writers already create post-cutover log-backed records whose `.md` file holds only the two-key YAML mirror (`id`, `status`) while all other fields and history live in `.aw/records/meta/<id6>.jsonl`. Five production areas were not updated to read or commit companion logs: (1) `agent_workflows/ipd_lifecycle.py` calls `_lint.parse` without log state at 10 sites (`_extract_plan_id`, `_requirements_from_plan`, `_frozen_scope_paths`, `_is_grandfathered_scope`, `begin`, `finalize_precheck`, `retire_orchestrator`, `finalize`) so log-format plans fail closed with missing `- Id:` or empty `Scope-Paths`, and `_finalize_transaction` sets `owned_paths = [tx_plan_rel, dest_rel]` without staging `.aw/records/meta/<plan_id>.jsonl`, dropping the appended `executed` log event on worktree teardown; (2) `agent_workflows/partition.py` (`_is_orchestrator_plan`, both `_selectors._read_setid` calls, and `classify_sets`'s `_read_item_dependencies` fallback) and `agent_workflows/plans.py` (`_status_from_state`, `read_set`, and `scan`) read legacy bullet fields (`legacy_raw_status`, `legacy_raw_set`, `read_text`) instead of log-backed `State`, returning `None`/`False`/`[]` on log-format plans; (3) `agent_workflows/check_engine.py` (`_read_plan_state_at_checked`, `_check_untooled_plan_transition`, `check_status_untooled`, and `check_status_untooled_range`) reads only replayed log state via `artifact_meta.read_at` and ignores hand-edited in-file YAML mirror `status:` flips; (4) `agent_workflows/hooks/executed_transition_gate.py::check` and `agent_workflows/hooks/backlog_blocking_close_gate.py::check` read metadata before calling `_migration_marker_accepts(root)`, raising `MetadataSchemaError` on unstamped legacy repositories before the `m0001` terminal-commit marker can short-circuit; and (5) `agent_workflows/meta_cli.py::meta_repair` calls `_meta.resolve` and `_meta.repair` without catching `MetadataSchemaError`, crashing with an uncaught exception on unmigrated legacy repositories instead of returning a structured exit-2 `CommandResult` naming `aw migrate metadata`. Together these five gaps block five batch C test modules (`x8id25`) and post-cutover lifecycle workflows.
+
+## Scope
+
+In an isolated scratch worktree `.aw/state/otin36/scratch` with both cutover patches applied (including prerequisite plans `hdwqex`, `89mtbl`, `nv3upa`, `fljn9b`, `cugg3w`, and `szykgd`), make `agent_workflows/ipd_lifecycle.py`, `agent_workflows/partition.py`, `agent_workflows/plans.py`, `agent_workflows/check_engine.py::check_status_untooled` and `check_status_untooled_range`, `agent_workflows/hooks/executed_transition_gate.py::check`, `agent_workflows/hooks/backlog_blocking_close_gate.py::check`, and `agent_workflows/meta_cli.py::meta_repair` log-aware while keeping legacy bullet-format parity intact. Add and pass core behavioral test module `tests/test_cutover_log_lifecycle_and_hooks.py` in the scratch worktree, and regenerate `.aw/system/cutover/metastore-code.cutover.patch`. Make no live code changes outside `- Scope-Paths:`.
 
 ## Goal
 

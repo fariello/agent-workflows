@@ -1,25 +1,17 @@
+---
+id: gys47u
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/gys47u.jsonl; use `aw show gys47u`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Attribute finalize's committed half by the run record's exact commit SHAs before falling back to cohesion
 
-- Date: 2026-09-14
-- Kind: child
-- Concern: `aw ipd finalize` cannot finalize a plan whose lane landed alongside other lanes, because commit-cohesion attribution demands a `--scope-reason` for every path in every commit that touched a shared hot file, including other plans' paths. Ten recovered plans are unfinalizable today.
-- Scope: Add an EXACT attribution source (the run record's per-item `commits[].sha`) ahead of the existing cohesion heuristic in `ipd_lifecycle`, keeping cohesion as the fallback and keeping every fail-closed property. Reader only; no writer, no new gate, no change to the refusal condition.
-- Scope-Paths: agent_workflows/ipd_lifecycle.py, tests/test_finalize_exact_attribution.py
-- Item-Dependencies: none
-- Status: executed
-- Set: scopeexact
-- Order: 1
-- Highest E allocated: 05
-- Author: recovery-agent
-- Id: gys47u
-- From-Backlog: 7ts6ek
+## Concern
 
-## Workflow history
-- 2026-09-14 executed (opencode/its_direct-pt3-claude-opus-5): Exact run-record attribution added ahead of commit cohesion; all E/V items verified with pasted evidence, 12 new tests, whole suite 7308 passed.
-- 2026-09-14 approved (aw set, --by-human): Maintainer instruction 2026-09-14: 'Why not? That does not sound like we're ready to move forward and complete all the plans.' in direct response to this defect being filed as backlog 7ts6ek and deferred. That is an explicit instruction to fix it rather than file it, so it is recorded here as the approval attestation per the AGENTS.md contract for acting on a backlog item, and no separate approve round trip is taken. Both open questions are resolved from repository evidence; neither is blocking.
+`aw ipd finalize` cannot finalize a plan whose lane landed alongside other lanes, because commit-cohesion attribution demands a `--scope-reason` for every path in every commit that touched a shared hot file, including other plans' paths. Ten recovered plans are unfinalizable today.
 
-- 2026-09-14 draft (recovery-agent): created.
-- 2026-09-14 authored (recovery-agent): completed from the measured 2026-09-14 recovery incident; graduated from backlog `7ts6ek`.
+## Scope
+
+Add an EXACT attribution source (the run record's per-item `commits[].sha`) ahead of the existing cohesion heuristic in `ipd_lifecycle`, keeping cohesion as the fallback and keeping every fail-closed property. Reader only; no writer, no new gate, no change to the refusal condition.
 
 ## Goal
 

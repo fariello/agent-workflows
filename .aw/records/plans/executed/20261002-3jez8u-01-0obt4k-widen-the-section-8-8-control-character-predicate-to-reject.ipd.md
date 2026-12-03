@@ -1,29 +1,17 @@
+---
+id: 0obt4k
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/0obt4k.jsonl; use `aw show 0obt4k`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Widen the Section 8.8 control-character predicate to reject bidi overrides and isolates
 
-- Date: 2026-10-02
-- Kind: child
-- Concern: Spec `attention-registry-and-cross-tree-status` Section 8.8 requires that "Any C0/C1 control character (including ANSI escape sequences, NUL, and bidi controls) in a descriptive field is a contract violation", but the predicate that enforces it, `attention_contract.is_safe_descriptive` via `attention_contract._CONTROL_CHAR_RE` (`[\x00-\x1f\x7f-\x9f]`), matches only C0, C1 and DEL. The bidi overrides and isolates (U+202A..U+202E, U+2066..U+2069) are Unicode general category `Cf` and lie OUTSIDE that range, so the predicate the contract names returns True for a value carrying them. Measured in this lane: `A.is_safe_descriptive("fix auth \u202ereversed\u202c now")` returns `True`, `A.validate_gate_ref("external", <same>)` returns `True`, and both `specs._refuse_unsafe_descriptive` and `backlog._refuse_unsafe_descriptive` return `None` (accept) for it. This is the classic Trojan Source presentation attack reaching a human terminal and an agent's context, which is the exact trust boundary Section 8.8 exists to defend.
-- Scope: Widen `_CONTROL_CHAR_RE` ONCE, in `attention_contract`, to additionally match the nine bidi overrides and isolates, so every existing reader of that one definition (`is_safe_descriptive`, `validate_gate_ref`, the specs/backlog/status_set/releases refusal helpers, and the `attention.unsafe-field` check rule) inherits the fix with no second character class. Resolve Section 8.8's internally inconsistent sentence by amending the spec to name the code points. Add behavioral tests. EXCLUDES the zero-width and formatting members of `Cf` (U+200B..U+200D, U+00AD, U+FEFF), which are measured present in legitimate prose, and excludes the length bound, the renderer-side neutralizer (`llnvwj`/`qpw45x`), and any change to `escape_detail`.
-- Scope-Paths: agent_workflows/attention_contract.py, tests/test_attention_contract.py, tests/test_bidi_control_rejection.py, .aw/records/specs/implemented/20260808-1945-01-attention-registry-and-cross-tree-status.spec.md, CHANGELOG.md
-- Item-Dependencies: none
-- Status: executed
-- Readiness: go-pending-approval
-- Work-Kind: chore
-- Priority: low
-- From-Backlog: 3jez8u
-- Set: 3jez8u
-- Order: 1
-- Highest E allocated: 05
-- Author: opencode its_direct/pt3-claude-opus-5-1m-us
-- Id: 0obt4k
+## Concern
 
-## Workflow history
-- 2026-10-03 executed (aw agy run model=Gemini-3.8-Flash-High): aw agy run self-finalize: 0obt4k verified (set 3jez8u, attempt 1).
-- 2026-10-03 approved (aw set): status set to approved
+Spec `attention-registry-and-cross-tree-status` Section 8.8 requires that "Any C0/C1 control character (including ANSI escape sequences, NUL, and bidi controls) in a descriptive field is a contract violation", but the predicate that enforces it, `attention_contract.is_safe_descriptive` via `attention_contract._CONTROL_CHAR_RE` (`[\x00-\x1f\x7f-\x9f]`), matches only C0, C1 and DEL. The bidi overrides and isolates (U+202A..U+202E, U+2066..U+2069) are Unicode general category `Cf` and lie OUTSIDE that range, so the predicate the contract names returns True for a value carrying them. Measured in this lane: `A.is_safe_descriptive("fix auth \u202ereversed\u202c now")` returns `True`, `A.validate_gate_ref("external", <same>)` returns `True`, and both `specs._refuse_unsafe_descriptive` and `backlog._refuse_unsafe_descriptive` return `None` (accept) for it. This is the classic Trojan Source presentation attack reaching a human terminal and an agent's context, which is the exact trust boundary Section 8.8 exists to defend.
 
-- 2026-10-02 reviewed (aw set): /plan-review (opencode its_direct/pt3-claude-opus-5.5-1m-us): APPROVE WITH REVISIONS APPLIED; PR-001, PR-002, PR-003, PR-004, PR-005, PR-006. Review record: .aw/records/reviews/20261002-3jez8u-01-0obt4k-widen-the-section-8-8-control-character-predicate-to-reject.review.md
-- 2026-10-02 to-review (opencode its_direct/pt3-claude-opus-5-1m-us): Authored from backlog `3jez8u`, which is the carrier the sibling plan `qpw45x` (Set `llnvwj`) filed for its deferred bidi row and its OQ-05. BOTH questions the item left open are RESOLVED from corpus measurement rather than deferred (OQ-01 and OQ-02): the character set is the TARGETED nine bidi code points and NOT the whole `Cf` category, because the category also contains zero-width characters this lane measured in three legitimate tracked files; and the fix WIDENS the one shared predicate rather than forking a second class, because the item's own warning about blast radius is answered by a census showing zero affected values. The decisive measurement is that across 36252 front-matter-style field lines in every tracked Markdown file there are ZERO bidi controls, ZERO `Cf` characters of any kind, ZERO directional marks, and ZERO strong-RTL characters, so the widening rejects nothing that exists and breaks no legitimate text.
-- 2026-10-02 draft (opencode its_direct/pt3-claude-opus-5-1m-us): created.
+## Scope
+
+Widen `_CONTROL_CHAR_RE` ONCE, in `attention_contract`, to additionally match the nine bidi overrides and isolates, so every existing reader of that one definition (`is_safe_descriptive`, `validate_gate_ref`, the specs/backlog/status_set/releases refusal helpers, and the `attention.unsafe-field` check rule) inherits the fix with no second character class. Resolve Section 8.8's internally inconsistent sentence by amending the spec to name the code points. Add behavioral tests. EXCLUDES the zero-width and formatting members of `Cf` (U+200B..U+200D, U+00AD, U+FEFF), which are measured present in legitimate prose, and excludes the length bound, the renderer-side neutralizer (`llnvwj`/`qpw45x`), and any change to `escape_detail`.
 
 ## Goal
 
@@ -146,7 +134,7 @@ All findings were driven in this lane. Each is reproducible with the command or 
 
 ## Spec / documentation sync
 
-E-05 amends `.aw/records/specs/implemented/20260808-1945-01-attention-registry-and-cross-tree-status.spec.md` Section 8.8's control-character bullet and adds a `CHANGELOG.md` entry. The spec path is declared in `- Scope-Paths:` so both runners announce the declared spec edit before the run and reconcile it at run end. WHY the amendment is REQUIRED rather than optional: the sentence being enforced is internally inconsistent (its parenthetical names bidi controls while the phrase it qualifies, "C0/C1", does not contain them), and the implementation followed the narrower half. Fixing the code without fixing the sentence would leave the contract still readable as licensing the narrow behavior, so the next author could "correct" the code back. The amendment WIDENS the enforced contract and relaxes nothing, and it records the deliberate zero-width exclusion with its measurement so the boundary is a documented decision rather than an accident.
+E-05 amends `.aw/records/specs/implemented/20260808-9143a1-01-9143a1-attention-registry-and-cross-tree-status.spec.md` Section 8.8's control-character bullet and adds a `CHANGELOG.md` entry. The spec path is declared in `- Scope-Paths:` so both runners announce the declared spec edit before the run and reconcile it at run end. WHY the amendment is REQUIRED rather than optional: the sentence being enforced is internally inconsistent (its parenthetical names bidi controls while the phrase it qualifies, "C0/C1", does not contain them), and the implementation followed the narrower half. Fixing the code without fixing the sentence would leave the contract still readable as licensing the narrow behavior, so the next author could "correct" the code back. The amendment WIDENS the enforced contract and relaxes nothing, and it records the deliberate zero-width exclusion with its measurement so the boundary is a documented decision rather than an accident.
 
 ## Open questions
 
@@ -406,7 +394,7 @@ Validation-state rule: inspect evidence in a separate pass. Do not mark a `V-*` 
 - [x] V-05 validates E-05
   - Required evidence: paste the spec diff showing Section 8.8's control-character bullet now names C0, C1, DEL and the nine bidi code points, records the deliberately-excluded zero-width set (U+200B..U+200D, U+00AD, U+FEFF) with the F-3 occurrence counts, and states which half of the original sentence governs and why. Confirm by inspection and state explicitly that A14's text and requirement F10's wording are UNCHANGED, that the spec's `- Status:` still reads `implemented`, and that the ONLY `## Workflow history` change is the one new `note (aw specs): AMENDED by plan 0obt4k` record written by the pasted `aw specs note` command (no `aw specs set` was run). Paste the `CHANGELOG.md` entry and state that it contains no em or en dash, and paste an `aw check` run showing no new finding on the amended spec.
   - Observed evidence: PASS. Spec Section 8.8 amended and recorded with aw specs note; CHANGELOG.md updated without em/en dashes; aw specs check passes.
-    `git diff .aw/records/specs/implemented/20260808-1945-01-attention-registry-and-cross-tree-status.spec.md`:
+    `git diff .aw/records/specs/implemented/20260808-9143a1-01-9143a1-attention-registry-and-cross-tree-status.spec.md`:
     ```diff
     diff --git a/.aw/records/specs/implemented/20260808-1945-01-attention-registry-and-cross-tree-status.spec.md b/.aw/records/specs/implemented/20260808-1945-01-attention-registry-and-cross-tree-status.spec.md
     index 77ce2d1c5..5bbfdcc0d 100644

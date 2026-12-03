@@ -1,27 +1,17 @@
+---
+id: evgi9n
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/evgi9n.jsonl; use `aw show evgi9n`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Decouple self-finalize from the verifier turn and earn integration with a driver-run suite instead of an agent self-claim
 
-- Date: 2026-08-31
-- Kind: child
-- Concern: `self_finalize` defaults TRUE and `validate` defaults FALSE, but the self-finalize gate additionally requires `verify_disp == "verified"`, which only the verifier turn ever sets. So in the SHIPPED DEFAULT configuration self-finalize is on and can never fire: every item ends `substantially-complete` with its lane preserved and nothing integrates.
-- Scope: Make the self-finalize gate reachable when validation is off by requiring a DRIVER-RUN test suite (exit 0, zero failures) instead of the verifier's verdict, and stop conflating "no verifier ran" with "the verifier said no". Both drivers. Does NOT weaken `aw ipd finalize`'s own fail-closed gate, does NOT change behavior when `--validate` is passed, and does NOT add per-model or per-profile defaults (those belong to `runprofile-01` `f2mrsw`, which owns the profile schema).
-- Scope-Paths: agent_workflows/oc_runipd.py, agent_workflows/agy_runipd.py, tests/test_oc_runipd.py, tests/test_novalnomerge_integration.py
-- Item-Dependencies: none
-- Status: executed
-- Set: novalnomerge
-- Order: 1
-- Highest E allocated: 07
-- Author: opencode/its_direct/pt3-claude-opus-5-1m-us
-- Id: evgi9n
-- From-Backlog: vju5ba
-- Blocks-Release: next
+## Concern
 
-## Workflow history
-- 2026-09-01 executed (opencode/its_direct/pt3-claude-opus-5-1m-us): Executed E-01..E-07 directly in-session (maintainer directed: this plan's scope IS the two runner modules, so a runner execution would have the driver rewriting itself while running, and the fix cannot retroactively change its own run's self-finalize decision). All seven V-items carry pasted evidence. 23 new tests, every central assertion sabotage-verified by deliberately breaking the branch and observing the failure. Bare suite 3886 passed (baseline 3863 plus exactly the 23 added), zero regressions; the single failure is the pre-existing environmental opencode-recovery transcript scan. Review found and fixed a BLOCKER in the plan first: running the gating suite in the lane would have kept the gate closed forever (36 pass in primary vs 15 fail in a lane, the dh0uno bug). [Scope reconciliation - in-scope-unmodified agent_workflows/agy_runipd.py: modified and committed in 5ed8575a; same re-frozen-base reason; in-scope-unmodified agent_workflows/oc_runipd.py: modified and committed in 5ed8575a; the finalize base was re-frozen AFTER that code commit, so it reads as unmodified relative to the new base; in-scope-unmodified tests/test_novalnomerge_integration.py: created and committed in 5ed8575a; same re-frozen-base reason; in-scope-unmodified tests/test_oc_runipd.py: declared in Scope-Paths but genuinely NOT modified: the new tests live in their own module and no existing assertion there needed changing, since its 89 tests still pass unchanged. Declaring it was over-scope in the plan, not an unfinished edit.]
-- 2026-08-31 approved (aw set, --by-human): Maintainer approved 2026-08-31 in session, after plan-review round 1 (APPROVE WITH REVISIONS APPLIED; PR-001 BLOCKER and PR-002 MED both fixed; self-review disclosed). Maintainer directed direct in-session implementation rather than aw oc run, to avoid the bootstrap problem of the driver editing itself mid-run.
-- 2026-08-31 reviewed (opencode/its_direct/pt3-claude-opus-5-1m-us): plan-review round 1: APPROVE WITH REVISIONS APPLIED; PR-001 (BLOCKER) and PR-002 (MED), both FIXED. SELF-REVIEW DISCLOSED: I authored this plan earlier in the same session, so this is a self-check and not an independent review; I reviewed it by attacking the assumptions I never MEASURED rather than re-reading my own reasoning, which is what found the blocker. PR-001: E-01 told the driver to run the gating suite in the LANE worktree, which would have made the plan useless. MEASURED at HEAD fbc8b32d: tests/test_run_viewer.py gives 36 passed in the PRIMARY checkout and 15 failed, 20 passed in .aw/worktrees/2c122z, all 15 being the run_viewer/state-resolution family (the dh0uno signature). A lane-run suite is permanently red for reasons unrelated to the executing plan, so the new gate would never open and the symptom 'nothing integrates' would survive with a new cause. The plan even contradicted itself, since its own Required tests section already mandated the primary checkout. Fixed: E-01 now mandates the primary checkout with the honest limit that this validates the TREE, not the lane in isolation. PR-002: E-01 passed a timeout but fixed no value, and capture_command's shipped default is 60.0s against a ~37s suite, so ~23s of headroom would turn a passing suite into exit 124 and (correctly per E-02) refuse integration. Fixed: explicit timeout >= 900s required. Mitigating measurement recorded: capture_command already returns 124 on timeout and 127 on other exceptions rather than raising, so fail-closed needs no new exception handling. Added F-10 and F-11; V-01 and V-02 evidence requirements widened. Two reversible decisions recorded. Review artifact: .aw/records/reviews/20260831-novalnomerge-01-evgi9n-decouple-self-finalize-from-the-verifier-turn.review.md
+`self_finalize` defaults TRUE and `validate` defaults FALSE, but the self-finalize gate additionally requires `verify_disp == "verified"`, which only the verifier turn ever sets. So in the SHIPPED DEFAULT configuration self-finalize is on and can never fire: every item ends `substantially-complete` with its lane preserved and nothing integrates.
 
-- 2026-08-31 to-review (opencode/its_direct/pt3-claude-opus-5-1m-us): graduated from backlog `vju5ba`, inheriting its `- Blocks-Release: next` gate. The item's Q1 (should integration depend on verification at all) is answered by MAINTAINER RULING, recorded as F-6: measured on this model the verifier turn added only nits at about 33% cost, so integration must NOT require it; the trust signal becomes a driver-run suite. Q2 (warn loudly) is REJECTED as the primary fix, also by maintainer ruling: warning that the default configuration is broken documents the bug instead of fixing it. Q3 (terminal-state conflation) is adopted as E-05. Q4 (selective verification) and per-model defaults are deferred to `runprofile-01` (`f2mrsw`), which owns the profile schema and depends on nothing.
-- 2026-08-31 draft (opencode/its_direct/pt3-claude-opus-5-1m-us): created.
+## Scope
+
+Make the self-finalize gate reachable when validation is off by requiring a DRIVER-RUN test suite (exit 0, zero failures) instead of the verifier's verdict, and stop conflating "no verifier ran" with "the verifier said no". Both drivers. Does NOT weaken `aw ipd finalize`'s own fail-closed gate, does NOT change behavior when `--validate` is passed, and does NOT add per-model or per-profile defaults (those belong to `runprofile-01` `f2mrsw`, which owns the profile schema).
 
 ## Goal
 

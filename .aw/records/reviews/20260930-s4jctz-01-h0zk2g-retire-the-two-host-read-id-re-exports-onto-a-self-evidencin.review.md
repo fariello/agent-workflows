@@ -1,10 +1,9 @@
+---
+subject: h0zk2g
+subject_type: ipd
+---
+<!-- aw-managed: review metadata lives in .aw/records/meta/h0zk2g.jsonl; use aw show h0zk2g; agents read .aw/AGENT_QUICKSTART.md -->
 # Review findings: plan h0zk2g
-
-- Subject-Id: h0zk2g
-- Subject-Type: ipd
-- Reviewed-At: 2026-10-07
-- Reviewer: opencode/its_direct/pt3-claude-opus-5.5-1m-us
-- Verdict: APPROVE WITH REVISIONS APPLIED
 
 ## Round 1
 

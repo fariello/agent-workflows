@@ -1,24 +1,17 @@
+---
+id: iw1wlx
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/iw1wlx.jsonl; use `aw show iw1wlx`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: unified check engine core
 
-- Date: 2026-08-18
-- Kind: child
-- Concern: awcheck Order 01 (spec 20260818-1525-01; TODO item 19). Build ONE check-engine module that, per record TYPE, composes the EXISTING validators into a single result: name-conformity + front-matter/status conformity + reference integrity, all emitted as the shared `artifact_core.Drift` list. This is the engine the `aw check <type>` verb (awcmdsurf Order 02) routes into. Reuse the per-type validators; do NOT reimplement them.
-- Scope: ONE new module `agent_workflows/check_engine.py` + ONE test file `tests/test_check_engine.py`. IN: a `check_type(repo_root, record_type, names_only=False, legacy=False) -> List[Drift]` that dispatches to the right existing validators for the type, and a `check_types(repo_root, types, ...)` fan-out; a `SUPPORTED = {...}` map of which check kinds each type supports. OUT: the id6/setid COLLISION check (awcheck Order 02), the `--legacy` flag plumbing + stale-message fix + ipd-lint integration (awcheck Order 03), the CLI verb wiring (awcmdsurf Order 02). This Order builds the composable ENGINE and its tests only; `legacy` is accepted as a passthrough parameter but its behavior is finished in Order 03.
-- Status: executed
-- Set: awcheck
-- Order: 1
-- Highest E allocated: 05
-- Author: opencode Opus 4.8 (its_direct/pt3-claude-opus-4.8-1m-us)
-- Id: iw1wlx
+## Concern
 
-## Workflow history
+awcheck Order 01 (spec 20260818-syhlhc-01; TODO item 19). Build ONE check-engine module that, per record TYPE, composes the EXISTING validators into a single result: name-conformity + front-matter/status conformity + reference integrity, all emitted as the shared `artifact_core.Drift` list. This is the engine the `aw check <type>` verb (awcmdsurf Order 02) routes into. Reuse the per-type validators; do NOT reimplement them.
 
-- 2026-08-18 draft (opencode Opus 4.8 (its_direct/pt3-claude-opus-4.8-1m-us)): created.
-- 2026-08-18 authored (opencode Opus 4.8): Medium-grade from investigation (Drift artifact_core.py:247; validate_spec specs.py:128; validate_item backlog.py:129; check_drift plans_index.py:235 + research_index.py:231; is_conformant normalize_plan_names.py:205).
-- 2026-08-18 /plan-review (Antigravity (Gemini 3.7 Flash High)): APPROVE; verified citations against artifact_core.py:247, specs.py:128, backlog.py:129, plans_index.py:235, and normalize_plan_names.py:205; structural lint conforming; no findings; no open questions; GO - PENDING HUMAN APPROVAL.
-- 2026-08-18 /plan-review (opencode Opus 4.8): APPROVE; re-review (opencode): verified validate_spec/validate_item/check_drift/is_conformant/Drift citations; conforming; no findings.
-- 2026-08-18 /plan-review (opencode Opus 4.8, RIGOROUS): APPROVE WITH REVISIONS APPLIED. Empirically verified real signatures + the live dir-resolver. PR-001 (MEDIUM): E-02's hand-rolled `Path(__file__).parent.parent/.aw/system/...` normalizer path is non-portable and BREAKS when pip-installed; replaced with `engine.resolve_source_root(None)` (cli.py:2890 pattern). PR-002 (LOW): E-03 passed `limit=None` to `check_drift` whose param is an int; corrected to omit it. PR-003 (HIGH): `check_names` walked `resolve_record_read_paths(record_type)`, which RAISES `Invalid record or state class` for `backlog`/`roadmaps` (both in SUPPORTED but NOT RecordClass members) - a guaranteed crash; added a `_type_dirs` helper that branches per type (backlog->BACKLOG_ROOTS, roadmaps->.aw/records/roadmaps, else resolve_record_read_paths) + file de-dup by resolved path. (Prior APPROVE passes, incl. my first re-review, missed all three by checking citations but not signatures/portability/live-resolver behavior.) Conforms at review-finalize. GO - PENDING HUMAN APPROVAL.
-- 2026-08-18 executed (opencode Opus 4.8): E-01..E-05 performed, V-01..V-05 pass; check_engine.py + tests committed; 7 module tests pass (full suite at Set boundary).
+## Scope
+
+ONE new module `agent_workflows/check_engine.py` + ONE test file `tests/test_check_engine.py`. IN: a `check_type(repo_root, record_type, names_only=False, legacy=False) -> List[Drift]` that dispatches to the right existing validators for the type, and a `check_types(repo_root, types, ...)` fan-out; a `SUPPORTED = {...}` map of which check kinds each type supports. OUT: the id6/setid COLLISION check (awcheck Order 02), the `--legacy` flag plumbing + stale-message fix + ipd-lint integration (awcheck Order 03), the CLI verb wiring (awcmdsurf Order 02). This Order builds the composable ENGINE and its tests only; `legacy` is accepted as a passthrough parameter but its behavior is finished in Order 03.
 
 ## Goal
 

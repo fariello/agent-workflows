@@ -1,29 +1,17 @@
+---
+id: 4mv9ul
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/4mv9ul.jsonl; use `aw show 4mv9ul`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Verify the five aw oc profile leaves stay declared and the whole-CLI declaration test is enforced
 
-- Date: 2026-10-11
-- Kind: child
-- Concern: Backlog `vxqtqm` reports five `aw oc profile` parser leaves undeclared in `command_surface.COMMAND_INVENTORY` and a whole-CLI declaration test that fails only when run alone. That defect was already fixed by executed plan `0yrtne` (graduated from the duplicate backlog item `4fe3al`); this plan re-verifies the fix at execution HEAD and closes the duplicate with evidence.
-- Scope: Verification of the existing declarations and the test's enforcement in the bare suite and in the CI `output-conformance` job. Code edits are permitted ONLY if a regression is measured, and only to the declarations in `agent_workflows/command_surface.py`.
-- Scope-Paths: agent_workflows/command_surface.py, tests/test_command_surface_declarations.py
-- Item-Dependencies: none
-- Status: executed
-- Readiness: go-pending-approval
-- Work-Kind: chore
-- Priority: low
-- From-Backlog: vxqtqm
-- Set: vxqtqm
-- Order: 1
-- Highest E allocated: 03
-- Author: opencode Claude Opus
-- Id: 4mv9ul
+## Concern
 
-## Workflow history
-- 2026-10-13 executed (aw agy run model=Gemini-3.8-Flash-High): aw agy run self-finalize: 4mv9ul verified (set vxqtqm, attempt 1). [Scope reconciliation - in-scope-unmodified agent_workflows/command_surface.py: declared-but-unmodified (auto-acknowledged by aw agy run); in-scope-unmodified tests/test_command_surface_declarations.py: declared-but-unmodified (auto-acknowledged by aw agy run)] [Scope delta - no declared Scope-Paths were modified since the frozen base (2 declared path(s) unmodified; work may have landed before the begin baseline or not at all): agent_workflows/command_surface.py, tests/test_command_surface_declarations.py]
-- 2026-10-12 approved (aw set): status set to approved
+Backlog `vxqtqm` reports five `aw oc profile` parser leaves undeclared in `command_surface.COMMAND_INVENTORY` and a whole-CLI declaration test that fails only when run alone. That defect was already fixed by executed plan `0yrtne` (graduated from the duplicate backlog item `4fe3al`); this plan re-verifies the fix at execution HEAD and closes the duplicate with evidence.
 
-- 2026-10-12 reviewed (opencode/its_direct/pt3-claude-opus-5.5-1m-us): /plan-review (opencode/its_direct/pt3-claude-opus-5.5-1m-us): APPROVE WITH REVISIONS APPLIED; PR-001 (MEDIUM, fixed: bars by named tests and node ids, not counts; collection under default addopts proven), PR-002 (LOW, fixed: execution contract and finalize ownership). F-1..F-3 re-measured at HEAD dbde69ccb. Record: .aw/records/reviews/20261011-vxqtqm-01-4mv9ul-verify-the-five-aw-oc-profile-leaves-stay-declared-and-the-w.review.md.
-- 2026-10-12 draft (opencode Claude Opus): created.
-- 2026-10-12 to-review (opencode Claude Opus): authored from backlog `vxqtqm`; found already fixed by executed plan `0yrtne`, so the plan is verification-only.
+## Scope
+
+Verification of the existing declarations and the test's enforcement in the bare suite and in the CI `output-conformance` job. Code edits are permitted ONLY if a regression is measured, and only to the declarations in `agent_workflows/command_surface.py`.
 
 ## Goal
 

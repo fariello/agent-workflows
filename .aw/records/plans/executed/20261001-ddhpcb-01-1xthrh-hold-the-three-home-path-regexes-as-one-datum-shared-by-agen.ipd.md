@@ -1,30 +1,17 @@
+---
+id: 1xthrh
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/1xthrh.jsonl; use `aw show 1xthrh`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Hold the three home-path regexes as one datum shared by agent_schema and leak_sanitizer
 
-- Date: 2026-10-01
-- Kind: child
-- Concern: The three home-path detection regexes are stated TWICE, character for character, with no shared constant and nothing that fails when one copy drifts. Measured in this lane at HEAD `d248dd5df`: `agent_schema._HOME_PATH_RE` states them as ONE fused alternation, while `leak_sanitizer._FAIL_PATTERNS` states the same three bodies as three separately named rules (`home-path`, `users-path`, `windows-home`). The bodies are not merely equivalent, they are byte-identical: joining the sanitizer's three patterns as `"(?:" + "|".join(...) + ")"` reproduces the fused pattern EXACTLY (measured: `rebuilt == fused` is `True`). Neither module imports the other, and no test asserts the two definitions agree, so a fix applied to one silently leaves the other stale. That matters because the two copies gate DIFFERENT surfaces: the fused copy decides whether an `aw.agent/v1` record is refused as leaking (`agent_schema.sanitize_evidence_item`, `agent_schema.validate_agent_record`), and the three-rule copy decides whether the pre-commit hook and CI refuse a commit (`leak_sanitizer.build_ruleset` -> `leak_sanitizer.scan_text`). A drift that loosens one leaves the other still passing, so the repository would report clean on exactly the surface that stopped detecting.
-- Scope: IN: introduce a single stdlib-only leaf datum module naming the three home-path classes once (pattern body plus the cheap required-substring prefilter each needs), and derive BOTH existing surfaces from it with ZERO change to any pattern byte, any rule name, or any rule ORDER; add a cross-module agreement test that is SENSITIVE to divergence (perturbing the datum must move both derived surfaces together, and a corpus differential must fail if either copy drifts). OUT: the REWRITE patterns on either side, namely `agent_schema._REDACT_WINDOWS_HOME_RE` / `_REDACT_POSIX_HOME_RE` / `_REDACT_USERS_HOME_RE` and `leak_sanitizer._HOME_ANY_RE` / `_USERS_ANY_RE`, whose bodies DELIBERATELY differ from the detectors (they carry capture groups and lookaheads and intentionally drop the placeholder exemptions, because a rewrite must neutralize a path the detector is content to ignore) and which `tests/test_json_surface_leak_posture.py` already pins against the detector; the five NON-home rows of `_FAIL_PATTERNS` (`vc-home`, `private-repo`, `other-account`, `session-id`, `handle`) and their `_REQUIRED_RULE_SUBSTRINGS` entries, which encode maintainer-specific fragments unrelated to home paths; `run_analytics_privacy.pseudonymize_paths`' own path regexes, which pseudonymize rather than detect and answer to a different contract; the per-rule severity model, allowlists, and config gating in `build_ruleset`; and any change to WHICH inputs are detected.
-- Scope-Paths: agent_workflows/home_path_patterns.py, agent_workflows/agent_schema.py, agent_workflows/leak_sanitizer.py, tests/test_home_path_pattern_source.py
-- Item-Dependencies: none
-- Status: executed
-- Readiness: go-pending-approval
-- Work-Kind: chore
-- Priority: medium
-- From-Backlog: ddhpcb
-- Set: ddhpcb
-- Order: 1
-- Highest E allocated: 04
-- Author: opencode/its_direct/pt3-claude-opus-5-1m-us
-- Id: 1xthrh
+## Concern
 
-## Workflow history
-- 2026-10-03 executed (aw agy run model=Gemini-3.8-Flash-High): aw agy run self-finalize: 1xthrh verified (set ddhpcb, attempt 1).
-- 2026-10-03 approved (aw set): status set to approved
-- 2026-10-02 reviewed (aw set): /plan-review: APPROVE WITH REVISIONS APPLIED; PR-001..PR-005 fixed
+The three home-path detection regexes are stated TWICE, character for character, with no shared constant and nothing that fails when one copy drifts. Measured in this lane at HEAD `d248dd5df`: `agent_schema._HOME_PATH_RE` states them as ONE fused alternation, while `leak_sanitizer._FAIL_PATTERNS` states the same three bodies as three separately named rules (`home-path`, `users-path`, `windows-home`). The bodies are not merely equivalent, they are byte-identical: joining the sanitizer's three patterns as `"(?:" + "|".join(...) + ")"` reproduces the fused pattern EXACTLY (measured: `rebuilt == fused` is `True`). Neither module imports the other, and no test asserts the two definitions agree, so a fix applied to one silently leaves the other stale. That matters because the two copies gate DIFFERENT surfaces: the fused copy decides whether an `aw.agent/v1` record is refused as leaking (`agent_schema.sanitize_evidence_item`, `agent_schema.validate_agent_record`), and the three-rule copy decides whether the pre-commit hook and CI refuse a commit (`leak_sanitizer.build_ruleset` -> `leak_sanitizer.scan_text`). A drift that loosens one leaves the other still passing, so the repository would report clean on exactly the surface that stopped detecting.
 
-- 2026-10-02 /plan-review (opencode its_direct/pt3-claude-opus-5.5-1m-us): APPROVE WITH REVISIONS APPLIED; PR-001, PR-002, PR-003, PR-004, PR-005. Re-measured at HEAD `45529f342`: F-01 byte identity `True`, flags 32, first three `_FAIL_PATTERNS` keys and prefilters as stated, prefilter coherence holds, `_ALLOWED_PATHS` as stated, pattern-literal rows scan clean, the six regression modules give `119 passed`, `aw sanitize --agent` clean. Fixed: a mutation test that could not detect a re-forked consumer (replaced with subprocess derivation sensitivity plus a fork proof), a docstring-example leak trap, an order-hiding `sorted` in V-01, STOP-on-scope wording and missing lifecycle/commit-verification contract, `Owner: none` on a self-resolved question.
-- 2026-10-01 to-review (opencode/its_direct/pt3-claude-opus-5-1m-us): authored from backlog item `ddhpcb`; resolved that item's open question (shared constant versus agreement test) from repository evidence and recorded the resolution in OQ-01.
-- 2026-10-01 draft (opencode-agent): created.
+## Scope
+
+IN: introduce a single stdlib-only leaf datum module naming the three home-path classes once (pattern body plus the cheap required-substring prefilter each needs), and derive BOTH existing surfaces from it with ZERO change to any pattern byte, any rule name, or any rule ORDER; add a cross-module agreement test that is SENSITIVE to divergence (perturbing the datum must move both derived surfaces together, and a corpus differential must fail if either copy drifts). OUT: the REWRITE patterns on either side, namely `agent_schema._REDACT_WINDOWS_HOME_RE` / `_REDACT_POSIX_HOME_RE` / `_REDACT_USERS_HOME_RE` and `leak_sanitizer._HOME_ANY_RE` / `_USERS_ANY_RE`, whose bodies DELIBERATELY differ from the detectors (they carry capture groups and lookaheads and intentionally drop the placeholder exemptions, because a rewrite must neutralize a path the detector is content to ignore) and which `tests/test_json_surface_leak_posture.py` already pins against the detector; the five NON-home rows of `_FAIL_PATTERNS` (`vc-home`, `private-repo`, `other-account`, `session-id`, `handle`) and their `_REQUIRED_RULE_SUBSTRINGS` entries, which encode maintainer-specific fragments unrelated to home paths; `run_analytics_privacy.pseudonymize_paths`' own path regexes, which pseudonymize rather than detect and answer to a different contract; the per-rule severity model, allowlists, and config gating in `build_ruleset`; and any change to WHICH inputs are detected.
 
 ## Goal
 
@@ -119,7 +106,7 @@ Regression surfaces that must stay green, because they are the existing pins on 
 
 ## Spec / documentation sync
 
-N/A with reason. No spec governs these pattern definitions: grepping `.aw/records/specs/` for `leak_sanitizer`, `leak-sanitizer` and `_HOME_PATH_RE` returns only incidental mentions (`20260910-2lcqno-01-...-setid-shared-topic-label-and-type-scoped-resolution.spec.md`, `20260808-0004-01-artifact-organization-plans-adopter.spec.md`, `20260828-pqsx96-01-...-agent-adherence-invariant-catalog.spec.md`), none of which states the home-path grammar or the rule set. No user-facing documentation changes either: no rule name, no CLI output, no exit code and no detected input changes, so there is nothing for a reader to learn. The `leak_sanitizer` module docstring's severity-split description stays accurate as written.
+N/A with reason. No spec governs these pattern definitions: grepping `.aw/records/specs/` for `leak_sanitizer`, `leak-sanitizer` and `_HOME_PATH_RE` returns only incidental mentions (`20260910-2lcqno-01-...-setid-shared-topic-label-and-type-scoped-resolution.spec.md`, `20260808-w5hwa2-01-w5hwa2-artifact-organization-plans-adopter.spec.md`, `20260828-pqsx96-01-...-agent-adherence-invariant-catalog.spec.md`), none of which states the home-path grammar or the rule set. No user-facing documentation changes either: no rule name, no CLI output, no exit code and no detected input changes, so there is nothing for a reader to learn. The `leak_sanitizer` module docstring's severity-split description stays accurate as written.
 
 ## Open questions
 

@@ -1,10 +1,9 @@
+---
+subject: prpipy
+subject_type: ipd
+---
+<!-- aw-managed: review metadata lives in .aw/records/meta/prpipy.jsonl; use aw show prpipy; agents read .aw/AGENT_QUICKSTART.md -->
 # Review: Honor the operator's typed run order and announce every reordering
-
-- Subject-Id: prpipy
-- Subject-Type: ipd
-- Reviewed-At: 2026-09-03
-- Reviewer: opencode its_direct/pt3-claude-opus-5-1m-us
-- Verdict: APPROVE WITH REVISIONS APPLIED
 
 ## Round 1
 

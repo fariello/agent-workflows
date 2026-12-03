@@ -31,6 +31,7 @@ import time
 import unittest
 from pathlib import Path
 
+from agent_workflows import artifact_meta as _meta
 from agent_workflows import check_engine as ce
 from agent_workflows import ipd_authoring as A
 from agent_workflows import status_set as SS
@@ -85,24 +86,32 @@ class ScaffoldHistoryClockTests(unittest.TestCase):
         pending.mkdir(parents=True, exist_ok=True)
         cfg = repo / ".aw" / "config"
         cfg.mkdir(parents=True, exist_ok=True)
-        (cfg / "project.json").write_text('{"schema_version": 2}', encoding="utf-8")
+        (cfg / "project.json").write_text(
+            '{"schema_version": 2, "metadata_schema": 2}', encoding="utf-8"
+        )
         return repo, pending
 
-    def _extract_plan_details(self, plan_path: Path) -> tuple[str, str, str]:
-        """Extract (- Date:, draft_history_date, plan_id) from plan markdown."""
+    def _extract_plan_details(
+        self, repo: Path, plan_path: Path
+    ) -> tuple[str, str, str]:
+        """Extract (filename_date, draft_history_date, plan_id) from log-backed metadata."""
         text = plan_path.read_text(encoding="utf-8")
-        front_date = ""
+        mirror = _meta.parse_artifact_mirror(text)
+        plan_id = str(mirror.get("id") or "")
+        ctx = _meta.legacy_context(repo)
+        state = _meta.read(plan_id, project_context=ctx)
+        events = _meta.history(plan_id, project_context=ctx)
+        raw_name = Path(state.path or plan_path.name).name
+        m_date = re.match(r"^(\d{4})(\d{2})(\d{2})-", raw_name)
+        front_date = (
+            f"{m_date.group(1)}-{m_date.group(2)}-{m_date.group(3)}" if m_date else ""
+        )
         draft_date = ""
-        plan_id = ""
-        for line in text.splitlines():
-            if line.startswith("- Date:"):
-                front_date = line.split(":", 1)[1].strip()
-            elif line.startswith("- Id:"):
-                plan_id = line.split(":", 1)[1].strip()
-            elif "draft" in line and "created." in line:
-                m = re.search(r"-\s+(\d{4}-\d{2}-\d{2})\s+draft", line)
-                if m:
-                    draft_date = m.group(1)
+        for ev in events:
+            if ev.get("op") == "create":
+                at_val = str(ev.get("at") or "")
+                draft_date = at_val[:10] if len(at_val) >= 10 else ""
+                break
         return front_date, draft_date, plan_id
 
     def _run_state_check(
@@ -166,7 +175,7 @@ class ScaffoldHistoryClockTests(unittest.TestCase):
                     )
 
                     front_date, draft_date, plan_id = self._extract_plan_details(
-                        plan_path
+                        repo, plan_path
                     )
 
                     # - Date: front-matter metadata field must remain local per DECISIONS.md D55

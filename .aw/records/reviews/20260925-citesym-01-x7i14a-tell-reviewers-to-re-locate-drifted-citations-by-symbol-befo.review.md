@@ -1,10 +1,9 @@
+---
+subject: x7i14a
+subject_type: ipd
+---
+<!-- aw-managed: review metadata lives in .aw/records/meta/x7i14a.jsonl; use aw show x7i14a; agents read .aw/AGENT_QUICKSTART.md -->
 # Review: Tell reviewers to re-locate drifted citations by symbol before calling them false
-
-- Subject-Id: x7i14a
-- Subject-Type: ipd
-- Reviewed-At: 2026-09-25
-- Reviewer: opencode its_direct/pt3-claude-opus-5-1m-us
-- Verdict: APPROVE WITH REVISIONS APPLIED
 
 ## Round 1
 

@@ -1,16 +1,13 @@
-- Id: xv1teq
-- Status: open
-- Set: xv1teq
-- Work-Kind: bug
-- Priority: medium
-- Summary: Fix main regression from 05e11968a in tests/test_run_analytics_review_cost.py ReviewReadinessRecordingTests
-- Short-Description: Fix main regression from 05e11968a in tests/test_run_analytics_review_cost.py ReviewReadinessRecordingTests
-- Blocks-Release: next
-
+---
+id: xv1teq
+status: open
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/xv1teq.jsonl; use `aw show xv1teq`; agents read .aw/AGENT_QUICKSTART.md -->
 > Write and proofread this backlog item per the technical writing standard, `.aw/system/workflows/technical-writing/technical-writing.md` (`.agents/workflows/technical-writing/technical-writing.md` in a legacy-layout install), including requirement 12 (diagrams).
 
-## Workflow history
-- 2026-11-30 created (aw backlog): Fix main regression from 05e11968a in tests/test_run_analytics_review_cost.py ReviewReadinessRecordingTests
+## Summary
+
+Fix main regression from 05e11968a in tests/test_run_analytics_review_cost.py ReviewReadinessRecordingTests
 
 ## Problem and reproduction
 

@@ -1,10 +1,12 @@
+---
+id: qub4s7
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/qub4s7.jsonl; use `aw show qub4s7`; agents read .aw/AGENT_QUICKSTART.md -->
 # Walkthrough: review-lane gate fixes (pay4hs, cm36w7)
 
-- Id: qub4s7
-- Target-Id: pay4hs
-- Date: 2026-11-14
-- Set: revgate
-- Commits: eba40955c (fixes), 13d3c03a8 (related runner output wording)
+## Commits
+
+eba40955c (fixes), 13d3c03a8 (related runner output wording)
 
 ## pay4hs
 

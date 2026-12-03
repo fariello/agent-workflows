@@ -1,32 +1,19 @@
+---
+id: 7eivm2
+status: approved
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/7eivm2.jsonl; use `aw show 7eivm2`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Fix rename archive partition attention board search and check_engine external-record bugs
-
-- Date: 2026-11-24
-- Kind: child
-- Concern: Nine verified CLI, attention-board, and `check_engine` bugs crash or emit false errors whenever records live in a companion repository (`records_backend == "companion"`) or `~/.aw/` (`AW_HOME` / `records_backend == "home"`): (1) `agent_workflows/artifact_rename.py` and `agent_workflows/research_refs.py` (`aw rename`, `aw group`, `aw research mv`, `aw research set-assign`) crash with `ValueError` on unguarded `relative_to(repo_root)` calls, and `artifact_rename.py::find_unrewritable_path_citations` / `_meta_target_for_file` miscompute external directory/owner roots; (2) `agent_workflows/plans_archive.py::apply_shard_moves` and `agent_workflows/research_archive.py::apply_moves` (`aw archive plans`, `aw archive research`) crash with `ValueError` (and `apply_moves` mutates record status on disk before validating move paths); (3) `agent_workflows/cli.py::_offer_records_commit`, `plans_archive.py::_offer_archive_commit`, and `research_archive.py::_offer_archive_commit` run git against `target_repo` instead of the enclosing `record_git_root` and fail on unversioned `~/.aw/` records; (4) `agent_workflows/partition.py` (`collect`, `classify_sets`, `expand_candidates_with_dependencies`, `_is_orchestrator_plan`, `_is_active_member`) joins `repo_root / it.path`, failing on every explicit selector and silently breaking Set classification, dependency expansion, and the orchestrator guard; (5) `agent_workflows/cli.py::_run_plans` (`aw ipd board`) crashes in human mode and leaks absolute paths in JSON/agent mode, while `cli.py::_run_search` (`aw search --short` and `-s`/`--status`) misses `item_map` on external paths; (6) `agent_workflows/attention.py::scan` passes `repo_root` instead of the research root to `research_contract.py::companion_owner_stem` (invalidating the board with `valid: false` on `.data/` files), and `attention.py` joins `repo_root / it.path` in staleness lookup, `_order_primary` (`-o mtime|ctime`), `filter_items_by_selectors`, `_filter_drift_by_selection`, and `run_attention` warning filters; (7) `agent_workflows/plan_readiness.py::review_staleness_index`, `check_engine.py::check_review_stale`, and `plan_readiness.py::_resolve_recheck_review_binding` fail on external companion/`~/.aw/` paths; (8) `agent_workflows/check_engine.py::stale_record_scope_paths`, `resolve_gate_ref`, and `graduated_closable_warnings` fail on logical `.aw/records/...` paths or emit rejected absolute `--evidence` paths; and (9) `agent_workflows/artifact_refs.py::filter_in_flight_plan_edits`, `_is_pending_plan_file`, and `rewrite_scope_path_citations` bypass in-flight receipt protection, disable `Scope-Paths` citation rewriting, or emit absolute paths, while `agent_workflows/ipd_authoring.py::_run_bulk_id_backfill` checks stale local `.aw/records/plans` before stored external placement.
-- Scope: Fix all nine bugs across `agent_workflows/artifact_rename.py`, `agent_workflows/research_refs.py`, `agent_workflows/plans_archive.py`, `agent_workflows/research_archive.py`, `agent_workflows/partition.py`, `agent_workflows/attention.py`, `agent_workflows/plan_readiness.py`, `agent_workflows/check_engine.py`, `agent_workflows/artifact_refs.py`, `agent_workflows/ipd_authoring.py`, and `agent_workflows/cli.py`, with behavioral tests covering companion and `~/.aw/` modes.
-- Scope-Paths: agent_workflows/artifact_rename.py, agent_workflows/research_refs.py, agent_workflows/plans_archive.py, agent_workflows/research_archive.py, agent_workflows/partition.py, agent_workflows/attention.py, agent_workflows/plan_readiness.py, agent_workflows/check_engine.py, agent_workflows/artifact_refs.py, agent_workflows/ipd_authoring.py, agent_workflows/cli.py, tests/test_companion_doctor_and_carriers.py, tests/test_research_companion.py, .aw/records/plans/pending/20261124-comphome-04-7eivm2-fix-rename-archive-partition-attention-board-search-and-chec.ipd.md
-- Item-Dependencies: executed:ywl7uc
-- Status: approved
-- Readiness: go-pending-approval
-- Review-Depth: complex
-- Priority: high
-- Work-Kind: bug
-- Blocks-Release: next
-- Set: comphome
-- Order: 4
-- Highest E allocated: 6
-- Id: 7eivm2
-- Approval: 2026-11-27, recorded via aw ipd set: status set to approved
-- Author: antigravity
 
 > Write and proofread this plan per the technical writing standard, `.aw/system/workflows/technical-writing/technical-writing.md` (`.agents/workflows/technical-writing/technical-writing.md` in a legacy-layout install), including requirement 12 (diagrams).
 
-## Workflow history
+## Concern
 
-- 2026-11-27 approved (aw set): status set to approved
-- 2026-11-25 reviewed (aw set): APPROVE WITH REVISIONS APPLIED; PR-001..PR-007
-- 2026-11-25 /plan-review (antigravity/Gemini 4 Neon (High)): APPROVE WITH REVISIONS APPLIED; PR-001..PR-007
-- 2026-11-24 to-review (antigravity): authored Order 04 child IPD for `/assess-bugs` (Set `comphome`).
+Nine verified CLI, attention-board, and `check_engine` bugs crash or emit false errors whenever records live in a companion repository (`records_backend == "companion"`) or `~/.aw/` (`AW_HOME` / `records_backend == "home"`): (1) `agent_workflows/artifact_rename.py` and `agent_workflows/research_refs.py` (`aw rename`, `aw group`, `aw research mv`, `aw research set-assign`) crash with `ValueError` on unguarded `relative_to(repo_root)` calls, and `artifact_rename.py::find_unrewritable_path_citations` / `_meta_target_for_file` miscompute external directory/owner roots; (2) `agent_workflows/plans_archive.py::apply_shard_moves` and `agent_workflows/research_archive.py::apply_moves` (`aw archive plans`, `aw archive research`) crash with `ValueError` (and `apply_moves` mutates record status on disk before validating move paths); (3) `agent_workflows/cli.py::_offer_records_commit`, `plans_archive.py::_offer_archive_commit`, and `research_archive.py::_offer_archive_commit` run git against `target_repo` instead of the enclosing `record_git_root` and fail on unversioned `~/.aw/` records; (4) `agent_workflows/partition.py` (`collect`, `classify_sets`, `expand_candidates_with_dependencies`, `_is_orchestrator_plan`, `_is_active_member`) joins `repo_root / it.path`, failing on every explicit selector and silently breaking Set classification, dependency expansion, and the orchestrator guard; (5) `agent_workflows/cli.py::_run_plans` (`aw ipd board`) crashes in human mode and leaks absolute paths in JSON/agent mode, while `cli.py::_run_search` (`aw search --short` and `-s`/`--status`) misses `item_map` on external paths; (6) `agent_workflows/attention.py::scan` passes `repo_root` instead of the research root to `research_contract.py::companion_owner_stem` (invalidating the board with `valid: false` on `.data/` files), and `attention.py` joins `repo_root / it.path` in staleness lookup, `_order_primary` (`-o mtime|ctime`), `filter_items_by_selectors`, `_filter_drift_by_selection`, and `run_attention` warning filters; (7) `agent_workflows/plan_readiness.py::review_staleness_index`, `check_engine.py::check_review_stale`, and `plan_readiness.py::_resolve_recheck_review_binding` fail on external companion/`~/.aw/` paths; (8) `agent_workflows/check_engine.py::stale_record_scope_paths`, `resolve_gate_ref`, and `graduated_closable_warnings` fail on logical `.aw/records/...` paths or emit rejected absolute `--evidence` paths; and (9) `agent_workflows/artifact_refs.py::filter_in_flight_plan_edits`, `_is_pending_plan_file`, and `rewrite_scope_path_citations` bypass in-flight receipt protection, disable `Scope-Paths` citation rewriting, or emit absolute paths, while `agent_workflows/ipd_authoring.py::_run_bulk_id_backfill` checks stale local `.aw/records/plans` before stored external placement.
+
+## Scope
+
+Fix all nine bugs across `agent_workflows/artifact_rename.py`, `agent_workflows/research_refs.py`, `agent_workflows/plans_archive.py`, `agent_workflows/research_archive.py`, `agent_workflows/partition.py`, `agent_workflows/attention.py`, `agent_workflows/plan_readiness.py`, `agent_workflows/check_engine.py`, `agent_workflows/artifact_refs.py`, `agent_workflows/ipd_authoring.py`, and `agent_workflows/cli.py`, with behavioral tests covering companion and `~/.aw/` modes.
 
 ## Goal
 

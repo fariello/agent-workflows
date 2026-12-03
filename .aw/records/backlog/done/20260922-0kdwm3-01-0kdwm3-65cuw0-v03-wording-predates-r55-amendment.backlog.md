@@ -1,16 +1,8 @@
-- Id: 0kdwm3
-- Status: done
-- Graduated-To: 0kdwm3
-- Set: 0kdwm3
-- Priority: low
-- Work-Kind: followup
-- Summary: Plan 65cuw0's V-03 wording requires a gitignored file to refuse lane teardown, contradicting the 2026-09-18 amendment to spec 7ckptx R5.5
-
-## Workflow history
-- 2026-10-01 done (aw backlog): closed by aw oc run: IPD hyuos6 executed (every IPD carrier is executed and this run executed .aw/records/plans/executed/20260929-0kdwm3-01-hyuos6-reconcile-65cuw0-s-v-03-gitignored-refusal-wording-with-the.ipd.md); evidence .aw/records/plans/executed/20260929-0kdwm3-01-hyuos6-reconcile-65cuw0-s-v-03-gitignored-refusal-wording-with-the.ipd.md
-- 2026-09-29 set (aw backlog): graduated by run run-20260928T235941Z-1396311: hyuos6
-- 2026-09-22 created (aw backlog): Plan 65cuw0's V-03 wording requires a gitignored file to refuse lane teardown, contradicting the 2026-09-18 amendment to spec 7ckptx R5.5
-
+---
+id: 0kdwm3
+status: done
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/0kdwm3.jsonl; use `aw show 0kdwm3`; agents read .aw/AGENT_QUICKSTART.md -->
 FOUND 2026-09-22 while executing plan 65cuw0 (laneorph Order 01).
 
 WHAT IS WRONG: plan 65cuw0's E-04 and V-03 both require that an interrupted merged lane whose only
@@ -42,3 +34,7 @@ maintainer prefers the pre-amendment rule on the interrupt path specifically - o
 deliberately, which is the only legitimate route to it.
 
 NOT A BUG: nothing behaves incorrectly; the shipped behavior matches the approved spec.
+
+## Summary
+
+Plan 65cuw0's V-03 wording requires a gitignored file to refuse lane teardown, contradicting the 2026-09-18 amendment to spec 7ckptx R5.5

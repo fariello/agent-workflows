@@ -1,17 +1,11 @@
-- Id: 9zyanj
-- Status: done
-- Graduated-To: drvident
-- Blocks-Release: next
-- Set: drvident
-- Priority: high
-- Work-Kind: bug
-- Summary: No test covers the runners' driver-identity contract, so run analytics can silently lose host attribution
+---
+id: 9zyanj
+status: done
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/9zyanj.jsonl; use `aw show 9zyanj`; agents read .aw/AGENT_QUICKSTART.md -->
+## Summary
 
-## Workflow history
-- 2026-09-28 set (aw backlog): closed by aw oc run: IPD otr54d executed (every IPD carrier is executed and this run executed .aw/records/plans/executed/20260928-drvident-01-otr54d-make-the-driver-identity-contract-enforced-by-a-test-and-a-r.ipd.md); evidence .aw/records/plans/executed/20260928-drvident-01-otr54d-make-the-driver-identity-contract-enforced-by-a-test-and-a-r.ipd.md
-- 2026-09-28 set (aw backlog): graduated by run run-20260928T034313Z-2200079: otr54d
-- 2026-09-18 open (aw set): Gated on next per the every-live-bug-gates-the-release rule (AGENTS.md); backfilled by nobugship rgaasb E-04.
-- 2026-09-17 created (aw backlog): No test covers the runners' driver-identity contract, so run analytics can silently lose host attribution
+No test covers the runners' driver-identity contract, so run analytics can silently lose host attribution
 
 ## What is wrong
 

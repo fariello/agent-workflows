@@ -1,30 +1,17 @@
+---
+id: y1e2m9
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/y1e2m9.jsonl; use `aw show y1e2m9`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Make companion placement switches reachable from aw install and document them
 
-- Date: 2026-10-16
-- Kind: child
-- Concern: Backlog `n9vd2h`: after Orders 01 (`xc8nae`) and 02 (`fo08zx`) the library can plan and execute a companion placement switch, but `aw install` still refuses it. Plan `ozr356` E-01 deliberately makes the companion refusal NOT suggest `--relocate` and name `n9vd2h` instead ("involves a companion repository and is not supported yet (backlog n9vd2h)"), and its E-05 case (7) asserts that a companion `--relocate --dry-run` refuses naming `companion-unsupported`. Both become false once this Set ships, and spec `20260810-1447-01` Section 8.1 item 3 (written by `ppu39q` E-04) says "companion switches refuse (backlog `n9vd2h`)". Until all three move together, the CLI, its tests and the contract would disagree.
-- Scope: IN: in `install_wizard`, the companion branch of the `PlacementSwitchRequired` message becomes the same remedy message as every other pair (names `--relocate` and the `--relocate --dry-run` preview), keeping the substring `Switching config placement`; in `cli._run_install`, passing `--companion-dir` through to `plan_placement_switch`/`execute_placement_switch` for a relocation and refusing a relocation INTO the companion preset when no companion dir resolves; `placement_switch.render_plan` lines for the companion fields (companion dir, attach or detach, create, per-repository staged counts, the three Order 01 warnings); removing the interim `companion-unsupported` planner blocker (`xc8nae` E-02) and the `allow_companion` keyword (`fo08zx` E-06) from `placement_switch` and retargeting the planner and executor tests that assert or pass them (E-05); updating the `ozr356` CLI test case (7) to the new behavior; new end-to-end CLI tests; CHANGELOG, README and the spec Section 8.1 item 3 amendment. OUT: `aw storage attach|detach|move|reattach` (unchanged), moving between two companion dirs (Order 01 `companion-to-companion` blocker).
-- Scope-Paths: agent_workflows/cli.py, agent_workflows/install_wizard.py, agent_workflows/placement_switch.py, tests/test_placement_switch_cli.py, tests/test_placement_switch_companion_cli.py, tests/test_placement_switch_companion_plan.py, tests/test_placement_switch_plan.py, tests/test_placement_switch_companion_execute.py, CHANGELOG.md, README.md, .aw/records/specs/implemented/20260810-1447-01-physical-aw-hierarchy-placement-and-migration.spec.md
-- Item-Dependencies: executed:fo08zx, executed:ozr356
-- Status: executed
-- Readiness: go-pending-approval
-- Work-Kind: feature
-- Priority: low
-- From-Backlog: n9vd2h
-- Set: cmpreloc
-- Order: 3
-- Highest E allocated: 05
-- Author: opencode
-- Id: y1e2m9
+## Concern
 
-## Workflow history
-- 2026-10-17 executed (aw agy run model=Gemini-3.8-Flash-High): aw agy run self-finalize: y1e2m9 verified (set cmpreloc, attempt 1).
-- 2026-10-16 approved (aw set): status set to approved
-- 2026-10-16 reviewed (opencode/its_direct/pt3-claude-opus-5.5-1m-us): APPROVE WITH REVISIONS APPLIED; PR-001, PR-002, PR-003
+Backlog `n9vd2h`: after Orders 01 (`xc8nae`) and 02 (`fo08zx`) the library can plan and execute a companion placement switch, but `aw install` still refuses it. Plan `ozr356` E-01 deliberately makes the companion refusal NOT suggest `--relocate` and name `n9vd2h` instead ("involves a companion repository and is not supported yet (backlog n9vd2h)"), and its E-05 case (7) asserts that a companion `--relocate --dry-run` refuses naming `companion-unsupported`. Both become false once this Set ships, and spec `20260810-hc47zz-01` Section 8.1 item 3 (written by `ppu39q` E-04) says "companion switches refuse (backlog `n9vd2h`)". Until all three move together, the CLI, its tests and the contract would disagree.
 
-- 2026-10-16 cross-reference (opencode, from /plan-review of fo08zx PR-001): `xc8nae` keeps `companion-unsupported` as an interim planner blocker and `fo08zx` E-06 adds only a keyword-only `allow_companion=True` library opt-in past it. THIS plan must remove the blocker and the keyword from `placement_switch.plan_placement_switch`/`execute_placement_switch` in the same change as E-01's gating of the fresh-install attach block, update the `xc8nae`/`fo08zx` tests that assert the blocker or pass the keyword (they live in `tests/test_placement_switch_companion_plan.py`, `tests/test_placement_switch_plan.py` and `tests/test_placement_switch_companion_execute.py`, which must be added to `- Scope-Paths:`), and its review should add that step explicitly. Also: `fo08zx` does NOT stage `<companion>/.aw/companion_identity.json` (absolute `git_common_dir_hash`, D92).
-- 2026-10-16 draft (opencode): created.
-- 2026-10-16 to-review (opencode): authored review-ready child of Set cmpreloc graduating backlog n9vd2h.
+## Scope
+
+IN: in `install_wizard`, the companion branch of the `PlacementSwitchRequired` message becomes the same remedy message as every other pair (names `--relocate` and the `--relocate --dry-run` preview), keeping the substring `Switching config placement`; in `cli._run_install`, passing `--companion-dir` through to `plan_placement_switch`/`execute_placement_switch` for a relocation and refusing a relocation INTO the companion preset when no companion dir resolves; `placement_switch.render_plan` lines for the companion fields (companion dir, attach or detach, create, per-repository staged counts, the three Order 01 warnings); removing the interim `companion-unsupported` planner blocker (`xc8nae` E-02) and the `allow_companion` keyword (`fo08zx` E-06) from `placement_switch` and retargeting the planner and executor tests that assert or pass them (E-05); updating the `ozr356` CLI test case (7) to the new behavior; new end-to-end CLI tests; CHANGELOG, README and the spec Section 8.1 item 3 amendment. OUT: `aw storage attach|detach|move|reattach` (unchanged), moving between two companion dirs (Order 01 `companion-to-companion` blocker).
 
 ## Goal
 
@@ -51,7 +38,7 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
   - Expected outcome: `--relocate --dry-run` for a companion pair prints the companion lines and writes nothing.
   - Execution state: performed
 
-- [x] E-03 Docs and spec. `CHANGELOG.md` `## 2.0.0 (pending)`: one `- Added:` bullet stating that `aw install --relocate` now also switches into and out of `public-target-private-companion`, moving records between the target, the companion repository and AW home, attaching or detaching the companion, staging changes in each repository without committing, and leaving a detached companion repository in place; and that moving between two companion directories remains `aw storage move`. `README.md` `### Placement Presets and Storage Backends`, in the "Changing presets later" paragraph `ozr356` E-04 adds: one sentence and one example command for the companion case (`--companion-dir` required when switching into it). No em or en dashes in either. Spec `.aw/records/specs/implemented/20260810-1447-01-physical-aw-hierarchy-placement-and-migration.spec.md` Section 8.1 item 3: replace "companion switches refuse (backlog `n9vd2h`)" with the supported companion pairs (between `public-target-private-companion` and each of `private-target`, `completely-clean-target`, `local-only`), the rule that config and durable state follow the resolver (in the target for the companion preset), that changes are staged in each owning repository and never committed, that detach preserves the companion repository, and that companion-to-companion stays `aw storage move`; add a dated `## Workflow history` note; do not change the spec `- Status:`. If item 3 does not contain the `n9vd2h` sentence at execution HEAD, stop and report (the `ppu39q`/`ozr356` chain is not as planned).
+- [x] E-03 Docs and spec. `CHANGELOG.md` `## 2.0.0 (pending)`: one `- Added:` bullet stating that `aw install --relocate` now also switches into and out of `public-target-private-companion`, moving records between the target, the companion repository and AW home, attaching or detaching the companion, staging changes in each repository without committing, and leaving a detached companion repository in place; and that moving between two companion directories remains `aw storage move`. `README.md` `### Placement Presets and Storage Backends`, in the "Changing presets later" paragraph `ozr356` E-04 adds: one sentence and one example command for the companion case (`--companion-dir` required when switching into it). No em or en dashes in either. Spec `.aw/records/specs/implemented/20260810-hc47zz-01-hc47zz-physical-aw-hierarchy-placement-and-migration.spec.md` Section 8.1 item 3: replace "companion switches refuse (backlog `n9vd2h`)" with the supported companion pairs (between `public-target-private-companion` and each of `private-target`, `completely-clean-target`, `local-only`), the rule that config and durable state follow the resolver (in the target for the companion preset), that changes are staged in each owning repository and never committed, that detach preserves the companion repository, and that companion-to-companion stays `aw storage move`; add a dated `## Workflow history` note; do not change the spec `- Status:`. If item 3 does not contain the `n9vd2h` sentence at execution HEAD, stop and report (the `ppu39q`/`ozr356` chain is not as planned).
   - Depends on: E-02
   - Expected outcome: CHANGELOG, README and spec describe the shipped behavior; dash check prints 0 for the added user-facing lines; `aw specs check` on the spec conforms.
   - Execution state: performed
@@ -109,7 +96,7 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
 
 ## Spec / documentation sync
 
-`CHANGELOG.md` and `README.md` updated (E-03). Spec edit, declared in `- Scope-Paths:`: `.aw/records/specs/implemented/20260810-1447-01-physical-aw-hierarchy-placement-and-migration.spec.md` Section 8.1 item 3. WHY: that item states companion switches refuse; once this plan ships they are supported, so the contract every later plan is reviewed against would misstate shipped behavior. The edit replaces only that clause (and adds a history note); items 4 to 7 already describe the transaction Order 02 applies to companion pairs.
+`CHANGELOG.md` and `README.md` updated (E-03). Spec edit, declared in `- Scope-Paths:`: `.aw/records/specs/implemented/20260810-hc47zz-01-hc47zz-physical-aw-hierarchy-placement-and-migration.spec.md` Section 8.1 item 3. WHY: that item states companion switches refuse; once this plan ships they are supported, so the contract every later plan is reviewed against would misstate shipped behavior. The edit replaces only that clause (and adds a history note); items 4 to 7 already describe the transaction Order 02 applies to companion pairs.
 
 ## Open questions
 

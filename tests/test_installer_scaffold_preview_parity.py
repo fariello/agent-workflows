@@ -24,7 +24,6 @@ from contextlib import redirect_stdout
 from pathlib import Path
 
 from agent_workflows import engine
-from tests.record_builder import RecordBuilder
 
 
 def _run_diff(repo: Path) -> str:
@@ -248,10 +247,9 @@ def test_project_json_skipped_when_legacy_records_present(tmp_path: Path) -> Non
         / "20261120-leg-01-leg001-legacy.ipd.md"
     )
     legacy_plan.parent.mkdir(parents=True)
+    # Rule 3: legacy record detection is this test's subject, so write literal legacy bullet text.
     legacy_plan.write_text(
-        RecordBuilder().plan(
-            title="Legacy", id6="leg001", status="draft", text_only=True
-        ),
+        "# IPD: Legacy\n\n- Id: leg001\n- Status: draft\n\n## Goal\nLegacy plan.\n",
         encoding="utf-8",
     )
 

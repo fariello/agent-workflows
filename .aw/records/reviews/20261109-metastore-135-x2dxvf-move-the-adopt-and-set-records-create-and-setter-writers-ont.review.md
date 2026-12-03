@@ -1,10 +1,9 @@
+---
+subject: x2dxvf
+subject_type: ipd
+---
+<!-- aw-managed: review metadata lives in .aw/records/meta/x2dxvf.jsonl; use aw show x2dxvf; agents read .aw/AGENT_QUICKSTART.md -->
 # Review findings: plan x2dxvf
-
-- Subject-Id: x2dxvf
-- Subject-Type: ipd
-- Reviewed-At: 2026-11-14
-- Reviewer: antigravity/gemini
-- Verdict: APPROVE WITH REVISIONS APPLIED
 
 ## Round 1
 

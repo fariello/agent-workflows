@@ -95,43 +95,47 @@ def _approved_manifest(ownership=None):
         "## Goal\n\nx\n"
     )
     approval = '2026-08-24, human ("approved. go."): status set to approved'
-    rb = RecordBuilder()
-    (pending / "orc.ipd.md").write_text(
-        str(
-            rb.plan(
-                id6="orc000",
-                kind="orchestrator",
-                title="x",
-                when="2026-08-23",
-                set="s",
-                order=0,
-                status="approved",
-                scope_paths="grandfathered",
-                approval=approval,
-                body=orch,
-                text_only=True,
-            )
-        ),
-        encoding="utf-8",
+    rb = RecordBuilder(root)
+    rb.materialize(
+        "ipd",
+        id6="orc000",
+        destination="plans/pending/orc.ipd.md",
+        fields={
+            "status": "approved",
+            "plan_role": "orchestrator",
+            "title": "x",
+            "author": "tester",
+            "set": "s",
+            "order": 0,
+            "scope_paths": "grandfathered",
+            "item_dependencies": "none",
+            "priority": "medium",
+            "work_kind": "chore",
+            "approval": approval,
+            "highest_e_allocated": "01",
+        },
+        body="# IPD: x\n\n" + orch,
     )
     for fname, pid, order in (("a.ipd.md", "aaaaaa", 1), ("b.ipd.md", "bbbbbb", 2)):
-        (pending / fname).write_text(
-            str(
-                rb.plan(
-                    id6=pid,
-                    kind="child",
-                    title="x",
-                    when="2026-08-23",
-                    set="s",
-                    order=order,
-                    status="approved",
-                    scope_paths="grandfathered",
-                    approval=approval,
-                    body=_child_ipd({"E-01": [], "E-02": []}),
-                    text_only=True,
-                )
-            ),
-            encoding="utf-8",
+        rb.materialize(
+            "ipd",
+            id6=pid,
+            destination=f"plans/pending/{fname}",
+            fields={
+                "status": "approved",
+                "plan_role": "child",
+                "title": "x",
+                "author": "tester",
+                "set": "s",
+                "order": order,
+                "scope_paths": "grandfathered",
+                "item_dependencies": "none",
+                "priority": "medium",
+                "work_kind": "chore",
+                "approval": approval,
+                "highest_e_allocated": "02",
+            },
+            body="# IPD: x\n\n" + _child_ipd({"E-01": [], "E-02": []}),
         )
     inv = SP.resolve_set(plans, "s")
     return SP.compile_manifest(inv, plans, base_head="deadbeef", ownership=ownership)

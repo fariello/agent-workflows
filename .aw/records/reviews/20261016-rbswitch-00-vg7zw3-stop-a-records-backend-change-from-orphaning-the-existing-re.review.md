@@ -1,11 +1,9 @@
+---
+subject: vg7zw3
+subject_type: ipd
+---
+<!-- aw-managed: review metadata lives in .aw/records/meta/vg7zw3.jsonl; use aw show vg7zw3; agents read .aw/AGENT_QUICKSTART.md -->
 # Review findings: plan vg7zw3
-
-- Subject-Id: vg7zw3
-- Subject-Type: ipd
-- Reviewed-At: 2026-10-16
-- Reviewer: opencode/its_direct/pt3-claude-opus-5.5-1m-us
-- Verdict: APPROVE WITH REVISIONS APPLIED
-- Findings: PR-001 (LOW, fixed)
 
 ## Round 1
 

@@ -1,14 +1,8 @@
-- Id: 5wdoze
-- Status: done
-- Blocks-Release: next
-- Set: integdefer
-- Priority: high
-- Work-Kind: bug
-- Summary: a refused lane integration is terminal on first attempt: add the defer/poll/ask ladder so transient dirt in main does not permanently block a verified lane
-
-## Workflow history
-- 2026-09-14 set (aw backlog): Closed by plan 51vw4y (integpath-03), which delivers the three-rung deferral ladder this item designed. WHAT SHIPPED, matching the item's own approved design: a NON-TERMINAL integration-deferred status kept out of both runners' TERMINAL_STATES (the single change that makes a re-attempt possible, and what stops the cascade killing dependents); rung 1 defer-and-re-attempt at the top of the dispatch loop, costing no agent turn and always routing through execute_merge_and_revalidate_gate; rung 2 a poll bounded BOTH by count and by main's activity staleness, triggered by the loop's own runnable is None so the all-deferred case is covered and not just the last-item case; rung 3 a timeout-bounded operator ask suppressed via the shipped is_interactive_run so an unattended run can never stop on an unseen question; then terminal integration-blocked with the lane preserved, which is today's outcome reached LAST instead of FIRST. The separate --integration-retry-limit budget (default 10) never borrows run_recovery.DEFAULT_RETRY_LIMIT, the category error this item named explicitly, and --on-integration-blocked=block reproduces the previous behavior exactly. The ladder is scoped to the TRANSIENT dirty-overlap arm only: merge-conflict still goes terminal on its first attempt and consumes no budget. The item's two DECLINED options were honored: no content-based narrowing and no path-pattern allowlists. Verified: 28 new ladder tests plus a synthetic replay of the measured incident on BOTH hosts (defer then integrate, no paid turn); bare suite 1 failed 6828 passed before, 1 failed 6858 passed after, the single failure pre-existing and unrelated. Blocks-Release: next was inherited by 51vw4y, which carries From-Backlog: 5wdoze and the same gate, so the release gate is preserved by handoff and not dropped.
-
+---
+id: 5wdoze
+status: done
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/5wdoze.jsonl; use `aw show 5wdoze`; agents read .aw/AGENT_QUICKSTART.md -->
 MEASURED INCIDENT. Run `run-20260905T050043Z-639569` (34 items, 7h40m, \$165.90). Four items
 finished their work, passed their gates, finalized on their lane branches, and then FAILED TO
 INTEGRATE because the main tree had dirty paths overlapping their changes:
@@ -116,3 +110,7 @@ not stacked blindly. `2c122z` (superseded, never landed) is the only prior art t
 softer disposition (`dirty_main_policy="pause"`). `a8eufb` (open) would let the runner tell its
 own dirt from a co-worker's. Sibling items: the startup gate, the re-integrate verb, and the
 deferred-orchestrator fix in this Set.
+
+## Summary
+
+a refused lane integration is terminal on first attempt: add the defer/poll/ask ladder so transient dirt in main does not permanently block a verified lane

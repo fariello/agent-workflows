@@ -1,10 +1,9 @@
+---
+subject: ygzq71
+subject_type: ipd
+---
+<!-- aw-managed: review metadata lives in .aw/records/meta/ygzq71.jsonl; use aw show ygzq71; agents read .aw/AGENT_QUICKSTART.md -->
 # Review: Host-neutral run-as dispatch and default runner routing
-
-- Subject-Id: ygzq71
-- Subject-Type: ipd
-- Reviewed-At: 2026-08-31
-- Reviewer: opencode/its_direct/pt3-claude-opus-5-1m-us
-- Verdict: REVIEWED - OPEN QUESTIONS
 
 ## Round 1
 

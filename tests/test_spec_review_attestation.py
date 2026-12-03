@@ -196,15 +196,15 @@ class WorkflowPackageTests(unittest.TestCase):
             "the human-only approval command, whose gate the body must disclose",
         ),
         (
-            "- Subject-Id:",
+            "subject:",
             "body",
-            "front-matter field spelling PARSED by review_findings; the attestation predicate "
+            "YAML front-matter key PARSED by review_findings; the attestation predicate "
             "matches a record to a spec by this exact key",
         ),
         (
-            "- Subject-Type:",
+            "subject_type:",
             "body",
-            "front-matter field spelling parsed by review_findings, and the field whose absence is "
+            "YAML front-matter key parsed by review_findings, and the field whose absence is "
             "a loud diagnostic rather than a default",
         ),
         (
@@ -214,9 +214,9 @@ class WorkflowPackageTests(unittest.TestCase):
             "scan below is vacuous if the field is never named, so presence is asserted here",
         ),
         (
-            "- Status:",
+            "`status` front-matter mirror",
             "body",
-            "the field name prohibition (b) forbids hand-editing; same vacuity argument",
+            "the front-matter mirror prohibition (b) forbids hand-editing; same vacuity argument",
         ),
         (
             "subject_gating_blocks",
@@ -950,11 +950,22 @@ class SetterAttestationTests(unittest.TestCase):
                         p, target, by_human=by_human, allow_open_questions=allow_oq
                     )
                 )
+            from agent_workflows import artifact_meta as _meta
+
             dest_p = root / ".aw" / "records" / "specs" / target / p.name
             after_p = dest_p if (rc == 0 and dest_p.exists()) else p
             after = after_p.read_text(encoding="utf-8")
-            wrote_status = f"- Status: {target}" in after
-            wrote_history = f"- 2026-09-06 {target} (aw specs" in after
+            ctx = _meta.legacy_context(root)
+            state = _meta.read("aaa111", project_context=ctx)
+            events = _meta.history("aaa111", project_context=ctx)
+            wrote_status = state.status == target and f"status: {target}" in after
+            wrote_history = any(
+                ev.get("op") == "transition"
+                and ev.get("to") == target
+                and isinstance(ev.get("actor"), dict)
+                and str(ev["actor"].get("tool", "")).startswith("aw specs")
+                for ev in events
+            )
         return rc == 0, err.getvalue(), after == before, wrote_status, wrote_history
 
     def _run_positional(self, start, target, record, broken, by_human, allow_oq):
@@ -1487,6 +1498,8 @@ class VerdictSourcingTests(unittest.TestCase):
     )
 
     def test_the_verdict_is_sourced_from_the_review_message(self) -> None:
+        from agent_workflows import artifact_meta as _meta
+
         wrong = []
         for message, expected_polarity, expected_in_entry, why in self.MESSAGES:
             with TemporaryDirectory() as d:
@@ -1495,10 +1508,13 @@ class VerdictSourcingTests(unittest.TestCase):
                 _write_record(root, "aaa111")
                 with redirect_stdout(io.StringIO()), redirect_stderr(io.StringIO()):
                     rc = specs.run_set(_set_args(p, "reviewed", message=message))
-                dest_p = root / ".aw" / "records" / "specs" / "reviewed" / p.name
-                after_p = dest_p if dest_p.exists() else p
-                text = after_p.read_text(encoding="utf-8")
-            polarity, entry = plan_readiness.newest_verdict(text)
+                events = _meta.history(
+                    "aaa111", project_context=_meta.legacy_context(root)
+                )
+            transition_events = [ev for ev in events if ev.get("op") != "review"]
+            polarity, _tok, entry = plan_readiness._newest_log_review_verdict(
+                transition_events
+            )
             problems = []
             if rc != 0:
                 problems.append(

@@ -1,28 +1,17 @@
+---
+id: eulhzt
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/eulhzt.jsonl; use `aw show eulhzt`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Anchor control state on the checkout, not the cwd (close dh0uno and retire wtiso)
 
-- Date: 2026-09-01
-- Kind: child
-- Concern: Backlog `dh0uno` is still LIVE on `main`: `aw` composes its control paths as `repo_root/".aw"/state/...`, where `repo_root` is the caller's git worktree top-level. Under driver worktree isolation the agent runs with cwd inside a lane (`.aw/worktrees/<id6>`), so an inner `aw` resolves `<lane>/.aw/state/...` - a SECOND receipt/lock/journal store the driver (running from the main tree) cannot see, `git status` cannot show (gitignored), no branch diff carries (never committed), and lane teardown deletes. Measured before this fix: `receipt_dir(<main>)` and `receipt_dir(<lane>)` return two different directories. This plan closes `dh0uno` at its root with a minimal, self-contained change, and by doing so lets the stalled 7-plan `wtiso` Set be retired: `wtiso`'s Concern names exactly three live failures, and the other two are already closed on `main` (`xmqv5l` fixed in `cdef9c90`; `qyaime`'s unbounded hang bounded by the shipped `StallWatchdog`).
-- Scope: The ONE control-root authority plus the three legacy control-path constructors that must route through it, the two now-redundant receipt-copy helpers, and the tests that pin the behavior. Does NOT port the 859-line `execution_context.py` + `path_resolver.py` machinery from lane `7p9n2v`, and does NOT relocate state out of the repository (that was `wtiso` Phase 4, which is being retired unlanded; see "Deferred").
-- Scope-Paths: agent_workflows/ipd_lifecycle.py, agent_workflows/oc_runipd.py, agent_workflows/agy_runipd.py, tests/test_statefork_dh0uno.py, tests/test_wtiso_characterization.py, tests/test_oc_runipd.py, tests/test_agy_runipd_cli.py, .aw/records/backlog/open/
-- Item-Dependencies: none
-- Status: executed
-- Readiness: go-pending-approval
-- Set: ctlroot
-- Order: 1
-- Highest E allocated: 08
-- Author: opencode its_direct/pt3-claude-opus-5-1m-us
-- Id: eulhzt
-- From-Backlog: dh0uno
-- Blocks-Release: next
+## Concern
 
-## Workflow history
-- 2026-09-05 executed (opencode its_direct/pt3-claude-opus-5-1m-us): E-06/E-07/E-08 completed and validated in an isolated lane; E-01..E-05 landed earlier in 6771e590 [Scope reconciliation - in-scope-unmodified agent_workflows/agy_runipd.py: landed-in-6771e590 (E-03 agy twin no-op); in-scope-unmodified agent_workflows/oc_runipd.py: landed-in-6771e590 (E-03 sync_receipt_into_worktree no-op); in-scope-unmodified tests/test_agy_runipd_cli.py: landed-in-6771e590 (E-05 corrected receipt assertion); in-scope-unmodified tests/test_oc_runipd.py: landed-in-6771e590 (E-05 corrected receipt assertion); in-scope-unmodified tests/test_wtiso_characterization.py: landed-in-6771e590 (E-05 inverted receipt-copy test)]
-- 2026-09-05 approved (aw set): status set to approved
-- 2026-09-03 reviewed (opencode its_direct/pt3-claude-opus-5-1m-us): /plan-review: APPROVE WITH REVISIONS APPLIED; PR-001..PR-006 all FIXED. E-06/E-07 added for the new git dependency (spawn failure raised from a finally: and leaked the finalize lock; a git fork per path lookup), E-08 for the retired-Phase-4 successor gap, post-gate sequence corrected to run aw ipd begin first. Readiness go-pending-approval
-- 2026-09-02 to-review (aw set): authored from completed work validated in an isolated clone; closes dh0uno at the control-root, replaces wtiso's invalid acceptance criterion with a falsifiable real-worktree regression suite
+Backlog `dh0uno` is still LIVE on `main`: `aw` composes its control paths as `repo_root/".aw"/state/...`, where `repo_root` is the caller's git worktree top-level. Under driver worktree isolation the agent runs with cwd inside a lane (`.aw/worktrees/<id6>`), so an inner `aw` resolves `<lane>/.aw/state/...` - a SECOND receipt/lock/journal store the driver (running from the main tree) cannot see, `git status` cannot show (gitignored), no branch diff carries (never committed), and lane teardown deletes. Measured before this fix: `receipt_dir(<main>)` and `receipt_dir(<lane>)` return two different directories. This plan closes `dh0uno` at its root with a minimal, self-contained change, and by doing so lets the stalled 7-plan `wtiso` Set be retired: `wtiso`'s Concern names exactly three live failures, and the other two are already closed on `main` (`xmqv5l` fixed in `cdef9c90`; `qyaime`'s unbounded hang bounded by the shipped `StallWatchdog`).
 
-- 2026-09-01 draft (opencode its_direct/pt3-claude-opus-5-1m-us): created.
+## Scope
+
+The ONE control-root authority plus the three legacy control-path constructors that must route through it, the two now-redundant receipt-copy helpers, and the tests that pin the behavior. Does NOT port the 859-line `execution_context.py` + `path_resolver.py` machinery from lane `7p9n2v`, and does NOT relocate state out of the repository (that was `wtiso` Phase 4, which is being retired unlanded; see "Deferred").
 
 ## Goal
 

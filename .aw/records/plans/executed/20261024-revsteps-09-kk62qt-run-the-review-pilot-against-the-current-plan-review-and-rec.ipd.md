@@ -1,32 +1,17 @@
+---
+id: kk62qt
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/kk62qt.jsonl; use `aw show kk62qt`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Run the review pilot against the current plan-review and record the build-the-rest decision
 
-- Date: 2026-10-24
-- Kind: child
-- Concern: Spec `k3yx72` rests on one assumption: that a tiered, multi-prompt review costs less than today's single-turn `/plan-review` without lower quality (Section 13.1 question 1). MD-20 builds only Stage 1 first and builds Stage 2 (Orders 03, 06, 07, 08, the rest of 05) only if a pilot supports that assumption. MD-19 fixes the pilot's shape: 9 plans (3 per expected tier) with planted defects, the current review against the proposed review (and, for `complex`, both groupings), 3 models, repeats to measure noise, and 3 blind judge models whose scores are averaged; 84 reviews and 252 judge runs (Section 13.3). Nothing has been run. The planning estimate is about $1,000 to $1,800 (Section 13.3), so the pilot spends real money and needs a human at the start.
-- Scope: Prepare the 9 fixture plans and their planted-defect key; fix the quality rubric and its weights before any review is scored; run the 84 reviews through the runners with labels; run the 252 blind judge scorings; analyze cost, tool-output bytes, quality, run-to-run spread, judge disagreement, and self-scoring; apply the Section 13.5 pilot gate; record the result as a research report in Set `revsteps`; set the default `complex` grouping per Section 13.5; and, when the gate says BUILD THE REST, file a backlog item for authoring the Stage 2 plans. EXCLUDES the sized run (Section 13.3 stage 2), which runs only if the maintainer asks after reading the pilot and then needs its own plan carrying OQ-10 as `Blocking: yes`; EXCLUDES authoring Stage 2 plans themselves.
-- Scope-Paths: tests/fixtures/review-pilot/**, tools/review_pilot.py, tests/test_review_pilot.py, agent_workflows/review_sequence.py, agent_workflows/runner_shared.py, .aw/records/research/**/*-revsteps-*-review-pilot*.md, .aw/records/backlog/**/*-revsteps-*.backlog.md, .aw/records/specs/approved/20261017-revsteps-01-k3yx72-plan-review-redesign.spec.md
-- Item-Dependencies: executed:uiyoax, executed:is2xiv
-- Status: executed
-- Readiness: go-pending-approval
-- Work-Kind: feature
-- Priority: high
-- Blocks-Release: next
-- From-Spec: k3yx72
-- Attended: required
-- Set: revsteps
-- Order: 9
-- Highest E allocated: 11
-- Author: opencode its_direct/pt3-claude-opus-5.5-1m-us
-- Id: kk62qt
+## Concern
 
-## Workflow history
-- 2026-10-26 executed (aw agy run model=Gemini-3.8-Flash-High): aw agy run self-finalize: kk62qt verified (set revsteps, attempt 1). [Scope reconciliation - in-scope-unmodified agent_workflows/review_sequence.py: declared-but-unmodified (auto-acknowledged by aw agy run); in-scope-unmodified agent_workflows/runner_shared.py: declared-but-unmodified (auto-acknowledged by aw agy run)]
-- 2026-10-25 approved (aw set): status set to approved
-- 2026-10-25 reviewed (aw set): /plan-review round 1: APPROVE WITH REVISIONS APPLIED; PR-001..PR-010 FIXED
-- 2026-10-25 /plan-review (opencode/its_direct/pt3-claude-opus-5.5-1m-us): APPROVE WITH REVISIONS APPLIED; PR-001..PR-010 FIXED; review record .aw/records/reviews/20261024-revsteps-09-kk62qt-run-the-review-pilot-against-the-current-plan-review-and-rec.review.md
-- 2026-10-25 to-review (aw set): authored review-ready from spec k3yx72 Stage 1 (MD-20)
+Spec `k3yx72` rests on one assumption: that a tiered, multi-prompt review costs less than today's single-turn `/plan-review` without lower quality (Section 13.1 question 1). MD-20 builds only Stage 1 first and builds Stage 2 (Orders 03, 06, 07, 08, the rest of 05) only if a pilot supports that assumption. MD-19 fixes the pilot's shape: 9 plans (3 per expected tier) with planted defects, the current review against the proposed review (and, for `complex`, both groupings), 3 models, repeats to measure noise, and 3 blind judge models whose scores are averaged; 84 reviews and 252 judge runs (Section 13.3). Nothing has been run. The planning estimate is about $1,000 to $1,800 (Section 13.3), so the pilot spends real money and needs a human at the start.
 
-- 2026-10-25 draft (opencode its_direct/pt3-claude-opus-5.5-1m-us): created.
+## Scope
+
+Prepare the 9 fixture plans and their planted-defect key; fix the quality rubric and its weights before any review is scored; run the 84 reviews through the runners with labels; run the 252 blind judge scorings; analyze cost, tool-output bytes, quality, run-to-run spread, judge disagreement, and self-scoring; apply the Section 13.5 pilot gate; record the result as a research report in Set `revsteps`; set the default `complex` grouping per Section 13.5; and, when the gate says BUILD THE REST, file a backlog item for authoring the Stage 2 plans. EXCLUDES the sized run (Section 13.3 stage 2), which runs only if the maintainer asks after reading the pilot and then needs its own plan carrying OQ-10 as `Blocking: yes`; EXCLUDES authoring Stage 2 plans themselves.
 
 ## Goal
 

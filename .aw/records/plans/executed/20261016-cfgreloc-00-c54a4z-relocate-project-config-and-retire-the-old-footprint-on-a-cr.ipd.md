@@ -1,36 +1,17 @@
+---
+id: c54a4z
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/c54a4z.jsonl; use `aw show c54a4z`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Relocate project config and retire the old footprint on a cross-placement preset switch
 
-- Date: 2026-10-16
-- Kind: orchestrator
-- Concern: Backlog `ui1aln`: switching an installed repository between a preset whose config lives in the target (`private-target`, `<repo>/.aw/config/project.json`) and one whose config lives under `AW_HOME` (`completely-clean-target`, `local-only`, `<AW_HOME>/projects/<id>/config/project.json`) leaves the old `project.json` authoritative, because `project_context.project_config_dir` prefers the in-tree file whenever it exists while `install_wizard.persist_project_policy` writes to the NEW preset's `config_project` path. Plan `on0keo` stopped the noninteractive `--preset` path with an `InvalidPolicyError`; there is still no relocation, and authoring probes show two entry points the `on0keo` guard does not cover.
-- Scope: Orchestration only: sequence the five children below and confirm each reaches `executed`. No code, test, spec or record work of its own.
-- Scope-Paths: .aw/records/plans/pending/20261016-cfgreloc-00-c54a4z-relocate-project-config-and-retire-the-old-footprint-on-a-cr.ipd.md
-- Item-Dependencies: none
-- Status: executed
-- Readiness: go-pending-approval
-- Coverage: pass
-- Coverage-Fingerprint: 396ffd40cc17e644fb2946239463cd6c985b189f1860e7ba03b481d430883164
-- Coverage-Checked: 2026-10-16 by uri/its_direct/pt3-claude-opus-5.5-1m-us
-- Work-Kind: bug
-- Priority: medium
-- From-Backlog: ui1aln
-- Blocks-Release: next
-- Set: cfgreloc
-- Order: 0
-- Highest E allocated: 05
-- Author: opencode
-- Id: c54a4z
+## Concern
 
-## Workflow history
-- 2026-10-17 executed (aw agy run model=Gemini-3.8-Flash-High): RETIRED as the orchestrator rollup step of a runner Set completion, not executed by an agent: every child of Set cfgreloc reached executed, so the runner (run run-20261016T221406Z-3466714) retired this Order-0 plan as bookkeeping. Its own E-*/V-* items were NOT performed; the runner superseded them by enforcing the ordering, the isolation and the per-child merge gate. Justifying children: ppu39q, xvlemm, gjylny, 6u755v, ozr356.
-- 2026-10-16 approved (aw set): status set to approved
-- 2026-10-16 reviewed (aw set): APPROVE WITH REVISIONS APPLIED; PR-001, PR-002, PR-003, PR-004
+Backlog `ui1aln`: switching an installed repository between a preset whose config lives in the target (`private-target`, `<repo>/.aw/config/project.json`) and one whose config lives under `AW_HOME` (`completely-clean-target`, `local-only`, `<AW_HOME>/projects/<id>/config/project.json`) leaves the old `project.json` authoritative, because `project_context.project_config_dir` prefers the in-tree file whenever it exists while `install_wizard.persist_project_policy` writes to the NEW preset's `config_project` path. Plan `on0keo` stopped the noninteractive `--preset` path with an `InvalidPolicyError`; there is still no relocation, and authoring probes show two entry points the `on0keo` guard does not cover.
 
-- 2026-10-16 coverage pass (aw oc run): fingerprint 396ffd40cc17, model uri/its_direct/pt3-claude-opus-5.5-1m-us
-- 2026-10-16 coverage pass (aw oc run): fingerprint 7751c6707540, model uri/its_direct/pt3-claude-opus-5.5-1m-us
-- 2026-10-16 coverage pass (aw oc run): fingerprint b86a4c428cd6, model uri/its_direct/pt3-claude-opus-5.5-1m-us
-- 2026-10-16 draft (opencode): created.
-- 2026-10-16 to-review (opencode): authored review-ready orchestrator graduating backlog ui1aln.
+## Scope
+
+Orchestration only: sequence the five children below and confirm each reaches `executed`. No code, test, spec or record work of its own.
 
 ## Goal
 
@@ -85,7 +66,7 @@ Orders run strictly in sequence: each consumes the previous child's module surfa
 ## Completion criteria (the whole Set is done only when)
 
 1. No install entry point (noninteractive `--preset`, interactive wizard, `--delivery-mode`/`--records-backend` flags) writes a `project.json` at a path other than the currently authoritative one unless a relocation was requested. Owner: ppu39q (E-02, E-03).
-2. The placement-switch contract (supported pairs, opt-in, what moves, what is discarded, staging-not-committing, blockers) is written into spec `20260810-1447-01` Section 8.1. Owner: ppu39q (E-04).
+2. The placement-switch contract (supported pairs, opt-in, what moves, what is discarded, staging-not-committing, blockers) is written into spec `20260810-hc47zz-01` Section 8.1. Owner: ppu39q (E-04).
 3. A pure planner reports every move, discard, retirement and blocker for a switch without writing. Owner: xvlemm (E-01..E-03).
 4. The old placement's AW-owned footprint can be retired on one explicit side without touching the other side. Owner: gjylny (E-01..E-04).
 5. A switch is a journaled transaction that ends with exactly one authoritative `project.json`, preserved keys and cutovers, moved records, and resumes or rolls back after an injected crash. Owner: 6u755v (E-01..E-06).

@@ -1,10 +1,9 @@
+---
+subject: 514wv3
+subject_type: ipd
+---
+<!-- aw-managed: review metadata lives in .aw/records/meta/514wv3.jsonl; use aw show 514wv3; agents read .aw/AGENT_QUICKSTART.md -->
 # Review: Prove build_report yields GO with the subprocess gates live on a synthetic clean tree
-
-- Subject-Id: 514wv3
-- Subject-Type: ipd
-- Reviewed-At: 2026-10-12
-- Reviewer: opencode/its_direct/pt3-claude-opus-5.5-1m-us
-- Verdict: APPROVE WITH REVISIONS APPLIED
 
 ## Round 1
 

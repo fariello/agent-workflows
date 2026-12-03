@@ -1,31 +1,17 @@
+---
+id: dtg7dz
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/dtg7dz.jsonl; use `aw show dtg7dz`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Refuse an unsafe --summary at backlog creation instead of writing an item the checker immediately flags
 
-- Date: 2026-09-28
-- Kind: child
-- Concern: `backlog.run_new` checks only that `--summary` is NON-EMPTY, never that it satisfies the Section 8.8 descriptive-field contract its own `backlog.validate_item` enforces, so the verb exits 0 writing an item that `aw backlog check` then exits 1 on (`backlog.summary-unsafe`); worse, an embedded NEWLINE is not merely unsafe but INJECTS arbitrary front matter (a smuggled `- Blocks-Release: next` parses as the item's real gate) and is invisible to the checker.
-- Scope: Apply the existing shared `attention_contract.is_safe_descriptive` predicate to the values `aw backlog new`, `aw backlog set --status ...` and `aw backlog note` write into an item (`--summary` and `--gate-ref` as bounded front-matter descriptive fields; `--message` for LINE INTEGRITY ONLY, unbounded in length, per F-13), refusing with exit 2 BEFORE any file is written, through the refusal shape those verbs already use for `--priority`/`--work-kind`/`--graduated-to`. No new field, no new rule id, no change to `is_safe_descriptive`, no change to the checker. DELIBERATELY NOT COVERED: the POSITIONAL `aw backlog set <status> <selector>` spelling, which dispatches to the shared cross-tree `status_set.run_set_command` and is deferred with a carrier (F-15).
-- Scope-Paths: agent_workflows/backlog.py, tests/test_backlog_descriptive_safety.py
-- Item-Dependencies: none
-- Status: executed
-- Readiness: go-pending-approval
-- Work-Kind: bug
-- Priority: medium
-- From-Backlog: a0s33b
-- Blocks-Release: next
-- Set: a0s33b
-- Order: 1
-- Highest E allocated: 05
-- Author: opencode
-- Id: dtg7dz
+## Concern
 
-## Workflow history
-- 2026-09-29 executed (aw agy run model=Gemini-3.8-Flash-High): aw agy run self-finalize: dtg7dz verified (set a0s33b, attempt 1).
-- 2026-09-29 approved (aw set): status set to approved
-- 2026-09-28 reviewed (aw set): plan-review complete: APPROVE WITH REVISIONS APPLIED; PR-001..PR-005 all fixed; readiness go-pending-approval
+`backlog.run_new` checks only that `--summary` is NON-EMPTY, never that it satisfies the Section 8.8 descriptive-field contract its own `backlog.validate_item` enforces, so the verb exits 0 writing an item that `aw backlog check` then exits 1 on (`backlog.summary-unsafe`); worse, an embedded NEWLINE is not merely unsafe but INJECTS arbitrary front matter (a smuggled `- Blocks-Release: next` parses as the item's real gate) and is invisible to the checker.
 
-- 2026-09-28 /plan-review (opencode its_direct/pt3-claude-opus-5-1m-us): APPROVE WITH REVISIONS APPLIED; PR-001 PR-002 PR-003 PR-004 PR-005. Re-measured every authored finding by driving the verbs rather than reading them; all of F-01..F-12 reproduced. Three findings changed the work: the `--message` guard was narrowed to line-integrity-only after measuring that 531 of 1483 committed backlog history messages already exceed the 300-character bound (F-13), `run_note` was added as a third unguarded call site (F-14), and the positional `aw backlog set` spelling was found to bypass `backlog.run_set` entirely and is now an explicit deferral rather than a silent gap (F-15). Record: `.aw/records/reviews/20260928-a0s33b-01-dtg7dz-refuse-an-unsafe-summary-at-backlog-creation-instead-of-writ.review.md`.
-- 2026-09-28 draft (opencode): created.
-- 2026-09-28 to-review (opencode): authored from backlog `a0s33b`; reproduced the item's reported over-length case exactly as filed, then measured three FURTHER vectors the item does not name (newline front-matter injection, the same hole on `--gate-ref`, and the same hole on the `--message` history record) and scoped the fix to the descriptive values these verbs write rather than to `--summary` alone.
+## Scope
+
+Apply the existing shared `attention_contract.is_safe_descriptive` predicate to the values `aw backlog new`, `aw backlog set --status ...` and `aw backlog note` write into an item (`--summary` and `--gate-ref` as bounded front-matter descriptive fields; `--message` for LINE INTEGRITY ONLY, unbounded in length, per F-13), refusing with exit 2 BEFORE any file is written, through the refusal shape those verbs already use for `--priority`/`--work-kind`/`--graduated-to`. No new field, no new rule id, no change to `is_safe_descriptive`, no change to the checker. DELIBERATELY NOT COVERED: the POSITIONAL `aw backlog set <status> <selector>` spelling, which dispatches to the shared cross-tree `status_set.run_set_command` and is deferred with a carrier (F-15).
 
 ## Goal
 

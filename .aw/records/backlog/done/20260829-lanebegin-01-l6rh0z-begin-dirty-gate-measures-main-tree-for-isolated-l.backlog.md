@@ -1,16 +1,8 @@
-- Id: l6rh0z
-- Status: done
-- Blocks-Release: next
-- Set: lanebegin
-- Priority: high
-- Work-Kind: bug
-- Summary: begin's in-scope-dirty gate measures the MAIN tree for an isolated lane, so another agent's uncommitted edit to a commonly-scoped file (cli.py) withholds execution authority from an unrelated lane that would run clean at its frozen base
-
-## Workflow history
-- 2026-09-01 done (aw set): Design shipped: plan z2isfg is executed (From-Backlog: l6rh0z), scoping begin's in-scope-dirty gate to the tree the turn actually writes.
-- 2026-08-30 graduated (aw set): design handed off to plan z2isfg (lanetruth-02, approved, carries From-Backlog: l6rh0z and Blocks-Release: next); gate preserved via handoff, code not yet written so NOT done
-- 2026-08-29 created (aw backlog): Filed from live evidence in run-20260829T184625Z-3940528: rchpms begin refused on agent_workflows/cli.py, dirty from a CONCURRENT session; the lane worktree would have been clean. Begin-end twin of 077yqc's ownership blindness
-
+---
+id: l6rh0z
+status: done
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/l6rh0z.jsonl; use `aw show l6rh0z`; agents read .aw/AGENT_QUICKSTART.md -->
 ROOT CAUSE: for an isolated lane the driver runs `aw ipd begin` against the MAIN repo (deliberately: the receipt must live under the main repo's `.aw/state/`), so `begin`'s in-scope-dirty gate measures the MAIN working tree. `check_begin` calls `dirty_within(str(repo_root), scope_paths, _scope_match)` and refuses when any path inside the plan's frozen `Scope-Paths` is dirty (ipd_lifecycle.py:702-722). But under `isolate_worktree` the turn will NOT execute in that tree: it runs in a freshly-created worktree at the frozen base commit, where those paths are by construction clean. So the gate refuses on the basis of a tree whose dirtiness cannot affect the lane's frozen base.
 
 The comment directly above the check states the intent (ipd_lifecycle.py:700-701): "Disjoint uncommitted work elsewhere is intentionally ignored so a concurrent multi-agent workflow is not thrashed." That intent is correct and is exactly what breaks here: in a SHARED CHECKOUT another agent's in-flight edit to a common file (e.g. `agent_workflows/cli.py`) is not disjoint from a broad Scope-Paths list, so it thrashes the lane anyway.
@@ -31,3 +23,7 @@ FIX SKETCH: the dirty gate must measure the tree the turn will actually execute 
 REPRO: in a shared checkout, dirty any file that appears in a plan's Scope-Paths (e.g. `agent_workflows/cli.py`), then `aw oc run <set>` with isolation on for a plan declaring that path: begin refuses with "frozen base ambiguous" even though the lane worktree would be clean.
 
 TEST: (a) with an in-scope path dirty in the MAIN tree, an isolated lane for a plan declaring that path still receives execution authority, and its worktree is verified clean at the frozen base; (b) the receipt still records the correct frozen base commit in that scenario; (c) the non-isolated path retains a dirty-tree refusal (no regression of the ambiguity protection where it genuinely applies).
+
+## Summary
+
+begin's in-scope-dirty gate measures the MAIN tree for an isolated lane, so another agent's uncommitted edit to a commonly-scoped file (cli.py) withholds execution authority from an unrelated lane that would run clean at its frozen base

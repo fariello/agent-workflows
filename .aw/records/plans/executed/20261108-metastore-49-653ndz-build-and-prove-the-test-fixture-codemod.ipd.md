@@ -1,33 +1,19 @@
+---
+id: 653ndz
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/653ndz.jsonl; use `aw show 653ndz`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Build and prove the test-fixture codemod
-
-- Date: 2026-11-08
-- Kind: child
-- Concern: Spec `4sd62s` section 6 requires that test data be written by ONE shared record builder (`tests/record_builder.py`, built by `9rgn2w`, Order 37) in phase B, so that the cutover (Order 13, `cxxmyv`) changes the builder and not hundreds of test files. Measured 2026-11-08 at `ac76110f4`: the F-01 `rg -c` pattern matches 6,747 lines in 318 batch modules (323 files minus the 5 EXCLUDED `tests/test_artifact_meta_*.py`); a Python `ast` walk over the same 318 files finds 3,272 string-literal sites (2,636 plain constants, 636 f-strings) that carry at least one legacy bullet or `## Workflow history`, of which 867 are the argument of a `write_text` call, 882 are assigned or returned, 930 are passed to another call and 535 sit inside an assertion. The batch plans (`x05v02`, `7qxey9`, `nbfg7w`, `1upea0`) each held items such as "convert these 17 modules, 738 lines" that hide hundreds of hand edits. Maintainer decision 2026-11-07 ("Codemod first, then small runs"): build a tested tool that performs the mechanical rewrite, and size each batch item by the tool's measured refusals, not by line counts.
-- Scope: FINISHING PART after the round-3 split (2026-11-09, research `nj8zdp` guidance): the pilot and the census tables F-30 and F-31 (E-05) and the README section, gates and commit (E-06). The tool moved to `y3uowx`, its tests to `j2xjtt` and `n0li9v`. Before the round-3 split: A standalone tool `tools/fixture_codemod.py` with a static site detector, a dry run, an apply mode that rewrites only sites whose module outcome list it proved unchanged, its behavioral test module and fixtures, a throwaway pilot on three real modules, and a census over all 318 batch modules recorded as tracked Findings tables F-30 (per module) and F-31 (per batch subset) that the batch plans cite. EXCLUDES: converting any test module on `main` (the batch plans Orders 38 to 40, 50, and `59aiyh` E-09); the builder itself (`9rgn2w`); setter-byte assertion conversion (`iog3cw`, `w13bkp`, Orders 59 to 62); production code under `agent_workflows/`.
-- Scope-Paths: tools/README.md, .aw/records/plans/pending/20261108-metastore-49-653ndz-build-and-prove-the-test-fixture-codemod.ipd.md
-- Item-Dependencies: executed:9rgn2w, executed:g5hpbb, executed:tve77h, executed:xexn45, executed:y3uowx, executed:j2xjtt, executed:n0li9v
-- Status: executed
-- Readiness: go-pending-approval
-- Review-Depth: standard
-- From-Spec: 4sd62s
-- Work-Kind: feature
-- Priority: high
-- Blocks-Release: next
-- Set: metastore
-- Order: 49
-- Highest E allocated: 06
-- Author: opencode its_direct/pt3-claude-opus-5.5-1m-us
-- Id: 653ndz
 
 > Write and proofread this plan per the technical writing standard, `.aw/system/workflows/technical-writing/technical-writing.md` (`.agents/workflows/technical-writing/technical-writing.md` in a legacy-layout install), including requirement 12 (diagrams).
 
-## Workflow history
-- 2026-11-21 executed (aw agy run model=gemini-4-neon-high): aw agy run self-finalize: 653ndz verified (set metastore, attempt 1).
-- 2026-11-16 approved (aw set): status set to approved
+## Concern
 
-- 2026-11-14 reviewed (antigravity/gemini-3.8-flash): /plan-review (antigravity/gemini-3.8-flash): APPROVE WITH REVISIONS APPLIED; PR-001, PR-002, PR-003
-- 2026-11-09 note (opencode its_direct/pt3-claude-opus-5.5-1m-us): round-3 split per research nj8zdp; items E-01, E-02, E-03 moved to y3uowx; E-04 moved to j2xjtt (cases a, b, c, e, f, g, h) and n0li9v (case d); kept E-05 and E-06.
-- 2026-11-08 to-review (opencode its_direct/pt3-claude-opus-5.5-1m-us): created per maintainer decision 2026-11-07 ("Codemod first, then small runs"); the batch plans x05v02, 7qxey9, nbfg7w and 1upea0 run this tool and hand-convert only its census refusals.
+Spec `4sd62s` section 6 requires that test data be written by ONE shared record builder (`tests/record_builder.py`, built by `9rgn2w`, Order 37) in phase B, so that the cutover (Order 13, `cxxmyv`) changes the builder and not hundreds of test files. Measured 2026-11-08 at `ac76110f4`: the F-01 `rg -c` pattern matches 6,747 lines in 318 batch modules (323 files minus the 5 EXCLUDED `tests/test_artifact_meta_*.py`); a Python `ast` walk over the same 318 files finds 3,272 string-literal sites (2,636 plain constants, 636 f-strings) that carry at least one legacy bullet or `## Workflow history`, of which 867 are the argument of a `write_text` call, 882 are assigned or returned, 930 are passed to another call and 535 sit inside an assertion. The batch plans (`x05v02`, `7qxey9`, `nbfg7w`, `1upea0`) each held items such as "convert these 17 modules, 738 lines" that hide hundreds of hand edits. Maintainer decision 2026-11-07 ("Codemod first, then small runs"): build a tested tool that performs the mechanical rewrite, and size each batch item by the tool's measured refusals, not by line counts.
+
+## Scope
+
+FINISHING PART after the round-3 split (2026-11-09, research `nj8zdp` guidance): the pilot and the census tables F-30 and F-31 (E-05) and the README section, gates and commit (E-06). The tool moved to `y3uowx`, its tests to `j2xjtt` and `n0li9v`. Before the round-3 split: A standalone tool `tools/fixture_codemod.py` with a static site detector, a dry run, an apply mode that rewrites only sites whose module outcome list it proved unchanged, its behavioral test module and fixtures, a throwaway pilot on three real modules, and a census over all 318 batch modules recorded as tracked Findings tables F-30 (per module) and F-31 (per batch subset) that the batch plans cite. EXCLUDES: converting any test module on `main` (the batch plans Orders 38 to 40, 50, and `59aiyh` E-09); the builder itself (`9rgn2w`); setter-byte assertion conversion (`iog3cw`, `w13bkp`, Orders 59 to 62); production code under `agent_workflows/`.
 
 ## Goal
 

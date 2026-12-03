@@ -1,15 +1,13 @@
-- Id: puc0f1
-- Status: open
-- Set: puc0f1
-- Work-Kind: feature
-- Priority: low
-- Summary: Show skipped item count (↷ N skip) in runner statusline tally badge
-- Short-Description: Show skipped item count (↷ N skip) in runner statusline tally badge
-
+---
+id: puc0f1
+status: open
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/puc0f1.jsonl; use `aw show puc0f1`; agents read .aw/AGENT_QUICKSTART.md -->
 > Write and proofread this backlog item per the technical writing standard, `.aw/system/workflows/technical-writing/technical-writing.md` (`.agents/workflows/technical-writing/technical-writing.md` in a legacy-layout install), including requirement 12 (diagrams).
 
-## Workflow history
-- 2026-12-01 created (aw backlog): Show skipped item count (↷ N skip) in runner statusline tally badge
+## Summary
+
+Show skipped item count (↷ N skip) in runner statusline tally badge
 
 ## Problem
 

@@ -1,11 +1,13 @@
+---
+subject: ki6tom
+subject_type: ipd
+---
+<!-- aw-managed: review metadata lives in .aw/records/meta/ki6tom.jsonl; use aw show ki6tom; agents read .aw/AGENT_QUICKSTART.md -->
 # Review: Remove the spec-prohibited bypass flags from both host runners
 
-- Subject-Id: ki6tom
-- Subject-Type: ipd
-- Reviewed-At: 2026-09-07
-- Reviewer: opencode its_direct/pt3-claude-opus-5-1m-us
-- Verdict: REVIEWED - OPEN QUESTIONS
-- Readiness: no-go
+## Readiness
+
+no-go
 
 ## Round 1
 

@@ -1,32 +1,19 @@
+---
+id: 7uq6xg
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/7uq6xg.jsonl; use `aw show 7uq6xg`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Delete the check_engine blob and status parsers and retarget their callers
-
-- Date: 2026-11-09
-- Kind: child
-- Concern: Spec `4sd62s` C5 allows one metadata reader (`artifact_meta`). `check_engine._blob_text`, `check_engine._status_meta` and `check_engine._metadata_status` read a git blob's text and parse its status bullet, and five modules outside `check_engine` call them. This is part 1 of the round-3 split of `e8420v` (Order 45), carrying the named-parser and external-caller subset of `e8420v` E-12 and the `tools/gate_drop_audit.py` `_status_meta` retarget of `e8420v` E-20.
-- Scope: retarget the external callers to `artifact_meta.read_at(id6, rev)` or `artifact_meta.read_text(text)`, then delete the three parsers from `check_engine` with their internal callers, and update `tests/test_check_engine_status_meta.py`. EXCLUDES the named and inline `check_engine` regex patterns (Orders 240 and 241) and `tools/gate_drop_audit.py`'s `backlog.parse_item` call (owned by `k6jd6l` E-18).
-- Scope-Paths: agent_workflows/check_engine.py, agent_workflows/hooks/ipd_dependency_statement_gate.py, agent_workflows/status_set.py, agent_workflows/runner_shared.py, tools/gate_drop_audit.py, tests/test_check_engine_status_meta.py, tests/test_gate_drop_audit.py, .aw/records/plans/pending/20261109-metastore-239-7uq6xg-delete-the-check-engine-blob-and-status-parsers-and-retarget.ipd.md
-- Item-Dependencies: executed:1ajqaa, executed:59aiyh, executed:786w7r, executed:dcerjg, executed:ffceq0, executed:g5hpbb, executed:k6jd6l, executed:t4gl15
-- Status: executed
-- Readiness: go-pending-approval
-- Review-Depth: standard
-- From-Spec: 4sd62s
-- Work-Kind: feature
-- Priority: high
-- Blocks-Release: next
-- Set: metastore
-- Order: 239
-- Highest E allocated: 05
-- Author: opencode its_direct/pt3-claude-opus-5.5-1m-us
-- Id: 7uq6xg
 
 > Write and proofread this plan per the technical writing standard, `.aw/system/workflows/technical-writing/technical-writing.md` (`.agents/workflows/technical-writing/technical-writing.md` in a legacy-layout install), including requirement 12 (diagrams).
 
-## Workflow history
-- 2026-11-24 executed (aw oc run model=uri/its_direct/pt3-claude-opus-5.5-1m-us variant=high profile=opus): aw oc run self-finalize: 7uq6xg verified (set metastore, attempt 1). [Scope reconciliation - in-scope-unmodified agent_workflows/hooks/ipd_dependency_statement_gate.py: declared-but-unmodified (auto-acknowledged by aw oc run); in-scope-unmodified agent_workflows/runner_shared.py: declared-but-unmodified (auto-acknowledged by aw oc run); in-scope-unmodified agent_workflows/status_set.py: declared-but-unmodified (auto-acknowledged by aw oc run); in-scope-unmodified tests/test_gate_drop_audit.py: declared-but-unmodified (auto-acknowledged by aw oc run)]
-- 2026-11-16 approved (aw set): status set to approved
+## Concern
 
-- 2026-11-14 reviewed (antigravity/gemini-3.8-flash): /plan-review (antigravity/gemini-3.8-flash): APPROVE WITH REVISIONS APPLIED; PR-001, PR-002, PR-003, PR-004.
-- 2026-11-09 to-review (opencode its_direct/pt3-claude-opus-5.5-1m-us): split from e8420v (round 3, research nj8zdp guidance).
+Spec `4sd62s` C5 allows one metadata reader (`artifact_meta`). `check_engine._blob_text`, `check_engine._status_meta` and `check_engine._metadata_status` read a git blob's text and parse its status bullet, and five modules outside `check_engine` call them. This is part 1 of the round-3 split of `e8420v` (Order 45), carrying the named-parser and external-caller subset of `e8420v` E-12 and the `tools/gate_drop_audit.py` `_status_meta` retarget of `e8420v` E-20.
+
+## Scope
+
+retarget the external callers to `artifact_meta.read_at(id6, rev)` or `artifact_meta.read_text(text)`, then delete the three parsers from `check_engine` with their internal callers, and update `tests/test_check_engine_status_meta.py`. EXCLUDES the named and inline `check_engine` regex patterns (Orders 240 and 241) and `tools/gate_drop_audit.py`'s `backlog.parse_item` call (owned by `k6jd6l` E-18).
 
 ## Goal
 

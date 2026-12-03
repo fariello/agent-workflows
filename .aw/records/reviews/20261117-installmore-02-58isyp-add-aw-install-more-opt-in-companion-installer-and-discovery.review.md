@@ -1,10 +1,9 @@
+---
+subject: 58isyp
+subject_type: ipd
+---
+<!-- aw-managed: review metadata lives in .aw/records/meta/58isyp.jsonl; use aw show 58isyp; agents read .aw/AGENT_QUICKSTART.md -->
 # Review findings: ipd 58isyp
-
-- Subject-Id: 58isyp
-- Subject-Type: ipd
-- Reviewed-At: 2026-11-18
-- Reviewer: antigravity/gemini-4-hydrogen-high
-- Verdict: APPROVE WITH REVISIONS APPLIED
 
 ## Round 1
 

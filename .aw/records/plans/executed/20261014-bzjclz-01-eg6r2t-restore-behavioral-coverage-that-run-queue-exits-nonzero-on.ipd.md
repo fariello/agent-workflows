@@ -1,29 +1,17 @@
+---
+id: eg6r2t
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/eg6r2t.jsonl; use `aw show eg6r2t`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Restore behavioral coverage that run_queue exits nonzero on a substantially-complete item
 
-- Date: 2026-10-14
-- Kind: child
-- Concern: The property that `run_queue` computes its EXIT CODE from the completion bar `SUCCESS_STATES` (which excludes `substantially-complete`), so a run whose only item ended `substantially-complete` exits NONZERO, lost its only end-to-end guard when `tests/test_rununify_run_queue.py` was deleted in `19313eed7` (yuhl6o site S-29, RETIRE-UNGUARDED). Nothing now drives `run_queue` on either host and asserts that return value.
-- Scope: Add behavioral tests to `tests/test_run_exit_aggregate.py` that drive the real `oc_runipd.run_queue` and `agy_runipd.run_queue` over a synthetic one-item `state.json` with only the agent turn (`execute_item`) stubbed, and assert the returned exit code per terminal item status. Test-only; no production change.
-- Scope-Paths: tests/test_run_exit_aggregate.py, .aw/records/plans/pending/20261014-bzjclz-01-eg6r2t-restore-behavioral-coverage-that-run-queue-exits-nonzero-on.ipd.md
-- Item-Dependencies: none
-- Status: executed
-- Readiness: go-pending-approval
-- Work-Kind: chore
-- Priority: low
-- From-Backlog: bzjclz
-- Set: bzjclz
-- Order: 1
-- Highest E allocated: 03
-- Author: OpenCode Claude Opus
-- Id: eg6r2t
+## Concern
 
-## Workflow history
-- 2026-10-16 executed (aw agy run model=Gemini-3.8-Flash-High): aw agy run self-finalize: eg6r2t verified (set bzjclz, attempt 1).
-- 2026-10-15 approved (aw set): status set to approved
-- 2026-10-15 reviewed (/plan-review opencode model=its_direct/pt3-claude-opus-5.5-1m-us): APPROVE WITH REVISIONS APPLIED; PR-001..PR-005 fixed; readiness GO - PENDING HUMAN APPROVAL
+The property that `run_queue` computes its EXIT CODE from the completion bar `SUCCESS_STATES` (which excludes `substantially-complete`), so a run whose only item ended `substantially-complete` exits NONZERO, lost its only end-to-end guard when `tests/test_rununify_run_queue.py` was deleted in `19313eed7` (yuhl6o site S-29, RETIRE-UNGUARDED). Nothing now drives `run_queue` on either host and asserts that return value.
 
-- 2026-10-14 draft (OpenCode Claude Opus): created.
-- 2026-10-14 to-review (OpenCode Claude Opus): authored from backlog `bzjclz`; Step 0 evidence gathered (including a throwaway dual-host probe of `run_queue`); ready for `/plan-review`.
+## Scope
+
+Add behavioral tests to `tests/test_run_exit_aggregate.py` that drive the real `oc_runipd.run_queue` and `agy_runipd.run_queue` over a synthetic one-item `state.json` with only the agent turn (`execute_item`) stubbed, and assert the returned exit code per terminal item status. Test-only; no production change.
 
 ## Goal
 

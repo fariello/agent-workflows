@@ -1,30 +1,17 @@
+---
+id: buofph
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/buofph.jsonl; use `aw show buofph`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Scan secrets history line offset tracking refactor
 
-- Date: 2026-07-12
-- Concern: feature/correctness
-- Scope: `.agents/workflows/assess/tools/scan_secrets.py`
-- Status: executed
-- Approval: approved by maintainer 2026-07-12. Executed 2026-07-12 (its_direct/pt3-claude-opus-4.8-1m-us);
-  full suite green (206).
-- Author: Antigravity (Gemini 1.5 Pro)
-- Id: buofph
-- Set: scan-secrets (scan secrets history line offsets refactor)
-- Order: 0
+## Concern
 
-## Workflow history
+feature/correctness
 
-- 2026-07-12 to-review (Antigravity/Gemini): Proposed split plan for the scan_secrets.py history scan line-offset tracking refactor.
-- 2026-07-12 /plan-review (its_direct/pt3-claude-opus-4.8-1m-us): APPROVE WITH REVISIONS APPLIED.
-  Verified against source: `scan_text` (scan_secrets.py:340, currently `line_no = ... + 1`),
-  `scan_history` (:476, `@@` handling at :513), and `test_detects_planted_secret_in_history`
-  (test_scan_secrets.py:83) to extend. This restores - now properly reviewed - the accurate
-  line-reporting feature that was over-scoped into an earlier unrelated execution and reverted
-  (see 1041-01 SPLIT). Added acceptance criteria + scope/risk; no BLOCKER/HIGH. Small, mechanical,
-  low risk.   Status -> reviewed.
-- 2026-07-12 approved + executed (its_direct/pt3-claude-opus-4.8-1m-us): added `start_line` param to
-  `scan_text` (default 1, safe for existing callers) and `@@`-hunk-header parsing in `scan_history`
-  so history findings report the real target-file line; added `test_scan_history_reports_correct_offset`
-  (secret planted at line 4 -> reported at :4, verified). Full suite green (206). Status -> executed.
+## Scope
+
+`.agents/workflows/assess/tools/scan_secrets.py`
 
 ## Goal
 

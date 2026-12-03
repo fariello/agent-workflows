@@ -1,17 +1,8 @@
 ---
 id: vcg8mz
-created: 20261017
-set: revsteps
-order: 05
-topic: [plan-review, runner]
-model: reconciliation
-kind: reconciliation-report
 status: reference
-outcome: informational
-summary: Multi-model design review of the runner-enforced, depth-scaled plan review redesign (Synthesis of the model reports)
-consumed-by: [k3yx72]
 ---
-
+<!-- aw-managed: metadata lives in .aw/records/meta/vcg8mz.jsonl; use `aw show vcg8mz`; agents read .aw/AGENT_QUICKSTART.md -->
 # Reconciliation: multi-model review of the plan-review redesign (spec `k3yx72`)
 
 - Prompt: `y6vfto`. Design reviewed: spec `k3yx72` (draft, 2026-10-17 commit `a02f28222`).
@@ -20,6 +11,10 @@ consumed-by: [k3yx72]
 - Reconciler: opencode (Opus 5.5), the AUTHOR of the design under review. Weigh this synthesis with
   that conflict in mind; every finding marked "spot-checked" below was re-verified against the
   repository by the reconciler, not taken on the reporter's word.
+
+## Summary
+
+Multi-model design review of the runner-enforced, depth-scaled plan review redesign (Synthesis of the model reports)
 
 ## 1. Verdicts
 

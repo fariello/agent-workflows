@@ -1,10 +1,9 @@
+---
+subject: r5fk4k
+subject_type: ipd
+---
+<!-- aw-managed: review metadata lives in .aw/records/meta/r5fk4k.jsonl; use aw show r5fk4k; agents read .aw/AGENT_QUICKSTART.md -->
 # Review: Read the per-attempt model in analytics and the dashboard so coverage reaches the consumers
-
-- Subject-Id: r5fk4k
-- Subject-Type: ipd
-- Reviewed-At: 2026-10-01
-- Reviewer: opencode its_direct/pt3-claude-opus-5-1m-us
-- Verdict: APPROVE WITH REVISIONS APPLIED
 
 ## Round 1
 

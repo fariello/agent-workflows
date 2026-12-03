@@ -16,11 +16,10 @@ from agent_workflows import (
     artifact_core,
     attention,
     check_engine,
-    research_cmd,
-    research_contract,
     research_index,
     runner_shared,
 )
+from tests.record_builder import RecordBuilder
 
 
 class DriftRuleRegistrationTests(unittest.TestCase):
@@ -79,34 +78,23 @@ class DriftRuleRegistrationTests(unittest.TestCase):
         """(4) Emitter stamp reaches gate on a temporary fixture repo."""
         with tempfile.TemporaryDirectory() as tmpdir:
             root = Path(tmpdir)
-            rroot = root / research_contract.RESEARCH_ROOT
+            rroot = root / ".aw" / "records" / "research"
             rroot.mkdir(parents=True, exist_ok=True)
 
             # 1. doc tripping adopted-without-consumer
-            doc_name = research_contract.format_name(
-                research_contract.ResearchName(
-                    date="20260701",
-                    set_id="testset",
-                    order="00",
-                    id6="adopt1",
-                    slug="adopt-test",
-                    model=None,
-                    kind="research-report",
-                )
-            )
-            frontmatter = research_cmd.build_frontmatter(
+            RecordBuilder(root).research(
                 id6="adopt1",
-                created="20260701",
-                set_id="testset",
-                order="00",
+                when="2026-07-01",
+                set="testset",
+                order=0,
+                slug="adopt-test",
                 topic=["test"],
-                model=None,
-                kind="research-report",
+                model="",
+                research_kind="research-report",
                 status="todo",
                 outcome="adopted",
                 summary="summary adopt1",
             )
-            (rroot / doc_name).write_text(frontmatter, encoding="utf-8")
 
             # 2. dangling citation in DECISIONS.md
             (root / "DECISIONS.md").write_text(

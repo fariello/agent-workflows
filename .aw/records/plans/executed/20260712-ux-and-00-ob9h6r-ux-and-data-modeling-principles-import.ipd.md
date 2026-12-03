@@ -1,40 +1,29 @@
+---
+id: ob9h6r
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/ob9h6r.jsonl; use `aw show ob9h6r`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Import sharpened UX + data-modeling principles (new lens + ui-ux enrichment + P6/P7/P3)
 
-- Date: 2026-07-12
-- Concern: principle/lens coverage. A set of generic UX and object/data/schema design principles
-  (drafted with GPT-5.6, `tmp/GENERIC_AGENTS.md` + `tmp/GENERIC_GUIDING_PRINCIPLES.md`) codify the
-  maintainer's design philosophy. Most is already covered by existing lenses; a filtered subset of
-  genuinely-missing, sharp principles is worth importing. The compliance/security/accessibility-heavy
-  remainder of those generics is deliberately OUT of scope here.
-  [PATH UPDATE 2026-07-12 (D73 tmp cleanup): the two cited `tmp/` source drafts were archived to
-  `.agents/docs/research/20260712-gpt56-generic-agents-source-draft-00-itntmu-gpt56-generic-agents-source-draft.gpt56.source-draft.md` and
-  `...-02-gpt56-generic-guiding-principles-source-draft.md`; the original ephemeral `tmp/` copies were
-  deleted. Content unchanged; only the provenance path moved.]
-- Scope: (1) a NEW `assess` lens `data-modeling.md` + its manifest row; (2) enrich the existing
-  `ui-ux` lens rubric; (3) lightly sharpen THIS repo's `GUIDING_PRINCIPLES.md` (P6/P7/P3);
-  (4) cross-link from `architecture`/`api-design` lenses; (5) regenerate shims + docs/DECISIONS.
-  Single-source-of-truth: the LENSES are the canonical home for the installed-side principles (not a
-  competing baseline doc).
-- Status: executed
-- Author: opencode (its_direct/pt3-claude-opus-4.8-1m-us)
-- Id: ob9h6r
-- Set: ux-and (ux and data modeling principles import)
-- Order: 0
+## Concern
 
-## Workflow history
+principle/lens coverage. A set of generic UX and object/data/schema design principles
+(drafted with GPT-5.6, `tmp/GENERIC_AGENTS.md` + `tmp/GENERIC_GUIDING_PRINCIPLES.md`) codify the
+maintainer's design philosophy. Most is already covered by existing lenses; a filtered subset of
+genuinely-missing, sharp principles is worth importing. The compliance/security/accessibility-heavy
+remainder of those generics is deliberately OUT of scope here.
+[PATH UPDATE 2026-07-12 (D73 tmp cleanup): the two cited `tmp/` source drafts were archived to
+`.agents/docs/research/20260712-gpt56-generic-agents-source-draft-00-itntmu-gpt56-generic-agents-source-draft.gpt56.source-draft.md` and
+`...-02-gpt56-generic-guiding-principles-source-draft.md`; the original ephemeral `tmp/` copies were
+deleted. Content unchanged; only the provenance path moved.]
 
-- 2026-07-12 to-review (its_direct/pt3-claude-opus-4.8-1m-us): filtered the two generic docs to just
-  UX + data/schema; confirmed against existing ui-ux/architecture/api-design lenses what is genuinely
-  new; maintainer chose lens-enrichment + a new data-modeling lens + light P6/P7 sharpening. Complete
-  proposal; born to-review.
-- 2026-07-12 /plan-review (its_direct/pt3-claude-opus-4.8-1m-us): APPROVE WITH REVISIONS APPLIED;
-  PR-A (assess-all areas are prose at assess-all.md:20, not a manifest group -> reframed OQ2; new
-  assess- row auto-recognized as catalog). No BLOCKER/HIGH. Status -> reviewed.
-- 2026-07-12 hardened for path-only handoff (its_direct/pt3-claude-opus-4.8-1m-us): locked OQ1/3/4 to
-  RESOLVED (`data-modeling`; general provenance; sharpen-not-lengthen) and wrote an explicit execution
-  contract into the gate (scope fence, no em/en dashes, path-scoped commit, never push, and a hard MUST
-  to paste real test output) so the IPD is executable from its path alone. Stays reviewed.
-- 2026-07-12 executed (Antigravity/Gemini): Executed changes 1-5 exactly as written. Imported the data-modeling lens, enriched ui-ux lens, sharpened GUIDING_PRINCIPLES.md (P3/P6/P7), cross-linked architecture/api-design, and updated README/assess-all. Regenerated shims and confirmed all 207 tests pass.
+## Scope
+
+(1) a NEW `assess` lens `data-modeling.md` + its manifest row; (2) enrich the existing
+`ui-ux` lens rubric; (3) lightly sharpen THIS repo's `GUIDING_PRINCIPLES.md` (P6/P7/P3);
+(4) cross-link from `architecture`/`api-design` lenses; (5) regenerate shims + docs/DECISIONS.
+Single-source-of-truth: the LENSES are the canonical home for the installed-side principles (not a
+competing baseline doc).
 
 ## Project conventions discovered (Step 0, VERIFIED against source)
 

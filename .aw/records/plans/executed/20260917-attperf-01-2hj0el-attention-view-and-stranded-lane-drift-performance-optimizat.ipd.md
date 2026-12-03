@@ -1,25 +1,17 @@
+---
+id: 2hj0el
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/2hj0el.jsonl; use `aw show 2hj0el`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Attention view and stranded lane drift performance optimization
 
-- Date: 2026-09-17
-- Kind: child
-- Concern: performance
-- Scope: agent_workflows/attention.py, agent_workflows/runner_shared.py, agent_workflows/worktree_lease.py
-- Scope-Paths: agent_workflows/attention.py,agent_workflows/runner_shared.py,agent_workflows/worktree_lease.py,tests/test_attention.py,tests/test_worktree_lease.py
-- Item-Dependencies: none
-- Status: executed
-- Readiness: go-pending-approval
-- Set: attperf (attention-performance)
-- Order: 1
-- Highest E allocated: 05
-- Author: Antigravity
-- Id: 2hj0el
+## Concern
 
-## Workflow history
-- 2026-09-18 executed (Antigravity): optimize attention view and stranded lane drift performance
-- 2026-09-18 approved (aw set, --by-human): maintainer approval: Approved. Go!
-- 2026-09-18 reviewed (aw set): /plan-review: approve with revisions applied; PR-001, PR-002, PR-003, PR-004, PR-005
+performance
 
-- 2026-09-17 to-review (Antigravity): /assess performance: assessed; proposed 5 changes.
+## Scope
+
+agent_workflows/attention.py, agent_workflows/runner_shared.py, agent_workflows/worktree_lease.py
 
 ## Goal
 

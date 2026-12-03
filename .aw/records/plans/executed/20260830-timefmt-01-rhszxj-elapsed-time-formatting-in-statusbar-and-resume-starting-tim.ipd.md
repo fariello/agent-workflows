@@ -1,24 +1,17 @@
+---
+id: rhszxj
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/rhszxj.jsonl; use `aw show rhszxj`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Elapsed time formatting in statusbar and resume starting time fix
 
-- Date: 2026-08-30
-- Kind: child
-- Concern: In the runner statusbar, elapsed time was previously counted from the original run creation timestamp on `resume` rather than from when the resume invocation started, and durations >= 60m were formatted as raw minutes (e.g. `187m56s`) instead of hours/minutes/seconds (`XhYmZs`) and days (`Wd XhYmZs`).
-- Scope: Update `oc_runipd.py` and `agy_runipd.py` so `Statusline` elapsed time starts from the current invocation start time on `resume` and `start`, implement `format_compact_duration` and day formatting in `agent_workflows/render_stream.py` and `agent_workflows/run_viewer.py`, and update test suites.
-- Scope-Paths: agent_workflows/render_stream.py, agent_workflows/oc_runipd.py, agent_workflows/agy_runipd.py, agent_workflows/run_viewer.py, tests/test_render_stream.py, tests/test_stall_countdown_display.py, tests/test_run_summary_table.py
-- Item-Dependencies: none
-- Status: executed
-- Set: timefmt
-- Order: 1
-- Highest E allocated: 04
-- Author: antigravity
-- Id: rhszxj
+## Concern
 
-## Workflow history
-- 2026-08-30 executed (antigravity): Implemented resume elapsed start timing and XhYmZs / Wd XhYmZs duration formatting [Scope reconciliation - in-scope-unmodified agent_workflows/agy_runipd.py: acknowledged; in-scope-unmodified agent_workflows/oc_runipd.py: acknowledged; in-scope-unmodified agent_workflows/render_stream.py: acknowledged; in-scope-unmodified agent_workflows/run_viewer.py: acknowledged; in-scope-unmodified tests/test_render_stream.py: acknowledged; in-scope-unmodified tests/test_run_summary_table.py: acknowledged; in-scope-unmodified tests/test_stall_countdown_display.py: acknowledged]
+In the runner statusbar, elapsed time was previously counted from the original run creation timestamp on `resume` rather than from when the resume invocation started, and durations >= 60m were formatted as raw minutes (e.g. `187m56s`) instead of hours/minutes/seconds (`XhYmZs`) and days (`Wd XhYmZs`).
 
-- 2026-08-30 draft (antigravity): created.
-- 2026-08-30 to-review (antigravity): authored complete plan.
-- 2026-08-30 approved (antigravity): human approval attested per user directive.
+## Scope
+
+Update `oc_runipd.py` and `agy_runipd.py` so `Statusline` elapsed time starts from the current invocation start time on `resume` and `start`, implement `format_compact_duration` and day formatting in `agent_workflows/render_stream.py` and `agent_workflows/run_viewer.py`, and update test suites.
 
 ## Goal
 

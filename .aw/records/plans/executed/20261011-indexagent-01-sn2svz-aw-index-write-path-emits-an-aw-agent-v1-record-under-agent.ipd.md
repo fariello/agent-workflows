@@ -1,31 +1,17 @@
+---
+id: sn2svz
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/sn2svz.jsonl; use `aw show sn2svz`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: aw index write path emits an aw.agent/v1 record under --agent and --json for every type
 
-- Date: 2026-10-11
-- Kind: child
-- Concern: The WRITE path of `aw index <type>` (no `--check`) ignores `--agent` and `--json` for two of its three backends and prints the same human status line it prints to a terminal. MEASURED in this lane at HEAD `8538be828`: `python3 -m agent_workflows index plans --agent` prints `wrote        .aw/records/plans/INDEX.json, INDEX.md (1366 plans)` (and `up to date   ...` on a re-run) and `index plans --json` prints the same line; `index prompts --agent` and `index prompts --json` print `wrote INDEX.json (17 prompts)` and `wrote INDEX.md`. An agent cannot parse either, cannot tell `wrote` from `up to date` structurally, and gets no record at all. `docs/cli-output-contract.md` Section 10 rules "Exactly one canonical machine format (`aw.agent/v1`) is active", the ruling plan `n9ua3b` cited to convert the `--check` branch of the very same three functions. The third backend, `research_index.run_index`, already emits a record on success, but its drift-refusal branch emits `{"outcome":"findings","exit":1,"verified":false,"complete":false,"findings":0}` with NO diagnostics, so a refused regeneration (the live tree's state today: 332 research findings) tells an agent it failed and nothing about why.
-- Scope: IN: one shared write-result emitter in `artifact_core` (sibling of `emit_index_check_result`) that builds a `CommandResult` carrying the outcome as `applied` plus per-file `changes`, the scan drift as `diagnostics`, and repo-relative facts in `data`; routing the `--agent`/`--json` branch of `plans_index.run_index`, `prompts_index.run_index` and `research_index.run_index` (both its success and its drift-refusal branch) through it; removing the now-false `index` entry from `tests/conformance_matrix.EXEMPTION_REGISTRY` so the shared conformance sweep covers the leaf; a new behavior test module; a CHANGELOG bullet. OUT, each with a carrier below: the human output of all three verbs (kept byte-identical, including the prompts verb's unconditional `wrote` wording, `vcqobe`); the `FileNotFoundError` traceback when a records directory does not exist yet (`o6cbp7`); `index all`'s one-record-per-type exit-parity violation (`hu2wka`); the absolute `data.repo_root` on the `--check --json` path (`aavf6a`); the unsupported-type case, which already emits a cannot-run record (F-04).
-- Scope-Paths: agent_workflows/artifact_core.py, agent_workflows/plans_index.py, agent_workflows/prompts_index.py, agent_workflows/research_index.py, tests/test_index_write_agent_records.py, tests/conformance_matrix.py, CHANGELOG.md
-- Item-Dependencies: none
-- Status: executed
-- Readiness: go-pending-approval
-- Work-Kind: bug
-- Priority: medium
-- From-Backlog: 4izduy
-- Blocks-Release: next
-- Set: indexagent
-- Order: 1
-- Highest E allocated: 08
-- Author: opencode
-- Id: sn2svz
+## Concern
 
-## Workflow history
-- 2026-10-13 executed (aw agy run model=Gemini-3.8-Flash-High): aw agy run self-finalize: sn2svz verified (set indexagent, attempt 1).
-- 2026-10-12 approved (aw set): status set to approved
+The WRITE path of `aw index <type>` (no `--check`) ignores `--agent` and `--json` for two of its three backends and prints the same human status line it prints to a terminal. MEASURED in this lane at HEAD `8538be828`: `python3 -m agent_workflows index plans --agent` prints `wrote        .aw/records/plans/INDEX.json, INDEX.md (1366 plans)` (and `up to date   ...` on a re-run) and `index plans --json` prints the same line; `index prompts --agent` and `index prompts --json` print `wrote INDEX.json (17 prompts)` and `wrote INDEX.md`. An agent cannot parse either, cannot tell `wrote` from `up to date` structurally, and gets no record at all. `docs/cli-output-contract.md` Section 10 rules "Exactly one canonical machine format (`aw.agent/v1`) is active", the ruling plan `n9ua3b` cited to convert the `--check` branch of the very same three functions. The third backend, `research_index.run_index`, already emits a record on success, but its drift-refusal branch emits `{"outcome":"findings","exit":1,"verified":false,"complete":false,"findings":0}` with NO diagnostics, so a refused regeneration (the live tree's state today: 332 research findings) tells an agent it failed and nothing about why.
 
-- 2026-10-12 /plan-review (opencode its_direct/pt3-claude-opus-5.5-1m-us): APPROVE WITH REVISIONS APPLIED; PR-001..PR-004 fixed (silence probe made non-vacuous with --apply; emitter signature carries pre-write existence; scope-fence stop wording replaced with justify-at-finalize; research fixture details pinned)
-- 2026-10-12 reviewed (aw set): plan-review revisions applied (PR-001..PR-004)
-- 2026-10-12 draft (opencode): created.
-- 2026-10-11 to-review (opencode): authored from backlog `4izduy` (inherits `Blocks-Release: next`). Every claim in the item was re-measured at HEAD `8538be828`. Two of its five per-type measurements are STALE and narrow the work: `index specs --agent` and `index backlog --agent` now emit a conforming `kind:error` cannot-run record at exit 2 (F-04), and `index research --agent` now emits a record (F-03), though its refusal branch is diagnostic-free. The item's open design decision (record shape for a mutation verb) is resolved in OQ-01 from repository precedent. Four adjacent defects measured while authoring were filed rather than folded in: `o6cbp7`, `vcqobe`, `hu2wka`, `aavf6a`.
+## Scope
+
+IN: one shared write-result emitter in `artifact_core` (sibling of `emit_index_check_result`) that builds a `CommandResult` carrying the outcome as `applied` plus per-file `changes`, the scan drift as `diagnostics`, and repo-relative facts in `data`; routing the `--agent`/`--json` branch of `plans_index.run_index`, `prompts_index.run_index` and `research_index.run_index` (both its success and its drift-refusal branch) through it; removing the now-false `index` entry from `tests/conformance_matrix.EXEMPTION_REGISTRY` so the shared conformance sweep covers the leaf; a new behavior test module; a CHANGELOG bullet. OUT, each with a carrier below: the human output of all three verbs (kept byte-identical, including the prompts verb's unconditional `wrote` wording, `vcqobe`); the `FileNotFoundError` traceback when a records directory does not exist yet (`o6cbp7`); `index all`'s one-record-per-type exit-parity violation (`hu2wka`); the absolute `data.repo_root` on the `--check --json` path (`aavf6a`); the unsupported-type case, which already emits a cannot-run record (F-04).
 
 ## Goal
 
@@ -144,7 +130,7 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
 
 ## Spec / documentation sync
 
-No spec amendment and no `.spec.md` in Scope-Paths, so the run must announce no declared spec edits. The governing text is `docs/cli-output-contract.md` (a normative document, not a spec record): Section 10 already requires `aw.agent/v1` as the only machine format and Section 11.3 already describes `applied`/`changes` for mutations, so the document is made TRUE by this plan rather than amended. Searched `.aw/records/specs/` for `aw index` (four hits: `2lcqno`, `20260818-1525-02`, `20260818-1525-01`, `4sd62s`); none specifies the write-path output bytes. `CHANGELOG.md` gets one bullet (E-07).
+No spec amendment and no `.spec.md` in Scope-Paths, so the run must announce no declared spec edits. The governing text is `docs/cli-output-contract.md` (a normative document, not a spec record): Section 10 already requires `aw.agent/v1` as the only machine format and Section 11.3 already describes `applied`/`changes` for mutations, so the document is made TRUE by this plan rather than amended. Searched `.aw/records/specs/` for `aw index` (four hits: `2lcqno`, `20260818-68ifnu-02`, `20260818-syhlhc-01`, `4sd62s`); none specifies the write-path output bytes. `CHANGELOG.md` gets one bullet (E-07).
 
 ## Open questions
 

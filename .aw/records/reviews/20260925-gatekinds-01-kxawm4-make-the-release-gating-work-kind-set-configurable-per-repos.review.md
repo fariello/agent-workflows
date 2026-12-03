@@ -1,10 +1,9 @@
+---
+subject: kxawm4
+subject_type: ipd
+---
+<!-- aw-managed: review metadata lives in .aw/records/meta/kxawm4.jsonl; use aw show kxawm4; agents read .aw/AGENT_QUICKSTART.md -->
 # Review: Make the release-gating work-kind set configurable per repository
-
-- Subject-Id: kxawm4
-- Subject-Type: ipd
-- Reviewed-At: 2026-09-25
-- Reviewer: opencode its_direct/pt3-claude-opus-5-1m-us
-- Verdict: APPROVE WITH REVISIONS APPLIED
 
 ## Round 1
 

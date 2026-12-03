@@ -1,35 +1,19 @@
+---
+id: 6e93gt
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/6e93gt.jsonl; use `aw show 6e93gt`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Write short_description at creation and add the aw describe setter
-
-- Date: 2026-11-07
-- Kind: child
-- Concern: Spec `4sd62s` 4.2 SHORT DESCRIPTION and AC-36 case 1 require every creating command to accept `--summary` and write it as `short_description`, and require a setter for an existing record. Measured: `aw ipd scaffold --help` and `aw prompts new --help` show no `--summary`, and no `aw describe` verb exists (`rg -n "\"describe\"" agent_workflows/cli.py agent_workflows/command_surface.py`: no match). This is a part of `xexn45`, split 2026-11-07.
-- Scope: FINISHING PART of the short-description work (`xexn45` E-03 and E-04). Round-3 split 2026-11-09 per research `nj8zdp`: `--summary` at creation now lives in `fekdwv` (Order 124, backlog, specs, releases), `bir7xm` (125, research, adopt) and `py2vu9` (126, plan scaffold, prompts, `ipd_schema.META_RECOGNIZED`), and `aw describe` in `h06gs7` (136). This plan keeps the AC-36 case 1 cross-check (E-03): all seven creating commands and the setter, once, in one run. EXCLUDES: the `CHANGELOG.md` line (`xexn45` E-14).
-- Scope-Paths: .aw/records/plans/pending/20261107-metastore-24-6e93gt-write-short-description-at-creation-and-add-the-aw-describe.ipd.md
-- Item-Dependencies: executed:tve77h, executed:2xwb9b, executed:7yr827, executed:g6tw94, executed:n5sxxk, executed:fekdwv, executed:bir7xm, executed:py2vu9, executed:h06gs7
-- Status: executed
-- Readiness: go-pending-approval
-- Review-Depth: simple
-- From-Spec: 4sd62s
-- Work-Kind: feature
-- Priority: high
-- Blocks-Release: next
-- Set: metastore
-- Order: 24
-- Highest E allocated: 03
-- Author: opencode its_direct/pt3-claude-opus-5.5-1m-us
-- Id: 6e93gt
 
 > Write and proofread this plan per the technical writing standard, `.aw/system/workflows/technical-writing/technical-writing.md` (`.agents/workflows/technical-writing/technical-writing.md` in a legacy-layout install), including requirement 12 (diagrams).
 
-## Workflow history
-- 2026-11-17 executed (aw agy run model=Gemini-4-Hydrogen-High): aw agy run self-finalize: 6e93gt verified (set metastore, attempt 1).
-- 2026-11-16 approved (aw set): status set to approved
-- 2026-11-14 reviewed (antigravity/claude-opus-5.5): plan-review APPROVE WITH REVISIONS APPLIED; PR-001..PR-003 FIXED
+## Concern
 
-- 2026-11-14 /plan-review (antigravity/claude-opus-5.5): APPROVE WITH REVISIONS APPLIED; PR-001..PR-003 FIXED; review record .aw/records/reviews/20261107-metastore-24-6e93gt-write-short-description-at-creation-and-add-the-aw-describe.review.md
-- 2026-11-09 note (opencode its_direct/pt3-claude-opus-5.5-1m-us): round-3 split per research nj8zdp; items E-01 (split by command), E-02 moved to fekdwv, bir7xm, py2vu9, h06gs7.
-- 2026-11-07 to-review (opencode its_direct/pt3-claude-opus-5.5-1m-us): split from xexn45 per maintainer step-complexity rule (no single E/V item hides hundreds of steps).
-- 2026-11-07 draft (opencode its_direct/pt3-claude-opus-5.5-1m-us): created.
+Spec `4sd62s` 4.2 SHORT DESCRIPTION and AC-36 case 1 require every creating command to accept `--summary` and write it as `short_description`, and require a setter for an existing record. Measured: `aw ipd scaffold --help` and `aw prompts new --help` show no `--summary`, and no `aw describe` verb exists (`rg -n "\"describe\"" agent_workflows/cli.py agent_workflows/command_surface.py`: no match). This is a part of `xexn45`, split 2026-11-07.
+
+## Scope
+
+FINISHING PART of the short-description work (`xexn45` E-03 and E-04). Round-3 split 2026-11-09 per research `nj8zdp`: `--summary` at creation now lives in `fekdwv` (Order 124, backlog, specs, releases), `bir7xm` (125, research, adopt) and `py2vu9` (126, plan scaffold, prompts, `ipd_schema.META_RECOGNIZED`), and `aw describe` in `h06gs7` (136). This plan keeps the AC-36 case 1 cross-check (E-03): all seven creating commands and the setter, once, in one run. EXCLUDES: the `CHANGELOG.md` line (`xexn45` E-14).
 
 ## Goal
 
@@ -58,7 +42,7 @@ Add further leaves as `- [ ] E-NEW <action>` and run `aw ipd sync` to assign ids
 - The newest-history reader is `attention_contract.newest_history_record` over `attention_contract.history_block`, which drops blank lines; so the blank-line difference changes no reader result.
 - Descriptive refusals: `attention_contract.refuse_unsafe_descriptive` with `MAX_DESCRIPTIVE_LEN` 300 and `MAX_PROSE_DESCRIPTIVE_LEN` 4300; `specs._refuse_unsafe_descriptive(..., prose=True)` is the spec `--summary` path.
 - Recognized plan bullets are `ipd_schema.META_RECOGNIZED`; an unrecognized bullet is lint error `IPD-M103` (`ipd_lint.C_META_UNKNOWN`). Backlog keeps unknown bullets in order (`backlog._render_item`, rendrop 2yqt0a).
-- The prompt mirror is the single `aw-prompt` comment (`prompts.render_metadata_comment`, `inject_metadata_id6`, `update_metadata_status`); nothing visible may precede the prompt body (spec `20260808-1958-01-prompt-purity-lint` R1/P4).
+- The prompt mirror is the single `aw-prompt` comment (`prompts.render_metadata_comment`, `inject_metadata_id6`, `update_metadata_status`); nothing visible may precede the prompt body (spec `20260808-dwlyjq-01-dwlyjq-prompt-purity-lint` R1/P4).
 - Finalize scope evidence is `evidence["scope_reconciliation"]` with `reasons` and `widened_paths` (`ipd_lifecycle._finalize_transaction`, `runner_shared.compute_scope_reconciliation`).
 - Rollup retirement is `ipd_lifecycle.retire_orchestrator` -> `_finalize_transaction` with `evidence["transition"] == "orchestrator-rollup"`.
 - The rename ledger is `record_history.record_rename`, written by `artifact_rename` and `plans_refs`; the sidecar is gitignored (`.aw/.gitignore` `records/history.jsonl`).

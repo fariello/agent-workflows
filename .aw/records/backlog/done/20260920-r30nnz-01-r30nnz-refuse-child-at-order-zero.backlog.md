@@ -1,16 +1,8 @@
-- Id: r30nnz
-- Status: done
-- Graduated-To: r30nnz
-- Set: r30nnz
-- Priority: low
-- Work-Kind: followup
-- Summary: Decide whether aw group/rename should refuse to place a Kind: child at Order 0 (consult IPD-M104 at the write site)
-
-## Workflow history
-- 2026-10-01 done (aw backlog): closed by aw oc run: IPD qhcojn executed (every IPD carrier is executed and this run executed .aw/records/plans/executed/20260929-r30nnz-01-qhcojn-refuse-a-kind-child-at-order-0-in-aw-group-and-aw-rename-by.ipd.md); evidence .aw/records/plans/executed/20260929-r30nnz-01-qhcojn-refuse-a-kind-child-at-order-0-in-aw-group-and-aw-rename-by.ipd.md
-- 2026-09-29 set (aw backlog): graduated by run run-20260928T235941Z-1396311: qhcojn
-- 2026-09-20 created (aw backlog): Filed while executing plan e3hzyc (E-03/OQ-03): the recorded decision was to NOT build the refusal inside that bug fix, and to carry the question here.
-
+---
+id: r30nnz
+status: done
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/r30nnz.jsonl; use `aw show r30nnz`; agents read .aw/AGENT_QUICKSTART.md -->
 E-03 OF PLAN e3hzyc REQUIRED A RECORDED DECISION, NOT A BUILD, and this item is that record.
 
 THE DECISION: do NOT add the refusal in e3hzyc. Reasons, in order of weight.
@@ -21,3 +13,7 @@ THE DECISION: do NOT add the refusal in e3hzyc. Reasons, in order of weight.
 THE COUNTER-ARGUMENT IS REAL, which is why this is filed rather than dismissed. `aw ipd lint` ALREADY KNOWS the rule (IPD-M104: "child Order must be an integer >= 1") and the write site does not consult it. That is the same shape sjsoqq documents for setid collisions at creation: a rule that lives in the checker and not at the moment of writing. Measured during e3hzyc: with a child at Order 0 on disk, `aw ipd lint` exits 1 on IPD-M104 while `aw check plans` and bare `aw check` both exit 0, so nothing in a repo-wide sweep reports it (the reachability half of that is k9awrq's subject).
 
 IF BUILT, the acceptance criteria are: refuse only when the target plan's front matter says `- Kind: child` AND the resolved Order is 0; permit an orchestrator at 0 unconditionally, with a test pinning that case; and name the plan and the rule in the refusal message so an operator can pass a deliberate override or fix the Order.
+
+## Summary
+
+Decide whether aw group/rename should refuse to place a Kind: child at Order 0 (consult IPD-M104 at the write site)

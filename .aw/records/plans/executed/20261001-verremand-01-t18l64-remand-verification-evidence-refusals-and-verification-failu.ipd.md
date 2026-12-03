@@ -1,31 +1,17 @@
+---
+id: t18l64
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/t18l64.jsonl; use `aw show t18l64`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Remand verification evidence refusals and verification failures back to the agent under retry conventions
 
-- Date: 2026-10-01
-- Kind: child
-- Concern: In execute_item_core, independent verification failures (including verifier-no-test-evidence, unverified or failed verdicts, and missing outcome files) immediately transition to terminal disposition fail-verify, skipping turn retries and stranding lanes without remanding the issue back to the agent under the run's retry budget, which violates spec 25kzda Section 5.5's retryable class for missing or stale validation evidence.
-- Scope: Introduce verification retry accounting and a pure verification retry decision helper in runner_shared.py following the proven finalize_retry_decision / turn_retry_decision pattern; record WHICH verification refusal occurred at each verifier failure site and perform the remand ONCE, after the rescore and before the silent-turn / integration gates, through handle_verification_refusal, so retryable verification refusals are remanded back to the agent in its lane as queued with recovery_next=True until the retry budget is exhausted; render the verification refusal into the recovery prompt through a dedicated notice that survives lane isolation; add outcome tests in tests/test_verification_sendback.py; and amend spec 25kzda Section 5.5's class-to-surface table to name the new classification surface.
-- Scope-Paths: agent_workflows/runner_shared.py, agent_workflows/lane_containment.py, tests/test_verification_sendback.py, tests/test_oc_runipd.py, tests/test_defect_report.py, tests/test_inlane_retirement_lands.py, .aw/records/specs/approved/20260826-25kzda-01-25kzda-aw-run-deterministic-run-and-verify.spec.md
-- Item-Dependencies: none
-- Status: executed
-- Readiness: go-pending-approval
-- Work-Kind: bug
-- Priority: high
-- From-Backlog: kw31r2
-- From-Spec: 25kzda
-- Blocks-Release: next
-- Set: verremand
-- Order: 1
-- Highest E allocated: 06
-- Author: antigravity
-- Id: t18l64
+## Concern
 
-## Workflow history
-- 2026-10-02 executed (aw agy run model=Gemini-3.8-Flash-High): aw agy run self-finalize: t18l64 verified (set verremand, attempt 2). [Scope reconciliation - out-of-scope .aw/records/backlog/open/20261002-6r7zmw-01-6r7zmw-reconcile-verifier-mocks-in-agy-and-stale-plan-pat.backlog.md: changed by the plan's approved execution (auto-reconciled by aw agy run); out-of-scope tests/test_agy_runipd_cli.py: changed by the plan's approved execution (auto-reconciled by aw agy run); out-of-scope tests/test_finalize_stale_plan_path.py: changed by the plan's approved execution (auto-reconciled by aw agy run); in-scope-unmodified tests/test_defect_report.py: declared-but-unmodified (auto-acknowledged by aw agy run); in-scope-unmodified tests/test_inlane_retirement_lands.py: declared-but-unmodified (auto-acknowledged by aw agy run)]
-- 2026-10-02 approved (aw set): status set to approved
-- 2026-10-02 reviewed (aw set): /plan-review complete: APPROVE WITH REVISIONS APPLIED; PR-001..PR-004 (HIGH), PR-005..PR-008 (MEDIUM), PR-009 (LOW), all FIXED. Findings and five decision rows in .aw/records/reviews/20261001-verremand-01-t18l64-remand-verification-evidence-refusals-and-verification-failu.review.md.
+In execute_item_core, independent verification failures (including verifier-no-test-evidence, unverified or failed verdicts, and missing outcome files) immediately transition to terminal disposition fail-verify, skipping turn retries and stranding lanes without remanding the issue back to the agent under the run's retry budget, which violates spec 25kzda Section 5.5's retryable class for missing or stale validation evidence.
 
-- 2026-10-02 /plan-review (opencode its_direct/pt3-claude-opus-5.5-1m-us): APPROVE WITH REVISIONS APPLIED; PR-001 (HIGH), PR-002 (HIGH), PR-003 (HIGH), PR-004 (HIGH), PR-005 (MEDIUM), PR-006 (MEDIUM), PR-007 (MEDIUM), PR-008 (MEDIUM), PR-009 (LOW), all FIXED. Findings and five decision rows in `.aw/records/reviews/20261001-verremand-01-t18l64-remand-verification-evidence-refusals-and-verification-failu.review.md`. THE PLAN'S PREMISE HOLDS: measured by direct call, `has_verifier_test_evidence` rejects a bare nodeid `tests/test_status_set.py::SetterRefusalRetryCommandTests::test_case_a` and accepts `python3 -m pytest ...`, `turn_failure_is_retryable({}, 'fail-verify')` returns `False`, and spec 25kzda 5.5 lists "missing or stale validation evidence" as retryable. THE MECHANISM DID NOT HOLD AND WAS REWRITTEN. PR-001: E-01's retryable code tuple contained `"unverified"` and `"verify-failed"`, which are NOT refusal codes (the verdict-rejection code is `verifier-declined`, `VERDICT_REFUSAL_CODE_DECLINED`), so the actual CORRECTION_REQUIRED rejection would never have been retried; and it did not separate `BLOCKED` (verifier could not finish, an environment fact) from `CORRECTION_REQUIRED` (fixable work). PR-002: E-02 placed the remand INSIDE `_run_verifier_turn`, but `execute_item_core` overwrites `item["status"] = disposition` straight after that call and `_run_verifier_turn` runs a SECOND time on the rescore path, so the requeue would be erased and could double-spend; the remand is now ONE call sited after the rescore and before the silent-turn gate. PR-003: `fail-verify` is non-retryable in `TURN_RETRY_CLASSIFICATION`, so after the remand `handle_turn_failure_retry` would see `queued` and skip, which is correct, but the plan never named the interaction or the lane-preservation ordering. PR-004: three shipped tests (`tests/test_oc_runipd.py` verifier gate and unreadable-verdict tests, `tests/test_defect_report.py` rescore controls, `tests/test_inlane_retirement_lands.py`) pin `fail-verify` under the DEFAULT budget of 2 and will break; they were undeclared. PR-005: the delivery channel through `_PRIOR_ATTEMPT_SAFE_KEYS` alone repeats the exact shape `build_correction_notice`'s docstring measured inert; a dedicated `build_verification_refusal_notice` is required. PR-006: spec 25kzda 5.5's table names only two classification surfaces; adding a third without amending it leaves the spec contradicting the code. PR-007: the verifier writes to a FIXED path `NN-<id6>-verification.json` that is never cleared, so a remanded retry whose verifier crashes would re-read the stale prior verdict. PR-008: the plan carried two deferral rows with no carrier (flagged `error` by `check.ipd-uncarried-obligation`) and a non-conformant execution contract. PR-009: V-04 demanded host symmetry "tested", which must be shown on both hosts by driving `execute_item` rather than by inspection. Structural preflight `aw ipd lint` conforming at `author` before revision and at `review-finalize` after.
-- 2026-10-01 to-review (antigravity): authored plan graduating backlog kw31r2. Every code claim verified against agent_workflows/runner_shared.py, agent_workflows/lane_containment.py, and measured run run-20260930T233959Z-250047.
+## Scope
+
+Introduce verification retry accounting and a pure verification retry decision helper in runner_shared.py following the proven finalize_retry_decision / turn_retry_decision pattern; record WHICH verification refusal occurred at each verifier failure site and perform the remand ONCE, after the rescore and before the silent-turn / integration gates, through handle_verification_refusal, so retryable verification refusals are remanded back to the agent in its lane as queued with recovery_next=True until the retry budget is exhausted; render the verification refusal into the recovery prompt through a dedicated notice that survives lane isolation; add outcome tests in tests/test_verification_sendback.py; and amend spec 25kzda Section 5.5's class-to-surface table to name the new classification surface.
 
 ## Goal
 

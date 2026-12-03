@@ -172,6 +172,41 @@ def test_e02_terse_setid_with_descriptive_parenthetical(tmp_path: Path):
     ).exists()
 
 
+def test_e02_selectors_resolve_log_format_parenthetical_set(tmp_path: Path):
+    """Regression: selectors.resolve matches terse setid on schema-2 logs carrying a descriptive parenthetical."""
+    from agent_workflows import artifact_meta as _am
+    from agent_workflows import selectors
+    from agent_workflows.migrations import chain as _chain
+
+    repo = _init_repo(tmp_path)
+    _chain.write_metadata_schema(repo, 2)
+    ctx = _am.legacy_context(repo)
+    for id6, order, slug in (("lp0001", 1, "one"), ("lp0002", 2, "two")):
+        res = _am.create(
+            id6,
+            "ipd",
+            {
+                "status": "executed",
+                "plan_role": "child",
+                "title": f"Plan {id6}",
+                "author": "test",
+                "set": "logset (descriptive label)",
+                "order": order,
+                "priority": "medium",
+                "work_kind": "chore",
+            },
+            f"# IPD: Plan {id6}\n\n## Goal\n\nGoal.\n",
+            destination=f"plans/executed/20260701-logset-{order:02d}-{id6}-{slug}.ipd.md",
+            dry_run=False,
+            project_context=ctx,
+            actor={"tool": "test"},
+        )
+        assert res.get("committed"), res
+    resolved = selectors.resolve(repo, "plans", "logset")
+    assert resolved.kind == selectors.MATCH_SETID
+    assert len(resolved.paths) == 2
+
+
 def test_e02_bare_terse_setid_control(tmp_path: Path):
     """aw archive plans <bare-setid> must keep matching bare - Set: entries."""
     repo = _init_repo(tmp_path)

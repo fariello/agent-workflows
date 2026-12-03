@@ -1,20 +1,16 @@
 ---
 id: qcxc6c
-created: 20260807
-set: codexfit
-order: 00
-topic: []
-model:
-kind: findings
 status: reference
-outcome: informational
-summary: Migrated from 20260807-2053-01-20260726-skills-00-vdz4ui-codex-cli-gpt-5.findings.md.
-consumed-by: []
 ---
+<!-- aw-managed: metadata lives in .aw/records/meta/qcxc6c.jsonl; use `aw show qcxc6c`; agents read .aw/AGENT_QUICKSTART.md -->
 # Codex CLI and GPT-5.6 fit: preliminary findings
 
 Date: 2026-08-07
 Scope: Read-only repository review, focused on use with GPT-5.6 in Codex CLI. No repository behavior was changed.
+
+## Summary
+
+Migrated from 20260807-2053-01-20260726-skills-00-vdz4ui-codex-cli-gpt-5.findings.md.
 
 ## Bottom line
 

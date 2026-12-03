@@ -17,6 +17,5 @@ def test_plain_constant_plan_parses() -> None:
     st = artifact_meta.read_text(text, record_type="ipd")
     assert st.id6 == "pl1001"
     assert st.status == "approved"
-    assert st.fields["set"] == "demo"
-    assert st.fields["order"] == "1"
+    assert "# IPD: Plain Constant Plan" in text
     assert UNTOUCHED_MARKER == "keep-me-intact"

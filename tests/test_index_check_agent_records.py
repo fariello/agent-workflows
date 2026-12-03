@@ -43,58 +43,63 @@ def _create_fixture_repo(root: Path, *, mode: str = "missing") -> None:
     f6y2yy removed the INDEX builders from the "clean" mode: no command generates an INDEX file
     any more, so "clean" and "missing" now leave the same tree.
     """
-    # 1. Plans
+    (root / ".aw" / "config").mkdir(parents=True, exist_ok=True)
+    (root / ".aw" / "config" / "project.json").write_text(
+        '{"metadata_schema": 2}\n', encoding="utf-8"
+    )
     plans_dir = root / ".aw" / "records" / "plans"
-    (plans_dir / "pending").mkdir(parents=True, exist_ok=True)
-    (plans_dir / "pending" / "20260701-seta-01-aaaaaa-plan.ipd.md").write_text(
-        RecordBuilder().plan(
+    prompts_dir = root / ".aw" / "records" / "prompts"
+    research_dir = root / ".aw" / "records" / "research"
+    meta_dir = root / ".aw" / "records" / "meta"
+
+    rb = RecordBuilder(root)
+
+    # 1. Plans
+    if not (meta_dir / "aaaaaa.jsonl").is_file():
+        rb.plan(
             title="Test plan",
+            slug="plan",
             when="2026-07-01",
             plan_role="child",
             author="test",
             id6="aaaaaa",
             set="seta",
             order=1,
+            status="draft",
             body="## Goal\n\nTest plan.",
-            raw_fields={"Status": "pending"},
-            text_only=True,
-        ),
-        encoding="utf-8",
-    )
+        )
 
     # 2. Prompts
-    prompts_dir = root / ".aw" / "records" / "prompts"
-    (prompts_dir / "pending").mkdir(parents=True, exist_ok=True)
-    (prompts_dir / "pending" / "20260701-seta-01-bbbbbb-prompt.prompt.md").write_text(
-        RecordBuilder().prompt(
+    if not (meta_dir / "bbbbbb.jsonl").is_file():
+        rb.prompt(
             id6="bbbbbb",
+            slug="prompt",
             prompt_kind="research",
             set="seta",
             order=1,
             status="pending",
             when="2026-07-01",
             body="Prompt body.\n",
-            text_only=True,
-        ),
-        encoding="utf-8",
-    )
+        )
 
     # 3. Research
-    research_dir = root / ".aw" / "records" / "research"
-    research_dir.mkdir(parents=True, exist_ok=True)
-    (research_dir / "20260701-seta-01-cccccc-notes.research-report.md").write_text(
-        RecordBuilder().research(
+    if not (meta_dir / "cccccc.jsonl").is_file():
+        rb.research(
             id6="cccccc",
+            slug="notes",
             when="2026-07-01",
             set="seta",
             order=1,
             status="active",
             topic=["test"],
             body="# Research notes\n\nResearch body.\n",
-            text_only=True,
-        ),
-        encoding="utf-8",
-    )
+        )
+
+    for d in (plans_dir, prompts_dir, research_dir):
+        for name in ("INDEX.json", "INDEX.md"):
+            p = d / name
+            if p.exists():
+                p.unlink()
 
     if mode == "stale":
         (plans_dir / "INDEX.json").write_text("{}", encoding="utf-8")
@@ -157,14 +162,20 @@ class IndexCheckSubprocessTests(unittest.TestCase):
                 self.assertEqual(res.stdout, CLEAN_MESSAGES[verb])
 
     def test_human_stale_output_per_verb(self):
-        # Plan 6qh68x: a stale INDEX file is no longer a finding, so the verb reports clean.
+        # Plan 6qh68x deleted check.stale-index-*; plan g45vyv E-04 also removed INDEX.md from
+        # plans_index._EXCLUDE_NAMES, so a leftover plans/INDEX.md now surfaces as id-missing
+        # (exit 1) rather than check.stale-index-*, while prompts and research stay clean.
         _create_fixture_repo(self.root, mode="stale")
         for verb in VERBS:
             with self.subTest(verb=verb):
                 res = run_cli(["index", verb, "--check"], cwd=self.root)
-                self.assertEqual(res.returncode, 0)
                 self.assertNotIn("check.stale-index-", res.stdout)
-                self.assertEqual(res.stdout, CLEAN_MESSAGES[verb])
+                if verb == "plans":
+                    self.assertEqual(res.returncode, 1)
+                    self.assertIn("id-missing", res.stdout)
+                else:
+                    self.assertEqual(res.returncode, 0)
+                    self.assertEqual(res.stdout, CLEAN_MESSAGES[verb])
 
     # ----------------------------------------------------------------------------------
     # --agent audience assertions: FAIL at base commit (prints TSV lines with tabs)
@@ -228,8 +239,10 @@ class IndexCheckSubprocessTests(unittest.TestCase):
                     val_errors, [], f"Schema validation errors for {verb}: {val_errors}"
                 )
                 self.assertEqual(terminal.get("exit"), res.returncode)
-                # Plan 6qh68x: a stale INDEX file is no longer drift.
-                self.assertEqual(res.returncode, 0)
+                # Plan 6qh68x deleted check.stale-index-*; plan g45vyv E-04 removed INDEX.md from
+                # plans_index._EXCLUDE_NAMES, so plans/INDEX.md reports id-missing (exit 1).
+                expected_rc = 1 if verb == "plans" else 0
+                self.assertEqual(res.returncode, expected_rc)
 
     # ----------------------------------------------------------------------------------
     # --json audience assertions: FAIL at base commit (prints human prose)
@@ -268,8 +281,9 @@ class IndexCheckSubprocessTests(unittest.TestCase):
         for verb in VERBS:
             with self.subTest(verb=verb):
                 res = run_cli(["index", verb, "--check", "--json"], cwd=self.root)
-                # Plan 6qh68x: a stale INDEX file is no longer drift.
-                self.assertEqual(res.returncode, 0)
+                # Plan g45vyv E-04 removed INDEX.md from plans_index._EXCLUDE_NAMES (id-missing).
+                expected_rc = 1 if verb == "plans" else 0
+                self.assertEqual(res.returncode, expected_rc)
                 try:
                     parsed = json.loads(res.stdout)
                 except json.JSONDecodeError as exc:
@@ -320,11 +334,11 @@ class IndexCheckSubprocessTests(unittest.TestCase):
         plans_md = self.root / ".aw" / "records" / "plans" / "INDEX.md"
         plans_md.write_text("# Old plans index\n\n# Extra\n", encoding="utf-8")
 
-        # (b) --agent: plan 6qh68x deleted the INDEX-file drift rules, so one stale plans INDEX.md
-        # is no finding: rc == 0, exactly one line with exit == 0, outcome == "conforms", and no
-        # `check.stale-index-*` diagnostic.
+        # (b) --agent: plan 6qh68x deleted check.stale-index-*; plan g45vyv E-04 removed INDEX.md
+        # from plans_index._EXCLUDE_NAMES, so a leftover plans/INDEX.md reports id-missing (exit 1)
+        # with zero check.stale-index-* diagnostics.
         res_agent = run_cli(["index", "all", "--check", "--agent"], cwd=self.root)
-        self.assertEqual(res_agent.returncode, 0)
+        self.assertEqual(res_agent.returncode, 1)
         lines = [line for line in res_agent.stdout.splitlines() if line.strip()]
         self.assertEqual(
             len(lines), 1, f"Expected exactly one line, got: {res_agent.stdout!r}"
@@ -332,17 +346,18 @@ class IndexCheckSubprocessTests(unittest.TestCase):
         rec = json.loads(lines[0])
         val_errors = agent_schema.validate_agent_record(rec)
         self.assertEqual(val_errors, [])
-        self.assertEqual(rec.get("exit"), 0)
-        self.assertEqual(rec.get("outcome"), "conforms")
+        self.assertEqual(rec.get("exit"), 1)
+        self.assertEqual(rec.get("outcome"), "findings")
         diags = rec.get("diagnostics", [])
         rules = [d.get("rule") for d in diags]
         self.assertEqual([r for r in rules if r.startswith("check.stale-index-")], [])
+        self.assertIn("id-missing", rules)
 
-        # --json: exit_code == 0, research exit_code == 0
+        # --json: exit_code == 1 (plans id-missing), research exit_code == 0
         res_json = run_cli(["index", "all", "--check", "--json"], cwd=self.root)
-        self.assertEqual(res_json.returncode, 0)
+        self.assertEqual(res_json.returncode, 1)
         parsed = json.loads(res_json.stdout)
-        self.assertEqual(parsed.get("exit_code"), 0)
+        self.assertEqual(parsed.get("exit_code"), 1)
         by_type = parsed.get("data", {}).get("by_type", {})
         self.assertEqual(by_type.get("research", {}).get("exit_code"), 0)
 
@@ -421,9 +436,8 @@ class IndexCheckSubprocessTests(unittest.TestCase):
     def test_json_check_data_shape_and_no_leak_across_modes(self):
         for mode in ("clean", "missing", "stale"):
             _create_fixture_repo(self.root, mode=mode)
-            # Plan 6qh68x: no mode is drift now that the INDEX-file rules are deleted.
-            expected_exit = 0
             for verb in VERBS:
+                expected_exit = 1 if (mode == "stale" and verb == "plans") else 0
                 with self.subTest(mode=mode, verb=verb):
                     res = run_cli(["index", verb, "--check", "--json"], cwd=self.root)
                     self.assertEqual(res.returncode, expected_exit)

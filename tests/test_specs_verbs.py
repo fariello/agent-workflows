@@ -15,7 +15,7 @@ from contextlib import redirect_stdout, redirect_stderr
 from pathlib import Path
 from unittest import mock
 
-from agent_workflows import specs
+from agent_workflows import artifact_meta, specs
 from tests.record_builder import RecordBuilder, assert_field, assert_no_field
 
 FIX = Path(__file__).parent / "fixtures" / "attnview"
@@ -30,7 +30,6 @@ def _args(**kw):
 
 class CheckTests(unittest.TestCase):
     def test_valid_specs_pass(self):
-        builder = RecordBuilder()
         statuses = (
             "approved",
             "deferred",
@@ -43,7 +42,9 @@ class CheckTests(unittest.TestCase):
             "to-review",
         )
         with tempfile.TemporaryDirectory() as tmp:
-            for spec_status in statuses:
+            builder = RecordBuilder(Path(tmp))
+            created = []
+            for idx, spec_status in enumerate(statuses, start=1):
                 extra: dict[str, str] = (
                     {
                         "gate_kind": "issue",
@@ -53,7 +54,9 @@ class CheckTests(unittest.TestCase):
                     if spec_status == "deferred"
                     else {}
                 )
-                text = builder.spec(
+                p = builder.spec(
+                    id6=f"sp100{idx}",
+                    slug=spec_status,
                     status=spec_status,
                     history=[
                         {
@@ -63,12 +66,11 @@ class CheckTests(unittest.TestCase):
                             "message": "created.",
                         }
                     ],
-                    text_only=True,
                     **extra,
                 )
-                assert isinstance(text, str)
-                (Path(tmp) / f"{spec_status}.md").write_text(text, encoding="utf-8")
-            for f in sorted(Path(tmp).glob("*.md")):
+                assert isinstance(p, Path)
+                created.append(p)
+            for f in created:
                 drift = specs.validate_spec(f, f.read_text(encoding="utf-8"))
                 self.assertEqual(drift, [], f"{f.name} should be clean, got {drift}")
 
@@ -92,22 +94,19 @@ class CheckTests(unittest.TestCase):
     def test_body_gate_example_is_not_a_real_gate(self):
         # A spec that shows `- Gate-*` bullets as an EXAMPLE in its body (after a `## ` heading) must
         # NOT be read as carrying a real gate; only the metadata block (before the first `## `) counts.
-        text = RecordBuilder().spec(
-            title="s",
-            when="2026-08-08",
-            status="implementing",
-            author="t",
-            history=["- 2026-08-08 draft (t): x."],
-            body="## 8.4 gates\n\nExample:\n\n```\n- Status: deferred\n- Gate-Kind: issue\n- Gate-Ref: <ref>\n```",
-            text_only=True,
-        )
-        import tempfile
-
         with tempfile.TemporaryDirectory() as d:
-            p = Path(d) / "s.md"
-            p.write_text(text, encoding="utf-8")
+            p = RecordBuilder(Path(d)).spec(
+                id6="sp1010",
+                title="s",
+                when="2026-08-08",
+                status="implementing",
+                author="t",
+                history=["- 2026-08-08 draft (t): x."],
+                body="## 8.4 gates\n\nExample:\n\n```\n- Status: deferred\n- Gate-Kind: issue\n- Gate-Ref: <ref>\n```",
+            )
+            assert isinstance(p, Path)
             self.assertEqual(
-                specs.validate_spec(p, text),
+                specs.validate_spec(p, p.read_text(encoding="utf-8")),
                 [],
                 "body gate examples must not trip gate-forbidden",
             )
@@ -120,55 +119,55 @@ class CheckTests(unittest.TestCase):
 
     def test_check_exit_codes(self):
         with tempfile.TemporaryDirectory() as d:
-            root = Path(d) / ".agents" / "docs" / "specs"
-            root.mkdir(parents=True)
-            (root / "good.md").write_text(
-                RecordBuilder().spec(
-                    title="t",
-                    when="2026-08-08",
-                    status="draft",
-                    body="## Body\n\ntext",
-                    history=["- 2026-08-08 draft (fixture): created."],
-                    text_only=True,
-                ),
-                encoding="utf-8",
+            repo = Path(d)
+            RecordBuilder(repo).spec(
+                id6="sp1011",
+                title="t",
+                slug="good",
+                when="2026-08-08",
+                status="draft",
+                body="## Body\n\ntext",
+                history=["- 2026-08-08 draft (fixture): created."],
             )
             out = io.StringIO()
             with redirect_stdout(out):
-                rc = specs.run_check(_args(dir=str(Path(d)), path=None, agent=False))
+                rc = specs.run_check(_args(dir=str(repo), path=None, agent=False))
             self.assertEqual(rc, 0)
-            (root / "bad.md").write_text(
-                RecordBuilder().spec(
-                    title="t",
-                    when="2026-08-08",
-                    status="draft",
-                    raw_fields={"Status": "frobnicated"},
-                    body="## Body\n\ntext",
-                    history=["- 2026-08-08 draft (fixture): created."],
-                    text_only=True,
-                ),
-                encoding="utf-8",
+            RecordBuilder(repo).spec(
+                id6="sp1012",
+                title="t",
+                slug="bad",
+                when="2026-08-08",
+                status="draft",
+                raw_fields={"Status": "frobnicated"},
+                body="## Body\n\ntext",
+                history=["- 2026-08-08 draft (fixture): created."],
             )
             with redirect_stdout(io.StringIO()):
-                rc = specs.run_check(_args(dir=str(Path(d)), path=None, agent=False))
+                rc = specs.run_check(_args(dir=str(repo), path=None, agent=False))
             self.assertEqual(rc, 1)
 
 
 class SetTests(unittest.TestCase):
-    def _mk(self, d, status: str):
-        p = Path(d) / "s.md"
-        p.write_text(
-            RecordBuilder().spec(
-                title="t",
-                when="2026-08-08",
-                status=status,
-                body="## Body\n\ntext",
-                history=["- 2026-08-08 draft (fixture): created."],
-                text_only=True,
-            ),
-            encoding="utf-8",
+    def _mk(self, d, status: str, *, id6: str = "sp1001") -> Path:
+        p = RecordBuilder(Path(d)).spec(
+            id6=id6,
+            title="t",
+            slug=f"s-{id6}",
+            when="2026-08-08",
+            status=status,
+            body="## Body\n\ntext",
+            history=["- 2026-08-08 draft (fixture): created."],
         )
+        assert isinstance(p, Path)
         return p
+
+    def _find(self, d, id6: str) -> Path:
+        matches = list(
+            (Path(d) / ".aw" / "records" / "specs").glob(f"*/*-{id6}-*.spec.md")
+        )
+        self.assertEqual(len(matches), 1, f"Expected 1 spec for {id6}, got {matches}")
+        return matches[0]
 
     def test_legal_transition_updates_status_and_one_history(self):
         with tempfile.TemporaryDirectory() as d:
@@ -184,13 +183,24 @@ class SetTests(unittest.TestCase):
                         gate_summary=None,
                         evidence=None,
                         by_human=False,
-                        date="2026-08-09",
+                        date=None,
+                        no_commit=True,
                     )
                 )
             self.assertEqual(rc, 0)
-            t = p.read_text(encoding="utf-8")
-            assert_field(p, "status", "to-review")
-            self.assertEqual(t.count("- 2026-08-09 to-review (aw specs):"), 1)
+            p_after = self._find(d, "sp1001")
+            assert_field(p_after, "status", "to-review")
+            events = artifact_meta.history(
+                "sp1001", project_context=artifact_meta.legacy_context(Path(d))
+            )
+            transitions = [
+                ev
+                for ev in events
+                if ev.get("op") == "transition"
+                and ev.get("to") == "to-review"
+                and ev.get("message") == "ready to critique"
+            ]
+            self.assertEqual(len(transitions), 1)
 
     def test_illegal_transition_refused_byte_identical(self):
         with tempfile.TemporaryDirectory() as d:
@@ -207,7 +217,8 @@ class SetTests(unittest.TestCase):
                         gate_summary=None,
                         evidence=None,
                         by_human=False,
-                        date="2026-08-09",
+                        date=None,
+                        no_commit=True,
                     )
                 )
             self.assertEqual(rc, 1)
@@ -215,7 +226,7 @@ class SetTests(unittest.TestCase):
 
     def test_approved_requires_human_and_is_refused_non_tty(self):
         with tempfile.TemporaryDirectory() as d:
-            p = self._mk(d, "reviewed")
+            p = self._mk(d, "reviewed", id6="sp1001")
             before = p.read_text(encoding="utf-8")
             # Without --by-human attestation: refused byte-identical even on non-TTY
             with mock.patch("sys.stdin") as stdin, redirect_stderr(io.StringIO()):
@@ -230,7 +241,8 @@ class SetTests(unittest.TestCase):
                         gate_summary=None,
                         evidence=None,
                         by_human=False,
-                        date="2026-08-09",
+                        date=None,
+                        no_commit=True,
                     )
                 )
             self.assertEqual(rc, 1, "unattested approval must be refused")
@@ -249,9 +261,13 @@ class SetTests(unittest.TestCase):
                         gate_summary=None,
                         evidence=None,
                         by_human=True,
-                        date="2026-08-09",
+                        date=None,
+                        no_commit=True,
                     )
                 )
+            self.assertEqual(rc, 0)
+            p1_after = self._find(d, "sp1001")
+            assert_field(p1_after, "status", "approved")
             # Interactive TTY approval succeeds directly (no input prompt)
             with (
                 mock.patch("sys.stdin") as stdin,
@@ -261,7 +277,7 @@ class SetTests(unittest.TestCase):
                 redirect_stdout(io.StringIO()),
             ):
                 stdin.isatty.return_value = True
-                p2 = self._mk(d, "reviewed")
+                p2 = self._mk(d, "reviewed", id6="sp1002")
                 rc = specs.run_set(
                     _args(
                         path=str(p2),
@@ -272,16 +288,24 @@ class SetTests(unittest.TestCase):
                         gate_summary=None,
                         evidence=None,
                         by_human=False,
-                        date="2026-08-09",
+                        date=None,
                         no_commit=True,
                     )
                 )
             self.assertEqual(rc, 0, "interactive approval succeeds directly")
-            t2 = p2.read_text(encoding="utf-8")
-            assert_field(p2, "status", "approved")
-            self.assertIn(
-                "- 2026-08-09 approved (aw specs, --by-human): interactive signoff",
-                t2,
+            p2_after = self._find(d, "sp1002")
+            assert_field(p2_after, "status", "approved")
+            events2 = artifact_meta.history(
+                "sp1002", project_context=artifact_meta.legacy_context(Path(d))
+            )
+            self.assertTrue(
+                any(
+                    ev.get("op") == "transition"
+                    and ev.get("to") == "approved"
+                    and ev.get("message") == "interactive signoff"
+                    for ev in events2
+                ),
+                f"Expected approved transition in log: {events2}",
             )
 
     def test_implemented_requires_resolvable_evidence(self):
@@ -299,7 +323,8 @@ class SetTests(unittest.TestCase):
                         gate_summary=None,
                         evidence="nope/does-not-exist.md",
                         by_human=False,
-                        date="2026-08-09",
+                        date=None,
+                        no_commit=True,
                     )
                 )
             self.assertEqual(rc, 1)
@@ -319,17 +344,19 @@ class SetTests(unittest.TestCase):
                         gate_summary="waiting",
                         evidence=None,
                         by_human=False,
-                        date="2026-08-09",
+                        date=None,
+                        no_commit=True,
                     )
                 )
             self.assertEqual(rc, 0)
-            assert_field(p, "gate_kind", "issue")
-            assert_field(p, "gate_ref", "https://example.com/i/1")
+            p_def = self._find(d, "sp1001")
+            assert_field(p_def, "gate_kind", "issue")
+            assert_field(p_def, "gate_ref", "https://example.com/i/1")
             # leaving deferred removes the gate fields
             with redirect_stdout(io.StringIO()):
                 rc = specs.run_set(
                     _args(
-                        path=str(p),
+                        path=str(p_def),
                         status="draft",
                         message="unblocked",
                         gate_kind=None,
@@ -337,12 +364,14 @@ class SetTests(unittest.TestCase):
                         gate_summary=None,
                         evidence=None,
                         by_human=False,
-                        date="2026-08-10",
+                        date=None,
+                        no_commit=True,
                     )
                 )
             self.assertEqual(rc, 0)
-            assert_no_field(p, "gate_kind")
-            assert_no_field(p, "gate_ref")
+            p_back = self._find(d, "sp1001")
+            assert_no_field(p_back, "gate_kind")
+            assert_no_field(p_back, "gate_ref")
 
     def test_deferred_requires_valid_gate(self):
         with tempfile.TemporaryDirectory() as d:
@@ -359,7 +388,8 @@ class SetTests(unittest.TestCase):
                         gate_summary=None,
                         evidence=None,
                         by_human=False,
-                        date="2026-08-09",
+                        date=None,
+                        no_commit=True,
                     )
                 )
             self.assertEqual(rc, 1)
@@ -378,21 +408,28 @@ class SetTests(unittest.TestCase):
                 gate_summary=None,
                 evidence=None,
                 by_human=False,
-                date="2026-08-09",
+                date=None,
+                no_commit=True,
             )
             with redirect_stdout(io.StringIO()):
                 rc1 = specs.run_set(args)
             self.assertEqual(rc1, 0)
-            t1 = p.read_text(encoding="utf-8")
-            self.assertEqual(t1.count("re-asserting draft"), 1)
+            events1 = artifact_meta.history(
+                "sp1001", project_context=artifact_meta.legacy_context(Path(d))
+            )
+            self.assertEqual(
+                sum(1 for ev in events1 if ev.get("message") == "re-asserting draft"), 1
+            )
 
-            # Re-assert identical status + message + date
+            # Re-assert identical status + message
             with redirect_stdout(io.StringIO()):
                 rc2 = specs.run_set(args)
             self.assertEqual(rc2, 0)
-            t2 = p.read_text(encoding="utf-8")
+            events2 = artifact_meta.history(
+                "sp1001", project_context=artifact_meta.legacy_context(Path(d))
+            )
             self.assertEqual(
-                t2.count("re-asserting draft"),
+                sum(1 for ev in events2 if ev.get("message") == "re-asserting draft"),
                 1,
                 "duplicate same-status record must not be appended",
             )
@@ -412,7 +449,8 @@ class SetTests(unittest.TestCase):
                         gate_summary=None,
                         evidence=None,
                         by_human=False,
-                        date="2026-08-09",
+                        date=None,
+                        no_commit=True,
                     )
                 )
                 specs.run_set(
@@ -425,29 +463,40 @@ class SetTests(unittest.TestCase):
                         gate_summary=None,
                         evidence=None,
                         by_human=False,
-                        date="2026-08-09",
+                        date=None,
+                        no_commit=True,
                     )
                 )
-            t = p.read_text(encoding="utf-8")
-            self.assertEqual(t.count("first message"), 1)
-            self.assertEqual(t.count("second message"), 1)
+            events = artifact_meta.history(
+                "sp1001", project_context=artifact_meta.legacy_context(Path(d))
+            )
+            self.assertEqual(
+                sum(1 for ev in events if ev.get("message") == "first message"), 1
+            )
+            self.assertEqual(
+                sum(1 for ev in events if ev.get("message") == "second message"), 1
+            )
 
 
 class MigrateTests(unittest.TestCase):
+    def _stamp_schema_2(self, root: Path) -> None:
+        cfg = root / ".aw" / "config"
+        cfg.mkdir(parents=True, exist_ok=True)
+        (cfg / "project.json").write_text('{"metadata_schema": 2}\n', encoding="utf-8")
+
     def test_migrate_free_form_to_bare_enum(self):
         with tempfile.TemporaryDirectory() as d:
-            p = Path(d) / "s.md"
-            p.write_text(
-                RecordBuilder().spec(
-                    title="legacy",
-                    when="2026-08-08",
-                    author="t",
-                    body="## Body\n\nx",
-                    raw_fields={"Status": "canonical reference; produced by IPD X"},
-                    text_only=True,
-                ),
-                encoding="utf-8",
+            root = Path(d)
+            self._stamp_schema_2(root)
+            p = RecordBuilder(root).spec(
+                id6="sp2001",
+                title="legacy",
+                when="2026-08-08",
+                author="t",
+                body="## Body\n\nx",
+                raw_fields={"Status": "canonical reference; produced by IPD X"},
             )
+            assert isinstance(p, Path)
             with redirect_stdout(io.StringIO()):
                 rc = specs.run_migrate(
                     _args(
@@ -463,26 +512,33 @@ class MigrateTests(unittest.TestCase):
             self.assertEqual(rc, 0)
             t = p.read_text(encoding="utf-8")
             assert_field(p, "status", "implemented")
-            self.assertIn("- Canonical: true", t)
-            self.assertIn("## Workflow history", t)
-            self.assertIn("was: canonical reference", t)
+            assert_field(p, "canonical", "true")
+            events = artifact_meta.history(
+                "sp2001", project_context=artifact_meta.legacy_context(root)
+            )
+            self.assertTrue(
+                any(
+                    "was: canonical reference" in str(ev.get("message", ""))
+                    for ev in events
+                ),
+                f"Expected migration message in log: {events}",
+            )
             # result conforms
             self.assertEqual(specs.validate_spec(p, t), [])
 
     def test_migrate_to_deferred_with_gate(self):
         with tempfile.TemporaryDirectory() as d:
-            p = Path(d) / "s.md"
-            p.write_text(
-                RecordBuilder().spec(
-                    title="legacy",
-                    when="2026-08-08",
-                    author="t",
-                    body="## Body\n\nx",
-                    raw_fields={"Status": "draft spec (evidence-gated)"},
-                    text_only=True,
-                ),
-                encoding="utf-8",
+            root = Path(d)
+            self._stamp_schema_2(root)
+            p = RecordBuilder(root).spec(
+                id6="sp2002",
+                title="legacy",
+                when="2026-08-08",
+                author="t",
+                body="## Body\n\nx",
+                raw_fields={"Status": "draft spec (evidence-gated)"},
             )
+            assert isinstance(p, Path)
             with redirect_stdout(io.StringIO()):
                 rc = specs.run_migrate(
                     _args(
@@ -504,21 +560,20 @@ class MigrateTests(unittest.TestCase):
 
     def test_migrate_folds_implemented_line(self):
         with tempfile.TemporaryDirectory() as d:
-            p = Path(d) / "s.md"
-            p.write_text(
-                RecordBuilder().spec(
-                    title="legacy",
-                    when="2026-08-08",
-                    author="t",
-                    body="## Body\n\nx",
-                    raw_fields={
-                        "Status": "approved (2026-07-30, human)",
-                        "Implemented": "SHIPPED as D123",
-                    },
-                    text_only=True,
-                ),
-                encoding="utf-8",
+            root = Path(d)
+            self._stamp_schema_2(root)
+            p = RecordBuilder(root).spec(
+                id6="sp2003",
+                title="legacy",
+                when="2026-08-08",
+                author="t",
+                body="## Body\n\nx",
+                raw_fields={
+                    "Status": "approved (2026-07-30, human)",
+                    "Implemented": "SHIPPED as D123",
+                },
             )
+            assert isinstance(p, Path)
             with redirect_stdout(io.StringIO()):
                 rc = specs.run_migrate(
                     _args(
@@ -533,100 +588,106 @@ class MigrateTests(unittest.TestCase):
                 )
             self.assertEqual(rc, 0)
             t = p.read_text(encoding="utf-8")
-            self.assertNotIn("- Implemented:", t)
-            self.assertIn("folded Implemented line: SHIPPED as D123", t)
+            assert_no_field(p, "implemented")
+            events = artifact_meta.history(
+                "sp2003", project_context=artifact_meta.legacy_context(root)
+            )
+            self.assertTrue(
+                any(
+                    "folded Implemented line: SHIPPED as D123"
+                    in str(ev.get("message", ""))
+                    for ev in events
+                ),
+                f"Expected folded Implemented message in log: {events}",
+            )
             self.assertEqual(specs.validate_spec(p, t), [])
 
 
 class NoteTests(unittest.TestCase):
+    def _mk_note_spec(self, root: Path, id6: str = "sp3001") -> Path:
+        p = RecordBuilder(root).spec(
+            id6=id6,
+            title="t",
+            when="2026-08-08",
+            status="draft",
+            body="## Body\n\ntext",
+            history=["- 2026-08-08 draft (fixture): created."],
+        )
+        assert isinstance(p, Path)
+        return p
+
     def test_note_appends_one_record_only(self):
         with tempfile.TemporaryDirectory() as d:
-            p = Path(d) / "s.md"
-            p.write_text(
-                RecordBuilder().spec(
-                    title="t",
-                    when="2026-08-08",
-                    status="draft",
-                    body="## Body\n\ntext",
-                    history=["- 2026-08-08 draft (fixture): created."],
-                    text_only=True,
-                ),
-                encoding="utf-8",
-            )
+            root = Path(d)
+            p = self._mk_note_spec(root)
             with redirect_stdout(io.StringIO()):
-                rc = specs.run_note(
-                    _args(path=str(p), message="a note", date="2026-08-09")
-                )
+                rc = specs.run_note(_args(path=str(p), message="a note", date=None))
             self.assertEqual(rc, 0)
-            t = p.read_text(encoding="utf-8")
             assert_field(p, "status", "draft")  # status unchanged
-            self.assertEqual(t.count("- 2026-08-09 note (aw specs): a note"), 1)
+            events = artifact_meta.history(
+                "sp3001", project_context=artifact_meta.legacy_context(root)
+            )
+            notes = [
+                ev
+                for ev in events
+                if ev.get("op") == "note" and ev.get("message") == "a note"
+            ]
+            self.assertEqual(len(notes), 1)
 
     def test_note_deduplicates_identical_call(self):
         """Regression test for 4vh5nb / E-04: running identical note twice does not append a duplicate."""
         with tempfile.TemporaryDirectory() as d:
-            p = Path(d) / "s.md"
-            p.write_text(
-                RecordBuilder().spec(
-                    title="t",
-                    when="2026-08-08",
-                    status="draft",
-                    body="## Body\n\ntext",
-                    history=["- 2026-08-08 draft (fixture): created."],
-                    text_only=True,
-                ),
-                encoding="utf-8",
-            )
-            args = _args(path=str(p), message="identical note", date="2026-08-09")
+            root = Path(d)
+            p = self._mk_note_spec(root)
+            args = _args(path=str(p), message="identical note", date=None)
             with redirect_stdout(io.StringIO()):
                 rc1 = specs.run_note(args)
                 rc2 = specs.run_note(args)
             self.assertEqual(rc1, 0)
             self.assertEqual(rc2, 0)
-            t = p.read_text(encoding="utf-8")
-            self.assertEqual(t.count("- 2026-08-09 note (aw specs): identical note"), 1)
+            events = artifact_meta.history(
+                "sp3001", project_context=artifact_meta.legacy_context(root)
+            )
+            notes = [
+                ev
+                for ev in events
+                if ev.get("op") == "note" and ev.get("message") == "identical note"
+            ]
+            self.assertEqual(len(notes), 1)
 
     def test_note_records_changed_message(self):
         """A deliberate message change records a new note."""
         with tempfile.TemporaryDirectory() as d:
-            p = Path(d) / "s.md"
-            p.write_text(
-                RecordBuilder().spec(
-                    title="t",
-                    when="2026-08-08",
-                    status="draft",
-                    body="## Body\n\ntext",
-                    history=["- 2026-08-08 draft (fixture): created."],
-                    text_only=True,
-                ),
-                encoding="utf-8",
-            )
+            root = Path(d)
+            p = self._mk_note_spec(root)
             with redirect_stdout(io.StringIO()):
-                specs.run_note(
-                    _args(path=str(p), message="first note", date="2026-08-09")
-                )
-                specs.run_note(
-                    _args(path=str(p), message="second note", date="2026-08-09")
-                )
-            t = p.read_text(encoding="utf-8")
-            self.assertEqual(t.count("- 2026-08-09 note (aw specs): first note"), 1)
-            self.assertEqual(t.count("- 2026-08-09 note (aw specs): second note"), 1)
+                specs.run_note(_args(path=str(p), message="first note", date=None))
+                specs.run_note(_args(path=str(p), message="second note", date=None))
+            events = artifact_meta.history(
+                "sp3001", project_context=artifact_meta.legacy_context(root)
+            )
+            self.assertEqual(
+                sum(
+                    1
+                    for ev in events
+                    if ev.get("op") == "note" and ev.get("message") == "first note"
+                ),
+                1,
+            )
+            self.assertEqual(
+                sum(
+                    1
+                    for ev in events
+                    if ev.get("op") == "note" and ev.get("message") == "second note"
+                ),
+                1,
+            )
 
     def test_note_records_changed_date(self):
         """A note on a different date records a new note even with the same message."""
         with tempfile.TemporaryDirectory() as d:
-            p = Path(d) / "s.md"
-            p.write_text(
-                RecordBuilder().spec(
-                    title="t",
-                    when="2026-08-08",
-                    status="draft",
-                    body="## Body\n\ntext",
-                    history=["- 2026-08-08 draft (fixture): created."],
-                    text_only=True,
-                ),
-                encoding="utf-8",
-            )
+            root = Path(d)
+            p = self._mk_note_spec(root)
             with redirect_stdout(io.StringIO()):
                 specs.run_note(
                     _args(path=str(p), message="daily note", date="2026-08-09")
@@ -634,9 +695,15 @@ class NoteTests(unittest.TestCase):
                 specs.run_note(
                     _args(path=str(p), message="daily note", date="2026-08-10")
                 )
-            t = p.read_text(encoding="utf-8")
-            self.assertEqual(t.count("- 2026-08-09 note (aw specs): daily note"), 1)
-            self.assertEqual(t.count("- 2026-08-10 note (aw specs): daily note"), 1)
+            events = artifact_meta.history(
+                "sp3001", project_context=artifact_meta.legacy_context(root)
+            )
+            notes = [
+                ev
+                for ev in events
+                if ev.get("op") == "note" and ev.get("message") == "daily note"
+            ]
+            self.assertEqual(len(notes), 2)
 
 
 if __name__ == "__main__":

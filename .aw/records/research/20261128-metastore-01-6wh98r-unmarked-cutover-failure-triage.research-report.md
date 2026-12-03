@@ -1,21 +1,15 @@
 ---
 id: 6wh98r
-created: 20261128
-set: metastore
-order: 01
-topic: [metastore, cutover, testing, triage]
-model: 
-kind: research-report
 status: active
-outcome: none-yet
-summary: Module-by-module failure-class triage and batch manifest for unmarked make test-all failures on the post-rvwuqc switched tree
-consumed-by: [goesob, 3ekfua, m5z8h9, ucz8ng, jyadvf, g1hcns, qh6a6q, 5chdxb, 73tx2x, 9zkk8s, q0vo0y, 0udx0g, 8ath4d, x1mmdp]
-short-description: Module-by-module failure-class triage and batch manifest for unmarked make test-all failures on the post-rvwuqc switched tree
 ---
-
+<!-- aw-managed: metadata lives in .aw/records/meta/6wh98r.jsonl; use `aw show 6wh98r`; agents read .aw/AGENT_QUICKSTART.md -->
 # Unmarked Cutover Failure-Class Triage and Follow-On Batch Manifest
 
 > Write and proofread this report per `.aw/system/workflows/technical-writing/technical-writing.md`, including requirement 12 (diagrams).
+
+## Summary
+
+Module-by-module failure-class triage and batch manifest for unmarked make test-all failures on the post-rvwuqc switched tree
 
 ## Executive summary
 

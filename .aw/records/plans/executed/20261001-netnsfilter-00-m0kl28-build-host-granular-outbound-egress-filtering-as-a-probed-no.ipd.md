@@ -1,46 +1,17 @@
+---
+id: m0kl28
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/m0kl28.jsonl; use `aw show m0kl28`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Build host-granular outbound egress filtering as a probed, non-evadable boundary
 
-- Date: 2026-10-01
-- Kind: orchestrator
-- Concern: Spec `25kzda` 5.2 requires a host descriptor answering whether a host can "deny push-capable network routes", and guarantee row 1 asserts a push attempt aborts the run. No mechanism in this repository can deliver that. Research `uq4y6q` measured why: Landlock network rules are `{allowed_access, port}` with no address field, so they cannot separate a git remote from the model API on TCP 443, and the confined process IS the agent that needs the model API. Backlog `sv9ce4` names the only mechanism that can (a network namespace plus a filtering proxy) and records it as blocked and unmeasured.
-- Scope: Orchestrate the Set that builds destination-granular egress filtering as a PROBED, per-host, fail-closed capability: a two-sided hermetic probe, a parent-owned policy and broker, worker confinement that survives an agent's teardown attempt, and the contract amendments plus an audited honest capability report. The Set must not produce any artifact claiming push denial beyond what it measures, and gates no action.
-- Scope-Paths: .aw/records/plans/pending/20261001-netnsfilter-00-m0kl28-build-host-granular-outbound-egress-filtering-as-a-probed-no.ipd.md
-- Item-Dependencies: none
-- Status: executed
-- Readiness: go-pending-approval
-- Coverage: pass
-- Coverage-Fingerprint: 3ba064065d63a65c687fb254166bcfc9d102c1805e9cb3969416e8d2d0e3d08e
-- Coverage-Checked: 2026-10-12 by uri/its_direct/pt3-claude-opus-5.5-1m-us
-- From-Backlog: sv9ce4
-- From-Spec: 25kzda
-- Work-Kind: feature
-- Priority: low
-- Set: netnsfilter
-- Order: 0
-- Highest E allocated: 04
-- Author: opencode its_direct/pt3-claude-opus-5-1m-us
-- Id: m0kl28
+## Concern
 
-## Workflow history
-- 2026-10-13 executed (aw agy run model=Gemini-3.8-Flash-High): RETIRED as the orchestrator rollup step of a runner Set completion, not executed by an agent: every child of Set netnsfilter reached executed, so the runner (run run-20261013T012806Z-1261662) retired this Order-0 plan as bookkeeping. Its own E-*/V-* items were NOT performed; the runner superseded them by enforcing the ordering, the isolation and the per-child merge gate. Justifying children: nxh5s4, rozdkp, 2j4pd0, wn956n.
-- 2026-10-12 coverage pass (aw oc run): fingerprint 3ba064065d63, model uri/its_direct/pt3-claude-opus-5.5-1m-us
-- 2026-10-11 coverage fail (aw oc run): fingerprint 0873f75ad43c, model uri/its_direct/pt3-claude-opus-5.5-1m-us
-- 2026-10-11 coverage fail (aw oc run): fingerprint b46b0ab10a6a, model uri/its_direct/pt3-claude-opus-5.5-1m-us
-- 2026-10-11 coverage fail (aw oc run): fingerprint cdf16d40ee59, model uri/its_direct/pt3-claude-opus-5.5-1m-us
-- 2026-10-11 coverage fail (aw oc run): fingerprint 0ed0fd14d09d, model uri/its_direct/pt3-claude-opus-5.5-1m-us
-- 2026-10-11 coverage fail (aw oc run): fingerprint 0ed0fd14d09d, model uri/its_direct/pt3-claude-opus-5.5-1m-us
-- 2026-10-11 re-scope (opencode its_direct/pt3-claude-opus-5.5-1m-us): children 2j4pd0 and wn956n retired not-executed by maintainer decision (option a); their child-table rows and checklist items E-03/E-04, V-03/V-04 removed per 2pv5xd OQ-02; completion criteria that depended on them marked WITHDRAWN; the Set-level sweep is recorded as not performed.
-- 2026-10-11 same-status (aw set): child wn956n retired not-executed (maintainer decision, option a; see the 2j4pd0 line).
-- 2026-10-11 same-status (aw set): child 2j4pd0 retired not-executed: maintainer decision (option a), 2026-10-11. No observed agent push motivated the work; the costs of a runner-level network gate outweigh the benefit here. The executed probe (nxh5s4) and broker (rozdkp) stay, unused by default. No replacement.
-- 2026-10-08 approved (aw set): status set to approved
-- 2026-10-07 reviewed (aw set): /plan-review (opencode/its_direct/pt3-claude-opus-5.5-1m-us): APPROVE WITH REVISIONS APPLIED; PR-001, PR-002, PR-003, PR-004, PR-005, PR-006. Reviewed at HEAD 2f90a295f. E-01 no longer claims a parent-owned baseline; the real-remote git completion criterion is replaced by child 2j4pd0 E-05's hermetic same-port test; V-01..V-04 demand pasted status, post-transition lint and quoted child evidence; gate corrected for sv9ce4 being open and gains the scope-fence wording; OQ-02 (non-blocking, maintainer) notes wcbpqf's text does not yet carry it. Review record .aw/records/reviews/20261001-netnsfilter-00-m0kl28-build-host-granular-outbound-egress-filtering-as-a-probed-no.review.md.
-- 2026-10-07 to-review (aw set): returned to review: Set-level validation sweep owned by wn956n E-05/V-05; coverage pass recorded; open questions are non-blocking
-- 2026-10-07 coverage pass (aw oc run): fingerprint a2cc304d9eb7, model uri/its_direct/pt3-claude-opus-5.5-1m-us
-- 2026-10-06 draft (aw set): demoted to-review -> draft: returned to authoring by gradcover 52opph: uncovered obligation: Bare pytest run green with actual summary line pasted
+Spec `25kzda` 5.2 requires a host descriptor answering whether a host can "deny push-capable network routes", and guarantee row 1 asserts a push attempt aborts the run. No mechanism in this repository can deliver that. Research `uq4y6q` measured why: Landlock network rules are `{allowed_access, port}` with no address field, so they cannot separate a git remote from the model API on TCP 443, and the confined process IS the agent that needs the model API. Backlog `sv9ce4` names the only mechanism that can (a network namespace plus a filtering proxy) and records it as blocked and unmeasured.
 
-- 2026-10-06 coverage fail (aw oc run): fingerprint b0a8608603fb, model uri/its_direct/pt3-claude-opus-5.5-1m-us
-- 2026-10-01 to-review (opencode its_direct/pt3-claude-opus-5-1m-us): authored review-ready while graduating backlog `sv9ce4`. Authoring was preceded by MEASURING the mechanism end to end, recorded as research `akmzyq`, because the item's own premise (that user namespaces are unavailable and the direction is therefore unmeasurable) did not reproduce on the authoring host.
-- 2026-10-01 draft (opencode its_direct/pt3-claude-opus-5-1m-us): created.
+## Scope
+
+Orchestrate the Set that builds destination-granular egress filtering as a PROBED, per-host, fail-closed capability: a two-sided hermetic probe, a parent-owned policy and broker, worker confinement that survives an agent's teardown attempt, and the contract amendments plus an audited honest capability report. The Set must not produce any artifact claiming push denial beyond what it measures, and gates no action.
 
 ## Goal
 

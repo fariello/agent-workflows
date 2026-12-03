@@ -1,29 +1,17 @@
+---
+id: x9z0ve
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/x9z0ve.jsonl; use `aw show x9z0ve`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Restore the env-limited run evidence completion tests with an id6 spec lookup
 
-- Date: 2026-10-16
-- Kind: child
-- Concern: Rollup backlog `9qvfie` outcome 3 is `tests/test_run_evidence_completion.py` (84 removed functions) with audit verdict `replay-env-limited`. The backlog says replay "requires specialized multi-agent environment", but the findings row (`hpjj44` `## Verdicts`) records the real cause: `error-collect` (`StopIteration`) because the module-level `rglob('20260826-0718-01-aw-run-deterministic-run-and-verify.spec.md')` finds nothing after spec `25kzda` was renamed onto the id6 grammar (commit `d6b2fa000`). Measured at authoring HEAD with only that one filename corrected: `3 failed, 81 passed in 5.01s`. So 81 behavioral tests of evidence capture, false-completion validators, completion predicates, the read-only `aw runs show|evidence|verify-ledger` CLI and the adversarial deception suite are unguarded today for a one-line fixture reason.
-- Scope: Restore the module from `19313eed^` at its original path with (a) the spec lookup made id6-based (`rglob("*-25kzda-*.spec.md")`, the shape `tests/test_run_finding_spec_transcription.py` `locate_spec_25kzda` already uses) and (b) the three tests that encode deliberately superseded contracts updated to the current contract, each change citing the commit that superseded it. No production code changes.
-- Scope-Paths: tests/test_run_evidence_completion.py
-- Item-Dependencies: none
-- Status: executed
-- Readiness: go-pending-approval
-- Work-Kind: chore
-- Priority: low
-- From-Backlog: 9qvfie
-- Set: trimcarry
-- Order: 2
-- Highest E allocated: 03
-- Author: opencode
-- Id: x9z0ve
+## Concern
 
-## Workflow history
-- 2026-10-16 executed (aw agy run model=Gemini-3.8-Flash-High): aw agy run self-finalize: x9z0ve verified (set trimcarry, attempt 1).
-- 2026-10-16 approved (aw set): status set to approved
-- 2026-10-16 reviewed (aw set): /plan-review (opencode/its_direct/pt3-claude-opus-5.5-1m-us): APPROVE WITH REVISIONS APPLIED; PR-001, PR-002, PR-003, PR-004
+Rollup backlog `9qvfie` outcome 3 is `tests/test_run_evidence_completion.py` (84 removed functions) with audit verdict `replay-env-limited`. The backlog says replay "requires specialized multi-agent environment", but the findings row (`hpjj44` `## Verdicts`) records the real cause: `error-collect` (`StopIteration`) because the module-level `rglob('20260826-0718-01-aw-run-deterministic-run-and-verify.spec.md')` finds nothing after spec `25kzda` was renamed onto the id6 grammar (commit `d6b2fa000`). Measured at authoring HEAD with only that one filename corrected: `3 failed, 81 passed in 5.01s`. So 81 behavioral tests of evidence capture, false-completion validators, completion predicates, the read-only `aw runs show|evidence|verify-ledger` CLI and the adversarial deception suite are unguarded today for a one-line fixture reason.
 
-- 2026-10-16 draft (opencode): created.
-- 2026-10-16 to-review (opencode): authored review-ready child of Set trimcarry graduating backlog 9qvfie.
+## Scope
+
+Restore the module from `19313eed^` at its original path with (a) the spec lookup made id6-based (`rglob("*-25kzda-*.spec.md")`, the shape `tests/test_run_finding_spec_transcription.py` `locate_spec_25kzda` already uses) and (b) the three tests that encode deliberately superseded contracts updated to the current contract, each change citing the commit that superseded it. No production code changes.
 
 ## Goal
 

@@ -1,10 +1,9 @@
+---
+subject: v45j1n
+subject_type: ipd
+---
+<!-- aw-managed: review metadata lives in .aw/records/meta/v45j1n.jsonl; use aw show v45j1n; agents read .aw/AGENT_QUICKSTART.md -->
 # Review findings: plan v45j1n
-
-- Subject-Id: v45j1n
-- Subject-Type: ipd
-- Reviewed-At: 2026-11-14
-- Reviewer: antigravity/gemini-3.8-flash
-- Verdict: APPROVE WITH REVISIONS APPLIED
 
 ## Round 1
 

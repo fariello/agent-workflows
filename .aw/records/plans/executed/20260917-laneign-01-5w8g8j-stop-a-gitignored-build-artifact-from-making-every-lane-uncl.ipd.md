@@ -1,27 +1,17 @@
+---
+id: 5w8g8j
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/5w8g8j.jsonl; use `aw show 5w8g8j`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Stop gitignored files from blocking lane teardown
 
-- Date: 2026-09-17
-- Kind: child
-- Concern: A lane that finished cleanly is preserved forever because it contains gitignored files such as bytecode caches (`__pycache__/*.pyc`), toolchain dependencies (`.opencode/node_modules/`), and test caches (`.pytest_cache/`). Under the former spec `7ckptx` R5.5, any unknown ignored file made `LaneInventory.classified` false, refusing teardown. Measured in this checkout: 38 undisposed lane worktrees accumulated because 100 percent of clean test runs failed teardown due to routine gitignored files.
-- Scope: Update `LaneInventory` in `agent_workflows/lane_containment.py` so gitignored files do not block classification, implementing amended spec `7ckptx` R5.5 (committed at `e94a7c4e`). Teardown continues to refuse on uncommitted tracked modifications (dirty tracked files), uncommitted untracked source files (unknown untracked files), and uncollected submissions under `.aw/state/lane-submissions/`. Update `tests/test_lane_retention.py` to match the amended contract.
-- Scope-Paths: agent_workflows/lane_containment.py, tests/test_lane_retention.py, .aw/records/specs/20260901-7ckptx-01-7ckptx-worker-lane-containment.spec.md
-- Item-Dependencies: none
-- Status: executed
-- Readiness: go-pending-approval
-- Set: laneign
-- Order: 1
-- Highest E allocated: 03
-- Author: opencode/its_direct-pt3-claude-opus-5-1m-us
-- Id: 5w8g8j
+## Concern
 
-## Workflow history
-- 2026-09-19 executed (aw oc run): aw oc run self-finalize: 5w8g8j verified (set laneign, attempt 1). [Scope reconciliation - in-scope-unmodified .aw/records/specs/20260901-7ckptx-01-7ckptx-worker-lane-containment.spec.md: declared-but-unmodified (auto-acknowledged by aw oc run)]
-- 2026-09-19 approved (aw set): status set to approved
+A lane that finished cleanly is preserved forever because it contains gitignored files such as bytecode caches (`__pycache__/*.pyc`), toolchain dependencies (`.opencode/node_modules/`), and test caches (`.pytest_cache/`). Under the former spec `7ckptx` R5.5, any unknown ignored file made `LaneInventory.classified` false, refusing teardown. Measured in this checkout: 38 undisposed lane worktrees accumulated because 100 percent of clean test runs failed teardown due to routine gitignored files.
 
-- 2026-09-18 reviewed (aw set): plan-review round 2 complete: APPROVE WITH REVISIONS APPLIED. Spec 7ckptx R5.5 amended in commit e94a7c4e per maintainer ruling: gitignored files are disposable upon lane destruction and do not block teardown. PR-001 and PR-002 marked FIXED. OQ-02 and OQ-03 resolved. Plan simplified to 3 E/V items. Readiness go-pending-approval.
-- 2026-09-18 reviewed (aw set): plan-review complete: REVIEWED - OPEN QUESTIONS; 11 findings, 9 FIXED, PR-001 (fix covers 12 percent of the real population) and PR-002 (narrows an approved spec MUST) left OPEN at BLOCKER and escalated as blocking OQ-02/OQ-03; readiness no-go
-- 2026-09-17 /plan-review (opencode/its_direct-pt3-claude-opus-5-1m-us): REVIEWED - OPEN QUESTIONS; PR-001..PR-011; readiness `no-go` on TWO blocking findings. Reviewed at HEAD `5a7d81d1`; `aw ipd lint --phase author` conforming before revision.
-- 2026-09-17 to-review (opencode/its_direct-pt3-claude-opus-5-1m-us): Authored after the maintainer asked what the "4,176-file lane-retention noise" from their overnight run actually was.
+## Scope
+
+Update `LaneInventory` in `agent_workflows/lane_containment.py` so gitignored files do not block classification, implementing amended spec `7ckptx` R5.5 (committed at `e94a7c4e`). Teardown continues to refuse on uncommitted tracked modifications (dirty tracked files), uncommitted untracked source files (unknown untracked files), and uncollected submissions under `.aw/state/lane-submissions/`. Update `tests/test_lane_retention.py` to match the amended contract.
 
 ## Goal
 

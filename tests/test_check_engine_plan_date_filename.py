@@ -21,6 +21,40 @@ from agent_workflows import check_engine as ce
 from tests.record_builder import RecordBuilder
 
 
+def _legacy_plan_text(
+    *,
+    id6: str,
+    date_val: str | None = "2026-10-01",
+    status: str = "draft",
+    work_kind: str = "feature",
+    priority: str = "low",
+    set_id: str = "probeset",
+    order: int = 1,
+) -> str:
+    """Build literal legacy bullet-format plan text for inline - Date: filename checks."""
+    lines = ["# IPD: demo", ""]
+    if date_val is not None:
+        lines.append(f"- Date: {date_val}")
+    lines.extend(
+        [
+            "- Kind: child",
+            f"- Status: {status}",
+            f"- Work-Kind: {work_kind}",
+            f"- Priority: {priority}",
+            f"- Set: {set_id}",
+            f"- Order: {order:02d}",
+            "- Author: tester",
+            f"- Id: {id6}",
+            "",
+            "## Goal",
+            "",
+            "Probe plan.",
+            "",
+        ]
+    )
+    return "\n".join(lines)
+
+
 def _check_date_mismatch(
     repo_root: Path,
     include_untracked: bool = False,
@@ -47,16 +81,7 @@ class CheckEnginePlanDateFilenameTests(unittest.TestCase):
             pending.mkdir(parents=True)
             defect_path = pending / "20260101-probeset-01-aaa111-probe.ipd.md"
             defect_path.write_text(
-                RecordBuilder().plan(
-                    id6="aaa111",
-                    when="2026-10-01",
-                    status="draft",
-                    work_kind="feature",
-                    priority="low",
-                    set="probeset",
-                    order=1,
-                    text_only=True,
-                ),
+                _legacy_plan_text(id6="aaa111", date_val="2026-10-01"),
                 encoding="utf-8",
             )
 
@@ -81,16 +106,7 @@ class CheckEnginePlanDateFilenameTests(unittest.TestCase):
             pending.mkdir(parents=True)
             plan_path = pending / "20261001-probeset-01-aaa111-probe.ipd.md"
             plan_path.write_text(
-                RecordBuilder().plan(
-                    id6="aaa111",
-                    when="2026-10-01",
-                    status="draft",
-                    work_kind="feature",
-                    priority="low",
-                    set="probeset",
-                    order=1,
-                    text_only=True,
-                ),
+                _legacy_plan_text(id6="aaa111", date_val="2026-10-01"),
                 encoding="utf-8",
             )
 
@@ -114,30 +130,12 @@ class CheckEnginePlanDateFilenameTests(unittest.TestCase):
             pending.mkdir(parents=True)
             plan1 = pending / "20260712-probeset-01-aaa111-probe1.ipd.md"
             plan1.write_text(
-                RecordBuilder().plan(
-                    id6="aaa111",
-                    when="2026-07-12",
-                    status="draft",
-                    work_kind="feature",
-                    priority="low",
-                    set="probeset",
-                    order=1,
-                    text_only=True,
-                ),
+                _legacy_plan_text(id6="aaa111", date_val="2026-07-12", order=1),
                 encoding="utf-8",
             )
             plan2 = pending / "20260915-probeset-02-bbb222-probe2.ipd.md"
             plan2.write_text(
-                RecordBuilder().plan(
-                    id6="bbb222",
-                    when="2026-09-15",
-                    status="draft",
-                    work_kind="feature",
-                    priority="low",
-                    set="probeset",
-                    order=2,
-                    text_only=True,
-                ),
+                _legacy_plan_text(id6="bbb222", date_val="2026-09-15", order=2),
                 encoding="utf-8",
             )
 
@@ -159,34 +157,14 @@ class CheckEnginePlanDateFilenameTests(unittest.TestCase):
             pending.mkdir(parents=True)
             plan_no_date = pending / "20261001-probeset-01-aaa111-nodate.ipd.md"
             plan_no_date.write_text(
-                RecordBuilder().plan(
-                    id6="aaa111",
-                    when="2026-10-01",
-                    status="draft",
-                    work_kind="feature",
-                    priority="low",
-                    set="probeset",
-                    order=1,
-                    raw_fields={"Date": None},
-                    text_only=True,
-                ),
+                _legacy_plan_text(id6="aaa111", date_val=None, order=1),
                 encoding="utf-8",
             )
             plan_placeholder = (
                 pending / "20261001-probeset-02-bbb222-placeholder.ipd.md"
             )
             plan_placeholder.write_text(
-                RecordBuilder().plan(
-                    id6="bbb222",
-                    when="2026-10-01",
-                    status="draft",
-                    work_kind="feature",
-                    priority="low",
-                    set="probeset",
-                    order=2,
-                    raw_fields={"Date": "<YYYY-MM-DD>"},
-                    text_only=True,
-                ),
+                _legacy_plan_text(id6="bbb222", date_val="<YYYY-MM-DD>", order=2),
                 encoding="utf-8",
             )
 
@@ -210,15 +188,8 @@ class CheckEnginePlanDateFilenameTests(unittest.TestCase):
             executed.mkdir(parents=True)
             plan_executed = executed / "20260101-probeset-01-aaa111-probe.ipd.md"
             plan_executed.write_text(
-                RecordBuilder().plan(
-                    id6="aaa111",
-                    when="2026-10-01",
-                    status="executed",
-                    work_kind="feature",
-                    priority="low",
-                    set="probeset",
-                    order=1,
-                    text_only=True,
+                _legacy_plan_text(
+                    id6="aaa111", date_val="2026-10-01", status="executed"
                 ),
                 encoding="utf-8",
             )
@@ -258,20 +229,15 @@ class CheckEnginePlanDateFilenameTests(unittest.TestCase):
         """(6) ENTRY-POINT ROW: check_content(root, 'plans', include_untracked=True) surfaces the finding."""
         with tempfile.TemporaryDirectory() as td:
             root = Path(td)
+            (root / ".aw" / "config").mkdir(parents=True, exist_ok=True)
+            (root / ".aw" / "config" / "project.json").write_text(
+                '{"metadata_schema": 2}\n', encoding="utf-8"
+            )
             pending = root / ".aw" / "records" / "plans" / "pending"
             pending.mkdir(parents=True)
             defect_path = pending / "20260101-probeset-01-aaa111-probe.ipd.md"
             defect_path.write_text(
-                RecordBuilder().plan(
-                    id6="aaa111",
-                    when="2026-10-01",
-                    status="draft",
-                    work_kind="feature",
-                    priority="low",
-                    set="probeset",
-                    order=1,
-                    text_only=True,
-                ),
+                _legacy_plan_text(id6="aaa111", date_val="2026-10-01"),
                 encoding="utf-8",
             )
 
@@ -292,22 +258,17 @@ class CheckEnginePlanDateFilenameTests(unittest.TestCase):
         """(7) NON-VACUITY CONTROL: An out-of-vocab Work-Kind is reported by check_plan_work_kind over the same fixture."""
         with tempfile.TemporaryDirectory() as td:
             root = Path(td)
-            pending = root / ".aw" / "records" / "plans" / "pending"
-            pending.mkdir(parents=True)
-            plan_path = pending / "20260101-probeset-01-aaa111-probe.ipd.md"
-            plan_path.write_text(
-                RecordBuilder().plan(
-                    id6="aaa111",
-                    when="2026-10-01",
-                    status="draft",
-                    priority="low",
-                    set="probeset",
-                    order=1,
-                    raw_fields={"Work-Kind": "bogus"},
-                    text_only=True,
-                ),
-                encoding="utf-8",
+            plan_path = RecordBuilder(root).plan(
+                id6="aaa111",
+                when="2026-01-01",
+                slug="probe",
+                status="draft",
+                priority="low",
+                set="probeset",
+                order=1,
+                raw_fields={"Work-Kind": "bogus"},
             )
+            assert isinstance(plan_path, Path)
 
             drifts = ce.check_plan_work_kind(root, include_untracked=True)
             work_kind_drifts = [

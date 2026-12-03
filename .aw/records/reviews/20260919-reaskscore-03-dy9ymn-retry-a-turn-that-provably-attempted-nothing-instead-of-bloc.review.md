@@ -1,11 +1,13 @@
+---
+subject: dy9ymn
+subject_type: ipd
+---
+<!-- aw-managed: review metadata lives in .aw/records/meta/dy9ymn.jsonl; use aw show dy9ymn; agents read .aw/AGENT_QUICKSTART.md -->
 # Review findings: plan dy9ymn
 
-- Subject-Id: dy9ymn
-- Subject-Type: ipd
-- Reviewed-At: 2026-09-19
-- Reviewer: opencode/its_direct-pt3-claude-opus-5-1m-us
-- Verdict: APPROVE WITH REVISIONS APPLIED
-- Readiness: go-pending-approval
+## Readiness
+
+go-pending-approval
 
 ## Round 1
 

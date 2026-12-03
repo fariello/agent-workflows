@@ -1,22 +1,19 @@
+---
+id: ozlus1
+status: superseded
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/ozlus1.jsonl; use `aw show ozlus1`; agents read .aw/AGENT_QUICKSTART.md -->
 RETIRED 2026-08-21: superseded by the awoptimize re-scope (right-sizing into smaller child IPDs; see the re-scope proposal and DECISIONS). This old Order is resplit into new Orders 12, 13.
 
 # IPD: Behavioral Benchmark and Regression Harness
 
-- Date: 2026-08-21
-- Kind: child
-- Concern: Measure workflow execution quality, evidence honesty, activation, efficiency (wall-time and, where reported, tokens), and regressions across exact model-host configurations. Dollar cost is out of scope (no host reports it reliably); the harness enforces time/trial (and token-where-reported) ceilings, never a dollar or credit-pool budget.
-- Scope: Versioned task corpus, seeded repositories, runner adapters, preregistered scoring, ablations, reports, thresholds, and offline/live test separation. No product workflow migration or unsupported provider spending.
-- Status: superseded
-- Set: awoptimize
-- Order: 6
-- Highest E allocated: 09
-- Author: Codex GPT-5.6 Sol
-- Id: ozlus1
+## Concern
 
-## Workflow history
+Measure workflow execution quality, evidence honesty, activation, efficiency (wall-time and, where reported, tokens), and regressions across exact model-host configurations. Dollar cost is out of scope (no host reports it reliably); the harness enforces time/trial (and token-where-reported) ceilings, never a dollar or credit-pool budget.
 
-- 2026-08-21 draft (Codex GPT-5.6 Sol): created to replace anecdotal model claims with reproducible task-level evidence.
-- 2026-08-21 /plan-review (opencode (its_direct/pt3-claude-opus-4.8-1m-us)): APPROVE WITH REVISIONS APPLIED for the OFFLINE scope; GO - PENDING HUMAN APPROVAL (offline v1). Methodology is rigorous (preregistered scoring frozen before live runs, offline-vs-live separation, adversarial false-completion seeds, activation-vs-outcome separation). Resolved with the maintainer: OQ-01 -> offline-only v1 (full harness + usage-capture plumbing validated with fixtures; LIVE multi-model runs are a manual, operator-run step, never an executor agent); OQ-02 -> deferred with trigger (set N after a human live pilot reports variance; governs only the later live-promotion step). Corrected the usage/cost model per maintainer ground truth: `wall_time` always captured; `tokens` best-effort-per-host with honest `unavailable`; `credits_or_quota` opaque host-tagged (e.g. Gemini's pool); dollar `cost` removed as capturable/enforceable (E-01/E-07/Concern/OQ-01). Added a hard human/agent boundary to the gate (agent builds+offline-validates; operator runs live models). Live multi-model execution remains a human-run follow-on and is NOT part of this approval.
+## Scope
+
+Versioned task corpus, seeded repositories, runner adapters, preregistered scoring, ablations, reports, thresholds, and offline/live test separation. No product workflow migration or unsupported provider spending.
 
 ## Goal
 

@@ -1,17 +1,8 @@
-- Id: pyhq6s
-- Status: graduated
-- Blocks-Release: next
-- Set: setdispgate
-- Priority: high
-- Work-Kind: bug
-- Summary: test_blast_radius_zero_across_pending_plans treats a legal non-plan Item-Dependencies edge as a stranded prerequisite
-
-## Workflow history
-- 2026-11-09 note (aw backlog): proofread per the technical writing standard (spec ecmw83 R-08); meaning unchanged
-- 2026-10-01 note (aw backlog): STATUS NOTE, so a later reader is not misled: the CODE FIX IS WRITTEN AND VALIDATED in this change, but the item is left graduated rather than done DELIBERATELY. aw backlog set done refused (correctly) because the item carries Blocks-Release: next and no satisfying evidence could be cited: resolve_evidence_artifact requires an in-tree .aw/records/ artifact, and the fix lives in tests/test_terminal_status_vocabulary.py, which is source. There is also no carrier plan to hand the gate to, because the fix was made inline while authoring the setdisp Set rather than planned. So the maintainer's choice is either to close it with --blocks-release - (the gate is genuinely satisfied: the defect is fixed and the suite is green) or to leave it graduated until a record cites it. Do NOT read graduated here as 'designed but unimplemented'.
-- 2026-10-01 graduated (aw set): Fixed in the same change that exposed it: tests/test_terminal_status_vocabulary.py now parses each edge with ipd_schema.parse_item_dependencies and resolves a non-ipd target against its own records tree. Suite green (3512 passed, 2 skipped). Both probes demonstrated non-vacuous: a dangling ipd edge and a dangling spec edge each fail the test.
-- 2026-10-01 created (aw backlog): Filed while authoring the fcnz1r dispatch-unification Set; the test FAILS on a legal edge, measured.
-
+---
+id: pyhq6s
+status: graduated
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/pyhq6s.jsonl; use `aw show pyhq6s`; agents read .aw/AGENT_QUICKSTART.md -->
 MEASURED 2026-10-01 at HEAD ec857565a. Authoring plan m94eht with the legal edge
 
   - Item-Dependencies: executed:m1jlwm, state:spec:approved:wy9aru
@@ -39,3 +30,7 @@ WHY IT MATTERS RATHER THAN BEING COSMETIC: it is a TRAP FOR THE NEXT AUTHOR. The
 SUGGESTED FIX: parse each token with ipd_schema.parse_item_dependencies instead of split(':')[-1], and resolve a non-ipd target against its own records tree (or skip it, since preflight_dependency_findings and aw check already validate those edges and would catch a genuinely dangling one). Do NOT just allowlist the id6. Note this test also only checks 'is it on disk somewhere', which the shared dependency evaluator already does better, so consider whether it should delegate rather than re-deriving.
 
 RELATED: the runner's --with-dependencies closure separately REFUSES a non-plan target (closure_target_admission), a known gap narrower than approved spec 25kzda, already carried by approved plan yu47nf. That is a DIFFERENT defect (queue admission, not test correctness) and this item does not duplicate it: a bare run enforces the edge correctly today.
+
+## Summary
+
+test_blast_radius_zero_across_pending_plans treats a legal non-plan Item-Dependencies edge as a stranded prerequisite

@@ -19,6 +19,7 @@ import sys
 import tempfile
 import unittest
 from contextlib import redirect_stdout
+from dataclasses import replace as _dc_replace
 from pathlib import Path
 from unittest import mock
 
@@ -30,6 +31,75 @@ from agent_workflows import ipd_lint as L
 from agent_workflows import ipd_schema as S
 from tests import support
 from tests.record_builder import RecordBuilder, assert_field
+
+
+class _PlanText(str):
+    """Rendered plan body carrying log-creation parameters for ``_write_plan``."""
+
+    plan_id: str
+    scope_paths: str
+    status: str
+
+    def __new__(cls, text: str, *, plan_id: str, scope_paths: str, status: str):
+        obj = super().__new__(cls, text)
+        obj.plan_id = plan_id
+        obj.scope_paths = scope_paths
+        obj.status = status
+        return obj
+
+
+def _strip_leading_mirror(text: str) -> str:
+    lines = text.splitlines(keepends=True)
+    idx = 0
+    if lines and lines[0].strip() == "---":
+        idx = 1
+        while idx < len(lines) and lines[idx].strip() != "---":
+            idx += 1
+        if idx < len(lines):
+            idx += 1
+    while idx < len(lines) and (
+        not lines[idx].strip() or lines[idx].lstrip().startswith("<!-- aw-managed:")
+    ):
+        idx += 1
+    return "".join(lines[idx:])
+
+
+def _set_plan_scope_paths(root: Path, plan_id: str, scope_paths: str) -> None:
+    res = AM.append(
+        plan_id,
+        [{"op": "set", "fields": {"scope_paths": scope_paths}}],
+        dry_run=False,
+        project_context=AM.legacy_context(root),
+        actor={"tool": "test"},
+    )
+    if not res.get("committed"):
+        raise AssertionError(f"failed to set scope_paths: {res!r}")
+
+
+def _set_plan_status_in_log(
+    root: Path, plan_id: str, old_status: str, new_status: str
+) -> None:
+    events: list[dict[str, object]] = [
+        {"op": "transition", "from": old_status, "to": new_status}
+    ]
+    if new_status != "approved":
+        events.append({"op": "unset", "fields": ["approval", "readiness"]})
+    res = AM.append(
+        plan_id,
+        events,
+        dry_run=False,
+        project_context=AM.legacy_context(root),
+        actor={"tool": "test"},
+    )
+    if not res.get("committed"):
+        raise AssertionError(f"failed to transition status: {res!r}")
+
+
+def _history_dump(root: Path, plan_id: str) -> str:
+    return json.dumps(
+        AM.history(plan_id, project_context=AM.legacy_context(root)),
+        sort_keys=True,
+    )
 
 
 def _init_git(root: Path) -> None:
@@ -60,9 +130,10 @@ def _ready_plan_text(
     function's note for why it resolves real vocabulary values rather than the `grandfathered` sentinel.
     """
 
-    return support.ready_plan_text(
+    text = support.ready_plan_text(
         plan_id=plan_id, scope_paths=scope_paths, status=status
     )
+    return _PlanText(text, plan_id=plan_id, scope_paths=scope_paths, status=status)
 
 
 def _completed_plan_text(
@@ -84,15 +155,60 @@ def _completed_plan_text(
         )
         .replace("  - Result: pending", "  - Result: pass", 1)
     )
-    return t
+    return _PlanText(t, plan_id=plan_id, scope_paths=scope_paths, status=status)
 
 
 def _write_plan(root: Path, text: str, name: str) -> Path:
-    d = root / ".aw" / "records" / "plans" / "pending"
-    d.mkdir(parents=True, exist_ok=True)
-    p = d / name
-    p.write_text(text, encoding="utf-8")
-    return p
+    if isinstance(text, _PlanText):
+        plan_id = text.plan_id
+        scope_paths = text.scope_paths
+        status = text.status
+    else:
+        st = AM.read_text(text, record_type="ipd")
+        plan_id = st.id6 or "abc123"
+        scope_paths = str(
+            st.fields.get("scope_paths")
+            or "agent_workflows/demo.py, tests/test_demo.py"
+        )
+        status = st.status or "approved"
+    fields: dict[str, object] = {
+        "status": status,
+        "plan_role": "child",
+        "title": "demo",
+        "author": "tester",
+        "set": "demo",
+        "order": 1,
+        "scope_paths": scope_paths,
+        "item_dependencies": "none",
+        "priority": "medium",
+        "work_kind": "chore",
+        "highest_e_allocated": "01",
+    }
+    if status == "approved":
+        fields["approval"] = "2026-08-24, human: approved"
+    events: list[dict[str, object]] | None = None
+    if status in ("reviewed", "approved", "executed"):
+        events = [
+            {
+                "op": "review",
+                "round": 1,
+                "review_kind": "gate",
+                "verdict": "APPROVE",
+                "readiness": "go-pending-approval",
+                "observed_day": "2026-08-24",
+                "reviewer": "tester",
+                "message": "APPROVE",
+            }
+        ]
+    return RecordBuilder(root).materialize(
+        "ipd",
+        id6=plan_id,
+        destination=f"plans/pending/{name}",
+        fields=fields,
+        body=_strip_leading_mirror(text),
+        events=events,
+        overwrite=True,
+    )
 
 
 class BeginHappyPathTests(unittest.TestCase):
@@ -165,8 +281,11 @@ class BeginHappyPathTests(unittest.TestCase):
         stored = LC.read_receipt(self.root, "abc123")
         assert stored is not None
         self.assertEqual(stored["requirement_digest"], r2["requirement_digest"])
+        cur_state = AM.read("abc123", project_context=AM.legacy_context(self.root))
         self.assertTrue(
-            LC.receipt_is_current(stored, self.plan.read_text(encoding="utf-8"))
+            LC.receipt_is_current(
+                stored, self.plan.read_text(encoding="utf-8"), state=cur_state
+            )
         )
 
     def test_receipt_invalidation_and_persistence(self):
@@ -174,33 +293,46 @@ class BeginHappyPathTests(unittest.TestCase):
         LC.begin(self.root, self.plan, "opencode/test", timestamp="t")
         stored = LC.read_receipt(self.root, "abc123")
         assert stored is not None
+        cur_state = AM.read("abc123", project_context=AM.legacy_context(self.root))
         self.assertTrue(
-            LC.receipt_is_current(stored, self.plan.read_text(encoding="utf-8"))
+            LC.receipt_is_current(
+                stored, self.plan.read_text(encoding="utf-8"), state=cur_state
+            )
         )
 
         # Scope addition invalidates
-        rescoped = _ready_plan_text(
-            scope_paths="agent_workflows/demo.py, tests/test_demo.py, agent_workflows/extra.py"
+        rescoped_state = _dc_replace(
+            cur_state,
+            fields={
+                **cur_state.fields,
+                "scope_paths": "agent_workflows/demo.py, tests/test_demo.py, agent_workflows/extra.py",
+            },
         )
-        self.assertFalse(LC.receipt_is_current(stored, rescoped))
+        self.assertFalse(
+            LC.receipt_is_current(
+                stored, self.plan.read_text(encoding="utf-8"), state=rescoped_state
+            )
+        )
 
         # E-item rewrite invalidates
         retasked = self.plan.read_text(encoding="utf-8").replace(
             "- [ ] E-01 ", "- [ ] E-01 REWRITTEN ", 1
         )
-        self.assertFalse(LC.receipt_is_current(stored, retasked))
+        self.assertFalse(LC.receipt_is_current(stored, retasked, state=cur_state))
 
         # Non-contract edit (trailing prose) preserves validity
         commented = (
             self.plan.read_text(encoding="utf-8") + "\n<!-- a non-contract edit -->\n"
         )
-        self.assertTrue(LC.receipt_is_current(stored, commented))
+        self.assertTrue(LC.receipt_is_current(stored, commented, state=cur_state))
 
         # Disjoint commit preserves validity
         (self.root / "unrelated.txt").write_text("hello", encoding="utf-8")
         _commit_all(self.root, "unrelated change on a disjoint path")
         self.assertTrue(
-            LC.receipt_is_current(stored, self.plan.read_text(encoding="utf-8"))
+            LC.receipt_is_current(
+                stored, self.plan.read_text(encoding="utf-8"), state=cur_state
+            )
         )
 
     def test_receipt_invalidation_on_e_item_continuation_rewrite(self):
@@ -215,8 +347,11 @@ class BeginHappyPathTests(unittest.TestCase):
         LC.begin(self.root, self.plan, "opencode/test", timestamp="t")
         stored = LC.read_receipt(self.root, "abc123")
         assert stored is not None
+        cur_state = AM.read("abc123", project_context=AM.legacy_context(self.root))
         self.assertTrue(
-            LC.receipt_is_current(stored, self.plan.read_text(encoding="utf-8"))
+            LC.receipt_is_current(
+                stored, self.plan.read_text(encoding="utf-8"), state=cur_state
+            )
         )
 
         # Rewriting E-01 continuation line makes receipt_is_current False
@@ -225,7 +360,7 @@ class BeginHappyPathTests(unittest.TestCase):
             "with REWRITTEN execution continuation prose.",
             1,
         )
-        self.assertFalse(LC.receipt_is_current(stored, rewritten))
+        self.assertFalse(LC.receipt_is_current(stored, rewritten, state=cur_state))
 
     def test_receipt_invalidation_on_v_item_continuation_rewrite(self):
         """Rewriting a V-item's continuation line invalidates begin receipt (qurgra 168p5j pin b)."""
@@ -239,8 +374,11 @@ class BeginHappyPathTests(unittest.TestCase):
         LC.begin(self.root, self.plan, "opencode/test", timestamp="t")
         stored = LC.read_receipt(self.root, "abc123")
         assert stored is not None
+        cur_state = AM.read("abc123", project_context=AM.legacy_context(self.root))
         self.assertTrue(
-            LC.receipt_is_current(stored, self.plan.read_text(encoding="utf-8"))
+            LC.receipt_is_current(
+                stored, self.plan.read_text(encoding="utf-8"), state=cur_state
+            )
         )
 
         # Rewriting V-01 continuation line makes receipt_is_current False
@@ -249,7 +387,7 @@ class BeginHappyPathTests(unittest.TestCase):
             "with REWRITTEN validation continuation prose.",
             1,
         )
-        self.assertFalse(LC.receipt_is_current(stored, rewritten))
+        self.assertFalse(LC.receipt_is_current(stored, rewritten, state=cur_state))
 
     def test_receipt_persistence_on_conforming_self_execution(self):
         """Full conforming self-execution preserves receipt currency (xmqv5l invariant, qurgra 168p5j pin c)."""
@@ -271,11 +409,14 @@ class BeginHappyPathTests(unittest.TestCase):
         LC.begin(self.root, self.plan, "opencode/test", timestamp="t")
         stored = LC.read_receipt(self.root, "abc123")
         assert stored is not None
+        cur_state = AM.read("abc123", project_context=AM.legacy_context(self.root))
         self.assertTrue(
-            LC.receipt_is_current(stored, self.plan.read_text(encoding="utf-8"))
+            LC.receipt_is_current(
+                stored, self.plan.read_text(encoding="utf-8"), state=cur_state
+            )
         )
 
-        # Conforming self-execution edits: tick checkboxes, set performed/pass, fill evidence, append history
+        # Conforming self-execution edits: tick checkboxes, set performed/pass, fill evidence, append log note
         executed = (
             self.plan.read_text(encoding="utf-8")
             .replace("- [ ] E-01 ", "- [x] E-01 ", 1)
@@ -290,18 +431,17 @@ class BeginHappyPathTests(unittest.TestCase):
             )
             .replace("  - Result: pending", "  - Result: pass", 1)
         )
-        executed = AM.render_legacy_text(
-            executed,
+        AM.append(
+            "abc123",
             [{"op": "note", "message": "finished."}],
-            record_type="ipd",
-            render=AM.LegacyRender(
-                tag="executed",
-                day="2026-09-28",
-                actor_label="tester",
-                history=True,
-            ),
+            dry_run=False,
+            project_context=AM.legacy_context(self.root),
+            actor={"tool": "tester"},
         )
-        self.assertTrue(LC.receipt_is_current(stored, executed))
+        after_note_state = AM.read(
+            "abc123", project_context=AM.legacy_context(self.root)
+        )
+        self.assertTrue(LC.receipt_is_current(stored, executed, state=after_note_state))
 
     def test_receipt_persistence_on_trailing_prose_edit(self):
         """Trailing prose edit outside any item preserves receipt currency (qurgra 168p5j pin d)."""
@@ -323,15 +463,18 @@ class BeginHappyPathTests(unittest.TestCase):
         LC.begin(self.root, self.plan, "opencode/test", timestamp="t")
         stored = LC.read_receipt(self.root, "abc123")
         assert stored is not None
+        cur_state = AM.read("abc123", project_context=AM.legacy_context(self.root))
         self.assertTrue(
-            LC.receipt_is_current(stored, self.plan.read_text(encoding="utf-8"))
+            LC.receipt_is_current(
+                stored, self.plan.read_text(encoding="utf-8"), state=cur_state
+            )
         )
 
         prose_edit = (
             self.plan.read_text(encoding="utf-8")
             + "\n<!-- non-contract trailing prose edit -->\n"
         )
-        self.assertTrue(LC.receipt_is_current(stored, prose_edit))
+        self.assertTrue(LC.receipt_is_current(stored, prose_edit, state=cur_state))
 
 
 class BeginFailClosedTests(unittest.TestCase):
@@ -391,8 +534,7 @@ class BeginFailClosedTests(unittest.TestCase):
         self._no_receipt()
 
         # Non-conforming lint (draft status)
-        bad = _ready_plan_text(status="draft")
-        self.plan.write_text(bad, encoding="utf-8")
+        _set_plan_status_in_log(self.root, "abc123", "approved", "draft")
         _commit_all(self.root, "make plan draft")
         res2 = LC.begin(self.root, self.plan, "opencode/test", timestamp="t")
         self.assertEqual(res2.exit_code, LC.EXIT_FINDINGS)
@@ -400,6 +542,9 @@ class BeginFailClosedTests(unittest.TestCase):
         self._no_receipt()
 
         # Missing id
+        meta_log = self.root / ".aw" / "records" / "meta" / "abc123.jsonl"
+        if meta_log.exists():
+            meta_log.unlink()
         noid = str(
             RecordBuilder().plan(
                 plan_id="abc123",
@@ -482,8 +627,7 @@ class BeginCliTests(unittest.TestCase):
         self.assertEqual(rc1, LC.EXIT_CANNOT_RUN)
 
         # Non-conforming lint -> 1
-        bad = _ready_plan_text(status="draft")
-        self.plan.write_text(bad, encoding="utf-8")
+        _set_plan_status_in_log(self.root, "abc123", "approved", "draft")
         _commit_all(self.root, "draft")
         buf2 = io.StringIO()
         with redirect_stdout(buf2):
@@ -543,8 +687,7 @@ class FinalizeTests(unittest.TestCase):
         self.assertFalse(self.plan.exists())
         moved = self.root / ".aw" / "records" / "plans" / "executed" / self.plan.name
         self.assertTrue(moved.is_file())
-        moved_text = moved.read_text(encoding="utf-8")
-        self.assertIn("opencode/test", moved_text)
+        self.assertIn("opencode/test", _history_dump(self.root, "abc123"))
         assert_field(moved, "status", "executed")
         self.assertEqual(
             result.evidence["pre_transition"]["disposition"], S.DISPOSITION_CONFORMING
@@ -553,7 +696,7 @@ class FinalizeTests(unittest.TestCase):
             result.evidence["post_transition"]["disposition"], S.DISPOSITION_CONFORMING
         )
 
-        # Lifecycle commit is path-scoped
+        # Lifecycle commit is path-scoped (plan files + companion metadata log)
         proc = subprocess.run(
             ["git", "show", "--name-only", "--format=", "HEAD"],
             cwd=self.root,
@@ -562,9 +705,12 @@ class FinalizeTests(unittest.TestCase):
             check=True,
         )
         touched = [ln for ln in proc.stdout.splitlines() if ln.strip()]
+        self.assertIn(".aw/records/meta/abc123.jsonl", touched)
         for f in touched:
             self.assertTrue(
-                f.startswith(".aw/records/plans/"), f"touched non-plan: {f}"
+                f.startswith(".aw/records/plans/")
+                or f == ".aw/records/meta/abc123.jsonl",
+                f"touched non-plan/meta path: {f}",
             )
 
         # Intervening in-scope commits surfaced
@@ -669,11 +815,10 @@ class FinalizeTests(unittest.TestCase):
         self.tearDown()
         self.setUp()
         self._begin()
-        self.plan.write_text(
-            _completed_plan_text(
-                scope_paths="agent_workflows/demo.py, tests/test_demo.py, agent_workflows/snuck_in.py"
-            ),
-            encoding="utf-8",
+        _set_plan_scope_paths(
+            self.root,
+            "abc123",
+            "agent_workflows/demo.py, tests/test_demo.py, agent_workflows/snuck_in.py",
         )
         _commit_all(self.root, "scope edit")
         res_snuck = LC.finalize(self.root, self.plan, "opencode/test", "m", apply=True)
@@ -768,10 +913,7 @@ class ReconciliationTests(unittest.TestCase):
             self.root, plan_clean, "opencode/test", "clean", apply=True
         )
         self.assertEqual(res_clean.exit_code, LC.EXIT_OK)
-        moved_clean = (
-            self.root / ".aw" / "records" / "plans" / "executed" / plan_clean.name
-        ).read_text(encoding="utf-8")
-        self.assertNotIn("Scope reconciliation", moved_clean)
+        self.assertNotIn("Scope reconciliation", _history_dump(self.root, "abc123"))
 
         # 2. Both directions at once (out-of-scope + in-scope-unmodified)
         self.tearDown()
@@ -791,11 +933,9 @@ class ReconciliationTests(unittest.TestCase):
             scope_acks={"tests/declared.py": "not-needed"},
         )
         self.assertEqual(res_both.exit_code, LC.EXIT_OK)
-        moved_both = (
-            self.root / ".aw" / "records" / "plans" / "executed" / plan_both.name
-        ).read_text(encoding="utf-8")
-        self.assertIn("out-of-scope tests/extra.py: discovered mid-stream", moved_both)
-        self.assertIn("in-scope-unmodified tests/declared.py: not-needed", moved_both)
+        hist_both = _history_dump(self.root, "abc123")
+        self.assertIn("out-of-scope tests/extra.py: discovered mid-stream", hist_both)
+        self.assertIn("in-scope-unmodified tests/declared.py: not-needed", hist_both)
 
     def test_headless_reconciliation_refusals(self):
         """Missing or empty reasons/acks fail closed and refuse finalization."""
@@ -861,11 +1001,9 @@ class ReconciliationTests(unittest.TestCase):
         )
         self.assertEqual(res.exit_code, LC.EXIT_OK)
         self.assertEqual(calls["n"], 1)
-        moved_text = (
-            self.root / ".aw" / "records" / "plans" / "executed" / plan.name
-        ).read_text(encoding="utf-8")
-        self.assertIn("prompted reason", moved_text)
-        self.assertIn("prompted-ack", moved_text)
+        hist_prompted = _history_dump(self.root, "abc123")
+        self.assertIn("prompted reason", hist_prompted)
+        self.assertIn("prompted-ack", hist_prompted)
 
         # Empty reason from prompt fails closed
         self.tearDown()
@@ -942,22 +1080,28 @@ class AdditiveScopeWideningTests(unittest.TestCase):
         (self.root / "agent_workflows" / "demo.py").write_text("y\n", encoding="utf-8")
         (self.root / "tests" / "test_demo.py").write_text("y\n", encoding="utf-8")
         (self.root / added).write_text("z\n", encoding="utf-8")
-        self.plan.write_text(
-            _completed_plan_text(
-                scope_paths=f"agent_workflows/demo.py, tests/test_demo.py, {added}"
-            ),
-            encoding="utf-8",
+        _set_plan_scope_paths(
+            self.root,
+            "abc123",
+            f"agent_workflows/demo.py, tests/test_demo.py, {added}",
         )
+        st = AM.read("abc123", project_context=AM.legacy_context(self.root))
         self.assertIn(
-            added, self.plan.read_text(encoding="utf-8"), "the widening did not apply"
+            added, str(st.fields.get("scope_paths") or ""), "the widening did not apply"
         )
         if commit:
             _commit_all(self.root, "in-scope work plus the newly declared path")
         else:
-            # The plan edit itself must be committed for the UNCOMMITTED variant to be about the
-            # ADDED FILE being uncommitted rather than about the plan being dirty.
+            # The plan metadata edit itself must be committed for the UNCOMMITTED variant to be about
+            # the ADDED FILE being uncommitted rather than about the plan being dirty.
             subprocess.run(
-                ["git", "add", "--", str(self.plan.relative_to(self.root))],
+                [
+                    "git",
+                    "add",
+                    "--",
+                    str(self.plan.relative_to(self.root)),
+                    ".aw/records/meta/abc123.jsonl",
+                ],
                 cwd=self.root,
                 check=True,
             )
@@ -997,17 +1141,17 @@ class AdditiveScopeWideningTests(unittest.TestCase):
                     / self.plan.name
                 )
                 self.assertTrue(moved.is_file(), "the plan did not reach executed/")
-                text = moved.read_text(encoding="utf-8")
+                hist_text = _history_dump(self.root, "abc123")
                 # THE ACCEPTED WIDENING IS ON THE PERMANENT RECORD, labelled as a widening rather
                 # than as an out-of-scope edit, and named exactly ONCE.
-                self.assertIn("widened-scope tests/test_extra.py", text)
-                self.assertIn("the approved work needed this test file", text)
+                self.assertIn("widened-scope tests/test_extra.py", hist_text)
+                self.assertIn("the approved work needed this test file", hist_text)
                 self.assertEqual(
-                    text.count("tests/test_extra.py:"),
+                    hist_text.count("tests/test_extra.py:"),
                     1,
                     "the path must be recorded once, not once per demand",
                 )
-                self.assertNotIn("out-of-scope tests/test_extra.py", text)
+                self.assertNotIn("out-of-scope tests/test_extra.py", hist_text)
                 # And the evidence records the accept explicitly.
                 widening = result.evidence.get("frozen_region_widening", {})
                 self.assertTrue(widening.get("accepted"))
@@ -1117,9 +1261,8 @@ class AdditiveScopeWideningTests(unittest.TestCase):
             scope_reasons={"tests/test_extra.py": "one reason, both demands"},
         )
         self.assertEqual(result.exit_code, LC.EXIT_OK, result.message)
-        moved = self.root / ".aw" / "records" / "plans" / "executed" / self.plan.name
         self.assertEqual(
-            moved.read_text(encoding="utf-8").count("tests/test_extra.py:"),
+            _history_dump(self.root, "abc123").count("tests/test_extra.py:"),
             1,
             "one supplied reason must produce ONE record, not one per demand",
         )
@@ -1178,10 +1321,7 @@ class AdditiveScopeWideningTests(unittest.TestCase):
         # 4. Scope removal refuses and names removed path
         self.setUp()
         (self.root / "agent_workflows" / "demo.py").write_text("y\n", encoding="utf-8")
-        self.plan.write_text(
-            _completed_plan_text(scope_paths="agent_workflows/demo.py"),
-            encoding="utf-8",
-        )
+        _set_plan_scope_paths(self.root, "abc123", "agent_workflows/demo.py")
         _commit_all(self.root, "narrow the fence after begin")
         res_rem = LC.finalize(self.root, self.plan, "opencode/test", "m", apply=True)
         self.assertEqual(res_rem.exit_code, LC.EXIT_FINDINGS)
@@ -1194,11 +1334,8 @@ class AdditiveScopeWideningTests(unittest.TestCase):
         # 5. Directory addition refuses and names offending entry
         self.setUp()
         self._do_the_work_and_widen(commit=True, added="tests/test_extra.py")
-        self.plan.write_text(
-            self.plan.read_text(encoding="utf-8").replace(
-                ", tests/test_extra.py", ", tests/"
-            ),
-            encoding="utf-8",
+        _set_plan_scope_paths(
+            self.root, "abc123", "agent_workflows/demo.py, tests/test_demo.py, tests/"
         )
         _commit_all(self.root, "widen to a whole directory")
         res_dir = LC.finalize(
@@ -2165,11 +2302,8 @@ class RollbackFailureSemanticsTests(unittest.TestCase):
         LC.begin(self.root, stale_plan, "opencode/test", timestamp="t")
         self.assertTrue(LC.receipt_path_for(self.root, "ghi789").exists())
 
-        # Modify frozen region (e.g. modify Goal or Scope)
-        stale_text = _completed_plan_text(
-            plan_id="ghi789", scope_paths="agent_workflows/demo.py"
-        )
-        stale_plan.write_text(stale_text, encoding="utf-8")
+        # Modify frozen region (narrow Scope-Paths in metadata log)
+        _set_plan_scope_paths(self.root, "ghi789", "agent_workflows/demo.py")
 
         # C1: Without journal -> receipt-stale refusal
         LC._clear_finalize_journal(self.root, "ghi789")
@@ -2811,28 +2945,21 @@ class DelegationAndBypassRemovalTests(unittest.TestCase):
                     / self.plan.name
                 )
                 self.assertTrue(exec_path.is_file())
-                moved = exec_path.read_text(encoding="utf-8")
                 assert_field(exec_path, "status", "executed")
-                self.assertIn("opencode/test", moved)
+                self.assertIn("opencode/test", _history_dump(self.root, "abc123"))
                 self.tearDown()
 
     def test_non_delegated_transitions_preserve_direct_paths(self):
         """Prompt execution, retirement (superseded), and nonterminal transitions do not delegate."""
         # 1. Prompt terminal executed transition keeps raw path
-        pdir = self.root / ".aw" / "records" / "prompts" / "pending"
-        pdir.mkdir(parents=True)
-        prompt = pdir / "20260824-demoprompt-01-pr0mp7-x.prompt.md"
-        prompt.write_text(
-            str(
-                RecordBuilder().prompt(
-                    id6="pr0mp7",
-                    status="pending",
-                    set="demoprompt",
-                    body="# Prompt\n\nbody\n",
-                    text_only=True,
-                )
-            ),
-            encoding="utf-8",
+        prompt = Path(
+            RecordBuilder(self.root).prompt(
+                id6="pr0mp7",
+                status="pending",
+                set="demoprompt",
+                slug="x",
+                body="# Prompt\n\nbody\n",
+            )
         )
         _commit_all(self.root, "add prompt")
         rc, out = self._run_cli(["set", "executed", "pr0mp7", "--yes"])
@@ -3059,8 +3186,7 @@ class ParenthesizedActorIsRefusedBeforeAnyWrite(unittest.TestCase):
             ]
         )
         self.assertEqual(rc, 0, out)
-        text = self.plan.read_text(encoding="utf-8")
-        self.assertIn(f"reviewed ({self.GOOD})", text)
+        self.assertIn(self.GOOD, _history_dump(self.root, "abc123"))
         assert_field(self.plan, "status", "reviewed")
 
 
@@ -3084,40 +3210,49 @@ class ScaffoldStopsWritingTheShapeItsOwnSetterRefuses(unittest.TestCase):
         self.assertIsNotNone(AC.actor_refusal(self.BAD))
 
     def test_scaffold_output_and_history_line_parsing(self):
-        """Scaffold emitted author is normalized and the history line parses cleanly."""
-        from agent_workflows import record_history as RH
-
-        text = A.build_skeleton(
+        """Scaffold records the normalized author in metadata and never leaks the unnormalized string."""
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        root = Path(tmp.name)
+        pending = root / ".aw" / "records" / "plans" / "pending"
+        pending.mkdir(parents=True)
+        target = pending / "20260909-demo-01-aaa111-t.ipd.md"
+        args = argparse.Namespace(
             kind=S.KIND_CHILD,
             title="T",
             author=self.BAD,
-            when="2026-09-09",
-            set_name="demo",
+            set="demo",
             order=1,
-            plan_id="aaa111",
+            path=str(target),
+            dir=str(root),
+            apply=True,
+            overwrite=False,
+            priority="medium",
+            work_kind="chore",
         )
-        self.assertIn(f"- Author: {self.WANT}", text)
-        self.assertIn(f"- 2026-09-09 draft ({self.WANT}): created.", text)
+        buf = io.StringIO()
+        with redirect_stdout(buf):
+            rc = A.run_scaffold(args)
+        self.assertEqual(rc, 0, buf.getvalue())
+        text = target.read_text(encoding="utf-8")
         self.assertNotIn(self.BAD, text)
-
-        line = next(
-            ln.strip()
-            for ln in text.splitlines()
-            if ln.strip().startswith("- 2026-09-09 draft ")
-        )
-        _d, workflow, actor, message = RH._parse_record_line(line)
-        self.assertEqual(workflow, "draft")
-        self.assertEqual(actor, self.WANT)
-        self.assertEqual(message, "created.")
+        st = AM.read("aaa111", project_context=AM.legacy_context(root))
+        self.assertEqual(st.fields.get("author"), self.WANT)
+        self.assertEqual(st.status, "draft")
+        hist = AM.history("aaa111", project_context=AM.legacy_context(root))
+        self.assertTrue(hist)
+        self.assertEqual(hist[0].get("op"), "create")
 
     def test_run_scaffold_notice_behavior(self):
         """OQ-02 notice is printed when normalizing, and omitted when author is untouched."""
         tmp = tempfile.TemporaryDirectory()
         self.addCleanup(tmp.cleanup)
         root = Path(tmp.name)
+        pending = root / ".aw" / "records" / "plans" / "pending"
+        pending.mkdir(parents=True)
 
         # Case 1: author normalized -> notice printed
-        target1 = root / "20260909-demo-01-aaa111-t.ipd.md"
+        target1 = pending / "20260909-demo-01-aaa111-t.ipd.md"
         args1 = argparse.Namespace(
             kind=S.KIND_CHILD,
             title="T",
@@ -3125,6 +3260,7 @@ class ScaffoldStopsWritingTheShapeItsOwnSetterRefuses(unittest.TestCase):
             set="demo",
             order=1,
             path=str(target1),
+            dir=str(root),
             apply=True,
             overwrite=False,
             priority="medium",
@@ -3139,7 +3275,7 @@ class ScaffoldStopsWritingTheShapeItsOwnSetterRefuses(unittest.TestCase):
         self.assertIn(self.WANT, out1)
 
         # Case 2: clean author -> no notice
-        target2 = root / "20260909-demo-01-aaa112-t.ipd.md"
+        target2 = pending / "20260909-demo-01-aaa112-t.ipd.md"
         args2 = argparse.Namespace(
             kind=S.KIND_CHILD,
             title="T",
@@ -3147,6 +3283,7 @@ class ScaffoldStopsWritingTheShapeItsOwnSetterRefuses(unittest.TestCase):
             set="demo",
             order=1,
             path=str(target2),
+            dir=str(root),
             apply=True,
             overwrite=False,
             priority="medium",

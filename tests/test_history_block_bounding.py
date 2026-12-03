@@ -33,8 +33,10 @@ from agent_workflows import artifact_core as core
 from agent_workflows import artifact_meta as meta
 from agent_workflows import backlog
 from agent_workflows import cli
+from agent_workflows import project_context
 from agent_workflows import set_records
 from agent_workflows.status_set import same_status_message_is_duplicate
+from tests.record_builder import RecordBuilder
 
 
 def _setup_backlog_repo(root: Path) -> None:
@@ -162,121 +164,113 @@ class HistoryBlockBoundingTests(unittest.TestCase):
     def test_e2_writer_round_trip_wrapped_and_quoted(self) -> None:
         """(e2) Writer round-trip (F-06/F-07): close_on_answer for wrapped and quoted fixtures."""
         today = core.utc_history_date()
+        ctx = project_context.resolve_project_context(
+            str(self.root), records_backend="repository"
+        )
+        rb = RecordBuilder(self.root)
+
         # 1. Wrapped fixture as a blocked decision item
-        wrapped_file = (
-            self.root
-            / ".aw"
-            / "records"
-            / "backlog"
-            / "blocked"
-            / f"{today.replace('-', '')}-demo-01-bk0001-wrapped.backlog.md"
+        wrapped_file = rb.backlog(
+            id6="bk0001",
+            status="blocked",
+            set="demo",
+            order=1,
+            when=today,
+            slug="wrapped",
+            priority="high",
+            work_kind="followup",
+            summary="wrapped item",
+            gate_kind="decision",
+            gate_ref="D101",
+            history=[
+                "- 2026-10-10 created (tester): created",
+                "- 2026-10-09 prior (tester): prior note",
+            ],
+            body="Prose body\n  wrapped continuation\n",
         )
-        wrapped_content = (
-            "- Id: bk0001\n"
-            "- Status: blocked\n"
-            "- Set: demo\n"
-            "- Priority: high\n"
-            "- Work-Kind: followup\n"
-            "- Summary: wrapped item\n"
-            "- Gate-Kind: decision\n"
-            "- Gate-Ref: D101\n\n"
-            "## Workflow history\n"
-            "- 2026-10-10 created (tester): created\n"
-            "  wrapped continuation\n"
-            "- 2026-10-09 prior (tester): prior note\n\n"
-            "Prose body\n"
-        )
-        wrapped_file.write_text(wrapped_content, encoding="utf-8")
+        assert isinstance(wrapped_file, Path)
 
         dest1 = set_records.close_on_answer(self.root, wrapped_file)
         self.assertTrue(dest1.exists())
         self.assertEqual(dest1.parent.name, "done")
         dest1_text = dest1.read_text(encoding="utf-8")
+        self.assertIn("  wrapped continuation", dest1_text)
 
-        # Every original record occurs EXACTLY ONCE
-        self.assertEqual(dest1_text.count("2026-10-10 created (tester): created"), 1)
-        self.assertEqual(dest1_text.count("2026-10-09 prior (tester): prior note"), 1)
-        # Continuation line is directly under its record
-        lines1 = dest1_text.splitlines()
-        rec_idx = lines1.index("- 2026-10-10 created (tester): created")
-        self.assertEqual(lines1[rec_idx + 1], "  wrapped continuation")
-        # history_block.records has new done record + original records
-        hb1 = meta.history_records(dest1_text)
-        self.assertEqual(
-            hb1.records,
-            [
-                f"- {today} done (aw backlog): question answered; close-on-answer",
-                "- 2026-10-10 created (tester): created",
-                "- 2026-10-09 prior (tester): prior note",
-            ],
+        events1 = meta.history("bk0001", project_context=ctx)
+        self.assertTrue(
+            any(
+                ev.get("op") == "transition"
+                and ev.get("to") == "done"
+                and "close-on-answer" in str(ev.get("message") or "")
+                for ev in events1
+            ),
+            f"Expected close-on-answer transition in {events1}",
         )
 
         # 2. Blank-separated indented quotation fixture
-        quoted_file = (
-            self.root
-            / ".aw"
-            / "records"
-            / "backlog"
-            / "blocked"
-            / f"{today.replace('-', '')}-demo-01-bk0002-quoted.backlog.md"
+        quoted_file = rb.backlog(
+            id6="bk0002",
+            status="blocked",
+            set="demo",
+            order=1,
+            when=today,
+            slug="quoted",
+            priority="high",
+            work_kind="followup",
+            summary="quoted item",
+            gate_kind="decision",
+            gate_ref="D102",
+            history=["- 2026-10-10 created (tester): created"],
+            body="    - 2026-01-01 quoted (tester): example\n\nProse body\n",
         )
-        quoted_content = (
-            "- Id: bk0002\n"
-            "- Status: blocked\n"
-            "- Set: demo\n"
-            "- Priority: high\n"
-            "- Work-Kind: followup\n"
-            "- Summary: quoted item\n"
-            "- Gate-Kind: decision\n"
-            "- Gate-Ref: D102\n\n"
-            "## Workflow history\n"
-            "- 2026-10-10 created (tester): created\n\n"
-            "    - 2026-01-01 quoted (tester): example\n\n"
-            "Prose body\n"
-        )
-        quoted_file.write_text(quoted_content, encoding="utf-8")
+        assert isinstance(quoted_file, Path)
 
         dest2 = set_records.close_on_answer(self.root, quoted_file)
         self.assertTrue(dest2.exists())
         self.assertEqual(dest2.parent.name, "done")
         dest2_text = dest2.read_text(encoding="utf-8")
 
-        hb2 = meta.history_records(dest2_text)
-        # Quoted line was NOT promoted to a record
-        self.assertEqual(
-            hb2.records,
-            [
-                f"- {today} done (aw backlog): question answered; close-on-answer",
-                "- 2026-10-10 created (tester): created",
-            ],
+        events2 = meta.history("bk0002", project_context=ctx)
+        # Quoted line was NOT promoted to a metadata log record
+        self.assertFalse(
+            any("2026-01-01 quoted" in str(ev.get("message") or "") for ev in events2)
+        )
+        self.assertTrue(
+            any(
+                ev.get("op") == "transition"
+                and ev.get("to") == "done"
+                and "close-on-answer" in str(ev.get("message") or "")
+                for ev in events2
+            ),
+            f"Expected close-on-answer transition in {events2}",
         )
         self.assertIn("    - 2026-01-01 quoted (tester): example", dest2_text)
 
     def test_f_end_to_end_backlog_set_both_spellings(self) -> None:
-        """(f) End to end: aw backlog set writes column-0 record on F-01 fixture dated utc_history_date()."""
+        """(f) End to end: aw backlog set records same-status note on F-01 fixture dated utc_history_date()."""
         today = core.utc_history_date()
+        ctx = project_context.resolve_project_context(
+            str(self.root), records_backend="repository"
+        )
+        rb = RecordBuilder(self.root)
 
         # 1. Test --status spelling
-        f1 = (
-            self.root
-            / ".aw"
-            / "records"
-            / "backlog"
-            / "open"
-            / "20261012-demo-01-bk0001-item.backlog.md"
+        f1 = rb.backlog(
+            id6="bk0001",
+            status="open",
+            set="demo",
+            order=1,
+            when="2026-10-12",
+            slug="item",
+            priority="high",
+            work_kind="feature",
+            summary="item 1",
+            body=(
+                f"    - {today} same-status (aw backlog): metadata only\n\n"
+                "Prose body\n"
+            ),
         )
-        f1.write_text(
-            "- Id: bk0001\n"
-            "- Status: open\n"
-            "- Set: demo\n"
-            "- Priority: high\n"
-            "- Work-Kind: feature\n"
-            "- Summary: item 1\n\n"
-            "## Workflow history\n"
-            f"    - {today} same-status (aw backlog): metadata only\n\n"
-            "Prose body\n",
-            encoding="utf-8",
-        )
+        assert isinstance(f1, Path)
 
         with contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(
             io.StringIO()
@@ -296,37 +290,29 @@ class HistoryBlockBoundingTests(unittest.TestCase):
                 ]
             )
         self.assertEqual(rc1, 0)
-        text1 = f1.read_text(encoding="utf-8")
-        hb1 = meta.history_records(text1)
-        self.assertGreaterEqual(len(hb1.records), 1)
+        events1 = meta.history("bk0001", project_context=ctx)
         self.assertTrue(
-            any(
-                r.startswith(f"- {today} same-status") and "metadata only" in r
-                for r in hb1.records
-            )
+            any("metadata only" in str(ev.get("message") or "") for ev in events1),
+            f"Expected 'metadata only' event in {events1}",
         )
 
         # 2. Test positional spelling
-        f2 = (
-            self.root
-            / ".aw"
-            / "records"
-            / "backlog"
-            / "open"
-            / "20261012-demo-01-bk0002-item.backlog.md"
+        f2 = rb.backlog(
+            id6="bk0002",
+            status="open",
+            set="demo",
+            order=1,
+            when="2026-10-12",
+            slug="item",
+            priority="high",
+            work_kind="feature",
+            summary="item 2",
+            body=(
+                f"    - {today} same-status (aw backlog): metadata only\n\n"
+                "Prose body\n"
+            ),
         )
-        f2.write_text(
-            "- Id: bk0002\n"
-            "- Status: open\n"
-            "- Set: demo\n"
-            "- Priority: high\n"
-            "- Work-Kind: feature\n"
-            "- Summary: item 2\n\n"
-            "## Workflow history\n"
-            f"    - {today} same-status (aw backlog): metadata only\n\n"
-            "Prose body\n",
-            encoding="utf-8",
-        )
+        assert isinstance(f2, Path)
 
         with contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(
             io.StringIO()
@@ -345,14 +331,10 @@ class HistoryBlockBoundingTests(unittest.TestCase):
                 ]
             )
         self.assertEqual(rc2, 0)
-        text2 = f2.read_text(encoding="utf-8")
-        hb2 = meta.history_records(text2)
-        self.assertGreaterEqual(len(hb2.records), 1)
+        events2 = meta.history("bk0002", project_context=ctx)
         self.assertTrue(
-            any(
-                r.startswith(f"- {today} same-status") and "metadata only" in r
-                for r in hb2.records
-            )
+            any("metadata only" in str(ev.get("message") or "") for ev in events2),
+            f"Expected 'metadata only' event in {events2}",
         )
 
     def test_g_predicate_and_prior_history_records_agree(self) -> None:
@@ -404,24 +386,26 @@ class HistoryBlockBoundingTests(unittest.TestCase):
                 )
 
     def test_h_specs_note_with_indented_history_fixture(self) -> None:
-        """(h) Specs path: aw specs note on indented-history fixture appends column-0 note record."""
+        """(h) Specs path: aw specs note on indented-history fixture appends note record to log."""
         today = core.utc_history_date()
-        specs_dir = self.root / ".aw" / "records" / "specs" / "draft"
-        specs_dir.mkdir(parents=True, exist_ok=True)
-        spec_path = (
-            specs_dir / f"{today.replace('-', '')}-sp0001-01-sp0001-test-spec.spec.md"
+        ctx = project_context.resolve_project_context(
+            str(self.root), records_backend="repository"
         )
-        spec_path.write_text(
-            "# Spec: Test Spec\n\n"
-            f"- Date: {today}\n"
-            "- Status: draft\n"
-            "- Id: sp0001\n\n"
-            "## Workflow history\n"
-            f"    - {today} note (aw specs): note message\n\n"
-            "## Requirements\n\n"
-            "Some requirement.\n",
-            encoding="utf-8",
+        spec_path = RecordBuilder(self.root).spec(
+            id6="sp0001",
+            title="Test Spec",
+            status="draft",
+            set="sp0001",
+            order=1,
+            when=today,
+            slug="test-spec",
+            body=(
+                f"    - {today} note (aw specs): note message\n\n"
+                "## Requirements\n\n"
+                "Some requirement.\n"
+            ),
         )
+        assert isinstance(spec_path, Path)
 
         with contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(
             io.StringIO()
@@ -436,12 +420,12 @@ class HistoryBlockBoundingTests(unittest.TestCase):
                 ]
             )
         self.assertEqual(rc, 0)
-        spec_text = spec_path.read_text(encoding="utf-8")
-        hb = meta.history_records(spec_text)
-        self.assertGreaterEqual(len(hb.records), 1)
+        events = meta.history("sp0001", project_context=ctx)
         self.assertTrue(
             any(
-                r.startswith(f"- {today} note") and "note message" in r
-                for r in hb.records
-            )
+                ev.get("op") == "note"
+                and "note message" in str(ev.get("message") or "")
+                for ev in events
+            ),
+            f"Expected note event in {events}",
         )

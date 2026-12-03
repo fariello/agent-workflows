@@ -1,16 +1,7 @@
 ---
 id: f79ve1
-created: 20260826
-set: awclia
-order: 00
-topic: [cli, information-architecture, naming, pre-release]
-model:
-kind: research-prompt
-outcome: none-yet
-summary: Originating prompt for the comparison set.
-consumed-by: []
 ---
-
+<!-- aw-managed: metadata lives in .aw/records/meta/f79ve1.jsonl; use `aw show f79ve1`; agents read .aw/AGENT_QUICKSTART.md -->
 # Originating prompt (upload-ready; de-named IA/naming design task)
 
 This is the exact blind-named prompt handed to each model in this comparison set. It is a de-named projection of the named ground-truth inventory (research `sk94i0`): current command names are withheld so models name from first principles; real structure + the P1-P15 collisions are preserved. Reports land in orders 01-03; reconciliation in 04.
@@ -22,6 +13,10 @@ This is the exact blind-named prompt handed to each model in this comparison set
 You are an expert in command-line ergonomics and information architecture. You are given the COMPLETE capability set of a single command-line tool, described WITHOUT any of its current command names (deliberately, so you are not anchored by them). Your job is to design the most intuitive naming and grouping for the whole surface, from scratch. Return your entire answer as a single downloadable markdown (`.md`) file, with nothing outside the file.
 
 The tool is a developer/agent workflow toolkit invoked as a single top-level command (call it `T`). Users type `T <something> ...`. Today it has roughly 44 top-level entries and many nested subcommands; the current names grew organically and are being reconsidered before the tool's first public release, so you may propose ANY naming or grouping with no backward-compatibility constraints.
+
+## Summary
+
+Originating prompt for the comparison set.
 
 ## The design philosophy to optimize for (this is the target, follow it)
 

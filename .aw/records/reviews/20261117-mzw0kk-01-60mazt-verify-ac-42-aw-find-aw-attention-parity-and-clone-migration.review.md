@@ -1,10 +1,9 @@
+---
+subject: 60mazt
+subject_type: ipd
+---
+<!-- aw-managed: review metadata lives in .aw/records/meta/60mazt.jsonl; use aw show 60mazt; agents read .aw/AGENT_QUICKSTART.md -->
 # Review findings: ipd 60mazt
-
-- Subject-Id: 60mazt
-- Subject-Type: ipd
-- Reviewed-At: 2026-11-20
-- Reviewer: antigravity/gemini-4-neon-high
-- Verdict: APPROVE WITH REVISIONS APPLIED
 
 ## Round 1
 

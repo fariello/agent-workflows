@@ -1,15 +1,8 @@
-- Id: ipfgl1
-- Status: done
-- Set: ipfgl1
-- Priority: high
-- Work-Kind: bug
-- Summary: 31 tests fail at HEAD in the runner-harness modules (KeyError 'main_status_during_turn' and empty-dict assertions)
-
-## Workflow history
-- 2026-09-25 done (aw set): OBSOLETE at 877545fc, closed during graduate-top10 triage: fixed by a9d6d6fb (IPD e4lkv5, role-inheritance); bare suite green at 877545fc
-- 2026-09-18 open (aw set): Gated on next per the every-live-bug-gates-the-release rule (AGENTS.md); backfilled by nobugship rgaasb E-04.
-- 2026-09-16 created (aw backlog): 31 tests fail at HEAD in the runner-harness modules (KeyError 'main_status_during_turn' and empty-dict assertions)
-
+---
+id: ipfgl1
+status: done
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/ipfgl1.jsonl; use `aw show ipfgl1`; agents read .aw/AGENT_QUICKSTART.md -->
 Measured 2026-09-16 at HEAD `daa48f42` while executing plan `4xt6u4`, on a BARE `python3 -m pytest` with this plan's two files reverted to HEAD, so the failures are PRE-EXISTING and unrelated to that plan:
 
     31 failed, 7377 passed, 3 skipped, 2 xfailed in 83.03s
@@ -26,3 +19,7 @@ WHY THIS MATTERS BEYOND TIDINESS: a 31-failure baseline makes the execution cont
 None of the failing modules reference `_rollback_precommit` (checked with `grep -l`), so they are disjoint from plan `4xt6u4`'s change; its own module passes 137/137 and the FAILED-set diff across the change is empty.
 
 NOT INVESTIGATED FURTHER, deliberately: outside plan `4xt6u4`'s declared `Scope-Paths` (`agent_workflows/ipd_lifecycle.py`, `tests/test_orchestrator_retirement.py`). Reported rather than fixed.
+
+## Summary
+
+31 tests fail at HEAD in the runner-harness modules (KeyError 'main_status_during_turn' and empty-dict assertions)

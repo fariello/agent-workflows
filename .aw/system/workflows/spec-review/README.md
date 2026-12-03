@@ -24,7 +24,7 @@ optional prose, and there are three of them in a 601-line body:
 | Site | Obligation | Why it cannot apply to a spec |
 |---|---|---|
 | `plan-review/plan-review.md`, "Structural preflight (before semantic review)" | The `aw ipd lint --phase author` structural preflight, run as a GATE | `aw ipd lint` is IPD-only. Worse, the preflight is GUARDED ("For each eligible plan that is an agent-executable IPD"), so handed a spec it would SKIP rather than fail, and a gate that passes by not running is worse than no gate. |
-| `plan-review/steps/s7-finalize.md`, "Write the structured Readiness field" | The REQUIRED `- Readiness:` front-matter write | `Readiness` is a plan field. Spec `25kzda` Section 3.3 stops a reviewed spec at an unconditional human approval gate even under `--full-auto`, so a spec has no automated readiness to record. The section's own text warns that "a consumer that finds no field FAILS CLOSED", so writing the field onto a spec would manufacture a machine signal no consumer may act on. |
+| `plan-review/steps/s7-finalize.md`, "Record the review round" | The REQUIRED `aw reviews record --readiness` recording (replacing the legacy `- Readiness:` front-matter write) | `readiness` is a plan field. Spec `25kzda` Section 3.3 stops a reviewed spec at an unconditional human approval gate even under `--full-auto`, so a spec has no automated readiness to record, and `aw reviews record` refuses `--readiness` on a spec subject. Manufacturing a readiness value on a spec would create a machine signal no consumer may act on. |
 | `plan-review/steps/r2-executability.md`, "G. Plan executability" and `steps/r4-engineering.md`, "Executability: Right-sizing and conceptual density" | The E/V-bijection and per-E-item right-sizing rubric | A spec has no `E-*`/`V-*` checklists at all. Applying the rubric to a spec produces findings about a structure the artifact does not have. |
 
 `plan-review` and `plan-review-long` are held in DELIBERATE PARITY (`plan-review.md`), so three
@@ -48,7 +48,7 @@ Section 5, restated in `5slbpi` E-01). Concretely, and verifiably by grep:
   This workflow does not invent a spec-flavoured verdict.
 - The severity comparison remains `review_findings.is_gating`, and the gating predicate remains
   `review_findings.subject_gating_blocks`, which is already artifact-neutral (it matches the
-  record's `- Subject-Id:` and never consults the type).
+  record's `subject` front-matter key and never consults the type).
 
 What the fork owns is exactly one thing: the RUBRIC AND THE QUESTIONS, because a plan rubric applied
 to a spec produces findings about the wrong artifact.

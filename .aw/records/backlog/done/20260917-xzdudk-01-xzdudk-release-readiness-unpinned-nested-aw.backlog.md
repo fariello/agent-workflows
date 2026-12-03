@@ -1,18 +1,8 @@
-- Id: xzdudk
-- Status: done
-- Graduated-To: xzdudk
-- Blocks-Release: next
-- Set: xzdudk
-- Priority: medium
-- Work-Kind: bug
-- Summary: release_readiness gate launches a nested aw with no stdin= and no tooling pin, invisible to both TTY guards
-
-## Workflow history
-- 2026-09-28 set (aw backlog): closed by aw oc run: IPD 5q924d executed (every IPD carrier is executed and this run executed .aw/records/plans/executed/20260928-xzdudk-01-5q924d-pin-and-stdin-deny-the-two-nested-aw-launches-in-the-release.ipd.md); evidence .aw/records/plans/executed/20260928-xzdudk-01-5q924d-pin-and-stdin-deny-the-two-nested-aw-launches-in-the-release.ipd.md
-- 2026-09-28 set (aw backlog): graduated by run run-20260928T034313Z-2200079: 5q924d
-- 2026-09-18 open (aw set): Gated on next per the every-live-bug-gates-the-release rule (AGENTS.md); backfilled by nobugship rgaasb E-04.
-- 2026-09-17 created (aw backlog): release_readiness gate launches a nested aw with no stdin= and no tooling pin, invisible to both TTY guards
-
+---
+id: xzdudk
+status: done
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/xzdudk.jsonl; use `aw show xzdudk`; agents read .aw/AGENT_QUICKSTART.md -->
 MEASURED 2026-09-17 during rununify 05 (ct4w0a) E-03, at HEAD 1171f7b2, BEFORE any change in that plan, so this is PRE-EXISTING and not introduced by it.
 
 `agent_workflows/release_readiness.py` has two nested-`aw` launches, `gate_leak_scan` (:158) and `gate_ipd_lint` (:179). Each builds a literal `[sys.executable, '-m', 'agent_workflows', ...]` argv and calls `subprocess.run` with NEITHER `stdin=subprocess.DEVNULL` NOR the `af7i6p` tooling pin (`env=pinned_child_env()` / `pinned_module_argv`).
@@ -24,3 +14,7 @@ WHAT IS AND IS NOT AT RISK. Both pass `--agent`, which makes the child non-inter
 NOW DETECTED, NOT FIXED. ct4w0a added a package-wide semantic scan (`OwnerSetCompletenessTests`) that finds a nested-`aw` launch by MEANING rather than by argument name, and these two are recorded in its `EXEMPT_OUTSIDE_OWNER_SET` allowlist with this reasoning, so a THIRD such site now fails the suite. They were not fixed because `agent_workflows/release_readiness.py` is outside that plan's declared Scope-Paths.
 
 THE FIX: add `stdin=subprocess.DEVNULL` and route both through `pinned_module_argv`/`pinned_child_env`, then remove the allowlist entry in tests/test_nested_tty_noninteractive.py.
+
+## Summary
+
+release_readiness gate launches a nested aw with no stdin= and no tooling pin, invisible to both TTY guards

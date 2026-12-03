@@ -28,7 +28,50 @@ from agent_workflows import (
 )
 from tests import support
 from tests.support import init_repo
-from tests.record_builder import RecordBuilder
+from tests.record_builder import RecordBuilder, assert_field
+
+
+def _transition_staged_record(
+    wt: Path,
+    staged_path: Path,
+    id6: str,
+    *,
+    from_status: str = "to-review",
+    to_status: str = "reviewed",
+    readiness: str | None = "go-pending-approval",
+) -> None:
+    """Apply a log-format transition to a companion-staged record inside ``wt``."""
+    from agent_workflows import artifact_meta as _meta
+    from agent_workflows import status_set as _ss
+
+    lane_ctx = _ss._meta_context_for_record_path(wt, staged_path)
+    events: list[dict[str, Any]] = [
+        {
+            "op": "transition",
+            "from": from_status,
+            "to": to_status,
+            "message": "/plan-review (test): APPROVED",
+        }
+    ]
+    if readiness is not None:
+        events.append(
+            {
+                "op": "review",
+                "review_kind": "gate",
+                "reviewer": "test",
+                "round": 1,
+                "verdict": "APPROVE",
+                "readiness": readiness,
+                "message": "APPROVED",
+            }
+        )
+    res = _meta.append(
+        id6,
+        events,
+        project_context=lane_ctx,
+        actor={"tool": "test"},
+    )
+    assert res.get("committed"), res
 
 
 def _make_env(tmp_root: Path) -> dict[str, str]:
@@ -109,6 +152,7 @@ def _provision_companion_repos(
 
     proj_data = {
         "schema_version": 2,
+        "metadata_schema": 2,
         "preset": "public-target-private-companion",
         "delivery_mode": "tracked",
         "records_backend": "companion",
@@ -268,6 +312,90 @@ def _plan_text(
                 f"Commit only modified paths through `aw commit {id6} -- <paths>` and never push."
             ),
             text_only=True,
+        )
+    )
+
+
+def _write_sample_plan(
+    repo: Path,
+    *,
+    id6: str,
+    setid: str = "cmpset",
+    order: int = 1,
+    slug: str = "sample",
+    status: str = "to-review",
+    disposition: str = "pending",
+    deferred_block: str = "None.",
+    extra_history: str = "",
+) -> Path:
+    if not extra_history and status in ("reviewed", "approved", "auto-approved"):
+        extra_history = "- 2026-11-21 /plan-review (test): APPROVED"
+    history_entries = [f"- 2026-11-21 {status} (test): seeded."]
+    if extra_history:
+        history_entries.extend(
+            line for line in extra_history.splitlines() if line.strip()
+        )
+    readiness = (
+        "go-pending-approval"
+        if status in ("reviewed", "approved", "auto-approved")
+        else None
+    )
+    approval = "2026-11-21, human: approved" if status == "approved" else None
+    return Path(
+        RecordBuilder(repo).plan(
+            title=f"Sample plan {id6}",
+            when="2026-11-21",
+            plan_role="child",
+            scope_paths="app.py",
+            status=status,
+            disposition=disposition,
+            readiness=readiness,
+            approval=approval,
+            short_description=f"Sample companion plan {id6}",
+            work_kind="bug",
+            priority="high",
+            set=setid,
+            order=order,
+            slug=slug,
+            highest_e_allocated="01",
+            author="Test",
+            id6=id6,
+            history=history_entries,
+            body=(
+                "## Goal\n\n"
+                "Update `app.py` behavior safely.\n\n"
+                "## Detailed Implementation Checklist (TODO)\n\n"
+                "- [ ] E-01 Update `app.py`\n"
+                "  - Depends on: none\n"
+                "  - Expected outcome: `app.py` exports `VALUE = 2`.\n"
+                "  - Execution state: pending\n\n"
+                "## Project conventions discovered (Step 0)\n\n"
+                "- `app.py` exports `VALUE`.\n\n"
+                "## Findings\n\n"
+                "1. `app.py` currently exports `VALUE = 1` instead of `2`.\n\n"
+                "## Proposed changes (ordered, validatable)\n\n"
+                "1. Update `app.py` to export `VALUE = 2`.\n\n"
+                "## Deferred / out of scope (with reason)\n\n"
+                f"{deferred_block}\n\n"
+                "## Scope check\n\n"
+                "- Over-scope: none.\n"
+                "- Under-scope: none.\n\n"
+                "## Required tests / validation\n\n"
+                "- `python3 -m pytest`\n\n"
+                "## Spec / documentation sync\n\n"
+                "- N/A.\n\n"
+                "## Open questions\n\n"
+                "None.\n\n"
+                "## Validation and cross-check (verify before reporting done)\n\n"
+                "- [ ] V-01 validates E-01\n"
+                "  - Required evidence: Pasted test output proving `VALUE == 2`.\n"
+                "  - Observed evidence:\n"
+                "  - Result: pending\n\n"
+                "## Approval and execution gate\n\n"
+                "- Size assessment: standard\n"
+                "- Cohesion rationale: not required\n\n"
+                f"Commit only modified paths through `aw commit {id6} -- <paths>` and never push."
+            ),
         )
     )
 
@@ -537,110 +665,104 @@ class CompanionPromptPurityTests(unittest.TestCase):
             td_path = Path(td)
             target, companion, env = _provision_companion_repos(td_path)
             records_root = companion / "records"
-            plan_src = (
-                records_root
-                / "plans"
-                / "pending"
-                / "20261121-cmpset-01-dsp001-dispatch.ipd.md"
-            )
-            plan_src.write_text(_plan_text(id6="dsp001"), encoding="utf-8")
-            subprocess.run(
-                [
-                    "git",
-                    "-C",
-                    str(companion),
-                    "add",
-                    "--",
-                    "records/plans/pending/20261121-cmpset-01-dsp001-dispatch.ipd.md",
-                ],
-                env=env,
-                check=True,
-                capture_output=True,
-            )
-            subprocess.run(
-                ["git", "-C", str(companion), "commit", "-m", "seed dispatch plan"],
-                env=env,
-                check=True,
-                capture_output=True,
-            )
-
-            run_dir = td_path / "run-20261121T151000Z-7777"
-            run_dir.mkdir(parents=True, exist_ok=True)
-            item: dict[str, Any] = {
-                "position": 1,
-                "id6": "dsp001",
-                "setid": "cmpset",
-                "action": "review",
-                "artifact_type": "ipd",
-                "configured_file": ".aw/records/plans/pending/20261121-cmpset-01-dsp001-dispatch.ipd.md",
-                "status": "queued",
-                "attempts": [],
-            }
-            state: dict[str, Any] = {
-                "run_id": run_dir.name,
-                "repo": str(target),
-                "queue": [item],
-                "options": {
-                    "isolate_worktree": True,
-                    "self_finalize": True,
-                    "review_mode": "single",
-                },
-            }
-            main_head_before = _git_head(target, env)
-            comp_head_before = _git_head(companion, env)
-            observed: dict[str, Any] = {}
-
-            def _fake_spawn_executor(
-                prompt_path: Path,
-                work_dir: Path | None,
-                _tracker: Any,
-                _plan_path: Path,
-                _attempt_no: int,
-                _session_id: str | None,
-                _use_continue: bool,
-            ) -> tuple[int, str | None, Path, list[str]]:
-                assert work_dir is not None
-                prompt_text = Path(prompt_path).read_text(encoding="utf-8")
-                observed["prompt_text"] = prompt_text
-                observed["work_dir"] = Path(work_dir)
-                observed["outside"] = lane_containment.absolute_paths_outside_lane(
-                    prompt_text, Path(work_dir)
-                )
-                observed["sealed"] = lane_containment.verify_lane_input_seal(
-                    Path(work_dir), revision=1
-                ).sealed
-                staged_p = (
-                    Path(work_dir)
-                    / ".aw"
-                    / "records"
-                    / "plans"
-                    / "pending"
-                    / "20261121-cmpset-01-dsp001-dispatch.ipd.md"
-                )
-                staged_p.write_text(
-                    _plan_text(id6="dsp001", status="reviewed"), encoding="utf-8"
-                )
-                rev_p = (
-                    Path(work_dir)
-                    / ".aw"
-                    / "records"
-                    / "reviews"
-                    / "20261121-cmpset-01-dsp001-dispatch.review.md"
-                )
-                rev_p.parent.mkdir(parents=True, exist_ok=True)
-                rev_p.write_text(
-                    str(
-                        RecordBuilder().review(
-                            subject="dsp001", verdict="APPROVE", text_only=True
-                        )
-                    ),
-                    encoding="utf-8",
-                )
-                log_p = run_dir / "dsp001.log"
-                log_p.write_text("AW-REVIEW: DONE\n", encoding="utf-8")
-                return 0, "sess-dsp001", log_p, ["fake-host"]
 
             with _patched_env(env):
+                plan_src = _write_sample_plan(target, id6="dsp001", slug="dispatch")
+                subprocess.run(
+                    [
+                        "git",
+                        "-C",
+                        str(companion),
+                        "add",
+                        "--",
+                        f"records/plans/pending/{plan_src.name}",
+                        "records/meta/dsp001.jsonl",
+                    ],
+                    env=env,
+                    check=True,
+                    capture_output=True,
+                )
+                subprocess.run(
+                    ["git", "-C", str(companion), "commit", "-m", "seed dispatch plan"],
+                    env=env,
+                    check=True,
+                    capture_output=True,
+                )
+
+                run_dir = td_path / "run-20261121T151000Z-7777"
+                run_dir.mkdir(parents=True, exist_ok=True)
+                item: dict[str, Any] = {
+                    "position": 1,
+                    "id6": "dsp001",
+                    "setid": "cmpset",
+                    "action": "review",
+                    "artifact_type": "ipd",
+                    "configured_file": f".aw/records/plans/pending/{plan_src.name}",
+                    "status": "queued",
+                    "attempts": [],
+                }
+                state: dict[str, Any] = {
+                    "run_id": run_dir.name,
+                    "repo": str(target),
+                    "queue": [item],
+                    "options": {
+                        "isolate_worktree": True,
+                        "self_finalize": True,
+                        "review_mode": "single",
+                    },
+                }
+                main_head_before = _git_head(target, env)
+                comp_head_before = _git_head(companion, env)
+                observed: dict[str, Any] = {}
+
+                def _fake_spawn_executor(
+                    prompt_path: Path,
+                    work_dir: Path | None,
+                    _tracker: Any,
+                    _plan_path: Path,
+                    _attempt_no: int,
+                    _session_id: str | None,
+                    _use_continue: bool,
+                ) -> tuple[int, str | None, Path, list[str]]:
+                    assert work_dir is not None
+                    prompt_text = Path(prompt_path).read_text(encoding="utf-8")
+                    observed["prompt_text"] = prompt_text
+                    observed["work_dir"] = Path(work_dir)
+                    observed["outside"] = lane_containment.absolute_paths_outside_lane(
+                        prompt_text, Path(work_dir)
+                    )
+                    observed["sealed"] = lane_containment.verify_lane_input_seal(
+                        Path(work_dir), revision=1
+                    ).sealed
+                    staged_p = (
+                        Path(work_dir)
+                        / ".aw"
+                        / "records"
+                        / "plans"
+                        / "pending"
+                        / plan_src.name
+                    )
+                    _transition_staged_record(Path(work_dir), staged_p, "dsp001")
+                    rev_p = (
+                        Path(work_dir)
+                        / ".aw"
+                        / "records"
+                        / "reviews"
+                        / "20261121-cmpset-01-dsp001-dispatch.review.md"
+                    )
+                    rev_p.parent.mkdir(parents=True, exist_ok=True)
+                    rev_p.write_text(
+                        str(
+                            RecordBuilder().review(
+                                subject="dsp001", verdict="APPROVE", text_only=True
+                            )
+                        ),
+                        encoding="utf-8",
+                    )
+                    log_p = run_dir / "dsp001.log"
+                    log_p.write_text("AW-REVIEW: DONE\n", encoding="utf-8")
+                    return 0, "sess-dsp001", log_p, ["fake-host"]
+
                 runner_shared.execute_item_core(
                     run_dir,
                     state,
@@ -655,20 +777,20 @@ class CompanionPromptPurityTests(unittest.TestCase):
                     driver_module=oc_runipd,
                 )
 
-            self.assertEqual(observed.get("outside"), [])
-            self.assertNotIn(str(companion), observed.get("prompt_text", ""))
-            self.assertTrue(observed.get("sealed"))
-            self.assertTrue(item.get("review_integrated"), item)
-            self.assertEqual(_git_head(target, env), main_head_before)
-            self.assertNotEqual(_git_head(companion, env), comp_head_before)
-            self.assertIn("- Status: reviewed", plan_src.read_text(encoding="utf-8"))
-            self.assertTrue(
-                (
-                    records_root
-                    / "reviews"
-                    / "20261121-cmpset-01-dsp001-dispatch.review.md"
-                ).is_file()
-            )
+                self.assertEqual(observed.get("outside"), [])
+                self.assertNotIn(str(companion), observed.get("prompt_text", ""))
+                self.assertTrue(observed.get("sealed"))
+                self.assertTrue(item.get("review_integrated"), item)
+                self.assertEqual(_git_head(target, env), main_head_before)
+                self.assertNotEqual(_git_head(companion, env), comp_head_before)
+                assert_field(plan_src, "status", "reviewed")
+                self.assertTrue(
+                    (
+                        records_root
+                        / "reviews"
+                        / "20261121-cmpset-01-dsp001-dispatch.review.md"
+                    ).is_file()
+                )
 
     def test_companion_retry_preserves_staged_edits_and_spec_reconcile_reads_staged_copy(
         self,
@@ -677,93 +799,84 @@ class CompanionPromptPurityTests(unittest.TestCase):
             td_path = Path(td)
             target, companion, env = _provision_companion_repos(td_path)
             records_root = companion / "records"
-            plan_src = (
-                records_root
-                / "plans"
-                / "pending"
-                / "20261121-cmpset-01-rty001-retry.ipd.md"
-            )
-            plan_src.write_text(_plan_text(id6="rty001"), encoding="utf-8")
-            spec_src = (
-                records_root / "specs" / "20261121-spc111-01-spc111-sample.spec.md"
-            )
-            spec_src.write_text(
-                RecordBuilder().spec(
-                    title="sample", id6="spc111", status="to-review", text_only=True
-                ),
-                encoding="utf-8",
-            )
-            run_dir = td_path / "run-20261121T152000Z-8888"
-            run_dir.mkdir(parents=True, exist_ok=True)
-            item: dict[str, Any] = {
-                "position": 1,
-                "id6": "rty001",
-                "setid": "cmpset",
-                "action": "review",
-                "artifact_type": "ipd",
-                "configured_file": ".aw/records/plans/pending/20261121-cmpset-01-rty001-retry.ipd.md",
-                "status": "queued",
-                "attempts": [],
-            }
-            state: dict[str, Any] = {
-                "run_id": run_dir.name,
-                "repo": str(target),
-                "queue": [item],
-                "options": {
-                    "isolate_worktree": True,
-                    "self_finalize": True,
-                    "review_mode": "single",
-                },
-            }
-            seen_on_attempt: dict[int, str] = {}
-
-            def _fake_spawn_retry(
-                _prompt_path: Path,
-                work_dir: Path | None,
-                _tracker: Any,
-                _plan_path: Path,
-                attempt_no: int,
-                _session_id: str | None,
-                _use_continue: bool,
-            ) -> tuple[int, str | None, Path, list[str]]:
-                assert work_dir is not None
-                staged_p = (
-                    Path(work_dir)
-                    / ".aw"
-                    / "records"
-                    / "plans"
-                    / "pending"
-                    / "20261121-cmpset-01-rty001-retry.ipd.md"
-                )
-                seen_on_attempt[attempt_no] = staged_p.read_text(encoding="utf-8")
-                log_p = run_dir / f"rty001-a{attempt_no}.log"
-                if attempt_no == 1:
-                    staged_p.write_text(
-                        _plan_text(
-                            id6="rty001",
-                            status="to-review",
-                            extra_history="- 2026-11-21 partial-attempt-1: preserved",
-                        ),
-                        encoding="utf-8",
-                    )
-                    log_p.write_text("partial\n", encoding="utf-8")
-                    return 1, "sess-rty1", log_p, ["fake-host"]
-                staged_p.write_text(
-                    _plan_text(id6="rty001", status="reviewed"), encoding="utf-8"
-                )
-                rev_p = (
-                    Path(work_dir)
-                    / ".aw"
-                    / "records"
-                    / "reviews"
-                    / "20261121-cmpset-01-rty001-retry.review.md"
-                )
-                rev_p.parent.mkdir(parents=True, exist_ok=True)
-                rev_p.write_text("# Review\n", encoding="utf-8")
-                log_p.write_text("AW-REVIEW: DONE\n", encoding="utf-8")
-                return 0, "sess-rty1", log_p, ["fake-host"]
 
             with _patched_env(env):
+                plan_src = _write_sample_plan(target, id6="rty001", slug="retry")
+                spec_src = Path(
+                    RecordBuilder(target).spec(
+                        title="sample",
+                        id6="spc111",
+                        set="spc111",
+                        slug="sample",
+                        when="2026-11-21",
+                        status="to-review",
+                    )
+                )
+                run_dir = td_path / "run-20261121T152000Z-8888"
+                run_dir.mkdir(parents=True, exist_ok=True)
+                item: dict[str, Any] = {
+                    "position": 1,
+                    "id6": "rty001",
+                    "setid": "cmpset",
+                    "action": "review",
+                    "artifact_type": "ipd",
+                    "configured_file": f".aw/records/plans/pending/{plan_src.name}",
+                    "status": "queued",
+                    "attempts": [],
+                }
+                state: dict[str, Any] = {
+                    "run_id": run_dir.name,
+                    "repo": str(target),
+                    "queue": [item],
+                    "options": {
+                        "isolate_worktree": True,
+                        "self_finalize": True,
+                        "review_mode": "single",
+                    },
+                }
+                seen_on_attempt: dict[int, str] = {}
+
+                def _fake_spawn_retry(
+                    _prompt_path: Path,
+                    work_dir: Path | None,
+                    _tracker: Any,
+                    _plan_path: Path,
+                    attempt_no: int,
+                    _session_id: str | None,
+                    _use_continue: bool,
+                ) -> tuple[int, str | None, Path, list[str]]:
+                    assert work_dir is not None
+                    staged_p = (
+                        Path(work_dir)
+                        / ".aw"
+                        / "records"
+                        / "plans"
+                        / "pending"
+                        / plan_src.name
+                    )
+                    seen_on_attempt[attempt_no] = staged_p.read_text(encoding="utf-8")
+                    log_p = run_dir / f"rty001-a{attempt_no}.log"
+                    if attempt_no == 1:
+                        staged_p.write_text(
+                            seen_on_attempt[attempt_no]
+                            + "\n<!-- partial-attempt-1: preserved -->\n",
+                            encoding="utf-8",
+                        )
+                        log_p.write_text("partial\n", encoding="utf-8")
+                        return 1, "sess-rty1", log_p, ["fake-host"]
+                    _transition_staged_record(Path(work_dir), staged_p, "rty001")
+                    rev_p = (
+                        Path(work_dir)
+                        / ".aw"
+                        / "records"
+                        / "reviews"
+                        / "20261121-cmpset-01-rty001-retry.review.md"
+                    )
+                    rev_p.parent.mkdir(parents=True, exist_ok=True)
+                    rev_p.write_text("# Review\n", encoding="utf-8")
+                    log_p.write_text("AW-REVIEW: DONE\n", encoding="utf-8")
+                    return 0, "sess-rty1", log_p, ["fake-host"]
+
                 runner_shared.execute_item_core(
                     run_dir,
                     state,
@@ -800,11 +913,8 @@ class CompanionPromptPurityTests(unittest.TestCase):
                 staged_spec = lane_containment.stage_companion_lane_artifact(
                     wt_spec, spec_src, records_root
                 )
-                staged_spec.write_text(
-                    RecordBuilder().spec(
-                        title="sample", id6="spc111", status="reviewed", text_only=True
-                    ),
-                    encoding="utf-8",
+                _transition_staged_record(
+                    wt_spec, staged_spec, "spc111", readiness=None
                 )
                 lane_rev = (
                     wt_spec
@@ -831,12 +941,15 @@ class CompanionPromptPurityTests(unittest.TestCase):
                     ),
                     encoding="utf-8",
                 )
+                spec_rel_logical = (
+                    ".aw/records/" + spec_src.relative_to(records_root).as_posix()
+                )
                 spec_item = {
                     "position": 2,
                     "id6": "spc111",
                     "action": "review",
                     "artifact_type": "spec",
-                    "configured_file": ".aw/records/specs/20261121-spc111-01-spc111-sample.spec.md",
+                    "configured_file": spec_rel_logical,
                 }
                 disp, _ = runner_shared.reconcile_disposition(
                     target, spec_item, run_dir, exit_code=0, plan_repo=wt_spec
@@ -857,42 +970,30 @@ class CompanionCarrierCheckTests(unittest.TestCase):
             records_root = companion / "records"
 
             # Sibling pending carrier and executed evidence live in companion
-            sib_plan = (
-                records_root
-                / "plans"
-                / "pending"
-                / "20261121-cmpset-02-sib111-sibling.ipd.md"
-            )
-            sib_plan.write_text(_plan_text(id6="sib111", order=2), encoding="utf-8")
-            exe_plan = (
-                records_root
-                / "plans"
-                / "executed"
-                / "20261121-cmpset-00-exe222-done.ipd.md"
-            )
-            exe_plan.write_text(
-                _plan_text(id6="exe222", order=0, status="executed"), encoding="utf-8"
-            )
-
-            valid_deferred = (
-                "- Deferred follow-up work.\n"
-                "  - Carrier: sib111\n"
-                "- Completed prerequisite.\n"
-                "  - Carrier: exe222\n"
-                "  - Carrier-Evidence: .aw/records/plans/executed/20261121-cmpset-00-exe222-done.ipd.md"
-            )
-            plan_src = (
-                records_root
-                / "plans"
-                / "pending"
-                / "20261121-cmpset-01-car001-target.ipd.md"
-            )
-            plan_src.write_text(
-                _plan_text(id6="car001", deferred_block=valid_deferred),
-                encoding="utf-8",
-            )
-
             with _patched_env(env):
+                _write_sample_plan(target, id6="sib111", order=2, slug="sibling")
+                _write_sample_plan(
+                    target,
+                    id6="exe222",
+                    order=0,
+                    slug="done",
+                    status="executed",
+                    disposition="executed",
+                )
+
+                valid_deferred = (
+                    "- Deferred follow-up work.\n"
+                    "  - Carrier: sib111\n"
+                    "- Completed prerequisite.\n"
+                    "  - Carrier: exe222\n"
+                    "  - Carrier-Evidence: .aw/records/plans/executed/20261121-cmpset-00-exe222-done.ipd.md"
+                )
+                plan_src = _write_sample_plan(
+                    target,
+                    id6="car001",
+                    slug="target",
+                    deferred_block=valid_deferred,
+                )
                 staged = lane_containment.stage_companion_lane_artifact(
                     wt, plan_src, records_root
                 )
@@ -924,7 +1025,9 @@ class CompanionCarrierCheckTests(unittest.TestCase):
                 # Nonexistent carrier fails at error severity
                 bad_deferred = "- Missing follow-up.\n  - Carrier: zzz999"
                 staged.write_text(
-                    _plan_text(id6="car001", deferred_block=bad_deferred),
+                    staged.read_text(encoding="utf-8").replace(
+                        valid_deferred, bad_deferred, 1
+                    ),
                     encoding="utf-8",
                 )
                 bad_ok, bad_reason = runner_shared.check_review_lane_artifacts(
@@ -949,50 +1052,47 @@ class CompanionRecordRoutingAndMergeGuardTests(unittest.TestCase):
             wt, handle = _add_lane_worktree(target, "rev001", env)
             records_root = companion / "records"
 
-            plan_src = (
-                records_root
-                / "plans"
-                / "pending"
-                / "20261121-cmpset-01-rev001-sample.ipd.md"
-            )
-            plan_src.write_text(_plan_text(id6="rev001"), encoding="utf-8")
-            untouched_src = (
-                records_root
-                / "plans"
-                / "pending"
-                / "20261121-cmpset-02-unt002-untouched.ipd.md"
-            )
-            untouched_src.write_text(
-                _plan_text(id6="unt002", order=2), encoding="utf-8"
-            )
-            subprocess.run(
-                [
-                    "git",
-                    "-C",
-                    str(companion),
-                    "add",
-                    "--",
-                    "records/plans/pending/20261121-cmpset-01-rev001-sample.ipd.md",
-                    "records/plans/pending/20261121-cmpset-02-unt002-untouched.ipd.md",
-                ],
-                env=env,
-                check=True,
-                capture_output=True,
-            )
-            subprocess.run(
-                ["git", "-C", str(companion), "commit", "-m", "seed companion plans"],
-                env=env,
-                check=True,
-                capture_output=True,
-            )
-            # Unrelated untracked file in companion must never be swept into the commit
-            unrelated = records_root / "unrelated.md"
-            unrelated.write_text("do not commit me\n", encoding="utf-8")
-
-            main_head_before = _git_head(target, env)
-            comp_head_before = _git_head(companion, env)
-
             with _patched_env(env):
+                plan_src = _write_sample_plan(target, id6="rev001", slug="sample")
+                untouched_src = _write_sample_plan(
+                    target, id6="unt002", order=2, slug="untouched"
+                )
+                subprocess.run(
+                    [
+                        "git",
+                        "-C",
+                        str(companion),
+                        "add",
+                        "--",
+                        f"records/plans/pending/{plan_src.name}",
+                        f"records/plans/pending/{untouched_src.name}",
+                        "records/meta/rev001.jsonl",
+                        "records/meta/unt002.jsonl",
+                    ],
+                    env=env,
+                    check=True,
+                    capture_output=True,
+                )
+                subprocess.run(
+                    [
+                        "git",
+                        "-C",
+                        str(companion),
+                        "commit",
+                        "-m",
+                        "seed companion plans",
+                    ],
+                    env=env,
+                    check=True,
+                    capture_output=True,
+                )
+                # Unrelated untracked file in companion must never be swept into the commit
+                unrelated = records_root / "unrelated.md"
+                unrelated.write_text("do not commit me\n", encoding="utf-8")
+
+                main_head_before = _git_head(target, env)
+                comp_head_before = _git_head(companion, env)
+
                 staged = lane_containment.stage_companion_lane_artifact(
                     wt, plan_src, records_root
                 )
@@ -1000,12 +1100,8 @@ class CompanionRecordRoutingAndMergeGuardTests(unittest.TestCase):
                     wt, untouched_src, records_root
                 )
                 # Simulate review turn updating the staged plan and creating a .review.md
-                revised_text = _plan_text(
-                    id6="rev001",
-                    status="reviewed",
-                    extra_history="- 2026-11-21 /plan-review (test): APPROVED",
-                )
-                staged.write_text(revised_text, encoding="utf-8")
+                _transition_staged_record(wt, staged, "rev001")
+                revised_text = staged.read_text(encoding="utf-8")
                 review_file = (
                     wt
                     / ".aw"
@@ -1039,6 +1135,13 @@ class CompanionRecordRoutingAndMergeGuardTests(unittest.TestCase):
 
                 # Companion files updated and path-scoped commit created
                 self.assertEqual(plan_src.read_text(encoding="utf-8"), revised_text)
+                from agent_workflows import artifact_meta as _am
+
+                with _am.ephemeral_if_uninitialized():
+                    rev_state = _am.read(
+                        "rev001", project_context=_am.legacy_context(target)
+                    )
+                self.assertEqual(rev_state.status, "reviewed")
                 comp_review = (
                     records_root
                     / "reviews"
@@ -1065,6 +1168,7 @@ class CompanionRecordRoutingAndMergeGuardTests(unittest.TestCase):
                 self.assertEqual(
                     sorted(p for p in show_files if p.strip()),
                     [
+                        "records/meta/rev001.jsonl",
                         "records/plans/pending/20261121-cmpset-01-rev001-sample.ipd.md",
                         "records/reviews/20261121-cmpset-01-rev001-sample.review.md",
                     ],
@@ -1092,22 +1196,14 @@ class CompanionRecordRoutingAndMergeGuardTests(unittest.TestCase):
             self.assertFalse(storage._git_has_commits(companion))
             wt, handle = _add_lane_worktree(target, "unb001", env)
             records_root = companion / "records"
-            plan_src = (
-                records_root
-                / "plans"
-                / "pending"
-                / "20261121-cmpset-01-unb001-sample.ipd.md"
-            )
-            plan_src.write_text(_plan_text(id6="unb001"), encoding="utf-8")
             main_head_before = _git_head(target, env)
 
             with _patched_env(env):
+                plan_src = _write_sample_plan(target, id6="unb001", slug="sample")
                 staged = lane_containment.stage_companion_lane_artifact(
                     wt, plan_src, records_root
                 )
-                staged.write_text(
-                    _plan_text(id6="unb001", status="reviewed"), encoding="utf-8"
-                )
+                _transition_staged_record(wt, staged, "unb001")
                 rev_file = (
                     wt
                     / ".aw"
@@ -1143,6 +1239,7 @@ class CompanionRecordRoutingAndMergeGuardTests(unittest.TestCase):
                 self.assertEqual(
                     sorted(p for p in show_files if p.strip()),
                     [
+                        "records/meta/unb001.jsonl",
                         "records/plans/pending/20261121-cmpset-01-unb001-sample.ipd.md",
                         "records/reviews/20261121-cmpset-01-unb001-sample.review.md",
                     ],
@@ -1157,21 +1254,15 @@ class CompanionRecordRoutingAndMergeGuardTests(unittest.TestCase):
             self.assertFalse((companion / ".git").exists())
             wt, handle = _add_lane_worktree(target, "unv001", env)
             records_root = companion / "records"
-            plan_src = (
-                records_root
-                / "plans"
-                / "pending"
-                / "20261121-cmpset-01-unv001-sample.ipd.md"
-            )
-            plan_src.write_text(_plan_text(id6="unv001"), encoding="utf-8")
             main_head_before = _git_head(target, env)
 
             with _patched_env(env):
+                plan_src = _write_sample_plan(target, id6="unv001", slug="sample")
                 staged = lane_containment.stage_companion_lane_artifact(
                     wt, plan_src, records_root
                 )
-                revised = _plan_text(id6="unv001", status="reviewed")
-                staged.write_text(revised, encoding="utf-8")
+                _transition_staged_record(wt, staged, "unv001")
+                revised = staged.read_text(encoding="utf-8")
 
                 ok, reason, kind = oc_runipd.integrate_review_lane_branch(
                     target, handle, "unv001"
@@ -1180,6 +1271,7 @@ class CompanionRecordRoutingAndMergeGuardTests(unittest.TestCase):
                 self.assertEqual(kind, "integrated")
                 self.assertEqual(_git_head(target, env), main_head_before)
                 self.assertEqual(plan_src.read_text(encoding="utf-8"), revised)
+                assert_field(plan_src, "status", "reviewed")
 
     def test_companion_review_validates_before_writing_to_companion(self) -> None:
         with tempfile.TemporaryDirectory() as td:
@@ -1187,24 +1279,20 @@ class CompanionRecordRoutingAndMergeGuardTests(unittest.TestCase):
             target, companion, env = _provision_companion_repos(td_path)
             wt, handle = _add_lane_worktree(target, "bad001", env)
             records_root = companion / "records"
-            plan_src = (
-                records_root
-                / "plans"
-                / "pending"
-                / "20261121-cmpset-01-bad001-sample.ipd.md"
-            )
-            orig_text = _plan_text(id6="bad001")
-            plan_src.write_text(orig_text, encoding="utf-8")
-            comp_head_before = _git_head(companion, env)
-            main_head_before = _git_head(target, env)
-
             with _patched_env(env):
+                plan_src = _write_sample_plan(target, id6="bad001", slug="sample")
+                orig_text = plan_src.read_text(encoding="utf-8")
+                comp_head_before = _git_head(companion, env)
+                main_head_before = _git_head(target, env)
+
                 staged = lane_containment.stage_companion_lane_artifact(
                     wt, plan_src, records_root
                 )
                 staged.write_text(
-                    _plan_text(
-                        id6="bad001", deferred_block="- Uncarried.\n  - Carrier: zzz999"
+                    orig_text.replace(
+                        "## Deferred / out of scope (with reason)\n\nNone.",
+                        "## Deferred / out of scope (with reason)\n\n- Uncarried.\n  - Carrier: zzz999",
+                        1,
                     ),
                     encoding="utf-8",
                 )
@@ -1531,6 +1619,7 @@ class CompanionRecordRoutingAndMergeGuardTests(unittest.TestCase):
                 json.dumps(
                     {
                         "schema_version": 2,
+                        "metadata_schema": 2,
                         "preset": "private-target",
                         "delivery_mode": "tracked",
                         "records_backend": "repository",
@@ -1563,16 +1652,7 @@ class CompanionRecordRoutingAndMergeGuardTests(unittest.TestCase):
             )
 
             wt, handle = _add_lane_worktree(repo, "prv001", env)
-            plan_file = (
-                wt
-                / ".aw"
-                / "records"
-                / "plans"
-                / "pending"
-                / "20261121-cmpset-01-prv001-private.ipd.md"
-            )
-            plan_file.parent.mkdir(parents=True, exist_ok=True)
-            plan_file.write_text(_plan_text(id6="prv001"), encoding="utf-8")
+            _write_sample_plan(wt, id6="prv001", slug="private")
             subprocess.run(
                 [
                     "git",
@@ -1581,6 +1661,7 @@ class CompanionRecordRoutingAndMergeGuardTests(unittest.TestCase):
                     "add",
                     "--",
                     ".aw/records/plans/pending/20261121-cmpset-01-prv001-private.ipd.md",
+                    ".aw/records/meta/prv001.jsonl",
                 ],
                 env=env,
                 check=True,

@@ -760,9 +760,6 @@ def probe_sanitizer(repo_root: Path) -> SanitizerProbeResult:
 _KNOWN_ROOTS = (".aw/", ".agents/", ".opencode/", ".claude/")
 _KNOWN_EXTENSIONS = (".md", ".py", ".toml", ".json", ".yaml", ".yml")
 _DANGLING_REF_ALLOWLIST = {
-    # Generated index files created on demand by aw index / aw research index
-    "INDEX.json",
-    "INDEX.md",
     # Generated metadata cache created on demand by aw index rebuild (spec 4sd62s 4.5)
     ".aw/state/index.db",
     # Deprecated work surface cited in AGENTS.md as an explicitly untracked surface
@@ -771,8 +768,6 @@ _DANGLING_REF_ALLOWLIST = {
     "CONTRIBUTING.md",
     # Lazily created research models configuration referenced in research README
     ".aw/config/research-models.toml",
-    # Subdir relative index reference in research README
-    "records/plans/INDEX.json",
     # Gitignored external drop zone used by aw adopt
     ".aw/inbox/",
 }
@@ -806,6 +801,7 @@ def _map_aw_to_legacy(tok: str) -> Optional[str]:
         ".aw/system/workflows/": ".agents/workflows/",
         ".aw/records/plans/": ".agents/plans/",
         ".aw/records/prompts/": ".agents/prompts/",
+        ".aw/records/prompts/pending/": ".agents/prompts/pending/",
         ".aw/records/prompt-library/": ".agents/docs/prompts/",
         ".aw/records/research/README.md": ".agents/docs/research/README.md",
         ".aw/records/prompts/untracked/": ".agents/prompts/untracked/",

@@ -1,10 +1,9 @@
+---
+subject: atpvao
+subject_type: ipd
+---
+<!-- aw-managed: review metadata lives in .aw/records/meta/atpvao.jsonl; use aw show atpvao; agents read .aw/AGENT_QUICKSTART.md -->
 # Review: Retarget the surviving stale spec 25kzda line anchors onto stable section tokens
-
-- Subject-Id: atpvao
-- Subject-Type: ipd
-- Reviewed-At: 2026-10-02
-- Reviewer: opencode its_direct/pt3-claude-opus-5.5-1m-us
-- Verdict: APPROVE WITH REVISIONS APPLIED
 
 ## Round 1
 

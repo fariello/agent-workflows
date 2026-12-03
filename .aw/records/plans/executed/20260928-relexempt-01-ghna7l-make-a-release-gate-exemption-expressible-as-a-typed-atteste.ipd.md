@@ -1,31 +1,17 @@
+---
+id: ghna7l
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/ghna7l.jsonl; use `aw show ghna7l`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Make a release-gate exemption expressible as a typed attested field, so a deliberately ungated bug is distinguishable from an oversight
 
-- Date: 2026-09-28
-- Kind: child
-- Concern: A live `Work-Kind: bug` item that genuinely should NOT gate a release cannot say so. `check_engine.check_live_bug_gate` flags any live gating-kind item whose `- Blocks-Release:` is absent (ERROR, I-07), and its own recovery text invites the author to "file an explicit exemption if this bug genuinely does not gate the release" - but no such mechanism exists anywhere in the tree (`rg Gate-Exempt` returns nothing). The marker plan `rgaasb` E-04 prescribed, a literal `- Blocks-Release: -`, TRADES ONE ERROR RULE FOR ANOTHER: `releases._ITEM_BLOCKS_RELEASE_RE` matches the dash as `\S+`, `releases.resolve_release` cannot resolve it, and `releases.check_blocks_release` reports `check.blocks-release-dangling` (also ERROR, also I-07). So an exemption is inexpressible: an item is either ungated and flagged, or dash-gated and flagged. The consequence is that a deliberate, reasoned de-gate is byte-for-byte indistinguishable from an oversight, which pushes a future executor toward re-gating a decision a human already made - exactly what E-04's "DO NOT BLANKET-APPLY" instruction existed to prevent.
-- Scope: Add a TYPED, ATTESTED exemption as a sibling front-matter pair on a backlog item - `- Release-Exempt-Kind:` (a closed enum reusing `attention_contract.GATE_KINDS`) plus `- Release-Exempt-Ref:` (validated per kind by the shipped `attention_contract.validate_gate_ref`) - modelled directly on the existing `Gate-Kind`/`Gate-Ref` typed pair. Teach `check_live_bug_gate` to treat a VALID exempt pair as satisfying, add the conditional-presence validation both directions (a malformed pair is a finding; an exempt pair alongside a live gate is a contradiction), wire both `aw backlog set` dispatch paths and `aw backlog new`, and amend the two docs surfaces plus the I-07 catalog row. Does NOT touch `check.blocks-release-dangling`, does NOT make `- Blocks-Release: -` mean anything new, does NOT extend the exemption to specs or plans, and does NOT re-gate or exempt any existing item.
-- Scope-Paths: agent_workflows/backlog.py, agent_workflows/check_engine.py, agent_workflows/cli.py, agent_workflows/status_set.py, tests/test_backlog.py, tests/test_check_engine_release_gate.py, AGENTS.md, .aw/records/backlog/README.md, .aw/records/specs/draft/20260828-pqsx96-01-pqsx96-agent-adherence-invariant-catalog.spec.md
-- Item-Dependencies: none
-- Status: executed
-- Readiness: go-pending-approval
-- Work-Kind: bug
-- Priority: medium
-- From-Backlog: b0dcyp
-- Blocks-Release: next
-- Set: relexempt
-- Order: 1
-- Highest E allocated: 08
-- Author: opencode
-- Id: ghna7l
+## Concern
 
-## Workflow history
-- 2026-09-30 executed (aw agy run model=Gemini-3.8-Flash-High): aw agy run self-finalize: ghna7l verified (set relexempt, attempt 1).
-- 2026-09-30 approved (aw set): status set to approved
-- 2026-09-29 reviewed (opencode its_direct/pt3-claude-opus-5-1m-us): /plan-review round 1: APPROVE WITH REVISIONS APPLIED; PR-A01..PR-A06 all FIXED; Readiness go-pending-approval
+A live `Work-Kind: bug` item that genuinely should NOT gate a release cannot say so. `check_engine.check_live_bug_gate` flags any live gating-kind item whose `- Blocks-Release:` is absent (ERROR, I-07), and its own recovery text invites the author to "file an explicit exemption if this bug genuinely does not gate the release" - but no such mechanism exists anywhere in the tree (`rg Gate-Exempt` returns nothing). The marker plan `rgaasb` E-04 prescribed, a literal `- Blocks-Release: -`, TRADES ONE ERROR RULE FOR ANOTHER: `releases._ITEM_BLOCKS_RELEASE_RE` matches the dash as `\S+`, `releases.resolve_release` cannot resolve it, and `releases.check_blocks_release` reports `check.blocks-release-dangling` (also ERROR, also I-07). So an exemption is inexpressible: an item is either ungated and flagged, or dash-gated and flagged. The consequence is that a deliberate, reasoned de-gate is byte-for-byte indistinguishable from an oversight, which pushes a future executor toward re-gating a decision a human already made - exactly what E-04's "DO NOT BLANKET-APPLY" instruction existed to prevent.
 
-- 2026-09-28 /plan-review (opencode its_direct/pt3-claude-opus-5-1m-us): APPROVE WITH REVISIONS APPLIED; PR-A01..PR-A06 all FIXED. Reviewed at HEAD `d5a41057`. THE PLAN'S DIAGNOSIS AND DESIGN ARE CORRECT AND WERE INDEPENDENTLY RE-MEASURED: F-01's dash-marker trap reproduces exactly (both finding strings plus `resolve_release(repo, '-') is None`), F-03's staleness holds on BOTH setter spellings, F-04's zero-finding state holds repo-wide, F-08's recovery text advertises the missing mechanism verbatim, and F-09/F-10's collision and validator checks all reproduce (F-16). PR-A01 is the consequential finding: F-05's preservation precondition is CONDITIONAL on `_render_item`'s `source_text=` argument, and the two callers that omit it include `run_new`, the creation path E-04 must serve, so a slot-only implementation would silently write nothing there (F-12). PR-A02: `validate_item` takes `(path, text)`, not an item, so E-02's and V-02's prescribed probe shape raises `TypeError` (F-13). PR-A03: the baseline drifted 138 tests (`3069` -> `3207`) while stated as a bar in three places (F-14). PR-A04: E-07 would add an exemption escape to a MUST clause governing three artifact types while the field serves one; measured 155 plan-bugs, 17 live, 0 live-and-ungated, so the gap is latent and the fix is wording (F-15). PR-A05: F-07's offsets drifted (marker 125, heading 160) though its conclusion holds (F-17). PR-A06: the gate carried no scope fence; added with five negative constraints. No production code was modified by this review; every measurement was staged in a throwaway repo since removed, with `git status --short` empty throughout.
-- 2026-09-28 to-review (opencode): authored from backlog item `b0dcyp`. Every measurement in Findings was taken against this worktree at HEAD `6669140f`. THE ITEM'S SECOND DEFECT CLAIM IS STALE AND IS NOT CARRIED INTO THIS PLAN: the item's measurement (2) says a no-op de-gate discards `--message`, and that is FIXED (F-03). Only defect (1), the inexpressible marker, remains live, so this plan is narrower than the item and F-03 records why.
-- 2026-09-28 draft (opencode): created.
+## Scope
+
+Add a TYPED, ATTESTED exemption as a sibling front-matter pair on a backlog item - `- Release-Exempt-Kind:` (a closed enum reusing `attention_contract.GATE_KINDS`) plus `- Release-Exempt-Ref:` (validated per kind by the shipped `attention_contract.validate_gate_ref`) - modelled directly on the existing `Gate-Kind`/`Gate-Ref` typed pair. Teach `check_live_bug_gate` to treat a VALID exempt pair as satisfying, add the conditional-presence validation both directions (a malformed pair is a finding; an exempt pair alongside a live gate is a contradiction), wire both `aw backlog set` dispatch paths and `aw backlog new`, and amend the two docs surfaces plus the I-07 catalog row. Does NOT touch `check.blocks-release-dangling`, does NOT make `- Blocks-Release: -` mean anything new, does NOT extend the exemption to specs or plans, and does NOT re-gate or exempt any existing item.
 
 ## Goal
 

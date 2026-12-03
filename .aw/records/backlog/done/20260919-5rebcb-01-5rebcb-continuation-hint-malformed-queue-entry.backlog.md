@@ -1,17 +1,8 @@
-- Id: 5rebcb
-- Status: done
-- Graduated-To: 5rebcb
-- Blocks-Release: next
-- Set: 5rebcb
-- Priority: low
-- Work-Kind: bug
-- Summary: render_continuation_hint crashes on a malformed queue entry: item_reached_success calls .get unconditionally
-
-## Workflow history
-- 2026-09-28 set (aw backlog): closed by aw oc run: IPD w7e3e3 executed (every IPD carrier is executed and this run executed .aw/records/plans/executed/20260928-5rebcb-01-w7e3e3-guard-item-reached-success-against-a-malformed-queue-entry-s.ipd.md); evidence .aw/records/plans/executed/20260928-5rebcb-01-w7e3e3-guard-item-reached-success-against-a-malformed-queue-entry-s.ipd.md
-- 2026-09-28 set (aw backlog): graduated by run run-20260928T034313Z-2200079: w7e3e3
-- 2026-09-19 created (aw backlog): Found while executing runnoop Order 03 (bsc457).
-
+---
+id: 5rebcb
+status: done
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/5rebcb.jsonl; use `aw show 5rebcb`; agents read .aw/AGENT_QUICKSTART.md -->
 Measured 2026-09-19 at HEAD b5208b0e (i.e. BEFORE runnoop Order 03 bsc457, so this is pre-existing and not introduced by it).
 
 `runner_shared.render_continuation_hint`'s `all_success` line evaluates
@@ -38,3 +29,7 @@ pinned by `test_the_no_turn_claim_FAILS_CLOSED_rather_than_guessing`. Not fixed 
 
 FIX: guard with `isinstance(item, Mapping)` in `item_reached_success` (fail closed: a
 non-mapping entry is NOT a success), and add the malformed-entry case to the footer test.
+
+## Summary
+
+render_continuation_hint crashes on a malformed queue entry: item_reached_success calls .get unconditionally

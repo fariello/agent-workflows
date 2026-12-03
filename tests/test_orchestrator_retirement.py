@@ -142,6 +142,23 @@ def _plan_text(
     )
 
 
+def _ensure_schema_2(repo: Path) -> None:
+    cfg = repo / ".aw" / "config" / "project.json"
+    if not cfg.is_file():
+        cfg.parent.mkdir(parents=True, exist_ok=True)
+        cfg.write_text('{"metadata_schema": 2}\n', encoding="utf-8")
+
+
+def _clear_existing_plan_id(repo: Path, plan_id: str) -> None:
+    meta = repo / ".aw" / "records" / "meta" / f"{plan_id}.jsonl"
+    if meta.is_file():
+        meta.unlink()
+    plans_root = repo / ".aw" / "records" / "plans"
+    if plans_root.is_dir():
+        for existing in plans_root.rglob(f"*-{plan_id}-*.ipd.md"):
+            existing.unlink()
+
+
 def _write_plan(
     repo: Path,
     bucket: str,
@@ -150,23 +167,42 @@ def _write_plan(
     set_id: str,
     order: int,
     status: str,
-    kind: str = "child",
+    kind: str | None = "child",
     body: str = "",
 ) -> Path:
-    d = repo / ".aw" / "records" / "plans" / bucket
-    d.mkdir(parents=True, exist_ok=True)
-    path = d / f"20260906-{set_id}-{order:02d}-{plan_id}-synthetic.ipd.md"
-    path.write_text(
-        _plan_text(
-            plan_id=plan_id,
-            set_id=set_id,
-            order=order,
-            status=status,
-            kind=kind,
-            body=body,
-        ),
-        encoding="utf-8",
+    from agent_workflows import plans as _plans
+
+    _ensure_schema_2(repo)
+    _clear_existing_plan_id(repo, plan_id)
+    raw_fields: dict[str, object] = {
+        "Concern": "synthetic fixture.",
+        "Scope": "synthetic fixture.",
+    }
+    if status in _plans.RECOGNIZED:
+        eff_status = status
+    else:
+        eff_status = "approved"
+        raw_fields["Status"] = status
+    if kind is None:
+        eff_kind = "child"
+        raw_fields["Kind"] = None
+    else:
+        eff_kind = kind
+    path = RecordBuilder(repo).plan(
+        title="synthetic",
+        slug="synthetic",
+        when="2026-09-06",
+        plan_role=eff_kind,
+        scope_paths="grandfathered",
+        status=eff_status,
+        disposition=bucket,
+        set=set_id,
+        order=order,
+        id6=plan_id,
+        body=body,
+        raw_fields=raw_fields,
     )
+    assert isinstance(path, Path)
     return path
 
 
@@ -2013,13 +2049,85 @@ def _structurally_conforming_plan(
 
 
 def _write_conforming_plan(root: Path, bucket: str, **kw) -> Path:
-    text = _structurally_conforming_plan(**kw)
-    d = root / ".aw" / "records" / "plans" / bucket
-    d.mkdir(parents=True, exist_ok=True)
-    path = (
-        d
-        / f"20260906-{kw['set_id']}-{kw['order']:02d}-{kw['plan_id']}-synthetic.ipd.md"
+    import re
+    from agent_workflows import plans as _plans
+
+    _ensure_schema_2(root)
+    plan_id = kw["plan_id"]
+    _clear_existing_plan_id(root, plan_id)
+    set_id = kw["set_id"]
+    order = kw["order"]
+    status = kw["status"]
+    kind = kw.get("kind", "orchestrator")
+    child_table = kw.get("child_table", "")
+    checklist_rows = kw.get("checklist_rows")
+    validation_rows = kw.get("validation_rows")
+
+    raw_fields: dict[str, object] = {}
+    if status in _plans.RECOGNIZED:
+        eff_status = status
+    else:
+        eff_status = "approved"
+        raw_fields["Status"] = status
+    approval = (
+        "2026-09-06, human: approved"
+        if status in ("approved", "auto-approved")
+        else None
     )
+    readiness = (
+        "go-pending-approval"
+        if status in ("reviewed", "approved", "auto-approved")
+        else None
+    )
+    extra: dict[str, object] = {}
+    if checklist_rows is not None and len(checklist_rows) > 1:
+        extra["highest_e_allocated"] = f"{len(checklist_rows):02d}"
+    path = RecordBuilder(root).plan(
+        plan_role=kind,
+        title=f"synthetic {kind}",
+        slug="synthetic",
+        author="tester",
+        when="2026-09-06",
+        set=set_id,
+        order=order,
+        id6=plan_id,
+        status=eff_status,
+        disposition=bucket,
+        scope_paths="grandfathered",
+        item_dependencies="none",
+        priority="medium",
+        work_kind="chore",
+        approval=approval,
+        readiness=readiness,
+        raw_fields=raw_fields or None,
+        **extra,
+    )
+    assert isinstance(path, Path)
+    text = path.read_text(encoding="utf-8")
+    if child_table:
+        text = text.replace(
+            "## Child IPDs, sequence, and dependencies\n\n"
+            "| Order | Id | File | What it does | Depends on |\n"
+            "|---|---|---|---|---|\n"
+            "| 01 | `c0ch01` | TODO child plan filename | TODO what it does. | none |\n",
+            child_table + "\n",
+        )
+    if checklist_rows is not None:
+        exec_body = "\n\n".join(checklist_rows)
+        pattern = re.compile(
+            r"### Task group 1: TODO\n\n- \[ \] E-01 CONFIRM c0ch01 REACHED executed.*?(?=\n\n##|\Z)",
+            re.DOTALL,
+        )
+        text = pattern.sub(
+            f"### Task group 1: Child confirmation\n\n{exec_body}\n", text
+        )
+    if validation_rows is not None:
+        valid_body = "\n\n".join(validation_rows)
+        pattern_v = re.compile(
+            r"- \[ \] V-01 validates E-01.*?(?=\n\n##|\Z)",
+            re.DOTALL,
+        )
+        text = pattern_v.sub(f"{valid_body}\n", text)
     path.write_text(text, encoding="utf-8")
     return path
 
@@ -2201,7 +2309,10 @@ class RollupRetiresAnEligibleSet(RollupTransitionCase):
         ).split()
         self.assertNotIn("someone_elses.py", committed)
         for path in committed:
-            self.assertTrue(path.startswith(".aw/records/plans/"))
+            self.assertTrue(
+                path.startswith(".aw/records/plans/")
+                or path == ".aw/records/meta/orc000.jsonl"
+            )
         self.assertTrue((self.root / "someone_elses.py").is_file())
         self.assertEqual(
             _git(self.root, "status", "--porcelain", "--", "someone_elses.py").strip(),
@@ -2606,12 +2717,14 @@ class TheHonestTerminalRecord(RollupTransitionCase):
             / "executed"
             / f"20260906-{setid}-00-orc000-synthetic.ipd.md"
         )
+        from agent_workflows import artifact_meta as _am
+
         text = dest.read_text(encoding="utf-8")
-        line = next(
-            ln
-            for ln in text.splitlines()
-            if ln.startswith("- ") and " executed (" in ln
+        hist = _am.history("orc000", project_context=_am.legacy_context(self.root))
+        ev = next(
+            e for e in hist if e.get("op") == "transition" and e.get("to") == "executed"
         )
+        line = str(ev.get("message") or "")
         self.assertIn("RETIRED", line)
         self.assertIn("rollup", line)
         self.assertIn("run-20260906T000000Z-1", line)
@@ -2677,6 +2790,7 @@ class NoReceiptIsRequiredAndNoneIsLeftBehind(RollupTransitionCase):
         expected = {
             ".aw/records/plans/pending/20260906-owned-00-orc000-synthetic.ipd.md",
             ".aw/records/plans/executed/20260906-owned-00-orc000-synthetic.ipd.md",
+            ".aw/records/meta/orc000.jsonl",
         }
         self.assertTrue(expected <= changed)
         self.assertEqual(changed - expected, set())
@@ -3335,19 +3449,15 @@ class TheActionDecisionIsSHAREDCode(unittest.TestCase):
 
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
-            d = root / ".aw" / "records" / "plans" / "pending"
-            d.mkdir(parents=True)
-            (d / "20260906-kindset-00-orck01-o.ipd.md").write_text(
-                RecordBuilder().plan(
-                    title="o",
-                    id6="orck01",
-                    plan_role="orchestrator",
-                    set="kindset",
-                    order=0,
-                    status="approved",
-                    text_only=True,
-                ),
-                encoding="utf-8",
+            RecordBuilder(root).plan(
+                title="o",
+                slug="o",
+                when="2026-09-06",
+                id6="orck01",
+                plan_role="orchestrator",
+                set="kindset",
+                order=0,
+                status="approved",
             )
             found = agy_runipd.discover_plans(root)
             manifest = agy_runipd.build_dynamic_manifest(root, found)
@@ -3375,74 +3485,64 @@ class TheActionDecisionIsSHAREDCode(unittest.TestCase):
                     subprocess.run(
                         ["git", "config", "user.name", "T"], cwd=root, check=True
                     )
-                    d_pending = root / ".aw" / "records" / "plans" / "pending"
-                    d_pending.mkdir(parents=True, exist_ok=True)
-                    (
-                        d_pending / "20260906-qbuild-00-orcq01-synthetic.ipd.md"
-                    ).write_text(
-                        RecordBuilder().plan(
-                            title="synthetic",
-                            when="2026-09-06",
-                            plan_role="orchestrator",
-                            scope_paths="none",
-                            priority="medium",
-                            work_kind="chore",
-                            status="approved",
-                            set="qbuild",
-                            order=0,
-                            highest_e_allocated="01",
-                            author="synthetic",
-                            id6="orcq01",
-                            approval="2026-09-06, synthetic",
-                            readiness="go-pending-approval",
-                            history=[
-                                "- 2026-09-06 approved (synthetic): created.",
-                                "- 2026-09-06 /plan-review (synthetic): APPROVE",
-                            ],
-                            body=(
-                                "## Goal\n\nSynthetic goal.\n\n"
-                                "## Detailed Implementation Checklist (TODO)\n\n"
-                                "- [ ] E-01 CONFIRM chiq01 REACHED executed\n  - Depends on: none\n  - Expected outcome: done\n  - Execution state: pending\n\n"
-                                "## Child IPDs, sequence, and dependencies\n\n"
-                                "| Order | Id | Status | Plan | Depends on |\n|---|---|---|---|---|\n"
-                                "| 01 | chiq01 | executed | .aw/records/plans/executed/20260906-qbuild-01-chiq01-synthetic.ipd.md | none |\n\n"
-                                "## Completion criteria (the whole Set is done only when)\n\n- None.\n\n"
-                                "## Cross-IPD validation\n\n- None.\n\n"
-                                "## Deferred / out of scope (with reason)\n\n- None.\n\n"
-                                "## Scope check\n\n- None.\n\n"
-                                "## Required tests / validation\n\n- None.\n\n"
-                                "## Open questions\n\n- None.\n\n"
-                                "## Validation and cross-check (verify before reporting the Set complete)\n\n"
-                                "- [ ] V-01 validates E-01\n  - Required evidence: check.\n  - Observed evidence:\n  - Result: pending\n\n"
-                                "## Approval and execution gate\n\n- None."
-                            ),
-                            raw_fields={
-                                "Concern": "synthetic.",
-                                "Scope": "synthetic.",
-                            },
-                            text_only=True,
+                    orc_path = RecordBuilder(root).plan(
+                        title="synthetic",
+                        slug="synthetic",
+                        when="2026-09-06",
+                        plan_role="orchestrator",
+                        scope_paths="none",
+                        priority="medium",
+                        work_kind="chore",
+                        status="approved",
+                        set="qbuild",
+                        order=0,
+                        highest_e_allocated="01",
+                        author="synthetic",
+                        id6="orcq01",
+                        approval="2026-09-06, synthetic",
+                        readiness="go-pending-approval",
+                        history=[
+                            "- 2026-09-06 approved (synthetic): created.",
+                            "- 2026-09-06 /plan-review (synthetic): APPROVE",
+                        ],
+                        body=(
+                            "## Goal\n\nSynthetic goal.\n\n"
+                            "## Detailed Implementation Checklist (TODO)\n\n"
+                            "- [ ] E-01 CONFIRM chiq01 REACHED executed\n  - Depends on: none\n  - Expected outcome: done\n  - Execution state: pending\n\n"
+                            "## Child IPDs, sequence, and dependencies\n\n"
+                            "| Order | Id | Status | Plan | Depends on |\n|---|---|---|---|---|\n"
+                            "| 01 | chiq01 | executed | .aw/records/plans/executed/20260906-qbuild-01-chiq01-synthetic.ipd.md | none |\n\n"
+                            "## Completion criteria (the whole Set is done only when)\n\n- None.\n\n"
+                            "## Cross-IPD validation\n\n- None.\n\n"
+                            "## Deferred / out of scope (with reason)\n\n- None.\n\n"
+                            "## Scope check\n\n- None.\n\n"
+                            "## Required tests / validation\n\n- None.\n\n"
+                            "## Open questions\n\n- None.\n\n"
+                            "## Validation and cross-check (verify before reporting the Set complete)\n\n"
+                            "- [ ] V-01 validates E-01\n  - Required evidence: check.\n  - Observed evidence:\n  - Result: pending\n\n"
+                            "## Approval and execution gate\n\n- None."
                         ),
-                        encoding="utf-8",
+                        raw_fields={
+                            "Concern": "synthetic.",
+                            "Scope": "synthetic.",
+                        },
                     )
-                    d_exec = root / ".aw" / "records" / "plans" / "executed"
-                    d_exec.mkdir(parents=True, exist_ok=True)
-                    (d_exec / "20260906-qbuild-01-chiq01-synthetic.ipd.md").write_text(
-                        RecordBuilder().plan(
-                            title="synthetic child",
-                            when="2026-09-06",
-                            plan_role="child",
-                            id6="chiq01",
-                            set="qbuild",
-                            order=1,
-                            status="executed",
-                            text_only=True,
-                        ),
-                        encoding="utf-8",
+                    assert isinstance(orc_path, Path)
+                    RecordBuilder(root).plan(
+                        title="synthetic child",
+                        slug="synthetic",
+                        when="2026-09-06",
+                        plan_role="child",
+                        id6="chiq01",
+                        set="qbuild",
+                        order=1,
+                        status="executed",
+                        disposition="executed",
                     )
                     from agent_workflows import coverage_record
 
                     coverage_record.write(
-                        d_pending / "20260906-qbuild-00-orcq01-synthetic.ipd.md",
+                        orc_path,
                         "pass",
                         model="synthetic",
                         tool="test",
@@ -3512,22 +3612,23 @@ class DispatchRunCase(unittest.TestCase):
         self.turns: list[str] = []
 
     def write_plan(self, *, bucket, id6, order, status, kind, setid, declared=()):
-        d = self.root / ".aw" / "records" / "plans" / bucket
-        d.mkdir(parents=True, exist_ok=True)
         rows = "".join(f"| {tok} | x | x | x |\n" for tok in declared)
-        path = d / f"20260906-{setid}-{order:02d}-{id6}-synthetic.ipd.md"
-        path.write_text(
-            self.PLAN.format(
-                kind=kind,
-                id6=id6,
-                setid=setid,
-                order=order,
-                status=status,
-                rows=rows,
-            ),
-            encoding="utf-8",
+        body = (
+            "## Child IPDs, sequence, and dependencies\n\n"
+            "| Order | Id | Child | Depends on |\n"
+            "|---|---|---|---|\n"
+            f"{rows}"
         )
-        return path
+        return _write_plan(
+            self.root,
+            bucket,
+            plan_id=id6,
+            set_id=setid,
+            order=order,
+            status=status,
+            kind=kind,
+            body=body,
+        )
 
     def make_run(self, module, queue, *, run_id="run-dispatch"):
         run_dir = self.root / run_id
@@ -4757,6 +4858,7 @@ class TheSharedCheckoutIsNotWhereTheMutationHappens(RollupTransitionCase):
             {
                 f".aw/records/plans/pending/20260906-{setid}-00-orc000-synthetic.ipd.md",
                 f".aw/records/plans/executed/20260906-{setid}-00-orc000-synthetic.ipd.md",
+                ".aw/records/meta/orc000.jsonl",
             },
         )
 
@@ -5247,7 +5349,16 @@ class AFailedRetirementLeavesTheManifestsAsItFoundThem(RollupTransitionCase):
         res2 = self.retire(orch2, "mfpres", apply=True, fault_injection="after_move")
         self.assertEqual(res2.exit_code, LC.EXIT_CANNOT_RUN, res2.message)
         self.assertEqual(self._manifest_state(), before)
-        self.assertEqual(self._index_check_rc(), 0)
+        # Under spec 4sd62s 4.5, leftover INDEX.md is no longer in _EXCLUDE_NAMES; verify
+        # zero drift on all actual plan records after rollback.
+        import argparse as _ap
+        from agent_workflows import plans_index as _PIDX
+
+        repo_r, plans_d = _PIDX._dirs(_ap.Namespace(dir=str(self.root)))
+        plan_drift = [
+            d for d in _PIDX.check_drift(repo_r, plans_d) if d.location != "INDEX.md"
+        ]
+        self.assertEqual(plan_drift, [])
 
         # Case 3: Peer's manifest write inside window is not clobbered
         orch3 = self.make_set("mfpeer", [("aaa111", 1, "executed", "executed")])
@@ -5426,9 +5537,7 @@ class OrchestratorRetirementRowAuditAndHonestRecord(RollupTransitionCase):
         self.assertNotIn(
             "- [x] E-01", dest_text, "items must NOT be marked complete ([x])"
         )
-        lint_res = L.lint_text(
-            dest_text, checkpoint="post-transition", directory="executed"
-        )
+        lint_res = L.lint_file(dest, checkpoint="post-transition")
         self.assertEqual(
             lint_res.disposition,
             "conforming",

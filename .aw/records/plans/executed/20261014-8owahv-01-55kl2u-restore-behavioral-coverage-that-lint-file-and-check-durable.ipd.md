@@ -1,30 +1,17 @@
+---
+id: 55kl2u
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/55kl2u.jsonl; use `aw show 55kl2u`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Restore behavioral coverage that lint_file and check_durable_carrier share the evaluate_durable_carrier predicate
 
-- Date: 2026-10-14
-- Kind: child
-- Concern: `ipd_lint.lint_file` (pre-transition, via `ipd_lint._merge_durable_carrier`) and `check_engine.check_durable_carrier` (the `aw check` sweep) are required to share ONE predicate, `check_engine.evaluate_durable_carrier`, and the pure `ipd_lint.lint_text` / `ipd_lint.check_checkpoint` must never reach it; the behavioral tests proving this were deleted with `tests/test_durable_capture.py` in `19313eed`, so a second implementation on either surface would now go undetected.
-- Scope: Add one new behavioral test module that (a) replaces `check_engine.evaluate_durable_carrier` with a sentinel and asserts the sentinel's detail surfaces on both `lint_file --phase pre-transition` and `check_durable_carrier`, and (b) spies the real evaluator and asserts `lint_file` reaches it exactly once while `lint_text`/`check_checkpoint` reach it zero times at every checkpoint; then update the stale "no live guard currently asserts this" remark in the `evaluate_durable_carrier` docstring.
-- Scope-Paths: tests/test_durable_carrier_shared_predicate.py, agent_workflows/check_engine.py, .aw/records/plans/pending/20261014-8owahv-01-55kl2u-restore-behavioral-coverage-that-lint-file-and-check-durable.ipd.md
-- Item-Dependencies: none
-- Status: executed
-- Readiness: go-pending-approval
-- Work-Kind: chore
-- Priority: low
-- From-Backlog: 8owahv
-- Set: 8owahv
-- Order: 1
-- Highest E allocated: 03
-- Author: opencode
-- Id: 55kl2u
+## Concern
 
-## Workflow history
-- 2026-10-16 executed (aw agy run model=Gemini-3.8-Flash-High): aw agy run self-finalize: 55kl2u verified (set 8owahv, attempt 1).
-- 2026-10-15 approved (aw set): status set to approved
+`ipd_lint.lint_file` (pre-transition, via `ipd_lint._merge_durable_carrier`) and `check_engine.check_durable_carrier` (the `aw check` sweep) are required to share ONE predicate, `check_engine.evaluate_durable_carrier`, and the pure `ipd_lint.lint_text` / `ipd_lint.check_checkpoint` must never reach it; the behavioral tests proving this were deleted with `tests/test_durable_capture.py` in `19313eed`, so a second implementation on either surface would now go undetected.
 
-- 2026-10-15 reviewed (opencode its_direct/pt3-claude-opus-5.5-1m-us): plan-review complete; PR-001..PR-005 fixed
-- 2026-10-15 /plan-review (opencode its_direct/pt3-claude-opus-5.5-1m-us): APPROVE WITH REVISIONS APPLIED; PR-001..PR-005 fixed (fixture isolation claim corrected and diagnostics filtered by code, mutation check extended to the lint consumer, P16 grep made precise, V-* bars re-based on behavior, execution contract added); review record `.aw/records/reviews/20261014-8owahv-01-55kl2u-restore-behavioral-coverage-that-lint-file-and-check-durable.review.md`.
-- 2026-10-14 draft (opencode): created.
-- 2026-10-14 to-review (opencode): authored from backlog 8owahv; review-ready.
+## Scope
+
+Add one new behavioral test module that (a) replaces `check_engine.evaluate_durable_carrier` with a sentinel and asserts the sentinel's detail surfaces on both `lint_file --phase pre-transition` and `check_durable_carrier`, and (b) spies the real evaluator and asserts `lint_file` reaches it exactly once while `lint_text`/`check_checkpoint` reach it zero times at every checkpoint; then update the stale "no live guard currently asserts this" remark in the `evaluate_durable_carrier` docstring.
 
 ## Goal
 

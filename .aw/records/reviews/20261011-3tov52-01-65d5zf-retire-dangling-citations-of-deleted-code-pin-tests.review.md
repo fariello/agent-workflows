@@ -1,10 +1,9 @@
+---
+subject: 65d5zf
+subject_type: ipd
+---
+<!-- aw-managed: review metadata lives in .aw/records/meta/65d5zf.jsonl; use aw show 65d5zf; agents read .aw/AGENT_QUICKSTART.md -->
 # Review: Retire dangling citations of deleted code-pin tests in runner comments
-
-- Subject-Id: 65d5zf
-- Subject-Type: ipd
-- Reviewed-At: 2026-10-12
-- Reviewer: opencode its_direct/pt3-claude-opus-5.5-1m-us
-- Verdict: APPROVE WITH REVISIONS APPLIED
 
 ## Round 1
 

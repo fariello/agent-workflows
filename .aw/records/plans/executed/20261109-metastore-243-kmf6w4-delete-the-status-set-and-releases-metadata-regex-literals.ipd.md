@@ -1,33 +1,19 @@
+---
+id: kmf6w4
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/kmf6w4.jsonl; use `aw show kmf6w4`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Delete the status_set and releases metadata regex literals
-
-- Date: 2026-11-09
-- Kind: child
-- Concern: Spec `4sd62s` C5 and 4.3 require deleting every `^-` metadata regex outside `artifact_meta`. `agent_workflows/status_set.py` has 10 and `agent_workflows/releases.py` has 6 (after `k6jd6l` moves the `releases` line writers). This is part 5 of the round-3 split of `e8420v` (Order 45), carrying `e8420v` E-20 minus its `tools/gate_drop_audit.py` retarget (moved to Order 239 for `_status_meta`; `backlog.parse_item` is owned by `k6jd6l` E-18).
-- Scope: delete the 16 literals, each of their uses reading through `artifact_meta.read`, `read_text` or `read_at`; update `tests/test_status_set.py` and `tests/test_releases.py` only where a test names a deleted pattern. EXCLUDES every other module.
-- Scope-Paths: agent_workflows/status_set.py, agent_workflows/releases.py, tests/test_status_set.py, tests/test_releases.py, .aw/records/plans/pending/20261109-metastore-243-kmf6w4-delete-the-status-set-and-releases-metadata-regex-literals.ipd.md
-- Item-Dependencies: executed:1ajqaa, executed:59aiyh, executed:786w7r, executed:7uq6xg, executed:dcerjg, executed:ffceq0, executed:g5hpbb, executed:k6jd6l, executed:t4gl15
-- Status: executed
-- Readiness: go-pending-approval
-- Review-Depth: standard
-- From-Spec: 4sd62s
-- Work-Kind: feature
-- Priority: high
-- Blocks-Release: next
-- Set: metastore
-- Order: 243
-- Highest E allocated: 04
-- Author: opencode its_direct/pt3-claude-opus-5.5-1m-us
-- Id: kmf6w4
-- Scope-Exceeded: agent_workflows/attention.py (attention._resolve_release_version read the deleted releases._VERSION_RE inside try/except, so the deletion would silently drop the release version retargeted onto releases.parse_release backlog yb6z4...)
 
 > Write and proofread this plan per the technical writing standard, `.aw/system/workflows/technical-writing/technical-writing.md` (`.agents/workflows/technical-writing/technical-writing.md` in a legacy-layout install), including requirement 12 (diagrams).
 
-## Workflow history
-- 2026-11-24 executed (aw oc run model=uri/its_direct/pt3-claude-opus-5.5-1m-us variant=high profile=opus): aw oc run self-finalize: kmf6w4 verified (set metastore, attempt 1). [Scope reconciliation - out-of-scope agent_workflows/attention.py: attention._resolve_release_version read the deleted releases._VERSION_RE inside try/except, so the deletion would silently drop the release version; retargeted onto releases.parse_release (backlog yb6z41 item 1); in-scope-unmodified agent_workflows/status_set.py: declared-but-unmodified (auto-acknowledged by aw oc run); in-scope-unmodified tests/test_releases.py: declared-but-unmodified (auto-acknowledged by aw oc run); in-scope-unmodified tests/test_status_set.py: declared-but-unmodified (auto-acknowledged by aw oc run)]
-- 2026-11-16 approved (aw set): status set to approved
+## Concern
 
-- 2026-11-14 reviewed (antigravity/gemini-3.8-flash): /plan-review (antigravity/gemini-3.8-flash): APPROVE WITH REVISIONS APPLIED; PR-001, PR-002, PR-003, PR-004.
-- 2026-11-09 to-review (opencode its_direct/pt3-claude-opus-5.5-1m-us): split from e8420v (round 3, research nj8zdp guidance).
+Spec `4sd62s` C5 and 4.3 require deleting every `^-` metadata regex outside `artifact_meta`. `agent_workflows/status_set.py` has 10 and `agent_workflows/releases.py` has 6 (after `k6jd6l` moves the `releases` line writers). This is part 5 of the round-3 split of `e8420v` (Order 45), carrying `e8420v` E-20 minus its `tools/gate_drop_audit.py` retarget (moved to Order 239 for `_status_meta`; `backlog.parse_item` is owned by `k6jd6l` E-18).
+
+## Scope
+
+delete the 16 literals, each of their uses reading through `artifact_meta.read`, `read_text` or `read_at`; update `tests/test_status_set.py` and `tests/test_releases.py` only where a test names a deleted pattern. EXCLUDES every other module.
 
 ## Goal
 

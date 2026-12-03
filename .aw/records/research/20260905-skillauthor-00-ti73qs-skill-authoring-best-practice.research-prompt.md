@@ -1,16 +1,7 @@
 ---
 id: ti73qs
-created: 20260905
-set: skillauthor
-order: 00
-topic: [skills, authoring, prompt-design]
-model:
-kind: research-prompt
-outcome: none-yet
-summary: How to author and generate SKILL.md routers that agents reliably select and execute, for a pointer-based toolkit with 45 workflows
-consumed-by: []
-priority: medium
 ---
+<!-- aw-managed: metadata lives in .aw/records/meta/ti73qs.jsonl; use `aw show ti73qs`; agents read .aw/AGENT_QUICKSTART.md -->
 # Research request: how should SKILL.md routers be authored so agents select and execute them reliably?
 
 You are researching PROMPT AND DOCUMENT DESIGN for agent "skill" files: what actually makes an
@@ -18,6 +9,10 @@ agent pick the right skill and then carry out its instructions correctly. Prefer
 evidence, vendor guidance, and real examples over intuition. Say plainly where no evidence exists.
 
 RETURN YOUR ANSWER AS A DOWNLOADABLE MARKDOWN (`.md`) FILE. Do not answer only in chat.
+
+## Summary
+
+How to author and generate SKILL.md routers that agents reliably select and execute, for a pointer-based toolkit with 45 workflows
 
 ## The codebase under discussion
 

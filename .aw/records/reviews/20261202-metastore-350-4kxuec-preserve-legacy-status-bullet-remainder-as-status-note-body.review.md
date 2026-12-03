@@ -1,10 +1,9 @@
+---
+subject: 4kxuec
+subject_type: ipd
+---
+<!-- aw-managed: review metadata lives in .aw/records/meta/4kxuec.jsonl; use aw show 4kxuec; agents read .aw/AGENT_QUICKSTART.md -->
 # Review findings: ipd 4kxuec
-
-- Subject-Id: 4kxuec
-- Subject-Type: ipd
-- Reviewed-At: 2026-12-03
-- Reviewer: antigravity/gemini
-- Verdict: APPROVE WITH REVISIONS APPLIED
 
 ## Round 1
 

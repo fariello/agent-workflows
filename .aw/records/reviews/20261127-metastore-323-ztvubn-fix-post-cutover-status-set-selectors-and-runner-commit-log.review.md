@@ -1,10 +1,9 @@
+---
+subject: ztvubn
+subject_type: ipd
+---
+<!-- aw-managed: review metadata lives in .aw/records/meta/ztvubn.jsonl; use aw show ztvubn; agents read .aw/AGENT_QUICKSTART.md -->
 # Review findings: ipd ztvubn
-
-- Subject-Id: ztvubn
-- Subject-Type: ipd
-- Reviewed-At: 2026-11-27
-- Reviewer: antigravity/gemini
-- Verdict: APPROVE WITH REVISIONS APPLIED
 
 ## Round 1
 

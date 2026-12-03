@@ -1,17 +1,8 @@
-- Id: qbfor9
-- Status: done
-- Graduated-To: qbfor9
-- Blocks-Release: next
-- Set: qbfor9
-- Priority: medium
-- Work-Kind: bug
-- Summary: aw attention --runs Run column hardcodes six lifecycle colors that contradict spec uonrjg Section 5, and two of its run states have no semantic stage at all
-
-## Workflow history
-- 2026-10-08 done (aw backlog): closed by aw agy run: IPD r61br4 executed (every IPD carrier is executed and this run executed .aw/records/plans/executed/20260929-qbfor9-01-r61br4-resolve-the-attention-run-column-through-the-shared-lifecycl.ipd.md); evidence .aw/records/plans/executed/20260929-qbfor9-01-r61br4-resolve-the-attention-run-column-through-the-shared-lifecycl.ipd.md
-- 2026-09-29 set (aw backlog): graduated by run run-20260928T235941Z-1396311: r61br4
-- 2026-09-20 created (aw backlog): Found while executing plan f9t5hz (lifeglyph-05).
-
+---
+id: qbfor9
+status: done
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/qbfor9.jsonl; use `aw show qbfor9`; agents read .aw/AGENT_QUICKSTART.md -->
 FOUND WHILE EXECUTING PLAN `f9t5hz` (`lifeglyph-05`), which converted `attention.py`'s
 ARTIFACT lifecycle rendering to the shared resolver. The `--runs` Run column is a SECOND,
 independent lifecycle presentation in the same file that no plan in the `lifeglyph` Set
@@ -58,3 +49,7 @@ Checked at execution: `grep` across all eight `lifeglyph` children shows NONE de
 surface. Sibling `qdd5jq` owns the RUNNERS' own displays and its scope fence explicitly says
 "do NOT edit `attention.py`, whose table is `f9t5hz`'s", so the Run column falls between the
 two children rather than inside either.
+
+## Summary
+
+aw attention --runs Run column hardcodes six lifecycle colors that contradict spec uonrjg Section 5, and two of its run states have no semantic stage at all

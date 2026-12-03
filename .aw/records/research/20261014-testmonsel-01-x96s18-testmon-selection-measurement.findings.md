@@ -1,22 +1,17 @@
 ---
 id: x96s18
-created: 20261014
-set: testmonsel
-order: 01
-topic: [testing, suite-efficiency, testmon, test-selection]
-model: 
-kind: findings
 status: active
-outcome: rejected
-summary: Measurement of pytest-testmon test selection on 20 consecutive real main commits
-consumed-by: [1qut7y]
 ---
-
+<!-- aw-managed: metadata lives in .aw/records/meta/x96s18.jsonl; use `aw show x96s18`; agents read .aw/AGENT_QUICKSTART.md -->
 # Research Findings: Coverage-Based Test Selection (pytest-testmon) Measurement on Real Main Commits
 
 - Date: 2026-10-14
 - Status: done
 - Plan Reference: IPD 1qut7y (Set `suiteeff`, Order 04)
+
+## Summary
+
+Measurement of pytest-testmon test selection on 20 consecutive real main commits
 
 ## Objective
 

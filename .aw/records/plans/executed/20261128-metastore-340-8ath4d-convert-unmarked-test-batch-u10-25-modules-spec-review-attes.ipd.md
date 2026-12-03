@@ -1,36 +1,19 @@
+---
+id: 8ath4d
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/8ath4d.jsonl; use `aw show 8ath4d`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Convert unmarked test batch U10 (25 modules, spec-review-attestation through work-gate-severity) in cutover code patch
-
-- Date: 2026-11-28
-- Kind: child
-- Concern: Follow-up backlog item `dx2zh7` tracks converting the unmarked tier of `make test-all` inside `.aw/system/cutover/metastore-code.cutover.patch` ahead of capstone plan `x1mmdp`. Unmarked-tier triage plan `goesob` (Order 328, research report `6wh98r`) classified all 1,370 unmarked failures across 233 modules and partitioned the 225 modules with class-(b) mechanical test-fixture failures (1,342 nodes) into ten bounded alphabetical batches U01 through U10 (Orders 331 through 340), sequenced after production-fix plans `3ekfua` (Order 329) and `m5z8h9` (Order 330). Batch U10 converts 25 test modules (109 class-(b) failures, `tests/test_spec_review_attestation.py` through `tests/test_work_gate_severity.py`) under the shared conversion rules established by backlog item `ldfefd`.
-- Scope: Work strictly inside an isolated scratch worktree `.aw/state/8ath4d/scratch` with both cutover patches applied, sequenced after unmarked batch U09 (`0udx0g`, Order 339) and ahead of capstone plan `x1mmdp` (Order 257). Convert the 25 unmarked test modules assigned to Batch U10 in research report `6wh98r` Sections 3 and 4 (`tests/test_spec_review_attestation.py` through `tests/test_work_gate_severity.py`) to post-cutover log-format fixtures and assertions under the shared conversion rules: replace `text_only=True` disk writes and literal legacy fixtures with `RecordBuilder(repo)`, stamp schema 2 via `RecordBuilder`, update inline-bullet assertions to `assert_field`/`assert_no_field` or `artifact_meta.read`, keep literal legacy inputs only where legacy parsing or the `m0001` metadata migration is the subject, and retire removed pre-cutover behavior only with spec `4sd62s` clause citations in Findings row F-02. In `tests/test_subtest_row_verdicts.py`, all 5 failures drive `tests/test_executed_transition_gate_e2e.py`, which prerequisite Batch U03 (`g1hcns`) already converted; verify all 5 pass and convert any remaining mechanical assertions. Preserve exported shared helpers imported by other suites (`_build_queue_for_selector`, `_make_test_repo`, and `_write_plan` in `tests/test_typed_queue_entries.py`, imported by already-passing `tests/test_failed_safely_live_writers.py` and `tests/test_manifest_entry_selectable.py`; and `REQUIRED_LEAVES` and `_capture_cli` in `tests/test_usage_refusal_agent_record.py`, imported by already-converted Batch U09 `0udx0g` module `tests/test_shared_flag_honored.py`), and preserve the existing `g45vyv` `INDEX.md`/`STATUS.md` retirement hunk already patched in `tests/test_specs_recursive_read.py`. Verify all 25 modules pass the unmarked tier (`-m 'not core and not slow and not livecorpus'`) with strict 0 failures (exit 0; `6wh98r` Section 1 lists 0 unmarked live-repo refusals in Batch U10) and bare `python3 -m pytest --tb=line` passes with 0 core failures, then regenerate `.aw/system/cutover/metastore-code.cutover.patch`. If a genuinely new production log-awareness bug surfaces that reproduces on a minimal log-format fixture (a narrow, bounded defect where production code still assumes legacy markdown instead of log-backed metadata, without changing any public contract or architecture), you are pre-authorized by the maintainer (2026-11-30) to fix it directly inside the scratch worktree so the fix lands in `.aw/system/cutover/metastore-code.cutover.patch`, record the fix and its reproduction in Findings, add a focused regression test in scratch, and confirm the bare core suite passes with 0 failures; never weaken assertions, and stop and ask only if a defect changes a public contract, requires a design choice, or breaks unrelated tests. Make no live code or test changes outside `- Scope-Paths:`.
-- Scope-Paths: .aw/records/plans/pending/20261128-metastore-340-8ath4d-convert-unmarked-test-batch-u10-25-modules-spec-review-attes.ipd.md, .aw/system/cutover/metastore-code.cutover.patch
-- Item-Dependencies: executed:0udx0g
-- Status: executed
-- Review-Depth: standard
-- Readiness: go-pending-approval
-- From-Spec: 4sd62s
-- Work-Kind: followup
-- Priority: high
-- From-Backlog: dx2zh7
-- Blocks-Release: next
-- Set: metastore
-- Order: 340
-- Highest E allocated: 05
-- Author: antigravity/gemini
-- Id: 8ath4d
 
 > Write and proofread this plan per the technical writing standard, `.aw/system/workflows/technical-writing/technical-writing.md` (`.agents/workflows/technical-writing/technical-writing.md` in a legacy-layout install), including requirement 12 (diagrams).
 
-## Workflow history
+## Concern
 
-- 2026-11-30 executed (aw agy run model=Gemini-4-Neon-High): aw agy run self-finalize: 8ath4d verified (set metastore, attempt 1).
-- 2026-11-30 note (maintainer): Pre-authorized fixing narrow, verified cutover production log-awareness bugs directly inside the scratch worktree (packaged into .aw/system/cutover/metastore-code.cutover.patch with a targeted regression test and Findings entry) without parking for human permission.
-- 2026-11-28 approved (aw set): status set to approved
-- 2026-11-28 reviewed (aw set): APPROVE WITH REVISIONS APPLIED; PR-001, PR-002, PR-003
-- 2026-11-28 /plan-review (antigravity/gemini): APPROVE WITH REVISIONS APPLIED; PR-001, PR-002, PR-003
-- 2026-11-28 to-review (aw set): Authored review-ready by goesob E-05 from unmarked triage report 6wh98r
-- 2026-11-28 draft (antigravity/gemini): scaffolded by `goesob` E-05 from research report `6wh98r` (Batch U10, 25 modules, 109 class-(b) nodes, backlog `dx2zh7`).
+Follow-up backlog item `dx2zh7` tracks converting the unmarked tier of `make test-all` inside `.aw/system/cutover/metastore-code.cutover.patch` ahead of capstone plan `x1mmdp`. Unmarked-tier triage plan `goesob` (Order 328, research report `6wh98r`) classified all 1,370 unmarked failures across 233 modules and partitioned the 225 modules with class-(b) mechanical test-fixture failures (1,342 nodes) into ten bounded alphabetical batches U01 through U10 (Orders 331 through 340), sequenced after production-fix plans `3ekfua` (Order 329) and `m5z8h9` (Order 330). Batch U10 converts 25 test modules (109 class-(b) failures, `tests/test_spec_review_attestation.py` through `tests/test_work_gate_severity.py`) under the shared conversion rules established by backlog item `ldfefd`.
+
+## Scope
+
+Work strictly inside an isolated scratch worktree `.aw/state/8ath4d/scratch` with both cutover patches applied, sequenced after unmarked batch U09 (`0udx0g`, Order 339) and ahead of capstone plan `x1mmdp` (Order 257). Convert the 25 unmarked test modules assigned to Batch U10 in research report `6wh98r` Sections 3 and 4 (`tests/test_spec_review_attestation.py` through `tests/test_work_gate_severity.py`) to post-cutover log-format fixtures and assertions under the shared conversion rules: replace `text_only=True` disk writes and literal legacy fixtures with `RecordBuilder(repo)`, stamp schema 2 via `RecordBuilder`, update inline-bullet assertions to `assert_field`/`assert_no_field` or `artifact_meta.read`, keep literal legacy inputs only where legacy parsing or the `m0001` metadata migration is the subject, and retire removed pre-cutover behavior only with spec `4sd62s` clause citations in Findings row F-02. In `tests/test_subtest_row_verdicts.py`, all 5 failures drive `tests/test_executed_transition_gate_e2e.py`, which prerequisite Batch U03 (`g1hcns`) already converted; verify all 5 pass and convert any remaining mechanical assertions. Preserve exported shared helpers imported by other suites (`_build_queue_for_selector`, `_make_test_repo`, and `_write_plan` in `tests/test_typed_queue_entries.py`, imported by already-passing `tests/test_failed_safely_live_writers.py` and `tests/test_manifest_entry_selectable.py`; and `REQUIRED_LEAVES` and `_capture_cli` in `tests/test_usage_refusal_agent_record.py`, imported by already-converted Batch U09 `0udx0g` module `tests/test_shared_flag_honored.py`), and preserve the existing `g45vyv` `INDEX.md`/`STATUS.md` retirement hunk already patched in `tests/test_specs_recursive_read.py`. Verify all 25 modules pass the unmarked tier (`-m 'not core and not slow and not livecorpus'`) with strict 0 failures (exit 0; `6wh98r` Section 1 lists 0 unmarked live-repo refusals in Batch U10) and bare `python3 -m pytest --tb=line` passes with 0 core failures, then regenerate `.aw/system/cutover/metastore-code.cutover.patch`. If a genuinely new production log-awareness bug surfaces that reproduces on a minimal log-format fixture (a narrow, bounded defect where production code still assumes legacy markdown instead of log-backed metadata, without changing any public contract or architecture), you are pre-authorized by the maintainer (2026-11-30) to fix it directly inside the scratch worktree so the fix lands in `.aw/system/cutover/metastore-code.cutover.patch`, record the fix and its reproduction in Findings, add a focused regression test in scratch, and confirm the bare core suite passes with 0 failures; never weaken assertions, and stop and ask only if a defect changes a public contract, requires a design choice, or breaks unrelated tests. Make no live code or test changes outside `- Scope-Paths:`.
 
 ## Goal
 

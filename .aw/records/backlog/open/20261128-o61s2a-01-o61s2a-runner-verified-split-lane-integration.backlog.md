@@ -1,15 +1,13 @@
-- Id: o61s2a
-- Status: open
-- Set: o61s2a
-- Work-Kind: feature
-- Priority: medium
-- Summary: Support verified mid-run IPD split integration instead of fail-verify lane stranding
-- Short-Description: Support verified mid-run IPD split integration instead of fail-verify lane stranding
-
+---
+id: o61s2a
+status: open
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/o61s2a.jsonl; use `aw show o61s2a`; agents read .aw/AGENT_QUICKSTART.md -->
 > Write and proofread this backlog item per the technical writing standard, `.aw/system/workflows/technical-writing/technical-writing.md` (`.agents/workflows/technical-writing/technical-writing.md` in a legacy-layout install), including requirement 12 (diagrams).
 
-## Workflow history
-- 2026-11-28 created (aw backlog): Support verified mid-run IPD split integration instead of fail-verify lane stranding
+## Summary
+
+Support verified mid-run IPD split integration instead of fail-verify lane stranding
 
 ## Problem
 

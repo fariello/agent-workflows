@@ -15,10 +15,10 @@ import pytest
 
 from agent_workflows import (
     agy_runipd,
+    artifact_meta,
     ipd_schema,
     oc_runipd,
     plan_readiness,
-    plans,
     runner_shared,
 )
 from tests.record_builder import RecordBuilder
@@ -26,96 +26,132 @@ from tests.record_builder import RecordBuilder
 pytestmark = pytest.mark.core
 
 
-def _valid_ipd_text(
+_DEFAULT_PLAN_BODY = (
+    "## Goal\n\nPin runner behavior.\n\n"
+    "## Detailed Implementation Checklist (TODO)\n\n"
+    "### Task group 1: pin\n\n"
+    "- [ ] E-01 Pin the reader.\n"
+    "  - Depends on: none\n"
+    "  - Expected outcome: pinned.\n"
+    "  - Execution state: pending\n\n"
+    "## Project conventions discovered (Step 0)\n\n- None.\n\n"
+    "## Findings\n\n- None.\n\n"
+    "## Proposed changes (ordered, validatable)\n\n1. Pin.\n\n"
+    "## Deferred / out of scope (with reason)\n\n- None.\n\n"
+    "## Scope check\n\n- Over-scope: none.\n- Under-scope: none.\n\n"
+    "## Required tests / validation\n\n- `python3 -m pytest`\n\n"
+    "## Spec / documentation sync\n\n- None.\n\n"
+    "## Open questions\n\n- None.\n\n"
+    "## Validation and cross-check (verify before reporting done)\n\n"
+    "- [ ] V-01 validates E-01\n"
+    "  - Required evidence: paste test output.\n"
+    "  - Observed evidence:\n"
+    "  - Result: pending\n\n"
+    "## Approval and execution gate\n\n"
+    "- Size assessment: small\n"
+    "- Cohesion rationale: not required"
+)
+
+
+def _create_plan(
+    repo: Path,
     *,
     id6: str,
     status: str = "approved",
+    disposition: str = "pending",
     kind: str = "child",
     setid: str = "alpha",
-    set_desc: str = "",
     order: int = 1,
+    slug: str = "plan",
     deps: str = "none",
     from_backlog: str | None = None,
     readiness: str | None = None,
     attended: str | None = None,
     history_lines: tuple[str, ...] = ("- 2026-11-01 to-review (tester): created.",),
-) -> str:
-    set_val = f"{setid} ({set_desc})" if set_desc else setid
-    valid_status = status if status in plans.RECOGNIZED else "executed"
-    raw_fields: dict[str, object] = {
-        "Concern": "Pin runner metadata reads.",
-        "Scope": "Pin runner metadata reads.",
-    }
-    if valid_status != status:
-        raw_fields["Status"] = status
-    if attended is not None:
-        raw_fields["Attended"] = attended
+    body: str = _DEFAULT_PLAN_BODY,
+) -> Path:
     extra: dict[str, object] = {}
     if from_backlog is not None:
         extra["from_backlog"] = from_backlog
-    body = (
-        "## Goal\n\nPin runner behavior.\n\n"
-        "## Detailed Implementation Checklist (TODO)\n\n"
-        "### Task group 1: pin\n\n"
-        "- [ ] E-01 Pin the reader.\n"
-        "  - Depends on: none\n"
-        "  - Expected outcome: pinned.\n"
-        "  - Execution state: pending\n\n"
-        "## Project conventions discovered (Step 0)\n\n- None.\n\n"
-        "## Findings\n\n- None.\n\n"
-        "## Proposed changes (ordered, validatable)\n\n1. Pin.\n\n"
-        "## Deferred / out of scope (with reason)\n\n- None.\n\n"
-        "## Scope check\n\n- Over-scope: none.\n- Under-scope: none.\n\n"
-        "## Required tests / validation\n\n- `python3 -m pytest`\n\n"
-        "## Spec / documentation sync\n\n- None.\n\n"
-        "## Open questions\n\n- None.\n\n"
-        "## Validation and cross-check (verify before reporting done)\n\n"
-        "- [ ] V-01 validates E-01\n"
-        "  - Required evidence: paste test output.\n"
-        "  - Observed evidence:\n"
-        "  - Result: pending\n\n"
-        "## Approval and execution gate\n\n"
-        "- Size assessment: small\n"
-        "- Cohesion rationale: not required"
-    )
-    return str(
-        RecordBuilder().plan(
+    if attended is not None:
+        extra["attended"] = attended
+    return Path(
+        RecordBuilder(repo).plan(
             title=f"Plan {id6}",
             when="2026-11-01",
             plan_role=kind,
             scope_paths="agent_workflows/runner_shared.py",
             item_dependencies=deps,
-            status=valid_status,
+            status=status,
+            disposition=disposition,
             readiness=readiness,
             work_kind="chore",
             priority="medium",
-            set=set_val,
+            set=setid,
             order=order,
+            slug=slug,
             highest_e_allocated="01",
             author="tester",
             id6=id6,
             history=list(history_lines),
             body=body,
-            raw_fields=raw_fields,
-            text_only=True,
             **extra,
         )
     )
 
 
-def _valid_spec_text(
-    *, id6: str, status: str = "to-review", setid: str | None = None
-) -> str:
+def _create_spec(
+    repo: Path,
+    *,
+    id6: str,
+    status: str = "to-review",
+    disposition: str | None = None,
+    setid: str | None = None,
+    slug: str = "spec",
+) -> Path:
     sid = setid or id6
-    return RecordBuilder().spec(
-        title=f"Sample {id6}",
-        id6=id6,
-        status=status,
-        set=sid,
-        when="2026-11-01",
-        history=[f"- 2026-11-01 {status} (tester): created."],
-        body="## Requirements\n- R-01 Must behave.",
-        text_only=True,
+    return Path(
+        RecordBuilder(repo).spec(
+            title=f"Sample {id6}",
+            id6=id6,
+            status=status,
+            disposition=disposition or status,
+            set=sid,
+            order=1,
+            slug=slug,
+            when="2026-11-01",
+            history=[f"- 2026-11-01 {status} (tester): created."],
+            body="## Requirements\n- R-01 Must behave.",
+        )
+    )
+
+
+def _create_backlog(
+    repo: Path,
+    *,
+    id6: str,
+    status: str = "open",
+    disposition: str | None = None,
+    setid: str | None = None,
+    slug: str = "item",
+    work_kind: str = "chore",
+    priority: str = "medium",
+) -> Path:
+    sid = setid or id6
+    return Path(
+        RecordBuilder(repo).backlog(
+            id6=id6,
+            status=status,
+            disposition=disposition or status,
+            set=sid,
+            order=1,
+            slug=slug,
+            priority=priority,
+            work_kind=work_kind,
+            summary=f"Sample backlog {id6}",
+            when="2026-11-01",
+            history=[f"- 2026-11-01 {status} (tester): created."],
+        )
     )
 
 
@@ -145,6 +181,19 @@ def _valid_backlog_text(
 
 def _make_repo(tmp_path: Path) -> Path:
     repo = tmp_path / "repo"
+    cfg = repo / ".aw" / "config"
+    cfg.mkdir(parents=True, exist_ok=True)
+    (cfg / "project.json").write_text(
+        json.dumps(
+            {
+                "schema_version": 2,
+                "metadata_schema": 2,
+                "records_backend": "repository",
+            }
+        )
+        + "\n",
+        encoding="utf-8",
+    )
     recs = repo / ".aw" / "records"
     for sub in (
         "plans/pending",
@@ -163,7 +212,7 @@ def _make_repo(tmp_path: Path) -> Path:
 
 
 def test_parse_plan_file_both_hosts_fields(tmp_path: Path) -> None:
-    """Pins runner_shared/oc_runipd/agy_runipd.parse_plan_file fields, loose whitespace, multi-word status, and fallbacks."""
+    """Pins runner_shared/oc_runipd/agy_runipd.parse_plan_file fields and fallbacks."""
     assert oc_runipd.parse_plan_file is runner_shared.parse_plan_file
     assert agy_runipd.parse_plan_file is runner_shared.parse_plan_file
 
@@ -171,20 +220,17 @@ def test_parse_plan_file_both_hosts_fields(tmp_path: Path) -> None:
     pdir = repo / ".aw" / "records" / "plans" / "pending"
 
     # Full fields on both hosts
-    plan_full = pdir / "20261101-alpha-02-pln001-full-fields.ipd.md"
-    plan_full.write_text(
-        _valid_ipd_text(
-            id6="pln001",
-            status="approved",
-            kind="child",
-            setid="alpha",
-            set_desc="Alpha Set",
-            order=2,
-            deps="executed:dep001, exists:spec:spc001, state:backlog:open:bkl001",
-            from_backlog="bkl001",
-            attended="required",
-        ),
-        encoding="utf-8",
+    plan_full = _create_plan(
+        repo,
+        id6="pln001",
+        status="approved",
+        kind="child",
+        setid="alpha",
+        order=2,
+        slug="full-fields",
+        deps="executed:dep001, exists:spec:spc001, state:backlog:open:bkl001",
+        from_backlog="bkl001",
+        attended="required",
     )
 
     for fn in (
@@ -209,46 +255,6 @@ def test_parse_plan_file_both_hosts_fields(tmp_path: Path) -> None:
         assert rec.rel_path == (
             ".aw/records/plans/pending/20261101-alpha-02-pln001-full-fields.ipd.md"
         )
-
-    # Loose leading whitespace (`-  ` and `-\t`)
-    for tag, prefix in (("two_spaces", "-  "), ("tab", "-\t")):
-        lp = pdir / f"20261101-loose-03-lse{tag[0]}01-loose.ipd.md"
-        lp.write_text(
-            f"{prefix}Id: lse{tag[0]}01\n"
-            f"{prefix}Status: reviewed\n"
-            f"{prefix}Kind: orchestrator\n"
-            f"{prefix}Set: loose\n"
-            f"{prefix}Order: 03\n\n## Goal\nLoose.\n",
-            encoding="utf-8",
-        )
-        for fn in (oc_runipd.parse_plan_file, agy_runipd.parse_plan_file):
-            rec = fn(lp, repo)
-            assert rec is not None
-            assert (rec.id6, rec.status, rec.kind, rec.setid, rec.order) == (
-                f"lse{tag[0]}01",
-                "reviewed",
-                "orchestrator",
-                "loose",
-                3,
-            )
-
-    # Multi-word status in pending/: under D-1 normalizes first token ("executed").
-    mw = pdir / "20261101-mwset-01-mw0001-multiword.ipd.md"
-    mw.write_text(
-        RecordBuilder().plan(
-            title="Multiword",
-            id6="mw0001",
-            set="mwset",
-            order=1,
-            body="## Goal\nMulti.",
-            raw_fields={"Status": "EXECUTED (approved by maintainer)"},
-            text_only=True,
-        ),
-        encoding="utf-8",
-    )
-    mw_rec = runner_shared.parse_plan_file(mw, repo)
-    assert mw_rec is not None
-    assert mw_rec.status == "executed"
 
     # Fallbacks when Set, Order, Id are absent (filename, then path hash)
     fn_only = pdir / "20261101-fnset-07-fn0007-from-filename.ipd.md"
@@ -278,8 +284,7 @@ def test_parse_plan_file_both_hosts_fields(tmp_path: Path) -> None:
         "pending",
     )
 
-    # Host re-exports for _read_id, _read_set, _read_order, _read_kind (the `- Set:`/`- Order:`/
-    # `- Kind:` regex constants were deleted by k6nukd; the readers go through artifact_meta).
+    # Host re-exports for _read_id, _read_set, _read_order, _read_kind
     assert oc_runipd._read_id("-  Id: abc123\n") == "abc123"
     assert agy_runipd._read_id("-\tId: abc123\n") == "abc123"
     header = '# IPD: t\n\n-  Set: "my-set" (descriptive)\n-\tOrder: 07\n- Kind: Orchestrator\n'
@@ -301,16 +306,22 @@ def test_parse_plan_file_both_hosts_fields(tmp_path: Path) -> None:
 def test_hold_attended_plan_pins_attended_field(tmp_path: Path) -> None:
     """Pins Attended metadata handling at queue build via hold_attended_plan."""
     repo = _make_repo(tmp_path)
-    pdir = repo / ".aw" / "records" / "plans" / "pending"
-    att_plan = pdir / "20261101-attset-01-att001-needs-human.ipd.md"
-    att_plan.write_text(
-        _valid_ipd_text(id6="att001", status="approved", attended="required"),
-        encoding="utf-8",
+    att_plan = _create_plan(
+        repo,
+        id6="att001",
+        status="approved",
+        setid="attset",
+        order=1,
+        slug="needs-human",
+        attended="required",
     )
-    normal_plan = pdir / "20261101-attset-02-att002-normal.ipd.md"
-    normal_plan.write_text(
-        _valid_ipd_text(id6="att002", status="approved"),
-        encoding="utf-8",
+    normal_plan = _create_plan(
+        repo,
+        id6="att002",
+        status="approved",
+        setid="attset",
+        order=2,
+        slug="normal",
     )
 
     headless_entry = {"id6": "att001", "action": "execute", "status": "queued"}
@@ -337,26 +348,29 @@ def test_hold_attended_plan_pins_attended_field(tmp_path: Path) -> None:
 
 
 def test_discover_plans_returns_all_plan_records(tmp_path: Path) -> None:
-    """Pins runner_shared.discover_plans across pending/ and executed/ while ignoring index files."""
+    """Pins runner_shared.discover_plans across pending/ and executed/ while ignoring the README."""
     repo = _make_repo(tmp_path)
     plans_root = repo / ".aw" / "records" / "plans"
     (plans_root / "README.md").write_text("# Plans README\n", encoding="utf-8")
-    (plans_root / "INDEX.md").write_text("# Index\n", encoding="utf-8")
-    (plans_root / "STATUS.md").write_text("# Status\n", encoding="utf-8")
 
-    (plans_root / "pending" / "20261101-s1-01-dp0001-first.ipd.md").write_text(
-        _valid_ipd_text(id6="dp0001", status="approved", setid="s1", order=1),
-        encoding="utf-8",
+    _create_plan(
+        repo,
+        id6="dp0001",
+        status="approved",
+        disposition="pending",
+        setid="s1",
+        order=1,
+        slug="first",
     )
-    (plans_root / "executed" / "20261101-s1-02-dp0002-second.ipd.md").write_text(
-        _valid_ipd_text(
-            id6="dp0002",
-            status="executed",
-            setid="s1",
-            order=2,
-            deps="executed:dp0001",
-        ),
-        encoding="utf-8",
+    _create_plan(
+        repo,
+        id6="dp0002",
+        status="executed",
+        disposition="executed",
+        setid="s1",
+        order=2,
+        slug="second",
+        deps="executed:dp0001",
     )
 
     discovered = runner_shared.discover_plans(repo)
@@ -369,25 +383,13 @@ def test_discover_plans_returns_all_plan_records(tmp_path: Path) -> None:
 
 
 def test_discover_specs_returns_spec_records_and_skips_idless(tmp_path: Path) -> None:
-    """Pins runner_shared.discover_specs returning id6 -> SpecRecord and skipping id-less legacy specs."""
+    """Pins runner_shared.discover_specs returning id6 -> SpecRecord and skipping id-less files."""
     repo = _make_repo(tmp_path)
     specs_root = repo / ".aw" / "records" / "specs"
-    (specs_root / "to-review" / "20261101-sp0001-01-sp0001-alpha.spec.md").write_text(
-        _valid_spec_text(id6="sp0001", status="to-review"),
-        encoding="utf-8",
-    )
-    (specs_root / "approved" / "20261101-sp0002-01-sp0002-beta.spec.md").write_text(
-        _valid_spec_text(id6="sp0002", status="approved"),
-        encoding="utf-8",
-    )
+    _create_spec(repo, id6="sp0001", status="to-review", slug="alpha")
+    _create_spec(repo, id6="sp0002", status="approved", slug="beta")
     (specs_root / "approved" / "20260801-1200-01-legacy-idless.spec.md").write_text(
-        RecordBuilder().spec(
-            title="Legacy",
-            status="approved",
-            when="2026-08-01",
-            raw_fields={"Id": None},
-            text_only=True,
-        ),
+        "# Spec: Legacy\n\n## Scope\n\nNo id.\n",
         encoding="utf-8",
     )
 
@@ -403,40 +405,35 @@ def test_discover_specs_returns_spec_records_and_skips_idless(tmp_path: Path) ->
 def test_edge_satisfied_executed_exists_and_state(tmp_path: Path) -> None:
     """Pins runner_shared.edge_satisfied for executed:, exists:, and state: edges."""
     repo = _make_repo(tmp_path)
-    plans_root = repo / ".aw" / "records" / "plans"
-    (plans_root / "executed" / "20261101-es-01-ed0001-done.ipd.md").write_text(
-        _valid_ipd_text(
-            id6="ed0001",
-            status="EXECUTED (approved by maintainer)",
-            setid="es",
-            order=1,
-        ),
-        encoding="utf-8",
+    _create_plan(
+        repo,
+        id6="ed0001",
+        status="executed",
+        disposition="executed",
+        setid="es",
+        order=1,
+        slug="done",
     )
-    (plans_root / "pending" / "20261101-es-02-ed0002-reviewed.ipd.md").write_text(
-        _valid_ipd_text(id6="ed0002", status="reviewed", setid="es", order=2),
-        encoding="utf-8",
+    _create_plan(
+        repo,
+        id6="ed0002",
+        status="reviewed",
+        disposition="pending",
+        setid="es",
+        order=2,
+        slug="reviewed",
     )
-    (plans_root / "pending" / "20261101-es-03-ed0003-toreview.ipd.md").write_text(
-        _valid_ipd_text(id6="ed0003", status="to-review", setid="es", order=3),
-        encoding="utf-8",
+    _create_plan(
+        repo,
+        id6="ed0003",
+        status="to-review",
+        disposition="pending",
+        setid="es",
+        order=3,
+        slug="toreview",
     )
-    (
-        repo
-        / ".aw"
-        / "records"
-        / "specs"
-        / "approved"
-        / "20261101-sp0010-01-sp0010-core.spec.md"
-    ).write_text(_valid_spec_text(id6="sp0010", status="approved"), encoding="utf-8")
-    (
-        repo
-        / ".aw"
-        / "records"
-        / "backlog"
-        / "open"
-        / "20261101-bk0010-01-bk0010-item.backlog.md"
-    ).write_text(_valid_backlog_text(id6="bk0010", status="open"), encoding="utf-8")
+    _create_spec(repo, id6="sp0010", status="approved", slug="core")
+    _create_backlog(repo, id6="bk0010", status="open", slug="item")
 
     state = {"repo": str(repo), "queue": [], "options": {}}
     exec_item = {"action": "execute"}
@@ -498,8 +495,9 @@ def test_edge_satisfied_executed_exists_and_state(tmp_path: Path) -> None:
 
 
 def test_resolve_backlog_item_finds_by_declared_id(tmp_path: Path) -> None:
-    """Pins runner_shared.resolve_backlog_item finding items by declared - Id: even when filename differs."""
+    """Pins runner_shared.resolve_backlog_item finding items by declared id even when filename differs."""
     repo = _make_repo(tmp_path)
+    ctx = artifact_meta.legacy_context(repo)
     target = (
         repo
         / ".aw"
@@ -508,8 +506,22 @@ def test_resolve_backlog_item_finds_by_declared_id(tmp_path: Path) -> None:
         / "open"
         / "20261101-other-01-zzz111-renamed.backlog.md"
     )
-    target.write_text(
-        _valid_backlog_text(id6="bk0101", status="open"), encoding="utf-8"
+    artifact_meta.create(
+        "bk0101",
+        "backlog",
+        {
+            "status": "open",
+            "set": "other",
+            "priority": "medium",
+            "work_kind": "chore",
+            "title": "Sample backlog bk0101",
+            "short_description": "Sample backlog bk0101",
+            "created_day": "2026-11-01",
+        },
+        "# Backlog: bk0101\n",
+        destination=target,
+        project_context=ctx,
+        actor={"tool": "test"},
     )
 
     found = runner_shared.resolve_backlog_item(repo, "bk0101")
@@ -555,24 +567,35 @@ def test_backlog_item_paths_for_id_returns_sorted_paths(tmp_path: Path) -> None:
 def test_read_set_membership_returns_orchestrator_and_children(tmp_path: Path) -> None:
     """Pins runner_shared.read_set_membership reading orchestrator and children across pending/ and executed/."""
     repo = _make_repo(tmp_path)
-    plans_root = repo / ".aw" / "records" / "plans"
-    (plans_root / "pending" / "20261101-myset-00-ms0000-orch.ipd.md").write_text(
-        _valid_ipd_text(
-            id6="ms0000", status="approved", kind="orchestrator", setid="myset", order=0
-        ),
-        encoding="utf-8",
+    _create_plan(
+        repo,
+        id6="ms0000",
+        status="approved",
+        disposition="pending",
+        kind="orchestrator",
+        setid="myset",
+        order=0,
+        slug="orch",
     )
-    (plans_root / "executed" / "20261101-myset-01-ms0001-first.ipd.md").write_text(
-        _valid_ipd_text(
-            id6="ms0001", status="executed", kind="child", setid="myset", order=1
-        ),
-        encoding="utf-8",
+    _create_plan(
+        repo,
+        id6="ms0001",
+        status="executed",
+        disposition="executed",
+        kind="child",
+        setid="myset",
+        order=1,
+        slug="first",
     )
-    (plans_root / "pending" / "20261101-myset-02-ms0002-second.ipd.md").write_text(
-        _valid_ipd_text(
-            id6="ms0002", status="approved", kind="child", setid="myset", order=2
-        ),
-        encoding="utf-8",
+    _create_plan(
+        repo,
+        id6="ms0002",
+        status="approved",
+        disposition="pending",
+        kind="child",
+        setid="myset",
+        order=2,
+        slug="second",
     )
 
     membership = runner_shared.read_set_membership(repo, "myset")
@@ -590,18 +613,32 @@ def test_read_set_membership_returns_orchestrator_and_children(tmp_path: Path) -
 def test_expand_selectors_id6_set_and_status(tmp_path: Path) -> None:
     """Pins expand_selectors on both hosts for id6, Set, and status selectors ('reviews', 'all')."""
     repo = _make_repo(tmp_path)
-    plans_root = repo / ".aw" / "records" / "plans"
-    (plans_root / "pending" / "20261101-selset-01-ex0001-torev.ipd.md").write_text(
-        _valid_ipd_text(id6="ex0001", status="to-review", setid="selset", order=1),
-        encoding="utf-8",
+    _create_plan(
+        repo,
+        id6="ex0001",
+        status="to-review",
+        disposition="pending",
+        setid="selset",
+        order=1,
+        slug="torev",
     )
-    (plans_root / "pending" / "20261101-selset-02-ex0002-appr.ipd.md").write_text(
-        _valid_ipd_text(id6="ex0002", status="approved", setid="selset", order=2),
-        encoding="utf-8",
+    _create_plan(
+        repo,
+        id6="ex0002",
+        status="approved",
+        disposition="pending",
+        setid="selset",
+        order=2,
+        slug="appr",
     )
-    (plans_root / "superseded" / "20261101-selset-03-ex0003-sup.ipd.md").write_text(
-        _valid_ipd_text(id6="ex0003", status="superseded", setid="selset", order=3),
-        encoding="utf-8",
+    _create_plan(
+        repo,
+        id6="ex0003",
+        status="superseded",
+        disposition="superseded",
+        setid="selset",
+        order=3,
+        slug="sup",
     )
 
     discovered = runner_shared.discover_plans(repo)
@@ -640,26 +677,18 @@ def test_reconcile_disposition_review_and_execute(tmp_path: Path) -> None:
     (run_dir / "outcomes").mkdir(parents=True, exist_ok=True)
 
     # 1. Plan review that reached 'reviewed' with positive evidence (attempt log)
-    p_rev = (
-        repo
-        / ".aw"
-        / "records"
-        / "plans"
-        / "pending"
-        / "20261101-rc-01-rc0001-rev.ipd.md"
-    )
-    p_rev.write_text(
-        _valid_ipd_text(
-            id6="rc0001",
-            status="reviewed",
-            setid="rc",
-            readiness="go-pending-approval",
-            history_lines=(
-                "- 2026-11-01 reviewed (reviewer): APPROVE.",
-                "- 2026-11-01 to-review (tester): created.",
-            ),
+    _create_plan(
+        repo,
+        id6="rc0001",
+        status="reviewed",
+        setid="rc",
+        order=1,
+        slug="rev",
+        readiness="go-pending-approval",
+        history_lines=(
+            "- 2026-11-01 reviewed (reviewer): APPROVE.",
+            "- 2026-11-01 to-review (tester): created.",
         ),
-        encoding="utf-8",
     )
     log_file = run_dir / "logs" / "01-rc0001-attempt-1.jsonl"
     log_file.write_text(
@@ -688,17 +717,8 @@ def test_reconcile_disposition_review_and_execute(tmp_path: Path) -> None:
     assert disp == "reviewed"
 
     # 2. Plan re-review missing Readiness -> fail-gate
-    p_rerev = (
-        repo
-        / ".aw"
-        / "records"
-        / "plans"
-        / "pending"
-        / "20261101-rc-02-rc0002-rerev.ipd.md"
-    )
-    p_rerev.write_text(
-        _valid_ipd_text(id6="rc0002", status="reviewed", setid="rc", order=2),
-        encoding="utf-8",
+    _create_plan(
+        repo, id6="rc0002", status="reviewed", setid="rc", order=2, slug="rerev"
     )
     rerev_item = {
         "id6": "rc0002",
@@ -715,17 +735,7 @@ def test_reconcile_disposition_review_and_execute(tmp_path: Path) -> None:
     assert disp_rerev == "fail-gate"
 
     # 3. Spec review still to-review -> fail-gate
-    s_path = (
-        repo
-        / ".aw"
-        / "records"
-        / "specs"
-        / "to-review"
-        / "20261101-sp0303-01-sp0303-spec.spec.md"
-    )
-    s_path.write_text(
-        _valid_spec_text(id6="sp0303", status="to-review"), encoding="utf-8"
-    )
+    _create_spec(repo, id6="sp0303", status="to-review", slug="spec")
     spec_item = {
         "id6": "sp0303",
         "position": 3,
@@ -739,17 +749,14 @@ def test_reconcile_disposition_review_and_execute(tmp_path: Path) -> None:
     assert disp_spec == "fail-gate"
 
     # 4. Executed plan in executed/ -> executed
-    p_exec = (
-        repo
-        / ".aw"
-        / "records"
-        / "plans"
-        / "executed"
-        / "20261101-rc-04-rc0004-exec.ipd.md"
-    )
-    p_exec.write_text(
-        _valid_ipd_text(id6="rc0004", status="executed", setid="rc", order=4),
-        encoding="utf-8",
+    _create_plan(
+        repo,
+        id6="rc0004",
+        status="executed",
+        disposition="executed",
+        setid="rc",
+        order=4,
+        slug="exec",
     )
     exec_item = {
         "id6": "rc0004",
@@ -769,27 +776,22 @@ def test_enforce_freeze_time_refusal_checks_dependencies_and_status(
 ) -> None:
     """Pins runner_shared.enforce_freeze_time_refusal on satisfied vs unsatisfiable dependencies."""
     repo = _make_repo(tmp_path)
-    plans_root = repo / ".aw" / "records" / "plans"
-    p_dep = plans_root / "pending" / "20261101-fz-01-fz0001-dep.ipd.md"
-    p_dep.write_text(
-        _valid_ipd_text(id6="fz0001", status="to-review", setid="fz", order=1),
-        encoding="utf-8",
+    _create_plan(
+        repo, id6="fz0001", status="to-review", setid="fz", order=1, slug="dep"
     )
-    p_child = plans_root / "pending" / "20261101-fz-02-fz0002-child.ipd.md"
-    p_child.write_text(
-        _valid_ipd_text(
-            id6="fz0002",
-            status="approved",
-            setid="fz",
-            order=2,
-            deps="executed:fz0001",
-            readiness="go-pending-approval",
-            history_lines=(
-                "- 2026-11-01 approved (human): approved.",
-                "- 2026-11-01 reviewed (reviewer): APPROVE.",
-            ),
+    _create_plan(
+        repo,
+        id6="fz0002",
+        status="approved",
+        setid="fz",
+        order=2,
+        slug="child",
+        deps="executed:fz0001",
+        readiness="go-pending-approval",
+        history_lines=(
+            "- 2026-11-01 approved (human): approved.",
+            "- 2026-11-01 reviewed (reviewer): APPROVE.",
         ),
-        encoding="utf-8",
     )
 
     queue = [
@@ -817,68 +819,109 @@ def test_is_plan_review_approved_refuses_missing_and_unattested_readiness(
     pdir = repo / ".aw" / "records" / "plans" / "pending"
 
     # Missing readiness with no review record -> refused
-    p_missing = pdir / "20261101-rd-01-rd0001-missing.ipd.md"
-    p_missing.write_text(
-        _valid_ipd_text(
-            id6="rd0001",
-            status="reviewed",
-            readiness=None,
-            history_lines=("- 2026-11-01 to-review (tester): created.",),
-        ),
-        encoding="utf-8",
+    p_missing = _create_plan(
+        repo,
+        id6="rd0001",
+        status="reviewed",
+        setid="rd",
+        order=1,
+        slug="missing",
+        readiness=None,
+        history_lines=("- 2026-11-01 to-review (tester): created.",),
     )
     assert plan_readiness.is_plan_review_approved(p_missing) is False
 
     # Missing readiness with forged APPROVE word in a non-review history line -> refused (l56tyz)
-    p_forged_prose = pdir / "20261101-rd-02-rd0002-forged-prose.ipd.md"
-    p_forged_prose.write_text(
-        _valid_ipd_text(
-            id6="rd0002",
-            status="reviewed",
-            readiness=None,
-            history_lines=("- 2026-11-01 to-review (tester): please APPROVE this.",),
-        ),
-        encoding="utf-8",
+    p_forged_prose = _create_plan(
+        repo,
+        id6="rd0002",
+        status="reviewed",
+        setid="rd",
+        order=2,
+        slug="forged-prose",
+        readiness=None,
+        history_lines=("- 2026-11-01 to-review (tester): please APPROVE this.",),
     )
     assert plan_readiness.is_plan_review_approved(p_forged_prose) is False
 
     # Structured readiness WITHOUT review provenance in history -> refused (8v5pwa)
-    p_unattested = pdir / "20261101-rd-03-rd0003-unattested.ipd.md"
-    p_unattested.write_text(
-        _valid_ipd_text(
-            id6="rd0003",
-            status="reviewed",
-            readiness="go-pending-approval",
-            history_lines=("- 2026-11-01 to-review (tester): created.",),
-        ),
-        encoding="utf-8",
+    p_unattested = _create_plan(
+        repo,
+        id6="rd0003",
+        status="reviewed",
+        setid="rd",
+        order=3,
+        slug="unattested",
+        readiness="go-pending-approval",
+        history_lines=("- 2026-11-01 to-review (tester): created.",),
     )
     assert plan_readiness.is_plan_review_approved(p_unattested) is False
 
-    # Structured readiness WITH review provenance -> approved
-    p_attested = pdir / "20261101-rd-04-rd0004-attested.ipd.md"
-    p_attested.write_text(
-        _valid_ipd_text(
-            id6="rd0004",
-            status="reviewed",
-            readiness="go-pending-approval",
-            history_lines=(
-                "- 2026-11-01 /plan-review (reviewer): APPROVE.",
-                "- 2026-11-01 to-review (tester): created.",
-            ),
-        ),
-        encoding="utf-8",
+    # Structured readiness WITH gate review event in log -> approved
+    p_attested = _create_plan(
+        repo,
+        id6="rd0004",
+        status="reviewed",
+        setid="rd",
+        order=4,
+        slug="attested",
+        readiness="go-pending-approval",
+    )
+    RecordBuilder(repo).review(
+        "rd0004",
+        subject_type="ipd",
+        set="rd",
+        order=4,
+        slug="attested",
+        when="2026-11-01",
+        reviewer="reviewer",
+        verdict="APPROVE",
+        review_kind="gate",
+        readiness="go-pending-approval",
     )
     assert plan_readiness.is_plan_review_approved(p_attested) is True
 
     # Out-of-vocab readiness -> refused
     p_bad = pdir / "20261101-rd-05-rd0005-bad.ipd.md"
     p_bad.write_text(
-        _valid_ipd_text(
-            id6="rd0005",
-            status="reviewed",
-            readiness="maybe",
-            history_lines=("- 2026-11-01 /plan-review (reviewer): APPROVE.",),
+        artifact_meta.render_in_file_mirror("rd0005", "ipd", "reviewed")
+        + "\n# IPD: Bad readiness\n\n## Goal\nBad.\n",
+        encoding="utf-8",
+    )
+    meta_dir = repo / ".aw" / "records" / "meta"
+    meta_dir.mkdir(parents=True, exist_ok=True)
+    (meta_dir / "rd0005.jsonl").write_text(
+        artifact_meta.encode_event(
+            {
+                "v": 1,
+                "seq": 1,
+                "append": 1,
+                "at": "2026-11-01T00:00:00Z",
+                "actor": {"tool": "test"},
+                "op": "create",
+                "path": "plans/pending/20261101-rd-05-rd0005-bad.ipd.md",
+                "fields": {
+                    "title": "Plan rd0005",
+                    "status": "reviewed",
+                    "set": "rd",
+                    "order": 5,
+                    "readiness": "maybe",
+                },
+            }
+        )
+        + artifact_meta.encode_event(
+            {
+                "v": 1,
+                "seq": 2,
+                "append": 2,
+                "at": "2026-11-01T01:00:00Z",
+                "actor": {"tool": "plan-review"},
+                "op": "review",
+                "review_kind": "gate",
+                "round": 1,
+                "verdict": "APPROVE",
+                "readiness": "maybe",
+            }
         ),
         encoding="utf-8",
     )
@@ -888,17 +931,14 @@ def test_is_plan_review_approved_refuses_missing_and_unattested_readiness(
 def test_plan_audit_target_reads_executed_plan_setid(tmp_path: Path) -> None:
     """Pins runner_shared.plan_audit_target resolving an executed plan and its setid."""
     repo = _make_repo(tmp_path)
-    p_exec = (
-        repo
-        / ".aw"
-        / "records"
-        / "plans"
-        / "executed"
-        / "20261101-audset-01-au0001-done.ipd.md"
-    )
-    p_exec.write_text(
-        _valid_ipd_text(id6="au0001", status="executed", setid="audset", order=1),
-        encoding="utf-8",
+    p_exec = _create_plan(
+        repo,
+        id6="au0001",
+        status="executed",
+        disposition="executed",
+        setid="audset",
+        order=1,
+        slug="done",
     )
 
     target = runner_shared.plan_audit_target(repo, "au0001")
@@ -912,37 +952,52 @@ def test_parse_plan_file_hits_artifact_meta_cache_on_initialized_repo(
     tmp_path: Path,
 ) -> None:
     """Verifies parse_plan_file resolves id6 and hits artifact_meta.read when index.db is initialized."""
-    from agent_workflows import artifact_meta, project_context
+    from agent_workflows import project_context
 
     repo = _make_repo(tmp_path)
-    pdir = repo / ".aw" / "records" / "plans" / "pending"
-    plan_p = pdir / "20261101-cacheset-04-ch0004-cached.ipd.md"
-    plan_p.write_text(
-        _valid_ipd_text(
-            id6="ch0004",
-            status="approved",
-            kind="child",
-            setid="cacheset",
-            order=4,
-            deps="executed:dep001",
-            from_backlog="bkl004",
-        ),
-        encoding="utf-8",
+    plan_p = _create_plan(
+        repo,
+        id6="ch0004",
+        status="approved",
+        kind="child",
+        setid="cacheset",
+        order=4,
+        slug="cached",
+        deps="executed:dep001",
+        from_backlog="bkl004",
     )
-    renamed_p = pdir / "20261101-cacheset-05-zzz999-mismatched-name.ipd.md"
-    renamed_p.write_text(
-        _valid_ipd_text(
-            id6="ch0005",
-            status="reviewed",
-            kind="child",
-            setid="cacheset",
-            order=5,
-        ),
-        encoding="utf-8",
+    ctx = project_context.resolve_project_context(target_repo=str(repo))
+    renamed_p = (
+        repo
+        / ".aw"
+        / "records"
+        / "plans"
+        / "pending"
+        / "20261101-cacheset-05-zzz999-mismatched-name.ipd.md"
+    )
+    artifact_meta.create(
+        "ch0005",
+        "ipd",
+        {
+            "title": "Plan ch0005",
+            "status": "reviewed",
+            "plan_role": "child",
+            "set": "cacheset",
+            "order": 5,
+            "scope_paths": "agent_workflows/runner_shared.py",
+            "item_dependencies": "none",
+            "work_kind": "chore",
+            "priority": "medium",
+            "author": "tester",
+            "created_day": "2026-11-01",
+        },
+        _DEFAULT_PLAN_BODY,
+        destination="plans/pending/20261101-cacheset-05-zzz999-mismatched-name.ipd.md",
+        project_context=ctx,
+        actor={"tool": "test"},
     )
 
     # Populate index.db for this repo.
-    ctx = project_context.resolve_project_context(target_repo=str(repo))
     artifact_meta.query(type="ipd", project_context=ctx)
     assert (Path(ctx.logical_roots["state"]) / "index.db").exists()
 
@@ -964,7 +1019,7 @@ def test_parse_plan_file_hits_artifact_meta_cache_on_initialized_repo(
     )
     assert rec.dependencies == ["executed:dep001"]
 
-    # Filename id6 disagreeing with declared - Id: must not false-match another record.
+    # Filename id6 disagreeing with declared id must not false-match another record.
     rec_renamed = runner_shared.parse_plan_file(renamed_p, repo)
     assert rec_renamed is not None
     assert (rec_renamed.id6, rec_renamed.status, rec_renamed.order) == (
@@ -990,18 +1045,29 @@ def test_finalize_scope_own_log_accepted_and_foreign_log_flagged(
     subprocess.run(["git", "config", "user.email", "t@e.com"], cwd=repo, check=True)
     subprocess.run(["git", "config", "user.name", "T"], cwd=repo, check=True)
     (repo / ".gitignore").write_text(".aw/state/\n", encoding="utf-8")
+    cfg = repo / ".aw" / "config"
+    cfg.mkdir(parents=True, exist_ok=True)
+    (cfg / "project.json").write_text(
+        json.dumps(
+            {
+                "schema_version": 2,
+                "metadata_schema": 2,
+                "records_backend": "repository",
+            }
+        )
+        + "\n",
+        encoding="utf-8",
+    )
 
     own_id = "own001"
     other_id = "oth002"
     plan_name = f"20261109-ownset-01-{own_id}-own-log-scope.ipd.md"
     plan_rel = f".aw/records/plans/pending/{plan_name}"
-    plan_path = repo / plan_rel
-    plan_path.parent.mkdir(parents=True, exist_ok=True)
-    plan_text = support.ready_plan_text(
-        plan_id=own_id, scope_paths="src/work.py", status="approved"
-    )
-    plan_text = (
-        plan_text.replace("- [ ] E-01 ", "- [x] E-01 ", 1)
+    plan_body = (
+        support.ready_plan_text(
+            plan_id=own_id, scope_paths="src/work.py", status="approved"
+        )
+        .replace("- [ ] E-01 ", "- [x] E-01 ", 1)
         .replace("  - Execution state: pending", "  - Execution state: performed", 1)
         .replace("- [ ] V-01 validates E-01", "- [x] V-01 validates E-01", 1)
         .replace(
@@ -1011,44 +1077,65 @@ def test_finalize_scope_own_log_accepted_and_foreign_log_flagged(
         )
         .replace("  - Result: pending", "  - Result: pass", 1)
     )
-    plan_path.write_text(plan_text, encoding="utf-8")
+    # Strip the mirror rendered by ready_plan_text so RecordBuilder writes the canonical mirror + log.
+    body_start = plan_body.find("## Goal")
+    plan_path = Path(
+        RecordBuilder(repo).plan(
+            id6=own_id,
+            title="Own log scope plan",
+            when="2026-11-09",
+            set="ownset",
+            order=1,
+            slug="own-log-scope",
+            status="approved",
+            readiness="go-pending-approval",
+            approval="2026-11-09, human (approved): approved.",
+            plan_role="child",
+            scope_paths="src/work.py",
+            item_dependencies="none",
+            work_kind="chore",
+            priority="medium",
+            highest_e_allocated="01",
+            author="tester",
+            body=plan_body[body_start:] if body_start != -1 else plan_body,
+        )
+    )
+    RecordBuilder(repo).review(
+        own_id,
+        subject_type="ipd",
+        set="ownset",
+        order=1,
+        slug="own-log-scope",
+        when="2026-11-09",
+        reviewer="reviewer",
+        verdict="APPROVE",
+        review_kind="gate",
+        readiness="go-pending-approval",
+    )
+    RecordBuilder(repo).plan(
+        id6=other_id,
+        title="Other plan",
+        when="2026-11-09",
+        set="ownset",
+        order=2,
+        slug="other",
+        status="approved",
+        plan_role="child",
+        scope_paths="src/other.py",
+        item_dependencies="none",
+    )
 
     src_file = repo / "src" / "work.py"
     src_file.parent.mkdir(parents=True, exist_ok=True)
     src_file.write_text("VALUE = 1\n", encoding="utf-8")
 
     meta_dir = repo / ".aw" / "records" / "meta"
-    meta_dir.mkdir(parents=True, exist_ok=True)
     own_log = meta_dir / f"{own_id}.jsonl"
     other_log = meta_dir / f"{other_id}.jsonl"
-    base_own_ev = (
-        json.dumps(
-            {
-                "v": 1,
-                "seq": 1,
-                "append": 1,
-                "at": "2026-11-09T00:00:00Z",
-                "op": "create",
-                "path": f"plans/pending/{plan_name}",
-            }
-        )
-        + "\n"
-    )
-    base_other_ev = (
-        json.dumps(
-            {
-                "v": 1,
-                "seq": 1,
-                "append": 1,
-                "at": "2026-11-09T00:00:00Z",
-                "op": "create",
-                "path": f"plans/pending/20261109-ownset-02-{other_id}-other.ipd.md",
-            }
-        )
-        + "\n"
-    )
-    own_log.write_text(base_own_ev, encoding="utf-8")
-    other_log.write_text(base_other_ev, encoding="utf-8")
+    base_own_ev = own_log.read_text(encoding="utf-8")
+    base_other_ev = other_log.read_text(encoding="utf-8")
+    next_own_seq = len(base_own_ev.splitlines()) + 1
+    next_other_seq = len(base_other_ev.splitlines()) + 1
 
     subprocess.run(["git", "add", "-A"], cwd=repo, check=True)
     subprocess.run(["git", "commit", "-qm", "initial"], cwd=repo, check=True)
@@ -1073,9 +1160,10 @@ def test_finalize_scope_own_log_accepted_and_foreign_log_flagged(
         json.dumps(
             {
                 "v": 1,
-                "seq": 2,
-                "append": 2,
+                "seq": next_own_seq,
+                "append": next_own_seq,
                 "at": "2026-11-09T02:00:00Z",
+                "actor": {"tool": "test"},
                 "op": "note",
                 "message": "own log updated",
             }
@@ -1109,9 +1197,10 @@ def test_finalize_scope_own_log_accepted_and_foreign_log_flagged(
         json.dumps(
             {
                 "v": 1,
-                "seq": 2,
-                "append": 2,
+                "seq": next_other_seq,
+                "append": next_other_seq,
                 "at": "2026-11-09T02:05:00Z",
+                "actor": {"tool": "test"},
                 "op": "note",
                 "message": "foreign log touched",
             }

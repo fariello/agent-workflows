@@ -1,14 +1,8 @@
-- Id: h1ksy6
-- Status: done
-- Blocks-Release: next
-- Set: mergedirty
-- Priority: high
-- Work-Kind: bug
-- Summary: driver pre-merge dirty check scopes to the lane's changed files, so a non-ff merge touching other paths reports a confusing merge-conflict instead of integration-blocked
-
-## Workflow history
-- 2026-09-17 set (aw backlog): closed by aw oc run: IPD fujm0y executed (every IPD carrier is executed and this run executed .aw/records/plans/executed/20260907-mergedirty-01-fujm0y-widen-the-pre-merge-dirty-check-to-every-path-the-merge-woul.ipd.md); evidence .aw/records/plans/executed/20260907-mergedirty-01-fujm0y-widen-the-pre-merge-dirty-check-to-every-path-the-merge-woul.ipd.md
-
+---
+id: h1ksy6
+status: done
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/h1ksy6.jsonl; use `aw show h1ksy6`; agents read .aw/AGENT_QUICKSTART.md -->
 THE BUG. `oc_runipd.dirty_tree_overlap(repo, changed_files)` (oc_runipd.py:516-545) is called at
 :578 with `lane.changed_files`, so it only checks main's dirty paths against files THE LANE changed.
 A non-fast-forward merge can also write files the lane never touched (commits that landed on main
@@ -74,3 +68,7 @@ a LIVE run (`run-20260829T153858Z-3207626`, pid 3207626 confirmed live), and edi
 would both mutate another session's work and risk the begin-receipt content-digest staleness defect
 (`xmqv5l`). ACTION NEEDED: once that run finishes, add `- Blocks-Release: next` to `2c122z` via
 `aw ipd set <status> 2c122z --blocks-release next` so the gate is symmetric.
+
+## Summary
+
+driver pre-merge dirty check scopes to the lane's changed files, so a non-ff merge touching other paths reports a confusing merge-conflict instead of integration-blocked

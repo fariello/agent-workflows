@@ -127,21 +127,21 @@ def _seed_backlog(repo: Path) -> str:
 
 
 def _seed_release_gates(repo: Path) -> str:
-    p = repo / ".aw" / "records" / "backlog" / "open"
-    p.mkdir(parents=True, exist_ok=True)
-    (p / "20261014-zprobe-01-zprobe-probe-item.backlog.md").write_text(
-        RecordBuilder().backlog(
-            id6="zprobe",
-            status="open",
-            set="zprobe",
-            priority="low",
-            work_kind="chore",
-            summary="probe item",
-            blocks_release="zzzzzz",
-            history=["- 2026-10-14 open"],
-            text_only=True,
-        ),
-        encoding="utf-8",
+    (repo / ".aw" / "config").mkdir(parents=True, exist_ok=True)
+    (repo / ".aw" / "config" / "project.json").write_text(
+        '{"metadata_schema": 2}\n', encoding="utf-8"
+    )
+    RecordBuilder(repo).backlog(
+        id6="zprobe",
+        status="open",
+        set="zprobe",
+        priority="low",
+        work_kind="chore",
+        summary="probe item",
+        when="2026-10-14",
+        slug="probe-item",
+        blocks_release="zzzzzz",
+        history=["- 2026-10-14 open"],
     )
     return "check.blocks-release-dangling"
 

@@ -1,19 +1,17 @@
+---
+id: ey1dex
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/ey1dex.jsonl; use `aw show ey1dex`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: version resolver considers only semver release tags (`git describe --match`)
 
-- Date: 2026-07-21
-- Concern: bug (release-blocking) - git-tag-driven version resolution
-- Scope: `agent_workflows/versioning.py` `_git_describe` + a regression test. Corrective fix for a latent resolver bug exposed by the `v1.2.0-recreated` tag. Does NOT touch any git tag or release.
-- Status: executed
-- Approval: approved by the human (repo maintainer) 2026-07-21
-- Author: opencode (its_direct/pt3-claude-opus-4.8-1m-us)
-- Id: ey1dex
-- Set: version-resolver (version resolver match release tags only)
-- Order: 0
+## Concern
 
-## Workflow history
+bug (release-blocking) - git-tag-driven version resolution
 
-- 2026-07-21 created (opencode its_direct/pt3-claude-opus-4.8-1m-us): authored after `/whatnext` execution surfaced (STOP-and-report) a pre-existing full-suite failure + 6 wheel-build skips caused by the `v1.2.0-recreated` tag. Root-caused to `_git_describe` matching a non-semver tag.
-- 2026-07-21 /plan-review (opencode its_direct/pt3-claude-opus-4.8-1m-us): APPROVE WITH REVISIONS APPLIED. Verified V1/V2 against source, then EMPIRICALLY tested the proposed glob and found the MECHANISM WRONG (V3): `--match 'v[0-9]*.[0-9]*.[0-9]*'` does not exclude `v1.2.0-recreated` (fnmatch matches `0-recreated`), and the tighter `...[0-9]` rejects multi-digit patches (`v1.10.20`). Corrected the mechanism to `--match 'v[0-9]*' --exclude '*-recreated'` (empirically verified) and added a second-layer parser guard (V4) so a non-semver tag degrades to `0.0.0+gsha` instead of a `-recreated` version. Rewrote Steps 1-5 and the tests accordingly. OQ1 resolved from evidence; no open questions remain. Status -> reviewed.
+## Scope
+
+`agent_workflows/versioning.py` `_git_describe` + a regression test. Corrective fix for a latent resolver bug exposed by the `v1.2.0-recreated` tag. Does NOT touch any git tag or release.
 
 ## Goal
 

@@ -1,17 +1,8 @@
 ---
 id: 2o895n
-created: 20260908
-set: awmetastore
-order: 02
-topic: [artifact-storage, token-cost, history, schema]
-model: sonnet5high
-kind: research-report
 status: reference
-outcome: adopted
-summary: Sonnet 5 High: hybrid inline front matter plus sidecar history, with an explicit section 0 accounting of which prompt claims were verified against the live source and which could not be
-consumed-by: [ms06pi, tk1gqo]
 ---
-
+<!-- aw-managed: metadata lives in .aw/records/meta/2o895n.jsonl; use `aw show 2o895n`; agents read .aw/AGENT_QUICKSTART.md -->
 <!-- PROVENANCE: verbatim external artifact, adopted from `.aw/inbox/aw-artifact-metadata-storage-research-report.sonnet5high.md`
      on 2026-09-08 in answer to research prompt `27rjro`. Author: Sonnet 5 High.
      Preserved AS RECEIVED per the research README's external-artifacts rule, so its own
@@ -25,6 +16,10 @@ consumed-by: [ms06pi, tk1gqo]
 **Note on method:** see [§0](#0-how-this-was-verified-and-what-i-could-not-verify) before trusting any specific number in this report
 
 ---
+
+## Summary
+
+Sonnet 5 High: hybrid inline front matter plus sidecar history, with an explicit section 0 accounting of which prompt claims were verified against the live source and which could not be
 
 ## 0. How this was verified, and what I could not verify
 

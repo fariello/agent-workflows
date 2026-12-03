@@ -1,10 +1,9 @@
+---
+subject: 0ev8cz
+subject_type: ipd
+---
+<!-- aw-managed: review metadata lives in .aw/records/meta/0ev8cz.jsonl; use aw show 0ev8cz; agents read .aw/AGENT_QUICKSTART.md -->
 # Review: Correct host_runner redaction docstrings to say detected-and-refused, not masked
-
-- Subject-Id: 0ev8cz
-- Subject-Type: ipd
-- Reviewed-At: 2026-10-12
-- Reviewer: opencode/its_direct/pt3-claude-opus-5.5-1m-us
-- Verdict: APPROVE WITH REVISIONS APPLIED
 
 ## Round 1
 

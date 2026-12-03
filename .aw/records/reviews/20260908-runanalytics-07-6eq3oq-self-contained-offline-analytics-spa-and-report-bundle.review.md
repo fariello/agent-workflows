@@ -1,11 +1,13 @@
+---
+subject: 6eq3oq
+subject_type: ipd
+---
+<!-- aw-managed: review metadata lives in .aw/records/meta/6eq3oq.jsonl; use aw show 6eq3oq; agents read .aw/AGENT_QUICKSTART.md -->
 # Review: self-contained offline analytics SPA and report bundle (child 6eq3oq, Set runanalytics)
 
-- Subject-Id: 6eq3oq
-- Subject-Type: ipd
-- Reviewed-At: 2026-09-08
-- Reviewer: opencode its_direct/pt3-claude-opus-5-1m-us
-- Verdict: APPROVE WITH REVISIONS APPLIED
-- Readiness: go-pending-approval
+## Readiness
+
+go-pending-approval
 
 ## Round 1
 

@@ -1,10 +1,9 @@
+---
+subject: p22nrx
+subject_type: ipd
+---
+<!-- aw-managed: review metadata lives in .aw/records/meta/p22nrx.jsonl; use aw show p22nrx; agents read .aw/AGENT_QUICKSTART.md -->
 # Review findings: plan p22nrx
-
-- Subject-Id: p22nrx
-- Subject-Type: ipd
-- Reviewed-At: 2026-10-01
-- Reviewer: opencode/its_direct/pt3-claude-opus-5-1m-us
-- Verdict: APPROVE WITH REVISIONS APPLIED
 
 ## Round 1
 

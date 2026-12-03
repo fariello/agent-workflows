@@ -1,10 +1,9 @@
+---
+subject: vzk1iw
+subject_type: ipd
+---
+<!-- aw-managed: review metadata lives in .aw/records/meta/vzk1iw.jsonl; use aw show vzk1iw; agents read .aw/AGENT_QUICKSTART.md -->
 # Review findings: plan vzk1iw
-
-- Subject-Id: vzk1iw
-- Subject-Type: ipd
-- Reviewed-At: 2026-10-12
-- Reviewer: opencode/its_direct/pt3-claude-opus-5.5-1m-us
-- Verdict: APPROVE WITH REVISIONS APPLIED
 
 ## Round 1
 

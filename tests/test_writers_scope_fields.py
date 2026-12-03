@@ -19,7 +19,9 @@ import pytest
 
 from agent_workflows import artifact_meta as meta
 from agent_workflows import ipd_lifecycle as LC
+from agent_workflows.migrations import m0001_metadata_v2 as m0001
 from tests import support
+from tests.record_builder import RecordBuilder
 
 
 pytestmark = pytest.mark.core
@@ -65,30 +67,19 @@ def test_append_read_and_scope_exceptions_store_repo_relative_paths(
     repo_root, records_root, state_root = _setup_repo_layout(tmp_path)
     ctx = meta.legacy_context(repo_root)
 
-    res_create = meta.append(
+    res_create = meta.create(
         "scp001",
-        [
-            {
-                "op": "create",
-                "path": "plans/pending/scp001.ipd.md",
-                "fields": {
-                    "id": "scp001",
-                    "type": "ipd",
-                    "status": "approved",
-                    "set": "metastore",
-                    "order": 1,
-                },
-            }
-        ],
+        "ipd",
+        {
+            "status": "approved",
+            "set": "metastore",
+            "order": 1,
+        },
+        "# Plan\n",
+        destination="plans/pending/scp001.ipd.md",
         project_context=ctx,
     )
     assert res_create["committed"] is True
-
-    # Materialize mirror file so append's mirror update step exercises the real path.
-    pending_file = records_root / "plans" / "pending" / "scp001.ipd.md"
-    pending_file.write_text(
-        "---\nid: scp001\nstatus: approved\n---\n# Plan\n", encoding="utf-8"
-    )
 
     res_fin = meta.append(
         "scp001",
@@ -269,19 +260,39 @@ def test_ev_path_and_fields_path_input_safety_refusals(tmp_path: Path) -> None:
             )
 
 
-def test_reason_newlines_allowed_and_legacy_writer_threads_repo_root(
+def test_reason_newlines_allowed_and_log_writer_threads_repo_root(
     tmp_path: Path,
 ) -> None:
-    """(3c) Raw newlines in reason pass validation and legacy writers thread repo_root."""
+    """(3c) Raw newlines in reason pass validation and log append enforces repo_root containment."""
     repo_root, records_root, _ = _setup_repo_layout(tmp_path)
     outside = tmp_path / "outside"
     outside.mkdir()
     (repo_root / "escape_link").symlink_to(outside)
 
-    plan_path = records_root / "plans" / "pending" / "leg001.ipd.md"
-    plan_path.write_text(
-        "# IPD: Legacy\n\n- Id: leg001\n- Status: approved\n", encoding="utf-8"
+    plan_path = RecordBuilder(repo_root).materialize(
+        "ipd",
+        id6="leg001",
+        fields={
+            "status": "approved",
+            "plan_role": "child",
+            "title": "Containment Plan",
+            "author": "tester",
+            "set": "demo",
+            "order": 1,
+            "scope_paths": "agent_workflows/x.py",
+            "item_dependencies": "none",
+            "priority": "medium",
+            "work_kind": "chore",
+            "highest_e_allocated": "01",
+            "approval": "2026-11-09, recorded: ok",
+        },
+        body="# IPD: Containment Plan\n\n## Goal\nG\n",
+        destination="plans/pending/leg001.ipd.md",
+        overwrite=True,
     )
+    log_path = records_root / "meta" / "leg001.jsonl"
+    plan_before = hashlib.sha256(plan_path.read_bytes()).hexdigest()
+    log_before = hashlib.sha256(log_path.read_bytes()).hexdigest()
 
     # Raw newlines in reason pass validate_new_events when path resolves inside repo_root.
     ev_newline_reason = _base_event(
@@ -297,17 +308,15 @@ def test_reason_newlines_allowed_and_legacy_writer_threads_repo_root(
         "ipd", [ev_newline_reason], records_root=records_root, repo_root=repo_root
     )
 
-    render_spec = meta.LegacyRender(
-        tag="executed",
-        day="2026-11-09",
-        actor_label="aw ipd finalize",
-        status="executed",
-    )
-
-    # Refused when escape_link points outside repo_root via render_legacy_text,
-    # write_legacy, and append_legacy (proving repo_root is threaded before rendering).
+    # Refused when escape_link points outside repo_root via artifact_meta.append (dry-run and live).
+    ctx = meta.legacy_context(repo_root)
     bad_events = [
-        {"op": "transition", "from": "approved", "to": "executed"},
+        {
+            "op": "transition",
+            "from": "approved",
+            "to": "executed",
+            "path": "plans/executed/leg001.ipd.md",
+        },
         {"op": "unset", "fields": ["approval"]},
         {
             "op": "set",
@@ -319,36 +328,17 @@ def test_reason_newlines_allowed_and_legacy_writer_threads_repo_root(
             },
         },
     ]
-    with pytest.raises(ValueError, match="must resolve inside repository root"):
-        meta.render_legacy_text(
-            plan_path.read_text(encoding="utf-8"),
-            bad_events,
-            record_type="ipd",
-            render=render_spec,
-            repo_root=repo_root,
-            from_status="approved",
-        )
-
-    target = meta.LegacyTarget(plan_path, "plans", "leg001")
-    with pytest.raises(ValueError, match="must resolve inside repository root"):
-        meta.write_legacy(
-            target,
-            bad_events,
-            render=render_spec,
-            repo_root=repo_root,
-            from_status="approved",
-            dry_run=True,
-        )
-
-    with pytest.raises(ValueError, match="must resolve inside repository root"):
-        meta.append_legacy(
-            target,
-            bad_events,
-            render=render_spec,
-            repo_root=repo_root,
-            from_status="approved",
-            dry_run=True,
-        )
+    for dry_run in (True, False):
+        with pytest.raises(ValueError, match="must resolve inside repository root"):
+            meta.append(
+                "leg001",
+                bad_events,
+                expect_seq=1,
+                project_context=ctx,
+                dry_run=dry_run,
+            )
+    assert hashlib.sha256(plan_path.read_bytes()).hexdigest() == plan_before
+    assert hashlib.sha256(log_path.read_bytes()).hexdigest() == log_before
 
 
 @pytest.mark.parametrize("records_parent", [".aw", ".agents"])
@@ -422,33 +412,82 @@ def _commit_all(repo_root: Path, message: str) -> None:
     subprocess.run(["git", "commit", "-q", "-m", message], cwd=repo_root, check=True)
 
 
-def _completed_child_plan_text(
+def _completed_child_plan_body(title: str = "Demo plan") -> str:
+    return (
+        f"# IPD: {title}\n\n"
+        "## Concern\n\nImplement the change.\n\n"
+        "## Scope\n\nScoped edit.\n\n"
+        "## Goal\n\nDeliver change.\n\n"
+        "## Detailed Implementation Checklist (TODO)\n\n"
+        "- [x] E-01 Work item\n"
+        "  - Depends on: none\n"
+        "  - Expected outcome: done\n"
+        "  - Execution state: performed\n\n"
+        "## Project conventions discovered (Step 0)\n\nNone.\n\n"
+        "## Findings\n\nNone.\n\n"
+        "## Proposed changes (ordered, validatable)\n\n1. E-01.\n\n"
+        "## Deferred / out of scope (with reason)\n\n- None.\n\n"
+        "## Scope check\n\n- None.\n\n"
+        "## Required tests / validation\n\n- None.\n\n"
+        "## Spec / documentation sync\n\n- None.\n\n"
+        "## Open questions\n\n- None.\n\n"
+        "## Validation and cross-check (verify before reporting done)\n\n"
+        "- [x] V-01 validates E-01\n"
+        "  - Required evidence: paste output\n"
+        "  - Observed evidence: done, verified.\n"
+        "  - Result: pass\n\n"
+        "## Approval and execution gate\n\n"
+        "- Size assessment: standard\n"
+        "- Cohesion rationale: not required\n"
+    )
+
+
+def _create_completed_child_plan(
+    repo: Path,
     *,
     plan_id: str,
+    plan_name: str,
     set_name: str = "demo",
     order: int = 1,
     status: str = "approved",
+    bucket: str = "pending",
     scope_paths: str = "agent_workflows/demo.py",
-) -> str:
-    txt = support.ready_plan_text(
-        plan_id=plan_id,
-        kind="child",
-        set_name=set_name,
-        order=order,
-        status=status,
-        scope_paths=scope_paths,
+) -> Path:
+    fields: Dict[str, Any] = {
+        "status": status,
+        "plan_role": "child",
+        "title": f"Plan {plan_id}",
+        "author": "tester",
+        "set": set_name,
+        "order": order,
+        "scope_paths": scope_paths,
+        "item_dependencies": "none",
+        "priority": "medium",
+        "work_kind": "chore",
+        "highest_e_allocated": "01",
+    }
+    if status == "approved":
+        fields["approval"] = "2026-11-09, human: approved"
+    return RecordBuilder(repo).materialize(
+        "ipd",
+        id6=plan_id,
+        fields=fields,
+        body=_completed_child_plan_body(f"Plan {plan_id}"),
+        destination=f"plans/{bucket}/{plan_name}",
+        events=[
+            {
+                "op": "review",
+                "round": 1,
+                "review_kind": "gate",
+                "verdict": "APPROVE",
+                "readiness": "go-pending-approval",
+                "observed_day": "2026-11-09",
+                "reviewer": "tester",
+                "message": "APPROVE",
+            }
+        ],
+        overwrite=True,
     )
-    txt = txt.replace("- [ ] E-01 ", "- [x] E-01 ", 1).replace(
-        "  - Execution state: pending", "  - Execution state: performed", 1
-    )
-    txt = (
-        txt.replace("- [ ] V-01 validates E-01", "- [x] V-01 validates E-01", 1)
-        .replace(
-            "  - Observed evidence:\n", "  - Observed evidence: done, verified.\n", 1
-        )
-        .replace("  - Result: pending", "  - Result: pass", 1)
-    )
-    return txt
 
 
 def _read_scope_exceptions(
@@ -471,32 +510,22 @@ def _replay_scope_payload_on_log(
     id6: str,
     scope_fields: Dict[str, Any] | None,
 ) -> tuple[meta.State, List[tuple[Any, ...]]]:
-    log_repo = tmp_path / f"log_{id6}"
     _, records_root, state_root = _setup_repo_layout(tmp_path / f"wrap_{id6}")
-    del log_repo
     ctx = meta.legacy_context(records_root.parent.parent)
-    res_create = meta.append(
+    res_create = meta.create(
         id6,
-        [
-            {
-                "op": "create",
-                "path": f"plans/pending/{id6}.ipd.md",
-                "fields": {
-                    "id": id6,
-                    "type": "ipd",
-                    "status": "approved",
-                    "approval": "2026-11-09, human: approved",
-                    "set": "demo",
-                    "order": 1,
-                },
-            }
-        ],
+        "ipd",
+        {
+            "status": "approved",
+            "approval": "2026-11-09, human: approved",
+            "set": "demo",
+            "order": 1,
+        },
+        "# Plan\n",
+        destination=f"plans/pending/{id6}.ipd.md",
         project_context=ctx,
     )
     assert res_create["committed"] is True
-    (records_root / "plans" / "pending" / f"{id6}.ipd.md").write_text(
-        f"---\nid: {id6}\nstatus: approved\n---\n# Plan\n", encoding="utf-8"
-    )
 
     events: List[Dict[str, Any]] = [
         {
@@ -519,18 +548,17 @@ def _replay_scope_payload_on_log(
 
 
 def test_phase_b_finalize_and_log_replay_exceeded(tmp_path: Path) -> None:
-    """Phase-B finalize exceeded writes - Scope-Exceeded: and replays untrimmed reasons on log."""
+    """Finalize exceeded writes untrimmed reasons to log and projects scope_exceptions without inline bullet."""
     repo, records_root, state_root = _setup_repo_layout(tmp_path)
     _init_git_repo(repo)
     LC.clear_checkout_control_root_cache()
     plan_id = "scpf01"
     plan_name = f"20261109-demo-01-{plan_id}-exceeded.ipd.md"
-    plan_path = records_root / "plans" / "pending" / plan_name
-    plan_path.write_text(
-        _completed_child_plan_text(
-            plan_id=plan_id, scope_paths="agent_workflows/demo.py"
-        ),
-        encoding="utf-8",
+    plan_path = _create_completed_child_plan(
+        repo,
+        plan_id=plan_id,
+        plan_name=plan_name,
+        scope_paths="agent_workflows/demo.py",
     )
     (repo / "agent_workflows" / "demo.py").write_text("v1\n", encoding="utf-8")
     _commit_all(repo, "init")
@@ -568,23 +596,17 @@ def test_phase_b_finalize_and_log_replay_exceeded(tmp_path: Path) -> None:
 
     executed_path = records_root / "plans" / "executed" / plan_name
     executed_text = executed_path.read_text(encoding="utf-8")
-    expected_clean = ("reason  with parens and newline " + ("x" * 210)).strip()[
-        :200
-    ] + "..."
-    assert (
-        f"- Scope-Exceeded: agent_workflows/extra.py ({expected_clean})\n"
-        in executed_text
-    )
+    assert "- Scope-Exceeded:" not in executed_text
 
     ctx = meta.legacy_context(repo)
-    st_legacy = meta.read(plan_id, project_context=ctx)
-    assert st_legacy.fields["scope_result"] == "exceeded"
-    assert st_legacy.fields["out_of_scope_paths"] == [
-        {"path": "agent_workflows/extra.py", "reason": expected_clean}
+    st_fin = meta.read(plan_id, project_context=ctx)
+    assert st_fin.fields["scope_result"] == "exceeded"
+    assert st_fin.fields["out_of_scope_paths"] == [
+        {"path": "agent_workflows/extra.py", "reason": raw_reason}
     ]
-    assert st_legacy.fields["scope_exceeded_raw"] is None
+    assert st_fin.fields["widened_paths"] == []
     assert _read_scope_exceptions(records_root, state_root, plan_id) == [
-        (1, "agent_workflows/extra.py", expected_clean, "out-of-scope", "checkpoint")
+        (1, "agent_workflows/extra.py", raw_reason, "out-of-scope", "finalize")
     ]
 
     # Log-backed replay preserves full untrimmed reason with ';()' and '\n' intact.
@@ -605,22 +627,22 @@ def test_phase_b_finalize_and_log_replay_exceeded(tmp_path: Path) -> None:
 def test_phase_b_finalize_and_log_replay_widened(
     tmp_path: Path, committed: bool
 ) -> None:
-    """Phase-B finalize widened (committed and uncommitted) omits - Scope-Exceeded: and replays on log."""
+    """Finalize widened (committed and uncommitted) omits - Scope-Exceeded: and persists widened_paths."""
     repo, records_root, state_root = _setup_repo_layout(tmp_path)
     _init_git_repo(repo)
     LC.clear_checkout_control_root_cache()
     plan_id = "scpf02" if committed else "scpf03"
     plan_name = f"20261109-demo-01-{plan_id}-widened.ipd.md"
-    plan_path = records_root / "plans" / "pending" / plan_name
-    plan_path.write_text(
-        _completed_child_plan_text(
-            plan_id=plan_id, scope_paths="agent_workflows/demo.py"
-        ),
-        encoding="utf-8",
+    plan_path = _create_completed_child_plan(
+        repo,
+        plan_id=plan_id,
+        plan_name=plan_name,
+        scope_paths="agent_workflows/demo.py",
     )
     (repo / "agent_workflows" / "demo.py").write_text("v1\n", encoding="utf-8")
     _commit_all(repo, "init")
 
+    ctx = meta.legacy_context(repo)
     raw_reason = "widened ; (with parens) reason"
     with support.coordinator_role():
         b_res = LC.begin(
@@ -629,13 +651,20 @@ def test_phase_b_finalize_and_log_replay_widened(
         assert b_res.exit_code == LC.EXIT_OK, b_res.message
 
         (repo / "agent_workflows" / "demo.py").write_text("v2\n", encoding="utf-8")
-        plan_path.write_text(
-            plan_path.read_text(encoding="utf-8").replace(
-                "- Scope-Paths: agent_workflows/demo.py",
-                "- Scope-Paths: agent_workflows/demo.py, tests/test_extra.py",
-            ),
-            encoding="utf-8",
+        widen_res = meta.append(
+            plan_id,
+            [
+                {
+                    "op": "set",
+                    "fields": {
+                        "scope_paths": "agent_workflows/demo.py, tests/test_extra.py"
+                    },
+                }
+            ],
+            project_context=ctx,
+            actor={"tool": "test"},
         )
+        assert widen_res["committed"] is True
         (repo / "tests" / "test_extra.py").write_text("extra test\n", encoding="utf-8")
         if committed:
             _commit_all(repo, "widen and commit test_extra.py")
@@ -646,7 +675,7 @@ def test_phase_b_finalize_and_log_replay_widened(
                     "add",
                     "--",
                     "agent_workflows/demo.py",
-                    str(plan_path.relative_to(repo)),
+                    f".aw/records/meta/{plan_id}.jsonl",
                 ],
                 cwd=repo,
                 check=True,
@@ -684,12 +713,15 @@ def test_phase_b_finalize_and_log_replay_widened(
     executed_path = records_root / "plans" / "executed" / plan_name
     assert "- Scope-Exceeded:" not in executed_path.read_text(encoding="utf-8")
 
-    ctx = meta.legacy_context(repo)
-    st_legacy = meta.read(plan_id, project_context=ctx)
-    assert st_legacy.fields["scope_result"] is None
-    assert st_legacy.fields["out_of_scope_paths"] is None
-    assert st_legacy.fields["widened_paths"] is None
-    assert _read_scope_exceptions(records_root, state_root, plan_id) == []
+    st_fin = meta.read(plan_id, project_context=ctx)
+    assert st_fin.fields["scope_result"] == "widened"
+    assert st_fin.fields["out_of_scope_paths"] == []
+    assert st_fin.fields["widened_paths"] == [
+        {"path": "tests/test_extra.py", "reason": raw_reason}
+    ]
+    assert _read_scope_exceptions(records_root, state_root, plan_id) == [
+        (1, "tests/test_extra.py", raw_reason, "widened", "finalize")
+    ]
 
     log_id = "logwd1" if committed else "logwd2"
     st_log, log_rows = _replay_scope_payload_on_log(
@@ -704,18 +736,17 @@ def test_phase_b_finalize_and_log_replay_widened(
 
 
 def test_phase_b_finalize_and_log_replay_within(tmp_path: Path) -> None:
-    """Phase-B finalize within omits - Scope-Exceeded:, reads None in phase B, and replays within on log."""
+    """Finalize within omits - Scope-Exceeded: and records scope_result='within' in log."""
     repo, records_root, state_root = _setup_repo_layout(tmp_path)
     _init_git_repo(repo)
     LC.clear_checkout_control_root_cache()
     plan_id = "scpf04"
     plan_name = f"20261109-demo-01-{plan_id}-within.ipd.md"
-    plan_path = records_root / "plans" / "pending" / plan_name
-    plan_path.write_text(
-        _completed_child_plan_text(
-            plan_id=plan_id, scope_paths="agent_workflows/demo.py"
-        ),
-        encoding="utf-8",
+    plan_path = _create_completed_child_plan(
+        repo,
+        plan_id=plan_id,
+        plan_name=plan_name,
+        scope_paths="agent_workflows/demo.py",
     )
     (repo / "agent_workflows" / "demo.py").write_text("v1\n", encoding="utf-8")
     _commit_all(repo, "init")
@@ -750,10 +781,10 @@ def test_phase_b_finalize_and_log_replay_within(tmp_path: Path) -> None:
     assert "- Scope-Exceeded:" not in executed_path.read_text(encoding="utf-8")
 
     ctx = meta.legacy_context(repo)
-    st_legacy = meta.read(plan_id, project_context=ctx)
-    assert st_legacy.fields["scope_result"] is None
-    assert st_legacy.fields["out_of_scope_paths"] is None
-    assert st_legacy.fields["widened_paths"] is None
+    st_fin = meta.read(plan_id, project_context=ctx)
+    assert st_fin.fields["scope_result"] == "within"
+    assert st_fin.fields["out_of_scope_paths"] == []
+    assert st_fin.fields["widened_paths"] == []
     assert _read_scope_exceptions(records_root, state_root, plan_id) == []
 
     st_log, log_rows = _replay_scope_payload_on_log(
@@ -766,42 +797,87 @@ def test_phase_b_finalize_and_log_replay_within(tmp_path: Path) -> None:
 
 
 def test_phase_b_retire_orchestrator_rollup_and_log_replay(tmp_path: Path) -> None:
-    """Orchestrator rollup omits scope fields in both phase B and log replay."""
+    """Orchestrator rollup omits scope fields in both live retire_orchestrator and log replay."""
     repo, records_root, state_root = _setup_repo_layout(tmp_path)
     _init_git_repo(repo)
     LC.clear_checkout_control_root_cache()
 
     child_id = "cld001"
     child_name = f"20261109-demo-01-{child_id}-child.ipd.md"
-    (records_root / "plans" / "executed" / child_name).write_text(
-        _completed_child_plan_text(
-            plan_id=child_id,
-            set_name="demo",
-            order=1,
-            status="executed",
-            scope_paths="agent_workflows/demo.py",
-        ),
-        encoding="utf-8",
+    _create_completed_child_plan(
+        repo,
+        plan_id=child_id,
+        plan_name=child_name,
+        set_name="demo",
+        order=1,
+        status="executed",
+        bucket="executed",
+        scope_paths="agent_workflows/demo.py",
     )
 
     orch_id = "orc001"
     orch_name = f"20261109-demo-00-{orch_id}-orch.ipd.md"
-    orch_text = support.ready_plan_text(
-        plan_id=orch_id,
-        kind="orchestrator",
-        set_name="demo",
-        order=0,
-        status="approved",
-        scope_paths="grandfathered",
+    orch_path = RecordBuilder(repo).materialize(
+        "ipd",
+        id6=orch_id,
+        fields={
+            "status": "approved",
+            "plan_role": "orchestrator",
+            "title": f"Orch {orch_id}",
+            "author": "tester",
+            "set": "demo",
+            "order": 0,
+            "scope_paths": "grandfathered",
+            "item_dependencies": "none",
+            "priority": "medium",
+            "work_kind": "chore",
+            "highest_e_allocated": "01",
+            "approval": "2026-11-09, human: approved",
+        },
+        body=(
+            f"# IPD: Orch {orch_id}\n\n"
+            "## Concern\n\nCoordinate set.\n\n"
+            "## Scope\n\nCoordinate children.\n\n"
+            "## Goal\n\nCoordinate.\n\n"
+            "## Detailed Implementation Checklist (TODO)\n\n"
+            "### Task group 1: Child confirmation\n\n"
+            f"- [ ] E-01 CONFIRM {child_id} REACHED executed\n"
+            "  - Depends on: none\n"
+            f"  - Expected outcome: {child_id} reached executed\n"
+            "  - Execution state: pending\n\n"
+            "## Child IPDs, sequence, and dependencies\n\n"
+            "| Order | Id | Child | Depends on |\n"
+            "|---|---|---|---|\n"
+            f"| 01 | {child_id} | child 01 | none |\n\n"
+            "## Completion criteria (the whole Set is done only when)\n\n"
+            f"- `{child_id}` is executed.\n\n"
+            "## Cross-IPD validation\n\nNone.\n\n"
+            "## Deferred / out of scope (with reason)\n\n- None.\n\n"
+            "## Scope check\n\n- None.\n\n"
+            "## Required tests / validation\n\n- None.\n\n"
+            "## Open questions\n\n- None.\n\n"
+            "## Validation and cross-check (verify before reporting the Set complete)\n\n"
+            "- [ ] V-01 validates E-01\n"
+            f"  - Required evidence: {child_id} reached executed\n"
+            "  - Observed evidence:\n"
+            "  - Result: pending\n\n"
+            "## Approval and execution gate\n\nApproved.\n"
+        ),
+        destination=f"plans/pending/{orch_name}",
+        events=[
+            {
+                "op": "review",
+                "round": 1,
+                "review_kind": "gate",
+                "verdict": "APPROVE",
+                "readiness": "go-pending-approval",
+                "observed_day": "2026-11-09",
+                "reviewer": "tester",
+                "message": "APPROVE",
+            }
+        ],
+        overwrite=True,
     )
-    orch_text = (
-        orch_text.replace("c0ch01", child_id)
-        .replace("TODO child plan filename", child_name)
-        .replace("TODO what it does.", "child 01")
-        .replace("### Task group 1: TODO", "### Task group 1: Child confirmation")
-    )
-    orch_path = records_root / "plans" / "pending" / orch_name
-    orch_path.write_text(orch_text, encoding="utf-8")
     _commit_all(repo, "init orchestrator set")
 
     with support.coordinator_role():
@@ -822,27 +898,26 @@ def test_phase_b_retire_orchestrator_rollup_and_log_replay(tmp_path: Path) -> No
     assert "- Scope-Exceeded:" not in executed_orch.read_text(encoding="utf-8")
 
     ctx = meta.legacy_context(repo)
-    st_legacy = meta.read(orch_id, project_context=ctx)
-    assert st_legacy.fields["scope_result"] is None
-    assert st_legacy.fields["out_of_scope_paths"] is None
-    assert st_legacy.fields["widened_paths"] is None
+    st_orch = meta.read(orch_id, project_context=ctx)
+    assert st_orch.fields.get("scope_result") is None
+    assert st_orch.fields.get("out_of_scope_paths") is None
+    assert st_orch.fields.get("widened_paths") is None
     assert _read_scope_exceptions(records_root, state_root, orch_id) == []
 
     st_log, log_rows = _replay_scope_payload_on_log(
         tmp_path, id6="logro1", scope_fields=None
     )
-    assert st_log.fields["scope_result"] is None
-    assert st_log.fields["out_of_scope_paths"] is None
-    assert st_log.fields["widened_paths"] is None
+    assert st_log.fields.get("scope_result") is None
+    assert st_log.fields.get("out_of_scope_paths") is None
+    assert st_log.fields.get("widened_paths") is None
     assert log_rows == []
 
 
 def test_legacy_loader_scope_exceeded_raw_and_metadata_region_boundary(
     tmp_path: Path,
 ) -> None:
-    """Malformed - Scope-Exceeded: sets scope_exceeded_raw; body-prose bullet is ignored."""
-    repo, records_root, _ = _setup_repo_layout(tmp_path)
-    ctx = meta.legacy_context(repo)
+    """Malformed - Scope-Exceeded: sets scope_exceeded_raw; body-prose bullet is ignored (m0001 loader)."""
+    _repo, records_root, _ = _setup_repo_layout(tmp_path)
 
     mal_path = (
         records_root / "plans" / "executed" / "20261109-demo-01-mal001-malformed.ipd.md"
@@ -855,13 +930,13 @@ def test_legacy_loader_scope_exceeded_raw_and_metadata_region_boundary(
         "## Goal\nG\n",
         encoding="utf-8",
     )
-    st_mal = meta.read("mal001", project_context=ctx)
-    assert st_mal.fields["scope_result"] == "exceeded"
-    assert st_mal.fields["out_of_scope_paths"] == [
+    row_mal, _ = m0001.load_legacy_artifact(mal_path, records_root)
+    assert row_mal["fields"]["scope_result"] == "exceeded"
+    assert row_mal["fields"]["out_of_scope_paths"] == [
         {"path": "agent_workflows/a.py", "reason": "ok"}
     ]
     assert (
-        st_mal.fields["scope_exceeded_raw"]
+        row_mal["fields"]["scope_exceeded_raw"]
         == "agent_workflows/a.py (ok); bad_segment_without_parens"
     )
 
@@ -876,12 +951,12 @@ def test_legacy_loader_scope_exceeded_raw_and_metadata_region_boundary(
         "- Scope-Exceeded: agent_workflows/fake.py (quoted in body prose)\n",
         encoding="utf-8",
     )
-    st_body = meta.read("bdy001", project_context=ctx)
-    assert st_body.fields["scope_result"] is None
-    assert st_body.fields["out_of_scope_paths"] is None
+    row_body, _ = m0001.load_legacy_artifact(body_path, records_root)
+    assert row_body["fields"].get("scope_result") is None
+    assert row_body["fields"].get("out_of_scope_paths") is None
 
 
-def test_owned_scope_field_and_enum_refusals_on_legacy_and_log(
+def test_owned_scope_field_and_enum_refusals_on_log(
     tmp_path: Path,
 ) -> None:
     """Post-transition set/unset of scope fields and invalid scope_result raise ValueError with no disk change."""
@@ -889,41 +964,15 @@ def test_owned_scope_field_and_enum_refusals_on_legacy_and_log(
     _init_git_repo(repo)
     ctx = meta.legacy_context(repo)
 
-    # 1. Legacy executed plan on disk
-    leg_path = (
-        records_root / "plans" / "executed" / "20261109-demo-01-legref-refusal.ipd.md"
-    )
-    leg_path.write_text(
-        "# IPD: Legacy Executed\n\n"
-        "- Id: legref\n"
-        "- Status: executed\n"
-        "- Scope-Paths: agent_workflows/a.py\n\n"
-        "## Workflow history\n"
-        "- 2026-11-09 executed (aw set): status set to executed\n",
-        encoding="utf-8",
-    )
-    _commit_all(repo, "add executed legacy plan")
-    leg_sha_before = hashlib.sha256(leg_path.read_bytes()).hexdigest()
-    leg_target = meta.LegacyTarget(leg_path, "plans", "legref")
-    leg_render = meta.LegacyRender(
-        "same-status", "2026-11-09", "aw set", status="executed"
-    )
-
-    # 2. Log-backed executed plan on disk
+    # Log-backed executed plan on disk
     log_id = "logref"
-    meta.append(
+    meta.create(
         log_id,
-        [
-            {
-                "op": "create",
-                "path": f"plans/pending/{log_id}.ipd.md",
-                "fields": {"id": log_id, "type": "ipd", "status": "approved"},
-            }
-        ],
+        "ipd",
+        {"status": "approved"},
+        "# Plan\n",
+        destination=f"plans/pending/{log_id}.ipd.md",
         project_context=ctx,
-    )
-    (records_root / "plans" / "pending" / f"{log_id}.ipd.md").write_text(
-        f"---\nid: {log_id}\nstatus: approved\n---\n# Plan\n", encoding="utf-8"
     )
     meta.append(
         log_id,
@@ -949,7 +998,7 @@ def test_owned_scope_field_and_enum_refusals_on_legacy_and_log(
     log_path = records_root / "meta" / f"{log_id}.jsonl"
     log_sha_before = hashlib.sha256(log_path.read_bytes()).hexdigest()
 
-    # Post-transition set and unset of each finalize-owned field fail on both legacy and log
+    # Post-transition set and unset of each finalize-owned field fail on log
     sample_values: Dict[str, Any] = {
         "scope_result": "within",
         "out_of_scope_paths": [{"path": "agent_workflows/x.py", "reason": "late"}],
@@ -958,24 +1007,6 @@ def test_owned_scope_field_and_enum_refusals_on_legacy_and_log(
     for fname, fval in sample_values.items():
         with pytest.raises(ValueError, match="outside transition to executed append"):
             meta.append(
-                leg_target,
-                [{"op": "set", "fields": {fname: fval}}],
-                legacy_render=leg_render,
-                repo_root=repo,
-                project_context=ctx,
-                from_status="executed",
-            )
-        with pytest.raises(ValueError, match="refuse unset of finalize-owned field"):
-            meta.append(
-                leg_target,
-                [{"op": "unset", "fields": [fname]}],
-                legacy_render=leg_render,
-                repo_root=repo,
-                project_context=ctx,
-                from_status="executed",
-            )
-        with pytest.raises(ValueError, match="outside transition to executed append"):
-            meta.append(
                 log_id,
                 [{"op": "set", "fields": {fname: fval}}],
                 expect_seq=3,
@@ -989,7 +1020,7 @@ def test_owned_scope_field_and_enum_refusals_on_legacy_and_log(
                 project_context=ctx,
             )
 
-    # Invalid scope_result enum refuses in validate_event, validate_new_events, legacy append, and log append
+    # Invalid scope_result enum refuses in validate_event, validate_new_events, and log append
     bad_enum_ev = _base_event("set", fields={"scope_result": "invalid_enum"})
     with pytest.raises(ValueError, match="invalid scope_result"):
         meta.validate_event(bad_enum_ev, "ipd")
@@ -998,38 +1029,13 @@ def test_owned_scope_field_and_enum_refusals_on_legacy_and_log(
             "ipd", [bad_enum_ev], records_root=records_root, repo_root=repo
         )
 
-    leg_pending = (
-        records_root / "plans" / "pending" / "20261109-demo-01-legbad-bad.ipd.md"
-    )
-    leg_pending.write_text(
-        "# IPD: Pending\n\n- Id: legbad\n- Status: approved\n", encoding="utf-8"
-    )
-    leg_pending_before = hashlib.sha256(leg_pending.read_bytes()).hexdigest()
-    with pytest.raises(ValueError, match="invalid scope_result"):
-        meta.append(
-            meta.LegacyTarget(leg_pending, "plans", "legbad"),
-            [
-                {"op": "transition", "from": "approved", "to": "executed"},
-                {"op": "set", "fields": {"scope_result": "invalid_enum"}},
-            ],
-            legacy_render=meta.LegacyRender(
-                "executed", "2026-11-09", "aw set", status="executed"
-            ),
-            repo_root=repo,
-            project_context=ctx,
-            from_status="approved",
-        )
-
     log_bad_id = "logbad"
-    meta.append(
+    meta.create(
         log_bad_id,
-        [
-            {
-                "op": "create",
-                "path": f"plans/pending/{log_bad_id}.ipd.md",
-                "fields": {"id": log_bad_id, "type": "ipd", "status": "approved"},
-            }
-        ],
+        "ipd",
+        {"status": "approved"},
+        "# Plan\n",
+        destination=f"plans/pending/{log_bad_id}.ipd.md",
         project_context=ctx,
     )
     log_bad_path = records_root / "meta" / f"{log_bad_id}.jsonl"
@@ -1050,7 +1056,5 @@ def test_owned_scope_field_and_enum_refusals_on_legacy_and_log(
             project_context=ctx,
         )
 
-    assert hashlib.sha256(leg_path.read_bytes()).hexdigest() == leg_sha_before
     assert hashlib.sha256(log_path.read_bytes()).hexdigest() == log_sha_before
-    assert hashlib.sha256(leg_pending.read_bytes()).hexdigest() == leg_pending_before
     assert hashlib.sha256(log_bad_path.read_bytes()).hexdigest() == log_bad_before

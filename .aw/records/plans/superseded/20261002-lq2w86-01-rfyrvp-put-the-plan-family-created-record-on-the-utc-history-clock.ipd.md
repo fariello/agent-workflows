@@ -1,28 +1,17 @@
+---
+id: rfyrvp
+status: superseded
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/rfyrvp.jsonl; use `aw show rfyrvp`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Put the plan family created record on the UTC history clock the two in-flight clock plans classify as out of scope
 
-- Date: 2026-10-02
-- Kind: child
-- Concern: `ipd_authoring.run_scaffold` computes ONE local-clock date and spends it on TWO roles: the plan FILENAME prefix (correctly local per `DECISIONS.md` D55) and the plan's `draft`/`created` `## Workflow history` record (which spec `2vev8j` Section 4.4 rules must be UTC). So a plan authored inside the skew window records a history date that is a day behind the UTC date, and its own later transition record, written by the already-UTC `status_set.apply_status_change`, disagrees with it. Measured in this lane at HEAD `ebc28ee39` under `TZ=Pacific/Honolulu` (local `2026-10-01`, UTC `2026-10-02`): `aw ipd scaffold --apply` wrote `- 2026-10-01 draft (probe/agent): created.`, then `aw ipd set to-review` on the SAME file seconds later wrote `- 2026-10-02 to-review (aw set): ...`, so one file's history reads `2026-10-02` above `2026-10-01` while being strictly newest-first and strictly correct in order. This site is NOT covered by the two in-flight clock plans: `5ivkdh` E-05 explicitly classifies `ipd_authoring` as "plan `- Date:` and its compact filename date (D55, leave)" and declares no `ipd_authoring.py` path, and `ayhveg` derives its guard from `command_surface.COMMAND_INVENTORY` setter/note verbs, which reaches `ipd set` but NOT the `ipd scaffold` creation verb that writes this record.
-- Scope: IN: split the one overloaded date in `ipd_authoring.run_scaffold` so the FILENAME stays local per D55 while the `draft` history record it renders becomes UTC per `2vev8j` 4.4, and add the behavioral guard that no existing test provides for the plan family's created record. OUT, each with a reason recorded under "Deferred": the shared UTC helper and the backlog/specs/releases/readiness writers (owned by `5ivkdh`); the cross-spelling setter guard (owned by `ayhveg`); the records convergence closing the duplicate cluster (owned by `qjm4bg`); the plan `- Date:` front-matter field, which is not a history record; filename dates, which D55 rules LOCAL; and the four pre-existing suite failures.
-- Scope-Paths: agent_workflows/ipd_authoring.py, tests/test_ipd_authoring.py
-- Item-Dependencies: none
-- Status: superseded
-- From-Spec: 2vev8j
-- Work-Kind: bug
-- Priority: medium
-- From-Backlog: lq2w86
-- Blocks-Release: next
-- Set: lq2w86
-- Order: 1
-- Highest E allocated: 03
-- Author: opencode/its_direct/pt3-claude-opus-5-1m-us
-- Id: rfyrvp
+## Concern
 
-## Workflow history
-- 2026-10-03 superseded (aw set): Superseded by pending plan 9wcei0 which carries the scaffold clock fix per maintainer ruling
+`ipd_authoring.run_scaffold` computes ONE local-clock date and spends it on TWO roles: the plan FILENAME prefix (correctly local per `DECISIONS.md` D55) and the plan's `draft`/`created` `## Workflow history` record (which spec `2vev8j` Section 4.4 rules must be UTC). So a plan authored inside the skew window records a history date that is a day behind the UTC date, and its own later transition record, written by the already-UTC `status_set.apply_status_change`, disagrees with it. Measured in this lane at HEAD `ebc28ee39` under `TZ=Pacific/Honolulu` (local `2026-10-01`, UTC `2026-10-02`): `aw ipd scaffold --apply` wrote `- 2026-10-01 draft (probe/agent): created.`, then `aw ipd set to-review` on the SAME file seconds later wrote `- 2026-10-02 to-review (aw set): ...`, so one file's history reads `2026-10-02` above `2026-10-01` while being strictly newest-first and strictly correct in order. This site is NOT covered by the two in-flight clock plans: `5ivkdh` E-05 explicitly classifies `ipd_authoring` as "plan `- Date:` and its compact filename date (D55, leave)" and declares no `ipd_authoring.py` path, and `ayhveg` derives its guard from `command_surface.COMMAND_INVENTORY` setter/note verbs, which reaches `ipd set` but NOT the `ipd scaffold` creation verb that writes this record.
 
-- 2026-10-02 to-review (opencode/its_direct/pt3-claude-opus-5-1m-us): authored from backlog `lq2w86`. The authoring turn found that the item's own described symptom (the `backlog set` versus `aw set` divergence) is ALREADY owned by three review-ready plans, two of which name this item's cluster for closure, so re-fixing it would have produced a fourth colliding plan. Scoped instead to a genuine RESIDUAL measured in this lane at HEAD `ebc28ee39`: the plan family's own `created` record, which `5ivkdh` E-05 classifies as "leave" and which `ayhveg`'s setter-derived guard does not reach. The clock question itself was RESOLVED from repository evidence (spec `2vev8j` 4.4, approved and human-attested, rules history dates UTC; `DECISIONS.md` D55 rules filename dates LOCAL), so no maintainer decision gates this plan. Bare suite baseline at authoring: `4 failed, 4618 passed, 2 skipped` (all four failures pre-existing, named in F-07, and untouched by this plan).
-- 2026-10-02 draft (opencode/its_direct/pt3-claude-opus-5-1m-us): created.
+## Scope
+
+IN: split the one overloaded date in `ipd_authoring.run_scaffold` so the FILENAME stays local per D55 while the `draft` history record it renders becomes UTC per `2vev8j` 4.4, and add the behavioral guard that no existing test provides for the plan family's created record. OUT, each with a reason recorded under "Deferred": the shared UTC helper and the backlog/specs/releases/readiness writers (owned by `5ivkdh`); the cross-spelling setter guard (owned by `ayhveg`); the records convergence closing the duplicate cluster (owned by `qjm4bg`); the plan `- Date:` front-matter field, which is not a history record; filename dates, which D55 rules LOCAL; and the four pre-existing suite failures.
 
 ## Goal
 

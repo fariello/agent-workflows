@@ -1,17 +1,11 @@
-- Id: nwrb0j
-- Status: done
-- Close-Evidence: .aw/records/plans/executed/20260924-verdictread-01-xpta5g-classify-a-review-history-record-by-its-structure-not-by-rev.ipd.md
-- Graduated-To: verdictread
-- Blocks-Release: next
-- Set: nwrb0j
-- Priority: medium
-- Work-Kind: bug
-- Summary: A non-review history record labelled with a review word is read as a review verdict, so a descope or re-check narrating no-go negates its own plan
+---
+id: nwrb0j
+status: done
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/nwrb0j.jsonl; use `aw show nwrb0j`; agents read .aw/AGENT_QUICKSTART.md -->
+## Summary
 
-## Workflow history
-- 2026-10-11 done (aw set): status set to done
-- 2026-09-25 graduated (aw set): folded into verdictread plan xpta5g (one structural classifier fixes all three)
-- 2026-09-12 created (aw backlog): A non-review history record labelled with a review word is read as a review verdict, so a descope or re-check narrating no-go negates its own plan
+A non-review history record labelled with a review word is read as a review verdict, so a descope or re-check narrating no-go negates its own plan
 
 ## How this was found
 

@@ -1,11 +1,9 @@
+---
+subject: a6i03f
+subject_type: ipd
+---
+<!-- aw-managed: review metadata lives in .aw/records/meta/a6i03f.jsonl; use aw show a6i03f; agents read .aw/AGENT_QUICKSTART.md -->
 # Review findings: plan a6i03f
-
-- Subject-Id: a6i03f
-- Subject-Type: ipd
-- Reviewed-At: 2026-09-30
-- Reviewer: opencode/its_direct/pt3-claude-opus-5-1m-us
-- Verdict: REVIEWED - OPEN QUESTIONS
-- Findings: PR-701 (HIGH, open), PR-702 (HIGH, fixed), PR-703 (MEDIUM, fixed), PR-704 (MEDIUM, fixed), PR-705 (LOW, fixed)
 
 ## Round 1
 

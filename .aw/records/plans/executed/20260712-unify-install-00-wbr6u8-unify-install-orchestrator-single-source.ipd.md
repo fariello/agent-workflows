@@ -1,71 +1,32 @@
+---
+id: wbr6u8
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/wbr6u8.jsonl; use `aw show wbr6u8`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Unify the two install orchestrators behind one canonical path (root cause of the CLI drift)
 
-- Date: 2026-07-12
-- Concern: architecture / single-source-of-truth (P8) / drift prevention. `engine.run()` (behind the
-  thin `engine.main()` wrapper, used by `install-workflows.py`) and `cli._run_install` are TWO
-  hand-maintained orchestrators of the SAME install operation: `run()` inlines the sequence (calling
-  `install_all` directly), while the CLI path calls the shared core `install_into_repo`. That core
-  returns a result dict and does NOT itself run the pre-flight (`run_git_diagnostics`), the summary
-  (`print_summary`), or the commit prompt (`prompt_and_run_commit`) - each caller re-adds those around
-  it. That is exactly how the 1.2.1 bug (IPD 1837-01: `aw install` missing `run_git_diagnostics`) arose:
-  a step added to one orchestrator was never mirrored into the other. As long as two orchestrators
-  exist, this class of drift will recur (this session's comms scaffolding went into a shared LEAF,
-  `create_setup_artifacts`, so it did not add new drift - but the orchestration split remains).
-- Scope: `agent_workflows/engine.py` + `agent_workflows/cli.py`: extract ONE canonical install
-  orchestrator (a single function that runs pre-flight -> install_into_repo -> summary -> commit prompt,
-  with parameters for interactivity/dry-run/yes) that BOTH `engine.run()` (behind `engine.main()` /
-  `install-workflows.py`) and `cli._run_install` / `_install_all` / the `setup` flow call. Tests proving
-  both entry points drive the identical sequence. Docs/DECISIONS. Internal refactor with NO intended
-  user-facing behavior change; target a MINOR release (1.3.0) because it is a non-trivial internal
-  change, not a patch.
-- Status: executed
-- Approval: approved by Gabriele 2026-07-15 (interactive)
-- Author: opencode (its_direct/pt3-claude-opus-4.8-1m-us)
-- Id: wbr6u8
-- Set: unify-install (unify install orchestrator single source)
-- Order: 0
+## Concern
 
-## Workflow history
+architecture / single-source-of-truth (P8) / drift prevention. `engine.run()` (behind the
+thin `engine.main()` wrapper, used by `install-workflows.py`) and `cli._run_install` are TWO
+hand-maintained orchestrators of the SAME install operation: `run()` inlines the sequence (calling
+`install_all` directly), while the CLI path calls the shared core `install_into_repo`. That core
+returns a result dict and does NOT itself run the pre-flight (`run_git_diagnostics`), the summary
+(`print_summary`), or the commit prompt (`prompt_and_run_commit`) - each caller re-adds those around
+it. That is exactly how the 1.2.1 bug (IPD 1837-01: `aw install` missing `run_git_diagnostics`) arose:
+a step added to one orchestrator was never mirrored into the other. As long as two orchestrators
+exist, this class of drift will recur (this session's comms scaffolding went into a shared LEAF,
+`create_setup_artifacts`, so it did not add new drift - but the orchestration split remains).
 
-- 2026-07-12 to-review (its_direct/pt3-claude-opus-4.8-1m-us): raised during /plan-review-long of IPD
-  1837-01 when the maintainer asked whether the CLI and installer "should have a separate code base".
-  Root-caused the opposite: they are duplicated orchestrators (not separate enough), which is the P8
-  violation that produced the drift. 1837-01 patches the symptom for 1.2.1; this IPD removes the root
-  cause for 1.3.0. Complete proposal; born to-review.
-- 2026-07-12 /plan-review (its_direct/pt3-claude-opus-4.8-1m-us): APPROVE (no revisions). Verified
-  against source: `install_into_repo` returns a dict and does NOT call diagnostics/summary/commit (each
-  caller re-adds them - the drift root cause is real). Cross-plan check: touches engine.py + cli.py
-  orchestration, lands AFTER and SUPERSEDES 1837-01's CLI wiring (correctly stated); no edit overlap
-  with the 1.2.1 plans. Scope, deferrals (no behavior change; STOP-and-report if one is needed), and
-  the single-orchestrator tests are sound. No BLOCKER/HIGH; no findings. Status -> reviewed.
-- 2026-07-15 /plan-review RE-REVIEW (its_direct/pt3-claude-opus-4.8-1m-us): APPROVE WITH REVISIONS
-  APPLIED. Triggered by heavy repo change since 2026-07-12 (this session executed D79-D82; engine.py grew
-  comms scaffolding). Core thesis RE-VERIFIED still valid: `install_into_repo` (now engine.py:2645) is
-  still a pure dict core, and TWO orchestrations still exist - `engine.run()` (engine.py:2704, inlines
-  `install_all`) behind the thin `engine.main()` wrapper, vs. the CLI's `install_into_repo` path (cli.py
-  :375/:479/:737). Findings: PR-001 (HIGH) ALL line anchors stale (install_into_repo 2471->2645,
-  main 2654->2828, _run_install 300->328, etc.) - refreshed throughout. PR-002 (HIGH) the plan framed
-  `engine.main()` as the inlined orchestrator, but `main()` is now a thin wrapper and the orchestration
-  moved to `run()`; also 1837-01 has SHIPPED (executed), so its `_diagnostics_ok` wiring (cli.py:291) is
-  LIVE and this IPD now SUBSUMES it (dependency satisfied) rather than "lands after" - reframed. PR-003
-  (MEDIUM) pinned DECISIONS to D83 (D79-D82 taken) and refreshed test count 215->253. PR-004 (LOW)
-  em -> em/en dashes. OQ1-OQ3 remain reasonable non-blocking implementation leans (OQ2 updated for the
-  main/run split). No BLOCKER/HIGH left unfixed. Status stays reviewed (awaits human sign-off).
-- 2026-07-15 approved by Gabriele (interactive), then EXECUTED (its_direct/pt3-claude-opus-4.8-1m-us).
-  Hit a STOP-and-report at the study phase (the plan's "route ALL through ONE orchestrator" was too
-  blunt: `_install_all` is intentionally terse); maintainer approved the refined narrower approach
-  (recorded in the "Execution refinement" + "As-built" sections). Implemented D83: `install_into_repo`
-  is the single step core (canonical README-then-artifacts order; returns `migrated`; accepts+forwards
-  `yes`/`no_color`); `run()` now calls it; the 3 CLI sites forward the flags. Found + fixed a THIRD
-  drift during execution (CLI path did not forward `yes`, so `aw install --yes` silently preserved
-  customized shims - a real regression my first pass also re-triggered, caught by
-  `test_customization_protection`, then fixed by threading `yes` through). Added
-  `SingleSourceOrchestratorTests`. VALIDATION (actual): `python -m pytest -q` -> "254 passed, 1 skipped
-  in 55.62s". Manual: `aw install` vs `install-workflows.py` on a clean repo -> IDENTICAL filesets;
-  both proceed non-interactively on a dirty repo (exit 0); `aw install --yes` now overwrites a
-  customized shim (D83 fix confirmed). 0 em/en dashes; scope fence held (engine.py, cli.py,
-  test_installer.py + docs). DECISIONS D83 + CHANGELOG 1.3.0 (pending) + IPD as-built section. Status ->
-  executed; git mv to executed/. Ship in 1.3.0 via release-review Section 9.
+## Scope
+
+`agent_workflows/engine.py` + `agent_workflows/cli.py`: extract ONE canonical install
+orchestrator (a single function that runs pre-flight -> install_into_repo -> summary -> commit prompt,
+with parameters for interactivity/dry-run/yes) that BOTH `engine.run()` (behind `engine.main()` /
+`install-workflows.py`) and `cli._run_install` / `_install_all` / the `setup` flow call. Tests proving
+both entry points drive the identical sequence. Docs/DECISIONS. Internal refactor with NO intended
+user-facing behavior change; target a MINOR release (1.3.0) because it is a non-trivial internal
+change, not a patch.
 
 ## Project conventions discovered (Step 0, RE-VERIFIED against source at re-review 2026-07-15)
 

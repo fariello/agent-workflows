@@ -1,33 +1,19 @@
+---
+id: z7uxhf
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/z7uxhf.jsonl; use `aw show z7uxhf`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Add --poll-for-deps duration flag to aw agy run and aw oc run
-
-- Date: 2026-11-21
-- Kind: child
-- Concern: Operators running parallel `aw agy run` or `aw oc run` waves cannot queue a downstream wave while upstream prerequisites are executing in another terminal because `agent_workflows/runner_shared.py::enforce_freeze_time_refusal` rejects any unmet external dependency immediately with `[RUN-DEPENDENCY-UNSATISFIABLE]`. Adding a shared `--poll-for-deps DURATION` option lets a downstream run wait cleanly at pre-run initialization until actionable external dependencies reach their required state, while still failing immediately on permanently unsatisfiable dependencies or structural errors.
-- Scope: Add `--poll-for-deps DURATION` (accepting positive durations with `s`, `m`, `h`, or `d` suffixes) to `agent_workflows/runner_shared.py::RUN_POLICY_FLAGS`, implement duration parsing (`parse_poll_duration` / `resolve_poll_for_deps`), distinguish actionable waitable external dependencies from permanently unsatisfiable dependencies in `agent_workflows/runner_shared.py::enforce_freeze_time_refusal`, add a Ctrl-C-interruptible pre-run poll loop in `agent_workflows/runner_shared.py::initialize_run_core` ahead of run-directory creation, add behavioral tests in `tests/test_poll_for_deps.py`, and document the feature in `CHANGELOG.md`. EXCLUDES: mid-run polling inside `run_queue`, `--poll-timeout` limits, changes to `aw partition`, and changes to off-machine notification channels.
-- Scope-Paths: agent_workflows/runner_shared.py, tests/test_poll_for_deps.py, CHANGELOG.md, .aw/records/plans/pending/20261121-b7seii-01-z7uxhf-add-poll-for-deps-duration-flag-to-aw-agy-run-and-aw-oc-run.ipd.md
-- Item-Dependencies: none
-- Status: executed
-- Readiness: go-pending-approval
-- Review-Depth: standard
-- Work-Kind: feature
-- Priority: medium
-- From-Backlog: b7seii
-- Set: b7seii
-- Order: 1
-- Highest E allocated: 04
-- Author: antigravity/gemini
-- Id: z7uxhf
 
 > Write and proofread this plan per the technical writing standard, `.aw/system/workflows/technical-writing/technical-writing.md` (`.agents/workflows/technical-writing/technical-writing.md` in a legacy-layout install), including requirement 12 (diagrams).
 
-## Workflow history
+## Concern
 
-- 2026-11-22 executed (antigravity/gemini): Implement and verify --poll-for-deps duration flag on aw agy run and aw oc run
-- 2026-11-22 approved (aw set, --by-human): Maintainer directed: backlog, graduate, review and implement all in here
-- 2026-11-22 reviewed (aw set): APPROVE WITH REVISIONS APPLIED; PR-001..PR-002 FIXED
-- 2026-11-22 /plan-review (antigravity/gemini): APPROVE WITH REVISIONS APPLIED; PR-001..PR-002 FIXED; review record .aw/records/reviews/20261121-b7seii-01-z7uxhf-add-poll-for-deps-duration-flag-to-aw-agy-run-and-aw-oc-run.review.md
-- 2026-11-22 to-review (antigravity/gemini): authored review-ready child plan graduated from backlog b7seii.
-- 2026-11-22 draft (antigravity/gemini): created.
+Operators running parallel `aw agy run` or `aw oc run` waves cannot queue a downstream wave while upstream prerequisites are executing in another terminal because `agent_workflows/runner_shared.py::enforce_freeze_time_refusal` rejects any unmet external dependency immediately with `[RUN-DEPENDENCY-UNSATISFIABLE]`. Adding a shared `--poll-for-deps DURATION` option lets a downstream run wait cleanly at pre-run initialization until actionable external dependencies reach their required state, while still failing immediately on permanently unsatisfiable dependencies or structural errors.
+
+## Scope
+
+Add `--poll-for-deps DURATION` (accepting positive durations with `s`, `m`, `h`, or `d` suffixes) to `agent_workflows/runner_shared.py::RUN_POLICY_FLAGS`, implement duration parsing (`parse_poll_duration` / `resolve_poll_for_deps`), distinguish actionable waitable external dependencies from permanently unsatisfiable dependencies in `agent_workflows/runner_shared.py::enforce_freeze_time_refusal`, add a Ctrl-C-interruptible pre-run poll loop in `agent_workflows/runner_shared.py::initialize_run_core` ahead of run-directory creation, add behavioral tests in `tests/test_poll_for_deps.py`, and document the feature in `CHANGELOG.md`. EXCLUDES: mid-run polling inside `run_queue`, `--poll-timeout` limits, changes to `aw partition`, and changes to off-machine notification channels.
 
 ## Goal
 

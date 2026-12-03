@@ -1,10 +1,9 @@
+---
+subject: fo08zx
+subject_type: ipd
+---
+<!-- aw-managed: review metadata lives in .aw/records/meta/fo08zx.jsonl; use aw show fo08zx; agents read .aw/AGENT_QUICKSTART.md -->
 # Review findings: plan fo08zx
-
-- Subject-Id: fo08zx
-- Subject-Type: ipd
-- Reviewed-At: 2026-10-16
-- Reviewer: opencode/its_direct/pt3-claude-opus-5.5-1m-us
-- Verdict: APPROVE WITH REVISIONS APPLIED
 
 ## Round 1
 

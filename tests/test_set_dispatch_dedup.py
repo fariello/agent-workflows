@@ -48,31 +48,31 @@ def _setup_test_repo(root: Path, *, with_gate: bool = True) -> dict[str, Path]:
         capture_output=True,
     )
 
+    (root / ".gitignore").write_text(".aw/state/\n", encoding="utf-8")
+    rb = RecordBuilder(root)
     paths: dict[str, Path] = {}
 
     # Release relaaa
-    rel_dir = root / ".aw" / "records" / "releases"
-    rel_dir.mkdir(parents=True, exist_ok=True)
-    rel_path = rel_dir / "20260930-relaaa-01-relaaa-test-rel.release.md"
-    rel_path.write_text(
-        RecordBuilder().release(
+    paths["release"] = Path(
+        rb.release(
             version="1.0.0",
+            when="2026-09-30",
+            order=1,
+            slug="test-rel",
             id6="relaaa",
             status="planned",
             summary="Test Release",
             history=["- 2026-09-30 planned (tester): created"],
-            text_only=True,
-        ),
-        encoding="utf-8",
+        )
     )
-    paths["release"] = rel_path
 
     # Backlog item with gate
-    bk_dir = root / ".aw" / "records" / "backlog" / "open"
-    bk_dir.mkdir(parents=True, exist_ok=True)
-    bk_path = bk_dir / "20260930-bkl001-01-bkl001-test-bug.backlog.md"
-    bk_path.write_text(
-        RecordBuilder().backlog(
+    paths["backlog"] = Path(
+        rb.backlog(
+            when="2026-09-30",
+            set="bkl001",
+            order=1,
+            slug="test-bug",
             id6="bkl001",
             status="open",
             priority="medium",
@@ -80,60 +80,51 @@ def _setup_test_repo(root: Path, *, with_gate: bool = True) -> dict[str, Path]:
             summary="Test bug",
             blocks_release="relaaa" if with_gate else None,
             history=["- 2026-09-30 open (tester): created"],
-            text_only=True,
-        ),
-        encoding="utf-8",
+        )
     )
-    paths["backlog"] = bk_path
 
     # Backlog item without gate (resolvable ungated item)
-    bk_ungated_path = bk_dir / "20260930-bklung-01-bklung-ungated-item.backlog.md"
-    bk_ungated_path.write_text(
-        RecordBuilder().backlog(
+    paths["backlog_ungated"] = Path(
+        rb.backlog(
+            when="2026-09-30",
+            set="bklung",
+            order=1,
+            slug="ungated-item",
             id6="bklung",
             status="open",
             priority="medium",
             work_kind="chore",
             summary="Ungated task",
             history=["- 2026-09-30 open (tester): created"],
-            text_only=True,
-        ),
-        encoding="utf-8",
+        )
     )
-    paths["backlog_ungated"] = bk_ungated_path
 
     # Spec (ungated, draft)
-    spec_dir = root / ".aw" / "records" / "specs" / "draft"
-    spec_dir.mkdir(parents=True, exist_ok=True)
-    spec_path = spec_dir / "20260930-spc001-01-spc001-test-spec.spec.md"
-    spec_path.write_text(
-        RecordBuilder().spec(
+    paths["spec"] = Path(
+        rb.spec(
             title="Test Spec",
             when="2026-09-30",
+            order=1,
+            slug="test-spec",
             status="draft",
             id6="spc001",
             history=["- 2026-09-30 draft (tester): created"],
-            text_only=True,
-        ),
-        encoding="utf-8",
+        )
     )
-    paths["spec"] = spec_path
 
     # Spec (already carrying an existing gate)
-    spec_gtd_path = spec_dir / "20260930-spcgtd-01-spcgtd-gated-spec.spec.md"
-    spec_gtd_path.write_text(
-        RecordBuilder().spec(
+    paths["spec_gated"] = Path(
+        rb.spec(
             title="Gated Spec",
             when="2026-09-30",
+            order=1,
+            slug="gated-spec",
             status="draft",
             blocks_release="relorig",
             id6="spcgtd",
             history=["- 2026-09-30 draft (tester): created"],
-            text_only=True,
-        ),
-        encoding="utf-8",
+        )
     )
-    paths["spec_gated"] = spec_gtd_path
 
     subprocess.run(["git", "add", "-A"], cwd=root, check=True, capture_output=True)
     subprocess.run(
@@ -178,7 +169,7 @@ class TestSelfCommitDedup(unittest.TestCase):
             ).stdout.strip()
             self.assertEqual(msg, "chore(specs): set status to-review")
 
-            # Check commit content is single rename
+            # Check commit content is single spec rename plus companion metadata log
             status_out = (
                 subprocess.run(
                     ["git", "show", "--name-status", "--format=", "HEAD"],
@@ -190,15 +181,23 @@ class TestSelfCommitDedup(unittest.TestCase):
                 .stdout.strip()
                 .splitlines()
             )
+            rename_lines = [ln for ln in status_out if ln.startswith("R")]
+            meta_lines = [
+                ln for ln in status_out if ".aw/records/meta/spc001.jsonl" in ln
+            ]
             self.assertEqual(
-                len(status_out), 1, f"Expected 1 rename line, got: {status_out}"
+                len(rename_lines), 1, f"Expected 1 rename line, got: {status_out}"
             )
-            self.assertTrue(
-                status_out[0].startswith("R"),
-                f"Expected rename entry starting with 'R', got: {status_out[0]}",
+            self.assertEqual(
+                len(meta_lines), 1, f"Expected 1 metadata log update, got: {status_out}"
             )
-            self.assertIn("specs/draft/", status_out[0])
-            self.assertIn("specs/to-review/", status_out[0])
+            self.assertEqual(
+                len(status_out),
+                2,
+                f"Expected rename + meta log only, got: {status_out}",
+            )
+            self.assertIn("specs/draft/", rename_lines[0])
+            self.assertIn("specs/to-review/", rename_lines[0])
 
     def test_self_commit_specs_set_positional_creates_single_rename_commit(
         self,
@@ -235,7 +234,7 @@ class TestSelfCommitDedup(unittest.TestCase):
             ).stdout.strip()
             self.assertEqual(msg, "chore(specs): set status to-review")
 
-            # Check commit content is single rename
+            # Check commit content is single spec rename plus companion metadata log
             status_out = (
                 subprocess.run(
                     ["git", "show", "--name-status", "--format=", "HEAD"],
@@ -247,15 +246,23 @@ class TestSelfCommitDedup(unittest.TestCase):
                 .stdout.strip()
                 .splitlines()
             )
+            rename_lines = [ln for ln in status_out if ln.startswith("R")]
+            meta_lines = [
+                ln for ln in status_out if ".aw/records/meta/spc001.jsonl" in ln
+            ]
             self.assertEqual(
-                len(status_out), 1, f"Expected 1 rename line, got: {status_out}"
+                len(rename_lines), 1, f"Expected 1 rename line, got: {status_out}"
             )
-            self.assertTrue(
-                status_out[0].startswith("R"),
-                f"Expected rename entry starting with 'R', got: {status_out[0]}",
+            self.assertEqual(
+                len(meta_lines), 1, f"Expected 1 metadata log update, got: {status_out}"
             )
-            self.assertIn("specs/draft/", status_out[0])
-            self.assertIn("specs/to-review/", status_out[0])
+            self.assertEqual(
+                len(status_out),
+                2,
+                f"Expected rename + meta log only, got: {status_out}",
+            )
+            self.assertIn("specs/draft/", rename_lines[0])
+            self.assertIn("specs/to-review/", rename_lines[0])
 
     def test_self_commit_unrelated_staged_file_preserved(self) -> None:
         """(c) with unrelated staged file present, neither spelling folds it in and it survives staged."""

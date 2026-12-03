@@ -1,29 +1,17 @@
+---
+id: aoy1uk
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/aoy1uk.jsonl; use `aw show aoy1uk`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Delete the redundant len(TERMINAL_STATES_CANONICAL) == 14 count literal from test_canonical_terminal_states_set
 
-- Date: 2026-10-11
-- Kind: child
-- Concern: `tests/test_terminal_status_vocabulary.py::TestTerminalStatusVocabularyDefinitions::test_canonical_terminal_states_set` asserts `self.assertEqual(runner_shared.TERMINAL_STATES_CANONICAL, EXPECTED_CANONICAL_STATES)` and then, on the next statement, `self.assertEqual(len(runner_shared.TERMINAL_STATES_CANONICAL), 14)`. The first assertion fixes every member BY NAME against a hand-written module-level table, so the count is strictly implied by it and can never fail on its own; it only adds a second number to update when the canonical vocabulary legitimately grows, which is the count-pin shape `GUIDING_PRINCIPLES.md` P16 prohibits and the shape Set `structpin` exists to remove. This is the third instance found by plan `44c42h`'s scan and filed at its review as backlog `rdtme9`.
-- Scope: Delete exactly ONE source line, `self.assertEqual(len(runner_shared.TERMINAL_STATES_CANONICAL), 14)`, from that one test, adding no replacement. KEEP the preceding name-level equality and every other line of the file, including the `EXPECTED_CANONICAL_STATES` table and the test's docstring. EXCLUDES the three bare count literals in `tests/test_runwire_verifier_authority.py::test_set_level_checks` part (c), which are a DIFFERENT shape (no name-level equality beside them) filed separately as backlog `2n9y3f`; EXCLUDES the module docstring's stale "12 canonical terminal states" prose count; EXCLUDES any production change and any new test.
-- Scope-Paths: tests/test_terminal_status_vocabulary.py
-- Item-Dependencies: none
-- Status: executed
-- Readiness: go-pending-approval
-- Work-Kind: chore
-- Priority: low
-- From-Backlog: rdtme9
-- Set: structpin
-- Order: 7
-- Highest E allocated: 01
-- Author: opencode/its_direct-pt3-claude-opus-5.5-1m-us
-- Id: aoy1uk
+## Concern
 
-## Workflow history
-- 2026-10-13 executed (aw agy run model=Gemini-3.8-Flash-High): aw agy run self-finalize: aoy1uk verified (set structpin, attempt 1).
-- 2026-10-12 approved (aw set): status set to approved
-- 2026-10-12 reviewed (aw set): /plan-review (opencode/its_direct-pt3-claude-opus-5.5-1m-us): APPROVE WITH REVISIONS APPLIED; PR-001. Re-verified at HEAD ff5f9937d: target and table as F-01 states, 16 passed, F-02 mutation reproduced (growth 'probe-15th-state' 1 failed; shrink 'retired' 1 failed), F-04 site present, F-06 no other pending plan declares the file. Gate rewritten into a full execution contract.
+`tests/test_terminal_status_vocabulary.py::TestTerminalStatusVocabularyDefinitions::test_canonical_terminal_states_set` asserts `self.assertEqual(runner_shared.TERMINAL_STATES_CANONICAL, EXPECTED_CANONICAL_STATES)` and then, on the next statement, `self.assertEqual(len(runner_shared.TERMINAL_STATES_CANONICAL), 14)`. The first assertion fixes every member BY NAME against a hand-written module-level table, so the count is strictly implied by it and can never fail on its own; it only adds a second number to update when the canonical vocabulary legitimately grows, which is the count-pin shape `GUIDING_PRINCIPLES.md` P16 prohibits and the shape Set `structpin` exists to remove. This is the third instance found by plan `44c42h`'s scan and filed at its review as backlog `rdtme9`.
 
-- 2026-10-12 to-review (opencode/its_direct-pt3-claude-opus-5.5-1m-us): Authored from backlog `rdtme9`, filed at plan `44c42h`'s review (PR-404) from its Deferred row. Every claim MEASURED at HEAD `9e94438c7`. Unlike sibling `9g97e5`, whose item inherited a false "name-level equality on the line above" premise, the premise here is TRUE and was proven by in-process mutation in both directions (F-02): the name-level equality fails first on growth and on shrink, so the literal is unreachable as a failure. Filed backlog `2n9y3f` for the adjacent but differently-shaped literals in `tests/test_runwire_verifier_authority.py` rather than widening scope.
-- 2026-10-12 draft (opencode/its_direct-pt3-claude-opus-5.5-1m-us): created.
+## Scope
+
+Delete exactly ONE source line, `self.assertEqual(len(runner_shared.TERMINAL_STATES_CANONICAL), 14)`, from that one test, adding no replacement. KEEP the preceding name-level equality and every other line of the file, including the `EXPECTED_CANONICAL_STATES` table and the test's docstring. EXCLUDES the three bare count literals in `tests/test_runwire_verifier_authority.py::test_set_level_checks` part (c), which are a DIFFERENT shape (no name-level equality beside them) filed separately as backlog `2n9y3f`; EXCLUDES the module docstring's stale "12 canonical terminal states" prose count; EXCLUDES any production change and any new test.
 
 ## Goal
 

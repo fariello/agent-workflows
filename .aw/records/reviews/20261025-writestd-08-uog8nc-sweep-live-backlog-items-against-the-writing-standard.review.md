@@ -1,10 +1,9 @@
+---
+subject: uog8nc
+subject_type: ipd
+---
+<!-- aw-managed: review metadata lives in .aw/records/meta/uog8nc.jsonl; use aw show uog8nc; agents read .aw/AGENT_QUICKSTART.md -->
 # Review findings: plan uog8nc
-
-- Subject-Id: uog8nc
-- Subject-Type: ipd
-- Reviewed-At: 2026-11-06
-- Reviewer: opencode/its_direct/pt3-claude-opus-5.5-1m-us
-- Verdict: APPROVE WITH REVISIONS APPLIED
 
 ## Round 1
 

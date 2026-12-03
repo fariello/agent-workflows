@@ -1,17 +1,13 @@
 ---
 id: rzfaon
-created: 20260802
-set: chkplace
-order: 00
-topic: []
-model:
-kind: research-prompt
 status: reference
-outcome: adopted
-summary: Migrated from 20260731-chkplace-00-rzfaon-multi-agent-research-results-synthesis.research-prompt.md.
-consumed-by: []
 ---
+<!-- aw-managed: metadata lives in .aw/records/meta/rzfaon.jsonl; use `aw show rzfaon`; agents read .aw/AGENT_QUICKSTART.md -->
 # Multi-Agent Research Results Synthesis Prompt
+
+## Summary
+
+Migrated from 20260731-chkplace-00-rzfaon-multi-agent-research-results-synthesis.research-prompt.md.
 
 ## Purpose
 

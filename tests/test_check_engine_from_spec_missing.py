@@ -50,22 +50,21 @@ from agent_workflows import check_engine
 from typing import Optional
 
 from agent_workflows import artifact_meta
-from tests.record_builder import RecordBuilder
-
-_RENDER = artifact_meta.LegacyRender(
-    "same-status", "2026-09-28", "aw set", history=False
-)
+from tests.record_builder import RecordBuilder, assert_field, assert_no_field
 
 
-def _set_from_spec(text: str, value: Optional[str]) -> str:
-    """Render a From-Spec set (or, for '-'/None, an unset) on a plan via artifact_meta."""
+def _set_from_spec_log(repo: Path, plan_id6: str, value: Optional[str]) -> None:
+    """Apply a From-Spec set (or, for '-'/None, an unset) on a log-backed plan."""
     event = (
         {"op": "unset", "fields": ["from_spec"]}
         if value in (None, "-")
         else {"op": "set", "fields": {"from_spec": value}}
     )
-    return artifact_meta.render_legacy_text(
-        text, [event], record_type="ipd", render=_RENDER
+    artifact_meta.append(
+        plan_id6,
+        [event],
+        actor={"tool": "aw set"},
+        project_context=artifact_meta.legacy_context(repo),
     )
 
 
@@ -85,23 +84,17 @@ def _create_spec(
     spec_id6: str,
     title: str = "Test Spec",
 ) -> Path:
-    p = (
-        repo
-        / ".aw"
-        / "records"
-        / "specs"
-        / "approved"
-        / f"20260901-{spec_id6}-01-{spec_id6}-test.spec.md"
-    )
-    content = RecordBuilder().spec(
+    return RecordBuilder(repo).spec(
         title=title,
         id6=spec_id6,
         status="approved",
+        disposition="approved",
+        when="2026-09-01",
+        set=spec_id6,
+        order=1,
+        slug="test",
         body="## Acceptance criteria\n\n- **A1** First criterion",
-        text_only=True,
     )
-    p.write_text(content, encoding="utf-8")
-    return p
 
 
 def _create_plan(
@@ -115,39 +108,34 @@ def _create_plan(
     from_spec: str | None = None,
     status: str = "to-review",
 ) -> Path:
-    p = (
-        repo
-        / ".aw"
-        / "records"
-        / "plans"
-        / subfolder
-        / f"20260928-testset-01-{plan_id6}-test.ipd.md"
-    )
-    raw_fields: dict[str, object] = {
-        "Concern": concern,
-        "Scope": scope,
-    }
+    raw_fields: dict[str, object] = {}
     extra: dict[str, str] = {}
-    if from_spec == "-":
-        raw_fields["From-Spec"] = "-"
-    elif from_spec is not None:
-        extra["from_spec"] = from_spec
-    content = RecordBuilder().plan(
+    if from_spec is not None:
+        if from_spec in ("-", "", "none", "unresolved", '"none"', "None"):
+            raw_fields["From-Spec"] = from_spec
+        else:
+            extra["from_spec"] = from_spec
+    body = (
+        f"## Concern\n\n{concern}\n\n"
+        f"## Scope\n\n{scope}\n\n"
+        "## Goal\n\nTest goal.\n"
+    )
+    return RecordBuilder(repo).plan(
         id6=plan_id6,
         title=f"Test {plan_id6}",
         status=status,
+        disposition=subfolder,
         set="testset",
         order=1,
         when="2026-09-28",
+        slug="test",
         scope_paths=scope_paths,
         item_dependencies="none",
         history=[f"- 2026-09-28 to-review (test): status set to {status}"],
-        raw_fields=raw_fields,
-        text_only=True,
+        body=body,
+        raw_fields=raw_fields or None,
         **extra,
     )
-    p.write_text(content, encoding="utf-8")
-    return p
 
 
 class TestParseCitedSpecIds(unittest.TestCase):
@@ -168,14 +156,23 @@ class TestParseCitedSpecIds(unittest.TestCase):
         )
 
     def test_cited_in_scope_paths(self) -> None:
-        text = RecordBuilder().plan(
-            scope_paths=".aw/records/specs/20260901-c4gd2h-01-c4gd2h-test.spec.md",
-            raw_fields={"Concern": "None", "Scope": "None"},
-            text_only=True,
-        )
-        self.assertEqual(
-            check_engine.parse_cited_spec_ids(text, {"c4gd2h"}), ["c4gd2h"]
-        )
+        with TemporaryDirectory() as tmp:
+            repo = _create_minimal_repo(Path(tmp))
+            plan_path = _create_plan(
+                repo,
+                "0ykozn",
+                concern="None",
+                scope="None",
+                scope_paths=".aw/records/specs/20260901-c4gd2h-01-c4gd2h-test.spec.md",
+            )
+            state = artifact_meta.read(
+                "0ykozn", project_context=artifact_meta.legacy_context(repo)
+            )
+            text = plan_path.read_text(encoding="utf-8")
+            self.assertEqual(
+                check_engine.parse_cited_spec_ids(text, {"c4gd2h"}, state=state),
+                ["c4gd2h"],
+            )
 
     def test_cited_only_on_continuation_line(self) -> None:
         text = (
@@ -224,95 +221,42 @@ class TestParseCitedSpecIds(unittest.TestCase):
 class TestSetFromSpecLine(unittest.TestCase):
     """E-01 / V-01: From-Spec value write tests through artifact_meta."""
 
-    def test_insert_after_status(self) -> None:
-        text = RecordBuilder().plan(
-            id6="0ykozn",
-            status="approved",
-            when="2026-09-28",
-            text_only=True,
-        )
-        result = _set_from_spec(text, "c4gd2h")
-        self.assertEqual(
-            result,
-            text.replace(
-                "- Status: approved\n",
-                "- Status: approved\n- From-Spec: c4gd2h\n",
-                1,
-            ),
-        )
-
     def test_idempotence(self) -> None:
-        text = RecordBuilder().plan(
-            id6="0ykozn",
-            status="approved",
-            when="2026-09-28",
-            text_only=True,
-        )
-        once = _set_from_spec(text, "c4gd2h")
-        twice = _set_from_spec(once, "c4gd2h")
-        self.assertEqual(once, twice)
+        with TemporaryDirectory() as tmp:
+            repo = _create_minimal_repo(Path(tmp))
+            plan_path = _create_plan(repo, "0ykozn", status="approved")
+            _set_from_spec_log(repo, "0ykozn", "c4gd2h")
+            assert_field(plan_path, "from_spec", "c4gd2h")
+            _set_from_spec_log(repo, "0ykozn", "c4gd2h")
+            assert_field(plan_path, "from_spec", "c4gd2h")
 
     def test_remove_with_dash(self) -> None:
-        text = RecordBuilder().plan(
-            id6="0ykozn",
-            status="approved",
-            when="2026-09-28",
-            from_spec="c4gd2h",
-            raw_fields={
-                "Work-Kind": None,
-                "Priority": None,
-                "Set": None,
-                "Order": None,
-                "Highest E allocated": None,
-                "Author": None,
-            },
-            text_only=True,
-        )
-        result = _set_from_spec(text, "-")
-        self.assertNotIn("- From-Spec:", result)
-        self.assertIn("- Status: approved\n- Id: 0ykozn\n", result)
+        with TemporaryDirectory() as tmp:
+            repo = _create_minimal_repo(Path(tmp))
+            plan_path = _create_plan(
+                repo, "0ykozn", status="approved", from_spec="c4gd2h"
+            )
+            assert_field(plan_path, "from_spec", "c4gd2h")
+            _set_from_spec_log(repo, "0ykozn", "-")
+            assert_no_field(plan_path, "from_spec")
 
     def test_remove_with_none(self) -> None:
-        text = RecordBuilder().plan(
-            id6="0ykozn",
-            status="approved",
-            when="2026-09-28",
-            from_spec="c4gd2h",
-            text_only=True,
-        )
-        result = _set_from_spec(text, None)
-        self.assertNotIn("- From-Spec:", result)
-
-    def test_fallback_after_id(self) -> None:
-        text = RecordBuilder().plan(
-            id6="0ykozn",
-            status="approved",
-            when="2026-09-28",
-            raw_fields={"Status": None, "Scope": "test"},
-            text_only=True,
-        )
-        result = _set_from_spec(text, "c4gd2h")
-        self.assertEqual(
-            result,
-            text.replace(
-                "- Id: 0ykozn\n",
-                "- Id: 0ykozn\n- From-Spec: c4gd2h\n",
-                1,
-            ),
-        )
+        with TemporaryDirectory() as tmp:
+            repo = _create_minimal_repo(Path(tmp))
+            plan_path = _create_plan(
+                repo, "0ykozn", status="approved", from_spec="c4gd2h"
+            )
+            assert_field(plan_path, "from_spec", "c4gd2h")
+            _set_from_spec_log(repo, "0ykozn", None)
+            assert_no_field(plan_path, "from_spec")
 
     def test_replace_preexisting_empty_value(self) -> None:
-        """F-11 regression guard: an empty - From-Spec: line must be replaced, not duplicated."""
-        text = RecordBuilder().plan(
-            id6="0ykozn",
-            status="approved",
-            when="2026-09-28",
-            raw_fields={"From-Spec": ""},
-            text_only=True,
-        )
-        result = _set_from_spec(text, "c4gd2h")
-        self.assertEqual(result.count("- From-Spec:"), 1)
-        self.assertIn("- From-Spec: c4gd2h\n", result)
+        """F-11 regression guard: an empty from_spec field is cleanly replaced."""
+        with TemporaryDirectory() as tmp:
+            repo = _create_minimal_repo(Path(tmp))
+            plan_path = _create_plan(repo, "0ykozn", status="approved", from_spec="")
+            _set_from_spec_log(repo, "0ykozn", "c4gd2h")
+            assert_field(plan_path, "from_spec", "c4gd2h")
 
 
 class TestCheckPlanSpecLinkMissing(unittest.TestCase):
@@ -500,6 +444,7 @@ class TestCheckPlanSpecLinkMissing(unittest.TestCase):
                 / "20260928-testset-01-0ykozn-test.ipd.md"
             )
             p.unlink()
+            (repo / ".aw" / "records" / "meta" / "0ykozn.jsonl").unlink()
             _create_plan(
                 repo,
                 "0ykozn",
@@ -687,9 +632,8 @@ class TestCliIpdSetFromSpec(unittest.TestCase):
                 capture_output=True,
                 text=True,
             )
-            self.assertEqual(proc.returncode, 0)
-            text = plan_path.read_text(encoding="utf-8")
-            self.assertIn("- From-Spec: c4gd2h\n", text)
+            self.assertEqual(proc.returncode, 0, proc.stdout + proc.stderr)
+            assert_field(plan_path, "from_spec", "c4gd2h")
 
     def test_cli_refuse_unresolvable_id(self) -> None:
         with TemporaryDirectory() as tmp:
@@ -719,8 +663,7 @@ class TestCliIpdSetFromSpec(unittest.TestCase):
             )
             self.assertNotEqual(proc.returncode, 0)
             self.assertIn("nosuch", proc.stdout + proc.stderr)
-            text = plan_path.read_text(encoding="utf-8")
-            self.assertNotIn("- From-Spec:", text)
+            assert_no_field(plan_path, "from_spec")
 
     def test_cli_clear_with_dash(self) -> None:
         with TemporaryDirectory() as tmp:
@@ -750,9 +693,8 @@ class TestCliIpdSetFromSpec(unittest.TestCase):
                 capture_output=True,
                 text=True,
             )
-            self.assertEqual(proc.returncode, 0)
-            text = plan_path.read_text(encoding="utf-8")
-            self.assertNotIn("- From-Spec:", text)
+            self.assertEqual(proc.returncode, 0, proc.stdout + proc.stderr)
+            assert_no_field(plan_path, "from_spec")
 
 
 if __name__ == "__main__":

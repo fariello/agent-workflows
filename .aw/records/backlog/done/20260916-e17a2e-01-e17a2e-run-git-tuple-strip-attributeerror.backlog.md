@@ -1,15 +1,8 @@
-- Id: e17a2e
-- Status: done
-- Set: e17a2e
-- Priority: high
-- Work-Kind: bug
-- Summary: runner_shared reclaim path calls .strip() on _run_git's 3-tuple, raising AttributeError whenever a lane has no worktree
-
-## Workflow history
-- 2026-09-25 done (aw set): OBSOLETE at 877545fc, closed during graduate-top10 triage: duplicate of tsfk8a; fixed by intrecon plan 87jnym (graduated)
-- 2026-09-18 open (aw set): Gated on next per the every-live-bug-gates-the-release rule (AGENTS.md); backfilled by nobugship rgaasb E-04.
-- 2026-09-16 created (aw backlog): runner_shared reclaim path calls .strip() on _run_git's 3-tuple, raising AttributeError whenever a lane has no worktree
-
+---
+id: e17a2e
+status: done
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/e17a2e.jsonl; use `aw show e17a2e`; agents read .aw/AGENT_QUICKSTART.md -->
 FOUND while executing IPD metc8b (dirtygates-02), in code that plan does not touch.
 
 WHAT IS WRONG. In `agent_workflows/runner_shared.py`, the lane-reclaim path does:
@@ -38,3 +31,7 @@ covering the `lane is None` arm, since its absence is what let this ship.
 EVIDENCE: the repository's own type checker flags it (`Cannot access attribute "strip" for class
 "tuple[int, str, str]"`); the same diagnostic is present at HEAD before any metc8b edit, confirmed
 by reading `git show HEAD:agent_workflows/runner_shared.py`.
+
+## Summary
+
+runner_shared reclaim path calls .strip() on _run_git's 3-tuple, raising AttributeError whenever a lane has no worktree

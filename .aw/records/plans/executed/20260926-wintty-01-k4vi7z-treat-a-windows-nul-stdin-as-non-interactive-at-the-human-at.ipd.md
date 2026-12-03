@@ -1,30 +1,17 @@
+---
+id: k4vi7z
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/k4vi7z.jsonl; use `aw show k4vi7z`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Treat a Windows NUL stdin as non-interactive at the human-attestation and commit-prompt gates
 
-- Date: 2026-09-26
-- Kind: child
-- Concern: On Windows a stdin redirected from NUL reports isatty() True (NUL is a character device), so specs.run_set and status_set grant --by-human attestation and git_commit_helper prints a commit prompt for a non-interactive run.
-- Scope: IN: one helper term.stdin_is_interactive (isatty plus win32 GetConsoleMode); engine.is_interactive_session delegates to it; the three security-relevant sites (specs.run_set floor, status_set spec floor, git_commit_helper._is_interactive) use it; outcome tests; one CHANGELOG line. OUT: the ~20 prompt-only cli.py sites and other prompt-only sites.
-- Scope-Paths: agent_workflows/term.py, agent_workflows/engine.py, agent_workflows/specs.py, agent_workflows/status_set.py, agent_workflows/git_commit_helper.py, tests/test_stdin_interactive.py, tests/test_specs_verbs.py, tests/test_status_set.py, CHANGELOG.md, .aw/records/backlog/open/20260927-41mtsm-01-41mtsm-git-commit-helper-is-interactive-trusts-stdin-alon.backlog.md
-- Item-Dependencies: none
-- Status: executed
-- Readiness: go-pending-approval
-- Work-Kind: bug
-- Priority: medium
-- From-Backlog: ddo56m
-- Blocks-Release: next
-- Set: wintty
-- Order: 1
-- Highest E allocated: 11
-- Author: opencode/its_direct/pt3-claude-opus-5.5-1m-us
-- Id: k4vi7z
+## Concern
 
-## Workflow history
-- 2026-09-27 executed (aw agy run model=Gemini-3.8-Flash-High): aw agy run self-finalize: k4vi7z verified (set wintty, attempt 1). [Scope reconciliation - widened-scope .aw/records/backlog/open/20260927-41mtsm-01-41mtsm-git-commit-helper-is-interactive-trusts-stdin-alon.backlog.md: declared in Scope-Paths during execution because the approved work required it (additive widening, auto-reconciled by aw agy run)]
-- 2026-09-27 approved (aw set): status set to approved
-- 2026-09-27 reviewed (opencode/its_direct/pt3-claude-opus-5-1m-us): APPROVE WITH REVISIONS APPLIED; PR-001 to PR-006 all FIXED. Re-derived every cited construct at HEAD 48e8c097 and drove the real commands: a pty-stdin plus piped-stdout run of 'aw specs set --status approved' already fabricates a --by-human provenance line (F-10); git_commit_helper blocks on input() in that same shape ON LINUX (F-8, now carried by E-09); V-02's prescribed command deselected all 120 tests in a module the bare suite skips entirely (F-9). Split E-06 into E-06/E-10/E-11, added E-09, rewrote all eight V-items, and resolved OQ-02 so an unpushable Windows CI job no longer strands a completed plan. Findings in .aw/records/reviews/20260926-wintty-01-k4vi7z-treat-a-windows-nul-stdin-as-non-interactive-at-the-human-at.review.md
-- 2026-09-26 to-review (opencode/its_direct/pt3-claude-opus-5.5-1m-us): Graduated from backlog ddo56m: require a real console (GetConsoleMode) on win32 at the three stdin gates that grant human attestation or print a commit prompt.
+On Windows a stdin redirected from NUL reports isatty() True (NUL is a character device), so specs.run_set and status_set grant --by-human attestation and git_commit_helper prints a commit prompt for a non-interactive run.
 
-- 2026-09-26 draft (opencode/its_direct/pt3-claude-opus-5.5-1m-us): created.
+## Scope
+
+IN: one helper term.stdin_is_interactive (isatty plus win32 GetConsoleMode); engine.is_interactive_session delegates to it; the three security-relevant sites (specs.run_set floor, status_set spec floor, git_commit_helper._is_interactive) use it; outcome tests; one CHANGELOG line. OUT: the ~20 prompt-only cli.py sites and other prompt-only sites.
 
 ## Goal
 
@@ -121,7 +108,7 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
 | F-7 | `grep -c "stdin.isatty" agent_workflows/cli.py` = 22 at HEAD `48e8c097` (21 at the authoring HEAD `92679444`) | Confirmed ~20 prompt-only sites in `cli.py` are out of scope (maintainer-approved narrow scope). The count DRIFTED by one between authoring and review, which is why it is recorded as context and no `Expected outcome` asserts on it. |
 | F-8 | `git_commit_helper._is_interactive` (`agent_workflows/git_commit_helper.py:302-315`); `offer_commit` callers at `cli.py:6448`, `plans_archive.py:295`, `research_archive.py:554`, `specs.py:888`, `status_set.py:1565`, `work_cmd.py:684` (all `interactive=None`) and `runner_shared.py:30054` (`interactive=False`) | FOUND AT REVIEW, CROSS-PLATFORM AND NOT CLOSED BY THIS PLAN. Measured ON LINUX with stdin on a real pty and stdout on a PIPE: `offer_commit(repo, ["mine.txt"], message="probe")` printed `Commit these path-scoped changes? [Y/n] ` into the pipe and BLOCKED on `input()` until a 20s timeout. That is the same predicate error `ipd_lifecycle.run_finalize`'s ttywedge note records as a measured 1h49m wedge, and three sites already use the stronger fence (`artifact_adopt.leak_gate_is_interactive`, `runner_stop.interrupt_menu_is_safe`, `ipd_lifecycle.run_finalize`). E-09 files a backlog carrier; record its id6 here: `41mtsm`. |
 | F-9 | `tests/test_installer.py:59` `pytestmark = pytest.mark.slow`; `pyproject.toml` `addopts` `-m 'not slow'` | FOUND AT REVIEW: V-02 as originally written (`pytest tests/test_installer.py -o addopts="" -q -k interactive`) is VACUOUS TWICE OVER. Measured: `-k interactive` deselects all 120 tests and exits 0 having run NOTHING, and even without `-k` the module is slow-marked and so never runs in the bare suite E-08 uses as its gate. `tests/test_installer.py` is the ONLY module exercising `engine.is_interactive_session` (it patches it at `tests/test_installer.py:1432`), so this was the only coverage E-02 had. V-02 and E-08 are corrected. |
-| F-10 | `attention_contract.TRANSITION_AUTHORITY["->approved"]` = `{"who": "human", "by_human": True, "human_token": True, ...}`; spec `20260815-0151-01-honest-human-approval-attestation` (`Status: implemented`) G1 | THE SEVERITY OF THE `specs`/`status_set` HALF, verified at review by driving the real command. With stdin on a pty and stdout PIPED (the driver shape, no human present), `python3 -m agent_workflows specs set --status approved <reviewed spec> --message "driver-spawned, no human involved"` exited 0 and wrote `- 2026-09-26 approved (aw specs, --by-human): driver-spawned, no human involved`. So the auto-attestation fabricates a `--by-human` provenance line the spec's own G2 shape ("SUCCEEDS iff the explicit flag is passed") does not contemplate, and `approved` is the state that LICENSES EXECUTION. On POSIX a pipe is not a tty so this needs an inherited terminal; on win32 a bare `< NUL` suffices, which is this plan's subject. Recorded to show the fix is worth its narrow scope, and carried into the CHANGELOG wording (E-07). |
+| F-10 | `attention_contract.TRANSITION_AUTHORITY["->approved"]` = `{"who": "human", "by_human": True, "human_token": True, ...}`; spec `20260815-52ajew-01-52ajew-honest-human-approval-attestation` (`Status: implemented`) G1 | THE SEVERITY OF THE `specs`/`status_set` HALF, verified at review by driving the real command. With stdin on a pty and stdout PIPED (the driver shape, no human present), `python3 -m agent_workflows specs set --status approved <reviewed spec> --message "driver-spawned, no human involved"` exited 0 and wrote `- 2026-09-26 approved (aw specs, --by-human): driver-spawned, no human involved`. So the auto-attestation fabricates a `--by-human` provenance line the spec's own G2 shape ("SUCCEEDS iff the explicit flag is passed") does not contemplate, and `approved` is the state that LICENSES EXECUTION. On POSIX a pipe is not a tty so this needs an inherited terminal; on win32 a bare `< NUL` suffices, which is this plan's subject. Recorded to show the fix is worth its narrow scope, and carried into the CHANGELOG wording (E-07). |
 
 ## Proposed changes (ordered, validatable)
 
@@ -152,7 +139,7 @@ The Windows CI job (`windows-latest` in the `tests.yml` matrix) is the real veri
 
 ## Spec / documentation sync
 
-No `.spec.md` is amended, and the reasoning was re-checked at review. The governing spec is `20260815-0151-01-honest-human-approval-attestation` (`Status: implemented`), whose G1 requires that `--by-human` be "honored regardless of TTY" and that the `isatty()` REQUIREMENT be removed from the human-only path; its G2 shape is "the action SUCCEEDS iff the explicit flag is passed and is REFUSED with a clear message otherwise". This plan touches neither: `--by-human` keeps working with no TTY, and the refusal message is unchanged. What it narrows is the SEPARATE auto-attestation branch added later by commit `cf7dceea` (2026-09-04, "auto-attest human approval on interactive TTY without prompt"), which the spec does not describe at all; making that branch require a real console on Windows brings it in line with what it already means on POSIX. `CHANGELOG.md` gains one line (E-07).
+No `.spec.md` is amended, and the reasoning was re-checked at review. The governing spec is `20260815-52ajew-01-52ajew-honest-human-approval-attestation` (`Status: implemented`), whose G1 requires that `--by-human` be "honored regardless of TTY" and that the `isatty()` REQUIREMENT be removed from the human-only path; its G2 shape is "the action SUCCEEDS iff the explicit flag is passed and is REFUSED with a clear message otherwise". This plan touches neither: `--by-human` keeps working with no TTY, and the refusal message is unchanged. What it narrows is the SEPARATE auto-attestation branch added later by commit `cf7dceea` (2026-09-04, "auto-attest human approval on interactive TTY without prompt"), which the spec does not describe at all; making that branch require a real console on Windows brings it in line with what it already means on POSIX. `CHANGELOG.md` gains one line (E-07).
 
 ## Open questions
 

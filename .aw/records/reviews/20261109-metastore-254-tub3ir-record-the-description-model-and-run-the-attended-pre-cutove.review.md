@@ -1,10 +1,9 @@
+---
+subject: tub3ir
+subject_type: ipd
+---
+<!-- aw-managed: review metadata lives in .aw/records/meta/tub3ir.jsonl; use aw show tub3ir; agents read .aw/AGENT_QUICKSTART.md -->
 # Review findings: plan tub3ir
-
-- Subject-Id: tub3ir
-- Subject-Type: ipd
-- Reviewed-At: 2026-11-14
-- Reviewer: antigravity/gemini
-- Verdict: APPROVE WITH REVISIONS APPLIED
 
 ## Round 1
 

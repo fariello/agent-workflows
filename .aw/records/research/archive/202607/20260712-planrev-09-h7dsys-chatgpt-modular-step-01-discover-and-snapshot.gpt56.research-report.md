@@ -1,17 +1,13 @@
 ---
 id: h7dsys
-created: 20260712
-set: planrev
-order: 09
-topic: []
-model: gpt56
-kind: research-report
 status: archive
-outcome: rejected
-summary: Migrated from 20260712-planrev-09-h7dsys-chatgpt-modular-step-01-discover-and-snapshot.gpt56.research-report.md.
-consumed-by: []
 ---
+<!-- aw-managed: metadata lives in .aw/records/meta/h7dsys.jsonl; use `aw show h7dsys`; agents read .aw/AGENT_QUICKSTART.md -->
 # Step 1: Discover, ground, and snapshot
+
+## Summary
+
+Migrated from 20260712-planrev-09-h7dsys-chatgpt-modular-step-01-discover-and-snapshot.gpt56.research-report.md.
 
 ## Purpose
 

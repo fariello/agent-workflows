@@ -1,27 +1,19 @@
+---
+id: mbkyv8
+status: not-executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/mbkyv8.jsonl; use `aw show mbkyv8`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Proposal from ijpay0: Implement backlog item x
-
-- Date: 2026-11-18
-- Kind: child
-- Concern: TODO.
-- Scope: TODO.
-- Scope-Paths: TODO (comma-separated repo-relative paths or pathspecs)
-- Item-Dependencies: unresolved
-- Status: not-executed
-- Blocks-Release: next
-- Work-Kind: feature
-- Priority: high
-- Set: prop-ijpay0
-- Order: 1
-- Highest E allocated: 01
-- Author: aw agy run model=Gemini-4-Hydrogen-High
-- Id: mbkyv8
 
 > Write and proofread this plan per the technical writing standard, `.aw/system/workflows/technical-writing/technical-writing.md` (`.agents/workflows/technical-writing/technical-writing.md` in a legacy-layout install), including requirement 12 (diagrams).
 
-## Workflow history
+## Concern
 
-- 2026-11-19 not-executed (aw set): Retired: duplicate stub proposal from ijpay0; tracked by backlog xxdzcq and plan g9a3a9
-- 2026-11-18 draft (aw agy run model=Gemini-4-Hydrogen-High): created.
+TODO.
+
+## Scope
+
+TODO.
 
 ## Goal
 

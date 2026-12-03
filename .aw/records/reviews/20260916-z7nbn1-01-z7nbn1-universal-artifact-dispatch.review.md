@@ -1,10 +1,9 @@
+---
+subject: z7nbn1
+subject_type: spec
+---
+<!-- aw-managed: review metadata lives in .aw/records/meta/z7nbn1.jsonl; use aw show z7nbn1; agents read .aw/AGENT_QUICKSTART.md -->
 # Review findings: spec z7nbn1
-
-- Subject-Id: z7nbn1
-- Subject-Type: spec
-- Reviewed-At: 2026-09-26
-- Reviewer: opencode/its_direct/pt3-claude-opus-5.5-1m-us
-- Verdict: APPROVE WITH REVISIONS APPLIED
 
 ## Round 1
 

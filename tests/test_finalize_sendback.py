@@ -326,17 +326,19 @@ class TheRetryTriggerIsAPositiveAllowlist(unittest.TestCase):
                 )
 
     @staticmethod
-    def _conforming_synthetic_plan(
+    def _write_conforming_synthetic_plan(
+        repo: Path,
         *,
+        plan_id: str = "tst001",
         e_state: str = "pending",
         v_result: str = "pending",
         v_evidence: str = "",
         e_ticked: bool = False,
         v_ticked: bool = False,
-    ) -> str:
+    ) -> Path:
         e_box = "x" if e_ticked else " "
         v_box = "x" if v_ticked else " "
-        return RecordBuilder().plan(
+        plan = RecordBuilder(repo).plan(
             title="Synthetic Plan",
             when="2026-09-30",
             plan_role="child",
@@ -349,14 +351,11 @@ class TheRetryTriggerIsAPositiveAllowlist(unittest.TestCase):
             highest_e_allocated="01",
             set="test",
             order=1,
-            id6="tst001",
+            id6=plan_id,
+            slug="synthetic",
+            disposition="pending",
             approval="2026-09-30, approved",
             readiness="go-pending-approval",
-            raw_fields={"Concern": "test", "Scope": "test"},
-            history=[
-                "- 2026-09-30 /plan-review (test): APPROVE",
-                "- 2026-09-30: approved",
-            ],
             body=(
                 "## Goal\n"
                 "test\n\n"
@@ -386,22 +385,21 @@ class TheRetryTriggerIsAPositiveAllowlist(unittest.TestCase):
                 "## Approval and execution gate\n"
                 "none\n"
             ),
-            text_only=True,
         )
+        assert isinstance(plan, Path)
+        return plan
 
     def test_checkbox_mismatch_with_performed_and_pass_is_retryable(self):
         """E-03 / F-02: Unticked checkboxes with performed/pass are answerable and retryable."""
         with tempfile.TemporaryDirectory() as temp:
-            plan = Path(temp) / "plan.ipd.md"
-            plan.write_text(
-                self._conforming_synthetic_plan(
-                    e_state="performed",
-                    v_result="pass",
-                    v_evidence="verified evidence in test",
-                    e_ticked=False,
-                    v_ticked=False,
-                ),
-                encoding="utf-8",
+            plan = self._write_conforming_synthetic_plan(
+                Path(temp),
+                plan_id="tst001",
+                e_state="performed",
+                v_result="pass",
+                v_evidence="verified evidence in test",
+                e_ticked=False,
+                v_ticked=False,
             )
             result = ipd_lint.lint_file(plan, checkpoint="pre-transition")
             # Confirm not vacuous: assert IPD-S401 and/or IPD-S402 are emitted
@@ -451,26 +449,22 @@ class TheRetryTriggerIsAPositiveAllowlist(unittest.TestCase):
         collected_codes = set()
         with tempfile.TemporaryDirectory() as temp:
             # Plan 1: pending states family -> produces C_CHECKPOINT (IPD-S404)
-            plan1 = Path(temp) / "plan1.ipd.md"
-            plan1.write_text(
-                self._conforming_synthetic_plan(
-                    e_state="pending",
-                    v_result="pending",
-                    v_evidence="",
-                ),
-                encoding="utf-8",
+            plan1 = self._write_conforming_synthetic_plan(
+                Path(temp),
+                plan_id="tst001",
+                e_state="pending",
+                v_result="pending",
+                v_evidence="",
             )
             # Plan 2: performed/pass with unticked checkboxes -> produces C_EXEC_STATE (IPD-S401) and C_VALID_STATE (IPD-S402)
-            plan2 = Path(temp) / "plan2.ipd.md"
-            plan2.write_text(
-                self._conforming_synthetic_plan(
-                    e_state="performed",
-                    v_result="pass",
-                    v_evidence="verified evidence in test",
-                    e_ticked=False,
-                    v_ticked=False,
-                ),
-                encoding="utf-8",
+            plan2 = self._write_conforming_synthetic_plan(
+                Path(temp),
+                plan_id="tst002",
+                e_state="performed",
+                v_result="pass",
+                v_evidence="verified evidence in test",
+                e_ticked=False,
+                v_ticked=False,
             )
 
             all_diagnostics = []
@@ -584,28 +578,31 @@ class TheRetryTriggerIsAPositiveAllowlist(unittest.TestCase):
             assert parsed is not None
             day = parsed.group("date")
             when_str = f"{day[:4]}-{day[4:6]}-{day[6:8]}"
-            plan_file.write_text(
-                RecordBuilder().plan(
-                    title="E2E Test Plan",
-                    when=when_str,
-                    plan_role="child",
-                    set="testset",
-                    order=1,
-                    id6=parsed.group("id6"),
-                    author="tester",
-                    priority="medium",
-                    work_kind="chore",
-                    status="approved",
-                    scope_paths="target.py",
-                    item_dependencies="none",
-                    approval="2026-09-30, approved via test",
-                    readiness="go-pending-approval",
-                    history=["- 2026-09-30 /plan-review (test): APPROVE"],
-                    text_only=True,
-                ),
-                encoding="utf-8",
+            plan_id = parsed.group("id6")
+            plan_file.unlink()
+            meta_log = repo_dir / ".aw" / "records" / "meta" / f"{plan_id}.jsonl"
+            if meta_log.exists():
+                meta_log.unlink()
+            plan_file = RecordBuilder(repo_dir).plan(
+                title="E2E Test Plan",
+                when=when_str,
+                plan_role="child",
+                set="testset",
+                order=1,
+                id6=plan_id,
+                slug=parsed.group("slug"),
+                author="tester",
+                priority="medium",
+                work_kind="chore",
+                status="approved",
+                scope_paths="target.py",
+                item_dependencies="none",
+                approval="2026-09-30, approved via test",
+                readiness="go-pending-approval",
+                disposition="pending",
             )
-            subprocess.run(["git", "add", str(plan_file)], cwd=repo_dir, check=True)
+            assert isinstance(plan_file, Path)
+            subprocess.run(["git", "add", ".aw"], cwd=repo_dir, check=True)
             subprocess.run(
                 ["git", "commit", "-m", "approve plan"], cwd=repo_dir, check=True
             )
@@ -689,21 +686,20 @@ class TheRetryTriggerIsAPositiveAllowlist(unittest.TestCase):
         """The retry allowlist recognizes the stale-receipt refusal emitted by finalize_precheck."""
         with tempfile.TemporaryDirectory() as tmp:
             repo = Path(tmp)
-            pending = repo / ".aw" / "records" / "plans" / "pending"
-            pending.mkdir(parents=True)
-            plan = pending / "20260908-test-01-tst001-test.ipd.md"
-            plan.write_text(
-                RecordBuilder().plan(
-                    title="Test",
-                    id6="tst001",
-                    status="approved",
-                    set="test",
-                    order=1,
-                    scope_paths="foo.py",
-                    text_only=True,
-                ),
-                encoding="utf-8",
+            plan = RecordBuilder(repo).plan(
+                title="Test",
+                id6="tst001",
+                status="approved",
+                set="test",
+                order=1,
+                when="2026-09-08",
+                slug="test",
+                scope_paths="foo.py",
+                approval="2026-09-08, human: approved",
+                readiness="go-pending-approval",
+                disposition="pending",
             )
+            assert isinstance(plan, Path)
             rcpt_path = ipd_lifecycle.receipt_path_for(repo, "tst001")
             rcpt_path.parent.mkdir(parents=True, exist_ok=True)
             rcpt_path.write_text(
@@ -1127,29 +1123,26 @@ class TheOrchestratorBarIsNotKilledWhileRetryBudgetRemains(unittest.TestCase):
 
     def _repo_with_unfinished_child(self, temp):
         repo = Path(temp)
-        pending = repo / ".aw" / "records" / "plans" / "pending"
-        pending.mkdir(parents=True)
-        (pending / "20260908-finalback-00-par001-orch.ipd.md").write_text(
-            RecordBuilder().plan(
-                title="orch",
-                id6="par001",
-                set="finalback",
-                order=0,
-                plan_role="orchestrator",
-                text_only=True,
-            ),
-            encoding="utf-8",
+        rb = RecordBuilder(repo)
+        rb.plan(
+            title="orch",
+            id6="par001",
+            set="finalback",
+            order=0,
+            when="2026-09-08",
+            slug="orch",
+            plan_role="orchestrator",
+            disposition="pending",
         )
-        (pending / "20260908-finalback-01-kid001-child.ipd.md").write_text(
-            RecordBuilder().plan(
-                title="child",
-                id6="kid001",
-                set="finalback",
-                order=1,
-                plan_role="child",
-                text_only=True,
-            ),
-            encoding="utf-8",
+        rb.plan(
+            title="child",
+            id6="kid001",
+            set="finalback",
+            order=1,
+            when="2026-09-08",
+            slug="child",
+            plan_role="child",
+            disposition="pending",
         )
         return repo
 
@@ -1625,9 +1618,11 @@ class ScopeAckFallbackAndRemedyAccuracyTests(unittest.TestCase):
             self.assertTrue(
                 executed.is_file(), f"expected finalized plan at {executed}"
             )
-            text = executed.read_text(encoding="utf-8")
-            self.assertIn("src/unused.txt", text)
-            self.assertIn("auto-acknowledged by aw oc run", text)
+            log_text = (repo / ".aw" / "records" / "meta" / "ack001.jsonl").read_text(
+                encoding="utf-8"
+            )
+            self.assertIn("src/unused.txt", log_text)
+            self.assertIn("auto-acknowledged by aw oc run", log_text)
 
     def test_driver_finalize_does_not_auto_fill_out_of_scope_reasons(self):
         """Out-of-scope paths stay fail-closed even while co-occurring declared-but-unmodified paths are auto-acked."""
@@ -1720,18 +1715,21 @@ class ScopeAckFallbackAndRemedyAccuracyTests(unittest.TestCase):
             self.assertEqual(rc, 0, msg)
 
             (repo / "src" / "demo.txt").write_text("after\n", encoding="utf-8")
-            backlog_rel = (
-                ".aw/records/backlog/open/"
-                "20261125-jycxw8-01-jycxw8-postcut-ipd-lint-bullets.backlog.md"
+            backlog_path = RecordBuilder(repo).backlog(
+                id6="jycxw8",
+                set="jycxw8",
+                order=1,
+                when="2026-11-25",
+                slug="postcut-ipd-lint-bullets",
+                status="open",
+                priority="medium",
+                work_kind="bug",
+                summary="Postcut lint",
             )
-            backlog_path = repo / backlog_rel
-            backlog_path.parent.mkdir(parents=True, exist_ok=True)
-            backlog_path.write_text(
-                "# Backlog: Postcut lint\n\n- Id: jycxw8\n- Status: open\n",
-                encoding="utf-8",
-            )
+            assert isinstance(backlog_path, Path)
+            backlog_rel = backlog_path.relative_to(repo).as_posix()
             subprocess.run(
-                ["git", "add", "src/demo.txt", backlog_rel], cwd=repo, check=True
+                ["git", "add", "src/demo.txt", ".aw/records"], cwd=repo, check=True
             )
             subprocess.run(
                 ["git", "commit", "-qm", "work + defect"], cwd=repo, check=True
@@ -1766,7 +1764,9 @@ class ScopeAckFallbackAndRemedyAccuracyTests(unittest.TestCase):
             )
             self.assertIn(
                 "defect-report backlog carrier jycxw8",
-                executed.read_text(encoding="utf-8"),
+                (repo / ".aw" / "records" / "meta" / "def001.jsonl").read_text(
+                    encoding="utf-8"
+                ),
             )
 
     def test_defect_report_auto_reconcile_ignores_uncited_backlog_and_non_backlog(self):
@@ -1780,18 +1780,21 @@ class ScopeAckFallbackAndRemedyAccuracyTests(unittest.TestCase):
 
             (repo / "src" / "demo.txt").write_text("after\n", encoding="utf-8")
             (repo / "src" / "extra.txt").write_text("unplanned\n", encoding="utf-8")
-            uncited_rel = (
-                ".aw/records/backlog/open/"
-                "20261125-zzzz99-01-zzzz99-uncited-backlog.backlog.md"
+            uncited_path = RecordBuilder(repo).backlog(
+                id6="zzzz99",
+                set="zzzz99",
+                order=1,
+                when="2026-11-25",
+                slug="uncited-backlog",
+                status="open",
+                priority="medium",
+                work_kind="bug",
+                summary="Uncited",
             )
-            uncited_path = repo / uncited_rel
-            uncited_path.parent.mkdir(parents=True, exist_ok=True)
-            uncited_path.write_text(
-                "# Backlog: Uncited\n\n- Id: zzzz99\n- Status: open\n",
-                encoding="utf-8",
-            )
+            assert isinstance(uncited_path, Path)
+            uncited_rel = uncited_path.relative_to(repo).as_posix()
             subprocess.run(
-                ["git", "add", "src/demo.txt", "src/extra.txt", uncited_rel],
+                ["git", "add", "src/demo.txt", "src/extra.txt", ".aw/records"],
                 cwd=repo,
                 check=True,
             )

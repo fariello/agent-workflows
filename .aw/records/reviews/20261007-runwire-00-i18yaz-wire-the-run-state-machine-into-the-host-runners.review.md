@@ -1,10 +1,9 @@
+---
+subject: i18yaz
+subject_type: ipd
+---
+<!-- aw-managed: review metadata lives in .aw/records/meta/i18yaz.jsonl; use aw show i18yaz; agents read .aw/AGENT_QUICKSTART.md -->
 # Review findings: plan i18yaz
-
-- Subject-Id: i18yaz
-- Subject-Type: ipd
-- Reviewed-At: 2026-10-07
-- Reviewer: opencode/its_direct/pt3-claude-opus-5.5-1m-us
-- Verdict: APPROVE WITH REVISIONS APPLIED
 
 ## Round 1
 

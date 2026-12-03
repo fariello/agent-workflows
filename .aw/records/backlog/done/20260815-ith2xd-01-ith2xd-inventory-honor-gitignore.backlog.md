@@ -1,9 +1,8 @@
-- Id: ith2xd
-- Status: done
-- Set: ith2xd
-- Priority: medium
-- Work-Kind: bug
-- Summary: aw_layout_inventory _walk must honor .gitignore (skip node_modules and other ignored subtrees)
+---
+id: ith2xd
+status: done
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/ith2xd.jsonl; use `aw show ith2xd`; agents read .aw/AGENT_QUICKSTART.md -->
+## Summary
 
-## Workflow history
-- 2026-08-19 set (aw backlog): verified and regression-tested layout inventory walk honors gitignore (IPD m7e2g3)
+aw_layout_inventory _walk must honor .gitignore (skip node_modules and other ignored subtrees)

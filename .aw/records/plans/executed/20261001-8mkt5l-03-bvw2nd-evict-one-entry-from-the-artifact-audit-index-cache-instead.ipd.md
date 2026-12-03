@@ -1,33 +1,17 @@
+---
+id: bvw2nd
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/bvw2nd.jsonl; use `aw show bvw2nd`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Evict one entry from the artifact-audit index cache instead of clearing all of it
 
-- Date: 2026-10-01
-- Kind: child
-- Concern: `artifact_audit.build_index` evicts with `if len(_INDEX_CACHE) >= _INDEX_CACHE_MAX: _INDEX_CACHE.clear()`, so crossing the cap (`_INDEX_CACHE_MAX = 8`) discards EVERY cached `ArtifactIndex` rather than evicting one. Re-measured in this lane: indexing 10 distinct temporary roots in sequence walks the cache size up `1,2,3,4,5,6,7,8` and then back to `1,2`, ending at 2. A rebuild is expensive (median 4326ms cold against a 20ms warm hit on this repository's 2258 records, 214x), so a caller that crosses the cap pays a full re-enumeration for indexes it held moments earlier. The item files this as a SLOW-never-WRONG defect and that framing is confirmed: no staleness or wrong answer follows from a cleared cache.
-- Scope: Replace the wholesale `clear()` with single-entry LRU eviction so crossing the cap costs ONE entry instead of all of them, and pin the two properties that keep the cache a cache. IN: the `_INDEX_CACHE` declaration and the eviction branch of `artifact_audit.build_index`, the `_INDEX_CACHE` commentary's `RESIDUAL LIMIT 2` paragraph naming this item as carrier, and a new `tests/test_artifact_audit_cache_eviction.py`. OUT: `_dir_signature` (untouched), `build_index`'s enumeration, `find_artifact`'s tiers, the tier-one identity verification plan `0a7v0x` adds (carrier `ieg7q6`), `audit_artifact`'s fresh status read, `run_viewer`'s explicit-index threading, and `_INDEX_CACHE_MAX`'s VALUE, which F-06 shows is the knob that actually moves the measured workload and which F-07 declines to turn on memory grounds.
-- Scope-Paths: agent_workflows/artifact_audit.py, tests/test_artifact_audit_cache_eviction.py
-- Item-Dependencies: none
-- Status: executed
-- Readiness: go-pending-approval
-- Work-Kind: chore
-- Priority: low
-- From-Backlog: an1a33
-- Set: 8mkt5l
-- Order: 3
-- Highest E allocated: 05
-- Author: opencode its_direct/pt3-claude-opus-5-1m-us
-- Id: bvw2nd
+## Concern
 
-## Workflow history
-- 2026-10-03 executed (aw agy run model=Gemini-3.8-Flash-High): aw agy run self-finalize: bvw2nd verified (set 8mkt5l, attempt 1).
-- 2026-10-03 approved (aw set): status set to approved
-- 2026-10-02 reviewed (aw set): /plan-review (opencode its_direct/pt3-claude-opus-5.5-1m-us): APPROVE WITH REVISIONS APPLIED; PR-001 (RESIDUAL LIMIT 2 mislabels over-invalidation with an1a33; rewrite leaves the trade carrier-less), PR-002 (hot-root test needs >= MAX+2 interleaved fresh roots or insert-only mutation stays green), PR-003 (counts not the bar), PR-004 (after-change perf re-measure removed as unowned), PR-005 (gate finalize/paste/scope-reason; OQ owners; 0a7v0x pop compatibility). Cliff re-measured at lane HEAD cae85d5d5: [1..8,1,2].
+`artifact_audit.build_index` evicts with `if len(_INDEX_CACHE) >= _INDEX_CACHE_MAX: _INDEX_CACHE.clear()`, so crossing the cap (`_INDEX_CACHE_MAX = 8`) discards EVERY cached `ArtifactIndex` rather than evicting one. Re-measured in this lane: indexing 10 distinct temporary roots in sequence walks the cache size up `1,2,3,4,5,6,7,8` and then back to `1,2`, ending at 2. A rebuild is expensive (median 4326ms cold against a 20ms warm hit on this repository's 2258 records, 214x), so a caller that crosses the cap pays a full re-enumeration for indexes it held moments earlier. The item files this as a SLOW-never-WRONG defect and that framing is confirmed: no staleness or wrong answer follows from a cleared cache.
 
-- 2026-10-01 to-review (opencode its_direct/pt3-claude-opus-5-1m-us): Authored from backlog `an1a33`. Every number below was MEASURED in this lane at HEAD `e1da9ae84` on an `ext2/ext3` filesystem; none is transcribed from the item. The item's reproduction HOLDS EXACTLY and its central OPEN QUESTION is now ANSWERED, which changes what this plan claims.
-  CONFIRMED: the eviction reproduces precisely as the item states (cache size `1..8` then `1,2` over 10 distinct roots, ending at 2), and the cold-versus-warm gap is real and large (median 4326ms rebuild against a 20ms hit, 214x; the item measured roughly 92x and the direction is the same).
-  ANSWERED, and this is the finding the item explicitly asks for: the item says "whether any real caller crosses 8 roots in one process is NOT established" and names `run_viewer` as the single consumer that "operates on one repo root per invocation". A LIVE MULTI-ROOT CALLER EXISTS, and it is the TEST SUITE, not a shipped command: `tests/test_run_viewer.py` alone drives `build_index` 82 times across 29 distinct roots in ONE process, and a three-module slice reaches 177 calls across 50 roots. So the cap is genuinely crossed today (F-02).
-  FALSIFIED, and it is why this plan does not claim a speedup: on that REAL trace LRU saves essentially NOTHING. Replaying the measured key sequence, `clear()` costs 30 rebuilds and LRU costs 30 at the shipped cap of 8 (51 against 51 on the wider slice); the distinct-key floor is 29 (50), so at most ONE rebuild was ever avoidable. The reason is structural: 17 of 29 keys are queried exactly ONCE, so there is almost no reuse for any policy to preserve (F-03, F-04).
-  FOUND, and it bounds the user-visible benefit to roughly zero: those multi-root rebuilds are on 3-record TEMPORARY roots costing a median 1.26ms each, not on the 2258-record repository root, so even the avoidable rebuild is about 1ms in a test process (F-05).
-  CLASSIFICATION: `chore` is INHERITED from the item and re-examined rather than assumed. F-08 records why it still holds and, unusually, argues the measurement ARGUES AGAINST promotion rather than for it. The item carries no `- Blocks-Release:`, so this plan invents none.
+## Scope
+
+Replace the wholesale `clear()` with single-entry LRU eviction so crossing the cap costs ONE entry instead of all of them, and pin the two properties that keep the cache a cache. IN: the `_INDEX_CACHE` declaration and the eviction branch of `artifact_audit.build_index`, the `_INDEX_CACHE` commentary's `RESIDUAL LIMIT 2` paragraph naming this item as carrier, and a new `tests/test_artifact_audit_cache_eviction.py`. OUT: `_dir_signature` (untouched), `build_index`'s enumeration, `find_artifact`'s tiers, the tier-one identity verification plan `0a7v0x` adds (carrier `ieg7q6`), `audit_artifact`'s fresh status read, `run_viewer`'s explicit-index threading, and `_INDEX_CACHE_MAX`'s VALUE, which F-06 shows is the knob that actually moves the measured workload and which F-07 declines to turn on memory grounds.
 
 ## Goal
 

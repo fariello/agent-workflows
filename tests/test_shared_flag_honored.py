@@ -473,23 +473,19 @@ def test_partition_fields_branch_behavior(tmp_path: Path) -> None:
 
     # Exit-0 normal branch (isolated repo so live-checkout blocked sets cannot perturb exit code)
     ok_repo = tmp_path / "part_ok_repo"
-    ok_pending = ok_repo / ".aw" / "records" / "plans" / "pending"
-    ok_pending.mkdir(parents=True, exist_ok=True)
+    ok_repo.mkdir(parents=True, exist_ok=True)
     for idx, id6 in ((1, "pk0001"), (2, "pk0002")):
-        (ok_pending / f"20261101-okset-{idx:02d}-{id6}-sample.ipd.md").write_text(
-            RecordBuilder().plan(
-                title=f"Sample {idx}",
-                when="2026-11-01",
-                plan_role="child",
-                set="okset",
-                order=idx,
-                id6=id6,
-                status="approved",
-                item_dependencies="none",
-                scope_paths=f"src/mod_{idx}.py",
-                text_only=True,
-            ),
-            encoding="utf-8",
+        RecordBuilder(ok_repo).plan(
+            title=f"Sample {idx}",
+            when="2026-11-01",
+            plan_role="child",
+            set="okset",
+            order=idx,
+            slug="sample",
+            id6=id6,
+            status="approved",
+            item_dependencies="none",
+            scope_paths=f"src/mod_{idx}.py",
         )
 
     res = run_cli(

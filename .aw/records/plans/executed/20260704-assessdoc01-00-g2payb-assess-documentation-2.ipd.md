@@ -1,14 +1,25 @@
+---
+id: g2payb
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/g2payb.jsonl; use `aw show g2payb`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Assess documentation - fix stale command syntax in the by-tool guide and orient the prompts library
 
-- Date: 2026-07-04
-- Concern: documentation
-- Scope: whole project (repo-level user-facing docs: README, ARCHITECTURE, CONTRIBUTING, AGENTS, GUIDING_PRINCIPLES, the workflow manifest `index.md`, and `prompts/`). The workflow *bodies* are treated as product, their READMEs/manifest as documentation.
-- Status: EXECUTED 2026-07-04 (approved after plan-review). All 3 steps applied and validated.
-- Author: opencode (its_direct/pt3-claude-opus-4.8-1m-us)
-- Id: g2payb
-- Set: assessdoc01
-- Order: 0
-- Run record: `workflow-artifacts/assess-documentation/20260704-180630/`
+## Concern
+
+documentation
+
+## Scope
+
+whole project (repo-level user-facing docs: README, ARCHITECTURE, CONTRIBUTING, AGENTS, GUIDING_PRINCIPLES, the workflow manifest `index.md`, and `prompts/`). The workflow *bodies* are treated as product, their READMEs/manifest as documentation.
+
+## Status-Note
+
+2026-07-04 (approved after plan-review). All 3 steps applied and validated.
+
+## Run record
+
+`workflow-artifacts/assess-documentation/20260704-180630/`
 
 ## Goal
 

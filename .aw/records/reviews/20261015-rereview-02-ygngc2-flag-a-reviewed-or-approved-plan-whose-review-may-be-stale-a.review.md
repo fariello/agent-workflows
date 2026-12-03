@@ -1,11 +1,9 @@
+---
+subject: ygngc2
+subject_type: ipd
+---
+<!-- aw-managed: review metadata lives in .aw/records/meta/ygngc2.jsonl; use aw show ygngc2; agents read .aw/AGENT_QUICKSTART.md -->
 # Review findings: plan ygngc2
-
-- Subject-Id: ygngc2
-- Subject-Type: ipd
-- Reviewed-At: 2026-10-15
-- Reviewer: opencode/its_direct/pt3-claude-opus-5.5-1m-us
-- Verdict: APPROVE WITH REVISIONS APPLIED
-- Findings: PR-001 (HIGH, fixed), PR-002 (MEDIUM, fixed), PR-003 (MEDIUM, fixed), PR-004 (MEDIUM, fixed), PR-005 (MEDIUM, fixed), PR-006 (LOW, fixed), PR-007 (LOW, fixed)
 
 ## Round 1
 

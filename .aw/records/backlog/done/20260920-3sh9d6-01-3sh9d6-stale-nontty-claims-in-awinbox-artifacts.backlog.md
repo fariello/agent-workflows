@@ -1,17 +1,8 @@
-- Id: 3sh9d6
-- Status: done
-- Graduated-To: 3sh9d6
-- Set: 3sh9d6
-- Priority: medium
-- Work-Kind: chore
-- Summary: The published `docs/cli-output-contract.md` non-TTY retraction is correct but plan 9iiqmm and its review both recorded the OPPOSITE as measured fact, so two artifacts assert a behavior that does not exist
-
-## Workflow history
-- 2026-09-30 set (aw backlog): closed by aw oc run: IPD dv7c49 executed (every IPD carrier is executed and this run executed .aw/records/plans/executed/20260928-3sh9d6-01-dv7c49-correct-9iiqmm-s-falsified-non-tty-claims-by-appended-note-a.ipd.md); evidence .aw/records/plans/executed/20260928-3sh9d6-01-dv7c49-correct-9iiqmm-s-falsified-non-tty-claims-by-appended-note-a.ipd.md
-- 2026-09-30 note (aw backlog): Execution under plan dv7c49 departed from the item's literal FIX in two ways: first, F-12, under-scope, and OQ-04 were corrected by appended history records (in 9iiqmm and Round 2 of its review) rather than in-place rewriting, which AGENTS.md forbids on executed plans and which would overwrite measured review evidence; second, the diagnosis was incomplete because the feature never shipped on main, so the lost code and recovery shas were filed and tracked under backlog an77ub.
-- 2026-09-28 set (aw backlog): graduated by run run-20260928T235941Z-1396311: dv7c49
-- 2026-09-20 created (aw backlog): Found while executing 9iiqmm: the plan's F-12, its under-scope, and OQ-04 all state (as MEASURED) that select_output routes to AGENT mode on any non-TTY stdout. It does not, and never did; that promise was retracted 2026-09-19 in docs/cli-output-contract.md Section 9.
-
+---
+id: 3sh9d6
+status: done
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/3sh9d6.jsonl; use `aw show 3sh9d6`; agents read .aw/AGENT_QUICKSTART.md -->
 MEASURED in lane worktree `9iiqmm` at base bb714fd8:
 
     $ python3 -m agent_workflows attention --dir <tmp-repo> | cat
@@ -33,3 +24,7 @@ WHY IT MATTERS RATHER THAN BEING A TYPO. The claim was load-bearing for a DESIGN
 NOTE the OQ-04 finding it cites is INDEPENDENT and still true: `to_agent_record` derives `findings` from `len(diagnostics)` with no severity filter, so a WARNING diagnostic would read `findings: 1` on a clean repo. That part needs no correction.
 
 FIX: correct F-12, the under-scope paragraph, and OQ-04 in the plan (and the review record) to state that the line renders on the human board including a PIPED invocation, and that it is absent only under `--agent`, `--json`/`--format json`, `--check`, and the `--id6-only`/`--paths`/`--filenames` early return. Since `9iiqmm` is being executed now, the correction belongs in a follow-up edit rather than in-place rewriting of an executed plan's findings.
+
+## Summary
+
+The published `docs/cli-output-contract.md` non-TTY retraction is correct but plan 9iiqmm and its review both recorded the OPPOSITE as measured fact, so two artifacts assert a behavior that does not exist

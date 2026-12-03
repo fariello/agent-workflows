@@ -1,10 +1,9 @@
+---
+subject: t3t7za
+subject_type: ipd
+---
+<!-- aw-managed: review metadata lives in .aw/records/meta/t3t7za.jsonl; use aw show t3t7za; agents read .aw/AGENT_QUICKSTART.md -->
 # Review findings: ipd t3t7za
-
-- Subject-Id: t3t7za
-- Subject-Type: ipd
-- Reviewed-At: 2026-11-25
-- Reviewer: antigravity/gemini
-- Verdict: APPROVE WITH REVISIONS APPLIED
 
 ## Round 1
 

@@ -1,10 +1,9 @@
+---
+subject: cugg3w
+subject_type: ipd
+---
+<!-- aw-managed: review metadata lives in .aw/records/meta/cugg3w.jsonl; use aw show cugg3w; agents read .aw/AGENT_QUICKSTART.md -->
 # Review findings: ipd cugg3w
-
-- Subject-Id: cugg3w
-- Subject-Type: ipd
-- Reviewed-At: 2026-11-26
-- Reviewer: antigravity/gemini
-- Verdict: APPROVE WITH REVISIONS APPLIED
 
 ## Round 1
 

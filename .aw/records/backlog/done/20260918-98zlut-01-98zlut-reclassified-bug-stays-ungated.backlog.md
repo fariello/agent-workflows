@@ -1,17 +1,8 @@
-- Id: 98zlut
-- Status: done
-- Graduated-To: gatefollows
-- Blocks-Release: next
-- Set: 98zlut
-- Priority: high
-- Work-Kind: bug
-- Summary: aw backlog set has no --work-kind-aware gate default, so an item reclassified to bug or graduated by hand stays ungated
-
-## Workflow history
-- 2026-09-28 set (aw backlog): closed by aw oc run: IPD vsgd48 executed (every IPD carrier is executed and this run executed .aw/records/plans/executed/20260928-gatefollows-01-vsgd48-default-the-release-gate-when-a-bug-transitions-into-a-live.ipd.md); evidence .aw/records/plans/executed/20260928-gatefollows-01-vsgd48-default-the-release-gate-when-a-bug-transitions-into-a-live.ipd.md
-- 2026-09-28 set (aw backlog): graduated by run run-20260928T034313Z-2200079: vsgd48
-- 2026-09-18 created (aw backlog): aw backlog set has no --work-kind-aware gate default, so an item reclassified to bug or graduated by hand stays ungated
-
+---
+id: 98zlut
+status: done
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/98zlut.jsonl; use `aw show 98zlut`; agents read .aw/AGENT_QUICKSTART.md -->
 FOUND 2026-09-18 while executing nobugship rgaasb E-04, from the measurement that the backfill population TRIPLED rather than shrank after child di08i9 shipped the creation default.
 
 THE MEASUREMENT. rgaasb's population of live gateless bugs, re-derived at HEAD 8087387e: 65 items (47 open, 18 graduated), against 22 measured at review on 2026-09-12 and 28 when the Set was authored. By filename date the gateless items cluster overwhelmingly in the last three days: 26 dated 20260917 and 13 dated 20260918, i.e. AFTER di08i9's creation default landed.
@@ -42,3 +33,7 @@ and this call site is implementable today.
 RELATED: the above explains the regrowth but was not measured item-by-item to a cause. Whoever takes
 this should first classify a sample of the 20260917/20260918 items by route (created via CLI as a
 non-bug then reclassified, versus hand-authored) so the fix targets the dominant one.
+
+## Summary
+
+aw backlog set has no --work-kind-aware gate default, so an item reclassified to bug or graduated by hand stays ungated

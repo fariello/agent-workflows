@@ -323,17 +323,25 @@ class EnforceActiveRunnerConflictTests(unittest.TestCase):
         plans_dir = self.repo / ".aw" / "records" / "plans" / "pending"
         plans_dir.mkdir(parents=True)
 
-        from tests.test_oc_runipd import _CONFORMING_PLAN
+        from tests.test_oc_runipd import _write_conforming_plan
 
-        self.plan1 = plans_dir / "20260925-test01-01-aaaaaa-item-one.ipd.md"
-        self.plan1.write_text(
-            _CONFORMING_PLAN.format(id6="aaaaaa"),
-            encoding="utf-8",
+        self.plan1 = _write_conforming_plan(
+            self.repo,
+            id6="aaaaaa",
+            slug="item-one",
+            set_name="test01",
+            order=1,
+            when="2026-09-25",
+            status="approved",
         )
-        self.plan2 = plans_dir / "20260925-test01-02-bbbbbb-item-two.ipd.md"
-        self.plan2.write_text(
-            _CONFORMING_PLAN.format(id6="bbbbbb"),
-            encoding="utf-8",
+        self.plan2 = _write_conforming_plan(
+            self.repo,
+            id6="bbbbbb",
+            slug="item-two",
+            set_name="test01",
+            order=2,
+            when="2026-09-25",
+            status="approved",
         )
 
         self.manifest = {

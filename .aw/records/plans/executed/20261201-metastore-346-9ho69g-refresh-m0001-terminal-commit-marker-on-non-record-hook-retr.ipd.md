@@ -1,36 +1,19 @@
+---
+id: 9ho69g
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/9ho69g.jsonl; use `aw show 9ho69g`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Refresh m0001 terminal commit marker on non-record hook retry
-
-- Date: 2026-12-01
-- Kind: child
-- Concern: Rehearsal plan `5qyba0` (`run-20261201T214211Z-960006`) proved that `aw migrate metadata --apply` (`m0001`, specification `4sd62s`) passes step 6 verification cleanly on a full repository clone, but fails step 7 (`agent_workflows/migrations/m0001_metadata_v2.py::commit_staged`) on Attempt 2 with a `terminal_commit_marker.json` `tree_id` mismatch (backlog `kljpwc`). During step 3, `m0001` citation rewriting expands legacy `YYYYMMDD-HHMM-NN-` specification filenames by 9 characters (`YYYYMMDD-<id6>-NN-<id6>-`) inside 4 tracked Python test files (`tests/test_ipd_lint.py`, `tests/test_ipd_templates.py`, `tests/test_scope_paths_status_agnostic.py`, and `tests/test_v_item_evidence_durability.py`), pushing lines past `ruff-format` v0.4.4's 88-character limit. On Attempt 1, `ruff-format` reformats those 4 non-record files after step 4a has already recorded `tree_id` in `terminal_commit_marker.json`. `agent_workflows/commit_lock.py::commit_isolated` re-stages the 4 files and retries Attempt 2 without refreshing the marker, so `ipd-executed-transition-gate` and `ipd-status-untooled-gate` reject Attempt 2 on `tree_id` mismatch.
-- Scope: Add an optional `on_retry_restaged` callback parameter to `agent_workflows/commit_lock.py::commit_isolated` (capturing the pre-hook staged `pre_tree` SHA before Attempt 1, invoking the callback after re-staging hook-rewritten paths and confirming a non-empty staged diff right before Attempt 2, and converting callback exceptions to `ISO_ERROR`), and thread it through `agent_workflows/git_commit_helper.py::offer_commit` guarded by `_accepts_kwarg`. Wire a fail-closed marker refresh callback in `agent_workflows/migrations/m0001_metadata_v2.py::commit_staged` that refreshes `terminal_commit_marker.json` and `journal.json["terminal_commit_marker"]` from `git -C <wt> write-tree` if and only if an active valid `m0001` marker already matches `pre_tree` and every hook-rewritten path lies strictly outside `records_root` (and inside `repo_path`, with no symlink escapes), restoring the prior marker atomically if Attempt 2 still fails. Add behavioral regression tests in `tests/test_m0001_marker_retry.py` built on real `m0001_metadata_v2.run(..., apply=True, commit=False)` cutover staging so the module passes unchanged on both `main` and the switched schema-2 tree, commit the `main` changes after pre-commit-cache `ruff 0.4.4` verification before reconciling the end-of-file (EOF) hunk offset in `.aw/system/cutover/metastore-code.cutover.patch`, and verify all targeted, patch-guard, and core tests.
-- Scope-Paths: .aw/records/plans/pending/20261201-metastore-346-9ho69g-refresh-m0001-terminal-commit-marker-on-non-record-hook-retr.ipd.md, agent_workflows/commit_lock.py, agent_workflows/git_commit_helper.py, agent_workflows/migrations/m0001_metadata_v2.py, tests/test_m0001_marker_retry.py, .aw/system/cutover/metastore-code.cutover.patch
-- Item-Dependencies: executed:3xpxrk
-- Status: executed
-- Review-Depth: standard
-- Readiness: go-pending-approval
-- Short-Description: Refresh m0001 terminal_commit_marker tree_id on commit_isolated retry when mutating hooks rewrite only non-record files
-- Work-Kind: bug
-- Priority: high
-- From-Spec: 4sd62s
-- From-Backlog: kljpwc
-- Blocks-Release: next
-- Set: metastore
-- Order: 346
-- Highest E allocated: 05
-- Author: antigravity/gemini
-- Id: 9ho69g
 
 > Write and proofread this plan per the technical writing standard, `.aw/system/workflows/technical-writing/technical-writing.md` (`.agents/workflows/technical-writing/technical-writing.md` in a legacy-layout install), including requirement 12 (diagrams).
 
-## Workflow history
+## Concern
 
-- 2026-12-02 executed (aw agy run model=Gemini-4-Neon-High): aw agy run self-finalize: 9ho69g verified (set metastore, attempt 1).
-- 2026-12-02 approved (aw set): status set to approved
-- 2026-12-02 reviewed (aw set): /plan-review: APPROVE WITH REVISIONS APPLIED; PR-001, PR-002, PR-003, PR-004, PR-005
-- 2026-12-02 /plan-review (antigravity/gemini): APPROVE WITH REVISIONS APPLIED; PR-001, PR-002, PR-003, PR-004, PR-005 FIXED
-- 2026-12-02 to-review (aw set): Authored review-ready metastore cutover rehearsal prerequisite plan from 5qyba0 run-20261201T214211Z-960006 findings
-- 2026-12-02 draft (antigravity/gemini): created.
+Rehearsal plan `5qyba0` (`run-20261201T214211Z-960006`) proved that `aw migrate metadata --apply` (`m0001`, specification `4sd62s`) passes step 6 verification cleanly on a full repository clone, but fails step 7 (`agent_workflows/migrations/m0001_metadata_v2.py::commit_staged`) on Attempt 2 with a `terminal_commit_marker.json` `tree_id` mismatch (backlog `kljpwc`). During step 3, `m0001` citation rewriting expands legacy `YYYYMMDD-HHMM-NN-` specification filenames by 9 characters (`YYYYMMDD-<id6>-NN-<id6>-`) inside 4 tracked Python test files (`tests/test_ipd_lint.py`, `tests/test_ipd_templates.py`, `tests/test_scope_paths_status_agnostic.py`, and `tests/test_v_item_evidence_durability.py`), pushing lines past `ruff-format` v0.4.4's 88-character limit. On Attempt 1, `ruff-format` reformats those 4 non-record files after step 4a has already recorded `tree_id` in `terminal_commit_marker.json`. `agent_workflows/commit_lock.py::commit_isolated` re-stages the 4 files and retries Attempt 2 without refreshing the marker, so `ipd-executed-transition-gate` and `ipd-status-untooled-gate` reject Attempt 2 on `tree_id` mismatch.
+
+## Scope
+
+Add an optional `on_retry_restaged` callback parameter to `agent_workflows/commit_lock.py::commit_isolated` (capturing the pre-hook staged `pre_tree` SHA before Attempt 1, invoking the callback after re-staging hook-rewritten paths and confirming a non-empty staged diff right before Attempt 2, and converting callback exceptions to `ISO_ERROR`), and thread it through `agent_workflows/git_commit_helper.py::offer_commit` guarded by `_accepts_kwarg`. Wire a fail-closed marker refresh callback in `agent_workflows/migrations/m0001_metadata_v2.py::commit_staged` that refreshes `terminal_commit_marker.json` and `journal.json["terminal_commit_marker"]` from `git -C <wt> write-tree` if and only if an active valid `m0001` marker already matches `pre_tree` and every hook-rewritten path lies strictly outside `records_root` (and inside `repo_path`, with no symlink escapes), restoring the prior marker atomically if Attempt 2 still fails. Add behavioral regression tests in `tests/test_m0001_marker_retry.py` built on real `m0001_metadata_v2.run(..., apply=True, commit=False)` cutover staging so the module passes unchanged on both `main` and the switched schema-2 tree, commit the `main` changes after pre-commit-cache `ruff 0.4.4` verification before reconciling the end-of-file (EOF) hunk offset in `.aw/system/cutover/metastore-code.cutover.patch`, and verify all targeted, patch-guard, and core tests.
 
 ## Goal
 

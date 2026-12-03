@@ -1,10 +1,9 @@
+---
+subject: bxupy8
+subject_type: ipd
+---
+<!-- aw-managed: review metadata lives in .aw/records/meta/bxupy8.jsonl; use aw show bxupy8; agents read .aw/AGENT_QUICKSTART.md -->
 # Review findings: plan bxupy8
-
-- Subject-Id: bxupy8
-- Subject-Type: ipd
-- Reviewed-At: 2026-11-14
-- Reviewer: antigravity/gemini-3.8-flash
-- Verdict: APPROVE WITH REVISIONS APPLIED
 
 ## Round 1
 

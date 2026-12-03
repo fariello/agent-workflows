@@ -1,10 +1,9 @@
+---
+subject: tzjtg4
+subject_type: ipd
+---
+<!-- aw-managed: review metadata lives in .aw/records/meta/tzjtg4.jsonl; use aw show tzjtg4; agents read .aw/AGENT_QUICKSTART.md -->
 # Review findings: plan tzjtg4
-
-- Subject-Id: tzjtg4
-- Subject-Type: ipd
-- Reviewed-At: 2026-09-29
-- Reviewer: opencode/its_direct/pt3-claude-opus-5-1m-us
-- Verdict: APPROVE WITH REVISIONS APPLIED
 
 ## Round 1
 

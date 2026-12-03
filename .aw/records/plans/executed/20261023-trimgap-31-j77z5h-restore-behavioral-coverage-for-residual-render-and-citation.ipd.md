@@ -1,29 +1,17 @@
+---
+id: j77z5h
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/j77z5h.jsonl; use `aw show j77z5h`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Restore behavioral coverage for residual render and citation helpers
 
-- Date: 2026-10-23
-- Kind: child
-- Concern: Residual backlog item `nzc6dm` carries five small pure rendering/citation keys that the routine core tier does not guard, all with operator `return-none`: `render_stream.Palette.status` and `render_stream._status_glyph_char` (group 18, `wo21z5` `unguarded-unreached`), `attention._gate_ref_display` (group 24, `unguarded`), `plan_readiness.cite_review_entry` (group 39, `unguarded`) and `render_stream.format_spec_impact_announcement` (group 41, `budget-exhausted`). Measured at authoring HEAD `6c0a6b72a` (F-01, F-02): the first four are not reached by the core tier and survive every surviving file that reaches them; `format_spec_impact_announcement` IS reached by core (4 contexts) and its mutant SURVIVES the core-reaching files. So a regression that made the runner status word, the tool-event glyph, the compact gate ref, the review citation or the pre-run SPEC CHANGES banner disappear would pass the routine gate.
-- Scope: Add ONE new core-marked test module, `tests/test_render_residual_helpers.py`, with direct behavioral tests of the five keys asserting on their returned strings, tuples and lines (values measured at F-03), mining the two behavioral assertions of the deleted `tests/test_lifecycle_palette_singleness.py` that kill the `render_stream` keys (F-04); then probe all five under the core selection. EXCLUDES restoring `tests/test_lifecycle_palette_singleness.py` whole (its A17 helper walks production source with `ast` and `pathlib`, which `AGENTS.md` forbids, F-04); EXCLUDES any production-code change; EXCLUDES `attention._shared_gate_ref`, `render_table` and `_render_table_row` (owned by plan `a5drqh`).
-- Scope-Paths: tests/test_render_residual_helpers.py
-- Item-Dependencies: none
-- Status: executed
-- Readiness: go-pending-approval
-- Work-Kind: chore
-- Priority: low
-- From-Backlog: nzc6dm
-- Set: trimgap
-- Order: 31
-- Highest E allocated: 06
-- Author: opencode
-- Id: j77z5h
+## Concern
 
-## Workflow history
-- 2026-10-24 executed (aw agy run model=Gemini-3.8-Flash-High): aw agy run self-finalize: j77z5h verified (set trimgap, attempt 1).
-- 2026-10-24 approved (aw set): status set to approved
+Residual backlog item `nzc6dm` carries five small pure rendering/citation keys that the routine core tier does not guard, all with operator `return-none`: `render_stream.Palette.status` and `render_stream._status_glyph_char` (group 18, `wo21z5` `unguarded-unreached`), `attention._gate_ref_display` (group 24, `unguarded`), `plan_readiness.cite_review_entry` (group 39, `unguarded`) and `render_stream.format_spec_impact_announcement` (group 41, `budget-exhausted`). Measured at authoring HEAD `6c0a6b72a` (F-01, F-02): the first four are not reached by the core tier and survive every surviving file that reaches them; `format_spec_impact_announcement` IS reached by core (4 contexts) and its mutant SURVIVES the core-reaching files. So a regression that made the runner status word, the tool-event glyph, the compact gate ref, the review citation or the pre-run SPEC CHANGES banner disappear would pass the routine gate.
 
-- 2026-10-23 reviewed (opencode): /plan-review (opencode/uri/its_direct/pt3-claude-opus-5.5-1m-us): APPROVE WITH REVISIONS APPLIED; PR-001 (test classes must subclass unittest.TestCase or pytest never collects them, F-06), PR-002 (gate lifecycle and honesty contract), PR-003 (E-05/V-05 exit-status bar on an enforcing host), PR-004 (stale a5drqh status) fixed; F-03 values and two survivals re-measured (F-07)
-- 2026-10-23 to-review (opencode): authored from backlog `nzc6dm` (groups 18, 24, 39, 41). Measured core reach at HEAD `6c0a6b72a`, probed each key against its surviving files and against the deleted control files, and measured every asserted return value before writing expected outcomes.
-- 2026-10-23 draft (opencode): created.
+## Scope
+
+Add ONE new core-marked test module, `tests/test_render_residual_helpers.py`, with direct behavioral tests of the five keys asserting on their returned strings, tuples and lines (values measured at F-03), mining the two behavioral assertions of the deleted `tests/test_lifecycle_palette_singleness.py` that kill the `render_stream` keys (F-04); then probe all five under the core selection. EXCLUDES restoring `tests/test_lifecycle_palette_singleness.py` whole (its A17 helper walks production source with `ast` and `pathlib`, which `AGENTS.md` forbids, F-04); EXCLUDES any production-code change; EXCLUDES `attention._shared_gate_ref`, `render_table` and `_render_table_row` (owned by plan `a5drqh`).
 
 ## Goal
 

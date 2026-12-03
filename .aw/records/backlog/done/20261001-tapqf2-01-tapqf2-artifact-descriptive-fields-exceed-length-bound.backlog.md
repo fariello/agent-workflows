@@ -1,16 +1,8 @@
-- Id: tapqf2
-- Status: done
-- Graduated-To: tapqf2
-- Set: tapqf2
-- Priority: low
-- Work-Kind: chore
-- Summary: 883 of 2820 artifact descriptive fields exceed the Section 8.8 length bound, so MAX_DESCRIPTIVE_LEN is corpus-violating at the attention renderer's input set
-
-## Workflow history
-- 2026-10-07 done (aw backlog): closed by aw agy run: IPD pl1lbb executed (every IPD carrier is executed and this run executed .aw/records/plans/executed/20261002-tapqf2-01-pl1lbb-split-the-section-8-8-descriptive-length-bound-into-a-one-li.ipd.md); evidence .aw/records/plans/executed/20261002-tapqf2-01-pl1lbb-split-the-section-8-8-descriptive-length-bound-into-a-one-li.ipd.md
-- 2026-10-02 graduated (aw backlog): graduated by run run-20261001T221821Z-1985969: pl1lbb
-- 2026-10-01 created (aw backlog): 883 of 2820 artifact descriptive fields exceed the Section 8.8 length bound, so MAX_DESCRIPTIVE_LEN is corpus-violating at the attention renderer's input set
-
+---
+id: tapqf2
+status: done
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/tapqf2.jsonl; use `aw show tapqf2`; agents read .aw/AGENT_QUICKSTART.md -->
 FILED AS THE CARRIER for the over-length deferred row in plan `qpw45x` (Set `llnvwj`), which escapes Markdown metacharacters at the attention board and deliberately changes no length bound.
 
 MEASURED 2026-10-01 in a lane, over the 2820 descriptive values `attention._extract_detail` actually extracts from `.aw/records/**/*.md`: 883 exceed `attention_contract.MAX_DESCRIPTIVE_LEN` (300). The longest are plan `- Scope:` values carrying several sentences.
@@ -24,3 +16,7 @@ WHY IT CANNOT SIMPLY BE TURNED ON: enforcing the bound at `error` today would fa
 THREE ROUTES, none settled here: (a) a grandfather cutover tier keyed on the artifact's own `- Date:`, the precedent being `CARRIER_CUTOVER_DATE` in `check_engine`; (b) raise the bound to a measured percentile and enforce it, which needs a decision about what the bound is FOR, since the renderer no longer needs it for safety once `qpw45x` lands; (c) enforce at the WRITE path only, so new artifacts conform while existing ones are left alone.
 
 NOTE THE BOUND'S SAFETY JUSTIFICATION WEAKENS once `qpw45x` ships: an over-length value is then a readability and determinism concern rather than an injection one, which argues for (b) or (c) over a hard fail.
+
+## Summary
+
+883 of 2820 artifact descriptive fields exceed the Section 8.8 length bound, so MAX_DESCRIPTIVE_LEN is corpus-violating at the attention renderer's input set

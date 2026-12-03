@@ -1,17 +1,14 @@
 ---
 id: lc6898
-created: 20260726
-set: awdeliv
-order: 03
-topic: []
-model: sonnet5
-kind: research-report
 status: reference
-outcome: adopted
-summary: Migrated from 20260726-awdeliv-03-lc6898-aw-delivery-and-clean-delta.sonnet5.research-report.md.
-consumed-by: []
 ---
+<!-- aw-managed: metadata lives in .aw/records/meta/lc6898.jsonl; use `aw show lc6898`; agents read .aw/AGENT_QUICKSTART.md -->
 # Clean-Delta Contribution & Low-Footprint Install for agent-workflows
+
+## Summary
+
+Migrated from 20260726-awdeliv-03-lc6898-aw-delivery-and-clean-delta.sonnet5.research-report.md.
+
 ### A Principal-Architect Review
 
 *Prepared as a rigorous, evidence-driven architecture review. Host-discovery claims below are backed by searches run July 26, 2026 against official/primary docs where available; every claim not directly evidenced is flagged as such, with the specific test that would settle it.*

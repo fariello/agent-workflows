@@ -31,25 +31,26 @@ def _setup_backlog_and_plan_fixture(
     repo = root / "repo"
     repo.mkdir(parents=True, exist_ok=True)
 
-    backlog_dir = repo / ".aw" / "records" / "backlog" / "open"
-    backlog_dir.mkdir(parents=True, exist_ok=True)
-    item_file = backlog_dir / f"20260929-test-01-{backlog_id6}-item.backlog.md"
-    item_file.write_text(
-        RecordBuilder().backlog(
-            id6=backlog_id6, status="open", set="test", summary="Test", text_only=True
-        ),
-        encoding="utf-8",
+    item_file = RecordBuilder(repo).backlog(
+        id6=backlog_id6,
+        status="open",
+        set="test",
+        when="2026-09-29",
+        slug="item",
+        summary="Test",
     )
+    assert isinstance(item_file, Path)
 
-    plans_dir = repo / ".aw" / "records" / "plans" / "executed"
-    plans_dir.mkdir(parents=True, exist_ok=True)
-    plan_file = plans_dir / f"20260929-test-01-{plan_id6}-plan.ipd.md"
-    plan_file.write_text(
-        RecordBuilder().plan(
-            id6=plan_id6, from_backlog=backlog_id6, status="executed", text_only=True
-        ),
-        encoding="utf-8",
+    plan_file = RecordBuilder(repo).plan(
+        id6=plan_id6,
+        from_backlog=backlog_id6,
+        status="executed",
+        disposition="executed",
+        set="test",
+        when="2026-09-29",
+        slug="plan",
     )
+    assert isinstance(plan_file, Path)
 
     run_dir = root / "run"
     run_dir.mkdir(parents=True, exist_ok=True)

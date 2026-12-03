@@ -1,29 +1,17 @@
+---
+id: txc9l1
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/txc9l1.jsonl; use `aw show txc9l1`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Route a resumed turn whose lane already holds its work to verify-and-continue instead of re-executing from scratch
 
-- Date: 2026-08-31
-- Kind: child
-- Concern: A resumed run re-executes work a PRIOR attempt already committed on the lane it was displaced from, producing a near-duplicate sibling commit and doubling spend, because the decision is delegated to the agent's judgment via the prompt rather than made by the driver from facts it already observes.
-- Scope: Have the DRIVER classify the PRIOR attempt's (displaced) lane before dispatching a recovery turn, and route a prior lane that already holds the plan's work to a verify-and-continue turn instead of a fresh execution turn. Consumes the shipped `worktree_lease.inspect_lane` classification and the shipped INTERRUPTED SNAPSHOT convention as the completeness signal. Does NOT remove or weaken the existing recovery prompt notice, does NOT add an acknowledgement gate, does NOT adopt or mutate the displaced lane, and does NOT change first-attempt behavior.
-- Scope-Paths: agent_workflows/oc_runipd.py, agent_workflows/agy_runipd.py, agent_workflows/worktree_lease.py, tests/test_resumedupe.py
-- Item-Dependencies: none
-- Status: executed
-- Readiness: go-pending-approval
-- Set: resumedupe
-- Order: 1
-- Highest E allocated: 06
-- Author: opencode/its_direct/pt3-claude-opus-5-1m-us
-- Id: txc9l1
-- From-Backlog: k1nity
+## Concern
 
-## Workflow history
-- 2026-09-05 executed (aw oc run): aw oc run self-finalize: txc9l1 verified (set resumedupe, attempt 1). [Scope reconciliation - out-of-scope tests/test_runner_shared.py: changed by the plan's approved execution (auto-reconciled by aw oc run)]
-- 2026-09-05 executed (opencode/its_direct/pt3-claude-opus-5-1m-us): E-01..E-06 performed, V-01..V-06 pass with pasted evidence. Implementation commit `a57e4b67`. The driver now CLASSIFIES the prior attempt's (displaced) lane before dispatching a recovery turn and routes a lane already holding non-snapshot commits to a verify-and-continue prompt carrying that lane's branch, real shas and diffstat. TWO PLAN CITATIONS WERE STALE and are recorded as DECISION 31-txc9l1-D1: `build_recovery_lane_notice` no longer lives in either driver (rununify Order 02 `818uru` moved it to `runner_shared.py`, where a STRICT pre-move AST fingerprint pins it; MEASURED by editing one string and watching `test_every_clean_symbol_is_a_STRICT_fingerprint_match` fail), so the new routing was added as separately-named functions in `oc_runipd` with four delegating wrappers in `agy_runipd`, following the shipped `build_isolation_notice` pattern, rather than re-capturing the fixture that makes the rununify move proof falsifiable. E-02's constant still landed in `worktree_lease.py` as the plan's D-1 ruled. ONE ADDITIONAL DEFECT FOUND AND FIXED while implementing: `displaced_from` records a BRANCH name, and passing it to `inspect_lane` as a lane id re-sanitizes into `aw/lane/aw_lane_<id>`, which does not exist and classifies ABSENT, so the plan's third fallback would have silently hidden the work; `worktree_lease.lane_id_from_branch` is the exact inverse and is pinned by four tests. Nine sabotages were applied and measured; one (`%s`->`%B`) initially ESCAPED, so two cases were added and it then failed. Baseline re-measured at execution time: `31 failed, 4481 passed` before, `31 failed, 4514 passed` after, failure sets byte-identical by `diff` (+33 = exactly the new tests). One out-of-scope edit, `tests/test_runner_shared.py` (DECISION 31-txc9l1-D2).
-- 2026-09-05 approved (aw set): status set to approved
-- 2026-09-02 reviewed (aw set): plan-review round 1: APPROVE WITH REVISIONS APPLIED; PR-001 BLOCKER (wrong lane classified, would have shipped inert) through PR-006 all fixed
+A resumed run re-executes work a PRIOR attempt already committed on the lane it was displaced from, producing a near-duplicate sibling commit and doubling spend, because the decision is delegated to the agent's judgment via the prompt rather than made by the driver from facts it already observes.
 
-- 2026-09-01 reviewed (opencode/its_direct/pt3-claude-opus-5-1m-us): /plan-review round 1 at HEAD `4541aa7c`: APPROVE WITH REVISIONS APPLIED, PR-001..PR-006, all FIXED. PR-001 BLOCKER: the plan classified THE WRONG LANE and would have shipped INERT. Allocation never reuses a lane holding work (`worktree_lease.py:512-529`), so a resumed turn gets a fresh `_attemptN` lane at 0 commits while the work sits on the displaced one; measured directly (re-allocating over a lane with 1 commit returned `ntf6sx:attempt2`, `displaced_from=aw/lane/ntf6sx`, new lane `EMPTY`, old `HOLDS-WORK`). E-01 now resolves the PRIOR lane from `preserved_lane_id`/`attempts[-1]`/`displaced_from`, E-04 tells the agent the work is on another branch it may read but must not commit to, and E-06 (a2) plus V-01 add a mandatory inertness proof. PR-002 HIGH: the flagship `ntf6sx` measurement was mechanically invalid (`7e9c4444` is a MERGE whose second parent IS `5b8c0004` and which CONTAINS `fb0774b2`, so the empty diff is guaranteed by ancestry) AND the second finalize was legitimate (the merge reverted the plan from `executed/` to `pending/`); the regression case moved to the genuinely duplicated `zhr6mc` pair. PR-003 HIGH: four stale line citations, one landing on `*,`. PR-004 MEDIUM: `worktree_lease.py` added to Scope-Paths (D-1) and the plan's own open scope question ruled. PR-005 MEDIUM: OQ-01 overstated `finalize_precheck`, which deliberately does not refuse on scope. PR-006 LOW: stale suite baseline now re-measured at execution time. Review record: `.aw/records/reviews/20260901-resumedupe-01-txc9l1-route-a-resumed-turn-whose-lane-already-holds-its-work.review.md`.
-- 2026-08-31 to-review (opencode/its_direct/pt3-claude-opus-5-1m-us): graduated from backlog `k1nity`. Its Q1 (put the lane's actual state in the prompt) is ALREADY BUILT and is therefore NOT this plan's remedy: `build_recovery_lane_notice` (`oc_runipd.py:3485`) already names the lane branch, its commit count, its dirty state and the snapshot convention, and the duplication was measured AFTER that landed. That finding is the whole justification for taking Q2 instead: the judgment moves to the driver, which already holds the facts. Q3's completeness signal is the shipped INTERRUPTED SNAPSHOT commit. No `Blocks-Release` gate: the item carries none, and it is wasted spend plus confusing history rather than a data-safety bug.
-- 2026-08-31 draft (opencode/its_direct/pt3-claude-opus-5-1m-us): created.
+## Scope
+
+Have the DRIVER classify the PRIOR attempt's (displaced) lane before dispatching a recovery turn, and route a prior lane that already holds the plan's work to a verify-and-continue turn instead of a fresh execution turn. Consumes the shipped `worktree_lease.inspect_lane` classification and the shipped INTERRUPTED SNAPSHOT convention as the completeness signal. Does NOT remove or weaken the existing recovery prompt notice, does NOT add an acknowledgement gate, does NOT adopt or mutate the displaced lane, and does NOT change first-attempt behavior.
 
 ## Goal
 

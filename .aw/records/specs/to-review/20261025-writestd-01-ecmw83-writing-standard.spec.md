@@ -1,24 +1,17 @@
+---
+id: ecmw83
+status: to-review
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/ecmw83.jsonl; use `aw show ecmw83`; agents read .aw/AGENT_QUICKSTART.md -->
 # Spec: Technical artifact writing standard for specs, backlog items, and plans
 
-- Date: 2026-10-25
-- Status: to-review
-- Id: ecmw83
-- Author: opencode its_direct/pt3-claude-opus-5.5-1m-us
-- From-Backlog: qph7c5
-- Work-Kind: feature
-- Priority: high
-- Set: writestd
-- Scope: Ship one writing standard (including diagram rules) and apply it whenever a spec, backlog item, or plan is written, proofread, reviewed, or revised; sweep live artifacts once.
-- Constrained-by: `.aw/records/specs/approved/20261017-revsteps-01-k3yx72-plan-review-redesign.spec.md` (`k3yx72`, `approved`). Its proofreading step uses prompt `wcisgc`, and its non-goal N5 excludes "a writing standard applied while drafting". This spec supplies that standard and amends N5 (Section 7, Order 06).
+## Scope
 
-## Workflow history
+Ship one writing standard (including diagram rules) and apply it whenever a spec, backlog item, or plan is written, proofread, reviewed, or revised; sweep live artifacts once.
 
-- 2026-11-09 note (aw specs): proofread per the technical writing standard (spec ecmw83 R-08); meaning unchanged
-- 2026-11-07 note (aw specs): R-05, AC-03, N1, N2 aligned with the shipped AGENTS.md paragraph and kept dash split (plan gzhw9c; maintainer ruling g4719s OQ-02)
-- 2026-11-07 note (aw specs): R-01, R-02, MD-2, AC-01, AC-02 amended to the standard shipped by 0cbfcc706 (plan g4719s, OQ-02 answer)
-- 2026-10-26 to-review (aw specs): authored review-ready from backlog qph7c5
+## Constrained-by
 
-- 2026-10-26 created (aw specs): Ship one writing standard (including diagram rules) and apply it whenever a spec, backlog item, or plan is written, proofread, reviewed, or revised; sweep live artifacts once.
+`.aw/records/specs/approved/20261017-revsteps-01-k3yx72-plan-review-redesign.spec.md` (`k3yx72`, `approved`). Its proofreading step uses prompt `wcisgc`, and its non-goal N5 excludes "a writing standard applied while drafting". This spec supplies that standard and amends N5 (Section 7, Order 06).
 
 ## 0. What this spec authorizes
 
@@ -182,7 +175,7 @@ This table is the canonical declaration of this spec's requirements.
 
 - The `plan-review` body is being split into step files by approved plan `3bwrfx` (Set `revsteps`). Order 06 of this Set edits those step files, so it depends on `executed:3bwrfx`. No other Order edits `plan-review/`.
 - Changing the managed block requires `python3 -m tools.regen_agents_block`. Otherwise `tests/test_agents_section_records.py` fails.
-- Order 03 amends spec `ipd-structure-and-linting` (`.aw/records/specs/implemented/20260802-1904-01-ipd-structure-and-linting.spec.md`) Section 10 item 17. Order 06 amends spec `k3yx72` non-goal N5 and its proofreading-instructions row. Each Order declares those paths in `- Scope-Paths:`.
+- Order 03 amends spec `ipd-structure-and-linting` (`.aw/records/specs/implemented/20260802-wq0s7h-01-wq0s7h-ipd-structure-and-linting.spec.md`) Section 10 item 17. Order 06 amends spec `k3yx72` non-goal N5 and its proofreading-instructions row. Each Order declares those paths in `- Scope-Paths:`.
 
 ## 9. Risks
 

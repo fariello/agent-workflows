@@ -644,6 +644,9 @@ def check(repo_root: Optional[Path] = None) -> Tuple[int, List[str]]:
     from agent_workflows import artifact_core as _core
 
     root = _repo_root(repo_root or Path("."))
+    if _migration_marker_accepts(root):
+        return 0, []
+
     # Empty in a legacy-format repository, which keeps every verdict below byte-identical (6jd6mh).
     log_ids = _indexed_log_ids(root)
     transitions = _staged_plan_executed_transitions(root, log_ids)
@@ -652,9 +655,6 @@ def check(repo_root: Optional[Path] = None) -> Tuple[int, List[str]]:
     )
     if not transitions:
         return 0, []  # fast no-op: no plan executed-transition staged
-
-    if _migration_marker_accepts(root):
-        return 0, []
 
     # A merge in progress unlocks the SECOND (in-tree) accepting path, never a blanket exemption.
     # EMPTY means not-a-merge, in which case behavior is byte-identical to before integpath 29wvmj.

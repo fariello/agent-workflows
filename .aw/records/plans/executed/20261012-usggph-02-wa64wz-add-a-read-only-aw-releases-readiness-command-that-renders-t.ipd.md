@@ -1,31 +1,19 @@
+---
+id: wa64wz
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/wa64wz.jsonl; use `aw show wa64wz`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Add a read-only aw releases readiness command that renders the GO / NO-GO report
 
-- Date: 2026-10-12
-- Kind: child
-- Concern: THE RELEASE-READINESS REPORT HAS NO CALLER, SO NOBODY CAN SEE ITS VERDICT. Backlog `usggph`'s second claim reproduces at authoring HEAD `2600a93e3`: `git grep -n build_report -- '*.py' '.github' 'Makefile' '.pre-commit-config.yaml'` outside `tests/` matches only `agent_workflows/release_readiness.py` (the definition and its `__all__` entry) and an unrelated same-named function in `.aw/system/workflows/benchmark/tools/bench_env.py`. No `aw` leaf, CI step or hook builds the report (F-01). The module exists to give a GO / NO-GO verdict, and plans `dyiasf`, `wix4xe` and sibling `ttg9uz` have now made its gates truthful, yet the only way to see the verdict is a hand-typed `python3 -c` snippet. Today `docs/recovery.md` describes "the final release-readiness review" and gives no command to run it.
-  A NAIVE COMMAND WOULD PRINT TWO MISLEADING ROWS, SO THE COMMAND MUST NOT GUESS ITS HUMAN INPUTS (F-02). `build_report` requires `suite_passed: bool` and takes `residual_risk_signed`/`residual_risk_signer`. The full suite is far too heavy to run inside a read command (bare suite 222s at authoring, F-04 of `ttg9uz`), and a residual-risk sign-off is a human attestation. Passing `suite_passed=False` when the operator supplied nothing would render `full_suite FAIL full suite RED`, which asserts a red suite that was never run. Passing `True` would be a forged GO. So the command takes both as explicit flags, and `gate_full_suite` must say "not supplied" rather than "RED" when it gets no result.
-  WHY A `releases` LEAF AND WHY `followup`. `aw releases` already owns release records and `releases show` already reports what gates the next release (`cli.py` `p_releases`), so a read-only `releases readiness` sits beside it rather than adding a 69th top-level noun. Item `usggph` is `followup` with no `- Blocks-Release:`; both are preserved. Adding a public leaf is a public-contract decision, recorded as OQ-01 and settled by approving this plan.
-- Scope: IN: (1) `release_readiness.gate_full_suite` accepts `suite_passed=None` and FAILS with a distinct "result not supplied" detail; (2) a `release_readiness.run_readiness(args)` handler that resolves and refuses a non-surveyable root like `releases.run_list`, builds the report with both subprocess gates live, prints `render()` for humans and an `aw.agent/v1` result for `--agent`/`--json`, and exits 0 on GO, 1 on NO-GO, 2 on cannot-run; (3) the `releases readiness` parser leaf, its dispatch in `cli.py`, its `CommandDeclaration`, and the two existing tests in `tests/test_releases_cli.py` that pin the `releases` subcommand set to exactly `{list, show, new}` (F-06); (4) a behavioral test file; (5) user docs and a CHANGELOG entry. OUT: running the report from release-review, CI or a hook (`uypgvi`); the inert `artifact_manifest` row (`3jkm7y`); clearing the live NO-GO causes (`5gzno3`, `r4a4ab`); any tag, publish, push or upload, which the module forbids by construction (`assert_no_release_action`).
-- Scope-Paths: agent_workflows/release_readiness.py, agent_workflows/cli.py, agent_workflows/command_surface.py, tests/test_releases_readiness_cli.py, tests/test_releases_cli.py, docs/recovery.md, docs/artifact-lifecycles.md, CHANGELOG.md
-- Item-Dependencies: executed:ttg9uz
-- Status: executed
-- Readiness: go-pending-approval
-- Work-Kind: followup
-- Priority: medium
-- From-Backlog: usggph
-- Set: usggph
-- Order: 2
-- Highest E allocated: 07
-- Author: opencode/its_direct/pt3-claude-opus-5.5-1m-us
-- Id: wa64wz
+## Concern
 
-## Workflow history
-- 2026-10-14 executed (aw agy run model=Gemini-4-Argon-High): aw agy run self-finalize: wa64wz verified (set usggph, attempt 1).
-- 2026-10-12 approved (aw set): status set to approved
+THE RELEASE-READINESS REPORT HAS NO CALLER, SO NOBODY CAN SEE ITS VERDICT. Backlog `usggph`'s second claim reproduces at authoring HEAD `2600a93e3`: `git grep -n build_report -- '*.py' '.github' 'Makefile' '.pre-commit-config.yaml'` outside `tests/` matches only `agent_workflows/release_readiness.py` (the definition and its `__all__` entry) and an unrelated same-named function in `.aw/system/workflows/benchmark/tools/bench_env.py`. No `aw` leaf, CI step or hook builds the report (F-01). The module exists to give a GO / NO-GO verdict, and plans `dyiasf`, `wix4xe` and sibling `ttg9uz` have now made its gates truthful, yet the only way to see the verdict is a hand-typed `python3 -c` snippet. Today `docs/recovery.md` describes "the final release-readiness review" and gives no command to run it.
+A NAIVE COMMAND WOULD PRINT TWO MISLEADING ROWS, SO THE COMMAND MUST NOT GUESS ITS HUMAN INPUTS (F-02). `build_report` requires `suite_passed: bool` and takes `residual_risk_signed`/`residual_risk_signer`. The full suite is far too heavy to run inside a read command (bare suite 222s at authoring, F-04 of `ttg9uz`), and a residual-risk sign-off is a human attestation. Passing `suite_passed=False` when the operator supplied nothing would render `full_suite FAIL full suite RED`, which asserts a red suite that was never run. Passing `True` would be a forged GO. So the command takes both as explicit flags, and `gate_full_suite` must say "not supplied" rather than "RED" when it gets no result.
+WHY A `releases` LEAF AND WHY `followup`. `aw releases` already owns release records and `releases show` already reports what gates the next release (`cli.py` `p_releases`), so a read-only `releases readiness` sits beside it rather than adding a 69th top-level noun. Item `usggph` is `followup` with no `- Blocks-Release:`; both are preserved. Adding a public leaf is a public-contract decision, recorded as OQ-01 and settled by approving this plan.
 
-- 2026-10-12 reviewed (opencode/its_direct/pt3-claude-opus-5.5-1m-us): /plan-review: APPROVE WITH REVISIONS APPLIED; PR-001..PR-007 fixed. Verified at 008c87f60: proposed CommandResult shape validates under agent_schema; build_report over a synthetic GO tree is GO in 1.0s and changes no file; two tests pin releases subcommands to {list, show, new}.
-- 2026-10-12 to-review (opencode/its_direct/pt3-claude-opus-5.5-1m-us): Authored from backlog `usggph` in an isolated lane at HEAD `2600a93e3`. The "no caller" claim reproduced (F-01). Two findings shaped the design. FIRST, a command cannot supply the suite result or the residual-risk sign-off itself, and defaulting either one forges a row (F-02), so both become explicit flags and `gate_full_suite` gains a "not supplied" state. SECOND, the live report is NO-GO today for real reasons (F-03), so the command's exit 1 on this tree is correct. Depends on `ttg9uz` so the command never ships while three of its rows are vacuous.
-- 2026-10-12 draft (opencode/its_direct/pt3-claude-opus-5.5-1m-us): created.
+## Scope
+
+IN: (1) `release_readiness.gate_full_suite` accepts `suite_passed=None` and FAILS with a distinct "result not supplied" detail; (2) a `release_readiness.run_readiness(args)` handler that resolves and refuses a non-surveyable root like `releases.run_list`, builds the report with both subprocess gates live, prints `render()` for humans and an `aw.agent/v1` result for `--agent`/`--json`, and exits 0 on GO, 1 on NO-GO, 2 on cannot-run; (3) the `releases readiness` parser leaf, its dispatch in `cli.py`, its `CommandDeclaration`, and the two existing tests in `tests/test_releases_cli.py` that pin the `releases` subcommand set to exactly `{list, show, new}` (F-06); (4) a behavioral test file; (5) user docs and a CHANGELOG entry. OUT: running the report from release-review, CI or a hook (`uypgvi`); the inert `artifact_manifest` row (`3jkm7y`); clearing the live NO-GO causes (`5gzno3`, `r4a4ab`); any tag, publish, push or upload, which the module forbids by construction (`assert_no_release_action`).
 
 ## Goal
 

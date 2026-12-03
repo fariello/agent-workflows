@@ -1,16 +1,8 @@
 ---
 id: 2838rp
-created: 20260706
-set: cli-name-collision-research-prompt
-order: 00
-topic: []
-model:
-kind: research-prompt
 status: archive
-outcome: informational
-summary: Migrated from 20260706-cli-name-collision-research-prompt-00-2838rp-cli-name-collision-research-prompt.research-prompt.md.
-consumed-by: []
 ---
+<!-- aw-managed: metadata lives in .aw/records/meta/2838rp.jsonl; use `aw show 2838rp`; agents read .aw/AGENT_QUICKSTART.md -->
 You are a meticulous software-ecosystem research analyst. You specialize in command-line
 tooling across Linux, macOS, and Windows, in the Python/PyPI, npm, crates.io, and Homebrew
 packaging ecosystems, and in the default shells of each platform (bash, zsh, PowerShell, cmd).
@@ -104,3 +96,7 @@ need agentwf").>
 
 Keep prose tight. The two tables are the most important part: make them complete and
 source-backed. Do not use em dashes; use hyphens or rephrase.
+
+## Summary
+
+Migrated from 20260706-cli-name-collision-research-prompt-00-2838rp-cli-name-collision-research-prompt.research-prompt.md.

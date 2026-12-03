@@ -1,14 +1,23 @@
+---
+id: d5tz36
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/d5tz36.jsonl; use `aw show d5tz36`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: `advise` workflow + expert-persona library
 
-- Date: 2026-07-04
-- Concern: a new capability class - interrogation and mentoring (ask questions and
-- Id: d5tz36
-  coach to improve an artifact), distinct from the review/assess (find-and-propose)
-  and the fix-in-place workflows.
-- Scope: one parameterized `advise` workflow (harness) + a library of expert-persona
-  files (like assess = harness + lenses). Absorbs the "grill-me"-style interrogator and
-  the "spec tutors/experts" idea without adding many commands.
-- Status: EXECUTED 2026-07-04. See DECISIONS.md D34.
+## Concern
+
+a new capability class - interrogation and mentoring (ask questions and
+
+## Scope
+
+one parameterized `advise` workflow (harness) + a library of expert-persona
+files (like assess = harness + lenses). Absorbs the "grill-me"-style interrogator and
+the "spec tutors/experts" idea without adding many commands.
+
+## Status-Note
+
+2026-07-04. See DECISIONS.md D34.
 
 ## Goal
 

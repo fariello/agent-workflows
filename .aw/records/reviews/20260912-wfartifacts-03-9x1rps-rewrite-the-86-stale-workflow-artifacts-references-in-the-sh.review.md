@@ -1,11 +1,13 @@
+---
+subject: 9x1rps
+subject_type: ipd
+---
+<!-- aw-managed: review metadata lives in .aw/records/meta/9x1rps.jsonl; use aw show 9x1rps; agents read .aw/AGENT_QUICKSTART.md -->
 # Review: rewrite the 86 stale workflow-artifacts references in the shipped bodies, child 9x1rps (Set wfartifacts)
 
-- Subject-Id: 9x1rps
-- Subject-Type: ipd
-- Reviewed-At: 2026-09-12
-- Reviewer: opencode its_direct/pt3-claude-opus-5-1m-us
-- Verdict: APPROVE WITH REVISIONS APPLIED
-- Readiness: go-pending-approval
+## Readiness
+
+go-pending-approval
 
 ## Round 1
 

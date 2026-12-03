@@ -1,16 +1,8 @@
-- Id: voxbcx
-- Status: done
-- Graduated-To: voxbcx
-- Set: voxbcx
-- Priority: low
-- Work-Kind: chore
-- Summary: worktree_lease._owner_record_path composes from the passed root while ipd_lifecycle.receipt_dir anchors on the checkout, so read_lane_owner returns None when called from inside a lane
-
-## Workflow history
-- 2026-10-08 done (aw backlog): closed by aw agy run: IPD tjags7 executed (every IPD carrier is executed and this run executed .aw/records/plans/executed/20261001-voxbcx-01-tjags7-anchor-the-lane-owner-record-on-the-checkout-so-an-in-lane-r.ipd.md); evidence .aw/records/plans/executed/20261001-voxbcx-01-tjags7-anchor-the-lane-owner-record-on-the-checkout-so-an-in-lane-r.ipd.md
-- 2026-10-01 set (aw backlog): graduated by run run-20260930T053024Z-3198670: tjags7
-- 2026-09-29 created (aw backlog): Filed as the durable carrier for a deferred obligation in plan iqtt8d (Set fkmjoy), which measured the asymmetry while fixing check.scope-drift lane resolution.
-
+---
+id: voxbcx
+status: done
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/voxbcx.jsonl; use `aw show voxbcx`; agents read .aw/AGENT_QUICKSTART.md -->
 MEASURED 2026-09-29 while authoring plan `iqtt8d` (backlog `fkmjoy`).
 
 THE ASYMMETRY. Two neighbouring state stores under `.aw/` anchor DIFFERENTLY:
@@ -36,3 +28,7 @@ WHY IT IS NOT FIXED IN `iqtt8d`. Changing the anchoring MOVES where every owner 
 CONSTRAINT ON ANY FIX. `worktree_lease` is deliberately STDLIB-ONLY with no package-level import (see the module header note and the function-local import in `lane_merged_into_target`), and `inspect_lane` is pinned RUN-CONTEXT-FREE. `checkout_control_root` currently lives in `ipd_lifecycle`, which imports nothing from `worktree_lease` at module level but is a package module; a naive fix that imports it at module level in `worktree_lease` would violate that constraint. Either use a function-local import or lift the helper somewhere both can reach.
 
 CANDIDATE DIRECTIONS (none asserted): (1) anchor `_owner_record_path` on the checkout the way `receipt_dir` does, with a read-time fallback to the legacy lane-local path so existing records stay visible; (2) leave the anchoring alone and document the constraint at each owner function, on the ground that every caller is a driver running from the main tree; (3) distinguish 'absent' from 'unreachable' in `lane_is_safe_to_adopt` so a wrong-anchor read fails safe instead of reporting the lane unclaimed.
+
+## Summary
+
+worktree_lease._owner_record_path composes from the passed root while ipd_lifecycle.receipt_dir anchors on the checkout, so read_lane_owner returns None when called from inside a lane

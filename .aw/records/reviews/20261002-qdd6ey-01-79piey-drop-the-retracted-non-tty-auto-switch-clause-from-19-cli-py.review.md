@@ -1,10 +1,9 @@
+---
+subject: 79piey
+subject_type: ipd
+---
+<!-- aw-managed: review metadata lives in .aw/records/meta/79piey.jsonl; use aw show 79piey; agents read .aw/AGENT_QUICKSTART.md -->
 # Review: Drop the retracted non-TTY auto-switch clause from 19 cli.py help and docstring sites
-
-- Subject-Id: 79piey
-- Subject-Type: ipd
-- Reviewed-At: 2026-10-02
-- Reviewer: opencode its_direct/pt3-claude-opus-5.5-1m-us
-- Verdict: APPROVE WITH REVISIONS APPLIED
 
 ## Round 1
 

@@ -1,10 +1,9 @@
+---
+subject: ernmom
+subject_type: ipd
+---
+<!-- aw-managed: review metadata lives in .aw/records/meta/ernmom.jsonl; use aw show ernmom; agents read .aw/AGENT_QUICKSTART.md -->
 # Review: ernmom - Move the plan scaffold, plan sync and prompt create writers onto artifact_meta
-
-- Subject-Id: ernmom
-- Subject-Type: ipd
-- Reviewed-At: 2026-11-13
-- Reviewer: opencode its_direct/pt3-claude-opus-5.5-1m-us
-- Verdict: APPROVE WITH REVISIONS APPLIED
 
 ## Round 1
 

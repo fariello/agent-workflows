@@ -1,17 +1,8 @@
-- Id: p7dtbr
-- Status: done
-- Graduated-To: p7dtbr
-- Set: p7dtbr
-- Priority: low
-- Work-Kind: chore
-- Summary: The integration deferral poll rung waits only on dirty paths, so it reports a mid-merge checkout as a clear base and a deferred re-attempt refuses again immediately
-
-## Workflow history
-- 2026-10-11 done (aw set): status set to done
-- 2026-10-02 note (aw backlog): Adopted item sketch for qkwu1r: placed merge_check after overlap_check (OQ-02), added no new bound since existing staleness bound terminates abandoned mid-merge bases (F-04), and sharpened consequence framing (dirt-cleared detail is affirmatively wrong, F-02).
-- 2026-09-30 set (aw backlog): graduated by run run-20260930T053053Z-3200037: qkwu1r
-- 2026-09-28 created (aw backlog): Carrier for plan g2z2pp's deferred poll-rung row and its OQ-03.
-
+---
+id: p7dtbr
+status: done
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/p7dtbr.jsonl; use `aw show p7dtbr`; agents read .aw/AGENT_QUICKSTART.md -->
 MEASURED 2026-09-28 at HEAD 6a68f7fa while authoring plan g2z2pp (backlog csmtjp).
 
 runner_shared.poll_for_integration_window is rung 2 of the integration deferral ladder. Its clearing
@@ -40,3 +31,7 @@ clear, and give it its own POLL_BOUND_* detail so 'waiting for dirt to clear' an
 to conclude' are distinguishable facts (they need different operator responses: the first clears when
 someone commits, the second needs whoever staged the merge to conclude or abort it). Cite plan g2z2pp
 F-10 for the measurement.
+
+## Summary
+
+The integration deferral poll rung waits only on dirty paths, so it reports a mid-merge checkout as a clear base and a deferred re-attempt refuses again immediately

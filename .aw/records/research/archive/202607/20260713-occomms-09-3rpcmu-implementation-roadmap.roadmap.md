@@ -1,16 +1,8 @@
 ---
 id: 3rpcmu
-created: 20260713
-set: occomms
-order: 09
-topic: []
-model:
-kind: roadmap
 status: archive
-outcome: adopted
-summary: Migrated from 20260713-occomms-09-3rpcmu-implementation-roadmap.roadmap.md.
-consumed-by: []
 ---
+<!-- aw-managed: metadata lives in .aw/records/meta/3rpcmu.jsonl; use `aw show 3rpcmu`; agents read .aw/AGENT_QUICKSTART.md -->
 <!--
 Research baseline: OpenCode v1.17.18, tag commit b1fc811, released 2026-07-09.
 Research date: 2026-07-13, America/New_York.
@@ -18,6 +10,10 @@ Evidence labels: VERIFIED-SOURCE, DOCUMENTED, OBSERVED-EXTERNAL-REPORT, INFERRED
 No live OpenCode binary was available in the execution sandbox, so runtime claims are source-derived unless explicitly labeled otherwise.
 -->
 # Implementation Roadmap
+
+## Summary
+
+Migrated from 20260713-occomms-09-3rpcmu-implementation-roadmap.roadmap.md.
 
 ## Guiding decision
 

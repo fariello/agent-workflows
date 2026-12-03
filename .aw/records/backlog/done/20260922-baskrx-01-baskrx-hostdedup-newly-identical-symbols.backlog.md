@@ -1,16 +1,8 @@
-- Id: baskrx
-- Status: done
-- Graduated-To: baskrx
-- Set: baskrx
-- Priority: medium
-- Work-Kind: chore
-- Summary: Two runner symbols became byte-identical after hostdedup Order 01 was reviewed and are unlifted
-
-## Workflow history
-- 2026-10-01 set (aw backlog): closed by aw oc run: IPD 9oj6t2 executed (every IPD carrier is executed and this run executed .aw/records/plans/executed/20260929-baskrx-01-9oj6t2-lift-the-two-remaining-liftable-host-integrate-shells-into-r.ipd.md); evidence .aw/records/plans/executed/20260929-baskrx-01-9oj6t2-lift-the-two-remaining-liftable-host-integrate-shells-into-r.ipd.md
-- 2026-09-29 set (aw backlog): graduated by run run-20260928T235941Z-1396311: 9oj6t2
-- 2026-09-22 created (aw backlog): Two runner symbols became byte-identical after hostdedup Order 01 was reviewed and are unlifted
-
+---
+id: baskrx
+status: done
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/baskrx.jsonl; use `aw show baskrx`; agents read .aw/AGENT_QUICKSTART.md -->
 Found while executing plan li44r9 (hostdedup Order 01), by its own committed scanner.
 
 `tools/runner_fork_scan.py` at execution HEAD measured NINETEEN byte-identical real forks between
@@ -37,3 +29,7 @@ wrapper and its own `run_suite_check`), so whoever lifts it must re-derive wheth
 holds or has been overtaken.
 
 Re-measure with `python3 tools/runner_fork_scan.py` before acting; do not trust these counts.
+
+## Summary
+
+Two runner symbols became byte-identical after hostdedup Order 01 was reviewed and are unlifted

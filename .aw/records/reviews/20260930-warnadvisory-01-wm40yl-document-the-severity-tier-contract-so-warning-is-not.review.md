@@ -1,11 +1,9 @@
+---
+subject: wm40yl
+subject_type: ipd
+---
+<!-- aw-managed: review metadata lives in .aw/records/meta/wm40yl.jsonl; use aw show wm40yl; agents read .aw/AGENT_QUICKSTART.md -->
 # Review findings: plan wm40yl
-
-- Subject-Id: wm40yl
-- Subject-Type: ipd
-- Reviewed-At: 2026-09-30
-- Reviewer: opencode/its_direct/pt3-claude-opus-5-1m-us
-- Verdict: APPROVE WITH REVISIONS APPLIED
-- Findings: PR-W01 (HIGH, fixed), PR-W02 (HIGH, fixed), PR-W07 (HIGH, fixed), PR-W03 (MEDIUM, fixed), PR-W04 (MEDIUM, fixed), PR-W05 (LOW, fixed), PR-W06 (LOW, fixed)
 
 ## Round 1
 

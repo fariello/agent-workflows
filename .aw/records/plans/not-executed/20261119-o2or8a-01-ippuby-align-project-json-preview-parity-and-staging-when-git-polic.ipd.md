@@ -1,34 +1,19 @@
+---
+id: ippuby
+status: not-executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/ippuby.jsonl; use `aw show ippuby`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Align project.json preview parity and staging when git_policies is absent
-
-- Date: 2026-11-19
-- Kind: child
-- Concern: `agent_workflows/engine.py::install_into_repo` writes `.aw/config/project.json` outside the `--diff` preview branch (`engine.run`), causing `tests/test_installer_scaffold_preview_parity.py::test_preview_proposed_set_is_superset_of_declarative_scaffolding_parity` to fail. In addition, `install_into_repo` runs `config.sync_cutovers_on_install` before `chain.write_metadata_schema` and `engine.stage_tracked_policy_files` skips `.aw/config/project.json` when `git_policies` is absent, causing `tests/test_installer.py::InstallerEndToEndTests::test_tool_scripts_are_executable_and_staged` to fail on re-run with `M .aw/config/project.json` unstaged.
-- Scope: Extract side-effect-free `.aw/config/project.json` update planners in `agent_workflows/migrations/chain.py` and `agent_workflows/config.py`; compose them in a new `engine.plan_project_json_update` helper shared with `engine.run`'s `--diff` preview via `engine.show_install_diffs`; run `chain.write_metadata_schema` before `config.sync_cutovers_on_install` inside `engine.install_into_repo` so fresh installs write both `metadata_schema` and `cutovers` in the first pass; update `engine.stage_tracked_policy_files` to resolve missing `git_policies` entries through `project_context.resolve_project_context`; add behavioral parity and staging tests in `tests/test_installer_scaffold_preview_parity.py` and `tests/test_installer.py` without weakening existing assertions; and add one `- Fixed:` entry to `CHANGELOG.md`. EXCLUDES: adding `.aw/config/project.json` to `allowed_residual_fixed`, adding `.aw/config/project.json` to `collect_scaffold_members`, adding a `--diff` flag to `aw install`, modifying `install_wizard.persist_project_policy`, and changing `--diff` behavior for `.aw/.gitignore`, `AGENTS.md`, root `.gitignore`, `layout.json`, or `managed-sections.json`.
-- Scope-Paths: agent_workflows/config.py, agent_workflows/migrations/chain.py, agent_workflows/engine.py, tests/test_installer_scaffold_preview_parity.py, tests/test_installer.py, CHANGELOG.md, .aw/records/plans/pending/20261119-o2or8a-01-ippuby-align-project-json-preview-parity-and-staging-when-git-polic.ipd.md
-- Item-Dependencies: none
-- Status: not-executed
-- Readiness: no-go
-- Review-Depth: standard
-- Short-Description: Preview .aw/config/project.json in --diff alongside install_into_repo and resolve missing git_policies when staging
-- Work-Kind: bug
-- Priority: medium
-- From-Backlog: o2or8a
-- Blocks-Release: next
-- Set: o2or8a
-- Order: 1
-- Highest E allocated: 05
-- Author: antigravity/gemini
-- Id: ippuby
 
 > Write and proofread this plan per the technical writing standard, `.aw/system/workflows/technical-writing/technical-writing.md` (`.agents/workflows/technical-writing/technical-writing.md` in a legacy-layout install), including requirement 12 (diagrams).
 
-## Workflow history
+## Concern
 
-- 2026-11-29 not-executed (aw set): Retired: E-01..E-04 already landed on main in commit 2c0a0fe21 (verified 11 passed in test_installer_scaffold_preview_parity and 1 passed in test_tool_scripts_are_executable_and_staged; CHANGELOG bullet added directly; see review 20261121-o2or8a-01-ippuby).
-- 2026-11-21 reviewed (aw set): REJECT - NEEDS REPLAN; PR-001 REPLAN, PR-002 FIXED
-- 2026-11-21 /plan-review (antigravity/gemini-4-neon-high): REJECT - NEEDS REPLAN; PR-001, PR-002
-- 2026-11-20 to-review (antigravity/gemini): Authored review-ready plan graduated from backlog o2or8a.
-- 2026-11-20 draft (antigravity/gemini): created.
+`agent_workflows/engine.py::install_into_repo` writes `.aw/config/project.json` outside the `--diff` preview branch (`engine.run`), causing `tests/test_installer_scaffold_preview_parity.py::test_preview_proposed_set_is_superset_of_declarative_scaffolding_parity` to fail. In addition, `install_into_repo` runs `config.sync_cutovers_on_install` before `chain.write_metadata_schema` and `engine.stage_tracked_policy_files` skips `.aw/config/project.json` when `git_policies` is absent, causing `tests/test_installer.py::InstallerEndToEndTests::test_tool_scripts_are_executable_and_staged` to fail on re-run with `M .aw/config/project.json` unstaged.
+
+## Scope
+
+Extract side-effect-free `.aw/config/project.json` update planners in `agent_workflows/migrations/chain.py` and `agent_workflows/config.py`; compose them in a new `engine.plan_project_json_update` helper shared with `engine.run`'s `--diff` preview via `engine.show_install_diffs`; run `chain.write_metadata_schema` before `config.sync_cutovers_on_install` inside `engine.install_into_repo` so fresh installs write both `metadata_schema` and `cutovers` in the first pass; update `engine.stage_tracked_policy_files` to resolve missing `git_policies` entries through `project_context.resolve_project_context`; add behavioral parity and staging tests in `tests/test_installer_scaffold_preview_parity.py` and `tests/test_installer.py` without weakening existing assertions; and add one `- Fixed:` entry to `CHANGELOG.md`. EXCLUDES: adding `.aw/config/project.json` to `allowed_residual_fixed`, adding `.aw/config/project.json` to `collect_scaffold_members`, adding a `--diff` flag to `aw install`, modifying `install_wizard.persist_project_policy`, and changing `--diff` behavior for `.aw/.gitignore`, `AGENTS.md`, root `.gitignore`, `layout.json`, or `managed-sections.json`.
 
 ## Goal
 

@@ -1,35 +1,19 @@
+---
+id: acqenf
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/acqenf.jsonl; use `aw show acqenf`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Preserve prompt_kind and created_day in artifact_meta.load_legacy_artifact
-
-- Date: 2026-11-19
-- Kind: child
-- Concern: Preserve `prompt_kind` and `created_day` when `agent_workflows/artifact_meta.py::load_legacy_artifact` reads staged prompt files, and invalidate stale SQLite caches via `LEGACY_LOADER_VERSION`.
-- Scope: Update `agent_workflows/artifact_meta.py::load_legacy_artifact` to map `Kind` and `kind` to `prompt_kind` and `Created` and `created` to `created_day` when `art_type == "prompt"`, set `artifact_row["created_day"]` from `mapped_fields.get("created_day")` for prompts, bump `agent_workflows/artifact_meta.py::LEGACY_LOADER_VERSION` from `"legacy_v7"` to `"legacy_v8"`, and add behavioral outcome tests in `tests/test_artifact_meta_legacy.py` and `tests/test_artifact_meta_legacy_writer.py`. EXCLUDES changing non-prompt record mappings (`ipd`, `spec`, `backlog`, `research`, `release`, `walkthrough`, `roadmap`), changing `agent_workflows/artifact_meta.py::read_text`, or modifying `agent_workflows/prompts.py`.
-- Scope-Paths: agent_workflows/artifact_meta.py, tests/test_artifact_meta_legacy.py, tests/test_artifact_meta_legacy_writer.py, .aw/records/plans/pending/20261119-xxdzcq-01-acqenf-preserve-prompt-kind-and-created-day-in-artifact-meta-load-l.ipd.md
-- Item-Dependencies: none
-- Status: executed
-- Readiness: go-pending-approval
-- Review-Depth: standard
-- Short-Description: Map prompt Kind to prompt_kind and Created to created_day in artifact_meta.load_legacy_artifact
-- Work-Kind: bug
-- Priority: medium
-- From-Backlog: xxdzcq
-- Blocks-Release: next
-- Set: xxdzcq
-- Order: 1
-- Highest E allocated: 03
-- Author: antigravity/gemini
-- Id: acqenf
 
 > Write and proofread this plan per the technical writing standard, `.aw/system/workflows/technical-writing/technical-writing.md` (`.agents/workflows/technical-writing/technical-writing.md` in a legacy-layout install), including requirement 12 (diagrams).
 
-## Workflow history
+## Concern
 
-- 2026-11-20 executed (aw agy run model=gemini-4-neon-high): aw agy run self-finalize: acqenf verified (set xxdzcq, attempt 1).
-- 2026-11-20 approved (aw set, --by-human): Approve acqenf (xxdzcq fix) to unblock ijpay0
-- 2026-11-19 reviewed (aw set): reviewed via plan-review (PR-001, PR-002, PR-003)
-- 2026-11-19 /plan-review (antigravity/gemini): APPROVE WITH REVISIONS APPLIED; PR-001, PR-002, PR-003
-- 2026-11-19 to-review (aw set): ready for review: authored for backlog xxdzcq
-- 2026-11-19 draft (antigravity/gemini): created.
+Preserve `prompt_kind` and `created_day` when `agent_workflows/artifact_meta.py::load_legacy_artifact` reads staged prompt files, and invalidate stale SQLite caches via `LEGACY_LOADER_VERSION`.
+
+## Scope
+
+Update `agent_workflows/artifact_meta.py::load_legacy_artifact` to map `Kind` and `kind` to `prompt_kind` and `Created` and `created` to `created_day` when `art_type == "prompt"`, set `artifact_row["created_day"]` from `mapped_fields.get("created_day")` for prompts, bump `agent_workflows/artifact_meta.py::LEGACY_LOADER_VERSION` from `"legacy_v7"` to `"legacy_v8"`, and add behavioral outcome tests in `tests/test_artifact_meta_legacy.py` and `tests/test_artifact_meta_legacy_writer.py`. EXCLUDES changing non-prompt record mappings (`ipd`, `spec`, `backlog`, `research`, `release`, `walkthrough`, `roadmap`), changing `agent_workflows/artifact_meta.py::read_text`, or modifying `agent_workflows/prompts.py`.
 
 ## Goal
 

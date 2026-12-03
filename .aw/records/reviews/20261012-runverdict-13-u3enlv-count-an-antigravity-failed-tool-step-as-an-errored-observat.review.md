@@ -1,10 +1,9 @@
+---
+subject: u3enlv
+subject_type: ipd
+---
+<!-- aw-managed: review metadata lives in .aw/records/meta/u3enlv.jsonl; use aw show u3enlv; agents read .aw/AGENT_QUICKSTART.md -->
 # Review findings: plan u3enlv
-
-- Subject-Id: u3enlv
-- Subject-Type: ipd
-- Reviewed-At: 2026-10-12
-- Reviewer: opencode/its_direct/pt3-claude-opus-5.5-1m-us
-- Verdict: APPROVE WITH REVISIONS APPLIED
 
 ## Round 1
 

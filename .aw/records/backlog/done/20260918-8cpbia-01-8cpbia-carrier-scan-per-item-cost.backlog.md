@@ -1,16 +1,8 @@
-- Id: 8cpbia
-- Status: done
-- Graduated-To: 8cpbia
-- Set: 8cpbia
-- Priority: low
-- Work-Kind: chore
-- Summary: find_from_backlog_artifacts re-walks the whole plans and specs corpus per call, so any per-item loop over it is O(items x corpus)
-
-## Workflow history
-- 2026-09-28 set (aw backlog): closed by aw oc run: IPD jpn6hy executed (every IPD carrier is executed and this run executed .aw/records/plans/executed/20260928-8cpbia-01-jpn6hy-document-the-per-item-carrier-scanners-as-single-item-only-a.ipd.md); evidence .aw/records/plans/executed/20260928-8cpbia-01-jpn6hy-document-the-per-item-carrier-scanners-as-single-item-only-a.ipd.md
-- 2026-09-28 set (aw backlog): graduated by run run-20260928T034313Z-2200079: jpn6hy
-- 2026-09-18 created (aw backlog): find_from_backlog_artifacts re-walks the whole plans and specs corpus per call, so any per-item loop over it is O(items x corpus)
-
+---
+id: 8cpbia
+status: done
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/8cpbia.jsonl; use `aw show 8cpbia`; agents read .aw/AGENT_QUICKSTART.md -->
 FOUND 2026-09-18 while executing nobugship rgaasb E-01, where the plan's literal instruction would have shipped this cost into aw check all.
 
 WHAT IS WRONG. check_engine.find_from_backlog_artifacts (and its find_from_backlog_plans / find_from_backlog_specs halves) answers 'which artifacts carry a handoff for ONE item' by walking the ENTIRE plans tree plus the specs tree on every call. That is correct and cheap for a single item, which is how the setter gate and evaluate_blocking_close's HANDOFF branch use it. It is quadratic the moment a caller loops over items.
@@ -38,3 +30,7 @@ SUGGESTED FIX. Either document on find_from_backlog_artifacts that it is single-
 callers needing many items at _from_backlog_carrier_index, or reimplement the per-item functions on top
 of a cached index so the misuse stops being expensive. The docstring note is the cheap half and is
 probably sufficient.
+
+## Summary
+
+find_from_backlog_artifacts re-walks the whole plans and specs corpus per call, so any per-item loop over it is O(items x corpus)

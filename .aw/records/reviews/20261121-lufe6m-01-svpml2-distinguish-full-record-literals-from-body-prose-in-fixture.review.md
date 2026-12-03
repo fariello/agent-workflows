@@ -1,10 +1,9 @@
+---
+subject: svpml2
+subject_type: ipd
+---
+<!-- aw-managed: review metadata lives in .aw/records/meta/svpml2.jsonl; use aw show svpml2; agents read .aw/AGENT_QUICKSTART.md -->
 # Review findings: ipd svpml2
-
-- Subject-Id: svpml2
-- Subject-Type: ipd
-- Reviewed-At: 2026-11-24
-- Reviewer: uri/its_direct/pt3-claude-opus-5.5-1m-us
-- Verdict: APPROVE WITH REVISIONS APPLIED
 
 ## Round 1
 

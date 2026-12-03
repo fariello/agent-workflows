@@ -1,32 +1,19 @@
+---
+id: 6jd6mh
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/6jd6mh.jsonl; use `aw show 6jd6mh`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Build the dormant post-cutover gates for log-format records
-
-- Date: 2026-11-09
-- Kind: child
-- Concern: `clors0` E-05 put the post-cutover gates in `check_engine` and two hooks in one item (about 18 measured units). Spec `4sd62s` C10a keeps `main` on one format, and these gates are dormant there because they apply only to records with a log or to staged `meta/*.jsonl` paths. Round-3 split (research `nj8zdp`): the item is split into its three surfaces.
-- Scope: `clors0` E-05, split by surface: the two `check_engine` rules, the `executed_transition_gate` branch, and the OQ-30 terminal-log rules of `meta_log_append_gate`, each with its cases in the new `tests/test_cutover_log_gates.py`. The SR-601 `->reviewed` rule is NOT here (`2xwb9b` E-12).
-- Scope-Paths: agent_workflows/check_engine.py, agent_workflows/hooks/executed_transition_gate.py, agent_workflows/hooks/meta_log_append_gate.py, tests/test_cutover_log_gates.py, .aw/records/plans/pending/20261109-metastore-266-6jd6mh-build-the-dormant-post-cutover-gates-for-log-format-records.ipd.md
-- Item-Dependencies: executed:1ajqaa, executed:dcerjg, executed:ffceq0, executed:g5hpbb, executed:t4gl15, executed:xexn45, executed:ya4ee4
-- Status: executed
-- Readiness: go-pending-approval
-- Review-Depth: standard
-- From-Spec: 4sd62s
-- Work-Kind: feature
-- Priority: high
-- Blocks-Release: next
-- Set: metastore
-- Order: 266
-- Highest E allocated: 05
-- Author: opencode its_direct/pt3-claude-opus-5.5-1m-us
-- Id: 6jd6mh
 
 > Written to `.aw/system/workflows/technical-writing/technical-writing.md`. Every obligation, exact identifier, quotation, evidence record, and lifecycle status is preserved.
 
-## Workflow history
-- 2026-11-23 executed (aw oc run model=uri/its_direct/pt3-claude-opus-5.5-1m-us variant=high profile=opus): aw oc run self-finalize: 6jd6mh verified (set metastore, attempt 1).
-- 2026-11-16 approved (aw set): status set to approved
+## Concern
 
-- 2026-11-14 reviewed (antigravity/gemini-3.8-flash): /plan-review (antigravity/gemini-3.8-flash): APPROVE WITH REVISIONS APPLIED; PR-001, PR-002, PR-003, PR-004.
-- 2026-11-09 to-review (opencode its_direct/pt3-claude-opus-5.5-1m-us): split from clors0 (round 3, research nj8zdp guidance).
+`clors0` E-05 put the post-cutover gates in `check_engine` and two hooks in one item (about 18 measured units). Spec `4sd62s` C10a keeps `main` on one format, and these gates are dormant there because they apply only to records with a log or to staged `meta/*.jsonl` paths. Round-3 split (research `nj8zdp`): the item is split into its three surfaces.
+
+## Scope
+
+`clors0` E-05, split by surface: the two `check_engine` rules, the `executed_transition_gate` branch, and the OQ-30 terminal-log rules of `meta_log_append_gate`, each with its cases in the new `tests/test_cutover_log_gates.py`. The SR-601 `->reviewed` rule is NOT here (`2xwb9b` E-12).
 
 ## Goal
 

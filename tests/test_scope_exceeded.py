@@ -21,6 +21,7 @@ from contextlib import redirect_stdout
 from pathlib import Path
 
 from agent_workflows import (
+    artifact_meta,
     cli,
     ipd_lifecycle as LC,
     ipd_lint,
@@ -29,6 +30,7 @@ from agent_workflows import (
     worktree_lease,
 )
 from tests import support
+from tests.record_builder import assert_field
 from tests.test_ipd_lifecycle_cli import (
     _commit_all,
     _completed_plan_text,
@@ -106,11 +108,11 @@ class TestScopeExceededMetadataAndSendBack(unittest.TestCase):
         self.assertTrue(
             executed_plan.is_file(), f"Plan must be moved to {executed_plan}"
         )
-        content = executed_plan.read_text(encoding="utf-8")
-        self.assertIn(
-            "- Scope-Exceeded: extra.py (needed for feature extension)\n",
-            content,
-            "Executed plan must carry Scope-Exceeded metadata bullet",
+        assert_field(executed_plan, "scope_result", "exceeded")
+        assert_field(
+            executed_plan,
+            "out_of_scope_paths",
+            [{"path": "extra.py", "reason": "needed for feature extension"}],
         )
 
         # Must conform to linting (no unknown-field IPD-M103)
@@ -145,8 +147,8 @@ class TestScopeExceededMetadataAndSendBack(unittest.TestCase):
 
         executed_plan = lane / ".aw" / "records" / "plans" / "executed" / plan_name
         self.assertTrue(executed_plan.is_file())
-        content = executed_plan.read_text(encoding="utf-8")
-        self.assertNotIn("- Scope-Exceeded:", content)
+        assert_field(executed_plan, "scope_result", "within")
+        assert_field(executed_plan, "out_of_scope_paths", [])
 
         lint_res = ipd_lint.lint_file(executed_plan)
         self.assertEqual(lint_res.disposition, "legacy/not evaluated")
@@ -189,12 +191,35 @@ class TestScopeExceededMetadataAndSendBack(unittest.TestCase):
         self.assertEqual(fin_res.exit_code, LC.EXIT_OK, fin_res.message)
 
         executed_plan = lane / ".aw" / "records" / "plans" / "executed" / plan_name
-        content = executed_plan.read_text(encoding="utf-8")
-        expected_meta = (
-            "- Scope-Exceeded: a_file.py (reason for a); "
-            "z_file.py (reason for z with newline that must be sanitized)\n"
+        assert_field(executed_plan, "scope_result", "exceeded")
+        assert_field(
+            executed_plan,
+            "out_of_scope_paths",
+            [
+                {"path": "a_file.py", "reason": "reason for a"},
+                {
+                    "path": "z_file.py",
+                    "reason": "reason for z\nwith newline that must be sanitized",
+                },
+            ],
         )
-        self.assertIn(expected_meta, content)
+        events = artifact_meta.history(
+            plan_id, project_context=artifact_meta.legacy_context(lane)
+        )
+        transition_msgs = [
+            str(ev.get("message") or "")
+            for ev in events
+            if ev.get("op") == "transition" and ev.get("to") == "executed"
+        ]
+        self.assertTrue(
+            any(
+                "out-of-scope a_file.py: reason for a; "
+                "out-of-scope z_file.py: reason for z with newline that must be sanitized"
+                in msg
+                for msg in transition_msgs
+            ),
+            f"Expected sanitized reconciliation note in transition history, got: {transition_msgs}",
+        )
 
     def test_case_d_runner_retry_loop_out_of_scope_notice(self) -> None:
         """(d) runner retry loop receives out-of-scope notice with recovery turn instructions."""

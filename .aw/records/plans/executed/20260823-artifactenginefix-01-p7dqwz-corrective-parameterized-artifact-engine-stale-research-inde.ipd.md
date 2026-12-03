@@ -1,22 +1,17 @@
+---
+id: p7dqwz
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/p7dqwz.jsonl; use `aw show p7dqwz`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Corrective: stale research index and aw group releases/UX fixes
 
-- Date: 2026-08-23
-- Kind: child
-- Concern: Three executed plans (autoindex hszr72, grouptypes o2ygf3, renametypes 53yczi) left three SAFE, self-contained post-execution gaps: the research manifest index is stale; aw group carries an untested/undocumented releases route; and aw group --apply prints no success confirmation. (The larger parameterized-engine design-debt is deliberately split into a SEPARATE follow-up IPD - see Deferred - because it is risky internal churn against already-shipped, passing plans/research paths with no user-visible payoff, and must be planned deliberately rather than ride along with these small fixes.)
-- Scope: agent_workflows/artifact_types.py, agent_workflows/artifact_rename.py (aw group --apply output only), the research manifest index, CLI --help/docs for the releases group route, and tests/test_artifact_group.py. Does NOT reopen or edit the three executed IPDs, and does NOT refactor the rename/group engine or re-route plans/research.
-- Status: executed
-- Set: artifactenginefix
-- Order: 1
-- Highest E allocated: 03
-- Author: Gabriele Fariello
-- Id: p7dqwz
+## Concern
 
-## Workflow history
-- 2026-08-23 executed (aw set): status set to executed
-- 2026-08-23 approved (aw set, --by-human): status set to approved
+Three executed plans (autoindex hszr72, grouptypes o2ygf3, renametypes 53yczi) left three SAFE, self-contained post-execution gaps: the research manifest index is stale; aw group carries an untested/undocumented releases route; and aw group --apply prints no success confirmation. (The larger parameterized-engine design-debt is deliberately split into a SEPARATE follow-up IPD - see Deferred - because it is risky internal churn against already-shipped, passing plans/research paths with no user-visible payoff, and must be planned deliberately rather than ride along with these small fixes.)
 
-- 2026-08-23 draft (Gabriele Fariello): created.
-- 2026-08-23 /plan-review (opencode its_direct/pt3-claude-opus-4.8-1m-us): APPROVE WITH REVISIONS APPLIED; PR-001 (OQ-01 resolved by human: keep `aw group releases`, add test+doc); PR-002 (human-decided scope split: deferred the risky parameterized-engine refactor + plans/research unification to a separate follow-up IPD, dropped E-01/E-02/E-03, renumbered the three safe fixes to E-01/E-02/E-03); PR-003 (removed E-02's self-authorizing "split if unsafe" escape hatch by removing that E-item); PR-004 (replaced non-falsifiable "no regex ladder remains" evidence with checkable index/test evidence); PR-005 (tightened E-item wording and validation mapping). Range-shorthand (former E-03) confirmed near-no-op for the free-form types (range cites exist only for plans/research).
+## Scope
+
+agent_workflows/artifact_types.py, agent_workflows/artifact_rename.py (aw group --apply output only), the research manifest index, CLI --help/docs for the releases group route, and tests/test_artifact_group.py. Does NOT reopen or edit the three executed IPDs, and does NOT refactor the rename/group engine or re-route plans/research.
 
 ## Goal
 

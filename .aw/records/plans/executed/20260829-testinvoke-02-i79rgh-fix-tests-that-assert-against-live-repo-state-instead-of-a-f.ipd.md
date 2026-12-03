@@ -1,26 +1,17 @@
+---
+id: i79rgh
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/i79rgh.jsonl; use `aw show i79rgh`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Fix tests that assert against live repo state instead of a fixture
 
-- Date: 2026-08-29
-- Kind: child
-- Concern: Two tests assert against the live repo, so they pass or fail for reasons unrelated to the code under test; one currently fails because the latest run happens to be clean and would pass again by accident when a run ends interrupted, and the other is a race between two CLI invocations.
-- Scope: The two failing tests plus the fixture seam they need. Fix `test_run_viewer_cli_issues_flag` to build its own discrepancy fixture, and `test_todo_matches_attention` to compare one snapshot two ways. Also record, without fixing, the 23-site `dir="."` pattern in the same file so the systemic risk is visible.
-- Scope-Paths: tests/test_run_viewer.py, tests/test_awcmdsurf_merge_and_renames.py
-- Item-Dependencies: none
-- Status: executed
-- Set: testinvoke
-- Order: 2
-- Highest E allocated: 05
-- Author: opencode its_direct/pt3-claude-opus-5-1m-us
-- Id: i79rgh
-- Blocks-Release: next
+## Concern
 
-## Workflow history
-- 2026-08-30 executed (opencode model=its_direct/pt3-claude-opus-5-1m-us): Executed E-01..E-04. E-01 was already satisfied at HEAD by unrelated commit 62810c3 (verified, not trusted; DECISION 05-i79rgh-D1). E-02 added test_run_viewer_cli_issues_flag_empty_state pinning the negative polarity on its own fixture, proven non-vacuous by mutation. E-03 replaced the two-live-read race in test_todo_matches_attention with a structural assertion that both cli._dispatch branches are the identical delegation to attention.run, plus a single-snapshot double render; the old test was proven to FAIL under the same perturbation the new one survives. E-04 recorded the residual hazard with numbers re-measured at execution time, and FALSIFIED the plan's F-8: .aw/records/runs is gitignored with zero tracked files, so 15 of the file's tests fail in any fresh checkout and CI is red on all 16 unittest jobs. Suite delta 15 failed/2912 passed to 15 failed/2913 passed, identical failure set, +1 for the new test. Nothing pushed. [Scope reconciliation - in-scope-unmodified tests/test_awcmdsurf_merge_and_renames.py: already committed in product commit 68fd7a3 (E-03 structural aliasing assertion) BEFORE the receipt was refreshed at that same commit, so it shows unmodified relative to the new frozen base; in-scope-unmodified tests/test_run_viewer.py: already committed in product commit 68fd7a3 (E-02 empty-state test + E-04 hazard docstring) BEFORE the receipt was refreshed at that same commit, so it shows unmodified relative to the new frozen base]
-- 2026-08-29 approved (aw set): status set to approved
-- 2026-08-29 reviewed (aw set): /plan-review (opencode its_direct/pt3-claude-opus-5-1m-us): APPROVE WITH REVISIONS APPLIED; PR-005..PR-008. Self-review of a plan I authored, so every claim was re-verified rather than trusted. PR-005 (FIXED, BLOCKER-class factual error): the plan claimed test_run_viewer_cli_issues_flag now fails PERMANENTLY because the repo got healthier. That is WRONG and would have misled the executor into writing the wrong fix. The test sets last=1 (test_run_viewer.py:1047) so it inspects only the MOST RECENT run: aw runs --last 1 --issues currently reports no discrepancy (fails), but aw runs --last 6 --issues DOES render the table with qcqhj7 and rchpms as interrupted/approved. So the real defect is OSCILLATION - it will pass again by accident the moment a fresh run ends interrupted - which is worse than a hard failure because it teaches re-running until green. Concern, Goal and F-3 all corrected. PR-006 (FIXED, HIGH): because the defect is oscillation, V-01's original evidence (passing once, today) was insufficient; it now demands a state-independence proof showing the test passes in BOTH live conditions, with the executor stating which condition was constructed vs waited for. PR-007 (FIXED, MEDIUM, right-sizing per rubric G): E-04 and E-05 were one concern artificially split - E-05 only re-verified E-04's numbers, which the V-item already required. Merged into a single E-04 that measures at execution time with an explicit rule that a measurement disagreeing with this plan WINS; V-04 now also demands the hazard be proven real by moving a named run record aside and pasting the resulting failure. Bijection stays 4/4 and Highest E allocated stays 05 (ids are not reused). PR-008 (FIXED, MEDIUM): OQ-01 was left to executor taste when the repo already answers it - cli.py:8218 (todo) and cli.py:8518 (attention/att) have byte-identical bodies both returning att.run(args), so the aliasing is statically provable without executing either command; resolved to prefer the structural assertion and E-03 updated. Verified clean: all path:line citations resolve (test_run_viewer.py:1037/:1039/:1047/:1063/:45/:112, test_awcmdsurf_merge_and_renames.py:12/:44-48), 34 tests in the file confirmed, both named run records confirmed present, aw ipd lint conforming at author and review-finalize, gate carries the full execution contract.
+Two tests assert against the live repo, so they pass or fail for reasons unrelated to the code under test; one currently fails because the latest run happens to be clean and would pass again by accident when a run ends interrupted, and the other is a race between two CLI invocations.
 
-- 2026-08-29 to-review (opencode its_direct/pt3-claude-opus-5-1m-us): authored from two live failures observed and measured on this checkout while diagnosing an agent's repeated suite runs.
-- 2026-08-29 draft (opencode its_direct/pt3-claude-opus-5-1m-us): created.
+## Scope
+
+The two failing tests plus the fixture seam they need. Fix `test_run_viewer_cli_issues_flag` to build its own discrepancy fixture, and `test_todo_matches_attention` to compare one snapshot two ways. Also record, without fixing, the 23-site `dir="."` pattern in the same file so the systemic risk is visible.
 
 ## Goal
 

@@ -1,17 +1,7 @@
 ---
 id: q65sz3
-created: 20260831
-set: writeconfine
-order: 00
-topic: [agent execution isolation]
-model:
-kind: research-prompt
-outcome: none-yet
-summary: How to confine a coding agent's writes to one directory on macOS, Windows and Linux without a container
-consumed-by: []
-priority: high
 ---
-
+<!-- aw-managed: metadata lives in .aw/records/meta/q65sz3.jsonl; use `aw show q65sz3`; agents read .aw/AGENT_QUICKSTART.md -->
 # Research request: confining a coding agent's file writes to one directory, on macOS, Windows and Linux
 
 You are being asked to research and compare the available mechanisms for **confining a
@@ -20,6 +10,10 @@ Linux**, from an **unprivileged** parent process, **without** requiring a contai
 a virtual machine, or administrator/root rights.
 
 Return your answer as a **downloadable markdown (`.md`) file**.
+
+## Summary
+
+How to confine a coding agent's writes to one directory on macOS, Windows and Linux without a container
 
 ## The codebase in question is public: read it rather than trusting this summary
 

@@ -1,11 +1,9 @@
+---
+subject: t9lcdu
+subject_type: ipd
+---
+<!-- aw-managed: review metadata lives in .aw/records/meta/t9lcdu.jsonl; use aw show t9lcdu; agents read .aw/AGENT_QUICKSTART.md -->
 # Review findings: plan t9lcdu
-
-- Subject-Id: t9lcdu
-- Subject-Type: ipd
-- Reviewed-At: 2026-10-01
-- Reviewer: opencode/its_direct/pt3-claude-opus-5-1m-us
-- Verdict: APPROVE WITH REVISIONS APPLIED
-- Findings: PR-301 (HIGH, fixed), PR-302 (HIGH, fixed), PR-303 (MEDIUM, fixed), PR-304 (MEDIUM, fixed), PR-305 (MEDIUM, fixed), PR-306 (LOW, fixed), PR-307 (MEDIUM, fixed), PR-308 (LOW, fixed)
 
 ## Round 1
 

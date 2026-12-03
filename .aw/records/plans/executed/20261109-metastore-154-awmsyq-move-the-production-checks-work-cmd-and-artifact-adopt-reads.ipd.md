@@ -1,34 +1,19 @@
+---
+id: awmsyq
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/awmsyq.jsonl; use `aw show awmsyq`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Move the production_checks, work_cmd and artifact_adopt reads onto artifact_meta
-
-- Date: 2026-11-09
-- Kind: child
-- Concern: Split from `2zpw22` (Order 36) in round 3 of the metastore re-split, per research `nj8zdp` guidance: `2zpw22` E-02 named 13 distinct units in one item. Spec `4sd62s` C5a requires every record module to read metadata through the cache. Measured 2026-11-07 at `ac76110f4`: `production_checks` reads through five module-level `^-` regexes and `backlog.parse_item` (28 sites in 11 functions), `work_cmd` through `_plan_id6`/`_plan_status` (16 in 11), and `artifact_adopt` through `_BULLET_ID_RE` (5 in 2).
-- Scope: The production-check, work and adoption subset of `2zpw22` E-02, carried unchanged and divided into one item per module. EXCLUDES: the review findings, audit and reviews modules (`y4spqy`); the review sequence, tier, re-review and orchestrator readiness modules (`0i0zsg`); the residual audit (kept in `2zpw22`).
-- Scope-Paths: agent_workflows/production_checks.py, agent_workflows/work_cmd.py, agent_workflows/artifact_adopt.py, tests/test_readers_review_modules.py, .aw/records/plans/pending/20261109-metastore-154-awmsyq-move-the-production-checks-work-cmd-and-artifact-adopt-reads.ipd.md
-- Item-Dependencies: executed:ffceq0, executed:g5hpbb, executed:h58z9n, executed:tve77h, executed:xexn45, executed:0i0zsg
-- Status: executed
-- Readiness: go-pending-approval
-- Review-Depth: complex
-- From-Spec: 4sd62s
-- Work-Kind: feature
-- Priority: high
-- Blocks-Release: next
-- Set: metastore
-- Order: 154
-- Highest E allocated: 03
-- Author: opencode its_direct/pt3-claude-opus-5.5-1m-us
-- Id: awmsyq
 
 > Written to .aw/system/workflows/technical-writing/technical-writing.md. Every obligation, exact identifier, quotation, evidence record, and lifecycle status is preserved.
 
-## Workflow history
-- 2026-11-23 executed (aw agy run model=Gemini-4-Neon-High): aw agy run self-finalize: awmsyq verified (set metastore, attempt 1).
-- 2026-11-16 approved (aw set): status set to approved
+## Concern
 
-- 2026-11-14 reviewed (aw set): APPROVE WITH REVISIONS APPLIED; PR-001..PR-008 FIXED
-- 2026-11-14 /plan-review (antigravity/gemini): APPROVE WITH REVISIONS APPLIED; PR-001..PR-008 FIXED; review record .aw/records/reviews/20261109-metastore-154-awmsyq-move-the-production-checks-work-cmd-and-artifact-adopt-reads.review.md
-- 2026-11-09 to-review (opencode its_direct/pt3-claude-opus-5.5-1m-us): split from 2zpw22 (round 3, research nj8zdp guidance).
-- 2026-11-09 draft (opencode its_direct/pt3-claude-opus-5.5-1m-us): created.
+Split from `2zpw22` (Order 36) in round 3 of the metastore re-split, per research `nj8zdp` guidance: `2zpw22` E-02 named 13 distinct units in one item. Spec `4sd62s` C5a requires every record module to read metadata through the cache. Measured 2026-11-07 at `ac76110f4`: `production_checks` reads through five module-level `^-` regexes and `backlog.parse_item` (28 sites in 11 functions), `work_cmd` through `_plan_id6`/`_plan_status` (16 in 11), and `artifact_adopt` through `_BULLET_ID_RE` (5 in 2).
+
+## Scope
+
+The production-check, work and adoption subset of `2zpw22` E-02, carried unchanged and divided into one item per module. EXCLUDES: the review findings, audit and reviews modules (`y4spqy`); the review sequence, tier, re-review and orchestrator readiness modules (`0i0zsg`); the residual audit (kept in `2zpw22`).
 
 ## Goal
 

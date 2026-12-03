@@ -1,10 +1,9 @@
+---
+subject: mtdxiu
+subject_type: ipd
+---
+<!-- aw-managed: review metadata lives in .aw/records/meta/mtdxiu.jsonl; use aw show mtdxiu; agents read .aw/AGENT_QUICKSTART.md -->
 # Review findings: plan mtdxiu
-
-- Subject-Id: mtdxiu
-- Subject-Type: ipd
-- Reviewed-At: 2026-10-12
-- Reviewer: opencode/its_direct/pt3-claude-opus-5.5-1m-us
-- Verdict: APPROVE WITH REVISIONS APPLIED
 
 ## Round 1
 
@@ -31,6 +30,6 @@ Re-verified in a scratch target (`aw install . -y --preset private-target`, `AW_
 
 | ID | Question | Chosen | Alternatives considered | Basis | Reversible |
 |----|----------|--------|-------------------------|-------|------------|
-| D-1 | What shape should a companion take? | Sibling `<doc-stem>.data/` (the plan author's choice, kept). | `<id6>.data/`: survives a rename but sorts away from its doc and breaks the field workaround. | backlog `bh1cy5` body ("sibling directory named <report-stem>.data/"); spec `20260730-2152-01` clustering by name | yes |
+| D-1 | What shape should a companion take? | Sibling `<doc-stem>.data/` (the plan author's choice, kept). | `<id6>.data/`: survives a rename but sorts away from its doc and breaks the field workaround. | backlog `bh1cy5` body ("sibling directory named <report-stem>.data/"); spec `20260730-oho30q-01` clustering by name | yes |
 | D-2 | Should an orphaned companion fail `--check`? | `warning` (fails). | `info` (advisory only): it would not satisfy the backlog's "--check flags orphans". | backlog `bh1cy5`; `artifact_core.drift_exit_code` exempts only `info` | yes |
 | D-3 | Should the type-agnostic walks be fixed in this plan or in a separate child? | This plan (E-10), through the same helper. | A separate plan: that would ship a convention that `aw find` breaks, which contradicts the cohesion rationale. | F-10 scratch measurement; plan cohesion rationale | yes |

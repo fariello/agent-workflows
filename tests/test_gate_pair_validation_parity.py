@@ -41,23 +41,15 @@ def _setup_repo(root: Path) -> Path:
         (root / ".aw" / "records" / "specs" / sub).mkdir(parents=True, exist_ok=True)
     for sub in ("open", "parked", "graduated", "done", "blocked"):
         (root / ".aw" / "records" / "backlog" / sub).mkdir(parents=True, exist_ok=True)
-    (root / ".aw" / "records" / "releases").mkdir(parents=True, exist_ok=True)
-    rel = (
-        root
-        / ".aw"
-        / "records"
-        / "releases"
-        / "20260901-rel001-01-rel001-v1.release.md"
-    )
-    rel.write_text(
-        RecordBuilder().release(
-            version="1.0.0",
-            id6="rel001",
-            status="planned",
-            summary="Test release",
-            text_only=True,
-        ),
-        encoding="utf-8",
+    RecordBuilder(root).release(
+        version="1.0.0",
+        id6="rel001",
+        set="rel001",
+        order=1,
+        when="2026-09-01",
+        slug="v1",
+        status="planned",
+        summary="Test release",
     )
     return root
 
@@ -78,28 +70,20 @@ def _create_spec(
         extra["gate_ref"] = gate_ref
     if gate_summary is not None:
         extra["gate_summary"] = gate_summary
-    p = (
-        repo
-        / ".aw"
-        / "records"
-        / "specs"
-        / status
-        / f"20261002-{id6}-01-{id6}-test-spec.spec.md"
+    p = RecordBuilder(repo).spec(
+        id6=id6,
+        title=f"Test Spec {id6}",
+        status=status,
+        set=id6,
+        order=1,
+        slug="test-spec",
+        author="tester",
+        when="2026-10-02",
+        history=["- 2026-10-02 created (tester): initial spec"],
+        body="Spec body text.",
+        **extra,
     )
-    p.write_text(
-        RecordBuilder().spec(
-            id6=id6,
-            title=f"Test Spec {id6}",
-            status=status,
-            author="tester",
-            when="2026-10-02",
-            history=["- 2026-10-02 created (tester): initial spec"],
-            body="Spec body text.",
-            text_only=True,
-            **extra,
-        ),
-        encoding="utf-8",
-    )
+    assert isinstance(p, Path)
     return p
 
 
@@ -119,30 +103,21 @@ def _create_backlog_item(
         extra["gate_ref"] = gate_ref
     if gate_summary is not None:
         extra["gate_summary"] = gate_summary
-    p = (
-        repo
-        / ".aw"
-        / "records"
-        / "backlog"
-        / status
-        / f"20261002-{id6}-01-{id6}-test-item.backlog.md"
+    p = RecordBuilder(repo).backlog(
+        id6=id6,
+        status=status,
+        set=id6,
+        order=1,
+        slug="test-item",
+        priority="medium",
+        work_kind="bug",
+        summary="Test backlog item",
+        when="2026-10-02",
+        history=["- 2026-10-02 created (tester): initial item"],
+        body="Backlog body text.",
+        **extra,
     )
-    p.write_text(
-        RecordBuilder().backlog(
-            id6=id6,
-            status=status,
-            set=id6,
-            priority="medium",
-            work_kind="bug",
-            summary="Test backlog item",
-            when="2026-10-02",
-            history=["- 2026-10-02 created (tester): initial item"],
-            body="Backlog body text.",
-            text_only=True,
-            **extra,
-        ),
-        encoding="utf-8",
-    )
+    assert isinstance(p, Path)
     return p
 
 

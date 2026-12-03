@@ -1,24 +1,17 @@
+---
+id: vaghnb
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/vaghnb.jsonl; use `aw show vaghnb`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: read verbs find search index
 
-- Date: 2026-08-18
-- Kind: child
-- Concern: awcmdsurf Order 02 (spec 20260818-1525-01). Implement the read-only cross-cutting verbs on the Order-01 scaffolding: `aw find <type> <selector...>` (manifest query), `aw search <type> <regex>` (in-file grep), `aw index <type> [--check]` (regenerate/verify manifests). `aw check <type>` ROUTING is wired here too but its ENGINE is the awcheck Set (D).
-- Scope: cli.py routers + light glue into existing backends. IN: `find` -> plans_index.run_find/research_index.run_find (+ a clear "not supported" for types without a manifest finder); `index` -> plans_index.run_index/research_index.run_index; `search` -> a new small text-grep over the resolved type trees (new helper); `check` -> dispatch into the awcheck engine (Set D) or a temporary delegation to the existing per-type checks (specs.run_check/backlog.run_check/plans_index --check/research_index --check) until awcheck lands; `all` fans out; `--json`/`--agent`/exit codes. OUT: mutation verbs (Order 03), the check ENGINE (Set D), the full selector grammar (Set E; Order 02 uses the minimal selector from Order 01), removals (Order 05).
-- Status: executed
-- Set: awcmdsurf
-- Order: 2
-- Highest E allocated: 05
-- Author: opencode Opus 4.8 (its_direct/pt3-claude-opus-4.8-1m-us)
-- Id: vaghnb
+## Concern
 
-## Workflow history
+awcmdsurf Order 02 (spec 20260818-syhlhc-01). Implement the read-only cross-cutting verbs on the Order-01 scaffolding: `aw find <type> <selector...>` (manifest query), `aw search <type> <regex>` (in-file grep), `aw index <type> [--check]` (regenerate/verify manifests). `aw check <type>` ROUTING is wired here too but its ENGINE is the awcheck Set (D).
 
-- 2026-08-18 draft (opencode Opus 4.8 (its_direct/pt3-claude-opus-4.8-1m-us)): created.
-- 2026-08-18 authored (opencode Opus 4.8): from spec 20260818-1525-01 + investigation (find/index backends: plans_index.py:317/346, research_index.py:276/307; per-type checks: specs.py:296, backlog.py:442).
-- 2026-08-18 /plan-review (Antigravity (Gemini 3.7 Flash High)): APPROVE; verified citations against plans_index.py:317/346, research_index.py:276/307, specs.py:296, and backlog.py:442; structural lint conforming; no findings; no blocking open questions; GO - PENDING HUMAN APPROVAL.
-- 2026-08-18 /plan-review (opencode Opus 4.8): APPROVE WITH REVISIONS APPLIED; re-review (opencode): PR-002 fixed - `_run_check` must set check=True when delegating to run_index (getattr-gated at plans_index.py:318). Conforming.
-- 2026-08-18 /plan-review (opencode Opus 4.8, RIGOROUS): APPROVE WITH REVISIONS APPLIED. PR-001 (MEDIUM): E-03 `search_type` resolved dirs via `resolve_record_read_paths(<class>)`, which RAISES for backlog/roadmaps (not RecordClass members), so `aw search all` (spans every type) would CRASH - same root cause fixed in awcheck-01/02; made E-03 resolve dirs defensively (try/except + `.aw/records/<type>` fallback + legacy `.agents/<type>`) with resolved-path de-dup. (Prior passes checked the find/index backends but not the search-all dir resolution.) Conforms at review-finalize. GO - PENDING HUMAN APPROVAL.
-- 2026-08-18 executed (opencode Opus 4.8): E-01..E-05 performed, V pass; index/find/search/check wired to backends + awcheck engine; full serial suite 1094 passed 1 skipped.
+## Scope
+
+cli.py routers + light glue into existing backends. IN: `find` -> plans_index.run_find/research_index.run_find (+ a clear "not supported" for types without a manifest finder); `index` -> plans_index.run_index/research_index.run_index; `search` -> a new small text-grep over the resolved type trees (new helper); `check` -> dispatch into the awcheck engine (Set D) or a temporary delegation to the existing per-type checks (specs.run_check/backlog.run_check/plans_index --check/research_index --check) until awcheck lands; `all` fans out; `--json`/`--agent`/exit codes. OUT: mutation verbs (Order 03), the check ENGINE (Set D), the full selector grammar (Set E; Order 02 uses the minimal selector from Order 01), removals (Order 05).
 
 ## Goal
 

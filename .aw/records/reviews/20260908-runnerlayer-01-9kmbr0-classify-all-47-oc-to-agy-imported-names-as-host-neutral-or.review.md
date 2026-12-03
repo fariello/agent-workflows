@@ -1,11 +1,13 @@
+---
+subject: 9kmbr0
+subject_type: ipd
+---
+<!-- aw-managed: review metadata lives in .aw/records/meta/9kmbr0.jsonl; use aw show 9kmbr0; agents read .aw/AGENT_QUICKSTART.md -->
 # Review: classify every oc-to-agy imported name as host-neutral or opencode-specific and freeze the set, child 9kmbr0 (Set runnerlayer)
 
-- Subject-Id: 9kmbr0
-- Subject-Type: ipd
-- Reviewed-At: 2026-09-09
-- Reviewer: opencode its_direct/pt3-claude-opus-5-1m-us
-- Verdict: APPROVE WITH REVISIONS APPLIED
-- Readiness: go-pending-approval
+## Readiness
+
+go-pending-approval
 
 ## Round 1
 

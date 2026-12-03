@@ -1,17 +1,8 @@
-- Id: kjzlgw
-- Status: done
-- Blocks-Release: next
-- Set: runnerstop
-- Priority: high
-- Work-Kind: feature
-- Summary: Graceful-quit protocol for aw oc/agy run: 4 stop levels (after-call / after-set / now / now-clean) via escalating signals + aw oc run stop <run-id>, each ending in a coherent ledger+lock+worktree cleanup (no orphaned children, no stale lock, no contaminated tree)
-
-## Workflow history
-- 2026-09-01 done (aw set): Design shipped: all SIX runstop children are executed (2ouj70, gq6m2u, 1qxuke, foi1b3, m0z0ti, 71vjbn), plus v58bvy; every one carries From-Backlog: kjzlgw. CAVEAT recorded rather than hidden: orchestrator zpbx7o is still approved in pending/, but its single E-item is an explicit whole-Set VERIFICATION pass ('After ALL children are in executed/...'), not product work, and it retains its own Blocks-Release: next, so the release gate is still held by zpbx7o and is NOT dropped by closing this item. Spec c4gd2h remains 'implementing' and only a human may set it 'implemented'.
-- 2026-08-29 graduated (aw set): Design handed off: spec c4gd2h (approved) + Set runstop (7 review-ready IPDs), all carrying From-Backlog: kjzlgw and Blocks-Release: next. Code not yet written.
-- 2026-08-28 open (aw set): status set to open
-- 2026-08-27 created (aw backlog): Graceful-quit protocol for aw oc/agy run: 4 stop levels (after-call / after-set / now / now-clean) via escalating signals + aw oc run stop <run-id>, each ending in a coherent ledger+lock+worktree cleanup (no orphaned children, no stale lock, no contaminated tree)
-
+---
+id: kjzlgw
+status: done
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/kjzlgw.jsonl; use `aw show kjzlgw`; agents read .aw/AGENT_QUICKSTART.md -->
 Problem (observed 2026-08-27): `aw oc run` has NO graceful stop. SIGTERM makes the driver print "Terminated" and exit, but its child `opencode` agent is reparented to init (orphaned, still writing the tree), the `driver.lock` is left stale (holds a dead PID), and the working tree is left mid-edit. There is no way to say "wind down cleanly."
 
 INVARIANT (applies to ALL four levels; NOT a property of any single level): every stop leaves the system COHERENT - all child agent processes reaped (no orphans reparented to init), `driver.lock` released, the run ledger in a coherent terminal/interrupted state, and partial worktree edits quarantined/restored (never left contaminating the tree). "Clean" is the guarantee, not a level. The same cleanup/reconciliation routine runs at the END of every level. The FOUR LEVELS DIFFER ON ONE AXIS ONLY: how much in-flight work is allowed to COMPLETE before that (always-clean) shutdown. None is "just die" (which is what SIGTERM does today).
@@ -32,3 +23,7 @@ GRADUATED 2026-08-29 (spec-first, maintainer decision): the design now lives in 
 Relations: this is the DELIBERATE counterpart to CRASH recovery - it reuses the same reconciliation routine as the active-work-lifecycle recovery design (research ud28vy: staleness/takeover, executing-reconcile-before-resume/rollback) and the run-ledger `unknown_outcome` model. Cleaner per-run worktree isolation (the missing-isolation gap seen this session) makes levels 3/4 cleanup far simpler. Related driver items: ctt412 (driver must commit through aw commit/aw finish, blocks 2.0.0), and the orchestrator-queued-before-child + uninformative-blocked-output driver defects observed this session. Feeds a future runner-lifecycle spec (stop protocol + ledger interaction + active-work recovery); decide spec-vs-IPD when picked up.
 
 Priority high AND release-blocking for 2.0.0 (f33nrj), per `- Blocks-Release: next`. Superseding an earlier note here that called it NOT release-blocking ("2.0.0 may ship with kill-only stop"): the maintainer confirmed on 2026-08-29 that the gate is correct and 2.0.0 must NOT ship with kill-only stop, so the front-matter gate is authoritative and this prose is corrected to match (single source of truth: the `Blocks-Release` field). Origin: user - the killed runners 'just said Terminated'; the four levels are the user's design.
+
+## Summary
+
+Graceful-quit protocol for aw oc/agy run: 4 stop levels (after-call / after-set / now / now-clean) via escalating signals + aw oc run stop <run-id>, each ending in a coherent ledger+lock+worktree cleanup (no orphaned children, no stale lock, no contaminated tree)

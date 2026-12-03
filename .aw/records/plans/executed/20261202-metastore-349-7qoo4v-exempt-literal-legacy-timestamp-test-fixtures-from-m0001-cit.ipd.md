@@ -1,36 +1,19 @@
+---
+id: 7qoo4v
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/7qoo4v.jsonl; use `aw show 7qoo4v`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Exempt literal legacy-timestamp test fixtures from m0001 citation rewriting
-
-- Date: 2026-12-02
-- Kind: child
-- Concern: During rehearsal plan `5qyba0` (`run-20261202T185923Z-2748870`), migration `m0001` step-3 citation rewriting (`agent_workflows/migrations/m0001_renames.py::plan_citation_rewrites`) mutated literal legacy-timestamp test fixtures inside two Python test files (backlog `4t4kjv`). In `tests/test_m0001_renames.py`, bare stem literals `20260817-2124-01` (in `_DEFAULT_GITIGNORE`) and `20260808-0004-01` (in `test_plan_citation_rewrites_protects_spans_exemptions_fences_and_sums_counts` and `test_apply_step3_protected_bytes_moves_idempotency_and_resume`) collided with real migrated repository specs and caused 2 bare-core-gate failures on the migrated clone. In `tests/test_installed_text_current.py::PRE_PLAN_RESEARCH_README_TEXT`, rewriting `20260730-2152-01-agents-artifact-organization.spec.md` broke the frozen historical README's SHA-256 match in `tests/test_installed_text_current.py::InstalledTextCurrentTests.test_upgrade_replaces_known_stale_readmes` (1 full-suite failure). `agent_workflows/migrations/m0001_discover.py::discover_citation_exemptions` only exempts exact legacy filenames matching `old_name in text` in misparse-trap contexts or `tests/*rename*.py`, so it misses colliding bare legacy stems and frozen historical fixtures outside `tests/*rename*.py`.
-- Scope: Keep `m0001` generic and free of hardcoded repository paths (spec `4sd62s` C12). First, add a stdlib `tokenize`-based helper in `agent_workflows/migrations/m0001_discover.py` to detect `# m0001: keep-legacy-fixture` comment directives in Python files (both inline single-line comments and standalone comment lines immediately preceding a logical statement such as a triple-quoted constant or parenthesized multiline assignment), and wire those spans into `agent_workflows/migrations/m0001_renames.py::_find_protected_spans` with reason `"keep-legacy-fixture"` before `history-section`, `verdict-line`, and `exemption` while keeping `discover_citation_exemptions` intact. Second, mark `PRE_PLAN_RESEARCH_README_TEXT` in `tests/test_installed_text_current.py` and the three colliding bare-stem fixture lines in `tests/test_m0001_renames.py` with `# m0001: keep-legacy-fixture` so `m0001` step 3 leaves both fixtures byte-identical. Third, add behavioral regression tests in `tests/test_m0001_renames.py` and verify linting, typing, cutover patch guards on the committed tree, and pytest suites.
-- Scope-Paths: .aw/records/plans/pending/20261202-metastore-349-7qoo4v-exempt-literal-legacy-timestamp-test-fixtures-from-m0001-cit.ipd.md, agent_workflows/migrations/m0001_discover.py, agent_workflows/migrations/m0001_renames.py, tests/test_m0001_renames.py, tests/test_installed_text_current.py
-- Item-Dependencies: executed:4xjdl3
-- Status: executed
-- Review-Depth: standard
-- Readiness: go-pending-approval
-- Short-Description: Exempt literal legacy-timestamp test fixtures in test_m0001_renames.py and test_installed_text_current.py from m0001 step-3 citation rewriting
-- Work-Kind: bug
-- Priority: high
-- From-Spec: 4sd62s
-- From-Backlog: 4t4kjv
-- Blocks-Release: next
-- Set: metastore
-- Order: 349
-- Highest E allocated: 04
-- Author: antigravity/gemini
-- Id: 7qoo4v
 
 > Write and proofread this plan per the technical writing standard, `.aw/system/workflows/technical-writing/technical-writing.md` (`.agents/workflows/technical-writing/technical-writing.md` in a legacy-layout install), including requirement 12 (diagrams).
 
-## Workflow history
+## Concern
 
-- 2026-12-03 executed (aw agy run model=Gemini-4-Neon-High): aw agy run self-finalize: 7qoo4v verified (set metastore, attempt 1).
-- 2026-12-03 approved (aw set): status set to approved
-- 2026-12-03 reviewed (aw set): /plan-review: APPROVE WITH REVISIONS APPLIED; PR-001, PR-002, PR-003
-- 2026-12-03 /plan-review (antigravity/gemini): APPROVE WITH REVISIONS APPLIED; PR-001, PR-002, PR-003 FIXED
-- 2026-12-03 to-review (aw set): Authored review-ready metastore closeout prerequisite plan ahead of 5qyba0 and cxxmyv
-- 2026-12-03 draft (antigravity/gemini): created.
+During rehearsal plan `5qyba0` (`run-20261202T185923Z-2748870`), migration `m0001` step-3 citation rewriting (`agent_workflows/migrations/m0001_renames.py::plan_citation_rewrites`) mutated literal legacy-timestamp test fixtures inside two Python test files (backlog `4t4kjv`). In `tests/test_m0001_renames.py`, bare stem literals `20260817-3nao8m-01` (in `_DEFAULT_GITIGNORE`) and `20260808-w5hwa2-01` (in `test_plan_citation_rewrites_protects_spans_exemptions_fences_and_sums_counts` and `test_apply_step3_protected_bytes_moves_idempotency_and_resume`) collided with real migrated repository specs and caused 2 bare-core-gate failures on the migrated clone. In `tests/test_installed_text_current.py::PRE_PLAN_RESEARCH_README_TEXT`, rewriting `20260730-oho30q-01-oho30q-agents-artifact-organization.spec.md` broke the frozen historical README's SHA-256 match in `tests/test_installed_text_current.py::InstalledTextCurrentTests.test_upgrade_replaces_known_stale_readmes` (1 full-suite failure). `agent_workflows/migrations/m0001_discover.py::discover_citation_exemptions` only exempts exact legacy filenames matching `old_name in text` in misparse-trap contexts or `tests/*rename*.py`, so it misses colliding bare legacy stems and frozen historical fixtures outside `tests/*rename*.py`.
+
+## Scope
+
+Keep `m0001` generic and free of hardcoded repository paths (spec `4sd62s` C12). First, add a stdlib `tokenize`-based helper in `agent_workflows/migrations/m0001_discover.py` to detect `# m0001: keep-legacy-fixture` comment directives in Python files (both inline single-line comments and standalone comment lines immediately preceding a logical statement such as a triple-quoted constant or parenthesized multiline assignment), and wire those spans into `agent_workflows/migrations/m0001_renames.py::_find_protected_spans` with reason `"keep-legacy-fixture"` before `history-section`, `verdict-line`, and `exemption` while keeping `discover_citation_exemptions` intact. Second, mark `PRE_PLAN_RESEARCH_README_TEXT` in `tests/test_installed_text_current.py` and the three colliding bare-stem fixture lines in `tests/test_m0001_renames.py` with `# m0001: keep-legacy-fixture` so `m0001` step 3 leaves both fixtures byte-identical. Third, add behavioral regression tests in `tests/test_m0001_renames.py` and verify linting, typing, cutover patch guards on the committed tree, and pytest suites.
 
 ## Goal
 
@@ -58,9 +41,9 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
 
 - [x] E-02 Protect the colliding literal test fixtures on `main` using `# m0001: keep-legacy-fixture`:
   1. In `tests/test_installed_text_current.py`, add a standalone `# m0001: keep-legacy-fixture` comment line immediately before `PRE_PLAN_RESEARCH_README_TEXT = """\` (preserving the exact string bytes and historical SHA-256 hash expected by `InstalledTextCurrentTests.test_upgrade_replaces_known_stale_readmes`).
-  2. In `tests/test_m0001_renames.py`, protect all three colliding bare-stem fixture locations without altering any string bytes or test assertions: place `# m0001: keep-legacy-fixture` immediately before `_DEFAULT_GITIGNORE = (` (or inline on its `# spec 20260817-2124-01 reference\n` line), inline on the ``f"Body cites {old_spec} and `20260808-0004-01`.\n\n"`` line in `test_plan_citation_rewrites_protects_spans_exemptions_fences_and_sums_counts`, and inline on the `f"- 2026-11-01 executed (bob): cites {old_spec} and 20260808-0004-01\n"` line (or standalone before `hist_block = (`) in `test_apply_step3_protected_bytes_moves_idempotency_and_resume`.
+  2. In `tests/test_m0001_renames.py`, protect all three colliding bare-stem fixture locations without altering any string bytes or test assertions: place `# m0001: keep-legacy-fixture` immediately before `_DEFAULT_GITIGNORE = (` (or inline on its `# spec 20260817-3nao8m-01 reference\n` line), inline on the ``f"Body cites {old_spec} and `20260808-w5hwa2-01`.\n\n"`` line in `test_plan_citation_rewrites_protects_spans_exemptions_fences_and_sums_counts`, and inline on the `f"- 2026-11-01 executed (bob): cites {old_spec} and 20260808-w5hwa2-01\n"` line (or standalone before `hist_block = (`) in `test_apply_step3_protected_bytes_moves_idempotency_and_resume`.
   - Depends on: E-01
-  - Expected outcome: Running `m0001_renames.plan_citation_rewrites` and `apply_step3` with a rename map containing this repository's `20260817-2124-01-*`, `20260808-0004-01-*`, and `20260730-2152-01-agents-artifact-organization.spec.md` entries computes `0` masked substitutions (`substituted_by_file.get(rel, 0) == 0`) and leaves `PRE_PLAN_RESEARCH_README_TEXT` and all `tests/test_m0001_renames.py` fixtures byte-identical.
+  - Expected outcome: Running `m0001_renames.plan_citation_rewrites` and `apply_step3` with a rename map containing this repository's `20260817-2124-01-*`, `20260808-0004-01-*`, and `20260730-oho30q-01-oho30q-agents-artifact-organization.spec.md` entries computes `0` masked substitutions (`substituted_by_file.get(rel, 0) == 0`) and leaves `PRE_PLAN_RESEARCH_README_TEXT` and all `tests/test_m0001_renames.py` fixtures byte-identical.
   - Execution state: performed
 
 ### Task group 3: behavioral tests and full validation
@@ -68,7 +51,7 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
 - [x] E-03 Add behavioral regression tests in `tests/test_m0001_renames.py` (keeping any colliding bare stems in the new test literals protected with `# m0001: keep-legacy-fixture` so the file stays clean under self-scan) proving that:
   1. `plan_citation_rewrites` and `apply_step3` preserve byte-identically: (a) an inline single-line `# m0001: keep-legacy-fixture` Python fixture, (b) a standalone `# m0001: keep-legacy-fixture` triple-quoted constant block (including one that embeds Markdown code fences and a `## Workflow history` line, proving no span-overlap corruption), and (c) a standalone `# m0001: keep-legacy-fixture` parenthesized multiline string assignment, while still rewriting an unmarked legacy citation in the same Python file and recording `"keep-legacy-fixture"` in `unchanged_counts_by_reason`.
   2. A Python string literal whose text contains `"# m0001: keep-legacy-fixture"` does NOT falsely protect an unmarked legacy citation on that line or the next statement, and a `.py` file with malformed Python syntax does not crash `find_keep_legacy_fixture_spans` or `plan_citation_rewrites`.
-  3. Copying live `tests/test_m0001_renames.py` and `tests/test_installed_text_current.py` into a `tmp_path` scratch repository with a rename map containing colliding real legacy specs (`20260817-2124-01-records-taxonomy-cleanup.spec.md`, `20260808-0004-01-artifact-organization-plans-adopter.spec.md`, and `20260730-2152-01-agents-artifact-organization.spec.md`) yields `substituted_by_file.get(rel, 0) == 0` for both files under `plan_citation_rewrites` and leaves both files byte-identical after `apply_step3` (note: assert `substituted_by_file` and post-`apply_step3` bytes, NOT `CitationPlan.edits`, because `CitationPlan.edits` holds unmasked raw `RefEdit`s from `artifact_refs`).
+  3. Copying live `tests/test_m0001_renames.py` and `tests/test_installed_text_current.py` into a `tmp_path` scratch repository with a rename map containing colliding real legacy specs (`20260817-3nao8m-01-3nao8m-records-taxonomy-cleanup.spec.md`, `20260808-w5hwa2-01-w5hwa2-artifact-organization-plans-adopter.spec.md`, and `20260730-oho30q-01-oho30q-agents-artifact-organization.spec.md`) yields `substituted_by_file.get(rel, 0) == 0` for both files under `plan_citation_rewrites` and leaves both files byte-identical after `apply_step3` (note: assert `substituted_by_file` and post-`apply_step3` bytes, NOT `CitationPlan.edits`, because `CitationPlan.edits` holds unmasked raw `RefEdit`s from `artifact_refs`).
   - Depends on: E-02
   - Expected outcome: New behavioral tests pass and directly prove the `5qyba0` F-01 failure mode and directive edge cases cannot recur.
   - Execution state: performed
@@ -89,7 +72,7 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
 
 | Id | Evidence | Finding |
 |---|---|---|
-| F-01 | `5qyba0` rehearsal run `run-20261202T185923Z-2748870` (`183-5qyba0.json`, backlog `4t4kjv`) | `m0001` step-3 citation rewriting mutated `20260817-2124-01` and `20260808-0004-01` fixtures in `tests/test_m0001_renames.py` (2 core failures) and `20260730-2152-01-agents-artifact-organization.spec.md` in `tests/test_installed_text_current.py::PRE_PLAN_RESEARCH_README_TEXT` (1 full-suite SHA-256 failure in `InstalledTextCurrentTests.test_upgrade_replaces_known_stale_readmes`). |
+| F-01 | `5qyba0` rehearsal run `run-20261202T185923Z-2748870` (`183-5qyba0.json`, backlog `4t4kjv`) | `m0001` step-3 citation rewriting mutated `20260817-3nao8m-01` and `20260808-w5hwa2-01` fixtures in `tests/test_m0001_renames.py` (2 core failures) and `20260730-oho30q-01-oho30q-agents-artifact-organization.spec.md` in `tests/test_installed_text_current.py::PRE_PLAN_RESEARCH_README_TEXT` (1 full-suite SHA-256 failure in `InstalledTextCurrentTests.test_upgrade_replaces_known_stale_readmes`). |
 
 ## Proposed changes (ordered, validatable)
 

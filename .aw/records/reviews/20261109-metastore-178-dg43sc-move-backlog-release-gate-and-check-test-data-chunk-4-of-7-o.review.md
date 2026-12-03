@@ -1,10 +1,9 @@
+---
+subject: dg43sc
+subject_type: ipd
+---
+<!-- aw-managed: review metadata lives in .aw/records/meta/dg43sc.jsonl; use aw show dg43sc; agents read .aw/AGENT_QUICKSTART.md -->
 # Review findings: plan dg43sc
-
-- Subject-Id: dg43sc
-- Subject-Type: ipd
-- Reviewed-At: 2026-11-14
-- Reviewer: antigravity/gemini-3.8-flash
-- Verdict: APPROVE WITH REVISIONS APPLIED
 
 ## Round 1
 

@@ -1,10 +1,9 @@
+---
+subject: 8cu5ml
+subject_type: ipd
+---
+<!-- aw-managed: review metadata lives in .aw/records/meta/8cu5ml.jsonl; use aw show 8cu5ml; agents read .aw/AGENT_QUICKSTART.md -->
 # Review: Retire the redundant escape_detail calls on drift details
-
-- Subject-Id: 8cu5ml
-- Subject-Type: ipd
-- Reviewed-At: 2026-10-12
-- Reviewer: opencode its_direct/pt3-claude-opus-5.5-1m-us
-- Verdict: APPROVE WITH REVISIONS APPLIED
 
 ## Round 1
 

@@ -1,32 +1,19 @@
+---
+id: y4pptx
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/y4pptx.jsonl; use `aw show y4pptx`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Migrate an existing install's committed run records into .aw/workflow-artifacts
 
-- Date: 2026-09-12
-- Kind: child
-- Concern: 29 REPOS ON ONE MACHINE ALREADY CARRY THE RETIRED LAYOUT, AND SOME OF IT IS COMMITTED. Measured 2026-09-12: 29 repos under the maintainer's `VC/` tree have a repo-root `workflow-artifacts/`. Most track only the stray README, but REPO-A tracks 11 files across two assess runs (`assess-bugs/<RUN_ID>/`, `assess-testing/<RUN_ID>/`, each with `decisions.md`, `evidence.md`, `findings.csv`, `ipd-link.md`, `report.md`) and REPO-B tracks 3 including two advise session summaries. The two repositories are deliberately NOT named here: they are the maintainer's private repos, and a plan is a public artifact. Orders 01 through 04 fix what a FRESH install produces and change nothing for these.
-  THE EXISTING TOOL DOES NOT DO THIS JOB. `tools/untrack-workflow-artifacts.py` UNTRACKS IN PLACE: it removes index entries, keeps the working tree, and writes an ignore rule for the repo-root path. It never moves anything under `.aw/`, and it is not wired into `aw install` (`grep -rn 'untrack_workflow_artifacts' agent_workflows/` -> nothing). So it leaves the double home Order 07 existed to end, and it must not be mistaken for this deliverable.
-  THIS IS THE ONLY CHILD THAT TOUCHES A USER'S COMMITTED HISTORY, which is why it is last and why its bar is highest. Deleting a user's committed run records would destroy review history they chose to keep; silently committing a relocation into a tracked path would publish local context (D92). Both failure modes are worse than leaving the old directory alone, so the migration must be conservative and must refuse rather than guess.
-- Scope: On `aw install`, relocate an existing repo's run records from the repo-root `workflow-artifacts/` into `.aw/workflow-artifacts/`, preserving committed history with `git mv`, never deleting user content, and refusing rather than guessing when the situation is ambiguous. EXCLUDES the fresh-install layout (Orders 01, 02), prose (Orders 03, 04), and any change to `tools/untrack-workflow-artifacts.py`'s in-place behavior, which stays available for a user who wants only to untrack.
-- Scope-Paths: agent_workflows/engine.py, tests/test_engine_install.py
-- Item-Dependencies: none
-- Status: executed
-- Priority: high
-- Work-Kind: bug
-- Readiness: go-pending-approval
-- Blocks-Release: next
-- From-Backlog: o9inwt
-- Set: wfartifacts
-- Order: 5
-- Highest E allocated: 04
-- Author: opencode its_direct/pt3-claude-opus-5-1m-us
-- Id: y4pptx
+## Concern
 
-## Workflow history
-- 2026-09-18 executed (aw oc run): aw oc run self-finalize: y4pptx verified (set wfartifacts, attempt 1).
-- 2026-09-12 approved (aw set): status set to approved
-- 2026-09-12 reviewed (aw set): /plan-review round 1: APPROVE WITH REVISIONS APPLIED; PR-001..PR-004 all FIXED in place, none deferred, none REPLAN. aw ipd lint conformed at --phase author before semantic review and at --phase review-finalize after every revision. THE REVIEW RE-MEASURED EVERY NUMERIC CLAIM RATHER THAN TRUSTING IT, which is what produced the findings: the 86 occurrences, the 0 prefixed, the 29 repos, the 11-file and 3-file affected repos, the 170 reviews, the 42/10 test refs and all four engine.py citations re-verified EXACTLY, but the file count was 27 and is 25 (grep -rl without --include matched three __pycache__ binaries) and two per-file figures mixed grep -c lines with grep -o occurrences (18/11 vs the true 20/12). PR-002 found the riskiest gap: Order 05 described a MOVE where both trees are populated and three workflow names collide, so it is a MERGE; no RUN_ID collides because run ids are timestamps, but that is the data's property not the design's, so a merge test is now mandatory. PR-004 NARROWED Order 04 after finding the shipped agents-README.md template is already CORRECT and a fresh install receives it, so the wrong .aw/records/README.md is local drift from the Order 11 migration and the template must NOT be edited. PR-003 named the five tests that assert the defect. Also added, per the maintainer's instruction: an isolated-worktree clause to all six execution contracts, recording that aw oc run / aw agy run default isolate_worktree True and that a hand run must allocate its own lane. Typed review records written for all six. No product code was modified by this review. HUMAN APPROVAL IS STILL REQUIRED.
-- 2026-09-12 to-review (aw set): Authored as Order 07 delivery (Set wfartifacts) from backlog o9inwt: the spec's run-scratch relocation was implemented in this repo but never delivered to the shipped surface (86 stale references, installer still creating a repo-root dir with a 'DO NOT gitignore' README, 29 repos affected). Review-ready: no TODO placeholders, E/V bijection complete, every V-item demands pasted evidence.
+29 REPOS ON ONE MACHINE ALREADY CARRY THE RETIRED LAYOUT, AND SOME OF IT IS COMMITTED. Measured 2026-09-12: 29 repos under the maintainer's `VC/` tree have a repo-root `workflow-artifacts/`. Most track only the stray README, but REPO-A tracks 11 files across two assess runs (`assess-bugs/<RUN_ID>/`, `assess-testing/<RUN_ID>/`, each with `decisions.md`, `evidence.md`, `findings.csv`, `ipd-link.md`, `report.md`) and REPO-B tracks 3 including two advise session summaries. The two repositories are deliberately NOT named here: they are the maintainer's private repos, and a plan is a public artifact. Orders 01 through 04 fix what a FRESH install produces and change nothing for these.
+THE EXISTING TOOL DOES NOT DO THIS JOB. `tools/untrack-workflow-artifacts.py` UNTRACKS IN PLACE: it removes index entries, keeps the working tree, and writes an ignore rule for the repo-root path. It never moves anything under `.aw/`, and it is not wired into `aw install` (`grep -rn 'untrack_workflow_artifacts' agent_workflows/` -> nothing). So it leaves the double home Order 07 existed to end, and it must not be mistaken for this deliverable.
+THIS IS THE ONLY CHILD THAT TOUCHES A USER'S COMMITTED HISTORY, which is why it is last and why its bar is highest. Deleting a user's committed run records would destroy review history they chose to keep; silently committing a relocation into a tracked path would publish local context (D92). Both failure modes are worse than leaving the old directory alone, so the migration must be conservative and must refuse rather than guess.
 
-- 2026-09-12 draft (opencode its_direct/pt3-claude-opus-5-1m-us): created.
+## Scope
+
+On `aw install`, relocate an existing repo's run records from the repo-root `workflow-artifacts/` into `.aw/workflow-artifacts/`, preserving committed history with `git mv`, never deleting user content, and refusing rather than guessing when the situation is ambiguous. EXCLUDES the fresh-install layout (Orders 01, 02), prose (Orders 03, 04), and any change to `tools/untrack-workflow-artifacts.py`'s in-place behavior, which stays available for a user who wants only to untrack.
 
 ## Goal
 
@@ -77,7 +64,7 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
 
 ## Project conventions discovered (Step 0)
 
-- ORDER 07 IS THE AUTHORITY AND IT IS ALREADY `implemented`: spec `20260817-2124-01-records-taxonomy-cleanup` (`u7xtni`), history line "run-artifacts -> `.aw/workflow-artifacts/`". This Set DELIVERS that decision; it does not revisit it.
+- ORDER 07 IS THE AUTHORITY AND IT IS ALREADY `implemented`: spec `20260817-3nao8m-01-3nao8m-records-taxonomy-cleanup` (`u7xtni`), history line "run-artifacts -> `.aw/workflow-artifacts/`". This Set DELIVERS that decision; it does not revisit it.
 - RUN SCRATCH IS UNTRACKED BECAUSE OF D92: run records carry local context, absolute home paths and session detail, so committing them publishes machine identity into permanent history. That is the reason, and it is why "just track it" is not an option.
 - THIS REPO'S ROOT `.gitignore:62-68` ALREADY ENCODES THE TARGET STATE and is the best statement of intent in the tree, but it is NOT shipped: a target repo receives the framework-owned `.aw/.gitignore` instead. Never cite the root file as evidence that a target repo is protected.
 - PATTERNS IN `.aw/.gitignore` ARE `.aw/`-RELATIVE AND MUST BE ANCHORED. The template's own `/inbox/` comment records the measured reason: a bare `inbox/` matched at any depth and silently swallowed the TRACKED `records/comms/shared/inbox/` lane, breaking `aw install`.

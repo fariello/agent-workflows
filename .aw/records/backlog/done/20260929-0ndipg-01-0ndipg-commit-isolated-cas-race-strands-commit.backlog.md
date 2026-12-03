@@ -1,17 +1,8 @@
-- Id: 0ndipg
-- Status: done
-- Graduated-To: isoraced
-- Blocks-Release: next
-- Set: 0ndipg
-- Priority: low
-- Work-Kind: bug
-- Summary: commit_isolated leaves its commit dangling when the compare-and-swap loses the race, recoverable only by git fsck until gc prunes it
-
-## Workflow history
-- 2026-10-03 done (aw backlog): closed by aw agy run: IPD a1ygjp executed (every IPD carrier is executed and this run executed .aw/records/plans/executed/20260930-isoraced-01-a1ygjp-stop-the-isolated-commit-s-compare-and-swap-exhaustion-from.ipd.md); evidence .aw/records/plans/executed/20260930-isoraced-01-a1ygjp-stop-the-isolated-commit-s-compare-and-swap-exhaustion-from.ipd.md
-- 2026-09-30 set (aw backlog): graduated by run run-20260930T053024Z-3198670: a1ygjp
-- 2026-09-29 created (aw backlog): commit_isolated leaves its commit dangling when the compare-and-swap loses the race, recoverable only by git fsck until gc prunes it
-
+---
+id: 0ndipg
+status: done
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/0ndipg.jsonl; use `aw show 0ndipg`; agents read .aw/AGENT_QUICKSTART.md -->
 MEASURED 2026-09-29 at HEAD `74b9c5c2`, by inducing the compare-and-swap race against the real
 `commit_lock.commit_isolated` in a scratch git fixture (patching `commit_lock._git` to land a peer
 commit immediately before the `update-ref`).
@@ -45,3 +36,7 @@ FILED FROM: plan `c8ioct`'s `## Deferred / out of scope`, which excluded it deli
 `commit_isolated` backs `git_commit_helper.offer_commit`, the shared self-commit path behind every
 `aw` verb, and folding it in would widen that plan's blast radius for a defect with different
 mechanics.
+
+## Summary
+
+commit_isolated leaves its commit dangling when the compare-and-swap loses the race, recoverable only by git fsck until gc prunes it

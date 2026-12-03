@@ -1,29 +1,17 @@
+---
+id: gqyold
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/gqyold.jsonl; use `aw show gqyold`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Restore the security-hardening boundary coverage as outcome tests and close the loopback prefix fail-open
 
-- Date: 2026-10-02
-- Kind: child
-- Concern: SEVEN SHIPPED SECURITY BOUNDARY CHECKERS HAVE NO TEST CALLER AT ALL, AND THE COVERAGE GAP IS HIDING A LIVE FAIL-OPEN. Commit `19313eed` ("test: trim test suite from 9,136 to under 2,000 tests", 2026-09-24) deleted `tests/test_security_hardening.py` whole, 1190 lines. MEASURED AT AUTHORING HEAD `4fbbc8386`: `rg -l security_hardening tests/` returns NOTHING, so every `check_*` function in `agent_workflows/security_hardening.py` (576 lines) ships with zero test callers. I DID NOT STOP AT THE COVERAGE ARGUMENT, because a coverage gap is only a hypothesis until it hides something. I recovered the deleted file into gitignored scratch and ran it: `10 passed in 0.29s`, so the deleted suite does NOT fail against current source and a pure restoration would have been green and uninformative. SO I PROBED THE CHECKERS DIRECTLY, AND `check_local_server_binding` FAILS OPEN: its loopback test is `normalized in LOOPBACK_HOSTS or normalized.startswith("127.")`, a bare string-prefix test with no notion of an address, so the attacker-controlled hostnames `127.0.0.1.evil.com`, `127.evil.com`, `127.0.0.1@evil.com` and `127.0.0.1 evil.com` are each ACCEPTED as loopback (`ok=True`, reason "server binds loopback and requires an auth token"). A routable host whose name merely begins with `127.` therefore passes the gate that exists to refuse it, while `docs/security.md` tells a reader the checker "refuses a bind to a routable address". The deleted suite could not have caught this: its binding table carried `127.0.0.1`, `::1`, `localhost` and `0.0.0.0` and no prefix-confusion row at all.
-- Scope: Restore behavioral coverage for the seven boundary checkers plus the aggregate and the two canonical-scanner adapters in `agent_workflows/security_hardening.py` as one new per-module test file; fix the `check_local_server_binding` prefix fail-open; add the first test caller for `host_runner.redact_worker_output`, the one production integration point of this module. Out of scope: the `[::1]`/`::ffff:` bracket and IPv4-mapped spellings beyond the one refusal arm named in E-03 (carrier below), the case-insensitivity of the `RedactionPolicy` key match (carrier below, it lives in another module), any new boundary, any wiring of these checkers into `aw check` or a hook, and the packaging boundary (Order 02 of this Set).
-- Scope-Paths: tests/test_security_hardening.py, tests/test_host_runner_redaction.py, agent_workflows/security_hardening.py, docs/security.md
-- Item-Dependencies: none
-- Status: executed
-- Readiness: go-pending-approval
-- Work-Kind: security
-- Priority: high
-- From-Backlog: mflqqf
-- Set: mflqqf
-- Order: 1
-- Highest E allocated: 07
-- Author: opencode its_direct/pt3-claude-opus-5-1m-us
-- Id: gqyold
+## Concern
 
-## Workflow history
-- 2026-10-03 executed (aw agy run model=Gemini-3.8-Flash-High): aw agy run self-finalize: gqyold verified (set mflqqf, attempt 1).
-- 2026-10-03 approved (aw set): status set to approved
-- 2026-10-02 reviewed (aw set): /plan-review (opencode its_direct/pt3-claude-opus-5.5-1m-us): APPROVE WITH REVISIONS APPLIED; PR-001, PR-002, PR-003, PR-004, PR-005, PR-006. Re-verified at lane HEAD `76faafbc2`: zero `security_hardening` test callers, the prefix fail-open, and every F-07 row. Added an interpreter-independent IPv4-mapped guard to E-03, pinned the two spellings E-03 flips, corrected E-06 away from an unreachable masking assertion toward the `run_task` refusal path, required runtime-built home paths, and extended E-07 to correct the boundary 4 secret claim (new carrier `lfko0e`).
+SEVEN SHIPPED SECURITY BOUNDARY CHECKERS HAVE NO TEST CALLER AT ALL, AND THE COVERAGE GAP IS HIDING A LIVE FAIL-OPEN. Commit `19313eed` ("test: trim test suite from 9,136 to under 2,000 tests", 2026-09-24) deleted `tests/test_security_hardening.py` whole, 1190 lines. MEASURED AT AUTHORING HEAD `4fbbc8386`: `rg -l security_hardening tests/` returns NOTHING, so every `check_*` function in `agent_workflows/security_hardening.py` (576 lines) ships with zero test callers. I DID NOT STOP AT THE COVERAGE ARGUMENT, because a coverage gap is only a hypothesis until it hides something. I recovered the deleted file into gitignored scratch and ran it: `10 passed in 0.29s`, so the deleted suite does NOT fail against current source and a pure restoration would have been green and uninformative. SO I PROBED THE CHECKERS DIRECTLY, AND `check_local_server_binding` FAILS OPEN: its loopback test is `normalized in LOOPBACK_HOSTS or normalized.startswith("127.")`, a bare string-prefix test with no notion of an address, so the attacker-controlled hostnames `127.0.0.1.evil.com`, `127.evil.com`, `127.0.0.1@evil.com` and `127.0.0.1 evil.com` are each ACCEPTED as loopback (`ok=True`, reason "server binds loopback and requires an auth token"). A routable host whose name merely begins with `127.` therefore passes the gate that exists to refuse it, while `docs/security.md` tells a reader the checker "refuses a bind to a routable address". The deleted suite could not have caught this: its binding table carried `127.0.0.1`, `::1`, `localhost` and `0.0.0.0` and no prefix-confusion row at all.
 
-- 2026-10-02 to-review (opencode its_direct/pt3-claude-opus-5-1m-us): authored from backlog item `mflqqf` in a non-interactive authoring turn. Measurement at HEAD `4fbbc8386` recovered the deleted suite into gitignored scratch and found it GREEN (`10 passed`), so the plan's subject grew from pure restoration to restoration plus the one live fail-open that direct probing found and the deleted suite could not have caught (F-04, F-05).
-- 2026-10-02 draft (opencode its_direct/pt3-claude-opus-5-1m-us): created.
+## Scope
+
+Restore behavioral coverage for the seven boundary checkers plus the aggregate and the two canonical-scanner adapters in `agent_workflows/security_hardening.py` as one new per-module test file; fix the `check_local_server_binding` prefix fail-open; add the first test caller for `host_runner.redact_worker_output`, the one production integration point of this module. Out of scope: the `[::1]`/`::ffff:` bracket and IPv4-mapped spellings beyond the one refusal arm named in E-03 (carrier below), the case-insensitivity of the `RedactionPolicy` key match (carrier below, it lives in another module), any new boundary, any wiring of these checkers into `aw check` or a hook, and the packaging boundary (Order 02 of this Set).
 
 ## Goal
 

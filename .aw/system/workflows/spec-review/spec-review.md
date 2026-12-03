@@ -45,9 +45,8 @@ Re-read this before each step and before the final report:
 2. Verify claims from repository evidence, with `path:line`.
 3. Fix by default. Severity never decides whether to fix; the Fix Bar does.
 4. Resolve open questions interactively when possible; never guess a human decision.
-5. NEVER hand-edit the spec's `- Status:` or its `## Workflow history`. `aw specs set` / `aw specs
-   note` own both.
-6. NEVER write `- Readiness:` onto a spec.
+5. NEVER hand-edit the spec's `status` front-matter mirror or its metadata log (`.aw/records/meta/<id6>.jsonl`). `aw specs set` / `aw specs note` own status transitions and notes, and `aw reviews record` owns review events.
+6. NEVER pass `--readiness` when recording a spec review (`aw reviews record` refuses `--readiness` on a spec).
 7. NEVER run `aw ipd lint` against a spec. `aw specs check` is the spec's structural gate.
 8. Make at most two local commits. Never push.
 9. The reviewed/not-reviewed enumeration is the literal final output.
@@ -60,28 +59,21 @@ Re-read this before each step and before the final report:
 These are not style preferences. Each is a real defect that would result from pointing the plan
 reviewer at a spec, which is why this workflow exists as its own body.
 
-### (a) Do NOT write `- Readiness:` onto a spec
+### (a) Do NOT record readiness on a spec
 
-`../plan-review/steps/s7-finalize.md`, "Write the structured Readiness field" REQUIRES writing that field, and its own text warns that "a consumer that
-finds no field FAILS CLOSED". A spec has no such field in its schema, and spec `25kzda` Section 3.3
-stops a `reviewed` spec at an unconditional human approval gate EVEN UNDER `--full-auto`. So there is
-no automated readiness signal for a spec to record, and inventing one would create a machine signal
-that no consumer is permitted to act on.
+`../plan-review/steps/s7-finalize.md`, "Record the review round" REQUIRES passing `--readiness` to `aw reviews record` for a plan, and its own text warns that downstream automation fails closed without a gate review event. A spec has no `readiness` field in its schema, `aw reviews record` refuses `--readiness` on a spec subject, and spec `25kzda` Section 3.3 stops a `reviewed` spec at an unconditional human approval gate EVEN UNDER `--full-auto`. So there is no automated readiness signal for a spec to record, and inventing one would create a machine signal that no consumer is permitted to act on.
 
-Your readiness judgement still belongs in the review: state it in the FINAL REPORT and in the review
-record's verdict. It does not go into the spec's front matter.
+Your readiness judgement still belongs in the review: state it in the FINAL REPORT and in the review record's verdict. Never pass `--readiness` for a spec and never hand-write a legacy `- Readiness:` bullet.
 
-### (b) Do NOT hand-edit `- Status:` or the workflow history
+### (b) Do NOT hand-edit `status` or metadata logs
 
-`../plan-review/steps/s7-finalize.md`, "Step 4: Finalize state and commit" hand-edits `Status`. For a spec that is forbidden: `.aw/records/specs/README.md`
-says the status and history are tool-owned, and a `hooks/status_untooled_gate.py` hook exists to catch
-exactly this bypass. Use the verbs:
+Metadata and history for every spec live in `.aw/records/meta/<id6>.jsonl` (mirrored in the two-key `id`/`status` YAML front matter; inspected with `aw show <id6>` and `aw show <id6> --history`). Hand-editing the front-matter mirror or the log is forbidden and caught by `aw check meta` and `hooks/status_untooled_gate.py`. Use the verbs:
 
+    aw reviews record <spec-id6> --round <n> --kind gate --verdict "<verdict>" [--reviewer "<agent/model>"] [--review-ref <ref>] [--findings-summary "<summary>"]
     aw specs set reviewed <id6> --message "<verdict>; <finding ids>"
-    aw specs note <id6> --message "<annotation>"          # history only, no status change
+    aw specs note <id6> --message "<annotation>"          # metadata-log note only, no status change
 
-The setter validates the transition, enforces the attestation gate (below), writes the history record,
-and refuses byte-identically if the result would not conform. A text edit does none of that.
+The review-round recorder (`aw reviews record`, delivered by Order 13 / `cxxmyv`; available after `aw migrate metadata`) appends the `gate` review event per spec `4sd62s` 4.1a. The setter validates the transition, enforces the gate-review attestation (below), appends the transition event and updates the `status` front-matter mirror, and refuses byte-identically if the result would not conform. A text edit does none of that.
 
 Note for agent callers: in `--agent` or `--json` mode, status setters refuse at exit 2 with
 `confirmation required` unless `--yes` is passed. Passing `--yes` confirms the mutation but creates
@@ -125,13 +117,13 @@ spec already at `reviewed` is legitimate ONLY when explicitly requested (`25kzda
 
 ### 0.2 Discover controlling instructions
 Read the applicable repository and directory-scoped instructions, guiding principles, the specs tree's
-own README (the lifecycle a human follows), any spec this one cites via `- From-Spec:`, and the target
+own README (the lifecycle a human follows), any spec this one links via `from_spec` (shown by `aw show <id6>`), and the target
 spec in full. Do not assume filenames. If instructions conflict, use the project's precedence rules;
 if none resolve it, record an open question rather than silently choosing.
 
 ### 0.3 Discover the spec contract
-Determine: the spec's location, front matter, status lifecycle and who owns each transition, its typed
-gate fields, its history grammar, and the repository's approval rules. Determine what the spec is a
+Determine: the spec's location, two-key front-matter mirror (`id`, `status`), metadata log (`aw show <id6> --history`), status lifecycle and who owns each transition, its typed
+gate fields, and the repository's approval rules. Determine what the spec is a
 spec FOR: the production target, the invariants it must not break, and the artifacts that will
 graduate from it.
 
@@ -186,8 +178,9 @@ Decision, using the SHARED vocabularies named in the table at the top of this fi
 Write the findings to BOTH places:
 
 1. The findings table in the final report (below).
-2. A typed review record, `.aw/records/reviews/<...>.review.md`, using the same columns, with
-   `- Subject-Id: <spec-id6>` and `- Subject-Type: spec`.
+2. A typed review record, `.aw/records/reviews/<...>.review.md`, using the same columns, with YAML
+   front matter `subject: <spec-id6>` and `subject_type: spec` (plus optional `ref: <ref>` when the
+   subject has more than one review file) and the `<!-- aw-managed: review metadata lives in .aw/records/meta/<spec-id6>.jsonl; use aw show <spec-id6>; agents read .aw/AGENT_QUICKSTART.md -->` banner (spec `4sd62s` 4.1a).
 
 The record is what makes a severity readable by tooling, and for a spec it is now also the ATTESTATION
 that the review happened (see Step 4). Append a new `## Round <n>` for a re-review rather than editing
@@ -225,8 +218,8 @@ DO NOT CHANGE WHAT THE SPEC DECIDES. A reviewer sharpens a requirement; a review
 substitute a different design. If the specified approach is unsound, that is a `REPLAN` finding with
 the minimum shape of a sound replacement, not an in-place rewrite of the decision.
 
-Remember prohibitions (a) and (b): the front-matter `- Status:` and the history are written ONLY by
-`aw specs set` / `aw specs note`, and `- Readiness:` is never written at all.
+Remember prohibitions (a) and (b): the `status` front-matter mirror and metadata log are written ONLY by
+`aw specs set`, `aw specs note`, and `aw reviews record`, and `--readiness` is never recorded for a spec.
 
 ---
 ## Step 3: Resolve open questions
@@ -266,23 +259,32 @@ decision, use verdict `REVIEWED - OPEN QUESTIONS`, and recommend that the spec N
 
 For each reviewed spec confirm:
 - Every finding is `FIXED`, `DEFERRED`, `OPEN`, or `REPLAN`, and every deferral meets the Fix Bar.
-- The typed review record was written, carries `- Subject-Type: spec`, and PARSES cleanly.
+- The typed review record was written, carries `subject_type: spec` in its YAML front matter, and PARSES cleanly.
 - Every finding left `OPEN` or `DEFERRED` at or above the repository's gate threshold
   (`review_findings_gate.block_at`, default `high`) is raised in the spec as an open question that
   blocks approval and names the finding id.
 - Resolved decisions are written into the spec with their rationale.
 - The spec still specifies WHAT and WHY rather than dictating HOW.
-- No `- Readiness:` field was added, no `- Status:` line was hand-edited, and `aw ipd lint` was never
+- No readiness value was recorded, no `status` mirror or metadata log was hand-edited, and `aw ipd lint` was never
   invoked against the spec.
+
+### Record the review round (delivered by Order 13 / `cxxmyv`)
+
+Record the gate review round in the spec's metadata log (`.aw/records/meta/<spec-id6>.jsonl`, per spec `4sd62s` 4.1a) using `aw reviews record` (delivered by Order 13 / `cxxmyv`; available after `aw migrate metadata`) BEFORE calling `aw specs set reviewed`:
+
+    aw reviews record <spec-id6> --round <n> --kind gate --verdict "<verdict>" \
+        [--reviewer "<agent/model>"] [--review-ref <ref>] [--findings-summary "<summary>"]
+
+Do NOT pass `--readiness` for a spec (`aw reviews record` refuses it). Note that `--kind refinement` records an iterative refinement round using the refinement verdict vocabulary and never satisfies the `->reviewed` transition gate on its own; a `gate` review event is required.
 
 ### The transition (tool-authored, and now ATTESTED)
 
     aw specs set reviewed <id6> --message "<verdict>; <finding ids>"
 
-`to-review -> reviewed` REQUIRES a conforming review record whose `Subject-Id` is that spec
+`to-review -> reviewed` REQUIRES a conforming review record AND a `gate` review event recorded for that spec
 (`attention_contract.TRANSITION_AUTHORITY["->reviewed"]`, enforced by one shared predicate consulted by
-the setter and by `aw check`). So WRITE THE RECORD FIRST, then set the status. If you set first, the
-setter refuses and names the missing record.
+the setter and by `aw check`). So WRITE THE RECORD AND RUN `aw reviews record` FIRST, then set the status. If you set first, the
+setter refuses and names the missing review attestation.
 
 Note for agent callers and gate ordering: write the review record before running the setter. If the
 record is missing, the transition fails an earlier validation gate and exits 1 (`status.invalid_transition`)
@@ -302,23 +304,22 @@ Spec `25kzda` Section 6.1 already states this limit for plans and it holds ident
 
 Filing a spec review record ARMS A LIVE GATE on that spec's approval. `aw specs set approved` consults
 `plan_readiness.approval_refusals`, which consults `review_findings.subject_gating_blocks` keyed on the
-artifact's `- Id:` bullet, and specs carry one. So an unfixed finding at or above the threshold, or a
+artifact's `id` (from its metadata log and front-matter mirror). So an unfixed finding at or above the threshold, or a
 record that fails to PARSE, will REFUSE that spec's approval, and that refusal has NO override by
 design. This is intended. It also means a sloppy record blocks a maintainer's spec, so:
 
 - fix findings rather than leaving them `OPEN` at or above the threshold, per the Fix Bar; and
 - verify the record parses (Step 2.2) before you walk away.
 
-### Append the history record
-The setter writes the status history for you. Add a review annotation ONLY through the verb:
+### Append an optional review note
+`aw reviews record` and `aw specs set reviewed` already record the review event and status transition in `.aw/records/meta/<id6>.jsonl` (inspected with `aw show <id6> --history`; records carry no `## Workflow history` section). Add an extra note ONLY through the verb:
 
     aw specs note <id6> --message "/spec-review (<agent/model>): <verdict>; <finding IDs>"
 
-Note the history section is NEWEST-FIRST. Use the real agent/model name, or `unknown`.
-The message MUST lead with exactly one verdict from the closed list; readiness words
-belong in `- Readiness:`, not in place of the verdict; a non-review act recorded
-while the plan is `reviewed` (descope, OQ answer, re-check) uses its own label
-(`re-scope`, `readiness re-check`) and never `reviewed` or `/plan-review`.
+Use the real agent/model name, or `unknown`. The message MUST lead with exactly one verdict from the
+closed list; never pass readiness words in place of a verdict, and never hand-edit the metadata log
+or add a legacy `## Workflow history` heading. A non-review act recorded while the spec is `reviewed`
+uses `aw specs note` with its own label (for example `re-scope`), never `aw reviews record`.
 
 ### Hardened-result commit
 After revisions and decisions:
@@ -384,7 +385,7 @@ a plan must answer. For each item, verify the spec addresses it or justifies `No
   missing requirements or guessing a decision.
 - Dependencies on other specs/artifacts are named with their ids, and the direction of each dependency
   is stated.
-- Any release gate (`Blocks-Release`) is present in the front matter rather than only in prose.
+- Any release gate (`blocks_release`) is recorded in the spec's metadata log via `--blocks-release` rather than only in prose.
 
 ### H. Writing and diagrams
 - The spec follows `../technical-writing/technical-writing.md`, including requirement 12.
@@ -399,7 +400,7 @@ Use the SHARED four-value vocabulary (`plan_readiness.VERDICTS`), defined in
 
 - `APPROVE`, `APPROVE WITH REVISIONS APPLIED`, `REVIEWED - OPEN QUESTIONS`, `REJECT - NEEDS REPLAN`.
 
-DO NOT REPORT A `Readiness:` FIELD VALUE for a spec (prohibition (a)). Report the verdict, and state
+DO NOT PASS `--readiness` TO `aw reviews record` OR RECORD A `readiness` FIELD VALUE for a spec (prohibition (a)). Report the verdict, and state
 in prose whether the spec is ready for the human approval gate. Human approval is a separate step that
 this workflow never performs and never simulates.
 
@@ -438,7 +439,7 @@ NOT REVIEWED:
   - Consequence if unresolved: <impact>
 
 ### Record and transition
-- Review record: `<path>` (Subject-Type: spec; parses clean: <yes | no>)
+- Review record: `<path>` (`subject_type: spec`; parses clean: <yes | no>)
 - Status transition: <to-review -> reviewed via aw specs set | not performed: reason>
 - Approval gate armed by this record: <no gating finding | GATING: finding <ID> at <severity> will refuse approval until fixed>
 

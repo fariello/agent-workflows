@@ -1,29 +1,29 @@
+---
+id: r07vma
+status: approved
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/r07vma.jsonl; use `aw show r07vma`; agents read .aw/AGENT_QUICKSTART.md -->
 # Spec: Orchestrator conformance: a typed child-tracking checklist, review-time repair, run-time refusal
 
-- Date: 2026-09-19
-- Status: approved
-- Id: r07vma
-- Author: opencode/its_direct/pt3-claude-opus-5-1m-us
-- From-Spec: 77tr3o
-- Scope: An Order-0 orchestrator may hold only child-tracking items; one shared parser enforces AUTHORING CONFORMANCE deterministically, plan-review repairs violations in a bounded loop, and a run refuses with all findings at once. ADDITIVE to the existing semantic coverage probe, which it does not replace.
-- Parent: `.aw/records/specs/approved/20260906-77tr3o-01-77tr3o-runner-orchestrator-retirement.spec.md` (`77tr3o`,
-  `approved`), which owns runner-owned retirement. This spec ADDS a deterministic authoring-conformance
-  control beside that spec's R-12 semantic probe. It leaves R-1 through R-12 intact and does NOT retire
-  the probe; see SR-001 and Section 3.
-- Constrained-by: `.aw/records/specs/approved/20260826-25kzda-01-25kzda-aw-run-deterministic-run-and-verify.spec.md`
-  (`25kzda`, `approved`) Section 2.5b, which owns the coverage gate's MECHANISM and states that the check
-  is semantic, that a syntactic rule MUST NOT be added in its place, and why. This spec is written to be
-  compatible with that prohibition rather than to amend it: it adds a conformance check with a different
-  question, and does not substitute a syntactic rule for the semantic one.
+## Scope
 
-## Workflow history
+An Order-0 orchestrator may hold only child-tracking items; one shared parser enforces AUTHORING CONFORMANCE deterministically, plan-review repairs violations in a bounded loop, and a run refuses with all findings at once. ADDITIVE to the existing semantic coverage probe, which it does not replace.
 
-- 2026-12-03 note (aw specs): Sync retired test-file citation(s) (lern3a / heujjc)
-- 2026-11-09 note (aw specs): proofread per the technical writing standard (spec ecmw83 R-08); meaning unchanged
-- 2026-10-07 note (aw specs): OQ-01 partially applied (plan l1xkrr): row grammar held as one datum in ipd_lint with _ORCH_ROW_RE, ORCH_ROW_CANONICAL and scaffold row derived from it; refusal message was already rendered from one place (F-03); prose copies (plan-review-long, spec r07vma R1a) and absent doc surface survive outside reach; OQ-01 remains open.
-- 2026-10-06 note (aw specs): AMENDED 2026-10-04 (plan hm1h3l, Set gradcover): R9's probe bullet records the quoted-evidence answer and named-child credit, and both controls now feed the 25kzda 2.5d review-readiness function; Section 3a limit 1 updated; limit 5 rewritten because the omitted-final-child case is now detected by 25kzda 2.5d.
-- 2026-09-28 note (aw specs): Section 3a limit 1 noted by 3brgb6: orchestrator coverage probe now actually reads Completion criteria and Cross-IPD validation prose sections
-- 2026-09-19 approved (aw specs, --by-human): APPROVED by the human maintainer (Gabriele Fariello) 2026-09-19, recorded by the agent at their explicit instruction in session. Approval covers the design as hardened through two review rounds: R1a's typed child-tracking row as the enforcement mechanism (chosen over a prose vocabulary after the maintainer resolved OQ-02 as TYPED), R1b's rule that a cross-child check is a final child with sibling dependencies, the bounded review-time repair loop with honest exhaustion, the batch-report-then-refuse run gate, and the RETENTION of the semantic coverage probe beside the new control per 25kzda 2.5b. The maintainer is on notice of the principal cost: ZERO of 32 live orchestrator rows conform to the new grammar, so every one of the 11 pending orchestrators needs its checklist rewritten, and the migration route is the implementing plan's to choose under acceptance criterion 12. OQ-01 (keeping authoring instructions from drifting from the enforcing code) remains open and non-blocking.
+## Parent
+
+`.aw/records/specs/approved/20260906-77tr3o-01-77tr3o-runner-orchestrator-retirement.spec.md` (`77tr3o`,
+`approved`), which owns runner-owned retirement. This spec ADDS a deterministic authoring-conformance
+control beside that spec's R-12 semantic probe. It leaves R-1 through R-12 intact and does NOT retire
+the probe; see SR-001 and Section 3.
+
+## Constrained-by
+
+`.aw/records/specs/approved/20260826-25kzda-01-25kzda-aw-run-deterministic-run-and-verify.spec.md`
+(`25kzda`, `approved`) Section 2.5b, which owns the coverage gate's MECHANISM and states that the check
+is semantic, that a syntactic rule MUST NOT be added in its place, and why. This spec is written to be
+compatible with that prohibition rather than to amend it: it adds a conformance check with a different
+question, and does not substitute a syntactic rule for the semantic one.
+
 ## 1. The problem, and what the existing control does not reach
 
 An Order-0 orchestrator IPD is retired PROGRAMMATICALLY. `runner_shared.evaluate_set_retirement` decides

@@ -1,31 +1,17 @@
+---
+id: 7dz3wv
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/7dz3wv.jsonl; use `aw show 7dz3wv`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Document the per-host verification flag contract in spec 25kzda and pin it with a test
 
-- Date: 2026-09-28
-- Kind: child
-- Concern: Spec `25kzda` governs the `aw <host> run` flag surface and says NOTHING about the verification flags, although the two hosts ship an incompatible contract for them. The same spelling `--no-verify` is an alias of `--validate`'s tri-state on opencode and a SEPARATE store-true dest on antigravity; `--verify` and `--audit` exist on opencode and exit 2 on antigravity; and antigravity's `resume` registers none of the six spellings, so an operator cannot change the verification decision on a resumed antigravity run at all. An operator reading the spec cannot learn any of this, and a future de-duplication has no spec sentence to check itself against. RE-MEASURED AT THIS HEAD rather than inherited: the asymmetry the backlog item reports is confirmed EXACTLY as tabulated, but its safety-net premise is FALSIFIED (F-03) - BOTH test files it names were deleted, so the asymmetry it says is "now pinned" is pinned by nothing, proven by a full bare suite passing green under mutation (F-06, F-07).
-- Scope: Amend spec `25kzda` with a new Section 2.1c declaring the verification flag surface PER HOST, with the reason for the asymmetry and the operator consequences, and add one test that pins the measured dest table per host per subcommand so a de-duplication cannot silently steal a shipped spelling. The amendment goes in a NEW SUBSECTION and deliberately NOT into 2.1's grammar stanza, for a mechanical reason measured in F-09. CHANGES NO SHIPPED BEHAVIOR: no flag is added, removed, renamed or re-dested on either host, and the existing build-time guard is left exactly as it is.
-- Scope-Paths: .aw/records/specs/approved/20260826-25kzda-01-25kzda-aw-run-deterministic-run-and-verify.spec.md, tests/test_runner_shared.py
-- Item-Dependencies: none
-- Status: executed
-- Readiness: go-pending-approval
-- Work-Kind: bug
-- Priority: medium
-- From-Backlog: xdgorn
-- Blocks-Release: next
-- Set: xdgorn
-- Order: 1
-- Highest E allocated: 04
-- Author: opencode its_direct/pt3-claude-opus-5-1m-us
-- Id: 7dz3wv
+## Concern
 
-## Workflow history
-- 2026-09-29 executed (aw agy run model=Gemini-3.8-Flash-High): aw agy run self-finalize: 7dz3wv verified (set xdgorn, attempt 1).
-- 2026-09-29 approved (aw set): status set to approved
-- 2026-09-28 reviewed (aw set): plan-review complete: APPROVE WITH REVISIONS APPLIED; PR-001..PR-004 all fixed; readiness go-pending-approval
+Spec `25kzda` governs the `aw <host> run` flag surface and says NOTHING about the verification flags, although the two hosts ship an incompatible contract for them. The same spelling `--no-verify` is an alias of `--validate`'s tri-state on opencode and a SEPARATE store-true dest on antigravity; `--verify` and `--audit` exist on opencode and exit 2 on antigravity; and antigravity's `resume` registers none of the six spellings, so an operator cannot change the verification decision on a resumed antigravity run at all. An operator reading the spec cannot learn any of this, and a future de-duplication has no spec sentence to check itself against. RE-MEASURED AT THIS HEAD rather than inherited: the asymmetry the backlog item reports is confirmed EXACTLY as tabulated, but its safety-net premise is FALSIFIED (F-03) - BOTH test files it names were deleted, so the asymmetry it says is "now pinned" is pinned by nothing, proven by a full bare suite passing green under mutation (F-06, F-07).
 
-- 2026-09-28 /plan-review (opencode its_direct/pt3-claude-opus-5-1m-us): APPROVE WITH REVISIONS APPLIED; PR-001 PR-002 PR-003 PR-004. Re-measured every load-bearing claim by driving the code, including all three mutations at a full bare suite each: the 24-cell dest table (F-01), all three operator consequences (F-02), the deleted-test falsification (F-03/F-04), the live collision guard (F-05), BOTH mutation-green guard gaps (F-06, F-07) and F-09's placement simulation all reproduce exactly. Four findings changed the plan: every baseline literal was stale by 213 commits and is now de-pinned in favor of execution-time measurement (PR-001), the de-duplication deferral rested on a `s16omw` OQ-03 that is RESOLVED rather than live and is really an unperformed maintainer directive (PR-002), E-04's hand-append escape hatch is removed because `aw specs note` was measured to work on this very spec (PR-003), and `docs/runner-profiles.md` was found to carry an affirmatively false host-unqualified refusal claim, recorded as F-14 (PR-004). Record: `.aw/records/reviews/20260928-xdgorn-01-7dz3wv-document-the-per-host-verification-flag-contract-in-spec-25k.review.md`.
-- 2026-09-28 to-review (opencode its_direct/pt3-claude-opus-5-1m-us): authored from backlog item `xdgorn`. EVERY measurement re-taken against the working tree at HEAD `beb37773`; none carried over from the item. The item's DEFECT is confirmed exactly as tabulated (F-01, F-02), and its SAFETY-NET premise is falsified (F-03): both test files it cites were deleted, one of them the very file it says now pins the asymmetry. Two guard gaps were therefore measured by mutation under a full bare suite (F-06, F-07). OQ-01 records the load-bearing authoring decision (new subsection, not the grammar stanza) with the simulation that forced it.
-- 2026-09-28 draft (opencode its_direct/pt3-claude-opus-5-1m-us): created.
+## Scope
+
+Amend spec `25kzda` with a new Section 2.1c declaring the verification flag surface PER HOST, with the reason for the asymmetry and the operator consequences, and add one test that pins the measured dest table per host per subcommand so a de-duplication cannot silently steal a shipped spelling. The amendment goes in a NEW SUBSECTION and deliberately NOT into 2.1's grammar stanza, for a mechanical reason measured in F-09. CHANGES NO SHIPPED BEHAVIOR: no flag is added, removed, renamed or re-dested on either host, and the existing build-time guard is left exactly as it is.
 
 ## Goal
 

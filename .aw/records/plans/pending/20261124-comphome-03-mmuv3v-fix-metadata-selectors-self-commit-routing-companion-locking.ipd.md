@@ -1,32 +1,19 @@
+---
+id: mmuv3v
+status: approved
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/mmuv3v.jsonl; use `aw show mmuv3v`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Fix metadata selectors self-commit routing companion locking and ipd finalize bugs
-
-- Date: 2026-11-24
-- Kind: child
-- Concern: Nine verified bugs affect metadata setters, selectors, commit locking, and `ipd_lifecycle` in companion and `~/.aw/` modes: (1) `agent_workflows/status_set.py::_offer_self_commit` tries to `git add` unversioned `~/.aw/` records in `target_repo`, fails on unregistered custom companion dirs via `--dir`, and fails atomically on mixed-repo batches (while `git_commit_helper.py::offer_commit` and `commit_lock.py::commit_isolated` fail unsafely on out-of-repo absolute paths); (2) `commit_lock.py::writer_lock` and `ipd_lifecycle.py::acquire_finalize_lock` acquire different lock files in companion mode, breaking mutual exclusion; (3) `status_set.py::_delegate_plan_executed_to_finalize` / `ipd_lifecycle.py::finalize` skips `_resolve_staged_companion_lane_plan`, bypassing lane isolation; (4) `ipd_lifecycle.py::_finalize_transaction` passes companion worktree `coord.path` as `repo_root` (missing target leak allowlist and log-format detection) and reads commit identity from `target_repo` instead of `tx_git_root`; (5) `ipd_lifecycle.py::_run_record_committed_paths` looks under `checkout_control_root / "records" / "runs"` instead of `project_records_dir / "runs"`; (6) `status_set.py::run_set_command` runs the orchestrator dirty-tree check against `target_repo`, failing open; (7) `status_set.py::_prepare_status_change` and `apply_status_change` break `--rewrite-citations`, custom-companion staleness, and `read_at`/`read_path_at` `rel` paths; (8) `selectors.py::resolve` (`MATCH_PATH`) and `status_set.py::match_selector` reject records-relative paths (`plans/pending/...`, `records/plans/pending/...`); and (9) `artifact_meta.py::write_legacy`, `_git_target_root`, and `load_legacy_artifact` misresolve owner, git, and id6 collision roots for companion and `~/.aw/` records.
-- Scope: Fix all nine bugs across `agent_workflows/status_set.py`, `agent_workflows/git_commit_helper.py`, `agent_workflows/commit_lock.py`, `agent_workflows/ipd_lifecycle.py`, `agent_workflows/selectors.py`, and `agent_workflows/artifact_meta.py`, with behavioral tests covering companion (sibling and custom `--dir`) and `~/.aw/` (`home`) modes.
-- Scope-Paths: agent_workflows/status_set.py, agent_workflows/git_commit_helper.py, agent_workflows/commit_lock.py, agent_workflows/ipd_lifecycle.py, agent_workflows/selectors.py, agent_workflows/artifact_meta.py, tests/test_companion_ipd_lifecycle.py, tests/test_home_isolation.py, .aw/records/plans/pending/20261124-comphome-03-mmuv3v-fix-metadata-selectors-self-commit-routing-companion-locking.ipd.md
-- Item-Dependencies: executed:ywl7uc
-- Status: approved
-- Readiness: go-pending-approval
-- Review-Depth: complex
-- Priority: high
-- Work-Kind: bug
-- Blocks-Release: next
-- Set: comphome
-- Order: 3
-- Highest E allocated: 5
-- Id: mmuv3v
-- Approval: 2026-11-27, recorded via aw ipd set: status set to approved
-- Author: antigravity
 
 > Write and proofread this plan per the technical writing standard, `.aw/system/workflows/technical-writing/technical-writing.md` (`.agents/workflows/technical-writing/technical-writing.md` in a legacy-layout install), including requirement 12 (diagrams).
 
-## Workflow history
+## Concern
 
-- 2026-11-27 approved (aw set): status set to approved
-- 2026-11-25 reviewed (aw set): APPROVE WITH REVISIONS APPLIED; PR-001..PR-007
-- 2026-11-25 /plan-review (antigravity/Gemini 4 Neon (High)): APPROVE WITH REVISIONS APPLIED; PR-001..PR-007
-- 2026-11-24 to-review (antigravity): authored Order 03 child IPD for `/assess-bugs` (Set `comphome`).
+Nine verified bugs affect metadata setters, selectors, commit locking, and `ipd_lifecycle` in companion and `~/.aw/` modes: (1) `agent_workflows/status_set.py::_offer_self_commit` tries to `git add` unversioned `~/.aw/` records in `target_repo`, fails on unregistered custom companion dirs via `--dir`, and fails atomically on mixed-repo batches (while `git_commit_helper.py::offer_commit` and `commit_lock.py::commit_isolated` fail unsafely on out-of-repo absolute paths); (2) `commit_lock.py::writer_lock` and `ipd_lifecycle.py::acquire_finalize_lock` acquire different lock files in companion mode, breaking mutual exclusion; (3) `status_set.py::_delegate_plan_executed_to_finalize` / `ipd_lifecycle.py::finalize` skips `_resolve_staged_companion_lane_plan`, bypassing lane isolation; (4) `ipd_lifecycle.py::_finalize_transaction` passes companion worktree `coord.path` as `repo_root` (missing target leak allowlist and log-format detection) and reads commit identity from `target_repo` instead of `tx_git_root`; (5) `ipd_lifecycle.py::_run_record_committed_paths` looks under `checkout_control_root / "records" / "runs"` instead of `project_records_dir / "runs"`; (6) `status_set.py::run_set_command` runs the orchestrator dirty-tree check against `target_repo`, failing open; (7) `status_set.py::_prepare_status_change` and `apply_status_change` break `--rewrite-citations`, custom-companion staleness, and `read_at`/`read_path_at` `rel` paths; (8) `selectors.py::resolve` (`MATCH_PATH`) and `status_set.py::match_selector` reject records-relative paths (`plans/pending/...`, `records/plans/pending/...`); and (9) `artifact_meta.py::write_legacy`, `_git_target_root`, and `load_legacy_artifact` misresolve owner, git, and id6 collision roots for companion and `~/.aw/` records.
+
+## Scope
+
+Fix all nine bugs across `agent_workflows/status_set.py`, `agent_workflows/git_commit_helper.py`, `agent_workflows/commit_lock.py`, `agent_workflows/ipd_lifecycle.py`, `agent_workflows/selectors.py`, and `agent_workflows/artifact_meta.py`, with behavioral tests covering companion (sibling and custom `--dir`) and `~/.aw/` (`home`) modes.
 
 ## Goal
 

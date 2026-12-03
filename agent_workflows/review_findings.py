@@ -48,7 +48,7 @@ from __future__ import annotations
 import functools
 import re
 from pathlib import Path
-from typing import Dict, List, NamedTuple, Optional, Sequence, Tuple
+from typing import Any, Dict, List, NamedTuple, Optional, Sequence, Tuple
 
 from agent_workflows import artifact_naming as _naming
 
@@ -535,15 +535,37 @@ def parse_review_text(text: str, path: Optional[Path] = None) -> ReviewDocument:
 
     diagnostics: List[Diagnostic] = []
     meta: Dict[str, str] = {}
-    st = _am.read_text(text)
-    fields = st.fields or {}
-    for field in ("subject-id", "subject-type", "reviewed-at", "reviewer", "verdict"):
-        raw_val = fields.get(field.replace("-", "_"))
-        if raw_val is None:
-            continue
-        val = raw_val.strip() if isinstance(raw_val, str) else str(raw_val).strip()
-        if val:
-            meta[field] = val
+    first_lines = (text or "").lstrip("\ufeff").splitlines()
+    starts_with_yaml = bool(first_lines and first_lines[0].strip() == "---")
+    mirror_data: Optional[Dict[str, Any]] = None
+    try:
+        mirror_data = _am.parse_review_mirror(text)
+    except ValueError:
+        mirror_data = None
+
+    if mirror_data is not None:
+        subj = str(mirror_data.get("subject") or "").strip()
+        stype = str(mirror_data.get("subject_type") or "").strip()
+        if subj:
+            meta["subject-id"] = subj
+        if stype:
+            meta["subject-type"] = stype
+    elif not starts_with_yaml:
+        st = _am.read_text(text)
+        fields = st.fields or {}
+        for field in (
+            "subject-id",
+            "subject-type",
+            "reviewed-at",
+            "reviewer",
+            "verdict",
+        ):
+            raw_val = fields.get(field.replace("-", "_"))
+            if raw_val is None:
+                continue
+            val = raw_val.strip() if isinstance(raw_val, str) else str(raw_val).strip()
+            if val:
+                meta[field] = val
     rounds: List[Round] = []
 
     cur_num: Optional[int] = None
@@ -696,7 +718,12 @@ def parse_review_text(text: str, path: Optional[Path] = None) -> ReviewDocument:
 
     _flush()
 
-    for field in ("subject-id", "subject-type", "reviewed-at", "reviewer", "verdict"):
+    required_meta_fields = (
+        ("subject-id", "subject-type")
+        if mirror_data is not None
+        else ("subject-id", "subject-type", "reviewed-at", "reviewer", "verdict")
+    )
+    for field in required_meta_fields:
         if not meta.get(field):
             diagnostics.append(
                 Diagnostic(0, D_MISSING_META, f"missing required `- {field}:` metadata")
@@ -769,7 +796,7 @@ def iter_review_files(repo_root):
     seen = set()
     for base in review_dirs(repo_root):
         for p in sorted(base.rglob("*.review.md")):
-            if p.name in ("README.md", "INDEX.md", "STATUS.md"):
+            if p.name == "README.md":
                 continue
             try:
                 key = str(p.resolve())
@@ -949,7 +976,7 @@ def _cached_subject_review_files(
             ):
                 continue
             for p in sorted(base.rglob("*.review.md")):
-                if p.name in ("README.md", "INDEX.md", "STATUS.md"):
+                if p.name == "README.md":
                     continue
                 if (parse_review_file(p).subject_id or "").strip() != wanted:
                     continue

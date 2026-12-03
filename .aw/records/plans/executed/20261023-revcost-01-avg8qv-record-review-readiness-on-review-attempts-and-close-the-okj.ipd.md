@@ -1,30 +1,17 @@
+---
+id: avg8qv
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/avg8qv.jsonl; use `aw show avg8qv`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Record review Readiness on review attempts and close the okj4bg review-cost question set
 
-- Date: 2026-10-23
-- Kind: child
-- Concern: Backlog `i2i81x` is done when every question in prompt `okj4bg` Section 3 is answerable with an `aw runs query` command, or its missing data is listed. Commit `131c9470d` ("runs analyze: per-attempt review-cost facts ...") already shipped the attempt grain (`attempts.jsonl`, views `attempts`/`tools`/`experiment`, `--label`/`--review-variant`, the run-start `git` block), which answers Q1 to Q7. Two gaps remain. Q8 asks for "the review outcome (verdict or readiness, if the run records it)", but the runners never record the plan's `- Readiness:` on the attempt, so `run_analytics_attempts.view_experiment` reports only the disposition and its docstring says "the plan's Readiness value is not recorded by the runners". Q9 (review steps) has no recorded data, and the docs do not list what recording it needs. In addition, prompt `okj4bg` Section 5 requires a report (answerable questions with commands, missing data, wrong Section 1 facts, added recording), and the prompt itself is still `pending`.
-- Scope: Record the reviewed plan's normalized `- Readiness:` value on every review attempt (a small, isolated run-record addition that the prompt's Section 2 allows), carry it through the attempt facts, the `aw runs query` allowlists, the `experiment` view and the dashboard, document it plus the Q9 missing data in `docs/run-analytics.md`, file the Section 5 report as a research findings document, and transition prompt `okj4bg` to `executed`. EXCLUDES recording review steps (owned by spec `k3yx72` Section 15 Order 04, which builds the multi-prompt review); EXCLUDES any price table or cost estimate for Antigravity; EXCLUDES the run grain (`run_analytics.PRODUCER_METRIC_KEYS`), which the attempt-grain views do not read; EXCLUDES spec reviews (a spec has no `- Readiness:`).
-- Scope-Paths: agent_workflows/runner_shared.py, agent_workflows/run_dashboard.py, agent_workflows/run_analytics_attempts.py, agent_workflows/run_dashboard_assets/dashboard.js, docs/run-analytics.md, CHANGELOG.md, tests/test_run_analytics_review_cost.py, .aw/records/prompts/**/*okj4bg-runs-analyze-review-cost.prompt.md, .aw/records/research/**/*-revcost-*.findings.md
-- Item-Dependencies: none
-- Status: executed
-- Readiness: go-pending-approval
-- Work-Kind: feature
-- Priority: high
-- From-Backlog: i2i81x
-- From-Spec: none
-- Set: revcost
-- Order: 1
-- Highest E allocated: 10
-- Author: opencode
-- Id: avg8qv
+## Concern
 
-## Workflow history
-- 2026-10-24 executed (aw agy run model=Gemini-3.8-Flash-High): aw agy run self-finalize: avg8qv verified (set revcost, attempt 1).
-- 2026-10-23 approved (aw set): status set to approved
-- 2026-10-23 reviewed (opencode/uri/its_direct/pt3-claude-opus-5.5-1m-us): /plan-review (opencode/uri/its_direct/pt3-claude-opus-5.5-1m-us): APPROVE WITH REVISIONS APPLIED; PR-001 to PR-009 fixed (review record .aw/records/reviews/20261023-revcost-01-avg8qv-record-review-readiness-on-review-attempts-and-close-the-okj.review.md)
-- 2026-10-23 to-review (aw set): authored from backlog i2i81x; Q1-Q7 already shipped in 131c9470d, this plan closes Q8 readiness, lists Q9 missing data, and files the okj4bg Section 5 report
+Backlog `i2i81x` is done when every question in prompt `okj4bg` Section 3 is answerable with an `aw runs query` command, or its missing data is listed. Commit `131c9470d` ("runs analyze: per-attempt review-cost facts ...") already shipped the attempt grain (`attempts.jsonl`, views `attempts`/`tools`/`experiment`, `--label`/`--review-variant`, the run-start `git` block), which answers Q1 to Q7. Two gaps remain. Q8 asks for "the review outcome (verdict or readiness, if the run records it)", but the runners never record the plan's `- Readiness:` on the attempt, so `run_analytics_attempts.view_experiment` reports only the disposition and its docstring says "the plan's Readiness value is not recorded by the runners". Q9 (review steps) has no recorded data, and the docs do not list what recording it needs. In addition, prompt `okj4bg` Section 5 requires a report (answerable questions with commands, missing data, wrong Section 1 facts, added recording), and the prompt itself is still `pending`.
 
-- 2026-10-23 draft (opencode): created.
+## Scope
+
+Record the reviewed plan's normalized `- Readiness:` value on every review attempt (a small, isolated run-record addition that the prompt's Section 2 allows), carry it through the attempt facts, the `aw runs query` allowlists, the `experiment` view and the dashboard, document it plus the Q9 missing data in `docs/run-analytics.md`, file the Section 5 report as a research findings document, and transition prompt `okj4bg` to `executed`. EXCLUDES recording review steps (owned by spec `k3yx72` Section 15 Order 04, which builds the multi-prompt review); EXCLUDES any price table or cost estimate for Antigravity; EXCLUDES the run grain (`run_analytics.PRODUCER_METRIC_KEYS`), which the attempt-grain views do not read; EXCLUDES spec reviews (a spec has no `- Readiness:`).
 
 ## Goal
 

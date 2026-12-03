@@ -1,11 +1,13 @@
+---
+subject: b7xarm
+subject_type: ipd
+---
+<!-- aw-managed: review metadata lives in .aw/records/meta/b7xarm.jsonl; use aw show b7xarm; agents read .aw/AGENT_QUICKSTART.md -->
 # Review: require an affirmative or negative defect report from every execute turn, child b7xarm (Set defreport)
 
-- Subject-Id: b7xarm
-- Subject-Type: ipd
-- Reviewed-At: 2026-09-10
-- Reviewer: opencode its_direct/pt3-claude-opus-5-1m-us
-- Verdict: APPROVE WITH REVISIONS APPLIED
-- Readiness: go-pending-approval
+## Readiness
+
+go-pending-approval
 
 ## Round 1
 

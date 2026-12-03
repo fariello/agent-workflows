@@ -1,11 +1,13 @@
+---
+subject: b5sfwm
+subject_type: ipd
+---
+<!-- aw-managed: review metadata lives in .aw/records/meta/b5sfwm.jsonl; use aw show b5sfwm; agents read .aw/AGENT_QUICKSTART.md -->
 # Review: give aw backlog set the --work-kind and --priority setters, child b5sfwm (Set bklgkind)
 
-- Subject-Id: b5sfwm
-- Subject-Type: ipd
-- Reviewed-At: 2026-09-09
-- Reviewer: opencode its_direct/pt3-claude-opus-5-1m-us
-- Verdict: APPROVE WITH REVISIONS APPLIED
-- Readiness: no-go
+## Readiness
+
+no-go
 
 ## Round 1
 

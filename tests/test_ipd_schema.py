@@ -1,7 +1,7 @@
 """Tests for the canonical IPD schema (Set ipd-structure, Order 01).
 
 Table-driven, stdlib unittest, zero dependencies. Verifies the schema against the specification
-.agents/docs/specs/20260802-1904-01-ipd-structure-and-linting.spec.md and against the LIVE
+.agents/docs/specs/20260802-wq0s7h-01-wq0s7h-ipd-structure-and-linting.spec.md and against the LIVE
 templates (for the heading orders).
 
 WHY THIS FILE IS MOSTLY TABLES. The subject is a SCHEMA, which is to say a collection of closed

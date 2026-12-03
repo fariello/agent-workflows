@@ -1,29 +1,17 @@
+---
+id: r495ec
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/r495ec.jsonl; use `aw show r495ec`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Lock record_history rename-ledger mutation coverage into the core tier
 
-- Date: 2026-10-23
-- Kind: child
-- Concern: Backlog item `hrz4cv` (Set `trimgap`, group 9 of the `wo21z5` `## Filing plan`) carries three keys of `agent_workflows/record_history.py` that the `wo21z5` budget probe never ran (`budget-exhausted`): `_endpoint_id6` (`return-none`, control `tests/test_artifact_rename.py`), `append_rename` (`raise`, control `tests/test_rename_ledger.py`) and `record_rename` (`raise`, control `tests/test_rename_ledger.py`). The remedy shape is "probe then restore". Probing at authoring HEAD `303cd2fd1` (F-01..F-04) shows that all three mutants are already KILLED by existing behavioral tests in `tests/test_rename_ledger.py`, so no deleted test needs restoring. The remaining gap is tier membership: `_endpoint_id6 -> None` SURVIVES the whole routine core tier (`-m core tests/`), because none of its killing tests is `core`-marked. A rename that silently files its ledger record under a synthetic key instead of the new id6 would therefore pass the merge gate.
-- Scope: (a) record, from the authoring probes and an execution-HEAD re-probe, that `append_rename` and `record_rename` are already guarded by the core tier and owe no restored tests; (b) add `@pytest.mark.core` to the two fast unit tests `RecordRenameCaseTests.test_case1_id6_to_id6` and `RecordRenameCaseTests.test_case2_id6less_to_id6_keys_on_new_id6` in `tests/test_rename_ledger.py`, which each kill both the `_endpoint_id6` `return-none` mutant and the `record_rename` `raise` mutant on their own; (c) re-probe under `-m core` to prove the routine gate now kills them. EXCLUDES any production-code change; EXCLUDES writing new tests or restoring tests from `19313eed^` (the existing tests already kill every mutant); EXCLUDES other `record_history.py` keys not in this item; EXCLUDES changes to `tests/test_artifact_rename.py` (its tests do not kill the `_endpoint_id6` mutant, F-01, so core-marking them would add no protection).
-- Scope-Paths: tests/test_rename_ledger.py
-- Item-Dependencies: none
-- Status: executed
-- Readiness: go-pending-approval
-- Work-Kind: chore
-- Priority: low
-- From-Backlog: hrz4cv
-- Set: trimgap
-- Order: 27
-- Highest E allocated: 04
-- Author: opencode
-- Id: r495ec
+## Concern
 
-## Workflow history
-- 2026-10-24 executed (aw agy run model=Gemini-3.8-Flash-High): aw agy run self-finalize: r495ec verified (set trimgap, attempt 1).
-- 2026-10-23 approved (aw set): status set to approved
-- 2026-10-23 reviewed (aw set): /plan-review (opencode/uri/its_direct/pt3-claude-opus-5.5-1m-us): APPROVE WITH REVISIONS APPLIED; PR-001 (probe reads committed HEAD: commit before E-04), PR-002 (unsatisfiable 30s budget bar), PR-003 (head/baseline_failing evidence and base sha), PR-004 (execution contract) fixed; F-01..F-04 reproduced at 520f5006e (F-06)
+Backlog item `hrz4cv` (Set `trimgap`, group 9 of the `wo21z5` `## Filing plan`) carries three keys of `agent_workflows/record_history.py` that the `wo21z5` budget probe never ran (`budget-exhausted`): `_endpoint_id6` (`return-none`, control `tests/test_artifact_rename.py`), `append_rename` (`raise`, control `tests/test_rename_ledger.py`) and `record_rename` (`raise`, control `tests/test_rename_ledger.py`). The remedy shape is "probe then restore". Probing at authoring HEAD `303cd2fd1` (F-01..F-04) shows that all three mutants are already KILLED by existing behavioral tests in `tests/test_rename_ledger.py`, so no deleted test needs restoring. The remaining gap is tier membership: `_endpoint_id6 -> None` SURVIVES the whole routine core tier (`-m core tests/`), because none of its killing tests is `core`-marked. A rename that silently files its ledger record under a synthetic key instead of the new id6 would therefore pass the merge gate.
 
-- 2026-10-23 to-review (opencode): authored from backlog `hrz4cv`. Probed all three keys at HEAD `303cd2fd1` against the control files, the narrowed core subset, and the whole core tier. Every mutant is killed by existing tests; only `_endpoint_id6` survives the core tier. The plan is a core-marking remedy plus disposition records, the same shape as sibling `di5puw`.
-- 2026-10-23 draft (opencode): created.
+## Scope
+
+(a) record, from the authoring probes and an execution-HEAD re-probe, that `append_rename` and `record_rename` are already guarded by the core tier and owe no restored tests; (b) add `@pytest.mark.core` to the two fast unit tests `RecordRenameCaseTests.test_case1_id6_to_id6` and `RecordRenameCaseTests.test_case2_id6less_to_id6_keys_on_new_id6` in `tests/test_rename_ledger.py`, which each kill both the `_endpoint_id6` `return-none` mutant and the `record_rename` `raise` mutant on their own; (c) re-probe under `-m core` to prove the routine gate now kills them. EXCLUDES any production-code change; EXCLUDES writing new tests or restoring tests from `19313eed^` (the existing tests already kill every mutant); EXCLUDES other `record_history.py` keys not in this item; EXCLUDES changes to `tests/test_artifact_rename.py` (its tests do not kill the `_endpoint_id6` mutant, F-01, so core-marking them would add no protection).
 
 ## Goal
 

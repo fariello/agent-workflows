@@ -1,16 +1,7 @@
 ---
 id: 8it88r
-created: 20260823
-set: actorenv
-order: 00
-topic: [actor-attribution, environment-detection, host-identity, model-identity, provenance, workflow-reliability]
-model:
-kind: research-prompt
-outcome: none-yet
-summary: How to auto-derive a trustworthy actor (host + model) from the environment across coding hosts so aw attribution does not depend on the agent remembering --actor
-consumed-by: []
 ---
-
+<!-- aw-managed: metadata lives in .aw/records/meta/8it88r.jsonl; use `aw show 8it88r`; agents read .aw/AGENT_QUICKSTART.md -->
 <!-- aw-prompt: Kind: research | Status: pending | Created: 2026-08-23 | Author: opencode (Claude Opus 4.8) | Targets: GPT-5.6, Claude Opus 4.8/5, Gemini 3.x, and capable successor coding/research models with web access | Concerns: auto-deriving actor identity (host + model) from the environment across coding agent hosts, trust/spoofability, portable fallback ladder, provenance/attribution reliability | Results-go-to: FILED under .aw/records/research/. This HTML comment is pipeline metadata only; it is invisible when pasted into a chat and is not part of the prompt. -->
 You are a principal investigator combining the expertise of a developer-tools / agent-harness engineer, a systems/process-environment engineer, a security engineer focused on provenance and trust boundaries, and a skeptical staff software engineer. Produce a rigorous, citation-backed research report for the maintainers of an open-source toolkit called `agent-workflows`. Return your answer as a single downloadable Markdown file named exactly `actor-identity-from-environment-findings.md`.
 
@@ -75,3 +66,7 @@ For each of these hosts (and note any others you find relevant), investigate wha
 - Never recommend fabricating a host or model identity; "unknown" is the correct value when the signal is absent.
 - Be concrete and implementation-oriented: the maintainers will convert your recommendations into an actual actor-resolver in a Python CLI.
 - Return exactly one downloadable Markdown file named `actor-identity-from-environment-findings.md`. Do not include anything outside that file.
+
+## Summary
+
+How to auto-derive a trustworthy actor (host + model) from the environment across coding hosts so aw attribution does not depend on the agent remembering --actor

@@ -1,31 +1,17 @@
+---
+id: kfnfji
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/kfnfji.jsonl; use `aw show kfnfji`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Route every records reader and writer through one records-root accessor
 
-- Date: 2026-10-15
-- Kind: child
-- Concern: Record readers and writers compose `<repo>/.aw/records/...` (and legacy `<repo>/.agents/...`) by hand instead of asking where the resolver placed the `records` class. When the STORED policy (`project_config_dir(repo)/project.json`) puts records under `AW_HOME/projects/<project_id>/records` (`records_backend: home`, which is what `completely-clean-target` and `local-only` store) or a companion, ordinary use writes into the target anyway. Measured at HEAD `57d5e8184` on a temp repo whose stored policy is `records_backend: home`: `aw backlog new --apply` wrote `.agents/backlog/open/<item>.backlog.md` AND `.aw/records/history.jsonl` INTO THE TARGET (`backlog._resolve_backlog_root`, `record_history.history_path`); `aw index prompts` crashed with `FileNotFoundError` on `<repo>/.aw/records/prompts/INDEX.json` (`prompts.prompts_root`); while `aw specs new --apply` correctly wrote under the home records root. Half the verbs follow the resolver and half do not.
-- Scope: Add ONE pure accessor `project_context.project_records_dir(repo_root, aw_home=None) -> Path` that returns the in-tree `<repo>/.aw/records` for a repository-backed (or unconfigured) project and the resolver's `physical_classes["records"]` when a STORED policy places records elsewhere; then convert every records path construction in `agent_workflows/` that DECIDES A LOCATION (writers, directory readers, scan roots, iterators) to use it, grouped by subsystem, and leave the remaining literals that are only PATH CLASSIFIERS on repo-relative strings (prefix tests, glob vocabularies, docstrings, comments, messages) unchanged with a recorded reason. Repository-backed installs (including this repository) keep byte-identical behavior. Out of scope: `system` bundle routing (`4gn1ka`), project-root recognition with no in-repo `.aw` (`fnnwj3`), run state, receipts, locks and worktrees (`qk0ew6`), the installer's records scaffolding (`3m8aix`), and uninstall (`xoy5yg`).
-- Scope-Paths: agent_workflows/project_context.py, agent_workflows/prompts.py, agent_workflows/prompts_index.py, agent_workflows/backlog.py, agent_workflows/record_history.py, agent_workflows/specs.py, agent_workflows/releases.py, agent_workflows/review_findings.py, agent_workflows/research_contract.py, agent_workflows/research_index.py, agent_workflows/plans_index.py, agent_workflows/plans_refs.py, agent_workflows/plans_archive.py, agent_workflows/plans.py, agent_workflows/record_placement.py, agent_workflows/set_records.py, agent_workflows/ipd_authoring.py, agent_workflows/ipd_lint.py, agent_workflows/ipd_set_plan.py, agent_workflows/selectors.py, agent_workflows/status_set.py, agent_workflows/artifact_core.py, agent_workflows/artifact_refs.py, agent_workflows/artifact_audit.py, agent_workflows/attention.py, agent_workflows/check_engine.py, agent_workflows/completion.py, agent_workflows/readiness_recheck.py, agent_workflows/orchestrator_readiness.py, agent_workflows/production_checks.py, agent_workflows/comms_acks.py, agent_workflows/comms_broker.py, agent_workflows/doctor.py, agent_workflows/cli.py, agent_workflows/runner_shared.py, agent_workflows/agy_run.py, tests/test_records_root_accessor.py, .aw/records/plans/pending/20261015-cleantgt-01-kfnfji-route-every-records-reader-and-writer-through-one-records-ro.ipd.md
-- Item-Dependencies: none
-- Status: executed
-- Readiness: go-pending-approval
-- Work-Kind: bug
-- Priority: high
-- From-Backlog: kvwwt0
-- Blocks-Release: next
-- Set: cleantgt
-- Order: 1
-- Highest E allocated: 08
-- Author: opencode its_direct/pt3-claude-opus-5.5-1m-us
-- Id: kfnfji
+## Concern
 
-## Workflow history
-- 2026-10-16 executed (aw agy run model=Gemini-3.8-Flash-High): aw agy run self-finalize: kfnfji verified (set cleantgt, attempt 1).
-- 2026-10-16 approved (aw set): status set to approved
-- 2026-10-15 reviewed (aw set): plan-review: revisions applied (PR-001..PR-007)
-- 2026-10-15 /plan-review (opencode its_direct/pt3-claude-opus-5.5-1m-us): APPROVE WITH REVISIONS APPLIED; PR-001, PR-002, PR-003, PR-004, PR-005, PR-006, PR-007
-- 2026-10-15 to-review (aw set): authored review-ready child of Set cleantgt (orchestrator ucr3h8) from backlog kvwwt0
+Record readers and writers compose `<repo>/.aw/records/...` (and legacy `<repo>/.agents/...`) by hand instead of asking where the resolver placed the `records` class. When the STORED policy (`project_config_dir(repo)/project.json`) puts records under `AW_HOME/projects/<project_id>/records` (`records_backend: home`, which is what `completely-clean-target` and `local-only` store) or a companion, ordinary use writes into the target anyway. Measured at HEAD `57d5e8184` on a temp repo whose stored policy is `records_backend: home`: `aw backlog new --apply` wrote `.agents/backlog/open/<item>.backlog.md` AND `.aw/records/history.jsonl` INTO THE TARGET (`backlog._resolve_backlog_root`, `record_history.history_path`); `aw index prompts` crashed with `FileNotFoundError` on `<repo>/.aw/records/prompts/INDEX.json` (`prompts.prompts_root`); while `aw specs new --apply` correctly wrote under the home records root. Half the verbs follow the resolver and half do not.
 
-- 2026-10-15 draft (opencode its_direct/pt3-claude-opus-5.5-1m-us): created.
+## Scope
+
+Add ONE pure accessor `project_context.project_records_dir(repo_root, aw_home=None) -> Path` that returns the in-tree `<repo>/.aw/records` for a repository-backed (or unconfigured) project and the resolver's `physical_classes["records"]` when a STORED policy places records elsewhere; then convert every records path construction in `agent_workflows/` that DECIDES A LOCATION (writers, directory readers, scan roots, iterators) to use it, grouped by subsystem, and leave the remaining literals that are only PATH CLASSIFIERS on repo-relative strings (prefix tests, glob vocabularies, docstrings, comments, messages) unchanged with a recorded reason. Repository-backed installs (including this repository) keep byte-identical behavior. Out of scope: `system` bundle routing (`4gn1ka`), project-root recognition with no in-repo `.aw` (`fnnwj3`), run state, receipts, locks and worktrees (`qk0ew6`), the installer's records scaffolding (`3m8aix`), and uninstall (`xoy5yg`).
 
 ## Goal
 
@@ -44,7 +30,7 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
 
 - [x] E-02 Add the pure accessor `project_context.project_records_dir(repo_root: str | Path, aw_home: Optional[str | Path] = None) -> Path` beside `project_context.project_config_dir`, with this rule: (1) let `cfg = project_config_dir(repo_root, aw_home=aw_home)`; if `cfg / "project.json"` (or legacy `config.json`/`policy.json`/`local.json`, the same files `resolve_project_context` treats as `is_configured`) does NOT exist, return `Path(repo_root) / ".aw" / "records"` (unconfigured repo: unchanged literal); (2) otherwise resolve `ctx = resolve_project_context(target_repo=str(repo_root), aw_home=...)` and treat the records placement as STORED only when `ctx.provenance["records_backend"]` has source `project_durable_config` or `machine_local_binding` (an explicit `records_backend` key, or one derived from a stored preset such as `public-target-private-companion`), OR the resolved `delivery_mode` is `clean-delta` (which the resolver forbids from using a repository backend); (3) when the placement is stored, return `Path(ctx.physical_classes[RootClass.RECORDS.value])`, except that a result equal to `_canonical_path(<repo>/.aw/records)` is returned as `Path(repo_root) / ".aw" / "records"` (caller spelling); (4) when a config file exists but the records placement is NOT stored (source `builtin_defaults`, `global_defaults` or `named_global_profile`, for example a `project.json` holding only `{"role": "target"}`), return `Path(repo_root) / ".aw" / "records"`, exactly as for an unconfigured repo (PR-001: the resolver's built-in default is `home`, so without this rule every fixture or legacy install whose config omits `records_backend` would silently move its records out of tree). Implement (2)-(3) through ONE private memoized helper `project_context._stored_physical_classes(repo_root, aw_home=None) -> Optional[Mapping[str, str]]` (returns `None` when no stored records placement exists per (1)/(4), else a read-only `types.MappingProxyType` of `physical_classes`, so a caller cannot mutate the cached value), so sibling child `4gn1ka` reuses it for `system` instead of adding a second cache (cross-reference, `4gn1ka` review PR-001: the records gate is NOT the system gate, so memoize the resolved `physical_classes` together with the provenance and apply the records gate in a thin wrapper, which lets `4gn1ka` add a per-class gate without a second resolver call), plus a public predicate `project_context.has_stored_records_placement(repo_root, aw_home=None) -> bool` (`_stored_physical_classes(...) is not None`) that E-03..E-06 use where a converted function must keep its current fallback. Memoize the helper per `(canonical repo, effective aw_home, (mtime_ns, size, ino) of each stored config file in cfg AND of the user config file `resolve_project_context` reads, `~/.config/agent-workflows/config.json` or the `user_config_dir` override)` with `functools.lru_cache`, mirroring `project_context._git_cached_entries`, so the cost stays at the measured `project_config_dir` level (about 21 microseconds per call) rather than `resolve_project_context` (about 5 milliseconds per call). A `ProjectContextError` from the resolver (conflicting config, clean-delta with a repository backend, path security) propagates unchanged and is NOT cached. No filesystem writes, no directory creation. Add unit tests to `tests/test_records_root_accessor.py` for: unconfigured repo, `repository`, `repository-untracked`, `home`, and `companion` stored backends, `local.json`-only `records_backend: home`, a stored `completely-clean-target` preset with no `records_backend` key, a stored `project.json` with NO `records_backend` and no preset (must stay in-tree), a home-stored config (`AW_HOME/projects/<id>/config/project.json`, no in-repo `.aw`), and the cache invalidating when `project.json` changes.
   - Depends on: E-01
-  - Expected outcome: `project_records_dir` returns `<repo>/.aw/records` for unconfigured, config-without-stored-backend, `repository` and `repository-untracked` repos, `<AW_HOME>/projects/<id>/records` for stored `home`, `local.json` `home`, stored `completely-clean-target` and a home-stored config, and `<companion>/records` for `companion`; the unit tests pass; `project_context.py` still performs zero writes (spec 20260809-2211-01 invariant in the module docstring).
+  - Expected outcome: `project_records_dir` returns `<repo>/.aw/records` for unconfigured, config-without-stored-backend, `repository` and `repository-untracked` repos, `<AW_HOME>/projects/<id>/records` for stored `home`, `local.json` `home`, stored `completely-clean-target` and a home-stored config, and `<companion>/records` for `companion`; the unit tests pass; `project_context.py` still performs zero writes (spec 20260809-kso0s4-01 invariant in the module docstring).
   - Execution state: performed
 
 ### Task group 2: Writers and per-type root resolvers
@@ -136,7 +122,7 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
   - Carrier-Declined: migration operates on an existing in-repo layout, which a clean-target project does not have; routing it through the accessor would change what migration moves, a separate design decision outside backlog kvwwt0.
 - Unconfigured-repo records-root divergence (OQ-04): `aw specs new`/`aw research new` resolve to `<AW_HOME>/projects/<id>/records` via the built-in `home` default while `aw backlog new` and the prompts/history writers stay in tree. Unifying them moves existing users' records, so this plan preserves today's split.
   - Carrier-Declined: pre-existing behavior on UNCONFIGURED repos, outside backlog kvwwt0 (stored clean-target policy) and outside this plan's byte-identical scope; surfaced to the maintainer by plan-review 2026-10-15 to file as a backlog item if they want one root.
-- `storage.materialize_companion_storage` writes `<companion>/.aw/records`, a companion-container tail (spec 20260810-1447-01 Section 4 physical tail), not a target path.
+- `storage.materialize_companion_storage` writes `<companion>/.aw/records`, a companion-container tail (spec 20260810-hc47zz-01 Section 4 physical tail), not a target path.
   - Carrier-Declined: companion container layout is correct as is and unrelated to the target delta.
 
 ## Scope check
@@ -153,7 +139,7 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
 
 ## Spec / documentation sync
 
-- N/A for spec text in this child: spec 20260810-1447-01 already states the resolver returns each physical class separately (Section 4, "The resolver returns each physical class separately"); this plan makes readers obey that statement. The Section 4/5 clean-delta amendment is owned by `nwporz`.
+- N/A for spec text in this child: spec 20260810-hc47zz-01 already states the resolver returns each physical class separately (Section 4, "The resolver returns each physical class separately"); this plan makes readers obey that statement. The Section 4/5 clean-delta amendment is owned by `nwporz`.
 - No CHANGELOG entry here; `nwporz` writes the single user-facing `- Fixed:` bullet for the Set.
 
 ## Open questions

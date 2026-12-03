@@ -10,9 +10,32 @@ import subprocess
 import tempfile
 import unittest
 
+from agent_workflows import artifact_meta as _meta
 from agent_workflows import check_engine
 from agent_workflows import cli
-from tests.record_builder import RecordBuilder
+
+
+def _create_record(
+    repo: pathlib.Path,
+    *,
+    id6: str,
+    artifact_type: str,
+    fields: dict,
+    destination: pathlib.Path,
+    body: str = "# Record\n",
+) -> None:
+    destination.parent.mkdir(parents=True, exist_ok=True)
+    ctx = _meta.legacy_context(repo)
+    res = _meta.create(
+        id6,
+        artifact_type,
+        fields,
+        body,
+        destination=destination,
+        project_context=ctx,
+        actor={"tool": "test"},
+    )
+    assert res.get("committed"), f"artifact_meta.create failed for {id6}: {res}"
 
 
 def _run_hint(cmd: str, repo: pathlib.Path) -> tuple[int, str, str]:
@@ -36,6 +59,10 @@ def _init_repo(root: pathlib.Path) -> None:
         ["git", "config", "user.email", "t@e.com"], cwd=str(root), check=True
     )
     subprocess.run(["git", "config", "user.name", "T"], cwd=str(root), check=True)
+    (root / ".aw" / "config").mkdir(parents=True, exist_ok=True)
+    (root / ".aw" / "config" / "project.json").write_text(
+        '{"metadata_schema": 2}\n', encoding="utf-8"
+    )
 
 
 class TestIdentityRenameHint(unittest.TestCase):
@@ -50,17 +77,13 @@ class TestIdentityRenameHint(unittest.TestCase):
     def test_roadmap_tree_legacy_id_rename_hint_resolves(self) -> None:
         """Case (a): roadmaps/ legacy roadmap firing Id branch emits a command that resolves."""
         rdir = self.repo / ".aw" / "records" / "roadmaps"
-        rdir.mkdir(parents=True)
-        doc = (
-            "- Id: zz9zz9\n"
-            "- Status: draft\n"
-            "- Priority: low\n"
-            "- Work-Kind: feature\n\n"
-            "## Workflow history\n"
-            "- 2026-07-12 created: initial\n"
-        )
-        (rdir / "20260712-1200-01-a-roadmap-for-things.roadmap.md").write_text(
-            doc, encoding="utf-8"
+        _create_record(
+            self.repo,
+            id6="zz9zz9",
+            artifact_type="roadmap",
+            fields={"title": "A roadmap for things"},
+            destination=rdir / "20260712-1200-01-a-roadmap-for-things.roadmap.md",
+            body="# A roadmap for things\n",
         )
         subprocess.run(["git", "add", "-A"], cwd=str(self.repo), check=True)
         subprocess.run(["git", "commit", "-qm", "init"], cwd=str(self.repo), check=True)
@@ -83,18 +106,13 @@ class TestIdentityRenameHint(unittest.TestCase):
     def test_roadmap_tree_conforming_set_group_hint_resolves(self) -> None:
         """Case (b): roadmaps/ conforming roadmap firing Set branch emits aw group that resolves."""
         rdir = self.repo / ".aw" / "records" / "roadmaps"
-        rdir.mkdir(parents=True)
-        doc = (
-            "- Id: bbb222\n"
-            "- Set: otherset\n"
-            "- Status: draft\n"
-            "- Priority: low\n"
-            "- Work-Kind: feature\n\n"
-            "## Workflow history\n"
-            "- 2026-07-12 created: initial\n"
-        )
-        (rdir / "20260712-mytopic-01-bbb222-a-roadmap.roadmap.md").write_text(
-            doc, encoding="utf-8"
+        _create_record(
+            self.repo,
+            id6="bbb222",
+            artifact_type="roadmap",
+            fields={"title": "A roadmap", "set": "otherset"},
+            destination=rdir / "20260712-mytopic-01-bbb222-a-roadmap.roadmap.md",
+            body="# A roadmap\n",
         )
         subprocess.run(["git", "add", "-A"], cwd=str(self.repo), check=True)
         subprocess.run(["git", "commit", "-qm", "init"], cwd=str(self.repo), check=True)
@@ -122,16 +140,17 @@ class TestIdentityRenameHint(unittest.TestCase):
     def test_research_tree_conforming_set_group_hint_resolves(self) -> None:
         """Case (c) Control: research/ conforming roadmap firing Set branch resolves (already passes at HEAD)."""
         rdir = self.repo / ".aw" / "records" / "research"
-        rdir.mkdir(parents=True)
-        doc = RecordBuilder().research(
+        _create_record(
+            self.repo,
             id6="aaa111",
-            set="otherset",
-            status="reference",
+            artifact_type="research",
+            fields={
+                "status": "reference",
+                "set": "otherset",
+                "summary": "Roadmap Doc",
+            },
+            destination=rdir / "20260713-occomms-09-aaa111-another-roadmap.roadmap.md",
             body="# Roadmap Doc\n",
-            text_only=True,
-        )
-        (rdir / "20260713-occomms-09-aaa111-another-roadmap.roadmap.md").write_text(
-            doc, encoding="utf-8"
         )
         subprocess.run(["git", "add", "-A"], cwd=str(self.repo), check=True)
         subprocess.run(["git", "commit", "-qm", "init"], cwd=str(self.repo), check=True)
@@ -160,128 +179,159 @@ class TestIdentityRenameHint(unittest.TestCase):
         """E-03: Every mapped type's hint resolves, including aw rename and aw group shapes."""
         # Seed records for all eight mapped types:
         # 1. plans (both rename and group)
-        (self.repo / ".aw" / "records" / "plans" / "pending").mkdir(parents=True)
-        (
-            self.repo
-            / ".aw"
-            / "records"
-            / "plans"
-            / "pending"
-            / "20260712-1200-01-a-plan.ipd.md"
-        ).write_text(
-            RecordBuilder().plan(id6="pl0001", status="draft", text_only=True),
-            encoding="utf-8",
-        )
-        (
-            self.repo
-            / ".aw"
-            / "records"
-            / "plans"
-            / "pending"
-            / "20260712-myset-02-pl0002-group-plan.ipd.md"
-        ).write_text(
-            RecordBuilder().plan(
-                id6="pl0002", set="othergroup", status="draft", text_only=True
+        _create_record(
+            self.repo,
+            id6="pl0001",
+            artifact_type="ipd",
+            fields={"status": "draft", "work_kind": "chore", "priority": "medium"},
+            destination=(
+                self.repo
+                / ".aw"
+                / "records"
+                / "plans"
+                / "pending"
+                / "20260712-1200-01-a-plan.ipd.md"
             ),
-            encoding="utf-8",
+            body="# IPD: A plan\n",
+        )
+        _create_record(
+            self.repo,
+            id6="pl0002",
+            artifact_type="ipd",
+            fields={
+                "status": "draft",
+                "set": "othergroup",
+                "work_kind": "chore",
+                "priority": "medium",
+            },
+            destination=(
+                self.repo
+                / ".aw"
+                / "records"
+                / "plans"
+                / "pending"
+                / "20260712-myset-02-pl0002-group-plan.ipd.md"
+            ),
+            body="# IPD: Group plan\n",
         )
 
         # 2. specs
-        (self.repo / ".aw" / "records" / "specs").mkdir(parents=True)
-        (
-            self.repo / ".aw" / "records" / "specs" / "20260712-1200-01-a-spec.spec.md"
-        ).write_text(
-            RecordBuilder().spec(id6="sp0001", status="draft", text_only=True),
-            encoding="utf-8",
+        _create_record(
+            self.repo,
+            id6="sp0001",
+            artifact_type="spec",
+            fields={"status": "draft", "title": "A spec"},
+            destination=(
+                self.repo
+                / ".aw"
+                / "records"
+                / "specs"
+                / "20260712-1200-01-a-spec.spec.md"
+            ),
+            body="# Spec: A spec\n",
         )
 
         # 3. backlog
-        (self.repo / ".aw" / "records" / "backlog" / "open").mkdir(parents=True)
-        (
-            self.repo
-            / ".aw"
-            / "records"
-            / "backlog"
-            / "open"
-            / "20260712-1200-01-a-backlog.backlog.md"
-        ).write_text(
-            RecordBuilder().backlog(
-                id6="bk0001",
-                status="open",
-                priority="high",
-                work_kind="bug",
-                summary="x",
-                text_only=True,
+        _create_record(
+            self.repo,
+            id6="bk0001",
+            artifact_type="backlog",
+            fields={
+                "status": "open",
+                "priority": "high",
+                "work_kind": "bug",
+                "summary": "x",
+            },
+            destination=(
+                self.repo
+                / ".aw"
+                / "records"
+                / "backlog"
+                / "open"
+                / "20260712-1200-01-a-backlog.backlog.md"
             ),
-            encoding="utf-8",
+            body="# Backlog: x\n",
         )
 
         # 4. prompts
-        (self.repo / ".aw" / "records" / "prompts" / "pending").mkdir(parents=True)
-        (
-            self.repo
-            / ".aw"
-            / "records"
-            / "prompts"
-            / "pending"
-            / "20260712-1200-01-a-prompt.prompt.md"
-        ).write_text("- Id: pr0001\n- Status: draft\n", encoding="utf-8")
+        _create_record(
+            self.repo,
+            id6="pr0001",
+            artifact_type="prompt",
+            fields={"status": "pending"},
+            destination=(
+                self.repo
+                / ".aw"
+                / "records"
+                / "prompts"
+                / "pending"
+                / "20260712-1200-01-a-prompt.prompt.md"
+            ),
+            body="# Prompt\n",
+        )
 
         # 5. walkthroughs
-        (self.repo / ".aw" / "records" / "walkthroughs").mkdir(parents=True)
-        (
-            self.repo
-            / ".aw"
-            / "records"
-            / "walkthroughs"
-            / "20260712-1200-01-a-walk.walkthrough.md"
-        ).write_text(
-            RecordBuilder().walkthrough(id6="wk0001", text_only=True),
-            encoding="utf-8",
+        _create_record(
+            self.repo,
+            id6="wk0001",
+            artifact_type="walkthrough",
+            fields={"title": "A walk"},
+            destination=(
+                self.repo
+                / ".aw"
+                / "records"
+                / "walkthroughs"
+                / "20260712-1200-01-a-walk.walkthrough.md"
+            ),
+            body="# Walkthrough\n",
         )
 
         # 6. releases
-        (self.repo / ".aw" / "records" / "releases").mkdir(parents=True)
-        (
-            self.repo
-            / ".aw"
-            / "records"
-            / "releases"
-            / "20260712-1200-01-a-release.release.md"
-        ).write_text(
-            RecordBuilder().release(
-                id6="rl0001", raw_fields={"Status": "draft"}, text_only=True
+        _create_record(
+            self.repo,
+            id6="rl0001",
+            artifact_type="release",
+            fields={"status": "planned", "version": "1.0.0", "title": "rel"},
+            destination=(
+                self.repo
+                / ".aw"
+                / "records"
+                / "releases"
+                / "20260712-1200-01-a-release.release.md"
             ),
-            encoding="utf-8",
+            body="# Release\n",
         )
 
         # 7. roadmaps
-        (self.repo / ".aw" / "records" / "roadmaps").mkdir(parents=True)
-        (
-            self.repo
-            / ".aw"
-            / "records"
-            / "roadmaps"
-            / "20260712-1200-01-a-roadmap.roadmap.md"
-        ).write_text("- Id: rm0001\n- Status: draft\n", encoding="utf-8")
+        _create_record(
+            self.repo,
+            id6="rm0001",
+            artifact_type="roadmap",
+            fields={"title": "A roadmap"},
+            destination=(
+                self.repo
+                / ".aw"
+                / "records"
+                / "roadmaps"
+                / "20260712-1200-01-a-roadmap.roadmap.md"
+            ),
+            body="# Roadmap\n",
+        )
 
         # 8. research
-        (self.repo / ".aw" / "records" / "research").mkdir(parents=True)
-        (
-            self.repo
-            / ".aw"
-            / "records"
-            / "research"
-            / "20260713-occomms-09-rs0001-research.roadmap.md"
-        ).write_text(
-            RecordBuilder().research(
-                id6="rs0001",
-                set="otherset",
-                status="reference",
-                body="# Doc\n",
-                text_only=True,
+        _create_record(
+            self.repo,
+            id6="rs0001",
+            artifact_type="research",
+            fields={"status": "reference", "set": "otherset", "summary": "Doc"},
+            destination=(
+                self.repo
+                / ".aw"
+                / "records"
+                / "research"
+                / "20260713-occomms-09-rs0001-research.roadmap.md"
             ),
-            encoding="utf-8",
+            body="# Doc\n",
         )
 
         subprocess.run(["git", "add", "-A"], cwd=str(self.repo), check=True)

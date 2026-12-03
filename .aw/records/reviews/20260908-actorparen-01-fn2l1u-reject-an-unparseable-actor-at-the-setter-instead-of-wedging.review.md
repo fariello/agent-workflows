@@ -1,11 +1,13 @@
+---
+subject: fn2l1u
+subject_type: ipd
+---
+<!-- aw-managed: review metadata lives in .aw/records/meta/fn2l1u.jsonl; use aw show fn2l1u; agents read .aw/AGENT_QUICKSTART.md -->
 # Review: reject an unparseable actor at the setter instead of wedging finalize after the lifecycle commit, child fn2l1u (Set actorparen)
 
-- Subject-Id: fn2l1u
-- Subject-Type: ipd
-- Reviewed-At: 2026-09-09
-- Reviewer: opencode its_direct/pt3-claude-opus-5-1m-us
-- Verdict: APPROVE WITH REVISIONS APPLIED
-- Readiness: go-pending-approval
+## Readiness
+
+go-pending-approval
 
 ## Round 1
 

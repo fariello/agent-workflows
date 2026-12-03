@@ -1,17 +1,8 @@
-- Id: 8mkt5l
-- Status: done
-- Graduated-To: 8mkt5l
-- Blocks-Release: next
-- Set: 8mkt5l
-- Priority: medium
-- Work-Kind: bug
-- Summary: artifact_audit's index cache can return a STALE index, because its invalidation signature is directory mtime and two writes inside one mtime tick are invisible to it
-
-## Workflow history
-- 2026-10-01 set (aw backlog): closed by aw oc run: IPD dea7dr executed (every IPD carrier is executed and this run executed .aw/records/plans/executed/20260929-8mkt5l-01-dea7dr-make-the-artifact-audit-index-cache-see-a-change-its-directo.ipd.md); evidence .aw/records/plans/executed/20260929-8mkt5l-01-dea7dr-make-the-artifact-audit-index-cache-see-a-change-its-directo.ipd.md
-- 2026-09-29 set (aw backlog): graduated by run run-20260928T235632Z-1358353: dea7dr
-- 2026-09-21 created (aw backlog): artifact_audit's index cache can return a STALE index, because its invalidation signature is directory mtime and two writes inside one mtime tick are invisible to it
-
+---
+id: 8mkt5l
+status: done
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/8mkt5l.jsonl; use `aw show 8mkt5l`; agents read .aw/AGENT_QUICKSTART.md -->
 OBSERVED 2026-09-21 in lane 9lyg5h as a FLAKE, then reproduced DETERMINISTICALLY. During execution of plan 9lyg5h one bare-suite run reported `tests/test_artifact_audit.py::VerdictParityTests::test_four_verdict_shapes` failing with `AssertionError` on `assertTrue(loc.location_mismatch)`. It then passed in isolation and in eight consecutive repeats of its own module, and in five consecutive full bare-suite runs, so it is intermittent rather than a regression. It is NOT caused by that plan's changes: the failing test does not touch the runner, and a bare suite at the pristine base commit was also clean.
 
 THE CAUSE IS IN PRODUCTION CODE, not in the test. `artifact_audit.build_index` memoizes its index in `_INDEX_CACHE` keyed on `(repo_root, record_types)` and invalidates on `_dir_signature`, which is the set of record-directory mtimes (`agent_workflows/artifact_audit.py:726-811`). Directory mtime has FINITE granularity, so if an artifact is created, the index is built, and a SECOND artifact is created within the same mtime tick, the signature is unchanged and the cache returns an index that does not contain the second artifact. The audit then reports it `missing_entirely`.
@@ -30,3 +21,7 @@ WHY IT IS A BUG AND NOT A TEST DEFECT, since the easy fix would be to slow the t
 WHY `Blocks-Release: next`: per this repository's rule that every live bug gates the next release. It also matters more than its rarity suggests, because the symptom is an INTERMITTENT red test in the whole-repository suite, and that suite IS the integration trust signal: `daexj1`/`h5pyqa` measured one unrelated red test costing a run three refused lanes, eight cascaded blocks, 2h 10m and 55.02 USD.
 
 FIX SHAPE (not applied; outside lane 9lyg5h's Scope-Paths): make the signature able to see a same-tick change, for example by including a cheap directory-content fingerprint (entry count, or the sorted name set) alongside the mtimes, or by adding `st_ctime_ns`/size, or by giving the cache a short TTL. Do NOT fix it by sleeping in the test, which would hide a defect a production caller can hit.
+
+## Summary
+
+artifact_audit's index cache can return a STALE index, because its invalidation signature is directory mtime and two writes inside one mtime tick are invisible to it

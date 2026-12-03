@@ -1,21 +1,29 @@
+---
+id: g3wg0d
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/g3wg0d.jsonl; use `aw show g3wg0d`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: normalizer - filesystem-time fallback, broader scan scope, exclusions, and non-numeric renaming
 
-- Date: 2026-07-11
-- Concern: Correctness and reach of `normalize_plan_names.py` (the plan-filename normalizer shipped in
-  D48). A follow-on that (a) fills the creation time from filesystem stat when there is no git
-  commit, instead of `0000`; (b) scans more of the `.agents/` tree with tiered priority and force
-  flags; (c) supports exclusion patterns so reference inputs are protected; (d) can rename files
-  that do not start with a number, and handle additional legacy date shapes.
-- Scope: `.agents/workflows/setup-repo/tools/normalize_plan_names.py` + its tests + the `/setup-repo`
-  prose that drives it + docs/DECISIONS. Does NOT change the canonical convention itself
-  (`YYYYMMDD-HHMM-NN-<slug>.md`, D48) - only how files are FOUND, TIMED, EXCLUDED, and renamed.
-- Status: DONE (executed 2026-07-11; see DECISIONS D50). Normalizer rewritten with earliest-evidence
-  creation time, plans+prompts scan + `--area`/`--all`, exclusions, and opt-in `--rename-non-numeric`;
-  suite 153 -> 169 green. Follow-on to D48.
-- Author: opencode (its_direct/pt3-claude-opus-4.8-1m-us)
-- Id: g3wg0d
-- Set: normalizer-fstime (normalizer fstime fallback and broader scope)
-- Order: 0
+## Concern
+
+Correctness and reach of `normalize_plan_names.py` (the plan-filename normalizer shipped in
+D48). A follow-on that (a) fills the creation time from filesystem stat when there is no git
+commit, instead of `0000`; (b) scans more of the `.agents/` tree with tiered priority and force
+flags; (c) supports exclusion patterns so reference inputs are protected; (d) can rename files
+that do not start with a number, and handle additional legacy date shapes.
+
+## Scope
+
+`.agents/workflows/setup-repo/tools/normalize_plan_names.py` + its tests + the `/setup-repo`
+prose that drives it + docs/DECISIONS. Does NOT change the canonical convention itself
+(`YYYYMMDD-HHMM-NN-<slug>.md`, D48) - only how files are FOUND, TIMED, EXCLUDED, and renamed.
+
+## Status-Note
+
+(executed 2026-07-11; see DECISIONS D50). Normalizer rewritten with earliest-evidence
+creation time, plans+prompts scan + `--area`/`--all`, exclusions, and opt-in `--rename-non-numeric`;
+suite 153 -> 169 green. Follow-on to D48.
 
 ## Motivation (survey evidence)
 

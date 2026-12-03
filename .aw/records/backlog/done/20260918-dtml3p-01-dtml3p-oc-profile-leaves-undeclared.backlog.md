@@ -1,14 +1,8 @@
-- Id: dtml3p
-- Status: done
-- Set: dtml3p
-- Priority: medium
-- Work-Kind: bug
-- Summary: Declare the five oc profile CLI leaves so the conformance matrix gate stops failing
-
-## Workflow history
-- 2026-09-25 done (aw set): OBSOLETE at 877545fc, closed during graduate-top10 triage: duplicate of 4fe3al
-- 2026-09-18 created (aw backlog): Declare the five oc profile CLI leaves so the conformance matrix gate stops failing
-
+---
+id: dtml3p
+status: done
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/dtml3p.jsonl; use `aw show dtml3p`; agents read .aw/AGENT_QUICKSTART.md -->
 MEASURED 2026-09-18 while executing runanalytics Order 10 (9xycbh) E-10, which runs the slow-marked gates the bare suite deselects.
 
 `tests/test_cli_conformance_matrix.py::UndeclaredLeafGuardTests` has TWO live failures:
@@ -40,3 +34,7 @@ THE FIX is to add a `CommandDeclaration` for each of the five leaves in
 assertion follow. Not done inside 9xycbh because declaring CLI leaves is outside that plan's
 Scope-Paths and edits a normative inventory, which is exactly the kind of change that plan is forbidden
 to make opportunistically.
+
+## Summary
+
+Declare the five oc profile CLI leaves so the conformance matrix gate stops failing

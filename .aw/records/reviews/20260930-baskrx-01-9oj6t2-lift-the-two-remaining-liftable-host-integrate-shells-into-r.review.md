@@ -1,11 +1,9 @@
+---
+subject: 9oj6t2
+subject_type: ipd
+---
+<!-- aw-managed: review metadata lives in .aw/records/meta/9oj6t2.jsonl; use aw show 9oj6t2; agents read .aw/AGENT_QUICKSTART.md -->
 # Review findings: plan 9oj6t2
-
-- Subject-Id: 9oj6t2
-- Subject-Type: ipd
-- Reviewed-At: 2026-09-30
-- Reviewer: opencode/its_direct/pt3-claude-opus-5-1m-us
-- Verdict: APPROVE WITH REVISIONS APPLIED
-- Findings: PR-B01 (HIGH, fixed), PR-B02 (MEDIUM, fixed), PR-B03 (MEDIUM, fixed), PR-B04 (LOW, fixed), PR-B05 (LOW, fixed), PR-B06 (LOW, fixed)
 
 ## Round 1
 

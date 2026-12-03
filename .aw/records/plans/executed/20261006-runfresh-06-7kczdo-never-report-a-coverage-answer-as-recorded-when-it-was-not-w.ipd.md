@@ -1,30 +1,17 @@
+---
+id: 7kczdo
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/7kczdo.jsonl; use `aw show 7kczdo`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Never report a coverage answer as recorded when it was not written
 
-- Date: 2026-10-06
-- Kind: child
-- Concern: `aw ipd coverage` asks the model, gets an answer, and then may silently fail to save it while still reporting success. Measured 2026-10-06 while authoring this Set: on the uncommitted orchestrator `67lvds`, `aw ipd coverage 67lvds` printed only "Orchestrator 67lvds is ready for review." and exited 0, but wrote nothing into the plan; the `--agent` record showed `"written": false, "committed": false` and spent one model call (`"calls": 1`). The cause is `coverage_record.write`: with `commit=True` it checks `git status --porcelain -- <plan>` first and, when the plan has uncommitted changes, returns `written=False` with the detail "plan file ... already has uncommitted changes; record not written". `runner_shared.probe_orchestrator` keeps that detail only inside `ProbeOutcome.detail`, and `orchestrator_readiness.review_readiness` turns a `no-executions` answer into `ready=True` without looking at `written`. The human output of `run_coverage` prints "(record written, ...)" only when written and prints nothing otherwise, so the operator is told the plan is ready while every model-free gate (`aw ipd lint`, `aw check`, `aw ipd set`) still refuses it for having no record. The same silent loss can happen at every asking consumer of spec `25kzda` 2.5d: the production action, the post-review check, and the retirement-time re-check, each of which would then refuse later for a record they were told was established.
-- Scope: IN: make an answer that could not be recorded a finding, not a pass. In `orchestrator_readiness.review_readiness`, when `ask=True` and the probe answered (pass or fail) but `written` is False, add a finding `coverage-record-not-written` naming the reason from the write result and the remedy (commit or stash the plan's changes, or pass `--no-commit` to write without committing), so `ready` is False; carry the write result's detail on `ProbeOutcome` as its own field instead of folding it into `detail`; print the reason in `run_coverage`'s human output; exit 1 (findings), not 0. Decide and record the write behavior for a dirty plan: write the record without committing it (so the answer is not lost) and report `committed: false` with the reason, rather than discarding the answer, unless measured evidence shows that writing into a dirty file can sweep in someone else's edit through a later commit, in which case keep refusing and say so. OUT: the coverage record format; the probe prompt; the run-start gate's handling (it already records a known hole when it cannot proceed cleanly; confirm it does not report a pass for an unwritten answer and fix it in the same way if it does).
-- Scope-Paths: agent_workflows/orchestrator_readiness.py, agent_workflows/runner_shared.py, agent_workflows/coverage_record.py, tests/test_coverage_not_written.py, tests/test_orchestrator_probe_quotes.py
-- Item-Dependencies: none
-- Status: executed
-- Readiness: go-pending-approval
-- From-Spec: none
-- Work-Kind: bug
-- Priority: high
-- Blocks-Release: f33nrj
-- Set: runfresh
-- Order: 6
-- Highest E allocated: 04
-- Author: opencode its_direct/pt3-claude-opus-5.5-1m-us
-- Id: 7kczdo
+## Concern
 
-## Workflow history
-- 2026-10-07 executed (aw agy run model=Gemini-3.8-Flash-High): aw agy run self-finalize: 7kczdo verified (set runfresh, attempt 1).
-- 2026-10-07 approved (aw set): status set to approved
-- 2026-10-07 reviewed (aw set): plan-review: APPROVE WITH REVISIONS APPLIED
+`aw ipd coverage` asks the model, gets an answer, and then may silently fail to save it while still reporting success. Measured 2026-10-06 while authoring this Set: on the uncommitted orchestrator `67lvds`, `aw ipd coverage 67lvds` printed only "Orchestrator 67lvds is ready for review." and exited 0, but wrote nothing into the plan; the `--agent` record showed `"written": false, "committed": false` and spent one model call (`"calls": 1`). The cause is `coverage_record.write`: with `commit=True` it checks `git status --porcelain -- <plan>` first and, when the plan has uncommitted changes, returns `written=False` with the detail "plan file ... already has uncommitted changes; record not written". `runner_shared.probe_orchestrator` keeps that detail only inside `ProbeOutcome.detail`, and `orchestrator_readiness.review_readiness` turns a `no-executions` answer into `ready=True` without looking at `written`. The human output of `run_coverage` prints "(record written, ...)" only when written and prints nothing otherwise, so the operator is told the plan is ready while every model-free gate (`aw ipd lint`, `aw check`, `aw ipd set`) still refuses it for having no record. The same silent loss can happen at every asking consumer of spec `25kzda` 2.5d: the production action, the post-review check, and the retirement-time re-check, each of which would then refuse later for a record they were told was established.
 
-- 2026-10-07 /plan-review (opencode its_direct/pt3-claude-opus-5.5-1m-us): APPROVE WITH REVISIONS APPLIED; PR-001, PR-002, PR-003, PR-004, PR-005
-- 2026-10-06 to-review (opencode its_direct/pt3-claude-opus-5.5-1m-us): Authored as Order 06 of Set `runfresh` at the maintainer's instruction ("Add it."), after the defect was found while recording `67lvds`'s own coverage answer. Independent of Orders 01 to 05.
+## Scope
+
+IN: make an answer that could not be recorded a finding, not a pass. In `orchestrator_readiness.review_readiness`, when `ask=True` and the probe answered (pass or fail) but `written` is False, add a finding `coverage-record-not-written` naming the reason from the write result and the remedy (commit or stash the plan's changes, or pass `--no-commit` to write without committing), so `ready` is False; carry the write result's detail on `ProbeOutcome` as its own field instead of folding it into `detail`; print the reason in `run_coverage`'s human output; exit 1 (findings), not 0. Decide and record the write behavior for a dirty plan: write the record without committing it (so the answer is not lost) and report `committed: false` with the reason, rather than discarding the answer, unless measured evidence shows that writing into a dirty file can sweep in someone else's edit through a later commit, in which case keep refusing and say so. OUT: the coverage record format; the probe prompt; the run-start gate's handling (it already records a known hole when it cannot proceed cleanly; confirm it does not report a pass for an unwritten answer and fix it in the same way if it does).
 
 ## Goal
 

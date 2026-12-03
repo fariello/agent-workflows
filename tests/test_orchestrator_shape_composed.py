@@ -18,9 +18,10 @@ import tempfile
 import unittest
 import unittest.mock
 
-from agent_workflows import agy_runipd, oc_runipd
+from agent_workflows import agy_runipd, artifact_meta, oc_runipd
 from agent_workflows import ipd_lint as lint
 from agent_workflows import runner_shared as rs
+from agent_workflows.migrations import chain as migrations_chain
 from tests.support import REPO_ROOT
 from tests.record_builder import RecordBuilder
 
@@ -81,12 +82,15 @@ REAL_PRE_MIGRATION_TB63QV_E01 = (
 )
 
 
-def _make_orchestrator_doc(
+def _write_orchestrator_doc(
+    repo: Path,
     *,
     id6: str = "orc001",
+    set_id: str | None = None,
+    slug: str = "fixture",
     child_table_rows: list[str] | None = None,
     checklist_rows: list[str] | None = None,
-) -> str:
+) -> Path:
     children_lines = child_table_rows or [
         "| 01 | chd001 | pending | .aw/records/plans/pending/20260924-fix-01-chd001.ipd.md | none |",
         "| 02 | chd002 | pending | .aw/records/plans/pending/20260924-fix-02-chd002.ipd.md | 01 |",
@@ -95,22 +99,44 @@ def _make_orchestrator_doc(
         "- [ ] E-01 CONFIRM chd001 REACHED executed\n  - Depends on: none\n  - Execution state: pending",
         "- [ ] E-02 CONFIRM chd002 REACHED executed\n  - Depends on: E-01\n  - Execution state: pending",
     ]
-    return RecordBuilder().plan(
+    p = RecordBuilder(repo).plan(
         title=f"Orchestrator Fixture {id6}",
+        slug=slug,
         when="2026-09-24",
         plan_role="orchestrator",
         scope_paths="none",
         status="approved",
-        set=f"set{id6}",
+        set=set_id or f"set{id6}",
         order=0,
         highest_e_allocated="02",
         author="test",
         id6=id6,
         approval="2026-09-24, test",
         history=["- 2026-09-24 approved (test): created."],
-        body=f"## Goal\n\nFixture.\n\n## Child IPDs, sequence, and dependencies\n\n| Order | Id | Status | Plan | Depends on |\n| --- | --- | --- | --- | --- | --- |\n{chr(10).join(children_lines)}\n\n## Detailed Implementation Checklist (TODO)\n\n{chr(10).join(check_lines)}\n\n## Validation and cross-check (verify before reporting done)\n\n- [ ] V-01 validates E-01\n  - Required evidence: check.\n  - Observed evidence:\n  - Result: pending\n- [ ] V-02 validates E-02\n  - Required evidence: check.\n  - Observed evidence:\n  - Result: pending",
-        text_only=True,
+        body=f"## Goal\n\nFixture.\n\n## Child IPDs, sequence, and dependencies\n\n| Order | Id | Status | Plan | Depends on |\n| --- | --- | --- | --- | --- |\n{chr(10).join(children_lines)}\n\n## Detailed Implementation Checklist (TODO)\n\n{chr(10).join(check_lines)}\n\n## Validation and cross-check (verify before reporting done)\n\n- [ ] V-01 validates E-01\n  - Required evidence: check.\n  - Observed evidence:\n  - Result: pending\n- [ ] V-02 validates E-02\n  - Required evidence: check.\n  - Observed evidence:\n  - Result: pending",
     )
+    assert isinstance(p, Path)
+    return p
+
+
+def _orchestrator_conformance(
+    *,
+    id6: str = "orc001",
+    child_table_rows: list[str] | None = None,
+    checklist_rows: list[str] | None = None,
+) -> tuple[lint.OrchestratorRowResult, str]:
+    with tempfile.TemporaryDirectory() as td:
+        repo = Path(td)
+        p = _write_orchestrator_doc(
+            repo,
+            id6=id6,
+            child_table_rows=child_table_rows,
+            checklist_rows=checklist_rows,
+        )
+        text = p.read_text(encoding="utf-8")
+        st = artifact_meta.read(id6, project_context=artifact_meta.legacy_context(repo))
+        doc = lint.parse(text, state=st, path=p)
+        return lint.orchestrator_row_conformance(text, doc=doc), text
 
 
 class TestOneRuleTwoConsumers(unittest.TestCase):
@@ -118,11 +144,16 @@ class TestOneRuleTwoConsumers(unittest.TestCase):
 
     def test_both_consumers_reach_shared_conformance_rule(self):
         """Review conformance accepts a valid orchestrator document."""
-        doc = lint.parse(_make_orchestrator_doc())
-        diags = lint.check_orchestrator_rows(
-            doc, _make_orchestrator_doc(), "review-finalize"
-        )
-        self.assertEqual(diags, [])
+        with tempfile.TemporaryDirectory() as td:
+            repo = Path(td)
+            p = _write_orchestrator_doc(repo, id6="orc001")
+            text = p.read_text(encoding="utf-8")
+            st = artifact_meta.read(
+                "orc001", project_context=artifact_meta.legacy_context(repo)
+            )
+            doc = lint.parse(text, state=st, path=p)
+            diags = lint.check_orchestrator_rows(doc, text, "review-finalize")
+            self.assertEqual(diags, [])
 
 
 class TestDeliverablesCannotBeExpressedAsConformingRows(unittest.TestCase):
@@ -138,14 +169,12 @@ class TestDeliverablesCannotBeExpressedAsConformingRows(unittest.TestCase):
 
         for name, item_row in test_cases:
             with self.subTest(case=name):
-                # Build a full orchestrator doc around this item
-                doc_text = _make_orchestrator_doc(
+                res, _ = _orchestrator_conformance(
                     id6=f"tst{name[:3]}",
                     checklist_rows=[
                         f"{item_row}\n  - Depends on: none\n  - Execution state: pending"
                     ],
                 )
-                res = lint.orchestrator_row_conformance(doc_text)
                 self.assertFalse(
                     res.conforming, f"Expected {name} to be non-conforming"
                 )
@@ -158,13 +187,12 @@ class TestDeliverablesCannotBeExpressedAsConformingRows(unittest.TestCase):
     def test_wfjsp4_e02_refused_despite_allowlisted_verb(self):
         """wfjsp4 E-02 opens with 'VERIFY' and names no child; refused by grammar."""
         self.assertTrue(REAL_PRE_MIGRATION_WFJSP4_E02.startswith("- [ ] E-02 VERIFY"))
-        doc_text = _make_orchestrator_doc(
+        res, _ = _orchestrator_conformance(
             id6="wfj002",
             checklist_rows=[
                 f"{REAL_PRE_MIGRATION_WFJSP4_E02}\n  - Depends on: none\n  - Execution state: pending"
             ],
         )
-        res = lint.orchestrator_row_conformance(doc_text)
         self.assertFalse(res.conforming)
         self.assertEqual(res.findings[0].reason, lint.ORCH_ROW_NOT_TYPED)
 
@@ -177,7 +205,7 @@ class TestProbeSurvivedAndStillBlocks(unittest.TestCase):
     ):
         """Prose obligation on bare continuation line passes shape gate but is present in probe excerpt."""
         prose_obligation = "SOMEONE MUST MIGRATE THE DATABASE BEFORE ANY CHILD RUNS"
-        doc_text = _make_orchestrator_doc(
+        shape_res, doc_text = _orchestrator_conformance(
             id6="prose1",
             checklist_rows=[
                 f"- [ ] E-01 CONFIRM chd001 REACHED executed\n    {prose_obligation}\n  - Depends on: none\n  - Execution state: pending",
@@ -185,7 +213,6 @@ class TestProbeSurvivedAndStillBlocks(unittest.TestCase):
             ],
         )
         # 1. Shape gate passes because the row itself matches the grammar and continuation lines are allowed
-        shape_res = lint.orchestrator_row_conformance(doc_text)
         self.assertTrue(shape_res.conforming)
         self.assertEqual(shape_res.findings, ())
 
@@ -195,7 +222,7 @@ class TestProbeSurvivedAndStillBlocks(unittest.TestCase):
 
         # 3. Payload limit: Key-value subfields are filtered out from action blocks
         subfield_text = "- Context: this should be stripped by _SUBFIELD_RE"
-        doc_with_subfield = _make_orchestrator_doc(
+        _, doc_with_subfield = _orchestrator_conformance(
             id6="subf01",
             checklist_rows=[
                 f"- [ ] E-01 CONFIRM chd001 REACHED executed\n  {subfield_text}\n  - Depends on: none\n  - Execution state: pending",
@@ -235,24 +262,21 @@ class TestDistinguishableRefusalsAndMixedQueueOrdering(unittest.TestCase):
         """A mixed queue with a non-conforming orchestrator fails shape check and spends 0 probe calls."""
         with tempfile.TemporaryDirectory() as tmpdir:
             tmp_repo = Path(tmpdir)
-            plans_dir = tmp_repo / ".aw" / "records" / "plans" / "pending"
-            plans_dir.mkdir(parents=True)
 
             # 1. Conforming orchestrator
-            good_doc = _make_orchestrator_doc(id6="god001")
-            (plans_dir / "20260924-setgod-00-god001-good.ipd.md").write_text(
-                good_doc, encoding="utf-8"
+            p_good = _write_orchestrator_doc(
+                tmp_repo, id6="god001", set_id="setgod", slug="good"
             )
 
             # 2. Non-conforming orchestrator (untyped prose row)
-            bad_doc = _make_orchestrator_doc(
+            p_bad = _write_orchestrator_doc(
+                tmp_repo,
                 id6="bad001",
+                set_id="setbad",
+                slug="bad",
                 checklist_rows=[
                     "- [ ] E-01 Sequence children by hand\n  - Depends on: none\n  - Execution state: pending"
                 ],
-            )
-            (plans_dir / "20260924-setbad-00-bad001-bad.ipd.md").write_text(
-                bad_doc, encoding="utf-8"
             )
 
             state = {
@@ -262,14 +286,14 @@ class TestDistinguishableRefusalsAndMixedQueueOrdering(unittest.TestCase):
                         "kind": "orchestrator",
                         "setid": "setgod",
                         "position": 1,
-                        "configured_file": ".aw/records/plans/pending/20260924-setgod-00-god001-good.ipd.md",
+                        "configured_file": str(p_good.relative_to(tmp_repo)),
                     },
                     {
                         "id6": "bad001",
                         "kind": "orchestrator",
                         "setid": "setbad",
                         "position": 2,
-                        "configured_file": ".aw/records/plans/pending/20260924-setbad-00-bad001-bad.ipd.md",
+                        "configured_file": str(p_bad.relative_to(tmp_repo)),
                     },
                 ]
             }
@@ -297,12 +321,8 @@ class TestDistinguishableRefusalsAndMixedQueueOrdering(unittest.TestCase):
         """A queue containing only conforming orchestrators passes shape gate and reaches probe."""
         with tempfile.TemporaryDirectory() as tmpdir:
             tmp_repo = Path(tmpdir)
-            plans_dir = tmp_repo / ".aw" / "records" / "plans" / "pending"
-            plans_dir.mkdir(parents=True)
-
-            good_doc = _make_orchestrator_doc(id6="god002")
-            (plans_dir / "20260924-setgod-00-god002-good.ipd.md").write_text(
-                good_doc, encoding="utf-8"
+            p_good = _write_orchestrator_doc(
+                tmp_repo, id6="god002", set_id="setgod", slug="good"
             )
 
             state = {
@@ -312,7 +332,7 @@ class TestDistinguishableRefusalsAndMixedQueueOrdering(unittest.TestCase):
                         "kind": "orchestrator",
                         "setid": "setgod",
                         "position": 1,
-                        "configured_file": ".aw/records/plans/pending/20260924-setgod-00-god002-good.ipd.md",
+                        "configured_file": str(p_good.relative_to(tmp_repo)),
                     }
                 ]
             }
@@ -365,16 +385,7 @@ class TestSetBaselineAndCriterion4(unittest.TestCase):
             f"Parent plan {_stem} must exist under .aw/records/plans/<disposition>/",
         )
         parent_path = _candidates[0]
-
         text = parent_path.read_text(encoding="utf-8")
-        res = lint.orchestrator_row_conformance(text)
-        self.assertTrue(
-            res.conforming, f"Parent d1u4sy rows must conform; findings: {res.findings}"
-        )
-        self.assertEqual(len(res.rows), 5)
-        for row in res.rows:
-            self.assertTrue(row.conforming)
-            self.assertEqual(row.status, "executed")
 
         # Verify child h9cbn4 dependencies. Resolved across disposition directories for the same
         # reason as the parent above: this child also EXECUTED, and its declared dependencies are a
@@ -388,11 +399,51 @@ class TestSetBaselineAndCriterion4(unittest.TestCase):
             f"Child plan {_child_stem} must exist under .aw/records/plans/<disposition>/",
         )
         child_path = _child_candidates[0]
-        child_text = child_path.read_text(encoding="utf-8")
-        self.assertIn(
-            "Item-Dependencies: executed:dpdyed, executed:r3xk1f, executed:0xmk4e, executed:68uhp0",
-            child_text,
-        )
+
+        if (migrations_chain.read_metadata_schema(REPO_ROOT) or 1) >= 2:
+            with (
+                artifact_meta.scan_once(),
+                artifact_meta.ephemeral_if_uninitialized(),
+            ):
+                ctx = artifact_meta.legacy_context(REPO_ROOT)
+                parent_state = artifact_meta.read("d1u4sy", project_context=ctx)
+                doc = lint.parse(text, state=parent_state, path=parent_path)
+                res = lint.orchestrator_row_conformance(text, doc=doc)
+                self.assertTrue(
+                    res.conforming,
+                    f"Parent d1u4sy rows must conform; findings: {res.findings}",
+                )
+                self.assertEqual(len(res.rows), 5)
+                for row in res.rows:
+                    self.assertTrue(row.conforming)
+                    self.assertEqual(row.status, "executed")
+
+                child_state = artifact_meta.read("h9cbn4", project_context=ctx)
+                self.assertEqual(
+                    {edge["raw"] for edge in child_state.fields["item_dependencies"]},
+                    {
+                        "executed:dpdyed",
+                        "executed:r3xk1f",
+                        "executed:0xmk4e",
+                        "executed:68uhp0",
+                    },
+                )
+        else:
+            res = lint.orchestrator_row_conformance(text)
+            self.assertTrue(
+                res.conforming,
+                f"Parent d1u4sy rows must conform; findings: {res.findings}",
+            )
+            self.assertEqual(len(res.rows), 5)
+            for row in res.rows:
+                self.assertTrue(row.conforming)
+                self.assertEqual(row.status, "executed")
+
+            child_text = child_path.read_text(encoding="utf-8")
+            self.assertIn(
+                "Item-Dependencies: executed:dpdyed, executed:r3xk1f, executed:0xmk4e, executed:68uhp0",
+                child_text,
+            )
 
 
 if __name__ == "__main__":

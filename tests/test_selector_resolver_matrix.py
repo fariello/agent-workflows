@@ -35,32 +35,31 @@ class ResolverMatrixTests(unittest.TestCase):
     def setUp(self) -> None:
         self._tmp = tempfile.TemporaryDirectory()
         self.root = Path(self._tmp.name)
-        pend = self.root / ".aw" / "records" / "plans" / "pending"
-        pend.mkdir(parents=True)
-        self.A = pend / "20260101-demo-01-aaa111-alpha.ipd.md"
-        self.A.write_text(
-            RecordBuilder().plan(
-                title="alpha",
-                id6="aaa111",
-                status="approved",
-                set="demo",
-                body="## Goal\n\nx",
-                text_only=True,
-            ),
-            encoding="utf-8",
+        builder = RecordBuilder(self.root)
+        a_path = builder.plan(
+            title="alpha",
+            when="2026-01-01",
+            id6="aaa111",
+            status="approved",
+            set="demo",
+            order=1,
+            slug="alpha",
+            body="## Goal\n\nx",
         )
-        self.B = pend / "20260101-other-01-bbb222-beta.ipd.md"
-        self.B.write_text(
-            RecordBuilder().plan(
-                title="beta",
-                id6="bbb222",
-                status="draft",
-                set="other",
-                body="## Goal\n\nx",
-                text_only=True,
-            ),
-            encoding="utf-8",
+        assert isinstance(a_path, Path)
+        self.A = a_path
+        b_path = builder.plan(
+            title="beta",
+            when="2026-01-01",
+            id6="bbb222",
+            status="draft",
+            set="other",
+            order=1,
+            slug="beta",
+            body="## Goal\n\nx",
         )
+        assert isinstance(b_path, Path)
+        self.B = b_path
 
     def tearDown(self) -> None:
         self._tmp.cleanup()
@@ -172,32 +171,31 @@ class UnifiedResolveTests(unittest.TestCase):
     def setUp(self) -> None:
         self._tmp = tempfile.TemporaryDirectory()
         self.root = Path(self._tmp.name)
-        pend = self.root / ".aw" / "records" / "plans" / "pending"
-        pend.mkdir(parents=True)
-        self.A = pend / "20260101-demo-01-aaa111-alpha.ipd.md"
-        self.A.write_text(
-            RecordBuilder().plan(
-                title="alpha",
-                id6="aaa111",
-                status="approved",
-                set="demo",
-                body="## Goal\n\nx",
-                text_only=True,
-            ),
-            encoding="utf-8",
+        builder = RecordBuilder(self.root)
+        a_path = builder.plan(
+            title="alpha",
+            when="2026-01-01",
+            id6="aaa111",
+            status="approved",
+            set="demo",
+            order=1,
+            slug="alpha",
+            body="## Goal\n\nx",
         )
-        self.B = pend / "20260101-other-01-bbb222-beta.ipd.md"
-        self.B.write_text(
-            RecordBuilder().plan(
-                title="beta",
-                id6="bbb222",
-                status="draft",
-                set="other",
-                body="## Goal\n\nx",
-                text_only=True,
-            ),
-            encoding="utf-8",
+        assert isinstance(a_path, Path)
+        self.A = a_path
+        b_path = builder.plan(
+            title="beta",
+            when="2026-01-01",
+            id6="bbb222",
+            status="draft",
+            set="other",
+            order=1,
+            slug="beta",
+            body="## Goal\n\nx",
         )
+        assert isinstance(b_path, Path)
+        self.B = b_path
 
     def tearDown(self) -> None:
         self._tmp.cleanup()
@@ -274,42 +272,37 @@ class OtherCatchAllDoesNotClaimTypedTreesTests(unittest.TestCase):
         self._tmp = tempfile.TemporaryDirectory()
         self.root = Path(self._tmp.name)
         recs = self.root / ".aw" / "records"
-        pend = recs / "plans" / "pending"
-        pend.mkdir(parents=True)
+        builder = RecordBuilder(self.root)
         # A plan and ITS review record, sharing the id6 exactly as the real trees do.
-        self.plan = pend / "20260101-demo-01-aaa111-alpha.ipd.md"
-        self.plan.write_text(
-            RecordBuilder().plan(
-                title="alpha",
-                id6="aaa111",
-                status="reviewed",
-                set="demo",
-                body="## Goal\n\nx",
-                text_only=True,
-            ),
-            encoding="utf-8",
+        plan_path = builder.plan(
+            title="alpha",
+            when="2026-01-01",
+            id6="aaa111",
+            status="reviewed",
+            set="demo",
+            order=1,
+            slug="alpha",
+            body="## Goal\n\nx",
         )
-        reviews = recs / "reviews"
-        reviews.mkdir(parents=True)
-        self.review = reviews / "20260101-demo-01-aaa111-alpha.review.md"
-        self.review.write_text(
-            RecordBuilder().review(
-                subject="aaa111", subject_type="ipd", verdict="APPROVE", text_only=True
-            ),
-            encoding="utf-8",
+        assert isinstance(plan_path, Path)
+        self.plan = plan_path
+        review_path = builder.review(
+            subject="aaa111",
+            when="2026-01-01",
+            set="demo",
+            order=1,
+            slug="alpha",
+            subject_type="ipd",
+            verdict="APPROVE",
         )
+        assert isinstance(review_path, Path)
+        self.review = review_path
         # A genuinely UNOWNED tree, which `other` legitimately still owns.
         misc = recs / "prompt-library"
         misc.mkdir(parents=True)
         self.misc = misc / "20260101-demo-01-ccc333-gamma.md"
         self.misc.write_text(
-            RecordBuilder().walkthrough(
-                id6="ccc333",
-                target_id="ccc333",
-                set="demo",
-                body="# gamma\n",
-                text_only=True,
-            ),
+            "# gamma\n\n- Id: ccc333\n",
             encoding="utf-8",
         )
 

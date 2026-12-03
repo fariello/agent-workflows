@@ -29,7 +29,7 @@ from agent_workflows import (
     runner_shared,
 )
 from tests import support
-from tests.record_builder import RecordBuilder
+from tests.record_builder import RecordBuilder, assert_field
 from tests.test_companion_runner_integration import (
     _add_lane_worktree,
     _git_head,
@@ -93,6 +93,93 @@ def _orchestrator_plan_text(*, id6: str, child_id6: str, setid: str = "cmporch")
     return text
 
 
+def _write_conforming_plan(
+    repo: Path,
+    *,
+    id6: str,
+    setid: str = "cmpset",
+    order: int = 1,
+    slug: str = "sample",
+    status: str = "approved",
+    disposition: str = "pending",
+    performed: bool = False,
+    evidence_line: str = "",
+) -> Path:
+    approval = "2026-11-24, human: approved" if status == "approved" else None
+    readiness = (
+        "go-pending-approval"
+        if status in ("reviewed", "approved", "executed")
+        else None
+    )
+    p = Path(
+        RecordBuilder(repo).plan(
+            title=f"Companion plan {id6}",
+            author="tester",
+            when="2026-11-24",
+            set=setid,
+            order=order,
+            slug=slug,
+            id6=id6,
+            status=status,
+            disposition=disposition,
+            scope_paths="app.py",
+            item_dependencies="none",
+            priority="medium",
+            work_kind="chore",
+            approval=approval,
+            readiness=readiness,
+            history=[
+                "- 2026-11-24 /plan-review (tester): APPROVED",
+                "- 2026-11-24 draft (tester): created.",
+            ],
+        )
+    )
+    if performed:
+        ev = evidence_line or "done, verified."
+        text = p.read_text(encoding="utf-8")
+        text = text.replace("- [ ] E-01 ", "- [x] E-01 ", 1).replace(
+            "  - Execution state: pending", "  - Execution state: performed", 1
+        )
+        text = (
+            text.replace("- [ ] V-01 validates E-01", "- [x] V-01 validates E-01", 1)
+            .replace("  - Observed evidence:\n", f"  - Observed evidence: {ev}\n", 1)
+            .replace("  - Result: pending", "  - Result: pass", 1)
+        )
+        p.write_text(text, encoding="utf-8")
+    return p
+
+
+def _write_orchestrator_plan(
+    repo: Path, *, id6: str, child_id6: str, setid: str = "cmporch", slug: str = "orch"
+) -> Path:
+    p = Path(
+        RecordBuilder(repo).plan(
+            plan_role="orchestrator",
+            title=f"Companion orchestrator {id6}",
+            author="tester",
+            when="2026-11-24",
+            set=setid,
+            order=0,
+            slug=slug,
+            id6=id6,
+            status="approved",
+            scope_paths="grandfathered",
+            item_dependencies="none",
+            priority="medium",
+            work_kind="chore",
+            approval="2026-11-24, human: approved",
+            readiness="go-pending-approval",
+        )
+    )
+    text = p.read_text(encoding="utf-8")
+    text = text.replace("c0ch01", child_id6).replace(
+        "TODO child plan filename",
+        f"20261124-{setid}-01-{child_id6}-child.ipd.md",
+    )
+    p.write_text(text, encoding="utf-8")
+    return p
+
+
 def _commit_in_repo(
     repo: Path, rel_paths: list[str], message: str, env: dict[str, str]
 ) -> str:
@@ -129,38 +216,32 @@ class TestCompanionIpdLifecycle(unittest.TestCase):
         with tempfile.TemporaryDirectory() as td:
             td_path = Path(td)
             target, companion, env = _provision_companion_repos(td_path)
-            records_root = companion / "records"
-            plan_name = "20261124-cmpset-01-cmp101-sample.ipd.md"
-            plan_path = records_root / "plans" / "pending" / plan_name
-            plan_path.write_text(
-                _conforming_plan_text(id6="cmp101", status="approved"),
-                encoding="utf-8",
-            )
-            _commit_in_repo(
-                companion,
-                [f"records/plans/pending/{plan_name}"],
-                "seed approved companion plan",
-                env,
-            )
-
-            # Create an unrelated external repository with its own plan.
-            unrelated = td_path / "unrelated_repo"
-            support.init_repo(unrelated)
-            ext_plan = (
-                unrelated
-                / ".aw"
-                / "records"
-                / "plans"
-                / "pending"
-                / "20261124-extset-01-ext999-foreign.ipd.md"
-            )
-            ext_plan.parent.mkdir(parents=True, exist_ok=True)
-            ext_plan.write_text(
-                _conforming_plan_text(id6="ext999", setid="extset", status="approved"),
-                encoding="utf-8",
-            )
-
             with _patched_env(env):
+                plan_path = _write_conforming_plan(
+                    target, id6="cmp101", slug="sample", status="approved"
+                )
+                plan_name = plan_path.name
+                _commit_in_repo(
+                    companion,
+                    [
+                        f"records/plans/pending/{plan_name}",
+                        "records/meta/cmp101.jsonl",
+                    ],
+                    "seed approved companion plan",
+                    env,
+                )
+
+                # Create an unrelated external repository with its own plan.
+                unrelated = td_path / "unrelated_repo"
+                support.init_repo(unrelated)
+                ext_plan = _write_conforming_plan(
+                    unrelated,
+                    id6="ext999",
+                    setid="extset",
+                    slug="foreign",
+                    status="approved",
+                )
+
                 rc, msg = oc_runipd.driver_begin(
                     target, "cmp101", "aw agy run model=test", isolated=True
                 )
@@ -187,20 +268,21 @@ class TestCompanionIpdLifecycle(unittest.TestCase):
             td_path = Path(td)
             target, companion, env = _provision_companion_repos(td_path)
             records_root = companion / "records"
-            plan_name = "20261124-cmpset-01-cmp201-direct.ipd.md"
-            pending_path = records_root / "plans" / "pending" / plan_name
-            pending_path.write_text(
-                _conforming_plan_text(id6="cmp201", status="approved"),
-                encoding="utf-8",
-            )
-            comp_head_before = _commit_in_repo(
-                companion,
-                [f"records/plans/pending/{plan_name}"],
-                "seed cmp201",
-                env,
-            )
-
             with _patched_env(env):
+                pending_path = _write_conforming_plan(
+                    target, id6="cmp201", slug="direct", status="approved"
+                )
+                plan_name = pending_path.name
+                comp_head_before = _commit_in_repo(
+                    companion,
+                    [
+                        f"records/plans/pending/{plan_name}",
+                        "records/meta/cmp201.jsonl",
+                    ],
+                    "seed cmp201",
+                    env,
+                )
+
                 rc_begin, msg_begin = oc_runipd.driver_begin(
                     target, "cmp201", "test-agent", isolated=False
                 )
@@ -212,15 +294,25 @@ class TestCompanionIpdLifecycle(unittest.TestCase):
                 target_code_head = _commit_in_repo(
                     target, ["app.py"], "work(cmp201): set VALUE = 2", env
                 )
-                pending_path.write_text(
-                    _conforming_plan_text(
-                        id6="cmp201",
-                        status="approved",
-                        performed=True,
-                        evidence_line="python3 verified VALUE == 2 (exit 0)",
-                    ),
-                    encoding="utf-8",
+                txt = pending_path.read_text(encoding="utf-8")
+                txt = (
+                    txt.replace("- [ ] E-01 ", "- [x] E-01 ", 1)
+                    .replace(
+                        "  - Execution state: pending",
+                        "  - Execution state: performed",
+                        1,
+                    )
+                    .replace(
+                        "- [ ] V-01 validates E-01", "- [x] V-01 validates E-01", 1
+                    )
+                    .replace(
+                        "  - Observed evidence:\n",
+                        "  - Observed evidence: python3 verified VALUE == 2 (exit 0)\n",
+                        1,
+                    )
+                    .replace("  - Result: pending", "  - Result: pass", 1)
                 )
+                pending_path.write_text(txt, encoding="utf-8")
 
                 cmd = runner_shared.pinned_module_argv(
                     [
@@ -252,8 +344,8 @@ class TestCompanionIpdLifecycle(unittest.TestCase):
                 executed_path = records_root / "plans" / "executed" / plan_name
                 self.assertTrue(executed_path.is_file())
                 self.assertFalse(pending_path.exists())
+                assert_field(executed_path, "status", "executed")
                 exec_text = executed_path.read_text(encoding="utf-8")
-                self.assertIn("- Status: executed", exec_text)
                 self.assertIn("python3 verified VALUE == 2", exec_text)
 
                 # Companion advanced with a lifecycle commit; target did not gain any records commit.
@@ -288,20 +380,22 @@ class TestCompanionIpdLifecycle(unittest.TestCase):
             td_path = Path(td)
             target, companion, env = _provision_companion_repos(td_path)
             records_root = companion / "records"
-            plan_name = "20261124-cmpset-01-cmp301-isolated.ipd.md"
-            pending_src = records_root / "plans" / "pending" / plan_name
-            pending_src.write_text(
-                _conforming_plan_text(id6="cmp301", status="approved"),
-                encoding="utf-8",
-            )
-            comp_head_before = _commit_in_repo(
-                companion,
-                [f"records/plans/pending/{plan_name}"],
-                "seed cmp301",
-                env,
-            )
 
             with _patched_env(env):
+                pending_src = _write_conforming_plan(
+                    target, id6="cmp301", slug="isolated", status="approved"
+                )
+                plan_name = pending_src.name
+                comp_head_before = _commit_in_repo(
+                    companion,
+                    [
+                        f"records/plans/pending/{plan_name}",
+                        "records/meta/cmp301.jsonl",
+                    ],
+                    "seed cmp301",
+                    env,
+                )
+
                 # 1. Begin on target main under isolated baseline.
                 rc_begin, msg_begin = oc_runipd.driver_begin(
                     target, "cmp301", "aw agy run model=test", isolated=True
@@ -320,15 +414,25 @@ class TestCompanionIpdLifecycle(unittest.TestCase):
                 lane_code_head = _commit_in_repo(
                     wt, ["app.py"], "work(cmp301): update VALUE = 2", env
                 )
-                staged.write_text(
-                    _conforming_plan_text(
-                        id6="cmp301",
-                        status="approved",
-                        performed=True,
-                        evidence_line="lane verification passed (VALUE == 2)",
-                    ),
-                    encoding="utf-8",
+                staged_txt = staged.read_text(encoding="utf-8")
+                staged_txt = (
+                    staged_txt.replace("- [ ] E-01 ", "- [x] E-01 ", 1)
+                    .replace(
+                        "  - Execution state: pending",
+                        "  - Execution state: performed",
+                        1,
+                    )
+                    .replace(
+                        "- [ ] V-01 validates E-01", "- [x] V-01 validates E-01", 1
+                    )
+                    .replace(
+                        "  - Observed evidence:\n",
+                        "  - Observed evidence: lane verification passed (VALUE == 2)\n",
+                        1,
+                    )
+                    .replace("  - Result: pending", "  - Result: pass", 1)
                 )
+                staged.write_text(staged_txt, encoding="utf-8")
 
                 # 4. Driver self-finalize inside the lane worktree.
                 runner_shared.sync_receipt_into_worktree(target, wt, "cmp301")
@@ -351,9 +455,7 @@ class TestCompanionIpdLifecycle(unittest.TestCase):
                 lane_exec = wt / ".aw" / "records" / "plans" / "executed" / plan_name
                 self.assertTrue(lane_exec.is_file())
                 self.assertFalse(staged.exists())
-                self.assertIn(
-                    "- Status: executed", lane_exec.read_text(encoding="utf-8")
-                )
+                self.assertIn("status: executed", lane_exec.read_text(encoding="utf-8"))
                 self.assertEqual(_git_head(wt, env), lane_code_head)
                 self.assertFalse(_target_has_aw_records(wt, env))
                 self.assertTrue(pending_src.is_file())
@@ -388,8 +490,8 @@ class TestCompanionIpdLifecycle(unittest.TestCase):
                 comp_exec = records_root / "plans" / "executed" / plan_name
                 self.assertTrue(comp_exec.is_file())
                 self.assertFalse(pending_src.exists())
+                assert_field(comp_exec, "status", "executed")
                 comp_exec_text = comp_exec.read_text(encoding="utf-8")
-                self.assertIn("- Status: executed", comp_exec_text)
                 self.assertIn("lane verification passed (VALUE == 2)", comp_exec_text)
                 self.assertNotEqual(_git_head(companion, env), comp_head_before)
 
@@ -398,39 +500,41 @@ class TestCompanionIpdLifecycle(unittest.TestCase):
             td_path = Path(td)
             target, companion, env = _provision_companion_repos(td_path)
             records_root = companion / "records"
-            child_name = "20261124-cmporch-01-cmp401-child.ipd.md"
-            orch_name = "20261124-cmporch-00-cmp400-orch.ipd.md"
-
-            child_exec = records_root / "plans" / "executed" / child_name
-            child_exec.write_text(
-                _conforming_plan_text(
-                    id6="cmp401",
-                    setid="cmporch",
-                    status="executed",
-                    performed=True,
-                    evidence_line="child verified",
-                ),
-                encoding="utf-8",
-            )
-            orch_pending = records_root / "plans" / "pending" / orch_name
-            orch_pending.write_text(
-                _orchestrator_plan_text(
-                    id6="cmp400", child_id6="cmp401", setid="cmporch"
-                ),
-                encoding="utf-8",
-            )
-            comp_head_before = _commit_in_repo(
-                companion,
-                [
-                    f"records/plans/executed/{child_name}",
-                    f"records/plans/pending/{orch_name}",
-                ],
-                "seed orchestrator and executed child",
-                env,
-            )
-            target_head_before = _git_head(target, env)
 
             with _patched_env(env):
+                child_exec = _write_conforming_plan(
+                    target,
+                    id6="cmp401",
+                    setid="cmporch",
+                    order=1,
+                    slug="child",
+                    status="executed",
+                    disposition="executed",
+                    performed=True,
+                    evidence_line="child verified",
+                )
+                orch_pending = _write_orchestrator_plan(
+                    target,
+                    id6="cmp400",
+                    child_id6="cmp401",
+                    setid="cmporch",
+                    slug="orch",
+                )
+                child_name = child_exec.name
+                orch_name = orch_pending.name
+                comp_head_before = _commit_in_repo(
+                    companion,
+                    [
+                        f"records/plans/executed/{child_name}",
+                        f"records/plans/pending/{orch_name}",
+                        "records/meta/cmp401.jsonl",
+                        "records/meta/cmp400.jsonl",
+                    ],
+                    "seed orchestrator and executed child",
+                    env,
+                )
+                target_head_before = _git_head(target, env)
+
                 res = ipd_lifecycle.retire_orchestrator(
                     target,
                     orch_pending,
@@ -445,8 +549,8 @@ class TestCompanionIpdLifecycle(unittest.TestCase):
                 orch_exec = records_root / "plans" / "executed" / orch_name
                 self.assertTrue(orch_exec.is_file())
                 self.assertFalse(orch_pending.exists())
+                assert_field(orch_exec, "status", "executed")
                 orch_text = orch_exec.read_text(encoding="utf-8")
-                self.assertIn("- Status: executed", orch_text)
                 self.assertIn(ipd_lifecycle.ROLLUP_SUPERSEDED_STATEMENT, orch_text)
 
                 self.assertNotEqual(_git_head(companion, env), comp_head_before)
@@ -459,66 +563,58 @@ class TestCompanionIpdLifecycle(unittest.TestCase):
         with tempfile.TemporaryDirectory() as td:
             td_path = Path(td)
             target, companion, env = _provision_companion_repos(td_path)
-            records_root = companion / "records"
 
-            b1_name = "20261124-bkl101-01-bkl101-sample-one.backlog.md"
-            b2_name = "20261124-bkl102-01-bkl102-sample-two.backlog.md"
-            (records_root / "backlog" / "open" / b1_name).write_text(
-                str(
-                    RecordBuilder().backlog(
+            with _patched_env(env):
+                b1 = Path(
+                    RecordBuilder(target).backlog(
                         title="Sample companion backlog one",
                         when="2026-11-24",
                         id6="bkl101",
                         set="bkl101",
+                        slug="sample-one",
                         status="open",
                         priority="medium",
-                        text_only=True,
                     )
-                ),
-                encoding="utf-8",
-            )
-            (records_root / "backlog" / "open" / b2_name).write_text(
-                str(
-                    RecordBuilder().backlog(
+                )
+                b2 = Path(
+                    RecordBuilder(target).backlog(
                         title="Sample companion backlog two",
                         when="2026-11-24",
                         id6="bkl102",
                         set="bkl102",
+                        slug="sample-two",
                         status="open",
                         priority="low",
-                        text_only=True,
                     )
-                ),
-                encoding="utf-8",
-            )
-            spec_dir = records_root / "specs" / "to-review"
-            spec_dir.mkdir(parents=True, exist_ok=True)
-            s1_name = "20261124-spc101-01-spc101-sample-spec.spec.md"
-            (spec_dir / s1_name).write_text(
-                str(
-                    RecordBuilder().spec(
+                )
+                s1 = Path(
+                    RecordBuilder(target).spec(
                         title="Sample companion spec",
                         when="2026-11-24",
                         id6="spc101",
                         set="spc101",
+                        slug="sample-spec",
                         status="to-review",
-                        text_only=True,
+                        disposition="to-review",
                     )
-                ),
-                encoding="utf-8",
-            )
-            _commit_in_repo(
-                companion,
-                [
-                    f"records/backlog/open/{b1_name}",
-                    f"records/backlog/open/{b2_name}",
-                    f"records/specs/to-review/{s1_name}",
-                ],
-                "seed companion backlog and spec items",
-                env,
-            )
+                )
+                b1_name = b1.name
+                b2_name = b2.name
+                s1_name = s1.name
+                _commit_in_repo(
+                    companion,
+                    [
+                        f"records/backlog/open/{b1_name}",
+                        f"records/backlog/open/{b2_name}",
+                        f"records/specs/to-review/{s1_name}",
+                        "records/meta/bkl101.jsonl",
+                        "records/meta/bkl102.jsonl",
+                        "records/meta/spc101.jsonl",
+                    ],
+                    "seed companion backlog and spec items",
+                    env,
+                )
 
-            with _patched_env(env):
                 manifest = runner_shared.build_dynamic_manifest(
                     target, runner_shared.discover_plans(target)
                 )
@@ -605,132 +701,151 @@ class CompanionPlanProductionTests(unittest.TestCase):
             records_root = companion / "records"
 
             bkl_name = "20261124-mux2cz-01-mux2cz-fix-pytest-import-order.backlog.md"
-            bkl_rel = f"records/backlog/open/{bkl_name}"
-            bkl_path = companion / bkl_rel
-            bkl_path.parent.mkdir(parents=True, exist_ok=True)
-            bkl_path.write_text(
-                str(
-                    RecordBuilder().backlog(
+            with _patched_env(env):
+                bkl_path = Path(
+                    RecordBuilder(target).backlog(
                         title="Fix pytest import order",
                         id6="mux2cz",
                         set="mux2cz",
+                        slug="fix-pytest-import-order",
+                        when="2026-11-24",
                         status="open",
                         priority="medium",
                         work_kind="chore",
-                        text_only=True,
                     )
-                ),
-                encoding="utf-8",
-            )
-            comp_head_before = _commit_in_repo(
-                companion, [bkl_rel], "seed companion backlog mux2cz", env
-            )
-            main_head_before = _git_head(target, env)
-
-            run_dir = td_path / "run-20261124T151000Z-5555"
-            run_dir.mkdir(parents=True, exist_ok=True)
-            item: dict[str, object] = {
-                "position": 1,
-                "id6": "mux2cz",
-                "setid": "mux2cz",
-                "action": "plan",
-                "artifact_type": "backlog",
-                "initial_status": "open",
-                "configured_file": f".aw/records/backlog/open/{bkl_name}",
-                "status": "queued",
-                "attempts": [],
-            }
-            state: dict[str, object] = {
-                "run_id": run_dir.name,
-                "repo": str(target),
-                "queue": [item],
-                "options": {
-                    "isolate_worktree": True,
-                    "self_finalize": True,
-                },
-            }
-            observed: dict[str, object] = {}
-
-            def _fake_spawn_backlog_producer(
-                prompt_path: Path,
-                work_dir: Path | None,
-                _tracker: object,
-                _plan_path: Path,
-                _attempt_no: int,
-                _session_id: str | None,
-                _use_continue: bool,
-            ) -> tuple[int, str | None, Path, list[str]]:
-                assert work_dir is not None
-                wt = Path(work_dir)
-                prompt_text = Path(prompt_path).read_text(encoding="utf-8")
-                observed["outside"] = lane_containment.absolute_paths_outside_lane(
-                    prompt_text, wt
                 )
-                observed["staged_bkl_exists"] = (
-                    wt / ".aw" / "records" / "backlog" / "open" / bkl_name
-                ).is_file()
-
-                # Verify `aw ipd scaffold` writes into the lane's `.aw/records/plans/pending/`,
-                # NOT outside the lane into the live companion repo.
-                scaffold_proc = subprocess.run(
-                    [
-                        "python3",
-                        "-m",
-                        "agent_workflows",
-                        "ipd",
-                        "scaffold",
-                        "--title",
-                        "Make pytest import checkout source",
-                        "--author",
-                        "tester",
-                        "--set",
-                        "mux2cz",
-                        "--order",
-                        "1",
-                        "--from-backlog",
-                        "mux2cz",
-                        "--kind",
-                        "child",
-                        "--priority",
-                        "medium",
-                        "--work-kind",
-                        "chore",
-                        "--apply",
-                    ],
-                    cwd=str(wt),
-                    env=env,
-                    capture_output=True,
-                    text=True,
+                bkl_name = bkl_path.name
+                bkl_rel = f"records/backlog/open/{bkl_name}"
+                comp_head_before = _commit_in_repo(
+                    companion,
+                    [bkl_rel, "records/meta/mux2cz.jsonl"],
+                    "seed companion backlog mux2cz",
+                    env,
                 )
-                observed["scaffold_rc"] = scaffold_proc.returncode
-                observed["scaffold_stderr"] = scaffold_proc.stderr
-                lane_pending = wt / ".aw" / "records" / "plans" / "pending"
-                scaffolded = sorted(lane_pending.glob("*.ipd.md"))
-                observed["scaffolded_count"] = len(scaffolded)
-                observed["companion_plans_during_turn"] = list(
-                    (records_root / "plans" / "pending").glob("*.ipd.md")
-                )
-                assert len(scaffolded) == 1, scaffold_proc.stdout + scaffold_proc.stderr
-                plan_file = scaffolded[0]
-                plan_id = plan_file.stem.split("-")[3]
-                observed["produced_id6"] = plan_id
+                main_head_before = _git_head(target, env)
 
-                # Fill the scaffolded plan with conforming to-review content linked to mux2cz.
-                plan_text = _conforming_plan_text(
-                    id6=plan_id, setid="mux2cz", status="to-review"
-                )
-                plan_text = plan_text.replace(
-                    "- Status: to-review\n",
-                    "- Status: to-review\n- From-Backlog: mux2cz\n",
-                    1,
-                )
-                plan_file.write_text(plan_text, encoding="utf-8")
+                run_dir = td_path / "run-20261124T151000Z-5555"
+                run_dir.mkdir(parents=True, exist_ok=True)
+                item: dict[str, object] = {
+                    "position": 1,
+                    "id6": "mux2cz",
+                    "setid": "mux2cz",
+                    "action": "plan",
+                    "artifact_type": "backlog",
+                    "initial_status": "open",
+                    "configured_file": f".aw/records/backlog/open/{bkl_name}",
+                    "status": "queued",
+                    "attempts": [],
+                }
+                state: dict[str, object] = {
+                    "run_id": run_dir.name,
+                    "repo": str(target),
+                    "queue": [item],
+                    "options": {
+                        "isolate_worktree": True,
+                        "self_finalize": True,
+                    },
+                }
+                observed: dict[str, object] = {}
 
-                log_p = run_dir / "mux2cz.log"
-                log_p.write_text("produced plan\n", encoding="utf-8")
-                return 0, "sess-mux2cz", log_p, ["fake-host"]
+                def _fake_spawn_backlog_producer(
+                    prompt_path: Path,
+                    work_dir: Path | None,
+                    _tracker: object,
+                    _plan_path: Path,
+                    _attempt_no: int,
+                    _session_id: str | None,
+                    _use_continue: bool,
+                ) -> tuple[int, str | None, Path, list[str]]:
+                    assert work_dir is not None
+                    wt = Path(work_dir)
+                    prompt_text = Path(prompt_path).read_text(encoding="utf-8")
+                    observed["outside"] = lane_containment.absolute_paths_outside_lane(
+                        prompt_text, wt
+                    )
+                    observed["staged_bkl_exists"] = (
+                        wt / ".aw" / "records" / "backlog" / "open" / bkl_name
+                    ).is_file()
 
-            with _patched_env(env):
+                    # Verify `aw ipd scaffold` writes into the lane's `.aw/records/plans/pending/`,
+                    # NOT outside the lane into the live companion repo.
+                    scaffold_proc = subprocess.run(
+                        [
+                            "python3",
+                            "-m",
+                            "agent_workflows",
+                            "ipd",
+                            "scaffold",
+                            "--title",
+                            "Make pytest import checkout source",
+                            "--author",
+                            "tester",
+                            "--set",
+                            "mux2cz",
+                            "--order",
+                            "1",
+                            "--from-backlog",
+                            "mux2cz",
+                            "--kind",
+                            "child",
+                            "--priority",
+                            "medium",
+                            "--work-kind",
+                            "chore",
+                            "--apply",
+                        ],
+                        cwd=str(wt),
+                        env=env,
+                        capture_output=True,
+                        text=True,
+                    )
+                    observed["scaffold_rc"] = scaffold_proc.returncode
+                    observed["scaffold_stderr"] = scaffold_proc.stderr
+                    lane_pending = wt / ".aw" / "records" / "plans" / "pending"
+                    scaffolded = sorted(lane_pending.glob("*.ipd.md"))
+                    observed["scaffolded_count"] = len(scaffolded)
+                    observed["companion_plans_during_turn"] = list(
+                        (records_root / "plans" / "pending").glob("*.ipd.md")
+                    )
+                    assert len(scaffolded) == 1, (
+                        scaffold_proc.stdout + scaffold_proc.stderr
+                    )
+                    plan_file = scaffolded[0]
+                    plan_id = plan_file.stem.split("-")[3]
+                    observed["produced_id6"] = plan_id
+
+                    # Fill the scaffolded plan with conforming to-review content linked to mux2cz
+                    # and update its lane-staged metadata log.
+                    from agent_workflows import artifact_meta as _meta
+                    from agent_workflows import status_set as _ss
+
+                    plan_text = _conforming_plan_text(
+                        id6=plan_id, setid="mux2cz", status="to-review"
+                    )
+                    plan_file.write_text(plan_text, encoding="utf-8")
+                    lane_meta_ctx = _ss._meta_context_for_record_path(wt, plan_file)
+                    res = _meta.append(
+                        plan_id,
+                        [
+                            {"op": "transition", "from": "draft", "to": "to-review"},
+                            {
+                                "op": "set",
+                                "fields": {
+                                    "scope_paths": "app.py",
+                                    "item_dependencies": "none",
+                                    "from_backlog": "mux2cz",
+                                },
+                            },
+                        ],
+                        project_context=lane_meta_ctx,
+                        actor={"tool": "test"},
+                    )
+                    assert res.get("committed"), res
+
+                    log_p = run_dir / "mux2cz.log"
+                    log_p.write_text("produced plan\n", encoding="utf-8")
+                    return 0, "sess-mux2cz", log_p, ["fake-host"]
+
                 runner_shared.execute_item_core(
                     run_dir,
                     state,
@@ -745,52 +860,56 @@ class CompanionPlanProductionTests(unittest.TestCase):
                     driver_module=oc_runipd,
                 )
 
-            self.assertEqual(observed.get("outside"), [])
-            self.assertTrue(observed.get("staged_bkl_exists"))
-            self.assertEqual(
-                observed.get("scaffold_rc"), 0, observed.get("scaffold_stderr")
-            )
-            self.assertEqual(observed.get("scaffolded_count"), 1)
-            self.assertEqual(observed.get("companion_plans_during_turn"), [])
-            self.assertEqual(item.get("status"), "executed", item)
-            self.assertTrue(item.get("prod_integrated"), item)
+                self.assertEqual(observed.get("outside"), [])
+                self.assertTrue(observed.get("staged_bkl_exists"))
+                self.assertEqual(
+                    observed.get("scaffold_rc"), 0, observed.get("scaffold_stderr")
+                )
+                self.assertEqual(observed.get("scaffolded_count"), 1)
+                self.assertEqual(observed.get("companion_plans_during_turn"), [])
+                self.assertEqual(item.get("status"), "executed", item)
+                self.assertTrue(item.get("prod_integrated"), item)
 
-            # Public target repo stays completely untouched and free of `.aw/records/**`.
-            self.assertEqual(_git_head(target, env), main_head_before)
-            self.assertFalse(_target_has_aw_records(target, env))
+                # Public target repo stays completely untouched and free of `.aw/records/**`.
+                self.assertEqual(_git_head(target, env), main_head_before)
+                self.assertFalse(_target_has_aw_records(target, env))
 
-            # Companion repo received ONE clean commit with the new plan AND graduated backlog move.
-            self.assertNotEqual(_git_head(companion, env), comp_head_before)
-            self.assertFalse(bkl_path.exists())
-            grad_bkl = records_root / "backlog" / "graduated" / bkl_name
-            self.assertTrue(grad_bkl.is_file())
-            grad_text = grad_bkl.read_text(encoding="utf-8")
-            self.assertIn("- Status: graduated", grad_text)
-            self.assertIn("- Graduated-To: mux2cz", grad_text)
-            produced_id6 = str(observed["produced_id6"])
-            self.assertIn(produced_id6, grad_text)
-            comp_plans = list(
-                (records_root / "plans" / "pending").glob(f"*{produced_id6}*.ipd.md")
-            )
-            self.assertEqual(len(comp_plans), 1)
-            self.assertIn(
-                "- From-Backlog: mux2cz", comp_plans[0].read_text(encoding="utf-8")
-            )
+                # Companion working tree must have zero pending record or state/lock mutations
+                # (ignoring runtime `records/runs/` created by the lock/runner).
+                comp_status_lines = [
+                    line
+                    for line in subprocess.run(
+                        ["git", "-C", str(companion), "status", "--porcelain"],
+                        env=env,
+                        capture_output=True,
+                        text=True,
+                        check=True,
+                    ).stdout.splitlines()
+                    if line.strip() and not line.strip().endswith("records/runs/")
+                ]
+                self.assertEqual(comp_status_lines, [], comp_status_lines)
 
-            # Companion working tree must have zero pending record or state/lock mutations
-            # (ignoring runtime `records/runs/` created by the lock/runner).
-            comp_status_lines = [
-                line
-                for line in subprocess.run(
-                    ["git", "-C", str(companion), "status", "--porcelain"],
-                    env=env,
-                    capture_output=True,
-                    text=True,
-                    check=True,
-                ).stdout.splitlines()
-                if line.strip() and not line.strip().endswith("records/runs/")
-            ]
-            self.assertEqual(comp_status_lines, [], comp_status_lines)
+                # Companion repo received ONE clean commit with the new plan AND graduated backlog move.
+                self.assertNotEqual(_git_head(companion, env), comp_head_before)
+                self.assertFalse(bkl_path.exists())
+                grad_bkl = records_root / "backlog" / "graduated" / bkl_name
+                self.assertTrue(grad_bkl.is_file())
+                assert_field(grad_bkl, "status", "graduated")
+                assert_field(grad_bkl, "graduated_to", "mux2cz")
+                produced_id6 = str(observed["produced_id6"])
+                self.assertIn(
+                    produced_id6,
+                    (records_root / "meta" / "mux2cz.jsonl").read_text(
+                        encoding="utf-8"
+                    ),
+                )
+                comp_plans = list(
+                    (records_root / "plans" / "pending").glob(
+                        f"*{produced_id6}*.ipd.md"
+                    )
+                )
+                self.assertEqual(len(comp_plans), 1)
+                assert_field(comp_plans[0], "from_backlog", "mux2cz")
 
     def test_spec_production_in_isolated_companion_lane_discovers_transitions_and_routes(
         self,
@@ -800,81 +919,102 @@ class CompanionPlanProductionTests(unittest.TestCase):
             target, companion, env = _provision_companion_repos(td_path)
             records_root = companion / "records"
 
-            spec_name = "20261124-spc777-01-spc777-companion-spec-prod.spec.md"
-            spec_rel = f"records/specs/approved/{spec_name}"
-            spec_path = companion / spec_rel
-            spec_path.parent.mkdir(parents=True, exist_ok=True)
-            spec_text = str(
-                RecordBuilder().spec(
-                    title="Companion spec production",
-                    id6="spc777",
-                    status="approved",
-                    text_only=True,
-                )
-            )
-            spec_path.write_text(spec_text, encoding="utf-8")
-            comp_head_before = _commit_in_repo(
-                companion, [spec_rel], "seed companion approved spec spc777", env
-            )
-            main_head_before = _git_head(target, env)
-
-            run_dir = td_path / "run-20261124T152000Z-6666"
-            run_dir.mkdir(parents=True, exist_ok=True)
-            item: dict[str, object] = {
-                "position": 1,
-                "id6": "spc777",
-                "setid": "spc777",
-                "action": "plan",
-                "artifact_type": "spec",
-                "initial_status": "approved",
-                "configured_file": f".aw/records/specs/approved/{spec_name}",
-                "status": "queued",
-                "attempts": [],
-            }
-            state: dict[str, object] = {
-                "run_id": run_dir.name,
-                "repo": str(target),
-                "queue": [item],
-                "options": {
-                    "isolate_worktree": True,
-                    "self_finalize": True,
-                },
-            }
-
-            def _fake_spawn_spec_producer(
-                _prompt_path: Path,
-                work_dir: Path | None,
-                _tracker: object,
-                _plan_path: Path,
-                _attempt_no: int,
-                _session_id: str | None,
-                _use_continue: bool,
-            ) -> tuple[int, str | None, Path, list[str]]:
-                assert work_dir is not None
-                wt = Path(work_dir)
-                plan_path = (
-                    wt
-                    / ".aw"
-                    / "records"
-                    / "plans"
-                    / "pending"
-                    / "20261124-spc777-01-pln777-implement-companion-spec.ipd.md"
-                )
-                plan_path.parent.mkdir(parents=True, exist_ok=True)
-                plan_text = _conforming_plan_text(
-                    id6="pln777", setid="spc777", status="to-review"
-                )
-                plan_text = plan_text.replace(
-                    "- Status: to-review\n",
-                    "- Status: to-review\n- From-Spec: spc777\n",
-                    1,
-                )
-                plan_path.write_text(plan_text, encoding="utf-8")
-                log_p = run_dir / "spc777.log"
-                log_p.write_text("produced spec plan\n", encoding="utf-8")
-                return 0, "sess-spc777", log_p, ["fake-host"]
-
             with _patched_env(env):
+                spec_path = Path(
+                    RecordBuilder(target).spec(
+                        title="Companion spec production",
+                        id6="spc777",
+                        set="spc777",
+                        slug="companion-spec-prod",
+                        when="2026-11-24",
+                        status="approved",
+                        disposition="approved",
+                    )
+                )
+                spec_name = spec_path.name
+                spec_rel = f"records/specs/approved/{spec_name}"
+                comp_head_before = _commit_in_repo(
+                    companion,
+                    [spec_rel, "records/meta/spc777.jsonl"],
+                    "seed companion approved spec spc777",
+                    env,
+                )
+                main_head_before = _git_head(target, env)
+
+                run_dir = td_path / "run-20261124T152000Z-6666"
+                run_dir.mkdir(parents=True, exist_ok=True)
+                item: dict[str, object] = {
+                    "position": 1,
+                    "id6": "spc777",
+                    "setid": "spc777",
+                    "action": "plan",
+                    "artifact_type": "spec",
+                    "initial_status": "approved",
+                    "configured_file": f".aw/records/specs/approved/{spec_name}",
+                    "status": "queued",
+                    "attempts": [],
+                }
+                state: dict[str, object] = {
+                    "run_id": run_dir.name,
+                    "repo": str(target),
+                    "queue": [item],
+                    "options": {
+                        "isolate_worktree": True,
+                        "self_finalize": True,
+                    },
+                }
+
+                def _fake_spawn_spec_producer(
+                    _prompt_path: Path,
+                    work_dir: Path | None,
+                    _tracker: object,
+                    _plan_path: Path,
+                    _attempt_no: int,
+                    _session_id: str | None,
+                    _use_continue: bool,
+                ) -> tuple[int, str | None, Path, list[str]]:
+                    assert work_dir is not None
+                    wt = Path(work_dir)
+                    from agent_workflows import artifact_meta as _meta
+                    from agent_workflows import status_set as _ss
+
+                    plan_rel = "plans/pending/20261124-spc777-01-pln777-implement-companion-spec.ipd.md"
+                    plan_path = wt / ".aw" / "records" / plan_rel
+                    plan_path.parent.mkdir(parents=True, exist_ok=True)
+                    lane_meta_ctx = _ss._meta_context_for_record_path(wt, plan_path)
+                    raw_body = _conforming_plan_text(
+                        id6="pln777", setid="spc777", status="to-review"
+                    )
+                    # Strip leading frontmatter/banner so artifact_meta.create renders cleanly
+                    h1_idx = raw_body.find("# IPD:")
+                    body = raw_body[h1_idx:] if h1_idx >= 0 else raw_body
+                    _meta.create(
+                        "pln777",
+                        "ipd",
+                        {
+                            "status": "to-review",
+                            "title": "Implement companion spec",
+                            "plan_role": "child",
+                            "set": "spc777",
+                            "order": 1,
+                            "work_kind": "chore",
+                            "priority": "medium",
+                            "scope_paths": "app.py",
+                            "item_dependencies": "none",
+                            "from_spec": "spc777",
+                            "author": "tester",
+                            "highest_e_allocated": "01",
+                        },
+                        body,
+                        destination=plan_rel,
+                        project_context=lane_meta_ctx,
+                        actor={"tool": "test"},
+                        message="created.",
+                    )
+                    log_p = run_dir / "spc777.log"
+                    log_p.write_text("produced spec plan\n", encoding="utf-8")
+                    return 0, "sess-spc777", log_p, ["fake-host"]
+
                 runner_shared.execute_item_core(
                     run_dir,
                     state,
@@ -889,38 +1029,37 @@ class CompanionPlanProductionTests(unittest.TestCase):
                     driver_module=oc_runipd,
                 )
 
-            self.assertEqual(item.get("status"), "executed", item)
-            self.assertTrue(item.get("prod_integrated"), item)
-            self.assertEqual(_git_head(target, env), main_head_before)
-            self.assertFalse(_target_has_aw_records(target, env))
-            self.assertNotEqual(_git_head(companion, env), comp_head_before)
+                self.assertEqual(item.get("status"), "executed", item)
+                self.assertTrue(item.get("prod_integrated"), item)
+                self.assertEqual(_git_head(target, env), main_head_before)
+                self.assertFalse(_target_has_aw_records(target, env))
+                self.assertNotEqual(_git_head(companion, env), comp_head_before)
 
-            self.assertFalse(spec_path.exists())
-            impl_spec = records_root / "specs" / "implementing" / spec_name
-            self.assertTrue(impl_spec.is_file())
-            self.assertIn(
-                "- Status: implementing", impl_spec.read_text(encoding="utf-8")
-            )
-            self.assertTrue(
-                (
-                    records_root
-                    / "plans"
-                    / "pending"
-                    / "20261124-spc777-01-pln777-implement-companion-spec.ipd.md"
-                ).is_file()
-            )
-            comp_status_lines = [
-                line
-                for line in subprocess.run(
-                    ["git", "-C", str(companion), "status", "--porcelain"],
-                    env=env,
-                    capture_output=True,
-                    text=True,
-                    check=True,
-                ).stdout.splitlines()
-                if line.strip() and not line.strip().endswith("records/runs/")
-            ]
-            self.assertEqual(comp_status_lines, [], comp_status_lines)
+                comp_status_lines = [
+                    line
+                    for line in subprocess.run(
+                        ["git", "-C", str(companion), "status", "--porcelain"],
+                        env=env,
+                        capture_output=True,
+                        text=True,
+                        check=True,
+                    ).stdout.splitlines()
+                    if line.strip() and not line.strip().endswith("records/runs/")
+                ]
+                self.assertEqual(comp_status_lines, [], comp_status_lines)
+
+                self.assertFalse(spec_path.exists())
+                impl_spec = records_root / "specs" / "implementing" / spec_name
+                self.assertTrue(impl_spec.is_file())
+                assert_field(impl_spec, "status", "implementing")
+                self.assertTrue(
+                    (
+                        records_root
+                        / "plans"
+                        / "pending"
+                        / "20261124-spc777-01-pln777-implement-companion-spec.ipd.md"
+                    ).is_file()
+                )
 
     def test_resolve_companion_lane_path_does_not_resurrect_moved_baseline_artifact(
         self,

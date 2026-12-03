@@ -406,7 +406,7 @@ answer. Two requirements follow, both now fulfilled:
 
 ## 10. Relationship to Legacy `Drift` Convention and Spec Reconciliation
 
-Spec `20260818-1525-01` G6 previously required commands to reuse the TSV `Drift` / `render_agent_drift`
+Spec `20260818-syhlhc-01` G6 previously required commands to reuse the TSV `Drift` / `render_agent_drift`
 convention from `artifact_core.py:247-266`.
 
 **Normative Decision**:
@@ -414,7 +414,7 @@ convention from `artifact_core.py:247-266`.
 - The `0`/`1`/`2` exit classification of `drift_exit_code` carries over unchanged.
 - `Diagnostic` provides bidirectional helpers (`from_drift()` and `to_drift()`) for internal code
   compatibility.
-- This contract formally supersedes the TSV requirement in spec `20260818-1525-01` G6. Exactly one
+- This contract formally supersedes the TSV requirement in spec `20260818-syhlhc-01` G6. Exactly one
   canonical machine format (`aw.agent/v1`) is active.
 
 ---
@@ -495,11 +495,11 @@ These three commands read artifact metadata through the metadata store, a SQLite
 the next command rebuilds it.
 
 - **`aw show <selector> --history`**: Prints the metadata history of every record the selector
-  names, one row per event in sequence order. Before the metadata cutover the rows come from the
-  record's `## Workflow history` lines, in file order, plus one `review` row per review round. With
-  `--agent`, it emits one `result` record whose `evidence` lists `show-match:<count>`,
-  `<id6>-status:<status>` and `<id6>-events:<count>`. With `--json`, the full history is under
-  `data.records[].history`.
+  names, one row per event in `seq` order from its tracked event log (`.aw/records/meta/<id6>.jsonl`),
+  including `create`, `checkpoint`, `transition`, `set`, `unset`, `note`, `rename`, `coverage`,
+  `review`, and imported `legacy` events. With `--agent`, it emits one `result` record whose
+  `evidence` lists `show-match:<count>`, `<id6>-status:<status>` and `<id6>-events:<count>`. With
+  `--json`, the full history is under `data.records[].history`.
 - **`aw show <selector> --format json`**: Prints the record's metadata state as JSON (status, path,
   Set, order, every registry field, `valid` and `defect`) under `data.records[]`. Add `--history` to
   include the events. `--format text`, or no `--format` at all, keeps the existing text view.
@@ -507,14 +507,15 @@ the next command rebuilds it.
 - **Exit codes for `aw show`**: `0` when the records were shown. `2` when the selector names no
   artifact (the Section 11.1 refusal) or when a named record is invalid; the invalid record is
   named with its defect and no stale state is printed.
-- **`aw index rebuild`**: Deletes and rebuilds the metadata cache from the tracked records and
-  reports the counts of artifacts, walkthroughs, review files, events, and valid and invalid
-  records. It writes no tracked file. Exit `0` when every record is valid, `1` when at least one
-  record is invalid (each is named in a diagnostic), `2` when the cache cannot be built.
+- **`aw index rebuild`**: Deletes and rebuilds the metadata cache from the tracked event logs
+  (`.aw/records/meta/*.jsonl`) and reports the counts of artifacts, walkthroughs, review files,
+  events, and valid and invalid records. It writes no tracked file. Exit `0` when every record is
+  valid, `1` when at least one record is invalid (each is named in a diagnostic), `2` when the cache
+  cannot be built.
 - **`aw index plans`, `aw index research`, `aw index prompts`, `aw index all`**: Aliases of
-  `aw index rebuild`. They rebuild the local cache and print one notice; INDEX files are no longer
-  generated. With `--check`, a type spelling runs that type's content drift rules instead, exiting
-  as `aw check <type> --all` would.
+  `aw index rebuild`. They rebuild the local cache and print one notice; `INDEX` files and `--check`
+  index-drift checks are retired (run `aw check <type>` or `aw check meta` to validate records and
+  mirrors).
 
 ## 14. Short-Description Setter: `aw describe`
 
@@ -531,8 +532,8 @@ records, without changing record status.
   - `--summary <text>` or `--clear` (mutually exclusive, one required): set a non-empty single-line
     description (at most 300 characters, no newlines or control characters, leak-clean) or remove
     the field.
-  - `--apply`: write the change to disk and prepend one `describe` history entry (default is
-    dry-run preview with zero disk writes).
+  - `--apply`: append a `set` or `unset` event for `short_description` to
+    `.aw/records/meta/<id6>.jsonl` (default is dry-run preview with zero disk writes).
 - **Preview and apply output**:
   - Preview (default): exits `0` with `status: "preview"`, `applied: false`, `changes` marking
     `applied: false`, and a `next_actions` entry carrying `--apply`. Under `--agent`, emits an
@@ -569,19 +570,15 @@ These two commands verify and repair artifact metadata mirrors through the metad
 - **`aw check meta`**: Checks every spec `4sd62s` Section 4.6 metadata mirror and drift rule over
   `artifact_meta.query`: in-file `id` and `status` mirrors, filename facets (`Set`, order `NN`,
   `id6`, date, and D177 `ace`/`model` attribution), research filename facets, disposition directory
-  alignment, review round headings against cached review rows, and orphan or invalid logs and
-  records.
-  - **Phase B legacy reporting**: In a legacy-format repository (before event logs exist), rows
-    that require event logs (`logged-path` and `orphan-record`) are emitted explicitly as
-    `not-applicable (legacy format)` instead of omitted.
+  alignment, logged `path` alignment, review round headings against cached review rows, and orphan
+  or invalid logs and records.
   - **Reserved `check` target**: `meta` is a reserved word on `aw check <type>`, dispatched before
-    standard artifact-type validation. In phase B, `aw check all` excludes `meta` so existing
-    check-engine rule baselines remain comparable.
+    standard artifact-type validation.
   - **Output modes**: Under `--agent`, emits streaming `aw.agent/v1` `item` records carrying
     `location`, `rule`, `detail`, and `severity`, terminated by a `summary` record carrying `total`,
     `emitted`, `omitted`, `complete`, `checked`, `counts_by_rule`, and `not_applicable` (honoring
     `--limit` and `--fields`). Under `--json`, emits the `CommandResult` dictionary with
-    `data.counts_by_rule` and `data.not_applicable`. Human mode lists each finding, the
+    `data.counts_by_rule` and `data.not_applicable`. Human mode lists each finding, any
     not-applicable rows, per-rule counts, and a summary line.
   - **Exit codes**: `0` when zero findings occur, `1` when one or more drift findings or invalid
     records occur, `2` when the command cannot run (for example outside an `aw` project or when the
@@ -597,9 +594,6 @@ These two commands verify and repair artifact metadata mirrors through the metad
     tail), preview lists every resulting field change and tail note; `--apply` without `--confirm`
     refuses at exit `2` (`diverged-tail-confirm-required`, no files modified) and requires
     `--apply --confirm` to resequence the tail.
-  - **Phase B legacy reporting**: When `<id6>` resolves to a legacy-format record that has no event
-    log or operation journal, exits `0` with `status: "clean"` and summary
-    `nothing to repair (legacy format)`.
   - **Exit codes**: `0` on clean preview, applied repair, or no-op; `2` (`cannot-run`) on invalid
     `id6`, missing project records root, unknown artifact, corrupt log or journal, missing recovery
     source, unreconcilable diverged tail, or diverged tail without `--confirm`.

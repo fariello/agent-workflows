@@ -1,10 +1,9 @@
+---
+subject: mnsbzt
+subject_type: ipd
+---
+<!-- aw-managed: review metadata lives in .aw/records/meta/mnsbzt.jsonl; use aw show mnsbzt; agents read .aw/AGENT_QUICKSTART.md -->
 # Review findings: ipd mnsbzt
-
-- Subject-Id: mnsbzt
-- Subject-Type: ipd
-- Reviewed-At: 2026-11-21
-- Reviewer: antigravity/gemini-4-neon-high
-- Verdict: APPROVE WITH REVISIONS APPLIED
 
 ## Round 1
 

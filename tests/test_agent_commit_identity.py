@@ -117,19 +117,29 @@ def _write_minimal_approved_plan(
     scope_paths: str = "src/app.py",
     kind: str = "child",
 ) -> Path:
-    from tests import support
+    from tests.record_builder import RecordBuilder
 
-    plan_dir = repo / ".aw" / "records" / "plans" / "pending"
     exec_dir = repo / ".aw" / "records" / "plans" / "executed"
-    plan_dir.mkdir(parents=True, exist_ok=True)
     exec_dir.mkdir(parents=True, exist_ok=True)
-    plan_path = plan_dir / f"20261012-{setid}-01-{id6}-demo-plan.ipd.md"
-    t = support.ready_plan_text(
-        plan_id=id6,
-        kind=kind,
-        set_name=setid,
+    plan_path = RecordBuilder(repo).plan(
+        id6=id6,
+        title="demo",
+        when="2026-10-12",
+        set=setid,
+        order=0 if kind == "orchestrator" else 1,
+        slug="demo-plan",
+        plan_role=kind,
+        status="approved",
         scope_paths=scope_paths,
+        item_dependencies="none",
+        priority="medium",
+        work_kind="chore",
+        author="tester",
+        approval="2026-10-12, human: approved",
+        readiness="go-pending-approval",
     )
+    assert isinstance(plan_path, Path)
+    t = plan_path.read_text(encoding="utf-8")
     t = t.replace("- [ ] E-01 ", "- [x] E-01 ", 1).replace(
         "  - Execution state: pending", "  - Execution state: performed", 1
     )
@@ -243,7 +253,7 @@ def test_c_finalize_through_ipd_lifecycle(
     app1.write_text("x = 1\n", encoding="utf-8")
     plan1 = _write_minimal_approved_plan(repo1, id6="abc123", scope_paths="src/app.py")
     subprocess.run(
-        ["git", "add", "src/app.py", str(plan1.relative_to(repo1))],
+        ["git", "add", "src/app.py", ".aw"],
         cwd=repo1,
         check=True,
         capture_output=True,
@@ -297,7 +307,7 @@ def test_c_finalize_through_ipd_lifecycle(
     app2.write_text("x = 1\n", encoding="utf-8")
     plan2 = _write_minimal_approved_plan(repo2, id6="def456", scope_paths="src/app.py")
     subprocess.run(
-        ["git", "add", "src/app.py", str(plan2.relative_to(repo2))],
+        ["git", "add", "src/app.py", ".aw"],
         cwd=repo2,
         check=True,
         capture_output=True,
@@ -672,7 +682,7 @@ def test_i_no_double_trailers_on_driver_and_remaining_call_sites(
         tmp_path / "review_repo", name="Jane Dev", email="jane@example.com"
     )
     plan = _write_minimal_approved_plan(repo, id6="abc123")
-    subprocess.run(["git", "add", str(plan.relative_to(repo))], cwd=repo, check=True)
+    subprocess.run(["git", "add", ".aw"], cwd=repo, check=True)
     subprocess.run(["git", "commit", "-m", "add plan"], cwd=repo, check=True)
 
     handle = worktree_lease.allocate_worktree(repo, "abc123")
@@ -771,7 +781,7 @@ def test_i_no_double_trailers_on_driver_and_remaining_call_sites(
         cov_repo, id6="orc123", kind="orchestrator"
     )
     subprocess.run(
-        ["git", "add", str(orch_plan.relative_to(cov_repo))],
+        ["git", "add", ".aw"],
         cwd=cov_repo,
         check=True,
     )

@@ -1,3 +1,8 @@
+---
+id: 852jpc
+status: not-executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/852jpc.jsonl; use `aw show 852jpc`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: 1041-01 SPLIT executed correctly, but the suite gained a new error (attribute + fix)
 
 RETIRED 2026-07-12: both findings are now resolved elsewhere, so this corrective IPD is no longer
@@ -8,24 +13,18 @@ scope / validate-before-executed" rule) is now carried by AGENTS.md item 6 ("Val
 and DECISIONS D64, with the residual scope-guard clause tracked by IPD 20260712-auto-approved-00-7w8b8u-auto-approved-status-for-mechanical-correctives. Nothing left
 for this IPD to do; not executed, retired per D45/D47.
 
-- Date: 2026-07-12
-- Concern: correctness / test-suite integrity. Verify-execution cross-check of Gemini's execution of
-  `20260712-1041-01-scope-review-gemini-bugs-tests-execution` (commit 5160baf). The SPLIT itself was
-  done correctly and honestly. BUT the full suite now reports a NEW error that was not present as a
-  clean 2-failure baseline, and it is order-dependent (passes in isolation). This IPD records the
-  verdict and scopes the fix.
-- Scope: `tests/` test-isolation fix + attribution; plus a NOT-DONE process item (OQ2 of 1041-01 was
-  never implemented). No product-code change expected.
-- Status: not-executed
-- Author: opencode (its_direct/pt3-claude-opus-4.8-1m-us)
-- Id: 852jpc
-- Set: verify-1041 (verify 1041 split ok but suite error)
-- Order: 0
+## Concern
 
-## Workflow history
+correctness / test-suite integrity. Verify-execution cross-check of Gemini's execution of
+`20260712-1041-01-scope-review-gemini-bugs-tests-execution` (commit 5160baf). The SPLIT itself was
+done correctly and honestly. BUT the full suite now reports a NEW error that was not present as a
+clean 2-failure baseline, and it is order-dependent (passes in isolation). This IPD records the
+verdict and scopes the fix.
 
-- 2026-07-12 to-review (its_direct/pt3-claude-opus-4.8-1m-us): produced by a manual verify-execution
-  of commit 5160baf.
+## Scope
+
+`tests/` test-isolation fix + attribution; plus a NOT-DONE process item (OQ2 of 1041-01 was
+never implemented). No product-code change expected.
 
 ## Verify-execution verdict: MOSTLY MATCHES, with 2 gaps. NO-GO until the suite is green + OQ2 handled.
 

@@ -1,10 +1,9 @@
+---
+subject: g8q99a
+subject_type: ipd
+---
+<!-- aw-managed: review metadata lives in .aw/records/meta/g8q99a.jsonl; use aw show g8q99a; agents read .aw/AGENT_QUICKSTART.md -->
 # Review: Make aw sanitize --fix rewrite the Windows home class it already detects
-
-- Subject-Id: g8q99a
-- Subject-Type: ipd
-- Reviewed-At: 2026-10-02
-- Reviewer: opencode its_direct/pt3-claude-opus-5.5-1m-us
-- Verdict: REVIEWED - OPEN QUESTIONS
 
 ## Round 1
 

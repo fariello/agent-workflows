@@ -1,11 +1,9 @@
+---
+subject: 121j2r
+subject_type: ipd
+---
+<!-- aw-managed: review metadata lives in .aw/records/meta/121j2r.jsonl; use aw show 121j2r; agents read .aw/AGENT_QUICKSTART.md -->
 # Review findings: plan 121j2r
-
-- Subject-Id: 121j2r
-- Subject-Type: ipd
-- Reviewed-At: 2026-09-29
-- Reviewer: opencode/its_direct/pt3-claude-opus-5-1m-us
-- Verdict: APPROVE WITH REVISIONS APPLIED
-- Findings: PR-B01 (MEDIUM, fixed), PR-B02 (MEDIUM, fixed), PR-B03 (MEDIUM, fixed), PR-B04 (LOW, fixed), PR-B05 (LOW, fixed)
 
 ## Round 1
 

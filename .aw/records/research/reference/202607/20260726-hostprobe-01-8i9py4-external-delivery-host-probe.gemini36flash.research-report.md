@@ -1,16 +1,8 @@
 ---
 id: 8i9py4
-created: 20260726
-set: hostprobe
-order: 01
-topic: []
-model: gemini36flash
-kind: research-report
 status: reference
-outcome: adopted
-summary: Migrated from 20260726-hostprobe-01-8i9py4-external-delivery-host-probe.gemini36flash.research-report.md.
-consumed-by: []
 ---
+<!-- aw-managed: metadata lives in .aw/records/meta/8i9py4.jsonl; use `aw show 8i9py4`; agents read .aw/AGENT_QUICKSTART.md -->
 # External Delivery Host Probe: Out-of-Repo Workflow Resolution & Skill Discovery Across AI Coding Hosts
 
 **Date**: July 25, 2026
@@ -19,6 +11,10 @@ consumed-by: []
 **Status**: Completed Research Deliverable
 
 ---
+
+## Summary
+
+Migrated from 20260726-hostprobe-01-8i9py4-external-delivery-host-probe.gemini36flash.research-report.md.
 
 ## 1. Executive Summary
 

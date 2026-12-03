@@ -85,54 +85,45 @@ def _mk_set(root: Path, *, statuses=None, with_table=True, cross=None):
     statuses = statuses or {1: "approved", 2: "approved", 3: "approved"}
     cross = cross or {1: "none", 2: "none", 3: "01, 02"}
     plans_dir = root / ".aw" / "records" / "plans"
-    pending = plans_dir / "pending"
-    pending.mkdir(parents=True, exist_ok=True)
     names = {
         0: "20260823-s-00-orc000-orchestrator.ipd.md",
         1: "20260823-s-01-aaaaaa-one.ipd.md",
         2: "20260823-s-02-bbbbbb-two.ipd.md",
         3: "20260823-s-03-cccccc-three.ipd.md",
     }
-    rb = RecordBuilder()
+    slugs = {0: "orchestrator", 1: "one", 2: "two", 3: "three"}
+    rb = RecordBuilder(root)
     if with_table:
         rows = [(o, names[o], cross[o]) for o in (1, 2, 3)]
-        (pending / names[0]).write_text(
-            str(
-                rb.plan(
-                    id6="orc000",
-                    kind="orchestrator",
-                    title="x",
-                    when="2026-08-23",
-                    set="s",
-                    order=0,
-                    status="approved",
-                    scope_paths="grandfathered",
-                    approval=_APPROVAL,
-                    body=_orchestrator_body(rows),
-                    text_only=True,
-                )
-            ),
-            encoding="utf-8",
+        rb.plan(
+            id6="orc000",
+            kind="orchestrator",
+            title="x",
+            slug=slugs[0],
+            when="2026-08-23",
+            set="s",
+            order=0,
+            status="approved",
+            scope_paths="grandfathered",
+            approval=_APPROVAL,
+            body=_orchestrator_body(rows),
+            disposition="pending",
         )
     ids = {1: "aaaaaa", 2: "bbbbbb", 3: "cccccc"}
     for o in (1, 2, 3):
-        (pending / names[o]).write_text(
-            str(
-                rb.plan(
-                    id6=ids[o],
-                    kind="child",
-                    title="x",
-                    when="2026-08-23",
-                    set="s",
-                    order=o,
-                    status=statuses[o],
-                    scope_paths="grandfathered",
-                    approval=_APPROVAL if statuses[o] == "approved" else None,
-                    body=_child_ipd(),
-                    text_only=True,
-                )
-            ),
-            encoding="utf-8",
+        rb.plan(
+            id6=ids[o],
+            kind="child",
+            title="x",
+            slug=slugs[o],
+            when="2026-08-23",
+            set="s",
+            order=o,
+            status=statuses[o],
+            scope_paths="grandfathered",
+            approval=_APPROVAL if statuses[o] == "approved" else None,
+            body=_child_ipd(),
+            disposition="pending",
         )
     return plans_dir
 
@@ -529,48 +520,39 @@ class TestFallbackIsNeverSilent(unittest.TestCase):
     guarantee that survives a table shape no future parser understands."""
 
     def _set(self, orch_body: str):
-        d = Path(self.tmp.name)
-        pending = d / "pending"
-        pending.mkdir(parents=True, exist_ok=True)
-        rb = RecordBuilder()
-        (pending / "20260101-s-00-oooooo-orc.ipd.md").write_text(
-            str(
-                rb.plan(
-                    id6="oooooo",
-                    kind="orchestrator",
-                    title="x",
-                    when="2026-08-23",
-                    set="s",
-                    order=0,
-                    status="approved",
-                    scope_paths="grandfathered",
-                    approval=_APPROVAL,
-                    body=orch_body,
-                    text_only=True,
-                )
-            ),
-            encoding="utf-8",
+        root = Path(self.tmp.name)
+        plans_dir = root / ".aw" / "records" / "plans"
+        rb = RecordBuilder(root)
+        rb.plan(
+            id6="oooooo",
+            kind="orchestrator",
+            title="x",
+            slug="orc",
+            when="2026-08-23",
+            set="s",
+            order=0,
+            status="approved",
+            scope_paths="grandfathered",
+            approval=_APPROVAL,
+            body=orch_body,
+            disposition="pending",
         )
         for i, pid in ((1, "aaaaaa"), (2, "bbbbbb")):
-            (pending / f"20260101-s-0{i}-{pid}-c.ipd.md").write_text(
-                str(
-                    rb.plan(
-                        id6=pid,
-                        kind="child",
-                        title="x",
-                        when="2026-08-23",
-                        set="s",
-                        order=i,
-                        status="approved",
-                        scope_paths="grandfathered",
-                        approval=_APPROVAL,
-                        body=_child_ipd(),
-                        text_only=True,
-                    )
-                ),
-                encoding="utf-8",
+            rb.plan(
+                id6=pid,
+                kind="child",
+                title="x",
+                slug="c",
+                when="2026-08-23",
+                set="s",
+                order=i,
+                status="approved",
+                scope_paths="grandfathered",
+                approval=_APPROVAL,
+                body=_child_ipd(),
+                disposition="pending",
             )
-        return sp.resolve_set(d, "s")
+        return sp.resolve_set(plans_dir, "s")
 
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
@@ -615,7 +597,9 @@ class TestFallbackIsNeverSilent(unittest.TestCase):
                 ],
             )
         )
-        m = sp.compile_manifest(inv, Path(self.tmp.name), base_head="x")
+        m = sp.compile_manifest(
+            inv, Path(self.tmp.name) / ".aw" / "records" / "plans", base_head="x"
+        )
         human = sp.render_plan_only_human(m)
         self.assertIn("WARNING", human)
         self.assertIn("INFERRED", human)

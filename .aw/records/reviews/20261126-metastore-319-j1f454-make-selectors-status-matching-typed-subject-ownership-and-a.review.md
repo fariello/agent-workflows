@@ -1,10 +1,9 @@
+---
+subject: j1f454
+subject_type: ipd
+---
+<!-- aw-managed: review metadata lives in .aw/records/meta/j1f454.jsonl; use aw show j1f454; agents read .aw/AGENT_QUICKSTART.md -->
 # Review findings: ipd j1f454
-
-- Subject-Id: j1f454
-- Subject-Type: ipd
-- Reviewed-At: 2026-11-26
-- Reviewer: antigravity/gemini
-- Verdict: APPROVE WITH REVISIONS APPLIED
 
 ## Round 1
 

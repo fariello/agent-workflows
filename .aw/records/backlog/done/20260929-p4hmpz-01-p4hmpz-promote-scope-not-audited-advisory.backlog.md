@@ -1,16 +1,8 @@
-- Id: p4hmpz
-- Status: done
-- Graduated-To: p4hmpz
-- Set: p4hmpz
-- Priority: low
-- Work-Kind: followup
-- Summary: Decide whether the scope-not-audited advisory from plan iqtt8d should be promoted from info to a gating severity, on a measured residual rate
-
-## Workflow history
-- 2026-10-08 done (aw backlog): closed by aw agy run: IPD t6ledu executed (every IPD carrier is executed and this run executed .aw/records/plans/executed/20261001-p4hmpz-01-t6ledu-decide-the-scope-not-audited-advisory-s-severity-on-a-measur.ipd.md); evidence .aw/records/plans/executed/20261001-p4hmpz-01-t6ledu-decide-the-scope-not-audited-advisory-s-severity-on-a-measur.ipd.md
-- 2026-10-01 set (aw backlog): graduated by run run-20260930T053024Z-3198670: t6ledu
-- 2026-09-29 created (aw backlog): Filed as the durable carrier for OQ-01 of plan iqtt8d (Set fkmjoy).
-
+---
+id: p4hmpz
+status: done
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/p4hmpz.jsonl; use `aw show p4hmpz`; agents read .aw/AGENT_QUICKSTART.md -->
 CARRIER for OQ-01 of plan `iqtt8d` (Set `fkmjoy`, from backlog `fkmjoy`).
 
 THE QUESTION. Plan `iqtt8d` adds a `check_engine` advisory that names an in-flight execution whose declared scope could NOT be audited (its lane holds work but no lane candidate's HEAD descends from the receipt's frozen `base_head`). It ships at `info` severity, which by `artifact_core.drift_exit_code` cannot fail a gate. Should it ever become `warning` or `error`?
@@ -24,3 +16,7 @@ THE RISK OF PROMOTING BLIND, stated because it is the reason for the gate. The a
 OWNER: maintainer. This is a risk-appetite call, not a technical one.
 
 PRECONDITION: plan `iqtt8d` must be executed first, since the advisory does not exist until it lands.
+
+## Summary
+
+Decide whether the scope-not-audited advisory from plan iqtt8d should be promoted from info to a gating severity, on a measured residual rate

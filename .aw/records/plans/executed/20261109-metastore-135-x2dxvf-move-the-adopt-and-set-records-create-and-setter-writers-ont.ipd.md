@@ -1,34 +1,19 @@
+---
+id: x2dxvf
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/x2dxvf.jsonl; use `aw show x2dxvf`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Move the adopt and set_records create and setter writers onto artifact_meta
-
-- Date: 2026-11-09
-- Kind: child
-- Concern: Spec `4sd62s` section 7 step 4 requires every metadata writer to write through `artifact_meta` in phase B. Today `agent_workflows/artifact_adopt.py` (`apply_adoption`) and `agent_workflows/set_records.py` (`write_walkthrough`, `promote_question_to_backlog`, `close_on_answer`) still build or rewrite metadata and write files by hand (measured at `8873fbf3a`: `rg -c "atomic_write\(|write_text\(|git_mv\("` finds 1 hit in `artifact_adopt.py` inside `apply_adoption` and 6 hits in `set_records.py`, 3 across `write_walkthrough`, `promote_question_to_backlog`, and `close_on_answer` plus 3 non-metadata projection writes in `write_local_projections`). This plan is part of `n5sxxk` (itself part of `xexn45`), split 2026-11-09 so each item names one writer concern.
-- Scope: Register `walkthrough` fields (`set`, `order`, `target_id`) plus statusless walkthrough creation and verbatim-body `research` YAML creation in `agent_workflows/artifact_meta.py`, move `agent_workflows/artifact_adopt.py::apply_adoption`, `agent_workflows/set_records.py::write_walkthrough`, and `agent_workflows/set_records.py::promote_question_to_backlog` onto `artifact_meta.create` (`n5sxxk` E-01 adopt and walkthrough subsets plus E-02 question-promotion subset), move `agent_workflows/set_records.py::close_on_answer` onto `artifact_meta.append` (`n5sxxk` E-02 close-on-answer subset), and remove unused `_extract_body` from `agent_workflows/set_records.py`. Depends on `jlwedt`, which registers `backlog` creation fields (`set` and migration-only `summary`), widens initial `backlog` statuses (`blocked`), and supports headerless backlog creation layout in `artifact_meta`. EXCLUDES: research CLI writers (`s95hj6`), scaffold and prompts (`ernmom`), creation-time `short_description` (`py2vu9`, `fekdwv`), and `set_records.write_local_projections` (generated projection files recorded in `xexn45` F-09, not metadata).
-- Scope-Paths: agent_workflows/artifact_adopt.py, agent_workflows/set_records.py, agent_workflows/artifact_meta.py, .aw/records/plans/pending/20261109-metastore-135-x2dxvf-move-the-adopt-and-set-records-create-and-setter-writers-ont.ipd.md
-- Item-Dependencies: executed:tve77h, executed:2xwb9b, executed:7yr827, executed:g6tw94, executed:jlwedt
-- Status: executed
-- Readiness: go-pending-approval
-- Review-Depth: complex
-- From-Spec: 4sd62s
-- Work-Kind: feature
-- Priority: high
-- Blocks-Release: next
-- Set: metastore
-- Order: 135
-- Highest E allocated: 05
-- Author: opencode its_direct/pt3-claude-opus-5.5-1m-us
-- Id: x2dxvf
 
 > Write and proofread this plan per the technical writing standard, `.aw/system/workflows/technical-writing/technical-writing.md` (`.agents/workflows/technical-writing/technical-writing.md` in a legacy-layout install), including requirement 12 (diagrams).
 
-## Workflow history
-- 2026-11-17 executed (aw agy run model=Gemini-4-Hydrogen-High): aw agy run self-finalize: x2dxvf verified (set metastore, attempt 1).
-- 2026-11-16 approved (aw set): status set to approved
-- 2026-11-14 reviewed (aw set): APPROVE WITH REVISIONS APPLIED; PR-001..PR-005 FIXED
+## Concern
 
-- 2026-11-14 /plan-review (antigravity/gemini): APPROVE WITH REVISIONS APPLIED; PR-001..PR-005 FIXED; review record .aw/records/reviews/20261109-metastore-135-x2dxvf-move-the-adopt-and-set-records-create-and-setter-writers-ont.review.md
-- 2026-11-09 to-review (opencode its_direct/pt3-claude-opus-5.5-1m-us): split from n5sxxk (round 3, research nj8zdp guidance).
-- 2026-11-09 draft (opencode its_direct/pt3-claude-opus-5.5-1m-us): created.
+Spec `4sd62s` section 7 step 4 requires every metadata writer to write through `artifact_meta` in phase B. Today `agent_workflows/artifact_adopt.py` (`apply_adoption`) and `agent_workflows/set_records.py` (`write_walkthrough`, `promote_question_to_backlog`, `close_on_answer`) still build or rewrite metadata and write files by hand (measured at `8873fbf3a`: `rg -c "atomic_write\(|write_text\(|git_mv\("` finds 1 hit in `artifact_adopt.py` inside `apply_adoption` and 6 hits in `set_records.py`, 3 across `write_walkthrough`, `promote_question_to_backlog`, and `close_on_answer` plus 3 non-metadata projection writes in `write_local_projections`). This plan is part of `n5sxxk` (itself part of `xexn45`), split 2026-11-09 so each item names one writer concern.
+
+## Scope
+
+Register `walkthrough` fields (`set`, `order`, `target_id`) plus statusless walkthrough creation and verbatim-body `research` YAML creation in `agent_workflows/artifact_meta.py`, move `agent_workflows/artifact_adopt.py::apply_adoption`, `agent_workflows/set_records.py::write_walkthrough`, and `agent_workflows/set_records.py::promote_question_to_backlog` onto `artifact_meta.create` (`n5sxxk` E-01 adopt and walkthrough subsets plus E-02 question-promotion subset), move `agent_workflows/set_records.py::close_on_answer` onto `artifact_meta.append` (`n5sxxk` E-02 close-on-answer subset), and remove unused `_extract_body` from `agent_workflows/set_records.py`. Depends on `jlwedt`, which registers `backlog` creation fields (`set` and migration-only `summary`), widens initial `backlog` statuses (`blocked`), and supports headerless backlog creation layout in `artifact_meta`. EXCLUDES: research CLI writers (`s95hj6`), scaffold and prompts (`ernmom`), creation-time `short_description` (`py2vu9`, `fekdwv`), and `set_records.write_local_projections` (generated projection files recorded in `xexn45` F-09, not metadata).
 
 ## Goal
 

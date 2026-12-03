@@ -1,17 +1,8 @@
 ---
 id: f6i3z2
-created: 20260821
-set: awoptimize
-order: 02
-topic: [evidence, provenance, experiments]
-model:
-kind: reference-research
 status: reference
-outcome: adopted
-summary: Evidence and source appendix: source ledger, repository evidence, experiment ledger, unverified claims, and probes
-consumed-by: [p070c8]
 ---
-
+<!-- aw-managed: metadata lives in .aw/records/meta/f6i3z2.jsonl; use `aw show f6i3z2`; agents read .aw/AGENT_QUICKSTART.md -->
 # Agent Workflows Optimal Architecture: Evidence and Source Appendix
 
 - Research date: 2026-08-21
@@ -20,6 +11,10 @@ consumed-by: [p070c8]
 - Reviewed commit: `a2110e96b980fbf778027f1676a73774cb819292`
 - Commit date recorded by Git: 2026-08-20T17:33:16-04:00
 - Evidence policy: documented facts, repository observations, executed probes, and inferences are labeled separately. A source saying that a feature exists is not evidence that it works in this repository.
+
+## Summary
+
+Evidence and source appendix: source ledger, repository evidence, experiment ledger, unverified claims, and probes
 
 ## 1. Source ledger
 

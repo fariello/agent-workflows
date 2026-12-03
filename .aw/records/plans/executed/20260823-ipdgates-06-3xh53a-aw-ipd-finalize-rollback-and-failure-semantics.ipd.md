@@ -1,27 +1,17 @@
+---
+id: 3xh53a
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/3xh53a.jsonl; use `aw show 3xh53a`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: aw ipd finalize rollback and failure semantics
 
-- Date: 2026-08-23
-- Kind: child
-- Concern: The finalize transaction (Order 04) performs several steps (history append, status set, file move, index refresh, path-scoped commit, post-transition lint). If a step fails, a partial transition (e.g. plan moved + status set but no commit, or a post-commit lint failure) leaves the repo in an inconsistent, misleading state. Without explicit two-phase failure semantics, a failed finalize could look like a success or strand the plan half-transitioned.
-- Scope: Add crash-safe two-phase failure semantics to `aw ipd finalize` and its adversarial tests. Touch: the single-IPD lifecycle module (from Orders 03/04/05), tests/test_ipd_lifecycle_cli.py, and the lifecycle spec/workflow/help through their managed owners. DEPENDS ON Order 05: rollback wraps the COMPLETE finalize transaction, which by this point includes the forward transition (Order 04) AND the two-way scope reconciliation (Order 05); rollback must therefore preserve or unwind reconciliation-side effects too. Reuse the repository's canonical `.aw/state/runtime/` transaction-journal + lock pattern rather than an in-memory-only snapshot. Does NOT change the forward happy path (Order 04) or the reconciliation policy (Order 05) beyond wrapping them in recovery, and does NOT remove the raw bypass (Order 07).
-- Scope-Paths: grandfathered
-- Status: executed
-- Set: ipdgates
-- Order: 6
-- Highest E allocated: 04
-- Author: opencode (its_direct/pt3-claude-opus-4.8-1m-us)
-- Id: 3xh53a
+## Concern
 
-## Workflow history
-- 2026-08-24 executed (opencode/its_direct/pt3-claude-opus-4.8): Implemented aw ipd finalize crash-safe two-phase failure semantics; dogfooded via begin/finalize.
-- 2026-08-24 executed (opencode its_direct/pt3-claude-opus-4.8-1m-us, ipdrunner run-20260824T150827Z-2301181): E-01..E-04 performed, V-01..V-04 verified. Added crash-safe two-phase failure semantics to aw ipd finalize (agent_workflows/ipd_lifecycle.py): exclusive writer lock + durable phase-journal under .aw/state/runtime/ (reusing the layout_migration.MigrationManager pattern), idempotent journal-driven pre-commit rollback (restore plan bytes/path + exact owned Git-index entries, regenerate index, preserve disjoint dirty/staged work, unknown-outcome on incompatible concurrent change), observed-state commit-boundary classification (committed-incomplete/unknown-outcome), and same-command post-commit resume that reruns only post-transition with no history rewrite; receipt consumed only on COMPLETE. Added 12 RollbackFailureSemanticsTests. Documented in the ipd-lifecycle workflow doc + spec Section 11 (aw specs note). No new CLI flag/verb was needed (same-command resume; fault-injection is a test-only kwarg) so scope stayed within the fence. No material question required a decision. pytest -n auto = 2280 passed, 1 skipped. Status set to executed and finalized via aw ipd finalize (dogfood).
-- 2026-08-24 approved (aw set, --by-human): status set to approved
+The finalize transaction (Order 04) performs several steps (history append, status set, file move, index refresh, path-scoped commit, post-transition lint). If a step fails, a partial transition (e.g. plan moved + status set but no commit, or a post-commit lint failure) leaves the repo in an inconsistent, misleading state. Without explicit two-phase failure semantics, a failed finalize could look like a success or strand the plan half-transitioned.
 
-- 2026-08-23 /plan-review (codex/gpt-5.6-sol): APPROVE WITH REVISIONS APPLIED. PR-001 (HIGH: the snapshot existed only conceptually/in memory and could not recover a crash or interruption; added an atomic runtime journal, finalize lock, idempotent recovery, and crash fault injection, reusing the layout-migration transaction pattern); PR-002 (HIGH: blindly restoring INDEX bytes and merely unstaging could clobber concurrent index/staging work; added exact owned-path Git-index preservation, deterministic index regeneration after plan restore, collision checks, and staged/disjoint concurrency tests); PR-003 (HIGH: post-commit INCOMPLETE had no executable resume contract and the receipt alone did not define commit-outcome ambiguity; added journal phases, commit-outcome classification, same-command post-commit resume, and fail-closed unknown-outcome handling); PR-004 (MEDIUM: E-01 bundled journal ownership, rollback, post-commit recovery, and observability into one pass; decomposed them into focused E/V items). No blocking OQ.
-- 2026-08-23 draft (opencode its_direct/pt3-claude-opus-4.8-1m-us): created (split from 39fz2x E-04, the rollback/failure-semantics portion, per the reviewer's density finding).
-- 2026-08-23 /plan-review (opencode its_direct/pt3-claude-opus-4.8-1m-us): APPROVE WITH REVISIONS APPLIED. Verified artifact_core.git_mv (artifact_core.py:136), Order 04 exists and its OQ-01 is resolved consistently (path-overlap policy, commit 8fd5454 by a concurrent agent). PR-001 (rollback mechanism was underspecified - "track each mutation" doesn't restore in-place status/history edits; added explicit SNAPSHOT-and-restore of the plan's original bytes/path + the INDEX bytes, plus the ordering invariant that all mutations are working-tree-only before the single last commit, so rollback = discard this plan's own working-tree changes without touching concurrent agents' files); PR-002 (index must be restored on rollback, not just the plan file - E-01/V-01/E-02 now assert INDEX byte-restore, including a failure injected AFTER the index rewrite); PR-003 (post-commit INCOMPLETE must be durably detectable, not just printed - finalize leaves the begin receipt UNCONSUMED so a later query distinguishes committed-but-incomplete from cleanly-executed). Step-0 records the inherited concurrency policy. No blocking OQ.
-- 2026-08-23 renumber (opencode its_direct/pt3-claude-opus-4.8-1m-us): Order 05 -> 06 to make room for a new Order 05 (finalize two-way scope reconciliation, per DECISIONS.md D141). Filename + front-matter Order updated via `aw rename`; reset to `to-review` because the rollback now wraps a finalize that includes the new reconciliation step (a later child), and the numbering context changed.
-- 2026-08-23 consistency-fix (opencode its_direct/pt3-claude-opus-4.8-1m-us): post-renumber Set audit - declared the explicit dependency on Order 05 in Scope (body previously named only Order 04, contradicting orchestrator 00's table which says 06 depends on 05); corrected the Deferred line "Removing the raw bypass: Order 06" -> "Order 07".
+## Scope
+
+Add crash-safe two-phase failure semantics to `aw ipd finalize` and its adversarial tests. Touch: the single-IPD lifecycle module (from Orders 03/04/05), tests/test_ipd_lifecycle_cli.py, and the lifecycle spec/workflow/help through their managed owners. DEPENDS ON Order 05: rollback wraps the COMPLETE finalize transaction, which by this point includes the forward transition (Order 04) AND the two-way scope reconciliation (Order 05); rollback must therefore preserve or unwind reconciliation-side effects too. Reuse the repository's canonical `.aw/state/runtime/` transaction-journal + lock pattern rather than an in-memory-only snapshot. Does NOT change the forward happy path (Order 04) or the reconciliation policy (Order 05) beyond wrapping them in recovery, and does NOT remove the raw bypass (Order 07).
 
 ## Goal
 

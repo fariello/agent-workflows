@@ -1,17 +1,8 @@
-- Id: z63xoh
-- Status: done
-- Graduated-To: z63xoh
-- Blocks-Release: next
-- Set: z63xoh
-- Priority: medium
-- Work-Kind: bug
-- Summary: runs show exits 2 on ledger corruption where every other site exits 5 (EXIT_CORRUPTED_LEDGER)
-
-## Workflow history
-- 2026-09-30 set (aw backlog): closed by aw oc run: IPD fuuw94 executed (every IPD carrier is executed and this run executed .aw/records/plans/executed/20260928-z63xoh-01-fuuw94-return-exit-corrupted-ledger-from-the-three-run-readers-that.ipd.md); evidence .aw/records/plans/executed/20260928-z63xoh-01-fuuw94-return-exit-corrupted-ledger-from-the-three-run-readers-that.ipd.md
-- 2026-09-28 set (aw backlog): graduated by run run-20260928T034313Z-2200079: fuuw94
-- 2026-09-18 created (aw backlog): runs show exits 2 on ledger corruption where every other site exits 5 (EXIT_CORRUPTED_LEDGER)
-
+---
+id: z63xoh
+status: done
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/z63xoh.jsonl; use `aw show z63xoh`; agents read .aw/AGENT_QUICKSTART.md -->
 Found while consolidating tests (test_run_recovery_cli.py).
 
 WHAT: `aw runs show` on a corrupted ledger returns exit code 2. Four other
@@ -39,3 +30,7 @@ DECISION NEEDED (not assumed here): whether `show` should return 5 like its
 siblings, or whether `show` is deliberately lenient because it is a read-only
 inspection verb. If the latter, the constant should still be used for the
 payload and the divergence documented at the definition site.
+
+## Summary
+
+runs show exits 2 on ledger corruption where every other site exits 5 (EXIT_CORRUPTED_LEDGER)

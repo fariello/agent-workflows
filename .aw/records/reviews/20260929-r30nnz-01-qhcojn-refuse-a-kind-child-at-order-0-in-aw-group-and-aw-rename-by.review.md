@@ -1,11 +1,9 @@
+---
+subject: qhcojn
+subject_type: ipd
+---
+<!-- aw-managed: review metadata lives in .aw/records/meta/qhcojn.jsonl; use aw show qhcojn; agents read .aw/AGENT_QUICKSTART.md -->
 # Review findings: plan qhcojn
-
-- Subject-Id: qhcojn
-- Subject-Type: ipd
-- Reviewed-At: 2026-09-29
-- Reviewer: opencode/its_direct/pt3-claude-opus-5-1m-us
-- Verdict: APPROVE WITH REVISIONS APPLIED
-- Findings: PR-A01 (MEDIUM, fixed), PR-A02 (MEDIUM, fixed), PR-A03 (MEDIUM, fixed), PR-A04 (LOW, fixed), PR-A05 (LOW, fixed), PR-A06 (LOW, fixed)
 
 ## Round 1
 

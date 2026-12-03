@@ -1,11 +1,13 @@
+---
+subject: xtklpd
+subject_type: ipd
+---
+<!-- aw-managed: review metadata lives in .aw/records/meta/xtklpd.jsonl; use aw show xtklpd; agents read .aw/AGENT_QUICKSTART.md -->
 # Review: report a stranded lane honestly instead of as a completed run (child xtklpd, Set integearn)
 
-- Subject-Id: xtklpd
-- Subject-Type: ipd
-- Reviewed-At: 2026-09-08
-- Reviewer: opencode its_direct/pt3-claude-opus-5-1m-us
-- Verdict: REVIEWED - OPEN QUESTIONS
-- Readiness: no-go
+## Readiness
+
+no-go
 
 ## Round 1
 

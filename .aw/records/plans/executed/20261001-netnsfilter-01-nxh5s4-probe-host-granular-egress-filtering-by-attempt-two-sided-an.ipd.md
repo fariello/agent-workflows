@@ -1,36 +1,17 @@
+---
+id: nxh5s4
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/nxh5s4.jsonl; use `aw show nxh5s4`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Probe host-granular egress filtering by attempt, two-sided and hermetic
 
-- Date: 2026-10-01
-- Kind: child
-- Concern: Spec `25kzda` 5.2 requires the host descriptor to answer, from probe evidence, whether the host can deny push-capable network routes. Nothing answers it. `supports_deny_push` was removed by plan `01reg8` precisely because it was declared and never probed, and the Landlock route measured in research `uq4y6q` cannot answer it at all because its rules are port-only. The prerequisite for any honest answer is a capability decided by an EXECUTED attempt at the only mechanism that can express a destination partition.
-- Scope: Add ONE capability, `supports_egress_filtering`, decided by an executed two-sided hermetic probe that creates a network namespace, proves egress is denied by default, and proves a parent-held control channel remains reachable. The probe needs no external network. The capability gates NO action, adds NO finding code, and is NOT named for push denial.
-- Scope-Paths: agent_workflows/host_sandbox_profile.py, tests/test_host_sandbox_profile.py, tests/test_host_capability_extension.py
-- Item-Dependencies: none
-- Status: executed
-- Readiness: go-pending-approval
-- From-Backlog: sv9ce4
-- From-Spec: 25kzda
-- Work-Kind: feature
-- Priority: low
-- Set: netnsfilter
-- Order: 1
-- Highest E allocated: 05
-- Author: opencode its_direct/pt3-claude-opus-5-1m-us
-- Id: nxh5s4
+## Concern
 
-## Workflow history
-- 2026-10-09 executed (aw agy run model=Gemini-3.8-Flash-High): aw agy run self-finalize: nxh5s4 verified (set netnsfilter, attempt 1). [Scope reconciliation - out-of-scope .aw/records/backlog/open/20261009-4dktme-01-4dktme-test-collision-guard-bites-by-mutation-fails-becau.backlog.md: changed by the plan's approved execution (auto-reconciled by aw agy run); out-of-scope .aw/records/backlog/open/20261009-6dmayw-01-6dmayw-runner-safety-probe-execution-uncached-in-test-sui.backlog.md: changed by the plan's approved execution (auto-reconciled by aw agy run)]
-- 2026-10-08 approved (aw set): status set to approved
-- 2026-10-07 reviewed (aw set): REVIEWED - OPEN QUESTIONS; PR-101..PR-104 FIXED (round 2); OQ-03 non-blocking, open
-- 2026-10-07 /plan-review (opencode/its_direct/pt3-claude-opus-5.5-1m-us): REVIEWED - OPEN QUESTIONS; PR-101 (MEDIUM, fixed: F-5/OQ-02 per-item probe cost is stale, runners now freeze the descriptor per run via ensure_frozen_host_capabilities; resumed-run default False recorded), PR-102 (LOW, fixed: V-03 bar is an empty after-minus-before failing set, plus a suite wall-time measurement), PR-103 (LOW, fixed: pi3bk8 status is live, re-derive), PR-104 (LOW, fixed: backlog close ownership). Probe design re-demonstrated at HEAD e9de18a08 (True/not-enforced/launcher-missing distinct). OQ-03 (naming, non-blocking, maintainer, carried by wcbpqf) still open. Lint clean at author and review-finalize. Record: `.aw/records/reviews/20261001-netnsfilter-01-nxh5s4-probe-host-granular-egress-filtering-by-attempt-two-sided-an.review.md` Round 2.
-- 2026-10-07 to-review (aw set): returned to review: Set-level validation sweep owned by wn956n E-05/V-05; coverage pass recorded; open questions are non-blocking
-- 2026-10-06 draft (aw set): demoted approved -> draft: APPROVAL WITHDRAWN: returned to authoring by gradcover 52opph: uncovered obligation: Bare pytest run green with actual summary line pasted
-- 2026-10-03 approved (aw set): status set to approved
-- 2026-10-03 reviewed (aw set): plan-review revisions applied; see review record
+Spec `25kzda` 5.2 requires the host descriptor to answer, from probe evidence, whether the host can deny push-capable network routes. Nothing answers it. `supports_deny_push` was removed by plan `01reg8` precisely because it was declared and never probed, and the Landlock route measured in research `uq4y6q` cannot answer it at all because its rules are port-only. The prerequisite for any honest answer is a capability decided by an EXECUTED attempt at the only mechanism that can express a destination partition.
 
-- 2026-10-02 /plan-review (opencode/its_direct/pt3-claude-opus-5.5-1m-us): REVIEWED - OPEN QUESTIONS; PR-001, PR-002, PR-003, PR-004, PR-005, PR-006, PR-007, PR-008 all fixed; OQ-03 (naming, non-blocking, maintainer, carried by `wcbpqf`) left open (review record 20261001-netnsfilter-01-nxh5s4-...review.md).
-- 2026-10-01 to-review (opencode its_direct/pt3-claude-opus-5-1m-us): authored review-ready while graduating backlog `sv9ce4`. The probe shape specified here was BUILT AND RUN during authoring (research `akmzyq` Finding 7), five timed runs, rather than designed on paper, because the sibling Set's measured lesson was that a plausible probe design can be impossible.
-- 2026-10-01 draft (opencode its_direct/pt3-claude-opus-5-1m-us): created.
+## Scope
+
+Add ONE capability, `supports_egress_filtering`, decided by an executed two-sided hermetic probe that creates a network namespace, proves egress is denied by default, and proves a parent-held control channel remains reachable. The probe needs no external network. The capability gates NO action, adds NO finding code, and is NOT named for push denial.
 
 ## Goal
 

@@ -1,18 +1,8 @@
 ---
 id: 27rjro
-created: 20260905
-set: awmetastore
-order: 00
-topic: [artifact-storage, token-cost, history, schema]
-model:
-kind: research-prompt
 status: reference
-outcome: adopted
-summary: Where aw-only artifact metadata (front matter, workflow history, readiness, disposition) should be stored: inline markdown, sidecar JSON/JSONL, or a database, optimizing agent token cost against tooling correctness
-consumed-by: [ms06pi, tk1gqo]
-priority: high
 ---
-
+<!-- aw-managed: metadata lives in .aw/records/meta/27rjro.jsonl; use `aw show 27rjro`; agents read .aw/AGENT_QUICKSTART.md -->
 # Research request: where should tool-owned artifact metadata live?
 
 You are being asked to research and recommend a storage design for a real, working open-source
@@ -26,6 +16,10 @@ and the code disagree, the code is right and I want to know about the discrepanc
 
 Return your answer as a DOWNLOADABLE MARKDOWN (`.md`) FILE, so it can be committed back into the
 repository as a research report.
+
+## Summary
+
+Where aw-only artifact metadata (front matter, workflow history, readiness, disposition) should be stored: inline markdown, sidecar JSON/JSONL, or a database, optimizing agent token cost against tooling correctness
 
 ## 1. What the system is
 

@@ -1,10 +1,9 @@
+---
+subject: heujjc
+subject_type: ipd
+---
+<!-- aw-managed: review metadata lives in .aw/records/meta/heujjc.jsonl; use aw show heujjc; agents read .aw/AGENT_QUICKSTART.md -->
 # Review findings: ipd heujjc
-
-- Subject-Id: heujjc
-- Subject-Type: ipd
-- Reviewed-At: 2026-12-03
-- Reviewer: antigravity/gemini
-- Verdict: APPROVE WITH REVISIONS APPLIED
 
 ## Round 1
 

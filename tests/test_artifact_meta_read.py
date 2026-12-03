@@ -217,12 +217,25 @@ def test_query_filters(tmp_path: Path):
         records_root, "qpln03", "draft", "other", 1, path="plans/pending/qpln03.ipd.md"
     )
 
-    # Add review file for qpln01
+    # Record gate review for qpln01 in its subject log and write a Section 4.1a review mirror
+    meta.append(
+        "qpln01",
+        [
+            {
+                "op": "review",
+                "round": 1,
+                "review_kind": "gate",
+                "verdict": "APPROVE",
+                "readiness": "go",
+            }
+        ],
+        project_context=ctx,
+    )
     rev_dir = records_root / "reviews"
     rev_dir.mkdir(parents=True)
-    rev_f = rev_dir / "20261102-test-01-rev001-qpln01-review.review.md"
+    rev_f = rev_dir / "20261102-metastore-01-qpln01-review.review.md"
     rev_f.write_text(
-        "# Review\n\n- Subject-Id: qpln01\n- Verdict: APPROVE\n\n## Round 1\n",
+        meta.render_review_mirror("qpln01", "ipd") + "\n# Review\n\n## Round 1\n",
         encoding="utf-8",
     )
 
@@ -524,7 +537,8 @@ def test_read_at_corrupt_blob(tmp_path: Path):
     assert len(cached_rows) == 0
 
 
-def _legacy_repo(tmp_path: Path) -> tuple[Path, object]:
+def test_read_at_unlogged_v2_mirror_returns_absent(tmp_path: Path):
+    """Post-cutover read_at reads only meta/<id6>.jsonl and does not fall back to .md files."""
     repo_dir = tmp_path / "repo"
     repo_dir.mkdir()
     _init_git_repo(repo_dir)
@@ -535,79 +549,24 @@ def _legacy_repo(tmp_path: Path) -> tuple[Path, object]:
     ctx = type(
         "Ctx", (), {"logical_roots": {"records": records_root, "state": state_root}}
     )()
-    return repo_dir, ctx
 
-
-def _legacy_plan_text(id6: str, status: str) -> str:
-    return (
-        f"# IPD: Legacy plan {id6}\n\n- Id: {id6}\n- Status: {status}\n"
-        "- Set: legacy\n\n## Concern\n\nA phase-B record with no meta log.\n"
-    )
-
-
-def test_read_at_finds_a_phase_b_legacy_record(tmp_path: Path):
-    """A record with no meta log is read from its Markdown file at the revision."""
-    repo_dir, ctx = _legacy_repo(tmp_path)
     plan = (
-        repo_dir
-        / ".aw/records/plans/pending/20261101-legacy-01-lg0001-legacy-plan.ipd.md"
+        records_root
+        / "plans"
+        / "pending"
+        / "20261101-test-01-lg0001-unlogged-plan.ipd.md"
     )
-    plan.write_text(_legacy_plan_text("lg0001", "approved"), encoding="utf-8")
-    subprocess.run(["git", "add", "."], cwd=repo_dir, check=True)
-    subprocess.run(["git", "commit", "-qm", "legacy"], cwd=repo_dir, check=True)
-
-    plan.write_text(_legacy_plan_text("lg0001", "executed"), encoding="utf-8")
-
-    res = meta.read_at("lg0001", "HEAD", project_context=ctx)
-    assert res.kind == "ok", res.error
-    assert res.state is not None
-    assert res.state.id6 == "lg0001"
-    assert res.state.status == "approved"
-    assert res.state.path == (
-        "plans/pending/20261101-legacy-01-lg0001-legacy-plan.ipd.md"
-    )
-
-
-def test_read_at_ignores_quoted_ids_and_files_outside_the_records_root(
-    tmp_path: Path,
-):
-    """Only a records file whose own `- Id:` line is the id6 counts as the record."""
-    repo_dir, ctx = _legacy_repo(tmp_path)
-    (repo_dir / "NOTES.md").write_text("- Id: lg0002\n", encoding="utf-8")
-    quoting = repo_dir / ".aw/records/plans/pending/20261101-legacy-02-qt0001-q.ipd.md"
-    quoting.write_text(
-        _legacy_plan_text("qt0001", "draft") + "\n  - Id: lg0002\n- Id: lg00021\n",
+    plan.write_text(
+        meta.render_in_file_mirror("lg0001", "ipd", "approved") + "\n# IPD: Unlogged\n",
         encoding="utf-8",
     )
     subprocess.run(["git", "add", "."], cwd=repo_dir, check=True)
-    subprocess.run(["git", "commit", "-qm", "quotes"], cwd=repo_dir, check=True)
-
-    res = meta.read_at("lg0002", "HEAD", project_context=ctx)
-    assert res.kind == "absent"
-
-
-def test_read_at_finds_a_phase_b_legacy_record_with_crlf_line_endings(tmp_path: Path):
-    """A Phase B legacy record committed with CRLF line endings is still found by read_at."""
-    repo_dir, ctx = _legacy_repo(tmp_path)
     subprocess.run(
-        ["git", "config", "core.autocrlf", "false"], cwd=repo_dir, check=True
+        ["git", "commit", "-qm", "unlogged mirror"], cwd=repo_dir, check=True
     )
-    plan = (
-        repo_dir
-        / ".aw/records/plans/pending/20261101-legacy-01-cr0001-crlf-plan.ipd.md"
-    )
-    crlf_bytes = (
-        _legacy_plan_text("cr0001", "approved").replace("\n", "\r\n").encode("utf-8")
-    )
-    plan.write_bytes(crlf_bytes)
-    subprocess.run(["git", "add", "."], cwd=repo_dir, check=True)
-    subprocess.run(["git", "commit", "-qm", "legacy crlf"], cwd=repo_dir, check=True)
 
-    res = meta.read_at("cr0001", "HEAD", project_context=ctx)
-    assert res.kind == "ok", res.error
-    assert res.state is not None
-    assert res.state.id6 == "cr0001"
-    assert res.state.status == "approved"
+    res = meta.read_at("lg0001", "HEAD", project_context=ctx)
+    assert res.kind == "absent"
 
 
 def test_read_and_query_accept_crlf_jsonl_log(tmp_path: Path):

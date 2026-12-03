@@ -1,16 +1,13 @@
-- Id: 7h6m66
-- Status: open
-- Set: 7h6m66
-- Work-Kind: bug
-- Priority: high
-- Summary: perform_coordinator_proposal_file crashes with ValueError in companion-records repos
-- Short-Description: perform_coordinator_proposal_file crashes with ValueError in companion-records repos
-- Blocks-Release: next
-
+---
+id: 7h6m66
+status: open
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/7h6m66.jsonl; use `aw show 7h6m66`; agents read .aw/AGENT_QUICKSTART.md -->
 > Write and proofread this backlog item per the technical writing standard, `.aw/system/workflows/technical-writing/technical-writing.md` (`.agents/workflows/technical-writing/technical-writing.md` in a legacy-layout install), including requirement 12 (diagrams).
 
-## Workflow history
-- 2026-11-25 created (aw backlog): perform_coordinator_proposal_file crashes with ValueError in companion-records repos
+## Summary
+
+perform_coordinator_proposal_file crashes with ValueError in companion-records repos
 
 ## Symptom
 

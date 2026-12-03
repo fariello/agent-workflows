@@ -1,17 +1,8 @@
-- Id: hf76th
-- Status: done
-- Graduated-To: abandonedref
-- Blocks-Release: next
-- Set: hf76th
-- Priority: medium
-- Work-Kind: bug
-- Summary: the transaction discards its lifecycle commit by deleting the coordinator branch on every failure arm, so the released evidence bytes survive only as a dangling object gc will prune and no tooled verb can name it
-
-## Workflow history
-- 2026-10-01 set (aw backlog): closed by aw oc run: IPD c8ioct executed (every IPD carrier is executed and this run executed .aw/records/plans/executed/20260929-abandonedref-01-c8ioct-keep-an-abandoned-coordinator-commit-reachable-under-a-retai.ipd.md); evidence .aw/records/plans/executed/20260929-abandonedref-01-c8ioct-keep-an-abandoned-coordinator-commit-reachable-under-a-retai.ipd.md
-- 2026-09-29 set (aw backlog): graduated by run run-20260929T021205Z-3914774: c8ioct
-- 2026-09-28 created (aw backlog): Filed while authoring cnf7gw's graduation plan; measured, see body.
-
+---
+id: hf76th
+status: done
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/hf76th.jsonl; use `aw show hf76th`; agents read .aw/AGENT_QUICKSTART.md -->
 MEASURED 2026-09-28 at HEAD 6171375d, in a scratch fixture driving a real `ipd_lifecycle.finalize(apply=True)` whose ff-only merge RACED.
 
 WHAT IS WRONG. `commit_lock.coordinator_worktree`'s `finally` unconditionally runs `git worktree remove --force` and `git branch -D <branch>`, and its docstring justifies that as safe 'BECAUSE the caller has already landed (or deliberately abandoned) the commit'. On the FAILURE arms the caller has NOT landed it, so the commit becomes UNREACHABLE: no ref, no reflog entry (the branch's reflog dies with the branch), only a dangling object.
@@ -24,3 +15,7 @@ WHAT A FIX MIGHT LOOK LIKE (not decided here): keep the branch on a failure arm 
 
 WHERE: `agent_workflows/commit_lock.coordinator_worktree` (the `finally`), consumed by `agent_workflows/ipd_lifecycle._finalize_transaction`.
 Evidence: the fsck/ancestor/reflog measurements above.
+
+## Summary
+
+the transaction discards its lifecycle commit by deleting the coordinator branch on every failure arm, so the released evidence bytes survive only as a dangling object gc will prune and no tooled verb can name it

@@ -1,16 +1,8 @@
-- Id: es7wdp
-- Status: done
-- Graduated-To: scoperewrite
-- Set: scoperewrite
-- Priority: low
-- Work-Kind: chore
-- Summary: Decide whether a record status transition should rewrite citing Scope-Paths entries, removing the cause of stale scope targets instead of grading the symptom
-
-## Workflow history
-- 2026-10-03 done (aw backlog): closed by aw agy run: IPD 5h3qyy executed (every IPD carrier is executed and this run executed .aw/records/plans/executed/20261002-scoperewrite-01-5h3qyy-decide-and-implement-whether-a-status-transition-rewrites-ci.ipd.md); evidence .aw/records/plans/executed/20261002-scoperewrite-01-5h3qyy-decide-and-implement-whether-a-status-transition-rewrites-ci.ipd.md
-- 2026-10-02 graduated (aw backlog): graduated by run run-20261001T222151Z-2118435: 5h3qyy
-- 2026-09-30 created (aw backlog): Decide whether a record status transition should rewrite citing Scope-Paths entries, removing the cause of stale scope targets instead of grading the symptom
-
+---
+id: es7wdp
+status: done
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/es7wdp.jsonl; use `aw show es7wdp`; agents read .aw/AGENT_QUICKSTART.md -->
 RAISED as OQ-01 of plan guti33 (Set 9xap30), which graduated backlog 9xap30 and implements the SYMPTOM half: it re-tiers a plain moved check.scope-path-target-stale finding to info so a routine status transition stops setting an exit code. THIS ITEM IS THE CAUSE half, which is backlog 9xap30's option (c) and is a maintainer decision rather than something the repository answers.
 
 THE CAUSE IS SINGLE-SOURCED AND MEASURED. status_set.apply_status_change is the ONE record-type-agnostic handler behind aw backlog set, aw specs set, aw ipd set and bare aw set. It computes a destination with record_placement.resolve_transition_path, relocates the file with _core.git_mv, rewrites many FIELDS on the moved record, and rewrites NO CITATION anywhere else. So a plan that declared the record at its old status directory is left pointing at a path that no longer exists.
@@ -24,3 +16,7 @@ MEASURED EXPOSURE, so the decision is not abstract. 78 literal .aw/records/ Scop
 THE ALTERNATIVE THAT NEEDS NO CODE. A status-agnostic glob is already a legal scope entry: .aw/records/backlog/**/<name>.backlog.md passes ipd_schema._scope_path_entry_error, survives parse_scope_paths, matches the file under open/, graduated/ and done/ via ipd_lifecycle._scope_match while correctly rejecting a different file in the same directory, and can never produce this finding because stale_record_scope_paths skips any entry containing a glob token. So one option is guidance rather than code: teach authors that spelling. That is a convention change for every plan author, which is why guti33 did not adopt it unilaterally.
 
 NOT URGENT. After guti33 the symptom is a visible info advisory that sets no exit code, so nothing reds and no run is refused (the runner's dispatch refusal fires only on moved-terminal and vanished and is untouched). This item exists so the cause is not silently accepted as permanent.
+
+## Summary
+
+Decide whether a record status transition should rewrite citing Scope-Paths entries, removing the cause of stale scope targets instead of grading the symptom

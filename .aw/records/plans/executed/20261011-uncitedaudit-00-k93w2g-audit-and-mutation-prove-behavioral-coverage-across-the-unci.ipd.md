@@ -1,35 +1,17 @@
+---
+id: k93w2g
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/k93w2g.jsonl; use `aw show k93w2g`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Audit and mutation-prove behavioral coverage across the uncited trim-deleted test files
 
-- Date: 2026-10-11
-- Kind: orchestrator
-- Concern: Backlog `e486tz`: commit `19313eed` deleted 298 test files; the lost-guard census (`tools/lost_guard_census.py`, plan `oyh28b`) reaches only those a live comment cites, and the rest were declared out of scope there with this item as their carrier. At authoring HEAD `fca848304` the uncited partition is 209 files holding 3,585 removed functions (`python3 tools/lost_guard_census.py --summary`: "Uncited deleted files: 209 files holding 3585 removed functions"; the item's 207 / 3,554 is the census's pinned review baseline). The audit cannot be done by reading (102,815 lines of deleted test source) and cannot be mutation-proven naively (one bare suite run is `201.44s` here), so this Set builds three small instruments, runs them, derives properties from data, mutation-proves a budgeted shortlist with positive controls, and files every gap.
-- Scope: Orchestration only: sequence the eight children below and confirm each reaches `executed`. No code, test or record of its own.
-- Scope-Paths: .aw/records/plans/pending/20261011-uncitedaudit-00-k93w2g-audit-and-mutation-prove-behavioral-coverage-across-the-unci.ipd.md
-- Item-Dependencies: none
-- Status: executed
-- Readiness: go-pending-approval
-- Coverage: pass
-- Coverage-Fingerprint: d726a52ad65c242b8ed20406c3bd86645978472bac3872090f938c7e8a2c51af
-- Coverage-Checked: 2026-10-12 by uri/its_direct/pt3-claude-opus-5.5-1m-us
-- Work-Kind: chore
-- Priority: low
-- From-Backlog: e486tz
-- Set: uncitedaudit
-- Order: 0
-- Highest E allocated: 08
-- Author: opencode its_direct/pt3-claude-opus-5.5-1m-us
-- Id: k93w2g
+## Concern
 
-## Workflow history
-- 2026-10-15 executed (aw agy run model=Gemini-3.8-Flash-High): RETIRED as the orchestrator rollup step of a runner Set completion, not executed by an agent: every child of Set uncitedaudit reached executed, so the runner (run run-20261015T011924Z-3874138) retired this Order-0 plan as bookkeeping. Its own E-*/V-* items were NOT performed; the runner superseded them by enforcing the ordering, the isolation and the per-child merge gate. Justifying children: 1ub8ex, nzzu8n, g55j1e, sk2rbf, 8d0qsg, anzu8q, rq3q7v, xmr5qj.
-- 2026-10-12 approved (aw set): status set to approved
-- 2026-10-12 reviewed (aw set): plan-review complete: APPROVE WITH REVISIONS APPLIED
+Backlog `e486tz`: commit `19313eed` deleted 298 test files; the lost-guard census (`tools/lost_guard_census.py`, plan `oyh28b`) reaches only those a live comment cites, and the rest were declared out of scope there with this item as their carrier. At authoring HEAD `fca848304` the uncited partition is 209 files holding 3,585 removed functions (`python3 tools/lost_guard_census.py --summary`: "Uncited deleted files: 209 files holding 3585 removed functions"; the item's 207 / 3,554 is the census's pinned review baseline). The audit cannot be done by reading (102,815 lines of deleted test source) and cannot be mutation-proven naively (one bare suite run is `201.44s` here), so this Set builds three small instruments, runs them, derives properties from data, mutation-proves a budgeted shortlist with positive controls, and files every gap.
 
-- 2026-10-12 coverage pass (aw oc run): fingerprint d726a52ad65c, model uri/its_direct/pt3-claude-opus-5.5-1m-us
-- 2026-10-12 /plan-review (opencode/its_direct/pt3-claude-opus-5.5-1m-us): APPROVE WITH REVISIONS APPLIED; PR-001, PR-002 (both fixed; all eight children exist with matching Order, Id, From-Backlog and Item-Dependencies; census re-run at `7028b6f22` reports 209 / 3585; `aw ipd coverage k93w2g` ready).
-- 2026-10-11 coverage pass (aw oc run): fingerprint 7a35e51917db, model uri/its_direct/pt3-claude-opus-5.5-1m-us
-- 2026-10-12 draft (opencode its_direct/pt3-claude-opus-5.5-1m-us): created.
-- 2026-10-12 to-review (opencode its_direct/pt3-claude-opus-5.5-1m-us): authored review-ready from backlog e486tz.
+## Scope
+
+Orchestration only: sequence the eight children below and confirm each reaches `executed`. No code, test or record of its own.
 
 ## Goal
 

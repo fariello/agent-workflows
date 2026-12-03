@@ -1,33 +1,19 @@
+---
+id: z4x192
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/z4x192.jsonl; use `aw show z4x192`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Retire five converted attnview spec fixtures
-
-- Date: 2026-11-09
-- Kind: child
-- Concern: Spec `4sd62s` section 6: once no test reads the tracked attnview `specs-valid` fixtures, they are dead legacy-format copies that the cutover would otherwise have to rewrite. `9rgn2w` E-10 removed them inside one large item; research `nj8zdp` guidance splits the deletion into plans of at most 8 files.
-- Scope: Part of the round-3 split of `9rgn2w` E-10 (2026-11-09, research `nj8zdp` guidance): delete 5 of the 9 converted `specs-valid` fixtures. EXCLUDES: the `violations/` set and `review-pilot/plans/` (kept literal); the consumer conversion (`7fpc8v`); production code.
-- Scope-Paths: tests/fixtures/attnview/specs-valid/approved.md, tests/fixtures/attnview/specs-valid/deferred.md, tests/fixtures/attnview/specs-valid/draft.md, tests/fixtures/attnview/specs-valid/implemented.md, tests/fixtures/attnview/specs-valid/implementing.md, .aw/records/plans/pending/20261109-metastore-213-z4x192-retire-five-converted-attnview-spec-fixtures.ipd.md
-- Item-Dependencies: executed:g5hpbb, executed:tve77h, executed:xexn45, executed:j6o96i, executed:7fpc8v
-- Status: executed
-- From-Spec: 4sd62s
-- Work-Kind: feature
-- Priority: high
-- Blocks-Release: next
-- Set: metastore
-- Order: 213
-- Highest E allocated: 28
-- Author: opencode its_direct/pt3-claude-opus-5.5-1m-us
-- Id: z4x192
-- Readiness: go-pending-approval
-- Review-Depth: standard
 
 > Written to `.aw/system/workflows/technical-writing/technical-writing.md`. Every obligation, exact identifier, quotation, evidence record, and lifecycle status is preserved.
 
-## Workflow history
-- 2026-11-18 executed (aw agy run model=Gemini-4-Hydrogen-High): aw agy run self-finalize: z4x192 verified (set metastore, attempt 1).
-- 2026-11-16 approved (aw set): status set to approved
+## Concern
 
-- 2026-11-14 reviewed (aw set): APPROVE WITH REVISIONS APPLIED; PR-001..PR-003 FIXED
-- 2026-11-14 /plan-review (antigravity/gemini): APPROVE WITH REVISIONS APPLIED; PR-001..PR-003 FIXED; review record .aw/records/reviews/20261109-metastore-213-z4x192-retire-five-converted-attnview-spec-fixtures.review.md
-- 2026-11-09 to-review (opencode its_direct/pt3-claude-opus-5.5-1m-us): split from 9rgn2w (round 3, research nj8zdp guidance).
+Spec `4sd62s` section 6: once no test reads the tracked attnview `specs-valid` fixtures, they are dead legacy-format copies that the cutover would otherwise have to rewrite. `9rgn2w` E-10 removed them inside one large item; research `nj8zdp` guidance splits the deletion into plans of at most 8 files.
+
+## Scope
+
+Part of the round-3 split of `9rgn2w` E-10 (2026-11-09, research `nj8zdp` guidance): delete 5 of the 9 converted `specs-valid` fixtures. EXCLUDES: the `violations/` set and `review-pilot/plans/` (kept literal); the consumer conversion (`7fpc8v`); production code.
 
 ## Goal
 

@@ -1,36 +1,19 @@
+---
+id: k40g6i
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/k40g6i.jsonl; use `aw show k40g6i`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Propagate MetadataSchemaError from check_release_gates per AC-11
-
-- Date: 2026-12-02
-- Kind: child
-- Concern: During `m5z8h9` verification (`run-20261129T001843Z-282884`), `aw check release-gates --json` against an unmigrated schema-1 repository on the post-cutover tree exited 0 with `conforms` instead of failing closed with `MetadataSchemaError` per spec `4sd62s` AC-11 (backlog `j0ld00`). In `agent_workflows/check_engine.py::check_release_gates`, all four sub-check calls (`_releases.check_blocks_release`, `_releases.check_from_backlog`, `check_release_gate_consistency`, and `check_live_bug_gate`) are wrapped in bare `except Exception: pass` blocks that catch and discard `agent_workflows.migrations.chain.MetadataSchemaError`.
-- Scope: Re-raise `agent_workflows.migrations.chain.MetadataSchemaError` before `except Exception: pass` in all four `try` blocks inside `agent_workflows/check_engine.py::check_release_gates`. Add a dedicated core behavioral test module `tests/test_check_release_gates_schema_error.py` verifying that `check_release_gates` propagates `MetadataSchemaError` from each sub-check while still swallowing non-schema exceptions. Verify pre-commit-cache `ruff 0.4.4` and `mypy`, then commit the two `main` files before reconciling `.aw/system/cutover/metastore-code.cutover.patch` inside `.aw/state/k40g6i/scratch`. Strictly inside scratch (never editing live `tests/test_check_severity_tally.py` on `main`), remove the stale `mock.patch` workaround in `tests/test_check_severity_tally.py::CheckSeverityTallyTests.test_unmigrated_schema1_repo_check_json_refuses_cleanly` so it runs unmocked end-to-end against a schema-1 repository (verifying exit 2, `status == "cannot-run"`, and `next_actions` containing `"aw migrate metadata"` per backlog `j0ld00` and spec `4sd62s` AC-11), regenerate `.aw/system/cutover/metastore-code.cutover.patch`, and run final validation.
-- Scope-Paths: .aw/records/plans/pending/20261202-metastore-351-k40g6i-propagate-metadataschemaerror-from-check-release-gates-per-a.ipd.md, agent_workflows/check_engine.py, tests/test_check_release_gates_schema_error.py, .aw/system/cutover/metastore-code.cutover.patch
-- Item-Dependencies: executed:4kxuec
-- Status: executed
-- Review-Depth: standard
-- Readiness: go-pending-approval
-- Short-Description: Re-raise MetadataSchemaError before except Exception in agent_workflows/check_engine.py::check_release_gates per spec 4sd62s AC-11
-- Work-Kind: bug
-- Priority: medium
-- From-Spec: 4sd62s
-- From-Backlog: j0ld00
-- Blocks-Release: next
-- Set: metastore
-- Order: 351
-- Highest E allocated: 04
-- Author: antigravity/gemini
-- Id: k40g6i
 
 > Write and proofread this plan per the technical writing standard, `.aw/system/workflows/technical-writing/technical-writing.md` (`.agents/workflows/technical-writing/technical-writing.md` in a legacy-layout install), including requirement 12 (diagrams).
 
-## Workflow history
+## Concern
 
-- 2026-12-03 executed (aw agy run model=Gemini-4-Neon-High): aw agy run self-finalize: k40g6i verified (set metastore, attempt 1).
-- 2026-12-03 approved (aw set): status set to approved
-- 2026-12-03 reviewed (aw set): /plan-review: APPROVE WITH REVISIONS APPLIED; PR-001, PR-002, PR-003
-- 2026-12-03 /plan-review (antigravity/gemini): APPROVE WITH REVISIONS APPLIED; PR-001, PR-002, PR-003 FIXED
-- 2026-12-03 to-review (aw set): Authored review-ready metastore closeout prerequisite plan ahead of 5qyba0 and cxxmyv
-- 2026-12-03 draft (antigravity/gemini): created.
+During `m5z8h9` verification (`run-20261129T001843Z-282884`), `aw check release-gates --json` against an unmigrated schema-1 repository on the post-cutover tree exited 0 with `conforms` instead of failing closed with `MetadataSchemaError` per spec `4sd62s` AC-11 (backlog `j0ld00`). In `agent_workflows/check_engine.py::check_release_gates`, all four sub-check calls (`_releases.check_blocks_release`, `_releases.check_from_backlog`, `check_release_gate_consistency`, and `check_live_bug_gate`) are wrapped in bare `except Exception: pass` blocks that catch and discard `agent_workflows.migrations.chain.MetadataSchemaError`.
+
+## Scope
+
+Re-raise `agent_workflows.migrations.chain.MetadataSchemaError` before `except Exception: pass` in all four `try` blocks inside `agent_workflows/check_engine.py::check_release_gates`. Add a dedicated core behavioral test module `tests/test_check_release_gates_schema_error.py` verifying that `check_release_gates` propagates `MetadataSchemaError` from each sub-check while still swallowing non-schema exceptions. Verify pre-commit-cache `ruff 0.4.4` and `mypy`, then commit the two `main` files before reconciling `.aw/system/cutover/metastore-code.cutover.patch` inside `.aw/state/k40g6i/scratch`. Strictly inside scratch (never editing live `tests/test_check_severity_tally.py` on `main`), remove the stale `mock.patch` workaround in `tests/test_check_severity_tally.py::CheckSeverityTallyTests.test_unmigrated_schema1_repo_check_json_refuses_cleanly` so it runs unmocked end-to-end against a schema-1 repository (verifying exit 2, `status == "cannot-run"`, and `next_actions` containing `"aw migrate metadata"` per backlog `j0ld00` and spec `4sd62s` AC-11), regenerate `.aw/system/cutover/metastore-code.cutover.patch`, and run final validation.
 
 ## Goal
 

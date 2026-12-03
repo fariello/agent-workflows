@@ -1,30 +1,17 @@
+---
+id: tm8k2n
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/tm8k2n.jsonl; use `aw show tm8k2n`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Decide whether any backlog status transition needs an authority attestation, and record the ruling as the backlog counterpart of TRANSITION_AUTHORITY
 
-- Date: 2026-10-02
-- Kind: child
-- Concern: Specs answer two independent questions in two separate structures: `attention_contract.SPEC_TRANSITIONS` answers "is this edge legal" and `attention_contract.TRANSITION_AUTHORITY` answers "may THIS actor perform it". Backlog has NEITHER today. Sibling plan `cc2m29` adds only the legality half and explicitly carries the authority half to this plan. So the repository has no recorded answer to whether any backlog move deserves an attestation, and in the absence of a recorded answer each agent that touches the question supplies its own, which is the exact failure mode `DECISIONS.md` D154 was written to stop.
-- Scope: Settle the question with a RECORDED RULING rather than with a table built on speculation, and let the measurement decide. The plan measures who actually performs each of the five backlog transitions, finds that automation legitimately performs three of the five targets, and on that basis recommends that backlog get NO `by_human` authority table; it then writes that ruling into `DECISIONS.md` and the backlog README and pins it by outcome with a regression fence. The deliverable is the decision plus the fence, NOT a new table.
-- Scope-Paths: DECISIONS.md, .aw/records/backlog/README.md, tests/test_backlog_transition_authority.py
-- Item-Dependencies: executed:cc2m29
-- Status: executed
-- Readiness: go-pending-approval
-- Work-Kind: chore
-- Priority: low
-- From-Backlog: 1e0cz4
-- Set: backlogtrans
-- Order: 2
-- Highest E allocated: 07
-- Author: opencode its_direct/pt3-claude-opus-5-1m-us
-- Id: tm8k2n
+## Concern
 
-## Workflow history
-- 2026-10-08 executed (aw agy run model=Gemini-3.8-Flash-High): aw agy run self-finalize: tm8k2n verified (set backlogtrans, attempt 2).
-- 2026-10-07 approved (aw set): status set to approved
-- 2026-10-07 reviewed (aw set): status transition for the /plan-review record below
+Specs answer two independent questions in two separate structures: `attention_contract.SPEC_TRANSITIONS` answers "is this edge legal" and `attention_contract.TRANSITION_AUTHORITY` answers "may THIS actor perform it". Backlog has NEITHER today. Sibling plan `cc2m29` adds only the legality half and explicitly carries the authority half to this plan. So the repository has no recorded answer to whether any backlog move deserves an attestation, and in the absence of a recorded answer each agent that touches the question supplies its own, which is the exact failure mode `DECISIONS.md` D154 was written to stop.
 
-- 2026-10-07 /plan-review (opencode its_direct/pt3-claude-opus-5.5-1m-us): APPROVE WITH REVISIONS APPLIED; PR-001 (MEDIUM, fixed: F-08's attribution premise corrected by F-11, swept through E-01, E-04, E-05, V-05, OQ-01, Proposed change 1), PR-002 (MEDIUM, fixed: F-12 records `cc2m29`'s landed README and table; E-05 extends its `### Reopen policy` instead of duplicating), PR-003 (MEDIUM, fixed: conditional runner/executor finalize and scope fence), PR-004 (LOW, fixed: V-03(b) probe must be an in-process `-p` plugin under gitignored `tmp/`, the `cc2m29` precedent). Re-measured at HEAD `382e2622e`: F-01 both spellings exit 2 `unrecognized arguments: --by-human`; F-04 argv sites present; F-07 done -> open exits 0 on both spellings with or without `--allow-terminal-reopen`. Review record `.aw/records/reviews/20261002-backlogtrans-02-tm8k2n-decide-whether-any-backlog-status-transition-needs-an-author.review.md`.
-- 2026-10-02 draft (opencode its_direct/pt3-claude-opus-5-1m-us): created.
-- 2026-10-02 to-review (opencode its_direct/pt3-claude-opus-5-1m-us): authored from backlog `1e0cz4`. THE ITEM ASKS FOR A DESIGN DECISION AND THIS PLAN ANSWERS IT WITH A MEASUREMENT RATHER THAN A PREFERENCE. The decisive finding is F-04: automation PERFORMS three of the five backlog targets (`->graduated` and `->open` in the runner's graduate and containment-rollback paths, `->done` in `close_backlog_item`), so a `by_human` requirement on any of those three would refuse the runner's own prescribed path, and a flag the runner must pass attests nothing, which is the critique this repository already levels at `TRANSITION_AUTHORITY`'s `human_token` field (F-03). The two remaining targets are measured out of the running too: `->blocked` is reached by CREATION and not by transition, and `->parked` by no automation at all but also by nothing high-stakes (F-05). THE ONE HIGH-STAKES TARGET IS ALREADY POLICED AND BY A STRONGER MECHANISM: `->done` carries `check_engine.evaluate_blocking_close`, an evidence-kind fail-closed predicate that demands a resolvable citation, which is strictly more than a flag (F-06). The plan therefore recommends NO authority table. It records ONE honest alternative with its measured cost rather than hiding it (F-07, F-09, OQ-01): backlog terminal reopen is unguarded on both spellings while plans get `--allow-terminal-reopen`, and that flag is DECLARED on `aw backlog set` but inert, so activating it is the viable other option and would redden two shipped tests that deliberately pin `done -> open`. Per the `llbr2b` precedent (F-10), the maintainer's APPROVAL of this plan is the attestation of the ruling, so no attestation field is hand-written here.
+## Scope
+
+Settle the question with a RECORDED RULING rather than with a table built on speculation, and let the measurement decide. The plan measures who actually performs each of the five backlog transitions, finds that automation legitimately performs three of the five targets, and on that basis recommends that backlog get NO `by_human` authority table; it then writes that ruling into `DECISIONS.md` and the backlog README and pins it by outcome with a regression fence. The deliverable is the decision plus the fence, NOT a new table.
 
 ## Goal
 

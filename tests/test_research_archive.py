@@ -24,7 +24,7 @@ from agent_workflows import research_contract as R
 from agent_workflows import research_index as I
 from agent_workflows import research_refs as RF
 from agent_workflows import selectors
-from tests.record_builder import RecordBuilder
+from tests.record_builder import RecordBuilder, assert_field
 
 
 def _init_git(root: Path) -> None:
@@ -35,45 +35,40 @@ def _init_git(root: Path) -> None:
     subprocess.run(["git", "config", "user.name", "T"], cwd=root, check=True)
 
 
+def _iso_day(ymd: str) -> str:
+    return (
+        f"{ymd[:4]}-{ymd[4:6]}-{ymd[6:8]}" if len(ymd) == 8 and "-" not in ymd else ymd
+    )
+
+
 def _write_doc(
     root: Path, *, set_id, order, id6, slug, status, created, consumed_by=None
 ):
-    rroot = root / R.RESEARCH_ROOT
-    rroot.mkdir(parents=True, exist_ok=True)
-    name = R.format_name(
-        R.ResearchName(
-            date=created,
-            set_id=set_id,
-            order=f"{order:02d}",
-            id6=id6,
-            slug=slug,
-            model=None,
-            kind="notes",
-        )
-    )
-    content = C.build_frontmatter(
+    raw_fields = {"status": status} if status == "intake" else None
+    eff_status = "todo" if status == "intake" else status
+    return RecordBuilder(root).research(
         id6=id6,
-        created=created,
-        set_id=set_id,
-        order=f"{order:02d}",
+        when=_iso_day(created),
+        set=set_id,
+        order=order,
+        slug=slug,
         topic=["t"],
-        model=None,
-        kind="notes",
-        status=status,
+        model="",
+        research_kind="notes",
+        status=eff_status,
         outcome="none-yet",
         summary="s",
         consumed_by=consumed_by,
+        body="",
+        raw_fields=raw_fields,
     )
-    p = rroot / name
-    p.write_text(content, encoding="utf-8")
-    return p
 
 
 class TransitionTests(unittest.TestCase):
     def setUp(self):
         self.root = Path(tempfile.mkdtemp())
         _init_git(self.root)
-        self.rroot = self.root / R.RESEARCH_ROOT
+        self.rroot = self.root / ".aw" / "records" / "research"
         _write_doc(
             self.root,
             set_id="alpha",
@@ -109,7 +104,7 @@ class TargetedArchiveTests(unittest.TestCase):
     def setUp(self):
         self.root = Path(tempfile.mkdtemp())
         _init_git(self.root)
-        self.rroot = self.root / R.RESEARCH_ROOT
+        self.rroot = self.root / ".aw" / "records" / "research"
         _write_doc(
             self.root,
             set_id="beta",
@@ -140,7 +135,7 @@ class SweepTests(unittest.TestCase):
     def setUp(self):
         self.root = Path(tempfile.mkdtemp())
         _init_git(self.root)
-        self.rroot = self.root / R.RESEARCH_ROOT
+        self.rroot = self.root / ".aw" / "records" / "research"
         # Aged + uncited (should be a candidate).
         _write_doc(
             self.root,
@@ -273,7 +268,7 @@ class MiscategorizedTests(unittest.TestCase):
     def setUp(self):
         self.root = Path(tempfile.mkdtemp())
         _init_git(self.root)
-        self.rroot = self.root / R.RESEARCH_ROOT
+        self.rroot = self.root / ".aw" / "records" / "research"
 
     def test_archived_but_cited_flagged(self):
         # An archived doc with a non-empty consumed-by.
@@ -290,21 +285,22 @@ class MiscategorizedTests(unittest.TestCase):
                 kind="notes",
             )
         )
-        (rroot / name).write_text(
-            C.build_frontmatter(
-                id6="arccit",
-                created="20260101",
-                set_id="x",
-                order="00",
-                topic=[],
-                model=None,
-                kind="notes",
-                status="archive",
-                outcome="rejected",
-                summary="s",
-                consumed_by=["D9"],
-            ),
-            encoding="utf-8",
+        RecordBuilder(self.root).materialize(
+            "research",
+            id6="arccit",
+            fields={
+                "created": "2026-01-01",
+                "set": "x",
+                "order": 0,
+                "topic": [],
+                "research_kind": "notes",
+                "status": "archive",
+                "outcome": "rejected",
+                "summary": "s",
+                "consumed_by": ["D9"],
+            },
+            body="",
+            destination=rroot / name,
         )
         flagged = A.find_miscategorized(self.root, self.rroot)
         self.assertIn("arccit", flagged)
@@ -314,7 +310,7 @@ class IndexRefreshTests(unittest.TestCase):
     def setUp(self):
         self.root = Path(tempfile.mkdtemp())
         _init_git(self.root)
-        self.rroot = self.root / R.RESEARCH_ROOT
+        self.rroot = self.root / ".aw" / "records" / "research"
         _write_doc(
             self.root,
             set_id="alpha",
@@ -354,36 +350,23 @@ def _write_kind_doc(
     kind,
     body: str | None = None,
 ):
-    rroot = root / R.RESEARCH_ROOT
-    rroot.mkdir(parents=True, exist_ok=True)
-    name = R.format_name(
-        R.ResearchName(
-            date=created,
-            set_id=set_id,
-            order=f"{order:02d}",
-            id6=id6,
-            slug=slug,
-            model=None,
-            kind=kind,
-        )
-    )
-    content = C.build_frontmatter(
+    raw_fields = {"status": status} if status == "intake" else None
+    eff_status = "todo" if status == "intake" else status
+    return RecordBuilder(root).research(
         id6=id6,
-        created=created,
-        set_id=set_id,
-        order=f"{order:02d}",
+        when=_iso_day(created),
+        set=set_id,
+        order=order,
+        slug=slug,
         topic=["t"],
-        model=None,
-        kind=kind,
-        status=status,
+        model="",
+        research_kind=kind,
+        status=eff_status,
         outcome="none-yet",
         summary="s",
+        body=body or "",
+        raw_fields=raw_fields,
     )
-    if body:
-        content += f"\n{body}\n"
-    p = rroot / name
-    p.write_text(content, encoding="utf-8")
-    return p
 
 
 class SuggestTriageTests(unittest.TestCase):
@@ -392,7 +375,7 @@ class SuggestTriageTests(unittest.TestCase):
     def setUp(self):
         self.root = Path(tempfile.mkdtemp())
         _init_git(self.root)
-        self.rroot = self.root / R.RESEARCH_ROOT
+        self.rroot = self.root / ".aw" / "records" / "research"
         # RUN prompt-set whose intake report is cited by an EXECUTED plan -> reference.
         _write_kind_doc(
             self.root,
@@ -509,7 +492,7 @@ class IntakeToTodoMigrationTests(unittest.TestCase):
     def setUp(self):
         self.root = Path(tempfile.mkdtemp())
         _init_git(self.root)
-        self.rroot = self.root / R.RESEARCH_ROOT
+        self.rroot = self.root / ".aw" / "records" / "research"
         # a legacy `intake` doc on disk (the pre-migration corpus shape)
         self.doc = _write_doc(
             self.root,
@@ -543,15 +526,25 @@ class IntakeToTodoMigrationTests(unittest.TestCase):
         diffs = [(b, a) for b, a in zip(b_lines, a_lines) if b != a]
         self.assertEqual(diffs, [("status: intake", "status: todo")])
         # the migrated doc still validates through the contract.
-        fm = _meta.front_matter_mapping(after)
-        self.assertEqual(fm["status"], "todo")
-        self.assertFalse(any(e.field == "status" for e in R.validate_frontmatter(fm)))
+        assert_field(self.doc, "status", "todo")
+        _entries, scan_errors = I._scan_docs(self.rroot, repo_root=self.root)
+        self.assertEqual(scan_errors, [])
 
     def test_legacy_intake_still_accepted_during_window(self):
         # backward-compat: a not-yet-migrated `intake` doc is still accepted (normalizes to todo).
         self.assertEqual(R.normalize_status("intake").value, "todo")
         errs = R.validate_frontmatter(
-            _meta.front_matter_mapping(self.doc.read_text(encoding="utf-8"))
+            {
+                "id": "migx01",
+                "created": "20260701",
+                "set": "mig",
+                "order": "00",
+                "topic": ["t"],
+                "kind": "notes",
+                "status": "intake",
+                "outcome": "none-yet",
+                "summary": "s",
+            }
         )
         self.assertFalse(any(e.field == "status" for e in errs))
 
@@ -560,7 +553,7 @@ class PromptArchiveTests(unittest.TestCase):
     def setUp(self):
         self.root = Path(tempfile.mkdtemp())
         _init_git(self.root)
-        self.rroot = self.root / R.RESEARCH_ROOT
+        self.rroot = self.root / ".aw" / "records" / "research"
         self.rroot.mkdir(parents=True, exist_ok=True)
 
     def tearDown(self):
@@ -569,33 +562,18 @@ class PromptArchiveTests(unittest.TestCase):
         shutil.rmtree(self.root, ignore_errors=True)
 
     def test_hot_status_refused_for_prompt(self):
-        name = R.format_name(
-            R.ResearchName(
-                date="20260701",
-                set_id="prmset",
-                order="00",
-                id6="prm001",
-                slug="test-prompt",
-                model=None,
-                kind="research-prompt",
-            )
-        )
-        (self.rroot / name).write_text(
-            RecordBuilder().research(
-                id6="prm001",
-                set="prmset",
-                order=0,
-                slug="test-prompt",
-                when="2026-07-01",
-                research_kind="research-prompt",
-                status=None,
-                outcome="none-yet",
-                topic=["t"],
-                summary="s",
-                body="",
-                text_only=True,
-            ),
-            encoding="utf-8",
+        RecordBuilder(self.root).research(
+            id6="prm001",
+            set="prmset",
+            order=0,
+            slug="test-prompt",
+            when="2026-07-01",
+            research_kind="research-prompt",
+            status=None,
+            outcome="none-yet",
+            topic=["t"],
+            summary="s",
+            body="",
         )
         mv, err = A.plan_transition(self.rroot, "prm001", "todo")
         self.assertIsNone(mv)
@@ -611,33 +589,18 @@ class PromptArchiveTests(unittest.TestCase):
         )
 
     def test_statusless_prompt_promote_to_reference_inserts_status(self):
-        name = R.format_name(
-            R.ResearchName(
-                date="20260701",
-                set_id="prmset2",
-                order="00",
-                id6="prm002",
-                slug="test-prompt-2",
-                model=None,
-                kind="research-prompt",
-            )
-        )
-        (self.rroot / name).write_text(
-            RecordBuilder().research(
-                id6="prm002",
-                set="prmset2",
-                order=0,
-                slug="test-prompt-2",
-                when="2026-07-01",
-                research_kind="research-prompt",
-                status=None,
-                outcome="none-yet",
-                topic=["t"],
-                summary="s",
-                body="",
-                text_only=True,
-            ),
-            encoding="utf-8",
+        RecordBuilder(self.root).research(
+            id6="prm002",
+            set="prmset2",
+            order=0,
+            slug="test-prompt-2",
+            when="2026-07-01",
+            research_kind="research-prompt",
+            status=None,
+            outcome="none-yet",
+            topic=["t"],
+            summary="s",
+            body="",
         )
         mv, err = A.plan_transition(self.rroot, "prm002", "reference")
         self.assertIsNone(err)
@@ -647,37 +610,42 @@ class PromptArchiveTests(unittest.TestCase):
         self.assertEqual(len(moved), 1)
         content = moved[0].read_text(encoding="utf-8")
         self.assertIn("status: reference", content)
-        fm = _meta.front_matter_mapping(content)
-        self.assertEqual(fm["id"], "prm002")
-        self.assertEqual(fm["status"], "reference")
-        errs = R.validate_frontmatter(fm)
-        self.assertEqual(errs, [])
+        assert_field(moved[0], "id", "prm002")
+        assert_field(moved[0], "status", "reference")
+        _entries, scan_errors = I._scan_docs(self.rroot, repo_root=self.root)
+        self.assertEqual(scan_errors, [])
 
 
 class GuardTests(unittest.TestCase):
     def test_legacy_layout_parity(self):
         """E-10(a): Legacy layout .agents/docs/research is known to selectors.record_dirs and targeted archive works."""
+        import json
+
         root = Path(tempfile.mkdtemp())
         _init_git(root)
+        cfg = root / ".aw" / "config"
+        cfg.mkdir(parents=True, exist_ok=True)
+        (cfg / "project.json").write_text('{"metadata_schema": 2}\n', encoding="utf-8")
         rroot = root / R.RESEARCH_ROOT
-        _write_doc(
-            root,
-            set_id="legset",
-            order=0,
-            id6="leg001",
-            slug="doc1",
-            status="active",
-            created="20260701",
-        )
-        _write_doc(
-            root,
-            set_id="legset",
-            order=1,
-            id6="leg002",
-            slug="doc2",
-            status="active",
-            created="20260701",
-        )
+        rroot.mkdir(parents=True, exist_ok=True)
+        meta_records = root / ".aw" / "records"
+        for order, id6, slug in ((0, "leg001", "doc1"), (1, "leg002", "doc2")):
+            doc = _write_doc(
+                root,
+                set_id="legset",
+                order=order,
+                id6=id6,
+                slug=slug,
+                status="active",
+                created="20260701",
+            )
+            dest = rroot / doc.name
+            doc.rename(dest)
+            lp = meta_records / "meta" / f"{id6}.jsonl"
+            ev = json.loads(lp.read_text(encoding="utf-8").splitlines()[0])
+            ev["path"] = _meta.stored_path(dest, meta_records, root)
+            lp.write_text(json.dumps(ev) + "\n", encoding="utf-8")
+        (meta_records / "research").rmdir()
         dirs = selectors.record_dirs(root, "research")
         self.assertIn(rroot.resolve(), [d.resolve() for d in dirs])
 
@@ -703,7 +671,7 @@ class GuardTests(unittest.TestCase):
         """E-10(b): Non-research path (e.g. README.md) is refused and planners do not raise or rewrite."""
         root = Path(tempfile.mkdtemp())
         _init_git(root)
-        rroot = root / R.RESEARCH_ROOT
+        rroot = root / ".aw" / "records" / "research"
         readme = root / "README.md"
         readme.write_text("# Repo Readme\n", encoding="utf-8")
         _write_doc(
@@ -736,7 +704,7 @@ class BehavioralParityAndRefusalTests(unittest.TestCase):
     def setUp(self):
         self.root = Path(tempfile.mkdtemp())
         _init_git(self.root)
-        self.rroot = self.root / R.RESEARCH_ROOT
+        self.rroot = self.root / ".aw" / "records" / "research"
         self.a1 = _write_doc(
             self.root,
             set_id="alpha",

@@ -1,16 +1,8 @@
-- Id: rb4wgj
-- Status: done
-- Graduated-To: rb4wgj
-- Set: rb4wgj
-- Priority: medium
-- Work-Kind: chore
-- Summary: spec 25kzda 5.5 enumerates retry classes in a vocabulary no driver disposition uses, so every consumer must invent the mapping and two consumers can map it differently
-
-## Workflow history
-- 2026-10-01 done (aw backlog): closed by aw agy run: IPD 4gx141 executed (every IPD carrier is executed and this run executed .aw/records/plans/executed/20260930-rb4wgj-01-4gx141-give-spec-25kzda-5-5-s-retry-classes-one-declared-mapping-on.ipd.md); evidence .aw/records/plans/executed/20260930-rb4wgj-01-4gx141-give-spec-25kzda-5-5-s-retry-classes-one-declared-mapping-on.ipd.md
-- 2026-09-30 set (aw backlog): graduated by run run-20260930T053024Z-3198670: 4gx141
-- 2026-09-22 created (aw backlog): spec 25kzda 5.5 enumerates retry classes in a vocabulary no driver disposition uses, so every consumer must invent the mapping and two consumers can map it differently
-
+---
+id: rb4wgj
+status: done
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/rb4wgj.jsonl; use `aw show rb4wgj`; agents read .aw/AGENT_QUICKSTART.md -->
 FOUND WHILE EXECUTING plan `xipfy1` (retrywire), whose E-01 was required to derive an allowlist from spec `25kzda` 5.5 'mapped onto the drivers' actual disposition vocabulary'.
 
 WHAT IS WRONG. Section 5.5 names five retryable classes (host spawn failure; host nonzero exit without an ambiguous side effect; missing artifact or failed deterministic check; missing or stale validation evidence; verifier transport failure) and ten never-retryable ones. NONE of those fifteen names is a driver disposition. The drivers persist `executed|substantially-complete|partial|blocked|failed-safely|dependency-blocked|...`, so the mapping from spec class to driver status exists NOWHERE in the tree and each consumer must re-derive it by judgement.
@@ -24,3 +16,7 @@ WHERE. `.aw/records/specs/approved/20260826-25kzda-01-25kzda-aw-run-deterministi
 POSSIBLE FIXES, not prescribed: (a) AMEND the spec with an explicit class-to-disposition table, which is the durable fix and makes both consumers checkable against one contract (note this edits an `approved` spec, so it needs the declare-and-justify route); (b) declare ONE in-code mapping that both consumers read, and cite it from the spec; (c) accept the divergence and document at each site which reading it took, which is what the two sites do today and is the weakest option.
 
 NOT A BUG: no shipped behavior is known to be wrong, and both consumers fail closed (each is a positive allowlist). It is a contract gap that makes a future divergence cheap and hard to notice.
+
+## Summary
+
+spec 25kzda 5.5 enumerates retry classes in a vocabulary no driver disposition uses, so every consumer must invent the mapping and two consumers can map it differently

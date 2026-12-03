@@ -1,10 +1,9 @@
+---
+subject: b02ohu
+subject_type: ipd
+---
+<!-- aw-managed: review metadata lives in .aw/records/meta/b02ohu.jsonl; use aw show b02ohu; agents read .aw/AGENT_QUICKSTART.md -->
 # Review findings: plan b02ohu
-
-- Subject-Id: b02ohu
-- Subject-Type: ipd
-- Reviewed-At: 2026-09-29
-- Reviewer: opencode/its_direct/pt3-claude-opus-5-1m-us
-- Verdict: APPROVE WITH REVISIONS APPLIED
 
 ## Round 1
 

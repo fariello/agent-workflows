@@ -1,10 +1,9 @@
+---
+subject: z403j4
+subject_type: ipd
+---
+<!-- aw-managed: review metadata lives in .aw/records/meta/z403j4.jsonl; use aw show z403j4; agents read .aw/AGENT_QUICKSTART.md -->
 # Review findings: ipd z403j4
-
-- Subject-Id: z403j4
-- Subject-Type: ipd
-- Reviewed-At: 2026-11-18
-- Reviewer: antigravity/gemini-4-hydrogen-high
-- Verdict: APPROVE WITH REVISIONS APPLIED
 
 ## Round 1
 

@@ -1,10 +1,9 @@
+---
+subject: 2vw35i
+subject_type: ipd
+---
+<!-- aw-managed: review metadata lives in .aw/records/meta/2vw35i.jsonl; use aw show 2vw35i; agents read .aw/AGENT_QUICKSTART.md -->
 # Review findings: plan 2vw35i
-
-- Subject-Id: 2vw35i
-- Subject-Type: ipd
-- Reviewed-At: 2026-09-24
-- Reviewer: opencode/its_direct-pt3-claude-opus-5-1m-us
-- Verdict: APPROVE WITH REVISIONS APPLIED
 
 ## Round 1
 

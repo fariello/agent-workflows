@@ -1,18 +1,13 @@
 ---
 id: wo21z5
-created: 20261017
-set: trimprobe
-order: 01
-topic: []
-model: 
-kind: findings
 status: todo
-outcome: none-yet
-summary: HEAD reach, probe queue and mutation verdicts for the 319 lrnh5f budget-exhausted keys
-consumed-by: []
 ---
-
+<!-- aw-managed: metadata lives in .aw/records/meta/wo21z5.jsonl; use `aw show wo21z5`; agents read .aw/AGENT_QUICKSTART.md -->
 # Findings: HEAD reach, probe queue and mutation verdicts for the 319 lrnh5f budget-exhausted keys
+
+## Summary
+
+HEAD reach, probe queue and mutation verdicts for the 319 lrnh5f budget-exhausted keys
 
 ## Inputs
 

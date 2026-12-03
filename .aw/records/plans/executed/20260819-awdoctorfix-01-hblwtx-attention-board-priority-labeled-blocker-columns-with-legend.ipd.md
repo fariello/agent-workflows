@@ -1,22 +1,17 @@
+---
+id: hblwtx
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/hblwtx.jsonl; use `aw show hblwtx`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: attention board priority + labeled blocker columns with legend (awdoctor-01 corrective)
 
-- Date: 2026-08-19
-- Concern: The executed awdoctor-01 IPD was titled "compact attention board with urgency and blocking columns" but its E-items only delivered a folded dir prefix + an age marker (!/?) + a gate glyph (#). No priority column, no labeled blocker column, and no legend for the cryptic glyphs. The human reading `aw att` cannot see an item's priority or whether it blocks a release.
-- Scope: The `agent_workflows/attention.py` Item model + its readers + `render_board`/`render_json`; a legend line on the human board; tests. No change to the attention contract classes, the scan, or any other verb.
-- Kind: child
-- Status: executed
-- Set: awdoctorfix
-- Order: 1
-- Highest E allocated: 04
-- Author: opencode (its_direct/pt3-claude-opus-4.8-1m-us)
-- Id: hblwtx
+## Concern
 
-## Workflow history
+The executed awdoctor-01 IPD was titled "compact attention board with urgency and blocking columns" but its E-items only delivered a folded dir prefix + an age marker (!/?) + a gate glyph (#). No priority column, no labeled blocker column, and no legend for the cryptic glyphs. The human reading `aw att` cannot see an item's priority or whether it blocks a release.
 
-- 2026-08-19 draft (opencode (its_direct/pt3-claude-opus-4.8-1m-us)): created as a corrective for the awdoctor-01 title/scope gap (priority + labeled blocker columns + legend were promised by the title but not delivered by the E-items).
-- 2026-08-19 reviewed (opencode): self-review - verified anchors (Item:34, 6 construction sites, _backlog_record:358 has item.priority/blocks_release, _spec_record:269, render_board:539, render_json:395 SCHEMA_VERSION:30), E/V bijection, additive JSON + schema bump, plain-branch-unchanged invariant, and the contract-correct 'new corrective IPD not in-place edit' posture.
-- 2026-08-19 approved (opencode, on maintainer instruction): maintainer chose option (a) - author the corrective IPD and execute it.
-- 2026-08-19 executed (opencode Opus 4.8): E-01..E-04 performed, V pass; attention board now shows priority ([P:_]) + release-blocker ('>') + a legend; full serial suite 1155 passed, 1 skipped.
+## Scope
+
+The `agent_workflows/attention.py` Item model + its readers + `render_board`/`render_json`; a legend line on the human board; tests. No change to the attention contract classes, the scan, or any other verb.
 
 ## Goal
 

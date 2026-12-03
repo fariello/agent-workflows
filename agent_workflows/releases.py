@@ -76,29 +76,283 @@ def _read_release_fields(text: str) -> _ReleaseFields:
     )
 
 
+def _resolve_release_roots(
+    path: Path, *, repo_root: Optional[Path] = None
+) -> Tuple[Optional[Path], Optional[Path]]:
+    """Return ``(records_root, owner_repo_root)`` for a release record path.
+
+    Infers ``records_root`` from ``path.parent.parent`` when ``path.parent.name == "releases"``
+    (or walking up to a ``releases`` ancestor), falling back to ``project_records_dir(repo_root)``
+    or ``project_context.record_owner_root(path)``.
+    """
+    from agent_workflows import project_context as _proj_ctx
+
+    p = Path(path)
+    if not p.is_absolute() and repo_root is not None:
+        p = Path(repo_root) / p
+
+    records_root: Optional[Path] = None
+    if p.parent.name == "releases":
+        records_root = p.parent.parent
+    else:
+        for parent in p.parents:
+            if parent.name == "releases":
+                records_root = parent.parent
+                break
+    if records_root is None and repo_root is not None:
+        records_root = project_records_dir(Path(repo_root).resolve())
+
+    owner: Optional[Path] = Path(repo_root).resolve() if repo_root is not None else None
+    if owner is None:
+        try:
+            owner = _proj_ctx.record_owner_root(p.resolve())
+        except OSError:
+            owner = _proj_ctx.record_owner_root(p)
+    if owner is None and records_root is not None:
+        try:
+            rr = records_root.resolve()
+        except OSError:
+            rr = records_root
+        if rr.name == "records" and rr.parent.name == ".aw":
+            owner = rr.parent.parent
+        elif rr.name == ".agents":
+            owner = rr.parent
+        else:
+            owner = rr
+    if records_root is None and owner is not None:
+        records_root = project_records_dir(owner)
+
+    return records_root, owner
+
+
+def _records_context(records_root: Path, owner: Optional[Path]) -> Any:
+    """Build a LegacyContext pointing ``records`` at ``records_root``."""
+    from agent_workflows import artifact_meta as _meta
+
+    rr = records_root.resolve()
+    repo = owner.resolve() if owner is not None else rr
+    base_ctx = _meta.legacy_context(repo)
+    return type(
+        "LegacyContext",
+        (),
+        {
+            "logical_roots": {
+                "records": str(rr),
+                "state": base_ctx.logical_roots["state"],
+            },
+            "repo_root": repo,
+        },
+    )()
+
+
+def _release_fields_from_state(state: Any) -> _ReleaseFields:
+    """Build ``_ReleaseFields`` from an ``artifact_meta.State``."""
+    fields = getattr(state, "fields", None) or {}
+    id6_raw = _single_token(getattr(state, "id6", None) or fields.get("id"))
+    raw_summary = fields.get("summary")
+    if raw_summary is None or not str(raw_summary).strip():
+        raw_summary = getattr(state, "short_description", None) or fields.get(
+            "short_description"
+        )
+    summary_str = (
+        str(raw_summary).strip()
+        if raw_summary is not None and str(raw_summary).strip()
+        else None
+    )
+    return _ReleaseFields(
+        id6=id6_raw if id6_raw and _core.ID6_RE.match(id6_raw) else None,
+        status=_single_token(getattr(state, "status", None) or fields.get("status")),
+        version=_single_token(fields.get("version")),
+        summary=summary_str,
+    )
+
+
+def _format_log_history(events: List[Dict[str, Any]]) -> Tuple[str, ...]:
+    """Render ordered ``artifact_meta`` log events into human-readable history lines."""
+    lines: List[str] = []
+    for ev in events:
+        if not isinstance(ev, dict):
+            continue
+        day = str(ev.get("at") or "")[:10]
+        op = str(ev.get("op") or "").strip()
+        if op == "transition":
+            label = str(ev.get("to") or op)
+        elif op == "create":
+            ev_fields = ev.get("fields") or {}
+            label = (
+                str(
+                    ev_fields.get("status")
+                    if isinstance(ev_fields, dict)
+                    else "created"
+                )
+                or "created"
+            )
+        else:
+            label = op or "event"
+        actor_obj = ev.get("actor")
+        actor = ""
+        if isinstance(actor_obj, dict):
+            actor = str(actor_obj.get("tool") or actor_obj.get("id") or "").strip()
+        if not actor:
+            actor = str(ev.get("actor_id") or "").strip()
+        msg = str(ev.get("message") or "").strip()
+        head = f"{day} {label}".strip() if day else label
+        if actor:
+            head = f"{head} ({actor})"
+        if msg:
+            head = f"{head}: {msg}"
+        if head:
+            lines.append(head)
+    return tuple(lines)
+
+
+def _read_release_state(
+    path: Path,
+    text: str,
+    *,
+    repo_root: Optional[Path] = None,
+) -> Tuple[Any, Optional[List[Dict[str, Any]]], Optional[str]]:
+    """Load a release record's ``(state, events, log_error)`` from its companion log if present.
+
+    Lets ``MetadataSchemaError`` propagate untouched (spec 4sd62s AC-11) and returns
+    ``(None, None, <error>)`` on corrupt-log ``ValueError`` so validators fail closed.
+    Returns ``(None, None, None)`` when no companion ``meta/<id6>.jsonl`` exists.
+    """
+    from agent_workflows import artifact_meta as _meta
+
+    id6 = _meta.read_mirror_id6(text)
+    if id6 and _core.is_valid_id6(id6):
+        records_root, owner = _resolve_release_roots(path, repo_root=repo_root)
+        if records_root is not None:
+            log_path = records_root / "meta" / f"{id6}.jsonl"
+            if log_path.is_file():
+                ctx = _records_context(records_root, owner)
+                try:
+                    with _meta.ephemeral_if_uninitialized():
+                        st = _meta.read(id6, project_context=ctx)
+                        events = _meta.history(id6, project_context=ctx)
+                    return st, events, None
+                except ValueError as exc:
+                    return None, None, str(exc)
+    return None, None, None
+
+
+def _read_release_fields_for_path(
+    path: Path, text: str, *, repo_root: Optional[Path] = None
+) -> _ReleaseFields:
+    """Read a release record's fields log-first with legacy bullet fallback."""
+    st, _events, log_error = _read_release_state(path, text, repo_root=repo_root)
+    if log_error is None and st is not None:
+        return _release_fields_from_state(st)
+    return _read_release_fields(text)
+
+
+def _artifact_state_map(repo_root: Path) -> Dict[Path, Any]:
+    """Query all valid artifact states (with fields) under ``repo_root`` keyed by resolved Path."""
+    from agent_workflows import artifact_meta as _meta
+
+    root = Path(repo_root).resolve()
+    ctx = _meta.legacy_context(root)
+    records_root = Path(ctx.logical_roots["records"])
+    scan_repo = _meta._scan_repo_root(ctx, records_root)
+    state_map: Dict[Path, Any] = {}
+    try:
+        rows = _meta.query(project_context=ctx, include_fields=True).rows
+    except ValueError:
+        rows = []
+    for row in rows:
+        if not row.path:
+            continue
+        try:
+            abs_p = _meta.source_path(row.path, records_root, scan_repo).resolve()
+        except (ValueError, OSError):
+            continue
+        state_map[abs_p] = row
+    return state_map
+
+
+def _companion_records_root_for_path(path: Path, repo_root: Path) -> Path:
+    """Derive the records root (``.aw/records`` or ``.agents``) owning ``path``."""
+    try:
+        resolved = path.resolve()
+    except OSError:
+        resolved = path
+    for parent in resolved.parents:
+        if parent.name == "records" and parent.parent.name == ".aw":
+            return parent
+        if parent.name == ".agents":
+            return parent
+    return project_records_dir(Path(repo_root).resolve())
+
+
+def _read_artifact_state_for_path(
+    path: Path,
+    text: str,
+    repo_root: Path,
+    state_map: Dict[Path, Any],
+) -> Tuple[Any, bool]:
+    """Return ``(state, is_log_backed)`` for an arbitrary record file (backlog/spec/plan)."""
+    from agent_workflows import artifact_meta as _meta
+
+    try:
+        key = path.resolve()
+    except OSError:
+        key = path
+    cached = state_map.get(key)
+    if cached is not None:
+        is_log = bool(
+            getattr(cached, "created_at", None)
+            or getattr(cached, "updated_at", None)
+            or getattr(cached, "last_seq", 0) > 0
+        )
+        if is_log:
+            return cached, True
+
+    id6 = _meta.read_mirror_id6(text)
+    if id6 and _core.is_valid_id6(id6):
+        rr = _companion_records_root_for_path(path, repo_root)
+        log_path = rr / "meta" / f"{id6}.jsonl"
+        if log_path.is_file():
+            ctx = _records_context(rr, Path(repo_root).resolve())
+            try:
+                st = _meta.read(id6, project_context=ctx)
+                return st, True
+            except ValueError:
+                return None, False
+    return None, False
+
+
 def _releases_dir(repo_root: Path) -> Path:
     return project_records_dir(Path(repo_root).resolve()) / "releases"
 
 
 def _existing_ids(repo_root: Path) -> set:
+    from agent_workflows import artifact_meta as _meta
+
+    repo_root = Path(repo_root)
     ids: set = set()
     d = _releases_dir(repo_root)
     if d.is_dir():
-        for p in d.rglob("*.release.md"):
-            id6 = _read_release_fields(p.read_text(encoding="utf-8")).id6
-            if id6:
-                ids.add(id6)
+        with _meta.scan_once(), _meta.ephemeral_if_uninitialized():
+            for p in d.rglob("*.release.md"):
+                try:
+                    txt = p.read_text(encoding="utf-8")
+                except OSError:
+                    continue
+                id6 = _read_release_fields_for_path(p, txt, repo_root=repo_root).id6
+                if id6:
+                    ids.add(id6)
     return ids
 
 
-def _create_release_via_meta(
+def _create_release_preview(
     repo_root: Path,
     version: str,
     summary: str,
     *,
     status: str = "planned",
     dry_run: bool = True,
-) -> Tuple[Path, str]:
+) -> Dict[str, Any]:
     """Render (and write when ``dry_run=False``) a new release record via ``artifact_meta.create``."""
     from agent_workflows import artifact_meta as _meta
 
@@ -115,10 +369,16 @@ def _create_release_via_meta(
     name = f"{today}-{id6}-01-{id6}-{slug}.release.md"
     body = f"# Release: {version}\n\n## Summary\n\n{summary}\n"
     ctx = _meta.legacy_context(repo_root)
-    release_fields: Dict[str, Any] = {"status": status, "version": version}
+    release_fields: Dict[str, Any] = {
+        "status": status,
+        "title": f"Release: {version}",
+        "set": id6,
+        "order": 1,
+        "version": version,
+    }
     if summary and summary.strip():
         release_fields["short_description"] = summary
-    preview = _meta.create(
+    return _meta.create(
         id6,
         "release",
         release_fields,
@@ -126,16 +386,24 @@ def _create_release_via_meta(
         destination=f"releases/{name}",
         dry_run=dry_run,
         project_context=ctx,
-        legacy_render=_meta.LegacyRender(
-            tag="created",
-            day=_core.utc_history_date(),
-            actor_label="aw releases",
-            history=True,
-        ),
-        repo_root=repo_root,
+        actor={"tool": "aw releases"},
         message=summary,
     )
-    return Path(preview.destination), preview.text
+
+
+def _create_release_via_meta(
+    repo_root: Path,
+    version: str,
+    summary: str,
+    *,
+    status: str = "planned",
+    dry_run: bool = True,
+) -> Tuple[Path, str]:
+    """Render (and write when ``dry_run=False``) a new release record via ``artifact_meta.create``."""
+    preview = _create_release_preview(
+        repo_root, version, summary, status=status, dry_run=dry_run
+    )
+    return Path(preview["destination"]), preview["text"]
 
 
 def plan_release(
@@ -162,12 +430,11 @@ def create_release(
     return dest
 
 
-def validate_release(path: Path, text: str) -> List[_core.Drift]:
-    """Validate a release record's front-matter. Returns Drift for a bad status, missing Version,
-    or an invalid/missing id6."""
-    loc = str(path)
+def _validate_release_fields(
+    loc: str, rf: _ReleaseFields, text: Optional[str]
+) -> List[_core.Drift]:
+    """Validate release field invariants shared by log-backed and legacy release records."""
     drift: List[_core.Drift] = []
-    rf = _read_release_fields(text)
     if not rf.id6:
         drift.append(_core.Drift(loc, "release.id-missing", "no valid `- Id:` (id6)"))
     if rf.status is None:
@@ -193,7 +460,7 @@ def validate_release(path: Path, text: str) -> List[_core.Drift]:
                     "Summary bullet is over-length or has control chars/newlines",
                 )
             )
-    else:
+    elif text is not None:
         prose_summary = _summary_section(text)
         if prose_summary and A._CONTROL_CHAR_RE.search(prose_summary):
             drift.append(
@@ -207,6 +474,89 @@ def validate_release(path: Path, text: str) -> List[_core.Drift]:
     return drift
 
 
+def validate_release_state(
+    path: Path, state: Any, *, text: Optional[str] = None
+) -> List[_core.Drift]:
+    """Validate a log-backed release record from ``artifact_meta.State``.
+
+    When ``text`` starts with a YAML mirror (``---``), parses it via
+    ``artifact_meta.parse_artifact_mirror`` and emits ``release.id-missing`` or
+    ``release.status-invalid`` if the mirror is malformed or contradicts ``state``.
+    """
+    from agent_workflows import artifact_meta as _meta
+
+    loc = str(path)
+    drift: List[_core.Drift] = []
+    rf = _release_fields_from_state(state)
+
+    if text is not None:
+        stripped = text.lstrip("\ufeff")
+        if stripped.startswith("---"):
+            try:
+                mirror = _meta.parse_artifact_mirror(stripped)
+            except ValueError as exc:
+                drift.append(
+                    _core.Drift(
+                        loc,
+                        "release.id-missing",
+                        f"malformed YAML mirror: {exc}",
+                    )
+                )
+            else:
+                mirror_id = mirror.get("id")
+                if rf.id6 and mirror_id != rf.id6:
+                    drift.append(
+                        _core.Drift(
+                            loc,
+                            "release.id-missing",
+                            f"YAML mirror id {mirror_id!r} != metadata log id {rf.id6!r}",
+                        )
+                    )
+                mirror_status = mirror.get("status")
+                if rf.status and mirror_status != rf.status:
+                    drift.append(
+                        _core.Drift(
+                            loc,
+                            "release.status-invalid",
+                            f"YAML mirror status {mirror_status!r} != metadata log status {rf.status!r}",
+                        )
+                    )
+
+    drift.extend(_validate_release_fields(loc, rf, text))
+    return drift
+
+
+def validate_release(
+    path: Path,
+    text: str,
+    *,
+    state: Any = None,
+    repo_root: Optional[Path] = None,
+) -> List[_core.Drift]:
+    """Validate a release record's metadata (log-backed or legacy front-matter). Returns Drift
+    for a bad status, missing Version, invalid/missing id6, or corrupt companion log."""
+    loc = str(path)
+    if state is not None:
+        return validate_release_state(path, state, text=text)
+
+    resolved_state, _events, log_error = _read_release_state(
+        path, text, repo_root=repo_root
+    )
+    if log_error is not None:
+        return [
+            _core.Drift(
+                loc,
+                "release.id-missing",
+                f"corrupt/invalid metadata log: {log_error}",
+            )
+        ]
+    if resolved_state is not None:
+        return validate_release_state(path, resolved_state, text=text)
+
+    rf = _read_release_fields(text)
+    return _validate_release_fields(loc, rf, text)
+
+
 def resolve_release_outcome(repo_root: Path, value: str) -> ReleaseResolution:
     """Resolve a Blocks-Release value to an outcome enum and candidate paths.
 
@@ -215,52 +565,61 @@ def resolve_release_outcome(repo_root: Path, value: str) -> ReleaseResolution:
       * SENTINEL_ABSENT: zero candidates matched
       * SENTINEL_AMBIGUOUS: two or more candidates matched
     """
+    from agent_workflows import artifact_meta as _meta
+
     repo_root = Path(repo_root)
     d = _releases_dir(repo_root)
     if not d.is_dir():
         return ReleaseResolution(SENTINEL_ABSENT, [])
-    if value == "next":
-        planned = []
+    with _meta.scan_once(), _meta.ephemeral_if_uninitialized():
+        if value == "next":
+            planned = []
+            for p in sorted(d.rglob("*.release.md")):
+                try:
+                    txt = p.read_text(encoding="utf-8")
+                except OSError:
+                    continue
+                if (
+                    _read_release_fields_for_path(p, txt, repo_root=repo_root).status
+                    == "planned"
+                ):
+                    planned.append(p)
+            if len(planned) == 1:
+                return ReleaseResolution(SENTINEL_RESOLVED, planned)
+            if len(planned) == 0:
+                return ReleaseResolution(SENTINEL_ABSENT, [])
+            return ReleaseResolution(SENTINEL_AMBIGUOUS, planned)
+        if _core.ID6_RE.match(value):
+            matches = []
+            for p in sorted(d.rglob("*.release.md")):
+                try:
+                    txt = p.read_text(encoding="utf-8")
+                except OSError:
+                    continue
+                if (
+                    _read_release_fields_for_path(p, txt, repo_root=repo_root).id6
+                    == value
+                ):
+                    matches.append(p)
+            if len(matches) == 1:
+                return ReleaseResolution(SENTINEL_RESOLVED, matches)
+            if len(matches) > 1:
+                return ReleaseResolution(SENTINEL_AMBIGUOUS, matches)
+        val_clean = value.lstrip("v")
+        matching_ver = []
         for p in sorted(d.rglob("*.release.md")):
             try:
                 txt = p.read_text(encoding="utf-8")
             except OSError:
                 continue
-            if _read_release_fields(txt).status == "planned":
-                planned.append(p)
-        if len(planned) == 1:
-            return ReleaseResolution(SENTINEL_RESOLVED, planned)
-        if len(planned) == 0:
-            return ReleaseResolution(SENTINEL_ABSENT, [])
-        return ReleaseResolution(SENTINEL_AMBIGUOUS, planned)
-    if _core.ID6_RE.match(value):
-        matches = []
-        for p in sorted(d.rglob("*.release.md")):
-            try:
-                txt = p.read_text(encoding="utf-8")
-            except OSError:
-                continue
-            if _read_release_fields(txt).id6 == value:
-                matches.append(p)
-        if len(matches) == 1:
-            return ReleaseResolution(SENTINEL_RESOLVED, matches)
-        if len(matches) > 1:
-            return ReleaseResolution(SENTINEL_AMBIGUOUS, matches)
-    val_clean = value.lstrip("v")
-    matching_ver = []
-    for p in sorted(d.rglob("*.release.md")):
-        try:
-            txt = p.read_text(encoding="utf-8")
-        except OSError:
-            continue
-        ver = _read_release_fields(txt).version
-        if ver and (ver == value or ver.lstrip("v") == val_clean):
-            matching_ver.append(p)
-    if len(matching_ver) == 1:
-        return ReleaseResolution(SENTINEL_RESOLVED, matching_ver)
-    if len(matching_ver) > 1:
-        return ReleaseResolution(SENTINEL_AMBIGUOUS, matching_ver)
-    return ReleaseResolution(SENTINEL_ABSENT, [])
+            ver = _read_release_fields_for_path(p, txt, repo_root=repo_root).version
+            if ver and (ver == value or ver.lstrip("v") == val_clean):
+                matching_ver.append(p)
+        if len(matching_ver) == 1:
+            return ReleaseResolution(SENTINEL_RESOLVED, matching_ver)
+        if len(matching_ver) > 1:
+            return ReleaseResolution(SENTINEL_AMBIGUOUS, matching_ver)
+        return ReleaseResolution(SENTINEL_ABSENT, [])
 
 
 def resolve_release(repo_root: Path, value: str) -> Optional[Path]:
@@ -277,15 +636,19 @@ def describe_planned_release(repo_root: Path) -> Optional[Tuple[str, str]]:
     """Return (id6, version) of THE single planned release, or None if there is not
     exactly one. Used to name the release in surfacing UI (attention/status) so the
     thing that `Blocks-Release: next` gates is visible, not just a blocker count."""
-    p = resolve_release(repo_root, "next")
-    if p is None:
-        return None
-    try:
-        text = p.read_text(encoding="utf-8")
-    except OSError:
-        return None
-    rf = _read_release_fields(text)
-    return (rf.id6 or "?", rf.version or "?")
+    from agent_workflows import artifact_meta as _meta
+
+    repo_root = Path(repo_root)
+    with _meta.scan_once(), _meta.ephemeral_if_uninitialized():
+        p = resolve_release(repo_root, "next")
+        if p is None:
+            return None
+        try:
+            text = p.read_text(encoding="utf-8")
+        except OSError:
+            return None
+        rf = _read_release_fields_for_path(p, text, repo_root=repo_root)
+        return (rf.id6 or "?", rf.version or "?")
 
 
 class ActiveRelease(NamedTuple):
@@ -356,9 +719,51 @@ def _summary_section(text: str) -> Optional[str]:
     return joined or None
 
 
-def parse_release(path: Path, text: str) -> ReleaseRecord:
-    """Parse one release record's text into a ReleaseRecord (pure; never raises on bad content)."""
+def parse_release(
+    path: Path,
+    text: str,
+    *,
+    state: Any = None,
+    repo_root: Optional[Path] = None,
+    history_events: Optional[List[Dict[str, Any]]] = None,
+) -> ReleaseRecord:
+    """Parse one release record into a ReleaseRecord (log-first with legacy fallback; never raises on bad content)."""
     from agent_workflows import artifact_meta as _meta
+
+    if state is not None:
+        rf = _release_fields_from_state(state)
+        summary = rf.summary or _summary_section(text)
+        if history_events is not None:
+            history = _format_log_history(history_events)
+        else:
+            history = tuple(
+                line.lstrip()[2:].strip()
+                for _lineno, line in _meta.history_section_lines(text)
+            )
+        return ReleaseRecord(
+            id6=rf.id6,
+            version=rf.version,
+            status=rf.status,
+            summary=summary or None,
+            path=Path(path),
+            history=history,
+        )
+
+    resolved_state, log_events, log_error = _read_release_state(
+        path, text, repo_root=repo_root
+    )
+    if log_error is None and resolved_state is not None:
+        rf = _release_fields_from_state(resolved_state)
+        summary = rf.summary or _summary_section(text)
+        history = _format_log_history(log_events or [])
+        return ReleaseRecord(
+            id6=rf.id6,
+            version=rf.version,
+            status=rf.status,
+            summary=summary or None,
+            path=Path(path),
+            history=history,
+        )
 
     rf = _read_release_fields(text)
     summary = rf.summary
@@ -383,16 +788,20 @@ def list_releases(repo_root: Path) -> List[ReleaseRecord]:
     Uses the SAME discovery glob as `resolve_release`/`_existing_ids` (`rglob("*.release.md")` under
     `_releases_dir`), so the listing and the resolver see exactly one set of files. Unreadable files
     are skipped (a listing must not blow up on an I/O error)."""
-    d = _releases_dir(Path(repo_root))
+    from agent_workflows import artifact_meta as _meta
+
+    repo_root = Path(repo_root)
+    d = _releases_dir(repo_root)
     if not d.is_dir():
         return []
     out: List[ReleaseRecord] = []
-    for p in sorted(d.rglob("*.release.md")):
-        try:
-            text = p.read_text(encoding="utf-8")
-        except OSError:
-            continue
-        out.append(parse_release(p, text))
+    with _meta.scan_once(), _meta.ephemeral_if_uninitialized():
+        for p in sorted(d.rglob("*.release.md")):
+            try:
+                text = p.read_text(encoding="utf-8")
+            except OSError:
+                continue
+            out.append(parse_release(p, text, repo_root=repo_root))
     return out
 
 
@@ -404,29 +813,35 @@ def get_release(repo_root: Path, selector: str) -> Optional[ReleaseRecord]:
     `Blocks-Release: next` can never point at different records. Version/filename matching is the
     only additional lookup this verb adds, and it is applied after the canonical resolver misses.
     Returns None when the selector resolves to nothing (incl. an ambiguous `next`)."""
+    from agent_workflows import artifact_meta as _meta
+
     repo_root = Path(repo_root)
     selector = (selector or "").strip()
     if not selector:
         return None
-    # 1. Canonical resolver first (handles `next` + id6).
-    p = resolve_release(repo_root, selector)
-    if p is not None:
-        try:
-            return parse_release(p, p.read_text(encoding="utf-8"))
-        except OSError:
-            return None
-    # 2. Version string / filename / stem (the verb's own convenience selectors).
-    records = list_releases(repo_root)
-    for rec in records:
-        if rec.version and (
-            rec.version == selector or rec.version.lstrip("v") == selector.lstrip("v")
-        ):
-            return rec
-    for rec in records:
-        name = rec.path.name
-        if selector in (name, name[: -len(".release.md")]):
-            return rec
-    return None
+    with _meta.scan_once(), _meta.ephemeral_if_uninitialized():
+        # 1. Canonical resolver first (handles `next` + id6).
+        p = resolve_release(repo_root, selector)
+        if p is not None:
+            try:
+                return parse_release(
+                    p, p.read_text(encoding="utf-8"), repo_root=repo_root
+                )
+            except OSError:
+                return None
+        # 2. Version string / filename / stem (the verb's own convenience selectors).
+        records = list_releases(repo_root)
+        for rec in records:
+            if rec.version and (
+                rec.version == selector
+                or rec.version.lstrip("v") == selector.lstrip("v")
+            ):
+                return rec
+        for rec in records:
+            name = rec.path.name
+            if selector in (name, name[: -len(".release.md")]):
+                return rec
+        return None
 
 
 def get_release_blockers(repo_root: Path, selector: str) -> List[Dict[str, Any]]:
@@ -486,32 +901,45 @@ def get_release_blockers(repo_root: Path, selector: str) -> List[Dict[str, Any]]
 
 
 def _declared_blocks_release(repo_root: Path, rel_path: str) -> Optional[str]:
-    """Read an item's own `- Blocks-Release:` value from disk, trying the same two bases
-    `attention.release_blockers` probes (repo-relative, then `.aw/records/`-relative)."""
-    for base in (
-        Path(repo_root) / rel_path,
-        project_records_dir(repo_root) / rel_path,
-    ):
-        try:
-            if not base.is_file():
+    """Read an item's own `blocks_release` value from companion log or disk, trying the same two
+    bases `attention.release_blockers` probes (repo-relative, then `.aw/records/`-relative)."""
+    from agent_workflows import artifact_meta as _meta
+
+    root = Path(repo_root)
+    with _meta.ephemeral_if_uninitialized():
+        for base in (
+            root / rel_path,
+            project_records_dir(root) / rel_path,
+        ):
+            try:
+                if not base.is_file():
+                    continue
+                text = base.read_text(encoding="utf-8")
+                id6 = _meta.read_mirror_id6(text)
+                if id6 and _core.is_valid_id6(id6):
+                    rr = _companion_records_root_for_path(base, root)
+                    log_path = rr / "meta" / f"{id6}.jsonl"
+                    if log_path.is_file():
+                        ctx = _records_context(rr, root.resolve())
+                        try:
+                            st = _meta.read(id6, project_context=ctx)
+                        except ValueError:
+                            st = None
+                        if st is not None:
+                            v = (st.fields or {}).get("blocks_release")
+                            return str(v).strip() if v and str(v).strip() else None
+                if ".research" in base.name or "/research/" in str(base):
+                    if not text.startswith("---"):
+                        return None
+                    v = _meta.read_text(text, record_type="research").fields.get(
+                        "blocks_release"
+                    )
+                    return str(v).strip() if v else None
+                br = _meta.read_loose_blocks_release(text)
+                if br is not None:
+                    return br
+            except OSError:
                 continue
-            text = base.read_text(encoding="utf-8")
-            if ".research" in base.name or "/research/" in str(base):
-                from agent_workflows import artifact_meta as _meta
-
-                if not text.startswith("---"):
-                    return None
-                v = _meta.read_text(text, record_type="research").fields.get(
-                    "blocks_release"
-                )
-                return str(v).strip() if v else None
-            from agent_workflows import artifact_meta as _meta
-
-            br = _meta.read_loose_blocks_release(text)
-            if br is not None:
-                return br
-        except OSError:
-            continue
     return None
 
 
@@ -613,31 +1041,48 @@ def canonicalize_graduated_to(
 
 
 def count_blocks_release_sentinel(repo_root: Path) -> int:
-    """Count how many backlog, specs, and plans records carry '- Blocks-Release: next'."""
+    """Count how many backlog, specs, and plans records carry `blocks_release == 'next'`."""
+    from agent_workflows import artifact_meta as _meta
+
     repo_root = Path(repo_root)
     ignored_dirs = _core.get_ignored_dirs(repo_root)
     records_root = project_records_dir(repo_root)
     count = 0
-    for sub in ("backlog", "specs", "plans"):
-        for base in (records_root / sub, repo_root / ".agents" / sub):
-            if not base.is_dir() or _core.is_ignored_path(
-                base, repo_root, ignored_dirs
-            ):
-                continue
-            for p in base.rglob("*.md"):
-                if p.name in layout.RECORD_SCAN_SKIP_NAMES or _core.is_ignored_path(
-                    p, repo_root, ignored_dirs
+    seen: set = set()
+    with _meta.scan_once(), _meta.ephemeral_if_uninitialized():
+        state_map = _artifact_state_map(repo_root)
+        for sub in ("backlog", "specs", "plans"):
+            for base in (records_root / sub, repo_root / ".agents" / sub):
+                if not base.is_dir() or _core.is_ignored_path(
+                    base, repo_root, ignored_dirs
                 ):
                     continue
-                try:
-                    text = p.read_text(encoding="utf-8")
-                except OSError:
-                    continue
-                from agent_workflows import artifact_meta as _meta
-
-                br = _meta.read_loose_blocks_release(text)
-                if br and br.strip() == "next":
-                    count += 1
+                for p in base.rglob("*.md"):
+                    if p.name in layout.RECORD_SCAN_SKIP_NAMES or _core.is_ignored_path(
+                        p, repo_root, ignored_dirs
+                    ):
+                        continue
+                    try:
+                        rkey = p.resolve()
+                    except OSError:
+                        rkey = p
+                    if rkey in seen:
+                        continue
+                    seen.add(rkey)
+                    try:
+                        text = p.read_text(encoding="utf-8")
+                    except OSError:
+                        continue
+                    st, is_log = _read_artifact_state_for_path(
+                        p, text, repo_root, state_map
+                    )
+                    if is_log and st is not None:
+                        raw_br = (st.fields or {}).get("blocks_release")
+                        br = str(raw_br).strip() if raw_br is not None else None
+                    else:
+                        br = _meta.read_loose_blocks_release(text)
+                    if br and br.strip() == "next":
+                        count += 1
     return count
 
 
@@ -656,80 +1101,97 @@ def check_blocks_release(repo_root: Path) -> List[_core.Drift]:
     literally 'next'. Records carrying non-'next' values (concrete id6 or version) that do not
     resolve continue to report per-record as check.blocks-release-dangling.
     """
+    from agent_workflows import artifact_meta as _meta
+
     repo_root = Path(repo_root)
     ignored_dirs = _core.get_ignored_dirs(repo_root)
     drift: List[_core.Drift] = []
 
-    sentinel_res = resolve_release_outcome(repo_root, "next")
-    rel_dir = _releases_dir(repo_root)
-    if not rel_dir.is_dir() and (repo_root / ".agents" / "releases").is_dir():
-        rel_dir = repo_root / ".agents" / "releases"
-    try:
-        loc = str(rel_dir.relative_to(repo_root))
-    except ValueError:
-        loc = ".aw/records/releases"
+    with _meta.scan_once(), _meta.ephemeral_if_uninitialized():
+        sentinel_res = resolve_release_outcome(repo_root, "next")
+        rel_dir = _releases_dir(repo_root)
+        if not rel_dir.is_dir() and (repo_root / ".agents" / "releases").is_dir():
+            rel_dir = repo_root / ".agents" / "releases"
+        try:
+            loc = str(rel_dir.relative_to(repo_root))
+        except ValueError:
+            loc = ".aw/records/releases"
 
-    has_next_references = False
-    records_root = project_records_dir(repo_root)
+        has_next_references = False
+        records_root = project_records_dir(repo_root)
+        state_map = _artifact_state_map(repo_root)
+        seen: set = set()
 
-    for sub in ("backlog", "specs", "plans"):
-        for base in (records_root / sub, repo_root / ".agents" / sub):
-            if not base.is_dir() or _core.is_ignored_path(
-                base, repo_root, ignored_dirs
-            ):
-                continue
-            for p in base.rglob("*.md"):
-                if p.name in layout.RECORD_SCAN_SKIP_NAMES or _core.is_ignored_path(
-                    p, repo_root, ignored_dirs
+        for sub in ("backlog", "specs", "plans"):
+            for base in (records_root / sub, repo_root / ".agents" / sub):
+                if not base.is_dir() or _core.is_ignored_path(
+                    base, repo_root, ignored_dirs
                 ):
                     continue
-                try:
-                    text = p.read_text(encoding="utf-8")
-                except OSError:
-                    continue
-                from agent_workflows import artifact_meta as _meta
-
-                br = _meta.read_loose_blocks_release(text)
-                if not br:
-                    continue
-                val = br.strip()
-                if val == "next":
-                    has_next_references = True
-                    if sentinel_res.outcome != SENTINEL_RESOLVED:
-                        # Narrow suppression: root cause reported on releases tree.
-                        pass
-                    continue
-                if resolve_release(repo_root, val) is None:
+                for p in base.rglob("*.md"):
+                    if p.name in layout.RECORD_SCAN_SKIP_NAMES or _core.is_ignored_path(
+                        p, repo_root, ignored_dirs
+                    ):
+                        continue
                     try:
-                        p_loc = str(p.relative_to(repo_root))
-                    except ValueError:
-                        p_loc = str(p)
-                    drift.append(
-                        _core.Drift(
-                            p_loc,
-                            "check.blocks-release-dangling",
-                            f"Blocks-Release {val!r} does not resolve to a release record",
-                        )
+                        rkey = p.resolve()
+                    except OSError:
+                        rkey = p
+                    if rkey in seen:
+                        continue
+                    seen.add(rkey)
+                    try:
+                        text = p.read_text(encoding="utf-8")
+                    except OSError:
+                        continue
+                    st, is_log = _read_artifact_state_for_path(
+                        p, text, repo_root, state_map
                     )
+                    if is_log and st is not None:
+                        raw_br = (st.fields or {}).get("blocks_release")
+                        br = str(raw_br).strip() if raw_br is not None else None
+                    else:
+                        br = _meta.read_loose_blocks_release(text)
+                    if not br:
+                        continue
+                    val = br.strip()
+                    if val == "next":
+                        has_next_references = True
+                        if sentinel_res.outcome != SENTINEL_RESOLVED:
+                            # Narrow suppression: root cause reported on releases tree.
+                            pass
+                        continue
+                    if resolve_release(repo_root, val) is None:
+                        try:
+                            p_loc = str(p.relative_to(repo_root))
+                        except ValueError:
+                            p_loc = str(p)
+                        drift.append(
+                            _core.Drift(
+                                p_loc,
+                                "check.blocks-release-dangling",
+                                f"Blocks-Release {val!r} does not resolve to a release record",
+                            )
+                        )
 
-    if has_next_references:
-        if sentinel_res.outcome == SENTINEL_ABSENT:
-            drift.append(
-                _core.Drift(
-                    loc,
-                    RELEASE_SENTINEL_ABSENT_RULE,
-                    "release sentinel 'next' does not resolve: no planned release record in releases tree",
+        if has_next_references:
+            if sentinel_res.outcome == SENTINEL_ABSENT:
+                drift.append(
+                    _core.Drift(
+                        loc,
+                        RELEASE_SENTINEL_ABSENT_RULE,
+                        "release sentinel 'next' does not resolve: no planned release record in releases tree",
+                    )
                 )
-            )
-        elif sentinel_res.outcome == SENTINEL_AMBIGUOUS:
-            names = ", ".join(p.name for p in sorted(sentinel_res.paths))
-            drift.append(
-                _core.Drift(
-                    loc,
-                    RELEASE_SENTINEL_AMBIGUOUS_RULE,
-                    f"release sentinel 'next' is ambiguous: multiple planned release records ({names})",
+            elif sentinel_res.outcome == SENTINEL_AMBIGUOUS:
+                names = ", ".join(p.name for p in sorted(sentinel_res.paths))
+                drift.append(
+                    _core.Drift(
+                        loc,
+                        RELEASE_SENTINEL_AMBIGUOUS_RULE,
+                        f"release sentinel 'next' is ambiguous: multiple planned release records ({names})",
+                    )
                 )
-            )
 
     return drift
 
@@ -772,44 +1234,64 @@ def check_from_backlog(repo_root: Path) -> List[_core.Drift]:
     repo_root = Path(repo_root)
     ignored_dirs = _core.get_ignored_dirs(repo_root)
     drift: List[_core.Drift] = []
-    known = _backlog.existing_backlog_ids(repo_root)
-    records_root = project_records_dir(repo_root)
-    for sub in ("plans", "specs", "backlog"):
-        for base in (records_root / sub, repo_root / ".agents" / sub):
-            if not base.is_dir() or _core.is_ignored_path(
-                base, repo_root, ignored_dirs
-            ):
-                continue
-            for p in base.rglob("*.md"):
-                if p.name in layout.RECORD_SCAN_SKIP_NAMES or _core.is_ignored_path(
-                    p, repo_root, ignored_dirs
+    with _meta.scan_once(), _meta.ephemeral_if_uninitialized():
+        known = _backlog.existing_backlog_ids(repo_root)
+        records_root = project_records_dir(repo_root)
+        state_map = _artifact_state_map(repo_root)
+        seen: set = set()
+        for sub in ("plans", "specs", "backlog"):
+            for base in (records_root / sub, repo_root / ".agents" / sub):
+                if not base.is_dir() or _core.is_ignored_path(
+                    base, repo_root, ignored_dirs
                 ):
                     continue
-                try:
-                    text = p.read_text(encoding="utf-8")
-                except OSError:
-                    continue
-                link = _meta.read_text(text).fields.get("from_backlog")
-                if link is None:
-                    continue
-                cls = _schema.classify_source_link(link)
-                if cls.verdict == _schema.SOURCE_LINK_MALFORMED:
-                    drift.append(
-                        _core.Drift(
-                            str(p),
-                            FROM_BACKLOG_MALFORMED_RULE,
-                            f"From-Backlog {link!r} is not a valid backlog item id6",
-                        )
+                for p in base.rglob("*.md"):
+                    if p.name in layout.RECORD_SCAN_SKIP_NAMES or _core.is_ignored_path(
+                        p, repo_root, ignored_dirs
+                    ):
+                        continue
+                    try:
+                        rkey = p.resolve()
+                    except OSError:
+                        rkey = p
+                    if rkey in seen:
+                        continue
+                    seen.add(rkey)
+                    try:
+                        text = p.read_text(encoding="utf-8")
+                    except OSError:
+                        continue
+                    st, is_log = _read_artifact_state_for_path(
+                        p, text, repo_root, state_map
                     )
-                elif cls.verdict == _schema.SOURCE_LINK_USABLE:
-                    if cls.id6 not in known:
+                    if is_log and st is not None:
+                        raw_link = (st.fields or {}).get("from_backlog")
+                        if isinstance(raw_link, list):
+                            link = ", ".join(str(x) for x in raw_link)
+                        else:
+                            link = raw_link
+                    else:
+                        link = _meta.read_text(text).fields.get("from_backlog")
+                    if link is None:
+                        continue
+                    cls = _schema.classify_source_link(link)
+                    if cls.verdict == _schema.SOURCE_LINK_MALFORMED:
                         drift.append(
                             _core.Drift(
                                 str(p),
-                                FROM_BACKLOG_DANGLING_RULE,
-                                f"From-Backlog {cls.id6!r} does not resolve to a backlog item",
+                                FROM_BACKLOG_MALFORMED_RULE,
+                                f"From-Backlog {link!r} is not a valid backlog item id6",
                             )
                         )
+                    elif cls.verdict == _schema.SOURCE_LINK_USABLE:
+                        if cls.id6 not in known:
+                            drift.append(
+                                _core.Drift(
+                                    str(p),
+                                    FROM_BACKLOG_DANGLING_RULE,
+                                    f"From-Backlog {cls.id6!r} does not resolve to a backlog item",
+                                )
+                            )
     return drift
 
 
@@ -827,7 +1309,7 @@ def check_graduated_to(
 
     setidhard Order bwgyum E-03: the DIRECT MIRROR of `check_from_backlog` directly above, in the same
     module, with the same traversal (`rglob` over `plans`/`specs`/`backlog` under BOTH the `.aw/records/`
-    and legacy `.agents/` roots), the same skip list (`README.md`/`INDEX.md`/`STATUS.md` plus ignored
+    and legacy `.agents/` roots), the same skip list (`README.md` plus ignored
     paths), and registered at the same once-per-full-sweep seam. Only the RESOLUTION TARGET differs: the
     back-link resolves an id6 against `backlog.existing_backlog_ids`, and this resolves a SETID against
     the set of setids that name a real plan Set.
@@ -856,7 +1338,7 @@ def check_graduated_to(
 
     WHAT `_iter_plan_ipds` MISSES, stated because it decides whether a VALID link can be called dangling:
     it globs `*.ipd.md` ONLY. Measured on this repository, every plan file matches and the non-matching
-    `.md` files are exactly the `README.md`/`INDEX.md`/`STATUS.md` files the skip list drops anyway, so
+    `.md` files are exactly the `README.md` files the skip list drops anyway, so
     nothing real is lost today. A bare-`.md` plan (a form the naming grammar still permits) would be
     invisible to this scan and its Set would read as nonexistent.
 
@@ -883,6 +1365,7 @@ def check_graduated_to(
     `aw check backlog` does NOT validate the field. An empty `- Graduated-To:` line is treated as ABSENT
     and reports nothing (see `parse_graduated_to`).
     """
+    from agent_workflows import artifact_meta as _meta
     from agent_workflows import (
         check_engine as _ce,
     )  # local import avoids an import cycle
@@ -892,67 +1375,85 @@ def check_graduated_to(
     ignored_dirs = _core.get_ignored_dirs(repo_root)
     drift: List[_core.Drift] = []
 
-    known_setids: set = (
-        set(plan_setids)
-        if plan_setids is not None
-        else set(_ce.build_plan_setid_index(repo_root))
-    )
-    if not known_setids:
-        # No plan Set is discoverable at all (no plans tree, or an unreadable one). We cannot
-        # distinguish a dangling link from an invisible plan corpus, so report nothing rather than flag
-        # every link in the repo. This is the SPEC-side twin's fail-safe posture, deliberately.
-        return drift
+    with _meta.scan_once(), _meta.ephemeral_if_uninitialized():
+        known_setids: set = (
+            set(plan_setids)
+            if plan_setids is not None
+            else set(_ce.build_plan_setid_index(repo_root))
+        )
+        if not known_setids:
+            # No plan Set is discoverable at all (no plans tree, or an unreadable one). We cannot
+            # distinguish a dangling link from an invisible plan corpus, so report nothing rather than flag
+            # every link in the repo. This is the SPEC-side twin's fail-safe posture, deliberately.
+            return drift
 
-    records_root = project_records_dir(repo_root)
-    for sub in ("backlog", "specs", "plans"):
-        for base in (records_root / sub, repo_root / ".agents" / sub):
-            if not base.is_dir() or _core.is_ignored_path(
-                base, repo_root, ignored_dirs
-            ):
-                continue
-            for p in base.rglob("*.md"):
-                if p.name in layout.RECORD_SCAN_SKIP_NAMES or _core.is_ignored_path(
-                    p, repo_root, ignored_dirs
+        records_root = project_records_dir(repo_root)
+        state_map = _artifact_state_map(repo_root)
+        seen_paths: set = set()
+        for sub in ("backlog", "specs", "plans"):
+            for base in (records_root / sub, repo_root / ".agents" / sub):
+                if not base.is_dir() or _core.is_ignored_path(
+                    base, repo_root, ignored_dirs
                 ):
                     continue
-                try:
-                    text = p.read_text(encoding="utf-8")
-                except OSError:
-                    continue
-                entries = parse_graduated_to(text)
-                if not entries:
-                    continue
-                seen: set = set()
-                for entry in entries:
-                    if not _plans.is_set_id_valid(entry):
-                        drift.append(
-                            _core.Drift(
-                                str(p),
-                                GRADUATED_TO_MALFORMED_RULE,
-                                f"Graduated-To entry {entry!r} is not a valid setid "
-                                "(lowercase-kebab, at most "
-                                f"{_plans.MAX_SET_ID_LEN} characters)",
-                            )
-                        )
+                for p in base.rglob("*.md"):
+                    if p.name in layout.RECORD_SCAN_SKIP_NAMES or _core.is_ignored_path(
+                        p, repo_root, ignored_dirs
+                    ):
                         continue
-                    if entry in seen:
-                        drift.append(
-                            _core.Drift(
-                                str(p),
-                                GRADUATED_TO_REPEATED_RULE,
-                                f"Graduated-To names {entry!r} more than once",
-                            )
-                        )
+                    try:
+                        rkey = p.resolve()
+                    except OSError:
+                        rkey = p
+                    if rkey in seen_paths:
                         continue
-                    seen.add(entry)
-                    if entry not in known_setids:
-                        drift.append(
-                            _core.Drift(
-                                str(p),
-                                GRADUATED_TO_DANGLING_RULE,
-                                f"Graduated-To entry {entry!r} does not resolve to a plan Set",
-                            )
+                    seen_paths.add(rkey)
+                    try:
+                        text = p.read_text(encoding="utf-8")
+                    except OSError:
+                        continue
+                    st, is_log = _read_artifact_state_for_path(
+                        p, text, repo_root, state_map
+                    )
+                    if is_log and st is not None:
+                        entries = _meta.parse_graduated_to(
+                            (st.fields or {}).get("graduated_to")
                         )
+                    else:
+                        entries = parse_graduated_to(text)
+                    if not entries:
+                        continue
+                    seen: set = set()
+                    for entry in entries:
+                        if not _plans.is_set_id_valid(entry):
+                            drift.append(
+                                _core.Drift(
+                                    str(p),
+                                    GRADUATED_TO_MALFORMED_RULE,
+                                    f"Graduated-To entry {entry!r} is not a valid setid "
+                                    "(lowercase-kebab, at most "
+                                    f"{_plans.MAX_SET_ID_LEN} characters)",
+                                )
+                            )
+                            continue
+                        if entry in seen:
+                            drift.append(
+                                _core.Drift(
+                                    str(p),
+                                    GRADUATED_TO_REPEATED_RULE,
+                                    f"Graduated-To names {entry!r} more than once",
+                                )
+                            )
+                            continue
+                        seen.add(entry)
+                        if entry not in known_setids:
+                            drift.append(
+                                _core.Drift(
+                                    str(p),
+                                    GRADUATED_TO_DANGLING_RULE,
+                                    f"Graduated-To entry {entry!r} does not resolve to a plan Set",
+                                )
+                            )
     return drift
 
 
@@ -1303,11 +1804,22 @@ def run_new(args) -> int:
         )
 
     applied = bool(getattr(args, "apply", False))
-    dest, body = _create_release_via_meta(
+    preview = _create_release_preview(
         repo_root, version, summary, status=status, dry_run=not applied
     )
+    dest = Path(preview["destination"])
+    body = preview["text"]
 
-    rec = parse_release(dest, body)
+    if applied:
+        rec = parse_release(dest, body, repo_root=repo_root)
+    else:
+        rec = parse_release(
+            dest,
+            body,
+            state=preview.get("state"),
+            repo_root=repo_root,
+            history_events=preview.get("events"),
+        )
     data = {
         "repo_root": str(repo_root),
         "release": _record_dict(repo_root, rec),

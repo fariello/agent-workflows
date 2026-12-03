@@ -1,29 +1,17 @@
+---
+id: xl1iko
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/xl1iko.jsonl; use `aw show xl1iko`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Reconcile the long-form Live-artifact rubric bullet to the verbatim-copy parity shape
 
-- Date: 2026-10-11
-- Kind: child
-- Concern: The `Live-artifact success criteria vs. stable code facts (re-derivation convention)` bullet in `review-rubric.md` `## A. Plan completeness` is the ONLY bullet in that section carried as a one-sentence POINTER, while its four siblings are byte-identical VERBATIM copies of the single-file `plan-review.md` rubric G bullets, so the two plan-review variants silently disagree on how a rubric bullet is kept in parity.
-- Scope: Replace the long-form pointer bullet with a byte-identical copy of the single-file bullet, and convert its pointer-shape test into a byte-identity parity test. No other bullet, workflow body, spec, or production code changes.
-- Scope-Paths: .aw/system/workflows/plan-review-long/review-rubric.md, tests/test_v_item_evidence_durability.py
-- Item-Dependencies: none
-- Status: executed
-- Readiness: go-pending-approval
-- Work-Kind: chore
-- Priority: low
-- From-Backlog: vbz06g
-- Set: vbz06g
-- Order: 1
-- Highest E allocated: 03
-- Author: opencode/claude-opus
-- Id: xl1iko
+## Concern
 
-## Workflow history
-- 2026-10-14 executed (aw agy run model=Gemini-3.8-Flash-High): aw agy run self-finalize: xl1iko verified (set vbz06g, attempt 1).
-- 2026-10-12 approved (aw set): status set to approved
+The `Live-artifact success criteria vs. stable code facts (re-derivation convention)` bullet in `review-rubric.md` `## A. Plan completeness` is the ONLY bullet in that section carried as a one-sentence POINTER, while its four siblings are byte-identical VERBATIM copies of the single-file `plan-review.md` rubric G bullets, so the two plan-review variants silently disagree on how a rubric bullet is kept in parity.
 
-- 2026-10-12 reviewed (opencode its_direct/pt3-claude-opus-5.5-1m-us): /plan-review (opencode its_direct/pt3-claude-opus-5.5-1m-us): APPROVE WITH REVISIONS APPLIED; PR-001, PR-002, PR-003. Reviewed at HEAD f8d99c044. Byte-identity test and all mutation proofs demonstrated on in-memory copies (deleted bullet raises SectionBoundError, noted); mutation word pinned to a once-per-copy token; narrowed pytest runs use -o addopts=""; manifest-hash staleness and unrelated pointer recorded (F-06, F-07). Record: .aw/records/reviews/20261011-vbz06g-01-xl1iko-reconcile-the-long-form-live-artifact-rubric-bullet-to-the-v.review.md.
-- 2026-10-12 draft (opencode/claude-opus): created.
-- 2026-10-12 to-review (opencode/claude-opus): authored from backlog vbz06g; findings measured at HEAD 1feee61ca; review-ready.
+## Scope
+
+Replace the long-form pointer bullet with a byte-identical copy of the single-file bullet, and convert its pointer-shape test into a byte-identity parity test. No other bullet, workflow body, spec, or production code changes.
 
 ## Goal
 
@@ -102,7 +90,7 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
 
 ## Spec / documentation sync
 
-- N/A, no spec amended. Spec `ipd-structure-and-linting` Section 3 already requires a parity test for duplicated rubric content; this plan conforms to it (E-02) rather than changing it. Spec `20260726-1340-01-ipd-spec` only points at plan-review Rubric G for this convention (history line `2026-09-24 amended (tgop8e)`), which is the single-file body this plan does not change.
+- N/A, no spec amended. Spec `ipd-structure-and-linting` Section 3 already requires a parity test for duplicated rubric content; this plan conforms to it (E-02) rather than changing it. Spec `20260726-rhchfc-01-rhchfc-ipd-spec` only points at plan-review Rubric G for this convention (history line `2026-09-24 amended (tgop8e)`), which is the single-file body this plan does not change.
 - `review-rubric.md` is a workflow body shipped verbatim by the installer; no managed block restates its bullets, so nothing generated needs regeneration. The manifest hash is already stale for this file (F-06), and refreshing it is not this plan's concern.
 
 ## Open questions

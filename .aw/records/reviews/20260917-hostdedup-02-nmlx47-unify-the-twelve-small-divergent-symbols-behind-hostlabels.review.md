@@ -1,10 +1,9 @@
+---
+subject: nmlx47
+subject_type: ipd
+---
+<!-- aw-managed: review metadata lives in .aw/records/meta/nmlx47.jsonl; use aw show nmlx47; agents read .aw/AGENT_QUICKSTART.md -->
 # Review findings: plan nmlx47
-
-- Subject-Id: nmlx47
-- Subject-Type: ipd
-- Reviewed-At: 2026-09-18
-- Reviewer: Antigravity
-- Verdict: APPROVE WITH REVISIONS APPLIED
 
 ## Round 2
 

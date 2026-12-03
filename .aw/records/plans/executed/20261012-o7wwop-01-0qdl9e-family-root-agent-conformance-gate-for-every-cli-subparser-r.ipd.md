@@ -1,29 +1,17 @@
+---
+id: 0qdl9e
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/0qdl9e.jsonl; use `aw show 0qdl9e`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Family-root agent conformance gate for every CLI subparser root
 
-- Date: 2026-10-12
-- Kind: child
-- Concern: No test drives a CLI FAMILY ROOT (a parser node that carries an `argparse._SubParsersAction`, e.g. `aw backlog`, `aw config exclude`, `aw runs`) under `--agent`. Every existing conformance sweep draws its universe from `command_surface.discover_parser_leaves`, which by construction yields only parsers with NO subparsers, so the 23 roots measured at authoring HEAD `fc3877544` are outside every gate. A bare invocation is a common way for an agent to probe a verb, so these are machine surfaces in practice, and the population already contained three defects of one shape (`upgrade-test`, fixed by `7pnneh`; `runs` and `config exclude`, still open as `l5dq92` and `o8cz48`).
-- Scope: IN: (1) re-measure the root census and per-root behavior at the executing HEAD, as a gate (E-01); (2) add `command_surface.discover_parser_roots`, the alias-excluding inversion of `discover_parser_leaves`, beside it (E-02); (3) add a typed, citation-required `FAMILY_ROOT_EXEMPTION_REGISTRY` in `tests/conformance_matrix.py` holding ONLY roots still non-conforming at execution, each citing its live backlog item (E-03); (4) a new behavioral test module sweeping every non-exempt root as a real subprocess, plus a registry contract test that refuses stale or unresolvable entries (E-04); (5) run the full suite (E-05). OUT: fixing `aw runs` (owned by `l5dq92`) or `aw config exclude` (owned by `o8cz48`); any change to `cli.py`, `_show_family_help`, `agent_schema`, or any production emit path; any change to `tests/test_agent_surface_conformance.py` or its `UNIVERSE`; `--json` parity for roots; adding roots to `COMMAND_INVENTORY` (which declares leaves only, per `7pnneh` F-rows).
-- Scope-Paths: agent_workflows/command_surface.py, tests/conformance_matrix.py, tests/test_family_root_agent_conformance.py, .aw/records/backlog/open/
-- Item-Dependencies: none
-- Status: executed
-- Readiness: go-pending-approval
-- Work-Kind: followup
-- Priority: low
-- From-Backlog: o7wwop
-- Set: o7wwop
-- Order: 1
-- Highest E allocated: 05
-- Author: opencode
-- Id: 0qdl9e
+## Concern
 
-## Workflow history
-- 2026-10-13 executed (aw agy run model=Gemini-3.8-Flash-High): aw agy run self-finalize: 0qdl9e verified (set o7wwop, attempt 1). [Scope reconciliation - in-scope-unmodified .aw/records/backlog/open/: declared-but-unmodified (auto-acknowledged by aw agy run)]
-- 2026-10-12 approved (aw set): status set to approved
-- 2026-10-12 reviewed (aw set): /plan-review (opencode/its_direct/pt3-claude-opus-5.5-1m-us): APPROVE WITH REVISIONS APPLIED; PR-001..PR-004. Re-measured at HEAD 9ff0658da: 23 roots, BAD = config exclude, runs; cited items now graduated.
+No test drives a CLI FAMILY ROOT (a parser node that carries an `argparse._SubParsersAction`, e.g. `aw backlog`, `aw config exclude`, `aw runs`) under `--agent`. Every existing conformance sweep draws its universe from `command_surface.discover_parser_leaves`, which by construction yields only parsers with NO subparsers, so the 23 roots measured at authoring HEAD `fc3877544` are outside every gate. A bare invocation is a common way for an agent to probe a verb, so these are machine surfaces in practice, and the population already contained three defects of one shape (`upgrade-test`, fixed by `7pnneh`; `runs` and `config exclude`, still open as `l5dq92` and `o8cz48`).
 
-- 2026-10-12 to-review (opencode): authored from open backlog item `o7wwop`; census and per-root behavior measured in lane `o7wwop` at HEAD `fc3877544`.
-- 2026-10-12 draft (opencode): created.
+## Scope
+
+IN: (1) re-measure the root census and per-root behavior at the executing HEAD, as a gate (E-01); (2) add `command_surface.discover_parser_roots`, the alias-excluding inversion of `discover_parser_leaves`, beside it (E-02); (3) add a typed, citation-required `FAMILY_ROOT_EXEMPTION_REGISTRY` in `tests/conformance_matrix.py` holding ONLY roots still non-conforming at execution, each citing its live backlog item (E-03); (4) a new behavioral test module sweeping every non-exempt root as a real subprocess, plus a registry contract test that refuses stale or unresolvable entries (E-04); (5) run the full suite (E-05). OUT: fixing `aw runs` (owned by `l5dq92`) or `aw config exclude` (owned by `o8cz48`); any change to `cli.py`, `_show_family_help`, `agent_schema`, or any production emit path; any change to `tests/test_agent_surface_conformance.py` or its `UNIVERSE`; `--json` parity for roots; adding roots to `COMMAND_INVENTORY` (which declares leaves only, per `7pnneh` F-rows).
 
 ## Goal
 

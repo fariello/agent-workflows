@@ -23,7 +23,7 @@ import unittest
 from contextlib import redirect_stderr, redirect_stdout
 from pathlib import Path
 
-from agent_workflows import cli, completion, releases
+from agent_workflows import artifact_meta, cli, completion, releases
 from tests.record_builder import RecordBuilder, assert_field
 
 
@@ -76,53 +76,46 @@ class _ReleasesRepoFixture(unittest.TestCase):
         self.root = Path(self._tmp.name)
         self.rec = self.root / ".aw" / "records"
         self.releases_dir = self.rec / "releases"
-        _write(
-            self.releases_dir / "20260101-aaaaaa-01-aaaaaa-2-0-0.release.md",
-            RecordBuilder().release(
-                version="2.0.0",
-                id6="aaaaaa",
-                status="planned",
-                summary="the planned one",
-                history=["- 2026-01-01 created (aw releases): seeded"],
-                text_only=True,
-            ),
+        rb = RecordBuilder(self.root)
+        rb.release(
+            version="2.0.0",
+            id6="aaaaaa",
+            when="2026-01-01",
+            slug="2-0-0",
+            status="planned",
+            summary="the planned one",
+            history=["- 2026-01-01 created (aw releases): seeded"],
         )
-        _write(
-            self.rec / "backlog" / "open" / "20260102-g-01-gate01-blocker.backlog.md",
-            RecordBuilder().backlog(
-                id6="gate01",
-                status="open",
-                set="g",
-                priority="high",
-                work_kind="bug",
-                summary="gates the release",
-                blocks_release="next",
-                text_only=True,
-            ),
+        rb.backlog(
+            id6="gate01",
+            status="open",
+            set="g",
+            when="2026-01-02",
+            slug="blocker",
+            priority="high",
+            work_kind="bug",
+            summary="gates the release",
+            blocks_release="next",
         )
-        _write(
-            self.rec / "plans" / "pending" / "20260102-g-01-gate03-a-plan.ipd.md",
-            RecordBuilder().plan(
-                title="p",
-                id6="gate03",
-                status="approved",
-                set="g (g)",
-                blocks_release="aaaaaa",
-                body="## Goal\n\nx",
-                text_only=True,
-            ),
+        rb.plan(
+            title="p",
+            id6="gate03",
+            status="approved",
+            set="g (g)",
+            when="2026-01-02",
+            slug="a-plan",
+            blocks_release="aaaaaa",
+            body="## Goal\n\nx",
         )
-        _write(
-            self.rec / "backlog" / "open" / "20260102-g-01-free01-nogate.backlog.md",
-            RecordBuilder().backlog(
-                id6="free01",
-                status="open",
-                set="g",
-                priority="low",
-                work_kind="chore",
-                summary="gates nothing",
-                text_only=True,
-            ),
+        rb.backlog(
+            id6="free01",
+            status="open",
+            set="g",
+            when="2026-01-02",
+            slug="nogate",
+            priority="low",
+            work_kind="chore",
+            summary="gates nothing",
         )
 
     def tearDown(self) -> None:
@@ -251,7 +244,7 @@ class RunNewTests(_ReleasesRepoFixture):
         )
         self.assertEqual(rc, 0, err)
         self.assertIn("would write", out)
-        self.assertIn("- Version: 9.9.9", out)
+        self.assertIn("# Release: 9.9.9", out)
         self.assertEqual(
             _listing(self.releases_dir),
             before,
@@ -270,7 +263,7 @@ class RunNewTests(_ReleasesRepoFixture):
         ]
         self.assertEqual(len(created), 1)
         text = created[0].read_text(encoding="utf-8")
-        self.assertIn("- Version: 9.9.9", text)
+        assert_field(created[0], "version", "9.9.9")
         assert_field(created[0], "status", "planned")
         # The canonical validator (the one `aw check releases` calls) accepts it.
         self.assertEqual(releases.validate_release(created[0], text), [])
@@ -481,17 +474,11 @@ class ReleasesCompletionTests(_ReleasesRepoFixture):
 
     def test_next_absent_when_no_single_planned_release(self) -> None:
         # Flip the only planned release to shipped: `next` no longer resolves, so it is not offered.
-        p = next(self.releases_dir.glob("*.release.md"))
-        p.write_text(
-            RecordBuilder().release(
-                version="2.0.0",
-                id6="aaaaaa",
-                status="shipped",
-                summary="the planned one",
-                history=["- 2026-01-01 created (aw releases): seeded"],
-                text_only=True,
-            ),
-            encoding="utf-8",
+        artifact_meta.append(
+            "aaaaaa",
+            [{"op": "transition", "from": "planned", "to": "shipped"}],
+            dry_run=False,
+            project_context=artifact_meta.legacy_context(self.root),
         )
         got = completion.complete_query(["aw", "releases", "show", ""], 3, self.root)
         self.assertIn("aaaaaa", got)

@@ -1,10 +1,9 @@
+---
+subject: 30jug9
+subject_type: ipd
+---
+<!-- aw-managed: review metadata lives in .aw/records/meta/30jug9.jsonl; use aw show 30jug9; agents read .aw/AGENT_QUICKSTART.md -->
 # Review: Add aw layout CLI command and workspace health check rule
-
-- Subject-Id: 30jug9
-- Subject-Type: ipd
-- Reviewed-At: 2026-09-04
-- Reviewer: opencode its_direct/pt3-claude-opus-5-1m-us
-- Verdict: APPROVE WITH REVISIONS APPLIED
 
 ## Round 6
 

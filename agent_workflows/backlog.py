@@ -1,4 +1,4 @@
-"""Attention-visible backlog tier (spec 20260813-1833-01; IPD backlogtier-01/crv40v).
+"""Attention-visible backlog tier (spec 20260813-ngidsa-01; IPD backlogtier-01/crv40v).
 
 A lightweight, tracked `records`-class sub-tree of backlog items so COMMITTED work surfaces in
 `aw attention` (which feeds `/whatnext`) while uncommitted "maybes" stay quiet. Closes the
@@ -61,7 +61,7 @@ import datetime
 import re
 import sys
 from pathlib import Path
-from typing import Dict, List, Optional, Tuple
+from typing import Any, Dict, List, Optional, Tuple
 
 from agent_workflows import artifact_core as core
 from agent_workflows import attention_contract as A
@@ -250,8 +250,9 @@ def find_duplicate_candidates_in_items(
                 )
             )
             continue
-        # 2. Co-occurrence of >= 2 distinctive tokens in full text
-        shared_all = {tok for tok in in_all_tokens if tok in text}
+        # 2. Co-occurrence of >= 2 distinctive tokens in full text (summary + body)
+        search_text = f"{item_summary}\n{text}"
+        shared_all = {tok for tok in in_all_tokens if tok in search_text}
         if len(shared_all) >= 2:
             candidates.append(
                 CandidateDuplicate(
@@ -272,13 +273,17 @@ def find_duplicate_candidates(
     body: str = "",
 ) -> List[CandidateDuplicate]:
     """Scan the repo's backlog items for potential duplicates of a proposed filing."""
+    from agent_workflows import artifact_meta as _meta
+
+    root = Path(repo_root)
     items_data: List[Tuple[Path, BacklogItem, str]] = []
-    for f in _iter_items(repo_root):
-        try:
-            text = f.read_text(encoding="utf-8")
-        except OSError:
-            continue
-        items_data.append((f, item_from_text(text), text))
+    with _meta.scan_once(), _meta.ephemeral_if_uninitialized():
+        for f in _iter_items(root):
+            try:
+                text = f.read_text(encoding="utf-8")
+            except OSError:
+                continue
+            items_data.append((f, _read_backlog_item(f, text, repo_root=root), text))
     return find_duplicate_candidates_in_items(items_data, summary=summary, body=body)
 
 
@@ -327,6 +332,164 @@ def _nonempty(value: object) -> Optional[str]:
         return None
     s = str(value).strip()
     return s or None
+
+
+def item_from_state(state: Any) -> BacklogItem:
+    """Build a :class:`BacklogItem` from an ``artifact_meta.State``.
+
+    Reads ``id``, ``status``, and ``set`` from ``state.id6``, ``state.status``, and
+    ``state.set_id`` with fallback to ``state.fields``, and reads ``summary`` from
+    ``state.fields.get("summary")`` with fallback to ``state.short_description`` and
+    ``state.fields.get("short_description")`` so log-format items without legacy
+    ``summary`` populate all fields cleanly.
+    """
+    fields = getattr(state, "fields", None) or {}
+    item = BacklogItem()
+    item.id = _single_token(getattr(state, "id6", None) or fields.get("id"))
+    item.status = _single_token(getattr(state, "status", None) or fields.get("status"))
+    item.set = _single_token(getattr(state, "set_id", None) or fields.get("set"))
+    item.priority = _single_token(fields.get("priority"))
+    item.kind = _single_token(fields.get("work_kind"))
+    item.summary = (
+        _nonempty(fields.get("summary"))
+        or _nonempty(getattr(state, "short_description", None))
+        or _nonempty(fields.get("short_description"))
+    )
+    item.gate_kind = _single_token(fields.get("gate_kind"))
+    item.gate_ref = _nonempty(fields.get("gate_ref"))
+    item.blocks_release = _single_token(fields.get("blocks_release"))
+    item.release_exempt_kind = _single_token(fields.get("release_exempt_kind"))
+    item.release_exempt_ref = _nonempty(fields.get("release_exempt_ref"))
+    item.close_evidence = _nonempty(fields.get("close_evidence"))
+    return item
+
+
+def _resolve_item_roots(
+    path: Path, *, repo_root: Optional[Path] = None
+) -> Tuple[Optional[Path], Optional[Path]]:
+    """Return ``(records_root, owner_repo_root)`` for a backlog item path.
+
+    Resolves ``records_root`` from ``path`` itself whenever ``path`` sits under
+    ``<records_root>/backlog/<status>/<file>`` (covering ``.aw/records/``, ``.agents/``,
+    companion, and home backends under spec 4sd62s AC-18), falling back to
+    ``_resolve_backlog_root(repo_root).parent`` when ``repo_root`` is supplied and
+    resolving the owning repository via ``project_context.record_owner_root`` when
+    ``repo_root`` is omitted.
+    """
+    from agent_workflows import project_context as _proj_ctx
+
+    p = Path(path)
+    if not p.is_absolute() and repo_root is not None:
+        p = Path(repo_root) / p
+
+    records_root: Optional[Path] = None
+    if p.parent.name in STATUSES and p.parent.parent.name == "backlog":
+        records_root = p.parent.parent.parent
+    elif repo_root is not None:
+        records_root = _resolve_backlog_root(Path(repo_root)).parent
+
+    owner: Optional[Path] = Path(repo_root).resolve() if repo_root is not None else None
+    if owner is None:
+        owner = _proj_ctx.record_owner_root(p)
+    if owner is None and records_root is not None:
+        rr = records_root.resolve()
+        if rr.name == "records" and rr.parent.name == ".aw":
+            owner = rr.parent.parent
+        elif rr.name == ".agents":
+            owner = rr.parent
+        else:
+            owner = rr
+    if records_root is None and owner is not None:
+        records_root = _resolve_backlog_root(owner).parent
+
+    return records_root, owner
+
+
+def _records_context(records_root: Path, owner: Optional[Path]) -> Any:
+    """Build a LegacyContext pointing ``records`` at ``records_root``."""
+    from agent_workflows import artifact_meta as _meta
+
+    rr = records_root.resolve()
+    repo = owner.resolve() if owner is not None else rr
+    base_ctx = _meta.legacy_context(repo)
+    return type(
+        "LegacyContext",
+        (),
+        {
+            "logical_roots": {
+                "records": str(rr),
+                "state": base_ctx.logical_roots["state"],
+            },
+            "repo_root": repo,
+        },
+    )()
+
+
+def companion_log_path(
+    path: Path, text: str, *, repo_root: Optional[Path] = None
+) -> Optional[Path]:
+    """Return the companion ``<records_root>/meta/<id6>.jsonl`` path for ``path``, or ``None``.
+
+    Extracts ``id6`` via ``artifact_meta.read_mirror_id6(text)`` without raising on legacy or
+    in-memory inputs. Does not require the log file to exist on disk so callers (such as the
+    freeze-time refusal cache) can distinguish absent vs present companion logs.
+    """
+    from agent_workflows import artifact_meta as _meta
+
+    id6 = _meta.read_mirror_id6(text)
+    if not id6 or not core.is_valid_id6(id6):
+        return None
+    records_root, _owner = _resolve_item_roots(path, repo_root=repo_root)
+    if records_root is None:
+        return None
+    return records_root / "meta" / f"{id6}.jsonl"
+
+
+def read_item_state(
+    path: Path,
+    text: str,
+    *,
+    repo_root: Optional[Path] = None,
+) -> Tuple[Any, Optional[bool], Optional[str]]:
+    """Load a backlog item's ``(state, has_history, log_error)`` log-first with legacy fallback.
+
+    When ``text`` declares a valid mirror id6 and ``<records_root>/meta/<id6>.jsonl`` exists,
+    reads ``artifact_meta.read`` and ``artifact_meta.history`` inside
+    ``artifact_meta.ephemeral_if_uninitialized()``. ``MetadataSchemaError`` propagates
+    untouched (spec 4sd62s AC-11). A corrupt or invalid companion log returns
+    ``(None, False, <error detail>)`` so validators fail closed cleanly.
+
+    When no companion log exists on disk, falls back to
+    ``artifact_meta.read_text(text, record_type="backlog")`` with ``has_history=None`` and
+    ``log_error=None``.
+    """
+    from agent_workflows import artifact_meta as _meta
+
+    id6 = _meta.read_mirror_id6(text)
+    if id6 and core.is_valid_id6(id6):
+        records_root, owner = _resolve_item_roots(path, repo_root=repo_root)
+        if records_root is not None:
+            log_path = records_root / "meta" / f"{id6}.jsonl"
+            if log_path.is_file():
+                ctx = _records_context(records_root, owner)
+                try:
+                    with _meta.ephemeral_if_uninitialized():
+                        st = _meta.read(id6, project_context=ctx)
+                        events = _meta.history(id6, project_context=ctx)
+                    return st, bool(events), None
+                except ValueError as exc:
+                    return None, False, str(exc)
+    return _meta.read_text(text, record_type="backlog"), None, None
+
+
+def _read_backlog_item(
+    path: Path, text: str, *, repo_root: Optional[Path] = None
+) -> BacklogItem:
+    """Read a :class:`BacklogItem` from companion log state when available, else from ``text``."""
+    st, log_has_history, log_error = read_item_state(path, text, repo_root=repo_root)
+    if log_error is None and log_has_history is not None and st is not None:
+        return item_from_state(st)
+    return item_from_text(text)
 
 
 def item_from_text(text: str) -> BacklogItem:
@@ -394,34 +557,14 @@ def prose_dash_advisories(path: Path, text: str) -> List[core.Drift]:
     return out
 
 
-def validate_item(path: Path, text: str) -> List[core.Drift]:
-    """Validate one backlog item fail-closed. Returns Drift records (empty == conformant)."""
-
-    rel = drift_location(path)
+def _validate_backlog_fields(
+    rel: str,
+    path: Path,
+    item: BacklogItem,
+    gate_summary: Optional[str],
+) -> List[core.Drift]:
+    """Validate all backlog field invariants shared by log-backed and legacy items."""
     drift: List[core.Drift] = []
-    item = item_from_text(text)
-
-    # Duplicate-bullet rule (IPD 7ohskw E-02): walk the leading bullet block using the retired
-    # parse_item's boundary and canonicalize the legacy Kind spelling.
-    from agent_workflows import artifact_meta as _meta
-
-    gate_summary = _nonempty(
-        (_meta.read_text(text, record_type="backlog").fields or {}).get("gate_summary")
-    )
-    key_counts: Dict[str, int] = {}
-    for k, _ in _meta.list_metadata_bullets(text, leading_block_only=True):
-        canon_k = "Work-Kind" if k == "Kind" else k
-        key_counts[canon_k] = key_counts.get(canon_k, 0) + 1
-
-    for k, count in key_counts.items():
-        if count > 1:
-            drift.append(
-                core.Drift(
-                    rel,
-                    "backlog.metadata-bullet-repeated",
-                    f"metadata bullet - {k}: appears {count} times",
-                )
-            )
 
     if not item.id or not core.is_valid_id6(item.id):
         drift.append(
@@ -570,10 +713,6 @@ def validate_item(path: Path, text: str) -> List[core.Drift]:
             )
 
     # gateatrest f7igdu E-02: validate close_evidence shape fail-closed.
-    # gh409m byzkr7 E-05/E-06: with check_engine._META_CLOSE_EVIDENCE_RE widened to (.+?) matching
-    # the retired backlog._CLOSE_EVIDENCE_RE, any value that passes attention_contract.is_safe_descriptive (single bounded
-    # control-char-free line) is readable by both parser and predicate reader. Resolvability is not checked
-    # here (f7igdu design constraint: shape checker with no repo root). No new drift rule is required.
     if item.close_evidence is not None and not A.is_safe_descriptive(
         item.close_evidence
     ):
@@ -585,7 +724,150 @@ def validate_item(path: Path, text: str) -> List[core.Drift]:
             )
         )
 
+    return drift
+
+
+def _duplicate_leading_bullet_drift(rel: str, text: str) -> List[core.Drift]:
+    """Emit ``backlog.metadata-bullet-repeated`` when leading metadata bullets repeat a key."""
     from agent_workflows import artifact_meta as _meta
+
+    drift: List[core.Drift] = []
+    key_counts: Dict[str, int] = {}
+    for k, _ in _meta.list_metadata_bullets(text, leading_block_only=True):
+        canon_k = "Work-Kind" if k == "Kind" else k
+        key_counts[canon_k] = key_counts.get(canon_k, 0) + 1
+    for k, count in key_counts.items():
+        if count > 1:
+            drift.append(
+                core.Drift(
+                    rel,
+                    "backlog.metadata-bullet-repeated",
+                    f"metadata bullet - {k}: appears {count} times",
+                )
+            )
+    return drift
+
+
+def validate_item_state(
+    path: Path,
+    state: Any,
+    *,
+    has_history: bool,
+    text: Optional[str] = None,
+) -> List[core.Drift]:
+    """Validate one log-backed backlog item from ``artifact_meta.State`` and ``has_history``.
+
+    Mirrors ``specs.validate_spec_state``. When ``text`` is provided and starts with a YAML
+    mirror (``---``), validates the mirror through ``artifact_meta.parse_artifact_mirror`` and
+    verifies agreement with ``state.id6`` and ``state.status``.
+    """
+    from agent_workflows import artifact_meta as _meta
+
+    rel = drift_location(path)
+    drift: List[core.Drift] = []
+    item = item_from_state(state)
+    fields = getattr(state, "fields", None) or {}
+    gate_summary = _nonempty(fields.get("gate_summary"))
+
+    if text is not None:
+        drift.extend(_duplicate_leading_bullet_drift(rel, text))
+        stripped = text.lstrip("\ufeff")
+        if stripped.startswith("---"):
+            try:
+                mirror = _meta.parse_artifact_mirror(stripped)
+            except ValueError as exc:
+                drift.append(
+                    core.Drift(
+                        rel,
+                        "backlog.id-invalid",
+                        f"malformed YAML mirror: {exc}",
+                    )
+                )
+            else:
+                mirror_id = mirror.get("id")
+                if item.id and mirror_id != item.id:
+                    drift.append(
+                        core.Drift(
+                            rel,
+                            "backlog.id-invalid",
+                            f"YAML mirror id {mirror_id!r} != metadata log id {item.id!r}",
+                        )
+                    )
+                mirror_status = mirror.get("status")
+                if item.status and mirror_status != item.status:
+                    drift.append(
+                        core.Drift(
+                            rel,
+                            "backlog.status-invalid",
+                            f"YAML mirror status {mirror_status!r} != metadata log status {item.status!r}",
+                        )
+                    )
+
+    drift.extend(_validate_backlog_fields(rel, path, item, gate_summary))
+
+    if not has_history:
+        drift.append(
+            core.Drift(
+                rel,
+                "backlog.history-empty",
+                "no conformant workflow history record in metadata log",
+            )
+        )
+
+    return drift
+
+
+def validate_item(
+    path: Path,
+    text: str,
+    *,
+    state: Any = None,
+    has_history: Optional[bool] = None,
+    repo_root: Optional[Path] = None,
+) -> List[core.Drift]:
+    """Validate one backlog item fail-closed. Returns Drift records (empty == conformant)."""
+    from agent_workflows import artifact_meta as _meta
+
+    rel = drift_location(path)
+
+    if state is not None:
+        eff_has_history = (
+            bool(has_history)
+            if has_history is not None
+            else bool(
+                getattr(state, "last_seq", 0) > 0
+                or getattr(state, "last_history_day", None)
+            )
+        )
+        return validate_item_state(path, state, has_history=eff_has_history, text=text)
+
+    resolved_state, log_has_history, log_error = read_item_state(
+        path, text, repo_root=repo_root
+    )
+    if log_error is not None:
+        return [
+            core.Drift(
+                rel,
+                "backlog.id-invalid",
+                f"corrupt/invalid metadata log: {log_error}",
+            )
+        ]
+    if log_has_history is not None:
+        eff_has_history = (
+            bool(has_history) if has_history is not None else bool(log_has_history)
+        )
+        return validate_item_state(
+            path, resolved_state, has_history=eff_has_history, text=text
+        )
+
+    # Legacy bullet-format validation when no companion meta/<id6>.jsonl exists.
+    drift: List[core.Drift] = []
+    item = item_from_text(text)
+    gate_summary = _nonempty(
+        (getattr(resolved_state, "fields", None) or {}).get("gate_summary")
+    )
+    drift.extend(_duplicate_leading_bullet_drift(rel, text))
+    drift.extend(_validate_backlog_fields(rel, path, item, gate_summary))
 
     _, hist_block, has_heading = _meta.split_history_section(text)
     if not hist_block.records:
@@ -628,16 +910,19 @@ def existing_backlog_ids(repo_root: Path) -> set:
 
     Used by the `check.from-backlog-dangling` scan (bklggrad Order ku93tn) to confirm a plan's
     `From-Backlog` value resolves to a real backlog item."""
+    from agent_workflows import artifact_meta as _meta
 
     ids: set = set()
-    for f in _iter_items(Path(repo_root)):
-        try:
-            text = f.read_text(encoding="utf-8")
-        except OSError:
-            continue
-        item = item_from_text(text)
-        if item.id:
-            ids.add(item.id)
+    root = Path(repo_root)
+    with _meta.scan_once(), _meta.ephemeral_if_uninitialized():
+        for f in _iter_items(root):
+            try:
+                text = f.read_text(encoding="utf-8")
+            except OSError:
+                continue
+            item = _read_backlog_item(f, text, repo_root=root)
+            if item.id:
+                ids.add(item.id)
     return ids
 
 
@@ -658,14 +943,18 @@ def blocks_release_of_item(repo_root: Path, item_id6: Optional[str]) -> Optional
 
     if not item_id6 or item_id6 == "-":
         return None
-    for f in _iter_items(Path(repo_root)):
-        try:
-            text = f.read_text(encoding="utf-8")
-        except OSError:
-            continue
-        item = item_from_text(text)
-        if item.id == item_id6:
-            return item.blocks_release
+    from agent_workflows import artifact_meta as _meta
+
+    root = Path(repo_root)
+    with _meta.scan_once(), _meta.ephemeral_if_uninitialized():
+        for f in _iter_items(root):
+            try:
+                text = f.read_text(encoding="utf-8")
+            except OSError:
+                continue
+            item = _read_backlog_item(f, text, repo_root=root)
+            if item.id == item_id6:
+                return item.blocks_release
     return None
 
 
@@ -678,14 +967,18 @@ def find_item(repo_root: Path, item_id6: Optional[str]) -> Optional[BacklogItem]
 
     if not item_id6:
         return None
-    for f in _iter_items(Path(repo_root)):
-        try:
-            text = f.read_text(encoding="utf-8")
-        except OSError:
-            continue
-        item = item_from_text(text)
-        if item.id == item_id6:
-            return item
+    from agent_workflows import artifact_meta as _meta
+
+    root = Path(repo_root)
+    with _meta.scan_once(), _meta.ephemeral_if_uninitialized():
+        for f in _iter_items(root):
+            try:
+                text = f.read_text(encoding="utf-8")
+            except OSError:
+                continue
+            item = _read_backlog_item(f, text, repo_root=root)
+            if item.id == item_id6:
+                return item
     return None
 
 
@@ -805,83 +1098,6 @@ def _refuse_unsafe_descriptive(
     return A.refuse_unsafe_descriptive(verb, flag, value, bound_length=bound_length)
 
 
-def _render_item(
-    item: BacklogItem,
-    body: str,
-    message: Optional[str] = None,
-    *,
-    source_text: Optional[str] = None,
-) -> str:
-    """Render a backlog item through ``artifact_meta.render_legacy_text``.
-
-    When ``source_text`` is supplied, preserves unknown bullets, unparseable lines, and header
-    prose preceding the history section; otherwise renders a fresh headerless backlog skeleton.
-    """
-    from agent_workflows import artifact_meta as _meta
-
-    today = core.utc_history_date()
-    msg = (message or "").strip() or item.summary or ""
-    fields: Dict[str, object] = {"type": "backlog"}
-    for key, val in (
-        ("id", item.id),
-        ("status", item.status),
-        ("set", item.set),
-        ("priority", item.priority),
-        ("work_kind", item.kind),
-        ("summary", item.summary),
-    ):
-        if val is not None:
-            fields[key] = val
-    if item.status == "blocked":
-        if item.gate_kind is not None:
-            fields["gate_kind"] = item.gate_kind
-        if item.gate_ref is not None:
-            fields["gate_ref"] = item.gate_ref
-
-    create_ev: Dict[str, object] = {
-        "op": "create",
-        "path": f"backlog/{item.status or 'open'}/{item.id or 'item'}.backlog.md",
-        "fields": fields,
-    }
-    if msg:
-        create_ev["message"] = msg
-    events: List[Dict[str, object]] = [create_ev]
-    if item.status != "blocked":
-        events.append(
-            {"op": "unset", "fields": ["gate_kind", "gate_ref", "gate_summary"]}
-        )
-
-    if source_text is None:
-        rendered = _meta.render_legacy_text(
-            "",
-            events,
-            record_type="backlog",
-            render=_meta.LegacyRender(
-                tag="created",
-                day=today,
-                actor_label="aw backlog",
-                history=True,
-            ),
-        )
-    else:
-        pre_hist = _meta.split_history_section(source_text).before_heading
-        rendered = _meta.render_legacy_text(
-            pre_hist,
-            events,
-            record_type="backlog",
-            render=_meta.LegacyRender(
-                tag="created",
-                day=today,
-                actor_label="aw backlog",
-                history=True,
-                history_at_end=True,
-            ),
-        )
-    if body.strip():
-        return rendered.rstrip() + "\n\n" + body.rstrip() + "\n"
-    return rendered.rstrip() + "\n"
-
-
 # --------------------------------------------------------------------------------------
 # Release exemption validation (IPD ghna7l E-04)
 # --------------------------------------------------------------------------------------
@@ -934,18 +1150,21 @@ def run_new(args) -> int:
     status = getattr(args, "status", None) or "open"
     if status not in STATUSES:
         return _refuse(f"aw backlog new: --status must be one of {sorted(STATUSES)}")
+    from agent_workflows import artifact_meta as _meta
+
     item = BacklogItem()
     existing_ids = set()
     existing_items_data: List[Tuple[Path, BacklogItem, str]] = []
-    for f in _iter_items(repo_root):
-        try:
-            text = f.read_text(encoding="utf-8")
-        except OSError:
-            continue
-        parsed = item_from_text(text)
-        if parsed.id:
-            existing_ids.add(parsed.id)
-        existing_items_data.append((f, parsed, text))
+    with _meta.scan_once(), _meta.ephemeral_if_uninitialized():
+        for f in _iter_items(repo_root):
+            try:
+                text = f.read_text(encoding="utf-8")
+            except OSError:
+                continue
+            parsed = _read_backlog_item(f, text, repo_root=repo_root)
+            if parsed.id:
+                existing_ids.add(parsed.id)
+            existing_items_data.append((f, parsed, text))
     # IPD sk7ggr E-01: mint against the REPOSITORY-WIDE id6 set (terminal artifacts included), not
     # just this tree's ids. The backlog set is unioned in, so this is strictly stronger than before.
     item.id = core.mint_id6(repo_root, existing_ids)
@@ -1085,6 +1304,13 @@ def run_new(args) -> int:
     dest = backlog_root / subdir / filename
     rel_dest = f"{backlog_root.name}/{subdir}/{filename}"
     body = getattr(args, "body", None) or ""
+    pointer = core.writing_standard_pointer("backlog item")
+    if pointer in body:
+        create_body = body if body.startswith("\n") else f"\n{body}"
+    elif body.strip():
+        create_body = f"\n{pointer}\n\n{body.lstrip(chr(10))}"
+    else:
+        create_body = f"\n{pointer}\n"
 
     create_fields: Dict[str, object] = {
         "status": item.status,
@@ -1111,48 +1337,19 @@ def run_new(args) -> int:
     hist_message = ((message or "").strip() or item.summary).strip()
     apply = bool(getattr(args, "apply", False))
 
-    from agent_workflows import artifact_meta as _meta
-
-    base_ctx = _meta.legacy_context(repo_root)
-    create_ctx = type(
-        "LegacyContext",
-        (),
-        {
-            "logical_roots": {
-                "records": str(records_root),
-                "state": base_ctx.logical_roots["state"],
-            },
-            "repo_root": Path(repo_root).resolve(),
-        },
-    )()
+    create_ctx = _records_context(records_root, repo_root)
     preview = _meta.create(
         item.id,
         "backlog",
         create_fields,
-        body,
+        create_body,
         destination=rel_dest,
         dry_run=not apply,
         project_context=create_ctx,
-        legacy_render=_meta.LegacyRender(
-            tag="created",
-            day=core.utc_history_date(),
-            actor_label="aw backlog",
-            history=True,
-        ),
-        repo_root=repo_root,
+        actor={"tool": "aw backlog"},
         message=hist_message,
-        sidecar=(
-            _meta.SidecarRecord(
-                tree="backlog",
-                workflow="aw backlog new",
-                actor="aw backlog",
-                message=hist_message,
-            )
-            if apply
-            else None
-        ),
     )
-    rendered = preview.text
+    rendered = preview["text"]
 
     # IPD fwgq2u E-02 / OQ-01: near-duplicate advisory guard. Reuses the existing_items_data walk
     # performed above rather than doing a second corpus pass (which would be 59t9x5 double-read in
@@ -1299,9 +1496,8 @@ def run_new(args) -> int:
         sys.stdout.write(f"--- would write {dest} ---\n{rendered}")
         return 0
 
-    # plan `vhbvwz` E-04 and spec `4sd62s` C6: inline history is rendered and durably written by
-    # `artifact_meta.create` BEFORE the advisory sidecar append runs, so the sidecar never precedes
-    # the durable write and never gates it.
+    # Spec `4sd62s` C6: history is durably written by `artifact_meta.create`; the advisory sidecar
+    # append that used to follow it is retired (5.2 step 2, plan `g45vyv`).
     if ctx.is_agent or ctx.is_json:
         res = CommandResult(
             command="backlog new",
@@ -1348,10 +1544,24 @@ def run_set(args, term=None) -> int:
     else:
         cmd_args = list(selectors)
 
-    # 2. Derive repo_root if not provided
+    # 2. Derive repo_root if not provided (match specs.run_set for explicit path targets so
+    # post-cutover artifact_meta resolves meta/<id6>.jsonl inside the target's own repo).
+    from agent_workflows import artifact_core as _ac
     from agent_workflows.project_context import resolve_verb_repo_root
 
-    repo_root = resolve_verb_repo_root(getattr(args, "dir", None))
+    repo_dir = getattr(args, "dir", None)
+    if repo_dir:
+        repo_root = resolve_verb_repo_root(repo_dir)
+    else:
+        sel = (
+            selectors[0]
+            if status is not None and selectors
+            else (raw_args[1] if raw_args and len(raw_args) > 1 else None)
+        )
+        if sel and Path(sel).exists():
+            repo_root = _ac.repo_root_of(Path(sel))
+        else:
+            repo_root = resolve_verb_repo_root(None)
 
     # 3. Set default actor and verb label if not specified
     if status is not None:
@@ -1448,43 +1658,27 @@ def run_note(args) -> int:
 
     src = res.paths[0]
     text = src.read_text(encoding="utf-8")
-    item = item_from_text(text)
-    date = getattr(args, "date", None) or core.utc_history_date()
+    records_root, owner = _resolve_item_roots(src, repo_root=repo_root)
+    if records_root is None:
+        records_root = _resolve_backlog_root(repo_root).parent
+    item = _read_backlog_item(src, text, repo_root=repo_root)
 
     from agent_workflows import artifact_meta as _meta
 
-    base_ctx = _meta.legacy_context(repo_root)
-    records_root = _resolve_backlog_root(repo_root).parent
-    note_ctx = type(
-        "LegacyContext",
-        (),
-        {
-            "logical_roots": {
-                "records": str(records_root),
-                "state": base_ctx.logical_roots["state"],
-            },
-            "repo_root": Path(repo_root).resolve(),
-        },
-    )()
-    _meta.append(
-        _meta.LegacyTarget(src, "backlog", item.id),
+    note_ctx = _records_context(records_root, owner or repo_root)
+    target_id6 = item.id or _meta.read_mirror_id6(text) or _meta.file_id6(src, item.id)
+    note_res = _meta.append(
+        target_id6,
         [{"op": "note", "message": message}],
-        repo_root=repo_root,
         project_context=note_ctx,
-        legacy_render=_meta.LegacyRender(
-            tag="note",
-            day=date,
-            actor_label="aw backlog",
-            history=True,
-        ),
-        sidecar=_meta.SidecarRecord(
-            tree="backlog",
-            workflow="aw backlog note",
-            actor="aw backlog",
-            message=f"note: {message}",
-        ),
+        actor={"tool": "aw backlog"},
     )
-    sys.stdout.write(f"aw backlog note: appended a history record to {src}\n")
+    if not note_res.get("committed"):
+        sys.stderr.write(
+            f"aw backlog note: {note_res.get('error') or 'the write failed'}\n"
+        )
+        return 1
+    sys.stdout.write(f"aw backlog note: appended a note event to {src}\n")
     return 0
 
 
@@ -1517,50 +1711,6 @@ def _prior_history_records(text: str) -> List[str]:
     from agent_workflows import artifact_meta as _meta
 
     return _meta.history_records(text).record_lines
-
-
-def _reattach_history(
-    old_text: str,
-    rendered: str,
-    new_status: str,
-    message: str,
-    label: str = "set",
-    write_record: bool = True,
-) -> str:
-    """Prepend one transition record to the inline history section, PRESERVING prior records.
-
-    NEWEST-FIRST, and prior records are KEPT (plan `vhbvwz` E-08). Reads prior records from
-    `old_text` (never from `rendered`'s synthetic `created` entry), preserves wrapped continuation
-    lines via `_prior_history_records`, optionally suppresses the new entry when `write_record` is
-    False (`evbx9s`), and renders through `artifact_meta.render_legacy_text` (`g6tw94` / `jlwedt`).
-    """
-    from agent_workflows import artifact_meta as _meta
-
-    hist_section = _meta.split_history_section(rendered)
-    head = hist_section.before_heading.rstrip()
-    body = hist_section.block.body
-    prior = _prior_history_records(old_text)
-    events: List[Dict[str, object]] = [
-        {"op": "legacy", "source": "history", "line": line} for line in prior
-    ]
-    if write_record:
-        msg = message.strip() or f"status -> {new_status}"
-        events.append({"op": "note", "message": msg})
-    result = _meta.render_legacy_text(
-        head,
-        events,
-        record_type="backlog",
-        render=_meta.LegacyRender(
-            tag=label,
-            day=core.utc_history_date(),
-            actor_label="aw backlog",
-            history=write_record,
-            history_at_end=True,
-        ),
-    )
-    if body.strip():
-        return result.rstrip() + "\n\n" + body.rstrip() + "\n"
-    return result.rstrip() + "\n"
 
 
 def run_check(args) -> int:
@@ -1605,28 +1755,52 @@ def run_check(args) -> int:
         sys.stderr.write((refusal.human_message or "") + "\n")
         return EXIT_CANNOT_RUN
 
+    from agent_workflows import artifact_meta as _meta
+
     drift: List[core.Drift] = []
     seen_ids: Dict[str, str] = {}
     items_count = 0
-    for f in _iter_items(repo_root):
-        items_count += 1
-        text = f.read_text(encoding="utf-8")
-        item_drift = validate_item(f, text)
-        drift.extend(item_drift)
-        drift.extend(prose_dash_advisories(f, text))
-        pid = item_from_text(text).id
-        if pid and core.is_valid_id6(pid):
-            loc = drift_location(f)
-            if pid in seen_ids:
-                drift.append(
+    with _meta.scan_once(), _meta.ephemeral_if_uninitialized():
+        for f in _iter_items(repo_root):
+            items_count += 1
+            text = f.read_text(encoding="utf-8")
+            st, log_has_history, log_error = read_item_state(
+                f, text, repo_root=repo_root
+            )
+            if log_error is not None:
+                item_drift = [
                     core.Drift(
-                        loc,
-                        "backlog.id-duplicate",
-                        f"id {pid} also in {seen_ids[pid]}",
+                        drift_location(f),
+                        "backlog.id-invalid",
+                        f"corrupt/invalid metadata log: {log_error}",
                     )
+                ]
+                pid = _meta.read_mirror_id6(text) or item_from_text(text).id
+            elif log_has_history is not None:
+                item_drift = validate_item(
+                    f, text, state=st, has_history=log_has_history, repo_root=repo_root
+                )
+                pid = _single_token(
+                    getattr(st, "id6", None)
+                    or (getattr(st, "fields", None) or {}).get("id")
                 )
             else:
-                seen_ids[pid] = loc
+                item_drift = validate_item(f, text, repo_root=repo_root)
+                pid = item_from_text(text).id
+            drift.extend(item_drift)
+            drift.extend(prose_dash_advisories(f, text))
+            if pid and core.is_valid_id6(pid):
+                loc = drift_location(f)
+                if pid in seen_ids:
+                    drift.append(
+                        core.Drift(
+                            loc,
+                            "backlog.id-duplicate",
+                            f"id {pid} also in {seen_ids[pid]}",
+                        )
+                    )
+                else:
+                    seen_ids[pid] = loc
 
     ctx = select_output(args)
     # rolswj/akhwp7: ONE count expression read by the human AND machine branches.

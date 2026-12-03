@@ -15,23 +15,37 @@ from agent_workflows import artifact_meta, ipd_lint, ipd_schema
 VALID_TIER_SOURCES = frozenset(("agent", "orchestrator", "raised"))
 
 
-def tier_facts(plan_text: str) -> dict[str, Any]:
-    """Compute the pre-pass tier facts from a plan's text.
+def _is_todo_scope_token(val: str) -> bool:
+    trimmed = val.strip()
+    return (
+        trimmed == "TODO"
+        or trimmed.startswith("TODO ")
+        or trimmed.startswith("TODO(")
+        or trimmed.startswith("TODO:")
+    )
+
+
+def tier_facts(plan_text: str, *, state: Any = None) -> dict[str, Any]:
+    """Compute the pre-pass tier facts from a plan's text and optional log `State`.
 
     Returns a dict with seven keys:
-      - kind: plan kind from '- Kind:' (str or None)
+      - kind: plan kind from '- Kind:' / log 'plan_role' (str or None)
       - scope_paths: list of declared scope paths (list[str] or None)
       - names_spec: True if any scope path ends with '.spec.md' (bool)
       - e_items: count of E-* leaves (int)
       - task_groups: count of task-group H3s (int)
       - exceeds_size: True if size limits are exceeded (bool)
-      - in_set: True if '- Set:' is present (bool)
+      - in_set: True if '- Set:' / log 'set' is present (bool)
 
     Pure; never raises on any plan text.
     """
     try:
-        parsed = ipd_lint.parse(plan_text or "")
-        state = artifact_meta.read_text(plan_text or "", record_type="ipd")
+        resolved_state = (
+            state
+            if state is not None
+            else artifact_meta.read_text(plan_text or "", record_type="ipd")
+        )
+        parsed = ipd_lint.parse(plan_text or "", state=resolved_state)
     except Exception:
         return {
             "kind": None,
@@ -43,27 +57,33 @@ def tier_facts(plan_text: str) -> dict[str, Any]:
             "in_set": False,
         }
 
-    fields = state.fields or {}
+    fields = getattr(resolved_state, "fields", None) or {}
     kind = fields.get("plan_role")
 
     raw_sp = fields.get("scope_paths")
     scope_paths: list[str] | None = None
     if raw_sp is not None:
-        trimmed = str(raw_sp).strip()
-        if not (
-            trimmed == "TODO"
-            or trimmed.startswith("TODO ")
-            or trimmed.startswith("TODO(")
-            or trimmed.startswith("TODO:")
-        ):
-            scope_paths = [p.strip() for p in trimmed.split(",") if p.strip()]
+        if isinstance(raw_sp, (list, tuple)):
+            cleaned = [
+                str(p).strip()
+                for p in raw_sp
+                if str(p).strip() and not _is_todo_scope_token(str(p))
+            ]
+            if raw_sp and not cleaned:
+                scope_paths = None
+            else:
+                scope_paths = cleaned
+        else:
+            trimmed = str(raw_sp).strip()
+            if not _is_todo_scope_token(trimmed):
+                scope_paths = [p.strip() for p in trimmed.split(",") if p.strip()]
 
     names_spec = bool(scope_paths and any(p.endswith(".spec.md") for p in scope_paths))
 
     e_items = sum(1 for lf in parsed.exec_leaves if lf.kind == "E")
     task_groups = parsed.exec_task_groups
     exceeds_size = ipd_schema.size_warning(task_groups, e_items)
-    in_set = bool(state.set_id or fields.get("set"))
+    in_set = bool(getattr(resolved_state, "set_id", None) or fields.get("set"))
 
     return {
         "kind": kind,

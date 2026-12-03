@@ -1,20 +1,15 @@
 ---
 id: offdhr
-created: 20261016
-set: testprune
-order: 01
-topic: [testing]
-model: 
-kind: assessment
 status: reference
-outcome: informational
-summary: Prune baseline: 8794 tests 565s; per-test coverage contexts for 3714 in-process tests, 1331 with zero unique lines, 70 modules where every test is redundant by line; 53 files with structure-pin candidates
-consumed-by: []
 ---
-
+<!-- aw-managed: metadata lives in .aw/records/meta/offdhr.jsonl; use `aw show offdhr`; agents read .aw/AGENT_QUICKSTART.md -->
 # Test prune baseline (2026-10-16, main at 6ea45c974)
 
 12-CPU host, 6 xdist workers, isolated worktree.
+
+## Summary
+
+Prune baseline: 8794 tests 565s; per-test coverage contexts for 3714 in-process tests, 1331 with zero unique lines, 70 modules where every test is redundant by line; 53 files with structure-pin candidates
 
 ## Suite size and time
 - Collected 8794 tests (`pytest tests/ -m '' --collect-only`); full run 8771 passed, 5 skipped, 18 xfailed in 565.28s wall (uninstrumented, see research `7ry5kv`).

@@ -1,28 +1,17 @@
+---
+id: w0ln4q
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/w0ln4q.jsonl; use `aw show w0ln4q`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Add 'aw releases' owner verb to inspect and list release records
 
-- Date: 2026-08-29
-- Kind: child
-- Concern: Releases are a first-class record class (`.aw/records/releases/`, `releases.py`, `Blocks-Release` gating across every tree) but the ONE records tree with no owner-verb: backlog, specs, plans, and research all have `aw <type>`, whereas releases has none. Developers and agents cannot ask "what is the planned release, its id6/version, and everything gating it?" on demand via a dedicated CLI owner-verb.
-- Scope: Add the `releases` (and `release` alias) owner verb to the `aw` CLI with subcommands: `list` (default bare `aw releases`), `show` (detailed view with aggregated release blockers), `new` (scaffold a release record via CLI with dry-run/apply), with full `--json` and `--agent` support, tab completion integration, and test coverage. A `releases check` subcommand is deliberately EXCLUDED: `aw check releases` already validates release records via `check_engine.py:489` -> `releases.validate_release` (verified working: `aw check releases` -> `CONFORMS 1 releases checked`), so adding a second validation entry point would duplicate a canonical path.
-- Scope-Paths: agent_workflows/releases.py, agent_workflows/cli.py, agent_workflows/completion.py, .aw/records/releases/README.md, tests/test_releases.py, tests/test_releases_cli.py
-- Item-Dependencies: none
-- From-Backlog: ackme8
-- Blocks-Release: next
-- Priority: medium
-- Status: executed
-- Set: ackme8
-- Order: 1
-- Highest E allocated: 05
-- Author: Antigravity
-- Id: w0ln4q
+## Concern
 
-## Workflow history
-- 2026-08-30 executed (opencode its_direct/pt3-claude-opus-5-1m-us): aw releases owner verb (list/show/new) added; V-01..V-05 verified with pasted evidence [Scope reconciliation - in-scope-unmodified .aw/records/releases/README.md: modified-and-committed-in-c5c7a27-before-receipt-refresh; in-scope-unmodified agent_workflows/cli.py: modified-and-committed-in-c5c7a27-before-receipt-refresh; in-scope-unmodified agent_workflows/completion.py: modified-and-committed-in-c5c7a27-before-receipt-refresh; in-scope-unmodified agent_workflows/releases.py: modified-and-committed-in-c5c7a27-before-receipt-refresh; in-scope-unmodified tests/test_releases.py: modified-and-committed-in-c5c7a27-before-receipt-refresh; in-scope-unmodified tests/test_releases_cli.py: created-and-committed-in-c5c7a27-before-receipt-refresh]
-- 2026-08-29 approved (aw set): status set to approved
-- 2026-08-29 reviewed (aw set): /plan-review (opencode its_direct/pt3-claude-opus-4.8-1m-us): APPROVE WITH REVISIONS APPLIED; PR-001..PR-003 fixed; readiness GO - PENDING HUMAN APPROVAL. PR-001 get_release_blockers must REUSE attention.release_blockers (attention.py:582) not re-scan; PR-002 dropped the duplicate 'releases check' subcommand (aw check releases already validates via check_engine.py:489, verified CONFORMS) and added a test asserting it is not reintroduced; PR-003 replaced all five un-falsifiable V-items (which said only 'tests passing'/'100% verification') with exact commands plus required strings, set-equality and adversarial assertions; also hardened the execution gate with a scope fence, honesty rule, and reuse rule.
+Releases are a first-class record class (`.aw/records/releases/`, `releases.py`, `Blocks-Release` gating across every tree) but the ONE records tree with no owner-verb: backlog, specs, plans, and research all have `aw <type>`, whereas releases has none. Developers and agents cannot ask "what is the planned release, its id6/version, and everything gating it?" on demand via a dedicated CLI owner-verb.
 
-- 2026-08-29 to-review (Antigravity): graduated from backlog ackme8; fully authored plan with 5 E/V pairs covering 'aw releases' owner verb.
-- 2026-08-29 draft (Antigravity): created.
+## Scope
+
+Add the `releases` (and `release` alias) owner verb to the `aw` CLI with subcommands: `list` (default bare `aw releases`), `show` (detailed view with aggregated release blockers), `new` (scaffold a release record via CLI with dry-run/apply), with full `--json` and `--agent` support, tab completion integration, and test coverage. A `releases check` subcommand is deliberately EXCLUDED: `aw check releases` already validates release records via `check_engine.py:489` -> `releases.validate_release` (verified working: `aw check releases` -> `CONFORMS 1 releases checked`), so adding a second validation entry point would duplicate a canonical path.
 
 ## Goal
 

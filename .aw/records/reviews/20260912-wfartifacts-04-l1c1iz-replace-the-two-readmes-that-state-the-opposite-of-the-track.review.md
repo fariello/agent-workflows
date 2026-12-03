@@ -1,11 +1,13 @@
+---
+subject: l1c1iz
+subject_type: ipd
+---
+<!-- aw-managed: review metadata lives in .aw/records/meta/l1c1iz.jsonl; use aw show l1c1iz; agents read .aw/AGENT_QUICKSTART.md -->
 # Review: replace the two READMEs that state the opposite of the tracking rule, child l1c1iz (Set wfartifacts)
 
-- Subject-Id: l1c1iz
-- Subject-Type: ipd
-- Reviewed-At: 2026-09-12
-- Reviewer: opencode its_direct/pt3-claude-opus-5-1m-us
-- Verdict: APPROVE WITH REVISIONS APPLIED
-- Readiness: go-pending-approval
+## Readiness
+
+go-pending-approval
 
 ## Round 1
 

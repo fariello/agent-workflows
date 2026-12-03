@@ -1,28 +1,23 @@
 ---
 id: w0ilhj
-created: 20260808
-set: attention-registry-spec-review
-order: 04
-topic: [attention-registry, spec-review, plan-review, external-review]
-model: gpt56high
-kind: assessment
 status: reference
-outcome: none-yet
-summary: gpt-5.6-high plan-review of the revised attention-view spec (REVIEWED - OPEN QUESTIONS; PR-001..PR-005)
-consumed-by: []
 ---
-
+<!-- aw-managed: metadata lives in .aw/records/meta/w0ilhj.jsonl; use `aw show w0ilhj`; agents read .aw/AGENT_QUICKSTART.md -->
 # Plan review: attention view and cross-tree status model
 
 Verdict: `REVIEWED - OPEN QUESTIONS`
 
 The revised architecture substantially conforms to the consolidated expectations. Material corrections are still needed before human approval or Implementation Plan Document authoring.
 
+## Summary
+
+gpt-5.6-high plan-review of the revised attention-view spec (REVIEWED - OPEN QUESTIONS; PR-001..PR-005)
+
 ## Review scope
 
 ELIGIBLE:
 
-- `20260808-1945-01-attention-registry-and-cross-tree-status.spec.md`
+- `20260808-9143a1-01-9143a1-attention-registry-and-cross-tree-status.spec.md`
 - Repository evidence from GitHub `main` at commit `0afa17a40f11efc9235b1159af0fd1d4b9890243`
 
 NOT REVIEWED:
@@ -98,7 +93,7 @@ No edits were applied during this review. The repository instruction for review 
 
 REVIEWED:
 
-- `20260808-1945-01-attention-registry-and-cross-tree-status.spec.md`: NO-GO. The revised architecture is sound, but five material findings remain open, including dependency mismatch, lifecycle inconsistency, and unresolved machine contracts.
+- `20260808-9143a1-01-9143a1-attention-registry-and-cross-tree-status.spec.md`: NO-GO. The revised architecture is sound, but five material findings remain open, including dependency mismatch, lifecycle inconsistency, and unresolved machine contracts.
   - Verdict: `REVIEWED - OPEN QUESTIONS`.
   - Open questions: 5 open, blocks GO.
   - Required next step: Revise the specification, close the load-bearing contracts, identify the correct dependency baseline, then repeat review before human approval or IPD authoring.

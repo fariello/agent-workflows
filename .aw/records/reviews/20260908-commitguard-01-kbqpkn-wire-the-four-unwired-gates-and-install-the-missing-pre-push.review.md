@@ -1,11 +1,13 @@
+---
+subject: kbqpkn
+subject_type: ipd
+---
+<!-- aw-managed: review metadata lives in .aw/records/meta/kbqpkn.jsonl; use aw show kbqpkn; agents read .aw/AGENT_QUICKSTART.md -->
 # Review: wire the four unwired gates and install the missing pre-push hook, child kbqpkn (Set commitguard)
 
-- Subject-Id: kbqpkn
-- Subject-Type: ipd
-- Reviewed-At: 2026-09-09
-- Reviewer: opencode its_direct/pt3-claude-opus-5-1m-us
-- Verdict: REVIEWED - OPEN QUESTIONS
-- Readiness: no-go
+## Readiness
+
+no-go
 
 ## Round 1
 

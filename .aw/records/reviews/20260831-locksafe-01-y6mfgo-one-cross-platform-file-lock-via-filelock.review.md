@@ -1,10 +1,9 @@
+---
+subject: y6mfgo
+subject_type: ipd
+---
+<!-- aw-managed: review metadata lives in .aw/records/meta/y6mfgo.jsonl; use aw show y6mfgo; agents read .aw/AGENT_QUICKSTART.md -->
 # Review: One cross-platform file lock via filelock, replacing every raw fcntl call site
-
-- Subject-Id: y6mfgo
-- Subject-Type: ipd
-- Reviewed-At: 2026-08-31
-- Reviewer: opencode/its_direct/pt3-claude-opus-5-1m-us
-- Verdict: APPROVE WITH REVISIONS APPLIED
 
 ## Round 1
 

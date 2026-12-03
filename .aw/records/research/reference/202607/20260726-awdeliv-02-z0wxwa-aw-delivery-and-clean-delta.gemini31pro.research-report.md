@@ -1,17 +1,13 @@
 ---
 id: z0wxwa
-created: 20260726
-set: awdeliv
-order: 02
-topic: []
-model: gemini31pro
-kind: research-report
 status: reference
-outcome: adopted
-summary: Migrated from 20260726-awdeliv-02-z0wxwa-aw-delivery-and-clean-delta.gemini31pro.research-report.md.
-consumed-by: []
 ---
+<!-- aw-managed: metadata lives in .aw/records/meta/z0wxwa.jsonl; use `aw show z0wxwa`; agents read .aw/AGENT_QUICKSTART.md -->
 # File: agent-workflows-architecture.gemini31pro.md
+
+## Summary
+
+Migrated from 20260726-awdeliv-02-z0wxwa-aw-delivery-and-clean-delta.gemini31pro.research-report.md.
 
 ## 1. Goal Analysis and Reframing
 

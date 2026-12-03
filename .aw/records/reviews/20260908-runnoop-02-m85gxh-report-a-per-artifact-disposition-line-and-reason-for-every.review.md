@@ -1,11 +1,13 @@
+---
+subject: m85gxh
+subject_type: ipd
+---
+<!-- aw-managed: review metadata lives in .aw/records/meta/m85gxh.jsonl; use aw show m85gxh; agents read .aw/AGENT_QUICKSTART.md -->
 # Review: report a per-artifact disposition line and reason for every artifact the selector matched, child m85gxh (Set runnoop)
 
-- Subject-Id: m85gxh
-- Subject-Type: ipd
-- Reviewed-At: 2026-09-08
-- Reviewer: opencode its_direct/pt3-claude-opus-5-1m-us
-- Verdict: APPROVE WITH REVISIONS APPLIED
-- Readiness: go-pending-approval
+## Readiness
+
+go-pending-approval
 
 ## Round 1
 

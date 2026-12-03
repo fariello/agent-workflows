@@ -1,10 +1,9 @@
+---
+subject: 8q27jt
+subject_type: ipd
+---
+<!-- aw-managed: review metadata lives in .aw/records/meta/8q27jt.jsonl; use aw show 8q27jt; agents read .aw/AGENT_QUICKSTART.md -->
 # Review findings: plan 8q27jt
-
-- Subject-Id: 8q27jt
-- Subject-Type: ipd
-- Reviewed-At: 2026-11-13
-- Reviewer: antigravity/gemini
-- Verdict: APPROVE WITH REVISIONS APPLIED
 
 ## Round 1
 

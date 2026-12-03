@@ -1,10 +1,9 @@
+---
+subject: eby93o
+subject_type: ipd
+---
+<!-- aw-managed: review metadata lives in .aw/records/meta/eby93o.jsonl; use aw show eby93o; agents read .aw/AGENT_QUICKSTART.md -->
 # Review findings: plan eby93o
-
-- Subject-Id: eby93o
-- Subject-Type: ipd
-- Reviewed-At: 2026-09-29
-- Reviewer: opencode/its_direct/pt3-claude-opus-5-1m-us
-- Verdict: APPROVE WITH REVISIONS APPLIED
 
 ## Round 1
 

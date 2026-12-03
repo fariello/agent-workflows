@@ -1,30 +1,17 @@
+---
+id: 3cs7qg
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/3cs7qg.jsonl; use `aw show 3cs7qg`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Make every graduation-source-link reader (From-Backlog and From-Spec) agree on the absent sentinels and flip the release-gates CI step to fail-closed
 
-- Date: 2026-09-26
-- Kind: child
-- Concern: FOUR readers of a graduation-source link disagree about the literal values `-`, `none` and `unresolved`. `runner_shared._read_from_backlog` treats `{"-", "none", "unresolved"}` as ABSENT; `releases.check_from_backlog` (via `releases._ITEM_FROM_BACKLOG_RE`) reports each of them as `check.from-backlog-dangling`; `check_engine._META_FROM_BACKLOG_RE` (read by `find_from_backlog_plans`, `find_from_backlog_specs`, `_from_backlog_carrier_index`, the graduation index and the orphaned-blocker warning) indexes the literal as if it were an id6; and the SPEC-side twin `check_engine.check_from_spec_dangling` has the SAME defect on `- From-Spec:` (measured in review, F-7), which matters more because that rule already runs in the FAIL-CLOSED `aw check plans` CI step. The data finding that made this visible (an executed plan's `From-Backlog: none`) was removed by `dc1e791c`, and `aw check release-gates --agent` reports 0 findings at HEAD, but the code disagreement is live and the next hand-written sentinel re-reds the family. Separately, the CI `aw check release-gates` step is still advisory with a comment citing findings that no longer exist.
-- Scope: IN: one schema constant naming the absent sentinels; all FOUR readers consult it (the three `From-Backlog` ones plus the `From-Spec` twin, which AGENTS.md calls "an equally valid gate carrier" and whose severity parity is stated in its own docstring); outcome tests for both fields; a regression guard proving no reader keeps a private sentinel set; flip the release-gates CI step to fail-closed and replace its stale comment. OUT: multi-valued `From-Backlog` (backlog 6os96s, which needs a single-vs-multi decision first); the setter `releases.set_from_backlog_line`; the SEPARATE fragility that a shipped-but-not-replaced planned release turns all 608 `Blocks-Release: next` records into `check.blocks-release-dangling` findings (F-8, carried by backlog item `cnn7au`; it is a property of the flip's operational cost, not of the sentinel disagreement).
-- Scope-Paths: agent_workflows/ipd_schema.py, agent_workflows/releases.py, agent_workflows/check_engine.py, agent_workflows/runner_shared.py, tests/test_check_engine_release_gate.py, .github/workflows/tests.yml
-- Item-Dependencies: none
-- Status: executed
-- Readiness: go-pending-approval
-- Work-Kind: bug
-- Priority: medium
-- From-Backlog: 7dcw6z
-- Blocks-Release: next
-- Set: frombacklog
-- Order: 1
-- Highest E allocated: 08
-- Author: opencode/its_direct/pt3-claude-opus-5.5-1m-us
-- Id: 3cs7qg
+## Concern
 
-## Workflow history
-- 2026-09-27 executed (aw agy run model=Gemini-3.8-Flash-High): aw agy run self-finalize: 3cs7qg verified (set frombacklog, attempt 1). [Scope reconciliation - out-of-scope AGENTS.md: changed by the plan's approved execution (auto-reconciled by aw agy run)]
-- 2026-09-27 approved (aw set): status set to approved
-- 2026-09-27 reviewed (opencode/its_direct/pt3-claude-opus-5-1m-us): APPROVE WITH REVISIONS APPLIED; PR-001..PR-009 all FIXED (fourth reader From-Spec added as E-04; release-transition cost disclosed; regression guard E-06; V-02 evidence command corrected)
-- 2026-09-26 to-review (opencode/its_direct/pt3-claude-opus-5.5-1m-us): Graduated from backlog 7dcw6z: one sentinel set shared by all three From-Backlog readers, outcome tests, and the release-gates CI step flipped to fail-closed (0 findings at HEAD 61ef21d8).
+FOUR readers of a graduation-source link disagree about the literal values `-`, `none` and `unresolved`. `runner_shared._read_from_backlog` treats `{"-", "none", "unresolved"}` as ABSENT; `releases.check_from_backlog` (via `releases._ITEM_FROM_BACKLOG_RE`) reports each of them as `check.from-backlog-dangling`; `check_engine._META_FROM_BACKLOG_RE` (read by `find_from_backlog_plans`, `find_from_backlog_specs`, `_from_backlog_carrier_index`, the graduation index and the orphaned-blocker warning) indexes the literal as if it were an id6; and the SPEC-side twin `check_engine.check_from_spec_dangling` has the SAME defect on `- From-Spec:` (measured in review, F-7), which matters more because that rule already runs in the FAIL-CLOSED `aw check plans` CI step. The data finding that made this visible (an executed plan's `From-Backlog: none`) was removed by `dc1e791c`, and `aw check release-gates --agent` reports 0 findings at HEAD, but the code disagreement is live and the next hand-written sentinel re-reds the family. Separately, the CI `aw check release-gates` step is still advisory with a comment citing findings that no longer exist.
 
-- 2026-09-26 draft (opencode/its_direct/pt3-claude-opus-5.5-1m-us): created.
+## Scope
+
+IN: one schema constant naming the absent sentinels; all FOUR readers consult it (the three `From-Backlog` ones plus the `From-Spec` twin, which AGENTS.md calls "an equally valid gate carrier" and whose severity parity is stated in its own docstring); outcome tests for both fields; a regression guard proving no reader keeps a private sentinel set; flip the release-gates CI step to fail-closed and replace its stale comment. OUT: multi-valued `From-Backlog` (backlog 6os96s, which needs a single-vs-multi decision first); the setter `releases.set_from_backlog_line`; the SEPARATE fragility that a shipped-but-not-replaced planned release turns all 608 `Blocks-Release: next` records into `check.blocks-release-dangling` findings (F-8, carried by backlog item `cnn7au`; it is a property of the flip's operational cost, not of the sentinel disagreement).
 
 ## Goal
 

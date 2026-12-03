@@ -15,7 +15,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from agent_workflows import ipd_lifecycle as LC
+from agent_workflows import artifact_meta, ipd_lifecycle as LC, project_context
 from tests import support
 from tests.test_ipd_lifecycle_cli import (
     _commit_all,
@@ -56,11 +56,20 @@ class FinalizeEmptyDeclaredScopeTests(unittest.TestCase):
     def tearDown(self) -> None:
         self._tmp.cleanup()
 
-    def _get_executed_plan_content(self) -> str:
+    def _get_executed_plan_content(self, plan_id: str = "abc123") -> str:
         executed_dir = self.root / ".aw" / "records" / "plans" / "executed"
-        matches = list(executed_dir.glob("*abc123*.ipd.md"))
+        matches = list(executed_dir.glob(f"*{plan_id}*.ipd.md"))
         self.assertTrue(matches, f"No executed plan found in {executed_dir}")
-        return matches[0].read_text(encoding="utf-8")
+        events = artifact_meta.history(
+            plan_id,
+            project_context=project_context.resolve_project_context(
+                str(self.root), records_backend="repository"
+            ),
+        )
+        history_text = "\n".join(
+            str(ev.get("message") or ev.get("note") or "") for ev in events
+        )
+        return matches[0].read_text(encoding="utf-8") + "\n" + history_text
 
     def _get_head_commit_message(self) -> str:
         rc, out, _err = LC._git(self.root, ["log", "-1", "--format=%B"])
@@ -195,9 +204,7 @@ class FinalizeEmptyDeclaredScopeTests(unittest.TestCase):
         )
         self.assertEqual(res.exit_code, LC.EXIT_OK, res.message)
 
-        executed_gf = (
-            self.root / ".aw" / "records" / "plans" / "executed" / gf_plan.name
-        ).read_text(encoding="utf-8")
+        executed_gf = self._get_executed_plan_content("gf1234")
         self.assertNotIn("no declared Scope-Paths were modified", executed_gf)
         self.assertNotIn("Scope delta", executed_gf)
 
@@ -306,9 +313,7 @@ class FinalizeEmptyDeclaredScopeTests(unittest.TestCase):
         )
         self.assertEqual(res.exit_code, LC.EXIT_OK, res.message)
 
-        executed_vol = (
-            self.root / ".aw" / "records" / "plans" / "executed" / vol_plan.name
-        ).read_text(encoding="utf-8")
+        executed_vol = self._get_executed_plan_content("vol123")
 
         # Behavioral cap assertions on plan history line:
         hist_line = next(

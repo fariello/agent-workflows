@@ -1,17 +1,8 @@
 ---
 id: 6asl6q
-created: 20260920
-set: hostskill
-order: 04
-topic: [skills, hosts, discovery]
-model: reconciliation
-kind: reconciliation-report
 status: reference
-outcome: none-yet
-summary: Consolidated finding across GPT-5.6, Sonnet 5, Gemini 3.1 Pro: .agents/skills is a shipped discovery path in >=7 hosts (not aspirational); per-package verify_digest.py is uncalled and should go; the Antigravity directory name is unresolved (plural vs singular) pending empirical host tests
-consumed-by: []
 ---
-
+<!-- aw-managed: metadata lives in .aw/records/meta/6asl6q.jsonl; use `aw show 6asl6q`; agents read .aw/AGENT_QUICKSTART.md -->
 # What agent skill runtimes actually discover: consolidated finding
 
 Synthesis of the three independent reports answering prompt `sx0cqv`. This is the document an
@@ -26,6 +17,10 @@ implementer should read; the three sources stay in the set for provenance.
 READ THE EVIDENCE COLUMN BEFORE WEIGHTING AGREEMENT. Two of the three could not verify parts of
 what they assert, so on any contested point a 2-versus-1 majority may only mean two models shared
 one assumption. That is not a hypothetical caution here; see the Antigravity finding below.
+
+## Summary
+
+Consolidated finding across GPT-5.6, Sonnet 5, Gemini 3.1 Pro: .agents/skills is a shipped discovery path in >=7 hosts (not aspirational); per-package verify_digest.py is uncalled and should go; the Antigravity directory name is unresolved (plural vs singular) pending empirical host tests
 
 ## Finding 1: `.agents/skills` is real and shipped, NOT aspirational
 

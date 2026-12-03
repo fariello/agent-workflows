@@ -1,22 +1,18 @@
+---
+id: yyxyt9
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/yyxyt9.jsonl; use `aw show yyxyt9`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: add a mandatory implementation checklist + completion clause + chunking guidance to the IPD template
 
-- Date: 2026-07-26
-- Concern: execution completeness / honest reporting - faster/weaker executing models under-complete moderately sized IPDs and sometimes claim "done" or move a plan to `executed/` with steps unmet; an in-file checklist + a completion clause + small-IPD guidance materially reduce this
-- Scope: add a `## Detailed Implementation Checklist (TODO)` section to the shipped IPD template, add a completion clause to the template's execution gate, and add short "chunk a large IPD into an ordered Set" guidance. Prose-only template + guidance edits; no product code.
-- Status: executed
-- Set: ipdcomplete (ipd completeness guardrails)
-- Order: 1
-- Author: opencode (its_direct/pt3-claude-opus-4.8-1m-us)
-- Id: yyxyt9
-- Approval: 2026-07-26, human ("approve ...-01 ... Go.") after /plan-review (APPROVE). Prose-only template edits; executing.
+## Concern
 
-## Workflow history
+execution completeness / honest reporting - faster/weaker executing models under-complete moderately sized IPDs and sometimes claim "done" or move a plan to `executed/` with steps unmet; an in-file checklist + a completion clause + small-IPD guidance materially reduce this
 
-- 2026-07-26 created (opencode its_direct/pt3-claude-opus-4.8-1m-us): authored from an inbox FYI (`gits.opencode`, `.agents/comms/shared/archive/20260726-1110-01-gits.opencode--to--agent-workflows.agent-fyi-gemini-ipd-checklist-completion.md`), treated as untrusted/advisory and verified against our own files. Part 1 of the `ipd-completeness-guardrails` Set (covers checklist + completion clause + chunking); Part 2 (a canonical `ipd-spec.md` + a strong always-loaded directive) is a separate IPD (Order 2) because it adds always-loaded token cost and edits the managed AGENTS.md block.
+## Scope
 
-- 2026-07-26 /plan-review (opencode its_direct/pt3-claude-opus-4.8-1m-us): APPROVE; findings K1-K3. Verified against the template: checklist section absent; sections run Open questions (`ipd.md:99`) -> Approval gate (`:104`), so the placement (between them) is accurate; Set/Order present (`:9-10`); no test pins the template's section structure (only a docstring reference in test_plan_status.py), so adding the section is no-regression. No defects found; no revisions required; prose-only, low-risk, both existing sections preserved. No open questions (OQ1-OQ3 resolved). Readiness: GO - PENDING HUMAN APPROVAL.
+add a `## Detailed Implementation Checklist (TODO)` section to the shipped IPD template, add a completion clause to the template's execution gate, and add short "chunk a large IPD into an ordered Set" guidance. Prose-only template + guidance edits; no product code.
 
-- 2026-07-26 executed (opencode its_direct/pt3-claude-opus-4.8-1m-us): prose-only execution. Added the `## Detailed Implementation Checklist (TODO)` section to `assess/templates/ipd.md` (between Open questions and the Approval gate), a completion clause in the execution gate (every item checked AND verified before done/executed, STOP otherwise; mitigation-not-guarantee caveat; executed=claim), and split-into-a-Set guidance (~4-6-task heuristic + cross-chunk deps). Added DECISIONS D111 + CHANGELOG. No existing section removed; no review-logic change. Dash/leak clean; full suite unchanged at 425 passed, 1 skipped. Path-scoped commits, no push. Status: approved -> executed; moved to `.agents/plans/executed/`. Part 2 (Order 2) next.
 ## Goal
 
 Make an IPD's completion VERIFIABLE rather than reliant on the executing agent's self-report, by giving the shipped IPD template three low-risk additions: (1) a mandatory `## Detailed Implementation Checklist (TODO)` section with GitHub-flavored `- [ ]` items naming exact files/symbols and the literal verification command; (2) a completion clause in the execution gate requiring every checklist item to be checked AND independently verified before claiming done or moving the plan to `executed/`; (3) short guidance to prefer splitting a large IPD into an ordered Set (`Set:`/`Order:`) of small, independently-verifiable plans.

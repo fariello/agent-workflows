@@ -1,35 +1,19 @@
+---
+id: v8tqje
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/v8tqje.jsonl; use `aw show v8tqje`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Companion-safe runner prompts, record routing, and public-target merge guard
-
-- Date: 2026-11-21
-- Kind: child
-- Concern: companion-runner-integration
-- Scope: `agent_workflows/runner_shared.py`, `agent_workflows/lane_containment.py`, `tests/test_companion_runner_integration.py`
-- Scope-Paths: agent_workflows/runner_shared.py, agent_workflows/lane_containment.py, tests/test_companion_runner_integration.py, .aw/records/plans/pending/20261121-companion-bugs-03-v8tqje-companion-safe-runner-prompts-record-routing-and-public-targ.ipd.md
-- Item-Dependencies: executed:pbdtss
-- Status: executed
-- Readiness: go-pending-approval
-- Review-Depth: complex
-- Short-Description: Preserve R1 prompt purity in companion mode, evaluate review carriers against companion records, route lane record writes to companion repo, and refuse .aw/records merges into public target main
-- Work-Kind: bug
-- Priority: high
-- From-Backlog: rvxmzz
-- Blocks-Release: next
-- Set: companion-bugs
-- Order: 3
-- Highest E allocated: 05
-- Author: Antigravity model=Gemini
-- Id: v8tqje
 
 > Write and proofread this plan per the technical writing standard, `.aw/system/workflows/technical-writing/technical-writing.md` (`.agents/workflows/technical-writing/technical-writing.md` in a legacy-layout install), including requirement 12 (diagrams).
 
-## Workflow history
+## Concern
 
-- 2026-11-21 executed (aw agy run model=Gemini-4-Neon-High): aw agy run self-finalize: v8tqje verified (set companion-bugs, attempt 2).
-- 2026-11-21 auto-approved (aw agy run --full-auto): auto-approved by --full-auto: review readiness cleared (not human approval)
-- 2026-11-21 reviewed (aw set): APPROVE WITH REVISIONS APPLIED; PR-001..PR-007 FIXED
-- 2026-11-21 /plan-review (antigravity/gemini-4-neon-high): APPROVE WITH REVISIONS APPLIED; PR-001..PR-007 FIXED; review record .aw/records/reviews/20261121-companion-bugs-03-v8tqje-companion-safe-runner-prompts-record-routing-and-public-targ.review.md
-- 2026-11-21 to-review (aw set): review-ready child plan Order 03 graduated from rvxmzz
-- 2026-11-21 draft (Antigravity model=Gemini): created.
+companion-runner-integration
+
+## Scope
+
+`agent_workflows/runner_shared.py`, `agent_workflows/lane_containment.py`, `tests/test_companion_runner_integration.py`
 
 ## Goal
 

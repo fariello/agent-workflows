@@ -995,6 +995,7 @@ COMMAND_INVENTORY: Tuple[CommandDeclaration, ...] = (
         mutation_gate="dry_run_default",
         empty_error_renderer="renderer_boundary",
         legacy_flags=(
+            "--plan-role",
             "--kind",
             "--title",
             "--path",
@@ -1272,7 +1273,7 @@ COMMAND_INVENTORY: Tuple[CommandDeclaration, ...] = (
     #                     naming the tier AND the destination, which is the mechanism every existing
     #                     `auth_floor` verb uses (`status_set` refuses a transition needing the
     #                     attestation when the flag is absent). `confirmation` would assert a TTY
-    #                     prompt that implemented spec `20260815-0151-01` deliberately RETIRED, and
+    #                     prompt that implemented spec `20260815-52ajew-01` deliberately RETIRED, and
     #                     that this plan's stop conditions forbid reintroducing.
     #
     # BOTH ARE `mutation`, INCLUDING `submit`, EVEN THOUGH SUBMISSION IS UNAVAILABLE TODAY. No
@@ -1551,6 +1552,7 @@ COMMAND_INVENTORY: Tuple[CommandDeclaration, ...] = (
         mutation_gate="dry_run_default",
         empty_error_renderer="renderer_boundary",
         legacy_flags=(
+            "--research-kind",
             "--kind",
             "--slug",
             "--summary",
@@ -1599,7 +1601,7 @@ COMMAND_INVENTORY: Tuple[CommandDeclaration, ...] = (
         agent_record_kind="result",
         mutation_gate="dry_run_default",
         empty_error_renderer="renderer_boundary",
-        legacy_flags=("--slug", "--kind", "--model", "--apply"),
+        legacy_flags=("--slug", "--research-kind", "--kind", "--model", "--apply"),
         exit_contract=(0, 2),
     ),
     CommandDeclaration(
@@ -1937,6 +1939,7 @@ COMMAND_INVENTORY: Tuple[CommandDeclaration, ...] = (
             # promptid6 ubac5n E-01: the set slot of the clustered name. Declared, not merely
             # accepted, so the declaration does not drift from the parser.
             "--set",
+            "--prompt-kind",
             "--kind",
             "--status",
             "--author",

@@ -1,28 +1,17 @@
+---
+id: ntf6sx
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/ntf6sx.jsonl; use `aw show ntf6sx`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Make coding-agent reporting concise across OpenCode, Agy, Codex CLI, and Claude CLI
 
-- Date: 2026-08-29
-- Kind: child
-- Concern: Coding agents invoked directly or through agent-workflows routinely spend too many tokens on preambles, routine-action narration, praise, recaps, closing offers, and multi-paragraph explanations of simple outcomes. The repository has no portable reporting contract separating concise user-facing communication from complete engineering execution. Host-specific settings cannot solve this consistently because OpenCode, Agy/Antigravity, Codex CLI, and Claude CLI load different instruction surfaces and provider-specific verbosity parameters are inconsistent.
-- Scope: Define one host-neutral concise-reporting contract; render it into installed managed instructions as a separately owned `aw:reporting` section; deliver it to Claude/OpenCode command sessions by POINTER (not by duplicating prose into 48 shims); inject it into OpenCode and Agy IPD-driver execution, verification, AND review turns; resolve the workflow-required-report precedence conflict explicitly; document precedence and limits; regenerate owned artifacts; and add reachability, parity, no-clobber, and prompt-construction tests. The contract governs conversational progress and final responses, not the completeness of code, tests, IPDs, reports, JSON outcomes, safety warnings, or workflow-required evidence.
-- Scope-Paths: agent_workflows/reporting_contract.py, agent_workflows/engine.py, agent_workflows/oc_runipd.py, agent_workflows/agy_runipd.py, tests/, docs/, README.md, AGENTS.md, .opencode/commands/**, .claude/commands/**
-- Item-Dependencies: none
-- Status: executed
-- Priority: high
-- Set: terseout
-- Order: 1
-- Highest E allocated: 09
-- Author: codex gpt-5.6
-- Id: ntf6sx
+## Concern
 
-## Workflow history
-- 2026-08-31 executed (opencode/its_direct/pt3-claude-opus-5-1m-us): One portable concise-reporting contract delivered via the aw:reporting managed section, a pointer line in all 48 command shims, and both drivers' worker/verifier prompts; review command string untouched; 53 new tests with observed-failing budget and parity guards. Merged forward from lane aw/lane/ntf6sx after its driver turn was killed pre-merge, and re-validated on the merged tree: 3692 passed with only the 15 pre-existing test_run_viewer failures (proven pre-existing at clean 144f3347). Implementation committed in 7e9c4444. [Scope reconciliation - in-scope-unmodified .claude/commands/**: modified-in-commit-7e9c4444-before-this-worktree-begin-receipt; in-scope-unmodified .opencode/commands/**: modified-in-commit-7e9c4444-before-this-worktree-begin-receipt; in-scope-unmodified AGENTS.md: modified-in-commit-7e9c4444-before-this-worktree-begin-receipt; in-scope-unmodified README.md: modified-in-commit-7e9c4444-before-this-worktree-begin-receipt; in-scope-unmodified agent_workflows/agy_runipd.py: modified-in-commit-7e9c4444-before-this-worktree-begin-receipt; in-scope-unmodified agent_workflows/engine.py: modified-in-commit-7e9c4444-before-this-worktree-begin-receipt; in-scope-unmodified agent_workflows/oc_runipd.py: modified-in-commit-7e9c4444-before-this-worktree-begin-receipt; in-scope-unmodified agent_workflows/reporting_contract.py: modified-in-commit-7e9c4444-before-this-worktree-begin-receipt; in-scope-unmodified docs/: modified-in-commit-7e9c4444-before-this-worktree-begin-receipt; in-scope-unmodified tests/: modified-in-commit-7e9c4444-before-this-worktree-begin-receipt]
-- 2026-08-30 approved (aw set, --by-human): Approved by the maintainer: 'I APPROVE all the reviewed IPDs' (2026-08-30 session, verbatim standing instruction before stepping away).
+Coding agents invoked directly or through agent-workflows routinely spend too many tokens on preambles, routine-action narration, praise, recaps, closing offers, and multi-paragraph explanations of simple outcomes. The repository has no portable reporting contract separating concise user-facing communication from complete engineering execution. Host-specific settings cannot solve this consistently because OpenCode, Agy/Antigravity, Codex CLI, and Claude CLI load different instruction surfaces and provider-specific verbosity parameters are inconsistent.
 
-- 2026-08-29 draft (codex gpt-5.6): created.
-- 2026-08-29 to-review (codex gpt-5.6): authored a review-ready cross-host concise-reporting plan from current installer, shim, and runner architecture.
-- 2026-08-29 to-review (aw set): status set to to-review
-- 2026-08-30 /plan-review (opencode/its_direct/pt3-claude-opus-5-1m-us): APPROVE WITH REVISIONS APPLIED; PR-001..PR-010 fixed in place (shim prose duplication replaced with a pointer after measuring +83% shim growth against the stated token-cost goal, review-turn injection reworked around the bare-slash-command constraint, workflow-required-report precedence conflict resolved, unimplemented `managed_sections` manifest claim corrected, per-section decline path covered, E-items split 05 -> 09).
-- 2026-08-30 reviewed (aw set): status set to reviewed
+## Scope
+
+Define one host-neutral concise-reporting contract; render it into installed managed instructions as a separately owned `aw:reporting` section; deliver it to Claude/OpenCode command sessions by POINTER (not by duplicating prose into 48 shims); inject it into OpenCode and Agy IPD-driver execution, verification, AND review turns; resolve the workflow-required-report precedence conflict explicitly; document precedence and limits; regenerate owned artifacts; and add reachability, parity, no-clobber, and prompt-construction tests. The contract governs conversational progress and final responses, not the completeness of code, tests, IPDs, reports, JSON outcomes, safety warnings, or workflow-required evidence.
 
 ## Goal
 

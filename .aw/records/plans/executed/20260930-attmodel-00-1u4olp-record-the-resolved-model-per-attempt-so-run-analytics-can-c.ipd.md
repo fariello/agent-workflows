@@ -1,40 +1,17 @@
+---
+id: 1u4olp
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/1u4olp.jsonl; use `aw show 1u4olp`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Record the resolved model per attempt so run analytics can compare models
 
-- Date: 2026-09-30
-- Kind: orchestrator
-- Concern: A MODEL COMPARISON CANNOT BE DRAWN OVER THIS REPOSITORY'S OWN RUNS, and the reason is three separable defects that must be fixed in order rather than together. Backlog `7yz545` measured the symptom: about 100 of 298 `state.json` files carry `options.model` or `options.cost_attribution.model`, so two thirds of the corpus is unattributable and the `runsdash` dashboard (`97i0ao`) labels those rows `(unrecorded)`. Authoring measured the three causes. NO ATTEMPT RECORD CARRIES A MODEL AT ALL, so even a fully-attributed run cannot distinguish an executor turn from a verifier turn under a second model; the DASHBOARD MIS-ATTRIBUTES EVERY VERIFIER ROW because it computes one model per run and stamps it onto every row (executed: a run with `model: provA/executor-model` and `verify_model: provB/verifier-model` reported `role=main model=provA` AND `role=verify model=provA`); and THE COMPARISON IS FED AN EMPTY LIST by its only production caller (`stats_mod.model_comparison([])` in `run_analytics_cli`), which returns `Verdict.REFUSED` with "coverage 0.0000" for want of any input, while the same function fed 30 attempts each carrying a model returns `Verdict.COMPUTED`. That last one matters most for sequencing: fixing only the producer would deliver the field and still no answer.
-- Scope: Orchestrate three children that together make a model attributable per attempt and make the consumers read it. This plan holds ORCHESTRATION ONLY: every deliverable belongs to a child (`czut8j` the frozen per-attempt producer, `ov2c9n` the host-observed model, `r5fk4k` the three consumers), and this file contributes no code, no test, no doc and no record of its own. EXCLUDES, in every child without exception: back-filling history, moving `MODEL_COVERAGE_THRESHOLD` from its declared 0.80, editing the retained `CORPUS_BASELINE` snapshot, adding a new CLI flag (which would require amending spec `25kzda` Section 2.1), and making anything GATE or REFUSE on a model value.
-- Scope-Paths: .aw/records/plans/pending/20260930-attmodel-00-1u4olp-record-the-resolved-model-per-attempt-so-run-analytics-can-c.ipd.md
-- Item-Dependencies: none
-- Status: executed
-- Readiness: go-pending-approval
-- Coverage: pass
-- Coverage-Fingerprint: d60d56985ca092503bd9fd0a1f8cabc33f0e556f20997b2c4f1d8bc501fe47ad
-- Coverage-Checked: 2026-10-07 by uri/its_direct/pt3-claude-opus-5.5-1m-us
-- Work-Kind: feature
-- Priority: medium
-- From-Backlog: 7yz545
-- Set: attmodel
-- Order: 0
-- Highest E allocated: 03
-- Author: opencode its_direct/pt3-claude-opus-5-1m-us
-- Id: 1u4olp
+## Concern
 
-## Workflow history
-- 2026-10-09 executed (aw agy run model=Gemini-3.8-Flash-High): RETIRED as the orchestrator rollup step of a runner Set completion, not executed by an agent: every child of Set attmodel reached executed, so the runner (run run-20261009T013333Z-334392) retired this Order-0 plan as bookkeeping. Its own E-*/V-* items were NOT performed; the runner superseded them by enforcing the ordering, the isolation and the per-child merge gate. Justifying children: czut8j, ov2c9n, r5fk4k.
-- 2026-10-08 approved (aw set): status set to approved
-- 2026-10-07 /plan-review (opencode uri/its_direct/pt3-claude-opus-5.5-1m-us): APPROVE WITH REVISIONS APPLIED; PR-001, PR-002, PR-003, PR-004
-- 2026-10-07 reviewed (aw set): APPROVE WITH REVISIONS APPLIED; PR-001..PR-004 all FIXED (dead test_run_flag_surface citation; stale r5fk4k V-06 -> V-08; residue filing step replaced by children's recorded dispositions qswokt/declined; execution contract completed with honesty rule, scope fence, conditional lifecycle). Coverage re-run: pass.
-- 2026-10-07 coverage pass (aw oc run): fingerprint d60d56985ca0, model uri/its_direct/pt3-claude-opus-5.5-1m-us
-- 2026-10-07 to-review (aw set): returned to review: every child executed; each completion criterion leads with its owning child; coverage pass recorded
-- 2026-10-07 coverage pass (aw oc run): fingerprint 6c18c8fb8839, model uri/its_direct/pt3-claude-opus-5.5-1m-us
-- 2026-10-07 coverage fail (aw oc run): fingerprint b325498c257e, model uri/its_direct/pt3-claude-opus-5.5-1m-us
-- 2026-10-07 note (opencode its_direct/pt3-claude-opus-5.5-1m-us): every child is executed; each Set-level obligation now names the child that performed it.
-- 2026-10-06 draft (aw set): demoted to-review -> draft: returned to authoring by gradcover 52opph: uncovered obligation: The Set-level obligations are: the three children's test files all present and green
+A MODEL COMPARISON CANNOT BE DRAWN OVER THIS REPOSITORY'S OWN RUNS, and the reason is three separable defects that must be fixed in order rather than together. Backlog `7yz545` measured the symptom: about 100 of 298 `state.json` files carry `options.model` or `options.cost_attribution.model`, so two thirds of the corpus is unattributable and the `runsdash` dashboard (`97i0ao`) labels those rows `(unrecorded)`. Authoring measured the three causes. NO ATTEMPT RECORD CARRIES A MODEL AT ALL, so even a fully-attributed run cannot distinguish an executor turn from a verifier turn under a second model; the DASHBOARD MIS-ATTRIBUTES EVERY VERIFIER ROW because it computes one model per run and stamps it onto every row (executed: a run with `model: provA/executor-model` and `verify_model: provB/verifier-model` reported `role=main model=provA` AND `role=verify model=provA`); and THE COMPARISON IS FED AN EMPTY LIST by its only production caller (`stats_mod.model_comparison([])` in `run_analytics_cli`), which returns `Verdict.REFUSED` with "coverage 0.0000" for want of any input, while the same function fed 30 attempts each carrying a model returns `Verdict.COMPUTED`. That last one matters most for sequencing: fixing only the producer would deliver the field and still no answer.
 
-- 2026-10-06 coverage fail (aw oc run): fingerprint 628403857f36, model uri/its_direct/pt3-claude-opus-5.5-1m-us
-- 2026-09-30 to-review (opencode its_direct/pt3-claude-opus-5-1m-us): Graduated from backlog `7yz545` as a Set of three rather than one plan, because authoring measured that the item's one-line request decomposes into a producer, a host observation and three consumers with different risk profiles and different failure modes. TWO CORRECTIONS TO THE ITEM ARE RECORDED IN THE CHILDREN THAT OWN THEM RATHER THAN HERE. (1) The item says the OpenCode model comes "from the session's assistant message modelID"; the `--format json` stream carries NO model id (measured: a complete turn emitted `step_start`, `text`, `step_finish` and nothing naming a model), so `ov2c9n` takes a different and executed route, `opencode export`. (2) The item under-reports the defect: it frames the problem as missing coverage, and coverage is only two thirds of it, since the dashboard mis-attributes every verifier row even on a fully-attributed run, and the comparison arm is fed an empty list regardless of coverage. Both are owned by `r5fk4k`.
-- 2026-09-30 draft (opencode its_direct/pt3-claude-opus-5-1m-us): created.
+## Scope
+
+Orchestrate three children that together make a model attributable per attempt and make the consumers read it. This plan holds ORCHESTRATION ONLY: every deliverable belongs to a child (`czut8j` the frozen per-attempt producer, `ov2c9n` the host-observed model, `r5fk4k` the three consumers), and this file contributes no code, no test, no doc and no record of its own. EXCLUDES, in every child without exception: back-filling history, moving `MODEL_COVERAGE_THRESHOLD` from its declared 0.80, editing the retained `CORPUS_BASELINE` snapshot, adding a new CLI flag (which would require amending spec `25kzda` Section 2.1), and making anything GATE or REFUSE on a model value.
 
 ## Goal
 

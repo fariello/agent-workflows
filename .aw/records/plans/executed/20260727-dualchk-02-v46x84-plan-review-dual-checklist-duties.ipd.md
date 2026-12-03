@@ -1,22 +1,18 @@
+---
+id: v46x84
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/v46x84.jsonl; use `aw show v46x84`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: plan-review requires the creator to author both checklists and the reviewer to assess both
 
-- Date: 2026-07-27
-- Concern: honest reporting - the two-checklist convention only bites if plan-review enforces it: the creator must author both checklists, and the reviewer must assess both and confirm each execution item has a concrete end cross-check
-- Scope: edit `plan-review` (and `plan-review-long` for parity) so its finalize step + rubric require the dual-checklist convention (from child 01) on any agent-executable plan, and add a reviewer duty to flag unsupported completion. Prose-only workflow edits + DECISIONS/CHANGELOG.
-- Status: executed
-- Set: dualchk (ipd dual-checklist convention)
-- Order: 2
-- Author: opencode (its_direct/pt3-claude-opus-4.8-1m-us)
-- Id: v46x84
-- Approval: 2026-07-27, human ("All approved.") after /plan-review (APPROVE / APPROVE WITH REVISIONS APPLIED). Executing per the 00 orchestrator.
+## Concern
 
-## Workflow history
+honest reporting - the two-checklist convention only bites if plan-review enforces it: the creator must author both checklists, and the reviewer must assess both and confirm each execution item has a concrete end cross-check
 
-- 2026-07-27 created (opencode its_direct/pt3-claude-opus-4.8-1m-us): child 02 of the `ipd-dual-checklist-convention` Set (see the `-00-` orchestrator). Depends on child 01 defining the two-checklist structure in the template. Verified today that plan-review has NO checklist-assessment duty (grep for "checklist" in plan-review.md returned nothing).
+## Scope
 
-- 2026-07-27 /plan-review (opencode its_direct/pt3-claude-opus-4.8-1m-us): APPROVE WITH REVISIONS APPLIED; PR-001. Verified plan-review has no checklist duty today and that plan-review-long uses a SEPARATE review-rubric.md with PROSE executability (no lettered section); fixed Step 2/3 + checklist/validation to reference the executability item generically (not a 'section G' in the long variant) and to target review-rubric.md. Depends on 01. <=5 steps. Readiness: GO - PENDING HUMAN APPROVAL.
+edit `plan-review` (and `plan-review-long` for parity) so its finalize step + rubric require the dual-checklist convention (from child 01) on any agent-executable plan, and add a reviewer duty to flag unsupported completion. Prose-only workflow edits + DECISIONS/CHANGELOG.
 
-- 2026-07-27 executed (opencode its_direct/pt3-claude-opus-4.8-1m-us): added the creator-authors-both + reviewer-assesses-both duty to plan-review Step 4 + rubric G, and to plan-review-long 03-resolve-and-finalize.md + review-rubric.md (parity; prose rubric, not a 'section G'). Added DECISIONS D115 + CHANGELOG. Verified both variants carry the duty; leak-clean; no em/en dashes; full suite 440 passed, 1 skipped. Path-scoped commit ac2f37e. Status: approved -> executed; moved to executed/.
 ## Goal
 
 Make `/plan-review` (and its parity sibling `/plan-review-long`) enforce the dual-checklist convention: (1) the CREATOR of an agent-executable plan MUST include both a top execution checklist and an end verification/cross-check checklist (per child 01); (2) the REVIEWER MUST assess both - confirm the execution checklist covers every required action/decision/deliverable/validation, confirm the end checklist maps 1:1 and demands concrete evidence, and treat a plan that lacks either, or whose end checklist is too weak to catch a false "done", as a finding to fix in place. Add a reviewer duty at the finalize gate: do not pass a plan whose checklists could let an agent claim completion without having completed and verified every step.

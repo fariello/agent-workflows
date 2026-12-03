@@ -1,34 +1,19 @@
+---
+id: h06gs7
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/h06gs7.jsonl; use `aw show h06gs7`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Add the aw describe short-description setter
-
-- Date: 2026-11-09
-- Kind: child
-- Concern: Spec `4sd62s` 4.2 SHORT DESCRIPTION requires a setter for the short description of an existing record, including terminal records. Measured at `5dc071e5f`: no `aw describe` verb exists (`rg -n "\"describe\"" agent_workflows/cli.py agent_workflows/command_surface.py`: no match). This child was split from `6e93gt` (itself split from `xexn45`) on 2026-11-09.
-- Scope: Add the top-level `aw describe <selector> (--summary <text> | --clear) [--apply]` setter (`6e93gt` E-02), register its parser and machine contract in `cli`, `command_surface`, `docs/cli-output-contract.md`, and the CLI conformance test harnesses, and add behavioral coverage in `tests/test_writers_create_summary.py`. EXCLUDES: `--summary` at creation (`fekdwv`, `bir7xm`, `py2vu9`) and the `CHANGELOG.md` entry (`xexn45` E-14).
-- Scope-Paths: agent_workflows/cli.py, agent_workflows/command_surface.py, agent_workflows/artifact_meta.py, docs/cli-output-contract.md, tests/conformance_matrix.py, tests/test_usage_refusal_agent_record.py, tests/test_writers_create_summary.py, .aw/records/plans/pending/20261109-metastore-136-h06gs7-add-the-aw-describe-short-description-setter.ipd.md
-- Item-Dependencies: executed:tve77h, executed:2xwb9b, executed:7yr827, executed:g6tw94, executed:n5sxxk, executed:fekdwv, executed:bir7xm, executed:py2vu9
-- Status: executed
-- Readiness: go-pending-approval
-- Review-Depth: complex
-- From-Spec: 4sd62s
-- Work-Kind: feature
-- Priority: high
-- Blocks-Release: next
-- Set: metastore
-- Order: 136
-- Highest E allocated: 04
-- Author: opencode its_direct/pt3-claude-opus-5.5-1m-us
-- Id: h06gs7
 
 > Write and proofread this plan per the technical writing standard, `.aw/system/workflows/technical-writing/technical-writing.md` (`.agents/workflows/technical-writing/technical-writing.md` in a legacy-layout install), including requirement 12 (diagrams).
 
-## Workflow history
-- 2026-11-17 executed (aw agy run model=Gemini-4-Hydrogen-High): aw agy run self-finalize: h06gs7 verified (set metastore, attempt 1). [Scope reconciliation - in-scope-unmodified agent_workflows/artifact_meta.py: declared-but-unmodified (auto-acknowledged by aw agy run)]
-- 2026-11-16 approved (aw set): status set to approved
-- 2026-11-14 reviewed (aw set): APPROVE WITH REVISIONS APPLIED; PR-001..PR-007 FIXED
+## Concern
 
-- 2026-11-14 /plan-review (antigravity/gemini): APPROVE WITH REVISIONS APPLIED; PR-001..PR-007 FIXED; review record .aw/records/reviews/20261109-metastore-136-h06gs7-add-the-aw-describe-short-description-setter.review.md
-- 2026-11-09 to-review (opencode its_direct/pt3-claude-opus-5.5-1m-us): split from 6e93gt (round 3, research nj8zdp guidance).
-- 2026-11-09 draft (opencode its_direct/pt3-claude-opus-5.5-1m-us): created.
+Spec `4sd62s` 4.2 SHORT DESCRIPTION requires a setter for the short description of an existing record, including terminal records. Measured at `5dc071e5f`: no `aw describe` verb exists (`rg -n "\"describe\"" agent_workflows/cli.py agent_workflows/command_surface.py`: no match). This child was split from `6e93gt` (itself split from `xexn45`) on 2026-11-09.
+
+## Scope
+
+Add the top-level `aw describe <selector> (--summary <text> | --clear) [--apply]` setter (`6e93gt` E-02), register its parser and machine contract in `cli`, `command_surface`, `docs/cli-output-contract.md`, and the CLI conformance test harnesses, and add behavioral coverage in `tests/test_writers_create_summary.py`. EXCLUDES: `--summary` at creation (`fekdwv`, `bir7xm`, `py2vu9`) and the `CHANGELOG.md` entry (`xexn45` E-14).
 
 ## Goal
 

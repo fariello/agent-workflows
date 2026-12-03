@@ -1,29 +1,17 @@
+---
+id: b83dpg
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/b83dpg.jsonl; use `aw show b83dpg`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: File restore backlog items for every non-guarded probed key and reconcile the 319
 
-- Date: 2026-10-17
-- Kind: child
-- Concern: Backlog `lrnh5f`'s remedy has two halves: probe the 319 budget-exhausted keys, then restore behavioral test coverage where the probe shows the surviving suite does not guard a key. Orders 01 to 04 produce the verdicts; which keys need restoring, and therefore what tests to write, is unknown until they run, so the restore work cannot be specified as test-writing steps today. Without a filing step the probe results would sit in a findings doc that `aw attention` does not surface, and the restore half of `lrnh5f` would be silently dropped.
-- Scope: IN: group every key whose final verdict in `## Budget probe results` or `## Probe queue` is not carrier-free, dedupe against live backlog, file one `trimgap` backlog item per module group (top 15 by key count, the rest in one residual item), and write `## Filed items` and `## Reconciliation` accounting for all 319 keys. OUT: writing any test (each filed item's own work); editing any existing backlog item, including `lrnh5f`; any code or test edit.
-- Scope-Paths: .aw/records/backlog/**/*-trimgap-*.backlog.md, .aw/records/research/*-trimprobe-01-*.findings.md
-- Item-Dependencies: executed:g00ljy, executed:lictgf, executed:f4pbs5, executed:pr6lo9
-- Status: executed
-- Readiness: go-pending-approval
-- Work-Kind: chore
-- Priority: low
-- From-Backlog: lrnh5f
-- Set: trimprobe
-- Order: 5
-- Highest E allocated: 03
-- Author: opencode
-- Id: b83dpg
+## Concern
 
-## Workflow history
-- 2026-10-18 executed (aw agy run model=Gemini-3.8-Flash-High): aw agy run self-finalize: b83dpg verified (set trimprobe, attempt 2).
-- 2026-10-17 approved (aw set): status set to approved
-- 2026-10-17 reviewed (aw set): /plan-review (opencode/uri/its_direct/pt3-claude-opus-5.5-1m-us): APPROVE WITH REVISIONS APPLIED; PR-001, PR-002, PR-003, PR-004, PR-005, PR-006
+Backlog `lrnh5f`'s remedy has two halves: probe the 319 budget-exhausted keys, then restore behavioral test coverage where the probe shows the surviving suite does not guard a key. Orders 01 to 04 produce the verdicts; which keys need restoring, and therefore what tests to write, is unknown until they run, so the restore work cannot be specified as test-writing steps today. Without a filing step the probe results would sit in a findings doc that `aw attention` does not surface, and the restore half of `lrnh5f` would be silently dropped.
 
-- 2026-10-17 to-review (opencode): authored review-ready child of Set `trimprobe` graduating backlog `lrnh5f`.
-- 2026-10-17 draft (opencode): created.
+## Scope
+
+IN: group every key whose final verdict in `## Budget probe results` or `## Probe queue` is not carrier-free, dedupe against live backlog, file one `trimgap` backlog item per module group (top 15 by key count, the rest in one residual item), and write `## Filed items` and `## Reconciliation` accounting for all 319 keys. OUT: writing any test (each filed item's own work); editing any existing backlog item, including `lrnh5f`; any code or test edit.
 
 ## Goal
 

@@ -1,16 +1,8 @@
 ---
 id: nbbl7d
-created: 20260716
-set: ocsec
-order: 06
-topic: []
-model:
-kind: reference-research
 status: archive
-outcome: adopted
-summary: Migrated from 20260716-ocsec-06-nbbl7d-opencode-db-incident-inspection-checklist.reference-research.md.
-consumed-by: []
 ---
+<!-- aw-managed: metadata lives in .aw/records/meta/nbbl7d.jsonl; use `aw show nbbl7d`; agents read .aw/AGENT_QUICKSTART.md -->
 # Incident inspection: what to look for in a user's opencode.db after an exposed server
 
 Status: operational checklist (queries verified read-only against a live opencode.db on this host)
@@ -18,6 +10,10 @@ Date: 2026-07-16
 Author: agent-workflows session (opencode)
 Related: advisory `20260716-0850-01`; the `--hostname 0.0.0.0` exposure during the T5 test.
 Run as: the AFFECTED user (for example `<affected-user>`) or root. The DB lives under that user's home and is mode 0600, so another non-root user cannot read it.
+
+## Summary
+
+Migrated from 20260716-ocsec-06-nbbl7d-opencode-db-incident-inspection-checklist.reference-research.md.
 
 ## What this can and cannot tell you (read first)
 

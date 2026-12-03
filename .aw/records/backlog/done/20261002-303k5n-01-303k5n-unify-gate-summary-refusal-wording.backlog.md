@@ -1,16 +1,8 @@
-- Id: 303k5n
-- Status: done
-- Graduated-To: 303k5n
-- Set: 303k5n
-- Priority: low
-- Work-Kind: chore
-- Summary: Decide whether specs.run_set's inline --gate-summary refusal should adopt the shared descriptive-refusal vocabulary, which changes a shipped user-facing message and the non-regression test pinning it verbatim
-
-## Workflow history
-- 2026-10-13 done (aw backlog): closed by aw agy run: IPD vql6j0 executed (every IPD carrier is executed and this run executed .aw/records/plans/executed/20261012-303k5n-01-vql6j0-settle-the-gate-summary-refusal-wording-on-the-shared-descri.ipd.md); evidence .aw/records/plans/executed/20261012-303k5n-01-vql6j0-settle-the-gate-summary-refusal-wording-on-the-shared-descri.ipd.md
-- 2026-10-12 graduated (aw backlog): graduated by run run-20261012T005650Z-2322198: vql6j0
-- 2026-10-02 created (aw backlog): Decide whether specs.run_set's inline --gate-summary refusal should adopt the shared descriptive-refusal vocabulary, which changes a shipped user-facing message and the non-regression test pinning it verbatim
-
+---
+id: 303k5n
+status: done
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/303k5n.jsonl; use `aw show 303k5n`; agents read .aw/AGENT_QUICKSTART.md -->
 FILED AS THE CARRIER for the one outstanding obligation in plan `685iq8` (Set `zllcnv`), which hoists the
 duplicated `_refuse_unsafe_descriptive` helper into `attention_contract` but deliberately leaves this
 fourth refusal alone.
@@ -42,3 +34,7 @@ VERIFY BEFORE STARTING, do not trust this note: re-read `specs.run_set`'s gate-h
 confirm the inline refusal is still spelled separately, and re-run that non-regression test to confirm
 it still pins the string. If plan `685iq8` has not executed yet, the shared helper may still live in
 `backlog.py` rather than `attention_contract`, which changes only where to import from, not the decision.
+
+## Summary
+
+Decide whether specs.run_set's inline --gate-summary refusal should adopt the shared descriptive-refusal vocabulary, which changes a shipped user-facing message and the non-regression test pinning it verbatim

@@ -24,23 +24,22 @@ from agent_workflows import check_engine, cli, ipd_lifecycle
 from tests import support
 from tests.record_builder import RecordBuilder
 
-_REVIEWED_PLAN = RecordBuilder().plan(
-    title="Demo work plan",
-    when="2026-08-28",
-    plan_role="child",
-    scope_paths="src/, tests/",
-    item_dependencies="none",
-    status="reviewed",
-    priority="medium",
-    work_kind="chore",
-    set="wk",
-    order=1,
-    highest_e_allocated="01",
-    author="tester",
-    id6="wk0001",
-    history=["- 2026-08-28 reviewed (aw set): reviewed"],
-    body="## Goal\nA real goal statement.\n\n## Detailed Implementation Checklist (TODO)\n\n### Task group 1: work\n- [ ] E-01 Do a real observable thing.\n  - Depends on: none\n  - Expected outcome: a real observable result.\n  - Execution state: pending\n\n## Validation and cross-check (verify before reporting done)\n- [ ] V-01 validates E-01\n  - Required evidence: a real falsifiable evidence statement.\n  - Observed evidence:\n  - Result: pending\n\n## Approval and execution gate\n- Size assessment: standard\n- Cohesion rationale: not required",
-    text_only=True,
+_PLAN_BODY = (
+    "## Goal\nA real goal statement.\n\n"
+    "## Detailed Implementation Checklist (TODO)\n\n"
+    "### Task group 1: work\n"
+    "- [ ] E-01 Do a real observable thing.\n"
+    "  - Depends on: none\n"
+    "  - Expected outcome: a real observable result.\n"
+    "  - Execution state: pending\n\n"
+    "## Validation and cross-check (verify before reporting done)\n"
+    "- [ ] V-01 validates E-01\n"
+    "  - Required evidence: a real falsifiable evidence statement.\n"
+    "  - Observed evidence:\n"
+    "  - Result: pending\n\n"
+    "## Approval and execution gate\n"
+    "- Size assessment: standard\n"
+    "- Cohesion rationale: not required"
 )
 
 
@@ -68,10 +67,31 @@ class IpdLifecycleBackwardEdgesTest(unittest.TestCase):
             ["git", "config", "user.email", "t@e.com"], cwd=self.root, check=True
         )
         subprocess.run(["git", "config", "user.name", "T"], cwd=self.root, check=True)
+        (self.root / ".aw" / "config").mkdir(parents=True, exist_ok=True)
+        (self.root / ".aw" / "config" / "project.json").write_text(
+            '{"metadata_schema": 2}\n', encoding="utf-8"
+        )
         self.plans = self.root / ".aw" / "records" / "plans" / "pending"
-        self.plans.mkdir(parents=True)
-        self.plan_path = self.plans / "20260828-wk-01-wk0001-demo.ipd.md"
-        self.plan_path.write_text(_REVIEWED_PLAN, encoding="utf-8")
+        self.plan_path = Path(
+            RecordBuilder(self.root).plan(
+                title="Demo work plan",
+                slug="demo",
+                when="2026-08-28",
+                plan_role="child",
+                scope_paths="src/, tests/",
+                item_dependencies="none",
+                status="reviewed",
+                priority="medium",
+                work_kind="chore",
+                set="wk",
+                order=1,
+                highest_e_allocated="01",
+                author="tester",
+                id6="wk0001",
+                history=["- 2026-08-28 reviewed (aw set): reviewed"],
+                body=_PLAN_BODY,
+            )
+        )
         (self.root / "src").mkdir()
         (self.root / "tests").mkdir()
         (self.root / "src" / "f.py").write_text("print('hello')\n", encoding="utf-8")
@@ -183,31 +203,18 @@ class IpdLifecycleBackwardEdgesTest(unittest.TestCase):
         self.assertFalse(c4.ok)
         self.assertIn("terminal transition", c4.reason)
 
-        # Scratch plan whose history records executed then approved (illegal move out of terminal)
-        control_plan = RecordBuilder().plan(
-            title="Demo work plan",
-            when="2026-08-28",
-            plan_role="child",
-            scope_paths="src/, tests/",
-            item_dependencies="none",
-            status="approved",
-            approval='2026-08-30, human ("approved"): reapproved',
-            priority="medium",
-            work_kind="chore",
-            set="wk",
-            order=1,
-            highest_e_allocated="01",
-            author="tester",
-            id6="wk0001",
-            history=[
-                "- 2026-08-30 approved (aw set): demoted executed -> approved",
-                "- 2026-08-29 executed (aw ipd finalize): finalized",
-                "- 2026-08-28 reviewed (aw set): reviewed",
-            ],
-            body="## Goal\nA real goal statement.\n\n## Detailed Implementation Checklist (TODO)\n\n### Task group 1: work\n- [ ] E-01 Do a real observable thing.\n  - Depends on: none\n  - Expected outcome: a real observable result.\n  - Execution state: pending\n\n## Validation and cross-check (verify before reporting done)\n- [ ] V-01 validates E-01\n  - Required evidence: a real falsifiable evidence statement.\n  - Observed evidence:\n  - Result: pending\n\n## Approval and execution gate\n- Size assessment: standard\n- Cohesion rationale: not required",
-            text_only=True,
+        # Scratch plan whose inline history records executed then approved (illegal move out of terminal).
+        # check_lifecycle_transitions validates inline ## Workflow history blocks directly (Rule 3).
+        illegal_history = (
+            "\n\n## Workflow history\n\n"
+            "- 2026-08-30 approved (aw set): demoted executed -> approved\n"
+            "- 2026-08-29 executed (aw ipd finalize): finalized\n"
+            "- 2026-08-28 reviewed (aw set): reviewed\n"
         )
-        self.plan_path.write_text(control_plan, encoding="utf-8")
+        self.plan_path.write_text(
+            self.plan_path.read_text(encoding="utf-8") + illegal_history,
+            encoding="utf-8",
+        )
         subprocess.run(["git", "add", str(self.plan_path)], cwd=self.root, check=True)
         subprocess.run(
             ["git", "commit", "-q", "-m", "update plan to illegal terminal transition"],

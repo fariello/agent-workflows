@@ -1,17 +1,8 @@
 ---
 id: vkub9o
-created: 20260920
-set: specreq
-order: 00
-topic: [specs, requirements, attention, tracking]
-model:
-kind: survey
 status: active
-outcome: none-yet
-summary: Measured survey of the 36-spec corpus requirement-id conventions, the retrofit cost by lifecycle state, four costed options, and a recommendation on whether spec requirements get machine-readable tracking
-consumed-by: [si24ia]
 ---
-
+<!-- aw-managed: metadata lives in .aw/records/meta/vkub9o.jsonl; use `aw show vkub9o`; agents read .aw/AGENT_QUICKSTART.md -->
 # Should spec requirements get machine-readable tracking? A measured survey and a recommendation
 
 Produced by plan `si24ia` (`- From-Backlog: f1sw71`), which deliberately DECIDES nothing and BUILDS
@@ -23,6 +14,10 @@ measurement plus a recommendation the maintainer accepts or rejects.
 - Measured at HEAD `96e93f8cc89514260cc729b8f32408ef6f5217d0`, 2026-09-20.
 - Corpus at that HEAD: **36 specs**. Every number below is reproducible with the commands given.
 - Nothing in `agent_workflows/` was changed. No spec was edited. No requirement id was retrofitted.
+
+## Summary
+
+Measured survey of the 36-spec corpus requirement-id conventions, the retrofit cost by lifecycle state, four costed options, and a recommendation on whether spec requirements get machine-readable tracking
 
 ## 0. The headline, for a reader who stops here
 
@@ -195,7 +190,7 @@ requirement ids at all.
 
 The `needs-reconciliation` class is also softer than its name suggests. It is triggered by a spec using
 MORE THAN ONE requirement namespace, which is usually a deliberate and meaningful split rather than an
-inconsistency: `20260815-0151-01` carries `G*` goals AND `F*` functional requirements AND `N*`
+inconsistency: `20260815-52ajew-01` carries `G*` goals AND `F*` functional requirements AND `N*`
 non-functional notes, which is a coherent three-tier scheme, not drift. If a chosen convention admitted
 prefixed families (`R`/`G`/`F`/`N`/`C`/`I`) rather than mandating a single letter, most of this class
 would be parsable as-is.
@@ -204,7 +199,7 @@ would be parsable as-is.
 
 33 of 36 specs carry 5 or more numbered sections. The extreme cases are `25kzda` (57 numbered sections,
 routinely cited as "`25kzda` 2.9" in prose and as "spec 2.1's 0..10 bound" in `run_recovery.py:64`),
-`20260809-2211-01` (64), and `20260802-1904-01` (44). For a section-structured spec, "retrofit" may mean
+`20260809-kso0s4-01` (64), and `20260802-wq0s7h-01` (44). For a section-structured spec, "retrofit" may mean
 DECLARING AN EXISTING SCHEME CANONICAL rather than minting parallel ids. Adopting what the corpus already
 does is materially cheaper than asking anything to adopt something new.
 
@@ -215,7 +210,7 @@ specs with NO '- Id:': 19 (live: 3)
 ```
 
 **19 of 36** carry no `- Id:` at all; **3 of those are live** (one `approved`
-`20260808-1958-01-prompt-purity-lint`, and both `deferred` specs). The three live ones are what block a
+`20260808-dwlyjq-01-dwlyjq-prompt-purity-lint`, and both `deferred` specs). The three live ones are what block a
 `<spec-id6>.<req-id>` join key TODAY and are the immediate prerequisite for option C. The whole-corpus
 figure of 19 is what answers whether an id6-keyed requirement scheme could ever address the HISTORICAL
 corpus; it could not, without minting 19 ids, which is a records change the maintainer must authorize.

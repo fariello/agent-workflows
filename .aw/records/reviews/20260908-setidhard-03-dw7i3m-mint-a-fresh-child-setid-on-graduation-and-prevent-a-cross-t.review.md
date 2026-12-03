@@ -1,11 +1,13 @@
+---
+subject: dw7i3m
+subject_type: ipd
+---
+<!-- aw-managed: review metadata lives in .aw/records/meta/dw7i3m.jsonl; use aw show dw7i3m; agents read .aw/AGENT_QUICKSTART.md -->
 # Review: mint a fresh child setid on graduation and prevent a cross-type duplicate at every creation and move verb, child dw7i3m (Set setidhard)
 
-- Subject-Id: dw7i3m
-- Subject-Type: ipd
-- Reviewed-At: 2026-09-09
-- Reviewer: opencode its_direct/pt3-claude-opus-5-1m-us
-- Verdict: APPROVE WITH REVISIONS APPLIED
-- Readiness: no-go
+## Readiness
+
+no-go
 
 ## Round 1
 

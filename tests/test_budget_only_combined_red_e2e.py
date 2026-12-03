@@ -21,7 +21,7 @@ from unittest import mock
 
 from agent_workflows import agy_runipd, oc_runipd, runner_shared
 from tests import support
-from tests.test_oc_runipd import _CONFORMING_PLAN
+from tests.record_builder import RecordBuilder
 
 BOTH = ("oc_runipd", "agy_runipd")
 _MODULES = {"oc_runipd": oc_runipd, "agy_runipd": agy_runipd}
@@ -74,12 +74,56 @@ class TestBudgetOnlyCombinedRedE2E(unittest.TestCase):
         )
         (repo / "base.txt").write_text("base\n", encoding="utf-8")
 
-        pending = repo / ".aw" / "records" / "plans" / "pending"
-        pending.mkdir(parents=True, exist_ok=True)
-        plan_text = _CONFORMING_PLAN.format(id6=id6)
-        plan_text = plan_text.replace("Scope-Paths: src/", "Scope-Paths: clash.txt")
-        plan = pending / f"20260828-demo-01-{id6}-demo.ipd.md"
-        plan.write_text(plan_text, encoding="utf-8")
+        (repo / ".aw" / "config").mkdir(parents=True, exist_ok=True)
+        (repo / ".aw" / "config" / "project.json").write_text(
+            '{"metadata_schema": 2}\n', encoding="utf-8"
+        )
+        plan = RecordBuilder(repo).plan(
+            id6=id6,
+            title="Demo plan",
+            when="2026-08-28",
+            status="approved",
+            set="demo",
+            order=1,
+            slug="demo",
+            scope_paths="clash.txt",
+            approval="2026-08-28, human: approved",
+            readiness="go-pending-approval",
+            body=(
+                "## Goal\n\nDemo goal.\n\n"
+                "## Detailed Implementation Checklist (TODO)\n\n"
+                "### Task group 1: work\n\n"
+                "- [x] E-01 Create clash.txt\n"
+                "  - Depends on: none\n"
+                "  - Expected outcome: clash.txt exists\n"
+                "  - Execution state: performed\n\n"
+                "## Project conventions discovered (Step 0)\n\n"
+                "None.\n\n"
+                "## Findings\n\n"
+                "None.\n\n"
+                "## Proposed changes (ordered, validatable)\n\n"
+                "1. E-01 create clash.txt.\n\n"
+                "## Deferred / out of scope (with reason)\n\n"
+                "none.\n\n"
+                "## Scope check\n\n"
+                "- None.\n\n"
+                "## Required tests / validation\n\n"
+                "- None.\n\n"
+                "## Spec / documentation sync\n\n"
+                "- None.\n\n"
+                "## Open questions\n\n"
+                "- None.\n\n"
+                "## Validation and cross-check (verify before reporting done)\n\n"
+                "- [x] V-01 validates E-01\n"
+                "  - Required evidence: clash.txt exists.\n"
+                "  - Observed evidence: verified.\n"
+                "  - Result: pass\n\n"
+                "## Approval and execution gate\n\n"
+                "- Size assessment: standard\n"
+                "- Cohesion rationale: not required\n"
+            ),
+        )
+        assert isinstance(plan, Path)
         _git(repo, ["add", "-A"])
         _git(repo, ["commit", "-qm", "initial"])
 

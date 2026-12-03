@@ -1,30 +1,17 @@
+---
+id: 4bw2u5
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/4bw2u5.jsonl; use `aw show 4bw2u5`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: release_readiness: report a gate whose input files are absent as not-applicable instead of failing
 
-- Date: 2026-10-16
-- Kind: child
-- Concern: `release_readiness.build_report` (behind `aw releases readiness`) has only two gate outcomes, `GateResult.passed` True or False, so a gate whose INPUT FILES ARE ABSENT either fails (forcing `NO-GO`) or, worse, passes vacuously. The release-review workflow is installed into every managed repository and plan `kmmoca` makes it run `aw releases readiness` in Section 8 and Section 9. In a managed repository that lacks this toolkit's own inputs (no `docs/`, no `CHANGELOG.md`, no canonical `workflow.yaml` packages), the readiness step therefore reports a permanent `NO-GO` that no human can clear. The maintainer ruled on 2026-10-15 (kmmoca OQ-03, option (b); backlog `v1re2z`) that such a gate reports NOT-APPLICABLE and does not force `NO-GO`, with the accepted risk that a repository which deleted an input by mistake sees not-applicable rather than a failure, so the not-applicable gates must be reported PROMINENTLY. Measured at authoring HEAD `cb349046d` (F-01..F-04): a fresh `aw install` of a managed repository reports `docs_checks` FAIL ("docs tree missing or not a directory: docs") and `changelog_versioning` FAIL ("missing changelog entry or version", evidence `changelog: False`), while `generated_drift` PASSES with "no canonical workflow packages to check" on zero packages, a pass counted on an absent input both there and in this repository. This plan adds a third, explicit not-applicable gate state to `release_readiness`, makes the five input-reading producers the backlog names report it when their input is absent, and surfaces it in every output mode. It does NOT change `release-review`, `RELEASING.md`, or `ReleaseReviewCoordinator`; those consume the state and are owned by `kmmoca` (Set `uypgvi`, Order 1), which waits on this item via `- Item-Dependencies: state:backlog:done:v1re2z`.
-- Scope: IN: (1) a not-applicable state on `release_readiness.GateResult` and its aggregation in `ReleaseReadinessReport` (verdict, `failing_gates`, a new `not_applicable_gates` and `passed_gates`, `to_dict`, `render`); (2) not-applicable reporting on absent input in `gate_docs_checks` (no `docs/`), `gate_capability_freshness` (no `host_matrix.json`), `gate_generated_drift` (zero `*/workflow.yaml` packages), `gate_workflow_disposition` (no workflow manifest `index.md`), and `gate_changelog_versioning` (no `CHANGELOG.md` while the version resolves); (3) prominent not-applicable display in `release_readiness.run_readiness` (human, `--json`, `--agent`); (4) behavioral tests, including updating the existing tests that pin the old fail-or-pass-on-absent behavior; (5) `docs/recovery.md` and `CHANGELOG.md`. OUT: `agent_workflows/migration_complex.py`, `.aw/system/workflows/release-review/**`, and `RELEASING.md` (owned by `kmmoca`); `gate_full_suite` and `gate_residual_risk` (explicit attestations, never not-applicable, kmmoca D-4); `gate_leak_scan`, `gate_ipd_lint`, `gate_benchmark_thresholds`, `gate_artifact_manifest` (no absent-file input named by the maintainer; `artifact_manifest` keeps failing on a missing `index.md`); a missing `.aw/system/workflows/` tree (still FAIL: it is the installed framework itself, not an optional input); and the two managed-repository false-NO-GO causes that are NOT absent inputs (OQ-01, OQ-02).
-- Scope-Paths: agent_workflows/release_readiness.py, tests/test_release_readiness_not_applicable.py, tests/test_release_readiness.py, tests/test_release_readiness_docs_gate.py, tests/test_release_readiness_producers.py, tests/test_releases_readiness_cli.py, docs/recovery.md, CHANGELOG.md
-- Item-Dependencies: none
-- Status: executed
-- Readiness: go-pending-approval
-- Work-Kind: bug
-- Priority: medium
-- From-Backlog: v1re2z
-- Blocks-Release: next
-- Set: uypgvi
-- Order: 2
-- Highest E allocated: 08
-- Author: opencode
-- Id: 4bw2u5
+## Concern
 
-## Workflow history
-- 2026-10-16 executed (aw agy run model=Gemini-3.8-Flash-High): aw agy run self-finalize: 4bw2u5 verified (set uypgvi, attempt 1).
-- 2026-10-16 approved (aw set): status set to approved
-- 2026-10-16 reviewed (aw set): /plan-review (opencode model=its_direct/pt3-claude-opus-5.5-1m-us, round 1): APPROVE WITH REVISIONS APPLIED; PR-001..PR-006 fixed
+`release_readiness.build_report` (behind `aw releases readiness`) has only two gate outcomes, `GateResult.passed` True or False, so a gate whose INPUT FILES ARE ABSENT either fails (forcing `NO-GO`) or, worse, passes vacuously. The release-review workflow is installed into every managed repository and plan `kmmoca` makes it run `aw releases readiness` in Section 8 and Section 9. In a managed repository that lacks this toolkit's own inputs (no `docs/`, no `CHANGELOG.md`, no canonical `workflow.yaml` packages), the readiness step therefore reports a permanent `NO-GO` that no human can clear. The maintainer ruled on 2026-10-15 (kmmoca OQ-03, option (b); backlog `v1re2z`) that such a gate reports NOT-APPLICABLE and does not force `NO-GO`, with the accepted risk that a repository which deleted an input by mistake sees not-applicable rather than a failure, so the not-applicable gates must be reported PROMINENTLY. Measured at authoring HEAD `cb349046d` (F-01..F-04): a fresh `aw install` of a managed repository reports `docs_checks` FAIL ("docs tree missing or not a directory: docs") and `changelog_versioning` FAIL ("missing changelog entry or version", evidence `changelog: False`), while `generated_drift` PASSES with "no canonical workflow packages to check" on zero packages, a pass counted on an absent input both there and in this repository. This plan adds a third, explicit not-applicable gate state to `release_readiness`, makes the five input-reading producers the backlog names report it when their input is absent, and surfaces it in every output mode. It does NOT change `release-review`, `RELEASING.md`, or `ReleaseReviewCoordinator`; those consume the state and are owned by `kmmoca` (Set `uypgvi`, Order 1), which waits on this item via `- Item-Dependencies: state:backlog:done:v1re2z`.
 
-- 2026-10-16 draft (opencode): created.
-- 2026-10-16 to-review (opencode): authored from backlog v1re2z at HEAD cb349046d; measured gate outcomes on a fresh managed install and on this repository.
+## Scope
+
+IN: (1) a not-applicable state on `release_readiness.GateResult` and its aggregation in `ReleaseReadinessReport` (verdict, `failing_gates`, a new `not_applicable_gates` and `passed_gates`, `to_dict`, `render`); (2) not-applicable reporting on absent input in `gate_docs_checks` (no `docs/`), `gate_capability_freshness` (no `host_matrix.json`), `gate_generated_drift` (zero `*/workflow.yaml` packages), `gate_workflow_disposition` (no workflow manifest `index.md`), and `gate_changelog_versioning` (no `CHANGELOG.md` while the version resolves); (3) prominent not-applicable display in `release_readiness.run_readiness` (human, `--json`, `--agent`); (4) behavioral tests, including updating the existing tests that pin the old fail-or-pass-on-absent behavior; (5) `docs/recovery.md` and `CHANGELOG.md`. OUT: `agent_workflows/migration_complex.py`, `.aw/system/workflows/release-review/**`, and `RELEASING.md` (owned by `kmmoca`); `gate_full_suite` and `gate_residual_risk` (explicit attestations, never not-applicable, kmmoca D-4); `gate_leak_scan`, `gate_ipd_lint`, `gate_benchmark_thresholds`, `gate_artifact_manifest` (no absent-file input named by the maintainer; `artifact_manifest` keeps failing on a missing `index.md`); a missing `.aw/system/workflows/` tree (still FAIL: it is the installed framework itself, not an optional input); and the two managed-repository false-NO-GO causes that are NOT absent inputs (OQ-01, OQ-02).
 
 ## Goal
 

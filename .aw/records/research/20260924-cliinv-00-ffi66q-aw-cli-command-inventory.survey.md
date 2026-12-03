@@ -1,17 +1,8 @@
 ---
 id: ffi66q
-created: 20260924
-set: cliinv
-order: 00
-topic: [cli, naming, inventory]
-model:
-kind: survey
 status: todo
-outcome: none-yet
-summary: Every aw command, subcommand and sub-subcommand with what it does, generated from the live parser, as input to the CLI naming review
-consumed-by: []
 ---
-
+<!-- aw-managed: metadata lives in .aw/records/meta/ffi66q.jsonl; use `aw show ffi66q`; agents read .aw/AGENT_QUICKSTART.md -->
 # `aw` command inventory (2026-09-24)
 
 Every `aw` command, subcommand, and sub-subcommand currently shipped, with what it does. It is the
@@ -21,6 +12,10 @@ verb not spelled `new`; the maintainer's proposed direction is a verb-first `aw 
 This supersedes the 2026-08-26 inventory `sk94i0` as the current ground truth. That one is a month
 stale (for example it predates `aw adopt`, `aw integration-lock`, `aw graduation`, the analytics
 verbs, and `aw next`).
+
+## Summary
+
+Every aw command, subcommand and sub-subcommand with what it does, generated from the live parser, as input to the CLI naming review
 
 ## How this list was produced (and how to regenerate it)
 

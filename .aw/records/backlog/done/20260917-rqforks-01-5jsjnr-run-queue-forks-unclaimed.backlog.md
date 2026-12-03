@@ -1,17 +1,11 @@
-- Id: 5jsjnr
-- Status: done
-- Close-Evidence: .aw/records/plans/executed/20260925-forkresid-01-184tn9-share-the-lane-reclaim-prompt-and-the-deferred-integration-a.ipd.md
-- Graduated-To: forkresid
-- Work-Kind: bug
-- Blocks-Release: next
-- Set: rqforks
-- Priority: medium
-- Summary: Nine of run_queue's eleven still-forked dependencies are claimed by no rununify child, so the Set cannot reach 100% de-duplication for it
+---
+id: 5jsjnr
+status: done
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/5jsjnr.jsonl; use `aw show 5jsjnr`; agents read .aw/AGENT_QUICKSTART.md -->
+## Summary
 
-## Workflow history
-- 2026-10-11 done (aw set): status set to done
-- 2026-09-25 graduated (aw set): folded into forkresid plan 184tn9: only retry_deferred_integrations remains forked, and its agy copy is a live bug (deferred retry that could not measure logs as terminal merge-refused)
-- 2026-09-17 created (aw backlog): Measured while executing rununify Order 08 (ty3cj6) E-01/E-04
+Nine of run_queue's eleven still-forked dependencies are claimed by no rununify child, so the Set cannot reach 100% de-duplication for it
 
 ## The gap
 

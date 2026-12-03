@@ -1,16 +1,8 @@
 ---
 id: uke9sw
-created: 20260713
-set: occomms
-order: 00
-topic: []
-model:
-kind: research-prompt
 status: archive
-outcome: adopted
-summary: Migrated from 20260713-occomms-00-uke9sw-opencode-inter-instance-agent-communication-research-prompt.research-prompt.md.
-consumed-by: []
 ---
+<!-- aw-managed: metadata lives in .aw/records/meta/uke9sw.jsonl; use `aw show uke9sw`; agents read .aw/AGENT_QUICKSTART.md -->
 # Deep-Research Prompt: Inter-Instance Communication Between OpenCode Agents
 
 - **Created:** 2026-07-13
@@ -19,6 +11,10 @@ consumed-by: []
 - **Desired output:** One or more detailed, well-structured Markdown files, optionally packaged as a ZIP archive.
 
 ---
+
+## Summary
+
+Migrated from 20260713-occomms-00-uke9sw-opencode-inter-instance-agent-communication-research-prompt.research-prompt.md.
 
 ## Role
 

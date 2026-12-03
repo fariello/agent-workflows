@@ -1177,7 +1177,7 @@ def _order_key(
         # `release_blockers`, `_resolve_release_version` and the render-time flag all exclude `"-"`.
         #
         # LATENT, recorded so nobody over-claims the impact: the `artifact_meta` writer
-        # (`artifact_meta.append_legacy`) REMOVES the line for value `-`, and 0 artifacts in this
+        # (`artifact_meta.append`) UNSETS the field for value `-`, and 0 artifacts in this
         # tree carry `Blocks-Release: -`, so only a hand-edit produces the condition. It is a
         # consistency fix, not an observed outage.
         blk = it.blocks_release

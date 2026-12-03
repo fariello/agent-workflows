@@ -1,16 +1,8 @@
 ---
 id: 75iqeg
-created: 20260629
-set: planrev
-order: 00
-topic: []
-model:
-kind: research-prompt
 status: archive
-outcome: adopted
-summary: Migrated from 20260712-planrev-00-75iqeg-prompt-improve-plan-review.research-prompt.md.
-consumed-by: []
 ---
+<!-- aw-managed: metadata lives in .aw/records/meta/75iqeg.jsonl; use `aw show 75iqeg`; agents read .aw/AGENT_QUICKSTART.md -->
 You are an expert reviewer of instruction files written for AI coding agents (LLM "runbooks"). I am giving you one such file, `plan-review.md`. It is the controlling instruction an AI agent reads and executes to review a proposed implementation plan (a written plan/spec) BEFORE any code is written, and to improve that plan in place. Your job is to critically review this file and produce an improved version of it.
 
 Important framing so your edits fit the design:
@@ -67,6 +59,10 @@ the same rules from memory: fix-by-default gated by Remediation Risk, and
 multi-perspective review.
 
 ---
+
+## Summary
+
+Migrated from 20260712-planrev-00-75iqeg-prompt-improve-plan-review.research-prompt.md.
 
 ## What this command does NOT do
 

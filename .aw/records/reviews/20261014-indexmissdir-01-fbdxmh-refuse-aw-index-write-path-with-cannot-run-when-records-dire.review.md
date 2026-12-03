@@ -1,10 +1,9 @@
+---
+subject: fbdxmh
+subject_type: ipd
+---
+<!-- aw-managed: review metadata lives in .aw/records/meta/fbdxmh.jsonl; use aw show fbdxmh; agents read .aw/AGENT_QUICKSTART.md -->
 # Review findings: plan fbdxmh
-
-- Subject-Id: fbdxmh
-- Subject-Type: ipd
-- Reviewed-At: 2026-10-15
-- Reviewer: opencode/its_direct/pt3-claude-opus-5.5-1m-us
-- Verdict: APPROVE WITH REVISIONS APPLIED
 
 ## Round 1
 

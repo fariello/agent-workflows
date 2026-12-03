@@ -1,10 +1,9 @@
+---
+subject: swpf3q
+subject_type: ipd
+---
+<!-- aw-managed: review metadata lives in .aw/records/meta/swpf3q.jsonl; use aw show swpf3q; agents read .aw/AGENT_QUICKSTART.md -->
 # Review findings: plan swpf3q
-
-- Subject-Id: swpf3q
-- Subject-Type: ipd
-- Reviewed-At: 2026-10-15
-- Reviewer: opencode/its_direct/pt3-claude-opus-5.5-1m-us
-- Verdict: APPROVE WITH REVISIONS APPLIED
 
 ## Round 1
 

@@ -1,16 +1,7 @@
 ---
 id: 5ek188
-created: 20260830
-set: humanchk
-order: 00
-topic: [human-tasks, attention, records, reminders, cli]
-model:
-kind: research-prompt
-outcome: none-yet
-summary: Originating prompt: how should this toolkit track and surface a HUMAN-owned checklist (things the maintainer must do) so agents can remind and tools can show them.
-consumed-by: []
 ---
-
+<!-- aw-managed: metadata lives in .aw/records/meta/5ek188.jsonl; use `aw show 5ek188`; agents read .aw/AGENT_QUICKSTART.md -->
 # Originating prompt (upload-ready)
 
 Reports for this set land in orders 01+; reconciliation in the highest order.
@@ -22,6 +13,10 @@ Reports for this set land in orders 01+; reconciliation in the highest order.
 You are an expert in developer-tool information architecture, human-in-the-loop workflow design, and
 agent/human division of labor. You have web search. Return your ENTIRE answer as a single downloadable
 markdown (`.md`) file, with nothing outside the file.
+
+## Summary
+
+Originating prompt: how should this toolkit track and surface a HUMAN-owned checklist (things the maintainer must do) so agents can remind and tools can show them.
 
 ## The problem in one paragraph
 

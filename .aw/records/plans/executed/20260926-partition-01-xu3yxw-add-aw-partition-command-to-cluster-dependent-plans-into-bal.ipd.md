@@ -1,29 +1,17 @@
+---
+id: xu3yxw
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/xu3yxw.jsonl; use `aw show xu3yxw`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Add aw partition command to cluster dependent plans into balanced runner shards
 
-- Date: 2026-09-26
-- Kind: child
-- Concern: RUNNING MULTIPLE RUNNER TERMINALS CONCURRENTLY RISKS INADVERTENT DEPENDENCY FAILURES WHEN DEPENDENT PLANS ARE ARBITRARILY SPLIT ACROSS RUNS, AND CURRENTLY REQUIRES MANUAL SHELL CHUNKING. When operators run multiple `aw oc run` or `aw agy run` instances concurrently in separate terminals to burn down a queue faster (a supported configuration: `runner_shared` Policy B, "SERIALIZE THE INTEGRATION STEP, do not refuse a start"), a naive line-split (such as `split`, `awk`, or bash array slicing) can put a prerequisite plan into Runner 1 and its dependent into Runner 2. When Runner 2 drains with that external edge unmet, `runner_shared.classify_drain_block` classifies it PERMANENT and the dependent ends `fail-depend`. Operators must also hand-build the shell pipelines. `aw partition` selects plans (selectors and filters, or ids on stdin), keeps each connected component of the in-selection dependency graph in ONE shard whenever it fits, balances item counts across K shards, orders each shard dependency-first, and prints one ready-to-paste runner command per shard.
-- Scope: IN: (a) `agent_workflows/partition.py`: in-selection dependency graph, weakly connected components, balanced greedy packing, dependency-first ordering within a shard, oversized-component splitting, and command formatting; (b) candidate selection through the EXISTING resolvers (positional selectors, `--status`, `--priority`, `--max`, or whitespace-separated ids on stdin); (c) `-n`/`--shards K` (default 3); (d) `--run {oc,agy,as,none}` output with `--model`/`--variant` passthrough and `--as <profile>` routed through the host-neutral `aw run as <profile>`; (e) register `aw partition` in `agent_workflows/cli.py` and declare it in `agent_workflows/command_surface.py`'s `COMMAND_INVENTORY`; (f) behavioral and CLI tests in `tests/test_partition.py`; (g) a CHANGELOG entry. OUT: in-runner worker pools; launching runs or mutating any record (read-only command); non-plan artifact types (the runners dispatch plans only today; see Deferred).
-- Scope-Paths: agent_workflows/partition.py, agent_workflows/cli.py, agent_workflows/command_surface.py, tests/test_partition.py, CHANGELOG.md
-- Item-Dependencies: none
-- Status: executed
-- Readiness: go-pending-approval
-- Work-Kind: feature
-- Priority: medium
-- Set: partition
-- Order: 1
-- Highest E allocated: 06
-- Author: antigravity
-- Id: xu3yxw
+## Concern
 
-## Workflow history
-- 2026-09-26 executed (antigravity): finalize xu3yxw: add aw partition command [Scope reconciliation - in-scope-unmodified CHANGELOG.md: committed in 309bc790; in-scope-unmodified agent_workflows/cli.py: committed in 309bc790; in-scope-unmodified agent_workflows/command_surface.py: committed in 309bc790; in-scope-unmodified agent_workflows/partition.py: committed in 309bc790; in-scope-unmodified tests/test_partition.py: committed in 309bc790]
-- 2026-09-26 approved (aw set, --by-human): Human approved in chat: 'OK, They're reviewed. I approve them both. Please do 01.'
-- 2026-09-26 reviewed (opencode/its_direct/pt3-claude-opus-5.5-1m-us): /plan-review round 1: APPROVE WITH REVISIONS APPLIED; PR-001..PR-008 FIXED
+RUNNING MULTIPLE RUNNER TERMINALS CONCURRENTLY RISKS INADVERTENT DEPENDENCY FAILURES WHEN DEPENDENT PLANS ARE ARBITRARILY SPLIT ACROSS RUNS, AND CURRENTLY REQUIRES MANUAL SHELL CHUNKING. When operators run multiple `aw oc run` or `aw agy run` instances concurrently in separate terminals to burn down a queue faster (a supported configuration: `runner_shared` Policy B, "SERIALIZE THE INTEGRATION STEP, do not refuse a start"), a naive line-split (such as `split`, `awk`, or bash array slicing) can put a prerequisite plan into Runner 1 and its dependent into Runner 2. When Runner 2 drains with that external edge unmet, `runner_shared.classify_drain_block` classifies it PERMANENT and the dependent ends `fail-depend`. Operators must also hand-build the shell pipelines. `aw partition` selects plans (selectors and filters, or ids on stdin), keeps each connected component of the in-selection dependency graph in ONE shard whenever it fits, balances item counts across K shards, orders each shard dependency-first, and prints one ready-to-paste runner command per shard.
 
-- 2026-09-26 /plan-review (opencode/its_direct/pt3-claude-opus-5.5-1m-us): APPROVE WITH REVISIONS APPLIED; PR-001..PR-008 all FIXED. Corrected two non-existent resolver names, replaced the head/tail placement rule (the runner re-sorts queues by dependency depth) with depth-ordered splitting plus reported cut edges, added the COMMAND_INVENTORY declaration the conformance test requires, routed --as through host-neutral `aw run as`, made stdin explicit, guarded empty shards, dropped the `batch` alias and `--type`. Readiness GO - PENDING HUMAN APPROVAL.
-- 2026-09-26 to-review (antigravity): authored review-ready plan for aw partition command.
-- 2026-09-26 draft (antigravity): created.
+## Scope
+
+IN: (a) `agent_workflows/partition.py`: in-selection dependency graph, weakly connected components, balanced greedy packing, dependency-first ordering within a shard, oversized-component splitting, and command formatting; (b) candidate selection through the EXISTING resolvers (positional selectors, `--status`, `--priority`, `--max`, or whitespace-separated ids on stdin); (c) `-n`/`--shards K` (default 3); (d) `--run {oc,agy,as,none}` output with `--model`/`--variant` passthrough and `--as <profile>` routed through the host-neutral `aw run as <profile>`; (e) register `aw partition` in `agent_workflows/cli.py` and declare it in `agent_workflows/command_surface.py`'s `COMMAND_INVENTORY`; (f) behavioral and CLI tests in `tests/test_partition.py`; (g) a CHANGELOG entry. OUT: in-runner worker pools; launching runs or mutating any record (read-only command); non-plan artifact types (the runners dispatch plans only today; see Deferred).
 
 ## Goal
 

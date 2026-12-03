@@ -1,30 +1,17 @@
+---
+id: oi9kr8
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/oi9kr8.jsonl; use `aw show oi9kr8`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Verify and close test_runagy triage, relocation, and collection guard handoff
 
-- Date: 2026-10-14
-- Kind: child
-- Concern: Backlog `3rj8wr` (filed 2026-10-12 while graduating `n8adhb` into plan `5s31xp`) asks to triage the 10 failing tests in uncollected `tools/ipdrunner/test_runagy.py`, fix or retire each, relocate the module into `tests/` so standard gates run it, and remove its exemption from `tests/test_uncollected_test_modules.py`. Sibling backlog `gte0pd` (filed 2026-09-30 for the same defect) was already graduated to plan `g0u7f9` (`20261011-gte0pd-01-g0u7f9-repair-and-collect-the-tools-ipdrunner-shim-tests.ipd.md`) and executed in commit `b417e9c2d`, which performed the entire triage, repair, relocation (`tools/ipdrunner/test_runagy.py` -> `tests/test_ipdrunner_runagy_shim.py`), and exemption removal, but left `3rj8wr` open because `g0u7f9` carried `- From-Backlog: gte0pd` rather than `3rj8wr`.
-- Scope: Verify on the current tree with pasted runner output that `tools/ipdrunner/test_runagy.py` has been relocated to `tests/test_ipdrunner_runagy_shim.py`, that all 10 historical failures across its three failure shapes remain repaired and every collected test in `tests/test_ipdrunner_runagy_shim.py` passes, that no stale `tools/ipdrunner/test_runagy.py` exemption or code citation remains in `agent_workflows/`, `tests/`, or `tools/` (with `tests/test_uncollected_test_modules.py` passing), and conditionally repair `tests/test_ipdrunner_runagy_shim.py` or `tests/test_uncollected_test_modules.py` only if verification reveals test drift or a residual reference (a product regression is filed as a release-gating `bug` instead, never repaired by editing the test; see E-03), so `3rj8wr` can close with a verified carrier.
-- Scope-Paths: tests/test_ipdrunner_runagy_shim.py, tests/test_uncollected_test_modules.py, .aw/records/plans/pending/20261014-3rj8wr-01-oi9kr8-verify-and-close-test-runagy-triage-relocation-and-collectio.ipd.md
-- Item-Dependencies: none
-- Status: executed
-- Readiness: go-pending-approval
-- Work-Kind: followup
-- Priority: medium
-- From-Backlog: 3rj8wr
-- Set: 3rj8wr
-- Order: 1
-- Highest E allocated: 03
-- Author: antigravity
-- Id: oi9kr8
+## Concern
 
-## Workflow history
-- 2026-10-16 executed (aw agy run model=Gemini-3.8-Flash-High): aw agy run self-finalize: oi9kr8 verified (set 3rj8wr, attempt 1). [Scope reconciliation - in-scope-unmodified tests/test_ipdrunner_runagy_shim.py: declared-but-unmodified (auto-acknowledged by aw agy run); in-scope-unmodified tests/test_uncollected_test_modules.py: declared-but-unmodified (auto-acknowledged by aw agy run)]
-- 2026-10-15 approved (aw set): status set to approved
-- 2026-10-15 reviewed (aw set): /plan-review: APPROVE WITH REVISIONS APPLIED; PR-001..PR-003
-- 2026-10-15 /plan-review (opencode its_direct/pt3-claude-opus-5.5-1m-us): APPROVE WITH REVISIONS APPLIED; PR-001..PR-003 fixed (review record 20261014-3rj8wr-01-oi9kr8)
-- 2026-10-14 to-review (aw set): authored review-ready from backlog 3rj8wr; commit b417e9c2d (plan g0u7f9) already triaged, repaired, relocated, and collected tools/ipdrunner/test_runagy.py
+Backlog `3rj8wr` (filed 2026-10-12 while graduating `n8adhb` into plan `5s31xp`) asks to triage the 10 failing tests in uncollected `tools/ipdrunner/test_runagy.py`, fix or retire each, relocate the module into `tests/` so standard gates run it, and remove its exemption from `tests/test_uncollected_test_modules.py`. Sibling backlog `gte0pd` (filed 2026-09-30 for the same defect) was already graduated to plan `g0u7f9` (`20261011-gte0pd-01-g0u7f9-repair-and-collect-the-tools-ipdrunner-shim-tests.ipd.md`) and executed in commit `b417e9c2d`, which performed the entire triage, repair, relocation (`tools/ipdrunner/test_runagy.py` -> `tests/test_ipdrunner_runagy_shim.py`), and exemption removal, but left `3rj8wr` open because `g0u7f9` carried `- From-Backlog: gte0pd` rather than `3rj8wr`.
 
-- 2026-10-14 draft (antigravity): created.
+## Scope
+
+Verify on the current tree with pasted runner output that `tools/ipdrunner/test_runagy.py` has been relocated to `tests/test_ipdrunner_runagy_shim.py`, that all 10 historical failures across its three failure shapes remain repaired and every collected test in `tests/test_ipdrunner_runagy_shim.py` passes, that no stale `tools/ipdrunner/test_runagy.py` exemption or code citation remains in `agent_workflows/`, `tests/`, or `tools/` (with `tests/test_uncollected_test_modules.py` passing), and conditionally repair `tests/test_ipdrunner_runagy_shim.py` or `tests/test_uncollected_test_modules.py` only if verification reveals test drift or a residual reference (a product regression is filed as a release-gating `bug` instead, never repaired by editing the test; see E-03), so `3rj8wr` can close with a verified carrier.
 
 ## Goal
 

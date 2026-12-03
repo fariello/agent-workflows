@@ -1,18 +1,8 @@
-- Id: twvswo
-- Status: done
-- Graduated-To: attnblind
-- Blocks-Release: next
-- Set: attnblind
-- Priority: medium
-- Work-Kind: bug
-- Summary: aw attention drops an unclassified file silently outside .agents/, so a records-tree blind spot reports valid: true
-
-## Workflow history
-- 2026-09-30 set (aw backlog): closed by aw oc run: IPD 1qt1u3 executed (every IPD carrier is executed and this run executed .aw/records/plans/executed/20260928-attnblind-01-1qt1u3-make-the-unclassified-tree-drift-fire-for-a-records-tree-and.ipd.md); evidence .aw/records/plans/executed/20260928-attnblind-01-1qt1u3-make-the-unclassified-tree-drift-fire-for-a-records-tree-and.ipd.md
-- 2026-09-28 set (aw backlog): graduated by run run-20260928T034313Z-2200079: 1qt1u3
-- 2026-09-18 open (aw set): Gated on next per the every-live-bug-gates-the-release rule (AGENTS.md); backfilled by nobugship rgaasb E-04.
-- 2026-09-18 created (aw backlog): Found while executing plan m867ox (releases scan-root fix): the mechanism that let the releases gap report valid: true is still live for every other .aw/records/ tree.
-
+---
+id: twvswo
+status: done
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/twvswo.jsonl; use `aw show twvswo`; agents read .aw/AGENT_QUICKSTART.md -->
 MEASURED at HEAD cdace6a5 while executing plan m867ox.
 
 attention.scan appends the attention.unclassified-tree drift ONLY when the scanned path starts with .agents/:
@@ -30,3 +20,7 @@ WHY IT IS NOT MERELY COSMETIC: the guard plan m867ox added (tests/test_attention
 WHY IT WAS NOT FIXED IN m867ox (explicitly deferred there, 'Deferred / out of scope'): making the drift fire outside .agents/ would immediately flag the four root docs (DECISIONS.md, TODO.md, README.md, ARCHITECTURE.md) and the three untracked .aw/records/ trees that are in SCAN_ROOTS by design, so it needs its own decision about what to exempt. That decision is the work.
 
 Note it is RELATED TO BUT DISTINCT FROM ld08f1/diof9n (retire TODO.md): that item removes one of the entries this rule would flag; this item is about the rule itself.
+
+## Summary
+
+aw attention drops an unclassified file silently outside .agents/, so a records-tree blind spot reports valid: true

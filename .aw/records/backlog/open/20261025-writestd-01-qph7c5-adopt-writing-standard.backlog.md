@@ -1,13 +1,11 @@
-- Id: qph7c5
-- Status: open
-- Set: writestd
-- Priority: high
-- Work-Kind: feature
-- Summary: Adopt a shipped technical-artifact writing standard (with diagram rules) for specs, backlog items, and plans, wire it into authoring and review, and sweep live artifacts
+---
+id: qph7c5
+status: open
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/qph7c5.jsonl; use `aw show qph7c5`; agents read .aw/AGENT_QUICKSTART.md -->
+## Summary
 
-## Workflow history
-- 2026-11-09 note (aw backlog): proofread per the technical writing standard (spec ecmw83 R-08); meaning unchanged
-- 2026-10-26 created (aw backlog): Maintainer request 2026-10-25: apply the technical-artifact writing requirements plus entity and flow diagrams to all specs, backlog items, and plans going forward
+Adopt a shipped technical-artifact writing standard (with diagram rules) for specs, backlog items, and plans, wire it into authoring and review, and sweep live artifacts
 
 ## Problem
 

@@ -1,10 +1,9 @@
+---
+subject: 8fhjjc
+subject_type: ipd
+---
+<!-- aw-managed: review metadata lives in .aw/records/meta/8fhjjc.jsonl; use aw show 8fhjjc; agents read .aw/AGENT_QUICKSTART.md -->
 # Review: Remove the per-package verify_digest.py scripts and prove the manifest already covers them
-
-- Subject-Id: 8fhjjc
-- Subject-Type: ipd
-- Reviewed-At: 2026-09-05
-- Reviewer: opencode its_direct/pt3-claude-opus-5-1m-us
-- Verdict: APPROVE WITH REVISIONS APPLIED
 
 ## Round 1
 

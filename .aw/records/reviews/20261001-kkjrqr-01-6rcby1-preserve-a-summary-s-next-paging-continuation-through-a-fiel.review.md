@@ -1,10 +1,9 @@
+---
+subject: 6rcby1
+subject_type: ipd
+---
+<!-- aw-managed: review metadata lives in .aw/records/meta/6rcby1.jsonl; use aw show 6rcby1; agents read .aw/AGENT_QUICKSTART.md -->
 # Review: Preserve a summary's next paging continuation through a --fields projection
-
-- Subject-Id: 6rcby1
-- Subject-Type: ipd
-- Reviewed-At: 2026-10-02
-- Reviewer: opencode its_direct/pt3-claude-opus-5.5-1m-us
-- Verdict: APPROVE WITH REVISIONS APPLIED
 
 ## Round 1
 

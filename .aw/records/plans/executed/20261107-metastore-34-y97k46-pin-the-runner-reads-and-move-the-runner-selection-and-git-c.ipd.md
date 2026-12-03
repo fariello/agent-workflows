@@ -1,33 +1,19 @@
+---
+id: y97k46
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/y97k46.jsonl; use `aw show y97k46`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Pin the runner reads and move the runner selection and execution reads onto artifact_meta
-
-- Date: 2026-11-07
-- Kind: child
-- Concern: Spec `4sd62s` C5a requires every runner to read metadata through the cache. `runner_shared` holds one plan record for both hosts (`runner_shared.PlanRecord`, built by `runner_shared.parse_plan_file`), and the queue is built from it by per-file regex reads. Measured 2026-11-07 at `ac76110f4`: `runner_shared` has 68 metadata reader or regex sites in 26 functions (`_SET_RE`, `_ORDER_RE`, `_KIND_RE`, `read_front_matter_*`, `backlog.parse_item`, `ipd_schema.read_readiness`, `^-` regexes), and `oc_runipd` and `agy_runipd` re-export 10 of those names. Part 2 of the split of `t4gl15` (Order 09): this part pins the runner's metadata behavior and moves both the plan-selection reads (the queue-building path) and the execution-path reads, in two task groups, and adds the 4.4 own-log finalize scope rule.
-- Scope: FINISHING PART after the round-3 split (2026-11-09, research `nj8zdp` guidance). E-01, E-02 and E-03 (search rows, pin, selection move) moved to `k86yq7` (Order 147); E-04 and E-05 (execution move, own-log finalize scope) moved to `k3hb06` (Order 152). This plan keeps E-06: the `runner_shared`/`oc_runipd`/`agy_runipd` rows of `t4gl15` E-15's residual audit, and the final runner runs. EXCLUDES: the five `runner_shared` git-content readers (`iqhzse`); every writer (Orders 06/07); deleting parsers (Order 11).
-- Scope-Paths: .aw/records/plans/pending/20261107-metastore-34-y97k46-pin-the-runner-reads-and-move-the-runner-selection-and-git-c.ipd.md
-- Item-Dependencies: executed:ffceq0, executed:g5hpbb, executed:h58z9n, executed:tve77h, executed:xexn45, executed:k86yq7, executed:k3hb06
-- Status: executed
-- Readiness: go-pending-approval
-- Review-Depth: standard
-- From-Spec: 4sd62s
-- Work-Kind: feature
-- Priority: high
-- Blocks-Release: next
-- Set: metastore
-- Order: 34
-- Highest E allocated: 06
-- Author: opencode its_direct/pt3-claude-opus-5.5-1m-us
-- Id: y97k46
 
 > Write and proofread this plan per the technical writing standard, `.aw/system/workflows/technical-writing/technical-writing.md` (`.agents/workflows/technical-writing/technical-writing.md` in a legacy-layout install), including requirement 12 (diagrams).
 
-## Workflow history
-- 2026-11-23 executed (aw agy run model=Gemini-4-Neon-High): aw agy run self-finalize: y97k46 verified (set metastore, attempt 1).
-- 2026-11-16 approved (aw set): status set to approved
+## Concern
 
-- 2026-11-14 reviewed (antigravity/gemini-3.8-flash): /plan-review (antigravity/gemini-3.8-flash): APPROVE WITH REVISIONS APPLIED; PR-001, PR-002, PR-003, PR-004
-- 2026-11-09 note (opencode its_direct/pt3-claude-opus-5.5-1m-us): round-3 split per research nj8zdp; items E-01, E-02, E-03 moved to k86yq7; E-04, E-05 moved to k3hb06.
-- 2026-11-07 to-review (opencode its_direct/pt3-claude-opus-5.5-1m-us): split from t4gl15 per maintainer step-complexity rule (no single E/V item hides hundreds of steps).
+Spec `4sd62s` C5a requires every runner to read metadata through the cache. `runner_shared` holds one plan record for both hosts (`runner_shared.PlanRecord`, built by `runner_shared.parse_plan_file`), and the queue is built from it by per-file regex reads. Measured 2026-11-07 at `ac76110f4`: `runner_shared` has 68 metadata reader or regex sites in 26 functions (`_SET_RE`, `_ORDER_RE`, `_KIND_RE`, `read_front_matter_*`, `backlog.parse_item`, `ipd_schema.read_readiness`, `^-` regexes), and `oc_runipd` and `agy_runipd` re-export 10 of those names. Part 2 of the split of `t4gl15` (Order 09): this part pins the runner's metadata behavior and moves both the plan-selection reads (the queue-building path) and the execution-path reads, in two task groups, and adds the 4.4 own-log finalize scope rule.
+
+## Scope
+
+FINISHING PART after the round-3 split (2026-11-09, research `nj8zdp` guidance). E-01, E-02 and E-03 (search rows, pin, selection move) moved to `k86yq7` (Order 147); E-04 and E-05 (execution move, own-log finalize scope) moved to `k3hb06` (Order 152). This plan keeps E-06: the `runner_shared`/`oc_runipd`/`agy_runipd` rows of `t4gl15` E-15's residual audit, and the final runner runs. EXCLUDES: the five `runner_shared` git-content readers (`iqhzse`); every writer (Orders 06/07); deleting parsers (Order 11).
 
 ## Goal
 

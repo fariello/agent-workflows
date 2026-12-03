@@ -1,10 +1,9 @@
+---
+subject: nwporz
+subject_type: ipd
+---
+<!-- aw-managed: review metadata lives in .aw/records/meta/nwporz.jsonl; use aw show nwporz; agents read .aw/AGENT_QUICKSTART.md -->
 # Review findings: plan nwporz
-
-- Subject-Id: nwporz
-- Subject-Type: ipd
-- Reviewed-At: 2026-10-15
-- Reviewer: opencode/its_direct/pt3-claude-opus-5.5-1m-us
-- Verdict: APPROVE WITH REVISIONS APPLIED
 
 ## Round 1
 
@@ -15,7 +14,7 @@ Reviewed in an isolated review lane at HEAD `79f852afc`.
 
 ### Evidence verified
 
-- Spec `20260810-1447-01` Section 4: the `AMENDED 2026-10-12 (cleancfg p425hv)` paragraph ends "remain open as Phase 3 work (backlog kvwwt0, spec or061f)".
+- Spec `20260810-hc47zz-01` Section 4: the `AMENDED 2026-10-12 (cleancfg p425hv)` paragraph ends "remain open as Phase 3 work (backlog kvwwt0, spec or061f)".
 - Spec Section 5: the "Per-machine control state ... stays IN the target repository" paragraph, with its guard test `AwGitignoreLaneTests.test_git_ignores_every_per_machine_control_path` (`tests/test_installer.py`).
 - `CHANGELOG.md` `## 2.0.0 (pending)` uses flat `- Fixed:` bullets.
 - The repo-root `conftest.py` has the `@pytest.mark.timeout` remedy that OQ-01 relies on.

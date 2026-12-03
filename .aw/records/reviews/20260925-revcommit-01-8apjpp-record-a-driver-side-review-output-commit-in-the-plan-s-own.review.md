@@ -1,10 +1,9 @@
+---
+subject: 8apjpp
+subject_type: ipd
+---
+<!-- aw-managed: review metadata lives in .aw/records/meta/8apjpp.jsonl; use aw show 8apjpp; agents read .aw/AGENT_QUICKSTART.md -->
 # Review: Record a driver-side review output commit in the plan's own history
-
-- Subject-Id: 8apjpp
-- Subject-Type: ipd
-- Reviewed-At: 2026-09-25
-- Reviewer: opencode its_direct/pt3-claude-opus-5-1m-us
-- Verdict: APPROVE WITH REVISIONS APPLIED
 
 ## Round 1
 

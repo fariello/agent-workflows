@@ -1,34 +1,17 @@
+---
+id: roi8f1
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/roi8f1.jsonl; use `aw show roi8f1`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Probe the 319 budget-exhausted rollup keys and carry every unguarded one to a restore owner
 
-- Date: 2026-10-17
-- Kind: orchestrator
-- Concern: Backlog `lrnh5f` carries 319 production keys whose mutation verdict is `budget-exhausted`: Set `trimcarry` Order 05 (`rf1xxr`) stopped starting probes when its cumulative wall time reached the 10,800s cap (10833.66s, `b1mx2w` `## Rollup mutation totals`), after spending most of it on four keys with whole-file selections. Until each key is probed, nobody knows whether the surviving suite would catch a broken return in it, and so which deleted tests (from the suite trim `19313eed`) are worth restoring.
-- Scope: Orchestration only: sequence the five children below and confirm each reaches `executed`. No code, test or record of its own.
-- Scope-Paths: .aw/records/plans/**/20261017-trimprobe-00-roi8f1-probe-the-319-budget-exhausted-rollup-keys-and-carry-every-u.ipd.md
-- Item-Dependencies: none
-- Status: executed
-- Readiness: go-pending-approval
-- Coverage: pass
-- Coverage-Fingerprint: 3e5e837490288733d9267c48ab578ef659c0bc9a7a6d641b9ef6f3a610b6260c
-- Coverage-Checked: 2026-10-17 by uri/its_direct/pt3-claude-opus-5.5-1m-us
-- Work-Kind: chore
-- Priority: low
-- From-Backlog: lrnh5f
-- Set: trimprobe
-- Order: 0
-- Highest E allocated: 05
-- Author: opencode
-- Id: roi8f1
+## Concern
 
-## Workflow history
-- 2026-10-18 executed (aw agy run model=Gemini-3.8-Flash-High): RETIRED as the orchestrator rollup step of a runner Set completion, not executed by an agent: every child of Set trimprobe reached executed, so the runner (run run-20261017T220251Z-1893841) retired this Order-0 plan as bookkeeping. Its own E-*/V-* items were NOT performed; the runner superseded them by enforcing the ordering, the isolation and the per-child merge gate. Justifying children: g00ljy, lictgf, f4pbs5, pr6lo9, b83dpg.
-- 2026-10-17 approved (aw set): status set to approved
-- 2026-10-17 reviewed (aw set): /plan-review (opencode/uri/its_direct/pt3-claude-opus-5.5-1m-us): APPROVE WITH REVISIONS APPLIED; PR-001, PR-002
+Backlog `lrnh5f` carries 319 production keys whose mutation verdict is `budget-exhausted`: Set `trimcarry` Order 05 (`rf1xxr`) stopped starting probes when its cumulative wall time reached the 10,800s cap (10833.66s, `b1mx2w` `## Rollup mutation totals`), after spending most of it on four keys with whole-file selections. Until each key is probed, nobody knows whether the surviving suite would catch a broken return in it, and so which deleted tests (from the suite trim `19313eed`) are worth restoring.
 
-- 2026-10-17 coverage pass (aw oc run): fingerprint 3e5e83749028, model uri/its_direct/pt3-claude-opus-5.5-1m-us
-- 2026-10-17 coverage pass (aw oc run): fingerprint 021108d4a893, model uri/its_direct/pt3-claude-opus-5.5-1m-us
-- 2026-10-17 to-review (opencode): authored review-ready orchestrator graduating backlog `lrnh5f`.
-- 2026-10-17 draft (opencode): created.
+## Scope
+
+Orchestration only: sequence the five children below and confirm each reaches `executed`. No code, test or record of its own.
 
 ## Goal
 

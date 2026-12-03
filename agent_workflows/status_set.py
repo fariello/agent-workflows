@@ -232,10 +232,80 @@ _META_TYPE_TO_RECORD_TYPE: dict[str, str] = {
 }
 
 
+def _meta_context_for_repo(repo_root: Path) -> Any:
+    """Resolve `artifact_meta` context for `repo_root`, falling back to `legacy_context` on bare repos."""
+    from agent_workflows import artifact_meta as _meta
+    from agent_workflows import project_context as _proj_ctx
+
+    root = Path(repo_root)
+    ctx = _proj_ctx.resolve_project_context(target_repo=str(root))
+    records_root = Path(ctx.logical_roots["records"])
+    in_tree_records = root / ".aw" / "records"
+    if in_tree_records.is_dir():
+        if not records_root.is_dir():
+            return _meta.legacy_context(root)
+        if (
+            in_tree_records.resolve() != records_root.resolve()
+            and not (records_root / "meta").is_dir()
+            and (in_tree_records / "meta").is_dir()
+        ):
+            return _meta.legacy_context(root)
+    return ctx
+
+
+def _meta_context_for_record_path(repo_root: Path, record_path: Path) -> Any:
+    """Return an ``artifact_meta`` context whose records root encloses ``record_path``.
+
+    Supports companion-staged lane records (``<lane>/.aw/records/...``) and companion-git
+    coordinator worktrees (``<coord>/records/...``) where ``legacy_context(repo_root)``
+    would otherwise point at a different records tree.
+    """
+    from agent_workflows import artifact_meta as _meta
+    from agent_workflows import lane_containment as _lc
+
+    base_ctx = _meta.legacy_context(repo_root)
+    try:
+        rec_res = record_path.resolve()
+        base_records_res = Path(base_ctx.logical_roots["records"]).resolve()
+    except OSError:
+        return base_ctx
+    if rec_res.is_relative_to(base_records_res):
+        return base_ctx
+
+    alt_candidates: list[Path] = []
+    staged = _lc.companion_staged_records_root(repo_root)
+    if staged is not None:
+        alt_candidates.append(staged)
+    alt_candidates.append(Path(repo_root) / "records")
+    alt_candidates.append(Path(repo_root) / ".aw" / "records")
+
+    for cand in alt_candidates:
+        try:
+            cand_res = cand.resolve()
+        except OSError:
+            continue
+        if cand_res.is_dir() and rec_res.is_relative_to(cand_res):
+            return type(
+                "_RecordPathMetaCtx",
+                (),
+                {
+                    "logical_roots": {
+                        **base_ctx.logical_roots,
+                        "records": str(cand_res),
+                    },
+                    "physical_classes": getattr(base_ctx, "physical_classes", {}),
+                    "repo_root": getattr(
+                        base_ctx, "repo_root", Path(repo_root).resolve()
+                    ),
+                    "target_repo": getattr(base_ctx, "target_repo", None),
+                },
+            )()
+    return base_ctx
+
+
 def _cached_states_by_path(repo_root: Path) -> dict[Path, Any]:
     """Query `artifact_meta` for cached states keyed by resolved Path."""
     from agent_workflows import artifact_meta as _meta
-    from agent_workflows import project_context as _proj_ctx
     from agent_workflows import selectors as _selectors
 
     scan_cache = _selectors.current_scan_cache()
@@ -251,7 +321,7 @@ def _cached_states_by_path(repo_root: Path) -> dict[Path, Any]:
         except OSError:
             cache_key = None
 
-    ctx = _proj_ctx.resolve_project_context(target_repo=str(repo_root))
+    ctx = _meta_context_for_repo(repo_root)
     records_root = Path(ctx.logical_roots["records"])
     scan_repo = _meta._scan_repo_root(ctx, records_root)
     has_tree = records_root.is_dir() or (
@@ -302,7 +372,6 @@ def _cached_state_for_path(
 ) -> Any | None:
     """Resolve `path` through `artifact_meta` (`resolve`/`query`/`read`), or None if uncached."""
     from agent_workflows import artifact_meta as _meta
-    from agent_workflows import project_context as _proj_ctx
     from agent_workflows import selectors as _selectors
 
     try:
@@ -316,14 +385,25 @@ def _cached_state_for_path(
         if st is None:
             return None
         if load_fields and st.id6:
-            ctx = _proj_ctx.resolve_project_context(target_repo=str(repo_root))
+            ctx = _meta_context_for_repo(repo_root)
             with _meta.scan_once(), _meta.ephemeral_if_uninitialized():
                 with contextlib.suppress(Exception):
                     return _meta.read(st.id6, project_context=ctx)
         return st
 
-    ctx = _proj_ctx.resolve_project_context(target_repo=str(repo_root))
+    ctx = _meta_context_for_repo(repo_root)
     records_root = Path(ctx.logical_roots["records"])
+    try:
+        if not target_res.is_relative_to(records_root.resolve()):
+            alt_ctx = _meta_context_for_record_path(repo_root, target_res)
+            if (
+                Path(alt_ctx.logical_roots["records"]).resolve()
+                != records_root.resolve()
+            ):
+                ctx = alt_ctx
+                records_root = Path(ctx.logical_roots["records"])
+    except OSError:
+        pass
     scan_repo = _meta._scan_repo_root(ctx, records_root)
     has_tree = records_root.is_dir() or (
         scan_repo is not None
@@ -763,7 +843,6 @@ def _is_log_format_record(rec: ArtifactRecord, repo_root: Path) -> bool:
 def _state_for_record(rec: ArtifactRecord, repo_root: Path | None = None) -> Any:
     """Return `artifact_meta.State` (with per-type `fields`) for `rec`."""
     from agent_workflows import artifact_meta as _meta
-    from agent_workflows import project_context as _proj_ctx
 
     eff_root = repo_root if repo_root is not None else _repo_root_of(rec.path)
     try:
@@ -773,7 +852,7 @@ def _state_for_record(rec: ArtifactRecord, repo_root: Path | None = None) -> Any
 
     if rec.id6:
         try:
-            ctx = _proj_ctx.resolve_project_context(target_repo=str(eff_root))
+            ctx = _meta_context_for_repo(eff_root)
             records_root = Path(ctx.logical_roots["records"])
             scan_repo = _meta._scan_repo_root(ctx, records_root)
             has_tree = records_root.is_dir() or (
@@ -1052,8 +1131,19 @@ def validate_transition_allowed(
                     False,
                     f"Setting research status to '{target_status}' is not supported via aw set; use 'aw research promote {target_id} --to {target_status}' instead.",
                 )
+        eff_root = repo_root if repo_root is not None else _repo_root_of(rec.path)
+        log_research_kind = None
+        try:
+            st_res = _state_for_record(rec, eff_root)
+            if st_res is not None:
+                log_research_kind = (getattr(st_res, "fields", None) or {}).get(
+                    "research_kind"
+                )
+        except Exception:
+            log_research_kind = None
         is_prompt = (
-            rec.path.name.endswith(".research-prompt.md")
+            log_research_kind == "research-prompt"
+            or rec.path.name.endswith(".research-prompt.md")
             or "- Kind: research-prompt" in rec.raw_text
             or "kind: research-prompt" in rec.raw_text
         )
@@ -1355,7 +1445,12 @@ def validate_transition_allowed(
 
 
 def same_status_message_is_duplicate(
-    text: str, *, status: str, date: str, message: str
+    text: str,
+    *,
+    status: str,
+    date: str,
+    message: str,
+    history_events: list[dict] | None = None,
 ) -> bool:
     """Whether writing ``message`` as a ``status``/``date`` record would merely REPEAT the newest one.
 
@@ -1363,9 +1458,10 @@ def same_status_message_is_duplicate(
     (or ``same-status`` tag), the same date, and a byte-identical message. Pure; ``text`` is whole artifact text.
 
     THE NEWEST RECORD READS THROUGH :func:`artifact_meta.history_records` (plan ``kgv213``, Set
-    ``histdedup``). The predicate must judge against exactly the records the writer will preserve;
-    reading through the shared reader prevents judging an indented-only line as a duplicate when the
-    writer cannot preserve it.
+    ``histdedup``), or through ``history_events`` from ``meta/<id6>.jsonl`` when supplied on a
+    post-cutover log-format record. The predicate must judge against exactly the records the writer
+    will preserve; reading through the shared reader prevents judging an indented-only line as a
+    duplicate when the writer cannot preserve it.
 
     WHY THIS PREDICATE EXISTS (plan ``vhbvwz`` E-01, finding F-10; plan ``1i300e`` E-03, finding F-9).
     Making a same-status write record its history - the ``x6tk1u`` fix - cannot key on message
@@ -1380,6 +1476,27 @@ def same_status_message_is_duplicate(
     different hat. The ACTOR is deliberately NOT compared either: the same note re-asserted under a
     different actor string is still the same note.
     """
+
+    if history_events:
+        last = history_events[-1]
+        ev_day = str(last.get("observed_day") or last.get("at") or "")[:10]
+        op = str(last.get("op") or "")
+        if op == "transition":
+            mid = str(last.get("to") or "").strip()
+        elif op == "note":
+            mid = "same-status"
+        elif op == "create":
+            mid = str((last.get("fields") or {}).get("status") or "").strip()
+        else:
+            mid = op
+        status_match = (
+            (mid == status) or (mid == "same-status") or (status == "same-status")
+        )
+        return (
+            ev_day == date
+            and status_match
+            and str(last.get("message") or "").strip() == (message or "").strip()
+        )
 
     from agent_workflows import artifact_meta as _meta
     from agent_workflows import plan_readiness as _readiness
@@ -1539,7 +1656,7 @@ def _build_event_actor(
                     raise ValueError(
                         f"actor.attempt must be an integer, got {val!r}"
                     ) from exc
-            # Display-only tokens (profile=..., step=...) stay on LegacyRender.actor_label only.
+            # Display-only tokens (profile=..., step=...) are not recorded on the event actor.
         elif not kv_started:
             tool_tokens.append(tok)
 
@@ -1584,6 +1701,7 @@ class _PreparedStatusChange:
     )
     event_overrides: list[str] = dataclasses.field(default_factory=list)
     unreviewed_overridden: bool = False
+    preview_state: Any = None
 
 
 def _prepare_status_change(
@@ -1866,6 +1984,13 @@ def _prepare_status_change(
     # plan 2xwb9b E-07: the change is now a LIST OF EVENTS for ONE `artifact_meta.append`, not a list
     # of line edits. The append's legacy branch renders them into today's bullet bytes; a dry-run
     # append gives the rendered text that every in-memory judge below reads.
+    before_fields = {
+        k: v
+        for k, v in (
+            getattr(_state_for_record(rec, repo_root), "fields", None) or {}
+        ).items()
+        if v is not None
+    }
     current_state = _record_state(rec, repo_root)
     events: list[dict[str, Any]] = []
     if not is_same_status:
@@ -1989,7 +2114,7 @@ def _prepare_status_change(
             sys.stdout.write(f"aw backlog set: {_gate_notice}\n")
 
     if rec.record_type == "plans" and norm_status == "approved":
-        if current_state.get("approval") is None:
+        if not is_same_status and current_state.get("approval") is None:
             attn = (
                 'human ("approved")'
                 if getattr(args, "by_human", False)
@@ -2010,11 +2135,24 @@ def _prepare_status_change(
     ):
         events.append({"op": "unset", "fields": ["readiness"]})
 
-    # The history line and its duplicate judgement (unchanged): judged on the CURRENT text.
+    meta_ctx = _meta_context_for_record_path(repo_root, rec.path)
+    target_id6 = _am.file_id6(rec.path, rec.id6)
+    _log_history: list[dict] | None = None
+    if is_same_status:
+        try:
+            _log_history = _am.history(target_id6, project_context=meta_ctx)
+        except Exception:
+            _log_history = None
+
+    # The history line and its duplicate judgement: judged on log history when present, else text.
     _explicit_message = (getattr(args, "message", None) or "").strip()
     is_dup = (
         same_status_message_is_duplicate(
-            text, status=status_tag, date=today, message=message
+            text,
+            status=status_tag,
+            date=today,
+            message=message,
+            history_events=_log_history,
         )
         if is_same_status
         else False
@@ -2026,7 +2164,8 @@ def _prepare_status_change(
     ) and not is_dup
     should_write_history = not (is_same_status and is_dup)
     if is_same_status:
-        events.append({"op": "note", "message": message})
+        if should_write_history:
+            events.append({"op": "note", "message": message})
     else:
         next(e for e in events if e["op"] == "transition")["message"] = message
 
@@ -2038,47 +2177,41 @@ def _prepare_status_change(
     dest_path = _placement.resolve_transition_path(
         rec.record_type, rec.path, norm_status, repo_root=repo_root
     )
-    render = _am.LegacyRender(
-        tag=status_tag,
-        day=today,
-        actor_label=actor,
-        history=should_write_history,
-        is_prompt=(rec.record_type == "prompts"),
-        status=norm_status,
-    )
-    target = _am.LegacyTarget(rec.path, rec.record_type, rec.id6)
+    # Post-cutover (spec 4.2, 4.3): the record is its `meta/<id6>.jsonl` log. A disposition move is
+    # the `path` of the `transition` event; `artifact_meta.append` moves the file after the log and
+    # the in-file mirror are written.
+    if dest_path.resolve() != rec.path.resolve():
+        _tr = next((e for e in events if e["op"] == "transition"), None)
+        if _tr is not None:
+            _tr["path"] = _am.stored_path(
+                dest_path, Path(meta_ctx.logical_roots["records"]), repo_root
+            )
+    render = None
     notes: list[str] = []
 
     def _preview(evs: list[dict[str, Any]], *, history: bool) -> Any:
         res = _am.append(
-            target,
+            target_id6,
             evs,
-            legacy_render=dataclasses.replace(render, history=history),
-            repo_root=repo_root,
-            project_context=_am.legacy_context(repo_root),
-            destination=dest_path,
+            project_context=meta_ctx,
             dry_run=True,
             actor=event_actor,
             by_human=bool(getattr(args, "by_human", False)),
             overrides=event_overrides or None,
-            from_status=old_status,
-            notes_out=notes if history == should_write_history else None,
         )
-        if isinstance(res, Mapping):
-            # A log-format record's dry run returns the prepared events, not rendered text: the
-            # file then carries only the in-file mirror, which is what the judges below read.
-            art_type = _am._LEGACY_PLURAL_TO_TYPE.get(rec.record_type, "ipd")
-            rendered = _am.apply_in_file_mirror(
-                text, rec.id6 or "", art_type, norm_status
-            )
-            return _am.WritePreview(
-                text=rendered,
-                destination=dest_path,
-                source=rec.path,
-                changed=rendered != text,
-                events=list(res.get("events") or []),
-            )
-        return res
+        # The dry run returns the prepared events and the file's mirror-applied text: the file
+        # carries only the in-file mirror, which is what the judges below read.
+        rendered = res.get("text")
+        if rendered is None:
+            rendered = text
+        return _am.WritePreview(
+            text=rendered,
+            destination=dest_path,
+            source=rec.path,
+            changed=rendered != text,
+            events=list(res.get("events") or []),
+            state=res.get("state"),
+        )
 
     # The SATISFIED close records its evidence; the close verdict judges the rendered item text.
     if rec.record_type == "backlog":
@@ -2091,7 +2224,7 @@ def _prepare_status_change(
                 rec.path,
                 norm_status,
                 evidence=getattr(args, "evidence", None),
-                item_text=_preview(events, history=False).text.rstrip("\n"),
+                item_state=_preview(events, history=False).state,
                 prior_priority=current_state.get("priority"),
                 lane_carrier_ref=effective_lane_carrier_ref,
                 lane_carrier_path=effective_lane_carrier_path,
@@ -2125,11 +2258,27 @@ def _prepare_status_change(
         if not quiet:
             sys.stdout.write(note)
     # `content_changed` compares the rendered text WITHOUT the history line against the current
-    # text, as the line-list comparison did before the history entry was prepended.
+    # text, as the line-list comparison did before the history entry was prepended, and also checks
+    # full log-stored metadata fields so same-status field-only mutations on post-cutover log
+    # records (where the two-field YAML mirror is unchanged) append their events while true no-ops
+    # remain idempotent.
+    fields_changed = (
+        preview.state is not None
+        and {
+            k: v
+            for k, v in (getattr(preview.state, "fields", None) or {}).items()
+            if v is not None
+        }
+        != before_fields
+    ) or bool(extra_events)
     content_changed = (
-        _preview(events, history=False).text.rstrip() != text.rstrip()
-        if should_write_history
-        else preview.text.rstrip() != text.rstrip()
+        (
+            _preview(events, history=False).text.rstrip() != text.rstrip()
+            if should_write_history
+            else preview.text.rstrip() != text.rstrip()
+        )
+        or fields_changed
+        or not is_same_status
     )
     path_changed = dest_path.resolve() != rec.path.resolve()
 
@@ -2152,6 +2301,7 @@ def _prepare_status_change(
         event_actor=event_actor,
         event_overrides=event_overrides,
         unreviewed_overridden=_unreviewed_overridden,
+        preview_state=preview.state,
     )
 
 
@@ -2210,8 +2360,13 @@ def apply_status_change(
         from agent_workflows import specs as _specs_mod
 
         residual = (
-            []
-            if _is_log_format_record(rec, repo_root)
+            _specs_mod.validate_spec(
+                prep.dest_path,
+                prep.updated_text,
+                state=prep.preview_state,
+                has_history=True,
+            )
+            if _is_log_format_record(rec, repo_root) and prep.preview_state is not None
             else _specs_mod.validate_spec(prep.dest_path, prep.updated_text)
         )
         if residual:
@@ -2223,62 +2378,22 @@ def apply_status_change(
     dest_path = prep.dest_path
     moving = dest_path.resolve() != rec.path.resolve()
 
-    # plan 2xwb9b E-08: ONE `artifact_meta.append` performs the move, the content write, the source
-    # cleanup and the specs/backlog sidecar record, in today's order (`append_legacy`).
+    # ONE `artifact_meta.append` writes the log, then the in-file mirror, then the disposition move
+    # carried by the `transition` event's `path` (spec 4.3).
     from agent_workflows import artifact_meta as _am
-    from agent_workflows import lane_containment as _lc
 
-    staged_root = _lc.companion_staged_records_root(repo_root)
-    in_staged_lane = False
-    if staged_root is not None:
-        try:
-            rec.path.resolve().relative_to(staged_root.resolve())
-            in_staged_lane = True
-        except (OSError, ValueError):
-            in_staged_lane = False
-
-    sidecar = None
-    if (
-        not in_staged_lane
-        and rec.record_type in ("specs", "backlog")
-        and prep.should_write_history
-    ):
-        if rec.record_type == "specs":
-            sidecar = _am.SidecarRecord(
-                tree="specs",
-                workflow="aw specs",
-                actor="aw specs",
-                message=f"{prep.norm_status}: {prep.message}".strip(),
-                date=prep.today.replace("-", "")
-                if getattr(args, "date", None)
-                else None,
-            )
-        else:
-            sidecar = _am.SidecarRecord(
-                tree="backlog",
-                workflow="aw backlog set",
-                actor=getattr(args, "actor", None) or "aw backlog",
-                message=(
-                    getattr(args, "message", "") or f"status -> {prep.norm_status}"
-                ).strip(),
-            )
-    _am.append(
-        # The digest of the bytes the events were built from: an out-of-band edit between the
-        # prepare and this write refuses instead of being overwritten (2xwb9b E-04).
-        _am.LegacyTarget(rec.path, rec.record_type, rec.id6, prep.source_digest),
+    res = _am.append(
+        _am.file_id6(rec.path, rec.id6),
         prep.events,
-        legacy_render=prep.render,
-        repo_root=repo_root,
-        project_context=_am.legacy_context(repo_root),
-        destination=dest_path,
+        project_context=_meta_context_for_record_path(repo_root, rec.path),
         actor=prep.event_actor,
         by_human=bool(getattr(args, "by_human", False)),
         overrides=prep.event_overrides or None,
-        from_status=normalize_target_status((rec.status or "draft"), rec.record_type)
-        .strip()
-        .lower(),
-        sidecar=sidecar,
     )
+    if not res.get("committed"):
+        raise ValueError(
+            str(res.get("error") or f"{rec.path}: the metadata write failed")
+        )
 
     rewritten_citations: list[str] = []
     if (
@@ -2610,7 +2725,7 @@ def _offer_self_commit(
     ``offer_commit``: TTY prompts, non-interactive-without-``--commit`` is a NO-OP; path-scoped, no
     push, no ``add -A``, unrelated dirty files never folded in.
 
-    No INDEX.json/INDEX.md is in this path-set: a `set` no longer regenerates INDEX files, since
+    No static index manifest is in this path-set: a `set` no longer regenerates index files, since
     the SQLite cache replaces them (spec `4sd62s` 4.5, metastore `mv0j4k` E-02)."""
     if not touched_paths:
         return
@@ -3676,18 +3791,15 @@ def run_set_command(
     from agent_workflows import artifact_meta as _am
     from agent_workflows import check_engine as _ce
 
-    _gate_render = _am.LegacyRender(tag="", day="", actor_label="", history=False)
-
-    def _render_gate_fields(text: str, fields: dict[str, Any]) -> str:
-        """Render one `set` event of gate-relevant fields into `text` via `artifact_meta` (pure)."""
-        rendered, _notes = _am.render_legacy(
-            text,
-            "backlog",
-            [{"op": "set", "fields": fields}],
-            _gate_render,
-            repo_root=repo_root,
-        )
-        return rendered
+    def _render_gate_fields(state: Any, fields: dict[str, Any]) -> Any:
+        """The record state with gate-relevant ``fields`` applied, without writing (pure)."""
+        merged = dict(getattr(state, "fields", None) or {})
+        for k, v in fields.items():
+            if v is None or (isinstance(v, str) and v.strip() in ("", "-")):
+                merged.pop(k, None)
+            else:
+                merged[k] = v
+        return dataclasses.replace(state, fields=merged)
 
     backlog_close_verdicts: dict[Path, _ce.CloseVerdict] = {}
     for rec in matched_records:
@@ -3701,7 +3813,7 @@ def run_set_command(
         # Compute gate-relevant post-mutation item text for the predicate (E-02).
         # Ensures same-call de-gating (`--blocks-release -`) and same-call gate defaulting
         # are judged against the state the item will actually carry.
-        item_text = rec.raw_text
+        item_text = _state_for_record(rec, repo_root)
         if getattr(args, "priority", None) is not None:
             item_text = _render_gate_fields(
                 item_text, {"priority": getattr(args, "priority", None)}
@@ -3753,7 +3865,7 @@ def run_set_command(
             rec.path,
             norm_target,
             evidence=ev_arg,
-            item_text=item_text,
+            item_state=item_text,
             prior_priority=prior_prio,
             lane_carrier_ref=lane_carrier_ref,
             lane_carrier_path=lane_carrier_path,
@@ -3965,7 +4077,9 @@ def run_set_command(
                 continue
             if orch_rec.record_type != "plans":
                 continue
-            orch_doc = _ipd_lint.parse(orch_rec.raw_text)
+            orch_doc = _ipd_lint.parse(
+                orch_rec.raw_text, state=_state_for_record(orch_rec, repo_root)
+            )
             orch_kind = (orch_doc.meta_fields.get("Kind") or "").strip().lower()
             if orch_kind != "orchestrator":
                 continue
@@ -3987,7 +4101,10 @@ def run_set_command(
                 if other_rec.path in refused_paths:
                     continue
                 if other_rec.record_type == "plans":
-                    other_doc = _ipd_lint.parse(other_rec.raw_text)
+                    other_doc = _ipd_lint.parse(
+                        other_rec.raw_text,
+                        state=_state_for_record(other_rec, repo_root),
+                    )
                     other_set_raw = (other_doc.meta_fields.get("Set") or "").strip()
                     other_setid = (
                         other_set_raw.split("(")[0].strip().split()[0].strip()
@@ -4030,8 +4147,13 @@ def run_set_command(
 
         prep = _prepare_status_change(rec, target_status, repo_root, args, quiet=True)
         residual = (
-            []
-            if _is_log_format_record(rec, repo_root)
+            _specs_mod.validate_spec(
+                prep.dest_path,
+                prep.updated_text,
+                state=prep.preview_state,
+                has_history=True,
+            )
+            if _is_log_format_record(rec, repo_root) and prep.preview_state is not None
             else _specs_mod.validate_spec(prep.dest_path, prep.updated_text)
         )
         if residual:
@@ -4114,7 +4236,7 @@ def run_set_command(
             return 0
         from agent_workflows import ipd_lint as _ipd_lint_sort
 
-        doc = _ipd_lint_sort.parse(r.raw_text)
+        doc = _ipd_lint_sort.parse(r.raw_text, state=_state_for_record(r, repo_root))
         return (
             1
             if (doc.meta_fields.get("Kind") or "").strip().lower() == "orchestrator"
@@ -4336,7 +4458,9 @@ def run_set_command(
     for rec in matched_records:
         old_text = rec.raw_text
         log_p = _log_path_for_record(rec, repo_root)
-        old_log = log_p.read_bytes() if log_p is not None else None
+        old_log = (
+            log_p.read_bytes() if (log_p is not None and log_p.is_file()) else None
+        )
         res = apply_status_change(
             rec,
             target_status,
@@ -4353,9 +4477,15 @@ def run_set_command(
         if getattr(res, "unreviewed_overridden", False):
             unreviewed_overrides.append((dest_path, rec.id6 or dest_path.name))
         new_text = dest_path.read_text(encoding="utf-8") if dest_path.exists() else ""
-        changed = (old_text != new_text) or (dest_path.resolve() != rec.path.resolve())
+        text_or_path_changed = (old_text != new_text) or (
+            dest_path.resolve() != rec.path.resolve()
+        )
+        log_changed = (
+            log_p is not None and log_p.is_file() and log_p.read_bytes() != old_log
+        )
+        changed = text_or_path_changed or log_changed
         results.append((dest_path, norm_stat, rec, changed))
-        if changed:
+        if text_or_path_changed:
             try:
                 dest_rel = (
                     dest_path.resolve().relative_to(repo_root.resolve()).as_posix()
@@ -4370,7 +4500,7 @@ def run_set_command(
                 touched_paths.append(src_rel)
             if dest_rel not in touched_paths:
                 touched_paths.append(dest_rel)
-        if log_p is not None and log_p.read_bytes() != old_log:
+        if log_changed:
             # A log-format record's change lives in its event log; commit it with the file.
             try:
                 log_rel = log_p.resolve().relative_to(repo_root.resolve()).as_posix()
@@ -4445,8 +4575,28 @@ def run_set_command(
             orchestrator_next_actions.append(NextAction(command="", description=hint))
             continue
 
-        # Check skip condition: orchestrator file has uncommitted changes in worktree or index
+        orch_meta_ctx = _am.legacy_context(repo_root)
+        orch_records_root = Path(orch_meta_ctx.logical_roots["records"])
+        orch_id6_for_log = _am.file_id6(orch.path, orch.id6)
+        orch_log: Path | None = (
+            orch_records_root / "meta" / f"{orch_id6_for_log}.jsonl"
+            if orch_id6_for_log
+            else None
+        )
+        orch_log_rel: str | None = None
+        if orch_log is not None:
+            try:
+                orch_log_rel = (
+                    orch_log.resolve().relative_to(repo_root.resolve()).as_posix()
+                )
+            except ValueError:
+                orch_log_rel = None
+
+        # Check skip condition: orchestrator file or companion log has uncommitted changes in worktree or index
         if orch.path.resolve() not in command_modified_orch_paths:
+            status_targets = [str(orch.path)]
+            if orch_log is not None and orch_log.exists() and orch_log_rel is not None:
+                status_targets.append(str(orch_log))
             proc = subprocess.run(
                 [
                     "git",
@@ -4454,7 +4604,7 @@ def run_set_command(
                     "status",
                     "--porcelain",
                     "--",
-                    str(orch.path),
+                    *status_targets,
                 ],
                 cwd=repo_root,
                 capture_output=True,
@@ -4484,12 +4634,10 @@ def run_set_command(
         if _actor_problem is not None:
             raise ValueError(_actor_problem)
         msg = getattr(args, "message", None) or f"status set to {norm_stat}"
-        today = _core.utc_history_date()
-        # plan 2xwb9b E-09: one `note` event on the orchestrator, rendered as today's line.
-        from agent_workflows import artifact_meta as _am
-
-        _am.append(
-            _am.LegacyTarget(orch.path, "plans", orch.id6),
+        orch_before_bytes = orch.path.read_bytes() if orch.path.exists() else None
+        # plan 2xwb9b E-09: one `note` event on the orchestrator's log.
+        orch_res = _am.append(
+            orch_id6_for_log,
             [
                 {
                     "op": "note",
@@ -4502,18 +4650,30 @@ def run_set_command(
                 run_id=getattr(args, "run_id", None),
             ),
             by_human=bool(getattr(args, "by_human", False)),
-            legacy_render=_am.LegacyRender("same-status", today, actor),
-            repo_root=repo_root,
-            project_context=_am.legacy_context(repo_root),
+            project_context=orch_meta_ctx,
         )
+        if not orch_res.get("committed"):
+            raise ValueError(
+                str(
+                    orch_res.get("error")
+                    or f"failed to record retirement note on orchestrator {orch.id6}"
+                )
+            )
         command_modified_orch_paths.add(orch.path.resolve())
 
-        try:
-            orch_rel = orch.path.resolve().relative_to(repo_root.resolve()).as_posix()
-        except ValueError:
-            orch_rel = orch.path.as_posix()
-        if orch_rel not in touched_paths:
-            touched_paths.append(orch_rel)
+        orch_after_bytes = orch.path.read_bytes() if orch.path.exists() else None
+        if orch_after_bytes != orch_before_bytes:
+            try:
+                orch_rel = (
+                    orch.path.resolve().relative_to(repo_root.resolve()).as_posix()
+                )
+            except ValueError:
+                orch_rel = orch.path.as_posix()
+            if orch_rel not in touched_paths:
+                touched_paths.append(orch_rel)
+        if orch_log is not None and orch_log.exists() and orch_log_rel is not None:
+            if orch_log_rel not in touched_paths:
+                touched_paths.append(orch_log_rel)
 
         orchestrator_updates.append(
             (orch.path, orch.id6, rec.id6 or rec.path.name, norm_stat)

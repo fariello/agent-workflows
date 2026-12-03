@@ -1,11 +1,9 @@
+---
+subject: hm1h3l
+subject_type: ipd
+---
+<!-- aw-managed: review metadata lives in .aw/records/meta/hm1h3l.jsonl; use aw show hm1h3l; agents read .aw/AGENT_QUICKSTART.md -->
 # Review findings: plan hm1h3l
-
-- Subject-Id: hm1h3l
-- Subject-Type: ipd
-- Reviewed-At: 2026-10-06
-- Reviewer: opencode/its_direct/pt3-claude-opus-5.5-1m-us
-- Verdict: APPROVE WITH REVISIONS APPLIED
-- Findings: PR-001 (HIGH, fixed), PR-002 (HIGH, fixed), PR-003 (HIGH, fixed), PR-004 (MEDIUM, fixed), PR-005 (LOW, fixed), PR-006 (HIGH, fixed), PR-007 (LOW, fixed), PR-008 (MEDIUM, fixed), PR-009 (MEDIUM, fixed), PR-010 (LOW, fixed)
 
 ## Round 1
 
@@ -25,7 +23,7 @@ exists. `action_for('orchestrator','to-review') == 'review'` and `'approved' -> 
 
 | ID | Severity | Scope | Area | Evidence | Finding | Remediation Risk | Decision | Resolution |
 |----|----------|-------|------|----------|---------|------------------|----------|------------|
-| PR-001 | HIGH | IN-SCOPE | Evidence / anchor | `.aw/records/specs/implemented/20260802-1904-01-ipd-structure-and-linting.spec.md:468` `## 10. Deterministic linter contract`, `:470` "MUST make no model calls", item 18 at `:491`; `:422` `## 9. Lint checkpoints and lifecycle state` | D.1, E-04, Concern, F-07 and D.3 place the MUST-check list and the no-model-calls sentence in Section 9; both are in Section 10. An executor following "add item 19 to Section 9's MUST-check list" finds no such list. qs00nc repeats the wrong citation three times. | C:Low; U:Low; S:Low; F:Low; Overall:Low | FIXED | All hm1h3l mentions now cite Section 10 "Deterministic linter contract" with the list's opening quote; qs00nc's three citations corrected with a re-scope history line. |
+| PR-001 | HIGH | IN-SCOPE | Evidence / anchor | `.aw/records/specs/implemented/20260802-wq0s7h-01-wq0s7h-ipd-structure-and-linting.spec.md:468` `## 10. Deterministic linter contract`, `:470` "MUST make no model calls", item 18 at `:491`; `:422` `## 9. Lint checkpoints and lifecycle state` | D.1, E-04, Concern, F-07 and D.3 place the MUST-check list and the no-model-calls sentence in Section 9; both are in Section 10. An executor following "add item 19 to Section 9's MUST-check list" finds no such list. qs00nc repeats the wrong citation three times. | C:Low; U:Low; S:Low; F:Low; Overall:Low | FIXED | All hm1h3l mentions now cite Section 10 "Deterministic linter contract" with the list's opening quote; qs00nc's three citations corrected with a re-scope history line. |
 | PR-002 | HIGH | IN-SCOPE | A/C contract consistency | hm1h3l A.6 "every consumer except the two that may ASK"; A.2 retirement re-check; `5etev3` E-02 `review_readiness(..., ask=True)` in `dispatch_orchestrator_item`; `nnsa2o` E-03 `ask=True` after review | 2.5d said only production and `aw ipd coverage` may ask, yet A.2 (retirement) and the children 5etev3 and nnsa2o ask too; a literal implementer would make 5etev3 and nnsa2o violate the spec. UNAVAILABILITY also did not cover retirement or post-review, while 5etev3 refuses on could-not-ask. | C:Low; U:Low; S:Low; F:Low; Overall:Low | FIXED | 2.5d now names four asking consumers (production, post-review, retirement, `aw ipd coverage`) and states `aw ipd set`/lint/check never ask; UNAVAILABILITY covers all four, with a refused retirement leaving the plan in `pending/` without failing the run; A.2 states the miss and could-not-ask behavior. |
 | PR-003 | HIGH | IN-SCOPE | C (sequencing / deadlock) | hm1h3l A.7 new 3.2 row "Yellow skip ... do not review it"; no child implements a pre-review skip (grep of Orders 02-13 for a review skip: none); `nnsa2o` E-03 reviews then checks | A.7 required a runner to SKIP review of any orchestrator failing 2.5d. With condition 4 unmet on every un-probed orchestrator (Order 02 invalidates all old verdicts), every orchestrator would be skipped forever, and the review path nnsa2o builds would be contradicted by the spec. | C:Low; U:Low; S:Low; F:Low; Overall:Low | FIXED | A.7's row now specifies review-then-check (`IPD-REVIEW-ORCHESTRATOR-READY`, demote to `to-review`, bounded correction), which is what nnsa2o implements. |
 | PR-004 | MEDIUM | IN-SCOPE | A (claim accuracy) | hm1h3l E.1 "A demotion can never start a loop, because promotion and demotion of an orchestrator are decided by the same check" | E.1 makes backward moves legal for ALL plans but argues loop-freedom only for orchestrators, so the general claim is unsupported. | C:Low; U:Low; S:Low; F:Low; Overall:Low | FIXED | Claim scoped to AUTOMATED demotion: orchestrators by the shared check, and no tool demotes other plans automatically; E.2 history text updated. |

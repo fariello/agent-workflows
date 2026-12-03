@@ -1,17 +1,8 @@
-- Id: zftbta
-- Status: done
-- Graduated-To: zftbta
-- Blocks-Release: next
-- Set: zftbta
-- Priority: low
-- Work-Kind: bug
-- Summary: aw rename leaves 44 record citations dangling in agent_workflows source, so a maintainer keeps hand-fixing the shipped package after every rename
-
-## Workflow history
-- 2026-09-30 set (aw backlog): closed by aw oc run: IPD 68hdic executed (every IPD carrier is executed and this run executed .aw/records/plans/executed/20260929-zftbta-01-68hdic-report-a-dangling-record-citation-in-packaged-source-as-a-ch.ipd.md); evidence .aw/records/plans/executed/20260929-zftbta-01-68hdic-report-a-dangling-record-citation-in-packaged-source-as-a-ch.ipd.md
-- 2026-09-29 set (aw backlog): graduated by run run-20260929T021205Z-3914774: 68hdic
-- 2026-09-26 created (aw backlog): aw rename leaves 44 record citations dangling in agent_workflows source, so a maintainer keeps hand-fixing the shipped package after every rename
-
+---
+id: zftbta
+status: done
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/zftbta.jsonl; use `aw show zftbta`; agents read .aw/AGENT_QUICKSTART.md -->
 FOUND 2026-09-26 during /plan-review of plan 5xzld0 (renamescan Order 01). That plan fixes the citation rewriter to reach .aw/records/reviews/ and tests/, which is what its carrier item 7oql4z asked for. The same defect class extends to PRODUCTION SOURCE, which 5xzld0 deliberately leaves out of scope, so this item carries the remainder.
 
 MEASURED AT REVIEW. 44 citations of real record filenames or legacy YYYYMMDD-HHMM-NN prefixes live in agent_workflows/*.py. Examples, each a real record that exists today:
@@ -28,3 +19,7 @@ WHY IT WAS NOT FOLDED INTO 5xzld0. Rewriting the shipped package from a records 
 FIX DIRECTION (not decided). Most likely a third scan list (agent_workflows/, .py only) applied to reference rewriting with the SAME protections 5xzld0 builds: fenced-code masking, short-handle mapping, and the shared-legacy-prefix skip. Worth deciding explicitly whether it should ask for confirmation as 5xzld0 does for tests/, since the blast radius is larger. A cheaper alternative worth considering first: a CHECK that reports a dangling record citation in source rather than rewriting it, which surfaces the rot without the rewrite risk.
 
 BLOCKS-RELEASE: carries the gate as a bug (the user-visible cost is that the shipped package accumulates citations of files that no longer exist, and a maintainer discovers them by hand).
+
+## Summary
+
+aw rename leaves 44 record citations dangling in agent_workflows source, so a maintainer keeps hand-fixing the shipped package after every rename

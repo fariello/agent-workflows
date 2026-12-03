@@ -1,30 +1,17 @@
+---
+id: t54fet
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/t54fet.jsonl; use `aw show t54fet`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Prove every runner revalidation seam reports an all-green over-budget tree as green
 
-- Date: 2026-10-17
-- Kind: child
-- Concern: Backlog `m8d13e` reports that the core-tier wall-time budget in the root `conftest.py` turned all-green suites into exit 1 under host load, so the runner's post-merge revalidation reported RED with no failing test ids and refused integration of correct lanes. The runner-side demotion shipped in commit `8b798b0b8` (backlog `ytz6z4`) and is regression-tested only on `suite_cache.run_full_suite` called directly; the three runner seams that actually produce the refusal (`runner_shared.run_suite_check`, the concurrent baseline `runner_shared.start_suite_baseline` which shells out to `aw suite`, and the post-merge `runner_shared.make_integration_validation_runner`) have no test proving an all-green over-budget tree stays green through them, so a later refactor of any one seam can silently reintroduce the exact `m8d13e` symptom.
-- Scope: Add one new behavioral test module that drives each of the three runner seams against a throwaway git fixture repository whose only test passes but always overruns a deliberately tiny core-tier budget, asserting the seam reports green with the budget at its default (unset) enforcement, plus a positive control per seam proving the fixture really trips the budget when enforcement is explicitly requested (so the green results are not vacuous). It does NOT change production code, the 30s budget value, core-marker membership, the bare-`pytest` enforcement rule (carried by plan `44nfmd`), or the send-back wording (also `44nfmd`).
-- Scope-Paths: tests/test_runner_seams_core_budget.py
-- Item-Dependencies: none
-- Status: executed
-- Readiness: go-pending-approval
-- Work-Kind: bug
-- Priority: medium
-- From-Backlog: m8d13e
-- Blocks-Release: next
-- Set: m8d13e
-- Order: 1
-- Highest E allocated: 05
-- Author: opencode its_direct/pt3-claude-opus-5.5-1m-us
-- Id: t54fet
+## Concern
 
-## Workflow history
-- 2026-10-18 executed (aw agy run model=Gemini-3.8-Flash-High): aw agy run self-finalize: t54fet verified (set m8d13e, attempt 1).
-- 2026-10-17 approved (aw set): status set to approved
-- 2026-10-17 reviewed (aw set): /plan-review (opencode/uri/its_direct/pt3-claude-opus-5.5-1m-us): APPROVE WITH REVISIONS APPLIED; PR-001, PR-002, PR-003
+Backlog `m8d13e` reports that the core-tier wall-time budget in the root `conftest.py` turned all-green suites into exit 1 under host load, so the runner's post-merge revalidation reported RED with no failing test ids and refused integration of correct lanes. The runner-side demotion shipped in commit `8b798b0b8` (backlog `ytz6z4`) and is regression-tested only on `suite_cache.run_full_suite` called directly; the three runner seams that actually produce the refusal (`runner_shared.run_suite_check`, the concurrent baseline `runner_shared.start_suite_baseline` which shells out to `aw suite`, and the post-merge `runner_shared.make_integration_validation_runner`) have no test proving an all-green over-budget tree stays green through them, so a later refactor of any one seam can silently reintroduce the exact `m8d13e` symptom.
 
-- 2026-10-17 draft (opencode its_direct/pt3-claude-opus-5.5-1m-us): created.
-- 2026-10-17 to-review (opencode its_direct/pt3-claude-opus-5.5-1m-us): authored from backlog m8d13e with Step 0 evidence; review-ready.
+## Scope
+
+Add one new behavioral test module that drives each of the three runner seams against a throwaway git fixture repository whose only test passes but always overruns a deliberately tiny core-tier budget, asserting the seam reports green with the budget at its default (unset) enforcement, plus a positive control per seam proving the fixture really trips the budget when enforcement is explicitly requested (so the green results are not vacuous). It does NOT change production code, the 30s budget value, core-marker membership, the bare-`pytest` enforcement rule (carried by plan `44nfmd`), or the send-back wording (also `44nfmd`).
 
 ## Goal
 

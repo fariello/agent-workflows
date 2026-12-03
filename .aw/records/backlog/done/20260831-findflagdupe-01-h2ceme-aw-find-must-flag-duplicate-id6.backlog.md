@@ -1,16 +1,8 @@
-- Id: h2ceme
-- Status: done
-- Blocks-Release: next
-- Set: findflagdupe
-- Priority: medium
-- Work-Kind: bug
-- Summary: aw find renders a duplicate id6 as an ordinary multi-result list with exit 0, bypassing the resolver's own UNIQUE_KINDS collision policy; it must flag the violation and name the remedy
-
-## Workflow history
-- 2026-09-21 set (aw backlog): closed by aw oc run: IPD paw8so executed (every IPD carrier is executed and this run executed .aw/records/plans/executed/20260908-id6integ-02-paw8so-surface-an-id6-collision-on-the-lookup-surfaces-instead-of-r.ipd.md); evidence .aw/records/plans/executed/20260908-id6integ-02-paw8so-surface-an-id6-collision-on-the-lookup-surfaces-instead-of-r.ipd.md
-- 2026-09-08 graduated (aw set): Graduated to plan paw8so (id6integ-02), RESHAPED because this item's recommended MESSAGE would be wrong. reviews/README.md requires a review record to carry its SUBJECT's id6 in the identity slot as the deliberate cross-tree join; measured 70 review files, all 70 declaring a Subject-Id, and all 70 of those ids resolving to more than one artifact, so the proposed warning would fire on every reviewed plan in the repo. The plan therefore turns on DISCRIMINATION using resolve's existing kind (measured: plans kind=id6 versus reviews kind=substring for the same token). Both measured examples are DEAD (y6mfgo and ntf6sx each return one plan; cleared in ba8bcf2e/6a29f9c0 the same commit that filed this item), so the plan's tests must use FIXTURES. The root-cause citation is STALE: the general path is cli._run_find -> _find_type_records, not plans_index.run_find:401-410. Recommendation 5's scope worry is ANSWERED (find already spans every type) but a new asymmetry was found: find spans reviews/comms/other while check_engine.SUPPORTED does not, so the plan shares the predicate rather than delegating. Recommendations 2 and 4 adopted as written. Blocks-Release: next inherited.
-- 2026-09-03 set (aw backlog): GATED by the 2026-09-03 all-bugs-block-release audit (maintainer rule: we do not ship with known bugs). Work-Kind is bug and the defect is live on main, so the item now carries Blocks-Release: next. Status and Priority unchanged; no code touched.
-
+---
+id: h2ceme
+status: done
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/h2ceme.jsonl; use `aw show h2ceme`; agents read .aw/AGENT_QUICKSTART.md -->
 PARTIAL OBSOLESCENCE RECORDED 2026-09-08 AT GRADUATION. Graduated to plan `paw8so` (`id6integ-02`),
 RESHAPED around a finding that makes this item's RECOMMENDED MESSAGE WRONG. Read this before acting on
 recommendation 1 below.
@@ -131,3 +123,7 @@ RELATED. `id6global` (`wx95o4`) covers the minting and enforcement half (per-tre
 empty-set collision check, D140's blind spot for a DECLARED duplicate, and the collision rule only
 running in the full sweep). This item is specifically about the `aw find` SURFACE. `sjsoqq` covers
 setid uniqueness. D140 is the governing decision.
+
+## Summary
+
+aw find renders a duplicate id6 as an ordinary multi-result list with exit 0, bypassing the resolver's own UNIQUE_KINDS collision policy; it must flag the violation and name the remedy

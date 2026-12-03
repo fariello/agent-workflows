@@ -1,11 +1,13 @@
+---
+subject: e4lkv5
+subject_type: ipd
+---
+<!-- aw-managed: review metadata lives in .aw/records/meta/e4lkv5.jsonl; use aw show e4lkv5; agents read .aw/AGENT_QUICKSTART.md -->
 # Review findings: plan e4lkv5
 
-- Subject-Id: e4lkv5
-- Subject-Type: ipd
-- Reviewed-At: 2026-09-18
-- Reviewer: opencode/its_direct-pt3-claude-opus-5-1m-us
-- Verdict: APPROVE WITH REVISIONS APPLIED
-- Readiness: go-pending-approval
+## Readiness
+
+go-pending-approval
 
 ## Round 1
 

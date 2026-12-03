@@ -1,11 +1,13 @@
+---
+subject: drzbs9
+subject_type: ipd
+---
+<!-- aw-managed: review metadata lives in .aw/records/meta/drzbs9.jsonl; use aw show drzbs9; agents read .aw/AGENT_QUICKSTART.md -->
 # Review: resolve every pre-existing cross-type setid collision before hard enforcement can be enabled, child drzbs9 (Set setidhard)
 
-- Subject-Id: drzbs9
-- Subject-Type: ipd
-- Reviewed-At: 2026-09-09
-- Reviewer: opencode its_direct/pt3-claude-opus-5-1m-us
-- Verdict: APPROVE WITH REVISIONS APPLIED
-- Readiness: no-go
+## Readiness
+
+no-go
 
 ## Round 1
 

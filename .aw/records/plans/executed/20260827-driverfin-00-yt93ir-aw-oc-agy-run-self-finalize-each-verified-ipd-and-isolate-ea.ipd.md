@@ -1,27 +1,17 @@
+---
+id: yt93ir
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/yt93ir.jsonl; use `aw show yt93ir`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: aw oc/agy run: self-finalize each verified IPD and isolate each run in its own worktree (finished sets, safe parallel)
 
-- Date: 2026-08-27
-- Kind: orchestrator
-- Concern: `aw oc/agy run` leaves work UNFINISHED and CONTAMINATES the tree, so a batch of IPDs reliably ends with committed-but-approved children, blocked orchestrators, and a dirty main checkout (observed repeatedly 2026-08-27). Two root defects: (1) the driver never runs `aw ipd begin`/`aw ipd finalize` - the agent executes + commits, but nothing performs the terminal `approved -> executed` transition, so children stay `approved` and sets never finish (backlog ctt412, blocks 2.0.0); (2) every run edits the ONE main working tree with NO isolation, so concurrent runs (and even a serial run inheriting a prior run's uncommitted leftovers) clobber each other's files and `aw ipd finalize` refuses on foreign dirty paths. The `worktree_lease` infra (allocate_worktree/teardown_worktree/LeaseTable/allocate_session/assert_worker_scope) already exists but the driver does not use it. Graduated from backlog ctt412; inherits its `Blocks-Release: next`.
-- Scope: Make `aw oc/agy run` produce FINISHED sets and be safe to run in parallel, by (a) SELF-FINALIZING each verified child (driver runs `aw ipd begin` before the agent turn and `aw ipd finalize` after, with the two-way scope reconciliation) and (b) ISOLATING each IPD's execution in its own git worktree/branch (via `worktree_lease`), integrating the verified branch back to main, with a fail-closed guard so a run never contaminates the main tree or half-finishes. Three children: 01 self-finalize (the ctt412 core); 02 per-run worktree isolation + merge-back; 03 the fail-closed dirty-tree/integration guard + merge-back conflict handling. Orchestrator-execution is ALREADY fixed (commit 801dd28: the runner no longer agent-executes Kind: orchestrator IPDs and auto-finalizes them iff all children executed) - this set builds on that. EXPLICITLY OUT: the graceful-quit stop protocol (backlog kjzlgw) and the uninformative-blocked-output cosmetic fix are separate.
-- Scope-Paths: agent_workflows/oc_runipd.py, agent_workflows/agy_runipd.py, agent_workflows/worktree_lease.py, agent_workflows/ipd_lifecycle.py, tests/
-- Item-Dependencies: none
-- Status: executed
-- From-Backlog: ctt412
-- Blocks-Release: next
-- Set: driverfin
-- Order: 0
-- Highest E allocated: 01
-- Author: opencode its_direct/pt3-claude-opus-4.8-1m-us
-- Id: yt93ir
+## Concern
 
-## Workflow history
-- 2026-08-29 executed (opencode its_direct/pt3-claude-opus-4.8-1m-us): Finalize driverfin-00 orchestrator: all children (p7peqf/emus4n/7kbtkw) executed; whole-Set verification evidenced (79 + 26 + 2680 passed). [Scope reconciliation - in-scope-unmodified agent_workflows/agy_runipd.py: children-implemented; in-scope-unmodified agent_workflows/ipd_lifecycle.py: children-implemented; in-scope-unmodified agent_workflows/oc_runipd.py: children-implemented; in-scope-unmodified agent_workflows/worktree_lease.py: children-implemented; in-scope-unmodified tests/: children-implemented]
-- 2026-08-28 approved (aw set): status set to approved
-- 2026-08-28 reviewed (/plan-review opencode its_direct/pt3-claude-opus-4.8-1m-us): APPROVE WITH REVISIONS APPLIED; PR-001 (repaired invalid `reviewed`->`to-review` history transitions flagged by check.lifecycle-transition-invalid), PR-002 (clarified E-01/V-01 whole-set verification actor vs 801dd28 auto-finalize). GO - PENDING HUMAN APPROVAL.
-- 2026-08-28 reviewed (Antigravity): /plan-review passed with revisions; resolved Item-Dependencies to none, populated concrete V evidence, resolved OQs, and completed execution gate.
-- 2026-08-28 to-review (aw set): completed IPD offered for review.
-- 2026-08-27 draft (opencode its_direct/pt3-claude-opus-4.8-1m-us): created.
+`aw oc/agy run` leaves work UNFINISHED and CONTAMINATES the tree, so a batch of IPDs reliably ends with committed-but-approved children, blocked orchestrators, and a dirty main checkout (observed repeatedly 2026-08-27). Two root defects: (1) the driver never runs `aw ipd begin`/`aw ipd finalize` - the agent executes + commits, but nothing performs the terminal `approved -> executed` transition, so children stay `approved` and sets never finish (backlog ctt412, blocks 2.0.0); (2) every run edits the ONE main working tree with NO isolation, so concurrent runs (and even a serial run inheriting a prior run's uncommitted leftovers) clobber each other's files and `aw ipd finalize` refuses on foreign dirty paths. The `worktree_lease` infra (allocate_worktree/teardown_worktree/LeaseTable/allocate_session/assert_worker_scope) already exists but the driver does not use it. Graduated from backlog ctt412; inherits its `Blocks-Release: next`.
+
+## Scope
+
+Make `aw oc/agy run` produce FINISHED sets and be safe to run in parallel, by (a) SELF-FINALIZING each verified child (driver runs `aw ipd begin` before the agent turn and `aw ipd finalize` after, with the two-way scope reconciliation) and (b) ISOLATING each IPD's execution in its own git worktree/branch (via `worktree_lease`), integrating the verified branch back to main, with a fail-closed guard so a run never contaminates the main tree or half-finishes. Three children: 01 self-finalize (the ctt412 core); 02 per-run worktree isolation + merge-back; 03 the fail-closed dirty-tree/integration guard + merge-back conflict handling. Orchestrator-execution is ALREADY fixed (commit 801dd28: the runner no longer agent-executes Kind: orchestrator IPDs and auto-finalizes them iff all children executed) - this set builds on that. EXPLICITLY OUT: the graceful-quit stop protocol (backlog kjzlgw) and the uninformative-blocked-output cosmetic fix are separate.
 
 ## Goal
 

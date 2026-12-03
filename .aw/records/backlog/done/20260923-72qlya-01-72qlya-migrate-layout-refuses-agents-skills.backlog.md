@@ -1,18 +1,8 @@
-- Id: 72qlya
-- Status: done
-- Graduated-To: setprompt
-- Blocks-Release: next
-- Set: 72qlya
-- Priority: high
-- Work-Kind: bug
-- Summary: migrate-layout preflight REFUSES any repo carrying .agents/skills: classify_item returns block-unknown, so aw migrate-layout and an interactive install-time migration both fail closed on the 2.0.0 upgrade path
-
-## Workflow history
-- 2026-09-26 set (aw backlog): closed by aw oc run: IPD vv6y7e executed (every IPD carrier is executed and this run executed .aw/records/plans/executed/20260925-setprompt-01-vv6y7e-teach-the-layout-migration-preflight-that-agents-skills-and.ipd.md); evidence .aw/records/plans/executed/20260925-setprompt-01-vv6y7e-teach-the-layout-migration-preflight-that-agents-skills-and.ipd.md
-- 2026-09-25 graduated (aw set): graduated into setprompt: vv6y7e fixes the classifier; je74a0 depends on it
-- 2026-09-25 note (aw backlog): Maintainer ruling 2026-09-25 (/askme on je74a0 OQ-04): scope widened to all three refusal triggers, .agents/skills AND the partial-aw .aw/.gitignore and .aw/setup-repo-needed.md; fixed by plan vv6y7e (setprompt Order 01).
-- 2026-09-23 created (aw backlog): migrate-layout preflight REFUSES any repo carrying .agents/skills: classify_item returns block-unknown, so aw migrate-layout and an interactive install-time migration both fail closed on the 2.0.0 upgrade path
-
+---
+id: 72qlya
+status: done
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/72qlya.jsonl; use `aw show 72qlya`; agents read .aw/AGENT_QUICKSTART.md -->
 Found while executing plan z1yefm (migleftover Order 01).
 
 WHAT IS WRONG
@@ -48,3 +38,7 @@ Give `skills` an explicit branch in `classify_item`'s `label == "agents"` arm wi
 `disposition: preserve` and `expected_destination_class: host-adapter-in-place` (the same
 treatment the host-adapter shims get, and for the same reason: a host tool scans a fixed path).
 Read the prefix from `engine.SKILLS_DIR` rather than re-spelling it.
+
+## Summary
+
+migrate-layout preflight REFUSES any repo carrying .agents/skills: classify_item returns block-unknown, so aw migrate-layout and an interactive install-time migration both fail closed on the 2.0.0 upgrade path

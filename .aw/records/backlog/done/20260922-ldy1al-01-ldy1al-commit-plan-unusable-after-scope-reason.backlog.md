@@ -1,17 +1,8 @@
-- Id: ldy1al
-- Status: done
-- Graduated-To: commitscope
-- Blocks-Release: next
-- Set: ldy1al
-- Priority: medium
-- Work-Kind: bug
-- Summary: aw commit <plan> is unusable for the rest of an execution once one out-of-scope path is legitimately committed
-
-## Workflow history
-- 2026-09-30 set (aw backlog): closed by aw oc run: IPD ygb3nk executed (every IPD carrier is executed and this run executed .aw/records/plans/executed/20260928-commitscope-01-ygb3nk-reach-the-sanctioned-out-of-scope-escape-from-aw-commit-by-s.ipd.md); evidence .aw/records/plans/executed/20260928-commitscope-01-ygb3nk-reach-the-sanctioned-out-of-scope-escape-from-aw-commit-by-s.ipd.md
-- 2026-09-28 set (aw backlog): graduated by run run-20260929T021205Z-3914774: ygb3nk
-- 2026-09-22 created (aw backlog): aw commit <plan> is unusable for the rest of an execution once one out-of-scope path is legitimately committed
-
+---
+id: ldy1al
+status: done
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/ldy1al.jsonl; use `aw show ldy1al`; agents read .aw/AGENT_QUICKSTART.md -->
 FOUND while executing plan i4ak5n (revladder-01).
 
 WHAT IS WRONG. `aw commit <plan>` runs `check.scope-drift`, which compares EVERY path changed since the begin receipt's frozen `base_head` against the plan's declared Scope-Paths. So the moment an execution legitimately touches one out-of-scope path, `aw commit <plan>` refuses for the WHOLE REMAINDER of that execution, including for commits containing only in-scope paths. The out-of-scope path cannot be 'gotten past' by committing it separately either, because the check reads the execution DIFF and not the staged set.
@@ -21,3 +12,7 @@ WHY THAT IS A DEFECT AND NOT THE GATE WORKING. The repository DESIGNS FOR this c
 MEASURED. Plan i4ak5n declared four paths; E-08 required `agent_workflows/render_stream.py` (the only run-summary renderer, so the requirement was unmeetable from a declared path). After committing that file with `--no-plan`, `aw commit i4ak5n -- <four in-scope paths>` still refused with `check.scope-drift: changed path 'agent_workflows/render_stream.py' is outside the plan's declared Scope-Paths`, with an empty staged set.
 
 POSSIBLE SHAPES (not a decision): let `aw commit` accept the same `--scope-reason PATH=WHY` finalize takes and record it for finalize to consume; or have the gate compare the STAGED set rather than the whole execution diff, leaving the execution-wide reconciliation to finalize where it already lives; or let it read an already-recorded justification. Each needs a decision about where the justification is durably stored.
+
+## Summary
+
+aw commit <plan> is unusable for the rest of an execution once one out-of-scope path is legitimately committed

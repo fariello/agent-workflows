@@ -1,11 +1,9 @@
+---
+subject: r2wa38
+subject_type: ipd
+---
+<!-- aw-managed: review metadata lives in .aw/records/meta/r2wa38.jsonl; use aw show r2wa38; agents read .aw/AGENT_QUICKSTART.md -->
 # Review findings: plan r2wa38
-
-- Subject-Id: r2wa38
-- Subject-Type: ipd
-- Reviewed-At: 2026-10-06
-- Reviewer: opencode/its_direct/pt3-claude-opus-5.5-1m-us
-- Verdict: APPROVE WITH REVISIONS APPLIED
-- Findings: round 2: PR-006 (MEDIUM, fixed), PR-007 (MEDIUM, fixed), PR-008 (MEDIUM, fixed), PR-009 (LOW, fixed)
 
 ## Round 1
 

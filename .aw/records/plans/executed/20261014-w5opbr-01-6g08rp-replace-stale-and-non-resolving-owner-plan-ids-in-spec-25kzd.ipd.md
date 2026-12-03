@@ -1,31 +1,17 @@
+---
+id: 6g08rp
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/6g08rp.jsonl; use `aw show 6g08rp`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Replace stale and non-resolving owner plan IDs in spec 25kzda Section 5.5 table
 
-- Date: 2026-10-14
-- Kind: child
-- Concern: Spec 25kzda Section 5.5 retry policy table owner plan IDs, Order numbers, and status labels
-- Scope: .aw/records/specs/approved/20260826-25kzda-01-25kzda-aw-run-deterministic-run-and-verify.spec.md Section 5.5 ("### 5.5 Retry policy") and tests/test_fixfirst_end_to_end.py
-- Scope-Paths: .aw/records/specs/approved/20260826-25kzda-01-25kzda-aw-run-deterministic-run-and-verify.spec.md, tests/test_fixfirst_end_to_end.py
-- Item-Dependencies: none
-- Status: executed
-- Readiness: go-pending-approval
-- From-Spec: 25kzda
-- From-Backlog: w5opbr
-- Work-Kind: bug
-- Priority: medium
-- Blocks-Release: f33nrj
-- Set: w5opbr (Spec 25kzda Section 5.5 table owner ID cleanup)
-- Order: 1
-- Highest E allocated: 04
-- Author: Antigravity
-- Id: 6g08rp
+## Concern
 
-## Workflow history
-- 2026-10-16 executed (aw agy run model=Gemini-3.8-Flash-High): aw agy run self-finalize: 6g08rp verified (set w5opbr, attempt 1).
-- 2026-10-15 approved (aw set): status set to approved
-- 2026-10-15 reviewed (aw set): /plan-review (opencode/its_direct/pt3-claude-opus-5.5-1m-us): APPROVE WITH REVISIONS APPLIED; PR-001, PR-002, PR-003, PR-004, PR-005
-- 2026-10-14 to-review (aw set): Ready for review; addresses backlog w5opbr
+Spec 25kzda Section 5.5 retry policy table owner plan IDs, Order numbers, and status labels
 
-- 2026-10-14 draft (Antigravity): created.
+## Scope
+
+.aw/records/specs/approved/20260826-25kzda-01-25kzda-aw-run-deterministic-run-and-verify.spec.md Section 5.5 ("### 5.5 Retry policy") and tests/test_fixfirst_end_to_end.py
 
 ## Goal
 

@@ -1,34 +1,17 @@
+---
+id: tb63qv
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/tb63qv.jsonl; use `aw show tb63qv`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Drain and prevent orphaned lane worktrees
 
-- Date: 2026-09-17
-- Kind: orchestrator
-- Concern: `.aw/worktrees/` grows without bound. Two distinct pieces of work share that one symptom. (1) PREVENTION: successful lanes leak their worktrees (measured 2026-09-17: 38 worktrees / 4.7G, of which 28 were merged AND clean; a manual sweep recovered 3.6G). CORRECTED AT REVIEW 2026-09-18: the CAUSE named in the original Concern (`commits_ahead` measured against the lane's own base, so `reclaimable` is False forever) is REAL as a reading but is NOT the cause of the leak, because the end-of-run teardown path does not consult `reclaimable` at all. Order 01 is retargeted accordingly and now DEPENDS on `5w8g8j`; see its Concern for the measured evidence. (2) DRAIN: 13 lane branches hold commits unreachable from `main`, undecided, most of them belonging to plans `main` already records as `superseded`. Fixing only (1) leaves the existing backlog; fixing only (2) means the next run refills it.
-- Scope: Coordinate the two children. Order 01 fixes the reclaim predicate and tears a lane down when its work lands. Order 02 drains the 13 existing branches by evidence-cited disposition. This orchestrator holds NO work of its own beyond sequencing and the Set-level acceptance check.
-- Scope-Paths: .aw/records/plans/pending
-- Item-Dependencies: none
-- Status: executed
-- Work-Kind: bug
-- Priority: high
-- Blocks-Release: next
-- Readiness: go-pending-approval
-- Set: laneorph
-- Order: 0
-- Highest E allocated: 03
-- Author: opencode/its_direct-pt3-claude-opus-5-1m-us
-- Id: tb63qv
+## Concern
 
-## Workflow history
-- 2026-09-24 executed (aw agy run model=gemini-3.7-flash-high): RETIRED as the orchestrator rollup step of a runner Set completion, not executed by an agent: every child of Set laneorph reached executed, so the runner (run run-20260924T050407Z-3108751) retired this Order-0 plan as bookkeeping. Its own E-*/V-* items were NOT performed; the runner superseded them by enforcing the ordering, the isolation and the per-child merge gate. Justifying children: 65cuw0, ut0vzr, k311gw.
-- 2026-09-24 migrated (orchtyped/68uhp0): checklist migrated to typed child-tracking rows per spec r07vma.
-- 2026-09-24 approved (aw set): backfill: Priority/Work-Kind per planprio-03 lc4unl maintainer decision on OQ-05 (laneorph: high/bug); Blocks-Release: next per Ruling 3
-- 2026-09-19 approved (aw set): status set to approved
-- 2026-09-18 /plan-review: Round 2 approved with revisions applied; maintainer resolved OQ-02 (proceed with interrupt path) and OQ-03 (ut0vzr approved); readiness promoted to go-pending-approval
-- 2026-09-18 /plan-review (opencode/its_direct-pt3-claude-opus-5-1m-us): REVIEWED - OPEN QUESTIONS; PR-001..PR-009; readiness `no-go` on TWO blocking findings, plus a third BLOCKER fixed in place. Reviewed at HEAD `f741596e`; `aw ipd lint --phase author` conforming for all three plans before revision. BOTH MOTIVATING PREMISES ARE REFUTED, measured not reasoned. (1) `aw attention` ALREADY excludes a merged lane: `classify_lane_integration` asks the merged-ness question through `lane_work_has_landed` (`runner_shared.py:1077-1106`, the same `merge-base --is-ancestor` call Order 01's E-01 proposed to ADD), classifies it `LANDED`, and `LANE_ATTENTION_STATES` omits that state (`:1063-1068`); its section header at `:1015-1033` records the SAME measurement this Set presents as new. Measured: `aw attention --check` gave 19 rows over 12 DISTINCT lanes, `merge-base --is-ancestor <branch> main` said NOT-ancestor for ALL 12 (zero false positives), and the six lanes this Set names as merged appear ZERO times. (2) `reclaimable` HAS NOTHING TO DO WITH THE END-OF-RUN LEAK: its only two readers (`oc_runipd.py:2337`, `agy_runipd.py:1292`) are both inside `reclaim_lanes_on_interrupt`, while the successful-run teardown is a different, ALREADY-WIRED call, `lane_containment.teardown_lane_if_classified` (`oc_runipd.py:7881`, `agy_runipd.py:4430`, AST-confirmed inside `fin_rc == 0`), gated on the spec R5.5 INVENTORY. The real cause is an unaccounted gitignored file, i.e. plan `5w8g8j`, so `executed:5w8g8j` is now declared on Order 01 and the Set cannot deliver the 4.7G it leads with. WORST FINDING, PR-003, FIXED: the authored E-02 (`reclaimable` = merged AND not `dirty`) would have CAUSED DATA LOSS, because `dirty` comes from a plain `git status --porcelain` blind to IGNORED files (`worktree_lease.py:316-319` vs `lane_containment.py:2814-2819`), the predicate gates a `force=True` teardown that DELETES THE LANE BRANCH, and the plan's stated backstop does not fire: measured on git 2.43.0 with one ignored file, plain porcelain was empty and `git worktree remove` WITHOUT `--force` exited **0** and DELETED it (the same probe with an untracked file exited 128 and preserved it). E-02 now consumes `inventory_lane(...).classified` and E-03 routes the interrupt teardown through the shared R5.5 gate, removing a PRE-EXISTING force-delete hazard too. ALSO: the Set's acceptance criterion is UNREACHABLE, since deleting a branch converts its `attention.lane-stranded` row into an equally-failing `attention.lane-unknown` row (`runner_shared.py:1093-1096`, `:1170-1176`, `:1068`; `attention.py:1103-1111`); the "76 commits" total is neither the per-branch sum (94) nor the distinct union (43), the `wtiso` group being 26 distinct commits identical to `2c122z` alone; and every acceptance check needed a named non-lane measuring tree, because `.aw/records/runs/` is gitignored and `stranded_lane_drift` returns `[]` without run records, so an in-lane check reports a FALSE clean. Suite bare: `31 failed, 7866 passed, 3 skipped, 2 xfailed`, all 31 the documented worker-lane baseline (`770fkp`); no code changed. OQ-02 and OQ-03 raised `Blocking: yes` carrying PR-001 and PR-002.
+`.aw/worktrees/` grows without bound. Two distinct pieces of work share that one symptom. (1) PREVENTION: successful lanes leak their worktrees (measured 2026-09-17: 38 worktrees / 4.7G, of which 28 were merged AND clean; a manual sweep recovered 3.6G). CORRECTED AT REVIEW 2026-09-18: the CAUSE named in the original Concern (`commits_ahead` measured against the lane's own base, so `reclaimable` is False forever) is REAL as a reading but is NOT the cause of the leak, because the end-of-run teardown path does not consult `reclaimable` at all. Order 01 is retargeted accordingly and now DEPENDS on `5w8g8j`; see its Concern for the measured evidence. (2) DRAIN: 13 lane branches hold commits unreachable from `main`, undecided, most of them belonging to plans `main` already records as `superseded`. Fixing only (1) leaves the existing backlog; fixing only (2) means the next run refills it.
 
-- 2026-09-18 reviewed (aw set): plan-review complete: REVIEWED - OPEN QUESTIONS; 9 findings, 6 FIXED, PR-001 (both motivating premises refuted: aw attention already excludes a merged lane, and reclaimable governs only the interrupt path while the end-of-run teardown already exists) and PR-002 (deleting a branch converts its stranded row into an equally-failing lane-unknown row, so the Set's acceptance criterion is unreachable) left OPEN at BLOCKER and escalated as blocking OQ-02/OQ-03; PR-003 (the authored E-02 would have force-deleted lane branches holding ignored files) FIXED; readiness no-go
-- 2026-09-17 to-review (aw set): Authored 2026-09-17 from a measured sweep of .aw/worktrees/ (38 worktrees/4.7G, 28 provably merged and clean) and of the 13 lane branches holding 76 unmerged commits; complete enough to critique
+## Scope
 
-- 2026-09-17 draft (opencode/its_direct-pt3-claude-opus-5-1m-us): created.
+Coordinate the two children. Order 01 fixes the reclaim predicate and tears a lane down when its work lands. Order 02 drains the 13 existing branches by evidence-cited disposition. This orchestrator holds NO work of its own beyond sequencing and the Set-level acceptance check.
 
 ## Goal
 

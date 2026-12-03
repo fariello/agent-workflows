@@ -1,22 +1,17 @@
 ---
 id: bu9yij
-created: 20260823
-set: agentadhere
-order: 04
-topic: [agent-adherence, enforcement, hooks, ci, lifecycle]
-model: reconciliation
-kind: findings
 status: reference
-outcome: adopted
-summary: Aggregate finding: layered defense-in-depth for reliable process adherence (definitive synthesis of the 3 model reports)
-consumed-by: [3gr7fk]
 ---
-
+<!-- aw-managed: metadata lives in .aw/records/meta/bu9yij.jsonl; use `aw show bu9yij`; agents read .aw/AGENT_QUICKSTART.md -->
 # Aggregate Research Finding: Reliable Process Adherence for Heterogeneous Coding Agents
 
 **Combined sources:** the OpenAI Codex, Gemini 3.1 Pro, and Sonnet 5 research reports
 **Research current through:** 2026-08-23
 **Scope:** `agent-workflows`, heterogeneous coding agents, host hooks, Git, CI, lifecycle state, test evidence, commit scope, and authorization boundaries
+
+## Summary
+
+Aggregate finding: layered defense-in-depth for reliable process adherence (definitive synthesis of the 3 model reports)
 
 ## 1. Executive finding
 

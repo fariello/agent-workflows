@@ -1,10 +1,9 @@
+---
+subject: 55kl2u
+subject_type: ipd
+---
+<!-- aw-managed: review metadata lives in .aw/records/meta/55kl2u.jsonl; use aw show 55kl2u; agents read .aw/AGENT_QUICKSTART.md -->
 # Review: Restore behavioral coverage that lint_file and check_durable_carrier share the evaluate_durable_carrier predicate
-
-- Subject-Id: 55kl2u
-- Subject-Type: ipd
-- Reviewed-At: 2026-10-15
-- Reviewer: opencode its_direct/pt3-claude-opus-5.5-1m-us
-- Verdict: APPROVE WITH REVISIONS APPLIED
 
 ## Round 1
 

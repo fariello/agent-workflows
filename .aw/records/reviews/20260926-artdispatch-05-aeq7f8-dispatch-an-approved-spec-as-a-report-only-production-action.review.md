@@ -1,10 +1,9 @@
+---
+subject: aeq7f8
+subject_type: ipd
+---
+<!-- aw-managed: review metadata lives in .aw/records/meta/aeq7f8.jsonl; use aw show aeq7f8; agents read .aw/AGENT_QUICKSTART.md -->
 # Review findings: plan aeq7f8
-
-- Subject-Id: aeq7f8
-- Subject-Type: ipd
-- Reviewed-At: 2026-09-26
-- Reviewer: opencode/its_direct/pt3-claude-opus-5-1m-us
-- Verdict: APPROVE WITH REVISIONS APPLIED
 
 ## Round 1
 

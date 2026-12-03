@@ -1,10 +1,12 @@
+---
+id: 01u6ht
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/01u6ht.jsonl; use `aw show 01u6ht`; agents read .aw/AGENT_QUICKSTART.md -->
 # Walkthrough: review prompt questions[] schema (pi8ga2)
 
-- Id: 01u6ht
-- Target-Id: pi8ga2
-- Date: 2026-11-14
-- Set: revgate
-- Commits: 2d0ccf156 (fix and tests)
+## Commits
+
+2d0ccf156 (fix and tests)
 
 ## pi8ga2
 

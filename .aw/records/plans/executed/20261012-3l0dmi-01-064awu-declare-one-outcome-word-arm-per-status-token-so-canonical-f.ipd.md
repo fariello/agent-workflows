@@ -1,29 +1,17 @@
+---
+id: 064awu
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/064awu.jsonl; use `aw show 064awu`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Declare one outcome-word arm per status token so canonical fail-gate and its legacy aliases agree by decision, not by accident
 
-- Date: 2026-10-12
-- Kind: child
-- Concern: `render_stream.render_run_summary_table`'s OUTCOME-WORD ladder (the `elif` chain that picks `INTERRUPTED` / `FAILED` / `BLOCKED` / `COMPLETED` / `NO WORK PERFORMED` / `STRANDED` / `PARTIAL` / `QUEUED`) renders DIFFERENT words for spellings that `runner_shared.TERMINAL_STATUS_ALIASES` declares to be the SAME state. Measured at HEAD `b1b2fab2b` by calling the real function on one-item queues: canonical `fail-gate` renders `BLOCKED`, while its legacy aliases render `FAILED` (`failed-safely`), `COMPLETED` (`substantially-complete`) and `BLOCKED` (`blocked`); canonical `fail-verify` renders `FAILED` while its alias `partial` renders `PARTIAL`; canonical `not-run` renders `BLOCKED` while its alias `not-attempted` renders `QUEUED`. Nothing in the code says which of these differences are intended. Plan `fr19jr` found the `fail-gate` case (its F-04), measured that the obvious fix (add `fail-gate` to the `FAILED` arm) contradicts a shipped behavioral test, and the maintainer ruled (its OQ-05, carrier `3l0dmi`) that the reconciliation be tracked here.
-- Scope: IN: (1) replace the ladder's two hand-listed literal status tuples (and its success tuple and `interrupted` test) with ONE declared, total table mapping every runner terminal status token to the outcome class it contributes, preserving every currently rendered word byte-for-byte; (2) record, beside that table, each legacy alias whose word DELIBERATELY differs from its canonical token's word, each with its reason and citation; (3) a behavioral test module that renders every token through the real function and asserts the declared words, that the table covers `runner_shared.TERMINAL_STATES`, and that every alias either agrees with its canonical token or is a declared divergence; (4) two backlog items for the two adjacent defects found while measuring that this plan deliberately does not fix. OUT: changing any rendered word (see OQ-01), the run exit code, the per-row Status cell, the diagnostics block, `run_dashboard._outcome`, and any writer of a status token.
-- Scope-Paths: agent_workflows/render_stream.py, tests/test_outcome_word_ladder.py, .aw/records/backlog/open/
-- Item-Dependencies: none
-- Status: executed
-- Readiness: go-pending-approval
-- Work-Kind: followup
-- Priority: low
-- From-Backlog: 3l0dmi
-- Set: 3l0dmi
-- Order: 1
-- Highest E allocated: 05
-- Author: agent
-- Id: 064awu
+## Concern
 
-## Workflow history
-- 2026-10-13 executed (aw agy run model=Gemini-3.8-Flash-High): aw agy run self-finalize: 064awu verified (set 3l0dmi, attempt 1).
-- 2026-10-12 approved (aw set): status set to approved
-- 2026-10-12 reviewed (aw set): /plan-review (opencode/its_direct/pt3-claude-opus-5.5-1m-us): APPROVE WITH REVISIONS APPLIED; PR-001..PR-006. Re-measured F-02 at HEAD 04ba026c0 (24 tokens, 10 aliases, words reproduce), F-04/F-05 citations, scanner Total flagged sites: 0 (1 exempt).
+`render_stream.render_run_summary_table`'s OUTCOME-WORD ladder (the `elif` chain that picks `INTERRUPTED` / `FAILED` / `BLOCKED` / `COMPLETED` / `NO WORK PERFORMED` / `STRANDED` / `PARTIAL` / `QUEUED`) renders DIFFERENT words for spellings that `runner_shared.TERMINAL_STATUS_ALIASES` declares to be the SAME state. Measured at HEAD `b1b2fab2b` by calling the real function on one-item queues: canonical `fail-gate` renders `BLOCKED`, while its legacy aliases render `FAILED` (`failed-safely`), `COMPLETED` (`substantially-complete`) and `BLOCKED` (`blocked`); canonical `fail-verify` renders `FAILED` while its alias `partial` renders `PARTIAL`; canonical `not-run` renders `BLOCKED` while its alias `not-attempted` renders `QUEUED`. Nothing in the code says which of these differences are intended. Plan `fr19jr` found the `fail-gate` case (its F-04), measured that the obvious fix (add `fail-gate` to the `FAILED` arm) contradicts a shipped behavioral test, and the maintainer ruled (its OQ-05, carrier `3l0dmi`) that the reconciliation be tracked here.
 
-- 2026-10-12 draft (agent): created.
-- 2026-10-12 to-review (agent): authored from backlog `3l0dmi` (plan production turn); all findings measured against HEAD `b1b2fab2b`; OQ-01 resolved from repository evidence with the reasoning recorded for maintainer review.
+## Scope
+
+IN: (1) replace the ladder's two hand-listed literal status tuples (and its success tuple and `interrupted` test) with ONE declared, total table mapping every runner terminal status token to the outcome class it contributes, preserving every currently rendered word byte-for-byte; (2) record, beside that table, each legacy alias whose word DELIBERATELY differs from its canonical token's word, each with its reason and citation; (3) a behavioral test module that renders every token through the real function and asserts the declared words, that the table covers `runner_shared.TERMINAL_STATES`, and that every alias either agrees with its canonical token or is a declared divergence; (4) two backlog items for the two adjacent defects found while measuring that this plan deliberately does not fix. OUT: changing any rendered word (see OQ-01), the run exit code, the per-row Status cell, the diagnostics block, `run_dashboard._outcome`, and any writer of a status token.
 
 ## Goal
 

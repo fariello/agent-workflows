@@ -1,17 +1,8 @@
-- Id: hernns
-- Status: done
-- Graduated-To: hernns
-- Blocks-Release: next
-- Set: hernns
-- Priority: medium
-- Work-Kind: bug
-- Summary: aw ipd finalize WITHOUT --apply completes a committed-incomplete transaction, consuming the begin receipt from a surface documented as a preview
-
-## Workflow history
-- 2026-10-08 done (aw backlog): closed by aw agy run: IPD y8cgvm executed (every IPD carrier is executed and this run executed .aw/records/plans/executed/20261001-hernns-01-y8cgvm-stop-a-no-apply-finalize-preview-completing-the-committed-in.ipd.md); evidence .aw/records/plans/executed/20261001-hernns-01-y8cgvm-stop-a-no-apply-finalize-preview-completing-the-committed-in.ipd.md
-- 2026-10-01 set (aw backlog): graduated by run run-20260930T053053Z-3200037: y8cgvm
-- 2026-09-29 created (aw backlog): Filed while authoring bn58ha's graduation plan; measured, see body.
-
+---
+id: hernns
+status: done
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/hernns.jsonl; use `aw show hernns`; agents read .aw/AGENT_QUICKSTART.md -->
 MEASURED 2026-09-29 at HEAD d02e4e64, in a scratch git fixture reproduced twice plus once through the real CLI.
 
 WHAT IS WRONG. `aw ipd finalize <plan> --actor ... --message ...` WITHOUT `--apply` is documented as a preview: `cli.py` registers `--apply` with the help text "Perform the transition (default: preview the precheck)", and `ipd_lifecycle.finalize`'s `if not apply:` arm returns "precheck + reconciliation passed; re-run with --apply to perform the terminal transaction". That contract holds only on the ORDINARY path. When a prior attempt left the finalize transaction journal in `PHASE_COMMITTED_INCOMPLETE`, `finalize` runs `_early_recovery_result` BEFORE it ever reaches the `apply` test, that helper calls `_resume_post_commit`, and the resume COMPLETES the transaction and returns. The `if not apply:` arm is never reached, so a surface the operator invoked as a preview performs a terminal, receipt-consuming state change.
@@ -30,3 +21,7 @@ WHAT A FIX MIGHT LOOK LIKE (not decided here): have `_early_recovery_result` tak
 
 WHERE: `agent_workflows/ipd_lifecycle.finalize` (early recovery runs before the `if not apply:` arm), via `agent_workflows/ipd_lifecycle._early_recovery_result` and `_resume_post_commit`.
 Evidence: the three transcripts above; the `--apply` help string "Perform the transition (default: preview the precheck)" in `cli.py`.
+
+## Summary
+
+aw ipd finalize WITHOUT --apply completes a committed-incomplete transaction, consuming the begin receipt from a surface documented as a preview

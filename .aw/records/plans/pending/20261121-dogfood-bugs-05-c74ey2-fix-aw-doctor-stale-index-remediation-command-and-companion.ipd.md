@@ -1,34 +1,19 @@
+---
+id: c74ey2
+status: approved
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/c74ey2.jsonl; use `aw show c74ey2`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Lock in the aw doctor companion index path and typed index remedy fixes with regression tests
-
-- Date: 2026-11-21
-- Kind: child
-- Concern: Backlog `gqpgvm` reported two `aw doctor` defects on companion-mode repository `polyopen`: missing `INDEX.json` / `INDEX.md` files grouped under `- .` with their parent directories lost, and the remedy `Fix: run 'aw index'`, which fails because `aw index` requires a `type` argument. Both defects are already gone on HEAD, by work that landed after this plan was written, so what remains is a regression lock.
-- Scope: Add behavioral regression tests in `tests/test_doctor_companion_paths.py` proving that `aw doctor` on a companion install keeps logical `.aw/records/<type>/...` directories for record findings and never emits a bare `aw index` command. Change `agent_workflows/doctor.py` only if one of those tests fails on unmodified HEAD.
-- Scope-Paths: tests/test_doctor_companion_paths.py, agent_workflows/doctor.py, .aw/records/plans/pending/20261121-dogfood-bugs-05-c74ey2-fix-aw-doctor-stale-index-remediation-command-and-companion.ipd.md
-- Item-Dependencies: none
-- Status: approved
-- Readiness: go-pending-approval
-- Review-Depth: standard
-- Short-Description: Lock in companion-path and no-bare-aw-index doctor behavior with regression tests
-- Work-Kind: bug
-- Priority: medium
-- From-Backlog: gqpgvm
-- Blocks-Release: next
-- Set: dogfood-bugs
-- Order: 5
-- Highest E allocated: 03
-- Author: antigravity
-- Id: c74ey2
-- Approval: 2026-11-27, recorded via aw ipd set: status set to approved
 
 > Write and proofread this plan per the technical writing standard, `.aw/system/workflows/technical-writing/technical-writing.md` (`.agents/workflows/technical-writing/technical-writing.md` in a legacy-layout install), including requirement 12 (diagrams).
 
-## Workflow history
+## Concern
 
-- 2026-11-27 approved (aw set): status set to approved
-- 2026-11-24 reviewed (/plan-review model=claude-opus-5.5): APPROVE WITH REVISIONS APPLIED; F1..F6 FIXED, F7 DEFERRED; review record .aw/records/reviews/20261121-dogfood-bugs-05-c74ey2-fix-aw-doctor-stale-index-remediation-command-and-companion.review.md
-- 2026-11-21 to-review (aw set): Review-ready child plans for dogfood-bugs
-- 2026-11-21 draft (antigravity): created.
+Backlog `gqpgvm` reported two `aw doctor` defects on companion-mode repository `polyopen`: missing `INDEX.json` / `INDEX.md` files grouped under `- .` with their parent directories lost, and the remedy `Fix: run 'aw index'`, which fails because `aw index` requires a `type` argument. Both defects are already gone on HEAD, by work that landed after this plan was written, so what remains is a regression lock.
+
+## Scope
+
+Add behavioral regression tests in `tests/test_doctor_companion_paths.py` proving that `aw doctor` on a companion install keeps logical `.aw/records/<type>/...` directories for record findings and never emits a bare `aw index` command. Change `agent_workflows/doctor.py` only if one of those tests fails on unmodified HEAD.
 
 ## Goal
 

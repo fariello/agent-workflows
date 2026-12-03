@@ -1,42 +1,17 @@
+---
+id: 63zo2f
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/63zo2f.jsonl; use `aw show 63zo2f`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Unify the forked aw backlog set and aw specs set dispatch paths onto one engine
 
-- Date: 2026-10-01
-- Kind: orchestrator
-- Concern: `aw backlog set` and `aw specs set` each have TWO spellings reaching TWO SEPARATE IMPLEMENTATIONS of overlapping behavior. `cli.main` forks on whether `--status` was PASSED: absent routes to `status_set.run_set_command`, present routes to `backlog.run_set` or `specs.run_set`. The same CLASS of defect has now been found on that fork FIVE times, three of them release-blocking: `43p53n` (gate-field clearing, unreachable from the positional form), `gatefollows`/`vsgd48` (the release-gate default), `mawwlc`/`47ttnv` (the release-gate close predicate skipped at exit 0), plus two MEASURED while authoring this Set and filed as `h4fiwa` (positional `specs set implemented` bypasses the `--evidence` gate entirely) and `fv4b6s` (positional `specs set deferred` writes an out-of-vocabulary `Gate-Kind`). Each of the first three was fixed by DUPLICATING the behavior into the second path, which is the correct minimal fix for a release blocker and also why the class keeps recurring. Backlog `fcnz1r` filed the durable fix and recorded that it needs a spec-level decision first, because the two paths differ in ways that are each deliberate and separately pinned by tests.
-- Scope: IN: sequence the five work children plus the Order 06 Set-level audit child that take the `set` family from two implementations per verb to one, in an order that ships the two release-gated bug fixes WITHOUT waiting on a blocking maintainer decision, and that lands a differential harness before any behavior moves. OUT: every axis spec `wy9aru` Section 7 assigns elsewhere (the UTC-versus-local clock, the history label, the same-status dedup, the sidecar write order, the dead `apply` read, the defaulted message, the backlog transition table, the closed-item audit, the hand-edit gate, the dead `aw prompts set` verb), each with a named carrier.
-- Scope-Paths: .aw/records/plans/pending/20261001-setdisp-00-63zo2f-unify-the-forked-aw-backlog-set-and-aw-specs-set-dispatch-pa.ipd.md, .aw/records/plans/pending/20261007-setdisp-06-7zb4ny-audit-the-five-setdisp-children-together-and-run-the-set-lev.ipd.md
-- Item-Dependencies: none
-- Status: executed
-- Readiness: go-pending-approval
-- Coverage: pass
-- Coverage-Fingerprint: 8a462bdd73338c3baf6bb3fe84e0108ec426ad11f04d70a7644882021a29d5a9
-- Coverage-Checked: 2026-10-07 by uri/its_direct/pt3-claude-opus-5.5-1m-us
-- Work-Kind: chore
-- Priority: medium
-- From-Backlog: fcnz1r
-- From-Spec: wy9aru
-- Set: setdisp
-- Order: 0
-- Highest E allocated: 06
-- Author: opencode/its_direct/pt3-claude-opus-5-1m-us
-- Id: 63zo2f
+## Concern
 
-## Workflow history
-- 2026-10-09 executed (aw agy run model=Gemini-3.8-Flash-High): RETIRED as the orchestrator rollup step of a runner Set completion, not executed by an agent: every child of Set setdisp reached executed, so the runner (run run-20261009T030837Z-2088618) retired this Order-0 plan as bookkeeping. Its own E-*/V-* items were NOT performed; the runner superseded them by enforcing the ordering, the isolation and the per-child merge gate. Justifying children: c6f6sj, afdmn6, m1jlwm, m94eht, vhiqo6, 7zb4ny.
-- 2026-10-08 approved (aw set): status set to approved
-- 2026-10-07 reviewed (aw set): /plan-review (opencode its_direct/pt3-claude-opus-5.5-1m-us): APPROVE WITH REVISIONS APPLIED; PR-001, PR-002, PR-003, PR-004, PR-005. Named the setdispgate overlap (wdyz5n/ju3rhs carry the h4fiwa/fv4b6s gates) and accepted HANDOFF or SATISFIED closes; re-derived the outside prerequisites (jbipfa, nvsz19 executed; ulepef approved, now checked in E-04/V-04); fixed five-vs-six child counts; restated the Section 7 criterion as a property; added finalize ownership; OQ-02 resolved.
-- 2026-10-07 coverage pass (aw oc run): fingerprint 8a462bdd7333, model uri/its_direct/pt3-claude-opus-5.5-1m-us
-- 2026-10-07 to-review (aw set): returned to review: Set-level checks now owned by new Order 06 7zb4ny; coverage pass recorded; open questions are non-blocking executor measurements
-- 2026-10-07 coverage pass (aw oc run): fingerprint 8d9329855500, model uri/its_direct/pt3-claude-opus-5.5-1m-us
-- 2026-10-07 coverage fail (aw oc run): fingerprint 84f4f14ca276, model uri/its_direct/pt3-claude-opus-5.5-1m-us
-- 2026-10-07 coverage fail (aw oc run): fingerprint 02581037a741, model uri/its_direct/pt3-claude-opus-5.5-1m-us
-- 2026-10-07 coverage fail (aw oc run): fingerprint 256303951ead, model uri/its_direct/pt3-claude-opus-5.5-1m-us
-- 2026-10-07 note (opencode its_direct/pt3-claude-opus-5.5-1m-us): added Order 06 `7zb4ny`, which performs the Set-level checks this plan listed with no owner (the coverage probe's 2026-10-06 findings); child table, checklist and Scope-Paths updated.
-- 2026-10-06 draft (aw set): demoted to-review -> draft: returned to authoring by gradcover 52opph: uncovered obligation: The bare suite pytest after the final child compared by name against baseline
+`aw backlog set` and `aw specs set` each have TWO spellings reaching TWO SEPARATE IMPLEMENTATIONS of overlapping behavior. `cli.main` forks on whether `--status` was PASSED: absent routes to `status_set.run_set_command`, present routes to `backlog.run_set` or `specs.run_set`. The same CLASS of defect has now been found on that fork FIVE times, three of them release-blocking: `43p53n` (gate-field clearing, unreachable from the positional form), `gatefollows`/`vsgd48` (the release-gate default), `mawwlc`/`47ttnv` (the release-gate close predicate skipped at exit 0), plus two MEASURED while authoring this Set and filed as `h4fiwa` (positional `specs set implemented` bypasses the `--evidence` gate entirely) and `fv4b6s` (positional `specs set deferred` writes an out-of-vocabulary `Gate-Kind`). Each of the first three was fixed by DUPLICATING the behavior into the second path, which is the correct minimal fix for a release blocker and also why the class keeps recurring. Backlog `fcnz1r` filed the durable fix and recorded that it needs a spec-level decision first, because the two paths differ in ways that are each deliberate and separately pinned by tests.
 
-- 2026-10-06 coverage fail (aw oc run): fingerprint 9f031836a1c2, model uri/its_direct/pt3-claude-opus-5.5-1m-us
-- 2026-10-01 to-review (opencode/its_direct/pt3-claude-opus-5-1m-us): authored from backlog `fcnz1r`. Spec `wy9aru` was authored alongside this Set to supply the canonicity rulings `fcnz1r` says are needed before any code moves; two previously-unknown gate bypasses were MEASURED while authoring and filed as release-gated carriers (`h4fiwa`, `fv4b6s`), plus one dead verb (`68sur3`). This orchestrator carries ONLY the child-completion checklist; every deliverable belongs to a child.
-- 2026-10-01 draft (opencode/its_driver/pt3-claude-opus-5-1m-us): created.
+## Scope
+
+IN: sequence the five work children plus the Order 06 Set-level audit child that take the `set` family from two implementations per verb to one, in an order that ships the two release-gated bug fixes WITHOUT waiting on a blocking maintainer decision, and that lands a differential harness before any behavior moves. OUT: every axis spec `wy9aru` Section 7 assigns elsewhere (the UTC-versus-local clock, the history label, the same-status dedup, the sidecar write order, the dead `apply` read, the defaulted message, the backlog transition table, the closed-item audit, the hand-edit gate, the dead `aw prompts set` verb), each with a named carrier.
 
 ## Goal
 

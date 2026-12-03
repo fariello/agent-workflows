@@ -1,11 +1,9 @@
+---
+subject: zdgc6t
+subject_type: ipd
+---
+<!-- aw-managed: review metadata lives in .aw/records/meta/zdgc6t.jsonl; use aw show zdgc6t; agents read .aw/AGENT_QUICKSTART.md -->
 # Review findings: plan zdgc6t
-
-- Subject-Id: zdgc6t
-- Subject-Type: ipd
-- Reviewed-At: 2026-09-30
-- Reviewer: opencode/its_direct/pt3-claude-opus-5-1m-us
-- Verdict: APPROVE WITH REVISIONS APPLIED
-- Findings: PR-B01 (HIGH, fixed), PR-B02 (MEDIUM, fixed), PR-B03 (MEDIUM, fixed), PR-B04 (MEDIUM, fixed), PR-B05 (LOW, fixed)
 
 ## Round 1
 

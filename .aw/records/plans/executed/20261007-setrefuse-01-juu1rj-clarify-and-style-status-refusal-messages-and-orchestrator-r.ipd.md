@@ -1,31 +1,17 @@
+---
+id: juu1rj
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/juu1rj.jsonl; use `aw show juu1rj`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Clarify and style status refusal messages and orchestrator readiness gates
 
-- Date: 2026-10-07
-- Kind: child
-- Concern: Status refusal messages in `aw set` and `aw ipd set` (notably for orchestrator readiness and approval gates) are confusing, un-skimmable, and factually misleading. When attempting to approve orchestrator `itamry`, the setter printed `Orchestrator itamry is not ready for review:` even though it was already reviewed and was awaiting approval, dumped raw internal linter codes (`IPD-Q501`) without extracting the actual blocking question, and failed to explain the parent-child relationship. Furthermore, across `status_set.py` and `plan_readiness.py`, refusal messages are dense, unbulleted run-on sentences lacking ANSI color or bold highlighting on id6s, setids, and status words.
-- Scope: Make `orchestrator_readiness.render_human` target-status-aware (`approved`, `reviewed`, `to-review`) and state the causal parent-child constraint clearly. Extract and display the title/text of child blocking open questions. Add ANSI bold and color styling for id6s, setids, and statuses across `orchestrator_readiness.py` and `status_set.py`. Polish and bulletize refusal messages for single-plan approval gates, backward transitions without `--message`, terminal reopenings, and priority backstops. Add regression tests verifying all revised outputs.
-- Scope-Paths: agent_workflows/orchestrator_readiness.py, agent_workflows/status_set.py, agent_workflows/plan_readiness.py, tests/test_orchestrator_readiness.py, tests/test_status_set.py
-- Item-Dependencies: none
-- Status: executed
-- Blocks-Release: next
-- Readiness: go-pending-approval
-- Work-Kind: bug
-- Priority: medium
-- From-Backlog: hf5cc4
-- Set: setrefuse
-- Order: 1
-- Highest E allocated: 07
-- Author: antigravity
-- Id: juu1rj
+## Concern
 
-## Workflow history
-- 2026-10-09 executed (aw agy run model=Gemini-3.8-Flash-High): aw agy run self-finalize: juu1rj verified (set setrefuse, attempt 1).
-- 2026-10-08 approved (aw set): status set to approved
-- 2026-10-07 /plan-review (opencode/its_direct/pt3-claude-opus-5.5-1m-us): APPROVE WITH REVISIONS APPLIED; PR-001 (HIGH, fixed: styling must use the shared lifecycle resolver per approved spec uonrjg R10.3, not a hand palette), PR-002 (HIGH, fixed: render_human's coverage and runner-prompt callers kept byte-identical), PR-003 (MEDIUM, fixed: question extraction moved into review_readiness via defaulted Finding.questions; new E-06/E-07), PR-004 (MEDIUM, fixed: no ANSI in agent/JSON or shared refusal strings), PR-005 (MEDIUM, fixed: test-asserted phrases named), PR-006 (MEDIUM, fixed: V-items demand pasted behavioral output, not diffs), PR-007 (MEDIUM, fixed: inherited Blocks-Release next from hf5cc4), PR-008 (LOW, fixed: execution contract). Lint clean at author and review-finalize. Record: `.aw/records/reviews/20261007-setrefuse-01-juu1rj-clarify-and-style-status-refusal-messages-and-orchestrator-r.review.md`.
-- 2026-10-07 reviewed (aw set): APPROVE WITH REVISIONS APPLIED; PR-001..PR-008 FIXED
+Status refusal messages in `aw set` and `aw ipd set` (notably for orchestrator readiness and approval gates) are confusing, un-skimmable, and factually misleading. When attempting to approve orchestrator `itamry`, the setter printed `Orchestrator itamry is not ready for review:` even though it was already reviewed and was awaiting approval, dumped raw internal linter codes (`IPD-Q501`) without extracting the actual blocking question, and failed to explain the parent-child relationship. Furthermore, across `status_set.py` and `plan_readiness.py`, refusal messages are dense, unbulleted run-on sentences lacking ANSI color or bold highlighting on id6s, setids, and status words.
 
-- 2026-10-07 to-review (antigravity): authored review-ready plan in an isolated worktree from backlog hf5cc4.
-- 2026-10-07 draft (antigravity): created via aw ipd scaffold.
+## Scope
+
+Make `orchestrator_readiness.render_human` target-status-aware (`approved`, `reviewed`, `to-review`) and state the causal parent-child constraint clearly. Extract and display the title/text of child blocking open questions. Add ANSI bold and color styling for id6s, setids, and statuses across `orchestrator_readiness.py` and `status_set.py`. Polish and bulletize refusal messages for single-plan approval gates, backward transitions without `--message`, terminal reopenings, and priority backstops. Add regression tests verifying all revised outputs.
 
 ## Goal
 

@@ -1,24 +1,15 @@
+---
+id: 11037v
+status: reviewed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/11037v.jsonl; use `aw show 11037v`; agents read .aw/AGENT_QUICKSTART.md -->
 # Spec: Multi-participant spec and research synthesis (aw synth)
 
-- Date: 2026-10-24
-- Status: reviewed
-- Id: 11037v
-- Author: aw specs new
-- Scope: Merged spec for aw synth from candidates 18hh1u, 1tx9t8 and yfz5u9, per research 53jbi5 and hesuzv
-- Set: specflow
-- Order: 30
-
-## Workflow history
-
-- 2026-11-09 note (aw specs): proofread per the technical writing standard (spec ecmw83 R-08); meaning unchanged
-- 2026-11-07 note (aw specs): /spec-review (opencode/its_direct/pt3-claude-opus-5.5-1m-us): APPROVE WITH REVISIONS APPLIED; SR-001..SR-009
-- 2026-11-07 reviewed (aw set): APPROVE WITH REVISIONS APPLIED; SR-001..SR-009 fixed
-- 2026-11-07 to-review (aw set): ready for review
-
-- 2026-11-06 note (aw specs): authored (OpenCode, uri/its_direct/pt3-claude-opus-5.5-1m-us) by hand merge of candidates 18hh1u, 1tx9t8, yfz5u9 per 53jbi5 Sections 4, 5, 7, 8 and hesuzv Sections 3, 4, 6; maintainer answers Q-1..Q-7, N-1, N-2 applied; 135 R ids, 121 AC ids, every R covered; 4 mermaid blocks render; stays draft under DL-17; not reviewed
-- 2026-10-24 created (aw specs): Merged spec for aw synth from candidates 18hh1u, 1tx9t8 and yfz5u9, per research 53jbi5 and hesuzv
-
 ---
+
+## Scope
+
+Merged spec for aw synth from candidates 18hh1u, 1tx9t8 and yfz5u9, per research 53jbi5 and hesuzv
 
 ## 0. How to read this document
 

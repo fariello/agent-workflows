@@ -1,11 +1,9 @@
+---
+subject: 2wmwf7
+subject_type: ipd
+---
+<!-- aw-managed: review metadata lives in .aw/records/meta/2wmwf7.jsonl; use aw show 2wmwf7; agents read .aw/AGENT_QUICKSTART.md -->
 # Review findings: plan 2wmwf7
-
-- Subject-Id: 2wmwf7
-- Subject-Type: ipd
-- Reviewed-At: 2026-09-29
-- Reviewer: opencode/its_direct/pt3-claude-opus-5-1m-us
-- Verdict: APPROVE WITH REVISIONS APPLIED
-- Findings: PR-901 (HIGH, fixed), PR-902 (HIGH, fixed), PR-903 (MEDIUM, fixed), PR-904 (MEDIUM, fixed), PR-905 (MEDIUM, fixed), PR-906 (LOW, fixed)
 
 ## Round 1
 
@@ -19,7 +17,7 @@ THE PLAN'S CENTRAL JUDGEMENT IS CORRECT AND IS THE BEST THING IN IT. The backlog
 dangling citations as if both were typos; the plan establishes that ONE OF THEM MUST NOT BE FIXED,
 because it lives in an executed plan and was CORRECT WHEN WRITTEN. I verified that chain of evidence
 independently rather than accepting it: `git ls-tree -r --name-only 7c68a4e3` lists the spec at the
-FLAT `.aw/records/specs/20260815-0151-01-honest-human-approval-attestation.spec.md` path the plan
+FLAT `.aw/records/specs/20260815-52ajew-01-52ajew-honest-human-approval-attestation.spec.md` path the plan
 cites, and `2fa65732` ("migrate specs into status subdirectories") is what moved it to
 `implemented/`. So rewriting the citation would make a 2026-09-20 plan appear to cite a path that
 did not exist until 2026-09-24. That reasoning is sound and it is the plan's load-bearing
@@ -27,7 +25,7 @@ contribution; it survives review untouched.
 
 EVERY OTHER MATERIAL CLAIM ALSO VERIFIES. `agent_workflows/agy_run.py`'s `--spec` epilog example
 (line 122) cites a path `ls` cannot find; the real file is
-`.aw/records/specs/superseded/20260809-2211-01-aw-project-layout-storage-wizard-and-state.spec.md`,
+`.aw/records/specs/superseded/20260809-kso0s4-01-kso0s4-aw-project-layout-storage-wizard-and-state.spec.md`,
 so F-5's warning that the SLUG differs and a mechanical directory-prefix rewrite would still dangle
 is correct and worth the words it spends. `check_engine.py`'s I-07 comment cites the flat
 `pqsx96` path (real file under `draft/`), and I confirmed the `:135` anchor still holds: line 135 of
@@ -92,7 +90,7 @@ guard scoped to "package source and live plans" would not have caught it either.
 | PR-902 | HIGH | UNDER-SCOPE | E. Testing / C. Operability | `pyproject.toml` `markers`: a `livecorpus` test "asserts a property over EVERY artifact in this repository's own .aw/records/ tree, so ANY agent writing a plan can turn it red", measured cost "2h 10m and $55.02 with nothing integrated" (2026-09-19); `addopts` carries `-m 'not slow and not livecorpus'`; examples `tests/test_ipd_lint.py` (2145), `tests/test_orchestrator_probe_payload.py` (246) | The plan never mentions the repository's named, measured policy for exactly this test shape. E-04's package-source bound is what keeps the test SELECTED by the default run; had it scanned the records trees it would have had to be `livecorpus`-marked and deselected, and a deselected test would not have caught either dangler. Nothing in the plan recorded this, so an executor could reasonably have widened the scan and silently destroyed the test's value | C:Low; U:Low; S:Low; F:Medium; Overall:Low | FIXED | New F-13 records the policy with its measured cost. E-04 now forbids the `livecorpus` marker and forbids reading the records trees, stating the reason. V-04 demands a run showing the test is collected rather than `deselected` |
 | PR-903 | MEDIUM | IN-SCOPE | G. Executability / live-artifact criteria | Re-measured at `c8730ebb`: the loose pattern yields 487 hits across 159 files, not F-6's 470/151; the pending-plans subset includes this plan's own ellided strings `.aw/records/specs/...spec.md` and `.aw/records/specs/20260815-0151-01-...spec.md` | The census counts ELLIDED forms that cite no real path, so E-05's per-class numbers are not reproducible by a reader and the plan's own prose inflates them. Re-measuring at HEAD without fixing the DEFINITION reproduces the same unreproducible figure | C:Low; U:Low; S:Low; F:Low; Overall:Low | FIXED | New F-14 records the measured drift and the cause. E-05 must now state the scan's exact definition beside its numbers, exclude ellided forms, and report them separately; its Expected outcome is updated to match |
 | PR-904 | MEDIUM | IN-SCOPE | Step 1 evidence accuracy | `grep -n` on `.aw/records/plans/executed/20260908-lcpolicy-01-u06zo2-...ipd.md` returns SEVEN lines (26, 68, 88, 103, 107, 148, 720), not the five the plan lists; classifying each, only line 107 carries the `.aw/records/specs/` prefix, the rest being bare filenames | The `u06zo2` count is wrong in both directions and the error cuts AGAINST the plan's own argument: the immutable record holds ONE stale path citation, not five, plus six bare-filename citations a status transition cannot invalidate | C:Low; U:Low; S:Low; F:Low; Overall:Low | FIXED | New F-15 records the correct count and the classification. The plan's conclusion (do not edit the executed plan) is unaffected and now rests on accurate evidence |
-| PR-905 | MEDIUM | UNDER-SCOPE | A. Correctness / C. Architecture | The `Research artifacts follow the grammar (spec` line in `.aw/system/workflows/templates/agents-docs-research-README.md` (9) cites `20260730-2152-01-agents-artifact-organization.spec.md`, real path under `implemented/`; `pyproject.toml` `force-include` maps `".aw/system"` to `agent_workflows/_data/.aw/system`; `engine.ensure_docs_readmes` reads `plan.source_root / "templates" / f"agents-docs-{tmpl_bucket}-README.md"`; also `ipd-lifecycle.md` (7), `TODO.md` (15, 28), `DECISIONS.md` (2569) | The same defect class sits in editable NON-test, NON-record files the plan's test cannot see, one of them a wheel-packaged install template copied into every managed target repo at install time. This is closer to the plan's stated "live source" concern than the record-tree danglers it correctly excludes, yet was neither fixed nor recorded | C:Low; U:Low; S:Low; F:Medium; Overall:Low | FIXED | New F-16, with its own limit stated (in a target repo neither path resolves, so the fix's benefit is scoped to this repo and a citation-following reader; NOT "every target is broken"). New E-07 fixes the template and declares the path in `Scope-Paths`; new E-08 records the three deliberately unfixed instances with a live-pointer-versus-history judgement each; V-07/V-08 demand existence checks, the packaging proof, and that the installed `.aw/records/research/README.md` is NOT touched |
+| PR-905 | MEDIUM | UNDER-SCOPE | A. Correctness / C. Architecture | The `Research artifacts follow the grammar (spec` line in `.aw/system/workflows/templates/agents-docs-research-README.md` (9) cites `20260730-oho30q-01-oho30q-agents-artifact-organization.spec.md`, real path under `implemented/`; `pyproject.toml` `force-include` maps `".aw/system"` to `agent_workflows/_data/.aw/system`; `engine.ensure_docs_readmes` reads `plan.source_root / "templates" / f"agents-docs-{tmpl_bucket}-README.md"`; also `ipd-lifecycle.md` (7), `TODO.md` (15, 28), `DECISIONS.md` (2569) | The same defect class sits in editable NON-test, NON-record files the plan's test cannot see, one of them a wheel-packaged install template copied into every managed target repo at install time. This is closer to the plan's stated "live source" concern than the record-tree danglers it correctly excludes, yet was neither fixed nor recorded | C:Low; U:Low; S:Low; F:Medium; Overall:Low | FIXED | New F-16, with its own limit stated (in a target repo neither path resolves, so the fix's benefit is scoped to this repo and a citation-following reader; NOT "every target is broken"). New E-07 fixes the template and declares the path in `Scope-Paths`; new E-08 records the three deliberately unfixed instances with a live-pointer-versus-history judgement each; V-07/V-08 demand existence checks, the packaging proof, and that the installed `.aw/records/research/README.md` is NOT touched |
 | PR-906 | LOW | IN-SCOPE | OQ quality | Re-measured at `c8730ebb`: 456 of 487 dangling citations (about 94 percent) sit in immutable or fixture files, 2 in package source; OQ-01's row cited "404 of 470", both stale | OQ-01 asked the maintainer to weigh a noise ratio it quantified with stale numbers, and it scoped any future guard to "package source and live plans", which would not have caught F-16's template instance | C:Low; U:Low; S:Low; F:Low; Overall:Low | FIXED | OQ-01 left `open` and `Owner: maintainer` (correctly a policy call), but supplied with the re-derived ratio, an explicit note that the corrected figure STRENGTHENS the argument against a transition-time guard, and the scope point that a guard must decide its own scope, not merely whether to exist |
 
 ### Decisions

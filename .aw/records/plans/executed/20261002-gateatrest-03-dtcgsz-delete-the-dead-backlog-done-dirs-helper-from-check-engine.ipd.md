@@ -1,29 +1,17 @@
+---
+id: dtcgsz
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/dtcgsz.jsonl; use `aw show dtcgsz`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Delete the dead _backlog_done_dirs helper from check_engine
 
-- Date: 2026-10-02
-- Kind: child
-- Concern: `check_engine._backlog_done_dirs` is a generator over `backlog/done/` directories with ZERO consumers anywhere in the tree. It has been dead since the commit that introduced it (`596dd9acb`, 2026-08-25), it sits DIRECTLY ABOVE `_staged_backlog_done_items` where the at-rest walk really lives, and it is shaped exactly like the start of that walk. A reader auditing the release-gate backstop therefore meets a plausible-looking seam that nothing reaches, and plan `b24o3q`'s review recorded it as finding F-08 precisely so a reviewer would not read it as the intended entry point.
-- Scope: Delete the one unreachable function and nothing else. EXCLUDES touching `_BACKLOG_DONE_RE`, `_staged_backlog_done_items`, `check_release_gate_consistency` (either arm), `evaluate_blocking_close`, or any rule id or severity. EXCLUDES deleting, renaming or re-homing any other symbol (F-13 measures that no other dead private helper exists in the module, so there is nothing else to sweep even opportunistically). EXCLUDES adding a lint rule, a census test, or any guard that would pin the absence of a symbol (such a test is forbidden by the repository's no-code-pinning contract). EXCLUDES any behavior change: after this plan every check rule returns byte-identical findings.
-- Scope-Paths: agent_workflows/check_engine.py
-- Item-Dependencies: none
-- Status: executed
-- Readiness: go-pending-approval
-- Work-Kind: chore
-- Priority: low
-- From-Backlog: y2vnr7
-- Set: gateatrest
-- Order: 3
-- Highest E allocated: 01
-- Author: opencode its_direct/pt3-claude-opus-5-1m-us
-- Id: dtcgsz
+## Concern
 
-## Workflow history
-- 2026-10-03 executed (aw agy run model=Gemini-3.8-Flash-High): aw agy run self-finalize: dtcgsz verified (set gateatrest, attempt 1).
-- 2026-10-03 approved (aw set): status set to approved
+`check_engine._backlog_done_dirs` is a generator over `backlog/done/` directories with ZERO consumers anywhere in the tree. It has been dead since the commit that introduced it (`596dd9acb`, 2026-08-25), it sits DIRECTLY ABOVE `_staged_backlog_done_items` where the at-rest walk really lives, and it is shaped exactly like the start of that walk. A reader auditing the release-gate backstop therefore meets a plausible-looking seam that nothing reaches, and plan `b24o3q`'s review recorded it as finding F-08 precisely so a reviewer would not read it as the intended entry point.
 
-- 2026-10-02 reviewed (aw set): /plan-review: APPROVE WITH REVISIONS APPLIED; PR-001..PR-004. Re-measured at HEAD `ac9648ed5`: F-01 (AST census 1 def, 0 refs), F-04 (`596dd9acb` sole commit, 1 occurrence), F-06, F-07 (40/6 tests), F-08, F-09 (`release-gates` 0 findings), F-10 (F811 passes), F-13 (57 private functions, only `_backlog_done_dirs` unreferenced) all reproduce. Fixed: E-01's ambiguous padding/line-count (now exactly 7 lines, boundary verified in-memory with `ruff format --check`), an unspecified census command (now pasted verbatim), V-01's suite bar keyed to authoring-time failures (now the executor's own baseline), the post-gate backlog wording (item is already graduated; the runner's backlog close advances it), and two miscounts in F-02/F-03.
-- 2026-10-02 draft (opencode its_direct/pt3-claude-opus-5-1m-us): created.
-- 2026-10-02 to-review (opencode its_direct/pt3-claude-opus-5-1m-us): authored from backlog item `y2vnr7`. Every row in the Findings table was MEASURED in this lane at HEAD `0b57aeff6` with a clean `git status`, not transcribed from the item. THE ITEM'S CENTRAL CLAIM REPRODUCES EXACTLY AND BY A STRONGER METHOD THAN THE ITEM USED: an AST census over every tracked `.py` file (so a shadowed name or a string reference cannot hide) finds exactly one `FunctionDef` named `_backlog_done_dirs` and ZERO `Name`, `Attribute` or string-constant references to it; `git grep` across the whole tree adds only prose hits in three `.aw/records/` artifacts (the item itself, plan `b24o3q`, and `b24o3q`'s review). THE AUTHORING ALSO ESTABLISHED THREE THINGS THE ITEM DID NOT RECORD, each of which narrows the risk. F-04: the function has been dead since BIRTH (`git log -S` returns exactly one commit, `596dd9acb`, and the helper had no caller in that same commit), so this is not a caller that was removed and may return. F-06: `_BACKLOG_DONE_RE` on the line below IS live (read by `_staged_backlog_done_items`), which is the adjacent-symbol trap this plan must not fall into. F-08: the at-rest arm this helper resembles was built on `backlog._iter_items` rather than on a done-dirs walk, so no future caller is waiting for it either. NO TEST IS ADDED, and that is a deliberate contract decision recorded in F-07 and in the Deferred section rather than an omission: a test asserting the symbol's absence would be exactly the symbol census `AGENTS.md` and GUIDING_PRINCIPLES P16 forbid, so the validation is the full suite plus the F811 gate CI already runs.
+## Scope
+
+Delete the one unreachable function and nothing else. EXCLUDES touching `_BACKLOG_DONE_RE`, `_staged_backlog_done_items`, `check_release_gate_consistency` (either arm), `evaluate_blocking_close`, or any rule id or severity. EXCLUDES deleting, renaming or re-homing any other symbol (F-13 measures that no other dead private helper exists in the module, so there is nothing else to sweep even opportunistically). EXCLUDES adding a lint rule, a census test, or any guard that would pin the absence of a symbol (such a test is forbidden by the repository's no-code-pinning contract). EXCLUDES any behavior change: after this plan every check rule returns byte-identical findings.
 
 ## Goal
 

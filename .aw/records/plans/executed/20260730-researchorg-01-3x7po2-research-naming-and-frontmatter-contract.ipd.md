@@ -1,23 +1,17 @@
+---
+id: 3x7po2
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/3x7po2.jsonl; use `aw show 3x7po2`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: research naming, id, and frontmatter contract (Set `research-org`, Order 1)
 
-- Date: 2026-07-30
-- Kind: child
-- Concern: define the single authoritative contract that all research tooling and docs depend on: the filename grammar, the stable `<id6>` id, the enumerated `<model>`/`<kind>` vocabularies, and the frontmatter schema. Resolves spec open questions OQ1 (kind vocab), OQ4 (set-date-in-name vs per-file created), OQ5 (id length/alphabet), OQ6 (state paths).
-- Scope: authoritative definitions + constants + docs ONLY. No behavior change, no migration, no tool that consumes it yet (those are Orders 2 to 07). Requires spec `.agents/docs/specs/20260730-2152-01-agents-artifact-organization.spec.md`.
-- Status: executed
-- Set: researchorg (research-org)
-- Order: 1
-- Highest E allocated: 06
-- Author: opencode (its_direct/pt3-claude-opus-4.8-1m-us)
-- Id: 3x7po2
+## Concern
 
-## Workflow history
+define the single authoritative contract that all research tooling and docs depend on: the filename grammar, the stable `<id6>` id, the enumerated `<model>`/`<kind>` vocabularies, and the frontmatter schema. Resolves spec open questions OQ1 (kind vocab), OQ4 (set-date-in-name vs per-file created), OQ5 (id length/alphabet), OQ6 (state paths).
 
-- 2026-07-30 to-review (opencode its_direct/pt3-claude-opus-4.8-1m-us): first child of Set `research-org`; establishes the contract so Orders 2 to 07 reference ONE definition (cross-IPD consistency).
-- 2026-08-03 quarantined (opencode its_direct/pt3-claude-opus-4.8-1m-us): deferred by the maintainer's IPD-system-first sequencing; quarantined pending re-authoring to the new E-*/V-* shape.
-- 2026-08-03 re-authored (opencode its_direct/pt3-claude-opus-4.8-1m-us): lifted out of quarantine and converted to the new IPD shape (Kind + E-*/V-* bijection + Execution state / Result fields + allocation watermark + OQ-* grammar + Size assessment) per DECISIONS D122; content preserved. Conforms to `aw ipd lint --phase author`.
-- 2026-08-07 reviewed (opencode its_direct/pt3-claude-opus-4.8-1m-us): APPROVE WITH REVISIONS APPLIED; PR-C01-1 (E-05 rewrite the existing stale-grammar README, do not append). Contract verified correct against the spec; already used stdlib unittest (no PR-001 change needed).
-- 2026-08-07 executed (opencode its_direct/pt3-claude-opus-4.8-1m-us): built `agent_workflows/research_contract.py` + `tests/test_research_contract.py` (30 tests) and rewrote `.agents/docs/research/README.md`; product commit af7489e; new tests pass and the full suite is green (Ran 586 tests OK, skipped=1); leak-clean; no em/en dashes. All E-01..E-06 performed and V-01..V-06 pass.
+## Scope
+
+authoritative definitions + constants + docs ONLY. No behavior change, no migration, no tool that consumes it yet (those are Orders 2 to 07). Requires spec `.agents/docs/specs/20260730-oho30q-01-oho30q-agents-artifact-organization.spec.md`.
 
 ## Goal
 
@@ -60,7 +54,7 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
 ## Project conventions discovered (Step 0)
 
 - Guiding principles: `GUIDING_PRINCIPLES.md` (P4 durable knowledge, P5 externalize state; P5's research carve-out is revised by this Set, edited in Order 07 not here).
-- Spec: `.agents/docs/specs/20260730-2152-01-agents-artifact-organization.spec.md` (Sections 4.1, 4.2, 4.4, 4.5, 5.4, 5.8 are the source for this contract).
+- Spec: `.agents/docs/specs/20260730-oho30q-01-oho30q-agents-artifact-organization.spec.md` (Sections 4.1, 4.2, 4.4, 4.5, 5.4, 5.8 are the source for this contract).
 - Existing naming enforcement lives in `normalize_plan_names.py` / the `aw plan-names` verb; the research grammar is a NEW, richer grammar and must NOT silently break that verb (coordinated in Order 06/07). This child only defines constants/docs; it does not wire the normalizer.
 - Precedent: `agent_workflows/ipd_schema.py` (the IPD structural schema) is the pattern for a stdlib-only, pure contract module; mirror its style.
 - House rule: no em/en dashes in authored Markdown; external artifacts verbatim.

@@ -1,34 +1,19 @@
+---
+id: 0i0zsg
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/0i0zsg.jsonl; use `aw show 0i0zsg`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Move the review sequence, tier, rereview and orchestrator readiness reads onto artifact_meta
-
-- Date: 2026-11-09
-- Kind: child
-- Concern: Split from `2zpw22` (Order 36) in round 3 of the metastore re-split, per research `nj8zdp` guidance: `2zpw22` E-02 named 13 distinct units (seven modules and nine baseline modules) in one item. Spec `4sd62s` C5a requires every record module to read metadata through the cache. Measured 2026-11-07 at `ac76110f4`: `review_sequence` (13 sites in 5 functions), `review_tier` (3 in 1) and `review_rereview` (5 in 2) read through `ParsedDoc.meta_fields` and `ipd_schema.read_readiness`, and `orchestrator_readiness` (8 in 4) through `_BATCH_META_RE` and `meta_fields`.
-- Scope: The review-sequence and orchestration subset of `2zpw22` E-02, carried unchanged and divided by module family: `review_sequence`, `review_tier` and `review_rereview` (E-01); `orchestrator_readiness` (E-02). EXCLUDES: the review findings, audit and reviews modules (`y4spqy`); `production_checks`, `work_cmd` and `artifact_adopt` (`awmsyq`, Order 154); the WRITE half of `review_sequence.restore_pre_s7_plan` (`7yr827` E-04 via prerequisite `xexn45`); the workflow-history text grammar in `review_sequence.count_verdict_bearing_entries` and `restore_pre_s7_plan` (`ay6sxp` E-02, Order 291); the residual audit (kept in `2zpw22`).
-- Scope-Paths: agent_workflows/review_sequence.py, agent_workflows/review_tier.py, agent_workflows/review_rereview.py, agent_workflows/orchestrator_readiness.py, tests/test_readers_review_modules.py, .aw/records/plans/pending/20261109-metastore-150-0i0zsg-move-the-review-sequence-tier-rereview-and-orchestrator-read.ipd.md
-- Item-Dependencies: executed:ffceq0, executed:g5hpbb, executed:h58z9n, executed:tve77h, executed:xexn45, executed:y4spqy
-- Status: executed
-- Readiness: go-pending-approval
-- Review-Depth: complex
-- From-Spec: 4sd62s
-- Work-Kind: feature
-- Priority: high
-- Blocks-Release: next
-- Set: metastore
-- Order: 150
-- Highest E allocated: 02
-- Author: opencode its_direct/pt3-claude-opus-5.5-1m-us
-- Id: 0i0zsg
 
 > Written to `.aw/system/workflows/technical-writing/technical-writing.md`. Every obligation, exact identifier, quotation, evidence record, and lifecycle status is preserved.
 
-## Workflow history
-- 2026-11-22 executed (aw agy run model=Gemini-4-Neon-High): aw agy run self-finalize: 0i0zsg verified (set metastore, attempt 1).
-- 2026-11-16 approved (aw set): status set to approved
+## Concern
 
-- 2026-11-14 /plan-review (antigravity/gemini): APPROVE WITH REVISIONS APPLIED; PR-001..PR-008 FIXED; review record .aw/records/reviews/20261109-metastore-150-0i0zsg-move-the-review-sequence-tier-rereview-and-orchestrator-read.review.md
-- 2026-11-14 reviewed (aw set): APPROVE WITH REVISIONS APPLIED; PR-001..PR-008 FIXED
-- 2026-11-09 to-review (opencode its_direct/pt3-claude-opus-5.5-1m-us): split from 2zpw22 (round 3, research nj8zdp guidance).
-- 2026-11-09 draft (opencode its_direct/pt3-claude-opus-5.5-1m-us): created.
+Split from `2zpw22` (Order 36) in round 3 of the metastore re-split, per research `nj8zdp` guidance: `2zpw22` E-02 named 13 distinct units (seven modules and nine baseline modules) in one item. Spec `4sd62s` C5a requires every record module to read metadata through the cache. Measured 2026-11-07 at `ac76110f4`: `review_sequence` (13 sites in 5 functions), `review_tier` (3 in 1) and `review_rereview` (5 in 2) read through `ParsedDoc.meta_fields` and `ipd_schema.read_readiness`, and `orchestrator_readiness` (8 in 4) through `_BATCH_META_RE` and `meta_fields`.
+
+## Scope
+
+The review-sequence and orchestration subset of `2zpw22` E-02, carried unchanged and divided by module family: `review_sequence`, `review_tier` and `review_rereview` (E-01); `orchestrator_readiness` (E-02). EXCLUDES: the review findings, audit and reviews modules (`y4spqy`); `production_checks`, `work_cmd` and `artifact_adopt` (`awmsyq`, Order 154); the WRITE half of `review_sequence.restore_pre_s7_plan` (`7yr827` E-04 via prerequisite `xexn45`); the workflow-history text grammar in `review_sequence.count_verdict_bearing_entries` and `restore_pre_s7_plan` (`ay6sxp` E-02, Order 291); the residual audit (kept in `2zpw22`).
 
 ## Goal
 

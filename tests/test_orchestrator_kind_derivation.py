@@ -33,25 +33,24 @@ HOSTS = (("oc_runipd", oc_runipd), ("agy_runipd", agy_runipd))
 
 
 def _write_synthetic_plan_file(
-    pending_dir: pathlib.Path,
+    repo_root: pathlib.Path,
     id6: str,
     kind: str,
     order: int,
     status: str = "approved",
     setid: str = "recset",
 ) -> pathlib.Path:
-    path = pending_dir / f"20261014-{setid}-{order:02d}-{id6}-synthetic.ipd.md"
-    content = RecordBuilder().plan(
+    path = RecordBuilder(repo_root).plan(
         title=f"synthetic {id6}",
+        slug="synthetic",
         when="2026-10-14",
         plan_role=kind,
         id6=id6,
         set=setid,
         order=order,
         status=status,
-        text_only=True,
     )
-    path.write_text(content, encoding="utf-8")
+    assert isinstance(path, pathlib.Path)
     return path
 
 
@@ -59,10 +58,8 @@ def _repo_with_synthetic_plans(
     tmp: str | pathlib.Path, setid: str = "recset"
 ) -> pathlib.Path:
     root = pathlib.Path(tmp)
-    pending_dir = root / ".aw" / "records" / "plans" / "pending"
-    pending_dir.mkdir(parents=True, exist_ok=True)
     _write_synthetic_plan_file(
-        pending_dir,
+        root,
         id6="orcrec",
         kind="orchestrator",
         order=0,
@@ -70,7 +67,7 @@ def _repo_with_synthetic_plans(
         setid=setid,
     )
     _write_synthetic_plan_file(
-        pending_dir,
+        root,
         id6="chirec",
         kind="child",
         order=1,
@@ -90,9 +87,6 @@ def _run_legacy_manifest_queue_build(
         subprocess.run(["git", "config", "user.email", "t@e.com"], cwd=root, check=True)
         subprocess.run(["git", "config", "user.name", "T"], cwd=root, check=True)
 
-        d_pending = root / ".aw" / "records" / "plans" / "pending"
-        d_pending.mkdir(parents=True, exist_ok=True)
-        orc_path = d_pending / "20260906-qbuild-00-orcq01-synthetic.ipd.md"
         orc_body = (
             "## Goal\n\nSynthetic goal.\n\n"
             "## Detailed Implementation Checklist (TODO)\n\n"
@@ -110,51 +104,43 @@ def _run_legacy_manifest_queue_build(
             "- [ ] V-01 validates E-01\n  - Required evidence: check.\n  - Observed evidence:\n  - Result: pending\n\n"
             "## Approval and execution gate\n\n- None."
         )
-        orc_path.write_text(
-            str(
-                RecordBuilder().plan(
-                    title="synthetic",
-                    when="2026-09-06",
-                    plan_role="orchestrator",
-                    id6="orcq01",
-                    set="qbuild",
-                    order=0,
-                    status="approved",
-                    scope_paths="none",
-                    priority="medium",
-                    work_kind="chore",
-                    author="synthetic",
-                    approval="2026-09-06, synthetic",
-                    readiness="go-pending-approval",
-                    history=[
-                        "- 2026-09-06 approved (synthetic): created.",
-                        "- 2026-09-06 /plan-review (synthetic): APPROVE",
-                    ],
-                    raw_fields={
-                        "Concern": "synthetic.",
-                        "Scope": "synthetic.",
-                        "Highest E allocated": "01",
-                    },
-                    body=orc_body,
-                    text_only=True,
-                )
-            ),
-            encoding="utf-8",
+        orc_path = RecordBuilder(root).plan(
+            title="synthetic",
+            slug="synthetic",
+            when="2026-09-06",
+            plan_role="orchestrator",
+            id6="orcq01",
+            set="qbuild",
+            order=0,
+            status="approved",
+            scope_paths="none",
+            priority="medium",
+            work_kind="chore",
+            author="synthetic",
+            approval="2026-09-06, synthetic",
+            readiness="go-pending-approval",
+            history=[
+                "- 2026-09-06 approved (synthetic): created.",
+                "- 2026-09-06 /plan-review (synthetic): APPROVE",
+            ],
+            raw_fields={
+                "Concern": "synthetic.",
+                "Scope": "synthetic.",
+                "Highest E allocated": "01",
+            },
+            body=orc_body,
         )
-        d_exec = root / ".aw" / "records" / "plans" / "executed"
-        d_exec.mkdir(parents=True, exist_ok=True)
-        (d_exec / "20260906-qbuild-01-chiq01-synthetic.ipd.md").write_text(
-            RecordBuilder().plan(
-                title="synthetic child",
-                when="2026-09-06",
-                plan_role="child",
-                id6="chiq01",
-                set="qbuild",
-                order=1,
-                status="executed",
-                text_only=True,
-            ),
-            encoding="utf-8",
+        assert isinstance(orc_path, pathlib.Path)
+        RecordBuilder(root).plan(
+            title="synthetic child",
+            slug="synthetic",
+            when="2026-09-06",
+            plan_role="child",
+            id6="chiq01",
+            set="qbuild",
+            order=1,
+            status="executed",
+            disposition="executed",
         )
         coverage_record.write(orc_path, "pass", model="synthetic", tool="test")
         subprocess.run(["git", "add", "-A"], cwd=root, check=True)

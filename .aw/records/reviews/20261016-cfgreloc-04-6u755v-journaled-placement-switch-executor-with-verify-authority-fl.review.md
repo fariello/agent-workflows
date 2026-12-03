@@ -1,11 +1,9 @@
+---
+subject: 6u755v
+subject_type: ipd
+---
+<!-- aw-managed: review metadata lives in .aw/records/meta/6u755v.jsonl; use aw show 6u755v; agents read .aw/AGENT_QUICKSTART.md -->
 # Review findings: plan 6u755v
-
-- Subject-Id: 6u755v
-- Subject-Type: ipd
-- Reviewed-At: 2026-10-16
-- Reviewer: opencode/its_direct/pt3-claude-opus-5.5-1m-us
-- Verdict: APPROVE WITH REVISIONS APPLIED
-- Findings: PR-001 (BLOCKER, fixed), PR-002 (HIGH, fixed), PR-003 (HIGH, fixed), PR-004 (HIGH, fixed), PR-005 (MEDIUM, fixed), PR-006 (MEDIUM, fixed), PR-007 (MEDIUM, fixed), PR-008 (LOW, fixed)
 
 ## Round 1
 
@@ -35,6 +33,6 @@ Method. Scratch `AW_HOME`/`HOME`/`XDG_CONFIG_HOME` under a git-ignored `.aw/stat
 | D-1 | Where does the lock live, given the control dir is deleted while held? | Sibling file `<AW_HOME>/placement-switches/<project_id>.lock`, left in place after completion. | Lock inside the control dir (REJECTED: deleted while held); delete the lock file after release (REJECTED: reintroduces the inode race). | `platform_lock.acquire` docstring "NOT RE-ENTRANT"; `LockHandle.release` Windows comment. | yes |
 | D-2 | How are to-target records staged without staging the ignored lanes? | Write `.aw/.gitignore` first, then stage only `git check-ignore --non-matching` paths via `--pathspec-from-file`. | `git add -f` every copied path (REJECTED: commits run state and the history sidecar); `git add -- .aw/records` directory form (REJECTED: depends on the gitignore existing anyway and is less explicit). | Review probe output (F-05); `.aw/.gitignore` template. | yes |
 | D-3 | What does rollback do with the new config after `switched`? | Delete it first, then restore and `git reset` the saved old config. | Restore only (REJECTED: leaves two configs, PR-001). | `project_context.project_config_dir` rule 1. | yes |
-| D-4 | What happens to a record under the old root that is not in the frozen plan? | Never deleted: preserved on the target side, a resumable refusal on the home side, listed in the receipt. | Re-plan at resume (REJECTED: spec Section 11.2 item 8 forbids a fresh inventory); delete it (REJECTED: user data loss). | Spec `20260810-1447-01` Section 11.2 items 8 and 9; `gjylny` E-02 refusal. | yes |
+| D-4 | What happens to a record under the old root that is not in the frozen plan? | Never deleted: preserved on the target side, a resumable refusal on the home side, listed in the receipt. | Re-plan at resume (REJECTED: spec Section 11.2 item 8 forbids a fresh inventory); delete it (REJECTED: user data loss). | Spec `20260810-hc47zz-01` Section 11.2 items 8 and 9; `gjylny` E-02 refusal. | yes |
 
 No decision is `Reversible: no`. No finding was left `OPEN` or `DEFERRED`.

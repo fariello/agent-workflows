@@ -1,33 +1,17 @@
+---
+id: i6mby8
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/i6mby8.jsonl; use `aw show i6mby8`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Add the shared non-surveyable-root refusal primitive every repo-scoped verb can adopt
 
-- Date: 2026-10-02
-- Kind: child
-- Concern: Backlog `rgl2d4` names ~35 `resolve_verb_repo_root` callers that fall back SILENTLY for a non-surveyable `--dir`, and names `specs.run_check` / `backlog.run_check` as the highest-value conversions. Plan `lmyeas` built the three-way CLASSIFIER (`project_context.classify_project_dir`) those conversions need, but converted only `aw attention` and `aw ipd board`. The classifier answers "which of the three cases is this", and that is NOT the whole missing piece: each converting verb must also DECIDE to refuse, EMIT a human message naming the enclosing root and the corrected command, EMIT a path-free `aw.agent/v1` error record at exit 2, and NOT regress the bare-cwd climb. Measured in this lane, the two already-converted verbs hand-roll ~45 lines of that emission logic each, in two near-identical copies (`attention.run` and `cli._run_plans`). Converting a dozen more verbs by copying that block a dozen more times is how the `aw install .` falsehood `lmyeas` F-14 had to fix came to exist in two places at once. This plan adds the ONE primitive the remaining conversions call, so the decision, the wording, the exit codes, and the path-free machine record have a single definition.
-- Scope: ADD one shared, reusable refusal primitive to `project_context` that a repo-scoped verb calls to turn a non-surveyable resolved root into (a) the human stderr text and (b) the machine summary + next-action inputs, derived from `classify_project_dir`. IN: the primitive and its return shape; a `no_project_message`-equivalent human string for the inside-a-project and no-project cases reusing the shipped wording so no verb invents its own; the PATH-FREE machine summary string plus the correct `NextAction` (none for the inside-a-project case, the shipped `aw install .` only for the genuine git-repo-without-AW case); and a regression test pinning the primitive's three outcomes, its path-free machine output, and the `aw install .` negative. OUT: converting ANY verb to call it (Order 02 converts the two validators, Order 03 the bypass sites, Order 04 the remainder); REFACTORING `attention.run` or `cli._run_plans` onto it (deliberately deferred to Order 04 so this plan cannot regress two shipped surfaces); changing `classify_project_dir`, `is_project_dir`, `_is_project_marker`, `find_project_root`, or `resolve_verb_repo_root` (body OR docstring); making anything CLIMB from an explicit `--dir`; changing the exit-code contract; and widening `agent_schema`.
-- Scope-Paths: agent_workflows/project_context.py, tests/test_nonsurveyable_root_refusal.py
-- Item-Dependencies: none
-- Status: executed
-- Readiness: go-pending-approval
-- Work-Kind: bug
-- Priority: medium
-- From-Backlog: rgl2d4
-- Blocks-Release: next
-- Set: dirsilent
-- Order: 1
-- Highest E allocated: 03
-- Author: opencode its_direct/pt3-claude-opus-5-1m-us
-- Id: i6mby8
+## Concern
 
-## Workflow history
-- 2026-10-09 executed (aw agy run model=Gemini-3.8-Flash-High): aw agy run self-finalize: i6mby8 verified (set dirsilent, attempt 1).
-- 2026-10-08 approved (aw set): status set to approved
-- 2026-10-07 reviewed (aw set): /plan-review (opencode its_direct/pt3-claude-opus-5.5-1m-us): APPROVE WITH REVISIONS APPLIED; PR-001, PR-002, PR-003, PR-004. Added the third shipped summary string (bare-cwd) and its test cases; the primitive now returns the NextAction description too; the executor must record the primitive's name and return type in V-01 for jei45f/sjsb04/rlhmt9; no-project fixtures assert find_project_root is None since HOME may be an AW project.
-- 2026-10-07 to-review (aw set): returned to review: each Set-level check the coverage probe quoted now names its owning child; coverage pass recorded
-- 2026-10-06 draft (aw set): demoted to-review -> draft: returned to authoring by gradcover 52opph: uncovered obligation: Check by reading each converted call site for a call to the primitive
+Backlog `rgl2d4` names ~35 `resolve_verb_repo_root` callers that fall back SILENTLY for a non-surveyable `--dir`, and names `specs.run_check` / `backlog.run_check` as the highest-value conversions. Plan `lmyeas` built the three-way CLASSIFIER (`project_context.classify_project_dir`) those conversions need, but converted only `aw attention` and `aw ipd board`. The classifier answers "which of the three cases is this", and that is NOT the whole missing piece: each converting verb must also DECIDE to refuse, EMIT a human message naming the enclosing root and the corrected command, EMIT a path-free `aw.agent/v1` error record at exit 2, and NOT regress the bare-cwd climb. Measured in this lane, the two already-converted verbs hand-roll ~45 lines of that emission logic each, in two near-identical copies (`attention.run` and `cli._run_plans`). Converting a dozen more verbs by copying that block a dozen more times is how the `aw install .` falsehood `lmyeas` F-14 had to fix came to exist in two places at once. This plan adds the ONE primitive the remaining conversions call, so the decision, the wording, the exit codes, and the path-free machine record have a single definition.
 
-- 2026-10-02 to-review (opencode its_direct/pt3-claude-opus-5-1m-us): Authored from backlog item `rgl2d4`. GATE NOTE: item `rgl2d4` carries `- Blocks-Release: next`, which this plan INHERITS as required.
-  THIS PLAN EXISTS BECAUSE THE CLASSIFIER IS NOT ENOUGH, which is the one place this Set departs from the item's framing. The item says the remaining work "is adopting that classifier at the remaining callers", implying the only missing piece was the predicate. Measured here (F-02): the two converted verbs each carry a ~45-line hand-rolled emission block, and those two blocks are near-identical. The classifier is the easy half; the REFUSAL (message wording, path-free machine record, exit codes, the `aw install .` negative) is the half that was copied, and copying it again at a dozen sites would reproduce the `lmyeas` F-14 falsehood a dozen times. So this plan adds the shared emitter FIRST and the later Orders call it.
-  NOTHING IS CONVERTED HERE, AND THAT IS DELIBERATE RATHER THAN TIMID. This plan is additive: it introduces a symbol with no callers, which `aw check` and the suite can verify in isolation, so a mistake in the primitive cannot take down a shipped surface. Converting `attention.run` and `cli._run_plans` onto it is real work and is OWNED by Order 04, after the primitive has been exercised by the Orders in between.
+## Scope
+
+ADD one shared, reusable refusal primitive to `project_context` that a repo-scoped verb calls to turn a non-surveyable resolved root into (a) the human stderr text and (b) the machine summary + next-action inputs, derived from `classify_project_dir`. IN: the primitive and its return shape; a `no_project_message`-equivalent human string for the inside-a-project and no-project cases reusing the shipped wording so no verb invents its own; the PATH-FREE machine summary string plus the correct `NextAction` (none for the inside-a-project case, the shipped `aw install .` only for the genuine git-repo-without-AW case); and a regression test pinning the primitive's three outcomes, its path-free machine output, and the `aw install .` negative. OUT: converting ANY verb to call it (Order 02 converts the two validators, Order 03 the bypass sites, Order 04 the remainder); REFACTORING `attention.run` or `cli._run_plans` onto it (deliberately deferred to Order 04 so this plan cannot regress two shipped surfaces); changing `classify_project_dir`, `is_project_dir`, `_is_project_marker`, `find_project_root`, or `resolve_verb_repo_root` (body OR docstring); making anything CLIMB from an explicit `--dir`; changing the exit-code contract; and widening `agent_schema`.
 
 ## Goal
 

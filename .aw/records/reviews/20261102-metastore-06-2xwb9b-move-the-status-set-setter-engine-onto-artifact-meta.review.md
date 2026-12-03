@@ -1,10 +1,9 @@
+---
+subject: 2xwb9b
+subject_type: ipd
+---
+<!-- aw-managed: review metadata lives in .aw/records/meta/2xwb9b.jsonl; use aw show 2xwb9b; agents read .aw/AGENT_QUICKSTART.md -->
 # Review findings: plan 2xwb9b
-
-- Subject-Id: 2xwb9b
-- Subject-Type: ipd
-- Reviewed-At: 2026-11-06
-- Reviewer: opencode/its_direct/pt3-claude-opus-5.5-1m-us
-- Verdict: APPROVE WITH REVISIONS APPLIED
 
 ## Round 1
 

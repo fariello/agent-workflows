@@ -1,33 +1,17 @@
+---
+id: 30jug9
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/30jug9.jsonl; use `aw show 30jug9`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Add aw layout CLI command and workspace health check rule
 
-- Date: 2026-09-01
-- Kind: child
-- Concern: Workspace layout inspection needs a dedicated CLI verb (`aw layout`) and workspace health check in `aw check` per Spec kw5y2s.
-- Scope: Add `aw layout` command (supporting `--json`, `--schema`) to `agent_workflows/cli.py`, add layout consistency checking to `check_engine.py` / `doctor.py`, and author unit tests in `tests/test_cli_layout.py`.
-- Scope-Paths: agent_workflows/cli.py, agent_workflows/check_engine.py, agent_workflows/doctor.py, agent_workflows/command_surface.py, tests/conformance_matrix.py, tests/test_cli_layout.py
-- Item-Dependencies: executed:hauwqh,executed:zvk796
-- Status: executed
-- Readiness: go-pending-approval
-- Set: wslayout
-- Order: 5
-- Highest E allocated: 03
-- Author: antigravity
-- Id: 30jug9
-- From-Spec: kw5y2s
+## Concern
 
-## Workflow history
-- 2026-09-06 executed (aw oc run): aw oc run self-finalize: 30jug9 verified (set wslayout, attempt 1).
-- 2026-09-05 approved (aw set): status set to approved
-- 2026-09-04 reviewed (opencode its_direct/pt3-claude-opus-5-1m-us): /plan-review round 6: APPROVE WITH REVISIONS APPLIED; PR-301; GO - PENDING HUMAN APPROVAL. Verified at HEAD `16777ccc`, tree clean, plan committed and unchanged. Lint conforming at both checkpoints. CLAIMS RE-MEASURED LIVE: `aw layout` genuinely does NOT exist (argparse rejects it and lists every real verb), so E-01 is correctly net-new; `aw migrate-layout` DOES exist, so F-2's adjacency concern is real and its read-only-vs-transactional distinction is the right resolution; and `aw check reviews` still errors with "unknown artifact type 'reviews'", which is precisely the fence E-03 must assert flips to accepted while `aw check roadmaps` stays accepted. THE FINDING (PR-301, LOW, fixed): the `cli.py` contention count was stale - the plan says 13 pending plans declare it, measured 10 at this HEAD, the drop being siblings that executed. Corrected in F-5 and the Scope check, with the point made explicitly that any number written in a plan is a snapshot and the re-measurement clause is what actually protects the edit. Its dependency edge (`executed:hauwqh,executed:zvk796`) is correct and non-obvious: it needs `hauwqh` for emission behavior and `zvk796` for the `reviews` noun V-03 asserts. No open questions.
-- 2026-09-04 to-review (aw set): Applied deterministic plan-review repairs; controlling spec kw5y2s awaits renewed human approval.
+Workspace layout inspection needs a dedicated CLI verb (`aw layout`) and workspace health check in `aw check` per Spec kw5y2s.
 
-- 2026-09-04 reviewed (antigravity): /aw plan-review-long: APPROVE WITH REVISIONS APPLIED; PR-019, PR-022, PR-023 fixed (added eleven-clause execution contract, structured findings evidence table, conventions, bare-suite validation with baseline re-measurement, and readiness).
-- 2026-09-01 draft (antigravity): created child plan.
-- 2026-09-01 to-review (antigravity): authored complete plan.
-- 2026-09-01 /plan-review (opencode/its_direct/pt3-claude-opus-5-1m-us): REJECT - NEEDS REPLAN (Set-level); see orchestrator rh5tt6 OQ-1/OQ-2 and review record 20260901-wslayout-00-rh5tt6-...review.md
-  - PR-004 (existing `aw context --json` already emits logical_roots), PR-008 (`aw layout` collides with `aw migrate-layout`), PR-007.
-- 2026-09-01 /plan-review revisions applied (opencode/its_direct/pt3-claude-opus-5-1m-us): verdict revised REJECT -> APPROVE WITH REVISIONS APPLIED after the maintainer challenged the REPLAN call; all findings FIXED in place (no rewrite needed). review-finalize lint conforming; bare suite 4004 passed. Execution still gated on maintainer approval of spec kw5y2s (ipd-lifecycle.md:16).
-- 2026-09-01 to-review (aw set): plan-review PR-007: metadata now matches the orchestrator sequence table
+## Scope
+
+Add `aw layout` command (supporting `--json`, `--schema`) to `agent_workflows/cli.py`, add layout consistency checking to `check_engine.py` / `doctor.py`, and author unit tests in `tests/test_cli_layout.py`.
 
 ## Goal
 

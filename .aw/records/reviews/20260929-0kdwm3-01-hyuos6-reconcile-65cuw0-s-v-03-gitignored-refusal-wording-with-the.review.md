@@ -1,11 +1,9 @@
+---
+subject: hyuos6
+subject_type: ipd
+---
+<!-- aw-managed: review metadata lives in .aw/records/meta/hyuos6.jsonl; use aw show hyuos6; agents read .aw/AGENT_QUICKSTART.md -->
 # Review findings: plan hyuos6
-
-- Subject-Id: hyuos6
-- Subject-Type: ipd
-- Reviewed-At: 2026-09-30
-- Reviewer: opencode/its_direct/pt3-claude-opus-5-1m-us
-- Verdict: APPROVE WITH REVISIONS APPLIED
-- Findings: PR-501 (HIGH, fixed), PR-502 (HIGH, fixed), PR-503 (MEDIUM, fixed), PR-504 (LOW, fixed)
 
 ## Round 1
 

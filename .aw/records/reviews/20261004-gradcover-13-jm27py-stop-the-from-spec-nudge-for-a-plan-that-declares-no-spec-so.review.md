@@ -1,11 +1,9 @@
+---
+subject: jm27py
+subject_type: ipd
+---
+<!-- aw-managed: review metadata lives in .aw/records/meta/jm27py.jsonl; use aw show jm27py; agents read .aw/AGENT_QUICKSTART.md -->
 # Review findings: plan jm27py
-
-- Subject-Id: jm27py
-- Subject-Type: ipd
-- Reviewed-At: 2026-10-04
-- Reviewer: opencode/its_direct/pt3-claude-opus-5.5-1m-us
-- Verdict: APPROVE WITH REVISIONS APPLIED
-- Findings: PR-001 (HIGH, fixed), PR-002 (MEDIUM, fixed), PR-003 (MEDIUM, fixed), PR-004 (LOW, fixed), PR-005 (LOW, fixed)
 
 ## Round 1
 

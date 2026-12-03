@@ -1,17 +1,8 @@
 ---
 id: xn6f6u
-created: 20260908
-set: awmetastore
-order: 03
-topic: [artifact-storage, token-cost, history, schema]
-model: gemini31prohigh
-kind: research-report
 status: reference
-outcome: adopted
-summary: Gemini 3.1 Pro High: move Workflow history into per-artifact JSONL sidecars under a history dir keyed by id6, keep front matter inline
-consumed-by: [ms06pi, tk1gqo]
 ---
-
+<!-- aw-managed: metadata lives in .aw/records/meta/xn6f6u.jsonl; use `aw show xn6f6u`; agents read .aw/AGENT_QUICKSTART.md -->
 <!-- PROVENANCE: verbatim external artifact, adopted from `.aw/inbox/awmetastore-research-report.gemini31prohigh.agy.md`
      on 2026-09-08 in answer to research prompt `27rjro`. Author: Gemini 3.1 Pro High (via agy).
      Preserved AS RECEIVED per the research README's external-artifacts rule, so its own
@@ -21,6 +12,10 @@ consumed-by: [ms06pi, tk1gqo]
 # Research Report: Tool-Owned Artifact Metadata Storage
 
 Based on the investigation into `agent-workflows` and the provided constraints, here is the recommendation for where tool-owned artifact metadata should live.
+
+## Summary
+
+Gemini 3.1 Pro High: move Workflow history into per-artifact JSONL sidecars under a history dir keyed by id6, keep front matter inline
 
 ## 1. Recommendation
 

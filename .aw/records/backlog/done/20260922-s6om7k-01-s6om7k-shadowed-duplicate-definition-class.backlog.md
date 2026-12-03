@@ -1,16 +1,8 @@
-- Id: s6om7k
-- Status: done
-- Graduated-To: s6om7k
-- Set: s6om7k
-- Priority: low
-- Work-Kind: chore
-- Summary: oc_runipd carried a duplicate locked_run definition that shadowed its own wrapper
-
-## Workflow history
-- 2026-10-02 done (aw backlog): closed by aw agy run: IPD szkgb8 executed (every IPD carrier is executed and this run executed .aw/records/plans/executed/20260930-s6om7k-01-szkgb8-enforce-the-no-duplicate-top-level-definition-property-in-ci.ipd.md); evidence .aw/records/plans/executed/20260930-s6om7k-01-szkgb8-enforce-the-no-duplicate-top-level-definition-property-in-ci.ipd.md
-- 2026-09-30 set (aw backlog): graduated by run run-20260930T053053Z-3200037: szkgb8
-- 2026-09-22 created (aw backlog): oc_runipd carried a duplicate locked_run definition that shadowed its own wrapper
-
+---
+id: s6om7k
+status: done
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/s6om7k.jsonl; use `aw show s6om7k`; agents read .aw/AGENT_QUICKSTART.md -->
 Found and FIXED while executing plan li44r9 (hostdedup Order 01). Filed for the CLASS, since the
 instance is closed.
 
@@ -34,3 +26,7 @@ SUGGESTED FIX: a cheap repo-wide assertion that no module in `agent_workflows/` 
 top-level symbol twice. That is a few lines of AST over `ast.Module.body`, catches this class
 everywhere rather than per tranche, and would have caught this instance without the tranche-specific
 guard existing.
+
+## Summary
+
+oc_runipd carried a duplicate locked_run definition that shadowed its own wrapper

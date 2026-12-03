@@ -41,6 +41,7 @@ def _build_offline_fixture(tmp_path: Path) -> Path:
         json.dumps(
             {
                 "schema_version": 2,
+                "metadata_schema": 2,
                 "preset": "private-target",
                 "role": "target",
                 "placements": {
@@ -59,68 +60,53 @@ def _build_offline_fixture(tmp_path: Path) -> Path:
         encoding="utf-8",
     )
 
-    recs = repo / ".aw" / "records"
-    for sub in ("plans/pending", "specs/approved", "backlog/open"):
-        (recs / sub).mkdir(parents=True, exist_ok=True)
-
-    (
-        recs / "plans" / "pending" / "20261101-off-01-off001-offline-plan.ipd.md"
-    ).write_text(
-        RecordBuilder().plan(
-            title="Offline Plan",
-            when="2026-11-01",
-            plan_role="child",
-            scope_paths="tests/test_readers_offline.py",
-            item_dependencies="none",
-            status="draft",
-            work_kind="chore",
-            priority="low",
-            set="off",
-            order=1,
-            highest_e_allocated="01",
-            author="tester",
-            review_depth="simple",
-            id6="off001",
-            history=["- 2026-11-01 draft (tester): created"],
-            open_questions="None.",
-            body="## Goal\n\nConfirm offline readers succeed without network or model hosts.\n\n## Detailed Implementation Checklist (TODO)\n\n- [ ] E-01 Execute offline reader\n  - Depends on: none\n  - Expected outcome: command exits 0\n  - Execution state: pending\n\n## Project conventions discovered (Step 0)\n\n- None.\n\n## Findings\n\n- None.\n\n## Proposed changes (ordered, validatable)\n\n1. Run offline reader.\n\n## Deferred / out of scope (with reason)\n\nNone.\n\n## Scope check\n\n- Over-scope: none.\n- Under-scope: none.\n\n## Required tests / validation\n\nRun pytest.\n\n## Spec / documentation sync\n\nN/A.\n\n## Validation and cross-check (verify before reporting done)\n\n- [ ] V-01 validates E-01\n  - Required evidence: paste pytest output\n  - Observed evidence:\n  - Result: pending\n\n## Approval and execution gate\n\n- Size assessment: standard\n- Cohesion rationale: not required",
-            text_only=True,
-        ),
-        encoding="utf-8",
+    builder = RecordBuilder(repo)
+    builder.plan(
+        title="Offline Plan",
+        when="2026-11-01",
+        plan_role="child",
+        scope_paths="tests/test_readers_offline.py",
+        item_dependencies="none",
+        status="draft",
+        work_kind="chore",
+        priority="low",
+        set="off",
+        order=1,
+        slug="offline-plan",
+        highest_e_allocated="01",
+        author="tester",
+        review_depth="simple",
+        id6="off001",
+        history=["- 2026-11-01 draft (tester): created"],
+        open_questions="None.",
+        body="## Goal\n\nConfirm offline readers succeed without network or model hosts.\n\n## Detailed Implementation Checklist (TODO)\n\n- [ ] E-01 Execute offline reader\n  - Depends on: none\n  - Expected outcome: command exits 0\n  - Execution state: pending\n\n## Project conventions discovered (Step 0)\n\n- None.\n\n## Findings\n\n- None.\n\n## Proposed changes (ordered, validatable)\n\n1. Run offline reader.\n\n## Deferred / out of scope (with reason)\n\nNone.\n\n## Scope check\n\n- Over-scope: none.\n- Under-scope: none.\n\n## Required tests / validation\n\nRun pytest.\n\n## Spec / documentation sync\n\nN/A.\n\n## Validation and cross-check (verify before reporting done)\n\n- [ ] V-01 validates E-01\n  - Required evidence: paste pytest output\n  - Observed evidence:\n  - Result: pending\n\n## Approval and execution gate\n\n- Size assessment: standard\n- Cohesion rationale: not required",
     )
 
-    (
-        recs / "specs" / "approved" / "20261101-ofs001-01-ofs001-offline-spec.spec.md"
-    ).write_text(
-        RecordBuilder().spec(
-            title="Offline Spec",
-            when="2026-11-01",
-            id6="ofs001",
-            status="approved",
-            set="ofs001",
-            order=1,
-            history=["- 2026-11-01 approved (by-human): approved"],
-            body="## Overview\n\nOffline spec body.",
-            text_only=True,
-        ),
-        encoding="utf-8",
+    builder.spec(
+        title="Offline Spec",
+        when="2026-11-01",
+        id6="ofs001",
+        status="approved",
+        disposition="approved",
+        set="ofs001",
+        order=1,
+        slug="offline-spec",
+        history=["- 2026-11-01 approved (by-human): approved"],
+        body="## Overview\n\nOffline spec body.",
     )
 
-    (
-        recs / "backlog" / "open" / "20261101-ofb-01-ofb001-offline-item.backlog.md"
-    ).write_text(
-        RecordBuilder().backlog(
-            id6="ofb001",
-            status="open",
-            set="ofb",
-            priority="low",
-            work_kind="chore",
-            summary="Offline backlog item",
-            when="2026-11-01",
-            body="### Problem Statement\n\nOffline backlog body.",
-            text_only=True,
-        ),
-        encoding="utf-8",
+    builder.backlog(
+        id6="ofb001",
+        status="open",
+        disposition="open",
+        set="ofb",
+        order=1,
+        slug="offline-item",
+        priority="low",
+        work_kind="chore",
+        summary="Offline backlog item",
+        when="2026-11-01",
+        body="### Problem Statement\n\nOffline backlog body.",
     )
 
     return repo

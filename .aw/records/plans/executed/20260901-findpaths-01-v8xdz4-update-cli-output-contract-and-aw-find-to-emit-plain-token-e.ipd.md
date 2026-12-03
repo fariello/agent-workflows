@@ -1,24 +1,17 @@
+---
+id: v8xdz4
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/v8xdz4.jsonl; use `aw show v8xdz4`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Update CLI output contract and aw find to emit plain token-efficient paths for discovery
 
-- Date: 2026-09-01
-- Kind: child
-- Concern: For file path discovery (e.g. searching artifacts by id6, Set, or selector via `aw find`), wrapping outputs in verbose JSON schemas consumes excess tokens and LLM parsing effort. Plain, newline-delimited repo-relative paths are strictly more token-efficient and ergonomic for agents.
-- Scope: Update `docs/cli-output-contract.md` to clarify the boundary between verification/mutation receipts and path discovery. Update `aw find` in `agent_workflows/cli.py` to support `--paths` (`-p`) and emit clean repo-relative paths (e.g. `.aw/records/...`) when querying paths or under `--agent` / `--paths`, while preserving `--json` and human interactive table views. Add unit test coverage.
-- Scope-Paths: docs/cli-output-contract.md, agent_workflows/cli.py, tests/test_cli_find.py
-- Item-Dependencies: none
-- Status: executed
-- Set: findpaths
-- Order: 1
-- Highest E allocated: 03
-- Author: antigravity
-- Id: v8xdz4
+## Concern
 
-## Workflow history
-- 2026-09-01 executed (antigravity): finalize plan v8xdz4 for bare path discovery and contract update
+For file path discovery (e.g. searching artifacts by id6, Set, or selector via `aw find`), wrapping outputs in verbose JSON schemas consumes excess tokens and LLM parsing effort. Plain, newline-delimited repo-relative paths are strictly more token-efficient and ergonomic for agents.
 
-- 2026-09-01 draft (antigravity): created.
-- 2026-09-01 to-review (antigravity): authored complete plan.
-- 2026-09-01 approved (antigravity): human approval attested per user directive.
+## Scope
+
+Update `docs/cli-output-contract.md` to clarify the boundary between verification/mutation receipts and path discovery. Update `aw find` in `agent_workflows/cli.py` to support `--paths` (`-p`) and emit clean repo-relative paths (e.g. `.aw/records/...`) when querying paths or under `--agent` / `--paths`, while preserving `--json` and human interactive table views. Add unit test coverage.
 
 ## Goal
 

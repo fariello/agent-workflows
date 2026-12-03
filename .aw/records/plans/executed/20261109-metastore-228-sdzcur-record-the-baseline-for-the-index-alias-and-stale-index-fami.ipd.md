@@ -1,33 +1,19 @@
+---
+id: sdzcur
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/sdzcur.jsonl; use `aw show sdzcur`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Record the baseline for the INDEX alias and stale-index family
-
-- Date: 2026-11-09
-- Kind: child
-- Concern: The finishing item of `q6epwc` (E-17) compares the `aw check all` rule multisets after the family's edits against a baseline taken BEFORE any edit. `.aw/state/` is gitignored and does not travel between lane worktrees, so after the round-3 split the baseline must be committed inside a plan file that every later part can read. This is the first part of the round-3 split of `q6epwc` (Order 41), carrying `q6epwc` E-01.
-- Scope: run the read-only baseline commands and write their results into this plan's Findings table F-28, then commit this plan file. EXCLUDES every code or test edit (Orders 220 to 227 and 229 of the split).
-- Scope-Paths: .aw/records/plans/pending/20261109-metastore-228-sdzcur-record-the-baseline-for-the-index-alias-and-stale-index-fami.ipd.md
-- Item-Dependencies: executed:1ajqaa, executed:59aiyh, executed:dcerjg, executed:ffceq0, executed:g5hpbb, executed:t4gl15
-- Status: executed
-- Readiness: go-pending-approval
-- Review-Depth: complex
-- From-Spec: 4sd62s
-- Work-Kind: feature
-- Priority: high
-- Blocks-Release: next
-- Set: metastore
-- Order: 228
-- Highest E allocated: 02
-- Author: opencode its_direct/pt3-claude-opus-5.5-1m-us
-- Id: sdzcur
 
 > Reviewed and proofread per the technical writing standard, `.aw/system/workflows/technical-writing/technical-writing.md`, including requirement 12 (diagrams).
 
-## Workflow history
-- 2026-11-23 executed (aw agy run model=Gemini-4-Neon-High): aw agy run self-finalize: sdzcur verified (set metastore, attempt 1).
-- 2026-11-16 approved (aw set): status set to approved
+## Concern
 
-- 2026-11-14 reviewed (aw set): APPROVE WITH REVISIONS APPLIED; PR-001..PR-005 FIXED
-- 2026-11-14 /plan-review (antigravity/gemini-3.8-flash): APPROVE WITH REVISIONS APPLIED; PR-001..PR-005 FIXED; review record .aw/records/reviews/20261109-metastore-228-sdzcur-record-the-baseline-for-the-index-alias-and-stale-index-fami.review.md
-- 2026-11-09 to-review (opencode its_direct/pt3-claude-opus-5.5-1m-us): split from q6epwc (round 3, research nj8zdp guidance).
+The finishing item of `q6epwc` (E-17) compares the `aw check all` rule multisets after the family's edits against a baseline taken BEFORE any edit. `.aw/state/` is gitignored and does not travel between lane worktrees, so after the round-3 split the baseline must be committed inside a plan file that every later part can read. This is the first part of the round-3 split of `q6epwc` (Order 41), carrying `q6epwc` E-01.
+
+## Scope
+
+run the read-only baseline commands and write their results into this plan's Findings table F-28, then commit this plan file. EXCLUDES every code or test edit (Orders 220 to 227 and 229 of the split).
 
 ## Goal
 

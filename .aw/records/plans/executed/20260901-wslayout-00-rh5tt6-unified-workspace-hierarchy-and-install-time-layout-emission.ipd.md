@@ -1,35 +1,17 @@
+---
+id: rh5tt6
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/rh5tt6.jsonl; use `aw show rh5tt6`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Unified Workspace Hierarchy and Install-Time Layout Emission Orchestrator
 
-- Date: 2026-09-01
-- Kind: orchestrator
-- Concern: Workspace layout definitions are currently fragmented across 5 Python modules and inaccessible to non-Python tooling. Spec kw5y2s establishes a single-source Python layout model in layout.py and install-time emission of .aw/system/layout.json and schema for non-Python tools.
-- Scope: Coordinate execution of the 5-plan child set wslayout implementing Spec kw5y2s across core modeling, internal module consolidation, install-time emission, and CLI surface.
-- Scope-Paths: agent_workflows/layout.py, agent_workflows/artifact_types.py, agent_workflows/selectors.py, agent_workflows/record_producers.py, agent_workflows/project_schema.py, agent_workflows/engine.py, agent_workflows/cli.py, agent_workflows/check_engine.py, agent_workflows/command_surface.py, agent_workflows/doctor.py, .aw/.gitignore, tests/
-- Item-Dependencies: none
-- Status: executed
-- Readiness: go-pending-approval
-- Set: wslayout
-- Order: 0
-- Highest E allocated: 02
-- Author: antigravity
-- Id: rh5tt6
-- From-Spec: kw5y2s
+## Concern
 
-## Workflow history
-- 2026-09-08 executed (aw oc run): RETIRED as the orchestrator rollup step of a runner Set completion, not executed by an agent: every child of Set wslayout reached executed, so the runner (run run-20260908T030809Z-1812970) retired this Order-0 plan as bookkeeping. Its own E-*/V-* items were NOT performed; the runner superseded them by enforcing the ordering, the isolation and the per-child merge gate. Justifying children: wpu5zu, zvk796, rodj06, hauwqh, 30jug9.
-- 2026-09-05 approved (aw set): status set to approved
-- 2026-09-04 reviewed (opencode/its_direct/pt3-claude-opus-5-1m-us): /plan-review round 5 (orchestrator rh5tt6 only): APPROVE WITH REVISIONS APPLIED; PR-024..PR-030 all FIXED. The round-4 spec-gate REOPENING is STALE: kw5y2s was re-approved --by-human 459s AFTER the plans were demoted (298be4b2 -> 3e05c2ba), so ipd-lifecycle.md:16 is satisfied and readiness moves no-go -> go-pending-approval. PR-024 HIGH: stale reopened-gate claim, fixed here and in all five children. PR-025 HIGH: Scope-Paths union claim was FALSE (missing .aw/.gitignore, command_surface.py, doctor.py). PR-026 HIGH: emission has TWO CLI install paths (aw setup via cli._install_one), so the call must sit inside install_into_repo. PR-027 HIGH: 'root .gitignore untouched' asserted something false about the installer, and .aw/.gitignore is GENERATED so hauwqh must edit the template AND the back-fill list. PR-028 MEDIUM: engine.install() survived in OQ-03 after round 4 claimed it corrected. PR-029 MEDIUM: stale collision/count baselines re-measured (16 not 6 lifecycle diagnostics; 2r306y not e32j35). PR-030 MEDIUM: contract clause 1 called two resolved child OQs open, and the honesty rule was missing. Five children remain Status: to-review and were NOT review candidates this round.
-- 2026-09-04 to-review (aw set): Applied deterministic plan-review repairs; controlling spec kw5y2s awaits renewed human approval.
+Workspace layout definitions are currently fragmented across 5 Python modules and inaccessible to non-Python tooling. Spec kw5y2s establishes a single-source Python layout model in layout.py and install-time emission of .aw/system/layout.json and schema for non-Python tools.
 
-- 2026-09-04 reviewed (antigravity): /aw plan-review-long: APPROVE WITH REVISIONS APPLIED; PR-019..PR-023 fixed across Set (all 5 children reviewed and brought to Status: reviewed with execution contracts and readiness; F-9 advisory resolved).
-- 2026-09-02 reviewed (aw set): plan-review round 2 (orchestrator): APPROVE WITH REVISIONS APPLIED; PR-010..PR-014 fixed; spec kw5y2s now approved so the round-1 external gate is cleared
+## Scope
 
-- 2026-09-01 draft (antigravity): created orchestrator.
-- 2026-09-01 to-review (antigravity): authored complete orchestrator plan.
-- 2026-09-01 /plan-review (opencode/its_direct/pt3-claude-opus-5-1m-us): REJECT - NEEDS REPLAN; PR-001..PR-008. Author-phase lint conforming for all six plans; every finding is semantic. Review record: .aw/records/reviews/20260901-wslayout-00-rh5tt6-unified-workspace-hierarchy-and-install-time-layout-emission.review.md
-- 2026-09-01 /plan-review question loop (maintainer): OQ-1 and OQ-2 asked interactively and ANSWERED, so neither remains blocking. OQ-1 = UNION vocabulary (keep `roadmaps`, add `reviews`/`backlog`/`other`). OQ-2 = emitted layout files GITIGNORED via the framework-owned `.aw/.gitignore`. Verdict unchanged (the remaining findings still require a replan).
-- 2026-09-01 /plan-review revisions applied (opencode/its_direct/pt3-claude-opus-5-1m-us): verdict revised REJECT -> APPROVE WITH REVISIONS APPLIED after the maintainer challenged the REPLAN call; all eight findings FIXED in place (no rewrite needed). review-finalize lint conforming; bare suite 4004 passed. Execution still gated on maintainer approval of spec kw5y2s (ipd-lifecycle.md:16).
-- 2026-09-01 reviewed (opencode/its_direct/pt3-claude-opus-5-1m-us): /plan-review ROUND 2 at HEAD `12159af5`, scoped to the ORCHESTRATOR: APPROVE WITH REVISIONS APPLIED; PR-010..PR-014 all FIXED. THE ROUND-1 BLOCKER IS CLEARED: spec `kw5y2s` is now `approved` `--by-human`, so `ipd-lifecycle.md:16` is satisfied and readiness moves NO-GO -> GO - PENDING HUMAN APPROVAL. Round 1's fixes were VERIFIED against the children rather than trusted (dependencies reconciled, union vocabulary pinned, the two missing test files now created by their owners, `test_setup_repo_cli.py` dropped), and the union claim was re-measured against live code (10 + 9 -> 12 = eleven classes plus the `records` carve-out; exclusions exactly seven). PR-010 HIGH: the orchestrator had NO execution contract; added ten clauses including a scope fence, the honesty rule, path-scoped commits, and the expected-`tk1gqo`-diagnostic note, plus the two MEASURED live scope collisions (`e32j35` on `selectors.py`, `6knsrx` on `engine.py`) with per-child re-measurement required. PR-011 HIGH: both V-items were unfalsifiable one-liners; V-01 now demands per-child executed-path, status, lint and NON-EMPTY child evidence, and V-02 demands the end-to-end install/gitignore/read/absent proof that no child owns. PR-012 MEDIUM: completion criteria still asserted `aw setup-repo` bakes files, contradicting round 1's own PR-003 fix. PR-013 MEDIUM: cross-IPD validation was four vague bullets, now five falsifiable cross-cutting assertions with measured baselines. PR-014 LOW: prose-bullet Findings converted to the evidence table the template expects. Status to-review -> reviewed. Review record round 2 appended.
+Coordinate execution of the 5-plan child set wslayout implementing Spec kw5y2s across core modeling, internal module consolidation, install-time emission, and CLI surface.
 
 ## Goal
 

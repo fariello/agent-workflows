@@ -19,6 +19,64 @@ REPO = Path(__file__).resolve().parent.parent
 FIX = REPO / "tests" / "fixtures" / "attnview"
 
 
+def _legacy_spec(
+    *,
+    title: str = "Sample Spec",
+    status: str = "draft",
+    author: str = "test",
+    extra_bullets: dict[str, str] | None = None,
+    body: str = "",
+) -> str:
+    """Literal legacy bullet-format spec input for tests whose subject is legacy-bullet validation."""
+    lines = [
+        f"# Spec: {title}",
+        "",
+        "- Date: 2026-08-08",
+        f"- Status: {status}",
+        f"- Author: {author}",
+    ]
+    for k, v in (extra_bullets or {}).items():
+        lines.append(f"- {k}: {v}")
+    lines.extend(
+        [
+            "",
+            "## Workflow history",
+            f"- 2026-08-08 {status} ({author}): created.",
+            "",
+        ]
+    )
+    if body:
+        lines.append(body)
+        lines.append("")
+    return "\n".join(lines)
+
+
+def _legacy_release(
+    *,
+    version: str = "9.9.9",
+    status: str = "planned",
+    id6: str = "rel123",
+    summary_bullet: str | None = None,
+    summary_prose: str | None = None,
+) -> str:
+    """Literal legacy bullet-format release input for tests whose subject is legacy-bullet validation."""
+    lines = [
+        f"# Release: {version}",
+        "",
+        f"- Id: {id6}",
+        f"- Version: {version}",
+        f"- Status: {status}",
+    ]
+    if summary_bullet is not None:
+        lines.append(f"- Summary: {summary_bullet}")
+    lines.extend(
+        ["", "## Workflow history", "- 2026-08-08 created (test): initial.", ""]
+    )
+    if summary_prose is not None:
+        lines.extend(["## Summary", summary_prose, ""])
+    return "\n".join(lines)
+
+
 class TestSpecsReleasesUnsafeField(unittest.TestCase):
     def test_spec_scope_unsafe_shapes(self):
         shapes = {
@@ -28,16 +86,7 @@ class TestSpecsReleasesUnsafeField(unittest.TestCase):
             "c1-control": "scope\x85value",
         }
         for shape_name, val in shapes.items():
-            text = RecordBuilder().spec(
-                title="Sample Spec",
-                when="2026-08-08",
-                status="draft",
-                author="test",
-                history=["- 2026-08-08 draft (test): created."],
-                body="",
-                raw_fields={"Scope": val},
-                text_only=True,
-            )
+            text = _legacy_spec(extra_bullets={"Scope": val})
             drift = specs.validate_spec(Path("tests/spec.md"), text)
             rules = [d.rule for d in drift]
             self.assertEqual(
@@ -53,16 +102,7 @@ class TestSpecsReleasesUnsafeField(unittest.TestCase):
 
     def test_spec_scope_conforming_boundary(self):
         val = "x" * A.MAX_PROSE_DESCRIPTIVE_LEN
-        text = RecordBuilder().spec(
-            title="Sample Spec",
-            when="2026-08-08",
-            status="draft",
-            author="test",
-            history=["- 2026-08-08 draft (test): created."],
-            body="",
-            raw_fields={"Scope": val},
-            text_only=True,
-        )
+        text = _legacy_spec(extra_bullets={"Scope": val})
         drift = specs.validate_spec(Path("tests/spec.md"), text)
         self.assertEqual(drift, [])
 
@@ -74,16 +114,7 @@ class TestSpecsReleasesUnsafeField(unittest.TestCase):
             "c1-control": "sum\x85value",
         }
         for shape_name, val in shapes.items():
-            text = RecordBuilder().spec(
-                title="Sample Spec",
-                when="2026-08-08",
-                status="draft",
-                author="test",
-                history=["- 2026-08-08 draft (test): created."],
-                body="",
-                raw_fields={"Summary": val},
-                text_only=True,
-            )
+            text = _legacy_spec(extra_bullets={"Summary": val})
             drift = specs.validate_spec(Path("tests/spec.md"), text)
             rules = [d.rule for d in drift]
             self.assertEqual(
@@ -99,16 +130,7 @@ class TestSpecsReleasesUnsafeField(unittest.TestCase):
 
     def test_spec_summary_conforming(self):
         val = "Conforming summary text within 300 characters"
-        text = RecordBuilder().spec(
-            title="Sample Spec",
-            when="2026-08-08",
-            status="draft",
-            author="test",
-            history=["- 2026-08-08 draft (test): created."],
-            body="",
-            raw_fields={"Summary": val},
-            text_only=True,
-        )
+        text = _legacy_spec(extra_bullets={"Summary": val})
         drift = specs.validate_spec(Path("tests/spec.md"), text)
         self.assertEqual(drift, [])
 
@@ -120,17 +142,7 @@ class TestSpecsReleasesUnsafeField(unittest.TestCase):
             "c1-control": "rel\x85val",
         }
         for shape_name, val in shapes.items():
-            text = RecordBuilder().release(
-                id6="rel123",
-                version="9.9.9",
-                status="planned",
-                summary="",
-                when="2026-08-08",
-                body="# Release: 9.9.9\n",
-                history=["- 2026-08-08 created (test): initial."],
-                raw_fields={"Summary": val},
-                text_only=True,
-            )
+            text = _legacy_release(summary_bullet=val)
             drift = releases.validate_release(Path("tests/release.md"), text)
             rules = [d.rule for d in drift]
             self.assertEqual(
@@ -146,17 +158,7 @@ class TestSpecsReleasesUnsafeField(unittest.TestCase):
 
     def test_release_bullet_conforming(self):
         val = "Conforming release summary bullet"
-        text = RecordBuilder().release(
-            id6="rel123",
-            version="9.9.9",
-            status="planned",
-            summary="",
-            when="2026-08-08",
-            body="# Release: 9.9.9\n",
-            history=["- 2026-08-08 created (test): initial."],
-            raw_fields={"Summary": val},
-            text_only=True,
-        )
+        text = _legacy_release(summary_bullet=val)
         drift = releases.validate_release(Path("tests/release.md"), text)
         self.assertEqual(drift, [])
 
@@ -168,9 +170,8 @@ class TestSpecsReleasesUnsafeField(unittest.TestCase):
             "c1-control": "prose\x85val",
         }
         for shape_name, val in control_shapes.items():
-            text = (
-                RecordBuilder()
-                .release(
+            with tempfile.TemporaryDirectory() as tmp:
+                p = RecordBuilder(Path(tmp)).release(
                     id6="rel123",
                     version="9.9.9",
                     status="planned",
@@ -178,11 +179,12 @@ class TestSpecsReleasesUnsafeField(unittest.TestCase):
                     when="2026-08-08",
                     body="# Release: 9.9.9\n\n## Summary\n__SUMMARY_PROSE__\n",
                     history=["- 2026-08-08 created (test): initial."],
-                    text_only=True,
                 )
-                .replace("__SUMMARY_PROSE__", val, 1)
-            )
-            drift = releases.validate_release(Path("tests/release.md"), text)
+                text = p.read_text(encoding="utf-8").replace(
+                    "__SUMMARY_PROSE__", val, 1
+                )
+                p.write_text(text, encoding="utf-8")
+                drift = releases.validate_release(p, text)
             rules = [d.rule for d in drift]
             self.assertEqual(
                 rules,
@@ -198,17 +200,19 @@ class TestSpecsReleasesUnsafeField(unittest.TestCase):
         # Deliberate length asymmetry: 400-char prose without control characters must NOT flag (F-13, OQ-04)
         prose_400 = "Valid prose paragraph. " * 18  # > 400 chars
         self.assertGreater(len(prose_400), 400)
-        text_400 = RecordBuilder().release(
-            id6="rel123",
-            version="9.9.9",
-            status="planned",
-            summary="",
-            when="2026-08-08",
-            body=f"# Release: 9.9.9\n\n## Summary\n{prose_400}\n",
-            history=["- 2026-08-08 created (test): initial."],
-            text_only=True,
-        )
-        drift_400 = releases.validate_release(Path("tests/release.md"), text_400)
+        with tempfile.TemporaryDirectory() as tmp:
+            p_400 = RecordBuilder(Path(tmp)).release(
+                id6="rel123",
+                version="9.9.9",
+                status="planned",
+                summary="",
+                when="2026-08-08",
+                body=f"# Release: 9.9.9\n\n## Summary\n{prose_400}\n",
+                history=["- 2026-08-08 created (test): initial."],
+            )
+            drift_400 = releases.validate_release(
+                p_400, p_400.read_text(encoding="utf-8")
+            )
         self.assertEqual(
             drift_400, [], "Prose summary is deliberately unbounded in length"
         )
@@ -219,16 +223,8 @@ class TestSpecsReleasesUnsafeField(unittest.TestCase):
         # the `- Scope:` line is seen as 'legit' (safe, bounded, control-char-free).
         # The checker therefore yields NO attention.unsafe-field drift.
         # This vector can ONLY be closed at write-time (Order 01 / uz05bl), not by checkers.
-        smuggled_text = RecordBuilder().spec(
-            title="Sample Spec",
-            when="2026-08-08",
-            status="draft",
-            author="test",
-            blocks_release="next",
-            history=["- 2026-08-08 draft (test): created."],
-            body="",
-            raw_fields={"Scope": "legit"},
-            text_only=True,
+        smuggled_text = _legacy_spec(
+            extra_bullets={"Scope": "legit", "Blocks-Release": "next"}
         )
         drift = specs.validate_spec(Path("tests/spec.md"), smuggled_text)
         rules = [d.rule for d in drift]
@@ -243,16 +239,18 @@ class TestSpecsReleasesUnsafeField(unittest.TestCase):
         # search, so it extracts the ANSI value!
         # This two-sided test pins the checker's deliberate metadata bound and proves the
         # renderer's input set is wider, which carrier llnvwj is responsible for escaping.
-        body_scope_text = RecordBuilder().spec(
-            title="body-scope-spec",
-            when="2026-08-08",
-            status="draft",
-            author="fixture",
-            history=["- 2026-08-08 draft (fixture): created."],
-            body="## Section 1\n\n- Scope: red\x1b[31mINJECTED\x1b[0m",
-            text_only=True,
-        )
-        drift = specs.validate_spec(Path("tests/spec.md"), body_scope_text)
+        with tempfile.TemporaryDirectory() as tmp:
+            p = RecordBuilder(Path(tmp)).spec(
+                id6="sp1001",
+                title="body-scope-spec",
+                when="2026-08-08",
+                status="draft",
+                author="fixture",
+                history=["- 2026-08-08 draft (fixture): created."],
+                body="## Section 1\n\n- Scope: red\x1b[31mINJECTED\x1b[0m",
+            )
+            body_scope_text = p.read_text(encoding="utf-8")
+            drift = specs.validate_spec(p, body_scope_text)
         self.assertEqual(
             drift, [], "validate_spec metadata bound must ignore body - Scope:"
         )
@@ -277,23 +275,23 @@ class TestSpecsReleasesUnsafeField(unittest.TestCase):
 
     def test_non_regression_metadata_region_bound(self):
         # A spec quoting `- Scope: <301 chars>` inside a fenced block after a `## ` heading yields []
-        quoted_text = RecordBuilder().spec(
-            title="Sample Spec",
-            when="2026-08-08",
-            status="draft",
-            author="test",
-            history=["- 2026-08-08 draft (test): created."],
-            body="## 1. Documentation\n\nExample:\n```\n- Scope: "
-            + ("x" * 301)
-            + "\n```\n",
-            text_only=True,
-        )
-        drift = specs.validate_spec(Path("tests/spec.md"), quoted_text)
+        with tempfile.TemporaryDirectory() as tmp:
+            p = RecordBuilder(Path(tmp)).spec(
+                id6="sp1002",
+                title="Sample Spec",
+                when="2026-08-08",
+                status="draft",
+                author="test",
+                history=["- 2026-08-08 draft (test): created."],
+                body="## 1. Documentation\n\nExample:\n```\n- Scope: "
+                + ("x" * 301)
+                + "\n```\n",
+            )
+            drift = specs.validate_spec(p, p.read_text(encoding="utf-8"))
         self.assertEqual(drift, [])
 
     def test_non_regression_valid_specs_fixtures(self):
         # Every valid spec status built via RecordBuilder validates clean
-        builder = RecordBuilder()
         statuses = (
             "approved",
             "deferred",
@@ -306,7 +304,9 @@ class TestSpecsReleasesUnsafeField(unittest.TestCase):
             "to-review",
         )
         with tempfile.TemporaryDirectory() as tmp:
-            for spec_status in statuses:
+            builder = RecordBuilder(Path(tmp))
+            valid_specs = []
+            for idx, spec_status in enumerate(statuses, start=1):
                 extra: dict[str, str] = (
                     {
                         "gate_kind": "issue",
@@ -316,7 +316,9 @@ class TestSpecsReleasesUnsafeField(unittest.TestCase):
                     if spec_status == "deferred"
                     else {}
                 )
-                text = builder.spec(
+                p = builder.spec(
+                    id6=f"sp200{idx}",
+                    slug=spec_status,
                     status=spec_status,
                     history=[
                         {
@@ -326,12 +328,10 @@ class TestSpecsReleasesUnsafeField(unittest.TestCase):
                             "message": "created.",
                         }
                     ],
-                    text_only=True,
                     **extra,
                 )
-                assert isinstance(text, str)
-                (Path(tmp) / f"{spec_status}.md").write_text(text, encoding="utf-8")
-            valid_specs = list(Path(tmp).glob("*.md"))
+                assert isinstance(p, Path)
+                valid_specs.append(p)
             self.assertTrue(len(valid_specs) > 0)
             for f in valid_specs:
                 drift = specs.validate_spec(f, f.read_text(encoding="utf-8"))

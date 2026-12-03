@@ -1,33 +1,19 @@
+---
+id: 830wku
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/830wku.jsonl; use `aw show 830wku`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Build the m0001 short-description validation
-
-- Date: 2026-11-09
-- Kind: child
-- Concern: Spec `4sd62s` 4.2 SAFEGUARDS require every model-generated `short_description` to be refused when it is too long, holds a newline or control character, or leaks a path, user name or host name. Plan `odeo9z` owned this as its E-05 beside five other items (6 E-items); research `nj8zdp` guidance (at most 5 E-items per plan) moves it here, split from `odeo9z` in round 3 on 2026-11-09. It is a pure function with no dependency on the journal or the model call, so it can be built first.
-- Scope: Create `agent_workflows/migrations/m0001_describe.py` with `normalize_description`, `build_describe_ruleset`, and `validate(text, repo, *, ruleset=None) -> str | None`, plus unit tests in `tests/test_m0001_describe.py` (executed before `odeo9z`, which depends on `executed:830wku`). EXCLUDES: the prompt, journal, tool-less call and regenerate-once rule (`odeo9z`); wiring, CLI options and the real trial (`ya4ee4`).
-- Scope-Paths: agent_workflows/migrations/m0001_describe.py, tests/test_m0001_describe.py, .aw/records/plans/pending/20261109-metastore-106-830wku-build-the-m0001-short-description-validation.ipd.md
-- Item-Dependencies: executed:dcerjg
-- Status: executed
-- Readiness: go-pending-approval
-- Review-Depth: complex
-- From-Spec: 4sd62s
-- Work-Kind: feature
-- Priority: high
-- Blocks-Release: next
-- Set: metastore
-- Order: 106
-- Highest E allocated: 01
-- Author: opencode its_direct/pt3-claude-opus-5.5-1m-us
-- Id: 830wku
 
 > Write and proofread this plan per the technical writing standard, `.aw/system/workflows/technical-writing/technical-writing.md` (`.agents/workflows/technical-writing/technical-writing.md` in a legacy-layout install), including requirement 12 (diagrams).
 
-## Workflow history
-- 2026-11-17 executed (aw agy run model=Gemini-4-Hydrogen-High): aw agy run self-finalize: 830wku verified (set metastore, attempt 1).
-- 2026-11-16 approved (aw set): status set to approved
-- 2026-11-14 reviewed (antigravity/gemini-4-carbon): /plan-review (antigravity/gemini-4-carbon): APPROVE WITH REVISIONS APPLIED; PR-001, PR-002, PR-003, PR-004
+## Concern
 
-- 2026-11-09 to-review (opencode its_direct/pt3-claude-opus-5.5-1m-us): split from odeo9z (round 3, research nj8zdp guidance).
-- 2026-11-09 draft (opencode its_direct/pt3-claude-opus-5.5-1m-us): created.
+Spec `4sd62s` 4.2 SAFEGUARDS require every model-generated `short_description` to be refused when it is too long, holds a newline or control character, or leaks a path, user name or host name. Plan `odeo9z` owned this as its E-05 beside five other items (6 E-items); research `nj8zdp` guidance (at most 5 E-items per plan) moves it here, split from `odeo9z` in round 3 on 2026-11-09. It is a pure function with no dependency on the journal or the model call, so it can be built first.
+
+## Scope
+
+Create `agent_workflows/migrations/m0001_describe.py` with `normalize_description`, `build_describe_ruleset`, and `validate(text, repo, *, ruleset=None) -> str | None`, plus unit tests in `tests/test_m0001_describe.py` (executed before `odeo9z`, which depends on `executed:830wku`). EXCLUDES: the prompt, journal, tool-less call and regenerate-once rule (`odeo9z`); wiring, CLI options and the real trial (`ya4ee4`).
 
 ## Goal
 

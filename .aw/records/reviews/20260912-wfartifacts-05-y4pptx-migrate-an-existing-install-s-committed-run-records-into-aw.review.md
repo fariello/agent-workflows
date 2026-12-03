@@ -1,11 +1,13 @@
+---
+subject: y4pptx
+subject_type: ipd
+---
+<!-- aw-managed: review metadata lives in .aw/records/meta/y4pptx.jsonl; use aw show y4pptx; agents read .aw/AGENT_QUICKSTART.md -->
 # Review: migrate an existing install's committed run records into .aw/workflow-artifacts, child y4pptx (Set wfartifacts)
 
-- Subject-Id: y4pptx
-- Subject-Type: ipd
-- Reviewed-At: 2026-09-12
-- Reviewer: opencode its_direct/pt3-claude-opus-5-1m-us
-- Verdict: APPROVE WITH REVISIONS APPLIED
-- Readiness: go-pending-approval
+## Readiness
+
+go-pending-approval
 
 ## Round 1
 

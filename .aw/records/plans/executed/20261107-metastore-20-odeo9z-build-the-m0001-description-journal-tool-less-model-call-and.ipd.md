@@ -1,34 +1,19 @@
+---
+id: odeo9z
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/odeo9z.jsonl; use `aw show odeo9z`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Build the m0001 description journal, tool-less model call and description validation
-
-- Date: 2026-11-07
-- Kind: child
-- Concern: Spec `4sd62s` (4.2 SHORT DESCRIPTION, OQ-22, OQ-31, AC-36, C12) requires the cutover migration to write a model-generated `short_description` through a reusable gitignored journal and a tool-less, sanitized model call. Plan `ya4ee4` originally owned all 11 items; it was split on 2026-11-07 per the maintainer's step-complexity rule (and round-3 split on 2026-11-09 moving `validate` to `830wku`) so `830wku` builds pure output validation, this plan builds the prompt, journal, OpenCode v1/v2 tool-less call, and regenerate-once orchestrator in `m0001_describe.py`, and `ya4ee4` wires it into `m0001` and runs the copy trial.
-- Scope: Extend `agent_workflows/migrations/m0001_describe.py` and `tests/test_m0001_describe.py` (created by `830wku`) and add the tracked prompt `agent_workflows/data/short-description-prompt.md`: the prompt, delimiter-breakout-safe renderer, and wheel check (`ya4ee4` E-01), the locked description journal (E-02), the OpenCode v1/v2 tool-less argv, env/scratch-config, and pre-run policy verification (E-03), the `0o500` scratch directory and guarded `DescribeRunnerFn` call (E-04), and the regenerate-once `describe_record` rule (E-06) calling `830wku`'s `validate`. EXCLUDES: `validate` and its `-k validate` tests (`830wku`, round-3 split of E-05); wiring into `m0001`, CLI options, full fake-host AC-36 suite, real copy trial, and changelog (`ya4ee4`).
-- Scope-Paths: agent_workflows/migrations/m0001_describe.py, agent_workflows/data/short-description-prompt.md, pyproject.toml, tests/test_m0001_describe.py, .aw/records/plans/pending/20261107-metastore-20-odeo9z-build-the-m0001-description-journal-tool-less-model-call-and.ipd.md
-- Item-Dependencies: executed:dcerjg, executed:830wku
-- Status: executed
-- Readiness: go-pending-approval
-- Review-Depth: complex
-- From-Spec: 4sd62s
-- Work-Kind: feature
-- Priority: high
-- Blocks-Release: next
-- Set: metastore
-- Order: 20
-- Highest E allocated: 06
-- Author: opencode its_direct/pt3-claude-opus-5.5-1m-us
-- Id: odeo9z
 
 > Write and proofread this plan per the technical writing standard, `.aw/system/workflows/technical-writing/technical-writing.md` (`.agents/workflows/technical-writing/technical-writing.md` in a legacy-layout install), including requirement 12 (diagrams).
 
-## Workflow history
-- 2026-11-17 executed (aw agy run model=Gemini-4-Hydrogen-High): aw agy run self-finalize: odeo9z verified (set metastore, attempt 1). [Scope reconciliation - in-scope-unmodified pyproject.toml: declared-but-unmodified (auto-acknowledged by aw agy run)]
-- 2026-11-16 approved (aw set): status set to approved
-- 2026-11-14 reviewed (aw set): APPROVE WITH REVISIONS APPLIED; PR-001..PR-006 FIXED
-- 2026-11-14 /plan-review (antigravity/gemini): APPROVE WITH REVISIONS APPLIED; PR-001..PR-006 FIXED; review record .aw/records/reviews/20261107-metastore-20-odeo9z-build-the-m0001-description-journal-tool-less-model-call-and.review.md
-- 2026-11-09 note (opencode its_direct/pt3-claude-opus-5.5-1m-us): round-3 split per research nj8zdp; items E-05 moved to 830wku.
-- 2026-11-07 to-review (opencode its_direct/pt3-claude-opus-5.5-1m-us): split from ya4ee4 per maintainer step-complexity rule (no single E/V item hides hundreds of steps).
-- 2026-11-07 draft (opencode its_direct/pt3-claude-opus-5.5-1m-us): created.
+## Concern
+
+Spec `4sd62s` (4.2 SHORT DESCRIPTION, OQ-22, OQ-31, AC-36, C12) requires the cutover migration to write a model-generated `short_description` through a reusable gitignored journal and a tool-less, sanitized model call. Plan `ya4ee4` originally owned all 11 items; it was split on 2026-11-07 per the maintainer's step-complexity rule (and round-3 split on 2026-11-09 moving `validate` to `830wku`) so `830wku` builds pure output validation, this plan builds the prompt, journal, OpenCode v1/v2 tool-less call, and regenerate-once orchestrator in `m0001_describe.py`, and `ya4ee4` wires it into `m0001` and runs the copy trial.
+
+## Scope
+
+Extend `agent_workflows/migrations/m0001_describe.py` and `tests/test_m0001_describe.py` (created by `830wku`) and add the tracked prompt `agent_workflows/data/short-description-prompt.md`: the prompt, delimiter-breakout-safe renderer, and wheel check (`ya4ee4` E-01), the locked description journal (E-02), the OpenCode v1/v2 tool-less argv, env/scratch-config, and pre-run policy verification (E-03), the `0o500` scratch directory and guarded `DescribeRunnerFn` call (E-04), and the regenerate-once `describe_record` rule (E-06) calling `830wku`'s `validate`. EXCLUDES: `validate` and its `-k validate` tests (`830wku`, round-3 split of E-05); wiring into `m0001`, CLI options, full fake-host AC-36 suite, real copy trial, and changelog (`ya4ee4`).
 
 ## Goal
 

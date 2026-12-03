@@ -1,16 +1,13 @@
-- Id: 8bj6b1
-- Status: open
-- Set: 8bj6b1
-- Work-Kind: bug
-- Priority: medium
-- Summary: Filter pre-executed skip items from runner startup prompts, announcements, and status table
-- Short-Description: Filter pre-executed skip items from runner startup prompts, announcements, and status table
-- Blocks-Release: next
-
+---
+id: 8bj6b1
+status: open
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/8bj6b1.jsonl; use `aw show 8bj6b1`; agents read .aw/AGENT_QUICKSTART.md -->
 > Write and proofread this backlog item per the technical writing standard, `.aw/system/workflows/technical-writing/technical-writing.md` (`.agents/workflows/technical-writing/technical-writing.md` in a legacy-layout install), including requirement 12 (diagrams).
 
-## Workflow history
-- 2026-11-30 created (aw backlog): Filter pre-executed skip items from runner startup prompts, announcements, and status table
+## Summary
+
+Filter pre-executed skip items from runner startup prompts, announcements, and status table
 
 ## Problem
 

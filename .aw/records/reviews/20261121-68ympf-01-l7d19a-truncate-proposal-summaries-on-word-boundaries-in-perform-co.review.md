@@ -1,10 +1,9 @@
+---
+subject: l7d19a
+subject_type: ipd
+---
+<!-- aw-managed: review metadata lives in .aw/records/meta/l7d19a.jsonl; use aw show l7d19a; agents read .aw/AGENT_QUICKSTART.md -->
 # Review findings: ipd l7d19a
-
-- Subject-Id: l7d19a
-- Subject-Type: ipd
-- Reviewed-At: 2026-11-21
-- Reviewer: antigravity/gemini-4-neon-high
-- Verdict: APPROVE WITH REVISIONS APPLIED
 
 ## Round 1
 

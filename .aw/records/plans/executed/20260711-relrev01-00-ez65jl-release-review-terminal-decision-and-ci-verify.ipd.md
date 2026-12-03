@@ -1,39 +1,21 @@
+---
+id: ez65jl
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/ez65jl.jsonl; use `aw show ez65jl`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: release-review terminal Go/No-Go DECISION block + push-then-verify-CI-with-gh on approval
 
-- Date: 2026-07-11
-- Concern: release-review usability + release execution. Make the Go/No-Go decision unmissable as the
-  LAST output, and make approved release execution actually push and verify CI (via `gh`) rather
-  than only recommending - without weakening the explicit-approval safety gate.
-- Scope: `.agents/workflows/release-review/` (notably `00-run-protocol.md`, `08-final-ship-review.md`,
-  Section 9 / the push+CI phase, `templates/final-response.md`, and the `ci-assessment.md` /
-  `11-push-plan.md` artifacts) + docs/DECISIONS. Does NOT change the audit sections' substance.
-- Status: executed
-- Approval: approved by maintainer 2026-07-11 (reviewed; OQ1-5 resolved; approval gate preserved).
-  Executed 2026-07-11 (changes 1-4); full suite green (171 tests).
-- Author: opencode (its_direct/pt3-claude-opus-4.8-1m-us)
-- Id: ez65jl
-- Set: relrev01
-- Order: 0
-## Workflow history
+## Concern
 
-- 2026-07-11 drafted (its_direct/pt3-claude-opus-4.8-1m-us): stub from an interactive session;
-  requirements decided with the maintainer. Awaiting flesh-out of open questions.
-- 2026-07-11 to-review (its_direct/pt3-claude-opus-4.8-1m-us): OQ2-5 resolved with the maintainer
-  (bounded-timeout CI poll; CONDITIONAL GO pushes only after conditions met + re-approval; report
-  aggregate + every failing job; push target from 11-push-plan.md, explicit choice on multiple
-  remotes). Plan-status IPD (D52) landed first, so change #5 adopts that convention and this IPD's
-  DECISIONS entry is D53. Approach committed; promoted to to-review for /plan-review.
-- 2026-07-11 /plan-review (its_direct/pt3-claude-opus-4.8-1m-us): APPROVE WITH REVISIONS APPLIED.
-  Re-opened the evidence: corrected the Step-0 source claims (cited Remote push policy `:399-401` +
-  CI section `:425-427`; clarified ci-assessment.md/11-push-plan.md are generated, not templated).
-  PR-2 (DECISION block is APPENDED after the full ~18-section report, not a truncation), PR-3
-  (preserve lanes-must-not-push `:357` + Section-9-serial `:366`), PR-4 (update the existing "CI
-  assessment summary" section in final-response.md:40). All OQs resolved. Status -> reviewed.
-- 2026-07-11 approved (maintainer): OQ1-5 resolved; approval gate preserved. Status -> approved.
-- 2026-07-11 executed (its_direct/pt3-claude-opus-4.8-1m-us): changes #1-3 (terminal DECISION block
-  in final-response template + 00-run-protocol + 08-final-ship-review; push-then-verify-CI in
-  09-release-execution) committed 4cb0f66; change #4 (README + DECISIONS D53) committed 4a490b9.
-  Full suite green (171 tests). Status -> executed; git mv to executed/.
+release-review usability + release execution. Make the Go/No-Go decision unmissable as the
+LAST output, and make approved release execution actually push and verify CI (via `gh`) rather
+than only recommending - without weakening the explicit-approval safety gate.
+
+## Scope
+
+`.agents/workflows/release-review/` (notably `00-run-protocol.md`, `08-final-ship-review.md`,
+Section 9 / the push+CI phase, `templates/final-response.md`, and the `ci-assessment.md` /
+`11-push-plan.md` artifacts) + docs/DECISIONS. Does NOT change the audit sections' substance.
 
 ## Goal
 

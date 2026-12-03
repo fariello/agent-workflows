@@ -1,30 +1,17 @@
+---
+id: mlhryi
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/mlhryi.jsonl; use `aw show mlhryi`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Audit runner queue artifacts by type and action
 
-- Date: 2026-09-28
-- Kind: child
-- Concern: artifact-audit-typed-dispatch
-- Scope: Audit runner queue steps by artifact type, action, and initial lifecycle status, aligning placement checks with record_placement
-- Scope-Paths: agent_workflows/run_viewer.py, agent_workflows/artifact_audit.py, tests/test_artifact_audit.py, tests/test_run_viewer.py, tests/test_dependency_block_reporting.py
-- Item-Dependencies: none
-- Status: executed
-- Readiness: go-pending-approval
-- Work-Kind: bug
-- Priority: high
-- From-Backlog: 7tswqn
-- Blocks-Release: next
-- Set: typeaudit
-- Order: 1
-- Highest E allocated: 04
-- Author: Gabriele Fariello
-- Id: mlhryi
+## Concern
 
-## Workflow history
-- 2026-09-28 executed (Antigravity/Gemini): Audit runner queue artifacts by type and action [Scope reconciliation - widened-scope tests/test_dependency_block_reporting.py: Decouple dependency diagnostic test from retired 5o1jye plan]
-- 2026-09-28 same-status (aw set, --by-human): maintainer reviewed and approved
-- 2026-09-28 approved (aw set): status set to approved
-- 2026-09-28 reviewed (aw set): APPROVE WITH REVISIONS APPLIED; /plan-review (Codex/GPT-6); PR-001 through PR-006
+artifact-audit-typed-dispatch
 
-- 2026-09-28 to-review (Gabriele Fariello): author review-ready plan graduating backlog item 7tswqn.
+## Scope
+
+Audit runner queue steps by artifact type, action, and initial lifecycle status, aligning placement checks with record_placement
 
 ## Goal
 

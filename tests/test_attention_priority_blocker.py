@@ -262,12 +262,16 @@ class ReadinessReaderTests(unittest.TestCase):
         from agent_workflows import ipd_schema
 
         for value in ("go", "no-go", "GO - PENDING HUMAN APPROVAL", "banana", ""):
-            text = RecordBuilder().plan(raw_fields={"Readiness": value}, text_only=True)
+            text = f"# IPD: Plan\n\n- Readiness: {value}\n"
+            att_val = attention.read_readiness(text)
+            schema_val = ipd_schema.read_readiness(text)
             self.assertEqual(
-                attention.read_readiness(text),
-                ipd_schema.read_readiness(text),
+                att_val,
+                schema_val,
                 f"attention must not fork the schema reader on {value!r}",
             )
+            if value in ("go", "no-go"):
+                self.assertEqual(att_val, value)
 
 
 class GateRefRenderingTests(unittest.TestCase):

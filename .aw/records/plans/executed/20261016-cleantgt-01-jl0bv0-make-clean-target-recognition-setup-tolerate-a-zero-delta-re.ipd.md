@@ -1,30 +1,17 @@
+---
+id: jl0bv0
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/jl0bv0.jsonl; use `aw show jl0bv0`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Make clean-target recognition setUp tolerate a zero-delta residue strip
 
-- Date: 2026-10-16
-- Kind: child
-- Concern: tests/test_clean_target_recognition.py fixture setUp aborts on an empty residue-strip commit, so none of its seven fnnwj3 recognition tests run.
-- Scope: test-fixture-only change to `TestCleanTargetRecognition._strip_in_target_residue`; no production code.
-- Scope-Paths: tests/test_clean_target_recognition.py
-- Item-Dependencies: none
-- Status: executed
-- Readiness: go-pending-approval
-- Work-Kind: bug
-- Priority: medium
-- From-Backlog: a48b4m
-- Blocks-Release: next
-- Set: cleantgt
-- Order: 1
-- Highest E allocated: 01
-- Author: opencode
-- Id: jl0bv0
+## Concern
 
-## Workflow history
-- 2026-10-17 executed (aw oc run model=uri/its_direct/pt3-claude-opus-5.5-1m-us variant=high profile=opus): aw oc run self-finalize: jl0bv0 verified (set cleantgt, attempt 1).
-- 2026-10-16 approved (aw set): status set to approved
-- 2026-10-16 reviewed (aw set): status set to reviewed
-- 2026-10-16 /plan-review (opencode/claude-opus): APPROVE WITH REVISIONS APPLIED; PR-001, PR-002, PR-003, PR-004
-- 2026-10-16 draft (opencode): created.
-- 2026-10-16 to-review (opencode): authored from backlog a48b4m; failure reproduced in-lane (7 failed).
+tests/test_clean_target_recognition.py fixture setUp aborts on an empty residue-strip commit, so none of its seven fnnwj3 recognition tests run.
+
+## Scope
+
+test-fixture-only change to `TestCleanTargetRecognition._strip_in_target_residue`; no production code.
 
 ## Goal
 

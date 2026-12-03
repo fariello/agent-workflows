@@ -76,7 +76,7 @@ secondary sources; gather from all before reasoning about order.
   have little or no accessible session history, say so plainly and proceed with the on-disk
   sources; never fabricate chat items.
 - **Anything else that obviously holds pending work** in this repo (a `git status` for
-  uncommitted work in progress, an open `## Workflow history` step, etc.). Use judgment.
+  uncommitted work in progress, an open item in `aw show <id6> --history`, etc.). Use judgment.
 
 ## Step 2: Reason about what actually matters
 
@@ -92,7 +92,7 @@ before X, because ...") when the evidence warrants it. Say so and justify it.
 If, and only if, you genuinely cannot decide the order between two candidates, you MAY use
 this loose default as a tie-breaker (it is a fallback, not a formula): unfixed BLOCKER/HIGH
 or known bugs; then approved-then-reviewed pending plans; then unread comms inbox; then the
-next `Order:` item in an active Set; then staged prompts; then the backlog tree's `ready` items.
+next ordered item in an active Set (shown by `aw ipd board`); then staged prompts; then the backlog tree's `ready` items.
 
 ## Step 3: Recommend (the output)
 

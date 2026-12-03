@@ -1,29 +1,17 @@
+---
+id: kmzude
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/kmzude.jsonl; use `aw show kmzude`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Decide the standing convention for a test whose property depends on the live checkout, and fix the vacuous pass it already permits
 
-- Date: 2026-09-28
-- Kind: child
-- Concern: Backlog `5mc38x` carries `OQ-01` from executed plan `zx9dkq` as a BINARY question: for a test whose property genuinely depends on the checkout location, is the answer a loud `skip` naming the condition, or synthesizing the input so the assertion runs everywhere? MEASURED IN THIS REPOSITORY, THE BINARY IS FALSE AND ITS "LOUD SKIP" PREMISE IS WRONG. A runtime skip reason is INVISIBLE in the default run: `pyproject.toml` sets `addopts = "-q -n auto --dist=worksteal -m 'not slow and not livecorpus'"` and configures no `-rs`/`reportchars`, so a skipping test prints `1 passed, 1 skipped` and the reason string appears ZERO times (measured 2026-09-28, both serially and under the configured `-n auto`). Meanwhile a MARKER-deselected test IS announced in every run by `tests/deselect_notice.pytest_terminal_summary`, which writes `NOTE: N tests were deselected by -m/-k and did not run ... run everything with: make test-all`, and the marker route comes BACK at the release gate, because `release-review/08-final-ship-review.md` requires `make test-all` (`-m ''`) as release evidence while NO gate re-runs a runtime skip. So the repository already contains a third option that is strictly louder than the "loud skip" the question assumes, and the question can be answered from repository evidence rather than referred to the maintainer.
-- Scope: Record the decision RULE (an ordering of three options with the criteria for choosing between them) in the canonical home for test-authoring conventions, point at it from `CONTRIBUTING.md` without restating it, and apply it to the ONE genuinely location-dependent case that exists in the tree today. Does NOT add a new pytest marker (there is no test needing one, and building one now is the hypothetical-need generality P6 forbids), does NOT edit the managed `AGENTS.md` block or `engine.py`, and does NOT revisit the code-pinning half of P16.
-- Scope-Paths: GUIDING_PRINCIPLES.md, CONTRIBUTING.md, tests/test_ipd_set_plan.py
-- Item-Dependencies: none
-- Status: executed
-- Readiness: go-pending-approval
-- Work-Kind: followup
-- Priority: low
-- From-Backlog: 5mc38x
-- Set: testlocality
-- Order: 1
-- Highest E allocated: 04
-- Author: opencode/its_direct-pt3-claude-opus-5-1m-us
-- Id: kmzude
+## Concern
 
-## Workflow history
-- 2026-09-30 executed (aw agy run model=Gemini-3.8-Flash-High): aw agy run self-finalize: kmzude verified (set testlocality, attempt 1).
-- 2026-09-30 approved (aw set): status set to approved
-- 2026-09-29 reviewed (aw set): plan-review: revisions applied; PR-A01..PR-A04 fixed
+Backlog `5mc38x` carries `OQ-01` from executed plan `zx9dkq` as a BINARY question: for a test whose property genuinely depends on the checkout location, is the answer a loud `skip` naming the condition, or synthesizing the input so the assertion runs everywhere? MEASURED IN THIS REPOSITORY, THE BINARY IS FALSE AND ITS "LOUD SKIP" PREMISE IS WRONG. A runtime skip reason is INVISIBLE in the default run: `pyproject.toml` sets `addopts = "-q -n auto --dist=worksteal -m 'not slow and not livecorpus'"` and configures no `-rs`/`reportchars`, so a skipping test prints `1 passed, 1 skipped` and the reason string appears ZERO times (measured 2026-09-28, both serially and under the configured `-n auto`). Meanwhile a MARKER-deselected test IS announced in every run by `tests/deselect_notice.pytest_terminal_summary`, which writes `NOTE: N tests were deselected by -m/-k and did not run ... run everything with: make test-all`, and the marker route comes BACK at the release gate, because `release-review/08-final-ship-review.md` requires `make test-all` (`-m ''`) as release evidence while NO gate re-runs a runtime skip. So the repository already contains a third option that is strictly louder than the "loud skip" the question assumes, and the question can be answered from repository evidence rather than referred to the maintainer.
 
-- 2026-09-29 /plan-review (opencode its_direct/pt3-claude-opus-5-1m-us): APPROVE WITH REVISIONS APPLIED; PR-A01 (high), PR-A02 (medium), PR-A03, PR-A04 (low), all FIXED. Findings recorded in `.aw/records/reviews/20260928-testlocality-01-kmzude-...review.md`. The plan's central argument holds and was independently reproduced in full: a skip reason is printed ZERO times under the configured default (both parallel and serial), `-rs` restores it, a marker deselect IS announced, CI passes `-rfEs`, and `test_every_refusal_states_a_reason` does pass vacuously from a corpus-free CWD while its sibling skips (new F12 records all four E-01 baselines as pre-validated). F8's dead-citation catch is correct and important. THE SUBSTANTIVE FINDING IS PR-A01: E-04's "option two governs" would have LOST coverage rather than fixed the defect, because the only fitting marker (`livecorpus`) is in the default deselect set and CI passes no `-m ''`, so marking the class removes both tests from the default suite AND from CI (measured: 36 -> `34 passed`), which the plan's own second prohibition forbids by another route. E-04 is redirected at the actual root cause, the CWD-relative glob, so the rule's option ONE applies; recorded as OQ-02 because it overrides an authored choice. Also: `OQ-01` carried `- Owner: maintainer` on a question the author resolved (an attestation of another role that no mechanical check can see); the item's "no test needs this today" premise is refuted by the plan's own F3; and the gate gained the conditional runner/executor finalize ownership it lacked.
-- 2026-09-28 to-review (opencode/its_direct-pt3-claude-opus-5-1m-us): Authored from backlog `5mc38x`, which carries `OQ-01` from executed plan `zx9dkq`. The item records the question as the maintainer's, and this plan RESOLVES IT FROM REPOSITORY EVIDENCE instead, per the standing instruction to ask the human only when the repository genuinely cannot answer. It can: the item's binary (loud skip versus synthesize) rests on the premise that a skip is loud, and MEASUREMENT REFUTES THAT PREMISE in this repository (no `-rs` is configured, so the reason string is printed zero times in the default run). The same measurement surfaced the third option the binary omits (a collection-time marker, which `tests/deselect_notice.py` announces in every run and which `make test-all` restores at the release gate), and surfaced one REAL in-tree case: `tests/test_ipd_set_plan.py::TestCorpusNoRegression` skips one test on checkout location while its SIBLING passes VACUOUSLY over an empty glob. The residual genuinely-maintainer part is preserved as `OQ-01` below, and it is narrow: whether the ordering this plan records is the ordering the maintainer wants.
+## Scope
+
+Record the decision RULE (an ordering of three options with the criteria for choosing between them) in the canonical home for test-authoring conventions, point at it from `CONTRIBUTING.md` without restating it, and apply it to the ONE genuinely location-dependent case that exists in the tree today. Does NOT add a new pytest marker (there is no test needing one, and building one now is the hypothetical-need generality P6 forbids), does NOT edit the managed `AGENTS.md` block or `engine.py`, and does NOT revisit the code-pinning half of P16.
 
 ## Goal
 

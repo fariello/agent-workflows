@@ -1,10 +1,9 @@
+---
+subject: miimjb
+subject_type: ipd
+---
+<!-- aw-managed: review metadata lives in .aw/records/meta/miimjb.jsonl; use aw show miimjb; agents read .aw/AGENT_QUICKSTART.md -->
 # Review findings: plan miimjb
-
-- Subject-Id: miimjb
-- Subject-Type: ipd
-- Reviewed-At: 2026-10-07
-- Reviewer: opencode/its_direct/pt3-claude-opus-5.5-1m-us
-- Verdict: APPROVE WITH REVISIONS APPLIED
 
 ## Round 1
 

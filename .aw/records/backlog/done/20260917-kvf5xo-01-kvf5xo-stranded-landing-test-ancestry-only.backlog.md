@@ -1,14 +1,8 @@
-- Id: kvf5xo
-- Status: done
-- Blocks-Release: next
-- Set: kvf5xo
-- Priority: high
-- Work-Kind: bug
-- Summary: aw attention --check fails closed against spec F3a's own normative exclusion: the landing test is ancestry-only, so six re-executed lanes whose work IS on main report STRANDED forever
-
-## Workflow history
-- 2026-09-19 set (aw backlog): closed by aw oc run: IPD 0ta5vg executed (every IPD carrier is executed and this run executed .aw/records/plans/executed/20260917-stranrep-01-0ta5vg-make-the-stranded-lane-report-tell-the-truth-content-landed.ipd.md); evidence .aw/records/plans/executed/20260917-stranrep-01-0ta5vg-make-the-stranded-lane-report-tell-the-truth-content-landed.ipd.md
-
+---
+id: kvf5xo
+status: done
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/kvf5xo.jsonl; use `aw show kvf5xo`; agents read .aw/AGENT_QUICKSTART.md -->
 Spec `attention-registry-and-cross-tree-status` F3a makes an exclusion NORMATIVE (spec line 233):
 
     TWO EXCLUSIONS ARE NORMATIVE, because a check that fails on correct behavior is a check operators
@@ -22,6 +16,10 @@ The only landing test is `runner_shared.lane_work_has_landed` (`runner_shared.py
 
 That answers ANCESTRY. It cannot see work that reached the target by RE-EXECUTION, cherry-pick, rebase
 or reimplementation, all of which land the CONTENT without making the dead branch an ancestor.
+
+## Summary
+
+aw attention --check fails closed against spec F3a's own normative exclusion: the landing test is ancestry-only, so six re-executed lanes whose work IS on main report STRANDED forever
 
 ## Measured: six of twelve reported lanes are re-executed first attempts whose work IS on main
 

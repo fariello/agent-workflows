@@ -1,17 +1,8 @@
 ---
 id: 032jgo
-created: 20260813
-set: awnamespace
-order: 00
-topic: [slash-commands, namespace, installer, host-adapters]
-model:
-kind: research-prompt
 status: reference
-outcome: none-yet
-summary: Originating prompt for the comparison set.
-consumed-by: []
 ---
-
+<!-- aw-managed: metadata lives in .aw/records/meta/032jgo.jsonl; use `aw show 032jgo`; agents read .aw/AGENT_QUICKSTART.md -->
 You are a senior developer-tooling researcher. I need a rigorous, evidence-backed report on how AI coding agents implement user-invoked "slash commands" (e.g. `/review`, `/setup`), specifically whether a NAMESPACED command family under a single prefix is possible, and what the most portable design is.
 
 # Background (what I am building)
@@ -50,3 +41,7 @@ Return your entire answer as a single DOWNLOADABLE markdown file named `aw-names
 4. Back-compat + deprecation recommendation.
 5. Open risks / unknowns / hosts where this is not viable.
 6. A references list (every URL with access date).
+
+## Summary
+
+Originating prompt for the comparison set.

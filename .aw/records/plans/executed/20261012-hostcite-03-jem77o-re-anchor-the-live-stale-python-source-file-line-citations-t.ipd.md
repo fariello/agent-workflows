@@ -1,30 +1,17 @@
+---
+id: jem77o
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/jem77o.jsonl; use `aw show jem77o`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Re-anchor the live stale Python-source file:line citations the offset report finds
 
-- Date: 2026-10-12
-- Kind: child
-- Concern: Order 02 (`pyuw4v`) builds `aw check --source-offsets`; measured at authoring it will report 8 live stale `<file>.py:<line>` citations in comments (F-01). Shipping the report with a known non-zero census leaves the defect class in place and makes the report's output noise rather than signal for the next author who runs it.
-- Scope: COMMENT-ONLY edits re-anchoring every citation `aw check --source-offsets` reports on the real tree, by SYMBOL or QUOTED CONTENT STRING per spec `ipd-structure-and-linting` Section 10.2, deleting each bare offset rather than refreshing it (a refreshed offset is a new copy of the same expiring reference, the `fnbtta` idiom). The 8 sites measured at authoring live in `agent_workflows/agy_runipd.py` (3), `agent_workflows/runner_shared.py` (2), `agent_workflows/selectors.py` (1), `tests/test_oc_runipd.py` (1) and `tests/test_runner_shared.py` (1). Where a flagged citing sentence carries a second offset on the same sentence, re-anchor that one too, so no sentence keeps a half-fixed citation. EXCLUDES any code or test-behavior change, EXCLUDES the detector itself (Order 02), EXCLUDES offsets the report does not flag (a resolvable offset landing on plausible code is not mechanically decidable and is out of this Set's reach), and EXCLUDES the spec-anchor comments pending `sbh1o1` plan `fz3i3m` retargets in `agy_runipd.py` and `oc_runipd.py`.
-- Scope-Paths: agent_workflows/agy_runipd.py, agent_workflows/runner_shared.py, agent_workflows/selectors.py, tests/test_oc_runipd.py, tests/test_runner_shared.py
-- Scope-Exceeded: agent_workflows/git_commit_helper.py (stale comment citation discovered at E-01 baseline census per plan scope-check instructions); agent_workflows/review_findings.py (stale comment citation discovered at E-01 baseline census per plan scope-check instructions)
-- Item-Dependencies: executed:pyuw4v
-- Status: executed
-- Readiness: go-pending-approval
-- Work-Kind: chore
-- Priority: low
-- From-Backlog: 7jl2bf
-- Set: hostcite
-- Order: 3
-- Highest E allocated: 04
-- Author: opencode its_direct/pt3-claude-opus-5.5-1m-us
-- Id: jem77o
+## Concern
 
-## Workflow history
-- 2026-10-13 executed (aw agy run model=Gemini-3.8-Flash-High): aw agy run self-finalize: jem77o verified (set hostcite, attempt 1). [Scope reconciliation - out-of-scope agent_workflows/git_commit_helper.py: stale comment citation discovered at E-01 baseline census per plan scope-check instructions; out-of-scope agent_workflows/review_findings.py: stale comment citation discovered at E-01 baseline census per plan scope-check instructions]
-- 2026-10-12 approved (aw set): status set to approved
-- 2026-10-12 reviewed (opencode model=its_direct/pt3-claude-opus-5.5-1m-us): /plan-review (opencode model=its_direct/pt3-claude-opus-5.5-1m-us): APPROVE WITH REVISIONS APPLIED; PR-001..PR-003. Record: .aw/records/reviews/20261012-hostcite-03-jem77o-re-anchor-the-live-stale-python-source-file-line-citations-t.review.md
+Order 02 (`pyuw4v`) builds `aw check --source-offsets`; measured at authoring it will report 8 live stale `<file>.py:<line>` citations in comments (F-01). Shipping the report with a known non-zero census leaves the defect class in place and makes the report's output noise rather than signal for the next author who runs it.
 
-- 2026-10-12 draft (opencode its_direct/pt3-claude-opus-5.5-1m-us): created.
-- 2026-10-12 to-review (opencode its_direct/pt3-claude-opus-5.5-1m-us): authored as Order 03 of two plans graduating backlog 7jl2bf; sweeps the live census of the report Order 02 (pyuw4v) builds.
+## Scope
+
+COMMENT-ONLY edits re-anchoring every citation `aw check --source-offsets` reports on the real tree, by SYMBOL or QUOTED CONTENT STRING per spec `ipd-structure-and-linting` Section 10.2, deleting each bare offset rather than refreshing it (a refreshed offset is a new copy of the same expiring reference, the `fnbtta` idiom). The 8 sites measured at authoring live in `agent_workflows/agy_runipd.py` (3), `agent_workflows/runner_shared.py` (2), `agent_workflows/selectors.py` (1), `tests/test_oc_runipd.py` (1) and `tests/test_runner_shared.py` (1). Where a flagged citing sentence carries a second offset on the same sentence, re-anchor that one too, so no sentence keeps a half-fixed citation. EXCLUDES any code or test-behavior change, EXCLUDES the detector itself (Order 02), EXCLUDES offsets the report does not flag (a resolvable offset landing on plausible code is not mechanically decidable and is out of this Set's reach), and EXCLUDES the spec-anchor comments pending `sbh1o1` plan `fz3i3m` retargets in `agy_runipd.py` and `oc_runipd.py`.
 
 ## Goal
 

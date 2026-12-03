@@ -18,7 +18,6 @@ from __future__ import annotations
 
 import os
 from pathlib import Path
-import re
 import shutil
 import subprocess
 import sys
@@ -575,15 +574,15 @@ def test_ipd_lint_resolves_companion_sibling_dependency(
     assert res.returncode == 0
 
     # Point plan 2 dependencies to executed:<id6>
-    txt = artifact_meta.render_legacy_text(
-        plan2_path.read_text(encoding="utf-8"),
+    plan2_id6 = artifact_meta.read_mirror_id6(plan2_path.read_text(encoding="utf-8"))
+    assert plan2_id6
+    ctx = project_context.resolve_project_context(target_repo=str(target))
+    artifact_meta.append(
+        plan2_id6,
         [{"op": "set", "fields": {"item_dependencies": f"executed:{id6}"}}],
-        record_type="ipd",
-        render=artifact_meta.LegacyRender(
-            tag="edit", day="2026-08-24", actor_label="probe", history=False
-        ),
+        actor={"tool": "probe"},
+        project_context=ctx,
     )
-    plan2_path.write_text(txt, encoding="utf-8")
 
     # Lint plan 2: must NOT contain check.ipd-dependency-dangling
     res = run_aw(
@@ -596,15 +595,12 @@ def test_ipd_lint_resolves_companion_sibling_dependency(
     assert "check.ipd-dependency-dangling" not in res.stderr
 
     # Falsifiability: point to executed:zzzzzz -> MUST contain check.ipd-dependency-dangling
-    txt = artifact_meta.render_legacy_text(
-        txt,
+    artifact_meta.append(
+        plan2_id6,
         [{"op": "set", "fields": {"item_dependencies": "executed:zzzzzz"}}],
-        record_type="ipd",
-        render=artifact_meta.LegacyRender(
-            tag="edit", day="2026-08-24", actor_label="probe", history=False
-        ),
+        actor={"tool": "probe"},
+        project_context=ctx,
     )
-    plan2_path.write_text(txt, encoding="utf-8")
     res_z = run_aw(
         ["ipd", "lint", "--phase", "pre-execution", str(plan2_path)],
         cwd=target,
@@ -615,8 +611,8 @@ def test_ipd_lint_resolves_companion_sibling_dependency(
 
 
 def test_specs_note_history_lands_in_companion_records_root(tmp_path: Path):
-    """9. C1, subprocess from target: specs note lands in <companion>/records/history.jsonl,
-    both before and after git init of the companion.
+    """9. C1, subprocess from target: specs note lands in <companion>/records/meta/<id6>.jsonl,
+    both before and after git init of the companion (spec 4sd62s C6 / 5.2).
     """
     # Part A: Before git init of companion
     home_a = tmp_path / "home_9a"
@@ -652,10 +648,13 @@ def test_specs_note_history_lands_in_companion_records_root(tmp_path: Path):
     specs_a = list(companion_a.glob("records/specs/draft/*spec-a*.spec.md"))
     assert len(specs_a) == 1
     spec_a_path = specs_a[0]
-    m_a = re.search(
-        r"^- Id:\s*([a-z0-9]{6})", spec_a_path.read_text(encoding="utf-8"), re.M
+    id6_a = (
+        artifact_meta.read_mirror_id6(spec_a_path.read_text(encoding="utf-8"))
+        or artifact_meta.read_text(
+            spec_a_path.read_text(encoding="utf-8"), record_type="spec"
+        ).id6
     )
-    id6_a = m_a.group(1) if m_a else spec_a_path.name.split("-")[1]
+    assert id6_a
 
     res = run_aw(
         ["specs", "note", str(spec_a_path), "--message", "note before git"],
@@ -665,12 +664,10 @@ def test_specs_note_history_lands_in_companion_records_root(tmp_path: Path):
     )
     assert res.returncode == 0
 
-    hist_files_a = list(tmp_path.glob("**/history.jsonl"))
-    expected_hist_a = companion_a / "records" / "history.jsonl"
-    assert hist_files_a == [
-        expected_hist_a
-    ], f"Unexpected history files: {hist_files_a}"
-    assert id6_a in expected_hist_a.read_text(encoding="utf-8")
+    expected_log_a = companion_a / "records" / "meta" / f"{id6_a}.jsonl"
+    assert expected_log_a.is_file(), f"Missing companion meta log: {expected_log_a}"
+    assert "note before git" in expected_log_a.read_text(encoding="utf-8")
+    assert not list(target_a.glob("**/meta/*.jsonl"))
 
     # Part B: After git init + commit of companion
     home_b = tmp_path / "home_9b"
@@ -712,10 +709,13 @@ def test_specs_note_history_lands_in_companion_records_root(tmp_path: Path):
     specs_b = list(companion_b.glob("records/specs/draft/*spec-b*.spec.md"))
     assert len(specs_b) == 1
     spec_b_path = specs_b[0]
-    m_b = re.search(
-        r"^- Id:\s*([a-z0-9]{6})", spec_b_path.read_text(encoding="utf-8"), re.M
+    id6_b = (
+        artifact_meta.read_mirror_id6(spec_b_path.read_text(encoding="utf-8"))
+        or artifact_meta.read_text(
+            spec_b_path.read_text(encoding="utf-8"), record_type="spec"
+        ).id6
     )
-    id6_b = m_b.group(1) if m_b else spec_b_path.name.split("-")[1]
+    assert id6_b
 
     res = run_aw(
         ["specs", "note", str(spec_b_path), "--message", "note after git"],
@@ -725,16 +725,10 @@ def test_specs_note_history_lands_in_companion_records_root(tmp_path: Path):
     )
     assert res.returncode == 0
 
-    hist_files_b = [
-        f
-        for f in tmp_path.glob("**/history.jsonl")
-        if str(f).startswith(str(companion_b))
-    ]
-    expected_hist_b = companion_b / "records" / "history.jsonl"
-    assert hist_files_b == [
-        expected_hist_b
-    ], f"Unexpected history files: {hist_files_b}"
-    assert id6_b in expected_hist_b.read_text(encoding="utf-8")
+    expected_log_b = companion_b / "records" / "meta" / f"{id6_b}.jsonl"
+    assert expected_log_b.is_file(), f"Missing companion meta log: {expected_log_b}"
+    assert "note after git" in expected_log_b.read_text(encoding="utf-8")
+    assert not list(target_b.glob("**/meta/*.jsonl"))
 
 
 def test_review_stale_advisory_still_fires_for_companion_git_record(

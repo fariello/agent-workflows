@@ -1,59 +1,26 @@
+---
+id: 49lbcl
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/49lbcl.jsonl; use `aw show 49lbcl`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Correct documentation/instruction inconsistencies found in the repo-wide .md audit
 
-- Date: 2026-07-15
-- Concern: correctness / honest-documentation (GUIDING_PRINCIPLES) across the normative instruction
-  surface. A repo-wide audit of instruction/skill/workflow/governance `.md` files (4 parallel read-only
-  lanes) found a set of real inconsistencies: contradictory release facts, a stale version stamp, a
-  drifted shipped tool constant, duplicate DECISIONS numbers that make live cross-references ambiguous,
-  and several smaller drift/label/reference nits. These ship wrong or contradictory instructions to
-  readers and (in two cases) to downstream repos, so they need correcting.
-- Scope: LIVE, editable governance/instruction/doc files only. Explicitly EXCLUDES frozen/verbatim
-  surfaces (`workflow-artifacts/**`, `.agents/docs/research/**` external artifacts, `.agents/plans/executed|superseded|not-executed/**`),
-  and does NOT rewrite append-only DECISIONS history in place (the duplicate-D fix is an ADDITIVE erratum
-  entry plus fixing the live references). One shipped Python tool constant is corrected. No product code
-  logic beyond that constant; the shim generator is untouched.
-- Status: executed
-- Approval: approved by Gabriele 2026-07-15 (interactive)
-- Author: opencode (its_direct/pt3-claude-opus-4.8-1m-us)
-- Id: 49lbcl
-- Set: docs-consistency (docs consistency audit corrections)
-- Order: 0
+## Concern
 
-## Workflow history
+correctness / honest-documentation (GUIDING_PRINCIPLES) across the normative instruction
+surface. A repo-wide audit of instruction/skill/workflow/governance `.md` files (4 parallel read-only
+lanes) found a set of real inconsistencies: contradictory release facts, a stale version stamp, a
+drifted shipped tool constant, duplicate DECISIONS numbers that make live cross-references ambiguous,
+and several smaller drift/label/reference nits. These ship wrong or contradictory instructions to
+readers and (in two cases) to downstream repos, so they need correcting.
 
-- 2026-07-15 to-review (its_direct/pt3-claude-opus-4.8-1m-us): created from a maintainer-requested
-  repo-wide `.md` consistency audit. Findings gathered by 4 parallel `explore` lanes (root governance;
-  workflows+manifest+templates; mirrors+skills+READMEs; engine-baked strings) and the two highest-severity
-  items (F1 RELEASING first-release, F4 duplicate D-numbers) were re-verified by direct inspection before
-  filing. Confirmed-clean areas (mirror parity, byte-identical baked AGENT-WORKFLOWS block and
-  plans/docs templates, no authored em/en dashes, no stale tmp/agent-comms refs, roadmaps-not-in-DOCS_SUBDIRS
-  is by-design per D73) are recorded so they are not re-litigated. Complete proposal; born to-review.
-- 2026-07-15 /plan-review (its_direct/pt3-claude-opus-4.8-1m-us): APPROVE WITH REVISIONS APPLIED.
-  Independently re-verified EVERY finding's path:line against source (F1 RELEASING.md:57, F2 index.md:3-4
-  vs VERSION=1.2.1, F3 normalize_plan_names.py:72-75, F4 duplicate D22/D23/D24 at :456/481/508 and
-  :534/557/589, F5 CONTRIBUTING.md:93-95 tag-then-rebake, F6 auto-approved in ipd.md:19 absent from both
-  plans-READMEs, F7 CONDITIONAL-GO, F8 report-template.md:15, F9 research/README.md:13-16 vs executed IPD,
-  F10 roadmaps README absent, F11 index.md:203/209, F13 CONTRIBUTING.md:79); all accurate. Findings:
-  PR-001 (MEDIUM) corrected F5 line cite (91-94 -> 93-95) and tied it to F2 (re-bake stamps index.md);
-  PR-002 (MEDIUM) resolved F3's embedded question by evidence (single hand-maintained copy loaded live by
-  cli.py:833-836, so the drift is a real functional bug; require a DOCS_SUBDIRS drift-guard test);
-  PR-003 (LOW) strengthened the validation step to concretely check the F4 erratum + preserved original
-  headings + resolvable ARCHITECTURE refs. Resolved OQ2 from evidence; OQ1 (D-suffix style) and OQ3
-  (version-example rendering) remain lean-recorded, non-GO-blocking style choices. No BLOCKER/HIGH left
-  unfixed. Status -> reviewed (reviewed != approved; awaits human sign-off).
-- 2026-07-15 approved by Gabriele (interactive), then EXECUTED (its_direct/pt3-claude-opus-4.8-1m-us).
-  Applied F1 (RELEASING first-PyPI-release -> 1.2.0), F2 (index.md stamp -> 1.2.1), F3
-  (normalize_plan_names DOCS_SUBDIRS += specs,prompts + docstring + `DocsSubdirsDriftGuard` test), F4
-  (DECISIONS D79 erratum; second-occurrence headings suffixed D22b/D23b/D24b; ARCHITECTURE.md :247->D23b,
-  :406->D24b; first-occurrence refs unchanged; originals not rewritten), F5 (CONTRIBUTING bake-then-tag),
-  F6 (auto-approved added to BOTH plans-READMEs, verified byte-identical), F8 (report-template NOT
-  ELIGIBLE -> NOT REVIEWED), F9 (research README past-tensed), F10 (new roadmaps/README.md), F11
-  (index.md install-workflows.py -> aw/engine.py), F12 (README version examples annotated + aw --version),
-  F13 (CONTRIBUTING em -> em or en dashes), CHANGELOG bullet. F7 correctly deferred to 1451-01.
-  VALIDATION (actual): `python -m pytest -q` -> "229 passed, 1 skipped in 49.47s" (includes the new
-  drift-guard test); all targeted greps passed (0 stale stamps, DOCS_SUBDIRS equal, 0 NOT ELIGIBLE,
-  READMEs byte-identical, D-headings disambiguated, ARCHITECTURE refs resolve); `aw plan-names` and
-  `aw --version` run; 0 em/en dashes in all 14 touched files. Status -> executed; git mv to executed/.
+## Scope
+
+LIVE, editable governance/instruction/doc files only. Explicitly EXCLUDES frozen/verbatim
+surfaces (`workflow-artifacts/**`, `.agents/docs/research/**` external artifacts, `.agents/plans/executed|superseded|not-executed/**`),
+and does NOT rewrite append-only DECISIONS history in place (the duplicate-D fix is an ADDITIVE erratum
+entry plus fixing the live references). One shipped Python tool constant is corrected. No product code
+logic beyond that constant; the shim generator is untouched.
 
 ## Findings to correct (VERIFIED against source)
 

@@ -1,31 +1,17 @@
+---
+id: uwaasz
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/uwaasz.jsonl; use `aw show uwaasz`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Pass decision.reason and inventory detail when _close_already_complete_backlog_item preserves a lane
 
-- Date: 2026-10-14
-- Kind: child
-- Concern: Backlog item `txw63z` (`Work-Kind: bug`, `Priority: medium`, `Blocks-Release: next`) was filed during execution of IPD `a63epo` (`9d0ba2810` / `124b917238`, `2026-10-13`) when `runner_shared._close_already_complete_backlog_item` (`def _close_already_complete_backlog_item(` in `agent_workflows/runner_shared.py`, line 36833; introduced by `0owirm` in `c59ad329a`) entered its `if not decision.torn_down:` branch after `lane_containment.teardown_lane_if_classified` refused teardown of an isolated lane and evaluated `reason=f"teardown refused: {decision.why}"`, raising `AttributeError: 'LaneTeardownDecision' object has no attribute 'why'` because `lane_containment.LaneTeardownDecision` (`class LaneTeardownDecision(NamedTuple):` in `agent_workflows/lane_containment.py`, line 3771) defines `.reason`, `.reason_codes`, and `.inventory`, not `.why`. Commit `124b917238` (`a63epo`) applied an out-of-scope (`Scope-Exceeded`) edit replacing `decision.why` with `decision.reason` in `runner_shared._close_already_complete_backlog_item` without linking `txw63z` (`a63epo` carried `- From-Backlog: r73v9i`), without documenting the `LaneTeardownDecision` contract or passing `detail=decision.inventory.as_dict()` to `lane_containment.record_lane_preserved` (which all five other `teardown_lane_if_classified` -> `record_lane_preserved` call sites in `agent_workflows/runner_shared.py` pass per spec `7ckptx` R5.6), and without adding any unit or integration test exercising the `if not decision.torn_down:` branch of `_close_already_complete_backlog_item`.
-- Scope: Update `runner_shared._close_already_complete_backlog_item` (`def _close_already_complete_backlog_item(` in `agent_workflows/runner_shared.py`, lines 37083-37096) to pass `detail=decision.inventory.as_dict()` alongside `reason=f"teardown refused: {decision.reason}"` and `reason_codes=decision.reason_codes` to `lane_containment.record_lane_preserved` and document the `LaneTeardownDecision` (`txw63z` / spec `7ckptx` R5.6) contract; add direct unit coverage in `TestBacklogAlreadyCompleteUnitE02` (`tests/test_backlog_already_complete.py`, line 69) and end-to-end isolated runner coverage across both hosts (`oc` and `agy`) in `TestBacklogAlreadyCompleteIntegrationE05` (`tests/test_backlog_already_complete.py`, line 149) exercising the `if not decision.torn_down:` branch of `_close_already_complete_backlog_item`; and verify failure sensitivity and full-suite conformance so `txw63z` closes with a verified release-gate carrier.
-- Scope-Paths: agent_workflows/runner_shared.py, tests/test_backlog_already_complete.py
-- Item-Dependencies: none
-- Status: executed
-- Readiness: go-pending-approval
-- Work-Kind: bug
-- Priority: medium
-- From-Backlog: txw63z
-- From-Spec: 7ckptx
-- Blocks-Release: next
-- Set: txw63z
-- Order: 1
-- Highest E allocated: 03
-- Author: Antigravity
-- Id: uwaasz
+## Concern
 
-## Workflow history
-- 2026-10-16 executed (aw agy run model=Gemini-3.8-Flash-High): aw agy run self-finalize: uwaasz verified (set txw63z, attempt 1).
-- 2026-10-15 approved (aw set): status set to approved
-- 2026-10-15 reviewed (aw set): /plan-review (opencode/its_direct/pt3-claude-opus-5.5-1m-us): APPROVE WITH REVISIONS APPLIED; PR-001..PR-006 fixed
-- 2026-10-14 to-review (aw set): Authored review-ready child IPD uwaasz from backlog txw63z
+Backlog item `txw63z` (`Work-Kind: bug`, `Priority: medium`, `Blocks-Release: next`) was filed during execution of IPD `a63epo` (`9d0ba2810` / `124b917238`, `2026-10-13`) when `runner_shared._close_already_complete_backlog_item` (`def _close_already_complete_backlog_item(` in `agent_workflows/runner_shared.py`, line 36833; introduced by `0owirm` in `c59ad329a`) entered its `if not decision.torn_down:` branch after `lane_containment.teardown_lane_if_classified` refused teardown of an isolated lane and evaluated `reason=f"teardown refused: {decision.why}"`, raising `AttributeError: 'LaneTeardownDecision' object has no attribute 'why'` because `lane_containment.LaneTeardownDecision` (`class LaneTeardownDecision(NamedTuple):` in `agent_workflows/lane_containment.py`, line 3771) defines `.reason`, `.reason_codes`, and `.inventory`, not `.why`. Commit `124b917238` (`a63epo`) applied an out-of-scope (`Scope-Exceeded`) edit replacing `decision.why` with `decision.reason` in `runner_shared._close_already_complete_backlog_item` without linking `txw63z` (`a63epo` carried `- From-Backlog: r73v9i`), without documenting the `LaneTeardownDecision` contract or passing `detail=decision.inventory.as_dict()` to `lane_containment.record_lane_preserved` (which all five other `teardown_lane_if_classified` -> `record_lane_preserved` call sites in `agent_workflows/runner_shared.py` pass per spec `7ckptx` R5.6), and without adding any unit or integration test exercising the `if not decision.torn_down:` branch of `_close_already_complete_backlog_item`.
 
-- 2026-10-14 draft (Antigravity): created.
+## Scope
+
+Update `runner_shared._close_already_complete_backlog_item` (`def _close_already_complete_backlog_item(` in `agent_workflows/runner_shared.py`, lines 37083-37096) to pass `detail=decision.inventory.as_dict()` alongside `reason=f"teardown refused: {decision.reason}"` and `reason_codes=decision.reason_codes` to `lane_containment.record_lane_preserved` and document the `LaneTeardownDecision` (`txw63z` / spec `7ckptx` R5.6) contract; add direct unit coverage in `TestBacklogAlreadyCompleteUnitE02` (`tests/test_backlog_already_complete.py`, line 69) and end-to-end isolated runner coverage across both hosts (`oc` and `agy`) in `TestBacklogAlreadyCompleteIntegrationE05` (`tests/test_backlog_already_complete.py`, line 149) exercising the `if not decision.torn_down:` branch of `_close_already_complete_backlog_item`; and verify failure sensitivity and full-suite conformance so `txw63z` closes with a verified release-gate carrier.
 
 ## Goal
 

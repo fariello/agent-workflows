@@ -1,15 +1,8 @@
-- Id: rnl3b7
-- Status: done
-- Set: integdefer
-- Priority: high
-- Work-Kind: bug
-- Summary: the executed-transition pre-commit gate has no merge-aware path, so it refuses every legitimate integration of an already-finalized lane
-
-## Workflow history
-- 2026-09-08 done (aw set): status set to done
-- 2026-09-07 graduated (aw set): Graduated to plan 29wvmj (integpath-01): teach the executed-transition gate to recognize a legitimate lane merge via in-tree evidence. NOTE: this item's headline claim that 76gsmv passed the hook because git chose rename detection was measured FALSE (all four commits are R0xx renames of identical shape and the hook handles R explicitly at :118 with -M at :108); the plan omits that instruction and records the real reason as a deferred open question rather than guessing.
-- 2026-09-05 created (aw backlog): the executed-transition pre-commit gate has no merge-aware path, so it refuses every legitimate integration of an already-finalized lane
-
+---
+id: rnl3b7
+status: done
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/rnl3b7.jsonl; use `aw show rnl3b7`; agents read .aw/AGENT_QUICKSTART.md -->
 THE DEFECT. The `ipd-executed-transition-gate` pre-commit hook
 (`agent_workflows/hooks/executed_transition_gate.py`) refuses any commit in which a plan arrives in
 `.aw/records/plans/executed/` unless a finalize transaction journal exists under
@@ -57,3 +50,7 @@ dirty-base gate) and `yocdq4` (`aw <host> integrate` verb): all four are frictio
 between a verified lane and main. `yocdq4` in particular should be built with this in mind - a
 re-integrate verb that trips this hook on every invocation would be unusable, so whichever lands
 second must account for the first.
+
+## Summary
+
+the executed-transition pre-commit gate has no merge-aware path, so it refuses every legitimate integration of an already-finalized lane

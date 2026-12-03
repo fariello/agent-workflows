@@ -1,11 +1,9 @@
+---
+subject: 68hdic
+subject_type: ipd
+---
+<!-- aw-managed: review metadata lives in .aw/records/meta/68hdic.jsonl; use aw show 68hdic; agents read .aw/AGENT_QUICKSTART.md -->
 # Review findings: plan 68hdic
-
-- Subject-Id: 68hdic
-- Subject-Type: ipd
-- Reviewed-At: 2026-09-29
-- Reviewer: opencode/its_direct/pt3-claude-opus-5-1m-us
-- Verdict: APPROVE WITH REVISIONS APPLIED
-- Findings: PR-701 (BLOCKER, fixed), PR-702 (HIGH, fixed), PR-703, PR-704, PR-707 (MEDIUM, fixed), PR-705, PR-706 (LOW, fixed)
 
 ## Round 1
 

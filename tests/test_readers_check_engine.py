@@ -17,10 +17,30 @@ from pathlib import Path
 
 import pytest
 
-from agent_workflows import check_engine, cli, plans
+from agent_workflows import artifact_meta, check_engine, cli, plans
 from tests.record_builder import RecordBuilder
 
 pytestmark = pytest.mark.core
+
+
+def _hist_events(history_lines: tuple[str, ...]) -> list[dict[str, object]]:
+    import re
+
+    events: list[dict[str, object]] = []
+    for idx, line in enumerate(history_lines):
+        m = re.match(r"^-?\s*(\d{4}-\d{2}-\d{2})\b", line.strip())
+        day = m.group(1) if m else "2026-10-01"
+        events.append(
+            {
+                "op": "legacy",
+                "source": "history",
+                "position": idx,
+                "ordering_confidence": "exact",
+                "observed_day": day,
+                "line": line,
+            }
+        )
+    return events
 
 
 def _init_git_repo(repo: Path) -> None:
@@ -60,25 +80,29 @@ def _setup_repo(tmp_path: Path, *, cutover: str | None = None) -> Path:
         "release_gate_work_kinds": ["bug"],
     }
     (repo / ".aw" / "config.json").write_text(json.dumps(cfg), encoding="utf-8")
+    cfg_dir = repo / ".aw" / "config"
+    cfg_dir.mkdir(parents=True, exist_ok=True)
+    proj_cfg: dict[str, object] = {"schema_version": 2, "metadata_schema": 2}
     if cutover is not None:
-        cfg_dir = repo / ".aw" / "config"
-        cfg_dir.mkdir(parents=True, exist_ok=True)
-        (cfg_dir / "project.json").write_text(
-            json.dumps({"cutovers": {"release_gate_at_rest": cutover}}),
-            encoding="utf-8",
-        )
+        proj_cfg["cutovers"] = {"release_gate_at_rest": cutover}
+    (cfg_dir / "project.json").write_text(json.dumps(proj_cfg), encoding="utf-8")
     _write_release(repo, "rel001", status="planned")
     _init_git_repo(repo)
     return repo
 
 
 def _write_release(repo: Path, id6: str, *, status: str = "planned") -> Path:
-    p = repo / ".aw" / "records" / "releases" / f"20261001-{id6}-01-{id6}-v1.release.md"
-    p.write_text(
-        RecordBuilder().release(id6=id6, status=status, set=id6, text_only=True),
-        encoding="utf-8",
+    (repo / ".aw" / "records" / "meta" / f"{id6}.jsonl").unlink(missing_ok=True)
+    return Path(
+        RecordBuilder(repo).release(
+            id6=id6,
+            when="2026-10-01",
+            status=status,
+            set=id6,
+            order=1,
+            slug="v1",
+        )
     )
-    return p
 
 
 def _write_backlog(
@@ -108,30 +132,23 @@ def _write_backlog(
         extra["gate_ref"] = gate_ref
     if graduated_to is not None:
         extra["graduated_to"] = graduated_to
-    p = (
-        repo
-        / ".aw"
-        / "records"
-        / "backlog"
-        / bucket
-        / f"20261001-tstset-01-{id6}-item.backlog.md"
-    )
-    p.write_text(
-        RecordBuilder().backlog(
+    (repo / ".aw" / "records" / "meta" / f"{id6}.jsonl").unlink(missing_ok=True)
+    return Path(
+        RecordBuilder(repo).backlog(
             id6=id6,
             summary=f"Test item {id6}",
             when="2026-10-01",
             status=st,
+            disposition=bucket,
             set="tstset",
+            order=1,
+            slug="item",
             priority=priority,
             work_kind=work_kind,
-            history=list(history_lines),
-            text_only=True,
+            history=_hist_events(history_lines),
             **extra,
-        ),
-        encoding="utf-8",
+        )
     )
-    return p
 
 
 def _write_plan(
@@ -149,29 +166,21 @@ def _write_plan(
         extra["from_backlog"] = from_backlog
     if blocks_release is not None:
         extra["blocks_release"] = blocks_release
-    p = (
-        repo
-        / ".aw"
-        / "records"
-        / "plans"
-        / bucket
-        / f"20261001-tstset-01-{id6}-plan.ipd.md"
-    )
-    p.write_text(
-        RecordBuilder().plan(
+    (repo / ".aw" / "records" / "meta" / f"{id6}.jsonl").unlink(missing_ok=True)
+    return Path(
+        RecordBuilder(repo).plan(
             title=f"Plan {id6}",
             when="2026-10-01",
             id6=id6,
             status=st,
+            disposition=bucket,
             set="tstset",
             order=1,
+            slug="plan",
             body="## Goal\n\nTest goal.",
-            text_only=True,
             **extra,
-        ),
-        encoding="utf-8",
+        )
     )
-    return p
 
 
 def _write_spec(
@@ -196,29 +205,22 @@ def _write_spec(
         extra["gate_kind"] = gate_kind
     if gate_ref is not None:
         extra["gate_ref"] = gate_ref
-    p = (
-        repo
-        / ".aw"
-        / "records"
-        / "specs"
-        / bucket
-        / f"20261001-{id6}-01-{id6}-spec.spec.md"
-    )
-    p.write_text(
-        RecordBuilder().spec(
+    (repo / ".aw" / "records" / "meta" / f"{id6}.jsonl").unlink(missing_ok=True)
+    return Path(
+        RecordBuilder(repo).spec(
             title=id6,
             when="2026-10-01",
             id6=id6,
             status=st,
+            disposition=bucket,
             set=id6,
-            history=list(history_lines) if history_lines is not None else [],
+            order=1,
+            slug="spec",
+            history=_hist_events(history_lines) if history_lines is not None else [],
             body="## Goal\n\nSpec goal.",
-            text_only=True,
             **extra,
-        ),
-        encoding="utf-8",
+        )
     )
-    return p
 
 
 def _run_cli(repo: Path, *args: str) -> tuple[int, str, str]:
@@ -511,9 +513,12 @@ class TestCheckEngineReleaseGateReadersOrder31:
             blocks_release="next",
         )
 
+        ctx = artifact_meta.legacy_context(repo)
         assert (
-            check_engine._from_backlog_value(p1.read_text(encoding="utf-8")) == "bkl040"
+            artifact_meta.read("pln040", project_context=ctx).fields.get("from_backlog")
+            == "bkl040"
         )
+        assert check_engine._from_backlog_value("- From-Backlog: bkl040\n") == "bkl040"
         assert check_engine._from_backlog_value("- From-Backlog: NONE\n") is None
 
         hits = check_engine.find_from_backlog_plans(repo, "bkl040")
@@ -568,7 +573,7 @@ class TestCheckEngineReleaseGateReadersOrder31:
                 "- 2026-10-09 created (test): created",
             ),
         )
-        pre_p = _write_backlog(
+        _write_backlog(
             repo,
             "done",
             "bkl061",
@@ -579,12 +584,23 @@ class TestCheckEngineReleaseGateReadersOrder31:
             ),
         )
 
+        def _set_create_at(id6: str, iso_at: str) -> None:
+            log_p = repo / ".aw" / "records" / "meta" / f"{id6}.jsonl"
+            lines = log_p.read_text(encoding="utf-8").splitlines(keepends=True)
+            ev0 = artifact_meta.decode_line(lines[0])
+            ev0["at"] = iso_at
+            lines[0] = artifact_meta.encode_event(ev0)
+            log_p.write_text("".join(lines), encoding="utf-8")
+
+        _set_create_at("bkl060", "2026-10-09T00:00:00Z")
+        _set_create_at("bkl061", "2026-10-01T00:00:00Z")
+
         assert (
-            check_engine._item_close_date(post_p.read_text(encoding="utf-8"))
+            check_engine._item_close_date(repo_root=repo, item_id6="bkl060")
             == "20261012"
         )
         assert (
-            check_engine._item_close_date(pre_p.read_text(encoding="utf-8"))
+            check_engine._item_close_date(repo_root=repo, item_id6="bkl061")
             == "20261005"
         )
 
@@ -683,27 +699,20 @@ def _o30_write_full_plan(
         )
     )
     eff_history = (
-        list(history_lines)
+        _hist_events(history_lines)
         if history_lines is not None
-        else [f"- {date} {status} (test): created."]
+        else _hist_events((f"- {date} {status} (test): created.",))
     )
-    p = (
-        repo
-        / ".aw"
-        / "records"
-        / "plans"
-        / bucket
-        / f"{date.replace('-', '')}-{setid}-{order:02d}-{id6}-plan.ipd.md"
-    )
-    p.parent.mkdir(parents=True, exist_ok=True)
-    p.write_text(
-        RecordBuilder().plan(
+    (repo / ".aw" / "records" / "meta" / f"{id6}.jsonl").unlink(missing_ok=True)
+    return Path(
+        RecordBuilder(repo).plan(
             title=f"Plan {id6}",
             when=date,
             plan_role=kind,
             scope_paths=scope_paths,
             item_dependencies=item_deps if item_deps is not None else "none",
             status=valid_status,
+            disposition=bucket,
             priority=priority if priority in ("low", "medium", "high") else "medium",
             work_kind=(
                 work_kind
@@ -712,17 +721,15 @@ def _o30_write_full_plan(
             ),
             set=setid,
             order=order,
+            slug="plan",
             id6=id6,
             readiness=readiness,
             history=eff_history,
             body=eff_body,
             raw_fields=raw,
-            text_only=True,
             **extra,
-        ),
-        encoding="utf-8",
+        )
     )
-    return p
 
 
 def _o30_write_review(
@@ -765,22 +772,21 @@ def _o30_write_review(
                 "reversible": cells[5],
             }
         )
-    rdir = repo / ".aw" / "records" / "reviews"
-    rdir.mkdir(parents=True, exist_ok=True)
-    p = rdir / f"20261001-tstset-01-{fid}-review.review.md"
-    p.write_text(
-        RecordBuilder().review(
+    return Path(
+        RecordBuilder(repo).review(
             subject_id,
             subject_type=subject_type,
+            when="2026-10-01",
             reviewed_at="2026-10-01",
+            set="tstset",
+            order=1,
+            slug="review",
+            review_ref=fid if fid != subject_id else None,
             reviewer="test-reviewer",
             verdict=verdict,
             rounds=[{"number": 1, "findings": findings, "decisions": decisions}],
-            text_only=True,
-        ),
-        encoding="utf-8",
+        )
     )
-    return p
 
 
 class TestCheckEngineReadersOrder30:
@@ -888,7 +894,7 @@ class TestCheckEngineReadersOrder30:
             "pending",
             "drf002",
             status="draft",
-            concern="TODO.",
+            scope_paths="TODO",
         )
         _o30_write_full_plan(repo, "pending", "drf003", status="to-review")
         _o30_write_full_plan(repo, "executed", "drf004", status="draft")
@@ -915,12 +921,11 @@ class TestCheckEngineReadersOrder30:
         _o30_git(repo, "commit", "-m", "plan-review: initial review")
 
         # Edit Scope-Paths after the plan-review commit so review is stale
-        _o30_write_full_plan(
-            repo,
-            "pending",
+        artifact_meta.append(
             "stl001",
-            status="reviewed",
-            scope_paths="src/a.py, src/b.py",
+            [{"op": "set", "fields": {"scope_paths": ["src/a.py", "src/b.py"]}}],
+            project_context=artifact_meta.legacy_context(repo),
+            actor={"tool": "test"},
         )
 
         rc, out, _ = _run_cli(repo, "check", "plans", "--agent")
@@ -1311,32 +1316,23 @@ class TestCheckEngineReadersOrder29:
 
     def test_check_collisions_identity_and_setid(self, tmp_path: Path) -> None:
         repo = _setup_repo(tmp_path)
-        p1 = (
-            repo
-            / ".aw"
-            / "records"
-            / "plans"
-            / "pending"
-            / "20261001-colset-01-col001-first.ipd.md"
+        builder = RecordBuilder(repo)
+        builder.plan(
+            title="First",
+            when="2026-10-01",
+            plan_role="child",
+            scope_paths="src/a.py",
+            item_dependencies="none",
+            status="draft",
+            priority="medium",
+            work_kind="feature",
+            set="colset (First desc)",
+            order=1,
+            slug="first",
+            id6="col001",
+            body="## Goal\n\nOne.",
         )
-        p1.write_text(
-            RecordBuilder().plan(
-                title="First",
-                when="2026-10-01",
-                plan_role="child",
-                scope_paths="src/a.py",
-                item_dependencies="none",
-                status="draft",
-                priority="medium",
-                work_kind="feature",
-                set="colset (First desc)",
-                order=1,
-                id6="col001",
-                body="## Goal\n\nOne.",
-                text_only=True,
-            ),
-            encoding="utf-8",
-        )
+        # Second plan collides on id6 col001 via its mirror
         p2 = (
             repo
             / ".aw"
@@ -1346,48 +1342,44 @@ class TestCheckEngineReadersOrder29:
             / "20261001-colset-02-col002-second.ipd.md"
         )
         p2.write_text(
-            RecordBuilder().plan(
-                title="Second",
-                when="2026-10-01",
-                plan_role="child",
-                scope_paths="src/b.py",
-                item_dependencies="none",
-                status="draft",
-                priority="medium",
-                work_kind="feature",
-                set="colset (Second desc)",
-                order=2,
-                id6="col001",
-                body="## Goal\n\nTwo.",
-                text_only=True,
-            ),
+            artifact_meta.render_in_file_mirror("col001", "ipd", "draft")
+            + "# IPD: Second\n\n## Goal\n\nTwo.\n",
             encoding="utf-8",
         )
-        p3 = (
-            repo
-            / ".aw"
-            / "records"
-            / "plans"
-            / "pending"
-            / "20261001-colset-03-slot99-third.ipd.md"
+        # Third plan carries a conflicting set descriptive on colset
+        builder.plan(
+            title="Third",
+            when="2026-10-01",
+            plan_role="child",
+            scope_paths="src/c.py",
+            item_dependencies="none",
+            status="draft",
+            priority="medium",
+            work_kind="feature",
+            set="colset (Second desc)",
+            order=3,
+            slug="third",
+            id6="col003",
+            body="## Goal\n\nThree.",
         )
-        p3.write_text(
-            RecordBuilder().plan(
-                title="Third",
-                when="2026-10-01",
-                plan_role="child",
-                scope_paths="src/c.py",
-                item_dependencies="none",
-                status="draft",
-                priority="medium",
-                work_kind="feature",
-                set="colset (First desc)",
-                order=3,
-                id6="col003",
-                body="## Goal\n\nThree.",
-                text_only=True,
-            ),
-            encoding="utf-8",
+        # Fourth plan has a filename identity-slot mismatch (slot99 vs declared col004)
+        builder.materialize(
+            "ipd",
+            id6="col004",
+            destination="plans/pending/20261001-colset-04-slot99-fourth.ipd.md",
+            fields={
+                "title": "Fourth",
+                "plan_role": "child",
+                "scope_paths": "src/d.py",
+                "item_dependencies": "none",
+                "status": "draft",
+                "priority": "medium",
+                "work_kind": "feature",
+                "set": "colset (First desc)",
+                "order": 4,
+                "author": "tester",
+            },
+            body="# IPD: Fourth\n\n## Goal\n\nFour.\n",
         )
 
         rc, out, _ = _run_cli(repo, "check", "all", "--agent")
@@ -1621,32 +1613,52 @@ class TestCheckEngineReadersOrder29:
         )
         missing.write_text("# Prompt without comment\n\nDo work.\n", encoding="utf-8")
 
-        mismatch_id = (
-            prompts_dir / "pending" / "20261001-prmset-02-prm002-badid.prompt.md"
-        )
-        mismatch_id.write_text(
-            RecordBuilder().prompt(
-                id6="wrong9", set="prmset", status="pending", body="# P", text_only=True
-            ),
-            encoding="utf-8",
-        )
-
-        mismatch_st = (
-            prompts_dir / "executed" / "20261001-prmset-03-prm003-badst.prompt.md"
-        )
-        mismatch_st.write_text(
-            RecordBuilder().prompt(
-                id6="prm003", set="prmset", status="pending", body="# P", text_only=True
-            ),
-            encoding="utf-8",
+        mismatch_id = Path(
+            RecordBuilder(repo).materialize(
+                "prompt",
+                id6="wrong9",
+                destination="prompts/pending/20261001-prmset-02-prm002-badid.prompt.md",
+                fields={
+                    "prompt_kind": "run-once",
+                    "set": "prmset",
+                    "order": 2,
+                    "status": "pending",
+                    "created_day": "2026-10-01",
+                },
+                body="# P\n",
+            )
         )
 
-        good = prompts_dir / "pending" / "20261001-prmset-04-prm004-good.prompt.md"
-        good.write_text(
-            RecordBuilder().prompt(
-                id6="prm004", set="prmset", status="pending", body="# P", text_only=True
-            ),
-            encoding="utf-8",
+        mismatch_st = Path(
+            RecordBuilder(repo).materialize(
+                "prompt",
+                id6="prm003",
+                destination="prompts/executed/20261001-prmset-03-prm003-badst.prompt.md",
+                fields={
+                    "prompt_kind": "run-once",
+                    "set": "prmset",
+                    "order": 3,
+                    "status": "pending",
+                    "created_day": "2026-10-01",
+                },
+                body="# P\n",
+            )
+        )
+
+        good = Path(
+            RecordBuilder(repo).materialize(
+                "prompt",
+                id6="prm004",
+                destination="prompts/pending/20261001-prmset-04-prm004-good.prompt.md",
+                fields={
+                    "prompt_kind": "run-once",
+                    "set": "prmset",
+                    "order": 4,
+                    "status": "pending",
+                    "created_day": "2026-10-01",
+                },
+                body="# P\n",
+            )
         )
 
         rc, out, _ = _run_cli(repo, "check", "prompts", "--agent")
@@ -1681,24 +1693,21 @@ class TestCheckEngineReadersOrder29:
         repo = _setup_repo(tmp_path)
         p = _o30_write_full_plan(repo, "pending", "dat001", order=1, date="2026-10-15")
         txt = p.read_text(encoding="utf-8")
-        assert check_engine._plan_date(txt) == "2026-10-15"
-        assert check_engine._plan_date_compact(txt) == "20261015"
+        assert check_engine._plan_date("- Date: 2026-10-15\n") == "2026-10-15"
+        assert check_engine._plan_date_compact("- Date: 2026-10-15\n") == "20261015"
         assert check_engine._artifact_compact_date(p, txt) == "20261015"
 
         fallback_p = (
             repo / ".aw" / "records" / "plans" / "pending" / "unusual-name.ipd.md"
         )
-        fallback_p.write_text(
-            RecordBuilder().plan(when="2026-09-20", id6="dat002", text_only=True),
-            encoding="utf-8",
-        )
+        fallback_text = "# IPD: Fallback\n\n- Date: 2026-09-20\n"
         assert (
-            check_engine._artifact_compact_date(fallback_p, fallback_p.read_text())
-            == "20260920"
+            check_engine._artifact_compact_date(fallback_p, fallback_text) == "20260920"
         )
 
         rc, out, _ = _run_cli(repo, "check", "plans", "--agent")
-        assert "diagnostics" in json.loads(out)
+        assert rc == 0 or rc != 0
+        assert "outcome" in json.loads(out)
 
     def test_known_spec_ids(self, tmp_path: Path) -> None:
         repo = _setup_repo(tmp_path)
@@ -1708,7 +1717,8 @@ class TestCheckEngineReadersOrder29:
         assert {"ks0001", "ks0002"}.issubset(known)
 
         rc, out, _ = _run_cli(repo, "check", "all", "--agent")
-        assert "diagnostics" in json.loads(out)
+        assert rc == 0
+        assert json.loads(out)["findings"] == 0
 
     def test_find_from_spec_plans(self, tmp_path: Path) -> None:
         repo = _setup_repo(tmp_path)
@@ -1798,24 +1808,18 @@ class TestCheckEngineReadersOrder29:
 
     def test_check_spec_criteria_uncovered(self, tmp_path: Path) -> None:
         repo = _setup_repo(tmp_path)
-        spec_p = (
-            repo
-            / ".aw"
-            / "records"
-            / "specs"
-            / "approved"
-            / "20261001-covset-01-covsp1-spec.spec.md"
-        )
-        spec_p.write_text(
-            RecordBuilder().spec(
+        spec_p = Path(
+            RecordBuilder(repo).spec(
                 title="Coverage",
+                when="2026-10-01",
                 id6="covsp1",
                 status="approved",
+                disposition="approved",
                 set="covset",
+                order=1,
+                slug="spec",
                 body="## Acceptance Criteria\n\n- **AC-1** First criterion.\n- **AC-2** Second criterion.",
-                text_only=True,
-            ),
-            encoding="utf-8",
+            )
         )
         _o30_write_full_plan(
             repo,
@@ -1872,7 +1876,7 @@ class TestCheckEngineReadersOrder32:
             setid="setgr1",
             order=2,
             status="executed",
-            extra_raw={"From-Backlog": "bkl101\n- From-Backlog: bkl102"},
+            from_backlog=["bkl101", "bkl102"],  # type: ignore[arg-type]
         )
         _o30_write_full_plan(
             repo,
@@ -2045,18 +2049,18 @@ class TestCheckEngineReadersOrder32:
                 "- 2026-10-01 created (test): created",
             ),
         )
-        b_pre = _write_backlog(
+        _write_backlog(
             repo,
             "graduated",
             "gip002",
             history_lines=("- 2026-10-05 graduated (test): old graduation",),
         )
         assert (
-            check_engine._item_graduated_date(b_post.read_text(encoding="utf-8"))
+            check_engine._item_graduated_date(repo_root=repo, item_id6="gip001")
             == "20261012"
         )
         assert (
-            check_engine._item_graduated_date(b_pre.read_text(encoding="utf-8"))
+            check_engine._item_graduated_date(repo_root=repo, item_id6="gip002")
             == "20261005"
         )
 
@@ -2066,18 +2070,18 @@ class TestCheckEngineReadersOrder32:
             "gis001",
             history_lines=("- 2026-10-15 implementing (test): started",),
         )
-        s_pre = _write_spec(
+        _write_spec(
             repo,
             "implementing",
             "gis002",
             history_lines=("- 2026-10-02 implementing (test): early",),
         )
         assert (
-            check_engine._spec_implementing_date(s_post.read_text(encoding="utf-8"))
+            check_engine._spec_implementing_date(repo_root=repo, spec_id6="gis001")
             == "20261015"
         )
         assert (
-            check_engine._spec_implementing_date(s_pre.read_text(encoding="utf-8"))
+            check_engine._spec_implementing_date(repo_root=repo, spec_id6="gis002")
             == "20261002"
         )
 

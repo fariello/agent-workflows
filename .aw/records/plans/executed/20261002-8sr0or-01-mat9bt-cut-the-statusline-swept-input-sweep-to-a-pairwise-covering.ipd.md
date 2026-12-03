@@ -1,31 +1,17 @@
+---
+id: mat9bt
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/mat9bt.jsonl; use `aw show mat9bt`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Cut the statusline swept-input sweep to a pairwise covering array and give the exhaustive arm its own budget
 
-- Date: 2026-10-02
-- Kind: child
-- Concern: `tests/test_statusline_behavior.py::TestStatuslineBoxInvariants::test_box_renderer_invariants_across_swept_inputs` renders a 7,776-row full cartesian product (31,104 renders) inside one test function and measures 68.16s against the 90s per-test hang guard in `conftest.py`, leaving 1.3x headroom. Under CPU contention it crosses the budget and the guard fails it, which is how it was observed red in two separate suite runs.
-- Scope: Replace the full cartesian product with a deterministic in-repo pairwise (2-way) covering array that preserves every single-value and every value-pair, and move the exhaustive product into a separate `slow`-marked test carrying its own explicit `@pytest.mark.timeout`. No production module is touched.
-- Scope-Paths: tests/test_statusline_behavior.py
-- Item-Dependencies: none
-- Status: executed
-- Readiness: go-pending-approval
-- Work-Kind: bug
-- Priority: medium
-- From-Backlog: 8sr0or
-- Blocks-Release: next
-- Set: 8sr0or
-- Order: 1
-- Highest E allocated: 06
-- Author: opencode/its_direct/pt3-claude-opus-5-1m-us
-- Id: mat9bt
+## Concern
 
-## Workflow history
-- 2026-10-07 executed (aw agy run model=Gemini-3.8-Flash-High): aw agy run self-finalize: mat9bt verified (set 8sr0or, attempt 1). [Scope reconciliation - in-scope-unmodified tests/test_statusline_behavior.py: declared-but-unmodified (auto-acknowledged by aw agy run)] [Scope delta - no declared Scope-Paths were modified since the frozen base (1 declared path(s) unmodified; work may have landed before the begin baseline or not at all): tests/test_statusline_behavior.py]
-- 2026-10-03 approved (aw set): status set to approved
-- 2026-10-03 reviewed (aw set): plan-review revisions applied; see review record
+`tests/test_statusline_behavior.py::TestStatuslineBoxInvariants::test_box_renderer_invariants_across_swept_inputs` renders a 7,776-row full cartesian product (31,104 renders) inside one test function and measures 68.16s against the 90s per-test hang guard in `conftest.py`, leaving 1.3x headroom. Under CPU contention it crosses the budget and the guard fails it, which is how it was observed red in two separate suite runs.
 
-- 2026-10-02 /plan-review (opencode/its_direct/pt3-claude-opus-5.5-1m-us): APPROVE WITH REVISIONS APPLIED; PR-001, PR-002, PR-003, PR-004, PR-005, PR-006, PR-007, PR-008, PR-009 (review record 20261002-8sr0or-01-mat9bt-...review.md).
-- 2026-10-02 draft (opencode/its_direct/pt3-claude-opus-5-1m-us): created.
-- 2026-10-02 to-review (opencode/its_direct/pt3-claude-opus-5-1m-us): authored from backlog item `8sr0or`; premises measured at HEAD `1a96623c0` rather than assumed (full-suite duration profile, contention reproduction, pairwise detection-power mutation study, and a rejected renderer-optimization alternative all run and recorded in Findings).
+## Scope
+
+Replace the full cartesian product with a deterministic in-repo pairwise (2-way) covering array that preserves every single-value and every value-pair, and move the exhaustive product into a separate `slow`-marked test carrying its own explicit `@pytest.mark.timeout`. No production module is touched.
 
 ## Goal
 

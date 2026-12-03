@@ -1,17 +1,8 @@
-- Id: 0ougsh
-- Status: done
-- Graduated-To: 0ougsh
-- Blocks-Release: next
-- Set: 0ougsh
-- Priority: medium
-- Work-Kind: bug
-- Summary: aw research set-assign interpolates an unvalidated --date into the destination filename, so a traversal in it moves an existing record outside the records tree; measured 2026-10-01, the sibling vector to m5csyi on the rename path
-
-## Workflow history
-- 2026-10-07 done (aw backlog): closed by aw agy run: IPD plb8jx executed (every IPD carrier is executed and this run executed .aw/records/plans/executed/20261002-0ougsh-01-plb8jx-confine-the-research-set-assign-destination-so-a-date-cannot.ipd.md); evidence .aw/records/plans/executed/20261002-0ougsh-01-plb8jx-confine-the-research-set-assign-destination-so-a-date-cannot.ipd.md
-- 2026-10-02 graduated (aw backlog): graduated by run run-20261001T221834Z-1991716: plb8jx
-- 2026-10-01 created (aw backlog): aw research set-assign interpolates an unvalidated --date into the destination filename, so a traversal in it moves an existing record outside the records tree; measured 2026-10-01, the sibling vector to m5csyi on the rename path
-
+---
+id: 0ougsh
+status: done
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/0ougsh.jsonl; use `aw show 0ougsh`; agents read .aw/AGENT_QUICKSTART.md -->
 FILED WHILE AUTHORING plan `deftzy` (Set `7w6zsl`), which fixes the research tree's descriptive-field injection and deliberately excludes every `--date` defect.
 
 MEASURED 2026-10-01 in a lane at HEAD `9e813570a`, against a temporary fixture nested four levels deep so the escape lands somewhere writable (see the FALSE-NEGATIVE warning below).
@@ -25,3 +16,7 @@ WHY `m5csyi` DOES NOT ALREADY COVER IT: that item measures and prescribes a fix 
 RE-MEASURING THIS NEEDS A NESTED FIXTURE OR YOU WILL GET A FALSE NEGATIVE, for exactly the reason `m5csyi` records: with the fixture directly under a shallow temp directory the escape can land on a non-writable parent and the command fails with `Permission denied`, which looks like a guard and is not one. Nest the fixture (`<tmp>/a/b/c/repo`) so the escape lands somewhere writable.
 
 A PLAIN NEWLINE IN `--date` IS A SECOND, DISTINCT OUTCOME ON THIS VERB and is NOT the injection `deftzy` fixes: driven with `--date $'20261002\nstatus: active'`, this verb produces a name the grammar REJECTS (`name-invalid: core must be 'YYYYMMDD-<set-id>-<NN>-<id6>-<slug>'`) and still performs the rename, leaving a record whose filename contains a literal newline. The corresponding `aw research new --date` newline injects front-matter KEYS as well, which is why `deftzy` names `--date` as excluded rather than silently covered: `attention_contract.is_safe_descriptive('../../../../ESCAPED')` returns **True**, so the descriptive-field predicate provably cannot detect a traversal. The fix class is date-format validation plus destination containment.
+
+## Summary
+
+aw research set-assign interpolates an unvalidated --date into the destination filename, so a traversal in it moves an existing record outside the records tree; measured 2026-10-01, the sibling vector to m5csyi on the rename path

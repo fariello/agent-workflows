@@ -1610,23 +1610,27 @@ def check_content(
     repo_root = Path(repo_root)
     drift: List[_core.Drift] = []
     if record_type == "specs":
+        from agent_workflows import artifact_meta as _meta
         from agent_workflows import specs as _specs
 
         # Discover files via _type_dirs (robust for a bare repo), validate each with validate_spec.
-        for p in _iter_type_files(
-            repo_root,
-            "specs",
-            include_untracked=include_untracked,
-            include_retired=include_retired,
-        ):
-            try:
-                text = p.read_text(encoding="utf-8")
-                drift.extend(_specs.validate_spec(p, text))
-                drift.extend(_specs.prose_dash_advisories(p, text))
-                if p.name.endswith(".spec.md"):
-                    drift.extend(check_spec_test_citations_for_text(repo_root, p, text))
-            except OSError:
-                continue
+        with _meta.scan_once(), _meta.ephemeral_if_uninitialized():
+            for p in _iter_type_files(
+                repo_root,
+                "specs",
+                include_untracked=include_untracked,
+                include_retired=include_retired,
+            ):
+                try:
+                    text = p.read_text(encoding="utf-8")
+                    drift.extend(_specs.validate_spec(p, text, repo_root=repo_root))
+                    drift.extend(_specs.prose_dash_advisories(p, text))
+                    if p.name.endswith(".spec.md"):
+                        drift.extend(
+                            check_spec_test_citations_for_text(repo_root, p, text)
+                        )
+                except OSError:
+                    continue
         try:
             drift.extend(
                 check_graduation_incomplete(
@@ -1639,20 +1643,22 @@ def check_content(
         except Exception:
             pass
     elif record_type == "backlog":
+        from agent_workflows import artifact_meta as _meta
         from agent_workflows import backlog as _backlog
 
-        for p in _iter_type_files(
-            repo_root,
-            "backlog",
-            include_untracked=include_untracked,
-            include_retired=include_retired,
-        ):
-            try:
-                text = p.read_text(encoding="utf-8")
-                drift.extend(_backlog.validate_item(p, text))
-                drift.extend(_backlog.prose_dash_advisories(p, text))
-            except OSError:
-                continue
+        with _meta.scan_once(), _meta.ephemeral_if_uninitialized():
+            for p in _iter_type_files(
+                repo_root,
+                "backlog",
+                include_untracked=include_untracked,
+                include_retired=include_retired,
+            ):
+                try:
+                    text = p.read_text(encoding="utf-8")
+                    drift.extend(_backlog.validate_item(p, text, repo_root=repo_root))
+                    drift.extend(_backlog.prose_dash_advisories(p, text))
+                except OSError:
+                    continue
         try:
             drift.extend(
                 check_graduation_incomplete(
@@ -1888,20 +1894,24 @@ def check_content(
         if dirs and include_retired:
             drift.extend(_ridx.check_drift(repo_root, dirs[0]))
     elif record_type == "releases":
+        from agent_workflows import artifact_meta as _meta
         from agent_workflows import releases as _releases
 
-        for p in _iter_type_files(
-            repo_root,
-            "releases",
-            include_untracked=include_untracked,
-            include_retired=include_retired,
-        ):
-            try:
-                drift.extend(
-                    _releases.validate_release(p, p.read_text(encoding="utf-8"))
-                )
-            except OSError:
-                continue
+        with _meta.scan_once(), _meta.ephemeral_if_uninitialized():
+            for p in _iter_type_files(
+                repo_root,
+                "releases",
+                include_untracked=include_untracked,
+                include_retired=include_retired,
+            ):
+                try:
+                    drift.extend(
+                        _releases.validate_release(
+                            p, p.read_text(encoding="utf-8"), repo_root=repo_root
+                        )
+                    )
+                except OSError:
+                    continue
     elif record_type == "prompts":
         for p in _iter_type_files(
             repo_root,
@@ -1953,7 +1963,7 @@ def validate_prompt_content(
                 _core.Drift(
                     rel,
                     "check.prompt-metadata-missing",
-                    "prompt filename date requires a leading <!-- aw-prompt: ... --> metadata comment",
+                    "prompt filename date requires a leading <!-- aw-managed-prompt: ... --> metadata comment",
                 )
             )
         )
@@ -1975,27 +1985,10 @@ def validate_prompt_content(
             comment_id = _meta_declared_id6(st_obj)
             comment_status = st_obj.status or st_obj.legacy_raw_status
         else:
-            records_root = (
-                Path(
-                    _proj_ctx.resolve_project_context(
-                        target_repo=str(owner)
-                    ).logical_roots["records"]
-                )
-                if owner is not None
-                else path.parent.parent
-            )
-            try:
-                art_row, _ = _meta.load_legacy_artifact(
-                    path, records_root, text=text, repo_root=owner
-                )
-                comment_id = None if art_row.get("id_derived") else art_row.get("id6")
-                comment_status = art_row.get("status") or art_row.get(
-                    "legacy_raw_status"
-                )
-            except Exception:
-                st_fb = _meta.read_text(text, record_type="prompt")
-                comment_id = _meta_declared_id6(st_fb)
-                comment_status = st_fb.status or st_fb.legacy_raw_status
+            # No log-backed state: read the prompt's in-file mirror comment (spec 4.6 orphan).
+            st_fb = _meta.read_text(text, record_type="prompt")
+            comment_id = _meta_declared_id6(st_fb)
+            comment_status = st_fb.status or st_fb.legacy_raw_status
 
         m = _naming.parse_clustered(path.name)
         if m and not _re.fullmatch(r"\d{4}", m.group("set")):
@@ -2261,90 +2254,141 @@ def check_collisions(
     # passes take every file; the setid pass takes only what the caller asked for.
     from agent_workflows import artifact_meta as _meta
 
-    records: List[tuple] = []
-    for record_type in SUPPORTED:
-        meta_type = _meta._LEGACY_PLURAL_TO_TYPE.get(record_type)
-        for p in _iter_type_files(
-            repo_root,
-            record_type,
-            include_untracked=include_untracked,
-            include_retired=True,
-        ):  # already deduped by resolved path
+    def _has_in_file_mirror(text: str) -> bool:
+        stripped = (text or "").lstrip("\ufeff")
+        if stripped.startswith("---"):
             try:
-                text = p.read_text(encoding="utf-8")
-            except OSError:
-                continue
-            st_obj = _meta.read_text(text, record_type=meta_type)
-            raw_id = (
-                st_obj.id6 if (st_obj.id6 and _ID6_RE.fullmatch(st_obj.id6)) else None
-            )
-            # Preserve bullet-vs-YAML parity: YAML research records declare `id:` in YAML frontmatter,
-            # while `_read_declared_id` only reads bullet `- Id:` declarations.
-            declared_id = (
-                raw_id
-                if (
-                    raw_id
-                    and not (
-                        text.startswith("---")
-                        and not st_obj.fields.get("Id")
-                        and st_obj.fields.get("id")
-                    )
-                )
-                else None
-            )
-            slot_id6 = _identity_slot_token(p.name)
-            records.append((str(p), declared_id, slot_id6))
+                _meta.parse_artifact_mirror(stripped, allow_statusless=True)
+                return True
+            except ValueError:
+                return False
+        if stripped.startswith("<!--"):
+            try:
+                _meta.parse_staged_prompt_mirror(stripped)
+                return True
+            except ValueError:
+                return False
+        return False
 
-            # The id6 pass: EVERY file, retired or not. A terminal id6 is permanently cited, so a
-            # collision with one is real (docstring, and IPD sk7ggr F-3).
-            if declared_id:
-                id6 = declared_id
-                if id6 in seen_ids:
-                    drift.append(
-                        _core.Drift(
-                            str(p),
-                            "check.id6-collision",
-                            f"id6 {id6} also on {_finding_rel_path(repo_root, seen_ids[id6])}",
-                        )
+    records: List[tuple] = []
+    with _meta.ephemeral_if_uninitialized():
+        for record_type in SUPPORTED:
+            meta_type = _meta._LEGACY_PLURAL_TO_TYPE.get(record_type)
+            state_map = (
+                _meta_state_map(repo_root, meta_type, load_fields=True)
+                if meta_type
+                else {}
+            )
+            for p in _iter_type_files(
+                repo_root,
+                record_type,
+                include_untracked=include_untracked,
+                include_retired=True,
+            ):  # already deduped by resolved path
+                try:
+                    text = p.read_text(encoding="utf-8")
+                except OSError:
+                    continue
+                st_cached = state_map.get(p)
+                if st_cached is None:
+                    try:
+                        st_cached = state_map.get(p.resolve())
+                    except OSError:
+                        st_cached = None
+
+                declared_id = _meta_declared_id6(st_cached)
+                if declared_id is None and _has_in_file_mirror(text):
+                    mirror_id = _meta.read_mirror_id6(text)
+                    if mirror_id and _ID6_RE.fullmatch(mirror_id):
+                        declared_id = mirror_id
+
+                st_obj = None
+                if declared_id is None:
+                    st_obj = _meta.read_text(text, record_type=meta_type)
+                    raw_id = (
+                        st_obj.id6
+                        if (st_obj.id6 and _ID6_RE.fullmatch(st_obj.id6))
+                        else None
                     )
-                else:
-                    seen_ids[id6] = str(p)
-            # The setid pass keeps the caller's corpus (collpop t0jyb2): widening it would surface
-            # within-type descriptive conflicts on retired records that are not active work.
-            caller_visible = include_retired or not is_retired(p, record_type)
-            if not caller_visible:
-                continue
-            raw_set = str((st_obj.fields or {}).get("set") or "").strip()
-            if raw_set:
-                head = raw_set.split("(")[0].strip()
-                sid = head.split()[0] if head else None
-                desc = (
-                    raw_set[raw_set.index("(") + 1 : raw_set.rindex(")")].strip()
-                    or None
-                    if "(" in raw_set and ")" in raw_set
-                    else None
-                )
-            else:
-                sid, desc = None, None
-            if sid:
-                set_key = (record_type, sid)
-                if set_key in seen_sets:
-                    prev_desc, prev_path = seen_sets[set_key]
-                    # WITHIN-TYPE descriptive conflict ONLY. One setid carrying two different
-                    # descriptives inside ONE type is a genuine inconsistency in that Set's own
-                    # name. The cross-type comparison that used to live here was REMOVED per D153 /
-                    # spec `2lcqno` N1 (see this function's docstring); it reported the endorsed
-                    # normal state as an error.
-                    if desc is not None and prev_desc is not None and desc != prev_desc:
+                    # Preserve bullet-vs-YAML parity for legacy non-log research YAML records:
+                    # legacy YAML research records declare `id:` in multi-key YAML frontmatter
+                    # without a log or post-cutover mirror.
+                    declared_id = (
+                        raw_id
+                        if (
+                            raw_id
+                            and not (
+                                text.startswith("---")
+                                and not st_obj.fields.get("Id")
+                                and st_obj.fields.get("id")
+                            )
+                        )
+                        else None
+                    )
+                slot_id6 = _identity_slot_token(p.name)
+                records.append((str(p), declared_id, slot_id6))
+
+                # The id6 pass: EVERY file, retired or not. A terminal id6 is permanently cited, so a
+                # collision with one is real (docstring, and IPD sk7ggr F-3).
+                if declared_id:
+                    id6 = declared_id
+                    if id6 in seen_ids:
                         drift.append(
                             _core.Drift(
                                 str(p),
-                                "check.setid-collision",
-                                f"setid {sid} conflicts with {_finding_rel_path(repo_root, prev_path)} (descriptive: {prev_desc!r} vs {desc!r})",
+                                "check.id6-collision",
+                                f"id6 {id6} also on {_finding_rel_path(repo_root, seen_ids[id6])}",
                             )
                         )
+                    else:
+                        seen_ids[id6] = str(p)
+                # The setid pass keeps the caller's corpus (collpop t0jyb2): widening it would surface
+                # within-type descriptive conflicts on retired records that are not active work.
+                caller_visible = include_retired or not is_retired(p, record_type)
+                if not caller_visible:
+                    continue
+                if st_cached is not None:
+                    raw_set = str(
+                        (st_cached.fields or {}).get("set") or st_cached.set_id or ""
+                    ).strip()
                 else:
-                    seen_sets[set_key] = (desc, str(p))
+                    if st_obj is None:
+                        st_obj = _meta.read_text(text, record_type=meta_type)
+                    raw_set = str((st_obj.fields or {}).get("set") or "").strip()
+                if raw_set:
+                    head = raw_set.split("(")[0].strip()
+                    sid = head.split()[0] if head else None
+                    desc = (
+                        raw_set[raw_set.index("(") + 1 : raw_set.rindex(")")].strip()
+                        or None
+                        if "(" in raw_set and ")" in raw_set
+                        else None
+                    )
+                else:
+                    sid, desc = None, None
+                if sid:
+                    set_key = (record_type, sid)
+                    if set_key in seen_sets:
+                        prev_desc, prev_path = seen_sets[set_key]
+                        # WITHIN-TYPE descriptive conflict ONLY. One setid carrying two different
+                        # descriptives inside ONE type is a genuine inconsistency in that Set's own
+                        # name. The cross-type comparison that used to live here was REMOVED per D153 /
+                        # spec `2lcqno` N1 (see this function's docstring); it reported the endorsed
+                        # normal state as an error.
+                        if (
+                            desc is not None
+                            and prev_desc is not None
+                            and desc != prev_desc
+                        ):
+                            drift.append(
+                                _core.Drift(
+                                    str(p),
+                                    "check.setid-collision",
+                                    f"setid {sid} conflicts with {_finding_rel_path(repo_root, prev_path)} (descriptive: {prev_desc!r} vs {desc!r})",
+                                )
+                            )
+                    else:
+                        seen_sets[set_key] = (desc, str(p))
 
     drift.extend(_check_identity_slots(records))
     return drift
@@ -3320,35 +3364,68 @@ def check_name_identity(
     which is a better trade than one rule with private scope semantics.
     """
 
+    from agent_workflows import artifact_meta as _meta
+
     repo_root = Path(repo_root)
     types = list(SUPPORTED.keys())
     if "research" not in types:
         types.append("research")
 
-    # Pass 1: read every record once (full body AND bounded region), so the discriminator below has
-    # the global set of declared ids the shared `_is_real_id6` needs.
+    # Pass 1: read every record once (log-backed state when cached, else full body AND bounded
+    # region), so the discriminator below has the global set of declared ids the shared
+    # `_is_real_id6` needs.
     scanned: List[tuple] = []
     seen: set = set()
-    for record_type in types:
-        for p in _iter_type_files(
-            repo_root,
-            record_type,
-            include_untracked=include_untracked,
-            include_retired=include_retired,
-        ):
-            try:
-                key = str(p.resolve())
-            except OSError:
-                continue
-            if key in seen:
-                continue
-            seen.add(key)
-            try:
-                text = p.read_text(encoding="utf-8")
-            except OSError:
-                continue
-            id_decl, set_decl = _identity_declared_values(text)
-            scanned.append((record_type, p, id_decl, set_decl))
+    with _meta.ephemeral_if_uninitialized():
+        for record_type in types:
+            meta_type = _meta._LEGACY_PLURAL_TO_TYPE.get(record_type)
+            state_map = (
+                _meta_state_map(repo_root, meta_type, load_fields=True)
+                if meta_type
+                else {}
+            )
+            for p in _iter_type_files(
+                repo_root,
+                record_type,
+                include_untracked=include_untracked,
+                include_retired=include_retired,
+            ):
+                try:
+                    resolved = p.resolve()
+                    key = str(resolved)
+                except OSError:
+                    continue
+                if key in seen:
+                    continue
+                seen.add(key)
+                st_cached = state_map.get(p) or state_map.get(resolved)
+                if st_cached is not None:
+                    cached_id = (
+                        st_cached.id6
+                        if (
+                            st_cached.id6
+                            and not getattr(st_cached, "id_derived", False)
+                        )
+                        else None
+                    )
+                    raw_set = str(
+                        st_cached.set_id or (st_cached.fields or {}).get("set") or ""
+                    ).strip()
+                    if raw_set:
+                        head = raw_set.split("(")[0].strip()
+                        tok = head.split()[0] if head.split() else ""
+                        cached_set = tok.strip("`\"'") or None
+                    else:
+                        cached_set = None
+                    id_decl = (cached_id, True)
+                    set_decl = (cached_set, True)
+                else:
+                    try:
+                        text = p.read_text(encoding="utf-8")
+                    except OSError:
+                        continue
+                    id_decl, set_decl = _identity_declared_values(text)
+                scanned.append((record_type, p, id_decl, set_decl))
 
     declared_ids = {
         id_decl[0]
@@ -3557,13 +3634,28 @@ def _git_read_at_context(repo_root: Path, *, rel_path: Optional[str] = None) -> 
         )()
     ctx = _proj_ctx.resolve_project_context(target_repo=str(root))
     records_root = Path(ctx.logical_roots["records"])
-    if _proj_ctx.record_git_root(records_root) is not None:
+    in_tree_records = root / ".aw" / "records"
+    use_in_tree = (
+        (root / ".git").exists()
+        and in_tree_records.is_dir()
+        and Path(_proj_ctx.project_records_dir(root)).resolve()
+        == in_tree_records.resolve()
+        and (
+            not records_root.is_dir()
+            or (
+                in_tree_records.resolve() != records_root.resolve()
+                and not (records_root / "meta").is_dir()
+                and (in_tree_records / "meta").is_dir()
+            )
+        )
+    )
+    if not use_in_tree and _proj_ctx.record_git_root(records_root) is not None:
         return ctx
     if (root / ".git").exists():
-        if (root / ".agents").is_dir() and not (root / ".aw" / "records").is_dir():
+        if (root / ".agents").is_dir() and not in_tree_records.is_dir():
             rec = root / ".agents"
         else:
-            rec = root / ".aw" / "records"
+            rec = in_tree_records
         return type(
             "_GitReadAtCtx",
             (),
@@ -3672,6 +3764,9 @@ def _check_untooled_plan_transition(
     new_history: Sequence[Dict[str, Any]] = (),
     commit_subjects: Optional[Sequence[str]] = None,
     scope_label: str = "this commit",
+    *,
+    old_mirror_status: Optional[str] = None,
+    new_mirror_status: Optional[str] = None,
 ) -> Optional[_core.Drift]:
     """Check a single plan transition between old and new ``read_at`` states for untooled changes.
 
@@ -3683,6 +3778,37 @@ def _check_untooled_plan_transition(
 
     new_status = _plan_status_from_state(new_state)
     old_status = _plan_status_from_state(old_state) if old_state is not None else None
+
+    # Check in-file YAML mirror vs replayed log consistency BEFORE any `is_in_executed` early
+    # returns so a hand-edited mirror flip (to intermediate, retirement, `executed`, or on an
+    # already-`executed/` plan) is flagged whenever it contradicts `new_state.status`.
+    if new_mirror_status is not None and new_status is not None:
+        raw_mirror = str(new_mirror_status).strip()
+        is_log_backed = getattr(new_state, "legacy_raw_status", None) is None
+        if is_log_backed:
+            got_mirror = raw_mirror.lower()
+            mirror_mismatch = got_mirror != new_status
+        elif raw_mirror:
+            from agent_workflows import plans as _plans
+
+            m_tok = raw_mirror.split()[0].lower()
+            norm_m = _plans.normalize_status(m_tok)
+            got_mirror = norm_m if (norm_m and norm_m != _plans.LEGACY_GROUP) else m_tok
+            mirror_mismatch = got_mirror != new_status
+        else:
+            got_mirror = ""
+            mirror_mismatch = False
+        if mirror_mismatch:
+            got_label = raw_mirror if raw_mirror else "<missing>"
+            return _core.Drift(
+                new_path,
+                "check.status-untooled",
+                (
+                    f"in-file mirror 'status: {got_label}' disagrees with metadata log status "
+                    f"'{new_status}' in {scope_label}; apply status changes via "
+                    f"`aw set <status> <id6>` (or `aw ipd finalize <id6>`) so the log and mirror stay in sync"
+                ),
+            )
 
     is_in_executed = _EXECUTED_SEGMENT in ("/" + new_path.replace("\\", "/"))
     was_in_executed = bool(
@@ -3822,11 +3948,23 @@ def check_status_untooled(repo_root: Path) -> List[_core.Drift]:
                     )
                 )
                 continue
+            _sm_id, staged_mirror_raw, staged_mirror_exists = _meta.resolve_mirror_at(
+                new_path, ":0:", project_context=ctx
+            )
+            new_mirror_status = (
+                (staged_mirror_raw or "") if staged_mirror_exists else None
+            )
             head_state = None
+            old_mirror_status: Optional[str] = None
             if old_path:
                 head_state, _hh, _hid = _read_plan_state_at(
                     repo_root, "HEAD", old_path, ctx=ctx
                 )
+                _hm_id, head_mirror_raw, head_mirror_exists = _meta.resolve_mirror_at(
+                    old_path, "HEAD", project_context=ctx
+                )
+                if head_mirror_exists:
+                    old_mirror_status = head_mirror_raw or ""
             d = _check_untooled_plan_transition(
                 old_path,
                 head_state,
@@ -3835,6 +3973,8 @@ def check_status_untooled(repo_root: Path) -> List[_core.Drift]:
                 new_history=staged_history,
                 commit_subjects=None,
                 scope_label="this commit",
+                old_mirror_status=old_mirror_status,
+                new_mirror_status=new_mirror_status,
             )
             if d is not None:
                 drift.append(d)
@@ -3892,14 +4032,36 @@ def check_status_untooled_range(
                 continue
             if not _is_plan_ipd_path(new_path):
                 continue
-            new_state, new_history, _nid = _read_plan_state_at(
+            new_state, new_history, _nid, new_corrupt = _read_plan_state_at_checked(
                 repo_root, head, new_path, ctx=ctx
             )
+            if new_corrupt is not None:
+                drift.append(
+                    _core.Drift(
+                        new_path,
+                        "check.status-untooled",
+                        (
+                            f"plan record at {head} is unparseable/corrupt ({new_corrupt}); "
+                            "cannot verify status transition"
+                        ),
+                    )
+                )
+                continue
+            _nm_id, new_mirror_raw, new_mirror_exists = _meta.resolve_mirror_at(
+                new_path, head, project_context=ctx
+            )
+            new_mirror_status = (new_mirror_raw or "") if new_mirror_exists else None
             old_state = None
+            old_mirror_status = None
             if old_path:
                 old_state, _oh, _oid = _read_plan_state_at(
                     repo_root, base, old_path, ctx=ctx
                 )
+                _om_id, old_mirror_raw, old_mirror_exists = _meta.resolve_mirror_at(
+                    old_path, base, project_context=ctx
+                )
+                if old_mirror_exists:
+                    old_mirror_status = old_mirror_raw or ""
             d = _check_untooled_plan_transition(
                 old_path,
                 old_state,
@@ -3908,6 +4070,8 @@ def check_status_untooled_range(
                 new_history=new_history,
                 commit_subjects=commit_subjects,
                 scope_label="this range",
+                old_mirror_status=old_mirror_status,
+                new_mirror_status=new_mirror_status,
             )
             if d is not None:
                 drift.append(d)
@@ -4134,24 +4298,100 @@ def check_staged_illegal_backlog_transition(repo_root: Path) -> List[_core.Drift
             "--",
             ".aw/records/backlog",
             ".agents/backlog",
+            *_meta.DEFAULT_META_LOG_DIRS,
         ],
     )
     if rc != 0 or not out.strip():
         return []
 
     head_items: Dict[str, Tuple[str, str | None]] = {}
-    staged_items: Dict[str, Tuple[str, str | None]] = {}
+    staged_items: Dict[str, Tuple[str, str | None, Optional[Tuple[str, str]]]] = {}
 
-    def _record_at(
-        target: Dict[str, Tuple[str, str | None]], rev: str, rel_path: str
-    ) -> None:
+    illegal_transition_re = _re.compile(
+        r"illegal-transition:\s*illegal backlog transition from (?P<frm>.+?) to (?P<to>.+)$"
+    )
+
+    def _is_meta_log_path(rel_path: str) -> bool:
+        return _meta.is_meta_log_path(rel_path)
+
+    def _parse_illegal_backlog_transition(
+        error: Optional[str],
+    ) -> Optional[Tuple[str, str]]:
+        if not error or "illegal-transition:" not in error:
+            return None
+        m = illegal_transition_re.search(error.strip())
+        if not m:
+            return None
+        import ast
+
+        try:
+            frm = ast.literal_eval(m.group("frm").strip())
+            to = ast.literal_eval(m.group("to").strip())
+        except Exception:
+            return None
+        if isinstance(frm, str) and isinstance(to, str):
+            return (frm, to)
+        return None
+
+    def _resolve_staged_item_id(rel_path: str, rev: str, ctx: Any) -> Optional[str]:
+        if _is_meta_log_path(rel_path):
+            stem = Path(rel_path).stem
+            return stem if _core.ID6_RE.fullmatch(stem) else None
+        return _meta.resolve_id_at(rel_path, rev, project_context=ctx)
+
+    def _prefer_path(existing_path: str, new_path: str) -> str:
+        # Prefer a staged backlog markdown path over a companion meta log path when both are staged.
+        if _is_meta_log_path(existing_path) and not _is_meta_log_path(new_path):
+            return new_path
+        return existing_path
+
+    def _record_head(rel_path: str) -> None:
         ctx = _git_read_at_context(repo_root, rel_path=rel_path)
-        item_id = _meta.resolve_id_at(rel_path, rev, project_context=ctx)
+        item_id = _resolve_staged_item_id(rel_path, "HEAD", ctx)
         if not item_id:
             return
-        res = _meta.read_at(item_id, rev, project_context=ctx, path_hint=rel_path)
+        is_meta = _is_meta_log_path(rel_path)
+        res = _meta.read_at(
+            item_id,
+            "HEAD",
+            project_context=ctx,
+            path_hint=None if is_meta else rel_path,
+        )
         if res.kind == "ok" and res.state is not None:
-            target[item_id] = (rel_path, res.state.status)
+            is_backlog = (
+                not is_meta
+                or res.state.type == "backlog"
+                or str(res.state.path or "").startswith("backlog/")
+            )
+            if not is_backlog:
+                return
+            prev = head_items.get(item_id)
+            chosen_path = _prefer_path(prev[0], rel_path) if prev else rel_path
+            head_items[item_id] = (chosen_path, res.state.status)
+
+    def _record_staged(rel_path: str) -> None:
+        ctx = _git_read_at_context(repo_root, rel_path=rel_path)
+        item_id = _resolve_staged_item_id(rel_path, ":0:", ctx)
+        if not item_id:
+            return
+        is_meta = _is_meta_log_path(rel_path)
+        res = _meta.read_at(
+            item_id,
+            ":0:",
+            project_context=ctx,
+            path_hint=None if is_meta else rel_path,
+        )
+        if res.kind == "ok" and res.state is not None:
+            prev = staged_items.get(item_id)
+            chosen_path = _prefer_path(prev[0], rel_path) if prev else rel_path
+            staged_items[item_id] = (chosen_path, res.state.status, None)
+        elif res.kind == "corrupt":
+            corrupt_edge = _parse_illegal_backlog_transition(res.error)
+            if corrupt_edge is None:
+                return
+            prev = staged_items.get(item_id)
+            chosen_path = _prefer_path(prev[0], rel_path) if prev else rel_path
+            staged_items[item_id] = (chosen_path, None, corrupt_edge)
 
     with _meta.ephemeral_if_uninitialized():
         for line in out.splitlines():
@@ -4161,19 +4401,19 @@ def check_staged_illegal_backlog_transition(repo_root: Path) -> List[_core.Drift
             code = parts[0].strip()
             if code.startswith("D"):
                 if len(parts) >= 2:
-                    _record_at(head_items, "HEAD", parts[1].strip())
+                    _record_head(parts[1].strip())
             elif code.startswith("A"):
                 if len(parts) >= 2:
-                    _record_at(staged_items, ":0:", parts[-1].strip())
+                    _record_staged(parts[-1].strip())
             elif code.startswith("R") or code.startswith("C"):
                 if len(parts) >= 3:
-                    _record_at(head_items, "HEAD", parts[1].strip())
-                    _record_at(staged_items, ":0:", parts[2].strip())
+                    _record_head(parts[1].strip())
+                    _record_staged(parts[2].strip())
             elif code.startswith("M"):
                 if len(parts) >= 2:
                     path = parts[-1].strip()
-                    _record_at(head_items, "HEAD", path)
-                    _record_at(staged_items, ":0:", path)
+                    _record_head(path)
+                    _record_staged(path)
 
     from agent_workflows import attention_contract as _ac
     from agent_workflows import backlog as _backlog
@@ -4186,23 +4426,55 @@ def check_staged_illegal_backlog_transition(repo_root: Path) -> List[_core.Drift
 
     for item_id in common_ids:
         old_path, head_status = head_items[item_id]
-        new_path, staged_status = staged_items[item_id]
+        new_path, staged_status, corrupt_edge = staged_items[item_id]
 
-        # (5) Skip when - Status: is unreadable or absent on either side.
-        if head_status is None or staged_status is None:
+        # (5) Skip when - Status: is unreadable or absent on HEAD.
+        if head_status is None:
+            continue
+
+        # (4) Skip when HEAD status is outside backlog.STATUSES.
+        if head_status not in _backlog.STATUSES:
+            continue
+
+        if corrupt_edge is not None:
+            err_from, err_to = corrupt_edge
+            # (4) Skip when either status is outside backlog.STATUSES so unknown vocabulary
+            # stays owned by backlog.status-invalid.
+            if err_from not in _backlog.STATUSES or err_to not in _backlog.STATUSES:
+                continue
+            # (3) Skip when the two statuses are equal.
+            if err_from == err_to:
+                continue
+            if not _ac.backlog_transition_allowed(err_from, err_to):
+                recovery_cmd = f"aw backlog set {err_to} {item_id}"
+                drift.append(
+                    enrich_drift(
+                        _core.Drift(
+                            new_path,
+                            "check.staged-illegal-backlog-transition",
+                            (
+                                f"staged transition from '{err_from}' to '{err_to}' for backlog item "
+                                f"'{item_id}' is not permitted by BACKLOG_TRANSITIONS; apply a legal transition via "
+                                f"`{recovery_cmd}` or restore the previous status"
+                            ),
+                        ),
+                        recovery=recovery_cmd,
+                    )
+                )
+            continue
+
+        # (5) Skip when staged status is unreadable or absent.
+        if staged_status is None:
             continue
 
         # (3) Skip when the two statuses are equal (no-op, body edit, note, or pure relocation).
         if head_status == staged_status:
             continue
 
-        # (4) Skip when either status is outside backlog.STATUSES.
+        # (4) Skip when staged status is outside backlog.STATUSES.
         # Vocabulary is backlog.status-invalid's question; skipping here avoids duplicate refusals.
         # Must precede table lookup because backlog_transition_allowed fails closed on unknown sources.
-        if (
-            head_status not in _backlog.STATUSES
-            or staged_status not in _backlog.STATUSES
-        ):
+        if staged_status not in _backlog.STATUSES:
             continue
 
         # Consult the authoritative transition table; cc2m29 owns the table definition.
@@ -4245,7 +4517,7 @@ def check_ipd_draft_ready(
     from agent_workflows import ipd_authoring as _authoring
 
     drift: List[_core.Drift] = []
-    state_map = _meta_state_map(repo_root, "ipd")
+    state_map = _meta_state_map(repo_root, "ipd", load_fields=True)
     for p in _iter_type_files(repo_root, "plans", include_untracked=include_untracked):
         # Only nudge a plan that is actually in a pending lane (not executed/superseded/etc.).
         if "pending" not in p.parts:
@@ -4261,7 +4533,7 @@ def check_ipd_draft_ready(
                 text = p.read_text(encoding="utf-8")
             except OSError:
                 continue
-        if not _authoring.authoring_placeholders_resolved(text):
+        if not _authoring.authoring_placeholders_resolved(text, state=st_obj):
             continue  # still a stub: stay silent
         id6 = _meta_declared_id6(st_obj) or p.stem
         recovery = f"aw ipd set to-review {id6}"
@@ -4794,7 +5066,7 @@ def check_scope_drift(
     from agent_workflows import worktree_lease as _lease
 
     drift: List[_core.Drift] = []
-    state_map = _meta_state_map(repo_root, "ipd")
+    state_map = _meta_state_map(repo_root, "ipd", load_fields=True)
     for p in _iter_type_files(repo_root, "plans", include_untracked=include_untracked):
         st_obj, text = _meta_state_for_cached_path(p, state_map)
         if st_obj is None:
@@ -4815,7 +5087,7 @@ def check_scope_drift(
                 text = p.read_text(encoding="utf-8")
             except OSError:
                 continue
-        scope_paths = _life._frozen_scope_paths(text)
+        scope_paths = _life._frozen_scope_paths(text, state=st_obj)
         if not scope_paths:
             continue  # grandfathered/absent allowlist: advisory-satisfied, not hard-flagged
         try:
@@ -5661,6 +5933,27 @@ def _meta_from_backlog(st: Any) -> Optional[str]:
     return cls.id6 if cls.verdict == _S.SOURCE_LINK_USABLE else None
 
 
+def _meta_context_for_repo(repo_root: Path) -> Any:
+    """Resolve `artifact_meta` context for `repo_root`, falling back to `legacy_context` on bare repos."""
+    from agent_workflows import artifact_meta as _meta
+    from agent_workflows import project_context as _proj_ctx
+
+    root = Path(repo_root)
+    ctx = _proj_ctx.resolve_project_context(target_repo=str(root))
+    records_root = Path(ctx.logical_roots["records"])
+    in_tree_records = root / ".aw" / "records"
+    if in_tree_records.is_dir():
+        if not records_root.is_dir():
+            return _meta.legacy_context(root)
+        if (
+            in_tree_records.resolve() != records_root.resolve()
+            and not (records_root / "meta").is_dir()
+            and (in_tree_records / "meta").is_dir()
+        ):
+            return _meta.legacy_context(root)
+    return ctx
+
+
 def _meta_records_with_fields(
     repo_root: Path,
     meta_type: str,
@@ -5670,10 +5963,9 @@ def _meta_records_with_fields(
 ) -> List[Tuple[Path, Any]]:
     """Query `artifact_meta` for `meta_type` records and load each record's typed fields."""
     from agent_workflows import artifact_meta as _meta
-    from agent_workflows import project_context as _proj_ctx
 
     repo_root = Path(repo_root)
-    ctx = _proj_ctx.resolve_project_context(target_repo=str(repo_root))
+    ctx = _meta_context_for_repo(repo_root)
     records_root = Path(ctx.logical_roots["records"])
     scan_repo = _meta._scan_repo_root(ctx, records_root)
     has_tree = records_root.is_dir() or (
@@ -5755,7 +6047,43 @@ def _meta_records_with_fields(
                         rel_rec = sp.resolve().relative_to(staged_root_res).as_posix()
                     except (OSError, ValueError):
                         continue
-                    st = _meta.read_text(raw_text, record_type=meta_type)
+                    st = None
+                    _cand_id6 = _meta.read_mirror_id6(raw_text)
+                    if not _cand_id6:
+                        from agent_workflows import artifact_naming as _an_st
+
+                        _sp_parts = _an_st.identity_parts(sp.name)
+                        _cand_id6 = (
+                            _sp_parts[3] if (_sp_parts and _sp_parts[3]) else None
+                        )
+                    if (
+                        _cand_id6
+                        and (staged_root_res / "meta" / f"{_cand_id6}.jsonl").is_file()
+                    ):
+                        _staged_ctx = type(
+                            "_StagedFieldCtx",
+                            (),
+                            {
+                                "logical_roots": {
+                                    **ctx.logical_roots,
+                                    "records": str(staged_root_res),
+                                },
+                                "physical_classes": getattr(
+                                    ctx, "physical_classes", {}
+                                ),
+                                "repo_root": getattr(
+                                    ctx, "repo_root", repo_root.resolve()
+                                ),
+                                "target_repo": getattr(ctx, "target_repo", None),
+                            },
+                        )()
+                        with _meta.scan_once(), _meta.ephemeral_if_uninitialized():
+                            try:
+                                st = _meta.read(_cand_id6, project_context=_staged_ctx)
+                            except Exception:
+                                st = None
+                    if st is None:
+                        st = _meta.read_text(raw_text, record_type=meta_type)
                     staged_rels.add(rel_rec)
                     if st.id6 and not getattr(st, "id_derived", False):
                         staged_ids.add(str(st.id6).lower())
@@ -5794,15 +6122,36 @@ def _meta_state_for_path(
 ) -> Optional[Any]:
     """Return `artifact_meta.read` State for an on-disk record path, or None if uncached."""
     from agent_workflows import artifact_meta as _meta
-    from agent_workflows import project_context as _proj_ctx
 
     repo_root = Path(repo_root)
     try:
         target_res = Path(path).resolve()
     except OSError:
         return None
-    ctx = _proj_ctx.resolve_project_context(target_repo=str(repo_root))
+    ctx = _meta_context_for_repo(repo_root)
     records_root = Path(ctx.logical_roots["records"])
+    from agent_workflows import lane_containment as _lc
+
+    staged_root = _lc.companion_staged_records_root(repo_root)
+    if staged_root is not None:
+        staged_res = staged_root.resolve()
+        if staged_res != records_root.resolve() and target_res.is_relative_to(
+            staged_res
+        ):
+            ctx = type(
+                "_StagedCheckPathCtx",
+                (),
+                {
+                    "logical_roots": {
+                        **ctx.logical_roots,
+                        "records": str(staged_res),
+                    },
+                    "physical_classes": getattr(ctx, "physical_classes", {}),
+                    "repo_root": getattr(ctx, "repo_root", repo_root.resolve()),
+                    "target_repo": getattr(ctx, "target_repo", None),
+                },
+            )()
+            records_root = staged_res
     scan_repo = _meta._scan_repo_root(ctx, records_root)
     has_tree = records_root.is_dir() or (
         scan_repo is not None
@@ -5852,7 +6201,6 @@ def _meta_state_map(
 ) -> Dict[Path, Any]:
     """Return resolved-path -> `artifact_meta` State map for `meta_type` in one cache scan."""
     from agent_workflows import artifact_meta as _meta
-    from agent_workflows import project_context as _proj_ctx
     from agent_workflows import selectors as _selectors
 
     repo_root = Path(repo_root)
@@ -5871,7 +6219,7 @@ def _meta_state_map(
         except OSError:
             cache_key = None
 
-    ctx = _proj_ctx.resolve_project_context(target_repo=str(repo_root))
+    ctx = _meta_context_for_repo(repo_root)
     records_root = Path(ctx.logical_roots["records"])
     scan_repo = _meta._scan_repo_root(ctx, records_root)
     has_tree = records_root.is_dir() or (
@@ -5916,6 +6264,40 @@ def _meta_state_map(
             except Exception:
                 continue
             out[resolved_p] = st
+        from agent_workflows import lane_containment as _lc
+
+        staged_root = _lc.companion_staged_records_root(repo_root)
+        if staged_root is not None:
+            staged_res = staged_root.resolve()
+            if staged_res != records_root_res and (staged_res / "meta").is_dir():
+                staged_ctx = type(
+                    "_StagedCheckMapCtx",
+                    (),
+                    {
+                        "logical_roots": {
+                            **ctx.logical_roots,
+                            "records": str(staged_res),
+                        },
+                        "physical_classes": getattr(ctx, "physical_classes", {}),
+                        "repo_root": getattr(ctx, "repo_root", repo_root.resolve()),
+                        "target_repo": getattr(ctx, "target_repo", None),
+                    },
+                )()
+                staged_res_q = _meta.query(
+                    type=meta_type,
+                    project_context=staged_ctx,
+                    include_fields=load_fields,
+                )
+                for st in staged_res_q.rows:
+                    if not st.path or not st.id6:
+                        continue
+                    try:
+                        cand = _meta.source_path(
+                            st.path, staged_res, repo_root.resolve()
+                        ).resolve()
+                    except Exception:
+                        continue
+                    out[cand] = st
     if scan_cache is not None and cache_key is not None:
         scan_cache[cache_key] = out
     return out
@@ -5942,6 +6324,31 @@ def _meta_state_for_cached_path(
     except OSError:
         return None, None
     return _meta.read_text(text, record_type=record_type), text
+
+
+def _resolve_plan_state_from_text(repo_root: Path, plan_text: str) -> Optional[Any]:
+    """Resolve companion ``artifact_meta.State`` for a log-format plan text, or None."""
+    from agent_workflows import artifact_meta as _meta
+    from agent_workflows import project_context as _proj_ctx
+
+    id6 = _meta.read_mirror_id6(plan_text)
+    if not id6:
+        return None
+    root = Path(repo_root)
+    try:
+        ctx = _proj_ctx.resolve_project_context(target_repo=str(root))
+        records_root = Path(ctx.logical_roots["records"])
+        in_tree_records = root / ".aw" / "records"
+        if not (records_root / "meta" / f"{id6}.jsonl").is_file():
+            if (in_tree_records / "meta" / f"{id6}.jsonl").is_file():
+                ctx = _meta.legacy_context(root)
+                records_root = Path(ctx.logical_roots["records"])
+            else:
+                return None
+        with _meta.ephemeral_if_uninitialized():
+            return _meta.read(id6, project_context=ctx)
+    except Exception:
+        return None
 
 
 def _from_backlog_value(text: str) -> Optional[str]:
@@ -6416,10 +6823,9 @@ def build_graduation_reverse_index(
     rather than order.
     """
     from agent_workflows import artifact_meta as _meta
-    from agent_workflows import project_context as _proj_ctx
 
     repo_root = Path(repo_root)
-    ctx = _proj_ctx.resolve_project_context(target_repo=str(repo_root))
+    ctx = _meta_context_for_repo(repo_root)
     records_root = Path(ctx.logical_roots["records"])
     scan_repo = _meta._scan_repo_root(ctx, records_root)
     has_tree = records_root.is_dir() or (
@@ -6552,7 +6958,7 @@ def build_plan_setid_index(
             or _core.is_ignored_path(path, repo_root, ignored_dirs)
         ):
             continue
-        setid = st_obj.legacy_raw_set
+        setid = st_obj.legacy_raw_set or st_obj.set_id
         if not setid:
             continue
         declared_id = _meta_declared_id6(st_obj) or ""
@@ -6605,6 +7011,18 @@ def read_source_graduated_to(
     for t in types:
         res = _selectors.resolve(repo_root, t, source_id6)
         if res.kind == "id6" and res.paths:
+            from agent_workflows import artifact_meta as _meta
+
+            ctx = _meta_context_for_repo(repo_root)
+            try:
+                with _meta.ephemeral_if_uninitialized():
+                    st = _meta.read(source_id6, project_context=ctx)
+            except Exception:
+                st = None
+            if st is not None:
+                raw_grad = (st.fields or {}).get("graduated_to")
+                if raw_grad:
+                    return list(_meta.parse_graduated_to(raw_grad))
             try:
                 text = res.paths[0].read_text(encoding="utf-8")
             except OSError:
@@ -7308,11 +7726,11 @@ def _item_close_date(
     """
     if repo_root is not None and item_id6 is not None:
         from agent_workflows import artifact_meta as _meta
-        from agent_workflows import project_context as _proj_ctx
 
-        ctx = _proj_ctx.resolve_project_context(target_repo=str(repo_root))
+        ctx = _meta_context_for_repo(repo_root)
         try:
-            events = _meta.history(item_id6, project_context=ctx)
+            with _meta.ephemeral_if_uninitialized():
+                events = _meta.history(item_id6, project_context=ctx)
         except Exception:
             events = []
         dates: List[str] = []
@@ -7629,14 +8047,15 @@ def _item_graduated_date(
     """
     if repo_root is not None and item_id6 is not None:
         from agent_workflows import artifact_meta as _meta
-        from agent_workflows import project_context as _proj_ctx
 
-        ctx = _proj_ctx.resolve_project_context(target_repo=str(repo_root))
+        ctx = _meta_context_for_repo(repo_root)
         try:
-            events = _meta.history(item_id6, project_context=ctx)
+            with _meta.ephemeral_if_uninitialized():
+                events = _meta.history(item_id6, project_context=ctx)
         except Exception:
             events = []
         dates: List[str] = []
+        create_dates: List[str] = []
         for ev in events:
             line = ev.get("line")
             if line is not None:
@@ -7656,7 +8075,21 @@ def _item_graduated_date(
                     compact = str(day).replace("-", "").strip()
                     if len(compact) >= 8 and compact[:8].isdigit():
                         dates.append(compact[:8])
-        return max(dates) if dates else None
+            elif (
+                ev.get("op") == "create"
+                and isinstance(ev.get("fields"), dict)
+                and str(ev["fields"].get("status") or "").strip().lower() == "graduated"
+            ):
+                day = ev.get("observed_day")
+                if not day and ev.get("at"):
+                    day = str(ev["at"])[:10]
+                if day:
+                    compact = str(day).replace("-", "").strip()
+                    if len(compact) >= 8 and compact[:8].isdigit():
+                        create_dates.append(compact[:8])
+        if dates:
+            return max(dates)
+        return max(create_dates) if create_dates else None
 
     if not item_text:
         return None
@@ -7691,14 +8124,15 @@ def _spec_implementing_date(
     """
     if repo_root is not None and spec_id6 is not None:
         from agent_workflows import artifact_meta as _meta
-        from agent_workflows import project_context as _proj_ctx
 
-        ctx = _proj_ctx.resolve_project_context(target_repo=str(repo_root))
+        ctx = _meta_context_for_repo(repo_root)
         try:
-            events = _meta.history(spec_id6, project_context=ctx)
+            with _meta.ephemeral_if_uninitialized():
+                events = _meta.history(spec_id6, project_context=ctx)
         except Exception:
             events = []
         dates: List[str] = []
+        create_dates: List[str] = []
         for ev in events:
             line = ev.get("line")
             if line is not None:
@@ -7718,7 +8152,22 @@ def _spec_implementing_date(
                     compact = str(day).replace("-", "").strip()
                     if len(compact) >= 8 and compact[:8].isdigit():
                         dates.append(compact[:8])
-        return max(dates) if dates else None
+            elif (
+                ev.get("op") == "create"
+                and isinstance(ev.get("fields"), dict)
+                and str(ev["fields"].get("status") or "").strip().lower()
+                == "implementing"
+            ):
+                day = ev.get("observed_day")
+                if not day and ev.get("at"):
+                    day = str(ev["at"])[:10]
+                if day:
+                    compact = str(day).replace("-", "").strip()
+                    if len(compact) >= 8 and compact[:8].isdigit():
+                        create_dates.append(compact[:8])
+        if dates:
+            return max(dates)
+        return max(create_dates) if create_dates else None
 
     if not spec_text:
         return None
@@ -8690,6 +9139,19 @@ def evaluate_ipd_dependencies(
         )
 
 
+def _meta_raw_item_dependencies(st: Any) -> Optional[str]:
+    """Extract the logical Item-Dependencies string from an ``artifact_meta.State``."""
+    from agent_workflows import ipd_lint as _lint
+
+    fields = getattr(st, "fields", None) or {}
+    val = _lint._format_state_meta_value(
+        "item_dependencies", fields.get("item_dependencies"), fields
+    )
+    if val is None:
+        return None
+    return str(val).strip()
+
+
 def _evaluate_ipd_dependencies_impl(
     repo_root: Path,
     *,
@@ -8776,8 +9238,7 @@ def _evaluate_ipd_dependencies_impl(
             mid_declared = _meta_declared_id6(st_obj)
             if mid_declared:
                 own_id[ps] = mid_declared
-            raw_dep = (getattr(st_obj, "fields", None) or {}).get("item_dependencies")
-            dep_value[ps] = str(raw_dep).strip() if raw_dep is not None else None
+            dep_value[ps] = _meta_raw_item_dependencies(st_obj)
 
         # Build the IPD->IPD edge graph (by owner id6) from ALL plans for cycle detection.
         edges_by_plan: Dict[str, List[str]] = {}
@@ -8821,32 +9282,56 @@ def _evaluate_ipd_dependencies_impl(
             else [pt for pt in all_plans if not is_retired(pt[0])]
         )
     )
+    target_ids: Set[str] = set()
     for p, text in sorted(target_plans, key=lambda pt: str(pt[0])):
         ps = str(p)
-        if ps in dep_value and plans is None:
-            raw = dep_value[ps]
+        try:
+            ps_res = str(p.resolve())
+        except OSError:
+            ps_res = ps
+        in_overlay = (
+            ps in overlay_states
+            or ps_res in overlay_states
+            or ps in overlay
+            or ps_res in overlay
+        )
+        st_t: Optional[Any] = None
+        if ps in overlay_states:
+            st_t = overlay_states[ps]
+        elif ps_res in overlay_states:
+            st_t = overlay_states[ps_res]
+        elif ps in overlay or ps_res in overlay:
+            st_t = _meta.read_text(text, record_type="ipd")
         else:
-            if ps in overlay_states:
-                st_t = overlay_states[ps]
-            elif ps in overlay or plans is not None:
-                st_t = _meta.read_text(text, record_type="ipd")
+            text_state: Optional[Any] = None
+            text_dep: Optional[str] = None
+            if plans is not None and text:
+                text_state = _meta.read_text(text, record_type="ipd")
+                text_dep = _meta_raw_item_dependencies(text_state)
+            if text_dep is not None:
+                st_t = text_state
             else:
                 try:
-                    st_t = state_map.get(p.resolve())
+                    st_t = state_map.get(p) or state_map.get(p.resolve())
                 except OSError:
-                    st_t = None
+                    st_t = state_map.get(p)
                 if st_t is None:
-                    st_t = _meta.read_text(text, record_type="ipd")
-            raw_dep = (getattr(st_t, "fields", None) or {}).get("item_dependencies")
-            raw = str(raw_dep).strip() if raw_dep is not None else None
-        oid = own_id.get(ps)
+                    st_t = (
+                        text_state
+                        if text_state is not None
+                        else _meta.read_text(text, record_type="ipd")
+                    )
+        raw = _meta_raw_item_dependencies(st_t)
+        if raw is None and not in_overlay:
+            raw = dep_value.get(ps) if ps in dep_value else dep_value.get(ps_res)
+        oid = own_id.get(ps) or own_id.get(ps_res) or _meta_declared_id6(st_t)
+        if oid:
+            target_ids.add(oid)
         # (1) missing statement - CUTOVER-GATED: a grandfathered (pre-cutover / no-cutover) plan is
         # NEVER flagged for a missing statement, at ANY phase, so the existing corpus is not
         # mass-failed. Only a POST-cutover plan missing the field is a finding (error).
         if raw is None:
-            if not _is_grandfathered_plan(
-                text, cutover_date, state=overlay_states.get(ps)
-            ):
+            if not _is_grandfathered_plan(text, cutover_date, state=st_t, path=p):
                 drift.append(
                     _core.Drift(
                         ps,
@@ -8933,7 +9418,6 @@ def _evaluate_ipd_dependencies_impl(
                         )
 
     # (6) cycles - report once per cycle, located at the (sorted-first) member's path if known.
-    target_ids = {own_id.get(str(p)) for p, _t in target_plans}
     for cyc in cycles:
         # When evaluating a subset (lint of one plan), only report a cycle that involves a target.
         if plans is not None and not (set(cyc) & target_ids):
@@ -8954,15 +9438,25 @@ def _evaluate_ipd_dependencies_impl(
 
 
 def _is_grandfathered_plan(
-    text: str, cutover_date: Optional[str], *, state: Optional[Any] = None
+    text: str,
+    cutover_date: Optional[str],
+    *,
+    state: Optional[Any] = None,
+    path: Optional[Path] = None,
 ) -> bool:
     """A plan is grandfathered (missing-statement is advisory, not error) when there is no cutover
-    in effect, or the plan's `- Date:` predates the cutover date. Fail-open: unparseable -> True."""
+    in effect, or the plan's date predates the cutover date. Fail-open: unparseable -> True."""
     if cutover_date is None:
         return True
     if state is not None:
         pdate = _meta_single_token((getattr(state, "fields", None) or {}).get("date"))
     else:
+        pdate = _plan_date(text)
+    if not pdate and (state is not None or path is not None):
+        from agent_workflows import ipd_lint as _lint
+
+        pdate = _lint._resolve_state_date(state, path=path)
+    if not pdate and state is not None and text:
         pdate = _plan_date(text)
     if not pdate:
         return True
@@ -9177,7 +9671,7 @@ def check_plan_priority_required(
     from agent_workflows import ipd_schema as _schema
 
     drift: List[_core.Drift] = []
-    state_map = _meta_state_map(repo_root, "ipd")
+    state_map = _meta_state_map(repo_root, "ipd", load_fields=True)
     for p in _iter_type_files(
         repo_root,
         "plans",
@@ -9189,19 +9683,25 @@ def check_plan_priority_required(
         except OSError:
             continue
         try:
-            doc = _lint.parse(text)
+            st_obj = state_map.get(p.resolve())
+        except OSError:
+            st_obj = None
+        if st_obj is None:
+            st_obj = _resolve_plan_state_from_text(repo_root, text)
+        from_read_text = False
+        if st_obj is None:
+            st_obj = _meta.read_text(text, record_type="ipd")
+            from_read_text = True
+        try:
+            doc = _lint.parse(
+                text, state=st_obj, _state_from_read_text=from_read_text, path=p
+            )
         except Exception:
             continue
         status = doc.meta_fields.get("Status", "")
         if not _lint._scope_paths_gate_applies("author", status):
             continue
         blocking_prio, _ = _lint.check_plan_priority(doc, "author", None)
-        try:
-            st_obj = state_map.get(p.resolve())
-        except OSError:
-            st_obj = None
-        if st_obj is None:
-            st_obj = _meta.read_text(text, record_type="ipd")
         id6 = _meta_declared_id6(st_obj) or p.stem
         for b in blocking_prio:
             drift.append(
@@ -9314,11 +9814,23 @@ def check_review_dangling(repo_root: Path) -> List[_core.Drift]:
             text = path.read_text(encoding="utf-8")
         except OSError:
             continue
-        st = _meta.read_text(text)
-        raw_sid = _meta_single_token((st.fields or {}).get("subject_id"))
+        raw_sid: Optional[str] = None
+        raw_stype: Optional[str] = None
+        first_lines = text.lstrip("\ufeff").splitlines()
+        if first_lines and first_lines[0].strip() == "---":
+            try:
+                mirror = _meta.parse_review_mirror(text)
+                raw_sid = _meta_single_token(mirror.get("subject"))
+                raw_stype = _meta_single_token(mirror.get("subject_type"))
+            except ValueError:
+                raw_sid = None
+                raw_stype = None
+        else:
+            st = _meta.read_text(text)
+            raw_sid = _meta_single_token((st.fields or {}).get("subject_id"))
+            raw_stype = _meta_single_token((st.fields or {}).get("subject_type"))
         if not raw_sid or not _ID6_RE.fullmatch(raw_sid):
             continue  # a missing/malformed Subject-Id is the parser's diagnostic, not this rule's
-        raw_stype = _meta_single_token((st.fields or {}).get("subject_type"))
         subject_type = raw_stype.lower() if raw_stype else ""
         known = known_by_type.get(subject_type)
         if known is None:
@@ -9932,13 +10444,71 @@ _PLAN_SPEC_LINK_MISSING_RULE = "check.plan-spec-link-missing"
 PLAN_SPEC_LINK_NO_SOURCE_SENTINELS: FrozenSet[str] = frozenset({"-", "none"})
 
 
-def parse_cited_spec_ids(plan_text: str, known_spec_ids: Iterable[str]) -> List[str]:
-    """Return ordered, deduplicated spec id6s cited in Concern/Scope/Scope-Paths bullets.
+_FENCE_OPEN_RE = _re.compile(r"^[ \t]{0,3}(`{3,}|~{3,})")
+_ATX_HEADING_RE = _re.compile(r"^(#{1,6})[ \t]+(.*?)(?:[ \t]+#+)?[ \t]*$")
 
-    Pure function (IPD 0ykozn E-03 / PR-502).
-    Consumes each target bullet as its header line plus all following continuation lines
-    until the next `- ` bullet, the next heading, or a blank line via
-    `artifact_meta.read_multiline_bullets`.
+
+def _extract_markdown_sections(text: str, section_names: Tuple[str, ...]) -> List[str]:
+    """Return body text lines under matching ``## <Name>`` headings, skipping fenced code blocks."""
+    wanted = {name.strip().lower() for name in section_names}
+    chunks: List[str] = []
+    in_fence = False
+    fence_char = ""
+    fence_len = 0
+    capturing = False
+    current: List[str] = []
+
+    for line in text.replace("\r\n", "\n").split("\n"):
+        if in_fence:
+            stripped = line.lstrip(" \t")
+            if stripped.startswith(fence_char * fence_len) and stripped.rstrip(
+                " \t"
+            ) == fence_char * len(stripped.rstrip(" \t")):
+                in_fence = False
+                fence_char = ""
+                fence_len = 0
+            continue
+        m_fence = _FENCE_OPEN_RE.match(line)
+        if m_fence is not None:
+            marker = m_fence.group(1)
+            in_fence = True
+            fence_char = marker[0]
+            fence_len = len(marker)
+            continue
+        m_head = _ATX_HEADING_RE.match(line)
+        if m_head is not None:
+            level = len(m_head.group(1))
+            title = m_head.group(2).strip().lower()
+            if level == 2 and title in wanted:
+                if current:
+                    chunks.append("\n".join(current))
+                    current = []
+                capturing = True
+                continue
+            if level <= 2:
+                if current:
+                    chunks.append("\n".join(current))
+                    current = []
+                capturing = False
+                continue
+        if capturing:
+            current.append(line)
+
+    if current:
+        chunks.append("\n".join(current))
+    return chunks
+
+
+def parse_cited_spec_ids(
+    plan_text: str, known_spec_ids: Iterable[str], *, state: Any = None
+) -> List[str]:
+    """Return ordered, deduplicated spec id6s cited in Concern/Scope/Scope-Paths bullets,
+    ``## Concern``/``## Scope`` body sections, and log-stored ``scope_paths``.
+
+    Pure function (IPD 0ykozn E-03 / PR-502; extended in IPD szykgd for metadata-v2 plans).
+    Consumes legacy bullets via ``artifact_meta.read_multiline_bullets``, scans ``## Concern`` and
+    ``## Scope`` Markdown body sections while respecting fenced code blocks, and reads
+    ``state.fields.get("scope_paths")`` (list or str) when ``state`` is provided.
     Filters candidate 6-character [0-9a-z]{6} tokens on word boundaries against `known_spec_ids`.
     """
     known = set(known_spec_ids)
@@ -9947,9 +10517,18 @@ def parse_cited_spec_ids(plan_text: str, known_spec_ids: Iterable[str]) -> List[
 
     from agent_workflows import artifact_meta as _meta
 
-    joined = "\n".join(
+    chunks: List[str] = list(
         _meta.read_multiline_bullets(plan_text, ("Concern", "Scope", "Scope-Paths"))
     )
+    chunks.extend(_extract_markdown_sections(plan_text, ("Concern", "Scope")))
+    if state is not None:
+        raw_sp = (getattr(state, "fields", None) or {}).get("scope_paths")
+        if isinstance(raw_sp, list):
+            chunks.append("\n".join(str(item) for item in raw_sp))
+        elif isinstance(raw_sp, str) and raw_sp.strip():
+            chunks.append(raw_sp)
+
+    joined = "\n".join(chunks)
     cited: List[str] = []
     for m in _CITED_SPEC_TOKEN_RE.finditer(joined):
         tok = m.group(1)
@@ -9963,10 +10542,11 @@ def check_plan_spec_link_missing(
 ) -> List[_core.Drift]:
     """Pending-scoped advisory rule flagging a pending plan citing a known spec without From-Spec.
 
-    IPD 0ykozn E-04 / PR-501; amended by IPD jm27py.
-    Flags a plan in a `pending/` lane whose `- Concern:`, `- Scope:`, or `- Scope-Paths:` front matter
-    cites a resolvable spec id6 while carrying neither a valid `- From-Spec:` link, an explicit
-    "no spec source" sentinel (`none` or `-`), nor an edit of that spec in its `- Scope-Paths:`.
+    IPD 0ykozn E-04 / PR-501; amended by IPD jm27py and IPD szykgd.
+    Flags a plan in a `pending/` lane whose `- Concern:`, `- Scope:`, `- Scope-Paths:`,
+    `## Concern`, `## Scope`, or log-stored `scope_paths` cites a resolvable spec id6 while
+    carrying neither a valid `- From-Spec:` link, an explicit "no spec source" sentinel (`none`
+    or `-`), nor an edit of that spec in its `Scope-Paths`.
     Pending-scoping ensures historical records (executed/superseded) are never examined, while keeping
     the advisory nudge visible on `aw check plans` throughout the plan's authoring/review lifecycle.
     """
@@ -9981,7 +10561,9 @@ def check_plan_spec_link_missing(
 
     spec_files_by_id6: Dict[str, Set[str]] = {}
     resolved_root = repo_root.resolve()
-    for sp, st in _meta_records_with_fields(repo_root, "spec", suffix=".spec.md"):
+    for sp, st in _meta_state_map(repo_root, "spec").items():
+        if not sp.name.endswith(".spec.md"):
+            continue
         sid = _meta_declared_id6(st)
         if sid:
             try:
@@ -10015,14 +10597,26 @@ def check_plan_spec_link_missing(
             except OSError:
                 continue
 
-        cited = parse_cited_spec_ids(text, known)
+        cited = parse_cited_spec_ids(text, known, state=st_obj)
         if not cited:
             continue
 
         # E-02: drop each cited id6 whose spec file path appears literally in Scope-Paths
-        sp_raw = _declared_bullet_fields(text).get("scope_paths")
+        sp_raw = (st_obj.fields or {}).get("scope_paths")
+        if sp_raw is None:
+            sp_raw = _declared_bullet_fields(text).get("scope_paths")
         if sp_raw is not None:
-            parsed_paths, _is_gf, _errs = _ipd_schema.parse_scope_paths(sp_raw)
+            if isinstance(sp_raw, list):
+                sp_joined = ", ".join(str(x).strip() for x in sp_raw if str(x).strip())
+                parsed_paths, _is_gf, _errs = (
+                    _ipd_schema.parse_scope_paths(sp_joined)
+                    if sp_joined
+                    else ([], False, [])
+                )
+            elif isinstance(sp_raw, str):
+                parsed_paths, _is_gf, _errs = _ipd_schema.parse_scope_paths(sp_raw)
+            else:
+                parsed_paths = []
             if parsed_paths:
                 scope_set = set(parsed_paths)
                 cited = [
@@ -10327,7 +10921,9 @@ class StaleScopePath(NamedTuple):
     resolved: Tuple[str, ...] = ()
 
 
-def stale_record_scope_paths(repo_root: Path, plan_text: str) -> List[StaleScopePath]:
+def stale_record_scope_paths(
+    repo_root: Path, plan_text: str, *, state: Optional[Any] = None
+) -> List[StaleScopePath]:
     """Flag missing literal Scope-Paths under .aw/records/ classified moved-terminal/moved/vanished.
 
     Pure-ish predicate (reads filesystem, no subprocess, no git).
@@ -10337,8 +10933,13 @@ def stale_record_scope_paths(repo_root: Path, plan_text: str) -> List[StaleScope
     from agent_workflows import status_set as _status_set
 
     repo_root = Path(repo_root)
+    st_obj = (
+        state
+        if state is not None
+        else _resolve_plan_state_from_text(repo_root, plan_text)
+    )
     try:
-        doc = _lint.parse(plan_text)
+        doc = _lint.parse(plan_text, state=st_obj)
     except Exception:
         return []
     sp_value = doc.meta_fields.get("Scope-Paths")
@@ -10442,10 +11043,15 @@ def check_scope_path_target_stale(repo_root: Path) -> List[_core.Drift]:
     """
     repo_root = Path(repo_root)
     drift: List[_core.Drift] = []
+    state_map = _meta_state_map(repo_root, "ipd", load_fields=True)
     for path, text in _iter_plan_ipds(repo_root):
         if path.parent.name != "pending":
             continue
-        for stale in stale_record_scope_paths(repo_root, text):
+        try:
+            st_obj = state_map.get(path.resolve())
+        except OSError:
+            st_obj = None
+        for stale in stale_record_scope_paths(repo_root, text, state=st_obj):
             if stale.resolved:
                 resolved_str = ", ".join(stale.resolved)
                 detail = (
@@ -10824,7 +11430,9 @@ def evaluate_review_finding_escalation(
     if str(thr).strip().lower() in ("off", ""):
         return drift
 
-    plan_id6 = _meta_declared_id6(_meta.read_text(plan_text, record_type="ipd"))
+    plan_id6 = _meta.read_mirror_id6(plan_text) or _meta_declared_id6(
+        _meta.read_text(plan_text, record_type="ipd")
+    )
     if plan_id6 is None:
         return drift  # no `- Id:` to join on; the metadata linter owns that complaint
 
@@ -11020,7 +11628,9 @@ def evaluate_review_decision_escalation(
     except Exception:
         return drift
 
-    plan_id6 = _meta_declared_id6(_meta.read_text(plan_text, record_type="ipd"))
+    plan_id6 = _meta.read_mirror_id6(plan_text) or _meta_declared_id6(
+        _meta.read_text(plan_text, record_type="ipd")
+    )
     if plan_id6 is None:
         return drift  # no `- Id:` to join on; the metadata linter owns that complaint
 
@@ -11318,15 +11928,10 @@ class CarriedObligation(NamedTuple):
     row_text: str
 
 
-def _plan_date_compact(text: str) -> Optional[str]:
-    """The plan's own `- Date:` as compact YYYYMMDD, or None when absent/malformed."""
-    from agent_workflows import artifact_meta as _meta
-
-    st = _meta.read_text(text, record_type="ipd")
-    raw = _meta_single_token((st.fields or {}).get("date"))
+def _iso_date_to_compact(raw: Optional[str]) -> Optional[str]:
     if not raw or not raw.isascii():
         return None
-    parts = raw.split("-")
+    parts = raw.strip().split("-")
     if (
         len(parts) == 3
         and len(parts[0]) == 4
@@ -11338,16 +11943,51 @@ def _plan_date_compact(text: str) -> Optional[str]:
     return None
 
 
-def carrier_severity_for_plan(plan_text: str, repo_root: Optional[Path] = None) -> str:
+def _plan_date_compact(
+    text: str,
+    *,
+    state: Optional[Any] = None,
+    path: Optional[Path] = None,
+) -> Optional[str]:
+    """The plan's own date as compact YYYYMMDD, or None when absent/malformed.
+
+    Reads legacy inline ``- Date:`` from ``text`` first; when absent and ``state`` or ``path``
+    is supplied, resolves via ``ipd_lint._resolve_state_date(state, path=path)``. Single-arg
+    callers compare ``text`` only so filename-vs-body date checks are not masked.
+    """
+    from agent_workflows import artifact_meta as _meta
+
+    st = _meta.read_text(text, record_type="ipd")
+    raw = _meta_single_token((st.fields or {}).get("date"))
+    compact = _iso_date_to_compact(raw)
+    if compact is not None:
+        return compact
+    if state is not None or path is not None:
+        from agent_workflows import ipd_lint as _lint
+
+        return _iso_date_to_compact(_lint._resolve_state_date(state, path=path))
+    return None
+
+
+def carrier_severity_for_plan(
+    plan_text: str,
+    repo_root: Optional[Path] = None,
+    *,
+    plan_path: Optional[Path] = None,
+    state: Optional[Any] = None,
+) -> str:
     """The severity tier this plan's carrier findings get: `error` post-cutover, else the legacy tier.
 
     When repo_root is provided, queries resolve_cutover_date(repo_root, "carrier_obligations").
     Falls back to deprecated CARRIER_CUTOVER_DATE constant when unconfigured or repo_root is omitted.
-    A plan with NO parseable `- Date:` is treated as PRE-cutover (grandfathered). That direction is
+    A plan with NO parseable date is treated as PRE-cutover (grandfathered). That direction is
     deliberate: the metadata linter already owns the missing-Date complaint (`IPD-M101`), and inventing
     a second, harsher consequence for it here would make this rule fire on a defect it does not own.
     """
-    date = _plan_date_compact(plan_text)
+    resolved_state = state
+    if resolved_state is None and repo_root is not None and plan_path is not None:
+        resolved_state = _meta_state_for_path(repo_root, plan_path, meta_type="ipd")
+    date = _plan_date_compact(plan_text, state=resolved_state, path=plan_path)
     if date is None:
         return _CARRIER_LEGACY_SEVERITY
     cutover = None
@@ -11597,7 +12237,8 @@ def find_obligations_carried_by(
                 from agent_workflows import artifact_meta as _meta
 
                 plan_id6 = (
-                    _meta_declared_id6(_meta.read_text(text, record_type="ipd"))
+                    _meta.read_mirror_id6(text)
+                    or _meta_declared_id6(_meta.read_text(text, record_type="ipd"))
                     or p.name[:6]
                 )
 
@@ -12018,7 +12659,9 @@ def evaluate_durable_carrier(
                 )
             )
         else:
-            severity = carrier_severity_for_plan(plan_text, repo_root=repo_root)
+            severity = carrier_severity_for_plan(
+                plan_text, repo_root=repo_root, plan_path=plan_path
+            )
             drift.append(
                 enrich_drift(
                     _core.Drift(str(plan_path), rule, detail, severity=severity),
@@ -12082,6 +12725,7 @@ def evaluate_carrier_ungated(
     plan_path: Path,
     plan_text: str,
     open_questions=None,
+    state: Optional[Any] = None,
 ) -> List[_core.Drift]:
     """The pure per-plan evaluator for `check.ipd-carrier-ungated` (carriergate rpw4sb E-02).
 
@@ -12097,16 +12741,21 @@ def evaluate_carrier_ungated(
         from agent_workflows import ipd_lint as _lint
         from agent_workflows import ipd_schema as _ipd_schema
 
+        st_obj = (
+            state
+            if state is not None
+            else _resolve_plan_state_from_text(repo_root, plan_text)
+        )
         parsed = None
         if open_questions is None:
-            parsed = _lint.parse(plan_text)
+            parsed = _lint.parse(plan_text, state=st_obj)
             open_questions = parsed.open_questions
 
         if not open_questions:
             return drift
 
         if parsed is None:
-            parsed = _lint.parse(plan_text)
+            parsed = _lint.parse(plan_text, state=st_obj)
 
         meta_fields = getattr(parsed, "meta_fields", None) or {}
         raw_deps = (meta_fields.get(_ipd_schema.META_ITEM_DEPENDENCIES) or "").strip()
@@ -12183,6 +12832,7 @@ def check_carrier_ungated(
     drift: List[_core.Drift] = []
     try:
         repo_root = Path(repo_root)
+        state_map = _meta_state_map(repo_root, "ipd", load_fields=True)
         for p in _iter_type_files(
             repo_root, "plans", include_untracked=include_untracked
         ):
@@ -12192,11 +12842,16 @@ def check_carrier_ungated(
                 text = p.read_text(encoding="utf-8")
             except OSError:
                 continue
+            try:
+                st_obj = state_map.get(p.resolve())
+            except OSError:
+                st_obj = None
             drift.extend(
                 evaluate_carrier_ungated(
                     repo_root,
                     plan_path=p,
                     plan_text=text,
+                    state=st_obj,
                 )
             )
     except Exception:
@@ -12389,8 +13044,7 @@ def check_ipd_lint_reach(
             except OSError:
                 st_cached = None
         if st_cached is not None:
-            cached_date_val = str((st_cached.fields or {}).get("date") or "").strip()
-            cached_date = cached_date_val.split()[0] if cached_date_val else None
+            cached_date = _lint._resolve_state_date(st_cached, path=p)
             if cached_date is not None:
                 if not _lint._m105_terminal_date_applies(cached_date):
                     continue
@@ -12406,12 +13060,13 @@ def check_ipd_lint_reach(
             continue
 
         st_date = _meta.read_text(text, record_type="ipd")
-        raw_date_val = str((st_date.fields or {}).get("date") or "").strip()
-        raw_date = raw_date_val.split()[0] if raw_date_val else None
+        raw_date = _lint._resolve_state_date(st_cached or st_date, path=p)
         if not _lint._m105_terminal_date_applies(raw_date):
             continue
 
-        status = _plans._status_from_state(st_date)
+        status = _plans._status_from_state(st_cached) if st_cached is not None else None
+        if status is None:
+            status = _plans._status_from_state(st_date)
         if status is None:
             continue
 

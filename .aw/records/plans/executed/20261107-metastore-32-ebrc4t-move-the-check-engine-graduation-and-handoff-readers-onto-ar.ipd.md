@@ -1,34 +1,19 @@
+---
+id: ebrc4t
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/ebrc4t.jsonl; use `aw show ebrc4t`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Move the check_engine graduation and handoff readers onto artifact_meta and unify the record skip list
-
-- Date: 2026-11-07
-- Kind: child
-- Concern: Split from `ffceq0` (Task group 3) under the maintainer's step-complexity rule. This part takes the graduation and handoff subset of the `ffceq0` E-07 site list (19 site lines in 6 functions) and `ffceq0` E-08, the one record skip list (4.4 last bullet), which must follow every check_engine move.
-- Scope: FINISHING PART after the round-3 split (2026-11-09, research `nj8zdp` guidance). E-01 and E-02 (the `check_engine` graduation and handoff readers) moved to `dbq57g` (Order 143); the `layout` constants and the `check_engine`, `selectors`, `artifact_refs` and `artifact_core` share of E-03 moved to `i16on1` (Order 144). This plan keeps the rest of E-03 (`ffceq0` E-08): point the inline skip-name copies in `specs`, `releases` and `ipd_lint` at the `layout` constants, and check that one definition remains. EXCLUDES: the other check_engine subsets (Orders 29 to 31) and git-content readers (`t4gl15` family).
-- Scope-Paths: agent_workflows/specs.py, agent_workflows/releases.py, agent_workflows/ipd_lint.py, .aw/records/plans/pending/20261107-metastore-32-ebrc4t-move-the-check-engine-graduation-and-handoff-readers-onto-ar.ipd.md
-- Item-Dependencies: executed:g5hpbb, executed:tve77h, executed:xexn45, executed:w1cs3p, executed:na188y, executed:i3b5zu, executed:dbq57g, executed:i16on1
-- Status: executed
-- Readiness: go-pending-approval
-- Review-Depth: standard
-- From-Spec: 4sd62s
-- Work-Kind: feature
-- Priority: high
-- Blocks-Release: next
-- Set: metastore
-- Order: 32
-- Highest E allocated: 03
-- Author: opencode its_direct/pt3-claude-opus-5.5-1m-us
-- Id: ebrc4t
 
 > Write and proofread this plan per the technical writing standard, `.aw/system/workflows/technical-writing/technical-writing.md` (`.agents/workflows/technical-writing/technical-writing.md` in a legacy-layout install), including requirement 12 (diagrams).
 
-## Workflow history
-- 2026-11-18 executed (aw agy run model=Gemini-4-Hydrogen-High): aw agy run self-finalize: ebrc4t verified (set metastore, attempt 1).
-- 2026-11-16 approved (aw set): status set to approved
-- 2026-11-14 reviewed (antigravity/claude-opus-5.5): plan-review APPROVE WITH REVISIONS APPLIED; PR-001..PR-005 FIXED
-- 2026-11-14 /plan-review (antigravity/claude-opus-5.5): APPROVE WITH REVISIONS APPLIED; PR-001..PR-005 FIXED; review record .aw/records/reviews/20261107-metastore-32-ebrc4t-move-the-check-engine-graduation-and-handoff-readers-onto-ar.review.md
-- 2026-11-09 note (opencode its_direct/pt3-claude-opus-5.5-1m-us): round-3 split per research nj8zdp; items E-01, E-02 moved to dbq57g; E-03 (constants and the check_engine, selectors, artifact_refs, artifact_core subset) moved to i16on1.
-- 2026-11-07 to-review (opencode its_direct/pt3-claude-opus-5.5-1m-us): split from ffceq0 per maintainer step-complexity rule (no single E/V item hides hundreds of steps).
-- 2026-11-07 draft (opencode its_direct/pt3-claude-opus-5.5-1m-us): created.
+## Concern
+
+Split from `ffceq0` (Task group 3) under the maintainer's step-complexity rule. This part takes the graduation and handoff subset of the `ffceq0` E-07 site list (19 site lines in 6 functions) and `ffceq0` E-08, the one record skip list (4.4 last bullet), which must follow every check_engine move.
+
+## Scope
+
+FINISHING PART after the round-3 split (2026-11-09, research `nj8zdp` guidance). E-01 and E-02 (the `check_engine` graduation and handoff readers) moved to `dbq57g` (Order 143); the `layout` constants and the `check_engine`, `selectors`, `artifact_refs` and `artifact_core` share of E-03 moved to `i16on1` (Order 144). This plan keeps the rest of E-03 (`ffceq0` E-08): point the inline skip-name copies in `specs`, `releases` and `ipd_lint` at the `layout` constants, and check that one definition remains. EXCLUDES: the other check_engine subsets (Orders 29 to 31) and git-content readers (`t4gl15` family).
 
 ## Goal
 

@@ -1,17 +1,8 @@
-- Id: kinyxf
-- Status: done
-- Graduated-To: brokenpipe
-- Blocks-Release: next
-- Set: brokenpipe
-- Priority: low
-- Work-Kind: bug
-- Summary: aw find, aw paths and human output dump a BrokenPipeError traceback on a closed pipe, contradicting the output contract's clean-exit promise
-
-## Workflow history
-- 2026-10-03 done (aw backlog): closed by aw agy run: IPD 63p8y2 executed (every IPD carrier is executed and this run executed .aw/records/plans/executed/20261002-brokenpipe-01-63p8y2-make-every-stdout-surface-exit-cleanly-on-a-closed-pipe-with.ipd.md); evidence .aw/records/plans/executed/20261002-brokenpipe-01-63p8y2-make-every-stdout-surface-exit-cleanly-on-a-closed-pipe-with.ipd.md
-- 2026-10-02 graduated (aw backlog): graduated by run run-20261001T221821Z-1985969: 63p8y2
-- 2026-10-01 created (aw backlog): aw find, aw paths and human output dump a BrokenPipeError traceback on a closed pipe, contradicting the output contract's clean-exit promise
-
+---
+id: kinyxf
+status: done
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/kinyxf.jsonl; use `aw show kinyxf`; agents read .aw/AGENT_QUICKSTART.md -->
 MEASURED 2026-10-01 at HEAD 74b301435 while authoring plan okiso1 from backlog item wdazvp.
 
 docs/cli-output-contract.md Section 7 promises: 'Broken Pipes: All handlers catch BrokenPipeError / EPIPE when writing to stdout and exit cleanly without dumping Python stack traces.' Three of aw find's four surfaces break that promise, and so does aw doctor and aw search --paths.
@@ -32,3 +23,7 @@ WHY IT IS A BUG AND NOT A CHORE: the harm is user-perceptible and the contract i
 SCOPE NOTE, so this is not confused with a sibling: plan okiso1 incidentally fixes the --agent case ONLY, as a side effect of routing that surface through BaseRenderer.emit, and it explicitly declines to touch the other surfaces because each bare print loop carries its own byte-identity bar. This item therefore covers find --paths, find's human path, doctor, and search --paths, which okiso1 leaves as found.
 
 THE FIX IS NOT ONE LINE AND THE DECISION IS WHERE IT LIVES. Candidates: (a) a shared guarded line-writer every bare print loop calls, which is the honest fix and requires finding every such loop (a census, not a grep for one symbol); (b) a top-level handler in cli.main that catches BrokenPipeError and exits 0 after the conventional 'os.dup2(os.open(os.devnull, O_WRONLY), sys.stdout.fileno())' dance, which is cheap and uniform but swallows the distinction between a closed pipe and a genuine write failure; (c) wrap each loop individually, which leaves the next loop exposed. Related: wdazvp (the token-control defect on the same branch) and plan okiso1.
+
+## Summary
+
+aw find, aw paths and human output dump a BrokenPipeError traceback on a closed pipe, contradicting the output contract's clean-exit promise

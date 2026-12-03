@@ -1,32 +1,19 @@
+---
+id: gzhd7t
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/gzhd7t.jsonl; use `aw show gzhd7t`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Retarget the installer and stop creating a repo-root run-scratch directory
 
-- Date: 2026-09-12
-- Kind: child
-- Concern: THE INSTALLER STILL CREATES THE DIRECTORY THE DECISION RETIRED, AND ADVERTISES IT AS TRACKED. `engine.ARTIFACTS_DIR` is `"workflow-artifacts/"` (`engine.py:237`), `_ensure_artifacts_readme` (`:5139`) does `artifacts_dir.mkdir(parents=True, exist_ok=True)` at the REPO ROOT and writes a README there, and `:3292` adds the same path to the proposed-file set. So every fresh install materializes a repo-root directory whose README says "DO NOT gitignore this folder", which is the opposite of Order 07's ruling and the reason the maintainer noticed on 2026-09-12.
-  `check_gitignore` COMPOUNDS IT BY REPORTING THE WRONG THING. At `:2664-2676` it inspects only the repo-root path and prints either "workflow-artifacts/ is ignored (correct, recommended for local working material)" or "workflow-artifacts/ is not ignored (advisory: working material will be tracked in git)". Both sentences are now wrong: the correct state is that the repo-root directory does not exist and `.aw/workflow-artifacts/` is ignored by the framework-owned file. An installer that keeps reporting on a retired path teaches the user the retired layout.
-  THE FALLBACK LITERAL IS A SECOND COPY OF THE BAD PROSE. `_ensure_artifacts_readme` carries an inline `readme_content` fallback (`:5153-5162`) duplicating the "DO NOT gitignore this folder" text for when the template cannot be read, so fixing only the template file would leave a live copy that still ships on any OSError.
-- Scope: Stop creating a repo-root run-scratch directory on install, retarget `ARTIFACTS_DIR` and the README emission to `.aw/workflow-artifacts/`, and make `check_gitignore` report the path that now matters. EXCLUDES the gitignore pattern itself (Order 02, which must land first), the README's CONTENT (Order 04), the shipped body references (Order 03), and migrating existing content (Order 05).
-- Scope-Paths: agent_workflows/engine.py, tests/test_installer.py, tests/test_engine_install.py
-- Item-Dependencies: none
-- Status: executed
-- Priority: high
-- Work-Kind: bug
-- Readiness: go-pending-approval
-- Blocks-Release: next
-- From-Backlog: o9inwt
-- Set: wfartifacts
-- Order: 1
-- Highest E allocated: 03
-- Author: opencode its_direct/pt3-claude-opus-5-1m-us
-- Id: gzhd7t
+## Concern
 
-## Workflow history
-- 2026-09-18 executed (aw oc run): aw oc run self-finalize: gzhd7t verified (set wfartifacts, attempt 1). [Scope reconciliation - out-of-scope tests/test_awretrofit_install_selfheal.py: changed by the plan's approved execution (auto-reconciled by aw oc run); in-scope-unmodified tests/test_engine_install.py: declared-but-unmodified (auto-acknowledged by aw oc run)]
-- 2026-09-12 approved (aw set): status set to approved
-- 2026-09-12 reviewed (aw set): /plan-review round 1: APPROVE WITH REVISIONS APPLIED; PR-001..PR-004 all FIXED in place, none deferred, none REPLAN. aw ipd lint conformed at --phase author before semantic review and at --phase review-finalize after every revision. THE REVIEW RE-MEASURED EVERY NUMERIC CLAIM RATHER THAN TRUSTING IT, which is what produced the findings: the 86 occurrences, the 0 prefixed, the 29 repos, the 11-file and 3-file affected repos, the 170 reviews, the 42/10 test refs and all four engine.py citations re-verified EXACTLY, but the file count was 27 and is 25 (grep -rl without --include matched three __pycache__ binaries) and two per-file figures mixed grep -c lines with grep -o occurrences (18/11 vs the true 20/12). PR-002 found the riskiest gap: Order 05 described a MOVE where both trees are populated and three workflow names collide, so it is a MERGE; no RUN_ID collides because run ids are timestamps, but that is the data's property not the design's, so a merge test is now mandatory. PR-004 NARROWED Order 04 after finding the shipped agents-README.md template is already CORRECT and a fresh install receives it, so the wrong .aw/records/README.md is local drift from the Order 11 migration and the template must NOT be edited. PR-003 named the five tests that assert the defect. Also added, per the maintainer's instruction: an isolated-worktree clause to all six execution contracts, recording that aw oc run / aw agy run default isolate_worktree True and that a hand run must allocate its own lane. Typed review records written for all six. No product code was modified by this review. HUMAN APPROVAL IS STILL REQUIRED.
-- 2026-09-12 to-review (aw set): Authored as Order 07 delivery (Set wfartifacts) from backlog o9inwt: the spec's run-scratch relocation was implemented in this repo but never delivered to the shipped surface (86 stale references, installer still creating a repo-root dir with a 'DO NOT gitignore' README, 29 repos affected). Review-ready: no TODO placeholders, E/V bijection complete, every V-item demands pasted evidence.
+THE INSTALLER STILL CREATES THE DIRECTORY THE DECISION RETIRED, AND ADVERTISES IT AS TRACKED. `engine.ARTIFACTS_DIR` is `"workflow-artifacts/"` (`engine.py:237`), `_ensure_artifacts_readme` (`:5139`) does `artifacts_dir.mkdir(parents=True, exist_ok=True)` at the REPO ROOT and writes a README there, and `:3292` adds the same path to the proposed-file set. So every fresh install materializes a repo-root directory whose README says "DO NOT gitignore this folder", which is the opposite of Order 07's ruling and the reason the maintainer noticed on 2026-09-12.
+`check_gitignore` COMPOUNDS IT BY REPORTING THE WRONG THING. At `:2664-2676` it inspects only the repo-root path and prints either "workflow-artifacts/ is ignored (correct, recommended for local working material)" or "workflow-artifacts/ is not ignored (advisory: working material will be tracked in git)". Both sentences are now wrong: the correct state is that the repo-root directory does not exist and `.aw/workflow-artifacts/` is ignored by the framework-owned file. An installer that keeps reporting on a retired path teaches the user the retired layout.
+THE FALLBACK LITERAL IS A SECOND COPY OF THE BAD PROSE. `_ensure_artifacts_readme` carries an inline `readme_content` fallback (`:5153-5162`) duplicating the "DO NOT gitignore this folder" text for when the template cannot be read, so fixing only the template file would leave a live copy that still ships on any OSError.
 
-- 2026-09-12 draft (opencode its_direct/pt3-claude-opus-5-1m-us): created.
+## Scope
+
+Stop creating a repo-root run-scratch directory on install, retarget `ARTIFACTS_DIR` and the README emission to `.aw/workflow-artifacts/`, and make `check_gitignore` report the path that now matters. EXCLUDES the gitignore pattern itself (Order 02, which must land first), the README's CONTENT (Order 04), the shipped body references (Order 03), and migrating existing content (Order 05).
 
 ## Goal
 
@@ -68,7 +55,7 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
 
 ## Project conventions discovered (Step 0)
 
-- ORDER 07 IS THE AUTHORITY AND IT IS ALREADY `implemented`: spec `20260817-2124-01-records-taxonomy-cleanup` (`u7xtni`), history line "run-artifacts -> `.aw/workflow-artifacts/`". This Set DELIVERS that decision; it does not revisit it.
+- ORDER 07 IS THE AUTHORITY AND IT IS ALREADY `implemented`: spec `20260817-3nao8m-01-3nao8m-records-taxonomy-cleanup` (`u7xtni`), history line "run-artifacts -> `.aw/workflow-artifacts/`". This Set DELIVERS that decision; it does not revisit it.
 - RUN SCRATCH IS UNTRACKED BECAUSE OF D92: run records carry local context, absolute home paths and session detail, so committing them publishes machine identity into permanent history. That is the reason, and it is why "just track it" is not an option.
 - THIS REPO'S ROOT `.gitignore:62-68` ALREADY ENCODES THE TARGET STATE and is the best statement of intent in the tree, but it is NOT shipped: a target repo receives the framework-owned `.aw/.gitignore` instead. Never cite the root file as evidence that a target repo is protected.
 - PATTERNS IN `.aw/.gitignore` ARE `.aw/`-RELATIVE AND MUST BE ANCHORED. The template's own `/inbox/` comment records the measured reason: a bare `inbox/` matched at any depth and silently swallowed the TRACKED `records/comms/shared/inbox/` lane, breaking `aw install`.

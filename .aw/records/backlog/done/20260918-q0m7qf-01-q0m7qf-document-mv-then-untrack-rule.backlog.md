@@ -1,16 +1,8 @@
-- Id: q0m7qf
-- Status: done
-- Graduated-To: smallfix
-- Set: q0m7qf
-- Priority: low
-- Work-Kind: followup
-- Summary: Order 05's plan demanded history-follow AND an ignored destination, which git cannot satisfy with git mv alone; record the resolution so a future plan does not re-derive it
-
-## Workflow history
-- 2026-10-11 done (aw set): status set to done
-- 2026-09-25 graduated (aw set): graduated into smallfix (plan 0i4fkt); verified live at 8e74dcac
-- 2026-09-18 created (aw backlog): Order 05's plan demanded history-follow AND an ignored destination, which git cannot satisfy with git mv alone; record the resolution so a future plan does not re-derive it
-
+---
+id: q0m7qf
+status: done
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/q0m7qf.jsonl; use `aw show q0m7qf`; agents read .aw/AGENT_QUICKSTART.md -->
 Found while executing wfartifacts Order 05 (y4pptx). This is a DESIGN CONCERN that had to be worked around, not a code bug.
 
 THE GAP: plan y4pptx required both (i) a relocated committed run record keeps its history reachable via `git log --follow` (E-03/V-03) and (ii) the relocated files 'end up ignored', proven with `git check-ignore` (E-02/V-02). Measured, `git mv` alone satisfies (i) and FAILS (ii): the moved path stays in the INDEX, where gitignore rules do not apply. The plan named no mechanism, so the executor had to derive one.
@@ -20,3 +12,7 @@ THE RESOLUTION, now implemented and worth keeping findable: `git mv` (commit it,
 WHY FILE IT: the same tension will arise for any future 'relocate tracked content into an ignored tree' work (the `.aw/state/` and INDEX manifest trees have the same shape). The reasoning currently lives in `engine._commit_relocation`'s docstring and this turn's decisions register; a short note in the records-taxonomy or gitignore spec would make it discoverable to a plan AUTHOR rather than only to someone reading the migration code.
 
 WHERE: agent_workflows/engine.py (_commit_relocation), and the spec that documents run-scratch placement (20260817-2124-01, u7xtni).
+
+## Summary
+
+Order 05's plan demanded history-follow AND an ignored destination, which git cannot satisfy with git mv alone; record the resolution so a future plan does not re-derive it

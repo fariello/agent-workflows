@@ -1,34 +1,17 @@
+---
+id: r2wa38
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/r2wa38.jsonl; use `aw show r2wa38`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Check the whole Set before a production action hands off a backlog item or spec
 
-- Date: 2026-10-04
-- Kind: child
-- Concern: When `aw oc run` / `aw agy run` graduates an `open` backlog item (or produces plans from an `approved` spec), `runner_shared.execute_item_core`'s production branches verify each new plan alone (`production_checks.backlog_graduate_count`, `backlog_graduate_ipd`, `backlog_gate_handoff`; for specs `spec_plan_count`, `spec_plan_conformance`, `spec_plan_gate_carry`) and then tool-set the source `graduated` / `implementing`. `production_checks._check_ipd_conformance` reads bucket, status, origin link, Scope-Paths, Item-Dependencies and `lint_file(checkpoint="review-finalize")` for one file; nothing reads the child table, the children's readiness, or the coverage verdict. That is how 11 backlog items reached `graduated` with orchestrators the next run refused. Spec `25kzda` 4.8 and 4.9 as amended by Order 01 add `SPEC-PLAN-SET` and `BACKLOG-GRADUATE-SET`.
-- Scope: IN: two new verifiers in `production_checks.py`, `backlog_graduate_set` and `spec_plan_set`, each calling `orchestrator_readiness.review_readiness(..., ask=True)` for every newly produced plan with `- Kind: orchestrator` and returning one finding per not-ready condition with the code and message template of the amended spec; calling them in both production branches of `execute_item_core` after the existing per-plan verifiers and before the source transition; on success, the verdict is already recorded by `review_readiness`, so the produced Set enters the next run with a cached pass; on failure, the existing finding path applies unchanged (fail-gate, refusal recorded, lane preserved, source left `open`/`approved`). OUT: the correction turn (Order 07); continuing an unfinished handoff (Order 08); the prompt text (Order 11); the readiness function (Order 03).
-- Scope-Paths: agent_workflows/production_checks.py, agent_workflows/runner_shared.py, tests/test_production_set_check.py
-- Item-Dependencies: executed:qs00nc
-- Status: executed
-- Readiness: go-pending-approval
-- From-Spec: none
-- Work-Kind: bug
-- Priority: high
-- Blocks-Release: f33nrj
-- Set: gradcover
-- Order: 6
-- Highest E allocated: 04
-- Author: opencode its_direct/pt3-claude-opus-5.5-1m-us
-- Id: r2wa38
+## Concern
 
-## Workflow history
-- 2026-10-06 executed (aw agy run model=Gemini-3.8-Flash-High): aw agy run self-finalize: r2wa38 verified (set gradcover, attempt 1).
-- 2026-10-06 approved (aw set): status set to approved
-- 2026-10-06 reviewed (aw set): /plan-review: APPROVE WITH REVISIONS APPLIED; PR-006..PR-009 (round 2, all fixed)
-- 2026-10-06 /plan-review (opencode its_direct/pt3-claude-opus-5.5-1m-us): APPROVE WITH REVISIONS APPLIED; PR-006 to PR-009 (round 2). Fixed: commit ordering settled from code (production commit precedes the verifiers; Order 02 commits the record at write; no second commit path; stop condition) (PR-006); `state` made required since `frozen_retry_budget(None)` raises (PR-007); integration evidence rewritten for the `--no-isolate-worktree` fixtures, which have no integrated branch (PR-008); mutation count, test list (PR-009).
-- 2026-10-05 to-review (aw set): returned to review after revision: maintainer ruling 2026-10-04 stores the coverage answer in the plan (25kzda 2.5e), resolving blocking OQ-03; every affected plan was rewritten to match
-- 2026-10-04 note (opencode its_direct/pt3-claude-opus-5.5-1m-us): revised after review. Maintainer ruling 2026-10-04: the coverage answer is stored in the plan itself (`25kzda` 2.5e, Order 02's `coverage_record`), not in the gitignored 30-day cache. The Set verifier writes the record into the produced orchestrator in the lane; the executor must confirm it is committed with the production output.
-- 2026-10-04 reviewed (aw set): /plan-review: APPROVE WITH REVISIONS APPLIED; PR-001..PR-005 (all fixed)
+When `aw oc run` / `aw agy run` graduates an `open` backlog item (or produces plans from an `approved` spec), `runner_shared.execute_item_core`'s production branches verify each new plan alone (`production_checks.backlog_graduate_count`, `backlog_graduate_ipd`, `backlog_gate_handoff`; for specs `spec_plan_count`, `spec_plan_conformance`, `spec_plan_gate_carry`) and then tool-set the source `graduated` / `implementing`. `production_checks._check_ipd_conformance` reads bucket, status, origin link, Scope-Paths, Item-Dependencies and `lint_file(checkpoint="review-finalize")` for one file; nothing reads the child table, the children's readiness, or the coverage verdict. That is how 11 backlog items reached `graduated` with orchestrators the next run refused. Spec `25kzda` 4.8 and 4.9 as amended by Order 01 add `SPEC-PLAN-SET` and `BACKLOG-GRADUATE-SET`.
 
-- 2026-10-04 /plan-review (opencode its_direct/pt3-claude-opus-5.5-1m-us): APPROVE WITH REVISIONS APPLIED; PR-001 to PR-005. Fixed: Set verifier ordered before the per-plan verifier and `IPD-S408` de-duplicated, since the per-plan lint already inherits it (PR-001); could-not-ask handled and frozen retry budget passed (PR-002); host string and lane verdict store specified (PR-003); probe injection seam for integration tests named (PR-004); extra cases, mutation, gate contract (PR-005).
-- 2026-10-04 to-review (opencode its_direct/pt3-claude-opus-5.5-1m-us): Authored as Order 06 of Set `gradcover`. Implements `25kzda` 4.8 `SPEC-PLAN-SET` and 4.9 `BACKLOG-GRADUATE-SET` as amended by Order 01. This is the change that stops a graduation reporting success with a refused orchestrator.
+## Scope
+
+IN: two new verifiers in `production_checks.py`, `backlog_graduate_set` and `spec_plan_set`, each calling `orchestrator_readiness.review_readiness(..., ask=True)` for every newly produced plan with `- Kind: orchestrator` and returning one finding per not-ready condition with the code and message template of the amended spec; calling them in both production branches of `execute_item_core` after the existing per-plan verifiers and before the source transition; on success, the verdict is already recorded by `review_readiness`, so the produced Set enters the next run with a cached pass; on failure, the existing finding path applies unchanged (fail-gate, refusal recorded, lane preserved, source left `open`/`approved`). OUT: the correction turn (Order 07); continuing an unfinished handoff (Order 08); the prompt text (Order 11); the readiness function (Order 03).
 
 ## Goal
 

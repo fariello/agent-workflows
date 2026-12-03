@@ -1,10 +1,9 @@
+---
+subject: d8b9rp
+subject_type: ipd
+---
+<!-- aw-managed: review metadata lives in .aw/records/meta/d8b9rp.jsonl; use aw show d8b9rp; agents read .aw/AGENT_QUICKSTART.md -->
 # Review findings: ipd d8b9rp
-
-- Subject-Id: d8b9rp
-- Subject-Type: ipd
-- Reviewed-At: 2026-11-24
-- Reviewer: opencode/claude-opus-5.5
-- Verdict: APPROVE WITH REVISIONS APPLIED
 
 ## Round 1
 

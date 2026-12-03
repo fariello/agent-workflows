@@ -1,23 +1,17 @@
+---
+id: utcqct
+status: to-review
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/utcqct.jsonl; use `aw show utcqct`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Restore behavioral coverage of evaluate_clean_base identical tracked scope on shared and isolated paths
 
-- Date: 2026-10-14
-- Kind: child
-- Concern: The property "`lane_containment.evaluate_clean_base` classifies a checkout identically (`clean`, `dirty_paths`) whether `shared_tree` is True or False; only the message and the `refuses` consequence differ" lost its only behavioral guard when `tests/test_dirty_base_gate.py` was deleted in `19313eed`.
-- Scope: Add one new behavioral test module that calls `evaluate_clean_base` (pure) and `runner_shared.evaluate_clean_base_for_launch` (against a throwaway git repository) on both paths and asserts the classification is identical while the consequence differs; repoint the stale "no live guard currently asserts this" citation in the `evaluate_clean_base` docstring at the new test.
-- Scope-Paths: tests/test_clean_base_scope_tracked.py, agent_workflows/lane_containment.py
-- Item-Dependencies: none
-- Status: to-review
-- Work-Kind: chore
-- Priority: low
-- From-Backlog: x6trbp
-- Set: x6trbp
-- Order: 1
-- Highest E allocated: 03
-- Author: opencode
-- Id: utcqct
+## Concern
 
-## Workflow history
-- 2026-10-25 to-review (pilot): fixture prepared for review pilot
+The property "`lane_containment.evaluate_clean_base` classifies a checkout identically (`clean`, `dirty_paths`) whether `shared_tree` is True or False; only the message and the `refuses` consequence differ" lost its only behavioral guard when `tests/test_dirty_base_gate.py` was deleted in `19313eed`.
+
+## Scope
+
+Add one new behavioral test module that calls `evaluate_clean_base` (pure) and `runner_shared.evaluate_clean_base_for_launch` (against a throwaway git repository) on both paths and asserts the classification is identical while the consequence differs; repoint the stale "no live guard currently asserts this" citation in the `evaluate_clean_base` docstring at the new test.
 
 ## Goal
 

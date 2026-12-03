@@ -1,11 +1,13 @@
+---
+subject: rgaasb
+subject_type: ipd
+---
+<!-- aw-managed: review metadata lives in .aw/records/meta/rgaasb.jsonl; use aw show rgaasb; agents read .aw/AGENT_QUICKSTART.md -->
 # Review: enforce a live bug carrying a release gate in aw check and backfill the existing violations, child rgaasb (Set nobugship)
 
-- Subject-Id: rgaasb
-- Subject-Type: ipd
-- Reviewed-At: 2026-09-12
-- Reviewer: opencode its_direct/pt3-claude-opus-5-1m-us
-- Verdict: APPROVE WITH REVISIONS APPLIED
-- Readiness: go-pending-approval
+## Readiness
+
+go-pending-approval
 
 ## Round 1
 

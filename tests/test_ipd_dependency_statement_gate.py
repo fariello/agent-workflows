@@ -20,6 +20,7 @@ from pathlib import Path
 
 import pytest
 
+from agent_workflows import artifact_meta
 from agent_workflows import check_engine as ce
 from agent_workflows import engine
 from agent_workflows import ipd_schema as S
@@ -55,7 +56,15 @@ def _mkrepo() -> Path:
 
 
 def _stage(repo: Path, *paths: Path):
-    rels = [str(p.relative_to(repo)) for p in paths]
+    rels: list[str] = []
+    for p in paths:
+        rels.append(str(p.relative_to(repo)))
+        if p.name.endswith(".ipd.md") and p.is_file():
+            id6 = artifact_meta.read_mirror_id6(p.read_text(encoding="utf-8"))
+            if id6:
+                meta_p = repo / ".aw" / "records" / "meta" / f"{id6}.jsonl"
+                if meta_p.is_file():
+                    rels.append(str(meta_p.relative_to(repo)))
     _git(repo, "add", "--", *rels)
 
 
@@ -75,12 +84,14 @@ class HookRefusalTests(unittest.TestCase):
         self.builder = RecordBuilder(self.repo)
 
     def test_refuses_staged_malformed(self):
+        import json as _json
+
         p = self.builder.plan(
             title="aaaaaa",
             when="2026-08-27",
             plan_role="child",
             scope_paths="x.py",
-            item_dependencies="executed:aaaaaa, executed:aaaaaa",
+            item_dependencies="none",
             status="draft",
             set="demo",
             order=1,
@@ -90,6 +101,12 @@ class HookRefusalTests(unittest.TestCase):
             body="## Goal\ng",
         )
         assert isinstance(p, Path)
+        log_path = self.repo / ".aw" / "records" / "meta" / "aaaaaa.jsonl"
+        lines = log_path.read_text(encoding="utf-8").splitlines()
+        ev = _json.loads(lines[0])
+        ev["fields"]["item_dependencies"] = "executed:aaaaaa, executed:aaaaaa"
+        lines[0] = _json.dumps(ev)
+        log_path.write_text("\n".join(lines) + "\n", encoding="utf-8")
         _stage(self.repo, p)
         rc, msgs = HOOK.check(self.repo)
         self.assertEqual(rc, 1)
@@ -182,6 +199,26 @@ class HookRefusalTests(unittest.TestCase):
         _stage(self.repo, self.repo / "src.txt")
         rc, msgs = HOOK.check(self.repo)
         self.assertEqual(rc, 0, msgs)
+
+    def test_non_plans_tree_ipd_fixture_ignored(self):
+        # A staged .ipd.md test fixture outside any plans tree (e.g. tests/fixtures/review-pilot/plans/)
+        # is not a repository plan and must not trigger metadata reads or refusals.
+        fixture = (
+            self.repo
+            / "tests"
+            / "fixtures"
+            / "review-pilot"
+            / "plans"
+            / "20261011-demo-01-fx0001-fixture.ipd.md"
+        )
+        fixture.parent.mkdir(parents=True, exist_ok=True)
+        fixture.write_text(
+            "---\nid: fx0001\nstatus: approved\n---\n\n# Fixture plan\n",
+            encoding="utf-8",
+        )
+        _git(self.repo, "add", "--", str(fixture.relative_to(self.repo)))
+        rc, msgs = HOOK.check(self.repo)
+        self.assertEqual((rc, msgs), (0, []))
 
     def test_commit_scoping_untouched_file_not_blocked(self):
         # A dangling IPD is COMMITTED (pre-existing, untouched by the next commit); then an unrelated
@@ -316,23 +353,12 @@ class HookRefusalTests(unittest.TestCase):
         )
         assert isinstance(p2, Path)
         _commit_all(self.repo, "seed")
-        updated = self.builder.plan(
-            title="bbbbbb",
-            when="2026-08-27",
-            plan_role="child",
-            scope_paths="x.py",
-            item_dependencies="executed:aaaaaa",
-            status="draft",
-            set="demo",
-            order=2,
-            id6="bbbbbb",
-            slug="p",
-            history=["- 2026-08-27 draft (t): x"],
-            body="## Goal\ng",
-            text_only=True,
+        artifact_meta.append(
+            "bbbbbb",
+            [{"op": "set", "fields": {"item_dependencies": "executed:aaaaaa"}}],
+            actor={"tool": "test"},
+            project_context=artifact_meta.legacy_context(self.repo),
         )
-        assert isinstance(updated, str)
-        p2.write_text(updated, encoding="utf-8")
         _stage(self.repo, p2)
         rc, msgs = HOOK.check(self.repo)
         self.assertEqual((rc, msgs), (0, []))

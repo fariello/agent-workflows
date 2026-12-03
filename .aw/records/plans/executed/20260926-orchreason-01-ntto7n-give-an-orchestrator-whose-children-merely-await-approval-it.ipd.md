@@ -1,29 +1,17 @@
+---
+id: ntto7n
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/ntto7n.jsonl; use `aw show ntto7n`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Give an orchestrator whose children merely await approval its own refusal code instead of children-terminally-failed
 
-- Date: 2026-09-26
-- Kind: child
-- Concern: THE ORCHESTRATOR REFUSAL CODE SAYS A CHILD FAILED WHEN IT WAS ONLY NEVER APPROVED. `runner_shared.decide_orchestrator_dispatch` puts every child whose run status is `in terminal_states and not in success_states` into its `dead` list and returns `reason=ORCH_REASON_DEAD_CHILDREN` (`"children-terminally-failed"`). `reviewed` and `approved` are both in `runner_shared.TERMINAL_STATES` and neither is in `oc_runipd.EXECUTION_SUCCESS_STATES`, so a child that was frozen awaiting human approval and never dispatched gets the same machine code as a child that ran and failed. Measured at HEAD `61ef21d8` by calling the real function on a temp repo (orchestrator `par001` + child `kid001`): child run status `reviewed` -> `terminate children-terminally-failed`; `approved` -> `terminate children-terminally-failed`; `failed-safely` -> `terminate children-terminally-failed`; `queued` -> `reconsider children-unfinished`. The code is operator-visible: `dispatch_orchestrator_item` writes it as `Refusal.code` via `render_stream.record_refusal`, and `run_viewer` prints `! refused [<code>]: <reason>`. The human REMEDY text in `_ORCH_REASON_TEXT` already names the approval case first, so only the machine code (and the `detail` sentence "reached a non-success terminal state") misleads.
-- Scope: IN: (a) a new constant `ORCH_REASON_CHILDREN_NOT_APPROVED = "children-not-approved"` beside the other `ORCH_REASON_*` values; (b) in `decide_orchestrator_dispatch`'s `if dead:` branch, return the new reason ONLY when EVERY dead child's run status is in `{"reviewed", "approved"}`, with a `detail` sentence saying the children await approval and were never dispatched; a mixed set keeps `ORCH_REASON_DEAD_CHILDREN` (a real failure is the stronger fact, and the remedy for it already mentions approval); outcome stays `ORCH_DISPATCH_TERMINATE` in both cases; (c) a new `_ORCH_REASON_TEXT` entry for the new code whose remedy names `aw ipd set approved <id6> --by-human --message ...` and does NOT name `--full-auto`; (d) narrowing the `ORCH_REASON_DEAD_CHILDREN` entry's prose to the failure case now that approval has its own code, while keeping the key so historical run records (`.aw/records/runs/*/state.json` carry `orchestrator_refusal_reason: children-terminally-failed`) still render their mapped text; (e) behavioral tests in a new test file. OUT: changing WHAT the dispatch decides (TERMINATE vs RECONSIDER) for any status; changing `TERMINAL_STATES` or either success set; rewriting historical run records; the `RETIRE_REFUSED_*` vocabulary of `evaluate_set_retirement`.
-- Scope-Paths: agent_workflows/runner_shared.py, tests/test_orchestrator_not_approved_reason.py
-- Item-Dependencies: none
-- Status: executed
-- Readiness: go-pending-approval
-- Work-Kind: chore
-- Priority: medium
-- From-Backlog: swk6r8
-- Set: orchreason
-- Order: 1
-- Highest E allocated: 05
-- Author: opencode/its_direct/pt3-claude-opus-5.5-1m-us
-- Id: ntto7n
+## Concern
 
-## Workflow history
-- 2026-09-27 executed (aw agy run model=Gemini-3.8-Flash-High): aw agy run self-finalize: ntto7n verified (set orchreason, attempt 1).
-- 2026-09-27 approved (aw set): status set to approved
-- 2026-09-27 reviewed (opencode/its_direct/pt3-claude-opus-5-1m-us): APPROVE WITH REVISIONS APPLIED; PR-401..PR-405 all FIXED. Premise re-driven at HEAD 61ef21d8. Swept all 23 terminal statuses and found four other never-dispatched statuses keeping the failure code (declared as Deferred with the extension seam named); corrected F-2's false EXECUTION_SUCCESS_STATES claim; pinned the unasserted TERMINATE outcome and the no-Status overload as new test cases; re-grounded a gitignored run-record citation on the code.
+THE ORCHESTRATOR REFUSAL CODE SAYS A CHILD FAILED WHEN IT WAS ONLY NEVER APPROVED. `runner_shared.decide_orchestrator_dispatch` puts every child whose run status is `in terminal_states and not in success_states` into its `dead` list and returns `reason=ORCH_REASON_DEAD_CHILDREN` (`"children-terminally-failed"`). `reviewed` and `approved` are both in `runner_shared.TERMINAL_STATES` and neither is in `oc_runipd.EXECUTION_SUCCESS_STATES`, so a child that was frozen awaiting human approval and never dispatched gets the same machine code as a child that ran and failed. Measured at HEAD `61ef21d8` by calling the real function on a temp repo (orchestrator `par001` + child `kid001`): child run status `reviewed` -> `terminate children-terminally-failed`; `approved` -> `terminate children-terminally-failed`; `failed-safely` -> `terminate children-terminally-failed`; `queued` -> `reconsider children-unfinished`. The code is operator-visible: `dispatch_orchestrator_item` writes it as `Refusal.code` via `render_stream.record_refusal`, and `run_viewer` prints `! refused [<code>]: <reason>`. The human REMEDY text in `_ORCH_REASON_TEXT` already names the approval case first, so only the machine code (and the `detail` sentence "reached a non-success terminal state") misleads.
 
-- 2026-09-26 to-review (opencode/its_direct/pt3-claude-opus-5.5-1m-us): Graduated from backlog swk6r8. Authored review-ready; the misclassification was re-measured at HEAD 61ef21d8 by calling decide_orchestrator_dispatch on a temp repo for reviewed/approved/failed-safely/queued children.
-- 2026-09-26 draft (opencode/its_direct/pt3-claude-opus-5.5-1m-us): created.
+## Scope
+
+IN: (a) a new constant `ORCH_REASON_CHILDREN_NOT_APPROVED = "children-not-approved"` beside the other `ORCH_REASON_*` values; (b) in `decide_orchestrator_dispatch`'s `if dead:` branch, return the new reason ONLY when EVERY dead child's run status is in `{"reviewed", "approved"}`, with a `detail` sentence saying the children await approval and were never dispatched; a mixed set keeps `ORCH_REASON_DEAD_CHILDREN` (a real failure is the stronger fact, and the remedy for it already mentions approval); outcome stays `ORCH_DISPATCH_TERMINATE` in both cases; (c) a new `_ORCH_REASON_TEXT` entry for the new code whose remedy names `aw ipd set approved <id6> --by-human --message ...` and does NOT name `--full-auto`; (d) narrowing the `ORCH_REASON_DEAD_CHILDREN` entry's prose to the failure case now that approval has its own code, while keeping the key so historical run records (`.aw/records/runs/*/state.json` carry `orchestrator_refusal_reason: children-terminally-failed`) still render their mapped text; (e) behavioral tests in a new test file. OUT: changing WHAT the dispatch decides (TERMINATE vs RECONSIDER) for any status; changing `TERMINAL_STATES` or either success set; rewriting historical run records; the `RETIRE_REFUSED_*` vocabulary of `evaluate_set_retirement`.
 
 ## Goal
 

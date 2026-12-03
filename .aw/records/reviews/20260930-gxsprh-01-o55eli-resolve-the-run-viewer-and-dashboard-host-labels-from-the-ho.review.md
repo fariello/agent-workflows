@@ -1,11 +1,9 @@
+---
+subject: o55eli
+subject_type: ipd
+---
+<!-- aw-managed: review metadata lives in .aw/records/meta/o55eli.jsonl; use aw show o55eli; agents read .aw/AGENT_QUICKSTART.md -->
 # Review findings: plan o55eli
-
-- Subject-Id: o55eli
-- Subject-Type: ipd
-- Reviewed-At: 2026-09-30
-- Reviewer: opencode/its_direct/pt3-claude-opus-5-1m-us
-- Verdict: APPROVE WITH REVISIONS APPLIED
-- Findings: PR-1201 (HIGH, fixed), PR-1202 (HIGH, fixed), PR-1204 (HIGH, fixed), PR-1203 (MEDIUM, fixed), PR-1207 (MEDIUM, fixed), PR-1205 (LOW, fixed), PR-1206 (LOW, fixed)
 
 ## Round 1
 

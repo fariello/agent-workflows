@@ -1,23 +1,18 @@
 ---
 id: ud28vy
-created: 20260827
-set: activework
-order: 00
-topic: [lifecycle, multi-agent, liveness, claims, process-adherence, config, recovery]
-model:
-kind: findings
 status: todo
-outcome: none-yet
-summary: Design: active-work lifecycle (drafting/reviewing/executing) via tool-owned liveness markers, dual-layer toolset-redirect nudge, staleness/takeover/recovery, and report-default/config-toggle repair (REVISABLE pre-implementation)
-consumed-by: []
 ---
-
+<!-- aw-managed: metadata lives in .aw/records/meta/ud28vy.jsonl; use `aw show ud28vy`; agents read .aw/AGENT_QUICKSTART.md -->
 # Active-work lifecycle + toolset-redirect: design record
 
 STATUS: design capture, **explicitly revisable before implementation**. This records the reasoning and
 the decisions reached in a 2026-08-27 design discussion so they are not lost; it is NOT a frozen spec.
 It will seed one or more specs (active-work lifecycle; frontmatter/instruction-file toolset directive)
 and a blocking backlog item (command-based slash-command execution). Open threads are listed at the end.
+
+## Summary
+
+Design: active-work lifecycle (drafting/reviewing/executing) via tool-owned liveness markers, dual-layer toolset-redirect nudge, staleness/takeover/recovery, and report-default/config-toggle repair (REVISABLE pre-implementation)
 
 ## Problem
 

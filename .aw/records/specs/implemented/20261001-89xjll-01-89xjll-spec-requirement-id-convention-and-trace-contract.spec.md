@@ -1,29 +1,17 @@
+---
+id: 89xjll
+status: implemented
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/89xjll.jsonl; use `aw show 89xjll`; agents read .aw/AGENT_QUICKSTART.md -->
 # Spec: Spec Requirement ID Convention and the SPEC-PLAN-TRACE Contract
 
-- Date: 2026-10-01
-- Status: implemented
-- Graduated-To: reqids
-- Id: 89xjll
-- Author: opencode / antigravity (IPD jjh4aj)
-- From-Backlog: vy20et
-- From-Spec: 25kzda
-- Scope: Requirement-ID convention for new specs, acceptance-criterion namespace, declaration-site rule, retrofit policy via stamped cutover, and SPEC-PLAN-TRACE verification contract (scope pooled over linked plans, qualified-citation grammar, severity, grandfathering behavior, `[Deferred]` marker and its `implemented` gate, and citation-not-implementation limit).
+## Graduated-To
 
-## Workflow history
-- 2026-10-16 implemented (aw specs): Implemented by IPDs rtvdak, 2hgxi1, and uiej2a: requirement-ID parser, SPEC-PLAN-TRACE verifier, partial-pass deferred event, qualified-citation prompt/review guidance, and Deferred-ID implemented gate
-- 2026-10-16 implementing (aw specs): IPDs jjh4aj, rtvdak, and uiej2a in Set reqids implement spec 89xjll
+reqids
 
-- 2026-10-13 note (aw specs): amended Sections 2, 3.3 and 6.1 for implementing spec re-plan turn (plan 2hgxi1)
-- 2026-10-09 approved (aw set, --by-human): status set to approved
+## Scope
 
-- 2026-10-09 note (aw specs): /spec-review (opencode its_direct/pt3-claude-opus-5.5-1m-us): APPROVE WITH REVISIONS APPLIED; round 2: SR-002, SR-003 FIXED on maintainer rulings OQ-05/OQ-04; SR-011, SR-012 (OQ-08 asked and resolved), SR-013 FIXED
-- 2026-10-09 note (aw specs): amendment (opencode its_direct/pt3-claude-opus-5.5-1m-us): body rewritten to match maintainer decisions OQ-04..OQ-07 (1a, 1b R-1/R-4..R-6 revised + R-8/R-9 added, 3.1, new 3.3 markers, 6.1 pooled scope, 6.2/6.2a, new 6.2b qualified citations, 6.3 partial pass, new 6.5 deferred blocks implemented, 7 rtvdak re-review note, 9 AC-1/AC-4/AC-5 revised + AC-9/AC-10 added). Addresses SR-002/SR-003; needs /spec-review to close them.
-- 2026-10-09 note (aw specs): /askme (opencode its_direct/pt3-claude-opus-5.5-1m-us): maintainer resolved blocking OQ-04 (FORM A only, N excluded) and OQ-05 (qualified citations only), plus follow-ons OQ-06 (pool all linked plans) and OQ-07 ([Deferred] marker on requirement and acceptance ids, blocking implemented). Body sections 3, 6, R-4..R-6, AC-4..AC-6 NOT yet amended to match; required before approval.
-- 2026-10-02 note (aw specs): /spec-review (opencode/its_direct/pt3-claude-opus-5.5-1m-us): REVIEWED - OPEN QUESTIONS; SR-001..SR-010 (SR-002, SR-003 OPEN, gate approval)
-- 2026-10-03 reviewed (aw set): REVIEWED - OPEN QUESTIONS; SR-001,SR-004..SR-010 FIXED; SR-002,SR-003 OPEN as blocking OQ-05,OQ-04
-
-- 2026-10-01 to-review (aw specs): Authored review-ready by IPD jjh4aj graduating backlog vy20et: defines requirement and acceptance namespaces, declaration-site rule, stamped cutover retrofit policy, and SPEC-PLAN-TRACE contract
-- 2026-10-01 created (aw specs): Spec Requirement ID Convention and the SPEC-PLAN-TRACE Contract
+Requirement-ID convention for new specs, acceptance-criterion namespace, declaration-site rule, retrofit policy via stamped cutover, and SPEC-PLAN-TRACE verification contract (scope pooled over linked plans, qualified-citation grammar, severity, grandfathering behavior, `[Deferred]` marker and its `implemented` gate, and citation-not-implementation limit).
 
 ## 1. Why this exists
 

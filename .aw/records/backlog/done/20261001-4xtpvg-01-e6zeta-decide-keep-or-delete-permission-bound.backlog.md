@@ -1,16 +1,8 @@
-- Id: e6zeta
-- Status: done
-- Graduated-To: 4xtpvg
-- Set: 4xtpvg
-- Priority: low
-- Work-Kind: followup
-- Summary: Decide whether to keep the unarmed permission-bound mechanism documented or delete it, given its trigger has never had a caller and the deadlock class was closed by denial instead
-
-## Workflow history
-- 2026-10-12 done (aw set): executed 15db4k: maintainer ruled DELETE, permission bound removed and spec 7ckptx amended
-- 2026-10-12 graduated (aw backlog): graduated by run run-20261012T005617Z-2321742: 15db4k
-- 2026-10-01 created (aw backlog): Filed while authoring plan 0b7fic (from backlog 4xtpvg) as the durable carrier for that plan's OQ-01. THIS IS A MAINTAINER DECISION, NOT A DEFECT, and it is filed because the plan deliberately refuses to make it: the two readings are both defensible and the plan is written so either answer stays cheap. It must NOT be closed by an agent picking a side.
-
+---
+id: e6zeta
+status: done
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/e6zeta.jsonl; use `aw show e6zeta`; agents read .aw/AGENT_QUICKSTART.md -->
 THE SUBJECT: lane_containment.PERMISSION_TIMEOUT (ships 0.0), TurnBoundWatch.note_permission_request, BOUND_PERMISSION, and the _permission_pending_since half of TurnBoundWatch._expired.
 
 THE CASE FOR KEEPING, which plan 0b7fic implements: TurnBoundWatch already gets the resettable semantics right (progress disarms the permission bound, nothing resets MAX_TURN_TIMEOUT), the runtime cost at 0.0 is zero, that plan's E-05 makes it tested rather than merely present, and a host whose stdout stream DOES carry a permission event could arm it with no redesign.
@@ -22,3 +14,7 @@ WHY DELETION IS THE LARGER CHANGE, which is why 0b7fic did not simply pick it: s
 IF THE ANSWER IS DELETE, the right shape is a follow-on plan amending A10b and R4.4(a) together with the code removal, and 0b7fic makes that plan's job SMALLER rather than larger, since by then the state to be deleted is documented and pinned by tests. IF THE ANSWER IS KEEP, 0b7fic already does everything needed and this item closes done with that plan as its evidence.
 
 NOT A RELEASE BLOCKER: Work-Kind followup, nothing is broken either way, and the status quo is safe (a bound at 0.0 cannot fire).
+
+## Summary
+
+Decide whether to keep the unarmed permission-bound mechanism documented or delete it, given its trigger has never had a caller and the deadlock class was closed by denial instead

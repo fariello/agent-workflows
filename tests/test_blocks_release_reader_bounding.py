@@ -32,23 +32,7 @@ from agent_workflows import (
     releases,
     status_set,
 )
-from tests.record_builder import RecordBuilder
-
-_RENDER = artifact_meta.LegacyRender(
-    "same-status", "2026-10-01", "aw set", history=False
-)
-
-
-def _set_blocks_release(text: str, value: str) -> str:
-    """Render a Blocks-Release set (or, for '-', an unset) on a backlog item via artifact_meta."""
-    event = (
-        {"op": "unset", "fields": ["blocks_release"]}
-        if value == "-"
-        else {"op": "set", "fields": {"blocks_release": value}}
-    )
-    return artifact_meta.render_legacy_text(
-        text, [event], record_type="backlog", render=_RENDER
-    )
+from tests.record_builder import RecordBuilder, assert_field, assert_no_field
 
 
 def _loose_blocks_release(text: str) -> str | None:
@@ -61,24 +45,24 @@ class TestBlocksReleaseReaderBounding(unittest.TestCase):
 
     def test_loose_blocks_release_cases(self) -> None:
         """E-01 / V-01: artifact_meta.read_text's loose Blocks-Release on distinct text shapes."""
-        # Case 1: Declaring in bullet front matter
-        text_fm = RecordBuilder().plan(
-            title="Plan Title",
-            id6="ppp111",
-            status="draft",
-            blocks_release="next",
-            body="## Description\nBody here.\n",
-            text_only=True,
+        # Case 1: Declaring in legacy bullet front matter (rule 3: subject is legacy bullet dialect)
+        text_fm = (
+            "# Plan Title\n\n"
+            "- Id: ppp111\n"
+            "- Status: draft\n"
+            "- Blocks-Release: next\n\n"
+            "## Description\n"
+            "Body here.\n"
         )
         self.assertEqual(_loose_blocks_release(text_fm), "next")
 
         # Case 2: Only gate bullet sits below ## Workflow history
-        text_body = RecordBuilder().plan(
-            title="Plan Title",
-            id6="ppp222",
-            status="draft",
-            history=["- 2026-10-01 created: - Blocks-Release: next"],
-            text_only=True,
+        text_body = (
+            "# Plan Title\n\n"
+            "- Id: ppp222\n"
+            "- Status: draft\n\n"
+            "## Workflow history\n\n"
+            "- 2026-10-01 created: - Blocks-Release: next\n"
         )
         self.assertIsNone(_loose_blocks_release(text_body))
 
@@ -91,13 +75,13 @@ class TestBlocksReleaseReaderBounding(unittest.TestCase):
         )
         self.assertIsNone(_loose_blocks_release(text_yaml))
 
-        # Anchored case from F-12: trailing content on gate line
-        text_trailing = RecordBuilder().backlog(
-            id6="ppp333",
-            status="open",
-            set="demo",
-            raw_fields={"Blocks-Release": "next                  - Set: demo"},
-            text_only=True,
+        # Anchored case from F-12: trailing content on legacy bullet gate line (rule 3)
+        text_trailing = (
+            "# Backlog\n\n"
+            "- Id: ppp333\n"
+            "- Status: open\n"
+            "- Set: demo\n"
+            "- Blocks-Release: next                  - Set: demo\n"
         )
         self.assertIsNone(_loose_blocks_release(text_trailing))
 
@@ -107,40 +91,32 @@ class TestBlocksReleaseReaderBounding(unittest.TestCase):
             root = Path(td)
             releases.create_release(root, "2.0.0", "first release")
 
-            bdir = root / ".aw" / "records" / "backlog" / "open"
-            bdir.mkdir(parents=True)
-
             # Item 1: Body-quoted item
-            item1 = bdir / "20261001-zzz999-01-zzz999-bug.backlog.md"
-            item1.write_text(
-                RecordBuilder().backlog(
-                    id6="zzz999",
-                    status="open",
-                    set="testset",
-                    priority="low",
-                    work_kind="bug",
-                    summary="Demo item",
-                    history=["- 2026-10-01 created: note", "- Blocks-Release: next"],
-                    text_only=True,
-                ),
-                encoding="utf-8",
+            RecordBuilder(root).backlog(
+                id6="zzz999",
+                status="open",
+                disposition="open",
+                when="2026-10-01",
+                set="testset",
+                priority="low",
+                work_kind="bug",
+                summary="Demo item",
+                body="## Notes\n\n- Blocks-Release: next\n",
+                history=["- 2026-10-01 created: note"],
             )
 
-            # Item 2: Real front-matter gate item
-            item2 = bdir / "20261001-www555-01-www555-bug.backlog.md"
-            item2.write_text(
-                RecordBuilder().backlog(
-                    id6="www555",
-                    status="open",
-                    blocks_release="next",
-                    set="testset",
-                    priority="high",
-                    work_kind="bug",
-                    summary="Real gate item",
-                    history=["- 2026-10-01 created: note"],
-                    text_only=True,
-                ),
-                encoding="utf-8",
+            # Item 2: Real metadata gate item
+            RecordBuilder(root).backlog(
+                id6="www555",
+                status="open",
+                disposition="open",
+                when="2026-10-01",
+                blocks_release="next",
+                set="testset",
+                priority="high",
+                work_kind="bug",
+                summary="Real gate item",
+                history=["- 2026-10-01 created: note"],
             )
 
             # 1. Format status transition line for Item 1 (body-quoted)
@@ -160,7 +136,7 @@ class TestBlocksReleaseReaderBounding(unittest.TestCase):
             item1_data = next(it for it in payload["items"] if it["id"] == "zzz999")
             self.assertIsNone(item1_data["blocks_release"])
 
-            # 2. Format status transition line for Item 2 (real front-matter gate)
+            # 2. Format status transition line for Item 2 (real metadata gate)
             rec2 = status_set.match_selector("www555", inv, root)[0]
             line2 = status_set._format_status_transition_line(
                 rec2, rec2.path, "graduated", status_set.Term(), dry_run=True
@@ -173,30 +149,23 @@ class TestBlocksReleaseReaderBounding(unittest.TestCase):
             self.assertEqual(item2_data["blocks_release"], "next")
 
     def test_setter_spellings_byte_identical_with_body_quote(self) -> None:
-        """E-08(b) / V-03: both setter spellings write byte-identical front matter."""
+        """E-08(b) / V-03: both setter spellings write identical mirror, body, and log state."""
 
         def make_repo():
             td = tempfile.TemporaryDirectory()
             root = Path(td.name)
             releases.create_release(root, "2.0.0", "planned release")
-            bdir = root / ".aw" / "records" / "backlog" / "open"
-            bdir.mkdir(parents=True)
-            item = bdir / "20261001-bbb111-01-bbb111-bug.backlog.md"
-            item.write_text(
-                RecordBuilder().backlog(
-                    id6="bbb111",
-                    status="open",
-                    set="testset",
-                    priority="high",
-                    work_kind="bug",
-                    summary="Fix bug",
-                    history=[
-                        "- 2026-10-01 created (aw backlog): Fix bug",
-                        "- Blocks-Release: next",
-                    ],
-                    text_only=True,
-                ),
-                encoding="utf-8",
+            RecordBuilder(root).backlog(
+                id6="bbb111",
+                status="open",
+                disposition="open",
+                when="2026-10-01",
+                set="testset",
+                priority="high",
+                work_kind="bug",
+                summary="Fix bug",
+                body="## Notes\n\n- Blocks-Release: next\n",
+                history=["- 2026-10-01 created (aw backlog): Fix bug"],
             )
             return td, root
 
@@ -251,7 +220,7 @@ class TestBlocksReleaseReaderBounding(unittest.TestCase):
             ret2 = backlog.run_set(args2)
             self.assertEqual(ret2, 0)
 
-            # Read both relocated files
+            # Read both relocated files and their replayed log states
             file1 = list(
                 (root1 / ".aw" / "records" / "backlog" / "blocked").glob("*.backlog.md")
             )[0]
@@ -259,20 +228,19 @@ class TestBlocksReleaseReaderBounding(unittest.TestCase):
                 (root2 / ".aw" / "records" / "backlog" / "blocked").glob("*.backlog.md")
             )[0]
 
-            def extract_front_matter(text: str) -> list[str]:
-                fm = []
-                for line in text.splitlines():
-                    if not line.strip() or line.startswith("##"):
-                        break
-                    fm.append(line)
-                return fm
-
-            fm1 = extract_front_matter(file1.read_text(encoding="utf-8"))
-            fm2 = extract_front_matter(file2.read_text(encoding="utf-8"))
-
-            # Both must write byte-identical front matter including defaulted gate
-            self.assertEqual(fm1, fm2)
-            self.assertIn("- Blocks-Release: next", fm1)
+            self.assertEqual(
+                file1.read_text(encoding="utf-8"),
+                file2.read_text(encoding="utf-8"),
+            )
+            st1 = artifact_meta.read(
+                "bbb111", project_context=artifact_meta.legacy_context(root1)
+            )
+            st2 = artifact_meta.read(
+                "bbb111", project_context=artifact_meta.legacy_context(root2)
+            )
+            self.assertEqual(st1.status, st2.status)
+            self.assertEqual(st1.fields, st2.fields)
+            self.assertEqual(st1.fields.get("blocks_release"), "next")
         finally:
             td1.cleanup()
             td2.cleanup()
@@ -283,34 +251,28 @@ class TestBlocksReleaseReaderBounding(unittest.TestCase):
             root = Path(td)
             releases.create_release(root, "2.0.0", "planned release")
 
-            plan_dir = root / ".aw" / "records" / "plans" / "pending"
-            plan_dir.mkdir(parents=True)
-
             # Plan with body-only bullet
-            body_plan = plan_dir / "20261001-test-01-ppp444-body.ipd.md"
-            body_plan.write_text(
-                RecordBuilder().plan(
-                    id6="ppp444",
-                    status="to-review",
-                    set="testset",
-                    history=["- 2026-10-01: created", "- Blocks-Release: next"],
-                    text_only=True,
-                ),
-                encoding="utf-8",
+            RecordBuilder(root).plan(
+                id6="ppp444",
+                status="to-review",
+                disposition="pending",
+                when="2026-10-01",
+                set="testset",
+                order=1,
+                body="## Goal\n\nBody quote:\n- Blocks-Release: next\n",
+                history=["- 2026-10-01: created"],
             )
 
-            # Control plan with front-matter gate
-            ctrl_plan = plan_dir / "20261001-test-02-qqq555-ctrl.ipd.md"
-            ctrl_plan.write_text(
-                RecordBuilder().plan(
-                    id6="qqq555",
-                    status="to-review",
-                    set="testset",
-                    blocks_release="next",
-                    history=["- 2026-10-01: created"],
-                    text_only=True,
-                ),
-                encoding="utf-8",
+            # Control plan with metadata gate
+            RecordBuilder(root).plan(
+                id6="qqq555",
+                status="to-review",
+                disposition="pending",
+                when="2026-10-01",
+                set="testset",
+                order=2,
+                blocks_release="next",
+                history=["- 2026-10-01: created"],
             )
 
             blockers = releases.get_release_blockers(root, "next")
@@ -320,32 +282,47 @@ class TestBlocksReleaseReaderBounding(unittest.TestCase):
             self.assertIn("qqq555", blocker_ids)
 
     def test_set_blocks_release_write_preserves_body(self) -> None:
-        """E-08(d) / V-07: the artifact_meta Blocks-Release write preserves body line while setting front-matter."""
-        text = RecordBuilder().backlog(
-            id6="bbb222",
-            status="open",
-            set="demo",
-            body=(
-                "## Description\n"
-                "Example quoted configuration:\n"
-                "- Blocks-Release: next\n"
-                "End of example.\n"
-            ),
-            text_only=True,
-        )
-        updated = _set_blocks_release(text, "next")
-        # Line count: exactly 1 line added in front matter
-        self.assertEqual(len(updated.splitlines()), len(text.splitlines()) + 1)
-        self.assertEqual(updated.count("- Blocks-Release: next"), 2)
+        """E-08(d) / V-07: the artifact_meta Blocks-Release write preserves body line while setting metadata."""
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td)
+            item_path = RecordBuilder(root).backlog(
+                id6="bbb222",
+                status="open",
+                disposition="open",
+                set="demo",
+                body=(
+                    "## Description\n"
+                    "Example quoted configuration:\n"
+                    "- Blocks-Release: next\n"
+                    "End of example.\n"
+                ),
+            )
+            original_text = item_path.read_text(encoding="utf-8")
+            ctx = artifact_meta.legacy_context(root)
 
-        # Idempotence: calling again yields identical text
-        re_updated = _set_blocks_release(updated, "next")
-        self.assertEqual(re_updated, updated)
+            artifact_meta.append(
+                "bbb222",
+                [{"op": "set", "fields": {"blocks_release": "next"}}],
+                actor={"tool": "aw set"},
+                project_context=ctx,
+            )
+            assert_field(item_path, "blocks_release", "next")
+            updated_text = item_path.read_text(encoding="utf-8")
+            self.assertEqual(updated_text, original_text)
 
-        # Split at ## Description and verify body is byte-identical
-        body_original = text.partition("## Description")[2]
-        body_updated = updated.partition("## Description")[2]
-        self.assertEqual(body_original, body_updated)
+            # Idempotent re-write leaves body byte-identical and value intact
+            artifact_meta.append(
+                "bbb222",
+                [{"op": "set", "fields": {"blocks_release": "next"}}],
+                actor={"tool": "aw set"},
+                project_context=ctx,
+            )
+            assert_field(item_path, "blocks_release", "next")
+            self.assertEqual(item_path.read_text(encoding="utf-8"), original_text)
+
+            body_original = original_text.partition("## Description")[2]
+            body_updated = updated_text.partition("## Description")[2]
+            self.assertEqual(body_original, body_updated)
 
     def test_regression_guard_fixture_tree(self) -> None:
         """E-08(e) / V-05: fixture tree with gated and quoting records."""
@@ -353,34 +330,28 @@ class TestBlocksReleaseReaderBounding(unittest.TestCase):
             root = Path(td)
             releases.create_release(root, "2.0.0", "planned release")
 
-            plan_dir = root / ".aw" / "records" / "plans" / "pending"
-            plan_dir.mkdir(parents=True)
-
             # Legitimate gated plan
-            gated_plan = plan_dir / "20261001-test-01-ggg111-gated.ipd.md"
-            gated_plan.write_text(
-                RecordBuilder().plan(
-                    id6="ggg111",
-                    status="to-review",
-                    set="testset",
-                    blocks_release="next",
-                    history=["- 2026-10-01: created"],
-                    text_only=True,
-                ),
-                encoding="utf-8",
+            RecordBuilder(root).plan(
+                id6="ggg111",
+                status="to-review",
+                disposition="pending",
+                when="2026-10-01",
+                set="testset",
+                order=1,
+                blocks_release="next",
+                history=["- 2026-10-01: created"],
             )
 
             # Quoting plan quoting nonexistent release in body prose
-            quoting_plan = plan_dir / "20261001-test-02-qqq222-quote.ipd.md"
-            quoting_plan.write_text(
-                RecordBuilder().plan(
-                    id6="qqq222",
-                    status="to-review",
-                    set="testset",
-                    history=["- 2026-10-01: - Blocks-Release: nonexistent999"],
-                    text_only=True,
-                ),
-                encoding="utf-8",
+            RecordBuilder(root).plan(
+                id6="qqq222",
+                status="to-review",
+                disposition="pending",
+                when="2026-10-01",
+                set="testset",
+                order=2,
+                body="## Goal\n\n- Blocks-Release: nonexistent999\n",
+                history=["- 2026-10-01: created"],
             )
 
             # get_release_blockers counts gated record and NOT quoting one
@@ -397,54 +368,60 @@ class TestBlocksReleaseReaderBounding(unittest.TestCase):
             self.assertEqual(findings, [])
 
     def test_set_blocks_release_write_remove_front_matter_only(self) -> None:
-        """E-08(f) / V-07: unsetting Blocks-Release through artifact_meta removes front-matter line only."""
-        text = RecordBuilder().backlog(
-            id6="bbb333",
-            status="open",
-            blocks_release="next",
-            set="demo",
-            body=("## Description\nBody quote:\n- Blocks-Release: other_val\n"),
-            text_only=True,
-        )
-        removed = _set_blocks_release(text, "-")
-        self.assertNotIn("- Blocks-Release: next", removed)
-        self.assertIn("- Blocks-Release: other_val", removed)
-
-        # Body remains byte-identical
-        body_orig = text.partition("## Description")[2]
-        body_rem = removed.partition("## Description")[2]
-        self.assertEqual(body_orig, body_rem)
-
-    def test_ipd_lint_board_bounding(self) -> None:
-        """E-06 / V-06: ipd_lint board labels [blocking] only for front-matter gate."""
+        """E-08(f) / V-07: unsetting Blocks-Release through artifact_meta clears log field while preserving body."""
         with tempfile.TemporaryDirectory() as td:
             root = Path(td)
-            plan_dir = root / ".aw" / "records" / "plans" / "pending"
-            plan_dir.mkdir(parents=True)
+            item_path = RecordBuilder(root).backlog(
+                id6="bbb333",
+                status="open",
+                disposition="open",
+                blocks_release="next",
+                set="demo",
+                body=("## Description\nBody quote:\n- Blocks-Release: other_val\n"),
+            )
+            original_text = item_path.read_text(encoding="utf-8")
+            ctx = artifact_meta.legacy_context(root)
 
-            p_body = plan_dir / "20261001-test-01-ppp111-body.ipd.md"
-            p_body.write_text(
-                RecordBuilder().plan(
-                    id6="ppp111",
-                    status="to-review",
-                    set="testset",
-                    history=["- 2026-10-01: - Blocks-Release: next"],
-                    text_only=True,
-                ),
-                encoding="utf-8",
+            artifact_meta.append(
+                "bbb333",
+                [{"op": "unset", "fields": ["blocks_release"]}],
+                actor={"tool": "aw set"},
+                project_context=ctx,
+            )
+            assert_no_field(item_path, "blocks_release")
+            removed_text = item_path.read_text(encoding="utf-8")
+            self.assertIn("- Blocks-Release: other_val", removed_text)
+
+            # Body remains byte-identical
+            body_orig = original_text.partition("## Description")[2]
+            body_rem = removed_text.partition("## Description")[2]
+            self.assertEqual(body_orig, body_rem)
+
+    def test_ipd_lint_board_bounding(self) -> None:
+        """E-06 / V-06: ipd_lint board labels [blocking] only for metadata gate."""
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td)
+
+            p_body = RecordBuilder(root).plan(
+                id6="ppp111",
+                status="to-review",
+                disposition="pending",
+                when="2026-10-01",
+                set="testset",
+                order=1,
+                body="## Goal\n\n- Blocks-Release: next\n",
+                history=["- 2026-10-01: created"],
             )
 
-            p_ctrl = plan_dir / "20261001-test-02-ppp222-ctrl.ipd.md"
-            p_ctrl.write_text(
-                RecordBuilder().plan(
-                    id6="ppp222",
-                    status="to-review",
-                    set="testset",
-                    blocks_release="next",
-                    history=["- 2026-10-01: created"],
-                    text_only=True,
-                ),
-                encoding="utf-8",
+            p_ctrl = RecordBuilder(root).plan(
+                id6="ppp222",
+                status="to-review",
+                disposition="pending",
+                when="2026-10-01",
+                set="testset",
+                order=2,
+                blocks_release="next",
+                history=["- 2026-10-01: created"],
             )
 
             args = argparse.Namespace(
@@ -487,46 +464,38 @@ class TestBlocksReleaseReaderBounding(unittest.TestCase):
                 encoding="utf-8",
             )
 
-            done_dir = root / ".aw" / "records" / "backlog" / "done"
-            done_dir.mkdir(parents=True)
-
             # Done item with body-quoted gate only
-            item_body = done_dir / "20261001-done01-01-done01-bug.backlog.md"
-            item_body.write_text(
-                RecordBuilder().backlog(
-                    id6="done01",
-                    status="done",
-                    set="testset",
-                    priority="high",
-                    work_kind="bug",
-                    summary="Done item with body quote",
-                    history=["- 2026-10-01 done: note", "- Blocks-Release: next"],
-                    text_only=True,
-                ),
-                encoding="utf-8",
+            RecordBuilder(root).backlog(
+                id6="done01",
+                status="done",
+                disposition="done",
+                when="2026-10-01",
+                set="testset",
+                priority="high",
+                work_kind="bug",
+                summary="Done item with body quote",
+                body="## Notes\n\n- Blocks-Release: next\n",
+                history=["- 2026-10-01 done: note"],
             )
 
-            # Done item with real front-matter gate and no handoff
-            item_ctrl = done_dir / "20261001-done02-01-done02-bug.backlog.md"
-            item_ctrl.write_text(
-                RecordBuilder().backlog(
-                    id6="done02",
-                    status="done",
-                    blocks_release="next",
-                    set="testset",
-                    priority="high",
-                    work_kind="bug",
-                    summary="Done item with real gate",
-                    history=["- 2026-10-01 done: note"],
-                    text_only=True,
-                ),
-                encoding="utf-8",
+            # Done item with real metadata gate and no handoff
+            RecordBuilder(root).backlog(
+                id6="done02",
+                status="done",
+                disposition="done",
+                when="2026-10-01",
+                blocks_release="next",
+                set="testset",
+                priority="high",
+                work_kind="bug",
+                summary="Done item with real gate",
+                history=["- 2026-10-01 done: note"],
             )
 
             findings = check_engine.check_release_gate_consistency(root, at_rest=True)
             finding_locs = {f.location for f in findings}
 
-            # item_body is NOT flagged because it carries no front-matter gate
+            # item_body is NOT flagged because it carries no metadata gate
             self.assertFalse(any("done01" in loc for loc in finding_locs))
             # item_ctrl IS flagged because it was closed without handoff/satisfaction
             self.assertTrue(any("done02" in loc for loc in finding_locs))

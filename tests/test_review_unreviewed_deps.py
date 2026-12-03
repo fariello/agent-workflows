@@ -33,35 +33,32 @@ def _plan(
     *,
     subdir: str = "pending",
 ) -> Path:
-    p = (
-        repo
-        / ".aw"
-        / "records"
-        / "plans"
-        / subdir
-        / f"20261113-rudset-{order:02d}-{id6}-p.ipd.md"
-    )
-    p.parent.mkdir(parents=True, exist_ok=True)
-    p.write_text(
-        RecordBuilder().plan(
+    meta_log = repo / ".aw" / "records" / "meta" / f"{id6}.jsonl"
+    if meta_log.exists():
+        meta_log.unlink()
+    plans_root = repo / ".aw" / "records" / "plans"
+    if plans_root.is_dir():
+        for existing in plans_root.rglob(f"*-{id6}-*.ipd.md"):
+            existing.unlink()
+    return Path(
+        RecordBuilder(repo).plan(
             title=id6,
             when="2026-11-13",
             plan_role="child",
             status=status,
+            disposition=subdir,
             set="rudset",
             order=order,
             id6=id6,
+            slug="p",
             item_dependencies=deps or "none",
             scope_paths="README.md",
             body=(
                 f"## Detailed Implementation Checklist (TODO)\n"
                 f"- [ ] E-01 {step}\n- [ ] V-01 Verify it"
             ),
-            text_only=True,
-        ),
-        encoding="utf-8",
+        )
     )
-    return p
 
 
 def _edge(id6: str):
@@ -192,34 +189,23 @@ def test_partition_splits_a_chain_and_emits_the_flag(tmp_path: Path, capsys) -> 
         _plan(repo, pid, n, "to-review", deps=f"executed:{prev}" if prev else "")
         rows.append(f"| {n:02d} | {pid} | child {n} |")
         prev = pid
-    orch = (
-        repo
-        / ".aw"
-        / "records"
-        / "plans"
-        / "pending"
-        / "20261113-rudset-00-ord000-o.ipd.md"
-    )
-    orch.write_text(
-        RecordBuilder().plan(
-            title="orchestrator",
-            when="2026-11-13",
-            plan_role="orchestrator",
-            status="to-review",
-            set="rudset",
-            order=0,
-            id6="ord000",
-            scope_paths="README.md",
-            body=(
-                "## Child IPDs, sequence, and dependencies\n\n"
-                "| Order | Id | Summary |\n|---|---|---|\n"
-                + "\n".join(rows)
-                + "\n\n## Detailed Implementation Checklist (TODO)\n"
-                "- [ ] E-01 Run children\n- [ ] V-01 Verify"
-            ),
-            text_only=True,
+    RecordBuilder(repo).plan(
+        title="orchestrator",
+        when="2026-11-13",
+        plan_role="orchestrator",
+        status="to-review",
+        set="rudset",
+        order=0,
+        id6="ord000",
+        slug="o",
+        scope_paths="README.md",
+        body=(
+            "## Child IPDs, sequence, and dependencies\n\n"
+            "| Order | Id | Summary |\n|---|---|---|\n"
+            + "\n".join(rows)
+            + "\n\n## Detailed Implementation Checklist (TODO)\n"
+            "- [ ] E-01 Run children\n- [ ] V-01 Verify"
         ),
-        encoding="utf-8",
     )
 
     def run(flag: bool, expect_rc: int = 0) -> list[str]:
@@ -377,7 +363,7 @@ def test_stale_bases_skips_and_prunes_terminal_and_missing_consumers(
 
     # Move con003 into executed/ and mark executed; modify prerequisite pre001 so all would be stale.
     _plan(repo, "con003", 4, "executed", deps="executed:pre001", subdir="executed")
-    exec_plan.unlink()
+    exec_plan.unlink(missing_ok=True)
     pre.write_text(
         pre.read_text(encoding="utf-8").replace("Do it", "Changed design"),
         encoding="utf-8",
@@ -462,27 +448,17 @@ def test_stale_bases_skips_and_prunes_orchestrator_consumers(tmp_path: Path) -> 
     repo = _repo(tmp_path)
     pre = _plan(repo, "pre001", 1, "to-review")
     _plan(repo, "ch0001", 2, "approved", deps="executed:pre001")
-    orch = (
-        repo
-        / ".aw"
-        / "records"
-        / "plans"
-        / "pending"
-        / "20261113-rudset-00-ord000-o.ipd.md"
-    )
-    orch.write_text(
-        RecordBuilder().plan(
-            title="orchestrator",
-            plan_role="orchestrator",
-            status="approved",
-            set="rudset",
-            order=0,
-            id6="ord000",
-            scope_paths="README.md",
-            body="## Detailed Implementation Checklist (TODO)\n- [ ] E-01 Run children\n- [ ] V-01 Verify",
-            text_only=True,
-        ),
-        encoding="utf-8",
+    RecordBuilder(repo).plan(
+        title="orchestrator",
+        when="2026-11-13",
+        plan_role="orchestrator",
+        status="approved",
+        set="rudset",
+        order=0,
+        id6="ord000",
+        slug="o",
+        scope_paths="README.md",
+        body="## Detailed Implementation Checklist (TODO)\n- [ ] E-01 Run children\n- [ ] V-01 Verify",
     )
     for cid in ("ch0001", "ord000"):
         targets = review_basis.provisional_targets(
@@ -523,3 +499,35 @@ def test_stale_report_caps_many_changed_prerequisites() -> None:
     arrow_lines = [ln for ln in lines if " -> " in ln and ln.startswith("    ")]
     assert len(arrow_lines) == review_basis.MAX_TARGET_DETAIL_LINES
     assert any("... and 5 more changed prerequisite(s)" in ln for ln in lines)
+
+
+def test_stale_bases_detects_log_backed_scope_paths_change(tmp_path: Path) -> None:
+    """Changing a log-backed prerequisite's Scope-Paths in meta/<id6>.jsonl marks consumer stale."""
+    from agent_workflows import artifact_meta as _meta
+
+    repo = _repo(tmp_path)
+    _plan(repo, "pre001", 1, "to-review")
+    _plan(repo, "con001", 2, "reviewed", deps="executed:pre001")
+    targets = review_basis.provisional_targets(
+        repo,
+        {"id6": "con001", "action": "review", "dependencies": ["executed:pre001"]},
+        _state(repo, True),
+    )
+    assert [t["id6"] for t in targets] == ["pre001"]
+    review_basis.record_basis(
+        repo, "con001", targets, run_id="run-scope", at="2026-11-30T00:00:00Z"
+    )
+    assert review_basis.stale_bases(repo, prune=False) == []
+
+    # Mutate only Scope-Paths in the metadata log (markdown file untouched).
+    _meta.append(
+        "pre001",
+        [{"op": "set", "fields": {"scope_paths": "README.md, agent_workflows/new.py"}}],
+        dry_run=False,
+        project_context=_meta.legacy_context(repo),
+        actor={"tool": "test"},
+    )
+    stale = review_basis.stale_bases(repo, prune=False)
+    assert len(stale) == 1
+    assert stale[0].consumer == "con001"
+    assert stale[0].target == "pre001"

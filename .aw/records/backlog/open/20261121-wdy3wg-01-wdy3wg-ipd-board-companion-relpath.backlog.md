@@ -1,16 +1,13 @@
-- Id: wdy3wg
-- Status: open
-- Set: wdy3wg
-- Work-Kind: bug
-- Priority: medium
-- Summary: aw ipd board text mode crashes with ValueError when plans live in a companion records root
-- Short-Description: aw ipd board text mode crashes with ValueError when plans live in a companion records root
-- Blocks-Release: next
-
+---
+id: wdy3wg
+status: open
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/wdy3wg.jsonl; use `aw show wdy3wg`; agents read .aw/AGENT_QUICKSTART.md -->
 > Write and proofread this backlog item per the technical writing standard, `.aw/system/workflows/technical-writing/technical-writing.md` (`.agents/workflows/technical-writing/technical-writing.md` in a legacy-layout install), including requirement 12 (diagrams).
 
-## Workflow history
-- 2026-11-22 created (aw backlog): aw ipd board text mode crashes with ValueError when plans live in a companion records root
+## Summary
+
+aw ipd board text mode crashes with ValueError when plans live in a companion records root
 
 ## Symptom
 

@@ -1,18 +1,8 @@
 ---
 id: 7so8uz
-created: 20261001
-set: 4xtpvg
-order: 00
-topic: [turn-bounds, lane-containment, permission-deadlock]
-model: 
-kind: assessment
 status: active
-outcome: adopted
-summary: Measured: an opencode permission ask never reaches the driver's stdout stream, so A10c option (i) is unsatisfiable there; the log is the only carrier and the 2026-09-05 deny posture already closed the isolated-turn case
-consumed-by: [0b7fic]
-priority: medium
 ---
-
+<!-- aw-managed: metadata lives in .aw/records/meta/7so8uz.jsonl; use `aw show 7so8uz`; agents read .aw/AGENT_QUICKSTART.md -->
 # Can the driver observe an opencode permission ask, and is a PERMISSION_TIMEOUT worth arming?
 
 Measured 2026-10-01 in lane `4xtpvg` at HEAD `ce55ef615`, for backlog item `4xtpvg` (the permission
@@ -28,6 +18,10 @@ artifacts, never from reading code and inferring. The two corpora are:
 The second corpus is what makes this assessment different from every prior attempt at this question.
 Spec `7ckptx` A10c demands a captured stream from a real provoked ask. The driver has been capturing
 that stream, per attempt, for months; nobody had queried it.
+
+## Summary
+
+Measured: an opencode permission ask never reaches the driver's stdout stream, so A10c option (i) is unsatisfiable there; the log is the only carrier and the 2026-09-05 deny posture already closed the isolated-turn case
 
 ## Answer, in one line
 

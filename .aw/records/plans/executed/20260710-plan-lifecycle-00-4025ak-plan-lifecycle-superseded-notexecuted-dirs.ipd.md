@@ -1,11 +1,25 @@
+---
+id: 4025ak
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/4025ak.jsonl; use `aw show 4025ak`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Extend the plan lifecycle with `superseded/` and `not-executed/`
 
-- Date: 2026-07-10
-- Concern: Auditability and honesty of the plan lifecycle - an honest home for plans drafted but never run.
-- Scope: Add two terminal lifecycle states (`superseded/`, `not-executed/`) to the plan lifecycle the installer scaffolds and the docs describe; reconcile all docs that currently say "three states"; update the `/setup-repo` AGENT-PLANS prose and this repo's own `AGENTS.md`; add a dated `DECISIONS.md` entry extending D45.
-- Status: DONE (executed 2026-07-11; see DECISIONS D47). Five-state lifecycle live; suite 133 green.
-- Note: the per-lifecycle-dir READMEs originally proposed here were SPLIT OUT into a separate follow-on IPD (see "Deferred / out of scope"), so this plan stays lean and focused on the auditability fix.
-- Id: 4025ak
+## Concern
+
+Auditability and honesty of the plan lifecycle - an honest home for plans drafted but never run.
+
+## Scope
+
+Add two terminal lifecycle states (`superseded/`, `not-executed/`) to the plan lifecycle the installer scaffolds and the docs describe; reconcile all docs that currently say "three states"; update the `/setup-repo` AGENT-PLANS prose and this repo's own `AGENTS.md`; add a dated `DECISIONS.md` entry extending D45.
+
+## Status-Note
+
+(executed 2026-07-11; see DECISIONS D47). Five-state lifecycle live; suite 133 green.
+
+## Note
+
+the per-lifecycle-dir READMEs originally proposed here were SPLIT OUT into a separate follow-on IPD (see "Deferred / out of scope"), so this plan stays lean and focused on the auditability fix.
 
 ## Decisions taken (maintainer, 2026-07-10)
 

@@ -1,27 +1,17 @@
+---
+id: oorry1
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/oorry1.jsonl; use `aw show oorry1`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Canonical Scope-Paths allowlist schema and grandfather policy
 
-- Date: 2026-08-23
-- Kind: child
-- Concern: IPD scope is expressed only in free-form `Scope:` prose, which tooling cannot compare against the actually-changed paths - so an executor can expand file scope (as p7dqwz did with `tests/test_empty_state_ux.py`) and nothing deterministic catches it. There is no machine-readable declared-path contract on an IPD.
-- Scope: Add a canonical `Scope-Paths` allowlist to the IPD schema and its build/validate surfaces, with a grandfather policy for already-reviewed pending plans. Touch: agent_workflows/ipd_schema.py (the metadata contract), agent_workflows/ipd_authoring.py (scaffold emits a `Scope-Paths` stub), agent_workflows/ipd_lint.py (parse + validate + checkpoint diagnostics), the implemented IPD structure/lifecycle spec (via `aw specs note` / the managed spec verb), and focused tests/test_ipd_schema.py + tests/test_ipd_authoring.py + tests/test_ipd_lint.py. Does NOT implement begin/finalize (Orders 03/04) or compare paths at runtime (that is finalize, Order 04); this child only defines and validates the declared contract.
-- Scope-Paths: grandfathered
-- Status: executed
-- Set: ipdgates
-- Order: 2
-- Highest E allocated: 04
-- Author: opencode (its_direct/pt3-claude-opus-4.8-1m-us)
-- Id: oorry1
-- Approval: 2026-08-24, human ("approved. go."): status set to approved
+## Concern
 
-## Workflow history
-- 2026-08-24 executed (opencode its_direct/pt3-claude-opus-4.8-1m-us, ipdrunner run-20260824T150827Z-2301181): E-01..E-04 performed, V-01..V-04 verified. Added recognized-but-optional `Scope-Paths` to ipd_schema (META_RECOGNIZED, parse_scope_paths grammar + grandfathered sentinel + implicit lifecycle allowances), scaffold stub in ipd_authoring, conditional gate in ipd_lint (check_scope_paths, IPD-M106, fires at pre-execution/READY_TO_EXECUTE), spec Section 4.5 + 4.4/9.2, and tests. Stamped `Scope-Paths: grandfathered` on 16 pending pre-cutoff plans (execset 6 + ipdgates pending 8 + proclint 79li67 + ipdrunner pr2nd0; unifyfileio 6 + v6zie5 are now EXECUTED/terminal so excluded per the fence and E-02 legacy short-circuit - DECISION 08-oorry1-D1/D2). Regenerated the two shipped IPD templates to preserve build_skeleton parity (DECISION 08-oorry1-D3). pytest -n auto = 2234 passed, 1 skipped; aw ipd lint --all exits 0; aw specs check conforms. Status set to executed and git mv pending -> executed.
-- 2026-08-24 approved (aw set, --by-human): status set to approved
-- 2026-08-24 reviewed (aw set): /plan-review (opencode its_direct/pt3-claude-opus-4.8-1m-us): APPROVE WITH REVISIONS APPLIED; GO - PENDING HUMAN APPROVAL. PR-001 (MEDIUM, correctness): E-01 now specifies Scope-Paths goes in META_RECOGNIZED only, NOT META_REQUIRED (adding to required would fail every pending plan at author phase and defeat the grandfather guarantee - verified ipd_schema.py:128,147 + check_metadata runs all phases). PR-002 (LOW, clarity): there is no 'approval' lint phase (CHECKPOINTS = author/pre-execution/pre-transition/post-transition/review-finalize); E-02 now fires at pre-execution + for approved/auto-approved status, in check_checkpoint not check_metadata. PR-003 (MEDIUM, UNDER-SCOPE right-sizing): split the old E-02 into E-02 (lint conditional gate) + E-03 (bulk 21-file cross-Set grandfathered stamping); tests renumbered to E-04; V-items re-bijected; watermark 03->04. PR-004 (LOW density): IPD-Z602 advisory on E-01 investigated and kept atomic (define-the-field is one coherent unit) with recorded rationale. Verified all 3 Set memberships (unifyfileio 6 + execset 6 + ipdgates 9 = 21) resolve to real on-disk plans; modules/tests/spec exist; OQ-01 resolved.
+IPD scope is expressed only in free-form `Scope:` prose, which tooling cannot compare against the actually-changed paths - so an executor can expand file scope (as p7dqwz did with `tests/test_empty_state_ux.py`) and nothing deterministic catches it. There is no machine-readable declared-path contract on an IPD.
 
-- 2026-08-23 draft (opencode its_direct/pt3-claude-opus-4.8-1m-us): created (decomposition of 39fz2x E-02).
-- 2026-08-23 /plan-review (opencode its_direct/pt3-claude-opus-4.8-1m-us): APPROVE WITH REVISIONS APPLIED. Verified cited modules exist and check_engine.check_names consumes npn.is_conformant (check_engine.py:125) / ipd_lint._name_conformant (:72); both sibling Sets exist. OQ-01 resolved by human: explicit per-plan `Scope-Paths: grandfathered` sentinel marker (immune to the re-review flip that the rejected lifecycle-state option would suffer). PR-001 (the ipdgates Set's OWN plans were omitted from the grandfather set though the orchestrator Self-bootstrap requires them - added ipdgates to Step-0/E-02, ~19 total); PR-002 (resolved via OQ-01); PR-003 (marker stored in each plan's metadata block, not a separate config). Scope-fence expanded to permit adding ONLY the single `Scope-Paths: grandfathered` line to the ~19 pre-cutoff plans (a bounded metadata migration), with re-resolve/STOP-on-ambiguity; E-01/E-02/V-02/V-03 updated for the marker predicate + stamping.
-- 2026-08-24 consistency-fix (opencode its_direct/pt3-claude-opus-4.8-1m-us): post-renumber Set audit - the grandfather enumeration was stale after the ipdgates reconciliation split: it listed ipdgates as 7 plans and omitted the NEW Order 05 (`qmt3yk`), and OQ-01 said "~17" while the rest of the file said "~19". Corrected to the true count (unifyfileio 6 + execset 6 + ipdgates 8 = 20, incl. `qmt3yk`) and added "enumerate current Set membership via `aw find` at execution time" so the grandfather set is robust to future membership drift rather than a brittle fixed list. Reset `reviewed` -> `to-review` because this is a MATERIAL correction (a plan missing from the grandfather set could be wrongly blocked), not a pointer-only fix. (The prior `/plan-review` history line above is left verbatim; its "~19" was accurate at that time.)
-- 2026-08-24 grandfather-count-bump (opencode its_direct/pt3-claude-opus-4.8-1m-us): ipdgates gained Order 08 (`dulzpy`, local pre-commit executed-gate), so the ipdgates own-plan count is now 9 and the grandfather total is 21 (unifyfileio 6 + execset 6 + ipdgates 9). Added `dulzpy` to the enumeration and updated ~20->~21 throughout the live text (the "aw find at execution time" instruction remains the authoritative source).
+## Scope
+
+Add a canonical `Scope-Paths` allowlist to the IPD schema and its build/validate surfaces, with a grandfather policy for already-reviewed pending plans. Touch: agent_workflows/ipd_schema.py (the metadata contract), agent_workflows/ipd_authoring.py (scaffold emits a `Scope-Paths` stub), agent_workflows/ipd_lint.py (parse + validate + checkpoint diagnostics), the implemented IPD structure/lifecycle spec (via `aw specs note` / the managed spec verb), and focused tests/test_ipd_schema.py + tests/test_ipd_authoring.py + tests/test_ipd_lint.py. Does NOT implement begin/finalize (Orders 03/04) or compare paths at runtime (that is finalize, Order 04); this child only defines and validates the declared contract.
 
 ## Goal
 
@@ -61,7 +51,7 @@ Add further leaves as `- [ ] E-NEW <action>` and run `aw ipd sync` to assign ids
 
 ## Project conventions discovered (Step 0)
 
-- The IPD metadata contract and its required/optional fields are defined in `agent_workflows/ipd_schema.py`; the structural linter is `agent_workflows/ipd_lint.py`; the scaffold that emits a conformant skeleton is `agent_workflows/ipd_authoring.py`. The canonical structure/lint spec is `.aw/records/specs/20260802-1904-01-ipd-structure-and-linting.spec.md` (implemented).
+- The IPD metadata contract and its required/optional fields are defined in `agent_workflows/ipd_schema.py`; the structural linter is `agent_workflows/ipd_lint.py`; the scaffold that emits a conformant skeleton is `agent_workflows/ipd_authoring.py`. The canonical structure/lint spec is `.aw/records/specs/20260802-wq0s7h-01-wq0s7h-ipd-structure-and-linting.spec.md` (implemented).
 - ~21 already-reviewed/in-flight pending plans exist that MUST NOT be retroactively blocked (39fz2x OQ-03 + ipdgates orchestrator Self-bootstrap, human-resolved): the `unifyfileio` Set (g6mbht/o6b8l3/laykok/3cmnfc/52zgqr/9a655p = 6), the `execset` Set (5ahblp/iy1a2g/3m4e54/m2wwns/31744f/2h7777 = 6), AND the `ipdgates` Set's own plans (do64fh/v6zie5/oorry1/xjbvu2/v7e88a/qmt3yk/3xh53a/wezhxg/dulzpy = 9, incl. Order 05 reconciliation `qmt3yk` and Order 08 local commit-gate `dulzpy`; this Set predates its own requirement). Total = 21. Enumerate the CURRENT membership of each Set at execution time via `aw find` rather than trusting this list, since Sets may gain/lose members. All are grandfathered via the OQ-01 marker.
 
 ## Findings
@@ -94,7 +84,7 @@ Free-form `Scope:` prose is not machine-comparable, so scope expansion is undete
 
 ## Spec / documentation sync
 
-- Amend `.aw/records/specs/20260802-1904-01-ipd-structure-and-linting.spec.md` via the managed spec verb (`aw specs note` / the spec workflow) to document `Scope-Paths`, its grammar, and the grandfather cutoff. No undocumented code-only schema change.
+- Amend `.aw/records/specs/20260802-wq0s7h-01-wq0s7h-ipd-structure-and-linting.spec.md` via the managed spec verb (`aw specs note` / the spec workflow) to document `Scope-Paths`, its grammar, and the grandfather cutoff. No undocumented code-only schema change.
 
 ## Open questions
 

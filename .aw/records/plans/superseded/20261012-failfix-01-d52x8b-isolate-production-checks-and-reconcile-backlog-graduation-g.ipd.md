@@ -1,30 +1,19 @@
+---
+id: d52x8b
+status: superseded
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/d52x8b.jsonl; use `aw show d52x8b`; agents read .aw/AGENT_QUICKSTART.md -->
 RETIRED 2026-10-12: duplicate of Set gradfix, which fixes the same two causes of the 2026-10-12 BACKLOG-GRADUATE-COUNT fail-gates in the same functions with incompatible changes; maintainer chose gradfix during /plan-review of gradfix; superseded by .aw/records/plans/pending/20261012-gradfix-00-kht4vk-stop-backlog-graduation-runs-from-failing-on-already-finishe.ipd.md
 
 # IPD: Isolate production checks and reconcile backlog graduation gates
 
-- Date: 2026-10-12
-- Kind: child
-- Concern: Investigation into runner failures across active multi-shard runs (`run-20261012T005606Z-2321569`, `run-20261012T005617Z-2321742`, `run-20261012T005641Z-2321995`, `run-20261012T005650Z-2322198`) and historical execution runs revealed distinct failure classes. In the active runs, 10 backlog graduation items failed with `fail-gate`: (1) Multi-runner concurrent shard race condition (`2rm0gz`, `iosmvn`), where `production_checks.backlog_graduate_count` iterates over all plans in `repo` against a stale runner-startup baseline, misattributing plans concurrently committed to `main` by peer runner shards as unlinked new plans authored during the current item's turn; (2) Re-running pre-graduated or already-executed backlog items (`ariaau`, `ildjse`, `h0tiaw`, `mflqqf`, `7yz545`, `s8veyk`, `oq05nc`, `vy20et`), where backlog items remained open despite their handoff plans having already been authored and executed under earlier Sets; when the agent correctly declined to duplicate finished work, `existing_handoff_plans` failed to inspect `executed/`, producing a false "0 linked IPDs" refusal. In addition, historical `fail-verify` outcomes (`76ic0k`, `9m4ujh`, `5poaqh`, `uxb0tz`, `3vh74b`) were singleton safety catches (where verifiers legitimately caught real test/lint/invariant regressions or Section 223 partial stops, such as catching unexpected `ast.parse` calls in runner test suites) rather than runner crashes; once their filed defect backlog items (`jahjj4`, `z9pfrk`) were executed, those singleton issues were permanently resolved. This plan implements strict production check isolation to eliminate cross-runner races and reconciles backlog handoff checks to recognize executed handoffs.
-- Scope: IN: (1) in `runner_shared.execute_item_core`, re-derive the production baseline (`baseline_plan_ids`, `existing_before`, `continued_plan_ids`) from the ISOLATED LANE immediately after `allocate_isolation_worktree` returns and before the turn, so a plan that landed on `main` between the item-start snapshot and the lane cut is baseline, not this turn's output (fixes `fail-gate` cause 1A for BOTH `backlog_graduate_count` and `spec_plan_count`, which share that baseline); (2) handle an `open` backlog item whose every `From-Backlog` carrier is already terminal (`executed/`) according to the maintainer's answer to OQ-01, replacing the false "produced 0 linked IPDs" refusal (cause 1B); (3) behavioral regression tests in `tests/test_backlog_production.py` and `tests/test_production_resume_handoff.py`, red before and green after. OUT: changing the `production_checks.*_count` signatures (no new `new_plan_paths` parameter; see F-07); the execution verifier prompt or verdict schema; `aw backlog set` transition semantics; the historical `fail-verify`/`fail-begin`/`fail-depend`/`fail-merge` classes (analysis only, no code).
-- Scope-Paths: agent_workflows/runner_shared.py, agent_workflows/production_checks.py, tests/test_backlog_production.py, tests/test_production_resume_handoff.py, .aw/records/specs/approved/20260826-25kzda-01-25kzda-aw-run-deterministic-run-and-verify.spec.md, .aw/records/plans/pending/20261012-failfix-01-d52x8b-isolate-production-checks-and-reconcile-backlog-graduation-g.ipd.md
-- Item-Dependencies: none
-- Status: superseded
-- Readiness: no-go
-- Work-Kind: bug
-- Priority: high
-- Blocks-Release: next
-- Set: failfix
-- Order: 1
-- Highest E allocated: 05
-- Author: Antigravity
-- Id: d52x8b
+## Concern
 
-## Workflow history
-- 2026-10-12 superseded (aw set): RETIRED 2026-10-12 by /plan-review of Set gradfix, maintainer decision: duplicate fix for the same 2026-10-12 BACKLOG-GRADUATE-COUNT fail-gates. Superseded by Set gradfix (kht4vk, 0owirm, s95x79, and Order 03). Its F-03..F-06 analysis of other failure types needs no code change.
-- 2026-10-12 reviewed (aw set): /plan-review (opencode/its_direct/pt3-claude-opus-5.5-1m-us): REVIEWED - OPEN QUESTIONS; PR-001, PR-002 (open, OQ-01), PR-003, PR-004, PR-005, PR-006
+Investigation into runner failures across active multi-shard runs (`run-20261012T005606Z-2321569`, `run-20261012T005617Z-2321742`, `run-20261012T005641Z-2321995`, `run-20261012T005650Z-2322198`) and historical execution runs revealed distinct failure classes. In the active runs, 10 backlog graduation items failed with `fail-gate`: (1) Multi-runner concurrent shard race condition (`2rm0gz`, `iosmvn`), where `production_checks.backlog_graduate_count` iterates over all plans in `repo` against a stale runner-startup baseline, misattributing plans concurrently committed to `main` by peer runner shards as unlinked new plans authored during the current item's turn; (2) Re-running pre-graduated or already-executed backlog items (`ariaau`, `ildjse`, `h0tiaw`, `mflqqf`, `7yz545`, `s8veyk`, `oq05nc`, `vy20et`), where backlog items remained open despite their handoff plans having already been authored and executed under earlier Sets; when the agent correctly declined to duplicate finished work, `existing_handoff_plans` failed to inspect `executed/`, producing a false "0 linked IPDs" refusal. In addition, historical `fail-verify` outcomes (`76ic0k`, `9m4ujh`, `5poaqh`, `uxb0tz`, `3vh74b`) were singleton safety catches (where verifiers legitimately caught real test/lint/invariant regressions or Section 223 partial stops, such as catching unexpected `ast.parse` calls in runner test suites) rather than runner crashes; once their filed defect backlog items (`jahjj4`, `z9pfrk`) were executed, those singleton issues were permanently resolved. This plan implements strict production check isolation to eliminate cross-runner races and reconciles backlog handoff checks to recognize executed handoffs.
 
-- 2026-10-12 draft (Antigravity): created from investigation of active runner shard failures in `aw runs --active -s`.
-- 2026-10-12 to-review (Antigravity): authored complete plan addressing multi-shard race conditions, pre-graduated backlog false rejections, and failure mode analysis.
+## Scope
+
+IN: (1) in `runner_shared.execute_item_core`, re-derive the production baseline (`baseline_plan_ids`, `existing_before`, `continued_plan_ids`) from the ISOLATED LANE immediately after `allocate_isolation_worktree` returns and before the turn, so a plan that landed on `main` between the item-start snapshot and the lane cut is baseline, not this turn's output (fixes `fail-gate` cause 1A for BOTH `backlog_graduate_count` and `spec_plan_count`, which share that baseline); (2) handle an `open` backlog item whose every `From-Backlog` carrier is already terminal (`executed/`) according to the maintainer's answer to OQ-01, replacing the false "produced 0 linked IPDs" refusal (cause 1B); (3) behavioral regression tests in `tests/test_backlog_production.py` and `tests/test_production_resume_handoff.py`, red before and green after. OUT: changing the `production_checks.*_count` signatures (no new `new_plan_paths` parameter; see F-07); the execution verifier prompt or verdict schema; `aw backlog set` transition semantics; the historical `fail-verify`/`fail-begin`/`fail-depend`/`fail-merge` classes (analysis only, no code).
 
 ## Goal
 

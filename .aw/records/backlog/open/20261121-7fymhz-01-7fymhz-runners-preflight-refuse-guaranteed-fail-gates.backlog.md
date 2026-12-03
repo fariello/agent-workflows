@@ -1,16 +1,13 @@
-- Id: 7fymhz
-- Status: open
-- Set: 7fymhz
-- Work-Kind: bug
-- Priority: high
-- Summary: aw runners should preflight-refuse items guaranteed to fail-gate before spending agent turns
-- Short-Description: aw runners should preflight-refuse items guaranteed to fail-gate before spending agent turns
-- Blocks-Release: next
-
+---
+id: 7fymhz
+status: open
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/7fymhz.jsonl; use `aw show 7fymhz`; agents read .aw/AGENT_QUICKSTART.md -->
 > Write and proofread this backlog item per the technical writing standard, `.aw/system/workflows/technical-writing/technical-writing.md` (`.agents/workflows/technical-writing/technical-writing.md` in a legacy-layout install), including requirement 12 (diagrams).
 
-## Workflow history
-- 2026-11-22 created (aw backlog): aw runners should preflight-refuse items guaranteed to fail-gate before spending agent turns
+## Summary
+
+aw runners should preflight-refuse items guaranteed to fail-gate before spending agent turns
 
 ## Observed behavior
 

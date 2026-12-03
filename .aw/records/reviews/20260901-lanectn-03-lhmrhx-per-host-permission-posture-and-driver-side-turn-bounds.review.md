@@ -1,10 +1,9 @@
+---
+subject: lhmrhx
+subject_type: ipd
+---
+<!-- aw-managed: review metadata lives in .aw/records/meta/lhmrhx.jsonl; use aw show lhmrhx; agents read .aw/AGENT_QUICKSTART.md -->
 # Review: Per-host permission posture and driver-side turn bounds
-
-- Subject-Id: lhmrhx
-- Subject-Type: ipd
-- Reviewed-At: 2026-09-01
-- Reviewer: codex/gpt-5
-- Verdict: REVIEWED
 
 ## Round 1
 

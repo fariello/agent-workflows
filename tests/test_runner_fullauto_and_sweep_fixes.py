@@ -9,7 +9,7 @@ from pathlib import Path
 from types import SimpleNamespace
 
 from agent_workflows import agy_runipd, runner_shared
-from tests.record_builder import RecordBuilder
+from tests.record_builder import RecordBuilder, assert_field
 
 
 def _git(repo: Path, *args: str) -> str:
@@ -38,29 +38,50 @@ def _init_repo(root: Path) -> Path:
     return repo
 
 
-def _valid_ipd(
-    id6: str, *, status: str, readiness: str | None = None, deferred_body: str = "None."
-) -> str:
+def _write_ipd(
+    repo: Path,
+    id6: str,
+    *,
+    set_name: str = "sample",
+    slug: str = "sample",
+    status: str,
+    readiness: str | None = None,
+    deferred_body: str = "None.",
+) -> Path:
     history_entries: list[str] = []
     if readiness:
         history_entries.append(
-            f"- 2026-11-21 /plan-review (test): APPROVE; review record .aw/records/reviews/20261121-sample-01-{id6}-sample.review.md"
+            f"- 2026-11-21 /plan-review (test): APPROVE; review record .aw/records/reviews/20261121-{set_name}-01-{id6}-{slug}.review.md"
         )
     history_entries.append(f"- 2026-11-21 {status} (Test): ready.")
-    return str(
-        RecordBuilder().plan(
+    plan_path = (
+        repo
+        / ".aw"
+        / "records"
+        / "plans"
+        / "pending"
+        / f"20261121-{set_name}-01-{id6}-{slug}.ipd.md"
+    )
+    meta_log = repo / ".aw" / "records" / "meta" / f"{id6}.jsonl"
+    if meta_log.exists():
+        meta_log.unlink()
+    if plan_path.exists():
+        plan_path.unlink()
+    return Path(
+        RecordBuilder(repo).plan(
             title=f"Sample plan {id6}",
             when="2026-11-21",
             plan_role="child",
-            scope_paths=f"README.md, .aw/records/plans/pending/20261121-sample-01-{id6}-sample.ipd.md",
+            scope_paths=f"README.md, .aw/records/plans/pending/20261121-{set_name}-01-{id6}-{slug}.ipd.md",
             item_dependencies="none",
             status=status,
             readiness=readiness,
             short_description=f"Sample plan {id6}",
             work_kind="bug",
             priority="high",
-            set="sample",
+            set=set_name,
             order=1,
+            slug=slug,
             highest_e_allocated="01",
             author="Test",
             id6=id6,
@@ -102,7 +123,6 @@ def _valid_ipd(
                 "- Cohesion rationale: not required\n\n"
                 "Approve before execution."
             ),
-            text_only=True,
         )
     )
 
@@ -111,21 +131,10 @@ class FullAutoAndReviewSweepFixTests(unittest.TestCase):
     def test_set_plan_approved_commits_on_git_repo_leaving_main_clean(self) -> None:
         with tempfile.TemporaryDirectory() as td:
             repo = _init_repo(Path(td))
-            plan = (
-                repo
-                / ".aw"
-                / "records"
-                / "plans"
-                / "pending"
-                / "20261121-sample-01-fa0001-sample.ipd.md"
+            plan = _write_ipd(
+                repo, "fa0001", status="reviewed", readiness="go-pending-approval"
             )
-            plan.write_text(
-                _valid_ipd(
-                    "fa0001", status="reviewed", readiness="go-pending-approval"
-                ),
-                encoding="utf-8",
-            )
-            _git(repo, "add", str(plan.relative_to(repo)))
+            _git(repo, "add", ".aw/records")
             _git(repo, "commit", "-m", "add reviewed plan")
             before_head = _git(repo, "rev-parse", "HEAD")
 
@@ -149,7 +158,7 @@ class FullAutoAndReviewSweepFixTests(unittest.TestCase):
                 "",
             )
             self.assertEqual(_git(repo, "diff", "--name-only"), "")
-            self.assertIn("- Status: auto-approved", plan.read_text(encoding="utf-8"))
+            assert_field(plan, "status", "auto-approved")
 
     def test_set_plan_approved_uses_no_commit_outside_git_repo(self) -> None:
         with tempfile.TemporaryDirectory() as td:
@@ -179,18 +188,8 @@ class FullAutoAndReviewSweepFixTests(unittest.TestCase):
     ) -> None:
         with tempfile.TemporaryDirectory() as td:
             repo = _init_repo(Path(td))
-            plan_ok = (
-                repo
-                / ".aw"
-                / "records"
-                / "plans"
-                / "pending"
-                / "20261121-sample-01-rv0001-sample.ipd.md"
-            )
-            plan_ok.write_text(
-                _valid_ipd("rv0001", status="to-review"), encoding="utf-8"
-            )
-            _git(repo, "add", str(plan_ok.relative_to(repo)))
+            plan_ok = _write_ipd(repo, "rv0001", status="to-review")
+            _git(repo, "add", ".aw/records")
             _git(repo, "commit", "-m", "add valid plan rv0001")
             sweep_start_base = _git(repo, "rev-parse", "HEAD")
 
@@ -204,23 +203,15 @@ class FullAutoAndReviewSweepFixTests(unittest.TestCase):
             self.assertEqual(handle.base_commit, sweep_start_base)
 
             # Simulate an unrelated commit landing on main with an uncarried obligation in another plan.
-            plan_bad = (
-                repo
-                / ".aw"
-                / "records"
-                / "plans"
-                / "pending"
-                / "20261121-other-01-bad999-other.ipd.md"
+            _write_ipd(
+                repo,
+                "bad999",
+                set_name="other",
+                slug="other",
+                status="to-review",
+                deferred_body="- Follow-up work with no carrier at all.",
             )
-            plan_bad.write_text(
-                _valid_ipd(
-                    "bad999",
-                    status="to-review",
-                    deferred_body="- Follow-up work with no carrier at all.",
-                ),
-                encoding="utf-8",
-            )
-            _git(repo, "add", str(plan_bad.relative_to(repo)))
+            _git(repo, "add", ".aw/records/plans", ".aw/records/meta")
             _git(
                 repo,
                 "commit",
@@ -241,26 +232,25 @@ class FullAutoAndReviewSweepFixTests(unittest.TestCase):
             # 2. Commit a clean review of rv0001 on the sweep branch, then integrate even if a
             # caller passes a STALE base_commit pointing before bad999 landed on main.
             wt = Path(refreshed_handle.path)
-            wt_plan_ok = wt / plan_ok.relative_to(repo)
-            wt_plan_ok.write_text(
-                _valid_ipd("rv0001", status="reviewed", readiness="go"),
-                encoding="utf-8",
-            )
-            wt_review = (
-                wt
-                / ".aw"
-                / "records"
-                / "reviews"
-                / "20261121-sample-01-rv0001-sample.review.md"
-            )
-            wt_review.parent.mkdir(parents=True, exist_ok=True)
-            wt_review.write_text(
-                "# Review of rv0001\n\nVerdict: APPROVE\n", encoding="utf-8"
+            _write_ipd(wt, "rv0001", status="reviewed", readiness="go")
+            wt_review = Path(
+                RecordBuilder(wt).review(
+                    subject="rv0001",
+                    subject_type="ipd",
+                    when="2026-11-21",
+                    set="sample",
+                    order=1,
+                    slug="sample",
+                    verdict="APPROVE",
+                    reviewer="test",
+                    readiness="go",
+                )
             )
             _git(
                 wt,
                 "add",
                 str(plan_ok.relative_to(repo)),
+                ".aw/records/meta/rv0001.jsonl",
                 str(wt_review.relative_to(wt)),
             )
             _git(wt, "commit", "-m", "plan-review: rv0001 reviewed")
@@ -279,21 +269,23 @@ class FullAutoAndReviewSweepFixTests(unittest.TestCase):
                 f"expected clean review to integrate, got: {kind} / {reason}",
             )
             self.assertEqual(kind, "integrated")
-            self.assertIn("- Status: reviewed", plan_ok.read_text(encoding="utf-8"))
+            assert_field(plan_ok, "status", "reviewed")
 
             # 3. Conversely, if a review branch ITSELF introduces an uncarried obligation,
             # integration MUST still refuse it.
-            wt_plan_bad_self = wt / plan_ok.relative_to(repo)
-            wt_plan_bad_self.write_text(
-                _valid_ipd(
-                    "rv0001",
-                    status="reviewed",
-                    readiness="go",
-                    deferred_body="- Uncarried follow-up introduced by this review itself.",
-                ),
-                encoding="utf-8",
+            _write_ipd(
+                wt,
+                "rv0001",
+                status="reviewed",
+                readiness="go",
+                deferred_body="- Uncarried follow-up introduced by this review itself.",
             )
-            _git(wt, "add", str(plan_ok.relative_to(repo)))
+            _git(
+                wt,
+                "add",
+                str(plan_ok.relative_to(repo)),
+                ".aw/records/meta/rv0001.jsonl",
+            )
             _git(wt, "commit", "-m", "plan-review: introduce uncarried obligation")
             integrated_bad, reason_bad, _kind_bad = (
                 agy_runipd.integrate_review_lane_branch(

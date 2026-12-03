@@ -1,22 +1,17 @@
+---
+id: ckw2ze
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/ckw2ze.jsonl; use `aw show ckw2ze`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: single aw slash-command namespace over the workflows
 
-- Date: 2026-08-19
-- Kind: child
-- Concern: Collapse the many per-workflow slash-command shims into a single `/aw <verb>` dispatcher shim per host, keeping the existing per-workflow shims as back-compat aliases and verifying each host's command grammar.
-- Scope: `agent_workflows/engine.py` (shim generator), `.aw/system/workflows/index.md` (manifest prose only, no row schema change), generated shims under `.opencode/commands/` and `.claude/commands/`, `tests/test_installer.py`. First slice only: generate the `/aw` dispatcher and keep per-workflow shims as aliases; deeper migration (deprecating or pruning the aliases) is deferred.
-- Status: executed
-- Set: backlog-medhigh-260819
-- Order: 5
-- Highest E allocated: 06
-- Author: opencode (its_direct/pt3-claude-opus-4.8-1m-us)
-- Id: ckw2ze
+## Concern
 
-## Workflow history
+Collapse the many per-workflow slash-command shims into a single `/aw <verb>` dispatcher shim per host, keeping the existing per-workflow shims as back-compat aliases and verifying each host's command grammar.
 
-- 2026-08-19 executed (agy_run.py Gemini 3.7 + opencode independent-validate): E-01..E-06 performed; agy added the /aw <verb> dispatcher shim in BOTH hosts (.opencode/commands/aw.md + .claude/commands/aw.md, manifest-routed, $ARGUMENTS), kept per-workflow aliases as back-compat, + test_command_shims + closed q19z5t. opencode INDEPENDENTLY verified: both dispatchers route by verb, aliases intact, test_command_shims 6 pass, full serial suite 1195 passed 1 skipped, q19z5t done. (agy status ERROR = write_to_file false-ERROR uhbdt1; work committed 19f11bc.)
-- 2026-08-19 draft (opencode (its_direct/pt3-claude-opus-4.8-1m-us)): created.
-- 2026-08-19 authored (opencode (its_direct/pt3-claude-opus-4.8-1m-us)): body drafted from investigation of the real shim generator and host command formats.
-- 2026-08-19 /plan-review (opencode (its_direct/pt3-claude-opus-4.8-1m-us)): APPROVE WITH REVISIONS APPLIED; PR-05-1 size assessment corrected `exception`->`standard` (neither the >18-leaf nor the >5-group threshold is exceeded; 6 leaves / 3 groups), PR-05-2 canonical serial-runner note (E-06). Anchors verified (engine.py:132/573/666/807/821; /assess shim `$ARGUMENTS` dispatch precedent in both hosts). OQ-01/OQ-02 remain non-blocking OPEN (maintainer product decisions on canonical surface + bare `/aw`, deferred to a follow-on). Verdict per open questions: REVIEWED - OPEN QUESTIONS; readiness NO-GO until the maintainer accepts the alias-retention slice at approval.
+## Scope
+
+`agent_workflows/engine.py` (shim generator), `.aw/system/workflows/index.md` (manifest prose only, no row schema change), generated shims under `.opencode/commands/` and `.claude/commands/`, `tests/test_installer.py`. First slice only: generate the `/aw` dispatcher and keep per-workflow shims as aliases; deeper migration (deprecating or pruning the aliases) is deferred.
 
 ## Goal
 

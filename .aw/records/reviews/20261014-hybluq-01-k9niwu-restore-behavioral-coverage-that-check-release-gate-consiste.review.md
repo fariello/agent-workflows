@@ -1,10 +1,9 @@
+---
+subject: k9niwu
+subject_type: ipd
+---
+<!-- aw-managed: review metadata lives in .aw/records/meta/k9niwu.jsonl; use aw show k9niwu; agents read .aw/AGENT_QUICKSTART.md -->
 # Review findings: plan k9niwu
-
-- Subject-Id: k9niwu
-- Subject-Type: ipd
-- Reviewed-At: 2026-10-15
-- Reviewer: opencode/its_direct/pt3-claude-opus-5.5-1m-us
-- Verdict: APPROVE WITH REVISIONS APPLIED
 
 ## Round 1
 

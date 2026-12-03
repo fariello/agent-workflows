@@ -51,31 +51,80 @@ from pathlib import Path
 import pytest
 
 from agent_workflows import artifact_meta, runner_shared, worktree_lease
-from tests.record_builder import RecordBuilder, assert_field
 
 PLAN_NAME = "20260901-race-01-aaa111-a-plan.ipd.md"
 PENDING = f".aw/records/plans/pending/{PLAN_NAME}"
 EXECUTED = f".aw/records/plans/executed/{PLAN_NAME}"
 
-BASE_PLAN = str(
-    RecordBuilder().plan(
-        title="a plan",
-        when="2026-09-01",
-        plan_role="child",
-        scope_paths="agent_workflows/x.py",
-        item_dependencies="none",
-        status="approved",
-        readiness="go-pending-approval",
-        set="race",
-        order=1,
-        id6="aaa111",
-        from_backlog="bbb222",
-        history=["- 2026-09-01 draft (author): created."],
-        body="## Goal\n\nbody text that neither side edits",
-        raw_fields={"Work-Kind": None, "Priority": None},
-        text_only=True,
-    )
+_BULLET_ORDER: tuple[str, ...] = (
+    "Date",
+    "Kind",
+    "Scope-Paths",
+    "Item-Dependencies",
+    "Status",
+    "Readiness",
+    "Approval",
+    "Blocks-Release",
+    "Work-Kind",
+    "Priority",
+    "Set",
+    "Order",
+    "Highest E allocated",
+    "Id",
+    "From-Backlog",
 )
+
+_FIELD_TO_BULLET: dict[str, str] = {
+    "status": "Status",
+    "work_kind": "Work-Kind",
+    "priority": "Priority",
+    "plan_role": "Kind",
+    "readiness": "Readiness",
+    "approval": "Approval",
+    "blocks_release": "Blocks-Release",
+    "item_dependencies": "Item-Dependencies",
+    "highest_e_allocated": "Highest E allocated",
+}
+
+_BASE_BULLETS: dict[str, str] = {
+    "Date": "2026-09-01",
+    "Kind": "child",
+    "Scope-Paths": "agent_workflows/x.py",
+    "Item-Dependencies": "none",
+    "Status": "approved",
+    "Readiness": "go-pending-approval",
+    "Set": "race",
+    "Order": "1",
+    "Id": "aaa111",
+    "From-Backlog": "bbb222",
+}
+
+
+def _render_plan_bullets(
+    bullets: dict[str, str | None],
+    *,
+    history: list[str] | None = None,
+    body: str = "## Goal\n\nbody text that neither side edits",
+) -> str:
+    """Render an inline-bullet IPD fixture for pure classifier unit tests."""
+    lines = ["# IPD: a plan", ""]
+    seen: set[str] = set()
+    for key in _BULLET_ORDER:
+        val = bullets.get(key)
+        if val is not None:
+            lines.append(f"- {key}: {val}")
+            seen.add(key)
+    for key, val in bullets.items():
+        if key not in seen and val is not None:
+            lines.append(f"- {key}: {val}")
+    lines.extend(["", "## Workflow history"])
+    for hline in history or ["- 2026-09-01 draft (author): created."]:
+        lines.append(hline)
+    lines.extend(["", body])
+    return "\n".join(lines).rstrip("\n") + "\n"
+
+
+BASE_PLAN = _render_plan_bullets(_BASE_BULLETS)
 
 
 def _mutate_plan(
@@ -87,51 +136,56 @@ def _mutate_plan(
     actor: str = "aw set",
     message: str | None = None,
 ) -> str:
-    events: list[dict[str, object]] = []
-    other_fields = {k: v for k, v in fields.items() if k != "status"}
-    if "status" in fields:
-        ev_status: dict[str, object] = {"op": "transition", "to": fields["status"]}
-        if message is not None and not other_fields:
-            ev_status["message"] = message
-        events.append(ev_status)
-    if other_fields:
-        ev_set: dict[str, object] = {"op": "set", "fields": other_fields}
-        if message is not None:
-            ev_set["message"] = message
-        events.append(ev_set)
-    return artifact_meta.render_legacy_text(
-        text,
-        events,
-        record_type="ipd",
-        render=artifact_meta.LegacyRender(
-            tag=tag,
-            day=day,
-            actor_label=actor,
-            history=message is not None,
-        ),
-    )
+    """Mutate inline bullets and optional workflow-history line in a pure test fixture."""
+    lines = text.splitlines()
+    try:
+        hist_idx = lines.index("## Workflow history")
+    except ValueError:
+        hist_idx = len(lines)
+    header_lines = lines[:hist_idx]
+    body_lines = lines[hist_idx:]
+
+    updates: dict[str, str] = {
+        _FIELD_TO_BULLET.get(k, k): str(v) for k, v in fields.items()
+    }
+    remaining = dict(updates)
+    new_header: list[str] = []
+    for ln in header_lines:
+        replaced = False
+        for key, val in list(remaining.items()):
+            if ln.startswith(f"- {key}:"):
+                new_header.append(f"- {key}: {val}")
+                remaining.pop(key)
+                replaced = True
+                break
+        if not replaced:
+            new_header.append(ln)
+    if remaining:
+        insert_at = len(new_header)
+        for idx, ln in enumerate(new_header):
+            if ln.startswith("- Status:"):
+                insert_at = idx + 1
+                break
+        else:
+            while insert_at > 0 and new_header[insert_at - 1].strip() == "":
+                insert_at -= 1
+        additions = [f"- {key}: {val}" for key, val in remaining.items()]
+        new_header = new_header[:insert_at] + additions + new_header[insert_at:]
+
+    if message is not None and body_lines and body_lines[0] == "## Workflow history":
+        body_lines = [
+            body_lines[0],
+            f"- {day} {tag} ({actor}): {message}",
+            *body_lines[1:],
+        ]
+    return "\n".join(new_header + body_lines).rstrip("\n") + "\n"
 
 
 def _raw_plan_variant(**raw_fields: object) -> str:
-    return str(
-        RecordBuilder().plan(
-            title="a plan",
-            when="2026-09-01",
-            plan_role="child",
-            scope_paths="agent_workflows/x.py",
-            item_dependencies="none",
-            status="approved",
-            readiness="go-pending-approval",
-            set="race",
-            order=1,
-            id6="aaa111",
-            from_backlog="bbb222",
-            history=["- 2026-09-01 draft (author): created."],
-            body="## Goal\n\nbody text that neither side edits",
-            raw_fields={"Work-Kind": None, "Priority": None, **raw_fields},
-            text_only=True,
-        )
-    )
+    merged: dict[str, str | None] = dict(_BASE_BULLETS)
+    for k, v in raw_fields.items():
+        merged[k] = None if v is None else str(v)
+    return _render_plan_bullets(merged)
 
 
 def _git(repo: Path, *args: str) -> subprocess.CompletedProcess[str]:
@@ -167,6 +221,9 @@ def _init(repo: Path) -> None:
     _git(repo, "config", "user.name", "T")
     # The hooks are LOCAL and irrelevant to the mechanism under test; a scratch repo has none.
     _git(repo, "config", "commit.gpgsign", "false")
+    cfg = repo / ".aw" / "config" / "project.json"
+    cfg.parent.mkdir(parents=True, exist_ok=True)
+    cfg.write_text('{"metadata_schema": 2}\n', encoding="utf-8")
 
 
 def _write(repo: Path, rel: str, text: str) -> None:
@@ -448,28 +505,20 @@ def test_the_E02_refusal_CHANGES_NO_CONTRACT_only_the_message() -> None:
 def test_rederivation_keeps_the_target_status_and_adds_both_keys(
     race_repo: tuple[Path, str],
 ) -> None:
+    """Post-cutover (spec 4sd62s Sections 4.1 and 4.2), inline front-matter re-derivation refuses."""
     repo, base = race_repo
     verdicts = _classify_live(repo, base)
     applied, why = runner_shared.apply_records_only_rederivation(repo, verdicts)
-    assert applied, why
-    out = (repo / EXECUTED).read_text(encoding="utf-8")
-    state = artifact_meta.read_text(out, record_type="ipd")
-    assert state.status == "executed"
-    assert state.fields["work_kind"] == "bug"
-    assert state.fields["priority"] == "medium"
-    assert_field(repo / EXECUTED, "status", "executed")
-    assert_field(repo / EXECUTED, "work_kind", "bug")
-    assert_field(repo / EXECUTED, "priority", "medium")
-    # BOTH history lines survive: the lane's and the target's own.
-    assert "status unchanged (no lifecycle transition)" in out
-    assert "2026-09-21 executed (aw oc run): finalized." in out
+    assert applied is False
+    assert "record metadata lives in the record's log after the metadata cutover" in why
 
 
 def test_the_integration_reports_a_DISTINCT_recomputed_outcome(
     race_repo: tuple[Path, str],
 ) -> None:
-    """F-11: neither a plain `integrated` nor the measured-and-refused `merge-refused`."""
+    """Post-cutover (spec 4sd62s Sections 4.1 and 4.2), inline re-derivation refuses cleanly."""
     repo, base = race_repo
+    before_head = _git(repo, "rev-parse", "HEAD").stdout.strip()
     handle = worktree_lease.WorktreeHandle(
         lane_id="aaa111", path=repo, branch="lane", base_commit=base
     )
@@ -482,17 +531,19 @@ def test_the_integration_reports_a_DISTINCT_recomputed_outcome(
         run_checked=_run_checked_for(repo),
         action_kind="execute",
     )
-    assert integrated is True
-    assert kind == runner_shared.INTEGRATION_REDERIVED == "merge-rederived"
-    assert kind != runner_shared.INTEGRATION_REFUSAL_CONFLICT
-    assert kind != "integrated"
-    assert "RECOMPUTED rather than merged" in reason
-
-    assert_field(repo / EXECUTED, "status", "executed")
-    assert_field(repo / EXECUTED, "work_kind", "bug")
-    assert_field(repo / EXECUTED, "priority", "medium")
-    # NO plan changed lifecycle directory as a result of this step.
+    assert integrated is False
+    assert kind == runner_shared.INTEGRATION_REFUSAL_CONFLICT
+    assert (
+        "record metadata lives in the record's log after the metadata cutover" in reason
+    )
+    assert _git(repo, "rev-parse", "HEAD").stdout.strip() == before_head
     assert not (repo / PENDING).exists()
+    assert (
+        artifact_meta.read_text(
+            (repo / EXECUTED).read_text(encoding="utf-8"), record_type="ipd"
+        ).status
+        == "executed"
+    )
     assert _git(repo, "status", "--short").stdout.strip() == ""
 
 
@@ -606,21 +657,24 @@ def test_the_anti_revert_control_holds_on_the_shipped_allow_list(
 ) -> None:
     """THE CONTROL: no plan in a terminal directory on the target may acquire a non-terminal status.
 
-    Stated over the MECHANISM rather than over one fixture: the re-derived text for a conflict whose
-    target sits in a terminal directory must carry the target's own terminal `- Status:`.
+    Post-cutover (spec 4sd62s Sections 4.1 and 4.2), apply_records_only_rederivation refuses
+    inline front-matter re-derivation rather than rewriting the file, leaving the target's
+    terminal status intact.
     """
     repo, base = race_repo
     verdicts = _classify_live(repo, base)
     applied, why = runner_shared.apply_records_only_rederivation(repo, verdicts)
-    assert applied, why
+    assert applied is False
+    assert "record metadata lives in the record's log after the metadata cutover" in why
     for verdict in verdicts:
-        out = (repo / verdict.path).read_text(encoding="utf-8")
-        if verdict.target_is_terminal:
-            assert (
-                artifact_meta.read_text(out, record_type="ipd").status
-                == verdict.target_status
-            )
-            assert_field(repo / verdict.path, "status", verdict.target_status)
+        assert verdict.target_is_terminal is True
+        assert verdict.target_status == "executed"
+        stage2 = runner_shared.read_merge_stage(repo, 2, verdict.path)
+        assert stage2 is not None
+        assert (
+            artifact_meta.read_text(stage2, record_type="ipd").status
+            == verdict.target_status
+        )
 
 
 def test_the_anti_revert_control_FAILS_when_rederivation_is_widened_to_status(

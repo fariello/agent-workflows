@@ -1,26 +1,19 @@
+---
+id: xa8mfp
+status: not-executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/xa8mfp.jsonl; use `aw show xa8mfp`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Proposal from psm9ac: Author a small prerequisite production-fix child plan ahead
-
-- Date: 2026-11-27
-- Kind: child
-- Concern: TODO.
-- Scope: TODO.
-- Scope-Paths: TODO (comma-separated repo-relative paths or pathspecs)
-- Item-Dependencies: unresolved
-- Status: not-executed
-- Work-Kind: followup
-- Priority: high
-- Set: prop-psm9ac
-- Order: 1
-- Highest E allocated: 01
-- Author: aw agy run model=Gemini-4-Neon-High
-- Id: xa8mfp
 
 > Write and proofread this plan per the technical writing standard, `.aw/system/workflows/technical-writing/technical-writing.md` (`.agents/workflows/technical-writing/technical-writing.md` in a legacy-layout install), including requirement 12 (diagrams).
 
-## Workflow history
+## Concern
 
-- 2026-11-28 not-executed (aw set): Fixed directly in metastore-code.cutover.patch (backlog_graduate_legitimacy, check_review_lane_artifacts Plans, chain._EXCLUDED_DIRNAMES 'runs') with tests/test_cutover_log_gradcover_gates.py.
-- 2026-11-28 draft (aw agy run model=Gemini-4-Neon-High): created.
+TODO.
+
+## Scope
+
+TODO.
 
 ## Goal
 

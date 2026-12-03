@@ -1,10 +1,9 @@
+---
+subject: xdr83v
+subject_type: ipd
+---
+<!-- aw-managed: review metadata lives in .aw/records/meta/xdr83v.jsonl; use aw show xdr83v; agents read .aw/AGENT_QUICKSTART.md -->
 # Review: Retention: preserve a lane holding unclassifiable content
-
-- Subject-Id: xdr83v
-- Subject-Type: ipd
-- Reviewed-At: 2026-09-01
-- Reviewer: codex/gpt-5
-- Verdict: REVIEWED
 
 ## Round 1
 

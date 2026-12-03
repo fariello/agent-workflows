@@ -9,30 +9,40 @@ counted through the real `open` builtin, and a fresh scan after the scope closes
 from __future__ import annotations
 
 import builtins
+import json
 import tempfile
 import unittest
 from pathlib import Path
 from unittest import mock
 
-from agent_workflows import selectors
+from agent_workflows import artifact_meta, selectors
 from tests.record_builder import RecordBuilder
 
 
 def _plan(pend: Path, order: int, id6: str, status: str = "to-review") -> Path:
-    p = pend / f"20260101-demo-{order:02d}-{id6}-plan-{order}.ipd.md"
-    p.write_text(
-        RecordBuilder().plan(
-            id6=id6, status=status, set="demo", body="## Goal\nx", text_only=True
-        ),
-        encoding="utf-8",
+    repo = pend.parents[3]
+    return Path(
+        RecordBuilder(repo).plan(
+            when="2026-01-01",
+            id6=id6,
+            status=status,
+            set="demo",
+            order=order,
+            slug=f"plan-{order}",
+            body="## Goal\nx",
+        )
     )
-    return p
 
 
 class ScanOnceTests(unittest.TestCase):
     def setUp(self) -> None:
         self.tmp = tempfile.TemporaryDirectory(prefix="aw_scan_once_")
         self.repo = Path(self.tmp.name).resolve()
+        cfg = self.repo / ".aw" / "config"
+        cfg.mkdir(parents=True)
+        (cfg / "project.json").write_text(
+            json.dumps({"metadata_schema": 2}), encoding="utf-8"
+        )
         self.pend = self.repo / ".aw" / "records" / "plans" / "pending"
         self.pend.mkdir(parents=True)
         self.ids = [f"sc{i:04d}" for i in range(20)]
@@ -75,15 +85,31 @@ class ScanOnceTests(unittest.TestCase):
             self.assertEqual(scoped[i][1], [str(self.paths[i])])
 
     def test_scope_reads_each_record_once(self) -> None:
-        unscoped_reads = self._count_record_opens(self._resolve_all)
+        orig_query = artifact_meta.query
+
+        def count_queries(fn) -> int:
+            q_count = 0
+
+            def counting_query(*a, **kw):
+                nonlocal q_count
+                q_count += 1
+                return orig_query(*a, **kw)
+
+            with mock.patch.object(artifact_meta, "query", side_effect=counting_query):
+                fn()
+            return q_count
+
+        unscoped_queries = count_queries(self._resolve_all)
 
         def scoped():
             with selectors.scan_once():
                 self._resolve_all()
 
+        scoped_queries = count_queries(scoped)
         scoped_reads = self._count_record_opens(scoped)
-        # Unscoped: every lookup reads every record (20 x 20). Scoped: one read per record.
-        self.assertGreaterEqual(unscoped_reads, len(self.ids) * len(self.ids))
+        # Unscoped: every lookup queries metadata (20). Scoped: one metadata query total.
+        self.assertGreaterEqual(unscoped_queries, len(self.ids))
+        self.assertEqual(scoped_queries, 1)
         self.assertLessEqual(scoped_reads, len(self.ids))
 
     def test_other_selector_kinds_still_resolve_in_scope(self) -> None:

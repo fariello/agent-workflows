@@ -1,11 +1,9 @@
+---
+subject: v47z9u
+subject_type: ipd
+---
+<!-- aw-managed: review metadata lives in .aw/records/meta/v47z9u.jsonl; use aw show v47z9u; agents read .aw/AGENT_QUICKSTART.md -->
 # Review findings: plan v47z9u
-
-- Subject-Id: v47z9u
-- Subject-Type: ipd
-- Reviewed-At: 2026-10-14
-- Reviewer: opencode/its_direct/pt3-claude-opus-5.5-1m-us
-- Verdict: APPROVE WITH REVISIONS APPLIED
-- Findings: PR-001 (HIGH, fixed), PR-002 (HIGH, fixed), PR-003 (MEDIUM, fixed), PR-004 (MEDIUM, fixed), PR-005 (MEDIUM, fixed), PR-006 (MEDIUM, fixed), PR-007 (MEDIUM, fixed), PR-008 (LOW, fixed), PR-009 (LOW, fixed)
 
 ## Round 1
 

@@ -1,17 +1,13 @@
 ---
 id: 9fohzo
-created: 20260712
-set: planrev
-order: 10
-topic: []
-model: gpt56
-kind: research-report
 status: archive
-outcome: rejected
-summary: Migrated from 20260712-planrev-10-9fohzo-chatgpt-modular-step-02-review-and-revise.gpt56.research-report.md.
-consumed-by: []
 ---
+<!-- aw-managed: metadata lives in .aw/records/meta/9fohzo.jsonl; use `aw show 9fohzo`; agents read .aw/AGENT_QUICKSTART.md -->
 # Step 2: Review and revise
+
+## Summary
+
+Migrated from 20260712-planrev-10-9fohzo-chatgpt-modular-step-02-review-and-revise.gpt56.research-report.md.
 
 ## Purpose
 

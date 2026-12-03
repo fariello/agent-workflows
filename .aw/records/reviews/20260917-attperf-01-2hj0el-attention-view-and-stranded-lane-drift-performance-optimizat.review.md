@@ -1,10 +1,9 @@
+---
+subject: 2hj0el
+subject_type: ipd
+---
+<!-- aw-managed: review metadata lives in .aw/records/meta/2hj0el.jsonl; use aw show 2hj0el; agents read .aw/AGENT_QUICKSTART.md -->
 # Review: attention view and stranded lane drift performance optimizations
-
-- Subject-Id: 2hj0el
-- Subject-Type: ipd
-- Reviewed-At: 2026-09-18
-- Reviewer: Antigravity
-- Verdict: APPROVE WITH REVISIONS APPLIED
 
 ## Round 1
 

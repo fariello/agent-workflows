@@ -1,23 +1,17 @@
+---
+id: 89bby9
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/89bby9.jsonl; use `aw show 89bby9`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Empty Loading and Error State UX Shared Helper and Convention
 
-- Date: 2026-08-22
-- Kind: child
-- Concern: Every CLI verb rolls its own empty/error output; there is no shared helper to echo active filters, suggest a next step on empty results, or give consistent success/error feedback.
-- Scope: A shared empty/loading/error-state helper built on the `awcliux` human-TTY renderer boundary, plus the documented convention; NO per-verb rollout here (that is Order 05).
-- Status: executed
-- Set: highpbacklog0822
-- Order: 4
-- Highest E allocated: 03
-- Author: opencode (its_direct/pt3-claude-opus-4.8-1m-us)
-- Id: 89bby9
+## Concern
 
-## Workflow history
+Every CLI verb rolls its own empty/error output; there is no shared helper to echo active filters, suggest a next step on empty results, or give consistent success/error feedback.
 
-- 2026-08-22 draft (opencode (its_direct/pt3-claude-opus-4.8-1m-us)): created for backlog oijafw (part 1 of 2); built on the awcliux renderer boundary to avoid a second human-output path.
-- 2026-08-22 /plan-review (opencode its_direct/pt3-claude-opus-4.8-1m-us): APPROVE WITH REVISIONS APPLIED; the awcliux Order 02 (czw99i) boundary is now EXECUTED (term.py:205+ has the component layer; no empty_result yet), so PR-001 concretized E-01/OQ-01/contract against term.py and retired the moot STOP guard; PR-002 scoped "loading" to the existing stderr step-cue (no spinner) per KISS; PR-003 tightened V-01 to cite term.py; PR-004 Status draft->reviewed. NOTE for maintainer: a stale duplicate czw99i exists in BOTH pending/ and executed/ (status/location inconsistency in that other plan) - out of this review's scope but worth cleaning up.
-- 2026-08-23 approved (Gabriele Fariello, human): explicit human approval of the highpbacklog0822 Set for execution; reviewed -> approved.
-- 2026-08-23 executed (agy/Gemini 3.7 Flash): E-01 (Term.empty_result + step_cue helper on existing Term boundary in term.py:551+), E-02 (normative empty/loading/error-state convention in docs/cli-output-contract.md Section 11 + guides), E-03 (reference adoption in aw find in cli.py:5161). Full test suite 2056 passed 1 skipped (make test rc=0).
-- 2026-08-23 executed (opencode (its_direct/pt3-claude-opus-4.8-1m-us)): executed via agy/Gemini (committed 0e4566e): shared empty/loading/error-state helper + convention (echo active filters, suggest next step) in term.py + cli.py, built on the awcliux czw99i renderer boundary (dependency satisfied earlier this session); extended awcliux docs (cli-output-contract/human-guide/agent-protocol); tests/test_empty_state_ux.py. Turn-2 audit ran clean. opencode independently verified: pre-transition conforming (all E/V marked), full suite 2056 passed 1 skipped (pytest rc=0). Part 1/2 of backlog oijafw. Terminal transition to executed/.
+## Scope
+
+A shared empty/loading/error-state helper built on the `awcliux` human-TTY renderer boundary, plus the documented convention; NO per-verb rollout here (that is Order 05).
 
 ## Goal
 

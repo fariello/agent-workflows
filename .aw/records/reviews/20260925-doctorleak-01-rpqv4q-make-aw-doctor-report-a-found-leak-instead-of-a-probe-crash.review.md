@@ -1,10 +1,9 @@
+---
+subject: rpqv4q
+subject_type: ipd
+---
+<!-- aw-managed: review metadata lives in .aw/records/meta/rpqv4q.jsonl; use aw show rpqv4q; agents read .aw/AGENT_QUICKSTART.md -->
 # Review: Make aw doctor report a found leak instead of a probe crash
-
-- Subject-Id: rpqv4q
-- Subject-Type: ipd
-- Reviewed-At: 2026-09-25
-- Reviewer: opencode its_direct/pt3-claude-opus-5-1m-us
-- Verdict: APPROVE WITH REVISIONS APPLIED
 
 ## Round 1
 

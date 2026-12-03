@@ -1,11 +1,9 @@
+---
+subject: 7g4o5c
+subject_type: ipd
+---
+<!-- aw-managed: review metadata lives in .aw/records/meta/7g4o5c.jsonl; use aw show 7g4o5c; agents read .aw/AGENT_QUICKSTART.md -->
 # Review findings: plan 7g4o5c
-
-- Subject-Id: 7g4o5c
-- Subject-Type: ipd
-- Reviewed-At: 2026-10-18
-- Reviewer: opencode/its_direct/pt3-claude-opus-5.5-1m-us
-- Verdict: APPROVE WITH REVISIONS APPLIED
-- Findings: PR-001 (HIGH, fixed), PR-002 (MEDIUM, fixed), PR-003 (MEDIUM, fixed), PR-004 (LOW, fixed), PR-005 (LOW, fixed), PR-006 (LOW, fixed)
 
 ## Round 1
 

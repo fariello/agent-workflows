@@ -63,131 +63,172 @@ SPECS = ".aw/records/specs"
 WALK = ".aw/records/walkthroughs"
 
 
-def _plan_text(id6, setid="demo", desc=None, status="approved"):
-    """A plan body that is CONFORMANT to the full IPD contract, not a four-line stub.
-
-    IT USED TO BE A STUB, AND THAT MATTERED ONCE `aw check plans` STARTED RUNNING THE LINTER
-    (lintreach `k9awrq`). The old body was `# IPD` plus `- Id:`/`- Status:`/`- Set:` plus a `## Goal`,
-    which `aw ipd lint --phase author` reports TWENTY diagnostics against: five missing required
-    metadata fields, a `Set` with no `Order`, an `approved` status with no `Approval` attestation, no
-    `Scope-Paths`, and eleven absent required H2 sections. Nothing surfaced that, because the sweep did
-    not call the linter - which is the exact gap `check.ipd-lint-diagnostic` closes.
-
-    SO THE FIXTURE IS FIXED RATHER THAN THE ASSERTIONS LOOSENED, and that direction is deliberate. This
-    file's own header says rows "assert the EXACT rule SET" and its collision table's comment says the
-    expected sets list rules "the fixture trips for reasons unrelated to collisions" ON PURPOSE, because
-    "trimming the assertion to 'the collision rules only' would let a content rule silently stop firing
-    tree-wide". Adding `check.ipd-lint-diagnostic` to a dozen expected sets, or filtering it out of this
-    file's helpers, would both weaken exactly that property. A conformant fixture keeps every row
-    asserting precisely what it always claimed: that the rule under test fires, and that nothing else
-    does.
-
-    Every parameter the callers vary (`id6`, `setid`, the optional Set `desc`, and `status`) still
-    varies, and the body stays minimal in the sense that matters: it trips NO rule by itself.
-    `- Approval:` is emitted only for `approved`, because `IPD-M104` requires it there and the other
-    statuses must not carry an attestation they have not earned.
-    """
+def _plan_spec(id6, setid="demo", desc=None, status="approved"):
+    """Return a writer callable that materializes a conformant log-format IPD at `(root, rel)`."""
     setline = f"{setid} ({desc})" if desc else setid
-    # rdyreq (`fhinri`, IPD-M113): a reviewed/ready-to-execute plan must carry `- Readiness:`, and
-    # IPD-M107 requires review evidence in the history for it, so both travel together.
     gated = status in ("reviewed", "approved", "auto-approved")
-    history = [f"- 2026-01-01 {status} (t): created."]
+    events: list[dict] = []
     if gated:
-        history.append("- 2026-01-01 /plan-review (t): APPROVE")
-    return RecordBuilder().plan(
-        id6=id6,
-        title="check_engine fixture",
-        when="2026-01-01",
-        plan_role="child",
-        status=status,
-        set=setline,
-        order=1,
-        scope_paths="x.py",
-        item_dependencies="none",
-        # planprio (`lkexaw`): REQUIRED at the ready-to-execute gate, and this fixture defaults to
-        # `approved`, which IS that gate. Real vocabulary values rather than the `grandfathered`
-        # sentinel, per the maintainer's 2026-09-24 decision: the sentinel is advisory-SATISFIED, so it
-        # would add a permanent nudge to every row, and it asserts the plan predates the rule, which a
-        # fixture built milliseconds ago does not. Fixing the FIXTURE rather than the assertions is this
-        # helper's own stated discipline (see its docstring).
-        priority="medium",
-        work_kind="chore",
-        author="fixture",
-        approval="2026-01-01, recorded via aw ipd set"
-        if status == "approved"
-        else None,
-        readiness="go-pending-approval" if gated else None,
-        history=history,
-        raw_fields={
-            "Concern": "a check_engine fixture",
-            "Scope": "a check_engine fixture",
-        },
-        body=(
-            "## Goal\n\nx\n\n"
-            "## Detailed Implementation Checklist (TODO)\n\n"
-            "- [ ] E-01 do it.\n"
-            "  - Depends on: none\n"
-            "  - Expected outcome: done\n"
-            "  - Execution state: pending\n\n"
-            "## Project conventions discovered (Step 0)\n\n- none\n\n"
-            "## Findings\n\n"
-            "| Id | Severity | Area | What | Evidence |\n|---|---|---|---|---|\n"
-            "| F-1 | LOW | x | y | z |\n\n"
-            "## Proposed changes (ordered, validatable)\n\n1. do it\n\n"
-            "## Deferred / out of scope (with reason)\n\n"
-            "- nothing deferred.\n  - Carrier-Declined: a fixture has no obligations.\n\n"
-            "## Scope check\n\n- Over-scope: none\n- Under-scope: none\n\n"
-            "## Required tests / validation\n\nthe suite\n\n"
-            "## Spec / documentation sync\n\nnone\n\n"
-            "## Open questions\n\nnone\n\n"
-            "## Validation and cross-check (verify before reporting done)\n\n"
-            "- [ ] V-01 validates E-01\n"
-            "  - Required evidence: paste it\n"
-            "  - Observed evidence:\n"
-            "  - Result: pending\n\n"
-            "## Approval and execution gate\n\n"
-            "- Size assessment: standard\n- Cohesion rationale: not required"
-        ),
-        text_only=True,
+        events.append(
+            {
+                "op": "review",
+                "round": 1,
+                "review_kind": "gate",
+                "verdict": "APPROVE",
+                "readiness": "go-pending-approval",
+                "review_depth": "standard",
+                "reviewer": "fixture",
+            }
+        )
+    fields: dict = {
+        "title": "check_engine fixture",
+        "created_day": "2026-01-01",
+        "plan_role": "child",
+        "status": status,
+        "set": setline,
+        "order": 1,
+        "scope_paths": "x.py",
+        "item_dependencies": "none",
+        "highest_e_allocated": "01",
+        "priority": "medium",
+        "work_kind": "chore",
+        "author": "fixture",
+    }
+    if status == "approved":
+        fields["approval"] = "2026-01-01, recorded via aw ipd set"
+    if gated:
+        fields["readiness"] = "go-pending-approval"
+    body = (
+        "# IPD: check_engine fixture\n\n"
+        "## Concern\n\na check_engine fixture\n\n"
+        "## Scope\n\na check_engine fixture\n\n"
+        "## Goal\n\nx\n\n"
+        "## Detailed Implementation Checklist (TODO)\n\n"
+        "- [ ] E-01 do it.\n"
+        "  - Depends on: none\n"
+        "  - Expected outcome: done\n"
+        "  - Execution state: pending\n\n"
+        "## Project conventions discovered (Step 0)\n\n- none\n\n"
+        "## Findings\n\n"
+        "| Id | Severity | Area | What | Evidence |\n|---|---|---|---|---|\n"
+        "| F-1 | LOW | x | y | z |\n\n"
+        "## Proposed changes (ordered, validatable)\n\n1. do it\n\n"
+        "## Deferred / out of scope (with reason)\n\n"
+        "- nothing deferred.\n  - Carrier-Declined: a fixture has no obligations.\n\n"
+        "## Scope check\n\n- Over-scope: none\n- Under-scope: none\n\n"
+        "## Required tests / validation\n\nthe suite\n\n"
+        "## Spec / documentation sync\n\nnone\n\n"
+        "## Open questions\n\nnone\n\n"
+        "## Validation and cross-check (verify before reporting done)\n\n"
+        "- [ ] V-01 validates E-01\n"
+        "  - Required evidence: paste it\n"
+        "  - Observed evidence:\n"
+        "  - Result: pending\n\n"
+        "## Approval and execution gate\n\n"
+        "- Size assessment: standard\n- Cohesion rationale: not required\n"
     )
+
+    def _write(root: Path, rel: str) -> Path:
+        meta_p = root / ".aw" / "records" / "meta" / f"{id6}.jsonl"
+        if meta_p.exists():
+            # Duplicate-id collision fixture: log already belongs to the first file,
+            # so write a v2 YAML mirror + body directly for the colliding copy.
+            from agent_workflows import artifact_meta as _meta
+
+            p = root / rel
+            p.parent.mkdir(parents=True, exist_ok=True)
+            p.write_text(
+                _meta.render_in_file_mirror(id6, "ipd", status) + "\n" + body,
+                encoding="utf-8",
+            )
+            return p
+        return RecordBuilder(root).materialize(
+            "ipd",
+            id6=id6,
+            fields=fields,
+            body=body,
+            destination=rel,
+            events=events or None,
+        )
+
+    return _write
+
+
+def _plan_text(id6, setid="demo", desc=None, status="approved"):
+    """Alias returning a log-format plan materializer for `_tree`."""
+    return _plan_spec(id6, setid=setid, desc=desc, status=status)
 
 
 def _spec_text(id6, setid="demo", desc=None, status="draft"):
     setline = f"{setid} ({desc})" if desc else setid
-    return RecordBuilder().spec(
-        id6=id6,
-        set=setline,
-        status=status,
-        history=[],
-        body="## Body\n\nx",
-        raw_fields={"Set": setline},
-        text_only=True,
-    )
+
+    def _write(root: Path, rel: str) -> Path:
+        meta_p = root / ".aw" / "records" / "meta" / f"{id6}.jsonl"
+        if meta_p.exists():
+            from agent_workflows import artifact_meta as _meta
+
+            p = root / rel
+            p.parent.mkdir(parents=True, exist_ok=True)
+            p.write_text(
+                _meta.render_in_file_mirror(id6, "spec", status)
+                + "\n# Spec: demo\n\n## Body\n\nx\n",
+                encoding="utf-8",
+            )
+            return p
+        return RecordBuilder(root).materialize(
+            "spec",
+            id6=id6,
+            fields={
+                "title": "demo",
+                "status": status,
+                "set": setline,
+                "created_day": "2026-01-01",
+            },
+            body="# Spec: demo\n\n## Body\n\nx\n",
+            destination=rel,
+        )
+
+    return _write
 
 
 def _walk_text(id6=None, setid=None):
-    raw: dict[str, object] = {}
-    if not id6:
-        raw["Id"] = None
-    if setid:
-        raw["Set"] = setid
-    return RecordBuilder().walkthrough(
-        id6=id6 or "wt1001",
-        set=setid or "demo",
-        when="2026-01-01",
-        body="# Walkthrough\n\n## Summary\n\nx\n",
-        raw_fields=raw or None,
-        text_only=True,
-    )
+    def _write(root: Path, rel: str) -> Path:
+        if not id6:
+            p = root / rel
+            p.parent.mkdir(parents=True, exist_ok=True)
+            p.write_text("# Walkthrough\n\n## Summary\n\nx\n", encoding="utf-8")
+            return p
+        fields: dict = {"created_day": "2026-01-01"}
+        if setid:
+            fields["set"] = setid
+        return RecordBuilder(root).materialize(
+            "walkthrough",
+            id6=id6,
+            fields=fields,
+            body="# Walkthrough\n\n## Summary\n\nx\n",
+            destination=rel,
+        )
+
+    return _write
 
 
-def _tree(files):
-    """Materialize `[(relative path, text)]` into a fresh temp repo and return its root."""
+def _tree(files, *, stamp_schema: bool = True):
+    """Materialize `[(relative path, writer_or_text)]` into a fresh temp repo and return its root."""
     root = Path(tempfile.mkdtemp())
-    for rel, text in files:
-        p = root / rel
-        p.parent.mkdir(parents=True, exist_ok=True)
-        p.write_text(text, encoding="utf-8")
+    if stamp_schema:
+        cfg = root / ".aw" / "config"
+        cfg.mkdir(parents=True, exist_ok=True)
+        (cfg / "project.json").write_text(
+            json.dumps({"schema_version": 2, "metadata_schema": 2}),
+            encoding="utf-8",
+        )
+    for rel, content in files:
+        if callable(content):
+            content(root, rel)
+        else:
+            p = root / rel
+            p.parent.mkdir(parents=True, exist_ok=True)
+            p.write_text(content, encoding="utf-8")
     return root
 
 
@@ -401,9 +442,12 @@ class CollisionTests(unittest.TestCase):
             "the same id6 declared by a plan and a spec",
             (
                 (f"{PLANS}/20260101-demo-01-dup111-a.ipd.md", _plan_text("dup111")),
-                (f"{SPECS}/20260101-demo-01-dup111-b.spec.md", _spec_text("dup111")),
+                (
+                    f"{SPECS}/20260101-demo-01-dup111-b.spec.md",
+                    _spec_text("dup111", status="approved"),
+                ),
             ),
-            (ID6_COLLISION, HISTORY_MISSING),
+            (ID6_COLLISION,),
             ("dup111", ".ipd.md"),
             (),
             "THE id6 IS THE IDENTITY, so two files claiming one is the fundamental violation: every "
@@ -446,7 +490,7 @@ class CollisionTests(unittest.TestCase):
                     _spec_text("ccc333", setid="topic", desc="Beta"),
                 ),
             ),
-            (SETID_COLLISION, HISTORY_MISSING, HISTORY_MISSING),
+            (SETID_COLLISION,),
             (".spec.md", "Alpha", "Beta"),
             ("PlanDesc", ".ipd.md"),
             "THE SHARED-SLOT CASE (spec `2lcqno` N5), and the row that pins WHY `seen_sets` is keyed "
@@ -470,7 +514,7 @@ class CollisionTests(unittest.TestCase):
                     _spec_text("bbb222", setid="topic"),
                 ),
             ),
-            (HISTORY_MISSING,),
+            (),
             (),
             ("setid",),
             "A SETID IS A SHARED CROSS-TYPE TOPIC LABEL (D153 / spec `2lcqno` N1), so one token under "
@@ -533,13 +577,11 @@ class CollisionTests(unittest.TestCase):
                     _spec_text("bbb222", setid="other"),
                 ),
             ),
-            (HISTORY_MISSING,),
+            (),
             (),
             ("collision",),
             "THE FULLY CLEAN TREE, and the anti-vacuity row for all three rules at once: a collision "
-            "pass that reported on every pair of files would satisfy every flagging row above. Note "
-            "the expected set is NOT empty (the spec legitimately lacks a workflow history), which "
-            "is why rows assert an exact rule SET rather than an empty list",
+            "pass that reported on every pair of files would satisfy every flagging row above",
         ),
         (
             "a file whose declared Id differs from its filename slot",
@@ -793,93 +835,101 @@ class LifecyclePlacementTests(unittest.TestCase):
     deterministically across all lifecycle-bearing record types (plans, specs, backlog, prompts).
     """
 
-    _LEGACY_BODY = RecordBuilder().plan(
-        id6="abc123",
-        title="check_engine fixture",
-        when="2026-01-01",
-        plan_role="child",
-        status="approved",
-        set="demo",
-        order=1,
-        scope_paths="x.py",
-        item_dependencies="none",
-        priority="medium",
-        work_kind="chore",
-        author="fixture",
-        approval="2026-01-01, recorded via aw ipd set",
-        readiness="go-pending-approval",
-        history=[
-            "- 2026-01-01 approved (t): created.",
-            "- 2026-01-01 /plan-review (t): APPROVE",
-        ],
-        raw_fields={
-            "Id": None,
-            "Concern": "a check_engine fixture",
-            "Scope": "a check_engine fixture",
-        },
-        body=(
-            "## Goal\n\nx\n\n"
-            "## Detailed Implementation Checklist (TODO)\n\n"
-            "- [ ] E-01 do it.\n"
-            "  - Depends on: none\n"
-            "  - Expected outcome: done\n"
-            "  - Execution state: pending\n\n"
-            "## Project conventions discovered (Step 0)\n\n- none\n\n"
-            "## Findings\n\n"
-            "| Id | Severity | Area | What | Evidence |\n|---|---|---|---|---|\n"
-            "| F-1 | LOW | x | y | z |\n\n"
-            "## Proposed changes (ordered, validatable)\n\n1. do it\n\n"
-            "## Deferred / out of scope (with reason)\n\n"
-            "- nothing deferred.\n  - Carrier-Declined: a fixture has no obligations.\n\n"
-            "## Scope check\n\n- Over-scope: none\n- Under-scope: none\n\n"
-            "## Required tests / validation\n\nthe suite\n\n"
-            "## Spec / documentation sync\n\nnone\n\n"
-            "## Open questions\n\nnone\n\n"
-            "## Validation and cross-check (verify before reporting done)\n\n"
-            "- [ ] V-01 validates E-01\n"
-            "  - Required evidence: paste it\n"
-            "  - Observed evidence:\n"
-            "  - Result: pending\n\n"
-            "## Approval and execution gate\n\n"
-            "- Size assessment: standard\n- Cohesion rationale: not required"
-        ),
-        text_only=True,
+    _LEGACY_BODY = (
+        "# IPD: check_engine fixture\n\n"
+        "- Date: 2026-01-01\n"
+        "- Kind: child\n"
+        "- Concern: a check_engine fixture\n"
+        "- Scope: a check_engine fixture\n"
+        "- Scope-Paths: x.py\n"
+        "- Item-Dependencies: none\n"
+        "- Status: approved\n"
+        "- Readiness: go-pending-approval\n"
+        "- Work-Kind: chore\n"
+        "- Priority: medium\n"
+        "- Set: demo\n"
+        "- Order: 1\n"
+        "- Highest E allocated: 01\n"
+        "- Author: fixture\n"
+        "- Approval: 2026-01-01, recorded via aw ipd set\n\n"
+        "## Workflow history\n\n"
+        "- 2026-01-01 approved (t): created.\n"
+        "- 2026-01-01 /plan-review (t): APPROVE\n\n"
+        "## Goal\n\nx\n\n"
+        "## Detailed Implementation Checklist (TODO)\n\n"
+        "- [ ] E-01 do it.\n"
+        "  - Depends on: none\n"
+        "  - Expected outcome: done\n"
+        "  - Execution state: pending\n\n"
+        "## Project conventions discovered (Step 0)\n\n- none\n\n"
+        "## Findings\n\n"
+        "| Id | Severity | Area | What | Evidence |\n|---|---|---|---|---|\n"
+        "| F-1 | LOW | x | y | z |\n\n"
+        "## Proposed changes (ordered, validatable)\n\n1. do it\n\n"
+        "## Deferred / out of scope (with reason)\n\n"
+        "- nothing deferred.\n  - Carrier-Declined: a fixture has no obligations.\n\n"
+        "## Scope check\n\n- Over-scope: none\n- Under-scope: none\n\n"
+        "## Required tests / validation\n\nthe suite\n\n"
+        "## Spec / documentation sync\n\nnone\n\n"
+        "## Open questions\n\nnone\n\n"
+        "## Validation and cross-check (verify before reporting done)\n\n"
+        "- [ ] V-01 validates E-01\n"
+        "  - Required evidence: paste it\n"
+        "  - Observed evidence:\n"
+        "  - Result: pending\n\n"
+        "## Approval and execution gate\n\n"
+        "- Size assessment: standard\n- Cohesion rationale: not required\n"
     )
 
-    _BKLG_OPEN = RecordBuilder().backlog(
-        id6="ccc333",
-        status="open",
-        set="demo",
-        priority="high",
-        work_kind="feature",
-        summary="Open",
-        when="2026-01-01",
-        body="## Detail\n\nx",
-        history=["- 2026-01-01 created (aw backlog): fixture"],
-        text_only=True,
-    )
+    @staticmethod
+    def _bklg_writer(status: str, summary: str):
+        def _write(root: Path, rel: str) -> Path:
+            meta_p = root / ".aw" / "records" / "meta" / "ccc333.jsonl"
+            if meta_p.exists():
+                from agent_workflows import artifact_meta as _meta
 
-    _BKLG_DONE = RecordBuilder().backlog(
-        id6="ccc333",
-        status="done",
-        set="demo",
-        priority="high",
-        work_kind="feature",
-        summary="Done",
-        when="2026-01-01",
-        body="## Detail\n\nx",
-        history=["- 2026-01-01 created (aw backlog): fixture"],
-        text_only=True,
-    )
+                p = root / rel
+                p.parent.mkdir(parents=True, exist_ok=True)
+                p.write_text(
+                    _meta.render_in_file_mirror("ccc333", "backlog", status)
+                    + f"\n# Backlog: {summary}\n\n## Detail\n\nx\n",
+                    encoding="utf-8",
+                )
+                return p
+            return RecordBuilder(root).materialize(
+                "backlog",
+                id6="ccc333",
+                fields={
+                    "status": status,
+                    "set": "demo",
+                    "priority": "high",
+                    "work_kind": "feature",
+                    "summary": summary,
+                    "created_day": "2026-01-01",
+                },
+                body=f"# Backlog: {summary}\n\n## Detail\n\nx\n",
+                destination=rel,
+            )
 
-    _RESEARCH_TEXT = RecordBuilder().research(
-        id6="ddd444",
-        set="demo",
-        when="2026-01-01",
-        topic="test doc",
-        body="# Research: test doc\n\n## Summary\n\nx\n",
-        text_only=True,
-    )
+        return _write
+
+    _BKLG_OPEN = _bklg_writer.__func__("open", "Open")
+    _BKLG_DONE = _bklg_writer.__func__("done", "Done")
+
+    @staticmethod
+    def _RESEARCH_TEXT(root: Path, rel: str) -> Path:
+        return RecordBuilder(root).materialize(
+            "research",
+            id6="ddd444",
+            fields={
+                "set": "demo",
+                "created_day": "2026-01-01",
+                "topic": "test doc",
+                "status": "reference",
+            },
+            body="# Research: test doc\n\n## Summary\n\nx\n",
+            destination=rel,
+        )
 
     #: (case, the files as (relative path, text), rules expected from full sweep, why this row exists)
     ROWS = (
@@ -1672,14 +1722,8 @@ class RetiredAndIgnoredScopeTests(unittest.TestCase):
         ),
         (
             "an approved spec",
-            f"{SPECS}/20260101-1200-01-active.spec.md",
-            RecordBuilder().spec(
-                title="active",
-                status="approved",
-                history=["- 2026-01-01 note (human): initial approval"],
-                raw_fields={"Id": None},
-                text_only=True,
-            ),
+            f"{SPECS}/20260101-spact1-01-spact1-active.spec.md",
+            _spec_text("spact1", setid="spact1", status="approved"),
             False,
             "the active case for a type with NO disposition directories at all: specs live in one "
             "flat directory, so their retirement can only come from the STATUS. This row is the "
@@ -1688,9 +1732,7 @@ class RetiredAndIgnoredScopeTests(unittest.TestCase):
         (
             "a spec whose Status is `implemented`",
             f"{SPECS}/20260101-1200-02-done.spec.md",
-            RecordBuilder().spec(
-                title="done", status="implemented", body="## Body\n\nx", text_only=True
-            ),
+            _spec_text("spdon1", setid="demo", status="implemented"),
             True,
             "RETIREMENT BY FRONTMATTER STATUS, the SECOND and independent mechanism. It is what "
             "covers a flat tree, and `implemented` is a spec-only spelling that appears in no "
@@ -1699,17 +1741,19 @@ class RetiredAndIgnoredScopeTests(unittest.TestCase):
         (
             "a backlog item in open/",
             ".aw/records/backlog/open/20260101-bkl111-01-bkl111-open.backlog.md",
-            RecordBuilder().backlog(
+            lambda root, rel: RecordBuilder(root).materialize(
+                "backlog",
                 id6="bkl111",
-                status="open",
-                set="bkl111",
-                priority="high",
-                work_kind="feature",
-                summary="Open",
-                when="2026-01-01",
-                body="## Detail\n\nx",
-                history=["- 2026-01-01 created (aw backlog): fixture"],
-                text_only=True,
+                fields={
+                    "status": "open",
+                    "set": "bkl111",
+                    "priority": "high",
+                    "work_kind": "feature",
+                    "summary": "Open",
+                    "created_day": "2026-01-01",
+                },
+                body="# Backlog: Open\n\n## Detail\n\nx\n",
+                destination=rel,
             ),
             False,
             "the active case for the third tree shape, whose disposition directories are STATUS "
@@ -1718,17 +1762,19 @@ class RetiredAndIgnoredScopeTests(unittest.TestCase):
         (
             "a backlog item in done/",
             ".aw/records/backlog/done/20260101-bkl222-01-bkl222-done.backlog.md",
-            RecordBuilder().backlog(
+            lambda root, rel: RecordBuilder(root).materialize(
+                "backlog",
                 id6="bkl222",
-                status="done",
-                set="bkl222",
-                priority="high",
-                work_kind="feature",
-                summary="Done",
-                when="2026-01-01",
-                body="## Detail\n\nx",
-                history=["- 2026-01-01 created (aw backlog): fixture"],
-                text_only=True,
+                fields={
+                    "status": "done",
+                    "set": "bkl222",
+                    "priority": "high",
+                    "work_kind": "feature",
+                    "summary": "Done",
+                    "created_day": "2026-01-01",
+                },
+                body="# Backlog: Done\n\n## Detail\n\nx\n",
+                destination=rel,
             ),
             True,
             "THE OVERLAP ROW: `done` is BOTH a directory segment and a status, so this path is "
@@ -1923,24 +1969,43 @@ class DynamicCutoverCheckEngineTests(unittest.TestCase):
             root = Path(d)
             cfg_dir = root / ".aw" / "config"
             cfg_dir.mkdir(parents=True)
-            plan_text = RecordBuilder().plan(when="2026-09-15", text_only=True)
+            plan_path = RecordBuilder(root).plan(when="2026-09-15")
+            plan_text = plan_path.read_text(encoding="utf-8")
 
             # When dynamic cutover is 2026-09-18, plan is grandfathered -> info
             (cfg_dir / "project.json").write_text(
-                json.dumps({"cutovers": {"carrier_obligations": "2026-09-18"}}),
+                json.dumps(
+                    {
+                        "schema_version": 2,
+                        "metadata_schema": 2,
+                        "cutovers": {"carrier_obligations": "2026-09-18"},
+                    }
+                ),
                 encoding="utf-8",
             )
             self.assertEqual(
-                ce.carrier_severity_for_plan(plan_text, repo_root=root), "info"
+                ce.carrier_severity_for_plan(
+                    plan_text, repo_root=root, plan_path=plan_path
+                ),
+                "info",
             )
 
             # When dynamic cutover is 2026-09-10, plan is post-cutover -> error
             (cfg_dir / "project.json").write_text(
-                json.dumps({"cutovers": {"carrier_obligations": "2026-09-10"}}),
+                json.dumps(
+                    {
+                        "schema_version": 2,
+                        "metadata_schema": 2,
+                        "cutovers": {"carrier_obligations": "2026-09-10"},
+                    }
+                ),
                 encoding="utf-8",
             )
             self.assertEqual(
-                ce.carrier_severity_for_plan(plan_text, repo_root=root), "error"
+                ce.carrier_severity_for_plan(
+                    plan_text, repo_root=root, plan_path=plan_path
+                ),
+                "error",
             )
 
 
@@ -2424,11 +2489,8 @@ class NameIdentityDriftTests(unittest.TestCase):
     ):
         with tempfile.TemporaryDirectory() as td:
             root = Path(td)
-            plan_dir = root / PLANS
-            plan_dir.mkdir(parents=True, exist_ok=True)
-            (plan_dir / "20260927-demo-01-aaa111-p.ipd.md").write_text(
-                _plan_text("aaa111", setid="topic"),
-                encoding="utf-8",
+            _plan_text("aaa111", setid="topic")(
+                root, f"{PLANS}/20260927-demo-01-aaa111-p.ipd.md"
             )
             drift = ce.check_name_identity(root)
             self.assertEqual(
@@ -2444,6 +2506,12 @@ class CarrierEvidencePlanAndSpecDisposition(unittest.TestCase):
 
     def _setup_repo(self, td: str) -> Path:
         root = Path(td)
+        cfg = root / ".aw" / "config"
+        cfg.mkdir(parents=True, exist_ok=True)
+        (cfg / "project.json").write_text(
+            json.dumps({"schema_version": 2, "metadata_schema": 2}),
+            encoding="utf-8",
+        )
         for p in (
             ".aw/records/backlog/open",
             ".aw/records/backlog/done",

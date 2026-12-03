@@ -1,30 +1,17 @@
+---
+id: 19fch9
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/19fch9.jsonl; use `aw show 19fch9`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Collapse the residual cli.main set-dispatch fork so both spellings of aw backlog set and aw specs set enter through one adapter
 
-- Date: 2026-10-11
-- Kind: child
-- Concern: Backlog `fcnz1r` asks that a behavior wired into one spelling of `aw backlog set` (and, by its closing note, `aw specs set`) can no longer be missing from the other. Set `setdisp` (orchestrator `63zo2f` and children `c6f6sj`, `afdmn6`, `m1jlwm`, `m94eht`, `vhiqo6`, `7zb4ny`, all `executed`) made `backlog.run_set` and `specs.run_set` thin adapters over `status_set.run_set_command`, so transition validation, the status write and relocation now have one implementation per verb (spec `wy9aru` C1). What survives is the ENTRY-POINT fork in `cli.main` that `wy9aru` 3c names as "the specific mechanism all five measured instances went through": `if getattr(args, "status", None) is None:` still routes the positional spelling straight to `status_set.run_set_command` and the `--status` spelling to the per-type adapter. Anything added to an adapter (a default, a pre-validation, a repo-root rule) is therefore reached by ONE spelling only, which is exactly the class the item exists to end. The item was reopened on 2026-10-06 by `gradcover` `52opph` ("uncovered obligation: The bare suite pytest after the final child compared by name against baseline") and its Set has since fully executed, so it has NO active carrier; this plan is that carrier for the residual work.
-- Scope: IN: (1) route `aw backlog set` and `aw specs set` through their adapter (`backlog.run_set`, `specs.run_set`) for BOTH spellings, deleting the `--status`-is-absent branch in `cli.main` for those two verbs; (2) make each adapter preserve today's positional behavior exactly when no `--status` was passed: the history ACTOR and output `_verb_label` defaults stay as the engine's today (`aw set` actor on the positional spelling, per `jbipfa`'s ruling that the actor is deliberate attribution and `wy9aru` 4.6, which declines to decide it), and repo-root derivation never treats the STATUS token as a path, which deliberately CONVERGES the one measured outcome divergence (F-06: `aw specs set <status> <abs-path>` from outside the repo drops the advisory sidecar record that the flag spelling writes) onto the flag spelling's behavior, as spec `wy9aru` 4.3 requires; (3) extend `tests/test_set_dispatch_parity.py` with an entry-convergence class that drives both spellings through `cli.main` and proves a behavior added at the adapter is reached by both; (4) a dated note in spec `wy9aru` Section 6a recording that the entry fork is closed. OUT: `aw set`, `aw ipd set`, `aw prompts set` and `aw finish` (single-entry already); the actor string (deliberate, `jbipfa`); the `aw set:` prefix the engine prints for descriptive-field refusals on every spelling (identical on both spellings, measured below, so it is not a fork defect); any status vocabulary or transition table.
-- Scope-Paths: agent_workflows/cli.py, agent_workflows/backlog.py, agent_workflows/specs.py, tests/test_set_dispatch_parity.py, .aw/records/specs/approved/20261001-wy9aru-01-wy9aru-canonical-set-dispatch.spec.md, CHANGELOG.md
-- Item-Dependencies: none
-- Status: executed
-- Readiness: go-pending-approval
-- Work-Kind: chore
-- Priority: medium
-- From-Backlog: fcnz1r
-- Set: setdispfork
-- Order: 1
-- Highest E allocated: 05
-- Author: opencode/its_direct/pt3-claude-opus-5.5-1m-us
-- Id: 19fch9
+## Concern
 
-## Workflow history
-- 2026-10-13 executed (aw agy run model=Gemini-3.8-Flash-High): aw agy run self-finalize: 19fch9 verified (set setdispfork, attempt 1).
-- 2026-10-12 approved (aw set): status set to approved
-- 2026-10-12 /plan-review (opencode/its_direct/pt3-claude-opus-5.5-1m-us): APPROVE WITH REVISIONS APPLIED; PR-001, PR-002, PR-003, PR-004, PR-005, PR-006 (all fixed; F-06 measured at review: positional `aw specs set` from outside the repo skips the sidecar, now the single intended change; record `.aw/records/reviews/20261011-setdispfork-01-19fch9-collapse-the-residual-cli-main-set-dispatch-fork-so-both-spe.review.md`)
-- 2026-10-12 reviewed (opencode/its_direct/pt3-claude-opus-5.5-1m-us): APPROVE WITH REVISIONS APPLIED; PR-001..PR-006 fixed
+Backlog `fcnz1r` asks that a behavior wired into one spelling of `aw backlog set` (and, by its closing note, `aw specs set`) can no longer be missing from the other. Set `setdisp` (orchestrator `63zo2f` and children `c6f6sj`, `afdmn6`, `m1jlwm`, `m94eht`, `vhiqo6`, `7zb4ny`, all `executed`) made `backlog.run_set` and `specs.run_set` thin adapters over `status_set.run_set_command`, so transition validation, the status write and relocation now have one implementation per verb (spec `wy9aru` C1). What survives is the ENTRY-POINT fork in `cli.main` that `wy9aru` 3c names as "the specific mechanism all five measured instances went through": `if getattr(args, "status", None) is None:` still routes the positional spelling straight to `status_set.run_set_command` and the `--status` spelling to the per-type adapter. Anything added to an adapter (a default, a pre-validation, a repo-root rule) is therefore reached by ONE spelling only, which is exactly the class the item exists to end. The item was reopened on 2026-10-06 by `gradcover` `52opph` ("uncovered obligation: The bare suite pytest after the final child compared by name against baseline") and its Set has since fully executed, so it has NO active carrier; this plan is that carrier for the residual work.
 
-- 2026-10-12 draft (opencode/its_direct/pt3-claude-opus-5.5-1m-us): created.
-- 2026-10-12 to-review (opencode/its_direct/pt3-claude-opus-5.5-1m-us): authored from backlog `fcnz1r` after Set `setdisp` fully executed; residual entry fork MEASURED at the lane base `9e3b99850`.
+## Scope
+
+IN: (1) route `aw backlog set` and `aw specs set` through their adapter (`backlog.run_set`, `specs.run_set`) for BOTH spellings, deleting the `--status`-is-absent branch in `cli.main` for those two verbs; (2) make each adapter preserve today's positional behavior exactly when no `--status` was passed: the history ACTOR and output `_verb_label` defaults stay as the engine's today (`aw set` actor on the positional spelling, per `jbipfa`'s ruling that the actor is deliberate attribution and `wy9aru` 4.6, which declines to decide it), and repo-root derivation never treats the STATUS token as a path, which deliberately CONVERGES the one measured outcome divergence (F-06: `aw specs set <status> <abs-path>` from outside the repo drops the advisory sidecar record that the flag spelling writes) onto the flag spelling's behavior, as spec `wy9aru` 4.3 requires; (3) extend `tests/test_set_dispatch_parity.py` with an entry-convergence class that drives both spellings through `cli.main` and proves a behavior added at the adapter is reached by both; (4) a dated note in spec `wy9aru` Section 6a recording that the entry fork is closed. OUT: `aw set`, `aw ipd set`, `aw prompts set` and `aw finish` (single-entry already); the actor string (deliberate, `jbipfa`); the `aw set:` prefix the engine prints for descriptive-field refusals on every spelling (identical on both spellings, measured below, so it is not a fork defect); any status vocabulary or transition table.
 
 ## Goal
 

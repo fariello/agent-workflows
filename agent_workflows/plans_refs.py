@@ -28,7 +28,6 @@ from agent_workflows import artifact_naming as _naming
 from agent_workflows import artifact_refs as _refs
 from agent_workflows import artifact_types as _types
 from agent_workflows import plans_index as _idx
-from agent_workflows import record_history as _rh
 from agent_workflows import selectors as _selectors
 
 PLANS_DIR = ".agents/plans"
@@ -91,33 +90,6 @@ def _set_value(set_id: str, descriptive: Optional[str]) -> str:
     """The `Set:` metadata value: terse id, optionally with a `(descriptive)` parenthetical."""
 
     return f"{set_id} ({descriptive})" if descriptive else set_id
-
-
-def _check_order_lines(text: str, *, target: str, require_present: bool) -> None:
-    """Enforce the `yqv6b7` E-03 '- Order:' fail-safe before or after metadata rendering.
-
-    The `- Order:` bullets are read from `artifact_meta.metadata_region` one line at a time
-    through `artifact_meta.parse_metadata_block`, so every occurrence is counted (the block parser
-    itself keeps only the first value of a duplicated field).
-    """
-    lines: List[str] = []
-    values: List[str] = []
-    for line in _meta.metadata_region(text).splitlines():
-        fields, _errors = _meta.parse_metadata_block([line])
-        if "Order" in fields:
-            lines.append(line)
-            values.append(fields["Order"])
-    bad_count = (len(lines) != 1) if require_present else (len(lines) > 1)
-    if bad_count:
-        raise ValueError(
-            f"plan '{target}': expected exactly one '- Order:' line after metadata update, "
-            f"found {len(lines)}"
-        )
-    if len(lines) == 1 and not _SIGNED_INT_RE.fullmatch(values[0]):
-        raise ValueError(
-            f"plan '{target}': expected exactly one '- Order:' line after metadata update, "
-            f"found malformed {lines[0]!r}"
-        )
 
 
 def _set_order_events(set_val: str, order: int) -> List[dict]:
@@ -672,59 +644,59 @@ def apply_renames(
     targets_applied: List[MutationTarget] = []
 
     meta_ctx = _meta.legacy_context(repo_root)
-    meta_render = _meta.LegacyRender(
-        verb,
-        _core.utc_history_date(),
-        "aw",
-        history=False,
-    )
+    meta_records = Path(meta_ctx.logical_roots["records"])
     set_val = _set_value(_core.kebab(set_id), descriptive)
 
     # IPD yqv6b7 E-03 / fnu6kw E-01: Pre-validate every plan in a first pass (both the - Order:
     # fail-safe and artifact_meta.append(..., dry_run=True)) before any write, git_mv, or
     # rename-ledger record is touched.
-    prepared: List[Tuple[RenamePlan, _meta.LegacyTarget, List[dict]]] = []
+    prepared: List[Tuple[RenamePlan, str, List[dict]]] = []
     for i, p in enumerate(plans):
         raw_text = p.old_path.read_text(encoding="utf-8")
         target_label = p.old_path.name or _read_id(raw_text) or "plan"
-        _check_order_lines(raw_text, target=target_label, require_present=False)
         order_val = p.order if p.order is not None else i
         events = _set_order_events(set_val, order_val)
-        meta_target = _meta.LegacyTarget(p.old_path, "plans", id6=p.id6)
+        if p.old_path != p.new_path:
+            # Spec 4.2 PATH HISTORY: the move is a `rename` event; `append` moves the file after
+            # the log and the in-file mirror are written.
+            events.append(
+                {
+                    "op": "rename",
+                    "verb": verb,
+                    "path": _meta.stored_path(p.new_path, meta_records, repo_root),
+                }
+            )
+        meta_id6 = _meta.file_id6(p.old_path, p.id6)
         preview = _meta.append(
-            meta_target,
+            meta_id6,
             events,
             dry_run=True,
-            legacy_render=meta_render,
-            repo_root=repo_root,
             project_context=meta_ctx,
+            actor={"tool": f"aw {verb}"},
         )
-        _check_order_lines(preview.text, target=target_label, require_present=True)
-        prepared.append((p, meta_target, events))
+        pre_state = preview.get("state")
+        if pre_state is None or pre_state.order_nn is None:
+            raise ValueError(
+                f"plan '{target_label}': expected an integer order after metadata update"
+            )
+        prepared.append((p, meta_id6, events))
 
-    for p, meta_target, events in prepared:
-        _meta.append(
-            meta_target,
+    for p, meta_id6, events in prepared:
+        res = _meta.append(
+            meta_id6,
             events,
-            legacy_render=meta_render,
-            repo_root=repo_root,
             project_context=meta_ctx,
+            actor={"tool": f"aw {verb}"},
         )
+        if not res.get("committed"):
+            raise RuntimeError(
+                str(res.get("error") or f"log append for {meta_id6} failed")
+            )
         if p.old_path != p.new_path:
             src_rel = p.old_path.relative_to(repo_root).as_posix()
             dst_rel = p.new_path.relative_to(repo_root).as_posix()
-            _core.git_mv(repo_root, src_rel, dst_rel)
             if emit_human:
                 print(f"renamed {src_rel} -> {dst_rel}")
-            # IPD 52zgqr: additive, failure-isolated rename ledger record (never breaks the rename).
-            _rh.record_rename(
-                repo_root,
-                tree="plans",
-                verb=verb,
-                actor="aw",
-                from_name=p.old_path.name,
-                to_name=p.new_path.name,
-            )
             # The tracked change is at the destination (rename records both delete+add).
             touched.append(src_rel)
             touched.append(dst_rel)

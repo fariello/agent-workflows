@@ -12,7 +12,8 @@ YYYYMMDD-<set-id>-<NN>-<id6>-<slug>[.<model>].<kind>.md
 ```
 
 - `YYYYMMDD`: the SET's canonical date (shared by every member of a set); each file also records
-  its own `created` date in frontmatter.
+  its own creation timestamp in its metadata log (`.aw/records/meta/<id6>.jsonl`, inspected with
+  `aw show <id6>`).
 - `<set-id>`: a short kebab cohort key that clusters a set in a name-sorted tree. A singleton is a
   set of one. ITS LENGTH IS BOUNDED (catalog invariant I-17, spec `2lcqno` N8): 14 characters or
   fewer is strongly preferred, over 14 is a WARNING, and over 24 is REFUSED, so `aw research new`
@@ -27,12 +28,12 @@ YYYYMMDD-<set-id>-<NN>-<id6>-<slug>[.<model>].<kind>.md
   file is renamed, re-slugged, regrouped, or moved to a shard. Cite research by its `<id6>`
   (word-boundary greppable as `\b<id6>\b`), resolved via the metadata cache.
 - `<slug>`: a short descriptive kebab.
-- `[.<model>]`: an OPTIONAL authorship facet (also recorded in frontmatter); drawn from an open, data-driven vocabulary (packaged defaults + `.aw/config/research-models.toml`). An unrecognized model is recorded with an advisory warning; bless one via `aw research add-model <token>`.
-- `<kind>`: MANDATORY, drawn from the enumerated vocabulary.
+- `[.<model>]`: an OPTIONAL authorship facet (also recorded in the metadata log, inspected with `aw show <id6>`); drawn from an open, data-driven vocabulary (packaged defaults + `.aw/config/research-models.toml`). An unrecognized model is recorded with an advisory warning; bless one via `aw research add-model <token>`.
+- `<kind>`: MANDATORY filename facet mirroring the logged `research_kind` field in `.aw/records/meta/<id6>.jsonl`, drawn from the enumerated vocabulary.
 
-Do NOT hand-name or hand-maintain research files or the index. Use the `aw research` and
-`aw archive` verbs (see `aw research --help`); the tool owns naming, the frontmatter, and the
-metadata cache.
+Do NOT hand-name or hand-maintain research files or metadata logs. Use the `aw research` and
+`aw archive` verbs (see `aw research --help`); the tool owns naming, the metadata log, the
+front-matter mirror, and the metadata cache.
 
 ## States and layout
 
@@ -40,7 +41,7 @@ Research documents carry two distinct axes: per-document shelf status and set-le
 
 ### Shelf status
 
-`status:` frontmatter, tool-owned for answer documents, is one of:
+`status` (recorded in `.aw/records/meta/<id6>.jsonl` and mirrored in the two-key `id`/`status` YAML front matter; status-less research prompts carry a one-key `id` mirror), tool-owned for answer documents, is one of:
 
 | State | Meaning | On disk |
 |-------|---------|---------|
@@ -69,16 +70,16 @@ live in monthly `YYYYMM` shards. `aw research find` lists documents in every sta
 and `aw index research` do the same thing and print one notice saying so. The cache is the SQLite
 database `.aw/state/index.db`, built only from the tracked research documents and their metadata. It
 is gitignored and disposable: a command that finds it missing or out of date still answers from the
-tracked files, and deleting it changes no command output. No command writes `INDEX.json` or
-`INDEX.md` any more, and the checks that reported a missing or out of date INDEX file are gone.
+tracked files, and deleting it changes no command output. No command writes INDEX.json or
+INDEX.md any more, and the checks that reported a missing or out of date INDEX file are gone.
 
 History, in one sentence: the INDEX files were once committed, became gitignored local views after a
-conflict in `records/plans/INDEX.json` aborted one lane's merge back on 2026-09-06, and were then
+conflict in records/plans/INDEX.json aborted one lane's merge back on 2026-09-06, and were then
 replaced by the cache.
 
 `aw research index --check` runs the research content drift rules instead of rebuilding, and exits
 nonzero on a finding, as `aw check research --all` would. The rules cover missing or invalid
-frontmatter, repeated frontmatter keys (`research.frontmatter-key-repeated`), a name vs frontmatter
+front-matter mirrors or metadata logs, repeated front-matter keys (`research.frontmatter-key-repeated`), a name vs metadata
 mismatch, a dangling citation, a status-versus-tier mismatch (remediate with `aw research promote`),
 and an orphaned companion directory. It is wireable into a pre-commit or CI gate. `aw research find
 --id|--set|--topic|--status` answers queries from the cache without reading the corpus.

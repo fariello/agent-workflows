@@ -1,10 +1,9 @@
+---
+subject: 1dvb08
+subject_type: ipd
+---
+<!-- aw-managed: review metadata lives in .aw/records/meta/1dvb08.jsonl; use aw show 1dvb08; agents read .aw/AGENT_QUICKSTART.md -->
 # Review findings: plan 1dvb08
-
-- Subject-Id: 1dvb08
-- Subject-Type: ipd
-- Reviewed-At: 2026-11-13
-- Reviewer: antigravity/gemini
-- Verdict: APPROVE WITH REVISIONS APPLIED
 
 ## Round 1
 

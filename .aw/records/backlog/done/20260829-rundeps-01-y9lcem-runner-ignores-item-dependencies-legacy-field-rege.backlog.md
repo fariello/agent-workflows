@@ -1,16 +1,8 @@
-- Id: y9lcem
-- Status: done
-- Blocks-Release: next
-- Set: rundeps
-- Priority: high
-- Work-Kind: bug
-- Summary: The runner cannot read Item-Dependencies: oc_runipd matches only the legacy Dependencies/Depends-on field, so 11 pending plans declare edges the queue silently ignores and ordering falls back to Set/Order
-
-## Workflow history
-- 2026-09-01 done (aw set): Design shipped: plan 8guhs0 is executed (From-Backlog: y9lcem), making runner preflight consume the shared Item-Dependencies predicate.
-- 2026-08-30 graduated (aw set): design handed off to plan 8guhs0 (lanetruth-03, approved, carries From-Backlog: y9lcem and Blocks-Release: next); gate preserved via handoff, code not yet written so NOT done
-- 2026-08-29 created (aw backlog): Found while reviewing spec 25kzda (SR-001). Measured: 22 pending plans declare Item-Dependencies, 0 use the legacy field, 11 declare real edges, and every wtiso queue item shows dependencies=[] at runtime. ipddeps-00 deferred runner preflight because 'aw <host> run does not yet exist', but it does and runs daily
-
+---
+id: y9lcem
+status: done
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/y9lcem.jsonl; use `aw show y9lcem`; agents read .aw/AGENT_QUICKSTART.md -->
 ROOT CAUSE: the runner and the schema have TWO independent dependency parsers that read DIFFERENT field names, and only the schema's knows about `Item-Dependencies`. `oc_runipd._DEPS_RE` (oc_runipd.py:100) is `^-\s*(?:Dependencies|Depends-on):\s*(.+?)$`, so `_read_deps` (oc_runipd.py:811-821) never matches the canonical `- Item-Dependencies:` line. `_read_deps` additionally strips parenthesised text and keeps ONLY bare id6 tokens (`return [tok for tok in cleaned if ID6_RE.fullmatch(tok)]`), so even under a matching field name a typed edge like `exists:spec:d4e5f6` would be dropped and `executed:a1b2c3` would not survive as an id6.
 
 MEASURED (same input, both parsers):
@@ -38,3 +30,7 @@ RELATION: sibling of xd9sll (session/worktree granularity), tfx39h (nested aw ru
 REPRO: take any two pending plans where B declares `- Item-Dependencies: executed:<A-id6>`, then `aw oc run <set>`; inspect the run's state.json and observe `dependencies: []` for both, and observe B eligible to start without A verified.
 
 TEST: (a) a plan declaring `executed:<id6>` yields a runner queue whose recorded dependency list contains that edge (not `[]`); (b) an item whose `executed:` prerequisite is unverified is NOT launched, and is recorded blocked/waiting rather than started; (c) a malformed or cyclic statement refuses the run at preflight with a named rule, before any host session starts; (d) an AST/import guard asserting the runner does not define its own dependency regex, so the two parsers cannot silently diverge again.
+
+## Summary
+
+The runner cannot read Item-Dependencies: oc_runipd matches only the legacy Dependencies/Depends-on field, so 11 pending plans declare edges the queue silently ignores and ordering falls back to Set/Order

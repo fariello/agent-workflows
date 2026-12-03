@@ -1,10 +1,9 @@
+---
+subject: o7k6lt
+subject_type: ipd
+---
+<!-- aw-managed: review metadata lives in .aw/records/meta/o7k6lt.jsonl; use aw show o7k6lt; agents read .aw/AGENT_QUICKSTART.md -->
 # Review findings: plan o7k6lt
-
-- Subject-Id: o7k6lt
-- Subject-Type: ipd
-- Reviewed-At: 2026-09-26
-- Reviewer: opencode/its_direct/pt3-claude-opus-5-1m-us
-- Verdict: REVIEWED - OPEN QUESTIONS
 
 ## Round 1
 

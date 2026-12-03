@@ -1,11 +1,13 @@
+---
+subject: x75obw
+subject_type: ipd
+---
+<!-- aw-managed: review metadata lives in .aw/records/meta/x75obw.jsonl; use aw show x75obw; agents read .aw/AGENT_QUICKSTART.md -->
 # Review: enforce setid length bounds and dynamic cutover, child x75obw (Set setidlen)
 
-- Subject-Id: x75obw
-- Subject-Type: ipd
-- Reviewed-At: 2026-09-21
-- Reviewer: opencode its_direct/pt3-claude-opus-5-1m-us
-- Verdict: REVIEWED - OPEN QUESTIONS
-- Readiness: no-go
+## Readiness
+
+no-go
 
 ## Round 1
 
@@ -69,8 +71,8 @@ suppression precedent `:830-845`, `LintResult` `:1259-1262`, aggregation `:1314`
 `agent_workflows/specs.py:988,1018`, `agent_workflows/ipd_authoring.py:336`,
 `agent_workflows/research_cmd.py:641`, `agent_workflows/engine.py:6566`,
 `agent_workflows/install_wizard.py:921`, `.aw/config/project.json`, `AGENTS.md` (`:26`, `:109`, `:118`),
-executed plan `ogs6a2`, specs `pqsx96` (`:144`, `:182-200`), `2lcqno`, `20260817-2147-01`,
-`20260802-1904-01`, and `tests/test_config.py`, `tests/test_check_engine.py`, `tests/test_ipd_lint.py`,
+executed plan `ogs6a2`, specs `pqsx96` (`:144`, `:182-200`), `2lcqno`, `20260817-6pw6h5-01`,
+`20260802-wq0s7h-01`, and `tests/test_config.py`, `tests/test_check_engine.py`, `tests/test_ipd_lint.py`,
 `tests/test_awnaming_grammar_and_producers.py`.
 
 ### Findings

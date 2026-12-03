@@ -1,10 +1,8 @@
-- Id: 5114n4
-- Status: parked
-- Set: agent-comms-trust
-- Priority: low
-- Work-Kind: feature
-- Summary: Verifiable message provenance for agent-comms (signed messages / append-only log / allowlist) to make trust tiers enforceable
+---
+id: 5114n4
+status: parked
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/5114n4.jsonl; use `aw show 5114n4`; agents read .aw/AGENT_QUICKSTART.md -->
+## Summary
 
-## Workflow history
-- 2026-11-09 note (aw backlog): proofread per the technical writing standard (spec ecmw83 R-08); meaning unchanged
-- 2026-08-15 created (aw backlog): Verifiable message provenance for agent-comms (signed messages / append-only log / allowlist) to make trust tiers enforceable
+Verifiable message provenance for agent-comms (signed messages / append-only log / allowlist) to make trust tiers enforceable

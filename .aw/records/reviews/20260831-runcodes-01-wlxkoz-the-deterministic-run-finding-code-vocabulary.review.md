@@ -1,10 +1,9 @@
+---
+subject: wlxkoz
+subject_type: ipd
+---
+<!-- aw-managed: review metadata lives in .aw/records/meta/wlxkoz.jsonl; use aw show wlxkoz; agents read .aw/AGENT_QUICKSTART.md -->
 # Review: The deterministic run finding-code vocabulary over the shipped evidence and recovery layer
-
-- Subject-Id: wlxkoz
-- Subject-Type: ipd
-- Reviewed-At: 2026-08-31
-- Reviewer: opencode/its_direct/pt3-claude-opus-5-1m-us
-- Verdict: REVIEWED - OPEN QUESTIONS
 
 ## Round 1
 

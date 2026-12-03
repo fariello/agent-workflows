@@ -1,18 +1,8 @@
 ---
 id: x0spmh
-created: 20260829
-set: sessalloc
-order: 00
-topic: [session-allocation, cost-model, prompt-caching, multi-agent-runner, orchestration]
-model: gpt56
-kind: research-report
 status: todo
-outcome: none-yet
-summary: GPT-5.6 evidence-based session-allocation policy for aw oc run: fresh session per isolated execute turn, workspace-bound sessions, and context-pack compilation as the real cost lever
-consumed-by: []
-priority: high
 ---
-
+<!-- aw-managed: metadata lives in .aw/records/meta/x0spmh.jsonl; use `aw show x0spmh`; agents read .aw/AGENT_QUICKSTART.md -->
 # Session Allocation for Autonomous Agent Runners
 
 *Decision-ready design study for `agent-workflows`*
@@ -22,6 +12,10 @@ priority: high
 **Repository snapshot inspected:** `fariello/agent-workflows` at commit `8d1bcd5160f39b2b60e953902d764f401591039d`
 **Research and pricing checked:** 2026-08-29 UTC
 **Terminology:** This document uses **runner** and **run** terminology throughout.
+
+## Summary
+
+GPT-5.6 evidence-based session-allocation policy for aw oc run: fresh session per isolated execute turn, workspace-bound sessions, and context-pack compilation as the real cost lever
 
 ### Evidence labels
 

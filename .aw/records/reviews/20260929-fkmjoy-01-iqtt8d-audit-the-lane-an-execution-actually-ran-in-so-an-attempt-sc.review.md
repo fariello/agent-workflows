@@ -1,10 +1,9 @@
+---
+subject: iqtt8d
+subject_type: ipd
+---
+<!-- aw-managed: review metadata lives in .aw/records/meta/iqtt8d.jsonl; use aw show iqtt8d; agents read .aw/AGENT_QUICKSTART.md -->
 # Review findings: plan iqtt8d
-
-- Subject-Id: iqtt8d
-- Subject-Type: ipd
-- Reviewed-At: 2026-09-30
-- Reviewer: opencode/its_direct/pt3-claude-opus-5-1m-us
-- Verdict: APPROVE WITH REVISIONS APPLIED
 
 ## Round 1
 

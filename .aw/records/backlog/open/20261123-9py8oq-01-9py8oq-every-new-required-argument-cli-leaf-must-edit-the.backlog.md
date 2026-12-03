@@ -1,15 +1,13 @@
-- Id: 9py8oq
-- Status: open
-- Set: 9py8oq
-- Work-Kind: followup
-- Priority: low
-- Summary: Every new required-argument CLI leaf must edit the hardcoded REQUIRED_LEAVES count in tests/test_usage_refusal_agent_record.py, which plans never list in Scope-Paths (hit by h06gs7, a5ijjx, 724acb)
-- Short-Description: Every new required-argument CLI leaf must edit the hardcoded REQUIRED_LEAVES count in tests/test_usage_refusal_agent_record.py, which plans never list in Scope-Paths (hit by h06gs7, a5ijjx, 724acb)
-
+---
+id: 9py8oq
+status: open
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/9py8oq.jsonl; use `aw show 9py8oq`; agents read .aw/AGENT_QUICKSTART.md -->
 > Write and proofread this backlog item per the technical writing standard, `.aw/system/workflows/technical-writing/technical-writing.md` (`.agents/workflows/technical-writing/technical-writing.md` in a legacy-layout install), including requirement 12 (diagrams).
 
-## Workflow history
-- 2026-11-23 created (aw backlog): Every new required-argument CLI leaf must edit the hardcoded REQUIRED_LEAVES count in tests/test_usage_refusal_agent_record.py, which plans never list in Scope-Paths (hit by h06gs7, a5ijjx, 724acb)
+## Summary
+
+Every new required-argument CLI leaf must edit the hardcoded REQUIRED_LEAVES count in tests/test_usage_refusal_agent_record.py, which plans never list in Scope-Paths (hit by h06gs7, a5ijjx, 724acb)
 
 ## Problem
 

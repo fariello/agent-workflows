@@ -1,10 +1,9 @@
+---
+subject: k6twdf
+subject_type: ipd
+---
+<!-- aw-managed: review metadata lives in .aw/records/meta/k6twdf.jsonl; use aw show k6twdf; agents read .aw/AGENT_QUICKSTART.md -->
 # Review findings: plan k6twdf
-
-- Subject-Id: k6twdf
-- Subject-Type: ipd
-- Reviewed-At: 2026-10-15
-- Reviewer: opencode/its_direct/pt3-claude-opus-5.5-1m-us
-- Verdict: APPROVE WITH REVISIONS APPLIED
 
 ## Round 1
 

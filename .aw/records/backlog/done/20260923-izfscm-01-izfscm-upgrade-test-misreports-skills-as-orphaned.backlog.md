@@ -1,17 +1,8 @@
-- Id: izfscm
-- Status: done
-- Graduated-To: upgrehearse
-- Blocks-Release: next
-- Set: izfscm
-- Priority: medium
-- Work-Kind: bug
-- Summary: aw_upgrade_test.py probe reports .agents/skills as 'orphaned-skills ... unreferenced duplicates' but that directory is the INTENDED skills location for both layouts, so the harness advises deleting live install output
-
-## Workflow history
-- 2026-09-27 set (aw backlog): closed by aw oc run: IPD sbo3hl executed (every IPD carrier is executed and this run executed .aw/records/plans/executed/20260926-upgrehearse-02-sbo3hl-stop-the-upgrade-rehearsal-calling-the-live-agents-skills-in.ipd.md); evidence .aw/records/plans/executed/20260926-upgrehearse-02-sbo3hl-stop-the-upgrade-rehearsal-calling-the-live-agents-skills-in.ipd.md
-- 2026-09-26 graduated (aw set): Graduated 2026-09-26 into plan sbo3hl (Set upgrehearse), re-verified live at HEAD.
-- 2026-09-23 created (aw backlog): aw_upgrade_test.py probe reports .agents/skills as 'orphaned-skills ... unreferenced duplicates' but that directory is the INTENDED skills location for both layouts, so the harness advises deleting live install output
-
+---
+id: izfscm
+status: done
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/izfscm.jsonl; use `aw show izfscm`; agents read .aw/AGENT_QUICKSTART.md -->
 Found while executing plan z1yefm (migleftover Order 01).
 
 WHAT IS WRONG
@@ -43,3 +34,7 @@ SUGGESTED FIX
 Drop the `orphaned-skills` observation, or invert it: `.agents/skills` SURVIVING a migration is
 the correct outcome, and its DISAPPEARANCE is the reportable defect. Read the expected path from
 `engine.resolve_skills_dir` so the harness cannot drift from the installer again.
+
+## Summary
+
+aw_upgrade_test.py probe reports .agents/skills as 'orphaned-skills ... unreferenced duplicates' but that directory is the INTENDED skills location for both layouts, so the harness advises deleting live install output

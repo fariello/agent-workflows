@@ -2,7 +2,7 @@
 
 This module implements storage backend resolution (`home`, `companion`, `repository`),
 safety boundary validation, and truthful durability state reporting specified by
-``.agents/docs/specs/20260809-2211-01-aw-project-layout-storage-wizard-and-state.spec.md`` Section 5 & 6.
+``.agents/docs/specs/20260809-kso0s4-01-kso0s4-aw-project-layout-storage-wizard-and-state.spec.md`` Section 5 & 6.
 
 Invariants:
 - TRUTHFUL DURABILITY: A configured remote alone remains a neutral observable fact. The

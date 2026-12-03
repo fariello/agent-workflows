@@ -1,17 +1,13 @@
 ---
 id: wusyd6
-created: 20260802
-set: durable-record-discretion-and-non-amplification
-order: 00
-topic: []
-model:
-kind: requirements
 status: reference
-outcome: informational
-summary: Migrated from 20260802-durable-record-discretion-and-non-amplification-00-wusyd6-durable-record-discretion-and-non-amplification.requirements.md.
-consumed-by: []
 ---
+<!-- aw-managed: metadata lives in .aw/records/meta/wusyd6.jsonl; use `aw show wusyd6`; agents read .aw/AGENT_QUICKSTART.md -->
 # Requirements for Durable-Record Discretion and Non-Amplification in `agent-workflows`
+
+## Summary
+
+Migrated from 20260802-durable-record-discretion-and-non-amplification-00-wusyd6-durable-record-discretion-and-non-amplification.requirements.md.
 
 ## Purpose
 

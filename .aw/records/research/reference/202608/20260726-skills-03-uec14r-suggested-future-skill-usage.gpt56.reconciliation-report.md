@@ -1,17 +1,13 @@
 ---
 id: uec14r
-created: 20260802
-set: skills
-order: 03
-topic: []
-model: gpt56
-kind: reconciliation-report
 status: reference
-outcome: informational
-summary: Migrated from 20260726-skills-03-uec14r-suggested-future-skill-usage.gpt56.reconciliation-report.md.
-consumed-by: []
 ---
+<!-- aw-managed: metadata lives in .aw/records/meta/uec14r.jsonl; use `aw show uec14r`; agents read .aw/AGENT_QUICKSTART.md -->
 # Reconciliation of the Three Suggested Future Skill Usage Reports
+
+## Summary
+
+Migrated from 20260726-skills-03-uec14r-suggested-future-skill-usage.gpt56.reconciliation-report.md.
 
 ## Executive synthesis
 

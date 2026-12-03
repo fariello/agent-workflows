@@ -1,13 +1,13 @@
-- Id: rvxmzz
-- Status: done
-- Set: companion-bugs
-- Work-Kind: bug
-- Priority: high
-- Summary: Fix public-target-private-companion records split-brain, target-repo leaks, and diagnostics
-- Short-Description: Fix public-target-private-companion records split-brain, target-repo leaks, and diagnostics
-- Blocks-Release: next
-
+---
+id: rvxmzz
+status: done
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/rvxmzz.jsonl; use `aw show rvxmzz`; agents read .aw/AGENT_QUICKSTART.md -->
 > Write and proofread this backlog item per the technical writing standard, `.aw/system/workflows/technical-writing/technical-writing.md` (`.agents/workflows/technical-writing/technical-writing.md` in a legacy-layout install), including requirement 12 (diagrams).
+
+## Summary
+
+Fix public-target-private-companion records split-brain, target-repo leaks, and diagnostics
 
 ## Problem
 
@@ -52,9 +52,3 @@ flowchart LR
    - Integration conformance checks (including `check.ipd-uncarried-obligation`) must resolve sibling carriers against the companion records root so valid sibling carriers never trigger false-positive `fail-merge`.
    - Record outputs produced by a lane (revised IPDs, `.review.md` files, executed-plan transitions) must be integrated into the companion repository (`<repo>.aw/records/` and its companion Git history), and the target repository integration gate must refuse to merge any `.aw/records/**` path into the public target `main` branch.
 7. **Behavioral regression tests:** Automated tests must install a `public-target-private-companion` repository in a temporary directory and verify criteria 1 through 6 end-to-end by running the CLI and runner integration code against real temporary target + companion Git repositories and asserting on exit codes, outputs, carrier resolution, and Git state in both repositories.
-
-## Workflow history
-- 2026-11-21 done (aw backlog): closed by aw agy run: IPD p47398 executed (every IPD carrier is executed and this run executed .aw/records/plans/executed/20261121-companion-bugs-00-p47398-fix-public-target-private-companion-records-split-brain-cont.ipd.md, .aw/records/plans/executed/20261121-companion-bugs-02-pbdtss-unified-companion-records-resolution-across-doctor-check-eng.ipd.md, .aw/records/plans/executed/20261121-companion-bugs-03-v8tqje-companion-safe-runner-prompts-record-routing-and-public-targ.ipd.md); evidence .aw/records/plans/executed/20261121-companion-bugs-02-pbdtss-unified-companion-records-resolution-across-doctor-check-eng.ipd.md
-- 2026-11-21 graduated (aw set): graduated to companion-bugs IPD set (p47398, mnsbzt, pbdtss, v8tqje)
-- 2026-11-21 created (aw backlog): Fix public-target-private-companion records split-brain, target-repo leaks, and diagnostics
-- 2026-11-21 updated: added four companion-mode runner and installer defects observed in run-20261121T055224Z-1705064 (false-positive check.ipd-uncarried-obligation fail-merge, runner attempting to merge private records into public target main, broken R1 prompt purity, and empty companion .aw/records decoy directory)

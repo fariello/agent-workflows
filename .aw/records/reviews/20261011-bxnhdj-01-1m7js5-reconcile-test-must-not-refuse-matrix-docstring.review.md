@@ -1,10 +1,9 @@
+---
+subject: 1m7js5
+subject_type: ipd
+---
+<!-- aw-managed: review metadata lives in .aw/records/meta/1m7js5.jsonl; use aw show 1m7js5; agents read .aw/AGENT_QUICKSTART.md -->
 # Review: Reconcile test_must_not_refuse_matrix docstring with Order 02 plans selector routing
-
-- Subject-Id: 1m7js5
-- Subject-Type: ipd
-- Reviewed-At: 2026-10-12
-- Reviewer: opencode its_direct/pt3-claude-opus-5.5-1m-us
-- Verdict: APPROVE WITH REVISIONS APPLIED
 
 ## Round 1
 

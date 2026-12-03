@@ -1,17 +1,8 @@
 ---
 id: 8tcq84
-created: 20261017
-set: plainlang
-order: 01
-topic: []
-model: opus55high
-kind: research-report
 status: todo
-outcome: none-yet
-summary: Response to ng0ga4 by opus55high: can written instructions make an agent write plain language, and what should agent-workflows do
-consumed-by: []
 ---
-
+<!-- aw-managed: metadata lives in .aw/records/meta/8tcq84.jsonl; use `aw show 8tcq84`; agents read .aw/AGENT_QUICKSTART.md -->
 <!-- aw-adopt: provenance -->
 > EXTERNAL PROVENANCE. This document was adopted from the gitignored `.aw/inbox/` raw-drop
 > lane on 20261017 by `aw adopt`. Original filename: `20261017-plain-language-reporting-instructions.opencode.opus-5.5-high.md`.
@@ -36,6 +27,10 @@ wrote the "races under xdist" message. My view of my own failure mode is exactly
 introspective report the prompt warns is unreliable. Weigh my [REASONING] accordingly.
 
 ---
+
+## Summary
+
+Response to ng0ga4 by opus55high: can written instructions make an agent write plain language, and what should agent-workflows do
 
 ## 0. Bottom line
 

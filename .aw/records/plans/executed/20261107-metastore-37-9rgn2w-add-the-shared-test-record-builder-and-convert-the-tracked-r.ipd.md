@@ -1,31 +1,17 @@
+---
+id: 9rgn2w
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/9rgn2w.jsonl; use `aw show 9rgn2w`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Add the shared test record builder and convert the tracked record fixtures
 
-- Date: 2026-11-07
-- Kind: child
-- Concern: Spec `4sd62s` section 6 requires that test data be written by ONE shared record builder in phase B, so that the cutover (Order 13) changes the builder and not hundreds of test files. Measured 2026-11-07 at `ac76110f4`: 323 Python files under `tests/` carry 6,820 F-01 legacy lines, 92 private record-building helpers live in 62 test modules, `support.ready_plan_text` has 30 calls in 15 modules, and 26 tracked `.md` fixtures carry `- Id:` or `- Status:` bullets. Part 1 of the split of `59aiyh` (Order 10): this part captures every baseline, builds and tests the builder, and converts the tracked fixtures; Orders 38 to 40 (`x05v02`, `7qxey9`, `nbfg7w`) move the test modules onto it in subsets of at most 25 modules each.
-- Scope: FINISHING PART after the round-3 split (2026-11-09, research `nj8zdp` guidance): confirm the tracked-fixture conversion (E-10, reduced) and run, commit (E-14). The baselines and builder moved to `j6o96i`, the builder tests to `ijpay0`, the fixture conversions to `7fpc8v`, `z4x192`, `9zcuyh` and `b3eilr`. Before the round-3 split: `59aiyh` E-13 (baselines), E-01 (the builder), E-02 (its tests) and E-10 (tracked `.md` fixtures), carried verbatim with their original ids so their cross-references stay valid, plus a finishing commit item E-14. EXCLUDES: every test-module batch (Orders 38 to 40 and `59aiyh` E-09); the switch-point proof, the F-06 census and the full-suite comparison (`59aiyh` E-11, E-12); changing production code; the review-pilot corpus (`tests/fixtures/review-pilot/plans/`, kept literal); the log format (Order 13).
-- Scope-Paths: .aw/records/plans/pending/20261107-metastore-37-9rgn2w-add-the-shared-test-record-builder-and-convert-the-tracked-r.ipd.md
-- Item-Dependencies: executed:g5hpbb, executed:tve77h, executed:xexn45, executed:j6o96i, executed:ijpay0, executed:7fpc8v, executed:z4x192, executed:9zcuyh, executed:b3eilr
-- Status: executed
-- Readiness: go-pending-approval
-- Review-Depth: complex
-- From-Spec: 4sd62s
-- Work-Kind: feature
-- Priority: high
-- Blocks-Release: next
-- Set: metastore
-- Order: 37
-- Highest E allocated: 14
-- Author: opencode its_direct/pt3-claude-opus-5.5-1m-us
-- Id: 9rgn2w
+## Concern
 
-## Workflow history
-- 2026-11-21 executed (aw agy run model=gemini-4-neon-high): aw agy run self-finalize: 9rgn2w verified (set metastore, attempt 1).
-- 2026-11-16 approved (aw set): status set to approved
+Spec `4sd62s` section 6 requires that test data be written by ONE shared record builder in phase B, so that the cutover (Order 13) changes the builder and not hundreds of test files. Measured 2026-11-07 at `ac76110f4`: 323 Python files under `tests/` carry 6,820 F-01 legacy lines, 92 private record-building helpers live in 62 test modules, `support.ready_plan_text` has 30 calls in 15 modules, and 26 tracked `.md` fixtures carry `- Id:` or `- Status:` bullets. Part 1 of the split of `59aiyh` (Order 10): this part captures every baseline, builds and tests the builder, and converts the tracked fixtures; Orders 38 to 40 (`x05v02`, `7qxey9`, `nbfg7w`) move the test modules onto it in subsets of at most 25 modules each.
 
-- 2026-11-14 reviewed (antigravity/gemini): APPROVE WITH REVISIONS APPLIED; PR-001..PR-003 FIXED
-- 2026-11-09 note (opencode its_direct/pt3-claude-opus-5.5-1m-us): round-3 split per research nj8zdp; items E-13, E-01, E-02 and the conversions of E-10 moved to j6o96i, ijpay0, 7fpc8v, z4x192, 9zcuyh, b3eilr; E-10 reduced to the completeness check; Highest E allocated kept at 14.
-- 2026-11-07 to-review (opencode its_direct/pt3-claude-opus-5.5-1m-us): split from 59aiyh per maintainer step-complexity rule (no single E/V item hides hundreds of steps).
+## Scope
+
+FINISHING PART after the round-3 split (2026-11-09, research `nj8zdp` guidance): confirm the tracked-fixture conversion (E-10, reduced) and run, commit (E-14). The baselines and builder moved to `j6o96i`, the builder tests to `ijpay0`, the fixture conversions to `7fpc8v`, `z4x192`, `9zcuyh` and `b3eilr`. Before the round-3 split: `59aiyh` E-13 (baselines), E-01 (the builder), E-02 (its tests) and E-10 (tracked `.md` fixtures), carried verbatim with their original ids so their cross-references stay valid, plus a finishing commit item E-14. EXCLUDES: every test-module batch (Orders 38 to 40 and `59aiyh` E-09); the switch-point proof, the F-06 census and the full-suite comparison (`59aiyh` E-11, E-12); changing production code; the review-pilot corpus (`tests/fixtures/review-pilot/plans/`, kept literal); the log format (Order 13).
 
 ## Goal
 

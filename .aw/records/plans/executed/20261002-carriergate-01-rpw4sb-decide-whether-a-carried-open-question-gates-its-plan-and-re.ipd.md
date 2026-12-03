@@ -1,30 +1,17 @@
+---
+id: rpw4sb
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/rpw4sb.jsonl; use `aw show rpw4sb`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Decide whether a carried open question gates its plan, and record the answer where the next author reads it
 
-- Date: 2026-10-02
-- Kind: child
-- Concern: Backlog `hc6n7r` reports that `- Carrier: <id6>` on an open question is DOCUMENTATION ONLY: nothing makes the plan wait for the decision it names, so an approved plan with a carried unanswered decision executes, reaches `executed/`, classes `done` in `aw attention`, and the decision window closes having never opened. THE CORE CLAIM REPRODUCES (F-01, F-02, F-03) and the premise behind it is confirmed by symbol (F-04). BUT THE ITEM'S OWN SCOUTED MECHANISM IS FALSIFIED ON THREE SEPARATE POINTS, each measured: its severity reasoning inverts the shipped contract (F-06), the tier it rejects is the only one that does what it wants (F-07), and the edge it proposes as the remedy REFUSES THE EXACT CASE IT CITES on this tree right now (F-08). Its census number is also stale: 22 carried open questions across 19 plans, not 29 across 23 (F-05).
-- Scope: Answer the maintainer's question, and build ONLY the half that does not depend on the answer. TWO deliverables. FIRST, a new `info`-tier `aw check` rule `check.ipd-carrier-ungated` reporting a carried open question whose plan declares no dependency edge on that carrier, so the population is VISIBLE and re-derivable on demand instead of by hand-written script. `info`, not the `warning` the item scouted, because F-06/F-07 measure that `warning` exits 1 and `aw check plans` is a gate this repository enforces fail-closed in CI. SECOND, the documentation the item asks for either way: state in `.aw/records/plans/README.md` AND in the installed template that `Carrier` is a durable-ownership handle and NOT a dispatch gate, and that gating is a separate hand-declared edge. EXCLUDES the enforcement decision itself, which is the maintainer's (OQ-01) and which F-08 shows cannot be implemented as the item proposes. EXCLUDES any change to `evaluate_carrier_obligation`, to the three carrier escapes, to `edge_satisfied`, or to the `aw ipd set approved` gate. EXCLUDES the two adjacent defects this authoring found (F-09, F-10), whose carriers are named.
-- Scope-Paths: agent_workflows/check_engine.py, .aw/records/plans/README.md, .aw/system/workflows/templates/plans-README.md, tests/test_carrier_ungated_rule.py
-- Item-Dependencies: none
-- Status: executed
-- Readiness: go-pending-approval
-- Work-Kind: followup
-- Priority: low
-- From-Backlog: hc6n7r
-- Set: carriergate
-- Order: 1
-- Highest E allocated: 05
-- Author: opencode its_direct/pt3-claude-opus-5-1m-us
-- Id: rpw4sb
+## Concern
 
-## Workflow history
-- 2026-10-08 executed (aw agy run model=Gemini-3.8-Flash-High): aw agy run self-finalize: rpw4sb verified (set carriergate, attempt 1).
-- 2026-10-07 approved (aw set): status set to approved
-- 2026-10-07 reviewed (aw set): status transition for the /plan-review record below
+Backlog `hc6n7r` reports that `- Carrier: <id6>` on an open question is DOCUMENTATION ONLY: nothing makes the plan wait for the decision it names, so an approved plan with a carried unanswered decision executes, reaches `executed/`, classes `done` in `aw attention`, and the decision window closes having never opened. THE CORE CLAIM REPRODUCES (F-01, F-02, F-03) and the premise behind it is confirmed by symbol (F-04). BUT THE ITEM'S OWN SCOUTED MECHANISM IS FALSIFIED ON THREE SEPARATE POINTS, each measured: its severity reasoning inverts the shipped contract (F-06), the tier it rejects is the only one that does what it wants (F-07), and the edge it proposes as the remedy REFUSES THE EXACT CASE IT CITES on this tree right now (F-08). Its census number is also stale: 22 carried open questions across 19 plans, not 29 across 23 (F-05).
 
-- 2026-10-07 /plan-review (opencode its_direct/pt3-claude-opus-5.5-1m-us): APPROVE WITH REVISIONS APPLIED; PR-001 (MEDIUM, fixed: gate no longer orders a duplicate filing of `bs850k`), PR-002 (MEDIUM, fixed: E-05 fixture must create the carrier as a live backlog item so case (e) can exit 0), PR-003 (MEDIUM, fixed: conditional runner/executor finalize ownership and scope-fence wording), PR-004 (LOW, fixed: V-05/E-05 bar on behaviors not a test count; F-07 shell-exit drift noted). Review record `.aw/records/reviews/20261002-carriergate-01-rpw4sb-decide-whether-a-carried-open-question-gates-its-plan-and-re.review.md`.
-- 2026-10-02 to-review (opencode its_direct/pt3-claude-opus-5-1m-us): Authored from backlog `hc6n7r`. EVERY measurement was taken fresh in this lane at HEAD `cf51dc513`; none was transcribed from the item. The item's CORE GAP REPRODUCES (F-01 through F-04) and is worth closing. THREE OF ITS SCOUTED DESIGN CLAIMS ARE FALSIFIED AND I DID NOT BUILD WHAT IT ASKED FOR: (a) it says register `warning` "NOT `error`" to avoid turning `aw check` red, but `artifact_core.drift_exit_code` exempts ONLY `info`, so `warning` exits 1 exactly as `error` does (F-06) and its stated goal selects `info`, the tier it did not consider; (b) `aw check plans` is ALREADY exit 1 on this tree with 27 error findings, so the premise that a new tier would newly redden it is wrong in both directions (F-07); (c) its proposed `state:backlog:done:<id6>` edge REFUSES RIGHT NOW for 15 of the 22 measured rows, because `edge_satisfied` demands an EXACT status and 15 carriers are `graduated`, not `done` (F-08) - the mechanism it scouts would block plans on a decision that has already been handed off. Its census is also stale (22/19, not 29/23, F-05). I therefore built the VISIBILITY half plus the documentation, and left the enforcement direction to the maintainer in OQ-01 with the measurement that decides it. I did NOT resolve OQ-01 myself: the item states in terms that the decision is the maintainer's because it sits on the boundary the 2026-09-10 ruling drew, and nothing in the repository answers whether waiting honors or evades that ruling. AUTHORING ALSO FOUND TWO ADJACENT DEFECTS the item does not mention: a live runner bug silently disabling the review-findings dependency gate (F-09), FILED as backlog `bs850k` (`bug`, `- Blocks-Release: next`) rather than folded into this plan's fence; and the installed plans README template carrying NO carrier documentation at all (F-10), which IS in scope because the item's "NO" branch asks for a statement "beside the Carrier documentation" and a new target repo has none to sit beside.
-- 2026-10-02 draft (opencode its_direct/pt3-claude-opus-5-1m-us): created.
+## Scope
+
+Answer the maintainer's question, and build ONLY the half that does not depend on the answer. TWO deliverables. FIRST, a new `info`-tier `aw check` rule `check.ipd-carrier-ungated` reporting a carried open question whose plan declares no dependency edge on that carrier, so the population is VISIBLE and re-derivable on demand instead of by hand-written script. `info`, not the `warning` the item scouted, because F-06/F-07 measure that `warning` exits 1 and `aw check plans` is a gate this repository enforces fail-closed in CI. SECOND, the documentation the item asks for either way: state in `.aw/records/plans/README.md` AND in the installed template that `Carrier` is a durable-ownership handle and NOT a dispatch gate, and that gating is a separate hand-declared edge. EXCLUDES the enforcement decision itself, which is the maintainer's (OQ-01) and which F-08 shows cannot be implemented as the item proposes. EXCLUDES any change to `evaluate_carrier_obligation`, to the three carrier escapes, to `edge_satisfied`, or to the `aw ipd set approved` gate. EXCLUDES the two adjacent defects this authoring found (F-09, F-10), whose carriers are named.
 
 ## Goal
 

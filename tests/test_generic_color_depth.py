@@ -243,20 +243,17 @@ class GenericColorDepthTests(_DepthTestBase):
             plans_dir = Path(fixture_dir) / ".aw" / "records" / "plans" / "pending"
             plans_dir.mkdir(parents=True, exist_ok=True)
 
-            backlog_dir = Path(fixture_dir) / ".aw" / "records" / "backlog" / "open"
-            backlog_dir.mkdir(parents=True, exist_ok=True)
-            (backlog_dir / "20261001-test01-01-test01-sample.backlog.md").write_text(
-                RecordBuilder().backlog(
-                    id6="test01",
-                    status="open",
-                    set="test01",
-                    priority="low",
-                    work_kind="chore",
-                    summary="Sample",
-                    history=["- 2026-01-01 created (aw backlog): fixture"],
-                    text_only=True,
-                ),
-                encoding="utf-8",
+            RecordBuilder(Path(fixture_dir)).backlog(
+                id6="test01",
+                status="open",
+                set="test01",
+                order=1,
+                when="2026-10-01",
+                slug="sample",
+                priority="low",
+                work_kind="chore",
+                summary="Sample",
+                history=["- 2026-01-01 created (aw backlog): fixture"],
             )
 
             child_env = os.environ.copy()

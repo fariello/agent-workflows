@@ -1,10 +1,9 @@
+---
+subject: p0l1to
+subject_type: ipd
+---
+<!-- aw-managed: review metadata lives in .aw/records/meta/p0l1to.jsonl; use aw show p0l1to; agents read .aw/AGENT_QUICKSTART.md -->
 # Review: OpenCode profile management wizard and model selector
-
-- Subject-Id: p0l1to
-- Subject-Type: ipd
-- Reviewed-At: 2026-08-31
-- Reviewer: opencode/its_direct/pt3-claude-opus-5-1m-us
-- Verdict: REVIEWED - OPEN QUESTIONS
 
 ## Round 1
 

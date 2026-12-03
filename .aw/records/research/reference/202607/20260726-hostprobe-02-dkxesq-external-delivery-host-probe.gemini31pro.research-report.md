@@ -1,19 +1,15 @@
 ---
 id: dkxesq
-created: 20260726
-set: hostprobe
-order: 02
-topic: []
-model: gemini31pro
-kind: research-report
 status: reference
-outcome: adopted
-summary: Migrated from 20260726-hostprobe-02-dkxesq-external-delivery-host-probe.gemini31pro.research-report.md.
-consumed-by: []
 ---
+<!-- aw-managed: metadata lives in .aw/records/meta/dkxesq.jsonl; use `aw show dkxesq`; agents read .aw/AGENT_QUICKSTART.md -->
 # AI Coding-Agent Host Resolution Report: Out-of-Repo Workflows
 
 *Note: As an AI assistant restricted from executing live local file-system tests or performing live web-scraping for this specific query, this report is synthesized from architectural documentation, known framework constraints, and host capabilities as of mid-2026. Negative and unknown results are explicitly flagged where physical test fixtures (e.g., generating `PROBE-OK.txt`) are required to confirm undocumented behavioral edge cases.*
+
+## Summary
+
+Migrated from 20260726-hostprobe-02-dkxesq-external-delivery-host-probe.gemini31pro.research-report.md.
 
 ## 1. Executive Summary
 

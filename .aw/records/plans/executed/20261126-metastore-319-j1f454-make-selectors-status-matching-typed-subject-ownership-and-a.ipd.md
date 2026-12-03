@@ -1,36 +1,19 @@
+---
+id: j1f454
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/j1f454.jsonl; use `aw show j1f454`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Make selectors status matching, typed-subject ownership, and artifact_rename to-id6 log-aware in the cutover code patch
-
-- Date: 2026-11-26
-- Kind: child
-- Concern: Backlog `ldfefd` (metastore cutover test conversion) and batch E test-conversion plan `qi0kl6` (F-05 and resolved OQ-01, split per maintainer answer to `run-20261126T055808Z-863961` question `05-qi0kl6-a1-batch-e-production-log-aware-gaps` into two prerequisite production-fix plans ahead of `qi0kl6`): inside `.aw/system/cutover/metastore-code.cutover.patch`, two selector and rename paths still rely on pre-cutover inline fields and break on post-cutover log-format records. First, `agent_workflows/selectors.py::_state_matches_status` and `_read_status` read only `legacy_raw_status` (returning `False` or `None` on log-format records whose status lives in `st.status` with `legacy_raw_status is None`), so `selectors.resolve(..., <status>)` and `aw find <type> <status>` never match status on log-format records; `selectors.py::_read_id` (driving `declared_id6`, `declares_id6`, and `id6_ownership`) and `resolve`'s `_states()` fallback omit prompt-mirror and BOM handling, causing `id6_ownership` to misclassify post-cutover staged prompts as `slot-only`; and `selectors.py::_declares_typed_subject` reads inline bullets only, missing spec `4sd62s` Section 4.1a `.review.md` YAML mirrors (`subject: <id6>`) and log-stored typed references (`subject_id`, `target_id`, `references`, `from_backlog`, `from_spec`, `reviewed_id`). Second, `agent_workflows/artifact_rename.py::run_rename_generic` (`--to-id6 --apply` on unlogged legacy or dated files where `log_id6 is None`) calls `artifact_meta.append` with an `op: "checkpoint"` event on a nonexistent `meta/<id6>.jsonl` (defaulting `art_type` to `"ipd"` and lacking a `create` event) and omits `.aw/records/meta/<id6>.jsonl` from `touched`, while `_read_existing_id6`, `_existing_type_id6s`, and `_id6_write_message` inspect legacy bullets only instead of post-cutover YAML and prompt mirrors.
-- Scope: In an isolated scratch worktree `.aw/state/j1f454/scratch` with both cutover patches applied (including earlier prerequisite and test-batch plans `hdwqex`, `89mtbl`, `nv3upa`, `fljn9b`, `cugg3w`, `szykgd`, `psm9ac`, `otin36`, `x8id25`, `p109wy`, `q6fiws`, and `e0g2gt`), make `agent_workflows/selectors.py` (`_state_matches_status`, `_read_status`, `_read_id`, `resolve._states` fallback, `_declares_typed_subject`) and `agent_workflows/artifact_rename.py` (`run_rename_generic` `--to-id6` path, `_read_existing_id6`, `_existing_type_id6s`, `_id6_write_message`) log-aware while keeping legacy parity intact. Add and pass core behavioral test module `tests/test_cutover_log_selectors_and_rename.py` in the scratch worktree, and regenerate `.aw/system/cutover/metastore-code.cutover.patch`. Make no live code changes outside `- Scope-Paths:`.
-- Scope-Paths: .aw/records/plans/pending/20261126-metastore-319-j1f454-make-selectors-status-matching-typed-subject-ownership-and-a.ipd.md, .aw/system/cutover/metastore-code.cutover.patch
-- Item-Dependencies: executed:q6fiws
-- Status: executed
-- Review-Depth: standard
-- Readiness: go-pending-approval
-- From-Spec: 4sd62s
-- Work-Kind: bug
-- Priority: high
-- From-Backlog: ldfefd
-- Blocks-Release: next
-- Set: metastore
-- Order: 319
-- Highest E allocated: 05
-- Author: antigravity/gemini
-- Id: j1f454
 
 > Write and proofread this plan per the technical writing standard, `.aw/system/workflows/technical-writing/technical-writing.md` (`.agents/workflows/technical-writing/technical-writing.md` in a legacy-layout install), including requirement 12 (diagrams).
 
-## Workflow history
+## Concern
 
-- 2026-11-27 executed (aw agy run model=Gemini-4-Neon-High): aw agy run self-finalize: j1f454 verified (set metastore, attempt 1).
-- 2026-11-26 same-status (aw set): OQ-02 Option 1: re-chain production-fix plans otin36..3e0vfy ahead of test batches psm9ac..x3mig6
-- 2026-11-26 approved (aw set): status set to approved
-- 2026-11-26 reviewed (aw set): APPROVE WITH REVISIONS APPLIED; PR-001..PR-004 FIXED
-- 2026-11-26 /plan-review (antigravity/gemini): APPROVE WITH REVISIONS APPLIED; PR-001, PR-002, PR-003, PR-004 (all FIXED); review record .aw/records/reviews/20261126-metastore-319-j1f454-make-selectors-status-matching-typed-subject-ownership-and-a.review.md
-- 2026-11-26 to-review (aw set): authored as Order 319 (part 1 of 2) ahead of qi0kl6 per maintainer answer to run-20261126T055808Z-863961 question 05-qi0kl6-a1-batch-e-production-log-aware-gaps
-- 2026-11-26 draft (antigravity/gemini): created.
+Backlog `ldfefd` (metastore cutover test conversion) and batch E test-conversion plan `qi0kl6` (F-05 and resolved OQ-01, split per maintainer answer to `run-20261126T055808Z-863961` question `05-qi0kl6-a1-batch-e-production-log-aware-gaps` into two prerequisite production-fix plans ahead of `qi0kl6`): inside `.aw/system/cutover/metastore-code.cutover.patch`, two selector and rename paths still rely on pre-cutover inline fields and break on post-cutover log-format records. First, `agent_workflows/selectors.py::_state_matches_status` and `_read_status` read only `legacy_raw_status` (returning `False` or `None` on log-format records whose status lives in `st.status` with `legacy_raw_status is None`), so `selectors.resolve(..., <status>)` and `aw find <type> <status>` never match status on log-format records; `selectors.py::_read_id` (driving `declared_id6`, `declares_id6`, and `id6_ownership`) and `resolve`'s `_states()` fallback omit prompt-mirror and BOM handling, causing `id6_ownership` to misclassify post-cutover staged prompts as `slot-only`; and `selectors.py::_declares_typed_subject` reads inline bullets only, missing spec `4sd62s` Section 4.1a `.review.md` YAML mirrors (`subject: <id6>`) and log-stored typed references (`subject_id`, `target_id`, `references`, `from_backlog`, `from_spec`, `reviewed_id`). Second, `agent_workflows/artifact_rename.py::run_rename_generic` (`--to-id6 --apply` on unlogged legacy or dated files where `log_id6 is None`) calls `artifact_meta.append` with an `op: "checkpoint"` event on a nonexistent `meta/<id6>.jsonl` (defaulting `art_type` to `"ipd"` and lacking a `create` event) and omits `.aw/records/meta/<id6>.jsonl` from `touched`, while `_read_existing_id6`, `_existing_type_id6s`, and `_id6_write_message` inspect legacy bullets only instead of post-cutover YAML and prompt mirrors.
+
+## Scope
+
+In an isolated scratch worktree `.aw/state/j1f454/scratch` with both cutover patches applied (including earlier prerequisite and test-batch plans `hdwqex`, `89mtbl`, `nv3upa`, `fljn9b`, `cugg3w`, `szykgd`, `psm9ac`, `otin36`, `x8id25`, `p109wy`, `q6fiws`, and `e0g2gt`), make `agent_workflows/selectors.py` (`_state_matches_status`, `_read_status`, `_read_id`, `resolve._states` fallback, `_declares_typed_subject`) and `agent_workflows/artifact_rename.py` (`run_rename_generic` `--to-id6` path, `_read_existing_id6`, `_existing_type_id6s`, `_id6_write_message`) log-aware while keeping legacy parity intact. Add and pass core behavioral test module `tests/test_cutover_log_selectors_and_rename.py` in the scratch worktree, and regenerate `.aw/system/cutover/metastore-code.cutover.patch`. Make no live code changes outside `- Scope-Paths:`.
 
 ## Goal
 

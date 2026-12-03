@@ -1,10 +1,9 @@
+---
+subject: h0zljh
+subject_type: ipd
+---
+<!-- aw-managed: review metadata lives in .aw/records/meta/h0zljh.jsonl; use aw show h0zljh; agents read .aw/AGENT_QUICKSTART.md -->
 # Review: Worker lane containment: adopt spec 7ckptx
-
-- Subject-Id: h0zljh
-- Subject-Type: ipd
-- Reviewed-At: 2026-09-01
-- Reviewer: codex/gpt-5
-- Verdict: REVIEWED
 
 ## Round 1
 

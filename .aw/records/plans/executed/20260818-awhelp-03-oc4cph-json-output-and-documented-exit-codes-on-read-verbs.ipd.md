@@ -1,23 +1,17 @@
+---
+id: oc4cph
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/oc4cph.jsonl; use `aw show oc4cph`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: json output and documented exit codes on read verbs
 
-- Date: 2026-08-18
-- Kind: child
-- Concern: awhelp Order 03 (spec 20260818-1525-01 goal G6; TODO items 4, 10, 13, 14, 29, 31). Goal G6 requires every verb a machine consumer touches to have a machine-readable mode (`--json`/`--agent`) and DOCUMENTED exit codes (0 ok / 1 findings / 2 cannot-run), reusing the existing `drift_exit_code` convention (artifact_core.py:262-266). Today this is uneven on the EXISTING read verbs: `context` has `--agent`, `attention` has `--format json` (attention.py:362), `project status` and `storage status` have `--json`, but the plain read verbs `list` (the repo listing) and `status` (the environment summary) have neither `--json` nor a documented exit-code contract, and the check/index-style verbs do not state their 0/1/2 meaning in help. This Order adds `--json` to the read verbs that lack it (where a machine consumer benefits), makes the check/index-style verbs return 0/1/2 uniformly via `drift_exit_code`, and DOCUMENTS the exit codes in each verb's help/description. It coordinates with Set awcmdsurf, which adds `--json` to the NEW cross-cutting verbs; this Order covers only the EXISTING read verbs.
-- Scope: `agent_workflows/cli.py` (add a `--json` flag to `list` cli.py:532-539 and `status` cli.py:541-543 where sensible; add an exit-code line to the relevant read/check verbs' `_DESCRIPTIONS` / `help=`; emit JSON via `json.dumps` in the dispatch handlers for `list` cli.py:4106 and `status` cli.py:4108), reusing `agent_workflows.artifact_core.drift_exit_code` (artifact_core.py:262) for the check/index verbs, plus a new test `tests/test_json_and_exitcodes.py`. IN: `--json` on the read verbs missing it (`list`/`list-repos`, `status`) reusing `json.dumps`; a uniform 0/1/2 return for the check/index-style read verbs via `drift_exit_code`; the 0/1/2 meaning documented in each such verb's help; a test that a read verb emits valid JSON and returns the documented codes. OUT: the top-level epilog and arg-hungry examples (awhelp Order 02); the jargon rewrite (awhelp Order 01); `--json` on the NEW verbs (`check`/`find`/`index`/...), which Set awcmdsurf owns; any change to what a verb computes (only the OUTPUT FORMAT and documented EXIT contract are added).
-- Status: executed
-- Set: awhelp
-- Order: 3
-- Highest E allocated: 03
-- Author: opencode Opus 4.8 (its_direct/pt3-claude-opus-4.8-1m-us)
-- Id: oc4cph
+## Concern
 
-## Workflow history
+awhelp Order 03 (spec 20260818-syhlhc-01 goal G6; TODO items 4, 10, 13, 14, 29, 31). Goal G6 requires every verb a machine consumer touches to have a machine-readable mode (`--json`/`--agent`) and DOCUMENTED exit codes (0 ok / 1 findings / 2 cannot-run), reusing the existing `drift_exit_code` convention (artifact_core.py:262-266). Today this is uneven on the EXISTING read verbs: `context` has `--agent`, `attention` has `--format json` (attention.py:362), `project status` and `storage status` have `--json`, but the plain read verbs `list` (the repo listing) and `status` (the environment summary) have neither `--json` nor a documented exit-code contract, and the check/index-style verbs do not state their 0/1/2 meaning in help. This Order adds `--json` to the read verbs that lack it (where a machine consumer benefits), makes the check/index-style verbs return 0/1/2 uniformly via `drift_exit_code`, and DOCUMENTS the exit codes in each verb's help/description. It coordinates with Set awcmdsurf, which adds `--json` to the NEW cross-cutting verbs; this Order covers only the EXISTING read verbs.
 
-- 2026-08-18 draft (opencode Opus 4.8 (its_direct/pt3-claude-opus-4.8-1m-us)): created.
-- 2026-08-18 authored (opencode Opus 4.8): Medium-grade from TODO items 4,10,13,14,29,31 (Set awhelp).
-- 2026-08-18 to-review (opencode Opus 4.8): authored + lint-conforming; advanced draft->to-review (readiness, not a review).
-- 2026-08-18 /plan-review (opencode Opus 4.8, RIGOROUS): APPROVE. --json + documented exit codes on read verbs, reusing artifact_core.drift_exit_code (:262); additive; no findings.
-- 2026-08-18 executed (opencode Opus 4.8): E-01..E-03 performed, V pass; --json on list-repos/status + documented 0/1/2 exit codes; full serial suite 1133 passed 1 skipped.
+## Scope
+
+`agent_workflows/cli.py` (add a `--json` flag to `list` cli.py:532-539 and `status` cli.py:541-543 where sensible; add an exit-code line to the relevant read/check verbs' `_DESCRIPTIONS` / `help=`; emit JSON via `json.dumps` in the dispatch handlers for `list` cli.py:4106 and `status` cli.py:4108), reusing `agent_workflows.artifact_core.drift_exit_code` (artifact_core.py:262) for the check/index verbs, plus a new test `tests/test_json_and_exitcodes.py`. IN: `--json` on the read verbs missing it (`list`/`list-repos`, `status`) reusing `json.dumps`; a uniform 0/1/2 return for the check/index-style read verbs via `drift_exit_code`; the 0/1/2 meaning documented in each such verb's help; a test that a read verb emits valid JSON and returns the documented codes. OUT: the top-level epilog and arg-hungry examples (awhelp Order 02); the jargon rewrite (awhelp Order 01); `--json` on the NEW verbs (`check`/`find`/`index`/...), which Set awcmdsurf owns; any change to what a verb computes (only the OUTPUT FORMAT and documented EXIT contract are added).
 
 ## Goal
 
@@ -100,7 +94,7 @@ Findings if you skip one).
 
 ## Spec / documentation sync
 
-Implements spec 20260818-1525-01 goal G6 (machine-readable mode + documented 0/1/2 exit codes) for the existing read verbs; the new verbs are covered by Set awcmdsurf. No AGENTS.md change. No spec status transition (the Set orchestrator advances the spec).
+Implements spec 20260818-syhlhc-01 goal G6 (machine-readable mode + documented 0/1/2 exit codes) for the existing read verbs; the new verbs are covered by Set awcmdsurf. No AGENTS.md change. No spec status transition (the Set orchestrator advances the spec).
 
 ## Open questions
 
@@ -140,4 +134,4 @@ paths (`agent_workflows/cli.py` and `tests/test_json_and_exitcodes.py`) path-sco
 and never pushes. Transition to executed only after `aw ipd lint --phase pre-transition` conforms and
 every V is `pass`. Third Order of Set awhelp; coordinates with Set awcmdsurf (which adds `--json` to the
 NEW verbs) but is independent of awhelp Orders 01/02. On Set completion the orchestrator advances spec
-20260818-1525-01 accordingly.
+20260818-syhlhc-01 accordingly.

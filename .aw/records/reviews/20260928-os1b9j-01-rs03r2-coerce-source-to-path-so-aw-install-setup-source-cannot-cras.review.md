@@ -1,10 +1,9 @@
+---
+subject: rs03r2
+subject_type: ipd
+---
+<!-- aw-managed: review metadata lives in .aw/records/meta/rs03r2.jsonl; use aw show rs03r2; agents read .aw/AGENT_QUICKSTART.md -->
 # Review findings: plan rs03r2
-
-- Subject-Id: rs03r2
-- Subject-Type: ipd
-- Reviewed-At: 2026-09-28
-- Reviewer: opencode/its_direct/pt3-claude-opus-5-1m-us
-- Verdict: APPROVE WITH REVISIONS APPLIED
 
 ## Round 1
 

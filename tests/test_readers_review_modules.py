@@ -42,6 +42,7 @@ import pytest
 from agent_workflows import (
     artifact_adopt,
     artifact_audit,
+    artifact_meta,
     coverage_record,
     orchestrator_readiness,
     production_checks,
@@ -315,6 +316,7 @@ class TestReviewFindingsReaders:
             slug="spec-refinement-sp3002",
             reviewer="tester",
             verdict="REVIEWED - NO MATERIAL IMPROVEMENTS FOUND IN THIS ITERATION",
+            review_kind="refinement",
             rounds=[rf.Round(1, (_finding("SR-01", "low", "fixed"),), ())],
         )
         refinement_reason = rf.review_attestation_missing(tmp_path, "sp3002", "spec")
@@ -422,34 +424,6 @@ class TestArtifactAuditReaders:
 
         # Missing file returns None without raising.
         assert artifact_audit.read_declared_status(tmp_path / "missing.md") is None
-
-    def test_read_declared_status_plan_multi_word_d1(self, tmp_path: Path) -> None:
-        # Decision D-1: PLAN records return canonical normalized `executed` for multi-word
-        # executed status (previously `_STATUS_LINE_RE` returned None).
-        ex_dir = tmp_path / ".aw" / "records" / "plans" / "executed"
-        ex_dir.mkdir(parents=True)
-        multi_plan = ex_dir / "20261109-aud-02-aa1005-multi.ipd.md"
-        multi_plan.write_text(
-            RecordBuilder().plan(
-                id6="aa1005",
-                body="",
-                raw_fields={"Status": "EXECUTED (approved by maintainer)"},
-                text_only=True,
-            ),
-            encoding="utf-8",
-        )
-        assert artifact_audit.read_declared_status(multi_plan) == "executed"
-
-        # Warm the SQLite cache and verify the cached artifact_meta.query path agrees under D-1.
-        from agent_workflows import artifact_meta as _am
-
-        ctx = _am.legacy_context(tmp_path)
-        _am.query(type="ipd", project_context=ctx)
-        assert (Path(ctx.logical_roots["state"]) / "index.db").exists()
-        assert (
-            artifact_audit.read_declared_status(multi_plan, repo_root=tmp_path)
-            == "executed"
-        )
 
     def test_audit_artifact_and_tracked_artifact_verdicts(self, tmp_path: Path) -> None:
         builder = RecordBuilder(tmp_path)
@@ -601,21 +575,30 @@ class TestReviewsModuleAuditReaders:
         )
         rev_dir = tmp_path / ".aw" / "records" / "reviews"
         rev_dir.mkdir(parents=True, exist_ok=True)
-        # Filename carries ref id6 `ref999`, while front matter declares `- Subject-Id: rv2001`.
-        ref_rev = rev_dir / "20261109-revset-03-ref999-distinct-filename.review.md"
-        rf.write_review(
-            ref_rev,
-            subject_id="rv2001",
-            subject_type="ipd",
-            reviewed_at="2026-11-09",
-            reviewer="tester",
-            verdict="APPROVE",
-            rounds=[
-                rf.Round(
-                    1, (_finding("F-3", "low", "fixed"),), (_decision("D-3", "yes"),)
-                )
-            ],
+        # Filename carries ref id6 `ref999`, while the 4.1a mirror declares `subject_id: rv2001`.
+        created_rev = Path(
+            builder.review(
+                "rv2001",
+                subject_type="ipd",
+                when="2026-11-09",
+                set="revset",
+                order=3,
+                slug="distinct-filename",
+                review_ref="ref999",
+                reviewer="tester",
+                verdict="APPROVE",
+                rounds=[
+                    rf.Round(
+                        1,
+                        (_finding("F-3", "low", "fixed"),),
+                        (_decision("D-3", "yes"),),
+                    )
+                ],
+            )
         )
+        ref_rev = rev_dir / "20261109-revset-03-ref999-distinct-filename.review.md"
+        if created_rev != ref_rev:
+            created_rev.rename(ref_rev)
 
         matched, note = reviews._resolve_selector_paths(tmp_path, "rv2001")
         assert matched == [ref_rev]
@@ -725,6 +708,7 @@ class TestReviewsModuleAuditReaders:
             slug="spec-refinement-sp4002",
             reviewer="tester",
             verdict="REVIEWED - NO MATERIAL IMPROVEMENTS FOUND IN THIS ITERATION",
+            review_kind="refinement",
             rounds=[rf.Round(1, (_finding("SR-01", "low", "fixed"),), ())],
         )
         assert _am.query(latest_gate_review_of="sp4002", project_context=ctx) == []
@@ -863,17 +847,91 @@ def _snapshot_plan(
     )
 
 
+def _snapshot_state(
+    *,
+    plan_role: str = "child",
+    scope_paths: str = "agent_workflows/demo.py, docs/demo.spec.md",
+    item_dependencies: str = "executed:ffceq0",
+    status: str = "to-review",
+    priority: str = "medium",
+    work_kind: str = "feature",
+    set_val: str | None = "demo (demo set description)",
+    order: int = 2,
+    id6: str = "sq1001",
+    readiness: str | None = None,
+    review_depth: str | None = None,
+    extra_fields: dict[str, object] | None = None,
+) -> artifact_meta.State:
+    set_id = set_val.split()[0] if set_val else None
+    fields: dict[str, object] = {
+        "title": "Pinning snapshot plan",
+        "plan_role": plan_role,
+        "scope_paths": scope_paths,
+        "item_dependencies": item_dependencies,
+        "status": status,
+        "priority": priority,
+        "work_kind": work_kind,
+        "order": order,
+        "highest_e_allocated": "01",
+        "author": "tester",
+        "created_day": "2026-11-09",
+    }
+    if set_id is not None:
+        fields["set"] = set_id
+    if readiness is not None:
+        fields["readiness"] = readiness
+    if review_depth is not None:
+        fields["review_depth"] = review_depth
+    if extra_fields:
+        fields.update(extra_fields)
+    return artifact_meta.State(
+        id6=id6,
+        type="ipd",
+        status=status,
+        set_id=set_id,
+        order_nn=order,
+        created_day="2026-11-09",
+        fields=fields,
+    )
+
+
 _SNAPSHOT_PLAN = _snapshot_plan()
+_SNAPSHOT_STATE = _snapshot_state()
+_SNAPSHOT_BASE_HISTORY: list[dict[str, object]] = [
+    {
+        "v": 1,
+        "seq": 1,
+        "append": 1,
+        "at": "2026-11-09T00:00:00Z",
+        "actor": {"tool": "tester"},
+        "op": "create",
+        "path": "plans/pending/20261109-demo-02-sq1001-pin.ipd.md",
+        "fields": {"status": "draft"},
+    },
+    {
+        "v": 1,
+        "seq": 2,
+        "append": 2,
+        "at": "2026-11-09T01:00:00Z",
+        "actor": {"tool": "tester"},
+        "op": "transition",
+        "from": "draft",
+        "to": "to-review",
+        "message": "authored.",
+    },
+]
 
 
 class TestReviewSequenceReaders:
     """Pins review_sequence metadata reads (structural_diff, check_S5, verdict_outputs, restore_pre_s7_plan, check_S7)."""
 
     def test_sequence_structural_diff_front_matter_and_body_invariants(self) -> None:
-        assert review_sequence.structural_diff(_SNAPSHOT_PLAN, _SNAPSHOT_PLAN) == (
-            [],
-            [],
-        )
+        assert review_sequence.structural_diff(
+            _SNAPSHOT_PLAN,
+            _SNAPSHOT_PLAN,
+            state_before=_SNAPSHOT_STATE,
+            state_after=_SNAPSHOT_STATE,
+        ) == ([], [])
         assert review_sequence.structural_diff("", "") == ([], [])
         headerless = "# IPD: No metadata\n\n## Goal\nBody only.\n"
         assert review_sequence.structural_diff(headerless, headerless) == ([], [])
@@ -890,19 +948,28 @@ class TestReviewSequenceReaders:
             ({"id6": "sq9999"}, "Id"),
         ):
             changed = _snapshot_plan(**overrides)
-            refused, confirm = review_sequence.structural_diff(_SNAPSHOT_PLAN, changed)
+            changed_state = _snapshot_state(**overrides)
+            refused, confirm = review_sequence.structural_diff(
+                _SNAPSHOT_PLAN,
+                changed,
+                state_before=_SNAPSHOT_STATE,
+                state_after=changed_state,
+            )
             assert len(refused) == 1
             assert f"Front-matter field {expected_name!r} changed" in refused[0]
             assert confirm == []
 
-        # Adding Readiness, Review-Depth, or an unmapped legacy bullet is refused with its field name.
-        with_extra = _snapshot_plan(
+        # Adding Readiness, Review-Depth, or an extra field is refused with its field name.
+        with_extra_state = _snapshot_state(
             readiness="go",
             review_depth="standard",
-            extra_raw={"Custom-Note": "legacy value"},
+            extra_fields={"custom_note": "extra value"},
         )
         refused_extra, confirm_extra = review_sequence.structural_diff(
-            _SNAPSHOT_PLAN, with_extra
+            _SNAPSHOT_PLAN,
+            _SNAPSHOT_PLAN,
+            state_before=_SNAPSHOT_STATE,
+            state_after=with_extra_state,
         )
         assert confirm_extra == []
         assert any("'Readiness'" in msg for msg in refused_extra)
@@ -914,7 +981,12 @@ class TestReviewSequenceReaders:
             "- Expected outcome: sample step works",
             "- Expected outcome: sample step works cleanly",
         )
-        ref_c, conf_c = review_sequence.structural_diff(_SNAPSHOT_PLAN, confirm_edit)
+        ref_c, conf_c = review_sequence.structural_diff(
+            _SNAPSHOT_PLAN,
+            confirm_edit,
+            state_before=_SNAPSHOT_STATE,
+            state_after=_SNAPSHOT_STATE,
+        )
         assert ref_c == []
         assert len(conf_c) == 1
         assert "Expected outcome changed" in conf_c[0]
@@ -927,7 +999,7 @@ class TestReviewSequenceReaders:
             "|---|---|---|---|---|---|---|---|---|\n"
             "| F-01 | high | in-scope | rubric | a.py:1 | unescalated | low | open | pending |\n"
         )
-        # Declared - Id: catches unescalated high finding.
+        # Declared id catches unescalated high finding.
         err = review_sequence.check_S5(
             _SNAPSHOT_PLAN, _SNAPSHOT_PLAN, review_with_high, ""
         )
@@ -951,7 +1023,7 @@ class TestReviewSequenceReaders:
             is None
         )
 
-        # Id-less snippet (no - Id:, no plan_path) does not synthesize a derived id6.
+        # Id-less snippet (no mirror id, no plan_path) does not synthesize a derived id6.
         idless_plan = _snapshot_plan(extra_raw={"Id": None})
         assert (
             review_sequence.check_S5(idless_plan, idless_plan, review_with_high, "")
@@ -974,34 +1046,48 @@ class TestReviewSequenceReaders:
 
     def test_sequence_verdict_outputs_and_restore_pre_s7_plan(self) -> None:
         assert review_sequence.verdict_outputs("") == (None, None, "")
-        assert review_sequence.verdict_outputs(_SNAPSHOT_PLAN) == (
+        assert review_sequence.verdict_outputs(
+            _SNAPSHOT_PLAN, state=_SNAPSHOT_STATE, history=_SNAPSHOT_BASE_HISTORY
+        ) == (
             None,
             "to-review",
             "",
         )
 
-        reviewed_plan = _snapshot_plan(
-            status="reviewed",
-            readiness="GO",
-            history=(
-                "- 2026-11-09 reviewed (tester): /plan-review (tester): APPROVE; ok",
-                *_SNAPSHOT_DEFAULT_HISTORY,
-            ),
+        reviewed_plan = _snapshot_plan(status="reviewed", readiness="GO")
+        reviewed_state = _snapshot_state(status="reviewed", readiness="GO")
+        reviewed_history = [
+            *_SNAPSHOT_BASE_HISTORY,
+            {
+                "v": 1,
+                "seq": 3,
+                "append": 3,
+                "at": "2026-11-09T02:00:00Z",
+                "actor": {"tool": "plan-review"},
+                "op": "review",
+                "review_kind": "gate",
+                "round": 1,
+                "verdict": "APPROVE",
+                "readiness": "go",
+            },
+        ]
+        rd, st, newest = review_sequence.verdict_outputs(
+            reviewed_plan, state=reviewed_state, history=reviewed_history
         )
-        rd, st, newest = review_sequence.verdict_outputs(reviewed_plan)
         assert rd == "go"
         assert st == "reviewed"
         assert "APPROVE" in newest
 
-        bad_readiness = _snapshot_plan(
-            status="reviewed",
-            extra_raw={"Readiness": "invalid-val"},
+        bad_readiness_state = _snapshot_state(
+            status="reviewed", readiness="invalid-val"
         )
-        rd_bad, st_bad, _ = review_sequence.verdict_outputs(bad_readiness)
+        rd_bad, st_bad, _ = review_sequence.verdict_outputs(
+            reviewed_plan, state=bad_readiness_state, history=_SNAPSHOT_BASE_HISTORY
+        )
         assert rd_bad is None
         assert st_bad == "reviewed"
 
-        # restore_pre_s7_plan reverts Status, removes added Readiness, and strips added review history.
+        # restore_pre_s7_plan reverts the in-file mirror status while keeping body edits.
         mutated = reviewed_plan.replace(
             "Pin observable behavior of the snapshot metadata readers.",
             "Pin observable behavior (body edit kept).",
@@ -1015,46 +1101,79 @@ class TestReviewSequenceReaders:
 
     def test_sequence_check_s7_readiness_status_and_exhausted_repair(self) -> None:
         # Condition (a): valid readiness + reviewed + 1 verdict history entry passes.
-        good_a = _snapshot_plan(
-            status="reviewed",
-            readiness="go-pending-approval",
-            history=(
-                "- 2026-11-09 reviewed (tester): /plan-review (tester): APPROVE",
-                *_SNAPSHOT_DEFAULT_HISTORY,
-            ),
+        good_a = _snapshot_plan(status="reviewed", readiness="go-pending-approval")
+        good_a_state = _snapshot_state(
+            status="reviewed", readiness="go-pending-approval"
         )
-        assert (
-            review_sequence.check_S7(_SNAPSHOT_PLAN, good_a, "## Round 1\n", "") is None
-        )
-
-        # Condition (b): no readiness + to-review + exhausted repair in review + 1 verdict entry passes.
-        good_b = _snapshot_plan(
-            history=(
-                "- 2026-11-09 reviewed (tester): /plan-review (tester): REJECT - NEEDS REPLAN",
-                *_SNAPSHOT_DEFAULT_HISTORY,
-            ),
-        )
+        good_a_history = [
+            *_SNAPSHOT_BASE_HISTORY,
+            {
+                "v": 1,
+                "seq": 3,
+                "append": 3,
+                "at": "2026-11-09T02:00:00Z",
+                "actor": {"tool": "plan-review"},
+                "op": "review",
+                "review_kind": "gate",
+                "round": 1,
+                "verdict": "APPROVE",
+                "readiness": "go-pending-approval",
+            },
+        ]
         assert (
             review_sequence.check_S7(
                 _SNAPSHOT_PLAN,
-                good_b,
+                good_a,
+                "## Round 1\n",
+                "",
+                state_before=_SNAPSHOT_STATE,
+                state_after=good_a_state,
+                history_before=_SNAPSHOT_BASE_HISTORY,
+                history_after=good_a_history,
+            )
+            is None
+        )
+
+        # Condition (b): no readiness + to-review + exhausted repair in review + 1 verdict entry passes.
+        good_b_history = [
+            *_SNAPSHOT_BASE_HISTORY,
+            {
+                "v": 1,
+                "seq": 3,
+                "append": 3,
+                "at": "2026-11-09T02:00:00Z",
+                "actor": {"tool": "plan-review"},
+                "op": "review",
+                "review_kind": "gate",
+                "round": 1,
+                "verdict": "REJECT - NEEDS REPLAN",
+            },
+        ]
+        assert (
+            review_sequence.check_S7(
+                _SNAPSHOT_PLAN,
+                _SNAPSHOT_PLAN,
                 "## Round 1\nExhausted orchestrator repair.\n",
                 "",
+                state_before=_SNAPSHOT_STATE,
+                state_after=_SNAPSHOT_STATE,
+                history_before=_SNAPSHOT_BASE_HISTORY,
+                history_after=good_b_history,
             )
             is None
         )
 
         # Invalid readiness value fails closed.
-        bad_rd = _snapshot_plan(
-            status="reviewed",
-            extra_raw={"Readiness": "maybe"},
-            history=(
-                "- 2026-11-09 reviewed (tester): /plan-review (tester): APPROVE",
-                *_SNAPSHOT_DEFAULT_HISTORY,
-            ),
-        )
+        bad_rd_state = _snapshot_state(status="reviewed", readiness="maybe")
         err_bad_rd = review_sequence.check_S7(
-            _SNAPSHOT_PLAN, bad_rd, "## Round 1\n", ""
+            _SNAPSHOT_PLAN,
+            good_a,
+            "## Round 1\n",
+            "",
+            state_before=_SNAPSHOT_STATE,
+            state_after=bad_rd_state,
+            history_before=_SNAPSHOT_BASE_HISTORY,
+            history_after=good_a_history,
         )
         assert err_bad_rd is not None
         assert "One of: (a)" in err_bad_rd
@@ -1064,7 +1183,7 @@ class TestReviewTierReaders:
     """Pins review_tier.tier_facts metadata reads and TODO exclusion."""
 
     def test_tier_facts_reads_kind_set_scope_paths_and_todo_exclusion(self) -> None:
-        facts = review_tier.tier_facts(_SNAPSHOT_PLAN)
+        facts = review_tier.tier_facts(_SNAPSHOT_PLAN, state=_SNAPSHOT_STATE)
         assert facts["kind"] == "child"
         assert facts["in_set"] is True
         assert facts["scope_paths"] == ["agent_workflows/demo.py", "docs/demo.spec.md"]
@@ -1075,12 +1194,12 @@ class TestReviewTierReaders:
 
         # Orchestrator without Set and with TODO-prefixed Scope-Paths.
         for todo_val in ("TODO", "TODO fill in", "TODO(later)", "TODO: pending"):
-            todo_plan = _snapshot_plan(
+            todo_state = _snapshot_state(
                 plan_role="orchestrator",
                 scope_paths=todo_val,
-                extra_raw={"Set": None},
+                set_val=None,
             )
-            f_todo = review_tier.tier_facts(todo_plan)
+            f_todo = review_tier.tier_facts(_SNAPSHOT_PLAN, state=todo_state)
             assert f_todo["kind"] == "orchestrator"
             assert f_todo["in_set"] is False
             assert f_todo["scope_paths"] is None
@@ -1109,73 +1228,93 @@ class TestReviewRereviewReaders:
     def test_rereview_triggers_scope_paths_item_deps_and_empty_inputs(self) -> None:
         assert (
             review_rereview.rereview_triggers(
-                _SNAPSHOT_PLAN, _SNAPSHOT_PLAN, after_r_text=None
+                _SNAPSHOT_PLAN,
+                _SNAPSHOT_PLAN,
+                after_r_text=None,
+                state_start=_SNAPSHOT_STATE,
+                state_now=_SNAPSHOT_STATE,
             )
             == []
         )
         assert review_rereview.rereview_triggers("", "", after_r_text=None) == []
 
-        sp_changed = _snapshot_plan(scope_paths="agent_workflows/demo.py")
+        sp_state = _snapshot_state(scope_paths="agent_workflows/demo.py")
         sp_reasons = review_rereview.rereview_triggers(
-            _SNAPSHOT_PLAN, sp_changed, after_r_text=None
+            _SNAPSHOT_PLAN,
+            _SNAPSHOT_PLAN,
+            after_r_text=None,
+            state_start=_SNAPSHOT_STATE,
+            state_now=sp_state,
         )
         assert len(sp_reasons) == 1
         assert "Scope-Paths changed" in sp_reasons[0]
 
-        dep_changed = _snapshot_plan(
+        dep_state = _snapshot_state(
             item_dependencies="executed:ffceq0, executed:tve77h"
         )
         dep_reasons = review_rereview.rereview_triggers(
-            _SNAPSHOT_PLAN, dep_changed, after_r_text=None
+            _SNAPSHOT_PLAN,
+            _SNAPSHOT_PLAN,
+            after_r_text=None,
+            state_start=_SNAPSHOT_STATE,
+            state_now=dep_state,
         )
         assert len(dep_reasons) == 1
         assert "Item-Dependencies changed" in dep_reasons[0]
 
-        both_changed = _snapshot_plan(
+        both_state = _snapshot_state(
             scope_paths="none",
             item_dependencies="executed:ffceq0, executed:tve77h",
         )
         both_reasons = review_rereview.rereview_triggers(
-            _SNAPSHOT_PLAN, both_changed, after_r_text=None
+            _SNAPSHOT_PLAN,
+            _SNAPSHOT_PLAN,
+            after_r_text=None,
+            state_start=_SNAPSHOT_STATE,
+            state_now=both_state,
         )
         assert len(both_reasons) == 2
 
     def test_rereview_check_limit_s7_readiness_case_and_blocking_oq(self) -> None:
         # Lowercase and uppercase NO-GO with a new Blocking: yes open question pass.
-        for rd_val in ("no-go", "NO-GO"):
-            after_ok = _snapshot_plan(
-                extra_raw={"Readiness": rd_val},
-                open_questions=[
-                    _SNAPSHOT_DEFAULT_OQ,
-                    "",
-                    "### OQ-02: Limit reached\n\n"
-                    "- Blocking: yes\n"
-                    "- Status: open\n"
-                    "- Resolution or deferral rationale: active changes.",
-                ],
-            )
-            assert review_rereview.check_limit_s7(_SNAPSHOT_PLAN, after_ok) is None
-
-        # Wrong or absent Readiness fails.
-        after_go = _snapshot_plan(
-            readiness="go",
+        after_with_oq = _snapshot_plan(
             open_questions=[
                 _SNAPSHOT_DEFAULT_OQ,
                 "",
-                "### OQ-02: Limit reached\n\n- Blocking: yes\n- Status: open",
+                "### OQ-02: Limit reached\n\n"
+                "- Blocking: yes\n"
+                "- Status: open\n"
+                "- Resolution or deferral rationale: active changes.",
             ],
         )
-        err_go = review_rereview.check_limit_s7(_SNAPSHOT_PLAN, after_go)
+        for rd_val in ("no-go", "NO-GO"):
+            after_state = _snapshot_state(readiness=rd_val)
+            assert (
+                review_rereview.check_limit_s7(
+                    _SNAPSHOT_PLAN, after_with_oq, state_after=after_state
+                )
+                is None
+            )
+
+        # Wrong or absent Readiness fails.
+        err_go = review_rereview.check_limit_s7(
+            _SNAPSHOT_PLAN, after_with_oq, state_after=_snapshot_state(readiness="go")
+        )
         assert err_go is not None
         assert "- Readiness: no-go" in err_go
 
-        err_absent = review_rereview.check_limit_s7(_SNAPSHOT_PLAN, _SNAPSHOT_PLAN)
+        err_absent = review_rereview.check_limit_s7(
+            _SNAPSHOT_PLAN, _SNAPSHOT_PLAN, state_after=_SNAPSHOT_STATE
+        )
         assert err_absent is not None
         assert "- Readiness: no-go" in err_absent
 
         # Readiness no-go without a new blocking open question fails.
-        after_no_oq = _snapshot_plan(readiness="no-go")
-        err_no_oq = review_rereview.check_limit_s7(_SNAPSHOT_PLAN, after_no_oq)
+        err_no_oq = review_rereview.check_limit_s7(
+            _SNAPSHOT_PLAN,
+            _SNAPSHOT_PLAN,
+            state_after=_snapshot_state(readiness="no-go"),
+        )
         assert err_no_oq is not None
         assert "Blocking: yes" in err_no_oq
 
@@ -1268,7 +1407,12 @@ class TestOrchestratorReadinessReaders:
             )
         )
 
-        # Id-less legacy plan (no - Id: bullet, timestamp filename) must be skipped (D-3).
+        # Id-less file with no mirror/log must be skipped.
+        cfg_dir = tmp_path / ".aw" / "config"
+        cfg_dir.mkdir(parents=True, exist_ok=True)
+        (cfg_dir / "project.json").write_text(
+            json.dumps({"metadata_schema": 2}) + "\n", encoding="utf-8"
+        )
         idless = (
             tmp_path
             / ".aw"
@@ -1278,58 +1422,7 @@ class TestOrchestratorReadinessReaders:
             / "20260101-1200-03-legacy-no-id.ipd.md"
         )
         idless.write_text(
-            RecordBuilder().plan(
-                title="Legacy without id",
-                when="2026-01-01",
-                plan_role="child",
-                set="alpha",
-                order=3,
-                status="draft",
-                raw_fields={"Id": None},
-                text_only=True,
-            ),
-            encoding="utf-8",
-        )
-
-        # Also enable a legacy .agents/plans tree alongside .aw/records/plans.
-        retention_manifest = (
-            tmp_path
-            / ".aw"
-            / "state"
-            / "durable"
-            / "migrations"
-            / "retention_manifest.json"
-        )
-        retention_manifest.parent.mkdir(parents=True)
-        retention_manifest.write_text("{}\n", encoding="utf-8")
-        legacy_dir = tmp_path / ".agents" / "plans" / "pending"
-        legacy_dir.mkdir(parents=True)
-        legacy_orch = legacy_dir / "20261109-beta-00-or2001-beta-orch.ipd.md"
-        legacy_orch.write_text(
-            RecordBuilder().plan(
-                title="Beta orchestrator",
-                when="2026-11-09",
-                plan_role="orchestrator",
-                set="beta (legacy set)",
-                order=0,
-                status="to-review",
-                id6="or2001",
-                text_only=True,
-            ),
-            encoding="utf-8",
-        )
-        legacy_child = legacy_dir / "20261109-beta-01-ch2001-beta-child.ipd.md"
-        legacy_child.write_text(
-            RecordBuilder().plan(
-                title="Beta child",
-                when="2026-11-09",
-                plan_role="child",
-                set="beta",
-                order=1,
-                status="approved",
-                id6="ch2001",
-                text_only=True,
-            ),
+            "# IPD: Legacy without id\n\n## Goal\n\nNo id.\n",
             encoding="utf-8",
         )
 
@@ -1345,15 +1438,6 @@ class TestOrchestratorReadinessReaders:
             ch1.resolve(),
             ch2.resolve(),
         ]
-
-        assert "beta" in memberships
-        beta = memberships["beta"]
-        assert beta.orchestrator is not None
-        assert beta.orchestrator.id6 == "or2001"
-        assert beta.orchestrator.path.resolve() == legacy_orch.resolve()
-        assert [c.id6 for c in beta.children] == ["ch2001"]
-        assert beta.children[0].status == "approved"
-        assert beta.children[0].path.resolve() == legacy_child.resolve()
 
     def test_orchestrator_review_readiness_tracked_and_untracked_plans(
         self, tmp_path: Path
@@ -1429,29 +1513,6 @@ class TestOrchestratorReadinessReaders:
         assert orch_cached.ready is True
         assert orch_cached.id6 == "or3001"
         assert orch_cached.setid == "gamma"
-
-        # Untracked plan file outside the repo/cache roots uses the read_text fallback (D-3).
-        external_dir = tmp_path / "external"
-        external_dir.mkdir()
-        ext_child = external_dir / "untracked-child.ipd.md"
-        ext_child.write_text(child_p.read_text(encoding="utf-8"), encoding="utf-8")
-        ext_child_res = orchestrator_readiness.review_readiness(
-            repo, ext_child, ask=False
-        )
-        assert ext_child_res.applies is False
-        assert ext_child_res.ready is True
-        assert ext_child_res.id6 == "ch3001"
-        assert ext_child_res.setid == "gamma"
-
-        ext_orch = external_dir / "untracked-orch.ipd.md"
-        ext_orch.write_text(orch_p.read_text(encoding="utf-8"), encoding="utf-8")
-        ext_orch_res = orchestrator_readiness.review_readiness(
-            repo, ext_orch, ask=False
-        )
-        assert ext_orch_res.applies is True
-        assert ext_orch_res.ready is True, [f.detail for f in ext_orch_res.findings]
-        assert ext_orch_res.id6 == "or3001"
-        assert ext_orch_res.setid == "gamma"
 
     def test_orchestrator_run_coverage_filters_orchestrators_and_reports_json(
         self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
@@ -1861,7 +1922,11 @@ class TestProductionChecksReaders:
             from_backlog="bk3001",
             blocks_release="next",
         )
-        subprocess.run(["git", "add", str(plan_p)], cwd=tmp_path, check=True)
+        subprocess.run(
+            ["git", "add", str(plan_p), ".aw/records/meta/pl3001.jsonl"],
+            cwd=tmp_path,
+            check=True,
+        )
         subprocess.run(["git", "commit", "-qm", "add plan"], cwd=tmp_path, check=True)
         handoff_sha = subprocess.check_output(
             ["git", "rev-parse", "HEAD"], cwd=tmp_path, text=True
@@ -1876,29 +1941,28 @@ class TestProductionChecksReaders:
         )
 
         # Transition backlog open -> graduated with history citing pl3001.
-        grad_p = builder.backlog(
-            id6="bk3001",
-            status="graduated",
-            disposition="graduated",
-            blocks_release="next",
-            work_kind="feature",
-            priority="high",
-            summary="Production backlog item",
-            slug="prod-item",
-            when="2026-11-09",
-            history=[
-                "- 2026-11-09 graduated (aw backlog set): graduated by run run-01: pl3001",
-                "- 2026-11-09 open (tester): created item",
+        ctx = artifact_meta.legacy_context(tmp_path)
+        grad_rel = "backlog/graduated/20261109-bk3001-01-bk3001-prod-item.backlog.md"
+        artifact_meta.append(
+            "bk3001",
+            [
+                {
+                    "op": "transition",
+                    "from": "open",
+                    "to": "graduated",
+                    "path": grad_rel,
+                    "message": "graduated by run run-01: pl3001",
+                }
             ],
+            project_context=ctx,
+            actor={"tool": "aw backlog set"},
         )
-        open_p = tmp_path / ".aw" / "records" / "backlog" / "open"
-        for old in open_p.glob("*bk3001*.backlog.md"):
-            old.unlink()
+        grad_p = tmp_path / ".aw" / "records" / grad_rel
         subprocess.run(["git", "add", "-A"], cwd=tmp_path, check=True)
         subprocess.run(
             ["git", "commit", "-qm", "graduate backlog"], cwd=tmp_path, check=True
         )
-        assert Path(grad_p).is_file()
+        assert grad_p.is_file()
 
         assert (
             production_checks.backlog_graduate_legitimacy(
@@ -1925,9 +1989,14 @@ class TestWorkCmdReaders:
             status="approved",
             scope_paths="agent_workflows/work_cmd.py, tests/test_scope_match.py",
         )
+        plan_state = _snapshot_state(
+            id6="wk1001",
+            status="approved",
+            scope_paths="agent_workflows/work_cmd.py, tests/test_scope_match.py",
+        )
         assert work_cmd._plan_id6(plan_text) == "wk1001"
         assert work_cmd._plan_status(plan_text) == "approved"
-        paths, is_gf = work_cmd._plan_scope_paths(plan_text)
+        paths, is_gf = work_cmd._plan_scope_paths(plan_text, state=plan_state)
         assert paths == ["agent_workflows/work_cmd.py", "tests/test_scope_match.py"]
         assert is_gf is False
         assert (
@@ -1938,7 +2007,7 @@ class TestWorkCmdReaders:
             == "work(wk1001): Pinning snapshot plan"
         )
 
-        # Titleless plan still extracts - Id: and falls back to filename slug.
+        # Titleless plan still extracts id from mirror and falls back to filename slug.
         titleless = "\n".join(
             ln for ln in plan_text.splitlines() if not ln.startswith("# ")
         )
@@ -1969,41 +2038,72 @@ class TestWorkCmdReaders:
         cfg_dir = tmp_path / ".aw" / "config"
         cfg_dir.mkdir(parents=True, exist_ok=True)
         (cfg_dir / "project.json").write_text(
-            json.dumps({"cutovers": {"ipd_begin_receipt": "2026-09-01"}}) + "\n",
+            json.dumps(
+                {
+                    "metadata_schema": 2,
+                    "cutovers": {"ipd_begin_receipt": "2026-09-01"},
+                }
+            )
+            + "\n",
             encoding="utf-8",
         )
         (tmp_path / "src").mkdir()
         (tmp_path / "src" / "app.py").write_text("v = 1\n", encoding="utf-8")
 
-        # Post-cutover approved plan with no date in filename -> uses - Date: fallback.
+        # Post-cutover approved plan with no date in filename -> uses log created_day fallback.
         plans_dir = tmp_path / ".aw" / "records" / "plans" / "pending"
         plans_dir.mkdir(parents=True, exist_ok=True)
+        ctx = artifact_meta.legacy_context(tmp_path)
         nodate_plan = plans_dir / "custom-nodate.ipd.md"
-        nodate_text = RecordBuilder().plan(
-            id6="wk2001",
-            title="No-date approved plan",
-            when="2026-11-09",
-            status="approved",
-            set="wkset",
-            order=1,
-            scope_paths="src/app.py",
-            item_dependencies="none",
-            priority="medium",
-            work_kind="feature",
-            highest_e_allocated="01",
-            author="tester",
-            history=["- 2026-11-09 approved (aw set): approved"],
-            body=_SNAPSHOT_BODY,
-            text_only=True,
+        artifact_meta.create(
+            "wk2001",
+            "ipd",
+            {
+                "title": "No-date approved plan",
+                "status": "approved",
+                "plan_role": "child",
+                "set": "wkset",
+                "order": 1,
+                "scope_paths": "src/app.py",
+                "item_dependencies": "none",
+                "priority": "medium",
+                "work_kind": "feature",
+                "highest_e_allocated": "01",
+                "author": "tester",
+                "created_day": "2026-11-09",
+            },
+            f"# IPD: No-date approved plan\n\n{_SNAPSHOT_BODY}\n",
+            destination=nodate_plan,
+            project_context=ctx,
+            actor={"tool": "test"},
         )
-        nodate_plan.write_text(nodate_text, encoding="utf-8")
+        nodate_text = nodate_plan.read_text(encoding="utf-8")
 
-        # Pre-cutover approved plan with no date in filename -> suppressed by - Date: fallback.
+        # Pre-cutover approved plan with no date in filename -> suppressed by log created_day fallback.
         old_plan = plans_dir / "legacy-nodate.ipd.md"
-        old_text = nodate_text.replace("2026-11-09", "2020-01-01").replace(
-            "wk2001", "wk2002"
+        artifact_meta.create(
+            "wk2002",
+            "ipd",
+            {
+                "title": "Pre-cutover approved plan",
+                "status": "approved",
+                "plan_role": "child",
+                "set": "wkset",
+                "order": 2,
+                "scope_paths": "src/app.py",
+                "item_dependencies": "none",
+                "priority": "medium",
+                "work_kind": "feature",
+                "highest_e_allocated": "01",
+                "author": "tester",
+                "created_day": "2020-01-01",
+            },
+            f"# IPD: Pre-cutover approved plan\n\n{_SNAPSHOT_BODY}\n",
+            destination=old_plan,
+            project_context=ctx,
+            actor={"tool": "test"},
         )
-        old_plan.write_text(old_text, encoding="utf-8")
+        old_text = old_plan.read_text(encoding="utf-8")
 
         # Non-approved plan -> never warns.
         review_plan = _conforming_production_plan(
@@ -2045,7 +2145,14 @@ class TestWorkCmdReaders:
             scope_paths="src/app.py",
         )
         subprocess.run(
-            ["git", "add", ".gitignore", "src/app.py", str(live_plan)],
+            [
+                "git",
+                "add",
+                ".gitignore",
+                "src/app.py",
+                str(live_plan),
+                ".aw/records/meta/wk2004.jsonl",
+            ],
             cwd=tmp_path,
             check=True,
         )
@@ -2115,21 +2222,21 @@ class TestArtifactAdoptReaders:
             slug="adopt-backlog",
         )
         builder.release(version="1.0.0", id6="adr001", status="planned")
-        res_dir = tmp_path / ".aw" / "records" / "research"
-        res_dir.mkdir(parents=True, exist_ok=True)
-        (res_dir / "20261109-adset-01-ady001-quoting.research-report.md").write_text(
-            RecordBuilder().research(
-                id6="ady001",
-                when="2026-11-09",
-                set="adset",
-                order=1,
-                research_kind="research-report",
-                body="\n# Report\n\n```markdown\n- Id: adq001\n```\n",
-                text_only=True,
-            ),
-            encoding="utf-8",
+        builder.research(
+            id6="ady001",
+            when="2026-11-09",
+            set="adset",
+            order=1,
+            slug="quoting",
+            research_kind="research-report",
+            body="\n# Report\n\n```markdown\n- Id: adq001\n```\n",
         )
-        # Id-less legacy spec must not contribute a derived id6 to repository_id6s.
+        cfg_dir = tmp_path / ".aw" / "config"
+        cfg_dir.mkdir(parents=True, exist_ok=True)
+        (cfg_dir / "project.json").write_text(
+            json.dumps({"metadata_schema": 2}) + "\n", encoding="utf-8"
+        )
+        # Id-less file without mirror/log must not contribute a derived id6 to repository_id6s.
         idless_spec = (
             tmp_path
             / ".aw"
@@ -2138,9 +2245,7 @@ class TestArtifactAdoptReaders:
             / "approved"
             / "20260101-1200-01-legacy-idless.spec.md"
         )
-        idless_spec.write_text(
-            "# Legacy Spec\n\n- Status: approved\n", encoding="utf-8"
-        )
+        idless_spec.write_text("# Legacy Spec\n\nBody.\n", encoding="utf-8")
 
         ids_cold = artifact_adopt.repository_id6s(tmp_path)
         assert {"adp001", "ads001", "adb001", "adr001", "ady001", "adq001"} <= ids_cold
@@ -2149,7 +2254,6 @@ class TestArtifactAdoptReaders:
         ctx = _am.legacy_context(tmp_path)
         all_rows = _am.query(project_context=ctx).rows
         derived_ids = {st.id6 for st in all_rows if st.id_derived}
-        assert derived_ids
         assert derived_ids.isdisjoint(ids_cold)
 
         ids_warm = artifact_adopt.repository_id6s(tmp_path)

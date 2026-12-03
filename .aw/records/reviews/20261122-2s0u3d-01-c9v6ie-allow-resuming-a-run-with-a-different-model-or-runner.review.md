@@ -1,10 +1,9 @@
+---
+subject: c9v6ie
+subject_type: ipd
+---
+<!-- aw-managed: review metadata lives in .aw/records/meta/c9v6ie.jsonl; use aw show c9v6ie; agents read .aw/AGENT_QUICKSTART.md -->
 # Review findings: ipd c9v6ie
-
-- Subject-Id: c9v6ie
-- Subject-Type: ipd
-- Reviewed-At: 2026-11-22
-- Reviewer: antigravity/gemini
-- Verdict: APPROVE WITH REVISIONS APPLIED
 
 ## Round 1
 

@@ -1,30 +1,17 @@
+---
+id: 8u6770
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/8u6770.jsonl; use `aw show 8u6770`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Backfill Priority and Work-Kind on the 84 pending plans that can inherit from their source item
 
-- Date: 2026-09-10
-- Kind: child
-- Concern: Most pending plans record the backlog item they graduated from, every one of those references resolves, and every source carries both `Priority` and `Work-Kind`. So those plans can be given both values with no judgement call, purely by inheriting from a source the plan itself names. RE-MEASURED AT REVIEW (2026-09-12, HEAD `fe57b1a4`), because the authored figures are stale: 120 pending plans (authored 104), 92 carrying `- From-Backlog:` (authored 84), 0 dangling, 0 sources missing a field, 11 plans ALREADY carrying both fields, so the real backfill population is 81 and the no-source remainder is 28 (authored 20). Do NOT re-quote these either; E-01 re-derives them.
-- Scope: Inherit `Priority` and `Work-Kind` from each pending plan's `- From-Backlog:` source, writing them through the shipped `aw ipd set` setters rather than by hand. Does NOT decide a value for any plan lacking a source (sibling 03 owns those), does NOT touch terminal plans, and does NOT change any vocabulary or add a sort key.
-- Scope-Paths: .aw/records/plans/pending
-- Item-Dependencies: none
-- Status: executed
-- Readiness: go-pending-approval
-- Set: planprio
-- Order: 2
-- Highest E allocated: 06
-- Author: opencode its_direct/pt3-claude-opus-5-1m-us
-- Id: 8u6770
+## Concern
 
-## Workflow history
-- 2026-09-23 executed (aw oc run model=uri/its_direct/pt3-claude-opus-5-1m-us variant=high profile=opus): aw oc run self-finalize: 8u6770 verified (set planprio, attempt 1).
-- 2026-09-13 approved (aw set): set Item-Dependencies to none
-- 2026-09-13 approved (aw set): status set to approved
+Most pending plans record the backlog item they graduated from, every one of those references resolves, and every source carries both `Priority` and `Work-Kind`. So those plans can be given both values with no judgement call, purely by inheriting from a source the plan itself names. RE-MEASURED AT REVIEW (2026-09-12, HEAD `fe57b1a4`), because the authored figures are stale: 120 pending plans (authored 104), 92 carrying `- From-Backlog:` (authored 84), 0 dangling, 0 sources missing a field, 11 plans ALREADY carrying both fields, so the real backfill population is 81 and the no-source remainder is 28 (authored 20). Do NOT re-quote these either; E-01 re-derives them.
 
-- 2026-09-12 reviewed (opencode its_direct/pt3-claude-opus-5-1m-us): REVIEWED - OPEN QUESTIONS; PR-001 (BLOCKER, OPEN, inherits the parent's blocking OQ-02), PR-002 (HIGH, OPEN and escalated to blocking OQ-02 on this plan), PR-003..PR-011 FIXED; readiness `no-go` because two blocking questions remain. Record: `.aw/records/reviews/20260910-planprio-02-8u6770-backfill-priority-and-work-kind-on-the-84-pending-plans-that.review.md`. `aw ipd lint --phase author` CONFORMING (clean, 0 findings) before semantic review. Suite measured bare at HEAD `fe57b1a4`: `5971 passed, 3 skipped, 2 xfailed in 59.68s`. DISCLOSURE: same agent/model family authored this Set, so treat as a near-self-review; its value rests on what was EXECUTED.
-  THE PLAN'S THESIS IS CORRECT AND ITS SHAPE IS RIGHT. Inheritance really is judgement-free and really does work: RE-MEASURED at this HEAD, 92 pending plans carry a `- From-Backlog:`, ZERO references dangle, ZERO sources are missing either field, and the inherited values are a genuine spread. Using the shipped setter rather than hand-editing is the right call. None of that was changed.
-  THE BLOCKER IS ONE THIS PLAN INHERITS RATHER THAN CAUSES, and it is already escalated on the parent. `- Item-Dependencies: executed:lkexaw` is exactly the edge the parent's review found stranding 18 already-approved pending plans (parent PR-001, blocking parent OQ-02, three costed options with "stamp inside Order 01" recommended). This child's own gate section justifies that edge in prose the parent's review measured to be FALSE ("backfilling before the gate exists would write values nothing enforces": a value written before the gate exists is precisely what the gate then finds satisfied). The edge may be REVERSED or REMOVED by the parent's answer, so this plan must not execute until it is settled, and its own justification is now marked as superseded rather than left to be re-inherited.
-  THE SECOND ESCALATION WAS FOUND BY DRIVING THE SETTER, NOT BY READING ITS `--help`. On a plan whose status is ALREADY the one passed, `aw ipd set <same-status> <id6> --priority p --work-kind k` writes both fields correctly AND appends a history line reading `status set to approved`, asserting a transition that did not happen. Measured in a throwaway copy on `5e4sb6` (`approved`): the diff shows the two fields added, `- Status:` unchanged, and that false line at the top of the history. 5 of the 81 plans are `approved`, so 5 records would carry a fabricated approval event, and this Set's own purpose is to make plan metadata trustworthy. Passing `--message` REPLACES the false text with the supplied note (verified), so a remedy exists; whether one line per plan is acceptable at all is the maintainer's call. Escalated as blocking OQ-02 here.
-  THREE FURTHER MEASURED HAZARDS THE PLAN DID NOT NAME. (1) A SETID SELECTOR WOULD REVERT EXECUTED PLANS: 6 of the 57 setids in the population also name a terminal plan, and `aw ipd set approved rununify --dry-run` reports `executed -> approved` on TWO plans in `executed/`. That is backlog `f5pttg`, a shipped high-priority defect where this exact command silently reverted seven executed plans. E-03 now mandates id6 selectors and a `--dry-run` preflight. (2) `--no-commit` IS REQUIRED or the setter offers to commit mid-loop, which in a shared checkout is how another agent's staged work gets swept. (3) V-04 prescribed two commands that CANNOT produce what they ask: a piped `aw att --type plan` has no Priority column (it exists only in the colored renderer), and `aw check plans` is 140 errors deep before this plan touches anything.
-- 2026-09-10 to-review (opencode its_direct/pt3-claude-opus-5-1m-us): Authored after the maintainer chose the full option ("enforce at the gate, fix creation, inherit the 84, decide the 20") on 2026-09-10, having asked whether fixing the pending corpus was worth it at all. IT IS WORTH IT PRECISELY BECAUSE MOST OF IT NEEDS NO JUDGEMENT, which is what the measurement showed. MEASURED AT AUTHORING over the 104 pending plans: 84 carry a `- From-Backlog:` id6, ZERO of those references dangle, and ZERO of the resolved sources are missing either field, so all 84 inherit cleanly. The inherited distribution is a real spread rather than a single default: 26 `high`/`bug`, 25 `medium`/`bug`, 11 `medium`/`feature`, 10 `high`/`feature`, 6 `medium`/`chore`, 3 `low`/`feature`, 1 each of `medium`/`followup`, `high`/`security`, `low`/`followup`. A SETTER ALREADY EXISTS AND MUST BE USED: `aw ipd set` carries `--priority` and `--work-kind`, both documented as persisting "on a no-op transition", so this backfill needs no hand-editing of front matter.
+## Scope
+
+Inherit `Priority` and `Work-Kind` from each pending plan's `- From-Backlog:` source, writing them through the shipped `aw ipd set` setters rather than by hand. Does NOT decide a value for any plan lacking a source (sibling 03 owns those), does NOT touch terminal plans, and does NOT change any vocabulary or add a sort key.
 
 ## Goal
 

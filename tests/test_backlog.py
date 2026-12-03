@@ -1,4 +1,4 @@
-"""Tests for the attention-visible backlog tier (spec 20260813-1833-01; IPD backlogtier-01/crv40v).
+"""Tests for the attention-visible backlog tier (spec 20260813-ngidsa-01; IPD backlogtier-01/crv40v).
 
 Covers: the _BACKLOG_MAP attention mapping (pure + total, unknown raises); attention inclusion
 (open/blocked in the board, parked hidden-from-board-but-in-JSON, blocked gate rendered); the
@@ -21,7 +21,6 @@ from agent_workflows import artifact_meta as META
 from agent_workflows import attention as ATT
 from agent_workflows import attention_contract as A
 from agent_workflows import backlog as B
-from tests import support
 
 import pytest
 from tests.record_builder import RecordBuilder, assert_field, assert_no_field
@@ -75,13 +74,14 @@ class BacklogVerbTests(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
         self.repo = Path(self.tmp.name)
+        (self.repo / ".aw" / "records" / "backlog").mkdir(parents=True, exist_ok=True)
 
     def tearDown(self):
         self.tmp.cleanup()
 
     def test_new_creates_conformant_item_that_checks_clean(self):
         self.assertEqual(_new(self.repo), 0)
-        items = list((self.repo / ".agents/backlog/open").glob("*.md"))
+        items = list((self.repo / ".aw/records/backlog/open").glob("*.md"))
         self.assertEqual(len(items), 1)
         with redirect_stdout(io.StringIO()):
             self.assertEqual(B.run_check(_args(dir=str(self.repo), agent=False)), 0)
@@ -121,7 +121,7 @@ class BacklogVerbTests(unittest.TestCase):
 
     def test_set_transitions_status_moves_file_and_appends_history(self):
         _new(self.repo)
-        f = next((self.repo / ".agents/backlog/open").glob("*.md"))
+        f = next((self.repo / ".aw/records/backlog/open").glob("*.md"))
         with redirect_stdout(io.StringIO()), redirect_stderr(io.StringIO()):
             rc = B.run_set(
                 _args(
@@ -133,37 +133,28 @@ class BacklogVerbTests(unittest.TestCase):
                 )
             )
         self.assertEqual(rc, 0)
-        self.assertFalse((self.repo / ".agents/backlog/open" / f.name).exists())
-        moved = self.repo / ".agents/backlog/done" / f.name
+        self.assertFalse((self.repo / ".aw/records/backlog/open" / f.name).exists())
+        moved = self.repo / ".aw/records/backlog/done" / f.name
         self.assertTrue(moved.exists())
-        text = moved.read_text(encoding="utf-8")
         assert_field(moved, "status", "done")
-        # plan `vhbvwz` E-08: inline history is PRESERVED, newest-first. This assertion used to demand
-        # exactly ONE record (awhistory Order 02's slimming), on the premise that the full log lived in
-        # `.aw/records/history.jsonl`; that sidecar is gitignored, so the dropped records did not
-        # survive a clone. The transition record now LEADS and the `created` record it used to destroy
-        # is still beneath it.
-        self.assertIn("finished", text)
-        try:
-            after = support.section(text, "## Workflow history", "\n## ")
-        except support.SectionBoundError:
-            after = support.final_section(
-                text, "## Workflow history", next_marker="## "
-            )
-        inline = [ln for ln in after.split("\n") if ln.startswith("- ")]
-        self.assertEqual(len(inline), 2, inline)
-        self.assertIn("finished", inline[0])
-        self.assertIn("created", inline[1])
+        id6 = META.read_mirror_id6(moved.read_text(encoding="utf-8"))
+        assert id6 is not None
+        hist = META.history(id6, project_context=META.legacy_context(self.repo))
+        self.assertEqual(len(hist), 2, hist)
+        self.assertEqual(hist[0]["op"], "create")
+        self.assertEqual(hist[1]["op"], "transition")
+        self.assertEqual(hist[1]["to"], "done")
+        self.assertIn("finished", hist[1].get("message") or "")
 
     def test_set_transitions_status_moves_file_and_appends_history_bounds_with_body(
         self,
     ):
-        """E-01: History extraction bounds at next section when item carries a body."""
+        """E-01: Body sections stay intact when transitioning a log-backed backlog item."""
         _new(
             self.repo,
             body="## Suggested work\n\n- bound the guard\n- add a control test\n",
         )
-        f = next((self.repo / ".agents/backlog/open").glob("*.md"))
+        f = next((self.repo / ".aw/records/backlog/open").glob("*.md"))
         with redirect_stdout(io.StringIO()), redirect_stderr(io.StringIO()):
             rc = B.run_set(
                 _args(
@@ -177,21 +168,25 @@ class BacklogVerbTests(unittest.TestCase):
                 )
             )
         self.assertEqual(rc, 0)
-        self.assertFalse((self.repo / ".agents/backlog/open" / f.name).exists())
-        moved = self.repo / ".agents/backlog/done" / f.name
+        self.assertFalse((self.repo / ".aw/records/backlog/open" / f.name).exists())
+        moved = self.repo / ".aw/records/backlog/done" / f.name
         self.assertTrue(moved.exists())
         text = moved.read_text(encoding="utf-8")
         assert_field(moved, "status", "done")
-        self.assertIn("finished", text)
-        after = support.section(text, "## Workflow history", "\n## ")
-        inline = [ln for ln in after.split("\n") if ln.startswith("- ")]
-        self.assertEqual(len(inline), 2, inline)
-        self.assertIn("finished", inline[0])
-        self.assertIn("created", inline[1])
+        self.assertIn("## Suggested work", text)
+        self.assertIn("- bound the guard", text)
+        id6 = META.read_mirror_id6(text)
+        assert id6 is not None
+        hist = META.history(id6, project_context=META.legacy_context(self.repo))
+        self.assertEqual(len(hist), 2, hist)
+        self.assertEqual(hist[0]["op"], "create")
+        self.assertEqual(hist[1]["op"], "transition")
+        self.assertEqual(hist[1]["to"], "done")
+        self.assertIn("finished", hist[1].get("message") or "")
 
     def test_set_to_blocked_requires_gate(self):
         _new(self.repo)
-        f = next((self.repo / ".agents/backlog/open").glob("*.md"))
+        f = next((self.repo / ".aw/records/backlog/open").glob("*.md"))
         with redirect_stdout(io.StringIO()), redirect_stderr(io.StringIO()):
             rc = B.run_set(
                 _args(
@@ -208,7 +203,7 @@ class BacklogVerbTests(unittest.TestCase):
 
     def test_set_to_blocked_with_gate_records_it(self):
         _new(self.repo)
-        f = next((self.repo / ".agents/backlog/open").glob("*.md"))
+        f = next((self.repo / ".aw/records/backlog/open").glob("*.md"))
         with redirect_stdout(io.StringIO()), redirect_stderr(io.StringIO()):
             rc = B.run_set(
                 _args(
@@ -222,25 +217,22 @@ class BacklogVerbTests(unittest.TestCase):
                 )
             )
         self.assertEqual(rc, 0)
-        moved = self.repo / ".agents/backlog/blocked" / f.name
+        moved = self.repo / ".aw/records/backlog/blocked" / f.name
         assert_field(moved, "gate_kind", "artifact")
         assert_field(moved, "gate_ref", "path/to/x.md")
 
     def test_check_fails_closed_on_status_dir_mismatch(self):
         # a file whose Status disagrees with its directory
-        d = self.repo / ".agents/backlog/open"
-        d.mkdir(parents=True)
-        (d / "20260101-s-01-aaaaaa-bad.md").write_text(
-            RecordBuilder().backlog(
-                id6="aaaaaa",
-                status="done",
-                set="s",
-                priority="high",
-                work_kind="bug",
-                summary="mismatched",
-                text_only=True,
-            ),
-            encoding="utf-8",
+        RecordBuilder(self.repo).backlog(
+            id6="aaaaaa",
+            status="done",
+            disposition="open",
+            set="s",
+            priority="high",
+            work_kind="bug",
+            summary="mismatched",
+            when="2026-01-01",
+            slug="bad",
         )
         out = io.StringIO()
         with redirect_stdout(out):
@@ -249,21 +241,24 @@ class BacklogVerbTests(unittest.TestCase):
         self.assertIn("status-dir-mismatch", out.getvalue())
 
     def test_check_fails_closed_on_duplicate_id(self):
-        d = self.repo / ".agents/backlog/open"
-        d.mkdir(parents=True)
-        for name in ("20260101-s-01-dupdup-a.md", "20260101-s-02-dupdup-b.md"):
-            (d / name).write_text(
-                RecordBuilder().backlog(
-                    id6="dupdup",
-                    status="open",
-                    set="s",
-                    priority="low",
-                    work_kind="chore",
-                    summary="dup",
-                    text_only=True,
-                ),
-                encoding="utf-8",
-            )
+        RecordBuilder(self.repo).backlog(
+            id6="dupdup",
+            status="open",
+            set="s",
+            priority="low",
+            work_kind="chore",
+            summary="dup",
+            when="2026-01-01",
+            order=1,
+            slug="a",
+        )
+        dup_path = (
+            self.repo / ".aw/records/backlog/open/20260101-s-02-dupdup-b.backlog.md"
+        )
+        dup_path.write_text(
+            META.render_in_file_mirror("dupdup", "backlog", "open") + "\nDuplicate.\n",
+            encoding="utf-8",
+        )
         out = io.StringIO()
         with redirect_stdout(out):
             rc = B.run_check(_args(dir=str(self.repo), agent=False))
@@ -271,33 +266,23 @@ class BacklogVerbTests(unittest.TestCase):
         self.assertIn("id-duplicate", out.getvalue())
 
     def test_check_duplicate_id_names_distinct_repo_relative_paths(self):
-        d1 = self.repo / ".aw/records/backlog/done"
-        d2 = self.repo / ".aw/records/backlog/graduated"
-        d1.mkdir(parents=True)
-        d2.mkdir(parents=True)
-        name = "20260101-s-01-dupdup-same-name.backlog.md"
-        (d1 / name).write_text(
-            RecordBuilder().backlog(
-                id6="dupdup",
-                status="done",
-                set="s",
-                priority="low",
-                work_kind="chore",
-                summary="dup item in done",
-                text_only=True,
-            ),
-            encoding="utf-8",
+        RecordBuilder(self.repo).backlog(
+            id6="dupdup",
+            status="done",
+            set="s",
+            priority="low",
+            work_kind="chore",
+            summary="dup item in done",
+            when="2026-01-01",
+            order=1,
+            slug="same-name",
         )
+        d2 = self.repo / ".aw/records/backlog/graduated"
+        d2.mkdir(parents=True, exist_ok=True)
+        name = "20260101-s-01-dupdup-same-name.backlog.md"
         (d2 / name).write_text(
-            RecordBuilder().backlog(
-                id6="dupdup",
-                status="graduated",
-                set="s",
-                priority="low",
-                work_kind="chore",
-                summary="dup item in graduated",
-                text_only=True,
-            ),
+            META.render_in_file_mirror("dupdup", "backlog", "graduated")
+            + "\nDup item in graduated.\n",
             encoding="utf-8",
         )
         out = io.StringIO()
@@ -318,34 +303,50 @@ class BacklogVerbTests(unittest.TestCase):
         self.assertTrue(other.startswith(".aw/records/backlog/"))
 
     def test_check_duplicate_id_cross_layout_names_distinct_paths(self):
-        d1 = self.repo / ".agents/backlog/open"
-        d2 = self.repo / ".aw/records/backlog/open"
-        d1.mkdir(parents=True)
-        d2.mkdir(parents=True)
-        name = "20260101-s-01-dupdup-same-name.backlog.md"
-        (d1 / name).write_text(
-            RecordBuilder().backlog(
-                id6="dupdup",
-                status="open",
-                set="s",
-                priority="low",
-                work_kind="chore",
-                summary="legacy open",
-                text_only=True,
-            ),
-            encoding="utf-8",
+        # Stamp metadata_schema=2 for a migrated mixed-layout repository (spec 4sd62s C12(b))
+        cfg_dir = self.repo / ".aw" / "config"
+        cfg_dir.mkdir(parents=True, exist_ok=True)
+        (cfg_dir / "project.json").write_text(
+            json.dumps({"metadata_schema": 2}), encoding="utf-8"
         )
-        (d2 / name).write_text(
-            RecordBuilder().backlog(
-                id6="dupdup",
-                status="open",
-                set="s",
-                priority="low",
-                work_kind="chore",
-                summary="canonical open",
-                text_only=True,
-            ),
-            encoding="utf-8",
+        name = "20260101-s-01-dupdup-same-name.backlog.md"
+        RecordBuilder(self.repo).backlog(
+            id6="dupdup",
+            status="open",
+            set="s",
+            priority="low",
+            work_kind="chore",
+            summary="canonical open",
+            when="2026-01-01",
+            order=1,
+            slug="same-name",
+        )
+        agents_rec = self.repo / ".agents"
+        (agents_rec / "backlog" / "open").mkdir(parents=True, exist_ok=True)
+        agents_ctx = type(
+            "LegacyContext",
+            (),
+            {
+                "logical_roots": {
+                    "records": str(agents_rec.resolve()),
+                    "state": META.legacy_context(self.repo).logical_roots["state"],
+                },
+                "repo_root": self.repo.resolve(),
+            },
+        )()
+        META.create(
+            "dupdup",
+            "backlog",
+            {
+                "status": "open",
+                "set": "s",
+                "priority": "low",
+                "work_kind": "chore",
+                "summary": "legacy open",
+            },
+            "\nLegacy open.\n",
+            destination=f"backlog/open/{name}",
+            project_context=agents_ctx,
         )
         out = io.StringIO()
         with redirect_stdout(out):
@@ -371,21 +372,17 @@ class BacklogVerbTests(unittest.TestCase):
         )
 
     def test_check_rejects_gate_on_non_blocked(self):
-        d = self.repo / ".agents/backlog/open"
-        d.mkdir(parents=True)
-        (d / "20260101-s-01-gategt-g.md").write_text(
-            RecordBuilder().backlog(
-                id6="gategt",
-                status="open",
-                set="s",
-                priority="low",
-                work_kind="chore",
-                summary="g",
-                gate_kind="artifact",
-                gate_ref="x.md",
-                text_only=True,
-            ),
-            encoding="utf-8",
+        RecordBuilder(self.repo).backlog(
+            id6="gategt",
+            status="open",
+            set="s",
+            priority="low",
+            work_kind="chore",
+            summary="g",
+            gate_kind="artifact",
+            gate_ref="x.md",
+            when="2026-01-01",
+            slug="g",
         )
         out = io.StringIO()
         with redirect_stdout(out):
@@ -412,13 +409,18 @@ class BacklogVerbTests(unittest.TestCase):
                 )
             )
         self.assertEqual(rc, 0)
-        items = list((self.repo / ".agents/backlog/open").glob("*.md"))
+        items = list((self.repo / ".aw/records/backlog/open").glob("*.md"))
         self.assertEqual(len(items), 1)
         text = items[0].read_text(encoding="utf-8")
-        fields = META.read_text(text, record_type="backlog").fields
-        self.assertEqual(fields.get("blocks_release"), "next")
+        id6 = META.read_mirror_id6(text)
+        assert id6 is not None
+        ctx = META.legacy_context(self.repo)
+        st = META.read(id6, project_context=ctx)
+        self.assertEqual(st.fields.get("blocks_release"), "next")
         assert_field(items[0], "blocks_release", "next")
-        self.assertIn("created (aw backlog): custom creation note", text)
+        hist = META.history(id6, project_context=ctx)
+        self.assertEqual(hist[0]["op"], "create")
+        self.assertEqual(hist[0].get("message"), "custom creation note")
         self.assertEqual(releases.check_blocks_release(self.repo), [])
         items_att, drift = ATT.scan(self.repo)
         # durablecapture-02 (`m867ox`): the `releases` tree is TRACKED and now actually SCANNED, so
@@ -454,7 +456,7 @@ class BacklogVerbTests(unittest.TestCase):
                 )
             )
         self.assertEqual(rc, 2)
-        items = list((self.repo / ".agents/backlog/open").glob("*.md"))
+        items = list((self.repo / ".aw/records/backlog/open").glob("*.md"))
         self.assertEqual(len(items), 0)
 
     def test_new_blocks_release_dash_omits_field(self):
@@ -472,12 +474,14 @@ class BacklogVerbTests(unittest.TestCase):
                 )
             )
         self.assertEqual(rc, 0)
-        items = list((self.repo / ".agents/backlog/open").glob("*.md"))
+        items = list((self.repo / ".aw/records/backlog/open").glob("*.md"))
         self.assertEqual(len(items), 1)
         text = items[0].read_text(encoding="utf-8")
-        fields = META.read_text(text, record_type="backlog").fields
-        self.assertIsNone(fields.get("blocks_release"))
-        self.assertNotIn("Blocks-Release", text)
+        id6 = META.read_mirror_id6(text)
+        assert id6 is not None
+        st = META.read(id6, project_context=META.legacy_context(self.repo))
+        self.assertIsNone(st.fields.get("blocks_release"))
+        assert_no_field(items[0], "blocks_release")
 
     def test_new_custom_message_and_default_message(self):
         with redirect_stdout(io.StringIO()), redirect_stderr(io.StringIO()):
@@ -507,12 +511,18 @@ class BacklogVerbTests(unittest.TestCase):
             )
         self.assertEqual(rc1, 0)
         self.assertEqual(rc2, 0)
-        items = sorted((self.repo / ".agents/backlog/open").glob("*.md"))
+        items = sorted((self.repo / ".aw/records/backlog/open").glob("*.md"))
         self.assertEqual(len(items), 2)
-        t1 = items[0].read_text(encoding="utf-8")
-        t2 = items[1].read_text(encoding="utf-8")
-        self.assertIn("created (aw backlog): Default msg", t1)
-        self.assertIn("created (aw backlog): explicit note", t2)
+        ctx = META.legacy_context(self.repo)
+        by_set = {}
+        for item_p in items:
+            id6 = META.read_mirror_id6(item_p.read_text(encoding="utf-8"))
+            assert id6 is not None
+            st = META.read(id6, project_context=ctx)
+            hist = META.history(id6, project_context=ctx)
+            by_set[st.set_id] = hist[0].get("message")
+        self.assertEqual(by_set["s1"], "Default msg")
+        self.assertEqual(by_set["s2"], "explicit note")
 
     def test_one_call_vs_two_call_parity(self):
         from agent_workflows import releases
@@ -520,6 +530,7 @@ class BacklogVerbTests(unittest.TestCase):
         # Repo 1: One-call creation
         tmp1 = tempfile.TemporaryDirectory()
         r1 = Path(tmp1.name)
+        (r1 / ".aw" / "records" / "backlog").mkdir(parents=True, exist_ok=True)
         releases.create_release(r1, "2.0.0", "Release 2.0.0")
         with redirect_stdout(io.StringIO()), redirect_stderr(io.StringIO()):
             B.run_new(
@@ -535,14 +546,15 @@ class BacklogVerbTests(unittest.TestCase):
                     apply=True,
                 )
             )
-        item1_file = next((r1 / ".agents/backlog/open").glob("*.md"))
-        p1 = META.read_text(
-            item1_file.read_text(encoding="utf-8"), record_type="backlog"
-        ).fields
+        item1_file = next((r1 / ".aw/records/backlog/open").glob("*.md"))
+        id1 = META.read_mirror_id6(item1_file.read_text(encoding="utf-8"))
+        assert id1 is not None
+        st1 = META.read(id1, project_context=META.legacy_context(r1))
 
         # Repo 2: Two-call creation (new then set)
         tmp2 = tempfile.TemporaryDirectory()
         r2 = Path(tmp2.name)
+        (r2 / ".aw" / "records" / "backlog").mkdir(parents=True, exist_ok=True)
         releases.create_release(r2, "2.0.0", "Release 2.0.0")
         with redirect_stdout(io.StringIO()), redirect_stderr(io.StringIO()):
             B.run_new(
@@ -556,7 +568,7 @@ class BacklogVerbTests(unittest.TestCase):
                     apply=True,
                 )
             )
-            item2_file = next((r2 / ".agents/backlog/open").glob("*.md"))
+            item2_file = next((r2 / ".aw/records/backlog/open").glob("*.md"))
             B.run_set(
                 _args(
                     dir=str(r2),
@@ -567,20 +579,20 @@ class BacklogVerbTests(unittest.TestCase):
                     apply=True,
                 )
             )
-        p2 = META.read_text(
-            item2_file.read_text(encoding="utf-8"), record_type="backlog"
-        ).fields
+        id2 = META.read_mirror_id6(item2_file.read_text(encoding="utf-8"))
+        assert id2 is not None
+        st2 = META.read(id2, project_context=META.legacy_context(r2))
 
+        self.assertEqual(st1.status, st2.status)
+        self.assertEqual(st1.set_id, st2.set_id)
         for field in (
-            "status",
-            "set",
             "priority",
             "work_kind",
             "summary",
             "blocks_release",
         ):
-            self.assertEqual(p1.get(field), p2.get(field), field)
-        self.assertEqual(p1.get("blocks_release"), "next")
+            self.assertEqual(st1.fields.get(field), st2.fields.get(field), field)
+        self.assertEqual(st1.fields.get("blocks_release"), "next")
 
         tmp1.cleanup()
         tmp2.cleanup()
@@ -592,6 +604,7 @@ class BacklogAttentionTests(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
         self.repo = Path(self.tmp.name)
+        (self.repo / ".aw" / "records" / "backlog").mkdir(parents=True, exist_ok=True)
         _new(self.repo, summary="open one", slug="o", status="open")
         _new(
             self.repo,
@@ -602,7 +615,7 @@ class BacklogAttentionTests(unittest.TestCase):
             kind="feature",
         )
         # move the open item to blocked with a gate
-        f = next((self.repo / ".agents/backlog/open").glob("*.md"))
+        f = next((self.repo / ".aw/records/backlog/open").glob("*.md"))
         with redirect_stdout(io.StringIO()), redirect_stderr(io.StringIO()):
             B.run_set(
                 _args(
@@ -693,35 +706,25 @@ class BacklogNoteVerbTests(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
         self.repo = Path(self.tmp.name)
-        d = self.repo / ".aw" / "records" / "backlog" / "open"
-        d.mkdir(parents=True)
-        self.item = d / "20260101-demo-01-nt0001-x.backlog.md"
-        self.item.write_text(
-            RecordBuilder().backlog(
-                id6="nt0001",
-                status="open",
-                priority="medium",
-                work_kind="chore",
-                set="demo",
-                summary="a summary",
-                history=["- 2026-01-01 created (aw backlog): a summary"],
-                text_only=True,
-            ),
-            encoding="utf-8",
+        item = RecordBuilder(self.repo).backlog(
+            id6="nt0001",
+            status="open",
+            priority="medium",
+            work_kind="chore",
+            set="demo",
+            when="2026-01-01",
+            slug="x",
+            summary="a summary",
+            history=["- 2026-01-01 created (aw backlog): a summary"],
         )
+        assert isinstance(item, Path)
+        self.item = item
 
     def tearDown(self):
         self.tmp.cleanup()
 
-    def _records(self, path: Path):
-        text = path.read_text(encoding="utf-8")
-        try:
-            sec = support.section(text, "## Workflow history", "\n## ")
-        except support.SectionBoundError:
-            sec = support.final_section(text, "## Workflow history", next_marker="## ")
-        return [
-            ln.strip() for ln in sec.splitlines() if META.is_history_record(ln.strip())
-        ]
+    def _events(self):
+        return META.history("nt0001", project_context=META.legacy_context(self.repo))
 
     def _note(self, message, **kw):
         base = dict(
@@ -734,25 +737,28 @@ class BacklogNoteVerbTests(unittest.TestCase):
         return rc, out.getvalue(), err.getvalue()
 
     def test_note_records_history_without_changing_status_or_moving_the_file(self):
+        before = self._events()
         rc, _out, _err = self._note("the reason this matters")
         self.assertEqual(rc, 0)
         self.assertTrue(self.item.exists(), "note must NOT move the item's file")
         assert_field(self.item, "status", "open")
-        recs = self._records(self.item)
-        self.assertEqual(len(recs), 2, recs)
-        self.assertEqual(
-            recs[0], "- 2026-02-02 note (aw backlog): the reason this matters"
-        )
-        self.assertEqual(recs[1], "- 2026-01-01 created (aw backlog): a summary")
+        after = self._events()
+        self.assertEqual(len(after), len(before) + 1, after)
+        self.assertEqual(after[:-1], before)
+        self.assertEqual(after[-1]["op"], "note")
+        self.assertEqual(after[-1].get("message"), "the reason this matters")
 
     def test_a_second_note_preserves_the_first(self):
+        before = self._events()
         self._note("first reason")
         self._note("second reason")
-        recs = self._records(self.item)
-        self.assertEqual(len(recs), 3, recs)
-        self.assertIn("second reason", recs[0])
-        self.assertIn("first reason", recs[1])
-        self.assertIn("created", recs[2])
+        after = self._events()
+        self.assertEqual(len(after), len(before) + 2, after)
+        self.assertEqual(after[: len(before)], before)
+        self.assertEqual(after[-2]["op"], "note")
+        self.assertEqual(after[-2].get("message"), "first reason")
+        self.assertEqual(after[-1]["op"], "note")
+        self.assertEqual(after[-1].get("message"), "second reason")
 
     def test_note_refuses_an_empty_message_and_an_unknown_item(self):
         rc, _out, err = self._note("")
@@ -777,7 +783,9 @@ class BacklogNoteVerbTests(unittest.TestCase):
             ]
         )
         self.assertEqual(rc, 0)
-        self.assertIn("recorded through the CLI", self.item.read_text(encoding="utf-8"))
+        after = self._events()
+        self.assertEqual(after[-1]["op"], "note")
+        self.assertEqual(after[-1].get("message"), "recorded through the CLI")
 
 
 class BacklogDryRunTests(unittest.TestCase):
@@ -795,29 +803,21 @@ class BacklogDryRunTests(unittest.TestCase):
     def test_backlog_set_status_dry_run_leaves_file_and_sidecar_untouched(self):
         from agent_workflows import cli
 
-        item_path = (
-            self.repo
-            / ".aw"
-            / "records"
-            / "backlog"
-            / "open"
-            / "20260926-demo-01-bk0001-item.backlog.md"
+        item_path = RecordBuilder(self.repo).backlog(
+            id6="bk0001",
+            status="open",
+            priority="medium",
+            work_kind="feature",
+            set="demo",
+            when="2026-09-26",
+            slug="item",
+            summary="an open item",
+            history=["- 2026-09-26 created (tester): initial"],
         )
-        item_path.write_text(
-            RecordBuilder().backlog(
-                id6="bk0001",
-                status="open",
-                priority="medium",
-                work_kind="feature",
-                set="demo",
-                summary="an open item",
-                history=["- 2026-09-26 created (tester): initial"],
-                raw_fields={"Custom-Field": "KEEP-ME"},
-                text_only=True,
-            ),
-            encoding="utf-8",
-        )
+        assert isinstance(item_path, Path)
+        log_path = self.repo / ".aw" / "records" / "meta" / "bk0001.jsonl"
         before_bytes = item_path.read_bytes()
+        before_log = log_path.read_bytes()
         before_listing = sorted(
             p.name for p in (self.repo / ".aw" / "records" / "backlog").rglob("*.md")
         )
@@ -838,6 +838,7 @@ class BacklogDryRunTests(unittest.TestCase):
         )
         self.assertEqual(rc, 0)
         self.assertEqual(item_path.read_bytes(), before_bytes)
+        self.assertEqual(log_path.read_bytes(), before_log)
         after_listing = sorted(
             p.name for p in (self.repo / ".aw" / "records" / "backlog").rglob("*.md")
         )
@@ -849,43 +850,30 @@ class BacklogDryRunTests(unittest.TestCase):
     ):
         from agent_workflows import cli
 
-        rel_path = (
-            self.repo
-            / ".aw"
-            / "records"
-            / "releases"
-            / "planned"
-            / "20260926-rel001-01-rel001-v1.release.md"
+        RecordBuilder(self.repo).release(
+            version="1.0.0",
+            id6="rel001",
+            set="rel001",
+            when="2026-09-26",
+            slug="v1",
+            status="planned",
         )
-        rel_path.write_text(
-            RecordBuilder().release(
-                version="1.0.0", id6="rel001", status="planned", text_only=True
-            ),
-            encoding="utf-8",
+        item_path = RecordBuilder(self.repo).backlog(
+            id6="bk0002",
+            status="open",
+            priority="high",
+            work_kind="bug",
+            blocks_release="rel001",
+            set="demo",
+            when="2026-09-26",
+            slug="blocked",
+            summary="a release blocker",
+            history=["- 2026-09-26 created (tester): initial"],
         )
-        item_path = (
-            self.repo
-            / ".aw"
-            / "records"
-            / "backlog"
-            / "open"
-            / "20260926-demo-01-bk0002-blocked.backlog.md"
-        )
-        item_path.write_text(
-            RecordBuilder().backlog(
-                id6="bk0002",
-                status="open",
-                priority="high",
-                work_kind="bug",
-                blocks_release="rel001",
-                set="demo",
-                summary="a release blocker",
-                history=["- 2026-09-26 created (tester): initial"],
-                text_only=True,
-            ),
-            encoding="utf-8",
-        )
+        assert isinstance(item_path, Path)
+        log_path = self.repo / ".aw" / "records" / "meta" / "bk0002.jsonl"
         before_bytes = item_path.read_bytes()
+        before_log = log_path.read_bytes()
         sidecar = self.repo / ".aw" / "records" / "history.jsonl"
         self.assertFalse(sidecar.exists())
 
@@ -906,33 +894,27 @@ class BacklogDryRunTests(unittest.TestCase):
         self.assertEqual(rc, 1)
         self.assertIn("refused:", err.getvalue())
         self.assertEqual(item_path.read_bytes(), before_bytes)
+        self.assertEqual(log_path.read_bytes(), before_log)
         self.assertFalse(sidecar.exists())
 
     def test_backlog_set_positional_dry_run_leaves_file_untouched(self):
         from agent_workflows import cli
 
-        item_path = (
-            self.repo
-            / ".aw"
-            / "records"
-            / "backlog"
-            / "open"
-            / "20260926-demo-01-bk0003-pos.backlog.md"
+        item_path = RecordBuilder(self.repo).backlog(
+            id6="bk0003",
+            status="open",
+            priority="medium",
+            work_kind="chore",
+            set="demo",
+            when="2026-09-26",
+            slug="pos",
+            summary="a positional test item",
+            history=["- 2026-09-26 created (tester): initial"],
         )
-        item_path.write_text(
-            RecordBuilder().backlog(
-                id6="bk0003",
-                status="open",
-                priority="medium",
-                work_kind="chore",
-                set="demo",
-                summary="a positional test item",
-                history=["- 2026-09-26 created (tester): initial"],
-                text_only=True,
-            ),
-            encoding="utf-8",
-        )
+        assert isinstance(item_path, Path)
+        log_path = self.repo / ".aw" / "records" / "meta" / "bk0003.jsonl"
         before_bytes = item_path.read_bytes()
+        before_log = log_path.read_bytes()
 
         rc = cli.main(
             [
@@ -947,6 +929,7 @@ class BacklogDryRunTests(unittest.TestCase):
         )
         self.assertEqual(rc, 0)
         self.assertEqual(item_path.read_bytes(), before_bytes)
+        self.assertEqual(log_path.read_bytes(), before_log)
 
 
 class BacklogPreservationTests(unittest.TestCase):
@@ -962,27 +945,19 @@ class BacklogPreservationTests(unittest.TestCase):
         (repo / ".aw" / "records" / "plans" / "executed").mkdir(
             parents=True, exist_ok=True
         )
-        rel = (
-            repo
-            / ".aw"
-            / "records"
-            / "releases"
-            / "20260901-rel001-01-rel001-v1.release.md"
-        )
-        rel.write_text(
-            RecordBuilder().release(
-                version="1.0.0",
-                id6="rel001",
-                status="planned",
-                summary="test release",
-                text_only=True,
-            ),
-            encoding="utf-8",
+        RecordBuilder(repo).release(
+            version="1.0.0",
+            id6="rel001",
+            set="rel001",
+            when="2026-09-01",
+            slug="v1",
+            status="planned",
+            summary="test release",
         )
 
     def test_backlog_set_metadata_preservation_both_spellings_agree(self):
         """(a) BOTH SPELLINGS AGREE: two identical scratch repos, one item carrying
-        Blocks-Release, Custom-Field, Graduated-To; both spellings produce equal metadata blocks."""
+        Blocks-Release and Graduated-To; both spellings produce equal files and log fields."""
         from agent_workflows import cli
 
         with (
@@ -993,37 +968,35 @@ class BacklogPreservationTests(unittest.TestCase):
             self._setup_repo(r1)
             self._setup_repo(r2)
 
-            item_content = RecordBuilder().backlog(
+            p1 = RecordBuilder(r1).backlog(
                 id6="bk0001",
                 status="open",
                 blocks_release="rel001",
                 graduated_to="foo",
                 set="demo",
+                when="2026-09-26",
+                slug="item",
                 priority="medium",
                 work_kind="bug",
                 summary="test item",
+                body="## Notes\n\nKEEP-ME-PROSE\n",
                 history=["- 2026-09-26 created (tester): initial"],
-                raw_fields={"Custom-Field": "keepme"},
-                text_only=True,
             )
-            p1 = (
-                r1
-                / ".aw"
-                / "records"
-                / "backlog"
-                / "open"
-                / "20260926-demo-01-bk0001-item.backlog.md"
+            p2 = RecordBuilder(r2).backlog(
+                id6="bk0001",
+                status="open",
+                blocks_release="rel001",
+                graduated_to="foo",
+                set="demo",
+                when="2026-09-26",
+                slug="item",
+                priority="medium",
+                work_kind="bug",
+                summary="test item",
+                body="## Notes\n\nKEEP-ME-PROSE\n",
+                history=["- 2026-09-26 created (tester): initial"],
             )
-            p2 = (
-                r2
-                / ".aw"
-                / "records"
-                / "backlog"
-                / "open"
-                / "20260926-demo-01-bk0001-item.backlog.md"
-            )
-            p1.write_text(item_content, encoding="utf-8")
-            p2.write_text(item_content, encoding="utf-8")
+            assert isinstance(p1, Path) and isinstance(p2, Path)
 
             with redirect_stdout(io.StringIO()), redirect_stderr(io.StringIO()):
                 rc1 = cli.main(
@@ -1060,49 +1033,37 @@ class BacklogPreservationTests(unittest.TestCase):
 
             t1 = parked1.read_text(encoding="utf-8")
             t2 = parked2.read_text(encoding="utf-8")
-            self.assertIn("\n## Workflow history", t1)
-            self.assertIn("\n## Workflow history", t2)
-            meta1 = t1.split("\n## Workflow history")[0]
-            meta2 = t2.split("\n## Workflow history")[0]
-
-            self.assertEqual(meta1, meta2)
+            self.assertEqual(t1, t2)
+            self.assertIn("KEEP-ME-PROSE", t1)
             assert_field(parked1, "blocks_release", "rel001")
-            self.assertIn("- Custom-Field: keepme", meta1)
             assert_field(parked1, "graduated_to", "foo")
+            st1 = META.read("bk0001", project_context=META.legacy_context(r1))
+            st2 = META.read("bk0001", project_context=META.legacy_context(r2))
+            self.assertEqual(st1.status, st2.status)
+            self.assertEqual(st1.fields, st2.fields)
 
     def test_backlog_set_status_graduated_to_replaces_and_preserves_custom_field(self):
-        """(b) --status graduated --graduated-to bar replaces value and keeps Custom-Field."""
+        """(b) --status graduated --graduated-to bar replaces value and keeps body prose."""
         from agent_workflows import cli
 
         with tempfile.TemporaryDirectory() as tmp:
             r = Path(tmp)
             self._setup_repo(r)
 
-            p = (
-                r
-                / ".aw"
-                / "records"
-                / "backlog"
-                / "open"
-                / "20260926-demo-01-bk0002-item.backlog.md"
+            p = RecordBuilder(r).backlog(
+                id6="bk0002",
+                status="open",
+                graduated_to="foo",
+                set="demo",
+                when="2026-09-26",
+                slug="item",
+                priority="medium",
+                work_kind="bug",
+                summary="item with custom field",
+                body="## Notes\n\nKEEP-ME-PROSE\n",
+                history=["- 2026-09-26 created (tester): initial"],
             )
-            p.write_text(
-                RecordBuilder().backlog(
-                    id6="bk0002",
-                    status="open",
-                    graduated_to="foo",
-                    set="demo",
-                    priority="medium",
-                    work_kind="bug",
-                    summary="item with custom field",
-                    history=["- 2026-09-26 created (tester): initial"],
-                    raw_fields={"Custom-Field": "keepme"},
-                    text_only=True,
-                ),
-                encoding="utf-8",
-            )
-            plan_dir = r / ".aw" / "records" / "plans" / "pending"
-            plan_dir.mkdir(parents=True, exist_ok=True)
+            assert isinstance(p, Path)
             plan_body = (
                 "## Goal\n\nGoal pl0001.\n\n"
                 "## Detailed Implementation Checklist (TODO)\n\n"
@@ -1136,30 +1097,27 @@ class BacklogPreservationTests(unittest.TestCase):
                 "- Size assessment: standard\n"
                 "- Cohesion rationale: not required\n"
             )
-            (plan_dir / "20260926-bar-01-pl0001-plan.ipd.md").write_text(
-                RecordBuilder().plan(
-                    id6="pl0001",
-                    title="Test Plan pl0001",
-                    when="2026-09-26",
-                    status="to-review",
-                    work_kind="chore",
-                    priority="medium",
-                    set="bar",
-                    order=1,
-                    from_backlog="bk0002",
-                    scope_paths="README.md",
-                    highest_e_allocated="01",
-                    author="test",
-                    item_dependencies="none",
-                    history=["- 2026-09-26 to-review (test): created"],
-                    body=plan_body,
-                    raw_fields={
-                        "Concern": "Test concern.",
-                        "Scope": "Test scope.",
-                    },
-                    text_only=True,
-                ),
-                encoding="utf-8",
+            RecordBuilder(r).plan(
+                id6="pl0001",
+                title="Test Plan pl0001",
+                when="2026-09-26",
+                slug="plan",
+                status="to-review",
+                work_kind="chore",
+                priority="medium",
+                set="bar",
+                order=1,
+                from_backlog="bk0002",
+                scope_paths="README.md",
+                highest_e_allocated="01",
+                author="test",
+                item_dependencies="none",
+                history=["- 2026-09-26 to-review (test): created"],
+                body=plan_body,
+                raw_fields={
+                    "Concern": "Test concern.",
+                    "Scope": "Test scope.",
+                },
             )
 
             with redirect_stdout(io.StringIO()), redirect_stderr(io.StringIO()):
@@ -1183,41 +1141,32 @@ class BacklogPreservationTests(unittest.TestCase):
             self.assertTrue(grad.exists())
             text = grad.read_text(encoding="utf-8")
             assert_field(grad, "graduated_to", "bar")
-            self.assertIn("- Custom-Field: keepme", text)
+            self.assertIn("KEEP-ME-PROSE", text)
 
     def test_backlog_set_blocks_release_dash_removes_gate_and_preserves_custom_field(
         self,
     ):
-        """(c) --blocks-release - removes the gate and keeps Custom-Field."""
+        """(c) --blocks-release - removes the gate and keeps body prose."""
         from agent_workflows import cli
 
         with tempfile.TemporaryDirectory() as tmp:
             r = Path(tmp)
             self._setup_repo(r)
 
-            p = (
-                r
-                / ".aw"
-                / "records"
-                / "backlog"
-                / "open"
-                / "20260926-demo-01-bk0003-item.backlog.md"
+            p = RecordBuilder(r).backlog(
+                id6="bk0003",
+                status="open",
+                blocks_release="rel001",
+                set="demo",
+                when="2026-09-26",
+                slug="item",
+                priority="medium",
+                work_kind="bug",
+                summary="item with gate and custom field",
+                body="## Notes\n\nKEEP-ME-PROSE\n",
+                history=["- 2026-09-26 created (tester): initial"],
             )
-            p.write_text(
-                RecordBuilder().backlog(
-                    id6="bk0003",
-                    status="open",
-                    blocks_release="rel001",
-                    set="demo",
-                    priority="medium",
-                    work_kind="bug",
-                    summary="item with gate and custom field",
-                    history=["- 2026-09-26 created (tester): initial"],
-                    raw_fields={"Custom-Field": "keepme"},
-                    text_only=True,
-                ),
-                encoding="utf-8",
-            )
+            assert isinstance(p, Path)
 
             with redirect_stdout(io.StringIO()), redirect_stderr(io.StringIO()):
                 rc = cli.main(
@@ -1240,10 +1189,10 @@ class BacklogPreservationTests(unittest.TestCase):
             self.assertTrue(parked.exists())
             text = parked.read_text(encoding="utf-8")
             assert_no_field(parked, "blocks_release")
-            self.assertIn("- Custom-Field: keepme", text)
+            self.assertIn("KEEP-ME-PROSE", text)
 
     def test_close_on_answer_preserves_custom_field_and_handed_off_blocks_release(self):
-        """(d) close_on_answer keeps Custom-Field and Blocks-Release when gate is handed off."""
+        """(d) close_on_answer keeps body prose and Blocks-Release when gate is handed off."""
         from agent_workflows import set_records
 
         with tempfile.TemporaryDirectory() as tmp:
@@ -1251,144 +1200,115 @@ class BacklogPreservationTests(unittest.TestCase):
             self._setup_repo(r)
 
             # Carrier plan in executed/
-            carrier = (
-                r
-                / ".aw"
-                / "records"
-                / "plans"
-                / "executed"
-                / "20260901-rel001-01-pln001-plan.ipd.md"
-            )
-            carrier.write_text(
-                RecordBuilder().plan(
-                    title="Carrier",
-                    id6="pln001",
-                    status="executed",
-                    from_backlog="bk0004",
-                    blocks_release="rel001",
-                    set="rel001",
-                    priority="high",
-                    work_kind="bug",
-                    history=["- 2026-09-01 executed (tester): finished"],
-                    raw_fields={"Summary": "carrier plan"},
-                    text_only=True,
-                ),
-                encoding="utf-8",
+            RecordBuilder(r).plan(
+                title="Carrier",
+                id6="pln001",
+                status="executed",
+                disposition="executed",
+                from_backlog="bk0004",
+                blocks_release="rel001",
+                set="rel001",
+                order=1,
+                when="2026-09-01",
+                slug="plan",
+                priority="high",
+                work_kind="bug",
+                history=["- 2026-09-01 executed (tester): finished"],
             )
 
-            p = (
-                r
-                / ".aw"
-                / "records"
-                / "backlog"
-                / "blocked"
-                / "20260926-demo-01-bk0004-item.backlog.md"
+            p = RecordBuilder(r).backlog(
+                id6="bk0004",
+                status="blocked",
+                gate_kind="spec",
+                gate_ref="rel001",
+                blocks_release="rel001",
+                set="demo",
+                when="2026-09-26",
+                slug="item",
+                priority="medium",
+                work_kind="bug",
+                summary="blocked item",
+                body="## Notes\n\nKEEP-ME-PROSE\n",
+                history=["- 2026-09-26 created (tester): initial"],
             )
-            p.write_text(
-                RecordBuilder().backlog(
-                    id6="bk0004",
-                    status="blocked",
-                    gate_kind="spec",
-                    gate_ref="rel001",
-                    blocks_release="rel001",
-                    set="demo",
-                    priority="medium",
-                    work_kind="bug",
-                    summary="blocked item",
-                    history=["- 2026-09-26 created (tester): initial"],
-                    raw_fields={"Custom-Field": "keepme"},
-                    text_only=True,
-                ),
-                encoding="utf-8",
-            )
+            assert isinstance(p, Path)
 
             dest = set_records.close_on_answer(r, p)
             self.assertTrue(dest.exists())
             text = dest.read_text(encoding="utf-8")
-            self.assertIn("- Custom-Field: keepme", text)
+            self.assertIn("KEEP-ME-PROSE", text)
             assert_field(dest, "blocks_release", "rel001")
             assert_no_field(dest, "gate_kind")
             assert_no_field(dest, "gate_ref")
 
     def test_close_on_answer_preserves_prior_history_records(self):
-        """(a) close_on_answer on a 3-record item yields 4 records, close-record first, originals byte-identical."""
+        """(a) close_on_answer preserves all prior log events and appends the close transition."""
         from agent_workflows import set_records
 
         with tempfile.TemporaryDirectory() as tmp:
             r = Path(tmp)
             self._setup_repo(r)
-            p = (
-                r
-                / ".aw"
-                / "records"
-                / "backlog"
-                / "blocked"
-                / "20260901-demo-01-bk0001-test.backlog.md"
-            )
             original_records = [
                 "- 2026-09-20 note (aw backlog): note 1",
                 "- 2026-09-10 set (aw backlog): set 1",
                 "- 2026-09-01 created (aw backlog): created 1",
             ]
-            p.write_text(
-                RecordBuilder().backlog(
-                    id6="bk0001",
-                    status="blocked",
-                    set="demo",
-                    priority="high",
-                    work_kind="bug",
-                    gate_kind="decision",
-                    gate_ref="D1",
-                    summary="test item",
-                    history=original_records,
-                    body="## Body\nTest body",
-                    text_only=True,
-                ),
-                encoding="utf-8",
+            p = RecordBuilder(r).backlog(
+                id6="bk0001",
+                status="blocked",
+                set="demo",
+                when="2026-09-01",
+                slug="test",
+                priority="high",
+                work_kind="bug",
+                gate_kind="decision",
+                gate_ref="D1",
+                summary="test item",
+                history=original_records,
+                body="## Body\nTest body",
             )
+            assert isinstance(p, Path)
+            ctx = META.legacy_context(r)
+            before_hist = META.history("bk0001", project_context=ctx)
 
             dest = set_records.close_on_answer(r, p)
             self.assertTrue(dest.exists())
-            text = dest.read_text(encoding="utf-8")
-            history_lines = META.history_records(text).records
-            self.assertEqual(len(history_lines), 4)
-            self.assertIn("question answered; close-on-answer", history_lines[0])
-            self.assertIn("done (aw backlog)", history_lines[0])
-            self.assertEqual(history_lines[1:], original_records)
-            self.assertNotIn("created (aw backlog): test item", text)
+            after_hist = META.history("bk0001", project_context=ctx)
+            self.assertGreater(len(after_hist), len(before_hist))
+            self.assertEqual(after_hist[: len(before_hist)], before_hist)
+            added = after_hist[len(before_hist) :]
+            trans = [ev for ev in added if ev["op"] == "transition"]
+            self.assertEqual(len(trans), 1)
+            self.assertEqual(trans[0]["to"], "done")
+            self.assertIn(
+                "question answered; close-on-answer", trans[0].get("message") or ""
+            )
 
     def test_close_on_answer_preserves_pre_history_prose_exactly_once(self):
-        """(b) close_on_answer on an item with pre-history prose keeps it exactly once."""
+        """(b) close_on_answer preserves distinctive body paragraphs exactly once."""
         from agent_workflows import set_records
 
         with tempfile.TemporaryDirectory() as tmp:
             r = Path(tmp)
             self._setup_repo(r)
-            p = (
-                r
-                / ".aw"
-                / "records"
-                / "backlog"
-                / "blocked"
-                / "20260901-demo-01-bk0002-test.backlog.md"
-            )
-            p.write_text(
-                RecordBuilder().backlog(
-                    id6="bk0002",
-                    status="blocked",
-                    set="demo",
-                    priority="high",
-                    work_kind="bug",
-                    gate_kind="decision",
-                    gate_ref="D1",
-                    summary="test item",
-                    history=["- 2026-09-01 created (aw backlog): created 1"],
-                    body="## Body\n\nPOST_HISTORY_PROSE_PARA_DISTINCTIVE",
-                    raw_fields={"Gate-Ref": "D1\n\nPRE_HISTORY_PROSE_PARA_DISTINCTIVE"},
-                    text_only=True,
+            p = RecordBuilder(r).backlog(
+                id6="bk0002",
+                status="blocked",
+                set="demo",
+                when="2026-09-01",
+                slug="test",
+                priority="high",
+                work_kind="bug",
+                gate_kind="decision",
+                gate_ref="D1",
+                summary="test item",
+                history=["- 2026-09-01 created (aw backlog): created 1"],
+                body=(
+                    "PRE_HISTORY_PROSE_PARA_DISTINCTIVE\n\n"
+                    "## Body\n\nPOST_HISTORY_PROSE_PARA_DISTINCTIVE"
                 ),
-                encoding="utf-8",
             )
+            assert isinstance(p, Path)
 
             dest = set_records.close_on_answer(r, p)
             self.assertTrue(dest.exists())
@@ -1397,51 +1317,44 @@ class BacklogPreservationTests(unittest.TestCase):
             self.assertEqual(text.count("POST_HISTORY_PROSE_PARA_DISTINCTIVE"), 1)
 
     def test_close_on_answer_does_not_promote_indented_prose_quoted_history_lines(self):
-        """(c) indented prose-quoted history-shaped line in body is not promoted into history block."""
+        """(c) indented prose-quoted history-shaped line in body is not promoted into event log."""
         from agent_workflows import set_records
 
         with tempfile.TemporaryDirectory() as tmp:
             r = Path(tmp)
             self._setup_repo(r)
-            p = (
-                r
-                / ".aw"
-                / "records"
-                / "backlog"
-                / "blocked"
-                / "20260901-demo-01-bk0003-test.backlog.md"
+            p = RecordBuilder(r).backlog(
+                id6="bk0003",
+                status="blocked",
+                set="demo",
+                when="2026-09-01",
+                slug="test",
+                priority="high",
+                work_kind="bug",
+                gate_kind="decision",
+                gate_ref="D1",
+                summary="test item",
+                history=["- 2026-09-01 created (aw backlog): created 1"],
+                body="## Body\n\nHere is an indented quote:\n\n    - 2020-01-01 fake (aw fake): DO_NOT_PROMOTE\n\nEnd of body.",
             )
-            p.write_text(
-                RecordBuilder().backlog(
-                    id6="bk0003",
-                    status="blocked",
-                    set="demo",
-                    priority="high",
-                    work_kind="bug",
-                    gate_kind="decision",
-                    gate_ref="D1",
-                    summary="test item",
-                    history=["- 2026-09-01 created (aw backlog): created 1"],
-                    body="## Body\n\nHere is an indented quote:\n\n    - 2020-01-01 fake (aw fake): DO_NOT_PROMOTE\n\nEnd of body.",
-                    text_only=True,
-                ),
-                encoding="utf-8",
-            )
+            assert isinstance(p, Path)
 
             dest = set_records.close_on_answer(r, p)
             self.assertTrue(dest.exists())
             text = dest.read_text(encoding="utf-8")
-            history_lines = META.history_records(text).records
-            self.assertEqual(len(history_lines), 2)
+            hist = META.history("bk0003", project_context=META.legacy_context(r))
             self.assertTrue(
-                any("question answered; close-on-answer" in ln for ln in history_lines)
+                any(
+                    "question answered; close-on-answer" in (ev.get("message") or "")
+                    for ev in hist
+                )
             )
-            for h in history_lines:
-                self.assertNotIn("DO_NOT_PROMOTE", h)
+            for ev in hist:
+                self.assertNotIn("DO_NOT_PROMOTE", json.dumps(ev))
             self.assertEqual(text.count("DO_NOT_PROMOTE"), 1)
 
     def test_header_prose_survives(self):
-        """(a) Header prose between metadata bullets and ## Workflow history survives re-render."""
+        """(a) Body prose survives both backlog set CLI spellings identically."""
         from agent_workflows import cli
 
         with (
@@ -1452,41 +1365,35 @@ class BacklogPreservationTests(unittest.TestCase):
             self._setup_repo(r1)
             self._setup_repo(r2)
 
-            item_text = RecordBuilder().backlog(
+            body_prose = (
+                "## What is wrong\n\n"
+                "This is important header prose describing the problem in detail."
+            )
+            p1 = RecordBuilder(r1).backlog(
                 id6="bk0005",
                 status="open",
                 set="demo",
+                when="2026-09-26",
+                slug="item",
                 priority="high",
                 work_kind="bug",
                 summary="item with header prose",
+                body=body_prose,
                 history=["- 2026-09-26 created (tester): initial"],
-                raw_fields={
-                    "Summary": (
-                        "item with header prose\n\n"
-                        "## What is wrong\n\n"
-                        "This is important header prose describing the problem in detail."
-                    )
-                },
-                text_only=True,
             )
-            p1 = (
-                r1
-                / ".aw"
-                / "records"
-                / "backlog"
-                / "open"
-                / "20260926-demo-01-bk0005-item.backlog.md"
+            p2 = RecordBuilder(r2).backlog(
+                id6="bk0005",
+                status="open",
+                set="demo",
+                when="2026-09-26",
+                slug="item",
+                priority="high",
+                work_kind="bug",
+                summary="item with header prose",
+                body=body_prose,
+                history=["- 2026-09-26 created (tester): initial"],
             )
-            p2 = (
-                r2
-                / ".aw"
-                / "records"
-                / "backlog"
-                / "open"
-                / "20260926-demo-01-bk0005-item.backlog.md"
-            )
-            p1.write_text(item_text, encoding="utf-8")
-            p2.write_text(item_text, encoding="utf-8")
+            assert isinstance(p1, Path) and isinstance(p2, Path)
 
             with redirect_stdout(io.StringIO()), redirect_stderr(io.StringIO()):
                 rc1 = cli.main(
@@ -1523,111 +1430,32 @@ class BacklogPreservationTests(unittest.TestCase):
 
             t1 = parked1.read_text(encoding="utf-8")
             t2 = parked2.read_text(encoding="utf-8")
-            self.assertIn(
-                "## What is wrong\n\nThis is important header prose describing the problem in detail.",
-                t1,
-            )
-
-            self.assertIn("\n## Workflow history", t1)
-            self.assertIn("\n## Workflow history", t2)
-            head1 = t1.split("\n## Workflow history")[0]
-            head2 = t2.split("\n## Workflow history")[0]
-            self.assertEqual(head1, head2)
-
-    def test_duplicate_work_kind_deduped(self):
-        """(b) Item carrying both - Kind: chore and - Work-Kind: bug renders exactly one Work-Kind line."""
-        from agent_workflows import backlog, cli
-
-        raw_item = RecordBuilder().backlog(
-            id6="bk0006",
-            status="open",
-            set="demo",
-            priority="high",
-            work_kind="bug",
-            summary="item with dual kinds",
-            history=["- 2026-09-26 created (tester): initial"],
-            raw_fields={"Work-Kind": None, "Kind": "chore\n- Work-Kind: bug"},
-            text_only=True,
-        )
-        parsed = backlog.item_from_text(raw_item)
-        direct_rendered = backlog._render_item(parsed, "", source_text=raw_item)
-        wk_direct = [
-            ln for ln in direct_rendered.splitlines() if ln.startswith("- Work-Kind:")
-        ]
-        self.assertEqual(len(wk_direct), 1)
-        self.assertEqual(wk_direct[0], "- Work-Kind: bug")
-
-        with tempfile.TemporaryDirectory() as tmp:
-            r = Path(tmp)
-            self._setup_repo(r)
-
-            p = (
-                r
-                / ".aw"
-                / "records"
-                / "backlog"
-                / "open"
-                / "20260926-demo-01-bk0006-item.backlog.md"
-            )
-            p.write_text(raw_item, encoding="utf-8")
-
-            with redirect_stdout(io.StringIO()), redirect_stderr(io.StringIO()):
-                rc = cli.main(
-                    [
-                        "backlog",
-                        "set",
-                        str(p),
-                        "--status",
-                        "parked",
-                        "--dir",
-                        str(r),
-                        "--no-commit",
-                    ]
-                )
-            self.assertEqual(rc, 0)
-
-            parked = r / ".aw" / "records" / "backlog" / "parked" / p.name
-            text = parked.read_text(encoding="utf-8")
-            wk_lines = [ln for ln in text.splitlines() if ln.startswith("- Work-Kind:")]
-            self.assertEqual(len(wk_lines), 1)
-            self.assertEqual(wk_lines[0], "- Work-Kind: bug")
-            self.assertFalse(any(ln.startswith("- Kind:") for ln in text.splitlines()))
+            self.assertIn(body_prose, t1)
+            self.assertEqual(t1, t2)
 
     def test_stale_gate_summary_dropped(self):
         """(c) Blocked item carrying Gate-Summary transitioned to done drops Gate-Summary."""
-        from agent_workflows import backlog, cli
-
-        raw_item = RecordBuilder().backlog(
-            id6="bk0007",
-            status="blocked",
-            gate_kind="spec",
-            gate_ref="rel001",
-            gate_summary="waiting on a ruling",
-            set="demo",
-            priority="medium",
-            work_kind="chore",
-            summary="blocked item with gate summary",
-            history=["- 2026-09-26 created (tester): initial"],
-            text_only=True,
-        )
-        parsed = backlog.item_from_text(raw_item)
-        parsed.status = "done"
-        direct_rendered = backlog._render_item(parsed, "", source_text=raw_item)
-        self.assertNotIn("- Gate-Summary:", direct_rendered)
+        from agent_workflows import cli
 
         with tempfile.TemporaryDirectory() as tmp:
             r = Path(tmp)
             self._setup_repo(r)
 
-            p = (
-                r
-                / ".aw"
-                / "records"
-                / "backlog"
-                / "blocked"
-                / "20260926-demo-01-bk0007-item.backlog.md"
+            p = RecordBuilder(r).backlog(
+                id6="bk0007",
+                status="blocked",
+                gate_kind="spec",
+                gate_ref="rel001",
+                gate_summary="waiting on a ruling",
+                set="demo",
+                when="2026-09-26",
+                slug="item",
+                priority="medium",
+                work_kind="chore",
+                summary="blocked item with gate summary",
+                history=["- 2026-09-26 created (tester): initial"],
             )
-            p.write_text(raw_item, encoding="utf-8")
+            assert isinstance(p, Path)
 
             with redirect_stdout(io.StringIO()), redirect_stderr(io.StringIO()):
                 rc = cli.main(
@@ -1658,30 +1486,21 @@ class BacklogPreservationTests(unittest.TestCase):
             r = Path(tmp)
             self._setup_repo(r)
 
-            p = (
-                r
-                / ".aw"
-                / "records"
-                / "backlog"
-                / "blocked"
-                / "20260926-demo-01-bk0008-item.backlog.md"
+            p = RecordBuilder(r).backlog(
+                id6="bk0008",
+                status="blocked",
+                gate_kind="spec",
+                gate_ref="rel001",
+                blocks_release="rel001",
+                set="demo",
+                when="2026-09-26",
+                slug="item",
+                priority="medium",
+                work_kind="bug",
+                summary="blocked item with gate",
+                history=["- 2026-09-26 created (tester): initial"],
             )
-            p.write_text(
-                RecordBuilder().backlog(
-                    id6="bk0008",
-                    status="blocked",
-                    gate_kind="spec",
-                    gate_ref="rel001",
-                    blocks_release="rel001",
-                    set="demo",
-                    priority="medium",
-                    work_kind="bug",
-                    summary="blocked item with gate",
-                    history=["- 2026-09-26 created (tester): initial"],
-                    text_only=True,
-                ),
-                encoding="utf-8",
-            )
+            assert isinstance(p, Path)
             before_bytes = p.read_bytes()
 
             with self.assertRaises(ValueError) as ctx:
@@ -1696,161 +1515,76 @@ class BacklogPreservationTests(unittest.TestCase):
     def test_validate_item_release_exempt_findings(self):
         """Validate item release exemption rules: incomplete, kind-invalid, ref-invalid, contradicts-gate."""
         with tempfile.TemporaryDirectory() as tmp:
-            d = Path(tmp)
-            p = d / "test.backlog.md"
+            root = Path(tmp)
+
+            def _case(idx: int, **kw):
+                case_repo = root / f"case_{idx}"
+                p = RecordBuilder(case_repo).backlog(
+                    id6="b00001",
+                    status="open",
+                    set="s",
+                    priority="high",
+                    work_kind="bug",
+                    summary="Item",
+                    when="2026-09-26",
+                    slug="test",
+                    **kw,
+                )
+                assert isinstance(p, Path)
+                return B.validate_item(
+                    p, p.read_text(encoding="utf-8"), repo_root=case_repo
+                )
 
             # 1. kind without ref -> backlog.release-exempt-incomplete
-            p.write_text(
-                RecordBuilder().backlog(
-                    id6="b00001",
-                    status="open",
-                    set="s",
-                    priority="high",
-                    work_kind="bug",
-                    summary="Item",
-                    release_exempt_kind="decision",
-                    text_only=True,
-                )
-            )
-            drift = B.validate_item(p, p.read_text())
-            rules = [x.rule for x in drift]
-            self.assertIn("backlog.release-exempt-incomplete", rules)
+            drift = _case(1, release_exempt_kind="decision")
+            self.assertIn("backlog.release-exempt-incomplete", [x.rule for x in drift])
 
             # 2. ref without kind -> backlog.release-exempt-incomplete
-            p.write_text(
-                RecordBuilder().backlog(
-                    id6="b00001",
-                    status="open",
-                    set="s",
-                    priority="high",
-                    work_kind="bug",
-                    summary="Item",
-                    release_exempt_ref="D42",
-                    text_only=True,
-                )
-            )
-            drift = B.validate_item(p, p.read_text())
-            rules = [x.rule for x in drift]
-            self.assertIn("backlog.release-exempt-incomplete", rules)
+            drift = _case(2, release_exempt_ref="D42")
+            self.assertIn("backlog.release-exempt-incomplete", [x.rule for x in drift])
 
             # 3. kind bogus -> backlog.release-exempt-kind-invalid
-            p.write_text(
-                RecordBuilder().backlog(
-                    id6="b00001",
-                    status="open",
-                    set="s",
-                    priority="high",
-                    work_kind="bug",
-                    summary="Item",
-                    release_exempt_kind="bogus",
-                    release_exempt_ref="D42",
-                    text_only=True,
-                )
+            drift = _case(
+                3,
+                release_exempt_kind="bogus",
+                release_exempt_ref="D42",
             )
-            drift = B.validate_item(p, p.read_text())
-            rules = [x.rule for x in drift]
-            self.assertIn("backlog.release-exempt-kind-invalid", rules)
+            self.assertIn(
+                "backlog.release-exempt-kind-invalid", [x.rule for x in drift]
+            )
 
             # 4. decision + garbage -> backlog.release-exempt-ref-invalid
-            p.write_text(
-                RecordBuilder().backlog(
-                    id6="b00001",
-                    status="open",
-                    set="s",
-                    priority="high",
-                    work_kind="bug",
-                    summary="Item",
-                    release_exempt_kind="decision",
-                    release_exempt_ref="garbage",
-                    text_only=True,
-                )
+            drift = _case(
+                4,
+                release_exempt_kind="decision",
+                release_exempt_ref="garbage",
             )
-            drift = B.validate_item(p, p.read_text())
-            rules = [x.rule for x in drift]
-            self.assertIn("backlog.release-exempt-ref-invalid", rules)
+            self.assertIn("backlog.release-exempt-ref-invalid", [x.rule for x in drift])
 
             # 5. valid pair, no gate -> clean (no new findings)
-            p.write_text(
-                RecordBuilder().backlog(
-                    id6="b00001",
-                    status="open",
-                    set="s",
-                    priority="high",
-                    work_kind="bug",
-                    summary="Item",
-                    release_exempt_kind="decision",
-                    release_exempt_ref="D42",
-                    text_only=True,
-                )
+            drift = _case(
+                5,
+                release_exempt_kind="decision",
+                release_exempt_ref="D42",
             )
-            drift = B.validate_item(p, p.read_text())
             exempt_rules = [
                 x.rule for x in drift if x.rule.startswith("backlog.release-exempt-")
             ]
             self.assertEqual(exempt_rules, [])
 
-            # 6. valid pair PLUS - Blocks-Release: next -> backlog.release-exempt-contradicts-gate
-            p.write_text(
-                RecordBuilder().backlog(
-                    id6="b00001",
-                    status="open",
-                    set="s",
-                    priority="high",
-                    work_kind="bug",
-                    summary="Item",
-                    blocks_release="next",
-                    release_exempt_kind="decision",
-                    release_exempt_ref="D42",
-                    text_only=True,
-                )
+            # 6. valid pair PLUS Blocks-Release: next -> backlog.release-exempt-contradicts-gate
+            drift = _case(
+                6,
+                blocks_release="next",
+                release_exempt_kind="decision",
+                release_exempt_ref="D42",
             )
-            drift = B.validate_item(p, p.read_text())
-            rules = [x.rule for x in drift]
-            self.assertIn("backlog.release-exempt-contradicts-gate", rules)
+            self.assertIn(
+                "backlog.release-exempt-contradicts-gate", [x.rule for x in drift]
+            )
 
-    def test_render_item_preserves_release_exempt_with_source_text(self):
-        """_render_item preserves Release-Exempt-Kind and Release-Exempt-Ref in original order when source_text is passed."""
-        text = RecordBuilder().backlog(
-            id6="b00001",
-            status="open",
-            set="s",
-            priority="high",
-            work_kind="bug",
-            summary="Item",
-            release_exempt_kind="decision",
-            release_exempt_ref="D42",
-            history=["- 2026-09-01 created (aw backlog): initial"],
-            body="Prose body",
-            text_only=True,
-        )
-        item = B.item_from_text(text)
-        rendered = B._render_item(item, "Prose body\n", source_text=text)
-        self.assertIn("- Release-Exempt-Kind: decision\n", rendered)
-        self.assertIn("- Release-Exempt-Ref: D42\n", rendered)
-        kind_pos = rendered.index("- Release-Exempt-Kind: decision\n")
-        ref_pos = rendered.index("- Release-Exempt-Ref: D42\n")
-        self.assertLess(kind_pos, ref_pos)
-
-    def test_render_item_drops_unknown_without_source_text_and_creation_emits_pair(
-        self,
-    ):
-        """_render_item drops exempt fields when source_text is omitted, and run_new emits them via post-render writer."""
-        text = RecordBuilder().backlog(
-            id6="b00001",
-            status="open",
-            set="s",
-            priority="high",
-            work_kind="bug",
-            summary="Item",
-            release_exempt_kind="decision",
-            release_exempt_ref="D42",
-            text_only=True,
-        )
-        item = B.item_from_text(text)
-        rendered_no_source = B._render_item(item, "body")
-        self.assertNotIn("- Release-Exempt-Kind:", rendered_no_source)
-        self.assertNotIn("- Release-Exempt-Ref:", rendered_no_source)
-
+    def test_new_emits_release_exempt_pair(self):
+        """run_new records release_exempt_kind and release_exempt_ref and omits blocks_release."""
         with tempfile.TemporaryDirectory() as tmp:
             repo = Path(tmp)
             (repo / ".aw" / "records" / "backlog" / "open").mkdir(
@@ -1879,7 +1613,7 @@ class BacklogPreservationTests(unittest.TestCase):
             assert_no_field(created_files[0], "blocks_release")
 
     def test_release_exempt_setter_roundtrip_and_parity(self):
-        """Setter roundtrip through both spellings writes bullets and history, and produces field-identical output."""
+        """Setter roundtrip through both spellings records log fields and history with parity."""
         from agent_workflows import status_set
 
         with tempfile.TemporaryDirectory() as tmp:
@@ -1888,46 +1622,32 @@ class BacklogPreservationTests(unittest.TestCase):
                 parents=True, exist_ok=True
             )
 
-            item1_text = RecordBuilder().backlog(
+            f1 = RecordBuilder(repo).backlog(
                 id6="bk0001",
                 status="open",
                 set="s",
+                when="2026-09-01",
+                slug="bug-1",
                 priority="high",
                 work_kind="bug",
                 summary="Bug 1",
                 history=["- 2026-09-01 created (tester): initial"],
                 body="Prose",
-                text_only=True,
             )
-            item2_text = RecordBuilder().backlog(
+            f2 = RecordBuilder(repo).backlog(
                 id6="bk0002",
                 status="open",
                 set="s",
+                when="2026-09-01",
+                slug="bug-2",
                 priority="high",
                 work_kind="bug",
                 summary="Bug 2",
                 history=["- 2026-09-01 created (tester): initial"],
                 body="Prose",
-                text_only=True,
             )
-            f1 = (
-                repo
-                / ".aw"
-                / "records"
-                / "backlog"
-                / "open"
-                / "20260901-s-01-bk0001-bug-1.backlog.md"
-            )
-            f2 = (
-                repo
-                / ".aw"
-                / "records"
-                / "backlog"
-                / "open"
-                / "20260901-s-01-bk0002-bug-2.backlog.md"
-            )
-            f1.write_text(item1_text, encoding="utf-8")
-            f2.write_text(item2_text, encoding="utf-8")
+            assert isinstance(f1, Path) and isinstance(f2, Path)
+            ctx = META.legacy_context(repo)
 
             # Route 1: run_set (--status spelling)
             set_args1 = _args(
@@ -1944,7 +1664,10 @@ class BacklogPreservationTests(unittest.TestCase):
             res1_text = f1.read_text(encoding="utf-8")
             assert_field(f1, "release_exempt_kind", "decision")
             assert_field(f1, "release_exempt_ref", "D42")
-            self.assertIn("exempted reason", res1_text)
+            hist1 = META.history("bk0001", project_context=ctx)
+            self.assertTrue(
+                any("exempted reason" in (ev.get("message") or "") for ev in hist1)
+            )
 
             # Route 2: positional spelling via run_set_command
             set_args2 = _args(
@@ -1965,22 +1688,26 @@ class BacklogPreservationTests(unittest.TestCase):
             res2_text = f2.read_text(encoding="utf-8")
             assert_field(f2, "release_exempt_kind", "decision")
             assert_field(f2, "release_exempt_ref", "D42")
-            self.assertIn("exempted reason", res2_text)
+            hist2 = META.history("bk0002", project_context=ctx)
+            self.assertTrue(
+                any("exempted reason" in (ev.get("message") or "") for ev in hist2)
+            )
 
-            # One asymmetry is normalized away here:
-            # 1. Actor: (aw backlog) vs (aw set) truthfully identifies the code path and is deliberate.
-            # (History dates now both use UTC per spec 4sd62s 4.2b and are compared literally).
-            norm1 = (
-                res1_text.replace("bk0001", "bkXXXX")
-                .replace("Bug 1", "Bug X")
-                .replace("same-status (aw backlog)", "HIST_ACTOR")
+            # On-disk mirror+body and log fields match across both spellings (modulo id6 and summary)
+            self.assertEqual(
+                res1_text.replace("bk0001", "bkXXXX"),
+                res2_text.replace("bk0002", "bkXXXX"),
             )
-            norm2 = (
-                res2_text.replace("bk0002", "bkXXXX")
-                .replace("Bug 2", "Bug X")
-                .replace("same-status (aw set)", "HIST_ACTOR")
-            )
-            self.assertEqual(norm1, norm2)
+            st1 = META.read("bk0001", project_context=ctx)
+            st2 = META.read("bk0002", project_context=ctx)
+            self.assertEqual(st1.status, st2.status)
+            f1_norm = {
+                k: v for k, v in st1.fields.items() if k not in ("id", "summary")
+            }
+            f2_norm = {
+                k: v for k, v in st2.fields.items() if k not in ("id", "summary")
+            }
+            self.assertEqual(f1_norm, f2_norm)
 
 
 if __name__ == "__main__":

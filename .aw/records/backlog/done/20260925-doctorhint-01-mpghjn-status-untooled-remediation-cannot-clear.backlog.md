@@ -1,16 +1,11 @@
-- Id: mpghjn
-- Status: done
-- Graduated-To: doctorhint
-- Blocks-Release: next
-- Set: doctorhint
-- Priority: medium
-- Work-Kind: bug
-- Summary: aw doctor's status-untooled remediation can never clear its own finding: a re-applied status writes a same-status history token that check_engine._has_matching_history_line rejects
+---
+id: mpghjn
+status: done
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/mpghjn.jsonl; use `aw show mpghjn`; agents read .aw/AGENT_QUICKSTART.md -->
+## Summary
 
-## Workflow history
-- 2026-09-27 set (aw backlog): closed by aw oc run: IPD 9aqrzu executed (every IPD carrier is executed and this run executed .aw/records/plans/executed/20260926-doctorhint-02-9aqrzu-make-the-status-untooled-remediation-clear-its-own-finding-b.ipd.md); evidence .aw/records/plans/executed/20260926-doctorhint-02-9aqrzu-make-the-status-untooled-remediation-clear-its-own-finding-b.ipd.md
-- 2026-09-26 graduated (aw set): Graduated 2026-09-26 into to-review plan Set doctorhint (commit 2c7068ca).
-- 2026-09-25 created (aw backlog): aw doctor's status-untooled remediation can never clear its own finding: a re-applied status writes a same-status history token that check_engine._has_matching_history_line rejects
+aw doctor's status-untooled remediation can never clear its own finding: a re-applied status writes a same-status history token that check_engine._has_matching_history_line rejects
 
 ## Origin
 

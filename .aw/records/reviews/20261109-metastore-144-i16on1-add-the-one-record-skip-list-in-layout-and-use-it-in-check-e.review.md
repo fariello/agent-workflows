@@ -1,10 +1,9 @@
+---
+subject: i16on1
+subject_type: ipd
+---
+<!-- aw-managed: review metadata lives in .aw/records/meta/i16on1.jsonl; use aw show i16on1; agents read .aw/AGENT_QUICKSTART.md -->
 # Review findings: plan i16on1
-
-- Subject-Id: i16on1
-- Subject-Type: ipd
-- Reviewed-At: 2026-11-14
-- Reviewer: antigravity/gemini
-- Verdict: APPROVE WITH REVISIONS APPLIED
 
 ## Round 1
 

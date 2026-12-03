@@ -9,7 +9,7 @@ from pathlib import Path
 
 from agent_workflows import coverage_record
 from agent_workflows import runner_shared as rs
-from tests.record_builder import RecordBuilder
+from tests.record_builder import RecordBuilder, assert_field
 
 
 def _init_git(root: Path) -> None:
@@ -24,46 +24,57 @@ def _commit_all(root: Path, message: str) -> None:
     subprocess.run(["git", "commit", "-q", "-m", message], cwd=root, check=True)
 
 
-ORCHESTRATOR_FIXTURE_TEXT = RecordBuilder().plan(
-    title="Conforming orchestrator fixture",
-    when="2026-09-24",
-    plan_role="orchestrator",
-    scope_paths="none",
-    priority="medium",
-    work_kind="chore",
-    status="approved",
-    set="fixconf",
-    order=0,
-    highest_e_allocated="02",
-    author="fixture",
-    id6="fix001",
-    approval="2026-09-24, fixture",
-    history=["- 2026-09-24 approved (fixture): created."],
-    open_questions="- None.",
-    body="## Goal\n\nFixture orchestrator.\n\n## Detailed Implementation Checklist (TODO)\n\n- [ ] E-01 CONFIRM chd001 REACHED executed\n  - Depends on: none\n  - Expected outcome: chd001 reads `- Status: executed` on disk.\n  - Execution state: pending\n\n- [ ] E-02 CONFIRM chd002 REACHED executed\n  - Depends: E-01\n  - Expected outcome: chd002 reads `- Status: executed` on disk.\n  - Execution state: pending\n\n## Child IPDs, sequence, and dependencies\n\n| Order | Id | Status | Plan | Depends on |\n| --- | --- | --- | --- | --- |\n| 01 | chd001 | pending | .aw/records/plans/pending/20260924-fixconf-01-chd001.ipd.md | none |\n| 02 | chd002 | pending | .aw/records/plans/pending/20260924-fixconf-02-chd002.ipd.md | 01 |\n\n## Completion criteria (the whole Set is done only when)\n\n- None.\n\n## Cross-IPD validation\n\n- None.\n\n## Deferred / out of scope (with reason)\n\n- None.\n\n## Scope check\n\n- None.\n\n## Required tests / validation\n\n- None.\n\n## Validation and cross-check (verify before reporting the Set complete)\n\n- [ ] V-01 validates E-01\n  - Required evidence: check baseline.\n  - Observed evidence:\n  - Result: pending\n\n## Approval and execution gate\n\n- None.",
-    text_only=True,
-)
+_ORCHESTRATOR_FIXTURE_BODY = "## Goal\n\nFixture orchestrator.\n\n## Detailed Implementation Checklist (TODO)\n\n- [ ] E-01 CONFIRM chd001 REACHED executed\n  - Depends on: none\n  - Expected outcome: chd001 reads `- Status: executed` on disk.\n  - Execution state: pending\n\n- [ ] E-02 CONFIRM chd002 REACHED executed\n  - Depends on: E-01\n  - Expected outcome: chd002 reads `- Status: executed` on disk.\n  - Execution state: pending\n\n## Child IPDs, sequence, and dependencies\n\n| Order | Id | Status | Plan | Depends on |\n| --- | --- | --- | --- | --- |\n| 01 | chd001 | pending | .aw/records/plans/pending/20260924-fixconf-01-chd001.ipd.md | none |\n| 02 | chd002 | pending | .aw/records/plans/pending/20260924-fixconf-02-chd002.ipd.md | 01 |\n\n## Completion criteria (the whole Set is done only when)\n\n- None.\n\n## Cross-IPD validation\n\n- None.\n\n## Deferred / out of scope (with reason)\n\n- None.\n\n## Scope check\n\n- None.\n\n## Required tests / validation\n\n- None.\n\n## Validation and cross-check (verify before reporting the Set complete)\n\n- [ ] V-01 validates E-01\n  - Required evidence: check baseline.\n  - Observed evidence:\n  - Result: pending\n\n## Approval and execution gate\n\n- None."
+
+_NAMED_CHILD_ORCH_BODY = "## Goal\n\nFixture orchestrator with named child credit.\n\n## Detailed Implementation Checklist (TODO)\n\n- [ ] E-01 CONFIRM chd001 REACHED executed\n  - Depends on: none\n  - Expected outcome: chd001 reads `- Status: executed` on disk.\n  - Execution state: pending\n\n- [ ] E-02 CONFIRM chd002 REACHED executed\n  - Depends on: E-01\n  - Expected outcome: chd002 reads `- Status: executed` on disk.\n  - Execution state: pending\n\n## Child IPDs, sequence, and dependencies\n\n| Order | Id | Status | Plan | Depends on |\n| --- | --- | --- | --- | --- |\n| 01 | chd001 | pending | .aw/records/plans/pending/20260924-fixcred-01-chd001.ipd.md | none |\n| 02 | chd002 | pending | .aw/records/plans/pending/20260924-fixcred-02-chd002.ipd.md | 01 |\n\n## Completion criteria (the whole Set is done only when)\n\n- None.\n\n## Cross-IPD validation\n\n- None.\n\n## Deferred / out of scope (with reason)\n\n- None.\n\n## Scope check\n\n- None.\n\n## Required tests / validation\n\nTHE SET IS ONLY DEMONSTRATED COMPLETE BY A FINAL CROSS-CHILD MEASUREMENT, which Order 02 carries as the last child.\n\n## Validation and cross-check (verify before reporting the Set complete)\n\n- [ ] V-01 validates E-01\n  - Required evidence: check baseline.\n  - Observed evidence:\n  - Result: pending\n\n## Approval and execution gate\n\n- None."
 
 
-NAMED_CHILD_ORCH_TEXT = RecordBuilder().plan(
-    title="Named child credit fixture",
-    when="2026-09-24",
-    plan_role="orchestrator",
-    scope_paths="none",
-    priority="medium",
-    work_kind="chore",
-    status="approved",
-    set="fixcred",
-    order=0,
-    highest_e_allocated="02",
-    author="fixture",
-    id6="cred01",
-    approval="2026-09-24, fixture",
-    history=["- 2026-09-24 approved (fixture): created."],
-    open_questions="- None.",
-    body="## Goal\n\nFixture orchestrator with named child credit.\n\n## Detailed Implementation Checklist (TODO)\n\n- [ ] E-01 CONFIRM chd001 REACHED executed\n  - Depends on: none\n  - Expected outcome: chd001 reads `- Status: executed` on disk.\n  - Execution state: pending\n\n- [ ] E-02 CONFIRM chd002 REACHED executed\n  - Depends: E-01\n  - Expected outcome: chd002 reads `- Status: executed` on disk.\n  - Execution state: pending\n\n## Child IPDs, sequence, and dependencies\n\n| Order | Id | Status | Plan | Depends on |\n| --- | --- | --- | --- | --- |\n| 01 | chd001 | pending | .aw/records/plans/pending/20260924-fixcred-01-chd001.ipd.md | none |\n| 02 | chd002 | pending | .aw/records/plans/pending/20260924-fixcred-02-chd002.ipd.md | 01 |\n\n## Completion criteria (the whole Set is done only when)\n\n- None.\n\n## Cross-IPD validation\n\n- None.\n\n## Deferred / out of scope (with reason)\n\n- None.\n\n## Scope check\n\n- None.\n\n## Required tests / validation\n\nTHE SET IS ONLY DEMONSTRATED COMPLETE BY A FINAL CROSS-CHILD MEASUREMENT, which Order 02 carries as the last child.\n\n## Validation and cross-check (verify before reporting the Set complete)\n\n- [ ] V-01 validates E-01\n  - Required evidence: check baseline.\n  - Observed evidence:\n  - Result: pending\n\n## Approval and execution gate\n\n- None.",
-    text_only=True,
-)
+def _write_fixture_orch(repo: Path) -> Path:
+    path = RecordBuilder(repo).plan(
+        title="Conforming orchestrator fixture",
+        slug="fixture",
+        when="2026-09-24",
+        plan_role="orchestrator",
+        scope_paths="none",
+        priority="medium",
+        work_kind="chore",
+        status="approved",
+        set="fixconf",
+        order=0,
+        highest_e_allocated="02",
+        author="fixture",
+        id6="fix001",
+        approval="2026-09-24, fixture",
+        history=["- 2026-09-24 approved (fixture): created."],
+        open_questions="- None.",
+        body=_ORCHESTRATOR_FIXTURE_BODY,
+    )
+    assert isinstance(path, Path)
+    return path
+
+
+def _write_named_child_orch(repo: Path) -> Path:
+    path = RecordBuilder(repo).plan(
+        title="Named child credit fixture",
+        slug="fixture",
+        when="2026-09-24",
+        plan_role="orchestrator",
+        scope_paths="none",
+        priority="medium",
+        work_kind="chore",
+        status="approved",
+        set="fixcred",
+        order=0,
+        highest_e_allocated="02",
+        author="fixture",
+        id6="cred01",
+        approval="2026-09-24, fixture",
+        history=["- 2026-09-24 approved (fixture): created."],
+        open_questions="- None.",
+        body=_NAMED_CHILD_ORCH_BODY,
+    )
+    assert isinstance(path, Path)
+    return path
 
 
 class TestClassifyProbeReplyTable(unittest.TestCase):
@@ -178,10 +189,7 @@ class TestProbeOrchestratorPlanRecord(unittest.TestCase):
         self._tmp = tempfile.TemporaryDirectory()
         self.repo = Path(self._tmp.name)
         _init_git(self.repo)
-        plans_dir = self.repo / ".aw" / "records" / "plans" / "pending"
-        plans_dir.mkdir(parents=True, exist_ok=True)
-        self.plan_path = plans_dir / "20260924-fixconf-00-fix001.ipd.md"
-        self.plan_path.write_text(ORCHESTRATOR_FIXTURE_TEXT, encoding="utf-8")
+        self.plan_path = _write_fixture_orch(self.repo)
         _commit_all(self.repo, "init")
 
         self.state = {
@@ -232,8 +240,8 @@ class TestProbeOrchestratorPlanRecord(unittest.TestCase):
         self.assertFalse(outcome1.cached)
         self.assertEqual(outcome1.quotes, (uncovered_quote,))
 
-        # Verify plan on disk carries coverage record
-        self.assertIn("- Coverage: fail", self.plan_path.read_text(encoding="utf-8"))
+        # Verify plan metadata log carries coverage record
+        assert_field(self.plan_path, "coverage", "fail")
 
         # Second call with new target read from disk
         target2 = rs.ProbeTarget(
@@ -280,7 +288,11 @@ class TestProbeOrchestratorPlanRecord(unittest.TestCase):
             path=self.plan_path,
             text=self.plan_path.read_text(encoding="utf-8"),
         )
-        self.assertTrue(coverage_record.is_current(t_clean.text))
+        self.assertTrue(
+            coverage_record.is_current(
+                t_clean.text, plan_path=self.plan_path, repo=self.repo
+            )
+        )
 
         # Edit checklist in plan
         edited_text = t_clean.text.replace("- [ ] E-01 ", "- [ ] E-01 edited ", 1)
@@ -294,7 +306,11 @@ class TestProbeOrchestratorPlanRecord(unittest.TestCase):
             path=self.plan_path,
             text=self.plan_path.read_text(encoding="utf-8"),
         )
-        self.assertFalse(coverage_record.is_current(target_edited.text))
+        self.assertFalse(
+            coverage_record.is_current(
+                target_edited.text, plan_path=self.plan_path, repo=self.repo
+            )
+        )
 
         ask_count = 0
 
@@ -380,10 +396,7 @@ class TestGitCommitOnWriteAndDirtyPlan(unittest.TestCase):
         self._tmp = tempfile.TemporaryDirectory()
         self.repo = Path(self._tmp.name)
         _init_git(self.repo)
-        plans_dir = self.repo / ".aw" / "records" / "plans" / "pending"
-        plans_dir.mkdir(parents=True, exist_ok=True)
-        self.plan_path = plans_dir / "20260924-fixconf-00-fix001.ipd.md"
-        self.plan_path.write_text(ORCHESTRATOR_FIXTURE_TEXT, encoding="utf-8")
+        self.plan_path = _write_fixture_orch(self.repo)
         _commit_all(self.repo, "init")
 
         self.state = {
@@ -501,9 +514,10 @@ class TestGitCommitOnWriteAndDirtyPlan(unittest.TestCase):
             "already has uncommitted changes; record written without commit",
             outcome.write_detail,
         )
-        # Content has the dirty edit AND the - Coverage: line added without commit
+        # Content has the dirty edit AND the coverage record written without commit
+        assert_field(self.plan_path, "coverage", "fail")
         plan_content_now = self.plan_path.read_text(encoding="utf-8")
-        self.assertIn("- Coverage: fail", plan_content_now)
+        self.assertIn("## Coverage findings", plan_content_now)
         self.assertIn("<!-- uncommitted edit -->", plan_content_now)
 
 
@@ -514,10 +528,7 @@ class TestEnforceOrchestratorProbeGateEndToEnd(unittest.TestCase):
         self._tmp = tempfile.TemporaryDirectory()
         self.repo = Path(self._tmp.name)
         _init_git(self.repo)
-        plans_dir = self.repo / ".aw" / "records" / "plans" / "pending"
-        plans_dir.mkdir(parents=True, exist_ok=True)
-        self.plan_path = plans_dir / "20260924-fixconf-00-fix001.ipd.md"
-        self.plan_path.write_text(ORCHESTRATOR_FIXTURE_TEXT, encoding="utf-8")
+        self.plan_path = _write_fixture_orch(self.repo)
         _commit_all(self.repo, "init")
 
         self.state = {
@@ -594,10 +605,7 @@ class TestNamedChildCreditRule(unittest.TestCase):
         self._tmp = tempfile.TemporaryDirectory()
         self.repo = Path(self._tmp.name)
         _init_git(self.repo)
-        plans_dir = self.repo / ".aw" / "records" / "plans" / "pending"
-        plans_dir.mkdir(parents=True, exist_ok=True)
-        self.plan_path = plans_dir / "20260924-fixcred-00-cred01.ipd.md"
-        self.plan_path.write_text(NAMED_CHILD_ORCH_TEXT, encoding="utf-8")
+        self.plan_path = _write_named_child_orch(self.repo)
         _commit_all(self.repo, "init")
 
         self.state = {

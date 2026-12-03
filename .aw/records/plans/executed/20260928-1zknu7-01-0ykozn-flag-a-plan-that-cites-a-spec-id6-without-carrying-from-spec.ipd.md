@@ -1,30 +1,17 @@
+---
+id: 0ykozn
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/0ykozn.jsonl; use `aw show 0ykozn`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Flag a plan that cites a spec id6 without carrying From-Spec, and ship the --from-spec setter that fixes it
 
-- Date: 2026-09-28
-- Kind: child
-- Concern: The plan-to-spec join edge (`- From-Spec:`) is ABSENT on exactly the plans whose spec suffers from partial implementation, so `check.spec-criteria-uncovered` is structurally silent where it matters most. Re-measured at review at HEAD `100a705f`: 58 plans mention `c4gd2h` anywhere and 0 carry `- From-Spec: c4gd2h`; the item said 37 at `96e93f8c`, so the gap is widening on its own. `check_engine.check_from_spec_dangling` validates only that a PRESENT link resolves (`check_engine.check_from_spec_dangling`, whose body reads `m = _ITEM_FROM_SPEC_RE.search(text)` then `if m is None: continue`), so nothing notices an absent one. THE DECISIVE MEASUREMENT, re-run at review rather than argued: `check_engine.check_spec_criteria_uncovered` returns ZERO findings repo-wide today, and `c4gd2h` is not among them because its `plans_by_spec` bucket is empty; when the 19 plans that cite `c4gd2h` on a front-matter bullet are fed into the SAME predicate, 9 of its 10 acceptance criteria (`A1`-`A8`, `A10`) match and `A9` is reported uncovered. So the missing edge, not a missing requirement parser, is the binding constraint, and adding it converts a silent spec into one real finding.
-- Scope: Add ONE advisory (`info`) PENDING-SCOPED `aw check` rule that flags a PENDING plan whose `- Concern:`/`- Scope:`/`- Scope-Paths:` front matter cites a resolvable spec id6 while it carries no `- From-Spec:`, and ship the `--from-spec` setter that AGENTS.md records as missing so the rule's recovery instruction is executable. Reuse the existing `_ITEM_FROM_SPEC_RE`, `_iter_spec_records`, `_iter_plan_ipds`, `ipd_schema.source_link_is_absent`, and `releases.set_priority_line`'s insertion shape; add no second spec-id scanner and no second field writer. EXCLUDES any backfill of the 81 executed and 6 superseded plans that would trip the naive whole-tree form of this rule (see `## Deferred`, and F-03: AGENTS.md forbids rewriting what an executed plan records); EXCLUDES requirement-level tracking (backlog `vy20et`, and `f1sw71` which is `done`); EXCLUDES the 19 id-less specs that are unreachable by any id6 join (backlog `sklbrt`); EXCLUDES any change to `check.from-spec-dangling`, `check.spec-criteria-uncovered`, or their severities.
-- Scope-Paths: agent_workflows/check_engine.py, agent_workflows/releases.py, agent_workflows/status_set.py, agent_workflows/cli.py, tests/test_check_engine_from_spec_missing.py, tests/test_check_engine_spec_criteria.py, AGENTS.md
-- Item-Dependencies: none
-- Status: executed
-- Readiness: go-pending-approval
-- Work-Kind: chore
-- Priority: medium
-- From-Backlog: 1zknu7
-- Set: 1zknu7
-- Order: 1
-- Highest E allocated: 06
-- Author: opencode/its_direct/pt3-claude-opus-5-1m-us
-- Id: 0ykozn
+## Concern
 
-## Workflow history
-- 2026-09-30 executed (aw agy run model=Gemini-3.8-Flash-High): aw agy run self-finalize: 0ykozn verified (set 1zknu7, attempt 1).
-- 2026-09-30 approved (aw set): status set to approved
-- 2026-09-29 reviewed (aw set): plan-review: APPROVE WITH REVISIONS APPLIED; PR-501 (BLOCKER) through PR-509 all fixed
+The plan-to-spec join edge (`- From-Spec:`) is ABSENT on exactly the plans whose spec suffers from partial implementation, so `check.spec-criteria-uncovered` is structurally silent where it matters most. Re-measured at review at HEAD `100a705f`: 58 plans mention `c4gd2h` anywhere and 0 carry `- From-Spec: c4gd2h`; the item said 37 at `96e93f8c`, so the gap is widening on its own. `check_engine.check_from_spec_dangling` validates only that a PRESENT link resolves (`check_engine.check_from_spec_dangling`, whose body reads `m = _ITEM_FROM_SPEC_RE.search(text)` then `if m is None: continue`), so nothing notices an absent one. THE DECISIVE MEASUREMENT, re-run at review rather than argued: `check_engine.check_spec_criteria_uncovered` returns ZERO findings repo-wide today, and `c4gd2h` is not among them because its `plans_by_spec` bucket is empty; when the 19 plans that cite `c4gd2h` on a front-matter bullet are fed into the SAME predicate, 9 of its 10 acceptance criteria (`A1`-`A8`, `A10`) match and `A9` is reported uncovered. So the missing edge, not a missing requirement parser, is the binding constraint, and adding it converts a silent spec into one real finding.
 
-- 2026-09-28 /plan-review (opencode/its_direct/pt3-claude-opus-5-1m-us): APPROVE WITH REVISIONS APPLIED; PR-501 (BLOCKER), PR-502, PR-503 (HIGH), PR-504, PR-505 (MEDIUM), PR-506..PR-509 (LOW), all FIXED. Reviewed at HEAD `100a705f`; typed record at `.aw/records/reviews/20260928-1zknu7-01-0ykozn-flag-a-plan-that-cites-a-spec-id6-without-carrying-from-spec.review.md`. The central correction is PR-501: the authored COMMIT-SCOPED detector would have been observable by nobody, because an `info` finding lives only between `git add` and `git commit` and all three consumers in that window drop it (`aw commit` by severity, `check_commit_invariants` by composition, CI by timing). Re-scoped to `pending/` on the `check_ipd_draft_ready` precedent, which preserves F-03's unactionability fix (same 5 live findings measured) while making the finding visible on every `aw check plans`; recorded as OQ-03. Also fixed three executor traps: a mirror instruction that would have copied `_FROM_BACKLOG_LINE_RE`'s measured duplication bug, a bullet parser that would have exempted 21 plans citing a spec only on a continuation line, and two contradictory validation instructions in E-02. Two latent shipped-code defects found while measuring are now carried as backlog obligations with V-06 requiring their id6s.
-- 2026-09-28 draft (opencode/its_direct/pt3-claude-opus-5-1m-us): created.
-- 2026-09-28 to-review (opencode/its_direct/pt3-claude-opus-5-1m-us): authored from backlog `1zknu7`. Resolved the item's open design question from repository evidence: the rule must be COMMIT-SCOPED rather than whole-tree (the naive whole-tree form yields 91 findings, 80 of them on `executed` plans AGENTS.md forbids editing), and the `--from-spec` setter is a REQUIRED part of the fix rather than a separate concern, because without it the rule's recovery instruction cannot be followed with a tool.
+## Scope
+
+Add ONE advisory (`info`) PENDING-SCOPED `aw check` rule that flags a PENDING plan whose `- Concern:`/`- Scope:`/`- Scope-Paths:` front matter cites a resolvable spec id6 while it carries no `- From-Spec:`, and ship the `--from-spec` setter that AGENTS.md records as missing so the rule's recovery instruction is executable. Reuse the existing `_ITEM_FROM_SPEC_RE`, `_iter_spec_records`, `_iter_plan_ipds`, `ipd_schema.source_link_is_absent`, and `releases.set_priority_line`'s insertion shape; add no second spec-id scanner and no second field writer. EXCLUDES any backfill of the 81 executed and 6 superseded plans that would trip the naive whole-tree form of this rule (see `## Deferred`, and F-03: AGENTS.md forbids rewriting what an executed plan records); EXCLUDES requirement-level tracking (backlog `vy20et`, and `f1sw71` which is `done`); EXCLUDES the 19 id-less specs that are unreachable by any id6 join (backlog `sklbrt`); EXCLUDES any change to `check.from-spec-dangling`, `check.spec-criteria-uncovered`, or their severities.
 
 ## Goal
 

@@ -1,23 +1,17 @@
+---
+id: ktv5h3
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/ktv5h3.jsonl; use `aw show ktv5h3`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: canonical IPD schema (single source of truth) (Set `ipd-structure`, Order 1)
 
-- Date: 2026-08-02
-- Kind: child
-- Concern: define ONE machine-readable schema that owns the IPD structural contract (kinds, both enumerated H2 orders, optional-section intervals, metadata-block fields incl. `auto-approved` and the `Order: 0` orchestrator exception, `E-*`/`V-*` id grammar + the allocation watermark, execution/validation field grammar + state tables, lint checkpoints, size thresholds, quarantine + legacy applicability), so the linter, tools, templates, spec, and review workflows all derive from or are checked against it and cannot drift.
-- Scope: the schema module + its own validation tests ONLY. No parser, no CLI, no template edits, no migration (those are Orders 02+). Requires the gpt-5.6-revised working DRAFT specification `.agents/docs/specs/20260802-1904-01-ipd-structure-and-linting.spec.md` (NOT approved and NOT adopted); formal maintainer approval of that spec is a prerequisite to executing this Set (spec Section 18).
-- Status: executed
-- Set: ipdstruct (ipd-structure)
-- Order: 1
-- Highest E allocated: 07
-- Author: opencode (its_direct/pt3-claude-opus-4.8-1m-us)
-- Id: ktv5h3
+## Concern
 
-## Workflow history
+define ONE machine-readable schema that owns the IPD structural contract (kinds, both enumerated H2 orders, optional-section intervals, metadata-block fields incl. `auto-approved` and the `Order: 0` orchestrator exception, `E-*`/`V-*` id grammar + the allocation watermark, execution/validation field grammar + state tables, lint checkpoints, size thresholds, quarantine + legacy applicability), so the linter, tools, templates, spec, and review workflows all derive from or are checked against it and cannot drift.
 
-- 2026-08-02 to-review (opencode its_direct/pt3-claude-opus-4.8-1m-us): first child of Set `ipd-structure`; establishes the single source of truth so Orders 02 to 06 reference one definition (spec Section 3, Section 8).
-- 2026-08-02 /plan-review (opencode its_direct/pt3-claude-opus-4.8-1m-us): APPROVE WITH REVISIONS APPLIED; PR-004 (E-01 now requires the schema to enumerate the orchestrator heading order, matching the 00 file). Bootstrap manual preflight. No BLOCKER/HIGH. GO - PENDING HUMAN APPROVAL.
-- 2026-08-03 revision (opencode its_direct/pt3-claude-opus-4.8-1m-us): substantive revisions: schema now owns the metadata-block contract (incl. `auto-approved` and the `Order: 0` exception), the `E-*` allocation watermark (Section 5.6), and quarantine semantics (Section 13.3); renamed `## Findings (drivers)` to `## Findings`; enumerated orchestrator order updated to the checklist-after-Goal shape. These SUPERSEDE the earlier GO verdict for readiness; returned to `Status: to-review`; a fresh independent `/plan-review` is required and the revising agent does NOT self-approve.
-- 2026-08-03 /plan-review (Codex gpt-5.6): REVIEWED - OPEN QUESTIONS; PR-001 through PR-010 repaired where in scope. The controlling spec provenance contradiction remains outside the seven-plan candidate ledger and blocks GO.
-- 2026-08-03 executed (opencode its_direct/pt3-claude-opus-4.8-1m-us): spec approved by the maintainer ("Approved. Go."); executed Order 01. Added `agent_workflows/ipd_schema.py` (kinds, both H2 orders using live template names, metadata-block contract incl. `auto-approved` + `Order: 0` exception, id grammar + allocation watermark, execution/validation state tables + cross-constraints, checkpoints, size thresholds, OQ grammar, quarantine + legacy dispositions; imports readiness vocab from `plans.py`, no fork) + `tests/test_ipd_schema.py` (37 table-driven tests). Targeted `Ran 37 tests OK`; full suite `Ran 483 tests OK (skipped=1)` (+37, no regressions); leak-clean. All E-01..E-07 performed, V-01..V-07 pass with evidence. Terminal move performed as a post-gate transaction.
+## Scope
+
+the schema module + its own validation tests ONLY. No parser, no CLI, no template edits, no migration (those are Orders 02+). Requires the gpt-5.6-revised working DRAFT specification `.agents/docs/specs/20260802-wq0s7h-01-wq0s7h-ipd-structure-and-linting.spec.md` (NOT approved and NOT adopted); formal maintainer approval of that spec is a prerequisite to executing this Set (spec Section 18).
 
 ## Goal
 
@@ -66,7 +60,7 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
 
 ## Project conventions discovered (Step 0)
 
-- Spec source: `.agents/docs/specs/20260802-1904-01-ipd-structure-and-linting.spec.md` Sections 3, 4.2-4.4, 5 (incl. 5.6 watermark), 6.2, 8, 9, 13 (incl. 13.3 quarantine).
+- Spec source: `.agents/docs/specs/20260802-wq0s7h-01-wq0s7h-ipd-structure-and-linting.spec.md` Sections 3, 4.2-4.4, 5 (incl. 5.6 watermark), 6.2, 8, 9, 13 (incl. 13.3 quarantine).
 - The live child template H2 order is at `.agents/workflows/assess/templates/ipd.md` (verified 2026-08-02 to include `## Project conventions discovered (Step 0)`, bare `## Findings`, `## Deferred / out of scope (with reason)`); re-confirm at execution before encoding. The orchestrator template currently places its execution checklist near the bottom; the schema encodes the CORRECTED order (checklist immediately after `## Goal`) which Order 04 applies to the template.
 - Package layout: modules live in `agent_workflows/`; tests in `tests/` with table-driven style (see `tests/test_installer.py`).
 - Maintainer scope caveat (spec header): the schema is a PROPORTIONATE single-source-of-truth (a constants/spec module + parity tests), NOT a heavyweight schema-engine; keep it light.

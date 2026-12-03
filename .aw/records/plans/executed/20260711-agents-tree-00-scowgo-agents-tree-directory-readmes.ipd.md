@@ -1,21 +1,29 @@
+---
+id: scowgo
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/scowgo.jsonl; use `aw show scowgo`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: A README.md in every directory of the installed `.agents/` tree
 
-- Date: 2026-07-11
-- Concern: Orientation and self-documentation of an installed repo's `.agents/` tree (P3
-  self-documenting; P2 honest docs). A developer or agent browsing any `.agents/` directory should
-  understand what it is for without reading source or the central manifest.
-- Scope: Add a `README.md` to (a) the user-owned `.agents/` + `.agents/plans/` family (installer-
-  generated, no-clobber), and (b) each top-level framework capability dir
-  `.agents/workflows/<capability>/` (authored source, copied+pruned like other framework files).
-  Leaf dirs (`lenses/`, `personas/`, `tools/`, `templates/`, `references/`) do NOT get their own
-  README; their PARENT capability README describes them.
-- Status: DONE (executed 2026-07-11; see DECISIONS D49). Every `.agents/` top-level dir + the whole
-  `.agents/plans/` tree is README-covered; suite 153 green. Executed third of three (after
-  superseded/not-executed and the filename convention).
-- Author: opencode (its_direct/pt3-claude-opus-4.8-1m-us)
-- Id: scowgo
-- Set: agents-tree (agents tree directory readmes)
-- Order: 0
+## Concern
+
+Orientation and self-documentation of an installed repo's `.agents/` tree (P3
+self-documenting; P2 honest docs). A developer or agent browsing any `.agents/` directory should
+understand what it is for without reading source or the central manifest.
+
+## Scope
+
+Add a `README.md` to (a) the user-owned `.agents/` + `.agents/plans/` family (installer-
+generated, no-clobber), and (b) each top-level framework capability dir
+`.agents/workflows/<capability>/` (authored source, copied+pruned like other framework files).
+Leaf dirs (`lenses/`, `personas/`, `tools/`, `templates/`, `references/`) do NOT get their own
+README; their PARENT capability README describes them.
+
+## Status-Note
+
+(executed 2026-07-11; see DECISIONS D49). Every `.agents/` top-level dir + the whole
+`.agents/plans/` tree is README-covered; suite 153 green. Executed third of three (after
+superseded/not-executed and the filename convention).
 
 ## Decisions taken (maintainer, 2026-07-10/11)
 

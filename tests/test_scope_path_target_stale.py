@@ -11,29 +11,50 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-from agent_workflows import agy_runipd, artifact_core, check_engine, oc_runipd
+from agent_workflows import (
+    agy_runipd,
+    artifact_core,
+    artifact_meta,
+    check_engine,
+    oc_runipd,
+)
 from tests import support
 from tests.record_builder import RecordBuilder
-from tests.test_oc_runipd import _CONFORMING_PLAN, _init_repo_with_conforming_plan
+from tests.test_oc_runipd import _init_repo_with_conforming_plan, _write_conforming_plan
 
 
 def _set_plan_scope_paths(repo: Path, id6: str, scope_paths: str) -> Path:
+    ctx = artifact_meta.legacy_context(repo)
+    artifact_meta.append(
+        id6,
+        [{"op": "set", "fields": {"scope_paths": scope_paths}}],
+        project_context=ctx,
+    )
+    st = artifact_meta.read(id6, project_context=ctx)
+    assert st.path is not None
+    return repo / ".aw" / "records" / st.path
+
+
+def _write_subject_plan(
+    repo: Path,
+    scope_paths: str,
+    *,
+    id6: str = "sub001",
+    title: str = "Subject",
+    when: str = "2026-09-02",
+    set_name: str = "subj",
+    slug: str = "subj",
+) -> Path:
     return Path(
         RecordBuilder(repo).plan(
-            title="Demo self-finalize",
-            when="2026-08-28",
-            plan_role="child",
-            status="approved",
-            set="demo",
+            title=title,
+            when=when,
+            set=set_name,
             order=1,
+            slug=slug,
+            status="approved",
             id6=id6,
-            slug="demo",
-            priority="medium",
-            work_kind="chore",
-            author="test",
             scope_paths=scope_paths,
-            readiness="go-pending-approval",
-            approval="2026-08-28, recorded via aw ipd set: status set to approved",
         )
     )
 
@@ -47,25 +68,23 @@ class ScopePathTargetStaleTests(unittest.TestCase):
         self.assertIsNotNone(func)
         with tempfile.TemporaryDirectory() as temp:
             repo = Path(temp)
-            executed = repo / ".aw" / "records" / "plans" / "executed"
-            executed.mkdir(parents=True)
-            target_plan = executed / "20260901-test-01-tst001-target.ipd.md"
-            target_plan.write_text(
-                RecordBuilder().plan(
-                    title="Target", status="executed", id6="tst001", text_only=True
-                ),
-                encoding="utf-8",
+            target_plan = Path(
+                RecordBuilder(repo).plan(
+                    title="Target",
+                    when="2026-09-01",
+                    set="test",
+                    order=1,
+                    slug="target",
+                    status="executed",
+                    disposition="executed",
+                    id6="tst001",
+                )
             )
             declared_path = (
                 ".aw/records/plans/pending/20260901-test-01-tst001-target.ipd.md"
             )
-            plan_text = RecordBuilder().plan(
-                title="Subject",
-                status="approved",
-                scope_paths=declared_path,
-                text_only=True,
-            )
-            results = func(repo, plan_text)
+            subj = _write_subject_plan(repo, declared_path)
+            results = func(repo, subj.read_text(encoding="utf-8"))
             self.assertEqual(len(results), 1)
             self.assertEqual(results[0].path, declared_path)
             self.assertEqual(
@@ -80,23 +99,21 @@ class ScopePathTargetStaleTests(unittest.TestCase):
         self.assertIsNotNone(func)
         with tempfile.TemporaryDirectory() as temp:
             repo = Path(temp)
-            done_dir = repo / ".aw" / "records" / "backlog" / "done"
-            done_dir.mkdir(parents=True)
-            target_backlog = done_dir / "20260901-01-bkl001-target.backlog.md"
-            target_backlog.write_text(
-                RecordBuilder().backlog(status="done", id6="bkl001", text_only=True),
-                encoding="utf-8",
+            target_backlog = Path(
+                RecordBuilder(repo).backlog(
+                    when="2026-09-01",
+                    set="bkl",
+                    order=1,
+                    slug="target",
+                    status="done",
+                    id6="bkl001",
+                )
             )
             declared_path = (
-                ".aw/records/backlog/open/20260901-01-bkl001-target.backlog.md"
+                ".aw/records/backlog/open/20260901-bkl-01-bkl001-target.backlog.md"
             )
-            plan_text = RecordBuilder().plan(
-                title="Subject",
-                status="approved",
-                scope_paths=declared_path,
-                text_only=True,
-            )
-            results = func(repo, plan_text)
+            subj = _write_subject_plan(repo, declared_path)
+            results = func(repo, subj.read_text(encoding="utf-8"))
             self.assertEqual(len(results), 1)
             self.assertEqual(results[0].path, declared_path)
             self.assertEqual(
@@ -111,25 +128,21 @@ class ScopePathTargetStaleTests(unittest.TestCase):
         self.assertIsNotNone(func)
         with tempfile.TemporaryDirectory() as temp:
             repo = Path(temp)
-            to_review = repo / ".aw" / "records" / "specs" / "to-review"
-            to_review.mkdir(parents=True)
-            target_spec = to_review / "20260901-spc001-01-spc001-target.spec.md"
-            target_spec.write_text(
-                RecordBuilder().spec(
-                    title="Target", status="to-review", id6="spc001", text_only=True
-                ),
-                encoding="utf-8",
+            target_spec = Path(
+                RecordBuilder(repo).spec(
+                    title="Target",
+                    when="2026-09-01",
+                    order=1,
+                    slug="target",
+                    status="to-review",
+                    id6="spc001",
+                )
             )
             declared_path = (
                 ".aw/records/specs/approved/20260901-spc001-01-spc001-target.spec.md"
             )
-            plan_text = RecordBuilder().plan(
-                title="Subject",
-                status="approved",
-                scope_paths=declared_path,
-                text_only=True,
-            )
-            results = func(repo, plan_text)
+            subj = _write_subject_plan(repo, declared_path)
+            results = func(repo, subj.read_text(encoding="utf-8"))
             self.assertEqual(len(results), 1)
             self.assertEqual(results[0].path, declared_path)
             self.assertEqual(results[0].classification, check_engine.SCOPE_STALE_MOVED)
@@ -145,13 +158,8 @@ class ScopePathTargetStaleTests(unittest.TestCase):
             declared_path = (
                 ".aw/records/specs/approved/20260901-spc999-01-spc999-target.spec.md"
             )
-            plan_text = RecordBuilder().plan(
-                title="Subject",
-                status="approved",
-                scope_paths=declared_path,
-                text_only=True,
-            )
-            results = func(repo, plan_text)
+            subj = _write_subject_plan(repo, declared_path)
+            results = func(repo, subj.read_text(encoding="utf-8"))
             self.assertEqual(len(results), 1)
             self.assertEqual(results[0].path, declared_path)
             self.assertEqual(
@@ -165,13 +173,10 @@ class ScopePathTargetStaleTests(unittest.TestCase):
             return
         with tempfile.TemporaryDirectory() as temp:
             repo = Path(temp)
-            plan_text = RecordBuilder().plan(
-                title="Subject",
-                status="approved",
-                scope_paths="agent_workflows/new_module.py, tests/test_new.py",
-                text_only=True,
+            subj = _write_subject_plan(
+                repo, "agent_workflows/new_module.py, tests/test_new.py"
             )
-            results = func(repo, plan_text)
+            results = func(repo, subj.read_text(encoding="utf-8"))
             self.assertEqual(results, [])
 
     def test_06_predicate_glob_and_existing_dir_ignored(self) -> None:
@@ -181,13 +186,10 @@ class ScopePathTargetStaleTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as temp:
             repo = Path(temp)
             (repo / ".aw" / "records" / "specs").mkdir(parents=True)
-            plan_text = RecordBuilder().plan(
-                title="Subject",
-                status="approved",
-                scope_paths=".aw/records/plans/pending/**, .aw/records/specs/",
-                text_only=True,
+            subj = _write_subject_plan(
+                repo, ".aw/records/plans/pending/**, .aw/records/specs/"
             )
-            results = func(repo, plan_text)
+            results = func(repo, subj.read_text(encoding="utf-8"))
             self.assertEqual(results, [])
 
     def test_07_predicate_grandfathered_scope_paths(self) -> None:
@@ -196,13 +198,8 @@ class ScopePathTargetStaleTests(unittest.TestCase):
             return
         with tempfile.TemporaryDirectory() as temp:
             repo = Path(temp)
-            plan_text = RecordBuilder().plan(
-                title="Subject",
-                status="approved",
-                scope_paths="grandfathered",
-                text_only=True,
-            )
-            results = func(repo, plan_text)
+            subj = _write_subject_plan(repo, "grandfathered")
+            results = func(repo, subj.read_text(encoding="utf-8"))
             self.assertEqual(results, [])
 
     def test_08_predicate_legacy_spec_basename_fallback(self) -> None:
@@ -222,13 +219,8 @@ class ScopePathTargetStaleTests(unittest.TestCase):
             declared_path = (
                 ".aw/records/specs/approved/20260815-1200-01-legacy-spec.spec.md"
             )
-            plan_text = RecordBuilder().plan(
-                title="Subject",
-                status="approved",
-                scope_paths=declared_path,
-                text_only=True,
-            )
-            results = func(repo, plan_text)
+            subj = _write_subject_plan(repo, declared_path)
+            results = func(repo, subj.read_text(encoding="utf-8"))
             self.assertEqual(len(results), 1)
             self.assertEqual(results[0].path, declared_path)
             self.assertEqual(
@@ -243,30 +235,22 @@ class ScopePathTargetStaleTests(unittest.TestCase):
         self.assertIsNotNone(check_func)
         with tempfile.TemporaryDirectory() as temp:
             repo = Path(temp)
-            executed = repo / ".aw" / "records" / "plans" / "executed"
-            executed.mkdir(parents=True)
-            target_plan = executed / "20260901-test-01-tst001-target.ipd.md"
-            target_plan.write_text(
-                RecordBuilder().plan(
-                    title="Target", status="executed", id6="tst001", text_only=True
-                ),
-                encoding="utf-8",
+            RecordBuilder(repo).plan(
+                title="Target",
+                when="2026-09-01",
+                set="test",
+                order=1,
+                slug="target",
+                status="executed",
+                disposition="executed",
+                id6="tst001",
             )
             declared_path = (
                 ".aw/records/plans/pending/20260901-test-01-tst001-target.ipd.md"
             )
 
-            pending = repo / ".aw" / "records" / "plans" / "pending"
-            pending.mkdir(parents=True)
-            subj = pending / "20260902-subj-01-sub001-subj.ipd.md"
-            subj_text = RecordBuilder().plan(
-                title="Subj",
-                status="approved",
-                id6="sub001",
-                scope_paths=declared_path,
-                text_only=True,
-            )
-            subj.write_text(subj_text, encoding="utf-8")
+            subj = _write_subject_plan(repo, declared_path, title="Subj")
+            subj_text = subj.read_text(encoding="utf-8")
 
             findings = check_func(repo)
             self.assertEqual(len(findings), 1)
@@ -275,7 +259,8 @@ class ScopePathTargetStaleTests(unittest.TestCase):
             self.assertIn(declared_path, findings[0].detail)
 
             subj.unlink()
-            subj_exec = executed / "20260902-subj-01-sub001-subj.ipd.md"
+            executed = repo / ".aw" / "records" / "plans" / "executed"
+            subj_exec = executed / subj.name
             subj_exec.write_text(subj_text, encoding="utf-8")
             self.assertEqual(check_func(repo), [])
 
@@ -418,24 +403,17 @@ class ScopePathTargetStaleTests(unittest.TestCase):
             repo = Path(temp) / "repo"
             plan1 = _init_repo_with_conforming_plan(repo, "wir001")
 
-            plan2 = (
-                repo
-                / ".aw"
-                / "records"
-                / "plans"
-                / "pending"
-                / "20260828-demo-02-wir002-demo.ipd.md"
-            )
-            plan2.write_text(_CONFORMING_PLAN.format(id6="wir002"), encoding="utf-8")
+            plan2 = _write_conforming_plan(repo, id6="wir002", order=2, slug="demo")
 
-            executed = repo / ".aw" / "records" / "plans" / "executed"
-            executed.mkdir(parents=True)
-            target_plan = executed / "20260901-test-01-tst001-target.ipd.md"
-            target_plan.write_text(
-                RecordBuilder().plan(
-                    title="Target", status="executed", id6="tst001", text_only=True
-                ),
-                encoding="utf-8",
+            RecordBuilder(repo).plan(
+                title="Target",
+                when="2026-09-01",
+                set="test",
+                order=1,
+                slug="target",
+                status="executed",
+                disposition="executed",
+                id6="tst001",
             )
             declared_stale = (
                 ".aw/records/plans/pending/20260901-test-01-tst001-target.ipd.md"
@@ -664,13 +642,8 @@ class ScopePathTargetStaleTests(unittest.TestCase):
             (plans_dir / "INDEX.json").write_text("{}", encoding="utf-8")
 
             declared_path = ".aw/records/research/INDEX.json"
-            plan_text = RecordBuilder().plan(
-                title="Subject",
-                status="approved",
-                scope_paths=declared_path,
-                text_only=True,
-            )
-            results = func(repo, plan_text)
+            subj = _write_subject_plan(repo, declared_path)
+            results = func(repo, subj.read_text(encoding="utf-8"))
             self.assertEqual(len(results), 1)
             self.assertEqual(results[0].path, declared_path)
             self.assertEqual(
@@ -737,30 +710,18 @@ class ScopePathTargetStaleTests(unittest.TestCase):
         self.assertIsNotNone(check_func)
         with tempfile.TemporaryDirectory() as temp:
             repo = Path(temp)
-            spec_dir = repo / ".aw" / "records" / "specs" / "to-review"
-            spec_dir.mkdir(parents=True)
-            target_spec = spec_dir / "20260901-spc001-01-spc001-target.spec.md"
-            target_spec.write_text(
-                RecordBuilder().spec(
-                    title="Target", status="to-review", id6="spc001", text_only=True
-                ),
-                encoding="utf-8",
+            RecordBuilder(repo).spec(
+                title="Target",
+                when="2026-09-01",
+                order=1,
+                slug="target",
+                status="to-review",
+                id6="spc001",
             )
             declared_path = (
                 ".aw/records/specs/approved/20260901-spc001-01-spc001-target.spec.md"
             )
-
-            pending = repo / ".aw" / "records" / "plans" / "pending"
-            pending.mkdir(parents=True)
-            subj = pending / "20260902-subj-01-sub001-subj.ipd.md"
-            subj_text = RecordBuilder().plan(
-                title="Subj",
-                status="approved",
-                id6="sub001",
-                scope_paths=declared_path,
-                text_only=True,
-            )
-            subj.write_text(subj_text, encoding="utf-8")
+            _write_subject_plan(repo, declared_path, title="Subj")
 
             findings = check_func(repo)
             self.assertEqual(len(findings), 1)
@@ -775,30 +736,20 @@ class ScopePathTargetStaleTests(unittest.TestCase):
         self.assertIsNotNone(check_func)
         with tempfile.TemporaryDirectory() as temp:
             repo = Path(temp)
-            exec_dir = repo / ".aw" / "records" / "plans" / "executed"
-            exec_dir.mkdir(parents=True)
-            target_plan = exec_dir / "20260901-test-01-tst001-target.ipd.md"
-            target_plan.write_text(
-                RecordBuilder().plan(
-                    title="Target", status="executed", id6="tst001", text_only=True
-                ),
-                encoding="utf-8",
+            RecordBuilder(repo).plan(
+                title="Target",
+                when="2026-09-01",
+                set="test",
+                order=1,
+                slug="target",
+                status="executed",
+                disposition="executed",
+                id6="tst001",
             )
             declared_path = (
                 ".aw/records/plans/pending/20260901-test-01-tst001-target.ipd.md"
             )
-
-            pending = repo / ".aw" / "records" / "plans" / "pending"
-            pending.mkdir(parents=True)
-            subj = pending / "20260902-subj-01-sub001-subj.ipd.md"
-            subj_text = RecordBuilder().plan(
-                title="Subj",
-                status="approved",
-                id6="sub001",
-                scope_paths=declared_path,
-                text_only=True,
-            )
-            subj.write_text(subj_text, encoding="utf-8")
+            _write_subject_plan(repo, declared_path, title="Subj")
 
             findings = check_func(repo)
             self.assertEqual(len(findings), 1)
@@ -816,18 +767,7 @@ class ScopePathTargetStaleTests(unittest.TestCase):
             declared_path = (
                 ".aw/records/specs/approved/20260901-spc999-01-spc999-target.spec.md"
             )
-
-            pending = repo / ".aw" / "records" / "plans" / "pending"
-            pending.mkdir(parents=True)
-            subj = pending / "20260902-subj-01-sub001-subj.ipd.md"
-            subj_text = RecordBuilder().plan(
-                title="Subj",
-                status="approved",
-                id6="sub001",
-                scope_paths=declared_path,
-                text_only=True,
-            )
-            subj.write_text(subj_text, encoding="utf-8")
+            _write_subject_plan(repo, declared_path, title="Subj")
 
             findings = check_func(repo)
             self.assertEqual(len(findings), 1)
@@ -842,43 +782,32 @@ class ScopePathTargetStaleTests(unittest.TestCase):
         self.assertIsNotNone(check_func)
         with tempfile.TemporaryDirectory() as temp:
             repo = Path(temp)
-            spec_dir = repo / ".aw" / "records" / "specs" / "to-review"
-            spec_dir.mkdir(parents=True)
-            target_spec = spec_dir / "20260901-spc001-01-spc001-target.spec.md"
-            target_spec.write_text(
-                RecordBuilder().spec(
-                    title="Target", status="to-review", id6="spc001", text_only=True
-                ),
-                encoding="utf-8",
+            RecordBuilder(repo).spec(
+                title="Target",
+                when="2026-09-01",
+                order=1,
+                slug="target",
+                status="to-review",
+                id6="spc001",
             )
             decl_moved = (
                 ".aw/records/specs/approved/20260901-spc001-01-spc001-target.spec.md"
             )
 
-            exec_dir = repo / ".aw" / "records" / "plans" / "executed"
-            exec_dir.mkdir(parents=True)
-            target_plan = exec_dir / "20260901-test-01-tst001-target.ipd.md"
-            target_plan.write_text(
-                RecordBuilder().plan(
-                    title="Target", status="executed", id6="tst001", text_only=True
-                ),
-                encoding="utf-8",
+            RecordBuilder(repo).plan(
+                title="Target",
+                when="2026-09-01",
+                set="test",
+                order=1,
+                slug="target",
+                status="executed",
+                disposition="executed",
+                id6="tst001",
             )
             decl_terminal = (
                 ".aw/records/plans/pending/20260901-test-01-tst001-target.ipd.md"
             )
-
-            pending = repo / ".aw" / "records" / "plans" / "pending"
-            pending.mkdir(parents=True)
-            subj = pending / "20260902-subj-01-sub001-subj.ipd.md"
-            subj_text = RecordBuilder().plan(
-                title="Subj",
-                status="approved",
-                id6="sub001",
-                scope_paths=f"{decl_moved}, {decl_terminal}",
-                text_only=True,
-            )
-            subj.write_text(subj_text, encoding="utf-8")
+            _write_subject_plan(repo, f"{decl_moved}, {decl_terminal}", title="Subj")
 
             findings = check_func(repo)
             self.assertEqual(len(findings), 2)
@@ -891,25 +820,25 @@ class ScopePathTargetStaleTests(unittest.TestCase):
         self.assertIsNotNone(check_func)
         with tempfile.TemporaryDirectory() as temp:
             repo = Path(temp)
-            exec_dir = repo / ".aw" / "records" / "plans" / "executed"
-            exec_dir.mkdir(parents=True)
-            t1 = exec_dir / "20260901-test-01-tst001-target.ipd.md"
-            t1.write_text(
-                RecordBuilder().plan(
-                    title="Target1", status="executed", id6="tst001", text_only=True
-                ),
-                encoding="utf-8",
+            RecordBuilder(repo).plan(
+                title="Target1",
+                when="2026-09-01",
+                set="test",
+                order=1,
+                slug="target",
+                status="executed",
+                disposition="executed",
+                id6="tst001",
             )
             decl1 = ".aw/records/plans/pending/20260901-test-01-tst001-target.ipd.md"
 
-            spec_dir = repo / ".aw" / "records" / "specs" / "to-review"
-            spec_dir.mkdir(parents=True)
-            t2 = spec_dir / "20260901-spc001-01-spc001-target.spec.md"
-            t2.write_text(
-                RecordBuilder().spec(
-                    title="Target2", status="to-review", id6="spc001", text_only=True
-                ),
-                encoding="utf-8",
+            RecordBuilder(repo).spec(
+                title="Target2",
+                when="2026-09-01",
+                order=1,
+                slug="target",
+                status="to-review",
+                id6="spc001",
             )
             decl2 = (
                 ".aw/records/specs/approved/20260901-spc001-01-spc001-target.spec.md"
@@ -918,18 +847,7 @@ class ScopePathTargetStaleTests(unittest.TestCase):
             decl3 = (
                 ".aw/records/specs/approved/20260901-spc999-01-spc999-target.spec.md"
             )
-
-            pending = repo / ".aw" / "records" / "plans" / "pending"
-            pending.mkdir(parents=True)
-            subj = pending / "20260902-subj-01-sub001-subj.ipd.md"
-            subj_text = RecordBuilder().plan(
-                title="Subj",
-                status="approved",
-                id6="sub001",
-                scope_paths=f"{decl1}, {decl2}, {decl3}",
-                text_only=True,
-            )
-            subj.write_text(subj_text, encoding="utf-8")
+            _write_subject_plan(repo, f"{decl1}, {decl2}, {decl3}", title="Subj")
 
             findings = check_func(repo)
             self.assertEqual(len(findings), 3)
@@ -958,14 +876,17 @@ class DeclaredMovePairTests(unittest.TestCase):
         support.declare_execution_role(self)
 
     def _executed_plan(self, repo: Path) -> str:
-        executed = repo / ".aw" / "records" / "plans" / "executed"
-        executed.mkdir(parents=True, exist_ok=True)
-        target = executed / "20260101-instsafe-07-qrokie-design.ipd.md"
-        target.write_text(
-            RecordBuilder().plan(
-                title="T", status="executed", id6="qrokie", text_only=True
-            ),
-            encoding="utf-8",
+        target = Path(
+            RecordBuilder(repo).plan(
+                title="T",
+                when="2026-01-01",
+                set="instsafe",
+                order=7,
+                slug="design",
+                status="executed",
+                disposition="executed",
+                id6="qrokie",
+            )
         )
         return target.relative_to(repo).as_posix()
 
@@ -976,35 +897,37 @@ class DeclaredMovePairTests(unittest.TestCase):
             dest = (
                 ".aw/records/plans/executed/20260723-instsafe-07-qrokie-design.ipd.md"
             )
-            text = RecordBuilder().plan(
-                title="S",
-                status="approved",
-                scope_paths=f"{source}, {dest}",
-                text_only=True,
+            subj = _write_subject_plan(repo, f"{source}, {dest}", title="S")
+            self.assertEqual(
+                check_engine.stale_record_scope_paths(
+                    repo, subj.read_text(encoding="utf-8")
+                ),
+                [],
             )
-            self.assertEqual(check_engine.stale_record_scope_paths(repo, text), [])
 
     def test_stale_old_path_with_new_path_declared_is_not_stale(self) -> None:
         """The ytas91 shape: old pending/ path missing, new superseded/ path declared and present."""
         with tempfile.TemporaryDirectory() as temp:
             repo = Path(temp)
-            sup = repo / ".aw" / "records" / "plans" / "superseded"
-            sup.mkdir(parents=True)
-            (sup / "20261002-vmrhj0-01-p47qfu-x.ipd.md").write_text(
-                RecordBuilder().plan(
-                    title="T", status="superseded", id6="p47qfu", text_only=True
-                ),
-                encoding="utf-8",
+            RecordBuilder(repo).plan(
+                title="T",
+                when="2026-10-02",
+                set="vmrhj0",
+                order=1,
+                slug="x",
+                status="superseded",
+                disposition="superseded",
+                id6="p47qfu",
             )
             old = ".aw/records/plans/pending/20261002-vmrhj0-01-p47qfu-x.ipd.md"
             new = ".aw/records/plans/superseded/20261002-vmrhj0-01-p47qfu-x.ipd.md"
-            text = RecordBuilder().plan(
-                title="S",
-                status="approved",
-                scope_paths=f"{old}, {new}",
-                text_only=True,
+            subj = _write_subject_plan(repo, f"{old}, {new}", title="S")
+            self.assertEqual(
+                check_engine.stale_record_scope_paths(
+                    repo, subj.read_text(encoding="utf-8")
+                ),
+                [],
             )
-            self.assertEqual(check_engine.stale_record_scope_paths(repo, text), [])
 
     def test_missing_destination_alone_is_still_stale(self) -> None:
         """Without the existing side declared, the missing path is still a stale pointer."""
@@ -1014,10 +937,10 @@ class DeclaredMovePairTests(unittest.TestCase):
             dest = (
                 ".aw/records/plans/executed/20260723-instsafe-07-qrokie-design.ipd.md"
             )
-            text = RecordBuilder().plan(
-                title="S", status="approved", scope_paths=dest, text_only=True
+            subj = _write_subject_plan(repo, dest, title="S")
+            res = check_engine.stale_record_scope_paths(
+                repo, subj.read_text(encoding="utf-8")
             )
-            res = check_engine.stale_record_scope_paths(repo, text)
             self.assertEqual(len(res), 1)
             self.assertEqual(
                 res[0].classification, check_engine.SCOPE_STALE_MOVED_TERMINAL

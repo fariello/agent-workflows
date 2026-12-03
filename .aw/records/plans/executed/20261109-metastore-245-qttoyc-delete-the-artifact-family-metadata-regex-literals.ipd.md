@@ -1,32 +1,19 @@
+---
+id: qttoyc
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/qttoyc.jsonl; use `aw show qttoyc`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Delete the artifact family metadata regex literals
-
-- Date: 2026-11-09
-- Kind: child
-- Concern: Spec `4sd62s` C5 and 4.3 require deleting every `^-` metadata regex outside `artifact_meta`. `artifact_rename`, `artifact_refs`, `artifact_adopt` and `artifact_audit` hold 8 such literals, including `artifact_audit._STATUS_LINE_RE`, which `9o83cr` E-12 names. This is part 2 of the round-3 split of `0xsx2n` (Order 46), carrying the artifact-family subset of `0xsx2n` E-21.
-- Scope: delete the 8 literals in four modules, each use reading through `artifact_meta`; update `tests/test_artifact_audit.py` where a test names a deleted pattern. EXCLUDES the plans modules of E-21 (Order 244).
-- Scope-Paths: agent_workflows/artifact_rename.py, agent_workflows/artifact_refs.py, agent_workflows/artifact_adopt.py, agent_workflows/artifact_audit.py, tests/test_artifact_audit.py, tests/test_artifact_rename.py, .aw/records/plans/pending/20261109-metastore-245-qttoyc-delete-the-artifact-family-metadata-regex-literals.ipd.md
-- Item-Dependencies: executed:1ajqaa, executed:59aiyh, executed:786w7r, executed:dcerjg, executed:ffceq0, executed:g5hpbb, executed:k6jd6l, executed:t4gl15, executed:tbvx4r
-- Status: executed
-- Readiness: go-pending-approval
-- Review-Depth: complex
-- From-Spec: 4sd62s
-- Work-Kind: feature
-- Priority: high
-- Blocks-Release: next
-- Set: metastore
-- Order: 245
-- Highest E allocated: 04
-- Author: opencode its_direct/pt3-claude-opus-5.5-1m-us
-- Id: qttoyc
 
 > Write and proofread this plan per the technical writing standard, `.aw/system/workflows/technical-writing/technical-writing.md` (`.agents/workflows/technical-writing/technical-writing.md` in a legacy-layout install), including requirement 12 (diagrams).
 
-## Workflow history
-- 2026-11-24 executed (aw oc run model=uri/its_direct/pt3-claude-opus-5.5-1m-us variant=high profile=opus): aw oc run self-finalize: qttoyc verified (set metastore, attempt 1). [Scope reconciliation - in-scope-unmodified agent_workflows/artifact_adopt.py: declared-but-unmodified (auto-acknowledged by aw oc run); in-scope-unmodified agent_workflows/artifact_audit.py: declared-but-unmodified (auto-acknowledged by aw oc run); in-scope-unmodified tests/test_artifact_audit.py: declared-but-unmodified (auto-acknowledged by aw oc run); in-scope-unmodified tests/test_artifact_rename.py: declared-but-unmodified (auto-acknowledged by aw oc run)]
-- 2026-11-16 approved (aw set): status set to approved
+## Concern
 
-- 2026-11-14 reviewed (antigravity): plan-review verified E/V bijection, Scope-Paths, regex literal deletions, and execution gate; marked reviewed and go-pending-approval.
-- 2026-11-09 to-review (opencode its_direct/pt3-claude-opus-5.5-1m-us): split from 0xsx2n (round 3, research nj8zdp guidance).
+Spec `4sd62s` C5 and 4.3 require deleting every `^-` metadata regex outside `artifact_meta`. `artifact_rename`, `artifact_refs`, `artifact_adopt` and `artifact_audit` hold 8 such literals, including `artifact_audit._STATUS_LINE_RE`, which `9o83cr` E-12 names. This is part 2 of the round-3 split of `0xsx2n` (Order 46), carrying the artifact-family subset of `0xsx2n` E-21.
+
+## Scope
+
+delete the 8 literals in four modules, each use reading through `artifact_meta`; update `tests/test_artifact_audit.py` where a test names a deleted pattern. EXCLUDES the plans modules of E-21 (Order 244).
 
 ## Goal
 

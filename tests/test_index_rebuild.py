@@ -35,29 +35,18 @@ def _git(repo: Path, *args: str) -> str:
 
 
 def _plan(repo: Path, id6: str, order: int, status: str = "approved") -> Path:
-    p = (
-        repo
-        / ".aw"
-        / "records"
-        / "plans"
-        / "pending"
-        / f"20261106-rbset-{order:02d}-{id6}-plan-{id6}.ipd.md"
+    return RecordBuilder(repo).plan(
+        title=f"Plan {id6}",
+        id6=id6,
+        status=status,
+        disposition="pending",
+        when="2026-11-06",
+        set="rbset",
+        order=order,
+        slug=f"plan-{id6}",
+        history=["- 2026-11-06 approved (aw set): ok"],
+        body="## Goal\n\nBody.",
     )
-    p.parent.mkdir(parents=True, exist_ok=True)
-    p.write_text(
-        RecordBuilder().plan(
-            title=f"Plan {id6}",
-            id6=id6,
-            status=status,
-            set="rbset",
-            order=order,
-            history=["- 2026-11-06 approved (aw set): ok"],
-            body="## Goal\n\nBody.",
-            text_only=True,
-        ),
-        encoding="utf-8",
-    )
-    return p
 
 
 def _repo(tmp_path: Path) -> Path:
@@ -67,25 +56,22 @@ def _repo(tmp_path: Path) -> Path:
     (repo / ".gitignore").write_text(".aw/state/\n", encoding="utf-8")
     _plan(repo, "rb0001", 1)
     _plan(repo, "rb0002", 2)
-    walk = repo / ".aw" / "records" / "walkthroughs"
-    walk.mkdir(parents=True)
-    (walk / "20261106-rbset-01-rb0001-x.walkthrough.md").write_text(
-        RecordBuilder().walkthrough(
-            id6="rbw001",
-            target_id="rb0001",
-            set="rbset",
-            order=1,
-            when="2026-11-06",
-            body="# Walkthrough\n\nText.\n",
-            text_only=True,
-        ),
-        encoding="utf-8",
+    RecordBuilder(repo).walkthrough(
+        id6="rbw001",
+        target_id="rb0001",
+        set="rbset",
+        order=1,
+        when="2026-11-06",
+        slug="x",
+        body="# Walkthrough\n\nText.\n",
     )
-    rev = repo / ".aw" / "records" / "reviews"
-    rev.mkdir(parents=True)
-    (rev / "20261106-rbset-01-rb0001-plan-rb0001.review.md").write_text(
-        RecordBuilder().review(subject="rb0001", verdict="APPROVE", text_only=True),
-        encoding="utf-8",
+    RecordBuilder(repo).review(
+        subject="rb0001",
+        when="2026-11-06",
+        set="rbset",
+        order=1,
+        slug="plan-rb0001",
+        verdict="APPROVE",
     )
     _git(repo, "add", "-A")
     _git(
@@ -131,7 +117,7 @@ def test_a_rebuild_reports_counts_and_creates_cache(tmp_path: Path) -> None:
         "artifacts:2",
         "walkthroughs:1",
         "review_files:1",
-        "events:0",
+        "events:6",
         "valid:3",
         "invalid:0",
     } <= ev

@@ -236,7 +236,7 @@ def test_migrate_metadata_explicit_leaf_runs_before_cutover(tmp_path: Path) -> N
     repo = tmp_path / "repo"
     _seed_legacy_aw_repo(repo, with_sidecar=True)
 
-    assert chain.CURRENT_METADATA_SCHEMA == 1
+    assert chain.CURRENT_METADATA_SCHEMA == 2
     before_tree = _tree_sha256(repo)
     rc_dry, out_dry, _ = _run_cli_inproc(
         repo, ["migrate", "metadata", "--dry-run"], aw_home=aw_home

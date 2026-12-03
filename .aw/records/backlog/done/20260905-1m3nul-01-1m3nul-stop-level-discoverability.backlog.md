@@ -1,15 +1,8 @@
-- Id: 1m3nul
-- Status: done
-- Set: 1m3nul
-- Priority: low
-- Work-Kind: feature
-- Summary: the four-level graceful-stop protocol is undiscoverable: Ctrl-C never mentions that stop-after-call, stop-after-set, or stop-at-checkpoint exist
-
-## Workflow history
-- 2026-09-21 set (aw backlog): closed by aw oc run: IPD wqq8ua executed (every IPD carrier is executed and this run executed .aw/records/plans/executed/20260908-stopdisc-01-wqq8ua-name-the-stop-levels-where-an-operator-actually-meets-them-t.ipd.md); evidence .aw/records/plans/executed/20260908-stopdisc-01-wqq8ua-name-the-stop-levels-where-an-operator-actually-meets-them-t.ipd.md
-- 2026-09-08 graduated (aw set): MOSTLY OBSOLETE, HEAVILY NARROWED, central premise FALSE. Verified by RUNNING the code as the item instructed: all four levels ship with no skeletons (runner_stop.py:210-215); a full out-of-band verb ships whose --help renders all four per-level descriptions plus four worked commands; and the R16 report ALREADY states level, awaited boundary and exact escalation command (I called render_request_accepted:1691 and pasted its output in plan wqq8ua). Its 'RELATED' note is stale too: i6015i is executed, not pending. THREE surfaces survive and are all plan wqq8ua does: the continuity footer (oc_runipd:7539, agy:4479), the main KeyboardInterrupt message (oc_runipd:8389-8399), and the run-level help (verified silent). SEPARATE FINDING, not fixed here: the item's explicit non-goal (an interactive Ctrl-C prompt) SHIPPED in 646be41f, and _sigint (runner_stop.py:1936-1953) bypasses SIGINT_LADDER on any TTY, recording LEVEL_NOW_FORCE, so a first Ctrl-C requests level 4 where spec c4gd2h R12 requires level 1. That is a correctness/spec-conformance defect and a maintainer decision, filed as item 4awwg4.
-- 2026-09-05 created (aw backlog): the four-level graceful-stop protocol is undiscoverable: Ctrl-C never mentions that stop-after-call, stop-after-set, or stop-at-checkpoint exist
-
+---
+id: 1m3nul
+status: done
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/1m3nul.jsonl; use `aw show 1m3nul`; agents read .aw/AGENT_QUICKSTART.md -->
 MOSTLY OBSOLETE 2026-09-08, HEAVILY NARROWED, AND ITS CENTRAL PREMISE IS FALSE. Read this before acting
 on anything below. Graduated to plan `wqq8ua`
 (`.aw/records/plans/pending/20260908-stopdisc-01-wqq8ua-...ipd.md`, carrying `- From-Backlog: 1m3nul`).
@@ -102,3 +95,7 @@ So: better reporting and better help, no new prompt.
 RELATED. Spec `c4gd2h` is the authority and has sat in `implementing` since 2026-08-29, so confirm
 which levels are actually wired before documenting them - do not document an unshipped level as
 available. `i6015i` (pending, worksequence-01) touches adjacent operator-facing surfacing.
+
+## Summary
+
+the four-level graceful-stop protocol is undiscoverable: Ctrl-C never mentions that stop-after-call, stop-after-set, or stop-at-checkpoint exist

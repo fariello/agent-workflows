@@ -1,14 +1,8 @@
-- Id: wi2pmm
-- Status: done
-- Set: wi2pmm
-- Priority: medium
-- Work-Kind: bug
-- Summary: test_runner_stop_level4's ten slow end-to-end tests fail when the slow marker is cleared
-
-## Workflow history
-- 2026-09-25 done (aw set): OBSOLETE at 877545fc, closed during graduate-top10 triage: moot: tests/test_runner_stop_level4.py deleted in 19313eed
-- 2026-09-22 created (aw backlog): Found while executing plan fduoj4 (runrecon-02).
-
+---
+id: wi2pmm
+status: done
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/wi2pmm.jsonl; use `aw show wi2pmm`; agents read .aw/AGENT_QUICKSTART.md -->
 MEASURED 2026-09-22 at HEAD 27a446d4, on UNMODIFIED code (every edit of plan fduoj4 stashed first, so this is not that plan's doing).
 
 WHAT HAPPENS. A bare `python3 -m pytest` is green, because `pyproject.toml` `addopts` supplies `-m 'not slow'` and these tests are marked slow. Clear the defaults with `python3 -m pytest tests/test_runner_stop_level4.py -o addopts=""` and ten tests fail:
@@ -31,3 +25,7 @@ WHY IT IS FILED AS A BUG RATHER THAN A CHORE. What these ten tests pin is spec c
 WHAT IS NOT CLAIMED. I did not determine whether the PRODUCT or only the TEST HARNESS is broken; the unit-level gates for the same behavior DO pass (PromotionGateTests, and the new control test in plan fduoj4 that proves an indeterminate item is refused even when its outcome file claims success). So the guarantee is pinned at unit level and unpinned end-to-end. Whoever picks this up should establish which side is at fault before changing either.
 
 FIRST STEP: run one of the three ImmediateInterruptTests with `-s` and inspect the fake child's recorded `stopped` payload.
+
+## Summary
+
+test_runner_stop_level4's ten slow end-to-end tests fail when the slow marker is cleared

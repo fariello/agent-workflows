@@ -1,16 +1,8 @@
 ---
 id: tsjhfq
-created: 20260712
-set: planrev
-order: 01
-topic: []
-model:
-kind: research-prompt
 status: archive
-outcome: rejected
-summary: Migrated from 20260712-planrev-01-tsjhfq-prompt-tighten-plan-review.research-prompt.md.
-consumed-by: []
 ---
+<!-- aw-managed: metadata lives in .aw/records/meta/tsjhfq.jsonl; use `aw show tsjhfq`; agents read .aw/AGENT_QUICKSTART.md -->
 You previously reviewed and improved an AI-agent instruction file called `plan-review.md` (the controlling runbook an AI coding agent reads and executes to review a proposed implementation plan before any code is written, and to improve that plan in place). Your improved version is included in full at the bottom of this message, between markers.
 
 Your improved version is good but it roughly tripled the file's length (from about 288 lines to about 780). That is too long. This runbook is copied verbatim into many repositories and read by an LLM on every run, so length is a real cost. Produce a TIGHTER version that is about HALF the size of your improved version (target roughly 380 to 420 lines, and no more than 450), WITHOUT losing the substantive correctness fixes.
@@ -74,6 +66,10 @@ If either sibling file is absent, apply the same rules from memory:
 - Review from multiple technical, user, and stakeholder perspectives.
 
 ---
+
+## Summary
+
+Migrated from 20260712-planrev-01-tsjhfq-prompt-tighten-plan-review.research-prompt.md.
 
 ## What this command does NOT do
 

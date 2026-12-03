@@ -1,29 +1,17 @@
+---
+id: ivap17
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/ivap17.jsonl; use `aw show ivap17`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Restore behavioral test coverage for run analytics wizard, report, findings, config, sources and privacy
 
-- Date: 2026-10-17
-- Kind: child
-- Concern: Backlog item `q86fxm` (Set `trimgap`, residual rollup groups 16 through 60 of the `b1mx2w` `## Filing plan`) carries 135 production keys that the routine non-slow selection did not reach at baseline HEAD `86f0d88d`, because the suite trim `19313eed` deleted the behavioral test files that drove them. This child owns the run-analytics slice: groups 16 (`run_analytics_wizard.py`, 10 keys), 19 (`run_analytics_report.py`, 5 keys), 21 (`run_analytics_findings.py`, 3 keys), 34 (`run_analytics_sources.py`, 2 keys), 39 (`run_analytics_config.py`, 1 key) and 50 (`run_analytics_privacy.py`, 1 key), 22 keys in all. A mutation that, for example, made `plan_deletion` return `None` or `format_findings_report` return an empty string passes the routine suite today.
-- Scope: Restore six deleted test modules from `19313eed^` at their original paths, minus their code-pinning tests, with a neutral privacy canary and `core` markers, so the 22 keys are reached by the routine bare gate. The 22 keys: `run_analytics_wizard.apply_choices`, `read_settings`, `plan_deletion`, `write_settings`, `delete_analytics_artifacts`, `AnalyticsSettings.to_dict`, `_looks_like_secret`, `AnalyticsSettings.endpoint`, `_coerce_bool`, `_local_path`; `run_analytics_report._publish_flat`, `verify_bundle`, `prune_snapshots`, `publish_snapshot`, `resolve_snapshot_dir`; `run_analytics_findings.format_findings_report`, `price_era_paradox_finding`, `detect_pooled_era_comparison`; `run_analytics_sources.inventory_corpus`, `CorpusInventory.generation_counts`; `run_analytics_config.clamp_interval`; `run_analytics_privacy.redact_text._replace`. EXCLUDES any production-code change; EXCLUDES restoring `tests/test_run_analytics_cache.py` and `tests/test_run_analytics_privacy_boundary.py` (F-05); EXCLUDES keys of other modules these files happen to reach.
-- Scope-Paths: tests/test_run_analytics_wizard.py, tests/test_run_analytics_report.py, tests/test_run_analytics_findings.py, tests/test_run_analytics_config.py, tests/test_run_analytics_e2e.py, tests/test_run_analytics_privacy.py
-- Item-Dependencies: none
-- Status: executed
-- Readiness: go-pending-approval
-- Work-Kind: chore
-- Priority: low
-- From-Backlog: q86fxm
-- Set: trimgap
-- Order: 16
-- Highest E allocated: 06
-- Author: opencode
-- Id: ivap17
+## Concern
 
-## Workflow history
-- 2026-10-18 executed (aw agy run model=Gemini-3.8-Flash-High): aw agy run self-finalize: ivap17 verified (set trimgap, attempt 1).
-- 2026-10-17 approved (aw set): status set to approved
-- 2026-10-17 reviewed (aw set): /plan-review (opencode/its_direct/pt3-claude-opus-5.5-1m-us): APPROVE WITH REVISIONS APPLIED; PR-001, PR-002, PR-003, PR-004, PR-005, PR-006
+Backlog item `q86fxm` (Set `trimgap`, residual rollup groups 16 through 60 of the `b1mx2w` `## Filing plan`) carries 135 production keys that the routine non-slow selection did not reach at baseline HEAD `86f0d88d`, because the suite trim `19313eed` deleted the behavioral test files that drove them. This child owns the run-analytics slice: groups 16 (`run_analytics_wizard.py`, 10 keys), 19 (`run_analytics_report.py`, 5 keys), 21 (`run_analytics_findings.py`, 3 keys), 34 (`run_analytics_sources.py`, 2 keys), 39 (`run_analytics_config.py`, 1 key) and 50 (`run_analytics_privacy.py`, 1 key), 22 keys in all. A mutation that, for example, made `plan_deletion` return `None` or `format_findings_report` return an empty string passes the routine suite today.
 
-- 2026-10-17 to-review (opencode): authored from backlog `q86fxm`. Replayed the deleted files with `tools/deleted_test_replay.py 19313eed` against HEAD `f84c3af26`, applied the proposed subset edits to scratch copies under `tests/`, and measured per-key reach (coverage contexts), per-test durations and early-return mutation kills before writing any step; scratch copies and `.coverage` were removed.
-- 2026-10-17 draft (opencode): created.
+## Scope
+
+Restore six deleted test modules from `19313eed^` at their original paths, minus their code-pinning tests, with a neutral privacy canary and `core` markers, so the 22 keys are reached by the routine bare gate. The 22 keys: `run_analytics_wizard.apply_choices`, `read_settings`, `plan_deletion`, `write_settings`, `delete_analytics_artifacts`, `AnalyticsSettings.to_dict`, `_looks_like_secret`, `AnalyticsSettings.endpoint`, `_coerce_bool`, `_local_path`; `run_analytics_report._publish_flat`, `verify_bundle`, `prune_snapshots`, `publish_snapshot`, `resolve_snapshot_dir`; `run_analytics_findings.format_findings_report`, `price_era_paradox_finding`, `detect_pooled_era_comparison`; `run_analytics_sources.inventory_corpus`, `CorpusInventory.generation_counts`; `run_analytics_config.clamp_interval`; `run_analytics_privacy.redact_text._replace`. EXCLUDES any production-code change; EXCLUDES restoring `tests/test_run_analytics_cache.py` and `tests/test_run_analytics_privacy_boundary.py` (F-05); EXCLUDES keys of other modules these files happen to reach.
 
 ## Goal
 

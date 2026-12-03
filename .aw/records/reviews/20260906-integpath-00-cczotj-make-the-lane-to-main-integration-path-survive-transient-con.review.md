@@ -1,11 +1,13 @@
+---
+subject: cczotj
+subject_type: ipd
+---
+<!-- aw-managed: review metadata lives in .aw/records/meta/cczotj.jsonl; use aw show cczotj; agents read .aw/AGENT_QUICKSTART.md -->
 # Review: make the lane-to-main integration path survive transient contention, orchestrator cczotj (Set integpath)
 
-- Subject-Id: cczotj
-- Subject-Type: ipd
-- Reviewed-At: 2026-09-07
-- Reviewer: opencode its_direct/pt3-claude-opus-5-1m-us
-- Verdict: APPROVE WITH REVISIONS APPLIED
-- Readiness: go-pending-approval
+## Readiness
+
+go-pending-approval
 
 ## Round 1
 

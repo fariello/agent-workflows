@@ -1,29 +1,17 @@
+---
+id: fsme8o
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/fsme8o.jsonl; use `aw show fsme8o`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Delete the stale interim Blocks-Release note from the 2.0.0 release record
 
-- Date: 2026-09-26
-- Kind: child
-- Concern: The 2.0.0 release record carries a subsection "### Interim: IPD sets that cannot yet carry the field (pending vwios6)" that documents a TEMPORARY EXCEPTION to the record's own no-prose-blocker-list rule. Its stated deletion condition is met (backlog `vwios6` and `w6mqc0` are both done; `aw ipd set --blocks-release` exists) and the four Sets it names (execset, ipdgates, proclint, unifyfileio) have all executed. It now tells a reader the per-item field cannot be set on a plan, which is false.
-- Scope: IN: delete that subsection (its heading, its paragraph, and the blank line separating the heading from the `## Blockers` paragraph above it: ten lines total, 22-31 at HEAD `61ef21d8`) from `.aw/records/releases/20260820-f33nrj-01-f33nrj-2-0-0.release.md`. OUT: every other line of the release record (Summary, Blockers rule paragraph, metadata), any plan or backlog item, the executed plan `40it5e` and its review record and the `5ek188` research prompt (all three mention the note and are each correct as historical statements), migrating intent to per-plan fields (nothing is left to migrate: all four Sets executed and 0 of their 22 executed plans carries a `- Blocks-Release:` line to migrate to).
-- Scope-Paths: .aw/records/releases/20260820-f33nrj-01-f33nrj-2-0-0.release.md
-- Item-Dependencies: none
-- Status: executed
-- Readiness: go-pending-approval
-- Work-Kind: chore
-- Priority: low
-- From-Backlog: wxypal
-- Set: staledocs
-- Order: 3
-- Highest E allocated: 03
-- Author: opencode/its_direct/pt3-claude-opus-5.5-1m-us
-- Id: fsme8o
+## Concern
 
-## Workflow history
-- 2026-09-27 executed (aw agy run model=Gemini-3.8-Flash-High): aw agy run self-finalize: fsme8o verified (set staledocs, attempt 1).
-- 2026-09-27 approved (aw set): status set to approved
-- 2026-09-27 reviewed (opencode/its_direct/pt3-claude-opus-5-1m-us): APPROVE WITH REVISIONS APPLIED; PR-301..PR-305 all FIXED. Premise re-measured and holds. Corrected the deletion from 9 lines to 10 (a stranded blank line would have been rewritten and rejected by end-of-file-fixer) and recorded that the plan's only validation, aw check releases, reads front matter only and is blind to the body it validates.
-- 2026-09-26 to-review (opencode/its_direct/pt3-claude-opus-5.5-1m-us): Graduated from backlog wxypal: Delete the stale interim note from the 2.0.0 release record.
+The 2.0.0 release record carries a subsection "### Interim: IPD sets that cannot yet carry the field (pending vwios6)" that documents a TEMPORARY EXCEPTION to the record's own no-prose-blocker-list rule. Its stated deletion condition is met (backlog `vwios6` and `w6mqc0` are both done; `aw ipd set --blocks-release` exists) and the four Sets it names (execset, ipdgates, proclint, unifyfileio) have all executed. It now tells a reader the per-item field cannot be set on a plan, which is false.
 
-- 2026-09-26 draft (opencode/its_direct/pt3-claude-opus-5.5-1m-us): created.
+## Scope
+
+IN: delete that subsection (its heading, its paragraph, and the blank line separating the heading from the `## Blockers` paragraph above it: ten lines total, 22-31 at HEAD `61ef21d8`) from `.aw/records/releases/20260820-f33nrj-01-f33nrj-2-0-0.release.md`. OUT: every other line of the release record (Summary, Blockers rule paragraph, metadata), any plan or backlog item, the executed plan `40it5e` and its review record and the `5ek188` research prompt (all three mention the note and are each correct as historical statements), migrating intent to per-plan fields (nothing is left to migrate: all four Sets executed and 0 of their 22 executed plans carries a `- Blocks-Release:` line to migrate to).
 
 ## Goal
 

@@ -1,28 +1,17 @@
+---
+id: 1ub8ex
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/1ub8ex.jsonl; use `aw show 1ub8ex`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Add a reproducible uncited-deleted-file inventory to the lost-guard census
 
-- Date: 2026-10-11
-- Kind: child
-- Concern: Backlog `e486tz` asks to audit the trim-deleted test files that no live comment cites. `tools/lost_guard_census.py` already computes that partition (`compute_reach_partition`) but only prints two COUNTS; it never emits the uncited file LIST, so every later step of this Set would have to re-derive the population by hand, which is exactly the irreproducibility the census was built to end (its module docstring: "the SAME number, next week, from a different machine"). Measured at authoring HEAD `fca848304`: `python3 tools/lost_guard_census.py --summary` prints "Uncited deleted files: 209 files holding 3585 removed functions" (the item's 207 / 3,554 is the census's own pinned review baseline at `aa5398132`; the delta is citation cleanup since). Of the 209: 4 were RECREATED at HEAD under the same path (`tests/test_lane_input_manifest.py`, `tests/test_release_readiness.py`, `tests/test_run_analytics_cli.py`, `tests/test_run_summary_table.py`), 13 import nothing from `agent_workflows` under the import rule E-01 defines (18 if only module-level imports were counted, which is why the rule is pinned), 3 import a production module that no longer exists (`wtiso_gate`) and 1 of those imports nothing else from `agent_workflows` (`tests/test_wtiso_taxonomy_freeze.py`), 19 are mixed pin/behavioral and 0 are all-pin by `annotate_candidate_file`.
-- Scope: IN: add an `--uncited` section (plus `--format json` for it) to `tools/lost_guard_census.py` that lists, per uncited deleted file of a given trim commit, its path, removed-function count, pin/behavioral annotation, the `agent_workflows` modules it imports with each one's existence at HEAD, and whether the same path exists at HEAD (recreated); deterministic sort by path; behavioral tests over a synthesized `tmp_path` git repo; a `tools/README.md` usage line. OUT: replaying or mutating anything (Orders 02, 03); classifying files (Order 05); changing any existing census count or counting rule.
-- Scope-Paths: tools/lost_guard_census.py, tests/test_lost_guard_census.py, tools/README.md
-- Item-Dependencies: none
-- Status: executed
-- Readiness: go-pending-approval
-- Work-Kind: chore
-- Priority: low
-- From-Backlog: e486tz
-- Set: uncitedaudit
-- Order: 1
-- Highest E allocated: 03
-- Author: opencode its_direct/pt3-claude-opus-5.5-1m-us
-- Id: 1ub8ex
+## Concern
 
-## Workflow history
-- 2026-10-13 executed (aw agy run model=Gemini-3.8-Flash-High): aw agy run self-finalize: 1ub8ex verified (set uncitedaudit, attempt 1).
-- 2026-10-12 approved (aw set): status set to approved
-- 2026-10-12 reviewed (opencode its_direct/pt3-claude-opus-5.5-1m-us): /plan-review (opencode its_direct/pt3-claude-opus-5.5-1m-us): APPROVE WITH REVISIONS APPLIED; PR-001, PR-002, PR-003, PR-004, PR-005, PR-006, PR-007. Reviewed at HEAD b1b2fab2b. Import parse rule pinned and Concern/F-04 counts corrected (13 empty, 3 wtiso_gate importers, 140 modules); CLI/JSON contract fully specified for the --from-json consumers; E-02 uses a sibling fixture and subprocess CLI; live counts made context; baseline and unchanged-output checks added; gate itemized. Record: .aw/records/reviews/20261011-uncitedaudit-01-1ub8ex-add-a-reproducible-uncited-deleted-file-inventory-to-the-los.review.md.
-- 2026-10-12 draft (opencode its_direct/pt3-claude-opus-5.5-1m-us): created.
-- 2026-10-12 to-review (opencode its_direct/pt3-claude-opus-5.5-1m-us): authored review-ready from backlog e486tz.
+Backlog `e486tz` asks to audit the trim-deleted test files that no live comment cites. `tools/lost_guard_census.py` already computes that partition (`compute_reach_partition`) but only prints two COUNTS; it never emits the uncited file LIST, so every later step of this Set would have to re-derive the population by hand, which is exactly the irreproducibility the census was built to end (its module docstring: "the SAME number, next week, from a different machine"). Measured at authoring HEAD `fca848304`: `python3 tools/lost_guard_census.py --summary` prints "Uncited deleted files: 209 files holding 3585 removed functions" (the item's 207 / 3,554 is the census's own pinned review baseline at `aa5398132`; the delta is citation cleanup since). Of the 209: 4 were RECREATED at HEAD under the same path (`tests/test_lane_input_manifest.py`, `tests/test_release_readiness.py`, `tests/test_run_analytics_cli.py`, `tests/test_run_summary_table.py`), 13 import nothing from `agent_workflows` under the import rule E-01 defines (18 if only module-level imports were counted, which is why the rule is pinned), 3 import a production module that no longer exists (`wtiso_gate`) and 1 of those imports nothing else from `agent_workflows` (`tests/test_wtiso_taxonomy_freeze.py`), 19 are mixed pin/behavioral and 0 are all-pin by `annotate_candidate_file`.
+
+## Scope
+
+IN: add an `--uncited` section (plus `--format json` for it) to `tools/lost_guard_census.py` that lists, per uncited deleted file of a given trim commit, its path, removed-function count, pin/behavioral annotation, the `agent_workflows` modules it imports with each one's existence at HEAD, and whether the same path exists at HEAD (recreated); deterministic sort by path; behavioral tests over a synthesized `tmp_path` git repo; a `tools/README.md` usage line. OUT: replaying or mutating anything (Orders 02, 03); classifying files (Order 05); changing any existing census count or counting rule.
 
 ## Goal
 

@@ -1,10 +1,9 @@
+---
+subject: ucz8ng
+subject_type: ipd
+---
+<!-- aw-managed: review metadata lives in .aw/records/meta/ucz8ng.jsonl; use aw show ucz8ng; agents read .aw/AGENT_QUICKSTART.md -->
 # Review findings: ipd ucz8ng
-
-- Subject-Id: ucz8ng
-- Subject-Type: ipd
-- Reviewed-At: 2026-11-28
-- Reviewer: antigravity/gemini
-- Verdict: APPROVE WITH REVISIONS APPLIED
 
 ## Round 1
 

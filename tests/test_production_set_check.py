@@ -27,10 +27,12 @@ from unittest import mock
 
 from agent_workflows import (
     agy_runipd,
+    artifact_meta as _meta,
     oc_runipd,
     production_checks,
     runner_shared as rs,
 )
+from agent_workflows.migrations import chain as _chain
 from tests.record_builder import RecordBuilder, assert_field
 
 _HOSTS = (("oc", oc_runipd), ("agy", agy_runipd))
@@ -42,8 +44,16 @@ def _make_test_repo(path: Path) -> Path:
         ["git", "config", "user.email", "test@example.com"], cwd=path, check=True
     )
     subprocess.run(["git", "config", "user.name", "Tester"], cwd=path, check=True)
+    _chain.write_metadata_schema(path, 2)
+    (path / ".gitignore").write_text(
+        ".aw/records/runs/\n.aw/worktrees/\n.aw/state/\n", encoding="utf-8"
+    )
     (path / "README.md").write_text("# Test Repo\n", encoding="utf-8")
-    subprocess.run(["git", "add", "README.md"], cwd=path, check=True)
+    subprocess.run(
+        ["git", "add", "README.md", ".gitignore", ".aw/config/project.json"],
+        cwd=path,
+        check=True,
+    )
     subprocess.run(["git", "commit", "-qm", "initial commit"], cwd=path, check=True)
     return path
 
@@ -106,10 +116,26 @@ Validation-state rule: inspect evidence.
 ## Approval and execution gate
 - None.
 """
-    p_dir = repo / ".aw" / "records" / "plans" / "pending"
-    p_dir.mkdir(parents=True, exist_ok=True)
-    file_path = p_dir / f"20261004-{setid}-{order:02d}-{id6}-test-child.ipd.md"
-    content = RecordBuilder().plan(
+    meta_log = repo / ".aw" / "records" / "meta" / f"{id6}.jsonl"
+    if meta_log.exists():
+        ctx = _meta.legacy_context(repo)
+        st = _meta.read(id6, project_context=ctx)
+        if st.status != status:
+            _meta.append(
+                id6,
+                [{"op": "transition", "from": st.status, "to": status}],
+                project_context=ctx,
+                actor={"tool": "test"},
+            )
+        return (
+            repo
+            / ".aw"
+            / "records"
+            / "plans"
+            / "pending"
+            / f"20261004-{setid}-{order:02d}-{id6}-test-child.ipd.md"
+        )
+    built = RecordBuilder(repo).plan(
         id6=id6,
         plan_role="child",
         title=f"Test Child Plan {id6}",
@@ -129,11 +155,9 @@ Validation-state rule: inspect evidence.
         history=[f"- 2026-10-04 {status} (test): created."],
         raw_fields={"Concern": "Test child concern.", "Scope": "Test child scope."},
         body=body,
-        text_only=True,
     )
-    assert isinstance(content, str)
-    file_path.write_text(content, encoding="utf-8")
-    return file_path
+    assert isinstance(built, Path)
+    return built
 
 
 def _write_orchestrator_plan(
@@ -225,10 +249,26 @@ def _write_orchestrator_plan(
             "",
         ]
     )
-    p_dir = repo / ".aw" / "records" / "plans" / "pending"
-    p_dir.mkdir(parents=True, exist_ok=True)
-    file_path = p_dir / f"20261004-{setid}-00-{id6}-test-orch.ipd.md"
-    content = RecordBuilder().plan(
+    meta_log = repo / ".aw" / "records" / "meta" / f"{id6}.jsonl"
+    if meta_log.exists():
+        ctx = _meta.legacy_context(repo)
+        st = _meta.read(id6, project_context=ctx)
+        if st.status != status:
+            _meta.append(
+                id6,
+                [{"op": "transition", "from": st.status, "to": status}],
+                project_context=ctx,
+                actor={"tool": "test"},
+            )
+        return (
+            repo
+            / ".aw"
+            / "records"
+            / "plans"
+            / "pending"
+            / f"20261004-{setid}-00-{id6}-test-orch.ipd.md"
+        )
+    built = RecordBuilder(repo).plan(
         id6=id6,
         plan_role="orchestrator",
         title=f"Test Orchestrator {id6}",
@@ -251,11 +291,9 @@ def _write_orchestrator_plan(
             "Scope": "Test orchestrator scope.",
         },
         body="\n".join(body_lines),
-        text_only=True,
     )
-    assert isinstance(content, str)
-    file_path.write_text(content, encoding="utf-8")
-    return file_path
+    assert isinstance(built, Path)
+    return built
 
 
 def _patch_host_agent(module: Any, agent_fn: Any) -> Any:
@@ -446,10 +484,23 @@ class TestProductionSetCheckUnit(unittest.TestCase):
             )
             self.assertEqual(findings, [])
 
-            orch_text = orch.read_text(encoding="utf-8")
-            self.assertIn("- Coverage: pass", orch_text)
-            self.assertIn("- Coverage-Fingerprint:", orch_text)
-            self.assertIn("coverage pass (aw oc run)", orch_text)
+            assert_field(orch, "coverage", "pass")
+            orch_id6 = _meta.file_id6(orch)
+            assert orch_id6 is not None
+            st_orch = _meta.read(orch_id6, project_context=_meta.legacy_context(repo))
+            self.assertTrue(st_orch.fields.get("coverage_fingerprint"))
+            events_orch = _meta.history(
+                orch_id6, project_context=_meta.legacy_context(repo)
+            )
+            self.assertTrue(
+                any(
+                    (ev.get("actor") or {}).get("tool") == "aw oc run"
+                    and ev.get("op") == "coverage"
+                    and ev.get("coverage") == "pass"
+                    for ev in events_orch
+                ),
+                events_orch,
+            )
 
     def test_backlog_graduate_set_no_orchestrator(self) -> None:
         with tempfile.TemporaryDirectory() as td:
@@ -629,10 +680,23 @@ class TestProductionSetCheckUnit(unittest.TestCase):
             )
             self.assertEqual(findings, [])
 
-            orch_text = orch.read_text(encoding="utf-8")
-            self.assertIn("- Coverage: pass", orch_text)
-            self.assertIn("- Coverage-Fingerprint:", orch_text)
-            self.assertIn("coverage pass (aw oc run)", orch_text)
+            assert_field(orch, "coverage", "pass")
+            orch_id6 = _meta.file_id6(orch)
+            assert orch_id6 is not None
+            st_orch = _meta.read(orch_id6, project_context=_meta.legacy_context(repo))
+            self.assertTrue(st_orch.fields.get("coverage_fingerprint"))
+            events_orch = _meta.history(
+                orch_id6, project_context=_meta.legacy_context(repo)
+            )
+            self.assertTrue(
+                any(
+                    (ev.get("actor") or {}).get("tool") == "aw oc run"
+                    and ev.get("op") == "coverage"
+                    and ev.get("coverage") == "pass"
+                    for ev in events_orch
+                ),
+                events_orch,
+            )
 
     def test_spec_plan_set_no_orchestrator(self) -> None:
         with tempfile.TemporaryDirectory() as td:
@@ -883,8 +947,7 @@ class TestProductionSetCheckIntegration(unittest.TestCase):
                     )
                     self.assertEqual(len(orch_files), 1)
                     orch_p = orch_files[0]
-                    orch_txt = orch_p.read_text(encoding="utf-8")
-                    self.assertIn("- Coverage: pass", orch_txt)
+                    assert_field(orch_p, "coverage", "pass")
 
                     # git status --porcelain on orchestrator is empty
                     rel_orch = str(orch_p.relative_to(repo)).replace("\\", "/")
@@ -898,8 +961,9 @@ class TestProductionSetCheckIntegration(unittest.TestCase):
                     self.assertEqual(st_proc.stdout.strip(), "")
 
                     # git log lists coverage commit after production commit
+                    rel_meta = ".aw/records/meta/orc302.jsonl"
                     log_proc = subprocess.run(
-                        ["git", "log", "--format=%s", "--", rel_orch],
+                        ["git", "log", "--format=%s", "--", rel_orch, rel_meta],
                         cwd=repo,
                         capture_output=True,
                         text=True,

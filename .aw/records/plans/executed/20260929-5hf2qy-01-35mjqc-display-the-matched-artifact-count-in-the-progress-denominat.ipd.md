@@ -1,35 +1,17 @@
+---
+id: 35mjqc
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/35mjqc.jsonl; use `aw show 35mjqc`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Display the matched-artifact count in the progress denominator for a zero-dispatch run
 
-- Date: 2026-09-29
-- Kind: child
-- Concern: The run summary's progress denominator collapses to `1` for a zero-dispatch queue, so a run that matched 8 artifacts renders `Progress: 0/1` and `Total (0/1 items run)` directly above 8 per-artifact rows.
-- Scope: Give the summary renderer a display denominator that falls back to the MATCHED count instead of to `1`, leaving the divide-guard accessor untouched along with all THREE of its live-display call sites (`runner_shared.run_ipd`'s bare binding behind the `IPD nn/NN` banner, and both hosts' `... or 1` statusline bindings).
-- Scope-Paths: agent_workflows/render_stream.py, tests/test_zero_dispatch_progress_denominator.py
-- Item-Dependencies: none
-- Status: executed
-- Readiness: go-pending-approval
-- Work-Kind: bug
-- Priority: low
-- From-Backlog: 5hf2qy
-- Blocks-Release: next
-- Set: 5hf2qy
-- Order: 1
-- Highest E allocated: 03
-- Author: opencode
-- Id: 35mjqc
+## Concern
 
-## Workflow history
-- 2026-10-01 executed (aw agy run model=Gemini-3.8-Flash-High): aw agy run self-finalize: 35mjqc verified (set 5hf2qy, attempt 1).
-- 2026-09-30 approved (aw set): status set to approved
-- 2026-09-29 reviewed (opencode its_direct/pt3-claude-opus-5-1m-us): plan-review complete: APPROVE WITH REVISIONS APPLIED; PR-301 through PR-304 all fixed; both rejected and chosen fixes prototyped
+The run summary's progress denominator collapses to `1` for a zero-dispatch queue, so a run that matched 8 artifacts renders `Progress: 0/1` and `Total (0/1 items run)` directly above 8 per-artifact rows.
 
-- 2026-09-29 /plan-review (opencode its_direct/pt3-claude-opus-5-1m-us): APPROVE WITH REVISIONS APPLIED; PR-301 through PR-304, all FIXED. Reviewed at `67e532f6` in a lane worktree. Structural preflight conformed before and after revision. `aw check` reports no finding against this plan, and `aw check release-gates` conforms, so the inherited `- Blocks-Release: next` gate is well formed.
-  THE PLAN'S DIAGNOSIS, ITS REJECTED ALTERNATIVES AND ITS CHOSEN FIX WERE ALL REPRODUCED, INCLUDING PROTOTYPING THE FIX END TO END, because a design resolved from measurement is only as good as the measurement. Every row of the nine-shape BEFORE matrix reproduced exactly, so F-01 and F-03 hold. F-04 reproduced and is STRONGER than stated: deleting the `or 1` flips FIVE shapes to `QUEUED`, not one, and fails 8 of the 21 tests in the two suites this plan must not disturb, so the naive fix would not have shipped silently. The chosen separate-accessor fix was prototyped: the nine-shape AFTER matrix matched F-07 row for row with no outcome word changed, a unified diff of the eight-`reviewed` render touched exactly the progress line and the totals row, the two pinned suites stayed at `21 passed` UNMODIFIED, and a bare full suite reported `3246 passed, 2 skipped`. F-06's mutation went raw 0 -> 1, F-08 reproduced verbatim, and F-09's spec search returned zero hits. `render_stream.py` was restored; `git diff --stat` on it is empty.
-  THE ONE SUBSTANTIVE CORRECTION IS A MISCOUNTED CALL-SITE SET. The plan says `dispatchable_work_total` is consumed by "both hosts" binding `... or 1`, and builds E-01's required docstring on that. Measured, there are THREE consumers spelled TWO ways: `runner_shared.run_ipd` binds it BARE for the `IPD nn/NN` banner, while `oc_runipd` and `agy_runipd` each add their own redundant `or 1` for the live statusline. So the hosts' `or 1` does not guard the banner, the banner relies on the accessor's internal fallback, and a docstring written from the plan's description would assert something false about a module it never names. F-06's unreachability argument is unaffected and now covers all three.
-  TWO SMALLER CORRECTIONS: `b7oicl`/`4po0sc` is ONE plan (Set `b7oicl`, id6 `4po0sc`), not two, and the plan reads as if naming a pair; and V-01 now also requires a call-site census, which is the cheap falsifiable form of "no live display moved" and catches an executor who tidies the redundant host `or 1` while in the file.
-  NO PRODUCTION FILE WAS LEFT MODIFIED. Two prototypes were applied, measured with full suites, and reverted.
-- 2026-09-29 draft (opencode): created.
-- 2026-09-29 to-review (opencode): authored from backlog item `5hf2qy`, which plan `4po0sc` filed as a REPORTED-RATHER-THAN-FIXED finding under its own scope note (naming `5hf2qy` as the carrier). Every measurement in Findings was taken IN THIS LANE at HEAD `4573a8a1` by rendering the real `render_stream.render_run_summary_table` over a nine-shape matrix and by prototyping all four candidate fixes the item listed. THE ITEM LEFT THE DESIGN CHOICE OPEN ("the choice is a judgement about what the fraction MEANS ... which is why this is filed rather than decided here") and this plan RESOLVES it from measurement rather than taste: three of the item's own suggested options were prototyped and TWO OF THEM MEASURABLY REGRESS the `4po0sc` fix that shipped one commit ago, which is what selects the fourth (F-04, F-05, OQ-01). The blast radius also turned out WIDER than the item's report: the same collapse hits an all-already-executed queue, which the item never mentions (F-03). No spec amendment is required and no `.spec.md` file is declared (F-09).
+## Scope
+
+Give the summary renderer a display denominator that falls back to the MATCHED count instead of to `1`, leaving the divide-guard accessor untouched along with all THREE of its live-display call sites (`runner_shared.run_ipd`'s bare binding behind the `IPD nn/NN` banner, and both hosts' `... or 1` statusline bindings).
 
 ## Goal
 

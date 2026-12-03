@@ -1,32 +1,19 @@
+---
+id: 3tmt98
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/3tmt98.jsonl; use `aw show 3tmt98`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Make the unreachable-binding perturbation test select a measured-unreachable predicate instead of a hardcoded one
 
-- Date: 2026-10-11
-- Kind: child
-- Concern: `tests/test_run_finding_reachability.py::TestRunFindingReachability::test_unreachable_binding_refusal_fires_under_perturbation` perturbs the `RUN-HOST-CAPABILITY` row to name ONE hardcoded predicate on the premise that it is unreachable, then asserts `validate_finding_table()` refuses with `RC-UNREACHABLE-BINDING`. The premise is an accident of the current package, not a property the test controls. Backlog `8jeh4x` records the original failure: the predicate was `worktree_lease.LeaseTable.claim`, which `run_evidence.prove_predicate_reachability` reports `reachable` (measured at authoring HEAD `0cae87760`), so the perturbed row validated clean and the test went red; backlog `wc5c5e` lists it among the five failures of a bare suite run. The reason, measured rather than assumed: the prover is NAME-KEYED by design (its own docstring, "DELIBERATE OVER-APPROXIMATION"), and `verifier_corroboration.match_claims_to_observed` contains a local variable `claim` (the `ClaimMatch(claim=claim, ...)` call, added by `bjx20r` in `d612cc8ec`, about four hours before `f7z10q` authored the test in `a0b32b07d`). That `ast.Name` matches the defined method name `claim`, so a reachable function creates a false edge to `LeaseTable.claim`. Commit `8c460a9a1` ("Fix baseline test failures on main ...") swapped the literal to `worktree_lease.LeaseTable.held_by`, which is unreachable TODAY, so the test is green at HEAD (`5 passed`), but the defect the item names is still present: any future function anywhere in `agent_workflows/` that mentions a local name `held_by` (or that genuinely calls it) turns the test red again with no change to the validator it exists to test. The test is coupled to the global name census of the package rather than to the behavior of `validate_finding_table`.
-  A SECOND, SMALLER STALENESS rides on the same fact: the `prove_predicate_reachability` docstring states as "known consequence 2" that "`worktree_lease.LeaseTable.claim` is reported unreachable with zero real `.claim(` call sites anywhere in the package, which is a true negative". At HEAD that verdict is `reachable`, so the docstring documents a measurement that is false.
-  WHY `bug`: inherited from the item (`- Work-Kind: bug`, `- Blocks-Release: next`); a suite node that goes red on unrelated edits fails a bare `python3 -m pytest`, which every lane's merge-and-revalidate gate runs, so the impact is user-perceptible (a rejected integration), not latent.
-- Scope: IN: (1) rewrite the perturbation test so the unreachable predicate it injects is SELECTED AT RUNTIME by asking the real prover, and the reachable one in the mixed arm likewise, with an explicit precondition assertion naming the chosen predicate and its verdict, so the test can no longer silently test the wrong thing; (2) correct the stale "known consequence 2" sentence in the `prove_predicate_reachability` docstring to describe the measured behavior (the `claim` false edge is an instance of consequence 1). OUT: changing the prover's name-keyed algorithm (deliberate per its docstring and `f7z10q`; tightening it is a design change, not this test's repair); changing `RUN-BASELINE-OWNERSHIP`'s predicate list (it stays BOUND through the reachable `run_evidence.dirty_within`; `worktree_lease.assert_worker_scope` is `unreachable` at HEAD, measured at review, so the false `claim` edge does not change its validated outcome); the other `wc5c5e` nodes (separately carried).
-- Scope-Paths: tests/test_run_finding_reachability.py, agent_workflows/run_evidence.py
-- Item-Dependencies: none
-- Status: executed
-- Readiness: go-pending-approval
-- Work-Kind: bug
-- Priority: medium
-- From-Backlog: 8jeh4x
-- Blocks-Release: next
-- Set: 8jeh4x
-- Order: 1
-- Highest E allocated: 05
-- Author: opencode
-- Id: 3tmt98
+## Concern
 
-## Workflow history
-- 2026-10-13 executed (aw agy run model=Gemini-3.8-Flash-High): aw agy run self-finalize: 3tmt98 verified (set 8jeh4x, attempt 1).
-- 2026-10-12 approved (aw set): status set to approved
-- 2026-10-12 reviewed (aw set): APPROVE WITH REVISIONS APPLIED; PR-001..PR-006
+`tests/test_run_finding_reachability.py::TestRunFindingReachability::test_unreachable_binding_refusal_fires_under_perturbation` perturbs the `RUN-HOST-CAPABILITY` row to name ONE hardcoded predicate on the premise that it is unreachable, then asserts `validate_finding_table()` refuses with `RC-UNREACHABLE-BINDING`. The premise is an accident of the current package, not a property the test controls. Backlog `8jeh4x` records the original failure: the predicate was `worktree_lease.LeaseTable.claim`, which `run_evidence.prove_predicate_reachability` reports `reachable` (measured at authoring HEAD `0cae87760`), so the perturbed row validated clean and the test went red; backlog `wc5c5e` lists it among the five failures of a bare suite run. The reason, measured rather than assumed: the prover is NAME-KEYED by design (its own docstring, "DELIBERATE OVER-APPROXIMATION"), and `verifier_corroboration.match_claims_to_observed` contains a local variable `claim` (the `ClaimMatch(claim=claim, ...)` call, added by `bjx20r` in `d612cc8ec`, about four hours before `f7z10q` authored the test in `a0b32b07d`). That `ast.Name` matches the defined method name `claim`, so a reachable function creates a false edge to `LeaseTable.claim`. Commit `8c460a9a1` ("Fix baseline test failures on main ...") swapped the literal to `worktree_lease.LeaseTable.held_by`, which is unreachable TODAY, so the test is green at HEAD (`5 passed`), but the defect the item names is still present: any future function anywhere in `agent_workflows/` that mentions a local name `held_by` (or that genuinely calls it) turns the test red again with no change to the validator it exists to test. The test is coupled to the global name census of the package rather than to the behavior of `validate_finding_table`.
+A SECOND, SMALLER STALENESS rides on the same fact: the `prove_predicate_reachability` docstring states as "known consequence 2" that "`worktree_lease.LeaseTable.claim` is reported unreachable with zero real `.claim(` call sites anywhere in the package, which is a true negative". At HEAD that verdict is `reachable`, so the docstring documents a measurement that is false.
+WHY `bug`: inherited from the item (`- Work-Kind: bug`, `- Blocks-Release: next`); a suite node that goes red on unrelated edits fails a bare `python3 -m pytest`, which every lane's merge-and-revalidate gate runs, so the impact is user-perceptible (a rejected integration), not latent.
 
-- 2026-10-12 draft (opencode): created.
-- 2026-10-12 to-review (opencode): authored review-ready from backlog 8jeh4x.
+## Scope
+
+IN: (1) rewrite the perturbation test so the unreachable predicate it injects is SELECTED AT RUNTIME by asking the real prover, and the reachable one in the mixed arm likewise, with an explicit precondition assertion naming the chosen predicate and its verdict, so the test can no longer silently test the wrong thing; (2) correct the stale "known consequence 2" sentence in the `prove_predicate_reachability` docstring to describe the measured behavior (the `claim` false edge is an instance of consequence 1). OUT: changing the prover's name-keyed algorithm (deliberate per its docstring and `f7z10q`; tightening it is a design change, not this test's repair); changing `RUN-BASELINE-OWNERSHIP`'s predicate list (it stays BOUND through the reachable `run_evidence.dirty_within`; `worktree_lease.assert_worker_scope` is `unreachable` at HEAD, measured at review, so the false `claim` edge does not change its validated outcome); the other `wc5c5e` nodes (separately carried).
 
 ## Goal
 

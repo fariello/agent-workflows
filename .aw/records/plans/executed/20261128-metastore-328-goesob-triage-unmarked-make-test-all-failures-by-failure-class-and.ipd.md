@@ -1,35 +1,19 @@
+---
+id: goesob
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/goesob.jsonl; use `aw show goesob`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Triage unmarked make test-all failures by failure class and author follow-on batches ahead of x1mmdp
-
-- Date: 2026-11-28
-- Kind: child
-- Concern: Follow-up backlog item `dx2zh7` tracks remaining test-suite conversions for the metadata-store cutover. Attempt 1 of capstone plan `x1mmdp` (`x1mmdp` `F-09`, run `run-20261128T034644Z-479405`) measured the previously uncensused unmarked tier of `make test-all` (`python3 -m pytest tests/ -m 'not core and not slow and not livecorpus' --tb=no`) and found 1,387 failures across 234 modules. Because that census used `--tb=no`, the per-module split between allowed live-repository schema-1 refusals (`REPO_ROOT`), mechanical test-fixture conversions, and hidden production log-awareness bugs is unknown. Under the maintainer's Option 3 decision on `x1mmdp` open question `OQ-02`, once Orders 325 through 327 (`0lt393`, `pxg4li`, and `rvwuqc`) bring bare `python3 -m pytest` to 0 failures, this dedicated triage pass classifies every remaining unmarked failure by failure class before authoring the bounded follow-on production-fix and unmarked-batch plans ahead of `x1mmdp`.
-- Scope: Work in an isolated scratch worktree `.aw/state/goesob/scratch` with both cutover patches applied after batch G2 plan `rvwuqc` (Order 327) brings bare `python3 -m pytest` to 0 failures. Run the unmarked tier in deterministic, disjoint alphabetical module chunks using `--tb=line` (avoiding single-run Python 3.14 traceback-formatting hangs), classify every remaining failing module and node id into (a) live-repository schema-1 refusals (`MetadataSchemaError`), (b) mechanical test-fixture conversions, and (c) verified production log-awareness bugs, and file a conforming backlog item for each newly verified production bug via `aw backlog new --apply`. Record the complete triage table and follow-on batch manifest as a tracked research artifact via `aw research new --apply` followed by `aw research index`. Author the review-ready (`- Status: to-review`) follow-on production-fix and bounded unmarked-conversion batch child plans in Set `metastore` via `aw ipd scaffold --apply`, graduate or gate any newly filed class-(c) backlog items onto their new plans, wire the new `executed:<id6>` edges into `x1mmdp` and matching `## Child IPDs` rows plus `E-NNN`/`V-NNN` `CONFIRM` pairs into orchestrator `63ib9r` so `x1mmdp` cannot launch before those batches are reviewed, approved, and executed, and commit path-scoped. Leave `.aw/system/cutover/metastore-code.cutover.patch`, `.aw/system/cutover/metastore-docs.cutover.patch`, and all live production and test files untouched.
-- Scope-Paths: .aw/records/plans/pending/20261128-metastore-328-goesob-triage-unmarked-make-test-all-failures-by-failure-class-and.ipd.md, .aw/records/plans/pending/20261109-metastore-257-x1mmdp-add-the-log-format-test-builder-switch-to-the-cutover-code-p.ipd.md, .aw/records/plans/pending/20261102-metastore-00-63ib9r-build-the-artifact-metadata-store-of-spec-4sd62s-orchestrato.ipd.md, .aw/records/research/, .aw/records/backlog/, .aw/records/plans/pending/
-- Item-Dependencies: executed:rvwuqc
-- Status: executed
-- Review-Depth: complex
-- Readiness: go-pending-approval
-- From-Spec: 4sd62s
-- Work-Kind: followup
-- Priority: high
-- From-Backlog: dx2zh7
-- Blocks-Release: next
-- Set: metastore
-- Order: 328
-- Highest E allocated: 05
-- Author: antigravity/gemini
-- Id: goesob
 
 > Write and proofread this plan per the technical writing standard, `.aw/system/workflows/technical-writing/technical-writing.md` (`.agents/workflows/technical-writing/technical-writing.md` in a legacy-layout install), including requirement 12 (diagrams).
 
-## Workflow history
+## Concern
 
-- 2026-11-28 executed (aw agy run model=Gemini-4-Neon-High): aw agy run self-finalize: goesob verified (set metastore, attempt 1).
-- 2026-11-28 approved (aw set): status set to approved
-- 2026-11-28 reviewed (aw set): APPROVE WITH REVISIONS APPLIED; PR-001, PR-002, PR-003, PR-004
-- 2026-11-28 /plan-review (antigravity/gemini): APPROVE WITH REVISIONS APPLIED; PR-001, PR-002, PR-003, PR-004
-- 2026-11-28 to-review (aw set): Authored review-ready per maintainer Option 3 answer to x1mmdp OQ-02 (dx2zh7 unmarked failure-class triage)
-- 2026-11-28 draft (antigravity/gemini): created per maintainer Option 3 answer to run-20261128T034644Z-479405 question 06-x1mmdp-a1-x1mmdp-full-suite-unmarked-split (backlog dx2zh7, unmarked failure-class triage).
+Follow-up backlog item `dx2zh7` tracks remaining test-suite conversions for the metadata-store cutover. Attempt 1 of capstone plan `x1mmdp` (`x1mmdp` `F-09`, run `run-20261128T034644Z-479405`) measured the previously uncensused unmarked tier of `make test-all` (`python3 -m pytest tests/ -m 'not core and not slow and not livecorpus' --tb=no`) and found 1,387 failures across 234 modules. Because that census used `--tb=no`, the per-module split between allowed live-repository schema-1 refusals (`REPO_ROOT`), mechanical test-fixture conversions, and hidden production log-awareness bugs is unknown. Under the maintainer's Option 3 decision on `x1mmdp` open question `OQ-02`, once Orders 325 through 327 (`0lt393`, `pxg4li`, and `rvwuqc`) bring bare `python3 -m pytest` to 0 failures, this dedicated triage pass classifies every remaining unmarked failure by failure class before authoring the bounded follow-on production-fix and unmarked-batch plans ahead of `x1mmdp`.
+
+## Scope
+
+Work in an isolated scratch worktree `.aw/state/goesob/scratch` with both cutover patches applied after batch G2 plan `rvwuqc` (Order 327) brings bare `python3 -m pytest` to 0 failures. Run the unmarked tier in deterministic, disjoint alphabetical module chunks using `--tb=line` (avoiding single-run Python 3.14 traceback-formatting hangs), classify every remaining failing module and node id into (a) live-repository schema-1 refusals (`MetadataSchemaError`), (b) mechanical test-fixture conversions, and (c) verified production log-awareness bugs, and file a conforming backlog item for each newly verified production bug via `aw backlog new --apply`. Record the complete triage table and follow-on batch manifest as a tracked research artifact via `aw research new --apply` followed by `aw research index`. Author the review-ready (`- Status: to-review`) follow-on production-fix and bounded unmarked-conversion batch child plans in Set `metastore` via `aw ipd scaffold --apply`, graduate or gate any newly filed class-(c) backlog items onto their new plans, wire the new `executed:<id6>` edges into `x1mmdp` and matching `## Child IPDs` rows plus `E-NNN`/`V-NNN` `CONFIRM` pairs into orchestrator `63ib9r` so `x1mmdp` cannot launch before those batches are reviewed, approved, and executed, and commit path-scoped. Leave `.aw/system/cutover/metastore-code.cutover.patch`, `.aw/system/cutover/metastore-docs.cutover.patch`, and all live production and test files untouched.
 
 ## Goal
 

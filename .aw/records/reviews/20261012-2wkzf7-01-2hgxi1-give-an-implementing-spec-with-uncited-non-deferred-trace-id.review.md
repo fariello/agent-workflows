@@ -1,10 +1,9 @@
+---
+subject: 2hgxi1
+subject_type: ipd
+---
+<!-- aw-managed: review metadata lives in .aw/records/meta/2hgxi1.jsonl; use aw show 2hgxi1; agents read .aw/AGENT_QUICKSTART.md -->
 # Review: Give an implementing spec with uncited non-deferred TRACE ids a plan-writing turn
-
-- Subject-Id: 2hgxi1
-- Subject-Type: ipd
-- Reviewed-At: 2026-10-12
-- Reviewer: opencode/its_direct/pt3-claude-opus-5.5-1m-us
-- Verdict: APPROVE WITH REVISIONS APPLIED
 
 ## Round 1
 

@@ -1,31 +1,17 @@
+---
+id: u1l9rx
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/u1l9rx.jsonl; use `aw show u1l9rx`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Keep wrapped prose bullet and paragraph continuations in unattached_section_prose so orchestrator coverage sees wrapped child owners
 
-- Date: 2026-10-14
-- Kind: child
-- Concern: `ipd_lint.unattached_section_prose` drops all indented lines (`if raw[:1].isspace(): continue`), truncating hard-wrapped prose bullets and paragraphs in allowlisted orchestrator sections (`## Completion criteria (the whole Set is done only when)`, `## Cross-IPD validation`, `## Required tests / validation`, etc.) at their first newline and hiding child-owner attributions (`OWNER: <child-id6>`) that wrap onto continuation lines.
-- Scope: Update `ipd_lint.unattached_section_prose` to keep indented non-subfield continuation lines that immediately continue an unattached prose bullet or paragraph and join them onto the preceding kept line while still dropping indented lines that follow a checklist leaf, a `- Key: value` subfield, a heading, or a blank line; update the `runner_shared.probe_cache_payload` and `runner_shared.probe_cache_digest` docstrings to reflect the narrowed exclusion; and add behavioral tests in `tests/test_orchestrator_probe_payload.py` pinning wrapped `OWNER: <child-id6>` bullet extraction, `E-*` continuation exclusion, and subfield-continuation exclusion.
-- Scope-Paths: agent_workflows/ipd_lint.py, agent_workflows/runner_shared.py, tests/test_orchestrator_probe_payload.py, .aw/records/plans/pending/20261014-go6vzi-01-u1l9rx-keep-wrapped-prose-bullet-and-paragraph-continuations-in-una.ipd.md
-- Item-Dependencies: none
-- Status: executed
-- Readiness: go-pending-approval
-- From-Backlog: go6vzi
-- Blocks-Release: next
-- Work-Kind: bug
-- Priority: medium
-- Set: go6vzi
-- Order: 1
-- Highest E allocated: 03
-- Author: Antigravity
-- Id: u1l9rx
+## Concern
 
-## Workflow history
-- 2026-10-16 executed (aw agy run model=Gemini-3.8-Flash-High): aw agy run self-finalize: u1l9rx verified (set go6vzi, attempt 1).
-- 2026-10-15 approved (aw set): status set to approved
-- 2026-10-15 reviewed (aw set): /plan-review: APPROVE WITH REVISIONS APPLIED; PR-001..PR-005
-- 2026-10-15 /plan-review (opencode its_direct/pt3-claude-opus-5.5-1m-us): APPROVE WITH REVISIONS APPLIED; PR-001..PR-005 fixed (review record 20261014-go6vzi-01-u1l9rx)
-- 2026-10-14 to-review (aw set): authored review-ready plan for go6vzi
+`ipd_lint.unattached_section_prose` drops all indented lines (`if raw[:1].isspace(): continue`), truncating hard-wrapped prose bullets and paragraphs in allowlisted orchestrator sections (`## Completion criteria (the whole Set is done only when)`, `## Cross-IPD validation`, `## Required tests / validation`, etc.) at their first newline and hiding child-owner attributions (`OWNER: <child-id6>`) that wrap onto continuation lines.
 
-- 2026-10-14 draft (Antigravity): created.
+## Scope
+
+Update `ipd_lint.unattached_section_prose` to keep indented non-subfield continuation lines that immediately continue an unattached prose bullet or paragraph and join them onto the preceding kept line while still dropping indented lines that follow a checklist leaf, a `- Key: value` subfield, a heading, or a blank line; update the `runner_shared.probe_cache_payload` and `runner_shared.probe_cache_digest` docstrings to reflect the narrowed exclusion; and add behavioral tests in `tests/test_orchestrator_probe_payload.py` pinning wrapped `OWNER: <child-id6>` bullet extraction, `E-*` continuation exclusion, and subfield-continuation exclusion.
 
 ## Goal
 

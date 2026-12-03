@@ -1,11 +1,9 @@
+---
+subject: obyhrm
+subject_type: ipd
+---
+<!-- aw-managed: review metadata lives in .aw/records/meta/obyhrm.jsonl; use aw show obyhrm; agents read .aw/AGENT_QUICKSTART.md -->
 # Review findings: plan obyhrm
-
-- Subject-Id: obyhrm
-- Subject-Type: ipd
-- Reviewed-At: 2026-09-30
-- Reviewer: opencode/its_direct/pt3-claude-opus-5-1m-us
-- Verdict: REVIEWED - OPEN QUESTIONS
-- Findings: PR-001 (BLOCKER, open), PR-002 (MEDIUM, fixed), PR-003 (MEDIUM, fixed), PR-004 (LOW, fixed), PR-005 (LOW, fixed)
 
 ## Round 1
 

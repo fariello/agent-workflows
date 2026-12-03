@@ -1,22 +1,18 @@
 ---
 id: 5zczmo
-created: 20260802
-set: chkplace
-order: 04
-topic: []
-model:
-kind: findings
 status: reference
-outcome: adopted
-summary: Migrated from 20260731-chkplace-04-5zczmo-checklist-placement-and-instruction-audit.findings.md.
-consumed-by: []
 ---
+<!-- aw-managed: metadata lives in .aw/records/meta/5zczmo.jsonl; use `aw show 5zczmo`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD Checklist Placement and Instruction Audit: Consolidated Multi-Agent Research Findings
 
 **Synthesis date:** 2026-08-01
 **Research-report cutoff:** 2026-07-31
 **Reports synthesized:** 3
 **External research added during synthesis:** None
+
+## Summary
+
+Migrated from 20260731-chkplace-04-5zczmo-checklist-placement-and-instruction-audit.findings.md.
 
 ## Document purpose and scope
 

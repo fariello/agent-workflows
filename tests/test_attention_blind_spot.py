@@ -24,6 +24,7 @@ from agent_workflows import artifact_core as core
 from agent_workflows import attention as att
 from agent_workflows import attention_contract as A
 from agent_workflows import cli
+from agent_workflows.migrations import chain as _chain
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 
@@ -35,6 +36,7 @@ class AttentionBlindSpotHolesTests(unittest.TestCase):
         """Hole 1: .aw/records/newtype/x.md forced into scan roots yields attention.unclassified-tree."""
         with tempfile.TemporaryDirectory() as td:
             repo = Path(td)
+            _chain.write_metadata_schema(repo, 2)
             # Modern path under .aw/records/
             modern_dir = repo / ".aw" / "records" / "newtype"
             modern_dir.mkdir(parents=True)
@@ -86,6 +88,7 @@ class AttentionBlindSpotHolesTests(unittest.TestCase):
         """Hole 2: .aw/records/newtype/ without scan roots yields attention.uninventoried-tree and valid: False."""
         with tempfile.TemporaryDirectory() as td:
             repo = Path(td)
+            _chain.write_metadata_schema(repo, 2)
             new_tree = repo / ".aw" / "records" / "newtype"
             new_tree.mkdir(parents=True)
             (new_tree / "x.md").write_text("# Test\n", encoding="utf-8")
@@ -147,6 +150,7 @@ class AttentionExemptionsAndNonRegressionsTests(unittest.TestCase):
         """Non-regression (a): Excluded trees yield neither an attention item nor drift."""
         with tempfile.TemporaryDirectory() as td:
             repo = Path(td)
+            _chain.write_metadata_schema(repo, 2)
             for tree_name in (
                 "walkthroughs",
                 "roadmaps",
@@ -205,6 +209,7 @@ class AttentionExemptionsAndNonRegressionsTests(unittest.TestCase):
         """Non-regression (d in V-04): fallback to .agents discovers uninventoried trees when .aw/records absent."""
         with tempfile.TemporaryDirectory() as td:
             repo = Path(td)
+            _chain.write_metadata_schema(repo, 2)
             new_leg = repo / ".agents" / "newtype"
             new_leg.mkdir(parents=True)
             (new_leg / "x.md").write_text("# Legacy test\n", encoding="utf-8")
@@ -288,6 +293,7 @@ class AttentionExemptionsAndNonRegressionsTests(unittest.TestCase):
         """Legacy fallback still flags unrecognized .agents/newtype while skipping .agents/workflows."""
         with tempfile.TemporaryDirectory() as td:
             repo = Path(td)
+            _chain.write_metadata_schema(repo, 2)
             workflows_dir = repo / ".agents" / "workflows"
             workflows_dir.mkdir(parents=True)
             (workflows_dir / "index.md").write_text("# Workflows\n", encoding="utf-8")

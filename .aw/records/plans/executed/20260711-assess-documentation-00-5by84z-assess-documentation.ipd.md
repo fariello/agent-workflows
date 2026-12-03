@@ -1,18 +1,29 @@
+---
+id: 5by84z
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/5by84z.jsonl; use `aw show 5by84z`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Assess documentation - reconcile forward-facing docs with the post-D47-D50 reality
 
-- Date: 2026-07-11
-- Concern: documentation (accuracy/honesty; this project's core value, GUIDING_PRINCIPLES P2)
-- Scope: whole project, forward-facing docs (README, ARCHITECTURE, CONTRIBUTING, index.md stamp,
-  the `assess` harness example), plus two self-conformance (dogfooding) gaps the assessment
-  surfaced. Run before a planned `/release-review`.
-- Status: DONE (executed 2026-07-11; see DECISIONS D51). All 10 steps done; both open questions
-  resolved by the maintainer (first release = v1.1.0 minor; Python floor tightened to >=3.9). Suite
-  169 green.
-- Author: opencode (its_direct/pt3-claude-opus-4.8-1m-us)
-- Id: 5by84z
-- Set: assess-documentation (assess documentation)
-- Order: 0
-- Run record: `workflow-artifacts/assess-documentation/20260711-173843/`
+## Concern
+
+documentation (accuracy/honesty; this project's core value, GUIDING_PRINCIPLES P2)
+
+## Scope
+
+whole project, forward-facing docs (README, ARCHITECTURE, CONTRIBUTING, index.md stamp,
+the `assess` harness example), plus two self-conformance (dogfooding) gaps the assessment
+surfaced. Run before a planned `/release-review`.
+
+## Status-Note
+
+(executed 2026-07-11; see DECISIONS D51). All 10 steps done; both open questions
+resolved by the maintainer (first release = v1.1.0 minor; Python floor tightened to >=3.9). Suite
+169 green.
+
+## Run record
+
+`workflow-artifacts/assess-documentation/20260711-173843/`
 
 ## Goal
 

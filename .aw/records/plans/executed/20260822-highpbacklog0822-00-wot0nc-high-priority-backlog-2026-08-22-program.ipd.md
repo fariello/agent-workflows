@@ -1,23 +1,17 @@
+---
+id: wot0nc
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/wot0nc.jsonl; use `aw show wot0nc`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: High-Priority Backlog 2026-08-22 Program
 
-- Date: 2026-08-22
-- Kind: orchestrator
-- Concern: Drive four high/medium-priority backlog items to closure as one coordinated, independently-executable Set.
-- Scope: Coordinate six child IPDs (an agy false-ERROR bug fix, a slash-alias deprecation warning, a two-part CLI empty/error UX pass, and a two-part IPD right-sizing check); no domain redesign and no work beyond the four source backlog items.
-- Status: executed
-- Set: highpbacklog0822
-- Order: 0
-- Highest E allocated: 03
-- Author: opencode (its_direct/pt3-claude-opus-4.8-1m-us)
-- Id: wot0nc
+## Concern
 
-## Workflow history
+Drive four high/medium-priority backlog items to closure as one coordinated, independently-executable Set.
 
-- 2026-08-22 draft (opencode (its_direct/pt3-claude-opus-4.8-1m-us)): created from five open high/medium-priority backlog items at the maintainer's request; the two items needing more than three material changes (oijafw, 8iy2dk) were each split into two children.
-- 2026-08-22 /plan-review (opencode its_direct/pt3-claude-opus-4.8-1m-us): APPROVE WITH REVISIONS APPLIED; PR-001 (external-Set awcliux dependency fallback in E-02 + completion criteria), PR-002 (Status draft->reviewed).
-- 2026-08-22 edit (opencode its_direct/pt3-claude-opus-4.8-1m-us): per maintainer directive, PURGED the OpenCode coordinated-disclosure child (former Order 01, dtl6dz) and its source backlog item; the Set now covers FOUR items across SIX children (Orders 02-07 retain their filenames; Order 01 is intentionally absent).
-- 2026-08-23 approved (Gabriele Fariello, human): explicit human approval of the highpbacklog0822 Set for execution; reviewed -> approved.
-- 2026-08-23 executed (opencode (its_direct/pt3-claude-opus-4.8-1m-us)): highpbacklog0822 Set complete. All 6 children (Orders 02-07) executed via agy/Gemini + independently verified by opencode; E-01 (contracts confirmed), E-02 (02-07 executed in dep order; 04/05 on the executed awcliux czw99i boundary), E-03 (4 source backlog items uhbdt1/21ni81/oijafw/8iy2dk set to done; Blocks-Release: next obligations discharged) performed. Residual audit: full suite 2115 passed 1 skipped (pytest rc=0), aw sanitize --agent exit 0, tags unchanged, branch NOT pushed. Decision log at .aw/records/walkthroughs/20260823-35xfvu-01-35xfvu-highpbacklog0822-execution-decisions.walkthrough.md. NO tag/publish/push. Terminal transition to executed/ - final artifact of the Set.
+## Scope
+
+Coordinate six child IPDs (an agy false-ERROR bug fix, a slash-alias deprecation warning, a two-part CLI empty/error UX pass, and a two-part IPD right-sizing check); no domain redesign and no work beyond the four source backlog items.
 
 ## Goal
 

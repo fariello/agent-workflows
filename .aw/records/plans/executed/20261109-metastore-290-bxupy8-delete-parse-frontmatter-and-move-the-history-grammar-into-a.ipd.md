@@ -1,32 +1,19 @@
+---
+id: bxupy8
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/bxupy8.jsonl; use `aw show bxupy8`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Delete parse_frontmatter and move the history grammar into artifact_meta
-
-- Date: 2026-11-09
-- Kind: child
-- Concern: Spec `4sd62s` C5 allows exactly one metadata reader (`artifact_meta`). Part 11 of the round-3 split of `k6jd6l` (Order 43, research `nj8zdp` guidance). After Orders 288 and 289, `research_contract.parse_frontmatter` has no caller and is deleted here. This part also copies the three workflow-history grammars `artifact_meta`'s legacy loader borrows from `attention_contract` (`history_block` with its `HistoryBlock` result, `newest_history_record`, `last_history_at`) into `artifact_meta`, and gives text-only readers one public `artifact_meta` entry point, so Orders 291 and 292 can move the readers. Measured at `f83159217`: `artifact_meta.load_legacy_artifact` calls `_att.newest_history_record` once and `_att.last_history_at` twice.
-- Scope: Part of `k6jd6l` E-10: delete `research_contract.parse_frontmatter`; copy the history grammar into `artifact_meta` with a public text entry point; retarget the loader and the migration. EXCLUDES the readers (Orders 291, 292), deleting the `attention_contract` originals (Order 292), and `attention_contract.HISTORY_RECORD_RE`, which Order 248 (`tdhav3`) deletes after `k6jd6l` (`artifact_meta` gets its own private copy of the record pattern).
-- Scope-Paths: agent_workflows/research_contract.py, agent_workflows/artifact_meta.py, agent_workflows/migrations/m0001_convert.py, tests/test_artifact_meta_legacy.py, .aw/records/plans/pending/20261109-metastore-290-bxupy8-delete-parse-frontmatter-and-move-the-history-grammar-into-a.ipd.md
-- Item-Dependencies: executed:1ajqaa, executed:59aiyh, executed:5lgpix, executed:dcerjg, executed:ffceq0, executed:g5hpbb, executed:t4gl15
-- Status: executed
-- Readiness: go-pending-approval
-- Review-Depth: standard
-- From-Spec: 4sd62s
-- Work-Kind: feature
-- Priority: high
-- Blocks-Release: next
-- Set: metastore
-- Order: 290
-- Highest E allocated: 04
-- Author: opencode its_direct/pt3-claude-opus-5.5-1m-us
-- Id: bxupy8
 
 > Written to .aw/system/workflows/technical-writing/technical-writing.md. Every obligation, exact identifier, quotation, evidence record, and lifecycle status is preserved.
 
-## Workflow history
-- 2026-11-24 executed (aw oc run model=uri/its_direct/pt3-claude-opus-5.5-1m-us variant=high profile=opus): aw oc run self-finalize: bxupy8 verified (set metastore, attempt 1).
-- 2026-11-16 approved (aw set): status set to approved
+## Concern
 
-- 2026-11-14 reviewed (antigravity/gemini-3.8-flash): /plan-review (antigravity/gemini-3.8-flash): APPROVE WITH REVISIONS APPLIED; PR-001..PR-006; review record .aw/records/reviews/20261109-metastore-290-bxupy8-delete-parse-frontmatter-and-move-the-history-grammar-into-a.review.md
-- 2026-11-09 to-review (opencode its_direct/pt3-claude-opus-5.5-1m-us): split from k6jd6l (round 3, research nj8zdp guidance).
+Spec `4sd62s` C5 allows exactly one metadata reader (`artifact_meta`). Part 11 of the round-3 split of `k6jd6l` (Order 43, research `nj8zdp` guidance). After Orders 288 and 289, `research_contract.parse_frontmatter` has no caller and is deleted here. This part also copies the three workflow-history grammars `artifact_meta`'s legacy loader borrows from `attention_contract` (`history_block` with its `HistoryBlock` result, `newest_history_record`, `last_history_at`) into `artifact_meta`, and gives text-only readers one public `artifact_meta` entry point, so Orders 291 and 292 can move the readers. Measured at `f83159217`: `artifact_meta.load_legacy_artifact` calls `_att.newest_history_record` once and `_att.last_history_at` twice.
+
+## Scope
+
+Part of `k6jd6l` E-10: delete `research_contract.parse_frontmatter`; copy the history grammar into `artifact_meta` with a public text entry point; retarget the loader and the migration. EXCLUDES the readers (Orders 291, 292), deleting the `attention_contract` originals (Order 292), and `attention_contract.HISTORY_RECORD_RE`, which Order 248 (`tdhav3`) deletes after `k6jd6l` (`artifact_meta` gets its own private copy of the record pattern).
 
 ## Goal
 

@@ -1,16 +1,8 @@
-- Id: wc5c5e
-- Status: done
-- Graduated-To: wc5c5e
-- Set: wc5c5e
-- Priority: medium
-- Work-Kind: chore
-- Summary: Two suite nodes fail under the parallel default run but pass in isolation: classify and either fix or document
-
-## Workflow history
-- 2026-10-15 done (aw backlog): closed by aw agy run: IPD z28jah executed (every IPD carrier is executed and this run executed .aw/records/plans/executed/20261012-wc5c5e-01-z28jah-classify-the-two-load-sensitive-suite-nodes-and-close-the-re.ipd.md); evidence .aw/records/plans/executed/20261012-wc5c5e-01-z28jah-classify-the-two-load-sensitive-suite-nodes-and-close-the-re.ipd.md
-- 2026-10-12 graduated (aw backlog): graduated by run run-20261012T005617Z-2321742: z28jah
-- 2026-10-02 created (aw backlog): filed from mflqqf plan authoring; measured at HEAD 4fbbc8386
-
+---
+id: wc5c5e
+status: done
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/wc5c5e.jsonl; use `aw show wc5c5e`; agents read .aw/AGENT_QUICKSTART.md -->
 Measured at HEAD 4fbbc8386 while baselining for backlog item mflqqf.
 
 A bare `python3 -m pytest` run (the default: -q -n auto --dist=worksteal -m 'not slow and not livecorpus') reported:
@@ -34,3 +26,7 @@ So they are LOAD-SENSITIVE under xdist rather than standing failures. Note the i
 WHAT NEEDS DECIDING, which is why this is filed as a chore and not a bug: a load-sensitive test may be (a) a defect in the test, which should be given an explicit @pytest.mark.timeout budget or made cheaper, (b) a real concurrency or resource bug in the code under test, or (c) an accepted property of a 4600-test parallel run that should be documented. Classifying it as a user-perceptible defect would overclaim; the repository's own rule is that an unmeasured hunch is not a bug.
 
 WHY IT MATTERS: the default suite is the gate every lane and every plan executor is judged against. Two nodes that fail under load make the honest bar 'no newly failing test' rather than 'green', which means every executor must re-run every red node in isolation to classify it. That is a real cost paid on every plan, and it also erodes the signal, since a reader who sees a habitually red suite stops treating red as information.
+
+## Summary
+
+Two suite nodes fail under the parallel default run but pass in isolation: classify and either fix or document

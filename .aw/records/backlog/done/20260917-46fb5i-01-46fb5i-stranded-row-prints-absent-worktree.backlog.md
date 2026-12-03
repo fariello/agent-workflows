@@ -1,18 +1,8 @@
-- Id: 46fb5i
-- Status: done
-- Close-Evidence: .aw/records/plans/executed/20260917-stranrep-01-0ta5vg-make-the-stranded-lane-report-tell-the-truth-content-landed.ipd.md
-- Blocks-Release: next
-- Set: 46fb5i
-- Priority: medium
-- Work-Kind: bug
-- Summary: Every stranded-lane row prints a .aw/worktrees path that does not exist: lane_worktree_display reconstructs the string and never existence-checks it
-
-## Workflow history
-- 2026-10-11 done (aw set): status set to done
-- 2026-09-18 graduated (aw set): Gated on next per the every-live-bug-gates-the-release rule (AGENTS.md); backfilled by nobugship rgaasb E-04.
-- 2026-09-18 graduated (aw set): Design handed off to plan 0ta5vg (stranrep-01), which fixes all four stranded-report defects as one cohesive change; that plan carries From-Backlog: kvf5xo and inherits Blocks-Release: next
-- 2026-09-17 created (aw backlog): All 19 stranded rows print a .aw/worktrees/<id> path; zero of the 12 exist. lane_worktree_display reconstructs the string in its except branch without existence-checking it
-
+---
+id: 46fb5i
+status: done
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/46fb5i.jsonl; use `aw show 46fb5i`; agents read .aw/AGENT_QUICKSTART.md -->
 MEASURED 2026-09-18 at HEAD `d188eaad`, in the maintainer's primary (non-lane) checkout:
 
     rows naming a worktree: 19, nonexistent: 19
@@ -22,6 +12,10 @@ directories exists on disk. Checked individually for all 12 distinct lanes (`03i
 `58ha43`, `7p9n2v`, `d7qoxv`, `fn2l1u`, `mm5p3v`, `nna8yz`, `qcqhj7`, `r2i1b1`, `rchpms`, `ybkmzp`):
 all absent. `.aw/worktrees/` at the time held only `3v7wo6`, `fujm0y`, `perf-opt` and a review-sweep
 lane, none of which appear in the report.
+
+## Summary
+
+Every stranded-lane row prints a .aw/worktrees path that does not exist: lane_worktree_display reconstructs the string and never existence-checks it
 
 ## Root cause
 

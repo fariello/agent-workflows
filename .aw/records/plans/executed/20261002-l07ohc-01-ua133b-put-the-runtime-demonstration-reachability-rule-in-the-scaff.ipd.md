@@ -1,29 +1,17 @@
+---
+id: ua133b
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/ua133b.jsonl; use `aw show ua133b`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Put the runtime-demonstration reachability rule in the scaffold an author writes from, not only in the review that reads it later
 
-- Date: 2026-10-02
-- Kind: child
-- Concern: The runtime-demonstration reachability rule reaches an author only at REVIEW time. Executed plan `9aprci` shipped it into two review surfaces (`plan-review/plan-review.md` rubric `### G. Plan executability` and `plan-review-long/review-rubric.md` `## A. Plan completeness`, byte-identical copies, 1846 characters each, re-measured equal in this lane at HEAD `622c96199`), and recorded its own absence from the authoring surface as an UNDER-SCOPE item in its `## Scope check` ("an author writing an IPD from the `assess` template still meets this rule only at review time, not at first draft") with `- Carrier: l07ohc`. The cost is measurable: the rule's own test module `tests/test_v_item_demonstration_reachability.py` reads only the two review bodies, so NOTHING pins the rule on the authoring surface, and a census of `.aw/records/plans/**/*.ipd.md` in this lane finds the phrase `Runtime-demonstration reachability` in exactly 1 of 1234 plans (the executed `9aprci` itself), while 68 of those plans carry `ipd_authoring._VALID_INTRO` verbatim. So an author writing a `V-*` that demands an unreachable observation currently learns it from a reviewer's UNDER-SCOPE finding after the plan is written, which is the later and more expensive of the two moments.
-- Scope: IN: append ONE sentence stating the reachability obligation to `ipd_authoring._VALID_INTRO`, the prose an author reads immediately above the `- Required evidence:` line it governs, and REGENERATE the two byte-pinned templates from `build_skeleton`; add a behavioral guard that the scaffolded validation intro of BOTH kinds carries the rule's three load-bearing elements. OUT, each with a reason recorded under "Deferred": the `- Required evidence: TODO falsifiable evidence.` placeholder string itself, which is a tracked authoring-incomplete marker two executed plans refused to touch; a lint rule rejecting an unreachable demand, which spec `ipd-structure-and-linting` Section 5.4 forbids; the spec amendment recording a reachability property of `Required evidence:`, which sibling carrier `ezv744` owns; the two review bodies, which already carry the rule and are not re-worded; and `_EXEC_INTRO`, which governs execution items and not evidence demands.
-- Scope-Paths: agent_workflows/ipd_authoring.py, .aw/system/workflows/assess/templates/ipd.md, .aw/system/workflows/assess/templates/orchestrator-ipd.md, tests/test_v_item_demonstration_reachability.py
-- Item-Dependencies: none
-- Status: executed
-- Readiness: go-pending-approval
-- Work-Kind: chore
-- Priority: low
-- From-Backlog: l07ohc
-- Set: l07ohc
-- Order: 1
-- Highest E allocated: 04
-- Author: opencode/its_direct/pt3-claude-opus-5-1m-us
-- Id: ua133b
+## Concern
 
-## Workflow history
-- 2026-10-08 executed (aw agy run model=Gemini-3.8-Flash-High): aw agy run self-finalize: ua133b verified (set l07ohc, attempt 1).
-- 2026-10-07 approved (aw set): status set to approved
-- 2026-10-07 reviewed (opencode/its_direct/pt3-claude-opus-5.5-1m-us): /plan-review: APPROVE WITH REVISIONS APPLIED; PR-001 (MEDIUM, fixed: V-04(b) demanded an unreachable CLI conforming disposition; a fresh scaffold lints advisory via check.ipd-dependency-unresolved, so it now demands exit 0 plus lint_text conforming), PR-002 (LOW, fixed: baseline by execution-time failing node ids), PR-003 (LOW, fixed: ezv744 graduated to 5q9a6a; its Section 14 handoff to l07ohc explicitly declined), PR-004 (MEDIUM, fixed: gate runner/hand lifecycle ownership, scope fence, l07ohc close), PR-005 (LOW, fixed: OQ-01 resolved no; CHANGELOG no entry). Re-verified at ca03f0c56: review bullets 1846/1846 equal, intro not a placeholder, Required-evidence marker is one, 12 passed on the two directly affected modules, real scaffold writes the current intro.
+The runtime-demonstration reachability rule reaches an author only at REVIEW time. Executed plan `9aprci` shipped it into two review surfaces (`plan-review/plan-review.md` rubric `### G. Plan executability` and `plan-review-long/review-rubric.md` `## A. Plan completeness`, byte-identical copies, 1846 characters each, re-measured equal in this lane at HEAD `622c96199`), and recorded its own absence from the authoring surface as an UNDER-SCOPE item in its `## Scope check` ("an author writing an IPD from the `assess` template still meets this rule only at review time, not at first draft") with `- Carrier: l07ohc`. The cost is measurable: the rule's own test module `tests/test_v_item_demonstration_reachability.py` reads only the two review bodies, so NOTHING pins the rule on the authoring surface, and a census of `.aw/records/plans/**/*.ipd.md` in this lane finds the phrase `Runtime-demonstration reachability` in exactly 1 of 1234 plans (the executed `9aprci` itself), while 68 of those plans carry `ipd_authoring._VALID_INTRO` verbatim. So an author writing a `V-*` that demands an unreachable observation currently learns it from a reviewer's UNDER-SCOPE finding after the plan is written, which is the later and more expensive of the two moments.
 
-- 2026-10-02 to-review (opencode/its_direct/pt3-claude-opus-5-1m-us): authored from backlog `l07ohc`. The item is the declared `- Carrier:` of a deferral inside executed plan `9aprci`, and that deferral's REASON is a measured hazard rather than laziness: the template's `- Required evidence: TODO falsifiable evidence.` line is a tracked placeholder marker, and two executed plans (`9aprci` and `vtup6x`, whose OQ-01 resolved the identical question against itself) independently declined to edit it. THE AUTHORING TURN DID NOT RE-LITIGATE THAT REFUSAL; it found the route both refusals left unexplored. `ipd_authoring._VALID_INTRO` is the prose paragraph rendered directly above the `- Required evidence:` line, it is NOT a member of `_AUTHORING_PLACEHOLDERS`, and extending it is exactly the move executed plan `uh9jsk` already made to this same string for the vocabulary sentence. FEASIBILITY WAS MEASURED, NOT ASSUMED: the full prototype (generator edit plus both template regenerations) was applied in this lane, `tests/test_ipd_templates.py` was observed RED on the parity pin before regeneration and GREEN after, and `tests/test_ipd_templates.py tests/test_ipd_authoring.py tests/test_ipd_lint.py tests/test_ipd_schema.py tests/test_v_item_demonstration_reachability.py` reported `131 passed` plus `tests/test_installer.py tests/test_layout_inventory.py tests/test_precommit_verbatim_exclusions.py` reporting `154 passed` with the prototype applied; the prototype was then fully reverted (`git status --short` showing only this new plan file). Bare suite baseline at authoring: `3 failed, 4624 passed, 2 skipped` (all three failures pre-existing and named in F-08).
-- 2026-10-02 draft (opencode/its_direct/pt3-claude-opus-5-1m-us): created.
+## Scope
+
+IN: append ONE sentence stating the reachability obligation to `ipd_authoring._VALID_INTRO`, the prose an author reads immediately above the `- Required evidence:` line it governs, and REGENERATE the two byte-pinned templates from `build_skeleton`; add a behavioral guard that the scaffolded validation intro of BOTH kinds carries the rule's three load-bearing elements. OUT, each with a reason recorded under "Deferred": the `- Required evidence: TODO falsifiable evidence.` placeholder string itself, which is a tracked authoring-incomplete marker two executed plans refused to touch; a lint rule rejecting an unreachable demand, which spec `ipd-structure-and-linting` Section 5.4 forbids; the spec amendment recording a reachability property of `Required evidence:`, which sibling carrier `ezv744` owns; the two review bodies, which already carry the rule and are not re-worded; and `_EXEC_INTRO`, which governs execution items and not evidence demands.
 
 ## Goal
 
@@ -144,7 +132,7 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
 
 No `.spec.md` file is amended, and none is in `- Scope-Paths:`. Checked against the governing spec,
 `ipd-structure-and-linting`
-(`.aw/records/specs/implemented/20260802-1904-01-ipd-structure-and-linting.spec.md`), which this plan
+(`.aw/records/specs/implemented/20260802-wq0s7h-01-wq0s7h-ipd-structure-and-linting.spec.md`), which this plan
 satisfies without amendment. Section 5.4 already requires `Required evidence:` to "describe evidence
 capable of revealing failure, not merely a confirmation instruction", and already hosts a sibling
 convention of exactly this kind: the evidence-DURABILITY property landed by `vtup6x`, stated there as

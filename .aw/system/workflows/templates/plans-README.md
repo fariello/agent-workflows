@@ -1,9 +1,11 @@
 # .aw/records/plans/
 
-Your Implementation Plan Documents (IPDs), organized by lifecycle state. Plan files are
-named `YYYYMMDD-HHMM-NN-<slug>.md` (the creating machine's local date and time; `NN` is a two-digit per-minute
-sequence, with `00` reserved for an orchestrator plan and `01+` for ordinary/child plans;
-`<slug>` is lowercase kebab-case).
+Your Implementation Plan Documents (IPDs), organized by lifecycle state. Create plans with
+`aw ipd scaffold`, which mints a unique `<id6>`, writes the uniform artifact filename
+`YYYYMMDD-<setid>-NN-<id6>-<slug>.ipd.md` (`NN` is a two-digit order, with `00` reserved for an
+orchestrator plan and `01+` for child plans; `<slug>` is lowercase kebab-case), writes the two-key
+`id`/`status` YAML front-matter mirror and `aw-managed` banner, and initializes the plan's metadata
+log at `.aw/records/meta/<id6>.jsonl`.
 
 The lifecycle:
 
@@ -14,9 +16,10 @@ The lifecycle:
 - **`reusable/`** - recurring plans re-run repeatedly (not a terminal state).
 
 **Never file an un-run plan in `executed/`** (that falsely claims it was implemented).
-Retire a plan by prepending a `RETIRED YYYY-MM-DD: <reason>; superseded by <path/commit>`
-header and `git mv`ing it to `superseded/` or `not-executed/`. **Never silently delete a
-plan** - retiring preserves the record and the reason.
+Retire a plan through `aw ipd set superseded <id6> --message "<reason>"` or
+`aw ipd set not-executed <id6> --message "<reason>"`, which appends the transition event to
+`.aw/records/meta/<id6>.jsonl`, updates the `status` mirror, and moves the file into `superseded/`
+or `not-executed/`. **Never silently delete a plan** - retiring preserves the record and the reason.
 
 **Private/brain-dir plans MUST be mirrored here.** If an agent keeps a plan/IPD in a
 private, hidden, or tool-internal "brain"/memory/scratch dir (e.g. Antigravity/Gemini), it
@@ -24,43 +27,45 @@ MUST also keep an exact, conventions-compliant copy under `.aw/records/plans/` a
 through the lifecycle; the tracked copy is the source of truth, the private copy is
 disposable. (Also stated in the always-loaded `AGENT-WORKFLOWS` block.)
 
-## Readiness status (front-matter)
+## Readiness status and metadata log
 
-The DIRECTORY records a plan's disposition (above); the plan's front-matter `Status:` line
-records its READINESS within the lifecycle:
+The DIRECTORY records a plan's disposition (above); the plan's append-only metadata log
+(`.aw/records/meta/<id6>.jsonl`, mirrored in the two-key `id`/`status` YAML front matter and
+inspected with `aw show <id6>` and `aw show <id6> --history`) records its status and history:
 
 - `draft` - a stub or partial; not ready to review or execute.
 - `to-review` - complete enough to critique; ready for `/plan-review` or a human. A
   normally-drafted plan is born here; use `draft` only for an explicit "capture now, finish
   later" stub.
-- `reviewed` - `/plan-review` done and revisions applied; awaiting human sign-off.
-- `approved` - a human signed off; ready to execute.
+- `reviewed` - `/plan-review` done, revisions applied, and gate review round recorded via
+  `aw reviews record`; awaiting human sign-off.
+- `approved` - a human signed off via `aw ipd set approved <id6> --by-human`; ready to execute.
 - `auto-approved` - ready to execute, cleared by an automated checker (e.g. `/verify-execution`)
   rather than a human; used for low-complexity mechanical correctives (D65). NOT human approval;
   set only by an automated checker, never by an executor fast-tracking its own work.
 - Terminal (`executed` / `superseded` / `not-executed`) mirrors the directory; `reusable` is
   standing.
 
-Each plan also keeps a `## Workflow history` section: an appended, dated line per workflow
-that touched it (assess, plan-review, ...), so you can see the path a plan took. The
-plan-mutating workflows commit (never push) as they go, so `git log` shows the progression.
+Update status only through `aw ipd set`, `aw set`, and `aw ipd finalize`, and record review rounds
+through `aw reviews record` (never hand-edit `.aw/records/meta/<id6>.jsonl` or the front-matter
+mirror; records carry no `## Workflow history` section). The plan-mutating workflows commit (never
+push) as they go, so `git log` and `aw show <id6> --history` show the progression.
 
-## Ordered sets (optional `Set:` / `Order:` front-matter)
+## Ordered sets (Set and Order metadata)
 
-When several plans form ONE sequence meant to run in a specific order, tag them with two optional
-front-matter fields (D82):
+When several plans form ONE sequence meant to run in a specific order, assign them to a Set via
+`aw ipd scaffold --set <set-id> --order <n>` or regroup existing plans with `aw group plans` and
+`aw rename plans` (D82):
 
-- `- Set: <lowercase-kebab id>` - shared by every plan in the set (e.g. `Set: editor-workflow`).
-- `- Order: <n>` - the 1-based position within that set. Optional; a `Set:` with no `Order:` is an
-  unordered grouping.
+- `set` (`--set <lowercase-kebab id>`) - shared by every plan in the set (e.g. `editor-workflow`).
+- `order` (`--order <n>`) - position within that set (`0` for an orchestrator, `1+` for child plans).
 
 These are ADVISORY: they group related plans and make the intended run order queryable and visible
 in the `aw ipd board` view (a "Sets" section), but they do NOT auto-execute, do NOT gate approval, and do
-NOT change the `Status:` lifecycle. The human still approves and runs each plan. They are ORTHOGONAL
-to the filename convention: the `YYYYMMDD-HHMM-NN-<slug>.md` name and the `NN` same-minute
-disambiguator are unchanged. An agent may GROUP pending plans by adding these fields, but any change to
-a set's membership, order, or id must be surfaced (in Workflow history) and confirmed with the human,
-never done silently; set fields on plans already in a terminal directory are frozen history.
+NOT change the status lifecycle. The human still approves and runs each plan. An agent may GROUP pending
+plans through `aw group plans`, but any change to a set's membership, order, or id must be recorded via
+the tool and confirmed with the human, never done silently; inspect membership and history with
+`aw show <id6> --history`.
 
 ## Durable carrier vocabulary for obligations
 
@@ -99,7 +104,7 @@ Beware the exact-status trap: `state:backlog:<status>:<carrier>` requires the ca
 
 ## Declaring records in Scope-Paths
 
-When declaring a `.aw/records/` artifact in `- Scope-Paths:`, use the status-agnostic glob form:
+When declaring a `.aw/records/` artifact in `scope_paths` (inspected with `aw show <id6>`), use the status-agnostic glob form:
 
 ```text
 .aw/records/backlog/**/<id6>-<slug>.backlog.md
@@ -120,10 +125,11 @@ safe to hand to any agent from its path alone:
 4. Commit ONLY the plan's own changed files, path-scoped; never `git add -A`/bare/`-a`;
    never push without an explicit human request or directive to do so.
 5. The lifecycle transition on completion: the plan reaches `executed` ONLY through the gated
-   finalize transaction, which performs the attributed history entry, the terminal `Status:`,
-   the move, and the path-scoped lifecycle commit as one transaction; a hand-built `git mv`
-   plus a `Status:` edit is NEVER a valid terminal transition, because it satisfies neither
-   `IPD-S406` (non-generic actor plus nonempty summary) nor `IPD-M104` (`Approval:` cleared).
+   finalize transaction, which appends the attributed transition event to `.aw/records/meta/<id6>.jsonl`,
+   updates the `status` front-matter mirror, moves the file, and creates the path-scoped lifecycle commit
+   as one transaction; a hand-built `git mv` plus a hand edit to the front-matter mirror or log is NEVER
+   a valid terminal transition, because it satisfies neither `IPD-S406` (non-generic actor plus nonempty
+   summary) nor `IPD-M104` (approval attested) and fails `aw check meta`.
    Who runs it depends on how the plan is executed:
    - In a managed lane (`AW_EXECUTION_ROLE=worker`): the transition is the runner's; the executor
      must not run `aw ipd finalize`, but reports its result and stops.
@@ -131,7 +137,7 @@ safe to hand to any agent from its path alone:
      `aw ipd finalize --actor '<agent/model>' --message '<summary>' --apply` itself.
    - If unsure which case applies, attempt finalize: an `AW-LIFECYCLE-ROLE-001` refusal is the
      expected, successful handoff, not a failure.
-   Note that `git mv` remains correct ONLY for retirement to `superseded/` or `not-executed/`,
+   Note that retirement to `superseded/` or `not-executed/` uses `aw ipd set superseded|not-executed <id6> --message "<reason>"`,
    which finalize deliberately does not perform.
 
 This restates, at the plan level, the standing `AGENT-WORKFLOWS` execution contract (see the

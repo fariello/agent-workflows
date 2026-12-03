@@ -1,30 +1,17 @@
+---
+id: of6kpx
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/of6kpx.jsonl; use `aw show of6kpx`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Refuse renaming or regrouping an in-flight plan holding a begin receipt
 
-- Date: 2026-10-14
-- Kind: child
-- Concern: `69pxm5` (D163) guarded `aw rename` and `aw group` from rewriting CITATIONS inside a citing plan that holds a live begin receipt (`.aw/state/ipd-lifecycle/<id6>.receipt.json`), but left renaming or regrouping the IN-FLIGHT PLAN ITSELF unguarded (`69pxm5` F-07, filed as backlog `t8icgt` and pinned as baseline by `tests/test_rename_receipt_guard.py::test_i_renaming_the_in_flight_plan_itself_still_succeeds`). Authoring measured the four concrete execution geometries (F-01 through F-05): (1) in the default isolated-worktree runner geometry (`aw oc run` / `aw agy run`), renaming or regrouping the in-flight plan on `main` while its lane executes lets `aw ipd finalize` inside the lane move the old filename to `executed/` and consume the shared begin receipt, after which `oc_runipd.integrate_lane_branch` fails closed with `fail-merge` (`[aw-integration-cause=git-merge-conflict] CONFLICT (file location)` / `CONFLICT (rename/rename)`), stranding the lane with its receipt already deleted (F-02); (2) a metadata-only `aw group plans <id6> --set <newset> --apply` (without `--rename`) rewrites `- Set:` while leaving the filename's `<setid>` facet unchanged, causing `finalize` or post-merge `aw index plans --check` to fail with `name-metadata-mismatch` (F-03); (3) an uncommitted self-rename in the same checkout causes `finalize` to commit `executed/<new>` without deleting `pending/<old>` from `HEAD` and restore the staged rename onto `pending/`, leaving duplicate `p22222` plans in `pending/` and `executed/` (F-04); and (4) a committed self-rename in the same checkout writes `.aw/records/history.jsonl` via `record_history.record_rename`, which `finalize` refuses as an undeclared out-of-scope path (F-05).
-- Scope: IN: (a) re-measuring the unguarded self-rename and self-regroup baseline at execution HEAD (E-01); (b) adding `_in_flight_target_error` in `agent_workflows/plans_refs.py` that reuses `artifact_refs.classify_citing_plans_for_rewrite` as the single liveness predicate (F-06) and calling it at ONE site, the top of `plans_refs.apply_renames`, which every plans rename/regroup path already reaches (F-07), so both preview and `--apply`, single-target and batch, `--rename` and metadata-only `--no-rename` refuse fail-closed with `artifact_types.EXIT_CANNOT_RUN` (exit 2, diagnostic rule `in-flight-plan`) before touching any file (E-02); (c) replacing the baseline test `test_i_renaming_the_in_flight_plan_itself_still_succeeds` in `tests/test_rename_receipt_guard.py` with outcome tests covering `aw rename plans` (apply and preview), `aw group plans` (`--rename`, metadata-only, and multi-target batch atomicity), `--agent`/`--json` machine diagnostics, and post-receipt-removal recovery (E-03); (d) recording the refuse-over-skip decision in `DECISIONS.md` (E-04); (e) adding one sentence to Section 4.5 of `.aw/records/specs/implemented/20260808-0004-01-artifact-organization-plans-adopter.spec.md` (E-05); and (f) adding one `Fixed:` line to `CHANGELOG.md` (E-06). OUT: citation rewrites into in-flight plans when *another* artifact is renamed (already skipped and reported by `69pxm5` / D163); `plans_archive` weekly-shard archival (operates only on `TERMINAL_DIRS = ("executed", "superseded", "not-executed")`, never on in-flight pending plans); non-plan artifact types (`specs`, `research`, `walkthroughs`, `prompts`, `comms`, which do not use `ipd_lifecycle` begin receipts); and any `--force` flag to override the live-receipt refusal (see OQ-01).
-- Scope-Paths: agent_workflows/plans_refs.py, tests/test_rename_receipt_guard.py, DECISIONS.md, .aw/records/specs/implemented/20260808-0004-01-artifact-organization-plans-adopter.spec.md, CHANGELOG.md
-- Item-Dependencies: executed:69pxm5
-- Status: executed
-- Readiness: go-pending-approval
-- Work-Kind: bug
-- Priority: medium
-- From-Backlog: t8icgt
-- Blocks-Release: next
-- Set: t8icgt
-- Order: 1
-- Highest E allocated: 06
-- Author: Antigravity
-- Id: of6kpx
+## Concern
 
-## Workflow history
-- 2026-10-16 executed (aw agy run model=Gemini-3.8-Flash-High): aw agy run self-finalize: of6kpx verified (set t8icgt, attempt 1).
-- 2026-10-15 approved (aw set): status set to approved
-- 2026-10-15 reviewed (opencode/its_direct/pt3-claude-opus-5.5-1m-us): /plan-review (opencode/its_direct/pt3-claude-opus-5.5-1m-us): APPROVE WITH REVISIONS APPLIED; PR-001, PR-002, PR-003, PR-004, PR-005
+`69pxm5` (D163) guarded `aw rename` and `aw group` from rewriting CITATIONS inside a citing plan that holds a live begin receipt (`.aw/state/ipd-lifecycle/<id6>.receipt.json`), but left renaming or regrouping the IN-FLIGHT PLAN ITSELF unguarded (`69pxm5` F-07, filed as backlog `t8icgt` and pinned as baseline by `tests/test_rename_receipt_guard.py::test_i_renaming_the_in_flight_plan_itself_still_succeeds`). Authoring measured the four concrete execution geometries (F-01 through F-05): (1) in the default isolated-worktree runner geometry (`aw oc run` / `aw agy run`), renaming or regrouping the in-flight plan on `main` while its lane executes lets `aw ipd finalize` inside the lane move the old filename to `executed/` and consume the shared begin receipt, after which `oc_runipd.integrate_lane_branch` fails closed with `fail-merge` (`[aw-integration-cause=git-merge-conflict] CONFLICT (file location)` / `CONFLICT (rename/rename)`), stranding the lane with its receipt already deleted (F-02); (2) a metadata-only `aw group plans <id6> --set <newset> --apply` (without `--rename`) rewrites `- Set:` while leaving the filename's `<setid>` facet unchanged, causing `finalize` or post-merge `aw index plans --check` to fail with `name-metadata-mismatch` (F-03); (3) an uncommitted self-rename in the same checkout causes `finalize` to commit `executed/<new>` without deleting `pending/<old>` from `HEAD` and restore the staged rename onto `pending/`, leaving duplicate `p22222` plans in `pending/` and `executed/` (F-04); and (4) a committed self-rename in the same checkout writes `.aw/records/history.jsonl` via `record_history.record_rename`, which `finalize` refuses as an undeclared out-of-scope path (F-05).
 
-- 2026-10-14 to-review (Antigravity): graduated from backlog `t8icgt`. Authoring measured all four self-rename/self-regroup execution geometries against `ipd_lifecycle` and `oc_runipd.integrate_lane_branch` (F-01 through F-05), proving that self-rename/regroup strands an isolated lane in `fail-merge` with its receipt already consumed, breaks `aw index plans --check` on metadata-only `group`, and corrupts or blocks same-tree `finalize`; resolved OQ-01 in favor of fail-closed refusal (`EXIT_CANNOT_RUN`, exit 2, rule `in-flight-plan`) reusing `artifact_refs.classify_citing_plans_for_rewrite` (F-06).
-- 2026-10-14 draft (Antigravity): created.
+## Scope
+
+IN: (a) re-measuring the unguarded self-rename and self-regroup baseline at execution HEAD (E-01); (b) adding `_in_flight_target_error` in `agent_workflows/plans_refs.py` that reuses `artifact_refs.classify_citing_plans_for_rewrite` as the single liveness predicate (F-06) and calling it at ONE site, the top of `plans_refs.apply_renames`, which every plans rename/regroup path already reaches (F-07), so both preview and `--apply`, single-target and batch, `--rename` and metadata-only `--no-rename` refuse fail-closed with `artifact_types.EXIT_CANNOT_RUN` (exit 2, diagnostic rule `in-flight-plan`) before touching any file (E-02); (c) replacing the baseline test `test_i_renaming_the_in_flight_plan_itself_still_succeeds` in `tests/test_rename_receipt_guard.py` with outcome tests covering `aw rename plans` (apply and preview), `aw group plans` (`--rename`, metadata-only, and multi-target batch atomicity), `--agent`/`--json` machine diagnostics, and post-receipt-removal recovery (E-03); (d) recording the refuse-over-skip decision in `DECISIONS.md` (E-04); (e) adding one sentence to Section 4.5 of `.aw/records/specs/implemented/20260808-w5hwa2-01-w5hwa2-artifact-organization-plans-adopter.spec.md` (E-05); and (f) adding one `Fixed:` line to `CHANGELOG.md` (E-06). OUT: citation rewrites into in-flight plans when *another* artifact is renamed (already skipped and reported by `69pxm5` / D163); `plans_archive` weekly-shard archival (operates only on `TERMINAL_DIRS = ("executed", "superseded", "not-executed")`, never on in-flight pending plans); non-plan artifact types (`specs`, `research`, `walkthroughs`, `prompts`, `comms`, which do not use `ipd_lifecycle` begin receipts); and any `--force` flag to override the live-receipt refusal (see OQ-01).
 
 ## Goal
 
@@ -62,9 +49,9 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
   - Expected outcome: an append-only diff in `DECISIONS.md` adding one new `### D<n>` entry.
   - Execution state: performed
 
-- [x] E-05 Amend Section 4.5 ("Regroup / rename verb") of `.aw/records/specs/implemented/20260808-0004-01-artifact-organization-plans-adopter.spec.md` with ONE added sentence immediately after the sentence added by `69pxm5` ("...after it finalizes (decision D163)."): state that a plan holding a live begin receipt cannot itself be renamed or regrouped by `aw rename plans` or `aw group plans`; the verb refuses with `EXIT_CANNOT_RUN` until the plan finalizes or the stale receipt is removed (decision `D<n>` from E-04). Change no other text and do not change the spec's `- Status:`.
+- [x] E-05 Amend Section 4.5 ("Regroup / rename verb") of `.aw/records/specs/implemented/20260808-w5hwa2-01-w5hwa2-artifact-organization-plans-adopter.spec.md` with ONE added sentence immediately after the sentence added by `69pxm5` ("...after it finalizes (decision D163)."): state that a plan holding a live begin receipt cannot itself be renamed or regrouped by `aw rename plans` or `aw group plans`; the verb refuses with `EXIT_CANNOT_RUN` until the plan finalizes or the stale receipt is removed (decision `D<n>` from E-04). Change no other text and do not change the spec's `- Status:`.
   - Depends on: E-04
-  - Expected outcome: a one-sentence additive diff in Section 4.5 of `.aw/records/specs/implemented/20260808-0004-01-artifact-organization-plans-adopter.spec.md`.
+  - Expected outcome: a one-sentence additive diff in Section 4.5 of `.aw/records/specs/implemented/20260808-w5hwa2-01-w5hwa2-artifact-organization-plans-adopter.spec.md`.
   - Execution state: performed
 
 - [x] E-06 Add one `Fixed:` bullet under the existing `## 2.0.0 (pending)` heading in `CHANGELOG.md` stating that `aw rename plans` and `aw group plans` now refuse to rename or regroup a plan that is mid-execution (one holding a live begin receipt), preventing isolated-lane merge conflicts and finalize failures while the plan is in flight. Do not add a new heading, do not reword neighbouring bullets, and write no em or en dashes (user-facing prose).
@@ -100,7 +87,7 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
 1. Re-drive the F-01 reproduction at execution HEAD and record the baseline in Findings (E-01).
 2. Add `plans_refs._in_flight_target_error` delegating to `artifact_refs.classify_citing_plans_for_rewrite` and call it in a pre-write loop at the top of `plans_refs.apply_renames` (the single choke point every plans rename/regroup reaches, F-07) to refuse in-flight target plans with `EXIT_CANNOT_RUN` (exit 2, rule `in-flight-plan`) on both preview and `--apply` (E-02).
 3. Replace `test_i_renaming_the_in_flight_plan_itself_still_succeeds` in `tests/test_rename_receipt_guard.py` with comprehensive CLI outcome tests (i) through (n) covering `rename` and `group` (`--apply`, preview, `--rename`, metadata-only, multi-target batch atomicity, `--agent`/`--json` diagnostics, and post-receipt-removal success) (E-03).
-4. Append the `DECISIONS.md` entry, amend Section 4.5 of `.aw/records/specs/implemented/20260808-0004-01-artifact-organization-plans-adopter.spec.md`, and add the `CHANGELOG.md` bullet (E-04, E-05, E-06).
+4. Append the `DECISIONS.md` entry, amend Section 4.5 of `.aw/records/specs/implemented/20260808-w5hwa2-01-w5hwa2-artifact-organization-plans-adopter.spec.md`, and add the `CHANGELOG.md` bullet (E-04, E-05, E-06).
 
 ## Deferred / out of scope (with reason)
 
@@ -113,7 +100,7 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
 
 ## Scope check
 
-- Over-scope: none. Every path in `- Scope-Paths:` is modified by a named E-item: `agent_workflows/plans_refs.py` (E-02), `tests/test_rename_receipt_guard.py` (E-03), `DECISIONS.md` (E-04), `.aw/records/specs/implemented/20260808-0004-01-artifact-organization-plans-adopter.spec.md` (E-05), and `CHANGELOG.md` (E-06).
+- Over-scope: none. Every path in `- Scope-Paths:` is modified by a named E-item: `agent_workflows/plans_refs.py` (E-02), `tests/test_rename_receipt_guard.py` (E-03), `DECISIONS.md` (E-04), `.aw/records/specs/implemented/20260808-w5hwa2-01-w5hwa2-artifact-organization-plans-adopter.spec.md` (E-05), and `CHANGELOG.md` (E-06).
 - Under-scope: none known. `agent_workflows/cli.py` and `agent_workflows/artifact_types.py` require no edits because `plans_refs` already returns its own `MutationResult(2, diagnostics=(...))` on refusal and `cli.map_mutation_result_to_command_result` already maps rc 2 to `status="cannot-run"` (`--json`) and `outcome="cannot-run"` (`--agent`). `agent_workflows/artifact_refs.py` requires no edits because `classify_citing_plans_for_rewrite` is already public and exported.
 
 ## Required tests / validation
@@ -124,7 +111,7 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
 
 ## Spec / documentation sync
 
-AMENDS `.aw/records/specs/implemented/20260808-0004-01-artifact-organization-plans-adopter.spec.md` Section 4.5 (E-05), declared in `- Scope-Paths:`. WHY: Section 4.5 defines the contract of the plans regroup/rename verb (`aw group plans` / `aw rename plans`) and already records `69pxm5`'s D163 exception for citing plans holding a live begin receipt; recording that a target plan holding a live begin receipt is refused with `EXIT_CANNOT_RUN` keeps the spec's Section 4.5 contract complete and accurate. No user-facing README enumerates `aw rename plans` refusal codes; the `CHANGELOG.md` bullet (E-06) documents the user-visible fix.
+AMENDS `.aw/records/specs/implemented/20260808-w5hwa2-01-w5hwa2-artifact-organization-plans-adopter.spec.md` Section 4.5 (E-05), declared in `- Scope-Paths:`. WHY: Section 4.5 defines the contract of the plans regroup/rename verb (`aw group plans` / `aw rename plans`) and already records `69pxm5`'s D163 exception for citing plans holding a live begin receipt; recording that a target plan holding a live begin receipt is refused with `EXIT_CANNOT_RUN` keeps the spec's Section 4.5 contract complete and accurate. No user-facing README enumerates `aw rename plans` refusal codes; the `CHANGELOG.md` bullet (E-06) documents the user-visible fix.
 
 ## Open questions
 
@@ -368,9 +355,9 @@ Validation-state rule: inspect evidence in a separate pass. Do not mark a `V-*` 
   - Result: pass
 
 - [x] V-05 validates E-05
-  - Required evidence: pasted `git diff .aw/records/specs/implemented/20260808-0004-01-artifact-organization-plans-adopter.spec.md` showing one additive sentence in Section 4.5 citing the E-04 decision number, no removed requirements, and an unchanged `- Status: implemented` header.
+  - Required evidence: pasted `git diff .aw/records/specs/implemented/20260808-w5hwa2-01-w5hwa2-artifact-organization-plans-adopter.spec.md` showing one additive sentence in Section 4.5 citing the E-04 decision number, no removed requirements, and an unchanged `- Status: implemented` header.
   - Observed evidence:
-    Pasted `git diff .aw/records/specs/implemented/20260808-0004-01-artifact-organization-plans-adopter.spec.md`:
+    Pasted `git diff .aw/records/specs/implemented/20260808-w5hwa2-01-w5hwa2-artifact-organization-plans-adopter.spec.md`:
     ```diff
     diff --git a/.aw/records/specs/implemented/20260808-0004-01-artifact-organization-plans-adopter.spec.md b/.aw/records/specs/implemented/20260808-0004-01-artifact-organization-plans-adopter.spec.md
     index f171e2fba..0fd08318a 100644

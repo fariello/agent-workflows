@@ -1,18 +1,13 @@
 ---
 id: mqqk8e
-created: 20260823
-set: execset
-order: 00
-topic: [ipd, orchestration, parallelism, skills, host-adapters]
-model: gpt56
-kind: research-report
 status: reference
-outcome: adopted
-summary: Architecture for autonomous parallel execution of approved IPD sets across supported coding hosts.
-consumed-by: [5ahblp]
 ---
-
+<!-- aw-managed: metadata lives in .aw/records/meta/mqqk8e.jsonl; use `aw show mqqk8e`; agents read .aw/AGENT_QUICKSTART.md -->
 # Autonomous IPD Set Execution Architecture
+
+## Summary
+
+Architecture for autonomous parallel execution of approved IPD sets across supported coding hosts.
 
 ## Executive conclusion
 

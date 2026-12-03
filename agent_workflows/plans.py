@@ -105,11 +105,81 @@ def normalize_status(raw: Optional[str]) -> Optional[str]:
 
 def _status_from_state(st: object) -> Optional[str]:
     """Compute canonical readiness from a cached or in-memory `artifact_meta.State`."""
-    raw = getattr(st, "legacy_raw_status", None)
+    raw = getattr(st, "status", None)
+    if not raw or not str(raw).strip():
+        raw = getattr(st, "legacy_raw_status", None)
     if not raw or not str(raw).strip():
         return None
     tok = str(raw).strip().split()[0]
     return normalize_status(tok)
+
+
+def _set_order_from_state(st: object) -> "tuple[Optional[str], Optional[int]]":
+    """Extract advisory ``(set_id, order)`` from an ``artifact_meta.State``."""
+    raw_set = getattr(st, "set_id", None) or getattr(st, "legacy_raw_set", None)
+    fields = getattr(st, "fields", None)
+    if raw_set is None and isinstance(fields, dict):
+        raw_set = fields.get("set")
+    if isinstance(raw_set, str):
+        tok_prefix = raw_set.split("(", 1)[0].strip()
+        raw_set = tok_prefix.split()[0] if tok_prefix else None
+    set_id = raw_set if is_set_id_valid(raw_set) else None
+    raw_order = getattr(st, "order_nn", None)
+    if raw_order is None and isinstance(fields, dict):
+        raw_order = fields.get("order")
+    order = (
+        parse_order(raw_order.strip().split()[0])
+        if isinstance(raw_order, str) and raw_order.strip()
+        else parse_order(raw_order)
+    )
+    return (set_id, order)
+
+
+def _resolve_companion_state(md: Path, text: str) -> Optional[object]:
+    """Load companion ``artifact_meta.State`` for ``md`` when ``meta/<id6>.jsonl`` exists."""
+    from agent_workflows import artifact_core as _core
+    from agent_workflows import artifact_meta as _meta
+
+    id6 = _meta.read_mirror_id6(text)
+    if not id6 or not _core.is_valid_id6(id6):
+        return None
+    try:
+        resolved = md.resolve()
+    except OSError:
+        resolved = md
+    records_root: Optional[Path] = None
+    for parent in resolved.parents:
+        if parent.name in ("plans", "prompts"):
+            records_root = parent.parent
+            break
+    if records_root is None:
+        return None
+    log_path = records_root / "meta" / f"{id6}.jsonl"
+    if not log_path.is_file():
+        return None
+    if records_root.name == "records" and records_root.parent.name == ".aw":
+        owner = records_root.parent.parent
+    elif records_root.name == ".agents":
+        owner = records_root.parent
+    else:
+        owner = records_root
+    base_ctx = _meta.legacy_context(owner)
+    ctx = type(
+        "LegacyContext",
+        (),
+        {
+            "logical_roots": {
+                "records": str(records_root.resolve()),
+                "state": base_ctx.logical_roots["state"],
+            },
+            "repo_root": owner.resolve(),
+        },
+    )()
+    try:
+        with _meta.ephemeral_if_uninitialized():
+            return _meta.read(id6, project_context=ctx)
+    except ValueError:
+        return None
 
 
 def _cached_states_by_path(root: Path) -> Dict[Path, object]:
@@ -129,7 +199,7 @@ def _cached_states_by_path(root: Path) -> Dict[Path, object]:
     if not has_tree:
         return {}
     with _meta.ephemeral_if_uninitialized():
-        res = _meta.query(project_context=ctx)
+        res = _meta.query(project_context=ctx, include_fields=True)
     by_path: Dict[Path, object] = {}
     for st in res.rows:
         if not st.path:
@@ -143,7 +213,7 @@ def _cached_states_by_path(root: Path) -> Dict[Path, object]:
 
 
 def read_set(md: Path) -> "tuple[Optional[str], Optional[int]]":
-    """Return the advisory ``(set_id, order)`` parsed via `artifact_meta.read_text` (D82).
+    """Return the advisory ``(set_id, order)`` from companion log or `artifact_meta.read_text` (D82).
 
     ``set_id`` is None when absent or malformed (not a valid lowercase-kebab id); ``order`` is None
     when absent or not a positive integer.
@@ -154,16 +224,11 @@ def read_set(md: Path) -> "tuple[Optional[str], Optional[int]]":
         text = md.read_text(encoding="utf-8")
     except OSError:
         return (None, None)
+    st = _resolve_companion_state(md, text)
+    if st is not None:
+        return _set_order_from_state(st)
     st = _meta.read_text(text, record_type="ipd")
-    raw_set = st.legacy_raw_set
-    set_id = raw_set if is_set_id_valid(raw_set) else None
-    raw_order = st.fields.get("order") if isinstance(st.fields, dict) else None
-    order = (
-        parse_order(raw_order.strip().split()[0])
-        if isinstance(raw_order, str) and raw_order.strip()
-        else parse_order(raw_order)
-    )
-    return (set_id, order)
+    return _set_order_from_state(st)
 
 
 def _resolve_area_dir(root: Path, area: str) -> Path:
@@ -223,15 +288,22 @@ def scan(root: Path, include_prompts: bool = True) -> List[PlanRecord]:
                     if f.name == "README.md":
                         continue
                     st = by_path.get(f.resolve())
+                    from_cache = st is not None
                     if st is None:
                         try:
-                            st = _meta.read_text(
-                                f.read_text(encoding="utf-8"), record_type="ipd"
-                            )
+                            text = f.read_text(encoding="utf-8")
+                            st = _resolve_companion_state(f, text)
+                            if st is None:
+                                st = _meta.read_text(text, record_type="ipd")
                         except OSError:
                             st = None
                     status = _status_from_state(st) if st is not None else None
-                    set_id, order = read_set(f)
+                    if st is not None:
+                        set_id, order = _set_order_from_state(st)
+                        if not from_cache and set_id is None and order is None:
+                            set_id, order = read_set(f)
+                    else:
+                        set_id, order = read_set(f)
                     records.append(PlanRecord(f, area, disp, status, set_id, order))
     return records
 

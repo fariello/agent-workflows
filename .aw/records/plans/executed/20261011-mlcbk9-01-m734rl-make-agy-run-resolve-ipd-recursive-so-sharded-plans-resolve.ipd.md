@@ -1,29 +1,17 @@
+---
+id: m734rl
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/m734rl.jsonl; use `aw show m734rl`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Make agy_run.resolve_ipd recursive so sharded plans resolve
 
-- Date: 2026-10-11
-- Kind: child
-- Concern: `agy_run._candidate_plans` enumerates candidate plans with a NON-RECURSIVE `plans_base.glob("*.md")` over `.agents/plans/<state>` and `.aw/records/plans/<state>`, so a plan that `aw archive plans --apply` has moved into a `YYYYMM/` shard (`plans_archive._shard_target`, by design) is invisible to `agy_run.resolve_ipd` for every selector except an exact existing path. Re-measured in this lane at HEAD `cedb25f80` in a temp git repo: with an executed plan at `.aw/records/plans/executed/202609/20260901-set-01-ab12cd-thing.ipd.md`, `resolve_ipd(root, "ab12cd", ("executed",))` raises `No IPD matching 'ab12cd' found in plan states: executed.`, the exact path resolves (via the `direct.is_file()` early return), and positional `resolve_mode_and_target(root, parse_args(["--audit-only", "ab12cd"]))` returns `('prompt', 'ab12cd', '')`, i.e. a valid plan id6 is SILENTLY executed as an inline prompt. Dormant today (all five plan disposition dirs have zero subdirectories, measured) but live on the first archive sweep. Two further measured defects of the same flat loop: `resolve_ipd(root, "README.md", ("pending",))` resolves the pending README as an IPD, and the loop has no ignored-path filter, which non-recursion was masking.
-- Scope: Give plans ONE canonical "which files are plans" enumerator, `plans_index.plan_files(plans_dir)`, extracted from the recursive, ignored-path-filtered, `_EXCLUDE_NAMES`-skipping walk `plans_index.scan_plans` already performs, make `scan_plans` consume it (behavior unchanged), and make `agy_run._candidate_plans` delegate to it, keeping only files whose top-level disposition is in the requested states and that lie inside the repository root. Add a collected behavioral test module under `tests/`. Does NOT change the matching semantics, either error message, the `direct.is_file()` early return, the function signatures, any caller, or `resolve_spec`.
-- Scope-Paths: agent_workflows/agy_run.py, agent_workflows/plans_index.py, tests/test_agy_run_resolve_ipd_recursive.py
-- Item-Dependencies: none
-- Status: executed
-- Readiness: go-pending-approval
-- Work-Kind: bug
-- Priority: medium
-- From-Backlog: mlcbk9
-- Blocks-Release: next
-- Set: mlcbk9
-- Order: 1
-- Highest E allocated: 05
-- Author: opencode its_direct/pt3-claude-opus-5.5-1m-us
-- Id: m734rl
+## Concern
 
-## Workflow history
-- 2026-10-13 executed (aw agy run model=Gemini-3.8-Flash-High): aw agy run self-finalize: m734rl verified (set mlcbk9, attempt 1).
-- 2026-10-12 approved (aw set): status set to approved
-- 2026-10-12 reviewed (opencode its_direct/pt3-claude-opus-5.5-1m-us): /plan-review (opencode its_direct/pt3-claude-opus-5.5-1m-us): APPROVE WITH REVISIONS APPLIED; PR-001, PR-002, PR-003, PR-004, PR-005. Reviewed at HEAD 7e9129224. Duplicate id6 across a shard measured to silently misresolve at base, so E-02 (8) split into red (8a) with its own id6 and green (8b); ambiguity renderer fixed to relative_to(root.resolve()); plan_files takes optional ignored_dirs; exclude written before first resolver call (lru_cache); base bare-suite run moved into E-01. Record: .aw/records/reviews/20261011-mlcbk9-01-m734rl-make-agy-run-resolve-ipd-recursive-so-sharded-plans-resolve.review.md.
-- 2026-10-12 draft (opencode its_direct/pt3-claude-opus-5.5-1m-us): created.
-- 2026-10-12 to-review (opencode its_direct/pt3-claude-opus-5.5-1m-us): Authored from backlog item `mlcbk9`, graduating it. Every claim in the item was re-measured in this lane at HEAD `cedb25f80` (F-01, F-02). The item left the canonical-source choice open; resolved here from repository evidence as OQ-01 (extract `plans_index.plan_files`, F-03, F-04). Two extra defects measured that the item does not state: README resolution (F-05) and the missing ignored-path filter (F-06).
+`agy_run._candidate_plans` enumerates candidate plans with a NON-RECURSIVE `plans_base.glob("*.md")` over `.agents/plans/<state>` and `.aw/records/plans/<state>`, so a plan that `aw archive plans --apply` has moved into a `YYYYMM/` shard (`plans_archive._shard_target`, by design) is invisible to `agy_run.resolve_ipd` for every selector except an exact existing path. Re-measured in this lane at HEAD `cedb25f80` in a temp git repo: with an executed plan at `.aw/records/plans/executed/202609/20260901-set-01-ab12cd-thing.ipd.md`, `resolve_ipd(root, "ab12cd", ("executed",))` raises `No IPD matching 'ab12cd' found in plan states: executed.`, the exact path resolves (via the `direct.is_file()` early return), and positional `resolve_mode_and_target(root, parse_args(["--audit-only", "ab12cd"]))` returns `('prompt', 'ab12cd', '')`, i.e. a valid plan id6 is SILENTLY executed as an inline prompt. Dormant today (all five plan disposition dirs have zero subdirectories, measured) but live on the first archive sweep. Two further measured defects of the same flat loop: `resolve_ipd(root, "README.md", ("pending",))` resolves the pending README as an IPD, and the loop has no ignored-path filter, which non-recursion was masking.
+
+## Scope
+
+Give plans ONE canonical "which files are plans" enumerator, `plans_index.plan_files(plans_dir)`, extracted from the recursive, ignored-path-filtered, `_EXCLUDE_NAMES`-skipping walk `plans_index.scan_plans` already performs, make `scan_plans` consume it (behavior unchanged), and make `agy_run._candidate_plans` delegate to it, keeping only files whose top-level disposition is in the requested states and that lie inside the repository root. Add a collected behavioral test module under `tests/`. Does NOT change the matching semantics, either error message, the `direct.is_file()` early return, the function signatures, any caller, or `resolve_spec`.
 
 ## Goal
 

@@ -1,16 +1,8 @@
-- Id: 5mc38x
-- Status: done
-- Graduated-To: testlocality
-- Set: 5mc38x
-- Priority: low
-- Work-Kind: followup
-- Summary: Decide the standing convention for a test that genuinely asserts something about the live checkout root: loud skip or synthesize
-
-## Workflow history
-- 2026-09-30 set (aw backlog): closed by aw oc run: IPD kmzude executed (every IPD carrier is executed and this run executed .aw/records/plans/executed/20260928-testlocality-01-kmzude-decide-the-standing-convention-for-a-test-whose-property-dep.ipd.md); evidence .aw/records/plans/executed/20260928-testlocality-01-kmzude-decide-the-standing-convention-for-a-test-whose-property-dep.ipd.md
-- 2026-09-28 set (aw backlog): graduated by run run-20260928T235941Z-1396311: kmzude
-- 2026-09-20 created (aw backlog): Carries OQ-01 from plan zx9dkq, which was narrowed at review to a question about FUTURE tests only; filed so it survives that plan reaching executed.
-
+---
+id: 5mc38x
+status: done
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/5mc38x.jsonl; use `aw show 5mc38x`; agents read .aw/AGENT_QUICKSTART.md -->
 CARRIES `OQ-01` FROM PLAN `zx9dkq` (non-blocking, owner: maintainer). Filed because the plan is being executed and an open question recorded only inside an `executed` plan classes as `done` in `aw attention` and disappears.
 
 THE QUESTION. For a test whose property GENUINELY depends on the checkout location, is the right answer a loud `skip` naming the condition, or synthesizing the input so the assertion runs everywhere?
@@ -22,3 +14,7 @@ WHAT REMAINS OPEN, and it is a judgement about what a test is FOR rather than a 
 WHY IT IS LOW PRIORITY: no test in the tree needs the answer today. It becomes live the moment someone writes one, and having the convention decided in advance is cheaper than arguing it inside a review.
 
 RELATED PRECEDENT worth citing when deciding: `tests/test_nested_tty_noninteractive.py` docstring records that lowering a threshold "would have made this pass while silently accepting a future change that actually removed a `stdin=`", which is the repository stated position that weakening a guard to make it pass is forbidden. A skip with a stated reason is the honest alternative; a vacuous pass is not.
+
+## Summary
+
+Decide the standing convention for a test that genuinely asserts something about the live checkout root: loud skip or synthesize

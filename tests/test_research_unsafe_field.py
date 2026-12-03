@@ -16,9 +16,9 @@ from pathlib import Path
 from agent_workflows import artifact_meta as _meta
 from agent_workflows import attention_contract as A
 from agent_workflows import check_engine
-from agent_workflows import research_cmd as C
 from agent_workflows import research_contract as R
 from agent_workflows import research_index as I
+from tests.record_builder import RecordBuilder
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 
@@ -28,9 +28,17 @@ class TestResearchUnsafeField(unittest.TestCase):
         self.root = Path(tempfile.mkdtemp())
         self.rroot = self.root / ".aw" / "records" / "research"
         self.rroot.mkdir(parents=True, exist_ok=True)
+        cfg = self.root / ".aw" / "config"
+        cfg.mkdir(parents=True, exist_ok=True)
+        (cfg / "project.json").write_text('{"metadata_schema": 2}\n', encoding="utf-8")
 
     def tearDown(self):
         shutil.rmtree(self.root, ignore_errors=True)
+
+    def _clear_records(self) -> None:
+        shutil.rmtree(self.rroot, ignore_errors=True)
+        shutil.rmtree(self.root / ".aw" / "records" / "meta", ignore_errors=True)
+        self.rroot.mkdir(parents=True, exist_ok=True)
 
     def _write_doc(
         self,
@@ -42,42 +50,46 @@ class TestResearchUnsafeField(unittest.TestCase):
         extra_fm_lines: list[str] | None = None,
         body: str = "Body text",
         custom_frontmatter: str | None = None,
+        *,
+        status: str = "todo",
+        outcome: str = "none-yet",
+        model: str = "",
     ) -> Path:
-        name = R.format_name(
-            R.ResearchName(
-                date="20261002",
-                set_id="test",
-                order="01",
+        doc_path = Path(
+            RecordBuilder(self.root).research(
                 id6=id6,
+                when="2026-10-02",
+                set="test",
+                order=1,
                 slug=slug,
-                model=None,
-                kind="notes",
+                topic=["t1"],
+                model="",
+                research_kind="notes",
+                status=status,
+                outcome=outcome,
+                summary="Valid summary",
+                consumed_by=[],
+                body=body,
             )
         )
-        doc_path = self.rroot / name
+        # Patch event 1 of the companion meta log directly to seed pre-existing
+        # unsafe descriptive values (bypassing the write-time safety gate so the
+        # read/check-time attention.unsafe-field rule is exercised).
+        log_path = self.root / ".aw" / "records" / "meta" / f"{id6}.jsonl"
+        lines = log_path.read_text(encoding="utf-8").splitlines(keepends=True)
+        ev0 = _meta.decode_line(lines[0])
+        fields = dict(ev0.get("fields") or {})
+        fields["summary"] = summary
+        fields["topic"] = topic if topic is not None else ["t1"]
+        fields["consumed_by"] = consumed_by if consumed_by is not None else []
+        if model:
+            fields["model"] = model
+        ev0["fields"] = fields
+        lines[0] = _meta.encode_event(ev0)
+        log_path.write_text("".join(lines), encoding="utf-8")
         if custom_frontmatter is not None:
             raw = custom_frontmatter + (f"\n\n{body}\n" if body else "\n")
-        else:
-            base_fm = C.build_frontmatter(
-                id6=id6,
-                created="20261002",
-                set_id="test",
-                order="01",
-                topic=topic if topic is not None else ["t1"],
-                model=None,
-                kind="notes",
-                status="todo",
-                outcome="none-yet",
-                summary=summary,
-                consumed_by=consumed_by if consumed_by is not None else [],
-            )
-            if extra_fm_lines:
-                lines = base_fm.splitlines()
-                injected = lines[:-1] + extra_fm_lines + ["---"]
-                raw = "\n".join(injected) + (f"\n\n{body}\n" if body else "\n")
-            else:
-                raw = base_fm + (f"\n\n{body}\n" if body else "\n")
-        doc_path.write_text(raw, encoding="utf-8")
+            doc_path.write_text(raw, encoding="utf-8")
         return doc_path
 
     def test_summary_unsafe_shapes(self):
@@ -89,9 +101,8 @@ class TestResearchUnsafeField(unittest.TestCase):
         }
         for shape_name, val in shapes.items():
             # Clear fixture directory for clean isolated check
-            shutil.rmtree(self.rroot, ignore_errors=True)
-            self.rroot.mkdir(parents=True, exist_ok=True)
-            doc_path = self._write_doc(id6="sh0001", summary=val)
+            self._clear_records()
+            self._write_doc(id6="sh0001", summary=val)
             # The finding comes from the scan alone: no INDEX file is on disk.
             self.assertEqual(list(self.rroot.glob("INDEX*")), [])
 
@@ -106,9 +117,21 @@ class TestResearchUnsafeField(unittest.TestCase):
             self.assertNotIn("frontmatter-invalid", [d.rule for d in scan_drift])
 
             # Contract function validate_frontmatter returns [] for unsafe summary (placement in check_drift)
-            fm = _meta.front_matter_mapping(doc_path.read_text(encoding="utf-8"))
+            fm_full = {
+                "id": "sh0001",
+                "created": "20261002",
+                "set": "test",
+                "order": "01",
+                "topic": ["t1"],
+                "model": "",
+                "kind": "notes",
+                "status": "todo",
+                "outcome": "none-yet",
+                "summary": val,
+                "consumed-by": [],
+            }
             self.assertEqual(
-                R.validate_frontmatter(fm),
+                R.validate_frontmatter(fm_full),
                 [],
                 "validate_frontmatter must remain unchanged",
             )
@@ -140,8 +163,7 @@ class TestResearchUnsafeField(unittest.TestCase):
         )
 
         # 301 characters is refused
-        shutil.rmtree(self.rroot, ignore_errors=True)
-        self.rroot.mkdir(parents=True, exist_ok=True)
+        self._clear_records()
         self._write_doc(id6="bnd301", summary="x" * 301)
         drifts_301 = I.check_drift(self.root, self.rroot)
         unsafe_301 = [d for d in drifts_301 if d.rule == "attention.unsafe-field"]
@@ -270,56 +292,31 @@ class TestResearchUnsafeField(unittest.TestCase):
 
     def test_non_regression_existing_four_drift_rules(self):
         # 1. adopted-without-consumer
-        self._write_doc(id6="adp001", slug="adopted-no-consumer")
-        # Update frontmatter to outcome: adopted and consumed-by: []
-        p = self.rroot / "20261002-test-01-adp001-adopted-no-consumer.notes.md"
-        p.write_text(
-            C.build_frontmatter(
-                id6="adp001",
-                created="20261002",
-                set_id="test",
-                order="01",
-                topic=["t1"],
-                model=None,
-                kind="notes",
-                status="reference",
-                outcome="adopted",
-                summary="Adopted summary",
-                consumed_by=[],
-            )
-            + "\n\nBody\n",
-            encoding="utf-8",
+        self._write_doc(
+            id6="adp001",
+            slug="adopted-no-consumer",
+            status="reference",
+            outcome="adopted",
+            summary="Adopted summary",
+            consumed_by=[],
         )
         drifts = I.check_drift(self.root, self.rroot)
         self.assertIn("adopted-without-consumer", [d.rule for d in drifts])
 
         # 2. dangling-consumed-by
-        shutil.rmtree(self.rroot, ignore_errors=True)
-        self.rroot.mkdir(parents=True, exist_ok=True)
+        self._clear_records()
         self._write_doc(id6="dng001", consumed_by=["nonexistent123"])
         drifts = I.check_drift(self.root, self.rroot)
         self.assertIn("dangling-consumed-by", [d.rule for d in drifts])
 
         # 3. unrecognized-model
-        shutil.rmtree(self.rroot, ignore_errors=True)
-        self.rroot.mkdir(parents=True, exist_ok=True)
-        p = self.rroot / "20261002-test-01-mod001-unrecognized-model.notes.md"
-        p.write_text(
-            C.build_frontmatter(
-                id6="mod001",
-                created="20261002",
-                set_id="test",
-                order="01",
-                topic=["t1"],
-                model="completely-unrecognized-model-xyz",
-                kind="notes",
-                status="todo",
-                outcome="none-yet",
-                summary="Model test summary",
-                consumed_by=[],
-            )
-            + "\n\nBody\n",
-            encoding="utf-8",
+        self._clear_records()
+        self._write_doc(
+            id6="mod001",
+            slug="unrecognized-model",
+            model="completely-unrecognized-model-xyz",
+            summary="Model test summary",
+            consumed_by=[],
         )
         drifts = I.check_drift(self.root, self.rroot)
         self.assertIn("unrecognized-model", [d.rule for d in drifts])

@@ -1,25 +1,17 @@
+---
+id: ssk6nf
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/ssk6nf.jsonl; use `aw show ssk6nf`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Read-time liveness projection: aw runs must not report a dead run's item as running
 
-- Date: 2026-08-29
-- Kind: child
-- From-Backlog: l670yn
-- Concern: `aw runs <run-id>` reports a dead run's item as `running` forever. Observed 2026-08-29 on `run-20260829T152806Z-3134751` after the maintainer interrupted `aw oc run`: the board showed `1 running` for `wtiso-04 7p9n2v` while `driver.lock` held pid 3134751, which `ps` proved DEAD and whose `flock` was freely acquirable. The reconciler already exists and is correct (`reconcile_interrupted`, oc_runipd.py:2402, resolves the plan, promotes a genuinely-executed item, else marks `interrupted`) but it is called from EXACTLY ONE place, inside `run_queue` (oc_runipd.py:2474), i.e. only on a RESUME. Every read path therefore trusts the persisted value: `run_viewer.load_run_summary` does `item.get("status", "queued")` (run_viewer.py:225) with no liveness check. This is INDEPENDENT of the graceful-quit work: a SIGKILL, OOM kill, crash, or laptop suspend never lets any handler run, so `running` stays persisted no matter how good the stop protocol becomes, and only a read-time check can report honestly.
-- Scope: Make the READ path honest: add a read-only liveness projection so a `running` item belonging to a run that no live driver holds is REPORTED as interrupted-looking, and surface that distinctly enough that an operator is not misled. Read commands MUST NOT mutate state (`reconcile_interrupted` calls `save_state`, so it cannot be reused verbatim on a read path); a separate opt-in repair verb performs the durable fix, including for the already-stale run dir on disk. Does NOT install signal handlers, release/unlink the lock, or implement any stop level: Bug B is owned by spec c4gd2h and plans `2ouj70` (E-02/E-04) and `71vjbn` (E-01/E-02), and MUST NOT be re-specified here (GUIDING_PRINCIPLES P8).
-- Scope-Paths: agent_workflows/run_viewer.py, agent_workflows/run_cli.py, tests/test_run_viewer_liveness.py
-- Item-Dependencies: none
-- Status: executed
-- Set: runstale
-- Order: 1
-- Highest E allocated: 04
-- Author: opencode its_direct/pt3-claude-opus-5-1m-us
-- Id: ssk6nf
+## Concern
 
-## Workflow history
-- 2026-08-29 executed (opencode its_direct/pt3-claude-opus-5-1m-us): Implemented E-01..E-04: aw runs projects a dead run's running item to abandoned? read-only, with aw runs repair for the durable fix. 17 new tests; full suite 2796 passed. [Scope reconciliation - out-of-scope agent_workflows/artifact_core.py: NOT THIS PLAN'S WORK: uncommitted awfindperf change from a concurrent runner; left untouched; out-of-scope agent_workflows/project_context.py: NOT THIS PLAN'S WORK: same uncommitted awfindperf change; left untouched; in-scope-unmodified agent_workflows/run_cli.py: not-needed: aw runs dispatches via run_viewer.run_viewer_cli; the --help text landed in cli.py; in-scope-unmodified agent_workflows/run_viewer.py: already-committed: product code landed in concurrent commit bd3fed1 which swept my uncommitted edits into it; verified present in HEAD and functioning; in-scope-unmodified tests/test_run_viewer_liveness.py: already-committed (17 tests)]
-- 2026-08-29 approved (aw set, --by-human): Maintainer directed fixing Bug A this turn (standing graduate/implement/execute authorization).
-- 2026-08-29 to-review (aw set): Authored review-ready from backlog l670yn (Bug A only; Bug B owned by c4gd2h/2ouj70/71vjbn).
+`aw runs <run-id>` reports a dead run's item as `running` forever. Observed 2026-08-29 on `run-20260829T152806Z-3134751` after the maintainer interrupted `aw oc run`: the board showed `1 running` for `wtiso-04 7p9n2v` while `driver.lock` held pid 3134751, which `ps` proved DEAD and whose `flock` was freely acquirable. The reconciler already exists and is correct (`reconcile_interrupted`, oc_runipd.py:2402, resolves the plan, promotes a genuinely-executed item, else marks `interrupted`) but it is called from EXACTLY ONE place, inside `run_queue` (oc_runipd.py:2474), i.e. only on a RESUME. Every read path therefore trusts the persisted value: `run_viewer.load_run_summary` does `item.get("status", "queued")` (run_viewer.py:225) with no liveness check. This is INDEPENDENT of the graceful-quit work: a SIGKILL, OOM kill, crash, or laptop suspend never lets any handler run, so `running` stays persisted no matter how good the stop protocol becomes, and only a read-time check can report honestly.
 
-- 2026-08-29 draft (opencode its_direct/pt3-claude-opus-5-1m-us): created.
+## Scope
+
+Make the READ path honest: add a read-only liveness projection so a `running` item belonging to a run that no live driver holds is REPORTED as interrupted-looking, and surface that distinctly enough that an operator is not misled. Read commands MUST NOT mutate state (`reconcile_interrupted` calls `save_state`, so it cannot be reused verbatim on a read path); a separate opt-in repair verb performs the durable fix, including for the already-stale run dir on disk. Does NOT install signal handlers, release/unlink the lock, or implement any stop level: Bug B is owned by spec c4gd2h and plans `2ouj70` (E-02/E-04) and `71vjbn` (E-01/E-02), and MUST NOT be re-specified here (GUIDING_PRINCIPLES P8).
 
 ## Goal
 

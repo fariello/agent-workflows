@@ -1,16 +1,8 @@
-- Id: vlf75p
-- Status: done
-- Blocks-Release: next
-- Set: runverdict
-- Priority: high
-- Work-Kind: bug
-- Summary: Run records cannot attribute a turn to a model or price it: state.json records model=null and 0 of 9757 cost-bearing steps carry a modelID, while the rate card that produced the recorded costs lives only in the user's opencode.json outside the repo
-
-## Workflow history
-- 2026-09-23 set (aw backlog): closed by aw oc run: IPD w33lrl executed (every IPD carrier is executed and this run executed .aw/records/plans/executed/20260908-runverdict-07-w33lrl-freeze-the-resolved-model-identity-and-rate-card-into-the-ru.ipd.md); evidence .aw/records/plans/executed/20260908-runverdict-07-w33lrl-freeze-the-resolved-model-identity-and-rate-card-into-the-ru.ipd.md
-- 2026-09-08 graduated (aw set): PARTIALLY graduated to plan w33lrl (runverdict-07); see the PARTIAL OBSOLESCENCE AND SCOPE HANDOFF section appended to this item. NOT graduated as ALREADY SHIPPED: the record-a-provenance-object half of gap 1, delivered by executed plan 3cm15q (launch_profile_record, present in 33 of 135 runs). NOT graduated as OWNED BY THE PENDING runanalytics SET, owner named per clause: per-turn model capture (5f2h8i E-01/E-02), effective-dated pricing and the recorded-versus-estimated split (aflsz3 E-02), normalized pricing-key facts (8hald1 E-02), the aw runs query surface (mm5p3v), and tests (b), (d), (e). GRADUATED: the producer those plans consume and that does not exist today, namely the resolved host-default model and the four-component rate card frozen per run with a digest, unknowns named rather than omitted, and the recorded card made authoritative. Gaps 2 and 3 held in full on re-measurement (28158 cost-bearing steps, 0 with a model id). Inherits Blocks-Release: next.
-- 2026-09-03 set (aw backlog): GATED by the 2026-09-03 all-bugs-block-release audit (maintainer rule: we do not ship with known bugs). Work-Kind is bug and the defect is live on main, so the item now carries Blocks-Release: next. Status and Priority unchanged; no code touched.
-
+---
+id: vlf75p
+status: done
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/vlf75p.jsonl; use `aw show vlf75p`; agents read .aw/AGENT_QUICKSTART.md -->
 ROOT CAUSE (in-tree, verified): the run record captures per-step COST but neither the MODEL that
 incurred it nor the RATE CARD that priced it, so a recorded dollar figure cannot be attributed or
 recomputed. Three separate gaps:
@@ -67,6 +59,10 @@ consumed) and t74o5q (verifier turn dies on a stale plan path; verification skip
 this one concerns a record that cannot attribute or price what it observed. Consumes research x0spmh,
 whose session-allocation policy REQUIRES a runtime cache-read/context signal that this gap currently
 denies.
+
+## Summary
+
+Run records cannot attribute a turn to a model or price it: state.json records model=null and 0 of 9757 cost-bearing steps carry a modelID, while the rate card that produced the recorded costs lives only in the user's opencode.json outside the repo
 
 ## PARTIAL OBSOLESCENCE AND SCOPE HANDOFF, measured 2026-09-08 at HEAD 44d4950d during graduation
 

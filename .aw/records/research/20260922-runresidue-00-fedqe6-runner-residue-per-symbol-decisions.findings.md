@@ -1,22 +1,17 @@
 ---
 id: fedqe6
-created: 20260922
-set: runresidue
-order: 00
-topic: [runner-unification, duplication, hostdedup]
-model:
-kind: findings
 status: active
-outcome: adopted
-summary: Per-symbol SHARE/HOST-SPECIFIC decision for every symbol still co-defined in both host runners, measured at HEAD 2d04ef8b with the committed scanner
-consumed-by: [gqo6if]
 ---
-
+<!-- aw-managed: metadata lives in .aw/records/meta/fedqe6.jsonl; use `aw show fedqe6`; agents read .aw/AGENT_QUICKSTART.md -->
 # The runner residue, decided per symbol
 
 This is IPD `gqo6if` (runresidue 01) E-02's deliverable: the residue between `oc_runipd` and
 `agy_runipd`, decided SYMBOL BY SYMBOL against the maintainer's own test for a legitimate host
 difference, rather than against a similarity threshold.
+
+## Summary
+
+Per-symbol SHARE/HOST-SPECIFIC decision for every symbol still co-defined in both host runners, measured at HEAD 2d04ef8b with the committed scanner
 
 ## The test being applied
 

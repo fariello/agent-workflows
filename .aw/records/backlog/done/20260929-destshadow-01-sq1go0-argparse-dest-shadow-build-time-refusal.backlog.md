@@ -1,16 +1,8 @@
-- Id: sq1go0
-- Status: done
-- Graduated-To: destshadow
-- Set: destshadow
-- Priority: low
-- Work-Kind: followup
-- Summary: Decide whether an argparse dest that shadows an ancestor subparsers dest should be refused at parser build rather than only caught by a test
-
-## Workflow history
-- 2026-10-08 done (aw backlog): closed by aw agy run: IPD z05z73 executed (every IPD carrier is executed and this run executed .aw/records/plans/executed/20261001-destshadow-03-z05z73-refuse-at-parser-build-an-argparse-dest-that-shadows-an-ance.ipd.md); evidence .aw/records/plans/executed/20261001-destshadow-03-z05z73-refuse-at-parser-build-an-argparse-dest-that-shadows-an-ance.ipd.md
-- 2026-10-01 set (aw backlog): graduated by run run-20260930T053024Z-3198670: z05z73
-- 2026-09-29 created (aw backlog): Carries OQ-02 of plan 8kd4eo (destshadow Order 01), which deferred the question to the maintainer.
-
+---
+id: sq1go0
+status: done
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/sq1go0.jsonl; use `aw show sq1go0`; agents read .aw/AGENT_QUICKSTART.md -->
 Filed as the durable carrier for `OQ-02` of plan `8kd4eo`, which is DEFERRED to the maintainer rather than
 resolved. The question, stated as the maintainer must decide it: should a leaf declaring an argument whose
 `dest` collides with an ancestor subparsers action's `dest` be REFUSED AT PARSER BUILD (the way a duplicate
@@ -36,3 +28,7 @@ YES, refuse at build time. Plan `76fgt1` implemented it at a measured cost of on
 first established that zero live collisions existed. The same "measure first, then refuse" sequence applies
 here, and the measurement is already done: `8kd4eo` F-03 records zero live instances of the subcommand-shadowing
 shape.
+
+## Summary
+
+Decide whether an argparse dest that shadows an ancestor subparsers dest should be refused at parser build rather than only caught by a test

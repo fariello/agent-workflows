@@ -1,29 +1,17 @@
+---
+id: 5e7czd
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/5e7czd.jsonl; use `aw show 5e7czd`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Restore behavioral test coverage for layout migration litter, grammar facets and storage companions
 
-- Date: 2026-10-17
-- Kind: child
-- Concern: Backlog item `q86fxm` (Set `trimgap`, residual rollup of `b1mx2w` `## Filing plan` groups 16 through 60) carries 135 production keys the routine selection did not reach at baseline HEAD `86f0d88d` after suite trim `19313eed`. This child owns the migration and storage slice: group 26 (`layout_migration.py`, 3 keys: `is_stale_tool_litter` verdict `unguarded`, survivor `survived`, control `killed (newly_failing: 7)`; `_apply_grammar_facet` and `_grammar_facet_for` verdict `unguarded-unreached`) and group 23 (`storage.py`, 4 keys), 7 keys in all.
-- Scope: Restore three deleted test modules from `19313eed^` at their original paths, unchanged except `core` markers on the cheapest tests that reach each key and a provenance docstring paragraph. The 7 keys: `layout_migration.is_stale_tool_litter`, `_apply_grammar_facet`, `_grammar_facet_for`; `storage.move_companion`, `get_git_commit_boundaries`, `load_local_attachment_record`, `reattach_companion`. EXCLUDES any production change; EXCLUDES other `layout_migration` keys these files reach (for example `MigrationManager.*`, carried by `lrnh5f`).
-- Scope-Paths: tests/test_layout_migration.py, tests/test_awmigrename.py, tests/test_storage.py
-- Item-Dependencies: none
-- Status: executed
-- Readiness: go-pending-approval
-- Work-Kind: chore
-- Priority: low
-- From-Backlog: q86fxm
-- Set: trimgap
-- Order: 20
-- Highest E allocated: 03
-- Author: opencode
-- Id: 5e7czd
+## Concern
 
-## Workflow history
-- 2026-10-17 executed (aw agy run model=Gemini-3.8-Flash-High): aw agy run self-finalize: 5e7czd verified (set trimgap, attempt 1).
-- 2026-10-17 approved (aw set): status set to approved
-- 2026-10-17 reviewed (aw set): /plan-review (opencode/its_direct/pt3-claude-opus-5.5-1m-us): APPROVE WITH REVISIONS APPLIED; PR-001, PR-002, PR-003, PR-004, PR-005. Readiness go-pending-approval. Review record .aw/records/reviews/20261017-trimgap-20-5e7czd-restore-behavioral-test-coverage-for-layout-migration-litter.review.md
+Backlog item `q86fxm` (Set `trimgap`, residual rollup of `b1mx2w` `## Filing plan` groups 16 through 60) carries 135 production keys the routine selection did not reach at baseline HEAD `86f0d88d` after suite trim `19313eed`. This child owns the migration and storage slice: group 26 (`layout_migration.py`, 3 keys: `is_stale_tool_litter` verdict `unguarded`, survivor `survived`, control `killed (newly_failing: 7)`; `_apply_grammar_facet` and `_grammar_facet_for` verdict `unguarded-unreached`) and group 23 (`storage.py`, 4 keys), 7 keys in all.
 
-- 2026-10-17 to-review (opencode): authored from backlog `q86fxm`. Replayed the deleted files with `tools/deleted_test_replay.py 19313eed` at HEAD `f84c3af26`, measured per-key reach via coverage contexts and per-test durations, and ran an early-return mutation sweep over the 7 keys; scratch edits reverted, `.coverage` removed.
-- 2026-10-17 draft (opencode): created.
+## Scope
+
+Restore three deleted test modules from `19313eed^` at their original paths, unchanged except `core` markers on the cheapest tests that reach each key and a provenance docstring paragraph. The 7 keys: `layout_migration.is_stale_tool_litter`, `_apply_grammar_facet`, `_grammar_facet_for`; `storage.move_companion`, `get_git_commit_boundaries`, `load_local_attachment_record`, `reattach_companion`. EXCLUDES any production change; EXCLUDES other `layout_migration` keys these files reach (for example `MigrationManager.*`, carried by `lrnh5f`).
 
 ## Goal
 

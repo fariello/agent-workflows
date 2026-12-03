@@ -1,32 +1,19 @@
+---
+id: 4vnd36
+status: approved
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/4vnd36.jsonl; use `aw show 4vnd36`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Fix runner question inbox untooled finalize gate backlog close companion review and AW_HOME lanes
-
-- Date: 2026-11-24
-- Kind: child
-- Concern: Nine verified runner and lane-containment bugs break companion (`records_backend == "companion"`) and `~/.aw/` (`AW_HOME` / `records_backend == "home"` / `clean-delta`) execution, review, and answer handling: (1) `agent_workflows/runner_shared.py::consume_answers` fails to commit and rolls back every human preflight answer on companion and unversioned `~/.aw/` artifacts (and both `agent_workflows/question_inbox.py::write_question` and `consume_answers` walk up to `<companion>` or `$HOME` instead of `project_context.py::record_owner_root(run_dir)`, while `consume_answers`'s fallback clears `rel_art_path` on external paths); (2) `agent_workflows/ipd_lifecycle.py::plan_already_finalized` and `runner_shared.py::execute_item_core` / `finalize_already_done` allow an untooled hand move into `executed/` to pass as exit 0 in companion and `~/.aw/` lanes; (3) `runner_shared.py::process_backlog_close` fails in both modes (`lane_executed_carrier_override` misses staged `executed/` plans, isolated companion/`home` closes mutate live external records or try to commit `.aw/records/**` onto target branches, and `commit_backlog_close` returns `None` for external records); (4) `runner_shared.py::read_zero_work_evidence` crashes with `TypeError: 'bool' object is not iterable` or overwrites `bool` `lane["dirty"]` with a `list[str]` in companion mode; (5) `agent_workflows/review_findings.py::review_dirs` and `_cached_subject_review_files` ignore staged lane reviews, causing `aw specs set reviewed` to refuse; (6) `runner_shared.py::handle_review_orchestrator_readiness`, `_promote_reviewed_plan`, `execute_item_core`'s re-review demote path, `perform_carrier_verification`, `reconcile_disposition` retirement detection, `commit_review_shared_output`, and `check_review_lane_artifacts` (`evaluate_durable_carrier` for newly created lane carriers) read or mutate live external records instead of staged lane copies; (7) `runner_shared.py::integrate_lane_branch` hardcodes `repo / ".aw" / "records" / "runs"` for `spec-anchor-check-unknown`; (8) `agent_workflows/lane_containment.py::driver_written_lane_paths` / `inventory_lane` does not account for digest-verified staged `.aw/records/**` paths (or the baseline manifest itself), stranding teardown on un-upgraded companion and `clean-delta` repos lacking `/records/` in `.aw/.gitignore`; and (9) `~/.aw/` (`records_backend == "home"`) lacks isolated-lane staging, prompt projection, routing, and the fail-closed target-repo `.aw/records/**` merge guard.
-- Scope: Fix all nine runner, question-inbox, review-findings, and lane-containment bugs in `agent_workflows/runner_shared.py`, `agent_workflows/question_inbox.py`, `agent_workflows/review_findings.py`, `agent_workflows/lane_containment.py`, and `agent_workflows/ipd_lifecycle.py`, with behavioral tests covering companion and `~/.aw/` (`home`) runners across both `oc_runipd` and `agy_runipd`.
-- Scope-Paths: agent_workflows/runner_shared.py, agent_workflows/question_inbox.py, agent_workflows/review_findings.py, agent_workflows/lane_containment.py, agent_workflows/ipd_lifecycle.py, tests/test_companion_runner_integration.py, tests/test_companion_ipd_lifecycle.py, tests/test_question_inbox.py, tests/test_home_isolation.py, .aw/records/plans/pending/20261124-comphome-06-4vnd36-fix-runner-question-inbox-untooled-finalize-gate-backlog-clo.ipd.md
-- Item-Dependencies: executed:7hfx7r, executed:mmuv3v, executed:ywl7uc
-- Status: approved
-- Readiness: go-pending-approval
-- Review-Depth: complex
-- Priority: high
-- Work-Kind: bug
-- Blocks-Release: next
-- Set: comphome
-- Order: 6
-- Highest E allocated: 5
-- Id: 4vnd36
-- Approval: 2026-11-27, recorded via aw ipd set: status set to approved
-- Author: antigravity
 
 > Write and proofread this plan per the technical writing standard, `.aw/system/workflows/technical-writing/technical-writing.md` (`.agents/workflows/technical-writing/technical-writing.md` in a legacy-layout install), including requirement 12 (diagrams).
 
-## Workflow history
+## Concern
 
-- 2026-11-27 approved (aw set): status set to approved
-- 2026-11-25 reviewed (aw set): APPROVE WITH REVISIONS APPLIED; PR-001..PR-007
-- 2026-11-25 /plan-review (antigravity/Gemini 4 Neon (High)): APPROVE WITH REVISIONS APPLIED; PR-001..PR-007
-- 2026-11-24 to-review (antigravity): authored Order 06 child IPD for `/assess-bugs` (Set `comphome`).
+Nine verified runner and lane-containment bugs break companion (`records_backend == "companion"`) and `~/.aw/` (`AW_HOME` / `records_backend == "home"` / `clean-delta`) execution, review, and answer handling: (1) `agent_workflows/runner_shared.py::consume_answers` fails to commit and rolls back every human preflight answer on companion and unversioned `~/.aw/` artifacts (and both `agent_workflows/question_inbox.py::write_question` and `consume_answers` walk up to `<companion>` or `$HOME` instead of `project_context.py::record_owner_root(run_dir)`, while `consume_answers`'s fallback clears `rel_art_path` on external paths); (2) `agent_workflows/ipd_lifecycle.py::plan_already_finalized` and `runner_shared.py::execute_item_core` / `finalize_already_done` allow an untooled hand move into `executed/` to pass as exit 0 in companion and `~/.aw/` lanes; (3) `runner_shared.py::process_backlog_close` fails in both modes (`lane_executed_carrier_override` misses staged `executed/` plans, isolated companion/`home` closes mutate live external records or try to commit `.aw/records/**` onto target branches, and `commit_backlog_close` returns `None` for external records); (4) `runner_shared.py::read_zero_work_evidence` crashes with `TypeError: 'bool' object is not iterable` or overwrites `bool` `lane["dirty"]` with a `list[str]` in companion mode; (5) `agent_workflows/review_findings.py::review_dirs` and `_cached_subject_review_files` ignore staged lane reviews, causing `aw specs set reviewed` to refuse; (6) `runner_shared.py::handle_review_orchestrator_readiness`, `_promote_reviewed_plan`, `execute_item_core`'s re-review demote path, `perform_carrier_verification`, `reconcile_disposition` retirement detection, `commit_review_shared_output`, and `check_review_lane_artifacts` (`evaluate_durable_carrier` for newly created lane carriers) read or mutate live external records instead of staged lane copies; (7) `runner_shared.py::integrate_lane_branch` hardcodes `repo / ".aw" / "records" / "runs"` for `spec-anchor-check-unknown`; (8) `agent_workflows/lane_containment.py::driver_written_lane_paths` / `inventory_lane` does not account for digest-verified staged `.aw/records/**` paths (or the baseline manifest itself), stranding teardown on un-upgraded companion and `clean-delta` repos lacking `/records/` in `.aw/.gitignore`; and (9) `~/.aw/` (`records_backend == "home"`) lacks isolated-lane staging, prompt projection, routing, and the fail-closed target-repo `.aw/records/**` merge guard.
+
+## Scope
+
+Fix all nine runner, question-inbox, review-findings, and lane-containment bugs in `agent_workflows/runner_shared.py`, `agent_workflows/question_inbox.py`, `agent_workflows/review_findings.py`, `agent_workflows/lane_containment.py`, and `agent_workflows/ipd_lifecycle.py`, with behavioral tests covering companion and `~/.aw/` (`home`) runners across both `oc_runipd` and `agy_runipd`.
 
 ## Goal
 

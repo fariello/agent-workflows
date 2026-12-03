@@ -1,17 +1,13 @@
-- Id: pi8ga2
-- Status: done
-- Close-Evidence: .aw/records/walkthroughs/20261114-revgate-02-01u6ht-review-questions-schema.walkthrough.md
-- Blocks-Release: next
-- Set: revgate
-- Priority: high
-- Work-Kind: bug
-- Summary: build_review_prompt tells reviewers to write questions[] without giving questions_schema_literal, so escalated review blockers fail validate_questions and hit fail-merge instead of parking awaiting-human
-
+---
+id: pi8ga2
+status: done
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/pi8ga2.jsonl; use `aw show pi8ga2`; agents read .aw/AGENT_QUICKSTART.md -->
 > Write and proofread this backlog item per the technical writing standard, `.aw/system/workflows/technical-writing/technical-writing.md` (`.agents/workflows/technical-writing/technical-writing.md` in a legacy-layout install), including requirement 12 (diagrams).
 
-## Workflow history
-- 2026-11-14 done (aw set): fixed in 2d0ccf156
-- 2026-11-14 created (aw backlog): build_review_prompt tells reviewers to write questions[] without giving questions_schema_literal, so escalated review blockers fail validate_questions and hit fail-merge instead of parking awaiting-human
+## Summary
+
+build_review_prompt tells reviewers to write questions[] without giving questions_schema_literal, so escalated review blockers fail validate_questions and hit fail-merge instead of parking awaiting-human
 
 ## Observed
 

@@ -1,16 +1,8 @@
-- Id: w78faq
-- Status: done
-- Graduated-To: w78faq
-- Set: w78faq
-- Priority: medium
-- Work-Kind: followup
-- Summary: The agent-surface conformance sweep covers no mutation-class leaf, so 79 declared machine surfaces stay unexecuted and a dropped emit there still passes CI
-
-## Workflow history
-- 2026-10-08 done (aw backlog): closed by aw agy run: IPD vfv2db executed (every IPD carrier is executed and this run executed .aw/records/plans/executed/20261001-w78faq-01-vfv2db-drive-every-mutation-class-machine-surface-in-an-isolated-pr.ipd.md); evidence .aw/records/plans/executed/20261001-w78faq-01-vfv2db-drive-every-mutation-class-machine-surface-in-an-isolated-pr.ipd.md
-- 2026-10-01 graduated (aw backlog): graduated by run run-20260930T053059Z-3200713: vfv2db
-- 2026-09-29 created (aw backlog): Deferred by plan f36de0 (graduating kjr5ol) as the named durable carrier for its mutation-class gap.
-
+---
+id: w78faq
+status: done
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/w78faq.jsonl; use `aw show w78faq`; agents read .aw/AGENT_QUICKSTART.md -->
 DEFERRED BY IPD `f36de0` (Set `agentemitswp`), which graduates backlog `kjr5ol` and is the plan that builds the sweep this item extends.
 
 WHAT f36de0 COVERS AND WHAT IT LEAVES: that plan drives every `read`/`check`/`bare` parser leaf declaring `agent_record_kind="result"` with `--agent` in a subprocess and asserts a schema-valid terminal record with exit parity. Measured at HEAD 58dc1c70 while authoring it: 151 parser leaves, 161 declarations, of which 79 are `command_class="mutation"`. NONE of those 79 are executed by the sweep.
@@ -22,3 +14,7 @@ WHY IT STILL MATTERS: the defect class f36de0 exists to close is 'a declared mac
 WHAT MAKES THIS TRACTABLE: f36de0 computes its universe from `command_surface.discover_parser_leaves` crossed with a declaration predicate rather than from a hand-written list, so widening coverage to mutation leaves is a PREDICATE CHANGE plus an isolation strategy, not a rewrite of the harness. Its `tests/conformance_matrix.py` additions (a runnable-argv table and a `cwd` parameter on `run_cli`) are the pieces to build on.
 
 NOT IN SCOPE HERE: the `aw config` family's eight `format_agent_json` ImportError crash sites, which are owned by backlog `dtq6jr`.
+
+## Summary
+
+The agent-surface conformance sweep covers no mutation-class leaf, so 79 declared machine surfaces stay unexecuted and a dropped emit there still passes CI

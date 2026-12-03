@@ -1,36 +1,19 @@
+---
+id: 1vfqdu
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/1vfqdu.jsonl; use `aw show 1vfqdu`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Add the aw migrate command group, bare aw migrate, and the install pending-migration prompt
-
-- Date: 2026-11-07
-- Kind: child
-- Concern: Spec `4sd62s` 5.1 asks for one `aw migrate <name>` family and for `aw install` to offer a pending migration. Today the only migration verbs are the top-level `aw migrate-layout` and `aw specs migrate` (`cli._build_parser`); `aw install`'s `-y/--yes` is documented as "Skip preflight confirmations." The maintainer added on 2026-11-07 that a bare `aw migrate` runs every pending step in order (layout first when a legacy `.agents/` tree exists, then metadata), dry-run by default. Plan `dcerjg` owned the CLI work; it was split 2026-11-07 per the maintainer's step-complexity rule.
-- Scope: Add the `aw migrate` group with `metadata` and `layout` leaves (`dcerjg` E-02), the bare-`aw migrate` runner over every pending step (new, maintainer requirement), and the `aw install`/`aw setup` pending-migration question and `--migrate` (`dcerjg` E-03), with their tests (a subset of `dcerjg` E-14). Adds one helper, `chain.pending_migrations`, to the `g8na48` chain module. EXCLUDES: the chain and stamp (`g8na48`); the preflight and journal (`vxevph`); every `m0001` step body (`dky26u`, `ghhzb6`, `hpedmn`, `dcerjg`); the `--describe-*` options (`ya4ee4`).
-- Scope-Paths: agent_workflows/cli.py, agent_workflows/command_surface.py, agent_workflows/completion.py, agent_workflows/engine.py, agent_workflows/migrations/chain.py, tests/test_migrate_cli.py, tests/test_install_migrate_prompt.py, tests/test_completion.py, .aw/records/plans/pending/20261107-metastore-16-1vfqdu-add-the-aw-migrate-command-group-bare-aw-migrate-and-the-ins.ipd.md
-- Scope-Exceeded: tests/conformance_matrix.py (Exempt migrate layout as fixture_lifecycle alongside migrate-layout and recognize declared parser roots in build_matrix)
-- Item-Dependencies: executed:tve77h, executed:g8na48, executed:vxevph
-- Status: executed
-- Readiness: go-pending-approval
-- Review-Depth: complex
-- From-Spec: 4sd62s
-- Work-Kind: feature
-- Priority: high
-- Blocks-Release: next
-- Set: metastore
-- Order: 16
-- Highest E allocated: 05
-- Author: opencode its_direct/pt3-claude-opus-5.5-1m-us
-- Id: 1vfqdu
 
 > Write and proofread this plan per the technical writing standard, `.aw/system/workflows/technical-writing/technical-writing.md` (`.agents/workflows/technical-writing/technical-writing.md` in a legacy-layout install), including requirement 12 (diagrams).
 
-## Workflow history
-- 2026-11-17 executed (aw agy run model=Gemini-4-Hydrogen-High): aw agy run self-finalize: 1vfqdu verified (set metastore, attempt 1). [Scope reconciliation - out-of-scope tests/conformance_matrix.py: Exempt migrate layout as fixture_lifecycle alongside migrate-layout and recognize declared parser roots in build_matrix; in-scope-unmodified agent_workflows/completion.py: declared-but-unmodified (auto-acknowledged by aw agy run)]
-- 2026-11-16 approved (aw set): status set to approved
+## Concern
 
-- 2026-11-14 reviewed (aw set): REVIEWED - OPEN QUESTIONS; PR-001..PR-006, PR-008..PR-011 FIXED; PR-007 OPEN as non-blocking OQ-08
-- 2026-11-14 /plan-review (antigravity/claude-opus-5.5): REVIEWED - OPEN QUESTIONS; PR-001..PR-006, PR-008..PR-011 FIXED; PR-007 OPEN as non-blocking OQ-08; E-05/V-05 added; review record .aw/records/reviews/20261107-metastore-16-1vfqdu-add-the-aw-migrate-command-group-bare-aw-migrate-and-the-ins.review.md
-- 2026-11-09 note (opencode its_direct/pt3-claude-opus-5.5-1m-us): round-3 review per research nj8zdp; within the guidance, no items moved; V-01 and V-04 evidence now name each module's node ids beside the summary lines.
-- 2026-11-07 to-review (opencode its_direct/pt3-claude-opus-5.5-1m-us): split from dcerjg per maintainer step-complexity rule (no single E/V item hides hundreds of steps).
-- 2026-11-07 draft (opencode its_direct/pt3-claude-opus-5.5-1m-us): created.
+Spec `4sd62s` 5.1 asks for one `aw migrate <name>` family and for `aw install` to offer a pending migration. Today the only migration verbs are the top-level `aw migrate-layout` and `aw specs migrate` (`cli._build_parser`); `aw install`'s `-y/--yes` is documented as "Skip preflight confirmations." The maintainer added on 2026-11-07 that a bare `aw migrate` runs every pending step in order (layout first when a legacy `.agents/` tree exists, then metadata), dry-run by default. Plan `dcerjg` owned the CLI work; it was split 2026-11-07 per the maintainer's step-complexity rule.
+
+## Scope
+
+Add the `aw migrate` group with `metadata` and `layout` leaves (`dcerjg` E-02), the bare-`aw migrate` runner over every pending step (new, maintainer requirement), and the `aw install`/`aw setup` pending-migration question and `--migrate` (`dcerjg` E-03), with their tests (a subset of `dcerjg` E-14). Adds one helper, `chain.pending_migrations`, to the `g8na48` chain module. EXCLUDES: the chain and stamp (`g8na48`); the preflight and journal (`vxevph`); every `m0001` step body (`dky26u`, `ghhzb6`, `hpedmn`, `dcerjg`); the `--describe-*` options (`ya4ee4`).
 
 ## Goal
 

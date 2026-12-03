@@ -1,13 +1,11 @@
-- Id: fme4h4
-- Status: open
-- Set: fme4h4
-- Priority: medium
-- Work-Kind: feature
-- Summary: Runner drain question prompt timeout notification and formatting
+---
+id: fme4h4
+status: open
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/fme4h4.jsonl; use `aw show fme4h4`; agents read .aw/AGENT_QUICKSTART.md -->
+## Summary
 
-## Workflow history
-- 2026-11-09 note (aw backlog): proofread per the technical writing standard (spec ecmw83 R-08); meaning unchanged
-- 2026-11-06 created (aw backlog): Runner drain question prompt timeout notification and formatting
+Runner drain question prompt timeout notification and formatting
 
 ## Problem
 

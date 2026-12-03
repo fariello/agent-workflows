@@ -1,10 +1,9 @@
+---
+subject: d0lg63
+subject_type: ipd
+---
+<!-- aw-managed: review metadata lives in .aw/records/meta/d0lg63.jsonl; use aw show d0lg63; agents read .aw/AGENT_QUICKSTART.md -->
 # Review: Restore the packaging boundary coverage the wheel guard does not reach
-
-- Subject-Id: d0lg63
-- Subject-Type: ipd
-- Reviewed-At: 2026-10-02
-- Reviewer: opencode its_direct/pt3-claude-opus-5.5-1m-us
-- Verdict: APPROVE WITH REVISIONS APPLIED
 
 ## Round 1
 

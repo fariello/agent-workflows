@@ -1,28 +1,19 @@
+---
+id: k6s16e
+status: to-review
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/k6s16e.jsonl; use `aw show k6s16e`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Add MNCuVCu-CuVCuMN ID allocator, issuance gate, and mnemonic set ID enforcement
-
-- Date: 2026-11-27
-- Kind: child
-- Concern: New artifacts still mint six-character base36 IDs without lock-guarded reservation, and `aw specs new` and backlog graduations still repeat random artifact IDs inside the `<setid>` filename slot.
-- Scope: Implement uniform CSPRNG `MNCuVCu-CuVCuMN` generation and lock-guarded uniqueness/retry in `agent_workflows/artifact_core.py`, add the per-repository issuance mode setting (`id6` vs `id10`) in `agent_workflows/config.py`, and enforce the letter-first mnemonic `<setid>` rule across `agent_workflows/artifact_naming.py`, `agent_workflows/specs.py`, `agent_workflows/backlog.py`, `agent_workflows/ipd_authoring.py`, and `agent_workflows/cli.py`, with tests in `tests/test_artifact_id_issuance_and_setids.py`. EXCLUDES reader upgrades (`k4c3jb`, `cjq541`) and migration enablement/rehearsal/docs sync (`1k9mzr`).
-- Scope-Paths: agent_workflows/artifact_core.py, agent_workflows/artifact_naming.py, agent_workflows/specs.py, agent_workflows/backlog.py, agent_workflows/ipd_authoring.py, agent_workflows/config.py, agent_workflows/cli.py, tests/test_artifact_id_issuance_and_setids.py, .aw/records/plans/pending/20261127-artifact-ids-03-k6s16e-add-mncuvcu-cuvcumn-id-allocator-issuance-gate-and-mnemonic.ipd.md
-- Item-Dependencies: executed:cjq541
-- From-Spec: 2aqq1c
-- Status: to-review
-- Short-Description: Implement lock-guarded MNCuVCu-CuVCuMN allocation, per-repo issuance gate, and mnemonic set ID rules for new artifacts
-- Work-Kind: feature
-- Priority: medium
-- Set: artifact-ids
-- Order: 3
-- Highest E allocated: 05
-- Author: antigravity
-- Id: k6s16e
 
 > Write and proofread this plan per the technical writing standard, `.aw/system/workflows/technical-writing/technical-writing.md` (`.agents/workflows/technical-writing/technical-writing.md` in a legacy-layout install), including requirement 12 (diagrams).
 
-## Workflow history
+## Concern
 
-- 2026-11-28 to-review (aw set): status set to to-review
-- 2026-11-28 draft (antigravity): created as Order 03 of Set `artifact-ids` for spec `2aqq1c`.
+New artifacts still mint six-character base36 IDs without lock-guarded reservation, and `aw specs new` and backlog graduations still repeat random artifact IDs inside the `<setid>` filename slot.
+
+## Scope
+
+Implement uniform CSPRNG `MNCuVCu-CuVCuMN` generation and lock-guarded uniqueness/retry in `agent_workflows/artifact_core.py`, add the per-repository issuance mode setting (`id6` vs `id10`) in `agent_workflows/config.py`, and enforce the letter-first mnemonic `<setid>` rule across `agent_workflows/artifact_naming.py`, `agent_workflows/specs.py`, `agent_workflows/backlog.py`, `agent_workflows/ipd_authoring.py`, and `agent_workflows/cli.py`, with tests in `tests/test_artifact_id_issuance_and_setids.py`. EXCLUDES reader upgrades (`k4c3jb`, `cjq541`) and migration enablement/rehearsal/docs sync (`1k9mzr`).
 
 ## Goal
 

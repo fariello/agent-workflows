@@ -1,13 +1,11 @@
-- Id: k0v9hs
-- Status: done
-- Set: k0v9hs
-- Priority: medium
-- Work-Kind: bug
-- Summary: A comma-separated From-Backlog value resolves to NOTHING: the shared regex matches a single token to end of line, so every gate and check reading it sees no source at all
+---
+id: k0v9hs
+status: done
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/k0v9hs.jsonl; use `aw show k0v9hs`; agents read .aw/AGENT_QUICKSTART.md -->
+## Summary
 
-## Workflow history
-- 2026-09-25 done (aw set): OBSOLETE at 877545fc, closed during graduate-top10 triage: duplicate of 6os96s
-- 2026-09-22 created (aw backlog): Found while executing plan lc4unl (planprio Order 03).
+A comma-separated From-Backlog value resolves to NOTHING: the shared regex matches a single token to end of line, so every gate and check reading it sees no source at all
 
 ## Detail
 

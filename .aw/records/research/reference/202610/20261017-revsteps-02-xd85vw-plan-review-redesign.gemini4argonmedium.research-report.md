@@ -1,17 +1,8 @@
 ---
 id: xd85vw
-created: 20261017
-set: revsteps
-order: 02
-topic: [plan-review, runner]
-model: gemini4argonmedium
-kind: research-report
 status: reference
-outcome: informational
-summary: Response to y6vfto by gemini4argonmedium: design review of the runner-enforced, depth-scaled plan review (spec k3yx72)
-consumed-by: []
 ---
-
+<!-- aw-managed: metadata lives in .aw/records/meta/xd85vw.jsonl; use `aw show xd85vw`; agents read .aw/AGENT_QUICKSTART.md -->
 <!-- aw-adopt: provenance -->
 > EXTERNAL PROVENANCE. This document was adopted from the gitignored `.aw/inbox/` raw-drop
 > lane on 20261017 into the pre-scaffolded comparison slot (by hand, same verbatim-body rule as `aw adopt`). Original filename: `20261017-revsteps-plan-review-redesign.gemini4argonmedium.research-report.md`.
@@ -24,6 +15,10 @@ consumed-by: []
 - Reviewer: Gemini 4 Argon (Medium) (`gemini4argonmedium`)
 - Design reviewed: `.aw/records/specs/draft/20261017-revsteps-01-k3yx72-plan-review-redesign.spec.md`
 - Overall verdict: `needs-revision`
+
+## Summary
+
+Response to y6vfto by gemini4argonmedium: design review of the runner-enforced, depth-scaled plan review (spec k3yx72)
 
 ## Top issues
 
@@ -90,7 +85,7 @@ consumed-by: []
 - **Severity**: `Major`
 - **Verification**: `Verified`
 - **Design reference**: `§4` ("Step 5: Open questions (S-05)" and "In a runner review, no human is available, so S-05 follows the existing non-interactive rule in `plan-review.md`: an unresolved question stays open, and the plan receives `no-go`."), `§4 S-07`
-- **Repository citation**: `.aw/system/workflows/plan-review/plan-review.md#Verdict and readiness`, `agent_workflows/ipd_lint.py::check_open_questions`, `.aw/records/specs/implemented/20260726-1340-01-ipd-spec.spec.md#What an IPD MUST contain`
+- **Repository citation**: `.aw/system/workflows/plan-review/plan-review.md#Verdict and readiness`, `agent_workflows/ipd_lint.py::check_open_questions`, `.aw/records/specs/implemented/20260726-rhchfc-01-rhchfc-ipd-spec.spec.md#What an IPD MUST contain`
 - **Problem**: `.aw/system/workflows/plan-review/plan-review.md#Verdict and readiness` explicitly distinguishes blocking from non-blocking open questions (per the maintainer ruling of 2026-09-10 on `qhy3i3` OQ-01):
   - "`NO-GO` when ANY of the following holds: ... any `### OQ-NN` with `Blocking: yes` has `Status: open`"
   - "A NON-BLOCKING open question does NOT make a plan `NO-GO`. If `### OQ-NN` has `Blocking: no`, it may remain `Status: open` (or `Status: deferred` with a short rationale in `Resolution:`) while the plan receives `GO-PENDING-APPROVAL` or `GO`."
@@ -167,8 +162,8 @@ consumed-by: []
 - **Severity**: `Minor`
 - **Verification**: `Verified`
 - **Design reference**: `§4 S-01` ("If `sync` or `lint --fix` changed the file, the runner commits that change before S-02."), `§4 S-07` ("commits the plan and the review record with `aw commit`")
-- **Repository citation**: `.aw/records/specs/implemented/20260726-1340-01-ipd-spec.spec.md#Lifecycle in one line`, `agent_workflows/runner_shared.py::driver_committed_reviews`
-- **Problem**: Under `.aw/records/specs/implemented/20260726-1340-01-ipd-spec.spec.md#Lifecycle in one line`, review-staleness detection (`check.ipd-review-may-be-stale`) identifies the review commit by scanning git log on the plan's path for the newest commit whose subject begins with `plan-review:`. If S-07 commits with a subject that does not start with `plan-review:`, `check.ipd-review-may-be-stale` is blinded; conversely, if S-01's pre-review formatting commit uses `plan-review:` and the run aborts before S-07, the unreviewed plan appears freshly reviewed to git-log consumers.
+- **Repository citation**: `.aw/records/specs/implemented/20260726-rhchfc-01-rhchfc-ipd-spec.spec.md#Lifecycle in one line`, `agent_workflows/runner_shared.py::driver_committed_reviews`
+- **Problem**: Under `.aw/records/specs/implemented/20260726-rhchfc-01-rhchfc-ipd-spec.spec.md#Lifecycle in one line`, review-staleness detection (`check.ipd-review-may-be-stale`) identifies the review commit by scanning git log on the plan's path for the newest commit whose subject begins with `plan-review:`. If S-07 commits with a subject that does not start with `plan-review:`, `check.ipd-review-may-be-stale` is blinded; conversely, if S-01's pre-review formatting commit uses `plan-review:` and the run aborts before S-07, the unreviewed plan appears freshly reviewed to git-log consumers.
 - **Concrete change**: Specify in `§4 S-01` that any pre-review mechanical commit must use a non-`plan-review:` subject prefix (e.g. `ipd-sync(<id6>): pre-review sync and lint --fix`), and specify in `§4 S-07` that the final commit subject must begin with `plan-review: <id6>`.
 
 ### F-12: `§6` omits three non-linter review checks from `.aw/system/workflows/plan-review/plan-review.md`
@@ -206,7 +201,7 @@ consumed-by: []
 **Recommendation**: Keep the `E-*` item thresholds (`<= 5` for `light`, `> 12` for `complex`) and the task-group thresholds (`<= 2` for `light`, `> 5` for `complex`), raise the `Scope-Paths` threshold for `complex` from `> 4` to `> 6` (and for `light` from `<= 2` to `<= 3`), and explicitly handle `Scope-Paths: grandfathered`.
 
 **Repo-grounded rationale**:
-- **`E-*` items (`5` / `12`) and task groups (`2` / `5`)**: These align well with `.aw/records/specs/implemented/20260726-1340-01-ipd-spec.spec.md#Plan size & split discipline` and `agent_workflows/ipd_schema.py::MAX_TASK_GROUPS` (`5`) / `agent_workflows/ipd_schema.py::MAX_E_LEAVES` (`18`). Setting the `complex` floor at `> 12` `E-*` items triggers `R6` (`Decomposition`) strictly before a plan hits the `18`-leaf hard cap (`IPD-S402`), which matches `.aw/system/workflows/plan-review/plan-review.md#G. Plan executability (right-sizing for weaker/faster models)` ("Treat > 3 task sections or > 10-12 `E-*` leaves as an automatic split review").
+- **`E-*` items (`5` / `12`) and task groups (`2` / `5`)**: These align well with `.aw/records/specs/implemented/20260726-rhchfc-01-rhchfc-ipd-spec.spec.md#Plan size & split discipline` and `agent_workflows/ipd_schema.py::MAX_TASK_GROUPS` (`5`) / `agent_workflows/ipd_schema.py::MAX_E_LEAVES` (`18`). Setting the `complex` floor at `> 12` `E-*` items triggers `R6` (`Decomposition`) strictly before a plan hits the `18`-leaf hard cap (`IPD-S402`), which matches `.aw/system/workflows/plan-review/plan-review.md#G. Plan executability (right-sizing for weaker/faster models)` ("Treat > 3 task sections or > 10-12 `E-*` leaves as an automatic split review").
 - **`Scope-Paths` (`2` / `4` is too tight)**: In this repository, even a focused 3-step change routinely lists 1-2 production modules, 1-2 test files, and an index/doc path in `- Scope-Paths:` (3 to 5 entries). With `> 4` `Scope-Paths` entries triggering `complex`, a 4-item plan that touches 3 source files and 2 test files is forced into all 8 review steps (`R1`-`R8`), including `R6` (`Decomposition`) and `R8` (`Spec compliance`). Raising `Scope-Paths` to `<= 3` for `light` and `> 6` for `complex` avoids over-classifying small plans that declare explicit test paths.
 - **`Scope-Paths: grandfathered` edge case**: Legacy plans with `- Scope-Paths: grandfathered` (`agent_workflows/ipd_schema.py::SCOPE_PATHS_GRANDFATHERED`) have only 1 entry in `Scope-Paths`. `§5` must specify that `Scope-Paths: grandfathered` cannot qualify for `light` (its floor should be at least `standard`).
 

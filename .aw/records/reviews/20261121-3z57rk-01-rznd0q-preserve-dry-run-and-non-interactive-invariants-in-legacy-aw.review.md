@@ -1,10 +1,9 @@
+---
+subject: rznd0q
+subject_type: ipd
+---
+<!-- aw-managed: review metadata lives in .aw/records/meta/rznd0q.jsonl; use aw show rznd0q; agents read .aw/AGENT_QUICKSTART.md -->
 # Review findings: ipd rznd0q
-
-- Subject-Id: rznd0q
-- Subject-Type: ipd
-- Reviewed-At: 2026-11-21
-- Reviewer: antigravity/gemini-4-neon-high
-- Verdict: APPROVE WITH REVISIONS APPLIED
 
 ## Round 1
 

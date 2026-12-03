@@ -1,30 +1,17 @@
+---
+id: jo55oo
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/jo55oo.jsonl; use `aw show jo55oo`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Make the collision-guard mutation test independent of the fresh-verifier capability probe
 
-- Date: 2026-10-12
-- Kind: child
-- Concern: `tests/test_runwire_verifier_authority.py::test_collision_guard_bites_by_mutation` monkeypatches the module-global `agy_verifier.assert_distinct_sessions`, which is ALSO the predicate the host-capability probe `host_sandbox_profile._probe_fresh_verifier_session` exercises; when the execute preflight measures capabilities on demand, the mutation makes the probe report `supports_fresh_verifier_session=False`, the execute item is refused `fail-gate` before any verify turn, and the test dies with `KeyError: 'verification_status'`.
-- Scope: Make the test's isolation from the capability probe explicit and asserted (rather than an incidental side effect of a fixture key), make the mutated run's failure mode diagnosable, and add a behavioral regression proving the probe genuinely detects the same mutation. Test-only change; no production code changes.
-- Scope-Paths: tests/test_runwire_verifier_authority.py, .aw/records/plans/pending/20261012-4dktme-01-jo55oo-make-the-collision-guard-mutation-test-independent-of-the-fr.ipd.md
-- Item-Dependencies: none
-- Status: executed
-- Readiness: go-pending-approval
-- Work-Kind: bug
-- Priority: medium
-- From-Backlog: 4dktme
-- Blocks-Release: next
-- Set: 4dktme
-- Order: 1
-- Highest E allocated: 03
-- Author: opencode
-- Id: jo55oo
+## Concern
 
-## Workflow history
-- 2026-10-13 executed (aw agy run model=Gemini-3.8-Flash-High): aw agy run self-finalize: jo55oo verified (set 4dktme, attempt 1).
-- 2026-10-12 approved (aw set): status set to approved
-- 2026-10-12 reviewed (aw set): /plan-review (opencode/its_direct/pt3-claude-opus-5.5-1m-us): APPROVE WITH REVISIONS APPLIED; PR-001, PR-002, PR-003
+`tests/test_runwire_verifier_authority.py::test_collision_guard_bites_by_mutation` monkeypatches the module-global `agy_verifier.assert_distinct_sessions`, which is ALSO the predicate the host-capability probe `host_sandbox_profile._probe_fresh_verifier_session` exercises; when the execute preflight measures capabilities on demand, the mutation makes the probe report `supports_fresh_verifier_session=False`, the execute item is refused `fail-gate` before any verify turn, and the test dies with `KeyError: 'verification_status'`.
 
-- 2026-10-12 draft (opencode): created.
-- 2026-10-12 to-review (opencode): authored from backlog 4dktme with measured root cause and reproduction.
+## Scope
+
+Make the test's isolation from the capability probe explicit and asserted (rather than an incidental side effect of a fixture key), make the mutated run's failure mode diagnosable, and add a behavioral regression proving the probe genuinely detects the same mutation. Test-only change; no production code changes.
 
 ## Goal
 

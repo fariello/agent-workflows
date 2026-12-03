@@ -1,31 +1,17 @@
+---
+id: z8ex9f
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/z8ex9f.jsonl; use `aw show z8ex9f`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Distinguish a lane that provably submitted nothing from one whose submission was never collected, and block teardown on unlanded lane commits
 
-- Date: 2026-09-30
-- Kind: child
-- Concern: The R5.5 teardown gate refuses EVERY interrupted lane, because `lane_containment.submission_retention` reads an absent collection receipt as "uncollected" even for a lane that provably wrote no submission at all. An interrupted lane never has a completed receipt BY DEFINITION, so `teardown_lane_if_classified` answers `uncollected-submission` for a lane with an empty porcelain, zero commits and no submission tree on disk. MEASURED at authoring on a real git lane with a real run directory and a real item: `dirty_tracked ()`, `unknown_untracked ()`, `unknown_ignored ()`, yet `classified False` and `reason_codes ('uncollected-submission',)`. That is what forced plan `65cuw0` to scope its gate routing to the NEW merged case only (its decision `08-65cuw0-D1`), leaving two teardown paths on the interrupt route where spec `7ckptx` R6.1 would prefer one.
-- Scope: Give spec `7ckptx` R2.5 the distinction it is missing (an absent receipt for a lane that PROVABLY submitted nothing is not the same observation as an absent receipt for a lane that WROTE one), implement it as a whole-tree submission probe in the ONE shared predicate, and - because narrowing a refusal WIDENS destruction - add the blocking condition that narrowing exposes: a lane whose commits have NOT landed on the integration target must refuse teardown. Amends the spec in the same change. EXPLICITLY NOT IN SCOPE: collapsing `65cuw0`'s two interrupt-path teardown routes into one (a driver change that becomes POSSIBLE once this lands, and is its own plan), and any change to the ignored-file half of R5.5.
-- Scope-Paths: agent_workflows/lane_containment.py, tests/test_lane_reclaim_decision_order.py, tests/test_lane_submission_retention_narrowing.py, .aw/records/specs/implementing/20260901-7ckptx-01-7ckptx-worker-lane-containment.spec.md
-- Item-Dependencies: none
-- Status: executed
-- Readiness: go-pending-approval
-- From-Spec: 7ckptx
-- Work-Kind: chore
-- Priority: medium
-- From-Backlog: nvymif
-- Set: nvymif
-- Order: 1
-- Highest E allocated: 05
-- Author: opencode model=its_direct/pt3-claude-opus-5-1m-us
-- Id: z8ex9f
+## Concern
 
-## Workflow history
-- 2026-10-08 executed (aw agy run model=Gemini-3.8-Flash-High): aw agy run self-finalize: z8ex9f verified (set nvymif, attempt 2).
-- 2026-10-01 approved (aw set): status set to approved
-- 2026-10-01 reviewed (aw set): /plan-review verdict APPROVE WITH REVISIONS APPLIED; PR-001 (HIGH) through PR-005 all fixed; every load-bearing measurement independently reproduced incl. the F-05/F-06 data-loss BLOCKER; readiness go-pending-approval
-- 2026-09-30 same-status (aw set): status unchanged (to-review)
+The R5.5 teardown gate refuses EVERY interrupted lane, because `lane_containment.submission_retention` reads an absent collection receipt as "uncollected" even for a lane that provably wrote no submission at all. An interrupted lane never has a completed receipt BY DEFINITION, so `teardown_lane_if_classified` answers `uncollected-submission` for a lane with an empty porcelain, zero commits and no submission tree on disk. MEASURED at authoring on a real git lane with a real run directory and a real item: `dirty_tracked ()`, `unknown_untracked ()`, `unknown_ignored ()`, yet `classified False` and `reason_codes ('uncollected-submission',)`. That is what forced plan `65cuw0` to scope its gate routing to the NEW merged case only (its decision `08-65cuw0-D1`), leaving two teardown paths on the interrupt route where spec `7ckptx` R6.1 would prefer one.
 
-- 2026-09-30 to-review (opencode model=its_direct/pt3-claude-opus-5-1m-us): Authored from backlog `nvymif`, whose diagnosis reproduces exactly at HEAD `5b44c5d3` and whose PRESCRIPTION IS INCOMPLETE IN A WAY THAT WOULD HAVE CAUSED DATA LOSS. The item asks for one thing: teach R2.5 to distinguish a lane that PROVABLY wrote no submission from one whose submission was never collected. That distinction is correct and this plan delivers it. But the item does not ask what ELSE the `uncollected-submission` refusal is currently holding up, and the answer is measured and serious: it is the ONLY blocking condition standing between a lane holding UNMERGED COMMITTED WORK and `teardown_isolation_worktree`, which force-removes the worktree AND deletes the branch. MEASURED at authoring on a real lane holding one unmerged commit with a clean tree: `classified False reason_codes ('uncollected-submission',)` today; with ONLY the submission bit cleared, `classified True reason_codes ()`, and running the real remover on that lane left `git rev-parse --verify` at rc=128 ("Needed a single revision"), the worktree gone and the file gone (F-05, F-06). So the item's fix ALONE converts a permanent-preservation defect into a data-destruction defect. THE SECOND MEASUREMENT THAT SHAPED THE DESIGN: the submission tree lives under `.aw/state/`, which is gitignored by construction, and amended R5.5 says gitignored files do not block teardown - so in THIS repository a written-but-uncollected submission shows up as `unknown_ignored` and is NOT protected by the untracked rule either (F-07). The receipt check is genuinely the only guard on it here. THE DISCRIMINATOR HAD TO BE PROVEN BEFORE BEING PRESCRIBED, so the candidate rule was simulated across six lane shapes and reproduces the intended verdict in all six (F-08), and the attempt-keying trap was measured rather than reasoned about: probing the ATTEMPT-keyed submission root reports "wrote nothing" for attempt 2 while attempt 1's uncollected submission is still on disk, which is why E-02 probes the WHOLE submission tree (F-09). A SPEC AMENDMENT IS DECLARED, because R2.5's "Absence of a record means NOT collected" is the sentence being narrowed and the spec is the contract every other plan is reviewed against.
-- 2026-09-30 draft (opencode model=its_direct/pt3-claude-opus-5-1m-us): created.
+## Scope
+
+Give spec `7ckptx` R2.5 the distinction it is missing (an absent receipt for a lane that PROVABLY submitted nothing is not the same observation as an absent receipt for a lane that WROTE one), implement it as a whole-tree submission probe in the ONE shared predicate, and - because narrowing a refusal WIDENS destruction - add the blocking condition that narrowing exposes: a lane whose commits have NOT landed on the integration target must refuse teardown. Amends the spec in the same change. EXPLICITLY NOT IN SCOPE: collapsing `65cuw0`'s two interrupt-path teardown routes into one (a driver change that becomes POSSIBLE once this lands, and is its own plan), and any change to the ignored-file half of R5.5.
 
 ## Goal
 

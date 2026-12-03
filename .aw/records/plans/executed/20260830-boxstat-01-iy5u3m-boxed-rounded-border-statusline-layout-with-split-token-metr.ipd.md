@@ -1,24 +1,17 @@
+---
+id: iy5u3m
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/iy5u3m.jsonl; use `aw show iy5u3m`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Boxed rounded-border statusline layout with split token metrics and countdown headers
 
-- Date: 2026-08-30
-- Kind: child
-- Concern: The 2-line runner statusline layout lacked enclosing box-art borders, placed the stall countdown and progress source inline within the 'From start' value column causing horizontal drift, and lacked dedicated sub-columns for Total/In/Out/Cache token metrics under a unified 'Tokens' header.
-- Scope: Refactor `format_statusline_lines`, `format_statusline`, and `Statusline` in `agent_workflows/render_stream.py` to render the 4-line rounded border table box with dedicated token sub-columns and header countdown positioning, and update test suites.
-- Scope-Paths: agent_workflows/render_stream.py, tests/test_render_stream.py, tests/test_stall_countdown_display.py
-- Item-Dependencies: none
-- Status: executed
-- Set: boxstat
-- Order: 1
-- Highest E allocated: 03
-- Author: antigravity
-- Id: iy5u3m
+## Concern
 
-## Workflow history
-- 2026-08-31 executed (antigravity): Render 4-line boxed statusline with token sub-columns and countdown headers [Scope reconciliation - in-scope-unmodified agent_workflows/render_stream.py: acknowledged; in-scope-unmodified tests/test_render_stream.py: acknowledged; in-scope-unmodified tests/test_stall_countdown_display.py: acknowledged]
+The 2-line runner statusline layout lacked enclosing box-art borders, placed the stall countdown and progress source inline within the 'From start' value column causing horizontal drift, and lacked dedicated sub-columns for Total/In/Out/Cache token metrics under a unified 'Tokens' header.
 
-- 2026-08-30 draft (antigravity): created.
-- 2026-08-30 to-review (antigravity): authored complete plan.
-- 2026-08-30 approved (antigravity): human approval attested per user directive.
+## Scope
+
+Refactor `format_statusline_lines`, `format_statusline`, and `Statusline` in `agent_workflows/render_stream.py` to render the 4-line rounded border table box with dedicated token sub-columns and header countdown positioning, and update test suites.
 
 ## Goal
 

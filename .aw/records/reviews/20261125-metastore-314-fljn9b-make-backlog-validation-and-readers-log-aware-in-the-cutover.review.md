@@ -1,10 +1,9 @@
+---
+subject: fljn9b
+subject_type: ipd
+---
+<!-- aw-managed: review metadata lives in .aw/records/meta/fljn9b.jsonl; use aw show fljn9b; agents read .aw/AGENT_QUICKSTART.md -->
 # Review findings: ipd fljn9b
-
-- Subject-Id: fljn9b
-- Subject-Type: ipd
-- Reviewed-At: 2026-11-26
-- Reviewer: antigravity/gemini
-- Verdict: APPROVE WITH REVISIONS APPLIED
 
 ## Round 1
 

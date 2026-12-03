@@ -1,24 +1,17 @@
+---
+id: ee3htj
+status: not-executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/ee3htj.jsonl; use `aw show ee3htj`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Proposal from lkn1zt: Execute plan lkn1zt in a
 
-- Date: 2026-10-16
-- Kind: child
-- Concern: TODO.
-- Scope: TODO.
-- Scope-Paths: TODO (comma-separated repo-relative paths or pathspecs)
-- Item-Dependencies: unresolved
-- Status: not-executed
-- Work-Kind: followup
-- Priority: medium
-- Set: prop-lkn1zt
-- Order: 1
-- Highest E allocated: 01
-- Author: aw agy run model=Gemini-3.8-Flash-High
-- Id: ee3htj
+## Concern
 
-## Workflow history
-- 2026-10-17 not-executed (aw set): Retired: the runner auto-scaffolded this stub from lkn1zt's proposal, which only restates lkn1zt's own instruction to run it in an attended session (aw work begin lkn1zt). No new work; lkn1zt stays pending.
+TODO.
 
-- 2026-10-17 draft (aw agy run model=Gemini-3.8-Flash-High): created.
+## Scope
+
+TODO.
 
 ## Goal
 

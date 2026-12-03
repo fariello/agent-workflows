@@ -1,10 +1,9 @@
+---
+subject: fnu6kw
+subject_type: ipd
+---
+<!-- aw-managed: review metadata lives in .aw/records/meta/fnu6kw.jsonl; use aw show fnu6kw; agents read .aw/AGENT_QUICKSTART.md -->
 # Review findings: plan fnu6kw
-
-- Subject-Id: fnu6kw
-- Subject-Type: ipd
-- Reviewed-At: 2026-11-14
-- Reviewer: antigravity/gemini
-- Verdict: APPROVE WITH REVISIONS APPLIED
 
 ## Round 1
 

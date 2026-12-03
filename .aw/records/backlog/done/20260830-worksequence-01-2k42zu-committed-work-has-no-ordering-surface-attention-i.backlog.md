@@ -1,13 +1,8 @@
-- Id: 2k42zu
-- Status: done
-- Set: worksequence
-- Priority: high
-- Work-Kind: feature
-- Summary: Committed work has no ordering surface: attention is an unordered set, roadmaps are explicitly non-commitments, and Item-Dependencies orders only plans
-
-## Workflow history
-- 2026-09-05 set (aw backlog): closed by aw oc run: IPD i6015i executed (every IPD carrier is executed and this run executed .aw/records/plans/executed/20260831-worksequence-01-i6015i-rename-attention-to-aw-next-and-add-an-explicit-order-by-inc.ipd.md); evidence .aw/records/plans/executed/20260831-worksequence-01-i6015i-rename-attention-to-aw-next-and-add-an-explicit-order-by-inc.ipd.md
-
+---
+id: 2k42zu
+status: done
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/2k42zu.jsonl; use `aw show 2k42zu`; agents read .aw/AGENT_QUICKSTART.md -->
 OBSERVED 2026-08-30, when the maintainer asked for "a checklist of items we need to work through" and
 "where should we write these things down" and there was NO correct answer in the repo.
 
@@ -59,3 +54,7 @@ ordering and cross-item dependency enforcement, and it is the Set that had to be
 INTERIM PRACTICE, until this is resolved: durable ITEMS go to the backlog (so nothing is lost) and the
 ORDER lives in a gitignored `tmp/` worklist that is treated as disposable and regenerated. Two
 surfaces, different jobs. Do not commit a hand-ordered list.
+
+## Summary
+
+Committed work has no ordering surface: attention is an unordered set, roadmaps are explicitly non-commitments, and Item-Dependencies orders only plans

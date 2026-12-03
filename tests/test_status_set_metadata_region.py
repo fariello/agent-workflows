@@ -19,45 +19,33 @@ from tests.record_builder import RecordBuilder
 @pytest.fixture
 def fixture_records_tree(tmp_path: Path):
     """Build an isolated fixture tree with a quoting doc and a real plan."""
-    records_dir = tmp_path / ".aw" / "records"
-    research_dir = records_dir / "research"
-    plans_dir = records_dir / "plans"
-    research_dir.mkdir(parents=True)
-    plans_dir.mkdir(parents=True)
-
-    # Fixture 1: YAML fence declaring aaa111 / active / fxset,
+    # Fixture 1: log-backed research doc declaring aaa111 / active / fxset,
     # body quotes bbb222 / approved / otherset.
-    quoting_doc = research_dir / "20260901-test-01-aaa111-doc.research-report.md"
-    quoting_doc.write_text(
-        RecordBuilder().research(
-            id6="aaa111",
-            status="active",
-            set="fxset",
-            body="\n# Research Report\n\nThis document quotes another plan's metadata block:\n- Id: bbb222\n- Status: approved\n- Set: otherset\n",
-            text_only=True,
-        ),
-        encoding="utf-8",
+    quoting_doc = RecordBuilder(tmp_path).research(
+        id6="aaa111",
+        status="active",
+        set="fxset",
+        slug="doc",
+        when="2026-09-01",
+        body="\n# Research Report\n\nThis document quotes another plan's metadata block:\n- Id: bbb222\n- Status: approved\n- Set: otherset\n",
     )
 
-    # Fixture 2: Real plan declaring bbb222 / approved / otherset in bullet front matter.
-    real_plan = plans_dir / "20260901-test-01-bbb222-plan.ipd.md"
-    real_plan.write_text(
-        RecordBuilder().plan(
-            title="Plan Title",
-            id6="bbb222",
-            status="approved",
-            set="otherset",
-            body="Plan body.",
-            text_only=True,
-        ),
-        encoding="utf-8",
+    # Fixture 2: Real plan declaring bbb222 / approved / otherset.
+    real_plan = RecordBuilder(tmp_path).plan(
+        title="Plan Title",
+        id6="bbb222",
+        status="approved",
+        set="otherset",
+        slug="plan",
+        when="2026-09-01",
+        body="Plan body.",
     )
 
     return tmp_path, quoting_doc, real_plan
 
 
 def test_read_artifact_record_yaml_fence_declared_or_nothing(fixture_records_tree):
-    """Assert declared-or-nothing: YAML fence answers id6, status, and set_id via artifact_meta (D-6).
+    """Assert declared-or-nothing: log-backed metadata answers id6, status, and set_id via artifact_meta (D-6).
 
     The quoted body block (bbb222 / approved / otherset) must never win.
     """
@@ -65,36 +53,30 @@ def test_read_artifact_record_yaml_fence_declared_or_nothing(fixture_records_tre
     rec = status_set.read_artifact_record(quoting_doc, repo_root)
     assert rec is not None
 
-    # Declared via YAML fallback in metadata region
+    # Declared via metadata log / YAML mirror
     assert rec.id6 == "aaa111"
     assert rec.status == "active"
-    # Under D-6, set_id comes from artifact_meta (YAML set: fxset), NEVER quoted "otherset"
+    # Under D-6, set_id comes from artifact_meta (set: fxset), NEVER quoted "otherset"
     assert rec.set_id == "fxset"
     assert rec.set_id != "otherset"
 
 
 def test_read_artifact_record_bullet_frontmatter_all_fields(tmp_path: Path):
-    """Assert all three fields recover when declared in bullet front matter above quotes."""
-    records_dir = tmp_path / ".aw" / "records" / "plans"
-    records_dir.mkdir(parents=True)
-
-    bullet_doc = records_dir / "20260901-test-01-ccc333-plan.ipd.md"
-    bullet_doc.write_text(
-        RecordBuilder().plan(
-            title="Bullet Plan",
-            id6="ccc333",
-            status="draft",
-            set="bulletset",
-            body=(
-                "Body quotes another record:\n"
-                "- Id: bbb222\n"
-                "- Status: approved\n"
-                "- Set: otherset\n"
-            ),
-            raw_fields={"status": "open"},
-            text_only=True,
+    """Assert all three fields recover when declared in metadata above body quotes."""
+    bullet_doc = RecordBuilder(tmp_path).plan(
+        title="Bullet Plan",
+        id6="ccc333",
+        status="draft",
+        set="bulletset",
+        slug="plan",
+        when="2026-09-01",
+        body=(
+            "Body quotes another record:\n"
+            "- Id: bbb222\n"
+            "- Status: approved\n"
+            "- Set: otherset\n"
         ),
-        encoding="utf-8",
+        raw_fields={"status": "open"},
     )
 
     rec = status_set.read_artifact_record(bullet_doc, tmp_path)

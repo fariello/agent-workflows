@@ -1,22 +1,17 @@
+---
+id: plt26j
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/plt26j.jsonl; use `aw show plt26j`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: migration uninstall sweep untracked stale agents litter
 
-- Date: 2026-08-19
-- Kind: child
-- Concern: After the `.agents/` -> `.aw/` migration, UNTRACKED stale-tool litter (compiled `__pycache__/*.pyc` and emptied `*tools*` dir skeletons) lingers under `.agents/workflows/`. The transactional migration only moves TRACKED/inventoried content, and the leftover-disposition step preserves anything untracked, so this litter is never swept. It misleads agents into believing the legacy layout is still live (an agent tripped by reading `.agents/workflows/plan-review/plan-review.md`, which does not exist there). This plan adds CONSENT-GATED detection-and-offer-to-remove of that untracked stale-tool litter to `aw migrate-layout`'s leftover step and to `aw uninstall --deep`, without ever removing tracked or non-litter content.
-- Scope: Extend the leftover-disposition path in `agent_workflows/layout_migration.py` and the deep-cleanup path in `agent_workflows/engine.py` (surfaced via `agent_workflows/cli.py`) to DETECT untracked stale-tool litter under a migrated legacy root and OFFER it for consent-gated removal, reusing the existing keep/remove/defer leftover policy and the deep-cleanup at-risk warning. Tests in `tests/test_layout_migration.py` (and/or `tests/test_installer.py`) covering fixture detection, consent gating, and absence. No change to the tracked-content migration, host adapters, or the command shims.
-- Status: executed
-- Set: backlog-medhigh-260819
-- Order: 9
-- Highest E allocated: 05
-- Author: opencode (its_direct/pt3-claude-opus-4.8-1m-us)
-- Id: plt26j
+## Concern
 
-## Workflow history
+After the `.agents/` -> `.aw/` migration, UNTRACKED stale-tool litter (compiled `__pycache__/*.pyc` and emptied `*tools*` dir skeletons) lingers under `.agents/workflows/`. The transactional migration only moves TRACKED/inventoried content, and the leftover-disposition step preserves anything untracked, so this litter is never swept. It misleads agents into believing the legacy layout is still live (an agent tripped by reading `.agents/workflows/plan-review/plan-review.md`, which does not exist there). This plan adds CONSENT-GATED detection-and-offer-to-remove of that untracked stale-tool litter to `aw migrate-layout`'s leftover step and to `aw uninstall --deep`, without ever removing tracked or non-litter content.
 
-- 2026-08-19 executed (agy_run.py Gemini 3.7 + opencode independent-validate): E performed; agy added is_stale_tool_litter (untracked-only, scoped to .agents/workflows/, preserves local/untracked lanes, never tracked) + wired it CONSENT-GATED into the leftover keep/remove/defer policy (migrate-layout + uninstall --deep; only 'remove' sweeps, never auto-delete) + tests + closed wxz7gg. opencode INDEPENDENTLY verified the safety predicate + consent gate + tests + full serial suite 1221 passed 1 skipped + wxz7gg done. (agy status ERROR = 'context canceled' on the audit turn AFTER the work committed; uhbdt1. Committed 405f84f.)
-- 2026-08-19 draft (opencode (its_direct/pt3-claude-opus-4.8-1m-us)): created.
-- 2026-08-19 authored (opencode (its_direct/pt3-claude-opus-4.8-1m-us)): researched real cleanup/leftover code and drafted body.
-- 2026-08-19 /plan-review (opencode (its_direct/pt3-claude-opus-4.8-1m-us)): APPROVE WITH REVISIONS APPLIED; PR-09-1 status->to-review->reviewed, PR-09-2 canonical serial-runner note (E-05/V-05/required-tests). Anchors verified (layout_migration.py:347/424/452/488; engine.py:165/3399/3427/3474/3501; cli.py:2439/2510/2575). Strong data-loss guards confirmed (tracked-only orphan removal, local/untracked preservation, foreign-destination fail-close, file-only removal). OQ-01 remains non-blocking OPEN (conservative scope: __pycache__ + emptied *tools* only). Verdict per open question: REVIEWED - OPEN QUESTIONS; readiness NO-GO until the maintainer accepts the conservative litter scope at approval. Sequences after Orders 01 and 02.
+## Scope
+
+Extend the leftover-disposition path in `agent_workflows/layout_migration.py` and the deep-cleanup path in `agent_workflows/engine.py` (surfaced via `agent_workflows/cli.py`) to DETECT untracked stale-tool litter under a migrated legacy root and OFFER it for consent-gated removal, reusing the existing keep/remove/defer leftover policy and the deep-cleanup at-risk warning. Tests in `tests/test_layout_migration.py` (and/or `tests/test_installer.py`) covering fixture detection, consent gating, and absence. No change to the tracked-content migration, host adapters, or the command shims.
 
 ## Goal
 

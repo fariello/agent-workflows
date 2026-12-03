@@ -1,10 +1,9 @@
+---
+subject: wef7yo
+subject_type: ipd
+---
+<!-- aw-managed: review metadata lives in .aw/records/meta/wef7yo.jsonl; use aw show wef7yo; agents read .aw/AGENT_QUICKSTART.md -->
 # Review findings: plan wef7yo
-
-- Subject-Id: wef7yo
-- Subject-Type: ipd
-- Reviewed-At: 2026-09-29
-- Reviewer: opencode/its_direct/pt3-claude-opus-5-1m-us
-- Verdict: APPROVE WITH REVISIONS APPLIED
 
 ## Round 1
 

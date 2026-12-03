@@ -1,29 +1,17 @@
+---
+id: 8njbv5
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/8njbv5.jsonl; use `aw show 8njbv5`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Say 'no worktree remains' on a stranded-lane row whose recorded worktree is gone
 
-- Date: 2026-09-28
-- Kind: child
-- Concern: A stranded-lane row OMITS its worktree segment when the recorded tree is absent, so the reader cannot tell "this lane never had a worktree" from "the worktree was reclaimed". Those two need different next acts: the second means recovery is a BRANCH MERGE and not a tree inspection. Worse, measured here, OMISSION HAS A THIRD CAUSE that the obvious one-line fix would mislabel: `lane_worktree_display` also returns None for a tree that EXISTS outside the repository, so a marker keyed on "display is None" would assert a tree is gone when it is there.
-- Scope: Add an explicit `no worktree remains` segment to `attention.stranded_lane_drift`'s `bits` assembly, gated on the record HAVING named a worktree that is now provably ABSENT, never merely on the display being omitted. Add a shared predicate beside `runner_shared.lane_worktree_display` so the two rendering decisions cannot drift, and tests pinning the marker's presence in the reclaimed case and its ABSENCE in the never-had-one case, the tree-still-exists case, and the exists-outside-the-repository case.
-- Scope-Paths: agent_workflows/attention.py, agent_workflows/runner_shared.py, tests/test_attention.py, tests/test_runner_shared.py, .aw/records/specs/implemented/20260808-1945-01-attention-registry-and-cross-tree-status.spec.md
-- Item-Dependencies: none
-- Status: executed
-- Readiness: go-pending-approval
-- Work-Kind: followup
-- Priority: low
-- From-Backlog: aqb4dv
-- Set: strandwt
-- Order: 1
-- Highest E allocated: 04
-- Author: opencode
-- Id: 8njbv5
+## Concern
 
-## Workflow history
-- 2026-09-28 executed (aw agy run model=Gemini-3.8-Flash-High): aw agy run self-finalize: 8njbv5 verified (set strandwt, attempt 1).
-- 2026-09-28 approved (aw set): status set to approved
-- 2026-09-28 reviewed (opencode/its_direct/pt3-claude-opus-5-1m-us): /plan-review: APPROVE WITH REVISIONS APPLIED; PR-401, PR-402, PR-403, PR-404, PR-405. All twelve authored findings reproduce exactly, including all six cases of F-03, both constructed fixtures, the 34-symbol fingerprint list and the 414-character over-bound row. The design is right: keying on absence rather than on the omitted display is the correct refusal of the backlog item's proposed mechanism. Corrected three executor traps: TWO of E-03's four assertions refute the naive form, not one, so V-03 predicted the wrong failure count (new F-13); the reclaimed fixture swaps which worktree value the record carries, so E-04 must assert on the rendered detail and not on rec['worktree'] (new F-14); and F-02/F-10's live counts had already drifted, now labelled context rather than bars (new F-16). Added F-15 recording that no existing assertion covers the edited segment, OQ-04 recording the unreadable-path fail direction, and a do-not-edit fence naming lane_worktree_display and describe_lane.
+A stranded-lane row OMITS its worktree segment when the recorded tree is absent, so the reader cannot tell "this lane never had a worktree" from "the worktree was reclaimed". Those two need different next acts: the second means recovery is a BRANCH MERGE and not a tree inspection. Worse, measured here, OMISSION HAS A THIRD CAUSE that the obvious one-line fix would mislabel: `lane_worktree_display` also returns None for a tree that EXISTS outside the repository, so a marker keyed on "display is None" would assert a tree is gone when it is there.
 
-- 2026-09-28 draft (opencode): created.
-- 2026-09-28 to-review (opencode): authored from backlog item `aqb4dv`, which carries OQ-03 of executed plan `0ta5vg` (stranrep-01). Every measurement in Findings taken in this lane at HEAD `9514ff02` against the run records resolved through `attention._resolve_runs_repo_root`, not carried over from the item. The item's scope line proposed keying the marker on the omitted display; F-03 measures that this MISLABELS an existing tree outside the repository, so the plan keys on absence directly and carries the corrected reasoning in OQ-01. Spec amendment declared: `.aw/records/specs/implemented/20260808-1945-01-attention-registry-and-cross-tree-status.spec.md` F3a gains one sentence permitting the marker, and is in `- Scope-Paths:`.
+## Scope
+
+Add an explicit `no worktree remains` segment to `attention.stranded_lane_drift`'s `bits` assembly, gated on the record HAVING named a worktree that is now provably ABSENT, never merely on the display being omitted. Add a shared predicate beside `runner_shared.lane_worktree_display` so the two rendering decisions cannot drift, and tests pinning the marker's presence in the reclaimed case and its ABSENCE in the never-had-one case, the tree-still-exists case, and the exists-outside-the-repository case.
 
 ## Goal
 
@@ -83,7 +71,7 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
 | F-06 | THE TWO FUNCTIONS THIS PLAN TOUCHES ARE NOT IN THE PINNED FINGERPRINT SET, so neither edit can break the pure-move proof. `tests/fixtures/runner_shared_premove_fingerprints.json` pins 34 symbols; its lane-related entries are `_lane_records_from_state`, `build_recovery_lane_notice`, `describe_lane`, `disable_lane_prompt`, `format_lane_report` and `print_lane_interrupt_report`. Neither `lane_worktree_display` nor `stranded_lane_records` appears, and this plan edits neither pinned symbol. `0ta5vg` relied on the same reading for its own E-05. | JSON probe of the fixture's `symbols` list, filtered for `lane`/`strand`. |
 | F-07 | THE MARKER FITS THE SECTION 8.8 BOUND WITH ROOM TO SPARE. Simulating the amended assembly over all 519 records: the 514 rows that gain the marker run 185 to 223 characters against `MAX_DESCRIPTIVE_LEN` 300, so the longest has 77 characters of headroom; the segment itself costs 21 characters including its separator. One row is ALREADY over the bound at 414 characters (`aw/lane/8l8dgb`, `SUPERSEDED`), and it gains NOTHING from this change because its tree exists, so this plan neither causes nor worsens that. | Probe computing the simulated detail length for every record with and without the marker; per-group min/median/max printed. |
 | F-08 | THE PRE-EXISTING OVER-BOUND ROW IS NOT THIS PLAN'S TO FIX, and saying so is honest rather than evasive. `attention.stranded_lane_drift` never calls `attention_contract.is_safe_descriptive`, so the 300-character bound is not enforced on a lane detail today at all; `is_safe_descriptive`'s callers are in `specs`, `backlog` and `check_engine`. The 414-character row is therefore a pre-existing, separately-caused gap that predates this item. Deferred with a carrier rather than silently inherited. | `rg` for `is_safe_descriptive` across `agent_workflows/`, each call site classified; length probe from F-07. |
-| F-09 | THE ITEM'S OWN COMPATIBILITY CLAIM CHECKS OUT. Spec F8a forbids an ABSOLUTE path in any surface and F3a as amended by `0ta5vg` says an absent worktree "MUST NOT be rendered"; the marker names no path at all, so it violates neither. F3a's amended sentence is nonetheless phrased as a rendering prohibition ("the worktree segment is OMITTED when the path is absent"), which a strict reader can take to forbid printing anything in that slot, so the amendment in E-02's spec sync is needed to make the marker unambiguously permitted rather than merely unforbidden. | Read of spec F3a's worktree paragraph and F8a in `.aw/records/specs/implemented/20260808-1945-01-attention-registry-and-cross-tree-status.spec.md`. |
+| F-09 | THE ITEM'S OWN COMPATIBILITY CLAIM CHECKS OUT. Spec F8a forbids an ABSOLUTE path in any surface and F3a as amended by `0ta5vg` says an absent worktree "MUST NOT be rendered"; the marker names no path at all, so it violates neither. F3a's amended sentence is nonetheless phrased as a rendering prohibition ("the worktree segment is OMITTED when the path is absent"), which a strict reader can take to forbid printing anything in that slot, so the amendment in E-02's spec sync is needed to make the marker unambiguously permitted rather than merely unforbidden. | Read of spec F3a's worktree paragraph and F8a in `.aw/records/specs/implemented/20260808-9143a1-01-9143a1-attention-registry-and-cross-tree-status.spec.md`. |
 | F-10 | THE MARKER CHANGES ZERO ROWS ON TODAY'S REPORTED SET, and this is stated up front because it is the fact most likely to be mistaken for a reason not to do the work. `stranded_lane_drift` in this lane returns exactly ONE row (`aw/lane/8l8dgb`, `attention.lane-superseded`, `info` severity), and its worktree EXISTS, so it keeps its path segment and gains nothing. The absent-worktree records are all filtered out before rendering (`attention_only=True` reports only lanes needing attention; the live corpus is dominated by `EMPTY`). The change is forward-looking: the next genuinely stranded lane whose tree has been reclaimed is the beneficiary, and F-04 shows that shape is one `git worktree remove` away. THE ROW SET IS A LIVE POPULATION (F-16): reproduced exactly at review, including the 414-character detail, but V-02's bar is the before/after equality measured in the executing tree, never this count. | `attention.stranded_lane_drift(Path("."))` -> 1 record, printed with its rule and detail; `Counter` over `lane_state` for every record. Reproduced at review: same single row, same rule, same severity, detail length 414. |
 | F-11 | `aw attention` STAYS READ-ONLY, which spec F3a requires explicitly ("This clause adds NO write of any kind"). Both E-items add only a path-existence read and a string append; no git command, no mutation, no new subprocess. The existence read is already performed today inside `lane_worktree_display`, so this adds no filesystem call that was not already made. | Inspection of the two edits' shape against `lane_worktree_display`'s existing `_exists` call. |
 | F-12 | THE MARKER IS A RENDERING DECISION AND NOT A FILESYSTEM-DERIVED VERDICT, which is the line spec F3a draws and which this plan must not cross. `lane_worktree_display`'s docstring already states the distinction for the identical check: "The only question asked is whether ONE already-derived DISPLAY field should be rendered." The lane's `lane_state`, `landed` and `why` all still come from the run record via `classify_lane_integration`; nothing in either edit reads the filesystem to decide a classification. | Read of `lane_worktree_display`'s closing paragraph and of `stranded_lane_drift`'s record loop, confirming `rule` and `severity` derive only from `rec["lane_state"]`. |
@@ -131,7 +119,7 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
 
 ## Spec / documentation sync
 
-`.aw/records/specs/implemented/20260808-1945-01-attention-registry-and-cross-tree-status.spec.md` IS in `- Scope-Paths:` and F3a MUST be amended by one sentence.
+`.aw/records/specs/implemented/20260808-9143a1-01-9143a1-attention-registry-and-cross-tree-status.spec.md` IS in `- Scope-Paths:` and F3a MUST be amended by one sentence.
 
 WHY THE AMENDMENT IS NEEDED RATHER THAN OPTIONAL (F-09). F3a's worktree paragraph, as amended by `0ta5vg`, reads as a rendering PROHIBITION: "the worktree segment is OMITTED when the path is absent and rendered repository-relative when it is present". A strict reader takes that to forbid printing anything in that slot for an absent tree, which is exactly what this plan does print. The amendment must state that an absent recorded worktree MAY be reported by an explicit marker that names NO path, that the marker is keyed on the path being provably absent and never on the display having been omitted (because omission has other causes, F-03), and that F8a is untouched because the marker contains no path. The change is strictly NARROWING in the direction F3a already cares about: it adds information while removing none, and it forbids one wrong implementation.
 
@@ -554,7 +542,7 @@ Validation-state rule: inspect evidence in a separate pass. Do not mark a `V-*` 
       `============================= 138 passed in 15.71s =============================`
     - Targeted regression set (`python3 -m pytest tests/test_oc_runipd.py tests/test_attention_contract.py tests/test_local_leaks.py -o addopts=""`):
       `============================= 203 passed in 45.04s =============================`
-    - Spec-amendment evidence on `.aw/records/specs/implemented/20260808-1945-01-attention-registry-and-cross-tree-status.spec.md`:
+    - Spec-amendment evidence on `.aw/records/specs/implemented/20260808-9143a1-01-9143a1-attention-registry-and-cross-tree-status.spec.md`:
       History record count before: 2; history record count after: 3.
       `grep -c pr5b0t`: 1; `grep -c 0ta5vg`: 2; `grep -c 8njbv5`: 1 (all nonzero).
     - `aw check`:

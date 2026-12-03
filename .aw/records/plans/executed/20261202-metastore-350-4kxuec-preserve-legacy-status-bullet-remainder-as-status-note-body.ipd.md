@@ -1,36 +1,19 @@
+---
+id: 4kxuec
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/4kxuec.jsonl; use `aw show 4kxuec`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Preserve legacy Status bullet remainder as Status-Note body section in m0001
-
-- Date: 2026-12-02
-- Kind: child
-- Concern: During `/plan-review` of `n8c11t`, read-only inspection revealed that `agent_workflows/migrations/m0001_convert.py::build_record_log` keeps only the first whitespace-delimited token of a legacy `- Status:` bullet (`toks[0].lower()`) and silently drops any trailing annotation text (backlog `nkg7am`). Twenty-four tracked legacy executed IPDs in `.aw/records/plans/executed/` carry trailing annotations on their leading `- Status:` bullet (for example `- Status: DONE (approved + plan-reviewed twice + executed 2026-07-06; see DECISIONS D44). ...` in `qhh6mb`, `px86eh`, `4025ak`, `scowgo`, `5by84z`, `g3wg0d`, `o7ilfm`, `bl0nph`, and `bqcbnk`; backlog `nkg7am`'s raw grep of 34 hits also included walkthroughs and body-prose examples), and `agent_workflows/migrations/m0001_verify.py::verify_round_trip` checks only the status token so step 6 never detects the loss. Spec `4sd62s` AC-10 requires every legacy field value to remain recoverable after migration.
-- Scope: Mirror the existing `Date-Note` preservation pattern across `agent_workflows/migrations/m0001_convert.py` and `agent_workflows/migrations/m0001_verify.py`. First, add a pure helper `_split_legacy_status(raw: Optional[str]) -> Tuple[Optional[str], Optional[str]]` that returns `(status_token, status_note)` and reuse it for status-token and remainder extraction. Second, in `m0001_convert.build_record_log`, append `("Status-Note", status_note)` to `body_sections` when `dest.kind == "status"`, `art_type != "prompt"`, and `status_note` is non-empty (keeping staged prompts upload-ready per spec `4sd62s` AC-40). Third, in `m0001_verify.verify_round_trip`, verify verbatim preservation of `status_note` in `rewritten_text` for non-prompt records (alongside the existing `Date-Note` check). Fourth, add self-contained core behavioral tests in `tests/test_m0001_status_note.py` exercising `build_record_log`, `convert_records`, and `verify_round_trip` on synthesized fixtures (including a `qhh6mb`-shaped multi-line fixture so the test passes on both pre-cutover and post-cutover trees). Fifth, verify pre-commit-cache `ruff 0.4.4` and `mypy`, commit the three `main` files, reconcile `.aw/system/cutover/metastore-code.cutover.patch` in an isolated scratch worktree, and run final validation.
-- Scope-Paths: .aw/records/plans/pending/20261202-metastore-350-4kxuec-preserve-legacy-status-bullet-remainder-as-status-note-body.ipd.md, agent_workflows/migrations/m0001_convert.py, agent_workflows/migrations/m0001_verify.py, tests/test_m0001_status_note.py, .aw/system/cutover/metastore-code.cutover.patch
-- Item-Dependencies: executed:7qoo4v
-- Status: executed
-- Review-Depth: standard
-- Readiness: go-pending-approval
-- Short-Description: Preserve trailing text after the status token in legacy Status bullets as a Status-Note body section in m0001_convert and verify it in m0001_verify
-- Work-Kind: bug
-- Priority: high
-- From-Spec: 4sd62s
-- From-Backlog: nkg7am
-- Blocks-Release: next
-- Set: metastore
-- Order: 350
-- Highest E allocated: 05
-- Author: antigravity/gemini
-- Id: 4kxuec
 
 > Write and proofread this plan per the technical writing standard, `.aw/system/workflows/technical-writing/technical-writing.md` (`.agents/workflows/technical-writing/technical-writing.md` in a legacy-layout install), including requirement 12 (diagrams).
 
-## Workflow history
+## Concern
 
-- 2026-12-03 executed (aw agy run model=Gemini-4-Neon-High): aw agy run self-finalize: 4kxuec verified (set metastore, attempt 1).
-- 2026-12-03 approved (aw set): status set to approved
-- 2026-12-03 reviewed (aw set): /plan-review: APPROVE WITH REVISIONS APPLIED; PR-001, PR-002, PR-003
-- 2026-12-03 /plan-review (antigravity/gemini): APPROVE WITH REVISIONS APPLIED; PR-001, PR-002, PR-003 FIXED
-- 2026-12-03 to-review (aw set): Authored review-ready metastore closeout prerequisite plan ahead of 5qyba0 and cxxmyv
-- 2026-12-03 draft (antigravity/gemini): created.
+During `/plan-review` of `n8c11t`, read-only inspection revealed that `agent_workflows/migrations/m0001_convert.py::build_record_log` keeps only the first whitespace-delimited token of a legacy `- Status:` bullet (`toks[0].lower()`) and silently drops any trailing annotation text (backlog `nkg7am`). Twenty-four tracked legacy executed IPDs in `.aw/records/plans/executed/` carry trailing annotations on their leading `- Status:` bullet (for example `- Status: DONE (approved + plan-reviewed twice + executed 2026-07-06; see DECISIONS D44). ...` in `qhh6mb`, `px86eh`, `4025ak`, `scowgo`, `5by84z`, `g3wg0d`, `o7ilfm`, `bl0nph`, and `bqcbnk`; backlog `nkg7am`'s raw grep of 34 hits also included walkthroughs and body-prose examples), and `agent_workflows/migrations/m0001_verify.py::verify_round_trip` checks only the status token so step 6 never detects the loss. Spec `4sd62s` AC-10 requires every legacy field value to remain recoverable after migration.
+
+## Scope
+
+Mirror the existing `Date-Note` preservation pattern across `agent_workflows/migrations/m0001_convert.py` and `agent_workflows/migrations/m0001_verify.py`. First, add a pure helper `_split_legacy_status(raw: Optional[str]) -> Tuple[Optional[str], Optional[str]]` that returns `(status_token, status_note)` and reuse it for status-token and remainder extraction. Second, in `m0001_convert.build_record_log`, append `("Status-Note", status_note)` to `body_sections` when `dest.kind == "status"`, `art_type != "prompt"`, and `status_note` is non-empty (keeping staged prompts upload-ready per spec `4sd62s` AC-40). Third, in `m0001_verify.verify_round_trip`, verify verbatim preservation of `status_note` in `rewritten_text` for non-prompt records (alongside the existing `Date-Note` check). Fourth, add self-contained core behavioral tests in `tests/test_m0001_status_note.py` exercising `build_record_log`, `convert_records`, and `verify_round_trip` on synthesized fixtures (including a `qhh6mb`-shaped multi-line fixture so the test passes on both pre-cutover and post-cutover trees). Fifth, verify pre-commit-cache `ruff 0.4.4` and `mypy`, commit the three `main` files, reconcile `.aw/system/cutover/metastore-code.cutover.patch` in an isolated scratch worktree, and run final validation.
 
 ## Goal
 

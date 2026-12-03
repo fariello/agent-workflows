@@ -62,14 +62,7 @@ __all__ = [
 
 COMPANION_RECORD_IGNORE_PATTERNS = [
     "records/*/untracked/",
-    "records/history.jsonl",
     "records/runs/",
-    "records/plans/INDEX.json",
-    "records/plans/INDEX.md",
-    "records/research/INDEX.json",
-    "records/research/INDEX.md",
-    "records/prompts/INDEX.json",
-    "records/prompts/INDEX.md",
 ]
 
 
@@ -1518,6 +1511,28 @@ def retire_footprint(
                     actions.append(
                         f"PRESERVED {wf_readme_rel} (you edited it; left in place)"
                     )
+
+        # 2c. .aw/AGENT_QUICKSTART.md and .aw/QUICKSTART.md template-check and removal
+        for qs_rel, expected_bytes in (
+            (
+                engine.AGENT_QUICKSTART_PATH,
+                engine._AGENT_QUICKSTART_TEMPLATE.encode("utf-8"),
+            ),
+            (
+                engine.QUICKSTART_PATH,
+                engine._QUICKSTART_TEMPLATE.encode("utf-8"),
+            ),
+        ):
+            qs_path = repo / qs_rel
+            if not engine._is_preserved(qs_rel, preserve_set) and qs_path.is_file():
+                actual_bytes = qs_path.read_bytes()
+                if actual_bytes == expected_bytes:
+                    engine._uninstall_remove(repo, qs_rel, use_git)
+                    if changed_out is not None:
+                        changed_out.append(qs_rel)
+                    actions.append(f"removed {qs_rel}")
+                else:
+                    actions.append(f"PRESERVED {qs_rel} (you edited it; left in place)")
 
         # 3. .aw/inbox/ and .aw/workflow-artifacts/ directories are pruned ONLY when empty
         for d_rel in (".aw/inbox", ".aw/workflow-artifacts"):

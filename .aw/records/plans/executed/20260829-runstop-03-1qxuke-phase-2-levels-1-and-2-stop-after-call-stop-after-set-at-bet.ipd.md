@@ -1,28 +1,17 @@
+---
+id: 1qxuke
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/1qxuke.jsonl; use `aw show 1qxuke`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Phase 2: levels 1 and 2 (stop-after-call, stop-after-set) at between-turn checkpoints
 
-- Date: 2026-08-29
-- Kind: child
-- Blocks-Release: next
-- From-Backlog: kjzlgw
-- Concern: Spec c4gd2h levels 1 and 2 are the two BETWEEN-TURN stop levels: STOP-AFTER-CALL lets the in-flight IPD's agent turn finish (write outcome JSON, checkpoint ledger) then declines to dequeue the next item; STOP-AFTER-SET finishes the rest of THIS set's queue then stops before any next set. Both are the cheapest levels to implement correctly because neither interrupts a running turn, so neither can produce an indeterminate outcome (spec R20: no `unknown_outcome` items). They must exist before the turn-interrupting levels so the queue-control path is proven independently of turn interruption.
-- Scope: Implement levels 1 and 2 in BOTH drivers: consult the Phase-1 poll at the between-item checkpoint, and when a level 1 or 2 request is present, stop dequeuing at the correct boundary (next item for level 1; next SET for level 2) and end in the Phase-0 `clean_shutdown`. Record the deliberate stop in the ledger as a non-failure. Does NOT interrupt a running turn (Phases 3-4), install signal handlers, or add the CLI verb (Phase 5).
-- Scope-Paths: agent_workflows/oc_runipd.py, agent_workflows/agy_runipd.py, agent_workflows/runner_stop.py, tests/test_runner_stop_levels12.py
-- Item-Dependencies: executed:gq6m2u
-- Status: executed
-- Set: runstop
-- Order: 3
-- Highest E allocated: 05
-- Author: opencode (its_direct/pt3-claude-opus-5-1m-us)
-- Id: 1qxuke
+## Concern
 
-## Workflow history
-- 2026-08-30 executed (opencode its_direct/pt3-claude-opus-5-1m-us): Levels 1-2 (stop-after-call, stop-after-set) in BOTH drivers over one shared boundary helper; deliberate stop recorded as a non-failure on events.jsonl; honest exit-0 contract that never rewrites a queued status. 20 new tests drive the real drivers over a fake child; zero net-new full-suite failures (19 == 19 vs base). [Scope reconciliation - out-of-scope tests/test_runner_stop.py: Phase 1's placeholder scope-fence test (test_this_child_wires_no_level_behavior) explicitly reserved room for Phases 2-4 and asserted no driver consumes the poll result, which levels 1-2 must do. Consciously NARROWED per orchestrator CID-4 (updated, never deleted): the superseded poll assertions are dropped, the still-live 'no signal.signal( before Phase 5' guard is kept, and the behavior is now asserted positively in tests/test_runner_stop_levels12.py. See DECISION 04-1qxuke-D2.; in-scope-unmodified agent_workflows/agy_runipd.py: MODIFIED by this execution in commit dc6b0a80; appears unmodified only because 'aw ipd begin' had to be re-run after that commit (stale-digest gate) which re-froze base_head to it. NOT 'not-needed' - the suggested wording would be false.; in-scope-unmodified agent_workflows/oc_runipd.py: MODIFIED by this execution in commit dc6b0a80; appears unmodified only because 'aw ipd begin' had to be re-run after that commit (stale-digest gate) which re-froze base_head to it. NOT 'not-needed' - the suggested wording would be false.; in-scope-unmodified agent_workflows/runner_stop.py: MODIFIED by this execution in commit dc6b0a80; appears unmodified only because 'aw ipd begin' had to be re-run after that commit (stale-digest gate) which re-froze base_head to it. NOT 'not-needed' - the suggested wording would be false.; in-scope-unmodified tests/test_runner_stop_levels12.py: MODIFIED by this execution in commit dc6b0a80; appears unmodified only because 'aw ipd begin' had to be re-run after that commit (stale-digest gate) which re-froze base_head to it. NOT 'not-needed' - the suggested wording would be false.]
-- 2026-08-29 approved (aw set): status set to approved
-- 2026-08-29 /plan-review (OpenCode/its_direct/pt3-claude-opus-5-1m-us): APPROVE WITH REVISIONS APPLIED; PR-301..PR-306. Two BLOCKERs, both verified by running the real code rather than reading it. (1) The plan demanded "exit 0" four times (spec A1/A4), but `run_queue` ends `return 0 if all(item["status"] in SUCCESS_STATES ...) else 1` (`oc_runipd.py:2653`, `SUCCESS_STATES` at :90) and a deliberate stop intentionally leaves items `queued`; evaluated directly, `['executed','queued','queued']` returns 1, so no E-item made the plan's own acceptance criteria reachable. Added E-05/V-05 owning an honest deliberate-stop exit path, with V-05 requiring the queue to STILL show `queued` next to the 0 so the exit cannot be bought by laundering statuses (spec R22). (2) E-02 treated "the rest of THIS set" as self-evident, but the runtime dequeue is DEPENDENCY-ordered, not set-ordered (`:2500-2505` scans the whole queue), so sets interleave: demonstrated against the real `dependency_status` that with set A's next item blocked, the driver's next pick is a set-B item, meaning the in-flight set jumps A -> B while A still has queued work. E-02 now captures the current `setid` at request-observation time and leaves other-set items queued even when runnable, with the interleaved case pinned in its expected outcome and recorded as resolved OQ-02. Also pinned the ledger substrate concretely (`events.jsonl` via `append_jsonl`, NOT `run_ledger_store.py`, which neither driver imports), corrected the R4 invariant assertion to match `2ouj70`'s observe-and-report semantics (unchanged tree, not clean tree), switched full-suite evidence to `make test-all` since a bare `pytest -q` deselects the `slow` subprocess class these tests belong to, and replaced the false "Under-scope: none".
-- 2026-08-29 reviewed (aw set): status set to reviewed
-- 2026-08-29 to-review (aw set): Authored review-ready from spec c4gd2h (graduation of backlog kjzlgw).
+Spec c4gd2h levels 1 and 2 are the two BETWEEN-TURN stop levels: STOP-AFTER-CALL lets the in-flight IPD's agent turn finish (write outcome JSON, checkpoint ledger) then declines to dequeue the next item; STOP-AFTER-SET finishes the rest of THIS set's queue then stops before any next set. Both are the cheapest levels to implement correctly because neither interrupts a running turn, so neither can produce an indeterminate outcome (spec R20: no `unknown_outcome` items). They must exist before the turn-interrupting levels so the queue-control path is proven independently of turn interruption.
 
-- 2026-08-29 draft (opencode (its_direct/pt3-claude-opus-5-1m-us)): created.
+## Scope
+
+Implement levels 1 and 2 in BOTH drivers: consult the Phase-1 poll at the between-item checkpoint, and when a level 1 or 2 request is present, stop dequeuing at the correct boundary (next item for level 1; next SET for level 2) and end in the Phase-0 `clean_shutdown`. Record the deliberate stop in the ledger as a non-failure. Does NOT interrupt a running turn (Phases 3-4), install signal handlers, or add the CLI verb (Phase 5).
 
 ## Goal
 

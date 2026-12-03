@@ -1,15 +1,8 @@
-- Id: 0zja9r
-- Status: done
-- Set: 0zja9r
-- Priority: medium
-- Work-Kind: bug
-- Summary: runner_shared._reset_item_for_retry treats _run_git's 3-tuple as a string, so the non-lane holds_work branch is always truthy
-
-## Workflow history
-- 2026-09-25 done (aw set): OBSOLETE at 877545fc, closed during graduate-top10 triage: duplicate of tsfk8a; fixed by intrecon plan 87jnym
-- 2026-09-18 open (aw set): Gated on next per the every-live-bug-gates-the-release rule (AGENTS.md); backfilled by nobugship rgaasb E-04.
-- 2026-09-17 created (aw backlog): runner_shared._reset_item_for_retry treats _run_git's 3-tuple as a string, so the non-lane holds_work branch is always truthy
-
+---
+id: 0zja9r
+status: done
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/0zja9r.jsonl; use `aw show 0zja9r`; agents read .aw/AGENT_QUICKSTART.md -->
 MEASURED at HEAD 1171f7b2, and PRE-EXISTING (not introduced by plan pr5b0t; the same code is at HEAD, line 2734 there).
 
 WHERE: agent_workflows/runner_shared.py, in the retry-reset path, the branch taken when there is NO lane:
@@ -24,3 +17,7 @@ CORRECT SHAPE: unpack it, e.g. rc, out, _err = _run_git(repo, ['status', '--porc
 WHY IT MATTERS: the branch decides whether an interrupted item is reset to queued as if it never ran, i.e. whether work is discarded. A crash there is safer than a wrong answer, but neither is acceptable on a work-preservation path.
 
 FOUND BY: plan pr5b0t (lanestrand-01) while adding the stranded-lane predicate to the same module; reported rather than fixed, since it is outside that plan's Scope-Paths intent and its own contract forbids opportunistic scope.
+
+## Summary
+
+runner_shared._reset_item_for_retry treats _run_git's 3-tuple as a string, so the non-lane holds_work branch is always truthy

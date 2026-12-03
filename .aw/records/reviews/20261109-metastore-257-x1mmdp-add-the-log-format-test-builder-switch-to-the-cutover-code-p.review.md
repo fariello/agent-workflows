@@ -1,10 +1,9 @@
+---
+subject: x1mmdp
+subject_type: ipd
+---
+<!-- aw-managed: review metadata lives in .aw/records/meta/x1mmdp.jsonl; use aw show x1mmdp; agents read .aw/AGENT_QUICKSTART.md -->
 # Review findings: plan x1mmdp
-
-- Subject-Id: x1mmdp
-- Subject-Type: ipd
-- Reviewed-At: 2026-11-26
-- Reviewer: antigravity/gemini
-- Verdict: APPROVE WITH REVISIONS APPLIED
 
 ## Round 1
 

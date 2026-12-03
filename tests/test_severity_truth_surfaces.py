@@ -50,21 +50,18 @@ def test_doctor_summary_bucket_count_conservation(tmp_path: Path) -> None:
     repo = init_repo(tmp_path / "doctor_repo")
 
     # Plant a research doc that produces an unbucketed finding (adopted-without-consumer)
-    r_dir = repo / ".aw" / "records" / "research"
-    r_dir.mkdir(parents=True)
-    doc = r_dir / "20260901-testset-01-tst001-test-doc.research-report.md"
-    doc.write_text(
-        RecordBuilder().research(
-            id6="tst001",
-            title="Test Doc",
-            status="active",
-            outcome="adopted",
-            consumed_by=[],
-            model="test-model",
-            body="\n# Test Doc\n",
-            text_only=True,
-        ),
-        encoding="utf-8",
+    RecordBuilder(repo).research(
+        when="2026-09-01",
+        set="testset",
+        order=1,
+        slug="test-doc",
+        id6="tst001",
+        title="Test Doc",
+        status="active",
+        outcome="adopted",
+        consumed_by=[],
+        model="test-model",
+        body="\n# Test Doc\n",
     )
 
     proc = run_cli_inproc(["doctor"], cwd=repo)
@@ -101,16 +98,18 @@ def test_attention_diagnostic_preserves_drift_severity_and_exit_code(
     assert ".aw/worktrees" not in str(repo)
 
     # Plant an executed plan
-    plan_dir = repo / ".aw" / "records" / "plans" / "executed"
-    plan_dir.mkdir(parents=True, exist_ok=True)
-    (plan_dir / "20260101-set-01-3brgb6-slug.ipd.md").write_text(
-        RecordBuilder().plan(
-            title="probe", id6="3brgb6", status="executed", text_only=True
-        ),
-        encoding="utf-8",
+    RecordBuilder(repo).plan(
+        when="2026-01-01",
+        set="set",
+        order=1,
+        slug="slug",
+        title="probe",
+        id6="3brgb6",
+        status="executed",
+        disposition="executed",
     )
     subprocess.run(
-        ["git", "add", ".aw/records/plans/executed"],
+        ["git", "add", ".aw/records"],
         cwd=repo,
         check=True,
         capture_output=True,

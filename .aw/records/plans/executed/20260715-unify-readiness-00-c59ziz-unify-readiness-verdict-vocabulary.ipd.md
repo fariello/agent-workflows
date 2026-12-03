@@ -1,62 +1,28 @@
+---
+id: c59ziz
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/c59ziz.jsonl; use `aw show c59ziz`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Unify the review readiness verdict vocabulary and add a positive "GO - PENDING HUMAN APPROVAL" state
 
-- Date: 2026-07-15
-- Concern: usability / consistency of the review workflows' own output (naive-user clarity). Today a plan
-  that PASSED review but merely awaits human sign-off is reported as `NO-GO` (plan-review.md:370:
-  "A plan may be `Status: reviewed` and still be `NO-GO`"). To a naive reader `NO-GO` reads like failure,
-  when the true state is "reviewed clean, just needs your signature". Separately, the GO/NO-GO vocabulary
-  is defined INDEPENDENTLY in 5 workflows with pre-existing drift (`CONDITIONAL GO` vs `CONDITIONAL-GO`;
-  two-way vs three-way scales; disagreement on whether human approval is folded into GO). This IPD makes
-  the headline positive and unifies the vocabulary.
-- Scope: workflow-body Markdown that DEFINES or EMITS the readiness verdict across plan-review,
-  plan-review-long, verify-execution, verify, release-review, plus shared templates and plans-README;
-  the one manifest description that carries GO/NO-GO text (`index.md`) and its regenerated shims; a
-  DECISIONS entry (D80; D79 was taken by the executed IPD 1502-01) and CHANGELOG. NO code logic change (the shim generator `shim_body` is untouched;
-  only the manifest description string it copies changes). Historical records under `workflow-artifacts/`
-  and `.agents/plans/executed/` are NOT touched.
-- Status: executed
-- Approval: approved by Gabriele 2026-07-15 (interactive)
-- Author: opencode (its_direct/pt3-claude-opus-4.8-1m-us)
-- Id: c59ziz
-- Set: unify-readiness (unify readiness verdict vocabulary)
-- Order: 0
+## Concern
 
-## Workflow history
+usability / consistency of the review workflows' own output (naive-user clarity). Today a plan
+that PASSED review but merely awaits human sign-off is reported as `NO-GO` (plan-review.md:370:
+"A plan may be `Status: reviewed` and still be `NO-GO`"). To a naive reader `NO-GO` reads like failure,
+when the true state is "reviewed clean, just needs your signature". Separately, the GO/NO-GO vocabulary
+is defined INDEPENDENTLY in 5 workflows with pre-existing drift (`CONDITIONAL GO` vs `CONDITIONAL-GO`;
+two-way vs three-way scales; disagreement on whether human approval is folded into GO). This IPD makes
+the headline positive and unifies the vocabulary.
 
-- 2026-07-15 to-review (its_direct/pt3-claude-opus-4.8-1m-us): raised when the maintainer noted that a
-  clean plan reported as `NO-GO until human sign-off` reads wrong to a naive user, and that other
-  projects say "GO pending human approval". A thorough `explore` inventory (below) confirmed 5
-  independent definitions, no single source of truth, pre-existing `CONDITIONAL GO`/`CONDITIONAL-GO`
-  drift, and that release-review ALREADY uses the preferred model (verdict + separate human consent).
-  Maintainer chose: unify across all workflows; standard positive value = `GO - PENDING HUMAN APPROVAL`.
-  Complete proposal; born to-review.
-- 2026-07-15 /plan-review (its_direct/pt3-claude-opus-4.8-1m-us): APPROVE WITH REVISIONS APPLIED.
-  Re-verified claims against CURRENT source (line anchors plan-review.md:353, verify-execution.md:118/155,
-  release-review final-response DECISION block all hold). Findings driven by the fact that IPD 1502-01
-  EXECUTED between this plan's drafting and review: PR-001 (HIGH) the plan claimed DECISIONS `D79`, but
-  1502-01's erratum now OWNS D79 (DECISIONS.md:2087); corrected all three references to D80 (next free)
-  to avoid re-creating the exact duplicate-number bug. PR-002 (MEDIUM) the plan listed three
-  `CONDITIONAL-GO` hyphen sites incl. `cold-start-orientation.md:47`, but only TWO remain
-  (`verify/verify.md:93`, `08-final-ship-review.md:53`); corrected the list and instructed a fresh grep at
-  execution. Resolved OQ1 (verify-execution does NOT adopt the new token; different axis) and OQ2 (dash
-  form is canonical) from evidence/principle; OQ3 (release timing) is a non-blocking lean. META NOTE: this
-  IPD edits the plan-review workflow's OWN readiness rubric (redefines NO-GO, adds GO - PENDING HUMAN
-  APPROVAL); that is the intended effect and is a conscious change to the reviewer's contract, not an
-  accident. No BLOCKER/HIGH left unfixed. Status -> reviewed (reviewed != approved; awaits human sign-off).
-- 2026-07-15 approved by Gabriele (interactive), then EXECUTED (its_direct/pt3-claude-opus-4.8-1m-us).
-  Applied the unified readiness vocabulary + `GO - PENDING HUMAN APPROVAL` to `plan-review/plan-review.md`
-  (readiness rubric + REVIEWED report line) and `plan-review-long/03-resolve-and-finalize.md` +
-  `report-template.md` (parity); fixed `CONDITIONAL-GO` -> `CONDITIONAL GO` in `verify/verify.md:93` and
-  `release-review/08-final-ship-review.md:53`; added DECISIONS D80 and a CHANGELOG bullet. DEVIATIONS
-  (recorded, per OQ1 and the plan's own step notes, NOT silent): verify-execution KEEPS its own binary
-  "truly executed?" GO/NO-GO (different axis) so it, its `index.md` manifest description, and its shims
-  were left UNCHANGED and NO shim regeneration was needed; release-review's release DECISION block and the
-  README/ARCHITECTURE `GO/NO-GO` mentions are release-context (already consent-separated) so they received
-  only the spelling fix / no change; the plans-READMEs' open-question=NO-GO clause was already correct and
-  left byte-identical. VALIDATION (actual): `python -m pytest -q` -> "229 passed, 1 skipped in 51.16s"
-  (includes packaging/shim tests, which pass, confirming no shim drift). Greps: 0 `CONDITIONAL-GO`, 0
-  clean-plan-NO-GO phrasing, new token present in both plan-review rubrics, plans-READMEs byte-identical,
-  D80 latest, 0 em/en dashes in edited files. Status -> executed; git mv to executed/.
+## Scope
+
+workflow-body Markdown that DEFINES or EMITS the readiness verdict across plan-review,
+plan-review-long, verify-execution, verify, release-review, plus shared templates and plans-README;
+the one manifest description that carries GO/NO-GO text (`index.md`) and its regenerated shims; a
+DECISIONS entry (D80; D79 was taken by the executed IPD 1502-01) and CHANGELOG. NO code logic change (the shim generator `shim_body` is untouched;
+only the manifest description string it copies changes). Historical records under `workflow-artifacts/`
+and `.agents/plans/executed/` are NOT touched.
 
 ## Project conventions discovered (Step 0, VERIFIED via explore inventory + source)
 

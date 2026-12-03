@@ -1,22 +1,17 @@
+---
+id: wl6c7z
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/wl6c7z.jsonl; use `aw show wl6c7z`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: create the releases record class and tree
 
-- Date: 2026-08-18
-- Kind: child
-- Concern: awrelease Order 01 (spec 20260818-1525-03, RELEASE BLOCKER; TODO item 35). Create the new `.aw/records/releases/` record class + tree so a release is a first-class artifact (a thin ship-gate anchor). This Order adds the CLASS plumbing (enum, subpath, facet, attention mapping, README, installer scaffolding) + a minimal release-record creator/validator. The `Blocks-Release` gate field + setter is Order 02; docs are Order 03.
-- Scope: `agent_workflows/record_producers.py` (RecordClass + subpaths), `agent_workflows/plans_refs.py` + `.aw/system/workflows/setup-repo/tools/normalize_plan_names.py` (add the `release` facet), `agent_workflows/attention_contract.py` (a _RELEASES_MAP + register), `agent_workflows/engine.py` (scaffold the dir), a new `.aw/records/releases/README.md`, and tests. IN: everything needed for `.aw/records/releases/*.release.md` to be a recognized, scaffolded, attention-visible class + a way to create/validate a release record. OUT: the `Blocks-Release:` item field + setter (Order 02); AGENTS.md docs (Order 03); attention SURFACING of release blockers (awdoctor Set).
-- Status: executed
-- Set: awrelease
-- Order: 1
-- Highest E allocated: 06
-- Author: opencode Opus 4.8 (its_direct/pt3-claude-opus-4.8-1m-us)
-- Id: wl6c7z
+## Concern
 
-## Workflow history
+awrelease Order 01 (spec 20260818-jhptv3-03, RELEASE BLOCKER; TODO item 35). Create the new `.aw/records/releases/` record class + tree so a release is a first-class artifact (a thin ship-gate anchor). This Order adds the CLASS plumbing (enum, subpath, facet, attention mapping, README, installer scaffolding) + a minimal release-record creator/validator. The `Blocks-Release` gate field + setter is Order 02; docs are Order 03.
 
-- 2026-08-18 draft (opencode Opus 4.8 (its_direct/pt3-claude-opus-4.8-1m-us)): created.
-- 2026-08-18 authored (opencode Opus 4.8): Medium-grade from spec 20260818-1525-03 + investigation (RecordClass record_producers.py:85; _RECORD_CLASS_SUBPATHS:125; ARTIFACT_TYPE_FACETS plans_refs.py:33 + normalize_plan_names.py:113; CLASS_MAPS attention_contract.py:249; _record_scaffold_dirs engine.py:3780; DOCS_SUBDIRS engine.py:3726).
-- 2026-08-18 /plan-review (opencode Opus 4.8, RIGOROUS): APPROVE WITH REVISIONS APPLIED. Verified RecordClass/subpath/facet/CLASS_MAPS/scaffold anchors. PR-001 (MEDIUM): E-04/E-06 missed that DOCS_SUBDIRS is DUPLICATED (engine.py:3726 + normalize_plan_names.py:77) with a drift-guard test (test_normalize_plan_names.py:430) that FAILS unless both get `releases`, and that _record_scaffold_dirs is a hand-maintained two-branch dict (only the aw branch needs releases; no legacy form). Made E-04/E-06 explicit. GO - PENDING HUMAN APPROVAL.
-- 2026-08-18 executed (opencode Opus 4.8): E-01..E-06 performed, V pass; new releases record class fully wired (enum/subpath/facet/attention/scaffold/deep-cleanup/README/releases.py); full serial suite 1062 passed 1 skipped.
+## Scope
+
+`agent_workflows/record_producers.py` (RecordClass + subpaths), `agent_workflows/plans_refs.py` + `.aw/system/workflows/setup-repo/tools/normalize_plan_names.py` (add the `release` facet), `agent_workflows/attention_contract.py` (a _RELEASES_MAP + register), `agent_workflows/engine.py` (scaffold the dir), a new `.aw/records/releases/README.md`, and tests. IN: everything needed for `.aw/records/releases/*.release.md` to be a recognized, scaffolded, attention-visible class + a way to create/validate a release record. OUT: the `Blocks-Release:` item field + setter (Order 02); AGENTS.md docs (Order 03); attention SURFACING of release blockers (awdoctor Set).
 
 ## Goal
 
@@ -114,7 +109,7 @@ sites (they are duplicated). Run the full suite after E-05. Do not change unrela
 
 ## Spec / documentation sync
 
-The releases README is created (E-04). AGENTS.md BLOCKS-RELEASE documentation is Order 03. No spec transition here (orchestrator advances spec 20260818-1525-03 when the Set completes).
+The releases README is created (E-04). AGENTS.md BLOCKS-RELEASE documentation is Order 03. No spec transition here (orchestrator advances spec 20260818-jhptv3-03 when the Set completes).
 
 ## Open questions
 

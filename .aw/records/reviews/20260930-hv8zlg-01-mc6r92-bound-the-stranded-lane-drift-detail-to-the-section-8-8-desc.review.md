@@ -1,11 +1,9 @@
+---
+subject: mc6r92
+subject_type: ipd
+---
+<!-- aw-managed: review metadata lives in .aw/records/meta/mc6r92.jsonl; use aw show mc6r92; agents read .aw/AGENT_QUICKSTART.md -->
 # Review findings: plan mc6r92
-
-- Subject-Id: mc6r92
-- Subject-Type: ipd
-- Reviewed-At: 2026-09-30
-- Reviewer: opencode/its_direct/pt3-claude-opus-5-1m-us
-- Verdict: APPROVE WITH REVISIONS APPLIED
-- Findings: PR-1101 (HIGH, fixed), PR-1102 (HIGH, fixed), PR-1103 (MEDIUM, fixed), PR-1104 (MEDIUM, fixed), PR-1105 (MEDIUM, fixed), PR-1106 (LOW, fixed)
 
 ## Round 1
 

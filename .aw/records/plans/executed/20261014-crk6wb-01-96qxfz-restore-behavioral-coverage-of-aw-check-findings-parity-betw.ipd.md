@@ -1,30 +1,17 @@
+---
+id: 96qxfz
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/96qxfz.jsonl; use `aw show 96qxfz`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Restore behavioral coverage of aw check findings parity between CI and local invocations
 
-- Date: 2026-10-14
-- Kind: child
-- Concern: Backlog `crk6wb`: commit `19313eed` deleted `tests/test_ci_check_parity.py`, whose `TestCiLocalParity` class was the only behavioral guard that a CI-shaped `aw check` invocation and a local one on the SAME tree yield the same findings `(rule, location)` and the same exit code. Plan `ev7t1w` (site S-06, verdict RETIRE-UNGUARDED) recorded the hole, and the `check_engine.check_scope_drift` docstring still says "no live guard currently asserts this parity".
-- Scope: Add one new outcome test module, `tests/test_check_ci_local_parity.py`, that drives `python -m agent_workflows check <type> --agent` as subprocesses over seeded temporary git repos in the two invocation shapes (CI shape: cwd is the repo, `CI`/`GITHUB_ACTIONS` set, no `--dir`; local shape: `--dir <repo>` from a different cwd, those variables unset) for the four types the CI `attention-check` job gates (`plans`, `releases`, `backlog`, `release-gates`), and asserts equal finding sets and exit codes, a fail-closed exit on a seeded violation, and a zero exit on a clean tree. Update the one stale docstring sentence in `check_engine.check_scope_drift` to name the new guard. DOES NOT restore the deleted workflow-text assertions (`TestCiWorkflowInvokesShippedEngine`, which read `.github/workflows/tests.yml` by substring) or the CODEOWNERS/branch-protection doc substring tests, since those are text pins forbidden by P16; DOES NOT change `check_engine` behavior or `.github/workflows/tests.yml`.
-- Scope-Paths: tests/test_check_ci_local_parity.py, agent_workflows/check_engine.py
-- Item-Dependencies: none
-- From-Spec: none
-- Status: executed
-- Readiness: go-pending-approval
-- Work-Kind: chore
-- Priority: low
-- From-Backlog: crk6wb
-- Set: crk6wb
-- Order: 1
-- Highest E allocated: 05
-- Author: opencode its_direct/pt3-claude-opus-5.5-1m-us
-- Id: 96qxfz
+## Concern
 
-## Workflow history
-- 2026-10-16 executed (aw agy run model=Gemini-3.8-Flash-High): aw agy run self-finalize: 96qxfz verified (set crk6wb, attempt 1).
-- 2026-10-15 approved (aw set): status set to approved
-- 2026-10-15 reviewed (aw set): /plan-review: APPROVE WITH REVISIONS APPLIED; PR-001..PR-005
-- 2026-10-15 /plan-review (opencode its_direct/pt3-claude-opus-5.5-1m-us): APPROVE WITH REVISIONS APPLIED; PR-001..PR-005 fixed (review record 20261014-crk6wb-01-96qxfz)
-- 2026-10-14 draft (opencode): created.
-- 2026-10-14 to-review (opencode): authored from backlog crk6wb; review-ready.
+Backlog `crk6wb`: commit `19313eed` deleted `tests/test_ci_check_parity.py`, whose `TestCiLocalParity` class was the only behavioral guard that a CI-shaped `aw check` invocation and a local one on the SAME tree yield the same findings `(rule, location)` and the same exit code. Plan `ev7t1w` (site S-06, verdict RETIRE-UNGUARDED) recorded the hole, and the `check_engine.check_scope_drift` docstring still says "no live guard currently asserts this parity".
+
+## Scope
+
+Add one new outcome test module, `tests/test_check_ci_local_parity.py`, that drives `python -m agent_workflows check <type> --agent` as subprocesses over seeded temporary git repos in the two invocation shapes (CI shape: cwd is the repo, `CI`/`GITHUB_ACTIONS` set, no `--dir`; local shape: `--dir <repo>` from a different cwd, those variables unset) for the four types the CI `attention-check` job gates (`plans`, `releases`, `backlog`, `release-gates`), and asserts equal finding sets and exit codes, a fail-closed exit on a seeded violation, and a zero exit on a clean tree. Update the one stale docstring sentence in `check_engine.check_scope_drift` to name the new guard. DOES NOT restore the deleted workflow-text assertions (`TestCiWorkflowInvokesShippedEngine`, which read `.github/workflows/tests.yml` by substring) or the CODEOWNERS/branch-protection doc substring tests, since those are text pins forbidden by P16; DOES NOT change `check_engine` behavior or `.github/workflows/tests.yml`.
 
 ## Goal
 

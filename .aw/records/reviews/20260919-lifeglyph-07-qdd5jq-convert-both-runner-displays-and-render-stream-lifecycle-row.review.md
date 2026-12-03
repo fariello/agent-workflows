@@ -1,11 +1,13 @@
+---
+subject: qdd5jq
+subject_type: ipd
+---
+<!-- aw-managed: review metadata lives in .aw/records/meta/qdd5jq.jsonl; use aw show qdd5jq; agents read .aw/AGENT_QUICKSTART.md -->
 # Review findings: plan qdd5jq
 
-- Subject-Id: qdd5jq
-- Subject-Type: ipd
-- Reviewed-At: 2026-09-19
-- Reviewer: opencode/its_direct-pt3-claude-opus-5-1m-us
-- Verdict: APPROVE WITH REVISIONS APPLIED
-- Readiness: go-pending-approval
+## Readiness
+
+go-pending-approval
 
 ## Round 1
 

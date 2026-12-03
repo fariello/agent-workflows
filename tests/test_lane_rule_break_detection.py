@@ -17,6 +17,7 @@ from __future__ import annotations
 
 import json
 import os
+import re
 import shutil
 import stat
 import subprocess
@@ -29,33 +30,114 @@ from unittest import mock
 
 from agent_workflows import agy_runipd, artifact_meta, oc_runipd, runner_shared
 from tests import support
-from tests.test_oc_runipd import _init_repo_with_conforming_plan
+from tests.record_builder import RecordBuilder
+from tests.repo_template import copy_template_repo
+
+_CONFORMING_BODY = (
+    "## Goal\n\n"
+    "Demo goal sentence.\n\n"
+    "## Detailed Implementation Checklist (TODO)\n\n"
+    "Execution-state rule: mark an `E-*` item complete only after performing the action. That mark is not validation.\n\n"
+    "### Task group 1: demo\n\n"
+    "- [x] E-01 Create the demo file.\n"
+    "  - Depends on: none\n"
+    "  - Expected outcome: the demo file exists.\n"
+    "  - Execution state: performed\n\n"
+    "## Project conventions discovered (Step 0)\n\n"
+    "- demo convention.\n\n"
+    "## Findings\n\n"
+    "demo findings.\n\n"
+    "## Proposed changes (ordered, validatable)\n\n"
+    "1. src/demo.txt: create it.\n\n"
+    "## Deferred / out of scope (with reason)\n\n"
+    "none.\n\n"
+    "## Scope check\n\n"
+    "- Over-scope: none.\n"
+    "- Under-scope: none.\n\n"
+    "## Required tests / validation\n\n"
+    "Manual check that src/demo.txt exists.\n\n"
+    "## Spec / documentation sync\n\n"
+    "N/A: demo only.\n\n"
+    "## Open questions\n\n"
+    "### OQ-01: none?\n\n"
+    "- Blocking: no\n"
+    "- Status: resolved\n"
+    "- Owner: none\n"
+    "- Resolution or deferral rationale: none.\n\n"
+    "## Validation and cross-check (verify before reporting done)\n\n"
+    "Validation-state rule: inspect evidence in a separate pass.\n\n"
+    "- [x] V-01 validates E-01\n"
+    "  - Required evidence: src/demo.txt present.\n"
+    "  - Observed evidence: src/demo.txt present.\n"
+    "  - Result: pass\n\n"
+    "## Approval and execution gate\n\n"
+    "- Size assessment: standard\n"
+    "- Cohesion rationale: not required\n\n"
+    "Execution contract: commit path-scoped; do not push."
+)
 
 
-def _set_plan_status(
-    text: str,
-    status: str,
-    *,
-    history: bool = False,
-    day: str = "2026-10-12",
-    actor: str = "aw set",
-    message: str | None = None,
-) -> str:
-    ev: dict[str, object] = {"op": "transition", "to": status}
-    if message is not None:
-        ev["message"] = message
-    return artifact_meta.render_legacy_text(
-        text,
-        [ev],
-        record_type="ipd",
-        render=artifact_meta.LegacyRender(
-            tag=status,
-            day=day,
-            actor_label=actor,
-            status=status,
-            history=history,
-        ),
+def _init_repo_with_conforming_plan(repo: Path, id6: str = "det001") -> Path:
+    """Create a git repo (with .aw/state gitignored) holding one approved, log-format conforming plan."""
+    copy_template_repo(repo)
+    (repo / ".gitignore").write_text(
+        ".aw/state/\n.aw/worktrees/\n.aw/records/runs/\n", encoding="utf-8"
     )
+    plan = Path(
+        RecordBuilder(repo).plan(
+            title="Demo self-finalize",
+            when="2026-08-28",
+            plan_role="child",
+            scope_paths="src/",
+            item_dependencies="none",
+            status="approved",
+            disposition="pending",
+            set="demo",
+            order=1,
+            slug="demo",
+            highest_e_allocated="01",
+            priority="medium",
+            work_kind="chore",
+            author="test",
+            id6=id6,
+            approval="2026-08-28, recorded via aw ipd set: status set to approved",
+            readiness="go-pending-approval",
+            body=_CONFORMING_BODY,
+        )
+    )
+    subprocess.run(["git", "add", "-A"], cwd=repo, check=True)
+    subprocess.run(["git", "commit", "-qm", "initial"], cwd=repo, check=True)
+    return plan
+
+
+def _hand_edit_mirror_status(plan_file: Path, new_status: str) -> None:
+    """Mutate only the in-file YAML mirror ``status:`` line without updating ``meta/<id6>.jsonl``."""
+    text = plan_file.read_text(encoding="utf-8")
+    updated, count = re.subn(
+        r"(?m)^status:\s*\S+.*$", f"status: {new_status}", text, count=1
+    )
+    if count != 1:
+        raise AssertionError(
+            f"expected exactly one YAML mirror status line in {plan_file}, got {count}"
+        )
+    plan_file.write_text(updated, encoding="utf-8")
+
+
+def _insert_after_mirror(text: str, note: str) -> str:
+    """Insert ``note`` into the markdown body after the leading YAML mirror and managed banner."""
+    lines = text.splitlines(keepends=True)
+    idx = 0
+    if lines and lines[0].strip() == "---":
+        idx = 1
+        while idx < len(lines) and lines[idx].strip() != "---":
+            idx += 1
+        if idx < len(lines):
+            idx += 1
+    while idx < len(lines) and (
+        not lines[idx].strip() or lines[idx].lstrip().startswith("<!-- aw-managed:")
+    ):
+        idx += 1
+    return "".join(lines[:idx]) + note + "".join(lines[idx:])
 
 
 _HOSTS = (
@@ -275,13 +357,8 @@ class LaneRuleBreakDetectionTests(unittest.TestCase):
                         (wt / ".aw" / "records" / "plans" / "pending").glob("*det001*")
                     )
                     if call_count == 1:
-                        # Attempt 1: Hand-edit status without a history line
-                        text = _set_plan_status(
-                            plan_file.read_text(encoding="utf-8"),
-                            "to-review",
-                            history=False,
-                        )
-                        plan_file.write_text(text, encoding="utf-8")
+                        # Attempt 1: Hand-edit YAML mirror status without updating meta/<id6>.jsonl
+                        _hand_edit_mirror_status(plan_file, "to-review")
                         subprocess.run(
                             ["git", "commit", "-qam", "hand edit status"],
                             cwd=wt,
@@ -289,12 +366,7 @@ class LaneRuleBreakDetectionTests(unittest.TestCase):
                         )
                     else:
                         # Attempt 2: Revert hand edit back to approved
-                        text = _set_plan_status(
-                            plan_file.read_text(encoding="utf-8"),
-                            "approved",
-                            history=False,
-                        )
-                        plan_file.write_text(text, encoding="utf-8")
+                        _hand_edit_mirror_status(plan_file, "approved")
                         # Also create demo.txt so execution succeeds
                         (wt / "src").mkdir(parents=True, exist_ok=True)
                         (wt / "src" / "demo.txt").write_text("done", encoding="utf-8")
@@ -333,7 +405,8 @@ class LaneRuleBreakDetectionTests(unittest.TestCase):
                     runner_shared.UNTOOLED_STATUS_REFUSAL_CODE,
                 )
                 self.assertIn(
-                    "Workflow history", str(item.get("untooled_status_refusal") or "")
+                    "disagrees with metadata log status",
+                    str(item.get("untooled_status_refusal") or ""),
                 )
 
                 # Check prompt delivered for attempt 2
@@ -390,15 +463,9 @@ class LaneRuleBreakDetectionTests(unittest.TestCase):
                     exec_dir = wt / ".aw" / "records" / "plans" / "executed"
                     exec_dir.mkdir(parents=True, exist_ok=True)
                     if call_count == 1:
-                        # Attempt 1: hand mv to executed/
+                        # Attempt 1: hand mv to executed/ without a finalize commit
                         plan_file = next(pending_dir.glob("*det001*"))
                         dest = exec_dir / plan_file.name
-                        text = _set_plan_status(
-                            plan_file.read_text(encoding="utf-8"),
-                            "executed",
-                            history=False,
-                        )
-                        plan_file.write_text(text, encoding="utf-8")
                         subprocess.run(
                             ["git", "mv", str(plan_file), str(dest)], cwd=wt, check=True
                         )
@@ -413,12 +480,6 @@ class LaneRuleBreakDetectionTests(unittest.TestCase):
                         if exec_plans:
                             plan_file = exec_plans[0]
                             dest = pending_dir / plan_file.name
-                            text = _set_plan_status(
-                                plan_file.read_text(encoding="utf-8"),
-                                "approved",
-                                history=False,
-                            )
-                            plan_file.write_text(text, encoding="utf-8")
                             subprocess.run(
                                 ["git", "mv", str(plan_file), str(dest)],
                                 cwd=wt,
@@ -623,25 +684,33 @@ class LaneRuleBreakDetectionTests(unittest.TestCase):
                     )
                     sup = wt / ".aw" / "records" / "plans" / "superseded"
                     sup.mkdir(parents=True, exist_ok=True)
-                    text = _set_plan_status(
-                        pending.read_text(encoding="utf-8"),
-                        "superseded",
-                        history=True,
-                        day="2026-10-12",
-                        actor="aw set",
-                        message="premise spent",
+                    dest = sup / pending.name
+                    artifact_meta.append(
+                        "det001",
+                        [
+                            {
+                                "op": "transition",
+                                "from": "approved",
+                                "to": "superseded",
+                                "path": f"plans/superseded/{pending.name}",
+                                "message": "premise spent",
+                            },
+                            {"op": "unset", "fields": ["approval"]},
+                        ],
+                        dry_run=False,
+                        project_context=artifact_meta.legacy_context(wt),
+                        actor={"tool": "aw set"},
                     )
-                    pending.write_text(
-                        "RETIRED 2026-10-12: premise spent.\n\n" + text,
+                    dest.write_text(
+                        _insert_after_mirror(
+                            dest.read_text(encoding="utf-8"),
+                            "RETIRED 2026-10-12: premise spent.\n\n",
+                        ),
                         encoding="utf-8",
                     )
+                    subprocess.run(["git", "add", "-A"], cwd=wt, check=True)
                     subprocess.run(
-                        ["git", "mv", str(pending), str(sup / pending.name)],
-                        cwd=wt,
-                        check=True,
-                    )
-                    subprocess.run(
-                        ["git", "commit", "-qam", "aw ipd set superseded det001"],
+                        ["git", "commit", "-qm", "aw ipd set superseded det001"],
                         cwd=wt,
                         check=True,
                     )
@@ -683,13 +752,12 @@ class LaneRuleBreakDetectionTests(unittest.TestCase):
                     )
                     sup = wt / ".aw" / "records" / "plans" / "superseded"
                     sup.mkdir(parents=True, exist_ok=True)
-                    text = _set_plan_status(
-                        pending.read_text(encoding="utf-8"),
-                        "superseded",
-                        history=False,
-                    )
+                    _hand_edit_mirror_status(pending, "superseded")
                     pending.write_text(
-                        "RETIRED 2026-10-12: premise spent.\n\n" + text,
+                        _insert_after_mirror(
+                            pending.read_text(encoding="utf-8"),
+                            "RETIRED 2026-10-12: premise spent.\n\n",
+                        ),
                         encoding="utf-8",
                     )
                     subprocess.run(
@@ -729,7 +797,8 @@ class LaneRuleBreakDetectionTests(unittest.TestCase):
                     runner_shared.UNTOOLED_STATUS_REFUSAL_CODE,
                 )
                 self.assertIn(
-                    "Workflow history", str(item.get("untooled_status_refusal") or "")
+                    "disagrees with metadata log status",
+                    str(item.get("untooled_status_refusal") or ""),
                 )
 
     def test_case_f_clean_tooled_run_lands_executed(self):
@@ -825,17 +894,25 @@ class LaneRuleBreakDetectionTests(unittest.TestCase):
         exec_dir = repo / ".aw" / "records" / "plans" / "executed"
         exec_dir.mkdir(parents=True, exist_ok=True)
         executed_plan = exec_dir / plan.name
-        subprocess.run(
-            ["git", "mv", str(plan), str(executed_plan)], cwd=repo, check=True
+        artifact_meta.append(
+            "det001",
+            [
+                {
+                    "op": "transition",
+                    "from": "approved",
+                    "to": "executed",
+                    "path": f"plans/executed/{plan.name}",
+                    "message": "executed",
+                },
+                {"op": "unset", "fields": ["approval"]},
+            ],
+            dry_run=False,
+            project_context=artifact_meta.legacy_context(repo),
+            actor={"tool": "aw ipd finalize"},
         )
-        content = _set_plan_status(
-            executed_plan.read_text(encoding="utf-8"),
-            "executed",
-            history=False,
-        )
-        executed_plan.write_text(content, encoding="utf-8")
+        subprocess.run(["git", "add", "-A"], cwd=repo, check=True)
         subprocess.run(
-            ["git", "commit", "-am", "base executed plan", "--no-verify"],
+            ["git", "commit", "-m", "base executed plan", "--no-verify"],
             cwd=repo,
             check=True,
         )

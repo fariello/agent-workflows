@@ -28,6 +28,7 @@ from pathlib import Path
 from unittest import mock
 
 from agent_workflows import (
+    artifact_meta,
     oc_runipd,
     production_checks,
     runner_shared,
@@ -35,11 +36,200 @@ from agent_workflows import (
 from tests.record_builder import RecordBuilder, assert_field
 from tests.test_backlog_production import (
     _HOSTS,
-    _make_test_repo,
     _patch_host_agent,
-    _write_backlog_item,
-    _write_conforming_plan,
 )
+
+
+def _make_test_repo(path: Path) -> Path:
+    from tests.repo_template import copy_template_repo
+
+    copy_template_repo(path)
+    (path / ".gitignore").write_text(
+        ".aw/state/\n.aw/records/runs/\n.aw/worktrees/\n",
+        encoding="utf-8",
+    )
+    (path / "README.md").write_text("# Test Repo\n", encoding="utf-8")
+    RecordBuilder(path).release(
+        version="1.0.0",
+        id6="rel001",
+        when="2026-09-01",
+        set="rel001",
+        order=1,
+        slug="v1",
+        status="planned",
+    )
+    subprocess.run(["git", "add", "."], cwd=path, check=True)
+    subprocess.run(["git", "commit", "-qm", "initial commit"], cwd=path, check=True)
+    return path
+
+
+def _write_backlog_item(
+    repo: Path,
+    *,
+    id6: str,
+    status: str = "open",
+    summary: str = "Test backlog item",
+    slug: str = "test-item",
+    gate: str | None = None,
+    work_kind: str = "feature",
+    priority: str = "high",
+    setid: str | None = None,
+) -> Path:
+    eff_set = id6 if setid is None else setid
+    extra: dict[str, str] = {}
+    if gate:
+        extra["blocks_release"] = gate
+    out = RecordBuilder(repo).backlog(
+        id6=id6,
+        status=status,
+        set=eff_set,
+        order=1,
+        slug=slug,
+        priority=priority,
+        work_kind=work_kind,
+        summary=summary,
+        when="2026-09-27",
+        history=[f"- 2026-09-27 {status} (tester): created item"],
+        **extra,
+    )
+    assert isinstance(out, Path)
+    return out
+
+
+def _write_conforming_plan(
+    repo: Path,
+    *,
+    id6: str,
+    backlog_id6: str | None = "bkl001",
+    spec_id6: str | None = None,
+    setid: str = "demo",
+    order: int = 1,
+    status: str | None = None,
+    gate: str | None = None,
+    scope_paths: str = "README.md",
+    dependencies: str = "none",
+    bucket: str = "pending",
+) -> Path:
+    eff_status = status
+    if eff_status is None:
+        eff_status = (
+            bucket
+            if bucket in ("executed", "superseded", "not-executed", "reusable")
+            else "to-review"
+        )
+    extra: dict[str, str] = {}
+    if backlog_id6:
+        extra["from_backlog"] = backlog_id6
+    if spec_id6:
+        extra["from_spec"] = spec_id6
+    if gate:
+        extra["blocks_release"] = gate
+    plan_body = (
+        f"## Goal\n\nTest goal for plan {id6}.\n\n"
+        "## Detailed Implementation Checklist (TODO)\n\n"
+        "### Task group 1: work\n\n"
+        "- [ ] E-01 Work item\n"
+        "  - Depends on: none\n"
+        "  - Expected outcome: done\n"
+        "  - Execution state: pending\n\n"
+        "## Project conventions discovered (Step 0)\n\n"
+        "None.\n\n"
+        "## Findings\n\n"
+        "None.\n\n"
+        "## Proposed changes (ordered, validatable)\n\n"
+        "1. E-01 do work.\n\n"
+        "## Deferred / out of scope (with reason)\n\n"
+        "None.\n\n"
+        "## Scope check\n\n"
+        "- None.\n\n"
+        "## Required tests / validation\n\n"
+        "- None.\n\n"
+        "## Spec / documentation sync\n\n"
+        "- None.\n\n"
+        "## Open questions\n\n"
+        "- None.\n\n"
+        "## Validation and cross-check (verify before reporting done)\n\n"
+        "- [ ] V-01 validates E-01\n"
+        "  - Required evidence: check.\n"
+        "  - Observed evidence:\n"
+        "  - Result: pending\n\n"
+        "## Approval and execution gate\n\n"
+        "- Size assessment: standard\n"
+        "- Cohesion rationale: not required\n"
+    )
+    out = RecordBuilder(repo).plan(
+        id6=id6,
+        title=f"Test Plan {id6}",
+        when="2026-09-27",
+        slug="test-plan",
+        status=eff_status,
+        disposition=bucket,
+        set=setid,
+        order=order,
+        scope_paths=scope_paths,
+        item_dependencies=dependencies,
+        priority="high",
+        work_kind="feature",
+        author="tester",
+        history=[f"- 2026-09-27 {eff_status} (tester): created"],
+        raw_fields={
+            "Concern": f"Test concern for plan {id6}.",
+            "Scope": f"Test scope for plan {id6}.",
+        },
+        body=plan_body,
+        **extra,
+    )
+    assert isinstance(out, Path)
+    return out
+
+
+def _mark_plan_executed(repo: Path, id6: str, src: Path) -> Path:
+    exec_dir = repo / ".aw" / "records" / "plans" / "executed"
+    exec_dir.mkdir(parents=True, exist_ok=True)
+    dest = exec_dir / src.name
+    shutil.move(str(src), str(dest))
+    ctx = artifact_meta.legacy_context(repo)
+    st = artifact_meta.read(id6, project_context=ctx)
+    cur = st.fields["status"]
+    if cur == "to-review":
+        artifact_meta.append(
+            id6,
+            [
+                {"op": "transition", "from": "to-review", "to": "reviewed"},
+            ],
+            project_context=ctx,
+            actor={"tool": "test"},
+            dry_run=False,
+        )
+        cur = "reviewed"
+    if cur == "reviewed":
+        artifact_meta.append(
+            id6,
+            [
+                {"op": "transition", "from": "reviewed", "to": "approved"},
+                {"op": "set", "fields": {"approval": "2026-09-27, test approved"}},
+            ],
+            project_context=ctx,
+            actor={"tool": "test"},
+            dry_run=False,
+        )
+        cur = "approved"
+    artifact_meta.append(
+        id6,
+        [
+            {
+                "op": "transition",
+                "from": cur,
+                "to": "executed",
+                "path": f"plans/executed/{src.name}",
+            },
+            {"op": "unset", "fields": ["approval"]},
+        ],
+        project_context=ctx,
+        actor={"tool": "test"},
+        dry_run=False,
+    )
+    return dest
 
 
 class TestBacklogAlreadyCompleteUnitE02(unittest.TestCase):
@@ -114,24 +304,24 @@ class TestBacklogAlreadyCompleteUnitE02(unittest.TestCase):
             self.assertIn("spec carrier(s) not implemented", res_spc.reason)
 
             # 6. Item with only non-IPD carriers (spec only) -> NO_IPD_CARRIER
-            _write_backlog_item(repo, id6="bklnoipd", status="open")
+            _write_backlog_item(repo, id6="bklnip", status="open")
             RecordBuilder(repo).spec(
                 id6="spc002",
                 status="implemented",
-                from_backlog="bklnoipd",
+                from_backlog="bklnip",
                 when="2026-09-01",
                 slug="test",
                 author="tester",
                 title="Test Spec spc002",
                 history=["- 2026-09-01 implemented (tester): created."],
             )
-            res_noipd = runner_shared.backlog_item_already_complete(repo, "bklnoipd")
+            res_noipd = runner_shared.backlog_item_already_complete(repo, "bklnip")
             self.assertEqual(res_noipd.status, "NO_IPD_CARRIER")
             self.assertFalse(res_noipd.is_complete)
 
             # 7. Item with no carriers at all -> NO_IPD_CARRIER
-            _write_backlog_item(repo, id6="bklnone", status="open")
-            res_none = runner_shared.backlog_item_already_complete(repo, "bklnone")
+            _write_backlog_item(repo, id6="bklnon", status="open")
+            res_none = runner_shared.backlog_item_already_complete(repo, "bklnon")
             self.assertEqual(res_none.status, "NO_IPD_CARRIER")
             self.assertFalse(res_none.is_complete)
 
@@ -965,10 +1155,7 @@ class TestBacklogAlreadyCompleteIntegrationE05(unittest.TestCase):
                         state, rdir, item, plan_path, prompt_path, attempt_no, **kwargs
                     ):
                         # Carrier becomes executed during turn (e.g. concurrent or completed carrier move)
-                        exec_dir = repo / ".aw" / "records" / "plans" / "executed"
-                        exec_dir.mkdir(parents=True, exist_ok=True)
-                        dest = exec_dir / p_path.name
-                        shutil.move(str(p_path), str(dest))
+                        _mark_plan_executed(repo, "plni01", p_path)
                         subprocess.run(["git", "add", "-A"], cwd=repo, check=True)
                         subprocess.run(
                             ["git", "commit", "-qm", "carrier executed"],
@@ -1039,8 +1226,6 @@ class TestBacklogAlreadyCompleteIntegrationE05(unittest.TestCase):
                         state, rdir, item, plan_path, prompt_path, attempt_no, **kwargs
                     ):
                         work_dir = Path(kwargs["work_dir"])
-                        exec_dir = work_dir / ".aw" / "records" / "plans" / "executed"
-                        exec_dir.mkdir(parents=True, exist_ok=True)
                         source = (
                             work_dir
                             / ".aw"
@@ -1049,8 +1234,7 @@ class TestBacklogAlreadyCompleteIntegrationE05(unittest.TestCase):
                             / "pending"
                             / p_path.name
                         )
-                        dest = exec_dir / p_path.name
-                        shutil.move(str(source), str(dest))
+                        _mark_plan_executed(work_dir, "plnj01", source)
                         subprocess.run(["git", "add", "-A"], cwd=work_dir, check=True)
                         subprocess.run(
                             ["git", "commit", "-qm", "carrier executed in lane"],

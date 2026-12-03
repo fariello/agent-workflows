@@ -1,45 +1,17 @@
+---
+id: l4vw9o
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/l4vw9o.jsonl; use `aw show l4vw9o`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Decide and, if approved, build a Landlock-backed network-denial capability for the no-push boundary
 
-- Date: 2026-09-29
-- Kind: orchestrator
-- Concern: Backlog `oq05nc` asks a DECISION question: whether to build OS-level push-denial enforcement, the only mechanism plan `4h7tt0` found without a concrete agent-level evasion. Nobody had measured whether the mechanism is reachable, so the question could not be answered on evidence. It now is measured (research `uq4y6q`), and the answer is split: kernel TCP denial is real and cheap, but it is port-granular and therefore cannot deny an HTTPS push without also denying the model API the agent needs. This Set records that measurement, ships the narrower thing that is honestly true, and refuses to ship the claim that is not.
-- Scope: Coordinate three children that (1) record the measurement and amend the two contracts that assert or disclaim push denial, (2) add ONE probed port-denial capability named for what it proves, gating no action and reintroducing no finding code, and (3) verify the Set did not overclaim and that the unbuilt half has a live carrier. This orchestrator performs no product change of its own.
-- Scope-Paths: .aw/records/plans/pending/20260929-denypush-00-l4vw9o-decide-and-if-approved-build-a-landlock-backed-network-denia.ipd.md
-- Item-Dependencies: none
-- Status: executed
-- Readiness: go-pending-approval
-- Coverage: pass
-- Coverage-Fingerprint: 85d00a1ba1d43deaa76f3fce916c4809b9f52d072bf4b3ad929b4cc064f5c74e
-- Coverage-Checked: 2026-10-07 by uri/its_direct/pt3-claude-opus-5.5-1m-us
-- Work-Kind: feature
-- Priority: low
-- From-Backlog: oq05nc
-- Set: denypush
-- Order: 0
-- Highest E allocated: 03
-- Author: opencode its_direct/pt3-claude-opus-5-1m-us
-- Id: l4vw9o
+## Concern
 
-## Workflow history
-- 2026-10-11 executed (aw agy run model=Gemini-3.8-Flash-High): RETIRED as the orchestrator rollup step of a runner Set completion, not executed by an agent: every child of Set denypush reached executed, so the runner (run run-20261011T141448Z-2272908) retired this Order-0 plan as bookkeeping. Its own E-*/V-* items were NOT performed; the runner superseded them by enforcing the ordering, the isolation and the per-child merge gate. Justifying children: x2dwu5, pi3bk8, wzhe4n, d5ntkj.
-- 2026-10-08 approved (aw set): status set to approved
-- 2026-10-07 reviewed (opencode uri/its_direct/pt3-claude-opus-5.5-1m-us): APPROVE WITH REVISIONS APPLIED; PR-001..PR-006 fixed
-- 2026-10-07 coverage pass (aw oc run): fingerprint 85d00a1ba1d4, model uri/its_direct/pt3-claude-opus-5.5-1m-us
-- 2026-10-07 /plan-review (opencode uri/its_direct/pt3-claude-opus-5.5-1m-us): APPROVE WITH REVISIONS APPLIED; PR-001..PR-006 fixed. Review record `.aw/records/reviews/20261007-denypush-00-l4vw9o-decide-and-if-approved-build-a-landlock.review.md`.
-- 2026-10-07 to-review (aw set): returned to review: Set-level checks owned by wzhe4n E-03/E-04 (runs last); carrier sv9ce4 already exists; coverage pass recorded
-- 2026-10-07 coverage pass (aw oc run): fingerprint 69dd49745d53, model uri/its_direct/pt3-claude-opus-5.5-1m-us
-- 2026-10-07 note (opencode its_direct/pt3-claude-opus-5.5-1m-us): each criterion and Set-level check now leads with its owner (`wzhe4n` E-03/E-04 for the cross-child audit and sweep).
-- 2026-10-07 coverage fail (aw oc run): fingerprint 05ced26f246f, model uri/its_direct/pt3-claude-opus-5.5-1m-us
-- 2026-10-07 note (opencode its_direct/pt3-claude-opus-5.5-1m-us): the carrier bullet the coverage probe quoted describes a backlog item that already exists (`sv9ce4`, open), not a step; reworded to say so.
-- 2026-10-06 draft (aw set): demoted approved -> draft: APPROVAL WITHDRAWN: returned to authoring by gradcover 52opph: uncovered obligation: - THE CARRIER OUTLIVES THE SET. Backlog `sv9ce4` is filed before any child runs, so the unbuilt half
-- 2026-10-06 coverage fail (aw oc run): fingerprint 6029f33b9741, model uri/its_direct/pt3-claude-opus-5.5-1m-us
-- 2026-09-30 approved (aw set): status set to approved
-- 2026-09-30 reviewed (aw set): status set to reviewed
+Backlog `oq05nc` asks a DECISION question: whether to build OS-level push-denial enforcement, the only mechanism plan `4h7tt0` found without a concrete agent-level evasion. Nobody had measured whether the mechanism is reachable, so the question could not be answered on evidence. It now is measured (research `uq4y6q`), and the answer is split: kernel TCP denial is real and cheap, but it is port-granular and therefore cannot deny an HTTPS push without also denying the model API the agent needs. This Set records that measurement, ships the narrower thing that is honestly true, and refuses to ship the claim that is not.
 
-- 2026-09-30 /plan-review (opencode its_direct/pt3-claude-opus-5-1m-us): APPROVE WITH REVISIONS APPLIED; PR-601 (MEDIUM, fixed), PR-602 (MEDIUM, fixed), PR-603 (MEDIUM, fixed), PR-604 (LOW, fixed), PR-605 (LOW, fixed). Findings recorded in `.aw/records/reviews/20260930-denypush-00-l4vw9o-decide-and-if-approved-build-a-landlock-backed-network-denia.review.md`. I RE-MEASURED THE SET'S ENTIRE TECHNICAL PREMISE FROM THE KERNEL UP rather than reading research `uq4y6q`, and every load-bearing claim holds: this host reports Landlock ABI 4 (kernel 6.8.0), a `CONNECT_TCP` ruleset with no net rule denies every outbound connect (`EPERM(13)`), a ruleset allowing only port 443 permits `1.1.1.1:443` AND `8.8.8.8:443` while refusing `1.1.1.1:22`, which is exactly the two-sided denial plus PORT-GRANULAR, ADDRESS-BLIND result the Set's whole decision rests on. So the measurement is sound and the conclusion (kernel TCP denial is real but cannot separate a git remote from the model API on 443) is correct. The five code-level completion criteria were each verified against the tree: `ACTION_CLASSES == (ACTION_READ_ONLY,)`, `len(RUN_FINDING_CODES) == 12` with no `NO-PUSH` code, `supports_deny_push`/`CAP_DENY_PUSH` absent, `DenyPushRemovedTests` live, and spec 5.2's requirement bullet present at its landing site. The child table matches all three children's real ids, orders, and `Item-Dependencies` chain. Carriers `sv9ce4` and `wcbpqf` are both `open` and honestly worded, and `wcbpqf` is an unusually good decision carrier: it holds all three of the Set's maintainer decisions with the measured context and a close procedure. THE ONE REAL GAP: spec `25kzda` contains TWO sites asserting push denial, 5.2's requirement bullet and Section 6.1 limit 4 ("deny push-capable network/credentials"), and NO plan in the Set mentions 6.1 at all, so the Set could amend 5.2 to say denial is measured while limit 4 continues to describe the design as requiring a control nothing provides. Order 03's audit grep would surface it but nothing tells that executor it is an expected hit or who owns fixing it. Now assigned to Order 03 with a recorded judgement requirement, and the parent's byte-unchanged invariant widened to name both sites. Also fixed: V-03 demanded `aw attention` show `oq05nc` "no longer open" when the item is ALREADY `graduated` (measured) so the check was a tautology that would have passed without the Set running; V-02's `aw host capabilities opencode` evidence needed the negative half stated; and a `probe_notes` wording risk that my own measurement demonstrated, since I initially mis-set the network bit to `BIND_TCP` (`1<<0`) instead of `CONNECT_TCP` (`1<<1`) and got a silent total-denial result that looked like working enforcement, which is precisely the fail-open-looking-like-fail-closed shape child 02's two-sided probe must exclude.
+## Scope
 
-- 2026-09-29 draft (opencode its_direct/pt3-claude-opus-5-1m-us): created.
-- 2026-09-29 to-review (opencode its_direct/pt3-claude-opus-5-1m-us): authored review-ready while graduating backlog `oq05nc`. Carries orchestration only; every product change belongs to a child.
+Coordinate three children that (1) record the measurement and amend the two contracts that assert or disclaim push denial, (2) add ONE probed port-denial capability named for what it proves, gating no action and reintroducing no finding code, and (3) verify the Set did not overclaim and that the unbuilt half has a live carrier. This orchestrator performs no product change of its own.
 
 ## Goal
 

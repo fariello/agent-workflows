@@ -1,10 +1,9 @@
+---
+subject: snin8q
+subject_type: ipd
+---
+<!-- aw-managed: review metadata lives in .aw/records/meta/snin8q.jsonl; use aw show snin8q; agents read .aw/AGENT_QUICKSTART.md -->
 # Review findings: plan snin8q
-
-- Subject-Id: snin8q
-- Subject-Type: ipd
-- Reviewed-At: 2026-11-14
-- Reviewer: antigravity/gemini-3.8-flash
-- Verdict: APPROVE WITH REVISIONS APPLIED
 
 ## Round 1
 

@@ -1,16 +1,8 @@
 ---
 id: 8xgwvm
-created: 20260713
-set: occomms
-order: 11
-topic: []
-model:
-kind: research-report
 status: archive
-outcome: adopted
-summary: Migrated from 20260713-occomms-11-8xgwvm-sources.research-report.md.
-consumed-by: []
 ---
+<!-- aw-managed: metadata lives in .aw/records/meta/8xgwvm.jsonl; use `aw show 8xgwvm`; agents read .aw/AGENT_QUICKSTART.md -->
 <!--
 Research baseline: OpenCode v1.17.18, tag commit b1fc811, released 2026-07-09.
 Research date: 2026-07-13, America/New_York.
@@ -20,6 +12,10 @@ No live OpenCode binary was available in the execution sandbox, so runtime claim
 # Sources and Evidence Index
 
 Access date for all web sources: **2026-07-13**.
+
+## Summary
+
+Migrated from 20260713-occomms-11-8xgwvm-sources.research-report.md.
 
 ## OpenCode release and official documentation
 

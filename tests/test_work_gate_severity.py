@@ -74,8 +74,24 @@ class WorkGateSeverityTest(unittest.TestCase):
         subprocess.run(["git", "config", "user.name", "T"], cwd=self.root, check=True)
         self.plans = self.root / ".aw" / "records" / "plans" / "pending"
         self.plans.mkdir(parents=True)
-        self.plan_path = self.plans / "20260828-wk-01-wk0001-demo.ipd.md"
-        self.plan_path.write_text(_PLAN, encoding="utf-8")
+        self.plan_path = RecordBuilder(self.root).plan(
+            title="Demo work plan",
+            slug="demo",
+            when="2026-08-28",
+            plan_role="child",
+            scope_paths="src/, tests/",
+            item_dependencies="none",
+            status="approved",
+            priority="medium",
+            work_kind="chore",
+            set="wk",
+            order=1,
+            highest_e_allocated="01",
+            author="tester",
+            id6="wk0001",
+            history=["- 2026-08-28 approved (aw set): approved"],
+            body="## Goal\nA real goal statement.\n\n## Detailed Implementation Checklist (TODO)\n\n### Task group 1: work\n- [ ] E-01 Do a real observable thing.\n  - Depends on: none\n  - Expected outcome: a real observable result.\n  - Execution state: pending\n\n## Validation and cross-check (verify before reporting done)\n- [ ] V-01 validates E-01\n  - Required evidence: a real falsifiable evidence statement.\n  - Observed evidence:\n  - Result: pending\n\n## Approval and execution gate\n- Size assessment: standard\n- Cohesion rationale: not required",
+        )
         (self.root / "src").mkdir()
         (self.root / "tests").mkdir()
         (self.root / "src" / "f.py").write_text("print('hello')\n", encoding="utf-8")
@@ -351,8 +367,43 @@ class WorkGateSeverityTest(unittest.TestCase):
         """(c) UNPATCHED end-to-end: misnamed plan trips check.name-nonconformant, refuses without warnings."""
         # Note: check_engine.check_type is deliberately UNPATCHED here to test real engine reach.
         bad_plan_path = self.plans / "badname.ipd.md"
-        bad_plan_path.write_text(_BAD_PLAN, encoding="utf-8")
-        subprocess.run(["git", "add", str(bad_plan_path)], cwd=self.root, check=True)
+        RecordBuilder(self.root).materialize(
+            "ipd",
+            id6="bad001",
+            fields={
+                "title": "Bad name plan",
+                "plan_role": "child",
+                "scope_paths": "src/, tests/",
+                "dependency_declaration": "none",
+                "status": "approved",
+                "priority": "medium",
+                "work_kind": "chore",
+                "set": "wk",
+                "order": 2,
+                "highest_e_allocated": "01",
+                "author": "tester",
+            },
+            body=(
+                "# IPD: Bad name plan\n\n"
+                "## Goal\nA real goal statement.\n\n"
+                "## Detailed Implementation Checklist (TODO)\n\n"
+                "### Task group 1: work\n"
+                "- [ ] E-01 Do something.\n"
+                "  - Depends on: none\n"
+                "  - Expected outcome: done.\n"
+                "  - Execution state: pending\n\n"
+                "## Validation and cross-check (verify before reporting done)\n"
+                "- [ ] V-01 validates E-01\n"
+                "  - Required evidence: evidence.\n"
+                "  - Observed evidence:\n"
+                "  - Result: pending\n\n"
+                "## Approval and execution gate\n"
+                "- Size assessment: standard\n"
+                "- Cohesion rationale: not required\n"
+            ),
+            destination=bad_plan_path,
+        )
+        subprocess.run(["git", "add", "-A"], cwd=self.root, check=True)
         subprocess.run(
             ["git", "commit", "-q", "-m", "add bad plan"], cwd=self.root, check=True
         )

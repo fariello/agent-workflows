@@ -1,30 +1,17 @@
+---
+id: nrdrv6
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/nrdrv6.jsonl; use `aw show nrdrv6`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Bound the six sibling releases line writers' strip to the metadata region
 
-- Date: 2026-10-12
-- Kind: child
-- Concern: Six metadata line writers in `agent_workflows/releases.py` (`set_priority_line`, `set_work_kind_line`, `set_from_backlog_line`, `set_from_spec_line`, `set_item_dependencies_line`, `set_graduated_to_line`) strip their field with a `(?m)` pattern applied to the WHOLE text before inserting the new line, so setting the field on a record that QUOTES that field's bullet in its body silently deletes the body line. Executed plan `b92m14` E-07 fixed the identical defect in `set_blocks_release_line` by bounding the strip to `selectors.metadata_region` and deferred these six to carrier backlog `7afjyu`. Re-measured at authoring (HEAD `d795acb85`): records with a line matching each strip pattern after their metadata region are Priority 11, Work-Kind 11, Item-Dependencies 5, Graduated-To 5, From-Backlog 0, From-Spec 0. Driven in-process: `set_item_dependencies_line(text, "none")` on the approved spec `25kzda` removes the body line `- Item-Dependencies: executed:a1b2c3, exists:spec:d4e5f6, state:backlog:done:g7h8j9` (1754 -> 1753 lines), and `set_work_kind_line(text, "bug")` on `.aw/records/backlog/README.md` removes the documentation line `- Work-Kind: bug | feature | chore | security | followup`.
-- Scope: IN: add one private module helper in `releases` that runs a line writer's whole strip-and-insert on the metadata region only and reattaches the untouched remainder; route `set_blocks_release_line` and the six sibling writers through it, so BOTH the strip and the insertion anchor search are bounded (F-06); author outcome tests driving each writer on fixtures; one CHANGELOG entry. OUT (reasons under Deferred): the anchor ORDER and fallbacks (unchanged; only their search extent is bounded), the field grammars and regexes themselves (unchanged, including `Graduated-To`'s multi-valued value), `research_cmd._set_priority_line` (already fence-bounded), and every caller in `status_set`.
-- Scope-Paths: agent_workflows/releases.py, tests/test_releases_sibling_line_writers_bounding.py, CHANGELOG.md
-- Item-Dependencies: executed:b92m14
-- Status: executed
-- Readiness: go-pending-approval
-- Work-Kind: bug
-- Priority: low
-- From-Backlog: 7afjyu
-- Blocks-Release: next
-- Set: brgate
-- Order: 2
-- Highest E allocated: 09
-- Author: opencode
-- Id: nrdrv6
+## Concern
 
-## Workflow history
-- 2026-10-13 executed (aw agy run model=Gemini-3.8-Flash-High): aw agy run self-finalize: nrdrv6 verified (set brgate, attempt 1).
-- 2026-10-12 approved (aw set): status set to approved
-- 2026-10-12 reviewed (opencode/its_direct/pt3-claude-opus-5.5-1m-us): /plan-review: APPROVE WITH REVISIONS APPLIED; PR-001, PR-002, PR-003
+Six metadata line writers in `agent_workflows/releases.py` (`set_priority_line`, `set_work_kind_line`, `set_from_backlog_line`, `set_from_spec_line`, `set_item_dependencies_line`, `set_graduated_to_line`) strip their field with a `(?m)` pattern applied to the WHOLE text before inserting the new line, so setting the field on a record that QUOTES that field's bullet in its body silently deletes the body line. Executed plan `b92m14` E-07 fixed the identical defect in `set_blocks_release_line` by bounding the strip to `selectors.metadata_region` and deferred these six to carrier backlog `7afjyu`. Re-measured at authoring (HEAD `d795acb85`): records with a line matching each strip pattern after their metadata region are Priority 11, Work-Kind 11, Item-Dependencies 5, Graduated-To 5, From-Backlog 0, From-Spec 0. Driven in-process: `set_item_dependencies_line(text, "none")` on the approved spec `25kzda` removes the body line `- Item-Dependencies: executed:a1b2c3, exists:spec:d4e5f6, state:backlog:done:g7h8j9` (1754 -> 1753 lines), and `set_work_kind_line(text, "bug")` on `.aw/records/backlog/README.md` removes the documentation line `- Work-Kind: bug | feature | chore | security | followup`.
 
-- 2026-10-12 draft (opencode): created.
-- 2026-10-12 to-review (opencode): authored from backlog `7afjyu`; exposure re-measured at HEAD `d795acb85`.
+## Scope
+
+IN: add one private module helper in `releases` that runs a line writer's whole strip-and-insert on the metadata region only and reattaches the untouched remainder; route `set_blocks_release_line` and the six sibling writers through it, so BOTH the strip and the insertion anchor search are bounded (F-06); author outcome tests driving each writer on fixtures; one CHANGELOG entry. OUT (reasons under Deferred): the anchor ORDER and fallbacks (unchanged; only their search extent is bounded), the field grammars and regexes themselves (unchanged, including `Graduated-To`'s multi-valued value), `research_cmd._set_priority_line` (already fence-bounded), and every caller in `status_set`.
 
 ## Goal
 

@@ -1,23 +1,17 @@
+---
+id: zz2dum
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/zz2dum.jsonl; use `aw show zz2dum`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: aw doctor and attention view upgrades
 
-- Date: 2026-08-18
-- Kind: orchestrator
-- Concern: TODO items #1, #33, #36, #37 (tmp/todo.md): the `aw attention` cross-tree view is too verbose (full per-item paths, no urgency/importance/blocking columns) and there is deliberately NO `aw doctor` verb (cli.py:4) even though every deep-inspection signal already exists scattered across the codebase (dangling refs artifact_core.find_dangling_citations:207, malformed names normalize_plan_names/research_contract.parse_name, status-vs-location backlog.py:149 + attention.py:271, git tracked/untracked/dirty engine.classify_git_state:2464/run_git_diagnostics:2516/git_is_tracked:1431, version drift versioning.status:370). Attention also cannot yet warn that `aw setup`/`/setup-repo` still needs running (bare-`aw` configured-state check cli.py:4035-4053 + the actions ledger open/dismissed) nor surface RELEASE BLOCKERS (the Blocks-Release gate from the awrelease Set / spec 20260818-1525-03).
-- Scope: Set F. Ship three child Orders: (01) make the attention board compact (strip the common dir prefix into the section header, bare filenames) and add urgency (from last_history_at attention.py:34-42) + blocking/importance columns (#36, #37); (02) attention highlights setup-needed unless run or dismissed (#1) and surfaces release-blockers from the awrelease Blocks-Release gate (DEPENDS ON awrelease); (03) create the new `aw doctor` verb aggregating every existing check signal into one Drift-based report (#33). OUT: the local->untracked lane rename (#39) is the sibling Set awuntracked; building the Blocks-Release gate itself (owned by awrelease - this Set only CONSUMES its data).
-- Status: executed
-- Set: awdoctor
-- Order: 0
-- Highest E allocated: 01
-- Author: opencode Opus 4.8 (its_direct/pt3-claude-opus-4.8-1m-us)
-- Id: zz2dum
+## Concern
 
-## Workflow history
+TODO items #1, #33, #36, #37 (tmp/todo.md): the `aw attention` cross-tree view is too verbose (full per-item paths, no urgency/importance/blocking columns) and there is deliberately NO `aw doctor` verb (cli.py:4) even though every deep-inspection signal already exists scattered across the codebase (dangling refs artifact_core.find_dangling_citations:207, malformed names normalize_plan_names/research_contract.parse_name, status-vs-location backlog.py:149 + attention.py:271, git tracked/untracked/dirty engine.classify_git_state:2464/run_git_diagnostics:2516/git_is_tracked:1431, version drift versioning.status:370). Attention also cannot yet warn that `aw setup`/`/setup-repo` still needs running (bare-`aw` configured-state check cli.py:4035-4053 + the actions ledger open/dismissed) nor surface RELEASE BLOCKERS (the Blocks-Release gate from the awrelease Set / spec 20260818-jhptv3-03).
 
-- 2026-08-18 draft (opencode Opus 4.8 (its_direct/pt3-claude-opus-4.8-1m-us)): created.
-- 2026-08-18 authored (opencode Opus 4.8): high-level skeleton from TODO items 1,33,36,37 (+ release-blocker surfacing, depends on awrelease); children to be fleshed out.
-- 2026-08-18 to-review (opencode Opus 4.8): authored + lint-conforming; advanced draft->to-review (readiness, not a review).
-- 2026-08-18 /plan-review (Antigravity (Gemini 3.7 Flash High)): APPROVE; verified citations against attention.py:34-42/362/486/507, cli.py:4/1875/4035-4053, and artifact_core.py:207; orchestrator breakdown and cross-set dependencies sound; structural lint conforming; no findings; no blocking open questions; GO - PENDING HUMAN APPROVAL.
-- 2026-08-18 executed (opencode Opus 4.8): awdoctor Set complete: Orders 01 (compact board), 02 (notices), 03 (aw doctor) all executed. Full serial suite 1120 passed 1 skipped.
+## Scope
+
+Set F. Ship three child Orders: (01) make the attention board compact (strip the common dir prefix into the section header, bare filenames) and add urgency (from last_history_at attention.py:34-42) + blocking/importance columns (#36, #37); (02) attention highlights setup-needed unless run or dismissed (#1) and surfaces release-blockers from the awrelease Blocks-Release gate (DEPENDS ON awrelease); (03) create the new `aw doctor` verb aggregating every existing check signal into one Drift-based report (#33). OUT: the local->untracked lane rename (#39) is the sibling Set awuntracked; building the Blocks-Release gate itself (owned by awrelease - this Set only CONSUMES its data).
 
 ## Goal
 
@@ -51,7 +45,7 @@ cross-Set dependency; 02's release-blocker half depends on awrelease.
 | Order | File | What it does | Depends on |
 |---|---|---|---|
 | 01 | awdoctor-attention-compact-and-signals (to scaffold) | Compact the attention board (strip the common dir prefix into the section header, e.g. `## ready (15) .aw/records/backlog/` then bare filenames; rework the header at attention.py:486 and the line builders at attention.py:507/515) + add urgency (derived from `last_history_at`, attention.py:34-42) and blocking/importance columns (from `gate` + classification). Keep the JSON render (attention.py:362) faithful. Covers #36, #37. | none |
-| 02 | awdoctor-setup-and-release-blockers (to scaffold) | Attention highlights that `aw setup`/`/setup-repo` still needs running UNLESS it was run or dismissed (reuse the bare-`aw` configured-state check cli.py:4035-4053 + the actions ledger open/dismissed setup-repo action). Also surface RELEASE BLOCKERS from the awrelease Blocks-Release gate (spec 20260818-1525-03 release-record): once the gate exists, attention shows what blocks the release. Covers #1 + release-blocker surfacing. | 01; awrelease (Blocks-Release gate data) |
+| 02 | awdoctor-setup-and-release-blockers (to scaffold) | Attention highlights that `aw setup`/`/setup-repo` still needs running UNLESS it was run or dismissed (reuse the bare-`aw` configured-state check cli.py:4035-4053 + the actions ledger open/dismissed setup-repo action). Also surface RELEASE BLOCKERS from the awrelease Blocks-Release gate (spec 20260818-jhptv3-03 release-record): once the gate exists, attention shows what blocks the release. Covers #1 + release-blocker surfacing. | 01; awrelease (Blocks-Release gate data) |
 | 03 | awdoctor-deep-inspector (to scaffold) | Create the new `aw doctor` verb (currently intentionally absent, cli.py:4; former doctor folded into _preflight_warnings cli.py:1875 + status) that aggregates every existing deep-inspection signal - dangling refs (artifact_core.find_dangling_citations:207), malformed names (normalize_plan_names/research_contract.parse_name), status-vs-location (backlog.py:149, attention.py:271 disposition-mismatch), git tracked/untracked/dirty (engine.classify_git_state:2464, run_git_diagnostics:2516, git_is_tracked:1431), version drift (versioning.status:370) - into ONE Drift-based report using the existing drift_exit_code convention. Covers #33. | none |
 
 ## Completion criteria (the whole Set is done only when)
@@ -72,7 +66,7 @@ cross-Set dependency; 02's release-blocker half depends on awrelease.
   needed, release blockers) that render inside the same board Order 01 restructures; landing 01 first
   avoids a rebase of the render layer.
 - Order 02's release-blocker half DEPENDS ON the awrelease Set: the Blocks-Release gate (spec
-  20260818-1525-03) must supply the release-blocker data before attention can surface it. If awrelease
+  20260818-jhptv3-03) must supply the release-blocker data before attention can surface it. If awrelease
   has not landed, gate that half of Order 02 (setup-needed can ship independently) rather than inventing
   gate data here.
 - Order 03 (`aw doctor`) reuses the SAME underlying signal functions attention already consumes
@@ -83,7 +77,7 @@ cross-Set dependency; 02's release-blocker half depends on awrelease.
 
 - #39 (local->untracked lane rename): owned by the sibling Set awuntracked, not this Set (referenced,
   not duplicated).
-- Building the Blocks-Release gate itself: owned by the awrelease Set (spec 20260818-1525-03); this Set
+- Building the Blocks-Release gate itself: owned by the awrelease Set (spec 20260818-jhptv3-03); this Set
   only CONSUMES its data in Order 02.
 - Any new inspection signal `aw doctor` does not already have a computed source for: out of scope -
   Order 03 aggregates EXISTING signals into one report, it does not invent new checks.

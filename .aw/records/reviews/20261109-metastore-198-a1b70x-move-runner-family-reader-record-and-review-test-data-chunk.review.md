@@ -1,10 +1,9 @@
+---
+subject: a1b70x
+subject_type: ipd
+---
+<!-- aw-managed: review metadata lives in .aw/records/meta/a1b70x.jsonl; use aw show a1b70x; agents read .aw/AGENT_QUICKSTART.md -->
 # Review findings: plan a1b70x
-
-- Subject-Id: a1b70x
-- Subject-Type: ipd
-- Reviewed-At: 2026-11-14
-- Reviewer: antigravity/claude-opus-5.5
-- Verdict: APPROVE WITH REVISIONS APPLIED
 
 ## Round 1
 

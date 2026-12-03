@@ -1,24 +1,17 @@
+---
+id: 7cvh9t
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/7cvh9t.jsonl; use `aw show 7cvh9t`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Fresh install targets the physical .aw/ layout with legacy .agents auto-detect and offered migration
 
-- Date: 2026-08-16
-- Kind: child
-- Concern: The installer writes the LEGACY layout into every target: `engine.WORKFLOWS_DIR = ".agents/workflows"` is the hardcoded install root, and shims/pointer/README paths derive from it. So `aw install` into a clean repo produces `.agents/workflows/`, never `.aw/`. The physical-.aw release requires a FRESH install to create ONLY the `.aw/` hierarchy (canonical system at `.aw/system/`, records/config/state per preset), while an existing `.agents/`-only repo running install/update must not break: it is detected and OFFERED migration, and declining keeps updating the legacy layout in place for the compatibility window with a deprecation notice (spec 20260810-1447-01 S11.3 + S13 acceptance criteria; end-state point #1).
-- Scope: `agent_workflows/engine.py` install write paths (the workflow-bundle target, `WORKFLOWS_DIR` usage, `install_into_repo`/`install_all`/`collect_target_framework_files`/`prune_stale`, `migrate_legacy_layout`, the AGENTS pointer + shim + README ensurers as they reference the bundle root), `agent_workflows/_compat.py`/`project_context` for the resolved TARGET system root, the `install`/`update` CLI surface in `agent_workflows/cli.py`, and the installer tests (`tests/test_installer.py`, `tests/test_cli.py`). Does NOT change the migration engine (Order 14 hnzr8v owns move-not-copy), the resolver/packaging (xzuxet), or workflow bodies.
-- Status: executed
-- Set: awphysical
-- Order: 15
-- Highest E allocated: 04
-- Author: opencode Opus 4.8 (its_direct/pt3-claude-opus-4.8-1m-us)
-- Id: 7cvh9t
+## Concern
 
-## Workflow history
+The installer writes the LEGACY layout into every target: `engine.WORKFLOWS_DIR = ".agents/workflows"` is the hardcoded install root, and shims/pointer/README paths derive from it. So `aw install` into a clean repo produces `.agents/workflows/`, never `.aw/`. The physical-.aw release requires a FRESH install to create ONLY the `.aw/` hierarchy (canonical system at `.aw/system/`, records/config/state per preset), while an existing `.agents/`-only repo running install/update must not break: it is detected and OFFERED migration, and declining keeps updating the legacy layout in place for the compatibility window with a deprecation notice (spec 20260810-hc47zz-01 S11.3 + S13 acceptance criteria; end-state point #1).
 
-- 2026-08-16 draft (opencode Opus 4.8 (its_direct/pt3-claude-opus-4.8-1m-us)): created after verifying the fresh-install gap against the code (WORKFLOWS_DIR hardcoded to .agents/workflows) and the pending Set (no Order converts fresh installs to .aw/). Maintainer ruled the compatibility story: fresh install = .aw/ only; a legacy .agents/-only repo is auto-detected on install/update and OFFERED migration; declining keeps updating .agents/ in place for the compat window with a deprecation notice; readers support both. Traces to spec S11.3 install-target contract + S13 acceptance criteria.
-- 2026-08-16 /plan-review (Gemini, via maintainer relay; findings evaluated on the merits by opencode Opus 4.8): REVIEWED - OPEN QUESTIONS (APPROVE verdict, but OQ-01 remains a human decision). Findings applied: PR-001 (MEDIUM, accepted + verified) - strengthened E-02 so GENERATED content reflects the resolved layout: `shim_body`'s `Read and execute @{workflow.body}` and `agents_pointer_prose`'s hardcoded `.agents/workflows/`/`.agents/docs/research/` must be rewritten to the `.aw/system/workflows/` bundle paths under an aw target (else shims/pointer reference a non-existent legacy path); E-04 now asserts shim+pointer paths. PR-003 (accepted) - E-02 rule made deterministic: `.aw/system` present is AUTHORITATIVE (no prompt) even with a stray legacy tree; E-04 tests it. PR-002 (partially accepted, CORRECTED) - installer-backup relocation deferred as an installer follow-up; Gemini's proposed `.aw/system/installer-backups/` is wrong per spec S6 (system is replaced on update), correct home is `.aw/state/` (classifier maps installer-backups -> durable_state). PR-004/OQ-01 - Gemini concurs with the keep-legacy non-interactive default; left OPEN for explicit maintainer confirmation. Status draft -> reviewed. NO-GO pending OQ-01 + human approval + Order 14 terminal.
-- 2026-08-16 OQ-01 resolved (human maintainer via chat): non-interactive default on a legacy-only repo is KEEP-LEGACY + deprecation notice (never auto-migrate without consent, never block CI). No open questions remain. Human EXECUTION approval NOT yet given (Status stays reviewed, not approved); implementation is paused pending that approval.
-- 2026-08-16 /plan-review (opencode Opus 4.8 its_direct/pt3-claude-opus-4.8-1m-us; independent single-file pass, complementing the earlier Gemini review): APPROVE WITH REVISIONS APPLIED; readiness GO - PENDING HUMAN APPROVAL. Structural lint conforming (author + review-finalize). Verified every cited engine anchor exists (install_into_repo:4190, install_all:1707, collect_source_members:600, collect_target_framework_files:1767, prune_stale:1794, generate_shim_members:766, update_agents_pointer:1940). Findings FIXED in place: PR-A01 (MEDIUM, UNDER-SCOPE) - E-02 conflated the engine bundle-write (in scope) with the full `.aw/` records/config/state hierarchy; verified the CLI install path is TWO mechanisms (engine.install_into_repo for bundle+shims+pointer; install_wizard.persist_project_policy for .aw/config) and that project_layout.install_system_tree is NOT wired into CLI install; added a scope note bounding E-02 to the bundle-write + generated-content and calling out any extra .aw scaffolding as its own sub-item. PR-A02 (LOW) - disambiguated the Order-14 `aw migrate-layout` tool (E-03 delegates to it) from the pre-existing engine.migrate_legacy_layout pre-D17/D19 migrator (engine.py:2076) that already runs in install. No open questions remain; NO-GO only in the sense of pending human approval + Order 14 terminal.
-- 2026-08-16 approved (human maintainer via chat, recorded by opencode Opus 4.8): Status reviewed -> approved. Cleared to execute once its dependency Order 14 (hnzr8v) is terminal. Not yet executed.
-- 2026-08-16 EXECUTED (implemented by Antigravity/Gemini 3.7 Flash High under a frozen-interface brief; reviewed, verified, and committed by opencode Opus 4.8 orchestrator): E-02..E-04 in `agent_workflows/engine.py` + `cli.py` + tests (commit 60147fe). Fresh install now targets `.aw/system/workflows/` (generated shims + AGENTS pointer follow the resolved layout); legacy `.agents/`-only repos are auto-detected and offered migration (delegating to the Order-14 MigrationManager), keep-legacy + deprecation notice otherwise. Orchestrator verification caught + fixed one out-of-brief-scope regression (`tests/test_dir_readmes.py`). Validation: full serial suite 957 green (skipped=1); real fresh `aw install` -> `.aw/system/workflows/` only, no `.agents/workflows/`. E-02..E-04 performed; V-02..V-04 pass. Transitioning to executed/.
+## Scope
+
+`agent_workflows/engine.py` install write paths (the workflow-bundle target, `WORKFLOWS_DIR` usage, `install_into_repo`/`install_all`/`collect_target_framework_files`/`prune_stale`, `migrate_legacy_layout`, the AGENTS pointer + shim + README ensurers as they reference the bundle root), `agent_workflows/_compat.py`/`project_context` for the resolved TARGET system root, the `install`/`update` CLI surface in `agent_workflows/cli.py`, and the installer tests (`tests/test_installer.py`, `tests/test_cli.py`). Does NOT change the migration engine (Order 14 hnzr8v owns move-not-copy), the resolver/packaging (xzuxet), or workflow bodies.
 
 ## Goal
 
@@ -91,7 +84,7 @@ Add further leaves as `- [ ] E-NEW <action>` and run `aw ipd sync` to assign ids
 
 ## Spec / documentation sync
 
-- Trace to spec 20260810-1447-01 S11.3 install-target contract + S13 acceptance criteria (already recorded). Update the installer/setup CLI help and any getting-started/README text that says installs create `.agents/workflows/` to describe the `.aw/` fresh-install target + the legacy auto-detect/offer + deprecation window. Record in DECISIONS.
+- Trace to spec 20260810-hc47zz-01 S11.3 install-target contract + S13 acceptance criteria (already recorded). Update the installer/setup CLI help and any getting-started/README text that says installs create `.agents/workflows/` to describe the `.aw/` fresh-install target + the legacy auto-detect/offer + deprecation window. Record in DECISIONS.
 
 ## Open questions
 

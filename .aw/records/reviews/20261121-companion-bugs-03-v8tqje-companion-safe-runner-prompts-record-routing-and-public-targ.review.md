@@ -1,10 +1,9 @@
+---
+subject: v8tqje
+subject_type: ipd
+---
+<!-- aw-managed: review metadata lives in .aw/records/meta/v8tqje.jsonl; use aw show v8tqje; agents read .aw/AGENT_QUICKSTART.md -->
 # Review findings: ipd v8tqje
-
-- Subject-Id: v8tqje
-- Subject-Type: ipd
-- Reviewed-At: 2026-11-21
-- Reviewer: antigravity/gemini-4-neon-high
-- Verdict: APPROVE WITH REVISIONS APPLIED
 
 ## Round 1
 

@@ -1,16 +1,8 @@
 ---
 id: ypmm6z
-created: 20260726
-set: awdeliv
-order: 01
-topic: []
-model: gemini36flash
-kind: research-report
 status: reference
-outcome: adopted
-summary: Migrated from 20260726-awdeliv-01-ypmm6z-aw-delivery-and-clean-delta.gemini36flash.research-report.md.
-consumed-by: []
 ---
+<!-- aw-managed: metadata lives in .aw/records/meta/ypmm6z.jsonl; use `aw show ypmm6z`; agents read .aw/AGENT_QUICKSTART.md -->
 # Architectural Research Report: Agent-Workflows Delivery, Host Discovery, and Clean-Delta Contributions
 
 **Date**: July 26, 2026
@@ -19,6 +11,10 @@ consumed-by: []
 **File Identifier**: `20260726-0002-01-aw-delivery-and-clean-delta-report.gemini36.md`
 
 ---
+
+## Summary
+
+Migrated from 20260726-awdeliv-01-ypmm6z-aw-delivery-and-clean-delta.gemini36flash.research-report.md.
 
 ## Executive Summary & Architectural Position
 

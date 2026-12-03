@@ -1,10 +1,9 @@
+---
+subject: dbq57g
+subject_type: ipd
+---
+<!-- aw-managed: review metadata lives in .aw/records/meta/dbq57g.jsonl; use aw show dbq57g; agents read .aw/AGENT_QUICKSTART.md -->
 # Review findings: plan dbq57g
-
-- Subject-Id: dbq57g
-- Subject-Type: ipd
-- Reviewed-At: 2026-11-14
-- Reviewer: antigravity/gemini
-- Verdict: APPROVE WITH REVISIONS APPLIED
 
 ## Round 1
 

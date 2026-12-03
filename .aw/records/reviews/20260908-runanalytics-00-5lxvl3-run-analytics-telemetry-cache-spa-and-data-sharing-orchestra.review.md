@@ -1,11 +1,13 @@
+---
+subject: 5lxvl3
+subject_type: ipd
+---
+<!-- aw-managed: review metadata lives in .aw/records/meta/5lxvl3.jsonl; use aw show 5lxvl3; agents read .aw/AGENT_QUICKSTART.md -->
 # Review: run analytics, telemetry, cache, SPA, and data-sharing orchestration (orchestrator 5lxvl3, Set runanalytics)
 
-- Subject-Id: 5lxvl3
-- Subject-Type: ipd
-- Reviewed-At: 2026-09-08
-- Reviewer: opencode/its_direct/pt3-claude-opus-5-1m-us
-- Verdict: REVIEWED - OPEN QUESTIONS
-- Readiness: no-go
+## Readiness
+
+no-go
 
 ## Round 1
 

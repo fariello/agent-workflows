@@ -1,35 +1,17 @@
+---
+id: ucr3h8
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/ucr3h8.jsonl; use `aw show ucr3h8`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Make clean-target installs leave zero agent-workflows files in the target repository, through ordinary use
 
-- Date: 2026-10-15
-- Kind: orchestrator
-- Concern: Backlog `kvwwt0`. `aw install --preset completely-clean-target` and `--preset local-only` (`delivery_mode: clean-delta`) still write and auto-commit 356 files into the target (re-measured 2026-10-15 at HEAD `57d5e8184`), and plan `irjoga`'s review measured that even a fixed installer is defeated on first ordinary use because record and system paths are hard-wired to `<repo>/.aw/...` across dozens of modules. Maintainer decisions 2026-10-15 (recorded on `irjoga` OQ-03/OQ-04): build the full feature now as an ordered Set; in clean-delta mode nothing from agent-workflows may appear in the target working tree, ignored or not, so control state and isolated worktrees also live under `AW_HOME/projects/<project_id>/`. Purpose stated by the maintainer: let a person or group use agent-workflows on a public repository without its presence being visible.
-- Scope: Orchestrate seven children in strict order: (01) one records-root accessor adopted by every records reader/writer; (02) one system-root accessor adopted by every system-bundle reader/writer; (03) recognize a clean-target project with no in-repo `.aw`, including from a worktree outside the repo; (04) put clean-target control state and isolated worktrees under `AW_HOME`; (05) make the installer write nothing into the target and restore the truthful consent text; (06) make uninstall remove the home trees, keeping records unless `--deep`; (07) prove zero target delta end to end through ordinary use on both presets, and amend spec `20260810-1447-01` plus CHANGELOG. Replaces the single plan `irjoga`, which is retired as superseded by this Set. This plan carries orchestration only.
-- Scope-Paths: .aw/records/plans/pending/20261015-cleantgt-00-ucr3h8-make-clean-target-installs-leave-zero-agent-workflows-files.ipd.md
-- Item-Dependencies: none
-- Status: executed
-- Readiness: go-pending-approval
-- Coverage: pass
-- Coverage-Fingerprint: 4ec980a2c583c03acc9a8b58e37a26e96af8b656e2e88b0ed81afcfdce38dd3d
-- Coverage-Checked: 2026-10-15 by uri/its_direct/pt3-claude-opus-5.5-1m-us
-- Work-Kind: bug
-- Priority: high
-- From-Backlog: kvwwt0
-- Blocks-Release: next
-- Set: cleantgt
-- Order: 0
-- Highest E allocated: 07
-- Author: opencode its_direct/pt3-claude-opus-5.5-1m-us
-- Id: ucr3h8
+## Concern
 
-## Workflow history
-- 2026-10-16 executed (aw agy run model=Gemini-3.8-Flash-High): RETIRED as the orchestrator rollup step of a runner Set completion, not executed by an agent: every child of Set cleantgt reached executed, so the runner (run run-20261016T172553Z-2947184) retired this Order-0 plan as bookkeeping. Its own E-*/V-* items were NOT performed; the runner superseded them by enforcing the ordering, the isolation and the per-child merge gate. Justifying children: kfnfji, 4gn1ka, fnnwj3, qk0ew6, 3m8aix, xoy5yg, nwporz.
-- 2026-10-16 approved (aw set): status set to approved
-- 2026-10-15 reviewed (aw set): plan-review: revisions applied (PR-001..PR-003)
-- 2026-10-15 /plan-review (opencode its_direct/pt3-claude-opus-5.5-1m-us): APPROVE WITH REVISIONS APPLIED; PR-001, PR-002, PR-003
-- 2026-10-15 to-review (aw set): authored as the replacement for irjoga per maintainer decision 2026-10-15 (irjoga OQ-03 option A)
+Backlog `kvwwt0`. `aw install --preset completely-clean-target` and `--preset local-only` (`delivery_mode: clean-delta`) still write and auto-commit 356 files into the target (re-measured 2026-10-15 at HEAD `57d5e8184`), and plan `irjoga`'s review measured that even a fixed installer is defeated on first ordinary use because record and system paths are hard-wired to `<repo>/.aw/...` across dozens of modules. Maintainer decisions 2026-10-15 (recorded on `irjoga` OQ-03/OQ-04): build the full feature now as an ordered Set; in clean-delta mode nothing from agent-workflows may appear in the target working tree, ignored or not, so control state and isolated worktrees also live under `AW_HOME/projects/<project_id>/`. Purpose stated by the maintainer: let a person or group use agent-workflows on a public repository without its presence being visible.
 
-- 2026-10-15 coverage pass (aw oc run): fingerprint 4ec980a2c583, model uri/its_direct/pt3-claude-opus-5.5-1m-us
-- 2026-10-15 draft (opencode its_direct/pt3-claude-opus-5.5-1m-us): created.
+## Scope
+
+Orchestrate seven children in strict order: (01) one records-root accessor adopted by every records reader/writer; (02) one system-root accessor adopted by every system-bundle reader/writer; (03) recognize a clean-target project with no in-repo `.aw`, including from a worktree outside the repo; (04) put clean-target control state and isolated worktrees under `AW_HOME`; (05) make the installer write nothing into the target and restore the truthful consent text; (06) make uninstall remove the home trees, keeping records unless `--deep`; (07) prove zero target delta end to end through ordinary use on both presets, and amend spec `20260810-hc47zz-01` plus CHANGELOG. Replaces the single plan `irjoga`, which is retired as superseded by this Set. This plan carries orchestration only.
 
 ## Goal
 
@@ -72,7 +54,7 @@ THIS IS AN ORCHESTRATOR AND ITS ITEMS ARE ORCHESTRATION ONLY. Each item confirms
   - Execution state: pending
 - [ ] E-07 CONFIRM nwporz REACHED executed
   - Depends on: E-06
-  - Expected outcome: `nwporz` is in `executed/`, with its own V-items showing the ordinary-use end-to-end proof on both presets, the mutation proofs, the spec `20260810-1447-01` amendment and the CHANGELOG line.
+  - Expected outcome: `nwporz` is in `executed/`, with its own V-items showing the ordinary-use end-to-end proof on both presets, the mutation proofs, the spec `20260810-hc47zz-01` amendment and the CHANGELOG line.
   - Execution state: pending
 
 ## Child IPDs, sequence, and dependencies
@@ -94,7 +76,7 @@ EXTERNAL DEPENDENCY. `fnnwj3` (Order 03) also declares `executed:ivq0nr`, a plan
 - A clean-target install of both presets leaves zero target delta. Owner: 3m8aix
 - Every ordinary `aw` command exercised in the proof leaves zero target delta, and its output lands under `AW_HOME`. Owner: nwporz
 - Uninstall removes the home trees per the records-retention rule. Owner: xoy5yg
-- Spec `20260810-1447-01` Sections 4 and 5 describe the clean-delta exception and CHANGELOG records the fix. Owner: nwporz
+- Spec `20260810-hc47zz-01` Sections 4 and 5 describe the clean-delta exception and CHANGELOG records the fix. Owner: nwporz
 
 ## Cross-IPD validation
 

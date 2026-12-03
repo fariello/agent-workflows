@@ -1,18 +1,8 @@
-- Id: e2j5w4
-- Status: done
-- Graduated-To: id6slotgate
-- Blocks-Release: next
-- Set: id6slotgate
-- Priority: high
-- Work-Kind: bug
-- Summary: aw check misses check.id6-identity-slot on a live D140 violation because check_collisions gates the slot pass on the caller's liveness filter
-
-## Workflow history
-- 2026-10-01 done (aw backlog): closed by aw agy run: IPD dta75n executed (every IPD carrier is executed and this run executed .aw/records/plans/executed/20260930-id6slotgate-02-dta75n-pin-the-identity-slot-pass-to-the-terminal-inclusive-corpus.ipd.md); evidence .aw/records/plans/executed/20260930-id6slotgate-02-dta75n-pin-the-identity-slot-pass-to-the-terminal-inclusive-corpus.ipd.md
-- 2026-10-01 note (aw backlog): Remediation confirmed shipped in IPD t0jyb2: check_collisions now enumerates the terminal-inclusive corpus unconditionally for the identity-slot pass (matching the suggested fix), and both collision checks (with include_retired True and False) return zero findings.
-- 2026-09-30 set (aw backlog): graduated by run run-20260930T053024Z-3198670: dta75n
-- 2026-09-21 created (aw backlog): aw check misses check.id6-identity-slot on a live D140 violation because check_collisions gates the slot pass on the caller's liveness filter
-
+---
+id: e2j5w4
+status: done
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/e2j5w4.jsonl; use `aw show e2j5w4`; agents read .aw/AGENT_QUICKSTART.md -->
 MEASURED 2026-09-21 while executing IPD paw8so.
 
 WHAT IS WRONG. `check_engine.check_collisions` builds its `records` list for the identity-slot pass with `caller_visible = include_retired or not is_retired(p, record_type)`, appending only CALLER-VISIBLE records, and then calls `_check_identity_slots(records)`. Its id6-collision sibling pass in the same loop deliberately uses EVERY file, retired or not, with the recorded reason that 'a terminal id6 is permanently cited, so a collision with one is real' (docstring, IPD sk7ggr F-3). The identity-slot pass needs that same corpus for the same reason and does not get it.
@@ -32,3 +22,7 @@ USER-PERCEPTIBLE. An operator running `aw check all` is told the tree is clean o
 HOW IT WAS FOUND. IPD paw8so added a collision warning to `aw find`; `aw find y5od1h` now reports the cross-type claim while `aw check all` stays silent. Two of the three (`4fodkt`, `zpbx7o`) carry a typed `- Target-Id:` field, so paw8so's discriminator classifies them as documented REFERENCES and does not warn; `y5od1h` carries no typed field at all and is the p7dqwz shape verbatim.
 
 SUGGESTED FIX. Give the identity-slot pass the same terminal-inclusive corpus the id6 pass already uses, and keep the setid pass on the caller's corpus (its comment records why widening it ships 47 legitimate findings). Note the three records above are REAL violations needing their own remediation decision; do not 'fix' the count by narrowing the rule.
+
+## Summary
+
+aw check misses check.id6-identity-slot on a live D140 violation because check_collisions gates the slot pass on the caller's liveness filter

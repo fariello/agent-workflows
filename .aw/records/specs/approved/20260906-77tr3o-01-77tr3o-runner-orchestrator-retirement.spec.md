@@ -1,25 +1,19 @@
+---
+id: 77tr3o
+status: approved
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/77tr3o.jsonl; use `aw show 77tr3o`; agents read .aw/AGENT_QUICKSTART.md -->
 # Spec: Runner-owned orchestrator retirement
 
-- Date: 2026-09-06
-- Status: approved
-- Id: 77tr3o
-- Author: opencode its_direct/pt3-claude-opus-5-1m-us
-- From-Backlog: kxkc04
-- Scope: How `aw oc|agy run` retires a Set's Order-0 orchestrator once the Set's LAST outstanding child
-  is executed. Covers the two deferral defects (`kxkc04`), the never-fired rollup, the E/V honesty-gate
-  contradiction, the queue-vs-disk scope question, and the agy runner's missing `orchestrate` action. It
-  does NOT change the agent-driven path (a human or agent running a Set by hand still executes the
-  orchestrator's own `E-*`/`V-*` items), does NOT relax the receipt or scope gates for CHILD plans, and
-  does NOT address the general `dependency-blocked`-is-terminal defect for ordinary items (`nueip1`).
+## Scope
 
-## Workflow history
+How `aw oc|agy run` retires a Set's Order-0 orchestrator once the Set's LAST outstanding child
+is executed. Covers the two deferral defects (`kxkc04`), the never-fired rollup, the E/V honesty-gate
+contradiction, the queue-vs-disk scope question, and the agy runner's missing `orchestrate` action. It
+does NOT change the agent-driven path (a human or agent running a Set by hand still executes the
+orchestrator's own `E-*`/`V-*` items), does NOT relax the receipt or scope gates for CHILD plans, and
+does NOT address the general `dependency-blocked`-is-terminal defect for ordinary items (`nueip1`).
 
-- 2026-11-09 note (aw specs): proofread per the technical writing standard (spec ecmw83 R-08); meaning unchanged
-- 2026-10-13 note (aw specs): CORRECTION (79d4ix / o58r3r): the 2026-09-25 statusvocab note's 'no longer written by the runner' does not hold for failed-safely, which the runner still writes for contained host/driver failures by design; see spec 25kzda Section 5.5 'Live legacy-spelled token: failed-safely'.
-- 2026-10-06 note (aw specs): AMENDED 2026-10-04 (plan hm1h3l, Set gradcover): R-12 scoped to runs that may retire an orchestrator and extended to a re-check at the retirement point; R-12 point 3 clarified that a refusing readiness lint rule is permitted and that R-5's rejection concerns exemptions only; new R-13 requires the 25kzda 2.5d readiness check at every status change and production handoff that would claim an orchestrator's Set is ready.
-- 2026-09-25 note (aw specs): AMENDED 2026-09-25 (statusvocab 9x7otz / cyamvi): canonical terminal status vocabulary updated (fail-depend, fail-merge, fail-gate, fail-verify, fail-begin, fail-lane, not-run, interrupted). Legacy terminal status tokens (including dependency-blocked, integration-blocked, merge-needs-human, merge-conflict, merge-refused, substantially-complete, failed-safely, not-attempted) remain readable forever for backward compatibility on historical run records (via TERMINAL_STATUS_ALIASES), but are no longer written by the runner.
-- 2026-09-24 note (aw specs): AMENDED 2026-09-24 (IPD kjqqzf): R-12(3)'s stale "zero occurrences of 'orchestrator'" sentence is corrected to reflect the behavioral Kind-parity property (the pre-transition checkpoint produces identical findings for an orchestrator and a child), matching the replacement of the source-text pin with a behavioral test in tests/test_orchestrator_retirement.py::TheRejectedShapeWasNotTaken after IPD-S407 landed in ipd_lint.py.
-- 2026-09-21 note (aw specs): AMENDED 2026-09-21 (maintainer-directed rename): the non-success terminal status list now names merge-needs-human and merge-refused rather than integration-blocked and merge-conflict. A pure one-for-one renaming of the same two statuses; the retirement rule itself is unchanged, and both pre-rename spellings remain recognized at read time via runner_shared.LEGACY_INTEGRATION_STATUS_ALIASES so an already-recorded run still classifies identically. Verified: tests/test_orchestrator_retirement.py passes.
 ## 1. Why this exists
 
 An Order-0 orchestrator IPD coordinates a Set: it owns the child table, the sequencing, and the

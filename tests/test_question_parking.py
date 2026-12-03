@@ -53,6 +53,7 @@ from agent_workflows import (
     runner_shared,
     runner_shutdown,
 )
+from agent_workflows.migrations import chain as _chain
 from tests import support
 from tests.record_builder import RecordBuilder, assert_no_field
 from tests.support import coordinator_role
@@ -69,6 +70,7 @@ def _create_test_repo(root: Path) -> Path:
     )
     subprocess.run(["git", "config", "commit.gpgsign", "false"], cwd=repo, check=True)
 
+    _chain.write_metadata_schema(repo, 2)
     (repo / ".gitignore").write_text(
         ".aw/state/\n.aw/worktrees/\n.aw/runs/\n.aw/records/runs/\n", encoding="utf-8"
     )
@@ -110,27 +112,28 @@ def _create_plan_file(
     plan_path = plans_dir / f"20261017-{setid}-{order:02d}-{id6}-plan.ipd.md"
 
     dep_str = ", ".join(dependencies) if dependencies else "none"
-    content = str(
-        RecordBuilder().plan(
-            title=f"Test Plan {id6}",
-            when="2026-10-17",
-            plan_role="child",
-            scope_paths="README.md",
-            status=status,
-            set=setid,
-            order=order,
-            author="test",
-            priority=priority,
-            work_kind=work_kind,
-            id6=id6,
-            item_dependencies=dep_str,
-            history=[f"- 2026-10-17 {status} (test): created."],
-            text_only=True,
-        )
+    plan_path = RecordBuilder(repo).plan(
+        title=f"Test Plan {id6}",
+        when="2026-10-17",
+        plan_role="child",
+        scope_paths="README.md",
+        status=status,
+        set=setid,
+        order=order,
+        slug="plan",
+        author="test",
+        priority=priority,
+        work_kind=work_kind,
+        id6=id6,
+        item_dependencies=dep_str,
+        history=[f"- 2026-10-17 {status} (test): created."],
     )
-    plan_path.write_text(content, encoding="utf-8")
+    assert isinstance(plan_path, Path)
     if commit:
-        subprocess.run(["git", "add", str(plan_path)], cwd=repo, check=True)
+        meta_path = repo / ".aw" / "records" / "meta" / f"{id6}.jsonl"
+        subprocess.run(
+            ["git", "add", str(plan_path), str(meta_path)], cwd=repo, check=True
+        )
         subprocess.run(
             ["git", "commit", "-qm", f"add plan {id6}"], cwd=repo, check=True
         )
@@ -263,36 +266,68 @@ try:
             if not pf.is_absolute():
                 pf = Path.cwd() / pf
             if pf.is_file():
-                t = pf.read_text(encoding="utf-8")
-                t = t.replace("- Status: to-review", "- Status: reviewed\n- Readiness: go-pending-approval")
-                if "## Workflow history\n" in t:
-                    t = t.replace(
-                        "## Workflow history\n",
-                        f"## Workflow history\n- 2026-10-17 /plan-review (test): {data.get('verdict')}; no defects.\n",
-                        1,
-                    )
-                else:
-                    t += f"\n## Workflow history\n- 2026-10-17 /plan-review (test): {data.get('verdict')}; no defects.\n"
-                pf.write_text(t, encoding="utf-8")
+                meta_file = Path(".aw/records/meta") / f"{id6}.jsonl"
                 rev_dir = Path(".aw/records/reviews")
                 rev_dir.mkdir(parents=True, exist_ok=True)
                 rev_file = rev_dir / f"20261017-revq-{pos:02d}-{id6}-plan.review.md"
-                rev_file.write_text(
-                    f"# Review findings: ipd {id6}\n\n"
-                    f"- Subject-Id: {id6}\n"
-                    f"- Subject-Type: ipd\n"
-                    f"- Reviewed-At: 2026-10-17\n"
-                    f"- Reviewer: test-reviewer\n"
-                    f"- Verdict: {data.get('verdict')}\n\n"
-                    "## Round 1\n\n"
-                    "### Findings\n\n"
-                    "| ID | Severity | Scope | Area | Evidence | Finding | Remediation Risk | Decision | Resolution |\n"
-                    "| --- | --- | --- | --- | --- | --- | --- | --- | --- |\n",
-                    encoding="utf-8",
-                )
-                if item_cfg and isinstance(item_cfg, dict) and item_cfg.get("commit_plan_edit"):
-                    subprocess.run(["git", "add", str(pf), str(rev_file)], check=True)
-                    subprocess.run(["git", "commit", "-qm", f"review {id6} update plan"], check=True)
+                if meta_file.is_file():
+                    from agent_workflows import artifact_meta as _am
+                    _ctx = _am.legacy_context(Path.cwd())
+                    _st = _am.read(id6, project_context=_ctx)
+                    _evs = []
+                    if _st.status != "reviewed":
+                        _evs.append({"op": "transition", "from": _st.status, "to": "reviewed"})
+                    _evs.append({
+                        "op": "review",
+                        "review_kind": "gate",
+                        "round": 1,
+                        "readiness": "go-pending-approval",
+                        "verdict": data.get("verdict"),
+                        "reviewer": "test-reviewer",
+                        "review_ref": rev_file.as_posix(),
+                    })
+                    _am.append(id6, _evs, project_context=_ctx, actor={"tool": "test-reviewer"})
+                    _mirror = _am.render_review_mirror(id6, "ipd")
+                    rev_file.write_text(
+                        _mirror
+                        + f"# Review findings: ipd {id6}\n\n"
+                        "## Round 1\n\n"
+                        "### Findings\n\n"
+                        "| ID | Severity | Scope | Area | Evidence | Finding | Remediation Risk | Decision | Resolution |\n"
+                        "| --- | --- | --- | --- | --- | --- | --- | --- | --- |\n",
+                        encoding="utf-8",
+                    )
+                    if item_cfg and isinstance(item_cfg, dict) and item_cfg.get("commit_plan_edit"):
+                        subprocess.run(["git", "add", str(pf), str(meta_file), str(rev_file)], check=True)
+                        subprocess.run(["git", "commit", "-qm", f"review {id6} update plan"], check=True)
+                else:
+                    t = pf.read_text(encoding="utf-8")
+                    t = t.replace("- Status: to-review", "- Status: reviewed\n- Readiness: go-pending-approval")
+                    if "## Workflow history\n" in t:
+                        t = t.replace(
+                            "## Workflow history\n",
+                            f"## Workflow history\n- 2026-10-17 /plan-review (test): {data.get('verdict')}; no defects.\n",
+                            1,
+                        )
+                    else:
+                        t += f"\n## Workflow history\n- 2026-10-17 /plan-review (test): {data.get('verdict')}; no defects.\n"
+                    pf.write_text(t, encoding="utf-8")
+                    rev_file.write_text(
+                        f"# Review findings: ipd {id6}\n\n"
+                        f"- Subject-Id: {id6}\n"
+                        f"- Subject-Type: ipd\n"
+                        f"- Reviewed-At: 2026-10-17\n"
+                        f"- Reviewer: test-reviewer\n"
+                        f"- Verdict: {data.get('verdict')}\n\n"
+                        "## Round 1\n\n"
+                        "### Findings\n\n"
+                        "| ID | Severity | Scope | Area | Evidence | Finding | Remediation Risk | Decision | Resolution |\n"
+                        "| --- | --- | --- | --- | --- | --- | --- | --- | --- |\n",
+                        encoding="utf-8",
+                    )
+                    if item_cfg and isinstance(item_cfg, dict) and item_cfg.get("commit_plan_edit"):
+                        subprocess.run(["git", "add", str(pf), str(rev_file)], check=True)
+                        subprocess.run(["git", "commit", "-qm", f"review {id6} update plan"], check=True)
 except Exception:
     pass
 

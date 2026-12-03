@@ -1,23 +1,17 @@
+---
+id: 9tdap2
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/9tdap2.jsonl; use `aw show 9tdap2`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: research state lifecycle + weekly archival shards (Set `research-org`, Order 5)
 
-- Date: 2026-07-30
-- Kind: child
-- Concern: implement the state lifecycle (intake/active/reference/archive) and the weekly `YYYYMM-Www` cold shards for reference and archive, with deliberate, tool-invoked archival verbs (never a background side effect).
-- Scope: state transitions + shard layout + `aw archive` verbs, consuming Orders 01, 03, and 04 (moving a file changes its path, so it reuses Order 04's reference-updater rather than reimplementing it). No corpus migration (06). Requires Orders 01, 03, 04 executed; if their symbols are absent, STOP.
-- Status: executed
-- Set: researchorg (research-org)
-- Order: 5
-- Highest E allocated: 07
-- Author: opencode (its_direct/pt3-claude-opus-4.8-1m-us)
-- Id: 9tdap2
+## Concern
 
-## Workflow history
+implement the state lifecycle (intake/active/reference/archive) and the weekly `YYYYMM-Www` cold shards for reference and archive, with deliberate, tool-invoked archival verbs (never a background side effect).
 
-- 2026-07-30 to-review (opencode its_direct/pt3-claude-opus-4.8-1m-us): child of Set `research-org`; the compartmentalization + scale mechanism.
-- 2026-08-03 quarantined (opencode its_direct/pt3-claude-opus-4.8-1m-us): deferred by the maintainer's IPD-system-first sequencing; quarantined pending re-authoring to the new E-*/V-* shape.
-- 2026-08-03 re-authored (opencode its_direct/pt3-claude-opus-4.8-1m-us): lifted out of quarantine and converted to the new IPD shape (Kind + E-*/V-* bijection + Execution state / Result fields + allocation watermark + OQ-* grammar + Size assessment) per DECISIONS D122; content preserved. Conforms to `aw ipd lint --phase author`.
-- 2026-08-07 reviewed (opencode its_direct/pt3-claude-opus-4.8-1m-us): APPROVE WITH REVISIONS APPLIED; PR-001 (pytest->unittest), PR-C05-2 (declare dep on Order 04 for reference-update), PR-C05-5 (per-item accept/override curation with recorded `status`, spec 4.5), PR-C05-6 (bare-sweep selector = aged AND uncited, confirmed), PR-C05-4/7 (miscat detection via `consumed-by`/Order-04 detector), atomic tracked moves.
-- 2026-08-07 executed (opencode its_direct/pt3-claude-opus-4.8-1m-us): built `agent_workflows/research_archive.py` (status transitions, weekly shards, `aw archive` targeted + aged-and-uncited sweep with per-item override, miscat flag, INDEX refresh) + `shard_for_date` in the contract + wired `archive`/`promote`/`check-miscategorized` + `tests/test_research_archive.py` (8 tests); product commit a11294c; the full suite is green (Ran 627 tests OK, skipped=1); leak-clean; no em/en dashes. All E-01..E-07 performed and V-01..V-07 pass.
+## Scope
+
+state transitions + shard layout + `aw archive` verbs, consuming Orders 01, 03, and 04 (moving a file changes its path, so it reuses Order 04's reference-updater rather than reimplementing it). No corpus migration (06). Requires Orders 01, 03, 04 executed; if their symbols are absent, STOP.
 
 ## Goal
 

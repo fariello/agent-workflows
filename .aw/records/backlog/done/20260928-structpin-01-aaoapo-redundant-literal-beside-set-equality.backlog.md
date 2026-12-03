@@ -1,16 +1,8 @@
-- Id: aaoapo
-- Status: done
-- Graduated-To: structpin
-- Set: structpin
-- Priority: low
-- Work-Kind: chore
-- Summary: Two tests pin a redundant literal length beside a correct set-equality assertion, so the literal only goes stale
-
-## Workflow history
-- 2026-10-01 done (aw backlog): closed by aw oc run: IPD 44c42h executed (every IPD carrier is executed and this run executed .aw/records/plans/executed/20260930-structpin-03-44c42h-delete-the-two-redundant-length-literals-that-restate-a-neig.ipd.md); evidence .aw/records/plans/executed/20260930-structpin-03-44c42h-delete-the-two-redundant-length-literals-that-restate-a-neig.ipd.md
-- 2026-09-30 set (aw backlog): graduated by run run-20260930T053024Z-3198670: 44c42h
-- 2026-09-28 created (aw backlog): Two tests pin a redundant literal length beside a correct set-equality assertion, so the literal only goes stale
-
+---
+id: aaoapo
+status: done
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/aaoapo.jsonl; use `aw show aaoapo`; agents read .aw/AGENT_QUICKSTART.md -->
 OBSERVED 2026-09-28 while sweeping the code-structure pins for backlog `5zyuc8` (plan `b02ohu`). Two tests assert a literal COUNT on the line beside an assertion that already pins the same collection by SET EQUALITY, so the literal proves nothing the neighbouring line does not, and its only future is to go stale when the collection legitimately grows.
 
 CASE 1: `tests/test_reaskscore_composed.py::TestSharedConstants::test_terminal_states_three_copies_are_mutually_equal` asserts `len(runner_shared.TERMINAL_STATES) == 24`, commented "23 + `retired`". The real invariants are in the same test and are untouched by this: the mutual equality of the three copies, and the absence of the deferrable pair.
@@ -22,3 +14,7 @@ WHY THIS IS A CHORE AND NOT A BUG, on the user-perceptible-impact test: neither 
 WHY IT WAS NOT FIXED IN `b02ohu`: these are counts over a RUNTIME DATA STRUCTURE, not over code structure obtained by reading source, so they are outside that plan scope (which was the source-read pins A1..A6) and outside the guard in `76ic0k` (which detects production-source reads and deliberately does NOT detect count shapes, because `assertEqual(len(x), 3)` is syntactically indistinguishable from legitimate assertions about collections of outputs). Widening either plan would have been opportunistic scope growth.
 
 SUGGESTED FIX: delete both literals and keep the set-equality assertions. Confirm first that no OTHER assertion in either test depends on the literal, and re-run the two files.
+
+## Summary
+
+Two tests pin a redundant literal length beside a correct set-equality assertion, so the literal only goes stale

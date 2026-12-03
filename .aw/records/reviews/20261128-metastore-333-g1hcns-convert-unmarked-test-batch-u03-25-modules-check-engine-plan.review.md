@@ -1,10 +1,9 @@
+---
+subject: g1hcns
+subject_type: ipd
+---
+<!-- aw-managed: review metadata lives in .aw/records/meta/g1hcns.jsonl; use aw show g1hcns; agents read .aw/AGENT_QUICKSTART.md -->
 # Review findings: ipd g1hcns
-
-- Subject-Id: g1hcns
-- Subject-Type: ipd
-- Reviewed-At: 2026-11-28
-- Reviewer: antigravity/gemini
-- Verdict: APPROVE WITH REVISIONS APPLIED
 
 ## Round 1
 

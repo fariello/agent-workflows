@@ -1,27 +1,17 @@
+---
+id: 8ud1is
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/8ud1is.jsonl; use `aw show 8ud1is`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Restore the upgrade-rehearsal safety tests and graduate the harness to an aw command
 
-- Date: 2026-09-25
-- Kind: child
-- Concern: `tools/aw_upgrade_test.py` rehearses an upgrade in a sandbox copy of a real repo. Its four safety invariants (never write to the source, never push, never touch the real inventory, never delete anything but its own sandbox) lost their tests when `tests/test_aw_upgrade_test.py` was deleted in `19313eed`. The harness is also still a loose script rather than an `aw` command.
-- Scope: IN: restore the deleted test file IN FULL (37 tests, all passing at review; maintainer ruling 2026-09-25); decide the shipped sandbox-root default against the two constraints review measured; then move the logic into the package behind a thin re-exporting `tools/` shim, register `aw upgrade-test` preserving the `--json` mechanism its restored `CliTests` pins, and declare its seven leaves. OUT: new rehearsal features; the synthetic-baseline rehearsal the source item defers; repairing the vacuous output-conformance CI step or restoring the two deleted declaration tests (plan `0yrtne` owns the whole-CLI test).
-- Scope-Paths: tools/aw_upgrade_test.py, agent_workflows/upgrade_rehearsal.py, agent_workflows/cli.py, agent_workflows/command_surface.py, tests/test_aw_upgrade_test.py
-- Item-Dependencies: none
-- Status: executed
-- Readiness: go-pending-approval
-- Work-Kind: feature
-- Priority: low
-- Set: upgrehearse
-- Order: 1
-- Highest E allocated: 06
-- Author: opencode/its_direct/pt3-claude-opus-5-1m-us
-- Id: 8ud1is
-- From-Backlog: u27q6g
+## Concern
 
-## Workflow history
-- 2026-09-26 executed (aw agy run model=Gemini-3.8-Flash-High): aw agy run self-finalize: 8ud1is verified (set upgrehearse, attempt 1).
-- 2026-09-25 approved (aw set): status set to approved
-- 2026-09-25 reviewed (opencode/its_direct/pt3-claude-opus-5-1m-us): /plan-review round 1: APPROVE WITH REVISIONS APPLIED; 10 findings PR-601..PR-610 all FIXED, 6 decisions D-1..D-6 recorded; review record written; aw ipd lint --phase review-finalize conforming
-- 2026-09-25 to-review (opencode/its_direct/pt3-claude-opus-5-1m-us): Graduated from backlog u27q6g. Verified at HEAD: the tool exists (1370 lines) and `aw upgrade-test` does not; the deleted test file's 13 safety-invariant tests still pass against today's tool (run in place from tests/). Maintainer ruled 2026-09-25 to restore those tests.
+`tools/aw_upgrade_test.py` rehearses an upgrade in a sandbox copy of a real repo. Its four safety invariants (never write to the source, never push, never touch the real inventory, never delete anything but its own sandbox) lost their tests when `tests/test_aw_upgrade_test.py` was deleted in `19313eed`. The harness is also still a loose script rather than an `aw` command.
+
+## Scope
+
+IN: restore the deleted test file IN FULL (37 tests, all passing at review; maintainer ruling 2026-09-25); decide the shipped sandbox-root default against the two constraints review measured; then move the logic into the package behind a thin re-exporting `tools/` shim, register `aw upgrade-test` preserving the `--json` mechanism its restored `CliTests` pins, and declare its seven leaves. OUT: new rehearsal features; the synthetic-baseline rehearsal the source item defers; repairing the vacuous output-conformance CI step or restoring the two deleted declaration tests (plan `0yrtne` owns the whole-CLI test).
 
 ## Goal
 

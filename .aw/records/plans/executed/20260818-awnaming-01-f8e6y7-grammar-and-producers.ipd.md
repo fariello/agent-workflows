@@ -1,22 +1,17 @@
+---
+id: f8e6y7
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/f8e6y7.jsonl; use `aw show f8e6y7`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: awnaming grammar + producers (all-repos, ships): teach the filename grammar and emit .type.md
 
-- Date: 2026-08-18
-- Kind: child
-- Concern: Spec 20260817-2147-01 (RELEASE BLOCKER, backlog 047ce9), awnaming Order 01. Adopt ONE artifact-naming grammar `YYYYMMDD-<setid>-NN-<id6>-<slug>.<type>.md` for all durable record types by moving the TYPE signal into the filename. This Order is the ALL-REPOS, shipped half: teach the two filename-grammar sites to accept an optional `.<type>` before `.md`, make the name generator + producers EMIT `.type.md`, and make `aw plan-names` validate it. The record readers already glob `*.md` and read metadata from front-matter, so dual-read is free and this Order adds no reader breakage.
-- Scope: The shipped grammar + producers + validator. IN: `plans_refs._CLUSTERED_RE`/`clustered_name`, `normalize_plan_names._CLUSTERED_RE`/`is_conformant`/`parse_name`, `aw plan-names`, `aw plans mv`/`research mv` Order-preservation, `aw backlog new` name, `aw ipd scaffold` name derivation, tests. OUT: renaming this repo's existing files (Order 02); AGENTS.md prose (Order 02); the version number (S6-V01); research `.<model>.<kind>.md` (already type-style); run-artifacts; the optional rename-on-migrate nicety (follow-up backlog item).
-- Status: executed
-- Set: awnaming
-- Order: 1
-- Highest E allocated: 08
-- Author: opencode Opus 4.8 (its_direct/pt3-claude-opus-4.8-1m-us)
-- Id: f8e6y7
+## Concern
 
-## Workflow history
+Spec 20260817-6pw6h5-01 (RELEASE BLOCKER, backlog 047ce9), awnaming Order 01. Adopt ONE artifact-naming grammar `YYYYMMDD-<setid>-NN-<id6>-<slug>.<type>.md` for all durable record types by moving the TYPE signal into the filename. This Order is the ALL-REPOS, shipped half: teach the two filename-grammar sites to accept an optional `.<type>` before `.md`, make the name generator + producers EMIT `.type.md`, and make `aw plan-names` validate it. The record readers already glob `*.md` and read metadata from front-matter, so dual-read is free and this Order adds no reader breakage.
 
-- 2026-08-18 draft (opencode Opus 4.8 (its_direct/pt3-claude-opus-4.8-1m-us)): created.
-- 2026-08-18 authored (opencode Opus 4.8): built from spec 20260817-2147-01 + code investigation (2 grammar sites, front-matter-driven readers => dual-read free).
-- 2026-08-18 /plan-review (opencode Opus 4.8): APPROVE WITH REVISIONS APPLIED; cited lines verified (plans_refs.py:31/125/162/374, backlog.py:324, normalize_plan_names.py:110); PR-003 (closed-enum facet to avoid dotted-slug mis-parse, E-01/E-02) and PR-004 (scaffold --path backward-compat, E-05) fixed in place.
-- 2026-08-18 executed (opencode Opus 4.8): E-01..E-08 performed, V-01..V-08 pass; code committed 0f8a861 (grammar + producers + vf03z3 apply_renames Order-clobber root-cause fix); full serial suite 1021 passed, 1 skipped; conforms at aw ipd lint --phase pre-transition.
+## Scope
+
+The shipped grammar + producers + validator. IN: `plans_refs._CLUSTERED_RE`/`clustered_name`, `normalize_plan_names._CLUSTERED_RE`/`is_conformant`/`parse_name`, `aw plan-names`, `aw plans mv`/`research mv` Order-preservation, `aw backlog new` name, `aw ipd scaffold` name derivation, tests. OUT: renaming this repo's existing files (Order 02); AGENTS.md prose (Order 02); the version number (S6-V01); research `.<model>.<kind>.md` (already type-style); run-artifacts; the optional rename-on-migrate nicety (follow-up backlog item).
 
 ## Goal
 
@@ -120,7 +115,7 @@ Each V-item below pins one E to falsifiable evidence.
 
 ## Spec / documentation sync
 
-Spec 20260817-2147-01 stays `draft` until the whole Set lands (advanced by the orchestrator). AGENTS.md
+Spec 20260817-6pw6h5-01 stays `draft` until the whole Set lands (advanced by the orchestrator). AGENTS.md
 grammar prose is reconciled in Order 02 (this Order ships code + the validator, not the prose).
 
 ## Open questions

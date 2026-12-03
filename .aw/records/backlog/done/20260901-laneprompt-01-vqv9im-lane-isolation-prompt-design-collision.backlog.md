@@ -1,16 +1,8 @@
-- Id: vqv9im
-- Status: done
-- Close-Evidence: .aw/records/plans/executed/20260901-lanectn-00-h0zljh-worker-lane-containment-adopt-spec-7ckptx.ipd.md
-- Blocks-Release: next
-- Set: laneprompt
-- Priority: high
-- Work-Kind: bug
-- Summary: Decide which lane-isolation prompt design survives: main's absolute-path exception vs qcqhj7's lane-relative contract, then re-scope or retire wtiso Phase 1
-
-## Workflow history
-- 2026-10-11 done (aw set): status set to done
-- 2026-09-03 set (aw backlog): GATED by the 2026-09-03 all-bugs-block-release audit (maintainer rule: we do not ship with known bugs). Work-Kind is bug and the fix is not on main, so the item now carries Blocks-Release: next explicitly rather than relying on a successor plan to carry it.
-
+---
+id: vqv9im
+status: done
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/vqv9im.jsonl; use `aw show vqv9im`; agents read .aw/AGENT_QUICKSTART.md -->
 DECIDE which lane-isolation prompt design survives, then re-scope or retire wtiso Phase 1
 (`qcqhj7`). This blocks landing the rest of the `wtiso` stack; it does NOT block `i452hf`, which was
 fixed independently on main by `cdef9c90`.
@@ -20,6 +12,10 @@ not allow absolute paths if having them has any chance of confusing agents (e.g.
 in an isolated worktree)." That points at the LANE-SIDE design. It is recorded here as a preference,
 not yet as a decision, because acting on it means changing shipped main-side behavior and re-testing
 it, which is the work this item exists to scope.
+
+## Summary
+
+Decide which lane-isolation prompt design survives: main's absolute-path exception vs qcqhj7's lane-relative contract, then re-scope or retire wtiso Phase 1
 
 ## The collision, measured
 

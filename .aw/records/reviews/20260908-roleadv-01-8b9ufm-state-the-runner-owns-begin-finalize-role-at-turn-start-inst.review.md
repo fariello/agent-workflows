@@ -1,11 +1,13 @@
+---
+subject: 8b9ufm
+subject_type: ipd
+---
+<!-- aw-managed: review metadata lives in .aw/records/meta/8b9ufm.jsonl; use aw show 8b9ufm; agents read .aw/AGENT_QUICKSTART.md -->
 # Review: state the runner-owns-begin-finalize role at turn start instead of only in the end-of-turn refusal, child 8b9ufm (Set roleadv)
 
-- Subject-Id: 8b9ufm
-- Subject-Type: ipd
-- Reviewed-At: 2026-09-09
-- Reviewer: opencode its_direct/pt3-claude-opus-5-1m-us
-- Verdict: APPROVE WITH REVISIONS APPLIED
-- Readiness: go-pending-approval
+## Readiness
+
+go-pending-approval
 
 ## Round 1
 

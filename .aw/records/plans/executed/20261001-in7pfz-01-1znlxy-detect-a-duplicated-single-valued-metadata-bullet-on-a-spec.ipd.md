@@ -1,29 +1,17 @@
+---
+id: 1znlxy
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/1znlxy.jsonl; use `aw show 1znlxy`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Detect a duplicated single-valued metadata bullet on a spec, with a multi-valued allowlist the corpus requires
 
-- Date: 2026-10-01
-- Kind: child
-- Concern: `specs.validate_spec` silently discards a duplicated single-valued metadata bullet, so a hand-edited spec carrying two `- Blocks-Release:` or two `- Gate-Kind:` lines conforms while the same duplicate on a plan is reported as `IPD-M102` and on a backlog item as `backlog.metadata-bullet-repeated`.
-- Scope: add a duplicate-bullet finding to the SPEC validator only, mirroring the backlog detector but with the multi-valued allowlist the spec corpus requires; register its severity; test it. No change to any reader, to the backlog or plan detectors, or to any spec file's content.
-- Scope-Paths: agent_workflows/specs.py, agent_workflows/check_engine.py, tests/test_specs_metadata_duplicate_bullet.py, CHANGELOG.md
-- Item-Dependencies: none
-- Status: executed
-- Readiness: go-pending-approval
-- Work-Kind: chore
-- Priority: low
-- From-Backlog: in7pfz
-- Set: in7pfz
-- Order: 1
-- Highest E allocated: 06
-- Author: opencode its_direct/pt3-claude-opus-5-1m-us
-- Id: 1znlxy
+## Concern
 
-## Workflow history
-- 2026-10-03 executed (aw agy run model=Gemini-3.8-Flash-High): aw agy run self-finalize: 1znlxy verified (set in7pfz, attempt 1). [Scope reconciliation - out-of-scope tests/test_specs_releases_descriptive_safety.py: Update pre-fix demonstration test assertion now that duplicate Status bullet is detected]
-- 2026-10-03 approved (aw set): status set to approved
+`specs.validate_spec` silently discards a duplicated single-valued metadata bullet, so a hand-edited spec carrying two `- Blocks-Release:` or two `- Gate-Kind:` lines conforms while the same duplicate on a plan is reported as `IPD-M102` and on a backlog item as `backlog.metadata-bullet-repeated`.
 
-- 2026-10-02 reviewed (aw set): /plan-review (opencode its_direct/pt3-claude-opus-5.5-1m-us): APPROVE WITH REVISIONS APPLIED; PR-001..PR-006. Review record: .aw/records/reviews/20261001-in7pfz-01-1znlxy-detect-a-duplicated-single-valued-metadata-bullet-on-a-spec.review.md
-- 2026-10-01 to-review (opencode its_direct/pt3-claude-opus-5-1m-us): authored from backlog item `in7pfz`; re-measured the gap at HEAD `9b1b722e5` and found the BACKLOG half already closed by executed plan `7ohskw`, narrowing this plan to the spec half alone (see F-01/F-02).
-- 2026-10-01 draft (opencode its_direct/pt3-claude-opus-5-1m-us): created.
+## Scope
+
+add a duplicate-bullet finding to the SPEC validator only, mirroring the backlog detector but with the multi-valued allowlist the spec corpus requires; register its severity; test it. No change to any reader, to the backlog or plan detectors, or to any spec file's content.
 
 ## Goal
 

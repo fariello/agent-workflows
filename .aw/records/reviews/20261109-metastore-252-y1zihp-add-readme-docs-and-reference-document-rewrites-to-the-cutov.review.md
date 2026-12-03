@@ -1,10 +1,9 @@
+---
+subject: y1zihp
+subject_type: ipd
+---
+<!-- aw-managed: review metadata lives in .aw/records/meta/y1zihp.jsonl; use aw show y1zihp; agents read .aw/AGENT_QUICKSTART.md -->
 # Review findings: plan y1zihp
-
-- Subject-Id: y1zihp
-- Subject-Type: ipd
-- Reviewed-At: 2026-11-14
-- Reviewer: antigravity/gemini-3.8-flash
-- Verdict: APPROVE WITH REVISIONS APPLIED
 
 ## Round 1
 
@@ -41,7 +40,7 @@ AW-TIER: standard
 ### Step R1
 
 - Checked: governing spec `.aw/records/specs/approved/20260925-metastore-01-4sd62s-artifact-metadata-store.spec.md` (section 5.4); parent split plan `90iqr1`; prerequisite plan `a49djh` (Order 251); prior split `qhay6a` (Order 250); subsequent split `ngc2a2` (Order 253); cutover commit carrier `cxxmyv` (Order 13).
-- Target documents: 5 records READMEs (`.aw/records/plans/README.md`, `.aw/records/specs/README.md`, `.aw/records/backlog/README.md`, `.aw/records/releases/README.md`, `.aw/records/walkthroughs/README.md`), 2 docs (`docs/artifact-lifecycles.md`, `docs/run-analytics.md`), `agent_workflows/ipd_schema.py`, reference specs (`.aw/records/specs/implemented/20260726-1340-01-ipd-spec.spec.md`, `20260802-1904-01-ipd-structure-and-linting.spec.md`), and prompt documents (`.aw/records/prompts/README.md`, `templates/prompts-README.md`, `research-prompt/research-prompt.md`).
+- Target documents: 5 records READMEs (`.aw/records/plans/README.md`, `.aw/records/specs/README.md`, `.aw/records/backlog/README.md`, `.aw/records/releases/README.md`, `.aw/records/walkthroughs/README.md`), 2 docs (`docs/artifact-lifecycles.md`, `docs/run-analytics.md`), `agent_workflows/ipd_schema.py`, reference specs (`.aw/records/specs/implemented/20260726-rhchfc-01-rhchfc-ipd-spec.spec.md`, `20260802-wq0s7h-01-wq0s7h-ipd-structure-and-linting.spec.md`), and prompt documents (`.aw/records/prompts/README.md`, `templates/prompts-README.md`, `research-prompt/research-prompt.md`).
 - Added structured resolved question `OQ-01` with `- Owner: plan author` documenting patch isolation (`PR-002`).
 
 ### Step R2

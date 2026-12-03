@@ -1,16 +1,8 @@
-- Id: lz16f3
-- Status: done
-- Graduated-To: lz16f3
-- Set: lz16f3
-- Priority: low
-- Work-Kind: followup
-- Summary: An installed completion script goes stale silently for any user who never re-runs aw install or aw setup
-
-## Workflow history
-- 2026-10-01 done (aw backlog): closed by aw oc run: IPD s2yf26 executed (every IPD carrier is executed and this run executed .aw/records/plans/executed/20260929-lz16f3-01-s2yf26-report-a-stale-installed-tab-completion-to-a-user-who-never.ipd.md); evidence .aw/records/plans/executed/20260929-lz16f3-01-s2yf26-report-a-stale-installed-tab-completion-to-a-user-who-never.ipd.md
-- 2026-09-29 set (aw backlog): graduated by run run-20260928T235632Z-1358353: s2yf26
-- 2026-09-21 created (aw backlog): An installed completion script goes stale silently for any user who never re-runs aw install or aw setup
-
+---
+id: lz16f3
+status: done
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/lz16f3.jsonl; use `aw show lz16f3`; agents read .aw/AGENT_QUICKSTART.md -->
 FOUND while executing plan 4y95tp (compargs 01), whose E-06 closed the reportability half of this and
 deliberately left this half open.
 
@@ -45,3 +37,7 @@ explicitly excluded).
 LOW PRIORITY and NOT release-gating: a stale script still completes every command whose name did not
 change, so the failure mode is a missing completion rather than a wrong one. The actively MISLEADING
 behavior - suggesting tokens that cannot be valid - is what 4y95tp fixed.
+
+## Summary
+
+An installed completion script goes stale silently for any user who never re-runs aw install or aw setup

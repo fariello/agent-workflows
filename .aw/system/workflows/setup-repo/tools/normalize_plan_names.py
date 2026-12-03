@@ -173,7 +173,7 @@ def parse_name(filename: str) -> Optional[Parsed]:
     """
 
     # Strip a known uniform-grammar facet (`<...>.<type>.md` -> `<...>.md`) so a faceted name parses
-    # identically to its bare form (spec 20260817-2147-01). Only a CLOSED-enum facet is stripped.
+    # identically to its bare form (spec 20260817-6pw6h5-01). Only a CLOSED-enum facet is stripped.
     for _facet in _ARTIFACT_TYPE_FACETS:
         _suffix = f".{_facet}.md"
         if filename.endswith(_suffix):
@@ -209,7 +209,7 @@ def is_conformant(
 
     When a clustered name carries a `.<type>` facet it must match ``expected_type`` (a plan is an
     ``ipd``); a facet of the wrong type (e.g. a plan named ``...-slug.spec.md``) is NONCONFORMANT
-    even though the facet is a known token (spec 20260817-2147-01).
+    even though the facet is a known token (spec 20260817-6pw6h5-01).
 
     ``require_id6`` (IPD ha55fi E-02): when True the legacy ``YYYYMMDD-HHMM-NN-<slug>`` form is NOT
     accepted - only the clustered id6-bearing grammar conforms. The DEFAULT (False) preserves the

@@ -1,29 +1,17 @@
+---
+id: 8dyt88
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/8dyt88.jsonl; use `aw show 8dyt88`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Re-measure surviving reach for every rollup key and pass-shared file at HEAD
 
-- Date: 2026-10-16
-- Kind: child
-- Concern: Rollup backlog `9qvfie` outcome 2 is 764 `triaged-not-mutated` items: 747 production keys (38 `budget-exhausted` + 709 `cost-cap`, including the 3 `property-unidentifiable` keys) and 17 `pass-shared` test files (findings `hpjj44` `## Triaged not mutated`; reconciliation (d)). Their reach numbers were measured at HEAD `3ae697cff` (`## Reach at derivation`), before the routine gate was narrowed (`ad9213cc6`, 2026-10-15) and before Orders 01 and 02 of this Set restore two modules. At derivation, of the 747 keys 459 had ZERO surviving test contexts, 25 were reached only by subprocess, and 263 had at least one surviving context (authoring computation over `## Reach at derivation` joined with `## Triaged not mutated`). Nothing can be decided about them until reach is re-measured at one HEAD.
-- Scope: IN: create the Set's findings doc; record a fresh surviving-suite coverage baseline over the FULL `tests/` tree with `tools/replay_coverage_diff.py baseline`; for each of the 747 keys record existence at HEAD and its reach class (`key-gone` / `unreached` / `subprocess-only` / `reached`) with its surviving contexts; re-diff the 17 `pass-shared` files and the 4 recreated files with `tools/replay_coverage_diff.py diff` against that baseline; write the per-key and per-file tables. OUT: mutation probing (Order 05 `rf1xxr`); classifying the missing recreated names (Order 04 `we3kkb`); filing (Order 06 `z2xs98`); any code or test edit.
-- Scope-Paths: .aw/records/research/*-trimcarry-01-*.findings.md
-- Item-Dependencies: executed:24h56i, executed:x9z0ve
-- Status: executed
-- Readiness: go-pending-approval
-- Work-Kind: chore
-- Priority: low
-- From-Backlog: 9qvfie
-- Set: trimcarry
-- Order: 3
-- Highest E allocated: 04
-- Author: opencode
-- Id: 8dyt88
+## Concern
 
-## Workflow history
-- 2026-10-16 executed (aw agy run model=Gemini-3.8-Flash-High): aw agy run self-finalize: 8dyt88 verified (set trimcarry, attempt 1).
-- 2026-10-16 approved (aw set): status set to approved
-- 2026-10-16 reviewed (aw set): /plan-review (opencode/its_direct/pt3-claude-opus-5.5-1m-us): APPROVE WITH REVISIONS APPLIED; PR-001, PR-002, PR-003, PR-004
+Rollup backlog `9qvfie` outcome 2 is 764 `triaged-not-mutated` items: 747 production keys (38 `budget-exhausted` + 709 `cost-cap`, including the 3 `property-unidentifiable` keys) and 17 `pass-shared` test files (findings `hpjj44` `## Triaged not mutated`; reconciliation (d)). Their reach numbers were measured at HEAD `3ae697cff` (`## Reach at derivation`), before the routine gate was narrowed (`ad9213cc6`, 2026-10-15) and before Orders 01 and 02 of this Set restore two modules. At derivation, of the 747 keys 459 had ZERO surviving test contexts, 25 were reached only by subprocess, and 263 had at least one surviving context (authoring computation over `## Reach at derivation` joined with `## Triaged not mutated`). Nothing can be decided about them until reach is re-measured at one HEAD.
 
-- 2026-10-16 draft (opencode): created.
-- 2026-10-16 to-review (opencode): authored review-ready child of Set trimcarry graduating backlog 9qvfie.
+## Scope
+
+IN: create the Set's findings doc; record a fresh surviving-suite coverage baseline over the FULL `tests/` tree with `tools/replay_coverage_diff.py baseline`; for each of the 747 keys record existence at HEAD and its reach class (`key-gone` / `unreached` / `subprocess-only` / `reached`) with its surviving contexts; re-diff the 17 `pass-shared` files and the 4 recreated files with `tools/replay_coverage_diff.py diff` against that baseline; write the per-key and per-file tables. OUT: mutation probing (Order 05 `rf1xxr`); classifying the missing recreated names (Order 04 `we3kkb`); filing (Order 06 `z2xs98`); any code or test edit.
 
 ## Goal
 

@@ -1,17 +1,8 @@
-- Id: fv4b6s
-- Status: done
-- Graduated-To: setdispgate
-- Blocks-Release: next
-- Set: setdispgate
-- Priority: medium
-- Work-Kind: bug
-- Summary: Positional aw specs set deferred writes an invalid Gate-Kind the --status spelling refuses
-
-## Workflow history
-- 2026-10-11 done (aw set): status set to done
-- 2026-10-02 graduated (aw backlog): graduated by run run-20261001T222151Z-2118435: ju3rhs
-- 2026-10-01 created (aw backlog): Filed while authoring the fcnz1r dispatch-unification Set; measured, not inferred.
-
+---
+id: fv4b6s
+status: done
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/fv4b6s.jsonl; use `aw show fv4b6s`; agents read .aw/AGENT_QUICKSTART.md -->
 MEASURED 2026-10-01 in a scratch repo at HEAD ec857565a, driving both spellings over an identical 'approved' spec fixture with a deliberately INVALID gate kind:
 
   aw specs set <path> --status deferred --gate-kind bogus-kind --gate-ref x
@@ -28,3 +19,7 @@ CAUSE: specs.run_set validates both halves (gk not in A.GATE_KINDS and A.validat
 SECOND-ORDER EFFECT WORTH NOTING: this writes a record that the checker is then expected to catch at rest, so the defect converts a fail-closed refusal into an after-the-fact finding, and the window between them is however long before anyone runs the checker.
 
 ROOT CAUSE is the same dual dispatch fork as h4fiwa and backlog fcnz1r: 'aw specs set' routes on whether --status was PASSED. SUGGESTED FIX: validate the gate pair in the shared engine so both spellings refuse identically; the durable fix is fcnz1r's unification. Filed separately so the release gate is not silently absorbed into a chore-classified refactor.
+
+## Summary
+
+Positional aw specs set deferred writes an invalid Gate-Kind the --status spelling refuses

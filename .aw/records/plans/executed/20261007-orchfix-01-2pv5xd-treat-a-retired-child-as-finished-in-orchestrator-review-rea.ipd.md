@@ -1,32 +1,17 @@
+---
+id: 2pv5xd
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/2pv5xd.jsonl; use `aw show 2pv5xd`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Treat a retired child as finished in orchestrator review readiness
 
-- Date: 2026-10-07
-- Kind: child
-- Concern: Retiring a child plan (`aw ipd set superseded|not-executed <child>`) leaves its orchestrator unapprovable until a human edits the orchestrator's `## Child IPDs` table, and the refusal does not say so. Measured 2026-10-07: after `62pkkg` was retired `not-executed`, `aw set approved itamry` refused with `[child-status-not-ready] 62pkkg: child 62pkkg has status 'not-executed' (must be to-review, reviewed, approved, auto-approved, or executed)` and the remedy "bring the child to `to-review`", which is impossible for a retired plan and wrong advice. (Corrected at review 2026-10-08: the orchestrator is NOT permanently stuck. Demonstrated in a scratch repo through `review_readiness`: with the retired child's row present, `child-status-not-ready` fires; with that row removed from the table, condition 2 passes and only the coverage record remains to refresh. So the missing piece is a correct remedy, and whether a retired row may also stay in place is OQ-02.) The cause: `orchestrator_readiness._READY_CHILD_STATUSES` admits `executed` but not the two retirement statuses, although the runner's own retirement predicate already treats every `ipd_schema.TERMINAL` status as having ended a child's participation (`runner_shared` "Every child `Status:` that ENDS its participation in a Set", derived from `ipd_schema.TERMINAL`). Separately, nothing updates the orchestrator when a child is retired, so its `## Child IPDs` table and checklist keep naming the child as live work.
-- Scope: (1) Make orchestrator review readiness treat a child under a retirement directory with `Status: superseded` or `not-executed` as finished, exactly as it treats `executed`, and say so in its finding text when such a child is present; (2) when `aw ipd set superseded|not-executed` retires a child, append a dated `## Workflow history` line to its orchestrator naming the retired child, and print a hint naming the orchestrator; (3) amend spec `25kzda` Section 2.5d condition 2 to match. EXCLUDES rewriting the orchestrator's child table or checklist automatically (prose a human or review owns), changing retirement or coverage rules, and the refusal-message styling owned by plan `juu1rj`.
-- Scope-Paths: agent_workflows/orchestrator_readiness.py, agent_workflows/status_set.py, tests/test_orchestrator_readiness.py, tests/test_orchestrator_child_retired.py, .aw/records/specs/approved/20260826-25kzda-01-25kzda-aw-run-deterministic-run-and-verify.spec.md
-- Item-Dependencies: none
-- Status: executed
-- Work-Kind: bug
-- Priority: medium
-- Blocks-Release: next
-- From-Spec: 25kzda
-- Set: orchfix
-- Order: 1
-- Highest E allocated: 05
-- Author: opencode its_direct/pt3-claude-opus-5.5-1m-us
-- Id: 2pv5xd
-- Readiness: go-pending-approval
+## Concern
 
-## Workflow history
-- 2026-10-09 executed (aw agy run model=Gemini-3.8-Flash-High): aw agy run self-finalize: 2pv5xd verified (set orchfix, attempt 1).
-- 2026-10-09 approved (aw set): status set to approved
-- 2026-10-09 readiness re-check (agent (aw ipd recheck-readiness)): `- Readiness:` CHANGED `no-go` -> `go-pending-approval`. THIS IS A RE-CHECK, NOT A REVIEW: no finding was re-derived and no plan content was re-critiqued. The three `no-go` conditions were RECOMPUTED with the shipped predicates and each was found clear: unresolved-blocking-question -> clear (no unresolved BLOCKING open question; `has_unresolved_blocking_question` -> False (a NON-blocking open question is deliberately not counted, per the maintainer's 2026-09-10 ruling on qhy3i3 OQ-01)); unresolved-gating-finding -> clear (no unresolved gating finding; `review_findings.subject_gating_blocks` -> empty (an ABSENT review artifact is silent by that predicate's documented contract)); negative-review-verdict -> clear (the newest review record's verdict is not negative; `newest_verdict` -> neutral). RE-CHECKED REVIEW: the review of 2026-10-08 (no finding ids stated in its record). Recomputed at HEAD `1a6164cce`. HUMAN APPROVAL IS STILL REQUIRED AND WAS NOT GIVEN: `go-pending-approval` means the plan awaits sign-off, and nothing here approves it or clears it to execute. Only a review may set `go`.
-- 2026-10-08 reviewed (aw set): REVIEWED - OPEN QUESTIONS; see /plan-review record
-- 2026-10-08 /plan-review (opencode its_direct/pt3-claude-opus-5.5-1m-us): REVIEWED - OPEN QUESTIONS; PR-001 (HIGH, open: OQ-02 blocking, a retired row kept in place keeps a stale coverage pass current), PR-002..PR-008 fixed. Record: .aw/records/reviews/20261007-orchfix-01-2pv5xd-treat-a-retired-child-as-finished-in-orchestrator-review-rea.review.md Round 1.
-- 2026-10-07 to-review (aw set): authored review-ready at the maintainer's request 2026-10-07
+Retiring a child plan (`aw ipd set superseded|not-executed <child>`) leaves its orchestrator unapprovable until a human edits the orchestrator's `## Child IPDs` table, and the refusal does not say so. Measured 2026-10-07: after `62pkkg` was retired `not-executed`, `aw set approved itamry` refused with `[child-status-not-ready] 62pkkg: child 62pkkg has status 'not-executed' (must be to-review, reviewed, approved, auto-approved, or executed)` and the remedy "bring the child to `to-review`", which is impossible for a retired plan and wrong advice. (Corrected at review 2026-10-08: the orchestrator is NOT permanently stuck. Demonstrated in a scratch repo through `review_readiness`: with the retired child's row present, `child-status-not-ready` fires; with that row removed from the table, condition 2 passes and only the coverage record remains to refresh. So the missing piece is a correct remedy, and whether a retired row may also stay in place is OQ-02.) The cause: `orchestrator_readiness._READY_CHILD_STATUSES` admits `executed` but not the two retirement statuses, although the runner's own retirement predicate already treats every `ipd_schema.TERMINAL` status as having ended a child's participation (`runner_shared` "Every child `Status:` that ENDS its participation in a Set", derived from `ipd_schema.TERMINAL`). Separately, nothing updates the orchestrator when a child is retired, so its `## Child IPDs` table and checklist keep naming the child as live work.
 
-- 2026-10-07 draft (opencode its_direct/pt3-claude-opus-5.5-1m-us): created.
+## Scope
+
+(1) Make orchestrator review readiness treat a child under a retirement directory with `Status: superseded` or `not-executed` as finished, exactly as it treats `executed`, and say so in its finding text when such a child is present; (2) when `aw ipd set superseded|not-executed` retires a child, append a dated `## Workflow history` line to its orchestrator naming the retired child, and print a hint naming the orchestrator; (3) amend spec `25kzda` Section 2.5d condition 2 to match. EXCLUDES rewriting the orchestrator's child table or checklist automatically (prose a human or review owns), changing retirement or coverage rules, and the refusal-message styling owned by plan `juu1rj`.
 
 ## Goal
 

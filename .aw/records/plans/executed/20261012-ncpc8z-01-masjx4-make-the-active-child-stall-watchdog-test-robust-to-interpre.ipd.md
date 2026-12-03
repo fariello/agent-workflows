@@ -1,30 +1,17 @@
+---
+id: masjx4
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/masjx4.jsonl; use `aw show masjx4`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Make the active-child stall watchdog test robust to interpreter startup under parallel load
 
-- Date: 2026-10-12
-- Kind: child
-- Concern: `tests/test_oc_runipd.py::StallWatchdogTests::test_stall_watchdog_does_not_trip_on_active_child` passes `--stall-timeout 0.5` to the driver. The watchdog clock (`runner_shared.StallWatchdog.__init__` sets `self._last_activity = time.monotonic()`) starts when the driver spawns the fake `active_opencode` child, so the 0.5s window must also cover the child's Python interpreter startup and its `import json, pathlib, re, sys, time` before it prints its first event. Under a full bare suite run (`-n auto`, many xdist workers) that startup can exceed 0.5s; `StallWatchdog._run` then sees `idle >= self.timeout`, reaps the child (traceback shows `KeyboardInterrupt` inside importlib), and the test fails with exit code 1 although the product behaved correctly. Backlog `ncpc8z`, `Work-Kind: bug`, `Blocks-Release: next`.
-- Scope: Test-only change to the one flaky test: raise its stall timeout well above worst-case child startup and restructure the fake child so it stays ACTIVE (emitting events at gaps well under the timeout) for a total duration LONGER than the timeout, so the test still proves the property it exists for (activity resets the watchdog) instead of becoming vacuous. No production code change.
-- Scope-Paths: tests/test_oc_runipd.py
-- Item-Dependencies: none
-- Status: executed
-- Readiness: go-pending-approval
-- Work-Kind: bug
-- Priority: low
-- From-Backlog: ncpc8z
-- Blocks-Release: next
-- Set: ncpc8z
-- Order: 1
-- Highest E allocated: 03
-- Author: opencode
-- Id: masjx4
+## Concern
 
-## Workflow history
-- 2026-10-13 executed (aw agy run model=Gemini-3.8-Flash-High): aw agy run self-finalize: masjx4 verified (set ncpc8z, attempt 1).
-- 2026-10-12 approved (aw set): status set to approved
+`tests/test_oc_runipd.py::StallWatchdogTests::test_stall_watchdog_does_not_trip_on_active_child` passes `--stall-timeout 0.5` to the driver. The watchdog clock (`runner_shared.StallWatchdog.__init__` sets `self._last_activity = time.monotonic()`) starts when the driver spawns the fake `active_opencode` child, so the 0.5s window must also cover the child's Python interpreter startup and its `import json, pathlib, re, sys, time` before it prints its first event. Under a full bare suite run (`-n auto`, many xdist workers) that startup can exceed 0.5s; `StallWatchdog._run` then sees `idle >= self.timeout`, reaps the child (traceback shows `KeyboardInterrupt` inside importlib), and the test fails with exit code 1 although the product behaved correctly. Backlog `ncpc8z`, `Work-Kind: bug`, `Blocks-Release: next`.
 
-- 2026-10-12 reviewed (opencode/its_direct/pt3-claude-opus-5.5-1m-us): APPROVE WITH REVISIONS APPLIED; PR-001, PR-002, PR-003, PR-004, PR-005
-- 2026-10-12 draft (opencode): created.
-- 2026-10-12 to-review (opencode): authored from backlog `ncpc8z`; review-ready.
+## Scope
+
+Test-only change to the one flaky test: raise its stall timeout well above worst-case child startup and restructure the fake child so it stays ACTIVE (emitting events at gaps well under the timeout) for a total duration LONGER than the timeout, so the test still proves the property it exists for (activity resets the watchdog) instead of becoming vacuous. No production code change.
 
 ## Goal
 

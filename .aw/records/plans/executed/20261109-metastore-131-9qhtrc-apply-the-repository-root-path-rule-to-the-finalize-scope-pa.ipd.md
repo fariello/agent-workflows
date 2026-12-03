@@ -1,33 +1,19 @@
+---
+id: 9qhtrc
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/9qhtrc.jsonl; use `aw show 9qhtrc`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Apply the repository-root path rule to the finalize scope paths and amend spec 4sd62s
-
-- Date: 2026-11-09
-- Kind: child
-- Concern: Finalize records out-of-scope and widened paths that are repository-relative code paths (plan `xexn45` F-05, metadata writer migration: 35 of 64 measured entries name `agent_workflows/` or `tests/`), while spec `4sd62s` Section 4.2 (artifact metadata store) and plan `tve77h` E-03 (c) (metadata core) check `out_of_scope_paths` and `widened_paths` against `records_root` and omit leak-sanitizer and string-safety checks on path entries (OQ-03). This plan is a round-3 split from plan `8q27jt` (attestation, finalize scope, and retirement writers), itself split from `xexn45`.
-- Scope: In `agent_workflows/artifact_meta.py::validate_new_events` and `agent_workflows/artifact_meta.py::_check_path_safety`, enforce `records_root` containment on `path` only, enforce `repo_root` containment on `out_of_scope_paths` and `widened_paths` with relative, no-`..`, strict-subpath, string-safety, and leak-sanitizer checks, forward `repo_root` from `append` and legacy writer entry points, create `tests/test_writers_scope_fields.py` for the OQ-03 path-root and refusal cases, and amend spec `4sd62s` Section 4.2 (`8q27jt` E-03, path-root subset). EXCLUDES: writing `scope_result`, `out_of_scope_paths`, and `widened_paths` at finalize (plan `1dvb08`, finalize scope fields).
-- Scope-Paths: agent_workflows/artifact_meta.py, tests/test_writers_scope_fields.py, .aw/records/specs/approved/20260925-metastore-01-4sd62s-artifact-metadata-store.spec.md, .aw/records/plans/pending/20261109-metastore-131-9qhtrc-apply-the-repository-root-path-rule-to-the-finalize-scope-pa.ipd.md
-- Item-Dependencies: executed:tve77h, executed:2xwb9b, executed:7yr827
-- Status: executed
-- Readiness: go-pending-approval
-- Review-Depth: complex
-- From-Spec: 4sd62s
-- Work-Kind: feature
-- Priority: high
-- Blocks-Release: next
-- Set: metastore
-- Order: 131
-- Highest E allocated: 03
-- Author: opencode its_direct/pt3-claude-opus-5.5-1m-us
-- Id: 9qhtrc
 
 > Write and proofread this plan per the technical writing standard, `.aw/system/workflows/technical-writing/technical-writing.md` (`.agents/workflows/technical-writing/technical-writing.md` in a legacy-layout install), including requirement 12 (diagrams).
 
-## Workflow history
-- 2026-11-17 executed (aw agy run model=Gemini-4-Hydrogen-High): aw agy run self-finalize: 9qhtrc verified (set metastore, attempt 1).
-- 2026-11-16 approved (aw set): status set to approved
-- 2026-11-13 reviewed (aw set): APPROVE WITH REVISIONS APPLIED; PR-001..PR-005 FIXED
-- 2026-11-13 /plan-review (antigravity/gemini): APPROVE WITH REVISIONS APPLIED; PR-001..PR-005 FIXED; review record .aw/records/reviews/20261109-metastore-131-9qhtrc-apply-the-repository-root-path-rule-to-the-finalize-scope-pa.review.md
-- 2026-11-09 to-review (opencode its_direct/pt3-claude-opus-5.5-1m-us): split from 8q27jt (round 3, research nj8zdp guidance).
-- 2026-11-09 draft (opencode its_direct/pt3-claude-opus-5.5-1m-us): created.
+## Concern
+
+Finalize records out-of-scope and widened paths that are repository-relative code paths (plan `xexn45` F-05, metadata writer migration: 35 of 64 measured entries name `agent_workflows/` or `tests/`), while spec `4sd62s` Section 4.2 (artifact metadata store) and plan `tve77h` E-03 (c) (metadata core) check `out_of_scope_paths` and `widened_paths` against `records_root` and omit leak-sanitizer and string-safety checks on path entries (OQ-03). This plan is a round-3 split from plan `8q27jt` (attestation, finalize scope, and retirement writers), itself split from `xexn45`.
+
+## Scope
+
+In `agent_workflows/artifact_meta.py::validate_new_events` and `agent_workflows/artifact_meta.py::_check_path_safety`, enforce `records_root` containment on `path` only, enforce `repo_root` containment on `out_of_scope_paths` and `widened_paths` with relative, no-`..`, strict-subpath, string-safety, and leak-sanitizer checks, forward `repo_root` from `append` and legacy writer entry points, create `tests/test_writers_scope_fields.py` for the OQ-03 path-root and refusal cases, and amend spec `4sd62s` Section 4.2 (`8q27jt` E-03, path-root subset). EXCLUDES: writing `scope_result`, `out_of_scope_paths`, and `widened_paths` at finalize (plan `1dvb08`, finalize scope fields).
 
 ## Goal
 

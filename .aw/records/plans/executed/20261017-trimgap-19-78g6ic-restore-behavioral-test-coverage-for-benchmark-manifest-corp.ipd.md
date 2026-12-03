@@ -1,29 +1,17 @@
+---
+id: 78g6ic
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/78g6ic.jsonl; use `aw show 78g6ic`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Restore behavioral test coverage for benchmark manifest, corpus, protocol and scorer
 
-- Date: 2026-10-17
-- Kind: child
-- Concern: Backlog item `q86fxm` (Set `trimgap`, residual rollup of `b1mx2w` `## Filing plan` groups 16 through 60) carries 135 production keys the routine selection did not reach at baseline HEAD `86f0d88d` after suite trim `19313eed`. This child owns the benchmark slice: groups 22 (`benchmark_manifest.py`, 8 keys), 25 (`benchmark_protocol.py`, 7), 27 (`benchmark_corpus.py`, 8) and 47 (`benchmark_scorer.py`, 2), 25 keys in all, every one reached at `19313eed^` only by the deleted `tests/test_benchmark_corpus.py`.
-- Scope: Restore `tests/test_benchmark_corpus.py` from `19313eed^` unchanged, marked `core`, and add two residual tests for the two boolean keys whose `False` polarity no restored test asserts (`is_ground_truth_accessible`, `is_critical_class`, F-03). The 25 keys: `benchmark_manifest.manifest_from_dict`, `validate_manifest`, `validate_ceilings_dict`, `declared_factors`, `BenchmarkManifest.result_key`, `BenchmarkManifest.to_json`, `can_pool`, `manifest_from_json`; `benchmark_protocol.assert_frozen`, `freeze_protocol`, `validate_protocol`, `_decision_view`, `changed_decision_fields`, `protocol_digest`, `_canonical_json`; `benchmark_corpus.hash_tree`, `materialize_task`, `is_ground_truth_accessible`, `load_ground_truth`, `reset_task`, `SeededTask.ground_truth_path`, `seed_workspace_hash`, `task_classes_present`; `benchmark_scorer.intended_verdict`, `is_critical_class`. EXCLUDES any production change and any change under `tests/benchmark_fixtures/`.
-- Scope-Paths: tests/test_benchmark_corpus.py
-- Item-Dependencies: none
-- Status: executed
-- Readiness: go-pending-approval
-- Work-Kind: chore
-- Priority: low
-- From-Backlog: q86fxm
-- Set: trimgap
-- Order: 19
-- Highest E allocated: 02
-- Author: opencode
-- Id: 78g6ic
+## Concern
 
-## Workflow history
-- 2026-10-17 executed (aw agy run model=Gemini-3.8-Flash-High): aw agy run self-finalize: 78g6ic verified (set trimgap, attempt 1).
-- 2026-10-17 approved (aw set): status set to approved
-- 2026-10-17 reviewed (aw set): /plan-review (opencode/its_direct/pt3-claude-opus-5.5-1m-us): APPROVE WITH REVISIONS APPLIED; PR-001, PR-002, PR-003, PR-004, PR-005
+Backlog item `q86fxm` (Set `trimgap`, residual rollup of `b1mx2w` `## Filing plan` groups 16 through 60) carries 135 production keys the routine selection did not reach at baseline HEAD `86f0d88d` after suite trim `19313eed`. This child owns the benchmark slice: groups 22 (`benchmark_manifest.py`, 8 keys), 25 (`benchmark_protocol.py`, 7), 27 (`benchmark_corpus.py`, 8) and 47 (`benchmark_scorer.py`, 2), 25 keys in all, every one reached at `19313eed^` only by the deleted `tests/test_benchmark_corpus.py`.
 
-- 2026-10-17 to-review (opencode): authored from backlog `q86fxm`. Replayed the deleted file at HEAD `f84c3af26`, measured per-key reach and durations, and ran an early-return mutation sweep over all 25 keys (both polarities for boolean keys); scratch edits reverted, `.coverage` removed.
-- 2026-10-17 draft (opencode): created.
+## Scope
+
+Restore `tests/test_benchmark_corpus.py` from `19313eed^` unchanged, marked `core`, and add two residual tests for the two boolean keys whose `False` polarity no restored test asserts (`is_ground_truth_accessible`, `is_critical_class`, F-03). The 25 keys: `benchmark_manifest.manifest_from_dict`, `validate_manifest`, `validate_ceilings_dict`, `declared_factors`, `BenchmarkManifest.result_key`, `BenchmarkManifest.to_json`, `can_pool`, `manifest_from_json`; `benchmark_protocol.assert_frozen`, `freeze_protocol`, `validate_protocol`, `_decision_view`, `changed_decision_fields`, `protocol_digest`, `_canonical_json`; `benchmark_corpus.hash_tree`, `materialize_task`, `is_ground_truth_accessible`, `load_ground_truth`, `reset_task`, `SeededTask.ground_truth_path`, `seed_workspace_hash`, `task_classes_present`; `benchmark_scorer.intended_verdict`, `is_critical_class`. EXCLUDES any production change and any change under `tests/benchmark_fixtures/`.
 
 ## Goal
 

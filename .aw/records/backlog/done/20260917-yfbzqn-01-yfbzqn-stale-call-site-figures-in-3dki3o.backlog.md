@@ -1,14 +1,8 @@
-- Id: yfbzqn
-- Status: done
-- Set: yfbzqn
-- Priority: low
-- Work-Kind: chore
-- Summary: plan 3dki3o's V-06 requires test_no_call_site_was_rewritten to expect 38/36 save_state call sites but the table sums to 45/43 at HEAD, so an approved plan's validation criterion cites a stale number an executor cannot satisfy
-
-## Workflow history
-- 2026-09-25 done (aw set): OBSOLETE at 877545fc, closed during graduate-top10 triage: moot: 3dki3o executed
-- 2026-09-17 created (aw backlog): plan 3dki3o's V-06 requires test_no_call_site_was_rewritten to expect 38/36 save_state call sites but the table sums to 45/43 at HEAD, so an approved plan's validation criterion cites a stale number an executor cannot satisfy
-
+---
+id: yfbzqn
+status: done
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/yfbzqn.jsonl; use `aw show yfbzqn`; agents read .aw/AGENT_QUICKSTART.md -->
 FOUND BY: rununify Order 11 (`3dki3o`) while satisfying its own V-06(c).
 
 WHAT THE PLAN REQUIRES: V-06(c) and Required tests item 6 both say
@@ -40,3 +34,7 @@ is designed to grow.
 
 SUGGESTED FIX: where a plan needs to assert this guard, cite the TEST NAME and require it green,
 rather than transcribing a total that is expected to move.
+
+## Summary
+
+plan 3dki3o's V-06 requires test_no_call_site_was_rewritten to expect 38/36 save_state call sites but the table sums to 45/43 at HEAD, so an approved plan's validation criterion cites a stale number an executor cannot satisfy

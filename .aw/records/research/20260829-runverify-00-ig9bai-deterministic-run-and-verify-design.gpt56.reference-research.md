@@ -1,18 +1,11 @@
 ---
 id: ig9bai
-created: 20260829
-set: runverify
-order: 00
-topic: [runner, verification, lifecycle, dependencies]
-model: gpt56
-kind: reference-research
 status: todo
-outcome: none-yet
-summary: Externally-authored design spec for a deterministic aw <host> run pipeline: selector resolution, per-type dispatch, per-type verification checklists, and the rule that agent prose and exit status are never completion authority.
-consumed-by: []
-priority: high
 ---
+<!-- aw-managed: metadata lives in .aw/records/meta/ig9bai.jsonl; use `aw show ig9bai`; agents read .aw/AGENT_QUICKSTART.md -->
+## Summary
 
+Externally-authored design spec for a deterministic aw <host> run pipeline: selector resolution, per-type dispatch, per-type verification checklists, and the rule that agent prose and exit status are never completion authority.
 
 ## Provenance and how to read this
 

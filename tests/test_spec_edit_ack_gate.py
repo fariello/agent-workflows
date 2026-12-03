@@ -52,22 +52,29 @@ class SpecEditAckGateTests(unittest.TestCase):
         plan_filename = f"20260924-{setid}-01-{id6}-test-plan.ipd.md"
         plan_rel = f".aw/records/plans/pending/{plan_filename}"
         plan_path = self.repo / plan_rel
-        plan_content = RecordBuilder().plan(
-            title="Test plan for spec ack gate",
-            when="2026-09-24",
-            plan_role="child",
-            scope_paths=scope_paths,
-            item_dependencies="none",
-            status="approved",
-            set=setid,
-            order=1,
-            highest_e_allocated="01",
-            author="test",
-            id6=id6,
-            body="## Goal\nTest.\n\n## Detailed Implementation Checklist (TODO)\n- [ ] E-01 Do test\n  - Execution state: pending",
-            text_only=True,
+        meta_log = self.repo / ".aw" / "records" / "meta" / f"{id6}.jsonl"
+        if meta_log.exists():
+            meta_log.unlink()
+        if plan_path.exists():
+            plan_path.unlink()
+        written = Path(
+            RecordBuilder(self.repo).plan(
+                title="Test plan for spec ack gate",
+                when="2026-09-24",
+                plan_role="child",
+                scope_paths=scope_paths,
+                item_dependencies="none",
+                status="approved",
+                set=setid,
+                order=1,
+                slug="test-plan",
+                highest_e_allocated="01",
+                author="test",
+                id6=id6,
+                body="## Goal\nTest.\n\n## Detailed Implementation Checklist (TODO)\n- [ ] E-01 Do test\n  - Execution state: pending",
+            )
         )
-        plan_path.write_text(plan_content, encoding="utf-8")
+        assert written == plan_path
 
         run_id = "run-20260925T000000Z-111111"
         run_dir = self.repo / ".aw" / "records" / "runs" / run_id
@@ -276,11 +283,7 @@ class SpecEditAckGateTests(unittest.TestCase):
         from unittest import mock
 
         subprocess.run(["git", "init", "-q", str(self.repo)], check=True)
-        plan_rel = (
-            ".aw/records/plans/pending/20260924-testset-01-tst001-test-plan.ipd.md"
-        )
-        plan_path = self.repo / plan_rel
-        plan_content = RecordBuilder().plan(
+        RecordBuilder(self.repo).plan(
             title="Test plan for spec ack gate",
             when="2026-09-24",
             plan_role="child",
@@ -289,13 +292,12 @@ class SpecEditAckGateTests(unittest.TestCase):
             status="approved",
             set="testset",
             order=1,
+            slug="test-plan",
             highest_e_allocated="01",
             author="test",
             id6="tst001",
             body="## Goal\nTest.\n\n## Detailed Implementation Checklist (TODO)\n- [ ] E-01 Do test\n  - Execution state: pending",
-            text_only=True,
         )
-        plan_path.write_text(plan_content, encoding="utf-8")
 
         for host_mod in (oc_runipd, agy_runipd):
             parser = host_mod.build_parser()

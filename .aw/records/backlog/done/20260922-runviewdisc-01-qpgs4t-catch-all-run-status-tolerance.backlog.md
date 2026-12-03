@@ -1,16 +1,8 @@
-- Id: qpgs4t
-- Status: done
-- Graduated-To: runviewdisc
-- Set: runviewdisc
-- Priority: medium
-- Work-Kind: chore
-- Summary: Seven terminal-failure run statuses are still reported as artifact-status discrepancies by aw runs
-
-## Workflow history
-- 2026-10-01 done (aw backlog): closed by aw oc run: IPD p5yaqw executed (every IPD carrier is executed and this run executed .aw/records/plans/executed/20260930-runviewdisc-03-p5yaqw-retire-the-redundant-status-tolerance-enumeration-in-artifac.ipd.md); evidence .aw/records/plans/executed/20260930-runviewdisc-03-p5yaqw-retire-the-redundant-status-tolerance-enumeration-in-artifac.ipd.md
-- 2026-09-30 set (aw backlog): graduated by run run-20260930T053053Z-3200037: p5yaqw
-- 2026-09-22 created (aw backlog): Filed from IPD vdabn5 execution (F-10). Each needs its own measured argument about which declared statuses are legitimate for it.
-
+---
+id: qpgs4t
+status: done
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/qpgs4t.jsonl; use `aw show qpgs4t`; agents read .aw/AGENT_QUICKSTART.md -->
 Measured at HEAD 49848926 by calling `artifact_audit.audit_artifact` against a synthetic repo with a plan at `- Status: approved` in `pending/`.
 
 IPD `vdabn5` added `interrupted` to the in-flight status-tolerance arm in `artifact_audit._status_disagrees`, with a measured argument for that ONE value. SEVEN OTHER run statuses fall through the same final equality with the IDENTICAL signature `location_mismatch=False status_mismatch=True`, so `aw runs` asks an operator to investigate each of them too:
@@ -33,3 +25,7 @@ WHY THIS WAS NOT SWEPT IN WITH `vdabn5`, and why it should not be swept in now e
 A SCOPE FENCE ALREADY GUARDS THIS: `tests/test_run_viewer.py::RunViewerTests::test_the_seven_sibling_catch_all_statuses_are_deliberately_unchanged` asserts all eight keep flagging, so whoever picks this up must update that test deliberately rather than loosening the arm by accident.
 
 Consider also whether the ad-hoc tolerance list is the right long-term mechanism at all. It is admittedly not a general solution; a direction-aware classifier would be, and the `difference_class` machinery (`classify_difference`, IPD `zexed1`) may already be the better place to express 'the run failed, so the plan's pre-terminal status is expected'.
+
+## Summary
+
+Seven terminal-failure run statuses are still reported as artifact-status discrepancies by aw runs

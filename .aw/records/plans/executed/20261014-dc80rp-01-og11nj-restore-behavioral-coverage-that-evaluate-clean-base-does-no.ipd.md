@@ -1,29 +1,17 @@
+---
+id: og11nj
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/og11nj.jsonl; use `aw show og11nj`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Restore behavioral coverage that evaluate_clean_base does not refuse on untracked files
 
-- Date: 2026-10-14
-- Kind: child
-- Concern: Commit `19313eed` deleted `tests/test_lane_clean_base.py`, and with it `test_case_3_an_untracked_file_does_NOT_refuse` and `test_both_drivers_agree_on_every_case`, the only behavioral tests that an UNTRACKED file in the target checkout leaves the R5.4 clean-base guard CLEAN (no refusal, no dirty path) on BOTH hosts. Executed plan `yuhl6o` recorded that site as S-09 RETIRE-UNGUARDED. A regression is silent and costly: if the `--untracked-files=no` scope were dropped, every unattended run in an ordinary working checkout would be classified dirty (refused on the shared-tree path), the exact failure spec R5.4 / finding F-4 forbids.
-- Scope: Add one new behavioral test module that drives the real `evaluate_clean_base_for_launch` on both hosts against a real temporary git repository and the real `runner_shared.clean_base_launch_decision`, and repoint the one source comment that says "no live guard currently asserts this" for this property. No production behavior change.
-- Scope-Paths: tests/test_clean_base_untracked.py, agent_workflows/runner_shared.py, .aw/records/plans/pending/20261014-dc80rp-01-og11nj-restore-behavioral-coverage-that-evaluate-clean-base-does-no.ipd.md
-- Item-Dependencies: none
-- Status: executed
-- Readiness: go-pending-approval
-- Work-Kind: chore
-- Priority: low
-- From-Backlog: dc80rp
-- Set: dc80rp
-- Order: 1
-- Highest E allocated: 04
-- Author: opencode
-- Id: og11nj
+## Concern
 
-## Workflow history
-- 2026-10-16 executed (aw agy run model=Gemini-3.8-Flash-High): aw agy run self-finalize: og11nj verified (set dc80rp, attempt 1).
-- 2026-10-15 approved (aw set): status set to approved
-- 2026-10-15 reviewed (aw set): /plan-review: APPROVE WITH REVISIONS APPLIED; PR-001..PR-004
-- 2026-10-15 /plan-review (opencode its_direct/pt3-claude-opus-5.5-1m-us): APPROVE WITH REVISIONS APPLIED; PR-001..PR-004 fixed (review record 20261014-dc80rp-01-og11nj)
-- 2026-10-14 draft (opencode): created.
-- 2026-10-14 to-review (opencode): authored from backlog `dc80rp`; review-ready.
+Commit `19313eed` deleted `tests/test_lane_clean_base.py`, and with it `test_case_3_an_untracked_file_does_NOT_refuse` and `test_both_drivers_agree_on_every_case`, the only behavioral tests that an UNTRACKED file in the target checkout leaves the R5.4 clean-base guard CLEAN (no refusal, no dirty path) on BOTH hosts. Executed plan `yuhl6o` recorded that site as S-09 RETIRE-UNGUARDED. A regression is silent and costly: if the `--untracked-files=no` scope were dropped, every unattended run in an ordinary working checkout would be classified dirty (refused on the shared-tree path), the exact failure spec R5.4 / finding F-4 forbids.
+
+## Scope
+
+Add one new behavioral test module that drives the real `evaluate_clean_base_for_launch` on both hosts against a real temporary git repository and the real `runner_shared.clean_base_launch_decision`, and repoint the one source comment that says "no live guard currently asserts this" for this property. No production behavior change.
 
 ## Goal
 

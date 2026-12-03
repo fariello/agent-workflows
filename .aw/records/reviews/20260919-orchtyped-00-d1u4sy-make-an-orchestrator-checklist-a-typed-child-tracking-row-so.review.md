@@ -1,10 +1,9 @@
+---
+subject: d1u4sy
+subject_type: ipd
+---
+<!-- aw-managed: review metadata lives in .aw/records/meta/d1u4sy.jsonl; use aw show d1u4sy; agents read .aw/AGENT_QUICKSTART.md -->
 # Review findings: plan d1u4sy
-
-- Subject-Id: d1u4sy
-- Subject-Type: ipd
-- Reviewed-At: 2026-09-19
-- Reviewer: opencode/its_direct-pt3-claude-opus-5-1m-us
-- Verdict: APPROVE WITH REVISIONS APPLIED
 
 ## Round 1
 

@@ -60,7 +60,7 @@ enforces the clustered grammar for prompts dated at/after the repository's ``pro
 ``aw rename prompts <legacy> --to-id6``. NOTE the id6 destination differs by type: a spec gets a
 ``- Id:`` front-matter bullet, while a prompt's id6 goes inside its single
 ``<!-- aw-prompt: ... -->`` comment, because a bullet would be visible text above the prompt body
-(approved spec ``20260808-1958-01-prompt-purity-lint`` R1/P4). This REVERSES IPD ``jxqdcw`` OQ-02 on
+(approved spec ``20260808-dwlyjq-01-dwlyjq-prompt-purity-lint`` R1/P4). This REVERSES IPD ``jxqdcw`` OQ-02 on
 the maintainer's explicit instruction (2026-09-20), which was a resolved choice on the evidence then
 available and not an oversight.
 """
@@ -76,7 +76,7 @@ from agent_workflows import artifact_core as _core
 # The single facet enum (the `.<type>.md` tokens). CLOSED policy (OQ-03).
 # --------------------------------------------------------------------------------------
 
-# The uniform artifact-type facets (spec 20260817-2147-01): the TYPE signal in the filename as
+# The uniform artifact-type facets (spec 20260817-6pw6h5-01): the TYPE signal in the filename as
 # `<...>.<type>.md`. A CLOSED enum so a dotted slug is never mis-parsed as a facet. Research keeps
 # its own richer `.<model>.<kind>.md` naming and is NOT in this set.
 ARTIFACT_TYPE_FACETS = (

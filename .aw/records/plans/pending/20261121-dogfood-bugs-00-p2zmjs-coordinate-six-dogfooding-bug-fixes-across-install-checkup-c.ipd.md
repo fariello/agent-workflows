@@ -1,38 +1,19 @@
+---
+id: p2zmjs
+status: approved
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/p2zmjs.jsonl; use `aw show p2zmjs`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Coordinate six dogfooding bug fixes across install, checkup, check, doctor, and runner selectors
-
-- Date: 2026-11-21
-- Kind: orchestrator
-- Concern: Six user-facing CLI and companion-mode bugs discovered while dogfooding `polyopen` (`n5tqib`, `479wfb`, `bj3x5x`, `dv9ses`, `gqpgvm`, `bqqhdu`) need coordinated fixes and regression locks across install, checkup, check engine, doctor, and runner selector handling.
-- Scope: Coordinate child plans `gftvh6` (Order 01), `qw9i5p` (Order 02), `5q8whb` (Order 03), `p0hq1k` (Order 04), `c74ey2` (Order 05), and `d8b9rp` (Order 06), retiring this orchestrator once all six children reach `executed`.
-- Scope-Paths: .aw/records/plans/pending/20261121-dogfood-bugs-00-p2zmjs-coordinate-six-dogfooding-bug-fixes-across-install-checkup-c.ipd.md
-- Item-Dependencies: executed:gftvh6, executed:qw9i5p, executed:5q8whb, executed:p0hq1k, executed:c74ey2, executed:d8b9rp
-- Status: approved
-- Readiness: go-pending-approval
-- Review-Depth: orchestrator
-- Coverage: pass
-- Coverage-Fingerprint: 271adafc3ddd66cb57d7bdf7dd644f107d55a1c65f28e934dfc2edd37e8ffba5
-- Coverage-Checked: 2026-11-25 by uri/its_direct/pt3-claude-opus-5.5-1m-us
-- Short-Description: Coordinate fixes for six user-facing CLI and companion-mode bugs discovered while dogfooding polyopen
-- Work-Kind: bug
-- Priority: high
-- Blocks-Release: next
-- Set: dogfood-bugs
-- Order: 0
-- Highest E allocated: 06
-- Author: antigravity
-- Id: p2zmjs
-- Approval: 2026-11-27, recorded via aw ipd set: status set to approved
 
 > Write and proofread this plan per the technical writing standard, `.aw/system/workflows/technical-writing/technical-writing.md` (`.agents/workflows/technical-writing/technical-writing.md` in a legacy-layout install), including requirement 12 (diagrams).
 
-## Workflow history
+## Concern
 
-- 2026-11-27 approved (aw set): status set to approved
-- 2026-11-25 reviewed (/plan-review model=gemini-4-neon-high): APPROVE WITH REVISIONS APPLIED; PR-001..PR-004 FIXED; review record .aw/records/reviews/20261121-dogfood-bugs-00-p2zmjs-coordinate-six-dogfooding-bug-fixes-across-install-checkup-c.review.md
-- 2026-11-25 coverage pass (aw oc run): fingerprint 271adafc3ddd, model uri/its_direct/pt3-claude-opus-5.5-1m-us
-- 2026-11-21 to-review (aw set): Review-ready orchestrator for dogfood-bugs
-- 2026-11-21 coverage pass (aw oc run): fingerprint 421903d812a0, model uri/its_direct/pt3-claude-opus-5.5-1m-us
-- 2026-11-21 draft (antigravity): created.
+Six user-facing CLI and companion-mode bugs discovered while dogfooding `polyopen` (`n5tqib`, `479wfb`, `bj3x5x`, `dv9ses`, `gqpgvm`, `bqqhdu`) need coordinated fixes and regression locks across install, checkup, check engine, doctor, and runner selector handling.
+
+## Scope
+
+Coordinate child plans `gftvh6` (Order 01), `qw9i5p` (Order 02), `5q8whb` (Order 03), `p0hq1k` (Order 04), `c74ey2` (Order 05), and `d8b9rp` (Order 06), retiring this orchestrator once all six children reach `executed`.
 
 ## Goal
 

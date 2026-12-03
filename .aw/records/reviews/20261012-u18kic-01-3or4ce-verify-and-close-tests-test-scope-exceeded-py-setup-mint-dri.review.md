@@ -1,10 +1,9 @@
+---
+subject: 3or4ce
+subject_type: ipd
+---
+<!-- aw-managed: review metadata lives in .aw/records/meta/3or4ce.jsonl; use aw show 3or4ce; agents read .aw/AGENT_QUICKSTART.md -->
 # Review findings: plan 3or4ce
-
-- Subject-Id: 3or4ce
-- Subject-Type: ipd
-- Reviewed-At: 2026-10-12
-- Reviewer: opencode/its_direct/pt3-claude-opus-5.5-1m-us
-- Verdict: APPROVE WITH REVISIONS APPLIED
 
 ## Round 1
 

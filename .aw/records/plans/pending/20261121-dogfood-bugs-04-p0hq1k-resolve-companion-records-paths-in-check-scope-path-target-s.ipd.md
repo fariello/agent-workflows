@@ -1,34 +1,19 @@
+---
+id: p0hq1k
+status: approved
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/p0hq1k.jsonl; use `aw show p0hq1k`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Resolve companion records paths in check.scope-path-target-stale without absolute paths
-
-- Date: 2026-11-21
-- Kind: child
-- Concern: In companion records mode (`public-target-private-companion`), `agent_workflows/check_engine.py::stale_record_scope_paths` tests `repo_root / entry` instead of the logical records root, falsely flags valid `.aw/records/...` `Scope-Paths` entries as moved, and recommends replacing them with an absolute machine-local path into the companion repository.
-- Scope: Resolve `.aw/records/...` entries in `agent_workflows/check_engine.py::stale_record_scope_paths` against `project_context.project_records_dir(repo_root)`, render every resolved hit (including the hits the declared-move check compares) in logical `.aw/records/<rel>` form, never as an absolute filesystem path, add behavioral tests, and add one CHANGELOG bullet.
-- Scope-Paths: agent_workflows/check_engine.py, tests/test_scope_path_stale_companion.py, CHANGELOG.md, .aw/records/plans/pending/20261121-dogfood-bugs-04-p0hq1k-resolve-companion-records-paths-in-check-scope-path-target-s.ipd.md
-- Item-Dependencies: none
-- Status: approved
-- Readiness: go-pending-approval
-- Review-Depth: standard
-- Short-Description: Resolve .aw/records/ Scope-Paths against companion records root and never recommend machine-local absolute paths
-- Work-Kind: bug
-- Priority: high
-- From-Backlog: dv9ses
-- Blocks-Release: next
-- Set: dogfood-bugs
-- Order: 4
-- Highest E allocated: 04
-- Author: antigravity
-- Id: p0hq1k
-- Approval: 2026-11-27, recorded via aw ipd set: status set to approved
 
 > Write and proofread this plan per the technical writing standard, `.aw/system/workflows/technical-writing/technical-writing.md` (`.agents/workflows/technical-writing/technical-writing.md` in a legacy-layout install), including requirement 12 (diagrams).
 
-## Workflow history
+## Concern
 
-- 2026-11-27 approved (aw set): status set to approved
-- 2026-11-24 reviewed (/plan-review model=claude-opus-5.5): APPROVE WITH REVISIONS APPLIED; F1..F6 FIXED; review record .aw/records/reviews/20261121-dogfood-bugs-04-p0hq1k-resolve-companion-records-paths-in-check-scope-path-target-s.review.md
-- 2026-11-21 to-review (aw set): Review-ready child plans for dogfood-bugs
-- 2026-11-21 draft (antigravity): created.
+In companion records mode (`public-target-private-companion`), `agent_workflows/check_engine.py::stale_record_scope_paths` tests `repo_root / entry` instead of the logical records root, falsely flags valid `.aw/records/...` `Scope-Paths` entries as moved, and recommends replacing them with an absolute machine-local path into the companion repository.
+
+## Scope
+
+Resolve `.aw/records/...` entries in `agent_workflows/check_engine.py::stale_record_scope_paths` against `project_context.project_records_dir(repo_root)`, render every resolved hit (including the hits the declared-move check compares) in logical `.aw/records/<rel>` form, never as an absolute filesystem path, add behavioral tests, and add one CHANGELOG bullet.
 
 ## Goal
 

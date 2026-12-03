@@ -1,21 +1,17 @@
 ---
 id: cnkyvn
-created: 20260726
-set: awdeliv
-order: 00
-topic: []
-model: gpt56
-kind: research-report
 status: reference
-outcome: adopted
-summary: Migrated from 20260726-awdeliv-00-cnkyvn-aw-delivery-and-clean-delta.gpt56.research-report.md.
-consumed-by: []
 ---
+<!-- aw-managed: metadata lives in .aw/records/meta/cnkyvn.jsonl; use `aw show cnkyvn`; agents read .aw/AGENT_QUICKSTART.md -->
 # Agent Workflows Delivery and Clean-Delta Architecture
 
 **Research date:** July 25, 2026
 **Scope:** OpenCode, Claude Code, Codex, GitHub Copilot and VS Code Copilot, Cursor, Google Antigravity, Gemini CLI, Git behavior, installer ownership, migration, and rollback preservation
 **Evidence standard:** Official product documentation and official Git documentation. “Documented” means the cited current documentation says the behavior exists. It does not mean the agent-workflows project has reproduced it. Where official documentation does not state a minimum version or does not address ignored files, that limitation is explicit.
+
+## Summary
+
+Migrated from 20260726-awdeliv-00-cnkyvn-aw-delivery-and-clean-delta.gpt56.research-report.md.
 
 ## Executive recommendation
 

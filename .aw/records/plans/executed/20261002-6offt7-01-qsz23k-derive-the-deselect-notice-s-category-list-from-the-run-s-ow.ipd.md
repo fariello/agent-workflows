@@ -1,29 +1,17 @@
+---
+id: qsz23k
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/qsz23k.jsonl; use `aw show qsz23k`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Derive the deselect notice's category list from the run's own marker filter instead of hardcoding it
 
-- Date: 2026-10-02
-- Kind: child
-- Concern: `tests/deselect_notice.py`'s runtime notice hardcodes the string `the default run skips 'slow' and 'livecorpus'`, deriving nothing from the marker expression the run actually applied. It is accurate today, so this is DUPLICATED SOURCE and not staleness, and it will silently under-report the moment a third category joins `addopts`. Worse, measured at authoring: the sentence is printed UNCONDITIONALLY, so it already lies today under `-m slow`, under `-m livecorpus`, and under `make test-all` plus a `-k` filter, telling a reader that `slow` and `livecorpus` were skipped in runs that deliberately SELECTED them.
-- Scope: Make the notice's parenthetical derive from `config.option.markexpr`, the per-run value pytest resolved from `addopts` plus the command line, so the notice describes the run in front of the reader rather than a remembered configuration. Covers a conservative `not X and not Y ...` reader, a verbatim-expression fallback for any expression that reader declines, a no-marker-filter branch for the `-k`/`--deselect` case, and the behavioral tests for all three branches. EXCLUDES changing `addopts`, any marker semantics, or any test's selection; EXCLUDES touching `agent_workflows/` production code, the managed instruction prose in `engine.py`, and the parity test `tests/test_suite_instruction_marker_parity.py`.
-- Scope-Paths: tests/deselect_notice.py, tests/test_deselect_notice.py
-- Item-Dependencies: none
-- Status: executed
-- Readiness: go-pending-approval
-- Work-Kind: chore
-- Priority: low
-- From-Backlog: 6offt7
-- Set: 6offt7
-- Order: 1
-- Highest E allocated: 06
-- Author: agent
-- Id: qsz23k
+## Concern
 
-## Workflow history
-- 2026-10-08 executed (aw agy run model=Gemini-3.8-Flash-High): aw agy run self-finalize: qsz23k verified (set 6offt7, attempt 1).
-- 2026-10-03 approved (aw set): status set to approved
-- 2026-10-02 /plan-review (opencode/its_direct-pt3-claude-opus-5.5-1m-us): APPROVE WITH REVISIONS APPLIED; PR-001 (MEDIUM, fixed: the names branch would credit a `-k` share of the count to marker categories, so a mixed case was added), PR-002, PR-003, PR-004 (LOW, fixed). Premise, F-02 defect, F-03 and F-04 re-verified by probe. Full record: `.aw/records/reviews/20261002-6offt7-01-qsz23k-derive-the-deselect-notice-s-category-list-from-the-run-s-ow.review.md`.
-- 2026-10-03 reviewed (aw set): plan-review APPROVE WITH REVISIONS APPLIED
-- 2026-10-02 draft (agent): created.
-- 2026-10-02 to-review (opencode its_direct/pt3-claude-opus-5-1m-us): Authored from backlog item `6offt7` in lane worktree at HEAD `9becd53d9`. GATE NOTE: the item carries NO `- Blocks-Release:`, so this plan inherits none, and the INHERITED `- Work-Kind: chore` is CORRECT under the perceptibility test: no user waits on the notice, the suite's selection is unchanged, and the only cost is a misleading line in terminal output. THE ITEM'S PREMISE VERIFIES, AND IS WEAKER THAN WHAT IS ACTUALLY WRONG. The item frames this as a latent future problem ("That string is correct today ... When a third category is added, the notice silently under-reports"). Measured at authoring, the notice is ALREADY WRONG in three shipped invocations, because the parenthetical is unconditional and names the DEFAULT configuration rather than the run: under CI's own `python -m pytest tests/ -n auto -m slow` step (`.github/workflows/tests.yml`) it prints "the default run skips 'slow'" while `slow` is the only category SELECTED; under `-m livecorpus` likewise; and under `make test-all` (`-m ''`) with any `-k`, it claims a marker deselection in a run that has no marker filter at all and then tells the reader to "run everything with: make test-all", which is the command they are already running. That is a stronger and cheaper-to-falsify reason to fix it than the future-category one, so this plan leads with it (F-02). THE DESIGN QUESTION THE PRIOR PLAN DEFERRED IS ANSWERED, NOT REOPENED. `zb81ah`'s OQ-01 left the maintainer three options (hardcode, parse the expression, or print it verbatim) and named the real cost of the middle one: "`-m 'not slow and not livecorpus'` is a boolean expression, and a general reader of it is more machinery than the notice deserves, while a naive `not (\w+)` regex would be a second approximation that can also be wrong". This plan takes the middle option ONLY where it is provably exact and falls back to the verbatim option everywhere else, which is what makes a conservative reader honest instead of a second approximation: measured at authoring, the reader accepts `not slow and not livecorpus` and `not slow and not livecorpus and not gpu`, and REFUSES `slow`, `not (slow or livecorpus)`, `not slow or not gpu`, `not slow and livecorpus`, and `not slow AND not gpu`, declining to a verbatim print in each (F-04). ONE CORRECTNESS POINT AN EXECUTOR MUST NOT MISS: the notice must read `config.option.markexpr`, NOT `pyproject.toml`. The option value is what pytest resolved for THIS run including the command line, so a `-m slow` override is visible; reading the file back would reproduce the exact bug being fixed in a new place and would also re-couple a test plugin to a config file it should not parse (F-03, F-05).
+`tests/deselect_notice.py`'s runtime notice hardcodes the string `the default run skips 'slow' and 'livecorpus'`, deriving nothing from the marker expression the run actually applied. It is accurate today, so this is DUPLICATED SOURCE and not staleness, and it will silently under-report the moment a third category joins `addopts`. Worse, measured at authoring: the sentence is printed UNCONDITIONALLY, so it already lies today under `-m slow`, under `-m livecorpus`, and under `make test-all` plus a `-k` filter, telling a reader that `slow` and `livecorpus` were skipped in runs that deliberately SELECTED them.
+
+## Scope
+
+Make the notice's parenthetical derive from `config.option.markexpr`, the per-run value pytest resolved from `addopts` plus the command line, so the notice describes the run in front of the reader rather than a remembered configuration. Covers a conservative `not X and not Y ...` reader, a verbatim-expression fallback for any expression that reader declines, a no-marker-filter branch for the `-k`/`--deselect` case, and the behavioral tests for all three branches. EXCLUDES changing `addopts`, any marker semantics, or any test's selection; EXCLUDES touching `agent_workflows/` production code, the managed instruction prose in `engine.py`, and the parity test `tests/test_suite_instruction_marker_parity.py`.
 
 ## Goal
 

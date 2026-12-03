@@ -1,28 +1,17 @@
+---
+id: szkgb8
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/szkgb8.jsonl; use `aw show szkgb8`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Enforce the no-duplicate-top-level-definition property in CI with ruff F811, whose local hook already catches it unenforced
 
-- Date: 2026-09-30
-- Kind: child
-- Concern: A DUPLICATE TOP-LEVEL DEFINITION IS INVISIBLE TO REVIEW AND SILENTLY WINS AT RUNTIME, AND THE ONE TOOL THAT ALREADY DETECTS IT IS NOT ENFORCED ANYWHERE THE REPOSITORY CANNOT BYPASS. Backlog `s6om7k` records the measured instance: while lifting `locked_run` in plan `li44r9`, a wrapper was written near `run_lock` and a SECOND `locked_run` definition was left roughly 4,300 lines further down the same module, so Python's last-definition-wins made the wrapper UNREACHABLE. The symbol read as lifted in a diff and behaved as forked at runtime. The item proposes a repo-wide AST assertion over `agent_workflows/` as the fix; that specific instrument is FORBIDDEN here (`GUIDING_PRINCIPLES` P16 names `ast.parse` over production source by name, and the 2026-09-26 maintainer ruling in backlog `1bxw6o` says "we test outcomes and functionality, never code structure or script text. Do not restore code-pinning guards"). This plan therefore delivers the item's PROPERTY through the sanctioned instrument instead: ruff's `F811` already detects the class, the repository's pinned `v0.4.4` pre-commit hook already RUNS it, and the gap is that ruff appears in NO CI workflow, so the only thing standing between this class and `main` is a local hook that `--no-verify` skips, that a fresh clone lacks until `pre-commit install`, and that does not run at all for the fast-forward and automated-merge paths the integration flow uses.
-- Scope: Add ruff `F811` as a named fail-closed CI gate over `agent_workflows/`, `tests/` and `tools/`, configured (via a command-line `--config` override of `lint.dummy-variable-rgx`) so it also catches the leading-underscore symbols ruff exempts by default, and record in `GUIDING_PRINCIPLES` P16 that a linter detecting a real runtime defect is not the code-pinning shape P16 prohibits. NOT in scope: adopting ruff's other default findings, changing any persistent ruff configuration in `pyproject.toml`, adding any AST or source-reading test, or changing either runner.
-- Scope-Paths: .github/workflows/tests.yml, GUIDING_PRINCIPLES.md, .aw/records/plans/pending/20260930-s6om7k-01-szkgb8-enforce-the-no-duplicate-top-level-definition-property-in-ci.ipd.md
-- Item-Dependencies: none
-- Status: executed
-- Readiness: go-pending-approval
-- Work-Kind: chore
-- Priority: low
-- From-Backlog: s6om7k
-- Set: s6om7k
-- Order: 1
-- Highest E allocated: 04
-- Author: aw oc run
-- Id: szkgb8
+## Concern
 
-## Workflow history
-- 2026-10-02 executed (aw agy run model=Gemini-3.8-Flash-High): aw agy run self-finalize: szkgb8 verified (set s6om7k, attempt 1).
-- 2026-10-01 approved (aw set): status set to approved
-- 2026-10-01 reviewed (aw set): /plan-review verdict APPROVE WITH REVISIONS APPLIED; PR-001 (BLOCKER) through PR-007 all fixed; readiness go-pending-approval
-- 2026-09-30 to-review (aw oc run): authored from backlog `s6om7k`; graduated with the item's suggested AST fix REPLACED by a ruff `F811` CI gate after measuring that the suggested instrument is prohibited by P16 and that the sanctioned one already detects the exact reconstructed defect.
-- 2026-09-30 draft (aw oc run): created.
+A DUPLICATE TOP-LEVEL DEFINITION IS INVISIBLE TO REVIEW AND SILENTLY WINS AT RUNTIME, AND THE ONE TOOL THAT ALREADY DETECTS IT IS NOT ENFORCED ANYWHERE THE REPOSITORY CANNOT BYPASS. Backlog `s6om7k` records the measured instance: while lifting `locked_run` in plan `li44r9`, a wrapper was written near `run_lock` and a SECOND `locked_run` definition was left roughly 4,300 lines further down the same module, so Python's last-definition-wins made the wrapper UNREACHABLE. The symbol read as lifted in a diff and behaved as forked at runtime. The item proposes a repo-wide AST assertion over `agent_workflows/` as the fix; that specific instrument is FORBIDDEN here (`GUIDING_PRINCIPLES` P16 names `ast.parse` over production source by name, and the 2026-09-26 maintainer ruling in backlog `1bxw6o` says "we test outcomes and functionality, never code structure or script text. Do not restore code-pinning guards"). This plan therefore delivers the item's PROPERTY through the sanctioned instrument instead: ruff's `F811` already detects the class, the repository's pinned `v0.4.4` pre-commit hook already RUNS it, and the gap is that ruff appears in NO CI workflow, so the only thing standing between this class and `main` is a local hook that `--no-verify` skips, that a fresh clone lacks until `pre-commit install`, and that does not run at all for the fast-forward and automated-merge paths the integration flow uses.
+
+## Scope
+
+Add ruff `F811` as a named fail-closed CI gate over `agent_workflows/`, `tests/` and `tools/`, configured (via a command-line `--config` override of `lint.dummy-variable-rgx`) so it also catches the leading-underscore symbols ruff exempts by default, and record in `GUIDING_PRINCIPLES` P16 that a linter detecting a real runtime defect is not the code-pinning shape P16 prohibits. NOT in scope: adopting ruff's other default findings, changing any persistent ruff configuration in `pyproject.toml`, adding any AST or source-reading test, or changing either runner.
 
 ## Goal
 

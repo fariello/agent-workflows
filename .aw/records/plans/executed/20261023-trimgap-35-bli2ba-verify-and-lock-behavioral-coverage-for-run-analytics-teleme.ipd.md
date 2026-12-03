@@ -1,29 +1,17 @@
+---
+id: bli2ba
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/bli2ba.jsonl; use `aw show bli2ba`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Verify and lock behavioral coverage for run_analytics_telemetry sampler, probe-adapter and collector keys
 
-- Date: 2026-10-23
-- Kind: child
-- Concern: Backlog item `zd8l04` (Set `trimgap`, carried from `lrnh5f` via plan `b83dpg`) carries eight production keys of `agent_workflows/run_analytics_telemetry.py` whose `wo21z5` `## Budget probe results` verdict is `budget-exhausted` (the probe ran out of its time budget at 11130.81s before trying them), so no mutation verdict was ever recorded: `ResourceSampler.__init__`, `ResourceSampler.start`, `ResourceSampler.stop` and `TelemetryCollector.__init__` (operator `raise`), and `SystemResourceProbeAdapter.accelerators`, `SystemResourceProbeAdapter.disk`, `TelemetryCollector._emit` and `TelemetryCollector._observe_accelerators` (operator `return-none`). The `wo21z5` `## Probe queue` names the deleted control file `tests/test_run_analytics_telemetry.py` for every one of them; that file was restored by executed plan `8bhcd3` (commit `cbf70e39a`, 2026-10-17 19:34), which is NOT an ancestor of the `wo21z5` baseline HEAD `f3afece9` (F-01). Probing all eight at authoring HEAD `bc36f0175` shows every mutant KILLED under the routine `-m core` selection (F-02). The residual risk this plan closes is that no verdict is recorded, so the backlog item still reads as an open coverage gap.
-- Scope: Run the eight `tools/mutation_probe.py` probes (the backlog item's operators) against `tests/test_run_analytics_telemetry.py` under the routine `core` selection at execution HEAD, and record the verdicts in this plan. ONLY IF a probe SURVIVES at execution HEAD, add one behavioral test to `tests/test_run_analytics_telemetry.py` that calls the surviving function (directly or through its public caller) and asserts on its returned value, raised error, or written telemetry. EXCLUDES any production-code change; EXCLUDES other `run_analytics_telemetry.py` keys (owned by executed `8bhcd3`, pending `qpmq2o`, or other `trimgap` items); EXCLUDES other test files.
-- Scope-Paths: tests/test_run_analytics_telemetry.py
-- Item-Dependencies: none
-- Status: executed
-- Readiness: go-pending-approval
-- Work-Kind: chore
-- Priority: low
-- From-Backlog: zd8l04
-- Set: trimgap
-- Order: 35
-- Highest E allocated: 03
-- Author: opencode
-- Id: bli2ba
+## Concern
 
-## Workflow history
-- 2026-10-24 executed (aw agy run model=Gemini-3.8-Flash-High): aw agy run self-finalize: bli2ba verified (set trimgap, attempt 1). [Scope reconciliation - in-scope-unmodified tests/test_run_analytics_telemetry.py: declared-but-unmodified (auto-acknowledged by aw agy run)] [Scope delta - no declared Scope-Paths were modified since the frozen base (1 declared path(s) unmodified; work may have landed before the begin baseline or not at all): tests/test_run_analytics_telemetry.py]
-- 2026-10-24 approved (aw set): status set to approved
+Backlog item `zd8l04` (Set `trimgap`, carried from `lrnh5f` via plan `b83dpg`) carries eight production keys of `agent_workflows/run_analytics_telemetry.py` whose `wo21z5` `## Budget probe results` verdict is `budget-exhausted` (the probe ran out of its time budget at 11130.81s before trying them), so no mutation verdict was ever recorded: `ResourceSampler.__init__`, `ResourceSampler.start`, `ResourceSampler.stop` and `TelemetryCollector.__init__` (operator `raise`), and `SystemResourceProbeAdapter.accelerators`, `SystemResourceProbeAdapter.disk`, `TelemetryCollector._emit` and `TelemetryCollector._observe_accelerators` (operator `return-none`). The `wo21z5` `## Probe queue` names the deleted control file `tests/test_run_analytics_telemetry.py` for every one of them; that file was restored by executed plan `8bhcd3` (commit `cbf70e39a`, 2026-10-17 19:34), which is NOT an ancestor of the `wo21z5` baseline HEAD `f3afece9` (F-01). Probing all eight at authoring HEAD `bc36f0175` shows every mutant KILLED under the routine `-m core` selection (F-02). The residual risk this plan closes is that no verdict is recorded, so the backlog item still reads as an open coverage gap.
 
-- 2026-10-23 reviewed (opencode): /plan-review (opencode/uri/its_direct/pt3-claude-opus-5.5-1m-us): APPROVE WITH REVISIONS APPLIED; PR-001 (unsatisfiable exit-0 bar in E-03/V-03 on an enforcing host, F-05) and PR-002 (F-02 operator grouping) fixed; three probes re-run killed at `72da75876` (F-04)
-- 2026-10-23 to-review (opencode): authored from backlog `zd8l04`. Confirmed `8bhcd3` restored the control file after the `wo21z5` baseline (`git merge-base --is-ancestor cbf70e39a f3afece925` exits 1), then ran `tools/mutation_probe.py` for all eight keys at HEAD `bc36f0175`; every mutant was killed (F-02). The plan is therefore verification-first with a conditional restore step, following siblings `qpmq2o` and `92tzo6`.
-- 2026-10-23 draft (opencode): created.
+## Scope
+
+Run the eight `tools/mutation_probe.py` probes (the backlog item's operators) against `tests/test_run_analytics_telemetry.py` under the routine `core` selection at execution HEAD, and record the verdicts in this plan. ONLY IF a probe SURVIVES at execution HEAD, add one behavioral test to `tests/test_run_analytics_telemetry.py` that calls the surviving function (directly or through its public caller) and asserts on its returned value, raised error, or written telemetry. EXCLUDES any production-code change; EXCLUDES other `run_analytics_telemetry.py` keys (owned by executed `8bhcd3`, pending `qpmq2o`, or other `trimgap` items); EXCLUDES other test files.
 
 ## Goal
 

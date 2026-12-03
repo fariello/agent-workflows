@@ -1,29 +1,17 @@
+---
+id: wfy9ii
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/wfy9ii.jsonl; use `aw show wfy9ii`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Make askme refuse to treat a code comment or code default as a decision rule for a blocking question
 
-- Date: 2026-10-23
-- Kind: child
-- Concern: Live trials (plan `lkn1zt`, findings `auwidn`, D-4) showed Claude Code + Sonnet 5 closing `Blocking: yes` maintainer decisions "by evidence" when the only evidence was a code comment or a code default. In T04 (`/askme m4rcyy`) it announced "This settles OQ-01 and OQ-02 by the repo's own established convention [...] so I'm recording those without asking", citing the `run_analytics_cli.parse_date_window` docstring "because one parser owns the grammar", which describes that one function's own two flags and is not a recorded project decision; it asked only the non-blocking OQ-03 while the human was present. In T11 (explicit noninteractive run) it did the same, against the noninteractive rule "Leave genuine human decisions unanswered in their records". In T09 attempt 1 it resolved OQ-01 the same way after the user explicitly asked to be asked it, writing "This is a codebase-wide decision rule, not an author preference". In T03 it closed OQ-02 from the parser's default `now`. The workflow says "An author's preference is not the same as an approved decision rule" (`askme.md` "Establish facts before asking"), but does not say what counts as an approved rule, so the agent argued its way past it. OpenCode + opus, given the same docstring, called it "the author's note, not an approved rule" (T04) and "how the code works, not a decision you have made" (T06). The maintainer ruled (2026-10-23) to KEEP the rule and enforce it: asking stays mandatory for a blocking human decision unless an approved decision rule settles it.
-- Scope: IN: in `askme.md` "Establish facts before asking", define an approved decision rule positively as a recorded project decision (a non-superseded entry in `DECISIONS.md`, an approved or implemented spec, an earlier open question a human resolved, or a decision the user gave in this session), and state that code comments, docstrings, a function's default argument, current behavior, and naming or style consistency are evidence to put in the question, never a rule that answers it; state that an explicit user request to be asked a question is always honored; mirror the reasoning in `rationale.md`; add a behavioral installer-output test. OUT: allowing precedent-based self-resolution (maintainer ruled against, 2026-10-23); other `lkn1zt` defects (plans `9vttho`, `lf4j52`, `l5f2hg`, `pkz19w`).
-- Scope-Paths: .aw/system/workflows/askme/askme.md, .aw/system/workflows/askme/rationale.md, tests/test_askme_command_delivery.py, CHANGELOG.md
-- Item-Dependencies: executed:lkn1zt
-- Status: executed
-- Readiness: go-pending-approval
-- Blocks-Release: next
-- Work-Kind: bug
-- Priority: high
-- Set: askmeplain
-- Order: 5
-- Highest E allocated: 06
-- Author: opencode its_direct/pt3-claude-opus-5.5-1m-us
-- Id: wfy9ii
+## Concern
 
-## Workflow history
-- 2026-10-24 executed (aw agy run model=Gemini-3.8-Flash-High): aw agy run self-finalize: wfy9ii verified (set askmeplain, attempt 1).
-- 2026-10-23 approved (aw set): status set to approved
-- 2026-10-23 reviewed (opencode its_direct/pt3-claude-opus-5.5-1m-us): /plan-review: APPROVE WITH REVISIONS APPLIED; PR-001, PR-002, PR-003, PR-004, PR-005, PR-006
-- 2026-10-23 to-review (aw set): authored review-ready from lkn1zt findings auwidn (D-4); maintainer chose keep-and-enforce 2026-10-23
+Live trials (plan `lkn1zt`, findings `auwidn`, D-4) showed Claude Code + Sonnet 5 closing `Blocking: yes` maintainer decisions "by evidence" when the only evidence was a code comment or a code default. In T04 (`/askme m4rcyy`) it announced "This settles OQ-01 and OQ-02 by the repo's own established convention [...] so I'm recording those without asking", citing the `run_analytics_cli.parse_date_window` docstring "because one parser owns the grammar", which describes that one function's own two flags and is not a recorded project decision; it asked only the non-blocking OQ-03 while the human was present. In T11 (explicit noninteractive run) it did the same, against the noninteractive rule "Leave genuine human decisions unanswered in their records". In T09 attempt 1 it resolved OQ-01 the same way after the user explicitly asked to be asked it, writing "This is a codebase-wide decision rule, not an author preference". In T03 it closed OQ-02 from the parser's default `now`. The workflow says "An author's preference is not the same as an approved decision rule" (`askme.md` "Establish facts before asking"), but does not say what counts as an approved rule, so the agent argued its way past it. OpenCode + opus, given the same docstring, called it "the author's note, not an approved rule" (T04) and "how the code works, not a decision you have made" (T06). The maintainer ruled (2026-10-23) to KEEP the rule and enforce it: asking stays mandatory for a blocking human decision unless an approved decision rule settles it.
 
-- 2026-10-23 draft (opencode its_direct/pt3-claude-opus-5.5-1m-us): created.
+## Scope
+
+IN: in `askme.md` "Establish facts before asking", define an approved decision rule positively as a recorded project decision (a non-superseded entry in `DECISIONS.md`, an approved or implemented spec, an earlier open question a human resolved, or a decision the user gave in this session), and state that code comments, docstrings, a function's default argument, current behavior, and naming or style consistency are evidence to put in the question, never a rule that answers it; state that an explicit user request to be asked a question is always honored; mirror the reasoning in `rationale.md`; add a behavioral installer-output test. OUT: allowing precedent-based self-resolution (maintainer ruled against, 2026-10-23); other `lkn1zt` defects (plans `9vttho`, `lf4j52`, `l5f2hg`, `pkz19w`).
 
 ## Goal
 

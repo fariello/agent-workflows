@@ -1,38 +1,17 @@
+---
+id: hm1h3l
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/hm1h3l.jsonl; use `aw show hm1h3l`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Amend the run, retirement, conformance and IPD specs for orchestrator review readiness
 
-- Date: 2026-10-04
-- Kind: child
-- Concern: Five approved or implemented specs jointly forbid or fail to require what this Set must build. Spec `25kzda` Section 2.5b says the coverage check runs "over the orchestrators IN THAT RUN'S QUEUE only", regardless of action, which is what blocked three `--action review` runs on 2026-10-03; its Sections 4.8 and 4.9 define production success per plan with no Set-level check, which is how 11 backlog items reached `graduated` with refused orchestrators; its Sections 3.2 to 3.4 never say that an orchestrator's status is gated. Spec `77tr3o` R-12 places the check only "before a run spends an agent turn", not at retirement or at status change, and point 3 states the check "IS NOT A LINTER RULE" in terms an implementer could read as forbidding any lint consumer of it. Spec `r07vma` R9 and Section 3a limit 1 describe the probe as reading the full prose sections with no owner credit, and limit 5 says "nothing detects the omission" of a needed final child. Spec `ipd-structure-and-linting` Section 10's ("Deterministic linter contract") MUST-check list has no orchestrator readiness rule. Spec `ipd-spec` enumerates the only legal backward plan transitions (`approved -> reviewed`, `auto-approved -> reviewed`, `reviewed -> to-review`), so an orchestrator found not ready cannot be returned to `draft`, and a plan whose inputs changed after approval cannot be demoted past `reviewed` (measured: `ipd_lifecycle.validate_transition('to-review','draft')` returns `ok=False`, "missing predecessor"); spec `2vev8j` Section 4.8 requires every legal backward edge to be enumerated there. Without amendment, Orders 02 to 10 would each have to contradict an approved contract, which is the dead end `51vw4y` recorded.
-- Scope: Edit exactly five spec files to state the new contract, append a dated `aw specs note` history line to each through the tool, and run `aw specs check` on each. IN: the text amendments enumerated in Proposed changes, by section name. OUT: any code, any test, any plan other than this one, any change to a spec's `- Status:`, and any amendment not enumerated here. The `C-*` requirement-ownership format is NOT introduced.
-- Scope-Paths: .aw/records/specs/approved/20260826-25kzda-01-25kzda-aw-run-deterministic-run-and-verify.spec.md, .aw/records/specs/approved/20260906-77tr3o-01-77tr3o-runner-orchestrator-retirement.spec.md, .aw/records/specs/approved/20260919-r07vma-01-r07vma-orchestrator-conformance-parser-and-repair-loop.spec.md, .aw/records/specs/implemented/20260802-1904-01-ipd-structure-and-linting.spec.md, .aw/records/specs/implemented/20260726-1340-01-ipd-spec.spec.md
-- Item-Dependencies: none
-- From-Spec: none
-- Status: executed
-- Readiness: go-pending-approval
-- Work-Kind: bug
-- Priority: high
-- Blocks-Release: f33nrj
-- Set: gradcover
-- Order: 1
-- Highest E allocated: 06
-- Author: opencode its_direct/pt3-claude-opus-5.5-1m-us
-- Id: hm1h3l
+## Concern
 
-## Workflow history
-- 2026-10-06 executed (aw agy run model=Gemini-3.8-Flash-High): aw agy run self-finalize: hm1h3l verified (set gradcover, attempt 1).
-- 2026-10-06 approved (aw set): status set to approved
-- 2026-10-06 re-scope (opencode its_direct/pt3-claude-opus-5.5-1m-us): from the /plan-review of `5etev3` (finding PR-007): the retirement-time re-check (A.2) refuses on condition 4 (coverage) only, because conditions 1 to 3 are enforced at retirement by `evaluate_set_retirement` and the `IPD-S407` gate, and condition 2's ready list excludes `superseded`, which retirement accepts (backlog `31y86f`). When inserting A.6, the executor should make the CONSUMERS/UNAVAILABILITY sentences say so ("the retirement-time re-check, which decides on condition 4 only"). Wording clarification; the review verdict of this plan is unchanged.
-- 2026-10-06 reviewed (aw set): /plan-review: APPROVE WITH REVISIONS APPLIED; PR-008..PR-010 (round 2, all fixed)
-- 2026-10-06 /plan-review (opencode its_direct/pt3-claude-opus-5.5-1m-us): APPROVE WITH REVISIONS APPLIED; PR-008 to PR-010 (round 2). Fixed: 2.5d condition 2 now exempts executed children from the author lint, matching `qs00nc` F-06/E-01 (PR-008); D.1's author-advisory sentence moved from rule 20 (`IPD-M112`, an error at every checkpoint) to rule 19 (`IPD-S408`), matching `qs00nc` E-04 (PR-009); 2.5e history-line fingerprint stated as the 12-hex prefix `8mabmu` E-03 writes (PR-010). Round-1 PR-006 confirmed fixed by the maintainer's 2026-10-04 ruling (OQ-03 resolved).
-- 2026-10-05 to-review (aw set): returned to review after revision: maintainer ruling 2026-10-04 stores the coverage answer in the plan (25kzda 2.5e), resolving blocking OQ-03; every affected plan was rewritten to match
-- 2026-10-04 note (opencode its_direct/pt3-claude-opus-5.5-1m-us): revised after review. OQ-03 RESOLVED by the maintainer (2026-10-04): the coverage answer is stored in the plan, not in the gitignored cache. Added `25kzda` Section 2.5e (where the answer is recorded, who writes it, how it is attested, exclusion from the execution-receipt fingerprint) and lint rule 20 (`IPD-M112`); A.2, A.3, A.6 condition 4, B.2 and D.1 now read the plan's record.
-- 2026-10-04 re-scope (opencode its_direct/pt3-claude-opus-5.5-1m-us): from the /plan-review of `qs00nc` (finding PR-001): OQ-03 Context gains the freeze-gate ordering (`enforce_freeze_time_refusal` lints approved plans at `pre-execution` before the run-start probe). Context only; the question, options and verdict are unchanged.
-- 2026-10-04 re-scope (opencode its_direct/pt3-claude-opus-5.5-1m-us): from the /plan-review of `8mabmu` (finding PR-002): A.4's named-child credit now accepts an Order number present in the child table as well as an id6. Measured: `axozpe`, the motivating false refusal, names its owner only as "Order 04"; the id6-only text would have left it refused. The review verdict and blocking OQ-03 of this plan are unchanged.
-- 2026-10-04 re-scope (opencode its_direct/pt3-claude-opus-5.5-1m-us): from the /plan-review of `jm27py` (finding PR-003): added `- From-Spec: none`. This plan amends specs rather than being produced from one, and its Concern cites `2vev8j` without editing it, so after `jm27py` the Scope-Paths exemption alone would still leave `check.plan-spec-link-missing` firing on it. Metadata only; no amendment text changed, so the 2026-10-04 review verdict stands.
-- 2026-10-04 reviewed (aw set): /plan-review: REVIEWED - OPEN QUESTIONS; PR-001..PR-007 (PR-006 open, blocking OQ-03)
+Five approved or implemented specs jointly forbid or fail to require what this Set must build. Spec `25kzda` Section 2.5b says the coverage check runs "over the orchestrators IN THAT RUN'S QUEUE only", regardless of action, which is what blocked three `--action review` runs on 2026-10-03; its Sections 4.8 and 4.9 define production success per plan with no Set-level check, which is how 11 backlog items reached `graduated` with refused orchestrators; its Sections 3.2 to 3.4 never say that an orchestrator's status is gated. Spec `77tr3o` R-12 places the check only "before a run spends an agent turn", not at retirement or at status change, and point 3 states the check "IS NOT A LINTER RULE" in terms an implementer could read as forbidding any lint consumer of it. Spec `r07vma` R9 and Section 3a limit 1 describe the probe as reading the full prose sections with no owner credit, and limit 5 says "nothing detects the omission" of a needed final child. Spec `ipd-structure-and-linting` Section 10's ("Deterministic linter contract") MUST-check list has no orchestrator readiness rule. Spec `ipd-spec` enumerates the only legal backward plan transitions (`approved -> reviewed`, `auto-approved -> reviewed`, `reviewed -> to-review`), so an orchestrator found not ready cannot be returned to `draft`, and a plan whose inputs changed after approval cannot be demoted past `reviewed` (measured: `ipd_lifecycle.validate_transition('to-review','draft')` returns `ok=False`, "missing predecessor"); spec `2vev8j` Section 4.8 requires every legal backward edge to be enumerated there. Without amendment, Orders 02 to 10 would each have to contradict an approved contract, which is the dead end `51vw4y` recorded.
 
-- 2026-10-04 /plan-review (opencode its_direct/pt3-claude-opus-5.5-1m-us): REVIEWED - OPEN QUESTIONS; PR-001 to PR-007. Fixed: lint MUST-check list is Section 10, not 9 (PR-001); 2.5d now lists the four consumers that may ask and covers could-not-ask at retirement and after review (PR-002); A.7 no longer requires an unimplemented review skip that would deadlock every orchestrator without a verdict (PR-003); E.1 loop-freedom scoped to automated demotion (PR-004); wording, anchor, grep and gate fixes (PR-005, PR-007). OPEN, blocking: OQ-03 / PR-006.
-- 2026-10-04 to-review (opencode its_direct/pt3-claude-opus-5.5-1m-us): Authored as Order 01 of Set `gradcover` at the maintainer's instruction to put detailed spec amendments in the plan that edits the specs, citing sections by name and never by line number. Every amendment below is written as the text the executor inserts or the exact change it makes, so a reviewer can approve the contract before any code exists.
+## Scope
+
+Edit exactly five spec files to state the new contract, append a dated `aw specs note` history line to each through the tool, and run `aw specs check` on each. IN: the text amendments enumerated in Proposed changes, by section name. OUT: any code, any test, any plan other than this one, any change to a spec's `- Status:`, and any amendment not enumerated here. The `C-*` requirement-ownership format is NOT introduced.
 
 ## Goal
 
@@ -613,7 +592,7 @@ Validation-state rule: inspect evidence in a separate pass. Do not mark a `V-*` 
 - [x] V-04 validates E-04
   - Required evidence: paste the `git diff` of the `ipd-structure-and-linting` file; paste greps returning item 19 with `IPD-S408` and item 20 with `IPD-M112` and the D.2 paragraph's "Kind-parity at `pre-transition` is unchanged". Paste `specs check` conforming, `- Status: implemented` unchanged, and the new history line.
   - Observed evidence:
-    1. `git diff .aw/records/specs/implemented/20260802-1904-01-ipd-structure-and-linting.spec.md`:
+    1. `git diff .aw/records/specs/implemented/20260802-wq0s7h-01-wq0s7h-ipd-structure-and-linting.spec.md`:
     ```diff
     diff --git a/.aw/records/specs/implemented/20260802-1904-01-ipd-structure-and-linting.spec.md b/.aw/records/specs/implemented/20260802-1904-01-ipd-structure-and-linting.spec.md
     index d12d15378..8aab07467 100644
@@ -640,17 +619,17 @@ Validation-state rule: inspect evidence in a separate pass. Do not mark a `V-*` 
      - 2026-09-21 note (aw specs): Section 10.2 added (citeanchor mzc019 E-01): an IPD code citation MUST carry a durable anchor (symbol path, or a quoted content string, with a line number only appended and never alone), because a bare file:line expires between authoring and execution and then silently misdirects an executor to unrelated valid code. States the rationale, the (a)/(b)/(c) preference order, the line-as-subject exception, and that enforcement is advisory-only (IPD-C801) and date-gated. Section 10 list item 18 appended to point at it; no existing item renumbered.
     ```
     2. Greps for D.1 (items 19, 20) and D.2:
-    - Item 19 (`IPD-S408`): `grep -n "IPD-S408" .aw/records/specs/implemented/20260802-1904-01-ipd-structure-and-linting.spec.md`:
+    - Item 19 (`IPD-S408`): `grep -n "IPD-S408" .aw/records/specs/implemented/20260802-wq0s7h-01-wq0s7h-ipd-structure-and-linting.spec.md`:
       `492:19. for an orchestrator plan at the review-finalize and pre-execution checkpoints, that it is ready for review per spec 25kzda Section 2.5d (IPD-S408), evaluating conditions 1 to 3 directly and condition 4 by READING the plan's own coverage record (spec 25kzda 2.5e), never by asking a model.`
-    - Item 20 (`IPD-M112`): `grep -n "IPD-M112" .aw/records/specs/implemented/20260802-1904-01-ipd-structure-and-linting.spec.md`:
+    - Item 20 (`IPD-M112`): `grep -n "IPD-M112" .aw/records/specs/implemented/20260802-wq0s7h-01-wq0s7h-ipd-structure-and-linting.spec.md`:
       `493:20. that a coverage record (- Coverage:, - Coverage-Fingerprint:, - Coverage-Checked:) is either wholly absent or complete, and is matched by a coverage line in ## Workflow history (IPD-M112), at every checkpoint, as an error (an incomplete or unattested record is a defect at any stage, unlike a missing child).`
-    - D.2 paragraph: `grep -n "Kind-parity at \`pre-transition\` is unchanged" .aw/records/specs/implemented/20260802-1904-01-ipd-structure-and-linting.spec.md`:
+    - D.2 paragraph: `grep -n "Kind-parity at \`pre-transition\` is unchanged" .aw/records/specs/implemented/20260802-wq0s7h-01-wq0s7h-ipd-structure-and-linting.spec.md`:
       `495:Rule 19 is the one orchestrator-specific REFUSAL this command applies beyond IPD-S407. It does not change what pre-transition requires of an orchestrator (spec 77tr3o R-5 and R-12 point 3): Kind-parity at pre-transition is unchanged. The check is the shared function, not a second implementation, so aw ipd lint, aw check plans and aw ipd set report identical findings for the same plan.`
-    3. `python3 -m agent_workflows specs check .aw/records/specs/implemented/20260802-1904-01-ipd-structure-and-linting.spec.md`:
+    3. `python3 -m agent_workflows specs check .aw/records/specs/implemented/20260802-wq0s7h-01-wq0s7h-ipd-structure-and-linting.spec.md`:
     ```text
     aw specs check: all specs conform. 1 specs checked.
     ```
-    4. `grep -n '^- Status:' .aw/records/specs/implemented/20260802-1904-01-ipd-structure-and-linting.spec.md`:
+    4. `grep -n '^- Status:' .aw/records/specs/implemented/20260802-wq0s7h-01-wq0s7h-ipd-structure-and-linting.spec.md`:
     `4:- Status: implemented`
     5. New history line in `## Workflow history`:
     `- 2026-10-06 note (aw specs): AMENDED 2026-10-04 (plan hm1h3l, Set gradcover): Section 10 gains rule 19 (IPD-S408, orchestrator review readiness per 25kzda 2.5d, reading the coverage record stored in the plan, model-free) and rule 20 (IPD-M112, a coverage record must be complete and attested by a history line) and a paragraph stating it does not alter pre-transition Kind-parity.`
@@ -675,7 +654,7 @@ Validation-state rule: inspect evidence in a separate pass. Do not mark a `V-*` 
     - `25kzda` 2.5d in `r07vma` (`grep -n "spec \`25kzda\` 2.5d" .aw/records/specs/approved/20260919-r07vma-01-r07vma-orchestrator-conformance-parser-and-repair-loop.spec.md`):
       `182:  prose sections, which R1a explicitly does NOT parse. It quotes each passage it judges uncovered (spec \`25kzda\` 2.5b), and it credits an obligation the orchestrator's prose explicitly assigns by id6 to a child in its own \`## Child IPDs\` table. Both the shape check and the probe verdict are inputs to the single review-readiness function of spec \`25kzda\` 2.5d, which is how R3's "one implementation" extends to the status setters and the production action.`
       `349:5. THE TYPED SHAPE IS A CONSTRAINT ON THE ROW, NOT A PROOF ABOUT THE SET. It guarantees that what a row SAYS is a child-tracking obligation. Since Set \`gradcover\` the omission of a needed final child IS detected, but by a different control: the review-readiness check of spec \`25kzda\` 2.5d, whose coverage condition reports any whole-Set obligation no listed child is named as performing, and which gates the orchestrator's status and its source's graduation. The row grammar itself still proves nothing about the Set.`
-    - `25kzda` 2.5d in `ipd-structure-and-linting` (`grep -n "spec \`25kzda\` Section 2.5d" .aw/records/specs/implemented/20260802-1904-01-ipd-structure-and-linting.spec.md`):
+    - `25kzda` 2.5d in `ipd-structure-and-linting` (`grep -n "spec \`25kzda\` Section 2.5d" .aw/records/specs/implemented/20260802-wq0s7h-01-wq0s7h-ipd-structure-and-linting.spec.md`):
       `492:19. for an orchestrator plan at the \`review-finalize\` and \`pre-execution\` checkpoints, that it is ready for review per spec \`25kzda\` Section 2.5d (\`IPD-S408\`), evaluating conditions 1 to 3 directly and condition 4 by READING the plan's own coverage record (spec \`25kzda\` 2.5e), never by asking a model.`
     - `IPD-S408` in `25kzda` and `ipd-structure-and-linting`:
       - `25kzda` line 486: `aw ipd lint at review-finalize and pre-execution (rule IPD-S408);`
@@ -740,7 +719,7 @@ Validation-state rule: inspect evidence in a separate pass. Do not mark a `V-*` 
 - [x] V-06 validates E-06
   - Required evidence: paste the `git diff` of the `ipd-spec` file; paste greps returning "Every BACKWARD move between the non-terminal plan statuses is legal", "APPROVAL WITHDRAWN" and "can never start a loop". Paste `specs check` conforming, `- Status: implemented` unchanged, and the new history line.
   - Observed evidence:
-    1. `git diff .aw/records/specs/implemented/20260726-1340-01-ipd-spec.spec.md`:
+    1. `git diff .aw/records/specs/implemented/20260726-rhchfc-01-rhchfc-ipd-spec.spec.md`:
     ```diff
     diff --git a/.aw/records/specs/implemented/20260726-1340-01-ipd-spec.spec.md b/.aw/records/specs/implemented/20260726-1340-01-ipd-spec.spec.md
     index bfebe7d80..27ceb05de 100644
@@ -771,11 +750,11 @@ Validation-state rule: inspect evidence in a separate pass. Do not mark a `V-*` 
       `23:the workflow-history line records \`demoted <from> -> <to>: <reason>\`; a move out of \`approved\` or \`auto-approved\` additionally records \`APPROVAL WITHDRAWN\`.`
     - "can never start a loop":
       `23:An AUTOMATED demotion can never start a loop. For an orchestrator, promotion (to \`to-review\`, \`reviewed\`, \`approved\` or \`auto-approved\`) and automated demotion are decided by the same check (spec \`25kzda\` 2.5d) over the same recorded verdict for the same text: for unchanged text the check cannot both pass (allowing promotion) and fail (requiring demotion), so it can only move again after someone edits it.`
-    3. `python3 -m agent_workflows specs check .aw/records/specs/implemented/20260726-1340-01-ipd-spec.spec.md`:
+    3. `python3 -m agent_workflows specs check .aw/records/specs/implemented/20260726-rhchfc-01-rhchfc-ipd-spec.spec.md`:
     ```text
     aw specs check: all specs conform. 1 specs checked.
     ```
-    4. `grep -n '^- Status:' .aw/records/specs/implemented/20260726-1340-01-ipd-spec.spec.md`:
+    4. `grep -n '^- Status:' .aw/records/specs/implemented/20260726-rhchfc-01-rhchfc-ipd-spec.spec.md`:
     `4:- Status: implemented`
     5. New history line in `## Workflow history`:
     `- 2026-10-06 note (aw specs): AMENDED 2026-10-04 (plan hm1h3l, Set gradcover): every backward move between non-terminal plan statuses is now legal and mandatory when a plan's inputs changed materially after approval; every backward move requires a reason, warns, and records 'demoted <from> -> <to>: <reason>' (plus APPROVAL WITHDRAWN when leaving approved/auto-approved); loop-freedom stated for automated demotion (one check decides an orchestrator's promotion and demotion; no tool demotes another plan automatically; runners never write approved).`

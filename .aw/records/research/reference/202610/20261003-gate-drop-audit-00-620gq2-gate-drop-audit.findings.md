@@ -1,17 +1,8 @@
 ---
 id: 620gq2
-created: 20261003
-set: gate-drop-audit
-order: 00
-topic: [backlog, release-gates, audit, grandfathering]
-model: 
-kind: findings
 status: reference
-outcome: adopted
-summary: Audit of already-closed release-gated backlog items
-consumed-by: [1hrlp3]
 ---
-
+<!-- aw-managed: metadata lives in .aw/records/meta/620gq2.jsonl; use `aw show 620gq2`; agents read .aw/AGENT_QUICKSTART.md -->
 # Research: Audit of Already-Closed Release-Gated Backlog Items
 
 - Set: `gate-drop-audit` (Order 00, id `620gq2`)
@@ -19,6 +10,10 @@ consumed-by: [1hrlp3]
 - Date: 2026-10-03
 - Status: reference
 - Outcome: adopted
+
+## Summary
+
+Audit of already-closed release-gated backlog items
 
 ## 1. Executive Summary and Census Totals
 

@@ -1,11 +1,9 @@
+---
+subject: 44c42h
+subject_type: ipd
+---
+<!-- aw-managed: review metadata lives in .aw/records/meta/44c42h.jsonl; use aw show 44c42h; agents read .aw/AGENT_QUICKSTART.md -->
 # Review findings: plan 44c42h
-
-- Subject-Id: 44c42h
-- Subject-Type: ipd
-- Reviewed-At: 2026-09-30
-- Reviewer: opencode/its_direct/pt3-claude-opus-5-1m-us
-- Verdict: APPROVE WITH REVISIONS APPLIED
-- Findings: PR-401 (HIGH, fixed), PR-402 (HIGH, fixed), PR-403 (MEDIUM, fixed), PR-404 (LOW, fixed)
 
 ## Round 1
 

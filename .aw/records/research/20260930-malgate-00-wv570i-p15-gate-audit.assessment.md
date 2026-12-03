@@ -1,23 +1,18 @@
 ---
 id: wv570i
-created: 20260930
-set: malgate
-order: 00
-topic: []
-model: 
-kind: assessment
 status: todo
-outcome: none-yet
-summary: P15 gate audit: every anti-malice mechanism with its keep, simplify, or delete decision and evidence
-consumed-by: []
 ---
-
+<!-- aw-managed: metadata lives in .aw/records/meta/wv570i.jsonl; use `aw show wv570i`; agents read .aw/AGENT_QUICKSTART.md -->
 # P15 Gate Audit: Anti-Malice Mechanisms and Gates Inventory
 
 - Date: 2026-09-30
 - Plan: `bec7ee` (Order 01, Set `malgate`)
 - Origin: Backlog `ariaau`
 - Principle Under Review: GUIDING_PRINCIPLES P15 ("Guard against honest mistakes, never against a malicious agent", added 2026-09-26)
+
+## Summary
+
+P15 gate audit: every anti-malice mechanism with its keep, simplify, or delete decision and evidence
 
 ## Executive Summary
 

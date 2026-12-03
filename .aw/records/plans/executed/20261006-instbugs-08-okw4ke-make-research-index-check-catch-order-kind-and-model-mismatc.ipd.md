@@ -1,30 +1,17 @@
+---
+id: okw4ke
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/okw4ke.jsonl; use `aw show okw4ke`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Make research index check catch order, kind and model mismatches between filename and front matter
 
-- Date: 2026-10-06
-- Kind: child
-- Concern: Defect D10 (check half) of research report `l6cbbb`, present at HEAD `474b037a9`. `research_index` reports `name-frontmatter-mismatch` only when front matter `id` differs from the filename id6 or `set` differs from the filename set id. A research file whose filename says `NN=01` and kind `research-report` but whose front matter says `order: 05` and `kind: findings` passes: in a scratch target both probes printed "index --check: clean". The filename grammar (`research_contract.parse_name`: `YYYYMMDD-<set-id>-<NN>-<id6>-<slug>[.<model>].<kind>.md`) carries order, kind and optional model, so the check can compare all three. The rename half of D10 (renames not updating front matter) is already fixed at HEAD by `ax8eg1` (commit `e21ba4378`) and is not in scope.
-- Scope: IN: extend the name-versus-front-matter comparison in `research_index._doc_entry` to `order` (plain string compare: `validate_frontmatter` already rejects any `order` that is not a two-digit `NN` string and returns before the comparison, so both sides are canonical `NN`), `kind` (front matter normalized through `research_contract.normalize_kind` before comparing, since `parse_name` already normalizes the filename side), and `model` (front matter normalized through `research_contract.normalize_model`; compared ONLY when the filename carries a model facet, because spec `20260730-2152-01` Section 4.4 makes the facet optional in the name and always present in front matter, so a front-matter-only model is legal); one drift line per field naming both values; tests. OUT: the rename path (fixed by `ax8eg1`); adding new front-matter fields; changing the drift code name (`name-frontmatter-mismatch` is reused so existing consumers keep working).
-- Scope-Paths: agent_workflows/research_index.py, tests/test_research_index_name_fm_mismatch.py
-- Item-Dependencies: none
-- Status: executed
-- Readiness: go-pending-approval
-- Blocks-Release: f33nrj
-- Work-Kind: bug
-- Priority: medium
-- Set: instbugs
-- Order: 8
-- Highest E allocated: 04
-- Author: antigravity/claude-opus-5.5
-- Id: okw4ke
+## Concern
 
-## Workflow history
-- 2026-10-07 executed (aw agy run model=Gemini-3.8-Flash-High): aw agy run self-finalize: okw4ke verified (set instbugs, attempt 1).
-- 2026-10-07 approved (aw set): status set to approved
-- 2026-10-07 same-status (aw set): gate on release 2.0.0 (f33nrj) at the maintainer's instruction 2026-10-06: all instbugs plans block 2.0.0
+Defect D10 (check half) of research report `l6cbbb`, present at HEAD `474b037a9`. `research_index` reports `name-frontmatter-mismatch` only when front matter `id` differs from the filename id6 or `set` differs from the filename set id. A research file whose filename says `NN=01` and kind `research-report` but whose front matter says `order: 05` and `kind: findings` passes: in a scratch target both probes printed "index --check: clean". The filename grammar (`research_contract.parse_name`: `YYYYMMDD-<set-id>-<NN>-<id6>-<slug>[.<model>].<kind>.md`) carries order, kind and optional model, so the check can compare all three. The rename half of D10 (renames not updating front matter) is already fixed at HEAD by `ax8eg1` (commit `e21ba4378`) and is not in scope.
 
-- 2026-10-07 reviewed (aw set): /plan-review (opencode its_direct/pt3-claude-opus-5.5-1m-us): APPROVE WITH REVISIONS APPLIED; PR-001..PR-007. Reviewed at lane HEAD `5d7909cc6`; plan committed and byte-identical to the lane input, so no pre-review snapshot. Reproduced D10's check half in a scratch `private-target` install (F-04) and applied the proposed rules to this repo's 128 valid research records (F-05, 0 hits). Fixed: `order: 1` cannot reach the comparison because `validate_frontmatter` rejects it first, so the integer compare and the `order: 1` clean test were unreachable (PR-001); model-on-one-side rule contradicted spec Section 4.4, which makes a front-matter-only model legal; now compared only when the name carries the facet (PR-002); kind and model front matter normalized like `parse_name` so legacy aliases are not false mismatches (PR-003); E-03 demanded a clean `--check` on this repo, which exits 1 for unrelated drift; bar narrowed to the `name-frontmatter-mismatch` subset (PR-004); E-01/V-01 probes made concrete and reproducible, with the model-name case added (PR-005); `- Blocks-Release: next` per the live-bug rule (PR-006); gate gains honesty rule, scope fence, temp HOME, conditional finalize ownership and replaces `aw ipd set executed` (PR-007). `aw check research`/`all` not reporting this drift class recorded in Scope check and reported to the maintainer.
-- 2026-10-07 draft (antigravity/claude-opus-5.5): created.
-- 2026-10-07 to-review (antigravity/claude-opus-5.5): authored as Order 08 of Set `instbugs` after probing `aw research index --check` in a scratch target with deliberately mismatched `order` and `kind` front matter (both reported clean) and reading the comparison in `research_index`.
+## Scope
+
+IN: extend the name-versus-front-matter comparison in `research_index._doc_entry` to `order` (plain string compare: `validate_frontmatter` already rejects any `order` that is not a two-digit `NN` string and returns before the comparison, so both sides are canonical `NN`), `kind` (front matter normalized through `research_contract.normalize_kind` before comparing, since `parse_name` already normalizes the filename side), and `model` (front matter normalized through `research_contract.normalize_model`; compared ONLY when the filename carries a model facet, because spec `20260730-oho30q-01` Section 4.4 makes the facet optional in the name and always present in front matter, so a front-matter-only model is legal); one drift line per field naming both values; tests. OUT: the rename path (fixed by `ax8eg1`); adding new front-matter fields; changing the drift code name (`name-frontmatter-mismatch` is reused so existing consumers keep working).
 
 ## Goal
 
@@ -64,7 +51,7 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
 
 - `research_contract.parse_name` returns a `ResearchName` carrying `set_id`, `order`, `id6`, `slug`, optional `model`, and `kind`; `kind` and `model` are already normalized there (`normalize_kind`, `normalize_model`), so the front matter side must be normalized the same way before comparing.
 - `research_contract.validate_frontmatter` runs first in `_doc_entry` and returns early on any error; it already requires `order` to match `\A\d{2}\Z` ("order must be a two-digit string NN"), so `order: 1` is `frontmatter-invalid` today and never reaches the comparison.
-- Spec `20260730-2152-01-agents-artifact-organization` Section 4.4: "`<model>` is present ONLY when authorship disambiguation matters, and always ALSO recorded in frontmatter (`model:`)". A front matter model without a name facet is legal.
+- Spec `20260730-oho30q-01-oho30q-agents-artifact-organization` Section 4.4: "`<model>` is present ONLY when authorship disambiguation matters, and always ALSO recorded in frontmatter (`model:`)". A front matter model without a name facet is legal.
 - Drift is reported as `Drift(rel, code, message)` and surfaced by `aw research index --check`; consumers key on the code, so the existing `name-frontmatter-mismatch` code is reused.
 - Tests assert behavior, never code structure (`GUIDING_PRINCIPLES.md` P16).
 - Cite code by SYMBOL (`module.function`) or by a quoted content string, with a line number only appended to one of those and never alone: an offset expires before this plan executes (spec `ipd-structure-and-linting` Section 10.2; advisory `IPD-C801`).

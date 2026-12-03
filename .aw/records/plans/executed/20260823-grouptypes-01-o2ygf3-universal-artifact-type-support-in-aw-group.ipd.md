@@ -1,22 +1,17 @@
+---
+id: o2ygf3
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/o2ygf3.jsonl; use `aw show o2ygf3`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Universal Artifact Type Support in aw group
 
-- Date: 2026-08-23
-- Kind: child
-- Concern: CLI noun-verb grammar consistency across all tracked artifact types for 'aw group'.
-- Scope: Extend 'aw group' to support all canonical artifact types (backlog, specs, prompts, roadmaps, walkthroughs) alongside plans and research.
-- Status: executed
-- Set: grouptypes
-- Order: 1
-- Highest E allocated: 03
-- Author: Gabriele Fariello
-- Id: o2ygf3
+## Concern
 
-## Workflow history
-- 2026-08-23 executed (aw set): status set to executed
-- 2026-08-23 approved (aw set): status set to approved
+CLI noun-verb grammar consistency across all tracked artifact types for 'aw group'.
 
-- 2026-08-23 draft (Gabriele Fariello): created.
-- 2026-08-23 /plan-review (opencode its_direct/pt3-claude-opus-4.8-1m-us): APPROVE WITH REVISIONS APPLIED; PR-003 (scope corrected + OQ-02 resolved by human: grammar types + per-type handlers, comms excluded), PR-004 (corrected extraction approach: artifact_core already exists, parameterized engine required), PR-005 (sibling-collision note).
+## Scope
+
+Extend 'aw group' to support all canonical artifact types (backlog, specs, prompts, roadmaps, walkthroughs) alongside plans and research.
 
 ## Goal
 

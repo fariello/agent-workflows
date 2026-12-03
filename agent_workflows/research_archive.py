@@ -26,7 +26,7 @@ from datetime import date, datetime
 from pathlib import Path
 from typing import Dict, List, NamedTuple, Optional, Tuple
 
-from agent_workflows import artifact_core, artifact_meta
+from agent_workflows import artifact_meta
 from agent_workflows import research_contract as R
 from agent_workflows import research_index as RI
 from agent_workflows import research_refs as RF
@@ -68,7 +68,7 @@ def _all_docs(
         return out
     states = RI._cached_research_states(research_root, include_fields=True)
     for p in sorted(research_root.rglob("*.md")):
-        if p.name in (RI.INDEX_MD,) or p.name == "README.md":
+        if p.name == "README.md":
             continue
         if R.companion_owner_stem(p, research_root) is not None:
             continue
@@ -334,6 +334,8 @@ def apply_moves(repo_root: Path, research_root: Path, moves: List[Move]) -> List
 
     renames: Dict[str, str] = {}
     touched: List[str] = []
+    meta_ctx = artifact_meta.legacy_context(repo_root)
+    meta_records = Path(meta_ctx.logical_roots["records"])
     states = RI._cached_research_states(
         research_root, repo_root=repo_root, include_fields=True
     )
@@ -357,27 +359,60 @@ def apply_moves(repo_root: Path, research_root: Path, moves: List[Move]) -> List
         event: Dict[str, object] = {"op": "transition", "to": m.new_status}
         if current_status:
             event["from"] = current_status
-        artifact_meta.append(
-            artifact_meta.LegacyTarget(m.old_path, "research", m.id6 or None),
+        # Spec 4.3: the move is the `transition` event's `path`; `append` writes the log and the
+        # in-file mirror, then moves the file as a tracked rename.
+        meta_id6 = artifact_meta.file_id6(m.old_path, m.id6 or None)
+        event["path"] = artifact_meta.stored_path(m.new_path, meta_records, repo_root)
+        res = artifact_meta.append(
+            meta_id6,
             [event],
-            legacy_render=artifact_meta.LegacyRender(
-                tag=m.new_status,
-                day=artifact_core.utc_history_date(),
-                actor_label="aw",
-                history=False,
-            ),
-            repo_root=repo_root,
+            project_context=meta_ctx,
+            actor={"tool": "aw research"},
         )
-        # Move as a tracked rename.
-        src_rel = m.old_path.relative_to(repo_root).as_posix()
-        dst_rel = m.new_path.relative_to(repo_root).as_posix()
-        RF._git_mv(repo_root, src_rel, dst_rel)
-        # Move companion directory if present (E-05).
+        if not res.get("committed") or res.get("warning"):
+            raise RuntimeError(
+                str(
+                    res.get("error")
+                    or res.get("warning")
+                    or f"{m.old_path}: the metadata write failed"
+                )
+            )
+        try:
+            src_rel = m.old_path.relative_to(repo_root).as_posix()
+        except ValueError:
+            src_rel = m.old_path.resolve().relative_to(repo_root.resolve()).as_posix()
+        try:
+            dst_rel = m.new_path.relative_to(repo_root).as_posix()
+        except ValueError:
+            dst_rel = m.new_path.resolve().relative_to(repo_root.resolve()).as_posix()
+        log_path = meta_records / "meta" / f"{meta_id6}.jsonl"
+        try:
+            log_rel: Optional[str] = (
+                log_path.resolve().relative_to(repo_root.resolve()).as_posix()
+            )
+        except ValueError:
+            log_rel = None
+        if log_rel is not None:
+            touched.append(log_rel)
+        # Move companion directory if present and the file actually relocated (E-05).
+        path_changed = (
+            m.old_path != m.new_path and m.old_path.resolve() != m.new_path.resolve()
+        )
         comp = R.companion_dir_for(m.old_path)
-        if comp.is_dir():
+        if comp.is_dir() and path_changed:
             comp_dst = R.companion_dir_for(m.new_path)
-            src_comp_rel = comp.relative_to(repo_root).as_posix()
-            dst_comp_rel = comp_dst.relative_to(repo_root).as_posix()
+            try:
+                src_comp_rel = comp.relative_to(repo_root).as_posix()
+            except ValueError:
+                src_comp_rel = (
+                    comp.resolve().relative_to(repo_root.resolve()).as_posix()
+                )
+            try:
+                dst_comp_rel = comp_dst.relative_to(repo_root).as_posix()
+            except ValueError:
+                dst_comp_rel = (
+                    comp_dst.resolve().relative_to(repo_root.resolve()).as_posix()
+                )
             RF._git_mv(repo_root, src_comp_rel, dst_comp_rel)
             for f in comp_dst.rglob("*"):
                 if f.is_file():

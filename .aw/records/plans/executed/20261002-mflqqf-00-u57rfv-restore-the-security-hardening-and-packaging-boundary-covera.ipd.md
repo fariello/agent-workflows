@@ -1,46 +1,17 @@
+---
+id: u57rfv
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/u57rfv.jsonl; use `aw show u57rfv`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Restore the security-hardening and packaging boundary coverage, and fix the loopback fail-open it exposes
 
-- Date: 2026-10-02
-- Kind: orchestrator
-- Concern: BACKLOG ITEM `mflqqf` NAMES TWO INDEPENDENT BOUNDARY SURFACES THAT LOST THEIR TEST GUARDS IN THE SAME COMMIT, and re-measuring both at HEAD `4fbbc8386` changed what the work is on BOTH halves, which is why this is a Set of two rather than one plan. Commit `19313eed` ("test: trim test suite from 9,136 to under 2,000 tests", 2026-09-24) deleted `tests/test_security_hardening.py` (1190 lines) and `tests/test_packaging.py` (503 lines). ON THE SECURITY HALF the item's measurement still holds exactly (`rg -l security_hardening tests/` returns nothing), but a PURE RESTORATION WOULD HAVE BEEN GREEN AND UNINFORMATIVE: I recovered the deleted suite into gitignored scratch and it passed, `10 passed in 0.29s`. So I probed the uncovered checkers directly and found a LIVE FAIL-OPEN that the deleted suite could never have caught, because it carried no such row: `check_local_server_binding` tests loopback with the bare string prefix `startswith("127.")`, so the attacker-controlled hostnames `127.0.0.1.evil.com`, `127.evil.com` and `127.0.0.1@evil.com` are each ACCEPTED as loopback while `docs/security.md` tells a reader the checker "refuses a bind to a routable address". ON THE PACKAGING HALF the item's measurement is PARTLY STALE: `tests/test_packaging.py` is BACK, 183 lines restored by `2edb9ff8e` (plan `iocyf3`), and it does build the wheel and assert its contents, so there is nothing to restore there. The remaining gap is narrower and I measured which parts: nothing in the tree builds an SDIST at all, nothing asserts the three console scripts, and nothing asserts the browser assets are present in either artifact, which is the one that matters most because hatchling drops a gitignored asset at exit 0 with no warning (reproduced at authoring).
-- Scope: Orchestrate the two children that close the measured remainder of item `mflqqf`: Order 01 restores the security-hardening boundary coverage, fixes the loopback fail-open, covers the module's single production integration point, and corrects the document that overclaims; Order 02 adds only the packaging properties the already-restored wheel guard does not reach. This plan itself touches no product file and performs no work of its own beyond confirming its children and the cross-child properties stated below. Out of scope for the whole Set: wiring any boundary checker into `aw check` or a hook, the `RedactionPolicy` case-sensitivity defect (recorded by Order 01, lives in another module), restoring the deleted benchmark arms, and re-asserting the two packaging properties `tests/test_packaging.py` already covers.
-- Scope-Paths: .aw/records/plans/pending/20261002-mflqqf-00-u57rfv-restore-the-security-hardening-and-packaging-boundary-covera.ipd.md
-- Item-Dependencies: none
-- Status: executed
-- Readiness: go-pending-approval
-- Coverage: pass
-- Coverage-Fingerprint: dfe4410d16c2d74d826e0745a1d60db25ee7db7620ce8da425c15d19c50f6914
-- Coverage-Checked: 2026-10-07 by uri/its_direct/pt3-claude-opus-5.5-1m-us
-- Work-Kind: security
-- Priority: high
-- From-Backlog: mflqqf
-- Set: mflqqf
-- Order: 0
-- Highest E allocated: 02
-- Author: opencode its_direct/pt3-claude-opus-5-1m-us
-- Id: u57rfv
+## Concern
 
-## Workflow history
-- 2026-10-09 executed (aw agy run model=Gemini-3.8-Flash-High): RETIRED as the orchestrator rollup step of a runner Set completion, not executed by an agent: every child of Set mflqqf reached executed, so the runner (run run-20261009T030837Z-2088618) retired this Order-0 plan as bookkeeping. Its own E-*/V-* items were NOT performed; the runner superseded them by enforcing the ordering, the isolation and the per-child merge gate. Justifying children: gqyold, d0lg63.
-- 2026-10-08 approved (aw set): status set to approved
-- 2026-10-07 reviewed (aw set): /plan-review (opencode/its_direct/pt3-claude-opus-5.5-1m-us): APPROVE WITH REVISIONS APPLIED; PR-001, PR-002, PR-003, PR-004. Reviewed at HEAD 5ce4a3f2e. d0lg63 evidence range corrected to V-01..V-06; single-child criteria owners narrowed; mflqqf's actual open state recorded and the gate aligned with OQ-02; stale child-approval sentence restated. Coverage repair 2 attempts, passing. Review record .aw/records/reviews/20261002-mflqqf-00-u57rfv-restore-the-security-hardening-and-packaging-boundary-covera.review.md.
-- 2026-10-07 coverage pass (aw oc run): fingerprint dfe4410d16c2, model uri/its_direct/pt3-claude-opus-5.5-1m-us
-- 2026-10-07 coverage fail (aw oc run): fingerprint f0d280890d0c, model uri/its_direct/pt3-claude-opus-5.5-1m-us
-- 2026-10-07 to-review (aw set): returned to review: both children executed; criteria and cross-checks lead with owner and measured result; coverage pass recorded
-- 2026-10-07 coverage pass (aw oc run): fingerprint 1ad7d6bd8bc7, model uri/its_direct/pt3-claude-opus-5.5-1m-us
-- 2026-10-07 coverage fail (aw oc run): fingerprint 059f37be057f, model uri/its_direct/pt3-claude-opus-5.5-1m-us
-- 2026-10-07 note (opencode its_direct/pt3-claude-opus-5.5-1m-us): both children are executed; the cross-child checks were measured against them and recorded under Cross-IPD validation.
-- 2026-10-06 draft (aw set): demoted to-review -> draft: returned to authoring by gradcover 52opph: uncovered obligation: This plan runs no test itself; validation is an inspection of what the children actually produced
+BACKLOG ITEM `mflqqf` NAMES TWO INDEPENDENT BOUNDARY SURFACES THAT LOST THEIR TEST GUARDS IN THE SAME COMMIT, and re-measuring both at HEAD `4fbbc8386` changed what the work is on BOTH halves, which is why this is a Set of two rather than one plan. Commit `19313eed` ("test: trim test suite from 9,136 to under 2,000 tests", 2026-09-24) deleted `tests/test_security_hardening.py` (1190 lines) and `tests/test_packaging.py` (503 lines). ON THE SECURITY HALF the item's measurement still holds exactly (`rg -l security_hardening tests/` returns nothing), but a PURE RESTORATION WOULD HAVE BEEN GREEN AND UNINFORMATIVE: I recovered the deleted suite into gitignored scratch and it passed, `10 passed in 0.29s`. So I probed the uncovered checkers directly and found a LIVE FAIL-OPEN that the deleted suite could never have caught, because it carried no such row: `check_local_server_binding` tests loopback with the bare string prefix `startswith("127.")`, so the attacker-controlled hostnames `127.0.0.1.evil.com`, `127.evil.com` and `127.0.0.1@evil.com` are each ACCEPTED as loopback while `docs/security.md` tells a reader the checker "refuses a bind to a routable address". ON THE PACKAGING HALF the item's measurement is PARTLY STALE: `tests/test_packaging.py` is BACK, 183 lines restored by `2edb9ff8e` (plan `iocyf3`), and it does build the wheel and assert its contents, so there is nothing to restore there. The remaining gap is narrower and I measured which parts: nothing in the tree builds an SDIST at all, nothing asserts the three console scripts, and nothing asserts the browser assets are present in either artifact, which is the one that matters most because hatchling drops a gitignored asset at exit 0 with no warning (reproduced at authoring).
 
-- 2026-10-06 coverage fail (aw oc run): fingerprint 7b7957ed9248, model uri/its_direct/pt3-claude-opus-5.5-1m-us
-- 2026-10-02 to-review (opencode its_direct/pt3-claude-opus-5-1m-us): Authored from backlog item `mflqqf` in lane worktree `mflqqf` at HEAD `4fbbc8386`. FOUR MEASUREMENTS SHAPED THIS SET, and two of them contradict the item.
-  FIRST, THE SECURITY HALF OF THE ITEM HOLDS EXACTLY: all seven named checkers have zero test callers, and the deleted suite is real and gone.
-  SECOND, A PURE RESTORATION WOULD HAVE BEEN WORTHLESS AND I DID NOT SHIP ONE. The recovered suite PASSES against current source (`10 passed`), so restoring it would have added a green file and found nothing. Probing the uncovered surface directly found a fail-open the deleted suite had no row for, and that is now the sharpest item in Order 01.
-  THIRD, THE PACKAGING HALF OF THE ITEM IS PARTLY STALE AND A PLAN THAT TRUSTED IT WOULD HAVE DUPLICATED SHIPPED WORK. `tests/test_packaging.py` was restored by `2edb9ff8e` after the item was written. Order 02 therefore asserts NOTHING that file already asserts, and its Scope says so explicitly so a reviewer can check the non-overlap.
-  FOURTH, THE BASE IS NOT GREEN, which changes the bar every child must be judged against. Bare `python3 -m pytest` gave `5 failed, 4622 passed, 2 skipped in 410.45s`; three failures are filed (`6bolin`, `8jeh4x`, `bxnhdj`) and TWO ARE NOT, and those two PASS IN ISOLATION (`2 passed in 118.59s`), so they are load-sensitive under `-n auto` rather than standing. Both children therefore set the bar at "no newly failing test" with a mandatory isolated re-run of every red node, never at "green".
-  THE TWO CHILDREN ARE GENUINELY INDEPENDENT AND SHARE NO PATH, so neither depends on the other and they may be approved, reviewed and executed separately or in parallel.
-  NO SPEC IS AMENDED, and no `.spec.md` appears in any child's `- Scope-Paths:`.
-- 2026-10-02 draft (opencode its_direct/pt3-claude-opus-5-1m-us): created.
+## Scope
+
+Orchestrate the two children that close the measured remainder of item `mflqqf`: Order 01 restores the security-hardening boundary coverage, fixes the loopback fail-open, covers the module's single production integration point, and corrects the document that overclaims; Order 02 adds only the packaging properties the already-restored wheel guard does not reach. This plan itself touches no product file and performs no work of its own beyond confirming its children and the cross-child properties stated below. Out of scope for the whole Set: wiring any boundary checker into `aw check` or a hook, the `RedactionPolicy` case-sensitivity defect (recorded by Order 01, lives in another module), restoring the deleted benchmark arms, and re-asserting the two packaging properties `tests/test_packaging.py` already covers.
 
 ## Goal
 

@@ -48,10 +48,11 @@ run through the normal IPD -> plan-review -> approve -> execute pipeline.
    cross-referenced from the post-mortem. Tie preventive actions to the relevant assess
    lens where useful (e.g. add tests -> assess-testing; add alerting -> logging-audit).
 7. **Write and confirm:** review the post-mortem with the user; write it on confirmation;
-   list the emitted action IPDs. Each emitted action IPD gets front-matter `Status: to-review`
-   (or `draft` if a stub) and a `## Workflow history` line
-   (`- <date> /incident (<agent/model>): emitted from post-mortem <slug>`). **Commit** the
-   post-mortem and the action IPDs, and NEVER push (commit-only).
+   list the emitted action IPDs. Create each emitted action IPD with `aw ipd scaffold` and
+   transition it with `aw ipd set to-review <id6> --message "/incident (<agent/model>): emitted
+   from post-mortem <slug>"` (or keep it `draft` if a stub; never hand-edit front matter or add
+   a `## Workflow history` section). **Commit** the post-mortem and the action IPDs (with their
+   metadata logs), and NEVER push (commit-only).
 8. **Closing report.** End by presenting the shared closing report
    (`../assess/templates/closing-report.md`): the artifacts CREATED (the post-mortem path and
    EACH action IPD path, one per line), or - if the post-mortem yielded no follow-up actions -

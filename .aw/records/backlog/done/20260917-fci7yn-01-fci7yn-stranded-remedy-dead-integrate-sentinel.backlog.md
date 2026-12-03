@@ -1,18 +1,8 @@
-- Id: fci7yn
-- Status: done
-- Close-Evidence: .aw/records/plans/executed/20260917-stranrep-01-0ta5vg-make-the-stranded-lane-report-tell-the-truth-content-landed.ipd.md
-- Blocks-Release: next
-- Set: fci7yn
-- Priority: medium
-- Work-Kind: bug
-- Summary: Stranded-lane remedy says 'no aw integrate verb exists yet' though it shipped: lane_remedy_hint probes cmd_integrate, a symbol that does not exist
-
-## Workflow history
-- 2026-10-11 done (aw set): status set to done
-- 2026-09-18 graduated (aw set): Gated on next per the every-live-bug-gates-the-release rule (AGENTS.md); backfilled by nobugship rgaasb E-04.
-- 2026-09-18 graduated (aw set): Design handed off to plan 0ta5vg (stranrep-01), which fixes all four stranded-report defects as one cohesive change; that plan carries From-Backlog: kvf5xo and inherits Blocks-Release: next
-- 2026-09-17 created (aw backlog): lane_remedy_hint probes hasattr(oc_runipd,'cmd_integrate'), which never existed (real symbol handle_integrate_command), so it prints the stale manual remedy though aw oc integrate shipped in executed plan rl67b0
-
+---
+id: fci7yn
+status: done
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/fci7yn.jsonl; use `aw show fci7yn`; agents read .aw/AGENT_QUICKSTART.md -->
 MEASURED 2026-09-18 at HEAD `d188eaad`:
 
     hasattr(oc_runipd,"cmd_integrate") = False
@@ -25,6 +15,10 @@ MEASURED 2026-09-18 at HEAD `d188eaad`:
     {runipd,run,review,integrate,update-models,sync-models,profile,profiles}
       integrate   Re-integrate an already verified lane with NO agent turn
                   (thin alias of 'aw oc runipd integrate <id6>').
+
+## Summary
+
+Stranded-lane remedy says 'no aw integrate verb exists yet' though it shipped: lane_remedy_hint probes cmd_integrate, a symbol that does not exist
 
 ## Root cause
 

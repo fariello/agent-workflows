@@ -1,10 +1,9 @@
+---
+subject: 216rgg
+subject_type: ipd
+---
+<!-- aw-managed: review metadata lives in .aw/records/meta/216rgg.jsonl; use aw show 216rgg; agents read .aw/AGENT_QUICKSTART.md -->
 # Review: re-scope check.setid-collision to its within-type half and settle the include_retired split, child 216rgg (Set setidfix)
-
-- Subject-Id: 216rgg
-- Subject-Type: ipd
-- Reviewed-At: 2026-09-10
-- Reviewer: opencode its_direct/pt3-claude-opus-5-1m-us
-- Verdict: REVIEWED - OPEN QUESTIONS
 
 ## Round 1
 

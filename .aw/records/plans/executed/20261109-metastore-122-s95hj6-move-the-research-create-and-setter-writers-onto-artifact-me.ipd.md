@@ -1,34 +1,19 @@
+---
+id: s95hj6
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/s95hj6.jsonl; use `aw show s95hj6`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Move the research create and setter writers onto artifact_meta
-
-- Date: 2026-11-09
-- Kind: child
-- Concern: Spec `4sd62s` section 7 step 4 requires every metadata writer to write through `artifact_meta` in phase B. Today `agent_workflows/research_cmd.py` still builds its `---` YAML front matter and writes research files by hand (measured at `e696620b0`: `rg -c "atomic_write\(|write_text\(|git_mv\(" agent_workflows/research_cmd.py` finds 5 hits across `_atomic_write`, `_emit_and_write`, `run_set_outcome`, and `run_set_priority`, while `REGISTRY["research"]` and `write_legacy` in `agent_workflows/artifact_meta.py` still lack list-typed `topic`, migration-only `created` and `summary`, statusless `research-prompt` YAML creation, and in-place YAML rendering for `outcome`, `consumed_by`, `summary`, and `priority`). This plan is part of `n5sxxk` (itself part of `xexn45`), split 2026-11-09 so each item names one module's writers.
-- Scope: Extend `REGISTRY["research"]`, string-list `validate_new_events` checks, and phase-B `research` YAML `create` and `set`/`unset` rendering in `agent_workflows/artifact_meta.py`, move `agent_workflows/research_cmd.py::plan_new`, `plan_new_comparison`, `_emit_and_write`, `run_new`, and `run_new_comparison` onto `artifact_meta.create` (`n5sxxk` E-01, research subset), move `agent_workflows/research_cmd.py::plan_set_outcome`, `run_set_outcome`, `plan_set_priority`, and `run_set_priority` onto `artifact_meta.append` (`n5sxxk` E-02, research subset), and delete the unused `_atomic_write` helper from `agent_workflows/research_cmd.py`. EXCLUDES: prompts and plan scaffold (`ernmom`), adopt and `set_records` (`x2dxvf`), creation-time `--summary` as `short_description` (`bir7xm`), and retiring direct test callers of low-level text helpers `build_frontmatter`, `update_frontmatter_fields`, and `_set_priority_line` (`h1kfyp`, `tfvby1`, `6v4uao`, `zs7a45`).
-- Scope-Paths: agent_workflows/research_cmd.py, agent_workflows/artifact_meta.py, .aw/records/plans/pending/20261109-metastore-122-s95hj6-move-the-research-create-and-setter-writers-onto-artifact-me.ipd.md
-- Item-Dependencies: executed:tve77h, executed:2xwb9b, executed:7yr827, executed:g6tw94
-- Status: executed
-- Readiness: go-pending-approval
-- Review-Depth: complex
-- From-Spec: 4sd62s
-- Work-Kind: feature
-- Priority: high
-- Blocks-Release: next
-- Set: metastore
-- Order: 122
-- Highest E allocated: 05
-- Author: opencode its_direct/pt3-claude-opus-5.5-1m-us
-- Id: s95hj6
 
 > Write and proofread this plan per the technical writing standard, `.aw/system/workflows/technical-writing/technical-writing.md` (`.agents/workflows/technical-writing/technical-writing.md` in a legacy-layout install), including requirement 12 (diagrams).
 
-## Workflow history
-- 2026-11-17 executed (aw agy run model=Gemini-4-Hydrogen-High): aw agy run self-finalize: s95hj6 verified (set metastore, attempt 1).
-- 2026-11-16 approved (aw set): status set to approved
-- 2026-11-14 reviewed (aw set): APPROVE WITH REVISIONS APPLIED; PR-001..PR-006 FIXED
+## Concern
 
-- 2026-11-14 /plan-review (antigravity/gemini): APPROVE WITH REVISIONS APPLIED; PR-001..PR-006 FIXED; review record .aw/records/reviews/20261109-metastore-122-s95hj6-move-the-research-create-and-setter-writers-onto-artifact-me.review.md
-- 2026-11-09 to-review (opencode its_direct/pt3-claude-opus-5.5-1m-us): split from n5sxxk (round 3, research nj8zdp guidance).
-- 2026-11-09 draft (opencode its_direct/pt3-claude-opus-5.5-1m-us): created.
+Spec `4sd62s` section 7 step 4 requires every metadata writer to write through `artifact_meta` in phase B. Today `agent_workflows/research_cmd.py` still builds its `---` YAML front matter and writes research files by hand (measured at `e696620b0`: `rg -c "atomic_write\(|write_text\(|git_mv\(" agent_workflows/research_cmd.py` finds 5 hits across `_atomic_write`, `_emit_and_write`, `run_set_outcome`, and `run_set_priority`, while `REGISTRY["research"]` and `write_legacy` in `agent_workflows/artifact_meta.py` still lack list-typed `topic`, migration-only `created` and `summary`, statusless `research-prompt` YAML creation, and in-place YAML rendering for `outcome`, `consumed_by`, `summary`, and `priority`). This plan is part of `n5sxxk` (itself part of `xexn45`), split 2026-11-09 so each item names one module's writers.
+
+## Scope
+
+Extend `REGISTRY["research"]`, string-list `validate_new_events` checks, and phase-B `research` YAML `create` and `set`/`unset` rendering in `agent_workflows/artifact_meta.py`, move `agent_workflows/research_cmd.py::plan_new`, `plan_new_comparison`, `_emit_and_write`, `run_new`, and `run_new_comparison` onto `artifact_meta.create` (`n5sxxk` E-01, research subset), move `agent_workflows/research_cmd.py::plan_set_outcome`, `run_set_outcome`, `plan_set_priority`, and `run_set_priority` onto `artifact_meta.append` (`n5sxxk` E-02, research subset), and delete the unused `_atomic_write` helper from `agent_workflows/research_cmd.py`. EXCLUDES: prompts and plan scaffold (`ernmom`), adopt and `set_records` (`x2dxvf`), creation-time `--summary` as `short_description` (`bir7xm`), and retiring direct test callers of low-level text helpers `build_frontmatter`, `update_frontmatter_fields`, and `_set_priority_line` (`h1kfyp`, `tfvby1`, `6v4uao`, `zs7a45`).
 
 ## Goal
 

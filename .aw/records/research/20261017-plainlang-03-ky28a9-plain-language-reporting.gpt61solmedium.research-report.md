@@ -1,17 +1,8 @@
 ---
 id: ky28a9
-created: 20261017
-set: plainlang
-order: 03
-topic: []
-model: gpt61solmedium
-kind: research-report
 status: todo
-outcome: none-yet
-summary: Response to ng0ga4 by gpt61solmedium: can written instructions make an agent write plain language, and what should agent-workflows do
-consumed-by: []
 ---
-
+<!-- aw-managed: metadata lives in .aw/records/meta/ky28a9.jsonl; use `aw show ky28a9`; agents read .aw/AGENT_QUICKSTART.md -->
 <!-- aw-adopt: provenance -->
 > EXTERNAL PROVENANCE. This document was adopted from the gitignored `.aw/inbox/` raw-drop
 > lane on 20261017 by `aw adopt`. Original filename: `20261017-plain-language-reporting-instructions.codex.gpt-6.1-med.md`.
@@ -25,6 +16,10 @@ Research report, 2026-10-17. Requested by prompt `ng0ga4`.
 Written instructions can influence style, but the evidence does not support promising that they will keep a coding agent's explanations understandable throughout a long conversation. There is also no established decay rate for this particular behavior. A separate rewriting call is worth testing where the software delivering the reply can actually invoke it, but it is not a proven solution to reader comprehension.
 
 My recommendation is to stop expanding the permanent rulebook, make understanding explicitly more important than the word cap, try one short reminder near the reporting turn, and retain the maintainer's inexpensive correction, "plain version". Evaluate those changes using readers' understanding and preservation of facts. Consider a separate rewriting call only after measuring its benefit against those cheaper changes.
+
+## Summary
+
+Response to ng0ga4 by gpt61solmedium: can written instructions make an agent write plain language, and what should agent-workflows do
 
 ## Scope and evidence labels
 

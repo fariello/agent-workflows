@@ -1,10 +1,9 @@
+---
+subject: 0a7v0x
+subject_type: ipd
+---
+<!-- aw-managed: review metadata lives in .aw/records/meta/0a7v0x.jsonl; use aw show 0a7v0x; agents read .aw/AGENT_QUICKSTART.md -->
 # Review findings: plan 0a7v0x
-
-- Subject-Id: 0a7v0x
-- Subject-Type: ipd
-- Reviewed-At: 2026-10-02
-- Reviewer: opencode/its_direct/pt3-claude-opus-5.5-1m-us
-- Verdict: APPROVE WITH REVISIONS APPLIED
 
 ## Round 1
 

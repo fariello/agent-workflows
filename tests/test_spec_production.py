@@ -21,6 +21,7 @@ from unittest import mock
 
 from agent_workflows import (
     agy_runipd,
+    artifact_meta,
     cli,
     oc_runipd,
     production_checks,
@@ -37,8 +38,11 @@ def _make_test_repo(path: Path) -> Path:
     from tests.repo_template import copy_template_repo
 
     copy_template_repo(path)
+    (path / ".gitignore").write_text(
+        ".aw/state/index.db*\n.aw/state/locks/\n", encoding="utf-8"
+    )
     (path / "README.md").write_text("# Test Repo\n", encoding="utf-8")
-    subprocess.run(["git", "add", "README.md"], cwd=path, check=True)
+    subprocess.run(["git", "add", ".gitignore", "README.md"], cwd=path, check=True)
     subprocess.run(["git", "commit", "-qm", "initial commit"], cwd=path, check=True)
     return path
 
@@ -411,10 +415,12 @@ class TestSpecProductionUnitE10(unittest.TestCase):
                 repo, "spc010", spec_path, run_id="run-unit-1", host_label="aw oc run"
             )
             self.assertTrue(sha)
-            self.assertEqual(len(rel_paths), 2)
-            old_rel, new_rel = rel_paths
+            self.assertEqual(len(rel_paths), 3, rel_paths)
+            old_rel = next(p for p in rel_paths if "specs/approved/" in p)
+            new_rel = next(p for p in rel_paths if "specs/implementing/" in p)
             self.assertIn("specs/approved/", old_rel)
             self.assertIn("specs/implementing/", new_rel)
+            self.assertIn(".aw/records/meta/spc010.jsonl", rel_paths)
 
             show_proc = subprocess.run(
                 ["git", "show", "--name-status", "-M", "--format=%B", "HEAD"],
@@ -473,7 +479,7 @@ class TestSpecProductionUnitE10(unittest.TestCase):
                 host_label="aw oc run",
             )
             self.assertTrue(sha_note)
-            self.assertEqual(rel_paths_note, (new_rel,))
+            self.assertEqual(rel_paths_note, (".aw/records/meta/spc010.jsonl",))
 
             show_note = subprocess.run(
                 ["git", "show", "--name-status", "--format=%s", "HEAD"],
@@ -488,7 +494,7 @@ class TestSpecProductionUnitE10(unittest.TestCase):
             )
             mod_lines = [line for line in note_lines[1:] if line.strip()]
             self.assertEqual(len(mod_lines), 1)
-            self.assertEqual(mod_lines[0].split()[-1], new_rel)
+            self.assertEqual(mod_lines[0].split()[-1], ".aw/records/meta/spc010.jsonl")
 
         # Case 2: Unstaged move ( D <old> + ?? <new>)
         # (2a) Successful unstaged move commit
@@ -667,8 +673,16 @@ class TestSpecProductionE08(unittest.TestCase):
                     spec_p = spec_files[0]
                     self.assertIn("/implementing/", str(spec_p).replace("\\", "/"))
                     assert_field(spec_p, "status", "implementing")
-                    spec_txt = spec_p.read_text(encoding="utf-8")
-                    self.assertIn("produced by run run-", spec_txt)
+                    events = artifact_meta.history(
+                        "spc101", project_context=artifact_meta.legacy_context(repo)
+                    )
+                    self.assertTrue(
+                        any(
+                            "produced by run run-" in str(ev.get("message") or "")
+                            for ev in events
+                        ),
+                        f"Expected 'produced by run run-' in spc101 history events: {events}",
+                    )
 
                     # Assert generated_next_actions recorded
                     gen_acts = item.get("generated_next_actions") or []
@@ -794,9 +808,7 @@ class TestSpecProductionE08(unittest.TestCase):
                         repo.glob(".aw/records/specs/**/20260927-spc102*.spec.md")
                     )
                     self.assertEqual(len(spec_files), 1)
-                    self.assertIn(
-                        "- Status: approved", spec_files[0].read_text(encoding="utf-8")
-                    )
+                    assert_field(spec_files[0], "status", "approved")
 
     def test_5_5_refusal_count_missing_from_spec(self):
         """Case (3): fake agent writes plan lacking From-Spec -> ends fail-gate with SPEC-PLAN-COUNT,
@@ -858,9 +870,7 @@ class TestSpecProductionE08(unittest.TestCase):
                     spec_files = list(
                         repo.glob(".aw/records/specs/**/20260927-spc103*.spec.md")
                     )
-                    self.assertIn(
-                        "- Status: approved", spec_files[0].read_text(encoding="utf-8")
-                    )
+                    assert_field(spec_files[0], "status", "approved")
 
     def test_5_5_refusal_conformance_draft(self):
         """Case (4): fake agent writes plan with - Status: draft -> ends fail-gate with
@@ -924,9 +934,7 @@ class TestSpecProductionE08(unittest.TestCase):
                     spec_files = list(
                         repo.glob(".aw/records/specs/**/20260927-spc104*.spec.md")
                     )
-                    self.assertIn(
-                        "- Status: approved", spec_files[0].read_text(encoding="utf-8")
-                    )
+                    assert_field(spec_files[0], "status", "approved")
 
     def test_duplicate_clause_live_plan_in_baseline(self):
         """Case (5): live plan with same From-Spec already exists in baseline -> fails SPEC-PLAN-COUNT,
@@ -995,9 +1003,7 @@ class TestSpecProductionE08(unittest.TestCase):
                     spec_files = list(
                         repo.glob(".aw/records/specs/**/20260927-spc105*.spec.md")
                     )
-                    self.assertIn(
-                        "- Status: approved", spec_files[0].read_text(encoding="utf-8")
-                    )
+                    assert_field(spec_files[0], "status", "approved")
 
     def test_5_5b_gate_carry_both_directions(self):
         """Case (6): 5.5b both directions of SPEC-PLAN-GATE-CARRY:

@@ -1,10 +1,9 @@
+---
+subject: 4iyd78
+subject_type: spec
+---
+<!-- aw-managed: review metadata lives in .aw/records/meta/4iyd78.jsonl; use aw show 4iyd78; agents read .aw/AGENT_QUICKSTART.md -->
 # Review findings: spec 4iyd78
-
-- Subject-Id: 4iyd78
-- Subject-Type: spec
-- Reviewed-At: 2026-10-24
-- Reviewer: opencode/its_direct/pt3-claude-opus-5.5-1m-us
-- Verdict: REVIEWED - OPEN QUESTIONS
 
 ## Round 1
 

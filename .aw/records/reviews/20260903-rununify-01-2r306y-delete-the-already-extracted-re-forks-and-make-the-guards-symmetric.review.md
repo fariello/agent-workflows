@@ -1,10 +1,9 @@
+---
+subject: 2r306y
+subject_type: ipd
+---
+<!-- aw-managed: review metadata lives in .aw/records/meta/2r306y.jsonl; use aw show 2r306y; agents read .aw/AGENT_QUICKSTART.md -->
 # Review: Delete the already-extracted re-forks and make the anti-re-fork guards symmetric
-
-- Subject-Id: 2r306y
-- Subject-Type: ipd
-- Reviewed-At: 2026-09-03
-- Reviewer: opencode its_direct/pt3-claude-opus-5-1m-us
-- Verdict: APPROVE WITH REVISIONS APPLIED
 
 ## Round 1
 

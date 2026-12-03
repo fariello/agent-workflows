@@ -1,29 +1,17 @@
+---
+id: xvv7n4
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/xvv7n4.jsonl; use `aw show xvv7n4`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Emit aw.agent/v1 cannot-run records on remaining handler usage refusals
 
-- Date: 2026-10-14
-- Kind: child
-- Concern: Remaining early `return 2` usage and input-validation refusal branches in `backlog.run_new`, `specs.run_new`, `prompts.run_new`, and `ipd_authoring.run_scaffold` return exit code 2 without emitting an `aw.agent/v1` `kind: "error"`, `outcome: "cannot-run"` record on stdout under `--agent` or `--json`.
-- Scope: Route all remaining early `return 2` usage and input-validation refusal branches in `agent_workflows/backlog.py` (`backlog.run_new`, 11 arms), `agent_workflows/specs.py` (`specs.run_new`, 5 arms), `agent_workflows/prompts.py` (`prompts.run_new`, 5 arms), and `agent_workflows/ipd_authoring.py` (`ipd_authoring.run_scaffold` and `ipd_authoring._setid_length_guard`, 13 arms) through `renderers.emit_usage_refusal`, update `tests/test_backlog_descriptive_safety.py` (`BacklogDescriptiveSafetyTests.test_agent_mode_refusal_shape`), and expand `tests/test_usage_refusal_agent_record.py` (`HandlerRefusalRecordTests`) to cover every branch under `--agent`, `--json`, and human mode.
-- Scope-Paths: agent_workflows/backlog.py, agent_workflows/specs.py, agent_workflows/prompts.py, agent_workflows/ipd_authoring.py, tests/test_backlog_descriptive_safety.py, tests/test_usage_refusal_agent_record.py
-- Item-Dependencies: none
-- Status: executed
-- Readiness: go-pending-approval
-- Work-Kind: bug
-- Priority: low
-- From-Backlog: mmpjti
-- Blocks-Release: next
-- Set: mmpjti (handler-refusal-agent-records)
-- Order: 1
-- Highest E allocated: 08
-- Author: antigravity
-- Id: xvv7n4
+## Concern
 
-## Workflow history
-- 2026-10-16 executed (aw agy run model=Gemini-3.8-Flash-High): aw agy run self-finalize: xvv7n4 verified (set mmpjti, attempt 1).
-- 2026-10-15 approved (aw set): status set to approved
-- 2026-10-15 reviewed (aw set): /plan-review (opencode its_direct/pt3-claude-opus-5.5-1m-us): APPROVE WITH REVISIONS APPLIED; PR-001, PR-002, PR-003, PR-004, PR-005, PR-006, PR-007
+Remaining early `return 2` usage and input-validation refusal branches in `backlog.run_new`, `specs.run_new`, `prompts.run_new`, and `ipd_authoring.run_scaffold` return exit code 2 without emitting an `aw.agent/v1` `kind: "error"`, `outcome: "cannot-run"` record on stdout under `--agent` or `--json`.
 
-- 2026-10-14 to-review (antigravity): created from backlog item mmpjti, ready for review.
+## Scope
+
+Route all remaining early `return 2` usage and input-validation refusal branches in `agent_workflows/backlog.py` (`backlog.run_new`, 11 arms), `agent_workflows/specs.py` (`specs.run_new`, 5 arms), `agent_workflows/prompts.py` (`prompts.run_new`, 5 arms), and `agent_workflows/ipd_authoring.py` (`ipd_authoring.run_scaffold` and `ipd_authoring._setid_length_guard`, 13 arms) through `renderers.emit_usage_refusal`, update `tests/test_backlog_descriptive_safety.py` (`BacklogDescriptiveSafetyTests.test_agent_mode_refusal_shape`), and expand `tests/test_usage_refusal_agent_record.py` (`HandlerRefusalRecordTests`) to cover every branch under `--agent`, `--json`, and human mode.
 
 ## Goal
 

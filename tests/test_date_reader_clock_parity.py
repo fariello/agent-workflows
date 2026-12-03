@@ -234,9 +234,14 @@ try:
     print(f"[{tz}] Research doc written under temp isolation: {{doc_path}}")
 
     text = doc_path.read_text(encoding="utf-8")
-    fm = artifact_meta.read_text(text, record_type="research").fields
-    assert fm, "Failed to parse research front matter"
+    doc_id = artifact_meta.read_mirror_id6(text)
+    assert doc_id, f"Missing mirror id6 in {{doc_path}}"
+    fm = artifact_meta.read(
+        doc_id, project_context=artifact_meta.legacy_context(repo_dir)
+    ).fields
+    assert fm, "Failed to read research metadata"
     created = str(fm.get("created"))
+    assert created and created != "None", f"Missing created field in {{fm}}"
     age = research_archive._age_days(created)
     assert age == 0.0, f"Expected research age 0.0, got {{age}}"
     print(f"[{tz}] Research created: {{created}}, age: {{age}}")
@@ -357,8 +362,14 @@ try:
     doc_path = Path(m.group(1))
     if not doc_path.is_absolute():
         doc_path = repo_res / doc_path
-    fm = artifact_meta.read_text(doc_path.read_text(encoding="utf-8"), record_type="research").fields
+    doc_text = doc_path.read_text(encoding="utf-8")
+    doc_id = artifact_meta.read_mirror_id6(doc_text)
+    assert doc_id, f"Missing mirror id6 in {{doc_path}}"
+    fm = artifact_meta.read(
+        doc_id, project_context=artifact_meta.legacy_context(repo_res)
+    ).fields
     created = str(fm.get("created"))
+    assert created and created != "None", f"Missing created field in {{fm}}"
     local_res_age = research_archive._age_days(created)
     mixed_res_age = research_archive._age_days(created, today=utc_today)
     assert local_res_age == 0.0, f"Expected 0.0, got {{local_res_age}}"

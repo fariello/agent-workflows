@@ -1,32 +1,17 @@
+---
+id: 4po0sc
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/4po0sc.jsonl; use `aw show 4po0sc`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Say NO WORK PERFORMED in the exit summary table for a run that dispatched nothing
 
-- Date: 2026-09-28
-- Kind: child
-- Concern: `render_stream.render_run_summary_table` prints `Outcome: COMPLETED` in GREEN for a run that dispatched nothing, because its success branch tests queue STATUS against a tuple containing `reviewed`. The closing DISPOSITION SUMMARY two blocks below it, on the same screen, says `NO WORK WAS PERFORMED: this run matched N artifact(s) and acted on NONE of them`. Two surfaces of one run contradict each other and the summary is the correct one.
-- Scope: Re-decide ONLY the `COMPLETED` branch of that one function's outcome word, by consuming `run_selection_policy.summarize_dispositions` (the judgement the honest summary already uses) instead of re-deriving a verdict from queue statuses. Add `NO WORK PERFORMED` as a first-class outcome word with its own color branch, and pin every shape in a new test file. No exit code, no item status, no progress arithmetic, no other outcome branch changes.
-- Scope-Paths: agent_workflows/render_stream.py, tests/test_zero_dispatch_outcome.py
-- Item-Dependencies: none
-- Status: executed
-- Readiness: go-pending-approval
-- Work-Kind: bug
-- Priority: medium
-- From-Backlog: b7oicl
-- Blocks-Release: next
-- Set: b7oicl
-- Order: 1
-- Highest E allocated: 05
-- Author: opencode
-- Id: 4po0sc
+## Concern
 
-## Workflow history
-- 2026-09-28 executed (aw agy run model=Gemini-3.8-Flash-High): aw agy run self-finalize: 4po0sc verified (set b7oicl, attempt 1).
-- 2026-09-28 executed (antigravity model=Gemini-3.8-Flash-High): all 5 E items executed, all 5 V items verified with concrete evidence, bare suite 2956 passed, 2 skipped, 3 warnings in 47.05s, 0 failed, 19 new tests in tests/test_zero_dispatch_outcome.py, targeted regression 163 passed, aw sanitize clean.
-- 2026-09-28 approved (aw set): status set to approved
-- 2026-09-28 reviewed (aw set): plan-review (opencode model=its_direct/pt3-claude-opus-5-1m-us): APPROVE WITH REVISIONS APPLIED; PR-601, PR-602, PR-603 all FIXED
-- 2026-09-28 /plan-review (opencode model=its_direct/pt3-claude-opus-5-1m-us): APPROVE WITH REVISIONS APPLIED; PR-601, PR-602, PR-603. Reviewed at HEAD `50777ca3` in a lane worktree; `aw ipd lint` conformed at `--phase author` before revision and at `--phase review-finalize` after, `evaluate_durable_carrier` returns ZERO drifts, and `aw check` names this plan under no rule. ALL TWELVE AUTHORED FINDINGS REPRODUCED INDEPENDENTLY, several to the digit: the `COMPLETED`-versus-`NO WORK WAS PERFORMED` contradiction on one queue, `0/1 0%` confirming F-01's correction, the exit codes 1/1/0 of F-04, the SGR codes 32/31/33/36/36 of F-07, `summarize_dispositions` returning `[('ipd_already_executed', 1, None)]` with `remedy_for_disposition` -> `None` for F-06, `run_selection_policy`'s module-level imports being exactly `{selectors, status_set}` with no cycle for F-08, zero `COMPLETED` in any spec for F-09, and all three cited plans (`bsc457`, `r2i1b1`, `ys1dor`) executed for F-12. I also prototyped the predicate against the REAL renderer over every shape and confirm exactly three change, all `COMPLETED` -> `NO WORK PERFORMED`. This plan's evidence quality is high and its central judgement - especially F-06's second condition, which the backlog item did not ask for and which prevents relabeling a correct outcome - is right.
-  WHAT REVIEW FOUND WAS IN THE FIXTURES, NOT THE DESIGN. PR-601 (MEDIUM): two of E-05's eight regression shapes were specified by REFUSAL RECORD where the outcome chain keys on `status`. Measured: a zero-attempt item carrying a real `awaiting-human-decision` refusal renders `QUEUED` at `status: reviewed` (not `BLOCKED`), and a `merge-refused` refusal with attempts renders `PARTIAL` at `status: executed` (not `FAILED`); both words require the matching STATUS. An executor building those fixtures as written sees two failures and would reasonably conclude this plan is wrong when it is not. New F-13 records the mechanism and E-05 now pins them by status. PR-602 (MEDIUM): E-02's "placement last is load-bearing" was argued but not testable; measured, the predicate returns TRUE for `status: not-attempted` and `status: not-run`, which render `QUEUED` and `BLOCKED` and are correctly NOT relabeled solely because they never reach the `COMPLETED` branch. New F-14 records it and E-05/V-05 now pin both plus the move-it-earlier mutation that turns them red, converting the argument into a guard. PR-603 (LOW): three fixture facts that silently produce a green test for the wrong reason - `needs_input` is the ENTRY KEY not `final_outcome`, case (d) needs `status: executed` not just `initial_status`, and `attempts` must be a list or the renderer raises `TypeError` (hit at review) - plus `Palette` living in `render_stream` and not `term`, where importing it raises `ImportError` (also hit at review). All recorded in E-04 and new F-15. The gate additionally gained a scope fence, the inherited `Blocks-Release: next` statement, conditional finalize ownership, and a third silent-failure mode.
-- 2026-09-28 draft (opencode): created.
-- 2026-09-28 to-review (opencode): authored from backlog item `b7oicl`, which `bsc457` filed as a REPORTED-RATHER-THAN-FIXED cross-fence finding under its own OQ-02. Every measurement in Findings was taken IN THIS LANE at HEAD `b26cced3` by rendering the real `render_run_summary_table` and by prototyping the proposed predicate over sixteen queue shapes; nothing is carried over from the item. TWO OF THE ITEM'S OWN CLAIMS ARE CORRECTED BY MEASUREMENT AND THE CORRECTIONS CHANGED THE PLAN. First, the item quotes `Progress: 1/1 [##########] 100%`; that half was independently FIXED by `progdenom` (`a0d6e04b`, 2026-09-21, `item_is_dispatchable_work`) and today renders `0/1 [ ] 0%`, so this plan must NOT touch progress arithmetic and its whole remaining defect is the WORD (F-01, F-02). Second, the item's proposed key ("consume the same judgement the summary uses") is right in direction but MUST NOT be applied to every zero-acted-on run: a Set whose members all already executed on disk correctly acted on nothing and is legitimately `COMPLETED`, so keying on `acted == 0` alone would relabel a correct outcome (F-06, OQ-01). The predicate therefore additionally requires that at least one disposition carry a REMEDY. The `run_selection_policy` import is declared and justified against this module's stated stdlib-only purity in F-08/OQ-02. No spec amendment is required and no `.spec.md` file is declared; spec `25kzda` Section 5.6's outcome vocabulary is not a closed enum and F-09 records the reading.
+`render_stream.render_run_summary_table` prints `Outcome: COMPLETED` in GREEN for a run that dispatched nothing, because its success branch tests queue STATUS against a tuple containing `reviewed`. The closing DISPOSITION SUMMARY two blocks below it, on the same screen, says `NO WORK WAS PERFORMED: this run matched N artifact(s) and acted on NONE of them`. Two surfaces of one run contradict each other and the summary is the correct one.
+
+## Scope
+
+Re-decide ONLY the `COMPLETED` branch of that one function's outcome word, by consuming `run_selection_policy.summarize_dispositions` (the judgement the honest summary already uses) instead of re-deriving a verdict from queue statuses. Add `NO WORK PERFORMED` as a first-class outcome word with its own color branch, and pin every shape in a new test file. No exit code, no item status, no progress arithmetic, no other outcome branch changes.
 
 ## Goal
 

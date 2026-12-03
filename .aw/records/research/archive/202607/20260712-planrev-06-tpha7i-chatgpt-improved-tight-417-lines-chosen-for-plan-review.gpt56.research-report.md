@@ -1,16 +1,8 @@
 ---
 id: tpha7i
-created: 20260712
-set: planrev
-order: 06
-topic: []
-model: gpt56
-kind: research-report
 status: archive
-outcome: adopted
-summary: Migrated from 20260712-planrev-06-tpha7i-chatgpt-improved-tight-417-lines-chosen-for-plan-review.gpt56.research-report.md.
-consumed-by: []
 ---
+<!-- aw-managed: metadata lives in .aw/records/meta/tpha7i.jsonl; use `aw show tpha7i`; agents read .aw/AGENT_QUICKSTART.md -->
 # Plan Review (pre-execution plan / IPD reviewer)
 Treat this file as the controlling instruction for reviewing a proposed plan
 before implementation, then improving that plan in place.
@@ -34,6 +26,11 @@ If either is absent, apply these rules from memory:
 - Apply security as a mandatory cross-cutting lens.
 
 ---
+
+## Summary
+
+Migrated from 20260712-planrev-06-tpha7i-chatgpt-improved-tight-417-lines-chosen-for-plan-review.gpt56.research-report.md.
+
 ## Memory kernel
 Re-read this before each step and before the final report:
 1. Review plans only.

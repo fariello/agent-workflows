@@ -321,8 +321,8 @@ def test_diverged_tail_requires_confirm_and_prints_field_changes(
     assert st.fields["priority"] == "high"
 
 
-def test_legacy_record_reports_nothing_to_repair(tmp_path: Path) -> None:
-    """On a legacy record with no log sidecar, prints `nothing to repair (legacy format)` and exits 0."""
+def test_legacy_record_refuses_with_migrate_metadata_exit_two(tmp_path: Path) -> None:
+    """On an unmigrated legacy repo under schema 2, `aw meta repair` refuses with exit 2 naming `aw migrate metadata`."""
     repo = _init_repo(tmp_path, "legacy")
     p = (
         repo
@@ -338,19 +338,21 @@ def test_legacy_record_reports_nothing_to_repair(tmp_path: Path) -> None:
     )
     _commit_all(repo)
 
-    rc, out, _ = _run_cli(["meta", "repair", "lg0001", "--dir", str(repo)])
-    assert rc == 0
-    assert "nothing to repair (legacy format)" in out
+    rc, out, err = _run_cli(["meta", "repair", "lg0001", "--dir", str(repo)])
+    assert rc == 2
+    assert "aw migrate metadata" in (out + err)
     assert _git(repo, "status", "--porcelain") == ""
 
     rc_a, out_a, _ = _run_cli(
         ["meta", "repair", "lg0001", "--apply", "--dir", str(repo), "--agent"]
     )
-    assert rc_a == 0
+    assert rc_a == 2
     rec = json.loads(out_a.strip().splitlines()[-1])
     assert validate_agent_record(rec) == []
-    assert rec["outcome"] == "clean"
-    assert rec["applied"] is False
+    assert rec["outcome"] == "cannot-run"
+    assert "aw migrate metadata" in str(
+        rec.get("summary") or ""
+    ) or "aw migrate metadata" in str(rec.get("next") or "")
 
 
 def test_unknown_and_invalid_id6_exit_two(tmp_path: Path) -> None:

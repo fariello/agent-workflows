@@ -1,30 +1,17 @@
+---
+id: i00j2o
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/i00j2o.jsonl; use `aw show i00j2o`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Make aw find --limit bound the human row listing and say how many rows it omitted
 
-- Date: 2026-10-12
-- Kind: child
-- Concern: `aw find` accepts `--limit <N>` (declared once in the shared noun-verb loop in `cli._build_parser`, help string `"Max rows (index/find)."`), and only the `--agent` branch of `cli._run_find` honors it, through `renderers.AgentRenderer.render_stream` (plan `okiso1`, `executed`). The human row listing and the `--paths` listing both ignore it. Measured in this lane at HEAD `320b00a12`: `aw find plans | wc -l` prints 1414, `aw find plans --limit 3 | wc -l` prints 1414, and `aw find plans --limit 3 --paths | wc -l` prints 1415, while `aw find plans --limit 3 --agent` emits 3 items and a summary carrying `"total":1415,"emitted":3,"omitted":1412,"complete":false`. So the same flag on the same verb bounds one surface and silently does nothing on the two a human types. The help text documents it as "Max rows" with no surface restriction, so a human reading `--help` is told something false.
-- Scope: Make `--limit N` bound the HUMAN row listing and the `--paths` listing of `aw find` to the first `N` matched rows, in the same order the unbounded listing prints and the same order `--agent` already bounds (measured identical, F-03). On the human surface, when rows were omitted, print one notice stating how many of how many were shown and a `Next` continuation command that reproduces the query unbounded. On `--paths`, keep stdout pure paths and write that notice to stderr. Does NOT change: which artifacts match, row format, the unflagged human output, the unflagged `--paths` output, the `--agent` stream (already correct), the `--json` payload, exit codes, the existing non-positive `--limit` refusal, the empty-result rendering, the `find.id6-collision` warning, or `--limit` on any other verb.
-- Scope-Paths: agent_workflows/cli.py, tests/test_find_human_limit.py, docs/cli-output-contract.md, CHANGELOG.md
-- Item-Dependencies: none
-- Status: executed
-- Readiness: go-pending-approval
-- Work-Kind: bug
-- Priority: low
-- From-Backlog: no88yi
-- Blocks-Release: next
-- Set: no88yi
-- Order: 1
-- Highest E allocated: 06
-- Author: opencode its_direct/pt3-claude-opus-5.5-1m-us
-- Id: i00j2o
+## Concern
 
-## Workflow history
-- 2026-10-13 executed (aw agy run model=Gemini-3.8-Flash-High): aw agy run self-finalize: i00j2o verified (set no88yi, attempt 1).
-- 2026-10-12 approved (aw set): status set to approved
+`aw find` accepts `--limit <N>` (declared once in the shared noun-verb loop in `cli._build_parser`, help string `"Max rows (index/find)."`), and only the `--agent` branch of `cli._run_find` honors it, through `renderers.AgentRenderer.render_stream` (plan `okiso1`, `executed`). The human row listing and the `--paths` listing both ignore it. Measured in this lane at HEAD `320b00a12`: `aw find plans | wc -l` prints 1414, `aw find plans --limit 3 | wc -l` prints 1414, and `aw find plans --limit 3 --paths | wc -l` prints 1415, while `aw find plans --limit 3 --agent` emits 3 items and a summary carrying `"total":1415,"emitted":3,"omitted":1412,"complete":false`. So the same flag on the same verb bounds one surface and silently does nothing on the two a human types. The help text documents it as "Max rows" with no surface restriction, so a human reading `--help` is told something false.
 
-- 2026-10-12 reviewed (opencode/its_direct/pt3-claude-opus-5.5-1m-us): APPROVE WITH REVISIONS APPLIED; PR-001, PR-002, PR-003, PR-004
-- 2026-10-12 draft (opencode its_direct/pt3-claude-opus-5.5-1m-us): created.
-- 2026-10-12 to-review (opencode its_direct/pt3-claude-opus-5.5-1m-us): Authored from backlog item `no88yi`, graduating it. Re-measured at HEAD `320b00a12` rather than carried over: the defect reproduces on the human surface (1414 lines with and without `--limit 3`) and ALSO on `--paths` (1415 lines with `--limit 3`), which the item does not mention and which this plan folds in (OQ-01). `--agent` already bounds correctly. Non-positive refusal already happens upfront for every surface (F-04), so no refusal work is needed.
+## Scope
+
+Make `--limit N` bound the HUMAN row listing and the `--paths` listing of `aw find` to the first `N` matched rows, in the same order the unbounded listing prints and the same order `--agent` already bounds (measured identical, F-03). On the human surface, when rows were omitted, print one notice stating how many of how many were shown and a `Next` continuation command that reproduces the query unbounded. On `--paths`, keep stdout pure paths and write that notice to stderr. Does NOT change: which artifacts match, row format, the unflagged human output, the unflagged `--paths` output, the `--agent` stream (already correct), the `--json` payload, exit codes, the existing non-positive `--limit` refusal, the empty-result rendering, the `find.id6-collision` warning, or `--limit` on any other verb.
 
 ## Goal
 

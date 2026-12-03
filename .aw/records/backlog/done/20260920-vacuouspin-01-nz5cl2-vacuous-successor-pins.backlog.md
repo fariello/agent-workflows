@@ -1,14 +1,8 @@
-- Id: nz5cl2
-- Status: done
-- Set: vacuouspin
-- Priority: medium
-- Work-Kind: bug
-- Summary: test_the_three_item_13_successors_are_not_refused passes vacuously: all three pinned plans now parse None polarity
-
-## Workflow history
-- 2026-09-25 done (aw set): OBSOLETE at 877545fc, closed during graduate-top10 triage: moot: tests/test_plan_readiness.py deleted in 19313eed
-- 2026-09-20 created (aw backlog): Found while executing plan h3bjue: all three pinned id6s (6lu3rq, m73aet, wlxkoz) measure polarity None at HEAD ad353b15, and assertNotEqual(polarity, NEGATIVE) passes trivially for None, so the test asserts nothing.
-
+---
+id: nz5cl2
+status: done
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/nz5cl2.jsonl; use `aw show nz5cl2`; agents read .aw/AGENT_QUICKSTART.md -->
 FOUND 2026-09-20 while executing plan `h3bjue` (`gatepin` Order 01), which repaired the SIBLING
 test in the same class and was told to COPY this one's pattern. Reported rather than fixed: repairing
 it is outside that plan's declared fence (its under-scope statement is explicit that only one method
@@ -66,3 +60,7 @@ gate does not FALSELY refuse a legitimately reviewed plan, and a false refusal b
 override. A green test that checks nothing there is worse than an absent one, because reviewers cite
 it (plan `h3bjue`'s own review cites it as proof the named-id6 pattern survives corpus drift, which it
 does; the point here is that surviving drift is not the same as still asserting something).
+
+## Summary
+
+test_the_three_item_13_successors_are_not_refused passes vacuously: all three pinned plans now parse None polarity

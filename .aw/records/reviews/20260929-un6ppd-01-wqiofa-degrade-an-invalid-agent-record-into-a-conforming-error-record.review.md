@@ -1,10 +1,9 @@
+---
+subject: wqiofa
+subject_type: ipd
+---
+<!-- aw-managed: review metadata lives in .aw/records/meta/wqiofa.jsonl; use aw show wqiofa; agents read .aw/AGENT_QUICKSTART.md -->
 # Review: Degrade an invalid aw.agent/v1 record into a conforming error record instead of a traceback
-
-- Subject-Id: wqiofa
-- Subject-Type: ipd
-- Reviewed-At: 2026-09-30
-- Reviewer: opencode/its_direct/pt3-claude-opus-5-1m-us
-- Verdict: REVIEWED - OPEN QUESTIONS
 
 ## Round 1
 

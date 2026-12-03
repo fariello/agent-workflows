@@ -1,11 +1,9 @@
+---
+subject: 15db4k
+subject_type: ipd
+---
+<!-- aw-managed: review metadata lives in .aw/records/meta/15db4k.jsonl; use aw show 15db4k; agents read .aw/AGENT_QUICKSTART.md -->
 # Review findings: plan 15db4k
-
-- Subject-Id: 15db4k
-- Subject-Type: ipd
-- Reviewed-At: 2026-10-12
-- Reviewer: opencode/its_direct/pt3-claude-opus-5.5-1m-us
-- Verdict: REVIEWED - OPEN QUESTIONS
-- Findings: PR-001 (HIGH, fixed), PR-002 (MEDIUM, fixed), PR-003 (MEDIUM, fixed), PR-004 (LOW, fixed), PR-005 (LOW, fixed)
 
 ## Round 1
 

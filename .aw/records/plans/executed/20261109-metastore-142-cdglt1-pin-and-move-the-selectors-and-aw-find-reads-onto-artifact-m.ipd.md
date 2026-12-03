@@ -1,34 +1,19 @@
+---
+id: cdglt1
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/cdglt1.jsonl; use `aw show cdglt1`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Pin and move the selectors and aw find reads onto artifact_meta
-
-- Date: 2026-11-09
-- Kind: child
-- Concern: Split from `r81uvz` (Order 27) in round 3 of the metastore re-split, per research `nj8zdp` guidance (at most 5 E-items, 8 work Scope-Paths, about 8 named units per item). Spec `4sd62s` C5 and C5a require that every metadata read goes through `artifact_meta`; `selectors` holds 7 `^-` metadata regular expressions and the selector status reader disagrees with the `plans_index` filter on 24 plans, so `aw find plans executed` and `aw find plans --status executed` list different sets (F-03, F-04).
-- Scope: Pin the current `selectors` and `aw find` behavior and save the checkout baselines, then move the `selectors` reads and the `aw find`, `aw search` and `aw ipd board` paths in `cli` onto `artifact_meta`, add `artifact_meta.read_text` with its spec 4.3 entry, and apply decisions D-1 and D-2 (`r81uvz` E-01, E-02 and E-03 carried; `r81uvz` E-01 is split into a pin item and a baseline item). EXCLUDES: the `status_set` reads (kept in `r81uvz`), `attention` and `ipd_lint` (`dqutt8`, `1suzlp`), `check_engine` (Orders 29 to 32), and everything `ffceq0` keeps.
-- Scope-Paths: agent_workflows/selectors.py, agent_workflows/artifact_meta.py, agent_workflows/cli.py, agent_workflows/plans.py, tests/test_readers_selectors_find.py, tests/test_artifact_meta_legacy.py, tests/test_find_single_read.py, tests/test_front_matter_loose_whitespace.py, .aw/records/specs/approved/20260925-metastore-01-4sd62s-artifact-metadata-store.spec.md, .aw/records/plans/pending/20261109-metastore-142-cdglt1-pin-and-move-the-selectors-and-aw-find-reads-onto-artifact-m.ipd.md
-- Item-Dependencies: executed:g5hpbb, executed:tve77h, executed:xexn45
-- Status: executed
-- Readiness: go-pending-approval
-- Review-Depth: complex
-- From-Spec: 4sd62s
-- Work-Kind: feature
-- Priority: high
-- Blocks-Release: next
-- Set: metastore
-- Order: 142
-- Highest E allocated: 04
-- Author: opencode its_direct/pt3-claude-opus-5.5-1m-us
-- Id: cdglt1
 
 > Written to `.aw/system/workflows/technical-writing/technical-writing.md`. Every obligation, exact identifier, quotation, evidence record, and lifecycle status is preserved.
 
-## Workflow history
-- 2026-11-18 executed (aw agy run model=Gemini-4-Hydrogen-High): aw agy run self-finalize: cdglt1 verified (set metastore, attempt 1). [Scope reconciliation - in-scope-unmodified tests/test_find_single_read.py: declared-but-unmodified (auto-acknowledged by aw agy run)]
-- 2026-11-16 approved (aw set): status set to approved
-- 2026-11-14 reviewed (aw set): APPROVE WITH REVISIONS APPLIED; PR-001..PR-006 FIXED
+## Concern
 
-- 2026-11-14 /plan-review (antigravity/gemini-3.8-flash): APPROVE WITH REVISIONS APPLIED; PR-001..PR-006 FIXED; review record .aw/records/reviews/20261109-metastore-142-cdglt1-pin-and-move-the-selectors-and-aw-find-reads-onto-artifact-m.review.md
-- 2026-11-09 to-review (opencode its_direct/pt3-claude-opus-5.5-1m-us): split from r81uvz (round 3, research nj8zdp guidance).
-- 2026-11-09 draft (opencode its_direct/pt3-claude-opus-5.5-1m-us): created.
+Split from `r81uvz` (Order 27) in round 3 of the metastore re-split, per research `nj8zdp` guidance (at most 5 E-items, 8 work Scope-Paths, about 8 named units per item). Spec `4sd62s` C5 and C5a require that every metadata read goes through `artifact_meta`; `selectors` holds 7 `^-` metadata regular expressions and the selector status reader disagrees with the `plans_index` filter on 24 plans, so `aw find plans executed` and `aw find plans --status executed` list different sets (F-03, F-04).
+
+## Scope
+
+Pin the current `selectors` and `aw find` behavior and save the checkout baselines, then move the `selectors` reads and the `aw find`, `aw search` and `aw ipd board` paths in `cli` onto `artifact_meta`, add `artifact_meta.read_text` with its spec 4.3 entry, and apply decisions D-1 and D-2 (`r81uvz` E-01, E-02 and E-03 carried; `r81uvz` E-01 is split into a pin item and a baseline item). EXCLUDES: the `status_set` reads (kept in `r81uvz`), `attention` and `ipd_lint` (`dqutt8`, `1suzlp`), `check_engine` (Orders 29 to 32), and everything `ffceq0` keeps.
 
 ## Goal
 

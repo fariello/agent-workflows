@@ -1,11 +1,13 @@
+---
+subject: 2s0iym
+subject_type: ipd
+---
+<!-- aw-managed: review metadata lives in .aw/records/meta/2s0iym.jsonl; use aw show 2s0iym; agents read .aw/AGENT_QUICKSTART.md -->
 # Review: perform the Set-wide honesty comparison across both children, child 2s0iym (Set commitguard)
 
-- Subject-Id: 2s0iym
-- Subject-Type: ipd
-- Reviewed-At: 2026-09-21
-- Reviewer: opencode its_direct/pt3-claude-opus-5-1m-us
-- Verdict: APPROVE WITH REVISIONS APPLIED
-- Readiness: go-pending-approval
+## Readiness
+
+go-pending-approval
 
 ## Round 1
 

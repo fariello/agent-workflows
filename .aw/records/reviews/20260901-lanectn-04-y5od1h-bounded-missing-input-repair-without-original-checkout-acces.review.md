@@ -1,10 +1,9 @@
+---
+subject: y5od1h
+subject_type: ipd
+---
+<!-- aw-managed: review metadata lives in .aw/records/meta/y5od1h.jsonl; use aw show y5od1h; agents read .aw/AGENT_QUICKSTART.md -->
 # Review: Bounded missing-input repair without original-checkout access
-
-- Subject-Id: y5od1h
-- Subject-Type: ipd
-- Reviewed-At: 2026-09-01
-- Reviewer: codex/gpt-5
-- Verdict: REVIEWED
 
 ## Round 1
 

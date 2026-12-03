@@ -1,10 +1,9 @@
+---
+subject: vfjw09
+subject_type: ipd
+---
+<!-- aw-managed: review metadata lives in .aw/records/meta/vfjw09.jsonl; use aw show vfjw09; agents read .aw/AGENT_QUICKSTART.md -->
 # Review: Make the execute_item_core driver_module fallbacks either work or fail at bind time
-
-- Subject-Id: vfjw09
-- Subject-Type: ipd
-- Reviewed-At: 2026-10-07
-- Reviewer: opencode its_direct/pt3-claude-opus-5.5-1m-us
-- Verdict: APPROVE WITH REVISIONS APPLIED
 
 ## Round 1
 

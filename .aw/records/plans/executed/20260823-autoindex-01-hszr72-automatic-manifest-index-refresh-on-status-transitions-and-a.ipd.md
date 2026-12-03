@@ -1,23 +1,17 @@
+---
+id: hszr72
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/hszr72.jsonl; use `aw show hszr72`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Automatic Manifest Index Refresh on Status Transitions and Artifact Mutations
 
-- Date: 2026-08-23
-- Kind: child
-- Concern: Manifest index staleness after status transitions and artifact mutations.
-- Scope: agent_workflows/status_set.py, agent_workflows/plans_refs.py, agent_workflows/research_refs.py, manifest index triggers, and mutation regression tests.
-- Status: executed
-- Set: autoindex
-- Order: 1
-- Highest E allocated: 03
-- Author: Gabriele Fariello
-- Id: hszr72
+## Concern
 
-## Workflow history
-- 2026-08-23 executed (aw set): status set to executed
-- 2026-08-23 executed (aw set): status set to executed
-- 2026-08-23 approved (aw set): status set to approved
+Manifest index staleness after status transitions and artifact mutations.
 
-- 2026-08-23 draft (Gabriele Fariello): created.
-- 2026-08-23 /plan-review (opencode its_direct/pt3-claude-opus-4.8-1m-us): APPROVE WITH REVISIONS APPLIED; PR-001 (corrected non-existent `generate_index` -> `run_index`), PR-002/PR-005 (added cross-plan sibling-collision note).
+## Scope
+
+agent_workflows/status_set.py, agent_workflows/plans_refs.py, agent_workflows/research_refs.py, manifest index triggers, and mutation regression tests.
 
 ## Goal
 

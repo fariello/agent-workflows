@@ -30,37 +30,59 @@ def _capture_cli(argv: list[str]) -> tuple[int, str, str]:
     return code if code is not None else 0, out.getvalue(), err.getvalue()
 
 
-def test_case_a_conformant_item_yields_no_history_empty():
+def _legacy_backlog(
+    *,
+    id6: str,
+    summary: str,
+    history_section: str,
+) -> str:
+    """Build literal legacy bullet-format backlog text for legacy history-section unit tests."""
+    return (
+        f"# Backlog: {summary}\n\n"
+        f"- Id: {id6}\n"
+        "- Status: open\n"
+        "- Set: demo\n"
+        "- Priority: high\n"
+        "- Work-Kind: feature\n"
+        f"- Summary: {summary}\n\n"
+        f"{history_section}"
+    )
+
+
+def test_case_a_conformant_item_yields_no_history_empty(tmp_path):
     """Case (a): a conformant item yields no backlog.history-empty."""
-    text = RecordBuilder().backlog(
+    (tmp_path / ".aw" / "config").mkdir(parents=True, exist_ok=True)
+    (tmp_path / ".aw" / "config" / "project.json").write_text(
+        '{"metadata_schema": 2}\n', encoding="utf-8"
+    )
+    p = RecordBuilder(tmp_path).backlog(
         id6="bkl001",
         status="open",
         set="demo",
         priority="high",
         work_kind="feature",
         summary="Conformant item",
+        when="2026-10-12",
+        slug="item",
         history=["- 2026-10-12 created (aw backlog): initial filing"],
         body="## Detail\n\nProse.",
-        text_only=True,
     )
-    p = Path(".aw/records/backlog/open/20261012-demo-01-bkl001-item.backlog.md")
-    drift = backlog.validate_item(p, text)
+    assert isinstance(p, Path)
+    drift = backlog.validate_item(p, p.read_text(encoding="utf-8"), repo_root=tmp_path)
     history_rules = [d.rule for d in drift if d.rule == "backlog.history-empty"]
     assert history_rules == []
 
 
 def test_case_b_indented_history_only_yields_no_column_zero_detail():
     """Case (b): heading with only an indented history-shaped line yields it with the 'no column-zero record' detail."""
-    text = RecordBuilder().backlog(
+    text = _legacy_backlog(
         id6="bkl002",
-        status="open",
-        set="demo",
-        priority="high",
-        work_kind="feature",
         summary="Indented history only",
-        history=[],
-        body="  - 2026-10-12 created (aw backlog): initial filing\n\n## Detail\n\nProse.",
-        text_only=True,
+        history_section=(
+            "## Workflow history\n\n"
+            "  - 2026-10-12 created (aw backlog): initial filing\n\n"
+            "## Detail\n\nProse.\n"
+        ),
     )
     p = Path(".aw/records/backlog/open/20261012-demo-01-bkl002-item.backlog.md")
     drift = backlog.validate_item(p, text)
@@ -75,16 +97,12 @@ def test_case_b_indented_history_only_yields_no_column_zero_detail():
 
 def test_case_c_blank_lines_then_prose_yields_history_empty():
     """Case (c): heading with only blank lines then prose yields backlog.history-empty."""
-    text = RecordBuilder().backlog(
+    text = _legacy_backlog(
         id6="bkl003",
-        status="open",
-        set="demo",
-        priority="high",
-        work_kind="feature",
         summary="Blank lines then prose",
-        history=[],
-        body="Prose directly under heading without a record.",
-        text_only=True,
+        history_section=(
+            "## Workflow history\n\n" "Prose directly under heading without a record.\n"
+        ),
     )
     p = Path(".aw/records/backlog/open/20261012-demo-01-bkl003-item.backlog.md")
     drift = backlog.validate_item(p, text)
@@ -95,31 +113,19 @@ def test_case_c_blank_lines_then_prose_yields_history_empty():
 
 def test_case_d_no_heading_yields_no_heading_detail_and_differs_from_case_b():
     """Case (d): no heading yields it with the 'no heading' detail (assert the two details differ)."""
-    text_d = (
-        RecordBuilder()
-        .backlog(
-            id6="bkl004",
-            status="open",
-            set="demo",
-            priority="high",
-            work_kind="feature",
-            summary="No heading",
-            history=[],
-            text_only=True,
-        )
-        .split("\n\n## ")[0]
-        + "\n\n## Detail\n\nProse.\n"
+    text_d = _legacy_backlog(
+        id6="bkl004",
+        summary="No heading",
+        history_section="## Detail\n\nProse.\n",
     )
-    text_b = RecordBuilder().backlog(
+    text_b = _legacy_backlog(
         id6="bkl002",
-        status="open",
-        set="demo",
-        priority="high",
-        work_kind="feature",
         summary="Indented history only",
-        history=[],
-        body="  - 2026-10-12 created (aw backlog): initial filing\n\n## Detail\n\nProse.",
-        text_only=True,
+        history_section=(
+            "## Workflow history\n\n"
+            "  - 2026-10-12 created (aw backlog): initial filing\n\n"
+            "## Detail\n\nProse.\n"
+        ),
     )
     p = Path(".aw/records/backlog/open/20261012-demo-01-bkl004-item.backlog.md")
     drift_d = backlog.validate_item(p, text_d)
@@ -139,6 +145,10 @@ def test_case_d_no_heading_yields_no_heading_detail_and_differs_from_case_b():
 def test_case_e_real_writer_item_yields_no_history_empty(tmp_path):
     """Case (e): an item written by the real writer yields no backlog.history-empty."""
     repo_root = tmp_path / "repo"
+    (repo_root / ".aw" / "config").mkdir(parents=True, exist_ok=True)
+    (repo_root / ".aw" / "config" / "project.json").write_text(
+        '{"metadata_schema": 2}\n', encoding="utf-8"
+    )
     (repo_root / ".aw" / "records" / "backlog" / "open").mkdir(
         parents=True, exist_ok=True
     )
@@ -165,7 +175,9 @@ def test_case_e_real_writer_item_yields_no_history_empty(tmp_path):
     )
     assert len(written_files) == 1
     item_file = written_files[0]
-    drift = backlog.validate_item(item_file, item_file.read_text(encoding="utf-8"))
+    drift = backlog.validate_item(
+        item_file, item_file.read_text(encoding="utf-8"), repo_root=repo_root
+    )
     history_rules = [d.rule for d in drift if d.rule == "backlog.history-empty"]
     assert history_rules == []
 
@@ -173,22 +185,24 @@ def test_case_e_real_writer_item_yields_no_history_empty(tmp_path):
 def test_case_f_cli_backlog_check(tmp_path):
     """Case (f): cli.main(['backlog', 'check', ...]) exits nonzero and names the rule for case (b), exits 0 for conformant items."""
     repo_root = tmp_path / "repo"
+    (repo_root / ".aw" / "config").mkdir(parents=True, exist_ok=True)
+    (repo_root / ".aw" / "config" / "project.json").write_text(
+        '{"metadata_schema": 2}\n', encoding="utf-8"
+    )
     open_dir = repo_root / ".aw" / "records" / "backlog" / "open"
     open_dir.mkdir(parents=True, exist_ok=True)
 
-    # Place case (b) item (indented history line only)
+    # Place case (b) legacy indented-history item
     b_file = open_dir / "20261012-demo-01-bkl002-case-b.backlog.md"
     b_file.write_text(
-        RecordBuilder().backlog(
+        _legacy_backlog(
             id6="bkl002",
-            status="open",
-            set="demo",
-            priority="high",
-            work_kind="feature",
             summary="Indented history only",
-            history=[],
-            body="  - 2026-10-12 created (aw backlog): initial filing\n\n## Detail\n\nProse.",
-            text_only=True,
+            history_section=(
+                "## Workflow history\n\n"
+                "  - 2026-10-12 created (aw backlog): initial filing\n\n"
+                "## Detail\n\nProse.\n"
+            ),
         ),
         encoding="utf-8",
     )
@@ -196,22 +210,19 @@ def test_case_f_cli_backlog_check(tmp_path):
     assert code != 0
     assert "backlog.history-empty" in out or "backlog.history-empty" in err
 
-    # Replace with conformant item
+    # Replace with conformant log-backed item
     b_file.unlink()
-    ok_file = open_dir / "20261012-demo-01-bkl001-conformant.backlog.md"
-    ok_file.write_text(
-        RecordBuilder().backlog(
-            id6="bkl001",
-            status="open",
-            set="demo",
-            priority="high",
-            work_kind="feature",
-            summary="Conformant item",
-            history=["- 2026-10-12 created (aw backlog): initial filing"],
-            body="## Detail\n\nProse.",
-            text_only=True,
-        ),
-        encoding="utf-8",
+    RecordBuilder(repo_root).backlog(
+        id6="bkl001",
+        status="open",
+        set="demo",
+        priority="high",
+        work_kind="feature",
+        summary="Conformant item",
+        when="2026-10-12",
+        slug="conformant",
+        history=["- 2026-10-12 created (aw backlog): initial filing"],
+        body="## Detail\n\nProse.",
     )
     code_ok, out_ok, err_ok = _capture_cli(
         ["backlog", "check", "--dir", str(repo_root)]
@@ -224,21 +235,23 @@ def test_case_f_cli_backlog_check(tmp_path):
 def test_case_g_check_engine_backlog_reports_rule(tmp_path):
     """Case (g): check_engine record type backlog reports the rule for case (b)."""
     repo_root = tmp_path / "repo"
+    (repo_root / ".aw" / "config").mkdir(parents=True, exist_ok=True)
+    (repo_root / ".aw" / "config" / "project.json").write_text(
+        '{"metadata_schema": 2}\n', encoding="utf-8"
+    )
     open_dir = repo_root / ".aw" / "records" / "backlog" / "open"
     open_dir.mkdir(parents=True, exist_ok=True)
 
     b_file = open_dir / "20261012-demo-01-bkl002-case-b.backlog.md"
     b_file.write_text(
-        RecordBuilder().backlog(
+        _legacy_backlog(
             id6="bkl002",
-            status="open",
-            set="demo",
-            priority="high",
-            work_kind="feature",
             summary="Indented history only",
-            history=[],
-            body="  - 2026-10-12 created (aw backlog): initial filing\n\n## Detail\n\nProse.",
-            text_only=True,
+            history_section=(
+                "## Workflow history\n\n"
+                "  - 2026-10-12 created (aw backlog): initial filing\n\n"
+                "## Detail\n\nProse.\n"
+            ),
         ),
         encoding="utf-8",
     )

@@ -1,3 +1,4 @@
+<!-- aw-managed-prompt: id: khjc70 | status: reusable . Pipeline metadata only; not part of the prompt. Metadata: .aw/records/meta/khjc70.jsonl -->
 # Review and improve the proposed `aw` spec and research synthesis spec
 
 You are an adversarial design reviewer and specification editor. Perform **one complete, bounded improvement iteration** on the candidate spec for configurable single-agent or multi-agent spec/research generation, refinement, synthesis, and finalization in agent-workflows. Find material defects, correct those you can justify, preserve sound decisions, and report unresolved issues honestly.

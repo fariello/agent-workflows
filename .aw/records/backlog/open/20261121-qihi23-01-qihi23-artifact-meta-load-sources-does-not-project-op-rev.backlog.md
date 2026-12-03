@@ -1,16 +1,13 @@
-- Id: qihi23
-- Status: open
-- Set: qihi23
-- Work-Kind: bug
-- Priority: high
-- Summary: artifact_meta._load_sources does not project op=review events from meta/*.jsonl into the reviews table, so query(latest_gate_review_of=...) returns empty for log-only artifacts
-- Short-Description: artifact_meta._load_sources does not project op=review events from meta/*.jsonl into the reviews table, so query(latest_gate_review_of=...) returns empty for log-only artifacts
-- Blocks-Release: next
-
+---
+id: qihi23
+status: open
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/qihi23.jsonl; use `aw show qihi23`; agents read .aw/AGENT_QUICKSTART.md -->
 > Write and proofread this backlog item per the technical writing standard, `.aw/system/workflows/technical-writing/technical-writing.md` (`.agents/workflows/technical-writing/technical-writing.md` in a legacy-layout install), including requirement 12 (diagrams).
 
-## Workflow history
-- 2026-11-22 created (aw backlog): artifact_meta._load_sources does not project op=review events from meta/*.jsonl into the reviews table, so query(latest_gate_review_of=...) returns empty for log-only artifacts
+## Summary
+
+artifact_meta._load_sources does not project op=review events from meta/*.jsonl into the reviews table, so query(latest_gate_review_of=...) returns empty for log-only artifacts
 
 ## Problem
 

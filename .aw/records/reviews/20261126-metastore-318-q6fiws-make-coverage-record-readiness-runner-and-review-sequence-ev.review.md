@@ -1,10 +1,9 @@
+---
+subject: q6fiws
+subject_type: ipd
+---
+<!-- aw-managed: review metadata lives in .aw/records/meta/q6fiws.jsonl; use aw show q6fiws; agents read .aw/AGENT_QUICKSTART.md -->
 # Review: 20261126-metastore-318-q6fiws-make-coverage-record-readiness-runner-and-review-sequence-ev
-
-- Subject-Id: q6fiws
-- Subject-Type: ipd
-- Reviewed-At: 2026-11-26
-- Reviewer: antigravity/gemini
-- Verdict: APPROVE WITH REVISIONS APPLIED
 
 ## Round 1
 

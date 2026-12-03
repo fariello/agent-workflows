@@ -1,29 +1,17 @@
+---
+id: 0ev8cz
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/0ev8cz.jsonl; use `aw show 0ev8cz`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Correct host_runner redaction docstrings to say detected-and-refused, not masked
 
-- Date: 2026-10-12
-- Kind: child
-- Concern: `agent_workflows/host_runner.py` prose overclaims that captured worker output is MASKED when a leak is found; the code only DETECTS (via `security_hardening.check_evidence_redaction`) and the caller `host_runner.run_task` REFUSES. A first caller written against the module docstring could skip checking `BoundaryResult.ok` and admit raw text.
-- Scope: Comment/docstring-only correction in `agent_workflows/host_runner.py` (module docstring REDACTION bullet, `redact_worker_output` docstring, and its inline masking comment) so all three state the real contract: detection drives `ok=False`, the returned text is NOT masked, and the caller must refuse. No behavior change.
-- Scope-Paths: agent_workflows/host_runner.py
-- Item-Dependencies: none
-- Status: executed
-- Readiness: go-pending-approval
-- Work-Kind: chore
-- Priority: medium
-- From-Backlog: fe6aro
-- Set: fe6aro
-- Order: 1
-- Highest E allocated: 03
-- Author: opencode
-- Id: 0ev8cz
+## Concern
 
-## Workflow history
-- 2026-10-12 executed (aw agy run model=Gemini-3.8-Flash-High): aw agy run self-finalize: 0ev8cz verified (set fe6aro, attempt 1).
-- 2026-10-12 approved (aw set): status set to approved
-- 2026-10-12 reviewed (aw set): APPROVE WITH REVISIONS APPLIED; PR-001, PR-002, PR-003
+`agent_workflows/host_runner.py` prose overclaims that captured worker output is MASKED when a leak is found; the code only DETECTS (via `security_hardening.check_evidence_redaction`) and the caller `host_runner.run_task` REFUSES. A first caller written against the module docstring could skip checking `BoundaryResult.ok` and admit raw text.
 
-- 2026-10-12 draft (opencode): created.
-- 2026-10-12 to-review (opencode): authored from backlog fe6aro; decision (a) docstring correction selected from repository evidence (F-04, F-05, OQ-01).
+## Scope
+
+Comment/docstring-only correction in `agent_workflows/host_runner.py` (module docstring REDACTION bullet, `redact_worker_output` docstring, and its inline masking comment) so all three state the real contract: detection drives `ok=False`, the returned text is NOT masked, and the caller must refuse. No behavior change.
 
 ## Goal
 

@@ -1,15 +1,8 @@
-- Id: 4awwg4
-- Status: done
-- Set: stopladder
-- Priority: low
-- Work-Kind: bug
-- Summary: on a TTY the first Ctrl-C requests level 4 (now-force), not level 1: the interactive interrupt menu bypasses SIGINT_LADDER entirely, contradicting spec c4gd2h R12
-
-## Workflow history
-- 2026-09-25 done (aw set): RETIRED at 8e74dcac (triage): moot: spec c4gd2h R12 amended 2026-09-09 (menu choice 2 = level 1); bc2ed703 interrupt_menu_is_safe falls back to SIGINT_LADDER
-- 2026-09-13 open (aw set): Gate on next per the all-bugs-block-release ruling: every bug blocks the next release
-- 2026-09-08 created (aw backlog): Found while graduating backlog 1m3nul (plan wqq8ua), which deliberately does NOT fix it: resolving this means either removing shipped maintainer-authored behavior (646be41f) or amending an approved spec requirement, and neither is an agent's call. Filed high because it is a correctness and spec-conformance defect on the operator's primary escape path, not a documentation gap.
-
+---
+id: 4awwg4
+status: done
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/4awwg4.jsonl; use `aw show 4awwg4`; agents read .aw/AGENT_QUICKSTART.md -->
 PARTLY OBSOLETE 2026-09-09, AND THE SEVERITY DROPS. Commit `42c975b2` ("render_stream, runner_stop:
 fix Statusline pause deadlock and provide 4-choice interrupt menu") landed after this item was filed and
 fixed THE HARM, though not the spec conformance. Read this header before acting on the body below: the
@@ -127,3 +120,7 @@ VERIFY WITH: read `runner_stop.py:1936-1955` and confirm the interactive branch 
 `SIGINT_LADDER` is indexed; read spec `c4gd2h` R12; run
 `python3 -m pytest tests/test_interrupt_menu.py` (green today, `tests/test_interrupt_menu.py` plus
 `test_runner_stop_triggers.py` and `test_statefork_dh0uno.py` measured at `72 passed`).
+
+## Summary
+
+on a TTY the first Ctrl-C requests level 4 (now-force), not level 1: the interactive interrupt menu bypasses SIGINT_LADDER entirely, contradicting spec c4gd2h R12

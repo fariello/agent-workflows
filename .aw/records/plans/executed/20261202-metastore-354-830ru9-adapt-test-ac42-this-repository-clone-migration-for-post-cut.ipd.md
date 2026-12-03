@@ -1,36 +1,19 @@
+---
+id: 830ru9
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/830ru9.jsonl; use `aw show 830ru9`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Adapt test_ac42_this_repository_clone_migration for post-cutover schema-2 REPO_ROOT
-
-- Date: 2026-12-02
-- Kind: child
-- Concern: During rehearsal plan `5qyba0` (`run-20261202T185923Z-2748870`), `tests/test_m0001_any_repo.py::test_ac42_this_repository_clone_migration` failed in post-migration `make test-all` with `assert rc_dry_noforce == 1` receiving `0` (backlog `g2x1a4`). The test clones `REPO_ROOT` assuming `HEAD` is an unmigrated schema-1 repository and asserts that `aw migrate metadata --dry-run` refuses on a missing expected sidecar. Once `REPO_ROOT` itself is migrated to `metadata_schema: 2` at cutover, `aw migrate metadata --dry-run` on a clone of `HEAD` is a clean idempotent no-op exiting 0.
-- Scope: Create an isolated `HEAD`-based scratch worktree (`.aw/state/830ru9/scratch`) with `.aw/system/cutover/metastore-docs.cutover.patch` and `.aw/system/cutover/metastore-code.cutover.patch` applied. Update `tests/test_m0001_any_repo.py::test_ac42_this_repository_clone_migration` inside scratch to branch on `(chain.read_metadata_schema(clone) or 1) >= 2`. When the cloned `HEAD` is already schema 2, verify schema-2 idempotence and AC-42 live-corpus log integrity on the clone (`--dry-run --json`, `--apply`, checkpoint/replay of `meta/*.jsonl`, `aw find`, `aw show --history` and `--format json`, `aw attention`, and `aw check meta --agent`), and exercise the AC-42 schema-1 missing-sidecar refusal without `--force` plus `--force` migration path on a fast disposable synthetic schema-1 repository. Preserve the existing schema-1 branch unchanged when `HEAD` is still schema 1 (required for `5qyba0` E-02 and `cxxmyv` E-09). Format and lint with pre-commit-cache `ruff 0.4.4`, verify inside scratch with `AW_NO_REEXEC=1 PYTHONPATH=.`, regenerate `.aw/system/cutover/metastore-code.cutover.patch` against `$BASE`, confirm only `tests/test_m0001_any_repo.py` changed in the patch diff, and remove the scratch worktree. Finally, verify the cutover patch guards and bare core `pytest` in the executing checkout. Make no live edits to `tests/test_m0001_any_repo.py` in the executing checkout.
-- Scope-Paths: .aw/records/plans/pending/20261202-metastore-354-830ru9-adapt-test-ac42-this-repository-clone-migration-for-post-cut.ipd.md, .aw/system/cutover/metastore-code.cutover.patch
-- Item-Dependencies: executed:mozn7l
-- Status: executed
-- Readiness: go-pending-approval
-- Review-Depth: standard
-- Short-Description: Adapt tests/test_m0001_any_repo.py::test_ac42_this_repository_clone_migration in metastore-code.cutover.patch for schema-2 REPO_ROOT under ruff 0.4.4
-- Work-Kind: bug
-- Priority: high
-- From-Spec: 4sd62s
-- From-Backlog: g2x1a4
-- Blocks-Release: next
-- Set: metastore
-- Order: 354
-- Highest E allocated: 04
-- Author: antigravity/gemini
-- Id: 830ru9
 
 > Write and proofread this plan per the technical writing standard, `.aw/system/workflows/technical-writing/technical-writing.md` (`.agents/workflows/technical-writing/technical-writing.md` in a legacy-layout install), including requirement 12 (diagrams).
 
-## Workflow history
+## Concern
 
-- 2026-12-03 executed (aw agy run model=Gemini-4-Neon-High): aw agy run self-finalize: 830ru9 verified (set metastore, attempt 1).
-- 2026-12-03 approved (aw set): status set to approved
-- 2026-12-03 reviewed (aw set): /plan-review: APPROVE WITH REVISIONS APPLIED; PR-001, PR-002, PR-003
-- 2026-12-03 /plan-review (antigravity/gemini): APPROVE WITH REVISIONS APPLIED; PR-001, PR-002, PR-003
-- 2026-12-03 to-review (aw set): Authored review-ready metastore closeout prerequisite plan ahead of 5qyba0 and cxxmyv
-- 2026-12-03 draft (antigravity/gemini): created.
+During rehearsal plan `5qyba0` (`run-20261202T185923Z-2748870`), `tests/test_m0001_any_repo.py::test_ac42_this_repository_clone_migration` failed in post-migration `make test-all` with `assert rc_dry_noforce == 1` receiving `0` (backlog `g2x1a4`). The test clones `REPO_ROOT` assuming `HEAD` is an unmigrated schema-1 repository and asserts that `aw migrate metadata --dry-run` refuses on a missing expected sidecar. Once `REPO_ROOT` itself is migrated to `metadata_schema: 2` at cutover, `aw migrate metadata --dry-run` on a clone of `HEAD` is a clean idempotent no-op exiting 0.
+
+## Scope
+
+Create an isolated `HEAD`-based scratch worktree (`.aw/state/830ru9/scratch`) with `.aw/system/cutover/metastore-docs.cutover.patch` and `.aw/system/cutover/metastore-code.cutover.patch` applied. Update `tests/test_m0001_any_repo.py::test_ac42_this_repository_clone_migration` inside scratch to branch on `(chain.read_metadata_schema(clone) or 1) >= 2`. When the cloned `HEAD` is already schema 2, verify schema-2 idempotence and AC-42 live-corpus log integrity on the clone (`--dry-run --json`, `--apply`, checkpoint/replay of `meta/*.jsonl`, `aw find`, `aw show --history` and `--format json`, `aw attention`, and `aw check meta --agent`), and exercise the AC-42 schema-1 missing-sidecar refusal without `--force` plus `--force` migration path on a fast disposable synthetic schema-1 repository. Preserve the existing schema-1 branch unchanged when `HEAD` is still schema 1 (required for `5qyba0` E-02 and `cxxmyv` E-09). Format and lint with pre-commit-cache `ruff 0.4.4`, verify inside scratch with `AW_NO_REEXEC=1 PYTHONPATH=.`, regenerate `.aw/system/cutover/metastore-code.cutover.patch` against `$BASE`, confirm only `tests/test_m0001_any_repo.py` changed in the patch diff, and remove the scratch worktree. Finally, verify the cutover patch guards and bare core `pytest` in the executing checkout. Make no live edits to `tests/test_m0001_any_repo.py` in the executing checkout.
 
 ## Goal
 

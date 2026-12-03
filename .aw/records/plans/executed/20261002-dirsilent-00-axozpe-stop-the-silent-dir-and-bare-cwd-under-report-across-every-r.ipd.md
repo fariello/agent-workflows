@@ -1,43 +1,17 @@
+---
+id: axozpe
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/axozpe.jsonl; use `aw show axozpe`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Stop the silent --dir and bare-cwd under-report across every resolver caller
 
-- Date: 2026-10-02
-- Kind: orchestrator
-- Concern: Backlog `rgl2d4` reports that the ~35 `resolve_verb_repo_root` callers outside `aw attention` and `aw ipd board` fall back SILENTLY for a non-surveyable `--dir`, so `aw specs check` and `aw backlog check` announce conformance having examined ZERO artifacts at a project subdirectory. Measured at this lane's HEAD the item reproduces exactly, and the machine surface is worse than filed: both validators emit `"outcome":"clean","exit":0,"verified":true,"complete":true,"checked":0`, which is the Anti-Greenwashing Invariant violation `docs/cli-output-contract.md` names outright and is the field a CI step is told to trust. Measurement also found a defect class the item does not describe: SIX sites bypass the resolver entirely with their own `Path(getattr(args,"dir",None) or os.getcwd())`, so `aw check`, `aw find`, `aw search`, `aw record-history`, `aw graduation` and `aw doctor` under-report with NO FLAG AT ALL - a plain `cd src && aw check` reports `0 specs checked` where the same command at the root reports `1`, and `aw doctor` calls an installed project `not installed`. This Set sequences the remedy.
-- Scope: ORCHESTRATION ONLY. This plan sequences five children and contributes no implementation, no test and no deliverable of its own. Every artifact is owned by exactly one child and named in the child table below. IN: the dependency order, the Set-level completion criteria, and the cross-child consistency checks. OUT: everything the children do, which is the shared refusal primitive (Order 01), the two fail-closed validators (Order 02), the six resolver-bypass sites (Order 03), and the shared read/write helper split plus the remaining read-class callers and the duplication retirement (Order 04), and the seventh bypass site `cli._nv_backend_args` found at review (Order 05). This plan also does NOT reopen the no-climb decision `lmyeas` OQ-01 settled, and does NOT add a refusal to any write-class verb.
-- Scope-Paths: .aw/records/plans/pending/20261002-dirsilent-01-i6mby8-add-the-shared-non-surveyable-root-refusal-primitive-every-r.ipd.md, .aw/records/plans/pending/20261002-dirsilent-02-jei45f-convert-the-two-fail-closed-validators-specs-check-and-backl.ipd.md, .aw/records/plans/pending/20261002-dirsilent-03-sjsb04-route-the-six-resolver-bypass-sites-through-resolve-verb-rep.ipd.md, .aw/records/plans/pending/20261002-dirsilent-04-rlhmt9-split-the-shared-read-write-helpers-and-convert-the-remainin.ipd.md, .aw/records/plans/pending/20261007-dirsilent-05-pua92o-route-the-noun-verb-backend-adapter-through-resolve-verb-rep.ipd.md
-- Item-Dependencies: none
-- Status: executed
-- Readiness: go-pending-approval
-- Coverage: pass
-- Coverage-Fingerprint: c757ac4e13ec027f412a09afa1109268f0b627c0c8dcbf0d6e78a7dc51f4abf1
-- Coverage-Checked: 2026-10-07 by uri/its_direct/pt3-claude-opus-5.5-1m-us
-- Work-Kind: bug
-- Priority: medium
-- From-Backlog: rgl2d4
-- Blocks-Release: next
-- Set: dirsilent
-- Order: 0
-- Highest E allocated: 05
-- Author: opencode its_direct/pt3-claude-opus-5-1m-us
-- Id: axozpe
+## Concern
 
-## Workflow history
-- 2026-10-11 executed (aw agy run model=Gemini-3.8-Flash-High): RETIRED as the orchestrator rollup step of a runner Set completion, not executed by an agent: every child of Set dirsilent reached executed, so the runner (run run-20261011T141448Z-2272908) retired this Order-0 plan as bookkeeping. Its own E-*/V-* items were NOT performed; the runner superseded them by enforcing the ordering, the isolation and the per-child merge gate. Justifying children: i6mby8, jei45f, sjsb04, rlhmt9, pua92o.
-- 2026-10-08 approved (aw set): status set to approved
-- 2026-10-07 reviewed (opencode uri/its_direct/pt3-claude-opus-5.5-1m-us): APPROVE WITH REVISIONS APPLIED; PR-001..PR-005 fixed (child pua92o added)
-- 2026-10-07 coverage pass (aw oc run): fingerprint c757ac4e13ec, model uri/its_direct/pt3-claude-opus-5.5-1m-us
-- 2026-10-07 /plan-review (opencode uri/its_direct/pt3-claude-opus-5.5-1m-us): APPROVE WITH REVISIONS APPLIED; coverage-correction turn 1: PR-001 fixed by adding child Order 05 `pua92o` (owns `cli._nv_backend_args`), OQ-03 resolved non-blocking; PR-002..PR-005 fixed in round 1. Review record round 2.
-- 2026-10-07 coverage fail (aw oc run): fingerprint 5cf3bb1cbeb9, model uri/its_direct/pt3-claude-opus-5.5-1m-us
-- 2026-10-07 /plan-review (opencode uri/its_direct/pt3-claude-opus-5.5-1m-us): REVIEWED - OPEN QUESTIONS; PR-001 (OPEN, escalated as blocking OQ-03), PR-002..PR-005 fixed. Status left `to-review` and `- Readiness:` left ABSENT: `aw ipd coverage axozpe` now fails on the PR-001 gap, and closing it needs the maintainer's OQ-03 scope decision (IPD-S408 R6 path). Review record `.aw/records/reviews/20261007-dirsilent-00-axozpe-stop-the-silent-dir-and-bare-cwd.review.md`.
-- 2026-10-07 to-review (aw set): returned to review: each Set-level check the coverage probe quoted now names its owning child; coverage pass recorded
-- 2026-10-07 coverage pass (aw oc run): fingerprint e490f67c8c6c, model uri/its_direct/pt3-claude-opus-5.5-1m-us
-- 2026-10-06 draft (aw set): demoted to-review -> draft: returned to authoring by gradcover 52opph: uncovered obligation: Check by reading each converted call site for a call to the primitive
+Backlog `rgl2d4` reports that the ~35 `resolve_verb_repo_root` callers outside `aw attention` and `aw ipd board` fall back SILENTLY for a non-surveyable `--dir`, so `aw specs check` and `aw backlog check` announce conformance having examined ZERO artifacts at a project subdirectory. Measured at this lane's HEAD the item reproduces exactly, and the machine surface is worse than filed: both validators emit `"outcome":"clean","exit":0,"verified":true,"complete":true,"checked":0`, which is the Anti-Greenwashing Invariant violation `docs/cli-output-contract.md` names outright and is the field a CI step is told to trust. Measurement also found a defect class the item does not describe: SIX sites bypass the resolver entirely with their own `Path(getattr(args,"dir",None) or os.getcwd())`, so `aw check`, `aw find`, `aw search`, `aw record-history`, `aw graduation` and `aw doctor` under-report with NO FLAG AT ALL - a plain `cd src && aw check` reports `0 specs checked` where the same command at the root reports `1`, and `aw doctor` calls an installed project `not installed`. This Set sequences the remedy.
 
-- 2026-10-06 coverage fail (aw oc run): fingerprint b59fda92b7d9, model uri/its_direct/pt3-claude-opus-5.5-1m-us
-- 2026-10-02 to-review (opencode its_direct/pt3-claude-opus-5-1m-us): Authored from backlog item `rgl2d4`. GATE NOTE: item `rgl2d4` carries `- Blocks-Release: next`, which this plan and all four children INHERIT as required.
-  THIS PLAN CARRIES ORCHESTRATION AND NOTHING ELSE. Its four `E-*` items are confirmations that each child reached `executed`; no item produces a deliverable, establishes a baseline, or reconciles records, because an orchestrator's own items are performed by nobody when a runner retires it. If a reviewer finds work here that no child covers, the correct remedy is a NEW CHILD, not an item on this plan.
-  THE SET DEPARTS FROM THE ITEM'S FRAMING IN TWO MEASURED WAYS, both recorded so approval is informed. FIRST, the item says the remaining work "is adopting that classifier at the remaining callers", implying the predicate was the only missing piece; measured, the REFUSAL (message, path-free machine record, exit codes) is hand-rolled twice already and is the half that gets copied, which is why Order 01 adds a shared emitter before anything is converted. SECOND, the item names `doctor.run`'s resolver bypass as a single low-cost sub-case; measured, SIX sites share that bypass and three of them are `aw check`, `aw find` and `aw search`, which makes it a live false-clean-answer reachable with no flag rather than a latent inconsistency, and earns it its own Order.
-  AND ONE ITEM CLAIM IS CORRECTED DOWNWARD BY MEASUREMENT: the item names six shared helpers needing a read/write split; reading each helper's callers, only THREE are genuinely mixed. Order 04 records that and re-derives it at execution rather than trusting this authoring.
+## Scope
+
+ORCHESTRATION ONLY. This plan sequences five children and contributes no implementation, no test and no deliverable of its own. Every artifact is owned by exactly one child and named in the child table below. IN: the dependency order, the Set-level completion criteria, and the cross-child consistency checks. OUT: everything the children do, which is the shared refusal primitive (Order 01), the two fail-closed validators (Order 02), the six resolver-bypass sites (Order 03), and the shared read/write helper split plus the remaining read-class callers and the duplication retirement (Order 04), and the seventh bypass site `cli._nv_backend_args` found at review (Order 05). This plan also does NOT reopen the no-climb decision `lmyeas` OQ-01 settled, and does NOT add a refusal to any write-class verb.
 
 ## Goal
 

@@ -1,30 +1,17 @@
+---
+id: i2ty4u
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/i2ty4u.jsonl; use `aw show i2ty4u`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Filter staged rename sources in commit_spec_transition_output and pin spec transition commits
 
-- Date: 2026-10-14
-- Kind: child
-- Concern: Backlog item `pex4pv` (`Work-Kind: bug`, `Priority: high`, `Blocks-Release: next`) was filed during execution of IPD `s95x79` (`a6a86e1d81`, `2026-10-13`) when `runner_shared.commit_spec_transition_output` (`def commit_spec_transition_output(` in `agent_workflows/runner_shared.py`, line 3918) called `_run_git(wt, ["add", "--", *allowed])` after `aw specs set <spec> --status implementing --message <msg> --no-commit` relocated the spec from `.aw/records/specs/approved/` to `.aw/records/specs/implementing/` via `git mv`. Because plan `a63epo` (`124b917238`, `2026-10-13`) removed the pre-reset in `status_set._offer_self_commit` (`def _offer_self_commit(` in `agent_workflows/status_set.py`, line 2193), `--no-commit` leaves the rename staged in the index (`RM <old> -> <new>`), so `<old>` is absent from both the working tree and the index and `git add -- <old> <new>` fails with exit code `128` (`fatal: pathspec '<old>' did not match any files`), aborting `commit_spec_transition_output` with `(None, ())`. Commit `a6a86e1d81` (`s95x79`) applied an out-of-scope (`Scope-Exceeded`) edit `add_paths = [p for p in allowed if (wt / p).exists()]` without linking `pex4pv`, omitting the `or _gch._in_index(wt, p)` check used by `runner_shared.commit_backlog_transition_output` (`def commit_backlog_transition_output(` in `agent_workflows/runner_shared.py`, line 4129; its filter at line 4160) and `git_commit_helper.offer_commit` (`def offer_commit(` in `agent_workflows/git_commit_helper.py`, line 972; its `_in_index` filter at lines 1192-1196) for unstaged tracked deletions, and leaving `tests/test_spec_production.py` without unit or end-to-end assertions that `commit_spec_transition_output` actually commits the spec rename.
-- Scope: Align `runner_shared.commit_spec_transition_output` (`agent_workflows/runner_shared.py`, lines 3948-3954) with `runner_shared.commit_backlog_transition_output` (`agent_workflows/runner_shared.py`, lines 4158-4165) and `git_commit_helper.offer_commit` (`agent_workflows/git_commit_helper.py`, lines 1192-1196) by filtering `add_paths` with `(wt / p).exists() or _gch._in_index(wt, p)`; add direct unit coverage of `runner_shared.commit_spec_transition_output` in `TestSpecProductionUnitE10` (`tests/test_spec_production.py`, line 250) across staged `git mv` renames (`RM`), unstaged moves (` D` + `??`), and in-place stage notes (`is_note=True`); and tighten `TestSpecProductionE08.test_5_5_success` (`tests/test_spec_production.py`, line 385) and `TestSpecProductionLifecycleArmAndReportE09.test_review_style_integration_asserted` (`tests/test_spec_production.py`, line 1201) on both hosts (`oc` and `agy`) to assert `spec_transition_commit`, the `spec-transition-committed` event, the `R` rename commit in git history, clean porcelain status, and clean lane teardown after moving the spec to `specs/implementing/`.
-- Scope-Paths: agent_workflows/runner_shared.py, tests/test_spec_production.py, .aw/records/plans/pending/20261014-pex4pv-01-i2ty4u-filter-staged-rename-sources-in-commit-spec-transition-outpu.ipd.md
-- Item-Dependencies: none
-- Status: executed
-- Readiness: go-pending-approval
-- Work-Kind: bug
-- Priority: high
-- From-Backlog: pex4pv
-- Blocks-Release: next
-- Set: pex4pv
-- Order: 1
-- Highest E allocated: 04
-- Author: Antigravity
-- Id: i2ty4u
+## Concern
 
-## Workflow history
-- 2026-10-16 executed (aw agy run model=Gemini-3.8-Flash-High): aw agy run self-finalize: i2ty4u verified (set pex4pv, attempt 1).
-- 2026-10-15 approved (aw set): status set to approved
-- 2026-10-15 reviewed (/plan-review opencode model=its_direct/pt3-claude-opus-5.5-1m-us): APPROVE WITH REVISIONS APPLIED; PR-001..PR-006 fixed; readiness GO - PENDING HUMAN APPROVAL
-- 2026-10-14 to-review (aw set): Authored review-ready child IPD i2ty4u from backlog pex4pv
+Backlog item `pex4pv` (`Work-Kind: bug`, `Priority: high`, `Blocks-Release: next`) was filed during execution of IPD `s95x79` (`a6a86e1d81`, `2026-10-13`) when `runner_shared.commit_spec_transition_output` (`def commit_spec_transition_output(` in `agent_workflows/runner_shared.py`, line 3918) called `_run_git(wt, ["add", "--", *allowed])` after `aw specs set <spec> --status implementing --message <msg> --no-commit` relocated the spec from `.aw/records/specs/approved/` to `.aw/records/specs/implementing/` via `git mv`. Because plan `a63epo` (`124b917238`, `2026-10-13`) removed the pre-reset in `status_set._offer_self_commit` (`def _offer_self_commit(` in `agent_workflows/status_set.py`, line 2193), `--no-commit` leaves the rename staged in the index (`RM <old> -> <new>`), so `<old>` is absent from both the working tree and the index and `git add -- <old> <new>` fails with exit code `128` (`fatal: pathspec '<old>' did not match any files`), aborting `commit_spec_transition_output` with `(None, ())`. Commit `a6a86e1d81` (`s95x79`) applied an out-of-scope (`Scope-Exceeded`) edit `add_paths = [p for p in allowed if (wt / p).exists()]` without linking `pex4pv`, omitting the `or _gch._in_index(wt, p)` check used by `runner_shared.commit_backlog_transition_output` (`def commit_backlog_transition_output(` in `agent_workflows/runner_shared.py`, line 4129; its filter at line 4160) and `git_commit_helper.offer_commit` (`def offer_commit(` in `agent_workflows/git_commit_helper.py`, line 972; its `_in_index` filter at lines 1192-1196) for unstaged tracked deletions, and leaving `tests/test_spec_production.py` without unit or end-to-end assertions that `commit_spec_transition_output` actually commits the spec rename.
 
-- 2026-10-14 draft (Antigravity): created.
+## Scope
+
+Align `runner_shared.commit_spec_transition_output` (`agent_workflows/runner_shared.py`, lines 3948-3954) with `runner_shared.commit_backlog_transition_output` (`agent_workflows/runner_shared.py`, lines 4158-4165) and `git_commit_helper.offer_commit` (`agent_workflows/git_commit_helper.py`, lines 1192-1196) by filtering `add_paths` with `(wt / p).exists() or _gch._in_index(wt, p)`; add direct unit coverage of `runner_shared.commit_spec_transition_output` in `TestSpecProductionUnitE10` (`tests/test_spec_production.py`, line 250) across staged `git mv` renames (`RM`), unstaged moves (` D` + `??`), and in-place stage notes (`is_note=True`); and tighten `TestSpecProductionE08.test_5_5_success` (`tests/test_spec_production.py`, line 385) and `TestSpecProductionLifecycleArmAndReportE09.test_review_style_integration_asserted` (`tests/test_spec_production.py`, line 1201) on both hosts (`oc` and `agy`) to assert `spec_transition_commit`, the `spec-transition-committed` event, the `R` rename commit in git history, clean porcelain status, and clean lane teardown after moving the spec to `specs/implementing/`.
 
 ## Goal
 

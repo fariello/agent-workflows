@@ -1,22 +1,17 @@
 ---
 id: obveju
-created: 20260813
-set: awnamespace
-order: 01
-topic: [slash-commands, namespace, installer, host-adapters]
-model: gpt56medium
-kind: research-report
 status: reference
-outcome: none-yet
-summary: gpt56medium report.
-consumed-by: []
 ---
-
+<!-- aw-managed: metadata lives in .aw/records/meta/obveju.jsonl; use `aw show obveju`; agents read .aw/AGENT_QUICKSTART.md -->
 # Namespaced slash commands across AI coding agents
 
 **Research date and access date for all web sources:** 2026-08-13
 **Scope:** OpenCode, Claude Code, Cursor, GitHub Copilot, Windsurf, Gemini CLI and Gemini Code Assist, and Google Antigravity
 **Evidence policy:** Statements labeled **Documented** come from current official documentation. Statements labeled **Inference** are design conclusions from those facts. **Unknown** means the official documentation reviewed does not specify the behavior.
+
+## Summary
+
+gpt56medium report.
 
 ## 1. Executive summary and recommended portable design
 

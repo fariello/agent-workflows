@@ -1,17 +1,8 @@
 ---
 id: 53jbi5
-created: 20261026
-set: specflow
-order: 19
-topic: [specflow, spec-synthesis]
-model: 
-kind: assessment
 status: active
-outcome: none-yet
-summary: Section-by-section keep/discard/alter comparison of candidate specs 18hh1u and yfz5u9, with metastore 4sd62s entity reconciliation
-consumed-by: []
 ---
-
+<!-- aw-managed: metadata lives in .aw/records/meta/53jbi5.jsonl; use `aw show 53jbi5`; agents read .aw/AGENT_QUICKSTART.md -->
 # Section-by-section comparison of candidate specs `18hh1u` and `yfz5u9`
 
 This record compares two candidate specifications for one feature and states, for each idea, whether a
@@ -35,6 +26,10 @@ Labels used in this record:
 Decision words: `keep` means take the item unchanged. `alter` means take it with the stated change.
 `discard` means leave it out of the synthesis. A decision marked `needs maintainer decision` is one
 the repository cannot settle; Section 8 states the options.
+
+## Summary
+
+Section-by-section keep/discard/alter comparison of candidate specs 18hh1u and yfz5u9, with metastore 4sd62s entity reconciliation
 
 ## 1. Identity and independence
 

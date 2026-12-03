@@ -1,32 +1,17 @@
+---
+id: jmogmv
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/jmogmv.jsonl; use `aw show jmogmv`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Report corrupt driver run state as a clean exit 2 with recovery guidance and align spec 25kzda 5.5 and 5.6
 
-- Date: 2026-10-14
-- Kind: child
-- Concern: Driver runs (`aw oc run` / `aw agy run`) handle a corrupt `state.json` inconsistently: unparseable JSON exits `2` with a bare `Invalid JSON` message and no recovery guidance, while undecodable bytes or a structurally wrong document (valid JSON, wrong shape) crash with an `unexpected failure` traceback (`UnicodeDecodeError`, `KeyError`, `AttributeError`). Spec `25kzda` Sections 5.5 and 5.6 describe a run-wide abort with exit `4` that the maintainer ruled out on 2026-10-15 (OQ-01): a corrupt run state is 'could not run' (exit `2`) on every output surface.
-- Scope: Add `CorruptRunStateError(DriverError)` in `agent_workflows/runner_shared.py` and make `load_state` raise it, with a message naming the file and giving recovery guidance, for unparseable/undecodable JSON and for a document that is not an object with a list `queue` of objects; handle it in `main` of `agent_workflows/oc_runipd.py` and `agent_workflows/agy_runipd.py` so every output mode (human, `--json`, `--agent`) exits `2` with that message and no traceback; amend spec `25kzda` Sections 5.5 and 5.6 and `docs/cli-output-contract.md` Section 3.1 to drop exit `4` for this condition; update `agent_workflows/command_surface.py`'s reachability comment; add a CHANGELOG `Fixed` line; cover it with behavioral tests in `tests/test_fixfirst_end_to_end.py` and `tests/test_runner_shared.py`.
-- Scope-Paths: .aw/records/plans/**/20261014-jt7ns3-01-jmogmv-wire-corrupt-run-state-exit-4-in-driver-runs-and-align-spec.ipd.md, agent_workflows/runner_shared.py, agent_workflows/oc_runipd.py, agent_workflows/agy_runipd.py, agent_workflows/command_surface.py, .aw/records/specs/**/20260826-25kzda-01-25kzda-aw-run-deterministic-run-and-verify.spec.md, docs/cli-output-contract.md, CHANGELOG.md, tests/test_fixfirst_end_to_end.py, tests/test_runner_shared.py
-- Item-Dependencies: none
-- Status: executed
-- Readiness: go-pending-approval
-- Work-Kind: bug
-- Priority: medium
-- From-Backlog: jt7ns3
-- From-Spec: 25kzda
-- Blocks-Release: f33nrj
-- Set: jt7ns3
-- Order: 1
-- Highest E allocated: 06
-- Author: Antigravity
-- Id: jmogmv
+## Concern
 
-## Workflow history
-- 2026-10-16 executed (aw agy run model=Gemini-3.8-Flash-High): aw agy run self-finalize: jmogmv verified (set jt7ns3, attempt 1).
-- 2026-10-16 approved (aw set): status set to approved
-- 2026-10-16 reviewed (opencode its_direct/pt3-claude-opus-5.5-1m-us): /plan-review: APPROVE WITH REVISIONS APPLIED; round 2 PR-201..PR-209; plan re-cut to the maintainer's OQ-01 answer (exit 2 everywhere, recovery text)
-- 2026-10-15 to-review (aw set): demoted reviewed -> to-review: returned to to-review: maintainer resolved OQ-01 on 2026-10-15 (exit 2 everywhere + recovery text), which inverts the plan's exit-4 design; it must be re-reviewed against that answer
-- 2026-10-15 reviewed (/plan-review opencode model=its_direct/pt3-claude-opus-5.5-1m-us): REVIEWED - OPEN QUESTIONS; PR-002..PR-008 fixed; PR-001 open as blocking OQ-01; readiness NO-GO
-- 2026-10-14 to-review (Antigravity): populated review-ready IPD from backlog item `jt7ns3`.
-- 2026-10-14 draft (Antigravity): created.
+Driver runs (`aw oc run` / `aw agy run`) handle a corrupt `state.json` inconsistently: unparseable JSON exits `2` with a bare `Invalid JSON` message and no recovery guidance, while undecodable bytes or a structurally wrong document (valid JSON, wrong shape) crash with an `unexpected failure` traceback (`UnicodeDecodeError`, `KeyError`, `AttributeError`). Spec `25kzda` Sections 5.5 and 5.6 describe a run-wide abort with exit `4` that the maintainer ruled out on 2026-10-15 (OQ-01): a corrupt run state is 'could not run' (exit `2`) on every output surface.
+
+## Scope
+
+Add `CorruptRunStateError(DriverError)` in `agent_workflows/runner_shared.py` and make `load_state` raise it, with a message naming the file and giving recovery guidance, for unparseable/undecodable JSON and for a document that is not an object with a list `queue` of objects; handle it in `main` of `agent_workflows/oc_runipd.py` and `agent_workflows/agy_runipd.py` so every output mode (human, `--json`, `--agent`) exits `2` with that message and no traceback; amend spec `25kzda` Sections 5.5 and 5.6 and `docs/cli-output-contract.md` Section 3.1 to drop exit `4` for this condition; update `agent_workflows/command_surface.py`'s reachability comment; add a CHANGELOG `Fixed` line; cover it with behavioral tests in `tests/test_fixfirst_end_to_end.py` and `tests/test_runner_shared.py`.
 
 ## Goal
 

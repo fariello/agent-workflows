@@ -18,7 +18,7 @@ from agent_workflows import artifact_core as _core
 from agent_workflows import artifact_meta as _am
 from agent_workflows import artifact_naming as _naming
 
-_EXCLUDE_NAMES = {"INDEX.json", "INDEX.md", "README.md"}
+_EXCLUDE_NAMES = {"README.md"}
 
 # The legacy staged staging name: YYYYMMDD-HHMM-NN-<slug>.prompt.md
 # The legacy staged name YYYYMMDD-HHMM-NN-<slug>.prompt.md is read by THE ONE file-name library.

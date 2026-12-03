@@ -1,32 +1,19 @@
+---
+id: 6966zq
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/6966zq.jsonl; use `aw show 6966zq`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Retarget five research and registry tests off the INDEX builders
-
-- Date: 2026-11-09
-- Kind: child
-- Concern: `snin8q` E-03 deletes `research_index.build_index_json`, `research_index.build_index_md` and the write path of `research_index.run_index`. Five test modules outside the index test modules call one of them only as fixture setup or as an indirect check: `tests/test_model_vocab.py`, `tests/test_research_priority.py`, `tests/test_research_unsafe_field.py`, `tests/test_research_set_assign_date_containment.py` and `tests/test_drift_rule_registration.py`. If they are not retargeted first, the deletion commit fails the core gate (C10a of spec `4sd62s`). This is part 3 of the round-3 split of `snin8q` (Order 42), carrying that test subset of `snin8q` E-03.
-- Scope: retarget the named call sites of those five modules to `research_index.check_drift`, `research_index.scan_research` (or the module's existing scan function) or `aw find research`, before any deletion. EXCLUDES the deletions themselves (Orders 233 to 235) and the index test modules (Orders 231, 233 to 235).
-- Scope-Paths: tests/test_model_vocab.py, tests/test_research_priority.py, tests/test_research_unsafe_field.py, tests/test_research_set_assign_date_containment.py, tests/test_drift_rule_registration.py, .aw/records/plans/pending/20261109-metastore-232-6966zq-retarget-five-research-and-registry-tests-off-the-index-buil.ipd.md
-- Item-Dependencies: executed:1ajqaa, executed:54a80m, executed:59aiyh, executed:dcerjg, executed:ffceq0, executed:g5hpbb, executed:q6epwc, executed:t4gl15
-- Status: executed
-- Review-Depth: standard
-- Readiness: go-pending-approval
-- From-Spec: 4sd62s
-- Work-Kind: feature
-- Priority: high
-- Blocks-Release: next
-- Set: metastore
-- Order: 232
-- Highest E allocated: 05
-- Author: opencode its_direct/pt3-claude-opus-5.5-1m-us
-- Id: 6966zq
 
 > Reviewed and proofread per the technical writing standard, `.aw/system/workflows/technical-writing/technical-writing.md`, including requirement 12 (diagrams).
 
-## Workflow history
-- 2026-11-24 executed (aw oc run model=uri/its_direct/pt3-claude-opus-5.5-1m-us variant=high profile=opus): aw oc run self-finalize: 6966zq verified (set metastore, attempt 1). [Scope reconciliation - in-scope-unmodified tests/test_drift_rule_registration.py: declared-but-unmodified (auto-acknowledged by aw oc run)]
-- 2026-11-16 approved (aw set): status set to approved
+## Concern
 
-- 2026-11-14 reviewed (antigravity/gemini-3.8-flash): /plan-review (antigravity/gemini-3.8-flash): APPROVE WITH REVISIONS APPLIED; PR-001, PR-002, PR-003, PR-004.
-- 2026-11-09 to-review (opencode its_direct/pt3-claude-opus-5.5-1m-us): split from snin8q (round 3, research nj8zdp guidance).
+`snin8q` E-03 deletes `research_index.build_index_json`, `research_index.build_index_md` and the write path of `research_index.run_index`. Five test modules outside the index test modules call one of them only as fixture setup or as an indirect check: `tests/test_model_vocab.py`, `tests/test_research_priority.py`, `tests/test_research_unsafe_field.py`, `tests/test_research_set_assign_date_containment.py` and `tests/test_drift_rule_registration.py`. If they are not retargeted first, the deletion commit fails the core gate (C10a of spec `4sd62s`). This is part 3 of the round-3 split of `snin8q` (Order 42), carrying that test subset of `snin8q` E-03.
+
+## Scope
+
+retarget the named call sites of those five modules to `research_index.check_drift`, `research_index.scan_research` (or the module's existing scan function) or `aw find research`, before any deletion. EXCLUDES the deletions themselves (Orders 233 to 235) and the index test modules (Orders 231, 233 to 235).
 
 ## Goal
 

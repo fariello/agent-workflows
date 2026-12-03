@@ -16,6 +16,8 @@ from pathlib import Path
 
 from agent_workflows import attention as att
 from agent_workflows import attention_contract as A
+from agent_workflows.migrations import chain as _chain
+from tests.record_builder import RecordBuilder
 
 
 class PromptsContractTests(unittest.TestCase):
@@ -53,6 +55,7 @@ class PromptsScanTests(unittest.TestCase):
     def setUp(self):
         self.temp_dir = tempfile.TemporaryDirectory()
         self.root = Path(self.temp_dir.name)
+        _chain.write_metadata_schema(self.root, 2)
         self.prompts_dir = self.root / ".aw" / "records" / "prompts"
 
         # Create bucket directories
@@ -66,12 +69,17 @@ class PromptsScanTests(unittest.TestCase):
         ):
             (self.prompts_dir / bucket).mkdir(parents=True, exist_ok=True)
 
-        # 1. Prompt WITH an Id: in aw-prompt comment
-        (
-            self.prompts_dir / "pending" / "20260920-set-01-abc123-with-id.prompt.md"
-        ).write_text(
-            "<!-- aw-prompt: Kind: research | Id: abc123 | Set: set | Order: 01 | Status: pending | Slug: with-id -->\n\nBody.\n",
-            encoding="utf-8",
+        # 1. Prompt WITH an Id: in aw-managed-prompt mirror + companion log
+        RecordBuilder(self.root).prompt(
+            id6="abc123",
+            prompt_kind="research",
+            set="set",
+            order=1,
+            status="pending",
+            disposition="pending",
+            when="2026-09-20",
+            slug="with-id",
+            body="Body.\n",
         )
 
         # 2. Prompt with aw-prompt comment but WITHOUT Id:

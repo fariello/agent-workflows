@@ -1,30 +1,17 @@
+---
+id: b9n3ad
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/b9n3ad.jsonl; use `aw show b9n3ad`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Prove and harden the core-tier gate_suite tests against machine-wide suite-slot saturation
 
-- Date: 2026-10-23
-- Kind: child
-- Concern: load-sensitive flake in the three `tests/test_core_tier_selection.py` gate_suite tests (backlog ih2q1a)
-- Scope: tests/test_core_tier_selection.py (regression test proving slot isolation, plus load-repeat evidence); no production code change expected
-- Scope-Paths: tests/test_core_tier_selection.py
-- Item-Dependencies: none
-- Status: executed
-- Readiness: go-pending-approval
-- Work-Kind: bug
-- Priority: low
-- From-Backlog: ih2q1a
-- Blocks-Release: next
-- Set: ih2q1a
-- Order: 1
-- Highest E allocated: 05
-- Author: opencode
-- Id: b9n3ad
+## Concern
 
-## Workflow history
-- 2026-10-24 executed (aw agy run model=Gemini-3.8-Flash-High): aw agy run self-finalize: b9n3ad verified (set ih2q1a, attempt 1).
-- 2026-10-24 approved (aw set): status set to approved
-- 2026-10-23 reviewed (aw set): /plan-review (opencode/its_direct/pt3-claude-opus-5.5-1m-us): APPROVE WITH REVISIONS APPLIED; PR-001 (dup guard vs f4txy2), PR-002 (setup order, AW_SUITE_SLOTS=1, chmod), PR-003 (bounded real-slot holder), PR-004 (bounded load harness, loadavg ramp), PR-005 (twz0tw path drift), PR-006 (behavioral V bars, budget-only overrun) fixed; mechanism demonstrated at 72da75876
+load-sensitive flake in the three `tests/test_core_tier_selection.py` gate_suite tests (backlog ih2q1a)
 
-- 2026-10-23 draft (opencode): created.
-- 2026-10-23 to-review (opencode): authored from backlog ih2q1a; root cause traced to the twz0tw slot-lock finding, fix already on HEAD, plan adds the missing regression proof and load evidence.
+## Scope
+
+tests/test_core_tier_selection.py (regression test proving slot isolation, plus load-repeat evidence); no production code change expected
 
 ## Goal
 

@@ -8,6 +8,7 @@ rejection via the contract's suggestion API.
 
 from __future__ import annotations
 
+import argparse
 import tempfile
 import unittest
 from pathlib import Path
@@ -16,12 +17,14 @@ from agent_workflows import artifact_meta as _meta
 from agent_workflows import attention_contract as A
 from agent_workflows import research_cmd as C
 from agent_workflows import research_contract as R
+from agent_workflows import research_index as I
+from tests.record_builder import assert_field
 
 
 class NewPlanTests(unittest.TestCase):
     def setUp(self):
         self.root = Path(tempfile.mkdtemp())
-        self.research = self.root / R.RESEARCH_ROOT
+        self.research = self.root / ".aw" / "records" / "research"
         self.research.mkdir(parents=True)
 
     def test_new_well_formed_and_full_frontmatter(self):
@@ -45,13 +48,23 @@ class NewPlanTests(unittest.TestCase):
         self.assertEqual(parsed.slug, "delivery-notes")
         self.assertEqual(parsed.model, "gpt56")
         self.assertEqual(parsed.kind, "research-report")
-        # Frontmatter is full and passes the validator.
-        data = _mapping(f.content)
-        self.assertEqual(R.validate_frontmatter(data), [])
+        # Metadata fields are complete and pass the log-backed validator on disk.
+        self.assertIsNotNone(f.fields)
+        assert f.fields is not None
         self.assertEqual(
-            data["status"], "todo"
+            f.fields["status"], "todo"
         )  # rstodo p3o9je: created docs are born `todo`
-        self.assertEqual(data["outcome"], "none-yet")
+        self.assertEqual(f.fields["outcome"], "none-yet")
+        self.assertEqual(f.fields["set"], "aw-delivery")
+        self.assertEqual(f.fields["model"], "gpt56")
+        self.assertEqual(f.fields["research_kind"], "research-report")
+        self.assertEqual(f.fields["summary"], "A summary.")
+        self.assertEqual(f.fields["topic"], ["delivery", "hosts"])
+        self.assertEqual(C._emit_and_write(files, apply=True, overwrite=False), 0)
+        assert_field(f.path, "status", "todo")
+        assert_field(f.path, "outcome", "none-yet")
+        _entries, scan_errors = I._scan_docs(self.research, repo_root=self.root)
+        self.assertEqual(scan_errors, [])
 
     def test_nn_increments_on_second_same_set_call(self):
         f1, _ = C.plan_new(
@@ -107,7 +120,7 @@ class NewPlanTests(unittest.TestCase):
 class WriteSafetyTests(unittest.TestCase):
     def setUp(self):
         self.root = Path(tempfile.mkdtemp())
-        self.research = self.root / R.RESEARCH_ROOT
+        self.research = self.root / ".aw" / "records" / "research"
         self.research.mkdir(parents=True)
 
     def _files(self):
@@ -148,7 +161,7 @@ class WriteSafetyTests(unittest.TestCase):
 class ComparisonTests(unittest.TestCase):
     def setUp(self):
         self.root = Path(tempfile.mkdtemp())
-        self.research = self.root / R.RESEARCH_ROOT
+        self.research = self.root / ".aw" / "records" / "research"
         self.research.mkdir(parents=True)
 
     def test_scaffold_order_and_tags(self):
@@ -209,13 +222,20 @@ class ComparisonTests(unittest.TestCase):
         self.assertNotIn("status:", prompt_content)
         parsed_prompt = _mapping(prompt_content)
         self.assertNotIn("status", parsed_prompt)
-        self.assertEqual(R.validate_frontmatter(parsed_prompt), [])
+        self.assertIsNotNone(files[0].fields)
+        assert files[0].fields is not None
+        self.assertNotIn("status", files[0].fields)
 
         for f in files[1:]:
             self.assertIn("status: todo", f.content)
             parsed_doc = _mapping(f.content)
             self.assertEqual(parsed_doc.get("status"), "todo")
-            self.assertEqual(R.validate_frontmatter(parsed_doc), [])
+            self.assertIsNotNone(f.fields)
+            assert f.fields is not None
+            self.assertEqual(f.fields.get("status"), "todo")
+        self.assertEqual(C._emit_and_write(files, apply=True, overwrite=False), 0)
+        _entries, scan_errors = I._scan_docs(self.research, repo_root=self.root)
+        self.assertEqual(scan_errors, [])
 
     def test_comparison_summary_reaches_all_planned_documents(self):
         user_summary = "Which widget library should we adopt"
@@ -236,11 +256,14 @@ class ComparisonTests(unittest.TestCase):
             "Synthesis of the model reports",
         ]
         for f, token in zip(files, role_tokens):
-            parsed = _mapping(f.content)
-            summary_val = parsed.get("summary", "")
+            self.assertIsNotNone(f.fields)
+            assert f.fields is not None
+            summary_val = f.fields.get("summary", "")
             self.assertIn(user_summary, summary_val)
             self.assertIn(token, summary_val)
-            self.assertEqual(R.validate_frontmatter(parsed), [])
+        self.assertEqual(C._emit_and_write(files, apply=True, overwrite=False), 0)
+        _entries, scan_errors = I._scan_docs(self.research, repo_root=self.root)
+        self.assertEqual(scan_errors, [])
 
     def test_compose_comparison_summary_unit(self):
         # Empty and whitespace-only return role unchanged
@@ -297,7 +320,7 @@ class ComparisonTests(unittest.TestCase):
         )
         self.assertIsNone(err)
         self.assertEqual(len(files), 4)
-        parsed = [_fields(f.content) for f in files]
+        parsed = [f.fields or {} for f in files]
         self.assertEqual(
             parsed[0].get("summary"), "Originating prompt for the comparison set."
         )
@@ -333,13 +356,16 @@ class ComparisonTests(unittest.TestCase):
         self.assertNotIn("status:", prompt_content)
         parsed_prompt = _mapping(prompt_content)
         self.assertNotIn("status", parsed_prompt)
-        self.assertEqual(R.validate_frontmatter(parsed_prompt), [])
+        self.assertNotIn("status", files[0].fields or {})
 
         for f in files[1:]:
             self.assertIn("status: todo", f.content)
             parsed_doc = _mapping(f.content)
             self.assertEqual(parsed_doc.get("status"), "todo")
-            self.assertEqual(R.validate_frontmatter(parsed_doc), [])
+            self.assertEqual((f.fields or {}).get("status"), "todo")
+        self.assertEqual(C._emit_and_write(files, apply=True, overwrite=False), 0)
+        _entries, scan_errors = I._scan_docs(self.research, repo_root=self.root)
+        self.assertEqual(scan_errors, [])
 
 
 class IdCollisionTests(unittest.TestCase):
@@ -371,7 +397,7 @@ class SetOutcomeTests(unittest.TestCase):
 
     def setUp(self):
         self.root = Path(tempfile.mkdtemp())
-        self.research = self.root / R.RESEARCH_ROOT
+        self.research = self.root / ".aw" / "records" / "research"
         self.research.mkdir(parents=True)
         files, err = C.plan_new(
             research_root=self.research,
@@ -384,10 +410,10 @@ class SetOutcomeTests(unittest.TestCase):
             date_str="20260726",
         )
         assert err is None
+        self.assertEqual(C._emit_and_write(files, apply=True, overwrite=False), 0)
         self.doc = files[0].path
-        self.doc.write_text(files[0].content, encoding="utf-8")
-        # Append a body that intentionally contains a `status:`-like line to prove the updater
-        # only touches the FIRST frontmatter block.
+        # Append a body that intentionally contains an `outcome:`-like line to prove the updater
+        # never alters the markdown body.
         self.doc.write_text(
             self.doc.read_text(encoding="utf-8") + "Body.\noutcome: not-frontmatter\n",
             encoding="utf-8",
@@ -396,54 +422,85 @@ class SetOutcomeTests(unittest.TestCase):
 
     def test_updater_round_trips_only_named_fields(self):
         before = self.doc.read_text(encoding="utf-8")
+        ctx = _meta.legacy_context(self.root)
+        st_before = dict(_meta.read(self.id6, project_context=ctx).fields)
         target, new_text, err = C.plan_set_outcome(
             self.research, self.id6, "adopted", ["pln001", "spc002"]
         )
         self.assertIsNone(err)
-        fm_before = _mapping(before)
-        fm_after = _mapping(new_text)
-        # Only outcome + consumed-by changed; every other field byte-identical.
+        self.assertEqual(target, self.doc)
+        self.assertIn("outcome: not-frontmatter", new_text)
+        self.assertEqual(
+            before.split("---", 2)[2], new_text.split("---", 2)[2], "body changed"
+        )
+        args = argparse.Namespace(
+            id=self.id6,
+            to="adopted",
+            consumed_by="pln001,spc002",
+            dir=str(self.root),
+            apply=True,
+        )
+        self.assertEqual(C.run_set_outcome(args), 0)
+        st_after = dict(_meta.read(self.id6, project_context=ctx).fields)
+        # Only outcome + consumed_by changed; every other field is identical.
         for k in (
-            "id",
             "created",
             "set",
             "order",
             "topic",
             "model",
-            "kind",
+            "research_kind",
             "status",
             "summary",
         ):
-            self.assertEqual(fm_before.get(k), fm_after.get(k), f"field {k} changed")
-        self.assertEqual(fm_after["outcome"], "adopted")
-        self.assertEqual(fm_after["consumed-by"], ["pln001", "spc002"])
+            self.assertEqual(st_before.get(k), st_after.get(k), f"field {k} changed")
+        assert_field(self.doc, "outcome", "adopted")
+        assert_field(self.doc, "consumed_by", ["pln001", "spc002"])
         # Body preserved, including the decoy `outcome:` body line.
-        self.assertIn("outcome: not-frontmatter", new_text)
+        after = self.doc.read_text(encoding="utf-8")
+        self.assertIn("outcome: not-frontmatter", after)
         self.assertEqual(
-            before.split("---", 2)[2], new_text.split("---", 2)[2], "body changed"
+            before.split("---", 2)[2], after.split("---", 2)[2], "body changed"
         )
 
     def test_set_append_replace_clear(self):
         # set
-        _t, txt, err = C.plan_set_outcome(
-            self.research, self.id6, "informational", ["pln001"]
+        rc = C.run_set_outcome(
+            argparse.Namespace(
+                id=self.id6,
+                to="informational",
+                consumed_by="pln001",
+                dir=str(self.root),
+                apply=True,
+            )
         )
-        self.assertIsNone(err)
-        self.assertEqual(_mapping(txt)["consumed-by"], ["pln001"])
-        self.doc.write_text(txt, encoding="utf-8")
+        self.assertEqual(rc, 0)
+        assert_field(self.doc, "outcome", "informational")
+        assert_field(self.doc, "consumed_by", ["pln001"])
         # replace
-        _t, txt, err = C.plan_set_outcome(
-            self.research, self.id6, None, ["aaaaaa", "bbbbbb"]
+        rc = C.run_set_outcome(
+            argparse.Namespace(
+                id=self.id6,
+                to=None,
+                consumed_by="aaaaaa,bbbbbb",
+                dir=str(self.root),
+                apply=True,
+            )
         )
-        self.assertIsNone(err)
-        self.assertEqual(_mapping(txt)["consumed-by"], ["aaaaaa", "bbbbbb"])
-        self.doc.write_text(txt, encoding="utf-8")
+        self.assertEqual(rc, 0)
+        assert_field(self.doc, "consumed_by", ["aaaaaa", "bbbbbb"])
         # clear via '-'
-        _t, txt, err = C.plan_set_outcome(
-            self.research, self.id6, None, None, clear_consumed=True
+        rc = C.run_set_outcome(
+            argparse.Namespace(
+                id=self.id6,
+                to=None,
+                consumed_by="-",
+                dir=str(self.root),
+                apply=True,
+            )
         )
-        self.assertIsNone(err)
-        self.assertEqual(_mapping(txt)["consumed-by"], [])
+        self.assertEqual(rc, 0)
+        assert_field(self.doc, "consumed_by", [])
 
     def test_invalid_outcome_rejected(self):
         _t, _txt, err = C.plan_set_outcome(self.research, self.id6, "bogus", None)
@@ -451,8 +508,6 @@ class SetOutcomeTests(unittest.TestCase):
         self.assertIn("outcome must be", err)
 
     def test_run_set_outcome_apply_writes(self):
-        import argparse
-
         args = argparse.Namespace(
             id=self.id6,
             to="adopted",
@@ -462,15 +517,13 @@ class SetOutcomeTests(unittest.TestCase):
         )
         rc = C.run_set_outcome(args)
         self.assertEqual(rc, 0)
-        fm = _mapping(self.doc.read_text(encoding="utf-8"))
-        self.assertEqual(fm["outcome"], "adopted")
-        self.assertEqual(fm["consumed-by"], ["pln001"])
+        assert_field(self.doc, "outcome", "adopted")
+        assert_field(self.doc, "consumed_by", ["pln001"])
 
     def test_run_set_outcome_tolerates_two_spellings_of_one_dir(self):
         """Windows CI regression: ``--dir`` given as an 8.3 short path while the resolver returns the
         long path made ``relative_to`` raise AFTER a successful plan. A symlink is the portable twin
         of the short-vs-long mismatch, so this reproduces on every host that allows symlinks."""
-        import argparse
         import os
 
         alias = Path(tempfile.mkdtemp()) / "alias"
@@ -485,8 +538,7 @@ class SetOutcomeTests(unittest.TestCase):
         )
         rc = C.run_set_outcome(args)
         self.assertEqual(rc, 0)
-        fm = _fields(self.doc.read_text(encoding="utf-8"))
-        self.assertEqual(fm["outcome"], "adopted")
+        assert_field(self.doc, "outcome", "adopted")
 
 
 if __name__ == "__main__":

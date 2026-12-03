@@ -1,10 +1,9 @@
+---
+subject: vnt9it
+subject_type: ipd
+---
+<!-- aw-managed: review metadata lives in .aw/records/meta/vnt9it.jsonl; use aw show vnt9it; agents read .aw/AGENT_QUICKSTART.md -->
 # Review findings: plan vnt9it
-
-- Subject-Id: vnt9it
-- Subject-Type: ipd
-- Reviewed-At: 2026-09-29
-- Reviewer: opencode/its_direct/pt3-claude-opus-5-1m-us
-- Verdict: APPROVE WITH REVISIONS APPLIED
 
 ## Round 1
 

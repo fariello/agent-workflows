@@ -1,37 +1,17 @@
+---
+id: vsgd48
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/vsgd48.jsonl; use `aw show vsgd48`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Default the release gate when a bug TRANSITIONS into a live status, not only when its Work-Kind changes
 
-- Date: 2026-09-28
-- Kind: child
-- Concern: `backlog.decide_gate_default` is consulted only when `--work-kind` is passed, so an ungated `bug` that becomes LIVE by a pure STATUS transition (`parked -> open`, `done -> open`, `open -> graduated`) keeps no gate and immediately trips the shipped `check.live-bug-ungated` ERROR that the same predicate exists to prevent.
-- Scope: Add the STATUS-transition call site to both spellings of `aw backlog set`, through the existing shared predicate, and pin all four routes (the two already-working reclassification routes and the two currently-broken transition routes) with tests. No new policy, no new field, no change to `decide_gate_default`'s four conditions.
-- Scope-Paths: agent_workflows/backlog.py, agent_workflows/status_set.py, tests/test_backlog_gate_follows_status.py
-- Item-Dependencies: none
-- Status: executed
-- Readiness: go-pending-approval
-- Work-Kind: bug
-- Priority: high
-- From-Backlog: 98zlut
-- Blocks-Release: next
-- Set: gatefollows
-- Order: 1
-- Highest E allocated: 04
-- Author: opencode
-- Id: vsgd48
+## Concern
 
-## Workflow history
-- 2026-09-29 executed (aw agy run model=Gemini-3.8-Flash-High): aw agy run self-finalize: vsgd48 verified (set gatefollows, attempt 1).
-- 2026-09-29 approved (aw set): status set to approved
-- 2026-09-28 reviewed (aw set): /plan-review round 1 complete: APPROVE WITH REVISIONS APPLIED; PR-901 through PR-907 all FIXED; review record written; review-finalize lint conforming.
+`backlog.decide_gate_default` is consulted only when `--work-kind` is passed, so an ungated `bug` that becomes LIVE by a pure STATUS transition (`parked -> open`, `done -> open`, `open -> graduated`) keeps no gate and immediately trips the shipped `check.live-bug-ungated` ERROR that the same predicate exists to prevent.
 
-- 2026-09-28 /plan-review (opencode its_direct/pt3-claude-opus-5-1m-us): APPROVE WITH REVISIONS APPLIED; PR-901 through PR-907 all FIXED. Review record `.aw/records/reviews/20260928-gatefollows-01-vsgd48-default-the-release-gate-when-a-bug-transitions-into-a-live.review.md` Round 1.
-  THE DIAGNOSIS IS CORRECT AND EVERY ROUTE REPRODUCED, ON BOTH SPELLINGS. Driven end to end at review through `backlog.run_set` and through the real CLI for the positional spelling: route (a) `chore -> bug` while `open` writes `- Blocks-Release: next` and announces it (F-01/F-02 hold); routes (b) `open -> graduated`, (c) `parked -> open` and (d) `done -> open` each write NO gate, print no notice, and each leaves a tree on which `check_engine.check_live_bug_gate` returns `['check.live-bug-ungated']` (F-03/F-04/F-05 hold, on BOTH spellings). F-07 (zero gateless live bugs repo-wide) and F-10 (no test anywhere touches `decide_gate_default`) both re-confirmed. The plan's correction of the backlog item's diagnosis is sound and its refusal to claim the item's unreproducible regrowth measurement is the right call.
-  THE INSTRUCTION THAT COULD NOT BE FOLLOWED AS WRITTEN (PR-901, HIGH, F-13): E-02 told the executor to pass "the record's existing parsed `- Work-Kind:`" on the positional path, and no such value exists there. `status_set.apply_status_change`'s only work-kind binding is `getattr(args, "work_kind", None)`, i.e. the FLAG, which is exactly `None` in the status-only case this plan exists to cover; nothing on that path parses the record's own field and `rec` exposes no such attribute. The failure mode is silent: `kind=None` makes the predicate decline on condition 1, so the fix would appear to land and do nothing on one of the two spellings, which is the precise "fires for one spelling and not the other" outcome the plan's own Step-0 note calls worse than not shipping. E-02 now names `backlog.parse_item(...).kind`, explains the asymmetry with E-01 (which already has `item` in scope), and V-02 requires pasting the read.
-  THE UNDISCLOSED BLAST RADIUS (PR-902, HIGH, F-12): gating an item at `graduated` changes what a LATER close does. Measured, an ungated bug taken `open -> graduated -> done` closes silently today; with the gate present, `set done` exits `rc=1` with "refused: backlog item carries Blocks-Release 'next'" and demands a handoff, evidence, or an explicit de-gate. The refusal is CORRECT policy, which is why this is a disclosure finding and not a blocker, but the plan asserted a two-call-site change with no workflow impact and nothing in it mentioned that a previously-silent path becomes interactive for every graduated bug. Now recorded in E-01, the Scope check, new OQ-02 and V-04.
-  THE MISSING FIFTH ROUTE (PR-903, HIGH, F-11): `blocked` is live (the live set is exactly `['blocked','graduated','open']`), creation already gates it, and transitions INTO it leave no gate and trip the same ERROR, yet E-03's four-route table omitted it entirely, so a third of the fix's own surface would have shipped untested. It also needs `--gate-kind` and `--gate-ref` or the setter exits `rc=2` writing nothing, which would have made a naively-appended row pass for the wrong reason. E-03 now covers five routes with those flags called out.
-  FOUR SMALLER CORRECTIONS. E-04's three negatives all already hold, so it is a fence and must not claim a pre-fix failure (PR-904, F-16). V-03 instructed `git stash` in a SHARED CHECKOUT, which AGENTS.md forbids because a stash can discard a co-worker's uncommitted work; the pre-fix contrast must be taken in memory instead (PR-905). The plan recorded no suite baseline while asking for a full-suite no-regression proof, so re-driven here as `3115 passed, 2 skipped, 3 warnings`, zero failures, with all four named regression files confirmed present (PR-906, F-14). F-06 cited `RULE_SPECS`, which does not exist; the symbol is `RULE_REGISTRY` and the severity claim itself reproduces exactly (PR-907, F-15).
-  NO BLOCKING QUESTION REMAINS and no finding is left OPEN or DEFERRED, so nothing is escalated. OQ-01 was re-verified and survives unchanged. The plan's five `Carrier-Declined` rows were each checked against evidence and all five are legitimate: in particular the backfill row's "empty population" claim re-measured as zero, and the hand-authoring row's "already discharged" claim is correct since a write-path default structurally cannot cover a route that never calls a write path.
-- 2026-09-28 draft (opencode): created.
-- 2026-09-28 to-review (opencode): authored from backlog `98zlut`; re-measured the item's hypothesis, corrected its diagnosis (the reclassification route it names is already shipped and works; the STATUS-transition route is the live hole), and scoped to that hole.
+## Scope
+
+Add the STATUS-transition call site to both spellings of `aw backlog set`, through the existing shared predicate, and pin all four routes (the two already-working reclassification routes and the two currently-broken transition routes) with tests. No new policy, no new field, no change to `decide_gate_default`'s four conditions.
 
 ## Goal
 

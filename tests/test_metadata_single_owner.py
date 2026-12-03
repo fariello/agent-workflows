@@ -128,14 +128,9 @@ def _build_fixture_repo(
     ):
         (recs / sub).mkdir(parents=True, exist_ok=True)
 
-    plan_path = (
-        recs
-        / "plans"
-        / "pending"
-        / f"20261101-cset-01-{_PLAN_ID}-single-owner-plan.ipd.md"
-    )
-    plan_text = str(
-        RecordBuilder().plan(
+    rb = RecordBuilder(repo)
+    plan_path = Path(
+        rb.plan(
             title="Single Owner Plan",
             when="2026-11-01",
             plan_role="child",
@@ -146,6 +141,7 @@ def _build_fixture_repo(
             priority="low",
             set="cset",
             order=1,
+            slug="single-owner-plan",
             highest_e_allocated="01",
             author="tester",
             review_depth="simple",
@@ -189,52 +185,32 @@ def _build_fixture_repo(
                 "Concern": "Verify single metadata owner across read and write surfaces.",
                 "Scope": "Exercise CLI commands on a minimal fixture.",
             },
-            text_only=True,
         )
     )
-    plan_path.write_text(plan_text, encoding="utf-8")
 
-    spec_path = (
-        recs
-        / "specs"
-        / "draft"
-        / f"20261101-{_SPEC_ID}-01-{_SPEC_ID}-single-owner-spec.spec.md"
+    rb.spec(
+        title="Single Owner Spec",
+        when="2026-11-01",
+        id6=_SPEC_ID,
+        status="draft",
+        set=_SPEC_ID,
+        order=1,
+        slug="single-owner-spec",
+        history=["- 2026-11-01 draft (tester): created"],
+        body="## Overview\n\nMinimal spec fixture for single-owner write tests.",
     )
-    spec_text = str(
-        RecordBuilder().spec(
-            title="Single Owner Spec",
-            when="2026-11-01",
-            id6=_SPEC_ID,
-            status="draft",
-            set=_SPEC_ID,
-            order=1,
-            history=["- 2026-11-01 draft (tester): created"],
-            body="## Overview\n\nMinimal spec fixture for single-owner write tests.",
-            text_only=True,
-        )
-    )
-    spec_path.write_text(spec_text, encoding="utf-8")
 
-    backlog_path = (
-        recs
-        / "backlog"
-        / "open"
-        / f"20261101-bklset-01-{_BACKLOG_ID}-single-owner-item.backlog.md"
+    rb.backlog(
+        id6=_BACKLOG_ID,
+        status="open",
+        set="bklset",
+        priority="low",
+        work_kind="chore",
+        summary="Single owner backlog item",
+        when="2026-11-01",
+        slug="single-owner-item",
+        body="### Problem Statement\n\nMinimal backlog fixture for single-owner write tests.",
     )
-    backlog_text = str(
-        RecordBuilder().backlog(
-            id6=_BACKLOG_ID,
-            status="open",
-            set="bklset",
-            priority="low",
-            work_kind="chore",
-            summary="Single owner backlog item",
-            when="2026-11-01",
-            body="### Problem Statement\n\nMinimal backlog fixture for single-owner write tests.",
-            text_only=True,
-        )
-    )
-    backlog_path.write_text(backlog_text, encoding="utf-8")
 
     _git(repo, "add", ".")
     _git(repo, "commit", "-q", "-m", "initial fixture records")
@@ -260,6 +236,7 @@ def _make_sentinel_state(plan_rel: str) -> artifact_meta.State:
         valid=1,
         fields={
             "date": "2026-11-01",
+            "plan_role": "child",
             "kind": "child",
             "set": "cset",
             "order": 1,
@@ -379,7 +356,7 @@ def test_read_find_reflects_sentinel_state(
 ) -> None:
     repo, plan_path = _build_fixture_repo(tmp_path, "read_find")
     plan_rel = plan_path.relative_to(repo / ".aw" / "records").as_posix()
-    assert "- Status: draft" in plan_path.read_text(encoding="utf-8")
+    assert "status: draft" in plan_path.read_text(encoding="utf-8")
 
     _patch_readers_with_sentinel(monkeypatch, plan_rel)
     rc_sent, out_sent, err_sent = _run_cli(
@@ -405,7 +382,7 @@ def test_read_find_reflects_sentinel_state(
         if line.strip() and json.loads(line).get("kind") == "item"
     ]
     assert disk_items == []
-    assert "- Status: draft" in plan_path.read_text(encoding="utf-8")
+    assert "status: draft" in plan_path.read_text(encoding="utf-8")
 
 
 def test_read_attention_reflects_sentinel_state(
@@ -422,7 +399,7 @@ def test_read_attention_reflects_sentinel_state(
     assert len(plan_items) == 1
     assert plan_items[0]["native_status"] == _SENTINEL_STATUS
     assert plan_items[0]["attention_class"] == "done"
-    assert "- Status: draft" in plan_path.read_text(encoding="utf-8")
+    assert "status: draft" in plan_path.read_text(encoding="utf-8")
 
 
 def test_read_show_json_reflects_sentinel_state(
@@ -441,7 +418,7 @@ def test_read_show_json_reflects_sentinel_state(
     assert len(records) == 1
     assert records[0]["id6"] == _PLAN_ID
     assert records[0]["status"] == _SENTINEL_STATUS
-    assert "- Status: draft" in plan_path.read_text(encoding="utf-8")
+    assert "status: draft" in plan_path.read_text(encoding="utf-8")
 
 
 def test_read_ipd_lint_reflects_sentinel_state(
@@ -461,7 +438,7 @@ def test_read_ipd_lint_reflects_sentinel_state(
     assert rc_patched != 0, out_patched + err_patched
     assert _SENTINEL_STATUS in out_patched
     assert "IPD-M105" in out_patched or "IPD-S405" in out_patched
-    assert "- Status: draft" in plan_path.read_text(encoding="utf-8")
+    assert "status: draft" in plan_path.read_text(encoding="utf-8")
 
 
 def test_read_check_plans_reflects_sentinel_state(
@@ -491,7 +468,7 @@ def test_read_check_plans_reflects_sentinel_state(
     assert "check.ipd-lint-diagnostic" in patched_rules, patched_diags
     assert "check.ipd-lint-diagnostic" not in unpatched_rules, unpatched_rules
     assert "check.ipd-draft-ready" not in patched_rules
-    assert "- Status: draft" in plan_path.read_text(encoding="utf-8")
+    assert "status: draft" in plan_path.read_text(encoding="utf-8")
 
 
 def test_read_ipd_executed_gate_reflects_sentinel_state(
@@ -515,7 +492,7 @@ def test_read_ipd_executed_gate_reflects_sentinel_state(
     assert rc_patched != 0, out_patched + err_patched
     combined = out_patched + err_patched
     assert _PLAN_ID in combined or "executed" in combined.lower()
-    assert "- Status: draft" in plan_path.read_text(encoding="utf-8")
+    assert "status: draft" in plan_path.read_text(encoding="utf-8")
 
 
 # --------------------------------------------------------------------------------------

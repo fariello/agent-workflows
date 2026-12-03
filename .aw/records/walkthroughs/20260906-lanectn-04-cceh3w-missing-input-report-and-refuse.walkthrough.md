@@ -1,12 +1,24 @@
+---
+id: cceh3w
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/cceh3w.jsonl; use `aw show cceh3w`; agents read .aw/AGENT_QUICKSTART.md -->
 # Walkthrough: the missing-input report-and-refuse cycle (`lanectn` Order 04, `y5od1h`)
 
-- Date: 2026-09-06
-- Id: cceh3w
-- Target-Id: y5od1h
-- Plan: `.aw/records/plans/executed/20260901-lanectn-04-y5od1h-bounded-missing-input-repair-without-original-checkout-acces.ipd.md`
-- Spec: `7ckptx` R3.1, R3.2, R3.3, R3.5, R3.6, R3.7 (R3.3a/-1/-1a/-1b/-2, R3.3b, R3.4 withdrawn)
-- Base commit: `274092d3`
-- Executed by: opencode/its_direct/pt3-claude-opus-5-1m-us, in lane `aw/lane/y5od1h`
+## Plan
+
+`.aw/records/plans/executed/20260901-lanectn-04-y5od1h-bounded-missing-input-repair-without-original-checkout-acces.ipd.md`
+
+## Spec
+
+`7ckptx` R3.1, R3.2, R3.3, R3.5, R3.6, R3.7 (R3.3a/-1/-1a/-1b/-2, R3.3b, R3.4 withdrawn)
+
+## Base commit
+
+`274092d3`
+
+## Executed by
+
+opencode/its_direct/pt3-claude-opus-5-1m-us, in lane `aw/lane/y5od1h`
 
 ## What shipped, in one paragraph
 

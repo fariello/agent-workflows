@@ -1,11 +1,13 @@
+---
+id: 37am1y
+status: to-review
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/37am1y.jsonl; use `aw show 37am1y`; agents read .aw/AGENT_QUICKSTART.md -->
 # Spec: Execution record: finalize and turn events, per-item cost and currencies
 
-- Date: 2026-11-01
-- Status: to-review
-- Id: 37am1y
-- Author: aw specs new
-- Scope: Tracked finalize and turn events recording what plan execution changed, how V-items were verified, and tokens, time and cost per turn and per item; split from 4sd62s
-- From-Spec: 4sd62s
+## Scope
+
+Tracked finalize and turn events recording what plan execution changed, how V-items were verified, and tokens, time and cost per turn and per item; split from 4sd62s
 
 ## 0. Purpose and relation to 4sd62s
 
@@ -367,10 +369,3 @@ phase A step 3, on the copy of the repository.
 
 Compatibility row excerpt (moved from 4sd62s 9, 25kzda):
 The `finalize` event replaces the `Scope-Exceeded` bullet and keeps the 5.5a widening reasons; finalize copies the attempt-level verifier verdict to each V-item until the verifier reports per item; the drivers write `turn` events (4.2 TURN EVENTS); the run-state fields it records are indexed read-only (4.5b). |
-
-## Workflow history
-
-- 2026-11-09 note (aw specs): proofread per the technical writing standard (spec ecmw83 R-08); meaning unchanged
-- 2026-11-01 to-review (aw set): Split from 4sd62s (2026-11-01) on maintainer ruling; contains text reviewed in 4sd62s rounds 8-18; needs its own standalone review
-
-- 2026-11-01 created (aw specs): Tracked finalize and turn events recording what plan execution changed, how V-items were verified, and tokens, time and cost per turn and per item; split from 4sd62s

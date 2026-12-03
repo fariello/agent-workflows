@@ -1,30 +1,17 @@
+---
+id: 34iwyp
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/34iwyp.jsonl; use `aw show 34iwyp`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Make the live per-leaf conformance sweep, a non-vacuous fact-parity gate, and the live exit-membership gate default-collected
 
-- Date: 2026-10-11
-- Kind: child
-- Concern: Three live conformance properties are unowned or CI-advisory after the `19313eed7` trim: the per-leaf `--no-color` / `--help` / usage-error scenario sweep over `LIVE_SAFE_LEAVES`, a human-versus-agent fact-parity gate that actually compares outcomes (the old one was vacuous on 16 of 16 leaves), and `test_live_safe_leaves_exit_contract_membership`, which is `slow` and therefore runs only in the `continue-on-error: true` CI step.
-- Scope: IN: a new default-collected module `tests/test_live_conformance_sweep.py` that drives the help, usage-error and no-color scenarios per leaf (parametrized, one subprocess per case) over the CHEAP subset of `LIVE_SAFE_LEAVES`; a reintroduced human-banner extractor in `tests/conformance_matrix.py` whose recognized shapes are measured, plus a curated `FACT_PARITY_LEAVES` population that is asserted NON-VACUOUS (every member must yield an outcome family, or the test fails); splitting the live exit-membership gate so its cheap leaves run default-collected per leaf while the measured-heavy leaves (`doctor`, `attention`, `status`) stay `slow`. OUT: changing any CLI renderer or command behavior; adding members to `LIVE_SAFE_LEAVES`; mutation leaves (owned by executed plan `vfv2db`); flipping the CI advisory step's `continue-on-error` (owned by the backlog items that step's comment names); making `doctor` fast.
-- Scope-Paths: tests/test_live_conformance_sweep.py, tests/conformance_matrix.py, tests/test_exit_contract_conformance.py, CONTRIBUTING.md
-- Item-Dependencies: none
-- Status: executed
-- Readiness: go-pending-approval
-- Work-Kind: chore
-- Priority: low
-- From-Backlog: 2wowfy
-- Set: livesweep
-- Order: 1
-- Highest E allocated: 07
-- Author: opencode its_direct/pt3-claude-opus-5.5-1m-us
-- Id: 34iwyp
+## Concern
 
-## Workflow history
-- 2026-10-13 executed (aw agy run model=Gemini-3.8-Flash-High): aw agy run self-finalize: 34iwyp verified (set livesweep, attempt 1).
-- 2026-10-12 approved (aw set): status set to approved
-- 2026-10-12 /plan-review (opencode/its_direct/pt3-claude-opus-5.5-1m-us): APPROVE WITH REVISIONS APPLIED; PR-001, PR-002, PR-003, PR-004, PR-005, PR-006, PR-007 (all fixed; pipe-based NO_COLOR proven vacuous at review, new E-07 pty transport; parity leaves isolated from machine-local state; record `.aw/records/reviews/20261011-livesweep-01-34iwyp-make-the-live-per-leaf-conformance-sweep-a-non-vacuous-fact.review.md`)
-- 2026-10-12 reviewed (opencode/its_direct/pt3-claude-opus-5.5-1m-us): APPROVE WITH REVISIONS APPLIED; PR-001..PR-007 fixed
+Three live conformance properties are unowned or CI-advisory after the `19313eed7` trim: the per-leaf `--no-color` / `--help` / usage-error scenario sweep over `LIVE_SAFE_LEAVES`, a human-versus-agent fact-parity gate that actually compares outcomes (the old one was vacuous on 16 of 16 leaves), and `test_live_safe_leaves_exit_contract_membership`, which is `slow` and therefore runs only in the `continue-on-error: true` CI step.
 
-- 2026-10-12 draft (opencode its_direct/pt3-claude-opus-5.5-1m-us): created.
-- 2026-10-12 to-review (opencode its_direct/pt3-claude-opus-5.5-1m-us): Authored from backlog `2wowfy` as a single child (Set `livesweep`, no orchestrator: one cohesive test-surface change). Timings below were RE-MEASURED in this lane at HEAD `d2a511511`, not copied from the backlog item, and they materially change the backlog's open question: the help and usage-error scenarios are cheap (about 6s each for all 16 leaves), so the expensive part is only the leaves that do real work.
+## Scope
+
+IN: a new default-collected module `tests/test_live_conformance_sweep.py` that drives the help, usage-error and no-color scenarios per leaf (parametrized, one subprocess per case) over the CHEAP subset of `LIVE_SAFE_LEAVES`; a reintroduced human-banner extractor in `tests/conformance_matrix.py` whose recognized shapes are measured, plus a curated `FACT_PARITY_LEAVES` population that is asserted NON-VACUOUS (every member must yield an outcome family, or the test fails); splitting the live exit-membership gate so its cheap leaves run default-collected per leaf while the measured-heavy leaves (`doctor`, `attention`, `status`) stay `slow`. OUT: changing any CLI renderer or command behavior; adding members to `LIVE_SAFE_LEAVES`; mutation leaves (owned by executed plan `vfv2db`); flipping the CI advisory step's `continue-on-error` (owned by the backlog items that step's comment names); making `doctor` fast.
 
 ## Goal
 

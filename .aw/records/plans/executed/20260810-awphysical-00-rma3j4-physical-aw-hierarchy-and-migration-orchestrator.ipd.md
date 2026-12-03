@@ -1,29 +1,17 @@
+---
+id: rma3j4
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/rma3j4.jsonl; use `aw show rma3j4`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Physical .aw hierarchy and migration orchestrator
 
-- Date: 2026-08-10
-- Kind: orchestrator
-- Concern: Replace the partially logical legacy layout with a physically compartmentalized `.aw/` model, complete placement and Git-policy choices, and a loss-resistant migration for agent-workflows and every installed project.
-- Scope: Orders 01 through 12 of Set `awphysical`, their shared contract, dependency gates, migration safety, source-repository adoption, independent postcheck, documentation, and release evidence.
-- Status: executed
-- Set: awphysical (physical .aw hierarchy, storage policy, and migration)
-- Order: 0
-- Highest E allocated: 14
-- Author: Codex (GPT-5)
-- Id: rma3j4
+## Concern
 
-## Workflow history
+Replace the partially logical legacy layout with a physically compartmentalized `.aw/` model, complete placement and Git-policy choices, and a loss-resistant migration for agent-workflows and every installed project.
 
-- 2026-08-10 draft (Codex (GPT-5)): created after maintainer approval of the refined hierarchy, including durable/runtime state separation and a source-checkout role.
-- 2026-08-10 /plan-review (opencode Opus 4.8 its_direct/pt3-claude-opus-4.8-1m-us): REVIEWED - OPEN QUESTIONS; NO-GO pending the superseding physical-layout spec (authored+approved by GPT-5.6 High + human). Set-wide invalid `--phase executor` corrected to `--phase pre-transition`; `tools/awphysical/` tracking + per-plan findings handed to GPT-5.6 in .agents/prompts/pending/20260810-1417-01-...md. Status to-review -> reviewed.
-- 2026-08-10 /plan-review (Codex (GPT-5)): REVIEWED - OPEN QUESTIONS; reconciled the Set to the superseding physical-layout spec, corrected the child DAG and implementation anchors, resolved tracked prototype ownership, and replaced generic validation evidence with per-item commands/fixtures/failure conditions. NO-GO until the human maintainer approves the superseding spec.
-- 2026-08-10 /plan-review-long (opencode Opus 4.8 its_direct/pt3-claude-opus-4.8-1m-us): independent re-review (14 parallel evidence lanes) VERIFIED prior handoff findings resolved from repository evidence; REVIEWED - OPEN QUESTIONS, NO-GO pending human spec approval. Residual LOW/MEDIUM findings (crosswalk evidence gap, V-evidence discrimination, durability-enum drift, postcheck independence, Order-11 packaging/integrity) handed back to GPT-5.6 High; see the orchestrator's independent re-review outcome + the residual-reconciliation prompt. Status unchanged (reviewed); human-approval blocker preserved.
-- 2026-08-10 /plan-review (Codex (GPT-5)): residual reconciliation resolved R1-R5 and LOW follow-ups across the spec, catalog, prototypes, schema, storage classifier, and affected E/V contracts. NO-GO remains until human approval of the superseding spec.
-- 2026-08-10 /plan-review-long (opencode Opus 4.8 its_direct/pt3-claude-opus-4.8-1m-us): SECOND independent re-review after GPT-5.6 1530-01 reconciliation (cc2d184) VERIFIED residuals materially resolved from repository evidence (full suite 825 OK; gates conform). Remaining LOW/MEDIUM residuals (spec text S2.1-S2.3; L07-01 Order-07 test-module collision; L04-01 is_self positive-identity; S-02 enum alias; R2 set-wide V-evidence; NEW-01 clean_delta) appended to prompt 20260810-1544-01. REVIEWED - OPEN QUESTIONS, NO-GO pending human spec approval. Status unchanged (reviewed); human-approval blocker preserved.
-- 2026-08-10 /plan-review-long (opencode Opus 4.8 its_direct/pt3-claude-opus-4.8-1m-us): final cursory re-review after GPT-5.6 1544-01 closeout (0f6f238) - all 13 conforming at review-finalize, residuals closed (Order 01/02/05/06 canary fixtures, Order 04 path-equality-only, Order 07 test-module + per-fault, Order 09 clean_delta planted-write, Order 12 token->test binding), full suite 825 OK. Controlling spec 20260810-1447-01 advanced to reviewed. Set remains NO-GO pending HUMAN approval of the spec (the sole remaining gate); Status unchanged (reviewed).
-- 2026-08-10 approved (human maintainer via chat, recorded by opencode Opus 4.8): controlling spec 20260810-1447-01 human-approved; Set cleared to execute. Status reviewed -> approved; OQ-01 resolved. Not yet executed.
-- 2026-08-17 progress (opencode Opus 4.8 orchestrator): the Set advanced substantially. Orders 01-10 executed (prior); corrective Order 13 (xzuxet, nested+sibling .aw/system + packaging), Order 14 (hnzr8v, move-not-copy migration engine), Order 15 (7cvh9t, fresh-install .aw + legacy auto-detect), and Order 16 (88bnw0, migrate-layout wizard) are executed/; Order 11 (g5zl1u, the real framework self-migration) is executed/ - the repo now physically runs on .aw/ (.agents/ moved via 563 git renames; full suite 969 green with .aw/ present; wheel ships the nested bundle; sanitizer clean; aw attention valid:True). DECISIONS D134-D137 recorded. Order 12 (pszk6x) is PARTIAL: docs (E-01..E-05), acceptance gates (E-07), and CHANGELOG (E-08) done, but E-06 (per-expected-token machine test-binding + schema validator + bad-binding fixture) is deferred to backlog xd78mr. The orchestrator (E-13 depends on Order 12 terminal; E-14 whole-Set closeout) therefore CANNOT transition to executed yet, and the controlling spec stays approved (not implemented), pending E-06 (xd78mr) + the E-14 clean-checkout closeout. NO release/tag/push performed (RELEASING.md Section 9 + human GO gate). Status unchanged (approved).
-- 2026-08-17 whole-Set closeout + executed (opencode Opus 4.8 orchestrator): all 16 awphysical child Orders are terminal in executed/; Order 12 E-06 completed (token bindings, 0ddcfca); E-01..E-14 performed, V-01..V-14 pass (whole-Set gates green: suite 970, build ships nested bundle, plans/specs/attention/backlog/research checks + sanitizer all clean). Claim set equals evidence set; no legacy writer remains; rollback/retention evidence retained. NO release/tag/push/cleanup performed (RELEASING.md Section 9 + explicit human GO). Status approved -> executed; git mv pending/ -> executed/ after pre-transition lint conformed.
-- 2026-08-17 executed (opencode Opus 4.8 orchestrator, ipd-lifecycle terminal transition): the awphysical Set is complete; Status approved -> executed; committed path-scoped, not pushed.
+## Scope
+
+Orders 01 through 12 of Set `awphysical`, their shared contract, dependency gates, migration safety, source-repository adoption, independent postcheck, documentation, and release evidence.
 
 ## Goal
 
@@ -185,7 +173,7 @@ Each row is mandatory for its matching `V-*` item. Child completion requires bot
 
 | E | Exact command | Named fixture/input | Required positive assertion | Required failure condition |
 |---|---|---|---|---|
-| E-01 | `python3 -m agent_workflows specs check .agents/docs/specs/20260810-1447-01-physical-aw-hierarchy-placement-and-migration.spec.md --agent && grep -Fx -- '- Status: approved' .agents/docs/specs/20260810-1447-01-physical-aw-hierarchy-placement-and-migration.spec.md` | superseding spec plus owner-tool history | Spec conforms, is human-approved, and contains the complete cross-Set contract before any child starts. | spec is nonconforming/not approved, approval lacks owner-tool history, or a child starts early |
+| E-01 | `python3 -m agent_workflows specs check .agents/docs/specs/20260810-hc47zz-01-hc47zz-physical-aw-hierarchy-placement-and-migration.spec.md --agent && grep -Fx -- '- Status: approved' .agents/docs/specs/20260810-hc47zz-01-hc47zz-physical-aw-hierarchy-placement-and-migration.spec.md` | superseding spec plus owner-tool history | Spec conforms, is human-approved, and contains the complete cross-Set contract before any child starts. | spec is nonconforming/not approved, approval lacks owner-tool history, or a child starts early |
 | E-02 | `python3 -m agent_workflows ipd lint --phase post-transition --agent .agents/plans/executed/20260810-awphysical-01-*.md` | Order 01 executed IPD and observed E/V evidence | Physical-root and Git-policy contract is terminal, conforming, and independently evidenced. | structural nonconformance or any E/V evidence is missing/stale |
 | E-03 | `python3 -m agent_workflows ipd lint --phase post-transition --agent .agents/plans/executed/20260810-awphysical-02-*.md` | Order 02 executed IPD and observed E/V evidence | Policy schema and resolver are terminal, conforming, and independently evidenced. | structural nonconformance or any E/V evidence is missing/stale |
 | E-04 | `python3 -m agent_workflows ipd lint --phase post-transition --agent .agents/plans/executed/20260810-awphysical-03-*.md` | Order 03 executed IPD and observed E/V evidence | Wizard and persistence behavior are terminal, conforming, and independently evidenced. | structural nonconformance or any E/V evidence is missing/stale |
@@ -207,7 +195,7 @@ Each row is mandatory for its matching `V-*` item. Child completion requires bot
 - Blocking: no
 - Status: resolved
 - Owner: human maintainer
-- Resolution or deferral rationale: RESOLVED 2026-08-10 - the controlling spec `.agents/docs/specs/20260810-1447-01-physical-aw-hierarchy-placement-and-migration.spec.md` was human-approved (Status: approved). The Set is cleared to execute via ipd-lifecycle in dependency order.
+- Resolution or deferral rationale: RESOLVED 2026-08-10 - the controlling spec `.agents/docs/specs/20260810-hc47zz-01-hc47zz-physical-aw-hierarchy-placement-and-migration.spec.md` was human-approved (Status: approved). The Set is cleared to execute via ipd-lifecycle in dependency order.
 
 ### OQ-02: Tracked prototype ownership and clean-checkout replay
 
@@ -222,7 +210,7 @@ Verdict: REVIEWED - OPEN QUESTIONS. Readiness: NO-GO solely because the supersed
 
 ## Independent re-review outcome (2026-08-10 /plan-review-long, opencode Opus 4.8, 14 parallel evidence lanes)
 
-Verdict: REVIEWED - OPEN QUESTIONS. Readiness: NO-GO (human spec approval, OQ-01). This independent re-review verified, against actual repository evidence at path:line, that essentially every prior handoff finding is RESOLVED: the new physical spec `20260810-1447-01` exists and supersedes `20260809-2211-01` (`aw specs check` passes; D130 recorded); `--phase executor` is gone Set-wide (`--phase pre-transition`); the orchestrator E-item dependencies now mirror the child DAG (all 14 rows verified); the config.json->project.json/local.json split is defined (spec Section 7); `tools/awphysical/` is tracked (commit 767d98c); honest blocking OQ present in every plan; all 13 conform at `--phase author` and `--phase review-finalize`; no execution is claimed. The package is materially sound and correctly self-blocked on human approval.
+Verdict: REVIEWED - OPEN QUESTIONS. Readiness: NO-GO (human spec approval, OQ-01). This independent re-review verified, against actual repository evidence at path:line, that essentially every prior handoff finding is RESOLVED: the new physical spec `20260810-hc47zz-01` exists and supersedes `20260809-kso0s4-01` (`aw specs check` passes; D130 recorded); `--phase executor` is gone Set-wide (`--phase pre-transition`); the orchestrator E-item dependencies now mirror the child DAG (all 14 rows verified); the config.json->project.json/local.json split is defined (spec Section 7); `tools/awphysical/` is tracked (commit 767d98c); honest blocking OQ present in every plan; all 13 conform at `--phase author` and `--phase review-finalize`; no execution is claimed. The package is materially sound and correctly self-blocked on human approval.
 
 Residual findings (all LOW/MEDIUM remediation-risk, several HIGH-severity-but-low-risk-to-fix) were HANDED BACK to GPT-5.6 High (the author) for coherent cross-artifact resolution, per maintainer direction, in the prompt `.agents/prompts/pending/20260810-1530-01-awphysical-residual-reconciliation.md`. Themes:
 
@@ -258,7 +246,7 @@ Validation-state rule: inspect evidence in a separate pass. Do not mark a `V-*` 
 
 - [x] V-01 validates E-01
   - Required evidence: Run Evidence matrix row E-01 exactly and paste the actual command, exit status, and relevant raw output. The named fixture and positive assertions MUST pass, and its named failure condition MUST be observed as a non-pass in the negative case; a prose summary or another row's output is not evidence.
-  - Observed evidence: Controlling spec 20260810-1447-01 is human-approved (Status: approved; `aw specs check` conforms) and carries the physical .aw/ contract + the 5-point acceptance criteria (S11.3/S13); no child began against an ambiguous logical-only hierarchy. It advances to implemented as part of this closeout.
+  - Observed evidence: Controlling spec 20260810-hc47zz-01 is human-approved (Status: approved; `aw specs check` conforms) and carries the physical .aw/ contract + the 5-point acceptance criteria (S11.3/S13); no child began against an ambiguous logical-only hierarchy. It advances to implemented as part of this closeout.
   - Result: pass
 - [x] V-02 validates E-02
   - Required evidence: Run Evidence matrix row E-02 exactly and paste the actual command, exit status, and relevant raw output. The named fixture and positive assertions MUST pass, and its named failure condition MUST be observed as a non-pass in the negative case; a prose summary or another row's output is not evidence.

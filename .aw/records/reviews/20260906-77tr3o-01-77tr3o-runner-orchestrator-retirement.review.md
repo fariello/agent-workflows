@@ -1,10 +1,9 @@
+---
+subject: 77tr3o
+subject_type: spec
+---
+<!-- aw-managed: review metadata lives in .aw/records/meta/77tr3o.jsonl; use aw show 77tr3o; agents read .aw/AGENT_QUICKSTART.md -->
 # Review: runner-owned orchestrator retirement (spec 77tr3o)
-
-- Subject-Id: 77tr3o
-- Subject-Type: spec
-- Reviewed-At: 2026-09-06
-- Reviewer: opencode its_direct/pt3-claude-opus-5-1m-us
-- Verdict: APPROVE
 
 ## Round 1
 

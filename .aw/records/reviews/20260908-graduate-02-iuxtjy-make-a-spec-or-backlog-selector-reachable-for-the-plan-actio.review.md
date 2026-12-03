@@ -1,11 +1,13 @@
+---
+subject: iuxtjy
+subject_type: ipd
+---
+<!-- aw-managed: review metadata lives in .aw/records/meta/iuxtjy.jsonl; use aw show iuxtjy; agents read .aw/AGENT_QUICKSTART.md -->
 # Review: make a spec or backlog selector reachable for the plan action, child iuxtjy (Set graduate)
 
-- Subject-Id: iuxtjy
-- Subject-Type: ipd
-- Reviewed-At: 2026-09-09
-- Reviewer: opencode its_direct/pt3-claude-opus-5-1m-us
-- Verdict: APPROVE WITH REVISIONS APPLIED
-- Readiness: no-go
+## Readiness
+
+no-go
 
 ## Round 1
 

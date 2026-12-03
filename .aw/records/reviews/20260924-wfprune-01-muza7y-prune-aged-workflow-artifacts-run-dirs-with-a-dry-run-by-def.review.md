@@ -1,10 +1,9 @@
+---
+subject: muza7y
+subject_type: ipd
+---
+<!-- aw-managed: review metadata lives in .aw/records/meta/muza7y.jsonl; use aw show muza7y; agents read .aw/AGENT_QUICKSTART.md -->
 # Review: Prune aged workflow-artifacts run dirs with a dry-run-by-default archive route
-
-- Subject-Id: muza7y
-- Subject-Type: ipd
-- Reviewed-At: 2026-09-25
-- Reviewer: opencode its_direct/pt3-claude-opus-5-1m-us
-- Verdict: APPROVE WITH REVISIONS APPLIED
 
 ## Round 1
 

@@ -1,10 +1,9 @@
+---
+subject: lr0lln
+subject_type: ipd
+---
+<!-- aw-managed: review metadata lives in .aw/records/meta/lr0lln.jsonl; use aw show lr0lln; agents read .aw/AGENT_QUICKSTART.md -->
 # Review: Add a repository-untracked records backend (git-ignored in-tree .aw/records)
-
-- Subject-Id: lr0lln
-- Subject-Type: ipd
-- Reviewed-At: 2026-09-25
-- Reviewer: opencode its_direct/pt3-claude-opus-5-1m-us
-- Verdict: APPROVE WITH REVISIONS APPLIED
 
 ## Round 1
 
@@ -20,7 +19,7 @@ correct and is the load-bearing one: `resolve_project_context` ends its records-
 recorded - with `/records/` in `.aw/.gitignore`, `get_ignored_dirs` returns `.aw/records`,
 `is_ignored_path` returns True for a pending plan, and a plans-dir-rooted scan still finds it, which is
 precisely the repo-rooted-versus-subtree-rooted split the author described. F-03 is right about the
-spec lineage (`20260809-2211-01` reads `Status: superseded`; `20260810-1447-01` reads `Status:
+spec lineage (`20260809-kso0s4-01` reads `Status: superseded`; `20260810-hc47zz-01` reads `Status:
 implemented`, `Canonical: true`). F-04 I verified by execution rather than by reading: with the value
 present in `RECORDS_BACKENDS`, `resolve_record_routing` returned `repository-untracked`,
 `allow_git_stage=False`, `commit_destination=None`, so no change is needed there.
@@ -134,7 +133,7 @@ does not apply and no gate handoff is owed.
 
 | ID | Question | Chosen | Alternatives considered | Basis | Reversible |
 |----|----------|--------|-------------------------|-------|------------|
-| D-1 | OQ-01: the task names a spec that is superseded. Which spec does E-12 amend? | The canonical successor `20260810-1447-01-physical-aw-hierarchy-placement-and-migration.spec.md`. Question marked resolved. | (a) Amend the named `20260809-2211-01` spec - rejected: its own front matter reads `Status: superseded`, so the edit would change no live contract while appearing to. (b) Amend both - rejected: it would assert that a retired document still governs. (c) Leave it open for the maintainer - rejected: the repository answers it unambiguously on disk, and an open question here was also an error-severity carrier finding (PR-510). | `20260809-2211-01-...spec.md` front matter `Status: superseded`; `20260810-1447-01-...spec.md` front matter `Status: implemented`, `Canonical: true`, and it carries the live Section 5 placement vocabulary the plan contradicts | yes |
+| D-1 | OQ-01: the task names a spec that is superseded. Which spec does E-12 amend? | The canonical successor `20260810-hc47zz-01-hc47zz-physical-aw-hierarchy-placement-and-migration.spec.md`. Question marked resolved. | (a) Amend the named `20260809-kso0s4-01` spec - rejected: its own front matter reads `Status: superseded`, so the edit would change no live contract while appearing to. (b) Amend both - rejected: it would assert that a retired document still governs. (c) Leave it open for the maintainer - rejected: the repository answers it unambiguously on disk, and an open question here was also an error-severity carrier finding (PR-510). | `20260809-2211-01-...spec.md` front matter `Status: superseded`; `20260810-1447-01-...spec.md` front matter `Status: implemented`, `Canonical: true`, and it carries the live Section 5 placement vocabulary the plan contradicts | yes |
 | D-2 | OQ-02: is `repository-untracked` the right value name for a new public flag value? | Yes. Question marked resolved. | (a) `repo-local-untracked`, matching the backlog summary's prose - rejected: it introduces a `repo` abbreviation no other value uses. (b) `target-ignored`, matching the placement it maps onto - rejected: it collides with the `Placement` vocabulary and would make `records_backend` and `placements` share a token with different meanings. (c) Leave open for the maintainer - rejected: the existing vocabulary settles it, and a flag value is cheap to re-decide before release but was blocking the plan as an uncarried obligation. | `project_schema.Placement` already spells this distinction `home-untracked` / `companion-untracked` beside `companion-tracked`; backlog `hsixiz` summary "repo-local-but-untracked"; `RecordsBackend` values are otherwise container names, and `repository-untracked` is the only candidate following both conventions | yes |
 | D-3 | The `get_ignored_dirs` discard needs to distinguish this backend from a user's own ignore. Which reader answers "what backend does this repo use?" | `project_context.read_project_identity`, cached per repo root. | (a) `resolve_project_context` - rejected explicitly by that function's own docstring for this use: it layers machine-local and global state and falls back to a built-in default, so it always yields a value and can never answer "is this repo configured, and as what?"; a discard gated on it would fire on unconfigured repos. (b) Read `.aw/config/project.json` directly - rejected: it forks the precedence logic `read_project_identity` exists to centralize (it consults three files in a documented order). (c) Pass the backend in from each caller - rejected: there are ~20 call sites across 9 modules, and threading a parameter through all of them to serve one backend is disproportionate. | `read_project_identity` docstring: "THE ONE READER for the two fields ... Deliberately NOT `resolve_project_context`"; measured 30 calls = 45.3ms, which is why the cache is required rather than optional | yes |
 | D-4 | `get_git_owner` is broken for `home` TODAY, independent of this feature. Fix it here, or file it separately? | Fix it here, in E-02, and record the pre-existing half in V-02's required evidence. | (a) File a separate bug item and let this plan work around it - rejected: the new value hits the same line on its first call, so the feature is not shippable without the fix; a workaround would mean adding a second dispatch path for the same question. (b) Fix only the `repository-untracked` case and leave `home` crashing - rejected: the fix is deleting one dead disjunct, which repairs both at once; leaving `home` broken to keep the diff narrow would be deliberately preserving a crash. (c) Also file a bug item for the record - not done: the defect is closed in this same change, and AGENTS.md gates a LIVE bug, not one being fixed. | `RecordsBackend` has no `COMPANION_TRACKED` member; measured `AttributeError` for `home`; `record_producers.py:506` is a single expression serving all backends | yes |

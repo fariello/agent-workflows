@@ -1,21 +1,16 @@
 ---
 id: fc2n5j
-created: 20260808
-set: attention-registry-spec-review
-order: 02
-topic: [attention-registry, spec-review, external-review]
-model: sonnet5
-kind: assessment
 status: reference
-outcome: none-yet
-summary: Sonnet-5 review of the attention-registry spec
-consumed-by: []
 ---
-
+<!-- aw-managed: metadata lives in .aw/records/meta/fc2n5j.jsonl; use `aw show fc2n5j`; agents read .aw/AGENT_QUICKSTART.md -->
 # Review: attention registry and cross-tree status model (aw attention)
 
 Reviewer: Claude Sonnet 5
-Reviews-spec: .agents/docs/specs/20260808-1945-01-attention-registry-and-cross-tree-status.spec.md
+Reviews-spec: .agents/docs/specs/20260808-9143a1-01-9143a1-attention-registry-and-cross-tree-status.spec.md
+
+## Summary
+
+Sonnet-5 review of the attention-registry spec
 
 ## A note on sourcing (established vs informed-inference)
 

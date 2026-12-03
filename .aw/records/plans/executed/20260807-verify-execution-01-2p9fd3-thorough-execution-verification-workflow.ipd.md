@@ -1,23 +1,17 @@
+---
+id: 2p9fd3
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/2p9fd3.jsonl; use `aw show 2p9fd3`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Thorough Execution & Intent Verification Workflow
 
-- Date: 2026-08-07
-- Kind: child
-- Concern: verification-rigor
-- Scope: `.agents/workflows/verify-execution/`, `.opencode/commands/`, `.claude/commands/`, `.agents/agent-workflows/`
-- Status: executed
-- Highest E allocated: 04
-- Author: Antigravity Agent
-- Id: 2p9fd3
-- Set: verify-execution
-- Order: 1
+## Concern
 
-## Workflow history
+verification-rigor
 
-- 2026-08-07 draft (Antigravity Agent): created initial IPD structure.
-- 2026-08-07 to-review (Antigravity Agent): populated complete implementation tasks, rubric, and validation gates for high-standard execution and intent verification.
-- 2026-08-10 /plan-review (opencode its_direct/pt3-claude-opus-4.8-1m-us): APPROVE WITH REVISIONS APPLIED; PR-001/002/003/005 fixed in place (E-04 regenerate-not-hand-edit shims; V-* strengthened to concrete evidence; E-04 scoped to manifest update; E-03 preserves+maps to the existing MATCHES/DIVERGES/INCOMPLETE verdict and D65 corrective-IPD status). No open questions. Status to-review -> reviewed. GO - PENDING HUMAN APPROVAL.
-- 2026-08-10 approved (human maintainer): "approved. Go." Status reviewed -> approved; cleared for execution via ipd-lifecycle.
-- 2026-08-10 executed (opencode its_direct/pt3-claude-opus-4.8-1m-us): E-01..E-04 performed, V-01..V-04 pass with concrete evidence. Product: intent-audit.md + rubric.md + verify-execution.md upgrade + index.md manifest row (commit 98f097d); shims regenerated via installer (commit 79fb4b9). Existing MATCHES/DIVERGES/INCOMPLETE verdict and D65 corrective-IPD status preserved; FIDELITY_* mapped onto them. Full suite Ran 824 tests OK (skipped=1); manifest parses (59 workflows). Status approved -> executed.
+## Scope
+
+`.agents/workflows/verify-execution/`, `.opencode/commands/`, `.claude/commands/`, `.agents/agent-workflows/`
 
 ## Goal
 

@@ -1,40 +1,22 @@
+---
+id: gwu2pv
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/gwu2pv.jsonl; use `aw show gwu2pv`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: `aw plans` status board + STATUS.md index (split from the plan-status-vocabulary IPD)
 
-- Date: 2026-07-11
-- Concern: visibility for the plan readiness-status vocabulary - a first-class `aw plans` board so a
-  user can see plan states at a glance without leaving the terminal, plus an optional generated
-  `STATUS.md` index for the no-CLI / GitHub-web case.
-- Scope: `agent_workflows/cli.py` (new `plans` verb), a small board renderer reusing `term.py`, an
-  optional `--write-index` that writes `.agents/plans/STATUS.md`, tests, and docs. Depends on the
-  vocabulary/front-matter conventions defined by
-  `20260711-1945-01-plan-status-vocabulary-and-workflow-provenance` (the "core" IPD).
-- Status: executed
-- Approval: approved by maintainer 2026-07-11 (reviewed; OQ1-4 leans confirmed - STATUS.md grouped
-  list, lifecycle-ordered board, display-only v1, shared helper in plans.py imported by the
-  drift-guard test). Executed 2026-07-11 (changes 1-5); full suite green (176 tests).
-- Author: opencode (its_direct/pt3-claude-opus-4.8-1m-us)
-- Id: gwu2pv
-- Set: aw-plans (aw plans status board)
-- Order: 0
+## Concern
 
-## Workflow history
+visibility for the plan readiness-status vocabulary - a first-class `aw plans` board so a
+user can see plan states at a glance without leaving the terminal, plus an optional generated
+`STATUS.md` index for the no-CLI / GitHub-web case.
 
-- 2026-07-11 split out (its_direct/pt3-claude-opus-4.8-1m-us): separated from the plan-status
-  core IPD per that IPD's OQ6 (the board is the heaviest net-new code and is independent of the
-  vocabulary/provenance/commit-discipline). The core lands first; this follows.
-- 2026-07-11 to-review (its_direct/pt3-claude-opus-4.8-1m-us): dependency satisfied (D52 executed);
-  fleshed out with concrete code anchors (cli.py verb dispatch + _run_* handlers; term.py
-  status_label/heading/kv; discovery for the plans root). OQs given v1 leans for review. Approach
-  committed; promoted to to-review for /plan-review.
-- 2026-07-11 /plan-review (its_direct/pt3-claude-opus-4.8-1m-us): APPROVE WITH REVISIONS APPLIED.
-  Verified against source: `_STATUS_STYLE` (term.py:39) is install-currency not readiness (board maps
-  its own); `discovery.py` has no plans-root helper; verbs default root to `Path.cwd()` with optional
-  path (cli.py:218-220). PB-1 added the root-resolution rule + optional `[dir]` arg + "no plans found
-  -> exit 0" case. OQs leaned; none escalated. Status -> reviewed.
-- 2026-07-11 approved (maintainer): OQ1-4 leans confirmed. Status -> approved.
-- 2026-07-11 executed (its_direct/pt3-claude-opus-4.8-1m-us): changes 1-5 built - plans.py helper,
-  aw plans verb + --write-index, tests/test_plans_board.py, drift-guard refactor, README + D54,
-  committed STATUS.md. Full suite green (176 tests). Status -> executed; git mv to executed/.
+## Scope
+
+`agent_workflows/cli.py` (new `plans` verb), a small board renderer reusing `term.py`, an
+optional `--write-index` that writes `.agents/plans/STATUS.md`, tests, and docs. Depends on the
+vocabulary/front-matter conventions defined by
+`20260711-1945-01-plan-status-vocabulary-and-workflow-provenance` (the "core" IPD).
 
 ## Goal
 

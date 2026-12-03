@@ -1,10 +1,9 @@
+---
+subject: u57rfv
+subject_type: ipd
+---
+<!-- aw-managed: review metadata lives in .aw/records/meta/u57rfv.jsonl; use aw show u57rfv; agents read .aw/AGENT_QUICKSTART.md -->
 # Review findings: plan u57rfv
-
-- Subject-Id: u57rfv
-- Subject-Type: ipd
-- Reviewed-At: 2026-10-07
-- Reviewer: opencode/its_direct/pt3-claude-opus-5.5-1m-us
-- Verdict: APPROVE WITH REVISIONS APPLIED
 
 ## Round 1
 

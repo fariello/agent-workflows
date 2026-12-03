@@ -1,10 +1,9 @@
+---
+subject: tgyfs2
+subject_type: ipd
+---
+<!-- aw-managed: review metadata lives in .aw/records/meta/tgyfs2.jsonl; use aw show tgyfs2; agents read .aw/AGENT_QUICKSTART.md -->
 # Review: Subtract the measured suite baseline before declaring combined-red so a pre-existing failure cannot refuse a verified lane
-
-- Subject-Id: tgyfs2
-- Subject-Type: ipd
-- Reviewed-At: 2026-09-22
-- Reviewer: opencode its_direct/pt3-claude-opus-5-1m-us
-- Verdict: APPROVE WITH REVISIONS APPLIED
 
 ## Round 1
 

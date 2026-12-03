@@ -1,11 +1,13 @@
+---
+subject: h9cn0y
+subject_type: ipd
+---
+<!-- aw-managed: review metadata lives in .aw/records/meta/h9cn0y.jsonl; use aw show h9cn0y; agents read .aw/AGENT_QUICKSTART.md -->
 # Review: attribute a scope audit to the execution's own commits instead of everything since its base (child h9cn0y, Set scopeattr)
 
-- Subject-Id: h9cn0y
-- Subject-Type: ipd
-- Reviewed-At: 2026-09-07
-- Reviewer: opencode its_direct/pt3-claude-opus-5-1m-us
-- Verdict: APPROVE WITH REVISIONS APPLIED
-- Readiness: go-pending-approval
+## Readiness
+
+go-pending-approval
 
 ## Round 1
 

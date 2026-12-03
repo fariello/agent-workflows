@@ -1,25 +1,17 @@
+---
+id: bja8og
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/bja8og.jsonl; use `aw show bja8og`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Native shell completion script generators for Bash, Zsh, and Fish with CLI output subcommand
 
-- Date: 2026-08-28
-- Kind: child
-- Concern: The `aw` CLI provides dozens of nested subcommands and flags across three executable aliases (`aw`, `agentwf`, `agent-workflows`), but has no completion generator. Users have no way to generate native completion scripts for their shells without relying on external third-party tools or manually writing shell logic. This child delivers only the STATIC generation of subcommand/flag completion scripts and the `aw completion <shell>` output command; dynamic repository-artifact completion (Set/plan/spec/run IDs, status enums) is child 02 (`tabcomp-02`) and drop-in installation is child 03 (`tabcomp-03`).
-- Scope: Implement native, zero-runtime-dependency (stdlib-only) STATIC completion script generators for Bash, Zsh, and Fish: (1) Add `agent_workflows/completion.py` with `introspect_cli_tree`, `generate_bash_completion`, `generate_zsh_completion`, and `generate_fish_completion`; (2) Add `aw completion <shell>` subcommand to `agent_workflows/cli.py` to stream the generated completion script to stdout, structured so child 03 can later add `install`/`uninstall` subcommands WITHOUT reshaping the parser (see E-03); (3) Add unit tests in `tests/test_completion.py` verifying alias binding, shell-syntax validity, CLI execution, and correct filtering of non-user commands.
-- Scope-Paths: agent_workflows/completion.py, agent_workflows/cli.py, tests/test_completion.py
-- Item-Dependencies: none
-- Status: executed
-- Set: tabcomp
-- Order: 1
-- Highest E allocated: 04
-- Author: Antigravity
-- Id: bja8og
+## Concern
 
-## Workflow history
-- 2026-08-29 executed (opencode its_direct/pt3-claude-opus-4.8-1m-us): Finalize bja8og (tabcomp-01 shell completion): implemented+verified this run (3d2461b/0b216c9); lifecycle move stranded by the pre-isolation race. Scope committed. [Scope reconciliation - in-scope-unmodified agent_workflows/cli.py: already-committed; in-scope-unmodified agent_workflows/completion.py: already-committed; in-scope-unmodified tests/test_completion.py: already-committed]
-- 2026-08-28 approved (aw set): status set to approved
+The `aw` CLI provides dozens of nested subcommands and flags across three executable aliases (`aw`, `agentwf`, `agent-workflows`), but has no completion generator. Users have no way to generate native completion scripts for their shells without relying on external third-party tools or manually writing shell logic. This child delivers only the STATIC generation of subcommand/flag completion scripts and the `aw completion <shell>` output command; dynamic repository-artifact completion (Set/plan/spec/run IDs, status enums) is child 02 (`tabcomp-02`) and drop-in installation is child 03 (`tabcomp-03`).
 
-- 2026-08-28 reviewed (OpenCode/its_direct/pt3-claude-opus-4.8): APPROVE WITH REVISIONS APPLIED; PR-001..PR-006. Added command-visibility filter policy (E-01), shell-escaping discipline for special chars in help text (E-02), forward-compatible `completion` parser shape to unblock child 03's install/uninstall (E-03), and shell-own-parser syntax-validity + escaping tests (E-04); scoped the concern to STATIC generation; strengthened V-items to demand concrete evidence.
-- 2026-08-28 to-review (Antigravity): authored detailed atomic implementation plan for native shell completion generators.
-- 2026-08-28 draft (Antigravity): scaffolded skeleton.
+## Scope
+
+Implement native, zero-runtime-dependency (stdlib-only) STATIC completion script generators for Bash, Zsh, and Fish: (1) Add `agent_workflows/completion.py` with `introspect_cli_tree`, `generate_bash_completion`, `generate_zsh_completion`, and `generate_fish_completion`; (2) Add `aw completion <shell>` subcommand to `agent_workflows/cli.py` to stream the generated completion script to stdout, structured so child 03 can later add `install`/`uninstall` subcommands WITHOUT reshaping the parser (see E-03); (3) Add unit tests in `tests/test_completion.py` verifying alias binding, shell-syntax validity, CLI execution, and correct filtering of non-user commands.
 
 ## Goal
 

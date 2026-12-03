@@ -104,6 +104,8 @@ None.
 ## Approval and execution gate
 - Size assessment: standard
 - Cohesion rationale: not required"""
+    if broken_lint:
+        body = body.split("\n## Validation and cross-check")[0]
     p = RecordBuilder(repo).plan(
         id6=id6,
         plan_role="child",
@@ -712,11 +714,19 @@ class TestGraduationIncompleteCheckRule(unittest.TestCase):
             priority="medium",
             work_kind="feature",
             summary="Test item",
-            when="2026-10-06",
+            when="2026-10-01",
             slug="item",
-            history=["- 2026-10-01 graduated (test): transition to graduated"],
             body="Prose body",
         )
+        bkprev_log = self.repo / ".aw" / "records" / "meta" / "bkprev.jsonl"
+        bkprev_lines = []
+        for raw_ln in bkprev_log.read_text(encoding="utf-8").splitlines():
+            if not raw_ln.strip():
+                continue
+            ev = json.loads(raw_ln)
+            ev["at"] = "2026-10-01T00:00:00+00:00"
+            bkprev_lines.append(json.dumps(ev, sort_keys=True, separators=(",", ":")))
+        bkprev_log.write_text("\n".join(bkprev_lines) + "\n", encoding="utf-8")
 
         findings = ce.check_graduation_incomplete(self.repo, "backlog")
         rule_findings = [f for f in findings if f.rule == "check.graduation-incomplete"]
@@ -753,11 +763,19 @@ class TestGraduationIncompleteCheckRule(unittest.TestCase):
             title="Test Spec spprev",
             status="implementing",
             set="demo",
-            when="2026-10-06",
+            when="2026-10-01",
             slug="test",
-            history=["- 2026-10-01 implementing (test): approved spec"],
             body="## Goal\nGoal for spec spprev.",
         )
+        spprev_log = self.repo / ".aw" / "records" / "meta" / "spprev.jsonl"
+        spprev_lines = []
+        for raw_ln in spprev_log.read_text(encoding="utf-8").splitlines():
+            if not raw_ln.strip():
+                continue
+            ev = json.loads(raw_ln)
+            ev["at"] = "2026-10-01T00:00:00+00:00"
+            spprev_lines.append(json.dumps(ev, sort_keys=True, separators=(",", ":")))
+        spprev_log.write_text("\n".join(spprev_lines) + "\n", encoding="utf-8")
         _make_conforming_child(
             self.repo, id6="chd102", status="draft", spec_id6="spprev"
         )

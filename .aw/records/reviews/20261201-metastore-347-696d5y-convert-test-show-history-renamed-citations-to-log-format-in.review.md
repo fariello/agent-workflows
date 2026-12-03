@@ -1,10 +1,9 @@
+---
+subject: 696d5y
+subject_type: ipd
+---
+<!-- aw-managed: review metadata lives in .aw/records/meta/696d5y.jsonl; use aw show 696d5y; agents read .aw/AGENT_QUICKSTART.md -->
 # Review findings: ipd 696d5y
-
-- Subject-Id: 696d5y
-- Subject-Type: ipd
-- Reviewed-At: 2026-12-02
-- Reviewer: antigravity/gemini
-- Verdict: APPROVE WITH REVISIONS APPLIED
 
 ## Round 1
 

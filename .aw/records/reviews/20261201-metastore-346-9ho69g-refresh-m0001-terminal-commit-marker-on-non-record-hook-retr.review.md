@@ -1,10 +1,9 @@
+---
+subject: 9ho69g
+subject_type: ipd
+---
+<!-- aw-managed: review metadata lives in .aw/records/meta/9ho69g.jsonl; use aw show 9ho69g; agents read .aw/AGENT_QUICKSTART.md -->
 # Review findings: ipd 9ho69g
-
-- Subject-Id: 9ho69g
-- Subject-Type: ipd
-- Reviewed-At: 2026-12-02
-- Reviewer: antigravity/gemini
-- Verdict: APPROVE WITH REVISIONS APPLIED
 
 ## Round 1
 

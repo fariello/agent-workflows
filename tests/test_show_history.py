@@ -3,11 +3,6 @@
 Every case builds a temp repository, drives `cli.main` (or the `meta_cli` functions it calls), and
 asserts on stdout, exit codes and parsed JSON. No test reads production source (GUIDING_PRINCIPLES
 P16).
-
-Log-format fixtures are written DIRECTLY from `artifact_meta.encode_event` lines plus a two-key
-front-matter mirror, NOT through `artifact_meta.create`/`append`: a later plan (`2xwb9b`) makes
-`append` write the legacy format while a repository is unmigrated, which would silently stop these
-fixtures from producing a log.
 """
 
 from __future__ import annotations
@@ -29,7 +24,7 @@ pytestmark = pytest.mark.core
 
 PLAN_ID = "hx0001"
 LOG_ID = "lg0001"
-PLAN_NAME = f"20261106-hxset-01-{PLAN_ID}-legacy-plan.ipd.md"
+PLAN_NAME = f"20261106-hxset-01-{PLAN_ID}-plan.ipd.md"
 LOG_NAME = f"20261106-hxset-02-{LOG_ID}-log-plan.ipd.md"
 
 
@@ -44,32 +39,34 @@ def _repo(tmp_path: Path) -> Path:
     repo = (tmp_path / "repo").resolve()
     (repo / ".aw" / "records" / "plans" / "pending").mkdir(parents=True)
     subprocess.run(["git", "init", "-q", str(repo)], check=True)
+    subprocess.run(
+        ["git", "config", "user.email", "test@example.invalid"], cwd=repo, check=True
+    )
+    subprocess.run(["git", "config", "user.name", "Tester"], cwd=repo, check=True)
     return repo
 
 
-def _write_legacy_plan(repo: Path, extra_line: str = "") -> Path:
-    p = repo / ".aw" / "records" / "plans" / "pending" / PLAN_NAME
+def _write_plan_fixture(repo: Path, extra_line: str = "") -> Path:
     history = [
-        "- 2026-11-03 approved (aw set): tool-prepended newest line",
         "- 2026-11-01 draft (author): author-appended oldest line",
         "- 2026-11-02 to-review (author): appended out of date order",
+        "- 2026-11-03 approved (aw set): tool-prepended newest line",
     ]
     if extra_line:
         history.append(extra_line)
-    p.write_text(
-        RecordBuilder().plan(
+    return Path(
+        RecordBuilder(repo).plan(
             id6=PLAN_ID,
-            title="Legacy plan",
+            title="Plan",
+            when="2026-11-06",
             status="approved",
             set="hxset",
             order=1,
+            slug="plan",
             history=history,
             body="## Goal\n\nBody.\n",
-            text_only=True,
-        ),
-        encoding="utf-8",
+        )
     )
-    return p
 
 
 def _log_events(id6: str = LOG_ID, name: str = LOG_NAME) -> List[dict]:
@@ -136,13 +133,9 @@ def _write_log_plan(repo: Path, *, shuffle: bool = False) -> Path:
             rnd.shuffle(lines)
     log = records / "meta" / f"{LOG_ID}.jsonl"
     log.write_text("".join(lines), encoding="utf-8")
+    mirror = artifact_meta.render_in_file_mirror(LOG_ID, "ipd", "to-review")
     (records / "plans" / "pending" / LOG_NAME).write_text(
-        RecordBuilder().research(
-            id6=LOG_ID,
-            body="# IPD: Log plan\n\nBody.\n",
-            raw_fields={"status": "to-review"},
-            text_only=True,
-        ),
+        mirror + "\n# IPD: Log plan\n\nBody.\n",
         encoding="utf-8",
     )
     return log
@@ -170,11 +163,28 @@ def test_meta_cli_neutralizes_control_characters_in_imported_lines(
     tmp_path: Path,
 ) -> None:
     repo = _repo(tmp_path)
-    _write_legacy_plan(repo, extra_line="- 2026-11-04 note (author): bell\x07here")
-    res = meta_cli.show_history(repo, PLAN_ID)
+    log = _write_log_plan(repo)
+    ctrl_ev = {
+        "v": 1,
+        "seq": 5,
+        "append": 5,
+        "at": "2026-11-06T12:04:00Z",
+        "actor": {"tool": "aw"},
+        "op": "note",
+        "message": "2026-11-04 note (author): bell\x07here",
+    }
+    log.write_text(
+        log.read_text(encoding="utf-8") + artifact_meta.encode_event(ctrl_ev),
+        encoding="utf-8",
+    )
+    res = meta_cli.show_history(repo, LOG_ID)
     assert res.exit_code == 0
-    messages = [e["message"] for e in res.data["records"][0]["history"]]
-    assert "- 2026-11-04 note (author): bell\ufffdhere" in messages
+    messages = [
+        e.get("message", "")
+        for e in res.data["records"][0]["history"]
+        if e.get("message")
+    ]
+    assert "2026-11-04 note (author): bell\ufffdhere" in messages
     assert not any("\x07" in m for m in messages)
 
 
@@ -204,28 +214,8 @@ def test_meta_cli_show_json_returns_replayed_state(tmp_path: Path) -> None:
 
 
 # ---------------------------------------------------------------------------------------------
-# E-04 (a) to (g): CLI behavior
+# E-04 (b) to (g): CLI behavior
 # ---------------------------------------------------------------------------------------------
-
-
-def test_a_legacy_history_lines_in_file_order_without_inferred_transitions(
-    tmp_path: Path,
-) -> None:
-    repo = _repo(tmp_path)
-    _write_legacy_plan(repo)
-    rc, out, _ = _run(repo, [PLAN_ID, "--history", "--format", "json"])
-    assert rc == 0
-    events = json.loads(out)["data"]["records"][0]["history"]
-    assert [e["message"] for e in events] == [
-        "- 2026-11-03 approved (aw set): tool-prepended newest line",
-        "- 2026-11-01 draft (author): author-appended oldest line",
-        "- 2026-11-02 to-review (author): appended out of date order",
-    ]
-    assert all(e["op"] == "legacy" for e in events)
-    assert not any("from" in e or "to" in e for e in events)
-    rc_h, out_h, _ = _run(repo, [PLAN_ID, "--history"])
-    assert rc_h == 0
-    assert out_h.index("tool-prepended") < out_h.index("author-appended oldest")
 
 
 def test_b_log_events_in_seq_order_when_shuffled_on_disk(tmp_path: Path) -> None:
@@ -244,18 +234,37 @@ def test_b_log_events_in_seq_order_when_shuffled_on_disk(tmp_path: Path) -> None
 
 def test_c_review_rounds_are_events_of_the_subject(tmp_path: Path) -> None:
     repo = _repo(tmp_path)
-    _write_legacy_plan(repo)
+    _write_plan_fixture(repo)
     reviews = repo / ".aw" / "records" / "reviews"
-    reviews.mkdir(parents=True)
-    (reviews / f"20261106-hxset-01-{PLAN_ID}-legacy-plan.review.md").write_text(
-        RecordBuilder().review(
-            subject=PLAN_ID,
-            verdict="APPROVE",
-            reviewer="r1",
-            rounds=[{"number": 1}, {"number": 2}],
-            text_only=True,
+    reviews.mkdir(parents=True, exist_ok=True)
+    (reviews / f"20261106-hxset-01-{PLAN_ID}-plan.review.md").write_text(
+        str(
+            RecordBuilder().review(
+                subject=PLAN_ID,
+                subject_type="ipd",
+                verdict="APPROVE",
+                reviewer="r1",
+                rounds=[{"number": 1}, {"number": 2}],
+                text_only=True,
+            )
         ),
         encoding="utf-8",
+    )
+    artifact_meta.append(
+        PLAN_ID,
+        [
+            {"op": "review", "round": 1, "review_kind": "gate", "reviewer": "r1"},
+            {
+                "op": "review",
+                "round": 2,
+                "review_kind": "gate",
+                "reviewer": "r1",
+                "verdict": "APPROVE",
+            },
+        ],
+        dry_run=False,
+        project_context=artifact_meta.legacy_context(repo),
+        actor={"tool": "test"},
     )
     rc, out, _ = _run(repo, [PLAN_ID, "--history", "--format", "json"])
     assert rc == 0
@@ -305,7 +314,7 @@ def test_e_corrupt_log_exits_2_and_names_defect_never_stale(tmp_path: Path) -> N
 def test_f_missing_cache_gives_same_output_as_warm(tmp_path: Path) -> None:
     repo = _repo(tmp_path)
     _write_log_plan(repo)
-    _write_legacy_plan(repo)
+    _write_plan_fixture(repo)
     _, warm1, _ = _run(repo, [LOG_ID, "--history", "--format", "json"])
     _, warm2, _ = _run(repo, [LOG_ID, "--history", "--format", "json"])
     db = repo / ".aw" / "state" / "index.db"
@@ -355,7 +364,7 @@ def test_unknown_selector_keeps_zero_match_refusal(tmp_path: Path) -> None:
 def test_set_selector_returns_every_match(tmp_path: Path) -> None:
     repo = _repo(tmp_path)
     _write_log_plan(repo)
-    _write_legacy_plan(repo)
+    _write_plan_fixture(repo)
     rc, out, _ = _run(repo, ["hxset", "--history", "--format", "json"])
     assert rc == 0
     assert sorted(r["id6"] for r in json.loads(out)["data"]["records"]) == sorted(
@@ -370,11 +379,26 @@ def test_set_selector_returns_every_match(tmp_path: Path) -> None:
 
 def test_record_still_shown_after_git_mv_between_dispositions(tmp_path: Path) -> None:
     repo = _repo(tmp_path)
-    src = _write_legacy_plan(repo)
+    _write_plan_fixture(repo)
+    subprocess.run(["git", "add", ".aw/records"], cwd=repo, check=True)
+    subprocess.run(["git", "commit", "-qm", "seed plan"], cwd=repo, check=True)
     assert _run(repo, [PLAN_ID, "--history"])[0] == 0  # warm the cache
-    dest = repo / ".aw" / "records" / "plans" / "executed" / PLAN_NAME
-    dest.parent.mkdir(parents=True)
-    src.rename(dest)
+    ctx = artifact_meta.legacy_context(repo)
+    res = artifact_meta.append(
+        PLAN_ID,
+        [
+            {
+                "op": "transition",
+                "from": "approved",
+                "to": "executed",
+                "path": f"plans/executed/{PLAN_NAME}",
+            }
+        ],
+        dry_run=False,
+        project_context=ctx,
+        actor={"tool": "test"},
+    )
+    assert res.get("committed")
     rc, out, _ = _run(repo, [PLAN_ID, "--format", "json"])
     assert rc == 0
     assert (
@@ -384,15 +408,35 @@ def test_record_still_shown_after_git_mv_between_dispositions(tmp_path: Path) ->
 
 def test_record_still_shown_after_its_review_file_changes(tmp_path: Path) -> None:
     repo = _repo(tmp_path)
-    _write_legacy_plan(repo)
-    reviews = repo / ".aw" / "records" / "reviews"
-    reviews.mkdir(parents=True)
-    rv = reviews / f"20261106-hxset-01-{PLAN_ID}-legacy-plan.review.md"
-    rv.write_text(
-        RecordBuilder().review(subject=PLAN_ID, text_only=True), encoding="utf-8"
+    _write_plan_fixture(repo)
+    rv = Path(
+        RecordBuilder(repo).review(
+            subject=PLAN_ID,
+            subject_type="ipd",
+            verdict="APPROVE",
+            set="hxset",
+            order=1,
+            when="2026-11-06",
+            slug="plan",
+            rounds=[{"number": 1}],
+        )
     )
     assert _run(repo, [PLAN_ID, "--history"])[0] == 0
     rv.write_text(rv.read_text(encoding="utf-8") + "\n## Round 2\n", encoding="utf-8")
+    artifact_meta.append(
+        PLAN_ID,
+        [
+            {
+                "op": "review",
+                "round": 2,
+                "review_kind": "gate",
+                "verdict": "APPROVE",
+            }
+        ],
+        dry_run=False,
+        project_context=artifact_meta.legacy_context(repo),
+        actor={"tool": "test"},
+    )
     rc, out, _ = _run(repo, [PLAN_ID, "--history", "--format", "json"])
     assert rc == 0
     rounds = [
@@ -401,14 +445,6 @@ def test_record_still_shown_after_its_review_file_changes(tmp_path: Path) -> Non
         if e["op"] == "review"
     ]
     assert rounds == [1, 2]
-    rv.unlink()
-    rc2, out2, _ = _run(repo, [PLAN_ID, "--history", "--format", "json"])
-    assert rc2 == 0
-    assert not [
-        e
-        for e in json.loads(out2)["data"]["records"][0]["history"]
-        if e["op"] == "review"
-    ]
 
 
 def test_mirror_file_does_not_replace_the_log_state(tmp_path: Path) -> None:

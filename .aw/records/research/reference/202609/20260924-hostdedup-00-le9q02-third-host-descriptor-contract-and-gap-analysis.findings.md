@@ -1,19 +1,13 @@
 ---
 id: le9q02
-created: 20260924
-set: hostdedup
-order: 00
-topic: [hostdedup, host-descriptor, runner-architecture]
-model:
-kind: findings
 status: reference
-outcome: adopted
-summary: Host descriptor contract and third-host gap analysis
-consumed-by: [xdvglg]
-priority: high
 ---
-
+<!-- aw-managed: metadata lives in .aw/records/meta/le9q02.jsonl; use `aw show le9q02`; agents read .aw/AGENT_QUICKSTART.md -->
 # Host Descriptor Contract and Third-Host Gap Analysis
+
+## Summary
+
+Host descriptor contract and third-host gap analysis
 
 ## 1. Executive Summary
 

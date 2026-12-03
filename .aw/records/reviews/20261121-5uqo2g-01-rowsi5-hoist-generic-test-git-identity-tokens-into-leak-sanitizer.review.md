@@ -1,10 +1,9 @@
+---
+subject: rowsi5
+subject_type: ipd
+---
+<!-- aw-managed: review metadata lives in .aw/records/meta/rowsi5.jsonl; use aw show rowsi5; agents read .aw/AGENT_QUICKSTART.md -->
 # Review findings: ipd rowsi5
-
-- Subject-Id: rowsi5
-- Subject-Type: ipd
-- Reviewed-At: 2026-11-21
-- Reviewer: antigravity/gemini-4-neon-high
-- Verdict: APPROVE WITH REVISIONS APPLIED
 
 ## Round 1
 

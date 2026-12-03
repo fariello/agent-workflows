@@ -1,11 +1,13 @@
+---
+subject: 1x4tdo
+subject_type: ipd
+---
+<!-- aw-managed: review metadata lives in .aw/records/meta/1x4tdo.jsonl; use aw show 1x4tdo; agents read .aw/AGENT_QUICKSTART.md -->
 # Review findings: plan 1x4tdo
 
-- Subject-Id: 1x4tdo
-- Subject-Type: ipd
-- Reviewed-At: 2026-09-29
-- Reviewer: opencode/its_direct/pt3-claude-opus-5-1m-us
-- Verdict: APPROVE WITH REVISIONS APPLIED
-- Readiness: go-pending-approval
+## Readiness
+
+go-pending-approval
 
 ## Round 1
 
@@ -22,9 +24,9 @@ this plan and this record.
 THE PLAN'S DIAGNOSIS IS CORRECT AND ITS TWO DEFECTS ARE REAL, SILENT, AND WORSE THAN THE BACKLOG ITEM'S OWN
 SUBJECT, exactly as it argues. Both reproduce verbatim. I re-derived all eleven findings; ALL CONFIRMED:
 
-- **F-01, the silent no-op.** `aw archive plans 20260808-0004-06-migrate-existing-plans.ipd.md` printed
+- **F-01, the silent no-op.** `aw archive plans 20260808-plans-adopter-06-7qx7ys-migrate-existing-plans.ipd.md` printed
   `✓ CLEAN  no terminal-root plan or Set matches '<filename>'` at EXIT 0, while
-  `aw archive plans 7qx7ys` printed `--- would archive 20260808-0004-06-migrate-existing-plans.ipd.md ->
+  `aw archive plans 7qx7ys` printed `--- would archive 20260808-plans-adopter-06-7qx7ys-migrate-existing-plans.ipd.md ->
   202608/ ---` at exit 0. Same plan, opposite outcome, and the failing form looks like success.
 - **F-02.** `aw archive plans nonexistent-token-xyz` -> the same `✓ CLEAN` banner, EXIT 0.
 - **F-03, the raw-line comparison.** `aw archive plans researchorg` matched nothing;

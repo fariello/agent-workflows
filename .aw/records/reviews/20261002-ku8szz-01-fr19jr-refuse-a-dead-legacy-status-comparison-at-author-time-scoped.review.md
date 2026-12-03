@@ -1,11 +1,9 @@
+---
+subject: fr19jr
+subject_type: ipd
+---
+<!-- aw-managed: review metadata lives in .aw/records/meta/fr19jr.jsonl; use aw show fr19jr; agents read .aw/AGENT_QUICKSTART.md -->
 # Review findings: plan fr19jr
-
-- Subject-Id: fr19jr
-- Subject-Type: ipd
-- Reviewed-At: 2026-10-02
-- Reviewer: opencode/its_direct/pt3-claude-opus-5.5-1m-us
-- Verdict: REVIEWED - OPEN QUESTIONS
-- Findings: PR-001 (HIGH, open), PR-002 (HIGH, open), PR-003 (MEDIUM, fixed), PR-004 (MEDIUM, fixed), PR-005 (LOW, fixed), PR-006 (LOW, fixed), PR-007 (LOW, fixed)
 
 ## Round 1
 

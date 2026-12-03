@@ -18,6 +18,7 @@ import unittest
 from contextlib import redirect_stderr, redirect_stdout
 from pathlib import Path
 
+from agent_workflows import artifact_meta
 from agent_workflows import check_engine as ce
 from agent_workflows import cli
 
@@ -114,12 +115,15 @@ class TestSpecProducer(_RepoTestCase):
         self.assertEqual(len(files), 1, out)
         f = files[0]
         text = f.read_text(encoding="utf-8")
-        # id6 present in the `- Id:` metadata
-        import re
-
-        m = re.search(r"(?m)^- Id:\s*([0-9a-z]{6})\s*$", text)
-        self.assertIsNotNone(m, text)
-        id6 = m.group(1)
+        # id6 present in the YAML mirror and companion log
+        id6 = artifact_meta.read_mirror_id6(text)
+        self.assertIsNotNone(id6, text)
+        assert id6 is not None
+        st = artifact_meta.read(
+            id6, project_context=artifact_meta.legacy_context(self.tmp)
+        )
+        self.assertEqual(st.id6, id6)
+        self.assertEqual(st.type, "spec")
         # filename shape: YYYYMMDD-<id6>-01-<id6>-<slug>.spec.md (setid == its own id6)
         self.assertRegex(f.name, rf"^\d{{8}}-{id6}-01-{id6}-my-spec\.spec\.md$")
         # name-check + content-check clean
@@ -136,18 +140,25 @@ class TestSpecProducer(_RepoTestCase):
 class TestCheckGrandfatherCutover(_RepoTestCase):
     """E-03 / V-03: aw check specs grandfathers pre-cutover, enforces post-cutover."""
 
+    def _materialize_spec(self, filename: str, id6: str, *, when: str = "2026-01-01"):
+        return RecordBuilder(self.tmp).materialize(
+            "spec",
+            id6=id6,
+            destination=f"specs/{filename}",
+            fields={
+                "status": "reviewed",
+                "title": "X",
+                "author": "aw specs",
+                "set": id6,
+                "order": 1,
+            },
+            body="# Spec: X\n\n## Scope\n\nSpec scope.\n",
+            events=[{"op": "note", "message": f"{when} created (aw specs): x"}],
+        )
+
     def test_pre_cutover_legacy_grandfathered(self):
         # A spec dated the day BEFORE the cutover keeps its legacy name conformant.
-        (self.specs / "20260827-1200-01-pre-cutover.spec.md").write_text(
-            RecordBuilder().spec(
-                title="X",
-                when="2026-01-01",
-                status="reviewed",
-                history=["- 2026-01-01 created (aw specs): x"],
-                text_only=True,
-            ),
-            encoding="utf-8",
-        )
+        self._materialize_spec("20260827-1200-01-pre-cutover.spec.md", "sp1001")
         rc, out = self._run(["check", "specs", "names"])
         self.assertEqual(rc, 0, out)
 
@@ -159,16 +170,7 @@ class TestCheckGrandfatherCutover(_RepoTestCase):
         self.assertTrue(ce._spec_requires_id6(at))
 
     def test_post_cutover_legacy_flagged_with_recovery(self):
-        (self.specs / "20260828-1200-01-post-cutover.spec.md").write_text(
-            RecordBuilder().spec(
-                title="X",
-                when="2026-01-01",
-                status="reviewed",
-                history=["- 2026-01-01 created (aw specs): x"],
-                text_only=True,
-            ),
-            encoding="utf-8",
-        )
+        self._materialize_spec("20260828-1200-01-post-cutover.spec.md", "sp1002")
         rc, out = self._run(["check", "specs", "names"])
         self.assertEqual(rc, 1, out)
         # The engine-level drift carries the id6-minting recovery command (the human/agent
@@ -179,16 +181,8 @@ class TestCheckGrandfatherCutover(_RepoTestCase):
         self.assertIn("--to-id6", drift[0].detail)
 
     def test_post_cutover_clustered_ok(self):
-        (self.specs / "20260828-abc123-01-abc123-post.spec.md").write_text(
-            RecordBuilder().spec(
-                title="X",
-                when="2026-08-28",
-                status="reviewed",
-                id6="abc123",
-                history=["- 2026-08-28 created (aw specs): x"],
-                text_only=True,
-            ),
-            encoding="utf-8",
+        self._materialize_spec(
+            "20260828-abc123-01-abc123-post.spec.md", "abc123", when="2026-08-28"
         )
         rc, out = self._run(["check", "specs", "names"])
         self.assertEqual(rc, 0, out)
@@ -199,31 +193,13 @@ class TestCheckGrandfatherCutover(_RepoTestCase):
             '{"cutovers": {"spec_id6": "2026-09-10"}}',
             encoding="utf-8",
         )
-        (self.specs / "20260828-1200-01-post-legacy.spec.md").write_text(
-            RecordBuilder().spec(
-                title="X",
-                when="2026-01-01",
-                status="reviewed",
-                history=["- 2026-01-01 created (aw specs): x"],
-                text_only=True,
-            ),
-            encoding="utf-8",
-        )
+        self._materialize_spec("20260828-1200-01-post-legacy.spec.md", "sp1003")
         # 20260828 is now grandfathered under dynamic 2026-09-10 cutover
         drift = ce.check_names(self.tmp, "specs")
         self.assertEqual(len(drift), 0, drift)
 
         # But a spec dated 20260910 is flagged
-        (self.specs / "20260910-1200-01-post-dynamic.spec.md").write_text(
-            RecordBuilder().spec(
-                title="X",
-                when="2026-01-01",
-                status="reviewed",
-                history=["- 2026-01-01 created (aw specs): x"],
-                text_only=True,
-            ),
-            encoding="utf-8",
-        )
+        self._materialize_spec("20260910-1200-01-post-dynamic.spec.md", "sp1004")
         drift = ce.check_names(self.tmp, "specs")
         self.assertEqual(len(drift), 1, drift)
         self.assertIn("--to-id6", drift[0].detail)
@@ -231,29 +207,11 @@ class TestCheckGrandfatherCutover(_RepoTestCase):
     def test_fallback_to_constant_when_unconfigured(self):
         (self.config_dir / "project.json").unlink()
         # Pre-fallback date is grandfathered
-        (self.specs / "20260827-1200-01-pre-cutover.spec.md").write_text(
-            RecordBuilder().spec(
-                title="X",
-                when="2026-01-01",
-                status="reviewed",
-                history=["- 2026-01-01 created (aw specs): x"],
-                text_only=True,
-            ),
-            encoding="utf-8",
-        )
+        self._materialize_spec("20260827-1200-01-pre-cutover.spec.md", "sp1005")
         drift = ce.check_names(self.tmp, "specs")
         self.assertEqual(len(drift), 0, "pre-cutover grandfathered under fallback")
         # Cutover date itself is flagged under fallback
-        (self.specs / "20260828-1200-01-at-cutover.spec.md").write_text(
-            RecordBuilder().spec(
-                title="X",
-                when="2026-01-01",
-                status="reviewed",
-                history=["- 2026-01-01 created (aw specs): x"],
-                text_only=True,
-            ),
-            encoding="utf-8",
-        )
+        self._materialize_spec("20260828-1200-01-at-cutover.spec.md", "sp1006")
         drift = ce.check_names(self.tmp, "specs")
         self.assertEqual(len(drift), 1, "cutover flagged under fallback")
 
@@ -261,28 +219,37 @@ class TestCheckGrandfatherCutover(_RepoTestCase):
 class TestToId6Rename(_RepoTestCase):
     """E-04/E-05 / V-04/V-05: --to-id6 minting rename + refs + idempotence + fail-loud."""
 
-    def _write_legacy(self, name="20260701-1200-01-legacy.spec.md"):
+    def _write_dated_legacy_spec(self, name="20260701-1200-01-legacy.spec.md"):
         (self.specs / name).write_text(
-            RecordBuilder().spec(
-                title="Legacy",
-                when="2026-07-01",
-                status="reviewed",
-                author="a",
-                history=["- 2026-07-01 created (aw specs): legacy"],
-                raw_fields={"Id": None},
-                text_only=True,
-            ),
+            "# Spec: Legacy\n\n"
+            "- Date: 2026-07-01\n"
+            "- Status: reviewed\n"
+            "- Author: a\n\n"
+            "## Workflow history\n"
+            "- 2026-07-01 created (aw specs): legacy\n\n"
+            "## Scope\n\nLegacy spec.\n",
             encoding="utf-8",
         )
         return self.specs / name
 
     def test_to_id6_preview_then_apply_injects_and_rewrites(self):
-        src = self._write_legacy()
-        citer = self.plans / "20260701-set-01-pl1234-cite.ipd.md"
-        citer.write_text(
-            "# IPD\n\nsee 20260701-1200-01-legacy.spec.md and "
-            ".aw/records/specs/20260701-1200-01-legacy.spec.md\n",
+        (self.config_dir / "project.json").write_text(
+            '{"cutovers": {"spec_id6": "2026-08-28"}, "metadata_schema": 2}\n',
             encoding="utf-8",
+        )
+        src = self._write_dated_legacy_spec()
+        citer = Path(
+            RecordBuilder(self.tmp).plan(
+                id6="pl1234",
+                when="2026-07-01",
+                set="set",
+                order=1,
+                slug="cite",
+                body=(
+                    "## Goal\n\nsee 20260701-1200-01-legacy.spec.md and "
+                    ".aw/records/specs/20260701-1200-01-legacy.spec.md\n"
+                ),
+            )
         )
         self._commit()
 
@@ -301,13 +268,15 @@ class TestToId6Rename(_RepoTestCase):
         new_files = list(self.specs.glob("*.spec.md"))
         self.assertEqual(len(new_files), 1, out)
         new = new_files[0]
-        import re
-
-        m = re.search(
-            r"(?m)^- Id:\s*([0-9a-z]{6})\s*$", new.read_text(encoding="utf-8")
+        new_text = new.read_text(encoding="utf-8")
+        id6 = artifact_meta.read_mirror_id6(new_text)
+        self.assertIsNotNone(id6, new_text)
+        assert id6 is not None
+        st = artifact_meta.read(
+            id6, project_context=artifact_meta.legacy_context(self.tmp)
         )
-        self.assertIsNotNone(m)
-        id6 = m.group(1)
+        self.assertEqual(st.id6, id6)
+        self.assertEqual(st.type, "spec")
         self.assertRegex(new.name, rf"^20260701-{id6}-01-{id6}-legacy\.spec\.md$")
         # both the bare-filename citation and the full-path citation were rewritten
         cite_text = citer.read_text(encoding="utf-8")
@@ -316,18 +285,21 @@ class TestToId6Rename(_RepoTestCase):
         self.assertIn(f".aw/records/specs/{new.name}", cite_text)
 
     def test_to_id6_idempotent_on_clustered_spec(self):
-        # A spec that already carries `- Id:` and a clustered name reuses its id6, no re-mint/rename.
+        # A spec that already carries a YAML mirror id and a clustered name reuses its id6, no re-mint/rename.
         name = "20260701-o3bq8p-01-o3bq8p-legacy.spec.md"
-        (self.specs / name).write_text(
-            RecordBuilder().spec(
-                title="Legacy",
-                when="2026-07-01",
-                status="reviewed",
-                id6="o3bq8p",
-                history=["- 2026-07-01 created (aw specs): legacy"],
-                text_only=True,
-            ),
-            encoding="utf-8",
+        RecordBuilder(self.tmp).materialize(
+            "spec",
+            id6="o3bq8p",
+            destination=f"specs/{name}",
+            fields={
+                "status": "reviewed",
+                "title": "Legacy",
+                "author": "aw specs",
+                "set": "o3bq8p",
+                "order": 1,
+            },
+            body="# Spec: Legacy\n\n## Scope\n\nLegacy.\n",
+            events=[{"op": "note", "message": "2026-07-01 created (aw specs): legacy"}],
         )
         self._commit()
         rc, out = self._run(["rename", "specs", "o3bq8p", "--to-id6"])
@@ -337,7 +309,7 @@ class TestToId6Rename(_RepoTestCase):
         self.assertTrue((self.specs / name).exists())
 
     def test_to_id6_fail_loud_on_unrewritable_path_citation(self):
-        src = self._write_legacy()
+        src = self._write_dated_legacy_spec()
         # a scanned file (a plan) cites the spec by a DIFFERENT directory path.
         bad = self.plans / "20260701-set-01-pl1234-bad.ipd.md"
         bad.write_text(
@@ -372,29 +344,12 @@ class TestToId6DatedLegacyNames(_RepoTestCase):
         self.wt = self.tmp / ".aw" / "records" / "walkthroughs"
         self.wt.mkdir(parents=True)
 
-    def _ids(self, text):
-        import re
-
-        return re.findall(r"(?m)^- Id:\s*([0-9a-z]{6})\s*$", text)
-
     def test_dated_walkthrough_with_bullets_gets_a_clustered_name_and_an_id_bullet(
         self,
     ):
         src = self.wt / "20260821-probe-rescope-walkthrough.walkthrough.md"
         src.write_text(
-            RecordBuilder().walkthrough(
-                when="2026-08-21",
-                body="# Probe\n\n## Why\n\nx\n",
-                raw_fields={
-                    "Id": None,
-                    "Set": None,
-                    "Order": None,
-                    "Target-Id": None,
-                    "Date": "2026-08-21",
-                    "Author": "a",
-                },
-                text_only=True,
-            ),
+            "# Probe\n\n" "- Date: 2026-08-21\n" "- Author: a\n\n" "## Why\n\nx\n",
             encoding="utf-8",
         )
         self._commit()
@@ -403,11 +358,19 @@ class TestToId6DatedLegacyNames(_RepoTestCase):
         )
         self.assertEqual(rc, 0, out)
         (new,) = list(self.wt.glob("*.md"))
-        (id6,) = self._ids(new.read_text(encoding="utf-8"))
+        text = new.read_text(encoding="utf-8")
+        id6 = artifact_meta.read_mirror_id6(text)
+        self.assertIsNotNone(id6, text)
+        assert id6 is not None
         self.assertEqual(
             new.name,
             f"20260821-{id6}-01-{id6}-probe-rescope-walkthrough.walkthrough.md",
         )
+        st = artifact_meta.read(
+            id6, project_context=artifact_meta.legacy_context(self.tmp)
+        )
+        self.assertEqual(st.id6, id6)
+        self.assertEqual(st.type, "walkthrough")
 
     def test_bulletless_file_is_renamed_but_gets_no_id_in_its_body(self):
         body = "# Decision log\n\nAuthor: a\nDate: 2026-08-23\n\n## Decisions\n\nx\n"
@@ -429,10 +392,12 @@ class TestToId6DatedLegacyNames(_RepoTestCase):
         self.assertEqual(new.read_text(encoding="utf-8"), body)
 
     def test_set_or_order_without_to_id6_is_refused_not_a_silent_success(self):
-        src = self.wt / "20260823-probe-decisions.walkthrough.md"
-        src.write_text(
-            RecordBuilder().walkthrough(when="2026-08-23", text_only=True),
-            encoding="utf-8",
+        src = RecordBuilder(self.tmp).materialize(
+            "walkthrough",
+            id6="wt2001",
+            destination="walkthroughs/20260823-probe-decisions.walkthrough.md",
+            fields={"set": "probe", "order": 1, "target_id": "abc123"},
+            body="# Probe\n\nBody.\n",
         )
         self._commit()
         rc, out = self._run(
@@ -455,17 +420,12 @@ class TestToId6DatedLegacyNames(_RepoTestCase):
         )
 
     def test_a_spec_still_gets_its_bullet(self):
-        from agent_workflows import artifact_meta
-
         p = self.specs / "20260701-1200-01-bullet.spec.md"
         p.write_text(
-            RecordBuilder().spec(
-                title="Spec",
-                when="2026-07-01",
-                status="draft",
-                raw_fields={"Id": None, "Date": "2026-07-01", "Author": None},
-                text_only=True,
-            ),
+            "# Spec: Spec\n\n"
+            "- Date: 2026-07-01\n"
+            "- Status: draft\n\n"
+            "## Scope\n\nSpec scope.\n",
             encoding="utf-8",
         )
         self._commit()
@@ -475,9 +435,11 @@ class TestToId6DatedLegacyNames(_RepoTestCase):
         self.assertEqual(rc, 0, out)
         (new,) = list(self.specs.glob("*.spec.md"))
         text = new.read_text(encoding="utf-8")
-        (id6,) = self._ids(text)
+        id6 = artifact_meta.read_mirror_id6(text)
+        self.assertIsNotNone(id6, text)
+        assert id6 is not None
         self.assertEqual(new.name, f"20260701-{id6}-01-{id6}-bullet.spec.md")
-        self.assertIn(f"- Status: draft\n- Id: {id6}\n", text)
+        self.assertIn(f"id: {id6}\nstatus: draft\n", text)
         state = artifact_meta.read(
             id6, project_context=artifact_meta.legacy_context(self.tmp)
         )

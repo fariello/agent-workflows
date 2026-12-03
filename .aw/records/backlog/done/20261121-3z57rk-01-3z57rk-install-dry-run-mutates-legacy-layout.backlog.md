@@ -1,19 +1,13 @@
-- Id: 3z57rk
-- Status: done
-- Graduated-To: 3z57rk
-- Set: 3z57rk
-- Work-Kind: bug
-- Priority: high
-- Summary: aw install --dry-run --no-interactive executes legacy .agents/ to .aw/ migration live on disk
-- Short-Description: aw install --dry-run --no-interactive executes legacy .agents/ to .aw/ migration live on disk
-- Blocks-Release: next
-
+---
+id: 3z57rk
+status: done
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/3z57rk.jsonl; use `aw show 3z57rk`; agents read .aw/AGENT_QUICKSTART.md -->
 > Write and proofread this backlog item per the technical writing standard, `.aw/system/workflows/technical-writing/technical-writing.md` (`.agents/workflows/technical-writing/technical-writing.md` in a legacy-layout install), including requirement 12 (diagrams).
 
-## Workflow history
-- 2026-11-22 done (aw backlog): closed by aw agy run: IPD rznd0q executed (every IPD carrier is executed and this run executed .aw/records/plans/executed/20261121-3z57rk-01-rznd0q-preserve-dry-run-and-non-interactive-invariants-in-legacy-aw.ipd.md); evidence .aw/records/plans/executed/20261121-3z57rk-01-rznd0q-preserve-dry-run-and-non-interactive-invariants-in-legacy-aw.ipd.md
-- 2026-11-21 graduated (aw backlog): graduated by run run-20261121T210815Z-1170144: rznd0q
-- 2026-11-21 created (aw backlog): aw install --dry-run --no-interactive executes legacy .agents/ to .aw/ migration live on disk
+## Summary
+
+aw install --dry-run --no-interactive executes legacy .agents/ to .aw/ migration live on disk
 
 ## Observed behavior
 

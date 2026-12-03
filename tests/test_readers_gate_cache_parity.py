@@ -24,7 +24,7 @@ from unittest.mock import patch
 
 import pytest
 
-from agent_workflows import backlog, cli, plans
+from agent_workflows import artifact_meta, backlog, cli, plans
 from tests.record_builder import RecordBuilder
 
 pytestmark = pytest.mark.core
@@ -218,6 +218,7 @@ def _init_base_repo(tmp_path: Path, name: str) -> Tuple[Path, Dict[str, str]]:
         json.dumps(
             {
                 "schema_version": 2,
+                "metadata_schema": 2,
                 "preset": "private-target",
                 "role": "target",
                 "placements": {
@@ -248,24 +249,92 @@ def _init_base_repo(tmp_path: Path, name: str) -> Tuple[Path, Dict[str, str]]:
     for st in backlog.STATUSES:
         (repo / ".aw" / "records" / "backlog" / st).mkdir(parents=True, exist_ok=True)
 
-    (
-        repo
-        / ".aw"
-        / "records"
-        / "releases"
-        / "20261101-rel001-01-rel001-v1.release.md"
-    ).write_text(
-        RecordBuilder().release(
-            version="1.0.0",
+    builder = RecordBuilder(repo)
+    builder.release(
+        version="1.0.0",
+        when="2026-11-01",
+        id6="rel001",
+        status="planned",
+        set="rel001",
+        order=1,
+        slug="v1",
+        summary="Parity test release",
+    )
+
+    plan_body = (
+        "## Goal\n\n"
+        "Verify gate and setter parity across cache states.\n\n"
+        "## Detailed Implementation Checklist (TODO)\n\n"
+        "- [ ] E-01 Execute check\n"
+        "  - Depends on: none\n"
+        "  - Expected outcome: command output is deterministic\n"
+        "  - Execution state: pending\n\n"
+        "## Project conventions discovered (Step 0)\n\n"
+        "- Core tests run under pytest.\n\n"
+        "## Findings\n\n"
+        "- None.\n\n"
+        "## Proposed changes (ordered, validatable)\n\n"
+        "1. Run gate parity checks.\n\n"
+        "## Deferred / out of scope (with reason)\n\n"
+        "None.\n\n"
+        "## Scope check\n\n"
+        "- Over-scope: none.\n"
+        "- Under-scope: none.\n\n"
+        "## Required tests / validation\n\n"
+        "Run pytest on tests/test_readers_gate_cache_parity.py.\n\n"
+        "## Spec / documentation sync\n\n"
+        "N/A.\n\n"
+        "## Validation and cross-check (verify before reporting done)\n\n"
+        "- [ ] V-01 validates E-01\n"
+        "  - Required evidence: paste pytest output with every case PASSED\n"
+        "  - Observed evidence:\n"
+        "  - Result: pending\n\n"
+        "## Approval and execution gate\n\n"
+        "- Size assessment: standard\n"
+        "- Cohesion rationale: not required"
+    )
+    for pid, st, order, slug in (
+        ("gp0001", "draft", 1, "setter"),
+        ("gp0002", "draft", 2, "untooled"),
+        ("gp0003", "approved", 3, "executed"),
+    ):
+        builder.plan(
+            title=f"Gate Parity Plan {pid}",
             when="2026-11-01",
-            id6="rel001",
-            status="planned",
-            set="rel001 (1.0.0)",
-            order=1,
-            summary="Parity test release",
-            text_only=True,
-        ),
-        encoding="utf-8",
+            plan_role="child",
+            scope_paths="tests/test_readers_gate_cache_parity.py",
+            item_dependencies="none",
+            status=st,
+            work_kind="chore",
+            priority="low",
+            set="gset",
+            order=order,
+            slug=slug,
+            highest_e_allocated="01",
+            author="tester",
+            review_depth="simple",
+            id6=pid,
+            history=[f"- 2026-11-01 {st} (tester): created"],
+            open_questions="None.",
+            body=plan_body,
+            raw_fields={
+                "Concern": f"Verify gate cache parity for {pid}.",
+                "Scope": "Exercise staged git reads and setter transitions across cache states.",
+            },
+        )
+    builder.backlog(
+        id6="gb0001",
+        summary="Gate parity backlog gb0001",
+        when="2026-11-01",
+        status="open",
+        work_kind="bug",
+        priority="high",
+        set="gset",
+        order=1,
+        slug="blocker",
+        blocks_release="next",
+        history=["- 2026-11-01 open (aw backlog): state"],
+        body="## Details\n\nGate parity backlog item.",
     )
 
     paths = {
@@ -277,49 +346,63 @@ def _init_base_repo(tmp_path: Path, name: str) -> Tuple[Path, Dict[str, str]]:
         "backlog_done": ".aw/records/backlog/done/20261101-gset-01-gb0001-blocker.backlog.md",
     }
 
-    (repo / paths["setter_plan"]).write_text(
-        _plan_text(id6="gp0001", status="draft", order=1), encoding="utf-8"
-    )
-    (repo / paths["untooled_plan"]).write_text(
-        _plan_text(id6="gp0002", status="draft", order=2), encoding="utf-8"
-    )
-    (repo / paths["executed_plan"]).write_text(
-        _plan_text(id6="gp0003", status="approved", order=3), encoding="utf-8"
-    )
-    (repo / paths["backlog_open"]).write_text(
-        _backlog_text(id6="gb0001", status="open", blocks_release="next"),
-        encoding="utf-8",
-    )
-
     _git(repo, "add", "-A")
     _git(repo, "commit", "-q", "-m", "seed gate parity fixture")
+    _delete_cache(repo / ".aw" / "state")
     return repo, paths
+
+
+def _flip_mirror_status(path: Path, old_status: str, new_status: str) -> None:
+    text = path.read_text(encoding="utf-8")
+    updated = text.replace(f"status: {old_status}\n", f"status: {new_status}\n", 1)
+    assert updated != text, f"mirror status {old_status!r} not found in {path}"
+    path.write_text(updated, encoding="utf-8")
+
+
+def _append_raw_log_transition(
+    repo: Path, id6: str, old_status: str, new_status: str
+) -> str:
+    log_rel = f".aw/records/meta/{id6}.jsonl"
+    log_path = repo / log_rel
+    existing = [
+        ln for ln in log_path.read_text(encoding="utf-8").splitlines() if ln.strip()
+    ]
+    next_seq = len(existing) + 1
+    ev = artifact_meta.encode_event(
+        {
+            "v": 1,
+            "seq": next_seq,
+            "append": next_seq,
+            "at": "2026-11-02T00:00:00Z",
+            "actor": {"tool": "external-edit"},
+            "op": "transition",
+            "from": old_status,
+            "to": new_status,
+            "message": f"external transition {old_status} -> {new_status}",
+        }
+    )
+    log_path.write_text("\n".join(existing) + "\n" + ev, encoding="utf-8")
+    return log_rel
 
 
 def _build_staged_parity_repo(tmp_path: Path, name: str) -> Tuple[Path, Dict[str, str]]:
     """Build a staged repository exercising all three pre-commit gates and a clean setter target."""
     repo, paths = _init_base_repo(tmp_path, name)
 
-    # 1. Staged untooled status flip (no matching history line) -> ipd-status-untooled-gate refuses.
-    (repo / paths["untooled_plan"]).write_text(
-        _plan_text(id6="gp0002", status="to-review", order=2), encoding="utf-8"
-    )
+    # 1. Staged untooled status flip (mirror edited without log transition) -> ipd-status-untooled-gate refuses.
+    _flip_mirror_status(repo / paths["untooled_plan"], "draft", "to-review")
     _git(repo, "add", paths["untooled_plan"])
 
     # 2. Staged raw move into executed/ (no finalize journal) -> ipd-executed-gate refuses.
     _git(repo, "mv", paths["executed_plan"], paths["executed_plan_dest"])
-    (repo / paths["executed_plan_dest"]).write_text(
-        _plan_text(id6="gp0003", status="executed", order=3), encoding="utf-8"
-    )
+    _flip_mirror_status(repo / paths["executed_plan_dest"], "approved", "executed")
     _git(repo, "add", paths["executed_plan_dest"])
 
     # 3. Staged blocking backlog close to done/ without handoff -> backlog-blocking-close-gate refuses.
     _git(repo, "mv", paths["backlog_open"], paths["backlog_done"])
-    (repo / paths["backlog_done"]).write_text(
-        _backlog_text(id6="gb0001", status="done", blocks_release="next"),
-        encoding="utf-8",
-    )
-    _git(repo, "add", paths["backlog_done"])
+    _flip_mirror_status(repo / paths["backlog_done"], "open", "done")
+    gb_log_rel = _append_raw_log_transition(repo, "gb0001", "open", "done")
+    _git(repo, "add", paths["backlog_done"], gb_log_rel)
 
     return repo, paths
 
@@ -407,7 +490,13 @@ def _cold_gate_references(
         if cmd == "ipd_set_to_review":
             assert rc == 0, f"cold setter failed: stdout={out!r} stderr={err!r}"
             plan_after = (repo / paths["setter_plan"]).read_text(encoding="utf-8")
-            assert "- Status: to-review" in plan_after
+            assert "status: to-review" in plan_after
+            assert (
+                artifact_meta.read(
+                    "gp0001", project_context=artifact_meta.legacy_context(repo)
+                ).status
+                == "to-review"
+            )
         elif cmd == "ipd_status_untooled_gate":
             assert rc == 1, f"expected refusal, got rc={rc}: out={out!r} err={err!r}"
             assert "gp0002" in err
@@ -520,22 +609,16 @@ def test_staged_external_edit_visible_without_rebuild_parity(
         assert rc0 == 0, f"clean {gate_cmd} failed: {err0}"
 
     # Stage external edits directly outside artifact_meta and DO NOT run aw index rebuild.
-    (repo / paths["untooled_plan"]).write_text(
-        _plan_text(id6="gp0002", status="to-review", order=2), encoding="utf-8"
-    )
+    _flip_mirror_status(repo / paths["untooled_plan"], "draft", "to-review")
     _git(repo, "add", paths["untooled_plan"])
 
-    (repo / paths["executed_plan"]).write_text(
-        _plan_text(id6="gp0003", status="executed", order=3), encoding="utf-8"
-    )
+    _flip_mirror_status(repo / paths["executed_plan"], "approved", "executed")
     _git(repo, "add", paths["executed_plan"])
 
     _git(repo, "mv", paths["backlog_open"], paths["backlog_done"])
-    (repo / paths["backlog_done"]).write_text(
-        _backlog_text(id6="gb0001", status="done", blocks_release="next"),
-        encoding="utf-8",
-    )
-    _git(repo, "add", paths["backlog_done"])
+    _flip_mirror_status(repo / paths["backlog_done"], "open", "done")
+    gb_log_rel = _append_raw_log_transition(repo, "gb0001", "open", "done")
+    _git(repo, "add", paths["backlog_done"], gb_log_rel)
 
     rc_u, _, err_u = _run_cli_in_repo(repo, ["ipd-status-untooled-gate"])
     assert rc_u == 1, f"untooled gate missed staged external edit: {err_u!r}"
@@ -558,11 +641,11 @@ def test_staged_external_edit_visible_without_rebuild_parity(
 @pytest.mark.parametrize(
     ("gate_cmd", "corrupt_mode"),
     [
-        ("ipd-status-untooled-gate", "invalid_utf8_md"),
+        ("ipd-status-untooled-gate", "invalid_utf8_log"),
         ("ipd-status-untooled-gate", "corrupt_meta_log"),
-        ("ipd-executed-gate", "invalid_utf8_md"),
+        ("ipd-executed-gate", "invalid_utf8_log"),
         ("ipd-executed-gate", "corrupt_meta_log"),
-        ("backlog-blocking-close-gate", "invalid_utf8_md"),
+        ("backlog-blocking-close-gate", "invalid_utf8_log"),
         ("backlog-blocking-close-gate", "corrupt_meta_log"),
     ],
 )
@@ -572,7 +655,7 @@ def test_invalid_staged_record_fails_closed_parity(
     gate_cmd: str,
     corrupt_mode: str,
 ) -> None:
-    """Replacing a staged blob with an unparseable record makes the gate fail closed naming it."""
+    """Replacing a staged metadata log with unparseable bytes makes the gate fail closed naming it."""
     repo, paths = _clone_template(
         _base_template, tmp_path, f"invalid_{gate_cmd}_{corrupt_mode}"
     )
@@ -586,36 +669,29 @@ def test_invalid_staged_record_fails_closed_parity(
     if gate_cmd in ("ipd-status-untooled-gate", "ipd-executed-gate"):
         target_rel = paths["untooled_plan"]
         target_id = "gp0002"
-        if corrupt_mode == "invalid_utf8_md":
-            (repo / target_rel).write_bytes(b"\xff\xfe\x00\x00unparseable-record")
-            _git(repo, "add", target_rel)
+        (repo / target_rel).write_text(
+            (repo / target_rel).read_text(encoding="utf-8") + "\nBody note.\n",
+            encoding="utf-8",
+        )
+        log_rel = f".aw/records/meta/{target_id}.jsonl"
+        (repo / log_rel).parent.mkdir(parents=True, exist_ok=True)
+        if corrupt_mode == "invalid_utf8_log":
+            (repo / log_rel).write_bytes(b"\xff\xfe\x00\x00unparseable-record")
         else:
-            # Stage a touched plan alongside a corrupt staged meta/<id6>.jsonl log.
-            (repo / target_rel).write_text(
-                (repo / target_rel).read_text(encoding="utf-8") + "\nBody note.\n",
-                encoding="utf-8",
-            )
-            log_rel = f".aw/records/meta/{target_id}.jsonl"
-            (repo / log_rel).parent.mkdir(parents=True, exist_ok=True)
             (repo / log_rel).write_text("{corrupt json line\n", encoding="utf-8")
-            _git(repo, "add", target_rel, log_rel)
+        _git(repo, "add", target_rel, log_rel)
     else:
         target_rel = paths["backlog_done"]
         target_id = "gb0001"
         _git(repo, "mv", paths["backlog_open"], target_rel)
-        if corrupt_mode == "invalid_utf8_md":
-            (repo / target_rel).write_bytes(b"\xff\xfe\x00\x00unparseable-record")
-            _git(repo, "add", target_rel)
+        _flip_mirror_status(repo / target_rel, "open", "done")
+        log_rel = f".aw/records/meta/{target_id}.jsonl"
+        (repo / log_rel).parent.mkdir(parents=True, exist_ok=True)
+        if corrupt_mode == "invalid_utf8_log":
+            (repo / log_rel).write_bytes(b"\xff\xfe\x00\x00unparseable-record")
         else:
-            # Stage a non-blocking close (which would otherwise pass) alongside a corrupt log.
-            (repo / target_rel).write_text(
-                _backlog_text(id6=target_id, status="done", blocks_release=None),
-                encoding="utf-8",
-            )
-            log_rel = f".aw/records/meta/{target_id}.jsonl"
-            (repo / log_rel).parent.mkdir(parents=True, exist_ok=True)
             (repo / log_rel).write_text("{corrupt json line\n", encoding="utf-8")
-            _git(repo, "add", target_rel, log_rel)
+        _git(repo, "add", target_rel, log_rel)
 
     rc, out, err = _run_cli_in_repo(repo, [gate_cmd])
     combined = f"{out}\n{err}"
@@ -732,7 +808,13 @@ def test_offline_ipd_set_to_review_no_host_binaries_no_network(
     )
     assert proc.returncode == 0, f"stderr={proc.stderr}\nstdout={proc.stdout}"
     updated = (repo / paths["setter_plan"]).read_text(encoding="utf-8")
-    assert "- Status: to-review" in updated
+    assert "status: to-review" in updated
+    assert (
+        artifact_meta.read(
+            "gp0001", project_context=artifact_meta.legacy_context(repo)
+        ).status
+        == "to-review"
+    )
 
 
 def test_offline_ipd_executed_gate_no_host_binaries_no_network(

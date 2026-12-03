@@ -1,11 +1,13 @@
+---
+subject: gzhd7t
+subject_type: ipd
+---
+<!-- aw-managed: review metadata lives in .aw/records/meta/gzhd7t.jsonl; use aw show gzhd7t; agents read .aw/AGENT_QUICKSTART.md -->
 # Review: retarget the installer and stop creating a repo-root run-scratch directory, child gzhd7t (Set wfartifacts)
 
-- Subject-Id: gzhd7t
-- Subject-Type: ipd
-- Reviewed-At: 2026-09-12
-- Reviewer: opencode its_direct/pt3-claude-opus-5-1m-us
-- Verdict: APPROVE WITH REVISIONS APPLIED
-- Readiness: go-pending-approval
+## Readiness
+
+go-pending-approval
 
 ## Round 1
 

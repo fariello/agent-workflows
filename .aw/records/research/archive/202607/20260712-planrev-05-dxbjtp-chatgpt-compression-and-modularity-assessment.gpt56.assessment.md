@@ -1,17 +1,13 @@
 ---
 id: dxbjtp
-created: 20260712
-set: planrev
-order: 05
-topic: []
-model: gpt56
-kind: assessment
 status: archive
-outcome: rejected
-summary: Migrated from 20260712-planrev-05-dxbjtp-chatgpt-compression-and-modularity-assessment.gpt56.assessment.md.
-consumed-by: []
 ---
+<!-- aw-managed: metadata lives in .aw/records/meta/dxbjtp.jsonl; use `aw show dxbjtp`; agents read .aw/AGENT_QUICKSTART.md -->
 # Plan Review Compression and Modularity Assessment
+
+## Summary
+
+Migrated from 20260712-planrev-05-dxbjtp-chatgpt-compression-and-modularity-assessment.gpt56.assessment.md.
 
 ## Recommendation
 

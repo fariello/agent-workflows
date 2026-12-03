@@ -1,17 +1,8 @@
-- Id: 1kebul
-- Status: done
-- Graduated-To: runverdict
-- Blocks-Release: next
-- Set: runverdict
-- Priority: medium
-- Work-Kind: bug
-- Summary: Three agy session-log readers use three different tool-name precedences, so one step can be a delegation to one reader and a shell command to another
-
-## Workflow history
-- 2026-10-13 done (aw backlog): closed by aw agy run: IPD n8we3u executed (every IPD carrier is executed and this run executed .aw/records/plans/executed/20261011-runverdict-12-n8we3u-resolve-the-antigravity-tool-name-through-one-shared-precede.ipd.md); evidence .aw/records/plans/executed/20261011-runverdict-12-n8we3u-resolve-the-antigravity-tool-name-through-one-shared-precede.ipd.md
-- 2026-10-12 graduated (aw backlog): graduated by run run-20261012T005606Z-2321569: n8we3u
-- 2026-10-02 created (aw backlog): Three agy session-log readers use three different tool-name precedences, so one step can be a delegation to one reader and a shell command to another
-
+---
+id: 1kebul
+status: done
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/1kebul.jsonl; use `aw show 1kebul`; agents read .aw/AGENT_QUICKSTART.md -->
 FILED by plan `e08ssu` (Order 10, from backlog `2mjfo7`) as the durable carrier for a divergence that plan MEASURES and deliberately does NOT fix, because resolving it changes a published verdict and is outside a de-duplication chore.
 
 WHAT DISAGREES. Three readers answer 'which key names this agy tool call?' three different ways. `agy_runipd.render_agy_event` reads `tool_info.get("name") or step.get("tool_name")`. `agy_view` reads `update.get("tool_name") or info.get("name")`, the OPPOSITE precedence. Both analytics readers (`run_dashboard._agy_line` and `verifier_corroboration.extract_session_commands`) read `tool_name` ONLY and ignore `tool_info.name` entirely. `runner_stop.event_label` reads `info.get("name") or step.get("tool_name") or step.get("step_type")`.
@@ -23,3 +14,7 @@ WHY `bug` AND NOT `chore`. A delegation read as a shell command is exactly the i
 THE SHAPE IS REAL, NOT HYPOTHETICAL. `tool_info.name` is the only name key used in `tests/test_runner_stop_triggers_e2e.py` (`"tool_info": {"name": "run_command"}`), so a live test already constructs the shape both analytics readers ignore.
 
 SHAPE OF THE FIX. Pick ONE precedence, state why, and route all four readers through it; plan `e08ssu` adds the shared primitive `verifier_corroboration.tool_call_from_event` that is the natural home for the decision. Decide deliberately: changing the analytics readers to prefer `tool_info.name` CHANGES a published verdict for the measured shape, so the change needs its own validation rather than riding along with a refactor.
+
+## Summary
+
+Three agy session-log readers use three different tool-name precedences, so one step can be a delegation to one reader and a shell command to another

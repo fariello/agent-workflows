@@ -86,8 +86,11 @@ as it now reads, not merely your own diff. Grep for distinctive tokens of the
 superseded wording (e.g. `PHASE_COMMITTED_INCOMPLETE` in `u23gbn`, where round 3
 corrected E-06 and V-06 but left V-02 demanding an impossible state). If a stale
 sibling belongs to an already executed plan and cannot be edited in place,
-record the contradiction in a dated `## Workflow history` note where readers
-will find it.
+record the contradiction in the current review record and in a follow-up corrective IPD
+(or, for a non-executed sibling, via a same-status note
+`aw ipd set <current-status> <id6> --message "..."`, inspected with `aw show <id6> --history`;
+never hand-edit an executed plan or its metadata log, and do not call `aw ipd set executed`,
+which delegates to `aw ipd finalize`) where readers will find it.
 
 If the approach is fundamentally unsound and cannot be repaired with bounded
 edits, mark `REPLAN`, explain why, and describe the minimum shape of a sound

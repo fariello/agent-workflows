@@ -1,34 +1,19 @@
+---
+id: 6oi2nu
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/6oi2nu.jsonl; use `aw show 6oi2nu`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Make the artifact_meta cache scan every record tree and give id-less records a stable identity
-
-- Date: 2026-11-09
-- Kind: child
-- Concern: Measured 2026-11-07 on a copy of a private `.agents/`-layout repository (`g5hpbb` F-01): `status_set.inventory_all_artifacts` saw 201 records while `artifact_meta.query` saw 0, because the phase-A cache scans only the one records root `project_context` resolves. Id-less records also get a fresh random id6 per process (`g5hpbb` F-05). Plan `g5hpbb` owned both fixes (its E-02, E-03) beside six other items; research `nj8zdp` guidance splits it in round 3 on 2026-11-09.
-- Scope: In `agent_workflows/artifact_meta.py`: scan the same directory set as `selectors.record_dirs` (E-01, from `g5hpbb` E-02) and give an id-less record a stable path-derived identity (E-02, from `g5hpbb` E-03); route every in-module join of a stored path through one helper (E-04); pass the repository root to the scan from the readers and `meta_cli` (E-06); phase-B notes in spec `4sd62s` 5.2a item 3 and the 4.5a `ARTIFACTS` diagram (E-05); and the cache-case test module `tests/test_artifact_meta_shapes.py` (E-03, the `g5hpbb` E-07 subset for those two items). EXCLUDES: discovery and conversion (`3g20ms`), layout stage (`bv4kkj`), the AC-42 proof (`g5hpbb`).
-- Scope-Paths: agent_workflows/artifact_meta.py, agent_workflows/meta_cli.py, tests/test_artifact_meta_shapes.py, .aw/records/specs/approved/20260925-metastore-01-4sd62s-artifact-metadata-store.spec.md, .aw/records/plans/pending/20261109-metastore-103-6oi2nu-make-the-artifact-meta-cache-scan-every-record-tree-and-give.ipd.md
-- Item-Dependencies: executed:dcerjg, executed:9vf2iv
-- Status: executed
-- Readiness: go-pending-approval
-- Review-Depth: complex
-- From-Spec: 4sd62s
-- Work-Kind: feature
-- Priority: high
-- Blocks-Release: next
-- Set: metastore
-- Order: 103
-- Highest E allocated: 06
-- Author: opencode its_direct/pt3-claude-opus-5.5-1m-us
-- Id: 6oi2nu
 
 > Write and proofread this plan per the technical writing standard, `.aw/system/workflows/technical-writing/technical-writing.md` (`.agents/workflows/technical-writing/technical-writing.md` in a legacy-layout install), including requirement 12 (diagrams).
 
-## Workflow history
-- 2026-11-17 executed (aw agy run model=Gemini-4-Hydrogen-High): aw agy run self-finalize: 6oi2nu verified (set metastore, attempt 1).
-- 2026-11-16 approved (aw set): status set to approved
+## Concern
 
-- 2026-11-14 /plan-review (opencode its_direct/pt3-claude-opus-5.5-1m-us): APPROVE WITH REVISIONS APPLIED; PR-001..PR-012 FIXED; review record .aw/records/reviews/20261109-metastore-103-6oi2nu-make-the-artifact-meta-cache-scan-every-record-tree-and-give.review.md
-- 2026-11-14 reviewed (aw set): APPROVE WITH REVISIONS APPLIED; PR-001..PR-012 FIXED
-- 2026-11-09 to-review (opencode its_direct/pt3-claude-opus-5.5-1m-us): split from g5hpbb (round 3, research nj8zdp guidance).
-- 2026-11-09 draft (opencode its_direct/pt3-claude-opus-5.5-1m-us): created.
+Measured 2026-11-07 on a copy of a private `.agents/`-layout repository (`g5hpbb` F-01): `status_set.inventory_all_artifacts` saw 201 records while `artifact_meta.query` saw 0, because the phase-A cache scans only the one records root `project_context` resolves. Id-less records also get a fresh random id6 per process (`g5hpbb` F-05). Plan `g5hpbb` owned both fixes (its E-02, E-03) beside six other items; research `nj8zdp` guidance splits it in round 3 on 2026-11-09.
+
+## Scope
+
+In `agent_workflows/artifact_meta.py`: scan the same directory set as `selectors.record_dirs` (E-01, from `g5hpbb` E-02) and give an id-less record a stable path-derived identity (E-02, from `g5hpbb` E-03); route every in-module join of a stored path through one helper (E-04); pass the repository root to the scan from the readers and `meta_cli` (E-06); phase-B notes in spec `4sd62s` 5.2a item 3 and the 4.5a `ARTIFACTS` diagram (E-05); and the cache-case test module `tests/test_artifact_meta_shapes.py` (E-03, the `g5hpbb` E-07 subset for those two items). EXCLUDES: discovery and conversion (`3g20ms`), layout stage (`bv4kkj`), the AC-42 proof (`g5hpbb`).
 
 ## Goal
 

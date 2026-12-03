@@ -50,22 +50,12 @@ def _setup_repo(root: Path) -> Path:
     (root / ".aw" / "records" / "releases").mkdir(parents=True, exist_ok=True)
     (root / ".aw" / "records" / "reviews").mkdir(parents=True, exist_ok=True)
 
-    rel = (
-        root
-        / ".aw"
-        / "records"
-        / "releases"
-        / "20261001-rel001-01-rel001-v1.release.md"
-    )
-    rel.write_text(
-        RecordBuilder().release(
-            version="1.0.0",
-            id6="rel001",
-            status="planned",
-            summary="Test release",
-            text_only=True,
-        ),
-        encoding="utf-8",
+    RecordBuilder(root).release(
+        version="1.0.0",
+        id6="rel001",
+        when="2026-10-01",
+        status="planned",
+        summary="Test release",
     )
     return root
 
@@ -78,26 +68,16 @@ def _create_spec(
     status: str = "implementing",
 ) -> Path:
     """Create a spec artifact in the appropriate status directory."""
-    path = (
-        repo
-        / ".aw"
-        / "records"
-        / "specs"
-        / status
-        / f"20261002-{set_id}-01-{id6}-test.spec.md"
-    )
-    content = RecordBuilder().spec(
+    return RecordBuilder(repo).spec(
         title=f"Test Spec {id6}",
+        slug="test",
         when="2026-10-02",
         status=status,
         set=set_id,
         id6=id6,
         history=[f"- 2026-10-02 {status} (author): initial spec {status}."],
         body="## Goal\nTest spec goal.",
-        text_only=True,
     )
-    path.write_text(content, encoding="utf-8")
-    return path
 
 
 def _create_executed_plan(
@@ -107,19 +87,13 @@ def _create_executed_plan(
     set_id: str = "setbeta",
 ) -> Path:
     """Create an executed IPD artifact suitable for use as implementation evidence."""
-    path = (
-        repo
-        / ".aw"
-        / "records"
-        / "plans"
-        / "executed"
-        / f"20261002-{set_id}-01-{id6}-test.ipd.md"
-    )
-    content = RecordBuilder().plan(
+    return RecordBuilder(repo).plan(
         title=f"Executed Test Plan {id6}",
+        slug="test",
         when="2026-10-02",
         plan_role="child",
         status="executed",
+        disposition="executed",
         work_kind="chore",
         priority="medium",
         set=set_id,
@@ -127,10 +101,7 @@ def _create_executed_plan(
         id6=id6,
         history=["- 2026-10-02 executed (author): executed plan."],
         body="## Goal\nTest plan goal.",
-        text_only=True,
     )
-    path.write_text(content, encoding="utf-8")
-    return path
 
 
 def _create_backlog_item(
@@ -141,18 +112,11 @@ def _create_backlog_item(
     blocks_release: str | None = "next",
 ) -> Path:
     """Create a backlog item."""
-    path = (
-        repo
-        / ".aw"
-        / "records"
-        / "backlog"
-        / status
-        / f"20261002-setbeta-01-{id6}-test.backlog.md"
-    )
     extra = {"blocks_release": blocks_release} if blocks_release is not None else {}
-    content = RecordBuilder().backlog(
+    return RecordBuilder(repo).backlog(
         id6=id6,
         set="setbeta",
+        slug="test",
         status=status,
         priority="medium",
         work_kind="bug",
@@ -160,11 +124,8 @@ def _create_backlog_item(
         when="2026-10-02",
         history=[f"- 2026-10-02 {status} (author): initial backlog item."],
         body="## Summary\nTest backlog item summary.",
-        text_only=True,
         **extra,
     )
-    path.write_text(content, encoding="utf-8")
-    return path
 
 
 def _find_spec(repo: Path, id6: str) -> Path | None:
@@ -692,8 +653,16 @@ class SpecsEvidenceGateParityTests(unittest.TestCase):
             self.assertEqual(found_a.read_bytes(), orig_bytes)
 
             # (b) aw set done with in-tree review evidence succeeds
-            rev_path = repo / ".aw" / "records" / "reviews" / "20261002-test.review.md"
-            rev_path.write_text("# Review evidence\n", encoding="utf-8")
+            _create_executed_plan(repo, id6="ex0001")
+            rev_path = RecordBuilder(repo).review(
+                subject="ex0001",
+                set="setbeta",
+                order=1,
+                subject_type="ipd",
+                reviewed_at="2026-10-02",
+                reviewer="tester",
+                verdict="APPROVE",
+            )
             rel_ev = str(rev_path.relative_to(repo))
 
             out_b, err_b = io.StringIO(), io.StringIO()

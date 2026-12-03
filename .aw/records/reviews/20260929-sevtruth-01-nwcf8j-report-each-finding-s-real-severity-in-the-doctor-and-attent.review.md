@@ -1,10 +1,9 @@
+---
+subject: nwcf8j
+subject_type: ipd
+---
+<!-- aw-managed: review metadata lives in .aw/records/meta/nwcf8j.jsonl; use aw show nwcf8j; agents read .aw/AGENT_QUICKSTART.md -->
 # Review findings: plan nwcf8j
-
-- Subject-Id: nwcf8j
-- Subject-Type: ipd
-- Reviewed-At: 2026-09-30
-- Reviewer: opencode/its_direct/pt3-claude-opus-5-1m-us
-- Verdict: APPROVE WITH REVISIONS APPLIED
 
 ## Round 1
 

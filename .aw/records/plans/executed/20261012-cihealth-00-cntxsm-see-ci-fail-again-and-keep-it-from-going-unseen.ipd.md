@@ -1,36 +1,17 @@
+---
+id: cntxsm
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/cntxsm.jsonl; use `aw show cntxsm`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: See CI fail again and keep it from going unseen
 
-- Date: 2026-10-12
-- Kind: orchestrator
-- Concern: GitHub CI (`.github/workflows/tests.yml`) has failed on every push since 2026-09-27: the last green run is `f69ad318a`, and 1,623 first-parent commits have landed on main since (measured 2026-10-12 with `gh run list --workflow tests.yml`). Nothing on this machine reads CI, so nobody saw it. Separately, plan `l85xvi` proposed gating stale spec line pointers in CI, which would add one more check that nobody sees.
-- Scope: Coordinates four children. Order 01 makes CI pass again. Order 02 adds a periodic checkup (every N main commits, default 100) that reads CI's result and runs slow checks, shown by `aw attention` and `aw doctor`. Order 03 makes runs refuse to start new work when CI has not passed in N commits, with an override. Order 04 refuses to merge a lane that makes a spec line pointer stale, replacing `l85xvi`'s CI step.
-- Scope-Paths: .aw/records/plans/pending/20261012-cihealth-00-cntxsm-see-ci-fail-again-and-keep-it-from-going-unseen.ipd.md
-- Item-Dependencies: none
-- Status: executed
-- Readiness: go-pending-approval
-- Coverage: pass
-- Coverage-Fingerprint: 19c82327d4c18f7cf5d867b27cf28b64d438e9ab65f16e94399570f670ae6253
-- Coverage-Checked: 2026-10-12 by uri/its_direct/pt3-claude-opus-5.5-1m-us
-- Work-Kind: bug
-- Priority: high
-- From-Backlog: 5st6e5
-- Blocks-Release: next
-- Set: cihealth
-- Order: 0
-- Highest E allocated: 04
-- Author: opencode model=its_direct/pt3-claude-opus-5.5-1m-us
-- Id: cntxsm
+## Concern
 
-## Workflow history
-- 2026-10-14 executed (aw agy run model=Gemini-3.8-Flash-High): RETIRED as the orchestrator rollup step of a runner Set completion, not executed by an agent: every child of Set cihealth reached executed, so the runner (run run-20261014T055521Z-2108793) retired this Order-0 plan as bookkeeping. Its own E-*/V-* items were NOT performed; the runner superseded them by enforcing the ordering, the isolation and the per-child merge gate. Justifying children: ezyb4a, n7xlhm, s4z5n8, mnwkqu.
-- 2026-10-13 approved (aw set): status set to approved
-- 2026-10-13 reviewed (opencode/its_direct/pt3-claude-opus-5.5-1m-us): plan-review: APPROVE WITH REVISIONS APPLIED
-- 2026-10-12 coverage pass (aw oc run): fingerprint 19c82327d4c1, model uri/its_direct/pt3-claude-opus-5.5-1m-us
-- 2026-10-13 /plan-review (opencode/its_direct/pt3-claude-opus-5.5-1m-us): APPROVE WITH REVISIONS APPLIED; PR-001, PR-002, PR-003, PR-004. Verified at HEAD fbb2e3799: last tests.yml success is f69ad318a (2026-09-27) and the latest ten completed runs failed; child table ids, Orders and edges match the four children (all reviewed); fz3i3m approved with executed deps; l85xvi superseded; aw ipd coverage ready. Gate now carries the execution contract; E-02 dependency aligned to the table; V-01 requires the green run to contain ezyb4a; exemption mechanism named.
-- 2026-10-12 coverage pass (aw oc run): fingerprint dff6b6f0823d, model uri/its_direct/pt3-claude-opus-5.5-1m-us
-- 2026-10-12 coverage pass (aw oc run): fingerprint 42fdec4fde44, model uri/its_direct/pt3-claude-opus-5.5-1m-us
-- 2026-10-12 to-review (opencode its_direct/pt3-claude-opus-5.5-1m-us): authored during /plan-review of Set gradfix, from the maintainer's design ruling of 2026-10-12 (periodic checkup every 100 commits, shown in aw attention/doctor, overridable hard stop, stale pointers gated at the runner merge check).
-- 2026-10-12 draft (opencode model=its_direct/pt3-claude-opus-5.5-1m-us): created.
+GitHub CI (`.github/workflows/tests.yml`) has failed on every push since 2026-09-27: the last green run is `f69ad318a`, and 1,623 first-parent commits have landed on main since (measured 2026-10-12 with `gh run list --workflow tests.yml`). Nothing on this machine reads CI, so nobody saw it. Separately, plan `l85xvi` proposed gating stale spec line pointers in CI, which would add one more check that nobody sees.
+
+## Scope
+
+Coordinates four children. Order 01 makes CI pass again. Order 02 adds a periodic checkup (every N main commits, default 100) that reads CI's result and runs slow checks, shown by `aw attention` and `aw doctor`. Order 03 makes runs refuse to start new work when CI has not passed in N commits, with an override. Order 04 refuses to merge a lane that makes a spec line pointer stale, replacing `l85xvi`'s CI step.
 
 ## Goal
 

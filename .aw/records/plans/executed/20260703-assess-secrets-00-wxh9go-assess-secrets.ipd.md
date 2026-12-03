@@ -1,13 +1,21 @@
+---
+id: wxh9go
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/wxh9go.jsonl; use `aw show wxh9go`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Assess secrets - committed secrets and sensitive data in ai-coding
 
-- Date: 2026-07-03
-- Concern: secrets (committed secrets/keys/PII/PHI, working tree + git history)
-- Scope: whole repository (working tree + full git history)
-- Status: EXECUTED 2026-07-03 (approved by user; Steps 1-4 done, validated). Cross-checked with `gitleaks detect` over full history: no leaks found.
-- Author: assess-secrets workflow (agent)
-- Id: wxh9go
-- Set: assess-secrets (assess secrets)
-- Order: 0
+## Concern
+
+secrets (committed secrets/keys/PII/PHI, working tree + git history)
+
+## Scope
+
+whole repository (working tree + full git history)
+
+## Status-Note
+
+2026-07-03 (approved by user; Steps 1-4 done, validated). Cross-checked with `gitleaks detect` over full history: no leaks found.
 
 ## Goal
 

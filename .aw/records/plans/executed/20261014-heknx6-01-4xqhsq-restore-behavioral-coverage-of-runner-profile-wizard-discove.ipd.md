@@ -1,29 +1,17 @@
+---
+id: 4xqhsq
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/4xqhsq.jsonl; use `aw show 4xqhsq`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Restore behavioral coverage of runner_profile_wizard discovery-failure reporting and manual-entry flows
 
-- Date: 2026-10-14
-- Kind: child
-- Concern: `runner_profile_wizard` guarantees (module docstring behavior 1) that a failed model discovery is reported with its NAMED reason and falls through to EXACT MANUAL ENTRY rather than refusing or green-washing, and that manual entry is always reachable, schema-validated, and bounded; the behavioral tests for these flows were deleted with `tests/test_runner_profile_wizard.py` in `19313eed`, and the only surviving coverage (`tests/test_cli.py` `test_wizard_failure_is_reported_not_raised`) mocks `run_session` away entirely, so a regression in either flow would now go undetected.
-- Scope: Add one new behavioral test module driving `runner_profile_wizard._report_catalog`, `select_model`, `ask_model_manual` and `run_wizard` through a scripted injected `WizardIO` (no TTY, no OpenCode, no user config), asserting on emitted lines, returned models, `WizardResult` fields and store write counts; then update the stale "no live guard currently asserts these five behaviors" remark in the module docstring to name the new module for behavior 1 and manual entry.
-- Scope-Paths: tests/test_runner_profile_wizard_discovery.py, agent_workflows/runner_profile_wizard.py, .aw/records/plans/pending/20261014-heknx6-01-4xqhsq-restore-behavioral-coverage-of-runner-profile-wizard-discove.ipd.md
-- Item-Dependencies: none
-- Status: executed
-- Readiness: go-pending-approval
-- Work-Kind: chore
-- Priority: low
-- From-Backlog: heknx6
-- Set: heknx6
-- Order: 1
-- Highest E allocated: 03
-- Author: opencode
-- Id: 4xqhsq
+## Concern
 
-## Workflow history
-- 2026-10-16 executed (aw agy run model=Gemini-3.8-Flash-High): aw agy run self-finalize: 4xqhsq verified (set heknx6, attempt 1).
-- 2026-10-15 approved (aw set): status set to approved
-- 2026-10-15 reviewed (aw set): /plan-review: APPROVE WITH REVISIONS APPLIED; PR-001..PR-004
-- 2026-10-15 /plan-review (opencode its_direct/pt3-claude-opus-5.5-1m-us): APPROVE WITH REVISIONS APPLIED; PR-001..PR-004 fixed (review record 20261014-heknx6-01-4xqhsq)
-- 2026-10-14 draft (opencode): created.
-- 2026-10-14 to-review (opencode): authored from backlog heknx6; review-ready.
+`runner_profile_wizard` guarantees (module docstring behavior 1) that a failed model discovery is reported with its NAMED reason and falls through to EXACT MANUAL ENTRY rather than refusing or green-washing, and that manual entry is always reachable, schema-validated, and bounded; the behavioral tests for these flows were deleted with `tests/test_runner_profile_wizard.py` in `19313eed`, and the only surviving coverage (`tests/test_cli.py` `test_wizard_failure_is_reported_not_raised`) mocks `run_session` away entirely, so a regression in either flow would now go undetected.
+
+## Scope
+
+Add one new behavioral test module driving `runner_profile_wizard._report_catalog`, `select_model`, `ask_model_manual` and `run_wizard` through a scripted injected `WizardIO` (no TTY, no OpenCode, no user config), asserting on emitted lines, returned models, `WizardResult` fields and store write counts; then update the stale "no live guard currently asserts these five behaviors" remark in the module docstring to name the new module for behavior 1 and manual entry.
 
 ## Goal
 

@@ -1,25 +1,17 @@
+---
+id: k99n3m
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/k99n3m.jsonl; use `aw show k99n3m`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: CLI verbs aw config add remove show var and is in with conf alias
 
-- Date: 2026-08-29
-- Kind: child
-- Concern: Provide array mutation and inspection verbs (add, remove, is in), single-variable show, and conf alias for aw config.
-- Scope: Array helpers in config.py, CLI subcommands add/remove/show/is in cli.py, "conf" alias in parser, and comprehensive tests.
-- Scope-Paths: agent_workflows/config.py, agent_workflows/cli.py, tests/test_config.py
-- Item-Dependencies: none
-- Status: executed
-- Set: cfgverbs
-- Order: 2
-- Highest E allocated: 03
-- Author: antigravity
-- Id: k99n3m
+## Concern
 
-## Workflow history
-- 2026-08-30 executed (antigravity): Implemented array mutation and inspection verbs add, remove, is in, show var, and conf alias [Scope reconciliation - in-scope-unmodified agent_workflows/cli.py: acknowledged; in-scope-unmodified agent_workflows/config.py: acknowledged; in-scope-unmodified tests/test_config.py: acknowledged]
-- 2026-08-30 approved (aw set, --by-human): User requested add, remove, is in, show var, and conf alias
-- 2026-08-30 reviewed (aw set): plan authored
+Provide array mutation and inspection verbs (add, remove, is in), single-variable show, and conf alias for aw config.
 
-- 2026-08-29 draft (antigravity): created.
-- 2026-08-29 to-review (antigravity): authored complete plan.
+## Scope
+
+Array helpers in config.py, CLI subcommands add/remove/show/is in cli.py, "conf" alias in parser, and comprehensive tests.
 
 ## Goal
 

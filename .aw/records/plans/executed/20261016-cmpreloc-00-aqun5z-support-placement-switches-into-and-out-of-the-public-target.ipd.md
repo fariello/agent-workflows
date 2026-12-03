@@ -1,36 +1,17 @@
+---
+id: aqun5z
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/aqun5z.jsonl; use `aw show aqun5z`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Support placement switches into and out of the public-target-private-companion preset
 
-- Date: 2026-10-16
-- Kind: orchestrator
-- Concern: Backlog `n9vd2h`, deferred from Set `cfgreloc` (backlog `ui1aln`): the cfgreloc placement switch relocates config, durable state and records between the target and `AW_HOME`, but a switch into or out of `public-target-private-companion` also has to stage into or out of a second git repository (the companion) and attach or detach a companion identity (`storage.attach_companion`/`storage.detach_companion`). Those switches keep refusing (cfgreloc planner blocker `companion-unsupported`, plan `xvlemm` E-02; refusal message naming `n9vd2h`, plan `ozr356` E-01). This Set adds them on top of the cfgreloc planner, executor and CLI.
-- Scope: Orchestration only: sequence the three children below and confirm each reaches `executed`. No code, test, spec or record work of its own.
-- Scope-Paths: .aw/records/plans/pending/20261016-cmpreloc-00-aqun5z-support-placement-switches-into-and-out-of-the-public-target.ipd.md
-- Item-Dependencies: none
-- Status: executed
-- Readiness: go-pending-approval
-- Coverage: pass
-- Coverage-Fingerprint: 90b83754d0a96fd787e8c0e1fe51517060b0acc8c5e18361ebc27834cf51a405
-- Coverage-Checked: 2026-10-16 by uri/its_direct/pt3-claude-opus-5.5-1m-us
-- Work-Kind: feature
-- Priority: low
-- From-Backlog: n9vd2h
-- Set: cmpreloc
-- Order: 0
-- Highest E allocated: 03
-- Author: opencode
-- Id: aqun5z
+## Concern
 
-## Workflow history
-- 2026-10-17 executed (aw agy run model=Gemini-3.8-Flash-High): RETIRED as the orchestrator rollup step of a runner Set completion, not executed by an agent: every child of Set cmpreloc reached executed, so the runner (run run-20261017T051054Z-101189) retired this Order-0 plan as bookkeeping. Its own E-*/V-* items were NOT performed; the runner superseded them by enforcing the ordering, the isolation and the per-child merge gate. Justifying children: xc8nae, fo08zx, y1e2m9.
-- 2026-10-16 approved (aw set): status set to approved
-- 2026-10-16 cross-reference (opencode, from /plan-review of fo08zx PR-001): ownership of the interim `companion-unsupported` blocker re-assigned: `fo08zx` E-06 adds an `allow_companion=True` library opt-in, `y1e2m9` removes the blocker from the default path; completion criteria and child rows reconciled.
-- 2026-10-16 coverage pass (aw oc run): fingerprint 90b83754d0a9, model uri/its_direct/pt3-claude-opus-5.5-1m-us
-- 2026-10-16 reviewed (opencode/its_direct/pt3-claude-opus-5.5-1m-us): APPROVE WITH REVISIONS APPLIED; PR-001, PR-002, PR-003, PR-004
+Backlog `n9vd2h`, deferred from Set `cfgreloc` (backlog `ui1aln`): the cfgreloc placement switch relocates config, durable state and records between the target and `AW_HOME`, but a switch into or out of `public-target-private-companion` also has to stage into or out of a second git repository (the companion) and attach or detach a companion identity (`storage.attach_companion`/`storage.detach_companion`). Those switches keep refusing (cfgreloc planner blocker `companion-unsupported`, plan `xvlemm` E-02; refusal message naming `n9vd2h`, plan `ozr356` E-01). This Set adds them on top of the cfgreloc planner, executor and CLI.
 
-- 2026-10-16 coverage pass (aw oc run): fingerprint 13badcceab78, model uri/its_direct/pt3-claude-opus-5.5-1m-us
-- 2026-10-16 coverage pass (aw oc run): fingerprint a583eeb0933c, model uri/its_direct/pt3-claude-opus-5.5-1m-us
-- 2026-10-16 draft (opencode): created.
-- 2026-10-16 to-review (opencode): authored review-ready orchestrator of Set cmpreloc graduating backlog n9vd2h.
+## Scope
+
+Orchestration only: sequence the three children below and confirm each reaches `executed`. No code, test, spec or record work of its own.
 
 ## Goal
 

@@ -1,30 +1,17 @@
+---
+id: 7pnneh
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/7pnneh.jsonl; use `aw show 7pnneh`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Emit a conformant agent record from the bare aw upgrade-test group instead of an argparse usage block
 
-- Date: 2026-10-02
-- Kind: child
-- Concern: `aw upgrade-test` WITH NO SUBCOMMAND WRITES 2059 BYTES OF ARGPARSE HELP TO STDOUT AND EXITS 2, ON THE `--agent` SURFACE AS WELL AS THE HUMAN ONE, while `command_surface.COMMAND_INVENTORY` declares that same command `agent_record_kind="result"`, `command_class="read"`, `human_recipe="status"`, `exit_contract=(0, 1, 2)`. Every one of those four values is false about the shipped behavior: no record of any kind is emitted, nothing is read, no status is rendered, and exit 0 and 1 are both unreachable. The cost is concrete and falls on automation: a caller that passes `--agent` and parses stdout as JSONL gets a help page, so it cannot distinguish "this group needs a subcommand" from a crash, and the `exit` parity rule in `docs/cli-output-contract.md` Section 4 (which requires a record's embedded `exit` to equal the process exit code) has no record to apply to. This is not a latent mismatch: `aw upgrade-test` is the ONLY family root in the whole CLI that behaves this way while ALSO being declared, and 18 of the 21 other roots already emit a schema-valid `cannot-run` error record on the same bare invocation, so the correct behavior is already shipped 18 times over and this one site simply does not call it. The declaration was added by commit `648597285` (2026-09-26) when the harness graduated from `tools/aw_upgrade_test.py`; the handler's `print_help()` branch came with it. Filed by plan `f36de0`'s review (PR-203), which measured the usage block and refused to launder it into `EXEMPTION_REGISTRY`'s `sanctioned_raw` category, writing instead "if the executor judges a group-without-subcommand should emit an `error` record, that is a REAL defect ... NOT a `sanctioned_raw` entry that would launder it".
-- Scope: IN: (1) replace the bespoke `print_help()`-then-`return 2` branch in `cli._dispatch`'s `upgrade-test` arm with the shared `cli._show_family_help` helper that the other 18 roots already use, so the `--agent` surface emits a schema-valid `cannot-run` error record and the human surface keeps its help page plus gains a next-action line; (2) DELETE the `upgrade-test` root declaration from `COMMAND_INVENTORY`, because a family root is not a parser leaf and `COMMAND_INVENTORY` declares leaves, which is why no other root is declared; (3) delete the now-dead `EXEMPTION_REGISTRY["upgrade-test"]` entry whose citation is this item; (4) add a behavioral test driving the bare group as a real subprocess on both surfaces. OUT: this plan does NOT change any of the six `upgrade-test` SUBCOMMANDS, their declarations, or `agent_workflows/upgrade_rehearsal.py`; it does NOT touch `tools/aw_upgrade_test.py`, whose own parser already uses `required=True`; it does NOT change `_show_family_help` itself, nor any other family root; it does NOT fix the two OTHER non-conforming roots this plan measured (`runs` and `config exclude`, see F-10, each handed off to a filed item); and it does NOT widen `agent_schema.VALID_OUTCOMES`, add a `command_class`, or change `required_scenarios`.
-- Scope-Paths: agent_workflows/cli.py, agent_workflows/command_surface.py, tests/conformance_matrix.py, tests/test_aw_upgrade_test.py
-- Item-Dependencies: none
-- Status: executed
-- Readiness: go-pending-approval
-- Work-Kind: bug
-- Priority: low
-- From-Backlog: lbbo9s
-- Blocks-Release: next
-- Set: lbbo9s
-- Order: 1
-- Highest E allocated: 05
-- Author: opencode its_direct/pt3-claude-opus-5-1m-us
-- Id: 7pnneh
+## Concern
 
-## Workflow history
-- 2026-10-03 executed (aw agy run model=Gemini-3.8-Flash-High): aw agy run self-finalize: 7pnneh verified (set lbbo9s, attempt 1).
-- 2026-10-03 approved (aw set): status set to approved
-- 2026-10-02 reviewed (aw set): /plan-review (opencode its_direct/pt3-claude-opus-5.5-1m-us): APPROVE WITH REVISIONS APPLIED; PR-001..PR-005. Re-verified at lane HEAD f035f874c: defect reproduces (rc 2, 39 stdout lines on --agent), declaration present, EXEMPTION_REGISTRY 27, universe 42, declared_absent ['prompts set','upgrade-test']. Fixed: handler site is cli._dispatch not cli.main; --json parity with sibling roots stated and evidenced; registry and universe bars re-derived as before/after deltas since siblings vfv2db and gm9baj edit the same file; subprocess test pinned to cwd=REPO_ROOT and its convention citation corrected; OQ owners and lifecycle ownership fixed; CHANGELOG decision confirmed by git tag --contains. Review record: .aw/records/reviews/20261002-lbbo9s-01-7pnneh-emit-a-conformant-agent-record-from-the-bare-aw-upgrade-test.review.md.
+`aw upgrade-test` WITH NO SUBCOMMAND WRITES 2059 BYTES OF ARGPARSE HELP TO STDOUT AND EXITS 2, ON THE `--agent` SURFACE AS WELL AS THE HUMAN ONE, while `command_surface.COMMAND_INVENTORY` declares that same command `agent_record_kind="result"`, `command_class="read"`, `human_recipe="status"`, `exit_contract=(0, 1, 2)`. Every one of those four values is false about the shipped behavior: no record of any kind is emitted, nothing is read, no status is rendered, and exit 0 and 1 are both unreachable. The cost is concrete and falls on automation: a caller that passes `--agent` and parses stdout as JSONL gets a help page, so it cannot distinguish "this group needs a subcommand" from a crash, and the `exit` parity rule in `docs/cli-output-contract.md` Section 4 (which requires a record's embedded `exit` to equal the process exit code) has no record to apply to. This is not a latent mismatch: `aw upgrade-test` is the ONLY family root in the whole CLI that behaves this way while ALSO being declared, and 18 of the 21 other roots already emit a schema-valid `cannot-run` error record on the same bare invocation, so the correct behavior is already shipped 18 times over and this one site simply does not call it. The declaration was added by commit `648597285` (2026-09-26) when the harness graduated from `tools/aw_upgrade_test.py`; the handler's `print_help()` branch came with it. Filed by plan `f36de0`'s review (PR-203), which measured the usage block and refused to launder it into `EXEMPTION_REGISTRY`'s `sanctioned_raw` category, writing instead "if the executor judges a group-without-subcommand should emit an `error` record, that is a REAL defect ... NOT a `sanctioned_raw` entry that would launder it".
 
-- 2026-10-02 to-review (opencode its_direct/pt3-claude-opus-5-1m-us): authored from open backlog item `lbbo9s`; every finding measured in lane `lbbo9s` at HEAD `b8e1e0157`.
-- 2026-10-02 draft (opencode its_direct/pt3-claude-opus-5-1m-us): created.
+## Scope
+
+IN: (1) replace the bespoke `print_help()`-then-`return 2` branch in `cli._dispatch`'s `upgrade-test` arm with the shared `cli._show_family_help` helper that the other 18 roots already use, so the `--agent` surface emits a schema-valid `cannot-run` error record and the human surface keeps its help page plus gains a next-action line; (2) DELETE the `upgrade-test` root declaration from `COMMAND_INVENTORY`, because a family root is not a parser leaf and `COMMAND_INVENTORY` declares leaves, which is why no other root is declared; (3) delete the now-dead `EXEMPTION_REGISTRY["upgrade-test"]` entry whose citation is this item; (4) add a behavioral test driving the bare group as a real subprocess on both surfaces. OUT: this plan does NOT change any of the six `upgrade-test` SUBCOMMANDS, their declarations, or `agent_workflows/upgrade_rehearsal.py`; it does NOT touch `tools/aw_upgrade_test.py`, whose own parser already uses `required=True`; it does NOT change `_show_family_help` itself, nor any other family root; it does NOT fix the two OTHER non-conforming roots this plan measured (`runs` and `config exclude`, see F-10, each handed off to a filed item); and it does NOT widen `agent_schema.VALID_OUTCOMES`, add a `command_class`, or change `required_scenarios`.
 
 ## Goal
 

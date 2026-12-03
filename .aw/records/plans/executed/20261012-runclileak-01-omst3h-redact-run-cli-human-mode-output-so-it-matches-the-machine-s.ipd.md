@@ -1,30 +1,17 @@
+---
+id: omst3h
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/omst3h.jsonl; use `aw show omst3h`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Redact run_cli human-mode output so it matches the machine surface
 
-- Date: 2026-10-12
-- Kind: child
-- Concern: `agent_workflows/run_cli.py` module docstring Contract block states "Redacts sensitive values in both human and machine outputs", but redaction is wired ONLY into `run_cli._emit_machine` (via `run_cli._redact_output`). Every human-mode `print(` in the module, including `run_cli._emit_error`'s `print(f"error: {message}")`, writes unredacted text, so a credential embedded in a target path or in ledger content is masked under `--agent` and printed verbatim in the human stream a person copies into bug reports and transcripts (backlog `94op6l`).
-- Scope: Route every human-mode stdout write in `agent_workflows/run_cli.py` through one redacting helper that applies the same `run_cli._redact_output` the machine path uses, add behavioral tests that drive the real CLI and prove a token is absent from human output on every leaf and for ledger-content secrets, and record the fix in the CHANGELOG. The docstring bullet is KEPT (it becomes true); the redaction pattern set itself is not widened.
-- Scope-Paths: agent_workflows/run_cli.py, tests/test_run_cli_human_redaction.py, CHANGELOG.md, .aw/records/plans/pending/20261012-runclileak-01-omst3h-redact-run-cli-human-mode-output-so-it-matches-the-machine-s.ipd.md
-- Item-Dependencies: none
-- Status: executed
-- Readiness: go-pending-approval
-- Work-Kind: security
-- Priority: medium
-- From-Backlog: 94op6l
-- Blocks-Release: next
-- Set: runclileak
-- Order: 1
-- Highest E allocated: 04
-- Author: opencode
-- Id: omst3h
+## Concern
 
-## Workflow history
-- 2026-10-13 executed (aw agy run model=Gemini-3.8-Flash-High): aw agy run self-finalize: omst3h verified (set runclileak, attempt 1).
-- 2026-10-12 approved (aw set): status set to approved
+`agent_workflows/run_cli.py` module docstring Contract block states "Redacts sensitive values in both human and machine outputs", but redaction is wired ONLY into `run_cli._emit_machine` (via `run_cli._redact_output`). Every human-mode `print(` in the module, including `run_cli._emit_error`'s `print(f"error: {message}")`, writes unredacted text, so a credential embedded in a target path or in ledger content is masked under `--agent` and printed verbatim in the human stream a person copies into bug reports and transcripts (backlog `94op6l`).
 
-- 2026-10-12 reviewed (opencode/its_direct/pt3-claude-opus-5.5-1m-us): APPROVE WITH REVISIONS APPLIED; PR-001, PR-002, PR-003, PR-004, PR-005, PR-006
-- 2026-10-12 draft (opencode): created.
-- 2026-10-12 to-review (opencode): authored from backlog 94op6l; leak re-measured at authoring HEAD on all seven read leaves.
+## Scope
+
+Route every human-mode stdout write in `agent_workflows/run_cli.py` through one redacting helper that applies the same `run_cli._redact_output` the machine path uses, add behavioral tests that drive the real CLI and prove a token is absent from human output on every leaf and for ledger-content secrets, and record the fix in the CHANGELOG. The docstring bullet is KEPT (it becomes true); the redaction pattern set itself is not widened.
 
 ## Goal
 

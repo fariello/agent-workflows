@@ -1,17 +1,8 @@
-- Id: jnpl08
-- Status: done
-- Graduated-To: jnpl08
-- Blocks-Release: next
-- Set: jnpl08
-- Priority: medium
-- Work-Kind: bug
-- Summary: research_contract.parse_frontmatter accepts a duplicated YAML key with last-wins semantics, so a record with two status keys parses as valid rather than reporting the duplication; the bullet trees' sibling rule 7ohskw flags a duplicated metadata bullet and the YAML dialect has no equivalent
-
-## Workflow history
-- 2026-10-03 done (aw backlog): closed by aw agy run: IPD 7d4bgs executed (every IPD carrier is executed and this run executed .aw/records/plans/executed/20261002-jnpl08-01-7d4bgs-report-a-repeated-research-front-matter-key-instead-of-silen.ipd.md); evidence .aw/records/plans/executed/20261002-jnpl08-01-7d4bgs-report-a-repeated-research-front-matter-key-instead-of-silen.ipd.md
-- 2026-10-02 graduated (aw backlog): graduated by run run-20261001T221834Z-1991716: 7d4bgs
-- 2026-10-01 created (aw backlog): research_contract.parse_frontmatter accepts a duplicated YAML key with last-wins semantics, so a record with two status keys parses as valid rather than reporting the duplication; the bullet trees' sibling rule 7ohskw flags a duplicated metadata bullet and the YAML dialect has no equivalent
-
+---
+id: jnpl08
+status: done
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/jnpl08.jsonl; use `aw show jnpl08`; agents read .aw/AGENT_QUICKSTART.md -->
 FILED WHILE AUTHORING plan `deftzy` (Set `7w6zsl`), which closes the research write paths that can CREATE a duplicate key but deliberately leaves the reader's behavior alone.
 
 MEASURED 2026-10-01 in a lane at HEAD `9e813570a`.
@@ -25,3 +16,7 @@ ONE BOUND WORTH RECORDING, because it shows the reader is not uniformly blind: a
 THE SIBLING DIALECT IS GETTING THIS RULE SEPARATELY. Pending plan `7ohskw` adds a duplicated-metadata-bullet finding for the bullet trees. The YAML dialect has no equivalent and this item is that equivalent, so the two should agree on rule id and severity rather than minting two vocabularies for one defect class.
 
 WHY IT IS NOT FOLDED INTO `deftzy`: changing the shared reader's behavior (or adding a checker rule over it) affects every research consumer at once (`research_index`, `research_archive`, `selectors`, `attention`, `releases`), which is a cross-cutting change that does not belong in the same commit as a verb-side input guard. Note also that the two fixes are INDEPENDENT rather than redundant: `deftzy` stops a VERB from creating a duplicate, and this item is what would catch one that arrives by HAND EDIT, which no write-path guard can see.
+
+## Summary
+
+research_contract.parse_frontmatter accepts a duplicated YAML key with last-wins semantics, so a record with two status keys parses as valid rather than reporting the duplication; the bullet trees' sibling rule 7ohskw flags a duplicated metadata bullet and the YAML dialect has no equivalent

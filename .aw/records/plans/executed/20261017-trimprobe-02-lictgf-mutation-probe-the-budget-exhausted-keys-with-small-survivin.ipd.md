@@ -1,29 +1,17 @@
+---
+id: lictgf
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/lictgf.jsonl; use `aw show lictgf`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Mutation-probe the budget-exhausted keys with small surviving selections
 
-- Date: 2026-10-17
-- Kind: child
-- Concern: Order 01 (`g00ljy`) assigns to partition `P2` the `reached` budget-exhausted keys of backlog `lrnh5f` whose reaching selections are cheapest (cumulative estimated survivor cost at most 7,200s). None of them has a guard verdict: `rf1xxr` never started them (`b1mx2w` `## Rollup mutation results`, Reason `budget exhausted at 10833.66s`). Without a verdict nobody knows whether the surviving suite would catch a broken return in any of them, and so whether a deleted test's coverage needs restoring.
-- Scope: IN: survivor probe (plus a file-level fallback and a positive control where the rules below require them) for every `P2` key in `## Probe queue` order, under a 10,800s cumulative cap; write the `P2` rows of `## Budget probe results`. OUT: `P3` (Order 03 `f4pbs5`), `P4` (Order 04 `pr6lo9`), filing (Order 05 `b83dpg`), any code or test edit.
-- Scope-Paths: .aw/records/research/*-trimprobe-01-*.findings.md
-- Item-Dependencies: executed:g00ljy
-- Status: executed
-- Readiness: go-pending-approval
-- Work-Kind: chore
-- Priority: low
-- From-Backlog: lrnh5f
-- Set: trimprobe
-- Order: 2
-- Highest E allocated: 03
-- Author: opencode
-- Id: lictgf
+## Concern
 
-## Workflow history
-- 2026-10-18 executed (aw agy run model=Gemini-3.8-Flash-High): aw agy run self-finalize: lictgf verified (set trimprobe, attempt 1).
-- 2026-10-17 approved (aw set): status set to approved
-- 2026-10-17 reviewed (aw set): /plan-review (opencode/uri/its_direct/pt3-claude-opus-5.5-1m-us): APPROVE WITH REVISIONS APPLIED; PR-001, PR-002
+Order 01 (`g00ljy`) assigns to partition `P2` the `reached` budget-exhausted keys of backlog `lrnh5f` whose reaching selections are cheapest (cumulative estimated survivor cost at most 7,200s). None of them has a guard verdict: `rf1xxr` never started them (`b1mx2w` `## Rollup mutation results`, Reason `budget exhausted at 10833.66s`). Without a verdict nobody knows whether the surviving suite would catch a broken return in any of them, and so whether a deleted test's coverage needs restoring.
 
-- 2026-10-17 to-review (opencode): authored review-ready child of Set `trimprobe` graduating backlog `lrnh5f`.
-- 2026-10-17 draft (opencode): created.
+## Scope
+
+IN: survivor probe (plus a file-level fallback and a positive control where the rules below require them) for every `P2` key in `## Probe queue` order, under a 10,800s cumulative cap; write the `P2` rows of `## Budget probe results`. OUT: `P3` (Order 03 `f4pbs5`), `P4` (Order 04 `pr6lo9`), filing (Order 05 `b83dpg`), any code or test edit.
 
 ## Goal
 

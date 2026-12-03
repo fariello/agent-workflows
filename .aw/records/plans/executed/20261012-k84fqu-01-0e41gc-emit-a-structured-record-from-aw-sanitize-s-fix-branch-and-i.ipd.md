@@ -1,31 +1,17 @@
+---
+id: 0e41gc
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/0e41gc.jsonl; use `aw show 0e41gc`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Emit a structured record from aw sanitize's --fix branch and its exit-2 error branches under --agent and --json
 
-- Date: 2026-10-12
-- Kind: child
-- Concern: `aw sanitize --agent` / `--json` (and the `check-local-leaks` spelling) writes ZERO bytes to stdout on the `--fix` branch and on both exit-2 error branches (not a git repository; `OSError`/`zipfile.BadZipFile`), so a scripted caller using the advertised machine flag gets an empty string and `json.loads` raises. `docs/cli-output-contract.md` Section 11.3 requires a mutation to report `applied`/`changes` (a preview with `next` for `--dry-run`) and Section 11.4 requires a `kind: error` record with `outcome: cannot-run` and `exit: 2`. Authoring also found the interactive `--fix` path writes its `input()` prompt (`Rewrite leak-class paths in <rel>? [y/N]`) to STDOUT, which would corrupt a machine payload even once one is emitted.
-- Scope: In `leak_sanitizer.main`, resolve the `OutputContext` (threaded `context` or `select_output(args)`) BEFORE the `--fix` branch and the scan, and route the `--fix` outcome (applied, preview, nothing-to-fix, unfixable) and the three exit-2 handlers through `get_renderer(ctx).emit` with a `CommandResult` when `ctx.is_agent or ctx.is_json`. Under a machine context, `--fix` with neither `--yes` nor `--dry-run` refuses with a `cannot-run` exit-2 record instead of prompting (OQ-01). The HUMAN path (no machine flag) stays byte-identical on stdout, stderr and exit code. Add behavioral coverage driving `cli.main` with separated streams. EXCLUDES any change to the scan ruleset, the rewrite logic in `fix_working_tree`/`_rewrite_line`, the payload content of the already-correct scan branch (owned by `wyy09f`, executed), home-path redaction policy (`9yd6tx`), `cli._run_check_local_leaks` (the context is already threaded by `wyy09f`), and the other forwarded driver leaves.
-- Scope-Paths: agent_workflows/leak_sanitizer.py, tests/test_leak_sanitizer_machine_flags.py, CHANGELOG.md
-- Item-Dependencies: executed:wyy09f
-- Status: executed
-- Readiness: go-pending-approval
-- Work-Kind: bug
-- Priority: medium
-- From-Backlog: k84fqu
-- Blocks-Release: next
-- Set: k84fqu
-- Order: 1
-- Highest E allocated: 06
-- Author: opencode/its_direct/pt3-claude-opus-5.5-1m-us
-- Id: 0e41gc
+## Concern
 
-## Workflow history
-- 2026-10-13 executed (aw agy run model=Gemini-3.8-Flash-High): aw agy run self-finalize: 0e41gc verified (set k84fqu, attempt 1).
-- 2026-10-12 approved (aw set): status set to approved
-- 2026-10-12 reviewed (aw set): /plan-review APPROVE WITH REVISIONS APPLIED; PR-001..PR-006 fixed
+`aw sanitize --agent` / `--json` (and the `check-local-leaks` spelling) writes ZERO bytes to stdout on the `--fix` branch and on both exit-2 error branches (not a git repository; `OSError`/`zipfile.BadZipFile`), so a scripted caller using the advertised machine flag gets an empty string and `json.loads` raises. `docs/cli-output-contract.md` Section 11.3 requires a mutation to report `applied`/`changes` (a preview with `next` for `--dry-run`) and Section 11.4 requires a `kind: error` record with `outcome: cannot-run` and `exit: 2`. Authoring also found the interactive `--fix` path writes its `input()` prompt (`Rewrite leak-class paths in <rel>? [y/N]`) to STDOUT, which would corrupt a machine payload even once one is emitted.
 
-- 2026-10-12 /plan-review (opencode/its_direct/pt3-claude-opus-5.5-1m-us): APPROVE WITH REVISIONS APPLIED; PR-001..PR-006 fixed (review record `.aw/records/reviews/20261012-k84fqu-01-0e41gc-emit-a-structured-record-from-aw-sanitize-s-fix-branch-and-i.review.md`). F-04/F-05 re-measured at review HEAD `04ba026c0` (in-process `cli.main`, stdin at EOF): `--fix --agent` -> rc 0, stdout `'Rewrite leak-class paths in a.md? [y/N] '`; `--fix --dry-run --agent`/`--json` -> rc 0, stdout empty, stderr `would rewrite: a.md`.
-- 2026-10-12 draft (opencode/its_direct/pt3-claude-opus-5.5-1m-us): created.
-- 2026-10-12 to-review (opencode/its_direct/pt3-claude-opus-5.5-1m-us): Authored from backlog item `k84fqu` (inherits `- Blocks-Release: next`, `- Work-Kind: bug`, `- Priority: medium`). The item's prerequisite `wyy09f` is EXECUTED (`.aw/records/plans/executed/20261002-xym8g8-01-wyy09f-...ipd.md`, commit `97c4b5743`), so `leak_sanitizer.main` already accepts a keyword-only `context` and `cli._run_check_local_leaks` already passes it; this plan therefore touches only the engine, not `cli.py`. All three measured defects re-verified at authoring HEAD `9d4d8750735ddb92fd0c25aed766c50d9d8797a1` (F-01..F-03), and authoring found a fourth (F-04, prompt on stdout) that the item's fix shape would otherwise leave behind.
+## Scope
+
+In `leak_sanitizer.main`, resolve the `OutputContext` (threaded `context` or `select_output(args)`) BEFORE the `--fix` branch and the scan, and route the `--fix` outcome (applied, preview, nothing-to-fix, unfixable) and the three exit-2 handlers through `get_renderer(ctx).emit` with a `CommandResult` when `ctx.is_agent or ctx.is_json`. Under a machine context, `--fix` with neither `--yes` nor `--dry-run` refuses with a `cannot-run` exit-2 record instead of prompting (OQ-01). The HUMAN path (no machine flag) stays byte-identical on stdout, stderr and exit code. Add behavioral coverage driving `cli.main` with separated streams. EXCLUDES any change to the scan ruleset, the rewrite logic in `fix_working_tree`/`_rewrite_line`, the payload content of the already-correct scan branch (owned by `wyy09f`, executed), home-path redaction policy (`9yd6tx`), `cli._run_check_local_leaks` (the context is already threaded by `wyy09f`), and the other forwarded driver leaves.
 
 ## Goal
 

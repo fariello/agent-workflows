@@ -1,29 +1,17 @@
+---
+id: 3wkrng
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/3wkrng.jsonl; use `aw show 3wkrng`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Lock ipd_lint lint_file and check_item_dependencies dependency-rule coverage into the core tier
 
-- Date: 2026-10-23
-- Kind: child
-- Concern: Backlog item `kkzvca` (Set `trimgap`, group 15 of the `wo21z5` `## Filing plan`) carries two production keys of `agent_workflows/ipd_lint.py`, `lint_file` and `check_item_dependencies`, which the `wo21z5` budget probe never measured (verdict `budget-exhausted`, operator `return-none`, control `tests/test_ipd_dependency_check.py`). The remedy is "probe then restore". Probing at authoring HEAD `f367b918a` (F-02, F-03) shows the control file is already restored (executed plan `zhoul7`, commit `5620a5a13`, which is NOT an ancestor of the `wo21z5` baseline `f3afece92`), and its explicit-path run kills both `return-none` mutants. But `zhoul7` marked only ONE test of that file `core` (`EvaluatorRuleMatrixTests.test_every_dependency_shape_produces_its_own_rule`, which calls `check_engine.evaluate_ipd_dependencies` directly and never reaches either key), so under `-m core` the control file lets both mutants SURVIVE (F-03). The routine gate still goes red through `tests/test_ipd_lint.py`, but only by incidental crash or broad corpus fallout (F-04): no core test asserts the dependency-rule BEHAVIOR of the two keys, that is, which severity `check_item_dependencies` assigns at each lint phase and which resolution findings `lint_file` adds at a blocking phase.
-- Scope: Add `@pytest.mark.core` to exactly the two `tests/test_ipd_dependency_check.py` tests that assert that behavior and that the explicit-path probe showed kill both mutants: `PhasedLintTests.test_the_pure_syntax_check_assigns_the_right_severity_at_every_phase` and `PhasedLintTests.test_lint_file_resolves_the_repo_aware_rules_at_a_blocking_phase`. Then re-probe both keys under `-m core` against the control file alone and record `killed`. EXCLUDES any production-code change; EXCLUDES any change to test bodies or tables (the file's docstring states `EvaluatorRuleMatrixTests` is left byte-unchanged deliberately, and the PhasedLint tables are already the behavior oracle); EXCLUDES other `ipd_lint.py` keys and other test files; EXCLUDES `FromSpecSchemaRecognitionTests.test_from_spec_does_not_raise_unknown_field` (it also kills both mutants, but asserts a metadata-recognition property, not dependency-rule behavior, so it adds no coverage of these keys beyond the two PhasedLint tests).
-- Scope-Paths: tests/test_ipd_dependency_check.py
-- Item-Dependencies: none
-- Status: executed
-- Readiness: go-pending-approval
-- Work-Kind: chore
-- Priority: low
-- From-Backlog: kkzvca
-- Set: trimgap
-- Order: 28
-- Highest E allocated: 03
-- Author: opencode
-- Id: 3wkrng
+## Concern
 
-## Workflow history
-- 2026-10-24 executed (aw agy run model=Gemini-3.8-Flash-High): aw agy run self-finalize: 3wkrng verified (set trimgap, attempt 1).
-- 2026-10-23 approved (aw set): status set to approved
-- 2026-10-23 reviewed (aw set): /plan-review (opencode/uri/its_direct/pt3-claude-opus-5.5-1m-us): APPROVE WITH REVISIONS APPLIED; PR-001..PR-004 fixed (E-03 budget bar made satisfiable, collect-count bar replaced by before/after diff, baseline_failing and E-01 sha recorded, execution contract); probes re-run at 6d63e108a (F-06)
+Backlog item `kkzvca` (Set `trimgap`, group 15 of the `wo21z5` `## Filing plan`) carries two production keys of `agent_workflows/ipd_lint.py`, `lint_file` and `check_item_dependencies`, which the `wo21z5` budget probe never measured (verdict `budget-exhausted`, operator `return-none`, control `tests/test_ipd_dependency_check.py`). The remedy is "probe then restore". Probing at authoring HEAD `f367b918a` (F-02, F-03) shows the control file is already restored (executed plan `zhoul7`, commit `5620a5a13`, which is NOT an ancestor of the `wo21z5` baseline `f3afece92`), and its explicit-path run kills both `return-none` mutants. But `zhoul7` marked only ONE test of that file `core` (`EvaluatorRuleMatrixTests.test_every_dependency_shape_produces_its_own_rule`, which calls `check_engine.evaluate_ipd_dependencies` directly and never reaches either key), so under `-m core` the control file lets both mutants SURVIVE (F-03). The routine gate still goes red through `tests/test_ipd_lint.py`, but only by incidental crash or broad corpus fallout (F-04): no core test asserts the dependency-rule BEHAVIOR of the two keys, that is, which severity `check_item_dependencies` assigns at each lint phase and which resolution findings `lint_file` adds at a blocking phase.
 
-- 2026-10-23 to-review (opencode): authored from backlog `kkzvca`. Ran `tools/mutation_probe.py --op return-none` for both keys at HEAD `f367b918a` under three selections (control file explicit-path; control file `-m core`; `tests/test_ipd_lint.py` `-m core`) and recorded the verdicts (F-02 to F-04). The gap is the core marking, not missing test bodies.
-- 2026-10-23 draft (opencode): created.
+## Scope
+
+Add `@pytest.mark.core` to exactly the two `tests/test_ipd_dependency_check.py` tests that assert that behavior and that the explicit-path probe showed kill both mutants: `PhasedLintTests.test_the_pure_syntax_check_assigns_the_right_severity_at_every_phase` and `PhasedLintTests.test_lint_file_resolves_the_repo_aware_rules_at_a_blocking_phase`. Then re-probe both keys under `-m core` against the control file alone and record `killed`. EXCLUDES any production-code change; EXCLUDES any change to test bodies or tables (the file's docstring states `EvaluatorRuleMatrixTests` is left byte-unchanged deliberately, and the PhasedLint tables are already the behavior oracle); EXCLUDES other `ipd_lint.py` keys and other test files; EXCLUDES `FromSpecSchemaRecognitionTests.test_from_spec_does_not_raise_unknown_field` (it also kills both mutants, but asserts a metadata-recognition property, not dependency-rule behavior, so it adds no coverage of these keys beyond the two PhasedLint tests).
 
 ## Goal
 

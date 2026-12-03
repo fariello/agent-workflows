@@ -1,16 +1,8 @@
-- Id: 5h1lxs
-- Status: done
-- Blocks-Release: next
-- Set: planprioscope
-- Priority: high
-- Work-Kind: bug
-- Summary: planprio lkexaw under-declares its scope: enforcing Priority and Work-Kind at the ready-to-execute gate breaks 175 tests across 21 undeclared test files, so the verifier correctly refused it
-
-## Workflow history
-- 2026-09-25 done (aw set): fixed by lkexaw E-10..E-12 (c70e51ac), maintainer ruling 2026-09-24: Priority/Work-Kind decided at the backlog item or first drafting; approval refusal kept as a backstop; the 7 failing tests pass (suite 1853 passed, 1 skipped)
-- 2026-09-24 note (aw backlog): NARROWED 2026-09-24 from 175 failures across 21 files to SEVEN, by fixing the cause rather than the symptom (lane aw/lane/lkexaw_attempt4, commit 6a89029d). 21 test files each carried their own copy of 'write a throwaway plan'; tests/support.ready_plan_text is now the one shared builder and four near-identical private copies delegate to it. Fixtures resolve REAL vocabulary values, not the grandfathered sentinel: the sentinel is advisory-satisfied rather than silent and asserts the plan predates the rule, which a fixture built milliseconds ago does not (maintainer decision). WHAT REMAINS IS NOT FIXTURE HYGIENE AND IS THE ACTUAL PRODUCT GAP: seven tests assert that a real 'aw ipd scaffold' followed by 'aw ipd set approved' lints CONFORMING. It no longer can. build_skeleton correctly emits 'Priority: unresolved' / 'Work-Kind: unresolved' (a draft has not decided them, and that sentinel is what makes the gate refuse an unfinished plan), but nothing resolves those placeholders on the approve path, so the setter now produces an unexecutable plan. That is precisely the defect test_scaffolded_ipd_set_approved_lints_conforming was written to prevent, and its own docstring says so: 'proving the setter no longer produces an unexecutable plan'. THE DECISION NEEDED, which is why this is not fixed here: either aw ipd set approved must resolve the two placeholders (prompting or defaulting, and defaulting silently writes a priority nobody chose), or the scaffold must not emit 'unresolved' for them, or the gate must treat scaffold placeholders differently from a missing field. lkexaw's E-07 touches the setter's flag surface but no item owns this path. Affected: test_status_set (scaffold+approve lints clean), test_ipd_lint x2 (the three-valued checkpoint outcome and the density advisory), test_orchestrator_row_grammar, test_orchestrator_retirement, test_novalnomerge_integration, test_work_commit.
-- 2026-09-24 created (aw backlog): planprio lkexaw under-declares its scope: enforcing Priority and Work-Kind at the ready-to-execute gate breaks 175 tests across 21 undeclared test files, so the verifier correctly refused it
-
+---
+id: 5h1lxs
+status: done
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/5h1lxs.jsonl; use `aw show 5h1lxs`; agents read .aw/AGENT_QUICKSTART.md -->
 MEASURED by the verifier on run run-20260924T165302Z-1635336 (verdict BLOCKED), and the refusal is CORRECT: the work is quarantined on aw/lane/lkexaw and was never merged.
 
 WHAT THE PLAN GOT RIGHT. Inside its declared fence the implementation is sound: 'python3 -m pytest tests/test_plan_priority_required.py tests/test_work_kind.py tests/test_ipd_priority.py tests/test_ipd_templates.py' -> 52 passed, exit 0.
@@ -22,3 +14,7 @@ CAUSE. Making Priority and Work-Kind REQUIRED at the ready-to-execute gate inval
 WHY IT IS FILED RATHER THAN FIXED HERE. The fix is a judgement about the gate's reach: either (a) widen Scope-Paths to the 21 files and update every helper to emit the two fields, which is a large mechanical sweep the plan never budgeted, or (b) grandfather existing fixtures and enforce only on NEWLY authored plans, matching how the setid-length and id6 rules were introduced. Those are materially different products and the choice belongs to the maintainer.
 
 CONSEQUENCE WHILE OPEN. planprio orchestrator d0cbt3 is dependency-blocked on lkexaw and cannot retire, so the Set stays open. lkexaw remains 'partial' with its lane preserved; its E/V bookkeeping is also unpopulated, but that is downstream of the scope decision and should not be ticked until the gate's reach is settled.
+
+## Summary
+
+planprio lkexaw under-declares its scope: enforcing Priority and Work-Kind at the ready-to-execute gate breaks 175 tests across 21 undeclared test files, so the verifier correctly refused it

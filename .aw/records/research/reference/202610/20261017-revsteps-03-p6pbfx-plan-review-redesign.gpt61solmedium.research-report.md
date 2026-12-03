@@ -1,17 +1,8 @@
 ---
 id: p6pbfx
-created: 20261017
-set: revsteps
-order: 03
-topic: [plan-review, runner]
-model: gpt61solmedium
-kind: research-report
 status: reference
-outcome: adopted
-summary: Response to y6vfto by gpt61solmedium: design review of the runner-enforced, depth-scaled plan review (spec k3yx72)
-consumed-by: [k3yx72]
 ---
-
+<!-- aw-managed: metadata lives in .aw/records/meta/p6pbfx.jsonl; use `aw show p6pbfx`; agents read .aw/AGENT_QUICKSTART.md -->
 <!-- aw-adopt: provenance -->
 > EXTERNAL PROVENANCE. This document was adopted from the gitignored `.aw/inbox/` raw-drop
 > lane on 20261017 into the pre-scaffolded comparison slot (by hand, same verbatim-body rule as `aw adopt`). Original filename: `20261017-revsteps-plan-review-redesign.gpt61solmedium.research-report.md`.
@@ -22,9 +13,13 @@ consumed-by: [k3yx72]
 
 - Reviewer: gpt61solmedium, GPT-6.1 Sol (medium)
 - Repository access: local checkout
-- Materials read: the full research prompt `y6vfto`; the full draft design `.aw/records/specs/draft/20261017-revsteps-01-k3yx72-plan-review-redesign.spec.md`; the full proofreading prompt `.aw/records/prompts/reusable/20261017-revsteps-01-wcisgc-technical-artifact-proofreading.prompt.md`; applicable `AGENTS.md` instructions; `.aw/records/plans/README.md`; `.aw/records/reviews/README.md`; `.aw/system/workflows/plan-review/plan-review.md` (relevant discovery, review, questions, finalize, and rubric sections); `.aw/system/workflows/plan-review-long/plan-review-long.md`, its README, and the relevant review-and-revise instructions; selected definitions in `agent_workflows/runner_shared.py`, `agent_workflows/ipd_schema.py`, `agent_workflows/ipd_lint.py`, `agent_workflows/review_findings.py`, `agent_workflows/plan_readiness.py`, `agent_workflows/oc_runipd.py`, and `agent_workflows/agy_runipd.py`; relevant sections of runner spec `25kzda`; `.aw/records/specs/implemented/20260726-1340-01-ipd-spec.spec.md`; the citation section of `.aw/records/specs/implemented/20260802-1904-01-ipd-structure-and-linting.spec.md`.
+- Materials read: the full research prompt `y6vfto`; the full draft design `.aw/records/specs/draft/20261017-revsteps-01-k3yx72-plan-review-redesign.spec.md`; the full proofreading prompt `.aw/records/prompts/reusable/20261017-revsteps-01-wcisgc-technical-artifact-proofreading.prompt.md`; applicable `AGENTS.md` instructions; `.aw/records/plans/README.md`; `.aw/records/reviews/README.md`; `.aw/system/workflows/plan-review/plan-review.md` (relevant discovery, review, questions, finalize, and rubric sections); `.aw/system/workflows/plan-review-long/plan-review-long.md`, its README, and the relevant review-and-revise instructions; selected definitions in `agent_workflows/runner_shared.py`, `agent_workflows/ipd_schema.py`, `agent_workflows/ipd_lint.py`, `agent_workflows/review_findings.py`, `agent_workflows/plan_readiness.py`, `agent_workflows/oc_runipd.py`, and `agent_workflows/agy_runipd.py`; relevant sections of runner spec `25kzda`; `.aw/records/specs/implemented/20260726-rhchfc-01-rhchfc-ipd-spec.spec.md`; the citation section of `.aw/records/specs/implemented/20260802-wq0s7h-01-wq0s7h-ipd-structure-and-linting.spec.md`.
 - Overall assessment: needs rework
 - Summary: Discrete runner checks and shared step instructions are feasible, and both host launchers already support session continuation. The proposed re-review baseline prevents convergence after an ordinary structural correction, while partial-round records and unsuccessful-review finalization can interact incorrectly with existing gates. Specify review state, failure outcomes, split transactions, and citation semantics before deriving implementation plans.
+
+## Summary
+
+Response to y6vfto by gpt61solmedium: design review of the runner-enforced, depth-scaled plan review (spec k3yx72)
 
 ## Top issues
 
@@ -211,8 +206,8 @@ consumed-by: [k3yx72]
 | Severity | minor |
 | Category | correctness |
 | Location | §11 Spec row |
-| Issue | The proposed amendment names Section 10.2 of the IPD spec, but the specifically named `20260726-1340-01-ipd-spec.spec.md` has no Section 10.2. The normative citation section belongs to the separate IPD structure-and-linting specification. Updating only the named overview would leave the existing contract that permits anchored trailing line numbers unchanged. |
-| Evidence | `.aw/records/specs/implemented/20260726-1340-01-ipd-spec.spec.md#What an IPD MUST contain` delegates the structural contract. The actual section is `.aw/records/specs/implemented/20260802-1904-01-ipd-structure-and-linting.spec.md#10.2 Code-citation anchors (a citation MUST name something that survives to execution)`. It currently permits line numbers as a trailing convenience beside a durable anchor. |
+| Issue | The proposed amendment names Section 10.2 of the IPD spec, but the specifically named `20260726-rhchfc-01-rhchfc-ipd-spec.spec.md` has no Section 10.2. The normative citation section belongs to the separate IPD structure-and-linting specification. Updating only the named overview would leave the existing contract that permits anchored trailing line numbers unchanged. |
+| Evidence | `.aw/records/specs/implemented/20260726-rhchfc-01-rhchfc-ipd-spec.spec.md#What an IPD MUST contain` delegates the structural contract. The actual section is `.aw/records/specs/implemented/20260802-wq0s7h-01-wq0s7h-ipd-structure-and-linting.spec.md#10.2 Code-citation anchors (a citation MUST name something that survives to execution)`. It currently permits line numbers as a trailing convenience beside a durable anchor. |
 | Basis | Verified |
 | Proposed change | Name the structure-and-linting specification explicitly as an amendment target and include it in the owning plan's Scope-Paths. Update the overview only where its pointers or summary need synchronization. Distinguish the deliberate new prohibition on anchored trailing line numbers from the existing advisory rule. |
 

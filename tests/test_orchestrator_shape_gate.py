@@ -20,7 +20,7 @@ import tempfile
 import unittest
 from unittest import mock
 
-from agent_workflows import agy_runipd, oc_runipd
+from agent_workflows import agy_runipd, artifact_meta, oc_runipd
 from agent_workflows import ipd_lint as lint
 from agent_workflows import runner_shared as rs
 from tests.record_builder import RecordBuilder
@@ -68,8 +68,9 @@ _ORCH_TAIL_ONE_ITEM = """\
 - None.
 """
 
-CONFORMING_ORCH_TEXT = RecordBuilder().plan(
+_CONFORMING_ORCH_SPEC = dict(
     title="Conforming orchestrator fixture",
+    slug="fixture",
     when="2026-09-24",
     plan_role="orchestrator",
     scope_paths="none",
@@ -106,8 +107,8 @@ Fixture.
 
 | Order | Id | Status | Plan | Depends on |
 | --- | --- | --- | --- | --- |
-| 01 | chd001 | pending | .aw/records/plans/pending/20260924-fixconf-01-chd001.ipd.md | none |
-| 02 | chd002 | pending | .aw/records/plans/pending/20260924-fixconf-02-chd002.ipd.md | 01 |
+| 01 | chd001 | pending | .aw/records/plans/pending/20260924-fixconf-01-chd001-child.ipd.md | none |
+| 02 | chd002 | pending | .aw/records/plans/pending/20260924-fixconf-02-chd002-child.ipd.md | 01 |
 
 ## Completion criteria (the whole Set is done only when)
 
@@ -148,11 +149,11 @@ Fixture.
 
 - None.""",
     raw_fields={"Concern": "fixture.", "Scope": "fixture."},
-    text_only=True,
 )
 
-NON_CONFORMING_ORCH_1_TEXT = RecordBuilder().plan(
+_NON_CONFORMING_ORCH_1_SPEC = dict(
     title="Non-conforming orchestrator 1 (untyped prose row)",
+    slug="bad1",
     when="2026-09-24",
     plan_role="orchestrator",
     scope_paths="none",
@@ -171,11 +172,11 @@ NON_CONFORMING_ORCH_1_TEXT = RecordBuilder().plan(
         "- 2026-09-24 /plan-review (fixture): APPROVE",
     ],
     body=f"## Goal\n\nFixture.\n\n## Detailed Implementation Checklist (TODO)\n\n- [ ] E-01 Establish the characterization baseline before any child runs\n  - Depends on: none\n  - Expected outcome: baseline established.\n  - Execution state: pending\n\n## Child IPDs, sequence, and dependencies\n\n| Order | Id | Status | Plan | Depends on |\n| --- | --- | --- | --- | --- |\n| 01 | chd001 | pending | .aw/records/plans/pending/20260924-fixbad-01-chd001.ipd.md | none |\n\n{_ORCH_TAIL_ONE_ITEM}",
-    text_only=True,
 )
 
-NON_CONFORMING_ORCH_2_TEXT = RecordBuilder().plan(
+_NON_CONFORMING_ORCH_2_SPEC = dict(
     title="Non-conforming orchestrator 2 (unknown child id6)",
+    slug="bad2",
     when="2026-09-24",
     plan_role="orchestrator",
     scope_paths="none",
@@ -194,11 +195,11 @@ NON_CONFORMING_ORCH_2_TEXT = RecordBuilder().plan(
         "- 2026-09-24 /plan-review (fixture): APPROVE",
     ],
     body=f"## Goal\n\nFixture.\n\n## Detailed Implementation Checklist (TODO)\n\n- [ ] E-01 CONFIRM unk999 REACHED executed\n  - Depends on: none\n  - Expected outcome: unk999 reads `- Status: executed` on disk.\n  - Execution state: pending\n\n## Child IPDs, sequence, and dependencies\n\n| Order | Id | Status | Plan | Depends on |\n| --- | --- | --- | --- | --- |\n| 01 | chd001 | pending | .aw/records/plans/pending/20260924-fixbad2-01-chd001.ipd.md | none |\n\n{_ORCH_TAIL_ONE_ITEM}",
-    text_only=True,
 )
 
-NON_CONFORMING_ORCH_3_TEXT = RecordBuilder().plan(
+_NON_CONFORMING_ORCH_3_SPEC = dict(
     title="Non-conforming orchestrator 3 (missing depends on)",
+    slug="bad3",
     when="2026-09-24",
     plan_role="orchestrator",
     scope_paths="none",
@@ -217,11 +218,11 @@ NON_CONFORMING_ORCH_3_TEXT = RecordBuilder().plan(
         "- 2026-09-24 /plan-review (fixture): APPROVE",
     ],
     body=f"## Goal\n\nFixture.\n\n## Detailed Implementation Checklist (TODO)\n\n- [ ] E-01 CONFIRM chd001 REACHED executed\n  - Expected outcome: chd001 reads `- Status: executed` on disk.\n  - Execution state: pending\n\n## Child IPDs, sequence, and dependencies\n\n| Order | Id | Status | Plan | Depends on |\n| --- | --- | --- | --- | --- |\n| 01 | chd001 | pending | .aw/records/plans/pending/20260924-fixbad3-01-chd001.ipd.md | none |\n\n{_ORCH_TAIL_ONE_ITEM}",
-    text_only=True,
 )
 
-CONFORMING_WITH_BARE_INDENTED_PROSE_TEXT = RecordBuilder().plan(
+_CONFORMING_WITH_BARE_INDENTED_PROSE_SPEC = dict(
     title="Conforming rows with bare indented prose obligation",
+    slug="prose",
     when="2026-09-24",
     plan_role="orchestrator",
     scope_paths="none",
@@ -240,8 +241,13 @@ CONFORMING_WITH_BARE_INDENTED_PROSE_TEXT = RecordBuilder().plan(
         "- 2026-09-24 /plan-review (fixture): APPROVE",
     ],
     body=f"## Goal\n\nFixture.\n\n## Detailed Implementation Checklist (TODO)\n\n- [ ] E-01 CONFIRM chd001 REACHED executed\n  Establish the characterization baseline before any child runs and produce the inventory report.\n  - Depends on: none\n  - Expected outcome: chd001 reads `- Status: executed` on disk.\n  - Execution state: pending\n\n## Child IPDs, sequence, and dependencies\n\n| Order | Id | Status | Plan | Depends on |\n| --- | --- | --- | --- | --- |\n| 01 | chd001 | pending | .aw/records/plans/pending/20260924-fixprose-01-chd001.ipd.md | none |\n\n{_ORCH_TAIL_ONE_ITEM}",
-    text_only=True,
 )
+
+
+def _write_orch(repo: Path, spec: dict) -> Path:
+    p = RecordBuilder(repo).plan(**spec)
+    assert isinstance(p, Path)
+    return p
 
 
 class TheGateIsSitedBeforeRunDirAndPrepareOnlyRefuses(unittest.TestCase):
@@ -253,16 +259,13 @@ class TheGateIsSitedBeforeRunDirAndPrepareOnlyRefuses(unittest.TestCase):
         self.root = Path(self._tmp.name)
         self._seq = 0
 
-    def make_repo(
-        self, text: str, filename: str = "20260924-fixbad-00-bad001.ipd.md"
-    ) -> Path:
+    def make_repo(self, spec: dict) -> tuple[Path, Path]:
         self._seq += 1
         repo = self.root / f"repo-{self._seq}"
-        plans = repo / ".aw" / "records" / "plans" / "pending"
-        plans.mkdir(parents=True)
+        repo.mkdir(parents=True)
         subprocess.run(["git", "init", "-q", str(repo)], check=True)
-        (plans / filename).write_text(text, encoding="utf-8")
-        return repo
+        plan_path = _write_orch(repo, spec)
+        return repo, plan_path
 
     def run_initialize(self, module, repo: Path, extra: list[str] | None = None):
         args = module.build_parser().parse_args(
@@ -277,7 +280,7 @@ class TheGateIsSitedBeforeRunDirAndPrepareOnlyRefuses(unittest.TestCase):
         """On shape refusal, state_root(repo) gains no new run directory."""
         for label, module in BOTH_HOSTS:
             with self.subTest(host=label):
-                repo = self.make_repo(NON_CONFORMING_ORCH_1_TEXT)
+                repo, _ = self.make_repo(_NON_CONFORMING_ORCH_1_SPEC)
                 state_dir = rs.state_root(repo)
                 with self.assertRaises(rs.DriverError) as cm:
                     self.run_initialize(module, repo)
@@ -297,7 +300,7 @@ class TheGateIsSitedBeforeRunDirAndPrepareOnlyRefuses(unittest.TestCase):
         """--prepare-only refuses non-conforming queues instead of silently passing."""
         for label, module in BOTH_HOSTS:
             with self.subTest(host=label):
-                repo = self.make_repo(NON_CONFORMING_ORCH_1_TEXT)
+                repo, _ = self.make_repo(_NON_CONFORMING_ORCH_1_SPEC)
                 with self.assertRaises(rs.DriverError) as cm:
                     self.run_initialize(module, repo, ["--prepare-only"])
                 self.assertIn("IPD-S407", str(cm.exception))
@@ -310,62 +313,33 @@ class TheGateIsSitedBeforeRunDirAndPrepareOnlyRefuses(unittest.TestCase):
 
         for label, module in BOTH_HOSTS:
             with self.subTest(host=label):
-                repo = self.make_repo(
-                    CONFORMING_ORCH_TEXT, "20260924-fixconf-00-fix001.ipd.md"
-                )
-                p_dir = repo / ".aw" / "records" / "plans" / "pending"
+                repo, orch_path = self.make_repo(_CONFORMING_ORCH_SPEC)
                 child_raw = {
                     "Concern": "sample.",
                     "Scope": "sample.",
                     "Item-Dependencies": None,
                     "Scope-Paths": None,
                 }
-                c1_text = str(
-                    RecordBuilder().plan(
-                        title="sample (Set x, Order 1)",
-                        when="2026-08-03",
+                for ord_n, cid in ((1, "chd001"), (2, "chd002")):
+                    RecordBuilder(repo).plan(
+                        title=f"sample (Set fixconf, Order {ord_n})",
+                        slug="child",
+                        when="2026-09-24",
                         plan_role="child",
                         status="to-review",
                         work_kind="chore",
                         priority="medium",
                         set="fixconf",
-                        order=1,
+                        order=ord_n,
                         highest_e_allocated="01",
                         author="tester",
-                        id6="chd001",
+                        id6=cid,
                         history=["- 2026-08-03 to-review (tester): created."],
                         body=_CONFORMING_CHILD_BODY,
                         raw_fields=child_raw,
-                        text_only=True,
                     )
-                )
-                c2_text = str(
-                    RecordBuilder().plan(
-                        title="sample (Set x, Order 1)",
-                        when="2026-08-03",
-                        plan_role="child",
-                        status="to-review",
-                        work_kind="chore",
-                        priority="medium",
-                        set="fixconf",
-                        order=2,
-                        highest_e_allocated="01",
-                        author="tester",
-                        id6="chd002",
-                        history=["- 2026-08-03 to-review (tester): created."],
-                        body=_CONFORMING_CHILD_BODY,
-                        raw_fields=child_raw,
-                        text_only=True,
-                    )
-                )
-                (p_dir / "20260924-fixconf-01-chd001.ipd.md").write_text(
-                    c1_text, encoding="utf-8"
-                )
-                (p_dir / "20260924-fixconf-02-chd002.ipd.md").write_text(
-                    c2_text, encoding="utf-8"
-                )
                 coverage_record.write(
-                    p_dir / "20260924-fixconf-00-fix001.ipd.md",
+                    orch_path,
                     "pass",
                     model="fixture",
                     tool="test",
@@ -389,16 +363,11 @@ class TheGateReportsEveryFindingAcrossEveryQueuedOrchestrator(unittest.TestCase)
     ):
         with tempfile.TemporaryDirectory() as tmp:
             repo = Path(tmp)
-            plans_dir = repo / ".aw" / "records" / "plans" / "pending"
-            plans_dir.mkdir(parents=True)
             subprocess.run(["git", "init", "-q", str(repo)], check=True)
 
-            p1 = plans_dir / "20260924-fixbad-00-bad001.ipd.md"
-            p2 = plans_dir / "20260924-fixbad2-00-bad002.ipd.md"
-            p3 = plans_dir / "20260924-fixbad3-00-bad003.ipd.md"
-            p1.write_text(NON_CONFORMING_ORCH_1_TEXT, encoding="utf-8")
-            p2.write_text(NON_CONFORMING_ORCH_2_TEXT, encoding="utf-8")
-            p3.write_text(NON_CONFORMING_ORCH_3_TEXT, encoding="utf-8")
+            p1 = _write_orch(repo, _NON_CONFORMING_ORCH_1_SPEC)
+            p2 = _write_orch(repo, _NON_CONFORMING_ORCH_2_SPEC)
+            p3 = _write_orch(repo, _NON_CONFORMING_ORCH_3_SPEC)
 
             state = {
                 "queue": [
@@ -442,28 +411,25 @@ class TheProbeSurvivesAndRefusalsAreDistinct(unittest.TestCase):
 
     def test_conforming_rows_with_bare_indented_obligation_is_refused_by_probe(self):
         """Conforming rows pass shape check, while bare indented obligation is caught by the probe."""
-        res = lint.orchestrator_row_conformance(
-            CONFORMING_WITH_BARE_INDENTED_PROSE_TEXT
-        )
-        self.assertTrue(
-            res.conforming,
-            "Shape check must pass conforming rows with continuation lines",
-        )
-
-        # The probe excerpt includes the bare indented continuation line
-        excerpt = rs.orchestrator_probe_excerpt(
-            CONFORMING_WITH_BARE_INDENTED_PROSE_TEXT
-        )
-        self.assertIn("Establish the characterization baseline", excerpt)
-
-        # Injected probe double returning EXECUTIONS (uncovered work)
         with tempfile.TemporaryDirectory() as tmp:
             repo = Path(tmp)
-            plans_dir = repo / ".aw" / "records" / "plans" / "pending"
-            plans_dir.mkdir(parents=True)
             subprocess.run(["git", "init", "-q", str(repo)], check=True)
-            p = plans_dir / "20260924-fixprose-00-prs001.ipd.md"
-            p.write_text(CONFORMING_WITH_BARE_INDENTED_PROSE_TEXT, encoding="utf-8")
+            p = _write_orch(repo, _CONFORMING_WITH_BARE_INDENTED_PROSE_SPEC)
+            text = p.read_text(encoding="utf-8")
+            st = artifact_meta.read(
+                "prs001", project_context=artifact_meta.legacy_context(repo)
+            )
+            res = lint.orchestrator_row_conformance(
+                text, doc=lint.parse(text, state=st, path=p)
+            )
+            self.assertTrue(
+                res.conforming,
+                "Shape check must pass conforming rows with continuation lines",
+            )
+
+            # The probe excerpt includes the bare indented continuation line
+            excerpt = rs.orchestrator_probe_excerpt(text)
+            self.assertIn("Establish the characterization baseline", excerpt)
 
             state = {
                 "queue": [
@@ -521,12 +487,9 @@ class TheProbeSurvivesAndRefusalsAreDistinct(unittest.TestCase):
             for label, module in BOTH_HOSTS:
                 with self.subTest(host=label):
                     repo = root / f"repo-{label}"
-                    plans_dir = repo / ".aw" / "records" / "plans" / "pending"
-                    plans_dir.mkdir(parents=True)
+                    repo.mkdir(parents=True)
                     subprocess.run(["git", "init", "-q", str(repo)], check=True)
-                    (plans_dir / "20260924-fixbad-00-bad001.ipd.md").write_text(
-                        NON_CONFORMING_ORCH_1_TEXT, encoding="utf-8"
-                    )
+                    _write_orch(repo, _NON_CONFORMING_ORCH_1_SPEC)
 
                     args = module.build_parser().parse_args(
                         ["start", "bad001", "--repo", str(repo)]
@@ -542,12 +505,8 @@ class TheShapeRefusalSpendsZeroModelCalls(unittest.TestCase):
     def test_shape_refusal_spends_zero_probe_invocations(self):
         with tempfile.TemporaryDirectory() as tmp:
             repo = Path(tmp)
-            plans_dir = repo / ".aw" / "records" / "plans" / "pending"
-            plans_dir.mkdir(parents=True)
             subprocess.run(["git", "init", "-q", str(repo)], check=True)
-            (plans_dir / "20260924-fixbad-00-bad001.ipd.md").write_text(
-                NON_CONFORMING_ORCH_1_TEXT, encoding="utf-8"
-            )
+            _write_orch(repo, _NON_CONFORMING_ORCH_1_SPEC)
 
             counter: list[str] = []
 
@@ -559,8 +518,9 @@ class TheShapeRefusalSpendsZeroModelCalls(unittest.TestCase):
                 args = oc_runipd.build_parser().parse_args(
                     ["start", "bad001", "--repo", str(repo)]
                 )
-                with self.assertRaises(rs.DriverError):
+                with self.assertRaises(rs.DriverError) as cm:
                     oc_runipd.initialize_run(args)
+                self.assertIn("IPD-S407", str(cm.exception))
 
             self.assertEqual(
                 counter, [], "Probe double must not be invoked on shape refusal"
@@ -649,10 +609,7 @@ class TestOrchestratorProbeFormatting(unittest.TestCase):
         """enforce_orchestrator_probe_gate integrates color for prompt and decision.message."""
         with tempfile.TemporaryDirectory() as tmp:
             repo = Path(tmp)
-            plans_dir = repo / ".aw" / "records" / "plans" / "pending"
-            plans_dir.mkdir(parents=True)
-            p = plans_dir / "20260924-fixprose-00-prs001.ipd.md"
-            p.write_text(CONFORMING_WITH_BARE_INDENTED_PROSE_TEXT, encoding="utf-8")
+            p = _write_orch(repo, _CONFORMING_WITH_BARE_INDENTED_PROSE_SPEC)
             state = {
                 "queue": [
                     {

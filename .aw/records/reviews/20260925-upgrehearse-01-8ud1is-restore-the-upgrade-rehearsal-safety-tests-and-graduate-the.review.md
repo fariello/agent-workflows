@@ -1,10 +1,9 @@
+---
+subject: 8ud1is
+subject_type: ipd
+---
+<!-- aw-managed: review metadata lives in .aw/records/meta/8ud1is.jsonl; use aw show 8ud1is; agents read .aw/AGENT_QUICKSTART.md -->
 # Review: Restore the upgrade-rehearsal safety tests and graduate the harness to an aw command
-
-- Subject-Id: 8ud1is
-- Subject-Type: ipd
-- Reviewed-At: 2026-09-25
-- Reviewer: opencode its_direct/pt3-claude-opus-5-1m-us
-- Verdict: APPROVE WITH REVISIONS APPLIED
 
 ## Round 1
 

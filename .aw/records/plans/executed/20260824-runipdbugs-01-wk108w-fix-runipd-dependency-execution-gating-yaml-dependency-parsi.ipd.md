@@ -1,24 +1,17 @@
+---
+id: wk108w
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/wk108w.jsonl; use `aw show wk108w`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Fix runipd dependency execution gating, YAML dependency parsing, and directory fsync portability
 
-- Date: 2026-08-24
-- Kind: child
-- Concern: bugs
-- Scope: tools/ipdrunner/runipd.py
-- Scope-Paths: tools/ipdrunner/runipd.py, tools/ipdrunner/test_runipd.py
-- Status: executed
-- Set: runipdbugs
-- Order: 1
-- Highest E allocated: 04
-- Author: Antigravity
-- Id: wk108w
+## Concern
 
-## Workflow history
-- 2026-08-25 executed (Antigravity): Implemented runipd dependency execution gating, YAML deps, and fsync portability [Scope reconciliation - in-scope-unmodified tools/ipdrunner/runipd.py: implemented in commit 11bd9ee; in-scope-unmodified tools/ipdrunner/test_runipd.py: implemented in commit 11bd9ee]
-- 2026-08-25 approved (aw set, --by-human): Approved by human for execution
-- 2026-08-25 approved (aw set): status set to approved
+bugs
 
-- 2026-08-25 reviewed (Antigravity): /plan-review (Antigravity): APPROVE WITH REVISIONS APPLIED; PR-001 PR-002 fixed. Readiness: GO - PENDING HUMAN APPROVAL.
-- 2026-08-24 to-review (Antigravity): created from /assess bugs analysis of tools/ipdrunner/runipd.py.
+## Scope
+
+tools/ipdrunner/runipd.py
 
 ## Goal
 

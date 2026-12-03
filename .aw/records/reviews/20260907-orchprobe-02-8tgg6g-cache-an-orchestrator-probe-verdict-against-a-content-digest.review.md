@@ -1,11 +1,13 @@
+---
+subject: 8tgg6g
+subject_type: ipd
+---
+<!-- aw-managed: review metadata lives in .aw/records/meta/8tgg6g.jsonl; use aw show 8tgg6g; agents read .aw/AGENT_QUICKSTART.md -->
 # Review: cache an orchestrator probe verdict against a content digest (child 8tgg6g, Set orchprobe)
 
-- Subject-Id: 8tgg6g
-- Subject-Type: ipd
-- Reviewed-At: 2026-09-07
-- Reviewer: opencode its_direct/pt3-claude-opus-5-1m-us
-- Verdict: REVIEWED - OPEN QUESTIONS
-- Readiness: no-go
+## Readiness
+
+no-go
 
 ## Round 1
 

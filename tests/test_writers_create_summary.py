@@ -14,7 +14,6 @@ from __future__ import annotations
 import contextlib
 import io
 import json
-import re
 import subprocess
 from pathlib import Path
 
@@ -28,10 +27,10 @@ from agent_workflows import command_surface as _cs
 from agent_workflows import ipd_lint as _ipd_lint
 from agent_workflows import prompts as _prompts
 from agent_workflows import research_cmd as _research_cmd
+from agent_workflows.migrations import m0001_metadata_v2 as _m0001
+from tests.record_builder import RecordBuilder
 
 pytestmark = pytest.mark.core
-
-_ID_LINE_RE = re.compile(r"(?m)^- Id:\s*([0-9a-z]{6})\s*$")
 
 
 def _init_repo(tmp_path: Path) -> Path:
@@ -40,6 +39,7 @@ def _init_repo(tmp_path: Path) -> Path:
     subprocess.run(["git", "init", "-q"], cwd=repo, check=True)
     subprocess.run(["git", "config", "user.email", "t@e.com"], cwd=repo, check=True)
     subprocess.run(["git", "config", "user.name", "T"], cwd=repo, check=True)
+    (repo / ".git" / "info" / "exclude").write_text(".aw/state/\n", encoding="utf-8")
     (repo / ".aw" / "records" / "backlog" / "open").mkdir(parents=True, exist_ok=True)
     (repo / ".aw" / "records" / "specs" / "draft").mkdir(parents=True, exist_ok=True)
     (repo / ".aw" / "records" / "releases").mkdir(parents=True, exist_ok=True)
@@ -74,9 +74,9 @@ def _git_status_porcelain(repo: Path) -> str:
 
 
 def _extract_id6(text: str) -> str:
-    m = _ID_LINE_RE.search(text)
-    assert m is not None, f"missing - Id: bullet in:\n{text}"
-    return m.group(1)
+    id6 = _meta.read_mirror_id6(text)
+    assert id6 is not None, f"missing mirror id in:\n{text}"
+    return id6
 
 
 def _read_after_cache_unlink(repo: Path, id6: str) -> _meta.State:
@@ -122,13 +122,12 @@ def test_backlog_new_stores_short_description(tmp_path: Path) -> None:
     files = list((repo / ".aw" / "records" / "backlog").rglob("*.backlog.md"))
     assert len(files) == 1
     text = files[0].read_text(encoding="utf-8")
-    assert "- Short-Description: Adds a widget." in text
-    assert "- Summary: Adds a widget." in text
 
     id6 = _extract_id6(text)
     state = _read_after_cache_unlink(repo, id6)
     assert state.fields["short_description"] == "Adds a widget."
     assert state.short_description == "Adds a widget."
+    assert state.fields["summary"] == "Adds a widget."
 
 
 def test_backlog_new_refuses_301_char_summary(tmp_path: Path) -> None:
@@ -241,7 +240,6 @@ def test_specs_new_stores_short_description(tmp_path: Path) -> None:
     files = list((repo / ".aw" / "records" / "specs").rglob("*.spec.md"))
     assert len(files) == 1
     text = files[0].read_text(encoding="utf-8")
-    assert "- Short-Description: Adds a widget." in text
 
     id6 = _extract_id6(text)
     state = _read_after_cache_unlink(repo, id6)
@@ -266,11 +264,10 @@ def test_specs_new_omitted_summary_omits_short_description(tmp_path: Path) -> No
     files = list((repo / ".aw" / "records" / "specs").rglob("*.spec.md"))
     assert len(files) == 1
     text = files[0].read_text(encoding="utf-8")
-    assert "- Short-Description:" not in text
 
     id6 = _extract_id6(text)
     state = _read_after_cache_unlink(repo, id6)
-    assert state.fields["short_description"] is None
+    assert state.fields.get("short_description") is None
     assert state.short_description is None
 
 
@@ -294,12 +291,11 @@ def test_specs_new_301_char_summary_omits_short_description(tmp_path: Path) -> N
     files = list((repo / ".aw" / "records" / "specs").rglob("*.spec.md"))
     assert len(files) == 1
     text = files[0].read_text(encoding="utf-8")
-    assert "- Short-Description:" not in text
     assert f"## Scope\n\n{summary_301}" in text
 
     id6 = _extract_id6(text)
     state = _read_after_cache_unlink(repo, id6)
-    assert state.fields["short_description"] is None
+    assert state.fields.get("short_description") is None
     assert state.short_description is None
 
 
@@ -323,12 +319,11 @@ def test_specs_new_400_char_summary_omits_short_description(tmp_path: Path) -> N
     files = list((repo / ".aw" / "records" / "specs").rglob("*.spec.md"))
     assert len(files) == 1
     text = files[0].read_text(encoding="utf-8")
-    assert "- Short-Description:" not in text
     assert f"## Scope\n\n{summary_400}" in text
 
     id6 = _extract_id6(text)
     state = _read_after_cache_unlink(repo, id6)
-    assert state.fields["short_description"] is None
+    assert state.fields.get("short_description") is None
     assert state.short_description is None
 
 
@@ -438,7 +433,6 @@ def test_releases_new_stores_short_description_and_preview_parity(
     assert "\n" in p_out
     preview_header, preview_text = p_out.split("\n", 1)
     assert preview_header.startswith("--- would write ")
-    assert "- Short-Description: Adds a widget." in preview_text
     preview_id6 = _extract_id6(preview_text)
 
     a_rc, _a_out, a_err = _run_cli(
@@ -458,7 +452,6 @@ def test_releases_new_stores_short_description_and_preview_parity(
     files = list((repo / ".aw" / "records" / "releases").rglob("*.release.md"))
     assert len(files) == 1
     written_text = files[0].read_text(encoding="utf-8")
-    assert "- Short-Description: Adds a widget." in written_text
     written_id6 = _extract_id6(written_text)
     assert preview_text.replace(preview_id6, "ID6") == written_text.replace(
         written_id6, "ID6"
@@ -554,126 +547,12 @@ def test_releases_new_check_all_agent_clean_for_short_description(
 
 
 # --------------------------------------------------------------------------------------
-# Research YAML front matter rendering (`artifact_meta.create`, IPD bir7xm E-03)
+# Research (`aw research new`, IPD bir7xm E-01)
 # --------------------------------------------------------------------------------------
-
-
-def _yaml_frontmatter_lines(text: str) -> list[str]:
-    lines = text.splitlines()
-    assert lines and lines[0] == "---", f"missing opening fence in:\n{text}"
-    end_idx = lines.index("---", 1)
-    return lines[: end_idx + 1]
 
 
 def _extract_research_id6(text: str) -> str:
-    m = re.search(r"(?m)^id:\s*([0-9a-z]{6})\s*$", text)
-    assert m is not None, f"missing id: in:\n{text}"
-    return m.group(1)
-
-
-def test_yaml_short_description_rendered_last_before_closing_fence(
-    tmp_path: Path,
-) -> None:
-    repo = _init_repo(tmp_path)
-    ctx = _meta.legacy_context(repo)
-    fields = {
-        "created": "20261109",
-        "set": "widget",
-        "order": 1,
-        "topic": [],
-        "model": None,
-        "research_kind": "findings",
-        "status": "todo",
-        "outcome": "none-yet",
-        "summary": "Widget summary.",
-        "consumed_by": [],
-        "priority": "high",
-        "short_description": "Adds a widget.",
-    }
-    res = _meta.create(
-        "ab12cd",
-        "research",
-        fields,
-        "",
-        destination="research/20261109-widget-01-ab12cd-widget.findings.md",
-        dry_run=True,
-        project_context=ctx,
-        legacy_render=_meta.LegacyRender(
-            tag="created",
-            day="2026-11-09",
-            actor_label="aw research",
-            history=False,
-        ),
-    )
-    fm_lines = _yaml_frontmatter_lines(res.text)
-    assert fm_lines[-1] == "---"
-    assert fm_lines[-3:-1] == [
-        "priority: high",
-        "short-description: Adds a widget.",
-    ]
-
-
-def test_yaml_short_description_absent_or_none_renders_no_line(
-    tmp_path: Path,
-) -> None:
-    repo = _init_repo(tmp_path)
-    ctx = _meta.legacy_context(repo)
-    base_fields = {
-        "created": "20261109",
-        "set": "widget",
-        "order": 1,
-        "topic": [],
-        "model": None,
-        "research_kind": "findings",
-        "status": "todo",
-        "outcome": "none-yet",
-        "summary": "Widget summary.",
-        "consumed_by": [],
-    }
-    render = _meta.LegacyRender(
-        tag="created",
-        day="2026-11-09",
-        actor_label="aw research",
-        history=False,
-    )
-    dest = "research/20261109-widget-01-ab12cd-widget.findings.md"
-    omitted = _meta.create(
-        "ab12cd",
-        "research",
-        dict(base_fields),
-        "",
-        destination=dest,
-        dry_run=True,
-        project_context=ctx,
-        legacy_render=render,
-    )
-    none_val = _meta.create(
-        "ab12cd",
-        "research",
-        {**base_fields, "short_description": None},
-        "",
-        destination=dest,
-        dry_run=True,
-        project_context=ctx,
-        legacy_render=render,
-    )
-    empty_val = _meta.create(
-        "ab12cd",
-        "research",
-        {**base_fields, "short_description": ""},
-        "",
-        destination=dest,
-        dry_run=True,
-        project_context=ctx,
-        legacy_render=render,
-    )
-    assert "short-description:" not in omitted.text
-    assert omitted.text == none_val.text == empty_val.text
-
-
-# --------------------------------------------------------------------------------------
-# Research (`aw research new`, IPD bir7xm E-01)
-# --------------------------------------------------------------------------------------
+    return _extract_id6(text)
 
 
 def test_research_new_stores_short_description(tmp_path: Path) -> None:
@@ -700,8 +579,6 @@ def test_research_new_stores_short_description(tmp_path: Path) -> None:
     ]
     assert len(files) == 1
     text = files[0].read_text(encoding="utf-8")
-    fm_lines = _yaml_frontmatter_lines(text)
-    assert fm_lines[-2] == "short-description: Adds a widget."
 
     id6 = _extract_research_id6(text)
     state = _read_after_cache_unlink(repo, id6)
@@ -731,7 +608,6 @@ def test_research_new_omitted_summary_omits_short_description(tmp_path: Path) ->
     ]
     assert len(files) == 1
     text = files[0].read_text(encoding="utf-8")
-    assert "short-description:" not in text
 
     id6 = _extract_research_id6(text)
     state = _read_after_cache_unlink(repo, id6)
@@ -862,8 +738,9 @@ def test_adopt_stores_short_description_and_preview_frontmatter(
     )
     assert plan_err is None
     assert plan is not None
-    preview_fm_lines = _yaml_frontmatter_lines(plan.frontmatter)
-    assert preview_fm_lines[-2] == "short-description: Adds a widget."
+    assert plan.short_description == "Adds a widget."
+    assert plan.fields is not None
+    assert plan.fields.get("short_description") == "Adds a widget."
 
     p_rc, _p_out, p_err = _run_cli(
         ["adopt", str(drop), "--summary", "Adds a widget.", "--dir", str(repo)]
@@ -892,8 +769,6 @@ def test_adopt_stores_short_description_and_preview_frontmatter(
     ]
     assert len(files) == 1
     text = files[0].read_text(encoding="utf-8")
-    adopted_fm_lines = _yaml_frontmatter_lines(text)
-    assert adopted_fm_lines[-2] == "short-description: Adds a widget."
 
     id6 = _extract_research_id6(text)
     state = _read_after_cache_unlink(repo, id6)
@@ -917,11 +792,10 @@ def test_adopt_derived_heading_no_summary_omits_short_description(
     ]
     assert len(files) == 1
     text = files[0].read_text(encoding="utf-8")
-    assert "summary: derived heading" in text
-    assert "short-description:" not in text
 
     id6 = _extract_research_id6(text)
     state = _read_after_cache_unlink(repo, id6)
+    assert state.fields.get("summary") == "derived heading"
     assert state.fields.get("short_description") is None
     assert state.short_description is None
 
@@ -1072,7 +946,8 @@ def test_ipd_schema_lint_accepts_short_description_bullet(tmp_path: Path) -> Non
     files = list((repo / ".aw" / "records" / "plans").rglob("*.ipd.md"))
     assert len(files) == 1
     text = files[0].read_text(encoding="utf-8")
-    assert "- Short-Description: Adds a widget." in text
+    state = _read_after_cache_unlink(repo, _extract_id6(text))
+    assert state.short_description == "Adds a widget."
 
     lint_res = _ipd_lint.lint_file(files[0])
     m103 = [d for d in lint_res.diagnostics if d.code == _ipd_lint.C_META_UNKNOWN]
@@ -1115,12 +990,11 @@ def test_ipd_scaffold_stores_short_description_and_preview_parity(
     tmp_path: Path,
 ) -> None:
     repo = _init_repo(tmp_path)
-    p_rc, p_out, p_err = _run_cli(
+    p_rc, _p_out, p_err = _run_cli(
         _scaffold_args(repo, "--summary", "Adds a widget.", apply=False)
     )
     assert p_rc == 0, p_err
     assert list((repo / ".aw" / "records" / "plans").rglob("*.ipd.md")) == []
-    assert "- Short-Description: Adds a widget." in p_out
 
     a_rc, _a_out, a_err = _run_cli(
         _scaffold_args(repo, "--summary", "Adds a widget.", apply=True)
@@ -1129,7 +1003,6 @@ def test_ipd_scaffold_stores_short_description_and_preview_parity(
     files = list((repo / ".aw" / "records" / "plans").rglob("*.ipd.md"))
     assert len(files) == 1
     text = files[0].read_text(encoding="utf-8")
-    assert "- Short-Description: Adds a widget." in text
 
     id6 = _extract_id6(text)
     state_cached = _meta.read(id6, project_context=_meta.legacy_context(repo))
@@ -1149,7 +1022,6 @@ def test_ipd_scaffold_omitted_and_blank_summary_omits_short_description(
     assert rc1 == 0, err1
     f1 = list((repo_omitted / ".aw" / "records" / "plans").rglob("*.ipd.md"))[0]
     t1 = f1.read_text(encoding="utf-8")
-    assert "- Short-Description:" not in t1
     s1 = _read_after_cache_unlink(repo_omitted, _extract_id6(t1))
     assert s1.short_description is None
     assert s1.fields.get("short_description") is None
@@ -1169,7 +1041,6 @@ def test_ipd_scaffold_omitted_and_blank_summary_omits_short_description(
     assert rc3 == 0, err3
     f3 = list((repo_spaces / ".aw" / "records" / "plans").rglob("*.ipd.md"))[0]
     t3 = f3.read_text(encoding="utf-8")
-    assert "- Short-Description:" not in t3
     s3 = _read_after_cache_unlink(repo_spaces, _extract_id6(t3))
     assert s3.short_description is None
     assert s3.fields.get("short_description") is None
@@ -1242,9 +1113,7 @@ def test_ipd_scaffold_check_all_agent_clean_for_short_description(
 
 
 def _extract_prompt_id6(text: str) -> str:
-    id6 = _meta.read_text(text, record_type="prompt").id6 or None
-    assert id6 is not None, f"missing Id: in prompt comment:\n{text}"
-    return id6
+    return _extract_id6(text)
 
 
 def test_prompts_new_stores_short_description_and_purity(tmp_path: Path) -> None:
@@ -1292,9 +1161,8 @@ def test_prompts_new_stores_short_description_and_purity(tmp_path: Path) -> None
 
     lines = text.splitlines()
     assert len(lines) == 1
-    assert lines[0].startswith("<!-- aw-prompt:")
+    assert lines[0].startswith("<!-- aw-managed-prompt:")
     assert lines[0].endswith("-->")
-    assert "Short-Description: Adds a widget." in lines[0]
     assert "- Short-Description:" not in text
     assert text.split("\n", 1)[1] == plain_text.split("\n", 1)[1] == ""
 
@@ -1468,50 +1336,6 @@ def test_prompts_new_check_all_agent_clean_for_short_description(
     )
 
 
-def test_prompts_new_short_description_is_the_last_field_before_the_trailer(
-    tmp_path: Path,
-) -> None:
-    texts = {}
-    for label, extra in (
-        ("with_sd", ("--summary", "Adds a widget.")),
-        ("without_sd", ()),
-    ):
-        repo = _init_repo(tmp_path / label)
-        rc, _out, err = _run_cli(
-            [
-                "prompts",
-                "new",
-                "--slug",
-                "widget",
-                "--set",
-                "widget",
-                "--date",
-                "2026-11-17",
-                *extra,
-                "--apply",
-                "--dir",
-                str(repo),
-            ]
-        )
-        assert rc == 0, err
-        files = list((repo / ".aw" / "records" / "prompts").rglob("*.prompt.md"))
-        assert len(files) == 1
-        texts[label] = files[0].read_text(encoding="utf-8")
-
-    with_sd = texts["with_sd"]
-    assert (
-        f"Short-Description: Adds a widget. . {_prompts._METADATA_TRAILER}" in with_sd
-    )
-    assert (
-        _meta.read_text(with_sd, record_type="prompt").short_description
-        == "Adds a widget."
-    )
-
-    without_sd = texts["without_sd"]
-    assert "Short-Description:" not in without_sd
-    assert _meta.read_text(without_sd, record_type="prompt").short_description is None
-
-
 def test_prompts_load_legacy_artifact_strips_metadata_trailer(tmp_path: Path) -> None:
     repo = _init_repo(tmp_path)
     records_root = repo / ".aw" / "records"
@@ -1528,13 +1352,9 @@ def test_prompts_load_legacy_artifact_strips_metadata_trailer(tmp_path: Path) ->
     )
     prompt_path.write_text(comment, encoding="utf-8")
 
-    row, _hist = _meta.load_legacy_artifact(prompt_path, records_root)
+    row, _hist = _m0001.load_legacy_artifact(prompt_path, records_root)
     assert row["short_description"] == "Adds a widget."
     assert row["fields"]["short_description"] == "Adds a widget."
-
-    state = _read_after_cache_unlink(repo, "ab12cd")
-    assert state.short_description == "Adds a widget."
-    assert state.fields["short_description"] == "Adds a widget."
 
 
 # --------------------------------------------------------------------------------------
@@ -1558,26 +1378,30 @@ def _write_plan_fixture(
     bucket: str = "pending",
     short_description: str | None = None,
 ) -> Path:
-    plan_dir = repo / ".aw" / "records" / "plans" / bucket
-    plan_dir.mkdir(parents=True, exist_ok=True)
-    path = plan_dir / f"20261117-{set_id}-{order:02d}-{id6}-{slug}.ipd.md"
-    lines = [
-        "# IPD: Widget plan",
-        "",
-        "- Date: 2026-11-17",
-        "- Kind: child",
-        f"- Status: {status}",
-        f"- Set: {set_id}",
-        f"- Order: {order:02d}",
-        f"- Id: {id6}",
-    ]
+    fields: dict = {
+        "status": status,
+        "plan_role": "child",
+        "title": "Widget plan",
+        "author": "tester",
+        "set": set_id,
+        "order": order,
+        "scope_paths": "README.md",
+        "item_dependencies": "none",
+        "priority": "medium",
+        "work_kind": "chore",
+        "highest_e_allocated": "01",
+    }
     if short_description is not None:
-        lines.append(f"- Short-Description: {short_description}")
-    lines.extend(
-        ["", "## Workflow history", "- 2026-11-17 draft (tester): created.", ""]
+        fields["short_description"] = short_description
+    return RecordBuilder(repo).materialize(
+        "ipd",
+        id6=id6,
+        fields=fields,
+        body="# IPD: Widget plan\n\n## Goal\n\nDemo.\n",
+        destination=f"plans/{bucket}/20261117-{set_id}-{order:02d}-{id6}-{slug}.ipd.md",
+        message="created.",
+        overwrite=True,
     )
-    path.write_text("\n".join(lines), encoding="utf-8")
-    return path
 
 
 def test_describe_preview_does_not_write(tmp_path: Path) -> None:
@@ -1598,14 +1422,14 @@ def test_describe_preview_does_not_write(tmp_path: Path) -> None:
     )
     assert rc == 0, err
     assert "PREVIEW" in out
-    assert "Adds a widget." not in plan_path.read_text(encoding="utf-8")
     assert plan_path.read_text(encoding="utf-8") == before
+    assert _read_after_cache_unlink(repo, "pl1234").short_description is None
     assert _git_status_porcelain(repo) == ""
 
 
-def test_describe_apply_sets_bullet_history_and_round_trips(tmp_path: Path) -> None:
+def test_describe_apply_sets_log_history_and_round_trips(tmp_path: Path) -> None:
     repo = _init_repo(tmp_path)
-    plan_path = _write_plan_fixture(repo, id6="pl1234", set_id="widget", slug="first")
+    _write_plan_fixture(repo, id6="pl1234", set_id="widget", slug="first")
     _commit_repo(repo)
 
     rc, out, err = _run_cli(
@@ -1621,18 +1445,21 @@ def test_describe_apply_sets_bullet_history_and_round_trips(tmp_path: Path) -> N
     )
     assert rc == 0, err
     assert "CONFORMS" in out or "EXECUTED" in out or "Changes:" in out
-    text = plan_path.read_text(encoding="utf-8")
-    assert "- Short-Description: Adds a widget." in text
-    assert "describe (aw describe): short_description set: Adds a widget." in text
 
     state = _read_after_cache_unlink(repo, "pl1234")
     assert state.short_description == "Adds a widget."
     assert state.fields["short_description"] == "Adds a widget."
+    hist = _meta.history("pl1234", project_context=_meta.legacy_context(repo))
+    assert any(
+        (ev.get("actor") or {}).get("tool") == "aw describe"
+        and "short_description set: Adds a widget." in str(ev.get("message") or "")
+        for ev in hist
+    )
 
 
 def test_describe_executed_plan_accepted(tmp_path: Path) -> None:
     repo = _init_repo(tmp_path)
-    plan_path = _write_plan_fixture(
+    _write_plan_fixture(
         repo,
         id6="ex1234",
         set_id="widget",
@@ -1654,19 +1481,21 @@ def test_describe_executed_plan_accepted(tmp_path: Path) -> None:
         ]
     )
     assert rc == 0, err
-    text = plan_path.read_text(encoding="utf-8")
-    assert "- Status: executed" in text
-    assert "- Short-Description: Terminal summary." in text
-    assert "describe (aw describe): short_description set: Terminal summary." in text
 
     state = _read_after_cache_unlink(repo, "ex1234")
     assert state.status == "executed"
     assert state.short_description == "Terminal summary."
+    hist = _meta.history("ex1234", project_context=_meta.legacy_context(repo))
+    assert any(
+        (ev.get("actor") or {}).get("tool") == "aw describe"
+        and "short_description set: Terminal summary." in str(ev.get("message") or "")
+        for ev in hist
+    )
 
 
 def test_describe_clear_apply_removes_short_description(tmp_path: Path) -> None:
     repo = _init_repo(tmp_path)
-    plan_path = _write_plan_fixture(
+    _write_plan_fixture(
         repo,
         id6="cl1234",
         set_id="widget",
@@ -1679,13 +1508,16 @@ def test_describe_clear_apply_removes_short_description(tmp_path: Path) -> None:
         ["describe", "cl1234", "--clear", "--apply", "--dir", str(repo)]
     )
     assert rc == 0, err
-    text = plan_path.read_text(encoding="utf-8")
-    assert "- Short-Description:" not in text
-    assert "describe (aw describe): short_description cleared" in text
 
     state = _read_after_cache_unlink(repo, "cl1234")
     assert state.short_description is None
     assert state.fields.get("short_description") is None
+    hist = _meta.history("cl1234", project_context=_meta.legacy_context(repo))
+    assert any(
+        (ev.get("actor") or {}).get("tool") == "aw describe"
+        and "short_description cleared" in str(ev.get("message") or "")
+        for ev in hist
+    )
 
 
 def test_describe_unknown_id6_exits_2(tmp_path: Path) -> None:
@@ -1706,17 +1538,19 @@ def test_describe_reviewed_plan_does_not_collide_with_review_file(
     tmp_path: Path,
 ) -> None:
     repo = _init_repo(tmp_path)
-    plan_path = _write_plan_fixture(repo, id6="rv1234", set_id="widget", slug="rev")
-    reviews_dir = repo / ".aw" / "records" / "reviews"
-    reviews_dir.mkdir(parents=True, exist_ok=True)
-    review_path = reviews_dir / "20261117-widget-01-rv1234-rev.review.md"
-    review_original = (
-        "# Plan Review\n\n"
-        "- Subject-Id: rv1234\n"
-        "- Subject-Type: ipd\n"
-        "- Verdict: APPROVE\n"
+    _write_plan_fixture(repo, id6="rv1234", set_id="widget", slug="rev")
+    review_path = RecordBuilder(repo).review(
+        "rv1234",
+        subject_type="ipd",
+        when="2026-11-17",
+        reviewer="tester",
+        verdict="APPROVE",
+        set="widget",
+        order=1,
+        slug="rev",
     )
-    review_path.write_text(review_original, encoding="utf-8")
+    assert isinstance(review_path, Path)
+    review_original = review_path.read_text(encoding="utf-8")
     _commit_repo(repo)
 
     rc, _out, err = _run_cli(
@@ -1731,9 +1565,8 @@ def test_describe_reviewed_plan_does_not_collide_with_review_file(
         ]
     )
     assert rc == 0, err
-    assert "- Short-Description: Reviewed plan summary." in plan_path.read_text(
-        encoding="utf-8"
-    )
+    state = _read_after_cache_unlink(repo, "rv1234")
+    assert state.short_description == "Reviewed plan summary."
     assert review_path.read_text(encoding="utf-8") == review_original
 
 
@@ -1880,25 +1713,28 @@ def test_describe_research_yaml_set_and_clear_round_trip(tmp_path: Path) -> None
         ]
     )
     assert rc_set == 0, err_s
-    set_text = rpath.read_text(encoding="utf-8")
-    fm_set = _yaml_frontmatter_lines(set_text)
-    assert "short-description: Research short summary." in fm_set
-    assert (
-        "describe (aw describe): short_description set: Research short summary."
-        in set_text
-    )
     state_set = _read_after_cache_unlink(repo, id6)
     assert state_set.short_description == "Research short summary."
+    hist_set = _meta.history(id6, project_context=_meta.legacy_context(repo))
+    assert any(
+        (ev.get("actor") or {}).get("tool") == "aw describe"
+        and "short_description set: Research short summary."
+        in str(ev.get("message") or "")
+        for ev in hist_set
+    )
 
     rc_clr, _out_c, err_c = _run_cli(
         ["describe", id6, "--clear", "--apply", "--dir", str(repo)]
     )
     assert rc_clr == 0, err_c
-    clr_text = rpath.read_text(encoding="utf-8")
-    assert "short-description:" not in clr_text
-    assert "describe (aw describe): short_description cleared" in clr_text
     state_clr = _read_after_cache_unlink(repo, id6)
     assert state_clr.short_description is None
+    hist_clr = _meta.history(id6, project_context=_meta.legacy_context(repo))
+    assert any(
+        (ev.get("actor") or {}).get("tool") == "aw describe"
+        and "short_description cleared" in str(ev.get("message") or "")
+        for ev in hist_clr
+    )
 
 
 def test_describe_prompt_comment_set_and_clear_round_trip(tmp_path: Path) -> None:
@@ -1936,9 +1772,8 @@ def test_describe_prompt_comment_set_and_clear_round_trip(tmp_path: Path) -> Non
     assert rc_set == 0, err_s
     set_text = ppath.read_text(encoding="utf-8")
     first_line = set_text.splitlines()[0]
-    assert first_line.startswith("<!-- aw-prompt:")
+    assert first_line.startswith("<!-- aw-managed-prompt:")
     assert first_line.endswith("-->")
-    assert "Short-Description: Prompt short summary." in first_line
     assert "- Short-Description:" not in set_text
     state_set = _read_after_cache_unlink(repo, id6)
     assert state_set.short_description == "Prompt short summary."
@@ -1947,8 +1782,6 @@ def test_describe_prompt_comment_set_and_clear_round_trip(tmp_path: Path) -> Non
         ["describe", id6, "--clear", "--apply", "--dir", str(repo)]
     )
     assert rc_clr == 0, err_c
-    clr_text = ppath.read_text(encoding="utf-8")
-    assert "Short-Description:" not in clr_text.splitlines()[0]
     state_clr = _read_after_cache_unlink(repo, id6)
     assert state_clr.short_description is None
 
@@ -2054,12 +1887,8 @@ def test_describe_specs_and_backlog_sidecar_round_trip(tmp_path: Path) -> None:
         assert rc == 0, f"{id6}: {err}"
         state = _read_after_cache_unlink(repo, id6)
         assert state.short_description == summary
-
-    sidecar = repo / ".aw" / "records" / "history.jsonl"
-    assert sidecar.is_file()
-    sidecar_text = sidecar.read_text(encoding="utf-8")
-    assert spec_id in sidecar_text and bklg_id in sidecar_text
-    assert "aw describe" in sidecar_text
+        hist = _meta.history(id6, project_context=_meta.legacy_context(repo))
+        assert any((ev.get("actor") or {}).get("tool") == "aw describe" for ev in hist)
 
 
 def test_describe_releases_and_walkthroughs_round_trip(tmp_path: Path) -> None:
@@ -2080,12 +1909,14 @@ def test_describe_releases_and_walkthroughs_round_trip(tmp_path: Path) -> None:
         )[0]
         == 0
     )
-    wt_dir = repo / ".aw" / "records" / "walkthroughs"
-    wt_dir.mkdir(parents=True, exist_ok=True)
-    wt_path = wt_dir / "20261117-widget-01-wt1234-demo.walkthrough.md"
-    wt_path.write_text(
-        "# Walkthrough: Demo\n\n- Date: 2026-11-17\n- Id: wt1234\n- Set: widget\n\n## Summary\n\nDone.\n",
-        encoding="utf-8",
+    RecordBuilder(repo).walkthrough(
+        id6="wt1234",
+        target_id="ab12cd",
+        when="2026-11-17",
+        set="widget",
+        order=1,
+        slug="demo",
+        body="# Walkthrough: Demo\n\n## Summary\n\nDone.\n",
     )
 
     rel_id = _extract_id6(
@@ -2236,12 +2067,20 @@ def test_describe_path_confinement_and_global_precedence(tmp_path: Path) -> None
     outside_doc = repo / "README.md"
     outside_doc.write_text("# Repo\n\n- Id: out123\n", encoding="utf-8")
     # Plan declaring id6 gp1234 vs spec whose filename contains gp1234 as substring.
-    plan_path = _write_plan_fixture(repo, id6="gp1234", set_id="widget", slug="target")
-    spec_dir = repo / ".aw" / "records" / "specs" / "draft"
-    spec_path = spec_dir / "20261117-sp9999-01-sp9999-mentions-gp1234.spec.md"
-    spec_path.write_text(
-        "# Spec\n\n- Date: 2026-11-17\n- Status: draft\n- Id: sp9999\n",
-        encoding="utf-8",
+    _write_plan_fixture(repo, id6="gp1234", set_id="widget", slug="target")
+    RecordBuilder(repo).materialize(
+        "spec",
+        id6="sp9999",
+        fields={
+            "status": "draft",
+            "author": "tester",
+            "title": "Mentions gp1234",
+            "set": "sp9999",
+            "order": 1,
+        },
+        body="# Spec\n\n## Scope\n\nScope.\n",
+        destination="specs/draft/20261117-sp9999-01-sp9999-mentions-gp1234.spec.md",
+        overwrite=True,
     )
     _commit_repo(repo)
 
@@ -2272,10 +2111,10 @@ def test_describe_path_confinement_and_global_precedence(tmp_path: Path) -> None
         ]
     )
     assert rc_prec == 0, err_prec
-    assert "- Short-Description: Precedence hit." in plan_path.read_text(
-        encoding="utf-8"
+    assert (
+        _read_after_cache_unlink(repo, "gp1234").short_description == "Precedence hit."
     )
-    assert "- Short-Description:" not in spec_path.read_text(encoding="utf-8")
+    assert _read_after_cache_unlink(repo, "sp9999").short_description is None
 
 
 def test_describe_log_format_post_cutover_set_and_clear(tmp_path: Path) -> None:
@@ -2287,31 +2126,10 @@ def test_describe_log_format_post_cutover_set_and_clear(tmp_path: Path) -> None:
         id6="lg1234",
         set_id="widget",
         slug="logged",
-        status="executed",
-        bucket="executed",
+        status="draft",
+        bucket="pending",
     )
-    rel_plan = plan_path.relative_to(records_root).as_posix()
-    _meta.append(
-        "lg1234",
-        [
-            {
-                "op": "create",
-                "path": rel_plan,
-                "fields": {
-                    "id": "lg1234",
-                    "type": "ipd",
-                    "status": "draft",
-                    "set": "widget",
-                    "order": 1,
-                    "path": rel_plan,
-                    "title": "Widget plan",
-                },
-                "message": "created",
-            },
-        ],
-        project_context=ctx,
-        _from_create=True,
-    )
+    exec_rel = f"plans/executed/{plan_path.name}"
     for app_evs in (
         [{"op": "transition", "from": "draft", "to": "to-review", "message": "r"}],
         [{"op": "transition", "from": "to-review", "to": "reviewed", "message": "rv"}],
@@ -2333,6 +2151,7 @@ def test_describe_log_format_post_cutover_set_and_clear(tmp_path: Path) -> None:
                 "op": "transition",
                 "from": "approved",
                 "to": "executed",
+                "path": exec_rel,
                 "message": "exec",
             },
             {"op": "unset", "fields": ["approval"], "message": "exec"},

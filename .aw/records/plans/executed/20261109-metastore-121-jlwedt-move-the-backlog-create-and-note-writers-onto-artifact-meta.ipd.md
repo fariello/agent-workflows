@@ -1,34 +1,19 @@
+---
+id: jlwedt
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/jlwedt.jsonl; use `aw show jlwedt`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Move the backlog create and note writers onto artifact_meta
-
-- Date: 2026-11-09
-- Kind: child
-- Concern: Spec `4sd62s` section 7 step 4 requires every metadata writer to write through `artifact_meta` in phase B. The backlog module still builds its `- Field:` bullets, `## Workflow history` lines, and file writes by hand (measured: 4 hand-built history-line sites across `_render_item`, `run_note`, and `_reattach_history`, 2 raw `atomic_write` calls in `run_new` and `run_note`, and 12 `Workflow history` occurrences inside those four writer functions in `agent_workflows/backlog.py`). This is part of `g6tw94` (itself part of `xexn45`), split 2026-11-09 so each item names one module's writers.
-- Scope: Register `backlog` fields (`set` and migration-only `summary`), widen initial `backlog` transition statuses (`backlog.STATUSES`), and support headerless `backlog` creation layout in `agent_workflows/artifact_meta.py`, move `agent_workflows/backlog.py::_render_item` and `agent_workflows/backlog.py::run_new` onto `artifact_meta.render_legacy_text` and `artifact_meta.create` (`g6tw94` E-01, backlog subset), and move `agent_workflows/backlog.py::run_note` and `agent_workflows/backlog.py::_reattach_history` onto `artifact_meta.append` and `artifact_meta.render_legacy_text` (`g6tw94` E-02, backlog subset) while keeping `set_release_exempt_kind_line`, `set_release_exempt_ref_line`, and `set_close_evidence_line` as the pure value delegates called by `artifact_meta._render_field` (`2xwb9b`). EXCLUDES: specs (`b3l7y6`), releases (`3466h8`), `agent_workflows/set_records.py::close_on_answer` and `promote_question_to_backlog` (`x2dxvf`), `--summary` as `short_description` (`fekdwv`), and the family audit (`g6tw94`).
-- Scope-Paths: agent_workflows/backlog.py, agent_workflows/artifact_meta.py, .aw/records/plans/pending/20261109-metastore-121-jlwedt-move-the-backlog-create-and-note-writers-onto-artifact-meta.ipd.md
-- Item-Dependencies: executed:tve77h, executed:2xwb9b, executed:7yr827
-- Status: executed
-- Readiness: go-pending-approval
-- Review-Depth: complex
-- From-Spec: 4sd62s
-- Work-Kind: feature
-- Priority: high
-- Blocks-Release: next
-- Set: metastore
-- Order: 121
-- Highest E allocated: 05
-- Author: opencode its_direct/pt3-claude-opus-5.5-1m-us
-- Id: jlwedt
 
 > Write and proofread this plan per the technical writing standard, `.aw/system/workflows/technical-writing/technical-writing.md` (`.agents/workflows/technical-writing/technical-writing.md` in a legacy-layout install), including requirement 12 (diagrams).
 
-## Workflow history
-- 2026-11-17 executed (aw agy run model=Gemini-4-Hydrogen-High): aw agy run self-finalize: jlwedt verified (set metastore, attempt 1).
-- 2026-11-16 approved (aw set): status set to approved
+## Concern
 
-- 2026-11-13 reviewed (aw set): APPROVE WITH REVISIONS APPLIED; PR-001..PR-006 FIXED
-- 2026-11-13 /plan-review (antigravity/gemini): APPROVE WITH REVISIONS APPLIED; PR-001..PR-006 FIXED; review record .aw/records/reviews/20261109-metastore-121-jlwedt-move-the-backlog-create-and-note-writers-onto-artifact-meta.review.md
-- 2026-11-09 to-review (opencode its_direct/pt3-claude-opus-5.5-1m-us): split from g6tw94 (round 3, research nj8zdp guidance).
-- 2026-11-09 draft (opencode its_direct/pt3-claude-opus-5.5-1m-us): created.
+Spec `4sd62s` section 7 step 4 requires every metadata writer to write through `artifact_meta` in phase B. The backlog module still builds its `- Field:` bullets, `## Workflow history` lines, and file writes by hand (measured: 4 hand-built history-line sites across `_render_item`, `run_note`, and `_reattach_history`, 2 raw `atomic_write` calls in `run_new` and `run_note`, and 12 `Workflow history` occurrences inside those four writer functions in `agent_workflows/backlog.py`). This is part of `g6tw94` (itself part of `xexn45`), split 2026-11-09 so each item names one module's writers.
+
+## Scope
+
+Register `backlog` fields (`set` and migration-only `summary`), widen initial `backlog` transition statuses (`backlog.STATUSES`), and support headerless `backlog` creation layout in `agent_workflows/artifact_meta.py`, move `agent_workflows/backlog.py::_render_item` and `agent_workflows/backlog.py::run_new` onto `artifact_meta.render_legacy_text` and `artifact_meta.create` (`g6tw94` E-01, backlog subset), and move `agent_workflows/backlog.py::run_note` and `agent_workflows/backlog.py::_reattach_history` onto `artifact_meta.append` and `artifact_meta.render_legacy_text` (`g6tw94` E-02, backlog subset) while keeping `set_release_exempt_kind_line`, `set_release_exempt_ref_line`, and `set_close_evidence_line` as the pure value delegates called by `artifact_meta._render_field` (`2xwb9b`). EXCLUDES: specs (`b3l7y6`), releases (`3466h8`), `agent_workflows/set_records.py::close_on_answer` and `promote_question_to_backlog` (`x2dxvf`), `--summary` as `short_description` (`fekdwv`), and the family audit (`g6tw94`).
 
 ## Goal
 

@@ -1,29 +1,17 @@
+---
+id: 7zutcc
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/7zutcc.jsonl; use `aw show 7zutcc`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Delete dead cli._run_plan_names argv reserialization and its private normalizer loader
 
-- Date: 2026-10-12
-- Kind: child
-- Concern: `agent_workflows/cli.py` still carries `_run_plan_names`, a hand-maintained argv reserializer for the `normalize_plan_names` script, plus the `cli._load_normalizer` helper that only it calls. The `plan-names` verb that dispatched to it was removed in awcmdsurf Order 05, so both are unreachable, and the stale passthrough list sits beside the live one whose drift caused `xym8g8`.
-- Scope: Delete `cli._run_plan_names` and `cli._load_normalizer` (its sole caller is `_run_plan_names`), and repoint the stale "mirroring cli" docstring pointer in `check_engine._load_normalizer`, which becomes the only loader. No behavior change: nothing dispatches to either function.
-- Scope-Paths: agent_workflows/cli.py, agent_workflows/check_engine.py
-- Item-Dependencies: none
-- Status: executed
-- Readiness: go-pending-approval
-- Work-Kind: chore
-- Priority: low
-- From-Backlog: mz9id3
-- Set: mz9id3
-- Order: 1
-- Highest E allocated: 04
-- Author: opencode/its_direct/pt3-claude-opus-5.5-1m-us
-- Id: 7zutcc
+## Concern
 
-## Workflow history
-- 2026-10-13 executed (aw agy run model=Gemini-3.8-Flash-High): aw agy run self-finalize: 7zutcc verified (set mz9id3, attempt 1).
-- 2026-10-12 approved (aw set): status set to approved
-- 2026-10-12 reviewed (aw set): /plan-review: APPROVE WITH REVISIONS APPLIED; PR-001..PR-004
+`agent_workflows/cli.py` still carries `_run_plan_names`, a hand-maintained argv reserializer for the `normalize_plan_names` script, plus the `cli._load_normalizer` helper that only it calls. The `plan-names` verb that dispatched to it was removed in awcmdsurf Order 05, so both are unreachable, and the stale passthrough list sits beside the live one whose drift caused `xym8g8`.
 
-- 2026-10-12 draft (opencode/its_direct/pt3-claude-opus-5.5-1m-us): created.
-- 2026-10-12 to-review (opencode/its_direct/pt3-claude-opus-5.5-1m-us): Authored from backlog item `mz9id3` (no `- Blocks-Release:` on the item, so none is inherited; `Work-Kind: chore` is inherited and correct because unreachable code cannot affect any user). At authoring HEAD `ebe34e463875923bcf19665a0ce7c29ce14ccef3`, `grep -rn "_run_plan_names" --include=*.py` matched only the `def` line, and `cli._load_normalizer` had exactly one caller, `_run_plan_names`. Authoring widened the item by one function: deleting `_run_plan_names` alone would leave `cli._load_normalizer` dead too. Every live consumer (`ipd_lint`, `tests/test_spec_id6_filenames.py`, `tests/test_walkthrough_id6.py`, `check_engine.check_names`) already uses `check_engine._load_normalizer`.
+## Scope
+
+Delete `cli._run_plan_names` and `cli._load_normalizer` (its sole caller is `_run_plan_names`), and repoint the stale "mirroring cli" docstring pointer in `check_engine._load_normalizer`, which becomes the only loader. No behavior change: nothing dispatches to either function.
 
 ## Goal
 

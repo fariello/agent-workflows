@@ -1,7 +1,7 @@
 """Canonical schema and vocabulary for AW project layout, roots, and context (IPD 20260810-awphysical-01).
 
 This module OWNS the machine-checkable schema and vocabulary defined by the specification
-``.agents/docs/specs/20260810-1447-01-physical-aw-hierarchy-placement-and-migration.spec.md``.
+``.agents/docs/specs/20260810-hc47zz-01-hc47zz-physical-aw-hierarchy-placement-and-migration.spec.md``.
 All storage, resolver, CLI, and test modules import canonical types and constants from THIS module.
 
 THE TWO ROOT VOCABULARIES ARE VERIFIED AGAINST THE LAYOUT MODEL (spec `kw5y2s` Section 5.1 item 4,

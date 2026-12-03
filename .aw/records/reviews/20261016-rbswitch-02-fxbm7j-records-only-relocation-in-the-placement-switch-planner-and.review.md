@@ -1,11 +1,9 @@
+---
+subject: fxbm7j
+subject_type: ipd
+---
+<!-- aw-managed: review metadata lives in .aw/records/meta/fxbm7j.jsonl; use aw show fxbm7j; agents read .aw/AGENT_QUICKSTART.md -->
 # Review findings: plan fxbm7j
-
-- Subject-Id: fxbm7j
-- Subject-Type: ipd
-- Reviewed-At: 2026-10-16
-- Reviewer: opencode/its_direct/pt3-claude-opus-5.5-1m-us
-- Verdict: APPROVE WITH REVISIONS APPLIED
-- Findings: PR-001 (HIGH, fixed), PR-002 (LOW, fixed), PR-003 (LOW, fixed)
 
 ## Round 1
 

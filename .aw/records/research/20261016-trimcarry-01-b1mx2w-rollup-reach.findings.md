@@ -1,17 +1,14 @@
 ---
 id: b1mx2w
-created: 20261016
-set: trimcarry
-order: 01
-topic: []
-model: 
-kind: findings
 status: active
-outcome: adopted
-summary: Reach, mutation and disposition for the 9qvfie rollup outcomes
-consumed-by: [rf1xxr, we3kkb, z2xs98]
 ---
+<!-- aw-managed: metadata lives in .aw/records/meta/b1mx2w.jsonl; use `aw show b1mx2w`; agents read .aw/AGENT_QUICKSTART.md -->
 # Findings: Reach, mutation and disposition for the 9qvfie rollup outcomes
+
+## Summary
+
+Reach, mutation and disposition for the 9qvfie rollup outcomes
+
 ## Inputs
 
 - Measured HEAD: `86f0d88d9e967a79af6b3e6cd335081393fdbf72`

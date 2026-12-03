@@ -1,29 +1,17 @@
+---
+id: we3kkb
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/we3kkb.jsonl; use `aw show we3kkb`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Classify each test name the recreated files did not restore
 
-- Date: 2026-10-16
-- Kind: child
-- Concern: Rollup backlog `9qvfie` outcome 4 is four `recreated` files whose HEAD version lacks some deleted test names: `tests/test_lane_input_manifest.py` (4 missing), `tests/test_release_readiness.py` (19), `tests/test_run_analytics_cli.py` (79) and `tests/test_run_summary_table.py` (34), 136 names in all (findings `hpjj44` `## Verdicts`; authoring recount at HEAD `24988557b`: 4 / 19 / 79 / 34). A recreated file is not evidence its missing names are covered: the HEAD `test_run_analytics_cli.py` and `test_run_summary_table.py` share 0 names with their deleted versions (they are different suites reusing a filename), and `test_release_readiness.py` was rebuilt under new names by `e99f5eedb` (`dyiasf`). Each missing name needs a recorded disposition.
-- Scope: IN: compute the exact missing-name list per file; replay each deleted file at HEAD with `tools/deleted_test_replay.py` for per-test outcomes; classify every missing name with a fixed, ordered rule; write the `## Recreated missing names` section of the Set's findings doc. OUT: restoring tests and filing items (Order 06 `z2xs98` files every `gap` and `regression`); code or test edits.
-- Scope-Paths: .aw/records/research/*-trimcarry-01-*.findings.md
-- Item-Dependencies: executed:8dyt88
-- Status: executed
-- Readiness: go-pending-approval
-- Work-Kind: chore
-- Priority: low
-- From-Backlog: 9qvfie
-- Set: trimcarry
-- Order: 4
-- Highest E allocated: 03
-- Author: opencode
-- Id: we3kkb
+## Concern
 
-## Workflow history
-- 2026-10-17 executed (aw agy run model=Gemini-3.8-Flash-High): aw agy run self-finalize: we3kkb verified (set trimcarry, attempt 1).
-- 2026-10-16 approved (aw set): status set to approved
-- 2026-10-16 reviewed (aw set): /plan-review (opencode/its_direct/pt3-claude-opus-5.5-1m-us): APPROVE WITH REVISIONS APPLIED; PR-001, PR-002, PR-003, PR-004
+Rollup backlog `9qvfie` outcome 4 is four `recreated` files whose HEAD version lacks some deleted test names: `tests/test_lane_input_manifest.py` (4 missing), `tests/test_release_readiness.py` (19), `tests/test_run_analytics_cli.py` (79) and `tests/test_run_summary_table.py` (34), 136 names in all (findings `hpjj44` `## Verdicts`; authoring recount at HEAD `24988557b`: 4 / 19 / 79 / 34). A recreated file is not evidence its missing names are covered: the HEAD `test_run_analytics_cli.py` and `test_run_summary_table.py` share 0 names with their deleted versions (they are different suites reusing a filename), and `test_release_readiness.py` was rebuilt under new names by `e99f5eedb` (`dyiasf`). Each missing name needs a recorded disposition.
 
-- 2026-10-16 draft (opencode): created.
-- 2026-10-16 to-review (opencode): authored review-ready child of Set trimcarry graduating backlog 9qvfie.
+## Scope
+
+IN: compute the exact missing-name list per file; replay each deleted file at HEAD with `tools/deleted_test_replay.py` for per-test outcomes; classify every missing name with a fixed, ordered rule; write the `## Recreated missing names` section of the Set's findings doc. OUT: restoring tests and filing items (Order 06 `z2xs98` files every `gap` and `regression`); code or test edits.
 
 ## Goal
 

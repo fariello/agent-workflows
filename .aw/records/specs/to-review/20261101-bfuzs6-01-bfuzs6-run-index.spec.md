@@ -1,11 +1,13 @@
+---
+id: bfuzs6
+status: to-review
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/bfuzs6.jsonl; use `aw show bfuzs6`; agents read .aw/AGENT_QUICKSTART.md -->
 # Spec: Run index: read-only cache of local run records
 
-- Date: 2026-11-01
-- Status: to-review
-- Id: bfuzs6
-- Author: aw specs new
-- Scope: Read-only SQLite index of the structured data in the local runs tree; split from 4sd62s
-- From-Spec: 4sd62s
+## Scope
+
+Read-only SQLite index of the structured data in the local runs tree; split from 4sd62s
 
 ## 0. Purpose and relation to 4sd62s
 
@@ -366,10 +368,3 @@ plan names the choice.
 
 Compatibility row (moved from 4sd62s 9):
 | `6kwd2e` mid-run questions | implemented | `run_questions` indexes its `questions/<qid>.json` and `answers/<qid>.json` files read-only, with its status vocabulary `open`, `answered`, `stale` (4.5b); an unmerged lane paused for the answer-resume path (`answer_resume` attempt field, `resume_with_answers`, `resolve_prior_lane`) keeps its `turn` events on the lane branch until adopted or abandoned (4.2 TURN EVENTS). |
-
-## Workflow history
-
-- 2026-11-09 note (aw specs): proofread per the technical writing standard (spec ecmw83 R-08); meaning unchanged
-- 2026-11-01 to-review (aw set): Split from 4sd62s (2026-11-01) on maintainer ruling; contains text reviewed in 4sd62s rounds 8-18; needs its own standalone review
-
-- 2026-11-01 created (aw specs): Read-only SQLite index of the structured data in the local runs tree; split from 4sd62s

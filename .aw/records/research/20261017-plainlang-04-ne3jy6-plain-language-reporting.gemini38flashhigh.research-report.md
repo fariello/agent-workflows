@@ -1,17 +1,8 @@
 ---
 id: ne3jy6
-created: 20261017
-set: plainlang
-order: 04
-topic: []
-model: gemini38flashhigh
-kind: research-report
 status: todo
-outcome: none-yet
-summary: Response to ng0ga4 by gemini38flashhigh: can written instructions make an agent write plain language, and what should agent-workflows do
-consumed-by: []
 ---
-
+<!-- aw-managed: metadata lives in .aw/records/meta/ne3jy6.jsonl; use `aw show ne3jy6`; agents read .aw/AGENT_QUICKSTART.md -->
 <!-- aw-adopt: provenance -->
 > EXTERNAL PROVENANCE. This document was adopted from the gitignored `.aw/inbox/` raw-drop
 > lane on 20261017 by `aw adopt`. Original filename: `20261017-plain-language-reporting-instructions.agy.gemini-3.8-flash-high.md`.
@@ -28,6 +19,10 @@ consumed-by: []
 - **Status:** Complete research findings for adoption into records
 
 ---
+
+## Summary
+
+Response to ng0ga4 by gemini38flashhigh: can written instructions make an agent write plain language, and what should agent-workflows do
 
 ## Executive Summary & Core Verdict
 

@@ -1,35 +1,17 @@
+---
+id: tzjtg4
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/tzjtg4.jsonl; use `aw show tzjtg4`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Tally aw check findings by registered severity so an advisory is not reported as an error
 
-- Date: 2026-09-29
-- Kind: child
-- Concern: `aw check`'s human `Evidence` block renders an `errors` / `warnings` split computed from the RULE NAME rather than from the finding's registered severity. `cli._run_check` computes `err_cnt = sum(1 for d in drift if not d.rule.startswith("warn"))` and `warn_cnt` by the same prefix test, and NO rule id in `check_engine.RULE_REGISTRY` begins with `warn` (all 52 are `check.*`), so `warn_cnt` is ALWAYS 0 and every finding is counted as an error whatever its registered severity. Measured at base commit `54eb0f87`: `aw check plans` reports 15 findings whose registered severities are 12 `error`, 1 `warning`, 2 `info`, and renders `errors 15   warnings 0`. On a CLEAN tree the contradiction is starker still, because `drift_exit_code` correctly exempts `info`: `aw check specs`, `aw check research`, and `aw check prompts` each render `CONFORMS` beside `errors 1` while exiting 0. The enriched severity is already in hand three lines above the tally (`enriched = ce.enrich_drift(d, ...)` in the same loop) and simply is not read.
-- Scope: IN: (a) replacing the two rule-name-prefix counters in `cli._run_check` with a tally over the ENRICHED severity, and adding `info` as its own bucket so an advisory is neither called an error nor silently folded into warnings; (b) a new behavior test module pinning the three-way split, the `CONFORMS`-beside-zero-errors property, and the count-conservation invariant, because F-04 measured that NOTHING in `tests/` asserts on this row today. OUT: any change to a rule's registered severity (the registry is correct; this is a reporting defect); any change to `artifact_core.drift_exit_code`, which already keys on severity and is the reason the exit code is right while the display is wrong (F-05); the `aw check` diagnostics list and its per-finding rendering, whose volume is a separate reporting concern owned by backlog `ct1n04`; `agent_workflows/renderers.py` and `term.format_evidence_grid`, which need no change because they iterate the Evidence dict generically (F-06); and the compact `--agent` record, which lists evidence KEYS only and so is unaffected (F-07).
-- Scope-Paths: agent_workflows/cli.py, tests/test_check_severity_tally.py
-- Item-Dependencies: none
-- Status: executed
-- Readiness: go-pending-approval
-- Work-Kind: bug
-- Priority: medium
-- From-Backlog: zosk0a
-- Blocks-Release: next
-- Set: checkinfotally
-- Order: 1
-- Highest E allocated: 05
-- Author: opencode its_direct/pt3-claude-opus-5-1m-us
-- Id: tzjtg4
+## Concern
 
-## Workflow history
-- 2026-10-01 executed (aw agy run model=Gemini-3.8-Flash-High): aw agy run self-finalize: tzjtg4 verified (set checkinfotally, attempt 1).
-- 2026-09-30 approved (aw set): status set to approved
-- 2026-09-29 reviewed (aw set): status set to reviewed
+`aw check`'s human `Evidence` block renders an `errors` / `warnings` split computed from the RULE NAME rather than from the finding's registered severity. `cli._run_check` computes `err_cnt = sum(1 for d in drift if not d.rule.startswith("warn"))` and `warn_cnt` by the same prefix test, and NO rule id in `check_engine.RULE_REGISTRY` begins with `warn` (all 52 are `check.*`), so `warn_cnt` is ALWAYS 0 and every finding is counted as an error whatever its registered severity. Measured at base commit `54eb0f87`: `aw check plans` reports 15 findings whose registered severities are 12 `error`, 1 `warning`, 2 `info`, and renders `errors 15   warnings 0`. On a CLEAN tree the contradiction is starker still, because `drift_exit_code` correctly exempts `info`: `aw check specs`, `aw check research`, and `aw check prompts` each render `CONFORMS` beside `errors 1` while exiting 0. The enriched severity is already in hand three lines above the tally (`enriched = ce.enrich_drift(d, ...)` in the same loop) and simply is not read.
 
-- 2026-09-29 /plan-review (opencode its_direct/pt3-claude-opus-5-1m-us): APPROVE WITH REVISIONS APPLIED; PR-701 (BLOCKER) through PR-704, all FIXED, none deferred and none left open. Review record: `.aw/records/reviews/20260929-checkinfotally-01-tzjtg4-tally-aw-check-findings-by-registered-severity-so-an-advisor.review.md`.
-  THE FIX IS RIGHT AND EVERY CODE-LEVEL CLAIM REPRODUCED at review HEAD `c27346dc`: 52 rules at 33/12/7 severities with ZERO `warn`-prefixed ids, the two counters as the only such callers under `agent_workflows/`, the live contradiction (`aw check specs` renders `CONFORMS` with `errors 1` at exit 0 while that run's own `--json` shows the finding is `info`), `enriched.severity` already in hand in the adjacent loop, `drift_exit_code` correct as quoted, the renderer generic over scalar keys, the `--agent` record key-only at `['inventory', 'rules']`, no test caller for the row, and no doc mentioning `warnings`. Suite green at `3246 passed, 2 skipped`.
-  THE BLOCKER WAS NOT IN THE FIX BUT IN E-05's BACKLOG CLOSE (PR-701). F-03's premise expired: `xqm16x` is NOT an `open` duplicate but `graduated`, carrying `- Graduated-To: sevtruth`, and its `- From-Backlog:` carrier is pending plan `nwcf8j`, which declares `- Item-Dependencies: executed:tzjtg4` on THIS plan and fixes the same defect CLASS at two surfaces this plan never touches (doctor's non-exhaustive rule-name buckets, measured dropping 63 of 87 findings; attention's hardcoded `severity="error"`). Closing it here would have discharged that plan's inherited `- Blocks-Release: next` for work this plan does not perform, and it would have SUCCEEDED rather than failed closed: verified by calling the shipped predicate, `evaluate_blocking_close(root, <xqm16x>, "done", evidence=<this plan>)` returns `legitimate=True, path='SATISFIED'`, because a resolvable in-tree citation satisfies the gate by itself. The instruction is REMOVED and replaced with an explicit prohibition, and V-05 now requires the NEGATIVE proof that no backlog file was modified.
-  THREE FURTHER CORRECTIONS. Every statement that `xqm16x` (and by extension `zosk0a`, `ct1n04`) is `open` is stale; all three are `graduated` (PR-702). V-04's `git stash push agent_workflows/cli.py` red-state recipe is unsafe in this shared checkout on a high-traffic file, so the preferred route is now to take the red state BEFORE applying E-02, with in-memory staging as fallback and a mandatory before/after porcelain check if a stash is used anyway; the fail-first REQUIREMENT is untouched and the verified `-o addopts=""` narrowing is kept (PR-703). And V-05's expected hit set is larger than authored: 25 lines across SIX files, the quoting records being `xqm16x`, this plan, `nwcf8j`, `xs557y` and `sk7ggr` (PR-704).
-  ORDERING, since two plans now interlock: `nwcf8j` depends on this plan reaching `executed`, so this one runs FIRST and independently, and nothing in `nwcf8j` gates approving or executing it. FOR THE MAINTAINER: `nwcf8j`'s own F-02/OQ-01 still say this plan "undertakes to CLOSE `xqm16x`", which is now stale though its conclusions are unaffected; that sentence belongs to `nwcf8j`'s own review to correct, not to an edit from here (D-2).
-- 2026-09-29 to-review (opencode its_direct/pt3-claude-opus-5-1m-us): Graduated from backlog zosk0a. Authoring measurement CONFIRMED the item's diagnosis and its fix sketch exactly, and added three things the item does not state: a DUPLICATE open backlog item (`xqm16x`) describes the same defect and must be closed by this plan or it outlives its own fix (F-03); the row has NO test caller at all (F-04); and the item's own headline number (428 errors on `aw check plans`) is a LIVE tree count that has since moved to 15, so no validation may compare against it (F-02). See F-01 through F-07.
-- 2026-09-29 draft (opencode its_direct/pt3-claude-opus-5-1m-us): created.
+## Scope
+
+IN: (a) replacing the two rule-name-prefix counters in `cli._run_check` with a tally over the ENRICHED severity, and adding `info` as its own bucket so an advisory is neither called an error nor silently folded into warnings; (b) a new behavior test module pinning the three-way split, the `CONFORMS`-beside-zero-errors property, and the count-conservation invariant, because F-04 measured that NOTHING in `tests/` asserts on this row today. OUT: any change to a rule's registered severity (the registry is correct; this is a reporting defect); any change to `artifact_core.drift_exit_code`, which already keys on severity and is the reason the exit code is right while the display is wrong (F-05); the `aw check` diagnostics list and its per-finding rendering, whose volume is a separate reporting concern owned by backlog `ct1n04`; `agent_workflows/renderers.py` and `term.format_evidence_grid`, which need no change because they iterate the Evidence dict generically (F-06); and the compact `--agent` record, which lists evidence KEYS only and so is unaffected (F-07).
 
 ## Goal
 

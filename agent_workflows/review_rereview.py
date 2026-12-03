@@ -8,7 +8,7 @@ from __future__ import annotations
 import subprocess
 import tempfile
 from pathlib import Path
-from typing import NamedTuple, Sequence
+from typing import Any, Callable, NamedTuple, Sequence
 
 from agent_workflows import (
     artifact_meta,
@@ -59,6 +59,9 @@ def rereview_triggers(
     now_text: str,
     *,
     after_r_text: str | None,
+    state_start: Any = None,
+    state_now: Any = None,
+    state_after_r: Any = None,
 ) -> list[str]:
     """Compute runner re-review triggers per spec Section 8.2 and E-02.
 
@@ -72,10 +75,18 @@ def rereview_triggers(
     The baseline for (a) to (c) is the plan at the start of the current pass.
     An empty list means no trigger.
     """
-    doc_start = ipd_lint.parse(pass_start_text or "")
-    doc_now = ipd_lint.parse(now_text or "")
-    state_start = artifact_meta.read_text(pass_start_text or "", record_type="ipd")
-    state_now = artifact_meta.read_text(now_text or "", record_type="ipd")
+    st_start = (
+        state_start
+        if state_start is not None
+        else artifact_meta.read_text(pass_start_text or "", record_type="ipd")
+    )
+    st_now = (
+        state_now
+        if state_now is not None
+        else artifact_meta.read_text(now_text or "", record_type="ipd")
+    )
+    doc_start = ipd_lint.parse(pass_start_text or "", state=st_start)
+    doc_now = ipd_lint.parse(now_text or "", state=st_now)
 
     reasons: list[str] = []
 
@@ -93,20 +104,25 @@ def rereview_triggers(
         reasons.append(f"E/V items changed: {'; '.join(parts)}")
 
     # (b) Scope-Paths
-    sp_start = state_start.fields.get("scope_paths")
-    sp_now = state_now.fields.get("scope_paths")
+    sp_start = (getattr(st_start, "fields", None) or {}).get("scope_paths")
+    sp_now = (getattr(st_now, "fields", None) or {}).get("scope_paths")
     if sp_start != sp_now:
         reasons.append(f"Scope-Paths changed from {sp_start!r} to {sp_now!r}")
 
     # (c) Item-Dependencies
-    dep_start = state_start.fields.get("item_dependencies")
-    dep_now = state_now.fields.get("item_dependencies")
+    dep_start = (getattr(st_start, "fields", None) or {}).get("item_dependencies")
+    dep_now = (getattr(st_now, "fields", None) or {}).get("item_dependencies")
     if dep_start != dep_now:
         reasons.append(f"Item-Dependencies changed from {dep_start!r} to {dep_now!r}")
 
     # (d) Confirm-only changes after R2/R4
     if after_r_text is not None:
-        _refused, confirm = review_sequence.structural_diff(after_r_text, now_text)
+        _refused, confirm = review_sequence.structural_diff(
+            after_r_text,
+            now_text,
+            state_before=state_after_r,
+            state_after=state_now,
+        )
         if confirm:
             reasons.append(
                 f"Confirm-listed items changed after R2/R4: {'; '.join(confirm)}"
@@ -131,16 +147,25 @@ def limit_reached_instruction(result: RereviewResult) -> str:
     )
 
 
-def check_limit_s7(plan_before: str, plan_after: str) -> str | None:
+def check_limit_s7(
+    plan_before: str,
+    plan_after: str,
+    *,
+    state_after: Any = None,
+) -> str | None:
     """Postcondition check for S7 when re-review limit is reached (spec Section 8.3, E-04).
 
-    Returns None when readiness from artifact_meta.read_text(plan_after) is 'no-go'
-    and ipd_lint.parse(plan_after).open_questions holds a question id
+    Returns None when readiness from `state_after` (or `artifact_meta.read_text(plan_after)`)
+    is 'no-go' and ipd_lint.parse(plan_after).open_questions holds a question id
     absent from plan_before with Blocking: yes and Status: open;
     otherwise the failed postcondition text.
     """
-    state_after = artifact_meta.read_text(plan_after or "", record_type="ipd")
-    raw_rd = state_after.fields.get("readiness")
+    resolved_state = (
+        state_after
+        if state_after is not None
+        else artifact_meta.read_text(plan_after or "", record_type="ipd")
+    )
+    raw_rd = (getattr(resolved_state, "fields", None) or {}).get("readiness")
     rd_val = str(raw_rd).strip().lower() if raw_rd is not None else ""
     rd = rd_val if rd_val in ipd_schema.READINESS_VALUES else None
     if rd != "no-go":
@@ -148,7 +173,7 @@ def check_limit_s7(plan_before: str, plan_after: str) -> str | None:
 
     try:
         doc_before = ipd_lint.parse(plan_before or "")
-        doc_after = ipd_lint.parse(plan_after or "")
+        doc_after = ipd_lint.parse(plan_after or "", state=resolved_state)
     except Exception as e:
         return f"Failed to parse plan for limit check: {e}"
 
@@ -291,6 +316,9 @@ def run_rereview_loop(
     s6_reply: str,
     *,
     after_r_text: str | None,
+    pass_start_state: Any = None,
+    after_r_state: Any = None,
+    read_state: Callable[[Path], Any] | None = None,
 ) -> RereviewResult:
     """Run the bounded re-review loop (spec Section 8.3, E-03).
 
@@ -302,6 +330,11 @@ def run_rereview_loop(
     plan_rel = ctx.plan_path.name
     groups = rereview_prompt_groups(ctx.tier, ctx.variant, ctx.checks_run)
 
+    def _read_current_state() -> Any:
+        if read_state is None:
+            return None
+        return read_state(ctx.plan_path)
+
     # Check if resuming inside an already-started re-review pass
     resuming_pass = False
     if ctx.pass_no >= 2:
@@ -312,6 +345,7 @@ def run_rereview_loop(
             resuming_pass = True
 
     current_pass_start_text = ctx.pass_start_text
+    current_pass_start_state: Any = pass_start_state
     current_reasons: list[str] = []
     current_marker: str | None = None
 
@@ -333,8 +367,14 @@ def run_rereview_loop(
 
         # 2. Check triggers for current pass
         plan_text_now = ctx.plan_path.read_text(encoding="utf-8")
+        state_now = _read_current_state()
         triggers = rereview_triggers(
-            ctx.pass_start_text, plan_text_now, after_r_text=after_r_text
+            ctx.pass_start_text,
+            plan_text_now,
+            after_r_text=after_r_text,
+            state_start=current_pass_start_state,
+            state_now=state_now,
+            state_after_r=after_r_state,
         )
 
         if marker == "DONE" and not triggers:
@@ -352,6 +392,7 @@ def run_rereview_loop(
         if not resuming_pass:
             diff_text = compute_plan_diff(current_pass_start_text, current_plan_text)
             current_pass_start_text = current_plan_text
+            current_pass_start_state = _read_current_state()
             if hasattr(ctx, "_replace"):
                 ctx = ctx._replace(
                     pass_no=pass_to_run,
@@ -366,6 +407,7 @@ def run_rereview_loop(
 
         all_checks = [c for grp in groups for c in grp]
         pass_after_r_text: str | None = None
+        pass_after_r_state: Any = None
 
         completed_in_pass = len(
             [s for s in ctx.review_steps if s.get("pass") == ctx.pass_no]
@@ -375,6 +417,7 @@ def run_rereview_loop(
             if i < completed_in_pass:
                 if any(c in ("R2", "R4") for c in grp):
                     pass_after_r_text = ctx.plan_path.read_text(encoding="utf-8")
+                    pass_after_r_state = _read_current_state()
                 continue
 
             is_first = i == 0
@@ -400,6 +443,7 @@ def run_rereview_loop(
 
             if any(c in ("R2", "R4") for c in grp):
                 pass_after_r_text = ctx.plan_path.read_text(encoding="utf-8")
+                pass_after_r_state = _read_current_state()
             if "S6" in grp:
                 s6_reply = reply
 
@@ -419,10 +463,14 @@ def run_rereview_loop(
                 return RereviewResult("incomplete", ctx.pass_no, current_reasons, None)
 
         current_plan_text = ctx.plan_path.read_text(encoding="utf-8")
+        current_plan_state = _read_current_state()
         current_reasons = rereview_triggers(
             ctx.pass_start_text,
             current_plan_text,
             after_r_text=pass_after_r_text,
+            state_start=current_pass_start_state,
+            state_now=current_plan_state,
+            state_after_r=pass_after_r_state,
         )
         current_marker = marker
 

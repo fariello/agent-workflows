@@ -1,16 +1,8 @@
-- Id: x6tk1u
-- Status: done
-- Blocks-Release: next
-- Set: setnotedrop
-- Priority: high
-- Work-Kind: bug
-- Summary: aw set on a same-status artifact silently DISCARDS an explicit --message: apply_status_change returns early before the history write, so a deliberate provenance note exits 0 and is never recorded
-
-## Workflow history
-- 2026-09-22 set (aw backlog): closed by aw oc run: IPD vhbvwz executed (every IPD carrier is executed and this run executed .aw/records/plans/executed/20260910-setterguard-02-vhbvwz-stop-losing-a-deliberate-history-message-write-it-on-a-same.ipd.md); evidence .aw/records/plans/executed/20260910-setterguard-02-vhbvwz-stop-losing-a-deliberate-history-message-write-it-on-a-same.ipd.md
-- 2026-09-18 open (aw set): Gated on next per the every-live-bug-gates-the-release rule (AGENTS.md); backfilled by nobugship rgaasb E-04.
-- 2026-09-08 created (aw backlog): aw set on a same-status artifact silently DISCARDS an explicit --message: apply_status_change returns early before the history write, so a deliberate provenance note exits 0 and is never recorded
-
+---
+id: x6tk1u
+status: done
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/x6tk1u.jsonl; use `aw show x6tk1u`; agents read .aw/AGENT_QUICKSTART.md -->
 FOUND 2026-09-08 the hard way: I ran `aw backlog set graduated <already-graduated item> --message
 "<~2000 characters of measured evidence>"`, the command exited 0 and printed a normal-looking line, and
 the note was NEVER WRITTEN. I only noticed because `git status` showed no modification. Had I trusted
@@ -92,3 +84,7 @@ CANDIDATE FIXES:
 DO NOT fix this by making every same-status call write a history line unconditionally: tooling that
 re-asserts a status idempotently would then append a duplicate record on every invocation, growing the
 inline history without recording anything new. The message's PRESENCE is the discriminator.
+
+## Summary
+
+aw set on a same-status artifact silently DISCARDS an explicit --message: apply_status_change returns early before the history write, so a deliberate provenance note exits 0 and is never recorded

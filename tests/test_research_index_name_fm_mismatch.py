@@ -15,6 +15,8 @@ import tempfile
 import unittest
 from pathlib import Path
 
+from agent_workflows import artifact_meta as _meta
+from agent_workflows import research_contract as R
 from tests import support
 
 
@@ -97,14 +99,26 @@ class ResearchIndexNameFmMismatchTests(unittest.TestCase):
             "research", "index", "--check", cwd=self.repo_dir, env=self.env
         )
 
+    def _mutate_meta(self, path: Path, fields: dict) -> None:
+        parsed, err = R.parse_name(path.name)
+        self.assertIsNone(err)
+        assert parsed is not None
+        log_path = self.repo_dir / ".aw" / "records" / "meta" / f"{parsed.id6}.jsonl"
+        orig_log = log_path.read_text(encoding="utf-8")
+        self.addCleanup(log_path.write_text, orig_log, encoding="utf-8")
+        ctx = _meta.legacy_context(self.repo_dir)
+        res = _meta.append(
+            parsed.id6,
+            [{"op": "set", "fields": fields}],
+            dry_run=False,
+            project_context=ctx,
+        )
+        self.assertTrue(res.get("committed"), res)
+
     # Flagged cases
 
     def test_flagged_order_mismatch(self):
-        orig = self.plain_file.read_text(encoding="utf-8")
-        self.addCleanup(self.plain_file.write_text, orig, encoding="utf-8")
-        self.plain_file.write_text(
-            orig.replace("order: 01", "order: 05"), encoding="utf-8"
-        )
+        self._mutate_meta(self.plain_file, {"order": 5})
 
         proc = self._check()
         output = proc.stdout + proc.stderr
@@ -113,11 +127,7 @@ class ResearchIndexNameFmMismatchTests(unittest.TestCase):
         self.assertIn("order 05 != name 01", output)
 
     def test_flagged_kind_mismatch(self):
-        orig = self.plain_file.read_text(encoding="utf-8")
-        self.addCleanup(self.plain_file.write_text, orig, encoding="utf-8")
-        self.plain_file.write_text(
-            orig.replace("kind: research-report", "kind: findings"), encoding="utf-8"
-        )
+        self._mutate_meta(self.plain_file, {"research_kind": "findings"})
 
         proc = self._check()
         output = proc.stdout + proc.stderr
@@ -126,11 +136,7 @@ class ResearchIndexNameFmMismatchTests(unittest.TestCase):
         self.assertIn("kind findings != name research-report", output)
 
     def test_flagged_model_mismatch(self):
-        orig = self.model_file.read_text(encoding="utf-8")
-        self.addCleanup(self.model_file.write_text, orig, encoding="utf-8")
-        self.model_file.write_text(
-            orig.replace("model: gpt56", "model: sonnet5"), encoding="utf-8"
-        )
+        self._mutate_meta(self.model_file, {"model": "sonnet5"})
 
         proc = self._check()
         output = proc.stdout + proc.stderr
@@ -139,11 +145,7 @@ class ResearchIndexNameFmMismatchTests(unittest.TestCase):
         self.assertIn("model sonnet5 != name gpt56", output)
 
     def test_flagged_model_empty_on_model_name(self):
-        orig = self.model_file.read_text(encoding="utf-8")
-        self.addCleanup(self.model_file.write_text, orig, encoding="utf-8")
-        self.model_file.write_text(
-            orig.replace("model: gpt56", "model:"), encoding="utf-8"
-        )
+        self._mutate_meta(self.model_file, {"model": ""})
 
         proc = self._check()
         output = proc.stdout + proc.stderr
@@ -161,12 +163,8 @@ class ResearchIndexNameFmMismatchTests(unittest.TestCase):
         self.assertIn("index --check: clean", output)
 
     def test_clean_kind_alias(self):
-        orig = self.plain_file.read_text(encoding="utf-8")
-        self.addCleanup(self.plain_file.write_text, orig, encoding="utf-8")
         # Legacy kind alias 'research' normalizes to 'research-report'
-        self.plain_file.write_text(
-            orig.replace("kind: research-report", "kind: research"), encoding="utf-8"
-        )
+        self._mutate_meta(self.plain_file, {"research_kind": "research"})
 
         proc = self._check()
         output = proc.stdout + proc.stderr
@@ -175,14 +173,8 @@ class ResearchIndexNameFmMismatchTests(unittest.TestCase):
         self.assertIn("index --check: clean", output)
 
     def test_clean_model_on_name_without_model_facet(self):
-        orig = self.plain_file.read_text(encoding="utf-8")
-        self.addCleanup(self.plain_file.write_text, orig, encoding="utf-8")
         # Spec Section 4.4: front matter model without filename model facet is legal
-        content = orig.replace("model: \n", "model: gpt56\n").replace(
-            "model:\n", "model: gpt56\n"
-        )
-        self.plain_file.write_text(content, encoding="utf-8")
-        # Refresh index so INDEX.json records the front matter model
+        self._mutate_meta(self.plain_file, {"model": "gpt56"})
         support.run_cli("research", "index", cwd=self.repo_dir, env=self.env)
 
         proc = self._check()

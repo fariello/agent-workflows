@@ -5,7 +5,7 @@ Like `tests/test_executed_transition_gate_e2e.py::PreCommitConfigStageRegistrati
 this is a CONFIGURATION assertion ensuring that .pre-commit-config.yaml does not silently drift
 from the toolkit's writer-side policy in `agent_workflows.artifact_core._VERBATIM_PRESERVED_SEGMENTS`.
 
-Without this pin, physical layout migrations (such as spec 20260817-2124-01 which flattened
+Without this pin, physical layout migrations (such as spec 20260817-3nao8m-01 which flattened
 `.aw/records/docs/research/` to `.aw/records/research/`) update one and leave the other stale,
 causing content-mutating hooks to silently rewrite as-delivered research artifacts.
 """
@@ -50,7 +50,7 @@ class TestPrecommitVerbatimExclusions(unittest.TestCase):
         ".agents/docs/research",
     }
 
-    # Spec 20260817-2124-01 G4 flattened .aw/records/docs/research to .aw/records/research
+    # Spec 20260817-3nao8m-01 G4 flattened .aw/records/docs/research to .aw/records/research
     # and refused an intermediate .aw/records/docs/ migration hop. The tuple entry
     # ('.aw', 'records', 'docs', 'research') in artifact_core._VERBATIM_PRESERVED_SEGMENTS
     # is unreachable by design in repo layout; it is retained in the writer tuple only

@@ -1,10 +1,9 @@
+---
+subject: ghna7l
+subject_type: ipd
+---
+<!-- aw-managed: review metadata lives in .aw/records/meta/ghna7l.jsonl; use aw show ghna7l; agents read .aw/AGENT_QUICKSTART.md -->
 # Review findings: plan ghna7l
-
-- Subject-Id: ghna7l
-- Subject-Type: ipd
-- Reviewed-At: 2026-09-28
-- Reviewer: opencode/its_direct/pt3-claude-opus-5-1m-us
-- Verdict: APPROVE WITH REVISIONS APPLIED
 
 ## Round 1
 

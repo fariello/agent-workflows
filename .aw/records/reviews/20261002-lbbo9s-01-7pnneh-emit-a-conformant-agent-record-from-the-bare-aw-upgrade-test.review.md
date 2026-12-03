@@ -1,10 +1,9 @@
+---
+subject: 7pnneh
+subject_type: ipd
+---
+<!-- aw-managed: review metadata lives in .aw/records/meta/7pnneh.jsonl; use aw show 7pnneh; agents read .aw/AGENT_QUICKSTART.md -->
 # Review: Emit a conformant agent record from the bare aw upgrade-test group
-
-- Subject-Id: 7pnneh
-- Subject-Type: ipd
-- Reviewed-At: 2026-10-02
-- Reviewer: opencode its_direct/pt3-claude-opus-5.5-1m-us
-- Verdict: APPROVE WITH REVISIONS APPLIED
 
 ## Round 1
 

@@ -21,11 +21,11 @@ from contextlib import redirect_stdout
 from pathlib import Path
 from unittest import mock
 
-from agent_workflows import coverage_record
+from agent_workflows import artifact_meta, coverage_record
 from agent_workflows import orchestrator_readiness as readiness
 from agent_workflows import runner_shared as rs
 from agent_workflows.cli import main
-from tests.record_builder import RecordBuilder
+from tests.record_builder import RecordBuilder, assert_field
 
 
 def _init_fixture_repo(root: Path) -> None:
@@ -253,9 +253,11 @@ class TestCoverageNotWrittenCli(unittest.TestCase):
         self.assertIn("(record written and committed)", output)
 
         # Plan contains coverage metadata
-        plan_text = self.orch_path.read_text(encoding="utf-8")
-        self.assertIn("- Coverage: pass", plan_text)
-        self.assertIn("- Coverage-Fingerprint:", plan_text)
+        assert_field(self.orch_path, "coverage", "pass")
+        st_orc = artifact_meta.read(
+            "orc001", project_context=artifact_meta.legacy_context(self.repo)
+        )
+        self.assertTrue(st_orc.fields.get("coverage_fingerprint"))
 
         # Working tree is clean
         st = subprocess.run(
@@ -292,9 +294,9 @@ class TestCoverageNotWrittenCli(unittest.TestCase):
             "already has uncommitted changes; record written without commit", output
         )
 
-        # File has both the uncommitted edit AND the coverage record
+        # File has both the uncommitted edit AND the coverage record in metadata log
+        assert_field(self.orch_path, "coverage", "pass")
         text_now = self.orch_path.read_text(encoding="utf-8")
-        self.assertIn("- Coverage: pass", text_now)
         self.assertIn("<!-- author in-flight uncommitted edit -->", text_now)
 
         # Working tree is still dirty
@@ -306,18 +308,12 @@ class TestCoverageNotWrittenCli(unittest.TestCase):
         )
         self.assertTrue(st.stdout.strip().startswith("M "))
 
-        # 2. Agent rendering on dirty plan (reset first so it is probed again)
-        # Revert plan back to dirty state without coverage record
-        self.orch_path.write_text(
-            self.orch_path.read_text(encoding="utf-8").replace("- Coverage: pass\n", "")
+        # 2. Agent rendering on dirty plan (reset metadata log back to HEAD so it is probed again)
+        subprocess.run(
+            ["git", "checkout", "HEAD", "--", ".aw/records/meta/orc001.jsonl"],
+            cwd=self.repo,
+            check=True,
         )
-        # Clear coverage lines
-        lines = [
-            line
-            for line in self.orch_path.read_text(encoding="utf-8").splitlines()
-            if not line.startswith("- Coverage")
-        ]
-        self.orch_path.write_text("\n".join(lines) + "\n", encoding="utf-8")
 
         buf_agent = io.StringIO()
         with mock.patch.object(rs, "ask_orchestrator_probe", fake_ask), redirect_stdout(
@@ -355,8 +351,7 @@ class TestCoverageNotWrittenCli(unittest.TestCase):
             "(record written, not committed: commit suppressed by --no-commit)", output
         )
 
-        plan_text = self.orch_path.read_text(encoding="utf-8")
-        self.assertIn("- Coverage: pass", plan_text)
+        assert_field(self.orch_path, "coverage", "pass")
         st = subprocess.run(
             ["git", "status", "--porcelain"],
             cwd=self.repo,
@@ -568,21 +563,18 @@ class TestReviewReadinessUnitAndRetirement(unittest.TestCase):
                 cwd=repo,
                 check=True,
             )
-            pending = repo / ".aw" / "records" / "plans" / "pending"
-            pending.mkdir(parents=True)
-            orch = pending / "20261121-tset-00-orc009-orch.ipd.md"
-            orch.write_text(
-                RecordBuilder().plan(
+            orch = Path(
+                RecordBuilder(repo).plan(
                     title="Sibling Dir Test",
+                    when="2026-11-21",
+                    slug="orch",
                     id6="orc009",
                     status="draft",
                     set="tset (Test Set)",
                     order=0,
                     plan_role="orchestrator",
                     history=["- 2026-11-21 draft (test): created."],
-                    text_only=True,
-                ),
-                encoding="utf-8",
+                )
             )
             subprocess.run(["git", "add", "."], cwd=repo, check=True)
             subprocess.run(["git", "commit", "-q", "-m", "init"], cwd=repo, check=True)
@@ -598,9 +590,12 @@ class TestReviewReadinessUnitAndRetirement(unittest.TestCase):
                 repo=repo,
             )
             self.assertTrue(res.written, res.detail)
+            log_text = (repo / ".aw" / "records" / "meta" / "orc009.jsonl").read_text(
+                encoding="utf-8"
+            )
             self.assertIn(
                 "uri/its_direct/pt3-claude-opus-5.5-1m-us",
-                orch.read_text(encoding="utf-8"),
+                log_text,
             )
 
             # Real leaks (e.g. session IDs) are still refused by the writer.

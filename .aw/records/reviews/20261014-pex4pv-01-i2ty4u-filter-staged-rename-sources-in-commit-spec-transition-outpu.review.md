@@ -1,10 +1,9 @@
+---
+subject: i2ty4u
+subject_type: ipd
+---
+<!-- aw-managed: review metadata lives in .aw/records/meta/i2ty4u.jsonl; use aw show i2ty4u; agents read .aw/AGENT_QUICKSTART.md -->
 # Review findings: plan i2ty4u
-
-- Subject-Id: i2ty4u
-- Subject-Type: ipd
-- Reviewed-At: 2026-10-15
-- Reviewer: opencode/its_direct/pt3-claude-opus-5.5-1m-us
-- Verdict: APPROVE WITH REVISIONS APPLIED
 
 ## Round 1
 

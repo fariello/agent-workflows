@@ -211,7 +211,7 @@ def classify_item(
                 "ownership": "host-adapter-candidate",
                 "lifecycle_class": "host-adapter-candidate",
                 # Host-required discovery files (.claude/, .opencode/, AGENTS.md, ...) stay at
-                # their exact repo-root paths per spec 20260810-1447-01 S3.1/S9 ("not forced
+                # their exact repo-root paths per spec 20260810-hc47zz-01 S3.1/S9 ("not forced
                 # beneath .aw/; thin generated adapters only"). They are regenerable shims, not
                 # records, so they are PRESERVED IN PLACE, not relocated (Order 11 rehearsal
                 # finding: relocating them to a shared adapters/ dir collided across hosts and
@@ -839,7 +839,7 @@ def inventory(
     return result
 
 
-# Order 07 (spec 20260817-2124-01): FINAL .aw/records/ layout flattens the doc-family types out of
+# Order 07 (spec 20260817-3nao8m-01): FINAL .aw/records/ layout flattens the doc-family types out of
 # docs/ and renames the prompt LIBRARY (docs/prompts -> prompt-library). Legacy `.agents/docs/<type>/`
 # maps DIRECTLY to these final destinations (no intermediate .aw/records/docs/ hop). Order matters:
 # the specific docs/prompts rule precedes the generic docs/<type> flatten.
@@ -928,7 +928,7 @@ def build_migration_map(
         elif dest_class == "system":
             dest_relpath = f"system/{source_relpath}"
         elif dest_class == "records":
-            # Order 07 (spec 20260817-2124-01): the FINAL .aw/records/ layout flattens the doc-family
+            # Order 07 (spec 20260817-3nao8m-01): the FINAL .aw/records/ layout flattens the doc-family
             # types out of docs/ and renames the prompt LIBRARY. Map legacy .agents/docs/<type>/...
             # DIRECTLY to the final flat destination (no intermediate .aw/records/docs/ hop; the .aw/
             # layout has not shipped, so only legacy->final is needed). Non-doc records unchanged.

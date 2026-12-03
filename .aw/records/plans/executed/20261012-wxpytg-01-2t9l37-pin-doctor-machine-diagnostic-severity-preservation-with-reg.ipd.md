@@ -1,30 +1,17 @@
+---
+id: 2t9l37
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/2t9l37.jsonl; use `aw show 2t9l37`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Pin doctor machine diagnostic severity preservation with regression coverage
 
-- Date: 2026-10-12
-- Kind: child
-- Concern: `aw doctor` machine output (`--agent` / `--json`) must report each finding's REAL severity rather than a blanket `error`.
-- Scope: Verify the severity-preserving `Diagnostic` construction in `doctor.inspect_repo` and add behavior regression tests that drive `inspect_repo` and the `aw doctor --agent` CLI, asserting the emitted diagnostic severities and the unchanged exit code.
-- Scope-Paths: agent_workflows/doctor.py, tests/test_doctor_diagnostic_severity.py
-- Item-Dependencies: none
-- Status: executed
-- Readiness: go-pending-approval
-- Work-Kind: bug
-- Priority: low
-- From-Backlog: wxpytg
-- Blocks-Release: next
-- Set: wxpytg
-- Order: 1
-- Highest E allocated: 04
-- Author: opencode
-- Id: 2t9l37
+## Concern
 
-## Workflow history
-- 2026-10-13 executed (aw agy run model=Gemini-3.8-Flash-High): aw agy run self-finalize: 2t9l37 verified (set wxpytg, attempt 1). [Scope reconciliation - in-scope-unmodified agent_workflows/doctor.py: declared-but-unmodified (auto-acknowledged by aw agy run)]
-- 2026-10-12 approved (aw set): status set to approved
-- 2026-10-12 reviewed (aw set): /plan-review (opencode/its_direct/pt3-claude-opus-5.5-1m-us): APPROVE WITH REVISIONS APPLIED; PR-001..PR-004. Re-measured at HEAD 6aa8c3441: fallback chain present, seam probe info/warning/info/error, compact --agent omits severity.
+`aw doctor` machine output (`--agent` / `--json`) must report each finding's REAL severity rather than a blanket `error`.
 
-- 2026-10-12 draft (opencode): created.
-- 2026-10-12 to-review (opencode): authored from backlog wxpytg; source fix found already present, plan scoped to verification plus regression coverage.
+## Scope
+
+Verify the severity-preserving `Diagnostic` construction in `doctor.inspect_repo` and add behavior regression tests that drive `inspect_repo` and the `aw doctor --agent` CLI, asserting the emitted diagnostic severities and the unchanged exit code.
 
 ## Goal
 

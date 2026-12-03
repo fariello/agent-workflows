@@ -1,10 +1,9 @@
+---
+subject: qqaqw8
+subject_type: ipd
+---
+<!-- aw-managed: review metadata lives in .aw/records/meta/qqaqw8.jsonl; use aw show qqaqw8; agents read .aw/AGENT_QUICKSTART.md -->
 # Review findings: plan qqaqw8
-
-- Subject-Id: qqaqw8
-- Subject-Type: ipd
-- Reviewed-At: 2026-11-14
-- Reviewer: antigravity/claude-opus-5.5
-- Verdict: APPROVE WITH REVISIONS APPLIED
 
 ## Round 1
 

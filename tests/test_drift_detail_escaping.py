@@ -17,10 +17,36 @@ from pathlib import Path
 
 from agent_workflows import attention as att
 from agent_workflows import releases
-from agent_workflows import research_cmd as C
 from agent_workflows import research_index as I
 from agent_workflows import specs
 from tests.record_builder import RecordBuilder
+
+
+def _legacy_spec_text(
+    *,
+    id6: str = "s10001",
+    status: str = "draft",
+    extra_bullets: list[str] | None = None,
+) -> str:
+    """Build literal legacy bullet-format spec text for inline validation unit tests."""
+    lines = [
+        "# Spec: test",
+        "",
+        f"- Id: {id6}",
+        f"- Status: {status}",
+    ]
+    if extra_bullets:
+        lines.extend(extra_bullets)
+    lines.extend(
+        [
+            "",
+            "## Workflow history",
+            "",
+            "- 2026-01-01 draft (t): init",
+            "",
+        ]
+    )
+    return "\n".join(lines)
 
 
 class TestReprWrappedSites(unittest.TestCase):
@@ -43,10 +69,22 @@ class TestReprWrappedSites(unittest.TestCase):
                 bucket = "unknown_bucket"
                 pdir = root / ".aw" / "records" / "prompts" / bucket
                 pdir.mkdir(parents=True, exist_ok=True)
-            p = pdir / "20260101-prm-01-test.prompt.md"
-            p.write_text(
-                RecordBuilder().prompt(id6="prm001", text_only=True), encoding="utf-8"
+            p = pdir / "20260101-prm-01-prm001-test.prompt.md"
+            src = Path(
+                RecordBuilder(root).prompt(
+                    id6="prm001",
+                    when="2026-01-01",
+                    set="prm",
+                    order=1,
+                    slug="test",
+                    prompt_kind="research",
+                    status="pending",
+                    disposition="pending",
+                    short_description="Demo staged prompt",
+                    body="# Prompt\n",
+                )
             )
+            src.rename(p)
 
             items, drift = att.scan(root)
             unknown = [d for d in drift if d.rule == "attention.unknown-status"]
@@ -63,17 +101,12 @@ class TestReprWrappedSites(unittest.TestCase):
         status = "we\\ird"
         with tempfile.TemporaryDirectory() as d:
             root = Path(d)
-            rdir = root / ".aw" / "records" / "releases"
-            rdir.mkdir(parents=True, exist_ok=True)
-            p = rdir / "20260101-rel-01-rel-test.release.md"
-            p.write_text(
-                RecordBuilder().release(
-                    id6="rel001",
-                    version="1.0.0",
-                    raw_fields={"Status": status},
-                    text_only=True,
-                ),
-                encoding="utf-8",
+            RecordBuilder(root).release(
+                id6="rel001",
+                when="2026-01-01",
+                slug="test",
+                version="1.0.0",
+                raw_fields={"Status": status},
             )
 
             items, drift = att.scan(root)
@@ -91,19 +124,14 @@ class TestReprWrappedSites(unittest.TestCase):
         status = "we\\ird"
         with tempfile.TemporaryDirectory() as d:
             root = Path(d)
-            pdir = root / ".aw" / "records" / "plans" / "pending"
-            pdir.mkdir(parents=True, exist_ok=True)
-            p = pdir / "20260101-set-01-p10001-test.ipd.md"
-            p.write_text(
-                RecordBuilder().plan(
-                    title="test",
-                    id6="p10001",
-                    set="set",
-                    order=1,
-                    raw_fields={"Status": status},
-                    text_only=True,
-                ),
-                encoding="utf-8",
+            RecordBuilder(root).plan(
+                title="test",
+                when="2026-01-01",
+                slug="test",
+                id6="p10001",
+                set="set",
+                order=1,
+                raw_fields={"Status": status},
             )
 
             items, drift = att.scan(root)
@@ -122,17 +150,12 @@ class TestReprWrappedSites(unittest.TestCase):
         status = "we\\ird"
         with tempfile.TemporaryDirectory() as d:
             root = Path(d)
-            rdir = root / ".aw" / "records" / "research"
-            rdir.mkdir(parents=True, exist_ok=True)
-            p = rdir / "20260101-01-test.research.md"
-            p.write_text(
-                RecordBuilder().research(
-                    id6="res001",
-                    body="# Research\n",
-                    raw_fields={"status": status},
-                    text_only=True,
-                ),
-                encoding="utf-8",
+            RecordBuilder(root).research(
+                id6="res001",
+                when="2026-01-01",
+                slug="test",
+                body="# Research\n",
+                raw_fields={"status": status},
             )
 
             items, drift = att.scan(root)
@@ -150,19 +173,14 @@ class TestReprWrappedSites(unittest.TestCase):
         status = "we\\ird"
         with tempfile.TemporaryDirectory() as d:
             root = Path(d)
-            bdir = root / ".aw" / "records" / "backlog" / "open"
-            bdir.mkdir(parents=True, exist_ok=True)
-            p = bdir / "20260101-b10001-01-b10001-test.backlog.md"
-            p.write_text(
-                RecordBuilder().backlog(
-                    id6="b10001",
-                    priority="high",
-                    work_kind="feature",
-                    summary="test",
-                    raw_fields={"Status": status},
-                    text_only=True,
-                ),
-                encoding="utf-8",
+            RecordBuilder(root).backlog(
+                id6="b10001",
+                when="2026-01-01",
+                slug="test",
+                priority="high",
+                work_kind="feature",
+                summary="test",
+                raw_fields={"Status": status},
             )
 
             items, drift = att.scan(root)
@@ -178,13 +196,7 @@ class TestReprWrappedSites(unittest.TestCase):
     def test_specs_validate_spec_status_escaping(self):
         """specs.validate_spec: status {status!r} not in the spec enum."""
         status = "we\\ird"
-        text = RecordBuilder().spec(
-            title="test",
-            id6="s10001",
-            history=["- 2026-01-01 draft (t): init"],
-            raw_fields={"Status": status},
-            text_only=True,
-        )
+        text = _legacy_spec_text(id6="s10001", status=status)
         drift = specs.validate_spec(Path("test.spec.md"), text)
         unknown = [d for d in drift if d.rule == "attention.unknown-status"]
         self.assertEqual(len(unknown), 1)
@@ -198,14 +210,10 @@ class TestReprWrappedSites(unittest.TestCase):
     def test_specs_validate_spec_unknown_gate_kind_escaping(self):
         """specs.validate_spec: unknown Gate-Kind {kind!r}."""
         kind = "we\\ird"
-        text = RecordBuilder().spec(
-            title="test",
+        text = _legacy_spec_text(
             id6="s10001",
             status="deferred",
-            gate_kind=kind,
-            gate_ref="ref",
-            history=["- 2026-01-01 draft (t): init"],
-            text_only=True,
+            extra_bullets=[f"- Gate-Kind: {kind}", "- Gate-Ref: ref"],
         )
         drift = specs.validate_spec(Path("test.spec.md"), text)
         malformed = [d for d in drift if d.rule == "attention.gate-malformed"]
@@ -220,14 +228,10 @@ class TestReprWrappedSites(unittest.TestCase):
     def test_specs_validate_spec_invalid_gate_ref_escaping(self):
         """specs.validate_spec: invalid Gate-Ref for {kind}: {ref!r}."""
         ref = "we\\ird\tx"
-        text = RecordBuilder().spec(
-            title="test",
+        text = _legacy_spec_text(
             id6="s10001",
             status="deferred",
-            gate_kind="external",
-            history=["- 2026-01-01 draft (t): init"],
-            raw_fields={"Gate-Ref": ref},
-            text_only=True,
+            extra_bullets=["- Gate-Kind: external", f"- Gate-Ref: {ref}"],
         )
         drift = specs.validate_spec(Path("test.spec.md"), text)
         malformed = [d for d in drift if d.rule == "attention.gate-malformed"]
@@ -249,14 +253,10 @@ class TestProvableIdentitySites(unittest.TestCase):
 
     def test_specs_validate_spec_duplicate_bullet(self):
         """specs.validate_spec: metadata bullet - {k}: appears {count} times."""
-        text = RecordBuilder().spec(
-            title="test",
+        text = _legacy_spec_text(
             id6="s10001",
             status="draft",
-            author="alice",
-            history=["- 2026-01-01 draft (t): init"],
-            raw_fields={"Author": "alice\n- Author: bob"},
-            text_only=True,
+            extra_bullets=["- Author: alice", "- Author: bob"],
         )
         drift = specs.validate_spec(Path("test.spec.md"), text)
         repeated = [d for d in drift if d.rule == "spec.metadata-bullet-repeated"]
@@ -267,13 +267,10 @@ class TestProvableIdentitySites(unittest.TestCase):
 
     def test_specs_validate_spec_scope_over_length(self):
         """specs.validate_spec: Scope is over-length or has control chars/newlines."""
-        text = RecordBuilder().spec(
-            title="test",
+        text = _legacy_spec_text(
             id6="s10001",
             status="draft",
-            history=["- 2026-01-01 draft (t): init"],
-            raw_fields={"Scope": "x" * 4301},
-            text_only=True,
+            extra_bullets=[f"- Scope: {'x' * 4301}"],
         )
         drift = specs.validate_spec(Path("test.spec.md"), text)
         unsafe = [d for d in drift if d.rule == "attention.unsafe-field"]
@@ -284,13 +281,10 @@ class TestProvableIdentitySites(unittest.TestCase):
 
     def test_specs_validate_spec_summary_over_length(self):
         """specs.validate_spec: Summary is over-length or has control chars/newlines."""
-        text = RecordBuilder().spec(
-            title="test",
+        text = _legacy_spec_text(
             id6="s10001",
             status="draft",
-            history=["- 2026-01-01 draft (t): init"],
-            raw_fields={"Summary": "x" * 301},
-            text_only=True,
+            extra_bullets=[f"- Summary: {'x' * 301}"],
         )
         drift = specs.validate_spec(Path("test.spec.md"), text)
         unsafe = [d for d in drift if d.rule == "attention.unsafe-field"]
@@ -304,23 +298,26 @@ class TestProvableIdentitySites(unittest.TestCase):
         with tempfile.TemporaryDirectory() as d:
             root = Path(d)
             rroot = root / ".aw" / "records" / "research"
-            rroot.mkdir(parents=True, exist_ok=True)
-            doc = rroot / "20261002-test-01-sh0001-doc1.notes.md"
-            doc.write_text(
-                C.build_frontmatter(
-                    id6="sh0001",
-                    created="20261002",
-                    set_id="test",
-                    order="01",
-                    topic=["t1"],
-                    model=None,
-                    kind="notes",
-                    status="todo",
-                    outcome="none-yet",
-                    summary="x" * 301,
-                    consumed_by=[],
-                )
-                + "\n\nbody\n",
+            RecordBuilder(root).research(
+                id6="sh0001",
+                when="2026-10-02",
+                set="test",
+                order=1,
+                slug="doc1",
+                topic=["t1"],
+                model="",
+                research_kind="notes",
+                status="todo",
+                outcome="none-yet",
+                summary="valid",
+                consumed_by=[],
+                body="body\n",
+            )
+            log_p = root / ".aw" / "records" / "meta" / "sh0001.jsonl"
+            log_p.write_text(
+                log_p.read_text(encoding="utf-8").replace(
+                    '"summary":"valid"', f'"summary":"{"x" * 301}"', 1
+                ),
                 encoding="utf-8",
             )
             drifts = I.check_drift(root, rroot)
@@ -335,24 +332,21 @@ class TestProvableIdentitySites(unittest.TestCase):
         with tempfile.TemporaryDirectory() as d:
             root = Path(d)
             rroot = root / ".aw" / "records" / "research"
-            rroot.mkdir(parents=True, exist_ok=True)
-            doc = rroot / "20261002-test-01-sh0001-doc1.notes.md"
-            doc.write_text(
-                C.build_frontmatter(
-                    id6="sh0001",
-                    created="20261002",
-                    set_id="test",
-                    order="01",
-                    topic=["x" * 301],
-                    model=None,
-                    kind="notes",
-                    status="todo",
-                    outcome="none-yet",
-                    summary="valid",
-                    consumed_by=[],
-                )
-                + "\n\nbody\n",
-                encoding="utf-8",
+            RecordBuilder(root).research(
+                id6="sh0001",
+                when="2026-10-02",
+                set="test",
+                order=1,
+                slug="doc1",
+                topic=["t1"],
+                model="",
+                research_kind="notes",
+                status="todo",
+                outcome="none-yet",
+                summary="valid",
+                consumed_by=[],
+                body="body\n",
+                raw_fields={"topic": ["x" * 301]},
             )
             drifts = I.check_drift(root, rroot)
             unsafe = [d for d in drifts if d.rule == "attention.unsafe-field"]
@@ -366,24 +360,21 @@ class TestProvableIdentitySites(unittest.TestCase):
         with tempfile.TemporaryDirectory() as d:
             root = Path(d)
             rroot = root / ".aw" / "records" / "research"
-            rroot.mkdir(parents=True, exist_ok=True)
-            doc = rroot / "20261002-test-01-sh0001-doc1.notes.md"
-            doc.write_text(
-                C.build_frontmatter(
-                    id6="sh0001",
-                    created="20261002",
-                    set_id="test",
-                    order="01",
-                    topic=["t1"],
-                    model=None,
-                    kind="notes",
-                    status="todo",
-                    outcome="none-yet",
-                    summary="valid",
-                    consumed_by=["x" * 301],
-                )
-                + "\n\nbody\n",
-                encoding="utf-8",
+            RecordBuilder(root).research(
+                id6="sh0001",
+                when="2026-10-02",
+                set="test",
+                order=1,
+                slug="doc1",
+                topic=["t1"],
+                model="",
+                research_kind="notes",
+                status="todo",
+                outcome="none-yet",
+                summary="valid",
+                consumed_by=[],
+                body="body\n",
+                raw_fields={"consumed_by": ["x" * 301]},
             )
             drifts = I.check_drift(root, rroot)
             unsafe = [d for d in drifts if d.rule == "attention.unsafe-field"]
@@ -430,19 +421,15 @@ class TestProvableIdentitySites(unittest.TestCase):
         """attention._plans_record: dir {disp} vs status {status}."""
         with tempfile.TemporaryDirectory() as d:
             root = Path(d)
-            pdir = root / ".aw" / "records" / "plans" / "executed"
-            pdir.mkdir(parents=True, exist_ok=True)
-            p = pdir / "20260101-set-01-p10001-test.ipd.md"
-            p.write_text(
-                RecordBuilder().plan(
-                    title="test",
-                    id6="p10001",
-                    status="superseded",
-                    set="set",
-                    order=1,
-                    text_only=True,
-                ),
-                encoding="utf-8",
+            RecordBuilder(root).plan(
+                title="test",
+                when="2026-01-01",
+                slug="test",
+                id6="p10001",
+                status="superseded",
+                disposition="executed",
+                set="set",
+                order=1,
             )
             items, drift = att.scan(root)
             mismatch = [d for d in drift if d.rule == "attention.disposition-mismatch"]
@@ -460,19 +447,15 @@ class TestEndToEndSubprocess(unittest.TestCase):
     def test_cli_attention_check_json_backlog_hostile_status(self):
         with tempfile.TemporaryDirectory() as d:
             root = Path(d)
-            bdir = root / ".aw" / "records" / "backlog" / "open"
-            bdir.mkdir(parents=True, exist_ok=True)
-            p = bdir / "20260101-b10001-01-b10001-test.backlog.md"
-            p.write_text(
-                RecordBuilder().backlog(
-                    id6="b10001",
-                    priority="high",
-                    work_kind="feature",
-                    summary="test",
-                    raw_fields={"Status": "we\\ird"},
-                    text_only=True,
-                ),
-                encoding="utf-8",
+            RecordBuilder(root).backlog(
+                id6="b10001",
+                when="2026-01-01",
+                set="b10001",
+                slug="test",
+                priority="high",
+                work_kind="feature",
+                summary="test",
+                raw_fields={"Status": "we\\ird"},
             )
             proc = subprocess.run(
                 [

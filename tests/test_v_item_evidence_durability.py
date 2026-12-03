@@ -34,14 +34,12 @@ SPEC_FILE = (
     / "records"
     / "specs"
     / "implemented"
-    / "20260802-1904-01-ipd-structure-and-linting.spec.md"
+    / "20260802-wq0s7h-01-wq0s7h-ipd-structure-and-linting.spec.md"
 )
 
 R2_EXECUTABILITY_REL = ".aw/system/workflows/plan-review/steps/r2-executability.md"
 REVIEW_RUBRIC_REL = ".aw/system/workflows/plan-review-long/review-rubric.md"
-SPEC_REL = (
-    ".aw/records/specs/implemented/20260802-1904-01-ipd-structure-and-linting.spec.md"
-)
+SPEC_REL = ".aw/records/specs/implemented/20260802-wq0s7h-01-wq0s7h-ipd-structure-and-linting.spec.md"
 
 # Semantic anchors for spec Section 5.4 reachability rule:
 SPEC_SECTION_5_4_REACHABILITY_ANCHORS = [

@@ -1,29 +1,17 @@
+---
+id: isnqja
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/isnqja.jsonl; use `aw show isnqja`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Surface a graduated backlog item that becomes closable when its spec carrier reaches implemented
 
-- Date: 2026-10-12
-- Kind: child
-- Concern: After `5eygjt` made `runner_shared.evaluate_backlog_close` refuse a MIXED (plan + spec) backlog item whose spec carrier is not `implemented`, nothing re-evaluates that item when the spec later reaches `implemented`. The runner evaluates a close only from `runner_shared.process_backlog_close`, which runs when a PLAN carrier executes, and `aw specs set ... implemented` (`specs.run_set` -> `status_set.run_set_command`) consults no From-Backlog item. So such an item stays `graduated` silently, and no surface tells an operator it is now closable.
-- Scope: IN: (a) a new read-only advisory producer `check_engine.graduated_closable_warnings(repo_root)` that reports every `graduated` backlog item whose From-Backlog carriers are ALL terminal (plans `executed`, specs `implemented`, judged by the shipped `check_engine._carrier_is_executed`), built on the ONE-walk `check_engine._from_backlog_carrier_index`, with a copy-pasteable `Fix:` close command; (b) registering its rule id `check.graduated-item-closable` in `check_engine.RULE_REGISTRY` at `info` severity; (c) rendering it in the `aw attention` human board as its own advisory section next to `release-gate-warnings`, never affecting the exit code or `--check`; (d) behavioral tests; (e) a CHANGELOG entry. OUT: performing or offering the close from `aw specs set ... implemented` (see OQ-01 and Deferred); changing `release_gate_warnings` (its output is consumed by `production_checks.backlog_cross_tree` as a FAILING finding for any rule other than `check.orphaned-live-blocker`, so adding a rule there would change graduation verdicts); changing either close predicate; the JSON/agent attention renderer.
-- Scope-Paths: agent_workflows/check_engine.py, agent_workflows/attention.py, tests/test_graduated_closable_warning.py, CHANGELOG.md
-- Item-Dependencies: none
-- Status: executed
-- Readiness: go-pending-approval
-- Work-Kind: followup
-- Priority: low
-- From-Backlog: wfswdb
-- Set: wfswdb
-- Order: 1
-- Highest E allocated: 05
-- Author: opencode its_direct/pt3-claude-opus-5.5-1m-us
-- Id: isnqja
+## Concern
 
-## Workflow history
-- 2026-10-13 executed (aw agy run model=Gemini-3.8-Flash-High): aw agy run self-finalize: isnqja verified (set wfswdb, attempt 1).
-- 2026-10-12 approved (aw set): status set to approved
-- 2026-10-12 reviewed (aw set): /plan-review: APPROVE WITH REVISIONS APPLIED; PR-001..PR-004
-- 2026-10-12 /plan-review (opencode/its_direct/pt3-claude-opus-5.5-1m-us): APPROVE WITH REVISIONS APPLIED; PR-001, PR-002, PR-003, PR-004
-- 2026-10-12 to-review (opencode its_direct/pt3-claude-opus-5.5-1m-us): authored from backlog `wfswdb` (filed by `5eygjt` plan-review finding F-10). Findings measured at HEAD `402655b05c7b0de8092202968d89d62bd2e70cfd` in the isolated authoring lane.
-- 2026-10-12 draft (opencode its_direct/pt3-claude-opus-5.5-1m-us): created.
+After `5eygjt` made `runner_shared.evaluate_backlog_close` refuse a MIXED (plan + spec) backlog item whose spec carrier is not `implemented`, nothing re-evaluates that item when the spec later reaches `implemented`. The runner evaluates a close only from `runner_shared.process_backlog_close`, which runs when a PLAN carrier executes, and `aw specs set ... implemented` (`specs.run_set` -> `status_set.run_set_command`) consults no From-Backlog item. So such an item stays `graduated` silently, and no surface tells an operator it is now closable.
+
+## Scope
+
+IN: (a) a new read-only advisory producer `check_engine.graduated_closable_warnings(repo_root)` that reports every `graduated` backlog item whose From-Backlog carriers are ALL terminal (plans `executed`, specs `implemented`, judged by the shipped `check_engine._carrier_is_executed`), built on the ONE-walk `check_engine._from_backlog_carrier_index`, with a copy-pasteable `Fix:` close command; (b) registering its rule id `check.graduated-item-closable` in `check_engine.RULE_REGISTRY` at `info` severity; (c) rendering it in the `aw attention` human board as its own advisory section next to `release-gate-warnings`, never affecting the exit code or `--check`; (d) behavioral tests; (e) a CHANGELOG entry. OUT: performing or offering the close from `aw specs set ... implemented` (see OQ-01 and Deferred); changing `release_gate_warnings` (its output is consumed by `production_checks.backlog_cross_tree` as a FAILING finding for any rule other than `check.orphaned-live-blocker`, so adding a rule there would change graduation verdicts); changing either close predicate; the JSON/agent attention renderer.
 
 ## Goal
 

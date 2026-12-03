@@ -1,33 +1,19 @@
+---
+id: y1zihp
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/y1zihp.jsonl; use `aw show y1zihp`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Add README, docs and reference document rewrites to the cutover docs patch
-
-- Date: 2026-11-09
-- Kind: child
-- Concern: Spec `4sd62s` section 5.4 requires the records READMEs, the user docs, the `ipd_schema.py` help text, the two ipd-spec reference documents and the staged-prompt documents to describe the log and the commands instead of field syntax; C10a keeps that text off `main` until the cutover commit. This is the third of four parts that build the cumulative cutover documentation patch (split from `90iqr1` E-05, round 3, research `nj8zdp`). The `Kind` renames of E-05 went to `ngc2a2`.
-- Scope: In a scratch worktree with the committed patch applied, rewrite the field-syntax passages of the five records READMEs, two docs, `ipd_schema.py` docstrings and help text, and every `qhay6a` F-03 `rewrite` row among the reference and `aw-prompt` documents; regenerate `.aw/system/cutover/metastore-docs.cutover.patch`. No live document changes.
-- Scope-Paths: .aw/records/plans/pending/20261109-metastore-252-y1zihp-add-readme-docs-and-reference-document-rewrites-to-the-cutov.ipd.md, .aw/system/cutover/metastore-docs.cutover.patch
-- Item-Dependencies: executed:9o83cr, executed:a49djh
-- Status: executed
-- Readiness: go-pending-approval
-- Review-Depth: standard
-- From-Spec: 4sd62s
-- Work-Kind: feature
-- Priority: high
-- Blocks-Release: next
-- Set: metastore
-- Order: 252
-- Highest E allocated: 05
-- Author: opencode its_direct/pt3-claude-opus-5.5-1m-us
-- Id: y1zihp
 
 > Write and proofread this plan per the technical writing standard, `.aw/system/workflows/technical-writing/technical-writing.md` (`.agents/workflows/technical-writing/technical-writing.md` in a legacy-layout install), including requirement 12 (diagrams).
 
-## Workflow history
-- 2026-11-25 executed (aw agy run model=Gemini-4-Neon-High): aw agy run self-finalize: y1zihp verified (set metastore, attempt 1).
-- 2026-11-16 approved (aw set): status set to approved
-- 2026-11-14 reviewed (aw set): APPROVE WITH REVISIONS APPLIED; PR-001..PR-005 FIXED
-- 2026-11-14 /plan-review (antigravity/gemini-3.8-flash): APPROVE WITH REVISIONS APPLIED; PR-001..PR-005 FIXED; review record .aw/records/reviews/20261109-metastore-252-y1zihp-add-readme-docs-and-reference-document-rewrites-to-the-cutov.review.md
+## Concern
 
-- 2026-11-09 to-review (opencode its_direct/pt3-claude-opus-5.5-1m-us): split from 90iqr1 (round 3, research nj8zdp guidance).
+Spec `4sd62s` section 5.4 requires the records READMEs, the user docs, the `ipd_schema.py` help text, the two ipd-spec reference documents and the staged-prompt documents to describe the log and the commands instead of field syntax; C10a keeps that text off `main` until the cutover commit. This is the third of four parts that build the cumulative cutover documentation patch (split from `90iqr1` E-05, round 3, research `nj8zdp`). The `Kind` renames of E-05 went to `ngc2a2`.
+
+## Scope
+
+In a scratch worktree with the committed patch applied, rewrite the field-syntax passages of the five records READMEs, two docs, `ipd_schema.py` docstrings and help text, and every `qhay6a` F-03 `rewrite` row among the reference and `aw-prompt` documents; regenerate `.aw/system/cutover/metastore-docs.cutover.patch`. No live document changes.
 
 ## Goal
 
@@ -265,12 +251,12 @@ Validation-state rule: inspect evidence in a separate pass. Do not mark a `V-*` 
 - [x] V-04 validates E-04
   - Required evidence: paste the diff hunks of each reference document and `aw-prompt` document that `qhay6a` F-03 marks `rewrite`, one per document, and `rg -n 'aw-prompt'` over those documents in the scratch worktree with each remaining hit classified.
   - Observed evidence:
-    - `.aw/records/specs/implemented/20260726-1340-01-ipd-spec.spec.md` (own front matter and `## Workflow history` untouched):
+    - `.aw/records/specs/implemented/20260726-rhchfc-01-rhchfc-ipd-spec.spec.md` (own front matter and `## Workflow history` untouched):
       ```diff
       -- Metadata block (a bullet `- Field: value` list after the H1 title, NOT YAML front matter; ...)
       +- Front-matter mirror and metadata log (spec `4sd62s` 4.1-4.2; replaces the legacy bullet metadata block): each `.ipd.md` file opens with a two-key YAML front-matter mirror (`id` and `status`) followed by the `<!-- aw-managed: ... -->` banner pointing to `.aw/records/meta/<id6>.jsonl`. All `aw`-owned metadata lives in `.aw/records/meta/<id6>.jsonl` and is managed by `aw` commands (`aw ipd scaffold`, `aw ipd set`, `aw ipd dependencies set`, `aw ipd coverage`, `aw reviews record`, `aw ipd finalize`, `aw describe`) and inspected with `aw show <id6>` and `aw show <id6> --history` ...
       ```
-    - `.aw/records/specs/implemented/20260802-1904-01-ipd-structure-and-linting.spec.md` (own front matter and `## Workflow history` untouched):
+    - `.aw/records/specs/implemented/20260802-wq0s7h-01-wq0s7h-ipd-structure-and-linting.spec.md` (own front matter and `## Workflow history` untouched):
       ```diff
       -### 4.4 The metadata block
       +### 4.4 Plan metadata, front-matter mirror, and event log (spec `4sd62s` 4.1-4.2)

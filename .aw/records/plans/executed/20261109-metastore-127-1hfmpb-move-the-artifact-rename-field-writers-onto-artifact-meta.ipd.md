@@ -1,34 +1,19 @@
+---
+id: 1hfmpb
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/1hfmpb.jsonl; use `aw show 1hfmpb`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Move the artifact_rename field writers onto artifact_meta
-
-- Date: 2026-11-09
-- Kind: child
-- Concern: Spec `4sd62s` section 7 step 4 requires the rename and regroup verbs to write their metadata edits through `artifact_meta` in phase B, while the file move stays a git move until the cutover. Measured: `agent_workflows/artifact_rename.py` holds 11 hand-built bullet literals. This is the first part of `bsl45u` (itself part of `xexn45`), split 2026-11-09 so each item names one writer function.
-- Scope: First capture the family baseline that `bsl45u` compares against (recording its commit SHA, counts, and digest in `F-03` alongside gitignored `.aw/state/bsl45u/family-before.txt`), then move `artifact_rename._update_frontmatter_metadata` (the `aw rename <type>` Set, Order, and `--to-id6` Id edit) and `artifact_rename._update_or_inject_set_metadata` plus `run_group_generic`'s pre-batch validation (the `aw group <type>` Set and Order edit) onto `artifact_meta.append` and `artifact_meta.write_legacy` (`bsl45u` E-01, `artifact_rename` subset). EXCLUDES: `plans_refs` (`fnu6kw`), research shelf verbs (`9gy5jk`), `rename` and path events (`cxxmyv`).
-- Scope-Paths: agent_workflows/artifact_rename.py, agent_workflows/artifact_meta.py, .aw/records/plans/pending/20261109-metastore-127-1hfmpb-move-the-artifact-rename-field-writers-onto-artifact-meta.ipd.md
-- Item-Dependencies: executed:tve77h, executed:2xwb9b, executed:7yr827
-- Status: executed
-- Readiness: go-pending-approval
-- Review-Depth: complex
-- From-Spec: 4sd62s
-- Work-Kind: feature
-- Priority: high
-- Blocks-Release: next
-- Set: metastore
-- Order: 127
-- Highest E allocated: 04
-- Author: opencode its_direct/pt3-claude-opus-5.5-1m-us
-- Id: 1hfmpb
 
 > Write and proofread this plan per the technical writing standard, `.aw/system/workflows/technical-writing/technical-writing.md` (`.agents/workflows/technical-writing/technical-writing.md` in a legacy-layout install), including requirement 12 (diagrams).
 
-## Workflow history
-- 2026-11-17 executed (aw agy run model=Gemini-4-Hydrogen-High): aw agy run self-finalize: 1hfmpb verified (set metastore, attempt 1).
-- 2026-11-16 approved (aw set): status set to approved
-- 2026-11-12 reviewed (aw set): APPROVE WITH REVISIONS APPLIED; PR-001..PR-005 FIXED
+## Concern
 
-- 2026-11-12 /plan-review (antigravity/gemini): APPROVE WITH REVISIONS APPLIED; PR-001..PR-005 FIXED; review record .aw/records/reviews/20261109-metastore-127-1hfmpb-move-the-artifact-rename-field-writers-onto-artifact-meta.review.md
-- 2026-11-09 to-review (opencode its_direct/pt3-claude-opus-5.5-1m-us): split from bsl45u (round 3, research nj8zdp guidance).
-- 2026-11-09 draft (opencode its_direct/pt3-claude-opus-5.5-1m-us): created.
+Spec `4sd62s` section 7 step 4 requires the rename and regroup verbs to write their metadata edits through `artifact_meta` in phase B, while the file move stays a git move until the cutover. Measured: `agent_workflows/artifact_rename.py` holds 11 hand-built bullet literals. This is the first part of `bsl45u` (itself part of `xexn45`), split 2026-11-09 so each item names one writer function.
+
+## Scope
+
+First capture the family baseline that `bsl45u` compares against (recording its commit SHA, counts, and digest in `F-03` alongside gitignored `.aw/state/bsl45u/family-before.txt`), then move `artifact_rename._update_frontmatter_metadata` (the `aw rename <type>` Set, Order, and `--to-id6` Id edit) and `artifact_rename._update_or_inject_set_metadata` plus `run_group_generic`'s pre-batch validation (the `aw group <type>` Set and Order edit) onto `artifact_meta.append` and `artifact_meta.write_legacy` (`bsl45u` E-01, `artifact_rename` subset). EXCLUDES: `plans_refs` (`fnu6kw`), research shelf verbs (`9gy5jk`), `rename` and path events (`cxxmyv`).
 
 ## Goal
 

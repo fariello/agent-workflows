@@ -1,11 +1,13 @@
+---
+subject: 3v7wo6
+subject_type: ipd
+---
+<!-- aw-managed: review metadata lives in .aw/records/meta/3v7wo6.jsonl; use aw show 3v7wo6; agents read .aw/AGENT_QUICKSTART.md -->
 # Review: verify the whole Set against both measured incidents and record the residuals, child 3v7wo6 (Set integpath)
 
-- Subject-Id: 3v7wo6
-- Subject-Type: ipd
-- Reviewed-At: 2026-09-09
-- Reviewer: opencode its_direct/pt3-claude-opus-5-1m-us
-- Verdict: APPROVE WITH REVISIONS APPLIED
-- Readiness: go-pending-approval
+## Readiness
+
+go-pending-approval
 
 ## Round 1
 

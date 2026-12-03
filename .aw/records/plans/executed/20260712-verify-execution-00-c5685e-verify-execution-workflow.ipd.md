@@ -1,37 +1,24 @@
+---
+id: c5685e
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/c5685e.jsonl; use `aw show c5685e`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: New /verify-execution workflow - cross-check that an executed plan was actually done
 
-- Date: 2026-07-12
-- Concern: new capability. There is no reusable way to verify that an executed IPD was actually
-  implemented as written - which matters especially when a DIFFERENT agent (or a past session)
-  executed it. This session did that cross-check by hand for Gemini's `0954-01` execution (found the
-  engine sound but the test suite left red) and emitted a corrective IPD manually. This workflow
-  generalizes that proven pattern.
-- Scope: a new workflow `.agents/workflows/verify-execution/` (body + README), a manifest row in
-  `index.md` (shims regenerate), reuse of the existing `/verify` workflow for running the repo's real
-  checks, tests for any mechanical bits, docs + DECISIONS. Distinct from `/plan-review` (pre-execution
-  planning review) and `/release-review` (broad ship review).
-- Status: executed
-- Approval: approved by maintainer 2026-07-12. Executed 2026-07-12 (its_direct/pt3-claude-opus-4.8-1m-us);
-  full suite green (207).
-- Author: opencode (its_direct/pt3-claude-opus-4.8-1m-us)
-- Id: c5685e
-- Set: verify-execution (verify execution workflow)
-- Order: 0
+## Concern
 
-## Workflow history
+new capability. There is no reusable way to verify that an executed IPD was actually
+implemented as written - which matters especially when a DIFFERENT agent (or a past session)
+executed it. This session did that cross-check by hand for Gemini's `0954-01` execution (found the
+engine sound but the test suite left red) and emitted a corrective IPD manually. This workflow
+generalizes that proven pattern.
 
-- 2026-07-12 to-review (its_direct/pt3-claude-opus-4.8-1m-us): drafted after hand-executing the
-  cross-check on Gemini's 0954-01 work; design decisions taken with the maintainer. Complete
-  proposal; born to-review.
-- 2026-07-12 /plan-review (its_direct/pt3-claude-opus-4.8-1m-us): APPROVE WITH REVISIONS APPLIED.
-  Wiring matches how plan-review-long was built (manifest row + per-dir README + shim regen). All 4
-  OQs resolved interactively: single-file only; fix-<slug> naming; consume original plan-review
-  findings; always write a run record (change #5). This workflow was already dogfooded by hand five
-  times this   session (0954/0959+1005/1028/0033/1041), so the design is proven. Status -> reviewed.
-- 2026-07-12 approved + executed (its_direct/pt3-claude-opus-4.8-1m-us): authored
-  .agents/workflows/verify-execution/{verify-execution.md,README.md}; registered in index.md +
-  generated shims; README command table; DECISIONS D66. Single-file, pure-verifier, always-a-run-record,
-  auto-approved emit criteria, concurrency-safe commit rule. Full suite green (207). Status -> executed.
+## Scope
+
+a new workflow `.agents/workflows/verify-execution/` (body + README), a manifest row in
+`index.md` (shims regenerate), reuse of the existing `/verify` workflow for running the repo's real
+checks, tests for any mechanical bits, docs + DECISIONS. Distinct from `/plan-review` (pre-execution
+planning review) and `/release-review` (broad ship review).
 
 ## Design decisions taken (maintainer, 2026-07-12)
 

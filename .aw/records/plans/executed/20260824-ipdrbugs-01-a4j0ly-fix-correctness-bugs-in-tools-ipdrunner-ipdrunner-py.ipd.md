@@ -1,25 +1,17 @@
+---
+id: a4j0ly
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/a4j0ly.jsonl; use `aw show a4j0ly`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Fix correctness bugs in tools/ipdrunner/ipdrunner.py
 
-- Date: 2026-08-24
-- Kind: child
-- Concern: bugs
-- Scope: tools/ipdrunner/ipdrunner.py (and its test module tools/ipdrunner/test_ipdrunner.py)
-- Status: executed
-- Set: ipdrbugs
-- Order: 1
-- Highest E allocated: 07
-- Author: assess/its_direct/pt3-claude-opus-4.8
-- Id: a4j0ly
+## Concern
 
-## Workflow history
-- 2026-08-24 executed (aw set): E-01..E-07 performed, V-01..V-07 pass; fixes 5ceffd6, doc-sync fbeee1c; 8 tests pass.
-- 2026-08-24 approved (aw set, --by-human): Human approved via plan-review GO in chat; proceeding to execution.
+bugs
 
-- 2026-08-24 draft (assess/its_direct/pt3-claude-opus-4.8): created.
-- 2026-08-24 /assess bugs (assess/its_direct/pt3-claude-opus-4.8): assessed tools/ipdrunner/ipdrunner.py; proposed 6 changes (4 fixes acted, 2 down-scoped/deferred).
-- 2026-08-24 /plan-review (opencode its_direct/pt3-claude-opus-4.8-1m-us): APPROVE WITH REVISIONS APPLIED; GO - PENDING HUMAN APPROVAL. PR-001..PR-004 fixed. PR-001 strengthened E-04/V-01 with a negative anti-regression assertion (bare resume must not re-queue partial/failed-safely) and named the baseline continuity test. PR-002 completed the B-04 deferral (added required-decision + consequence-if-unresolved). PR-003 pulled B-05 into scope as E-07 (Fix Bar: Low risk => fix, not defer on value). PR-004 added a Coordination section cross-referencing the sibling pending IPD pr2nd0 (same file; complementary; shared reconcile_interrupted / session-id / test_ipdrunner.py surfaces; ordering note). OQ-01 resolved interactively (event log only). aw ipd lint --phase review-finalize: conforming. Baseline suite green (3 tests).
-- 2026-08-24 approved (aw ipd set, --by-human): human approved ("approved. go.") after plan-review.
-- 2026-08-24 executed (opencode its_direct/pt3-claude-opus-4.8-1m-us): E-01..E-07 performed, V-01..V-07 pass with pasted evidence. Fixes committed 5ceffd6 (E-01/E-02/E-03/E-07 + E-04/E-05/E-06 tests); runbook doc-sync committed fbeee1c. Tests authored first and shown RED pre-fix, then GREEN: `python3 -m pytest tools/ipdrunner/test_ipdrunner.py -q` = 8 passed. Checkpoints 1 (pre-execution) and 2 (pre-transition) both conforming.
+## Scope
+
+tools/ipdrunner/ipdrunner.py (and its test module tools/ipdrunner/test_ipdrunner.py)
 
 ## Goal
 

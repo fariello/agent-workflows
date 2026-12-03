@@ -1,22 +1,17 @@
+---
+id: nmwy3m
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/nmwy3m.jsonl; use `aw show nmwy3m`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Canonical Workflow Schema and Compiler
 
-- Date: 2026-08-21
-- Kind: child
-- Concern: Make workflow semantics typed, reviewable, deterministic, and compilable into bounded execution packets and host adapters.
-- Scope: New canonical workflow schema and loader under `agent_workflows/`, canonical source layout under `.aw/system/workflows/`, compiler and drift-check CLI, schema fixtures, and focused tests. No runtime execution, host launch, or workflow migration beyond compiler fixtures.
-- Status: executed
-- Set: awoptimize
-- Order: 1
-- Highest E allocated: 07
-- Author: Codex GPT-5.6 Sol
-- Id: nmwy3m
+## Concern
 
-## Workflow history
+Make workflow semantics typed, reviewable, deterministic, and compilable into bounded execution packets and host adapters.
 
-- 2026-08-21 draft (Codex GPT-5.6 Sol): created from the architecture research and full workflow inventory.
-- 2026-08-21 /plan-review (opencode (its_direct/pt3-claude-opus-4.8-1m-us)): APPROVE WITH REVISIONS APPLIED; GO - PENDING HUMAN APPROVAL. Blocking OQ-01 (schema serialization format) RESOLVED with the maintainer to YAML for the canonical source, parsed build/authoring-time only so it is not a runtime dependency (D138); determinism via key-sorting at emit; single-source-of-truth via the compiler + check-generated drift test (E-06/E-07). Added an implementation constraint to keep YAML out of `agent_workflows/*` runtime paths and record the choice in DECISIONS during E-01. Size assessment standard (correct). No remaining open questions.
-- 2026-08-21 approved (Gabriele Fariello, --by-human): human sign-off recorded; part of the approved foundational scope (Orders 00-04). Ready to execute via /ipd-lifecycle in dependency order.
-- 2026-08-21 executed (opencode (its_direct/pt3-claude-opus-4.8-1m-us)): executed via /ipd-lifecycle in two phases. E-01..E-07 performed (workflow_schema/source/loader/compiler/profile + workflow_cli + cli wiring + example package + 40 tests). V-01..V-07 pass with concrete evidence. Full serial suite green (`python3 -m pytest tests/ -n auto` -> 1300 passed, 1 skipped in 47.12s). aw ipd lint --phase pre-execution and --phase pre-transition both conforming (exit 0). Independent fresh-context verification returned MATCHES/GO (re-ran the tests + CLI itself, confirmed no stubs, reproduced determinism/drift/exit-codes and the D139 no-runtime-YAML boundary). Human authorized the terminal transition. Commits (path-scoped, not pushed): 712f826, c73c921, 8f1abbd, aeefff4, d4c02b8, 3035961, e2ac4b4, ebf02e9.
+## Scope
+
+New canonical workflow schema and loader under `agent_workflows/`, canonical source layout under `.aw/system/workflows/`, compiler and drift-check CLI, schema fixtures, and focused tests. No runtime execution, host launch, or workflow migration beyond compiler fixtures.
 
 ## Goal
 

@@ -1,10 +1,9 @@
+---
+subject: 2etvye
+subject_type: ipd
+---
+<!-- aw-managed: review metadata lives in .aw/records/meta/2etvye.jsonl; use aw show 2etvye; agents read .aw/AGENT_QUICKSTART.md -->
 # Review findings: plan 2etvye
-
-- Subject-Id: 2etvye
-- Subject-Type: ipd
-- Reviewed-At: 2026-11-14
-- Reviewer: antigravity/gemini
-- Verdict: APPROVE WITH REVISIONS APPLIED
 
 ## Round 1
 

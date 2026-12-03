@@ -1,16 +1,8 @@
-- Id: r74211
-- Status: done
-- Graduated-To: histdedup
-- Set: histlabel
-- Priority: low
-- Work-Kind: chore
-- Summary: aw backlog set --status appends a duplicate same-status history record; the positional spelling deduplicates it
-
-## Workflow history
-- 2026-10-03 done (aw backlog): closed by aw agy run: IPD evbx9s executed (every IPD carrier is executed and this run executed .aw/records/plans/executed/20261002-histdedup-01-evbx9s-deduplicate-the-same-status-history-record-on-the-aw-backlog.ipd.md); evidence .aw/records/plans/executed/20261002-histdedup-01-evbx9s-deduplicate-the-same-status-history-record-on-the-aw-backlog.ipd.md
-- 2026-10-02 graduated (aw backlog): graduated by run run-20261001T221834Z-1991716: evbx9s
-- 2026-09-30 created (aw backlog): Measured while authoring plan jbipfa from backlog awqzuh; the sibling defect of awqzuh's label asymmetry, on the same two code paths.
-
+---
+id: r74211
+status: done
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/r74211.jsonl; use `aw show r74211`; agents read .aw/AGENT_QUICKSTART.md -->
 Measured 2026-09-30 at HEAD `4b7f2582` while authoring plan `jbipfa` from backlog `awqzuh`, by driving each spelling TWICE over identical fixtures in temporary repositories.
 
 THE OBSERVATION. Two identical same-status calls produce a different number of records depending on which spelling was used:
@@ -58,3 +50,7 @@ when the record would merely repeat the newest one. THE RISK: `run_set` also wri
 silently keep the sidecar line without a decision being made about it. Also note `apply_status_change`
 has a `_write_history_anyway` branch (an explicit `--message` or an untooled transition) that a naive port
 would lose. Whoever takes this should drive BOTH spellings twice in a test and compare the whole file.
+
+## Summary
+
+aw backlog set --status appends a duplicate same-status history record; the positional spelling deduplicates it

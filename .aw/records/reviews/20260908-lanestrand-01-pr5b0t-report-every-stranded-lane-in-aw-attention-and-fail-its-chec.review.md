@@ -1,11 +1,13 @@
+---
+subject: pr5b0t
+subject_type: ipd
+---
+<!-- aw-managed: review metadata lives in .aw/records/meta/pr5b0t.jsonl; use aw show pr5b0t; agents read .aw/AGENT_QUICKSTART.md -->
 # Review: report every stranded lane in aw attention, child pr5b0t (Set lanestrand)
 
-- Subject-Id: pr5b0t
-- Subject-Type: ipd
-- Reviewed-At: 2026-09-09
-- Reviewer: opencode its_direct/pt3-claude-opus-5-1m-us
-- Verdict: APPROVE WITH REVISIONS APPLIED
-- Readiness: go-pending-approval
+## Readiness
+
+go-pending-approval
 
 ## Round 1
 
@@ -63,7 +65,7 @@ wolf on every recovered lane or leaked the maintainer's home directory into ever
 
 | ID | Question | Chosen | Alternatives considered | Basis | Reversible |
 |----|----------|--------|-------------------------|-------|------------|
-| D-1 | OQ-02 asked whether `--check` failing on a lane changes a spec-governed contract, and the plan left it for the maintainer. Resolve it or leave it open? | RESOLVED from the spec: it DOES, so the spec file is declared in `Scope-Paths` and E-06 amends F3 additively. | Leaving it open (the spec answers it, and plan-review must not ask the human what the repository already answers); taking the plan's position (a) that no spec change is needed (contradicted by F3's exhaustive enumeration in an `implemented` spec). | spec `20260808-1945-01` G3, `:134`, `:201`, F3, `- Status: implemented`; AGENTS.md spec-amendment rule | yes |
+| D-1 | OQ-02 asked whether `--check` failing on a lane changes a spec-governed contract, and the plan left it for the maintainer. Resolve it or leave it open? | RESOLVED from the spec: it DOES, so the spec file is declared in `Scope-Paths` and E-06 amends F3 additively. | Leaving it open (the spec answers it, and plan-review must not ask the human what the repository already answers); taking the plan's position (a) that no spec change is needed (contradicted by F3's exhaustive enumeration in an `implemented` spec). | spec `20260808-9143a1-01` G3, `:134`, `:201`, F3, `- Status: implemented`; AGENTS.md spec-amendment rule | yes |
 | D-2 | The predicate needs a landing question `describe_lane` does not answer. Extend `describe_lane`, or add a helper beside the predicate? | Left to the executor as an explicit either/or, requiring the choice and its reason be recorded in the docstring. | Mandating a `describe_lane` change (it is consumed by both runners' report paths, so widening it is a bigger blast radius than this plan's fence warrants); mandating a local helper (would foreclose the cleaner option if `rl67b0`'s resolver lands first). | `runner_shared.py:651` call sites; `rl67b0` E-01 overlap; the plan's one-reader constraint | yes |
 | D-3 | The item asks for "the worktree path" as a reported fact, but the recorded value is an absolute home path. Print it, omit it, or transform it? | Repository-relative rendering, or omission, with the branch as the primary identifier. | Printing as recorded (D92 leak into an agent-pasted payload; 71 of 140 records affected); omitting the worktree entirely (loses a fact the item asked for when a safe form exists). | `ys1dor` E-03/F-11 ruling on the same field; `attention.py:39` `path` contract; AGENTS.md leak rule | yes |
 | D-4 | Should `Scope-Paths` gain `worktree_lease.py`, since E-01/E-02 must understand `_lane_base_sha`? | No. Declared as read-only context in the Scope check instead, with the reachability question sited in `runner_shared`. | Declaring it (would invite an edit to lease internals both runners depend on, for a question that belongs beside the predicate); saying nothing (would leave an executor unsure whether reading it is in bounds). | `worktree_lease.inspect_lane` consumers; the plan's own fence rationale | yes |

@@ -1,31 +1,17 @@
+---
+id: ozr356
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/ozr356.jsonl; use `aw show ozr356`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Wire the placement switch into aw install behind an explicit opt-in flag
 
-- Date: 2026-10-16
-- Kind: child
-- Concern: After Orders 01 to 04 (`ppu39q`, `xvlemm`, `gjylny`, `6u755v`), a user who runs `aw install <repo> --preset local-only` on a `private-target` repo still only gets the refusal "is not supported by reinstall yet (backlog ui1aln)" and has no command that performs the switch. Backlog `ui1aln` is done only when the switch is reachable from the CLI, previewable, recoverable after a crash, and documented.
-- Scope: IN: `aw install` flags `--relocate` (perform a detected placement switch), `--relocate-resume` and `--relocate-rollback` (finish or undo an interrupted one); in `cli._run_install`, on `PlacementSwitchRequired`: without `--relocate` keep refusing with a message that names `--relocate` and the `--dry-run` preview; with `--relocate --dry-run` render the Order 02 plan (moves, discards, retirements, warnings, blockers) and write nothing; with `--relocate` (and `-y` or an interactive confirm whose default is NO) call `execute_placement_switch`, then continue into the normal install of the NEW layout (`_install_one`), whose commit offer (`engine.prompt_and_run_commit`) is skipped for a to-home switch because the switch's staged deletions are reported instead (see E-03); a pending journal blocks a plain install with a message naming the two recovery flags; update the refusal message in `install_wizard` (drop "not supported ... yet (backlog ui1aln)", keep the substring `Switching config placement`); update the two `on0keo` assertions that pin `ui1aln` in the message; an `allow_placement_switch` keyword on `install_wizard.collect_policy_interactive`/`resolve_policy_noninteractive` so the CLI obtains the new policy instead of an exception; `placement_switch.render_plan`; a pending-journal guard in the shared `cli._install_one` shell (so `install all` and `setup` cannot install into a half-switched repo); the spec Section 8.1 implementation-status sentence; CHANGELOG and README. OUT: `aw setup` (it calls `_install_one` but never the policy wizard: `cli._run_setup` has no `collect_policy_interactive` call, so it cannot switch placement); companion pairs (`n9vd2h`).
-- Scope-Paths: agent_workflows/cli.py, agent_workflows/install_wizard.py, agent_workflows/placement_switch.py, tests/test_placement_switch_cli.py, tests/test_reinstall_preserves_config.py, CHANGELOG.md, README.md, .aw/records/specs/implemented/20260810-1447-01-physical-aw-hierarchy-placement-and-migration.spec.md
-- Scope-Exceeded: tests/test_placement_switch_guard.py (update PlacementSwitchRequired assertion to --relocate matching E-01 refusal message change)
-- Item-Dependencies: executed:6u755v
-- Status: executed
-- Readiness: go-pending-approval
-- Work-Kind: bug
-- Priority: medium
-- From-Backlog: ui1aln
-- Blocks-Release: next
-- Set: cfgreloc
-- Order: 5
-- Highest E allocated: 07
-- Author: opencode
-- Id: ozr356
+## Concern
 
-## Workflow history
-- 2026-10-17 executed (aw agy run model=Gemini-3.8-Flash-High): aw agy run self-finalize: ozr356 verified (set cfgreloc, attempt 1). [Scope reconciliation - out-of-scope tests/test_placement_switch_guard.py: update PlacementSwitchRequired assertion to --relocate matching E-01 refusal message change]
-- 2026-10-16 approved (aw set): status set to approved
-- 2026-10-16 reviewed (aw set): APPROVE WITH REVISIONS APPLIED; PR-001, PR-002, PR-003, PR-004, PR-005, PR-006, PR-007, PR-008, PR-009
+After Orders 01 to 04 (`ppu39q`, `xvlemm`, `gjylny`, `6u755v`), a user who runs `aw install <repo> --preset local-only` on a `private-target` repo still only gets the refusal "is not supported by reinstall yet (backlog ui1aln)" and has no command that performs the switch. Backlog `ui1aln` is done only when the switch is reachable from the CLI, previewable, recoverable after a crash, and documented.
 
-- 2026-10-16 draft (opencode): created.
-- 2026-10-16 to-review (opencode): authored review-ready child of Set cfgreloc graduating backlog ui1aln.
+## Scope
+
+IN: `aw install` flags `--relocate` (perform a detected placement switch), `--relocate-resume` and `--relocate-rollback` (finish or undo an interrupted one); in `cli._run_install`, on `PlacementSwitchRequired`: without `--relocate` keep refusing with a message that names `--relocate` and the `--dry-run` preview; with `--relocate --dry-run` render the Order 02 plan (moves, discards, retirements, warnings, blockers) and write nothing; with `--relocate` (and `-y` or an interactive confirm whose default is NO) call `execute_placement_switch`, then continue into the normal install of the NEW layout (`_install_one`), whose commit offer (`engine.prompt_and_run_commit`) is skipped for a to-home switch because the switch's staged deletions are reported instead (see E-03); a pending journal blocks a plain install with a message naming the two recovery flags; update the refusal message in `install_wizard` (drop "not supported ... yet (backlog ui1aln)", keep the substring `Switching config placement`); update the two `on0keo` assertions that pin `ui1aln` in the message; an `allow_placement_switch` keyword on `install_wizard.collect_policy_interactive`/`resolve_policy_noninteractive` so the CLI obtains the new policy instead of an exception; `placement_switch.render_plan`; a pending-journal guard in the shared `cli._install_one` shell (so `install all` and `setup` cannot install into a half-switched repo); the spec Section 8.1 implementation-status sentence; CHANGELOG and README. OUT: `aw setup` (it calls `_install_one` but never the policy wizard: `cli._run_setup` has no `collect_policy_interactive` call, so it cannot switch placement); companion pairs (`n9vd2h`).
 
 ## Goal
 
@@ -52,7 +38,7 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
   - Expected outcome: the switch never creates a commit on its own; staged state is exactly what the summary reported.
   - Execution state: performed
 
-- [x] E-04 Docs and spec status. `CHANGELOG.md` `## 2.0.0 (pending)` section: one `- Fixed:` bullet stating that `aw install` no longer leaves two project configs when switching between `private-target` and `completely-clean-target`/`local-only`, that it refuses by default and `--relocate` (with `--dry-run` preview, `--relocate-resume`, `--relocate-rollback`) moves config, records and install history and retires the old files, and that companion switches still refuse. `README.md` `### Placement Presets and Storage Backends`: a short "Changing presets later" paragraph with the three commands. No em or en dashes in either (user-facing prose rule). Spec `20260810-1447-01` Section 8.1 (written by `ppu39q` E-04): replace its implementation-status sentence ("until they ship every placement switch refuses unconditionally") with one stating that `ozr356` ships `--relocate`, `--relocate-resume` and `--relocate-rollback`, and add a dated `## Workflow history` note; do not change the spec's `- Status:`. If Section 8.1 is absent at execution HEAD, `ppu39q` has not executed and this plan's dependency chain is broken: stop and report.
+- [x] E-04 Docs and spec status. `CHANGELOG.md` `## 2.0.0 (pending)` section: one `- Fixed:` bullet stating that `aw install` no longer leaves two project configs when switching between `private-target` and `completely-clean-target`/`local-only`, that it refuses by default and `--relocate` (with `--dry-run` preview, `--relocate-resume`, `--relocate-rollback`) moves config, records and install history and retires the old files, and that companion switches still refuse. `README.md` `### Placement Presets and Storage Backends`: a short "Changing presets later" paragraph with the three commands. No em or en dashes in either (user-facing prose rule). Spec `20260810-hc47zz-01` Section 8.1 (written by `ppu39q` E-04): replace its implementation-status sentence ("until they ship every placement switch refuses unconditionally") with one stating that `ozr356` ships `--relocate`, `--relocate-resume` and `--relocate-rollback`, and add a dated `## Workflow history` note; do not change the spec's `- Status:`. If Section 8.1 is absent at execution HEAD, `ppu39q` has not executed and this plan's dependency chain is broken: stop and report.
   - Depends on: E-02
   - Expected outcome: both files and the spec describe the shipped behavior; dash check prints 0 for the CHANGELOG and README additions; `aw specs check` on the spec conforms.
   - Execution state: performed
@@ -127,7 +113,7 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
 
 ## Spec / documentation sync
 
-`CHANGELOG.md` and `README.md` updated (E-04). Spec edit, declared in `- Scope-Paths:`: `.aw/records/specs/implemented/20260810-1447-01-physical-aw-hierarchy-placement-and-migration.spec.md` Section 8.1. WHY: `ppu39q` E-04 opens Section 8.1 with an implementation-status sentence saying every placement switch refuses unconditionally until Orders 02 to 05 ship, and leaves the spec `- Status:` to this Order; once this plan ships `--relocate` that sentence is false, so the contract every later plan is reviewed against would misstate shipped behavior. The edit changes only that sentence plus a history note; the flag spelling (`aw install --relocate`) already matches Section 8.1 item 2.
+`CHANGELOG.md` and `README.md` updated (E-04). Spec edit, declared in `- Scope-Paths:`: `.aw/records/specs/implemented/20260810-hc47zz-01-hc47zz-physical-aw-hierarchy-placement-and-migration.spec.md` Section 8.1. WHY: `ppu39q` E-04 opens Section 8.1 with an implementation-status sentence saying every placement switch refuses unconditionally until Orders 02 to 05 ship, and leaves the spec `- Status:` to this Order; once this plan ships `--relocate` that sentence is false, so the contract every later plan is reviewed against would misstate shipped behavior. The edit changes only that sentence plus a history note; the flag spelling (`aw install --relocate`) already matches Section 8.1 item 2.
 
 ## Open questions
 
@@ -270,7 +256,7 @@ Validation-state rule: inspect evidence in a separate pass. Do not mark a `V-*` 
     1. `git diff -- CHANGELOG.md README.md`:
     Added lines: 12, Dashes found: 0. Python check output:
     `Added lines: 12, Dashes found: 0`
-    2. `git diff` of spec `20260810-1447-01-physical-aw-hierarchy-placement-and-migration.spec.md`:
+    2. `git diff` of spec `20260810-hc47zz-01-hc47zz-physical-aw-hierarchy-placement-and-migration.spec.md`:
     ```diff
     --- a/.aw/records/specs/implemented/20260810-1447-01-physical-aw-hierarchy-placement-and-migration.spec.md
     +++ b/.aw/records/specs/implemented/20260810-1447-01-physical-aw-hierarchy-placement-and-migration.spec.md

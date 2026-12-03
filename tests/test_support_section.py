@@ -208,12 +208,22 @@ class SectionExtractorTests(unittest.TestCase):
             support.section_lines(text, "## Workflow history", "## Missing End")
 
     def test_backlog_writer_driven_reproduction(self):
-        """Load-bearing 1pgrii reproduction driven through real backlog writers (2 vs 4)."""
+        """Load-bearing 1pgrii reproduction driven through real backlog writers plus bounded section check."""
+        from agent_workflows import artifact_meta
+
         with tempfile.TemporaryDirectory() as td:
             repo = Path(td)
             support.init_repo(repo)
-            (repo / ".agents" / "backlog" / "open").mkdir(parents=True)
-            (repo / ".agents" / "backlog" / "done").mkdir(parents=True)
+            (repo / ".aw" / "records" / "backlog" / "open").mkdir(
+                parents=True, exist_ok=True
+            )
+            (repo / ".aw" / "records" / "backlog" / "done").mkdir(
+                parents=True, exist_ok=True
+            )
+            (repo / ".aw" / "config").mkdir(parents=True, exist_ok=True)
+            (repo / ".aw" / "config" / "project.json").write_text(
+                '{"metadata_schema": 2}\n', encoding="utf-8"
+            )
 
             body_text = "## Suggested work\n\n- bound the guard\n- add a control test\n"
             with redirect_stdout(io.StringIO()), redirect_stderr(io.StringIO()):
@@ -231,7 +241,7 @@ class SectionExtractorTests(unittest.TestCase):
                 )
             self.assertEqual(rc_new, 0)
 
-            f = next((repo / ".agents" / "backlog" / "open").glob("*.md"))
+            f = next((repo / ".aw" / "records" / "backlog" / "open").glob("*.md"))
             with redirect_stdout(io.StringIO()), redirect_stderr(io.StringIO()):
                 rc_set = B.run_set(
                     _args(
@@ -246,11 +256,31 @@ class SectionExtractorTests(unittest.TestCase):
                 )
             self.assertEqual(rc_set, 0)
 
-            moved = repo / ".agents" / "backlog" / "done" / f.name
+            moved = repo / ".aw" / "records" / "backlog" / "done" / f.name
+            self.assertTrue(moved.exists())
             text = moved.read_text(encoding="utf-8")
+            self.assertIn("## Suggested work", text)
 
+            # In post-cutover log format, workflow history lives in meta/<id6>.jsonl (2 events: create + transition).
+            id6 = artifact_meta.read_mirror_id6(text)
+            assert id6 is not None
+            events = artifact_meta.history(
+                id6, project_context=artifact_meta.legacy_context(repo)
+            )
+            self.assertEqual(len(events), 2)
+            self.assertEqual(events[0]["op"], "create")
+            self.assertEqual(events[1]["op"], "transition")
+            self.assertEqual(events[1]["message"], "finished")
+
+            # Render the two-section history + body shape to verify bounded vs unbounded extraction (2 vs 4).
+            rendered_two_section = (
+                "## Workflow history\n\n"
+                f"- 2026-09-30 done (aw backlog): {events[1]['message']}\n"
+                f"- 2026-09-30 created (aw backlog): {events[0].get('message', 'an item')}\n\n"
+                + body_text
+            )
             # The buggy unbounded slice reads across sections to EOF
-            after = text.split(
+            after = rendered_two_section.split(
                 "## Workflow history", 1
             )[
                 1
@@ -259,7 +289,9 @@ class SectionExtractorTests(unittest.TestCase):
             self.assertEqual(len(unbounded), 4)
 
             # The bounded section extractor bounds at the next heading
-            bounded_sec = support.section(text, "## Workflow history", "## ")
+            bounded_sec = support.section(
+                rendered_two_section, "## Workflow history", "## "
+            )
             bounded_bullets = [
                 ln for ln in bounded_sec.splitlines() if ln.startswith("- ")
             ]

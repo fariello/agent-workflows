@@ -52,41 +52,26 @@ def _create_spec(
     criteria_lines: str,
     heading: str = "## Acceptance criteria",
 ) -> Path:
-    p = (
-        repo
-        / ".aw"
-        / "records"
-        / "specs"
-        / "approved"
-        / f"20260901-{spec_id6}-01-{spec_id6}-test.spec.md"
-    )
-    content = RecordBuilder().spec(
+    return RecordBuilder(repo).spec(
         id6=spec_id6,
         title=f"Test {spec_id6}",
         status="approved",
+        disposition="approved",
         when="2026-09-01",
+        set=spec_id6,
+        order=1,
+        slug="test",
         body=f"{heading}\n\n{criteria_lines}",
-        text_only=True,
     )
-    p.write_text(content, encoding="utf-8")
-    return p
 
 
 def _create_plan(
     repo: Path,
     plan_id6: str,
-    from_spec: str,
+    from_spec: str | None,
     valid_lines: str = "",
     required_tests_lines: str = "",
 ) -> Path:
-    p = (
-        repo
-        / ".aw"
-        / "records"
-        / "plans"
-        / "pending"
-        / f"20260901-set001-01-{plan_id6}-test.ipd.md"
-    )
     req_section = ""
     if required_tests_lines:
         req_section = f"\n## Required tests / validation\n\n{required_tests_lines}\n"
@@ -99,15 +84,20 @@ def _create_plan(
         eff_id6 = "pln001"
         raw_fields["Id"] = plan_id6
     extra_kwargs: dict[str, str] = {}
-    if re.fullmatch(r"[a-z0-9]{6}", from_spec):
-        extra_kwargs["from_spec"] = from_spec
-    else:
-        raw_fields["From-Spec"] = from_spec
-    content = RecordBuilder().plan(
+    if from_spec is not None and from_spec != "":
+        if re.fullmatch(r"[a-z0-9]{6}", from_spec):
+            extra_kwargs["from_spec"] = from_spec
+        else:
+            raw_fields["From-Spec"] = from_spec
+    return RecordBuilder(repo).plan(
         title=f"Test {plan_id6}",
         id6=eff_id6,
         status="approved",
+        disposition="pending",
+        when="2026-09-01",
         set="set001",
+        order=1,
+        slug="test",
         scope_paths="foo.py",
         body=(
             "## Detailed Implementation Checklist (TODO)\n\n"
@@ -116,11 +106,8 @@ def _create_plan(
             f"{v_section}"
         ),
         raw_fields=raw_fields or None,
-        text_only=True,
         **extra_kwargs,
     )
-    p.write_text(content, encoding="utf-8")
-    return p
 
 
 class CheckEngineSpecCriteriaTests(unittest.TestCase):
@@ -253,9 +240,8 @@ class CheckEngineSpecCriteriaTests(unittest.TestCase):
         with TemporaryDirectory() as tmp:
             repo = _create_minimal_repo(Path(tmp))
             _create_spec(repo, "spc001", "- **A1** First\n- **A2** Second\n")
-            for sentinel in ("-", "none", "unresolved", '"none"'):
-                suffix = sentinel.strip('"-') or "dash"
-                _create_plan(repo, f"p_{suffix}", sentinel)
+            for idx, sentinel in enumerate(("-", "none", "unresolved", '"none"'), 1):
+                _create_plan(repo, f"pln00{idx}", sentinel)
             findings = check_engine.check_spec_criteria_uncovered(repo)
             self.assertEqual(findings, [])
 
@@ -363,6 +349,13 @@ class CheckEngineSpecCriteriaTests(unittest.TestCase):
 
         with TemporaryDirectory() as tmp:
             repo = Path(tmp)
+            subprocess.run(["git", "init", "-q"], cwd=repo, check=True)
+            subprocess.run(["git", "config", "user.name", "Test"], cwd=repo, check=True)
+            subprocess.run(
+                ["git", "config", "user.email", "test@example.com"],
+                cwd=repo,
+                check=True,
+            )
             for p in plan_paths + spec_paths:
                 dest = repo / p
                 dest.parent.mkdir(parents=True, exist_ok=True)
@@ -374,13 +367,84 @@ class CheckEngineSpecCriteriaTests(unittest.TestCase):
                 ).stdout
                 dest.write_text(content, encoding="utf-8")
 
+            subprocess.run(["git", "add", "."], cwd=repo, check=True)
+            subprocess.run(
+                ["git", "commit", "-q", "-m", "seed legacy"], cwd=repo, check=True
+            )
+
+            dry = subprocess.run(
+                [
+                    "python3",
+                    "-m",
+                    "agent_workflows",
+                    "migrate",
+                    "metadata",
+                    "--dry-run",
+                    "--force",
+                ],
+                cwd=repo,
+                capture_output=True,
+                text=True,
+            )
+            self.assertEqual(dry.returncode, 0, dry.stdout + dry.stderr)
+
+            import json as _json
+
+            jpath = (
+                repo
+                / ".aw"
+                / "state"
+                / "durable"
+                / "migrations"
+                / "m0001"
+                / "journal.json"
+            )
+            jdata = _json.loads(jpath.read_text(encoding="utf-8"))
+            descs = dict(jdata.get("descriptions") or {})
+            missing = (
+                (jdata.get("steps") or {})
+                .get("census", {})
+                .get("missing_description_paths")
+            )
+            if isinstance(missing, list):
+                for rel in missing:
+                    descs.setdefault(str(rel), "Migrated counterfactual record.")
+            for old_rel, id6 in (jdata.get("minted_ids") or {}).items():
+                descs.setdefault(id6, "Migrated counterfactual record.")
+                descs.setdefault(old_rel, "Migrated counterfactual record.")
+            for old_rel, new_rel in (jdata.get("rename_map") or {}).items():
+                descs.setdefault(new_rel, "Migrated counterfactual record.")
+                descs.setdefault(old_rel, "Migrated counterfactual record.")
+            jdata["descriptions"] = descs
+            jpath.write_text(
+                _json.dumps(jdata, indent=2, sort_keys=True), encoding="utf-8"
+            )
+
+            mig = subprocess.run(
+                [
+                    "python3",
+                    "-m",
+                    "agent_workflows",
+                    "migrate",
+                    "metadata",
+                    "--apply",
+                    "--force",
+                ],
+                cwd=repo,
+                capture_output=True,
+                text=True,
+            )
+            self.assertEqual(mig.returncode, 0, mig.stdout + mig.stderr)
+
             findings = check_engine.check_spec_criteria_uncovered(repo)
             self.assertEqual(len(findings), 1)
             self.assertEqual(findings[0].rule, "check.spec-criteria-uncovered")
             # Uncovered set from detail/observed
             expected_uncovered = {"A1", "A4", "A6", "A19", "A21"}
             # Check criteria in uonrjg
-            spec_text = (repo / spec_paths[0]).read_text(encoding="utf-8")
+            spec_matches = list((repo / ".aw" / "records").rglob("*uonrjg*.spec.md"))
+            self.assertEqual(len(spec_matches), 1, spec_matches)
+            spec_text = spec_matches[0].read_text(encoding="utf-8")
             criteria = check_engine.parse_spec_acceptance_criteria(spec_text)
             self.assertEqual(len(criteria), 25)
 
@@ -445,34 +509,26 @@ class CheckEngineSpecCriteriaTests(unittest.TestCase):
                 "- **A1** First criterion\n- **A2** Second criterion\n",
             )
             # Initially plan has no From-Spec, mentions A1 in required tests
-            plan_path = _create_plan(
+            _create_plan(
                 repo,
                 "plan01",
-                from_spec="",
+                from_spec=None,
                 required_tests_lines="- Validates A1 behavior",
             )
-            # Strip From-Spec line entirely
-            text = plan_path.read_text(encoding="utf-8")
-            text = re.sub(r"(?m)^- From-Spec:[^\n]*\n?", "", text)
-            plan_path.write_text(text, encoding="utf-8")
 
             # Without From-Spec, check_spec_criteria_uncovered emits nothing
             drift_before = check_engine.check_spec_criteria_uncovered(repo)
             self.assertEqual(len(drift_before), 0)
 
-            # Now add - From-Spec: c4gd2h through the artifact_meta value write
+            # Now add from_spec: c4gd2h through artifact_meta.append
             from agent_workflows import artifact_meta
 
-            new_text = artifact_meta.render_legacy_text(
-                plan_path.read_text(encoding="utf-8"),
+            artifact_meta.append(
+                "plan01",
                 [{"op": "set", "fields": {"from_spec": spec_id6}}],
-                record_type="ipd",
-                render=artifact_meta.LegacyRender(
-                    "same-status", "2026-09-28", "aw set", history=False
-                ),
-                repo_root=repo,
+                actor={"tool": "aw set"},
+                project_context=artifact_meta.legacy_context(repo),
             )
-            plan_path.write_text(new_text, encoding="utf-8")
 
             # With From-Spec, A1 matches and A2 is reported uncovered
             drift_after = check_engine.check_spec_criteria_uncovered(repo)

@@ -1,10 +1,9 @@
+---
+subject: kk62qt
+subject_type: ipd
+---
+<!-- aw-managed: review metadata lives in .aw/records/meta/kk62qt.jsonl; use aw show kk62qt; agents read .aw/AGENT_QUICKSTART.md -->
 # Review findings: plan kk62qt
-
-- Subject-Id: kk62qt
-- Subject-Type: ipd
-- Reviewed-At: 2026-10-25
-- Reviewer: opencode/its_direct/pt3-claude-opus-5.5-1m-us
-- Verdict: APPROVE WITH REVISIONS APPLIED
 
 ## Round 1
 

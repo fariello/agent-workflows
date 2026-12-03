@@ -1,10 +1,9 @@
+---
+subject: kl18sz
+subject_type: ipd
+---
+<!-- aw-managed: review metadata lives in .aw/records/meta/kl18sz.jsonl; use aw show kl18sz; agents read .aw/AGENT_QUICKSTART.md -->
 # Review findings: plan kl18sz
-
-- Subject-Id: kl18sz
-- Subject-Type: ipd
-- Reviewed-At: 2026-09-22
-- Reviewer: opencode/its_direct-pt3-claude-opus-5-1m-us
-- Verdict: REVIEWED - OPEN QUESTIONS
 
 ## Round 1
 

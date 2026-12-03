@@ -1,56 +1,23 @@
+---
+id: 9gfezi
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/9gfezi.jsonl; use `aw show 9gfezi`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Assess bugs - install-path correctness (returncode, rollback completeness, batch isolation) + annotation/portability fixes
 
-- Date: 2026-07-15
-- Concern: bugs / correctness (lens: `bugs`). Product code is the subject: `agent_workflows/` (engine, cli,
-  comms, plans, versioning, config, discovery, term, pypi_links) and the workflow tools
-  (`normalize_plan_names.py`, `scan_secrets.py`, `run_checks.py`, `bench_env.py`). Prompted by a lingering
-  `list[str]=None` LSP annotation deferred across this session's executions, and a general defect hunt
-  after heavy install-path refactoring (D81 comms scaffolding, D83 orchestrator unification).
-- Scope: the confirmed defects below. NO new features; fixes + regression tests only. Every finding was
-  verified by reading the actual code path (and, for the security-critical surfaces, by live execution);
-  the two lanes explicitly recorded many "confirmed SAFE" areas so this IPD does not touch correct code.
-- Status: executed
-- Approval: approved by Gabriele 2026-07-15 (interactive)
-- Author: opencode (its_direct/pt3-claude-opus-4.8-1m-us)
-- Id: 9gfezi
-- Set: assess-bugs (assess bugs)
-- Order: 0
+## Concern
 
-## Workflow history
+bugs / correctness (lens: `bugs`). Product code is the subject: `agent_workflows/` (engine, cli,
+comms, plans, versioning, config, discovery, term, pypi_links) and the workflow tools
+(`normalize_plan_names.py`, `scan_secrets.py`, `run_checks.py`, `bench_env.py`). Prompted by a lingering
+`list[str]=None` LSP annotation deferred across this session's executions, and a general defect hunt
+after heavy install-path refactoring (D81 comms scaffolding, D83 orchestrator unification).
 
-- 2026-07-15 /assess bugs (its_direct/pt3-claude-opus-4.8-1m-us): assessed; proposed 7 changes. Two
-  parallel read-only bug-hunting lanes (dogfooding D84: lane 1 engine.py+cli.py, lane 2
-  comms/plans/versioning/config/tools), coordinator synthesized and independently re-verified the three
-  Medium findings (F4 returncode, F5 rollback, F8 batch isolation) against source before filing.
-- 2026-07-15 /plan-review (its_direct/pt3-claude-opus-4.8-1m-us): APPROVE WITH REVISIONS APPLIED
-  (self-review of the assess output, applied with extra skepticism). Re-verified the three Medium findings
-  AND their proposed FIXES against source: F4 (`return 0` tail confirmed; fix trivial), F5 (confirmed
-  `create_setup_artifacts` real-branch returns BARE paths and dry-run never reaches recording, so the
-  fix's suffix-strip is defensive-only; and confirmed README ensurers already append ` [install]` so the
-  fix must record ONLY the create_setup_artifacts set - not double-record), F8 (confirmed
-  `install_all`/`git_run`/`git_add` raise `SystemExit` at engine.py:924/676/700, reachable via
-  install_into_repo, and `_install_all`/`setup` catch only `except Exception`). Findings: PR-001 (LOW)
-  clarified the F5 fix is KISS (append artifacts as-is, no suffix-strip needed); PR-002 (LOW) made the
-  DECISIONS entry OPTIONAL (pure bug fixes -> CHANGELOG is the required record; do not burn a D-number
-  gratuitously); PR-003 (LOW) resolved OQ1 from evidence (record only the create_setup_artifacts set).
-  All "confirmed SAFE" surfaces from the lanes were spot-re-checked, not blindly trusted. No unfixed
-  BLOCKER/HIGH. Status -> reviewed (awaits human sign-off).
-- 2026-07-15 approved by Gabriele (interactive), then EXECUTED (its_direct/pt3-claude-opus-4.8-1m-us).
-  Applied all seven changes: F4 `engine.run()` returns `returncode` (not 0); F5 `install_into_repo` now
-  folds the `create_setup_artifacts` files into `newly_created` so `--undo` removes them (comment notes
-  README ensurers are already recorded, no double-record); F8 `_install_all` + `setup` loop catch
-  `(Exception, SystemExit)`; F1 `prompt_and_run_commit(..., artifacts: list[str] | None = None)` (clears
-  the session-long LSP diagnostic); F6 preserved-customized shims tagged `[preserved]` + mapping in
-  `format_output_item`; F14 `save_created_files_record` warns on write failure; F-tools CSV `newline=""`
-  in scan_secrets/run_checks/bench_env, dropped the dead PHONY-skip clause in run_checks, and
-  short-secret (<16 char) redaction now reveals first2+last2 only. Added regression tests:
-  `InstallCorrectnessTests` (F4 exit1, F5 rollback), `test_install_all_isolates_systemexit` (F8),
-  `test_redaction_of_short_secret_reveals_few_chars` (F-tools). No DECISIONS entry (pure bug fixes;
-  CHANGELOG 1.2.1 bullet is the record). VALIDATION (actual): `python -m pytest -q` -> "258 passed, 1
-  skipped in 57.99s". Manual: `install-workflows.py --repo good nonexistent` -> exit 1 (F4);
-  install then `--undo` removed `.gitleaksignore` + `.agents/comms/README.md` (F5); F8 covered by the new
-  isolation test. 0 em/en dashes; scope fence held (engine.py, cli.py, 3 tools, 3 test files, CHANGELOG).
-  Status -> executed; git mv to executed/.
+## Scope
+
+the confirmed defects below. NO new features; fixes + regression tests only. Every finding was
+verified by reading the actual code path (and, for the security-critical surfaces, by live execution);
+the two lanes explicitly recorded many "confirmed SAFE" areas so this IPD does not touch correct code.
 
 ## Project conventions discovered (Step 0)
 

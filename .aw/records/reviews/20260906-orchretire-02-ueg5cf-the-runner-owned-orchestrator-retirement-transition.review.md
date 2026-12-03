@@ -1,11 +1,13 @@
+---
+subject: ueg5cf
+subject_type: ipd
+---
+<!-- aw-managed: review metadata lives in .aw/records/meta/ueg5cf.jsonl; use aw show ueg5cf; agents read .aw/AGENT_QUICKSTART.md -->
 # Review: the runner-owned orchestrator retirement transition (child ueg5cf, Set orchretire)
 
-- Subject-Id: ueg5cf
-- Subject-Type: ipd
-- Reviewed-At: 2026-09-06
-- Reviewer: opencode its_direct/pt3-claude-opus-5-1m-us
-- Verdict: APPROVE WITH REVISIONS APPLIED
-- Readiness: go-pending-approval
+## Readiness
+
+go-pending-approval
 
 ## Round 1
 

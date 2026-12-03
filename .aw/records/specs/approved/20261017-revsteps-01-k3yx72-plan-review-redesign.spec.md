@@ -1,15 +1,21 @@
+---
+id: k3yx72
+status: approved
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/k3yx72.jsonl; use `aw show k3yx72`; agents read .aw/AGENT_QUICKSTART.md -->
 # Spec: Runner-enforced, depth-scaled plan review
 
-- Date: 2026-10-17
-- Status: approved
-- Graduated-To: revsteps
-- Blocks-Release: next
-- Id: k3yx72
-- Author: aw specs new
-- Scope: Replace the single-turn plan review with a runner-driven sequence of review prompts whose number scales with the plan's review tier (simple, standard, complex); proofread first; re-review by an exact reply marker; split over-large plans; check code citations by symbol; retire plan-review-long; decide prompt grouping by a measured experiment
-- Work-Kind: feature
-- Relation to prior work: Revises the 2026-10-17 draft of this spec after a four-model design review (research Set `revsteps`: prompt `y6vfto`, reports `r7rfdi`, `xd85vw`, `p6pbfx`, `2rrqp1`, reconciliation `vcg8mz`) and maintainer rulings in session. Amends runner spec `25kzda` (the review action and session use) and IPD structure-and-linting spec `20260802-1904` Section 10.2 (code citations). Must stay compatible with pending metadata spec `4sd62s` (Section 12).
-- Set: revsteps
+## Graduated-To
+
+revsteps
+
+## Scope
+
+Replace the single-turn plan review with a runner-driven sequence of review prompts whose number scales with the plan's review tier (simple, standard, complex); proofread first; re-review by an exact reply marker; split over-large plans; check code citations by symbol; retire plan-review-long; decide prompt grouping by a measured experiment
+
+## Relation to prior work
+
+Revises the 2026-10-17 draft of this spec after a four-model design review (research Set `revsteps`: prompt `y6vfto`, reports `r7rfdi`, `xd85vw`, `p6pbfx`, `2rrqp1`, reconciliation `vcg8mz`) and maintainer rulings in session. Amends runner spec `25kzda` (the review action and session use) and IPD structure-and-linting spec `20260802-1904` Section 10.2 (code citations). Must stay compatible with pending metadata spec `4sd62s` (Section 12).
 
 ## 0. Terms
 
@@ -888,25 +894,3 @@ Section 10.2, as stated in Section 11.3.
 
 The recommendation labels in `.aw/system/workflows/askme/askme.md` change from three levels to the
 five of MD-9.
-
-## Workflow history
-
-- 2026-11-09 note (aw specs): proofread per the technical writing standard (spec ecmw83 R-08); meaning unchanged
-- 2026-11-07 note (aw specs): N5 and the two proofreading rows amended to the shipped writing standard (plan e4n4p3, spec ecmw83)
-- 2026-10-26 note (aw specs): MD-20 gate: OTHERWISE; maintainer decision via /askme: BUILD THE REST; complex default: single-12; report: .aw/records/research/20261017-revsteps-06-2m4i0o-review-pilot-results.findings.md
-- 2026-10-25 approved (aw set): status set to approved
-- 2026-10-24 approved (aw specs): Blocks release 2.0.0 (f33nrj, the planned release) per maintainer 2026-10-24
-
-- 2026-10-24 note (aw specs): /spec-review round 2 follow-up (opencode/its_direct/pt3-claude-opus-5.5-1m-us), maintainer rulings 2026-10-24: MD-19 pilot compares the proposed review with current /plan-review (9 plans, 3 models incl. GPT-6.1 Sol High on OpenCode, 21 repeats, 3 averaged blind judges; 84 reviews, 252 judge runs; /plan-review-long not tested); MD-20 build Stage 1 (01, 02, 04, minimal 05, 09), then the 13.5 pilot gate before Stage 2 (03, 06, 07, 08, rest of 05). OQ-09 amended. SR-011..SR-013 FIXED. Status unchanged (approved).
-- 2026-10-24 note (aw specs): Maintainer answer 2026-10-24 recorded: OQ-07 resolved. A review continues the previous review's session only when the plan is in the same Set; otherwise a new session; at most 4 per session. Measured basis in OQ-07. Sections 9.2 and 17.1 item 4 updated.
-- 2026-10-24 note (aw specs): Maintainer answers 2026-10-24 recorded: OQ-09 resolved (no Codex; two runner hosts), OQ-11 resolved (detect-and-restore only). Both match the recommendations already in the approved text; no design change.
-- 2026-10-24 approved (aw set, --by-human): status set to approved
-
-- 2026-10-24 note (aw specs): Maintainer ruling 2026-10-19: MD-1 revised; the runner forces no review tier. Section 5.2 replaced by five recorded tier questions with the former signals as facts and examples; tier and answers recorded for later analysis. OQ-08 resolved (no sensitive-path list).
-- 2026-10-19 note (aw specs): Post-review additions (no change to MD-1..MD-18): measured runner tier signals over 1,554 plans (5.2); step-file source map from plan-review.md (4.3); mid-review tier change rule (5.3); Step evidence line and re-ask wording (6); children-before-orchestrator for review is a queue-order change, not current behavior (5.1); Section 17 lists the exact amendments to 25kzda, 20260802-1904, the reviews README, and askme; tmp/ evidence replaced by prompt okj4bg and backlog items i2i81x and rsisop.
-- 2026-10-19 note (aw specs): /spec-review (opencode/its_direct/pt3-claude-opus-5.5-1m-us): APPROVE WITH REVISIONS APPLIED; SR-001..SR-010 FIXED. Maintainer rulings MD-15 (verdict outputs once at loop end, S7 own prompt), MD-16 (no-go stays reviewed; 9.4 clearing path), MD-17 (pilot + sized experiment, single-12 default), MD-18 (quoted-text form). OQ-02 resolved; OQ-10 and OQ-11 added, non-blocking at spec level.
-- 2026-10-19 reviewed (aw set): APPROVE WITH REVISIONS APPLIED; SR-001..SR-010 all FIXED; record .aw/records/reviews/20261017-k3yx72-01-k3yx72-plan-review-redesign.review.md
-- 2026-10-19 to-review (aw set): Complete draft admitted for /spec-review (named explicitly by id6; 25kzda 2.5a)
-
-- 2026-10-17 note (aw specs): Revised after the four-model design review (reconciliation vcg8mz) and maintainer rulings MD-1 to MD-14: review tiers with prompt counts, orchestrator profile, runner tier signals (option B), single Findings table per round, pass-relative re-review baseline, marker re-ask, outcomes, session and resume rules, split as a graph rewrite, citation resolver report-only, 4sd62s compatibility, and the grouping experiment.
-- 2026-10-17 created (aw specs): Replace single-turn /plan-review with runner-enforced discrete steps: proofread, complexity-scaled review depth, AW-REVIEW re-review marker, split step, durable citations; retire plan-review-long

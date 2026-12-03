@@ -1,29 +1,17 @@
+---
+id: l5t4vx
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/l5t4vx.jsonl; use `aw show l5t4vx`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Keep this repo's AGENTS.md section records in step with joint generator edits
 
-- Date: 2026-10-17
-- Kind: child
-- Concern: In this repository `aw install .` reports `AGENTS.md#aw:pointer` as manually modified and does not apply a regenerated pointer, because the section hash recorded in `.aw/system/managed-sections.json` matches neither the on-disk body nor the generator. Plan `b4bvas` (backlog `krwl3t`) fixed the installer so a section whose disk body equals the generator SELF-HEALS its record on the next install. That fix is correct and still in place, but in THIS repo the self-heal never runs: changes to the managed text land as joint commits that edit `engine.agents_pointer_prose` / `reporting_contract` AND rewrite `AGENTS.md` by script (the full installer is measured unsafe here, see `b4bvas` F-6 and `er11a0` E-07), and nothing re-records the hash. The stale record then turns the NEXT generator change into a "manual modifications" warning (case 3) and the change silently fails to land. Measured now at HEAD `3812c4002`: BOTH `AGENTS.md` sections are stale (`aw:pointer` recorded `0fbbebcf`, on-disk = generated `bc256612`; `aw:reporting` recorded `2ab6fbfb`, on-disk = generated `46970f75`).
-- Scope: IN: a repo-local tool `tools/regen_agents_block.py` (run as `python3 -m tools.regen_agents_block`, with `--check`) that rewrites ONLY the `aw:block` region of this repo's `AGENTS.md` from the generator and re-records each section hash through the installer's own `engine.merge_aw_block` path, never touching native mirror files (`GEMINI.md`, `CLAUDE.md`) or any other manifest key; a behavioral guard test that drives `merge_aw_block` against this repo's live `AGENTS.md` and manifest with a perturbed generator and asserts the change lands with no warning (the symptom itself), plus synthesized-repo tests for the tool; a one-time reconciliation of this repo via the tool; contributor docs naming the tool as the owner of the managed block; a DECISIONS entry recording why `b4bvas`'s declined equality guard is now added. OUT: any change to `engine._apply_section_consent` (its four-case logic is correct, verified below), the full `aw install .` path and its raw self-commit, `GEMINI.md`'s missing block, any hand edit of `AGENTS.md` or the manifest.
-- Scope-Paths: tools/regen_agents_block.py, tests/test_agents_section_records.py, AGENTS.md, .aw/system/managed-sections.json, CONTRIBUTING.md, tools/README.md, DECISIONS.md
-- Item-Dependencies: none
-- Status: executed
-- Readiness: go-pending-approval
-- Work-Kind: bug
-- Priority: medium
-- From-Backlog: q3ogs0
-- Blocks-Release: next
-- Set: q3ogs0
-- Order: 1
-- Highest E allocated: 05
-- Author: opencode
-- Id: l5t4vx
+## Concern
 
-## Workflow history
-- 2026-10-17 executed (aw agy run model=Gemini-3.8-Flash-High): aw agy run self-finalize: l5t4vx verified (set q3ogs0, attempt 1). [Scope reconciliation - in-scope-unmodified AGENTS.md: declared-but-unmodified (auto-acknowledged by aw agy run)]
-- 2026-10-17 approved (aw set): status set to approved
-- 2026-10-17 reviewed (aw set): /plan-review (opencode/uri/its_direct/pt3-claude-opus-5.5-1m-us): APPROVE WITH REVISIONS APPLIED; PR-001, PR-002, PR-003, PR-004, PR-005
-- 2026-10-17 to-review (aw set): graduated from backlog q3ogs0; re-measured at HEAD 3812c4002 that both AGENTS.md section records are stale while on-disk equals the generator, that a perturbed generator does not land against the live manifest and does once reconciled in memory, and traced the staleness to joint generator+AGENTS.md commits that bypass the installer
+In this repository `aw install .` reports `AGENTS.md#aw:pointer` as manually modified and does not apply a regenerated pointer, because the section hash recorded in `.aw/system/managed-sections.json` matches neither the on-disk body nor the generator. Plan `b4bvas` (backlog `krwl3t`) fixed the installer so a section whose disk body equals the generator SELF-HEALS its record on the next install. That fix is correct and still in place, but in THIS repo the self-heal never runs: changes to the managed text land as joint commits that edit `engine.agents_pointer_prose` / `reporting_contract` AND rewrite `AGENTS.md` by script (the full installer is measured unsafe here, see `b4bvas` F-6 and `er11a0` E-07), and nothing re-records the hash. The stale record then turns the NEXT generator change into a "manual modifications" warning (case 3) and the change silently fails to land. Measured now at HEAD `3812c4002`: BOTH `AGENTS.md` sections are stale (`aw:pointer` recorded `0fbbebcf`, on-disk = generated `bc256612`; `aw:reporting` recorded `2ab6fbfb`, on-disk = generated `46970f75`).
 
+## Scope
+
+IN: a repo-local tool `tools/regen_agents_block.py` (run as `python3 -m tools.regen_agents_block`, with `--check`) that rewrites ONLY the `aw:block` region of this repo's `AGENTS.md` from the generator and re-records each section hash through the installer's own `engine.merge_aw_block` path, never touching native mirror files (`GEMINI.md`, `CLAUDE.md`) or any other manifest key; a behavioral guard test that drives `merge_aw_block` against this repo's live `AGENTS.md` and manifest with a perturbed generator and asserts the change lands with no warning (the symptom itself), plus synthesized-repo tests for the tool; a one-time reconciliation of this repo via the tool; contributor docs naming the tool as the owner of the managed block; a DECISIONS entry recording why `b4bvas`'s declined equality guard is now added. OUT: any change to `engine._apply_section_consent` (its four-case logic is correct, verified below), the full `aw install .` path and its raw self-commit, `GEMINI.md`'s missing block, any hand edit of `AGENTS.md` or the manifest.
 
 ## Goal
 

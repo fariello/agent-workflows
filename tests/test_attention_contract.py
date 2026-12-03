@@ -53,8 +53,6 @@ class EnumAndPolicyTests(unittest.TestCase):
     def test_nonartifact_names(self):
         for n in (
             "README.md",
-            "INDEX.md",
-            "STATUS.md",
             "conformance-results-template.md",
             "00-README-index.md",
             "some-index.md",
@@ -242,15 +240,13 @@ class HistoryTests(unittest.TestCase):
         """
         from agent_workflows import plan_readiness as PR
 
-        text = RecordBuilder().plan(
-            title="x",
-            status="approved",
-            history=[
-                "- 2026-09-03 approved (aw set): newest.",
-                "- 2026-09-01 draft (aw set): oldest.",
-            ],
-            body="## Goal\n",
-            text_only=True,
+        text = (
+            "# IPD: x\n\n"
+            "- Status: approved\n\n"
+            "## Workflow history\n\n"
+            "- 2026-09-03 approved (aw set): newest.\n"
+            "- 2026-09-01 draft (aw set): oldest.\n\n"
+            "## Goal\n"
         )
         self.assertEqual(
             PR.extract_newest_history_entry(text),
@@ -295,7 +291,6 @@ class FixtureParseTests(unittest.TestCase):
         return None
 
     def test_valid_specs_have_bare_enum_status_and_map(self):
-        builder = RecordBuilder()
         statuses = (
             "approved",
             "deferred",
@@ -309,29 +304,20 @@ class FixtureParseTests(unittest.TestCase):
         )
         with tempfile.TemporaryDirectory() as tmp:
             for spec_status in statuses:
-                extra: dict[str, str] = (
-                    {
-                        "gate_kind": "issue",
-                        "gate_ref": "https://example.com/issues/1",
-                        "gate_summary": "waiting on an upstream decision",
-                    }
+                gate_lines = (
+                    "- Gate-Kind: issue\n"
+                    "- Gate-Ref: https://example.com/issues/1\n"
+                    "- Gate-Summary: waiting on an upstream decision\n"
                     if spec_status == "deferred"
-                    else {}
+                    else ""
                 )
-                text = builder.spec(
-                    status=spec_status,
-                    history=[
-                        {
-                            "day": "2026-08-08",
-                            "tag": "draft",
-                            "actor": "fixture",
-                            "message": "created.",
-                        }
-                    ],
-                    text_only=True,
-                    **extra,
+                text = (
+                    f"# Spec: {spec_status}\n\n"
+                    f"- Status: {spec_status}\n"
+                    f"{gate_lines}\n"
+                    "## Workflow history\n\n"
+                    "- 2026-08-08 draft (fixture): created.\n"
                 )
-                assert isinstance(text, str)
                 (Path(tmp) / f"{spec_status}.md").write_text(text, encoding="utf-8")
             for f in sorted(Path(tmp).glob("*.md")):
                 status = self._read_status(f)
@@ -487,60 +473,68 @@ class TrackedTreeReachabilityTests(unittest.TestCase):
     `attention.scan` returns the record with its declared attention class and zero drift.
     """
 
-    _FIXTURES: dict[str, tuple[str, str]] = {
-        "specs": (
-            ".aw/records/specs/20260101-s1-01-s1-test.spec.md",
-            RecordBuilder().spec(
+    _TREES = ("specs", "plans", "research", "backlog", "releases", "prompts")
+
+    def _materialize_tree_fixture(self, tree: str, root: Path) -> None:
+        rb = RecordBuilder(root)
+        if tree == "specs":
+            rb.spec(
+                id6="sp0001",
+                set="sp0001",
+                when="2026-01-01",
+                slug="test",
                 status="draft",
                 history=["- 2026-01-01 draft (t): init"],
-                raw_fields={"Id": "s1"},
-                text_only=True,
-            ),
-        ),
-        "plans": (
-            ".aw/records/plans/pending/20260101-set-01-p1-test.ipd.md",
-            RecordBuilder().plan(
+            )
+        elif tree == "plans":
+            rb.plan(
+                id6="pl0001",
                 title="Plan",
                 status="to-review",
                 set="set",
                 order=1,
-                raw_fields={"Id": "p1", "Kind": "primary"},
-                text_only=True,
-            ),
-        ),
-        "research": (
-            ".aw/records/research/20260101-01-test.research.md",
-            RecordBuilder().research(
-                status="todo", raw_fields={"id": "r1"}, text_only=True
-            ),
-        ),
-        "backlog": (
-            ".aw/records/backlog/open/20260101-b1-01-b1-test.backlog.md",
-            RecordBuilder().backlog(
+                plan_role="child",
+                when="2026-01-01",
+                slug="test",
+            )
+        elif tree == "research":
+            rb.research(
+                id6="rs0001",
+                status="todo",
+                set="rs0001",
+                when="2026-01-01",
+                slug="test",
+            )
+        elif tree == "backlog":
+            rb.backlog(
+                id6="bk0001",
                 status="open",
+                set="bk0001",
                 priority="high",
                 work_kind="feature",
                 summary="test",
-                raw_fields={"Id": "b1"},
-                text_only=True,
-            ),
-        ),
-        "releases": (
-            ".aw/records/releases/20260101-rel-01-rel-test.release.md",
-            RecordBuilder().release(
+                when="2026-01-01",
+                slug="test",
+            )
+        elif tree == "releases":
+            rb.release(
+                id6="rl0001",
                 status="planned",
+                set="rl0001",
                 version="1.0.0",
-                raw_fields={"Id": "rel1"},
-                text_only=True,
-            ),
-        ),
-        "prompts": (
-            ".aw/records/prompts/pending/20260101-prm-01-test.prompt.md",
-            RecordBuilder().prompt(
-                status="pending", raw_fields={"Id": "prm1"}, text_only=True
-            ),
-        ),
-    }
+                when="2026-01-01",
+                slug="test",
+            )
+        elif tree == "prompts":
+            rb.prompt(
+                id6="pr0001",
+                status="pending",
+                set="pr0001",
+                when="2026-01-01",
+                slug="test",
+            )
+        else:
+            raise AssertionError(f"missing fixture for tracked tree {tree!r}")
 
     def test_every_tracked_tree_records_reach_the_view(self):
         from agent_workflows import attention as ATT
@@ -548,14 +542,11 @@ class TrackedTreeReachabilityTests(unittest.TestCase):
         for tree in A.TRACKED_TREES:
             with self.subTest(tree=tree):
                 self.assertIn(
-                    tree, self._FIXTURES, f"missing fixture for tracked tree {tree!r}"
+                    tree, self._TREES, f"missing fixture for tracked tree {tree!r}"
                 )
-                rel_path, content = self._FIXTURES[tree]
                 with tempfile.TemporaryDirectory() as d:
                     root = Path(d)
-                    target = root / rel_path
-                    target.parent.mkdir(parents=True, exist_ok=True)
-                    target.write_text(content, encoding="utf-8")
+                    self._materialize_tree_fixture(tree, root)
                     items, drift = ATT.scan(root)
                     tree_items = [i for i in items if i.tree == tree]
                     self.assertEqual(
@@ -608,18 +599,35 @@ class ReleaseRecordsReachTheViewTests(unittest.TestCase):
 
         with tempfile.TemporaryDirectory() as d:
             root = Path(d)
-            rel = f".aw/records/releases/{subdir}20260101-rel-01-relr{status[0]}-x.release.md"
-            p = root / rel
-            p.parent.mkdir(parents=True, exist_ok=True)
-            p.write_text(
-                RecordBuilder().release(
+            id6 = f"relr0{status[0]}"
+            if subdir:
+                p = RecordBuilder(root).materialize(
+                    id6=id6,
+                    record_type="release",
+                    destination=f"releases/{subdir}20260101-rel-01-{id6}-x.release.md",
+                    fields={
+                        "status": status,
+                        "set": "rel",
+                        "version": "9.9.9",
+                    },
+                    body="\n# Release: 9.9.9\n",
+                )
+            else:
+                p = RecordBuilder(root).release(
+                    id6=id6,
+                    set="rel",
+                    order=1,
+                    when="2026-01-01",
+                    slug="x",
                     status=status,
                     version="9.9.9",
                     history=[f"- 2026-01-01 {status} (r): n"],
-                    raw_fields={"Id": f"relr{status[0]}"},
-                    text_only=True,
-                ),
-                encoding="utf-8",
+                )
+            assert isinstance(p, Path)
+            rel = p.relative_to(root).as_posix()
+            self.assertTrue(
+                rel.startswith(f".aw/records/releases/{subdir}"),
+                f"expected release under {subdir!r}, got {rel}",
             )
             items, drift = ATT.scan(root)
             return [i for i in items if i.tree == "releases"], drift, rel

@@ -1,20 +1,16 @@
 ---
 id: vdz4ui
-created: 20260726
-set: skills
-order: 00
-topic: []
-model:
-kind: findings
 status: reference
-outcome: informational
-summary: Migrated from 20260726-skills-00-vdz4ui-codex-cli-gpt-5.findings.md.
-consumed-by: []
 ---
+<!-- aw-managed: metadata lives in .aw/records/meta/vdz4ui.jsonl; use `aw show vdz4ui`; agents read .aw/AGENT_QUICKSTART.md -->
 # Codex CLI and GPT-5.6 fit: preliminary findings
 
 Date: 2026-08-07
 Scope: Read-only repository review, focused on use with GPT-5.6 in Codex CLI. No repository behavior was changed.
+
+## Summary
+
+Migrated from 20260726-skills-00-vdz4ui-codex-cli-gpt-5.findings.md.
 
 ## Bottom line
 

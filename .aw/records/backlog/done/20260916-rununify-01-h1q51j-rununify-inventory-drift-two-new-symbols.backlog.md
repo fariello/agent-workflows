@@ -1,14 +1,8 @@
-- Id: h1q51j
-- Status: done
-- Set: rununify
-- Priority: medium
-- Work-Kind: followup
-- Summary: Two runner symbols became newly double-defined after the rununify inventory was measured (collect_lane_earned_paths, integrate_review_lane_branch), so the Set's 66-symbol accounting no longer covers HEAD
-
-## Workflow history
-- 2026-09-25 done (aw set): RETIRED at 8e74dcac (triage): moot: both named symbols are now thin wrappers (runner_fork_scan REAL FORKS 0); tools/runner_fork_scan.py is the drift guard
-- 2026-09-16 created (aw backlog): Filed by rununify 03 (i3d6ml) execution 2026-09-17 as a defect-report finding.
-
+---
+id: h1q51j
+status: done
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/h1q51j.jsonl; use `aw show h1q51j`; agents read .aw/AGENT_QUICKSTART.md -->
 MEASURED AT i3d6ml's EXECUTION HEAD e93ba3de, by the closure method that plan's E-01 prescribes, and reported because E-01's own acceptance criterion demands that any drift be stated BY NAME.
 
 THE NUMBERS. Plan i3d6ml partitioned 66 double-defined symbols: 48 carrying no behavioral disagreement (its groups A through H) plus 18 deferred to children 04 through 11. At execution HEAD the count is 68. The two additions are in NEITHER partition:
@@ -24,3 +18,7 @@ WHY IT STILL MATTERS. The Set is governed by a fixed inventory, and the drift is
   2. The orchestrator's completion criterion is 'one code base containing 100% of the otherwise redundant code' (maintainer directive 2026-09-16). A moving inventory means that target must be RE-MEASURED at the end rather than checked against the 2026-09-03 or 2026-09-16 lists, both of which are now stale.
 
 SUGGESTED WORK. Either (a) add a cheap guard that FAILS when a new top-level symbol becomes double-defined in the two runners, so the drift is visible at the moment it happens rather than at the next audit, or (b) accept the drift explicitly and require every remaining rununify child to re-measure at execution HEAD (which i3d6ml's E-01 already does, and which is why this was caught at all).
+
+## Summary
+
+Two runner symbols became newly double-defined after the rununify inventory was measured (collect_lane_earned_paths, integrate_review_lane_branch), so the Set's 66-symbol accounting no longer covers HEAD

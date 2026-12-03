@@ -41,6 +41,7 @@ import re
 from datetime import date
 from pathlib import Path
 from typing import (
+    Any,
     Dict,
     FrozenSet,
     List,
@@ -69,7 +70,7 @@ INBOX_REL = ".aw/inbox"
 # --------------------------------------------------------------------------------------
 
 # The YAML dialect (`---` fenced, `id: <id6>`), used by RESEARCH per spec
-# `20260730-2152-01-agents-artifact-organization` section 5.8 and emitted by
+# `20260730-oho30q-01-oho30q-agents-artifact-organization` section 5.8 and emitted by
 # `research_cmd.build_frontmatter`. This is the dialect the likeliest destination actually uses, so
 # a guard written against the bullet form alone would miss the case it meets first.
 _YAML_ID_RE = re.compile(r"(?m)^[ \t]*id:[ \t]*([0-9a-z]{6})[ \t]*$")
@@ -739,7 +740,7 @@ def render_provenance_note(
     OQ-02 RESOLVED as route (c), PROVENANCE OUTSIDE THE FRONT MATTER, deliberately and with the cost
     stated. Route (a), adding a `source:`/`adopted-from:` facet, is the only route that yields
     MACHINE-READABLE provenance, but section 5.8 of spec
-    ``20260730-2152-01-agents-artifact-organization`` is titled "the source of truth" for the
+    ``20260730-oho30q-01-oho30q-agents-artifact-organization`` is titled "the source of truth" for the
     frontmatter schema and that spec is `implemented`, so route (a) is a spec AMENDMENT that must be
     declared in the plan's ``Scope-Paths`` before execution. This plan did not declare it, and the
     repository's own rule is that a plan which amends a spec must declare it, so taking route (a)
@@ -791,6 +792,7 @@ class AdoptionPlan(NamedTuple):
     already_adopted: Optional[AlreadyAdopted]
     collision_set_size: int
     short_description: Optional[str] = None
+    fields: Optional[Dict[str, Any]] = None
 
     @property
     def content(self) -> str:
@@ -980,6 +982,7 @@ def plan_adoption(
             already_adopted=already,
             collision_set_size=len(existing),
             short_description=(summary if summary and summary.strip() else None),
+            fields=dict(planned.fields) if planned.fields is not None else None,
         ),
         None,
     )
@@ -1040,51 +1043,70 @@ def apply_adoption(
         )
 
     # Step 1: write the destination through artifact_meta.create.
+    log_path: Optional[Path] = None
+    log_existed_before = False
     try:
         from agent_workflows import artifact_meta as _meta
         from agent_workflows import research_contract as _R
 
-        fm = _meta.front_matter_mapping(plan.frontmatter)
-        fields: Dict[str, object] = {}
-        if fm is not None:
-            if "created" in fm:
-                fields["created"] = fm["created"]
-            if "set" in fm:
-                fields["set"] = fm["set"]
-            if "order" in fm:
-                raw_order = fm["order"]
-                fields["order"] = (
-                    int(raw_order)
-                    if isinstance(raw_order, str) and raw_order.isdigit()
-                    else raw_order
-                )
-            if "topic" in fm:
-                fields["topic"] = fm["topic"]
-            if "model" in fm:
-                fields["model"] = fm["model"] or None
-            if "kind" in fm:
-                fields["research_kind"] = fm["kind"]
-            if "status" in fm:
-                fields["status"] = fm["status"]
-            if "outcome" in fm:
-                fields["outcome"] = fm["outcome"]
-            if "summary" in fm:
-                fields["summary"] = fm["summary"]
-            if "consumed-by" in fm:
-                fields["consumed_by"] = fm["consumed-by"]
-            if fm.get("priority"):
-                fields["priority"] = fm["priority"]
-            if fm.get("short-description"):
-                fields["short_description"] = fm["short-description"]
-            elif plan.short_description and plan.short_description.strip():
+        fields: Dict[str, Any] = {}
+        if plan.fields is not None:
+            fields = dict(plan.fields)
+            if "status" in fields and fields["status"] is None:
+                fields.pop("status", None)
+            if (
+                not fields.get("short_description")
+                and plan.short_description
+                and plan.short_description.strip()
+            ):
                 fields["short_description"] = plan.short_description
         else:
-            fields["set"] = plan.suggestion.set_id
-            fields["research_kind"] = plan.suggestion.kind
-            if plan.suggestion.model:
-                fields["model"] = plan.suggestion.model
-            if plan.short_description and plan.short_description.strip():
-                fields["short_description"] = plan.short_description
+            fm = _meta.front_matter_mapping(plan.frontmatter)
+            if fm is not None:
+                if "created" in fm:
+                    fields["created"] = fm["created"]
+                if "set" in fm:
+                    fields["set"] = fm["set"]
+                if "order" in fm:
+                    raw_order = fm["order"]
+                    fields["order"] = (
+                        int(raw_order)
+                        if isinstance(raw_order, str) and raw_order.isdigit()
+                        else raw_order
+                    )
+                if "topic" in fm:
+                    fields["topic"] = fm["topic"]
+                if "model" in fm:
+                    fields["model"] = fm["model"] or None
+                if "kind" in fm:
+                    fields["research_kind"] = fm["kind"]
+                if "status" in fm and fm["status"] is not None:
+                    fields["status"] = fm["status"]
+                if "outcome" in fm:
+                    fields["outcome"] = fm["outcome"]
+                if "summary" in fm:
+                    fields["summary"] = fm["summary"]
+                if "consumed-by" in fm:
+                    fields["consumed_by"] = fm["consumed-by"]
+                if fm.get("priority"):
+                    fields["priority"] = fm["priority"]
+                if fm.get("short-description"):
+                    fields["short_description"] = fm["short-description"]
+                elif plan.short_description and plan.short_description.strip():
+                    fields["short_description"] = plan.short_description
+                if "set" not in fields and plan.suggestion.set_id:
+                    fields["set"] = plan.suggestion.set_id
+                if "research_kind" not in fields and plan.suggestion.kind:
+                    fields["research_kind"] = plan.suggestion.kind
+                if "model" not in fields and plan.suggestion.model:
+                    fields["model"] = plan.suggestion.model
+            else:
+                fields["set"] = plan.suggestion.set_id
+                fields["research_kind"] = plan.suggestion.kind
+                if plan.suggestion.model:
+                    fields["model"] = plan.suggestion.model
+                if plan.short_description and plan.short_description.strip():
+                    fields["short_description"] = plan.short_description
 
         base_ctx = _meta.legacy_context(repo_root)
         records_root = _R.resolve_research_root(repo_root).resolve().parent
@@ -1099,7 +1121,9 @@ def apply_adoption(
                 "repo_root": repo_root.resolve(),
             },
         )()
-        _meta.create(
+        log_path = records_root / "meta" / f"{plan.id6}.jsonl"
+        log_existed_before = log_path.exists()
+        create_res = _meta.create(
             plan.id6,
             "research",
             fields,
@@ -1109,14 +1133,15 @@ def apply_adoption(
             overwrite=overwrite,
             migration_import=plan.leaks.has_fail,
             project_context=ctx,
-            repo_root=repo_root,
-            legacy_render=_meta.LegacyRender(
-                tag="created",
-                day=_core.utc_history_date(),
-                actor_label="aw adopt",
-                history=False,
-            ),
+            actor={"tool": "aw adopt"},
         )
+        if not create_res.get("committed"):
+            raise RuntimeError(
+                str(
+                    create_res.get("error")
+                    or f"metadata create did not commit for {plan.id6}"
+                )
+            )
     except Exception as exc:  # noqa: BLE001
         return None, f"destination write failed (original left in place): {exc}"
 
@@ -1127,11 +1152,16 @@ def apply_adoption(
         if refresh_index is not None:
             index_detail = refresh_index(repo_root)
     except Exception as exc:  # noqa: BLE001
-        # Roll back the destination so no partial artifact remains, and leave the original alone.
+        # Roll back the destination (and newly created companion log) so no partial artifact remains.
         try:
             plan.destination.unlink()
         except OSError:  # pragma: no cover - defensive
             pass
+        if log_path is not None and not log_existed_before:
+            try:
+                log_path.unlink()
+            except OSError:  # pragma: no cover - defensive
+                pass
         return None, (
             f"index refresh failed after the destination write; rolled the destination back and "
             f"left the original in {INBOX_REL}/: {exc}"

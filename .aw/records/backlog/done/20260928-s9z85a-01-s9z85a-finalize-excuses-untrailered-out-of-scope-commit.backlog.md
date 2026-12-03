@@ -1,17 +1,8 @@
-- Id: s9z85a
-- Status: done
-- Graduated-To: s9z85a
-- Blocks-Release: next
-- Set: s9z85a
-- Priority: medium
-- Work-Kind: bug
-- Summary: finalize silently excuses an out-of-scope path committed in its own untrailered commit, so the --scope-reason demand never fires
-
-## Workflow history
-- 2026-10-01 done (aw backlog): closed by aw oc run: IPD 1dcl10 executed (every IPD carrier is executed and this run executed .aw/records/plans/executed/20260930-s9z85a-01-1dcl10-record-the-disregarded-out-of-scope-paths-in-the-plan-s-perm.ipd.md); evidence .aw/records/plans/executed/20260930-s9z85a-01-1dcl10-record-the-disregarded-out-of-scope-paths-in-the-plan-s-perm.ipd.md
-- 2026-09-30 set (aw backlog): graduated by run run-20260930T053024Z-3198670: 1dcl10
-- 2026-09-28 created (aw backlog): finalize silently excuses an out-of-scope path committed in its own untrailered commit, so the --scope-reason demand never fires
-
+---
+id: s9z85a
+status: done
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/s9z85a.jsonl; use `aw show s9z85a`; agents read .aw/AGENT_QUICKSTART.md -->
 FOUND WHILE AUTHORING the plan that graduates `ldy1al` (the commit gate's unreachable `--scope-reason` escape). Filed separately because it is a DIFFERENT defect in the OPPOSITE direction, and because `ldy1al`'s fix must not be reviewed as if it closed this.
 
 WHAT IS WRONG. `finalize_precheck` ownership-filters its out-of-scope demand set through `_working_tree_path_is_owned`, whose COMMITTED-half evidence is (1) an `AW-Item` trailer, else (2) commit COHESION, i.e. the path shares a commit with a declared Scope-Paths path. An out-of-scope path committed ALONE, in an UNTRAILERED commit, satisfies neither: it lands in `disregarded_unowned_paths` and `out_of_scope_paths` comes back EMPTY, so `_reconcile_scope` demands nothing and finalize succeeds having never asked for the `--scope-reason` that AGENTS.md says is mandatory.
@@ -30,3 +21,7 @@ THIS IS NOT THE DOCUMENTED COST. `ipd_lifecycle` is explicit that cohesion is a 
 POSSIBLE SHAPES (not a decision). Make `aw commit --no-plan` stamp an `AW-Item` trailer when a plan selector was refused or is otherwise known; or have finalize treat a path recorded as commit-time-justified (whatever store `ldy1al` settles on) as owned, so the justification survives regardless of commit shape; or narrow the excuse so a path is only disregarded on POSITIVE evidence of another owner rather than on absence of evidence of this one. Each trades a false demand against a false excuse and needs a maintainer ruling on which direction fails safe.
 
 WORK-KIND. Filed `bug`: a gate the contract calls mandatory does not fire, and the user-perceptible consequence is a committed permanent record that asserts something untrue about the execution. Per AGENTS.md every live bug gates the next release, hence `- Blocks-Release: next`.
+
+## Summary
+
+finalize silently excuses an out-of-scope path committed in its own untrailered commit, so the --scope-reason demand never fires

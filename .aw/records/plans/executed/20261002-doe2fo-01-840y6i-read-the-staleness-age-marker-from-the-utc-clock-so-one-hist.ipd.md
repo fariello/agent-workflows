@@ -1,32 +1,17 @@
+---
+id: 840y6i
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/840y6i.jsonl; use `aw show 840y6i`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Read the staleness age marker from the UTC clock so one history record does not get two verdicts by reader timezone
 
-- Date: 2026-10-02
-- Kind: child
-- Concern: The eight sibling plans in this cluster move every history WRITER onto the UTC clock, and NONE of them touches a READER. `attention._age_marker` compares a history date against `date.today()` on the LOCAL clock, so the same stored record gets two different staleness verdicts depending on the reader's timezone, and after the writer fix lands the two sides of that comparison are on DIFFERENT clocks by construction. Measured in this lane at HEAD `3fca2e6c7` against the REAL corpus (`aw attention --all --format json`, 2318 items): TEN live artifacts flip from `''` to `'!'` between `TZ=UTC` and `TZ=XXX-20`, among them `.aw/records/backlog/done/20260828-stalereceipt-01-xmqv5l-...` and nine `plans/superseded/` records, every one of them stamped `2026-09-02` and reported "stale, untouched for over 30 days" by one reader and "recent" by another at the same instant. The module docstring claims determinism in exactly the terms this violates ("no timestamps/mtime/locale"). REVIEW CORRECTION (PR-001): a second reader was proposed here and is NOT a defect (see F-02); the original authoring text follows for the record only: `workflow_artifacts_prune._calculate_run_age` compares a run id minted in UTC (`runner_shared` builds `run-%Y%m%dT%H%M%SZ-<pid>` from `datetime.now(timezone.utc)`) against a LOCAL `date.today()`, measured giving `age_days=0` under `TZ=UTC` and `age_days=1` under `TZ=XXX-20` for one run id minted seconds earlier, which moves a DELETION boundary rather than a glyph.
-- Scope: IN: put the history-date age READER `attention._age_marker` on the UTC clock with an injectable `today` seam (the run-id reader `workflow_artifacts_prune` was REMOVED at review, PR-001: the run ids it parses are LOCAL per D55), matching the shipped `docs_render._as_of` precedent, and add the outcome tests neither has today. OUT, each with a reason recorded under "Deferred": every history WRITER (owned by `5ivkdh`, `9wcei0`, `rfyrvp`, `dmrbqa`); the cross-spelling writer guard (`ayhveg`); the lifecycle-gate coverage companion (`5xq2ng`); the duplicate-item convergence (`qjm4bg`); the `plans_archive`, `research_archive` and `workflow_artifacts_prune` age readers, whose inputs stay LOCAL per D55; the 30-day threshold and the `older_than_days` default, which are policy this plan must not move; and the three pre-existing suite failures.
-- Scope-Paths: agent_workflows/attention.py, tests/test_history_date_clock_readers.py
-- Item-Dependencies: none
-- Status: executed
-- Readiness: go-pending-approval
-- From-Spec: 2vev8j
-- Work-Kind: bug
-- Priority: medium
-- From-Backlog: doe2fo
-- Blocks-Release: next
-- Set: doe2fo
-- Order: 1
-- Highest E allocated: 04
-- Author: opencode/its_direct/pt3-claude-opus-5-1m-us
-- Id: 840y6i
+## Concern
 
-## Workflow history
-- 2026-10-03 executed (aw agy run model=Gemini-3.8-Flash-High): aw agy run self-finalize: 840y6i verified (set doe2fo, attempt 1).
-- 2026-10-03 approved (aw set): status set to approved
-- 2026-10-02 reviewed (aw set): plan-review revisions applied; see review record
+The eight sibling plans in this cluster move every history WRITER onto the UTC clock, and NONE of them touches a READER. `attention._age_marker` compares a history date against `date.today()` on the LOCAL clock, so the same stored record gets two different staleness verdicts depending on the reader's timezone, and after the writer fix lands the two sides of that comparison are on DIFFERENT clocks by construction. Measured in this lane at HEAD `3fca2e6c7` against the REAL corpus (`aw attention --all --format json`, 2318 items): TEN live artifacts flip from `''` to `'!'` between `TZ=UTC` and `TZ=XXX-20`, among them `.aw/records/backlog/done/20260828-stalereceipt-01-xmqv5l-...` and nine `plans/superseded/` records, every one of them stamped `2026-09-02` and reported "stale, untouched for over 30 days" by one reader and "recent" by another at the same instant. The module docstring claims determinism in exactly the terms this violates ("no timestamps/mtime/locale"). REVIEW CORRECTION (PR-001): a second reader was proposed here and is NOT a defect (see F-02); the original authoring text follows for the record only: `workflow_artifacts_prune._calculate_run_age` compares a run id minted in UTC (`runner_shared` builds `run-%Y%m%dT%H%M%SZ-<pid>` from `datetime.now(timezone.utc)`) against a LOCAL `date.today()`, measured giving `age_days=0` under `TZ=UTC` and `age_days=1` under `TZ=XXX-20` for one run id minted seconds earlier, which moves a DELETION boundary rather than a glyph.
 
-- 2026-10-02 /plan-review (opencode/its_direct/pt3-claude-opus-5.5-1m-us): APPROVE WITH REVISIONS APPLIED; PR-001, PR-002, PR-003, PR-004, PR-005 (review record 20261002-doe2fo-01-840y6i-...review.md).
-- 2026-10-02 to-review (opencode/its_direct/pt3-claude-opus-5-1m-us): authored from backlog `doe2fo`. THE ITEM'S HEADLINE IS A DUPLICATE AND ITS RESIDUAL SLICE IS NOT. `doe2fo` is the ninth filing of one defect; the WRITER side is already owned by eight plans, and `qjm4bg` E-03 lists `doe2fo` among five "pure duplicates ... none adds a measurement, a reproduction, or a fix constraint". That verdict was tested rather than accepted, and it holds for the writers and FAILS for the readers: a census of every local-clock date call in `agent_workflows/` found two readers that compare a UTC-stamped value against a LOCAL today, and no pending plan declares either site. The defect was measured on the REAL corpus (ten live artifacts flip verdict by reader timezone) and on a real run id (a deletion-boundary age differing by a day). The clock question needed no maintainer decision: spec `2vev8j` 4.4 is `approved` and human-attested. Bare suite baseline at authoring: `3 failed, 4624 passed, 2 skipped in 271.64s`, all three failures pre-existing and separately filed.
-- 2026-10-02 draft (opencode/its_direct/pt3-claude-opus-5-1m-us): created.
+## Scope
+
+IN: put the history-date age READER `attention._age_marker` on the UTC clock with an injectable `today` seam (the run-id reader `workflow_artifacts_prune` was REMOVED at review, PR-001: the run ids it parses are LOCAL per D55), matching the shipped `docs_render._as_of` precedent, and add the outcome tests neither has today. OUT, each with a reason recorded under "Deferred": every history WRITER (owned by `5ivkdh`, `9wcei0`, `rfyrvp`, `dmrbqa`); the cross-spelling writer guard (`ayhveg`); the lifecycle-gate coverage companion (`5xq2ng`); the duplicate-item convergence (`qjm4bg`); the `plans_archive`, `research_archive` and `workflow_artifacts_prune` age readers, whose inputs stay LOCAL per D55; the 30-day threshold and the `older_than_days` default, which are policy this plan must not move; and the three pre-existing suite failures.
 
 ## Goal
 

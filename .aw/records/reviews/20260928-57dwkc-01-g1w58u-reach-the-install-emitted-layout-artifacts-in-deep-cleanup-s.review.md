@@ -1,10 +1,9 @@
+---
+subject: g1w58u
+subject_type: ipd
+---
+<!-- aw-managed: review metadata lives in .aw/records/meta/g1w58u.jsonl; use aw show g1w58u; agents read .aw/AGENT_QUICKSTART.md -->
 # Review findings: plan g1w58u
-
-- Subject-Id: g1w58u
-- Subject-Type: ipd
-- Reviewed-At: 2026-09-29
-- Reviewer: opencode/its_direct/pt3-claude-opus-5-1m-us
-- Verdict: REVIEWED - OPEN QUESTIONS
 
 ## Round 1
 

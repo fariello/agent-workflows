@@ -1,14 +1,11 @@
-- Id: ucuqq6
-- Status: open
-- Blocks-Release: next
-- Set: ucuqq6
-- Priority: high
-- Work-Kind: feature
-- Summary: Runner questions follow /askme and support free-text answers and a clarification re-ask loop
+---
+id: ucuqq6
+status: open
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/ucuqq6.jsonl; use `aw show ucuqq6`; agents read .aw/AGENT_QUICKSTART.md -->
+## Summary
 
-## Workflow history
-- 2026-11-09 note (aw backlog): proofread per the technical writing standard (spec ecmw83 R-08); meaning unchanged
-- 2026-11-06 created (aw backlog): Runner questions follow /askme and support free-text answers and a clarification re-ask loop
+Runner questions follow /askme and support free-text answers and a clarification re-ask loop
 
 ## Problem
 

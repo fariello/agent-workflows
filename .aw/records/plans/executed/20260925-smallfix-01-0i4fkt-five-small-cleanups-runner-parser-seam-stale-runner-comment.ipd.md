@@ -1,27 +1,17 @@
+---
+id: 0i4fkt
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/0i4fkt.jsonl; use `aw show 0i4fkt`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Five small cleanups: runner parser seam, stale runner comment, tracked-tree reachability test, backlog CI gate, and relocation note
 
-- Date: 2026-09-25
-- Kind: child
-- Concern: Five small, independent items verified live at HEAD: (1) `runner_shared.discover_plans` still takes an injected `parse_plan_file` though all three drivers share one parser (ykfgpd); (2) `agy_runipd.py` still states the two drivers' PlanRecords differ, which is false (1gw7nl); (3) no test proves each tracked tree's records reach `aw attention`, only that a scan root is declared (2rb85l); (4) CI runs `aw check backlog` advisory although its stated precondition, a clean baseline, is now met (e85snf); (5) the git mv then untrack resolution for relocating tracked content into an ignored tree lives only in a docstring (q0m7qf).
-- Scope: IN: exactly those five concerns, across nine right-sized E-items. OUT: anything else in the files touched, plus four things review named explicitly and Deferred records with consequences: editing or deleting the orphaned fingerprint fixture, restoring a fingerprint/refork guard, flipping the adjacent `aw check release-gates` CI step, and sweeping the two terminal `.aw/records/` artifacts that still quote the dissolved record split.
-- Scope-Paths: agent_workflows/runner_shared.py, agent_workflows/oc_runipd.py, agent_workflows/agy_runipd.py, tests/test_runner_shared.py, tests/test_attention_contract.py, .github/workflows/tests.yml, .aw/records/specs/implemented/20260817-2124-01-records-taxonomy-cleanup.spec.md
-- Item-Dependencies: none
-- Status: executed
-- Readiness: go-pending-approval
-- Work-Kind: chore
-- Priority: low
-- Set: smallfix
-- Order: 1
-- Highest E allocated: 09
-- Author: opencode/its_direct/pt3-claude-opus-5-1m-us
-- Id: 0i4fkt
-- From-Backlog: ykfgpd
+## Concern
 
-## Workflow history
-- 2026-09-26 executed (aw agy run model=Gemini-3.8-Flash-High): aw agy run self-finalize: 0i4fkt verified (set smallfix, attempt 1).
-- 2026-09-25 approved (aw set): status set to approved
-- 2026-09-25 reviewed (opencode/its_direct/pt3-claude-opus-5-1m-us): /plan-review round 1: APPROVE WITH REVISIONS APPLIED; 10 findings PR-401..PR-410 all FIXED, 6 decisions D-1..D-6 recorded; review record written; aw ipd lint --phase review-finalize conforming
-- 2026-09-25 to-review (opencode/its_direct/pt3-claude-opus-5-1m-us): Graduated from backlogs ykfgpd, 1gw7nl, 2rb85l, e85snf, q0m7qf (all verified live at HEAD; each E-group names its item). Measured: `oc_runipd.parse_plan_file is agy_runipd.parse_plan_file is runner_shared.parse_plan_file` -> True; `aw check backlog` -> conforms, exit 0; walkthrough of the git mv/rm --cached mechanism reproduced in a scratch repo.
+Five small, independent items verified live at HEAD: (1) `runner_shared.discover_plans` still takes an injected `parse_plan_file` though all three drivers share one parser (ykfgpd); (2) `agy_runipd.py` still states the two drivers' PlanRecords differ, which is false (1gw7nl); (3) no test proves each tracked tree's records reach `aw attention`, only that a scan root is declared (2rb85l); (4) CI runs `aw check backlog` advisory although its stated precondition, a clean baseline, is now met (e85snf); (5) the git mv then untrack resolution for relocating tracked content into an ignored tree lives only in a docstring (q0m7qf).
+
+## Scope
+
+IN: exactly those five concerns, across nine right-sized E-items. OUT: anything else in the files touched, plus four things review named explicitly and Deferred records with consequences: editing or deleting the orphaned fingerprint fixture, restoring a fingerprint/refork guard, flipping the adjacent `aw check release-gates` CI step, and sweeping the two terminal `.aw/records/` artifacts that still quote the dissolved record split.
 
 ## Goal
 
@@ -80,7 +70,7 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
 
 ### Task group 4: q0m7qf: relocation note
 
-- [x] E-08 (q0m7qf) Amend the records-taxonomy spec (`.aw/records/specs/implemented/20260817-2124-01-records-taxonomy-cleanup.spec.md`, `- Status: implemented`) with a short section recording the relocate-into-an-ignored-tree technique: `git mv` and COMMIT it (so the rename is in the commit graph and `git log --follow` can traverse), THEN `git rm --cached` and commit that (so the path leaves the index and the `.aw/.gitignore` rule finally governs it); untracking costs no history. Record the non-obvious corollary too, because it is the part a future author would re-derive: a path-scoped `git commit -- <paths>` re-reads those paths from the WORKING TREE, so it cannot express an index-only removal while the file is present, which is why `engine._commit_relocation` (`agent_workflows/engine.py:3097`, see its docstring at `:3100-3124`) moves each destination aside for that one commit and restores it in a `finally`.
+- [x] E-08 (q0m7qf) Amend the records-taxonomy spec (`.aw/records/specs/implemented/20260817-3nao8m-01-3nao8m-records-taxonomy-cleanup.spec.md`, `- Status: implemented`) with a short section recording the relocate-into-an-ignored-tree technique: `git mv` and COMMIT it (so the rename is in the commit graph and `git log --follow` can traverse), THEN `git rm --cached` and commit that (so the path leaves the index and the `.aw/.gitignore` rule finally governs it); untracking costs no history. Record the non-obvious corollary too, because it is the part a future author would re-derive: a path-scoped `git commit -- <paths>` re-reads those paths from the WORKING TREE, so it cannot express an index-only removal while the file is present, which is why `engine._commit_relocation` (`agent_workflows/engine.py:3097`, see its docstring at `:3100-3124`) moves each destination aside for that one commit and restores it in a `finally`.
   - Depends on: none
   - Expected outcome: a plan author reaching for this finds it in the spec rather than in migration code.
   - Write the section body ONLY. Do NOT hand-edit the spec's `- Status:` or its `## Workflow history`: `.aw/records/specs/README.md:73` forbids it and directs a history entry through `aw specs note <path> --message <text>`, which is the verb to use if a history line is wanted. An `implemented` spec is amendable in place (AGENTS.md: "A PLAN MAY AMEND A SPEC, AND MUST DECLARE IT"), and this plan declares it in `- Scope-Paths:`; amending the body does NOT re-open the status.
@@ -153,7 +143,7 @@ F-1 through F-5 were measured by the author at HEAD `0c2e7970`. F-6 through F-9 
 
 ## Spec / documentation sync
 
-Amends `.aw/records/specs/implemented/20260817-2124-01-records-taxonomy-cleanup.spec.md` (E-08), declared in `Scope-Paths`, because that spec documents where run scratch goes and is where a plan author looks before relocating tracked content.
+Amends `.aw/records/specs/implemented/20260817-3nao8m-01-3nao8m-records-taxonomy-cleanup.spec.md` (E-08), declared in `Scope-Paths`, because that spec documents where run scratch goes and is where a plan author looks before relocating tracked content.
 
 WHY the amendment is legitimate on a spec whose `- Status:` is `implemented`, stated because the status invites the opposite conclusion: AGENTS.md rules that "Specs are living contracts, not immutable history" and that a plan changing behavior a spec describes SHOULD carry the amendment in the same change. This amendment records a TECHNIQUE the spec's own implementation used and did not write down; it changes no requirement and no acceptance criterion, so it does not re-open the status. The one hard boundary, carried on E-08 itself: the spec's `- Status:` and `## Workflow history` are owned by `aw specs` (`.aw/records/specs/README.md`: "Do NOT hand-edit the status or history"), so this plan writes the section body and nothing else. A history line, if wanted, goes through `aw specs note`.
 
@@ -547,7 +537,7 @@ Validation-state rule: inspect evidence in a separate pass. Do not mark a `V-*` 
   - Result: pass
 
 - [x] V-08 validates E-08
-  - Required evidence: paste the spec diff; paste `python3 -m agent_workflows specs check` with its exit code; and paste `git diff .aw/records/specs/implemented/20260817-2124-01-records-taxonomy-cleanup.spec.md` filtered to show that neither the `- Status:` line nor any `## Workflow history` line changed.
+  - Required evidence: paste the spec diff; paste `python3 -m agent_workflows specs check` with its exit code; and paste `git diff .aw/records/specs/implemented/20260817-3nao8m-01-3nao8m-records-taxonomy-cleanup.spec.md` filtered to show that neither the `- Status:` line nor any `## Workflow history` line changed.
   - Observed evidence: Verified. Section 9 added to records-taxonomy spec; specs check passes (exit 0); status and workflow history lines untouched.
     Spec diff:
     ```diff

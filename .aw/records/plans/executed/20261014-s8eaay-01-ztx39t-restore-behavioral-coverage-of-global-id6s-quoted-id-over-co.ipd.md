@@ -1,29 +1,17 @@
+---
+id: ztx39t
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/ztx39t.jsonl; use `aw show ztx39t`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Restore behavioral coverage of global_id6s quoted-Id over-collection
 
-- Date: 2026-10-14
-- Kind: child
-- Concern: `artifact_core.global_id6s` deliberately returns a conservative SUPERSET (it collects an id6 QUOTED inside a fenced code block), and no live test asserts that since `tests/test_id6_global_mint.py` was deleted in `19313eed`.
-- Scope: Add one behavioral test module that drives `global_id6s` and `mint_id6` against a temp records tree and asserts the over-collection outcome; refresh the stale "no live guard" sentence in the `global_id6s` docstring.
-- Scope-Paths: tests/test_id6_global_mint.py, agent_workflows/artifact_core.py
-- Item-Dependencies: none
-- Status: executed
-- Readiness: go-pending-approval
-- Work-Kind: chore
-- Priority: low
-- From-Backlog: s8eaay
-- Set: s8eaay
-- Order: 1
-- Highest E allocated: 03
-- Author: opencode
-- Id: ztx39t
+## Concern
 
-## Workflow history
-- 2026-10-16 executed (aw agy run model=Gemini-3.8-Flash-High): aw agy run self-finalize: ztx39t verified (set s8eaay, attempt 1).
-- 2026-10-15 approved (aw set): status set to approved
-- 2026-10-15 reviewed (aw set): /plan-review (opencode its_direct/pt3-claude-opus-5.5-1m-us): APPROVE WITH REVISIONS APPLIED; PR-001, PR-002, PR-003
+`artifact_core.global_id6s` deliberately returns a conservative SUPERSET (it collects an id6 QUOTED inside a fenced code block), and no live test asserts that since `tests/test_id6_global_mint.py` was deleted in `19313eed`.
 
-- 2026-10-15 draft (opencode): created.
-- 2026-10-15 to-review (opencode): authored from backlog s8eaay; behavior measured in-lane before writing.
+## Scope
+
+Add one behavioral test module that drives `global_id6s` and `mint_id6` against a temp records tree and asserts the over-collection outcome; refresh the stale "no live guard" sentence in the `global_id6s` docstring.
 
 ## Goal
 

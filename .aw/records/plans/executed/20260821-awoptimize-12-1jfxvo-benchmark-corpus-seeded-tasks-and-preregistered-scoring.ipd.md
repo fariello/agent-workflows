@@ -1,23 +1,17 @@
+---
+id: 1jfxvo
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/1jfxvo.jsonl; use `aw show 1jfxvo`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Benchmark Corpus Seeded Tasks and Preregistered Scoring
 
-- Date: 2026-08-21
-- Kind: child
-- Concern: Build a benchmark that can tell skill discovery from correct execution and apparent from evidence-backed completion.
-- Scope: Versioned benchmark manifest + seeded task repos + adversarial false-completion cases + preregistered scoring/stopping rules (frozen before any live run). No runners/metrics (Order 13).
-- Status: executed
-- Set: awoptimize
-- Order: 12
-- Highest E allocated: 05
-- Author: opencode (its_direct/pt3-claude-opus-4.8-1m-us)
-- Id: 1jfxvo
+## Concern
 
-## Workflow history
+Build a benchmark that can tell skill discovery from correct execution and apparent from evidence-backed completion.
 
-- 2026-08-21 draft (opencode (its_direct/pt3-claude-opus-4.8-1m-us)): created.
-- 2026-08-21 authored (opencode (its_direct/pt3-claude-opus-4.8-1m-us)): body carved from superseded old-Order-06 E-01..E-04 into 5 right-sized E-items (result-identity manifest, seeded task repos with hidden ground truth, adversarial false-completion cases, preregistered frozen scoring, tests); carries the honest usage model (no dollar cost).
-- 2026-08-21 /plan-review (opencode (its_direct/pt3-claude-opus-4.8-1m-us)): APPROVE WITH REVISIONS APPLIED; GO - PENDING HUMAN APPROVAL. Benchmark corpus + protocol foundations; scorer/fixtures genuinely new. Sound discipline: frozen protocol digest before any run, one adversarial golden per class, deterministic reset + inaccessible hidden truth, no dollar cost. PR-001 (MEDIUM, architecture): the gate declared a dep on Order 09 (isolation) that the corpus consumes nothing from - the 'orchestration' task shape is a black-box seeded fixture scored against ground truth. FIXED: dependency corrected to Orders 01-04 (09 dropped) in the gate; orchestrator child-table cell reconciled to `01-04`. V-01..V-05 map 1:1 with falsifiable evidence. OQ-01 resolved.
-- 2026-08-22 approved (Gabriele Fariello, human): explicit human approval of the awoptimize Set after /plan-review; reviewed -> approved.
-- 2026-08-22 executed (opencode (its_direct/pt3-claude-opus-4.8-1m-us)): E-01..E-05 implemented directly (general subagent under opencode direction) - benchmark_manifest.py/corpus.py/scorer.py/protocol.py + tests/benchmark_fixtures/ (7 task classes + 14 adversarial goldens) + tests/test_benchmark_corpus.py (29 tests). No model calls. opencode independently verified: scope clean (cli.py untouched), 29 module tests + full suite 1640 passed 1 skipped (pytest rc=0). V-01..V-05 filled. Live benchmark runs are Order 13 + operator-run. Terminal transition to executed/.
+## Scope
+
+Versioned benchmark manifest + seeded task repos + adversarial false-completion cases + preregistered scoring/stopping rules (frozen before any live run). No runners/metrics (Order 13).
 
 ## Goal
 

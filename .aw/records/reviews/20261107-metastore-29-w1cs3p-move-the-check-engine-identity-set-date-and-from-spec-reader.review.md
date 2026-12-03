@@ -1,10 +1,9 @@
+---
+subject: w1cs3p
+subject_type: ipd
+---
+<!-- aw-managed: review metadata lives in .aw/records/meta/w1cs3p.jsonl; use aw show w1cs3p; agents read .aw/AGENT_QUICKSTART.md -->
 # Review findings: ipd w1cs3p
-
-- Subject-Id: w1cs3p
-- Subject-Type: ipd
-- Reviewed-At: 2026-11-14
-- Reviewer: antigravity/gemini
-- Verdict: APPROVE WITH REVISIONS APPLIED
 
 ## Round 1
 

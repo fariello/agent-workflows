@@ -1,10 +1,9 @@
+---
+subject: metc8b
+subject_type: ipd
+---
+<!-- aw-managed: review metadata lives in .aw/records/meta/metc8b.jsonl; use aw show metc8b; agents read .aw/AGENT_QUICKSTART.md -->
 # Review: let git decide a merge-back instead of predicting it with a dirty-overlap heuristic, child metc8b (Set dirtygates)
-
-- Subject-Id: metc8b
-- Subject-Type: ipd
-- Reviewed-At: 2026-09-13
-- Reviewer: opencode its_direct/pt3-claude-opus-5-1m-us
-- Verdict: REVIEWED - OPEN QUESTIONS
 
 ## Round 1
 

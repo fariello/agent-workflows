@@ -30,31 +30,89 @@ def temp_repo(tmp_path: Path) -> Path:
     return tmp_path
 
 
+def _seed_spec(repo: Path, *, id6: str, set_id: str, slug: str) -> Path:
+    return RecordBuilder(repo).materialize(
+        "spec",
+        id6=id6,
+        fields={
+            "status": "draft",
+            "set": set_id,
+            "order": 1,
+        },
+        body="# Spec: Demo\n",
+        destination=f".aw/records/specs/20261001-{set_id}-01-{id6}-{slug}.spec.md",
+    )
+
+
+def _seed_backlog_root(repo: Path, *, id6: str, set_id: str, slug: str) -> Path:
+    return RecordBuilder(repo).materialize(
+        "backlog",
+        id6=id6,
+        fields={
+            "status": "open",
+            "set": set_id,
+            "priority": "medium",
+            "work_kind": "chore",
+            "summary": "Backlog Item",
+        },
+        body="# Backlog Item\n",
+        destination=f".aw/records/backlog/20261001-{set_id}-01-{id6}-{slug}.backlog.md",
+    )
+
+
+def _seed_plan_root(repo: Path, *, id6: str, set_id: str, slug: str) -> Path:
+    return RecordBuilder(repo).materialize(
+        "ipd",
+        id6=id6,
+        fields={
+            "status": "draft",
+            "set": set_id,
+            "order": 1,
+            "plan_role": "child",
+            "priority": "medium",
+            "work_kind": "chore",
+        },
+        body="# IPD: Demo\n\n## Goal\n\nDemo.\n",
+        destination=f".aw/records/plans/20261001-{set_id}-01-{id6}-{slug}.ipd.md",
+    )
+
+
+def _seed_research(
+    repo: Path,
+    *,
+    id6: str = "r1id66",
+    set_id: str = "seta",
+    slug: str = "res",
+    topic: list[str] | None = None,
+) -> Path:
+    return RecordBuilder(repo).materialize(
+        "research",
+        id6=id6,
+        fields={
+            "created": "2026-10-01",
+            "set": set_id,
+            "order": 1,
+            "topic": topic if topic is not None else ["test"],
+            "model": "reconciliation",
+            "research_kind": "findings",
+            "status": "active",
+            "outcome": "adopted",
+            "summary": "test",
+            "consumed_by": [],
+        },
+        body="# Res\n",
+        destination=f".aw/records/research/20261001-{set_id}-01-{id6}-{slug}.findings.md",
+    )
+
+
 # --------------------------------------------------------------------------------------
 # (a) STDOUT parses, on every type, both flags, preview and apply
 # --------------------------------------------------------------------------------------
 
 
 def test_stdout_parses_specs_and_backlog(temp_repo: Path):
-    sdir = temp_repo / ".aw/records/specs"
-    sdir.mkdir(parents=True, exist_ok=True)
-    sf = sdir / "20261001-abc123-01-abc123-demo.spec.md"
-    sf.write_text(
-        RecordBuilder().spec(id6="abc123", set="abc123", order=1, text_only=True)
-    )
-
-    bdir = temp_repo / ".aw/records/backlog"
-    bdir.mkdir(parents=True, exist_ok=True)
-    bf = bdir / "20261001-bbb123-01-bbb123-item.backlog.md"
-    bf.write_text(
-        RecordBuilder().backlog(
-            id6="bbb123",
-            set="bbb123",
-            order=1,
-            summary="Backlog Item",
-            text_only=True,
-        )
-    )
+    _seed_spec(temp_repo, id6="abc123", set_id="abc123", slug="demo")
+    _seed_backlog_root(temp_repo, id6="bbb123", set_id="bbb123", slug="item")
 
     subprocess.run(["git", "add", "."], cwd=temp_repo, check=True)
     subprocess.run(["git", "commit", "-m", "init", "-q"], cwd=temp_repo, check=True)
@@ -162,33 +220,8 @@ def test_stdout_parses_specs_and_backlog(temp_repo: Path):
 
 def test_stdout_parses_plans_and_research(temp_repo: Path):
     """Plans and research paths must parse strictly with json.loads and valid agent lines."""
-    pdir = temp_repo / ".aw/records/plans"
-    pdir.mkdir(parents=True, exist_ok=True)
-    pf = pdir / "20261001-eeiytw-01-abc123-demo.ipd.md"
-    pf.write_text(
-        RecordBuilder().plan(id6="abc123", set="eeiytw", order=1, text_only=True)
-    )
-
-    rdir = temp_repo / ".aw/records/research"
-    rdir.mkdir(parents=True, exist_ok=True)
-    rf = rdir / "20261001-seta-01-r1id66-res.findings.md"
-    rf.write_text(
-        RecordBuilder().research(
-            id6="r1id66",
-            when="2026-10-01",
-            set="seta",
-            order=1,
-            topic=["test"],
-            model="reconciliation",
-            research_kind="findings",
-            status="active",
-            outcome="adopted",
-            summary="test",
-            consumed_by=[],
-            body="# Res\n",
-            text_only=True,
-        )
-    )
+    _seed_plan_root(temp_repo, id6="abc123", set_id="eeiytw", slug="demo")
+    _seed_research(temp_repo, id6="r1id66", set_id="seta", slug="res", topic=["test"])
     subprocess.run(["git", "add", "."], cwd=temp_repo, check=True)
     subprocess.run(["git", "commit", "-m", "init", "-q"], cwd=temp_repo, check=True)
 
@@ -353,12 +386,7 @@ def test_stdout_parses_plans_and_research(temp_repo: Path):
 
 
 def test_preview_record_contract(temp_repo: Path):
-    sdir = temp_repo / ".aw/records/specs"
-    sdir.mkdir(parents=True, exist_ok=True)
-    sf = sdir / "20261001-abc123-01-abc123-demo.spec.md"
-    sf.write_text(
-        RecordBuilder().spec(id6="abc123", set="abc123", order=1, text_only=True)
-    )
+    _seed_spec(temp_repo, id6="abc123", set_id="abc123", slug="demo")
     subprocess.run(["git", "add", "."], cwd=temp_repo, check=True)
     subprocess.run(["git", "commit", "-m", "init", "-q"], cwd=temp_repo, check=True)
 
@@ -400,12 +428,7 @@ def test_preview_record_contract(temp_repo: Path):
 
 
 def test_applied_record_differs_and_destination_discoverable(temp_repo: Path):
-    sdir = temp_repo / ".aw/records/specs"
-    sdir.mkdir(parents=True, exist_ok=True)
-    sf = sdir / "20261001-abc123-01-abc123-demo.spec.md"
-    sf.write_text(
-        RecordBuilder().spec(id6="abc123", set="abc123", order=1, text_only=True)
-    )
+    _seed_spec(temp_repo, id6="abc123", set_id="abc123", slug="demo")
     subprocess.run(["git", "add", "."], cwd=temp_repo, check=True)
     subprocess.run(["git", "commit", "-m", "init", "-q"], cwd=temp_repo, check=True)
 
@@ -447,12 +470,7 @@ def test_applied_record_differs_and_destination_discoverable(temp_repo: Path):
 
 
 def test_refusals_are_error_records(temp_repo: Path):
-    sdir = temp_repo / ".aw/records/specs"
-    sdir.mkdir(parents=True, exist_ok=True)
-    sf = sdir / "20261001-abc123-01-abc123-demo.spec.md"
-    sf.write_text(
-        RecordBuilder().spec(id6="abc123", set="abc123", order=1, text_only=True)
-    )
+    _seed_spec(temp_repo, id6="abc123", set_id="abc123", slug="demo")
     subprocess.run(["git", "add", "."], cwd=temp_repo, check=True)
     subprocess.run(["git", "commit", "-m", "init", "-q"], cwd=temp_repo, check=True)
 
@@ -580,12 +598,7 @@ def test_early_refusals_are_records(temp_repo: Path):
 
 
 def test_no_prompt_in_machine_mode(temp_repo: Path):
-    sdir = temp_repo / ".aw/records/specs"
-    sdir.mkdir(parents=True, exist_ok=True)
-    sf = sdir / "20261001-abc123-01-abc123-demo.spec.md"
-    sf.write_text(
-        RecordBuilder().spec(id6="abc123", set="abc123", order=1, text_only=True)
-    )
+    _seed_spec(temp_repo, id6="abc123", set_id="abc123", slug="demo")
 
     tdir = temp_repo / "tests"
     tdir.mkdir(parents=True, exist_ok=True)
@@ -630,12 +643,7 @@ def test_no_prompt_in_machine_mode(temp_repo: Path):
 
 
 def test_all_expansion_single_record(temp_repo: Path):
-    pdir = temp_repo / ".aw/records/plans"
-    pdir.mkdir(parents=True, exist_ok=True)
-    pf = pdir / "20261001-eeiytw-01-abc123-demo.ipd.md"
-    pf.write_text(
-        RecordBuilder().plan(id6="abc123", set="eeiytw", order=1, text_only=True)
-    )
+    _seed_plan_root(temp_repo, id6="abc123", set_id="eeiytw", slug="demo")
     subprocess.run(["git", "add", "."], cwd=temp_repo, check=True)
     subprocess.run(["git", "commit", "-m", "init", "-q"], cwd=temp_repo, check=True)
 
@@ -679,43 +687,15 @@ def test_all_expansion_single_record(temp_repo: Path):
 
 
 def test_human_stdout_byte_identical(temp_repo: Path):
-    pdir = temp_repo / ".aw/records/plans"
-    pdir.mkdir(parents=True, exist_ok=True)
-    pf = pdir / "20261001-eeiytw-01-abc123-demo.ipd.md"
-    pf.write_text(
-        RecordBuilder().plan(id6="abc123", set="eeiytw", order=1, text_only=True)
-    )
-
-    sdir = temp_repo / ".aw/records/specs"
-    sdir.mkdir(parents=True, exist_ok=True)
-    sf1 = sdir / "20261001-abc123-01-abc123-demo.spec.md"
-    sf1.write_text(
-        RecordBuilder().spec(id6="abc123", set="abc123", order=1, text_only=True)
-    )
-    sf2 = sdir / "20261001-s2id66-01-s2id66-second.spec.md"
-    sf2.write_text(
-        RecordBuilder().spec(id6="s2id66", set="s2id66", order=1, text_only=True)
-    )
-
-    rdir = temp_repo / ".aw/records/research"
-    rdir.mkdir(parents=True, exist_ok=True)
-    rf = rdir / "20261001-seta-01-r1id66-res.findings.md"
-    rf.write_text(
-        RecordBuilder().research(
-            id6="r1id66",
-            when="2026-10-01",
-            set="seta",
-            order=1,
-            topic=["slash-commands"],
-            model="reconciliation",
-            research_kind="findings",
-            status="active",
-            outcome="adopted",
-            summary="test",
-            consumed_by=[],
-            body="# Res\n",
-            text_only=True,
-        )
+    _seed_plan_root(temp_repo, id6="abc123", set_id="eeiytw", slug="demo")
+    _seed_spec(temp_repo, id6="s1id66", set_id="s1id66", slug="demo")
+    _seed_spec(temp_repo, id6="s2id66", set_id="s2id66", slug="second")
+    _seed_research(
+        temp_repo,
+        id6="r1id66",
+        set_id="seta",
+        slug="res",
+        topic=["slash-commands"],
     )
 
     subprocess.run(["git", "add", "."], cwd=temp_repo, check=True)
@@ -783,7 +763,7 @@ def test_human_stdout_byte_identical(temp_repo: Path):
         "agent_workflows.cli",
         "rename",
         "specs",
-        "abc123",
+        "s1id66",
         "--slug",
         "renamed-spec",
         "--apply",
@@ -792,7 +772,7 @@ def test_human_stdout_byte_identical(temp_repo: Path):
         str(temp_repo),
     ]
     p4 = subprocess.run(cmd4, capture_output=True, text=True, check=True)
-    expected4 = "renamed .aw/records/specs/20261001-abc123-01-abc123-demo.spec.md -> .aw/records/specs/20261001-abc123-01-abc123-renamed-spec.spec.md\n"
+    expected4 = "renamed .aw/records/specs/20261001-s1id66-01-s1id66-demo.spec.md -> .aw/records/specs/20261001-s1id66-01-s1id66-renamed-spec.spec.md\n"
     assert p4.stdout == expected4
 
     # 5. group specs --rename apply
@@ -814,7 +794,7 @@ def test_human_stdout_byte_identical(temp_repo: Path):
     p5 = subprocess.run(cmd5, capture_output=True, text=True, check=True)
     expected5 = (
         "renamed .aw/records/specs/20261001-s2id66-01-s2id66-second.spec.md -> .aw/records/specs/20261001-specgrp-01-s2id66-second.spec.md\n"
-        "set metadata Set: specgrp in .aw/records/specs/20261001-specgrp-01-s2id66-second.spec.md\n"
+        "set Set: specgrp in .aw/records/meta/s2id66.jsonl\n"
     )
     assert p5.stdout == expected5
 
@@ -847,12 +827,7 @@ def test_human_stdout_byte_identical(temp_repo: Path):
 
 
 def test_no_absolute_path_leaks(temp_repo: Path):
-    sdir = temp_repo / ".aw/records/specs"
-    sdir.mkdir(parents=True, exist_ok=True)
-    sf = sdir / "20261001-abc123-01-abc123-demo.spec.md"
-    sf.write_text(
-        RecordBuilder().spec(id6="abc123", set="abc123", order=1, text_only=True)
-    )
+    _seed_spec(temp_repo, id6="abc123", set_id="abc123", slug="demo")
     subprocess.run(["git", "add", "."], cwd=temp_repo, check=True)
     subprocess.run(["git", "commit", "-m", "init", "-q"], cwd=temp_repo, check=True)
 
@@ -885,33 +860,8 @@ def test_no_absolute_path_leaks(temp_repo: Path):
 
 
 def test_nested_line_gone_from_human_surface(temp_repo: Path):
-    pdir = temp_repo / ".aw/records/plans"
-    pdir.mkdir(parents=True, exist_ok=True)
-    pf = pdir / "20261001-eeiytw-01-abc123-demo.ipd.md"
-    pf.write_text(
-        RecordBuilder().plan(id6="abc123", set="eeiytw", order=1, text_only=True)
-    )
-
-    rdir = temp_repo / ".aw/records/research"
-    rdir.mkdir(parents=True, exist_ok=True)
-    rf = rdir / "20261001-seta-01-r1id66-res.findings.md"
-    rf.write_text(
-        RecordBuilder().research(
-            id6="r1id66",
-            when="2026-10-01",
-            set="seta",
-            order=1,
-            topic=["test"],
-            model="reconciliation",
-            research_kind="findings",
-            status="active",
-            outcome="adopted",
-            summary="test",
-            consumed_by=[],
-            body="# Res\n",
-            text_only=True,
-        )
-    )
+    _seed_plan_root(temp_repo, id6="abc123", set_id="eeiytw", slug="demo")
+    _seed_research(temp_repo, id6="r1id66", set_id="seta", slug="res", topic=["test"])
     subprocess.run(["git", "add", "."], cwd=temp_repo, check=True)
     subprocess.run(["git", "commit", "-m", "init", "-q"], cwd=temp_repo, check=True)
 
@@ -965,11 +915,7 @@ def test_nested_line_gone_from_human_surface(temp_repo: Path):
 def test_rename_payload_lists_no_manifest_change(temp_repo: Path):
     """A plan rename regenerates no INDEX file (spec 4sd62s 4.5), so its payload names none."""
     pdir = temp_repo / ".aw/records/plans"
-    pdir.mkdir(parents=True, exist_ok=True)
-    pf = pdir / "20261001-eeiytw-01-abc123-demo.ipd.md"
-    pf.write_text(
-        RecordBuilder().plan(id6="abc123", set="eeiytw", order=1, text_only=True)
-    )
+    _seed_plan_root(temp_repo, id6="abc123", set_id="eeiytw", slug="demo")
 
     subprocess.run(["git", "add", "."], cwd=temp_repo, check=True)
     subprocess.run(["git", "commit", "-m", "init", "-q"], cwd=temp_repo, check=True)
@@ -1012,12 +958,7 @@ def test_rename_payload_lists_no_manifest_change(temp_repo: Path):
 
 
 def test_commit_path_set_unchanged_plans(temp_repo: Path):
-    pdir = temp_repo / ".aw/records/plans"
-    pdir.mkdir(parents=True, exist_ok=True)
-    pf = pdir / "20261001-eeiytw-01-abc123-demo.ipd.md"
-    pf.write_text(
-        RecordBuilder().plan(id6="abc123", set="eeiytw", order=1, text_only=True)
-    )
+    _seed_plan_root(temp_repo, id6="abc123", set_id="eeiytw", slug="demo")
 
     subprocess.run(["git", "add", "."], cwd=temp_repo, check=True)
     subprocess.run(["git", "commit", "-m", "init", "-q"], cwd=temp_repo, check=True)
@@ -1061,32 +1002,9 @@ def test_commit_path_set_unchanged_plans(temp_repo: Path):
 
 def test_index_verbs_rebuild_cache_without_index_files(temp_repo: Path):
     pdir = temp_repo / ".aw/records/plans"
-    pdir.mkdir(parents=True, exist_ok=True)
-    pf = pdir / "20261001-eeiytw-01-abc123-demo.ipd.md"
-    pf.write_text(
-        RecordBuilder().plan(id6="abc123", set="eeiytw", order=1, text_only=True)
-    )
-
     rdir = temp_repo / ".aw/records/research"
-    rdir.mkdir(parents=True, exist_ok=True)
-    rf = rdir / "20261001-seta-01-r1id66-res.findings.md"
-    rf.write_text(
-        RecordBuilder().research(
-            id6="r1id66",
-            when="2026-10-01",
-            set="seta",
-            order=1,
-            topic=["test"],
-            model="reconciliation",
-            research_kind="findings",
-            status="active",
-            outcome="adopted",
-            summary="test",
-            consumed_by=[],
-            body="# Res\n",
-            text_only=True,
-        )
-    )
+    _seed_plan_root(temp_repo, id6="abc123", set_id="eeiytw", slug="demo")
+    _seed_research(temp_repo, id6="r1id66", set_id="seta", slug="res", topic=["test"])
     subprocess.run(["git", "add", "."], cwd=temp_repo, check=True)
     subprocess.run(["git", "commit", "-m", "init", "-q"], cwd=temp_repo, check=True)
 

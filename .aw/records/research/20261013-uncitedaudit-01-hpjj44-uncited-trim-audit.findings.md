@@ -1,18 +1,13 @@
 ---
 id: hpjj44
-created: 20261013
-set: uncitedaudit
-order: 01
-topic: []
-model: 
-kind: findings
 status: todo
-outcome: none-yet
-summary: Per-file verdicts for the uncited 19313eed-deleted test files
-consumed-by: []
 ---
-
+<!-- aw-managed: metadata lives in .aw/records/meta/hpjj44.jsonl; use `aw show hpjj44`; agents read .aw/AGENT_QUICKSTART.md -->
 # Uncited Trim-Deleted Test File Audit Findings
+
+## Summary
+
+Per-file verdicts for the uncited 19313eed-deleted test files
 
 ## Inventory
 

@@ -1,10 +1,9 @@
+---
+subject: k40g6i
+subject_type: ipd
+---
+<!-- aw-managed: review metadata lives in .aw/records/meta/k40g6i.jsonl; use aw show k40g6i; agents read .aw/AGENT_QUICKSTART.md -->
 # Review findings: ipd k40g6i
-
-- Subject-Id: k40g6i
-- Subject-Type: ipd
-- Reviewed-At: 2026-12-03
-- Reviewer: antigravity/gemini
-- Verdict: APPROVE WITH REVISIONS APPLIED
 
 ## Round 1
 

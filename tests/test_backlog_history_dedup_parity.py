@@ -57,7 +57,49 @@ def _normalize_for_parity(text: str) -> str:
     return "\n".join(lines) + "\n"
 
 
+def _normalize_events_for_parity(events: list[dict]) -> list[dict]:
+    """Normalize event history across --status and positional spellings."""
+    norm = []
+    for ev in events:
+        copy = dict(ev)
+        copy.pop("at", None)
+        if "actor" in copy and isinstance(copy["actor"], dict):
+            actor = dict(copy["actor"])
+            if actor.get("tool") in ("aw backlog", "aw set"):
+                actor["tool"] = "HIST_ACTOR"
+            copy["actor"] = actor
+        if "fields" in copy and isinstance(copy["fields"], dict):
+            fields = dict(copy["fields"])
+            if "id" in fields:
+                fields["id"] = "bkXXXX"
+            if "summary" in fields and isinstance(fields["summary"], str):
+                fields["summary"] = (
+                    fields["summary"]
+                    .replace("item 1", "item X")
+                    .replace("item 2", "item X")
+                )
+            copy["fields"] = fields
+        if isinstance(copy.get("path"), str):
+            copy["path"] = (
+                copy["path"]
+                .replace("bk0001", "bkXXXX")
+                .replace("bk0002", "bkXXXX")
+                .replace("item-1", "item-X")
+                .replace("item-2", "item-X")
+            )
+        if isinstance(copy.get("message"), str):
+            copy["message"] = (
+                copy["message"].replace("item 1", "item X").replace("item 2", "item X")
+            )
+        norm.append(copy)
+    return norm
+
+
 def _setup_backlog_repo(root: Path) -> None:
+    (root / ".aw" / "config").mkdir(parents=True, exist_ok=True)
+    (root / ".aw" / "config" / "project.json").write_text(
+        '{"metadata_schema": 2}\n', encoding="utf-8"
+    )
     for sub in ("open", "graduated", "done", "blocked", "parked"):
         (root / ".aw" / "records" / "backlog" / sub).mkdir(parents=True, exist_ok=True)
 
@@ -69,9 +111,6 @@ def _write_conforming_plan(
     backlog_id6: str = "bk0001",
     set_id: str = "demo",
 ) -> Path:
-    plan_dir = root / ".aw" / "records" / "plans" / "pending"
-    plan_dir.mkdir(parents=True, exist_ok=True)
-    p = plan_dir / f"20260901-{set_id}-01-{id6}-plan.ipd.md"
     plan_body = (
         f"## Goal\n\nGoal {id6}.\n\n"
         "## Detailed Implementation Checklist (TODO)\n\n"
@@ -105,31 +144,29 @@ def _write_conforming_plan(
         "- Size assessment: standard\n"
         "- Cohesion rationale: not required\n"
     )
-    p.write_text(
-        RecordBuilder().plan(
-            id6=id6,
-            title=f"Plan {id6}",
-            when="2026-09-01",
-            status="to-review",
-            work_kind="chore",
-            priority="medium",
-            set=set_id,
-            order=1,
-            from_backlog=backlog_id6,
-            scope_paths="README.md",
-            highest_e_allocated="01",
-            author="test",
-            item_dependencies="none",
-            history=["- 2026-09-01 to-review (test): created"],
-            body=plan_body,
-            raw_fields={
-                "Concern": "Test concern.",
-                "Scope": "Test scope.",
-            },
-            text_only=True,
-        ),
-        encoding="utf-8",
+    p = RecordBuilder(root).plan(
+        id6=id6,
+        title=f"Plan {id6}",
+        when="2026-09-01",
+        status="to-review",
+        work_kind="chore",
+        priority="medium",
+        set=set_id,
+        order=1,
+        slug="plan",
+        from_backlog=backlog_id6,
+        scope_paths="README.md",
+        highest_e_allocated="01",
+        author="test",
+        item_dependencies="none",
+        history=["- 2026-09-01 to-review (test): created"],
+        body=plan_body,
+        raw_fields={
+            "Concern": "Test concern.",
+            "Scope": "Test scope.",
+        },
     )
+    assert isinstance(p, Path)
     return p
 
 
@@ -146,23 +183,7 @@ class BacklogHistoryDedupParityTests(unittest.TestCase):
         self,
     ) -> None:
         """(a) Same-status re-assertion with identical explicit --message deduplicates across both spellings."""
-        f1 = (
-            self.root
-            / ".aw"
-            / "records"
-            / "backlog"
-            / "open"
-            / "20260901-demo-01-bk0001-item-1.backlog.md"
-        )
-        f2 = (
-            self.root
-            / ".aw"
-            / "records"
-            / "backlog"
-            / "open"
-            / "20260901-demo-01-bk0002-item-2.backlog.md"
-        )
-        initial_content_f1 = RecordBuilder().backlog(
+        f1 = RecordBuilder(self.root).backlog(
             id6="bk0001",
             status="open",
             set="demo",
@@ -170,14 +191,14 @@ class BacklogHistoryDedupParityTests(unittest.TestCase):
             work_kind="feature",
             summary="item 1",
             when="2026-09-01",
+            slug="item-1",
             history=[
                 "- 2026-09-01 created (tester): initial",
                 "- 2026-08-15 created (tester): older initial",
             ],
             body="Prose body",
-            text_only=True,
         )
-        initial_content_f2 = RecordBuilder().backlog(
+        f2 = RecordBuilder(self.root).backlog(
             id6="bk0002",
             status="open",
             set="demo",
@@ -185,15 +206,14 @@ class BacklogHistoryDedupParityTests(unittest.TestCase):
             work_kind="feature",
             summary="item 2",
             when="2026-09-01",
+            slug="item-2",
             history=[
                 "- 2026-09-01 created (tester): initial",
                 "- 2026-08-15 created (tester): older initial",
             ],
             body="Prose body",
-            text_only=True,
         )
-        f1.write_text(initial_content_f1, encoding="utf-8")
-        f2.write_text(initial_content_f2, encoding="utf-8")
+        assert isinstance(f1, Path) and isinstance(f2, Path)
 
         # Drive f1 with --status spelling TWICE
         for _ in range(2):
@@ -239,27 +259,36 @@ class BacklogHistoryDedupParityTests(unittest.TestCase):
                 )
             self.assertEqual(rc, 0)
 
-        # Check f1 (--status) has exactly ONE same-status record plus the 2 prior records
+        ctx = _meta.legacy_context(self.root)
+        # Check f1 (--status) has create + 2 prior notes + exactly ONE same-status note
+        events1 = _meta.history("bk0001", project_context=ctx)
+        self.assertEqual(
+            len(events1), 4, f"Expected exactly 4 events in f1, found: {events1}"
+        )
+        self.assertEqual(events1[-1]["op"], "note")
+        self.assertEqual(events1[-1]["message"], "metadata only")
+        self.assertEqual(events1[-1]["actor"]["tool"], "aw backlog")
+        self.assertIn("2026-09-01 created (tester): initial", events1[1]["message"])
+        self.assertIn(
+            "2026-08-15 created (tester): older initial", events1[2]["message"]
+        )
+
+        # Check f2 (positional) has create + 2 prior notes + exactly ONE same-status note
+        events2 = _meta.history("bk0002", project_context=ctx)
+        self.assertEqual(
+            len(events2), 4, f"Expected exactly 4 events in f2, found: {events2}"
+        )
+        self.assertEqual(events2[-1]["op"], "note")
+        self.assertEqual(events2[-1]["message"], "metadata only")
+        self.assertEqual(events2[-1]["actor"]["tool"], "aw set")
+        self.assertIn("2026-09-01 created (tester): initial", events2[1]["message"])
+        self.assertIn(
+            "2026-08-15 created (tester): older initial", events2[2]["message"]
+        )
+
+        # Whole-file and event-history cross-spelling parity comparison
         text1 = f1.read_text(encoding="utf-8")
-        records1 = _meta.history_records(text1).records
-        self.assertEqual(
-            len(records1), 3, f"Expected exactly 3 records in f1, found: {records1}"
-        )
-        self.assertIn("same-status (aw backlog): metadata only", records1[0])
-        self.assertIn("- 2026-09-01 created (tester): initial", records1[1])
-        self.assertIn("- 2026-08-15 created (tester): older initial", records1[2])
-
-        # Check f2 (positional) has exactly ONE same-status record plus the 2 prior records
         text2 = f2.read_text(encoding="utf-8")
-        records2 = _meta.history_records(text2).records
-        self.assertEqual(
-            len(records2), 3, f"Expected exactly 3 records in f2, found: {records2}"
-        )
-        self.assertIn("same-status (aw set): metadata only", records2[0])
-        self.assertIn("- 2026-09-01 created (tester): initial", records2[1])
-        self.assertIn("- 2026-08-15 created (tester): older initial", records2[2])
-
-        # Whole-file cross-spelling comparison (modulo date shape and actor)
         norm1 = _normalize_for_parity(
             text1.replace("bk0001", "bkXXXX").replace("item 1", "item X")
         )
@@ -267,55 +296,38 @@ class BacklogHistoryDedupParityTests(unittest.TestCase):
             text2.replace("bk0002", "bkXXXX").replace("item 2", "item X")
         )
         self.assertEqual(norm1, norm2)
+        self.assertEqual(
+            _normalize_events_for_parity(events1),
+            _normalize_events_for_parity(events2),
+        )
 
     def test_b_same_status_different_messages_records_both_both_spellings(self) -> None:
         """(b) Same-status writes with different messages record both records across both spellings."""
-        f1 = (
-            self.root
-            / ".aw"
-            / "records"
-            / "backlog"
-            / "open"
-            / "20260901-demo-01-bk0001-item-1.backlog.md"
+        f1 = RecordBuilder(self.root).backlog(
+            id6="bk0001",
+            status="open",
+            set="demo",
+            priority="high",
+            work_kind="feature",
+            summary="item 1",
+            when="2026-09-01",
+            slug="item-1",
+            history=["- 2026-09-01 created (tester): initial"],
+            body="Prose body",
         )
-        f2 = (
-            self.root
-            / ".aw"
-            / "records"
-            / "backlog"
-            / "open"
-            / "20260901-demo-01-bk0002-item-2.backlog.md"
+        f2 = RecordBuilder(self.root).backlog(
+            id6="bk0002",
+            status="open",
+            set="demo",
+            priority="high",
+            work_kind="feature",
+            summary="item 2",
+            when="2026-09-01",
+            slug="item-2",
+            history=["- 2026-09-01 created (tester): initial"],
+            body="Prose body",
         )
-        f1.write_text(
-            RecordBuilder().backlog(
-                id6="bk0001",
-                status="open",
-                set="demo",
-                priority="high",
-                work_kind="feature",
-                summary="item 1",
-                when="2026-09-01",
-                history=["- 2026-09-01 created (tester): initial"],
-                body="Prose body",
-                text_only=True,
-            ),
-            encoding="utf-8",
-        )
-        f2.write_text(
-            RecordBuilder().backlog(
-                id6="bk0002",
-                status="open",
-                set="demo",
-                priority="high",
-                work_kind="feature",
-                summary="item 2",
-                when="2026-09-01",
-                history=["- 2026-09-01 created (tester): initial"],
-                body="Prose body",
-                text_only=True,
-            ),
-            encoding="utf-8",
-        )
+        assert isinstance(f1, Path) and isinstance(f2, Path)
 
         for msg in ("first note", "second note"):
             with (
@@ -359,20 +371,21 @@ class BacklogHistoryDedupParityTests(unittest.TestCase):
                 )
             self.assertEqual(rc, 0)
 
+        ctx = _meta.legacy_context(self.root)
+        events1 = _meta.history("bk0001", project_context=ctx)
+        self.assertEqual(len(events1), 4)
+        self.assertEqual(events1[-1]["message"], "second note")
+        self.assertEqual(events1[-2]["message"], "first note")
+        self.assertIn("initial", events1[1]["message"])
+
+        events2 = _meta.history("bk0002", project_context=ctx)
+        self.assertEqual(len(events2), 4)
+        self.assertEqual(events2[-1]["message"], "second note")
+        self.assertEqual(events2[-2]["message"], "first note")
+        self.assertIn("initial", events2[1]["message"])
+
         text1 = f1.read_text(encoding="utf-8")
-        records1 = _meta.history_records(text1).records
-        self.assertEqual(len(records1), 3)
-        self.assertIn("second note", records1[0])
-        self.assertIn("first note", records1[1])
-        self.assertIn("initial", records1[2])
-
         text2 = f2.read_text(encoding="utf-8")
-        records2 = _meta.history_records(text2).records
-        self.assertEqual(len(records2), 3)
-        self.assertIn("second note", records2[0])
-        self.assertIn("first note", records2[1])
-        self.assertIn("initial", records2[2])
-
         norm1 = _normalize_for_parity(
             text1.replace("bk0001", "bkXXXX").replace("item 1", "item X")
         )
@@ -380,34 +393,28 @@ class BacklogHistoryDedupParityTests(unittest.TestCase):
             text2.replace("bk0002", "bkXXXX").replace("item 2", "item X")
         )
         self.assertEqual(norm1, norm2)
+        self.assertEqual(
+            _normalize_events_for_parity(events1),
+            _normalize_events_for_parity(events2),
+        )
 
     def test_c_same_status_defaulted_message_twice_deduplicates_status_spelling(
         self,
     ) -> None:
         """(c) Same-status writes with defaulted message deduplicate on --status spelling."""
-        f1 = (
-            self.root
-            / ".aw"
-            / "records"
-            / "backlog"
-            / "open"
-            / "20260901-demo-01-bk0001-item-1.backlog.md"
+        f1 = RecordBuilder(self.root).backlog(
+            id6="bk0001",
+            status="open",
+            set="demo",
+            priority="high",
+            work_kind="feature",
+            summary="item 1",
+            when="2026-09-01",
+            slug="item-1",
+            history=["- 2026-09-01 created (tester): initial"],
+            body="Prose body",
         )
-        f1.write_text(
-            RecordBuilder().backlog(
-                id6="bk0001",
-                status="open",
-                set="demo",
-                priority="high",
-                work_kind="feature",
-                summary="item 1",
-                when="2026-09-01",
-                history=["- 2026-09-01 created (tester): initial"],
-                body="Prose body",
-                text_only=True,
-            ),
-            encoding="utf-8",
-        )
+        assert isinstance(f1, Path)
 
         for _ in range(2):
             with (
@@ -428,39 +435,30 @@ class BacklogHistoryDedupParityTests(unittest.TestCase):
                 )
             self.assertEqual(rc, 0)
 
-        text1 = f1.read_text(encoding="utf-8")
-        records1 = _meta.history_records(text1).records
-        self.assertEqual(
-            len(records1), 2, f"Expected exactly 2 records, found: {records1}"
+        events1 = _meta.history(
+            "bk0001", project_context=_meta.legacy_context(self.root)
         )
-        self.assertIn("status -> open", records1[0])
-        self.assertIn("initial", records1[1])
+        self.assertEqual(
+            len(events1), 3, f"Expected exactly 3 events, found: {events1}"
+        )
+        self.assertIn("status -> open", events1[-1]["message"])
+        self.assertIn("initial", events1[1]["message"])
 
     def test_d_genuine_transition_then_repeat_deduplicates(self) -> None:
         """(d) Genuine transition followed by an identical repeat records transition and suppresses repeat."""
-        f1 = (
-            self.root
-            / ".aw"
-            / "records"
-            / "backlog"
-            / "open"
-            / "20260901-demo-01-bk0001-item-1.backlog.md"
+        f1 = RecordBuilder(self.root).backlog(
+            id6="bk0001",
+            status="open",
+            set="demo",
+            priority="high",
+            work_kind="feature",
+            summary="item 1",
+            when="2026-09-01",
+            slug="item-1",
+            history=["- 2026-09-01 created (tester): initial"],
+            body="Prose body",
         )
-        f1.write_text(
-            RecordBuilder().backlog(
-                id6="bk0001",
-                status="open",
-                set="demo",
-                priority="high",
-                work_kind="feature",
-                summary="item 1",
-                when="2026-09-01",
-                history=["- 2026-09-01 created (tester): initial"],
-                body="Prose body",
-                text_only=True,
-            ),
-            encoding="utf-8",
-        )
+        assert isinstance(f1, Path)
         _write_conforming_plan(self.root, backlog_id6="bk0001")
 
         with (
@@ -507,42 +505,34 @@ class BacklogHistoryDedupParityTests(unittest.TestCase):
             )
         self.assertEqual(rc2, 0)
 
-        text = moved.read_text(encoding="utf-8")
-        records = _meta.history_records(text).records
-        self.assertEqual(
-            len(records),
-            2,
-            f"Expected 2 records (transition + initial), found: {records}",
+        events = _meta.history(
+            "bk0001", project_context=_meta.legacy_context(self.root)
         )
-        self.assertIn("graduated (aw backlog): carrier handed off", records[0])
-        self.assertIn("initial", records[1])
+        self.assertEqual(
+            len(events),
+            3,
+            f"Expected 3 events (create + initial + transition), found: {events}",
+        )
+        self.assertEqual(events[-1]["op"], "transition")
+        self.assertEqual(events[-1]["to"], "graduated")
+        self.assertEqual(events[-1]["message"], "carrier handed off")
+        self.assertIn("initial", events[1]["message"])
 
     def test_e_f03_indented_prose_fixture_fails_safe_writes_record(self) -> None:
-        """(e) F-03 indented prose fixture fails safe and writes the record so the history block is not empty."""
-        f1 = (
-            self.root
-            / ".aw"
-            / "records"
-            / "backlog"
-            / "open"
-            / "20260901-demo-01-bk0001-item-1.backlog.md"
+        """(e) F-03 indented prose fixture fails safe and writes the record so the history log records it."""
+        f1 = RecordBuilder(self.root).backlog(
+            id6="bk0001",
+            status="open",
+            set="demo",
+            priority="high",
+            work_kind="feature",
+            summary="item 1",
+            when="2026-09-01",
+            slug="item-1",
+            history=[],
+            body="    - 2026-10-02 same-status (aw backlog): metadata only\n\nProse body",
         )
-        # Indented history line: seen by attention, but _prior_history_records returns []
-        f1.write_text(
-            RecordBuilder().backlog(
-                id6="bk0001",
-                status="open",
-                set="demo",
-                priority="high",
-                work_kind="feature",
-                summary="item 1",
-                when="2026-09-01",
-                history=[],
-                body="    - 2026-10-02 same-status (aw backlog): metadata only\n\nProse body",
-                text_only=True,
-            ),
-            encoding="utf-8",
-        )
+        assert isinstance(f1, Path)
 
         with (
             contextlib.redirect_stdout(io.StringIO()),
@@ -564,45 +554,37 @@ class BacklogHistoryDedupParityTests(unittest.TestCase):
             )
         self.assertEqual(rc, 0)
 
-        text = f1.read_text(encoding="utf-8")
-        # Ensure the record was written at column 0 and history section is not empty
-        records = [
-            ln
-            for ln in text.splitlines()
-            if ln.startswith("- ") and "same-status" in ln
+        events = _meta.history(
+            "bk0001", project_context=_meta.legacy_context(self.root)
+        )
+        notes = [
+            ev
+            for ev in events
+            if ev.get("op") == "note" and ev.get("message") == "metadata only"
         ]
         self.assertGreaterEqual(
-            len(records),
+            len(notes),
             1,
-            f"Expected column-0 record to be written, file content:\n{text}",
+            f"Expected note event to be written in metadata log, events:\n{events}",
         )
 
     def test_f_sidecar_behavior_suppressed_call_adds_no_line(self) -> None:
-        """(f) Sidecar activity log appends on recorded call and does NOT append on suppressed call."""
-        f1 = (
-            self.root
-            / ".aw"
-            / "records"
-            / "backlog"
-            / "open"
-            / "20260901-demo-01-bk0001-item-1.backlog.md"
+        """(f) Per-artifact metadata log appends on recorded call and does NOT append on suppressed call."""
+        f1 = RecordBuilder(self.root).backlog(
+            id6="bk0001",
+            status="open",
+            set="demo",
+            priority="high",
+            work_kind="feature",
+            summary="item 1",
+            when="2026-09-01",
+            slug="item-1",
+            history=["- 2026-09-01 created (tester): initial"],
+            body="Prose body",
         )
-        f1.write_text(
-            RecordBuilder().backlog(
-                id6="bk0001",
-                status="open",
-                set="demo",
-                priority="high",
-                work_kind="feature",
-                summary="item 1",
-                when="2026-09-01",
-                history=["- 2026-09-01 created (tester): initial"],
-                body="Prose body",
-                text_only=True,
-            ),
-            encoding="utf-8",
-        )
-        sidecar = self.root / ".aw" / "records" / "history.jsonl"
+        assert isinstance(f1, Path)
+        meta_log = self.root / ".aw" / "records" / "meta" / "bk0001.jsonl"
+        initial_count = len(meta_log.read_text(encoding="utf-8").splitlines())
 
         # Recorded call 1
         with (
@@ -624,10 +606,10 @@ class BacklogHistoryDedupParityTests(unittest.TestCase):
                 ]
             )
         self.assertEqual(rc1, 0)
-        self.assertTrue(sidecar.exists())
-        lines1 = sidecar.read_text(encoding="utf-8").splitlines()
+        self.assertTrue(meta_log.exists())
+        lines1 = meta_log.read_text(encoding="utf-8").splitlines()
         count1 = len(lines1)
-        self.assertGreaterEqual(count1, 1)
+        self.assertEqual(count1, initial_count + 1)
 
         # Suppressed call 2 (identical repeat)
         with (
@@ -649,9 +631,9 @@ class BacklogHistoryDedupParityTests(unittest.TestCase):
                 ]
             )
         self.assertEqual(rc2, 0)
-        lines2 = sidecar.read_text(encoding="utf-8").splitlines()
+        lines2 = meta_log.read_text(encoding="utf-8").splitlines()
         self.assertEqual(
-            len(lines2), count1, "Sidecar must not grow on suppressed call"
+            len(lines2), count1, "Metadata log must not grow on suppressed call"
         )
 
         # Recorded call 3 (different message)
@@ -674,9 +656,9 @@ class BacklogHistoryDedupParityTests(unittest.TestCase):
                 ]
             )
         self.assertEqual(rc3, 0)
-        lines3 = sidecar.read_text(encoding="utf-8").splitlines()
+        lines3 = meta_log.read_text(encoding="utf-8").splitlines()
         self.assertEqual(
             len(lines3),
             count1 + 1,
-            "Sidecar must grow by 1 on recorded call with new message",
+            "Metadata log must grow by 1 on recorded call with new message",
         )

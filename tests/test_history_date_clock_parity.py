@@ -28,6 +28,7 @@ import tempfile
 import time
 import unittest
 
+from agent_workflows import artifact_meta as _meta
 from agent_workflows import command_surface
 from tests.record_builder import RecordBuilder
 
@@ -90,6 +91,10 @@ class HistoryDateClockParityTests(unittest.TestCase):
     def setUp(self) -> None:
         self._tmp = tempfile.TemporaryDirectory()
         self.root = Path(self._tmp.name)
+        (self.root / ".aw" / "config").mkdir(parents=True, exist_ok=True)
+        (self.root / ".aw" / "config" / "project.json").write_text(
+            '{"metadata_schema": 2}\n', encoding="utf-8"
+        )
         (self.root / ".aw" / "records" / "backlog" / "open").mkdir(parents=True)
         (self.root / ".aw" / "records" / "backlog" / "graduated").mkdir(parents=True)
         (self.root / ".aw" / "records" / "specs" / "draft").mkdir(parents=True)
@@ -110,6 +115,9 @@ class HistoryDateClockParityTests(unittest.TestCase):
 
     def tearDown(self) -> None:
         self._tmp.cleanup()
+
+    def _events_for(self, id6: str) -> list[dict]:
+        return _meta.history(id6, project_context=_meta.legacy_context(self.root))
 
     def _expected_utc_dates(self) -> set[str]:
         # Tolerate execution crossing midnight UTC
@@ -234,28 +242,22 @@ class HistoryDateClockParityTests(unittest.TestCase):
         for z_idx, zone in enumerate(TIMEZONES, start=1):
             with self.subTest(zone=zone):
                 utc_dates = self._expected_utc_dates()
+                zslug = zone.replace("/", "-").lower()
 
                 # 1. backlog set (flag spelling: same-status and transition)
-                bk_flag = (
-                    self.root
-                    / ".aw"
-                    / "records"
-                    / "backlog"
-                    / "open"
-                    / f"20261001-bkf{z_idx}-{zone.replace('/', '_')}.backlog.md"
-                )
-                bk_flag.write_text(
-                    RecordBuilder().backlog(
-                        id6=f"bkf{z_idx}01",
+                bk_flag_id = f"bkf{z_idx}01"
+                bk_flag = Path(
+                    RecordBuilder(self.root).backlog(
+                        id6=bk_flag_id,
                         status="open",
                         set="bkf",
+                        slug=zslug,
+                        when="2026-10-01",
                         priority="high",
                         work_kind="bug",
                         summary="b",
                         history=["- 2026-09-01 created (test): init"],
-                        text_only=True,
-                    ),
-                    encoding="utf-8",
+                    )
                 )
                 res = self._run_aw(
                     [
@@ -273,13 +275,13 @@ class HistoryDateClockParityTests(unittest.TestCase):
                     zone,
                 )
                 self.assertEqual(res.returncode, 0, f"stderr: {res.stderr}")
-                lines = [
-                    ln
-                    for ln in bk_flag.read_text(encoding="utf-8").splitlines()
-                    if "bk-flag-same" in ln
+                evs = [
+                    ev
+                    for ev in self._events_for(bk_flag_id)
+                    if ev.get("message") == "bk-flag-same"
                 ]
-                self.assertTrue(lines)
-                date_written = lines[0].split()[1]
+                self.assertTrue(evs)
+                date_written = evs[-1]["at"][:10]
                 self.assertIn(
                     date_written,
                     utc_dates,
@@ -287,33 +289,24 @@ class HistoryDateClockParityTests(unittest.TestCase):
                 )
 
                 # 2. backlog set (positional spelling: same-status and transition)
-                bk_pos = (
-                    self.root
-                    / ".aw"
-                    / "records"
-                    / "backlog"
-                    / "open"
-                    / f"20261001-bkp{z_idx}-{zone.replace('/', '_')}.backlog.md"
-                )
-                bk_pos.write_text(
-                    RecordBuilder().backlog(
-                        id6=f"bkp{z_idx}01",
-                        status="open",
-                        set="bkp",
-                        priority="high",
-                        work_kind="bug",
-                        summary="b",
-                        history=["- 2026-09-01 created (test): init"],
-                        text_only=True,
-                    ),
-                    encoding="utf-8",
+                bk_pos_id = f"bkp{z_idx}01"
+                RecordBuilder(self.root).backlog(
+                    id6=bk_pos_id,
+                    status="open",
+                    set="bkp",
+                    slug=zslug,
+                    when="2026-10-01",
+                    priority="high",
+                    work_kind="bug",
+                    summary="b",
+                    history=["- 2026-09-01 created (test): init"],
                 )
                 res = self._run_aw(
                     [
                         "backlog",
                         "set",
                         "open",
-                        f"bkp{z_idx}01",
+                        bk_pos_id,
                         "--message",
                         "bk-pos-same",
                         "--no-commit",
@@ -324,13 +317,13 @@ class HistoryDateClockParityTests(unittest.TestCase):
                     zone,
                 )
                 self.assertEqual(res.returncode, 0, f"stderr: {res.stderr}")
-                lines = [
-                    ln
-                    for ln in bk_pos.read_text(encoding="utf-8").splitlines()
-                    if "bk-pos-same" in ln
+                evs = [
+                    ev
+                    for ev in self._events_for(bk_pos_id)
+                    if ev.get("message") == "bk-pos-same"
                 ]
-                self.assertTrue(lines)
-                date_written = lines[0].split()[1]
+                self.assertTrue(evs)
+                date_written = evs[-1]["at"][:10]
                 self.assertIn(
                     date_written,
                     utc_dates,
@@ -338,26 +331,19 @@ class HistoryDateClockParityTests(unittest.TestCase):
                 )
 
                 # 3. backlog note
-                bk_note = (
-                    self.root
-                    / ".aw"
-                    / "records"
-                    / "backlog"
-                    / "open"
-                    / f"20261001-bkn{z_idx}-{zone.replace('/', '_')}.backlog.md"
-                )
-                bk_note.write_text(
-                    RecordBuilder().backlog(
-                        id6=f"bkn{z_idx}01",
+                bk_note_id = f"bkn{z_idx}01"
+                bk_note = Path(
+                    RecordBuilder(self.root).backlog(
+                        id6=bk_note_id,
                         status="open",
                         set="bkn",
+                        slug=zslug,
+                        when="2026-10-01",
                         priority="high",
                         work_kind="bug",
                         summary="b",
                         history=["- 2026-09-01 created (test): init"],
-                        text_only=True,
-                    ),
-                    encoding="utf-8",
+                    )
                 )
                 res = self._run_aw(
                     [
@@ -370,13 +356,13 @@ class HistoryDateClockParityTests(unittest.TestCase):
                     zone,
                 )
                 self.assertEqual(res.returncode, 0, f"stderr: {res.stderr}")
-                lines = [
-                    ln
-                    for ln in bk_note.read_text(encoding="utf-8").splitlines()
-                    if "bk-note-msg" in ln
+                evs = [
+                    ev
+                    for ev in self._events_for(bk_note_id)
+                    if ev.get("message") == "bk-note-msg"
                 ]
-                self.assertTrue(lines)
-                date_written = lines[0].split()[1]
+                self.assertTrue(evs)
+                date_written = evs[-1]["at"][:10]
                 self.assertIn(
                     date_written,
                     utc_dates,
@@ -384,26 +370,19 @@ class HistoryDateClockParityTests(unittest.TestCase):
                 )
 
                 # 4. specs set (flag spelling: transition to-review)
-                sp_flag = (
-                    self.root
-                    / ".aw"
-                    / "records"
-                    / "specs"
-                    / "draft"
-                    / f"20261001-spf{z_idx}-{zone.replace('/', '_')}.spec.md"
-                )
-                sp_flag.write_text(
-                    RecordBuilder().spec(
+                sp_flag_id = f"spf{z_idx}01"
+                sp_flag = Path(
+                    RecordBuilder(self.root).spec(
                         title="SPF",
+                        slug=zslug,
                         when="2026-10-01",
                         status="draft",
-                        id6=f"spf{z_idx}01",
+                        disposition="draft",
+                        id6=sp_flag_id,
                         author="test",
                         summary="test",
                         history=["- 2026-09-01 created (test): init"],
-                        text_only=True,
-                    ),
-                    encoding="utf-8",
+                    )
                 )
                 res = self._run_aw(
                     [
@@ -421,16 +400,13 @@ class HistoryDateClockParityTests(unittest.TestCase):
                     zone,
                 )
                 self.assertEqual(res.returncode, 0, f"stderr: {res.stderr}")
-                dest_sp_flag = (
-                    self.root / ".aw" / "records" / "specs" / "to-review" / sp_flag.name
-                )
-                lines = [
-                    ln
-                    for ln in dest_sp_flag.read_text(encoding="utf-8").splitlines()
-                    if "sp-flag-trans" in ln
+                evs = [
+                    ev
+                    for ev in self._events_for(sp_flag_id)
+                    if ev.get("message") == "sp-flag-trans"
                 ]
-                self.assertTrue(lines)
-                date_written = lines[0].split()[1]
+                self.assertTrue(evs)
+                date_written = evs[-1]["at"][:10]
                 self.assertIn(
                     date_written,
                     utc_dates,
@@ -438,33 +414,24 @@ class HistoryDateClockParityTests(unittest.TestCase):
                 )
 
                 # 5. specs set (positional spelling: transition to-review)
-                sp_pos = (
-                    self.root
-                    / ".aw"
-                    / "records"
-                    / "specs"
-                    / "draft"
-                    / f"20261001-spp{z_idx}-{zone.replace('/', '_')}.spec.md"
-                )
-                sp_pos.write_text(
-                    RecordBuilder().spec(
-                        title="SPP",
-                        when="2026-10-01",
-                        status="draft",
-                        id6=f"spp{z_idx}01",
-                        author="test",
-                        summary="test",
-                        history=["- 2026-09-01 created (test): init"],
-                        text_only=True,
-                    ),
-                    encoding="utf-8",
+                sp_pos_id = f"spp{z_idx}01"
+                RecordBuilder(self.root).spec(
+                    title="SPP",
+                    slug=zslug,
+                    when="2026-10-01",
+                    status="draft",
+                    disposition="draft",
+                    id6=sp_pos_id,
+                    author="test",
+                    summary="test",
+                    history=["- 2026-09-01 created (test): init"],
                 )
                 res = self._run_aw(
                     [
                         "specs",
                         "set",
                         "to-review",
-                        f"spp{z_idx}01",
+                        sp_pos_id,
                         "--message",
                         "sp-pos-trans",
                         "--no-commit",
@@ -475,16 +442,13 @@ class HistoryDateClockParityTests(unittest.TestCase):
                     zone,
                 )
                 self.assertEqual(res.returncode, 0, f"stderr: {res.stderr}")
-                dest_sp_pos = (
-                    self.root / ".aw" / "records" / "specs" / "to-review" / sp_pos.name
-                )
-                lines = [
-                    ln
-                    for ln in dest_sp_pos.read_text(encoding="utf-8").splitlines()
-                    if "sp-pos-trans" in ln
+                evs = [
+                    ev
+                    for ev in self._events_for(sp_pos_id)
+                    if ev.get("message") == "sp-pos-trans"
                 ]
-                self.assertTrue(lines)
-                date_written = lines[0].split()[1]
+                self.assertTrue(evs)
+                date_written = evs[-1]["at"][:10]
                 self.assertIn(
                     date_written,
                     utc_dates,
@@ -492,26 +456,19 @@ class HistoryDateClockParityTests(unittest.TestCase):
                 )
 
                 # 6. specs note
-                sp_note = (
-                    self.root
-                    / ".aw"
-                    / "records"
-                    / "specs"
-                    / "draft"
-                    / f"20261001-spn{z_idx}-{zone.replace('/', '_')}.spec.md"
-                )
-                sp_note.write_text(
-                    RecordBuilder().spec(
+                sp_note_id = f"spn{z_idx}01"
+                sp_note = Path(
+                    RecordBuilder(self.root).spec(
                         title="SPN",
+                        slug=zslug,
                         when="2026-10-01",
                         status="draft",
-                        id6=f"spn{z_idx}01",
+                        disposition="draft",
+                        id6=sp_note_id,
                         author="test",
                         summary="test",
                         history=["- 2026-09-01 created (test): init"],
-                        text_only=True,
-                    ),
-                    encoding="utf-8",
+                    )
                 )
                 res = self._run_aw(
                     [
@@ -524,13 +481,13 @@ class HistoryDateClockParityTests(unittest.TestCase):
                     zone,
                 )
                 self.assertEqual(res.returncode, 0, f"stderr: {res.stderr}")
-                lines = [
-                    ln
-                    for ln in sp_note.read_text(encoding="utf-8").splitlines()
-                    if "sp-note-msg" in ln
+                evs = [
+                    ev
+                    for ev in self._events_for(sp_note_id)
+                    if ev.get("message") == "sp-note-msg"
                 ]
-                self.assertTrue(lines)
-                date_written = lines[0].split()[1]
+                self.assertTrue(evs)
+                date_written = evs[-1]["at"][:10]
                 self.assertIn(
                     date_written,
                     utc_dates,
@@ -538,32 +495,23 @@ class HistoryDateClockParityTests(unittest.TestCase):
                 )
 
                 # 7. bare set (aw set <status> <id6>) on spec
-                sp_bare = (
-                    self.root
-                    / ".aw"
-                    / "records"
-                    / "specs"
-                    / "draft"
-                    / f"20261001-spb{z_idx}-{zone.replace('/', '_')}.spec.md"
-                )
-                sp_bare.write_text(
-                    RecordBuilder().spec(
-                        title="SPB",
-                        when="2026-10-01",
-                        status="draft",
-                        id6=f"spb{z_idx}01",
-                        author="test",
-                        summary="test",
-                        history=["- 2026-09-01 created (test): init"],
-                        text_only=True,
-                    ),
-                    encoding="utf-8",
+                sp_bare_id = f"spb{z_idx}01"
+                RecordBuilder(self.root).spec(
+                    title="SPB",
+                    slug=zslug,
+                    when="2026-10-01",
+                    status="draft",
+                    disposition="draft",
+                    id6=sp_bare_id,
+                    author="test",
+                    summary="test",
+                    history=["- 2026-09-01 created (test): init"],
                 )
                 res = self._run_aw(
                     [
                         "set",
                         "to-review",
-                        f"spb{z_idx}01",
+                        sp_bare_id,
                         "--message",
                         "sp-bare-trans",
                         "--no-commit",
@@ -574,16 +522,13 @@ class HistoryDateClockParityTests(unittest.TestCase):
                     zone,
                 )
                 self.assertEqual(res.returncode, 0, f"stderr: {res.stderr}")
-                dest_sp_bare = (
-                    self.root / ".aw" / "records" / "specs" / "to-review" / sp_bare.name
-                )
-                lines = [
-                    ln
-                    for ln in dest_sp_bare.read_text(encoding="utf-8").splitlines()
-                    if "sp-bare-trans" in ln
+                evs = [
+                    ev
+                    for ev in self._events_for(sp_bare_id)
+                    if ev.get("message") == "sp-bare-trans"
                 ]
-                self.assertTrue(lines)
-                date_written = lines[0].split()[1]
+                self.assertTrue(evs)
+                date_written = evs[-1]["at"][:10]
                 self.assertIn(
                     date_written,
                     utc_dates,
@@ -591,55 +536,46 @@ class HistoryDateClockParityTests(unittest.TestCase):
                 )
 
                 # 8. ipd set
-                ipd_file = (
-                    self.root
-                    / ".aw"
-                    / "records"
-                    / "plans"
-                    / "pending"
-                    / f"20261001-demo-01-pl{z_idx}01-{zone.replace('/', '_')}.ipd.md"
-                )
-                ipd_file.write_text(
-                    RecordBuilder().plan(
-                        id6=f"pl0{z_idx}01",
-                        status="draft",
-                        set="demo",
-                        author="test",
-                        scope_paths="README.md",
-                        work_kind="chore",
-                        priority="medium",
-                        item_dependencies="none",
-                        history=["- 2026-09-01 draft (test): init"],
-                        raw_fields={
-                            "Id": f"pl{z_idx}01",
-                            "Concern": "c",
-                            "Scope": "s",
-                            "Highest E allocated": "01",
-                        },
-                        body=(
-                            "## Goal\ng\n\n"
-                            "## Detailed Implementation Checklist (TODO)\n- [ ] E-01 e\n  - Depends on: none\n  - Expected outcome: o\n  - Execution state: pending\n\n"
-                            "## Project conventions discovered (Step 0)\nnone\n\n"
-                            "## Findings\nnone\n\n"
-                            "## Proposed changes (ordered, validatable)\n1. e\n\n"
-                            "## Deferred / out of scope (with reason)\n- none\n\n"
-                            "## Scope check\n- none\n\n"
-                            "## Required tests / validation\n- none\n\n"
-                            "## Spec / documentation sync\n- none\n\n"
-                            "## Open questions\n- none\n\n"
-                            "## Validation and cross-check (verify before reporting done)\n- [ ] V-01 v\n  - Required evidence: r\n  - Observed evidence:\n  - Result: pending\n\n"
-                            "## Approval and execution gate\n- Size assessment: standard\n"
-                        ),
-                        text_only=True,
+                ipd_id = f"pl0{z_idx}01"
+                RecordBuilder(self.root).plan(
+                    id6=ipd_id,
+                    status="draft",
+                    set="demo",
+                    order=z_idx,
+                    slug=zslug,
+                    when="2026-10-01",
+                    author="test",
+                    scope_paths="README.md",
+                    work_kind="chore",
+                    priority="medium",
+                    item_dependencies="none",
+                    history=["- 2026-09-01 draft (test): init"],
+                    raw_fields={
+                        "Concern": "c",
+                        "Scope": "s",
+                        "Highest E allocated": "01",
+                    },
+                    body=(
+                        "## Goal\ng\n\n"
+                        "## Detailed Implementation Checklist (TODO)\n- [ ] E-01 e\n  - Depends on: none\n  - Expected outcome: o\n  - Execution state: pending\n\n"
+                        "## Project conventions discovered (Step 0)\nnone\n\n"
+                        "## Findings\nnone\n\n"
+                        "## Proposed changes (ordered, validatable)\n1. e\n\n"
+                        "## Deferred / out of scope (with reason)\n- none\n\n"
+                        "## Scope check\n- none\n\n"
+                        "## Required tests / validation\n- none\n\n"
+                        "## Spec / documentation sync\n- none\n\n"
+                        "## Open questions\n- none\n\n"
+                        "## Validation and cross-check (verify before reporting done)\n- [ ] V-01 v\n  - Required evidence: r\n  - Observed evidence:\n  - Result: pending\n\n"
+                        "## Approval and execution gate\n- Size assessment: standard\n"
                     ),
-                    encoding="utf-8",
                 )
                 res = self._run_aw(
                     [
                         "ipd",
                         "set",
                         "to-review",
-                        f"pl{z_idx}01",
+                        ipd_id,
                         "--message",
                         "ipd-set-trans",
                         "--no-commit",
@@ -650,13 +586,13 @@ class HistoryDateClockParityTests(unittest.TestCase):
                     zone,
                 )
                 self.assertEqual(res.returncode, 0, f"stderr: {res.stderr}")
-                lines = [
-                    ln
-                    for ln in ipd_file.read_text(encoding="utf-8").splitlines()
-                    if "ipd-set-trans" in ln
+                evs = [
+                    ev
+                    for ev in self._events_for(ipd_id)
+                    if ev.get("message") == "ipd-set-trans"
                 ]
-                self.assertTrue(lines)
-                date_written = lines[0].split()[1]
+                self.assertTrue(evs)
+                date_written = evs[-1]["at"][:10]
                 self.assertIn(
                     date_written,
                     utc_dates,
@@ -664,29 +600,19 @@ class HistoryDateClockParityTests(unittest.TestCase):
                 )
 
                 # 9. prompts set
-                pr_file = (
-                    self.root
-                    / ".aw"
-                    / "records"
-                    / "prompts"
-                    / "pending"
-                    / f"20261001-pr{z_idx}01-{zone.replace('/', '_')}.prompt.md"
-                )
-                pr_file.write_text(
-                    RecordBuilder().prompt(
-                        id6=f"pr0{z_idx}01",
-                        status="pending",
-                        raw_fields={"Id": f"pr{z_idx}01"},
-                        text_only=True,
-                    ),
-                    encoding="utf-8",
+                pr_id = f"pr0{z_idx}01"
+                RecordBuilder(self.root).prompt(
+                    id6=pr_id,
+                    status="pending",
+                    slug=zslug,
+                    when="2026-10-01",
                 )
                 res = self._run_aw(
                     [
                         "prompts",
                         "set",
                         "executed",
-                        f"pr{z_idx}01",
+                        pr_id,
                         "--message",
                         "prompt-set-trans",
                         "--no-commit",
@@ -697,21 +623,13 @@ class HistoryDateClockParityTests(unittest.TestCase):
                     zone,
                 )
                 self.assertEqual(res.returncode, 0, f"stderr: {res.stderr}")
-                dest_pr = (
-                    self.root
-                    / ".aw"
-                    / "records"
-                    / "prompts"
-                    / "executed"
-                    / pr_file.name
-                )
-                lines = [
-                    ln
-                    for ln in dest_pr.read_text(encoding="utf-8").splitlines()
-                    if "prompt-set-trans" in ln
+                evs = [
+                    ev
+                    for ev in self._events_for(pr_id)
+                    if ev.get("message") == "prompt-set-trans"
                 ]
-                self.assertTrue(lines)
-                date_written = lines[0].split()[1]
+                self.assertTrue(evs)
+                date_written = evs[-1]["at"][:10]
                 self.assertIn(
                     date_written,
                     utc_dates,
@@ -723,51 +641,36 @@ class HistoryDateClockParityTests(unittest.TestCase):
         for z_idx, zone in enumerate(TIMEZONES, start=1):
             with self.subTest(zone=zone):
                 utc_dates = self._expected_utc_dates()
+                zslug = zone.replace("/", "-").lower()
 
                 # --- Backlog family agreement ---
                 # Item 1: flag spelling
-                f1 = (
-                    self.root
-                    / ".aw"
-                    / "records"
-                    / "backlog"
-                    / "open"
-                    / f"20261001-agr{z_idx}1-{zone.replace('/', '_')}.backlog.md"
-                )
-                f1.write_text(
-                    RecordBuilder().backlog(
-                        id6=f"agr{z_idx}01",
+                id1 = f"agr{z_idx}01"
+                f1 = Path(
+                    RecordBuilder(self.root).backlog(
+                        id6=id1,
                         status="open",
                         set="agr",
+                        slug=f"{zslug}-1",
+                        when="2026-10-01",
                         priority="high",
                         work_kind="bug",
                         summary="item 1",
                         history=["- 2026-09-01 created (test): init"],
-                        text_only=True,
-                    ),
-                    encoding="utf-8",
+                    )
                 )
                 # Item 2: positional spelling
-                f2 = (
-                    self.root
-                    / ".aw"
-                    / "records"
-                    / "backlog"
-                    / "open"
-                    / f"20261001-agr{z_idx}2-{zone.replace('/', '_')}.backlog.md"
-                )
-                f2.write_text(
-                    RecordBuilder().backlog(
-                        id6=f"agr{z_idx}02",
-                        status="open",
-                        set="agr",
-                        priority="high",
-                        work_kind="bug",
-                        summary="item 2",
-                        history=["- 2026-09-01 created (test): init"],
-                        text_only=True,
-                    ),
-                    encoding="utf-8",
+                id2 = f"agr{z_idx}02"
+                RecordBuilder(self.root).backlog(
+                    id6=id2,
+                    status="open",
+                    set="agr",
+                    slug=f"{zslug}-2",
+                    when="2026-10-01",
+                    priority="high",
+                    work_kind="bug",
+                    summary="item 2",
+                    history=["- 2026-09-01 created (test): init"],
                 )
 
                 # Same-status write on both
@@ -786,13 +689,13 @@ class HistoryDateClockParityTests(unittest.TestCase):
                     ],
                     zone,
                 )
-                self.assertEqual(res1.returncode, 0)
+                self.assertEqual(res1.returncode, 0, f"stderr: {res1.stderr}")
                 res2 = self._run_aw(
                     [
                         "backlog",
                         "set",
                         "open",
-                        f"agr{z_idx}02",
+                        id2,
                         "--message",
                         "same-note",
                         "--no-commit",
@@ -802,20 +705,20 @@ class HistoryDateClockParityTests(unittest.TestCase):
                     ],
                     zone,
                 )
-                self.assertEqual(res2.returncode, 0)
+                self.assertEqual(res2.returncode, 0, f"stderr: {res2.stderr}")
 
                 rec1 = [
-                    ln
-                    for ln in f1.read_text(encoding="utf-8").splitlines()
-                    if "same-note" in ln
-                ][0]
+                    ev
+                    for ev in self._events_for(id1)
+                    if ev.get("message") == "same-note"
+                ][-1]
                 rec2 = [
-                    ln
-                    for ln in f2.read_text(encoding="utf-8").splitlines()
-                    if "same-note" in ln
-                ][0]
-                date1 = rec1.split()[1]
-                date2 = rec2.split()[1]
+                    ev
+                    for ev in self._events_for(id2)
+                    if ev.get("message") == "same-note"
+                ][-1]
+                date1 = rec1["at"][:10]
+                date2 = rec2["at"][:10]
 
                 self.assertIn(date1, utc_dates)
                 self.assertIn(date2, utc_dates)
@@ -827,70 +730,45 @@ class HistoryDateClockParityTests(unittest.TestCase):
 
                 # --- Specs family agreement ---
                 # Spec 1: flag spelling
-                s1 = (
-                    self.root
-                    / ".aw"
-                    / "records"
-                    / "specs"
-                    / "draft"
-                    / f"20261001-agrs{z_idx}1-{zone.replace('/', '_')}.spec.md"
-                )
-                s1.write_text(
-                    RecordBuilder().spec(
+                sid1 = f"ags{z_idx}01"
+                s1 = Path(
+                    RecordBuilder(self.root).spec(
                         title="1",
+                        slug=f"{zslug}-1",
                         when="2026-10-01",
                         status="draft",
-                        id6=f"ags{z_idx}01",
+                        disposition="draft",
+                        id6=sid1,
                         author="test",
                         summary="s",
                         history=["- 2026-09-01 created (test): init"],
-                        text_only=True,
-                    ),
-                    encoding="utf-8",
+                    )
                 )
                 # Spec 2: positional spelling (aw specs set to-review ...)
-                s2 = (
-                    self.root
-                    / ".aw"
-                    / "records"
-                    / "specs"
-                    / "draft"
-                    / f"20261001-agrs{z_idx}2-{zone.replace('/', '_')}.spec.md"
-                )
-                s2.write_text(
-                    RecordBuilder().spec(
-                        title="2",
-                        when="2026-10-01",
-                        status="draft",
-                        id6=f"ags{z_idx}02",
-                        author="test",
-                        summary="s",
-                        history=["- 2026-09-01 created (test): init"],
-                        text_only=True,
-                    ),
-                    encoding="utf-8",
+                sid2 = f"ags{z_idx}02"
+                RecordBuilder(self.root).spec(
+                    title="2",
+                    slug=f"{zslug}-2",
+                    when="2026-10-01",
+                    status="draft",
+                    disposition="draft",
+                    id6=sid2,
+                    author="test",
+                    summary="s",
+                    history=["- 2026-09-01 created (test): init"],
                 )
                 # Spec 3: bare set spelling (aw set to-review ...)
-                s3 = (
-                    self.root
-                    / ".aw"
-                    / "records"
-                    / "specs"
-                    / "draft"
-                    / f"20261001-agrs{z_idx}3-{zone.replace('/', '_')}.spec.md"
-                )
-                s3.write_text(
-                    RecordBuilder().spec(
-                        title="3",
-                        when="2026-10-01",
-                        status="draft",
-                        id6=f"ags{z_idx}03",
-                        author="test",
-                        summary="s",
-                        history=["- 2026-09-01 created (test): init"],
-                        text_only=True,
-                    ),
-                    encoding="utf-8",
+                sid3 = f"ags{z_idx}03"
+                RecordBuilder(self.root).spec(
+                    title="3",
+                    slug=f"{zslug}-3",
+                    when="2026-10-01",
+                    status="draft",
+                    disposition="draft",
+                    id6=sid3,
+                    author="test",
+                    summary="s",
+                    history=["- 2026-09-01 created (test): init"],
                 )
 
                 res_s1 = self._run_aw(
@@ -908,13 +786,13 @@ class HistoryDateClockParityTests(unittest.TestCase):
                     ],
                     zone,
                 )
-                self.assertEqual(res_s1.returncode, 0)
+                self.assertEqual(res_s1.returncode, 0, f"stderr: {res_s1.stderr}")
                 res_s2 = self._run_aw(
                     [
                         "specs",
                         "set",
                         "to-review",
-                        f"ags{z_idx}02",
+                        sid2,
                         "--message",
                         "spec-trans",
                         "--no-commit",
@@ -924,12 +802,12 @@ class HistoryDateClockParityTests(unittest.TestCase):
                     ],
                     zone,
                 )
-                self.assertEqual(res_s2.returncode, 0)
+                self.assertEqual(res_s2.returncode, 0, f"stderr: {res_s2.stderr}")
                 res_s3 = self._run_aw(
                     [
                         "set",
                         "to-review",
-                        f"ags{z_idx}03",
+                        sid3,
                         "--message",
                         "spec-trans",
                         "--no-commit",
@@ -939,37 +817,27 @@ class HistoryDateClockParityTests(unittest.TestCase):
                     ],
                     zone,
                 )
-                self.assertEqual(res_s3.returncode, 0)
-
-                dest_s1 = (
-                    self.root / ".aw" / "records" / "specs" / "to-review" / s1.name
-                )
-                dest_s2 = (
-                    self.root / ".aw" / "records" / "specs" / "to-review" / s2.name
-                )
-                dest_s3 = (
-                    self.root / ".aw" / "records" / "specs" / "to-review" / s3.name
-                )
+                self.assertEqual(res_s3.returncode, 0, f"stderr: {res_s3.stderr}")
 
                 srec1 = [
-                    ln
-                    for ln in dest_s1.read_text(encoding="utf-8").splitlines()
-                    if "spec-trans" in ln
-                ][0]
+                    ev
+                    for ev in self._events_for(sid1)
+                    if ev.get("message") == "spec-trans"
+                ][-1]
                 srec2 = [
-                    ln
-                    for ln in dest_s2.read_text(encoding="utf-8").splitlines()
-                    if "spec-trans" in ln
-                ][0]
+                    ev
+                    for ev in self._events_for(sid2)
+                    if ev.get("message") == "spec-trans"
+                ][-1]
                 srec3 = [
-                    ln
-                    for ln in dest_s3.read_text(encoding="utf-8").splitlines()
-                    if "spec-trans" in ln
-                ][0]
+                    ev
+                    for ev in self._events_for(sid3)
+                    if ev.get("message") == "spec-trans"
+                ][-1]
 
-                sdate1 = srec1.split()[1]
-                sdate2 = srec2.split()[1]
-                sdate3 = srec3.split()[1]
+                sdate1 = srec1["at"][:10]
+                sdate2 = srec2["at"][:10]
+                sdate3 = srec3["at"][:10]
 
                 self.assertIn(sdate1, utc_dates)
                 self.assertIn(sdate2, utc_dates)
@@ -1030,15 +898,17 @@ class HistoryDateClockParityTests(unittest.TestCase):
 
                 # Check created history record date is UTC per 4sd62s 4.2b
                 content = spec_file.read_text(encoding="utf-8")
-                created_lines = [
-                    ln for ln in content.splitlines() if "created (aw specs)" in ln
+                id6 = _meta.read_mirror_id6(content)
+                self.assertIsNotNone(id6)
+                created_evs = [
+                    ev for ev in self._events_for(id6) if ev.get("op") == "create"
                 ]
-                self.assertTrue(created_lines)
-                hist_date = created_lines[0].split()[1]
+                self.assertTrue(created_evs)
+                hist_date = created_evs[0]["at"][:10]
                 self.assertIn(
                     hist_date,
                     utc_dates,
-                    f"Under {zone}, created line wrote {hist_date}, expected UTC in {utc_dates}",
+                    f"Under {zone}, created event wrote {hist_date}, expected UTC in {utc_dates}",
                 )
 
                 print(
@@ -1046,7 +916,7 @@ class HistoryDateClockParityTests(unittest.TestCase):
                     f"  Local date (ISO): {local_iso} (compact: {file_prefix})\n"
                     f"  UTC date (ISO):   {utc_iso} (history: {hist_date})\n"
                     f"  Artifact name:    {spec_file.name}\n"
-                    f"  History line:     {created_lines[0]}\n"
+                    f"  History event:    {created_evs[0]}\n"
                 )
 
 

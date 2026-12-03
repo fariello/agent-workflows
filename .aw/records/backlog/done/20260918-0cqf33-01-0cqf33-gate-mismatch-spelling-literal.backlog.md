@@ -1,14 +1,8 @@
-- Id: 0cqf33
-- Status: done
-- Set: 0cqf33
-- Priority: medium
-- Work-Kind: bug
-- Summary: check.from-backlog-gate-mismatch compares gate spellings literally, so next versus its resolved release id6 reads as a broken handoff
-
-## Workflow history
-- 2026-09-25 done (aw set): OBSOLETE at 877545fc, closed during graduate-top10 triage: duplicate of 4le6yz
-- 2026-09-18 created (aw backlog): check.from-backlog-gate-mismatch compares gate spellings literally, so next versus its resolved release id6 reads as a broken handoff
-
+---
+id: 0cqf33
+status: done
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/0cqf33.jsonl; use `aw show 0cqf33`; agents read .aw/AGENT_QUICKSTART.md -->
 FOUND 2026-09-18 while executing nobugship rgaasb E-05, as the explanation for a baseline this plan could not clear. PRE-EXISTING.
 
 WHAT IS WRONG. check_engine.check_release_gate_consistency compares a carrier's - Blocks-Release: to its item's with a plain string comparison (carrier_br != item_br). 'next' and the id6 it resolves to are TWO SPELLINGS OF ONE GATE, so a carrier spelling the gate one way under an item spelling it the other is reported as a DROPPED HANDOFF when the gate is in fact intact and identical.
@@ -38,3 +32,7 @@ resolve, so a genuinely dangling value stays visible to check.blocks-release-dan
 NOT FIXED BY rgaasb DELIBERATELY: the only shipped-rule change that plan was authorized to make is
 the terminal-carrier narrowing the maintainer ruled on, and both affected plans are another party's
 artifacts outside its population. Recorded as this plan's stated baseline of 2 instead.
+
+## Summary
+
+check.from-backlog-gate-mismatch compares gate spellings literally, so next versus its resolved release id6 reads as a broken handoff

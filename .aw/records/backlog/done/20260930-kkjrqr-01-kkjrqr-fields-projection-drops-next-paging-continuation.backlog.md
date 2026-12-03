@@ -1,17 +1,8 @@
-- Id: kkjrqr
-- Status: done
-- Graduated-To: kkjrqr
-- Blocks-Release: next
-- Set: kkjrqr
-- Priority: medium
-- Work-Kind: bug
-- Summary: a --fields projection drops a summary's next paging continuation, so a truncated agent answer can carry no command to retrieve the rest
-
-## Workflow history
-- 2026-10-03 done (aw backlog): closed by aw agy run: IPD 6rcby1 executed (every IPD carrier is executed and this run executed .aw/records/plans/executed/20261001-kkjrqr-01-6rcby1-preserve-a-summary-s-next-paging-continuation-through-a-fiel.ipd.md); evidence .aw/records/plans/executed/20261001-kkjrqr-01-6rcby1-preserve-a-summary-s-next-paging-continuation-through-a-fiel.ipd.md
-- 2026-10-02 graduated (aw backlog): graduated by run run-20261001T222151Z-2118435: 6rcby1
-- 2026-09-30 created (aw backlog): a --fields projection drops a summary's next paging continuation, so a truncated agent answer can carry no command to retrieve the rest
-
+---
+id: kkjrqr
+status: done
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/kkjrqr.jsonl; use `aw show kkjrqr`; agents read .aw/AGENT_QUICKSTART.md -->
 MEASURED 2026-09-30 while authoring plan `mcdvx0` from backlog item `cm80ge`.
 
 `agent_schema._PRESERVED_FIELDS` is the set a `--fields` projection may not remove. Plan `gygujf` widened it to `_MANDATORY_FIELDS | {applied, total, emitted, omitted}` so that a projection can never yield a record the validator rejects. `next` IS NOT IN THAT SET, and it is not required by `validate_agent_record`, so a projected record is still VALID without it. That is why `gygujf` correctly did not add it: the defect it fixed was validity, and this one is not a validity defect.
@@ -36,3 +27,7 @@ CANDIDATE FIXES, not yet decided, and the choice needs a contract decision rathe
 Whichever is chosen, the test must assert on emitted records from a real bounded query rather than on the constant's contents, per P16.
 
 FILED BY `mcdvx0` as the carrier for its explicitly deferred question; that plan only DESCRIBES this behavior in a code comment and changes none of it.
+
+## Summary
+
+a --fields projection drops a summary's next paging continuation, so a truncated agent answer can carry no command to retrieve the rest

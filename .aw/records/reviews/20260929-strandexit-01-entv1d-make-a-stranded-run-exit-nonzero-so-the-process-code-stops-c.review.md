@@ -1,10 +1,9 @@
+---
+subject: entv1d
+subject_type: ipd
+---
+<!-- aw-managed: review metadata lives in .aw/records/meta/entv1d.jsonl; use aw show entv1d; agents read .aw/AGENT_QUICKSTART.md -->
 # Review findings: plan entv1d
-
-- Subject-Id: entv1d
-- Subject-Type: ipd
-- Reviewed-At: 2026-09-29
-- Reviewer: opencode/its_direct/pt3-claude-opus-5-1m-us
-- Verdict: APPROVE WITH REVISIONS APPLIED
 
 ## Round 1
 

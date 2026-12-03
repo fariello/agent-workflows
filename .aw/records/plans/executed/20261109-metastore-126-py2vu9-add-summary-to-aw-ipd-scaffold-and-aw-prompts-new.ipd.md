@@ -1,34 +1,19 @@
+---
+id: py2vu9
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/py2vu9.jsonl; use `aw show py2vu9`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Add --summary to aw ipd scaffold and aw prompts new
-
-- Date: 2026-11-09
-- Kind: child
-- Concern: Spec `4sd62s` 4.2 SHORT DESCRIPTION and AC-36 case 1 require every creating command to accept `--summary`. Measured at `3d0ddb845` and re-verified at `cf53a9466`: `aw ipd scaffold --help` and `aw prompts new --help` show no `--summary`, `rg -n "Short-Description" agent_workflows/ipd_schema.py` finds no match (so a plan bullet fails lint with `IPD-M103`, while `tests/test_ipd_schema.py::MetadataVocabularyTests` enforces a two-sided set equality against `ipd_schema.META_RECOGNIZED`), and `agent_workflows/artifact_meta.py::load_legacy_artifact` splits `aw-prompt` metadata comments on pipe delimiters without stripping `prompts._METADATA_TRAILER` (contaminating the last comment field on cache rebuild). This plan is part of `6e93gt` (itself part of `xexn45`), split 2026-11-09.
-- Scope: Register `Short-Description` (`META_SHORT_DESCRIPTION`) in `ipd_schema.META_RECOGNIZED` and `tests/test_ipd_schema.py::MetadataVocabularyTests.FIELDS`; strip `prompts._METADATA_TRAILER` in `agent_workflows/artifact_meta.py::load_legacy_artifact` before splitting `aw-prompt` comments; add `--summary` to `aw ipd scaffold` and `aw prompts new` (registered in `agent_workflows/cli.py` and `agent_workflows/command_surface.py` `legacy_flags`), validate raw `--summary` input before `.strip()` and before `mint_id6` (including refusing prompt comment-closing and field-delimiter tokens on `aw prompts new`), and write non-blank summaries as `short_description` in their `artifact_meta.create` events (`6e93gt` E-01, scaffold and prompts subset). EXCLUDES: the other five creating commands (`fekdwv`, `bir7xm`), `aw describe` (`h06gs7`).
-- Scope-Paths: agent_workflows/ipd_schema.py, agent_workflows/artifact_meta.py, agent_workflows/cli.py, agent_workflows/command_surface.py, agent_workflows/ipd_authoring.py, agent_workflows/prompts.py, tests/test_ipd_schema.py, tests/test_writers_create_summary.py, .aw/records/plans/pending/20261109-metastore-126-py2vu9-add-summary-to-aw-ipd-scaffold-and-aw-prompts-new.ipd.md
-- Item-Dependencies: executed:tve77h, executed:2xwb9b, executed:7yr827, executed:g6tw94, executed:n5sxxk, executed:fekdwv
-- Status: executed
-- Readiness: go-pending-approval
-- Review-Depth: complex
-- From-Spec: 4sd62s
-- Work-Kind: feature
-- Priority: high
-- Blocks-Release: next
-- Set: metastore
-- Order: 126
-- Highest E allocated: 04
-- Author: opencode its_direct/pt3-claude-opus-5.5-1m-us
-- Id: py2vu9
 
 > Write and proofread this plan per the technical writing standard, `.aw/system/workflows/technical-writing/technical-writing.md` (`.agents/workflows/technical-writing/technical-writing.md` in a legacy-layout install), including requirement 12 (diagrams).
 
-## Workflow history
-- 2026-11-17 executed (aw agy run model=Gemini-4-Hydrogen-High): aw agy run self-finalize: py2vu9 verified (set metastore, attempt 1).
-- 2026-11-16 approved (aw set): status set to approved
-- 2026-11-14 reviewed (aw set): APPROVE WITH REVISIONS APPLIED; PR-001..PR-005 FIXED
+## Concern
 
-- 2026-11-14 /plan-review (antigravity/gemini): APPROVE WITH REVISIONS APPLIED; PR-001..PR-005 FIXED; review record .aw/records/reviews/20261109-metastore-126-py2vu9-add-summary-to-aw-ipd-scaffold-and-aw-prompts-new.review.md
-- 2026-11-09 to-review (opencode its_direct/pt3-claude-opus-5.5-1m-us): split from 6e93gt (round 3, research nj8zdp guidance).
-- 2026-11-09 draft (opencode its_direct/pt3-claude-opus-5.5-1m-us): created.
+Spec `4sd62s` 4.2 SHORT DESCRIPTION and AC-36 case 1 require every creating command to accept `--summary`. Measured at `3d0ddb845` and re-verified at `cf53a9466`: `aw ipd scaffold --help` and `aw prompts new --help` show no `--summary`, `rg -n "Short-Description" agent_workflows/ipd_schema.py` finds no match (so a plan bullet fails lint with `IPD-M103`, while `tests/test_ipd_schema.py::MetadataVocabularyTests` enforces a two-sided set equality against `ipd_schema.META_RECOGNIZED`), and `agent_workflows/artifact_meta.py::load_legacy_artifact` splits `aw-prompt` metadata comments on pipe delimiters without stripping `prompts._METADATA_TRAILER` (contaminating the last comment field on cache rebuild). This plan is part of `6e93gt` (itself part of `xexn45`), split 2026-11-09.
+
+## Scope
+
+Register `Short-Description` (`META_SHORT_DESCRIPTION`) in `ipd_schema.META_RECOGNIZED` and `tests/test_ipd_schema.py::MetadataVocabularyTests.FIELDS`; strip `prompts._METADATA_TRAILER` in `agent_workflows/artifact_meta.py::load_legacy_artifact` before splitting `aw-prompt` comments; add `--summary` to `aw ipd scaffold` and `aw prompts new` (registered in `agent_workflows/cli.py` and `agent_workflows/command_surface.py` `legacy_flags`), validate raw `--summary` input before `.strip()` and before `mint_id6` (including refusing prompt comment-closing and field-delimiter tokens on `aw prompts new`), and write non-blank summaries as `short_description` in their `artifact_meta.create` events (`6e93gt` E-01, scaffold and prompts subset). EXCLUDES: the other five creating commands (`fekdwv`, `bir7xm`), `aw describe` (`h06gs7`).
 
 ## Goal
 

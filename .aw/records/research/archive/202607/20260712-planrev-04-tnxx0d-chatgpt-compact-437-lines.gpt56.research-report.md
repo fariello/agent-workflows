@@ -1,16 +1,8 @@
 ---
 id: tnxx0d
-created: 20260712
-set: planrev
-order: 04
-topic: []
-model: gpt56
-kind: research-report
 status: archive
-outcome: rejected
-summary: Migrated from 20260712-planrev-04-tnxx0d-chatgpt-compact-437-lines.gpt56.research-report.md.
-consumed-by: []
 ---
+<!-- aw-managed: metadata lives in .aw/records/meta/tnxx0d.jsonl; use `aw show tnxx0d`; agents read .aw/AGENT_QUICKSTART.md -->
 # Plan Review (pre-execution plan / IPD reviewer)
 
 Treat this file as the controlling instruction for reviewing a proposed plan
@@ -18,6 +10,10 @@ before implementation, then improving that plan in place.
 
 The goal is a plan that is safer, clearer, executable, and more likely to
 produce a correct, secure, usable, maintainable, and principle-aligned result.
+
+## Summary
+
+Migrated from 20260712-planrev-04-tnxx0d-chatgpt-compact-437-lines.gpt56.research-report.md.
 
 ## Memory kernel
 

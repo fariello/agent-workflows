@@ -1,24 +1,17 @@
+---
+id: 3vx9sj
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/3vx9sj.jsonl; use `aw show 3vx9sj`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Add type flag to aw attention for single and multi-type artifact filtering
 
-- Date: 2026-08-30
-- Kind: child
-- Concern: The `aw attention` board aggregates all artifact trees into one view, but users frequently want to focus on a specific artifact type (e.g. only plans, only specs, or only backlog items) without seeing items from other trees or unintentionally matching non-type substrings via generic selectors.
-- Scope: Add the `--type` (`-t`) option to `aw attention` (`aw att`) with alias support (`--tree`), support comma-separated (`-t a,b,c`) and repeated (`-t a -t b`) syntax, normalize singular/plural/common aliases (plans/plan/ipd, specs/spec, backlog/bk, research/survey, releases/release, roadmaps/roadmap, walkthroughs/walkthr), integrate strict tree filtering into `attention.py`, keep done/parked hidden unless `--all` is passed, and author unit tests.
-- Scope-Paths: agent_workflows/attention.py, agent_workflows/cli.py, tests/test_attention.py
-- Item-Dependencies: none
-- Status: executed
-- Set: atttype
-- Order: 1
-- Highest E allocated: 03
-- Author: antigravity
-- Id: 3vx9sj
+## Concern
 
-## Workflow history
-- 2026-08-31 executed (antigravity): Add --type (-t, --tree) flag to aw attention [Scope reconciliation - in-scope-unmodified agent_workflows/attention.py: acknowledged; in-scope-unmodified agent_workflows/cli.py: acknowledged; in-scope-unmodified tests/test_attention.py: acknowledged]
+The `aw attention` board aggregates all artifact trees into one view, but users frequently want to focus on a specific artifact type (e.g. only plans, only specs, or only backlog items) without seeing items from other trees or unintentionally matching non-type substrings via generic selectors.
 
-- 2026-08-30 draft (antigravity): created.
-- 2026-08-30 to-review (antigravity): authored complete plan.
-- 2026-08-30 approved (antigravity): human approval attested per user directive.
+## Scope
+
+Add the `--type` (`-t`) option to `aw attention` (`aw att`) with alias support (`--tree`), support comma-separated (`-t a,b,c`) and repeated (`-t a -t b`) syntax, normalize singular/plural/common aliases (plans/plan/ipd, specs/spec, backlog/bk, research/survey, releases/release, roadmaps/roadmap, walkthroughs/walkthr), integrate strict tree filtering into `attention.py`, keep done/parked hidden unless `--all` is passed, and author unit tests.
 
 ## Goal
 

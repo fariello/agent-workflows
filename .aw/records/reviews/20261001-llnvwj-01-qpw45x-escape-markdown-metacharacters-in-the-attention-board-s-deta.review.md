@@ -1,10 +1,9 @@
+---
+subject: qpw45x
+subject_type: ipd
+---
+<!-- aw-managed: review metadata lives in .aw/records/meta/qpw45x.jsonl; use aw show qpw45x; agents read .aw/AGENT_QUICKSTART.md -->
 # Review: Escape Markdown metacharacters in the attention board's detail line
-
-- Subject-Id: qpw45x
-- Subject-Type: ipd
-- Reviewed-At: 2026-10-02
-- Reviewer: opencode its_direct/pt3-claude-opus-5.5-1m-us
-- Verdict: APPROVE WITH REVISIONS APPLIED
 
 ## Round 1
 

@@ -1,17 +1,8 @@
-- Id: cvxbbu
-- Status: done
-- Graduated-To: cvxbbu
-- Blocks-Release: next
-- Set: cvxbbu
-- Priority: medium
-- Work-Kind: bug
-- Summary: The research tree has no checker rule for an unsafe descriptive front-matter field, so a hand-edited or legacy over-bound or ANSI-bearing summary passes aw check research and reaches a terminal raw; three committed summaries already exceed the 300-char bound
-
-## Workflow history
-- 2026-10-08 done (aw backlog): closed by aw agy run: IPD xnogdl executed (every IPD carrier is executed and this run executed .aw/records/plans/executed/20261002-cvxbbu-01-xnogdl-give-the-research-checker-the-unsafe-descriptive-field-rule.ipd.md); evidence .aw/records/plans/executed/20261002-cvxbbu-01-xnogdl-give-the-research-checker-the-unsafe-descriptive-field-rule.ipd.md
-- 2026-10-02 graduated (aw backlog): graduated by run run-20261001T222151Z-2118435: xnogdl
-- 2026-10-01 created (aw backlog): The research tree has no checker rule for an unsafe descriptive front-matter field, so a hand-edited or legacy over-bound or ANSI-bearing summary passes aw check research and reaches a terminal raw; three committed summaries already exceed the 300-char bound
-
+---
+id: cvxbbu
+status: done
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/cvxbbu.jsonl; use `aw show cvxbbu`; agents read .aw/AGENT_QUICKSTART.md -->
 FILED AS THE CARRIER for the checker-half row in plan `deftzy` (Set `7w6zsl`), which closes the research WRITE paths only. This is the research-tree twin of `ynhst5`, which does the same for specs and releases.
 
 MEASURED 2026-10-01 in a lane at HEAD `9e813570a`, against temporary fixture repositories.
@@ -25,3 +16,7 @@ THE EXISTING POPULATION CONSTRAINS THE FIX AND NEEDS A GRANDFATHERING DECISION. 
 NOTE PRECISELY WHAT A CHECKER RULE CANNOT DO, so this item is not mistaken for a superset of `deftzy`: it closes over-length and control characters, and it CANNOT close the NEWLINE vector, because `parse_frontmatter` splits the value into separate lines BEFORE any validation runs, so the checker is handed only the safe half (driven: on an injected fixture `validate_frontmatter` saw `summary='legit'`, not the injected string, and returned `[]`). The newline half is closeable only at the write path, which is `deftzy`'s work.
 
 THE RULE ID PROBABLY NEEDS NO MINTING. `attention.unsafe-field` is already in the closed `attention_contract.RULE_IDS` catalog and is already used by `specs.validate_spec` for `Gate-Summary`, so widening it to this tree is extending an existing rule's field coverage rather than new policy. It is NOT in `check_engine.RULE_REGISTRY`, so it currently inherits the default `error` severity; `ynhst5` is registering it, and whichever of the two lands second should reuse rather than re-decide that registration.
+
+## Summary
+
+The research tree has no checker rule for an unsafe descriptive front-matter field, so a hand-edited or legacy over-bound or ANSI-bearing summary passes aw check research and reaches a terminal raw; three committed summaries already exceed the 300-char bound

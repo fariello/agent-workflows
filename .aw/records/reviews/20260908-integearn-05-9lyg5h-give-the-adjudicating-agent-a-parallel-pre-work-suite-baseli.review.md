@@ -1,11 +1,13 @@
+---
+subject: 9lyg5h
+subject_type: ipd
+---
+<!-- aw-managed: review metadata lives in .aw/records/meta/9lyg5h.jsonl; use aw show 9lyg5h; agents read .aw/AGENT_QUICKSTART.md -->
 # Review: give the adjudicating agent a parallel pre-work suite baseline pinned to its own base commit, child 9lyg5h (Set integearn)
 
-- Subject-Id: 9lyg5h
-- Subject-Type: ipd
-- Reviewed-At: 2026-09-08
-- Reviewer: opencode its_direct/pt3-claude-opus-5-1m-us
-- Verdict: APPROVE WITH REVISIONS APPLIED
-- Readiness: go-pending-approval
+## Readiness
+
+go-pending-approval
 
 ## Round 1
 

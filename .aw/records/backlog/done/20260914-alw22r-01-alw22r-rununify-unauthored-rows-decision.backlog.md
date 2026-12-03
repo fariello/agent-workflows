@@ -1,13 +1,11 @@
-- Id: alw22r
-- Status: done
-- Set: alw22r
-- Priority: medium
-- Work-Kind: chore
-- Summary: rununify orchestrator 5e4sb6 refuses every run on its two deliberately-unauthored child rows and needs a scope decision
+---
+id: alw22r
+status: done
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/alw22r.jsonl; use `aw show alw22r`; agents read .aw/AGENT_QUICKSTART.md -->
+## Summary
 
-## Workflow history
-- 2026-10-11 done (aw set): status set to done
-- 2026-09-15 set (aw backlog): GRADUATED 2026-09-15 to nine children of the rununify Set (i3d6ml, tx6q0h, ct4w0a, sy7uwh, yrqyxb, ty3cj6, orziju, s16omw, 3dki3o), all authored to-review and lint-conforming. The orchestrator 5e4sb6 no longer refuses with unauthored-child-rows; it now refuses for unfinished-children with an empty unauthored-rows tuple, which is honest and actionable. Decision taken rather than deferred: the maintainer ruled 2026-09-14 that oc_runipd is preferred unless a difference is a real capability, and ruled the four genuine conflicts individually (UNION for extract_session_id, ADOPT OC for driver_begin, OVERRIDE child 02's PlanRecord pin, CORE-PLUS-HOOK for the five large functions). The '46 undecided symbols' figure that stalled this Set for two weeks was STALE: re-measured at HEAD it is four.
+rununify orchestrator 5e4sb6 refuses every run on its two deliberately-unauthored child rows and needs a scope decision
 
 ## What happens
 

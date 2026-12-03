@@ -1,20 +1,9 @@
-- Id: dx2zh7
-- Status: done
-- Graduated-To: metastore
-- Set: metastore
-- Work-Kind: followup
-- Priority: high
-- Summary: Convert remaining 15 missed core modules (73 failures), 234 unmarked modules (1387 failures), and 2 slow modules (6 failures) in the metastore cutover code patch for make test-all
-- Short-Description: Convert remaining 15 missed core modules (73 failures), 234 unmarked modules (1387 failures), and 2 slow modules (6 failures) in the metastore cutover code patch for make test-all
-- Blocks-Release: next
-
+---
+id: dx2zh7
+status: done
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/dx2zh7.jsonl; use `aw show dx2zh7`; agents read .aw/AGENT_QUICKSTART.md -->
 > Write and proofread this backlog item per the technical writing standard, `.aw/system/workflows/technical-writing/technical-writing.md` (`.agents/workflows/technical-writing/technical-writing.md` in a legacy-layout install), including requirement 12 (diagrams).
-
-## Workflow history
-- 2026-11-28 done (aw backlog): closed by aw agy run: IPD goesob executed (every IPD carrier is executed and this run executed .aw/records/plans/executed/20261128-metastore-326-pxg4li-convert-missed-core-batch-g1-ipd-lint-followability-and-depe.ipd.md, .aw/records/plans/executed/20261128-metastore-327-rvwuqc-convert-missed-core-batch-g2-and-slow-fixtures-to-reach-zero.ipd.md, .aw/records/plans/executed/20261128-metastore-328-goesob-triage-unmarked-make-test-all-failures-by-failure-class-and.ipd.md); evidence .aw/records/plans/executed/20261128-metastore-326-pxg4li-convert-missed-core-batch-g1-ipd-lint-followability-and-depe.ipd.md
-- 2026-11-28 graduated (aw set): Graduated to Orders 326-328 child plans (pxg4li, rvwuqc, goesob) per maintainer Option 3 answer to x1mmdp OQ-02.
-- 2026-11-28 created (aw backlog): Convert remaining 15 missed core modules (73 failures), 234 unmarked modules (1387 failures), and 2 slow modules (6 failures) in the metastore cutover code patch for make test-all
-
 
 Found during IPD `x1mmdp` execution (run `run-20261128T034644Z-479405`) in a scratch worktree holding HEAD `99d5be197` with both `.aw/system/cutover/metastore-docs.cutover.patch` (base tree `135a42d3a9c62e399a9c409a69bce5e549ac22ac`) and `.aw/system/cutover/metastore-code.cutover.patch` applied.
 
@@ -26,3 +15,7 @@ Observed: Across all three test tiers executed by `make test-all` (`python3 -m p
 Cause: `89mtbl` F-04 ran bare `python3 -m pytest`, which `conftest.py::pytest_collection_modifyitems` filters to `@pytest.mark.core` (~2,986 of ~12,014 tests). Batches A through F (`nv3upa` through `x3mig6`) covered 67 of the 86 core modules in `89mtbl` F-04 (missing 19 core modules, of which 15 still fail), and never censused or converted the ~8,600 unmarked tests or unconverted slow-tier fixtures that `make test-all` runs.
 
 Fix: Fix the four production/docs-patch defects (`ysg51c`, `xozued`, `tceuo7`, `do9t8w`), then split the remaining 253 failing modules into follow-on conversion batches ordered ahead of `x1mmdp` (or narrow `x1mmdp` to bare core gate only if the maintainer defers unmarked `make test-all` conversions). Full per-module failure counts are recorded in lane submission `evidence/full-suite-census.md`.
+
+## Summary
+
+Convert remaining 15 missed core modules (73 failures), 234 unmarked modules (1387 failures), and 2 slow modules (6 failures) in the metastore cutover code patch for make test-all

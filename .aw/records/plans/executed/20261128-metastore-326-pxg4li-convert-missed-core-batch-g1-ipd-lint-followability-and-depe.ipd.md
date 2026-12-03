@@ -1,35 +1,19 @@
+---
+id: pxg4li
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/pxg4li.jsonl; use `aw show pxg4li`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Convert missed core batch G1 (ipd lint, followability, and dependency check) in the cutover code patch
-
-- Date: 2026-11-28
-- Kind: child
-- Concern: Follow-up backlog item `dx2zh7` tracks remaining test-suite conversions for the metadata-store cutover. Earlier batches A through F (plans `nv3upa` through `x3mig6`) covered 67 of the 86 core test modules recorded in builder-switch plan `89mtbl` `F-04`, leaving 15 core modules still failing (73 core failures total) on the post-`x3mig6` switched tree (capstone plan `x1mmdp` `F-08`). Under the maintainer's Option 3 decision on `x1mmdp` open question `OQ-02`, the four highest-volume lint and dependency modules (`tests/test_ipd_lint.py` [33 core], `tests/test_readers_ipd_lint.py` [8 core], `tests/test_ipd_followability.py` [5 core], and `tests/test_ipd_dependency_check.py` [3 core plus 2 `livecorpus`], 49 of the 73 core failures) are converted first in batch G1 ahead of batch G2 (`rvwuqc`), the unmarked-tier triage (`goesob`), and capstone plan `x1mmdp`.
-- Scope: Work strictly inside an isolated scratch worktree `.aw/state/pxg4li/scratch` with both cutover patches applied, sequenced after defect-fix plan `0lt393` (Order 325) and ahead of missed-core batch G2 plan `rvwuqc` (Order 327). Convert all four batch G1 test modules (`tests/test_ipd_lint.py`, `tests/test_ipd_followability.py`, `tests/test_readers_ipd_lint.py`, and `tests/test_ipd_dependency_check.py`) under the shared conversion rules from backlog item `ldfefd` so every fixture-built test (both `core` and unmarked tests in those four files) passes on the switched tree. Record any rule-4 test retirements in F-02 and the expected `livecorpus` `REPO_ROOT` refusals in F-03, and regenerate `.aw/system/cutover/metastore-code.cutover.patch`. Make no live code or test changes outside `- Scope-Paths:`.
-- Scope-Paths: .aw/records/plans/pending/20261128-metastore-326-pxg4li-convert-missed-core-batch-g1-ipd-lint-followability-and-depe.ipd.md, .aw/system/cutover/metastore-code.cutover.patch
-- Item-Dependencies: executed:0lt393
-- Status: executed
-- Review-Depth: complex
-- Readiness: go-pending-approval
-- From-Spec: 4sd62s
-- Work-Kind: followup
-- Priority: high
-- From-Backlog: dx2zh7
-- Blocks-Release: next
-- Set: metastore
-- Order: 326
-- Highest E allocated: 05
-- Author: antigravity/gemini
-- Id: pxg4li
 
 > Write and proofread this plan per the technical writing standard, `.aw/system/workflows/technical-writing/technical-writing.md` (`.agents/workflows/technical-writing/technical-writing.md` in a legacy-layout install), including requirement 12 (diagrams).
 
-## Workflow history
+## Concern
 
-- 2026-11-28 executed (aw agy run model=Gemini-4-Neon-High): aw agy run self-finalize: pxg4li verified (set metastore, attempt 1).
-- 2026-11-28 approved (aw set): status set to approved
-- 2026-11-28 reviewed (aw set): APPROVE WITH REVISIONS APPLIED; PR-001, PR-002, PR-003, PR-004
-- 2026-11-28 /plan-review (antigravity/gemini): APPROVE WITH REVISIONS APPLIED; PR-001, PR-002, PR-003, PR-004
-- 2026-11-28 to-review (aw set): Authored review-ready per maintainer Option 3 answer to x1mmdp OQ-02 (dx2zh7 missed core batch G1)
-- 2026-11-28 draft (antigravity/gemini): created per maintainer Option 3 answer to run-20261128T034644Z-479405 question 06-x1mmdp-a1-x1mmdp-full-suite-unmarked-split (backlog dx2zh7, missed core batch G1).
+Follow-up backlog item `dx2zh7` tracks remaining test-suite conversions for the metadata-store cutover. Earlier batches A through F (plans `nv3upa` through `x3mig6`) covered 67 of the 86 core test modules recorded in builder-switch plan `89mtbl` `F-04`, leaving 15 core modules still failing (73 core failures total) on the post-`x3mig6` switched tree (capstone plan `x1mmdp` `F-08`). Under the maintainer's Option 3 decision on `x1mmdp` open question `OQ-02`, the four highest-volume lint and dependency modules (`tests/test_ipd_lint.py` [33 core], `tests/test_readers_ipd_lint.py` [8 core], `tests/test_ipd_followability.py` [5 core], and `tests/test_ipd_dependency_check.py` [3 core plus 2 `livecorpus`], 49 of the 73 core failures) are converted first in batch G1 ahead of batch G2 (`rvwuqc`), the unmarked-tier triage (`goesob`), and capstone plan `x1mmdp`.
+
+## Scope
+
+Work strictly inside an isolated scratch worktree `.aw/state/pxg4li/scratch` with both cutover patches applied, sequenced after defect-fix plan `0lt393` (Order 325) and ahead of missed-core batch G2 plan `rvwuqc` (Order 327). Convert all four batch G1 test modules (`tests/test_ipd_lint.py`, `tests/test_ipd_followability.py`, `tests/test_readers_ipd_lint.py`, and `tests/test_ipd_dependency_check.py`) under the shared conversion rules from backlog item `ldfefd` so every fixture-built test (both `core` and unmarked tests in those four files) passes on the switched tree. Record any rule-4 test retirements in F-02 and the expected `livecorpus` `REPO_ROOT` refusals in F-03, and regenerate `.aw/system/cutover/metastore-code.cutover.patch`. Make no live code or test changes outside `- Scope-Paths:`.
 
 ## Goal
 

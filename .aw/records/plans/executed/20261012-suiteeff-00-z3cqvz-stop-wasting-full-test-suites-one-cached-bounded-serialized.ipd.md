@@ -1,36 +1,17 @@
+---
+id: z3cqvz
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/z3cqvz.jsonl; use `aw show z3cqvz`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Stop wasting full test suites: one cached, bounded, serialized suite path for runners and agents
 
-- Date: 2026-10-12
-- Kind: orchestrator
-- Concern: Backlog `58x9mw`. Measured over October's run records: the runner's pre-work suite baseline started 322 times and was collected 0 times (its collection sits inside `if integration_gate_relevant and not validate:` in `runner_shared.execute_item_core`, and validation is ON in the default configuration); agents ran 1,258 full-suite pytest invocations totalling 91.5 hours, each at `-n auto` with no reuse of an identical prior result; and on 2026-10-12, with seven concurrent drivers at load average 75-88 on 12 cores, full suites outran the 900s stall watchdog and three runs lost 9 of 11 turns.
-- Scope: Orchestrate four children: (01) stop launching a baseline nothing will collect; (02) one full-suite entry point, `aw suite`, with a tree-keyed result cache and a bounded xdist worker count, adopted by the runner's own suite seams and named in agent prompts; (03) a machine-wide full-suite lock whose wait emits progress the stall watchdog counts; (04) a measurement of coverage-based test selection on real `main` steps, adopted for agent iteration only if it pays. ORCHESTRATION ONLY: every deliverable belongs to a child. The full suite remains the integration authority in every child.
-- Scope-Paths: .aw/records/plans/pending/20261012-suiteeff-00-z3cqvz-stop-wasting-full-test-suites-one-cached-bounded-serialized.ipd.md
-- Item-Dependencies: none
-- Status: executed
-- Readiness: go-pending-approval
-- Coverage: pass
-- Coverage-Fingerprint: 6867099fef6df2b3c6bf0c924a6ece40be7d6e76256927af2e05c34924b5f3ab
-- Coverage-Checked: 2026-10-12 by uri/its_direct/pt3-claude-opus-5.5-1m-us
-- Work-Kind: bug
-- Priority: high
-- From-Backlog: 58x9mw
-- Blocks-Release: next
-- Set: suiteeff
-- Order: 0
-- Highest E allocated: 04
-- Author: opencode its_direct/pt3-claude-opus-5.5-1m-us
-- Id: z3cqvz
+## Concern
 
-## Workflow history
-- 2026-10-14 executed (aw agy run model=Gemini-3.8-Flash-High): RETIRED as the orchestrator rollup step of a runner Set completion, not executed by an agent: every child of Set suiteeff reached executed, so the runner (run run-20261014T055523Z-2108836) retired this Order-0 plan as bookkeeping. Its own E-*/V-* items were NOT performed; the runner superseded them by enforcing the ordering, the isolation and the per-child merge gate. Justifying children: 9ec94f, 0o0wt2, xvm6no, 1qut7y.
-- 2026-10-13 approved (aw set): status set to approved
+Backlog `58x9mw`. Measured over October's run records: the runner's pre-work suite baseline started 322 times and was collected 0 times (its collection sits inside `if integration_gate_relevant and not validate:` in `runner_shared.execute_item_core`, and validation is ON in the default configuration); agents ran 1,258 full-suite pytest invocations totalling 91.5 hours, each at `-n auto` with no reuse of an identical prior result; and on 2026-10-12, with seven concurrent drivers at load average 75-88 on 12 cores, full suites outran the 900s stall watchdog and three runs lost 9 of 11 turns.
 
-- 2026-10-13 /plan-review (opencode its_direct/pt3-claude-opus-5.5-1m-us): APPROVE WITH REVISIONS APPLIED; PR-001, PR-002, PR-003, PR-004, PR-005, PR-006 (record `.aw/records/reviews/20261012-suiteeff-00-z3cqvz-stop-wasting-full-test-suites-one-cached-bounded-serialized.review.md`)
-- 2026-10-13 reviewed (aw set): plan-review: APPROVE WITH REVISIONS APPLIED; PR-001..PR-006
-- 2026-10-12 coverage pass (aw oc run): fingerprint 6867099fef6d, model uri/its_direct/pt3-claude-opus-5.5-1m-us
-- 2026-10-12 coverage pass (aw oc run): fingerprint 81cf22a88361, model uri/its_direct/pt3-claude-opus-5.5-1m-us
-- 2026-10-12 draft (opencode its_direct/pt3-claude-opus-5.5-1m-us): created.
-- 2026-10-12 to-review (opencode its_direct/pt3-claude-opus-5.5-1m-us): authored from backlog `58x9mw` at the maintainer's instruction, with the measurements in the backlog item re-run from `.aw/records/runs/run-202610*` and the git object store.
+## Scope
+
+Orchestrate four children: (01) stop launching a baseline nothing will collect; (02) one full-suite entry point, `aw suite`, with a tree-keyed result cache and a bounded xdist worker count, adopted by the runner's own suite seams and named in agent prompts; (03) a machine-wide full-suite lock whose wait emits progress the stall watchdog counts; (04) a measurement of coverage-based test selection on real `main` steps, adopted for agent iteration only if it pays. ORCHESTRATION ONLY: every deliverable belongs to a child. The full suite remains the integration authority in every child.
 
 ## Goal
 

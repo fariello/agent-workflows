@@ -1,22 +1,17 @@
+---
+id: mv7hw7
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/mv7hw7.jsonl; use `aw show mv7hw7`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: deepen the interactive-questions convention (what to include/omit, screen-length, do-not-repeat-options, pre-flight)
 
-- Date: 2026-07-22
-- Concern: agent interaction quality - HOW an agent composes an interactive question, extending the P12 self-contained rule with practical guidance
-- Scope: expand GUIDING_PRINCIPLES P12, its AGENTS.md installer-template block, and the existing P12 references so agents get the fuller "how to write the question" guidance. Prose only; no product code. Standalone.
-- Status: executed
-- Set: instsafe (install safety and ownership)
-- Order: 6
-- Author: opencode (its_direct/pt3-claude-opus-4.8-1m-us)
-- Id: mv7hw7
-- Approval: 2026-07-25, human ("Approve. Go.") after the /plan-review re-review (APPROVE WITH REVISIONS APPLIED; PR-002 stale-template-ref fixed). Prose-only; executing.
+## Concern
 
-## Workflow history
+agent interaction quality - HOW an agent composes an interactive question, extending the P12 self-contained rule with practical guidance
 
-- 2026-07-25 executed (opencode its_direct/pt3-claude-opus-4.8-1m-us): prose-only execution. Wrote the maintainer's verbatim P12 body into `GUIDING_PRINCIPLES.md` under `## 12. Ask self-contained questions`; added the one-line deepening pointer to `agents_pointer_prose()` (the single prose source post-D104) and regenerated `AGENTS.md` via the sectioned path to an empty diff (`AGENT-PLANS` sibling untouched); added the "Options item = the tool's rendered choices" clause to `plan-review` Step 3.2 and `plan-review-long/03`; added DECISIONS D108 + CHANGELOG. PR-002 (the stale `agents_pointer_block()` target) honored: edited `agents_pointer_prose()`. No em/en dashes (curly apostrophes in the maintainer text preserved); leak-clean; full suite unchanged at 425 passed, 1 skipped. Path-scoped commits, no push. Status: approved -> executed; moved to `.agents/plans/executed/`.
-- 2026-07-25 /plan-review RE-REVIEW (opencode its_direct/pt3-claude-opus-4.8-1m-us): APPROVE WITH REVISIONS APPLIED; finding PR-002. Re-reviewed because the earlier (2026-07-22) review predated IPDs 02-05 executing. Re-verified every claim against CURRENT code: P12 still at `GUIDING_PRINCIPLES.md:107-114`; the six-part plan-review set + "present INSIDE the prompt" line still at `plan-review.md:213-214` and `plan-review-long/03-resolve-and-finalize.md:33`; AGENTS.md is the sectioned `aw:block`/`aw:pointer` form and is IN SYNC with the template (reinstall = empty diff, verified). PR-002 (MEDIUM, FIXED): IPD 02 made `agents_pointer_prose()` (`engine.py:665`) the single prose SOURCE and demoted `agents_pointer_block()` (`:674`) to the legacy wrapper; the plan's Step 2 + "Project conventions" cited `agents_pointer_block()`, now STALE - an executor would edit the wrong (non-emitted) function. Fixed both references to `agents_pointer_prose()` and pinned that AGENTS.md is regenerated via the sectioned `merge_aw_block`/`agents_managed_block` path with an empty-diff invariant. No other drift; the maintainer's verbatim P12 text and all resolved OQs stand. No open questions; no unfixed BLOCKER/HIGH. Readiness: GO - PENDING HUMAN APPROVAL.
-- 2026-07-22 wording locked (human): the maintainer supplied the EXACT P12 body text to use verbatim (embedded above under "EXACT P12 body to write"), seated under the existing `## 12. Ask self-contained questions` heading (drop the block's own `## Interactive questions` title). It carries the do-not-repeat-options rule and the options-vs-context distinction, so it also resolves I5/PR-001 in the maintainer's own words. Curly apostrophes are preserved (allowed; no em/en dashes present). Execution MUST write this text verbatim.
-- 2026-07-22 /plan-review (opencode its_direct/pt3-claude-opus-4.8-1m-us): APPROVE WITH REVISIONS APPLIED; I1-I5 (I5 added). Verified P12 (`GUIDING_PRINCIPLES.md:107-114`) and both plan-review variants' six-part set with "Options" + the "present INSIDE the prompt" line. I5 (MEDIUM, FIXED): the do-not-repeat-options rule collided with P12's own "answer options ... INSIDE the prompt" wording and Step 3.2's "Options" item, readable as contradictory; fixed by clarifying at the source (Step 1: "answer options = the tool's rendered choices") and stating Step 3 as a concrete rule (the Options item is satisfied by the tool's choices, not narrated in context). OQ1 resolved from the lean-AGENTS.md convention (one-line pointer); OQ2 resolved from P8 (pre-flight lives in P12). No open questions remain. Readiness: GO - PENDING HUMAN APPROVAL.
-- 2026-07-22 created (opencode its_direct/pt3-claude-opus-4.8-1m-us): authored from a maintainer instruction that deepens the P12/D100 self-contained-questions convention with concrete composition guidance (what facts to include vs omit, keep it screen-sized, do NOT repeat the tool's options in the context, and a pre-flight checklist). Same principle as D100; this adds the practical "how".
+## Scope
+
+expand GUIDING_PRINCIPLES P12, its AGENTS.md installer-template block, and the existing P12 references so agents get the fuller "how to write the question" guidance. Prose only; no product code. Standalone.
 
 ## Goal
 

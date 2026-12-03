@@ -1,4 +1,4 @@
-<!-- aw-prompt: Kind: session-handoff | Id: 06nu85 | Status: superseded | Created: 2026-07-17 . This HTML comment is pipeline metadata only; it is invisible when pasted into a chat and is not part of the prompt. -->
+<!-- aw-managed-prompt: id: 06nu85 | status: superseded . Pipeline metadata only; not part of the prompt. Metadata: .aw/records/meta/06nu85.jsonl -->
 RETIRED 2026-07-27: consumed session-handoff for a 2026-07-17 -> next session; its state (~D89) is stale and the work has advanced to D121, so this orientation is superseded by the current project state. Kept for the record.
 
 # Session handoff: resume here
@@ -96,8 +96,3 @@ Context so a new session does not redo it. We found + verified (two real account
 3. Close the dangling git-diagnostics pre-flight item ("(Pending)" bullet) if still needed, then the release is a `1.3.0` cut via release-review Section 9 on explicit human GO.
 4. For 1.3.0 feature work, start the ordered Set at item 2 (scaffold `.agents/prompts/` + convention) as its own IPD through `/plan-review`; the broker (IPD 2) is the larger parallel track.
 5. Decide with the human whether to push the local commits.
-
-## Workflow history
-
-- 2026-07-17: handoff authored to resume after the OpenCode security detour; release-scope decision left open for the human.
-- 2026-07-17: resumed; human confirmed release scope = single `1.3.0` (fold the former `1.2.1` patch in). Recorded D90; CHANGELOG/TODO/DECISIONS updated; this handoff's OPEN DECISION marked RESOLVED.

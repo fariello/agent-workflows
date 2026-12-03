@@ -1,29 +1,17 @@
+---
+id: 2hgxi1
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/2hgxi1.jsonl; use `aw show 2hgxi1`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Give an implementing spec with uncited non-deferred TRACE ids a plan-writing turn
 
-- Date: 2026-10-12
-- Kind: child
-- Concern: Spec `89xjll` OQ-08 (maintainer decision 2026-10-08) says a spec planned in stages STAYS `implementing` between stages, and that the runner should start the next stage itself: when it dispatches an `implementing` spec that declares at least one mandatory, non-`[Deferred]` TRACE id cited by no pooled plan (`89xjll` 6.1), it runs a plan-writing turn checked by `SPEC-PLAN-TRACE` over the pooled set. Nothing implements that today. Measured at authoring HEAD `ca878876a`: `run_selection_policy.runner_action("spec", "implementing")` returns `undetermined` (`_SPEC_ACTIONS` omits `implementing`), so `runner_shared.enforce_freeze_time_refusal` refuses the WHOLE run with `[RUN-UNDETERMINED-ACTION]` (pinned by `tests/test_freeze_time_refusal.py::TestRefusalClassCases::test_5_1_undetermined_action_refuses_at_freeze`). The only way to start a second stage is the stopgap: a human steps the spec `implementing -> approved` with `--by-human`.
-- Scope: IN: (1) re-measure the dispatch path and the live `implementing` population at the executing HEAD, as a gate (E-01); (2) one shared predicate in `production_checks` that returns the mandatory, non-deferred, declared TRACE ids no pooled plan cites, computed by the SAME coverage code `spec_plan_trace` uses (E-02); (3) a runner-only refinement in `run_selection_policy.runner_action` that turns spec `implementing` into `plan` when, and only when, that predicate is non-empty, fed by ONE content reader that every runner call site and the mixed-selection preview use (E-03); (4) make the existing spec production arm of `runner_shared.execute_item_core` run for an `implementing` source: a prompt naming the uncited ids and requiring qualified citations, the same five post-turn checks, and on success a history note plus a path-scoped commit instead of the illegal same-status `-> implementing` set (E-04); (5) amend `25kzda` 3.3 and 2.6 and `89xjll` 3.3 and 6.1 so the contract matches the behavior (E-05); (6) behavioral tests on both hosts (E-06); (7) a `CHANGELOG.md` line and a docs sentence (E-07). OUT: the OTHER half of `25kzda` 3.3's `implementing` row (resolving and dispatching an implementing spec's `From-Spec` children, then setting `implemented`), which is unimplemented today and stays exactly as it is (F-03); any change to `SPEC-PLAN-TRACE`'s pass criterion or message; any change to backlog production.
-- Scope-Paths: agent_workflows/production_checks.py, agent_workflows/run_selection_policy.py, agent_workflows/runner_shared.py, tests/test_implementing_spec_replan.py, .aw/records/specs/approved/20260826-25kzda-01-25kzda-aw-run-deterministic-run-and-verify.spec.md, .aw/records/specs/approved/20261001-89xjll-01-89xjll-spec-requirement-id-convention-and-trace-contract.spec.md, docs/artifact-lifecycles.md, CHANGELOG.md
-- Item-Dependencies: executed:rtvdak
-- Status: executed
-- Readiness: go-pending-approval
-- Work-Kind: feature
-- Priority: medium
-- From-Backlog: 2wkzf7
-- Set: 2wkzf7
-- Order: 1
-- Highest E allocated: 07
-- Author: opencode model=claude-opus
-- Id: 2hgxi1
+## Concern
 
-## Workflow history
-- 2026-10-13 executed (aw agy run model=Gemini-3.8-Flash-High): aw agy run self-finalize: 2hgxi1 verified (set 2wkzf7, attempt 2).
-- 2026-10-12 approved (aw set): status set to approved
-- 2026-10-12 reviewed (aw set): /plan-review: APPROVE WITH REVISIONS APPLIED; PR-001..PR-005
+Spec `89xjll` OQ-08 (maintainer decision 2026-10-08) says a spec planned in stages STAYS `implementing` between stages, and that the runner should start the next stage itself: when it dispatches an `implementing` spec that declares at least one mandatory, non-`[Deferred]` TRACE id cited by no pooled plan (`89xjll` 6.1), it runs a plan-writing turn checked by `SPEC-PLAN-TRACE` over the pooled set. Nothing implements that today. Measured at authoring HEAD `ca878876a`: `run_selection_policy.runner_action("spec", "implementing")` returns `undetermined` (`_SPEC_ACTIONS` omits `implementing`), so `runner_shared.enforce_freeze_time_refusal` refuses the WHOLE run with `[RUN-UNDETERMINED-ACTION]` (pinned by `tests/test_freeze_time_refusal.py::TestRefusalClassCases::test_5_1_undetermined_action_refuses_at_freeze`). The only way to start a second stage is the stopgap: a human steps the spec `implementing -> approved` with `--by-human`.
 
-- 2026-10-12 to-review (opencode model=claude-opus): authored from backlog item `2wkzf7`. Measured at HEAD `ca878876a` that an `implementing` spec is refused at freeze as `undetermined` (F-01), that `rtvdak`'s parser and `spec_plan_trace` are shipped (F-02), and that every live `implementing` spec is grandfathered (F-04). Resolved the dispatch-seam, same-status-transition and preview questions from repository evidence (OQ-01..OQ-03).
-- 2026-10-12 draft (opencode model=claude-opus): created.
+## Scope
+
+IN: (1) re-measure the dispatch path and the live `implementing` population at the executing HEAD, as a gate (E-01); (2) one shared predicate in `production_checks` that returns the mandatory, non-deferred, declared TRACE ids no pooled plan cites, computed by the SAME coverage code `spec_plan_trace` uses (E-02); (3) a runner-only refinement in `run_selection_policy.runner_action` that turns spec `implementing` into `plan` when, and only when, that predicate is non-empty, fed by ONE content reader that every runner call site and the mixed-selection preview use (E-03); (4) make the existing spec production arm of `runner_shared.execute_item_core` run for an `implementing` source: a prompt naming the uncited ids and requiring qualified citations, the same five post-turn checks, and on success a history note plus a path-scoped commit instead of the illegal same-status `-> implementing` set (E-04); (5) amend `25kzda` 3.3 and 2.6 and `89xjll` 3.3 and 6.1 so the contract matches the behavior (E-05); (6) behavioral tests on both hosts (E-06); (7) a `CHANGELOG.md` line and a docs sentence (E-07). OUT: the OTHER half of `25kzda` 3.3's `implementing` row (resolving and dispatching an implementing spec's `From-Spec` children, then setting `implemented`), which is unimplemented today and stays exactly as it is (F-03); any change to `SPEC-PLAN-TRACE`'s pass criterion or message; any change to backlog production.
 
 ## Goal
 

@@ -1,30 +1,17 @@
+---
+id: aka0li
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/aka0li.jsonl; use `aw show aka0li`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Restore behavioral tests that bare stop and audit are not rewritten into start
 
-- Date: 2026-10-14
-- Kind: child
-- Concern: The implicit-start shim in `agent_workflows/oc_runipd.py` (`main`) and `agent_workflows/agy_runipd.py` (`main`) prepends `"start"` to any first CLI token not listed in its inline `subcommands` set (`{start, resume, status, report, stop, integrate, audit, -h, --help}`). If `"stop"` or `"audit"` is omitted from either driver's `subcommands` set, a bare `stop <run-id> --now` or `audit <id6>` is rewritten into `start stop ...` or `start audit ...`, attempting to launch a run with `"stop"` or `"audit"` as a plan selector instead of routing to `handle_stop_command` or `handle_audit_command`. Commit `19313eed7` deleted both `tests/test_runner_stop_triggers.py` (which held `ImplicitStartShimTests._stop_is_not_rewritten`) and `tests/test_standalone_verify.py` (which held `TheVerbSurface.test_a_bare_audit_is_not_rewritten_into_a_run_launch` for `oc_runipd` only). Measured at authoring HEAD `408b1115d`: `rg -n 'main\(\["(stop|audit)"' tests/` returns zero matches, while `integrate` remains covered through `main()` in `tests/test_oc_runipd.py` and `tests/test_agy_runipd_cli.py`, and six comment lines in `oc_runipd.main` and `agy_runipd.main` explicitly state that restoring behavioral `stop` and `audit` coverage is tracked by backlog `2ohbkj`.
-- Scope: Add one focused behavioral test module `tests/test_runner_bare_verb_shim.py` that drives `oc_runipd.main(["stop", ...])`, `agy_runipd.main(["stop", ...])`, `oc_runipd.main(["audit", ...])`, and `agy_runipd.main(["audit", ...])` against real temporary git repositories (including repositories with pending `approved` plans in Set `stop` and Set `audit` so an accidental shim rewrite into `start` would mint a run directory), asserting exit codes, stderr/stdout routing diagnostics, stop-request recording on a locked run, and the absence of any minted run directory. Prove mutation sensitivity against all four `(host, verb)` pairs, and update the twin `main()` shim comments in `agent_workflows/oc_runipd.py` and `agent_workflows/agy_runipd.py` so they cite the new behavioral test module instead of claiming `stop` and `audit` have no coverage and are awaiting `2ohbkj`. Do NOT restore any AST, `inspect`, or regex `_shim_set` code-pinning test (`GUIDING_PRINCIPLES` P16). No executable statement in any production module changes.
-- Scope-Paths: tests/test_runner_bare_verb_shim.py, agent_workflows/oc_runipd.py, agent_workflows/agy_runipd.py, .aw/records/plans/pending/20261014-2ohbkj-01-aka0li-restore-behavioral-tests-that-bare-stop-and-audit-are-not-re.ipd.md
-- Item-Dependencies: none
-- Status: executed
-- Readiness: go-pending-approval
-- Work-Kind: followup
-- Priority: low
-- From-Backlog: 2ohbkj
-- Set: 2ohbkj
-- Order: 1
-- Highest E allocated: 06
-- Author: antigravity
-- Id: aka0li
+## Concern
 
-## Workflow history
-- 2026-10-16 executed (aw agy run model=Gemini-3.8-Flash-High): aw agy run self-finalize: aka0li verified (set 2ohbkj, attempt 1).
-- 2026-10-15 approved (aw set): status set to approved
-- 2026-10-15 reviewed (aw set): /plan-review: APPROVE WITH REVISIONS APPLIED; PR-001..PR-004
-- 2026-10-15 /plan-review (opencode its_direct/pt3-claude-opus-5.5-1m-us): APPROVE WITH REVISIONS APPLIED; PR-001..PR-004 fixed (review record 20261014-2ohbkj-01-aka0li)
-- 2026-10-14 to-review (antigravity): authored review-ready plan graduating backlog 2ohbkj; measured at HEAD 408b1115d
+The implicit-start shim in `agent_workflows/oc_runipd.py` (`main`) and `agent_workflows/agy_runipd.py` (`main`) prepends `"start"` to any first CLI token not listed in its inline `subcommands` set (`{start, resume, status, report, stop, integrate, audit, -h, --help}`). If `"stop"` or `"audit"` is omitted from either driver's `subcommands` set, a bare `stop <run-id> --now` or `audit <id6>` is rewritten into `start stop ...` or `start audit ...`, attempting to launch a run with `"stop"` or `"audit"` as a plan selector instead of routing to `handle_stop_command` or `handle_audit_command`. Commit `19313eed7` deleted both `tests/test_runner_stop_triggers.py` (which held `ImplicitStartShimTests._stop_is_not_rewritten`) and `tests/test_standalone_verify.py` (which held `TheVerbSurface.test_a_bare_audit_is_not_rewritten_into_a_run_launch` for `oc_runipd` only). Measured at authoring HEAD `408b1115d`: `rg -n 'main\(\["(stop|audit)"' tests/` returns zero matches, while `integrate` remains covered through `main()` in `tests/test_oc_runipd.py` and `tests/test_agy_runipd_cli.py`, and six comment lines in `oc_runipd.main` and `agy_runipd.main` explicitly state that restoring behavioral `stop` and `audit` coverage is tracked by backlog `2ohbkj`.
 
-- 2026-10-14 draft (antigravity): created.
+## Scope
+
+Add one focused behavioral test module `tests/test_runner_bare_verb_shim.py` that drives `oc_runipd.main(["stop", ...])`, `agy_runipd.main(["stop", ...])`, `oc_runipd.main(["audit", ...])`, and `agy_runipd.main(["audit", ...])` against real temporary git repositories (including repositories with pending `approved` plans in Set `stop` and Set `audit` so an accidental shim rewrite into `start` would mint a run directory), asserting exit codes, stderr/stdout routing diagnostics, stop-request recording on a locked run, and the absence of any minted run directory. Prove mutation sensitivity against all four `(host, verb)` pairs, and update the twin `main()` shim comments in `agent_workflows/oc_runipd.py` and `agent_workflows/agy_runipd.py` so they cite the new behavioral test module instead of claiming `stop` and `audit` have no coverage and are awaiting `2ohbkj`. Do NOT restore any AST, `inspect`, or regex `_shim_set` code-pinning test (`GUIDING_PRINCIPLES` P16). No executable statement in any production module changes.
 
 ## Goal
 

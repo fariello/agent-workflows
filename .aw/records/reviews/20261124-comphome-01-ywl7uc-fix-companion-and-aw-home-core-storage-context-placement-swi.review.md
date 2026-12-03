@@ -1,10 +1,9 @@
+---
+subject: ywl7uc
+subject_type: ipd
+---
+<!-- aw-managed: review metadata lives in .aw/records/meta/ywl7uc.jsonl; use aw show ywl7uc; agents read .aw/AGENT_QUICKSTART.md -->
 # Review findings: ipd ywl7uc
-
-- Subject-Id: ywl7uc
-- Subject-Type: ipd
-- Reviewed-At: 2026-11-25
-- Reviewer: antigravity/Gemini 4 Neon (High)
-- Verdict: APPROVE WITH REVISIONS APPLIED
 
 ## Round 1
 
@@ -105,7 +104,7 @@ AW-TIER: complex
 | PR-007 | MEDIUM | UNDER-SCOPE | R2 / R4 E | `.aw/records/plans/pending/20261124-comphome-01-ywl7uc-fix-companion-and-aw-home-core-storage-context-placement-swi.ipd.md` `E-06`, `V-05`, `V-06`, `## Required tests / validation`; `tests/test_home_isolation.py:20` | `V-05` did not name which test files receive `E-05`'s tests; `## Required tests / validation` and `V-06` omitted existing regression suites covering the modified core modules; `E-06` did not specify isolating `HOME` under `conftest.py`'s sandbox when testing default `~/.aw`. | C:Low; U:Low; S:Low; F:Low; Overall:Low | FIXED | Assigned exact test file locations in `E-06`/`V-05`, added the 7 existing core regression suites to `## Required tests / validation` and `V-06`, and added the isolated-`HOME` guardrail. Recommendation strength: strong. |
 | PR-008 | MEDIUM | IN-SCOPE | R7 Cross-Plan | `.aw/records/plans/pending/20261124-comphome-00-92ujfc-coordinate-companion-repo-and-aw-home-bug-fixes.ipd.md` `## Deferred / out of scope (with reason)`; `ywl7uc` `## Deferred / out of scope (with reason)` | Orchestrator `92ujfc` pointed `- Carrier: ywl7uc` at the out-of-scope `artifact_meta.check_freshness` bug even though `ywl7uc` does not touch `artifact_meta.py`; `ywl7uc` listed only Orders 02-03 in `## Deferred / out of scope` while omitting sibling carriers `7eivm2`, `7hfx7r`, and `4vnd36`. | C:Low; U:Low; S:Low; F:Low; Overall:Low | FIXED | Listed all five sibling carriers (`7gverp`, `mmuv3v`, `7eivm2`, `7hfx7r`, `4vnd36`) in `ywl7uc` `## Deferred / out of scope` and explicitly declined the mispointed `artifact_meta.check_freshness` carrier note so `92ujfc`'s review re-homes it. Recommendation strength: strong. |
 | PR-009 | MEDIUM | IN-SCOPE | Check P / Tech Writing Req 12 | `.aw/records/plans/pending/20261124-comphome-01-ywl7uc-fix-companion-and-aw-home-core-storage-context-placement-swi.ipd.md` `## Proposed changes (ordered, validatable)`, `E-01..E-05` | Plan modifies 8 related modules and a branched placement-switch rollback flow without any Mermaid diagrams (Technical Writing Standard Req 12(a)/(b)), used single run-on sentences per E-item, and mixed non-canonical code citations. | C:Low; U:Low; S:Low; F:Low; Overall:Low | FIXED | Added dependency and rollback Mermaid `flowchart` diagrams matching exact text terms, split dense E-items into numbered sub-steps, and standardized `path::Symbol` citations. Recommendation strength: strong. |
-| PR-010 | LOW | IN-SCOPE | R4 Spec Sync | `.aw/records/plans/pending/20261124-comphome-01-ywl7uc-fix-companion-and-aw-home-core-storage-context-placement-swi.ipd.md` `## Spec / documentation sync` | `## Spec / documentation sync` gave bare `N/A` without verifying or citing which specs govern `XDG_CONFIG_HOME` vs `AW_HOME`. | C:Low; U:Low; S:Low; F:Low; Overall:Low | FIXED | Substantiated `## Spec / documentation sync` by citing checked specs (`20260706-0000-01`, `11037v`, `yfz5u9`) showing user `config.json` under `XDG_CONFIG_HOME` is unchanged while `AW_HOME` aligns on `~/.aw`. Recommendation strength: medium. |
+| PR-010 | LOW | IN-SCOPE | R4 Spec Sync | `.aw/records/plans/pending/20261124-comphome-01-ywl7uc-fix-companion-and-aw-home-core-storage-context-placement-swi.ipd.md` `## Spec / documentation sync` | `## Spec / documentation sync` gave bare `N/A` without verifying or citing which specs govern `XDG_CONFIG_HOME` vs `AW_HOME`. | C:Low; U:Low; S:Low; F:Low; Overall:Low | FIXED | Substantiated `## Spec / documentation sync` by citing checked specs (`20260706-s28026-01`, `11037v`, `yfz5u9`) showing user `config.json` under `XDG_CONFIG_HOME` is unchanged while `AW_HOME` aligns on `~/.aw`. Recommendation strength: medium. |
 
 ### Decisions
 

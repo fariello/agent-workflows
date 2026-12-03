@@ -1,11 +1,9 @@
+---
+subject: gonzhl
+subject_type: ipd
+---
+<!-- aw-managed: review metadata lives in .aw/records/meta/gonzhl.jsonl; use aw show gonzhl; agents read .aw/AGENT_QUICKSTART.md -->
 # Review findings: plan gonzhl
-
-- Subject-Id: gonzhl
-- Subject-Type: ipd
-- Reviewed-At: 2026-09-29
-- Reviewer: opencode/its_direct/pt3-claude-opus-5-1m-us
-- Verdict: APPROVE WITH REVISIONS APPLIED
-- Findings: PR-801 (HIGH, fixed), PR-802 (HIGH, fixed), PR-803 (MEDIUM, fixed), PR-804 (MEDIUM, fixed), PR-805 (MEDIUM, fixed), PR-806 (LOW, fixed), PR-807 (LOW, fixed), PR-808 (LOW, fixed)
 
 ## Round 1
 

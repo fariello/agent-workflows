@@ -1,31 +1,17 @@
+---
+id: 2eubdn
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/2eubdn.jsonl; use `aw show 2eubdn`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Make every check-engine finding field repo-relative at the engine so the machine surfaces cannot leak or crash
 
-- Date: 2026-10-02
-- Kind: child
-- Concern: `check_engine` builds finding fields by interpolating ABSOLUTE `Path` values, and three of its rules carry one into a field no downstream sanitizer covers. The consequences are both leak AND crash, measured in this lane at HEAD `ca5096857`. LEAK: `aw check all --json` on this repository emits the maintainer's home path in `data.policy_findings[].recovery` (7 occurrences, rule `check.ipd-lint-diagnostic`) because `finding_dict` relativizes `location` only and `data` is a documented unredacted passthrough, so the `recovery`, `detail`, `observed` and `required` fields reach stdout verbatim. CRASH: `check.lifecycle-placement-conflict` builds a COMPOSITE `location` (`"<abs path A> (status: x) and <abs path B> (status: y)"`), which `agent_schema.normalize_repo_path` cannot relativize because it is not a path value, so `aw check all --agent` in a repo under a home directory exits 1 with ZERO stdout bytes and a `ValueError` traceback from `assert_valid_agent_record`, and the traceback prints the very path the validator refused.
-- Scope: IN: make the engine emit repo-relative text in the finding fields it AUTHORS, at the three measured sites (`check_system_layout`'s install recovery, `evaluate_ipd_lint_diagnostics` plus its `_check_path_status` sibling recovery, `check_lifecycle_placement`'s composite location and detail and recovery), plus the two `check_collisions` detail strings that name a second absolute path; add ONE shared engine-local relativizer so the sites cannot each invent their own; and pin the whole class behaviorally with a test that drives the real CLI on both machine surfaces from a repo under a home directory. OUT: the `data` exemption itself (an approved spec depends on absolute paths under `data`, so this plan makes the ENGINE emit relative text rather than redacting `data`); `agent_schema.normalize_repo_path`, `redact_home_paths` and `result_types`, which are `9yd6tx`'s executed scope and behave correctly on the inputs they are given; `AgentRenderer`'s unguarded `ValueError`; the `location` field of the 95 other findings, which `finding_dict` already relativizes correctly; and any change to WHICH findings fire or to any rule's severity.
-- Scope-Paths: agent_workflows/check_engine.py, tests/test_check_finding_path_relativity.py, docs/cli-output-contract.md
-- Item-Dependencies: none
-- Readiness: go-pending-approval
-- Status: executed
-- Work-Kind: bug
-- Priority: medium
-- From-Backlog: w38q54
-- Blocks-Release: next
-- Set: w38q54
-- Order: 1
-- Highest E allocated: 07
-- Author: opencode/its_direct/pt3-claude-opus-5-1m-us
-- Id: 2eubdn
+## Concern
 
-## Workflow history
-- 2026-10-03 executed (aw agy run model=Gemini-3.8-Flash-High): aw agy run self-finalize: 2eubdn verified (set w38q54, attempt 1). [Scope reconciliation - out-of-scope .aw/records/backlog/open/20261003-gxvifo-01-gxvifo-continuationsubfieldoutcometests-test-corpus-verdi.backlog.md: changed by the plan's approved execution (auto-reconciled by aw agy run)]
-- 2026-10-03 approved (aw set): status set to approved
-- 2026-10-02 reviewed (aw set): /plan-review: APPROVE WITH REVISIONS APPLIED; PR-001..PR-004 fixed
+`check_engine` builds finding fields by interpolating ABSOLUTE `Path` values, and three of its rules carry one into a field no downstream sanitizer covers. The consequences are both leak AND crash, measured in this lane at HEAD `ca5096857`. LEAK: `aw check all --json` on this repository emits the maintainer's home path in `data.policy_findings[].recovery` (7 occurrences, rule `check.ipd-lint-diagnostic`) because `finding_dict` relativizes `location` only and `data` is a documented unredacted passthrough, so the `recovery`, `detail`, `observed` and `required` fields reach stdout verbatim. CRASH: `check.lifecycle-placement-conflict` builds a COMPOSITE `location` (`"<abs path A> (status: x) and <abs path B> (status: y)"`), which `agent_schema.normalize_repo_path` cannot relativize because it is not a path value, so `aw check all --agent` in a repo under a home directory exits 1 with ZERO stdout bytes and a `ValueError` traceback from `assert_valid_agent_record`, and the traceback prints the very path the validator refused.
 
-- 2026-10-02 /plan-review (opencode its_direct/pt3-claude-opus-5.5-1m-us): APPROVE WITH REVISIONS APPLIED; PR-001, PR-002, PR-003, PR-004. Reproduced in the review lane: `aw check all --json` on this tree carries the absolute root in 9 `data.policy_findings[].recovery` (8 `check.ipd-lint-diagnostic`, 1 `check.system-layout-missing`; authoring measured 7+1, population drift) plus `data.repo_root`; a pending+executed placement fixture under `$HOME` makes `aw check all --agent` exit 1 with 0 stdout bytes and `ValueError ... diagnostics[2].location`; `normalize_repo_path` leaves the composite unchanged; all cited symbols, both lint recovery sites, the collision detail strings, the `aw install {root}` string, `finding_dict`, F-08's test assertions and the `data` exemption sentence resolve. Fixed: deferred-helper carrier was this plan's own source item (re-carried to new backlog `qv0fi1`); E-06 now also asserts no absolute-root substring (a `/tmp` fixture leaks 22x without tripping `_HOME_PATH_RE`) and skips `data.repo_root`; V-04's terminal-date fixture preconditions made explicit; E-03 cites the doctor precedent.
-- 2026-10-02 draft (opencode/its_direct/pt3-claude-opus-5-1m-us): created.
-- 2026-10-02 to-review (opencode/its_direct/pt3-claude-opus-5-1m-us): authored from backlog item `w38q54`. Re-measured the item's claim end to end, CORRECTED its framing (the defect is not confined to `recovery`, and it is a crash as well as a leak: see F-02 and F-03), enumerated the complete affected site list by driving the real engine rather than by reading it (F-05), and resolved the one design question (fix at the engine versus widen a downstream sanitizer) from the approved-spec evidence that forecloses the downstream option (OQ-01).
+## Scope
+
+IN: make the engine emit repo-relative text in the finding fields it AUTHORS, at the three measured sites (`check_system_layout`'s install recovery, `evaluate_ipd_lint_diagnostics` plus its `_check_path_status` sibling recovery, `check_lifecycle_placement`'s composite location and detail and recovery), plus the two `check_collisions` detail strings that name a second absolute path; add ONE shared engine-local relativizer so the sites cannot each invent their own; and pin the whole class behaviorally with a test that drives the real CLI on both machine surfaces from a repo under a home directory. OUT: the `data` exemption itself (an approved spec depends on absolute paths under `data`, so this plan makes the ENGINE emit relative text rather than redacting `data`); `agent_schema.normalize_repo_path`, `redact_home_paths` and `result_types`, which are `9yd6tx`'s executed scope and behave correctly on the inputs they are given; `AgentRenderer`'s unguarded `ValueError`; the `location` field of the 95 other findings, which `finding_dict` already relativizes correctly; and any change to WHICH findings fire or to any rule's severity.
 
 ## Goal
 

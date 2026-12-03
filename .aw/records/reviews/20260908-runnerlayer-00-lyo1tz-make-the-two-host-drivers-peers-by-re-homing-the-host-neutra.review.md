@@ -1,11 +1,13 @@
+---
+subject: lyo1tz
+subject_type: ipd
+---
+<!-- aw-managed: review metadata lives in .aw/records/meta/lyo1tz.jsonl; use aw show lyo1tz; agents read .aw/AGENT_QUICKSTART.md -->
 # Review: make the two host drivers peers by re-homing the host-neutral half of the oc-to-agy imports, orchestrator lyo1tz (Set runnerlayer)
 
-- Subject-Id: lyo1tz
-- Subject-Type: ipd
-- Reviewed-At: 2026-09-09
-- Reviewer: opencode its_direct/pt3-claude-opus-5-1m-us
-- Verdict: APPROVE WITH REVISIONS APPLIED
-- Readiness: go-pending-approval
+## Readiness
+
+go-pending-approval
 
 ## Round 1
 

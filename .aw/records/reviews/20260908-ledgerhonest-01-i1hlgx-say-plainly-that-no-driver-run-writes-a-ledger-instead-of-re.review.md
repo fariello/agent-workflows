@@ -1,11 +1,13 @@
+---
+subject: i1hlgx
+subject_type: ipd
+---
+<!-- aw-managed: review metadata lives in .aw/records/meta/i1hlgx.jsonl; use aw show i1hlgx; agents read .aw/AGENT_QUICKSTART.md -->
 # Review: say plainly that no driver run writes a ledger instead of reporting a bare file-not-found, child i1hlgx (Set ledgerhonest)
 
-- Subject-Id: i1hlgx
-- Subject-Type: ipd
-- Reviewed-At: 2026-09-09
-- Reviewer: opencode its_direct/pt3-claude-opus-5-1m-us
-- Verdict: APPROVE WITH REVISIONS APPLIED
-- Readiness: go-pending-approval
+## Readiness
+
+go-pending-approval
 
 ## Round 1
 

@@ -1,11 +1,9 @@
+---
+subject: ynhst5
+subject_type: ipd
+---
+<!-- aw-managed: review metadata lives in .aw/records/meta/ynhst5.jsonl; use aw show ynhst5; agents read .aw/AGENT_QUICKSTART.md -->
 # Review findings: plan ynhst5
-
-- Subject-Id: ynhst5
-- Subject-Type: ipd
-- Reviewed-At: 2026-09-30
-- Reviewer: opencode/its_direct/pt3-claude-opus-5-1m-us
-- Verdict: APPROVE WITH REVISIONS APPLIED
-- Findings: PR-901 (HIGH, fixed), PR-902 (MEDIUM, fixed), PR-903 (MEDIUM, fixed), PR-904 (LOW, fixed), PR-905 (LOW, fixed), PR-906 (LOW, fixed)
 
 ## Round 1
 

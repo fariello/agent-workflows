@@ -1,13 +1,8 @@
-- Id: lsztiu
-- Status: done
-- Set: awinbox
-- Priority: medium
-- Work-Kind: feature
-- Summary: add 'aw adopt' to file a raw .aw/inbox/ drop into a typed records tree (mint id6, derive conforming name, write front matter, move), with a suggest-then-confirm flow and a leak-sanitizer gate
-
-## Workflow history
-- 2026-09-13 set (aw backlog): closed by aw oc run: IPD lznpv6 executed (every IPD carrier is executed and this run executed .aw/records/plans/executed/20260908-awinbox-01-lznpv6-add-aw-adopt-to-file-a-raw-inbox-drop-into-a-typed-records-t.ipd.md); evidence .aw/records/plans/executed/20260908-awinbox-01-lznpv6-add-aw-adopt-to-file-a-raw-inbox-drop-into-a-typed-records-t.ipd.md
-
+---
+id: lsztiu
+status: done
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/lsztiu.jsonl; use `aw show lsztiu`; agents read .aw/AGENT_QUICKSTART.md -->
 Context: `.aw/inbox/` is a gitignored drop zone for RAW, not-yet-conforming external material,
 established in commit b534fee9 (sited OUTSIDE `.aw/records/` so the record sweep cannot enumerate a
 drop as an artifact). Today adopting a drop is entirely manual: choose a type/kind/slug/set, mint an
@@ -57,6 +52,10 @@ Open questions for design time:
 
 Related: open item `oxjt1d` (apply the artifact-organization model to further trees) anticipates the
 same `artifact_core` reuse, so this should not invent a parallel mechanism.
+
+## Summary
+
+add 'aw adopt' to file a raw .aw/inbox/ drop into a typed records tree (mint id6, derive conforming name, write front matter, move), with a suggest-then-confirm flow and a leak-sanitizer gate
 
 ## RE-MEASUREMENT AND ONE ADDED CONSTRAINT, 2026-09-08 at HEAD a2e0438a during graduation
 

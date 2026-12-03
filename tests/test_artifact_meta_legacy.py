@@ -10,6 +10,7 @@ import pytest
 
 from agent_workflows import artifact_meta as meta
 from agent_workflows import artifact_naming as naming
+from agent_workflows.migrations import m0001_metadata_v2
 
 
 pytestmark = pytest.mark.core
@@ -33,7 +34,7 @@ def test_legacy_naming_precedence_artifact(tmp_path: Path):
         "# Assess Workflow\n\n- Id: spc001\n- Status: draft\n", encoding="utf-8"
     )
 
-    art_row, _ = meta.load_legacy_artifact(p, records_root)
+    art_row, _ = m0001_metadata_v2.load_legacy_artifact(p, records_root)
     assert art_row["filename_date"] == "20260818"
     assert art_row["order_nn"] == 2
     assert art_row["id6"] == "spc001"
@@ -75,7 +76,7 @@ def test_legacy_load_plan_artifact(tmp_path: Path):
 Plan body text.
 """
     p.write_text(content, encoding="utf-8")
-    art_row, _ = meta.load_legacy_artifact(p, records_root)
+    art_row, _ = m0001_metadata_v2.load_legacy_artifact(p, records_root)
     assert art_row["id6"] == "pln001"
     assert art_row["type"] == "ipd"
     assert art_row["status"] == "draft"
@@ -99,7 +100,7 @@ def test_legacy_load_spec_artifact(tmp_path: Path):
 ## Details
 """
     p.write_text(content, encoding="utf-8")
-    art_row, _ = meta.load_legacy_artifact(p, records_root)
+    art_row, _ = m0001_metadata_v2.load_legacy_artifact(p, records_root)
     assert art_row["id6"] == "spc002"
     assert art_row["type"] == "spec"
     assert art_row["status"] == "to-review"
@@ -121,7 +122,7 @@ def test_legacy_load_backlog_artifact(tmp_path: Path):
 ## Content
 """
     p.write_text(content, encoding="utf-8")
-    art_row, _ = meta.load_legacy_artifact(p, records_root)
+    art_row, _ = m0001_metadata_v2.load_legacy_artifact(p, records_root)
     assert art_row["id6"] == "bck003"
     assert art_row["type"] == "backlog"
     assert art_row["status"] == "open"
@@ -146,7 +147,7 @@ order: 1
 Prose content.
 """
     p.write_text(content, encoding="utf-8")
-    art_row, _ = meta.load_legacy_artifact(p, records_root)
+    art_row, _ = m0001_metadata_v2.load_legacy_artifact(p, records_root)
     assert art_row["id6"] == "res004"
     assert art_row["type"] == "research"
     assert art_row["status"] == "active"
@@ -165,7 +166,7 @@ def test_legacy_load_staged_prompt_with_comment_artifact(tmp_path: Path):
 Execute prompt here.
 """
     p.write_text(content, encoding="utf-8")
-    art_row, _ = meta.load_legacy_artifact(p, records_root)
+    art_row, _ = m0001_metadata_v2.load_legacy_artifact(p, records_root)
     assert art_row["id6"] == "prm005"
     assert art_row["type"] == "prompt"
     assert art_row["status"] == "pending"
@@ -185,7 +186,7 @@ def test_legacy_load_aw_prompt_maps_kind_and_created_day(tmp_path: Path):
         "# Research Prompt\n\nInvestigate legacy prompt metadata.\n",
         encoding="utf-8",
     )
-    art_row, _ = meta.load_legacy_artifact(p_title_case, records_root)
+    art_row, _ = m0001_metadata_v2.load_legacy_artifact(p_title_case, records_root)
     assert art_row["id6"] == "prm011"
     assert art_row["type"] == "prompt"
     assert art_row["fields"]["prompt_kind"] == "research"
@@ -198,7 +199,9 @@ def test_legacy_load_aw_prompt_maps_kind_and_created_day(tmp_path: Path):
         "# Handoff Prompt\n\nContinue task.\n",
         encoding="utf-8",
     )
-    art_row_lower, _ = meta.load_legacy_artifact(p_lower_case, records_root)
+    art_row_lower, _ = m0001_metadata_v2.load_legacy_artifact(
+        p_lower_case, records_root
+    )
     assert art_row_lower["id6"] == "prm012"
     assert art_row_lower["type"] == "prompt"
     assert art_row_lower["fields"]["prompt_kind"] == "session-handoff"
@@ -217,7 +220,7 @@ def test_legacy_load_non_prompt_kind_mappings_preserved(tmp_path: Path):
         "# IPD: Sample\n\n- Id: pln021\n- Status: draft\n- Kind: child\n- Created: 2026-11-19\n\n## Goal\nG\n",
         encoding="utf-8",
     )
-    ipd_row, _ = meta.load_legacy_artifact(ipd_path, records_root)
+    ipd_row, _ = m0001_metadata_v2.load_legacy_artifact(ipd_path, records_root)
     assert ipd_row["fields"]["plan_role"] == "child"
     assert "prompt_kind" not in ipd_row["fields"]
     assert ipd_row["created_day"] is None
@@ -229,7 +232,9 @@ def test_legacy_load_non_prompt_kind_mappings_preserved(tmp_path: Path):
         "- Id: bkl021\n- Status: open\n- Kind: bug\n- Priority: medium\n",
         encoding="utf-8",
     )
-    bkl_fallback_row, _ = meta.load_legacy_artifact(bkl_fallback, records_root)
+    bkl_fallback_row, _ = m0001_metadata_v2.load_legacy_artifact(
+        bkl_fallback, records_root
+    )
     assert bkl_fallback_row["fields"]["work_kind"] == "bug"
     assert bkl_fallback_row["created_day"] is None
 
@@ -238,7 +243,9 @@ def test_legacy_load_non_prompt_kind_mappings_preserved(tmp_path: Path):
         "- Id: bkl022\n- Status: open\n- Work-Kind: feature\n- Kind: bug\n- Priority: high\n",
         encoding="utf-8",
     )
-    bkl_explicit_row, _ = meta.load_legacy_artifact(bkl_explicit, records_root)
+    bkl_explicit_row, _ = m0001_metadata_v2.load_legacy_artifact(
+        bkl_explicit, records_root
+    )
     assert bkl_explicit_row["fields"]["work_kind"] == "feature"
     assert bkl_explicit_row["created_day"] is None
 
@@ -249,7 +256,7 @@ def test_legacy_load_non_prompt_kind_mappings_preserved(tmp_path: Path):
         "---\nid: res021\ncreated: 20261119\nkind: investigation\nstatus: active\nset: rset\n---\n\n# Research\n",
         encoding="utf-8",
     )
-    res_row, _ = meta.load_legacy_artifact(res_path, records_root)
+    res_row, _ = m0001_metadata_v2.load_legacy_artifact(res_path, records_root)
     assert res_row["fields"]["research_kind"] == "investigation"
     assert res_row["fields"]["created"] == "20261119"
     assert res_row["created_day"] is None
@@ -266,7 +273,7 @@ def test_legacy_load_staged_prompt_without_comment_artifact(tmp_path: Path):
 Do something.
 """
     p.write_text(content, encoding="utf-8")
-    art_row, _ = meta.load_legacy_artifact(p, records_root)
+    art_row, _ = m0001_metadata_v2.load_legacy_artifact(p, records_root)
     assert art_row["id6"] == "prm006"
     assert art_row["type"] == "prompt"
     assert art_row["title"] == "Bare Prompt"
@@ -286,7 +293,7 @@ def test_legacy_load_release_artifact(tmp_path: Path):
 ## Scope
 """
     p.write_text(content, encoding="utf-8")
-    art_row, _ = meta.load_legacy_artifact(p, records_root)
+    art_row, _ = m0001_metadata_v2.load_legacy_artifact(p, records_root)
     assert art_row["id6"] == "rel007"
     assert art_row["type"] == "release"
     assert art_row["status"] == "planned"
@@ -303,7 +310,7 @@ def test_legacy_load_walkthrough_artifact(tmp_path: Path):
 Narrative walkthrough.
 """
     p.write_text(content, encoding="utf-8")
-    art_row, _ = meta.load_legacy_artifact(p, records_root)
+    art_row, _ = m0001_metadata_v2.load_legacy_artifact(p, records_root)
     assert art_row["id6"] == "wlk008"
     assert art_row["type"] == "walkthrough"
     assert art_row["status"] is None
@@ -326,7 +333,7 @@ def test_legacy_unregistered_bullet_artifact(tmp_path: Path):
 ## Work
 """
     p.write_text(content, encoding="utf-8")
-    art_row, _ = meta.load_legacy_artifact(p, records_root)
+    art_row, _ = m0001_metadata_v2.load_legacy_artifact(p, records_root)
     assert art_row["valid"] == 1
     assert art_row["id6"] == "pln009"
 
@@ -345,7 +352,7 @@ def test_legacy_multiword_status_artifact(tmp_path: Path):
 ## Work
 """
     p.write_text(content, encoding="utf-8")
-    art_row, _ = meta.load_legacy_artifact(p, records_root)
+    art_row, _ = m0001_metadata_v2.load_legacy_artifact(p, records_root)
     # Single token check: 'draft (waiting on spec)' has multiple tokens
     assert art_row["status"] is None
     assert art_row["valid"] == 1
@@ -453,7 +460,7 @@ def test_legacy_history_lines_order_and_last_history_day(tmp_path: Path):
 ## Other section
 """
     p.write_text(content, encoding="utf-8")
-    art_row, hist_rows = meta.load_legacy_artifact(p, records_root)
+    art_row, hist_rows = m0001_metadata_v2.load_legacy_artifact(p, records_root)
 
     # Order maintained
     assert len(hist_rows) == 3

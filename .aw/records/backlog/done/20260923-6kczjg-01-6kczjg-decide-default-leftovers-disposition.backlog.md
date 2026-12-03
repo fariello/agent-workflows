@@ -1,17 +1,8 @@
-- Id: 6kczjg
-- Status: done
-- Graduated-To: setprompt
-- Set: 6kczjg
-- Priority: medium
-- Work-Kind: chore
-- Summary: Decide whether aw install --to-aw should default --leftovers to remove now that the cleanup path is reachable and tested
-
-## Workflow history
-- 2026-09-26 set (aw backlog): closed by aw oc run: IPD o7k6lt executed (every IPD carrier is executed and this run executed .aw/records/plans/executed/20260926-setprompt-03-o7k6lt-default-the-unattended-install-time-leftover-disposition-to.ipd.md); evidence .aw/records/plans/executed/20260926-setprompt-03-o7k6lt-default-the-unattended-install-time-leftover-disposition-to.ipd.md
-- 2026-09-26 graduated (aw set): Graduated 2026-09-26 into plan o7k6lt (Set setprompt), re-verified live at HEAD.
-- 2026-09-26 note (aw backlog): Maintainer ruling 2026-09-26 (/askme during batch graduation): with nothing saved, an unattended aw install --to-aw migration defaults --leftovers to REMOVE (git-tracked leftovers only, recoverable from history; untracked content, private lanes and skills are preserved). Ordered after je74a0, which adds the saved defaults.leftovers answer.
-- 2026-09-23 created (aw backlog): Decide whether aw install --to-aw should default --leftovers to remove now that the cleanup path is reachable and tested
-
+---
+id: 6kczjg
+status: done
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/6kczjg.jsonl; use `aw show 6kczjg`; agents read .aw/AGENT_QUICKSTART.md -->
 Carrier for a deliberately deferred obligation in plan z1yefm (migleftover Order 01).
 
 WHAT IS DEFERRED
@@ -31,3 +22,7 @@ DEFAULTING TO THE ENCOURAGED ACTION, and that the answer must be SAVEABLE so use
 nagged on every install. That persistence mechanism is backlog `kapm7y`. So the natural order is
 `kapm7y` first (prompt + remember), and this item is then either satisfied by that prompt's
 default or becomes the narrower question of what the NON-INTERACTIVE default should be.
+
+## Summary
+
+Decide whether aw install --to-aw should default --leftovers to remove now that the cleanup path is reachable and tested

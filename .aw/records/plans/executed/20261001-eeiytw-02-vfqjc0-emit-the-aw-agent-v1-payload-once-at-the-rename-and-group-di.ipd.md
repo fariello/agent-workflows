@@ -1,31 +1,17 @@
+---
+id: vfqjc0
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/vfqjc0.jsonl; use `aw show vfqjc0`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Emit the aw.agent/v1 payload once at the rename and group dispatch site
 
-- Date: 2026-10-01
-- Kind: child
-- Concern: `aw rename <type> --json` and `aw group <type> --json` (and `--agent`) emit NO `aw.agent/v1` payload at all. Measured: `'aw.agent/v1' in stdout` is False, stdout contains no `{` whatsoever, and `json.loads(stdout)` raises on every type, on preview and apply alike, and on all four refusal paths. A programmatic consumer cannot script these two verbs. This violates three written contracts at once: `docs/cli-output-contract.md` Section 7 (stdout "reserved strictly for final structured results"), Section 11.3 (the mutation convention, which specifies the preview record field by field), and implemented spec `command-surface-redesign` R4/AC5 ("Every cross-cutting verb honors `--json`/`--agent`"). `rename` and `group` are two of the seven cross-cutting verbs that spec defines, and `command_surface` already DECLARES both flags on both verbs, so the promise is made in the repository's own machine-readable surface inventory and then not kept.
-- Scope: Map the facts Order 01 made available onto a `result_types.CommandResult` and emit it through `renderers.get_renderer` ONCE per invocation at the two dispatch sites (`cli._run_noun_verb` for `aw rename`/`aw group`, and the `research_cmd in ("set-assign","mv")` branch for the two research spellings), suppressing the backends' human prose when a machine mode is active and leaving it byte-identical when it is not. Covers all nine artifact types and the `all` expansion. EXCLUDES: the nested index-refresh line (Order 03), `aw index`, `aw archive`, and any change to the human surface.
-- Scope-Paths: agent_workflows/cli.py, agent_workflows/plans_refs.py, agent_workflows/artifact_rename.py, agent_workflows/research_refs.py, docs/cli-output-contract.md, tests/test_rename_group_machine_output.py
-- Item-Dependencies: executed:x7unul
-- Status: executed
-- Readiness: go-pending-approval
-- Work-Kind: bug
-- Priority: low
-- From-Backlog: eeiytw
-- Blocks-Release: next
-- Set: eeiytw
-- Order: 2
-- Highest E allocated: 06
-- Author: opencode its_direct/pt3-claude-opus-5-1m-us
-- Id: vfqjc0
+## Concern
 
-## Workflow history
-- 2026-10-09 executed (aw agy run model=Gemini-3.8-Flash-High): aw agy run self-finalize: vfqjc0 verified (set eeiytw, attempt 1).
-- 2026-10-08 approved (aw set): status set to approved
-- 2026-10-07 reviewed (opencode uri/its_direct/pt3-claude-opus-5.5-1m-us): APPROVE WITH REVISIONS APPLIED; PR-201..PR-206 fixed
-- 2026-10-07 to-review (aw set): returned to review: every Set-level check the coverage probe quoted now names its owning child (Order 03 gzb2rq) and the backlog close is the runner's; coverage pass recorded
-- 2026-10-06 draft (aw set): demoted to-review -> draft: returned to authoring by gradcover 52opph: uncovered obligation: Close backlog item eeiytw by making both verbs emit exactly one parseable aw.agent/v1 record
+`aw rename <type> --json` and `aw group <type> --json` (and `--agent`) emit NO `aw.agent/v1` payload at all. Measured: `'aw.agent/v1' in stdout` is False, stdout contains no `{` whatsoever, and `json.loads(stdout)` raises on every type, on preview and apply alike, and on all four refusal paths. A programmatic consumer cannot script these two verbs. This violates three written contracts at once: `docs/cli-output-contract.md` Section 7 (stdout "reserved strictly for final structured results"), Section 11.3 (the mutation convention, which specifies the preview record field by field), and implemented spec `command-surface-redesign` R4/AC5 ("Every cross-cutting verb honors `--json`/`--agent`"). `rename` and `group` are two of the seven cross-cutting verbs that spec defines, and `command_surface` already DECLARES both flags on both verbs, so the promise is made in the repository's own machine-readable surface inventory and then not kept.
 
-- 2026-10-01 to-review (opencode its_direct/pt3-claude-opus-5-1m-us): Authored from backlog item `eeiytw` as Order 02 of three children, the one that actually closes the item's headline defect. Every Findings row was MEASURED at HEAD `f824b915f` through the real CLI in throwaway git repos. Authoring found a genuine CONTRADICTION in `docs/cli-output-contract.md` about the `complete` field on a preview record, at exactly the command this plan implements, and this plan amends the doc rather than picking a side silently (F-07, OQ-01).
+## Scope
+
+Map the facts Order 01 made available onto a `result_types.CommandResult` and emit it through `renderers.get_renderer` ONCE per invocation at the two dispatch sites (`cli._run_noun_verb` for `aw rename`/`aw group`, and the `research_cmd in ("set-assign","mv")` branch for the two research spellings), suppressing the backends' human prose when a machine mode is active and leaving it byte-identical when it is not. Covers all nine artifact types and the `all` expansion. EXCLUDES: the nested index-refresh line (Order 03), `aw index`, `aw archive`, and any change to the human surface.
 
 ## Goal
 

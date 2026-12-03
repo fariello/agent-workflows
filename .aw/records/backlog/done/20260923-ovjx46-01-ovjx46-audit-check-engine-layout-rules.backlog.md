@@ -1,18 +1,8 @@
-- Id: ovjx46
-- Status: done
-- Graduated-To: statuslayout
-- Work-Kind: bug
-- Blocks-Release: next
-- Set: ovjx46
-- Priority: low
-- Summary: Audit check_engine's own layout rules for the same bare-existence split-brain false positive that doctor.probe_environment carried
-
-## Workflow history
-- 2026-09-27 done (aw set): Done: plan 4eecvh executed (manual recovery of its stranded lane, 2026-09-27).
-- 2026-09-26 graduated (aw set): Graduated 2026-09-26 into plan 4eecvh (Set statuslayout), re-verified live at HEAD.
-- 2026-09-26 same-status (aw set): Reclassified bug + Blocks-Release next on measurement (2026-09-26): the audit found check_engine clean, but aw status (cli._collect_repo_status_details) flags split-brain whenever .aw and .agents both exist, so every correctly migrated repo with .agents/skills shows a wrong orange 'run aw migrate-layout' warning while aw doctor says clean.
-- 2026-09-23 created (aw backlog): Audit check_engine's own layout rules for the same bare-existence split-brain false positive that doctor.probe_environment carried
-
+---
+id: ovjx46
+status: done
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/ovjx46.jsonl; use `aw show ovjx46`; agents read .aw/AGENT_QUICKSTART.md -->
 Carrier for a deliberately deferred obligation in plan z1yefm (migleftover Order 01).
 
 WHAT IS DEFERRED
@@ -36,3 +26,7 @@ Measured in z1yefm on a residue-only fixture BEFORE the fix: `engine.detect_spli
 returned `False` while `doctor.probe_environment` returned
 `.aw + .agents (dual layout / split-brain)` and advised running a migration that had already run.
 Two detectors disagreeing is exactly the class of defect this audit looks for in a third.
+
+## Summary
+
+Audit check_engine's own layout rules for the same bare-existence split-brain false positive that doctor.probe_environment carried

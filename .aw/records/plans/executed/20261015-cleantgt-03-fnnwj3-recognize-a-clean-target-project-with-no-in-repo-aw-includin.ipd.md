@@ -1,31 +1,17 @@
+---
+id: fnnwj3
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/fnnwj3.jsonl; use `aw show fnnwj3`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Recognize a clean-target project with no in-repo .aw, including from an external worktree
 
-- Date: 2026-10-15
-- Kind: child
-- Concern: Once Set `cleantgt` stops writing `<target>/.aw/`, every project-recognition predicate (`project_context._is_project_marker`, `find_project_root`, `is_project_dir`, `classify_project_dir`, `doctor.probe_environment`, `cli._collect_repo_status_details`, `cli._run_status`'s cwd fallback) answers "not a project" for an installed clean-target repository, and a lane worktree created OUTSIDE the target (Order 04 puts it under `AW_HOME/projects/<project_id>/worktrees/<id6>/`) resolves to the WRONG project: measured at HEAD `62803305b`, `find_project_root(<lane>)` is `None` (or `$HOME` when `~/.aw/config/` exists) and `resolve_project_context(target_repo=<lane>)` returns a fresh derived `project_id` with `delivery_mode: tracked`.
-- Scope: Add one pure resolver `project_context.checkout_main_root(path)` (the main worktree of `path`'s git checkout, read from the `.git` gitfile and the `commondir` file without spawning git) and make it the IDENTITY ANCHOR for a linked worktree in `project_config_dir` and in `resolve_project_context`'s derived-`project_id` fallback, so a lane shares its main checkout's home config and `project_id`; add one pure predicate `project_context.home_configured_root(path)` (true iff `project_config_dir(path)` is a home `config/project.json` whose stored `delivery_mode` is `clean-delta`); teach `find_project_root`, `is_project_dir`, `classify_project_dir`, `doctor.probe_environment`, `cli._collect_repo_status_details` and `cli._run_status` to accept it as a project marker. The lane stays its OWN working-tree root (so `aw commit` in a lane commits in the lane, as for in-repo lanes today); only its identity is shared. Outcome tests in a new `tests/test_clean_target_recognition.py`.
-- Scope-Paths: agent_workflows/project_context.py, agent_workflows/doctor.py, agent_workflows/cli.py, tests/test_clean_target_recognition.py
-- Item-Dependencies: executed:4gn1ka, executed:ivq0nr
-- Status: executed
-- Readiness: go-pending-approval
-- Work-Kind: bug
-- Priority: high
-- From-Backlog: kvwwt0
-- Blocks-Release: next
-- Set: cleantgt
-- Order: 3
-- Highest E allocated: 07
-- Author: opencode its_direct/pt3-claude-opus-5.5-1m-us
-- Id: fnnwj3
+## Concern
 
-## Workflow history
-- 2026-10-16 executed (aw agy run model=Gemini-3.8-Flash-High): aw agy run self-finalize: fnnwj3 verified (set cleantgt, attempt 1).
-- 2026-10-16 approved (aw set): status set to approved
-- 2026-10-15 reviewed (aw set): plan-review: revisions applied (PR-001..PR-006)
-- 2026-10-15 /plan-review (opencode its_direct/pt3-claude-opus-5.5-1m-us): APPROVE WITH REVISIONS APPLIED; PR-001, PR-002, PR-003, PR-004, PR-005, PR-006
-- 2026-10-15 to-review (aw set): authored review-ready child of Set cleantgt (orchestrator ucr3h8) from backlog kvwwt0
+Once Set `cleantgt` stops writing `<target>/.aw/`, every project-recognition predicate (`project_context._is_project_marker`, `find_project_root`, `is_project_dir`, `classify_project_dir`, `doctor.probe_environment`, `cli._collect_repo_status_details`, `cli._run_status`'s cwd fallback) answers "not a project" for an installed clean-target repository, and a lane worktree created OUTSIDE the target (Order 04 puts it under `AW_HOME/projects/<project_id>/worktrees/<id6>/`) resolves to the WRONG project: measured at HEAD `62803305b`, `find_project_root(<lane>)` is `None` (or `$HOME` when `~/.aw/config/` exists) and `resolve_project_context(target_repo=<lane>)` returns a fresh derived `project_id` with `delivery_mode: tracked`.
 
-- 2026-10-15 draft (opencode its_direct/pt3-claude-opus-5.5-1m-us): created.
+## Scope
+
+Add one pure resolver `project_context.checkout_main_root(path)` (the main worktree of `path`'s git checkout, read from the `.git` gitfile and the `commondir` file without spawning git) and make it the IDENTITY ANCHOR for a linked worktree in `project_config_dir` and in `resolve_project_context`'s derived-`project_id` fallback, so a lane shares its main checkout's home config and `project_id`; add one pure predicate `project_context.home_configured_root(path)` (true iff `project_config_dir(path)` is a home `config/project.json` whose stored `delivery_mode` is `clean-delta`); teach `find_project_root`, `is_project_dir`, `classify_project_dir`, `doctor.probe_environment`, `cli._collect_repo_status_details` and `cli._run_status` to accept it as a project marker. The lane stays its OWN working-tree root (so `aw commit` in a lane commits in the lane, as for in-repo lanes today); only its identity is shared. Outcome tests in a new `tests/test_clean_target_recognition.py`.
 
 ## Goal
 
@@ -134,7 +120,7 @@ Measured at HEAD `62803305b` with a scratch `aw install <tmp>/r --preset complet
 
 ## Spec / documentation sync
 
-- No `.spec.md` edit in this plan. Spec `20260810-1447-01` Section 4 already states a clean-target policy "can therefore leave no target `.aw/`"; this plan makes the readers consistent with that sentence rather than changing it. The Section 4/5 amendment for the whole Set is owned by Order 07 `nwporz` (brief), which records the behavior once it is end-to-end true.
+- No `.spec.md` edit in this plan. Spec `20260810-hc47zz-01` Section 4 already states a clean-target policy "can therefore leave no target `.aw/`"; this plan makes the readers consistent with that sentence rather than changing it. The Section 4/5 amendment for the whole Set is owned by Order 07 `nwporz` (brief), which records the behavior once it is end-to-end true.
 - Docstrings of `find_project_root`, `is_project_dir`, `classify_project_dir` are updated in E-04 (code documentation, not user-facing prose).
 - No CHANGELOG entry here: Order 07 writes the single Set entry.
 
@@ -145,7 +131,7 @@ Measured at HEAD `62803305b` with a scratch `aw install <tmp>/r --preset complet
 - Blocking: no
 - Status: resolved
 - Owner: plan author
-- Resolution or deferral rationale: Resolved from repository evidence: key on BOTH. `project_config_dir` returns the home dir whenever `<AW_HOME>/projects/<id>/config/project.json` exists, which `public-target-private-companion` and any custom policy can also produce, and spec `20260810-1447-01` Section 6 keeps those presets' `system` in-tree, so they still carry `<repo>/.aw` and are recognized by the existing marker. Requiring stored `delivery_mode == "clean-delta"` (the value the installer writes, measured in the scratch `project.json`: `"delivery_mode": "clean-delta"`) limits the new marker to exactly the population that has no in-repo `.aw`, and reads the stored policy as the brief requires (never a preset name, irjoga PR-003/PR-004).
+- Resolution or deferral rationale: Resolved from repository evidence: key on BOTH. `project_config_dir` returns the home dir whenever `<AW_HOME>/projects/<id>/config/project.json` exists, which `public-target-private-companion` and any custom policy can also produce, and spec `20260810-hc47zz-01` Section 6 keeps those presets' `system` in-tree, so they still carry `<repo>/.aw` and are recognized by the existing marker. Requiring stored `delivery_mode == "clean-delta"` (the value the installer writes, measured in the scratch `project.json`: `"delivery_mode": "clean-delta"`) limits the new marker to exactly the population that has no in-repo `.aw`, and reads the stored policy as the brief requires (never a preset name, irjoga PR-003/PR-004).
 
 ### OQ-02: How does an external lane find its project without a git subprocess, and does that break the submodule rule?
 

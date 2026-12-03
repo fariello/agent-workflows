@@ -1,10 +1,9 @@
+---
+subject: dvxh1p
+subject_type: ipd
+---
+<!-- aw-managed: review metadata lives in .aw/records/meta/dvxh1p.jsonl; use aw show dvxh1p; agents read .aw/AGENT_QUICKSTART.md -->
 # Review findings: ipd dvxh1p
-
-- Subject-Id: dvxh1p
-- Subject-Type: ipd
-- Reviewed-At: 2026-11-21
-- Reviewer: antigravity/gemini-4-neon-high
-- Verdict: APPROVE WITH REVISIONS APPLIED
 
 ## Round 1
 

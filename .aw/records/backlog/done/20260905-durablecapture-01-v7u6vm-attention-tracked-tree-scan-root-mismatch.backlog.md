@@ -1,13 +1,8 @@
-- Id: v7u6vm
-- Status: done
-- Set: durablecapture
-- Priority: medium
-- Work-Kind: bug
-- Summary: releases is a declared tracked tree with no scan root, so release records are invisible to aw attention; the reviews tree has no policy at all
-
-## Workflow history
-- 2026-09-18 set (aw backlog): closed by aw oc run: IPD m867ox executed (every IPD carrier is executed and this run executed .aw/records/plans/executed/20260908-durablecapture-02-m867ox-scan-the-releases-tree-the-attention-contract-already-declar.ipd.md); evidence .aw/records/plans/executed/20260908-durablecapture-02-m867ox-scan-the-releases-tree-the-attention-contract-already-declar.ipd.md
-
+---
+id: v7u6vm
+status: done
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/v7u6vm.jsonl; use `aw show v7u6vm`; agents read .aw/AGENT_QUICKSTART.md -->
 THE DEFECT. `attention_contract.TRACKED_TREES` declares five trees:
 
     ('specs', 'plans', 'research', 'backlog', 'releases')
@@ -65,6 +60,10 @@ WHAT TO DO.
 DISCOVERED WHILE investigating enforcement mechanisms for `jys5dp`. Independent of it: that item is
 about capturing known defects durably, this is about the attention view honestly covering what it
 claims to cover.
+
+## Summary
+
+releases is a declared tracked tree with no scan root, so release records are invisible to aw attention; the reviews tree has no policy at all
 
 ## RE-MEASUREMENT AND ONE CORRECTION, 2026-09-08 at HEAD a2e0438a during graduation
 

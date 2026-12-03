@@ -1,10 +1,9 @@
+---
+subject: zgxig2
+subject_type: ipd
+---
+<!-- aw-managed: review metadata lives in .aw/records/meta/zgxig2.jsonl; use aw show zgxig2; agents read .aw/AGENT_QUICKSTART.md -->
 # Review findings: ipd zgxig2
-
-- Subject-Id: zgxig2
-- Subject-Type: ipd
-- Reviewed-At: 2026-11-21
-- Reviewer: antigravity/gemini-4-neon-high
-- Verdict: APPROVE WITH REVISIONS APPLIED
 
 ## Round 1
 

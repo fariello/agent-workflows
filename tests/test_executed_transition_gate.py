@@ -216,6 +216,10 @@ class ExecutedGateEndToEndTests(unittest.TestCase):
                 ["git", "config", "user.name", "Test User"], cwd=root, check=True
             )
             (root / ".gitignore").write_text(".aw/state/\n", encoding="utf-8")
+            (root / ".aw" / "config").mkdir(parents=True, exist_ok=True)
+            (root / ".aw" / "config" / "project.json").write_text(
+                '{"metadata_schema": 2}\n', encoding="utf-8"
+            )
             (root / "init.txt").write_text("init\n", encoding="utf-8")
             subprocess.run(["git", "add", "-A"], cwd=root, check=True)
             subprocess.run(["git", "commit", "-q", "-m", "init"], cwd=root, check=True)
@@ -294,6 +298,10 @@ class ExecutedGateEndToEndTests(unittest.TestCase):
                 ["git", "config", "user.name", "Test User"], cwd=root, check=True
             )
             (root / ".gitignore").write_text(".aw/state/\n", encoding="utf-8")
+            (root / ".aw" / "config").mkdir(parents=True, exist_ok=True)
+            (root / ".aw" / "config" / "project.json").write_text(
+                '{"metadata_schema": 2}\n', encoding="utf-8"
+            )
             (root / "init.txt").write_text("init\n", encoding="utf-8")
             subprocess.run(["git", "add", "-A"], cwd=root, check=True)
             subprocess.run(["git", "commit", "-q", "-m", "init"], cwd=root, check=True)

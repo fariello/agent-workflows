@@ -157,9 +157,59 @@ def _set_from_state(st: Any) -> str | None:
     return None
 
 
+def _read_staged_state(
+    repo: Path,
+    staged_root: Path,
+    path: Path,
+    *,
+    record_type: str,
+    raw_text: str | None = None,
+) -> Any:
+    """Read metadata for a companion-staged lane artifact from ``<staged_root>/meta/<id6>.jsonl``."""
+    text = raw_text if raw_text is not None else path.read_text(encoding="utf-8")
+    cand_id6 = _am.read_mirror_id6(text)
+    if not cand_id6:
+        parts = _an.identity_parts(path.name)
+        cand_id6 = parts[3] if (parts and parts[3]) else None
+    if cand_id6 and _core.is_valid_id6(cand_id6):
+        staged_res = staged_root.resolve()
+        if (staged_res / "meta" / f"{cand_id6}.jsonl").is_file():
+            base_ctx = _am.legacy_context(repo)
+            staged_ctx = type(
+                "_StagedProdMetaCtx",
+                (),
+                {
+                    "logical_roots": {
+                        **base_ctx.logical_roots,
+                        "records": str(staged_res),
+                    },
+                    "physical_classes": getattr(base_ctx, "physical_classes", {}),
+                    "repo_root": getattr(base_ctx, "repo_root", Path(repo).resolve()),
+                    "target_repo": getattr(base_ctx, "target_repo", None),
+                },
+            )()
+            with _am.scan_once(), _am.ephemeral_if_uninitialized():
+                try:
+                    return _am.read(cand_id6, project_context=staged_ctx)
+                except Exception:
+                    pass
+    return _am.read_text(text, record_type=record_type)
+
+
 def _read_plan_state(repo: Path, path: Path, text: str | None = None) -> Any:
     """Read plan metadata via ``artifact_meta.resolve``/``read``, falling back to ``read_text``."""
+    from agent_workflows import lane_containment as _lc
+
     resolved = path.resolve()
+    staged_root = _lc.companion_staged_records_root(repo)
+    if staged_root is not None:
+        try:
+            resolved.relative_to(staged_root.resolve())
+            return _read_staged_state(
+                repo, staged_root, resolved, record_type="ipd", raw_text=text
+            )
+        except ValueError:
+            pass
     ctx, records_root, scan_repo = _meta_context(repo)
     try:
         stored = _am.stored_path(resolved, records_root, scan_repo)
@@ -272,7 +322,9 @@ def _iter_cached_plans(repo: Path) -> list[tuple[Path, Any]]:
                     rel_rec = sp.resolve().relative_to(staged_root_res).as_posix()
                 except (OSError, ValueError):
                     continue
-                st = _am.read_text(raw_text, record_type="ipd")
+                st = _read_staged_state(
+                    repo, staged_root, sp, record_type="ipd", raw_text=raw_text
+                )
                 staged_rels.add(rel_rec)
                 staged_ids.add(_plan_id_from_state(st, sp).lower())
                 staged_entries.append((sp, st))
@@ -371,9 +423,7 @@ def _find_spec_state_and_path(
                 ):
                     continue
                 try:
-                    st = _am.read_text(
-                        sp.read_text(encoding="utf-8"), record_type="spec"
-                    )
+                    st = _read_staged_state(repo, staged_root, sp, record_type="spec")
                 except OSError:
                     continue
                 if (
@@ -1180,8 +1230,8 @@ def _find_backlog_state_and_path(
                 ):
                     continue
                 try:
-                    st = _am.read_text(
-                        sp.read_text(encoding="utf-8"), record_type="backlog"
+                    st = _read_staged_state(
+                        repo, staged_root, sp, record_type="backlog"
                     )
                 except OSError:
                     continue
@@ -1621,20 +1671,25 @@ def backlog_graduate_legitimacy(
         except (OSError, ValueError):
             in_staged_lane = False
 
+    ctx, _records_root, _scan_repo = _meta_context(repo)
     if in_staged_lane and staged_root is not None:
+        # A staged-lane record's log lives under the staged records root (spec 4.2).
+        ctx = type(
+            "LegacyContext",
+            (),
+            {
+                "logical_roots": {
+                    "records": str(staged_root.resolve()),
+                    "state": ctx.logical_roots["state"],
+                },
+                "repo_root": Path(repo).resolve(),
+            },
+        )()
+    with _am.scan_once(), _am.ephemeral_if_uninitialized():
         try:
-            _, raw_history = _am.load_legacy_artifact(
-                bkl_path, staged_root, repo_root=repo
-            )
+            raw_history = _am.history(bkl_state.id6, project_context=ctx)
         except Exception:
             raw_history = []
-    else:
-        ctx, _records_root, _scan_repo = _meta_context(repo)
-        with _am.scan_once(), _am.ephemeral_if_uninitialized():
-            try:
-                raw_history = _am.history(bkl_state.id6, project_context=ctx)
-            except Exception:
-                raw_history = []
     history_rows = [row for row in raw_history if row.get("op") != "review"]
     if not history_rows:
         return [("BACKLOG-GRADUATE-LEGITIMACY", item_id6, msg)]
@@ -1646,14 +1701,31 @@ def backlog_graduate_legitimacy(
         if not re.search(r"[a-z0-9]{6}|run-[0-9a-zA-Z]+", newest):
             return [("BACKLOG-GRADUATE-LEGITIMACY", item_id6, msg)]
     else:
-        newest_ev = history_rows[-1]
-        if (
-            newest_ev.get("op") != "transition"
-            or str(newest_ev.get("to") or "").strip().lower() != "graduated"
-        ):
+        latest_append = history_rows[-1].get("append")
+        if latest_append is not None:
+            latest_tx = [
+                row for row in history_rows if row.get("append") == latest_append
+            ]
+        else:
+            latest_tx = [history_rows[-1]]
+        grad_transitions = [
+            row
+            for row in latest_tx
+            if row.get("op") == "transition"
+            and str(row.get("to") or "").strip().lower() == "graduated"
+        ]
+        if not grad_transitions:
             return [("BACKLOG-GRADUATE-LEGITIMACY", item_id6, msg)]
+        newest_ev = grad_transitions[-1]
         ev_msg = str(newest_ev.get("message") or "")
-        if not re.search(r"[a-z0-9]{6}|run-[0-9a-zA-Z]+", ev_msg):
+        tx_grad_targets = [
+            str((row.get("fields") or {}).get("graduated_to") or "")
+            for row in latest_tx
+            if isinstance(row.get("fields"), dict)
+        ]
+        if not re.search(r"[a-z0-9]{6}|run-[0-9a-zA-Z]+", ev_msg) and not any(
+            re.search(r"[a-z0-9]{6}|run-[0-9a-zA-Z]+", tgt) for tgt in tx_grad_targets
+        ):
             return [("BACKLOG-GRADUATE-LEGITIMACY", item_id6, msg)]
 
     # Clause 3: only after the handoff commit (commit ancestry check)

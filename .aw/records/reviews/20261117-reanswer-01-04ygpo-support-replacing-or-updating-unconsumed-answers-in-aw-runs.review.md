@@ -1,10 +1,9 @@
+---
+subject: 04ygpo
+subject_type: ipd
+---
+<!-- aw-managed: review metadata lives in .aw/records/meta/04ygpo.jsonl; use aw show 04ygpo; agents read .aw/AGENT_QUICKSTART.md -->
 # Review findings: ipd 04ygpo
-
-- Subject-Id: 04ygpo
-- Subject-Type: ipd
-- Reviewed-At: 2026-11-18
-- Reviewer: antigravity/gemini-4-hydrogen-high
-- Verdict: APPROVE WITH REVISIONS APPLIED
 
 ## Round 1
 

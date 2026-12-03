@@ -1,30 +1,17 @@
+---
+id: whri6h
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/whri6h.jsonl; use `aw show whri6h`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Report up-to-date and partial-update outcomes in aw index prompts human output
 
-- Date: 2026-10-14
-- Kind: child
-- Concern: `prompts_index.run_index` compares `new_json` and `new_md` against disk (`json_changed` and `md_changed`) and skips writing unchanged files, and its `--agent`/`--json` branch (`artifact_core.emit_index_write_result`) reports `wrote`, `up to date`, or `updated` accordingly, but its human output branch ignores both flags and unconditionally prints `wrote INDEX.json (N prompts)` and `wrote INDEX.md` on every run (re-measured at review through `tests.conformance_matrix.run_cli(["index", "prompts"], ...)` on the `_setup_fixture_for_verb` fixture: first run, unchanged second run, `INDEX.md`-only edit, and `INDEX.json`-only edit all printed `wrote INDEX.json (1 prompts)\nwrote INDEX.md\n`, while `plans` and `research` printed `wrote`, `up to date`, and the two `updated` lines), unlike `plans_index.run_index` and `research_index.run_index` which render the four `(json_changed, md_changed)` states (`wrote`, `up to date`, and `updated` for `INDEX.md` or `INDEX.json` alone) with the repo-relative directory prefix via `Term.status_256`.
-- Scope: Update the human output block of `prompts_index.run_index` in `agent_workflows/prompts_index.py` to render the four `(json_changed, md_changed)` outcome states (`up to date`, `wrote`, and `updated` for `INDEX.md` or `INDEX.json`) with `Term(color=_color)` and the styled repo-relative prompts directory prefix matching `plans_index.run_index` and `research_index.run_index`; add in-process change-detection and ANSI/outcome-word tests in `tests/test_prompts_index.py`; update `HUMAN_FIRST_RUN["prompts"]` and `HUMAN_SECOND_RUN["prompts"]` and add partial-update human subprocess assertions in `tests/test_index_write_agent_records.py`; and record the fix in `CHANGELOG.md`.
-- Scope-Paths: agent_workflows/prompts_index.py, tests/test_prompts_index.py, tests/test_index_write_agent_records.py, CHANGELOG.md, .aw/records/plans/pending/20261014-promptidxword-01-whri6h-report-up-to-date-and-partial-update-outcomes-in-aw-index-pr.ipd.md
-- Item-Dependencies: none
-- Status: executed
-- Readiness: go-pending-approval
-- Work-Kind: bug
-- Priority: low
-- From-Backlog: vcqobe
-- Blocks-Release: next
-- Set: promptidxword
-- Order: 1
-- Highest E allocated: 04
-- Author: Antigravity
-- Id: whri6h
+## Concern
 
-## Workflow history
-- 2026-10-16 executed (aw agy run model=Gemini-3.8-Flash-High): aw agy run self-finalize: whri6h verified (set promptidxword, attempt 1).
-- 2026-10-15 approved (aw set): status set to approved
-- 2026-10-15 reviewed (aw set): /plan-review (opencode model=its_direct/pt3-claude-opus-5.5-1m-us): APPROVE WITH REVISIONS APPLIED; PR-001..PR-006. Record: .aw/records/reviews/20261014-promptidxword-01-whri6h-report-up-to-date-and-partial-update-outcomes-in-aw-index-pr.review.md Round 1
-- 2026-10-14 to-review (aw set): status set to to-review
+`prompts_index.run_index` compares `new_json` and `new_md` against disk (`json_changed` and `md_changed`) and skips writing unchanged files, and its `--agent`/`--json` branch (`artifact_core.emit_index_write_result`) reports `wrote`, `up to date`, or `updated` accordingly, but its human output branch ignores both flags and unconditionally prints `wrote INDEX.json (N prompts)` and `wrote INDEX.md` on every run (re-measured at review through `tests.conformance_matrix.run_cli(["index", "prompts"], ...)` on the `_setup_fixture_for_verb` fixture: first run, unchanged second run, `INDEX.md`-only edit, and `INDEX.json`-only edit all printed `wrote INDEX.json (1 prompts)\nwrote INDEX.md\n`, while `plans` and `research` printed `wrote`, `up to date`, and the two `updated` lines), unlike `plans_index.run_index` and `research_index.run_index` which render the four `(json_changed, md_changed)` states (`wrote`, `up to date`, and `updated` for `INDEX.md` or `INDEX.json` alone) with the repo-relative directory prefix via `Term.status_256`.
 
-- 2026-10-14 draft (Antigravity): created from backlog item `vcqobe`.
+## Scope
+
+Update the human output block of `prompts_index.run_index` in `agent_workflows/prompts_index.py` to render the four `(json_changed, md_changed)` outcome states (`up to date`, `wrote`, and `updated` for `INDEX.md` or `INDEX.json`) with `Term(color=_color)` and the styled repo-relative prompts directory prefix matching `plans_index.run_index` and `research_index.run_index`; add in-process change-detection and ANSI/outcome-word tests in `tests/test_prompts_index.py`; update `HUMAN_FIRST_RUN["prompts"]` and `HUMAN_SECOND_RUN["prompts"]` and add partial-update human subprocess assertions in `tests/test_index_write_agent_records.py`; and record the fix in `CHANGELOG.md`.
 
 ## Goal
 

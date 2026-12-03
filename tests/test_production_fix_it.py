@@ -30,9 +30,11 @@ from typing import Any
 from unittest import mock
 
 from agent_workflows import (
+    artifact_meta as _meta,
     runner_shared as rs,
     runner_stop,
 )
+from agent_workflows.migrations import chain as _chain
 from tests.record_builder import RecordBuilder
 from tests.test_production_correction_turn import (
     _HOSTS,
@@ -45,11 +47,16 @@ def _make_test_repo(path: Path) -> Path:
     from tests.repo_template import copy_template_repo
 
     copy_template_repo(path)
+    _chain.write_metadata_schema(path, 2)
     (path / "README.md").write_text("# Test Repo\n", encoding="utf-8")
     (path / ".gitignore").write_text(
         ".aw/records/runs/\n.aw/worktrees/\n.aw/state/\n", encoding="utf-8"
     )
-    subprocess.run(["git", "add", "README.md", ".gitignore"], cwd=path, check=True)
+    subprocess.run(
+        ["git", "add", "README.md", ".gitignore", ".aw/config/project.json"],
+        cwd=path,
+        check=True,
+    )
     subprocess.run(["git", "commit", "-qm", "initial commit"], cwd=path, check=True)
     return path
 
@@ -117,7 +124,19 @@ Validation-state rule: inspect evidence.
 ## Approval and execution gate
 - None.
 """
-    content = RecordBuilder().plan(
+    meta_log = repo / ".aw" / "records" / "meta" / f"{id6}.jsonl"
+    if meta_log.exists():
+        ctx = _meta.legacy_context(repo)
+        st = _meta.read(id6, project_context=ctx)
+        if st.status != status:
+            _meta.append(
+                id6,
+                [{"op": "transition", "from": st.status, "to": status}],
+                project_context=ctx,
+                actor={"tool": "test"},
+            )
+        return file_path
+    built = RecordBuilder(repo).plan(
         id6=id6,
         plan_role="child",
         title=f"Test Child Plan {id6}",
@@ -137,11 +156,9 @@ Validation-state rule: inspect evidence.
         history=[f"- 2026-10-04 {status} (test): created."],
         raw_fields={"Concern": "Test child concern.", "Scope": "Test child scope."},
         body=body,
-        text_only=True,
     )
-    assert isinstance(content, str)
-    file_path.write_text(content, encoding="utf-8")
-    return file_path
+    assert isinstance(built, Path)
+    return built
 
 
 def _write_orchestrator_plan(
@@ -232,7 +249,26 @@ def _write_orchestrator_plan(
             "",
         ]
     )
-    content = RecordBuilder().plan(
+    meta_log = repo / ".aw" / "records" / "meta" / f"{id6}.jsonl"
+    if meta_log.exists():
+        ctx = _meta.legacy_context(repo)
+        st = _meta.read(id6, project_context=ctx)
+        events: list[dict[str, Any]] = []
+        if st.status != status:
+            events.append({"op": "transition", "from": st.status, "to": status})
+        if readiness is not None and st.fields.get("readiness") != readiness:
+            events.append(
+                {
+                    "op": "review",
+                    "review_kind": "gate",
+                    "round": 1,
+                    "readiness": readiness,
+                }
+            )
+        if events:
+            _meta.append(id6, events, project_context=ctx, actor={"tool": "test"})
+        return file_path
+    built = RecordBuilder(repo).plan(
         id6=id6,
         plan_role="orchestrator",
         title=f"Test Orchestrator {id6}",
@@ -256,11 +292,9 @@ def _write_orchestrator_plan(
             "Scope": "Test orchestrator scope.",
         },
         body="\n".join(body_lines),
-        text_only=True,
     )
-    assert isinstance(content, str)
-    file_path.write_text(content, encoding="utf-8")
-    return file_path
+    assert isinstance(built, Path)
+    return built
 
 
 class TestProductionFixIt(unittest.TestCase):

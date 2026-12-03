@@ -1,11 +1,10 @@
+---
+subject: rtvdak
+subject_type: ipd
+ref: 20260930-reqids-02
+---
+<!-- aw-managed: review metadata lives in .aw/records/meta/rtvdak.jsonl; use aw show rtvdak; agents read .aw/AGENT_QUICKSTART.md -->
 # Review findings: plan rtvdak
-
-- Subject-Id: rtvdak
-- Subject-Type: ipd
-- Reviewed-At: 2026-10-01
-- Reviewer: opencode/its_direct/pt3-claude-opus-5-1m-us
-- Verdict: APPROVE WITH REVISIONS APPLIED
-- Findings: PR-001 (HIGH, fixed), PR-002 (MEDIUM, fixed), PR-003 (MEDIUM, fixed), PR-004 (MEDIUM, fixed), PR-005 (LOW, fixed)
 
 ## Round 1
 

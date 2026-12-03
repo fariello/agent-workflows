@@ -1,31 +1,17 @@
+---
+id: 7dcpe1
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/7dcpe1.jsonl; use `aw show 7dcpe1`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Remove absolute repo_root from aw index --check --json data while preserving diagnostic path relativization
 
-- Date: 2026-10-14
-- Kind: child
-- Concern: aw index <type> --check --json machine-output leak posture and diagnostic path relativization
-- Scope: Add an out-of-band repo_root attribute on CommandResult so Diagnostic.to_dict, Change.to_dict, Evidence.to_dict, and HumanRenderer resolve repo_root without requiring data["repo_root"]; remove "repo_root" and non-human "human_rendered" from emit_index_check_result data while normalizing drift diagnostic locations against repo_root; pass repo_root out of band on emit_index_write_result without changing its data keys.
-- Scope-Paths: agent_workflows/result_types.py, agent_workflows/renderers.py, agent_workflows/artifact_core.py, tests/test_index_check_agent_records.py, CHANGELOG.md
-- Item-Dependencies: none
-- Status: executed
-- Readiness: go-pending-approval
-- From-Backlog: aavf6a
-- Blocks-Release: next
-- Work-Kind: bug
-- Priority: low
-- Set: idxjsonroot
-- Order: 1
-- Highest E allocated: 04
-- Author: Antigravity Agent
-- Id: 7dcpe1
+## Concern
 
-## Workflow history
-- 2026-10-16 executed (aw agy run model=Gemini-3.8-Flash-High): aw agy run self-finalize: 7dcpe1 verified (set idxjsonroot, attempt 1).
-- 2026-10-15 approved (aw set): status set to approved
-- 2026-10-15 reviewed (aw set): plan-review applied revisions
-- 2026-10-15 /plan-review (opencode/its_direct/pt3-claude-opus-5.5-1m-us): APPROVE WITH REVISIONS APPLIED; PR-001, PR-002, PR-003, PR-004, PR-005, PR-006
-- 2026-10-14 to-review (aw set): status set to to-review
+aw index <type> --check --json machine-output leak posture and diagnostic path relativization
 
-- 2026-10-14 draft (Antigravity Agent): created.
+## Scope
+
+Add an out-of-band repo_root attribute on CommandResult so Diagnostic.to_dict, Change.to_dict, Evidence.to_dict, and HumanRenderer resolve repo_root without requiring data["repo_root"]; remove "repo_root" and non-human "human_rendered" from emit_index_check_result data while normalizing drift diagnostic locations against repo_root; pass repo_root out of band on emit_index_write_result without changing its data keys.
 
 ## Goal
 

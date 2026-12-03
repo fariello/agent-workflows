@@ -1,11 +1,13 @@
+---
+subject: xbwq8n
+subject_type: ipd
+---
+<!-- aw-managed: review metadata lives in .aw/records/meta/xbwq8n.jsonl; use aw show xbwq8n; agents read .aw/AGENT_QUICKSTART.md -->
 # Review: canonical run-root analytics namespace and discovery isolation (child xbwq8n, Set runanalytics)
 
-- Subject-Id: xbwq8n
-- Subject-Type: ipd
-- Reviewed-At: 2026-09-08
-- Reviewer: opencode/its_direct/pt3-claude-opus-5-1m-us
-- Verdict: APPROVE WITH REVISIONS APPLIED
-- Readiness: go-pending-approval
+## Readiness
+
+go-pending-approval
 
 ## Round 1
 

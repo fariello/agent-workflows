@@ -1,29 +1,17 @@
+---
+id: rempo8
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/rempo8.jsonl; use `aw show rempo8`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Lock TrialResult.to_dict and RunnerAdapter.adapter_digest behavior into the core tier
 
-- Date: 2026-10-23
-- Kind: child
-- Concern: Backlog item `l9ssp6` (Set `trimgap`, group 13 of the `wo21z5` `## Filing plan`, remedy "investigate probe") carries two keys of `agent_workflows/benchmark_runners.py` that the `wo21z5` budget probe recorded `unprovable` with reason "control survived; overwrote 1": `TrialResult.to_dict` and `RunnerAdapter.adapter_digest`, operator `return-none`, control `tests/test_benchmark_runners_reports.py`. Re-measured at authoring HEAD `9f9c6d625` (F-01): a `return-none` mutant of each SURVIVES both test files that touch the benchmark runner (`tests/test_benchmark_runners_reports.py`, `tests/test_benchmark_corpus.py`) under the full non-slow selection, so the gap is not core-tier membership: no test anywhere asserts on what either key returns. The probe itself is applicable (the operator applies, and each key returns a concrete non-None value a test can read, F-02, F-03). Both keys are on the benchmark report path in production: `BenchmarkRunRecord.to_dict` serializes every trial with `t.to_dict()`, and every `RunnerDouble.run_trial` and `execute_live_runner` manifest is stamped with `adapter.adapter_digest()`.
-- Scope: Add ONE new core-marked test module, `tests/test_benchmark_runner_payloads.py`, that drives the two keys through their public objects (`RunnerAdapter`, `RunnerDouble.run_trial`, `TrialResult`) and asserts on the returned digest and dict, then probes each key with `tools/mutation_probe.py` under a `-m core` selection to prove the routine gate now kills the mutants. EXCLUDES any production-code change; EXCLUDES other `benchmark_runners.py` keys (`TrialResult.is_success`, `is_pending`, `is_completed`, `get_adapter`, `RunnerAdapter.build_rerun_command`, the `__init__` keys) which are not in this item; EXCLUDES the sibling benchmark keys owned by plans `1z19cn` (`cell_key`, `MetricSummary.to_dict`, `GateEvaluationResult.to_dict`) and `ya0h23` (manifest digests); EXCLUDES restoring deleted tests verbatim from `19313eed^`.
-- Scope-Paths: tests/test_benchmark_runner_payloads.py
-- Item-Dependencies: none
-- Status: executed
-- Readiness: go-pending-approval
-- Work-Kind: chore
-- Priority: low
-- From-Backlog: l9ssp6
-- Set: trimgap
-- Order: 37
-- Highest E allocated: 04
-- Author: opencode
-- Id: rempo8
+## Concern
 
-## Workflow history
-- 2026-10-24 executed (aw agy run model=Gemini-3.8-Flash-High): aw agy run self-finalize: rempo8 verified (set trimgap, attempt 1).
-- 2026-10-24 approved (aw set): status set to approved
-- 2026-10-24 reviewed (aw set): /plan-review (opencode/its_direct/pt3-claude-opus-5.5-1m-us): APPROVE WITH REVISIONS APPLIED; PR-001, PR-002. Re-verified F-01 at HEAD `fa3959eaf` (`adapter_digest` return-none still `survived`, `mutant_failing: 0`) and every F-03 value by direct call.
+Backlog item `l9ssp6` (Set `trimgap`, group 13 of the `wo21z5` `## Filing plan`, remedy "investigate probe") carries two keys of `agent_workflows/benchmark_runners.py` that the `wo21z5` budget probe recorded `unprovable` with reason "control survived; overwrote 1": `TrialResult.to_dict` and `RunnerAdapter.adapter_digest`, operator `return-none`, control `tests/test_benchmark_runners_reports.py`. Re-measured at authoring HEAD `9f9c6d625` (F-01): a `return-none` mutant of each SURVIVES both test files that touch the benchmark runner (`tests/test_benchmark_runners_reports.py`, `tests/test_benchmark_corpus.py`) under the full non-slow selection, so the gap is not core-tier membership: no test anywhere asserts on what either key returns. The probe itself is applicable (the operator applies, and each key returns a concrete non-None value a test can read, F-02, F-03). Both keys are on the benchmark report path in production: `BenchmarkRunRecord.to_dict` serializes every trial with `t.to_dict()`, and every `RunnerDouble.run_trial` and `execute_live_runner` manifest is stamped with `adapter.adapter_digest()`.
 
-- 2026-10-23 to-review (opencode): authored from backlog `l9ssp6` (group 13). Re-probed both keys at HEAD `9f9c6d625` against both benchmark-runner test files (both `survived`, `mutant_failing: 0`) and measured the concrete values the new tests assert on before writing expected outcomes.
-- 2026-10-24 draft (opencode): created.
+## Scope
+
+Add ONE new core-marked test module, `tests/test_benchmark_runner_payloads.py`, that drives the two keys through their public objects (`RunnerAdapter`, `RunnerDouble.run_trial`, `TrialResult`) and asserts on the returned digest and dict, then probes each key with `tools/mutation_probe.py` under a `-m core` selection to prove the routine gate now kills the mutants. EXCLUDES any production-code change; EXCLUDES other `benchmark_runners.py` keys (`TrialResult.is_success`, `is_pending`, `is_completed`, `get_adapter`, `RunnerAdapter.build_rerun_command`, the `__init__` keys) which are not in this item; EXCLUDES the sibling benchmark keys owned by plans `1z19cn` (`cell_key`, `MetricSummary.to_dict`, `GateEvaluationResult.to_dict`) and `ya0h23` (manifest digests); EXCLUDES restoring deleted tests verbatim from `19313eed^`.
 
 ## Goal
 

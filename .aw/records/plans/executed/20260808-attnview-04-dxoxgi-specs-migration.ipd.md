@@ -1,22 +1,17 @@
+---
+id: dxoxgi
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/dxoxgi.jsonl; use `aw show dxoxgi`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: specs status and history migration (Set attnview, Order 4)
 
-- Date: 2026-08-08
-- Kind: child
-- Concern: bring the existing specs corpus into conformance with the new specs contract (bare-enum `- Status:` + `## Workflow history`) via the `aw specs` verbs, WITHOUT moving any file, so `aw attention --check` passes clean on the repo's specs and the specs blind spot the whole Set targets is actually closed.
-- Scope: a one-time normalization of the existing specs under `.agents/docs/specs/` using `aw specs set`/`note` (Order 02): map each free-form prose status to a bare enum token, add a `## Workflow history` section where missing, and add typed gates to any `deferred` spec. Preserve every repository-relative path (specs stay flat). Does NOT change spec DESIGN content, does NOT touch other trees. Requires Orders 01, 02, 03 executed.
-- Status: executed
-- Set: attnview
-- Order: 4
-- Highest E allocated: 05
-- Author: opencode (its_direct/pt3-claude-opus-4.8-1m-us)
-- Id: dxoxgi
+## Concern
 
-## Workflow history
+bring the existing specs corpus into conformance with the new specs contract (bare-enum `- Status:` + `## Workflow history`) via the `aw specs` verbs, WITHOUT moving any file, so `aw attention --check` passes clean on the repo's specs and the specs blind spot the whole Set targets is actually closed.
 
-- 2026-08-08 draft (opencode (its_direct/pt3-claude-opus-4.8-1m-us)): created. Child of Set `attnview`, authored from the approved spec F7/A9 and Section 7 normalization guidance; requires the Order 02 verbs and the Order 03 checker.
-- 2026-08-08 reviewed /plan-review (opencode its_direct/pt3-claude-opus-4.8-1m-us): APPROVE WITH REVISIONS APPLIED. FIXED L4-01 (corpus is 10 specs not "~8"; E-01 enumerates ALL), L4-02 (specs with both `- Status: approved` and `- Implemented: SHIPPED` map to `implemented`/done, evidence cited, the free-form bullet folded into history), L4-03 (added the self-contradictory `20260802-1904-01` APPROVED-vs-"remains a draft" case to the blocking OQ-01 for human arbitration at the E-02 gate), L4-04 (do not assume `--approved-by`/`--evidence` flag names; consume Order 02's mechanism; re-normalize THIS approved spec's trailing-prose bullet through the verb; STOP if the verb cannot set approved/implemented via a human token), L4-05 (idempotency: re-run adds no duplicate history / no re-wrap), L4-06 (handle the bare-prose and wrapped-bullet status cases), L4-07 (E-04 reworded to the non-overlapping residual). Status draft -> reviewed.
-- 2026-08-08 approved (human maintainer): "Approved all. Go." Status reviewed -> approved; cleared for execution via ipd-lifecycle.
-- 2026-08-08 executed (opencode its_direct/pt3-claude-opus-4.8-1m-us): migrated all 10 specs to the bare-enum Status + Workflow history via the new aw specs migrate verb, per the human-arbitrated OQ-01 mapping (6 implemented incl. 4 Canonical, 2 deferred with artifact/TODO.md gates, 1 implementing, 1 to-review). Paths preserved (0 renames). Surfaced+fixed a validator false-positive (body gate/status examples; metadata-block scoping, commit 6bb2a42). aw specs check + aw attention --check clean on the specs tree. E-01..E-05 performed; V-01..V-05 pass. Full suite Ran 714 tests OK (skipped=1); leak-clean. Commits 7135e9f (verb), 6bb2a42 (fix), ebae031 (migrated specs).
+## Scope
+
+a one-time normalization of the existing specs under `.agents/docs/specs/` using `aw specs set`/`note` (Order 02): map each free-form prose status to a bare enum token, add a `## Workflow history` section where missing, and add typed gates to any `deferred` spec. Preserve every repository-relative path (specs stay flat). Does NOT change spec DESIGN content, does NOT touch other trees. Requires Orders 01, 02, 03 executed.
 
 ## Goal
 
@@ -39,7 +34,7 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
 
 ### Task group 2: apply via the owner verbs
 
-- [x] E-03 for each spec, run `aw specs set <path> --status <target> [--gate-* ...] --message "attnview migration: normalize status to the closed enum"`, supplying the approval token / evidence citation via WHATEVER mechanism Order 02 actually implements (per Order 01 OQ10; do NOT assume `--approved-by`/`--evidence` flag names) where the confirmed target is `approved`/`implemented`, so each write goes through the validating verb and records history; NO file is renamed or moved. IDEMPOTENCY: for a spec already carrying a bare-enum `- Status:` + a conformant `## Workflow history`, the verb must be a no-op or append at most one migration record; re-running the migration must NOT duplicate history or re-wrap a conformant bullet. Note THIS spec (`20260808-1945-01`) already `approved` but with trailing prose on its `- Status:` bullet must be re-normalized to bare `approved` THROUGH the verb (token re-supplied), not hand-edited. If Order 02's `set` cannot set `approved`/`implemented` for the already-approved/shipped specs via a human-token path, STOP at E-02 and report.
+- [x] E-03 for each spec, run `aw specs set <path> --status <target> [--gate-* ...] --message "attnview migration: normalize status to the closed enum"`, supplying the approval token / evidence citation via WHATEVER mechanism Order 02 actually implements (per Order 01 OQ10; do NOT assume `--approved-by`/`--evidence` flag names) where the confirmed target is `approved`/`implemented`, so each write goes through the validating verb and records history; NO file is renamed or moved. IDEMPOTENCY: for a spec already carrying a bare-enum `- Status:` + a conformant `## Workflow history`, the verb must be a no-op or append at most one migration record; re-running the migration must NOT duplicate history or re-wrap a conformant bullet. Note THIS spec (`20260808-9143a1-01`) already `approved` but with trailing prose on its `- Status:` bullet must be re-normalized to bare `approved` THROUGH the verb (token re-supplied), not hand-edited. If Order 02's `set` cannot set `approved`/`implemented` for the already-approved/shipped specs via a human-token path, STOP at E-02 and report.
   - Depends on: E-02
   - Expected outcome: every spec carries a bare-enum `- Status:` + an appended history record; paths unchanged; re-run is idempotent.
   - Execution state: performed
@@ -59,7 +54,7 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
 
 - The migration MUST use the Order 02 verbs (not hand edits) so every change is validated and self-records history; this dogfoods `aw specs`.
 - G8/A9: preserve every repository-relative path; specs stay flat (no disposition subdirs).
-- This spec (`20260808-1945-01`) is itself already `approved`; the migration normalizes the OTHER specs and leaves this one consistent.
+- This spec (`20260808-9143a1-01`) is itself already `approved`; the migration normalizes the OTHER specs and leaves this one consistent.
 
 ## Findings
 
@@ -105,7 +100,7 @@ The migration itself is the spec-sync (it brings specs into contract conformance
 Validation-state rule: inspect evidence in a separate pass. Do not mark a `V-*` item complete from memory or from the matching execution checkmark.
 
 - [x] V-01 validates E-01
-  - Required evidence: the old->new status map lists EVERY spec under `.agents/docs/specs/` (the verified count, 10 at authoring) with its current prose status and target enum token + any gate; the dual `- Status: approved` + `- Implemented: SHIPPED` specs are mapped to `implemented`; the bare-prose (`20260715-1722-01`) and wrapped-bullet (`20260706-0000-01`) and self-contradictory (`20260802-1904-01`) cases are each flagged.
+  - Required evidence: the old->new status map lists EVERY spec under `.agents/docs/specs/` (the verified count, 10 at authoring) with its current prose status and target enum token + any gate; the dual `- Status: approved` + `- Implemented: SHIPPED` specs are mapped to `implemented`; the bare-prose (`20260715-4qkg03-01`) and wrapped-bullet (`20260706-s28026-01`) and self-contradictory (`20260802-wq0s7h-01`) cases are each flagged.
   - Observed evidence: all 10 specs enumerated and mapped (recorded in OQ-01, resolved): pip-distribution/agent-comms/ipd-spec/ipd-structure -> implemented+Canonical:true; artifact-organization/plans-adopter -> implemented (Implemented: line folded to history); external-delivery/clean-delta -> deferred (Gate-Kind: artifact, Gate-Ref: TODO.md); attention-registry -> implementing; prompt-purity -> to-review. The dual-line, bare-prose (agent-comms), and self-contradictory (ipd-structure) cases were each handled specially.
   - Result: pass
 - [x] V-02 validates E-02

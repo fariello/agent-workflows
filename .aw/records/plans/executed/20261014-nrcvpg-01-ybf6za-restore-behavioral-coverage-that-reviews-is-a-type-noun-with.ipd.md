@@ -1,29 +1,17 @@
+---
+id: ybf6za
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/ybf6za.jsonl; use `aw show ybf6za`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Restore behavioral coverage that reviews is a type noun with no backend and no status lifecycle
 
-- Date: 2026-10-14
-- Kind: child
-- Concern: Commit `19313eed` deleted `tests/test_awcmdsurf_vocab_and_parsers.py`, and with it `DerivedVocabularyTests.test_reviews_has_no_backend_and_no_status_lifecycle`, the only test that `reviews` (an accepted type noun since the `wslayout` union ruling) stays OUT of `artifact_types.TYPE_BACKENDS` and OUT of `selectors.KNOWN_PRIMARY_TYPES`. Executed plan `ev7t1w` recorded that site as S-04 RETIRE-UNGUARDED. A regression is silent: a `reviews` backend would let `aw rename|group|index reviews` mutate review records that have no lifecycle, and a `reviews` primary type would make the plan-selector diagnostics and `run_selection_policy` treat a review as a selectable work item.
-- Scope: Add one new behavioral test module that drives the real CLI router and the real public helpers (`artifact_types.backend_name`/`resolve_backend`, `selectors.resolve`, `runner_shared.describe_unresolved_plan_selector`) against a temporary git repository holding a real `.review.md` record, plus a comment-only repoint of the `artifact_types.py` module docstring that says "no live guard currently asserts this". No production behavior change.
-- Scope-Paths: tests/test_reviews_type_noun_surface.py, agent_workflows/artifact_types.py, .aw/records/plans/pending/20261014-nrcvpg-01-ybf6za-restore-behavioral-coverage-that-reviews-is-a-type-noun-with.ipd.md
-- Item-Dependencies: none
-- Status: executed
-- Readiness: go-pending-approval
-- Work-Kind: chore
-- Priority: low
-- From-Backlog: nrcvpg
-- Set: nrcvpg
-- Order: 1
-- Highest E allocated: 04
-- Author: opencode
-- Id: ybf6za
+## Concern
 
-## Workflow history
-- 2026-10-16 executed (aw agy run model=Gemini-3.8-Flash-High): aw agy run self-finalize: ybf6za verified (set nrcvpg, attempt 1).
-- 2026-10-15 approved (aw set): status set to approved
-- 2026-10-15 reviewed (aw set): /plan-review (opencode model=its_direct/pt3-claude-opus-5.5-1m-us): APPROVE WITH REVISIONS APPLIED; PR-001..PR-005. Record: .aw/records/reviews/20261014-nrcvpg-01-ybf6za-restore-behavioral-coverage-that-reviews-is-a-type-noun-with.review.md Round 1
+Commit `19313eed` deleted `tests/test_awcmdsurf_vocab_and_parsers.py`, and with it `DerivedVocabularyTests.test_reviews_has_no_backend_and_no_status_lifecycle`, the only test that `reviews` (an accepted type noun since the `wslayout` union ruling) stays OUT of `artifact_types.TYPE_BACKENDS` and OUT of `selectors.KNOWN_PRIMARY_TYPES`. Executed plan `ev7t1w` recorded that site as S-04 RETIRE-UNGUARDED. A regression is silent: a `reviews` backend would let `aw rename|group|index reviews` mutate review records that have no lifecycle, and a `reviews` primary type would make the plan-selector diagnostics and `run_selection_policy` treat a review as a selectable work item.
 
-- 2026-10-15 draft (opencode): created.
-- 2026-10-14 to-review (opencode its_direct/pt3-claude-opus-5.5-1m-us): authored from backlog `nrcvpg`; review-ready. Every behavior the tests will assert was measured in this lane before authoring (Findings F-02..F-04).
+## Scope
+
+Add one new behavioral test module that drives the real CLI router and the real public helpers (`artifact_types.backend_name`/`resolve_backend`, `selectors.resolve`, `runner_shared.describe_unresolved_plan_selector`) against a temporary git repository holding a real `.review.md` record, plus a comment-only repoint of the `artifact_types.py` module docstring that says "no live guard currently asserts this". No production behavior change.
 
 ## Goal
 

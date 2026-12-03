@@ -1,28 +1,17 @@
+---
+id: ex539u
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/ex539u.jsonl; use `aw show ex539u`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Comms broker discovery registry of live OpenCode targets (filesystem descriptor, mDNS optional)
 
-- Date: 2026-09-24
-- Kind: child
-- Concern: Child 01 (`nomhl1`) makes the broker take an explicit `--target-url`, because an OpenCode instance's server port is ephemeral by default (`opencode serve --help`: "--port ... [default: 0]") and nothing records which instance serves which agent. Backlog `lbhmi3` ("agent-comms IPD 4: broker discovery/registry of live targets (mDNS/attach + filesystem fallback)") closes that gap. The spec's Deferred list names it: "Discovery/registry (mDNS / attach / filesystem descriptor), cross-instance reachability."
-- Scope: IN: a same-box FILESYSTEM registry. An opted-in instance's operator (or a wrapper) writes a small JSON descriptor into `untracked/registry/` via `python3 -m agent_workflows.comms_broker register --agent <proj.agent> --url <loopback url> --mode tui|headless [--session <id>]`; the broker gains `--target-agent` resolution from that registry, verifying liveness with `GET /global/health` and that `GET /path` `directory` matches the repo root before nudging. Stale descriptors are skipped and reported, never deleted by the broker. OUT: mDNS browsing (no stdlib mDNS client; see Deferred), cross-box reachability, auto-registration from inside OpenCode (would need a plugin), any change to the envelope or ack enum.
-- Scope-Paths: agent_workflows/comms_broker.py, tests/test_comms_broker_registry.py, .aw/records/specs/implemented/20260715-1722-01-agent-comms-convention.spec.md
-- Item-Dependencies: executed:nomhl1
-- Status: executed
-- Readiness: go-pending-approval
-- Work-Kind: feature
-- Priority: low
-- From-Backlog: lbhmi3
-- Set: commsbroker
-- Order: 2
-- Highest E allocated: 10
-- Author: opencode/its_direct/pt3-claude-opus-5.5-1m-us
-- Id: ex539u
+## Concern
 
-## Workflow history
-- 2026-09-26 executed (aw agy run model=gemini-3.7-flash-high): aw agy run self-finalize: ex539u verified (set commsbroker, attempt 1).
-- 2026-09-25 approved (aw set): status set to approved
+Child 01 (`nomhl1`) makes the broker take an explicit `--target-url`, because an OpenCode instance's server port is ephemeral by default (`opencode serve --help`: "--port ... [default: 0]") and nothing records which instance serves which agent. Backlog `lbhmi3` ("agent-comms IPD 4: broker discovery/registry of live targets (mDNS/attach + filesystem fallback)") closes that gap. The spec's Deferred list names it: "Discovery/registry (mDNS / attach / filesystem descriptor), cross-instance reachability."
 
-- 2026-09-25 reviewed (opencode/its_direct/pt3-claude-opus-5-1m-us): /plan-review round 1: APPROVE WITH REVISIONS APPLIED; readiness GO - PENDING HUMAN APPROVAL. 6 findings PR-901..PR-906, all FIXED; 5 decisions D-1..D-5 recorded; `aw ipd lint` conforming at `--phase author` before review and at `--phase review-finalize` after. F-1's two route schemas, F-2's `import zeroconf` failure and the stdlib-only dependency claim were all re-verified and HOLD, as were `comms.BROKER_ACK_STATES` containing both failure states and `comms.ack_writer_for` returning `broker` for each. THE FINDING THAT RESHAPED THE PLAN is PR-901: a descriptor is UNTRUSTED INPUT and E-03 opened two NEW outbound sockets to it with no policy. `untracked/registry/` is gitignored and locally writable, so a descriptor's `url` flows from an unvetted file into `/global/health` and `/path`, while child 01 guards its one outbound call with `url_policy_refusal` PLUS a redirect-refusing opener whose own review recorded that a bare entry check misses a `302 Location: http://evil/` from a loopback server; E-03 named neither symbol (E-01 said only 'the same check child 01 added') and trusted registration-time validation for a file that may since have been replaced. Both calls now route through the shipped policy and opener, E-03 re-validates on read, and E-08 adds four trust-boundary cases whose evidence is the fixture's ZERO-request count, because an unguarded resolver that connects and then fails returns the same ack state as a guarded one that never connects. SECOND, PR-902: `/path` returns BOTH `directory` and `worktree` (F-1 records both) and the plan compared one with no stated reason - measured, THREE live worktrees of this repo run simultaneously sharing one `worktree` value while each has its own `directory` and its own comms lane, so comparing the wrong key would let a broker in one lane nudge another lane's instance; E-04 now fixes `directory` as authoritative, puts the reason in the docstring, and is verified by a sibling fixture sharing the `worktree` value. THIRD, PR-903: E-04's failure ack had no message and no idempotence rule - `comms.ack_filename` REQUIRES a msg-id while a resolution failure is a property of the target, and at child 01's 10-second default a target down for an hour would rewrite one ack about 360 times against a sibling plan's already-pinned non-rewrite invariant; E-06 defines one ack per eligible message with no rewrite, verified by two `st_mtime_ns` values. Also fixed: the conventions bullet described the comms dir by an existence fallback that child 01's review explicitly corrected to `engine.resolve_target_layout` plus `_record_scaffold_dirs`; the descriptor-writer trust question is now an explicit Deferred row with its bounded consequence stated (a misdirected CONTENT-FREE nudge, never a payload disclosure, because the broker is payload-blind); and the gate gained its approval statement, per-symbol scope fence, honesty rule naming the three fakeable claims, stop conditions and conditional finalize ownership. Recorded as verified-and-unchanged: the filesystem-over-mDNS choice, the never-delete-a-stale-descriptor rule, the gitignore claim (probed in both layouts), the per-repo-root registry that bounds the flat `<agent>.json` naming, and the directory-mismatch mutation proof, which was already well designed. A pre-existing suite failure (`test_blast_radius_zero_across_pending_plans`, stranded prereq `72qlya`) is recorded so V-10 cannot absorb it.
-- 2026-09-24 to-review (opencode/its_direct/pt3-claude-opus-5.5-1m-us): Graduated from backlog lbhmi3; re-measured the OpenCode 1.18.32 `/doc` for the liveness and identity routes (`/global/health` returns `healthy`+`version`, `/path` returns `directory`) and confirmed no mDNS client is importable (`import zeroconf` fails; runtime deps are `filelock` only).
+## Scope
+
+IN: a same-box FILESYSTEM registry. An opted-in instance's operator (or a wrapper) writes a small JSON descriptor into `untracked/registry/` via `python3 -m agent_workflows.comms_broker register --agent <proj.agent> --url <loopback url> --mode tui|headless [--session <id>]`; the broker gains `--target-agent` resolution from that registry, verifying liveness with `GET /global/health` and that `GET /path` `directory` matches the repo root before nudging. Stale descriptors are skipped and reported, never deleted by the broker. OUT: mDNS browsing (no stdlib mDNS client; see Deferred), cross-box reachability, auto-registration from inside OpenCode (would need a plugin), any change to the envelope or ack enum.
 
 ## Goal
 
@@ -121,7 +110,7 @@ WHAT A FAILURE ACK ATTACHES TO. An ack is keyed on a message, a resolution failu
 - mDNS browsing of `opencode serve --mdns` instances: needs a non-stdlib client and binds 0.0.0.0 (F-2).
   - Carrier-Declined: Conflicts with the loopback-only rule and adds a dependency; revisit only if cross-box delivery is scoped.
 - Cross-box delivery and reachability.
-  - Carrier-Evidence: .aw/records/specs/implemented/20260715-1722-01-agent-comms-convention.spec.md
+  - Carrier-Evidence: .aw/records/specs/implemented/20260715-4qkg03-01-4qkg03-agent-comms-convention.spec.md
 - Automatic self-registration by an OpenCode instance (plugin or startup hook).
   - Carrier-Declined: Needs an OpenCode plugin surface this repo does not ship; explicit registration keeps the feature opt-in.
 - Pruning stale descriptors automatically.
@@ -149,7 +138,7 @@ KNOWN PRE-EXISTING SUITE FAILURE, recorded so it is not mistaken for damage this
 
 ## Spec / documentation sync
 
-- Amends `.aw/records/specs/implemented/20260715-1722-01-agent-comms-convention.spec.md` (declared in `- Scope-Paths:`), because its Deferred list names filesystem discovery and would be false once this ships.
+- Amends `.aw/records/specs/implemented/20260715-4qkg03-01-4qkg03-agent-comms-convention.spec.md` (declared in `- Scope-Paths:`), because its Deferred list names filesystem discovery and would be false once this ships.
 
 ## Open questions
 
@@ -312,7 +301,7 @@ Validation-state rule: inspect evidence in a separate pass. Do not mark a `V-*` 
     ```
   - Result: pass
 - [x] V-09 validates E-09
-  - Required evidence: paste `git diff -- .aw/records/specs/implemented/20260715-1722-01-agent-comms-convention.spec.md` showing the registry subsection, mDNS still deferred, and the note line.
+  - Required evidence: paste `git diff -- .aw/records/specs/implemented/20260715-4qkg03-01-4qkg03-agent-comms-convention.spec.md` showing the registry subsection, mDNS still deferred, and the note line.
   - Observed evidence: Verified spec diff contains Broker target registry subsection, updated Deferred list, and workflow history note.
     ```
     $ git diff -- .aw/records/specs/implemented/20260715-1722-01-agent-comms-convention.spec.md

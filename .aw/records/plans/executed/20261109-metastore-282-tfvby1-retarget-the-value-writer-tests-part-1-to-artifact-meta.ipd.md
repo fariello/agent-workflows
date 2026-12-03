@@ -1,32 +1,19 @@
+---
+id: tfvby1
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/tfvby1.jsonl; use `aw show tfvby1`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Retarget the value writer tests part 1 to artifact_meta
-
-- Date: 2026-11-09
-- Kind: child
-- Concern: Spec `4sd62s` C5 allows exactly one metadata writer (`artifact_meta`). Part 3 of the round-3 split of `k6jd6l` (Order 43, research `nj8zdp` guidance). Before Order 284 deletes the original value writers, every test that calls one must drive `artifact_meta` instead. `k6jd6l` E-08 names ten such test modules; this part takes the first five. Measured call counts at `f83159217`: `tests/test_releases_line_writers.py` 26, `tests/test_releases_sibling_line_writers_bounding.py` 18, `tests/test_blocks_release_reader_bounding.py` 8, `tests/test_backlog_metadata_duplicate_and_gate_summary.py` 1, `tests/test_research_priority.py` 4.
-- Scope: The first five of the ten test modules of `k6jd6l` E-08, retargeted to `artifact_meta.append(..., dry_run=True)` or the setter CLI, asserting on the rendered text and keeping every input case. EXCLUDES the other five (Order 283).
-- Scope-Paths: tests/test_releases_line_writers.py, tests/test_releases_sibling_line_writers_bounding.py, tests/test_blocks_release_reader_bounding.py, tests/test_backlog_metadata_duplicate_and_gate_summary.py, tests/test_research_priority.py, .aw/records/plans/pending/20261109-metastore-282-tfvby1-retarget-the-value-writer-tests-part-1-to-artifact-meta.ipd.md
-- Item-Dependencies: executed:1ajqaa, executed:59aiyh, executed:dcerjg, executed:ffceq0, executed:g5hpbb, executed:h1kfyp, executed:t4gl15
-- Status: executed
-- Readiness: go-pending-approval
-- Review-Depth: standard
-- From-Spec: 4sd62s
-- Work-Kind: feature
-- Priority: high
-- Blocks-Release: next
-- Set: metastore
-- Order: 282
-- Highest E allocated: 05
-- Author: opencode its_direct/pt3-claude-opus-5.5-1m-us
-- Id: tfvby1
 
 > Write and proofread this plan per the technical writing standard, `.aw/system/workflows/technical-writing/technical-writing.md` (`.agents/workflows/technical-writing/technical-writing.md` in a legacy-layout install), including requirement 12 (diagrams).
 
-## Workflow history
-- 2026-11-23 executed (aw oc run model=uri/its_direct/pt3-claude-opus-5.5-1m-us variant=high profile=opus): aw oc run self-finalize: tfvby1 verified (set metastore, attempt 1).
-- 2026-11-16 approved (aw set): status set to approved
+## Concern
 
-- 2026-11-14 reviewed (antigravity/gemini-3.8-flash): /plan-review (antigravity/gemini-3.8-flash): APPROVE WITH REVISIONS APPLIED; PR-001, PR-002, PR-003, PR-004.
-- 2026-11-09 to-review (opencode its_direct/pt3-claude-opus-5.5-1m-us): split from k6jd6l (round 3, research nj8zdp guidance).
+Spec `4sd62s` C5 allows exactly one metadata writer (`artifact_meta`). Part 3 of the round-3 split of `k6jd6l` (Order 43, research `nj8zdp` guidance). Before Order 284 deletes the original value writers, every test that calls one must drive `artifact_meta` instead. `k6jd6l` E-08 names ten such test modules; this part takes the first five. Measured call counts at `f83159217`: `tests/test_releases_line_writers.py` 26, `tests/test_releases_sibling_line_writers_bounding.py` 18, `tests/test_blocks_release_reader_bounding.py` 8, `tests/test_backlog_metadata_duplicate_and_gate_summary.py` 1, `tests/test_research_priority.py` 4.
+
+## Scope
+
+The first five of the ten test modules of `k6jd6l` E-08, retargeted to `artifact_meta.append(..., dry_run=True)` or the setter CLI, asserting on the rendered text and keeping every input case. EXCLUDES the other five (Order 283).
 
 ## Goal
 

@@ -1,58 +1,27 @@
+---
+id: ysuonq
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/ysuonq.jsonl; use `aw show ysuonq`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: `aw install` bypasses run_git_diagnostics (weaker pre-flight than the deprecated shim)
 
-- Date: 2026-07-12
-- Concern: correctness / release regression / entry-point parity. Discovered immediately after the
-  first PyPI publish (1.2.0). The recommended CLI path `aw install` shows only a weak
-  "uncommitted changes ... [y/N]" pre-flight, while the DEPRECATED `install-workflows.py` (which calls
-  `engine.main()`) shows the engine's rich 3-option Git Diagnostics menu (pull --rebase / proceed /
-  abort). So the primary, published path is WEAKER than the deprecated one: it silently drops the
-  "pull latest first" and explicit "abort" options and the behind/ahead sync check. Users on a dirty
-  or behind repo lose the safest option.
-- Scope: `agent_workflows/cli.py` `_run_install` (route the pre-flight through
-  `engine.run_git_diagnostics(plan)`; remove the redundant lighter dirty-repo warning, single source
-  of truth per P8); reconcile the other install entry points that call `install_into_repo`
-  (`_install_all`, and the `setup` flow) for consistency; a regression test asserting the CLI path
-  invokes diagnostics; docs/DECISIONS. Patch release 1.2.1.
-- Status: executed
-- Author: opencode (its_direct/pt3-claude-opus-4.8-1m-us)
-- Id: ysuonq
-- Set: aw-install (aw install missing git diagnostics preflight)
-- Order: 0
+## Concern
 
-## Workflow history
+correctness / release regression / entry-point parity. Discovered immediately after the
+first PyPI publish (1.2.0). The recommended CLI path `aw install` shows only a weak
+"uncommitted changes ... [y/N]" pre-flight, while the DEPRECATED `install-workflows.py` (which calls
+`engine.main()`) shows the engine's rich 3-option Git Diagnostics menu (pull --rebase / proceed /
+abort). So the primary, published path is WEAKER than the deprecated one: it silently drops the
+"pull latest first" and explicit "abort" options and the behind/ahead sync check. Users on a dirty
+or behind repo lose the safest option.
 
-- 2026-07-12 to-review (its_direct/pt3-claude-opus-4.8-1m-us): raised after the maintainer hit the bug
-  live post-1.2.0 publish. Root-caused: `_run_install` (cli.py:327-345) calls `engine.install_into_repo`
-  directly with its own `_preflight_warnings` + plain `_confirm`, never calling `run_git_diagnostics`.
-  Complete proposal; born to-review.
-- 2026-07-12 /plan-review-long (its_direct/pt3-claude-opus-4.8-1m-us): APPROVE WITH REVISIONS APPLIED;
-  PB-1, PB-2. All cited path:line claims verified accurate against source (engine.py:2591-2592/1339/
-  1437-1439; cli.py:233/267/300/339/359/426/674/279-283/271). PB-1 (MEDIUM, test completeness): require
-  a test that `--yes`/non-interactive install is NOT blocked/prompted by the routed pre-flight (the
-  highest regression risk of this change) - added to change #4. PB-2 (MEDIUM, executability): added
-  concrete interaction ACCEPTANCE CRITERIA to change #1 (clean/dirty/non-interactive), resolving OQ1
-  so an executor cannot pick a divergent prompt shape. OQ2 resolved by maintainer (full parity, all 3
-  paths); OQ3 resolved by evidence. Verified test_cli runs in-process (patchable). Surfaced the ROOT
-   CAUSE (two orchestrators) and recorded it as a separate 1.3.0 follow-on IPD, keeping 1837-01 the
-   minimal 1.2.1 patch. No BLOCKER/HIGH. Status -> reviewed.
-- 2026-07-12 re-review (its_direct/pt3-claude-opus-4.8-1m-us): after the first review, scope was
-  EXPANDED (change #3 note on the live `aw install all` diagnostics gap; new change #5 UX: no-change
-  message + "N configured repo(s)" clarity). Re-reviewed the delta: PB-3 (MEDIUM, testing) - the added
-  UX changes lacked a test; added test item #4(d). Fixed the change-#5 numbering collision (docs/release
-  is now #6). Cross-plan overlap re-checked: none (owns cli.py routing + messages; 2146-01 owns
-  run_git_diagnostics; 2326-01 owns VERSION). Remains reviewed.
-- 2026-07-13 executed (its_direct/pt3-claude-opus-4.8-1m-us): implemented changes 1-6. Added a shared
-  `_diagnostics_ok(repo, args)` helper (builds a minimal InstallPlan, tolerant of the three arg
-  shapes) and wired it into `_run_install`, `_install_all`, and the `setup` install loop (diagnostics
-  first, then the single install confirm; abort skips the repo). Removed the duplicate dirty-repo
-  warning from `_preflight_warnings` (single source = run_git_diagnostics). UX: no-change ->
-  "already current at <version>; nothing to update"; `install all` confirm/summary now names the
-  CONFIGURED-repo count. Added `InstallDiagnosticsTests` (invokes diagnostics; False aborts without
-  installing; `--yes` clean not blocked; no-change message; configured-count). DECISIONS D77.
-  Validated: 199 passed + 1 skipped (pre-existing normalizer date-flakiness excluded); 24/24
-  test_cli green; manual end-to-end confirmed the untracked-only-in-sync repo no longer triggers the
-  diagnostics menu (the pubrun bug), and stamps 1.2.1. Committed path-scoped `a010671`/`b87bedd`;
-  never pushed. Ships in 1.2.1 (not cut yet).
+## Scope
+
+`agent_workflows/cli.py` `_run_install` (route the pre-flight through
+`engine.run_git_diagnostics(plan)`; remove the redundant lighter dirty-repo warning, single source
+of truth per P8); reconcile the other install entry points that call `install_into_repo`
+(`_install_all`, and the `setup` flow) for consistency; a regression test asserting the CLI path
+invokes diagnostics; docs/DECISIONS. Patch release 1.2.1.
 
 ## Plan-review record (2026-07-12)
 

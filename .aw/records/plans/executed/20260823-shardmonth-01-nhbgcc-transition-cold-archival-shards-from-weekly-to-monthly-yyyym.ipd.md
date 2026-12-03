@@ -1,21 +1,17 @@
+---
+id: nhbgcc
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/nhbgcc.jsonl; use `aw show nhbgcc`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Transition cold archival shards from weekly to monthly YYYYMM format
 
-- Date: 2026-08-23
-- Kind: child
-- Concern: Archival shards currently use weekly ISO buckets (YYYYMM-Www), which creates artificial directory fragmentation (4-5 folders per month, many with only 1-2 files) and forces humans to think in ISO calendar weeks. Monthly buckets (YYYYMM, e.g. 202606, 202607, 202608) align with natural human mental models, match the YYYYMMDD date prefix format in filenames, and keep cold storage tidy.
-- Scope: Update core shard calculation and validation in `agent_workflows/artifact_core.py`, update consumers in `plans_archive.py`, `research_archive.py`, `engine.py`, and `cli.py`, migrate existing on-disk weekly shards to monthly `YYYYMM/` shards, fix frontmatter creation placeholder dates on two research files, update test suites, and regenerate manifests.
-- Status: executed
-- Set: shardmonth
-- Order: 1
-- Highest E allocated: 04
-- Author: Gabriele Fariello
-- Id: nhbgcc
+## Concern
 
-## Workflow history
+Archival shards currently use weekly ISO buckets (YYYYMM-Www), which creates artificial directory fragmentation (4-5 folders per month, many with only 1-2 files) and forces humans to think in ISO calendar weeks. Monthly buckets (YYYYMM, e.g. 202606, 202607, 202608) align with natural human mental models, match the YYYYMMDD date prefix format in filenames, and keep cold storage tidy.
 
-- 2026-08-23 draft (Gabriele Fariello): created.
-- 2026-08-23 approved (Gabriele Fariello): approved for immediate execution per maintainer directive.
-- 2026-08-23 executed (Gabriele Fariello): transitioned cold archival shards across research and plans from weekly (YYYYMM-Www) to monthly (YYYYMM).
+## Scope
+
+Update core shard calculation and validation in `agent_workflows/artifact_core.py`, update consumers in `plans_archive.py`, `research_archive.py`, `engine.py`, and `cli.py`, migrate existing on-disk weekly shards to monthly `YYYYMM/` shards, fix frontmatter creation placeholder dates on two research files, update test suites, and regenerate manifests.
 
 ## Goal
 

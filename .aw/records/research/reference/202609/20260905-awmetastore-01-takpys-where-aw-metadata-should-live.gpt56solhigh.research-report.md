@@ -1,17 +1,8 @@
 ---
 id: takpys
-created: 20260908
-set: awmetastore
-order: 01
-topic: [artifact-storage, token-cost, history, schema]
-model: gpt56solhigh
-kind: research-report
 status: reference
-outcome: adopted
-summary: GPT-5.6 Sol High: keep current-state front matter inline, move unbounded workflow history to git-tracked per-artifact JSONL event journals keyed by the stable Id; do not make the single global history.jsonl or SQLite the git-carried authority
-consumed-by: [ms06pi, tk1gqo]
 ---
-
+<!-- aw-managed: metadata lives in .aw/records/meta/takpys.jsonl; use `aw show takpys`; agents read .aw/AGENT_QUICKSTART.md -->
 <!-- PROVENANCE: verbatim external artifact, adopted from `.aw/inbox/aw-artifact-metadata-storage-research-report.gpt56solhigh.md`
      on 2026-09-08 in answer to research prompt `27rjro`. Author: GPT-5.6 Sol High.
      Preserved AS RECEIVED per the research README's external-artifacts rule, so its own
@@ -25,6 +16,10 @@ Research report for `agent-workflows`
 - Repository: <https://github.com/fariello/agent-workflows>
 - Source snapshot reviewed: commit [`4763eb8de8784aff4547015efe68546c11ab0f92`](https://github.com/fariello/agent-workflows/commit/4763eb8de8784aff4547015efe68546c11ab0f92), `main`, 2026-09-04
 - Research date: 2026-09-05
+
+## Summary
+
+GPT-5.6 Sol High: keep current-state front matter inline, move unbounded workflow history to git-tracked per-artifact JSONL event journals keyed by the stable Id; do not make the single global history.jsonl or SQLite the git-carried authority
 
 ## Executive recommendation
 

@@ -1,35 +1,17 @@
+---
+id: 6jp1ox
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/6jp1ox.jsonl; use `aw show 6jp1ox`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Retire or repoint the residual unowned 19313eed dangling test citations in shipped source
 
-- Date: 2026-10-11
-- Kind: orchestrator
-- Concern: Backlog `iosmvn` is the rollup for `19313eed`-deleted test-path citations in shipped source (`agent_workflows/`, `tools/`) that no dedicated item owns. Re-measured at authoring HEAD `8538be828`: excluding the clusters already carried by sibling plans and items (`test_orchestrator_probe_cache.py` -> `046nys`/`dtelfb` and `3tov52`/`65d5zf`; `test_review_findings_cascade.py` and `test_runner_stop_triggers.py` -> `3tov52`/`65d5zf`; `test_runner_backlog_close.py` and `test_runner_layering.py` -> `yf1p8y`; `test_run_flag_surface.py` -> executed `rcp8c4`), 88 citation sites remain whose surrounding prose does not name `19313eed`: 41 in `runner_shared.py`, 19 in the host drivers and runner peripherals, 27 in 17 other modules, and one census fixture in `tools/`. Each tells a reader a nonexistent test guards a property.
-- Scope: Orchestration only: sequence the four children below and confirm each reaches `executed`. No code, test or record of its own.
-- Scope-Paths: .aw/records/plans/pending/20261011-iosmvn-00-6jp1ox-retire-or-repoint-the-residual-unowned-19313eed-dangling-tes.ipd.md
-- Item-Dependencies: none
-- Status: executed
-- Readiness: go-pending-approval
-- Coverage: pass
-- Coverage-Fingerprint: b2fb2458390bef2156739ead961888309141780fe4c3b3a611caf577e30565a3
-- Coverage-Checked: 2026-10-12 by uri/its_direct/pt3-claude-opus-5.5-1m-us
-- Work-Kind: chore
-- Priority: low
-- From-Backlog: iosmvn
-- Set: iosmvn
-- Order: 0
-- Highest E allocated: 04
-- Author: opencode its_direct/pt3-claude-opus-5.5-1m-us
-- Id: 6jp1ox
+## Concern
 
-## Workflow history
-- 2026-10-14 executed (aw agy run model=Gemini-3.8-Flash-High): RETIRED as the orchestrator rollup step of a runner Set completion, not executed by an agent: every child of Set iosmvn reached executed, so the runner (run run-20261014T055523Z-2108836) retired this Order-0 plan as bookkeeping. Its own E-*/V-* items were NOT performed; the runner superseded them by enforcing the ordering, the isolation and the per-child merge gate. Justifying children: yuhl6o, 9rthek, ev7t1w, ellenm.
-- 2026-10-13 approved (aw set): status set to approved
-- 2026-10-13 reviewed (opencode/its_direct/pt3-claude-opus-5.5-1m-us): plan-review: APPROVE WITH REVISIONS APPLIED
+Backlog `iosmvn` is the rollup for `19313eed`-deleted test-path citations in shipped source (`agent_workflows/`, `tools/`) that no dedicated item owns. Re-measured at authoring HEAD `8538be828`: excluding the clusters already carried by sibling plans and items (`test_orchestrator_probe_cache.py` -> `046nys`/`dtelfb` and `3tov52`/`65d5zf`; `test_review_findings_cascade.py` and `test_runner_stop_triggers.py` -> `3tov52`/`65d5zf`; `test_runner_backlog_close.py` and `test_runner_layering.py` -> `yf1p8y`; `test_run_flag_surface.py` -> executed `rcp8c4`), 88 citation sites remain whose surrounding prose does not name `19313eed`: 41 in `runner_shared.py`, 19 in the host drivers and runner peripherals, 27 in 17 other modules, and one census fixture in `tools/`. Each tells a reader a nonexistent test guards a property.
 
-- 2026-10-13 /plan-review (opencode/its_direct/pt3-claude-opus-5.5-1m-us): APPROVE WITH REVISIONS APPLIED; PR-001, PR-002, PR-003, PR-004. Re-measured at HEAD 95763c6cf: UNRETIRED 88 split 41/19/27/1 as stated; children and dependency edges match the table; aw ipd coverage ready. Deferred sibling row split into per-owner carriers; gate states iosmvn is still open and adds the honesty rule; OQ-01 owner set.
-- 2026-10-12 coverage pass (aw oc run): fingerprint b2fb2458390b, model uri/its_direct/pt3-claude-opus-5.5-1m-us
-- 2026-10-12 coverage pass (aw oc run): fingerprint 84011c27212e, model uri/its_direct/pt3-claude-opus-5.5-1m-us
-- 2026-10-12 draft (opencode its_direct/pt3-claude-opus-5.5-1m-us): created.
-- 2026-10-12 to-review (opencode its_direct/pt3-claude-opus-5.5-1m-us): authored review-ready from backlog `iosmvn`.
+## Scope
+
+Orchestration only: sequence the four children below and confirm each reaches `executed`. No code, test or record of its own.
 
 ## Goal
 

@@ -112,6 +112,112 @@ class SetClassification:
         }
 
 
+def _read_plan_state(
+    plan_path: Path,
+    repo_root: Path,
+    *,
+    item_id: Optional[str] = None,
+    head_text: Optional[str] = None,
+) -> Optional[Any]:
+    """Load companion ``artifact_meta.State`` for ``plan_path`` if a log exists on disk.
+
+    Runs inside ``artifact_meta.scan_once()`` and ``artifact_meta.ephemeral_if_uninitialized()``,
+    letting ``MetadataSchemaError`` propagate and returning ``None`` for unlogged legacy files.
+    """
+    from agent_workflows import artifact_core as _core
+    from agent_workflows import artifact_meta as _meta
+    from agent_workflows import project_context as _pc
+
+    id6 = item_id if (item_id and _core.is_valid_id6(item_id)) else None
+    if id6 is None:
+        text = head_text
+        if text is None and plan_path.is_file():
+            try:
+                text = plan_path.read_text(encoding="utf-8")[:4096]
+            except OSError:
+                text = ""
+        if text:
+            cand_id = _meta.read_mirror_id6(text)
+            if cand_id and _core.is_valid_id6(cand_id):
+                id6 = cand_id
+    if not id6:
+        return None
+
+    candidates: List[Path] = []
+    seen: Set[Path] = set()
+
+    def _add(p: Optional[Path]) -> None:
+        if p is None:
+            return
+        try:
+            res = p.resolve()
+        except OSError:
+            res = p
+        if res not in seen:
+            seen.add(res)
+            candidates.append(res)
+
+    try:
+        resolved = plan_path.resolve()
+    except OSError:
+        resolved = plan_path
+    for parent in resolved.parents:
+        if parent.name == "plans":
+            _add(parent.parent)
+            break
+    try:
+        _add(_pc.project_records_dir(repo_root))
+    except Exception:
+        pass
+    _add(repo_root / ".aw" / "records")
+    if (repo_root / ".agents").is_dir():
+        _add(repo_root / ".agents")
+
+    for rr in candidates:
+        log_path = rr / "meta" / f"{id6}.jsonl"
+        if log_path.is_file():
+            base_ctx = _meta.legacy_context(repo_root)
+            ctx = type(
+                "LegacyContext",
+                (),
+                {
+                    "logical_roots": {
+                        "records": str(rr),
+                        "state": base_ctx.logical_roots["state"],
+                    },
+                    "repo_root": repo_root.resolve(),
+                },
+            )()
+            try:
+                with _meta.scan_once(), _meta.ephemeral_if_uninitialized():
+                    return _meta.read(id6, project_context=ctx)
+            except ValueError:
+                return None
+    return None
+
+
+def _read_plan_setid(
+    plan_path: Path,
+    repo_root: Path,
+    *,
+    item_id: Optional[str] = None,
+) -> Optional[str]:
+    """Read a plan's Set id from companion ``artifact_meta.State`` or legacy front-matter text."""
+    st = _read_plan_state(plan_path, repo_root, item_id=item_id)
+    if st is not None:
+        raw_set = getattr(st, "set_id", None) or getattr(st, "legacy_raw_set", None)
+        if not raw_set:
+            fields = getattr(st, "fields", None)
+            if isinstance(fields, dict):
+                raw_set = fields.get("set")
+        if raw_set and str(raw_set).strip():
+            return _selectors._first_set_token(str(raw_set))
+        return None
+    if plan_path.is_file():
+        return _selectors._read_setid(plan_path.read_text(encoding="utf-8"))
+    return None
+
+
 def _is_finished_plan(it: _att.Item, repo_root: Path) -> bool:
     """True if a plan item is in a terminal disposition directory or terminal status."""
     if it.tree != "plans":
@@ -209,7 +315,7 @@ def expand_candidates_with_dependencies(
             sid = None
             if tgt_p.exists():
                 try:
-                    sid = _selectors._read_setid(tgt_p.read_text(encoding="utf-8"))
+                    sid = _read_plan_setid(tgt_p, repo_root, item_id=tgt_it.id)
                 except Exception:
                     pass
 
@@ -302,7 +408,7 @@ _REREVIEW_ADMISSIBLE_STATUSES = frozenset({"reviewed", "approved", "auto-approve
 
 
 def _is_orchestrator_plan(it: _att.Item, repo_root: Path) -> bool:
-    """Return True when ``it`` is a plan whose front-matter ``- Kind:`` is ``orchestrator``."""
+    """Return True when ``it`` is a plan whose front-matter/log ``plan_role`` is ``orchestrator``."""
     if it.tree != "plans":
         return False
     p = repo_root / it.path
@@ -312,6 +418,11 @@ def _is_orchestrator_plan(it: _att.Item, repo_root: Path) -> bool:
         head = p.read_text(encoding="utf-8")[:4096]
     except OSError:
         return False
+    st = _read_plan_state(p, repo_root, item_id=it.id, head_text=head)
+    if st is not None:
+        fields = getattr(st, "fields", None)
+        role = fields.get("plan_role") if isinstance(fields, dict) else None
+        return str(role or "").strip().lower() == "orchestrator"
     from agent_workflows import artifact_meta as _meta
 
     role = _meta.read_text(_meta.metadata_region(head), record_type="ipd").fields.get(
@@ -340,16 +451,19 @@ def classify_sets(
 
     terminal_statuses = runner_shared.set_retirement_terminal_statuses()
 
+    from agent_workflows import artifact_meta as _meta
+
     distinct_setids: Set[str] = set()
-    for it in pre_max_candidates:
-        p = repo_root / it.path
-        if p.exists():
-            try:
-                sid = _selectors._read_setid(p.read_text(encoding="utf-8"))
-                if sid:
-                    distinct_setids.add(sid)
-            except Exception:
-                pass
+    with _meta.scan_once(), _meta.ephemeral_if_uninitialized():
+        for it in pre_max_candidates:
+            p = repo_root / it.path
+            if p.exists():
+                try:
+                    sid = _read_plan_setid(p, repo_root, item_id=it.id)
+                    if sid:
+                        distinct_setids.add(sid)
+                except Exception:
+                    pass
 
     runnable_ids = {it.id for it in candidates if it.id}
     pre_max_ids = {it.id for it in pre_max_candidates if it.id}
@@ -611,10 +725,15 @@ def classify_sets(
             mp = item_path if item_path.is_absolute() else (repo_root / item_path)
             if mp.exists():
                 try:
-                    raw_deps, _ = runner_shared._read_item_dependencies(
-                        mp.read_text(encoding="utf-8")
-                    )
-                    deps = raw_deps or []
+                    st = _read_plan_state(mp, repo_root, item_id=item_id)
+                    if st is not None:
+                        extracted = _att._extract_item_dependencies(state=st)
+                        deps = list(extracted or ())
+                    else:
+                        raw_deps, _ = runner_shared._read_item_dependencies(
+                            mp.read_text(encoding="utf-8")
+                        )
+                        deps = raw_deps or []
                 except Exception:
                     pass
         parsed_edges: List[Any] = []

@@ -1,22 +1,17 @@
+---
+id: 975whv
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/975whv.jsonl; use `aw show 975whv`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: awnaming rename + docs (this-repo): rename existing files to .type.md and reconcile AGENTS.md
 
-- Date: 2026-08-18
-- Kind: child
-- Concern: Spec 20260817-2147-01 (RELEASE BLOCKER, backlog 047ce9), awnaming Order 02. The THIS-REPO, ships-nothing half of the naming-grammar rollout: rename this framework repo's own existing durable records to the `.type.md` grammar (dogfooding), regenerate the INDEX/STATUS manifests, fix internal citations, reconcile AGENTS.md's TWO conflicting documented grammars into the ONE grammar, close vf03z3, and file the optional rename-on-migrate nicety as a follow-up backlog item. Depends on Order 01 (the grammar/validator/generator must exist first so the renamed files match what the tooling expects).
-- Scope: This repo's `.aw/records/` files + docs. IN: rename plans (184), specs (16), walkthroughs (11), roadmaps (1), backlog (33), comms (22), prompts (16), prompt-library (4) to `.type.md`; regenerate `aw plans index`/`aw research index`/`aw specs`/`aw backlog check` manifests + STATUS/INDEX; fix internal path citations; reconcile AGENTS.md lines 26 + 51; close vf03z3; file the migration-rename follow-up backlog item. OUT: research files (86, keep `.<model>.<kind>.md`); the grammar/producer/validator CODE (Order 01); the version number (S6-V01); the shipped migration behavior.
-- Status: executed
-- Set: awnaming
-- Order: 2
-- Highest E allocated: 07
-- Author: opencode Opus 4.8 (its_direct/pt3-claude-opus-4.8-1m-us)
-- Id: 975whv
+## Concern
 
-## Workflow history
+Spec 20260817-6pw6h5-01 (RELEASE BLOCKER, backlog 047ce9), awnaming Order 02. The THIS-REPO, ships-nothing half of the naming-grammar rollout: rename this framework repo's own existing durable records to the `.type.md` grammar (dogfooding), regenerate the INDEX/STATUS manifests, fix internal citations, reconcile AGENTS.md's TWO conflicting documented grammars into the ONE grammar, close vf03z3, and file the optional rename-on-migrate nicety as a follow-up backlog item. Depends on Order 01 (the grammar/validator/generator must exist first so the renamed files match what the tooling expects).
 
-- 2026-08-18 draft (opencode Opus 4.8 (its_direct/pt3-claude-opus-4.8-1m-us)): created.
-- 2026-08-18 authored (opencode Opus 4.8): built from spec 20260817-2147-01 + inventory (287 non-research files; AGENTS.md has 2 conflicting grammars at lines 26/51).
-- 2026-08-18 /plan-review (opencode Opus 4.8): APPROVE WITH REVISIONS APPLIED; verified backlog is front-matter-driven (dual-read holds) and the test basename literals are synthetic fixtures; PR-001 (prescribe scripted facet-append git mv over aw plans mv, E-01) and PR-002 (scope E-07 to renamed-real-file assertions only) fixed in place.
-- 2026-08-18 executed (opencode Opus 4.8): E-01..E-07 performed, V-01..V-07 pass; renames + docs committed f0ddd40 (184 plans + 65 other records to .type.md; comms + research documented exceptions; AGENTS.md reconciled to one grammar; vf03z3 done + u9cicx follow-up filed); full serial suite 1021 passed, 1 skipped; sanitize + all --check clean; conforms at aw ipd lint --phase pre-transition.
+## Scope
+
+This repo's `.aw/records/` files + docs. IN: rename plans (184), specs (16), walkthroughs (11), roadmaps (1), backlog (33), comms (22), prompts (16), prompt-library (4) to `.type.md`; regenerate `aw plans index`/`aw research index`/`aw specs`/`aw backlog check` manifests + STATUS/INDEX; fix internal path citations; reconcile AGENTS.md lines 26 + 51; close vf03z3; file the migration-rename follow-up backlog item. OUT: research files (86, keep `.<model>.<kind>.md`); the grammar/producer/validator CODE (Order 01); the version number (S6-V01); the shipped migration behavior.
 
 ## Goal
 
@@ -114,7 +109,7 @@ The full serial suite + `aw sanitize --agent` + `aw plans index --check`/`aw res
 
 ## Spec / documentation sync
 
-AGENTS.md reconciled (E-05). On completion the orchestrator advances spec 20260817-2147-01 to
+AGENTS.md reconciled (E-05). On completion the orchestrator advances spec 20260817-6pw6h5-01 to
 `implemented` and moves backlog 047ce9 to `done` (release Blocker 2 cleared). This Order closes vf03z3.
 
 ## Open questions
@@ -169,4 +164,4 @@ Execution requires human approval (`Status: approved` + attributed `- Approval:`
 changed path-scoped (never `git add -A`), never pushes, and moves this plan to
 `.aw/records/plans/executed/` only after `aw ipd lint --phase pre-transition` conforms and every
 V-item is `pass`. Final Order of the awnaming Set (orchestrator 6gy9rf); on its completion the
-orchestrator advances spec 20260817-2147-01 to implemented and backlog 047ce9 to done.
+orchestrator advances spec 20260817-6pw6h5-01 to implemented and backlog 047ce9 to done.

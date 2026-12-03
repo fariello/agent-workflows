@@ -1,10 +1,18 @@
 """Canonical IPD structural schema: the single source of truth for the IPD contract.
 
 This module OWNS the machine-checkable IPD structural contract defined by the specification
-``.agents/docs/specs/20260802-1904-01-ipd-structure-and-linting.spec.md``. The linter (Order 02),
-the authoring tools (Order 03), the templates + ``ipd-spec`` (Order 04), and the review/lifecycle
-integration (Order 05) all derive from or are checked against THIS module so the structural
-contract cannot fork or drift.
+``.aw/records/specs/implemented/20260802-wq0s7h-01-wq0s7h-ipd-structure-and-linting.spec.md`` and the
+post-cutover metadata storage model of spec ``4sd62s``. The linter, authoring tools, templates,
+``ipd-spec``, and review/lifecycle integration all derive from or are checked against THIS module so
+the structural contract cannot fork or drift.
+
+Post-cutover metadata storage (spec ``4sd62s`` 4.1-4.2): all ``aw``-owned plan metadata and event
+history live in the tracked per-artifact JSONL log ``.aw/records/meta/<id6>.jsonl`` and are managed
+through ``aw`` commands (``aw ipd scaffold``, ``aw ipd set``, ``aw ipd dependencies set``,
+``aw ipd coverage``, ``aw reviews record``, ``aw ipd finalize``, ``aw describe``) and inspected with
+``aw show <id6>`` and ``aw show <id6> --history``. Each ``.ipd.md`` file carries a two-key YAML
+front-matter mirror (``id`` and ``status``) plus the ``aw-managed`` banner, and no metadata bullet
+block or ``## Workflow history`` section.
 
 Scope (Set ``ipd-structure`` Order 01): definitions + pure validation helpers ONLY. This module has
 no side effects: it does not read the filesystem, call a model, use the network, or write anything.
@@ -34,11 +42,12 @@ KIND_ORCHESTRATOR = "orchestrator"
 KINDS: FrozenSet[str] = frozenset((KIND_CHILD, KIND_ORCHESTRATOR))
 
 # --------------------------------------------------------------------------------------
-# H2 heading orders per kind (spec Section 4.3), using the LIVE template heading names
-# (verified 2026-08-03 against .agents/workflows/assess/templates/ipd.md): bare "## Findings",
-# "## Deferred / out of scope (with reason)", and "## Project conventions discovered (Step 0)".
-# In BOTH kinds the execution checklist is the H2 immediately after "## Goal" and the validation
-# checklist is the H2 immediately before "## Approval and execution gate" (spec Section 4.2).
+# H2 heading orders per kind (spec Section 4.3), matching the post-cutover templates under
+# `.aw/system/workflows/assess/templates/`. Post-cutover (spec `4sd62s` 4.1), records carry no
+# `## Workflow history` section (`aw show <id6> --history` renders the event log); `H_WORKFLOW_HISTORY`
+# is retained here as the historical heading constant for legacy callers and `m0001`. In BOTH kinds
+# the execution checklist is the H2 immediately after "## Goal" and the validation checklist is the
+# H2 immediately before "## Approval and execution gate" (spec Section 4.2).
 # --------------------------------------------------------------------------------------
 
 H_WORKFLOW_HISTORY = "Workflow history"
@@ -66,7 +75,6 @@ H_COMPLETION = "Completion criteria (the whole Set is done only when)"
 H_CROSS_IPD = "Cross-IPD validation"
 
 CHILD_H2_ORDER: Tuple[str, ...] = (
-    H_WORKFLOW_HISTORY,
     H_GOAL,
     H_EXECUTION,
     H_PROJECT_CONVENTIONS,
@@ -82,7 +90,6 @@ CHILD_H2_ORDER: Tuple[str, ...] = (
 )
 
 ORCHESTRATOR_H2_ORDER: Tuple[str, ...] = (
-    H_WORKFLOW_HISTORY,
     H_GOAL,
     H_EXECUTION,
     H_CHILD_IPDS,
@@ -128,7 +135,14 @@ def validation_precedes_gate(kind: str) -> bool:
 
 
 # --------------------------------------------------------------------------------------
-# Metadata block (spec Section 4.4). Bullet "- Field: value" lines after the H1, NOT YAML.
+# Metadata schema (spec `4sd62s` 4.1-4.2 and IPD structure spec Section 4.4).
+#
+# Post-cutover, aw-owned plan metadata lives in `.aw/records/meta/<id6>.jsonl`, managed by `aw`
+# commands (`aw ipd scaffold`, `aw ipd set`, `aw ipd dependencies set`, `aw ipd coverage`,
+# `aw reviews record`, `aw ipd finalize`, `aw describe`) and read through `artifact_meta`
+# (`aw show <id6>`). The `.ipd.md` file carries only the two-key YAML front-matter mirror
+# (`id`, `status`) and the `aw-managed` banner. The field constants below name the logical metadata
+# fields validated by `validate_metadata` (replacing the quoted legacy `- Field: value` bullet block).
 # --------------------------------------------------------------------------------------
 
 META_REQUIRED: Tuple[str, ...] = (
@@ -136,6 +150,16 @@ META_REQUIRED: Tuple[str, ...] = (
     "Kind",
     "Concern",
     "Scope",
+    "Status",
+    "Author",
+    "Id",
+)
+# Post-cutover log-format required logical metadata fields (spec `4sd62s` 4.1 and patched
+# ipd-structure-and-linting spec Section 4.4): Concern and Scope live as optional body sections
+# rather than required metadata bullets. META_REQUIRED above stays unchanged for legacy bullet calls.
+META_REQUIRED_LOG: Tuple[str, ...] = (
+    "Date",
+    "Kind",
     "Status",
     "Author",
     "Id",
@@ -159,9 +183,10 @@ _DATE_RE = re.compile(r"^(\d{4})-(\d{2})-(\d{2})$")
 # guarantee). Its requirement is CONDITIONAL and lives in the checkpoint layer (ipd_lint,
 # check_checkpoint) at the ready-to-execute gate, not here.
 META_SCOPE_PATHS = "Scope-Paths"
-# The reserved sentinel value that grandfathers a pre-cutoff plan (OQ-01): a plan carrying
-# `Scope-Paths: grandfathered` is advisory-satisfied at the gate (non-blocking) instead of
-# declaring a real allowlist. It is stored IN the plan's metadata block so it travels with the plan.
+# The reserved sentinel value that grandfathers a pre-cutoff plan (OQ-01): a plan whose logged
+# `scope_paths` carries `grandfathered` is advisory-satisfied at the gate (non-blocking) instead of
+# declaring a real allowlist. It is stored in the plan's metadata log (`.aw/records/meta/<id6>.jsonl`)
+# so it travels with the plan across clones.
 SCOPE_PATHS_GRANDFATHERED = "grandfathered"
 # Item-Dependencies (Order g69y23, ipddeps Set; spec 25kzda 2.7): the machine-readable, id6-grounded
 # statement of a plan's CROSS-IPD prerequisites - a DIFFERENT layer from the intra-plan `Depends on:`
@@ -172,7 +197,7 @@ SCOPE_PATHS_GRANDFATHERED = "grandfathered"
 # resolution, and the DAG (dangling / cycle / ambiguity) live in child 02's shared predicate + the
 # phased `aw ipd lint` / `aw check` rules, NOT here. Positioned immediately after `Scope-Paths`
 # (spec 2.7). The canonical field position for the write primitive is enforced in
-# the `artifact_meta` writer, `artifact_meta.append_legacy` (Order g69y23 E-02).
+# the record's log, through `artifact_meta.append` (spec `4sd62s` 4.3).
 META_ITEM_DEPENDENCIES = "Item-Dependencies"
 # The reserved scaffold sentinel: a freshly scaffolded plan carries `Item-Dependencies: unresolved`
 # (never blank, never `none`) so a not-yet-triaged plan is an HONEST not-ready draft. `unresolved`
@@ -323,16 +348,13 @@ PLAN_PRIORITY_UNRESOLVED = "unresolved"
 META_WORK_KIND = "Work-Kind"
 PLAN_WORK_KIND_GRANDFATHERED = "grandfathered"
 PLAN_WORK_KIND_UNRESOLVED = "unresolved"
-# fullauto Order 97df1z: the STRUCTURED readiness signal a review records, replacing the prose match
-# the `--full-auto` auto-approve gate used to regex out of a model-authored history line. The values
-# are the house bare-lowercase-kebab enum (cf. `Status:`, `Kind:`, `Priority:`, `Gate-Kind:`) mapped
-# from `/plan-review`'s existing readiness vocabulary: GO -> `go`, GO - PENDING HUMAN APPROVAL ->
-# `go-pending-approval`, NO-GO -> `no-go`. Recognized but OPTIONAL (NOT in META_REQUIRED, mirroring
-# META_SCOPE_PATHS / META_PRIORITY / META_WORK_KIND): recognition here only stops the IPD-M103
-# ABSENT MEANS UNKNOWN, NOT CLEAR: consumers evaluate readiness with a three-way rule where a
-# valid attested field decides, a corrupt (out-of-vocab) value refuses outright with no fallback,
-# and an absent field falls back to history prose, clearing the plan only if the newest history
-# entry is a genuine review record with an approving verdict (refused upstream at `reviewed` by IPD-M113).
+# fullauto Order 97df1z / spec 4sd62s 4.1a, 4.4: the STRUCTURED readiness signal a gate review
+# records in `.aw/records/meta/<id6>.jsonl` via `aw reviews record` (replacing the quoted legacy
+# `- Readiness:` bullet and prose regex over history lines). The closed values are `go`,
+# `go-pending-approval`, and `no-go` (mapped from `/plan-review`'s readiness vocabulary). Recognized
+# but OPTIONAL at drafting/review; ABSENT MEANS UNKNOWN, NOT CLEAR, and `IPD-M113` requires a valid
+# recorded readiness once a plan reaches `reviewed`, `approved`, or `auto-approved`. A generic `set`
+# of `readiness` is refused; only a gate `review` event writes it.
 META_READINESS = "Readiness"
 # The closed value enum. `read_readiness` returns None for anything outside it (fail closed).
 READINESS_VALUES: FrozenSet[str] = frozenset(("go", "go-pending-approval", "no-go"))
@@ -340,28 +362,33 @@ READINESS_VALUES: FrozenSet[str] = frozenset(("go", "go-pending-approval", "no-g
 # workflow's vocabulary `go` means the clean bar is met AND the human already approved, a strictly
 # stronger condition than `go-pending-approval`, so refusing it would be surprising.
 READINESS_APPROVABLE: FrozenSet[str] = frozenset(("go", "go-pending-approval"))
-# Coverage record fields (spec 25kzda Section 2.5e; Set gradcover, IPD 8mabmu).
-# Recognized but OPTIONAL (not in META_REQUIRED) so existing plans do not fail IPD-M103.
+# Coverage attestation fields (spec 25kzda Section 2.5e; spec 4sd62s 4.4). Written only by an
+# `op: coverage` event via `aw ipd coverage <id6>` in `.aw/records/meta/<id6>.jsonl`; never hand-edited.
 META_COVERAGE = "Coverage"
 META_COVERAGE_FINGERPRINT = "Coverage-Fingerprint"
 META_COVERAGE_CHECKED = "Coverage-Checked"
 COVERAGE_VALUES: FrozenSet[str] = frozenset(("pass", "fail"))
 META_SCOPE_EXCEEDED = "Scope-Exceeded"
-# `- Attended: required` marks a plan that needs a human present while it runs (e.g. it asks the
-# maintainer live questions). The runners NEVER dispatch such a plan: its queue entry is held as
-# needs-input with the remedy to run it by hand (`aw work begin <id6>`). Recognized but OPTIONAL;
-# absent means the plan may run unattended. Any value other than `required` is refused by lint.
+# `attended: required` (stored in `.aw/records/meta/<id6>.jsonl`, replacing the quoted legacy
+# `- Attended: required` bullet) marks a plan that needs a human present while it runs (for example
+# it asks the maintainer live questions). The runners NEVER dispatch such a plan headlessly: its
+# queue entry is held as needs-input with the remedy to run it by hand (`aw work begin <id6>`).
+# Recognized but OPTIONAL; absent means the plan may run unattended. Any value other than `required`
+# is refused by lint.
 META_ATTENDED = "Attended"
 ATTENDED_REQUIRED = "required"
-# `- Review-Depth: <simple | standard | complex | orchestrator>` (spec k3yx72 Section 7.2;
-# Set revsteps, IPD gv3smb). Written once per review by the review's finalize step (S7).
-# Recognized but OPTIONAL; absent means no tier has been recorded.
+# `review_depth` (`simple | standard | complex | orchestrator`; spec k3yx72 Section 7.2; spec 4sd62s
+# 4.2c). Recorded in `.aw/records/meta/<id6>.jsonl` by `aw reviews record --review-depth ...` during
+# review finalization (replacing the quoted legacy `- Review-Depth:` bullet). Recognized but OPTIONAL;
+# absent means no tier has been recorded.
 META_REVIEW_DEPTH = "Review-Depth"
 REVIEW_DEPTH_VALUES: FrozenSet[str] = frozenset(
     ("simple", "standard", "complex", "orchestrator")
 )
-# `- Short-Description: <text>` (spec 4sd62s 4.2; Set metastore, IPD py2vu9).
-# Recognized but OPTIONAL (NOT in META_REQUIRED) so existing plans without it stay valid.
+# `short_description` (spec 4sd62s 4.2; Set metastore, IPD py2vu9). Set at creation with
+# `aw ipd scaffold --summary "<text>"` or updated with `aw describe <id6> --summary "<text>" --apply`
+# (replacing the quoted legacy `- Short-Description:` bullet). Recognized but OPTIONAL so plans
+# without one stay valid.
 META_SHORT_DESCRIPTION = "Short-Description"
 
 # The full set of recognized field names (unknown fields are errors for new IPDs).
@@ -404,9 +431,11 @@ READY_TO_EXECUTE: FrozenSet[str] = frozenset(("approved", "auto-approved"))
 
 
 def plan_requires_attended(text: str) -> bool:
-    """True when the plan's metadata block carries `- Attended: required` (case-insensitive value).
+    """True when the plan's metadata marks ``attended`` as ``required`` (case-insensitive).
 
-    Reads through `artifact_meta.read_text`, which bounds the read to the metadata block.
+    Reads through ``artifact_meta.read_text`` (replaying metadata managed in
+    ``.aw/records/meta/<id6>.jsonl``; for in-memory legacy text, bounded to the quoted legacy
+    ``- Attended: required`` metadata region).
     """
     if not text or "Attended:" not in text:
         return False
@@ -423,20 +452,18 @@ class MetaError(NamedTuple):
 
 
 def read_readiness(text: str) -> Optional[str]:
-    """The plan's ``- Readiness:`` value NORMALIZED to the closed enum, or None (fullauto 97df1z).
+    """The plan's ``readiness`` value NORMALIZED to the closed enum, or None (fullauto 97df1z).
 
-    Returns one of ``READINESS_VALUES`` for a recognized value, and None when the field is ABSENT or
-    carries anything outside the enum. Absent and unrecognized are DELIBERATELY the same answer to
-    the caller: both mean "the review recorded no machine-readable readiness"; downstream consumers
-    distinguish the two so that a corrupt value refuses outright while an absent field falls back
-    to history prose (refused upstream at `reviewed` by IPD-M113). Value
-    matching is case-insensitive so a reviewer who writes the workflow's shouty ``NO-GO`` still gets
-    the safe answer instead of an unparseable one; the FIELD NAME is matched exactly, as elsewhere.
+    Post-cutover (spec ``4sd62s`` 4.1a, 4.4), ``readiness`` is written into
+    ``.aw/records/meta/<id6>.jsonl`` only by a gate ``review`` event via ``aw reviews record`` and
+    inspected with ``aw show <id6>``. Returns one of ``READINESS_VALUES`` for a recognized value,
+    and None when absent or outside the enum. Absent and unrecognized return the same value here so
+    downstream consumers fail closed on corrupt values while treating absence as unknown (refused at
+    ``reviewed`` and above by ``IPD-M113``). Value matching is case-insensitive.
 
-    Pure; takes the whole plan text and reads the metadata block through `artifact_meta.read_text`,
-    so a `- Readiness:` line in the document body (for example one smuggled into the workflow
-    history) is not read as the field. ENUM validation for lint/`aw check` reporting is a separate
-    concern: this reader is the READ path and never raises.
+    Pure; reads through ``artifact_meta.read_text`` bounded to the metadata region, so any quoted
+    legacy ``- Readiness:`` line inside body prose is ignored. Enum validation for lint and
+    ``aw check`` reporting is a separate concern; this helper never raises.
     """
     if not text or "Readiness:" not in text:
         return None
@@ -449,16 +476,23 @@ def read_readiness(text: str) -> Optional[str]:
 
 
 def validate_metadata(
-    fields: Dict[str, str], *, directory: Optional[str] = None
+    fields: Dict[str, str],
+    *,
+    directory: Optional[str] = None,
+    log_format: bool = False,
 ) -> List[MetaError]:
     """Validate a parsed metadata field map against the spec Section 4.4 contract.
 
     ``directory`` is the plan's disposition directory name (e.g. ``pending``, ``executed``) when
-    known, used for the path/status combination checks; pass None to skip those.
+    known, used for the path/status combination checks; pass None to skip those. When
+    ``log_format`` is True, validates required fields against ``META_REQUIRED_LOG``
+    (``Date``, ``Kind``/``plan_role``, ``Status``, ``Author``, ``Id``), omitting ``Concern`` and
+    ``Scope`` which live as optional body sections post-cutover.
     """
     errors: List[MetaError] = []
     # Required fields present.
-    for req in META_REQUIRED:
+    required_fields = META_REQUIRED_LOG if log_format else META_REQUIRED
+    for req in required_fields:
         if req not in fields:
             errors.append(
                 MetaError(
@@ -677,9 +711,9 @@ def _check_path_status(status: str, directory: str) -> List[MetaError]:
 #     `agent_workflows/*.py`, `docs/**/*.md`) because its blast radius is bounded by a leading
 #     concrete directory segment;
 #   * the plan's OWN lifecycle artifacts are IMPLICIT and need not be listed: the plan file
-#     itself under `.aw/records/plans/**` and its manifest/index refresh
-#     (`.aw/records/plans/INDEX.md`, `.aw/records/**/index.md`) are always allowed (see
-#     `scope_paths_implicit_allowances`);
+#     itself under `.aw/records/plans/**` and its metadata log `.aw/records/meta/<id6>.jsonl`
+#     (legacy `.aw/records/plans/INDEX.md` and `.aw/records/**/index.md` entries remain in
+#     `SCOPE_PATHS_IMPLICIT_ALLOWANCES` only until cutover cleanup);
 #   * a GENERATED file that a plan produces MUST be declared like any other path (there is no
 #     implicit generated-file exception beyond the lifecycle artifacts above).
 #

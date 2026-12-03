@@ -1,10 +1,9 @@
+---
+subject: lkn1zt
+subject_type: ipd
+---
+<!-- aw-managed: review metadata lives in .aw/records/meta/lkn1zt.jsonl; use aw show lkn1zt; agents read .aw/AGENT_QUICKSTART.md -->
 # Review findings: plan lkn1zt
-
-- Subject-Id: lkn1zt
-- Subject-Type: ipd
-- Reviewed-At: 2026-10-16
-- Reviewer: opencode/its_direct/pt3-claude-opus-5.5-1m-us
-- Verdict: APPROVE WITH REVISIONS APPLIED
 
 ## Round 1
 

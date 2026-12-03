@@ -1,10 +1,9 @@
+---
+subject: 4xt6u4
+subject_type: ipd
+---
+<!-- aw-managed: review metadata lives in .aw/records/meta/4xt6u4.jsonl; use aw show 4xt6u4; agents read .aw/AGENT_QUICKSTART.md -->
 # Review: stop a failed orchestrator retirement leaving regenerated index files, child 4xt6u4 (Set dirtygates)
-
-- Subject-Id: 4xt6u4
-- Subject-Type: ipd
-- Reviewed-At: 2026-09-13
-- Reviewer: opencode its_direct/pt3-claude-opus-5-1m-us
-- Verdict: APPROVE WITH REVISIONS APPLIED
 
 ## Round 1
 

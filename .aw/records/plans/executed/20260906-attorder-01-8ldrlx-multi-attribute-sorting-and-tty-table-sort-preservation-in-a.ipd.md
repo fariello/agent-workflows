@@ -1,25 +1,17 @@
+---
+id: 8ldrlx
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/8ldrlx.jsonl; use `aw show 8ldrlx`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Multi-attribute sorting and TTY table sort preservation in aw attention
 
-- Date: 2026-09-06
-- Kind: child
-- Concern: `aw attention` (and `aw next`) provides `--order-by/-o`, but in interactive TTY mode `render_table` completely overwrites the user-requested sort with its own hardcoded `visible.sort(key=...)` (`type_word, is_blocking, prio_rank, name, it.path`), rendering flags like `-o priority` a silent no-op in ordinary terminal use. Additionally, `--order-by` currently accepts only a single key from a closed set that lacks several essential artifact attributes (`readiness`, `oqs`, `rqs`, `file`, `ctime`, `mtime`), and cannot express multi-attribute composite sorting (e.g. `-o priority,status,id6`).
-- Scope: Fix `render_table()` in `agent_workflows/attention.py` so it honors explicit ordering rather than resetting it with the hardcoded sort; extend `--order-by` (`-o`) in `agent_workflows/cli.py` and `agent_workflows/attention_contract.py` to accept a comma-separated list of attributes, expanding the vocabulary to include `status`, `type`, `blocking`, `priority`, `readiness`, `oqs`, `rqs`, `setid`, `id6`, `file`, `ctime`, and `mtime`; implement multi-attribute stable sorting using reverse-order stable sort passes with the deterministic `(path, id)` tiebreaker; and add unit and CLI tests in `tests/test_next_ordering.py` verifying multi-column sort sequences and TTY table sort preservation.
-- Scope-Paths: agent_workflows/attention.py, agent_workflows/attention_contract.py, agent_workflows/cli.py, tests/test_next_ordering.py
-- Item-Dependencies: none
-- Status: executed
-- Readiness: go-pending-approval
-- Set: attorder
-- Order: 1
-- Highest E allocated: 04
-- Author: Gabriele Fariello <gabriele.fariello@gmail.com>
-- Id: 8ldrlx
+## Concern
 
-## Workflow history
-- 2026-09-06 executed (antigravity/gemini-2.5-pro): multi-attribute sorting and TTY table sort preservation [Scope reconciliation - in-scope-unmodified agent_workflows/attention.py: committed-in-129106db; in-scope-unmodified agent_workflows/attention_contract.py: committed-in-129106db; in-scope-unmodified agent_workflows/cli.py: committed-in-129106db; in-scope-unmodified tests/test_next_ordering.py: committed-in-129106db]
-- 2026-09-06 approved (aw set, --by-human): user approved execution in turn: 'now execute, please'
+`aw attention` (and `aw next`) provides `--order-by/-o`, but in interactive TTY mode `render_table` completely overwrites the user-requested sort with its own hardcoded `visible.sort(key=...)` (`type_word, is_blocking, prio_rank, name, it.path`), rendering flags like `-o priority` a silent no-op in ordinary terminal use. Additionally, `--order-by` currently accepts only a single key from a closed set that lacks several essential artifact attributes (`readiness`, `oqs`, `rqs`, `file`, `ctime`, `mtime`), and cannot express multi-attribute composite sorting (e.g. `-o priority,status,id6`).
 
-- 2026-09-06 reviewed (antigravity/gemini-2.5-pro): /plan-review; APPROVE WITH REVISIONS APPLIED; PR-001..PR-005. Structural lint conformed at `--phase author` and `--phase review-finalize`.
-- 2026-09-06 to-review (Gabriele Fariello <gabriele.fariello@gmail.com>): created review-ready IPD for multi-attribute sorting and TTY table sort preservation.
+## Scope
+
+Fix `render_table()` in `agent_workflows/attention.py` so it honors explicit ordering rather than resetting it with the hardcoded sort; extend `--order-by` (`-o`) in `agent_workflows/cli.py` and `agent_workflows/attention_contract.py` to accept a comma-separated list of attributes, expanding the vocabulary to include `status`, `type`, `blocking`, `priority`, `readiness`, `oqs`, `rqs`, `setid`, `id6`, `file`, `ctime`, and `mtime`; implement multi-attribute stable sorting using reverse-order stable sort passes with the deterministic `(path, id)` tiebreaker; and add unit and CLI tests in `tests/test_next_ordering.py` verifying multi-column sort sequences and TTY table sort preservation.
 
 ## Goal
 

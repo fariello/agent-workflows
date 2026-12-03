@@ -1,24 +1,17 @@
+---
+id: af1dxn
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/af1dxn.jsonl; use `aw show af1dxn`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Compact attention board layout with continuous sections and unified footer hint
 
-- Date: 2026-08-30
-- Kind: child
-- Concern: The interactive `aw attention` board contains blank line gaps between sections, displays explicit placeholder lines for hidden done/parked groups in the middle of the board, and formats footer notes across multiple separated blocks rather than a tight, continuous summary.
-- Scope: Update `agent_workflows/attention.py` to remove blank lines between sections in the board, suppress hidden done/parked placeholder lines in interactive colored mode, attach the `legend` directly beneath the last section item with no blank line, unify the setup warning and `--all` hint into a single compact footer line (`TODO: Run `/aw setup-repo` to set up this repo. Use `aw att --all` to see old stuff.`), and update unit tests.
-- Scope-Paths: agent_workflows/attention.py, tests/test_attention.py, tests/test_attention_notices.py
-- Item-Dependencies: none
-- Status: executed
-- Set: attcompact
-- Order: 1
-- Highest E allocated: 03
-- Author: antigravity
-- Id: af1dxn
+## Concern
 
-## Workflow history
-- 2026-08-31 executed (antigravity): Compact attention board layout: continuous sections, suppress hidden group rows, and unified footer hint [Scope reconciliation - in-scope-unmodified agent_workflows/attention.py: acknowledged; in-scope-unmodified tests/test_attention.py: acknowledged; in-scope-unmodified tests/test_attention_notices.py: acknowledged]
+The interactive `aw attention` board contains blank line gaps between sections, displays explicit placeholder lines for hidden done/parked groups in the middle of the board, and formats footer notes across multiple separated blocks rather than a tight, continuous summary.
 
-- 2026-08-30 draft (antigravity): created.
-- 2026-08-30 to-review (antigravity): authored complete plan.
-- 2026-08-30 approved (antigravity): human approval attested per user directive.
+## Scope
+
+Update `agent_workflows/attention.py` to remove blank lines between sections in the board, suppress hidden done/parked placeholder lines in interactive colored mode, attach the `legend` directly beneath the last section item with no blank line, unify the setup warning and `--all` hint into a single compact footer line (`TODO: Run `/aw setup-repo` to set up this repo. Use `aw att --all` to see old stuff.`), and update unit tests.
 
 ## Goal
 

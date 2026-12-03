@@ -1,12 +1,20 @@
+---
+id: ztmh1b
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/ztmh1b.jsonl; use `aw show ztmh1b`; agents read .aw/AGENT_QUICKSTART.md -->
 # Walkthrough: `initialize_run`, the line count that HIDES the divergence (`rununify` Order 09, `orziju`)
 
-- Date: 2026-09-17
-- Id: ztmh1b
-- Target-Id: orziju
-- Plan: `.aw/records/plans/pending/20260915-rununify-09-orziju-split-initialize-run-into-a-shared-core-and-a-thin-host-hook.ipd.md`
-- Base commit: `87682a3b`
-- Executed by: opencode/its_direct-pt3-claude-opus-5-1m-us, in lane `aw/lane/orziju`
-- Set: irclosure (this walkthrough's own Set; the plan it documents belongs to `rununify`, referenced above by `Target-Id`; a setid is a shared cross-type topic label, and this walkthrough carries its own Set while `Target-Id` points at the plan)
+## Plan
+
+`.aw/records/plans/pending/20260915-rununify-09-orziju-split-initialize-run-into-a-shared-core-and-a-thin-host-hook.ipd.md`
+
+## Base commit
+
+`87682a3b`
+
+## Executed by
+
+opencode/its_direct-pt3-claude-opus-5-1m-us, in lane `aw/lane/orziju`
 
 ## Why this walkthrough exists
 

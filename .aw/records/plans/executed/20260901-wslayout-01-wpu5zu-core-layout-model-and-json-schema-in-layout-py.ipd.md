@@ -1,35 +1,17 @@
+---
+id: wpu5zu
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/wpu5zu.jsonl; use `aw show wpu5zu`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Core Layout Model and JSON Schema in layout.py
 
-- Date: 2026-09-01
-- Kind: child
-- Concern: Workspace layout definitions need a single source of truth in Python with strongly-typed dataclasses and deterministic JSON / JSON Schema generation per Spec kw5y2s.
-- Scope: Create `agent_workflows/layout.py` with dataclasses (`RecordClassDefinition`, `LayoutModel`), canonical layout constants, `build_default_layout()`, `to_json()`, and `to_schema()`. Add unit tests in `tests/test_layout.py`.
-- Scope-Paths: agent_workflows/layout.py, tests/test_layout.py
-- Item-Dependencies: none
-- Status: executed
-- Readiness: go-pending-approval
-- Set: wslayout
-- Order: 1
-- Highest E allocated: 02
-- Author: antigravity
-- Id: wpu5zu
-- From-Spec: kw5y2s
+## Concern
 
-## Workflow history
-- 2026-09-05 executed (aw oc run): aw oc run self-finalize: wpu5zu verified (set wslayout, attempt 1).
-- 2026-09-05 approved (aw set): status set to approved
-- 2026-09-04 reviewed (opencode/its_direct/pt3-claude-opus-5-1m-us): /plan-review round 6 (child wpu5zu alone): APPROVE WITH REVISIONS APPLIED; PR-031..PR-035 all FIXED. PR-031 HIGH: round 2's Python 3.9 rationale was FALSE and taught the executor a wrong language fact. Measured on python3.9 (3.9.25): the spec's exact tuple[str,...]/dict[str,str] dataclass field annotations create, instantiate and type-resolve cleanly with NO __future__ import; what actually breaks on 3.9 is PEP 604 (str|None), which the snippet does not use. The __future__ + typing instruction STANDS on the correct ground (universal house pattern, 132/132 modules) and 3.9 is genuinely CI-enforced across the matrix. PR-032 HIGH: the exclusion-parity assertion was FLAKY as specified in BOTH E-02 and V-01: EXCLUDED_RECORD_DIRS is a frozenset and tuple(...)==tuple(...) compares hash order (three seeds, three orderings measured), so it could fail a correct model while pytest-randomly is deliberately enabled; now a set comparison per the house precedent. PR-033 HIGH: the plan owned normalize_type but never mentioned the 'all' expansion token (a real special case feeding every 'aw <verb> all'), and demanded NO negative-path evidence, while the two live helpers it replaces DISAGREE on errors (normalize_type raises ValueError, record_dirs returns []). PR-034 MEDIUM: right-sizing was never assessed, only inherited from a count-based lint; assessed and recorded as a single cohesive deliverable with a stated trigger for splitting to_schema(). PR-035 MEDIUM: CI installs only pytest+pytest-xdist and never the [test] extra, so an undeclared jsonschema import is a CERTAIN CI failure (and it is absent on python3.9, a matrix version), which also makes the declare-it route insufficient on its own. Also removed a self-contradicting leftover sentence and the stale 'six diagnostics' count (16 repo-wide, 3 on this plan). Three decisions recorded (D-23..D-25).
-- 2026-09-04 to-review (aw set): Applied deterministic plan-review repairs; controlling spec kw5y2s awaits renewed human approval.
+Workspace layout definitions need a single source of truth in Python with strongly-typed dataclasses and deterministic JSON / JSON Schema generation per Spec kw5y2s.
 
-- 2026-09-04 reviewed (antigravity): /aw plan-review-long: APPROVE WITH REVISIONS APPLIED; PR-019..PR-023 fixed across Set (added structured readiness field; consumer interface confirmed against newly-reviewed children 02-05).
-- 2026-09-02 reviewed (aw set): plan-review round 2: APPROVE WITH REVISIONS APPLIED; PR-015..PR-018 fixed (incomplete consumer interface, other/3.9, undeclared jsonschema, missing execution contract)
+## Scope
 
-- 2026-09-01 draft (antigravity): created child plan.
-- 2026-09-01 to-review (antigravity): authored complete plan.
-- 2026-09-01 /plan-review (opencode/its_direct/pt3-claude-opus-5-1m-us): REJECT - NEEDS REPLAN (Set-level); see orchestrator rh5tt6 OQ-1/OQ-2 and review record 20260901-wslayout-00-rh5tt6-...review.md
-  - Survives nearly intact (PR-001 vocabulary pinning only); the additive layout.py + tests/test_layout.py shape is correct.
-- 2026-09-01 /plan-review revisions applied (opencode/its_direct/pt3-claude-opus-5-1m-us): verdict revised REJECT -> APPROVE WITH REVISIONS APPLIED after the maintainer challenged the REPLAN call; all eight findings FIXED in place (no rewrite needed). review-finalize lint conforming; bare suite 4004 passed. Execution still gated on maintainer approval of spec kw5y2s (ipd-lifecycle.md:16).
-- 2026-09-01 reviewed (opencode/its_direct/pt3-claude-opus-5-1m-us): /plan-review ROUND 2 at HEAD `90434d47`, this child alone: APPROVE WITH REVISIONS APPLIED; PR-015..PR-018 all FIXED. The round-1 external gate is CLEARED (spec `kw5y2s` now `approved --by-human`), and round 1's vocabulary pinning was re-verified live (10 + 9 -> 12 = eleven classes plus the `records` carve-out; exclusions exactly seven; aliases intact). PR-015 HIGH: E-01's promised surface was INCOMPLETE FOR ITS OWN CONSUMERS. `zvk796` E-02 imports `KNOWN_PRIMARY_TYPES` (measured a DISTINCT 9-member set, `ARTIFACT_TYPES` minus `other`) and `rodj06` E-01 imports the durable/runtime state vocabularies (5 and 6 members), none of which E-01 named; a gap would have passed here and failed at import time in a later child. PR-016 HIGH: `other` needs a SECOND carve-out, since `record_dirs` computes it as the complement of `KNOWN_PRIMARY_TYPES`/`EXCLUDED_RECORD_DIRS` (measured: returns `reviews` + `prompt-library`, and no `other/` dir exists), so modeling it as `subpath: "other"` would silently change traversal. Also pinned the Python 3.9 floor against the spec's non-3.9-valid `tuple[...]`/`dict[...]` dataclass annotations. PR-017 MEDIUM: E-02 proposed an UNDECLARED `jsonschema` dependency (importable at 4.26.0, declared nowhere, imported by nothing), now either stdlib validation or a declared `[test]` entry with `pyproject.toml` added to scope. PR-018 LOW: added the missing execution contract, converted prose Findings to an evidence table, and filled the empty conventions/scope/tests/spec-sync sections. Three decisions recorded (D-11..D-13). Status to-review -> reviewed.
+Create `agent_workflows/layout.py` with dataclasses (`RecordClassDefinition`, `LayoutModel`), canonical layout constants, `build_default_layout()`, `to_json()`, and `to_schema()`. Add unit tests in `tests/test_layout.py`.
 
 ## Goal
 

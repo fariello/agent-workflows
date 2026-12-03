@@ -1,29 +1,17 @@
+---
+id: 92tzo6
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/92tzo6.jsonl; use `aw show 92tzo6`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Verify and lock behavioral coverage for run_analytics_findings build, causal and results keys
 
-- Date: 2026-10-23
-- Kind: child
-- Concern: Backlog item `6ntz8v` (Set `trimgap`, group 10 of the `wo21z5` `## Filing plan`) carries three production keys of `agent_workflows/run_analytics_findings.py` that the `wo21z5` budget probe classified `unguarded`: `assert_no_causal_language` (operator `raise`), `build_finding` (operator `return-none`) and `findings_from_results` (operator `return-none`). The probe ran at baseline HEAD `f3afece9` (2026-10-17 18:14), where the surviving selection did not kill those mutants and only the deleted control file `tests/test_run_analytics_findings.py` did. That control file was restored later the same evening by plan `ivap17` (commit `0f8ca64d7`, 2026-10-17 20:59, NOT an ancestor of `f3afece9`), so the probe's verdict predates the restore. Re-probing at authoring HEAD `390d90f0` (F-02) shows all three mutants are now KILLED, including under the routine `-m core` selection. The residual risk this plan closes is that the verdict is unrecorded: the backlog item still reads as an open gap.
-- Scope: Re-run the three `wo21z5` mutation probes (plus the opposite-polarity `return-none` probe of `assert_no_causal_language`) against `tests/test_run_analytics_findings.py` under the routine `core` selection at execution HEAD, and record the verdicts in this plan. ONLY IF a probe SURVIVES at execution HEAD, add one behavioral test to `tests/test_run_analytics_findings.py` that calls the surviving function and asserts on its returned value or raised `FindingRefusal`. EXCLUDES any production-code change; EXCLUDES other `run_analytics_findings.py` keys (`format_findings_report`, `price_era_paradox_finding`, `detect_pooled_era_comparison` are owned by executed `ivap17`); EXCLUDES other test files.
-- Scope-Paths: tests/test_run_analytics_findings.py
-- Item-Dependencies: none
-- Status: executed
-- Readiness: go-pending-approval
-- Work-Kind: chore
-- Priority: low
-- From-Backlog: 6ntz8v
-- Set: trimgap
-- Order: 24
-- Highest E allocated: 03
-- Author: opencode
-- Id: 92tzo6
+## Concern
 
-## Workflow history
-- 2026-10-24 executed (aw agy run model=Gemini-3.8-Flash-High): aw agy run self-finalize: 92tzo6 verified (set trimgap, attempt 1). [Scope reconciliation - in-scope-unmodified tests/test_run_analytics_findings.py: declared-but-unmodified (auto-acknowledged by aw agy run)] [Scope delta - no declared Scope-Paths were modified since the frozen base (1 declared path(s) unmodified; work may have landed before the begin baseline or not at all): tests/test_run_analytics_findings.py]
-- 2026-10-23 approved (aw set): status set to approved
-- 2026-10-23 reviewed (aw set): /plan-review (opencode/uri/its_direct/pt3-claude-opus-5.5-1m-us): APPROVE WITH REVISIONS APPLIED; PR-001..PR-005 fixed (commit-before-reprobe, baseline_failing and base sha, real class names, satisfiable budget bar, execution contract); four probes re-run killed at 2aa1e2fd3 (F-04)
+Backlog item `6ntz8v` (Set `trimgap`, group 10 of the `wo21z5` `## Filing plan`) carries three production keys of `agent_workflows/run_analytics_findings.py` that the `wo21z5` budget probe classified `unguarded`: `assert_no_causal_language` (operator `raise`), `build_finding` (operator `return-none`) and `findings_from_results` (operator `return-none`). The probe ran at baseline HEAD `f3afece9` (2026-10-17 18:14), where the surviving selection did not kill those mutants and only the deleted control file `tests/test_run_analytics_findings.py` did. That control file was restored later the same evening by plan `ivap17` (commit `0f8ca64d7`, 2026-10-17 20:59, NOT an ancestor of `f3afece9`), so the probe's verdict predates the restore. Re-probing at authoring HEAD `390d90f0` (F-02) shows all three mutants are now KILLED, including under the routine `-m core` selection. The residual risk this plan closes is that the verdict is unrecorded: the backlog item still reads as an open gap.
 
-- 2026-10-23 to-review (opencode): authored from backlog `6ntz8v`. Confirmed `ivap17` restored the control file after the `wo21z5` baseline (`git merge-base --is-ancestor 0f8ca64d7 f3afece925` false), then re-ran `tools/mutation_probe.py` for all three keys at HEAD `390d90f0`; every mutant was killed (F-02). The plan is therefore verification-first with a conditional restore step.
-- 2026-10-23 draft (opencode): created.
+## Scope
+
+Re-run the three `wo21z5` mutation probes (plus the opposite-polarity `return-none` probe of `assert_no_causal_language`) against `tests/test_run_analytics_findings.py` under the routine `core` selection at execution HEAD, and record the verdicts in this plan. ONLY IF a probe SURVIVES at execution HEAD, add one behavioral test to `tests/test_run_analytics_findings.py` that calls the surviving function and asserts on its returned value or raised `FindingRefusal`. EXCLUDES any production-code change; EXCLUDES other `run_analytics_findings.py` keys (`format_findings_report`, `price_era_paradox_finding`, `detect_pooled_era_comparison` are owned by executed `ivap17`); EXCLUDES other test files.
 
 ## Goal
 

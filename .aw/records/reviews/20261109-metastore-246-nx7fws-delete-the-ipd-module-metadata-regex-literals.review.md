@@ -1,10 +1,9 @@
+---
+subject: nx7fws
+subject_type: ipd
+---
+<!-- aw-managed: review metadata lives in .aw/records/meta/nx7fws.jsonl; use aw show nx7fws; agents read .aw/AGENT_QUICKSTART.md -->
 # Review findings: plan nx7fws
-
-- Subject-Id: nx7fws
-- Subject-Type: ipd
-- Reviewed-At: 2026-11-14
-- Reviewer: antigravity/gemini-3.8-flash
-- Verdict: APPROVE WITH REVISIONS APPLIED
 
 ## Round 1
 

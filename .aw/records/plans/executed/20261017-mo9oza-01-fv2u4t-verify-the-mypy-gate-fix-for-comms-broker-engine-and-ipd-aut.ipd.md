@@ -1,29 +1,17 @@
+---
+id: fv2u4t
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/fv2u4t.jsonl; use `aw show fv2u4t`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Verify the mypy gate fix for comms_broker, engine and ipd_authoring and retire mo9oza from the CI slow advisory
 
-- Date: 2026-10-17
-- Kind: child
-- Concern: Backlog `mo9oza` (bug, Blocks-Release next) records that the static type gate `python3 -m mypy agent_workflows` failed with 3 errors in `agent_workflows/comms_broker.py`, `agent_workflows/engine.py` and `agent_workflows/ipd_authoring.py`, which made the slow-marked test `tests/test_typecheck_gate.py::TypecheckGateTests::test_typecheck_gate_clean_exit` fail and is one of the two reasons the CI "Run slow-marked tests" step in `.github/workflows/tests.yml` is held `continue-on-error: true`. Commit `b4acc832d` ("fix(ci): fix mypy errors, ...", 2026-10-16 20:28, about an hour after the item was filed at 19:22) already changed exactly those three files, and at authoring HEAD `2c8da7b8d` the gate reports `Success: no issues found in 197 source files`. What remains is to prove that fix at the executing HEAD, to drop the now-stale `mo9oza` entry from the CI advisory comment, and to record the fix in `CHANGELOG.md`, so the item can close on evidence instead of silently.
-- Scope: IN: (1) re-measure the mypy gate and the slow typecheck test at the executing HEAD; (2) remove the `mo9oza` bullet from the advisory comment above the "Run slow-marked tests" step in `.github/workflows/tests.yml`, keeping `continue-on-error: true` because the other owning item `denczr` is not done (its carrier plan `gbnrdf` is still pending); (3) one `Fixed:` bullet in `CHANGELOG.md`. OUT: any edit to `agent_workflows/comms_broker.py`, `agent_workflows/engine.py` or `agent_workflows/ipd_authoring.py` (already fixed by `b4acc832d`; if E-01 finds new errors there, this plan stops and reports rather than widening scope); flipping the slow step to fail-closed (owned by the flip condition, gated on `denczr`); `pyproject.toml` `[tool.mypy]` configuration; `tests/test_typecheck_gate.py` (it already asserts the outcome this item needs).
-- Scope-Paths: .github/workflows/tests.yml, CHANGELOG.md
-- Item-Dependencies: none
-- Status: executed
-- Readiness: go-pending-approval
-- Work-Kind: bug
-- Priority: medium
-- From-Backlog: mo9oza
-- Blocks-Release: next
-- Set: mo9oza
-- Order: 1
-- Highest E allocated: 04
-- Author: opencode its_direct/pt3-claude-opus-5.5-1m-us
-- Id: fv2u4t
+## Concern
 
-## Workflow history
-- 2026-10-17 executed (aw agy run model=Gemini-3.8-Flash-High): aw agy run self-finalize: fv2u4t verified (set mo9oza, attempt 1).
-- 2026-10-17 approved (aw set): status set to approved
-- 2026-10-17 reviewed (aw set): /plan-review (opencode/its_direct/pt3-claude-opus-5.5-1m-us): APPROVE WITH REVISIONS APPLIED; PR-001..PR-003 fixed
-- 2026-10-17 draft (opencode its_direct/pt3-claude-opus-5.5-1m-us): created.
-- 2026-10-17 to-review (opencode its_direct/pt3-claude-opus-5.5-1m-us): authored from backlog mo9oza at HEAD 2c8da7b8d; measured the gate already clean (fixed by b4acc832d), so the plan verifies the fix and retires the stale CI advisory reference.
+Backlog `mo9oza` (bug, Blocks-Release next) records that the static type gate `python3 -m mypy agent_workflows` failed with 3 errors in `agent_workflows/comms_broker.py`, `agent_workflows/engine.py` and `agent_workflows/ipd_authoring.py`, which made the slow-marked test `tests/test_typecheck_gate.py::TypecheckGateTests::test_typecheck_gate_clean_exit` fail and is one of the two reasons the CI "Run slow-marked tests" step in `.github/workflows/tests.yml` is held `continue-on-error: true`. Commit `b4acc832d` ("fix(ci): fix mypy errors, ...", 2026-10-16 20:28, about an hour after the item was filed at 19:22) already changed exactly those three files, and at authoring HEAD `2c8da7b8d` the gate reports `Success: no issues found in 197 source files`. What remains is to prove that fix at the executing HEAD, to drop the now-stale `mo9oza` entry from the CI advisory comment, and to record the fix in `CHANGELOG.md`, so the item can close on evidence instead of silently.
+
+## Scope
+
+IN: (1) re-measure the mypy gate and the slow typecheck test at the executing HEAD; (2) remove the `mo9oza` bullet from the advisory comment above the "Run slow-marked tests" step in `.github/workflows/tests.yml`, keeping `continue-on-error: true` because the other owning item `denczr` is not done (its carrier plan `gbnrdf` is still pending); (3) one `Fixed:` bullet in `CHANGELOG.md`. OUT: any edit to `agent_workflows/comms_broker.py`, `agent_workflows/engine.py` or `agent_workflows/ipd_authoring.py` (already fixed by `b4acc832d`; if E-01 finds new errors there, this plan stops and reports rather than widening scope); flipping the slow step to fail-closed (owned by the flip condition, gated on `denczr`); `pyproject.toml` `[tool.mypy]` configuration; `tests/test_typecheck_gate.py` (it already asserts the outcome this item needs).
 
 ## Goal
 

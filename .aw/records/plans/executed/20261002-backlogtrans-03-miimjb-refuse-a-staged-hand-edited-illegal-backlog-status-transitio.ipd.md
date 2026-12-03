@@ -1,30 +1,17 @@
+---
+id: miimjb
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/miimjb.jsonl; use `aw show miimjb`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Refuse a staged hand-edited illegal backlog status transition at commit time
 
-- Date: 2026-10-02
-- Kind: child
-- Concern: Sibling `cc2m29` closes the SETTER path for backlog transitions. The hand-edit path stays open: a backlog status move written by editing `- Status:` and `git mv`-ing the file between status-named directories reaches NO gate at all. Measured, `check_commit_invariants` returns `[]` for every such move, legal or illegal, attributed or not, and the at-rest `backlog.status-dir-mismatch` rule cannot see it because a thorough hand-edit leaves no mismatch to find.
-- Scope: Add ONE commit-scoped rule to `check_engine` that pairs each staged backlog item across HEAD and the index BY ID6, asks `attention_contract.backlog_transition_allowed` about the resulting status delta, and emits one finding per illegal edge. Compose it where its three commit-scoped siblings already compose. No new hook id, no new CLI verb, no setter change, no change to any existing rule, no transition table authored here.
-- Scope-Paths: agent_workflows/check_engine.py, agent_workflows/doctor.py, tests/test_staged_illegal_backlog_transition_gate.py, tests/test_check_engine_release_gate.py
-- Item-Dependencies: executed:cc2m29
-- Status: executed
-- Readiness: go-pending-approval
-- Work-Kind: chore
-- Priority: medium
-- From-Backlog: qbn1dx
-- Set: backlogtrans
-- Order: 3
-- Highest E allocated: 06
-- Author: opencode its_direct/pt3-claude-opus-5-1m-us
-- Id: miimjb
+## Concern
 
-## Workflow history
-- 2026-10-07 executed (aw agy run model=Gemini-3.8-Flash-High): aw agy run self-finalize: miimjb verified (set backlogtrans, attempt 1).
-- 2026-10-07 approved (aw set): status set to approved
+Sibling `cc2m29` closes the SETTER path for backlog transitions. The hand-edit path stays open: a backlog status move written by editing `- Status:` and `git mv`-ing the file between status-named directories reaches NO gate at all. Measured, `check_commit_invariants` returns `[]` for every such move, legal or illegal, attributed or not, and the at-rest `backlog.status-dir-mismatch` rule cannot see it because a thorough hand-edit leaves no mismatch to find.
 
-- 2026-10-07 /plan-review (opencode its_direct/pt3-claude-opus-5.5-1m-us): APPROVE WITH REVISIONS APPLIED; PR-301, PR-302, PR-303, PR-304. Reviewed at HEAD `fe2ee961c` in an isolated review lane; plan committed and byte-identical to the lane input, so no pre-review snapshot. Dependency `cc2m29` is EXECUTED and its table shipped (`done -> {graduated, open}`, `parked -> {blocked, open}`, fail-closed on unknown source); premise re-measured: thorough `done -> parked/blocked/open/graduated` staged as `R086`-`R089` still return `[]` from `check_commit_invariants`, which still composes three rules. Fixed: three `Carrier-Evidence` paths pointed at `pending/` for the now-executed `cc2m29`, an `error`-severity `check.ipd-uncarried-obligation` finding (PR-301); OQ-01 resolved from the shipped table (`done -> graduated` legal) (PR-302); E-05(k) made explicit that the out-of-vocabulary skip must precede the fail-closed table lookup (PR-303); the declared `tests/test_check_engine_release_gate.py` composition strengthening moved from prose into E-04 with a fixture that can fail (PR-304). Every symbol E-03/E-04 reuse (`_git_capture`, `_blob_text`, `_status_meta`, `_read_item_id`, `_staged_backlog_done_items`, `doctor._extract_record_id6`, the `status-untooled` doctor branch) and every fence test file named in Required tests resolves.
-- 2026-10-07 reviewed (aw set): plan-review: PR-301..PR-304 applied
-- 2026-10-02 to-review (opencode its_direct/pt3-claude-opus-5-1m-us): authored from backlog item `qbn1dx`, graduating it. Every number below was measured in this lane worktree at HEAD `608234a0a` against throwaway git repositories under the gitignored `tmp/` path; no tracked record was mutated to gather evidence. THE ITEM'S PREMISE REPRODUCES AND IS WIDER THAN THE ITEM STATED. The item says the shipped `backlog-blocking-close-gate` hook "gates the release-gate done case ONLY and is blind to a hand-edited done -> open". Measured, the hole is not a narrow blind spot in one hook: `check_commit_invariants` returns `[]` for a hand-edited `done -> parked`, `done -> blocked`, `done -> open`, `graduated -> open` and `open -> graduated` alike (F-01), so NOTHING examines a staged backlog status delta today, whereas plans have had `check.status-untooled` for exactly that since `79li67`. FOUR MEASUREMENTS THE ITEM DID NOT HAVE EACH CHANGED THE SHAPE OF THE FIX. FIRST AND MOST IMPORTANT, THE PLAN-SIDE TEMPLATE CANNOT BE COPIED, because backlog items live in STATUS-NAMED DIRECTORIES and plans do not: a backlog status move RELOCATES the file, so the staged delta is a RENAME, and a heavy enough same-commit rewrite makes git report it as an unrelated DELETE plus ADD, at which point a path-keyed rule in `check_status_untooled`'s shape loses the source status entirely and silently passes the illegal edge (F-03). Pairing BY ID6 instead recovers it, and was measured correct on all ten cases including that one (F-08). SECOND, PART OF THE CLASS IS ALREADY COVERED AND MUST NOT BE DOUBLE-REFUSED: the at-rest `backlog.status-dir-mismatch` rule already reports the LAZY hand-edit (status flipped, file left in the old directory) for all twenty mismatched pairs, though only eight of those twenty surface on a DEFAULT `aw check` because `done` and `parked` are `_RETIRED_PATH_SEGMENTS` members and are skipped without `--include-retired` (F-04). THIRD, THE FENCE IS A SHIPPED CONTRACT AND NOT A JUDGEMENT CALL: `done -> open` and `graduated -> open` must stay legal, the first pinned by shipped tests and the second performed automatically by the runner's own containment rollback, and both appear in real history (F-05, F-06). FOURTH, THE DEPENDENCY IS LOAD-BEARING AND THE PLAN DECLARES IT: `hasattr(attention_contract, "BACKLOG_TRANSITIONS")` is `False` at HEAD, so there is literally no table for this rule to consult until `cc2m29` lands, which is why `- Item-Dependencies: executed:cc2m29` is declared rather than `none` (F-02). The replay found ZERO false positives over 264 real backlog transitions in 600 commits (F-09), and the bare suite baseline carries THREE PRE-EXISTING failures unrelated to this work, recorded now so they cannot later be read as damage (F-12).
-- 2026-10-02 draft (opencode its_direct/pt3-claude-opus-5-1m-us): created.
+## Scope
+
+Add ONE commit-scoped rule to `check_engine` that pairs each staged backlog item across HEAD and the index BY ID6, asks `attention_contract.backlog_transition_allowed` about the resulting status delta, and emits one finding per illegal edge. Compose it where its three commit-scoped siblings already compose. No new hook id, no new CLI verb, no setter change, no change to any existing rule, no transition table authored here.
 
 ## Goal
 

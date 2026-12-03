@@ -1,10 +1,9 @@
+---
+subject: afdmn6
+subject_type: ipd
+---
+<!-- aw-managed: review metadata lives in .aw/records/meta/afdmn6.jsonl; use aw show afdmn6; agents read .aw/AGENT_QUICKSTART.md -->
 # Review: Build the cross-spelling differential harness that makes every later dispatch move attributable
-
-- Subject-Id: afdmn6
-- Subject-Type: ipd
-- Reviewed-At: 2026-10-07
-- Reviewer: opencode uri/its_direct/pt3-claude-opus-5.5-1m-us
-- Verdict: APPROVE WITH REVISIONS APPLIED
 
 ## Round 1
 

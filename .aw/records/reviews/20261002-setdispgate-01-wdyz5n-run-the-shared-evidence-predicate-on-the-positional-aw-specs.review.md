@@ -1,10 +1,9 @@
+---
+subject: wdyz5n
+subject_type: ipd
+---
+<!-- aw-managed: review metadata lives in .aw/records/meta/wdyz5n.jsonl; use aw show wdyz5n; agents read .aw/AGENT_QUICKSTART.md -->
 # Review findings: plan wdyz5n
-
-- Subject-Id: wdyz5n
-- Subject-Type: ipd
-- Reviewed-At: 2026-10-07
-- Reviewer: opencode/its_direct/pt3-claude-opus-5.5-1m-us
-- Verdict: APPROVE WITH REVISIONS APPLIED
 
 ## Round 1
 

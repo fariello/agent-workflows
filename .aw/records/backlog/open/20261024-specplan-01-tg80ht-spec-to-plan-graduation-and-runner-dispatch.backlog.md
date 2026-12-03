@@ -1,15 +1,11 @@
-- Id: tg80ht
-- Status: open
-- Blocks-Release: next
-- Set: specplan
-- Priority: high
-- Work-Kind: feature
-- Summary: Spec-to-plan bridge: automate graduation, IPD set authoring, and runner dispatch for approved specs
+---
+id: tg80ht
+status: open
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/tg80ht.jsonl; use `aw show tg80ht`; agents read .aw/AGENT_QUICKSTART.md -->
+## Summary
 
-## Workflow history
-- 2026-11-09 note (aw backlog): proofread per the technical writing standard (spec ecmw83 R-08); meaning unchanged
-- 2026-10-25 created (aw backlog): Spec-to-plan bridge: automate graduation, IPD set authoring, and runner dispatch for approved specs
-
+Spec-to-plan bridge: automate graduation, IPD set authoring, and runner dispatch for approved specs
 
 ### Problem Statement
 

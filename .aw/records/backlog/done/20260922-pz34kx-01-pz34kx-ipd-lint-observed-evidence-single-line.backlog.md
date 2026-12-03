@@ -1,16 +1,8 @@
-- Id: pz34kx
-- Status: done
-- Graduated-To: obsevcont
-- Set: pz34kx
-- Priority: medium
-- Work-Kind: chore
-- Summary: IPD lint's V-item 'Observed evidence' is a same-line field, so a multi-line evidence block reads as empty
-
-## Workflow history
-- 2026-10-11 done (aw set): status set to done
-- 2026-09-30 set (aw backlog): graduated by run run-20260930T053059Z-3200713: 0nxa8o
-- 2026-09-22 created (aw backlog): IPD lint's V-item 'Observed evidence' is a same-line field, so a multi-line evidence block reads as empty
-
+---
+id: pz34kx
+status: done
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/pz34kx.jsonl; use `aw show pz34kx`; agents read .aw/AGENT_QUICKSTART.md -->
 FOUND WHILE EXECUTING `d91i3e` (runrecon Order 01).
 
 WHAT IS WRONG. `aw ipd lint --phase pre-transition` reads a `V-*` item's `- Observed evidence:`
@@ -52,3 +44,7 @@ written as indented multi-line transcripts produced eight `IPD-S404 ... empty Ob
 findings plus eight `IPD-S402 ... unknown validation result 'verified'`; moving a one-line summary
 onto each field line and changing `verified` to `pass` produced `errors: false` at exit 0 with no
 change to the transcripts themselves.
+
+## Summary
+
+IPD lint's V-item 'Observed evidence' is a same-line field, so a multi-line evidence block reads as empty

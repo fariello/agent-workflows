@@ -22,6 +22,7 @@ from unittest.mock import patch
 import pytest
 
 from agent_workflows import artifact_meta, artifact_rename, check_engine, cli
+from agent_workflows.migrations import chain
 
 
 class TestPromptsSetSurface(unittest.TestCase):
@@ -41,6 +42,7 @@ class TestPromptsSetSurface(unittest.TestCase):
         (self.repo_root / ".aw" / "records" / "plans" / "pending").mkdir(
             parents=True, exist_ok=True
         )
+        chain.write_metadata_schema(self.repo_root, 2)
 
     def tearDown(self):
         shutil.rmtree(self.temp_dir, ignore_errors=True)
@@ -53,8 +55,9 @@ class TestPromptsSetSurface(unittest.TestCase):
     ) -> tuple[Path, str]:
         """Create a conforming prompt through `aw prompts new`; return ``(path, id6)``.
 
-        The metadata comment is written by the verb (and so by `artifact_meta`); only the body, which
-        the verb deliberately leaves to the agent, is appended here.
+        The metadata mirror comment and companion log are written by the verb (and so by
+        `artifact_meta`); only the body, which the verb deliberately leaves to the agent, is
+        appended here.
         """
         buf = io.StringIO()
         with patch("sys.stdout", buf), patch("sys.stderr", io.StringIO()):
@@ -80,31 +83,19 @@ class TestPromptsSetSurface(unittest.TestCase):
         p = matches[0]
         text = p.read_text(encoding="utf-8")
         self.assertEqual(len(text.splitlines()), 1)
-        id6 = artifact_meta.read_text(text, record_type="prompt").id6 or None
+        id6 = artifact_meta.read_mirror_id6(text)
         self.assertIsNotNone(id6)
         assert id6 is not None
         self.assertEqual(p.name, f"20261002-{set_id}-01-{id6}-{slug}.prompt.md")
-        state = artifact_meta.read_text(text, record_type="prompt")
+        ctx = artifact_meta.legacy_context(self.repo_root)
+        with artifact_meta.ephemeral_if_uninitialized():
+            state = artifact_meta.read(id6, project_context=ctx)
         self.assertEqual(state.id6, id6)
         self.assertEqual(state.status, "pending")
         self.assertEqual(state.set_id, set_id)
         if body:
             p.write_text(text.rstrip("\n") + "\n\n" + body, encoding="utf-8")
         return p, id6
-
-    def create_commentless_prompt(
-        self,
-        id6: str,
-        set_id: str = "testset",
-        slug: str = "legacy-prompt",
-        disposition: str = "pending",
-        body: str = "# Legacy Prompt\n\nSome body content.\n",
-    ) -> Path:
-        """Create a prompt artifact without a metadata comment (legacy/grandfathered shape)."""
-        filename = f"20261002-{set_id}-01-{id6}-{slug}.prompt.md"
-        p = self.repo_root / ".aw" / "records" / "prompts" / disposition / filename
-        p.write_text(body, encoding="utf-8")
-        return p
 
     def test_registration_cli_help(self):
         """aw prompts set --help exits 0 and lists all declared flags."""
@@ -193,66 +184,42 @@ class TestPromptsSetSurface(unittest.TestCase):
         dest_text = dest_path.read_text(encoding="utf-8")
         lines = dest_text.splitlines()
 
-        # Line 1 is still the metadata comment with updated status
-        self.assertTrue(lines[0].startswith("<!-- aw-prompt:"))
-        self.assertIn("Status: executed", lines[0])
+        # Line 1 is the managed prompt mirror comment with updated status
+        self.assertTrue(lines[0].startswith("<!-- aw-managed-prompt:"))
+        self.assertIn("status: executed", lines[0])
 
-        # No - Status: bullet anywhere in the file
+        # No - Status: bullet or inline ## Workflow history anywhere in the file
         self.assertNotIn("- Status:", dest_text)
+        self.assertNotIn("## Workflow history", dest_text)
 
-        # Extract body between line 1 and ## Workflow history
-        hist_idx = dest_text.find("## Workflow history")
-        self.assertNotEqual(hist_idx, -1)
-        # Content between comment and workflow history
-        body_region = dest_text[len(lines[0]) : hist_idx].strip()
+        # Body after the mirror line is byte-identical
+        body_region = dest_text[len(lines[0]) :].strip()
         self.assertEqual(body_region, body_stripped)
         body_sha_after = hashlib.sha256(body_region.encode("utf-8")).hexdigest()
         self.assertEqual(body_sha_before, body_sha_after)
 
+        # Transition was recorded in the companion metadata log
+        ctx = artifact_meta.legacy_context(self.repo_root)
+        with artifact_meta.ephemeral_if_uninitialized():
+            st_after = artifact_meta.read(id6, project_context=ctx)
+            hist_after = artifact_meta.history(id6, project_context=ctx)
+        self.assertEqual(st_after.status, "executed")
+        self.assertTrue(
+            any(
+                ev.get("op") == "transition" and ev.get("to") == "executed"
+                for ev in hist_after
+            ),
+            hist_after,
+        )
+
         # Verify checker reports zero errors and zero warnings
-        findings = check_engine.validate_prompt_content(dest_path)
+        findings = check_engine.validate_prompt_content(
+            dest_path, repo_root=self.repo_root
+        )
         errors = [f for f in findings if f.severity == "error"]
         warnings = [f for f in findings if f.severity == "warn"]
         self.assertEqual(len(errors), 0, f"Checker errors: {errors}")
         self.assertEqual(len(warnings), 0, f"Checker warnings: {warnings}")
-
-    def test_commentless_prompt_fallback_relocates_without_comment(self):
-        """Commentless prompt relocates, gains no comment, leaves body untouched (OQ-02)."""
-        prompt = self.create_commentless_prompt("cl0001", set_id="comset")
-        original_text = prompt.read_text(encoding="utf-8")
-
-        buf = io.StringIO()
-        with patch("sys.stdout", buf):
-            rc = cli.main(
-                [
-                    "prompts",
-                    "set",
-                    "executed",
-                    "cl0001",
-                    "--yes",
-                    "--dir",
-                    str(self.repo_root),
-                ]
-            )
-        self.assertEqual(rc, 0)
-        out = buf.getvalue()
-        self.assertIn("has no metadata comment; status lives in directory only", out)
-
-        # Re-resolve path in executed/
-        dest_path = (
-            self.repo_root / ".aw" / "records" / "prompts" / "executed" / prompt.name
-        )
-        self.assertTrue(dest_path.exists())
-        self.assertFalse(prompt.exists())
-
-        dest_text = dest_path.read_text(encoding="utf-8")
-        self.assertFalse(artifact_meta.has_prompt_metadata_comment(dest_text))
-        self.assertNotIn("- Status:", dest_text)
-        # Check original body is preserved in dest (before workflow history)
-        hist_idx = dest_text.find("## Workflow history")
-        self.assertNotEqual(hist_idx, -1)
-        body_region = dest_text[:hist_idx].strip()
-        self.assertEqual(body_region, original_text.strip())
 
     def test_dry_run_byte_identity(self):
         """Dry-run previews and leaves file byte-identical without relocating."""
@@ -292,12 +259,13 @@ class TestPromptCommentMetaOwnership(unittest.TestCase):
             (self.repo_root / ".aw" / "records" / "prompts" / bucket).mkdir(
                 parents=True, exist_ok=True
             )
+        chain.write_metadata_schema(self.repo_root, 2)
 
     def tearDown(self):
         shutil.rmtree(self.temp_dir, ignore_errors=True)
 
     def test_has_prompt_metadata_comment_cases(self):
-        """Detect conforming and minimal aw-prompt comments; ignore commentless and body comments."""
+        """Detect conforming, managed, and minimal prompt comments; ignore commentless and body comments."""
         conforming = (
             f"<!-- aw-prompt: Kind: research | Id: ab12cd | Set: demo | Status: pending "
             f". {artifact_meta.PROMPT_METADATA_TRAILER} -->\n\nBody.\n"
@@ -312,7 +280,7 @@ class TestPromptCommentMetaOwnership(unittest.TestCase):
         self.assertFalse(artifact_meta.has_prompt_metadata_comment(commentless))
         self.assertFalse(artifact_meta.has_prompt_metadata_comment(""))
         self.assertFalse(artifact_meta.has_prompt_metadata_comment(non_leading))
-        self.assertFalse(artifact_meta.has_prompt_metadata_comment(managed))
+        self.assertTrue(artifact_meta.has_prompt_metadata_comment(managed))
 
     def test_inject_prompt_metadata_id6_and_purity(self):
         """Inject Id:/Set: idempotently while leaving commentless prompts unchanged."""
@@ -479,19 +447,24 @@ class TestPromptCommentMetaOwnership(unittest.TestCase):
         self.assertEqual(len(matches), 1, matches)
         renamed = matches[0]
         renamed_text = renamed.read_text(encoding="utf-8")
-        state1 = artifact_meta.read_text(renamed_text, record_type="prompt")
-        self.assertTrue(state1.id6)
-        self.assertEqual(state1.fields.get("set"), "firstset")
+        id1 = artifact_meta.read_mirror_id6(renamed_text)
+        self.assertTrue(id1)
+        assert id1 is not None
+        ctx = artifact_meta.legacy_context(self.repo_root)
+        with artifact_meta.ephemeral_if_uninitialized():
+            state1 = artifact_meta.read(id1, project_context=ctx)
+        self.assertEqual(state1.id6, id1)
+        self.assertEqual(state1.set_id, "firstset")
         self.assertTrue(renamed_text.endswith("\n\nCommented body.\n"))
 
-        # Follow-up Set: rename updates Set: in the metadata comment
+        # Follow-up Set: rename updates Set: in the metadata log
         buf2 = io.StringIO()
         with patch("sys.stdout", buf2), patch("sys.stderr", io.StringIO()):
             rc2 = cli.main(
                 [
                     "rename",
                     "prompts",
-                    state1.id6,
+                    id1,
                     "--set",
                     "secondset",
                     "--apply",
@@ -501,13 +474,12 @@ class TestPromptCommentMetaOwnership(unittest.TestCase):
             )
         self.assertEqual(rc2, 0, buf2.getvalue())
         matches2 = sorted(
-            pending.glob(f"20260901-secondset-01-{state1.id6}-legacy-comment.prompt.md")
+            pending.glob(f"20260901-secondset-01-{id1}-legacy-comment.prompt.md")
         )
         self.assertEqual(len(matches2), 1, matches2)
-        state2 = artifact_meta.read_text(
-            matches2[0].read_text(encoding="utf-8"), record_type="prompt"
-        )
-        self.assertEqual(state2.fields.get("set"), "secondset")
+        with artifact_meta.ephemeral_if_uninitialized():
+            state2 = artifact_meta.read(id1, project_context=ctx)
+        self.assertEqual(state2.set_id, "secondset")
 
         # B. Legacy prompt WITHOUT metadata comment (refusal-to-mint purity)
         without_comment = pending / "20260901-1201-01-legacy-plain.prompt.md"

@@ -1,31 +1,17 @@
+---
+id: je74a0
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/je74a0.jsonl; use `aw show je74a0`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Remember answers to aw install policy prompts and default the layout migration to yes
 
-- Date: 2026-09-25
-- Kind: child
-- Concern: `aw install` asks whether to migrate a legacy `.agents/` layout, cannot remember the answer, and re-asks on every install. The prompt defaults to NO and `--yes` keeps the old layout, the opposite of the 2.0.0 intent to move everyone onto `.aw/`. `aw config set defaults.migrate_layout` is rejected as an unknown key. BLOCKED ON A SHIPPED CRASH: making the migration the default is UNSAFE until backlog `72qlya` is fixed, because the migration preflight REFUSES any repo carrying `.agents/skills` and `_handle_legacy_migration` does not catch the resulting `PreflightGateError`, so an `aw install --yes` that today succeeds would instead traceback and install NOTHING. Measured at review (F-7/F-8): `.agents/skills` is the intended skills location for BOTH layouts (`engine.SKILLS_DIR`), and today's own keep-legacy install CREATES it, so essentially every real legacy repo is in the crashing shape.
-- Scope: IN: an ask-then-remember prompt helper; two new config keys (`defaults.migrate_layout`, `defaults.leftovers`) visible in `aw config show` and clearable; the migration prompt defaults YES; `--yes` uses the saved answer, else the built-in default; the `--leftovers` disposition reads its saved default; a non-`bool` value must SURVIVE `config.normalize` (it does not today, F-9) and the install-time migration call sites must FAIL SOFT rather than traceback (F-8). OUT: any other prompt; the `.agents/skills` classifier fix itself, which is backlog `72qlya` and this plan's declared dependency.
-- Scope-Paths: agent_workflows/cli.py, agent_workflows/command_surface.py, agent_workflows/config.py, tests/test_installer.py, tests/test_config.py, tests/test_cli.py, CHANGELOG.md, README.md, docs/**
-- Item-Dependencies: executed:vv6y7e
-- Status: executed
-- Readiness: go-pending-approval
-- Work-Kind: feature
-- Priority: high
-- Set: setprompt
-- Order: 2
-- Highest E allocated: 09
-- Author: opencode/its_direct/pt3-claude-opus-5-1m-us
-- Id: je74a0
-- From-Backlog: kapm7y
-- Blocks-Release: next
+## Concern
 
-## Workflow history
-- 2026-09-26 executed (aw agy run model=Gemini-3.8-Flash-High): aw agy run self-finalize: je74a0 verified (set setprompt, attempt 1). [Scope reconciliation - widened-scope agent_workflows/command_surface.py: declared in Scope-Paths during execution because the approved work required it (additive widening, auto-reconciled by aw agy run); in-scope-unmodified docs/**: declared-but-unmodified (auto-acknowledged by aw agy run)]
-- 2026-09-25 approved (aw set): status set to approved
-- 2026-09-25 readiness re-check (opencode/its_direct/pt3-claude-opus-5.5-1m-us): `- Readiness:` CHANGED `no-go` -> `go-pending-approval`. THIS IS A RE-CHECK, NOT A REVIEW: no finding was re-derived and no plan content was re-critiqued. The three `no-go` conditions were RECOMPUTED with the shipped predicates and each was found clear: unresolved-blocking-question -> clear (no unresolved BLOCKING open question; `has_unresolved_blocking_question` -> False (a NON-blocking open question is deliberately not counted, per the maintainer's 2026-09-10 ruling on qhy3i3 OQ-01)); unresolved-gating-finding -> clear (no unresolved gating finding; `review_findings.subject_gating_blocks` -> empty (an ABSENT review artifact is silent by that predicate's documented contract)); negative-review-verdict -> clear (the newest review record's verdict is not negative; `newest_verdict` -> none (no verdict token read)). RE-CHECKED REVIEW: the review of 2026-09-25 (no finding ids stated in its record). Recomputed at HEAD `7835a4d5`. HUMAN APPROVAL IS STILL REQUIRED AND WAS NOT GIVEN: `go-pending-approval` means the plan awaits sign-off, and nothing here approves it or clears it to execute. Only a review may set `go`.
-- 2026-09-25 same-status (aw set): OQ-03 resolved 2026-09-25: depend on the classifier-fix child vv6y7e instead of backlog 72qlya being done
-- 2026-09-25 reviewed (aw set): status set to reviewed
-- 2026-09-25 /plan-review (opencode/its_direct/pt3-claude-opus-5-1m-us): REVIEWED - OPEN QUESTIONS; readiness no-go (two BLOCKING questions unresolved, OQ-03 and OQ-04); PR-B01..PR-B07. The plan's own F-1/F-2/F-3 all reproduced. PR-B01 is the finding that changes the plan's shape: flipping the migration default to YES routes unattended installs into a SHIPPED crash (backlog `72qlya`), measured end to end with a patched yes-default, so the plan now declares `- Item-Dependencies: state:backlog:done:72qlya` and carries a blocking open question (OQ-03). Also found: the raised `PreflightGateError` is uncaught and kills a whole `install all` fleet run (PR-B02); `config.normalize` silently DROPS a non-bool `defaults.*`, so `defaults.leftovers` cannot round-trip as written (PR-B03, driven); three existing tests pin the old default and were unlisted (PR-B04); `config set <key> -` cannot clear a bool key (PR-B05); README's compatibility-window prose was undeclared (PR-B06); the gate carried no fence, honesty rule, or approval statement (PR-B07).
-- 2026-09-25 to-review (opencode/its_direct/pt3-claude-opus-5-1m-us): Graduated from backlog kapm7y. Reproduced at HEAD: `install --yes` on a legacy repo kept the layout; `config set defaults.migrate_layout true` -> unknown key. Maintainer rulings 2026-09-25: `--yes` uses the saved answer if there is one, otherwise the built-in default; the built-in default for the migration is YES.
+`aw install` asks whether to migrate a legacy `.agents/` layout, cannot remember the answer, and re-asks on every install. The prompt defaults to NO and `--yes` keeps the old layout, the opposite of the 2.0.0 intent to move everyone onto `.aw/`. `aw config set defaults.migrate_layout` is rejected as an unknown key. BLOCKED ON A SHIPPED CRASH: making the migration the default is UNSAFE until backlog `72qlya` is fixed, because the migration preflight REFUSES any repo carrying `.agents/skills` and `_handle_legacy_migration` does not catch the resulting `PreflightGateError`, so an `aw install --yes` that today succeeds would instead traceback and install NOTHING. Measured at review (F-7/F-8): `.agents/skills` is the intended skills location for BOTH layouts (`engine.SKILLS_DIR`), and today's own keep-legacy install CREATES it, so essentially every real legacy repo is in the crashing shape.
+
+## Scope
+
+IN: an ask-then-remember prompt helper; two new config keys (`defaults.migrate_layout`, `defaults.leftovers`) visible in `aw config show` and clearable; the migration prompt defaults YES; `--yes` uses the saved answer, else the built-in default; the `--leftovers` disposition reads its saved default; a non-`bool` value must SURVIVE `config.normalize` (it does not today, F-9) and the install-time migration call sites must FAIL SOFT rather than traceback (F-8). OUT: any other prompt; the `.agents/skills` classifier fix itself, which is backlog `72qlya` and this plan's declared dependency.
 
 ## Goal
 

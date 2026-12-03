@@ -22,20 +22,14 @@ RULE_MISMATCH = "check.from-backlog-gate-mismatch"
 
 
 def _release(root: Path) -> Path:
-    d = root / ".aw" / "records" / "releases"
-    d.mkdir(parents=True, exist_ok=True)
-    p = d / "20260901-rel001-01-rel001-v1.release.md"
-    p.write_text(
-        RecordBuilder().release(
-            version="1.0.0",
-            id6="rel001",
-            status="planned",
-            summary="Test release",
-            text_only=True,
-        ),
-        encoding="utf-8",
+    return RecordBuilder(root).release(
+        version="1.0.0",
+        id6="rel001",
+        when="2026-09-01",
+        slug="v1",
+        status="planned",
+        summary="Test release",
     )
-    return p
 
 
 def _item(
@@ -46,28 +40,22 @@ def _item(
     work_kind: str = "bug",
     gate: Optional[str] = None,
 ) -> Path:
-    d = root / ".aw" / "records" / "backlog" / status
-    d.mkdir(parents=True, exist_ok=True)
-    p = d / f"20260918-tst-01-{id6}-a-test-item.backlog.md"
     extra: dict[str, str] = {}
     if gate:
         extra["blocks_release"] = gate
-    p.write_text(
-        RecordBuilder().backlog(
-            id6=id6,
-            status=status,
-            set="tst",
-            priority="medium",
-            work_kind=work_kind,
-            summary="A test item.",
-            when="2026-09-18",
-            history=["- 2026-09-18 created (test): A test item."],
-            text_only=True,
-            **extra,
-        ),
-        encoding="utf-8",
+    return RecordBuilder(root).backlog(
+        id6=id6,
+        status=status,
+        disposition=status,
+        set="tst",
+        when="2026-09-18",
+        slug="a-test-item",
+        priority="medium",
+        work_kind=work_kind,
+        summary="A test item.",
+        history=["- 2026-09-18 created (test): A test item."],
+        **extra,
     )
-    return p
 
 
 def _plan(
@@ -79,57 +67,44 @@ def _plan(
     disposition: str = "pending",
     status: str = "to-review",
 ) -> Path:
-    d = root / ".aw" / "records" / "plans" / disposition
-    d.mkdir(parents=True, exist_ok=True)
-    p = d / f"20260918-tst-01-{id6}-a-test-plan.ipd.md"
     extra: dict[str, str] = {}
     if gate:
         extra["blocks_release"] = gate
-    p.write_text(
-        RecordBuilder().plan(
-            title="A test plan",
-            when="2026-09-18",
-            plan_role="child",
-            scope_paths="x",
-            item_dependencies="none",
-            from_backlog=backlog_id6,
-            status=status,
-            set="tst",
-            order=1,
-            author="test",
-            id6=id6,
-            history=["- 2026-09-18 created (test): Testing."],
-            text_only=True,
-            **extra,
-        ),
-        encoding="utf-8",
+    return RecordBuilder(root).plan(
+        title="A test plan",
+        when="2026-09-18",
+        slug="a-test-plan",
+        disposition=disposition,
+        plan_role="child",
+        scope_paths="x",
+        item_dependencies="none",
+        from_backlog=backlog_id6,
+        status=status,
+        set="tst",
+        order=1,
+        author="test",
+        id6=id6,
+        history=["- 2026-09-18 created (test): Testing."],
+        **extra,
     )
-    return p
 
 
 def _spec(
     root: Path, id6: str, backlog_id6: str, *, gate: Optional[str] = None
 ) -> Path:
-    d = root / ".aw" / "records" / "specs"
-    d.mkdir(parents=True, exist_ok=True)
-    p = d / f"20260918-{id6}-01-{id6}-a-test-spec.spec.md"
     extra: dict[str, str] = {}
     if gate:
         extra["blocks_release"] = gate
-    p.write_text(
-        RecordBuilder().spec(
-            title="A test spec",
-            when="2026-09-18",
-            status="approved",
-            id6=id6,
-            from_backlog=backlog_id6,
-            history=["- 2026-09-18 created (test): Testing."],
-            text_only=True,
-            **extra,
-        ),
-        encoding="utf-8",
+    return RecordBuilder(root).spec(
+        title="A test spec",
+        when="2026-09-18",
+        slug="a-test-spec",
+        status="approved",
+        id6=id6,
+        from_backlog=backlog_id6,
+        history=["- 2026-09-18 created (test): Testing."],
+        **extra,
     )
-    return p
 
 
 class ReleaseGateOneWayMismatchTests(unittest.TestCase):

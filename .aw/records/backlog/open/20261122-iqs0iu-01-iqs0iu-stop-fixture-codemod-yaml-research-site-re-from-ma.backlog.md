@@ -1,16 +1,13 @@
-- Id: iqs0iu
-- Status: open
-- Set: iqs0iu
-- Work-Kind: bug
-- Priority: low
-- Summary: Stop fixture_codemod._YAML_RESEARCH_SITE_RE from matching two-key log-format YAML mirrors as research records
-- Short-Description: Stop fixture_codemod._YAML_RESEARCH_SITE_RE from matching two-key log-format YAML mirrors as research records
-- Blocks-Release: next
-
+---
+id: iqs0iu
+status: open
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/iqs0iu.jsonl; use `aw show iqs0iu`; agents read .aw/AGENT_QUICKSTART.md -->
 > Write and proofread this backlog item per the technical writing standard, `.aw/system/workflows/technical-writing/technical-writing.md` (`.agents/workflows/technical-writing/technical-writing.md` in a legacy-layout install), including requirement 12 (diagrams).
 
-## Workflow history
-- 2026-11-22 created (aw backlog): Stop fixture_codemod._YAML_RESEARCH_SITE_RE from matching two-key log-format YAML mirrors as research records
+## Summary
+
+Stop fixture_codemod._YAML_RESEARCH_SITE_RE from matching two-key log-format YAML mirrors as research records
 
 ## Context
 

@@ -1,15 +1,8 @@
-- Id: a88210
-- Status: done
-- Blocks-Release: next
-- Set: promptid6
-- Priority: medium
-- Work-Kind: bug
-- Summary: aw rename <type> --to-id6 injects a '- Id:' bullet under the H1 of any artifact with no Status/Date bullet, which for walkthroughs and roadmaps puts metadata in the body
-
-## Workflow history
-- 2026-09-25 done (aw set): fixed in ed10d555: --to-id6 converts dated legacy names and never writes an Id into a document body; tests TestToId6DatedLegacyNames (fail when either fix is reverted); suite 1865 passed, 1 skipped
-- 2026-09-23 created (aw backlog): aw rename <type> --to-id6 injects a '- Id:' bullet under the H1 of any artifact with no Status/Date bullet, which for walkthroughs and roadmaps puts metadata in the body
-
+---
+id: a88210
+status: done
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/a88210.jsonl; use `aw show a88210`; agents read .aw/AGENT_QUICKSTART.md -->
 FOUND WHILE EXECUTING IPD ubac5n (promptid6), which repaired exactly this defect for PROMPTS only.
 
 WHAT IS WRONG: artifact_rename._update_frontmatter_metadata injects a '- Id: <id6>' bullet anchored after '- Status:', else after '- Date:', else AFTER THE FIRST '# ' HEADING. That third anchor is a silent fallback, not a validated placement: for an artifact type that carries NO front-matter bullets it drops a metadata line into the document BODY.
@@ -23,3 +16,7 @@ WHY ubac5n DID NOT FIX IT: for prompts the consequence is a violation of approve
 WORK-KIND bug ON THE USER-PERCEPTIBLE TEST: a user running a documented, shipped verb gets a visible edit to their document body that they did not ask for and that no check reports. It is not an inefficiency question.
 
 SUGGESTED FIX: make the H1 fallback EXPLICIT per type rather than universal. Either (a) refuse to inject when no front-matter bullet region exists, reporting that the id6 lives in the filename only (the honest outcome ubac5n adopted for a comment-less prompt), or (b) give each bulletless type a declared metadata home. Do NOT simply move the anchor: a plan or spec legitimately needs the bullet, and ubac5n's tests pin that behavior as byte-unchanged.
+
+## Summary
+
+aw rename <type> --to-id6 injects a '- Id:' bullet under the H1 of any artifact with no Status/Date bullet, which for walkthroughs and roadmaps puts metadata in the body

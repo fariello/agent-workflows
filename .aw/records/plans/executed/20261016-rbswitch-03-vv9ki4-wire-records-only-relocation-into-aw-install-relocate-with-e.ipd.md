@@ -1,30 +1,17 @@
+---
+id: vv9ki4
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/vv9ki4.jsonl; use `aw show vv9ki4`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Wire records-only relocation into aw install --relocate with end-to-end tests and docs
 
-- Date: 2026-10-16
-- Kind: child
-- Concern: After Orders 01 and 02 (`s07f73`, `fxbm7j`), `aw install <repo> --records-backend home` on a `private-target` repo with records refuses ("not supported by reinstall yet (backlog wbz75c)") and the executor exists only as a Python API. Set `cfgreloc` Order 05 (`ozr356`) adds `aw install --relocate`, `--relocate-resume`, `--relocate-rollback`, a `--dry-run` preview and a pending-journal guard in `cli._install_one`, all for full placement switches. Backlog `wbz75c` is closed only when the records-only move is reachable from the same flags, previewable, recoverable and documented.
-- Scope: IN: in `cli._run_install`, on `RecordsRootSwitchRequired` with `reason="records"`: without `--relocate` keep refusing, message naming `--relocate` and the `--dry-run` preview; with `--relocate --dry-run` render the Order 02 plan and write nothing; with `--relocate` (one confirm, `-y` proceeds, interactive default NO) call `execute_records_root_switch` and continue into the normal same-root install; `--relocate-resume`/`--relocate-rollback` and the `cli._install_one` pending-journal guard already dispatch on journal mode (`fxbm7j` E-04), so verify them end-to-end for a records journal; an `allow_records_switch` keyword on `install_wizard.resolve_policy_noninteractive`/`collect_policy_interactive`; `placement_switch.render_plan` accepting a records-mode plan; the spec Section 8.2 implementation-status sentence; CHANGELOG and README. OUT: companion records (`n9vd2h`); new CLI flags (the `ozr356` flags are reused, not duplicated).
-- Scope-Paths: agent_workflows/cli.py, agent_workflows/install_wizard.py, agent_workflows/placement_switch.py, tests/test_records_root_switch_cli.py, tests/test_records_root_switch_guard.py, CHANGELOG.md, README.md, .aw/records/specs/implemented/20260810-1447-01-physical-aw-hierarchy-placement-and-migration.spec.md
-- Item-Dependencies: executed:fxbm7j, executed:ozr356
-- Status: executed
-- Readiness: go-pending-approval
-- Work-Kind: bug
-- Priority: medium
-- From-Backlog: wbz75c
-- Blocks-Release: next
-- Set: rbswitch
-- Order: 3
-- Highest E allocated: 05
-- Author: opencode
-- Id: vv9ki4
+## Concern
 
-## Workflow history
-- 2026-10-17 executed (aw agy run model=Gemini-3.8-Flash-High): aw agy run self-finalize: vv9ki4 verified (set rbswitch, attempt 1).
-- 2026-10-16 approved (aw set): status set to approved
-- 2026-10-16 reviewed (aw set): APPROVE WITH REVISIONS APPLIED; PR-001, PR-002
+After Orders 01 and 02 (`s07f73`, `fxbm7j`), `aw install <repo> --records-backend home` on a `private-target` repo with records refuses ("not supported by reinstall yet (backlog wbz75c)") and the executor exists only as a Python API. Set `cfgreloc` Order 05 (`ozr356`) adds `aw install --relocate`, `--relocate-resume`, `--relocate-rollback`, a `--dry-run` preview and a pending-journal guard in `cli._install_one`, all for full placement switches. Backlog `wbz75c` is closed only when the records-only move is reachable from the same flags, previewable, recoverable and documented.
 
-- 2026-10-16 draft (opencode): created.
-- 2026-10-16 to-review (opencode): authored review-ready child of Set rbswitch graduating backlog wbz75c.
+## Scope
+
+IN: in `cli._run_install`, on `RecordsRootSwitchRequired` with `reason="records"`: without `--relocate` keep refusing, message naming `--relocate` and the `--dry-run` preview; with `--relocate --dry-run` render the Order 02 plan and write nothing; with `--relocate` (one confirm, `-y` proceeds, interactive default NO) call `execute_records_root_switch` and continue into the normal same-root install; `--relocate-resume`/`--relocate-rollback` and the `cli._install_one` pending-journal guard already dispatch on journal mode (`fxbm7j` E-04), so verify them end-to-end for a records journal; an `allow_records_switch` keyword on `install_wizard.resolve_policy_noninteractive`/`collect_policy_interactive`; `placement_switch.render_plan` accepting a records-mode plan; the spec Section 8.2 implementation-status sentence; CHANGELOG and README. OUT: companion records (`n9vd2h`); new CLI flags (the `ozr356` flags are reused, not duplicated).
 
 ## Goal
 
@@ -109,7 +96,7 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
 
 ## Spec / documentation sync
 
-Amends spec `20260810-1447-01` Section 8.2's implementation-status sentence (E-04). WHY: Order 01 wrote it as "until it ships every records-root switch that would orphan records refuses"; once this plan ships `--relocate` for records that sentence is false. Also adds the user-facing CHANGELOG `Fixed:` bullet and a README sentence.
+Amends spec `20260810-hc47zz-01` Section 8.2's implementation-status sentence (E-04). WHY: Order 01 wrote it as "until it ships every records-root switch that would orphan records refuses"; once this plan ships `--relocate` for records that sentence is false. Also adds the user-facing CHANGELOG `Fixed:` bullet and a README sentence.
 
 ## Open questions
 
@@ -663,7 +650,7 @@ Validation-state rule: inspect evidence in a separate pass. Do not mark a `V-*` 
     +Switching a repository between target-placed and home-placed configuration requires an explicit opt-in flag. Changing the records backend (`--records-backend <new>`) on an installed repository uses the same `--relocate` flags to safely migrate records. You can preview the moves and retired files with dry-run before applying:
     ```
 
-    Diff in spec 20260810-1447-01:
+    Diff in spec 20260810-hc47zz-01:
     ```diff
     diff --git a/.aw/records/specs/implemented/20260810-1447-01-physical-aw-hierarchy-placement-and-migration.spec.md b/.aw/records/specs/implemented/20260810-1447-01-physical-aw-hierarchy-placement-and-migration.spec.md
     index eba677352..ed61287ec 100644

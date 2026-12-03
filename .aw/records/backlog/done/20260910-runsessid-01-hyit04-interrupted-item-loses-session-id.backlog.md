@@ -1,18 +1,8 @@
-- Id: hyit04
-- Status: done
-- Graduated-To: intrmeta
-- Blocks-Release: next
-- Set: runsessid
-- Priority: medium
-- Work-Kind: bug
-- Summary: run state.json records session_id null for an interrupted item although its session log carries a real session id, so the Set is missing from run-summary session continuity and cannot be resumed under its session
-
-## Workflow history
-- 2026-09-26 set (aw backlog): closed by aw oc run: IPD zrvtm2 executed (every IPD carrier is executed and this run executed .aw/records/plans/executed/20260925-intrmeta-01-zrvtm2-persist-session-id-cost-and-tokens-for-an-interrupted-execut.ipd.md); evidence .aw/records/plans/executed/20260925-intrmeta-01-zrvtm2-persist-session-id-cost-and-tokens-for-an-interrupted-execut.ipd.md
-- 2026-09-25 graduated (aw set): graduated into intrmeta plan zrvtm2 (after 87jnym)
-- 2026-09-13 open (aw set): Gate on next per the all-bugs-block-release ruling: every bug blocks the next release
-- 2026-09-10 created (aw backlog): run state.json records session_id null for an interrupted item although its session log carries a real session id, so the Set is missing from run-summary session continuity and cannot be resumed under its session
-
+---
+id: hyit04
+status: done
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/hyit04.jsonl; use `aw show hyit04`; agents read .aw/AGENT_QUICKSTART.md -->
 MEASURED 2026-09-10 in `run-20260910T004521Z-2724478` (opencode, 39 items, position 34, plan `utwr6y`),
 which is the run that surfaced this. The item was killed by the stall guard after going silent
 mid-review; that interrupt is correct and is NOT the defect. The defect is the bookkeeping around it.
@@ -44,3 +34,7 @@ against the code before acting on it; it is an inference from the artifact, not 
 
 ADJACENT, worth checking in the same pass: whether any OTHER per-attempt field is written only on the
 success path and therefore silently empty for every interrupted item.
+
+## Summary
+
+run state.json records session_id null for an interrupted item although its session log carries a real session id, so the Set is missing from run-summary session continuity and cannot be resumed under its session

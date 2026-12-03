@@ -1,29 +1,17 @@
+---
+id: f4pbs5
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/f4pbs5.jsonl; use `aw show f4pbs5`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Mutation-probe the budget-exhausted keys with large surviving selections
 
-- Date: 2026-10-17
-- Kind: child
-- Concern: Order 01 (`g00ljy`) assigns to partition `P3` the `reached` budget-exhausted keys of backlog `lrnh5f` left after `P2`'s 7,200s estimate: the keys reached by the most tests (shared helpers such as `project_context._resolve_effective_aw_home`, `result_types.select_output`, `cli._dispatch`, whose surviving files collected 6,258, 4,387 and 2,869 tests at authoring). None of them has a guard verdict: `rf1xxr` never started them (`b1mx2w` `## Rollup mutation results`, Reason `budget exhausted at 10833.66s`). Without a verdict nobody knows whether the surviving suite would catch a broken return in any of them, and so whether a deleted test's coverage needs restoring.
-- Scope: IN: survivor probe (plus a file-level fallback and a positive control where the rules below require them) for every `P3` key in `## Probe queue` order, under a 10,800s cumulative cap; write the `P3` rows of `## Budget probe results`. OUT: `P2` (Order 02 `lictgf`), `P4` (Order 04 `pr6lo9`), filing (Order 05 `b83dpg`), any code or test edit.
-- Scope-Paths: .aw/records/research/*-trimprobe-01-*.findings.md
-- Item-Dependencies: executed:g00ljy, executed:lictgf
-- Status: executed
-- Readiness: go-pending-approval
-- Work-Kind: chore
-- Priority: low
-- From-Backlog: lrnh5f
-- Set: trimprobe
-- Order: 3
-- Highest E allocated: 03
-- Author: opencode
-- Id: f4pbs5
+## Concern
 
-## Workflow history
-- 2026-10-18 executed (aw agy run model=Gemini-3.8-Flash-High): aw agy run self-finalize: f4pbs5 verified (set trimprobe, attempt 1).
-- 2026-10-17 approved (aw set): status set to approved
-- 2026-10-17 reviewed (aw set): /plan-review (opencode/uri/its_direct/pt3-claude-opus-5.5-1m-us): APPROVE WITH REVISIONS APPLIED; PR-001, PR-002, PR-003
+Order 01 (`g00ljy`) assigns to partition `P3` the `reached` budget-exhausted keys of backlog `lrnh5f` left after `P2`'s 7,200s estimate: the keys reached by the most tests (shared helpers such as `project_context._resolve_effective_aw_home`, `result_types.select_output`, `cli._dispatch`, whose surviving files collected 6,258, 4,387 and 2,869 tests at authoring). None of them has a guard verdict: `rf1xxr` never started them (`b1mx2w` `## Rollup mutation results`, Reason `budget exhausted at 10833.66s`). Without a verdict nobody knows whether the surviving suite would catch a broken return in any of them, and so whether a deleted test's coverage needs restoring.
 
-- 2026-10-17 to-review (opencode): authored review-ready child of Set `trimprobe` graduating backlog `lrnh5f`.
-- 2026-10-17 draft (opencode): created.
+## Scope
+
+IN: survivor probe (plus a file-level fallback and a positive control where the rules below require them) for every `P3` key in `## Probe queue` order, under a 10,800s cumulative cap; write the `P3` rows of `## Budget probe results`. OUT: `P2` (Order 02 `lictgf`), `P4` (Order 04 `pr6lo9`), filing (Order 05 `b83dpg`), any code or test edit.
 
 ## Goal
 

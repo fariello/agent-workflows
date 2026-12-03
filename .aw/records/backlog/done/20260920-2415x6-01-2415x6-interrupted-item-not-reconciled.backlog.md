@@ -1,17 +1,8 @@
-- Id: 2415x6
-- Status: done
-- Graduated-To: intrecon
-- Blocks-Release: next
-- Set: 2415x6
-- Priority: high
-- Work-Kind: bug
-- Summary: interrupted items are left running: execute_item_core dedup stopped calling reconcile_item_on_interrupt
-
-## Workflow history
-- 2026-09-25 set (aw backlog): closed by aw oc run: IPD 87jnym executed (every IPD carrier is executed and this run executed .aw/records/plans/executed/20260924-intrecon-01-87jnym-rewire-reconcile-item-on-interrupt-into-execute-item-core-an.ipd.md); evidence .aw/records/plans/executed/20260924-intrecon-01-87jnym-rewire-reconcile-item-on-interrupt-into-execute-item-core-an.ipd.md
-- 2026-09-25 graduated (aw set): graduated into intrecon plan 87jnym (to-review); plan also fixes tsfk8a/e17a2e
-- 2026-09-20 created (aw backlog): interrupted items are left running: execute_item_core dedup stopped calling reconcile_item_on_interrupt
-
+---
+id: 2415x6
+status: done
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/2415x6.jsonl; use `aw show 2415x6`; agents read .aw/AGENT_QUICKSTART.md -->
 FOUND BY a test-quality pass, not by a failing test, and that is the point: the guard that
 should have caught it was a source-text pin that stayed GREEN.
 
@@ -46,3 +37,7 @@ SUGGESTED FIX. Re-invoke `reconcile_item_on_interrupt` from the shared
 `execute_item_core` KeyboardInterrupt path so both hosts get it once, then remove the
 xfail marker. A maintainer should confirm that is the intended home rather than
 re-adding two per-host call sites.
+
+## Summary
+
+interrupted items are left running: execute_item_core dedup stopped calling reconcile_item_on_interrupt

@@ -1,10 +1,9 @@
+---
+subject: i1gsan
+subject_type: ipd
+---
+<!-- aw-managed: review metadata lives in .aw/records/meta/i1gsan.jsonl; use aw show i1gsan; agents read .aw/AGENT_QUICKSTART.md -->
 # Review findings: ipd i1gsan
-
-- Subject-Id: i1gsan
-- Subject-Type: ipd
-- Reviewed-At: 2026-12-01
-- Reviewer: antigravity/gemini
-- Verdict: APPROVE WITH REVISIONS APPLIED
 
 ## Round 1
 

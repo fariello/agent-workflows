@@ -1,10 +1,9 @@
+---
+subject: 9aqrzu
+subject_type: ipd
+---
+<!-- aw-managed: review metadata lives in .aw/records/meta/9aqrzu.jsonl; use aw show 9aqrzu; agents read .aw/AGENT_QUICKSTART.md -->
 # Review: Make the status-untooled remediation clear its own finding by writing a genuine transition record
-
-- Subject-Id: 9aqrzu
-- Subject-Type: ipd
-- Reviewed-At: 2026-09-26
-- Reviewer: opencode its_direct/pt3-claude-opus-5-1m-us
-- Verdict: APPROVE WITH REVISIONS APPLIED
 
 ## Round 1
 

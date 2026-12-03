@@ -1,16 +1,13 @@
-- Id: 9jey5r
-- Status: open
-- Set: metastore
-- Work-Kind: bug
-- Priority: high
-- Summary: Fix N+1 artifact_meta.read calls and redundant Path.resolve in check_engine and scope attention advisory warnings to matched items (< 50 ms budget)
-- Short-Description: Fix N+1 artifact_meta.read calls and redundant Path.resolve in check_engine and scope attention advisory warnings to matched items (< 50 ms budget)
-- Blocks-Release: next
-
+---
+id: 9jey5r
+status: open
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/9jey5r.jsonl; use `aw show 9jey5r`; agents read .aw/AGENT_QUICKSTART.md -->
 > Write and proofread this backlog item per the technical writing standard, `.aw/system/workflows/technical-writing/technical-writing.md` (`.agents/workflows/technical-writing/technical-writing.md` in a legacy-layout install), including requirement 12 (diagrams).
 
-## Workflow history
-- 2026-12-03 created (aw backlog): Fix N+1 artifact_meta.read calls and redundant Path.resolve in check_engine and scope attention advisory warnings to matched items (< 50 ms budget)
+## Summary
+
+Fix N+1 artifact_meta.read calls and redundant Path.resolve in check_engine and scope attention advisory warnings to matched items (< 50 ms budget)
 
 ## Hard performance mandate (< 50 ms)
 

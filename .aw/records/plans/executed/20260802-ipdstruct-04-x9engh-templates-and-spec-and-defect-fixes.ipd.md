@@ -1,23 +1,17 @@
+---
+id: x9engh
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/x9engh.jsonl; use `aw show x9engh`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: templates + ipd-spec update + F-07/F-08/F-09 fixes (Set `ipd-structure`, Order 4)
 
-- Date: 2026-08-02
-- Kind: child
-- Concern: bring the human-facing authoring surface into line with the schema: child + orchestrator templates generated-from/checked-against the Order-01 schema, `ipd-spec` updated to remove the ambiguous "near" language and adopt the exact contract, and the three confirmed defects fixed (F-07 checkbox semantics, F-08 circular lifecycle gate, F-09 blocking-question + size-assessment grammar).
-- Scope: template + spec + defect-fix prose/structure, checked against the schema; no new tool logic. Requires Orders 01, 02, 03 executed (schema to check against; `aw ipd lint` from Order 02 to VALIDATE the templates per V-01/V-02; scaffold from Order 03 to generate skeletons); if any is absent, STOP.
-- Status: executed
-- Set: ipdstruct (ipd-structure)
-- Order: 4
-- Highest E allocated: 06
-- Author: opencode (its_direct/pt3-claude-opus-4.8-1m-us)
-- Id: x9engh
+## Concern
 
-## Workflow history
+bring the human-facing authoring surface into line with the schema: child + orchestrator templates generated-from/checked-against the Order-01 schema, `ipd-spec` updated to remove the ambiguous "near" language and adopt the exact contract, and the three confirmed defects fixed (F-07 checkbox semantics, F-08 circular lifecycle gate, F-09 blocking-question + size-assessment grammar).
 
-- 2026-08-02 to-review (opencode its_direct/pt3-claude-opus-4.8-1m-us): child of Set `ipd-structure`; aligns the authored artifacts with the schema and fixes the audited defects.
-- 2026-08-02 /plan-review (opencode its_direct/pt3-claude-opus-4.8-1m-us): APPROVE WITH REVISIONS APPLIED; PR-001 (dependency corrected to 01,02,03 in scope + gate, since V-01/V-02 run `aw ipd lint` from Order 02) and PR-004 (E-02 now targets the schema-defined orchestrator order, no fork). Bootstrap manual preflight. No BLOCKER/HIGH. GO - PENDING HUMAN APPROVAL.
-- 2026-08-03 revision (opencode its_direct/pt3-claude-opus-4.8-1m-us): substantive revisions: E-02 now explicitly MOVES the orchestrator template's execution checklist to immediately after `## Goal` (recorded design decision per spec Section 4.3, correcting the live template's bottom placement); the metadata-block/watermark/quarantine field shape is added to the templates; the deterministic-vs-semantic boundary and non-mandate size language are reflected in `ipd-spec`; renamed `## Findings (drivers)` to `## Findings`. These SUPERSEDE the earlier GO verdict for readiness; returned to `Status: to-review`; a fresh independent `/plan-review` is required; the revising agent does NOT self-approve.
-- 2026-08-03 /plan-review (Codex gpt-5.6): REVIEWED - OPEN QUESTIONS; PR-001 through PR-010 repaired where in scope. The controlling spec provenance contradiction remains outside the seven-plan candidate ledger and blocks GO.
-- 2026-08-03 executed (opencode its_direct/pt3-claude-opus-4.8-1m-us): executed Order 04 (after Orders 01-03). Regenerated `.agents/workflows/assess/templates/ipd.md` + `orchestrator-ipd.md` to the exact contract (byte-identical to `ipd_authoring.build_skeleton`, enforced by a parity test; child + orchestrator both put the execution checklist immediately after Goal and validation immediately before the gate; E-*/V-* + state + OQ + Size-assessment + metadata-block incl. auto-approved and watermark). Rewrote `.agents/docs/specs/20260726-1340-01-ipd-spec.md` to remove the relational "near the top/end" language, cite the canonical schema + structure spec as the source of truth, use metadata-block terminology, and fix F-07 (checkbox semantics), F-08 (transition is a post-gate transaction, not a checklist item), and F-09 (OQ grammar + size-as-warning, dropped "close to REQUIRED"). Added `tests/test_ipd_templates.py` (10 tests). Targeted `Ran 10 tests OK`; full suite `Ran 542 tests OK (skipped=1)` (+10, no regressions); leak-clean. NOTE: OQ-01's "no generator" resolution was superseded by a stronger zero-drift byte-parity-to-build_skeleton approach (reuses the Order-03 function, no new generator); recorded in V-01. All E-01..E-06 performed, V-01..V-06 pass with evidence. Terminal move as a post-gate transaction.
+## Scope
+
+template + spec + defect-fix prose/structure, checked against the schema; no new tool logic. Requires Orders 01, 02, 03 executed (schema to check against; `aw ipd lint` from Order 02 to VALIDATE the templates per V-01/V-02; scaffold from Order 03 to generate skeletons); if any is absent, STOP.
 
 ## Goal
 

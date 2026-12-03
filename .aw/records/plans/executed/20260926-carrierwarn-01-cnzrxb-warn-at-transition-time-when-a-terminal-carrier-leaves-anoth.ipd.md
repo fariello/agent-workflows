@@ -1,30 +1,17 @@
+---
+id: cnzrxb
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/cnzrxb.jsonl; use `aw show cnzrxb`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Verify a finished carrier with an agent instead of failing on it, and fail only on abandoned carriers
 
-- Date: 2026-09-26
-- Kind: child
-- Concern: A pending plan can hand deferred work to another plan or backlog item (`- Carrier: <id6>`). When that carrier FINISHES, `check.ipd-uncarried-obligation` calls the handed-off work unowned and reports an ERROR, both in CI (`aw check plans`, fail-closed, which turned main red twice on 2026-09-26: 8ud1is -> 0yrtne, a6xbso -> 8apjpp, both times the carrier HAD done the work) and at a plan's own pre-transition finalize gate. Nothing re-checks the OTHER plans that named a carrier at the moment it finishes, and the runner's retry instructions do not tell the agent how to resolve this case. The checker cannot tell 'finished and did it' from 'finished without doing it', so a judgement is needed, and the maintainer ruled that an agent makes it.
-- Scope: IN: split the terminal verdict into FINISHED (executed, done) vs ABANDONED (superseded, not-executed, parked); in `aw check` a FINISHED carrier becomes a non-failing 'needs verification' finding while ABANDONED stays an error; a reverse lookup of pending plans that name a given carrier; in a run, after a plan finalizes, the driver gives the SAME agent (same lane, same session) a verification turn for each affected row with instructions to record `Carrier-Evidence` if the work was done or otherwise fix the row (re-point to a live owner, or do the work) and justify any out-of-lane edit; a 'no'/unresolved answer is sent back through the existing correction budget; the finalize-refusal retry path recognizes a FINISHED-carrier refusal as retryable with the same instructions; outcome tests; one CHANGELOG line. OUT: auto-editing other plans without an agent; aw attention surfacing.
-- Scope-Paths: agent_workflows/check_engine.py, agent_workflows/ipd_lint.py, agent_workflows/runner_shared.py, tests/test_carrier_reverse_lookup.py, tests/test_carrier_finished_verification.py, tests/test_check_engine.py, CHANGELOG.md
-- Item-Dependencies: executed:xz59ai
-- Status: executed
-- Readiness: go-pending-approval
-- Work-Kind: chore
-- Priority: medium
-- From-Backlog: zi2uzu
-- Set: carrierwarn
-- Order: 1
-- Highest E allocated: 09
-- Author: opencode/its_direct/pt3-claude-opus-5.5-1m-us
-- Id: cnzrxb
+## Concern
 
-## Workflow history
-- 2026-09-27 executed (opencode manual-recovery model=its_direct/pt3-claude-opus-5.5-1m-us): Recovered stranded lane: work verified by run-20260927T001634Z-258437; driver finalize refused only because another run held the finalize writer lock (backlog duac3v). Lane merged onto current main; plan tests 47 passed; full suite 2636 passed. [Scope reconciliation - in-scope-unmodified agent_workflows/ipd_lint.py: not needed: E-04's finding was that E-01 removed the self-refusal, so ipd_lint needed no change]
-- 2026-09-26 approved (aw set): status set to approved
-- 2026-09-26 reviewed (opencode/its_direct/pt3-claude-opus-5-1m-us): /plan-review round 1: APPROVE WITH REVISIONS APPLIED; PR-001..PR-008 all FIXED, none deferred, none open; 6 decisions D-1..D-6 recorded. Reviewed at HEAD 21b22c3b. `aw ipd lint --phase author --agent` reported `clean`/`findings: 0` before revision; the lane-input copy was byte-identical to the tracked file and the tree was clean, so no pre-review snapshot. THE PROBLEM IS REAL AND BOTH CITED INCIDENTS VERIFIED (`b20b7a74` re-pointed 8ud1is off executed carrier 0yrtne, `e0581df0` re-pointed a6xbso off executed 8apjpp; each carrier HAD done the work), and the maintainer's finished-vs-abandoned ruling is the right shape. SIX SUBSTANTIVE CORRECTIONS, each measured, three of which would each have made the plan fail its own stated outcome. (1) `warning` SEVERITY STILL EXITS 1: `artifact_core.drift_exit_code` exempts ONLY `info`, measured, and the constant directly above the code E-01 edits says so verbatim ("a `warning` here would exit 1 ... and fail CI"). E-01's stated outcome, `aw check plans` exit 0 on a finished carrier, was therefore false as written; corrected to `info`, with the CI-red consequence and the honest cost stated. (2) ONE DRIFT PER PLAN, ONE RULE, ONE SEVERITY: `evaluate_durable_carrier` emits a single Drift whose severity is `carrier_severity_for_plan`, so a plan carrying BOTH a finished and an abandoned row cannot report two rules (driven: 2 failures collapsed into one `error` Drift). E-01 now owns splitting the emitter and partitioning failures, and a new E-08 pins the mixed-row case, which was the plan's largest unstated gap. (3) THE E-03/E-04 RETRY REUSE CANNOT FIRE, TWICE OVER: `finalize_refusal_is_retryable` locates findings by the literal `IPD-` prefix, and a `check.*` rule never carries it (driven: finding_lines `[]`, retryable False), and `finalize_retry_decision` keys on a FINALIZE REFUSAL message while E-03's case has NO refusal (finalize SUCCEEDED), so passing a synthetic string returns LEAVE-ALONE silently (driven). Both are now stated, E-04 is re-scoped to the one thing it can honestly do, and E-03 owns an explicit budget rather than pretending to reuse one. (4) A DIRECT COLLISION WITH PENDING PLAN `xz59ai`, which is `reviewed` and rewrites the SAME `_resolve_carrier` terminal branch on the OPPOSITE premise (keep the refusal, improve the message); declared `- Item-Dependencies: executed:xz59ai` and reconciled in a new F-9 so the two do not silently undo each other. (5) `tests/test_check_engine.py` IS UNDECLARED but holds the existing carrier tests this changes the verdicts of; added to Scope-Paths. (6) The claimed corpus size is wrong (47 pending plans, not ~65) and ZERO rows are in the finished or abandoned state today, so E-02's timing target and E-05's fixtures must be re-derived; recorded in F-10 with the measurement. Full record: `.aw/records/reviews/20260926-carrierwarn-01-cnzrxb-warn-at-transition-time-when-a-terminal-carrier-leaves-anoth.review.md`.
-- 2026-09-26 to-review (opencode/its_direct/pt3-claude-opus-5.5-1m-us): REDESIGNED per maintainer ruling 2026-09-26 (asked via question tool): a carrier that FINISHED is not an automatic error; an agent verifies it in the run (yes = record proof, no = fix it or send back), CI does not fail on a finished carrier but still fails on an abandoned one. Replaces the warn-only design.
-- 2026-09-26 to-review (opencode/its_direct/pt3-claude-opus-5.5-1m-us): Graduated from backlog zi2uzu: warn at finalize, rollup and backlog done/parked when another pending plan names the transitioning artifact as a Carrier.
+A pending plan can hand deferred work to another plan or backlog item (`- Carrier: <id6>`). When that carrier FINISHES, `check.ipd-uncarried-obligation` calls the handed-off work unowned and reports an ERROR, both in CI (`aw check plans`, fail-closed, which turned main red twice on 2026-09-26: 8ud1is -> 0yrtne, a6xbso -> 8apjpp, both times the carrier HAD done the work) and at a plan's own pre-transition finalize gate. Nothing re-checks the OTHER plans that named a carrier at the moment it finishes, and the runner's retry instructions do not tell the agent how to resolve this case. The checker cannot tell 'finished and did it' from 'finished without doing it', so a judgement is needed, and the maintainer ruled that an agent makes it.
 
-- 2026-09-26 draft (opencode/its_direct/pt3-claude-opus-5.5-1m-us): created.
+## Scope
+
+IN: split the terminal verdict into FINISHED (executed, done) vs ABANDONED (superseded, not-executed, parked); in `aw check` a FINISHED carrier becomes a non-failing 'needs verification' finding while ABANDONED stays an error; a reverse lookup of pending plans that name a given carrier; in a run, after a plan finalizes, the driver gives the SAME agent (same lane, same session) a verification turn for each affected row with instructions to record `Carrier-Evidence` if the work was done or otherwise fix the row (re-point to a live owner, or do the work) and justify any out-of-lane edit; a 'no'/unresolved answer is sent back through the existing correction budget; the finalize-refusal retry path recognizes a FINISHED-carrier refusal as retryable with the same instructions; outcome tests; one CHANGELOG line. OUT: auto-editing other plans without an agent; aw attention surfacing.
 
 ## Goal
 
@@ -306,7 +293,7 @@ Validation-state rule: inspect evidence in a separate pass. Do not mark a `V-*` 
     +++ b/CHANGELOG.md
     @@ -24,6 +24,7 @@ now under way. The direction of the 2.x line (in progress, not all shipped in th
 
-     Major storage-layout boundary. The logical model (D126-D129) was superseded by the PHYSICAL `.aw/` hierarchy specified in `20260810-1447-01-physical-aw-hierarchy-placement-and-migration.spec.md` (D130, D134-D137), which the framework now implements and has migrated its own repository onto:
+     Major storage-layout boundary. The logical model (D126-D129) was superseded by the PHYSICAL `.aw/` hierarchy specified in `20260810-hc47zz-01-hc47zz-physical-aw-hierarchy-placement-and-migration.spec.md` (D130, D134-D137), which the framework now implements and has migrated its own repository onto:
 
     +- Changed: when a plan or backlog item that other plans handed work to is finished, a run now asks the agent to confirm the work was done and records the proof, and aw check plans no longer fails the build on a finished owner (the finding is advisory and no longer fails CI), while an abandoned owner still fails.
      - Added: a new `aw partition` command splits approved plans into balanced groups for running in several terminals at once, keeping dependent plans together.

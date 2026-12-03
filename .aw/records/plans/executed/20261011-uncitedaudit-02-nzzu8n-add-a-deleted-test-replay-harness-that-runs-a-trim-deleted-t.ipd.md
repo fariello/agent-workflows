@@ -1,29 +1,17 @@
+---
+id: nzzu8n
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/nzzu8n.jsonl; use `aw show nzzu8n`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Add a deleted-test replay harness that runs a trim-deleted test file against HEAD from a temp dir
 
-- Date: 2026-10-11
-- Kind: child
-- Concern: The cheapest honest way to learn what a deleted test file asserted, and whether that property still holds, is to RUN it against today's code. Reading 102,815 lines of deleted test source by hand (measured: the 209 uncited files total 102,815 lines at `19313eed^`) is not affordable, and reading it without running it cannot tell a still-true property from a regressed one. Nothing in the repo replays a historical test blob today. Measured facts that shape the harness: 46 of the 209 files import `tests.support`, 4 import `tests.test_ipd_lifecycle_cli`, 4 import `tests.conformance_matrix`, 3 import `tests.fixtures`; 2 import `tests.test_run_analytics_export`, which no longer exists at HEAD; 20 import `pytest` and the rest are plain `unittest.TestCase` (`pyproject.toml` comment "the tests themselves are plain stdlib `unittest.TestCase`"). A replay must therefore run with the repo root on `sys.path` while the blob itself lives OUTSIDE the invoking checkout, because writing it under `tests/` in a shared checkout would collide with co-workers and with the recreated paths (`1ub8ex` F-03). Review measured that a BARE temp dir is not a faithful environment: 85 of the 298 test files the trim deleted resolve the repo from `Path(__file__)` (most often `REPO_ROOT = Path(__file__).resolve().parents[1]`), and the root `conftest.py` home sandbox (`AW_HOME`/`XDG_CONFIG_HOME`) does not apply to a file outside the rootdir. So each replay runs inside a throwaway detached `git worktree` of `HEAD` created under a temp dir, with the blob written at its ORIGINAL repo-relative path; that is the same isolation `g55j1e` (Order 03) uses.
-- Scope: IN: a new `tools/deleted_test_replay.py` that, given a commit and one or more deleted test paths, materializes each blob from `<commit>^:<path>` at `<path>` inside a fresh detached worktree of `HEAD` under `tempfile.mkdtemp()` (never inside the invoking checkout's tree), runs it with `python3 -m pytest -o addopts="" -q -p no:cacheprovider -p no:randomly` with `cwd` = the worktree and `PYTHONPATH=<worktree>`, a per-file timeout that kills the whole process group, and reports per file one of `pass` / `fail` / `error-import` / `error-collect` / `no-tests` / `timeout` / `error`, plus per-test outcomes (parsed from a `--junitxml` written into the temp dir), as text and JSON; behavioral tests over a synthesized `tmp_path` git repository; a `tools/README.md` section. OUT: interpreting results (Order 05); mutation (Order 03); restoring any test into `tests/`.
-- Scope-Paths: tools/deleted_test_replay.py, tests/test_deleted_test_replay.py, tools/README.md
-- Item-Dependencies: none
-- Status: executed
-- Readiness: go-pending-approval
-- Work-Kind: chore
-- Priority: low
-- From-Backlog: e486tz
-- Set: uncitedaudit
-- Order: 2
-- Highest E allocated: 03
-- Author: opencode its_direct/pt3-claude-opus-5.5-1m-us
-- Id: nzzu8n
+## Concern
 
-## Workflow history
-- 2026-10-13 executed (aw agy run model=Gemini-3.8-Flash-High): aw agy run self-finalize: nzzu8n verified (set uncitedaudit, attempt 1).
-- 2026-10-12 approved (aw set): status set to approved
+The cheapest honest way to learn what a deleted test file asserted, and whether that property still holds, is to RUN it against today's code. Reading 102,815 lines of deleted test source by hand (measured: the 209 uncited files total 102,815 lines at `19313eed^`) is not affordable, and reading it without running it cannot tell a still-true property from a regressed one. Nothing in the repo replays a historical test blob today. Measured facts that shape the harness: 46 of the 209 files import `tests.support`, 4 import `tests.test_ipd_lifecycle_cli`, 4 import `tests.conformance_matrix`, 3 import `tests.fixtures`; 2 import `tests.test_run_analytics_export`, which no longer exists at HEAD; 20 import `pytest` and the rest are plain `unittest.TestCase` (`pyproject.toml` comment "the tests themselves are plain stdlib `unittest.TestCase`"). A replay must therefore run with the repo root on `sys.path` while the blob itself lives OUTSIDE the invoking checkout, because writing it under `tests/` in a shared checkout would collide with co-workers and with the recreated paths (`1ub8ex` F-03). Review measured that a BARE temp dir is not a faithful environment: 85 of the 298 test files the trim deleted resolve the repo from `Path(__file__)` (most often `REPO_ROOT = Path(__file__).resolve().parents[1]`), and the root `conftest.py` home sandbox (`AW_HOME`/`XDG_CONFIG_HOME`) does not apply to a file outside the rootdir. So each replay runs inside a throwaway detached `git worktree` of `HEAD` created under a temp dir, with the blob written at its ORIGINAL repo-relative path; that is the same isolation `g55j1e` (Order 03) uses.
 
-- 2026-10-12 reviewed (opencode its_direct/pt3-claude-opus-5.5-1m-us): /plan-review (opencode its_direct/pt3-claude-opus-5.5-1m-us): APPROVE WITH REVISIONS APPLIED; PR-001, PR-002, PR-003, PR-004, PR-005, PR-006, PR-007. Reviewed at HEAD d2bbf1ded. Replay moved from a bare temp dir to a detached worktree of HEAD with the blob at its original path (demonstrated 6 spurious failures and no home sandbox otherwise; --rootdir cost ~65s/file); verdict set gains no-tests and error; process-group timeout kill; seven-case fixture plus CLI --from-json subprocess test; live count re-derived; gate itemized. Record: .aw/records/reviews/20261011-uncitedaudit-02-nzzu8n-add-a-deleted-test-replay-harness-that-runs-a-trim-deleted-t.review.md.
-- 2026-10-12 draft (opencode its_direct/pt3-claude-opus-5.5-1m-us): created.
-- 2026-10-12 to-review (opencode its_direct/pt3-claude-opus-5.5-1m-us): authored review-ready from backlog e486tz.
+## Scope
+
+IN: a new `tools/deleted_test_replay.py` that, given a commit and one or more deleted test paths, materializes each blob from `<commit>^:<path>` at `<path>` inside a fresh detached worktree of `HEAD` under `tempfile.mkdtemp()` (never inside the invoking checkout's tree), runs it with `python3 -m pytest -o addopts="" -q -p no:cacheprovider -p no:randomly` with `cwd` = the worktree and `PYTHONPATH=<worktree>`, a per-file timeout that kills the whole process group, and reports per file one of `pass` / `fail` / `error-import` / `error-collect` / `no-tests` / `timeout` / `error`, plus per-test outcomes (parsed from a `--junitxml` written into the temp dir), as text and JSON; behavioral tests over a synthesized `tmp_path` git repository; a `tools/README.md` section. OUT: interpreting results (Order 05); mutation (Order 03); restoring any test into `tests/`.
 
 ## Goal
 

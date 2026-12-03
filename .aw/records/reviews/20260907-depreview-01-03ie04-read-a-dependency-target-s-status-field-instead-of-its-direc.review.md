@@ -1,11 +1,13 @@
+---
+subject: 03ie04
+subject_type: ipd
+---
+<!-- aw-managed: review metadata lives in .aw/records/meta/03ie04.jsonl; use aw show 03ie04; agents read .aw/AGENT_QUICKSTART.md -->
 # Review: read a dependency target's status field instead of its directory (child 03ie04, Set depreview)
 
-- Subject-Id: 03ie04
-- Subject-Type: ipd
-- Reviewed-At: 2026-09-07
-- Reviewer: opencode its_direct/pt3-claude-opus-5-1m-us
-- Verdict: APPROVE WITH REVISIONS APPLIED
-- Readiness: go-pending-approval
+## Readiness
+
+go-pending-approval
 
 ## Round 1
 

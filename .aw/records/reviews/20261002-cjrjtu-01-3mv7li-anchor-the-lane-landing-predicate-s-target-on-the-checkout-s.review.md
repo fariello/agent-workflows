@@ -1,10 +1,9 @@
+---
+subject: 3mv7li
+subject_type: ipd
+---
+<!-- aw-managed: review metadata lives in .aw/records/meta/3mv7li.jsonl; use aw show 3mv7li; agents read .aw/AGENT_QUICKSTART.md -->
 # Review: Anchor the lane landing predicate's target on the checkout
-
-- Subject-Id: 3mv7li
-- Subject-Type: ipd
-- Reviewed-At: 2026-10-02
-- Reviewer: opencode its_direct/pt3-claude-opus-5.5-1m-us
-- Verdict: APPROVE WITH REVISIONS APPLIED
 
 ## Round 1
 
@@ -38,7 +37,7 @@ An empty bare repository returns None. `git cherry` with the target resolved thi
 | ID | Severity | Scope | Area | Evidence | Finding | Remediation Risk | Decision | Resolution |
 |----|----------|-------|------|----------|---------|------------------|----------|------------|
 | PR-001 | HIGH | IN-SCOPE | Correctness / regression risk (A, D) | agent_workflows/ipd_lifecycle.py:365 `checkout_control_root` (`if common_dir.name == ".git" and common_dir.parent.is_dir()`); review probe: separate-git-dir `checkout_control_root` -> `start/.aw`, common dir `<x>/store.git` | Anchoring on a "main worktree" derived by the `.git`-name test turns every lane in a non-`.git` common-dir layout into `None`. That fails `attention --check` and blocks reclaiming landed lanes. OQ-01 asserted the cost was bare-only. | C:Low; U:Low; S:Low; F:Medium; Overall:Medium | FIXED | The primitive now returns the common dir, and `checkout_control_root` keeps its own `.git` test. The target is resolved with `--git-dir=<common>`, which was prototyped as correct on 3 layouts. New E-06(e) separate-git-dir case; V-02, V-03 and V-06 extended; OQ-01, F-6 and the Goal reconciled. |
-| PR-002 | MEDIUM | IN-SCOPE | Evidence accuracy | `.aw/records/specs/implemented/20260808-1945-01-attention-registry-and-cross-tree-status.spec.md` line "F3a `aw attention --check` also fails closed on an UNINTEGRATED LANE" | The spec-sync section claimed no spec with that slug exists, which would make F3a a dangling citation. It exists, under a legacy filename. | C:Low; U:Low; S:Low; F:Low; Overall:Low | FIXED | Paragraph corrected to cite the spec path and F3a. No spec amendment is needed. |
+| PR-002 | MEDIUM | IN-SCOPE | Evidence accuracy | `.aw/records/specs/implemented/20260808-9143a1-01-9143a1-attention-registry-and-cross-tree-status.spec.md` line "F3a `aw attention --check` also fails closed on an UNINTEGRATED LANE" | The spec-sync section claimed no spec with that slug exists, which would make F3a a dangling citation. It exists, under a legacy filename. | C:Low; U:Low; S:Low; F:Low; Overall:Low | FIXED | Paragraph corrected to cite the spec path and F3a. No spec amendment is needed. |
 | PR-003 | MEDIUM | IN-SCOPE | Validation honesty / live criteria | E-07 "Authoring measured ... `152 passed`"; sibling lanes measured 3 pre-existing bare-suite failures on 2026-10-02 | E-07/V-07 had no bare-suite baseline, and the authored count served as the expectation. A pre-existing red would be unattributable. | C:Low; U:Low; S:Low; F:Low; Overall:Low | FIXED | A pre-E-02 bare baseline is now required, the bar is no new failure, and 152 is context only. |
 | PR-004 | MEDIUM | UNDER-SCOPE | Execution contract | plan `## Approval and execution gate` | The gate was missing the scope-fence declaration semantics, the paste-actual-output rule, and conditional finalize ownership (and did not forbid a hand `git mv`). | C:Low; U:Low; S:Low; F:Low; Overall:Low | FIXED | All three added, plus the release-gate handoff note. |
 

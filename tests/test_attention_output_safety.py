@@ -188,24 +188,22 @@ class AttentionOutputSafetyTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as td:
             tmp = Path(td)
             # F-1 plan
-            p1 = tmp / "plan_f1.ipd.md"
-            p1.write_text(
-                RecordBuilder().plan(
-                    title="p1",
-                    status="approved",
-                    raw_fields={"Scope": "a | b | c [link](http://x) ![img](http://y)"},
-                    text_only=True,
-                ),
-                encoding="utf-8",
+            p1 = RecordBuilder(tmp).plan(
+                id6="p10001",
+                title="a | b | c [link](http://x) ![img](http://y)",
+                status="approved",
             )
-            # F-3 plan
-            p3 = tmp / "plan_f3.ipd.md"
+            assert isinstance(p1, Path)
+            # F-3 plan (inject raw ANSI/BEL into markdown heading to exercise renderer neutralization)
+            p3 = RecordBuilder(tmp).plan(
+                id6="p30001",
+                title="p3",
+                status="approved",
+            )
+            assert isinstance(p3, Path)
             p3.write_text(
-                RecordBuilder().plan(
-                    title="p3",
-                    status="approved",
-                    raw_fields={"Scope": "red \x1b[31mANSI\x1b[0m \x07bell"},
-                    text_only=True,
+                p3.read_text(encoding="utf-8").replace(
+                    "# IPD: p3", "# IPD: red \x1b[31mANSI\x1b[0m \x07bell", 1
                 ),
                 encoding="utf-8",
             )
@@ -240,19 +238,15 @@ class AttentionOutputSafetyTests(unittest.TestCase):
     def test_end_to_end_run_details(self):
         with tempfile.TemporaryDirectory() as td:
             root = Path(td)
-            plans_dir = root / ".agents" / "plans" / "pending"
-            plans_dir.mkdir(parents=True, exist_ok=True)
-            plan_file = plans_dir / "20260808-test-01-abc123-p.ipd.md"
-            plan_file.write_text(
-                RecordBuilder().plan(
-                    title="p",
-                    status="draft",
-                    id6="abc123",
-                    history=["- 2026-08-08 draft (t): created."],
-                    raw_fields={"Scope": "a | b [link](http://x)"},
-                    text_only=True,
-                ),
-                encoding="utf-8",
+            RecordBuilder(root).plan(
+                title="a | b [link](http://x)",
+                when="2026-08-08",
+                set="test",
+                order=1,
+                slug="p",
+                status="draft",
+                id6="abc123",
+                history=["- 2026-08-08 draft (t): created."],
             )
             args = argparse.Namespace(
                 dir=str(root),
@@ -273,18 +267,15 @@ class AttentionOutputSafetyTests(unittest.TestCase):
     def test_format_markdown_cli_no_ansi(self):
         with tempfile.TemporaryDirectory() as td:
             root = Path(td)
-            plans_dir = root / ".agents" / "plans" / "pending"
-            plans_dir.mkdir(parents=True, exist_ok=True)
-            plan_file = plans_dir / "20260808-test-01-abc123-p.ipd.md"
-            plan_file.write_text(
-                RecordBuilder().plan(
-                    title="p",
-                    status="draft",
-                    id6="abc123",
-                    history=["- 2026-08-08 draft (t): created."],
-                    text_only=True,
-                ),
-                encoding="utf-8",
+            RecordBuilder(root).plan(
+                title="p",
+                when="2026-08-08",
+                set="test",
+                order=1,
+                slug="p",
+                status="draft",
+                id6="abc123",
+                history=["- 2026-08-08 draft (t): created."],
             )
             args = argparse.Namespace(
                 dir=str(root),

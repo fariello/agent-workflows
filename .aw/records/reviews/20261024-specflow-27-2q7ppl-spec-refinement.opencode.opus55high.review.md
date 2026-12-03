@@ -1,13 +1,16 @@
+---
+subject: 18hh1u
+subject_type: spec
+ref: 2q7ppl
+---
+<!-- aw-managed: review metadata lives in .aw/records/meta/18hh1u.jsonl; use aw show 18hh1u; agents read .aw/AGENT_QUICKSTART.md -->
 # Review: Configurable Spec and Research Synthesis Design Refinement (Iteration 22)
 
-- Subject-Id: 18hh1u
-- Subject-Type: spec
-- Reviewed-At: 2026-10-24
-- Reviewer: opencode/opus55high
-- Verdict: REVIEWED - MATERIAL CHANGES APPLIED
-- Audited-Scope: [FR-01..FR-37, AT-01..AT-76, Decisions 01..14, Sections 1..13, 4 Mermaid diagrams]
-
 This is a design-refinement record produced by prompt `jsgs0f` (refinement prompt). It is not a `/spec-review` attestation and grants no approval.
+
+## Audited-Scope
+
+[FR-01..FR-37, AT-01..AT-76, Decisions 01..14, Sections 1..13, 4 Mermaid diagrams]
 
 ## Round 22
 

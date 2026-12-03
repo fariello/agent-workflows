@@ -1,29 +1,17 @@
+---
+id: s56tsu
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/s56tsu.jsonl; use `aw show s56tsu`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Feed interactive stdin in Order15CliTests legacy migration accept test
 
-- Date: 2026-10-17
-- Kind: child
-- Concern: `Order15CliTests.test_install_legacy_repo_interactive_accept_migrates_to_aw` in `tests/test_cli.py` mocks `sys.stdin.isatty` to return `True` while leaving `sys.stdin` itself as the ambient process stream. Because `_run_install` continues through `collect_policy_interactive` and `_confirm_install` after migration (and the forced TTY also makes `term.is_interactive()` True, so `engine`'s "Would you like the installer to commit these changes?" prompt is reached too), three `input()` calls read from a stream the test does not own. The test was quarantined in commit `f762cafce` with `@pytest.mark.xfail(strict=False, reason="flaky: q2cgcu - prompts on captured stdin under xdist")`. Measured at review (2026-10-18, lane HEAD `9764d3c1c`): the ambient stdin in a pytest worker is `/dev/null` (`tests/__init__.py` Interactive-prompt guard), so each `input()` raises `EOFError`, every helper takes its default, and the test currently XPASSes (5 of 5 runs at `-n 4`). The exact flake mechanism is therefore NOT reproduced (cause unknown); the defect this plan removes is the test's dependence on an ambient stdin it does not control.
-- Scope: Update `Order15CliTests.test_install_legacy_repo_interactive_accept_migrates_to_aw` in `tests/test_cli.py` to mock `sys.stdin` with `io.StringIO("\n\n")` (supplying interactive answers to subsequent prompts without reading from captured stdin) instead of patching `sys.stdin.isatty` directly, assert the install's observable outcome (exit code 0 and the legacy `.agents/workflows` tree removed), and remove the `@pytest.mark.xfail` quarantine decorator so the test executes and passes cleanly under pytest-xdist. OUT: the sibling `test_install_legacy_repo_interactive_decline_keeps_legacy` (backlog `zcouni`) and any production change.
-- Scope-Paths: tests/test_cli.py
-- Item-Dependencies: none
-- Status: executed
-- Readiness: go-pending-approval
-- Work-Kind: chore
-- Priority: low
-- From-Backlog: q2cgcu
-- Set: q2cgcu
-- Order: 1
-- Highest E allocated: 02
-- Author: antigravity
-- Id: s56tsu
+## Concern
 
-## Workflow history
-- 2026-10-24 executed (aw agy run model=Gemini-3.8-Flash-High): aw agy run self-finalize: s56tsu verified (set q2cgcu, attempt 1).
-- 2026-10-18 approved (aw set): status set to approved
-- 2026-10-18 reviewed (opencode/its_direct/pt3-claude-opus-5.5-1m-us): /plan-review: APPROVE WITH REVISIONS APPLIED; PR-001..PR-004
+`Order15CliTests.test_install_legacy_repo_interactive_accept_migrates_to_aw` in `tests/test_cli.py` mocks `sys.stdin.isatty` to return `True` while leaving `sys.stdin` itself as the ambient process stream. Because `_run_install` continues through `collect_policy_interactive` and `_confirm_install` after migration (and the forced TTY also makes `term.is_interactive()` True, so `engine`'s "Would you like the installer to commit these changes?" prompt is reached too), three `input()` calls read from a stream the test does not own. The test was quarantined in commit `f762cafce` with `@pytest.mark.xfail(strict=False, reason="flaky: q2cgcu - prompts on captured stdin under xdist")`. Measured at review (2026-10-18, lane HEAD `9764d3c1c`): the ambient stdin in a pytest worker is `/dev/null` (`tests/__init__.py` Interactive-prompt guard), so each `input()` raises `EOFError`, every helper takes its default, and the test currently XPASSes (5 of 5 runs at `-n 4`). The exact flake mechanism is therefore NOT reproduced (cause unknown); the defect this plan removes is the test's dependence on an ambient stdin it does not control.
 
-- 2026-10-17 to-review (antigravity): authored from backlog q2cgcu with findings, checklist, and validation.
-- 2026-10-17 draft (antigravity): created.
+## Scope
+
+Update `Order15CliTests.test_install_legacy_repo_interactive_accept_migrates_to_aw` in `tests/test_cli.py` to mock `sys.stdin` with `io.StringIO("\n\n")` (supplying interactive answers to subsequent prompts without reading from captured stdin) instead of patching `sys.stdin.isatty` directly, assert the install's observable outcome (exit code 0 and the legacy `.agents/workflows` tree removed), and remove the `@pytest.mark.xfail` quarantine decorator so the test executes and passes cleanly under pytest-xdist. OUT: the sibling `test_install_legacy_repo_interactive_decline_keeps_legacy` (backlog `zcouni`) and any production change.
 
 ## Goal
 

@@ -1,30 +1,17 @@
+---
+id: kb64ea
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/kb64ea.jsonl; use `aw show kb64ea`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Fix trailing newline inconsistency for project.json during framework install
 
-- Date: 2026-10-17
-- Kind: child
-- Concern: `.aw/config/project.json` ends with a trailing newline or not depending on which install code path wrote it last, so a reinstall flips the file's final byte and produces spurious git diffs in a tracked, committed policy file.
-- Scope: Make the placement-switch writer of `.aw/config/project.json` and `.aw/config/local.json` (`placement_switch._write_atomic_json`) emit exactly one trailing newline, and add behavioral tests that drive the writers and assert on the bytes on disk, including a regression test that the install-wizard writer (`install_wizard.persist_project_policy`) stays byte-stable. The install-wizard writer fix itself is carried by plan `gbnrdf` (Set `denczr`), which this plan depends on, so the two plans never make the same edit.
-- Scope-Paths: agent_workflows/placement_switch.py, tests/test_install_config_trailing_newline.py
-- Item-Dependencies: executed:gbnrdf
-- Status: executed
-- Readiness: go-pending-approval
-- Work-Kind: bug
-- Priority: low
-- From-Backlog: 4qu8zm
-- Blocks-Release: next
-- Set: 4qu8zm
-- Order: 1
-- Highest E allocated: 04
-- Author: opencode claude opus
-- Id: kb64ea
+## Concern
 
-## Workflow history
-- 2026-10-17 executed (aw agy run model=Gemini-3.8-Flash-High): aw agy run self-finalize: kb64ea verified (set 4qu8zm, attempt 1).
-- 2026-10-17 approved (aw set): status set to approved
-- 2026-10-17 reviewed (opencode its_direct/pt3-claude-opus-5.5-1m-us): /plan-review: APPROVE WITH REVISIONS APPLIED; PR-001..PR-004 fixed (review record `.aw/records/reviews/20261017-4qu8zm-01-kb64ea-fix-trailing-newline-inconsistency-for-project-json-during-f.review.md`)
+`.aw/config/project.json` ends with a trailing newline or not depending on which install code path wrote it last, so a reinstall flips the file's final byte and produces spurious git diffs in a tracked, committed policy file.
 
-- 2026-10-17 draft (opencode claude opus): created.
-- 2026-10-17 to-review (opencode claude opus): authored from backlog 4qu8zm with findings, checklist, and validation.
+## Scope
+
+Make the placement-switch writer of `.aw/config/project.json` and `.aw/config/local.json` (`placement_switch._write_atomic_json`) emit exactly one trailing newline, and add behavioral tests that drive the writers and assert on the bytes on disk, including a regression test that the install-wizard writer (`install_wizard.persist_project_policy`) stays byte-stable. The install-wizard writer fix itself is carried by plan `gbnrdf` (Set `denczr`), which this plan depends on, so the two plans never make the same edit.
 
 ## Goal
 

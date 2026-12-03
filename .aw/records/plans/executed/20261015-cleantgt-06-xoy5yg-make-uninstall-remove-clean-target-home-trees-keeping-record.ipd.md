@@ -1,31 +1,17 @@
+---
+id: xoy5yg
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/xoy5yg.jsonl; use `aw show xoy5yg`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Make uninstall remove clean-target home trees, keeping records unless deep
 
-- Date: 2026-10-15
-- Kind: child
-- Concern: After Set children 01..05 a clean-delta install puts `system/`, `records/`, `config/`, `state/` (including run state, receipts, locks, journals, installer backups and the setup marker) and isolated lane worktrees (`worktrees/<id6>/`) under `<AW_HOME>/projects/<project_id>/`, but `engine.uninstall_repo` only removes home `config/` (`project.json`, `local.json`) and `state/`, `engine.plan_uninstall` resolves manifest entries as `repo_root / rel`, `engine.plan_deep_cleanup`/`engine.run_deep_cleanup` walk only `repo_root / root` for `_DEEP_CLEANUP_ROOTS`, and `cli._uninstall_dry_run_report` lists only home config/state. So `aw uninstall` on a clean target would orphan home `system/` and `worktrees/`, never offer home `records/`, and could delete a worktree a live run is using.
-- Scope: Teach `engine.plan_uninstall`, `engine.uninstall_repo`, `engine.plan_deep_cleanup`, `engine.run_deep_cleanup`, `cli._run_uninstall`, `cli._uninstall_dry_run_report` and `cli._offer_deep_cleanup` the clean-delta home layout: remove home `system/`, `config/`, `state/` and `worktrees/` on a normal uninstall, keep home `records/` unless `--deep` (or the interactive records prompt says remove), tear lanes down through `worktree_lease.teardown_worktree` so git's `.git/worktrees/<name>` admin entries and lane branches go too, and REFUSE (exit 1, nothing removed) while any lane under home `worktrees/` is owned by another live process or holds unlanded work, with `--force` overriding only the holds-work case. Tests in `tests/test_clean_target_config_home.py`.
-- Scope-Paths: agent_workflows/engine.py, agent_workflows/cli.py, tests/test_clean_target_config_home.py
-- Item-Dependencies: executed:3m8aix
-- Status: executed
-- Readiness: go-pending-approval
-- Work-Kind: bug
-- Priority: high
-- From-Backlog: kvwwt0
-- Blocks-Release: next
-- Set: cleantgt
-- Order: 6
-- Highest E allocated: 08
-- Author: opencode its_direct/pt3-claude-opus-5.5-1m-us
-- Id: xoy5yg
+## Concern
 
-## Workflow history
-- 2026-10-16 executed (aw agy run model=Gemini-3.8-Flash-High): aw agy run self-finalize: xoy5yg verified (set cleantgt, attempt 1).
-- 2026-10-16 approved (aw set): status set to approved
-- 2026-10-16 reviewed (aw set): plan-review: revisions applied (PR-001..PR-009)
-- 2026-10-15 /plan-review (opencode its_direct/pt3-claude-opus-5.5-1m-us): APPROVE WITH REVISIONS APPLIED; PR-001, PR-002, PR-003, PR-004, PR-005, PR-006, PR-007, PR-008, PR-009
-- 2026-10-15 to-review (aw set): authored review-ready child of Set cleantgt (orchestrator ucr3h8) from backlog kvwwt0
+After Set children 01..05 a clean-delta install puts `system/`, `records/`, `config/`, `state/` (including run state, receipts, locks, journals, installer backups and the setup marker) and isolated lane worktrees (`worktrees/<id6>/`) under `<AW_HOME>/projects/<project_id>/`, but `engine.uninstall_repo` only removes home `config/` (`project.json`, `local.json`) and `state/`, `engine.plan_uninstall` resolves manifest entries as `repo_root / rel`, `engine.plan_deep_cleanup`/`engine.run_deep_cleanup` walk only `repo_root / root` for `_DEEP_CLEANUP_ROOTS`, and `cli._uninstall_dry_run_report` lists only home config/state. So `aw uninstall` on a clean target would orphan home `system/` and `worktrees/`, never offer home `records/`, and could delete a worktree a live run is using.
 
-- 2026-10-15 draft (opencode its_direct/pt3-claude-opus-5.5-1m-us): created.
+## Scope
+
+Teach `engine.plan_uninstall`, `engine.uninstall_repo`, `engine.plan_deep_cleanup`, `engine.run_deep_cleanup`, `cli._run_uninstall`, `cli._uninstall_dry_run_report` and `cli._offer_deep_cleanup` the clean-delta home layout: remove home `system/`, `config/`, `state/` and `worktrees/` on a normal uninstall, keep home `records/` unless `--deep` (or the interactive records prompt says remove), tear lanes down through `worktree_lease.teardown_worktree` so git's `.git/worktrees/<name>` admin entries and lane branches go too, and REFUSE (exit 1, nothing removed) while any lane under home `worktrees/` is owned by another live process or holds unlanded work, with `--force` overriding only the holds-work case. Tests in `tests/test_clean_target_config_home.py`.
 
 ## Goal
 
@@ -212,7 +198,7 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
 
 ## Spec / documentation sync
 
-N/A here: the spec `20260810-1447-01` amendment, `aw specs note` and the CHANGELOG line for the whole Set are owned by child `nwporz` (Order 07). This plan edits no spec, so no `.spec.md` is in `- Scope-Paths:`.
+N/A here: the spec `20260810-hc47zz-01` amendment, `aw specs note` and the CHANGELOG line for the whole Set are owned by child `nwporz` (Order 07). This plan edits no spec, so no `.spec.md` is in `- Scope-Paths:`.
 
 ## Open questions
 

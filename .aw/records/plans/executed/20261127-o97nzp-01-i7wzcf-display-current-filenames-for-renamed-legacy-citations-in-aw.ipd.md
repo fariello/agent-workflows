@@ -1,36 +1,19 @@
+---
+id: i7wzcf
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/i7wzcf.jsonl; use `aw show i7wzcf`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Display current filenames for renamed legacy citations in aw show --history (AC-41 case 4)
-
-- Date: 2026-11-27
-- Kind: child
-- Concern: Backlog item `o97nzp` tracks a missing display behavior required by artifact metadata store specification `4sd62s` (acceptance criterion AC-41 case 4, and resolved open questions OQ-27 and OQ-28). When `aw show --history` renders imported legacy history lines that cite an old legacy-timestamp filename renamed during migration, human output must display the artifact's current clustered filename while preserving the raw stored history line byte for byte.
-- Scope: Build a read-only historical-to-current filename map from `artifact_paths` and `artifacts` in `agent_workflows/meta_cli.py` for genuine filename renames (ignoring pure disposition moves where the basename did not change). Attach the map to `show_history`'s `CommandResult` outside serialized `CommandResult.data` so `render_history_human` and `_fmt_event_row` display current filenames (neutralized via `_safe`) while JSONL logs and structured `--json` / `--format json` outputs stay byte-for-byte unchanged. Add core behavioral tests in `tests/test_show_history_renamed_citations.py` and verify `tests/test_metastore_cutover_code_patch.py` remains green after predecessor plan `0zylig` (final cutover code-patch updates) executes.
-- Scope-Paths: .aw/records/plans/pending/20261127-o97nzp-01-i7wzcf-display-current-filenames-for-renamed-legacy-citations-in-aw.ipd.md, agent_workflows/meta_cli.py, tests/test_show_history_renamed_citations.py
-- Item-Dependencies: executed:0zylig
-- From-Spec: 4sd62s
-- From-Backlog: o97nzp
-- Blocks-Release: next
-- Status: executed
-- Review-Depth: standard
-- Readiness: go-pending-approval
-- Short-Description: Resolve renamed legacy artifact filenames to current clustered names in aw show --history (spec 4sd62s AC-41 case 4)
-- Work-Kind: bug
-- Priority: high
-- Set: o97nzp
-- Order: 1
-- Highest E allocated: 04
-- Author: antigravity/gemini
-- Id: i7wzcf
 
 > Write and proofread this plan per the technical writing standard, `.aw/system/workflows/technical-writing/technical-writing.md` (`.agents/workflows/technical-writing/technical-writing.md` in a legacy-layout install), including requirement 12 (diagrams).
 
-## Workflow history
+## Concern
 
-- 2026-12-01 executed (aw agy run model=claude-opus-5-5-high): aw agy run self-finalize: i7wzcf verified (set o97nzp, attempt 1).
-- 2026-11-27 approved (aw set): status set to approved
-- 2026-11-27 reviewed (aw set): APPROVE WITH REVISIONS APPLIED; PR-001..PR-005 FIXED
-- 2026-11-27 /plan-review (antigravity/gemini): APPROVE WITH REVISIONS APPLIED; PR-001, PR-002, PR-003, PR-004, PR-005; review record .aw/records/reviews/20261127-o97nzp-01-i7wzcf-display-current-filenames-for-renamed-legacy-citations-in-aw.review.md
-- 2026-11-27 to-review (antigravity/gemini): authored review-ready plan graduating backlog o97nzp for spec 4sd62s AC-41 case 4.
-- 2026-11-27 draft (antigravity/gemini): created.
+Backlog item `o97nzp` tracks a missing display behavior required by artifact metadata store specification `4sd62s` (acceptance criterion AC-41 case 4, and resolved open questions OQ-27 and OQ-28). When `aw show --history` renders imported legacy history lines that cite an old legacy-timestamp filename renamed during migration, human output must display the artifact's current clustered filename while preserving the raw stored history line byte for byte.
+
+## Scope
+
+Build a read-only historical-to-current filename map from `artifact_paths` and `artifacts` in `agent_workflows/meta_cli.py` for genuine filename renames (ignoring pure disposition moves where the basename did not change). Attach the map to `show_history`'s `CommandResult` outside serialized `CommandResult.data` so `render_history_human` and `_fmt_event_row` display current filenames (neutralized via `_safe`) while JSONL logs and structured `--json` / `--format json` outputs stay byte-for-byte unchanged. Add core behavioral tests in `tests/test_show_history_renamed_citations.py` and verify `tests/test_metastore_cutover_code_patch.py` remains green after predecessor plan `0zylig` (final cutover code-patch updates) executes.
 
 ## Goal
 

@@ -1,31 +1,17 @@
+---
+id: 3m8aix
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/3m8aix.jsonl; use `aw show 3m8aix`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Make a clean-target install write nothing into the target and state that truthfully
 
-- Date: 2026-10-15
-- Kind: child
-- Concern: After children 01..04 route records, system, project recognition, run state and worktrees through stored-policy accessors, `engine.install_into_repo` and `cli._install_one` still unconditionally write host adapters, `AGENTS.md`, root `.gitignore`, `.aw/.gitignore`, `.gitleaksignore`, `.github/workflows/secret-scan.yml`, `.aw/inbox/README.md`, `.aw/workflow-artifacts/README.md`, the `.aw/setup-repo-needed.md` marker and `.agent-workflows-installer-backups/` into the target, stage them, and auto-commit them; measured at HEAD `57d5e8184` a `completely-clean-target` install advances target HEAD by a 356-file commit and leaves 5 ignored target paths. The consent plan (`install_wizard.render_pre_write_plan`) still prints the interim `tracked by backlog kvwwt0` disclosure.
-- Scope: In `agent_workflows/engine.py`, add one stored-policy predicate (`engine._is_clean_delta_install`) and, when it is true, skip every target-only write, stage and commit in `engine.install_into_repo` (host adapters, AGENTS pointer, root and `.aw/` gitignores, inbox and workflow-artifacts READMEs, gitleaks/secret-scan setup artifacts, tracked-policy staging) and route the backup directory and created-files record under `<AW_HOME>/projects/<project_id>/state/runtime/backups/` (`engine.allocate_backup_timestamp`, `engine.create_backup_path`, `engine.save_created_files_record`, `engine.prune_old_backups`, `engine.run_rollback`); in `agent_workflows/cli.py` make `cli._install_one` skip `engine.prompt_and_run_commit` and write the setup marker under home runtime state, and teach `attention.setup_needed` to read it there; in `agent_workflows/install_wizard.py` restore the honest ZERO-target-delta line and the no-host-adapter line for clean-delta; lock the behavior with subprocess tests in `tests/test_install_consent_truth.py` and `tests/test_clean_target_config_home.py`.
-- Scope-Paths: agent_workflows/engine.py, agent_workflows/cli.py, agent_workflows/install_wizard.py, agent_workflows/attention.py, tests/test_install_consent_truth.py, tests/test_clean_target_config_home.py
-- Item-Dependencies: executed:qk0ew6
-- Status: executed
-- Readiness: go-pending-approval
-- Work-Kind: bug
-- Priority: high
-- From-Backlog: kvwwt0
-- Blocks-Release: next
-- Set: cleantgt
-- Order: 5
-- Highest E allocated: 08
-- Author: opencode its_direct/pt3-claude-opus-5.5-1m-us
-- Id: 3m8aix
+## Concern
 
-## Workflow history
-- 2026-10-16 executed (aw agy run model=Gemini-3.8-Flash-High): aw agy run self-finalize: 3m8aix verified (set cleantgt, attempt 1).
-- 2026-10-16 approved (aw set): status set to approved
-- 2026-10-16 reviewed (aw set): plan-review: revisions applied (PR-001..PR-008; PR-007 open as non-blocking OQ-03)
-- 2026-10-15 /plan-review (opencode its_direct/pt3-claude-opus-5.5-1m-us): APPROVE WITH REVISIONS APPLIED; PR-001, PR-002, PR-003, PR-004, PR-005, PR-006, PR-007, PR-008, PR-009
-- 2026-10-15 to-review (aw set): authored review-ready child of Set cleantgt (orchestrator ucr3h8) from backlog kvwwt0
+After children 01..04 route records, system, project recognition, run state and worktrees through stored-policy accessors, `engine.install_into_repo` and `cli._install_one` still unconditionally write host adapters, `AGENTS.md`, root `.gitignore`, `.aw/.gitignore`, `.gitleaksignore`, `.github/workflows/secret-scan.yml`, `.aw/inbox/README.md`, `.aw/workflow-artifacts/README.md`, the `.aw/setup-repo-needed.md` marker and `.agent-workflows-installer-backups/` into the target, stage them, and auto-commit them; measured at HEAD `57d5e8184` a `completely-clean-target` install advances target HEAD by a 356-file commit and leaves 5 ignored target paths. The consent plan (`install_wizard.render_pre_write_plan`) still prints the interim `tracked by backlog kvwwt0` disclosure.
 
-- 2026-10-15 draft (opencode its_direct/pt3-claude-opus-5.5-1m-us): created.
+## Scope
+
+In `agent_workflows/engine.py`, add one stored-policy predicate (`engine._is_clean_delta_install`) and, when it is true, skip every target-only write, stage and commit in `engine.install_into_repo` (host adapters, AGENTS pointer, root and `.aw/` gitignores, inbox and workflow-artifacts READMEs, gitleaks/secret-scan setup artifacts, tracked-policy staging) and route the backup directory and created-files record under `<AW_HOME>/projects/<project_id>/state/runtime/backups/` (`engine.allocate_backup_timestamp`, `engine.create_backup_path`, `engine.save_created_files_record`, `engine.prune_old_backups`, `engine.run_rollback`); in `agent_workflows/cli.py` make `cli._install_one` skip `engine.prompt_and_run_commit` and write the setup marker under home runtime state, and teach `attention.setup_needed` to read it there; in `agent_workflows/install_wizard.py` restore the honest ZERO-target-delta line and the no-host-adapter line for clean-delta; lock the behavior with subprocess tests in `tests/test_install_consent_truth.py` and `tests/test_clean_target_config_home.py`.
 
 ## Goal
 
@@ -122,7 +108,7 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
   - Carrier: kvwwt0
 - Uninstall of the home trees this install creates (backups, marker, system, records, worktrees). Owned by the next Set child.
   - Carrier: xoy5yg
-- Spec `20260810-1447-01` amendment, CHANGELOG line, and the end-to-end ordinary-use zero-delta proof. Owned by the final Set child so the contract is amended once, after the behavior exists.
+- Spec `20260810-hc47zz-01` amendment, CHANGELOG line, and the end-to-end ordinary-use zero-delta proof. Owned by the final Set child so the contract is amended once, after the behavior exists.
   - Carrier: nwporz
 
 ## Scope check
@@ -140,7 +126,7 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
 
 ## Spec / documentation sync
 
-N/A in this plan: spec `20260810-1447-01` Section 4/5 amendment, `aw specs note`, and the CHANGELOG `- Fixed:` line are owned by Set child `nwporz` (Order 07), which amends the contract once after install, uninstall and ordinary use are all zero-delta. No spec file is edited here, so none is in `- Scope-Paths:`.
+N/A in this plan: spec `20260810-hc47zz-01` Section 4/5 amendment, `aw specs note`, and the CHANGELOG `- Fixed:` line are owned by Set child `nwporz` (Order 07), which amends the contract once after install, uninstall and ordinary use are all zero-delta. No spec file is edited here, so none is in `- Scope-Paths:`.
 
 ## Open questions
 
@@ -149,7 +135,7 @@ N/A in this plan: spec `20260810-1447-01` Section 4/5 amendment, `aw specs note`
 - Blocking: no
 - Status: resolved
 - Owner: plan author
-- Resolution or deferral rationale: Under `<state_runtime>/setup-repo-needed.md` (home runtime state), resolved by the one accessor `engine.setup_marker_path` that the writer, the remover and `attention.setup_needed` all use (E-05). The workflow-prose remover is OQ-03. Evidence: the marker is per-machine and gitignored by design (`engine.write_setup_marker` docstring, and `doctor` remediation text "it clears the .aw/setup-repo-needed.md reminder"), `state_runtime` is the untracked per-machine class in every preset (spec 20260810-1447-01 Section 5: "`config_local` and `state_runtime` MUST be untracked in every preset"), and the maintainer decision of 2026-10-15 puts all clean-delta per-machine state under `AW_HOME/projects/<project_id>/state/`. `aw attention` stays correct because it reads the home path.
+- Resolution or deferral rationale: Under `<state_runtime>/setup-repo-needed.md` (home runtime state), resolved by the one accessor `engine.setup_marker_path` that the writer, the remover and `attention.setup_needed` all use (E-05). The workflow-prose remover is OQ-03. Evidence: the marker is per-machine and gitignored by design (`engine.write_setup_marker` docstring, and `doctor` remediation text "it clears the .aw/setup-repo-needed.md reminder"), `state_runtime` is the untracked per-machine class in every preset (spec 20260810-hc47zz-01 Section 5: "`config_local` and `state_runtime` MUST be untracked in every preset"), and the maintainer decision of 2026-10-15 puts all clean-delta per-machine state under `AW_HOME/projects/<project_id>/state/`. `aw attention` stays correct because it reads the home path.
 
 ### OQ-02: Should a clean-delta install still auto-commit anything anywhere?
 

@@ -1,22 +1,18 @@
 ---
 id: 74bchk
-created: 20260712
-set: agent-instruction-file-discovery-survey
-order: 00
-topic: []
-model:
-kind: survey
 status: reference
-outcome: informational
-summary: Migrated from 20260712-agent-instruction-file-discovery-survey-00-74bchk-agent-instruction-file-discovery-survey.survey.md.
-consumed-by: []
 ---
+<!-- aw-managed: metadata lives in .aw/records/meta/74bchk.jsonl; use `aw show 74bchk`; agents read .aw/AGENT_QUICKSTART.md -->
 # AI Coding Agent Instruction-File Discovery and Precedence Survey
 
 **Research date:** 2026-07-12
 **Scope:** How current AI coding agents discover, merge, prioritize, or ignore repository instruction files such as `AGENTS.md`, `CLAUDE.md`, `GEMINI.md`, tool-specific rules, and nested instruction files.
 
 ---
+
+## Summary
+
+Migrated from 20260712-agent-instruction-file-discovery-survey-00-74bchk-agent-instruction-file-discovery-survey.survey.md.
 
 ## Executive Conclusion
 

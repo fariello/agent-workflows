@@ -279,8 +279,9 @@ def redact_text(text: str) -> str:
     for pat in model_patterns:
         text = re.sub(pat, "<redacted>", text, flags=re.IGNORECASE)
 
-    # Redact reviewer front matter and history entries
+    # Redact reviewer front matter, log-format reviewer fields, and history entries
     text = re.sub(r"(- Reviewer:\s*).*", r"\1<redacted>", text)
+    text = re.sub(r'("reviewer"\s*:\s*")[^"]*(")', r"\1<redacted>\2", text)
     text = re.sub(
         r"(\b(?:reviewed|/plan-review|review progress)\s*\()[^)]+(\))",
         r"\1<redacted>\2",
@@ -337,6 +338,19 @@ def build_cell(
     )
     dst_fixture.parent.mkdir(parents=True, exist_ok=True)
     shutil.copy2(src_fixture, dst_fixture)
+
+    src_meta = (
+        repo_root
+        / "tests"
+        / "fixtures"
+        / "review-pilot"
+        / "meta"
+        / f"{cell.fixture_id6}.jsonl"
+    )
+    if src_meta.exists():
+        dst_meta = cell_dir / ".aw" / "records" / "meta" / f"{cell.fixture_id6}.jsonl"
+        dst_meta.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copy2(src_meta, dst_meta)
 
     # (3) Current-method baseline: for a single cell, replace plan-review.md with baseline
     if cell.method == "single":

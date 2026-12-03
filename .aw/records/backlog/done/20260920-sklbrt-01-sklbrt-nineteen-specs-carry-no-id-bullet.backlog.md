@@ -1,16 +1,8 @@
-- Id: sklbrt
-- Status: done
-- Graduated-To: sklbrt
-- Set: sklbrt
-- Priority: low
-- Work-Kind: chore
-- Summary: 19 of 36 specs carry no - Id: bullet, so they are unreachable by id6 selector and cannot be the target of any id6-keyed join
-
-## Workflow history
-- 2026-10-09 done (aw backlog): closed by aw agy run: IPD h8e3sm executed (every IPD carrier is executed and this run executed .aw/records/plans/executed/20260929-sklbrt-01-h8e3sm-mint-an-id6-for-the-two-live-legacy-specs-so-they-are-reacha.ipd.md); evidence .aw/records/plans/executed/20260929-sklbrt-01-h8e3sm-mint-an-id6-for-the-two-live-legacy-specs-so-they-are-reacha.ipd.md
-- 2026-09-29 set (aw backlog): graduated by run run-20260928T235941Z-1396311: h8e3sm
-- 2026-09-20 created (aw backlog): 19 of 36 specs carry no - Id: bullet, so they are unreachable by id6 selector and cannot be the target of any id6-keyed join
-
+---
+id: sklbrt
+status: done
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/sklbrt.jsonl; use `aw show sklbrt`; agents read .aw/AGENT_QUICKSTART.md -->
 MEASURED 2026-09-20 at HEAD 96e93f8c by research survey vkub9o (plan si24ia).
 
 WHAT IS WRONG. 19 of the 36 specs in .aw/records/specs/ carry NO `- Id:` front-matter bullet. THREE of those 19 are non-terminal and therefore live:
@@ -26,3 +18,7 @@ WHY IT MATTERS, AND WHY IT IS NOT A CONFORMANCE BUG. Pre-cutover legacy spec nam
 WHY IT IS FILED RATHER THAN FIXED. Minting ids for grandfathered legacy specs is a records change that needs maintainer authorization: it rewrites tracked history for 19 artifacts, and `aw rename specs <legacy> --to-id6` exists for exactly this conversion but choosing to run it over the corpus is a policy call, not a chore an executing agent may take. Plan si24ia recorded it as OQ-03 and deliberately did not fix it.
 
 RECOMMENDED SCOPE IF ACTIONED. Convert only the 3 LIVE specs (cheap, and it unblocks any id6-keyed work), and leave the 16 terminal ones grandfathered unless a concrete consumer needs them.
+
+## Summary
+
+19 of 36 specs carry no - Id: bullet, so they are unreachable by id6 selector and cannot be the target of any id6-keyed join

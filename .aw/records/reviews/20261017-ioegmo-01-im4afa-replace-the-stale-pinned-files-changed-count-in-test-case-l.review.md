@@ -1,11 +1,9 @@
+---
+subject: im4afa
+subject_type: ipd
+---
+<!-- aw-managed: review metadata lives in .aw/records/meta/im4afa.jsonl; use aw show im4afa; agents read .aw/AGENT_QUICKSTART.md -->
 # Review findings: plan im4afa
-
-- Subject-Id: im4afa
-- Subject-Type: ipd
-- Reviewed-At: 2026-10-17
-- Reviewer: opencode/its_direct/pt3-claude-opus-5.5-1m-us
-- Verdict: REVIEWED - OPEN QUESTIONS
-- Findings: PR-001 (HIGH, open), PR-002 (MEDIUM, open)
 
 ## Round 1
 

@@ -1,16 +1,13 @@
-- Id: 098wts
-- Status: done
-- Set: 098wts
-- Work-Kind: feature
-- Priority: high
-- Summary: Proposal from 7qxey9: Either (a) raise 7qxey9's Batch rule step 4 hand-refusal cap
-- Short-Description: Proposal from 7qxey9: Either (a) raise 7qxey9's Batch rule step 4 hand-refusal cap
-
+---
+id: 098wts
+status: done
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/098wts.jsonl; use `aw show 098wts`; agents read .aw/AGENT_QUICKSTART.md -->
 > Write and proofread this backlog item per the technical writing standard, `.aw/system/workflows/technical-writing/technical-writing.md` (`.agents/workflows/technical-writing/technical-writing.md` in a legacy-layout install), including requirement 12 (diagrams).
 
-## Workflow history
-- 2026-11-22 done (aw set): Superseded by maintainer decision raising Batch rule step 4 hand-refusal cap from 25 to 150 (and late-module cap from 8 to 20) on 8 remaining metastore plans and salvaging 7qxey9/nbfg7w lane commits onto main
-- 2026-11-22 created (aw backlog): Proposal from 7qxey9: Either (a) raise 7qxey9's Batch rule step 4 hand-refusal cap
+## Summary
+
+Proposal from 7qxey9: Either (a) raise 7qxey9's Batch rule step 4 hand-refusal cap
 
 ## Agent Proposal from 7qxey9
 

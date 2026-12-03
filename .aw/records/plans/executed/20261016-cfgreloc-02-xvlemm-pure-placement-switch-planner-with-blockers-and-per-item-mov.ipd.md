@@ -1,30 +1,17 @@
+---
+id: xvlemm
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/xvlemm.jsonl; use `aw show xvlemm`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Pure placement-switch planner with blockers and per-item moves
 
-- Date: 2026-10-16
-- Kind: child
-- Concern: Relocating config between the target and `AW_HOME` (backlog `ui1aln`) touches four physical classes with different rules (spec `20260810-1447-01` Section 8.1, added by Order 01 `ppu39q`), and the existing `layout_migration.MigrationManager` cannot be reused for it: its switch phase writes `cfg_data["records_backend"] = target_backend` into the LEGACY `self.config_dir / "config.json"`, its `config_dir`, `durable_state_dir` and `records_dir` are hard-wired to `<target>/.aw/`, and its inventory roots (`layout_inventory.DEFAULT_ROOTS`) are legacy `.agents/`-era roots. A dedicated, read-only planner is needed before anything moves, so the transaction (Order 04) and the CLI preview (Order 05) both consume one computed plan.
-- Scope: IN: new module `agent_workflows/placement_switch.py` with dataclasses `SwitchItem` (class, source, destination, kind `move`/`discard`/`rewrite`, `tracked`, sha256, size, mode) and `SwitchPlan` (repo, project_id, from/to preset, from/to config dirs, `direction` `to-home`/`to-target`, items, `retire_side`, blockers, warnings, `to_dict()`), and `plan_placement_switch(repo_path, new_policy, *, aw_home=None) -> SwitchPlan`; read-only (no writes, no `mkdir`; subprocess only `git status --porcelain`, `git ls-files` and `git worktree list --porcelain`, each with `GIT_OPTIONAL_LOCKS=0`). OUT: executing, retiring, CLI.
-- Scope-Paths: agent_workflows/placement_switch.py, tests/test_placement_switch_plan.py
-- Item-Dependencies: executed:ppu39q
-- Status: executed
-- Readiness: go-pending-approval
-- Work-Kind: bug
-- Priority: medium
-- From-Backlog: ui1aln
-- Blocks-Release: next
-- Set: cfgreloc
-- Order: 2
-- Highest E allocated: 03
-- Author: opencode
-- Id: xvlemm
+## Concern
 
-## Workflow history
-- 2026-10-16 executed (aw agy run model=Gemini-3.8-Flash-High): aw agy run self-finalize: xvlemm verified (set cfgreloc, attempt 1).
-- 2026-10-16 approved (aw set): status set to approved
-- 2026-10-16 reviewed (aw set): APPROVE WITH REVISIONS APPLIED; PR-001, PR-002, PR-003, PR-004, PR-005, PR-006, PR-007
+Relocating config between the target and `AW_HOME` (backlog `ui1aln`) touches four physical classes with different rules (spec `20260810-hc47zz-01` Section 8.1, added by Order 01 `ppu39q`), and the existing `layout_migration.MigrationManager` cannot be reused for it: its switch phase writes `cfg_data["records_backend"] = target_backend` into the LEGACY `self.config_dir / "config.json"`, its `config_dir`, `durable_state_dir` and `records_dir` are hard-wired to `<target>/.aw/`, and its inventory roots (`layout_inventory.DEFAULT_ROOTS`) are legacy `.agents/`-era roots. A dedicated, read-only planner is needed before anything moves, so the transaction (Order 04) and the CLI preview (Order 05) both consume one computed plan.
 
-- 2026-10-16 draft (opencode): created.
-- 2026-10-16 to-review (opencode): authored review-ready child of Set cfgreloc graduating backlog ui1aln.
+## Scope
+
+IN: new module `agent_workflows/placement_switch.py` with dataclasses `SwitchItem` (class, source, destination, kind `move`/`discard`/`rewrite`, `tracked`, sha256, size, mode) and `SwitchPlan` (repo, project_id, from/to preset, from/to config dirs, `direction` `to-home`/`to-target`, items, `retire_side`, blockers, warnings, `to_dict()`), and `plan_placement_switch(repo_path, new_policy, *, aw_home=None) -> SwitchPlan`; read-only (no writes, no `mkdir`; subprocess only `git status --porcelain`, `git ls-files` and `git worktree list --porcelain`, each with `GIT_OPTIONAL_LOCKS=0`). OUT: executing, retiring, CLI.
 
 ## Goal
 

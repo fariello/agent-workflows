@@ -1,26 +1,17 @@
+---
+id: g40w37
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/g40w37.jsonl; use `aw show g40w37`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Nested aw subprocesses must never inherit a TTY, and finalize must not treat one as consent
 
-- Date: 2026-08-29
-- Kind: child
-- Blocks-Release: next
-- From-Backlog: v1ex5z
-- Concern: A driver-spawned `aw ipd finalize` wedged for 1h49m holding its run lock, leaving the plan `approved` in `pending/` while the run reported `complete` (surfaced by `aw runs -L -i` as an artifact/status discrepancy). Cause: `ipd_lifecycle.run_finalize` decides interactivity from `sys.stdin.isatty()` alone (`ipd_lifecycle.py:1942-1948`, prompts at `:1864`/`:1876`), and the driver spawns nested `aw` with `stdout=PIPE, stderr=PIPE` but leaves stdin INHERITED (`oc_runipd.py:433-435`). The child therefore sees the operator's terminal (`/proc/<pid>/fd/0 -> /dev/pts/6`), believes it is interactive, and blocks on `input()` for an answer nobody can type because the prompt itself went into a pipe. Verified the wedged process carried neither `--agent` nor `--json`, so `interactive` evaluated True. Everything downstream of that Set stays queued forever.
-- Scope: Two layers, both required. CALLER: pass `stdin=subprocess.DEVNULL` on every driver-spawned nested `aw` invocation in both drivers, so an inherited terminal can never make a child believe it is interactive. CALLEE: make `run_finalize` fail closed by additionally requiring `sys.stdout.isatty()` (a piped stdout means nobody can read the prompt) and by honouring an explicit `AW_NONINTERACTIVE`/`CI` signal. Does NOT touch the currently-wedged process or any live run (maintainer instruction); the change affects only FUTURE invocations. Does NOT redesign the scope-reconciliation prompt itself, and does NOT address backlog `qyaime` (the host agent's own permission prompt), which is a different cause in the same family.
-- Scope-Paths: agent_workflows/ipd_lifecycle.py, agent_workflows/oc_runipd.py, agent_workflows/agy_runipd.py, tests/test_nested_tty_noninteractive.py
-- Item-Dependencies: none
-- Status: executed
-- Set: ttywedge
-- Order: 1
-- Highest E allocated: 04
-- Author: opencode its_direct/pt3-claude-opus-5-1m-us
-- Id: g40w37
+## Concern
 
-## Workflow history
-- 2026-08-29 executed (opencode its_direct/pt3-claude-opus-5-1m-us): Implemented E-01..E-04: nested aw denied a TTY at 6 call sites; finalize requires stdout tty + honours AW_NONINTERACTIVE/CI. 16 new tests; full suite 2843 passed. [Scope reconciliation - in-scope-unmodified agent_workflows/agy_runipd.py: already-committed in 6332a04; in-scope-unmodified agent_workflows/ipd_lifecycle.py: already-committed in 6332a04; in-scope-unmodified agent_workflows/oc_runipd.py: already-committed in 6332a04; in-scope-unmodified tests/test_nested_tty_noninteractive.py: already-committed in 6332a04]
-- 2026-08-29 approved (aw set, --by-human): Maintainer authorized fixing anything not currently running.
-- 2026-08-29 to-review (aw set): Authored review-ready from backlog v1ex5z.
+A driver-spawned `aw ipd finalize` wedged for 1h49m holding its run lock, leaving the plan `approved` in `pending/` while the run reported `complete` (surfaced by `aw runs -L -i` as an artifact/status discrepancy). Cause: `ipd_lifecycle.run_finalize` decides interactivity from `sys.stdin.isatty()` alone (`ipd_lifecycle.py:1942-1948`, prompts at `:1864`/`:1876`), and the driver spawns nested `aw` with `stdout=PIPE, stderr=PIPE` but leaves stdin INHERITED (`oc_runipd.py:433-435`). The child therefore sees the operator's terminal (`/proc/<pid>/fd/0 -> /dev/pts/6`), believes it is interactive, and blocks on `input()` for an answer nobody can type because the prompt itself went into a pipe. Verified the wedged process carried neither `--agent` nor `--json`, so `interactive` evaluated True. Everything downstream of that Set stays queued forever.
 
-- 2026-08-29 draft (opencode its_direct/pt3-claude-opus-5-1m-us): created.
+## Scope
+
+Two layers, both required. CALLER: pass `stdin=subprocess.DEVNULL` on every driver-spawned nested `aw` invocation in both drivers, so an inherited terminal can never make a child believe it is interactive. CALLEE: make `run_finalize` fail closed by additionally requiring `sys.stdout.isatty()` (a piped stdout means nobody can read the prompt) and by honouring an explicit `AW_NONINTERACTIVE`/`CI` signal. Does NOT touch the currently-wedged process or any live run (maintainer instruction); the change affects only FUTURE invocations. Does NOT redesign the scope-reconciliation prompt itself, and does NOT address backlog `qyaime` (the host agent's own permission prompt), which is a different cause in the same family.
 
 ## Goal
 

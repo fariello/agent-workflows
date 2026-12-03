@@ -26,7 +26,6 @@ from agent_workflows import ipd_lint
 from agent_workflows import releases
 from agent_workflows import specs
 from agent_workflows.migrations import chain as migrations_chain
-from tests.record_builder import RecordBuilder
 
 
 def _repo_root() -> Path:
@@ -34,25 +33,27 @@ def _repo_root() -> Path:
 
 
 def _fixture_plan_text(id6: str, history_text: str, status: str = "approved") -> str:
-    return RecordBuilder().plan(
-        id6=id6,
-        title=f"Fixture {id6}",
-        when="2026-09-01",
-        plan_role="child",
-        set="demo",
-        order=1,
-        status=status,
-        scope_paths="agent_workflows/ipd_lifecycle.py",
-        item_dependencies="none",
-        priority="medium",
-        work_kind="chore",
-        author="fixture",
-        approval="2026-09-03, recorded via aw ipd set"
-        if status == "approved"
-        else None,
-        history=[history_text],
-        text_only=True,
-    )
+    # Rule 3: derive_plan_status and check_lifecycle_transitions parse legacy inline
+    # ## Workflow history blocks directly, so fixtures retain literal legacy text.
+    lines = [
+        f"# IPD: Fixture {id6}",
+        "",
+        "- Date: 2026-09-01",
+        "- Kind: child",
+        "- Set: demo",
+        "- Order: 1",
+        f"- Id: {id6}",
+        f"- Status: {status}",
+        "- Scope-Paths: agent_workflows/ipd_lifecycle.py",
+        "- Item-Dependencies: none",
+        "- Priority: medium",
+        "- Work-Kind: chore",
+        "- Author: fixture",
+    ]
+    if status == "approved":
+        lines.append("- Approval: 2026-09-03, recorded via aw ipd set")
+    lines.extend(["", "## Workflow history", "", history_text, ""])
+    return "\n".join(lines)
 
 
 class DerivationComparisonResult(NamedTuple):
@@ -61,6 +62,28 @@ class DerivationComparisonResult(NamedTuple):
     mismatches: list[str]
     duplicate_ids: dict[str, list[str]]
     missing_id_paths: list[str]
+
+
+def _derive_plan_from_log(id6: str, ctx: object) -> str | None:
+    events = artifact_meta.history(id6, project_context=ctx)
+    legacy_lines = [
+        str(ev["line"])
+        for ev in events
+        if ev.get("op") == "legacy" and ev.get("source") == "history" and ev.get("line")
+    ]
+    status_events = il._plan_status_events(
+        "## Workflow history\n\n" + "\n".join(legacy_lines) + "\n"
+    )
+    for ev in events:
+        if ev.get("op") == "transition":
+            status_events.append(
+                (
+                    str(ev.get("at") or "")[:10],
+                    str(ev.get("to") or ""),
+                    str(ev.get("actor") or ""),
+                )
+            )
+    return il.derive_status_from_events(status_events)
 
 
 def _compare_plan_derivations(
@@ -75,24 +98,46 @@ def _compare_plan_derivations(
     live_by_id: dict[str, tuple[str, str | None]] = {}
     seen_ids: dict[str, list[str]] = {}
     missing_id_paths: list[str] = []
+    is_schema2 = (migrations_chain.read_metadata_schema(root) or 1) >= 2
 
-    for bucket in ("executed", "superseded", "not-executed"):
-        bucket_dir = root / ".aw" / "records" / "plans" / bucket
-        if not bucket_dir.is_dir():
-            continue
-        for p in sorted(bucket_dir.glob("**/*.ipd.md")):
-            rel_path = p.relative_to(root).as_posix()
-            text = p.read_text(encoding="utf-8")
-            id6 = artifact_meta.read_text(text).loose_id
-            derived = il.derive_plan_status(text)
-            if not id6:
-                missing_id_paths.append(rel_path)
+    def _scan(ctx: object | None) -> None:
+        for bucket in ("executed", "superseded", "not-executed"):
+            bucket_dir = root / ".aw" / "records" / "plans" / bucket
+            if not bucket_dir.is_dir():
                 continue
-            if id6 in seen_ids:
-                seen_ids[id6].append(rel_path)
-            else:
-                seen_ids[id6] = [rel_path]
-                live_by_id[id6] = (rel_path, derived)
+            for p in sorted(bucket_dir.glob("**/*.ipd.md")):
+                rel_path = p.relative_to(root).as_posix()
+                text = p.read_text(encoding="utf-8")
+                if is_schema2:
+                    id6 = (
+                        artifact_meta.read_mirror_id6(text)
+                        or artifact_meta.read_text(text).id6
+                        or None
+                    )
+                    if not id6:
+                        missing_id_paths.append(rel_path)
+                        continue
+                    derived = _derive_plan_from_log(id6, ctx)
+                else:
+                    id6 = artifact_meta.read_text(text).loose_id
+                    derived = il.derive_plan_status(text)
+                    if not id6:
+                        missing_id_paths.append(rel_path)
+                        continue
+                if id6 in seen_ids:
+                    seen_ids[id6].append(rel_path)
+                else:
+                    seen_ids[id6] = [rel_path]
+                    live_by_id[id6] = (rel_path, derived)
+
+    if is_schema2:
+        with (
+            artifact_meta.scan_once(),
+            artifact_meta.ephemeral_if_uninitialized(),
+        ):
+            _scan(artifact_meta.legacy_context(root))
+    else:
+        _scan(None)
 
     duplicate_ids = {k: v for k, v in seen_ids.items() if len(v) > 1}
     found_ids = set(baseline.keys()) & set(live_by_id.keys())
@@ -512,19 +557,19 @@ class ArtifactMetaHistoryMigrationTests(unittest.TestCase):
 
     def test_backlog_validate_item_distinct_history_empty_details(self) -> None:
         p = Path(".aw/records/backlog/open/20261124-demo-01-bk9001-sample.backlog.md")
-        base_fields = dict(
-            id6="bk9001",
-            status="open",
-            set="demo",
-            priority="high",
-            work_kind="feature",
-            summary="Sample item",
-            text_only=True,
+        header = (
+            "# Backlog: Sample item\n\n"
+            "- Id: bk9001\n"
+            "- Status: open\n"
+            "- Set: demo\n"
+            "- Priority: high\n"
+            "- Work-Kind: feature\n"
+            "- Summary: Sample item\n"
         )
-        ok_text = RecordBuilder().backlog(
-            **base_fields,
-            history=["- 2026-11-24 created (aw backlog): initial"],
-            body="## Detail\nProse.",
+        ok_text = (
+            header + "\n## Workflow history\n"
+            "- 2026-11-24 created (aw backlog): initial\n\n"
+            "## Detail\nProse.\n"
         )
         self.assertEqual(
             [
@@ -535,10 +580,9 @@ class ArtifactMetaHistoryMigrationTests(unittest.TestCase):
             [],
         )
 
-        empty_heading_text = RecordBuilder().backlog(
-            **base_fields,
-            history=[],
-            body="  - 2026-11-24 created (aw backlog): indented only",
+        empty_heading_text = (
+            header + "\n## Workflow history\n"
+            "  - 2026-11-24 created (aw backlog): indented only\n"
         )
         drifts_empty = [
             d
@@ -549,10 +593,8 @@ class ArtifactMetaHistoryMigrationTests(unittest.TestCase):
         self.assertIn("heading present but no column-zero", drifts_empty[0].detail)
 
         no_heading_text = (
-            RecordBuilder()
-            .backlog(**base_fields, history=[])
-            .split("\n\n## Workflow history")[0]
-            + "\n\n```markdown\n## Workflow history\n- 2026-11-24 created (aw backlog): fenced\n```\n"
+            header
+            + "\n```markdown\n## Workflow history\n- 2026-11-24 created (aw backlog): fenced\n```\n"
         )
         drifts_missing = [
             d
@@ -589,13 +631,15 @@ class ArtifactMetaHistoryMigrationTests(unittest.TestCase):
 
     def test_specs_validate_spec_history_presence(self) -> None:
         p = Path(".aw/records/specs/20261124-sp9001-01-sp9001-demo.spec.md")
-        good = RecordBuilder().spec(
-            id6="sp9001",
-            title="Demo spec",
-            when="2026-11-24",
-            status="draft",
-            history=["- 2026-11-24 draft (aw specs): created"],
-            text_only=True,
+        header = (
+            "# Spec: Demo spec\n\n"
+            "- Date: 2026-11-24\n"
+            "- Id: sp9001\n"
+            "- Status: draft\n"
+        )
+        good = (
+            header + "\n## Workflow history\n"
+            "- 2026-11-24 draft (aw specs): created\n"
         )
         self.assertEqual(
             [
@@ -606,14 +650,7 @@ class ArtifactMetaHistoryMigrationTests(unittest.TestCase):
             [],
         )
 
-        empty_hist = RecordBuilder().spec(
-            id6="sp9001",
-            title="Demo spec",
-            when="2026-11-24",
-            status="draft",
-            history=[],
-            text_only=True,
-        )
+        empty_hist = header + "\n## Workflow history\n"
         drifts = [
             d
             for d in specs.validate_spec(p, empty_hist)

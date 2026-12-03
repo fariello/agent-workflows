@@ -1,18 +1,8 @@
-- Id: x7wfyx
-- Status: done
-- Blocks-Release: next
-- Set: x7wfyx
-- Priority: medium
-- Work-Kind: bug
-- Summary: Tell the agent its remaining turn budget, and retry a turn that provably attempted nothing instead of letting one partial block a whole Set
-
-## Workflow history
-- 2026-10-11 done (aw set): status set to done
-- 2026-09-24 graduated (aw set): Graduated with Blocks-Release: next preserved. Item B delivered: a zero-work turn is retryable when it attempted nothing, with trigger recorded as attempt['host_truncation'] (ty7w6o) and consumed by zero-work retry logic (dy9ymn). Item A outstanding: telling the agent its remaining turn budget is not delivered and continues to gate the release.
-- 2026-09-22 done (aw set): Closed done on the HANDOFF rule: approved plan dy9ymn (reaskscore Order 03) carries '- From-Backlog: x7wfyx' AND the same '- Blocks-Release: next', so the release gate is provably preserved rather than dropped. Verified by reading the plan's front matter directly, not inferred. This was surfaced by aw attention's check.orphaned-live-blocker warning, whose own remedy is this exact call. The item stayed open only because nothing closed it when the plan was authored; no code change is implied.
-- 2026-09-18 open (aw set): Gated on next per the every-live-bug-gates-the-release rule (AGENTS.md); backfilled by nobugship rgaasb E-04.
-- 2026-09-18 created (aw backlog): Split from q1z9gn: the agent-side prompt fix landed, but the driver still does not tell the agent its remaining budget and still treats a zero-work turn as a terminal partial that blocked three siblings
-
+---
+id: x7wfyx
+status: done
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/x7wfyx.jsonl; use `aw show x7wfyx`; agents read .aw/AGENT_QUICKSTART.md -->
 SPLIT OFF from `q1z9gn`, which is now `done`. That item's agent-side cause is fixed (the shared execute
 prompt now tells the agent to run result-bearing commands in the FOREGROUND and never to end a turn
 while waiting on one). Its fix sketch had three parts; parts 2 and 3 are DRIVER-side and are recorded
@@ -28,6 +18,10 @@ MEASURED, run `run-20260918T045802Z-2547360`, item `zqs0px` (`nobugship-01`):
 
 Run outcome `BLOCKED`, 1 of 5 items executed. The turn used 36s of a 600s stall budget, exited 0, and
 the host reported `status: SUCCESS`. No bound fired and none could have.
+
+## Summary
+
+Tell the agent its remaining turn budget, and retry a turn that provably attempted nothing instead of letting one partial block a whole Set
 
 ## CORRECTION 2026-09-22: the cause above is wrong, and the agent was not at fault
 

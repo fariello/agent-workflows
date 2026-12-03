@@ -1,10 +1,17 @@
+---
+id: vfa1tl
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/vfa1tl.jsonl; use `aw show vfa1tl`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Interactive Git Pre-flight checks and post-install commit workflow
 
-- Date: 2026-07-09
-- Concern: Usability, safety, and Git integration of the installer CLI.
-- Scope: Enhance the installation workflow with target repo git health checks (dirty state, pull/sync state) and a post-install prompt to auto-commit the changes.
-- Status: EXECUTED
-- Id: vfa1tl
+## Concern
+
+Usability, safety, and Git integration of the installer CLI.
+
+## Scope
+
+Enhance the installation workflow with target repo git health checks (dirty state, pull/sync state) and a post-install prompt to auto-commit the changes.
 
 ## Goal
 

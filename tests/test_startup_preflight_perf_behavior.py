@@ -13,7 +13,6 @@ from agent_workflows import (
     artifact_meta,
     check_engine,
     ipd_lint,
-    project_context,
     review_findings,
     selectors,
     status_set,
@@ -31,40 +30,47 @@ def _write_plan(
 ) -> Path:
     from tests.record_builder import RecordBuilder
 
-    p = repo / ".aw" / "records" / "plans" / "pending" / filename
-    p.parent.mkdir(parents=True, exist_ok=True)
+    stem = filename.removesuffix(".ipd.md")
+    parts = stem.split("-", 4)
+    set_id = parts[1] if len(parts) >= 5 else "demo"
+    order = int(parts[2]) if len(parts) >= 5 and parts[2].isdigit() else 1
+    slug = parts[4] if len(parts) >= 5 else stem
     extra: dict[str, object] = {}
     if from_backlog:
         extra["from_backlog"] = from_backlog
-    text = str(
-        RecordBuilder().plan(
-            id6=id6,
-            title=f"Plan {id6}",
-            set="demo",
-            order=1,
-            status=status,
-            when="2026-11-19",
-            item_dependencies=deps,
-            body=(
-                "## Execution checklist\n"
-                "- [ ] E-01: Do work.\n\n"
-                "## Validation checklist\n"
-                "- [ ] V-01: Verify work."
-            ),
-            text_only=True,
-            **extra,
-        )
+    return RecordBuilder(repo).plan(
+        id6=id6,
+        title=f"Plan {id6}",
+        set=set_id,
+        order=order,
+        slug=slug,
+        status=status,
+        when="2026-11-19",
+        item_dependencies=deps,
+        body=(
+            "## Execution checklist\n"
+            "- [ ] E-01: Do work.\n\n"
+            "## Validation checklist\n"
+            "- [ ] V-01: Verify work."
+        ),
+        **extra,
     )
-    p.write_text(text, encoding="utf-8")
-    return p
 
 
 class FreshnessPruningAndBulkQueryTests(unittest.TestCase):
     def setUp(self) -> None:
+        self._orig_aw_home = os.environ.pop("AW_HOME", None)
+        self.addCleanup(self._restore_aw_home)
         self._tmp = tempfile.TemporaryDirectory()
         self.repo = Path(self._tmp.name).resolve()
         (self.repo / ".git").mkdir(parents=True, exist_ok=True)
         (self.repo / ".aw" / "records").mkdir(parents=True, exist_ok=True)
+
+    def _restore_aw_home(self) -> None:
+        if self._orig_aw_home is not None:
+            os.environ["AW_HOME"] = self._orig_aw_home
+        else:
+            os.environ.pop("AW_HOME", None)
 
     def tearDown(self) -> None:
         self._tmp.cleanup()
@@ -94,7 +100,7 @@ class FreshnessPruningAndBulkQueryTests(unittest.TestCase):
         comms_md.parent.mkdir(parents=True, exist_ok=True)
         comms_md.write_text("# Note\n", encoding="utf-8")
 
-        ctx = project_context.resolve_project_context(target_repo=str(self.repo))
+        ctx = artifact_meta.legacy_context(self.repo)
         res = artifact_meta.query(type="ipd", project_context=ctx, include_fields=True)
         self.assertEqual([s.id6 for s in res.rows], ["aaa111"])
 
@@ -108,10 +114,18 @@ class FreshnessPruningAndBulkQueryTests(unittest.TestCase):
         self.assertFalse(any(p.startswith("runs/") for p in paths))
         self.assertFalse(any(p.startswith("comms/") for p in paths))
 
-        # AC-26: same-size, same-mtime byte replacement on a real record MUST still be detected.
+        # AC-26: same-size, same-mtime byte replacement on a real record log MUST still be detected.
+        log_path = self.repo / ".aw" / "records" / "meta" / "aaa111.jsonl"
+        st_log_before = log_path.stat()
+        old_log = log_path.read_text(encoding="utf-8")
+        new_log = old_log.replace('"status":"approved"', '"status":"reviewed"')
+        self.assertEqual(len(old_log.encode("utf-8")), len(new_log.encode("utf-8")))
+        log_path.write_text(new_log, encoding="utf-8")
+        os.utime(log_path, ns=(st_log_before.st_atime_ns, st_log_before.st_mtime_ns))
+
         st_before = plan.stat()
         old_text = plan.read_text(encoding="utf-8")
-        new_text = old_text.replace("- Status: approved", "- Status: reviewed")
+        new_text = old_text.replace("status: approved", "status: reviewed")
         self.assertEqual(len(old_text.encode("utf-8")), len(new_text.encode("utf-8")))
         plan.write_text(new_text, encoding="utf-8")
         os.utime(plan, ns=(st_before.st_atime_ns, st_before.st_mtime_ns))
@@ -133,7 +147,7 @@ class FreshnessPruningAndBulkQueryTests(unittest.TestCase):
             id6="bbb222",
             deps="executed:bbb111",
         )
-        ctx = project_context.resolve_project_context(target_repo=str(self.repo))
+        ctx = artifact_meta.legacy_context(self.repo)
         bulk = artifact_meta.query(type="ipd", project_context=ctx, include_fields=True)
         self.assertEqual(len(bulk.rows), 2)
         for st in bulk.rows:
@@ -143,14 +157,23 @@ class FreshnessPruningAndBulkQueryTests(unittest.TestCase):
 
 class ScanOnceCacheInvalidationTests(unittest.TestCase):
     def setUp(self) -> None:
+        self._orig_aw_home = os.environ.pop("AW_HOME", None)
+        self.addCleanup(self._restore_aw_home)
         self._tmp = tempfile.TemporaryDirectory()
         self.repo = Path(self._tmp.name).resolve()
         (self.repo / ".git").mkdir(parents=True, exist_ok=True)
         (self.repo / ".aw" / "records").mkdir(parents=True, exist_ok=True)
         (self.repo / ".aw" / "config").mkdir(parents=True, exist_ok=True)
         (self.repo / ".aw" / "config" / "project.json").write_text(
-            '{"findings_gate_threshold": "high"}\n', encoding="utf-8"
+            '{"findings_gate_threshold": "high", "metadata_schema": 2}\n',
+            encoding="utf-8",
         )
+
+    def _restore_aw_home(self) -> None:
+        if self._orig_aw_home is not None:
+            os.environ["AW_HOME"] = self._orig_aw_home
+        else:
+            os.environ.pop("AW_HOME", None)
 
     def tearDown(self) -> None:
         self._tmp.cleanup()

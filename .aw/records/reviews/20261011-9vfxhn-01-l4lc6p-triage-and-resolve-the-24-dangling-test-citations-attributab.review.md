@@ -1,10 +1,9 @@
+---
+subject: l4lc6p
+subject_type: ipd
+---
+<!-- aw-managed: review metadata lives in .aw/records/meta/l4lc6p.jsonl; use aw show l4lc6p; agents read .aw/AGENT_QUICKSTART.md -->
 # Review findings: plan l4lc6p
-
-- Subject-Id: l4lc6p
-- Subject-Type: ipd
-- Reviewed-At: 2026-10-12
-- Reviewer: opencode/its_direct/pt3-claude-opus-5.5-1m-us
-- Verdict: APPROVE WITH REVISIONS APPLIED
 
 ## Round 1
 

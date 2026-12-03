@@ -1,10 +1,21 @@
+---
+id: vw1ich
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/vw1ich.jsonl; use `aw show vw1ich`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Standardize developer-facing READMEs in installed framework directories
 
-- Date: 2026-07-09
-- Concern: Usability, documentation clarity, and developer safety in target repositories.
-- Scope: Define standard READMEs for four directories (`.agents/workflows/`, `.opencode/commands/`, `.claude/commands/`, `workflow-artifacts/`) and update the installer engine to manage them correctly.
-- Status: EXECUTED 2026-07-09
-- Id: vw1ich
+## Concern
+
+Usability, documentation clarity, and developer safety in target repositories.
+
+## Scope
+
+Define standard READMEs for four directories (`.agents/workflows/`, `.opencode/commands/`, `.claude/commands/`, `workflow-artifacts/`) and update the installer engine to manage them correctly.
+
+## Status-Note
+
+2026-07-09
 
 ## Goal
 

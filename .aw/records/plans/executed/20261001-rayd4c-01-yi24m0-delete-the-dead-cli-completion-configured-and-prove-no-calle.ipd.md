@@ -1,31 +1,17 @@
+---
+id: yi24m0
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/yi24m0.jsonl; use `aw show yi24m0`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Delete the dead cli._completion_configured and prove no caller loses a behavior
 
-- Date: 2026-10-01
-- Kind: child
-- Concern: `cli._completion_configured` is unreachable production code that still reads as the live predicate for "is completion installed", and it has read that way for ten days. Plan `4y95tp` widened the question it answered into the three-state `absent`/`current`/`stale` classification and introduced `cli._completion_state` to ask it, deleting the one call site in `cli._completion_tip` in commit `f9a378087` (2026-09-21) without deleting the function. Measured in this worktree: `grep -rn "_completion_configured" --include="*.py" .` returns exactly three hits and NONE is a call (the definition in `cli.py`, a back-reference inside its own successor's docstring, and a docstring line in `tests/test_completion.py`). The cost is not the nine lines; it is that a reader looking for the completion-presence predicate finds two functions with no way to tell which one runs, and the dead one's docstring makes the stronger-sounding claim. Verified by history: `git log -S "if _completion_configured()"` shows the call introduced in `de51d91e8` and removed in `f9a378087`, so this is residue from a completed supersession rather than a predicate awaiting a caller.
-- Scope: Delete `cli._completion_configured` outright and repoint the one stale back-reference inside `cli._completion_state`'s docstring at `completion.is_completion_installed`, which is the function that actually still performs the PRESENCE check the sentence is describing. Verify (and correct only if regressed) the test docstring in `tests/test_completion.py` that formerly named the dead function; executed plan `s2yf26` already corrected it (PR-001). Prove by full-suite run that no caller, no test, and no dynamic lookup loses a behavior. EXCLUDES touching `completion.is_completion_installed`, which has a live production caller and is NOT dead (`cli._configure_completion` calls it); EXCLUDES any change to `cli._completion_state`'s or `cli._completion_tip`'s BEHAVIOR; EXCLUDES adding any dead-code detector, lint rule, or tool (see `## Deferred`); EXCLUDES a test asserting the symbol is absent, which would be the code-pinning GUIDING_PRINCIPLES P16 forbids (see `## Deferred`).
-- Scope-Paths: agent_workflows/cli.py, tests/test_completion.py
-- Item-Dependencies: none
-- Status: executed
-- Readiness: go-pending-approval
-- Work-Kind: chore
-- Priority: low
-- From-Backlog: rayd4c
-- Set: rayd4c
-- Order: 1
-- Highest E allocated: 02
-- Author: opencode its_direct/pt3-claude-opus-5-1m-us
-- Id: yi24m0
+## Concern
 
-## Workflow history
-- 2026-10-08 executed (aw agy run model=Gemini-3.8-Flash-High): aw agy run self-finalize: yi24m0 verified (set rayd4c, attempt 1). [Scope reconciliation - in-scope-unmodified tests/test_completion.py: declared-but-unmodified (auto-acknowledged by aw agy run)]
-- 2026-10-07 approved (aw set): status set to approved
-- 2026-10-07 reviewed (aw set): /plan-review APPROVE WITH REVISIONS APPLIED; PR-001..PR-003
+`cli._completion_configured` is unreachable production code that still reads as the live predicate for "is completion installed", and it has read that way for ten days. Plan `4y95tp` widened the question it answered into the three-state `absent`/`current`/`stale` classification and introduced `cli._completion_state` to ask it, deleting the one call site in `cli._completion_tip` in commit `f9a378087` (2026-09-21) without deleting the function. Measured in this worktree: `grep -rn "_completion_configured" --include="*.py" .` returns exactly three hits and NONE is a call (the definition in `cli.py`, a back-reference inside its own successor's docstring, and a docstring line in `tests/test_completion.py`). The cost is not the nine lines; it is that a reader looking for the completion-presence predicate finds two functions with no way to tell which one runs, and the dead one's docstring makes the stronger-sounding claim. Verified by history: `git log -S "if _completion_configured()"` shows the call introduced in `de51d91e8` and removed in `f9a378087`, so this is residue from a completed supersession rather than a predicate awaiting a caller.
 
-- 2026-10-07 /plan-review (opencode its_direct/pt3-claude-opus-5.5-1m-us): APPROVE WITH REVISIONS APPLIED; PR-001, PR-002, PR-003. `s2yf26` has since EXECUTED (`00c460141`) and already corrected the test docstring, so E-02 is now verify-only and the repo-wide grep bar now expects exactly one hit (an absence assertion in `tests/test_completion_stale_notice.py`); hardcoded test counts replaced by executor-derived baselines; gate states runner/executor finalize ownership.
-- 2026-10-01 to-review (opencode its_direct/pt3-claude-opus-5-1m-us): authored from backlog `rayd4c`. The deletion was PROTOTYPED rather than reasoned about, twice, because the item's own risk claim ("near-zero") is exactly the kind of claim that deserves measurement rather than agreement. First the attribute was deleted from the live module in-process and `tests/test_completion.py` was run against it (31 passed), which proves no test reaches it even by dynamic lookup; then the real edit was applied to `cli.py` and the BARE full suite run (3692 passed, 2 skipped, unchanged from the baseline measured immediately before), after which the prototype was reverted so this turn commits only the plan. Also resolved the item's stated ordering concern against evidence rather than honoring it: the item says this "should follow s2yf26 rather than race it", but the two edits are measured non-overlapping, and plan `s2yf26`'s own E-06 already rewrites the very test docstring E-02 here touches, so a hard dependency edge would make this plan unrunnable for no benefit while a `none` edge leaves a bounded, mechanical conflict either order. Stated as F-05 so a reviewer can dispute the call.
-  (Review note 2026-10-07: `s2yf26` has since executed, so F-05's ordering concern is moot; see PR-001.)
-- 2026-10-01 draft (opencode its_direct/pt3-claude-opus-5-1m-us): created.
+## Scope
+
+Delete `cli._completion_configured` outright and repoint the one stale back-reference inside `cli._completion_state`'s docstring at `completion.is_completion_installed`, which is the function that actually still performs the PRESENCE check the sentence is describing. Verify (and correct only if regressed) the test docstring in `tests/test_completion.py` that formerly named the dead function; executed plan `s2yf26` already corrected it (PR-001). Prove by full-suite run that no caller, no test, and no dynamic lookup loses a behavior. EXCLUDES touching `completion.is_completion_installed`, which has a live production caller and is NOT dead (`cli._configure_completion` calls it); EXCLUDES any change to `cli._completion_state`'s or `cli._completion_tip`'s BEHAVIOR; EXCLUDES adding any dead-code detector, lint rule, or tool (see `## Deferred`); EXCLUDES a test asserting the symbol is absent, which would be the code-pinning GUIDING_PRINCIPLES P16 forbids (see `## Deferred`).
 
 ## Goal
 

@@ -1,14 +1,8 @@
-- Id: egqt32
-- Status: done
-- Blocks-Release: next
-- Set: hookretry
-- Priority: medium
-- Work-Kind: bug
-- Summary: A mutating pre-commit hook (whitespace/eof fixer, formatter) rewrites a staged file and rejects, and offer_commit unstages and exits 1 instead of re-staging, so routine whitespace churn costs every agent a full commit round trip plus a mandated index re-verify
-
-## Workflow history
-- 2026-09-17 set (aw backlog): closed by aw oc run: IPD lqly9m executed (every IPD carrier is executed and this run executed .aw/records/plans/executed/20260908-hookretry-01-lqly9m-retry-once-inside-the-isolated-commit-when-a-hook-rewrote-ou.ipd.md); evidence .aw/records/plans/executed/20260908-hookretry-01-lqly9m-retry-once-inside-the-isolated-commit-when-a-hook-rewrote-ou.ipd.md
-
+---
+id: egqt32
+status: done
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/egqt32.jsonl; use `aw show egqt32`; agents read .aw/AGENT_QUICKSTART.md -->
 OBSERVED (maintainer, 2026-09-01): "it seems that the commit hook ALWAYS removed some whitespace and
 you \"by contract\" need to re-verify. That seems extremely wasteful. How do we make it so this does not
 happen?"
@@ -99,3 +93,7 @@ RELATED: `gjadwm` (executed-transition gate false-positives on a legitimately fi
 DIFFERENT hook problem, but its reasoning applies verbatim here: "a gate that false-positives on correct
 behavior TRAINS agents to bypass it" (`:45-49`). Same for churn: a contract that taxes correct behavior
 trains agents to ignore the contract. `wjl471` owns the MUST ruling and the guard design.
+
+## Summary
+
+A mutating pre-commit hook (whitespace/eof fixer, formatter) rewrites a staged file and rejects, and offer_commit unstages and exits 1 instead of re-staging, so routine whitespace churn costs every agent a full commit round trip plus a mandated index re-verify

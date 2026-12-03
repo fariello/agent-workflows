@@ -1,17 +1,8 @@
-- Id: qyaime
-- Status: done
-- Blocks-Release: next
-- Set: wtextperm
-- Priority: high
-- Work-Kind: bug
-- Summary: Worktree-isolated aw oc run hangs forever on opencode's external_directory permission prompt (agent cwd is the lane worktree but the driver forces main-repo run-dir access; --auto non-interactive has no answerer)
-
-## Workflow history
-- 2026-09-02 done (aw set): The UNBOUNDED WAIT this item names is closed on main: StallWatchdog (oc_runipd.py:413, wired at :4449) kills a turn with no stream events inside --stall-timeout (default 600s), and an isolated turn is now ALWAYS a fresh session (oc_runipd.py:4297), removing the session-reuse path that made every main-repo path 'external' and triggered the unanswerable gate. HONEST LIMIT, stated deliberately: the ask is BOUNDED AND RECORDED, not architecturally prevented, and detection is stdout pattern matching that no real run has yet exercised. The containment DESIGN (lane-relative prompts, per-host permission posture) is ported to the lanectn Set against approved spec 7ckptx, per the port-not-merge ruling in vqv9im; wtiso Phase 1 (qcqhj7) is retired to superseded/.
-- 2026-08-29 graduated (aw set): status set to graduated
-- 2026-08-28 basis (manual): Basis: research x03wgn (20260828-wtiso-00). Facet of the driver-owned-control-plane architecture; to be implemented via the orchestrated wtiso Set, not standalone. Near-term fix: Layer-1 (internal-only lane prompt paths) + Layer-6 (permission-event timeout/watchdog). (Hand-added: aw backlog set --message is a no-op when status is unchanged; see tooling gap.)
-- 2026-08-28 created (aw backlog): Worktree-isolated aw oc run deadlocks on the external_directory permission prompt: the driver launches opencode with --dir <worktree> but its prompt forces the agent to read/write the run-dir (outcome JSON, decisions, report, runbook) under the MAIN repo (outside the lane), which trips opencode's external_directory gate; under --auto non-interactive nobody can answer, so the turn hangs forever
-
+---
+id: qyaime
+status: done
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/qyaime.jsonl; use `aw show qyaime`; agents read .aw/AGENT_QUICKSTART.md -->
 OBSERVED (definitive, from opencode.log): jolfpj lane, cwd inside .aw/worktrees/jolfpj. Healthy agent loop for many steps, then a line: 'message=asking ... permission=external_directory patterns=["<repo-root>/*"]' - a permission PROMPT for a main-repo path. No answer possible (--auto, non-interactive). Turn blocked in ep_poll on the permission-response socket, zero events for 6+ min. (hound MCP was a RED HERRING: it was killed ~3 min AFTER the freeze; the 'MCP connection closed server=hound' line is that manual kill, not the cause.)
 
 MECHANISM: emus4n worktree isolation runs opencode with --dir <worktree> (oc_runipd.py:1640, agent_dir=work_dir at :1624), cwd inside .aw/worktrees/<id6>. But build_prompt (:1225+) REQUIRES the agent to use main-repo paths: Required JSON outcome .aw/records/runs/<run>/outcomes/NN-<id6>.json, decisions-and-questions.md, execution-report.md, and the runbook --file - ALL under state['repo'], OUTSIDE the worktree. First access -> opencode external_directory permission gate -> 'asking' -> infinite wait under --auto non-interactive.
@@ -33,3 +24,7 @@ OPEN COMPLEXITIES (to resolve when this is graduated to an IPD - do NOT hand-wav
 REPRO: aw oc run <set> with isolation on (default), where the agent is instructed to read/write the main-repo run-dir; the turn hangs at the first external_directory access with no TTY to approve.
 
 TEST: (a) a worktree-isolated non-interactive turn is launched with NO main-repo path in its instructions and completes without any external_directory prompt; the driver harvests the outcome/decisions/report from the lane. (b) a simulated unanswerable permission prompt in a non-interactive turn is bounded by the watchdog (killed + recorded failed-safely), never an infinite wait.
+
+## Summary
+
+Worktree-isolated aw oc run hangs forever on opencode's external_directory permission prompt (agent cwd is the lane worktree but the driver forces main-repo run-dir access; --auto non-interactive has no answerer)

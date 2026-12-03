@@ -1,11 +1,13 @@
+---
+subject: 4h7tt0
+subject_type: ipd
+---
+<!-- aw-managed: review metadata lives in .aw/records/meta/4h7tt0.jsonl; use aw show 4h7tt0; agents read .aw/AGENT_QUICKSTART.md -->
 # Review: decide what RUN-NO-PUSH enforcement means before binding it, child 4h7tt0 (Set nopush)
 
-- Subject-Id: 4h7tt0
-- Subject-Type: ipd
-- Reviewed-At: 2026-09-09
-- Reviewer: opencode its_direct/pt3-claude-opus-5-1m-us
-- Verdict: REVIEWED - OPEN QUESTIONS
-- Readiness: no-go
+## Readiness
+
+no-go
 
 ## Round 1
 

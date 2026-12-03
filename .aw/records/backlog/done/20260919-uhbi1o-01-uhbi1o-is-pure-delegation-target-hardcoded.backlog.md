@@ -1,9 +1,11 @@
-- Id: uhbi1o
-- Status: done
-- Set: uhbi1o
-- Priority: medium
-- Work-Kind: chore
-- Summary: is_pure_delegation hard-codes runner_shared as the delegation target, so a sanctioned wrapper onto any other module is misread as a fork
+---
+id: uhbi1o
+status: done
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/uhbi1o.jsonl; use `aw show uhbi1o`; agents read .aw/AGENT_QUICKSTART.md -->
+## Summary
+
+is_pure_delegation hard-codes runner_shared as the delegation target, so a sanctioned wrapper onto any other module is misread as a fork
 
 ## What is wrong
 
@@ -76,7 +78,3 @@ Found while executing plan `z8ddk0`. Worked AROUND there rather than fixed: thos
 outside that plan's declared `Scope-Paths` except the two it already owned, and re-baselining a
 shipped anti-re-fork guard is precisely what that plan's scope fence forbids doing to make a test
 green.
-
-## Workflow history
-- 2026-09-25 done (aw set): OBSOLETE at 877545fc, closed during graduate-top10 triage: moot: is_pure_delegation removed with its test file in 19313eed
-- 2026-09-19 created (aw backlog): is_pure_delegation hard-codes runner_shared as the delegation target, so a sanctioned wrapper onto any other module is misread as a fork

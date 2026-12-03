@@ -1,36 +1,19 @@
+---
+id: 0p4b6x
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/0p4b6x.jsonl; use `aw show 0p4b6x`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Allow explicitly named records paths in m0001 preflight and include-paths
-
-- Date: 2026-11-30
-- Kind: child
-- Concern: Rehearsal `5qyba0` (`run-20261130T043438Z-3007337`) showed that `.aw/system/cutover/metastore-docs.cutover.patch` modifies 9 files under `.aw/records/` (7 records `README.md` files plus 2 implemented legacy-timestamp specs). Today `agent_workflows/migrations/m0001_preflight.py::_check_uncommitted_records` unconditionally refuses all 9 paths as `UNCOMMITTED` without `--force`, `agent_workflows/migrations/m0001_metadata_v2.py::normalize_include_paths` and spec `4sd62s` section 5.2 step 7 refuse every path under the records root, and 5 of the 7 patched READMEs produce zero migration operations so `_collect_stageable_paths` never stages them before `_step_4a_write_marker`. This blocks `5qyba0` E-03 and `cxxmyv` E-10 from producing one cutover commit without `--force`.
-- Scope: Amend spec `4sd62s` section 5.2 step 1 and step 7, update `m0001_metadata_v2.normalize_include_paths`, `m0001_preflight.check_preflight` / `_check_uncommitted_records`, `m0001_metadata_v2.run`, and `cli.py` `--include-paths` help text so explicitly named non-directory, non-gitignored files under `.aw/records/` (excluding generated `meta/` logs) pass preflight without `--force` and are staged into the single cutover commit before step 4a writes `terminal_commit_marker.json`, while unlisted dirty `.aw/records/` files and `meta/` paths still fail closed. Add behavioral tests in `tests/test_m0001_extra_paths.py` and `tests/test_m0001_preflight.py`.
-- Scope-Paths: .aw/records/plans/pending/20261130-metastore-341-0p4b6x-allow-explicitly-named-records-paths-in-m0001-preflight-and.ipd.md, .aw/records/specs/approved/20260925-metastore-01-4sd62s-artifact-metadata-store.spec.md, agent_workflows/migrations/m0001_metadata_v2.py, agent_workflows/migrations/m0001_preflight.py, agent_workflows/cli.py, tests/test_m0001_extra_paths.py, tests/test_m0001_preflight.py
-- Item-Dependencies: executed:0zylig
-- Status: executed
-- Review-Depth: standard
-- Readiness: go-pending-approval
-- Short-Description: Allow explicitly included .aw/records/ paths (excluding meta/) in m0001 preflight, --include-paths, and spec 4sd62s 5.2
-- Work-Kind: bug
-- Priority: high
-- From-Spec: 4sd62s
-- From-Backlog: blnx50
-- Blocks-Release: next
-- Set: metastore
-- Order: 341
-- Highest E allocated: 05
-- Author: antigravity/gemini
-- Id: 0p4b6x
 
 > Write and proofread this plan per the technical writing standard, `.aw/system/workflows/technical-writing/technical-writing.md` (`.agents/workflows/technical-writing/technical-writing.md` in a legacy-layout install), including requirement 12 (diagrams).
 
-## Workflow history
+## Concern
 
-- 2026-12-01 executed (aw agy run model=Gemini-4-Neon-High): aw agy run self-finalize: 0p4b6x verified (set metastore, attempt 2).
-- 2026-12-01 approved (aw set): status set to approved
-- 2026-12-01 reviewed (aw set): /plan-review: APPROVE WITH REVISIONS APPLIED; PR-001, PR-002, PR-003, PR-004, PR-005
-- 2026-12-01 /plan-review (antigravity/claude-opus-5.5): APPROVE WITH REVISIONS APPLIED; PR-001, PR-002, PR-003, PR-004, PR-005
-- 2026-12-01 to-review (aw set): Authored review-ready metastore cutover rehearsal prerequisite plan from 5qyba0 findings
-- 2026-12-01 draft (antigravity/gemini): created.
+Rehearsal `5qyba0` (`run-20261130T043438Z-3007337`) showed that `.aw/system/cutover/metastore-docs.cutover.patch` modifies 9 files under `.aw/records/` (7 records `README.md` files plus 2 implemented legacy-timestamp specs). Today `agent_workflows/migrations/m0001_preflight.py::_check_uncommitted_records` unconditionally refuses all 9 paths as `UNCOMMITTED` without `--force`, `agent_workflows/migrations/m0001_metadata_v2.py::normalize_include_paths` and spec `4sd62s` section 5.2 step 7 refuse every path under the records root, and 5 of the 7 patched READMEs produce zero migration operations so `_collect_stageable_paths` never stages them before `_step_4a_write_marker`. This blocks `5qyba0` E-03 and `cxxmyv` E-10 from producing one cutover commit without `--force`.
+
+## Scope
+
+Amend spec `4sd62s` section 5.2 step 1 and step 7, update `m0001_metadata_v2.normalize_include_paths`, `m0001_preflight.check_preflight` / `_check_uncommitted_records`, `m0001_metadata_v2.run`, and `cli.py` `--include-paths` help text so explicitly named non-directory, non-gitignored files under `.aw/records/` (excluding generated `meta/` logs) pass preflight without `--force` and are staged into the single cutover commit before step 4a writes `terminal_commit_marker.json`, while unlisted dirty `.aw/records/` files and `meta/` paths still fail closed. Add behavioral tests in `tests/test_m0001_extra_paths.py` and `tests/test_m0001_preflight.py`.
 
 ## Goal
 
@@ -73,7 +56,7 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
 
 ## Project conventions discovered (Step 0)
 
-- `.aw/system/cutover/metastore-docs.cutover.patch` modifies 9 paths inside `.aw/records/`: 7 `README.md` files (`backlog`, `plans`, `prompts`, `releases`, `reviews`, `specs`, `walkthroughs`) and 2 implemented legacy-timestamp specs (`20260726-1340-01-ipd-spec.spec.md`, `20260802-1904-01-ipd-structure-and-linting.spec.md`).
+- `.aw/system/cutover/metastore-docs.cutover.patch` modifies 9 paths inside `.aw/records/`: 7 `README.md` files (`backlog`, `plans`, `prompts`, `releases`, `reviews`, `specs`, `walkthroughs`) and 2 implemented legacy-timestamp specs (`20260726-rhchfc-01-rhchfc-ipd-spec.spec.md`, `20260802-wq0s7h-01-wq0s7h-ipd-structure-and-linting.spec.md`).
 - `agent_workflows/migrations/m0001_metadata_v2.py::run` already validates `include_paths` via `normalize_include_paths` before calling `m0001_preflight.check_preflight`, so the normalized allowlist is available in step 1 without changing phase ordering.
 - For the 2 patched implemented specs, `_stage_scratch` copies working-tree bytes into scratch before step-3 rename and step-4 conversion; `_collect_stageable_paths` deduplicates `rename_rm` (`src`) with `include_paths` via `seen`, and `git add -A` stages both the removal of the old path and addition of the renamed/converted path cleanly.
 - No cutover patch modifies `agent_workflows/migrations/m0001_preflight.py`, `tests/test_m0001_extra_paths.py`, `tests/test_m0001_preflight.py`, or spec `4sd62s`. `agent_workflows/migrations/m0001_metadata_v2.py` has one EOF hunk in `.aw/system/cutover/metastore-code.cutover.patch` (`def rollback(...)`), and `agent_workflows/cli.py` has hunks far away from the `--include-paths` parser definition.

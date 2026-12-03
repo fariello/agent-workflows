@@ -1,18 +1,8 @@
 ---
 id: akmzyq
-created: 20261001
-set: netnsfilter
-order: 00
-topic: [sandbox, security, netns, push-denial]
-model: 
-kind: findings
 status: todo
-outcome: adopted
-summary: Measured feasibility of host-granular egress filtering via network namespace plus filtering proxy: non-evadable boundary proven end to end, contradicting the blocking userns finding in uq4y6q
-consumed-by: [m0kl28, nxh5s4, rozdkp, 2j4pd0, wn956n]
-priority: low
 ---
-
+<!-- aw-managed: metadata lives in .aw/records/meta/akmzyq.jsonl; use `aw show akmzyq`; agents read .aw/AGENT_QUICKSTART.md -->
 # Host-granular egress filtering via netns plus filtering proxy: measured feasibility
 
 Authored while graduating backlog `sv9ce4` ("Build host-granular outbound network filtering (netns
@@ -27,6 +17,10 @@ therefore treated the netns-plus-proxy direction as blocked and unmeasurable. On
 available, so the direction became measurable, and measuring it changed the plan's shape from
 "attempt a mechanism nobody has tried" to "build a mechanism proven end to end, including against
 its own teardown".
+
+## Summary
+
+Measured feasibility of host-granular egress filtering via network namespace plus filtering proxy: non-evadable boundary proven end to end, contradicting the blocking userns finding in uq4y6q
 
 ## Host these measurements were taken on
 

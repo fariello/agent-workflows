@@ -1,11 +1,9 @@
+---
+subject: xl1iko
+subject_type: ipd
+---
+<!-- aw-managed: review metadata lives in .aw/records/meta/xl1iko.jsonl; use aw show xl1iko; agents read .aw/AGENT_QUICKSTART.md -->
 # Review findings: plan xl1iko
-
-- Subject-Id: xl1iko
-- Subject-Type: ipd
-- Reviewed-At: 2026-10-12
-- Reviewer: opencode/its_direct/pt3-claude-opus-5.5-1m-us
-- Verdict: APPROVE WITH REVISIONS APPLIED
-- Findings: PR-001 (LOW, fixed), PR-002 (LOW, fixed), PR-003 (LOW, fixed)
 
 ## Round 1
 

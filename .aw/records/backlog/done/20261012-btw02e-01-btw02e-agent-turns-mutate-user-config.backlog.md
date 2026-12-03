@@ -1,16 +1,11 @@
-- Id: btw02e
-- Status: done
-- Graduated-To: btw02e
-- Blocks-Release: next
-- Set: btw02e
-- Priority: high
-- Work-Kind: bug
-- Summary: aw oc run agent turns write the operator's real user config (an agent set color_depth none and silently decolored every command)
+---
+id: btw02e
+status: done
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/btw02e.jsonl; use `aw show btw02e`; agents read .aw/AGENT_QUICKSTART.md -->
+## Summary
 
-## Workflow history
-- 2026-10-13 done (aw backlog): closed by aw agy run: IPD 9y27t2 executed (every IPD carrier is executed and this run executed .aw/records/plans/executed/20261012-btw02e-01-9y27t2-contain-agent-turn-writes-to-the-operator-s-user-config.ipd.md); evidence .aw/records/plans/executed/20261012-btw02e-01-9y27t2-contain-agent-turn-writes-to-the-operator-s-user-config.ipd.md
-- 2026-10-12 graduated (aw set): graduated to plan 9y27t2 (to-review, lint clean)
-- 2026-10-12 created (aw backlog): Filed from operator diagnosis 2026-10-12: lane cvtg9u agent left color_depth=none in ~/.config/agent-workflows/config.json
+aw oc run agent turns write the operator's real user config (an agent set color_depth none and silently decolored every command)
 
 ## What happened (measured, 2026-10-12)
 

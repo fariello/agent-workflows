@@ -1,22 +1,17 @@
+---
+id: i7c6uv
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/i7c6uv.jsonl; use `aw show i7c6uv`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: document blocks-release vs blocked-by in AGENTS.md
 
-- Date: 2026-08-18
-- Kind: child
-- Concern: awrelease Order 03 (spec 20260818-1525-03, RELEASE BLOCKER; TODO item 35). Document the release-gate model so agents capture release-blockers consistently in ONE place: explain the `.aw/records/releases/` class (Order 01) and the `Blocks-Release:` field (Order 02), and draw the crisp distinction between BLOCKS-RELEASE (this item gates shipping a release) and BLOCKED-BY (this item is itself blocked by a typed gate). Docs-only.
-- Scope: `AGENTS.md` (or the engine generator source `engine.py` if the relevant block is managed) + the `.aw/records/releases/README.md` cross-reference. IN: a short AGENTS.md subsection defining the two concepts, how to set `Blocks-Release`, and that `aw attention` surfaces the release-blocker set (once awdoctor lands). OUT: any code (Orders 01/02 shipped it); attention surfacing (awdoctor Set).
-- Status: executed
-- Set: awrelease
-- Order: 3
-- Highest E allocated: 02
-- Author: opencode Opus 4.8 (its_direct/pt3-claude-opus-4.8-1m-us)
-- Id: i7c6uv
+## Concern
 
-## Workflow history
+awrelease Order 03 (spec 20260818-jhptv3-03, RELEASE BLOCKER; TODO item 35). Document the release-gate model so agents capture release-blockers consistently in ONE place: explain the `.aw/records/releases/` class (Order 01) and the `Blocks-Release:` field (Order 02), and draw the crisp distinction between BLOCKS-RELEASE (this item gates shipping a release) and BLOCKED-BY (this item is itself blocked by a typed gate). Docs-only.
 
-- 2026-08-18 draft (opencode Opus 4.8 (its_direct/pt3-claude-opus-4.8-1m-us)): created.
-- 2026-08-18 authored (opencode Opus 4.8): Medium-grade docs child from spec 20260818-1525-03; depends on Orders 01/02 shipping the class + field.
-- 2026-08-18 /plan-review (opencode Opus 4.8, RIGOROUS): APPROVE. Docs-only (AGENTS.md BLOCKS-RELEASE vs BLOCKED-BY); managed-vs-handwritten guard present; no-dashes; V-items satisfiable (no phantom verb). No findings.
-- 2026-08-18 executed (opencode Opus 4.8): E-01..E-02 performed, V pass; AGENTS.md Release gates subsection + cross-links; docs-only, sanitize clean.
+## Scope
+
+`AGENTS.md` (or the engine generator source `engine.py` if the relevant block is managed) + the `.aw/records/releases/README.md` cross-reference. IN: a short AGENTS.md subsection defining the two concepts, how to set `Blocks-Release`, and that `aw attention` surfaces the release-blocker set (once awdoctor lands). OUT: any code (Orders 01/02 shipped it); attention surfacing (awdoctor Set).
 
 ## Goal
 
@@ -77,7 +72,7 @@ Docs-only: verification is reading the rendered AGENTS.md subsection + the cross
 
 ## Spec / documentation sync
 
-This Order IS the documentation sync for spec 20260818-1525-03 (R6). On Set completion the orchestrator advances the spec.
+This Order IS the documentation sync for spec 20260818-jhptv3-03 (R6). On Set completion the orchestrator advances the spec.
 
 ## Open questions
 
@@ -111,4 +106,4 @@ Execution requires human approval (`Status: approved` + attributed `- Approval:`
 performs each E exactly as written, verifies each V with pasted evidence, commits ONLY the touched
 doc/source files path-scoped (never `git add -A`), never pushes, and transitions only after `aw ipd lint
 --phase pre-transition` conforms and every V is `pass`. Terminal Order of awrelease (RELEASE BLOCKER);
-depends on Orders 01 + 02. On Set completion the orchestrator advances spec 20260818-1525-03.
+depends on Orders 01 + 02. On Set completion the orchestrator advances spec 20260818-jhptv3-03.

@@ -1,10 +1,9 @@
+---
+subject: ooydp3
+subject_type: ipd
+---
+<!-- aw-managed: review metadata lives in .aw/records/meta/ooydp3.jsonl; use aw show ooydp3; agents read .aw/AGENT_QUICKSTART.md -->
 # Review: Compare release gates by the release they resolve to, not by spelling
-
-- Subject-Id: ooydp3
-- Subject-Type: ipd
-- Reviewed-At: 2026-09-25
-- Reviewer: opencode its_direct/pt3-claude-opus-5-1m-us
-- Verdict: APPROVE WITH REVISIONS APPLIED
 
 ## Round 1
 

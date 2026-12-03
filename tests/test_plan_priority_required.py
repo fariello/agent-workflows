@@ -16,11 +16,13 @@ import tempfile
 import unittest
 from pathlib import Path
 
+from agent_workflows import artifact_meta as _meta
 from agent_workflows import check_engine as ce
 from agent_workflows import cli
 from agent_workflows import ipd_authoring as auth
 from agent_workflows import ipd_lint as lint
 from agent_workflows import ipd_schema as schema
+from agent_workflows.migrations import chain as _chain
 from tests.record_builder import RecordBuilder, assert_field
 
 
@@ -30,7 +32,8 @@ _VALID_WORK_KINDS = frozenset(
 )
 
 
-def _build_test_plan(
+def _build_test_plan_on_disk(
+    repo: Path,
     *,
     status: str = "draft",
     priority: str | None = None,
@@ -38,7 +41,10 @@ def _build_test_plan(
     scope_paths: str = "agent_workflows/foo.py",
     plan_id: str = "tst001",
     approval: str | None = None,
-) -> str:
+    order: int = 1,
+    slug: str = "test",
+    disposition: str | None = None,
+) -> Path:
     raw_fields: dict[str, str | None] = {
         "Concern": "Test concern.",
         "Scope": "Test scope.",
@@ -107,59 +113,59 @@ def _build_test_plan(
         "- Owner: author\n"
         "- Resolution or deferral rationale: done."
     )
-    return str(
-        RecordBuilder().plan(
-            id6=plan_id,
-            kind="child",
-            title=f"Test Plan {plan_id}",
-            author="test-author",
-            when="2026-09-24",
-            set="testset",
-            order=1,
-            status=status,
-            scope_paths=scope_paths,
-            item_dependencies="none",
-            priority=eff_priority,
-            work_kind=eff_work_kind,
-            approval=approval or None,
-            readiness=readiness,
-            history=[
-                "- 2026-09-24 draft (test-author): created.",
-                "- 2026-09-24 /plan-review (test-author): APPROVE",
-            ],
-            body=body,
-            open_questions=open_questions,
-            raw_fields=raw_fields,
-            text_only=True,
-        )
+    path = RecordBuilder(repo).plan(
+        id6=plan_id,
+        kind="child",
+        title=f"Test Plan {plan_id}",
+        author="test-author",
+        when="2026-09-24",
+        set="testset",
+        order=order,
+        status=status,
+        disposition=disposition or ("executed" if status == "executed" else "pending"),
+        scope_paths=scope_paths,
+        item_dependencies="none",
+        priority=eff_priority,
+        work_kind=eff_work_kind,
+        approval=approval or None,
+        readiness=readiness,
+        history=[
+            "- 2026-09-24 draft (test-author): created.",
+            "- 2026-09-24 /plan-review (test-author): APPROVE",
+        ],
+        body=body,
+        open_questions=open_questions,
+        raw_fields=raw_fields,
+        slug=slug,
     )
+    assert isinstance(path, Path)
+    return path
+
+
+def _lint_plan(**kwargs) -> lint.LintResult:
+    checkpoint = kwargs.pop("checkpoint")
+    with tempfile.TemporaryDirectory() as tmp:
+        repo = Path(tmp)
+        p = _build_test_plan_on_disk(repo, **kwargs)
+        return lint.lint_file(p, checkpoint=checkpoint)
 
 
 class ReadyToExecuteGateTests(unittest.TestCase):
     def test_missing_priority_or_work_kind_refused_at_pre_execution(self) -> None:
         """A plan missing Priority or Work-Kind is refused at pre-execution."""
-        text_no_prio = _build_test_plan(work_kind="feature")
-        res_prio = lint.lint_text(
-            text_no_prio, checkpoint="pre-execution", directory="pending"
-        )
+        res_prio = _lint_plan(work_kind="feature", checkpoint="pre-execution")
         self.assertEqual(res_prio.disposition, schema.DISPOSITION_ERROR)
         codes = [d.code for d in res_prio.diagnostics]
         self.assertIn(lint.C_PRIORITY, codes)
         self.assertNotIn(lint.C_WORK_KIND, codes)
 
-        text_no_wk = _build_test_plan(priority="medium")
-        res_wk = lint.lint_text(
-            text_no_wk, checkpoint="pre-execution", directory="pending"
-        )
+        res_wk = _lint_plan(priority="medium", checkpoint="pre-execution")
         self.assertEqual(res_wk.disposition, schema.DISPOSITION_ERROR)
         codes = [d.code for d in res_wk.diagnostics]
         self.assertIn(lint.C_WORK_KIND, codes)
         self.assertNotIn(lint.C_PRIORITY, codes)
 
-        text_neither = _build_test_plan()
-        res_both = lint.lint_text(
-            text_neither, checkpoint="pre-execution", directory="pending"
-        )
+        res_both = _lint_plan(checkpoint="pre-execution")
         self.assertEqual(res_both.disposition, schema.DISPOSITION_ERROR)
         codes = [d.code for d in res_both.diagnostics]
         self.assertIn(lint.C_PRIORITY, codes)
@@ -167,8 +173,9 @@ class ReadyToExecuteGateTests(unittest.TestCase):
 
     def test_unresolved_sentinel_refused_at_pre_execution(self) -> None:
         """A plan with 'unresolved' sentinel is refused at pre-execution."""
-        text = _build_test_plan(priority="unresolved", work_kind="unresolved")
-        res = lint.lint_text(text, checkpoint="pre-execution", directory="pending")
+        res = _lint_plan(
+            priority="unresolved", work_kind="unresolved", checkpoint="pre-execution"
+        )
         self.assertEqual(res.disposition, schema.DISPOSITION_ERROR)
         codes = [d.code for d in res.diagnostics]
         self.assertIn(lint.C_PRIORITY, codes)
@@ -176,11 +183,11 @@ class ReadyToExecuteGateTests(unittest.TestCase):
 
     def test_approved_plan_missing_fields_refused_at_author_phase(self) -> None:
         """The gate fires on status in READY_TO_EXECUTE even at the author checkpoint."""
-        text = _build_test_plan(
+        res = _lint_plan(
             status="approved",
             approval="2026-09-24, human approval",
+            checkpoint="author",
         )
-        res = lint.lint_text(text, checkpoint="author", directory="pending")
         self.assertEqual(res.disposition, schema.DISPOSITION_ERROR)
         codes = [d.code for d in res.diagnostics]
         self.assertIn(lint.C_PRIORITY, codes)
@@ -189,21 +196,20 @@ class ReadyToExecuteGateTests(unittest.TestCase):
     def test_draft_or_reviewed_plan_missing_fields_passes_at_author_phase(self) -> None:
         """Draft/to-review/reviewed plans missing the fields lint clean at author phase."""
         for st in ("draft", "to-review", "reviewed"):
-            text = _build_test_plan(status=st)
-            res = lint.lint_text(text, checkpoint="author", directory="pending")
+            res = _lint_plan(status=st, checkpoint="author")
             codes = [d.code for d in res.diagnostics]
             self.assertNotIn(lint.C_PRIORITY, codes)
             self.assertNotIn(lint.C_WORK_KIND, codes)
 
     def test_grandfathered_sentinel_advisory_satisfied(self) -> None:
         """A plan carrying 'grandfathered' in both fields passes with advisories."""
-        text = _build_test_plan(
+        res = _lint_plan(
             priority="grandfathered",
             work_kind="grandfathered",
             status="approved",
             approval="2026-09-24, human approval",
+            checkpoint="pre-execution",
         )
-        res = lint.lint_text(text, checkpoint="pre-execution", directory="pending")
         self.assertEqual(res.disposition, schema.DISPOSITION_CONFORMING)
         adv_codes = [d.code for d in res.advisories]
         self.assertIn(lint.C_PRIORITY, adv_codes)
@@ -211,13 +217,13 @@ class ReadyToExecuteGateTests(unittest.TestCase):
 
     def test_valid_vocab_values_pass_silently(self) -> None:
         """A plan with valid vocabulary values passes with 0 diagnostics."""
-        text = _build_test_plan(
+        res = _lint_plan(
             priority="high",
             work_kind="feature",
             status="approved",
             approval="2026-09-24, human approval",
+            checkpoint="pre-execution",
         )
-        res = lint.lint_text(text, checkpoint="pre-execution", directory="pending")
         self.assertEqual(res.disposition, schema.DISPOSITION_CONFORMING)
         codes = [d.code for d in res.diagnostics]
         self.assertNotIn(lint.C_PRIORITY, codes)
@@ -227,31 +233,26 @@ class ReadyToExecuteGateTests(unittest.TestCase):
 class TerminalExemptionTests(unittest.TestCase):
     def test_terminal_plan_missing_fields_clean_at_four_phases(self) -> None:
         """An executed plan missing both fields produces NO diagnostics at 4 non-post-transition phases."""
-        text = _build_test_plan(status="executed")
-        for phase in ("author", "review-finalize", "pre-execution", "pre-transition"):
-            res = lint.lint_text(text, checkpoint=phase, directory="executed")
-            self.assertEqual(res.disposition, schema.DISPOSITION_LEGACY)
-            self.assertEqual(
-                len(res.diagnostics), 0, f"Failed at {phase}: {res.diagnostics}"
-            )
+        with tempfile.TemporaryDirectory() as tmp:
+            p = _build_test_plan_on_disk(Path(tmp), status="executed")
+            for phase in (
+                "author",
+                "review-finalize",
+                "pre-execution",
+                "pre-transition",
+            ):
+                res = lint.lint_file(p, checkpoint=phase)
+                self.assertEqual(res.disposition, schema.DISPOSITION_LEGACY)
+                self.assertEqual(
+                    len(res.diagnostics), 0, f"Failed at {phase}: {res.diagnostics}"
+                )
 
 
 class ScaffoldEmissionTests(unittest.TestCase):
-    def test_scaffold_emits_unresolved_sentinels_after_status(self) -> None:
-        """build_skeleton writes - Priority: unresolved and - Work-Kind: unresolved after Status."""
-        skeleton = auth.build_skeleton(
-            kind="child",
-            title="Test Scaffold",
-            author="test-author",
-            when="2026-09-24",
-            set_name="myset",
-            order=1,
-            plan_id="tmp123",
-        )
-        lines = skeleton.splitlines()
-        status_idx = lines.index("- Status: draft")
-        self.assertEqual(lines[status_idx + 1], "- Work-Kind: unresolved")
-        self.assertEqual(lines[status_idx + 2], "- Priority: unresolved")
+    # Note: Pre-cutover test_scaffold_emits_unresolved_sentinels_after_status
+    # (rdg0qv F-29 rows 2-3) was retired under conversion rule 4 per spec 4sd62s
+    # Sections 4.1-4.3: build_skeleton emits a body-only markdown skeleton without
+    # inline `- Status:`, `- Work-Kind:`, or `- Priority:` metadata bullets.
 
     def test_placeholder_property(self) -> None:
         """authoring_placeholders_resolved returns False when unresolved sentinel is present."""
@@ -266,13 +267,33 @@ class ScaffoldEmissionTests(unittest.TestCase):
         )
         self.assertFalse(auth.authoring_placeholders_resolved(skeleton))
 
-        # Replace all placeholders except Priority
-        prio_unresolved = _build_test_plan(priority="unresolved", work_kind="bug")
-        self.assertFalse(auth.authoring_placeholders_resolved(prio_unresolved))
+        # Replace all placeholders except Priority (checked via companion metadata State)
+        with tempfile.TemporaryDirectory() as tmp:
+            repo = Path(tmp)
+            p1 = _build_test_plan_on_disk(
+                repo, plan_id="tst001", priority="unresolved", work_kind="bug"
+            )
+            st1 = _meta.read("tst001", project_context=_meta.legacy_context(repo))
+            self.assertFalse(
+                auth.authoring_placeholders_resolved(
+                    p1.read_text(encoding="utf-8"), state=st1
+                )
+            )
 
-        # Replace all placeholders except Work-Kind
-        wk_unresolved = _build_test_plan(priority="low", work_kind="unresolved")
-        self.assertFalse(auth.authoring_placeholders_resolved(wk_unresolved))
+            # Replace all placeholders except Work-Kind (checked via companion metadata State)
+            p2 = _build_test_plan_on_disk(
+                repo,
+                plan_id="tst002",
+                order=2,
+                priority="low",
+                work_kind="unresolved",
+            )
+            st2 = _meta.read("tst002", project_context=_meta.legacy_context(repo))
+            self.assertFalse(
+                auth.authoring_placeholders_resolved(
+                    p2.read_text(encoding="utf-8"), state=st2
+                )
+            )
 
 
 class EnumRuleAdmissionTests(unittest.TestCase):
@@ -280,43 +301,45 @@ class EnumRuleAdmissionTests(unittest.TestCase):
         """check_plan_priority and check_plan_work_kind admit 'grandfathered', reject 'TODO'."""
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
-            plans_dir = root / ".aw" / "records" / "plans" / "pending"
-            plans_dir.mkdir(parents=True)
 
             # 1. Scratch plan with grandfathered sentinel -> 0 findings from both
-            p_grand = plans_dir / "20260924-testset-01-tst001-grandfathered.ipd.md"
-            p_grand.write_text(
-                _build_test_plan(
-                    priority="grandfathered",
-                    work_kind="grandfathered",
-                    plan_id="tst001",
-                ),
-                encoding="utf-8",
+            _build_test_plan_on_disk(
+                root,
+                priority="grandfathered",
+                work_kind="grandfathered",
+                plan_id="tst001",
+                order=1,
+                slug="grandfathered",
             )
 
             # 2. Scratch plan with TODO -> 1 finding from each
-            p_todo = plans_dir / "20260924-testset-02-tst002-todo.ipd.md"
-            p_todo.write_text(
-                _build_test_plan(priority="TODO", work_kind="TODO", plan_id="tst002"),
-                encoding="utf-8",
+            _build_test_plan_on_disk(
+                root,
+                priority="TODO",
+                work_kind="TODO",
+                plan_id="tst002",
+                order=2,
+                slug="todo",
             )
 
             # 3. Scratch plan with unresolved sentinel -> 0 findings from both
-            p_unresolved = plans_dir / "20260924-testset-03-tst003-unresolved.ipd.md"
-            p_unresolved.write_text(
-                _build_test_plan(
-                    priority="unresolved", work_kind="unresolved", plan_id="tst003"
-                ),
-                encoding="utf-8",
+            _build_test_plan_on_disk(
+                root,
+                priority="unresolved",
+                work_kind="unresolved",
+                plan_id="tst003",
+                order=3,
+                slug="unresolved",
             )
 
             # 4. Scratch plan with valid vocab -> 0 findings from both
-            p_valid = plans_dir / "20260924-testset-04-tst004-valid.ipd.md"
-            p_valid.write_text(
-                _build_test_plan(
-                    priority="medium", work_kind="feature", plan_id="tst004"
-                ),
-                encoding="utf-8",
+            _build_test_plan_on_disk(
+                root,
+                priority="medium",
+                work_kind="feature",
+                plan_id="tst004",
+                order=4,
+                slug="valid",
             )
 
             prio_drift = ce.check_plan_priority(root, include_untracked=True)
@@ -336,23 +359,20 @@ class EnumRuleAdmissionTests(unittest.TestCase):
 
 class SetterPositionStabilityTests(unittest.TestCase):
     def test_setter_leaves_fields_adjacent_after_status(self) -> None:
-        """aw ipd set --priority high --work-kind bug preserves position after - Status:."""
+        """aw ipd set --priority high --work-kind bug updates log metadata while keeping the two-key mirror clean.
+
+        Pre-cutover inline bullet-position pins (rdg0qv F-29 rows 4-5) were retired under
+        conversion rule 4 per spec 4sd62s Sections 4.1-4.3: priority and work_kind live in
+        .aw/records/meta/<id6>.jsonl and never appear as inline bullets in the markdown file.
+        """
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
-            plans_dir = root / ".aw" / "records" / "plans" / "pending"
-            plans_dir.mkdir(parents=True)
-            p = plans_dir / "20260924-testset-01-tst001-test.ipd.md"
-            p.write_text(
-                auth.build_skeleton(
-                    kind="child",
-                    title="Test Plan",
-                    author="test-author",
-                    when="2026-09-24",
-                    set_name="testset",
-                    order=1,
-                    plan_id="tst001",
-                ),
-                encoding="utf-8",
+            p = _build_test_plan_on_disk(
+                root,
+                status="draft",
+                priority="unresolved",
+                work_kind="unresolved",
+                plan_id="tst001",
             )
             rc = cli.main(
                 [
@@ -372,10 +392,13 @@ class SetterPositionStabilityTests(unittest.TestCase):
                 ]
             )
             self.assertEqual(rc, 0)
+            assert_field(p, "status", "draft")
+            assert_field(p, "work_kind", "bug")
+            assert_field(p, "priority", "high")
             lines = p.read_text(encoding="utf-8").splitlines()
-            status_idx = lines.index("- Status: draft")
-            self.assertEqual(lines[status_idx + 1], "- Work-Kind: bug")
-            self.assertEqual(lines[status_idx + 2], "- Priority: high")
+            self.assertEqual(lines[:4], ["---", "id: tst001", "status: draft", "---"])
+            self.assertNotIn("- Work-Kind:", "\n".join(lines))
+            self.assertNotIn("- Priority:", "\n".join(lines))
 
 
 # ==================================================================================================
@@ -409,6 +432,7 @@ def _repo() -> Path:
     root = Path(tempfile.mkdtemp())
     (root / ".aw" / "records" / "plans" / "pending").mkdir(parents=True)
     (root / ".aw" / "records" / "backlog" / "open").mkdir(parents=True)
+    _chain.write_metadata_schema(root, 2)
     return root
 
 
@@ -530,11 +554,10 @@ class ScaffoldRequiresDecidedValuesTests(unittest.TestCase):
         )
         self.assertEqual(rc, 0, out)
         (item,) = list((root / ".aw" / "records" / "backlog").rglob("*.md"))
-        import re
-
-        return re.search(
-            r"(?m)^- Id: (\w{6})$", item.read_text(encoding="utf-8")
-        ).group(1)
+        item_id = _meta.file_id6(item)
+        self.assertIsNotNone(item_id, item.name)
+        assert item_id is not None
+        return item_id
 
     def test_from_backlog_inherits_priority_work_kind_and_records_the_link(
         self,
@@ -569,17 +592,13 @@ class ScaffoldRequiresDecidedValuesTests(unittest.TestCase):
     def test_from_backlog_inherits_the_release_gate(self) -> None:
         """The gate travels with the work: an item's Blocks-Release lands on the plan."""
         root = _repo()
-        rel = root / ".aw" / "records" / "releases"
-        rel.mkdir(parents=True)
-        (rel / "20260924-rel001-01-rel001-next.release.md").write_text(
-            RecordBuilder().release(
-                id6="rel001",
-                status="planned",
-                version="next",
-                summary="next release",
-                text_only=True,
-            ),
-            encoding="utf-8",
+        RecordBuilder(root).release(
+            id6="rel001",
+            status="planned",
+            version="next",
+            when="2026-09-24",
+            summary="next release",
+            slug="next",
         )
         item_id = self._file_item(
             root, "--priority", "high", "--work-kind", "bug", "--blocks-release", "next"
@@ -593,19 +612,9 @@ class ApprovalBackstopTests(unittest.TestCase):
     """`aw ipd set approved` refuses a plan whose Priority / Work-Kind are undecided."""
 
     def _plan(self, root, *, priority, work_kind) -> Path:
-        text = _build_test_plan(
-            status="reviewed", priority=priority, work_kind=work_kind
+        return _build_test_plan_on_disk(
+            root, status="reviewed", priority=priority, work_kind=work_kind
         )
-        p = (
-            root
-            / ".aw"
-            / "records"
-            / "plans"
-            / "pending"
-            / "20260924-testset-01-tst001-test.ipd.md"
-        )
-        p.write_text(text, encoding="utf-8")
-        return p
 
     def _approve(self, root, *extra):
         return _run_cli(
@@ -668,18 +677,37 @@ class ScopePathsPlaceholderTests(unittest.TestCase):
     """The scaffold's Scope-Paths placeholder is not a path and cannot pass the ready gate."""
 
     def test_the_placeholder_is_a_grammar_error(self) -> None:
-        placeholder = auth.build_skeleton(
-            kind="child",
-            title="t",
-            author="a",
-            when="2026-09-24",
-            set_name="s",
-            order=1,
-            plan_id="tst001",
+        root = _repo()
+        rc, out = _run_cli(
+            [
+                "ipd",
+                "scaffold",
+                "--kind",
+                "child",
+                "--title",
+                "t",
+                "--set",
+                "s",
+                "--order",
+                "1",
+                "--author",
+                "a",
+                "--priority",
+                "medium",
+                "--work-kind",
+                "chore",
+                "--apply",
+            ],
+            root,
         )
-        import re
-
-        value = re.search(r"(?m)^- Scope-Paths: (.*)$", placeholder).group(1)
+        self.assertEqual(rc, 0, out)
+        (plan,) = list(
+            (root / ".aw" / "records" / "plans" / "pending").glob("*.ipd.md")
+        )
+        plan_id = _meta.file_id6(plan)
+        assert plan_id is not None
+        st = _meta.read(plan_id, project_context=_meta.legacy_context(root))
+        value = str(st.fields.get("scope_paths") or "")
         _paths, grand, errors = schema.parse_scope_paths(value)
         self.assertFalse(grand)
         self.assertTrue(errors, value)

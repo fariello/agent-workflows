@@ -1,57 +1,30 @@
+---
+id: 7waz4b
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/7waz4b.jsonl; use `aw show 7waz4b`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Establish the .agents/docs/ bucket standard and consolidate root prompts/ + docs/specs/ under it
 
-- Date: 2026-07-12
-- Concern: repository conformance / durable-knowledge organization. Two root directories are misplaced
-  relative to the now-mature `.agents/docs/` convention: `prompts/` (a historical reference prompt
-  library, deliberately unmaintained/unversioned) and `docs/specs/` (one design spec + one research
-  prompt). Their root placement wrongly implies first-class project status. Root cause of the ambiguity
-  (verified): the `.agents/docs/` standard is UNDER-SPECIFIED - `agents-docs-README.md`, the template,
-  and engine `DOCS_SUBDIRS` all name only `research` + `walkthroughs` as an apparently EXHAUSTIVE list,
-  yet `roadmaps/` already exists on disk. The maintainer RECINDS the two prior decisions that kept these
-  at root (see below).
-- Scope: (a) establish the `.agents/docs/` bucket standard as a non-limiting standard (README/template/
-  `DOCS_SUBDIRS`), adding `specs`, `prompts`, and `roadmaps`; (b) `git mv prompts/` -> `.agents/docs/
-  prompts/`; (c) `git mv` the two `docs/specs/` files into `.agents/docs/` (the spec -> `.agents/docs/
-  specs/`; the research prompt -> `.agents/docs/research/`), then retire the root `docs/` tree; (d)
-  update every reference (README, ARCHITECTURE, CONTRIBUTING, the `spec` workflow, `prompts/README.md`,
-  the reversed decisions), the packaging test, and DECISIONS. Touches `agent_workflows/engine.py`
-  (`DOCS_SUBDIRS` + a new docs-bucket README template) and `tests/test_packaging.py`.
-- Status: executed
-- Author: opencode (its_direct/pt3-claude-opus-4.8-1m-us)
-- Id: 7waz4b
-- Set: consolidate-reference (consolidate reference material and docs bucket standard)
-- Order: 0
+## Concern
 
-## Workflow history
+repository conformance / durable-knowledge organization. Two root directories are misplaced
+relative to the now-mature `.agents/docs/` convention: `prompts/` (a historical reference prompt
+library, deliberately unmaintained/unversioned) and `docs/specs/` (one design spec + one research
+prompt). Their root placement wrongly implies first-class project status. Root cause of the ambiguity
+(verified): the `.agents/docs/` standard is UNDER-SPECIFIED - `agents-docs-README.md`, the template,
+and engine `DOCS_SUBDIRS` all name only `research` + `walkthroughs` as an apparently EXHAUSTIVE list,
+yet `roadmaps/` already exists on disk. The maintainer RECINDS the two prior decisions that kept these
+at root (see below).
 
-- 2026-07-12 to-review (its_direct/pt3-claude-opus-4.8-1m-us): raised when the maintainer flagged root
-  `prompts/` as "that's wrong" and asked to move it (and `docs/specs/`) under `.agents/`. Investigation
-  found the moves reverse two prior committed decisions AND that the `.agents/docs/` bucket standard is
-  under-specified (the real root cause). Maintainer recinded the prior decisions, chose to MOVE (not
-   delete) prompts/ preserving provenance, and asked to establish the docs-bucket standard. Complete
-   proposal; born to-review.
-- 2026-07-12 /plan-review-long (its_direct/pt3-claude-opus-4.8-1m-us): APPROVE WITH REVISIONS APPLIED.
-  PB-2 (MEDIUM, completeness): a full `git grep` found `release-review/templates/final-response.md:70`
-  references `prompts/` and was NOT enumerated; added it to change #5 + scope (conditional on it
-  referring to this library), plus an explicit "LEAVE generic-example references alone" note
-  (`assess.md:83`, `data-exfiltration.md:19`, `docs/rfcs/`). OQ1-4 resolved (maintainer): keep the rich
-  prompts README; RENAME moved files to convention; document `roadmaps/` but do NOT ship it in
-  DOCS_SUBDIRS (reconciled change #1 accordingly); next-free DECISIONS number. All cited path:line
-  claims verified accurate. No BLOCKER/HIGH. Status -> reviewed.
+## Scope
 
-- 2026-07-12 executed (its_direct/pt3-claude-opus-4.8-1m-us): implemented changes 1-7. Established the
-  non-limiting `.agents/docs/` bucket standard (README template + new `specs`/`prompts` bucket
-  templates; `DOCS_SUBDIRS` += `specs`,`prompts`; `roadmaps` documented but NOT shipped, per OQ3);
-  `git mv` of the 5 prompts files -> `.agents/docs/prompts/` (rich README kept, no-clobber) and the 2
-  `docs/specs/` files -> `.agents/docs/{specs,research}/` renamed to convention (OQ2); retired root
-  `docs/`+`prompts/`; updated `spec.md:24`, README/ARCHITECTURE/CONTRIBUTING/DECISIONS:65, a dated
-  CORRECTION note in the moved pip spec; packaging test (dropped stale FORBIDDEN_TOP roots + added
-  `.agents/{docs,plans,prompts}` no-ship assertion); `test_setup_artifacts.py` gitkeep count 9 -> 11
-  (in-scope consequence of the DOCS_SUBDIRS change). Left generic-example refs and `.agents/docs/
-  roadmaps/` untouched. DECISIONS D73. Validated: full suite `212 passed`; packaging test green;
-  `aw plan-names` clean; docs READMEs in sync. Pre-commit end-of-file-fixer normalized a trailing
-  newline on one moved historical prompt (cosmetic). Committed path-scoped `09730e4` (never pushed).
-  Pre-existing `Term(<bool>)` LSP diagnostics in engine.py left untouched (out of scope).
+(a) establish the `.agents/docs/` bucket standard as a non-limiting standard (README/template/
+`DOCS_SUBDIRS`), adding `specs`, `prompts`, and `roadmaps`; (b) `git mv prompts/` -> `.agents/docs/
+prompts/`; (c) `git mv` the two `docs/specs/` files into `.agents/docs/` (the spec -> `.agents/docs/
+specs/`; the research prompt -> `.agents/docs/research/`), then retire the root `docs/` tree; (d)
+update every reference (README, ARCHITECTURE, CONTRIBUTING, the `spec` workflow, `prompts/README.md`,
+the reversed decisions), the packaging test, and DECISIONS. Touches `agent_workflows/engine.py`
+(`DOCS_SUBDIRS` + a new docs-bucket README template) and `tests/test_packaging.py`.
 
 ## Plan-review record (2026-07-12)
 

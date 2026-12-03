@@ -58,72 +58,57 @@ class ProductionPromptWritingStandardTests(unittest.TestCase):
             run_dir = repo / "run-001"
             run_dir.mkdir(parents=True)
 
-            spec_app_path = (
-                repo
-                / ".aw"
-                / "records"
-                / "specs"
-                / "approved"
-                / "20261001-demo-01-demo-test.spec.md"
+            rb = RecordBuilder(repo)
+            spec_app_path = Path(
+                rb.spec(
+                    id6="demo01",
+                    status="approved",
+                    when="2026-10-01",
+                    set="demo",
+                    order=1,
+                    slug="test",
+                )
             )
-            spec_app_path.parent.mkdir(parents=True, exist_ok=True)
-            spec_app_path.write_text(
-                RecordBuilder().spec(id6="demo01", status="approved", text_only=True),
-                encoding="utf-8",
+            spec_imp_path = Path(
+                rb.spec(
+                    id6="demo02",
+                    status="implementing",
+                    when="2026-10-01",
+                    set="demo",
+                    order=2,
+                    slug="test",
+                )
             )
-
-            spec_imp_path = (
-                repo
-                / ".aw"
-                / "records"
-                / "specs"
-                / "implementing"
-                / "20261001-demo-01-demo-test.spec.md"
+            backlog_path = Path(
+                rb.backlog(
+                    id6="bkl001",
+                    when="2026-10-01",
+                    set="bkl01",
+                    order=1,
+                    slug="test",
+                )
             )
-            spec_imp_path.parent.mkdir(parents=True, exist_ok=True)
-            spec_imp_path.write_text(
-                RecordBuilder().spec(
-                    id6="demo01", status="implementing", text_only=True
-                ),
-                encoding="utf-8",
-            )
-
-            backlog_path = (
-                repo
-                / ".aw"
-                / "records"
-                / "backlog"
-                / "open"
-                / "20261001-bkl01-01-bkl01-test.backlog.md"
-            )
-            backlog_path.parent.mkdir(parents=True, exist_ok=True)
-            backlog_path.write_text(
-                RecordBuilder().backlog(id6="bkl001", text_only=True), encoding="utf-8"
-            )
-
-            plan_path = (
-                repo
-                / ".aw"
-                / "records"
-                / "plans"
-                / "pending"
-                / "20261001-test-01-tst01-test.ipd.md"
-            )
-            plan_path.parent.mkdir(parents=True, exist_ok=True)
-            plan_path.write_text(
-                RecordBuilder().plan(id6="tst001", text_only=True), encoding="utf-8"
+            plan_path = Path(
+                rb.plan(
+                    id6="tst001",
+                    when="2026-10-01",
+                    set="test",
+                    order=1,
+                    slug="test",
+                )
             )
 
             state = {"repo": str(repo), "run_id": "run-001"}
-            spec_item = {"id6": "demo01"}
+            spec_app_item = {"id6": "demo01"}
+            spec_imp_item = {"id6": "demo02"}
             backlog_item = {"id6": "bkl001"}
             plan_item = {"id6": "tst001"}
 
             prompt_spc_app = runner_shared.build_spec_production_prompt(
-                spec_item, state, run_dir, spec_app_path, repo
+                spec_app_item, state, run_dir, spec_app_path, repo
             )
             prompt_spc_imp = runner_shared.build_spec_production_prompt(
-                spec_item, state, run_dir, spec_imp_path, repo
+                spec_imp_item, state, run_dir, spec_imp_path, repo
             )
             prompt_bkl = runner_shared.build_backlog_production_prompt(
                 backlog_item, state, run_dir, backlog_path, repo
@@ -172,7 +157,7 @@ class ProductionPromptWritingStandardTests(unittest.TestCase):
             )
             self.assertEqual(
                 review_prompt,
-                "/plan-review .aw/records/plans/pending/20261001-test-01-tst01-test.ipd.md",
+                f"/plan-review {plan_path.relative_to(repo).as_posix()}",
             )
 
     def test_production_prompts_writing_standard_legacy_layout(self):
@@ -182,58 +167,47 @@ class ProductionPromptWritingStandardTests(unittest.TestCase):
             run_dir = repo / "run-001"
             run_dir.mkdir(parents=True)
 
-            spec_app_path = (
-                repo
-                / ".aw"
-                / "records"
-                / "specs"
-                / "approved"
-                / "20261001-demo-01-demo-test.spec.md"
+            rb = RecordBuilder(repo)
+            spec_app_path = Path(
+                rb.spec(
+                    id6="demo01",
+                    status="approved",
+                    when="2026-10-01",
+                    set="demo",
+                    order=1,
+                    slug="test",
+                )
             )
-            spec_app_path.parent.mkdir(parents=True, exist_ok=True)
-            spec_app_path.write_text(
-                RecordBuilder().spec(id6="demo01", status="approved", text_only=True),
-                encoding="utf-8",
+            spec_imp_path = Path(
+                rb.spec(
+                    id6="demo02",
+                    status="implementing",
+                    when="2026-10-01",
+                    set="demo",
+                    order=2,
+                    slug="test",
+                )
             )
-
-            spec_imp_path = (
-                repo
-                / ".aw"
-                / "records"
-                / "specs"
-                / "implementing"
-                / "20261001-demo-01-demo-test.spec.md"
-            )
-            spec_imp_path.parent.mkdir(parents=True, exist_ok=True)
-            spec_imp_path.write_text(
-                RecordBuilder().spec(
-                    id6="demo01", status="implementing", text_only=True
-                ),
-                encoding="utf-8",
-            )
-
-            backlog_path = (
-                repo
-                / ".aw"
-                / "records"
-                / "backlog"
-                / "open"
-                / "20261001-bkl01-01-bkl01-test.backlog.md"
-            )
-            backlog_path.parent.mkdir(parents=True, exist_ok=True)
-            backlog_path.write_text(
-                RecordBuilder().backlog(id6="bkl001", text_only=True), encoding="utf-8"
+            backlog_path = Path(
+                rb.backlog(
+                    id6="bkl001",
+                    when="2026-10-01",
+                    set="bkl01",
+                    order=1,
+                    slug="test",
+                )
             )
 
             state = {"repo": str(repo), "run_id": "run-001"}
-            spec_item = {"id6": "demo01"}
+            spec_app_item = {"id6": "demo01"}
+            spec_imp_item = {"id6": "demo02"}
             backlog_item = {"id6": "bkl001"}
 
             prompt_spc_app = runner_shared.build_spec_production_prompt(
-                spec_item, state, run_dir, spec_app_path, repo
+                spec_app_item, state, run_dir, spec_app_path, repo
             )
             prompt_spc_imp = runner_shared.build_spec_production_prompt(
-                spec_item, state, run_dir, spec_imp_path, repo
+                spec_imp_item, state, run_dir, spec_imp_path, repo
             )
             prompt_bkl = runner_shared.build_backlog_production_prompt(
                 backlog_item, state, run_dir, backlog_path, repo

@@ -1,24 +1,17 @@
+---
+id: 8h4eoc
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/8h4eoc.jsonl; use `aw show 8h4eoc`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Add details flag to aw attention to surface item summary and scope lines
 
-- Date: 2026-08-30
-- Kind: child
-- Concern: The `aw attention` board surfaces artifacts by identity stem and status but does not display the summary, scope, or high-level description of items, requiring users to open files individually to inspect what each item is about.
-- Scope: Add the `--details` (`-d`) flag to `aw attention` (`aw att`), implement a fallback extraction cascade (`Summary` -> `Scope` -> `Concern` -> `Question` -> `Title` -> `H1`) across all artifact trees, render indented detail sub-lines with field tags in `render_board` / `_render_item_row`, include detail fields in JSON output, and add comprehensive unit tests.
-- Scope-Paths: agent_workflows/attention.py, agent_workflows/cli.py, tests/test_attention.py
-- Item-Dependencies: none
-- Status: executed
-- Set: attdetails
-- Order: 1
-- Highest E allocated: 03
-- Author: antigravity
-- Id: 8h4eoc
+## Concern
 
-## Workflow history
-- 2026-08-31 executed (antigravity): Add --details (-d) flag to aw attention [Scope reconciliation - in-scope-unmodified agent_workflows/attention.py: acknowledged; in-scope-unmodified agent_workflows/cli.py: acknowledged; in-scope-unmodified tests/test_attention.py: acknowledged]
+The `aw attention` board surfaces artifacts by identity stem and status but does not display the summary, scope, or high-level description of items, requiring users to open files individually to inspect what each item is about.
 
-- 2026-08-30 draft (antigravity): created.
-- 2026-08-30 to-review (antigravity): authored complete plan.
-- 2026-08-30 approved (antigravity): human approval attested per user directive.
+## Scope
+
+Add the `--details` (`-d`) flag to `aw attention` (`aw att`), implement a fallback extraction cascade (`Summary` -> `Scope` -> `Concern` -> `Question` -> `Title` -> `H1`) across all artifact trees, render indented detail sub-lines with field tags in `render_board` / `_render_item_row`, include detail fields in JSON output, and add comprehensive unit tests.
 
 ## Goal
 

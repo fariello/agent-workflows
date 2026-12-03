@@ -1,16 +1,15 @@
+---
+subject: y1e2m9
+subject_type: ipd
+---
+<!-- aw-managed: review metadata lives in .aw/records/meta/y1e2m9.jsonl; use aw show y1e2m9; agents read .aw/AGENT_QUICKSTART.md -->
 # Review findings: plan y1e2m9
-
-- Subject-Id: y1e2m9
-- Subject-Type: ipd
-- Reviewed-At: 2026-10-16
-- Reviewer: opencode/its_direct/pt3-claude-opus-5.5-1m-us
-- Verdict: APPROVE WITH REVISIONS APPLIED
 
 ## Round 1
 
 Reviewed in an isolated review lane after `833719577` (the `fo08zx` review, which added the dated cross-reference this plan carries). The plan was committed, so no snapshot was needed. `aw ipd lint --phase author --agent` was clean before and `--phase review-finalize` clean after revisions.
 
-Re-verified: `install_wizard.resolve_policy_noninteractive` "companion = explicit_companion or existing_policy.companion_dir" (F-04); `project_context.resolve_project_context` records branch default `f"{repo_abs}.aw"` (F-05); `cli._run_install` fresh-install attach block "if getattr(policy, \"companion_dir\", None):" (F-03); `install_wizard.collect_policy_interactive` "Enter companion directory path"; `persist_project_policy` carries an existing `companion_dir` for a companion backend; `ozr356` adds `--relocate-resume`/`--relocate-rollback` and `render_plan`; `ozr356` E-03 and `engine.prompt_and_run_commit` (path-scoped installer commit under `-y` for a non-clean-delta install); CHANGELOG `## 2.0.0 (pending)` and README `### Placement Presets and Storage Backends` exist; spec `20260810-1447-01` is `implemented` with `## 8. Installer and wizard requirements` (Section 8.1 is added by `ppu39q`, not yet executed; E-03's stop clause covers that).
+Re-verified: `install_wizard.resolve_policy_noninteractive` "companion = explicit_companion or existing_policy.companion_dir" (F-04); `project_context.resolve_project_context` records branch default `f"{repo_abs}.aw"` (F-05); `cli._run_install` fresh-install attach block "if getattr(policy, \"companion_dir\", None):" (F-03); `install_wizard.collect_policy_interactive` "Enter companion directory path"; `persist_project_policy` carries an existing `companion_dir` for a companion backend; `ozr356` adds `--relocate-resume`/`--relocate-rollback` and `render_plan`; `ozr356` E-03 and `engine.prompt_and_run_commit` (path-scoped installer commit under `-y` for a non-clean-delta install); CHANGELOG `## 2.0.0 (pending)` and README `### Placement Presets and Storage Backends` exist; spec `20260810-hc47zz-01` is `implemented` with `## 8. Installer and wizard requirements` (Section 8.1 is added by `ppu39q`, not yet executed; E-03's stop clause covers that).
 
 ### Findings
 

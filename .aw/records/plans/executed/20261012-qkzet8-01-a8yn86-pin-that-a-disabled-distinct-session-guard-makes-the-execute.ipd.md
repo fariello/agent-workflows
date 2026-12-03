@@ -1,30 +1,17 @@
+---
+id: a8yn86
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/a8yn86.jsonl; use `aw show a8yn86`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Pin that a disabled distinct-session guard makes the execute preflight refuse by name
 
-- Date: 2026-10-12
-- Kind: child
-- Concern: Backlog `qkzet8`: `tests/test_runwire_verifier_authority.py::test_collision_guard_bites_by_mutation` failed once `ACTION_EXECUTE` started requiring `supports_fresh_verifier_session` (plan `y9m1ya`), because the test's module-global monkeypatch of `agy_verifier.assert_distinct_sessions` also disables the predicate the host-capability probe `host_sandbox_profile._probe_fresh_verifier_session` exercises. When the run state carries no frozen `host_capabilities` descriptor, `runner_shared.ensure_frozen_host_capabilities` probes on demand, the probe reports False, and `runner_shared.execute_item_core` refuses the item `fail-gate` before any verify turn. That interaction (the execute gate seeing the mutation) is correct fail-closed behavior, but it is pinned by NO test: the only coverage of the refusal path forces the descriptor to False by hand (`tests/test_hostcapgate_execute_requirement.py`), and the failing test was masked, not explained, by `psgyzw` (commit `163874fcc`) adding a frozen descriptor to `_drive_execute_turn`.
-- Scope: Test-only. Give `_drive_execute_turn` an opt-out of the frozen descriptor and a record of which spawns ran, then add one end-to-end behavioral test proving that under the same mutation, with the descriptor NOT frozen, the real execute preflight refuses the item by the `host_capability_unavailable` code naming `supports_fresh_verifier_session`, starts no executor or verifier turn, and writes no `verification_status`. No production code changes.
-- Scope-Paths: tests/test_runwire_verifier_authority.py, .aw/records/plans/pending/20261012-qkzet8-01-a8yn86-pin-that-a-disabled-distinct-session-guard-makes-the-execute.ipd.md
-- Item-Dependencies: none
-- Status: executed
-- Readiness: go-pending-approval
-- Work-Kind: bug
-- Priority: medium
-- From-Backlog: qkzet8
-- Blocks-Release: next
-- Set: qkzet8
-- Order: 1
-- Highest E allocated: 03
-- Author: opencode Claude Opus
-- Id: a8yn86
+## Concern
 
-## Workflow history
-- 2026-10-13 executed (aw agy run model=Gemini-3.8-Flash-High): aw agy run self-finalize: a8yn86 verified (set qkzet8, attempt 1).
-- 2026-10-12 approved (aw set): status set to approved
-- 2026-10-12 reviewed (aw set): /plan-review (opencode/its_direct/pt3-claude-opus-5.5-1m-us): APPROVE WITH REVISIONS APPLIED; PR-001, PR-002, PR-003
+Backlog `qkzet8`: `tests/test_runwire_verifier_authority.py::test_collision_guard_bites_by_mutation` failed once `ACTION_EXECUTE` started requiring `supports_fresh_verifier_session` (plan `y9m1ya`), because the test's module-global monkeypatch of `agy_verifier.assert_distinct_sessions` also disables the predicate the host-capability probe `host_sandbox_profile._probe_fresh_verifier_session` exercises. When the run state carries no frozen `host_capabilities` descriptor, `runner_shared.ensure_frozen_host_capabilities` probes on demand, the probe reports False, and `runner_shared.execute_item_core` refuses the item `fail-gate` before any verify turn. That interaction (the execute gate seeing the mutation) is correct fail-closed behavior, but it is pinned by NO test: the only coverage of the refusal path forces the descriptor to False by hand (`tests/test_hostcapgate_execute_requirement.py`), and the failing test was masked, not explained, by `psgyzw` (commit `163874fcc`) adding a frozen descriptor to `_drive_execute_turn`.
 
-- 2026-10-12 draft (opencode Claude Opus): created.
-- 2026-10-12 to-review (opencode Claude Opus): authored review-ready from backlog qkzet8 with the mechanism measured at HEAD and the sibling plans jo55oo/r6ykw2 cross-checked for non-overlap.
+## Scope
+
+Test-only. Give `_drive_execute_turn` an opt-out of the frozen descriptor and a record of which spawns ran, then add one end-to-end behavioral test proving that under the same mutation, with the descriptor NOT frozen, the real execute preflight refuses the item by the `host_capability_unavailable` code naming `supports_fresh_verifier_session`, starts no executor or verifier turn, and writes no `verification_status`. No production code changes.
 
 ## Goal
 

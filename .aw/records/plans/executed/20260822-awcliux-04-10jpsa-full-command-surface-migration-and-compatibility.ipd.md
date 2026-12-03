@@ -1,22 +1,17 @@
+---
+id: 10jpsa
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/10jpsa.jsonl; use `aw show 10jpsa`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Full Command-Surface Migration and Compatibility
 
-- Date: 2026-08-22
-- Kind: child
-- Concern: Apply the dual-audience contract to every current and future command.
-- Scope: Read, check, preview, mutation, interactive, family, bare, and alias paths.
-- Status: executed
-- Set: awcliux
-- Order: 4
-- Highest E allocated: 03
-- Author: OpenAI
-- Id: 10jpsa
+## Concern
 
-## Workflow history
-- 2026-08-23 approved (aw set): status set to approved
+Apply the dual-audience contract to every current and future command.
 
-- 2026-08-22 draft (OpenAI): created from `_build_parser()` inventory.
-- 2026-08-22 /plan-review (opencode its_direct/pt3-claude-opus-4.8-1m-us): APPROVE WITH REVISIONS APPLIED; PR-001 (execution contract), PR-002 (regression/suite evidence in V-items), PR-003 (mutation-authorization invariant: --agent never implies --yes, mapped to test), PR-004 (Order 05 owns CI gate + installer-script classification), PR-005 (partial-failure receipt honesty), PR-006 (conflicting-flag usage error), Status draft->reviewed.
-- 2026-08-23 executed (opencode (its_direct/pt3-claude-opus-4.8-1m-us)): E-items executed via agy/Gemini (committed ef55ead code + 938be64/0a0899e E-V: migrated the root cli.py dispatcher + all command families through the shared output boundary + aw.agent/v1 receipts + legacy compatibility; adapted existing tests to the new envelope, NOT weakened - assertions now check schema=aw.agent/v1). Pure code, no .md. opencode independently verified: test adaptations strengthen (schema tag asserted) not gut; full suite 1976 passed 1 skipped (pytest rc=0); no domain behavior/exit-code change; V-items pass. Terminal transition to executed/.
+## Scope
+
+Read, check, preview, mutation, interactive, family, bare, and alias paths.
 
 ## Goal
 

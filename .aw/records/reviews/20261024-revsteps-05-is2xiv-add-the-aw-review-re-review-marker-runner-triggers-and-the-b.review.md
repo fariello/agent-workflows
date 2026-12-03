@@ -1,10 +1,9 @@
+---
+subject: is2xiv
+subject_type: ipd
+---
+<!-- aw-managed: review metadata lives in .aw/records/meta/is2xiv.jsonl; use aw show is2xiv; agents read .aw/AGENT_QUICKSTART.md -->
 # Review findings: plan is2xiv
-
-- Subject-Id: is2xiv
-- Subject-Type: ipd
-- Reviewed-At: 2026-10-25
-- Reviewer: opencode/its_direct/pt3-claude-opus-5.5-1m-us
-- Verdict: APPROVE WITH REVISIONS APPLIED
 
 ## Round 1
 

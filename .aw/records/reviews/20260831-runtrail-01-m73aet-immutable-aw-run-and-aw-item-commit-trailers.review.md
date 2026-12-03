@@ -1,10 +1,9 @@
+---
+subject: m73aet
+subject_type: ipd
+---
+<!-- aw-managed: review metadata lives in .aw/records/meta/m73aet.jsonl; use aw show m73aet; agents read .aw/AGENT_QUICKSTART.md -->
 # Review: Immutable AW-Run and AW-Item commit trailers on the shipped commit helper
-
-- Subject-Id: m73aet
-- Subject-Type: ipd
-- Reviewed-At: 2026-08-31
-- Reviewer: opencode/its_direct/pt3-claude-opus-5-1m-us
-- Verdict: APPROVE
 
 ## Round 1
 

@@ -1,10 +1,9 @@
+---
+subject: 3466h8
+subject_type: ipd
+---
+<!-- aw-managed: review metadata lives in .aw/records/meta/3466h8.jsonl; use aw show 3466h8; agents read .aw/AGENT_QUICKSTART.md -->
 # Review: 3466h8 - Move the releases create and line-setter writers onto artifact_meta
-
-- Subject-Id: 3466h8
-- Subject-Type: ipd
-- Reviewed-At: 2026-11-12
-- Reviewer: antigravity/gemini
-- Verdict: APPROVE WITH REVISIONS APPLIED
 
 ## Round 1
 

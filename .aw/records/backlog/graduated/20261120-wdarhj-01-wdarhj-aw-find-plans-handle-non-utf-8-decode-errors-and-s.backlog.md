@@ -1,18 +1,13 @@
-- Id: wdarhj
-- Status: graduated
-- Graduated-To: wdarhj
-- Set: wdarhj
-- Work-Kind: bug
-- Priority: medium
-- Summary: aw find plans: handle non-UTF-8 decode errors and surface incomplete cache records instead of crashing or silently falling back
-- Short-Description: aw find plans: handle non-UTF-8 decode errors and surface incomplete cache records instead of crashing or silently falling back
-- Blocks-Release: next
-
+---
+id: wdarhj
+status: graduated
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/wdarhj.jsonl; use `aw show wdarhj`; agents read .aw/AGENT_QUICKSTART.md -->
 > Write and proofread this backlog item per the technical writing standard, `.aw/system/workflows/technical-writing/technical-writing.md` (`.agents/workflows/technical-writing/technical-writing.md` in a legacy-layout install), including requirement 12 (diagrams).
 
-## Workflow history
-- 2026-11-21 graduated (aw backlog): graduated by run run-20261121T164611Z-3890369: zeopzs
-- 2026-11-21 created (aw backlog): aw find plans: handle non-UTF-8 decode errors and surface incomplete cache records instead of crashing or silently falling back
+## Summary
+
+aw find plans: handle non-UTF-8 decode errors and surface incomplete cache records instead of crashing or silently falling back
 
 ## Problem
 

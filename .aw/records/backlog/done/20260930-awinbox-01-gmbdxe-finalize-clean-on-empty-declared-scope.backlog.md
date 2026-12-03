@@ -1,17 +1,8 @@
-- Id: gmbdxe
-- Status: done
-- Graduated-To: emptyscope
-- Blocks-Release: next
-- Set: awinbox
-- Priority: high
-- Work-Kind: bug
-- Summary: Finalize reconciles an execution that touched NEITHER declared Scope-Path as clean, because the runner auto-acknowledges every declared-but-unmodified path and the zero-work retry predicate only ever considers a partial
-
-## Workflow history
-- 2026-10-03 done (aw backlog): closed by aw agy run: IPD a8e2l8 executed (every IPD carrier is executed and this run executed .aw/records/plans/executed/20261001-emptyscope-01-a8e2l8-warn-and-record-when-an-execution-modified-none-of-its-decla.ipd.md); evidence .aw/records/plans/executed/20261001-emptyscope-01-a8e2l8-warn-and-record-when-an-execution-modified-none-of-its-decla.ipd.md
-- 2026-10-01 graduated (aw backlog): graduated by run run-20261001T222151Z-2118435: a8e2l8
-- 2026-09-30 created (aw backlog): Filed while authoring plan olmvgw from backlog an77ub, which re-lands the inbox counter lost by exactly this mechanism. an77ub deliberately does not diagnose the systemic half; this item owns it so olmvgw's Deferred row has a live carrier rather than pointing back at the item it graduated from.
-
+---
+id: gmbdxe
+status: done
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/gmbdxe.jsonl; use `aw show gmbdxe`; agents read .aw/AGENT_QUICKSTART.md -->
 MEASURED 2026-09-30 in lane worktree an77ub at HEAD 2c22b5bd, while authoring plan olmvgw.
 
 WHAT IS WRONG. An execution that modifies NONE of its plan's declared Scope-Paths passes finalize's two-way scope reconciliation as CLEAN, so nothing in the lifecycle notices that a plan reached 'executed' having landed no code. Two independent guards each decline the case:
@@ -29,3 +20,7 @@ WHY 'bug' AND WHY IT GATES THE RELEASE. The user-perceptible harm is a false rec
 WHAT THIS ITEM DOES NOT DECIDE, and the reason it is filed as a question rather than a patch. The auto-ack is DELIBERATE and correct in the ordinary case: a declared-but-unneeded file is normal, not a failure, and _reconcile_scope's own comment says so. So the fix is NOT 'stop auto-acking'. Candidate shapes, each with a cost a maintainer should weigh rather than an author choosing silently: (a) refuse (or loudly warn) only when EVERY declared path is unmodified, which is cheap and narrow but says nothing about a plan that touched one of five declared paths and skipped the work in the other four; (b) require the finalize record to state the empty-delta fact explicitly, which fixes the RECORD without changing any gate; (c) extend the zero-work predicate past 'partial' so a self-finalized turn that moved no declared path is scored, which is the most complete and the most likely to misfire on a legitimately records-only plan (an orchestrator, or a documentation plan whose declared paths are records). Note (c) interacts with orchestrator retirement, which deliberately skips the pre-transition checkpoint.
 
 A NARROWER PRECEDENT EXISTS AND SHOULD BE READ FIRST. Backlog s9z85a (graduated, plan 1dcl10) concerns the OPPOSITE direction on the same audit: a path changed OUTSIDE the declared fence being silently excused. That plan's chosen posture is instructive here, because it fixes the RECORD without re-deciding the fail-toward direction, which is candidate (b) above. This item should not be resolved without reading it.
+
+## Summary
+
+Finalize reconciles an execution that touched NEITHER declared Scope-Path as clean, because the runner auto-acknowledges every declared-but-unmodified path and the zero-work retry predicate only ever considers a partial

@@ -1,11 +1,9 @@
+---
+subject: 4gwgo3
+subject_type: ipd
+---
+<!-- aw-managed: review metadata lives in .aw/records/meta/4gwgo3.jsonl; use aw show 4gwgo3; agents read .aw/AGENT_QUICKSTART.md -->
 # Review findings: plan 4gwgo3
-
-- Subject-Id: 4gwgo3
-- Subject-Type: ipd
-- Reviewed-At: 2026-10-01
-- Reviewer: opencode/its_direct/pt3-claude-opus-5-1m-us
-- Verdict: APPROVE WITH REVISIONS APPLIED
-- Findings: PR-201 (HIGH, fixed), PR-202 (MEDIUM, fixed), PR-203 (MEDIUM, fixed), PR-204 (LOW, fixed), PR-205 (MEDIUM, fixed)
 
 ## Round 1
 

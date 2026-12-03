@@ -1,22 +1,17 @@
+---
+id: h4e9yi
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/h4e9yi.jsonl; use `aw show h4e9yi`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Deprecation Warning for Per-Workflow Slash-Command Aliases
 
-- Date: 2026-08-22
-- Kind: child
-- Concern: The single `/aw <verb>` dispatcher has shipped, but the ~24 per-workflow slash-command aliases give users no signal to migrate before eventual pruning.
-- Scope: The shim generator in `agent_workflows/engine.py` and the regenerated command files under `.opencode/commands/` and `.claude/commands/`; the aliases keep working.
-- Status: executed
-- Set: highpbacklog0822
-- Order: 3
-- Highest E allocated: 03
-- Author: opencode (its_direct/pt3-claude-opus-4.8-1m-us)
-- Id: h4e9yi
+## Concern
 
-## Workflow history
+The single `/aw <verb>` dispatcher has shipped, but the ~24 per-workflow slash-command aliases give users no signal to migrate before eventual pruning.
 
-- 2026-08-22 draft (opencode (its_direct/pt3-claude-opus-4.8-1m-us)): created for backlog 21ni81; the `/aw <verb>` dispatcher prerequisite is already met (`.opencode/commands/aw.md`, `.claude/commands/aw.md`).
-- 2026-08-22 /plan-review (opencode its_direct/pt3-claude-opus-4.8-1m-us): APPROVE WITH REVISIONS APPLIED; PR-001 (reconcile with is_shim_customized shim-drift machinery so pre-notice shims update and customized ones are preserved), PR-002 (notice goes in the body after the frontmatter fence, not inside YAML frontmatter), PR-003 (V-02 asserts placement + drift behavior), PR-004 (Status draft->reviewed). Claims verified: shim_body engine.py:700, aw_dispatcher_shim :828, validate_shim_grammar :871, dirs :167-168, dispatcher aw.md present in both dirs.
-- 2026-08-23 approved (Gabriele Fariello, human): explicit human approval of the highpbacklog0822 Set for execution; reviewed -> approved.
-- 2026-08-23 executed (opencode (its_direct/pt3-claude-opus-4.8-1m-us)): E-01..E-03 executed via agy/Gemini (committed 9029356 + 524b286: engine.py shim_body adds a body-comment deprecation notice naming the /aw <verb> form; regenerated 48 .opencode/.claude per-workflow shims; dispatcher aw.md correctly excluded; tests/test_command_shims.py). opencode independently verified: notice present as an HTML comment in shim body (not frontmatter), aw.md has none, validate_shim_grammar intact, shim tests + full suite 2032 passed 1 skipped (pytest rc=0). V-01..V-03 pass. Closes backlog 21ni81. Terminal transition to executed/.
+## Scope
+
+The shim generator in `agent_workflows/engine.py` and the regenerated command files under `.opencode/commands/` and `.claude/commands/`; the aliases keep working.
 
 ## Goal
 

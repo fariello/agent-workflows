@@ -307,20 +307,16 @@ class AgyEventRenderTests(unittest.TestCase):
 
 class AgyParserAndDiscoveryTests(unittest.TestCase):
     def test_read_deps_and_set(self):
-        text = str(
-            RecordBuilder().plan(
-                id6="a1b2c3",
-                kind="child",
-                when="2026-08-24",
-                status="to-review",
-                set="authset",
-                order=2,
-                raw_fields={
-                    "Set": '"authset" (Authentication flow)',
-                    "Dependencies": "[dep001, dep002]",
-                },
-                text_only=True,
-            )
+        # Rule 3: driver._read_id/_read_set/_read_order parse legacy inline bullet metadata.
+        text = (
+            "# IPD: Auth flow\n\n"
+            "- Date: 2026-08-24\n"
+            "- Kind: child\n"
+            "- Status: to-review\n"
+            '- Set: "authset" (Authentication flow)\n'
+            "- Order: 2\n"
+            "- Id: a1b2c3\n"
+            "- Dependencies: [dep001, dep002]\n"
         )
         self.assertEqual(driver._read_id(text), "a1b2c3")
         self.assertEqual(driver._read_set(text), "authset")

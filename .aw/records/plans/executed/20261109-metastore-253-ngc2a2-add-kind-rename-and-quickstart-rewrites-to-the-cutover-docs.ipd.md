@@ -1,32 +1,19 @@
+---
+id: ngc2a2
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/ngc2a2.jsonl; use `aw show ngc2a2`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Add Kind rename and quickstart rewrites to the cutover docs patch
-
-- Date: 2026-11-09
-- Kind: child
-- Concern: Spec `4sd62s` section 5.4 (last bullet) renames `Kind` (plan role), research `kind` and prompt `Kind` to `plan_role`, `research_kind` and `prompt_kind` in documents and help text, and spec 4.1 has the installer create two quickstarts. C10a keeps both off `main` until the cutover commit. This is the fourth of four parts that build the cumulative cutover documentation patch (split from `90iqr1` E-05 `Kind` subset and E-06, round 3, research `nj8zdp`).
-- Scope: In a scratch worktree with the committed patch applied, apply the `Kind` renames in documents and `agent_workflows/cli.py` help strings, and write the two quickstarts plus their installer template text in `agent_workflows/engine.py`; regenerate `.aw/system/cutover/metastore-docs.cutover.patch`. No live document changes; no CLI option is renamed.
-- Scope-Paths: .aw/records/plans/pending/20261109-metastore-253-ngc2a2-add-kind-rename-and-quickstart-rewrites-to-the-cutover-docs.ipd.md, .aw/system/cutover/metastore-docs.cutover.patch
-- Item-Dependencies: executed:9o83cr, executed:y1zihp
-- Status: executed
-- Readiness: go-pending-approval
-- Review-Depth: standard
-- From-Spec: 4sd62s
-- Work-Kind: feature
-- Priority: high
-- Blocks-Release: next
-- Set: metastore
-- Order: 253
-- Highest E allocated: 05
-- Author: opencode its_direct/pt3-claude-opus-5.5-1m-us
-- Id: ngc2a2
 
 > Write and proofread this plan per the technical writing standard, `.aw/system/workflows/technical-writing/technical-writing.md` (`.agents/workflows/technical-writing/technical-writing.md` in a legacy-layout install), including requirement 12 (diagrams).
 
-## Workflow history
-- 2026-11-25 executed (aw agy run model=Gemini-4-Neon-High): aw agy run self-finalize: ngc2a2 verified (set metastore, attempt 1).
-- 2026-11-16 approved (aw set): status set to approved
+## Concern
 
-- 2026-11-14 reviewed (antigravity): plan-review verified E/V bijection, Scope-Paths, scratch worktree isolation, and execution gate; marked reviewed and go-pending-approval.
-- 2026-11-09 to-review (opencode its_direct/pt3-claude-opus-5.5-1m-us): split from 90iqr1 (round 3, research nj8zdp guidance).
+Spec `4sd62s` section 5.4 (last bullet) renames `Kind` (plan role), research `kind` and prompt `Kind` to `plan_role`, `research_kind` and `prompt_kind` in documents and help text, and spec 4.1 has the installer create two quickstarts. C10a keeps both off `main` until the cutover commit. This is the fourth of four parts that build the cumulative cutover documentation patch (split from `90iqr1` E-05 `Kind` subset and E-06, round 3, research `nj8zdp`).
+
+## Scope
+
+In a scratch worktree with the committed patch applied, apply the `Kind` renames in documents and `agent_workflows/cli.py` help strings, and write the two quickstarts plus their installer template text in `agent_workflows/engine.py`; regenerate `.aw/system/cutover/metastore-docs.cutover.patch`. No live document changes; no CLI option is renamed.
 
 ## Goal
 
@@ -202,16 +189,16 @@ Validation-state rule: inspect evidence in a separate pass. Do not mark a `V-*` 
   - Required evidence: paste `rg -n -w 'Kind' --type md` in the scratch worktree with each hit classified (quoted legacy, `Work-Kind`, `Gate-Kind`), and the diff stat of the documents changed.
   - Observed evidence:
     Command run in `.aw/state/ngc2a2/scratch`:
-    `rg -n -w 'Kind' --type md AGENTS.md README.md CONTRIBUTING.md docs .aw/system/workflows .aw/records/*/README.md .aw/AGENT_QUICKSTART.md .aw/QUICKSTART.md .aw/records/specs/implemented/20260726-1340-01-ipd-spec.spec.md .aw/records/specs/implemented/20260802-1904-01-ipd-structure-and-linting.spec.md`
+    `rg -n -w 'Kind' --type md AGENTS.md README.md CONTRIBUTING.md docs .aw/system/workflows .aw/records/*/README.md .aw/AGENT_QUICKSTART.md .aw/QUICKSTART.md .aw/records/specs/implemented/20260726-rhchfc-01-rhchfc-ipd-spec.spec.md .aw/records/specs/implemented/20260802-wq0s7h-01-wq0s7h-ipd-structure-and-linting.spec.md`
     Every hit classified:
     - `AGENTS.md:102`: quoted legacy (`replacing the quoted legacy - Kind: orchestrator bullet` and `quoted legacy Kind`). Regenerated via `python3 -m tools.regen_agents_block` (`Up to date: AGENTS.md managed block and section records.`).
     - `.aw/AGENT_QUICKSTART.md:72`: quoted legacy (`replaces the legacy plan Kind bullet`).
     - `.aw/records/backlog/README.md:76`: quoted legacy (`- Work-Kind:`, `- Kind:` historical note).
     - `.aw/records/comms/README.md:25`: comms envelope header (`Kind: ask | reply | task | handoff | fyi`), out of scope per spec `4sd62s` N4 ("This spec does NOT change comms envelopes").
-    - `.aw/records/specs/implemented/20260726-1340-01-ipd-spec.spec.md:21`: quoted legacy (`replacing the quoted legacy Kind bullet`).
-    - `.aw/records/specs/implemented/20260802-1904-01-ipd-structure-and-linting.spec.md:86,142,168,512`: quoted legacy (`replacing the quoted legacy Kind field/bullet`, `quoted legacy Kind-parity`).
-    - `.aw/records/specs/implemented/20260802-1904-01-ipd-structure-and-linting.spec.md:146,162,163,478`: `Work-Kind` (4.5c log field `work_kind`, described as such on line 146).
-    - `.aw/records/specs/implemented/20260802-1904-01-ipd-structure-and-linting.spec.md:875`: spec's own `## Workflow history` entry (preserved untouched for `m0001` migration per `qhay6a` E-01 / `y1zihp` E-04).
+    - `.aw/records/specs/implemented/20260726-rhchfc-01-rhchfc-ipd-spec.spec.md:21`: quoted legacy (`replacing the quoted legacy Kind bullet`).
+    - `.aw/records/specs/implemented/20260802-wq0s7h-01-wq0s7h-ipd-structure-and-linting.spec.md:86,142,168,512`: quoted legacy (`replacing the quoted legacy Kind field/bullet`, `quoted legacy Kind-parity`).
+    - `.aw/records/specs/implemented/20260802-wq0s7h-01-wq0s7h-ipd-structure-and-linting.spec.md:146,162,163,478`: `Work-Kind` (4.5c log field `work_kind`, described as such on line 146).
+    - `.aw/records/specs/implemented/20260802-wq0s7h-01-wq0s7h-ipd-structure-and-linting.spec.md:875`: spec's own `## Workflow history` entry (preserved untouched for `m0001` migration per `qhay6a` E-01 / `y1zihp` E-04).
     - `.aw/system/workflows/whatnext/whatnext.md:24`: comms envelope header (`From/To/Kind/...`), unchanged per spec `4sd62s` N4.
     - `.aw/system/workflows/plan-review/steps/r2-executability.md:14,15`: quoted legacy (`replacing the quoted legacy - Kind: orchestrator bullet` and anti-pattern `grep -l 'Kind: orchestrator'`).
     - `.aw/system/workflows/exec-set/exec-set.md:53`: `Gate-Kind` (4.5c log field `gate_kind`).

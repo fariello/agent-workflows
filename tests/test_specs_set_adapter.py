@@ -21,6 +21,7 @@ from contextlib import redirect_stderr, redirect_stdout
 from pathlib import Path
 
 from agent_workflows import artifact_core as core
+from agent_workflows import artifact_meta
 from agent_workflows import specs
 from tests.record_builder import RecordBuilder, assert_field
 
@@ -55,24 +56,19 @@ class SpecsSetAdapterTests(unittest.TestCase):
         slug: str = "fixture",
         raw_fields: dict[str, str] | None = None,
     ) -> Path:
-        spec_dir = self.tmp / ".aw" / "records" / "specs" / status
-        spec_dir.mkdir(parents=True, exist_ok=True)
-        p = spec_dir / f"20261009-{id6}-01-{id6}-{slug}.spec.md"
-        merged_raw = {"Scope": "Fixture scope", **(raw_fields or {})}
-        text = RecordBuilder().spec(
+        p = RecordBuilder(self.tmp).spec(
             id6=id6,
             title=f"Fixture Spec {id6}",
+            slug=slug,
             when="2026-10-09",
             status=status,
             author="tester",
             priority="low",
             work_kind="chore",
             history=[f"- 2026-10-09 {status} (tester): initial"],
-            body="",
-            raw_fields=merged_raw,
-            text_only=True,
+            body="## Scope\n\nFixture scope.",
+            raw_fields=raw_fields,
         )
-        p.write_text(text, encoding="utf-8")
         subprocess.run(["git", "add", "-A"], cwd=self.tmp, check=True)
         subprocess.run(["git", "commit", "-m", f"add {id6}"], cwd=self.tmp, check=True)
         return p
@@ -130,8 +126,12 @@ class SpecsSetAdapterTests(unittest.TestCase):
         assert_field(dest, "status", "to-review")
 
     def test_date_override_passthrough_on_specs(self) -> None:
-        """Explicit --date override passes through to history, falling back to UTC history date."""
-        # 1. With --date override
+        """Post-cutover (spec 4sd62s 4.2): --date is refused at schema 2; omitted --date records UTC write time."""
+        # 1. With schema 2 stamped, explicit --date override is refused per spec 4sd62s 4.2
+        cfg = self.tmp / ".aw" / "config"
+        cfg.mkdir(parents=True, exist_ok=True)
+        (cfg / "project.json").write_text('{"metadata_schema": 2}\n', encoding="utf-8")
+
         p1 = self._create_spec(id6="dt0001", status="draft")
         args1 = argparse.Namespace(
             path=str(p1),
@@ -141,20 +141,17 @@ class SpecsSetAdapterTests(unittest.TestCase):
             yes=True,
             no_commit=True,
         )
-        rc1 = specs.run_set(args1)
-        self.assertEqual(rc1, 0)
-        dest1 = (
-            self.tmp
-            / ".aw"
-            / "records"
-            / "specs"
-            / "to-review"
-            / "20261009-dt0001-01-dt0001-fixture.spec.md"
+        out1, err1 = io.StringIO(), io.StringIO()
+        with redirect_stdout(out1), redirect_stderr(err1):
+            rc1 = specs.run_set(args1)
+        self.assertEqual(rc1, 1)
+        self.assertIn(
+            "--date is refused once metadata_schema is 2",
+            out1.getvalue() + err1.getvalue(),
         )
-        text1 = dest1.read_text(encoding="utf-8")
-        self.assertIn("- 2020-01-15 to-review (aw specs): dated transition", text1)
+        self.assertTrue(p1.exists())
 
-        # 2. Without --date override: defaults to utc_history_date()
+        # 2. Without --date override: succeeds and records UTC write time in metadata log
         utc_today = core.utc_history_date()
         p2 = self._create_spec(id6="dt0002", status="draft")
         args2 = argparse.Namespace(
@@ -174,8 +171,20 @@ class SpecsSetAdapterTests(unittest.TestCase):
             / "to-review"
             / "20261009-dt0002-01-dt0002-fixture.spec.md"
         )
-        text2 = dest2.read_text(encoding="utf-8")
-        self.assertIn(f"- {utc_today} to-review (aw specs): undated transition", text2)
+        self.assertTrue(dest2.exists())
+        events2 = artifact_meta.history(
+            "dt0002", project_context=artifact_meta.legacy_context(self.tmp)
+        )
+        self.assertTrue(
+            any(
+                ev.get("op") == "transition"
+                and ev.get("to") == "to-review"
+                and ev.get("message") == "undated transition"
+                and str(ev.get("at", "")).startswith(utc_today)
+                for ev in events2
+            ),
+            f"Expected UTC-dated transition event in log: {events2}",
+        )
 
     def test_validate_spec_refusal_leaves_file_byte_identical(self) -> None:
         """Refusal from validate_spec backstop rejects non-conforming result byte-identically."""

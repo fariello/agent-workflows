@@ -1,10 +1,9 @@
+---
+subject: tbvx4r
+subject_type: ipd
+---
+<!-- aw-managed: review metadata lives in .aw/records/meta/tbvx4r.jsonl; use aw show tbvx4r; agents read .aw/AGENT_QUICKSTART.md -->
 # Review findings: plan tbvx4r
-
-- Subject-Id: tbvx4r
-- Subject-Type: ipd
-- Reviewed-At: 2026-11-14
-- Reviewer: antigravity/gemini-3.8-flash
-- Verdict: APPROVE WITH REVISIONS APPLIED
 
 ## Round 1
 

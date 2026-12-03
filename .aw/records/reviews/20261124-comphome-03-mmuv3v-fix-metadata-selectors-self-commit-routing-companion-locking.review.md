@@ -1,10 +1,9 @@
+---
+subject: mmuv3v
+subject_type: ipd
+---
+<!-- aw-managed: review metadata lives in .aw/records/meta/mmuv3v.jsonl; use aw show mmuv3v; agents read .aw/AGENT_QUICKSTART.md -->
 # Review findings: ipd mmuv3v
-
-- Subject-Id: mmuv3v
-- Subject-Type: ipd
-- Reviewed-At: 2026-11-25
-- Reviewer: antigravity/Gemini 4 Neon (High)
-- Verdict: APPROVE WITH REVISIONS APPLIED
 
 ## Round 1
 

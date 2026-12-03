@@ -1,16 +1,13 @@
-- Id: 24z12m
-- Status: open
-- Set: 24z12m
-- Work-Kind: bug
-- Priority: medium
-- Summary: check.scope-paths false-positives on real filenames containing TODO (such as TODO.md)
-- Short-Description: check.scope-paths false-positives on real filenames containing TODO (such as TODO.md)
-- Blocks-Release: next
-
+---
+id: 24z12m
+status: open
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/24z12m.jsonl; use `aw show 24z12m`; agents read .aw/AGENT_QUICKSTART.md -->
 > Write and proofread this backlog item per the technical writing standard, `.aw/system/workflows/technical-writing/technical-writing.md` (`.agents/workflows/technical-writing/technical-writing.md` in a legacy-layout install), including requirement 12 (diagrams).
 
-## Workflow history
-- 2026-11-25 created (aw backlog): check.scope-paths false-positives on real filenames containing TODO (such as TODO.md)
+## Summary
+
+check.scope-paths false-positives on real filenames containing TODO (such as TODO.md)
 
 ### Bug
 

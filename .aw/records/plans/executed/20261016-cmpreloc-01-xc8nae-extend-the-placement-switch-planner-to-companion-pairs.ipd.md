@@ -1,29 +1,17 @@
+---
+id: xc8nae
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/xc8nae.jsonl; use `aw show xc8nae`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Extend the placement-switch planner to companion pairs
 
-- Date: 2026-10-16
-- Kind: child
-- Concern: Backlog `n9vd2h`: the cfgreloc planner (`placement_switch.plan_placement_switch`, plan `xvlemm` E-01/E-02) returns an empty plan with `blockers=["companion-unsupported"]` whenever either side is `public-target-private-companion`. A companion switch involves a SECOND git repository (the companion, which holds `records/`) and a companion identity (`storage.create_companion_identity`, `storage.write_local_attachment_record`), neither of which the cfgreloc census models. Before an executor can move anything, the planner must compute a frozen, side-effect-free plan for the six companion pairs (companion to and from `private-target`, `completely-clean-target`, `local-only`), naming which git repository owns each source and destination, and every companion-specific blocker.
-- Scope: IN: additive fields on `placement_switch.SwitchItem` (`source_git`, `dest_git` in `target`/`companion`/`None`) and `placement_switch.SwitchPlan` (`companion_dir`, `companion_action` in `attach`/`detach`/`None`, `companion_create`, `config_retrack` in `untrack`/`track`/`None`), a new `direction` value `in-place` and a `retire_side` of `None` for the two pairs whose config directory does not change; replacing the `companion-unsupported` SHORT-CIRCUIT with a fully populated companion census while KEEPING `companion-unsupported` as an ordinary blocker on every companion plan (the interim safety gate; Order 02 `fo08zx` adds an `allow_companion` library opt-in past it and Order 03 `y1e2m9` removes it from the default path, see E-02 and Deferred); companion blockers `companion-not-git`, `companion-dirty`, `companion-unmerged`, `companion-preflight`, `companion-to-companion`; tests. OUT: executing (Order 02 `fo08zx`), CLI and docs (Order 03 `y1e2m9`), moving a companion binding between two companion directories (`aw storage move`, `storage.move_companion`).
-- Scope-Paths: agent_workflows/placement_switch.py, tests/test_placement_switch_companion_plan.py, tests/test_placement_switch_plan.py
-- Item-Dependencies: executed:xvlemm
-- Status: executed
-- Readiness: go-pending-approval
-- Work-Kind: feature
-- Priority: low
-- From-Backlog: n9vd2h
-- Set: cmpreloc
-- Order: 1
-- Highest E allocated: 03
-- Author: opencode
-- Id: xc8nae
+## Concern
 
-## Workflow history
-- 2026-10-17 executed (aw oc run model=uri/its_direct/pt3-claude-opus-5.5-1m-us variant=high profile=opus): aw oc run self-finalize: xc8nae verified (set cmpreloc, attempt 1).
-- 2026-10-16 approved (aw set): status set to approved
-- 2026-10-16 reviewed (opencode/its_direct/pt3-claude-opus-5.5-1m-us): APPROVE WITH REVISIONS APPLIED; PR-001, PR-002, PR-003, PR-004, PR-005, PR-006, PR-007
+Backlog `n9vd2h`: the cfgreloc planner (`placement_switch.plan_placement_switch`, plan `xvlemm` E-01/E-02) returns an empty plan with `blockers=["companion-unsupported"]` whenever either side is `public-target-private-companion`. A companion switch involves a SECOND git repository (the companion, which holds `records/`) and a companion identity (`storage.create_companion_identity`, `storage.write_local_attachment_record`), neither of which the cfgreloc census models. Before an executor can move anything, the planner must compute a frozen, side-effect-free plan for the six companion pairs (companion to and from `private-target`, `completely-clean-target`, `local-only`), naming which git repository owns each source and destination, and every companion-specific blocker.
 
-- 2026-10-16 draft (opencode): created.
-- 2026-10-16 to-review (opencode): authored review-ready child of Set cmpreloc graduating backlog n9vd2h.
+## Scope
+
+IN: additive fields on `placement_switch.SwitchItem` (`source_git`, `dest_git` in `target`/`companion`/`None`) and `placement_switch.SwitchPlan` (`companion_dir`, `companion_action` in `attach`/`detach`/`None`, `companion_create`, `config_retrack` in `untrack`/`track`/`None`), a new `direction` value `in-place` and a `retire_side` of `None` for the two pairs whose config directory does not change; replacing the `companion-unsupported` SHORT-CIRCUIT with a fully populated companion census while KEEPING `companion-unsupported` as an ordinary blocker on every companion plan (the interim safety gate; Order 02 `fo08zx` adds an `allow_companion` library opt-in past it and Order 03 `y1e2m9` removes it from the default path, see E-02 and Deferred); companion blockers `companion-not-git`, `companion-dirty`, `companion-unmerged`, `companion-preflight`, `companion-to-companion`; tests. OUT: executing (Order 02 `fo08zx`), CLI and docs (Order 03 `y1e2m9`), moving a companion binding between two companion directories (`aw storage move`, `storage.move_companion`).
 
 ## Goal
 
@@ -112,7 +100,7 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
 
 ## Spec / documentation sync
 
-N/A: internal module with no user-facing surface; Order 03 (`y1e2m9`) amends spec `20260810-1447-01` Section 8.1 item 3 once the switch is reachable.
+N/A: internal module with no user-facing surface; Order 03 (`y1e2m9`) amends spec `20260810-hc47zz-01` Section 8.1 item 3 once the switch is reachable.
 
 ## Open questions
 

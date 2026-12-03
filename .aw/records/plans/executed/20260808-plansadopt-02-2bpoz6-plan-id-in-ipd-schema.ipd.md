@@ -1,22 +1,17 @@
+---
+id: 2bpoz6
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/2bpoz6.jsonl; use `aw show 2bpoz6`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: plan stable `Id` in `ipd_schema` + linter + scaffold/sync (Set `plans-adopter`, Order 2)
 
-- Date: 2026-08-08
-- Kind: child
-- Concern: give every plan a stable, greppable citation handle that survives renaming/regrouping, expressed as a single `- Id:` line in the EXISTING `ipd_schema` metadata block (NOT a research-style frontmatter block, avoiding collision with `Set:`/`Order:`/`Status:`/`Kind:`/watermark).
-- Scope: add `Id` (6-char base36 from the Order-01 core) as a REQUIRED plan metadata field in `agent_workflows/ipd_schema.py`; have `aw ipd lint` validate it; have `aw ipd scaffold`/`sync` emit it. No manifest, no rename, no migration. Requires Order 01 (`artifact_core`).
-- Status: executed
-- Set: plansadopt (plans-adopter)
-- Order: 2
-- Highest E allocated: 06
-- Author: opencode (its_direct/pt3-claude-opus-4.8-1m-us)
-- Id: 2bpoz6
+## Concern
 
-## Workflow history
+give every plan a stable, greppable citation handle that survives renaming/regrouping, expressed as a single `- Id:` line in the EXISTING `ipd_schema` metadata block (NOT a research-style frontmatter block, avoiding collision with `Set:`/`Order:`/`Status:`/`Kind:`/watermark).
 
-- 2026-08-08 to-review (opencode its_direct/pt3-claude-opus-4.8-1m-us): child of Set `plans-adopter`; the identity layer for plans. Authored from spec `20260808-plansadopt-01-qkc93l-shared-artifact-core` Section 4.2 + OQ2.
-- 2026-08-08 reviewed (opencode its_direct/pt3-claude-opus-4.8-1m-us): APPROVE WITH REVISIONS APPLIED; PR-001/C2-3 (HIGH): added E-06 to repair every in-repo conforming fixture lacking Id (conforming-orchestrator.md, _conforming_child ~22x, templates) in lockstep with making Id required, else ~28 conformance/exact-diagnostic tests would flip to error; corrected OQ-01 (no metadata field-order rule exists).
-- 2026-08-08 executed (opencode its_direct/pt3-claude-opus-4.8-1m-us): added required `- Id:` to ipd_schema (validated via artifact_core) + emit in build_skeleton + scaffold generation + sync backfill; regenerated templates (fixed placeholder tmp1d6, parity test pinned); repaired conforming-orchestrator.md/_conforming_child/MetadataTests.BASE in lockstep (E-06); backfilled Id into the in-flight plans-adopter plans. Product commit 0b3a23d; full suite green (Ran 647 tests OK, skipped=1); leak-clean; no em/en dashes. All E-01..E-06 performed and V-01..V-06 pass.
-- 2026-08-08 /plan-review (Antigravity Agent): APPROVE; (none)
+## Scope
+
+add `Id` (6-char base36 from the Order-01 core) as a REQUIRED plan metadata field in `agent_workflows/ipd_schema.py`; have `aw ipd lint` validate it; have `aw ipd scaffold`/`sync` emit it. No manifest, no rename, no migration. Requires Order 01 (`artifact_core`).
 
 ## Goal
 

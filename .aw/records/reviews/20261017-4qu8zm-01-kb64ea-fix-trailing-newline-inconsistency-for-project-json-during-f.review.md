@@ -1,11 +1,9 @@
+---
+subject: kb64ea
+subject_type: ipd
+---
+<!-- aw-managed: review metadata lives in .aw/records/meta/kb64ea.jsonl; use aw show kb64ea; agents read .aw/AGENT_QUICKSTART.md -->
 # Review findings: plan kb64ea
-
-- Subject-Id: kb64ea
-- Subject-Type: ipd
-- Reviewed-At: 2026-10-17
-- Reviewer: opencode/its_direct/pt3-claude-opus-5.5-1m-us
-- Verdict: APPROVE WITH REVISIONS APPLIED
-- Findings: PR-001 (HIGH, fixed), PR-002 (MEDIUM, fixed), PR-003 (MEDIUM, fixed), PR-004 (LOW, fixed)
 
 ## Round 1
 

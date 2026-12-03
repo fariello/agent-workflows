@@ -1,11 +1,13 @@
+---
+subject: e3hzyc
+subject_type: ipd
+---
+<!-- aw-managed: review metadata lives in .aw/records/meta/e3hzyc.jsonl; use aw show e3hzyc; agents read .aw/AGENT_QUICKSTART.md -->
 # Review: preserve each plan Order in aw group the way aw rename already does, child e3hzyc (Set groupord)
 
-- Subject-Id: e3hzyc
-- Subject-Type: ipd
-- Reviewed-At: 2026-09-09
-- Reviewer: opencode its_direct/pt3-claude-opus-5-1m-us
-- Verdict: APPROVE WITH REVISIONS APPLIED
-- Readiness: go-pending-approval
+## Readiness
+
+go-pending-approval
 
 ## Round 1
 

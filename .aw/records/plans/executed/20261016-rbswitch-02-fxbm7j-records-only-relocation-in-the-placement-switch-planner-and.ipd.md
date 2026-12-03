@@ -1,30 +1,17 @@
+---
+id: fxbm7j
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/fxbm7j.jsonl; use `aw show fxbm7j`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Records-only relocation in the placement-switch planner and executor
 
-- Date: 2026-10-16
-- Kind: child
-- Concern: After Order 01 (`s07f73`) a records-backend change that would orphan records refuses, but nothing can perform it. Set `cfgreloc` builds a planner (`xvlemm` `placement_switch.plan_placement_switch`) and a journaled executor (`6u755v` `execute_placement_switch`, `resume_placement_switch`, `rollback_placement_switch`, `placement_switch_status`) for FULL placement switches, which also rewrite config, move durable state and retire a whole footprint. A records-only switch is a strict subset (one class moves, config stays where it is and is rewritten in place, nothing is retired), so the natural implementation reuses that module's census, blockers, journal, lock, copy-verify and recovery machinery rather than a second transaction, as the backlog item suggests ("the cfgreloc placement-switch planner (plan pl3f6e) is the natural place to reuse"; that Set's planner shipped as `xvlemm`).
-- Scope: IN: in `agent_workflows/placement_switch.py`, `plan_records_root_switch(repo_path, new_policy, *, aw_home=None) -> SwitchPlan` (read-only, `direction` `records-to-home` or `records-to-target`, `retire_side=None`, items for the `records` class only plus one in-place `rewrite` of the config sources that carry `records_backend`); `execute_records_root_switch(repo_path, new_policy, *, aw_home=None, fault_injection=None) -> SwitchResult`; a `mode` field (`placement` or `records`) in the journal so the EXISTING `resume_placement_switch`, `rollback_placement_switch` and `placement_switch_status` dispatch on it; tests. OUT: CLI flags, preview rendering and messages (Order 03 `vv9ki4`); companion records (`n9vd2h`); config or durable-state movement (Set `cfgreloc`).
-- Scope-Paths: agent_workflows/placement_switch.py, tests/test_records_root_switch_execute.py
-- Item-Dependencies: executed:s07f73, executed:6u755v
-- Status: executed
-- Readiness: go-pending-approval
-- Work-Kind: bug
-- Priority: medium
-- From-Backlog: wbz75c
-- Blocks-Release: next
-- Set: rbswitch
-- Order: 2
-- Highest E allocated: 05
-- Author: opencode
-- Id: fxbm7j
+## Concern
 
-## Workflow history
-- 2026-10-17 executed (aw agy run model=Gemini-3.8-Flash-High): aw agy run self-finalize: fxbm7j verified (set rbswitch, attempt 1).
-- 2026-10-16 approved (aw set): status set to approved
-- 2026-10-16 reviewed (aw set): APPROVE WITH REVISIONS APPLIED; PR-001, PR-002, PR-003
+After Order 01 (`s07f73`) a records-backend change that would orphan records refuses, but nothing can perform it. Set `cfgreloc` builds a planner (`xvlemm` `placement_switch.plan_placement_switch`) and a journaled executor (`6u755v` `execute_placement_switch`, `resume_placement_switch`, `rollback_placement_switch`, `placement_switch_status`) for FULL placement switches, which also rewrite config, move durable state and retire a whole footprint. A records-only switch is a strict subset (one class moves, config stays where it is and is rewritten in place, nothing is retired), so the natural implementation reuses that module's census, blockers, journal, lock, copy-verify and recovery machinery rather than a second transaction, as the backlog item suggests ("the cfgreloc placement-switch planner (plan pl3f6e) is the natural place to reuse"; that Set's planner shipped as `xvlemm`).
 
-- 2026-10-16 draft (opencode): created.
-- 2026-10-16 to-review (opencode): authored review-ready child of Set rbswitch graduating backlog wbz75c.
+## Scope
+
+IN: in `agent_workflows/placement_switch.py`, `plan_records_root_switch(repo_path, new_policy, *, aw_home=None) -> SwitchPlan` (read-only, `direction` `records-to-home` or `records-to-target`, `retire_side=None`, items for the `records` class only plus one in-place `rewrite` of the config sources that carry `records_backend`); `execute_records_root_switch(repo_path, new_policy, *, aw_home=None, fault_injection=None) -> SwitchResult`; a `mode` field (`placement` or `records`) in the journal so the EXISTING `resume_placement_switch`, `rollback_placement_switch` and `placement_switch_status` dispatch on it; tests. OUT: CLI flags, preview rendering and messages (Order 03 `vv9ki4`); companion records (`n9vd2h`); config or durable-state movement (Set `cfgreloc`).
 
 ## Goal
 
@@ -68,7 +55,7 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
 ## Project conventions discovered (Step 0)
 
 - Cite code by SYMBOL (`module.function`) or by a quoted content string, with a line number only appended to one of those and never alone: an offset expires before this plan executes (spec `ipd-structure-and-linting` Section 10.2; advisory `IPD-C801`).
-- Spec `20260810-1447-01` Section 11.2: lock, per-item journal, verify before switch, switch last, resume from the transaction's own item list, independent postcheck, Git changes staged never committed. Section 8.2 (Order 01) applies it to the records class alone.
+- Spec `20260810-hc47zz-01` Section 11.2: lock, per-item journal, verify before switch, switch last, resume from the transaction's own item list, independent postcheck, Git changes staged never committed. Section 8.2 (Order 01) applies it to the records class alone.
 - Atomic JSON writes are `tmp` + `os.replace` (`install_wizard.persist_project_policy`); locks are `platform_lock.acquire` (non-blocking, `LockBusy`).
 - `cfgreloc` plans `xvlemm` and `6u755v` define the census, blocker ids, journal location and fault-point names this plan extends; reuse, do not fork.
 - Tests are behavioral in scratch dirs; never install into this repository.

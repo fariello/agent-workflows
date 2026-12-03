@@ -1,10 +1,9 @@
+---
+subject: mat9bt
+subject_type: ipd
+---
+<!-- aw-managed: review metadata lives in .aw/records/meta/mat9bt.jsonl; use aw show mat9bt; agents read .aw/AGENT_QUICKSTART.md -->
 # Review findings: plan mat9bt
-
-- Subject-Id: mat9bt
-- Subject-Type: ipd
-- Reviewed-At: 2026-10-02
-- Reviewer: opencode/its_direct/pt3-claude-opus-5.5-1m-us
-- Verdict: APPROVE WITH REVISIONS APPLIED
 
 ## Round 1
 

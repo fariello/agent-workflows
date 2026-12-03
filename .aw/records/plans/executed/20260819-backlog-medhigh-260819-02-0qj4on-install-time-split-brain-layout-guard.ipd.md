@@ -1,22 +1,17 @@
+---
+id: 0qj4on
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/0qj4on.jsonl; use `aw show 0qj4on`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: install-time split-brain layout guard
 
-- Date: 2026-08-19
-- Kind: child
-- Concern: `aw install` into a repo that already carries BOTH `.aw/system` bookkeeping AND live `.agents/workflows` content (a half-migrated / mid-awphysical state) silently proceeds. `resolve_target_layout` (`agent_workflows/engine.py:88`) returns `"aw"` the moment `.aw/system` exists (D134/D136 "`.aw/system` present is authoritative"), so `install_into_repo` (`agent_workflows/engine.py:4511`) installs the `.aw/` bundle and pointer while the stale, still-live `.agents/workflows/` tree is left untouched. The result is a split-brain layout: two workflow bundles, two pointer targets, duplicate records read by `artifact_core.SCAN_ROOTS` (see D135). Add an install-time GUARD that DETECTS this and warns/refuses (never destructive without consent) instead of producing the mixed layout.
-- Scope: add a pure detector for the split-brain condition and wire it into the `_run_install` per-repo pre-flight (`agent_workflows/cli.py:2249`) BEFORE the install confirm. Non-interactive/`--yes` default is fail-safe SKIP (never auto-migrate, never delete). Interactive offers migrate-now (delegating to the existing `MigrationManager`, same path as `_handle_legacy_migration`) or continue-anyway. No change to `resolve_target_layout` semantics. Ship a test asserting the guard fires on a split-brain fixture and does NOT fire on a clean `.aw/` or clean legacy repo. Close backlog u298fd.
-- Status: executed
-- Set: backlog-medhigh-260819
-- Order: 2
-- Highest E allocated: 06
-- Author: opencode (its_direct/pt3-claude-opus-4.8-1m-us)
-- Id: 0qj4on
+## Concern
 
-## Workflow history
+`aw install` into a repo that already carries BOTH `.aw/system` bookkeeping AND live `.agents/workflows` content (a half-migrated / mid-awphysical state) silently proceeds. `resolve_target_layout` (`agent_workflows/engine.py:88`) returns `"aw"` the moment `.aw/system` exists (D134/D136 "`.aw/system` present is authoritative"), so `install_into_repo` (`agent_workflows/engine.py:4511`) installs the `.aw/` bundle and pointer while the stale, still-live `.agents/workflows/` tree is left untouched. The result is a split-brain layout: two workflow bundles, two pointer targets, duplicate records read by `artifact_core.SCAN_ROOTS` (see D135). Add an install-time GUARD that DETECTS this and warns/refuses (never destructive without consent) instead of producing the mixed layout.
 
-- 2026-08-19 executed (agy_run.py Gemini 3.7 + opencode independent-validate): E performed (agy SUCCESS); agy added detect_split_brain_layout/describe_split_brain (engine) + _split_brain_guard wired into install (fail-safe, skips under --yes/non-TTY, never destructive) + tests + closed u298fd. opencode INDEPENDENTLY verified: guard true on split-brain, false on clean-aw/clean-legacy/cruft; split tests pass; full serial suite 1212 passed 1 skipped; u298fd done. Committed by agy at 34c051e.
-- 2026-08-19 draft (opencode (its_direct/pt3-claude-opus-4.8-1m-us)): created.
-- 2026-08-19 authored (opencode (its_direct/pt3-claude-opus-4.8-1m-us)): body drafted from investigation of `resolve_target_layout`/`install_into_repo`/`_run_install`/`_handle_legacy_migration` and DECISIONS D134/D135/D136; status to-review.
-- 2026-08-19 /plan-review (opencode (its_direct/pt3-claude-opus-4.8-1m-us)): APPROVE WITH REVISIONS APPLIED; PR-02-1 (HIGH under-scope) guard relocated from `_run_install` to the D85 single shared shell `_install_one` so `aw install all` and `aw setup` (which bypass `_run_install` and call `_install_one` directly at cli.py:2376/3256) are covered - findings/proposed-changes/scope/E-04/V-04 revised; PR-02-2 canonical serial-runner note (E-05/E-06/V-06/required-tests). Anchors verified (engine.py:88/165, cli.py:1898/2036/2155/2163/2257/2260). OQ-01 remains non-blocking OPEN (executor-owned, conservative default). Verdict per open question: REVIEWED - OPEN QUESTIONS; readiness NO-GO until OQ-01 is confirmed or the human accepts the conservative default at approval.
+## Scope
+
+add a pure detector for the split-brain condition and wire it into the `_run_install` per-repo pre-flight (`agent_workflows/cli.py:2249`) BEFORE the install confirm. Non-interactive/`--yes` default is fail-safe SKIP (never auto-migrate, never delete). Interactive offers migrate-now (delegating to the existing `MigrationManager`, same path as `_handle_legacy_migration`) or continue-anyway. No change to `resolve_target_layout` semantics. Ship a test asserting the guard fires on a split-brain fixture and does NOT fire on a clean `.aw/` or clean legacy repo. Close backlog u298fd.
 
 ## Goal
 

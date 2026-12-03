@@ -1,20 +1,15 @@
 ---
 id: xsua4y
-created: 20261016
-set: rq
-order: 04
-topic: [runner, questions, notifications, telegram, signal]
-model: 
-kind: research-report
 status: reference
-outcome: informational
-summary: Independent web-verified response to bao493 with stdlib Telegram reference code and Signal support assessment
-consumed-by: []
 ---
-
+<!-- aw-managed: metadata lives in .aw/records/meta/xsua4y.jsonl; use `aw show xsua4y`; agents read .aw/AGENT_QUICKSTART.md -->
 # Telegram and Signal question channels for agent-workflows
 
 Research checked **2026-10-17**. Response to research prompt `bao493`. Repository context: research `xjsc9k` and approved spec `6kwd2e`, especially R5.4 (human attribution), R5.6 (artifact hash), and R7 (unattended execution). This is research and reference code, not an implementation or a spec amendment. Proposed command names below do not imply shipped commands.
+
+## Summary
+
+Independent web-verified response to bao493 with stdlib Telegram reference code and Signal support assessment
 
 ## 1. Summary
 

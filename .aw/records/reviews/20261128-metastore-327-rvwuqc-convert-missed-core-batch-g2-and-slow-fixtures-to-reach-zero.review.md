@@ -1,10 +1,9 @@
+---
+subject: rvwuqc
+subject_type: ipd
+---
+<!-- aw-managed: review metadata lives in .aw/records/meta/rvwuqc.jsonl; use aw show rvwuqc; agents read .aw/AGENT_QUICKSTART.md -->
 # Review findings: ipd rvwuqc
-
-- Subject-Id: rvwuqc
-- Subject-Type: ipd
-- Reviewed-At: 2026-11-28
-- Reviewer: antigravity/gemini
-- Verdict: APPROVE WITH REVISIONS APPLIED
 
 ## Round 1
 

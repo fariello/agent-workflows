@@ -1,30 +1,17 @@
+---
+id: gygujf
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/gygujf.jsonl; use `aw show gygujf`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Make an aw.agent/v1 field projection preserve every per-kind required field so --fields can never produce an invalid record
 
-- Date: 2026-09-28
-- Kind: child
-- Concern: `agent_schema.filter_record_fields` and `agent_schema.validate_agent_record` disagree about which fields a record must carry, so a `--fields` projection can turn a VALID `aw.agent/v1` record into one the validator rejects, and `render_jsonl_record` then raises `ValueError` instead of emitting. Two instances are measured live: every `summary` record (missing `total`/`emitted`/`omitted`) and a preview `result` record (projecting `applied` away converts a legal preview into a greenwash violation).
-- Scope: Close the disagreement at its single source by making `filter_record_fields` preserve every field name `validate_agent_record` CONSULTS, not merely the shared envelope, so no projection of a valid record can produce an invalid one; add a self-maintaining test that DERIVES the required set by deletion rather than restating a hand-written list, so a future validator rule that reads a new field fails the test instead of silently re-opening this defect; and correct the two user-facing documents that state the preserved set as the envelope alone. Does NOT change what any command emits WITHOUT `--fields`, does NOT add a field to any record, does NOT change the validator's rules, and does NOT remove `run_analytics_cli._emit_query_agent`'s deliberate no-context summary call, which is semantically correct on its own terms.
-- Scope-Paths: agent_workflows/agent_schema.py, tests/test_agent_field_projection.py, docs/cli-agent-protocol.md, docs/cli-output-contract.md
-- Item-Dependencies: none
-- Status: executed
-- Readiness: go-pending-approval
-- Work-Kind: bug
-- Priority: medium
-- From-Backlog: 3f4ayi
-- Blocks-Release: next
-- Set: 3f4ayi
-- Order: 1
-- Highest E allocated: 04
-- Author: opencode
-- Id: gygujf
+## Concern
 
-## Workflow history
-- 2026-09-29 executed (aw agy run model=Gemini-3.8-Flash-High): aw agy run self-finalize: gygujf verified (set 3f4ayi, attempt 1).
-- 2026-09-29 approved (aw set): status set to approved
-- 2026-09-28 reviewed (opencode/its_direct/pt3-claude-opus-5-1m-us): /plan-review: APPROVE WITH REVISIONS APPLIED; PR-901 (BLOCKER), PR-902, PR-903 (HIGH), PR-904, PR-905, PR-906 (MEDIUM), PR-907, PR-908 (LOW), all FIXED. Reviewed at HEAD `fdb207d7`; both defect instances reproduced end to end, including F-03 through `AgentRenderer.render`. THE BLOCKER: E-01's derived property, the assertion the plan's whole durability argument rests on, was specified to project with `fields=[]`, which hits `filter_record_fields`'s `if not fields: return dict(record)` early return and therefore PASSES ON TODAY'S BROKEN CODE while V-01 demanded its red output as the non-vacuity proof; fixed by mandating a non-empty projection with the measurement that motivates it. THE SECOND: the same assertion cannot catch `applied` unless the corpus uses the `clean`/`complete: false` shape, because a `preview` outcome already satisfies the greenwash exemption, so the natural corpus pins three of four fields and leaves unpinned the one F-03 exists to protect. THE THIRD: the suite baseline is inverted, not merely stale, since commit `f1b5b9ff` fixed the failure F-09 told the executor to expect (green at `3075 passed, 2 skipped`), which also leaves carrier `03aicr` stale while still `open` and release-gated; E-04 now requires that reported and explicitly not closed. Also: the function's own docstring stated the superseded contract and V-02 would have rejected a diff fixing it; F-04's counts were corpus-dependent but stated as a bar (a review sweep measured 16 of 41 against the authored 30 of 53); F-10 undercounted the call sites (four, not three); F-02 undercounted `_MANDATORY_FIELDS` references (three, not two); and the fix was upgraded from sufficient-on-a-corpus to complete-by-construction against the validator's eleven consulted field names, with the reverse over-retention risk probed. Readiness recorded in the `- Readiness:` field. Findings and four `Decisions` rows in `.aw/records/reviews/20260928-3f4ayi-01-gygujf-make-an-aw-agent-v1-field-projection-preserve-every-per-kind.review.md`.
+`agent_schema.filter_record_fields` and `agent_schema.validate_agent_record` disagree about which fields a record must carry, so a `--fields` projection can turn a VALID `aw.agent/v1` record into one the validator rejects, and `render_jsonl_record` then raises `ValueError` instead of emitting. Two instances are measured live: every `summary` record (missing `total`/`emitted`/`omitted`) and a preview `result` record (projecting `applied` away converts a legal preview into a greenwash violation).
 
-- 2026-09-28 to-review (opencode): authored from backlog item `3f4ayi`. Every claim in the item was re-measured against the working tree at HEAD `71aee0d3` rather than carried over; the item's reproduction was confirmed verbatim. Authoring measurement ADDED a finding the item does not contain: the same defect class has a SECOND live instance on the `result` kind via `applied` (F-03), reachable through the ordinary `AgentRenderer.render` path that every `--agent` command uses rather than only through the stream helper the item names, which changes the blast radius from "the next stream-emitting caller" to "any preview-shaped result". That measurement is what selects fix (a) over fix (b) (OQ-01), since (b) would have fixed only the instance the item found. Filed three carrier backlog items during authoring: `03aicr` for the one unrelated pre-existing suite failure at this HEAD, `cm80ge` for the `run_analytics_cli` comment this fix makes stale, and `rcjorx` for the measured fact that `--fields` is documented as a general agent-mode flag but reaches only four commands.
-- 2026-09-28 draft (opencode): created.
+## Scope
+
+Close the disagreement at its single source by making `filter_record_fields` preserve every field name `validate_agent_record` CONSULTS, not merely the shared envelope, so no projection of a valid record can produce an invalid one; add a self-maintaining test that DERIVES the required set by deletion rather than restating a hand-written list, so a future validator rule that reads a new field fails the test instead of silently re-opening this defect; and correct the two user-facing documents that state the preserved set as the envelope alone. Does NOT change what any command emits WITHOUT `--fields`, does NOT add a field to any record, does NOT change the validator's rules, and does NOT remove `run_analytics_cli._emit_query_agent`'s deliberate no-context summary call, which is semantically correct on its own terms.
 
 ## Goal
 

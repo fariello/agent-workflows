@@ -1,10 +1,9 @@
+---
+subject: hauwqh
+subject_type: ipd
+---
+<!-- aw-managed: review metadata lives in .aw/records/meta/hauwqh.jsonl; use aw show hauwqh; agents read .aw/AGENT_QUICKSTART.md -->
 # Review: Install-time layout.json and schema emission in engine.py
-
-- Subject-Id: hauwqh
-- Subject-Type: ipd
-- Reviewed-At: 2026-09-04
-- Reviewer: opencode its_direct/pt3-claude-opus-5-1m-us
-- Verdict: APPROVE WITH REVISIONS APPLIED
 
 ## Round 6
 

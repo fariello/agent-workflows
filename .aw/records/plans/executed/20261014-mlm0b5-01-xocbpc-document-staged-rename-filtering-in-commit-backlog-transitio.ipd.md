@@ -1,30 +1,17 @@
+---
+id: xocbpc
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/xocbpc.jsonl; use `aw show xocbpc`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Document staged rename filtering in commit_backlog_transition_output and pin backlog transition commits
 
-- Date: 2026-10-14
-- Kind: child
-- Concern: Backlog item `mlm0b5` (`Work-Kind: bug`, `Priority: high`, `Blocks-Release: next`) was filed during execution of IPD `a63epo` (`9d0ba2810` / `124b917238`, `2026-10-13`) when `runner_shared.commit_backlog_transition_output` (`def commit_backlog_transition_output(` in `agent_workflows/runner_shared.py`, line 4129) called `_run_git(wt, ["add", "--", *allowed])` after `aw backlog set <item> --status graduated|done|open --message <msg> --no-commit` relocated the backlog file across status directories via `git mv`. Because `a63epo` (`124b917238`) removed the pre-reset in `status_set._offer_self_commit` (`def _offer_self_commit(` in `agent_workflows/status_set.py`, line 2193), `--no-commit` leaves the rename staged in the index (`RM <old> -> <new>`), where `<old>` is absent from both the working tree and the index, so `git add -- <old> <new>` fails with exit code `128` (`fatal: pathspec '<old>' did not match any files`) and aborts `commit_backlog_transition_output` with `(None, ())`. Commit `124b917238` (`a63epo`) applied an out-of-scope (`Scope-Exceeded`) edit `add_paths = [p for p in allowed if (wt / p).exists() or _gch._in_index(wt, p)]` in `runner_shared.commit_backlog_transition_output` without linking `mlm0b5` (`a63epo` carried `- From-Backlog: r73v9i`), without documenting the rationale in `commit_backlog_transition_output`, and without adding unit or end-to-end test assertions in `tests/test_backlog_production.py` or `tests/test_backlog_already_complete.py` pinning that `commit_backlog_transition_output` commits the backlog rename across graduation, rollback, and isolated already-complete closure.
-- Scope: Document the `add_paths` staged-rename source filtering and `_gch._in_index` unstaged-deletion staging in `runner_shared.commit_backlog_transition_output` (`agent_workflows/runner_shared.py`, lines 4158-4165) citing `mlm0b5` and `git_commit_helper.offer_commit`; add direct unit coverage of `runner_shared.commit_backlog_transition_output` in `TestBacklogProductionUnitE10` (`tests/test_backlog_production.py`, line 210) across staged `git mv` renames (`RM`), unstaged moves (` D` + `??`), and post-transition rollback renames (`graduated -> open`); and tighten `TestBacklogProductionE07.test_5_5c_case1_success` (`tests/test_backlog_production.py`, line 486), `TestBacklogProductionE08.test_case5c_rollback_lands_on_disk` (`tests/test_backlog_production.py`, line 954), and `TestBacklogAlreadyCompleteIntegrationE05.test_case_a_with_isolate_worktree` (`tests/test_backlog_already_complete.py`, line 237) on both hosts (`oc` and `agy`) to assert `backlog_transition_commit`, the `backlog-transition-committed` event, the `R` rename commit in git history, clean tracked porcelain status, and clean lane teardown.
-- Scope-Paths: agent_workflows/runner_shared.py, tests/test_backlog_production.py, tests/test_backlog_already_complete.py
-- Item-Dependencies: none
-- Status: executed
-- Readiness: go-pending-approval
-- Work-Kind: bug
-- Priority: high
-- From-Backlog: mlm0b5
-- Blocks-Release: next
-- Set: mlm0b5
-- Order: 1
-- Highest E allocated: 04
-- Author: Antigravity
-- Id: xocbpc
+## Concern
 
-## Workflow history
-- 2026-10-16 executed (aw agy run model=Gemini-3.8-Flash-High): aw agy run self-finalize: xocbpc verified (set mlm0b5, attempt 1).
-- 2026-10-15 approved (aw set): status set to approved
-- 2026-10-15 reviewed (/plan-review, opencode/its_direct/pt3-claude-opus-5.5-1m-us): APPROVE WITH REVISIONS APPLIED; PR-001, PR-002, PR-003, PR-004, PR-005, PR-006
-- 2026-10-14 to-review (aw set): Authored review-ready child IPD xocbpc from backlog mlm0b5
+Backlog item `mlm0b5` (`Work-Kind: bug`, `Priority: high`, `Blocks-Release: next`) was filed during execution of IPD `a63epo` (`9d0ba2810` / `124b917238`, `2026-10-13`) when `runner_shared.commit_backlog_transition_output` (`def commit_backlog_transition_output(` in `agent_workflows/runner_shared.py`, line 4129) called `_run_git(wt, ["add", "--", *allowed])` after `aw backlog set <item> --status graduated|done|open --message <msg> --no-commit` relocated the backlog file across status directories via `git mv`. Because `a63epo` (`124b917238`) removed the pre-reset in `status_set._offer_self_commit` (`def _offer_self_commit(` in `agent_workflows/status_set.py`, line 2193), `--no-commit` leaves the rename staged in the index (`RM <old> -> <new>`), where `<old>` is absent from both the working tree and the index, so `git add -- <old> <new>` fails with exit code `128` (`fatal: pathspec '<old>' did not match any files`) and aborts `commit_backlog_transition_output` with `(None, ())`. Commit `124b917238` (`a63epo`) applied an out-of-scope (`Scope-Exceeded`) edit `add_paths = [p for p in allowed if (wt / p).exists() or _gch._in_index(wt, p)]` in `runner_shared.commit_backlog_transition_output` without linking `mlm0b5` (`a63epo` carried `- From-Backlog: r73v9i`), without documenting the rationale in `commit_backlog_transition_output`, and without adding unit or end-to-end test assertions in `tests/test_backlog_production.py` or `tests/test_backlog_already_complete.py` pinning that `commit_backlog_transition_output` commits the backlog rename across graduation, rollback, and isolated already-complete closure.
 
-- 2026-10-14 draft (Antigravity): created.
+## Scope
+
+Document the `add_paths` staged-rename source filtering and `_gch._in_index` unstaged-deletion staging in `runner_shared.commit_backlog_transition_output` (`agent_workflows/runner_shared.py`, lines 4158-4165) citing `mlm0b5` and `git_commit_helper.offer_commit`; add direct unit coverage of `runner_shared.commit_backlog_transition_output` in `TestBacklogProductionUnitE10` (`tests/test_backlog_production.py`, line 210) across staged `git mv` renames (`RM`), unstaged moves (` D` + `??`), and post-transition rollback renames (`graduated -> open`); and tighten `TestBacklogProductionE07.test_5_5c_case1_success` (`tests/test_backlog_production.py`, line 486), `TestBacklogProductionE08.test_case5c_rollback_lands_on_disk` (`tests/test_backlog_production.py`, line 954), and `TestBacklogAlreadyCompleteIntegrationE05.test_case_a_with_isolate_worktree` (`tests/test_backlog_already_complete.py`, line 237) on both hosts (`oc` and `agy`) to assert `backlog_transition_commit`, the `backlog-transition-committed` event, the `R` rename commit in git history, clean tracked porcelain status, and clean lane teardown.
 
 ## Goal
 

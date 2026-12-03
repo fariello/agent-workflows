@@ -1,10 +1,9 @@
+---
+subject: 3fat1n
+subject_type: ipd
+---
+<!-- aw-managed: review metadata lives in .aw/records/meta/3fat1n.jsonl; use aw show 3fat1n; agents read .aw/AGENT_QUICKSTART.md -->
 # Review findings: plan 3fat1n
-
-- Subject-Id: 3fat1n
-- Subject-Type: ipd
-- Reviewed-At: 2026-09-28
-- Reviewer: opencode its_direct/pt3-claude-opus-5-1m-us
-- Verdict: APPROVE WITH REVISIONS APPLIED
 
 ## Round 1
 
@@ -87,7 +86,7 @@ added that figure with an explicit instruction to re-derive rather than compare,
 
 | ID | Question | Chosen | Alternatives considered | Basis | Reversible |
 |----|----------|--------|-------------------------|-------|------------|
-| D-1 | E-03(a)'s tuple-derived probe set includes the path E-01 deletes. Filter the probe set, keep the dead alternative in the regex, or edit the writer tuple? | FILTER THE PROBE SET to the trees the hooks must exclude, and say why in the test. | (a) Keep `\.aw/records/docs/research/` in the regex so a literal derivation passes - REJECTED: that is the misleading dead text the whole plan exists to remove, and F-7 establishes (spec `20260817-2124-01` G4 plus Non-goals) that no supported layout can populate it, so the alternative would be permanently false. (b) Remove the entry from `_VERBATIM_PRESERVED_SEGMENTS` - REJECTED twice over: `artifact_core.py` is not in `- Scope-Paths:`, and the tuple is CORRECT for the writer, whose contract is to pass a file through byte-for-byte wherever it finds one, including in a partially-migrated checkout the hooks will never see. The two lists are legitimately allowed to differ on a dead path. | Review probe over a simulated post-E-01 config printing `excluded=False` on all four hooks for the `docs/research` probe; the three-element tuple; spec G4 and Non-goals; the plan's own prose naming only two trees | yes |
+| D-1 | E-03(a)'s tuple-derived probe set includes the path E-01 deletes. Filter the probe set, keep the dead alternative in the regex, or edit the writer tuple? | FILTER THE PROBE SET to the trees the hooks must exclude, and say why in the test. | (a) Keep `\.aw/records/docs/research/` in the regex so a literal derivation passes - REJECTED: that is the misleading dead text the whole plan exists to remove, and F-7 establishes (spec `20260817-3nao8m-01` G4 plus Non-goals) that no supported layout can populate it, so the alternative would be permanently false. (b) Remove the entry from `_VERBATIM_PRESERVED_SEGMENTS` - REJECTED twice over: `artifact_core.py` is not in `- Scope-Paths:`, and the tuple is CORRECT for the writer, whose contract is to pass a file through byte-for-byte wherever it finds one, including in a partially-migrated checkout the hooks will never see. The two lists are legitimately allowed to differ on a dead path. | Review probe over a simulated post-E-01 config printing `excluded=False` on all four hooks for the `docs/research` probe; the three-element tuple; spec G4 and Non-goals; the plan's own prose naming only two trees | yes |
 | D-2 | (b)'s allowlist hides one future stale case. Stop as the gate says, delete case (b), or record the limit? | RECORD THE LIMIT in the test docstring and narrow the stop condition. | (a) Stop and report as the gate instructs - REJECTED: the tension is the specified design rather than a discovered fault, and halting on it burns a run over a question already answered. (b) Delete case (b) - REJECTED: it is the single case that would have caught the original bug, and the plan's own gate rightly says a check that cannot fail is worse than none; the remedy for a known blind spot is documentation, not deletion. (c) Replace the allowlist with a live-layout probe - REJECTED as impossible here: this repo has no `.agents/` tree, so there is nothing on disk against which to distinguish "absent because legacy" from "absent because stale". | Review probe showing (b) passing for the right reasons; `_RECORDS_SUBPATH_REWRITES`'s `docs/research -> research` rewrite as the migration shape that would trigger it; `research_contract.resolve_research_root`'s legacy fallback | yes |
 
 ### Deferred and open

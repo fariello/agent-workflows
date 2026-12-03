@@ -1,12 +1,13 @@
+---
+id: 2vev8j
+status: superseded
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/2vev8j.jsonl; use `aw show 2vev8j`; agents read .aw/AGENT_QUICKSTART.md -->
 # Spec: Artifact metadata storage: per-artifact history journals and explicit event ordering
 
-- Date: 2026-09-08
-- Status: superseded
-- Id: 2vev8j
-- Author: aw specs new
-- Scope: Where aw-owned artifact metadata lives: front matter stays inline; unbounded workflow history moves to git-tracked per-artifact JSONL keyed by id6, ordered by an explicit per-artifact seq
-- Blocks-Release: next
-- Canonical: true
+## Scope
+
+Where aw-owned artifact metadata lives: front matter stays inline; unbounded workflow history moves to git-tracked per-artifact JSONL keyed by id6, ordered by an explicit per-artifact seq
 
 ## 1. Problem statement
 
@@ -332,13 +333,3 @@ Both are real and neither is a storage decision. They must NOT be absorbed silen
   file" is a legitimate cheaper answer for those two trees.
 - OQ-3 `[Non-blocking]` Journal path shape: flat `<id6>.jsonl`, type-partitioned
   `<type>/<id6>.jsonl`, or a two-char shard. Reversible; decide at implementation.
-
-
-## Workflow history
-- 2026-11-07 superseded (aw set): Superseded by spec 4sd62s (4sd62s OQ-4, maintainer ruling 2026-10-24, SR-102). Surviving rules folded into 4sd62s 4.2, 4.2a, 4.2b, 4.5. Release-gate handoff of backlog ms06pi moved to 4sd62s (plan 7ehv8l).
-
-- 2026-10-13 note (aw specs): amend Section 4.4: bind date readers to the clock of their stored operand (IPD hinpcf, backlog 6ly144)
-- 2026-10-08 approved (aw specs, --by-human): amend Section 7 write-order bullet (IPD ulepef E-05)
-- 2026-09-09 approved (aw set, --by-human): status set to approved
-
-- 2026-09-08 note (aw specs): /spec-review (opencode its_direct/pt3-claude-opus-5-1m-us): APPROVE WITH REVISIONS APPLIED; SR-001..SR-007 all FIXED. Ready for the human approval gate; the caveat a human should weigh is that this was a SELF-REVIEW (same session as authoring), so the design is re-measured but not independently judged. Next step: aw spec set approved 2vev8j --by-human. No Readiness field was written (prohibition (a): a spec has no such field and inventing one creates a machine signal no consumer may act on).

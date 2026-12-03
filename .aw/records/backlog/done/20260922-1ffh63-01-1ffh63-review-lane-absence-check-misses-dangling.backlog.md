@@ -1,16 +1,8 @@
-- Id: 1ffh63
-- Status: done
-- Graduated-To: lanedangling
-- Set: 1ffh63
-- Priority: low
-- Work-Kind: followup
-- Summary: Plan kl18sz F-7 declared a replay source unsatisfiable without checking dangling objects, so a review can retire recoverable evidence
-
-## Workflow history
-- 2026-09-30 set (aw backlog): closed by aw oc run: IPD 7eqw67 executed (every IPD carrier is executed and this run executed .aw/records/plans/executed/20260929-lanedangling-01-7eqw67-find-a-torn-down-lane-s-commits-in-dangling-objects-before-d.ipd.md); evidence .aw/records/plans/executed/20260929-lanedangling-01-7eqw67-find-a-torn-down-lane-s-commits-in-dangling-objects-before-d.ipd.md
-- 2026-09-29 set (aw backlog): graduated by run run-20260928T235632Z-1358353: 7eqw67
-- 2026-09-22 created (aw backlog): Plan kl18sz F-7 declared a replay source unsatisfiable without checking dangling objects, so a review can retire recoverable evidence
-
+---
+id: 1ffh63
+status: done
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/1ffh63.jsonl; use `aw show 1ffh63`; agents read .aw/AGENT_QUICKSTART.md -->
 MEASURED 2026-09-23 while executing plan `kl18sz`.
 
 THE CLAIM. That plan's review finding F-7 (PR-001, a BLOCKER) states `aw/lane/8u6770` is 'ABSENT from all 125 lane branches', concludes the mandatory 13-file replay 'cannot be reconstructed from it', and re-points V-01 at a smaller 4-path substitute plus a labelled synthetic fallback.
@@ -24,3 +16,7 @@ WHY IT IS WORTH FILING RATHER THAN SHRUGGING AT. The finding's remedy WEAKENED a
 HONEST LIMITS. Dangling objects are LOCAL and expire: `git gc` prunes them (default 90 days for unreachable), they are not cloned, and another checkout of this repository may not have them. So a dangling commit is a legitimate replay source when it resolves and is NOT a durable archive, and any convention written here must say so rather than implying lane evidence is permanent.
 
 Raised by an executor during a non-interactive `aw oc run` turn.
+
+## Summary
+
+Plan kl18sz F-7 declared a replay source unsatisfiable without checking dangling objects, so a review can retire recoverable evidence

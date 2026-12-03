@@ -1,11 +1,9 @@
+---
+subject: rwvzqm
+subject_type: ipd
+---
+<!-- aw-managed: review metadata lives in .aw/records/meta/rwvzqm.jsonl; use aw show rwvzqm; agents read .aw/AGENT_QUICKSTART.md -->
 # Review findings: plan rwvzqm
-
-- Subject-Id: rwvzqm
-- Subject-Type: ipd
-- Reviewed-At: 2026-09-30
-- Reviewer: opencode/its_direct/pt3-claude-opus-5-1m-us
-- Verdict: APPROVE WITH REVISIONS APPLIED
-- Findings: PR-1101 (HIGH, fixed), PR-1102 (HIGH, fixed), PR-1103 (MEDIUM, fixed), PR-1104 (MEDIUM, fixed), PR-1105 (LOW, fixed)
 
 ## Round 1
 

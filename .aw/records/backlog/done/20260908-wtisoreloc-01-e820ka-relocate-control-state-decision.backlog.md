@@ -1,16 +1,8 @@
-- Id: e820ka
-- Status: done
-- Graduated-To: ctrlstate
-- Set: wtisoreloc
-- Priority: low
-- Work-Kind: followup
-- Summary: decide whether to relocate per-machine control state out of the repository at all, now that the state-fork defect it was bundled with is closed: wtiso Phase 4 (58ha43) was retired unlanded and has no successor
-
-## Workflow history
-- 2026-09-25 set (aw backlog): closed by aw oc run: IPD wmuu4k executed (every IPD carrier is executed and this run executed .aw/records/plans/executed/20260924-ctrlstate-01-wmuu4k-keep-per-machine-control-state-in-repo-and-gitignored-and-ig.ipd.md); evidence .aw/records/plans/executed/20260924-ctrlstate-01-wmuu4k-keep-per-machine-control-state-in-repo-and-gitignored-and-ig.ipd.md
-- 2026-09-25 graduated (aw set): graduated into ctrlstate plan wmuu4k (to-review): keep in-repo, fix the .aw/worktrees/ ignore gap
-- 2026-09-08 created (aw backlog): Carries forward Debt 1 of backlog ol8iyx, which plan 2iye0e deliberately does NOT graduate: the pointer-correction half is a defined change and became 2iye0e, while the relocation itself is an open DECISION and would have made that plan either implement an undecided design or do nothing. Filed so aw attention keeps seeing the debt instead of it living only in plan prose.
-
+---
+id: e820ka
+status: done
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/e820ka.jsonl; use `aw show e820ka`; agents read .aw/AGENT_QUICKSTART.md -->
 AN OPEN DECISION, NOT A DEFINED CHANGE. This is Debt 1 of backlog `ol8iyx`, split out so its
 pointer-correction sibling could be graduated cleanly. `ol8iyx` bundled two debts created by one
 retirement; plan `2iye0e` takes the stale-pointer half (a defined, mechanical edit), and this item
@@ -59,3 +51,7 @@ accessor, never a worktree-relative path) stays correct either way.
 
 NOT BLOCKING ANYTHING AND CARRYING NO RELEASE GATE. Nothing on `main` is broken by the absence, which
 is why `ol8iyx` carried no `Blocks-Release` and this item inherits none.
+
+## Summary
+
+decide whether to relocate per-machine control state out of the repository at all, now that the state-fork defect it was bundled with is closed: wtiso Phase 4 (58ha43) was retired unlanded and has no successor

@@ -37,10 +37,30 @@ def basis_dir(repo: Path) -> Path:
     return ipd_lifecycle.checkout_control_root(Path(repo)) / "state" / "review-basis"
 
 
-def contract_digest(text: str) -> str:
+def contract_digest(text: str, *, state: Optional[Any] = None) -> str:
     from agent_workflows import ipd_lifecycle
 
-    return ipd_lifecycle.frozen_region_digest(text)
+    return ipd_lifecycle.frozen_region_digest(text, state=state)
+
+
+def _read_plan_meta(
+    repo: Path, id6: str, text: str
+) -> tuple[Optional[str], Optional[str], Optional[Any]]:
+    """Return ``(status, plan_role, state)`` from companion metadata log, falling back to text."""
+    from agent_workflows import artifact_meta as _meta
+
+    try:
+        st = _meta.read(id6, project_context=_meta.legacy_context(Path(repo)))
+    except Exception:
+        st = None
+    if st is not None:
+        role = (st.fields or {}).get("plan_role")
+        return (st.status, str(role).strip() if role is not None else None, st)
+    status = _meta.read_mirror_status(text) or _meta.read_loose_status(text)
+    role = _meta.read_text(
+        _meta.metadata_region(text[:4096]), record_type="ipd"
+    ).fields.get("plan_role")
+    return (status, str(role).strip() if role is not None else None, None)
 
 
 @dataclass(frozen=True)
@@ -94,7 +114,6 @@ def provisional_targets(
     """The prerequisites of a review `item` that are satisfied ONLY because of the flag."""
     from agent_workflows import runner_shared as rs
     from agent_workflows import selectors
-    from agent_workflows.artifact_meta import read_loose_status
 
     out: List[Dict[str, str]] = []
     deps = item.get("dependencies") or ()
@@ -114,10 +133,14 @@ def provisional_targets(
                 text = dep_path.read_text(encoding="utf-8")
             except Exception:
                 continue
-            status = read_loose_status(text)
+            status, _role, st = _read_plan_meta(Path(repo), edge.id6, text)
             if status in PROVISIONAL_STATUSES:
                 out.append(
-                    {"id6": edge.id6, "digest": contract_digest(text), "status": status}
+                    {
+                        "id6": edge.id6,
+                        "digest": contract_digest(text, state=st),
+                        "status": status,
+                    }
                 )
     return out
 
@@ -170,7 +193,6 @@ def stale_bases(repo: Path, *, prune: bool = True) -> List[StaleBasis]:
     """
     from agent_workflows import runner_shared as rs
     from agent_workflows import selectors
-    from agent_workflows.artifact_meta import read_loose_status
 
     d = basis_dir(repo)
     if not d.is_dir():
@@ -190,9 +212,10 @@ def stale_bases(repo: Path, *, prune: bool = True) -> List[StaleBasis]:
             return target_cache[tid]
         try:
             text = rs.resolve_plan_path(Path(repo), "", tid).read_text(encoding="utf-8")
+            tstatus, _trole, tst = _read_plan_meta(Path(repo), tid, text)
             snapshot: Optional[tuple[Optional[str], str]] = (
-                read_loose_status(text),
-                contract_digest(text),
+                tstatus,
+                contract_digest(text, state=tst),
             )
         except Exception:
             snapshot = None
@@ -209,13 +232,16 @@ def stale_bases(repo: Path, *, prune: bool = True) -> List[StaleBasis]:
         except Exception:
             consumer_cache[cid] = (True, None)
             return (True, None)
-        cstatus = read_loose_status(text)
+        cstatus, crole, _cst = _read_plan_meta(Path(repo), cid, text)
         norm_status = str(cstatus or "").strip().lower()
         in_terminal_dir = any(part in TERMINAL_PLAN_DIRS for part in cpath.parts)
+        is_orchestrator = str(
+            crole or ""
+        ).strip().lower() == "orchestrator" or _is_orchestrator_text(text)
         is_non_reviewable = (
             in_terminal_dir
             or (norm_status in TERMINAL_CONSUMER_STATUSES)
-            or _is_orchestrator_text(text)
+            or is_orchestrator
         )
         res = (is_non_reviewable, norm_status or None)
         consumer_cache[cid] = res

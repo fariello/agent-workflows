@@ -1,10 +1,9 @@
+---
+subject: 9ifwdx
+subject_type: ipd
+---
+<!-- aw-managed: review metadata lives in .aw/records/meta/9ifwdx.jsonl; use aw show 9ifwdx; agents read .aw/AGENT_QUICKSTART.md -->
 # Review findings: ipd 9ifwdx
-
-- Subject-Id: 9ifwdx
-- Subject-Type: ipd
-- Reviewed-At: 2026-11-22
-- Reviewer: opencode/claude-opus-5.5
-- Verdict: APPROVE WITH REVISIONS APPLIED
 
 ## Round 1
 
@@ -104,7 +103,7 @@ The two `IPD-C802` em dashes are in the scaffold's validation-rule boilerplate (
 | ID | Severity | Scope | Area | Evidence | Finding | Remediation Risk | Decision | Resolution |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | F1 | HIGH | IN-SCOPE | R1 / Correctness | agent_workflows/plan_readiness.py:1540 `subject.startswith("plan-review:")`; agent_workflows/status_set.py:2546 `chore({label}): set status {target_status}`; plan E-01 | The baseline rule "latest human-attested approval commit" had no implementable definition. Approval commits do not carry a fixed subject, so extending the subject filter would almost never fire. | C:Low;U:Low;S:Low;F:Low;Overall:Low | FIXED | E-01 defines a blob-content rule bounded to commits after the last `plan-review:` commit, keeps the batch cost model, and excludes uncommitted approvals; V-01 tests a non-`plan-review:` subject. |
-| F2 | HIGH | UNDER-SCOPE | R1 / Spec sync | .aw/records/specs/implemented/20260726-1340-01-ipd-spec.spec.md:46; .aw/records/specs/approved/20260826-25kzda-01-25kzda-aw-run-deterministic-run-and-verify.spec.md:660-663 | The plan changes the spec-defined staleness baseline and adds a basis-record deletion condition, yet said no spec needed revision and did not list the specs in Scope-Paths. | C:Low;U:Low;S:Low;F:Low;Overall:Low | FIXED | both specs added to Scope-Paths; E-08 amends them with `aw specs note`; the Spec sync section says why. |
+| F2 | HIGH | UNDER-SCOPE | R1 / Spec sync | .aw/records/specs/implemented/20260726-rhchfc-01-rhchfc-ipd-spec.spec.md:46; .aw/records/specs/approved/20260826-25kzda-01-25kzda-aw-run-deterministic-run-and-verify.spec.md:660-663 | The plan changes the spec-defined staleness baseline and adds a basis-record deletion condition, yet said no spec needed revision and did not list the specs in Scope-Paths. | C:Low;U:Low;S:Low;F:Low;Overall:Low | FIXED | both specs added to Scope-Paths; E-08 amends them with `aw specs note`; the Spec sync section says why. |
 | F3 | MEDIUM | IN-SCOPE | R2 / R3 / Guard design | agent_workflows/status_set.py:3888 agent/json mutation requires `--yes`; plan E-02(d) | The bulk guard's non-interactive confirmation was `--yes`, which every agent or json mutation already passes, so the guard confirmed nothing. | C:Low;U:Low;S:Low;F:Low;Overall:Low | FIXED | E-06 adds `--accept-stale`, with a defined trigger, exit 1 refusal rule `status.bulk_stale_approval_unconfirmed`, a TTY prompt, actor recording, parser and `command_surface` declarations; V-06 tests it. |
 | F4 | MEDIUM | UNDER-SCOPE | R1 / Host awareness | agent_workflows/check_engine.py:4072; agent_workflows/ipd_lint.py:3022; agent_workflows/status_set.py:1641; agent_workflows/runner_profiles.py:1253 | Only one of three hardcoded `aw oc review` hint sites was in scope, and "repo/user configuration" named no real source (the project config has no default host). | C:Low;U:Low;S:Low;F:Low;Overall:Low | FIXED | E-07 adds `review_basis.rereview_host` backed by `default_runner` with an `oc` fallback on absent or broken stores, and applies it at all three sites; `ipd_lint.py` added to Scope-Paths. |
 | F5 | MEDIUM | IN-SCOPE | R1 / R3 / CLI design | agent_workflows/cli.py:4960 single positional `action_ref`; agent_workflows/review_basis.py:161 `stale_bases(prune=True)`; backlog i8dc07 OQ-02 | `aw show stale-reviews` had no dispatch rule, no flag declaration, an undefined selector set, and would have deleted basis records via the default prune inside a read-only view. | C:Low;U:Low;S:Low;F:Low;Overall:Low | FIXED | E-03 reserves the view name per OQ-02 Option A, mandates `prune=False`, defines output and exit codes, declares `--diff`, and defers selectors to `1iojci`; `command_surface.py` added to Scope-Paths. |

@@ -1,31 +1,17 @@
+---
+id: 8t28wj
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/8t28wj.jsonl; use `aw show 8t28wj`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Keep each Set's orchestrator with its children in aw partition, and refuse Sets that cannot finish
 
-- Date: 2026-10-10
-- Kind: child
-- Concern: `aw partition -t plans` splits a Set's orchestrator into a different shard from that Set's children, and admits an orchestrator whose Set has a child that no shard can execute. Either way the orchestrator is guaranteed to end `fail-depend` (`children-not-in-this-run`). Measured 2026-10-09: one `aw partition -n 3` produced three parallel runs in which five orchestrators failed this way (backlog `cwf2bo`).
-- Scope: In `agent_workflows/partition.py`: (1) treat Set membership as a clustering edge, so an orchestrator and every UNFINISHED child of its Set land in ONE shard; (2) before partitioning, classify every Set that has a selected member AND an orchestrator on disk, and REFUSE (exit 2, no commands emitted) when such a Set cannot finish in this batch, naming each blocking child, its status, and the exact command that fixes it; (3) add one opt-in flag, `--allow-partial-sets`, under which the RUNNABLE children of such a Set are emitted and its orchestrator is still never emitted; (4) render every refusal and warning in color through the existing `Term`; (5) make a SETID selector skip the Set's already-finished members instead of erroring, so "select the Set by its setid" is a usable fix. Plus tests, the command's help text, and a CHANGELOG entry. No change to the runners, to retirement, or to non-plan types; Sets with no orchestrator partition exactly as today.
-- Scope-Paths: agent_workflows/partition.py, agent_workflows/cli.py, tests/test_partition.py, tests/test_partition_set_cohesion.py, CHANGELOG.md
-- Item-Dependencies: none
-- Status: executed
-- Readiness: go-pending-approval
-- Work-Kind: bug
-- Priority: high
-- From-Backlog: cwf2bo
-- Blocks-Release: next
-- Set: partset
-- Order: 1
-- Highest E allocated: 08
-- Author: opencode model=its_direct/pt3-claude-opus-5.5-1m-us
-- Id: 8t28wj
+## Concern
 
-## Workflow history
-- 2026-10-13 executed (aw agy run model=Gemini-3.8-Flash-High): aw agy run self-finalize: 8t28wj verified (set partset, attempt 1). [Scope reconciliation - in-scope-unmodified tests/test_partition.py: declared-but-unmodified (auto-acknowledged by aw agy run)]
-- 2026-10-12 approved (aw set): status set to approved
-- 2026-10-12 reviewed (aw set): /plan-review: APPROVE WITH REVISIONS APPLIED; PR-001..PR-010
-- 2026-10-12 /plan-review (opencode model=its_direct/pt3-claude-opus-5.5-1m-us): APPROVE WITH REVISIONS APPLIED; PR-001..PR-010 fixed (review record 20261010-partset-01-8t28wj)
-- 2026-10-11 to-review (aw set): authored from backlog cwf2bo on the maintainer's instruction, with the incomplete-Set policy decided by the maintainer (OQ-01)
+`aw partition -t plans` splits a Set's orchestrator into a different shard from that Set's children, and admits an orchestrator whose Set has a child that no shard can execute. Either way the orchestrator is guaranteed to end `fail-depend` (`children-not-in-this-run`). Measured 2026-10-09: one `aw partition -n 3` produced three parallel runs in which five orchestrators failed this way (backlog `cwf2bo`).
 
-- 2026-10-11 draft (opencode model=its_direct/pt3-claude-opus-5.5-1m-us): created.
+## Scope
+
+In `agent_workflows/partition.py`: (1) treat Set membership as a clustering edge, so an orchestrator and every UNFINISHED child of its Set land in ONE shard; (2) before partitioning, classify every Set that has a selected member AND an orchestrator on disk, and REFUSE (exit 2, no commands emitted) when such a Set cannot finish in this batch, naming each blocking child, its status, and the exact command that fixes it; (3) add one opt-in flag, `--allow-partial-sets`, under which the RUNNABLE children of such a Set are emitted and its orchestrator is still never emitted; (4) render every refusal and warning in color through the existing `Term`; (5) make a SETID selector skip the Set's already-finished members instead of erroring, so "select the Set by its setid" is a usable fix. Plus tests, the command's help text, and a CHANGELOG entry. No change to the runners, to retirement, or to non-plan types; Sets with no orchestrator partition exactly as today.
 
 ## Goal
 

@@ -1,11 +1,13 @@
+---
+subject: wao266
+subject_type: ipd
+---
+<!-- aw-managed: review metadata lives in .aw/records/meta/wao266.jsonl; use aw show wao266; agents read .aw/AGENT_QUICKSTART.md -->
 # Review: wire the run ownership trailers the runner already writes nothing into, child wao266 (Set runtrailwire)
 
-- Subject-Id: wao266
-- Subject-Type: ipd
-- Reviewed-At: 2026-09-10
-- Reviewer: opencode its_direct/pt3-claude-opus-5-1m-us
-- Verdict: APPROVE WITH REVISIONS APPLIED
-- Readiness: go-pending-approval
+## Readiness
+
+go-pending-approval
 
 ## Round 1
 

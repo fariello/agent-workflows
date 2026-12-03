@@ -1,29 +1,17 @@
+---
+id: 3jg79f
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/3jg79f.jsonl; use `aw show 3jg79f`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: aw runs non-empty --agent stream and refusals emit aw.agent/v1 records
 
-- Date: 2026-10-14
-- Kind: child
-- Concern: `aw runs --agent` and `aw runs list --agent` emit unenveloped JSON dicts on non-empty streams (plus an invalid `{"kind": "excluded_runs"}` pseudo-record when runs are excluded by filters and zero bytes on `--issues --agent` with no issues), and emit unenveloped `{"error": ..., "exit_code": 2}` payloads on `--agent` and `--json` for the three `--summary-only` flag conflicts and invalid `--since` specs.
-- Scope: Wrap all `run_viewer.run_viewer_cli` `--agent` stream branches (`default`, `--latest-only`, `--summary-only`, `--issues`) in validated `aw.agent/v1` `kind: "item"` records followed by a validated terminal `kind: "summary"` record carrying `excluded_runs`, `findings`, and `filters`, and convert the four usage/flag-conflict/`--since` refusal branches to emit validated `aw.agent/v1` `kind: "error"` records (`outcome: "cannot-run"`, `exit: 2`) under `--agent` and `--json`, and make the shared `_issue_records` builder emit repo-relative `actual_path` / `collisions` strings (a declared `--json` change, E-06).
-- Scope-Paths: agent_workflows/run_viewer.py, tests/test_run_viewer.py, docs/cli-output-contract.md, CHANGELOG.md, .aw/records/plans/pending/20261014-4d3ynu-01-3jg79f-aw-runs-non-empty-agent-stream-and-refusals-emit-aw-agent-v1.ipd.md
-- Item-Dependencies: none
-- Status: executed
-- Readiness: go-pending-approval
-- Work-Kind: bug
-- Priority: low
-- From-Backlog: 4d3ynu
-- Blocks-Release: next
-- Set: 4d3ynu
-- Order: 1
-- Highest E allocated: 06
-- Author: Antigravity
-- Id: 3jg79f
+## Concern
 
-## Workflow history
-- 2026-10-16 executed (aw agy run model=Gemini-3.8-Flash-High): aw agy run self-finalize: 3jg79f verified (set 4d3ynu, attempt 1).
-- 2026-10-15 approved (aw set): status set to approved
-- 2026-10-15 reviewed (aw set): /plan-review (opencode/its_direct/pt3-claude-opus-5.5-1m-us): APPROVE WITH REVISIONS APPLIED; PR-001, PR-002, PR-003, PR-004, PR-005, PR-006, PR-007
+`aw runs --agent` and `aw runs list --agent` emit unenveloped JSON dicts on non-empty streams (plus an invalid `{"kind": "excluded_runs"}` pseudo-record when runs are excluded by filters and zero bytes on `--issues --agent` with no issues), and emit unenveloped `{"error": ..., "exit_code": 2}` payloads on `--agent` and `--json` for the three `--summary-only` flag conflicts and invalid `--since` specs.
 
-- 2026-10-14 to-review (Antigravity): created from backlog item 4d3ynu, ready for review.
+## Scope
+
+Wrap all `run_viewer.run_viewer_cli` `--agent` stream branches (`default`, `--latest-only`, `--summary-only`, `--issues`) in validated `aw.agent/v1` `kind: "item"` records followed by a validated terminal `kind: "summary"` record carrying `excluded_runs`, `findings`, and `filters`, and convert the four usage/flag-conflict/`--since` refusal branches to emit validated `aw.agent/v1` `kind: "error"` records (`outcome: "cannot-run"`, `exit: 2`) under `--agent` and `--json`, and make the shared `_issue_records` builder emit repo-relative `actual_path` / `collisions` strings (a declared `--json` change, E-06).
 
 ## Goal
 

@@ -1,30 +1,17 @@
+---
+id: s2tn4q
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/s2tn4q.jsonl; use `aw show s2tn4q`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Make a tool identity mismatch fail only the item instead of aborting the run
 
-- Date: 2026-10-12
-- Kind: child
-- Concern: Both host drivers still ABORT THE WHOLE RUN when the nested-`aw` tool-identity probe mismatches. `oc_runipd.run_queue` and `agy_runipd.run_queue` each carry `except ToolIdentityError: ... save_state(run_dir, state); raise` (comment "RUN-FATAL") ahead of the item-local `except DriverError`, and `runner_shared.assert_child_tool_identity` raises with the text "ABORTING RUN: nested `aw` tool-identity mismatch ... This is run-fatal by design". The maintainer ruled on 2026-10-08 (`tb6lw3` OQ-02, Option B) that the abort set is "Corrupt run ledger" ONLY and that a tool identity error is an ITEM failure, and amended spec `25kzda` 4.1 accordingly; this backlog item (`03y5g6`, `Blocks-Release: next`) is the named carrier for the code change, and Set `fixfirst` (`lxb1ew` criteria 4 and 5, `iksylm` E-04 (c)) currently records the shipped abort as the one permitted divergence from the spec.
-- Scope: Replace the run-fatal arm in BOTH `run_queue` loops with one shared item-local handler (`runner_shared`) that marks only the offending item failed (`fail-gate`, refusal code `tool-identity-mismatch`), closes its open attempt, records an event, and lets the loop continue so `cascade_dependency_blocked` stops its dependents and independent items still dispatch; reword the `ToolIdentityError` message so it no longer claims to abort; update the existing tests that assert or rely on the abort; add behavioral tests on both hosts; update the stale run-fatal comments; record the change in the CHANGELOG, in spec `25kzda`'s history, and in the stale C-10 row of to-review spec `llbr2b`. The tool-identity PROBE itself (what it compares, when it runs, its memo) is unchanged.
-- Scope-Paths: agent_workflows/runner_shared.py, agent_workflows/oc_runipd.py, agent_workflows/agy_runipd.py, tests/test_tool_identity_item_failure.py, tests/test_agy_runipd_cli.py, tests/test_action_table_runner_parity.py, CHANGELOG.md, .aw/records/specs/approved/20260826-25kzda-01-25kzda-aw-run-deterministic-run-and-verify.spec.md, .aw/records/specs/to-review/20260920-llbr2b-01-llbr2b-lifecycle-automation-policy.spec.md, .aw/records/plans/pending/20261012-toolidfail-01-s2tn4q-make-a-tool-identity-mismatch-fail-only-the-item-instead-of.ipd.md
-- Item-Dependencies: none
-- Status: executed
-- Readiness: go-pending-approval
-- Work-Kind: bug
-- Priority: medium
-- From-Backlog: 03y5g6
-- Blocks-Release: next
-- Set: toolidfail
-- Order: 1
-- Highest E allocated: 08
-- Author: opencode/its_direct/pt3-claude-opus-5.5-1m-us
-- Id: s2tn4q
+## Concern
 
-## Workflow history
-- 2026-10-13 executed (aw agy run model=Gemini-3.8-Flash-High): aw agy run self-finalize: s2tn4q verified (set toolidfail, attempt 1).
-- 2026-10-12 approved (aw set): status set to approved
-- 2026-10-12 reviewed (opencode model=its_direct/pt3-claude-opus-5.5-1m-us): /plan-review (opencode model=its_direct/pt3-claude-opus-5.5-1m-us): APPROVE WITH REVISIONS APPLIED; PR-001..PR-010. Record: .aw/records/reviews/20261012-toolidfail-01-s2tn4q-make-a-tool-identity-mismatch-fail-only-the-item-instead-of.review.md
+Both host drivers still ABORT THE WHOLE RUN when the nested-`aw` tool-identity probe mismatches. `oc_runipd.run_queue` and `agy_runipd.run_queue` each carry `except ToolIdentityError: ... save_state(run_dir, state); raise` (comment "RUN-FATAL") ahead of the item-local `except DriverError`, and `runner_shared.assert_child_tool_identity` raises with the text "ABORTING RUN: nested `aw` tool-identity mismatch ... This is run-fatal by design". The maintainer ruled on 2026-10-08 (`tb6lw3` OQ-02, Option B) that the abort set is "Corrupt run ledger" ONLY and that a tool identity error is an ITEM failure, and amended spec `25kzda` 4.1 accordingly; this backlog item (`03y5g6`, `Blocks-Release: next`) is the named carrier for the code change, and Set `fixfirst` (`lxb1ew` criteria 4 and 5, `iksylm` E-04 (c)) currently records the shipped abort as the one permitted divergence from the spec.
 
-- 2026-10-12 draft (opencode/its_direct/pt3-claude-opus-5.5-1m-us): created.
-- 2026-10-12 to-review (opencode/its_direct/pt3-claude-opus-5.5-1m-us): authored from backlog 03y5g6; abort arms, raise site, and dependent tests measured at authoring HEAD 59cc98897.
+## Scope
+
+Replace the run-fatal arm in BOTH `run_queue` loops with one shared item-local handler (`runner_shared`) that marks only the offending item failed (`fail-gate`, refusal code `tool-identity-mismatch`), closes its open attempt, records an event, and lets the loop continue so `cascade_dependency_blocked` stops its dependents and independent items still dispatch; reword the `ToolIdentityError` message so it no longer claims to abort; update the existing tests that assert or rely on the abort; add behavioral tests on both hosts; update the stale run-fatal comments; record the change in the CHANGELOG, in spec `25kzda`'s history, and in the stale C-10 row of to-review spec `llbr2b`. The tool-identity PROBE itself (what it compares, when it runs, its memo) is unchanged.
 
 ## Goal
 

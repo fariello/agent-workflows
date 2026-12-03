@@ -1,35 +1,19 @@
+---
+id: zgxig2
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/zgxig2.jsonl; use `aw show zgxig2`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Validate v2 log-backed specs against artifact_meta state in attention
-
-- Date: 2026-11-21
-- Kind: child
-- Concern: `agent_workflows/attention.py::_spec_record` calls legacy `agent_workflows/specs.py::validate_spec(path, text)` unconditionally on every specification file, even when `state` comes from a migrated metadata-v2 event log (`meta/<id6>.jsonl`). After `aw migrate metadata --apply` strips `- Status:`, gate bullets, `- Priority:`, `- Work-Kind:`, and `## Workflow history` into `meta/<id6>.jsonl`, `specs.validate_spec` parses the stripped Markdown body and emits false `attention.missing-status`, `attention.history-missing`, and `attention.gate-missing` violations on every migrated specification. Measured during IPD `60mazt`, this caused 100 false violations across all 50 migrated specifications on a disposable clone of this repository and failed the `no_sidecar`, `mixed_layout`, and `legacy_agents_layout` AC-42 corpus tests, blocking `60mazt`, `5qyba0` rehearsal, and `cxxmyv` cutover.
-- Scope: Add a pure state-aware specification validator `agent_workflows/specs.py::validate_spec_state` and route `agent_workflows/attention.py::_spec_record` through it when a specification is backed by a metadata-v2 event log (`agent_workflows/artifact_meta.py::_storage_format` returning `"log"` for `meta/<id6>.jsonl`, falling back to `state.created_at` or `state.updated_at` only when `project_context` is absent). Validate status enum membership, deferred gate rules (`gate_kind`, `gate_ref`, `gate_summary`), optional descriptive safety (`scope` and `summary` defensively when present in `state.fields`), optional `priority` and `work_kind` vocabularies, and workflow history presence (`has_history=bool(lha)` from `agent_workflows/attention.py::_last_history_at_for_state`) while keeping legacy Markdown specification validation via `agent_workflows/specs.py::validate_spec` unchanged. Add behavioral regression tests in `tests/test_readers_attention.py` covering migrated and newly created v2 specifications (valid approved, freshly created `op: "create"`, deferred with valid/missing/malformed gate and unsafe `gate_summary`, non-deferred with gate, checkpoint-only missing history, unknown status, invalid `priority`/`work_kind`) alongside legacy Markdown specifications. EXCLUDES: status-less research conversion (`fnabjy` / `s4utmv`), `aw migrate metadata` conversion code, non-`attention` direct callers of `agent_workflows/specs.py::validate_spec` (`agent_workflows/specs.py::run_check`, `agent_workflows/check_engine.py::_check_type_contracts`, `agent_workflows/status_set.py`, `agent_workflows/runner_shared.py`), and modifying `tests/test_m0001_any_repo.py` (`60mazt`).
-- Scope-Paths: agent_workflows/attention.py, agent_workflows/specs.py, tests/test_readers_attention.py, .aw/records/plans/pending/20261121-0dsjzl-01-zgxig2-validate-v2-log-backed-specs-against-artifact-meta-state-in.ipd.md
-- Item-Dependencies: none
-- Status: executed
-- Readiness: go-pending-approval
-- Review-Depth: standard
-- Short-Description: Validate log-backed specs from artifact_meta state and history in attention._spec_record instead of parsing stripped Markdown bullets.
-- Work-Kind: bug
-- Priority: high
-- From-Backlog: 0dsjzl
-- From-Spec: 4sd62s
-- Blocks-Release: next
-- Set: 0dsjzl
-- Order: 1
-- Highest E allocated: 03
-- Author: antigravity/gemini
-- Id: zgxig2
 
 > Write and proofread this plan per the technical writing standard, `.aw/system/workflows/technical-writing/technical-writing.md` (`.agents/workflows/technical-writing/technical-writing.md` in a legacy-layout install), including requirement 12 (diagrams).
 
-## Workflow history
+## Concern
 
-- 2026-11-21 executed (aw agy run model=Gemini-4-Neon-High): aw agy run self-finalize: zgxig2 verified (set 0dsjzl, attempt 2).
-- 2026-11-21 reviewed (aw set): APPROVE WITH REVISIONS APPLIED; PR-001..PR-006 FIXED
-- 2026-11-21 /plan-review (antigravity/gemini-4-neon-high): APPROVE WITH REVISIONS APPLIED; PR-001..PR-006 FIXED; review record .aw/records/reviews/20261121-0dsjzl-01-zgxig2-validate-v2-log-backed-specs-against-artifact-meta-state-in.review.md
-- 2026-11-21 to-review (aw set): Authored review-ready child plan graduated from backlog 0dsjzl
-- 2026-11-21 draft (antigravity/gemini): created.
+`agent_workflows/attention.py::_spec_record` calls legacy `agent_workflows/specs.py::validate_spec(path, text)` unconditionally on every specification file, even when `state` comes from a migrated metadata-v2 event log (`meta/<id6>.jsonl`). After `aw migrate metadata --apply` strips `- Status:`, gate bullets, `- Priority:`, `- Work-Kind:`, and `## Workflow history` into `meta/<id6>.jsonl`, `specs.validate_spec` parses the stripped Markdown body and emits false `attention.missing-status`, `attention.history-missing`, and `attention.gate-missing` violations on every migrated specification. Measured during IPD `60mazt`, this caused 100 false violations across all 50 migrated specifications on a disposable clone of this repository and failed the `no_sidecar`, `mixed_layout`, and `legacy_agents_layout` AC-42 corpus tests, blocking `60mazt`, `5qyba0` rehearsal, and `cxxmyv` cutover.
+
+## Scope
+
+Add a pure state-aware specification validator `agent_workflows/specs.py::validate_spec_state` and route `agent_workflows/attention.py::_spec_record` through it when a specification is backed by a metadata-v2 event log (`agent_workflows/artifact_meta.py::_storage_format` returning `"log"` for `meta/<id6>.jsonl`, falling back to `state.created_at` or `state.updated_at` only when `project_context` is absent). Validate status enum membership, deferred gate rules (`gate_kind`, `gate_ref`, `gate_summary`), optional descriptive safety (`scope` and `summary` defensively when present in `state.fields`), optional `priority` and `work_kind` vocabularies, and workflow history presence (`has_history=bool(lha)` from `agent_workflows/attention.py::_last_history_at_for_state`) while keeping legacy Markdown specification validation via `agent_workflows/specs.py::validate_spec` unchanged. Add behavioral regression tests in `tests/test_readers_attention.py` covering migrated and newly created v2 specifications (valid approved, freshly created `op: "create"`, deferred with valid/missing/malformed gate and unsafe `gate_summary`, non-deferred with gate, checkpoint-only missing history, unknown status, invalid `priority`/`work_kind`) alongside legacy Markdown specifications. EXCLUDES: status-less research conversion (`fnabjy` / `s4utmv`), `aw migrate metadata` conversion code, non-`attention` direct callers of `agent_workflows/specs.py::validate_spec` (`agent_workflows/specs.py::run_check`, `agent_workflows/check_engine.py::_check_type_contracts`, `agent_workflows/status_set.py`, `agent_workflows/runner_shared.py`), and modifying `tests/test_m0001_any_repo.py` (`60mazt`).
 
 ## Goal
 

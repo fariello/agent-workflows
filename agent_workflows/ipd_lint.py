@@ -220,6 +220,7 @@ class ParsedDoc(NamedTuple):
     size_assessment: Optional[str]
     history_lines: List[Tuple[int, str]]
     gate_lines: List[Tuple[int, str]] = []
+    log_format: bool = False
 
 
 _FENCE_RE = re.compile(r"^(\s*)(```|~~~)")
@@ -414,7 +415,11 @@ def _read_state_status(
 ) -> Optional[str]:
     """Read the raw status string from ``artifact_meta.State`` (or ``doc.meta_fields`` when absent)."""
     if state is not None:
-        if fence_guard and "Status" not in doc.meta_fields:
+        if (
+            fence_guard
+            and not getattr(doc, "log_format", False)
+            and "Status" not in doc.meta_fields
+        ):
             return None
         raw = getattr(state, "legacy_raw_status", None)
         if raw is None:
@@ -516,6 +521,7 @@ def _structural_lines(
 _STATE_FIELD_TO_META: Tuple[Tuple[str, str], ...] = (
     ("plan_role", "Kind"),
     ("author", "Author"),
+    ("highest_e_allocated", S.META_WATERMARK),
     ("approval", S.META_APPROVAL),
     ("scope_paths", S.META_SCOPE_PATHS),
     ("item_dependencies", S.META_ITEM_DEPENDENCIES),
@@ -533,6 +539,158 @@ _STATE_FIELD_TO_META: Tuple[Tuple[str, str], ...] = (
     ("review_depth", S.META_REVIEW_DEPTH),
     ("short_description", S.META_SHORT_DESCRIPTION),
 )
+
+_COMPACT_DATE_RE = re.compile(r"^(\d{4})(\d{2})(\d{2})$")
+_FILENAME_DATE_PREFIX_RE = re.compile(r"^(\d{4})(\d{2})(\d{2})(?:[-_.]|$)")
+_YAML_MIRROR_KEY_RE = re.compile(r"^(id|status)\s*:\s*(.*)$")
+
+
+def _has_yaml_mirror(text: str) -> bool:
+    """True when ``text`` opens with a YAML front-matter block carrying ``id`` or ``status``."""
+    lines = (text or "").splitlines()
+    if not lines or lines[0].strip() != "---":
+        return False
+    has_key = False
+    for line in lines[1:]:
+        if line.strip() == "---":
+            return has_key
+        if _YAML_MIRROR_KEY_RE.match(line.strip()):
+            has_key = True
+    return False
+
+
+def _normalize_date_candidate(raw: Any) -> Optional[str]:
+    """Normalize a date string (converting compact ``YYYYMMDD`` to ``YYYY-MM-DD``), or None."""
+    if raw is None:
+        return None
+    s = str(raw).strip()
+    if not s:
+        return None
+    m = _COMPACT_DATE_RE.match(s)
+    if m:
+        return f"{m.group(1)}-{m.group(2)}-{m.group(3)}"
+    return s
+
+
+def _date_from_filename(raw_path: Any) -> Optional[str]:
+    """Extract a leading ``YYYYMMDD`` filename prefix formatted as ``YYYY-MM-DD``, or None."""
+    if raw_path is None:
+        return None
+    name = Path(str(raw_path)).name
+    m = _FILENAME_DATE_PREFIX_RE.match(name)
+    if not m:
+        return None
+    return f"{m.group(1)}-{m.group(2)}-{m.group(3)}"
+
+
+def _resolve_state_date(
+    state: Optional[Any], *, path: Optional[Path] = None
+) -> Optional[str]:
+    """Resolve a plan's logical ``Date`` from ``artifact_meta.State`` and optional ``path``.
+
+    Fallback order (post-cutover plans carry no ``created_day`` or ``filename_date``):
+    ``state.created_day`` -> ``state.fields.get("date")`` -> ``state.filename_date`` ->
+    filename ``YYYYMMDD`` prefix from ``state.path`` or ``path`` -> ``state.created_at[:10]``.
+    """
+    if state is None:
+        return _date_from_filename(path)
+    cand = _normalize_date_candidate(getattr(state, "created_day", None))
+    if cand is not None:
+        return cand
+    st_fields = getattr(state, "fields", None)
+    if isinstance(st_fields, dict):
+        cand = _normalize_date_candidate(st_fields.get("date"))
+        if cand is not None:
+            return cand
+    cand = _normalize_date_candidate(getattr(state, "filename_date", None))
+    if cand is not None:
+        return cand
+    cand = _date_from_filename(getattr(state, "path", None))
+    if cand is not None:
+        return cand
+    cand = _date_from_filename(path)
+    if cand is not None:
+        return cand
+    created_at = getattr(state, "created_at", None)
+    if isinstance(created_at, str):
+        s = created_at.strip()
+        if len(s) >= 10:
+            return s[:10]
+    return None
+
+
+def _format_dep_entry(entry: Any) -> str:
+    """Format one structured ``item_dependencies`` edge dict or token as canonical edge text."""
+    if isinstance(entry, dict):
+        raw = entry.get("raw")
+        if raw:
+            return str(raw)
+        cond = entry.get("condition")
+        tid6 = entry.get("target_id6")
+        ttype = entry.get("target_type")
+        req_st = entry.get("required_status")
+        if cond == "executed" and tid6:
+            return f"executed:{tid6}"
+        if cond == "exists" and ttype and tid6:
+            return f"exists:{ttype}:{tid6}"
+        if cond == "state" and ttype and req_st and tid6:
+            return f"state:{ttype}:{req_st}:{tid6}"
+    return str(entry)
+
+
+def _format_state_meta_value(
+    st_key: str, val: Any, st_fields: Dict[str, Any]
+) -> Optional[str]:
+    """Convert a ``State.fields`` value to its logical metadata string, or None when absent."""
+    if st_key == "item_dependencies":
+        if val is None:
+            dep_decl = st_fields.get("dependency_declaration")
+            if dep_decl in (S.ITEM_DEPENDENCIES_NONE, S.ITEM_DEPENDENCIES_UNRESOLVED):
+                return str(dep_decl)
+            return None
+        if isinstance(val, list):
+            if not val:
+                dep_decl = st_fields.get("dependency_declaration")
+                if dep_decl in (
+                    S.ITEM_DEPENDENCIES_NONE,
+                    S.ITEM_DEPENDENCIES_UNRESOLVED,
+                ):
+                    return str(dep_decl)
+                return ""
+            return ", ".join(_format_dep_entry(x) for x in val)
+        if isinstance(val, str):
+            return val
+        return str(val)
+    if val is None:
+        return None
+    if isinstance(val, str):
+        return val
+    if isinstance(val, list):
+        return ", ".join(str(x) for x in val)
+    return str(val)
+
+
+def _extract_body_section_text(
+    struct: Sequence[Tuple[int, str]], heading_title: str
+) -> Optional[str]:
+    """Return joined non-empty structural lines under ``## <heading_title>``, or None."""
+    collecting = False
+    collected: List[str] = []
+    for _lineno, raw in struct:
+        mh = _H2_RE.match(raw)
+        if mh:
+            if collecting:
+                break
+            if mh.group(1).strip() == heading_title:
+                collecting = True
+            continue
+        if collecting:
+            stripped = raw.strip()
+            if stripped:
+                collected.append(stripped)
+    if not collected:
+        return None
+    return " ".join(collected)
 
 
 def _parse_metadata_slice(
@@ -554,12 +712,16 @@ def _overlay_state_into_meta_fields(
     state: Any,
     *,
     authoritative_keys_only: bool = False,
+    allow_yaml_mirror: bool = False,
+    path: Optional[Path] = None,
 ) -> Dict[str, str]:
     """Overlay ``artifact_meta.State`` fields onto parsed ``meta_fields``.
 
     When ``authoritative_keys_only`` is True (in-memory ``read_text`` fallback), only keys
     already recognized in the fence-aware structural metadata slice are overwritten so fenced
-    or YAML-front-matter bullets cannot leak into structure. For a tracked cached ``State`` or
+    or YAML-front-matter bullets cannot leak into structure — except that when
+    ``allow_yaml_mirror`` is True (a post-cutover YAML front-matter mirror with no bullet block),
+    the two-key mirror's ``id`` and ``status`` are overlaid. For a tracked cached ``State`` or
     an explicit caller-supplied ``State``, all non-None fields carried by ``state`` apply.
     """
     if state is None:
@@ -573,37 +735,39 @@ def _overlay_state_into_meta_fields(
         if authoritative_keys_only and meta_key not in out:
             continue
         val = st_fields.get(st_key)
-        if val is None:
+        formatted = _format_state_meta_value(st_key, val, st_fields)
+        if formatted is None:
             continue
-        if isinstance(val, str):
-            out[meta_key] = val
-        elif isinstance(val, list):
-            out[meta_key] = ", ".join(str(x) for x in val)
-        else:
-            out[meta_key] = str(val)
+        out[meta_key] = formatted
 
     raw_status = getattr(state, "legacy_raw_status", None)
     if raw_status is None:
         raw_status = getattr(state, "status", None)
-    if raw_status is not None and (not authoritative_keys_only or "Status" in out):
+    if raw_status is not None and (
+        not authoritative_keys_only or allow_yaml_mirror or "Status" in out
+    ):
         out["Status"] = str(raw_status)
 
     st_id6 = getattr(state, "id6", None)
     if st_id6 and not getattr(state, "id_derived", False):
-        if not authoritative_keys_only or "Id" in out:
+        if not authoritative_keys_only or allow_yaml_mirror or "Id" in out:
             if "Id" not in out or S._core.is_valid_id6(out["Id"].strip()):
                 out["Id"] = str(st_id6)
 
     if not authoritative_keys_only:
-        st_date = st_fields.get("date")
-        if st_date is not None:
-            out["Date"] = str(st_date)
+        resolved_date = _resolve_state_date(state, path=path)
+        if resolved_date is not None:
+            out["Date"] = resolved_date
         raw_set = getattr(state, "legacy_raw_set", None)
         if "Set" not in out:
             if raw_set is not None:
                 out["Set"] = str(raw_set)
-            elif not meta_fields and getattr(state, "set_id", None):
-                out["Set"] = str(state.set_id)
+            elif not meta_fields:
+                set_val = getattr(state, "set_id", None)
+                if set_val is None:
+                    set_val = st_fields.get("set")
+                if set_val is not None and str(set_val).strip():
+                    out["Set"] = str(set_val)
         if "Order" not in out and not meta_fields:
             ord_val = getattr(state, "order_nn", None)
             if ord_val is None:
@@ -637,6 +801,10 @@ def _meta_context_and_state_map(
 
     ctx = _proj_ctx.resolve_project_context(target_repo=str(repo_root))
     records_root = Path(ctx.logical_roots["records"])
+    in_tree_records = repo_root / ".aw" / "records"
+    if not records_root.is_dir() and in_tree_records.is_dir():
+        ctx = _meta.legacy_context(repo_root)
+        records_root = Path(ctx.logical_roots["records"])
     scan_repo = _meta._scan_repo_root(ctx, records_root)
     has_tree = records_root.is_dir() or (
         scan_repo is not None
@@ -702,6 +870,45 @@ def _lookup_tracked_state(path: Path) -> Tuple[Optional[Any], Optional[Any]]:
         st = state_map.get(resolved)
         if st is not None:
             return st, ctx
+        ctx_rec_res = (
+            Path(ctx.logical_roots["records"]).resolve() if ctx is not None else None
+        )
+        for alt_records in (repo_root / ".aw" / "records", repo_root / "records"):
+            if not alt_records.is_dir():
+                continue
+            alt_res = alt_records.resolve()
+            if ctx_rec_res != alt_res and resolved.is_relative_to(alt_res):
+                from agent_workflows import artifact_meta as _meta
+
+                leg_ctx = _meta.legacy_context(repo_root)
+                alt_ctx = type(
+                    "_AltRecordsPlanCtx",
+                    (),
+                    {
+                        "logical_roots": {
+                            **leg_ctx.logical_roots,
+                            "records": str(alt_res),
+                        },
+                        "physical_classes": getattr(leg_ctx, "physical_classes", {}),
+                        "repo_root": getattr(leg_ctx, "repo_root", repo_root.resolve()),
+                        "target_repo": getattr(leg_ctx, "target_repo", None),
+                    },
+                )()
+                with _meta.scan_once(), _meta.ephemeral_if_uninitialized():
+                    res = _meta.query(
+                        type="ipd", project_context=alt_ctx, include_fields=True
+                    )
+                    for cand_st in res.rows:
+                        if not cand_st.path or not cand_st.id6:
+                            continue
+                        try:
+                            cand_p = _meta.source_path(
+                                cand_st.path, alt_res, repo_root.resolve()
+                            ).resolve()
+                        except Exception:
+                            continue
+                        if cand_p == resolved:
+                            return cand_st, alt_ctx
     except Exception:
         return None, None
     return None, None
@@ -759,6 +966,7 @@ def parse(
     *,
     state: Optional[Any] = None,
     _state_from_read_text: bool = False,
+    path: Optional[Path] = None,
 ) -> ParsedDoc:
     """Parse an IPD into its structural pieces, fence-aware. Never raises on ordinary content."""
     src = text or ""
@@ -780,11 +988,31 @@ def parse(
         if raw.startswith("## ") and _H2_RE.match(raw):
             break
         meta_slice.append(raw)
-    meta_fields, meta_errors = _parse_metadata_slice(meta_slice)
+    raw_meta_fields, meta_errors = _parse_metadata_slice(meta_slice)
+    has_bullets = bool(raw_meta_fields)
+    has_yaml_mirror = _has_yaml_mirror(text)
+    allow_yaml_mirror = (not has_bullets) and has_yaml_mirror
+    is_log_format = (not has_bullets) and (
+        (state is not None and not _state_from_read_text) or has_yaml_mirror
+    )
+    meta_fields = raw_meta_fields
     if state is not None:
         meta_fields = _overlay_state_into_meta_fields(
-            meta_fields, state, authoritative_keys_only=_state_from_read_text
+            raw_meta_fields,
+            state,
+            authoritative_keys_only=_state_from_read_text,
+            allow_yaml_mirror=allow_yaml_mirror,
+            path=path,
         )
+    # Extract optional post-cutover ## Concern / ## Scope body sections AFTER State overlay
+    # so `raw_meta_fields` remains empty during overlay and Set/Order overlay from
+    # state.set_id / state.order_nn stays intact.
+    if not has_bullets:
+        for section_name in ("Concern", "Scope"):
+            if section_name not in meta_fields:
+                body_val = _extract_body_section_text(struct, section_name)
+                if body_val is not None:
+                    meta_fields[section_name] = body_val
 
     # Walk leaves within the execution + validation sections (identified by H2 title).
     exec_title = S.H_EXECUTION
@@ -971,6 +1199,7 @@ def parse(
         size_assessment=size_assessment,
         history_lines=history_lines,
         gate_lines=gate_lines,
+        log_format=is_log_format,
     )
 
 
@@ -1093,7 +1322,11 @@ def check_metadata(doc: ParsedDoc, directory: Optional[str]) -> List[Diagnostic]
             else (C_META_UNKNOWN if me.message == "unknown field" else C_META_FIELD)
         )
         diags.append(Diagnostic(0, 0, code, f"{me.field}: {me.message}"))
-    for me in S.validate_metadata(doc.meta_fields, directory=directory):
+    for me in S.validate_metadata(
+        doc.meta_fields,
+        directory=directory,
+        log_format=getattr(doc, "log_format", False),
+    ):
         code = (
             C_META_MISSING
             if "missing" in me.message
@@ -1588,14 +1821,21 @@ CITATION_ANCHOR_PROXIMITY_WINDOW = 80
 CITATION_ANCHOR_WINDOW = CITATION_ANCHOR_PROXIMITY_WINDOW
 
 
-def _citation_anchor_applies(doc: ParsedDoc, *, state: Optional[Any] = None) -> bool:
+def _citation_anchor_applies(
+    doc: ParsedDoc,
+    *,
+    state: Optional[Any] = None,
+    path: Optional[Path] = None,
+) -> bool:
     """True when this plan is POST-cutover and therefore subject to the citation-anchor advisory.
 
     A plan with NO parseable `- Date:` is treated as PRE-cutover (suppressed). That direction is
     copied from the carrier precedent and for its stated reason: `IPD-M101` already owns the
     missing-`Date` complaint, so this rule must not invent a second consequence for the same defect.
     """
-    raw = _read_state_field(state, "date", doc, "Date", allow_doc_fallback=True)
+    raw = _resolve_state_date(state, path=path) if state is not None else None
+    if not raw:
+        raw = doc.meta_fields.get("Date")
     if not raw:
         return False
     m = re.match(r"^(\d{4})-(\d{2})-(\d{2})$", str(raw).strip())
@@ -1704,6 +1944,7 @@ def check_citation_anchors(
     *,
     include_pre_cutover: bool = False,
     state: Optional[Any] = None,
+    path: Optional[Path] = None,
 ) -> List[Diagnostic]:
     """Advisory: a code citation with no durable anchor beside it (spec Section 10.2, `IPD-C801`).
 
@@ -1719,7 +1960,9 @@ def check_citation_anchors(
     ``_group_logical_units``) within a proximity window (``CITATION_ANCHOR_PROXIMITY_WINDOW``),
     curing continuation-line false positives while ensuring candidate anchors accompany the citation.
     """
-    if not include_pre_cutover and not _citation_anchor_applies(doc, state=state):
+    if not include_pre_cutover and not _citation_anchor_applies(
+        doc, state=state, path=path
+    ):
         return []
     if ":" not in text or "." not in text or not _CITATION_QUICK_RE.search(text):
         return []
@@ -1936,13 +2179,21 @@ def check_coverage_record(
     )
     remedy_msg = f"Fix it with `aw ipd coverage {id6}`."
 
-    if not (has_cov and has_fp and has_chk):
+    events = _get_history_events(doc, history_loader)
+    has_structured_cov_event = any(ev.get("op") == "coverage" for ev in events)
+    # Post-cutover `op: "coverage"` events record `coverage` and `coverage_fingerprint`
+    # without migration-only `coverage_checked` (the timestamp lives on the event envelope).
+    require_checked = not (
+        getattr(doc, "log_format", False) or has_structured_cov_event
+    )
+
+    if not (has_cov and has_fp and (has_chk or not require_checked)):
         missing = []
         if not has_cov:
             missing.append(S.META_COVERAGE)
         if not has_fp:
             missing.append(S.META_COVERAGE_FINGERPRINT)
-        if not has_chk:
+        if require_checked and not has_chk:
             missing.append(S.META_COVERAGE_CHECKED)
         return [
             Diagnostic(
@@ -1978,7 +2229,6 @@ def check_coverage_record(
 
     fp_clean = str(fp).strip()
     prefix = fp_clean[:12] if len(fp_clean) >= 12 else fp_clean
-    events = _get_history_events(doc, history_loader)
 
     matched = False
     for ev in events:
@@ -2240,8 +2490,35 @@ def _scope_paths_gate_applies(checkpoint: str, status: str) -> bool:
     return checkpoint == "pre-execution" or status in S.READY_TO_EXECUTE
 
 
+def _read_formatted_state_meta(
+    state: Optional[Any],
+    st_key: str,
+    doc: ParsedDoc,
+    meta_key: str,
+    *,
+    fence_guard: bool = False,
+) -> Optional[str]:
+    """Read and format a logical metadata field from ``State`` with ``doc.meta_fields`` fallback."""
+    if state is not None:
+        if fence_guard and meta_key not in doc.meta_fields:
+            return None
+        st_fields = getattr(state, "fields", None)
+        if isinstance(st_fields, dict):
+            formatted = _format_state_meta_value(
+                st_key, st_fields.get(st_key), st_fields
+            )
+            if formatted is not None:
+                return formatted
+    return doc.meta_fields.get(meta_key)
+
+
 def check_scope_paths(
-    doc: ParsedDoc, checkpoint: str, directory: Optional[str]
+    doc: ParsedDoc,
+    checkpoint: str,
+    directory: Optional[str],
+    *,
+    state: Optional[Any] = None,
+    _fence_guard: bool = False,
 ) -> Tuple[List[Diagnostic], List[Diagnostic]]:
     """Conditional Scope-Paths enforcement (Order oorry1). Returns (blocking, advisory).
 
@@ -2253,10 +2530,13 @@ def check_scope_paths(
     """
     blocking: List[Diagnostic] = []
     advisory: List[Diagnostic] = []
-    status = doc.meta_fields.get("Status", "")
+    status = _read_state_status(state, doc, fence_guard=_fence_guard) or ""
     if not _scope_paths_gate_applies(checkpoint, status):
         return blocking, advisory
-    if S.META_SCOPE_PATHS not in doc.meta_fields:
+    value = _read_formatted_state_meta(
+        state, "scope_paths", doc, S.META_SCOPE_PATHS, fence_guard=_fence_guard
+    )
+    if value is None:
         blocking.append(
             Diagnostic(
                 0,
@@ -2267,7 +2547,6 @@ def check_scope_paths(
             )
         )
         return blocking, advisory
-    value = doc.meta_fields.get(S.META_SCOPE_PATHS, "")
     _paths, is_grandfathered, errors = S.parse_scope_paths(value)
     if is_grandfathered:
         advisory.append(
@@ -2286,7 +2565,12 @@ def check_scope_paths(
 
 
 def check_plan_priority(
-    doc: ParsedDoc, checkpoint: str, directory: Optional[str]
+    doc: ParsedDoc,
+    checkpoint: str,
+    directory: Optional[str],
+    *,
+    state: Optional[Any] = None,
+    _fence_guard: bool = False,
 ) -> Tuple[List[Diagnostic], List[Diagnostic]]:
     """Conditional Priority enforcement at ready-to-execute gate (planprio lkexaw E-03).
 
@@ -2298,10 +2582,13 @@ def check_plan_priority(
     """
     blocking: List[Diagnostic] = []
     advisory: List[Diagnostic] = []
-    status = doc.meta_fields.get("Status", "")
+    status = _read_state_status(state, doc, fence_guard=_fence_guard) or ""
     if not _scope_paths_gate_applies(checkpoint, status):
         return blocking, advisory
-    if S.META_PRIORITY not in doc.meta_fields:
+    value = _read_formatted_state_meta(
+        state, "priority", doc, S.META_PRIORITY, fence_guard=_fence_guard
+    )
+    if value is None:
         blocking.append(
             Diagnostic(
                 0,
@@ -2312,7 +2599,6 @@ def check_plan_priority(
             )
         )
         return blocking, advisory
-    value = doc.meta_fields.get(S.META_PRIORITY, "")
     _prio, is_grandfathered, err = S.parse_plan_priority(value)
     if is_grandfathered:
         advisory.append(
@@ -2331,7 +2617,12 @@ def check_plan_priority(
 
 
 def check_plan_work_kind(
-    doc: ParsedDoc, checkpoint: str, directory: Optional[str]
+    doc: ParsedDoc,
+    checkpoint: str,
+    directory: Optional[str],
+    *,
+    state: Optional[Any] = None,
+    _fence_guard: bool = False,
 ) -> Tuple[List[Diagnostic], List[Diagnostic]]:
     """Conditional Work-Kind enforcement at ready-to-execute gate (planprio lkexaw E-03).
 
@@ -2343,10 +2634,13 @@ def check_plan_work_kind(
     """
     blocking: List[Diagnostic] = []
     advisory: List[Diagnostic] = []
-    status = doc.meta_fields.get("Status", "")
+    status = _read_state_status(state, doc, fence_guard=_fence_guard) or ""
     if not _scope_paths_gate_applies(checkpoint, status):
         return blocking, advisory
-    if S.META_WORK_KIND not in doc.meta_fields:
+    value = _read_formatted_state_meta(
+        state, "work_kind", doc, S.META_WORK_KIND, fence_guard=_fence_guard
+    )
+    if value is None:
         blocking.append(
             Diagnostic(
                 0,
@@ -2357,7 +2651,6 @@ def check_plan_work_kind(
             )
         )
         return blocking, advisory
-    value = doc.meta_fields.get(S.META_WORK_KIND, "")
     _wk, is_grandfathered, err = S.parse_plan_work_kind(value)
     if is_grandfathered:
         advisory.append(
@@ -2386,7 +2679,12 @@ _DEP_BLOCKING_CHECKPOINTS = frozenset(
 
 
 def check_item_dependencies(
-    doc: ParsedDoc, checkpoint: str, directory: Optional[str]
+    doc: ParsedDoc,
+    checkpoint: str,
+    directory: Optional[str],
+    *,
+    state: Optional[Any] = None,
+    _fence_guard: bool = False,
 ) -> Tuple[List[Diagnostic], List[Diagnostic]]:
     """Pure SYNTAX-level Item-Dependencies enforcement. Returns (blocking, advisory).
 
@@ -2398,7 +2696,13 @@ def check_item_dependencies(
     blocking: List[Diagnostic] = []
     advisory: List[Diagnostic] = []
     is_blocking_phase = checkpoint in _DEP_BLOCKING_CHECKPOINTS
-    raw = doc.meta_fields.get(S.META_ITEM_DEPENDENCIES)
+    raw = _read_formatted_state_meta(
+        state,
+        "item_dependencies",
+        doc,
+        S.META_ITEM_DEPENDENCIES,
+        fence_guard=_fence_guard,
+    )
     if raw is None:
         # MISSING-statement mandatoriness is CUTOVER-conditional (spec 2.11) and lint_text is PURE
         # (no repo -> cannot know the cutover). Emitting a finding here would either mass-fail /
@@ -2854,9 +3158,16 @@ def _m105_terminal_date_applies(raw_date: Optional[str]) -> bool:
     return "{0}{1}{2}".format(*m.groups()) >= M105_TERMINAL_CUTOVER_DATE
 
 
-def _m105_terminal_applies(doc: ParsedDoc, *, state: Optional[Any] = None) -> bool:
+def _m105_terminal_applies(
+    doc: ParsedDoc,
+    *,
+    state: Optional[Any] = None,
+    path: Optional[Path] = None,
+) -> bool:
     """True when this plan is POST-cutover and subject to terminal path/status checking."""
-    raw = _read_state_field(state, "date", doc, "Date", allow_doc_fallback=True)
+    raw = _resolve_state_date(state, path=path) if state is not None else None
+    if not raw:
+        raw = doc.meta_fields.get("Date")
     return _m105_terminal_date_applies(str(raw) if raw is not None else None)
 
 
@@ -2893,11 +3204,16 @@ def lint_text(
         state = _meta.read_text(text, record_type="ipd")
         state_from_read_text = True
     if doc is None:
-        doc = parse(text, state=state, _state_from_read_text=state_from_read_text)
+        doc = parse(
+            text,
+            state=state,
+            _state_from_read_text=state_from_read_text,
+            path=path,
+        )
     # Legacy/grandfathered: a terminal-dir file evaluated without migration.
     # At post-transition, the just-transitioned plan is evaluated for S405 history agreement.
     if _is_terminal_dir(directory) and not legacy and checkpoint != "post-transition":
-        if _m105_terminal_applies(doc, state=state):
+        if _m105_terminal_applies(doc, state=state, path=path):
             status = _plans._status_from_state(state)
             if status is None and getattr(state, "status", None):
                 status = _plans.normalize_status(state.status)
@@ -2947,13 +3263,21 @@ def lint_text(
         _fence_guard=state_from_read_text,
     )
     diags += check_orchestrator_rows(doc, text, checkpoint)
-    scope_blocking, scope_advisory = check_scope_paths(doc, checkpoint, directory)
+    scope_blocking, scope_advisory = check_scope_paths(
+        doc, checkpoint, directory, state=state, _fence_guard=state_from_read_text
+    )
     diags += scope_blocking
-    prio_blocking, prio_advisory = check_plan_priority(doc, checkpoint, directory)
+    prio_blocking, prio_advisory = check_plan_priority(
+        doc, checkpoint, directory, state=state, _fence_guard=state_from_read_text
+    )
     diags += prio_blocking
-    wk_blocking, wk_advisory = check_plan_work_kind(doc, checkpoint, directory)
+    wk_blocking, wk_advisory = check_plan_work_kind(
+        doc, checkpoint, directory, state=state, _fence_guard=state_from_read_text
+    )
     diags += wk_blocking
-    dep_blocking, dep_advisory = check_item_dependencies(doc, checkpoint, directory)
+    dep_blocking, dep_advisory = check_item_dependencies(
+        doc, checkpoint, directory, state=state, _fence_guard=state_from_read_text
+    )
     diags += dep_blocking
     disposition = S.DISPOSITION_CONFORMING if not diags else S.DISPOSITION_ERROR
     advisories = (
@@ -2961,14 +3285,14 @@ def lint_text(
     )
     # research `nj8zdp` / spec 8.2: followability guidance, ADVISORY-ONLY (maintainer 2026-11-08).
     advisories += check_followability(doc)
-    advisories += _draft_ready_advisory(doc, text, checkpoint)
+    advisories += _draft_ready_advisory(doc, text, checkpoint, state=state)
     advisories += _review_stale_advisory(doc, path, checkpoint)
     # citeanchor `mzc019` E-03/E-04: ADVISORY-ONLY by construction. It is appended to `advisories`
     # and NEVER to `diags`, so `disposition` (computed above) cannot see it and the exit status cannot
     # move. Date-gated inside the check itself, so a pre-cutover plan contributes nothing unless
     # requested on demand via `citation_anchors` (plan `cscv0c` E-03).
     advisories += check_citation_anchors(
-        doc, text, include_pre_cutover=citation_anchors, state=state
+        doc, text, include_pre_cutover=citation_anchors, state=state, path=path
     )
     advisories += check_prose_dashes(text)
     return LintResult(disposition, diags, advisories)
@@ -2981,7 +3305,9 @@ C_DRAFT_READY = "check.ipd-draft-ready-to-review"
 C_REVIEW_STALE = "check.ipd-review-may-be-stale"
 
 
-def _draft_ready_advisory(doc, text: str, checkpoint: str) -> List[Diagnostic]:
+def _draft_ready_advisory(
+    doc, text: str, checkpoint: str, *, state: Optional[Any] = None
+) -> List[Diagnostic]:
     if checkpoint != "author":
         return []
     status = (doc.meta_fields.get("Status") or "").strip().lower()
@@ -2990,7 +3316,7 @@ def _draft_ready_advisory(doc, text: str, checkpoint: str) -> List[Diagnostic]:
     try:
         from agent_workflows import ipd_authoring as _authoring
 
-        if not _authoring.authoring_placeholders_resolved(text):
+        if not _authoring.authoring_placeholders_resolved(text, state=state):
             return []
     except Exception:
         return []
@@ -3028,10 +3354,18 @@ def _plan_repo_root(path: Path) -> Path:
         result = owner
     else:
         result = resolved.parent
+        found = False
         for anc in resolved.parents:
             if (anc / ".aw").is_dir() or (anc / ".agents").is_dir():
                 result = anc
+                found = True
                 break
+        if not found:
+            for anc in resolved.parents:
+                comp_rec = anc / "records"
+                if comp_rec.is_dir() and resolved.is_relative_to(comp_rec):
+                    result = anc
+                    break
 
     if scan_cache is not None and parent_key is not None:
         scan_cache[parent_key] = result
@@ -3182,7 +3516,7 @@ def _lint_file_impl(
     # Parse ONCE and share the parse with the pure linter below, so the repo-aware checks that follow
     # consume the already-parsed document instead of re-parsing the same text.
     tracked_state, tracked_ctx = _lookup_tracked_state(path)
-    doc = parse(text, state=tracked_state)
+    doc = parse(text, state=tracked_state, path=path)
 
     _history_cache: Dict[str, Optional[List[Dict[str, Any]]]] = {}
 

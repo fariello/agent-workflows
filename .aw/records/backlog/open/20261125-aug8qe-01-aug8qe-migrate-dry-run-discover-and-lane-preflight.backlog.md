@@ -1,16 +1,13 @@
-- Id: aug8qe
-- Status: open
-- Set: aug8qe
-- Work-Kind: bug
-- Priority: high
-- Summary: Fix aw migrate --dry-run wizard prompt, m0001_discover layout-stage false positives, and preflight finalized-lane checks
-- Short-Description: Fix aw migrate --dry-run wizard prompt, m0001_discover layout-stage false positives, and preflight finalized-lane checks
-- Blocks-Release: next
-
+---
+id: aug8qe
+status: open
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/aug8qe.jsonl; use `aw show aug8qe`; agents read .aw/AGENT_QUICKSTART.md -->
 > Write and proofread this backlog item per the technical writing standard, `.aw/system/workflows/technical-writing/technical-writing.md` (`.agents/workflows/technical-writing/technical-writing.md` in a legacy-layout install), including requirement 12 (diagrams).
 
-## Workflow history
-- 2026-11-26 created (aw backlog): Fix aw migrate --dry-run wizard prompt, m0001_discover layout-stage false positives, and preflight finalized-lane checks
+## Summary
+
+Fix aw migrate --dry-run wizard prompt, m0001_discover layout-stage false positives, and preflight finalized-lane checks
 
 ## Problem
 

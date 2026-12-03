@@ -1,13 +1,11 @@
-- Id: y39i16
-- Status: done
-- Set: y39i16
-- Priority: high
-- Work-Kind: bug
-- Summary: a runner backlog close committed half the move: the done/ addition landed but the graduated/ deletion was left uncommitted, and the resulting dirty tracked path refused every remaining item in the run
+---
+id: y39i16
+status: done
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/y39i16.jsonl; use `aw show y39i16`; agents read .aw/AGENT_QUICKSTART.md -->
+## Summary
 
-## Workflow history
-- 2026-09-13 done (aw set): Filed retroactively at the maintainer's direction: the defect was diagnosed and FIXED before this record existed. Fix shipped as c53849e5 (relocate with git mv; stop passing an already-renamed source to git add; split the two path sets in finalize). Verified end-to-end on the failing scenario, both halves of the move now in one commit and the tree left clean; suite 5997 passed bare with a FAILED-set diff identical to baseline. Cost before the fix: 68 items refused across three runs plus roughly 55 cascaded dependency-blocked.
-- 2026-09-13 created (aw backlog): a runner backlog close committed half the move: the done/ addition landed but the graduated/ deletion was left uncommitted, and the resulting dirty tracked path refused every remaining item in the run
+a runner backlog close committed half the move: the done/ addition landed but the graduated/ deletion was left uncommitted, and the resulting dirty tracked path refused every remaining item in the run
 
 ## Filed retroactively, and why that is stated up front
 

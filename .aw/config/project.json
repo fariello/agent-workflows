@@ -39,5 +39,6 @@
   "ci_checkup_interval_commits": 250,
   "ci_red_exempt_sets": [
     "cihealth"
-  ]
+  ],
+  "metadata_schema": 2
 }

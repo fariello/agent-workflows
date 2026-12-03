@@ -1,23 +1,17 @@
+---
+id: l060ep
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/l060ep.jsonl; use `aw show l060ep`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: `aw ipd scaffold` + non-destructive `aw ipd sync` (Set `ipd-structure`, Order 3)
 
-- Date: 2026-08-02
-- Kind: child
-- Concern: make the fiddly, error-prone parts of the new IPD shape (conformant skeletons, id assignment, matching `V-*` skeletons) a tool operation, so authors never hand-number ids or hand-copy validation rows, and identity is never rewritten.
-- Scope: `aw ipd scaffold` (create) + `aw ipd sync` (reconcile), consuming the Order-01 schema and reusing the Order-02 parser, both under the writing-command safety contract (spec Section 6.2) and maintaining the allocation watermark (spec Section 5.6). No review wiring (05), no migration (06). Requires Orders 01, 02 executed; if their symbols are absent, STOP.
-- Status: executed
-- Set: ipdstruct (ipd-structure)
-- Order: 3
-- Highest E allocated: 05
-- Author: opencode (its_direct/pt3-claude-opus-4.8-1m-us)
-- Id: l060ep
+## Concern
 
-## Workflow history
+make the fiddly, error-prone parts of the new IPD shape (conformant skeletons, id assignment, matching `V-*` skeletons) a tool operation, so authors never hand-number ids or hand-copy validation rows, and identity is never rewritten.
 
-- 2026-08-02 to-review (opencode its_direct/pt3-claude-opus-4.8-1m-us): child of Set `ipd-structure`; the authoring ergonomics that keep the bijection convention from becoming hand-work.
-- 2026-08-02 /plan-review (opencode its_direct/pt3-claude-opus-4.8-1m-us): APPROVE; no findings (deps 01,02 correct; stable-id/no-renumber + refuse-destructive-post-execution rules match spec Section 6). Bootstrap manual preflight. GO - PENDING HUMAN APPROVAL.
-- 2026-08-03 revision (opencode its_direct/pt3-claude-opus-4.8-1m-us): substantive revisions: `sync` now MAINTAINS the allocation watermark (next suffix = `Highest E allocated + 1`, never decreased, never reused after deletion; spec Section 5.6), and both commands adopt the explicit writing-command safety contract (dry-run default, explicit apply, overwrite refusal, atomic/recoverable writes; spec Section 6.2), with matching E/V items; added the highest-id-deletion-then-add test; renamed `## Findings (drivers)` to `## Findings`. These SUPERSEDE the earlier GO verdict for readiness; returned to `Status: to-review`; a fresh independent `/plan-review` is required; the revising agent does NOT self-approve.
-- 2026-08-03 /plan-review (Codex gpt-5.6): REVIEWED - OPEN QUESTIONS; PR-001 through PR-010 repaired where in scope. The controlling spec provenance contradiction remains outside the seven-plan candidate ledger and blocks GO.
-- 2026-08-03 executed (opencode its_direct/pt3-claude-opus-4.8-1m-us): executed Order 03 (after Orders 01, 02). Added `agent_workflows/ipd_authoring.py` (`aw ipd scaffold` writes a conforming skeleton with E-01/V-01 + watermark 01; `aw ipd sync` recognizes `E-NEW` leaves, assigns from watermark+1, appends matching V skeletons, advances the watermark, and refuses destructive change once execution/approval has begun; atomic write-to-temp-rename; dry-run default + `--apply`; scaffold `--overwrite` refusal) + `aw ipd scaffold`/`sync` CLI wiring. Dogfooding sync surfaced a real Order-02 parser defect (malformed leaves in a checklist section were silently dropped, escaping the section-5.5 id-family check); fixed `ipd_lint.parse` to route leaves by ENCLOSING SECTION so a bad leaf is retained and flagged `IPD-I302`. `tests/test_ipd_authoring.py` (17 tests). Targeted `Ran 17 tests OK`; full suite `Ran 532 tests OK (skipped=1)` (+17, no regressions); leak-clean. All E-01..E-05 performed, V-01..V-05 pass with evidence. Terminal move as a post-gate transaction.
+## Scope
+
+`aw ipd scaffold` (create) + `aw ipd sync` (reconcile), consuming the Order-01 schema and reusing the Order-02 parser, both under the writing-command safety contract (spec Section 6.2) and maintaining the allocation watermark (spec Section 5.6). No review wiring (05), no migration (06). Requires Orders 01, 02 executed; if their symbols are absent, STOP.
 
 ## Goal
 

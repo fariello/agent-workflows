@@ -1,10 +1,9 @@
+---
+subject: y2vzit
+subject_type: ipd
+---
+<!-- aw-managed: review metadata lives in .aw/records/meta/y2vzit.jsonl; use aw show y2vzit; agents read .aw/AGENT_QUICKSTART.md -->
 # Review findings: plan y2vzit
-
-- Subject-Id: y2vzit
-- Subject-Type: ipd
-- Reviewed-At: 2026-09-26
-- Reviewer: opencode/its_direct/pt3-claude-opus-5-1m-us
-- Verdict: APPROVE WITH REVISIONS APPLIED
 
 ## Round 1
 

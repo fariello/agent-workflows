@@ -25,7 +25,6 @@ from unittest.mock import patch
 import pytest
 
 from agent_workflows import artifact_meta, cli, meta_cli
-from tests.record_builder import RecordBuilder
 
 pytestmark = pytest.mark.core
 
@@ -210,21 +209,39 @@ def _write_ambiguous_specs(repo: Path) -> None:
 
 
 def _write_citer(repo: Path, lines: List[str]) -> Path:
-    p = _records(repo) / "plans" / "pending" / CITER_NAME
-    p.write_text(
-        RecordBuilder().plan(
-            id6=CITER_ID,
-            title="Legacy plan",
-            status="approved",
-            set="hxset",
-            order=1,
-            history=lines,
-            body="## Goal\n\nBody.\n",
-            text_only=True,
-        ),
-        encoding="utf-8",
-    )
-    return p
+    at = "2026-11-09T12:00:00Z"
+    events: List[Dict[str, Any]] = [
+        _ev(
+            0,
+            "checkpoint",
+            append=0,
+            at=at,
+            path=f"plans/pending/{CITER_NAME}",
+            fields={
+                "id": CITER_ID,
+                "type": "ipd",
+                "status": "approved",
+                "set": "hxset",
+                "order": 1,
+                "title": "Legacy plan",
+            },
+        )
+    ]
+    for pos, raw_line in enumerate(lines):
+        events.append(
+            _ev(
+                pos + 1,
+                "legacy",
+                append=0,
+                at=at,
+                source="history",
+                position=pos,
+                ordering_confidence="unknown",
+                line=raw_line,
+            )
+        )
+    _write_log_artifact(repo, CITER_ID, events, "approved")
+    return _records(repo) / "plans" / "pending" / CITER_NAME
 
 
 CITE_BASENAME = f"- 2026-11-03 approved (aw set): supersedes {SPEC_OLD} per review"
@@ -309,11 +326,15 @@ def test_display_replacement_is_neutralized(tmp_path: Path) -> None:
 def test_stored_history_keeps_raw_legacy_filenames(tmp_path: Path) -> None:
     repo = _renamed_repo(tmp_path)
     citer = _records(repo) / "plans" / "pending" / CITER_NAME
-    before = citer.read_bytes()
-    _run(repo, [CITER_ID, "--history"])
-    assert citer.read_bytes() == before
+    log = _records(repo) / "meta" / f"{CITER_ID}.jsonl"
+    before_md = citer.read_bytes()
+    before_log = log.read_bytes()
+    rc, out, _ = _run(repo, [CITER_ID, "--history"])
+    assert rc == 0, out
+    assert citer.read_bytes() == before_md
+    assert log.read_bytes() == before_log
     rows = artifact_meta.history(CITER_ID, project_context=meta_cli.meta_context(repo))
-    lines = [r.get("line") for r in rows]
+    lines = [r.get("line") for r in rows if r.get("op") == "legacy"]
     assert lines == CITER_LINES
 
 
@@ -333,7 +354,9 @@ def test_json_outputs_keep_raw_message_and_schema(
     doc = json.loads(out)
     assert set(doc["data"]) == {"selector", "records"}
     [rec] = doc["data"]["records"]
-    assert [e["message"] for e in rec["history"]] == CITER_LINES
+    assert [
+        e["message"] for e in rec["history"] if e.get("op") == "legacy"
+    ] == CITER_LINES
     assert SPEC_NEW not in out and PLAN_NEW not in out
 
 
@@ -343,14 +366,18 @@ def test_show_history_data_carries_no_rename_map(tmp_path: Path) -> None:
     assert set(res.data) == {"selector", "records"}
     serialized = json.dumps(res.to_dict())
     assert SPEC_NEW not in serialized and PLAN_NEW not in serialized
-    assert [e["message"] for e in res.data["records"][0]["history"]] == CITER_LINES
+    assert [
+        e["message"]
+        for e in res.data["records"][0]["history"]
+        if e.get("op") == "legacy"
+    ] == CITER_LINES
 
 
 def test_agent_output_is_unchanged_by_rename_display(tmp_path: Path) -> None:
     repo = _renamed_repo(tmp_path)
     rc, out, _ = _run(repo, [CITER_ID, "--history", "--agent"])
     assert rc == 0
-    assert f"{CITER_ID}-events:3" in out
+    assert f"{CITER_ID}-events:4" in out
     assert SPEC_NEW not in out and PLAN_NEW not in out
 
 
@@ -432,7 +459,7 @@ def test_old_basename_still_current_for_another_artifact_is_not_mapped(
 
 
 # ---------------------------------------------------------------------------------------------
-# (d) uninitialized, empty and unmigrated repositories
+# (d) uninitialized, empty, and no-rename repositories
 # ---------------------------------------------------------------------------------------------
 
 
@@ -445,6 +472,7 @@ def test_map_on_empty_repo_is_empty_and_creates_no_cache(tmp_path: Path) -> None
 def test_map_on_unmigrated_legacy_repo_is_empty_and_creates_no_cache(
     tmp_path: Path,
 ) -> None:
+    """Repository with imported legacy history events and zero rename events returns {}."""
     repo = _repo(tmp_path)
     _write_citer(repo, CITER_LINES)
     assert meta_cli._historical_filename_map(meta_cli.meta_context(repo)) == {}
@@ -452,6 +480,7 @@ def test_map_on_unmigrated_legacy_repo_is_empty_and_creates_no_cache(
 
 
 def test_unmigrated_legacy_repo_history_renders_verbatim(tmp_path: Path) -> None:
+    """Imported legacy history renders verbatim when no rename events exist."""
     repo = _repo(tmp_path)
     _write_citer(repo, CITER_LINES)
     rc, out, _ = _run(repo, [CITER_ID, "--history"])

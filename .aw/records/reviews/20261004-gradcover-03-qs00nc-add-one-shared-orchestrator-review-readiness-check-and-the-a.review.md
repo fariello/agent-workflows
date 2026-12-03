@@ -1,11 +1,9 @@
+---
+subject: qs00nc
+subject_type: ipd
+---
+<!-- aw-managed: review metadata lives in .aw/records/meta/qs00nc.jsonl; use aw show qs00nc; agents read .aw/AGENT_QUICKSTART.md -->
 # Review findings: plan qs00nc
-
-- Subject-Id: qs00nc
-- Subject-Type: ipd
-- Reviewed-At: 2026-10-06
-- Reviewer: opencode/its_direct/pt3-claude-opus-5.5-1m-us
-- Verdict: APPROVE WITH REVISIONS APPLIED
-- Findings: PR-001 (HIGH, fixed), PR-002 (HIGH, fixed), PR-003 (MEDIUM, fixed), PR-004 (HIGH, fixed), PR-005 (MEDIUM, fixed), PR-006 (MEDIUM, fixed), PR-007 (LOW, fixed), PR-008 (HIGH, fixed), PR-009 (MEDIUM, fixed), PR-010 (LOW, fixed), PR-011 (LOW, fixed), PR-012 (LOW, fixed)
 
 ## Round 1
 

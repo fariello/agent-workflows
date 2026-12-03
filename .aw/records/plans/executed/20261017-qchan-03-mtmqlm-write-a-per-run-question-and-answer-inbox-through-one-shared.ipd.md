@@ -1,29 +1,17 @@
+---
+id: mtmqlm
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/mtmqlm.jsonl; use `aw show mtmqlm`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Write a per-run question and answer inbox through one shared answer writer
 
-- Date: 2026-10-17
-- Kind: child
-- Concern: A parked question (Order 02) lives only on the queue item inside `state.json`. Spec `6kwd2e` R9.1-R9.2 (amended 2026-10-17) make a per-run inbox the ONE answer carrier: `questions/<question_id>.json` written when an item parks, `answers/<question_id>.json` written by any adapter, and one shared writer that enforces first-answer-wins, atomicity, `actor == "human"` and the ledger record. Without it every later channel (CLI, terminal, Telegram) would write answers its own way.
-- Scope: IN: a new module `agent_workflows/question_inbox.py` with the question and answer file schemas, `write_question` (called by the driver at park time), `write_answer` (the only answer writer), `read_open_questions`, `read_answers`, run-scoped question ids (`<position>-<id6>-a<attempt>-<worker question_id>`), question status transitions (`open`/`answered`/`stale`) through one writer, the artifact content hash (R5.6), and the `human_answer` ledger entry; wiring `write_question` into the park branch. Also writes the `open-questions.md` projection at park time (R4a.1) from the same data. OUT: consuming answers (Order 04), the CLI (Order 05), channels (Orders 09-11).
-- Scope-Paths: agent_workflows/question_inbox.py, agent_workflows/runner_shared.py, agent_workflows/set_records.py, tests/test_question_inbox.py
-- Item-Dependencies: executed:epsti7
-- Status: executed
-- Readiness: go-pending-approval
-- Work-Kind: feature
-- Priority: high
-- From-Spec: 6kwd2e
-- Set: qchan
-- Order: 3
-- Highest E allocated: 05
-- Author: opencode its_direct/pt3-claude-opus-5.5-1m-us
-- Id: mtmqlm
+## Concern
 
-## Workflow history
-- 2026-10-17 executed (aw agy run model=Gemini-3.8-Flash-High): aw agy run self-finalize: mtmqlm verified (set qchan, attempt 1). [Scope reconciliation - in-scope-unmodified agent_workflows/set_records.py: declared-but-unmodified (auto-acknowledged by aw agy run)]
-- 2026-10-17 approved (aw set): status set to approved
-- 2026-10-17 reviewed (aw set): /plan-review (opencode its_direct/pt3-claude-opus-5.5-1m-us): APPROVE WITH REVISIONS APPLIED; PR-001, PR-002, PR-003, PR-004, PR-005, PR-006, PR-007
-- 2026-10-17 to-review (aw set): authored review-ready against spec 6kwd2e (amended 2026-10-17)
+A parked question (Order 02) lives only on the queue item inside `state.json`. Spec `6kwd2e` R9.1-R9.2 (amended 2026-10-17) make a per-run inbox the ONE answer carrier: `questions/<question_id>.json` written when an item parks, `answers/<question_id>.json` written by any adapter, and one shared writer that enforces first-answer-wins, atomicity, `actor == "human"` and the ledger record. Without it every later channel (CLI, terminal, Telegram) would write answers its own way.
 
-- 2026-10-17 draft (opencode its_direct/pt3-claude-opus-5.5-1m-us): created.
+## Scope
+
+IN: a new module `agent_workflows/question_inbox.py` with the question and answer file schemas, `write_question` (called by the driver at park time), `write_answer` (the only answer writer), `read_open_questions`, `read_answers`, run-scoped question ids (`<position>-<id6>-a<attempt>-<worker question_id>`), question status transitions (`open`/`answered`/`stale`) through one writer, the artifact content hash (R5.6), and the `human_answer` ledger entry; wiring `write_question` into the park branch. Also writes the `open-questions.md` projection at park time (R4a.1) from the same data. OUT: consuming answers (Order 04), the CLI (Order 05), channels (Orders 09-11).
 
 ## Goal
 

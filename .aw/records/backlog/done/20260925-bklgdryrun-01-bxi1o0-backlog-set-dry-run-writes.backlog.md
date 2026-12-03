@@ -1,16 +1,11 @@
-- Id: bxi1o0
-- Status: done
-- Graduated-To: bklgdryrun
-- Blocks-Release: next
-- Set: bklgdryrun
-- Priority: high
-- Work-Kind: bug
-- Summary: aw backlog set and aw specs set IGNORE --dry-run on their --status spelling: the backlog one rewrites the record and the specs one MOVES it between disposition directories, both reporting success
+---
+id: bxi1o0
+status: done
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/bxi1o0.jsonl; use `aw show bxi1o0`; agents read .aw/AGENT_QUICKSTART.md -->
+## Summary
 
-## Workflow history
-- 2026-09-26 set (aw backlog): closed by aw oc run: IPD wd6npl executed (every IPD carrier is executed and this run executed .aw/records/plans/executed/20260926-bklgdryrun-01-wd6npl-honor-dry-run-on-the-status-spelling-of-aw-backlog-set-and-a.ipd.md); evidence .aw/records/plans/executed/20260926-bklgdryrun-01-wd6npl-honor-dry-run-on-the-status-spelling-of-aw-backlog-set-and-a.ipd.md
-- 2026-09-26 graduated (aw set): Graduated 2026-09-26 into to-review plan Set bklgdryrun (commit 2c7068ca).
-- 2026-09-25 created (aw backlog): aw backlog set --dry-run silently WRITES when the --status spelling is used: backlog.run_set never reads dry_run, so a preview mutates the file and reports success
+aw backlog set and aw specs set IGNORE --dry-run on their --status spelling: the backlog one rewrites the record and the specs one MOVES it between disposition directories, both reporting success
 
 ## How it was found (a live incident in a shared checkout, not a lab exercise)
 

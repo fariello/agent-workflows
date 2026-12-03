@@ -1,30 +1,17 @@
+---
+id: lr6lnm
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/lr6lnm.jsonl; use `aw show lr6lnm`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Explain why each backlog item is still open at run end, and close items whose orchestrator retires
 
-- Date: 2026-10-12
-- Kind: child
-- Concern: The end-of-run "--- Backlog items left open ---" report (`runner_shared.render_unclosed_report`, fed by `runner_shared.unclosed_backlog_items`) prints one line per item reading "IPD <plan> ended <status>, so the close was never evaluated". Measured over October's run records (54 `backlog-items-left-open` events: 26 from review runs, 24 from execute runs, plus 4 others): 289 lines say "ended reviewed" (expected on every review run), 203 "ended queued" (a deliberate stop or a not-yet-reached item), 20 "ended interrupted", 33 `fail-*`, and 13 "ended executed". The wording reads as a fault for the expected cases, buries the cases that need attention, gives no next step, and leads with the PLAN while the heading names BACKLOG items. Separately, the 13 "ended executed" lines are a real defect: every one is an ORCHESTRATOR item (`action: orchestrate`) whose `backlog_close` record is absent, because `runner_shared.dispatch_orchestrator_item` retires it (`item["status"] = "executed"` after `ipd_lifecycle.retire_orchestrator`) without ever calling `process_backlog_close`. Seven of those items (`7yz545`, `s8veyk`, `ariaau`, `mflqqf`, `ildjse`, `oq05nc`, `h0tiaw`) are still not `done` today although every carrier is terminal: `aw backlog set done <id> --dry-run` accepts all seven. (REVIEW 2026-10-15: all seven have since been closed by executed plan `0owirm`; the defect in `dispatch_orchestrator_item` remains, see F-03 and E-05.)
-- Scope: IN: (1) classify each unclosed item into a small fixed set of causes from facts the run already records, and render the report grouped by cause, with whether action is needed and one next command per group, item before plan; (2) record the same classification in the `backlog-items-left-open` ledger event (additive fields, existing `reason` kept); (3) call the backlog close for an orchestrator item when the runner retires it, on both hosts through the shared seam; (4) close, through the normal setter and citing this plan, every item re-derived at execution time as complete with an executed orchestrator carrier (the seven measured at authoring were already closed by `0owirm` on 2026-10-13); tests; CHANGELOG. OUT: changing the close predicate itself (`evaluate_backlog_close`, `check_engine.evaluate_blocking_close`); `aw attention`'s cross-tree view; the per-item `reason` strings `process_backlog_close` already writes on a refused close (rendered verbatim under the "close refused" group).
-- Scope-Paths: agent_workflows/runner_shared.py, agent_workflows/oc_runipd.py, agent_workflows/agy_runipd.py, tests/test_unclosed_report_grouping.py, tests/test_orchestrator_retire_closes_backlog.py, CHANGELOG.md, .aw/records/backlog/
-- Item-Dependencies: none
-- Status: executed
-- Readiness: go-pending-approval
-- Work-Kind: bug
-- Priority: medium
-- Blocks-Release: next
-- Set: closemsg
-- Order: 1
-- Highest E allocated: 07
-- Author: opencode its_direct/pt3-claude-opus-5.5-1m-us
-- Id: lr6lnm
+## Concern
 
-## Workflow history
-- 2026-10-16 executed (aw agy run model=Gemini-3.8-Flash-High): aw agy run self-finalize: lr6lnm verified (set closemsg, attempt 1). [Scope reconciliation - in-scope-unmodified .aw/records/backlog/: declared-but-unmodified (auto-acknowledged by aw agy run)]
-- 2026-10-15 approved (aw set): status set to approved
-- 2026-10-15 reviewed (aw set): plan-review applied revisions
+The end-of-run "--- Backlog items left open ---" report (`runner_shared.render_unclosed_report`, fed by `runner_shared.unclosed_backlog_items`) prints one line per item reading "IPD <plan> ended <status>, so the close was never evaluated". Measured over October's run records (54 `backlog-items-left-open` events: 26 from review runs, 24 from execute runs, plus 4 others): 289 lines say "ended reviewed" (expected on every review run), 203 "ended queued" (a deliberate stop or a not-yet-reached item), 20 "ended interrupted", 33 `fail-*`, and 13 "ended executed". The wording reads as a fault for the expected cases, buries the cases that need attention, gives no next step, and leads with the PLAN while the heading names BACKLOG items. Separately, the 13 "ended executed" lines are a real defect: every one is an ORCHESTRATOR item (`action: orchestrate`) whose `backlog_close` record is absent, because `runner_shared.dispatch_orchestrator_item` retires it (`item["status"] = "executed"` after `ipd_lifecycle.retire_orchestrator`) without ever calling `process_backlog_close`. Seven of those items (`7yz545`, `s8veyk`, `ariaau`, `mflqqf`, `ildjse`, `oq05nc`, `h0tiaw`) are still not `done` today although every carrier is terminal: `aw backlog set done <id> --dry-run` accepts all seven. (REVIEW 2026-10-15: all seven have since been closed by executed plan `0owirm`; the defect in `dispatch_orchestrator_item` remains, see F-03 and E-05.)
 
-- 2026-10-15 /plan-review (opencode/its_direct/pt3-claude-opus-5.5-1m-us): APPROVE WITH REVISIONS APPLIED; PR-001, PR-002, PR-003, PR-004, PR-005, PR-006, PR-007
-- 2026-10-12 draft (opencode its_direct/pt3-claude-opus-5.5-1m-us): created.
-- 2026-10-12 to-review (opencode its_direct/pt3-claude-opus-5.5-1m-us): authored at the maintainer's request ("File this as a plan") after the end-of-run report of `run-20261012T233651Z-4004596` listed 24 items as "ended queued, so the close was never evaluated" for a deliberately stopped run.
+## Scope
+
+IN: (1) classify each unclosed item into a small fixed set of causes from facts the run already records, and render the report grouped by cause, with whether action is needed and one next command per group, item before plan; (2) record the same classification in the `backlog-items-left-open` ledger event (additive fields, existing `reason` kept); (3) call the backlog close for an orchestrator item when the runner retires it, on both hosts through the shared seam; (4) close, through the normal setter and citing this plan, every item re-derived at execution time as complete with an executed orchestrator carrier (the seven measured at authoring were already closed by `0owirm` on 2026-10-13); tests; CHANGELOG. OUT: changing the close predicate itself (`evaluate_backlog_close`, `check_engine.evaluate_blocking_close`); `aw attention`'s cross-tree view; the per-item `reason` strings `process_backlog_close` already writes on a refused close (rendered verbatim under the "close refused" group).
 
 ## Goal
 

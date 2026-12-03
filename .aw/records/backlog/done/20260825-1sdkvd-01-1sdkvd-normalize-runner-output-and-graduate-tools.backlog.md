@@ -1,14 +1,8 @@
-- Id: 1sdkvd
-- Status: done
-- Set: 1sdkvd
-- Priority: medium
-- Work-Kind: followup
-- Summary: Normalize runner interactive output into a shared renderer and graduate remaining tools (runagy, pwatch, agy sessions/view) under aw
-
-## Workflow history
-- 2026-09-08 done (aw set): OBSOLETE, FULLY: all three parts shipped in the runnernorm Set on 2026-08-27, whose Order 0 (ryvoi5) is titled with this item's summary and cites this item by id twice. (a) render_stream.py owns render_event/Palette/Heartbeat and oc_runipd.py defines ZERO of them (275324a2, runnernorm dg28i9); the normalization went further than asked, since tests/test_runner_refork_guard.py now asserts symmetrically that neither driver re-defines any of 28 (runner, symbol) pairs. (b) all four verbs resolve live: aw agy run, aw agy sessions, aw agy view, aw pwatch, implemented at agent_workflows/{agy_run,agy_sessions,agy_view,pwatch}.py (48cf10af, runnernorm puot79). (c) the packaged-core + host-subcommand + compat-shim pattern was honored: tools/agy_run.py, tools/agy_sessions.py, tools/pwatch.py and tools/view-antigravity-jsonl.py are 35-41 line delegating shims whose docstrings each state they contain NO tool logic. One naming detail recorded: the canonical verb for the single-target runner is aw agy exec, not aw agy run, because aw agy run is aliased to the multi-IPD queue driver; the shim documents the deliberate split. No Blocks-Release on this item, so no gate is dropped.
-- 2026-08-25 created (aw backlog): Normalize runner interactive output into a shared renderer and graduate remaining tools (runagy, pwatch, agy sessions/view) under aw
-
+---
+id: 1sdkvd
+status: done
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/1sdkvd.jsonl; use `aw show 1sdkvd`; agents read .aw/AGENT_QUICKSTART.md -->
 OBSOLETE 2026-09-08, FULLY, VERIFIED IN-REPO. DO NOT GRADUATE THIS ITEM: all three parts shipped in the
 `runnernorm` Set on 2026-08-27, and that Set's Order 0 (`ryvoi5`) is literally titled "normalize runner
 interactive output and graduate remaining tools" and CITES this item by id twice.
@@ -58,3 +52,7 @@ Follow-on work deferred by the awocrunner Set (which graduated runipd to `aw oc 
 (b) Graduate the remaining source-checkout tools under the packaged host-subcommand pattern: agy_run.py -> `aw agy run` (renamed runagy), agy_sessions.py -> `aw agy sessions`, view-antigravity-jsonl.py -> `aw agy view`, pwatch.py -> `aw pwatch`.
 
 (c) This follows the packaged-core + host-subcommand + compat-shim pattern established by the awocrunner Set (agent_workflows/oc_runipd.py + `aw oc` group + tools/ipdrunner/runipd.py shim). Non-blocking; can be split (renderer vs tool-graduation) when picked up.
+
+## Summary
+
+Normalize runner interactive output into a shared renderer and graduate remaining tools (runagy, pwatch, agy sessions/view) under aw

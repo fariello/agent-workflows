@@ -1,10 +1,9 @@
+---
+subject: hv9gar
+subject_type: ipd
+---
+<!-- aw-managed: review metadata lives in .aw/records/meta/hv9gar.jsonl; use aw show hv9gar; agents read .aw/AGENT_QUICKSTART.md -->
 # Review findings: plan hv9gar
-
-- Subject-Id: hv9gar
-- Subject-Type: ipd
-- Reviewed-At: 2026-09-24
-- Reviewer: opencode/its_direct-pt3-claude-opus-5-1m-us
-- Verdict: APPROVE WITH REVISIONS APPLIED
 
 ## Round 1
 

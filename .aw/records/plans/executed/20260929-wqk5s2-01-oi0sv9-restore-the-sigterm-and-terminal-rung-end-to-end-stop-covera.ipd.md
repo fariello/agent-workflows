@@ -1,31 +1,17 @@
+---
+id: oi0sv9
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/oi0sv9.jsonl; use `aw show oi0sv9`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Restore the SIGTERM and terminal-rung end-to-end stop coverage wqk5s2 reported, with a fixture that survives the run preflight
 
-- Date: 2026-09-29
-- Kind: child
-- Concern: The two end-to-end stop-trigger behaviors backlog `wqk5s2` reported failing have NO test at HEAD, because the file holding them was deleted; the production defect is fixed, so what is missing is the guard, not the fix.
-- Scope: Restore the SIGTERM (spec `c4gd2h` R13/A3) and terminal-rung (`install_stop_signal_handlers`) end-to-end assertions as behavioral tests driven by real signals to a real spawned driver, on a fixture plan that clears today's run preflight. No production change.
-- Scope-Paths: tests/test_runner_stop_triggers_e2e.py, .aw/records/plans/pending/20260929-wqk5s2-01-oi0sv9-restore-the-sigterm-and-terminal-rung-end-to-end-stop-covera.ipd.md
-- Item-Dependencies: none
-- Status: executed
-- Readiness: go-pending-approval
-- From-Spec: c4gd2h
-- Work-Kind: bug
-- Priority: medium
-- From-Backlog: wqk5s2
-- Blocks-Release: next
-- Set: wqk5s2
-- Order: 1
-- Highest E allocated: 04
-- Author: OpenCode Claude Opus
-- Id: oi0sv9
+## Concern
 
-## Workflow history
-- 2026-10-01 executed (aw agy run model=Gemini-3.8-Flash-High): aw agy run self-finalize: oi0sv9 verified (set wqk5s2, attempt 1).
-- 2026-09-30 approved (aw set): status set to approved
-- 2026-09-30 same-status (aw set): status unchanged (to-review)
+The two end-to-end stop-trigger behaviors backlog `wqk5s2` reported failing have NO test at HEAD, because the file holding them was deleted; the production defect is fixed, so what is missing is the guard, not the fix.
 
-- 2026-09-30 reviewed (opencode/its_direct/pt3-claude-opus-5-1m-us): /plan-review: APPROVE WITH REVISIONS APPLIED; PR-001..PR-005 all FIXED, zero deferred, zero open. I VERIFIED THIS PLAN BY BUILDING IT at HEAD `c0b2300e`, not by reading it. Recovered the harness from `19313eed^`, applied the fixture repairs, and measured BOTH restored tests PASSING deterministically 3 of 3 at about 1.9s, printing exactly the evidence V-02/V-03 demand (`SIGTERM -> level 3 (now), certainty known, stopped after event 4`; `status='interrupted'`; `driver exit 130`). Every premise reproduces: `5efc78d2`'s diff is as described and is an ancestor of HEAD; `19313eed` deleted a 2922-line file holding 60 tests and PRECEDES the fix; no test at HEAD signals a real driver (the only `os.kill`/`killpg` hits are fake objects and a monkeypatch in `test_oc_runipd.py`); `drift`-free F-05 confirmed with `pe7g6r` `done` and `xvp5vx` `open`; and F-06's stale xfail reproduces as `[XPASS(strict)]`. PR-001 (HIGH): the fixture repair is THREE changes and F-03 named ONE. Substituting `_CONFORMING_PLAN` alone left both tests red with the same `rc=2`, and capturing the DRIVER's stderr showed the real cause is `Ambiguous filename selector: taa matches multiple plans`, not the IPD preflight: that template takes only `id6` and hardcodes `Set: demo`/`Order: 1`, so both fixture plans collide while their filenames say `taa`/`01`,`02`. Rewriting Set/Order fixed that and exposed a third blocker (rc=1 from `?? .aw/records/runs/`) which the `.gitignore` that `test_liftaudit_stop_halts_run.py` already uses clears. All three are now in E-01 and evidenced by V-01. PR-002 (HIGH): E-04's single mutation cannot falsify E-03. The two behaviors were fixed by DIFFERENT commits, `5efc78d2` (SIGTERM) and `891afabb`/`gvf2sq` (the terminal rung's `FORCED_INTERRUPT_SENTINEL`, `git log -S` confirming it as the sole introducing commit and a descendant of `5efc78d2`); measured, Mutation A reddens only the SIGTERM test while the terminal-rung test stays green, and a second mutation is needed for it. E-04 and V-04 now require both, with the measured failure texts. PR-003 (MEDIUM): the plan carried TWO `aw check` findings at its own path, one an `error` (`check.ipd-uncarried-obligation`: all four Deferred rows lacked a typed carrier, so the obligations would vanish when the plan classed `done`) plus `check.plan-spec-link-missing`; both fixed in place, `- From-Spec: c4gd2h` added through the setter, and `aw check plans` now reports CLEAN for this path. PR-004 (LOW): OQ-01 pointed at "V-05's evidence" and this plan has only V-01..V-04; corrected to V-03, and the decision's unstated consequence (two subprocess signal tests enter the default suite, about 3 percent of a 63s run) is now recorded. PR-005 (MEDIUM): the gate lacked the lifecycle transition, the approval summary and a scope fence; all added, with the note that E-04's mutations necessarily edit `runner_shared.py` in a throwaway copy only. Findings and decisions D-1..D-5 in `.aw/records/reviews/20260929-wqk5s2-01-oi0sv9-restore-the-sigterm-and-terminal-rung-end-to-end-stop-covera.review.md`.
-- 2026-09-29 to-review (OpenCode Claude Opus): authored from backlog `wqk5s2`; diagnosis measured (production defect already fixed by `5efc78d2`, coverage deleted by `19313eed`), so the plan restores the guard rather than changing `agent_workflows/`.
+## Scope
+
+Restore the SIGTERM (spec `c4gd2h` R13/A3) and terminal-rung (`install_stop_signal_handlers`) end-to-end assertions as behavioral tests driven by real signals to a real spawned driver, on a fixture plan that clears today's run preflight. No production change.
 
 ## Goal
 

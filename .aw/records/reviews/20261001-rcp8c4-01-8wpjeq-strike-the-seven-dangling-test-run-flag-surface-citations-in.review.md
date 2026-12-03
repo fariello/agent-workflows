@@ -1,10 +1,9 @@
+---
+subject: 8wpjeq
+subject_type: ipd
+---
+<!-- aw-managed: review metadata lives in .aw/records/meta/8wpjeq.jsonl; use aw show 8wpjeq; agents read .aw/AGENT_QUICKSTART.md -->
 # Review: Strike the seven dangling test_run_flag_surface citations in runner_shared
-
-- Subject-Id: 8wpjeq
-- Subject-Type: ipd
-- Reviewed-At: 2026-10-02
-- Reviewer: opencode its_direct/pt3-claude-opus-5.5-1m-us
-- Verdict: APPROVE WITH REVISIONS APPLIED
 
 ## Round 1
 

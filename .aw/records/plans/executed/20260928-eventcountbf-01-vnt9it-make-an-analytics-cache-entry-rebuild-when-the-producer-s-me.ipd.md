@@ -1,30 +1,17 @@
+---
+id: vnt9it
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/vnt9it.jsonl; use `aw show vnt9it`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Make an analytics cache entry rebuild when the producer's metric vocabulary changes, and retire the event_count backfill
 
-- Date: 2026-09-28
-- Kind: child
-- Concern: A cache entry written before `6krsym` made `event_count` computed carries no such key, and NOTHING invalidates it: the fingerprint covers only source-file identity, and `tool_version` is stored but never compared, so the entry stays a permanent `hit` and the metric reads as missing forever. The backfill the item asks for is measured ALREADY DONE on this box, so the real residual is the defect CLASS, which will recur on the next metric the producer adds.
-- Scope: Fold the producer's declared metric/event vocabulary into `run_analytics_cache.source_fingerprint`, so a producer that adds or removes a metric key invalidates every entry written under the old vocabulary and the next ordinary sweep rebuilds it. Add a self-enforcing guard so the declaration cannot silently drift from what the producer actually emits, first-ever coverage for `aw runs analyze --rebuild`, and the docs amendment for the invalidation table.
-- Scope-Paths: agent_workflows/run_analytics.py, agent_workflows/run_analytics_cache.py, tests/test_run_analytics.py, tests/test_run_analytics_cli.py, docs/run-analytics.md
-- Item-Dependencies: none
-- Status: executed
-- Readiness: go-pending-approval
-- Work-Kind: followup
-- Priority: low
-- From-Backlog: 36nh0o
-- Set: eventcountbf
-- Order: 1
-- Highest E allocated: 06
-- Author: opencode its_direct/pt3-claude-opus-5-1m-us
-- Id: vnt9it
+## Concern
 
-## Workflow history
-- 2026-09-30 executed (aw agy run model=Gemini-3.8-Flash-High): aw agy run self-finalize: vnt9it verified (set eventcountbf, attempt 1).
-- 2026-09-30 approved (aw set): status set to approved
-- 2026-09-29 reviewed (aw set): plan-review complete: APPROVE WITH REVISIONS APPLIED; five findings PR-701..PR-705 all fixed (two HIGH on the grain-dependent vocabulary definition and the per-run fold hazard); review record written; readiness go-pending-approval
+A cache entry written before `6krsym` made `event_count` computed carries no such key, and NOTHING invalidates it: the fingerprint covers only source-file identity, and `tool_version` is stored but never compared, so the entry stays a permanent `hit` and the metric reads as missing forever. The backfill the item asks for is measured ALREADY DONE on this box, so the real residual is the defect CLASS, which will recur on the next metric the producer adds.
 
-- 2026-09-29 /plan-review findings (opencode its_direct/pt3-claude-opus-5-1m-us): APPROVE WITH REVISIONS APPLIED; PR-701, PR-702, PR-703, PR-704, PR-705 all FIXED. Reviewed at HEAD `96c97168`; every claim re-measured in this lane except F-01/F-02, which describe a machine-local tree absent from a lane (now recorded as F-16). The diagnosis and fix are PROVEN end-to-end: the stripped entry stays `hit` and does not recover across a full sweep, and with E-02's fold staged in memory the same entries go `rebuild`/`fingerprint-changed` and `event_count` returns 0/4 -> 4/4 with `readable=4 unreadable=0` throughout. F-05's schema-bump comparison reproduced (`readable=6` -> `readable=0 unreadable=6`), as did F-06 in both directions. Five findings, two of them HIGH and both about the central definition being under-determined rather than wrong: the producer vocabulary is GRAIN-DEPENDENT and the plan named the 26-key all-grain union where the envelope stores only 19 run-grain keys, which would have made E-03 unsatisfiable (PR-701); and E-02 did not mandate folding the DECLARED constants, so the natural per-run reading would have rebuilt rich runs while leaving sparse runs permanently stale, a silent failure that looks like success (PR-702). E-01, E-02, E-03 rewritten; V-01, V-02, V-03 gained the checks that catch both. Three Decisions recorded, all reversible. `aw ipd lint --phase review-finalize` conforms.
-- 2026-09-28 to-review (opencode its_direct/pt3-claude-opus-5-1m-us): authored from backlog `36nh0o`. The item's literal ask (spend a `--rebuild` to backfill `event_count`) is measured already satisfied on the maintainer's box, so the plan targets the mechanism whose absence caused the staleness instead of the one-off sweep.
-- 2026-09-28 draft (opencode its_direct/pt3-claude-opus-5-1m-us): created.
+## Scope
+
+Fold the producer's declared metric/event vocabulary into `run_analytics_cache.source_fingerprint`, so a producer that adds or removes a metric key invalidates every entry written under the old vocabulary and the next ordinary sweep rebuilds it. Add a self-enforcing guard so the declaration cannot silently drift from what the producer actually emits, first-ever coverage for `aw runs analyze --rebuild`, and the docs amendment for the invalidation table.
 
 ## Goal
 

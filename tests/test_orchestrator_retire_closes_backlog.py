@@ -30,26 +30,27 @@ def _orchestrator_with_backlog(
     checklist_rows: list[str],
     validation_rows: list[str],
 ) -> Path:
-    text = str(
-        RecordBuilder().plan(
-            plan_role="orchestrator",
-            title="synthetic orchestrator",
-            author="tester",
-            when="2026-09-06",
-            set=set_id,
-            order=0,
-            id6=plan_id,
-            status="approved",
-            scope_paths="grandfathered",
-            item_dependencies="none",
-            priority="medium",
-            work_kind="chore",
-            approval="2026-09-06, human: approved",
-            readiness="go-pending-approval",
-            from_backlog=from_backlog,
-            text_only=True,
-        )
+    path = RecordBuilder(repo).plan(
+        plan_role="orchestrator",
+        title="synthetic orchestrator",
+        slug="synthetic",
+        author="tester",
+        when="2026-09-06",
+        set=set_id,
+        order=0,
+        id6=plan_id,
+        status="approved",
+        disposition="pending",
+        scope_paths="grandfathered",
+        item_dependencies="none",
+        priority="medium",
+        work_kind="chore",
+        approval="2026-09-06, human: approved",
+        readiness="go-pending-approval",
+        from_backlog=from_backlog,
     )
+    assert isinstance(path, Path)
+    text = path.read_text(encoding="utf-8")
     text = text.replace(
         "## Child IPDs, sequence, and dependencies\n\n"
         "| Order | Id | File | What it does | Depends on |\n"
@@ -71,9 +72,6 @@ def _orchestrator_with_backlog(
         text,
         flags=re.DOTALL,
     )
-    d = repo / ".aw" / "records" / "plans" / "pending"
-    d.mkdir(parents=True, exist_ok=True)
-    path = d / f"20260906-{set_id}-00-{plan_id}-synthetic.ipd.md"
     path.write_text(text, encoding="utf-8")
     return path
 
@@ -94,20 +92,16 @@ class TestOrchestratorRetireClosesBacklog(unittest.TestCase):
             repo = Path(tmp)
             _init_git_repo(repo)
 
-            bkl_dir = repo / ".aw" / "records" / "backlog" / "open"
-            bkl_dir.mkdir(parents=True, exist_ok=True)
-            bkl_file = bkl_dir / "20260906-bkl001-01-bkl001-test-item.backlog.md"
-            bkl_file.write_text(
-                RecordBuilder().backlog(
-                    id6="bkl001",
-                    status="open",
-                    summary="test item",
-                    priority="medium",
-                    work_kind="bug",
-                    history=["- 2026-09-06 created (aw backlog): created"],
-                    text_only=True,
-                ),
-                encoding="utf-8",
+            RecordBuilder(repo).backlog(
+                id6="bkl001",
+                slug="test-item",
+                when="2026-09-06",
+                status="open",
+                disposition="open",
+                summary="test item",
+                priority="medium",
+                work_kind="bug",
+                history=["- 2026-09-06 created (aw backlog): created"],
             )
 
             # Executed child plan in executed/
@@ -221,20 +215,16 @@ class TestOrchestratorRetireClosesBacklog(unittest.TestCase):
             repo = Path(tmp)
             _init_git_repo(repo)
 
-            bkl_dir = repo / ".aw" / "records" / "backlog" / "open"
-            bkl_dir.mkdir(parents=True, exist_ok=True)
-            bkl_file = bkl_dir / "20260906-bkl002-01-bkl002-test-item.backlog.md"
-            bkl_file.write_text(
-                RecordBuilder().backlog(
-                    id6="bkl002",
-                    status="open",
-                    summary="test item 2",
-                    priority="medium",
-                    work_kind="bug",
-                    history=["- 2026-09-06 created (aw backlog): created"],
-                    text_only=True,
-                ),
-                encoding="utf-8",
+            RecordBuilder(repo).backlog(
+                id6="bkl002",
+                slug="test-item",
+                when="2026-09-06",
+                status="open",
+                disposition="open",
+                summary="test item 2",
+                priority="medium",
+                work_kind="bug",
+                history=["- 2026-09-06 created (aw backlog): created"],
             )
 
             # Child plan of orchestrator (executed)

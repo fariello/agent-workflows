@@ -1,11 +1,9 @@
+---
+subject: zwv1sa
+subject_type: ipd
+---
+<!-- aw-managed: review metadata lives in .aw/records/meta/zwv1sa.jsonl; use aw show zwv1sa; agents read .aw/AGENT_QUICKSTART.md -->
 # Review findings: plan zwv1sa
-
-- Subject-Id: zwv1sa
-- Subject-Type: ipd
-- Reviewed-At: 2026-09-30
-- Reviewer: opencode/its_direct/pt3-claude-opus-5-1m-us
-- Verdict: APPROVE WITH REVISIONS APPLIED
-- Findings: PR-1001 (HIGH, fixed), PR-1002 (MEDIUM, fixed), PR-1003 (MEDIUM, fixed), PR-1004 (LOW, fixed), PR-1005 (LOW, fixed)
 
 ## Round 1
 

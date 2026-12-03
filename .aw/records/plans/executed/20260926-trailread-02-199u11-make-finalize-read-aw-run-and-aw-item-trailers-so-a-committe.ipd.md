@@ -1,30 +1,17 @@
+---
+id: 199u11
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/199u11.jsonl; use `aw show 199u11`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Make finalize read AW-Run and AW-Item trailers so a committed out-of-scope path this plan made always needs a reason
 
-- Date: 2026-09-26
-- Kind: child
-- Concern: FINALIZE CANNOT TELL WHETHER A COMMITTED OUT-OF-SCOPE PATH BELONGS TO THIS EXECUTION, SO `h9cn0y`'S ACCEPTED COST WAIVES THE REASON REQUIREMENT FOR THE EXECUTOR'S OWN WORK. `ipd_lifecycle._working_tree_path_is_owned`'s docstring states the cost: "an executor's own COMMITTED out-of-scope path escapes the reason requirement when it rides in a commit containing no declared path", and names trailers as "the exact fix". `ipd_lifecycle._execution_cohesive_committed_paths` says trailers "would settle it exactly, but essentially no commit in history carries one yet". Nothing in the package reads a trailer back: `run_evidence.RUN_FINDING_CODES` records `RUN-COMMIT-CONTENTS`/`RUN-COMMIT-GATEWAY` `UNBOUND_BY_DEPENDENCY` "waiting on a trailer READ-BACK predicate". Reproduced at HEAD `61ef21d8` on a scratch repo: after `begin` on a plan declaring `agent_workflows/demo.py, tests/test_demo.py`, one in-scope commit plus one commit touching only `other.py` whose message carries `AW-Item: abc123` (the plan's own id6) gives `finalize_precheck` -> `attribution_source: commit-cohesion`, `out_of_scope_paths: []`, `disregarded_unowned_paths: ['other.py']`, i.e. the plan's own trailered commit is excused. Order 1 (`a6xbso`) makes the agent's `aw commit` calls carry these trailers, so the corpus this reader needs is about to exist.
-- Scope: IN: (a) `ipd_lifecycle._commit_run_ownership(repo_root, sha, plan_id6) -> "owned" | "foreign" | "unknown"`, reading `AW-Item`/`AW-Run` via `git log -1 --format=%(trailers:key=...,valueonly)`; (b) a range helper `_trailer_owned_committed_paths(repo_root, base_head, plan_id6)` returning the paths of every non-merge commit in `base_head..HEAD` classified `owned`, plus per-class commit counts for evidence, using ONE `git log` call; (c) in `finalize_precheck`'s committed-half branch, a path in the trailer-owned set is ALWAYS owned (reason required), consulted BEFORE and independently of cohesion or the run record; `unknown` and `foreign` commits fall through to today's predicate unchanged; (d) a `trailer_attribution` evidence block; (e) updating the accepted-cost prose in `_working_tree_path_is_owned`, `_execution_cohesive_committed_paths`, `_run_record_committed_paths` and the `finalize_precheck` comment; (f) behavioral tests on scratch repos. OUT: binding `RUN-COMMIT-CONTENTS`/`RUN-COMMIT-GATEWAY` (Carrier-Declined); using a `foreign` trailer to EXCUSE a path (deferred, see OQ-02); any change to `check_engine.check_scope_drift`, which deliberately reads the unfiltered window.
-- Scope-Paths: agent_workflows/ipd_lifecycle.py, tests/test_finalize_trailer_attribution.py
-- Item-Dependencies: executed:a6xbso
-- Status: executed
-- Readiness: go-pending-approval
-- Work-Kind: followup
-- Priority: medium
-- From-Backlog: am1g38
-- Set: trailread
-- Order: 2
-- Highest E allocated: 07
-- Author: opencode/its_direct/pt3-claude-opus-5.5-1m-us
-- Id: 199u11
+## Concern
 
-## Workflow history
-- 2026-09-27 executed (aw agy run model=Gemini-3.8-Flash-High): aw agy run self-finalize: 199u11 verified (set trailread, attempt 1).
-- 2026-09-27 approved (aw set): status set to approved
+FINALIZE CANNOT TELL WHETHER A COMMITTED OUT-OF-SCOPE PATH BELONGS TO THIS EXECUTION, SO `h9cn0y`'S ACCEPTED COST WAIVES THE REASON REQUIREMENT FOR THE EXECUTOR'S OWN WORK. `ipd_lifecycle._working_tree_path_is_owned`'s docstring states the cost: "an executor's own COMMITTED out-of-scope path escapes the reason requirement when it rides in a commit containing no declared path", and names trailers as "the exact fix". `ipd_lifecycle._execution_cohesive_committed_paths` says trailers "would settle it exactly, but essentially no commit in history carries one yet". Nothing in the package reads a trailer back: `run_evidence.RUN_FINDING_CODES` records `RUN-COMMIT-CONTENTS`/`RUN-COMMIT-GATEWAY` `UNBOUND_BY_DEPENDENCY` "waiting on a trailer READ-BACK predicate". Reproduced at HEAD `61ef21d8` on a scratch repo: after `begin` on a plan declaring `agent_workflows/demo.py, tests/test_demo.py`, one in-scope commit plus one commit touching only `other.py` whose message carries `AW-Item: abc123` (the plan's own id6) gives `finalize_precheck` -> `attribution_source: commit-cohesion`, `out_of_scope_paths: []`, `disregarded_unowned_paths: ['other.py']`, i.e. the plan's own trailered commit is excused. Order 1 (`a6xbso`) makes the agent's `aw commit` calls carry these trailers, so the corpus this reader needs is about to exist.
 
-- 2026-09-27 reviewed (opencode/its_direct/pt3-claude-opus-5-1m-us): /plan-review round 1: APPROVE WITH REVISIONS APPLIED; 8 findings PR-1301..PR-1308 all FIXED (3 HIGH), 4 decisions D-1..D-4 recorded; review record written. F-1 RE-REPRODUCED at review HEAD f94dc07f on three scratch repos (trailered-own, untrailered and foreign all yield commit-cohesion / out_of_scope=[] / disregarded=['other.py'], i.e. indistinguishable today). PR-1301 (HIGH): E-03's line-oriented one-call parse is unsound because a folded trailer value puts a newline INSIDE the field (measured), so a continuation line is indistinguishable from a path; replaced with a record-delimited \x1e/\x1f parse, verified. PR-1302 (HIGH): a trailers field is multi-valued AND multi-line (two AW-Item trailers -> 'aaa111,zzz999'), so E-02 must split on both axes before comparing. PR-1303 (HIGH): the runner auto-answers every demand this plan adds via compute_scope_reconciliation, so the gate's 'always needs a reason' does not describe the automated path; added E-07/V-07 (comment-only) and a gate paragraph. PR-1304: V-05's grep exits 1 on the UNMODIFIED file (the phrase wraps), so it would pass an unperformed E-05; replaced with three anchors each measured exiting 0 today. PR-1305: case (6) can pass having written no trailer. Also corrected the spec-sync claim (the spec has no 'nothing reads trailers back' sentence) and verified no shipped test is forced into scope. aw ipd lint --phase review-finalize conforming.
+## Scope
 
-- 2026-09-26 to-review (opencode/its_direct/pt3-claude-opus-5.5-1m-us): Graduated from backlog am1g38 on the maintainer's batch-graduation instruction; ordered after a6xbso (Order 1) so the reader has a corpus. The accepted cost was reproduced at HEAD 61ef21d8 on a scratch repo (a commit trailered with the plan's own AW-Item is disregarded as unowned).
-- 2026-09-26 draft (opencode/its_direct/pt3-claude-opus-5.5-1m-us): created.
+IN: (a) `ipd_lifecycle._commit_run_ownership(repo_root, sha, plan_id6) -> "owned" | "foreign" | "unknown"`, reading `AW-Item`/`AW-Run` via `git log -1 --format=%(trailers:key=...,valueonly)`; (b) a range helper `_trailer_owned_committed_paths(repo_root, base_head, plan_id6)` returning the paths of every non-merge commit in `base_head..HEAD` classified `owned`, plus per-class commit counts for evidence, using ONE `git log` call; (c) in `finalize_precheck`'s committed-half branch, a path in the trailer-owned set is ALWAYS owned (reason required), consulted BEFORE and independently of cohesion or the run record; `unknown` and `foreign` commits fall through to today's predicate unchanged; (d) a `trailer_attribution` evidence block; (e) updating the accepted-cost prose in `_working_tree_path_is_owned`, `_execution_cohesive_committed_paths`, `_run_record_committed_paths` and the `finalize_precheck` comment; (f) behavioral tests on scratch repos. OUT: binding `RUN-COMMIT-CONTENTS`/`RUN-COMMIT-GATEWAY` (Carrier-Declined); using a `foreign` trailer to EXCUSE a path (deferred, see OQ-02); any change to `check_engine.check_scope_drift`, which deliberately reads the unfiltered window.
 
 ## Goal
 

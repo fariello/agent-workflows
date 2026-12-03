@@ -1,30 +1,17 @@
+---
+id: vvqr34
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/vvqr34.jsonl; use `aw show vvqr34`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Record the findings when a finalize or retirement lint refuses
 
-- Date: 2026-10-06
-- Kind: child
-- Concern: When the post-transition lint refused the retirement of `1f4faf` on 2026-10-06, the run recorded only "the lifecycle commit f723865c6304 exists but post-transition validation failed", with no finding code or message, so finding the cause took a reconstruction of the run's start-time code. The findings existed: `ipd_lifecycle._complete_after_commit` returns them in the result's `findings` tuple and in `evidence["post_transition"]["diagnostics"]`, but its message text omits them, and `runner_shared.dispatch_orchestrator_item` records only `result.message` (as `retirement transition refused: {why}`). The child finalize path ALREADY carries them: `ipd_lifecycle.run_finalize`'s `_emit` turns every `result.findings` entry into an `IPD-FINALIZE` diagnostic (printed as `  <rule> <detail>` in human mode, and in the `--json` payload), and `runner_shared.driver_finalize` re-appends each diagnostic's rule and detail to the recorded refusal. So the gap is ONLY the in-process retirement caller. Spec `25kzda` 4.1 as amended by Order 01 (A.3) requires every lint refusal at begin, finalize or retirement to carry each finding's code and message in the refusal text, the durable refusal record and `aw runs`.
-- Scope: IN: in `runner_shared`, one helper that renders a refusal's findings as a single line (`findings (N): <f1>; <f2>; ...`, capped at 20 with `; ... and K more`), applied in `dispatch_orchestrator_item`'s RETIRE-refused branch so the `retirement transition refused: ...` detail (and therefore the recorded `Refusal` reason, `orchestrator_refusal_detail`, and the `orchestrator-deferred` event detail) names every finding; confirm by observation that `aw runs` and the run summary's diagnostics block render it; tests, including a guard that the child `aw ipd finalize` path prints each finding exactly once. OUT: changing any `FinalizeResult.message` in `ipd_lifecycle` (the CLI already renders `findings` as diagnostics, so appending them to the message would print every finding twice; review PR-001); changing which findings a lint produces; changing any renderer (measured at review: neither truncates a refusal reason); the restart (Order 03).
-- Scope-Paths: agent_workflows/runner_shared.py, tests/test_finalize_refusal_findings.py
-- Item-Dependencies: executed:0bjke0
-- Status: executed
-- Readiness: go-pending-approval
-- From-Spec: none
-- Work-Kind: bug
-- Priority: high
-- Blocks-Release: f33nrj
-- Set: runfresh
-- Order: 4
-- Highest E allocated: 03
-- Author: opencode its_direct/pt3-claude-opus-5.5-1m-us
-- Id: vvqr34
+## Concern
 
-## Workflow history
-- 2026-10-08 executed (aw agy run model=Gemini-3.8-Flash-High): aw agy run self-finalize: vvqr34 verified (set runfresh, attempt 1).
-- 2026-10-07 approved (aw set): status set to approved
+When the post-transition lint refused the retirement of `1f4faf` on 2026-10-06, the run recorded only "the lifecycle commit f723865c6304 exists but post-transition validation failed", with no finding code or message, so finding the cause took a reconstruction of the run's start-time code. The findings existed: `ipd_lifecycle._complete_after_commit` returns them in the result's `findings` tuple and in `evidence["post_transition"]["diagnostics"]`, but its message text omits them, and `runner_shared.dispatch_orchestrator_item` records only `result.message` (as `retirement transition refused: {why}`). The child finalize path ALREADY carries them: `ipd_lifecycle.run_finalize`'s `_emit` turns every `result.findings` entry into an `IPD-FINALIZE` diagnostic (printed as `  <rule> <detail>` in human mode, and in the `--json` payload), and `runner_shared.driver_finalize` re-appends each diagnostic's rule and detail to the recorded refusal. So the gap is ONLY the in-process retirement caller. Spec `25kzda` 4.1 as amended by Order 01 (A.3) requires every lint refusal at begin, finalize or retirement to carry each finding's code and message in the refusal text, the durable refusal record and `aw runs`.
 
-- 2026-10-07 reviewed (aw set): plan-review: APPROVE WITH REVISIONS APPLIED
-- 2026-10-07 /plan-review (opencode its_direct/pt3-claude-opus-5.5-1m-us): APPROVE WITH REVISIONS APPLIED; PR-001, PR-002, PR-003, PR-004, PR-005
-- 2026-10-06 to-review (opencode its_direct/pt3-claude-opus-5.5-1m-us): Authored as Order 04 of Set `runfresh`. Implements spec `25kzda` 4.1 as amended by Order 01 (A.3). Independent of Orders 02 and 03.
+## Scope
+
+IN: in `runner_shared`, one helper that renders a refusal's findings as a single line (`findings (N): <f1>; <f2>; ...`, capped at 20 with `; ... and K more`), applied in `dispatch_orchestrator_item`'s RETIRE-refused branch so the `retirement transition refused: ...` detail (and therefore the recorded `Refusal` reason, `orchestrator_refusal_detail`, and the `orchestrator-deferred` event detail) names every finding; confirm by observation that `aw runs` and the run summary's diagnostics block render it; tests, including a guard that the child `aw ipd finalize` path prints each finding exactly once. OUT: changing any `FinalizeResult.message` in `ipd_lifecycle` (the CLI already renders `findings` as diagnostics, so appending them to the message would print every finding twice; review PR-001); changing which findings a lint produces; changing any renderer (measured at review: neither truncates a refusal reason); the restart (Order 03).
 
 ## Goal
 

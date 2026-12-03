@@ -3,7 +3,7 @@
 This module defines the machine-readable inventory of record-producing workflows and Python
 modules, provides the central write guard, and implements the backend-neutral record and
 state class router specified by
-``.agents/docs/specs/20260810-1447-01-physical-aw-hierarchy-placement-and-migration.spec.md``
+``.agents/docs/specs/20260810-hc47zz-01-hc47zz-physical-aw-hierarchy-placement-and-migration.spec.md``
 Sections 4.3, 4.4, 6, 8, 11.2, 11.3, & 13.
 
 THE CLASS VOCABULARY IS NO LONGER DEFINED HERE (spec `kw5y2s` Section 5.1 item 2, Set `wslayout`
@@ -138,7 +138,7 @@ def _derive_str_enum(name: str, values: Iterable[str], doc: str) -> Any:
 # They live at the top-level `.aw/workflow-artifacts/<workflow>/<RUN_ID>/` (sibling of records),
 # written by the workflows directly and gitignored - NOT resolved via resolve_record_path. The
 # former RUNS/WORKFLOW_ARTIFACTS members were unused and resolved under the records root by
-# mistake; removed in IPD awretrofit Order 07 (spec 20260817-2124-01, plan-review PR-002).
+# mistake; removed in IPD awretrofit Order 07 (spec 20260817-3nao8m-01, plan-review PR-002).
 RecordClass = _derive_str_enum(
     "RecordClass",
     _LAYOUT.record_classes,
@@ -158,7 +158,7 @@ RuntimeStateClass = _derive_str_enum(
 )
 
 
-# FINAL `.aw/records/` subpaths (IPD awretrofit Order 07, spec 20260817-2124-01): the durable doc
+# FINAL `.aw/records/` subpaths (IPD awretrofit Order 07, spec 20260817-3nao8m-01): the durable doc
 # types are FLATTENED out of `docs/` (specs/research/walkthroughs sit directly under `.aw/records/`).
 # Now SOURCED from the layout model, which preserves the `records` -> "" carve-out exactly.
 #

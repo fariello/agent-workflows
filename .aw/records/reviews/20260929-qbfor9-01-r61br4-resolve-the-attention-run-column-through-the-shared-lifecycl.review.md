@@ -1,11 +1,9 @@
+---
+subject: r61br4
+subject_type: ipd
+---
+<!-- aw-managed: review metadata lives in .aw/records/meta/r61br4.jsonl; use aw show r61br4; agents read .aw/AGENT_QUICKSTART.md -->
 # Review findings: plan r61br4
-
-- Subject-Id: r61br4
-- Subject-Type: ipd
-- Reviewed-At: 2026-09-29
-- Reviewer: opencode/its_direct/pt3-claude-opus-5-1m-us
-- Verdict: APPROVE WITH REVISIONS APPLIED
-- Findings: PR-501 (BLOCKER, fixed), PR-502 (HIGH, fixed), PR-503, PR-504, PR-507 (MEDIUM, fixed), PR-505, PR-506 (LOW, fixed)
 
 ## Round 1
 

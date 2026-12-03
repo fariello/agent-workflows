@@ -26,12 +26,10 @@ import subprocess
 import time
 from typing import (
     Any,
-    Callable,
     Dict,
     FrozenSet,
     Iterable,
     List,
-    Mapping,
     NamedTuple,
     Optional,
     Sequence,
@@ -290,6 +288,7 @@ REGISTRY: Dict[str, Dict[str, FieldDef]] = {
             "item_dependencies", "structured dependency list", "generic"
         ),
         "blocks_release": FieldDef("blocks_release", "reference", "generic"),
+        "graduated_to": FieldDef("graduated_to", "string list", "generic"),
         "from_backlog": FieldDef("from_backlog", "reference", "generic"),
         "from_spec": FieldDef("from_spec", "reference", "generic"),
         "supersedes": FieldDef("supersedes", "reference", "generic"),
@@ -459,6 +458,8 @@ def validate_transition_edge(
             if to_status == "draft":
                 return True, ""
             return False, f"spec must start at draft, not {to_status!r}"
+        if from_status not in _att.SPEC_STATUSES and to_status in _att.SPEC_STATUSES:
+            return True, ""
         allowed = _att.SPEC_TRANSITIONS.get(from_status, frozenset())
         if to_status in allowed:
             return True, ""
@@ -493,8 +494,8 @@ def validate_transition_edge(
         return False, f"illegal research status {to_status!r}"
 
     elif artifact_type == "prompt":
-        prompt_subdirs = _life_dirs.LIFECYCLE_SUBDIRS.get("prompts", {})
-        valid_prompt_statuses = frozenset(prompt_subdirs.keys()) | frozenset(
+        prompt_subdirs = _life_dirs.LIFECYCLE_SUBDIRS.get("prompts", ())
+        valid_prompt_statuses = frozenset(prompt_subdirs) | frozenset(
             ("pending", "reusable", "executed", "archived", "draft")
         )
         if to_status in valid_prompt_statuses:
@@ -1491,10 +1492,14 @@ def replay(
         to_approved = trans_ev is not None and trans_ev.get("to") == "approved"
         from_approved = trans_ev is not None and trans_ev.get("from") == "approved"
         to_executed = trans_ev is not None and trans_ev.get("to") == "executed"
-        backward_to_draft_or_review = (
-            trans_ev is not None
-            and trans_ev.get("to") in ("draft", "to-review")
-            and trans_ev.get("from") in ("reviewed", "approved", "executed")
+        trans_from = trans_ev.get("from") if trans_ev is not None else None
+        trans_to = trans_ev.get("to") if trans_ev is not None else None
+        backward_to_draft_or_review = trans_ev is not None and (
+            (
+                trans_to in ("draft", "to-review")
+                and trans_from in ("reviewed", "approved", "auto-approved", "executed")
+            )
+            or (trans_from == "to-review" and trans_to == "draft")
         )
 
         for ev in app_evs:
@@ -1859,18 +1864,37 @@ def replay(
     for rel_field in ("from_backlog", "from_spec", "from_plan", "supersedes"):
         rel_raw = current_fields.get(rel_field)
         if rel_raw:
-            raw_s = str(rel_raw).strip()
-            # If formatted like [id6](...) or bare id6
-            m_id6 = _core.ID6_RE.search(raw_s)
-            p_id6 = m_id6.group(0) if m_id6 else None
-            lineage_rows.append(
-                {
-                    "child_id6": id6,
-                    "relation": rel_field,
-                    "parent_raw": raw_s,
-                    "parent_id6": p_id6,
-                }
-            )
+            items = rel_raw if isinstance(rel_raw, (list, tuple)) else [rel_raw]
+            seen_raws: Set[str] = set()
+            for item in items:
+                raw_s = str(item).strip()
+                if not raw_s:
+                    continue
+                id6s = _core.ID6_RE.findall(raw_s)
+                if len(id6s) > 1:
+                    for p_id6 in id6s:
+                        if p_id6 not in seen_raws:
+                            seen_raws.add(p_id6)
+                            lineage_rows.append(
+                                {
+                                    "child_id6": id6,
+                                    "relation": rel_field,
+                                    "parent_raw": p_id6,
+                                    "parent_id6": p_id6,
+                                }
+                            )
+                else:
+                    if raw_s not in seen_raws:
+                        seen_raws.add(raw_s)
+                        p_id6 = id6s[0] if id6s else None
+                        lineage_rows.append(
+                            {
+                                "child_id6": id6,
+                                "relation": rel_field,
+                                "parent_raw": raw_s,
+                                "parent_id6": p_id6,
+                            }
+                        )
 
     # graduation_targets
     grad_to = parse_graduated_to(current_fields.get("graduated_to"))
@@ -2007,6 +2031,47 @@ def render_review_mirror(
     return "\n".join(fm_lines) + "\n" + banner
 
 
+_META_BULLET_LINE_RE = re.compile(r"^- [A-Za-z][A-Za-z0-9 _/-]*:(?:\s.*)?$")
+_HEADING_H2_PLUS_RE = re.compile(r"^#{2,}\s")
+DEFAULT_META_LOG_DIRS: Tuple[str, ...] = (".aw/records/meta", ".agents/meta")
+
+
+def meta_log_id6_from_path(
+    rel_path: str, *, extra_meta_dirs: Sequence[str] = ()
+) -> Optional[str]:
+    """Return the ``<id6>`` stem when ``rel_path`` is a direct child ``*.jsonl`` of a metadata log directory.
+
+    Recognizes ``.aw/records/meta`` and ``.agents/meta`` plus any caller-supplied
+    ``extra_meta_dirs`` (such as a custom ``project_records_dir`` layout), and rejects
+    nested subpaths.
+    """
+    norm = (rel_path or "").replace("\\", "/").removeprefix("./").rstrip("/")
+    if not norm.endswith(".jsonl"):
+        return None
+    if "/" in norm:
+        parent, filename = norm.rsplit("/", 1)
+    else:
+        parent, filename = "", norm
+    stem = filename[: -len(".jsonl")]
+    if not stem or "/" in stem:
+        return None
+    allowed = set(DEFAULT_META_LOG_DIRS)
+    for d in extra_meta_dirs:
+        d_norm = (d or "").replace("\\", "/").removeprefix("./").rstrip("/")
+        if d_norm == ".":
+            d_norm = ""
+        if d_norm:
+            allowed.add(d_norm)
+    if parent in allowed:
+        return stem
+    return None
+
+
+def is_meta_log_path(rel_path: str, *, extra_meta_dirs: Sequence[str] = ()) -> bool:
+    """Return True when ``rel_path`` is a direct child ``*.jsonl`` of a metadata log directory."""
+    return meta_log_id6_from_path(rel_path, extra_meta_dirs=extra_meta_dirs) is not None
+
+
 def _strip_leading_yaml_mirror(text: str) -> str:
     """Strip a leading ``---`` front-matter block and any immediately following ``aw-managed`` banner."""
     rest = text
@@ -2018,6 +2083,49 @@ def _strip_leading_yaml_mirror(text: str) -> str:
                 break
     rest = _MANAGED_BANNER_LINE_RE.sub("", rest, count=1)
     return rest
+
+
+def strip_legacy_metadata_for_create(text: str, registry_type: str) -> str:
+    """Strip legacy metadata bullets or leading prompt comment so ``body`` holds clean prose."""
+    clean = (text or "").lstrip("\ufeff")
+    if registry_type == "prompt":
+        return _LEADING_PROMPT_COMMENT_LINE_RE.sub("", clean, count=1)
+    clean = _strip_leading_yaml_mirror(clean)
+    lines = clean.splitlines(keepends=True)
+    pre: List[str] = []
+    rest: List[str] = []
+    in_stripped_bullet = False
+    hit_h2 = False
+    for line in lines:
+        if hit_h2:
+            rest.append(line)
+            continue
+        stripped = line.rstrip("\r\n")
+        if _HEADING_H2_PLUS_RE.match(stripped):
+            hit_h2 = True
+            rest.append(line)
+            continue
+        if _META_BULLET_LINE_RE.match(stripped):
+            in_stripped_bullet = True
+            continue
+        if (
+            in_stripped_bullet
+            and (line.startswith(" ") or line.startswith("\t"))
+            and stripped.strip()
+        ):
+            continue
+        in_stripped_bullet = False
+        pre.append(line)
+    # Collapse excess blank lines left behind where the bullet block was removed.
+    collapsed: List[str] = []
+    prev_blank = False
+    for line in pre:
+        is_blank = not line.strip()
+        if is_blank and (not collapsed or prev_blank):
+            continue
+        collapsed.append(line)
+        prev_blank = is_blank
+    return "".join(collapsed + rest)
 
 
 def apply_in_file_mirror(
@@ -2116,9 +2224,12 @@ def parse_walkthrough_mirror(text: str) -> Dict[str, Any]:
     return {"id": id_val, "status": None}
 
 
+_REVIEW_MIRROR_ALLOWED_KEYS = frozenset({"subject", "subject_type", "ref"})
+
+
 def parse_review_mirror(text: str) -> Dict[str, Any]:
     """Parse review front matter: subject, subject_type, and optional ref."""
-    lines = text.splitlines()
+    lines = (text or "").lstrip("\ufeff").splitlines()
     if not lines or lines[0].strip() != "---":
         raise ValueError("review must start with '---' front matter")
     closing_idx = -1
@@ -2141,7 +2252,16 @@ def parse_review_mirror(text: str) -> Dict[str, Any]:
             raise ValueError(
                 f"mirror parse error: invalid review front matter line: {line!r}"
             )
-        data[m.group(1)] = m.group(2)
+        key, val = m.group(1), m.group(2)
+        if key not in _REVIEW_MIRROR_ALLOWED_KEYS:
+            raise ValueError(
+                f"mirror parse error: unknown review front matter key: {key!r}"
+            )
+        if key in data:
+            raise ValueError(
+                f"mirror parse error: duplicate review front matter key: {key!r}"
+            )
+        data[key] = val
 
     if "subject" not in data or "subject_type" not in data:
         raise ValueError("review front matter requires 'subject' and 'subject_type'")
@@ -2154,7 +2274,7 @@ def parse_staged_prompt_mirror(text: str) -> Dict[str, Any]:
 
     <!-- aw-managed-prompt: id: <id> | status: <status> ... -->
     """
-    lines = text.splitlines()
+    lines = (text or "").lstrip("\ufeff").splitlines()
     if not lines:
         raise ValueError("empty prompt file")
     m = _MANAGED_PROMPT_COMMENT_RE.match(lines[0].strip())
@@ -2169,9 +2289,9 @@ def parse_staged_prompt_mirror(text: str) -> Dict[str, Any]:
         if ":" in part:
             k, v = part.split(":", 1)
             k = k.strip()
-            v = v.strip().split()[0]  # token
-            if k in ("id", "status"):
-                result[k] = v
+            tokens = v.strip().split()
+            if tokens and k in ("id", "status"):
+                result[k] = tokens[0]
     if "id" not in result or "status" not in result:
         raise ValueError(f"managed prompt comment missing id or status: {lines[0]!r}")
     validate_id6(result["id"])
@@ -2219,24 +2339,11 @@ def read_mirror_id6(text: str) -> Optional[str]:
 
 LAYOUT_VERSION = "layout_v1"
 
-#: The legacy loader's own version, folded into the schema hash so that a change to WHAT THE LOADER
-#: READS rebuilds every existing cache (backlog `suth7l`). Without it the hash covers only the field
-#: registry, so a loader fix leaves each cache built by the old loader in place: rows are reloaded
-#: only when their source FILE changes, and a loader change touches no source file. Bump it whenever
-#: `load_legacy_artifact` or its parsers change what they produce for an unchanged file.
-#: "legacy_v3" (2026-11-07, suth7l): bullet blocks without a `# ` title are read; YAML front matter
-#: is read for every record that opens with `---`; per-type fields are written to their tables.
-#: "legacy_v4" (2026-11-17, 1dvb08): parse `- Scope-Exceeded:` in metadata_region into `scope_result`
-#: / `out_of_scope_paths` / `scope_exceeded_raw` and project unlogged `scope_exceptions`.
-#: "legacy_v5" (2026-11-17, 6oi2nu): scan extra roots from `selectors.record_dirs` as `@repo/...`,
-#: derive deterministic `id6` values for id-less records (`id_derived`), and add `artifacts.id_derived`.
-#: "legacy_v6" (2026-11-18, cdglt1): add `artifacts.legacy_raw_status` and `artifacts.legacy_raw_set`,
-#: enforce strict `^- <Key>:` bullet matching and lowercase scalar normalization for YAML front matter.
-#: "legacy_v7" (2026-11-18, r81uvz): map legacy backlog `- Kind:` bullets to `work_kind` when `- Work-Kind:` is absent.
-#: "legacy_v8" (2026-11-19, xxdzcq): map prompt `Kind`/`kind` to `prompt_kind` and `Created`/`created` to `created_day`, and set `artifact_row["created_day"]` for prompts.
-#: "legacy_v9" (2026-11-21, dqutt8): extract workflow history via the shared history-block reader (now `history_records`) for both bullet and YAML records (fixing indented-line leaks and YAML research history), and register `blocks_release` on `research`.
-#: "legacy_v10" (2026-11-21): register `item_dependencies` and `dependency_declaration` on `backlog`, `spec`, and `research` so non-IPD dependency edges reach the cache and `attention.scan()`.
-LEGACY_LOADER_VERSION = "legacy_v10"
+#: The loader's own version, folded into the schema hash so that a change to WHAT THE LOADER READS
+#: rebuilds every existing cache (backlog `suth7l`). "log_v1" (cutover, `2k5t16`): the loader reads
+#: `meta/<id6>.jsonl` logs; the bullet-format loader and its `legacy_v*` history moved to
+#: `migrations/m0001_metadata_v2.py`.
+LOADER_VERSION = "log_v1"
 
 # The 4.5a Table Set as listed in E-08: exactly 26 tables
 CACHE_TABLES_4_5A: Tuple[str, ...] = (
@@ -2284,7 +2391,7 @@ def compute_schema_hash(
             field_items.append((f, fdef.value_type, fdef.ownership, vals))
         items.append((t, field_items))
     canon_bytes = json.dumps(
-        {"version": LAYOUT_VERSION, "loader": LEGACY_LOADER_VERSION, "registry": items},
+        {"version": LAYOUT_VERSION, "loader": LOADER_VERSION, "registry": items},
         sort_keys=True,
     ).encode("utf-8")
     return hashlib.sha256(canon_bytes).hexdigest()
@@ -2816,11 +2923,23 @@ PROMPT_METADATA_TRAILER: str = (
 _AW_PROMPT_OPEN_RE = re.compile(r"\A<!--\s*aw-prompt:")
 
 
-def has_prompt_metadata_comment(text: str) -> bool:
-    """Return True iff ``text`` opens with a leading ``<!-- aw-prompt: ... -->`` comment."""
+def _has_legacy_aw_prompt_comment(text: str) -> bool:
+    """Return True iff ``text`` opens on line 1 with a legacy ``<!-- aw-prompt: ... -->`` comment."""
     if not text:
         return False
-    return bool(_AW_PROMPT_OPEN_RE.match(text.split("\n", 1)[0]))
+    first_line = text.lstrip("\ufeff").split("\n", 1)[0]
+    return bool(_AW_PROMPT_OPEN_RE.match(first_line))
+
+
+def has_prompt_metadata_comment(text: str) -> bool:
+    """Return True iff ``text`` opens on line 1 with a ``<!-- aw-managed-prompt: ... -->`` or legacy ``<!-- aw-prompt: ... -->`` comment."""
+    if not text:
+        return False
+    first_line = text.lstrip("\ufeff").split("\n", 1)[0]
+    return bool(
+        _MANAGED_PROMPT_COMMENT_RE.match(first_line)
+        or _AW_PROMPT_OPEN_RE.match(first_line)
+    )
 
 
 def inject_prompt_metadata_id6(
@@ -2829,10 +2948,10 @@ def inject_prompt_metadata_id6(
     """Return ``text`` with ``Id:`` (and optionally ``Set:``) written into its metadata comment.
 
     Idempotent: a comment that already declares a valid ``Id:`` is returned unchanged.
-    Commentless prompts (and prompts whose only ``aw-prompt`` comment appears after line 1)
-    are returned unchanged to preserve prompt purity (no comment is ever minted).
+    Commentless prompts, post-cutover ``<!-- aw-managed-prompt: ... -->`` mirrors, and prompts
+    whose only ``aw-prompt`` comment appears after line 1 are returned unchanged.
     """
-    if not has_prompt_metadata_comment(text):
+    if not _has_legacy_aw_prompt_comment(text):
         return text
     lines = text.split("\n")
     first = lines[0]
@@ -2867,10 +2986,10 @@ def update_prompt_metadata_status(text: str, status: str) -> str:
     """Return ``text`` with ``Status: <status>`` updated or inserted in its metadata comment.
 
     Idempotent: if the comment already declares ``status``, returns ``text`` unchanged.
-    Commentless prompts (and prompts whose only ``aw-prompt`` comment appears after line 1)
-    are returned unchanged to preserve prompt purity (no comment is ever minted).
+    Commentless prompts, post-cutover ``<!-- aw-managed-prompt: ... -->`` mirrors, and prompts
+    whose only ``aw-prompt`` comment appears after line 1 are returned unchanged.
     """
-    if not has_prompt_metadata_comment(text):
+    if not _has_legacy_aw_prompt_comment(text):
         return text
     lines = text.split("\n")
     first = lines[0]
@@ -2924,21 +3043,38 @@ def _parse_metadata_comment(first_line: str) -> Dict[str, str]:
     """Key/value pairs of a prompt's leading ``<!-- aw-managed-prompt: ... -->`` or
     ``<!-- aw-prompt: ... -->`` metadata comment, or ``{}`` when ``first_line`` carries neither.
 
-    The trailing ``. This HTML comment is ...`` pipeline trailer is not part of the field list.
+    The trailing ``. Pipeline metadata only...`` or ``. This HTML comment is ...`` pipeline
+    trailer is not part of the field list.
     """
     comment_bullets: Dict[str, str] = {}
-    m_prompt = _MANAGED_PROMPT_COMMENT_RE.match(first_line)
+    clean_line = (first_line or "").lstrip("\ufeff")
+    m_prompt = _MANAGED_PROMPT_COMMENT_RE.match(clean_line)
     if m_prompt:
-        for item in m_prompt.group(1).split("|"):
+        inner = m_prompt.group(1)
+        for marker in (
+            " . Pipeline metadata only",
+            ". Pipeline metadata only",
+            f" . {PROMPT_METADATA_TRAILER}",
+            " . This HTML comment is",
+            PROMPT_METADATA_TRAILER,
+        ):
+            if marker in inner:
+                inner = inner.split(marker, 1)[0].strip()
+                break
+        for item in inner.split("|"):
             if ":" in item:
                 k, v = item.split(":", 1)
-                comment_bullets[k.strip()] = v.strip()
+                k_s = k.strip()
+                v_s = v.strip()
+                if k_s in ("id", "status") and v_s:
+                    v_s = v_s.split()[0]
+                comment_bullets[k_s] = v_s
         return comment_bullets
-    m_aw = re.match(r"\A<!--\s*aw-prompt:\s*(.*?)\s*-->", first_line, re.DOTALL)
+    m_aw = re.match(r"\A<!--\s*aw-prompt:\s*(.*?)\s*-->", clean_line, re.DOTALL)
     if not m_aw:
         return comment_bullets
     inner = m_aw.group(1)
-    split_aw = _split_prompt_comment(first_line)
+    split_aw = _split_prompt_comment(clean_line)
     if split_aw is not None and split_aw[2]:
         inner = split_aw[1]
     else:
@@ -3606,11 +3742,6 @@ def _parse_yaml_front_matter(text: str) -> Tuple[Dict[str, str], Optional[str]]:
     return data, title
 
 
-#: Per-process id6 collision pools for the legacy loader's fallback mint, keyed by resolved records
-#: root (see `load_legacy_artifact`).
-_LEGACY_MINT_POOLS: Dict[str, Set[str]] = {}
-
-
 def stored_path(
     abs_path: Union[str, Path],
     records_root: Union[str, Path],
@@ -3677,520 +3808,6 @@ def _scan_repo_root(ctx: Any, records_root: Path) -> Optional[Path]:
     return _proj_ctx.record_git_root(records_root)
 
 
-def derive_id6(stored: str, taken: Iterable[str]) -> str:
-    """Derive a deterministic 6-char base36 id6 from ``stored`` avoiding ``taken``."""
-    taken_set = taken if isinstance(taken, (set, frozenset)) else set(taken)
-    alphabet = _core.ID6_ALPHABET
-    base = len(alphabet)
-    k = 0
-    while True:
-        digest = hashlib.sha256(f"{stored}\0{k}".encode("utf-8")).digest()
-        val = int.from_bytes(digest[:8], "big")
-        chars: List[str] = []
-        for _ in range(_core.ID6_LENGTH):
-            val, rem = divmod(val, base)
-            chars.append(alphabet[rem])
-        cand = "".join(reversed(chars))
-        if cand not in taken_set:
-            return cand
-        k += 1
-
-
-def _parse_scope_exceeded_bullet(raw_text: str) -> Tuple[List[Dict[str, str]], bool]:
-    """Parse `- Scope-Exceeded:` bullet text into `{path, reason}` entries and a malformed flag."""
-    entries: List[Dict[str, str]] = []
-    malformed = False
-    stripped = raw_text.strip()
-    if not stripped:
-        return entries, True
-    for segment in raw_text.split(";"):
-        seg = segment.strip()
-        if not seg:
-            malformed = True
-            continue
-        m = re.match(r"^(?P<path>[^()\s]+)\s+\((?P<reason>.*)\)$", seg)
-        if not m:
-            malformed = True
-            continue
-        entries.append({"path": m.group("path"), "reason": m.group("reason")})
-    return entries, malformed
-
-
-_LINEAGE_BULLET_KEYS: Dict[str, str] = {
-    "From-Backlog": "from_backlog",
-    "From-Spec": "from_spec",
-    "From-Plan": "from_plan",
-    "Supersedes": "supersedes",
-}
-
-
-def _extract_legacy_lineage(
-    text: str,
-    id6: str,
-    *,
-    is_yaml: bool = False,
-    yaml_data: Optional[Dict[str, str]] = None,
-) -> List[Dict[str, Any]]:
-    """Collect all metadata-region lineage bullets (preserving multi-bullet declarations)."""
-    rows: List[Dict[str, Any]] = []
-    seen: Set[Tuple[str, str]] = set()
-    if is_yaml and yaml_data is not None:
-        for rel in ("from_backlog", "from_spec", "from_plan", "supersedes"):
-            raw = yaml_data.get(rel)
-            if not raw:
-                continue
-            raw_s = _normalize_yaml_scalar(str(raw))
-            if raw_s and (rel, raw_s) not in seen:
-                seen.add((rel, raw_s))
-                m_id6 = _core.ID6_RE.search(raw_s)
-                rows.append(
-                    {
-                        "child_id6": id6,
-                        "relation": rel,
-                        "parent_raw": raw_s,
-                        "parent_id6": m_id6.group(0) if m_id6 else None,
-                    }
-                )
-        return rows
-
-    for line in text.splitlines():
-        stripped = line.strip()
-        if stripped.startswith("## Workflow history") or re.match(
-            r"^#{2,}(?:[ \t]|$)", stripped
-        ):
-            break
-        m_strict = _STRICT_BULLET_RE.match(line)
-        key: Optional[str] = None
-        val: str = ""
-        if m_strict:
-            cand_k = m_strict.group(1).strip()
-            if cand_k in _LINEAGE_BULLET_KEYS:
-                key = cand_k
-                val = m_strict.group(2).strip()
-        if key is None:
-            m_loose = _LOOSE_BULLET_RE.match(line)
-            if m_loose and m_loose.group(1).strip() == "From-Spec":
-                key = "From-Spec"
-                val = m_loose.group(2).strip()
-        if key is None or not val:
-            continue
-        rel = _LINEAGE_BULLET_KEYS[key]
-        if (rel, val) in seen:
-            continue
-        seen.add((rel, val))
-        m_id6 = _core.ID6_RE.search(val)
-        rows.append(
-            {
-                "child_id6": id6,
-                "relation": rel,
-                "parent_raw": val,
-                "parent_id6": m_id6.group(0) if m_id6 else None,
-            }
-        )
-    return rows
-
-
-def load_legacy_artifact(
-    path: Path,
-    records_root: Path,
-    text: Optional[str] = None,
-    *,
-    repo_root: Optional[Path] = None,
-    extra_taken: Optional[Iterable[str]] = None,
-) -> Tuple[Dict[str, Any], List[Dict[str, Any]]]:
-    """Load an existing legacy .md artifact into cache projection rows."""
-    if text is None:
-        text = path.read_text(encoding="utf-8")
-
-    filename = path.name
-    scan_repo = (
-        Path(repo_root)
-        if repo_root is not None
-        else _scan_repo_root(None, records_root)
-    )
-    rel_path = stored_path(path, records_root, scan_repo)
-    disposition = path.parent.name
-
-    # Identity detection order:
-    # 1. _LEGACY_TIMESTAMP_RE first
-    # 2. _CLUSTERED_PREFIX_RE
-    # 3. parse_attributed
-    id6: Optional[str] = None
-    art_type: str = "ipd"
-    set_id: Optional[str] = None
-    order_nn: Optional[int] = None
-    filename_date: Optional[str] = None
-    ace_val: Optional[str] = None
-    model_val: Optional[str] = None
-
-    # Determine type from parent folder or facet
-    type_map = {
-        "plans": "ipd",
-        "specs": "spec",
-        "backlog": "backlog",
-        "research": "research",
-        "releases": "release",
-        "prompts": "prompt",
-        "walkthroughs": "walkthrough",
-        "roadmaps": "roadmap",
-    }
-    if rel_path.startswith("@repo/"):
-        from agent_workflows import status_set as _status_set
-
-        detected = (
-            _status_set.detect_artifact_type(path, scan_repo)
-            if scan_repo is not None
-            else None
-        )
-        top_dir = detected or ""
-        art_type = _LEGACY_PLURAL_TO_TYPE.get(top_dir, "ipd")
-    else:
-        rel_parts = Path(rel_path).parts
-        top_dir = rel_parts[0] if rel_parts else ""
-        art_type = type_map.get(top_dir, "ipd")
-
-    m_legacy = _naming._LEGACY_TIMESTAMP_RE.match(filename)
-    if m_legacy:
-        filename_date = m_legacy.group("date")
-        try:
-            order_nn = int(m_legacy.group("nn"))
-        except Exception:
-            order_nn = None
-        # id6 is not in legacy timestamp name
-    else:
-        m_attr = _naming.parse_attributed(filename)
-        if m_attr:
-            filename_date = m_attr.date
-            set_id = m_attr.set
-            id6 = m_attr.id6
-            try:
-                order_nn = int(m_attr.nn)
-            except Exception:
-                order_nn = None
-            ace_val = m_attr.ace
-            model_val = m_attr.model
-            if m_attr.type:
-                art_type = m_attr.type
-        else:
-            m_clust = _naming.parse_clustered(filename)
-            if m_clust:
-                filename_date = m_clust.group("date")
-                set_id = m_clust.group("set")
-                id6 = m_clust.group("id6")
-                try:
-                    order_nn = int(m_clust.group("nn"))
-                except Exception:
-                    order_nn = None
-                ftype = m_clust.group("type")
-                if ftype:
-                    art_type = ftype
-
-    # A FILENAME FACET IS NOT ALWAYS A REGISTRY TYPE (backlog `suth7l`). Research records are named
-    # by their KIND (`findings`, `research-report`, `roadmap`, `assessment`, ...), which
-    # `parse_clustered`/`parse_attributed` return in the `type` slot, so `art_type` used to become
-    # that kind: 21 distinct "types" were cached on this repository, none of them `research`, and
-    # every per-type table lookup (keyed on the REGISTRY type) failed. The registry type is decided
-    # by the records tree the file lives in when the facet is not itself a registry type, and the
-    # facet is kept as the record's `research_kind`.
-    facet_kind: Optional[str] = None
-    if top_dir == "research" and art_type != "research":
-        facet_kind = art_type
-        art_type = "research"
-    elif art_type not in REGISTRY:
-        facet_kind = art_type
-        # A roadmap is research-shaped (YAML front matter, a `kind`), so it shares that table.
-        art_type = type_map.get(top_dir, "research")
-        if art_type not in REGISTRY:
-            art_type = "research"
-
-    bullets: Dict[str, str] = {}
-    title: Optional[str] = None
-    history_lines: List[str] = []
-
-    # ANY record that opens with a YAML fence is read as YAML front matter (backlog `suth7l`), not
-    # only one whose type resolved to the literal "research". Research records carry a type FACET
-    # (`findings`, `research-report`, `roadmap`, ...) that `parse_clustered` returns as the type,
-    # so the old `art_type == "research"` test never matched them: their YAML `status:` reached
-    # no column, which measured as 156 research and roadmap records with no cached status. A
-    # bullet-format record in this repository never opens with `---` (measured: 166 tracked records
-    # do, all YAML), but a fixture or another repository can open a bullet block with a bare `---`
-    # rule, so the YAML branch is taken only when the fence actually yields YAML keys and no
-    # bullet block follows; otherwise the bullet parser runs as before.
-    _yaml_probe: Dict[str, str] = {}
-    if text.startswith("---"):
-        _yaml_probe, _ = _parse_yaml_front_matter(text)
-    _after_fence = text.split("\n", 1)[1][:200] if "\n" in text else ""
-    is_yaml_record = bool(_yaml_probe and not _BULLET_RE.search(_after_fence))
-    raw_status_legacy: Optional[str] = None
-    legacy_raw_set: Optional[str] = None
-    yaml_id: Optional[str] = None
-    yaml_status: Optional[str] = None
-
-    if is_yaml_record:
-        yaml_data, title = _parse_yaml_front_matter(text)
-        bullets = dict(yaml_data)
-        history_lines = _history_block(text).records
-        raw_y_id = bullets.get("id")
-        if raw_y_id:
-            yaml_id = _first_token(_normalize_yaml_scalar(raw_y_id))
-            if yaml_id and _core.ID6_RE.fullmatch(yaml_id) and not id6:
-                id6 = yaml_id
-        raw_y_set = bullets.get("set")
-        if raw_y_set:
-            norm_y_set = _normalize_yaml_scalar(raw_y_set)
-            tok_y_set = _first_set_token(norm_y_set)
-            legacy_raw_set = (
-                _normalize_yaml_scalar(tok_y_set) or None if tok_y_set else None
-            )
-            if legacy_raw_set and not set_id:
-                set_id = legacy_raw_set
-        raw_y_status = bullets.get("status")
-        if raw_y_status:
-            yaml_status = _normalize_yaml_scalar(raw_y_status) or None
-        if "order" in bullets and order_nn is None:
-            with contextlib.suppress(Exception):
-                order_nn = int(bullets["order"])
-        if "kind" in bullets:
-            bullets["research_kind"] = bullets["kind"]
-    elif art_type == "prompt" and text.startswith("<!--"):
-        # Staged prompt
-        lines = text.splitlines()
-        first_line = lines[0].strip()
-        m_prompt = _MANAGED_PROMPT_COMMENT_RE.match(first_line)
-        comment_bullets: Dict[str, str] = _parse_metadata_comment(first_line)
-        explicit_bullets, _, bullet_title, bullet_history = (
-            _parse_bullet_metadata_with_loose(text)
-        )
-        history_lines = bullet_history
-        bullets = dict(explicit_bullets)
-        bullets.update(comment_bullets)
-        if explicit_bullets.get("Status") or explicit_bullets.get("status"):
-            bullets["Status"] = (
-                explicit_bullets.get("Status") or explicit_bullets["status"]
-            )
-        title = bullet_title
-        if not title:
-            for ln in lines:
-                if ln.strip().startswith("# "):
-                    title = ln.strip()[2:].strip()
-                    break
-        raw_status_legacy = (
-            explicit_bullets.get("Status")
-            or explicit_bullets.get("status")
-            or (comment_bullets.get("status") if m_prompt else None)
-        )
-        raw_set_p = (
-            comment_bullets.get("Set")
-            or comment_bullets.get("set")
-            or explicit_bullets.get("Set")
-        )
-        legacy_raw_set = _first_set_token(raw_set_p)
-    else:
-        bullets, _, title, history_lines = _parse_bullet_metadata_with_loose(text)
-        raw_status_legacy = bullets.get("Status") or bullets.get("status")
-        raw_set_b = bullets.get("Set")
-        legacy_raw_set = _first_set_token(raw_set_b)
-
-    # In-file Id override (accept only valid 6-char id6s; invalid/placeholder tokens stay ignored)
-    if not is_yaml_record:
-        id_cand = _first_token(bullets.get("Id"))
-        if id_cand and _core.ID6_RE.fullmatch(id_cand):
-            id6 = id_cand
-        else:
-            id_cand_lower = _first_token(bullets.get("id"))
-            if id_cand_lower and _core.ID6_RE.fullmatch(id_cand_lower) and not id6:
-                id6 = id_cand_lower
-
-    if not set_id and legacy_raw_set and not legacy_raw_set.startswith(("`", "'", '"')):
-        set_id = legacy_raw_set
-
-    id_derived = False
-    if not id6:
-        # Derive a stable path-keyed id6 for id-less legacy files. The repository-wide collision
-        # pool is scanned ONCE per records root per process from declared ids only; derived ids are
-        # never added to it so warm/edited/rebuilt caches derive the same id6.
-        _pool_key = str(Path(records_root).resolve())
-        _pool = _LEGACY_MINT_POOLS.get(_pool_key)
-        if _pool is None:
-            _pool = set(
-                _core.global_id6s(
-                    _proj_ctx.record_git_root(records_root) or records_root
-                )
-            )
-            _LEGACY_MINT_POOLS[_pool_key] = _pool
-        taken = _pool | set(extra_taken) if extra_taken else _pool
-        id6 = derive_id6(rel_path, taken)
-        id_derived = True
-
-    validate_id6(id6)
-
-    # Status handling (OQ-03):
-    # Only single-token status sets artifacts.status; legacy_raw_status preserves exact/multi-word token
-    if is_yaml_record:
-        raw_status = yaml_status
-        raw_status_legacy = yaml_status
-    else:
-        raw_status = bullets.get("Status") or bullets.get("status")
-        if raw_status_legacy is not None:
-            raw_status_legacy = raw_status_legacy.strip() or None
-    clean_status: Optional[str] = None
-    if raw_status:
-        st_parts = raw_status.strip().split()
-        if len(st_parts) == 1:
-            clean_status = st_parts[0].lower()
-
-    # Legacy field mappings (4.2, 4.5c)
-    field_map = {
-        "Kind": "plan_role",
-        "kind": "research_kind",
-        "Work-Kind": "work_kind",
-        "Gate-Kind": "gate_kind",
-        "Gate-Ref": "gate_ref",
-        "Gate-Summary": "gate_summary",
-        "Blocks-Release": "blocks_release",
-        "From-Backlog": "from_backlog",
-        "From-Spec": "from_spec",
-        "From-Plan": "from_plan",
-        "Supersedes": "supersedes",
-        "Graduated-To": "graduated_to",
-        "Scope-Paths": "scope_paths",
-        "Coverage": "coverage",
-        "Coverage-Fingerprint": "coverage_fingerprint",
-        "Coverage-Checked": "coverage_checked",
-        "Review-Depth": "review_depth",
-        "Pipeline": "pipeline",
-        "Attended": "attended",
-        "Close-Evidence": "close_evidence",
-        "Release-Exempt-Kind": "release_exempt_kind",
-        "Release-Exempt-Ref": "release_exempt_ref",
-        "Short-Description": "short_description",
-        "Priority": "priority",
-        "Readiness": "readiness",
-        "Approval": "approval",
-        "Author": "author",
-        "Targets": "targets",
-        "Concerns": "concerns",
-        "Results": "results",
-        "Results-go-to": "results_go_to",
-        "Grounding": "grounding",
-        "Goal": "goal",
-        "Reviews-spec": "reviews_spec",
-        "Basis": "basis",
-        "Relation": "relation",
-    }
-
-    mapped_fields: Dict[str, Any] = {}
-    if facet_kind and "research_kind" in REGISTRY.get(art_type, {}):
-        mapped_fields["research_kind"] = facet_kind
-    if ace_val:
-        mapped_fields["ace"] = ace_val
-    if model_val:
-        mapped_fields["model"] = model_val
-    if set_id:
-        mapped_fields["set"] = set_id
-    if order_nn is not None:
-        mapped_fields["order"] = order_nn
-    if title:
-        mapped_fields["title"] = title
-
-    for bk, bv in bullets.items():
-        if bk in ("Id", "id", "Status", "status"):
-            continue
-        if bk == "Kind" and art_type == "backlog":
-            if "Work-Kind" in bullets:
-                continue
-            target_k = "work_kind"
-        elif art_type == "prompt" and bk in ("Kind", "kind"):
-            target_k = "prompt_kind"
-        elif art_type == "prompt" and bk in ("Created", "created"):
-            target_k = "created_day"
-        else:
-            target_k = field_map.get(bk, bk.lower().replace("-", "_"))
-        if bv == "" and target_k in mapped_fields:
-            continue
-        reg = REGISTRY.get(art_type, {})
-        if target_k in reg:
-            mapped_fields[target_k] = bv
-        else:
-            # Unregistered legacy bullet (OQ-02): keep in mapped_fields but mark legacy
-            mapped_fields[target_k] = bv
-
-    if art_type == "ipd" and not is_yaml_record:
-        meta_region = metadata_region(text)
-        se_match = re.search(r"(?m)^-\s*Scope-Exceeded:\s*(.*)$", meta_region)
-        if se_match is not None:
-            raw_se = se_match.group(1).strip()
-            parsed_oos, se_malformed = _parse_scope_exceeded_bullet(raw_se)
-            mapped_fields["scope_result"] = "exceeded"
-            mapped_fields["out_of_scope_paths"] = parsed_oos
-            if se_malformed:
-                mapped_fields["scope_exceeded_raw"] = raw_se
-
-    # Item-Dependencies
-    raw_deps = bullets.get("Item-Dependencies") or bullets.get("item-dependencies")
-    if raw_deps:
-        mapped_fields["item_dependencies"] = raw_deps
-
-    # Newest history day
-    last_hist_day: Optional[str] = None
-    if history_lines:
-        newest = _newest_history_record(history_lines)
-        if newest:
-            last_hist_day = _last_history_at([newest])
-
-    artifact_row = {
-        "id6": id6,
-        "type": art_type,
-        "path": rel_path,
-        "disposition": disposition,
-        "status": clean_status,
-        "title": title,
-        "short_description": mapped_fields.get("short_description"),
-        "set_id": set_id,
-        "order_nn": order_nn,
-        "filename_date": filename_date,
-        "created_day": mapped_fields.get("created_day")
-        if art_type == "prompt"
-        else None,
-        "created_at": None,
-        "updated_at": None,
-        "last_history_day": last_hist_day,
-        "last_seq": len(history_lines),
-        "valid": 1,
-        "defect": None,
-        "id_derived": id_derived,
-        "legacy_raw_status": raw_status_legacy,
-        "legacy_raw_set": legacy_raw_set,
-        # The registry-typed field values, for the per-type table (backlog `suth7l`: the loader
-        # computed these and then dropped them, so every per-type table held 0 rows). Only fields
-        # the REGISTRY declares for this type are carried; unregistered legacy bullets (OQ-02) stay
-        # out of the typed table, exactly as the log branch's replay keeps them out.
-        "fields": {
-            k: v for k, v in mapped_fields.items() if k in REGISTRY.get(art_type, {})
-        },
-        "lineage": _extract_legacy_lineage(
-            text,
-            id6,
-            is_yaml=is_yaml_record,
-            yaml_data=bullets if is_yaml_record else None,
-        ),
-    }
-
-    # History rows
-    hist_rows: List[Dict[str, Any]] = []
-    for i, hline in enumerate(history_lines, start=1):
-        hist_rows.append(
-            {
-                "id6": id6,
-                "seq": i,
-                "line": hline,
-                "observed_day": _last_history_at([hline]),
-            }
-        )
-
-    return artifact_row, hist_rows
-
-
 def load_legacy_review(
     path: Path,
     records_root: Path,
@@ -4198,7 +3815,7 @@ def load_legacy_review(
     *,
     repo_root: Optional[Path] = None,
 ) -> Tuple[Dict[str, Any], List[Dict[str, Any]]]:
-    """Load a legacy .review.md file into review_files and reviews rows."""
+    """Load a `.review.md` file (spec 4.1a YAML mirror or legacy 5-bullet) into review_files and reviews rows."""
     if text is None:
         text = path.read_text(encoding="utf-8")
 
@@ -4209,48 +3826,59 @@ def load_legacy_review(
         else _scan_repo_root(None, records_root)
     )
     rel_path = stored_path(path, records_root, scan_repo)
-    bullets, _, _ = _parse_bullet_metadata(text)
 
-    subject_id = bullets.get("Subject-Id") or bullets.get("Subject") or ""
-    # Try parsing subject from filename if absent
-    if not subject_id:
-        m_attr = _naming.parse_attributed(filename)
-        if m_attr:
-            subject_id = m_attr.id6
-        else:
-            m_clust = _naming.parse_clustered(filename)
-            if m_clust:
-                subject_id = m_clust.group("id6")
-
-    validate_id6(subject_id)
-
-    # Round count
-    round_matches = re.findall(r"^## Round (\d+)", text, re.MULTILINE)
-    rounds = [int(r) for r in round_matches] if round_matches else [1]
-    round_count = max(rounds) if rounds else 1
-
-    # Check parse_ok via review_findings
-    parse_ok = 1
-    try:
-        _rev_findings.parse_review_text(text)
-    except Exception:
-        parse_ok = 0
-
-    # Binding ref (4.1a K4):
-    # If review file filename id6 != subject_id, review_ref is filename id6
+    # Filename id6 (4.1a K4 fallback when filename id6 != subject_id)
     m_attr = _naming.parse_attributed(filename)
     filename_id = m_attr.id6 if m_attr else None
     if not filename_id:
         m_c = _naming.parse_clustered(filename)
         filename_id = m_c.group("id6") if m_c else None
 
-    review_ref: Optional[str] = None
-    if filename_id and filename_id != subject_id:
-        review_ref = filename_id
-    elif "Ref" in bullets:
-        review_ref = bullets["Ref"]
+    mirror: Optional[Dict[str, Any]] = None
+    try:
+        mirror = parse_review_mirror(text)
+    except ValueError:
+        mirror = None
 
-    review_kind = review_kind_of_file(rel_path)
+    bullets: Dict[str, str] = {}
+    if mirror is not None:
+        subject_id = str(mirror["subject"])
+    else:
+        bullets, _, _ = _parse_bullet_metadata(text)
+        subject_id = bullets.get("Subject-Id") or bullets.get("Subject") or ""
+        if not subject_id and filename_id:
+            subject_id = filename_id
+
+    validate_id6(subject_id)
+
+    # Round count
+    round_matches = re.findall(
+        r"^##\s+Round\s+(\d+)\s*$", text, re.MULTILINE | re.IGNORECASE
+    )
+    rounds = [int(r) for r in round_matches] if round_matches else [1]
+    round_count = max(rounds) if rounds else 1
+
+    # Check parse_ok via review_findings (parse_review_text never raises; check diagnostics)
+    parse_ok = 1
+    try:
+        doc = _rev_findings.parse_review_text(text)
+        parse_ok = 0 if doc.diagnostics else 1
+    except Exception:
+        parse_ok = 0
+
+    # Binding ref (4.1a K4):
+    review_ref: Optional[str] = None
+    if mirror is not None:
+        explicit_ref = str(mirror.get("ref") or "").strip()
+        if explicit_ref:
+            review_ref = explicit_ref
+        elif filename_id and filename_id != subject_id:
+            review_ref = filename_id
+    else:
+        if filename_id and filename_id != subject_id:
+            review_ref = filename_id
+        elif "Ref" in bullets:
+            review_ref = bullets["Ref"]
 
     review_file_row = {
         "path": rel_path,
@@ -4259,6 +3887,13 @@ def load_legacy_review(
         "round_count": round_count,
         "parse_ok": parse_ok,
     }
+
+    # For spec 4.1a YAML mirrors, the subject's `.aw/records/meta/<subject_id>.jsonl` owns
+    # `op: "review"` rows; do not synthesize rows from the mirror file.
+    if mirror is not None:
+        return review_file_row, []
+
+    review_kind = review_kind_of_file(rel_path)
 
     # One row per round. Verdict, Reviewer, Reviewed-At on LAST round only (K5a)
     reviews_list: List[Dict[str, Any]] = []
@@ -4322,109 +3957,7 @@ def _delete_artifact_projection(conn: sqlite3.Connection, id6: str) -> None:
     conn.execute("DELETE FROM gates WHERE id6 = ?", (id6,))
     conn.execute("DELETE FROM events WHERE id6 = ?", (id6,))
     conn.execute("DELETE FROM field_changes WHERE id6 = ?", (id6,))
-
-
-def _store_legacy_artifact_projection(
-    conn: sqlite3.Connection,
-    art_row: Dict[str, Any],
-    path_str: str,
-    role: str,
-    st: os.stat_result,
-    digest: str,
-    now_str: str,
-    records_root: Path,
-) -> None:
-    """Insert or update the cache projection rows for one legacy artifact or walkthrough."""
-    _has_log = (records_root / "meta" / f"{art_row['id6']}.jsonl").exists()
-    _verb = "INSERT OR IGNORE" if _has_log else "INSERT OR REPLACE"
-    conn.execute(
-        _verb
-        + """ INTO artifacts (
-            id6, type, path, disposition, status, title, short_description,
-            set_id, order_nn, filename_date, created_day, created_at, updated_at,
-            last_history_day, last_seq, valid, defect, id_derived,
-            legacy_raw_status, legacy_raw_set
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
-        (
-            art_row["id6"],
-            art_row["type"],
-            art_row["path"],
-            art_row["disposition"],
-            art_row["status"],
-            art_row["title"],
-            art_row["short_description"],
-            art_row["set_id"],
-            art_row["order_nn"],
-            art_row["filename_date"],
-            art_row["created_day"],
-            art_row["created_at"],
-            art_row["updated_at"],
-            art_row["last_history_day"],
-            art_row["last_seq"],
-            1,
-            None,
-            1 if art_row.get("id_derived") else 0,
-            art_row.get("legacy_raw_status"),
-            art_row.get("legacy_raw_set"),
-        ),
-    )
-    if not _has_log:
-        _lt = art_row["type"]
-        _fv = art_row.get("fields") or {}
-        if _lt in REGISTRY:
-            _reg_fields = registry_fields(_lt)
-            conn.execute(
-                f"""INSERT OR REPLACE INTO "{_lt}" ({", ".join(["id6"] + [f'"{f}"' for f in _reg_fields])}) VALUES ({", ".join(["?"] * (len(_reg_fields) + 1))})""",
-                [art_row["id6"]]
-                + [
-                    json.dumps(_fv[f])
-                    if isinstance(_fv.get(f), (list, dict))
-                    else _fv.get(f)
-                    for f in _reg_fields
-                ],
-            )
-        for idx, oos_item in enumerate(_fv.get("out_of_scope_paths") or [], start=1):
-            p_val = (
-                oos_item.get("path") if isinstance(oos_item, dict) else str(oos_item)
-            )
-            r_val = oos_item.get("reason", "") if isinstance(oos_item, dict) else ""
-            conn.execute(
-                "INSERT OR REPLACE INTO scope_exceptions VALUES (?, ?, ?, ?, ?, ?)",
-                (
-                    art_row["id6"],
-                    idx,
-                    p_val,
-                    r_val,
-                    "out-of-scope",
-                    "checkpoint",
-                ),
-            )
-        conn.execute("DELETE FROM lineage WHERE child_id6 = ?", (art_row["id6"],))
-        for lin in art_row.get("lineage") or []:
-            conn.execute(
-                "INSERT OR REPLACE INTO lineage VALUES (?, ?, ?, ?)",
-                (
-                    lin["child_id6"],
-                    lin["relation"],
-                    lin["parent_raw"],
-                    lin["parent_id6"],
-                ),
-            )
-    conn.execute(
-        """INSERT OR REPLACE INTO files (
-            path, file_role, id6, size, mtime_ns, content_digest, loaded_at, load_error
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?)""",
-        (
-            path_str,
-            role,
-            art_row["id6"],
-            st.st_size,
-            st.st_mtime_ns,
-            digest,
-            now_str,
-            None,
-        ),
-    )
+    conn.execute("DELETE FROM reviews WHERE subject_id6 = ?", (id6,))
 
 
 def _load_sources(
@@ -4453,54 +3986,6 @@ def _load_sources(
         raw_b = ap.read_bytes()
         dig_i = hashlib.sha256(raw_b).hexdigest()
         pre_reads[p_s] = (st_i, dig_i, raw_b)
-
-    _pool_key = str(records_root.resolve())
-    if _pool_key not in _LEGACY_MINT_POOLS and any(
-        it.get("role") in ("artifact", "walkthrough") and not it.get("id6")
-        for it in changed_sources
-    ):
-        pool: Set[str] = {
-            r[0]
-            for r in conn.execute(
-                "SELECT id6 FROM artifacts WHERE id_derived = 0"
-            ).fetchall()
-        }
-        from agent_workflows import artifact_adopt as _adopt
-        from agent_workflows import check_engine as _check
-
-        cached_files_count = conn.execute("SELECT COUNT(*) FROM files").fetchone()[0]
-        changed_paths_abs: Set[Path] = set()
-        for it in changed_sources:
-            p_s = it["path"]
-            if cached_files_count > 0:
-                ap = source_path(p_s, records_root, scan_repo)
-                with contextlib.suppress(OSError):
-                    changed_paths_abs.add(ap.resolve())
-            if it.get("id6"):
-                pool.add(it["id6"])
-            if p_s in pre_reads:
-                _, _, raw_b = pre_reads[p_s]
-                with contextlib.suppress(UnicodeDecodeError):
-                    pool.update(_adopt.scan_declared_identities(raw_b.decode("utf-8")))
-        if cached_files_count > 0:
-            for rt in _check.SUPPORTED:
-                for tp in _check._iter_type_files(scan_repo, rt, include_retired=True):
-                    with contextlib.suppress(OSError):
-                        if tp.resolve() in changed_paths_abs:
-                            continue
-                    with contextlib.suppress(ValueError):
-                        rel_tp = stored_path(tp, records_root, scan_repo)
-                        if conn.execute(
-                            "SELECT 1 FROM files WHERE path = ?", (rel_tp,)
-                        ).fetchone():
-                            continue
-                    with contextlib.suppress(OSError, UnicodeDecodeError):
-                        pool.update(
-                            _adopt.scan_declared_identities(
-                                tp.read_text(encoding="utf-8")
-                            )
-                        )
-        _LEGACY_MINT_POOLS[_pool_key] = pool
 
     # Track (id6 <-> path) in memory across this batch so legacy loading does not run an
     # O(N^2) `SELECT id6 FROM artifacts WHERE path != ?` full table scan on every file.
@@ -4602,10 +4087,19 @@ def _load_sources(
                         (path_str,),
                     ).fetchone()
                     if rf is not None:
-                        conn.execute(
-                            "DELETE FROM reviews WHERE subject_id6 = ? AND review_ref IS ?",
-                            (rf[0], rf[1]),
+                        subj_id = rf[0]
+                        has_subject_log = bool(
+                            conn.execute(
+                                "SELECT 1 FROM files WHERE file_role = 'log' AND id6 = ? LIMIT 1",
+                                (subj_id,),
+                            ).fetchone()
+                            or (records_root / "meta" / f"{subj_id}.jsonl").exists()
                         )
+                        if not has_subject_log:
+                            conn.execute(
+                                "DELETE FROM reviews WHERE subject_id6 = ? AND review_ref IS ?",
+                                (rf[0], rf[1]),
+                            )
                     conn.execute("DELETE FROM review_files WHERE path = ?", (path_str,))
                 continue
 
@@ -4808,6 +4302,28 @@ def _load_sources(
                                 fc["unset"],
                             ),
                         )
+                    for rrow in proj["reviews"]:
+                        conn.execute(
+                            """INSERT OR REPLACE INTO reviews (
+                                subject_id6, seq, review_ref, round, review_kind, verdict,
+                                legacy_verdict, observed_day, readiness, review_depth,
+                                findings_summary, reviewer
+                            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
+                            (
+                                rrow["subject_id6"],
+                                rrow["seq"],
+                                rrow["review_ref"],
+                                rrow["round"],
+                                rrow["review_kind"],
+                                rrow["verdict"],
+                                rrow["legacy_verdict"],
+                                rrow["observed_day"],
+                                rrow["readiness"],
+                                rrow["review_depth"],
+                                rrow["findings_summary"],
+                                rrow["reviewer"],
+                            ),
+                        )
 
                     conn.execute(
                         """INSERT OR REPLACE INTO files (
@@ -4851,51 +4367,68 @@ def _load_sources(
 
             elif role == "review":
                 try:
+                    review_text = pre_bytes.decode("utf-8")
                     rf_row, rev_rows = load_legacy_review(
                         abs_p,
                         records_root,
-                        text=pre_bytes.decode("utf-8"),
+                        text=review_text,
                         repo_root=scan_repo,
                     )
-                    # Replace this file's rounds rather than overlaying them (1ajqaa): a review
-                    # edited to fewer rounds must not keep the old ones.
-                    conn.execute(
-                        "DELETE FROM reviews WHERE subject_id6 = ? AND review_ref IS ?",
-                        (rf_row["subject_id6"], rf_row["review_ref"]),
+                    subj_id = rf_row["subject_id6"]
+                    is_mirror_review = False
+                    try:
+                        parse_review_mirror(review_text)
+                        is_mirror_review = True
+                    except ValueError:
+                        pass
+                    has_subject_log = bool(
+                        conn.execute(
+                            "SELECT 1 FROM files WHERE file_role = 'log' AND id6 = ? LIMIT 1",
+                            (subj_id,),
+                        ).fetchone()
+                        or (records_root / "meta" / f"{subj_id}.jsonl").exists()
                     )
+                    if not is_mirror_review and not has_subject_log:
+                        # Replace this legacy file's rounds rather than overlaying them (1ajqaa):
+                        # a review edited to fewer rounds must not keep the old ones.
+                        conn.execute(
+                            "DELETE FROM reviews WHERE subject_id6 = ? AND review_ref IS ?",
+                            (subj_id, rf_row["review_ref"]),
+                        )
                     conn.execute(
                         """INSERT OR REPLACE INTO review_files (
                             path, subject_id6, review_ref, round_count, parse_ok
                         ) VALUES (?, ?, ?, ?, ?)""",
                         (
                             rf_row["path"],
-                            rf_row["subject_id6"],
+                            subj_id,
                             rf_row["review_ref"],
                             rf_row["round_count"],
                             rf_row["parse_ok"],
                         ),
                     )
-                    for rrow in rev_rows:
-                        conn.execute(
-                            """INSERT OR REPLACE INTO reviews (
-                                subject_id6, seq, review_ref, round, review_kind, verdict,
-                                legacy_verdict, observed_day, readiness, review_depth, findings_summary, reviewer
-                            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
-                            (
-                                rrow["subject_id6"],
-                                rrow["seq"],
-                                rrow["review_ref"],
-                                rrow["round"],
-                                rrow["review_kind"],
-                                rrow["verdict"],
-                                rrow["legacy_verdict"],
-                                rrow["observed_day"],
-                                rrow["readiness"],
-                                rrow["review_depth"],
-                                rrow["findings_summary"],
-                                rrow["reviewer"],
-                            ),
-                        )
+                    if not is_mirror_review and not has_subject_log:
+                        for rrow in rev_rows:
+                            conn.execute(
+                                """INSERT OR REPLACE INTO reviews (
+                                    subject_id6, seq, review_ref, round, review_kind, verdict,
+                                    legacy_verdict, observed_day, readiness, review_depth, findings_summary, reviewer
+                                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
+                                (
+                                    rrow["subject_id6"],
+                                    rrow["seq"],
+                                    rrow["review_ref"],
+                                    rrow["round"],
+                                    rrow["review_kind"],
+                                    rrow["verdict"],
+                                    rrow["legacy_verdict"],
+                                    rrow["observed_day"],
+                                    rrow["readiness"],
+                                    rrow["review_depth"],
+                                    rrow["findings_summary"],
+                                    rrow["reviewer"],
+                                ),
+                            )
                     conn.execute(
                         """INSERT OR REPLACE INTO files (
                             path, file_role, id6, size, mtime_ns, content_digest, loaded_at, load_error
@@ -4929,124 +4462,45 @@ def _load_sources(
                     )
 
             elif role in ("artifact", "walkthrough"):
-                # Phase B legacy loader
-                try:
-                    other_ids = _other_ids_for(path_str)
-                    art_row, _h_rows = load_legacy_artifact(
-                        abs_p,
-                        records_root,
-                        text=pre_bytes.decode("utf-8"),
-                        repo_root=scan_repo,
-                        extra_taken=other_ids,
-                    )
-                    loaded_id6 = art_row["id6"]
-                    loaded_derived = bool(art_row.get("id_derived"))
-                    if not loaded_derived:
-                        _pool_key = str(Path(records_root).resolve())
-                        if _pool_key in _LEGACY_MINT_POOLS:
-                            _LEGACY_MINT_POOLS[_pool_key].add(loaded_id6)
-                        existing_row = conn.execute(
-                            "SELECT path, id_derived FROM artifacts WHERE id6 = ?",
-                            (loaded_id6,),
-                        ).fetchone()
-                        if existing_row is not None and existing_row[0] != path_str:
-                            old_path_str, old_derived = (
-                                existing_row[0],
-                                bool(existing_row[1]),
-                            )
-                            if old_derived:
-                                _delete_artifact_projection(conn, loaded_id6)
-                                _track_del_id(loaded_id6)
-                                old_abs = source_path(
-                                    old_path_str, records_root, scan_repo
-                                )
-                                if old_abs.exists():
-                                    old_taken = set(_other_ids_for(old_path_str))
-                                    old_taken.add(loaded_id6)
-                                    old_art_row, _ = load_legacy_artifact(
-                                        old_abs,
-                                        records_root,
-                                        repo_root=scan_repo,
-                                        extra_taken=old_taken,
-                                    )
-                                    old_file_row = conn.execute(
-                                        "SELECT file_role FROM files WHERE path = ?",
-                                        (old_path_str,),
-                                    ).fetchone()
-                                    old_role = (
-                                        old_file_row[0] if old_file_row else "artifact"
-                                    )
-                                    old_st = old_abs.stat()
-                                    old_digest = _compute_digest(old_abs)
-                                    _store_legacy_artifact_projection(
-                                        conn,
-                                        old_art_row,
-                                        old_path_str,
-                                        old_role,
-                                        old_st,
-                                        old_digest,
-                                        now_str,
-                                        records_root,
-                                    )
-                                    _track_put(old_art_row["id6"], old_path_str)
-                            elif (
-                                path_str.startswith("@repo/")
-                                and (
-                                    not old_path_str.startswith("@repo/")
-                                    or (
-                                        path_str.startswith("@repo/.agents/")
-                                        and old_path_str.startswith(
-                                            "@repo/.aw/records/"
-                                        )
-                                    )
-                                )
-                                and source_path(
-                                    old_path_str, records_root, scan_repo
-                                ).exists()
-                            ):
-                                conn.execute(
-                                    """INSERT OR REPLACE INTO files (
-                                        path, file_role, id6, size, mtime_ns, content_digest, loaded_at, load_error
-                                    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?)""",
-                                    (
-                                        path_str,
-                                        role,
-                                        loaded_id6,
-                                        st.st_size,
-                                        st.st_mtime_ns,
-                                        digest,
-                                        now_str,
-                                        None,
-                                    ),
-                                )
-                                continue
-                    _store_legacy_artifact_projection(
-                        conn, art_row, path_str, role, st, digest, now_str, records_root
-                    )
-                    _track_put(loaded_id6, path_str)
-                except Exception as exc:
+                # Post-cutover (spec 4.3, 4.6): the `.md` file carries only the in-file mirror; its
+                # `meta/<id6>.jsonl` log owns the projection. A file without a log is an orphan
+                # error, recorded as an invalid row so `aw check meta` reports it.
+                text_s = pre_bytes.decode("utf-8", errors="replace")
+                file_id6 = read_mirror_id6(text_s) or id6
+                load_error: Optional[str] = None
+                if not file_id6:
+                    load_error = "orphan: no in-file id mirror and no metadata log"
+                elif not (records_root / "meta" / f"{file_id6}.jsonl").exists():
+                    load_error = f"orphan: no metadata log meta/{file_id6}.jsonl"
+                conn.execute(
+                    """INSERT OR REPLACE INTO files (
+                        path, file_role, id6, size, mtime_ns, content_digest, loaded_at, load_error
+                    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?)""",
+                    (
+                        path_str,
+                        role,
+                        file_id6,
+                        st.st_size,
+                        st.st_mtime_ns,
+                        digest,
+                        now_str,
+                        load_error,
+                    ),
+                )
+                if load_error is not None and file_id6:
                     conn.execute(
-                        """INSERT OR REPLACE INTO files (
-                            path, file_role, id6, size, mtime_ns, content_digest, loaded_at, load_error
-                        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?)""",
+                        """INSERT OR IGNORE INTO artifacts (
+                            id6, type, path, valid, defect, id_derived
+                        ) VALUES (?, ?, ?, ?, ?, 0)""",
                         (
+                            file_id6,
+                            item.get("type") or "unknown",
                             path_str,
-                            role,
-                            id6,
-                            st.st_size,
-                            st.st_mtime_ns,
-                            digest,
-                            now_str,
-                            str(exc),
+                            0,
+                            load_error,
                         ),
                     )
-                    if id6:
-                        conn.execute(
-                            """INSERT OR REPLACE INTO artifacts (
-                                id6, type, path, valid, defect, id_derived
-                            ) VALUES (?, ?, ?, ?, ?, 0)""",
-                            (id6, item.get("type", "unknown"), path_str, 0, str(exc)),
-                        )
+                    _track_put(file_id6, path_str)
 
 
 def _require_schema(project_context: Any, records_root: Path) -> None:
@@ -5072,6 +4526,8 @@ def _require_schema(project_context: Any, records_root: Path) -> None:
     config_project = (
         physical.get("config_project") if isinstance(physical, dict) else None
     )
+    if config_project is not None and not Path(config_project).exists():
+        config_project = None
     _chain.require_current_schema(
         repo,
         config_project=config_project,
@@ -5082,8 +4538,14 @@ def _require_schema(project_context: Any, records_root: Path) -> None:
 def _detect_file_role(
     fname: str, *, is_meta: bool = False
 ) -> Tuple[Optional[str], Optional[str], Optional[str]]:
-    if is_meta and fname.endswith(".jsonl"):
-        return "log", fname[:-6], None
+    if is_meta:
+        if fname.endswith(".jsonl"):
+            return "log", fname[:-6], None
+        return None, None, None
+    from agent_workflows import selectors as _sel
+
+    if fname in _sel._SKIP_NAMES or _att.is_nonartifact_name(fname):
+        return None, None, None
     if fname.endswith(".review.md"):
         return "review", None, None
     if fname.endswith(".walkthrough.md"):
@@ -5102,7 +4564,7 @@ def _detect_file_role(
 
 _FRESHNESS_EXCLUDED_DIRS: FrozenSet[str] = frozenset(
     _layout.TRAVERSAL_EXCLUSIONS
-) | frozenset({"comms"})
+) | frozenset({"comms", "prompt-library"})
 
 
 _RACY_MTIME_WINDOW_NS = 2_000_000_000
@@ -5238,11 +4700,7 @@ def check_freshness(
                     ):
                         subdirs.append((entry.path, f"{rel_prefix}{fname}"))
                     continue
-                if (
-                    fname.startswith(".")
-                    or fname.startswith("INDEX.")
-                    or fname == "STATUS.md"
-                ):
+                if fname.startswith("."):
                     continue
                 rel_f = f"{rel_prefix}{fname}"
                 current_files_set.add(rel_f)
@@ -5305,12 +4763,7 @@ def check_freshness(
                     dirty_dirs.append((dir_stored, current_mtime))
 
                 for fname in files:
-                    if (
-                        fname.startswith(".")
-                        or fname.startswith("INDEX.")
-                        or fname == "STATUS.md"
-                        or not fname.endswith(".md")
-                    ):
+                    if fname.startswith(".") or not fname.endswith(".md"):
                         continue
                     fpath = root_p / fname
                     try:
@@ -5475,6 +4928,9 @@ _SCAN_ONCE_CONNS: contextvars.ContextVar[
 _EPHEMERAL_IF_ABSENT: contextvars.ContextVar[bool] = contextvars.ContextVar(
     "_EPHEMERAL_IF_ABSENT", default=False
 )
+_FORCE_IN_MEMORY: contextvars.ContextVar[bool] = contextvars.ContextVar(
+    "_FORCE_IN_MEMORY", default=False
+)
 
 
 @contextlib.contextmanager
@@ -5485,6 +4941,16 @@ def ephemeral_if_uninitialized() -> Any:
         yield
     finally:
         _EPHEMERAL_IF_ABSENT.reset(token)
+
+
+@contextlib.contextmanager
+def force_in_memory_cache() -> Any:
+    """Force an in-memory SQLite cache so strictly read-only callers never touch index.db."""
+    token = _FORCE_IN_MEMORY.set(True)
+    try:
+        yield
+    finally:
+        _FORCE_IN_MEMORY.reset(token)
 
 
 @contextlib.contextmanager
@@ -5522,7 +4988,9 @@ def _open_for_read(
     conns_map = _SCAN_ONCE_CONNS.get()
     if conns_map is not None and key in conns_map:
         return conns_map[key], False
-    use_mem = _EPHEMERAL_IF_ABSENT.get() and not (state_root / "index.db").exists()
+    use_mem = _FORCE_IN_MEMORY.get() or (
+        _EPHEMERAL_IF_ABSENT.get() and not (state_root / "index.db").exists()
+    )
     conn = open_cache(records_root, state_root, in_memory=use_mem)
     if conns_map is not None:
         conns_map[key] = conn
@@ -5572,6 +5040,7 @@ def read_text(text: str, *, record_type: Optional[str] = None) -> State:
     if not text:
         return State(id6="", type=art_type)
 
+    text = text.lstrip("\ufeff")
     lines = text.splitlines()
     _yaml_probe: Dict[str, str] = {}
     yaml_title: Optional[str] = None
@@ -5843,9 +5312,17 @@ def read_multiline_bullets(text: str, keys: Sequence[str]) -> List[str]:
 
 
 def read_review_subject_id(text: str) -> Optional[str]:
-    """Return the 6-character ``Subject-Id`` declared in a review record's front matter, or None."""
+    """Return the 6-character subject id declared in a review record's front matter, or None."""
     if not text:
         return None
+    first_lines = text.lstrip("\ufeff").splitlines()
+    if first_lines and first_lines[0].strip() == "---":
+        try:
+            mirror = parse_review_mirror(text)
+            subj = str(mirror.get("subject") or "").strip()
+            return subj if _core.ID6_RE.fullmatch(subj) else None
+        except ValueError:
+            return None
     raw = str(read_text(metadata_region(text)).fields.get("subject_id") or "").strip()
     return raw if _core.ID6_RE.fullmatch(raw) else None
 
@@ -6020,24 +5497,17 @@ def history(id6: str, *, project_context: Any = None) -> List[Dict[str, Any]]:
                     )
             return res
 
-        # Otherwise return legacy history lines
+        # No events: the record has no log. Fail closed on an invalid (orphan) record (4.6);
+        # the bullet-format history reader lives in migration 0001 only.
         art = conn.execute(
             "SELECT path, last_history_day, valid, defect FROM artifacts WHERE id6 = ?",
             (id6,),
         ).fetchone()
         if art and (art[2] == 0 or art[3]):
-            # Fail closed on an invalid record rather than re-parsing its source as a
-            # legacy `.md` file (1ajqaa): never return stale or misparsed history.
             raise ValueError(f"invalid record {id6}: {art[3]}")
         legacy_rows: List[Dict[str, Any]] = []
-        if art and art[0]:
-            abs_p = source_path(art[0], records_root, scan_repo)
-            if abs_p.exists() and abs_p.suffix == ".md":
-                _, legacy_rows = load_legacy_artifact(
-                    abs_p, records_root, repo_root=scan_repo
-                )
 
-        # Phase B: each review ROUND of a legacy review file is a `review` event of its SUBJECT
+        # A review ROUND of a review file is a `review` event of its SUBJECT of a legacy review file is a `review` event of its SUBJECT
         # (4.1a), appended after the history lines in file order, with no inferred ordering.
         for rv in conn.execute(
             """SELECT r.seq, r.round, r.review_kind, r.verdict, r.legacy_verdict, r.observed_day,
@@ -6558,65 +6028,35 @@ def resolve_id_at(
     return declared
 
 
-def _load_legacy_at_blob(
+def _mirror_id6_at_blob(
     conn: sqlite3.Connection,
     repo_dir: Path,
-    records_root: Path,
-    rel_repo: str,
     rev: str,
     md_file_path: str,
-    *,
-    require_id6: Optional[str] = None,
-) -> Optional[ReadAtResult]:
-    """Load and mirror-cache a Phase B Markdown blob at ``rev`` via ``load_legacy_artifact``."""
+) -> Optional[str]:
+    """The ``id`` the in-file mirror of ``md_file_path`` declares at ``rev`` (cached in
+    ``rev_mirrors``), or ``None`` when the path is absent there or carries no valid mirror."""
     md_blob_sha = _git_blob_sha(repo_dir, rev, md_file_path)
     if md_blob_sha is None:
         return None
+    cached = conn.execute(
+        "SELECT id6 FROM rev_mirrors WHERE md_blob_sha = ?", (md_blob_sha,)
+    ).fetchone()
+    if cached and cached[0]:
+        return str(cached[0])
     blob_text = _read_git_blob(repo_dir, md_blob_sha)
     if blob_text is None:
-        return ReadAtResult(kind="corrupt", error="failed to read md blob")
-    if require_id6 is not None:
-        rt = read_text(blob_text)
-        if rt.id6 != require_id6:
-            return None
-    try:
-        if rel_repo and rel_repo != "." and md_file_path.startswith(f"{rel_repo}/"):
-            in_records = md_file_path[len(rel_repo) + 1 :]
-            target_path = records_root / in_records
-        elif not rel_repo or rel_repo == ".":
-            target_path = records_root / md_file_path
-        else:
-            target_path = repo_dir / md_file_path
-        art_row, hist_rows = load_legacy_artifact(
-            target_path, records_root, text=blob_text, repo_root=repo_dir
-        )
-        _cache_rev_write(
-            conn,
-            "INSERT OR REPLACE INTO rev_mirrors VALUES (?, ?, ?)",
-            (md_blob_sha, art_row["id6"], art_row["status"]),
-        )
-        st = State(
-            id6=art_row["id6"],
-            type=art_row["type"],
-            path=art_row["path"],
-            disposition=art_row.get("disposition"),
-            status=art_row["status"],
-            title=art_row["title"],
-            short_description=art_row["short_description"],
-            set_id=art_row["set_id"],
-            order_nn=art_row["order_nn"],
-            filename_date=art_row.get("filename_date"),
-            created_day=art_row.get("created_day"),
-            last_history_day=art_row.get("last_history_day"),
-            last_seq=art_row.get("last_seq", 0),
-            id_derived=bool(art_row.get("id_derived", False)),
-            fields=dict(art_row.get("fields") or {}),
-            legacy_raw_status=art_row.get("legacy_raw_status"),
-            legacy_raw_set=art_row.get("legacy_raw_set"),
-        )
-        return ReadAtResult(kind="ok", state=st, history=hist_rows)
-    except Exception as exc:
-        return ReadAtResult(kind="corrupt", error=str(exc))
+        return None
+    declared = read_mirror_id6(blob_text)
+    if declared is None:
+        return None
+    rt = read_text(blob_text)
+    _cache_rev_write(
+        conn,
+        "INSERT OR REPLACE INTO rev_mirrors VALUES (?, ?, ?)",
+        (md_blob_sha, declared, rt.status),
+    )
+    return declared
 
 
 def read_path_at(
@@ -6650,27 +6090,18 @@ def read_path_at(
                 kind="invalid-revision", error=f"invalid revision {rev!r}"
             )
 
-    try:
-        rel_repo = str(records_root.resolve().relative_to(repo_dir.resolve())).replace(
-            "\\", "/"
-        )
-    except Exception:
-        rel_repo = ""
-
     conn, should_close = _open_for_read(records_root, state_root)
     try:
         norm = _norm_git_rel_path(rel_path)
-        hit = _load_legacy_at_blob(
-            conn, repo_dir, records_root, rel_repo, rev, norm, require_id6=None
-        )
-        if hit is not None:
-            return hit
-        return ReadAtResult(
-            kind="absent", error=f"path {rel_path!r} not found in revision {rev}"
-        )
+        declared = _mirror_id6_at_blob(conn, repo_dir, rev, norm)
     finally:
         if should_close:
             conn.close()
+    if declared is None:
+        return ReadAtResult(
+            kind="absent", error=f"path {rel_path!r} not found in revision {rev}"
+        )
+    return read_at(declared, rev, project_context=ctx, path_hint=rel_path)
 
 
 def read_at(
@@ -6772,121 +6203,8 @@ def read_at(
             except Exception as exc:
                 return ReadAtResult(kind="corrupt", error=str(exc))
 
-        # Phase B legacy check: resolve artifact .md containing declared `- Id: <id6>` at revision.
-        candidates: List[str] = []
-        if path_hint:
-            hint_norm = _norm_git_rel_path(path_hint)
-            if hint_norm:
-                candidates.append(hint_norm)
-
-        for cand in candidates:
-            hit = _load_legacy_at_blob(
-                conn, repo_dir, records_root, rel_repo, rev, cand, require_id6=id6
-            )
-            if hit is not None:
-                return hit
-
-        if stage in ("1", "2", "3"):
-            ls_cmd = ["git", "ls-files", "-u"]
-            if rel_repo and rel_repo != ".":
-                ls_cmd += ["--", rel_repo]
-            ls_unmerged = subprocess.run(
-                ls_cmd,
-                cwd=repo_dir,
-                capture_output=True,
-                text=True,
-                encoding="utf-8",
-                errors="replace",
-            )
-            if ls_unmerged.returncode == 0 and ls_unmerged.stdout.strip():
-                seen_cands = set(candidates)
-                for line in ls_unmerged.stdout.splitlines():
-                    meta_part, sep, path_part = line.partition("\t")
-                    if not sep:
-                        continue
-                    cols = meta_part.split()
-                    if len(cols) < 3 or cols[2] != stage:
-                        continue
-                    md_file_path = path_part.strip()
-                    if not md_file_path or md_file_path in seen_cands:
-                        continue
-                    seen_cands.add(md_file_path)
-                    hit = _load_legacy_at_blob(
-                        conn,
-                        repo_dir,
-                        records_root,
-                        rel_repo,
-                        rev,
-                        md_file_path,
-                        require_id6=id6,
-                    )
-                    if hit is not None:
-                        return hit
-            return ReadAtResult(
-                kind="absent", error=f"record {id6} not found in revision {rev}"
-            )
-
-        # `-e` is required: the pattern starts with `-`, so without it git reads it as an option and
-        # exits 129, which made every phase-B record read `absent`.
-        # Use POSIX character classes (`[[:blank:]]` / `[[:space:]]`) rather than `\t` / `\r`:
-        # BSD/Windows POSIX ERE may treat `\t`/`\r` as literal chars, and Windows blobs with CRLF
-        # retain `\r` before `$` when `git grep` splits lines on `\n`.
-        if is_index:
-            grep_cmd = [
-                "git",
-                "grep",
-                "--cached",
-                "-l",
-                "-E",
-                "-e",
-                f"^- Id:[[:blank:]]*{id6}[[:space:]]*$",
-            ]
-        else:
-            grep_cmd = [
-                "git",
-                "grep",
-                "-l",
-                "-E",
-                "-e",
-                f"^- Id:[[:blank:]]*{id6}[[:space:]]*$",
-                rev,
-            ]
-        if rel_repo and rel_repo != ".":
-            grep_cmd += ["--", rel_repo]
-        find_md = subprocess.run(
-            grep_cmd,
-            cwd=repo_dir,
-            capture_output=True,
-            text=True,
-            encoding="utf-8",
-            errors="replace",
-        )
-        if find_md.returncode == 0 and find_md.stdout.strip():
-            seen_cands = set(candidates)
-            for md_entry in find_md.stdout.strip().splitlines():
-                if is_index:
-                    md_file_path = md_entry
-                else:
-                    md_file_path = (
-                        md_entry[len(rev) + 1 :]
-                        if md_entry.startswith(f"{rev}:")
-                        else md_entry
-                    )
-                if md_file_path in seen_cands:
-                    continue
-                seen_cands.add(md_file_path)
-                hit = _load_legacy_at_blob(
-                    conn,
-                    repo_dir,
-                    records_root,
-                    rel_repo,
-                    rev,
-                    md_file_path,
-                    require_id6=id6,
-                )
-                if hit is not None:
-                    return hit
-
+        # Post-cutover (spec 4.4): a record is its log. With no `meta/<id6>.jsonl` at the
+        # revision the record is absent there; the bullet-format reader lives in migration 0001.
         return ReadAtResult(
             kind="absent", error=f"record {id6} not found in revision {rev}"
         )
@@ -7139,58 +6457,6 @@ def _journal_dir(state_root: Path) -> Path:
     return d
 
 
-# --------------------------------------------------------------------------------------
-# 12a. Phase-B LEGACY write branch (plan 2xwb9b E-03..E-06; spec 4sd62s 4.3, 4.4, C10a)
-#
-# Until the cutover (Order 13, `cxxmyv`) no record in a live repository has a `meta/<id6>.jsonl`
-# log, so every write must keep today's bullet format byte for byte (C10a). `append` therefore
-# dispatches on the TARGET's storage format: a record with a log takes the log branch above (still
-# exercised by tve77h's synthetic-log tests), and a record without one takes this branch, which
-# renders the SAME events into the Markdown file instead of appending them to a log. The event
-# validation (envelope, payload schema, writer-side refusals) and the event-owned field rules are the
-# same ones the log branch and `replay` apply, so the rules cannot differ between the two formats.
-#
-# Everything in this section except `WritePreview` is phase-B only and is deleted with the legacy
-# branch at the cutover (`LegacyRender`, the path-keyed target, `legacy_context`).
-# --------------------------------------------------------------------------------------
-
-
-@dataclasses.dataclass(frozen=True)
-class LegacyRender:
-    """The exact history-line tokens today's bullet format writes (`- <day> <tag> (<actor>): <msg>`).
-
-    The event schema has no home for the `same-status` tag, a back-dated `--date` day or the
-    `--allow-*` actor suffixes (2xwb9b OQ-02), so phase B carries them beside the events. `tag=None`
-    with `history=False` writes no history line (a duplicate same-status re-assertion)."""
-
-    tag: str
-    day: str
-    actor_label: str
-    history: bool = True
-    is_prompt: bool = False
-    #: The status the file's mirror must show after the write. Today's setter rewrites the mirror
-    #: even on a same-status write (normalizing an alias or an annotated legacy value), which a
-    #: `note` event cannot express; `None` means "the transition's target, if any".
-    status: Optional[str] = None
-    #: Model attribution for `- Coverage-Checked: <day> by <checked_by>` on `op == "coverage"`,
-    #: decoupled from `actor_label` (which labels the `## Workflow history` entry).
-    checked_by: Optional[str] = None
-    #: When True and `## Workflow history` is absent, append the created heading at EOF
-    #: (preserving pre-history header prose containing `## ` subheadings).
-    history_at_end: bool = False
-
-
-@dataclasses.dataclass(frozen=True)
-class SidecarRecord:
-    """The values of the gitignored history sidecar record a specs/backlog setter writes today."""
-
-    tree: str
-    workflow: str
-    actor: str
-    message: str
-    date: Optional[str] = None
-
-
 @dataclasses.dataclass
 class WritePreview:
     """What a write WOULD do: the rendered text, its destination and whether anything changes."""
@@ -7200,29 +6466,13 @@ class WritePreview:
     source: Path
     changed: bool
     events: List[Dict[str, Any]]
+    #: The replayed post-write :class:`State` of a dry run (fields included), for judges that read
+    #: field values: after the cutover the file carries only the in-file mirror.
+    state: Any = None
 
 
-@dataclasses.dataclass(frozen=True)
-class LegacyTarget:
-    """A path-keyed write target (2xwb9b OQ-03): the record's file, its type and optional id6.
-
-    An id-less legacy record (14 specs measured, F-03) has no id6 to key a log or a cache row, so
-    phase B addresses it by path; `key` is what the per-artifact lock is named after."""
-
-    path: Path
-    record_type: str
-    id6: Optional[str] = None
-    source_digest: Optional[str] = None
-
-    @property
-    def key(self) -> str:
-        if self.id6:
-            return self.id6
-        return "path-" + hashlib.sha256(str(self.path).encode("utf-8")).hexdigest()[:12]
-
-
-#: `status_set` plural record types -> registry types (walkthroughs/roadmaps/other have no registry
-#: entry; they are written without field validation, exactly as the setter wrote them before).
+#: `status_set` plural record types -> registry types (only unmapped `other` has no registry
+#: entry; it is written without field validation, exactly as the setter wrote it before).
 _LEGACY_PLURAL_TO_TYPE: Dict[str, str] = {
     "plans": "ipd",
     "specs": "spec",
@@ -7231,88 +6481,14 @@ _LEGACY_PLURAL_TO_TYPE: Dict[str, str] = {
     "releases": "release",
     "prompts": "prompt",
     "walkthroughs": "walkthrough",
+    "roadmaps": "roadmap",
 }
 
 _TYPE_TO_PLURAL: Dict[str, str] = {v: k for k, v in _LEGACY_PLURAL_TO_TYPE.items()}
 
-#: Registry field -> today's bullet label, for the fields the setter and phase-B writers edit.
-_LEGACY_BULLET_LABEL: Dict[str, str] = {
-    "approval": "Approval",
-    "readiness": "Readiness",
-    "review_depth": "Review-Depth",
-    "gate_kind": "Gate-Kind",
-    "gate_ref": "Gate-Ref",
-    "gate_summary": "Gate-Summary",
-    "coverage": "Coverage",
-    "coverage_fingerprint": "Coverage-Fingerprint",
-    "coverage_checked": "Coverage-Checked",
-    "attended": "Attended",
-    "plan_role": "Kind",
-    "set": "Set",
-    "order": "Order",
-    "version": "Version",
-    "short_description": "Short-Description",
-    "pipeline": "Pipeline",
-    "from_plan": "From-Plan",
-    "supersedes": "Supersedes",
-    "scope_paths": "Scope-Paths",
-    "highest_e_allocated": "Highest E allocated",
-    "author": "Author",
-    "canonical": "Canonical",
-    "summary": "Summary",
-    "target_id": "Target-Id",
-}
-
-#: Registry field -> YAML front-matter key for `research` records.
-_RESEARCH_YAML_KEY: Dict[str, str] = {
-    "id": "id",
-    "created": "created",
-    "status": "status",
-    "set": "set",
-    "order": "order",
-    "research_kind": "kind",
-    "outcome": "outcome",
-    "summary": "summary",
-    "priority": "priority",
-    "consumed_by": "consumed-by",
-    "topic": "topic",
-    "short_description": "short-description",
-    "model": "model",
-    "ace": "ace",
-    "created_day": "created",
-}
-
-#: Registry field -> `<!-- aw-prompt: ... -->` comment key for `prompt` records.
-_PROMPT_COMMENT_KEY: Dict[str, str] = {
-    "prompt_kind": "Kind",
-    "id": "Id",
-    "set": "Set",
-    "status": "Status",
-    "created_day": "Created",
-    "author": "Author",
-    "targets": "Targets",
-    "concerns": "Concerns",
-    "results_go_to": "Results-go-to",
-    "results": "Results",
-    "grounding": "Grounding",
-    "goal": "Goal",
-    "reviews_spec": "Reviews-spec",
-    "basis": "Basis",
-    "relation": "Relation",
-    "short_description": "Short-Description",
-}
-
-# A YAML-fenced document's metadata region is its LEADING `---` block, not "everything before the
-# first `##`". The distinction is not cosmetic: measured on this corpus, exactly one record
-# (`effzzi`, a roadmap) opens with a YAML fence and then carries `- Key: value` BODY PROSE bullets
-# under its H1 (`- Plans: one orchestrator plus eight children`, `- Authoring state: ...`) before
-# its first `## ` heading. Those bullets are narrative, not metadata, and the fence is the record's
-# real declaration site, so the fence is where the region ends.
 _YAML_FENCE_OPEN_RE = re.compile(r"\A---[ \t]*\r?\n")
 
 _METADATA_END_RE = re.compile(r"(?m)^#{2,}\s")
-
-_META_BULLET_LINE_RE = re.compile(r"(?m)^-\s*[A-Za-z][A-Za-z0-9 /-]*:[^\n]*(?:\n|$)")
 
 
 def metadata_region(text: str) -> str:
@@ -7364,6 +6540,7 @@ def _normalize_legacy_types(
             (".release.md", "releases"),
             (".prompt.md", "prompts"),
             (".walkthrough.md", "walkthroughs"),
+            (".roadmap.md", "roadmaps"),
         )
         for suf, plural in suffix_map:
             if name.endswith(suf):
@@ -7373,20 +6550,6 @@ def _normalize_legacy_types(
         ):
             return "research", "research"
     return "ipd", "plans"
-
-
-_GATE_FIELDS: Tuple[str, ...] = ("gate_kind", "gate_ref", "gate_summary")
-
-#: The exact removal patterns today's setter uses (whole-file, as before), so a strip removes the
-#: same lines it removed before the move.
-_LEGACY_REMOVE_RE: Dict[str, "re.Pattern[str]"] = {
-    "gate_kind": re.compile(r"^-\s*Gate-Kind:\s*(\S+)\s*$"),
-    "gate_ref": re.compile(r"^-\s*Gate-Ref:\s*(.+?)\s*$"),
-    "gate_summary": re.compile(r"^-\s*Gate-Summary:\s*(.+?)\s*$"),
-    "approval": re.compile(r"^- Approval:\s*"),
-    "readiness": re.compile(r"^- Readiness:\s*"),
-    "implemented": re.compile(r"^-\s*Implemented:.*$"),
-}
 
 
 def legacy_context(repo_root: Union[str, Path]) -> Any:
@@ -7442,10 +6605,6 @@ def _storage_format(records_root: Path, target: Any) -> str:
     if id6 and (Path(records_root) / "meta" / f"{id6}.jsonl").exists():
         return "log"
     return "legacy"
-
-
-def _bullet_re(label: str) -> "re.Pattern[str]":
-    return re.compile(r"^-\s*" + re.escape(label) + r":")
 
 
 def _check_owned_fields(
@@ -7522,504 +6681,6 @@ def _check_owned_fields(
         )
 
 
-def set_legacy_bullet_line(
-    text: str,
-    label: str,
-    value: Optional[str],
-    *,
-    anchors: Tuple[Union[str, Tuple[str, str]], ...] = (
-        ("Status", "after"),
-        ("Id", "after"),
-    ),
-) -> str:
-    """Update, heal duplicates of, or strip ``- <label>:`` inside ``artifact_meta.metadata_region``.
-
-    Preserves the bounded ``releases.set_*_line`` contract (``3466h8`` D-2): ``'-'`` and
-    ``None`` strip matching lines in the metadata region with zero residue; existing matches
-    replace the first occurrence in place and heal any duplicates to one line; absent bullets
-    insert relative to the first matching anchor in ``anchors`` (supporting ``(label, 'before')``
-    or ``(label, 'after')``); and anchor-less or YAML-fenced regions return ``text`` unchanged.
-    """
-
-    region = metadata_region(text)
-    rest = text[len(region) :]
-    pat = re.compile(r"(?m)^-\s*" + re.escape(label) + r":[^\n]*\n?")
-    if value in (None, "-"):
-        return pat.sub("", region) + rest
-    new_line = f"- {label}: {value}\n"
-    matches = list(pat.finditer(region))
-    if matches:
-        first = matches[0]
-        tail = pat.sub("", region[first.end() :])
-        return region[: first.start()] + new_line + tail + rest
-    for anchor_spec in anchors:
-        if isinstance(anchor_spec, tuple):
-            anchor_label, pos = anchor_spec
-        else:
-            anchor_label, pos = anchor_spec, "after"
-        am = re.search(
-            r"(?m)^-\s*" + re.escape(anchor_label) + r":[^\n]*(?:\n|$)",
-            region,
-        )
-        if am:
-            if pos == "before":
-                return region[: am.start()] + new_line + region[am.start() :] + rest
-            if am.group(0).endswith("\n"):
-                return region[: am.end()] + new_line + region[am.end() :] + rest
-            return region[: am.end()] + "\n" + new_line + region[am.end() :] + rest
-    return region + rest
-
-
-# Private copies of the `releases` value writers (metastore 6bxlzb, `k6jd6l` E-08 copy step).
-# They keep the exact behavior of the `releases` originals so callers can be retargeted onto
-# `artifact_meta` (Orders 281 to 283) before Order 284 (`zs7a45`) deletes the originals.
-
-
-def _legacy_in_metadata_region(
-    text: str,
-    label: str,
-    value: Optional[str],
-    *,
-    anchors: Tuple[Tuple[str, str], ...] = (("Status", "after"), ("Id", "after")),
-) -> str:
-    """Bounded bullet surgery inside ``artifact_meta.metadata_region`` for the value writers below.
-
-    Copy of ``releases._set_bullet_via_meta``, which replaced ``releases._in_metadata_region`` in
-    ``3466h8``: bounding edits to the metadata region stops a QUOTED field bullet in a record's body
-    from being deleted during stripping or matched as an insertion anchor (b92m14 E-07, 7afjyu).
-    For YAML-fenced records the region is the leading fence, and a region with no valid anchor
-    yields the documented 'leave unchanged' fallback without searching into the body.
-    """
-    return set_legacy_bullet_line(text, label, value, anchors=anchors)
-
-
-def _legacy_set_blocks_release_line(text: str, value: Optional[str]) -> str:
-    """Return `text` with the `- Blocks-Release:` metadata line set to `value`, or removed when
-    `value` is '-' or None. Idempotent: replaces an existing line or inserts one after `- Status:`
-    (falling back to after `- Id:`, or leaving unchanged). Tolerates any value so an existing
-    malformed line is still replaced. Copy of ``releases.set_blocks_release_line``."""
-    return _legacy_in_metadata_region(text, "Blocks-Release", value)
-
-
-def _legacy_set_priority_line(text: str, value: Optional[str]) -> str:
-    """Return `text` with the `- Priority:` metadata line set to `value`, or removed when `value` is
-    '-' or None. Idempotent: replaces an existing line or inserts one after `- Status:` (falling back
-    to after `- Id:`, or leaving unchanged). The ENUM check (value in backlog.PRIORITIES) is enforced
-    by `aw check`, not here; any value is tolerated so an existing malformed line is still replaced.
-    Copy of ``releases.set_priority_line``."""
-    return _legacy_in_metadata_region(text, "Priority", value)
-
-
-def _legacy_set_work_kind_line(text: str, value: Optional[str]) -> str:
-    """Return `text` with the `- Work-Kind:` metadata line set to `value`, or removed when `value` is
-    '-' or None. Idempotent: replaces an existing line or inserts one after `- Status:` (falling back
-    to after `- Id:`, or leaving unchanged). Mirrors `_legacy_set_priority_line` exactly, so the two
-    optional fields cannot drift on anchor or clearing semantics. The ENUM check (value in
-    backlog.KINDS) is enforced by `aw check` / validate_spec, not here. Never touches
-    `- Gate-Kind:` or `- Kind:`. Copy of ``releases.set_work_kind_line``."""
-    return _legacy_in_metadata_region(text, "Work-Kind", value)
-
-
-def _legacy_set_from_backlog_line(text: str, value: Optional[str]) -> str:
-    """Return `text` with the `- From-Backlog:` metadata line set to `value`, or removed when
-    `value` is '-' or None. Idempotent: replaces an existing line or inserts one after `- Status:`
-    (falling back to after `- Id:`, or leaving unchanged). Mirrors `_legacy_set_blocks_release_line`
-    and `_legacy_set_from_spec_line`; tolerates any value so an existing malformed line is still
-    replaced. Copy of ``releases.set_from_backlog_line``."""
-    return _legacy_in_metadata_region(text, "From-Backlog", value)
-
-
-def _legacy_set_from_spec_line(text: str, value: Optional[str]) -> str:
-    """Return `text` with the `- From-Spec:` metadata line set to `value`, or removed when
-    `value` is '-' or None. Idempotent: replaces an existing line or inserts one after `- Status:`
-    (falling back to after `- Id:`, or leaving unchanged). Spec-side sibling of
-    `_legacy_set_from_backlog_line`; tolerates any value so an existing malformed or empty-valued
-    line is still replaced. Copy of ``releases.set_from_spec_line``."""
-    return _legacy_in_metadata_region(text, "From-Spec", value)
-
-
-def _legacy_set_item_dependencies_line(text: str, value: Optional[str]) -> str:
-    """Return `text` with the `- Item-Dependencies:` metadata line set to `value`, or removed when
-    `value` is '-' or None. Idempotent: replaces an existing line or inserts one.
-
-    ANCHOR: spec 25kzda 2.7 places this field IMMEDIATELY AFTER `- Scope-Paths:` (and before
-    `Blocks-Release`/`From-Backlog`), DELIBERATELY unlike the after-`- Status:` siblings, because in
-    the real block order (`... Scope-Paths, Status, Set, Order ...`) after Status is the wrong place.
-    When `- Scope-Paths:` is absent, insert BEFORE `- Status:`, then after `- Id:`, else leave the
-    text unchanged. Copy of ``releases.set_item_dependencies_line``."""
-    return _legacy_in_metadata_region(
-        text,
-        "Item-Dependencies",
-        value,
-        anchors=(("Scope-Paths", "after"), ("Status", "before"), ("Id", "after")),
-    )
-
-
-def _legacy_set_graduated_to_line(text: str, value: Optional[str]) -> str:
-    """Return `text` with the `- Graduated-To:` metadata line set to `value`, or removed when `value`
-    is '-' or None. Idempotent: replaces an existing line or inserts one after `- Status:` (falling
-    back to after `- Id:`, or leaving unchanged). Mirrors `_legacy_set_from_backlog_line` on anchor
-    and clearing semantics. The value (a comma-separated setid list) is written VERBATIM; the shape
-    check lives in the setter and in `aw check`. Copy of ``releases.set_graduated_to_line``."""
-    return _legacy_in_metadata_region(text, "Graduated-To", value)
-
-
-_LEGACY_RELEASE_EXEMPT_KIND_LINE_RE = re.compile(
-    r"(?m)^- Release-Exempt-Kind:[ \t]*[^\n]*$\n?"
-)
-_LEGACY_RELEASE_EXEMPT_REF_LINE_RE = re.compile(
-    r"(?m)^- Release-Exempt-Ref:[ \t]*[^\n]*$\n?"
-)
-_LEGACY_CLOSE_EVIDENCE_LINE_RE = re.compile(r"(?m)^- Close-Evidence:[ \t]*[^\n]*$\n?")
-
-
-def _legacy_insert_after_status_or_id(text: str, new_line: str) -> str:
-    """Insert ``new_line`` after the first `- Status:` line, else after `- Id:`, else leave unchanged."""
-    for anchor in (r"(?m)^- Status:[^\n]*\n", r"(?m)^- Id:[^\n]*\n"):
-        m = re.search(anchor, text)
-        if m:
-            i = m.end()
-            return text[:i] + new_line + text[i:]
-    return text
-
-
-def _legacy_set_release_exempt_kind_line(text: str, value: Optional[str]) -> str:
-    """Return `text` with the `- Release-Exempt-Kind:` metadata line set to `value`, or removed when
-    `value` is '-' or None. Idempotent: replaces an existing line or inserts one after `- Status:`
-    (falling back to after `- Id:`, or leaving unchanged). Copy of
-    ``backlog.set_release_exempt_kind_line``."""
-    text = _LEGACY_RELEASE_EXEMPT_KIND_LINE_RE.sub("", text)
-    if value in (None, "-"):
-        return text
-    return _legacy_insert_after_status_or_id(text, f"- Release-Exempt-Kind: {value}\n")
-
-
-def _legacy_set_release_exempt_ref_line(text: str, value: Optional[str]) -> str:
-    """Return `text` with the `- Release-Exempt-Ref:` metadata line set to `value`, or removed when
-    `value` is '-' or None. Idempotent: replaces an existing line or inserts one after `- Status:`
-    (falling back to after `- Id:`, or leaving unchanged). Copy of
-    ``backlog.set_release_exempt_ref_line``."""
-    text = _LEGACY_RELEASE_EXEMPT_REF_LINE_RE.sub("", text)
-    if value in (None, "-"):
-        return text
-    return _legacy_insert_after_status_or_id(text, f"- Release-Exempt-Ref: {value}\n")
-
-
-def _legacy_set_close_evidence_line(
-    text: str,
-    value: Optional[str],
-    repo_root: Optional[Union[Path, str]] = None,
-) -> str:
-    """Return `text` with the `- Close-Evidence:` metadata line set to `value`, or removed when
-    `value` is '-' or None. Idempotent: replaces an existing line or inserts one after `- Status:`
-    (falling back to after `- Id:`, or leaving unchanged).
-
-    Normalizes an absolute `value` to a repo-relative POSIX path against `repo_root` (gh409m byzkr7
-    E-02); an already-relative value is preserved byte-identical. Copy of
-    ``backlog.set_close_evidence_line``."""
-    text = _LEGACY_CLOSE_EVIDENCE_LINE_RE.sub("", text)
-    if value in (None, "-"):
-        return text
-    val_str = str(value).strip()
-    if Path(val_str).is_absolute() or val_str.startswith(("/", "\\")):
-        if repo_root is None:
-            raise ValueError(
-                f"cannot normalize absolute evidence citation '{val_str}' without repo_root"
-            )
-        root_path = Path(repo_root).resolve()
-        target_path = Path(val_str).resolve()
-        try:
-            norm_value = target_path.relative_to(root_path).as_posix()
-        except ValueError:
-            raise ValueError(
-                f"evidence citation '{val_str}' is outside repository root '{repo_root}'"
-            )
-    else:
-        norm_value = val_str
-    return _legacy_insert_after_status_or_id(text, f"- Close-Evidence: {norm_value}\n")
-
-
-def _legacy_research_set_priority_line(text: str, value: Optional[str]) -> str:
-    """Return ``text`` with an optional `priority:` frontmatter line set to ``value`` or removed.
-
-    `priority` is OPTIONAL (xprio 6vgd0k), so this INSERTS the line when absent and REMOVES it on
-    clear. Operates ONLY inside the FIRST `--- ... ---` block; inserts after the last content line
-    (before the closing fence). `value` None/'-' clears. Preserves every other line and the body
-    byte-for-byte; a text with no complete leading block is returned unchanged. Copy of
-    ``research_cmd._set_priority_line``."""
-    lines = text.splitlines(keepends=True)
-    if not lines or lines[0].strip() != "---":
-        return text
-    fm_end = None
-    prio_idx = None
-    last_content_idx = 0
-    for i in range(1, len(lines)):
-        stripped = lines[i].strip()
-        if stripped == "---":
-            fm_end = i
-            break
-        if stripped.startswith("priority:"):
-            prio_idx = i
-        if stripped:
-            last_content_idx = i
-    if fm_end is None:
-        return text
-    if value in (None, "-"):
-        if prio_idx is not None:
-            del lines[prio_idx]
-        return "".join(lines)
-    if prio_idx is not None:
-        newline = "\n" if lines[prio_idx].endswith("\n") else ""
-        lines[prio_idx] = f"priority: {value}{newline}"
-    else:
-        lines.insert(last_content_idx + 1, f"priority: {value}\n")
-    return "".join(lines)
-
-
-def _set_bullet(
-    text: str, label: str, value: Optional[str], *, anchors: Tuple[str, ...]
-) -> str:
-    """Replace or remove `- <label>:` inside the metadata region, else insert after an anchor.
-
-    D-2 / a88210: tries ``anchors`` in order, then falls back to the end of an existing metadata
-    bullet block before the first ``## ``; writes nothing when the file has no metadata bullet block.
-    """
-
-    region = metadata_region(text)
-    rest = text[len(region) :]
-    pat = re.compile(r"(?m)^-\s*" + re.escape(label) + r":[^\n]*\n?")
-    if value is None:
-        return pat.sub("", region) + rest
-    new_line = f"- {label}: {value}\n"
-    m = pat.search(region)
-    if m:
-        return region[: m.start()] + new_line + region[m.end() :] + rest
-    for anchor in anchors:
-        am = re.search(r"(?m)^-\s*" + re.escape(anchor) + r":[^\n]*(?:\n|$)", region)
-        if am:
-            if am.group(0).endswith("\n"):
-                return region[: am.end()] + new_line + region[am.end() :] + rest
-            return region[: am.end()] + "\n" + new_line + region[am.end() :] + rest
-    last_bullet = None
-    for bm in _META_BULLET_LINE_RE.finditer(region):
-        last_bullet = bm
-    if last_bullet is not None:
-        if last_bullet.group(0).endswith("\n"):
-            return (
-                region[: last_bullet.end()]
-                + new_line
-                + region[last_bullet.end() :]
-                + rest
-            )
-        return (
-            region[: last_bullet.end()]
-            + "\n"
-            + new_line
-            + region[last_bullet.end() :]
-            + rest
-        )
-    return region + rest
-
-
-def _render_status(
-    text: str, plural: str, status: str, *, quiet: bool, label: str
-) -> Tuple[str, List[str]]:
-    """Write the status mirror in today's three forms: prompt comment, `---` YAML, bullet."""
-    notes: List[str] = []
-    lines = text.splitlines()
-    if plural == "prompts":
-        if has_prompt_metadata_comment(text):
-            return update_prompt_metadata_status(text, status), notes
-        notes.append(
-            f"aw set: note: prompt {label} has no metadata comment; status lives in directory only\n"
-        )
-        return text, notes
-
-    status_updated = False
-    new_lines: List[str] = []
-    in_front = True
-    fenced = bool(lines and lines[0].strip() == "---")
-    status_bullet = re.compile(r"^-\s*Status:\s*(\S+)\s*$")
-    status_pat = r"^status:(?:\s.*|\s*$)" if plural == "research" else r"^status:\s*\S+"
-    for line in lines:
-        if fenced:
-            if in_front and line.strip() == "---" and new_lines:
-                in_front = False
-            if (
-                in_front
-                and not status_updated
-                and re.match(status_pat, line, re.IGNORECASE)
-            ):
-                new_lines.append(f"status: {status}")
-                status_updated = True
-            else:
-                new_lines.append(line)
-        else:
-            if in_front and line.startswith("## "):
-                in_front = False
-            if in_front and not status_updated and status_bullet.match(line):
-                new_lines.append(f"- Status: {status}")
-                status_updated = True
-            else:
-                new_lines.append(line)
-
-    if not status_updated and not fenced and plural == "plans":
-        # The annotated legacy status (`- Status: approved (2026-09-25; executing)`, plan `9en4fy`).
-        for i, line in enumerate(new_lines):
-            if line.startswith("## "):
-                break
-            m_ann = re.match(r"^-\s*Status:\s*([A-Za-z][A-Za-z-]*)(\W.*)$", line)
-            if not m_ann:
-                continue
-            if _plans.normalize_status(m_ann.group(1)) not in _plans.RECOGNIZED:
-                continue
-            old_value = line.split(":", 1)[1].strip()
-            new_lines[i : i + 1] = [
-                f"- Status: {status}",
-                f"- Prior-Status: {old_value}",
-            ]
-            status_updated = True
-            break
-
-    if not status_updated and not fenced and plural == "specs":
-        # Replace an in-front free-form `- Status: <prose>` bullet in place, or drop a bare
-        # `Status:` line before inserting `- Status: <status>`.
-        for i, line in enumerate(new_lines):
-            if line.startswith("## "):
-                break
-            if re.match(r"^-\s*Status:\s*(.*)$", line):
-                new_lines[i] = f"- Status: {status}"
-                status_updated = True
-                break
-        if not status_updated:
-            for i, line in enumerate(new_lines):
-                if line.startswith("Status:"):
-                    del new_lines[i]
-                    break
-
-    if not status_updated:
-        res: List[str] = []
-        inserted = False
-        if fenced:
-            if plural == "research":
-                fm_end_idx: Optional[int] = None
-                kind_idx: Optional[int] = None
-                outcome_idx: Optional[int] = None
-                in_fm = False
-                for i, line in enumerate(new_lines):
-                    stripped = line.strip()
-                    if i == 0 and stripped == "---":
-                        in_fm = True
-                        continue
-                    if in_fm and stripped == "---":
-                        fm_end_idx = i
-                        break
-                    if in_fm:
-                        if stripped.startswith("kind:"):
-                            kind_idx = i
-                        elif stripped.startswith("outcome:"):
-                            outcome_idx = i
-                res = list(new_lines)
-                if fm_end_idx is not None:
-                    if kind_idx is not None:
-                        insert_at = kind_idx + 1
-                    elif outcome_idx is not None:
-                        insert_at = outcome_idx
-                    else:
-                        insert_at = fm_end_idx
-                    res.insert(insert_at, f"status: {status}")
-            else:
-                for line in new_lines:
-                    if not inserted and line.strip() == "---" and res:
-                        res.append(f"status: {status}")
-                        inserted = True
-                    res.append(line)
-        else:
-            for line in new_lines:
-                res.append(line)
-                if not inserted and line.startswith(("# ", "- Date:")):
-                    res.append(f"- Status: {status}")
-                    inserted = True
-            if not inserted:
-                res.insert(0, f"- Status: {status}")
-        new_lines = res
-    return "\n".join(new_lines), notes
-
-
-def _format_legacy_value(field: str, value: Any) -> str:
-    """Format a structured or scalar field value for legacy Markdown/YAML/comment rendering."""
-    if isinstance(value, (list, tuple)):
-        if field == "item_dependencies":
-            parts = [
-                str(item["raw"])
-                if isinstance(item, dict) and "raw" in item
-                else str(item)
-                for item in value
-            ]
-            return ", ".join(parts)
-        return ", ".join(str(x) for x in value)
-    return str(value)
-
-
-def _format_yaml_value(value: Any, *, key: str = "") -> str:
-    """Format a scalar or list value for YAML front matter."""
-    if isinstance(value, (list, tuple)):
-        return "[" + ", ".join(str(x) for x in value) + "]" if value else "[]"
-    if key == "order":
-        if isinstance(value, int) and not isinstance(value, bool):
-            return f"{value:02d}"
-        if isinstance(value, str) and value.isdigit() and len(value) < 2:
-            return f"{int(value):02d}"
-    if value is None:
-        return ""
-    return str(value)
-
-
-def _split_yaml_frontmatter_block(text: str) -> Optional[Tuple[str, str]]:
-    """Split a leading ``--- ... ---`` YAML block from its post-fence body verbatim."""
-    lines = text.splitlines(keepends=True)
-    if not lines or lines[0].strip() != "---":
-        return None
-    for i in range(1, len(lines)):
-        if lines[i].strip() == "---":
-            return "".join(lines[: i + 1]), "".join(lines[i + 1 :])
-    return None
-
-
-def _render_yaml_field(text: str, yaml_key: str, value: Optional[Any]) -> str:
-    """Replace, insert (before closing `---`), or remove a key in a leading `---` YAML block."""
-    lines = text.splitlines(keepends=True)
-    if not lines or lines[0].strip() != "---":
-        return text
-    fm_end: Optional[int] = None
-    key_idx: Optional[int] = None
-    last_content_idx = 0
-    for i in range(1, len(lines)):
-        stripped = lines[i].strip()
-        if stripped == "---":
-            fm_end = i
-            break
-        if re.match(r"^" + re.escape(yaml_key) + r"\s*:", stripped):
-            key_idx = i
-        if stripped:
-            last_content_idx = i
-    if fm_end is None:
-        return text
-    if value is None:
-        if key_idx is not None:
-            del lines[key_idx]
-        return "".join(lines)
-    formatted = _format_yaml_value(value, key=yaml_key)
-    if key_idx is not None:
-        newline = "\n" if lines[key_idx].endswith("\n") else ""
-        lines[key_idx] = f"{yaml_key}: {formatted}{newline}"
-    else:
-        if last_content_idx < len(lines) and not lines[last_content_idx].endswith("\n"):
-            lines[last_content_idx] += "\n"
-        lines.insert(last_content_idx + 1, f"{yaml_key}: {formatted}\n")
-    return "".join(lines)
-
-
 def _split_prompt_comment(first_line: str) -> Optional[Tuple[str, str, str, str]]:
     """Return `(prefix, fields_part, trailer_part, suffix)` for an `<!-- aw-prompt: ... -->` line."""
     m = re.match(r"^(<!--\s*aw-prompt:\s*)(.*?)(\s*-->)\s*$", first_line)
@@ -8041,871 +6702,6 @@ def _split_prompt_comment(first_line: str) -> Optional[Tuple[str, str, str, str]
     return prefix, inner, "", suffix
 
 
-def _render_prompt_field(text: str, key_label: str, value: Optional[Any]) -> str:
-    """Edit, insert, or remove one key in a leading `<!-- aw-prompt: ... -->` comment.
-
-    Leaves comment-less legacy prompts unchanged (`inject_prompt_metadata_id6` parity)."""
-    lines = text.split("\n")
-    if not lines or "<!-- aw-prompt:" not in lines[0]:
-        return text
-    parsed = _split_prompt_comment(lines[0])
-    if parsed is None:
-        return text
-    prefix, fields_part, trailer_part, suffix = parsed
-    raw_segments = [s.strip() for s in fields_part.split("|") if s.strip()]
-    key_pat = re.compile(r"^" + re.escape(key_label) + r":\s*(.*)$")
-    clean_val = (
-        " ".join(_format_legacy_value(key_label, value).split())
-        if value is not None
-        else None
-    )
-    new_segments: List[str] = []
-    found = False
-    for seg in raw_segments:
-        km = key_pat.match(seg)
-        if km:
-            found = True
-            if clean_val is not None:
-                if km.group(1).strip() == clean_val:
-                    new_segments.append(seg)
-                else:
-                    new_segments.append(f"{key_label}: {clean_val}")
-        else:
-            new_segments.append(seg)
-    if not found and clean_val is not None:
-        new_seg = f"{key_label}: {clean_val}"
-        if key_label == "Id":
-            idx = next(
-                (i + 1 for i, s in enumerate(new_segments) if s.startswith("Kind:")),
-                len(new_segments),
-            )
-            new_segments.insert(idx, new_seg)
-        elif key_label == "Set":
-            idx = next(
-                (i + 1 for i, s in enumerate(new_segments) if s.startswith("Id:")),
-                None,
-            )
-            if idx is None:
-                idx = next(
-                    (
-                        i + 1
-                        for i, s in enumerate(new_segments)
-                        if s.startswith("Kind:")
-                    ),
-                    len(new_segments),
-                )
-            new_segments.insert(idx, new_seg)
-        else:
-            new_segments.append(new_seg)
-    if not new_segments:
-        return text
-    lines[0] = f"{prefix}{' | '.join(new_segments)}{trailer_part}{suffix}"
-    return "\n".join(lines)
-
-
-def _render_create_fields(
-    text: str, plural: str, fields: Dict[str, Any], *, repo_root: Optional[Path]
-) -> str:
-    """Render initial `create` event fields onto `text` in the type's legacy mirror format."""
-    if plural == "prompts":
-        lines = text.split("\n") if text else []
-        if lines and "<!-- aw-prompt:" in lines[0]:
-            out = text
-            for fk, fv in fields.items():
-                if fk == "type":
-                    continue
-                label = _PROMPT_COMMENT_KEY.get(fk)
-                if label is not None and fv is not None:
-                    out = _render_prompt_field(out, label, fv)
-            return out
-
-        ordered_keys = (
-            "prompt_kind",
-            "id",
-            "set",
-            "status",
-            "created_day",
-            "author",
-            "targets",
-            "concerns",
-            "results_go_to",
-            "results",
-            "grounding",
-            "goal",
-            "reviews_spec",
-            "basis",
-            "relation",
-            "short_description",
-        )
-        segs: List[str] = []
-        for fk in ordered_keys:
-            if fk == "prompt_kind":
-                val = fields.get("prompt_kind")
-                if val is None:
-                    continue
-            else:
-                val = fields.get(fk)
-            if val is None or val == "":
-                continue
-            label = _PROMPT_COMMENT_KEY[fk]
-            clean_val = " ".join(_format_legacy_value(fk, val).split())
-            if clean_val:
-                segs.append(f"{label}: {clean_val}")
-        comment = f"<!-- aw-prompt: {' | '.join(segs)} . {PROMPT_METADATA_TRAILER} -->"
-        comment = " ".join(comment.split())
-        if not text:
-            return comment
-        if text.startswith("\n"):
-            return comment + text
-        return comment + "\n" + text
-
-    if plural == "research":
-        if _split_yaml_frontmatter_block(text) is not None:
-            out = text
-            for fk, fv in fields.items():
-                if fk == "type" or fv is None:
-                    continue
-                if fk == "short_description" and not str(fv).strip():
-                    continue
-                yk = _RESEARCH_YAML_KEY.get(fk)
-                if yk is not None:
-                    out = _render_yaml_field(out, yk, fv)
-            return out
-        kind_val = fields.get("research_kind")
-        created_val = (
-            fields.get("created")
-            if fields.get("created") is not None
-            else fields.get("created_day")
-        )
-        fm_lines = ["---"]
-        if fields.get("id") is not None:
-            fm_lines.append(f"id: {fields['id']}")
-        if created_val is not None:
-            fm_lines.append(f"created: {created_val}")
-        if fields.get("set") is not None:
-            fm_lines.append(f"set: {fields['set']}")
-        if fields.get("order") is not None:
-            fm_lines.append(
-                f"order: {_format_yaml_value(fields['order'], key='order')}"
-            )
-        topic_val = fields.get("topic") if fields.get("topic") is not None else []
-        fm_lines.append(f"topic: {_format_yaml_value(topic_val, key='topic')}")
-        model_val = fields.get("model") if fields.get("model") is not None else ""
-        fm_lines.append(f"model: {model_val}")
-        if kind_val is not None:
-            fm_lines.append(f"kind: {kind_val}")
-        status_val = fields.get("status")
-        if kind_val == "research-prompt":
-            if status_val not in (None, ""):
-                fm_lines.append(f"status: {status_val}")
-        else:
-            fm_lines.append(
-                f"status: {status_val if status_val is not None else 'todo'}"
-            )
-        outcome_val = (
-            fields.get("outcome") if fields.get("outcome") is not None else "none-yet"
-        )
-        fm_lines.append(f"outcome: {outcome_val}")
-        summary_val = fields.get("summary") if fields.get("summary") is not None else ""
-        fm_lines.append(f"summary: {summary_val}")
-        cb_val = (
-            fields.get("consumed_by") if fields.get("consumed_by") is not None else []
-        )
-        fm_lines.append(f"consumed-by: {_format_yaml_value(cb_val, key='consumed-by')}")
-        if fields.get("priority"):
-            fm_lines.append(f"priority: {fields['priority']}")
-        if fields.get("ace") is not None:
-            fm_lines.append(
-                f"{_RESEARCH_YAML_KEY['ace']}: {_format_yaml_value(fields['ace'])}"
-            )
-        sd_val = fields.get("short_description")
-        if sd_val is not None and str(sd_val).strip():
-            fm_lines.append(
-                f"{_RESEARCH_YAML_KEY['short_description']}: {_format_yaml_value(sd_val)}"
-            )
-        fm_lines.append("---")
-        fm = "\n".join(fm_lines) + "\n"
-        return fm + text
-
-    if plural == "walkthroughs":
-        out = text
-        region = metadata_region(out)
-        id_val = fields.get("id")
-        target_id = fields.get("target_id")
-        has_id = bool(re.search(r"(?m)^-\s*Id:", region))
-        has_target = bool(re.search(r"(?m)^-\s*Target-Id:", region))
-        if has_id and id_val is not None:
-            out = _set_bullet(out, "Id", str(id_val), anchors=("Set",))
-        if has_target and target_id is not None:
-            out = _set_bullet(out, "Target-Id", str(target_id), anchors=("Id", "Set"))
-        missing_lines: List[str] = []
-        if id_val is not None and not has_id:
-            missing_lines.append(f"- Id: {id_val}")
-        if target_id is not None and not has_target:
-            missing_lines.append(f"- Target-Id: {target_id}")
-        if not missing_lines:
-            return out
-        meta = "\n".join(missing_lines)
-        region = metadata_region(out)
-        set_m = re.search(r"(?m)^(-[ \t]*Set:[ \t]*[^\n]*)$", region)
-        if set_m:
-            idx = set_m.end(1)
-            return out[:idx] + "\n" + meta + out[idx:]
-        head_m = re.search(r"(?m)^(# [^\n]*)", region)
-        if head_m:
-            idx = head_m.end(1)
-            after_head = out[idx:].lstrip("\n")
-            if not after_head:
-                return out[:idx] + "\n\n" + meta
-            sep = "\n" if after_head.startswith("- ") else "\n\n"
-            return out[:idx] + "\n\n" + meta + sep + after_head
-        stripped = out.lstrip("\n")
-        if not stripped:
-            return meta
-        sep = "\n" if stripped.startswith("- ") else "\n\n"
-        return meta + sep + stripped
-
-    region = metadata_region(text)
-    if _META_BULLET_LINE_RE.search(region):
-        out = text
-        if "status" in fields and fields["status"] is not None:
-            out, _ = _render_status(
-                out, plural, str(fields["status"]), quiet=True, label=""
-            )
-        if "id" in fields and fields["id"] is not None:
-            out = _set_bullet(out, "Id", str(fields["id"]), anchors=("Status",))
-        for fk, fv in fields.items():
-            if fk in ("id", "type", "status") or fv is None:
-                continue
-            out = _render_field(out, plural, fk, fv, repo_root=repo_root)
-        return out
-
-    ordered_bullets = (
-        "id",
-        "status",
-        "plan_role",
-        "version",
-        "set",
-        "order",
-        "work_kind",
-        "priority",
-        "summary",
-        "short_description",
-        "pipeline",
-        "from_backlog",
-        "from_spec",
-        "from_plan",
-        "supersedes",
-        "blocks_release",
-        "scope_paths",
-        "item_dependencies",
-        "highest_e_allocated",
-        "graduated_to",
-        "gate_kind",
-        "gate_ref",
-        "gate_summary",
-        "release_exempt_kind",
-        "release_exempt_ref",
-        "attended",
-        "close_evidence",
-    )
-    label_map = {
-        **_LEGACY_BULLET_LABEL,
-        "id": "Id",
-        "status": "Status",
-        "work_kind": "Work-Kind",
-        "priority": "Priority",
-        "from_backlog": "From-Backlog",
-        "from_spec": "From-Spec",
-        "blocks_release": "Blocks-Release",
-        "item_dependencies": "Item-Dependencies",
-        "graduated_to": "Graduated-To",
-        "release_exempt_kind": "Release-Exempt-Kind",
-        "release_exempt_ref": "Release-Exempt-Ref",
-        "close_evidence": "Close-Evidence",
-    }
-    bullet_lines: List[str] = []
-    seen_keys: Set[str] = set()
-    for fk in list(ordered_bullets) + list(fields.keys()):
-        if fk in seen_keys or fk == "type":
-            continue
-        seen_keys.add(fk)
-        fv = fields.get(fk)
-        if fv is None:
-            continue
-        lbl = label_map.get(fk)
-        if lbl is not None:
-            bullet_lines.append(f"- {lbl}: {_format_legacy_value(fk, fv)}")
-    if not bullet_lines:
-        return text
-    block = "\n".join(bullet_lines)
-    if not text:
-        return block
-    lines = text.split("\n")
-    if lines[0].startswith("# "):
-        rest_lines = lines[1:]
-        while rest_lines and rest_lines[0] == "":
-            rest_lines.pop(0)
-        head = lines[0] + "\n\n" + block
-        if rest_lines:
-            return head + "\n\n" + "\n".join(rest_lines)
-        return head
-    return block + "\n\n" + text.lstrip("\n")
-
-
-def _render_field(
-    text: str,
-    plural: str,
-    field: str,
-    value: Optional[Any],
-    *,
-    repo_root: Optional[Path],
-) -> str:
-    """One field edit across bullet, research `---` YAML, or `aw-prompt` comment forms."""
-    if plural == "prompts":
-        if has_prompt_metadata_comment(text):
-            key_label = _PROMPT_COMMENT_KEY.get(field)
-            if key_label is None:
-                if field == "order":
-                    return text
-                raise ValueError(
-                    f"legacy writer has no prompt comment key for field {field!r}"
-                )
-            return _render_prompt_field(text, key_label, value)
-
-        region = metadata_region(text)
-        if _META_BULLET_LINE_RE.search(region):
-            label = _LEGACY_BULLET_LABEL.get(field)
-            if label is None:
-                raise ValueError(
-                    f"legacy writer has no bullet form for field {field!r}"
-                )
-            if value is None:
-                return _set_bullet(text, label, None, anchors=("Status", "Id"))
-            anchors = ("Set", "Status", "Id") if field == "order" else ("Status", "Id")
-            return _set_bullet(
-                text, label, _format_legacy_value(field, value), anchors=anchors
-            )
-        return text
-
-    if field in _RESEARCH_YAML_KEY and _YAML_FENCE_OPEN_RE.match(text):
-        if value is None:
-            val: Any = [] if field in ("consumed_by", "topic") else None
-        elif field == "priority" and value == "-":
-            val = None
-        else:
-            val = value
-        if (
-            plural == "research"
-            and field == "order"
-            and isinstance(val, int)
-            and not isinstance(val, bool)
-        ):
-            val = f"{val:02d}"
-        return _render_yaml_field(text, _RESEARCH_YAML_KEY[field], val)
-
-    bullet_writers: Dict[str, Callable[[str, Optional[str]], str]] = {
-        "blocks_release": _legacy_set_blocks_release_line,
-        "priority": _legacy_set_priority_line,
-        "work_kind": _legacy_set_work_kind_line,
-        "from_backlog": _legacy_set_from_backlog_line,
-        "from_spec": _legacy_set_from_spec_line,
-        "item_dependencies": _legacy_set_item_dependencies_line,
-        "graduated_to": _legacy_set_graduated_to_line,
-    }
-    if field in bullet_writers:
-        formatted = _format_legacy_value(field, value) if value is not None else "-"
-        return bullet_writers[field](text, formatted)
-
-    writers = {
-        "release_exempt_kind": (
-            "Release-Exempt-Kind",
-            _legacy_set_release_exempt_kind_line,
-        ),
-        "release_exempt_ref": (
-            "Release-Exempt-Ref",
-            _legacy_set_release_exempt_ref_line,
-        ),
-    }
-    if field in writers:
-        wlabel, wfn = writers[field]
-        formatted = _format_legacy_value(field, value) if value is not None else "-"
-        if value is not None and formatted != "-":
-            region = metadata_region(text)
-            matches = re.findall(r"(?m)^-\s*" + re.escape(wlabel) + r":", region)
-            if len(matches) == 1:
-                return _set_bullet(text, wlabel, formatted, anchors=("Status", "Id"))
-        return wfn(text, formatted)
-    if field == "close_evidence":
-        formatted = _format_legacy_value(field, value) if value is not None else "-"
-        return _legacy_set_close_evidence_line(text, formatted, repo_root=repo_root)
-    if value is None and field in _LEGACY_REMOVE_RE:
-        pat = _LEGACY_REMOVE_RE[field]
-        return "\n".join(ln for ln in text.split("\n") if not pat.match(ln))
-    label = _LEGACY_BULLET_LABEL.get(field)
-    if label is None:
-        raise ValueError(f"legacy writer has no bullet form for field {field!r}")
-    if value is None:
-        return _set_bullet(text, label, None, anchors=("Status", "Id"))
-    anchors = {
-        "review_depth": ("Readiness", "Status", "Id"),
-        "coverage": ("Readiness", "Status", "Id"),
-        "order": ("Set", "Status", "Id"),
-        "author": ("Id", "Status"),
-        "gate_ref": ("Gate-Kind", "Status", "Id"),
-        "gate_summary": ("Gate-Ref", "Gate-Kind", "Status", "Id"),
-    }.get(field, ("Status", "Id"))
-    return _set_bullet(text, label, _format_legacy_value(field, value), anchors=anchors)
-
-
-def _render_checkpoint(text: str, plural: str, fields: Dict[str, Any]) -> str:
-    """Render an idempotent `checkpoint` `"id"` (and prompt `"set"`) into legacy metadata.
-
-    On `prompts`, delegates to `inject_prompt_metadata_id6` (leaving comment-less prompts
-    untouched). On non-prompts, inserts `- Id:` after `- Status:` else `- Date:` inside the
-    metadata region with zero H1/body fallback (`a88210`).
-    """
-    id_val = fields.get("id")
-    set_val = fields.get("set")
-    if plural == "prompts":
-        if id_val is not None:
-            return inject_prompt_metadata_id6(
-                text,
-                id6=str(id_val),
-                set_id=str(set_val) if set_val is not None else None,
-            )
-        return text
-    if id_val is None:
-        return text
-
-    region = metadata_region(text)
-    if re.search(r"(?m)^-\s*Id:\s*\S+", region):
-        return text
-    region_lines = region.split("\n")
-    rest = text[len(region) :]
-    insert_at: Optional[int] = None
-    for i, line in enumerate(region_lines):
-        if re.match(r"^-\s*Status:\s*.+?\s*$", line):
-            insert_at = i + 1
-            break
-    if insert_at is None:
-        for i, line in enumerate(region_lines):
-            if re.match(r"^-\s*Date:\s*.+?\s*$", line):
-                insert_at = i + 1
-                break
-    if insert_at is None:
-        return text
-    region_lines.insert(insert_at, f"- Id: {id_val}")
-    return "\n".join(region_lines) + rest
-
-
-def _render_gate(text: str, fields: Dict[str, Any]) -> str:
-    """Gate bullets are written as a block directly after `- Status:` (Kind, Ref, Summary)."""
-    lines = [
-        ln
-        for ln in text.split("\n")
-        if not any(_LEGACY_REMOVE_RE[g].match(ln) for g in _GATE_FIELDS)
-    ]
-    st_idx = -1
-    for i, ln in enumerate(lines):
-        if re.match(r"^-\s*Status:\s*(\S+)\s*$", ln):
-            st_idx = i
-            break
-    pos = st_idx + 1 if st_idx >= 0 else 1
-    block = [
-        f"- {_LEGACY_BULLET_LABEL[g]}: {fields[g]}"
-        for g in _GATE_FIELDS
-        if fields.get(g)
-    ]
-    for gl in reversed(block):
-        lines.insert(pos, gl)
-    return "\n".join(lines)
-
-
-def _render_approval(text: str, value: str) -> str:
-    """`- Approval:` directly after `- Id:`, else after `- Status:`, else before the first `## `."""
-    lines = text.split("\n")
-    if any(re.match(r"^- Approval:\s*", ln) for ln in lines):
-        return text
-    line = f"- Approval: {value}"
-    idx: Optional[int] = None
-    for i, ln in enumerate(lines):
-        if ln.startswith("## "):
-            break
-        if re.match(r"^- Id:\s*", ln):
-            idx = i + 1
-    if idx is None:
-        for i, ln in enumerate(lines):
-            if ln.startswith("## "):
-                break
-            if re.match(r"^-\s*Status:\s*(\S+)\s*$", ln):
-                idx = i + 1
-    if idx is None:
-        idx = next(
-            (i for i, ln in enumerate(lines) if ln.startswith("## ")), len(lines)
-        )
-    lines.insert(idx, line)
-    return "\n".join(lines)
-
-
-def _render_history(
-    text: str, entry: str, *, is_prompt: bool, history_at_end: bool = False
-) -> str:
-    """Prepend a newest-first record under `## Workflow history`, creating the heading if absent.
-
-    D-1: preserves an existing single blank line directly under `## Workflow history` when present
-    (inserting after it), and inserts directly under the heading otherwise."""
-    lines = text.split("\n")
-    for i, ln in enumerate(lines):
-        if re.match(r"^##\s*Workflow history\s*$", ln):
-            insert_at = i + 2 if (i + 1 < len(lines) and lines[i + 1] == "") else i + 1
-            lines.insert(insert_at, entry)
-            return "\n".join(lines)
-    if history_at_end:
-        if lines and lines[-1] != "":
-            lines.append("")
-        lines.extend(["## Workflow history", entry])
-        return "\n".join(lines)
-    idx = len(lines)
-    if not is_prompt:
-        idx = next(
-            (i for i, ln in enumerate(lines) if ln.startswith("## ")), len(lines)
-        )
-    lines[idx:idx] = ["## Workflow history", entry, ""]
-    return "\n".join(lines)
-
-
-def _format_scope_exceeded_value(
-    reasons_or_items: Union[Mapping[str, str], Sequence[Any]],
-) -> str:
-    """Format the - Scope-Exceeded: field value from out-of-scope paths and reasons."""
-    pairs: List[Tuple[str, str]] = []
-    if isinstance(reasons_or_items, Mapping):
-        for p in sorted(reasons_or_items.keys()):
-            pairs.append((str(p), str(reasons_or_items[p] or "")))
-    else:
-        for item in reasons_or_items:
-            if isinstance(item, Mapping):
-                p = str(item.get("path") or "")
-                r = str(item.get("reason") or "")
-            else:
-                p = str(item)
-                r = ""
-            pairs.append((p, r))
-        pairs.sort(key=lambda pr: pr[0])
-    entries: List[str] = []
-    for p, raw in pairs:
-        clean = (
-            re.sub(r"[\r\n]+", " ", raw)
-            .replace(";", "")
-            .replace("(", "")
-            .replace(")", "")
-            .strip()
-        )
-        if len(clean) > 200:
-            clean = clean[:200] + "..."
-        entries.append(f"{p} ({clean})")
-    return "; ".join(entries)
-
-
-def render_legacy(
-    text: str,
-    plural: str,
-    events: List[Dict[str, Any]],
-    render: LegacyRender,
-    *,
-    label: str = "",
-    repo_root: Optional[Path] = None,
-    quiet: bool = True,
-    _trailing_body_only: bool = False,
-) -> Tuple[str, List[str]]:
-    """Render ONE append's events into a record's legacy Markdown text. Pure.
-
-    Event order is the append's order; the history line is written last. Returns the rendered text
-    (ending in exactly one newline) and the notes the setter prints."""
-
-    notes: List[str] = []
-    is_research_create = (
-        plural == "research"
-        and not render.history
-        and any(e.get("op") == "create" for e in events)
-    )
-    research_yaml_split = (
-        _split_yaml_frontmatter_block(text)
-        if (plural == "research" and not render.history and not is_research_create)
-        else None
-    )
-    if is_research_create:
-        out = text
-        post_fence_body = ""
-    elif research_yaml_split is not None:
-        out, post_fence_body = research_yaml_split
-    else:
-        # Today's setter worked on `text.splitlines()` and re-split after every value writer, so the
-        # renderer normalizes the same way (no trailing empty line, CRLF folded) between edits.
-        out = "\n".join(text.splitlines())
-        post_fence_body = ""
-    is_backlog_create = plural == "backlog" and any(
-        e.get("op") == "create" for e in events
-    )
-    trailing_body = ""
-    is_headerless_backlog = False
-    if is_backlog_create and (
-        _trailing_body_only
-        or (
-            not render.history_at_end
-            and not _META_BULLET_LINE_RE.search(metadata_region(out))
-        )
-    ):
-        is_headerless_backlog = True
-        pointer = _core.writing_standard_pointer("backlog item")
-        hist_m = re.search(r"(?m)^##\s*Workflow history\s*$", out)
-        if hist_m:
-            pre_part = out[: hist_m.start()].strip()
-            trailing_body = out[hist_m.end() :].lstrip("\r\n").rstrip()
-            out = pre_part if pre_part else pointer
-        elif pointer in out:
-            before_ptr, after_ptr = out.split(pointer, 1)
-            out = (before_ptr.strip() + "\n\n" + pointer).strip()
-            trailing_body = after_ptr.lstrip("\r\n").rstrip()
-        else:
-            trailing_body = out.lstrip("\r\n").rstrip()
-            out = pointer
-    elif plural == "backlog":
-        out = _canonicalize_work_kind(out)
-
-    trans = next((e for e in events if e.get("op") == "transition"), None)
-    mirror = render.status or (trans.get("to") if trans else None)
-    if mirror and not is_headerless_backlog and not is_research_create:
-        if research_yaml_split is not None:
-            fm_had_nl = out.endswith("\n")
-            out, n = _render_status(out, plural, mirror, quiet=quiet, label=label)
-            if fm_had_nl and not out.endswith("\n"):
-                out += "\n"
-        else:
-            out, n = _render_status(out, plural, mirror, quiet=quiet, label=label)
-        notes.extend(n)
-    legacy_history_lines: List[str] = []
-    for ev in events:
-        op = ev["op"]
-        if op == "create":
-            fields = dict(ev.get("fields") or {})
-            if is_headerless_backlog:
-                if mirror and "status" not in fields:
-                    fields["status"] = mirror
-                bullet_block = _render_create_fields(
-                    "", plural, fields, repo_root=repo_root
-                )
-                if bullet_block:
-                    out = f"{bullet_block}\n\n{out}" if out else bullet_block
-            else:
-                out = _render_create_fields(out, plural, fields, repo_root=repo_root)
-        elif op == "transition":
-            pass
-        elif op == "set":
-            fields = dict(ev["fields"])
-            gate = {g: fields.pop(g) for g in _GATE_FIELDS if g in fields}
-            if gate:
-                out = _render_gate(out, gate)
-            if "approval" in fields:
-                out = _render_approval(out, fields.pop("approval"))
-            fields.pop("scope_result", None)
-            fields.pop("widened_paths", None)
-            if "out_of_scope_paths" in fields:
-                oos_val = fields.pop("out_of_scope_paths")
-                if oos_val:
-                    formatted_oos = _format_scope_exceeded_value(oos_val)
-                    if formatted_oos:
-                        out = "\n".join(
-                            _set_bullet(
-                                out,
-                                "Scope-Exceeded",
-                                formatted_oos,
-                                anchors=("Scope-Paths", "Status", "Id"),
-                            ).splitlines()
-                        )
-            for fk, fv in fields.items():
-                rendered_field = _render_field(out, plural, fk, fv, repo_root=repo_root)
-                out = (
-                    rendered_field
-                    if research_yaml_split is not None
-                    else "\n".join(rendered_field.splitlines())
-                )
-        elif op == "unset":
-            for fk in ev["fields"]:
-                rendered_field = _render_field(
-                    out, plural, fk, None, repo_root=repo_root
-                )
-                out = (
-                    rendered_field
-                    if research_yaml_split is not None
-                    else "\n".join(rendered_field.splitlines())
-                )
-        elif op == "review":
-            if ev.get("review_kind") == "gate":
-                for fk in ("readiness", "review_depth"):
-                    if ev.get(fk):
-                        out = _render_field(
-                            out, plural, fk, ev[fk], repo_root=repo_root
-                        )
-        elif op == "coverage":
-            out = _render_field(
-                out, plural, "coverage", ev["coverage"], repo_root=repo_root
-            )
-            out = _set_bullet(
-                out,
-                "Coverage-Fingerprint",
-                ev["coverage_fingerprint"],
-                anchors=("Coverage",),
-            )
-            checked_by_label = (
-                render.checked_by
-                or (ev.get("actor") or {}).get("model")
-                or render.actor_label
-            )
-            out = _set_bullet(
-                out,
-                "Coverage-Checked",
-                f"{render.day} by {checked_by_label}",
-                anchors=("Coverage-Fingerprint",),
-            )
-        elif op == "note":
-            pass
-        elif op == "checkpoint":
-            out = _render_checkpoint(out, plural, dict(ev.get("fields") or {}))
-        elif op == "legacy":
-            if ev.get("source") == "history":
-                ln = ev.get("line")
-                if isinstance(ln, str) and ln.strip():
-                    legacy_history_lines.append(ln.rstrip("\n"))
-        else:
-            raise ValueError(f"legacy writer cannot render op {op!r}")
-    if plural == "backlog":
-        out = _canonicalize_work_kind(out)
-    hist_at_end = render.history_at_end or is_headerless_backlog
-    for hline in reversed(legacy_history_lines):
-        out = _render_history(
-            out, hline, is_prompt=render.is_prompt, history_at_end=hist_at_end
-        )
-    if render.history:
-        has_non_legacy_hist_event = any(
-            ev.get("op") in ("note", "transition", "review", "coverage", "create")
-            for ev in events
-        )
-        msg = (
-            next(
-                (
-                    e.get("message")
-                    for e in events
-                    if e.get("op") != "legacy" and e.get("message")
-                ),
-                "",
-            )
-            or ""
-        )
-        if has_non_legacy_hist_event or msg or not legacy_history_lines:
-            entry = f"- {render.day} {render.tag} ({render.actor_label}): {msg}"
-            out = _render_history(
-                out, entry, is_prompt=render.is_prompt, history_at_end=hist_at_end
-            )
-    if is_research_create:
-        return out, notes
-    if research_yaml_split is not None:
-        return out + post_fence_body, notes
-    if trailing_body:
-        out = out.rstrip() + "\n\n" + trailing_body
-    return out.rstrip() + "\n", notes
-
-
-def _canonicalize_work_kind(text: str) -> str:
-    """Backlog `- Kind:` becomes `- Work-Kind:`; a second spelling is dropped (only canonical written)."""
-    lines = text.split("\n")
-    has_wk = any(re.match(r"^- Work-Kind:\s*", ln) for ln in lines)
-    out: List[str] = []
-    for ln in lines:
-        m = re.match(r"^- Kind:\s*(.*)", ln)
-        if m:
-            if not has_wk:
-                out.append(f"- Work-Kind: {m.group(1).strip()}")
-                has_wk = True
-        else:
-            out.append(ln)
-    return "\n".join(out)
-
-
-def _prepare_legacy_events(
-    record_type: Optional[str],
-    events: List[Dict[str, Any]],
-    *,
-    records_root: Path,
-    repo_root: Optional[Path] = None,
-    actor: Optional[Dict[str, Any]],
-    by_human: bool,
-    overrides: Optional[List[str]],
-    migration_import: bool = False,
-) -> List[Dict[str, Any]]:
-    """Give the events a v1 envelope and run the SAME writer-side refusals as the log branch."""
-    now_utc = datetime.datetime.now(timezone.utc).isoformat()
-    prepared: List[Dict[str, Any]] = []
-    for i, ev in enumerate(events):
-        e = dict(ev)
-        e.update(
-            {
-                "v": 1,
-                "seq": 1 + i,
-                "append": 1,
-                "at": now_utc,
-                "actor": actor or {"tool": "artifact_meta"},
-            }
-        )
-        if by_human:
-            e["by_human"] = True
-        if overrides:
-            e["overrides"] = list(overrides)
-        if e.get("message") == "":
-            e.pop("message")
-        prepared.append(e)
-    # Field names: the type's registry, plus the setter vocabulary today's bullet/YAML/comment
-    # formats accept (2xwb9b D-04, 7yr827 E-01). Unknown names are refused.
-    legacy_vocab = (
-        set(_LEGACY_BULLET_LABEL)
-        | set(_RESEARCH_YAML_KEY)
-        | set(_PROMPT_COMMENT_KEY)
-        | {
-            "id",
-            "blocks_release",
-            "priority",
-            "work_kind",
-            "from_backlog",
-            "from_spec",
-            "item_dependencies",
-            "graduated_to",
-            "release_exempt_kind",
-            "release_exempt_ref",
-            "close_evidence",
-            "implemented",
-        }
-    )
-    reg = REGISTRY.get(record_type or "", {})
-    for e in prepared:
-        op = e.get("op")
-        f = e.get("fields")
-        names = f if isinstance(f, list) else list(f or {})
-        for fk in names:
-            if op in ("create", "checkpoint") and fk in ("id", "type", "status"):
-                continue
-            if fk not in reg and fk not in legacy_vocab:
-                raise ValueError(f"unknown field '{fk}' for type '{record_type}'")
-    validate_new_events(
-        "",
-        prepared,
-        records_root=records_root,
-        repo_root=repo_root,
-        migration_import=migration_import,
-    )
-    return prepared
-
-
 def validate_actor_string(
     field_name: str,
     value: str,
@@ -8921,143 +6717,6 @@ def validate_actor_string(
     return resolved_ruleset
 
 
-def _validate_legacy_render(render: LegacyRender, *, repo_root: Path) -> None:
-    """Validate LegacyRender actor attribution fields before rendering or writing."""
-    ruleset: Optional["_leak.Ruleset"] = None
-
-    if render.history or render.actor_label:
-        if not isinstance(render.actor_label, str):
-            raise ValueError("LegacyRender.actor_label must be a string")
-        ruleset = validate_actor_string(
-            "LegacyRender.actor_label",
-            render.actor_label,
-            repo_root=repo_root,
-            ruleset=ruleset,
-        )
-
-    checked_by = getattr(render, "checked_by", None)
-    if checked_by:
-        if not isinstance(checked_by, str):
-            raise ValueError("LegacyRender.checked_by must be a string")
-        validate_actor_string(
-            "LegacyRender.checked_by",
-            checked_by,
-            repo_root=repo_root,
-            ruleset=ruleset,
-        )
-
-
-def render_legacy_text(
-    text: str,
-    events: List[Dict[str, Any]],
-    *,
-    record_type: str = "ipd",
-    render: LegacyRender,
-    repo_root: Optional[Union[str, Path]] = None,
-    from_status: Optional[str] = None,
-    actor: Optional[Dict[str, Any]] = None,
-    by_human: bool = False,
-    overrides: Optional[List[str]] = None,
-    migration_import: bool = False,
-    quiet: bool = True,
-    label: str = "",
-) -> str:
-    """Validate and render ``events`` over an in-memory legacy string without file I/O.
-
-    Runs ``validate_new_events`` and ``_check_owned_fields`` before rendering through the same
-    ``render_legacy`` primitives used by :func:`write_legacy`."""
-    reg_type, plural = _normalize_legacy_types(record_type)
-    rroot = Path(repo_root) if repo_root is not None else Path.cwd()
-    records_root = Path(_proj_ctx.project_records_dir(rroot))
-    _validate_legacy_render(render, repo_root=rroot)
-    prepared = _prepare_legacy_events(
-        reg_type,
-        events,
-        records_root=records_root,
-        repo_root=rroot,
-        actor=actor,
-        by_human=by_human,
-        overrides=overrides,
-        migration_import=migration_import,
-    )
-    _check_owned_fields(reg_type or plural, prepared, from_status)
-    rendered, _notes = render_legacy(
-        text,
-        plural,
-        prepared,
-        render,
-        label=label,
-        repo_root=rroot,
-        quiet=quiet,
-    )
-    return rendered
-
-
-def restore_legacy_snapshot(
-    current_text: str,
-    pre_pass_text: str,
-    *,
-    record_type: str = "ipd",
-    drop_history_predicate: Optional[Callable[[str], bool]] = None,
-) -> str:
-    """Restore pre-pass `- Status:`, `- Readiness:`, and review history lines in memory (D-5).
-
-    Uses `_render_status`, `_set_bullet`, and the history-block primitives rather than
-    `validate_new_events` and emits no `set readiness` event."""
-    _, plural = _normalize_legacy_types(record_type)
-    try:
-        from agent_workflows import ipd_lint as _lint
-
-        doc_pre = _lint.parse(pre_pass_text or "")
-        st_pre = doc_pre.meta_fields.get("Status") or "to-review"
-    except Exception:
-        bullets_pre, _, _ = _parse_bullet_metadata(pre_pass_text or "")
-        st_pre = bullets_pre.get("Status") or "to-review"
-
-    rd_pre = _ipd_schema.read_readiness(pre_pass_text)
-    pre_history = set(_history_block(pre_pass_text or "").records)
-
-    out = "\n".join((current_text or "").splitlines())
-
-    if re.search(r"(?m)^-\s*Status\s*:", metadata_region(out)):
-        out, _ = _render_status(out, plural, st_pre, quiet=True, label="")
-    if plural == "plans":
-        if rd_pre is not None:
-            out = _set_bullet(out, "Readiness", rd_pre, anchors=("Status", "Id"))
-        else:
-            out = _set_bullet(out, "Readiness", None, anchors=("Status", "Id"))
-
-    if drop_history_predicate is None:
-
-        def _default_drop(stripped: str) -> bool:
-            return (
-                _plan_read.is_review_history_entry(stripped)
-                or "reviewed" in stripped.lower()
-                or "(aw set): status set to reviewed" in stripped
-            )
-
-        pred = _default_drop
-    else:
-        pred = drop_history_predicate
-
-    lines = out.split("\n")
-    in_history = False
-    out_lines: List[str] = []
-    for line in lines:
-        stripped = line.strip()
-        if stripped.startswith("## "):
-            in_history = stripped.startswith("## Workflow history")
-        elif in_history and stripped.startswith("- "):
-            if stripped not in pre_history and pred(stripped):
-                continue
-        out_lines.append(line)
-
-    result = "\n".join(out_lines)
-    if (current_text or "").endswith("\n") and not result.endswith("\n"):
-        result += "\n"
-    return result
-
-
 def _git_target_root(path: Path, repo_root: Path) -> Path:
     """The git root a move is staged in: the companion records repository when it owns the record."""
     owner = _proj_ctx.record_owner_root(path)
@@ -9071,202 +6730,27 @@ def _git_target_root(path: Path, repo_root: Path) -> Path:
     return repo_root
 
 
-def write_legacy(
-    target: Union[Path, str, LegacyTarget],
-    events: List[Dict[str, Any]],
-    *,
-    record_type: Optional[str] = None,
-    render: LegacyRender,
-    repo_root: Optional[Union[str, Path]] = None,
-    project_context: Any = None,
-    destination: Optional[Path] = None,
-    dry_run: bool = False,
-    overwrite: Optional[bool] = None,
-    actor: Optional[Dict[str, Any]] = None,
-    by_human: bool = False,
-    overrides: Optional[List[str]] = None,
-    migration_import: bool = False,
-    sidecar: Optional[SidecarRecord] = None,
-    quiet: bool = True,
-    from_status: Optional[str] = None,
-    notes_out: Optional[List[str]] = None,
-    initial_text: Optional[str] = None,
-    _trailing_body_only: bool = False,
-) -> WritePreview:
-    """The single phase-B legacy writer: validate, render, lock, move, atomic-write, sidecar.
-
-    Accepts a :class:`Path` (or ``str``) or a :class:`LegacyTarget`. Write order matches
-    ``2xwb9b`` F-07: disposition ``git mv`` first, then ``artifact_core.atomic_write``, then
-    belt-and-braces source unlink, then optional specs/backlog sidecar record. Writes nothing on
-    refusal or ``dry_run=True``."""
-    if isinstance(target, LegacyTarget):
-        ltarget = target
-        r_type = record_type or ltarget.record_type
-    else:
-        tpath = Path(target)
-        r_type = record_type
-        ltarget = LegacyTarget(tpath, r_type or "plans")
-
-    if repo_root is not None:
-        rroot = Path(repo_root)
-    elif project_context is not None and getattr(project_context, "repo_root", None):
-        rroot = Path(project_context.repo_root)
-    elif project_context is not None and getattr(project_context, "target_repo", None):
-        rroot = Path(project_context.target_repo)
-    else:
-        rroot = _proj_ctx.record_git_root(ltarget.path) or _core.repo_root_of(
-            ltarget.path
-        )
-
-    ctx = project_context or legacy_context(rroot)
-    records_root = Path(ctx.logical_roots["records"])
-    state_root = Path(ctx.logical_roots["state"])
-    reg_type, plural = _normalize_legacy_types(r_type, ltarget.path, records_root)
-
-    _validate_legacy_render(render, repo_root=rroot)
-    prepared = _prepare_legacy_events(
-        reg_type,
-        events,
-        records_root=records_root,
-        repo_root=rroot,
-        actor=actor,
-        by_human=by_human,
-        overrides=overrides,
-        migration_import=migration_import,
-    )
-    _check_owned_fields(reg_type or plural, prepared, from_status)
-
-    src = Path(ltarget.path)
-    if ltarget.source_digest is not None:
-        if src.is_file():
-            if _compute_digest(src) != ltarget.source_digest:
-                raise ValueError(
-                    f"refused: {src} changed since it was read (source digest differs); re-read and retry"
-                )
-        elif ltarget.source_digest != "":
-            raise ValueError(
-                f"refused: {src} does not exist (source digest mismatch); re-read and retry"
-            )
-    is_create = any(e.get("op") == "create" for e in prepared)
-    if overwrite is False and is_create and src.is_file():
-        raise FileExistsError(f"refusing to overwrite existing path: {src}")
-    disk_text: Optional[str] = None
-    if src.is_file():
-        disk_text = src.read_text(encoding="utf-8")
-    if initial_text is not None and (overwrite is True or disk_text is None):
-        text = initial_text
-    elif disk_text is not None:
-        text = disk_text
-    elif initial_text is not None:
-        text = initial_text
-    else:
-        text = ""
-    rendered, notes = render_legacy(
-        text,
-        plural,
-        prepared,
-        render,
-        label=ltarget.id6 or src.name,
-        repo_root=rroot,
-        quiet=quiet,
-        _trailing_body_only=_trailing_body_only,
-    )
-    if notes_out is not None:
-        notes_out.extend(notes)
-    dest = Path(destination) if destination is not None else src
-    moving = dest.resolve() != src.resolve()
-    baseline_text = disk_text if disk_text is not None else text
-    preview = WritePreview(
-        text=rendered,
-        destination=dest,
-        source=src,
-        changed=moving or (disk_text is None) or rendered != baseline_text,
-        events=prepared,
-    )
-    if dry_run:
-        return preview
-
-    lock_path = state_root / "locks" / f"meta-{ltarget.key}.lock"
-    lock_path.parent.mkdir(parents=True, exist_ok=True)
-    with _lock.held(lock_path):
-        dest.parent.mkdir(parents=True, exist_ok=True)
-        if moving and src.exists():
-            git_root = _git_target_root(src, rroot)
-            try:
-                rel_src = str(src.relative_to(git_root))
-                rel_dst = str(dest.relative_to(git_root))
-            except ValueError:
-                rel_src, rel_dst = str(src), str(dest)
-            _core.git_mv(git_root, rel_src, rel_dst)
-        if preview.changed:
-            _core.atomic_write(dest, rendered)
-        if moving and src.exists():
-            with contextlib.suppress(OSError):
-                src.unlink()
-        if sidecar is not None:
-            sid = ltarget.id6
-            if not sid:
-                sid = read_loose_id(rendered)
-            if sid:
-                from agent_workflows import record_history as _rh
-
-                _rh.append_advisory(
-                    rroot,
-                    id6=sid,
-                    tree=sidecar.tree,
-                    workflow=sidecar.workflow,
-                    actor=sidecar.actor,
-                    message=sidecar.message,
-                    date=sidecar.date,
-                    artifact=dest.name,
-                )
-        # No cache refresh here: the two-check freshness rule (4.3) reloads the changed files on the
-        # next read, and a refresh on every write would cost a whole cold build (measured about 14 s
-        # on this repository) in a fresh checkout or lane, where most setter calls run.
-    return preview
-
-
-def append_legacy(
-    target: LegacyTarget,
-    events: List[Dict[str, Any]],
-    *,
-    render: LegacyRender,
-    repo_root: Path,
-    project_context: Any = None,
-    destination: Optional[Path] = None,
-    dry_run: bool = False,
-    actor: Optional[Dict[str, Any]] = None,
-    by_human: bool = False,
-    overrides: Optional[List[str]] = None,
-    migration_import: bool = False,
-    sidecar: Optional[SidecarRecord] = None,
-    quiet: bool = True,
-    from_status: Optional[str] = None,
-    notes_out: Optional[List[str]] = None,
-) -> WritePreview:
-    """Thin compatibility delegate for ``2xwb9b`` callers; delegates to :func:`write_legacy`."""
-    return write_legacy(
-        target,
-        events,
-        record_type=target.record_type,
-        render=render,
-        repo_root=repo_root,
-        project_context=project_context,
-        destination=destination,
-        dry_run=dry_run,
-        actor=actor,
-        by_human=by_human,
-        overrides=overrides,
-        migration_import=migration_import,
-        sidecar=sidecar,
-        quiet=quiet,
-        from_status=from_status,
-        notes_out=notes_out,
+def file_id6(path: Union[str, Path], declared: Optional[str] = None) -> str:
+    """The id6 that keys the log of the record at ``path``: ``declared`` when given, else the id its
+    in-file mirror declares. Raises ``ValueError`` for a file with neither, which after the cutover
+    is an unmigrated or orphan record (spec 4.6)."""
+    if declared and _core.ID6_RE.fullmatch(str(declared)):
+        return str(declared)
+    try:
+        text = Path(path).read_text(encoding="utf-8")
+    except OSError as exc:
+        raise ValueError(f"cannot read record {path}: {exc}") from exc
+    found = read_mirror_id6(text)
+    if found:
+        return found
+    raise ValueError(
+        f"{path}: the record declares no id in its in-file mirror; "
+        "run `aw migrate metadata` to convert it"
     )
 
 
 def append(
-    id6: Union[str, "LegacyTarget"],
+    id6: str,
     events: List[Dict[str, Any]],
     *,
     expect_seq: Optional[int] = None,
@@ -9278,64 +6762,14 @@ def append(
     overrides: Optional[List[str]] = None,
     migration_import: bool = False,
     _from_create: bool = False,
-    legacy_render: Optional[LegacyRender] = None,
-    **legacy_kwargs: Any,
-) -> Any:
-    """Append events to an artifact under lock.
+) -> Dict[str, Any]:
+    """Append events to an artifact's ``meta/<id6>.jsonl`` log under its lock.
 
-    Dispatches on the TARGET's storage format (2xwb9b E-03, `_storage_format`): a record with a
-    `meta/<id6>.jsonl` log appends to the log (the tve77h path below); a record without one, which in
-    phase B is every real record, renders the events into its bullet-format file through
-    :func:`write_legacy` and returns a :class:`WritePreview`. The legacy branch needs a
-    :class:`LegacyTarget` (or an id6 whose file the cache resolves) and a :class:`LegacyRender`."""
-    if isinstance(id6, LegacyTarget) or legacy_render is not None:
-        target = id6
-        ctx = project_context or (
-            legacy_context(legacy_kwargs["repo_root"])
-            if "repo_root" in legacy_kwargs
-            else _proj_ctx.resolve_project_context()
-        )
-        records_root = Path(ctx.logical_roots["records"])
-        if _storage_format(records_root, target) == "legacy":
-            if not isinstance(target, LegacyTarget):
-                rel = resolve(target, project_context=ctx)
-                if rel is None:
-                    raise ValueError(f"artifact not found: {target}")
-                st = read(target, project_context=ctx)
-                plural = {v: k for k, v in _LEGACY_PLURAL_TO_TYPE.items()}.get(
-                    st.type, "other"
-                )
-                scan_repo = legacy_kwargs.get("repo_root") or _scan_repo_root(
-                    ctx, records_root
-                )
-                target_id = None if st.id_derived else target
-                target = LegacyTarget(
-                    source_path(rel, records_root, scan_repo), plural, target_id
-                )
-            if legacy_render is None:
-                raise ValueError("a legacy-format append requires legacy_render")
-            repo_root = (
-                legacy_kwargs.pop("repo_root", None)
-                or getattr(ctx, "repo_root", None)
-                or getattr(ctx, "target_repo", None)
-                or _resolve_repo_root(records_root)
-            )
-            return write_legacy(
-                target,
-                events,
-                record_type=target.record_type,
-                render=legacy_render,
-                repo_root=repo_root,
-                project_context=ctx,
-                dry_run=dry_run,
-                actor=actor,
-                by_human=by_human,
-                overrides=overrides,
-                migration_import=migration_import,
-                **legacy_kwargs,
-            )
-        id6 = (target.id6 or "") if isinstance(target, LegacyTarget) else str(target)
-    assert isinstance(id6, str)
+    Write order is spec 4.3: (1) the log, via temp file, fsync and ``os.replace`` (the commit
+    point); (2) the in-file mirror of the artifact's file; (3) the disposition move, when the
+    append carries a ``path`` that differs from the file's current path; (4) the cache. A dry run
+    validates and replays the append and returns the prepared events and the mirror-applied text
+    of the file without writing anything."""
     validate_id6(id6)
     ctx = project_context or _proj_ctx.resolve_project_context()
     records_root = Path(ctx.logical_roots["records"])
@@ -9363,6 +6797,11 @@ def append(
             if existing_lines:
                 last_ev = decode_line(existing_lines[-1])
                 current_seq = last_ev["seq"]
+        elif not _from_create:
+            raise ValueError(
+                f"artifact {id6} has no metadata log (meta/{id6}.jsonl); "
+                "run `aw migrate metadata` or create the record first"
+            )
 
         if expect_seq is not None and current_seq != expect_seq:
             raise ValueError(
@@ -9419,10 +6858,46 @@ def append(
             records_root=records_root,
             migration_import=migration_import,
         )
+        # The file's path BEFORE this append: a path-carrying event (a disposition `transition`,
+        # spec 4.2) makes the replayed path differ, and step 3 moves the file there.
+        old_path = state.path
+        if existing_lines and any(
+            "path" in e and e.get("op") != "create" for e in prepared_events
+        ):
+            prior, _, _, _ = replay(
+                id6,
+                art_type,
+                existing_lines,
+                records_root=records_root,
+                migration_import=migration_import,
+            )
+            old_path = prior.path or state.path
+
+        scan_repo = _scan_repo_root(ctx, records_root)
+        cur_abs: Optional[Path] = None
 
         # Dry run check
         if dry_run:
-            return {"committed": False, "dry_run": True, "events": prepared_events}
+            preview_text: Optional[str] = None
+            if old_path:
+                cur_abs = source_path(old_path, records_root, scan_repo)
+                if cur_abs.is_file():
+                    preview_text = apply_in_file_mirror(
+                        cur_abs.read_text(encoding="utf-8"),
+                        id6,
+                        art_type,
+                        state.status,
+                    )
+            return {
+                "committed": False,
+                "dry_run": True,
+                "events": prepared_events,
+                "status": state.status,
+                "path": state.path,
+                "old_path": old_path,
+                "text": preview_text,
+                "state": state,
+            }
 
         # Step 1: Write log via temp file, fsync, os.replace (THE COMMIT POINT)
         log_content = "".join(all_lines)
@@ -9433,17 +6908,30 @@ def append(
 
         # After step 1: Change is recorded. Subsequent steps are best effort/recovery
         try:
-            scan_repo = _scan_repo_root(ctx, records_root)
-            # Step 2: In-file mirror
-            if state.path:
-                art_abs_p = source_path(state.path, records_root, scan_repo)
-                if art_abs_p.exists():
-                    txt = art_abs_p.read_text(encoding="utf-8")
+            # Step 2: In-file mirror, on the file where it is now.
+            cur_abs = None
+            if old_path:
+                cur_abs = source_path(old_path, records_root, scan_repo)
+                if cur_abs.exists():
+                    txt = cur_abs.read_text(encoding="utf-8")
                     new_txt = apply_in_file_mirror(txt, id6, art_type, state.status)
-                    _core.atomic_write(art_abs_p, new_txt)
+                    if new_txt != txt:
+                        _core.atomic_write(cur_abs, new_txt)
 
-            # Step 3: Disposition move if needed
-            # (Handled if path changed)
+            # Step 3: Disposition move, when the append moved the record.
+            if cur_abs is not None and state.path and state.path != old_path:
+                dest_abs = source_path(state.path, records_root, scan_repo)
+                if cur_abs.exists() and not dest_abs.exists():
+                    dest_abs.parent.mkdir(parents=True, exist_ok=True)
+                    git_root = _git_target_root(
+                        cur_abs, Path(scan_repo) if scan_repo else records_root
+                    )
+                    try:
+                        rel_src = str(cur_abs.relative_to(git_root))
+                        rel_dst = str(dest_abs.relative_to(git_root))
+                    except ValueError:
+                        rel_src, rel_dst = str(cur_abs), str(dest_abs)
+                    _core.git_mv(git_root, rel_src, rel_dst)
 
             # Step 4: Cache update
             conn = open_cache(records_root, state_root)
@@ -9464,7 +6952,12 @@ def append(
             finally:
                 conn.close()
 
-            return {"committed": True, "seq": state.last_seq, "status": state.status}
+            return {
+                "committed": True,
+                "seq": state.last_seq,
+                "status": state.status,
+                "path": state.path,
+            }
 
         except Exception as step_exc:
             return {
@@ -9483,70 +6976,17 @@ def create(
     dry_run: bool = False,
     project_context: Any = None,
     actor: Optional[Dict[str, Any]] = None,
+    message: Optional[str] = None,
+    by_human: bool = False,
     migration_import: bool = False,
-    legacy_render: Optional[LegacyRender] = None,
-    **legacy_kwargs: Any,
-) -> Any:
-    """Create a new artifact with an initial create event and retain recovery journal (log branch),
-    or render legacy metadata + body through :func:`write_legacy` when ``legacy_render`` is given
-    on a legacy root."""
-    validate_id6(id6)
-    if legacy_render is not None:
-        ctx = project_context or (
-            legacy_context(legacy_kwargs["repo_root"])
-            if "repo_root" in legacy_kwargs
-            else _proj_ctx.resolve_project_context()
-        )
-        records_root = Path(ctx.logical_roots["records"])
-        if _storage_format(records_root, id6) == "legacy":
-            if not destination:
-                destination = f"{artifact_type}s/pending/{id6}.md"
-            dest_input = Path(destination)
-            if dest_input.is_absolute():
-                dest_path = dest_input
-                try:
-                    ev_path = (
-                        dest_path.resolve()
-                        .relative_to(records_root.resolve())
-                        .as_posix()
-                    )
-                except (OSError, ValueError):
-                    ev_path = str(destination).replace("\\", "/")
-            else:
-                dest_path = records_root / dest_input
-                ev_path = str(destination).replace("\\", "/")
-            _, plural = _normalize_legacy_types(artifact_type, dest_path, records_root)
-            source_digest = legacy_kwargs.pop("source_digest", None)
-            repo_root = (
-                legacy_kwargs.pop("repo_root", None)
-                or getattr(ctx, "repo_root", None)
-                or getattr(ctx, "target_repo", None)
-                or _resolve_repo_root(records_root)
-            )
-            create_ev: Dict[str, Any] = {
-                "op": "create",
-                "path": ev_path,
-                "fields": {**fields, "id": id6, "type": artifact_type},
-            }
-            msg = legacy_kwargs.pop("message", None)
-            if msg:
-                create_ev["message"] = msg
-            target = LegacyTarget(dest_path, plural, id6, source_digest=source_digest)
-            return write_legacy(
-                target,
-                [create_ev],
-                record_type=plural,
-                render=legacy_render,
-                repo_root=repo_root,
-                project_context=ctx,
-                dry_run=dry_run,
-                actor=actor,
-                migration_import=migration_import,
-                initial_text=body,
-                _trailing_body_only=(plural == "backlog"),
-                **legacy_kwargs,
-            )
+    overwrite: bool = False,
+) -> Dict[str, Any]:
+    """Create a new artifact: its ``meta/<id6>.jsonl`` log (the create event), then its file (the
+    in-file mirror followed by ``body``), retaining a recovery journal until both exist.
 
+    ``body`` is the artifact's prose only; the writer owns the metadata and renders nothing else.
+    A dry run returns the prepared events and the text the file would hold."""
+    validate_id6(id6)
     ctx = project_context or _proj_ctx.resolve_project_context()
     records_root = Path(ctx.logical_roots["records"])
     state_root = Path(ctx.logical_roots["state"])
@@ -9564,6 +7004,35 @@ def create(
             )
         except (OSError, ValueError):
             pass
+    scan_repo = _scan_repo_root(ctx, records_root)
+    dest_path = source_path(dest_str, records_root, scan_repo)
+    mirror_prefix = render_in_file_mirror(id6, artifact_type, fields.get("status"))
+    if dest_path.exists() and not overwrite:
+        raise FileExistsError(f"refusing to overwrite existing path: {dest_path}")
+
+    create_ev: Dict[str, Any] = {
+        "op": "create",
+        "path": dest_str,
+        "fields": {**fields, "id": id6, "type": artifact_type},
+    }
+    if message:
+        create_ev["message"] = message
+
+    if dry_run:
+        res = append(
+            id6,
+            [create_ev],
+            expect_seq=0,
+            dry_run=True,
+            project_context=ctx,
+            actor=actor,
+            by_human=by_human,
+            migration_import=migration_import,
+            _from_create=True,
+        )
+        res["text"] = mirror_prefix + body
+        res["destination"] = str(dest_path)
+        return res
 
     # Retain operation journal before step 1
     j_dir = _journal_dir(state_root)
@@ -9578,35 +7047,29 @@ def create(
     j_file.write_text(json.dumps(journal_data, indent=2), encoding="utf-8")
 
     try:
-        # Create event
-        create_ev = {
-            "op": "create",
-            "path": dest_str,
-            "fields": {**fields, "id": id6, "type": artifact_type},
-        }
         res = append(
             id6,
             [create_ev],
             expect_seq=0,
-            dry_run=dry_run,
             project_context=ctx,
             actor=actor,
+            by_human=by_human,
             migration_import=migration_import,
             _from_create=True,
         )
 
-        if dry_run or not res.get("committed"):
+        if not res.get("committed"):
             j_file.unlink(missing_ok=True)
             return res
 
-        # Materialize artifact body
-        dest_path = records_root / dest_str
+        # Materialize artifact body, behind its in-file mirror
         dest_path.parent.mkdir(parents=True, exist_ok=True)
-        mirror_prefix = render_in_file_mirror(id6, artifact_type, fields.get("status"))
         _core.atomic_write(dest_path, mirror_prefix + body)
 
         # Clear journal on success
         j_file.unlink(missing_ok=True)
+        res["destination"] = str(dest_path)
+        res["text"] = mirror_prefix + body
         return res
     except Exception:
         # Journal remains on failure

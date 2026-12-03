@@ -1,11 +1,9 @@
+---
+subject: 4x9min
+subject_type: ipd
+---
+<!-- aw-managed: review metadata lives in .aw/records/meta/4x9min.jsonl; use aw show 4x9min; agents read .aw/AGENT_QUICKSTART.md -->
 # Review findings: plan 4x9min
-
-- Subject-Id: 4x9min
-- Subject-Type: ipd
-- Reviewed-At: 2026-09-30
-- Reviewer: opencode/its_direct-pt3-claude-opus-5-1m-us
-- Verdict: APPROVE WITH REVISIONS APPLIED
-- Findings: PR-401 (MEDIUM, fixed), PR-402 (MEDIUM, fixed), PR-403 (MEDIUM, fixed), PR-404 (LOW, fixed), PR-405 (LOW, fixed), PR-406 (LOW, fixed)
 
 ## Round 1
 

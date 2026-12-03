@@ -335,7 +335,7 @@ class BacklogDescriptiveSafetyTests(unittest.TestCase):
 
     def test_pre_fix_injection_demonstration_checker_blindness(self):
         """E-05 / F-03 / F-04: proof that checker cannot detect newline front-matter injection."""
-        injected_raw = RecordBuilder().backlog(
+        item_path = RecordBuilder(self.repo).backlog(
             id6="inj001",
             status="open",
             set="s",
@@ -344,16 +344,23 @@ class BacklogDescriptiveSafetyTests(unittest.TestCase):
             summary="legit",
             blocks_release="next",
             when="2026-09-28",
+            slug="legit",
             author="aw backlog",
             history=["- 2026-09-28 created (aw backlog): legit"],
-            text_only=True,
         )
-        fields = META.read_text(injected_raw, record_type="backlog").fields
-        self.assertEqual(fields.get("summary"), "legit")
-        self.assertEqual(fields.get("blocks_release"), "next")
+        assert isinstance(item_path, Path)
+        state = META.read("inj001", project_context=META.legacy_context(self.repo))
+        self.assertEqual(state.fields.get("summary"), "legit")
+        self.assertEqual(state.fields.get("blocks_release"), "next")
         # Validate that checker reports zero drift because value was split
-        fake_path = self.repo / "20260928-s-01-inj001-legit.backlog.md"
-        self.assertEqual(B.validate_item(fake_path, injected_raw), [])
+        self.assertEqual(
+            B.validate_item(
+                item_path,
+                item_path.read_text(encoding="utf-8"),
+                repo_root=self.repo,
+            ),
+            [],
+        )
 
     # ----------------------------------------------------------------------------------
     # E-05: Length asymmetry, non-regressions, legitimate inputs

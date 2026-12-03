@@ -1,34 +1,27 @@
+---
+id: 98dj6q
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/98dj6q.jsonl; use `aw show 98dj6q`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: `.agents/docs/` convention (research + walkthroughs), tracked with the canonical naming, installed everywhere
 
-- Date: 2026-07-12
-- Concern: durable knowledge / convention. Research and analysis an agent relies on (e.g. the GPT-5.6
-  instruction-file-discovery survey) should be IMMORTALIZED to a tracked location with the standard
-  `YYYYMMDD-HHMM-NN-<slug>.md` naming - both in THIS repo and in every repo the framework installs
-  into - so decisions have durable, discoverable evidence (P4 durable-knowledge / cold-start). Today
-  such artifacts land ad hoc (I put two under `docs/research/` with a non-canonical `date-slug` name).
-- Scope: define `.agents/docs/` with two initial buckets, `research/` and `walkthroughs/`, each using
-  the canonical local-time `YYYYMMDD-HHMM-NN-<slug>.md` convention (D48/D50/D55) and a Category-1
-  generated README (D49, no-clobber); scaffold them via the installer/`setup-repo` so INSTALLED repos
-  get the same home; migrate the two current research files into `.agents/docs/research/` with
-  canonical names; add an AGENTS.md directive to immortalize relied-on research; docs + DECISIONS.
-  ABSORBS Theme D's `.agents/docs/walkthroughs/` scaffold (Theme D then shrinks to just the brain-dir
-  MUST-mirror RULES).
-- Status: executed
-- Author: opencode (its_direct/pt3-claude-opus-4.8-1m-us)
-- Id: 98dj6q
-- Set: agents-docs (agents docs research and walkthroughs convention)
-- Order: 0
+## Concern
 
-## Workflow history
+durable knowledge / convention. Research and analysis an agent relies on (e.g. the GPT-5.6
+instruction-file-discovery survey) should be IMMORTALIZED to a tracked location with the standard
+`YYYYMMDD-HHMM-NN-<slug>.md` naming - both in THIS repo and in every repo the framework installs
+into - so decisions have durable, discoverable evidence (P4 durable-knowledge / cold-start). Today
+such artifacts land ad hoc (I put two under `docs/research/` with a non-canonical `date-slug` name).
 
-- 2026-07-12 to-review (its_direct/pt3-claude-opus-4.8-1m-us): raised by the maintainer - research we
-  use should be tracked with standard names, here and in installed repos. Fleshed out against the
-  D49 dir-README machinery and the plan-naming convention. Complete proposal; born to-review.
-- 2026-07-12 /plan-review (its_direct/pt3-claude-opus-4.8-1m-us): APPROVE WITH REVISIONS APPLIED;
-  PR-D (wire ensure_docs_readmes into the install flow at engine.py:2225), PR-E (README is the
-  tracked placeholder), cross-plan note with 0030-01 (share ONE agents_pointer_block). Mechanism
-  verified against source. No BLOCKER/HIGH. Status -> reviewed.
-- 2026-07-12 executed (Antigravity/Gemini): implemented .agents/docs/ scaffolding, templates, wired engine logic, migrated research files, and updated normalizer and AGENTS.md.
+## Scope
+
+define `.agents/docs/` with two initial buckets, `research/` and `walkthroughs/`, each using
+the canonical local-time `YYYYMMDD-HHMM-NN-<slug>.md` convention (D48/D50/D55) and a Category-1
+generated README (D49, no-clobber); scaffold them via the installer/`setup-repo` so INSTALLED repos
+get the same home; migrate the two current research files into `.agents/docs/research/` with
+canonical names; add an AGENTS.md directive to immortalize relied-on research; docs + DECISIONS.
+ABSORBS Theme D's `.agents/docs/walkthroughs/` scaffold (Theme D then shrinks to just the brain-dir
+MUST-mirror RULES).
 
 ## Project conventions discovered (Step 0, VERIFIED against source)
 

@@ -1,19 +1,13 @@
-- Id: 2vj8w3
-- Status: graduated
-- Graduated-To: 2vj8w3
-- Set: pubrun-bugs
-- Work-Kind: bug
-- Priority: high
-- Summary: Do not write unignored .aw/state/checkup/last.json into legacy .agents/ or Backend:home repos without .aw/.gitignore
-- Short-Description: Do not write unignored .aw/state/checkup/last.json into legacy .agents/ or Backend:home repos without .aw/.gitignore
-- Blocks-Release: next
-
+---
+id: 2vj8w3
+status: graduated
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/2vj8w3.jsonl; use `aw show 2vj8w3`; agents read .aw/AGENT_QUICKSTART.md -->
 > Write and proofread this backlog item per the technical writing standard, `.aw/system/workflows/technical-writing/technical-writing.md` (`.agents/workflows/technical-writing/technical-writing.md` in a legacy-layout install), including requirement 12 (diagrams).
 
-## Workflow history
-- 2026-11-22 graduated (aw backlog): graduated by run run-20261122T002647Z-1444530: 53z4se
-- 2026-11-22 created (aw backlog): Do not write unignored .aw/state/checkup/last.json into legacy .agents/ or Backend:home repos without .aw/.gitignore
+## Summary
 
+Do not write unignored .aw/state/checkup/last.json into legacy .agents/ or Backend:home repos without .aw/.gitignore
 
 ## Context and observed behavior
 

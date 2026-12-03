@@ -1,11 +1,9 @@
+---
+subject: 26m1nb
+subject_type: ipd
+---
+<!-- aw-managed: review metadata lives in .aw/records/meta/26m1nb.jsonl; use aw show 26m1nb; agents read .aw/AGENT_QUICKSTART.md -->
 # Review findings: plan 26m1nb
-
-- Subject-Id: 26m1nb
-- Subject-Type: ipd
-- Reviewed-At: 2026-10-06
-- Reviewer: opencode/its_direct/pt3-claude-opus-5.5-1m-us
-- Verdict: APPROVE WITH REVISIONS APPLIED
-- Findings: round 2: PR-008 (HIGH, fixed), PR-009 (MEDIUM, fixed), PR-010 (LOW, fixed), PR-011 (LOW, fixed)
 
 ## Round 1
 

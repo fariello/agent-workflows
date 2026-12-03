@@ -1,32 +1,17 @@
+---
+id: 9vf2iv
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/9vf2iv.jsonl; use `aw show 9vf2iv`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Build the five-shape migration fixture corpus from a structural survey
 
-- Date: 2026-11-09
-- Kind: child
-- Concern: Spec `4sd62s` C12 and AC-42 require `aw migrate metadata` to be proven on every prior record shape this toolkit has written, not only on this repository. Plan `g5hpbb` owned the corpus (its E-01) together with the cache, discovery, layout-chaining and proof work: 8 E-items and 16 work Scope-Paths. Research `nj8zdp` guidance (at most 5 E-items and 8 work Scope-Paths per plan) splits it in round 3 on 2026-11-09; this part is the corpus every later part tests against.
-- Scope: `tests/migration_corpus.py`, a fixture builder (not a test module) with one function per C12 shape (a) to (e), each shape derived from recorded STRUCTURAL evidence (this repository's public git history, and the `g5hpbb` measurements of a private repository) with all text synthetic; and `tests/test_migration_corpus.py`, the builder's own behavioural test. EXCLUDES: the cache changes (`6oi2nu`), discovery and id-less conversion (`3g20ms`), layout chaining (`bv4kkj`), the AC-42 proof and changelog (`g5hpbb`).
-- Scope-Paths: tests/migration_corpus.py, tests/test_migration_corpus.py, .aw/records/plans/pending/20261109-metastore-102-9vf2iv-build-the-five-shape-migration-fixture-corpus-from-a-structu.ipd.md
-- Item-Dependencies: executed:dcerjg
-- Status: executed
-- Readiness: go-pending-approval
-- Review-Depth: complex
-- From-Spec: 4sd62s
-- Work-Kind: feature
-- Priority: high
-- Blocks-Release: next
-- Set: metastore
-- Order: 102
-- Highest E allocated: 02
-- Author: opencode its_direct/pt3-claude-opus-5.5-1m-us
-- Id: 9vf2iv
+## Concern
 
-## Workflow history
-- 2026-11-17 executed (aw agy run model=Gemini-4-Hydrogen-High): aw agy run self-finalize: 9vf2iv verified (set metastore, attempt 1).
-- 2026-11-16 approved (aw set): status set to approved
-- 2026-11-14 reviewed (antigravity/gemini): APPROVE WITH REVISIONS APPLIED; PR-001..PR-008 confirmed FIXED; scaffold removed
-- 2026-11-14 reviewed (opencode its_direct/pt3-claude-opus-5.5-1m-us): APPROVE WITH REVISIONS APPLIED; PR-001..PR-008 FIXED
-- 2026-11-13 /plan-review (opencode its_direct/pt3-claude-opus-5.5-1m-us): APPROVE WITH REVISIONS APPLIED; PR-001..PR-008 FIXED
-- 2026-11-09 to-review (opencode its_direct/pt3-claude-opus-5.5-1m-us): split from g5hpbb (round 3, research nj8zdp guidance).
-- 2026-11-09 draft (opencode its_direct/pt3-claude-opus-5.5-1m-us): created.
+Spec `4sd62s` C12 and AC-42 require `aw migrate metadata` to be proven on every prior record shape this toolkit has written, not only on this repository. Plan `g5hpbb` owned the corpus (its E-01) together with the cache, discovery, layout-chaining and proof work: 8 E-items and 16 work Scope-Paths. Research `nj8zdp` guidance (at most 5 E-items and 8 work Scope-Paths per plan) splits it in round 3 on 2026-11-09; this part is the corpus every later part tests against.
+
+## Scope
+
+`tests/migration_corpus.py`, a fixture builder (not a test module) with one function per C12 shape (a) to (e), each shape derived from recorded STRUCTURAL evidence (this repository's public git history, and the `g5hpbb` measurements of a private repository) with all text synthetic; and `tests/test_migration_corpus.py`, the builder's own behavioural test. EXCLUDES: the cache changes (`6oi2nu`), discovery and id-less conversion (`3g20ms`), layout chaining (`bv4kkj`), the AC-42 proof and changelog (`g5hpbb`).
 
 ## Goal
 

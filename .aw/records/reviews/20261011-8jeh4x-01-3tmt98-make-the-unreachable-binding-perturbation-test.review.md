@@ -1,10 +1,9 @@
+---
+subject: 3tmt98
+subject_type: ipd
+---
+<!-- aw-managed: review metadata lives in .aw/records/meta/3tmt98.jsonl; use aw show 3tmt98; agents read .aw/AGENT_QUICKSTART.md -->
 # Review: Make the unreachable-binding perturbation test select a measured-unreachable predicate
-
-- Subject-Id: 3tmt98
-- Subject-Type: ipd
-- Reviewed-At: 2026-10-12
-- Reviewer: opencode its_direct/pt3-claude-opus-5.5-1m-us
-- Verdict: APPROVE WITH REVISIONS APPLIED
 
 ## Round 1
 

@@ -6,7 +6,7 @@ design or architecture decision, kept for provenance and cold-start handoff (GUI
 ## Naming and identity
 
 Research artifacts follow the grammar (spec
-`.aw/records/specs/20260730-2152-01-agents-artifact-organization.spec.md`):
+`.aw/records/specs/20260730-oho30q-01-oho30q-agents-artifact-organization.spec.md`):
 
 ```
 YYYYMMDD-<set-id>-<NN>-<id6>-<slug>[.<model>].<kind>.md
@@ -70,11 +70,11 @@ live in monthly `YYYYMM` shards. `aw research find` lists documents in every sta
 and `aw index research` do the same thing and print one notice saying so. The cache is the SQLite
 database `.aw/state/index.db`, built only from the tracked research documents and their metadata. It
 is gitignored and disposable: a command that finds it missing or out of date still answers from the
-tracked files, and deleting it changes no command output. No command writes `INDEX.json` or
-`INDEX.md` any more, and the checks that reported a missing or out of date INDEX file are gone.
+tracked files, and deleting it changes no command output. No command writes INDEX.json or
+INDEX.md any more, and the checks that reported a missing or out of date INDEX file are gone.
 
 History, in one sentence: the INDEX files were once committed, became gitignored local views after a
-conflict in `records/plans/INDEX.json` aborted one lane's merge back on 2026-09-06, and were then
+conflict in records/plans/INDEX.json aborted one lane's merge back on 2026-09-06, and were then
 replaced by the cache.
 
 `aw research index --check` runs the research content drift rules instead of rebuilding, and exits

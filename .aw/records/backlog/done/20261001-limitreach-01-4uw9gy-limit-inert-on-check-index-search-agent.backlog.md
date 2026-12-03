@@ -1,17 +1,8 @@
-- Id: 4uw9gy
-- Status: done
-- Graduated-To: limitreach
-- Blocks-Release: next
-- Set: limitreach
-- Priority: medium
-- Work-Kind: bug
-- Summary: aw check, aw index and aw search accept --limit under --agent and ignore it, so three further documented token-control surfaces are inert
-
-## Workflow history
-- 2026-10-03 done (aw backlog): closed by aw agy run: IPD 2zvxhx executed (every IPD carrier is executed and this run executed .aw/records/plans/executed/20261002-limitreach-01-2zvxhx-make-limit-honest-on-aw-check-and-aw-search-under-agent-and.ipd.md); evidence .aw/records/plans/executed/20261002-limitreach-01-2zvxhx-make-limit-honest-on-aw-check-and-aw-search-under-agent-and.ipd.md
-- 2026-10-02 graduated (aw backlog): graduated by run run-20261001T222151Z-2118435: 2zvxhx
-- 2026-10-01 created (aw backlog): aw check, aw index and aw search accept --limit under --agent and ignore it, so three further documented token-control surfaces are inert
-
+---
+id: 4uw9gy
+status: done
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/4uw9gy.jsonl; use `aw show 4uw9gy`; agents read .aw/AGENT_QUICKSTART.md -->
 MEASURED 2026-10-01 at HEAD 74b301435 while authoring plan okiso1 from backlog item wdazvp.
 
 wdazvp records --limit being inert on 'aw find --agent'. The defect is WIDER than that one verb, and the breadth was measured while resolving it rather than assumed.
@@ -31,3 +22,7 @@ NOTE WHAT --limit DOES MEAN ON TWO OF THE NINE, so a fixer does not 'unify' some
 WHY IT IS A BUG: a documented flag that silently does nothing is the same user-perceptible defect wdazvp was classified a bug for, on three more commands. An agent passing --limit to bound a check sweep receives the whole thing and cannot tell the flag was dropped. Per AGENTS.md a live bug gates the next release, hence Blocks-Release: next.
 
 THE FIX NEEDS A PER-VERB DESIGN DECISION AND THAT IS WHY IT IS FILED RATHER THAN FOLDED INTO okiso1. 'aw find' has an obvious stream shape (one item per matched artifact), which is what okiso1 builds. 'aw check' and 'aw index' emit a SINGLE result record whose payload is a diagnostics array, so there is no settled answer to what an item would be: one finding, or one checked artifact? Bounding the diagnostics array inside a result record is a different mechanism from an item stream and would need the summary counts to live somewhere a result record has no field for. 'aw search' is closer to find (its payload is a hit list) but its row is 'path:line' rather than an artifact, so its item shape is its own question. Candidate directions: (a) give each a real item stream with the per-verb item shape decided explicitly; (b) refuse --limit at exit 2 on the verbs where it has no meaning, so it never silently lies; (c) bound the in-record payload and report the counts in the result record, which needs a schema decision. Related: wdazvp, plan okiso1, 9qya0k (the protocol doc undercount), kkjrqr (a projection dropping a summary's next).
+
+## Summary
+
+aw check, aw index and aw search accept --limit under --agent and ignore it, so three further documented token-control surfaces are inert

@@ -1,32 +1,19 @@
+---
+id: 810kpy
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/810kpy.jsonl; use `aw show 810kpy`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Move setter-byte assertions of batch S13 and the S11 and S12 remainders onto the helper
-
-- Date: 2026-11-09
-- Kind: child
-- Concern: Spec `4sd62s` C10a requires `main` to read and write exactly one metadata format at every commit, so the cutover commit (Order 13, `cxxmyv`) must switch the format and every test that asserts on it at once. `cxxmyv` E-07 carried, as one item, "convert the setter-byte assertions to `artifact_meta.read` plus the in-file mirror" (`59aiyh` Deferred row). Measured 2026-11-07 at `ac76110f4`: `rg -n "assert.*['\"]- (Status|Priority|Blocks-Release|Work-Kind|From-Backlog|From-Spec|Readiness|Approval|Set|Order|Kind|Id|Gate-Kind|Gate-Ref|Item-Dependencies|Graduated-To|Close-Evidence|Release-Exempt-(Kind|Ref)):" tests`, minus lines over command output and minus the legacy-grammar test modules, prints 518 candidate lines in 81 test modules; the 7 modules that `k6jd6l` E-08 already retargets hold 51 of them, leaving 467 in 74 modules. Converting them inside the attended cutover would hide several hundred steps in one item of a plan that cannot be retried cheaply. This work CAN move earlier without changing `main`'s on-disk format: the helper asserts through the ACTIVE format, which is the legacy format until the cutover, so every converted test still checks the same bytes today and needs no edit when the cutover flips the builder. Round-3 split of `w13bkp` (research `nj8zdp`): this part converts S1112r and S13; the helper is `j5fqax` E-01 (formerly `iog3cw` E-01).
-- Scope: Batches S1112r and S13: 8 modules (`tests/test_question_visibility.py`, `tests/test_review_sequence_runner.py`, `tests/test_review_staleness_advisory.py`, `tests/test_runfresh_end_to_end.py`, `tests/test_runner_backlog_close_behavior.py`, `tests/test_runner_shared.py`, `tests/test_run_proposal_channel.py`, `tests/test_set_dispatch_dedup.py`). EXCLUDES the `w13bkp` exclusions: switching `RECORD_FORMAT` to `log`, the log branch of the helper, displayed-output assertions, legacy-format subject tests, the `review-pilot` corpus, production code.
-- Scope-Paths: tests/test_question_visibility.py, tests/test_review_sequence_runner.py, tests/test_review_staleness_advisory.py, tests/test_runfresh_end_to_end.py, tests/test_runner_backlog_close_behavior.py, tests/test_runner_shared.py, tests/test_run_proposal_channel.py, tests/test_set_dispatch_dedup.py, .aw/records/plans/pending/20261109-metastore-265-810kpy-move-setter-byte-assertions-of-batch-s13-and-the-s11-and-s12.ipd.md
-- Item-Dependencies: executed:1ajqaa, executed:59aiyh, executed:90iqr1, executed:dcerjg, executed:g5hpbb, executed:iog3cw, executed:ya4ee4
-- Status: executed
-- Readiness: go-pending-approval
-- Review-Depth: standard
-- From-Spec: 4sd62s
-- Work-Kind: feature
-- Priority: high
-- Blocks-Release: next
-- Set: metastore
-- Order: 265
-- Highest E allocated: 03
-- Author: opencode its_direct/pt3-claude-opus-5.5-1m-us
-- Id: 810kpy
 
 > Write and proofread this plan per the technical writing standard, `.aw/system/workflows/technical-writing/technical-writing.md` (`.agents/workflows/technical-writing/technical-writing.md` in a legacy-layout install), including requirement 12 (diagrams).
 
-## Workflow history
-- 2026-11-25 executed (human-assisted finalize): Finalize 810kpy from preserved lane aw/lane/810kpy (run-20261125T103744Z-2547641). [Scope reconciliation - in-scope-unmodified tests/test_runner_shared.py: not-needed: remaining 2 matches check a refusal message (displayed-output assertion)]
-- 2026-11-16 approved (aw set): status set to approved
+## Concern
 
-- 2026-11-14 reviewed (antigravity/gemini-3.8-flash): APPROVE WITH REVISIONS APPLIED; PR-001, PR-002, PR-003, PR-004, PR-005
-- 2026-11-09 to-review (opencode its_direct/pt3-claude-opus-5.5-1m-us): split from w13bkp (round 3, research nj8zdp guidance).
+Spec `4sd62s` C10a requires `main` to read and write exactly one metadata format at every commit, so the cutover commit (Order 13, `cxxmyv`) must switch the format and every test that asserts on it at once. `cxxmyv` E-07 carried, as one item, "convert the setter-byte assertions to `artifact_meta.read` plus the in-file mirror" (`59aiyh` Deferred row). Measured 2026-11-07 at `ac76110f4`: `rg -n "assert.*['\"]- (Status|Priority|Blocks-Release|Work-Kind|From-Backlog|From-Spec|Readiness|Approval|Set|Order|Kind|Id|Gate-Kind|Gate-Ref|Item-Dependencies|Graduated-To|Close-Evidence|Release-Exempt-(Kind|Ref)):" tests`, minus lines over command output and minus the legacy-grammar test modules, prints 518 candidate lines in 81 test modules; the 7 modules that `k6jd6l` E-08 already retargets hold 51 of them, leaving 467 in 74 modules. Converting them inside the attended cutover would hide several hundred steps in one item of a plan that cannot be retried cheaply. This work CAN move earlier without changing `main`'s on-disk format: the helper asserts through the ACTIVE format, which is the legacy format until the cutover, so every converted test still checks the same bytes today and needs no edit when the cutover flips the builder. Round-3 split of `w13bkp` (research `nj8zdp`): this part converts S1112r and S13; the helper is `j5fqax` E-01 (formerly `iog3cw` E-01).
+
+## Scope
+
+Batches S1112r and S13: 8 modules (`tests/test_question_visibility.py`, `tests/test_review_sequence_runner.py`, `tests/test_review_staleness_advisory.py`, `tests/test_runfresh_end_to_end.py`, `tests/test_runner_backlog_close_behavior.py`, `tests/test_runner_shared.py`, `tests/test_run_proposal_channel.py`, `tests/test_set_dispatch_dedup.py`). EXCLUDES the `w13bkp` exclusions: switching `RECORD_FORMAT` to `log`, the log branch of the helper, displayed-output assertions, legacy-format subject tests, the `review-pilot` corpus, production code.
 
 ## Goal
 

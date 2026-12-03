@@ -1,10 +1,9 @@
+---
+subject: 1upea0
+subject_type: ipd
+---
+<!-- aw-managed: review metadata lives in .aw/records/meta/1upea0.jsonl; use aw show 1upea0; agents read .aw/AGENT_QUICKSTART.md -->
 # Review findings: plan 1upea0
-
-- Subject-Id: 1upea0
-- Subject-Type: ipd
-- Reviewed-At: 2026-11-14
-- Reviewer: antigravity/gemini
-- Verdict: APPROVE WITH REVISIONS APPLIED
 
 ## Round 1
 

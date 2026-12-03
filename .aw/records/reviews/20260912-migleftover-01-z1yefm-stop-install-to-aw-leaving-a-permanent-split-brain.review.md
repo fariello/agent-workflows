@@ -1,11 +1,13 @@
+---
+subject: z1yefm
+subject_type: ipd
+---
+<!-- aw-managed: review metadata lives in .aw/records/meta/z1yefm.jsonl; use aw show z1yefm; agents read .aw/AGENT_QUICKSTART.md -->
 # Review: stop install --to-aw leaving a permanent split-brain, child z1yefm (Set migleftover)
 
-- Subject-Id: z1yefm
-- Subject-Type: ipd
-- Reviewed-At: 2026-09-12
-- Reviewer: opencode its_direct/pt3-claude-opus-5-1m-us
-- Verdict: APPROVE WITH REVISIONS APPLIED
-- Readiness: go-pending-approval
+## Readiness
+
+go-pending-approval
 
 ## Round 1
 

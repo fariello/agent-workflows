@@ -20,6 +20,7 @@ from unittest import mock
 
 from agent_workflows import (
     agy_runipd,
+    artifact_meta as _meta,
     cli,
     oc_runipd,
     production_checks,
@@ -30,18 +31,33 @@ from tests.record_builder import RecordBuilder, assert_field
 _HOSTS = (("oc", oc_runipd), ("agy", agy_runipd))
 
 
+def _ensure_schema2(path: Path) -> None:
+    cfg_path = path / ".aw" / "config" / "project.json"
+    cfg_path.parent.mkdir(parents=True, exist_ok=True)
+    data: dict[str, object] = {}
+    if cfg_path.is_file():
+        try:
+            loaded = json.loads(cfg_path.read_text(encoding="utf-8"))
+            if isinstance(loaded, dict):
+                data = loaded
+        except Exception:
+            pass
+    data["metadata_schema"] = 2
+    cfg_path.write_text(json.dumps(data, indent=2) + "\n", encoding="utf-8")
+
+
 def _make_test_repo(path: Path) -> Path:
     from tests.repo_template import copy_template_repo
 
     copy_template_repo(path)
+    _ensure_schema2(path)
     (path / "README.md").write_text("# Test Repo\n", encoding="utf-8")
-    rel_dir = path / ".aw" / "records" / "releases"
-    rel_dir.mkdir(parents=True, exist_ok=True)
-    (rel_dir / "20260901-rel001-01-rel001-v1.release.md").write_text(
-        RecordBuilder().release(
-            version="1.0.0", id6="rel001", status="planned", text_only=True
-        ),
-        encoding="utf-8",
+    RecordBuilder(path).release(
+        version="1.0.0",
+        id6="rel001",
+        status="planned",
+        when="2026-09-01",
+        slug="v1",
     )
     subprocess.run(["git", "add", "."], cwd=path, check=True)
     subprocess.run(["git", "commit", "-qm", "initial commit"], cwd=path, check=True)
@@ -60,30 +76,25 @@ def _write_backlog_item(
     priority: str = "high",
     setid: str | None = None,
 ) -> Path:
-    bkl_dir = repo / ".aw" / "records" / "backlog" / status
-    bkl_dir.mkdir(parents=True, exist_ok=True)
+    _ensure_schema2(repo)
     eff_set = id6 if setid is None else setid
-    file_path = bkl_dir / f"20260927-{eff_set}-01-{id6}-{slug}.backlog.md"
     extra: dict[str, str] = {}
     if gate:
         extra["blocks_release"] = gate
-    valid_id6 = len(id6) == 6 and id6.isalnum() and id6 == id6.lower()
-    content = RecordBuilder().backlog(
-        id6=id6 if valid_id6 else "bk0000",
+    p = RecordBuilder(repo).backlog(
+        id6=id6,
         status=status,
         set=eff_set,
         priority=priority,
         work_kind=work_kind,
         summary=summary,
         when="2026-09-27",
+        slug=slug,
         history=[f"- 2026-09-27 {status} (tester): created item"],
-        raw_fields=None if valid_id6 else {"Id": id6},
-        text_only=True,
         **extra,
     )
-    assert isinstance(content, str)
-    file_path.write_text(content, encoding="utf-8")
-    return file_path
+    assert isinstance(p, Path)
+    return p
 
 
 def _write_conforming_plan(
@@ -100,9 +111,7 @@ def _write_conforming_plan(
     dependencies: str = "none",
     bucket: str = "pending",
 ) -> Path:
-    dir_path = repo / ".aw" / "records" / "plans" / bucket
-    dir_path.mkdir(parents=True, exist_ok=True)
-    file_path = dir_path / f"20260927-{setid}-{order:02d}-{id6}-test-plan.ipd.md"
+    _ensure_schema2(repo)
     extra: dict[str, str] = {}
     if backlog_id6:
         extra["from_backlog"] = backlog_id6
@@ -143,20 +152,19 @@ def _write_conforming_plan(
         "- Size assessment: standard\n"
         "- Cohesion rationale: not required\n"
     )
-    valid_id6 = len(id6) == 6 and id6.isalnum() and id6 == id6.lower()
     raw_fields: dict[str, str] = {
         "Concern": f"Test concern for plan {id6}.",
         "Scope": f"Test scope for plan {id6}.",
     }
-    if not valid_id6:
-        raw_fields["Id"] = id6
-    content = RecordBuilder().plan(
-        id6=id6 if valid_id6 else "pl0000",
+    p = RecordBuilder(repo).plan(
+        id6=id6,
         title=f"Test Plan {id6}",
         when="2026-09-27",
         status=status,
+        disposition=bucket,
         set=setid,
         order=order,
+        slug="test-plan",
         scope_paths=scope_paths,
         highest_e_allocated="01",
         author="test",
@@ -166,11 +174,10 @@ def _write_conforming_plan(
         history=[f"- 2026-09-27 {status} (test): created."],
         body=plan_body,
         raw_fields=raw_fields,
-        text_only=True,
         **extra,
     )
-    file_path.write_text(content, encoding="utf-8")
-    return file_path
+    assert isinstance(p, Path)
+    return p
 
 
 def _patch_host_agent(module, agent_fn):
@@ -226,6 +233,7 @@ class TestBacklogProductionUnitE10(unittest.TestCase):
 
             # 4. Active plan in baseline (continued output) -> passes under amended rule
             p_unlinked.unlink()
+            (repo / ".aw" / "records" / "meta" / "pln002.jsonl").unlink(missing_ok=True)
             findings_dup = production_checks.backlog_graduate_count(
                 repo, "bkl001", {"pln001"}
             )
@@ -381,8 +389,8 @@ class TestBacklogProductionUnitE10(unittest.TestCase):
             )
 
             # Commit a plan (handoff commit)
-            plan_path = _write_conforming_plan(repo, id6="pln001", backlog_id6="bkl001")
-            subprocess.run(["git", "add", str(plan_path)], cwd=repo, check=True)
+            _write_conforming_plan(repo, id6="pln001", backlog_id6="bkl001")
+            subprocess.run(["git", "add", "."], cwd=repo, check=True)
             subprocess.run(
                 ["git", "commit", "-qm", "handoff commit"], cwd=repo, check=True
             )
@@ -463,15 +471,12 @@ class TestBacklogProductionUnitE10(unittest.TestCase):
                 when="2026-09-27",
                 history=["- 2026-09-27 open (tester): created item"],
             )
-            rel_dir = repo / ".aw" / "records" / "releases"
-            (rel_dir / "20260901-rel002-01-rel002-v2.release.md").write_text(
-                RecordBuilder().release(
-                    version="2.0.0",
-                    id6="rel002",
-                    raw_fields={"Status": "draft"},
-                    text_only=True,
-                ),
-                encoding="utf-8",
+            RecordBuilder(repo).release(
+                version="2.0.0",
+                id6="rel002",
+                when="2026-09-01",
+                slug="v2",
+                raw_fields={"status": "draft"},
             )
             p_mis = _write_conforming_plan(
                 repo, id6="pmis01", backlog_id6="bkl001", gate="rel002"
@@ -499,11 +504,12 @@ class TestBacklogProductionUnitE10(unittest.TestCase):
                 when="2026-09-27",
                 history=["- 2026-09-27 open (tester): created item"],
             )
-            spc_dir = repo / ".aw" / "records" / "specs" / "approved"
-            spc_dir.mkdir(parents=True, exist_ok=True)
-            (spc_dir / "20260901-spc001-01-spc001-test.spec.md").write_text(
-                RecordBuilder().spec(id6="spc001", status="approved", text_only=True),
-                encoding="utf-8",
+            RecordBuilder(repo).spec(
+                id6="spc001",
+                status="approved",
+                disposition="approved",
+                when="2026-09-01",
+                slug="test",
             )
             p_spc = _write_conforming_plan(
                 repo, id6="pspc01", backlog_id6="bkl002", spec_id6="nosuch"
@@ -603,7 +609,7 @@ class TestBacklogProductionUnitE10(unittest.TestCase):
                 host_label="aw oc run",
             )
             self.assertTrue(sha)
-            self.assertEqual(len(paths), 2)
+            self.assertEqual(len(paths), 3)
             show_body = subprocess.check_output(
                 ["git", "show", "--name-status", "-M", "--format=%B", "HEAD"],
                 cwd=repo,
@@ -661,7 +667,7 @@ class TestBacklogProductionUnitE10(unittest.TestCase):
                 host_label="aw oc run",
             )
             self.assertTrue(sha3)
-            self.assertEqual(len(paths3), 2)
+            self.assertEqual(len(paths3), 3)
             show_s3 = subprocess.check_output(
                 ["git", "show", "--name-status", "-M", "--format=%s", "HEAD"],
                 cwd=repo,
@@ -832,8 +838,16 @@ class TestBacklogProductionE07(unittest.TestCase):
                     bkl_p = bkl_files[0]
                     self.assertIn("/graduated/", str(bkl_p).replace("\\", "/"))
                     assert_field(bkl_p, "status", "graduated")
-                    bkl_txt = bkl_p.read_text(encoding="utf-8")
-                    self.assertIn("graduated by run run-", bkl_txt)
+                    bkl_events = _meta.history(
+                        "bkl101", project_context=_meta.legacy_context(repo)
+                    )
+                    self.assertTrue(
+                        any(
+                            "graduated by run run-" in (ev.get("message") or "")
+                            for ev in bkl_events
+                        ),
+                        bkl_events,
+                    )
 
                     # Assert generated_next_actions recorded
                     gen_acts = item.get("generated_next_actions") or []
@@ -1196,22 +1210,19 @@ class TestBacklogProductionE08(unittest.TestCase):
                         bkl_file = list(
                             target.glob(".aw/records/backlog/open/*bkl201*.backlog.md")
                         )[0]
-                        bkl_text = RecordBuilder().backlog(
-                            id6="bkl201",
-                            status="done",
-                            blocks_release="next",
-                            work_kind="feature",
-                            priority="high",
-                            summary="Test backlog item",
-                            when="2026-09-27",
-                            history=["- 2026-09-27 open (tester): created item"],
-                            text_only=True,
-                        )
-                        done_dir = target / ".aw/records" / "backlog" / "done"
-                        done_dir.mkdir(parents=True, exist_ok=True)
-                        bkl_file.unlink()
-                        (done_dir / bkl_file.name).write_text(
-                            bkl_text, encoding="utf-8"
+                        _meta.append(
+                            "bkl201",
+                            [
+                                {
+                                    "op": "transition",
+                                    "from": "open",
+                                    "to": "done",
+                                    "path": f"backlog/done/{bkl_file.name}",
+                                    "message": "misbehaving agent closed done",
+                                }
+                            ],
+                            project_context=_meta.legacy_context(target),
+                            actor={"tool": "test"},
                         )
                         return 0, "session", rdir / "log.txt", ["cmd"]
 
@@ -1366,13 +1377,12 @@ class TestBacklogProductionE08(unittest.TestCase):
                         when="2026-09-27",
                         history=["- 2026-09-27 open (tester): created item"],
                     )
-                    spc_dir = repo / ".aw" / "records" / "specs" / "approved"
-                    spc_dir.mkdir(parents=True, exist_ok=True)
-                    (spc_dir / "20260901-spc001-01-spc001-test.spec.md").write_text(
-                        RecordBuilder().spec(
-                            id6="spc001", status="approved", text_only=True
-                        ),
-                        encoding="utf-8",
+                    RecordBuilder(repo).spec(
+                        id6="spc001",
+                        status="approved",
+                        disposition="approved",
+                        when="2026-09-01",
+                        slug="test",
                     )
                     subprocess.run(["git", "add", "-A"], cwd=repo, check=True)
                     subprocess.run(
@@ -1545,22 +1555,19 @@ class TestBacklogProductionE08(unittest.TestCase):
                         bkl_file = list(
                             target.glob(".aw/records/backlog/open/*bk204a*.backlog.md")
                         )[0]
-                        bkl_text = RecordBuilder().backlog(
-                            id6="bk204a",
-                            status="done",
-                            blocks_release="next",
-                            work_kind="feature",
-                            priority="high",
-                            summary="Test backlog item",
-                            when="2026-09-27",
-                            history=["- 2026-09-27 open (tester): created item"],
-                            text_only=True,
-                        )
-                        done_dir = target / ".aw/records" / "backlog" / "done"
-                        done_dir.mkdir(parents=True, exist_ok=True)
-                        bkl_file.unlink()
-                        (done_dir / bkl_file.name).write_text(
-                            bkl_text, encoding="utf-8"
+                        _meta.append(
+                            "bk204a",
+                            [
+                                {
+                                    "op": "transition",
+                                    "from": "open",
+                                    "to": "done",
+                                    "path": f"backlog/done/{bkl_file.name}",
+                                    "message": "misbehaving agent closed done",
+                                }
+                            ],
+                            project_context=_meta.legacy_context(target),
+                            actor={"tool": "test"},
                         )
                         return 0, "session", rdir / "log.txt", ["cmd"]
 
@@ -1695,13 +1702,12 @@ class TestBacklogProductionE09(unittest.TestCase):
                         when="2026-09-27",
                         history=["- 2026-09-27 open (tester): created item"],
                     )
-                    spc_dir = repo / ".aw" / "records" / "specs" / "approved"
-                    spc_dir.mkdir(parents=True, exist_ok=True)
-                    (spc_dir / "20260901-spc001-01-spc001-test.spec.md").write_text(
-                        RecordBuilder().spec(
-                            id6="spc001", status="approved", text_only=True
-                        ),
-                        encoding="utf-8",
+                    RecordBuilder(repo).spec(
+                        id6="spc001",
+                        status="approved",
+                        disposition="approved",
+                        when="2026-09-01",
+                        slug="test",
                     )
                     subprocess.run(["git", "add", "-A"], cwd=repo, check=True)
                     subprocess.run(

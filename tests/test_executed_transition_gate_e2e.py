@@ -84,11 +84,91 @@ NON_MERGE_WORDING = "NO matching finalize evidence in .aw/state/"
 MERGE_WORDING = "this merge carries"
 
 
+def _legacy_plan_text(
+    *,
+    id6: str = "abc123",
+    status: str = "approved",
+    approval: str = "2026-08-24, human: approved",
+    readiness: str = "go-pending-approval",
+    scope_paths: str = "grandfathered",
+    history: list[str] | None = None,
+    strip_id: bool = False,
+) -> str:
+    hist_lines = history or [
+        "- 2026-08-24 /plan-review (tester): APPROVE",
+        "- 2026-08-24 draft (tester): created.",
+    ]
+    lines = ["# IPD: Demo plan", ""]
+    if not strip_id:
+        lines.append(f"- Id: {id6}")
+    lines.extend(
+        [
+            "- Date: 2026-08-24",
+            "- Author: tester",
+            "- Set: demo (Demo set)",
+            "- Order: 01",
+            f"- Status: {status}",
+            f"- Scope-Paths: {scope_paths}",
+            f"- Approval: {approval}",
+            f"- Readiness: {readiness}",
+            "",
+            "## Goal",
+            "",
+            "Demo goal.",
+            "",
+            "## Workflow history",
+            "",
+            *hist_lines,
+            "",
+        ]
+    )
+    return "\n".join(lines)
+
+
+def _write_legacy_plan(
+    root: Path,
+    *,
+    id6: str = "abc123",
+    status: str = "approved",
+    disposition: str = "pending",
+    approval: str = "2026-08-24, human: approved",
+    readiness: str = "go-pending-approval",
+    scope_paths: str = "grandfathered",
+    history: list[str] | None = None,
+    strip_id: bool = False,
+) -> Path:
+    dest = (
+        root
+        / ".aw"
+        / "records"
+        / "plans"
+        / disposition
+        / f"20260824-demo-01-{id6}-demo.ipd.md"
+    )
+    dest.parent.mkdir(parents=True, exist_ok=True)
+    dest.write_text(
+        _legacy_plan_text(
+            id6=id6,
+            status=status,
+            approval=approval,
+            readiness=readiness,
+            scope_paths=scope_paths,
+            history=history,
+            strip_id=strip_id,
+        ),
+        encoding="utf-8",
+    )
+    return dest
+
+
 def _init_git(root: Path) -> None:
     subprocess.run(["git", "init", "-q"], cwd=root, check=True)
     subprocess.run(["git", "config", "user.email", "t@e.com"], cwd=root, check=True)
     subprocess.run(["git", "config", "user.name", "T"], cwd=root, check=True)
     (root / ".gitignore").write_text(".aw/state/\n", encoding="utf-8")
+    cfg = root / ".aw" / "config"
+    cfg.mkdir(parents=True, exist_ok=True)
+    (cfg / "project.json").write_text('{"metadata_schema": 2}\n', encoding="utf-8")
 
 
 def _commit_all(root: Path, msg: str) -> None:
@@ -377,7 +457,8 @@ class PreCommitExecutedGateTests(unittest.TestCase):
         _stage(self.root)
 
     def _edit_plan_keeping_pending(self) -> None:
-        p = RecordBuilder(self.root).plan(
+        p = _write_legacy_plan(
+            self.root,
             id6="abc123",
             scope_paths="grandfathered",
             status="approved",
@@ -389,19 +470,24 @@ class PreCommitExecutedGateTests(unittest.TestCase):
         _stage(self.root)
 
     def _write_executed_prompt(self) -> None:
-        RecordBuilder(self.root).prompt(
-            id6="pr0mp7",
-            set="p",
-            order=1,
-            slug="x",
-            status="executed",
-            disposition="executed",
-            body="# Prompt\n\nbody\n",
+        p = (
+            self.root
+            / ".aw"
+            / "records"
+            / "prompts"
+            / "executed"
+            / "20260824-p-01-pr0mp7-x.prompt.md"
+        )
+        p.parent.mkdir(parents=True, exist_ok=True)
+        p.write_text(
+            "# Prompt\n\n- Id: pr0mp7\n- Status: executed\n\nbody\n",
+            encoding="utf-8",
         )
         _stage(self.root)
 
     def _flip_status_in_place(self, plan_id: str = "abc123") -> None:
-        p = RecordBuilder(self.root).plan(
+        p = _write_legacy_plan(
+            self.root,
             id6=plan_id,
             scope_paths="grandfathered",
             status="approved",
@@ -409,7 +495,8 @@ class PreCommitExecutedGateTests(unittest.TestCase):
             readiness="go-pending-approval",
         )
         _commit_all(self.root, "add plan (approved)")
-        RecordBuilder(self.root).plan(
+        _write_legacy_plan(
+            self.root,
             id6=plan_id,
             scope_paths="grandfathered",
             status="executed",
@@ -421,7 +508,8 @@ class PreCommitExecutedGateTests(unittest.TestCase):
         self._staged_plan_id = plan_id
 
     def _move_into_executed(self, plan_id: str = "abc123") -> None:
-        p = RecordBuilder(self.root).plan(
+        p = _write_legacy_plan(
+            self.root,
             id6=plan_id,
             scope_paths="grandfathered",
             status="approved",
@@ -429,7 +517,8 @@ class PreCommitExecutedGateTests(unittest.TestCase):
             readiness="go-pending-approval",
         )
         _commit_all(self.root, "add plan")
-        RecordBuilder(self.root).plan(
+        _write_legacy_plan(
+            self.root,
             id6=plan_id,
             scope_paths="grandfathered",
             status="executed",
@@ -449,7 +538,8 @@ class PreCommitExecutedGateTests(unittest.TestCase):
         would make its own setup the transition under test, and a row built on it would prove
         nothing about a FOLLOW-UP edit.
         """
-        dest = RecordBuilder(self.root).plan(
+        dest = _write_legacy_plan(
+            self.root,
             id6=plan_id,
             scope_paths="grandfathered",
             status="executed",
@@ -471,7 +561,8 @@ class PreCommitExecutedGateTests(unittest.TestCase):
                 text,
                 "fixture precondition: the shared plan text must carry a history section to append to",
             )
-            RecordBuilder(self.root).plan(
+            _write_legacy_plan(
+                self.root,
                 id6="abc123",
                 scope_paths="grandfathered",
                 status="executed",
@@ -494,13 +585,12 @@ class PreCommitExecutedGateTests(unittest.TestCase):
         """Overwrite an already-executed plan's file with a DIFFERENT plan, still claiming executed."""
         dest = self._commit_plan_already_executed()
         dest.write_text(
-            RecordBuilder().plan(
+            _legacy_plan_text(
                 id6="zzz999",
                 scope_paths="grandfathered",
                 status="executed",
                 approval="2026-08-24, human: approved",
                 readiness="go-pending-approval",
-                text_only=True,
             ),
             encoding="utf-8",
         )
@@ -509,7 +599,8 @@ class PreCommitExecutedGateTests(unittest.TestCase):
 
     def _flip_status_inside_executed(self, plan_id: str = "abc123") -> None:
         """A plan sitting IN executed/ at HEAD with a NON-executed status, flipped in place."""
-        dest = RecordBuilder(self.root).plan(
+        dest = _write_legacy_plan(
+            self.root,
             id6=plan_id,
             scope_paths="grandfathered",
             status="approved",
@@ -523,7 +614,8 @@ class PreCommitExecutedGateTests(unittest.TestCase):
             dest.read_text(encoding="utf-8"),
             "fixture precondition: HEAD must NOT already carry the executed status here",
         )
-        RecordBuilder(self.root).plan(
+        _write_legacy_plan(
+            self.root,
             id6=plan_id,
             scope_paths="grandfathered",
             status="executed",
@@ -693,7 +785,11 @@ class MergeAwareInTreeEvidenceTests(unittest.TestCase):
         self._git("config", "user.email", "t@e.com")
         self._git("config", "user.name", "T")
         (self.root / ".gitignore").write_text(".aw/state/\n", encoding="utf-8")
-        RecordBuilder(self.root).plan(
+        cfg = self.root / ".aw" / "config"
+        cfg.mkdir(parents=True, exist_ok=True)
+        (cfg / "project.json").write_text('{"metadata_schema": 2}\n', encoding="utf-8")
+        _write_legacy_plan(
+            self.root,
             id6="abc123",
             scope_paths="grandfathered",
             status="approved",
@@ -740,7 +836,8 @@ class MergeAwareInTreeEvidenceTests(unittest.TestCase):
             self.root / ".aw" / "records" / "plans" / "pending" / self._plan_name(id6)
         )
         if not pending.is_file():
-            RecordBuilder(self.root).plan(
+            _write_legacy_plan(
+                self.root,
                 id6=id6,
                 scope_paths="grandfathered",
                 status="approved",
@@ -757,14 +854,15 @@ class MergeAwareInTreeEvidenceTests(unittest.TestCase):
             f".aw/records/plans/pending/{self._plan_name(id6)}",
             f".aw/records/plans/executed/{self._plan_name(id6)}",
         )
-        RecordBuilder(self.root).plan(
+        _write_legacy_plan(
+            self.root,
             id6=id6,
             scope_paths="grandfathered",
             status="executed",
             disposition="executed",
             approval="2026-08-24, human: approved",
             readiness="go-pending-approval",
-            raw_fields={"Id": None} if strip_id else None,
+            strip_id=strip_id,
         )
         self._git("add", "-A")
         subject = (
@@ -1011,7 +1109,8 @@ class MergeAwareInTreeEvidenceTests(unittest.TestCase):
         self._begin_hand_merge(branch)
 
     def _merge_lane_with_foreign_finalize(self) -> None:
-        RecordBuilder(self.root).plan(
+        _write_legacy_plan(
+            self.root,
             id6="other1",
             scope_paths="grandfathered",
             status="approved",
@@ -1042,7 +1141,8 @@ class MergeAwareInTreeEvidenceTests(unittest.TestCase):
         self._begin_hand_merge(branch)
 
     def _hand_edit_no_merge(self) -> None:
-        RecordBuilder(self.root).plan(
+        _write_legacy_plan(
+            self.root,
             id6="abc123",
             scope_paths="grandfathered",
             status="executed",
@@ -1199,7 +1299,8 @@ class MergeAwareInTreeEvidenceTests(unittest.TestCase):
         return branch
 
     def _prepare_octopus_lanes(self) -> list:
-        RecordBuilder(self.root).plan(
+        _write_legacy_plan(
+            self.root,
             id6="other1",
             scope_paths="grandfathered",
             status="approved",

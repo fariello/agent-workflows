@@ -1,45 +1,46 @@
+---
+id: wy9aru
+status: implemented
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/wy9aru.jsonl; use `aw show wy9aru`; agents read .aw/AGENT_QUICKSTART.md -->
 # Spec: Canonical status-setter dispatch: one engine per set verb
 
-- Date: 2026-10-01
-- Status: implemented
-- Id: wy9aru
-- Author: opencode/its_direct/pt3-claude-opus-5-1m-us
-- From-Backlog: fcnz1r
-- Priority: medium
-- Work-Kind: chore
-- Scope: Decide which behaviors of the forked aw backlog set / aw specs set dispatch paths are canonical, so the two can be unified onto one engine without silently dropping a gate or a deliberate difference
-- Constrained-by: `.aw/records/specs/implemented/20260818-1525-02-sidecar-metadata-and-history.spec.md`
-  (`implemented`), whose R2 and AC1 REQUIRE the `backlog set` and `specs set` writers to append a
-  sidecar history record. `status_set.py` appends none, and that spec's own OQ-2 resolution records
-  having traced exactly that ("`status_set.py` writes to it ZERO times"). Unification therefore
-  cannot be performed without a ruling on the sidecar; Section 4.3 is that ruling and Section 6
-  states the amendment it requires. This spec does not weaken that spec's durability model.
-- Constrained-by: `.aw/records/specs/approved/20260908-2vev8j-01-2vev8j-artifact-metadata-storage.spec.md`
-  (`2vev8j`, `approved`) C5, AC-7 and Section 4.4. C5 forbids recording an event for a transition
-  that did not happen; 4.4 requires every writer to stamp UTC. Both are CONSUMED here as settled
-  rulings rather than re-decided: 4.4 is what makes the clock divergence a defect with a known
-  correct answer, so unification inherits it rather than choosing.
-- Constrained-by: `.aw/records/specs/implementing/20260916-z7nbn1-01-z7nbn1-universal-artifact-dispatch.spec.md`
-  (`z7nbn1`, `implementing`), whose thesis is one selector and one action table consulted by every
-  dispatcher, and whose 1.8 explicitly leaves the internal structure free ("MAY be structured as a
-  thin router delegating to per-type handlers"). This spec is the per-verb instance of that thesis
-  for the `set` family and adds no requirement to it.
-- Constrained-by: `.aw/records/specs/implemented/20260815-0151-01-honest-human-approval-attestation.spec.md`
-  (`implemented`), which OWNS the `--by-human` attestation model and names `specs.run_set` BY SYMBOL
-  as its implementation site. The attestation BEHAVIOR is already duplicated into `status_set.py`, so
-  unification does not change the contract; it changes WHERE that spec's named symbol lives, which
-  Section 6 records.
+## Scope
 
-## Workflow history
-- 2026-10-25 implemented (aw set): Audit 2026-10-25 at HEAD 5db4791c1: every acceptance criterion verified in current code and tests; full core suite 1834 passed. Set setdisp executed (set-level audit 7zb4ny); 169 targeted tests passed. Follow-up: section 6 amendment note on spec 0151-01 still missing.
-- 2026-10-25 implementing (aw set): Audit 2026-10-25 at HEAD 5db4791c1: every acceptance criterion verified in current code and tests; full core suite 1834 passed. Advancing to implemented.
-- 2026-10-09 approved (aw set, --by-human): status set to approved
-- 2026-10-09 reviewed (aw set): APPROVE WITH REVISIONS APPLIED; SR-001..SR-007 FIXED; OQ-1 (keep sidecar, type-conditional) and OQ-2 (widen selectors) resolved by the maintainer
+Decide which behaviors of the forked aw backlog set / aw specs set dispatch paths are canonical, so the two can be unified onto one engine without silently dropping a gate or a deliberate difference
 
-- 2026-10-09 note (aw specs): /spec-review (opencode its_direct/pt3-claude-opus-5.5-1m-us): APPROVE WITH REVISIONS APPLIED; SR-001..SR-007 FIXED
-- 2026-10-01 to-review (aw set): Authored from backlog fcnz1r: rules the canonical side of each forked set-dispatch behavior so unification can proceed. Two previously-unknown gate bypasses on the positional specs path were MEASURED while authoring and filed as h4fiwa and fv4b6s; a dead prompts set verb was filed as 68sur3. OQ-1 (sidecar: type-conditional or dropped) is BLOCKING on a maintainer call.
+## Constrained-by
 
-- 2026-10-01 created (aw specs): Decide which behaviors of the forked aw backlog set / aw specs set dispatch paths are canonical, so the two can be unified onto one engine without silently dropping a gate or a deliberate difference
+`.aw/records/specs/implemented/20260818-68ifnu-02-68ifnu-sidecar-metadata-and-history.spec.md`
+(`implemented`), whose R2 and AC1 REQUIRE the `backlog set` and `specs set` writers to append a
+sidecar history record. `status_set.py` appends none, and that spec's own OQ-2 resolution records
+having traced exactly that ("`status_set.py` writes to it ZERO times"). Unification therefore
+cannot be performed without a ruling on the sidecar; Section 4.3 is that ruling and Section 6
+states the amendment it requires. This spec does not weaken that spec's durability model.
+
+## Constrained-by
+
+`.aw/records/specs/approved/20260908-2vev8j-01-2vev8j-artifact-metadata-storage.spec.md`
+(`2vev8j`, `approved`) C5, AC-7 and Section 4.4. C5 forbids recording an event for a transition
+that did not happen; 4.4 requires every writer to stamp UTC. Both are CONSUMED here as settled
+rulings rather than re-decided: 4.4 is what makes the clock divergence a defect with a known
+correct answer, so unification inherits it rather than choosing.
+
+## Constrained-by
+
+`.aw/records/specs/implementing/20260916-z7nbn1-01-z7nbn1-universal-artifact-dispatch.spec.md`
+(`z7nbn1`, `implementing`), whose thesis is one selector and one action table consulted by every
+dispatcher, and whose 1.8 explicitly leaves the internal structure free ("MAY be structured as a
+thin router delegating to per-type handlers"). This spec is the per-verb instance of that thesis
+for the `set` family and adds no requirement to it.
+
+## Constrained-by
+
+`.aw/records/specs/implemented/20260815-52ajew-01-52ajew-honest-human-approval-attestation.spec.md`
+(`implemented`), which OWNS the `--by-human` attestation model and names `specs.run_set` BY SYMBOL
+as its implementation site. The attestation BEHAVIOR is already duplicated into `status_set.py`, so
+unification does not change the contract; it changes WHERE that spec's named symbol lives, which
+Section 6 records.
 
 ## 1. Problem statement
 

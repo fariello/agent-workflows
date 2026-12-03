@@ -1,30 +1,17 @@
+---
+id: 8e7xrj
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/8e7xrj.jsonl; use `aw show 8e7xrj`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Replace the three bare vocabulary count literals in test_runwire_verifier_authority with the partition equality
 
-- Date: 2026-10-14
-- Kind: child
-- Concern: `tests/test_runwire_verifier_authority.py::test_set_level_checks` part (c) ("Vocabulary unchanged") asserts three bare integer counts with no name-level or relational equality beside them: `assert len(rs.TERMINAL_STATES_CANONICAL) == 14`, `assert len(rs.TERMINAL_STATUS_ALIASES) == 10`, and `assert len(runner_shutdown.KNOWN_ITEM_STATUSES) == 28`. These are the last three count literals on runner status vocabularies in the test suite (F-01), and they violate `GUIDING_PRINCIPLES.md` P16 ("No count or census pins"). Unlike sibling plans `44c42h`, `9g97e5`, and `aoy1uk`, where each deleted count sat beside a same-test or cross-file pin that already carried both growth and shrink for the exact subject, a plain deletion of all three lines here would both leave limb (c) of `test_set_level_checks` empty and lose shrink coverage on two of the 28 `runner_shutdown.KNOWN_ITEM_STATUSES` members (`"running"` and `"integration-deferred"`, proven by exhaustive mutation across every test referencing `runner_shutdown` in F-03). Meanwhile, `agent_workflows/runner_shared.py` (docstring of `IN_FLIGHT_QUEUE_STATUSES`) and `agent_workflows/runner_shutdown.py` (comment above `KNOWN_ITEM_STATUSES`) already state the count-free relational invariant that relates all three sets: `runner_shutdown.KNOWN_ITEM_STATUSES` is the exact union of `TERMINAL_STATES_CANONICAL`, `TERMINAL_STATUS_ALIASES` keys, and `IN_FLIGHT_QUEUE_STATUSES`, where the first two are pinned by name in `tests/test_terminal_status_vocabulary.py` (F-02) and the third is pinned behaviorally for all five of its members in `tests/test_plan_holder_predicate.py` (F-04).
-- Scope: Replace the three bare count assertions (`assert len(rs.TERMINAL_STATES_CANONICAL) == 14`, `assert len(rs.TERMINAL_STATUS_ALIASES) == 10`, `assert len(runner_shutdown.KNOWN_ITEM_STATUSES) == 28`) in `tests/test_runwire_verifier_authority.py::test_set_level_checks` part (c) with the single count-free, transcription-free partition equality `assert runner_shutdown.KNOWN_ITEM_STATUSES == (rs.TERMINAL_STATES_CANONICAL | set(rs.TERMINAL_STATUS_ALIASES) | rs.IN_FLIGHT_QUEUE_STATUSES)`. Keep limbs (a), (b), (d), and (e) of `test_set_level_checks`, its docstring, and every other test in `tests/test_runwire_verifier_authority.py` untouched. EXCLUDES any hand-transcribed status-name table in `tests/test_runwire_verifier_authority.py` (refused in OQ-01 per `44c42h` PR-402 / F-12); EXCLUDES the stale comment above `KNOWN_ITEM_STATUSES` in `agent_workflows/runner_shutdown.py` and the stale prose counts in `agent_workflows/runner_shared.py` and `tests/test_terminal_status_vocabulary.py`; EXCLUDES any production code change.
-- Scope-Paths: tests/test_runwire_verifier_authority.py
-- Item-Dependencies: none
-- Status: executed
-- Readiness: go-pending-approval
-- Work-Kind: chore
-- Priority: low
-- From-Backlog: 2n9y3f
-- Set: structpin
-- Order: 8
-- Highest E allocated: 01
-- Author: antigravity/Gemini-4-Argon-High
-- Id: 8e7xrj
+## Concern
 
-## Workflow history
-- 2026-10-16 executed (aw agy run model=Gemini-3.8-Flash-High): aw agy run self-finalize: 8e7xrj verified (set structpin, attempt 1).
-- 2026-10-15 approved (aw set): status set to approved
-- 2026-10-15 reviewed (aw set): /plan-review: APPROVE WITH REVISIONS APPLIED; PR-001..PR-003
-- 2026-10-15 /plan-review (opencode its_direct/pt3-claude-opus-5.5-1m-us): APPROVE WITH REVISIONS APPLIED; PR-001..PR-003 fixed (review record 20261014-structpin-08-8e7xrj)
-- 2026-10-14 to-review (aw set): Authored from backlog 2n9y3f at HEAD f8f77f848; replaces the three bare count literals in test_runwire_verifier_authority::test_set_level_checks (c) with the count-free partition equality after measuring that plain deletion loses shrink coverage on running and integration-deferred.
+`tests/test_runwire_verifier_authority.py::test_set_level_checks` part (c) ("Vocabulary unchanged") asserts three bare integer counts with no name-level or relational equality beside them: `assert len(rs.TERMINAL_STATES_CANONICAL) == 14`, `assert len(rs.TERMINAL_STATUS_ALIASES) == 10`, and `assert len(runner_shutdown.KNOWN_ITEM_STATUSES) == 28`. These are the last three count literals on runner status vocabularies in the test suite (F-01), and they violate `GUIDING_PRINCIPLES.md` P16 ("No count or census pins"). Unlike sibling plans `44c42h`, `9g97e5`, and `aoy1uk`, where each deleted count sat beside a same-test or cross-file pin that already carried both growth and shrink for the exact subject, a plain deletion of all three lines here would both leave limb (c) of `test_set_level_checks` empty and lose shrink coverage on two of the 28 `runner_shutdown.KNOWN_ITEM_STATUSES` members (`"running"` and `"integration-deferred"`, proven by exhaustive mutation across every test referencing `runner_shutdown` in F-03). Meanwhile, `agent_workflows/runner_shared.py` (docstring of `IN_FLIGHT_QUEUE_STATUSES`) and `agent_workflows/runner_shutdown.py` (comment above `KNOWN_ITEM_STATUSES`) already state the count-free relational invariant that relates all three sets: `runner_shutdown.KNOWN_ITEM_STATUSES` is the exact union of `TERMINAL_STATES_CANONICAL`, `TERMINAL_STATUS_ALIASES` keys, and `IN_FLIGHT_QUEUE_STATUSES`, where the first two are pinned by name in `tests/test_terminal_status_vocabulary.py` (F-02) and the third is pinned behaviorally for all five of its members in `tests/test_plan_holder_predicate.py` (F-04).
 
-- 2026-10-14 draft (antigravity/Gemini-4-Argon-High): created.
+## Scope
+
+Replace the three bare count assertions (`assert len(rs.TERMINAL_STATES_CANONICAL) == 14`, `assert len(rs.TERMINAL_STATUS_ALIASES) == 10`, `assert len(runner_shutdown.KNOWN_ITEM_STATUSES) == 28`) in `tests/test_runwire_verifier_authority.py::test_set_level_checks` part (c) with the single count-free, transcription-free partition equality `assert runner_shutdown.KNOWN_ITEM_STATUSES == (rs.TERMINAL_STATES_CANONICAL | set(rs.TERMINAL_STATUS_ALIASES) | rs.IN_FLIGHT_QUEUE_STATUSES)`. Keep limbs (a), (b), (d), and (e) of `test_set_level_checks`, its docstring, and every other test in `tests/test_runwire_verifier_authority.py` untouched. EXCLUDES any hand-transcribed status-name table in `tests/test_runwire_verifier_authority.py` (refused in OQ-01 per `44c42h` PR-402 / F-12); EXCLUDES the stale comment above `KNOWN_ITEM_STATUSES` in `agent_workflows/runner_shutdown.py` and the stale prose counts in `agent_workflows/runner_shared.py` and `tests/test_terminal_status_vocabulary.py`; EXCLUDES any production code change.
 
 ## Goal
 

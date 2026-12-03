@@ -1,30 +1,17 @@
+---
+id: 6u755v
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/6u755v.jsonl; use `aw show 6u755v`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Journaled placement-switch executor with verify, authority flip, resume and rollback
 
-- Date: 2026-10-16
-- Kind: child
-- Concern: Backlog `ui1aln` asks to "move config, policy keys and cutovers to the new placement, remove or retire the old one". With the planner (Order 02 `xvlemm`) and side-explicit retirement (Order 03 `gjylny`) in place, the missing piece is a crash-safe transaction: today a switch either refuses (Order 01 `ppu39q`) or, before that fix, half-happened (two `project.json` files, the stale one authoritative). Spec `20260810-1447-01` Section 8.1 (Order 01) requires lock, journal, copy-verify before switch, a single authority flip, source removal and retirement after it, resume and rollback. The existing `layout_migration.MigrationManager` journal and lock live under `<target>/.aw/state/runtime/` (`self.transaction_file`, `self.lock_file`), which a to-home switch retires, so the journal needs a location that survives both sides.
-- Scope: IN: `placement_switch.execute_placement_switch(repo_path, new_policy, *, aw_home=None, fault_injection=None) -> SwitchResult`, `resume_placement_switch(repo_path, *, aw_home=None)`, `rollback_placement_switch(repo_path, *, aw_home=None)`, `placement_switch_status(repo_path, *, aw_home=None)`; a journal and lock under `<AW_HOME>/placement-switches/<project_id>/` (outside `<AW_HOME>/projects/<id>/`, so neither retirement side removes it); a final receipt under the NEW side's `state/durable/migrations/placement_switch_receipt.json`; `PlacementSwitchError`. OUT: CLI flags and messages (Order 05).
-- Scope-Paths: agent_workflows/placement_switch.py, tests/test_placement_switch_execute.py
-- Item-Dependencies: executed:xvlemm, executed:gjylny
-- Status: executed
-- Readiness: go-pending-approval
-- Work-Kind: bug
-- Priority: medium
-- From-Backlog: ui1aln
-- Blocks-Release: next
-- Set: cfgreloc
-- Order: 4
-- Highest E allocated: 06
-- Author: opencode
-- Id: 6u755v
+## Concern
 
-## Workflow history
-- 2026-10-17 executed (aw agy run model=Gemini-3.8-Flash-High): aw agy run self-finalize: 6u755v verified (set cfgreloc, attempt 1).
-- 2026-10-16 approved (aw set): status set to approved
-- 2026-10-16 reviewed (aw set): APPROVE WITH REVISIONS APPLIED; PR-001, PR-002, PR-003, PR-004, PR-005, PR-006, PR-007, PR-008
+Backlog `ui1aln` asks to "move config, policy keys and cutovers to the new placement, remove or retire the old one". With the planner (Order 02 `xvlemm`) and side-explicit retirement (Order 03 `gjylny`) in place, the missing piece is a crash-safe transaction: today a switch either refuses (Order 01 `ppu39q`) or, before that fix, half-happened (two `project.json` files, the stale one authoritative). Spec `20260810-hc47zz-01` Section 8.1 (Order 01) requires lock, journal, copy-verify before switch, a single authority flip, source removal and retirement after it, resume and rollback. The existing `layout_migration.MigrationManager` journal and lock live under `<target>/.aw/state/runtime/` (`self.transaction_file`, `self.lock_file`), which a to-home switch retires, so the journal needs a location that survives both sides.
 
-- 2026-10-16 draft (opencode): created.
-- 2026-10-16 to-review (opencode): authored review-ready child of Set cfgreloc graduating backlog ui1aln.
+## Scope
+
+IN: `placement_switch.execute_placement_switch(repo_path, new_policy, *, aw_home=None, fault_injection=None) -> SwitchResult`, `resume_placement_switch(repo_path, *, aw_home=None)`, `rollback_placement_switch(repo_path, *, aw_home=None)`, `placement_switch_status(repo_path, *, aw_home=None)`; a journal and lock under `<AW_HOME>/placement-switches/<project_id>/` (outside `<AW_HOME>/projects/<id>/`, so neither retirement side removes it); a final receipt under the NEW side's `state/durable/migrations/placement_switch_receipt.json`; `PlacementSwitchError`. OUT: CLI flags and messages (Order 05).
 
 ## Goal
 

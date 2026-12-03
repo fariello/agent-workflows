@@ -1,22 +1,17 @@
+---
+id: 6gy9rf
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/6gy9rf.jsonl; use `aw show 6gy9rf`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Uniform artifact-naming grammar rollout (.type.md across all record types)
 
-- Date: 2026-08-18
-- Kind: orchestrator
-- Concern: Spec 20260817-2147-01 (RELEASE BLOCKER, backlog 047ce9): adopt ONE artifact-naming grammar `YYYYMMDD-<setid>-NN-<id6>-<slug>.<type>.md` across every durable `.aw/records/` type, moving the TYPE signal into the filename (`.ipd.md`/`.prompt.md`/`.spec.md`/`.walkthrough.md`/`.roadmap.md`/`.backlog.md`/`.comms.md`; research keeps its richer `.<model>.<kind>.md`). Code investigation shrank the surface: the record READERS (plans.py:184, plans_index.py:91, ipd_lint.py:758) glob `*.md` and read metadata from FRONT-MATTER, not the filename, so `.type.md` files are already read fine (dual-read is free). The filename grammar is enforced in only three narrow places: `plans_refs._CLUSTERED_RE` (31), `normalize_plan_names._CLUSTERED_RE`/`parse_name` (105/165), and `research_contract.parse_name` (265, already type-style, OUT). So the real change = extend those 2 regex tails + the name GENERATOR (`plans_refs.build_name`:126) + `aw plan-names` + rename this repo's own files.
-- Scope: Ship the grammar as new-file behavior (all-repos, small) and dogfood-rename THIS repo's existing files (this-repo). OUT: the version NUMBER (S6-V01); run-artifacts naming (keep `<RUN_ID>/`); the directory taxonomy (spec 20260817-2124-01, done); research naming (already type-style).
-- Status: executed
-- Set: awnaming
-- Order: 0
-- Highest E allocated: 01
-- Author: opencode Opus 4.8 (its_direct/pt3-claude-opus-4.8-1m-us)
-- Id: 6gy9rf
+## Concern
 
-## Workflow history
+Spec 20260817-6pw6h5-01 (RELEASE BLOCKER, backlog 047ce9): adopt ONE artifact-naming grammar `YYYYMMDD-<setid>-NN-<id6>-<slug>.<type>.md` across every durable `.aw/records/` type, moving the TYPE signal into the filename (`.ipd.md`/`.prompt.md`/`.spec.md`/`.walkthrough.md`/`.roadmap.md`/`.backlog.md`/`.comms.md`; research keeps its richer `.<model>.<kind>.md`). Code investigation shrank the surface: the record READERS (plans.py:184, plans_index.py:91, ipd_lint.py:758) glob `*.md` and read metadata from FRONT-MATTER, not the filename, so `.type.md` files are already read fine (dual-read is free). The filename grammar is enforced in only three narrow places: `plans_refs._CLUSTERED_RE` (31), `normalize_plan_names._CLUSTERED_RE`/`parse_name` (105/165), and `research_contract.parse_name` (265, already type-style, OUT). So the real change = extend those 2 regex tails + the name GENERATOR (`plans_refs.build_name`:126) + `aw plan-names` + rename this repo's own files.
 
-- 2026-08-18 draft (opencode Opus 4.8 (its_direct/pt3-claude-opus-4.8-1m-us)): created.
-- 2026-08-18 authored (opencode Opus 4.8): built from spec 20260817-2147-01 (Set awnaming); by-layer decomposition (parsers-accept-first) so every intermediate state stays green.
-- 2026-08-18 /plan-review (opencode Opus 4.8): APPROVE WITH REVISIONS APPLIED; child table verified against real filenames; no orchestrator-level findings; child findings PR-001..PR-004 fixed in Orders 01/02.
-- 2026-08-18 executed (opencode Opus 4.8): E-01 performed, V-01 pass; both child Orders executed (01 f8e6y7 code 0f8a861; 02 975whv renames 36c454f + code f0ddd40); spec 20260817-2147-01 implemented; backlog 047ce9 + vf03z3 done; u9cicx follow-up filed; suite 1021 passed 1 skipped; sanitize + all --check clean. Release Blocker 2 cleared.
+## Scope
+
+Ship the grammar as new-file behavior (all-repos, small) and dogfood-rename THIS repo's existing files (this-repo). OUT: the version NUMBER (S6-V01); run-artifacts naming (keep `<RUN_ID>/`); the directory taxonomy (spec 20260817-3nao8m-01, done); research naming (already type-style).
 
 ## Goal
 
@@ -36,7 +31,7 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
 
 ### Task group 1: orchestrate the Set
 
-- [x] E-01 Drive Orders 01..02 through the IPD lifecycle in dependency order (author -> /plan-review -> human approval -> execute -> verify -> transition), owning verification + path-scoped commits, never pushing; on completion advance spec 20260817-2147-01 to implemented and move blocked backlog 047ce9 to done (clearing release Blocker 2). Fold the vf03z3 tooling gaps (scaffold/mv-preserves-Order/plan-names-validates/AGENTS.md-single-grammar) into Orders 01/02 and close vf03z3 when they land; file the optional rename-on-migrate nicety (OQ-02 option) as a separate follow-up backlog item rather than gating the release on it.
+- [x] E-01 Drive Orders 01..02 through the IPD lifecycle in dependency order (author -> /plan-review -> human approval -> execute -> verify -> transition), owning verification + path-scoped commits, never pushing; on completion advance spec 20260817-6pw6h5-01 to implemented and move blocked backlog 047ce9 to done (clearing release Blocker 2). Fold the vf03z3 tooling gaps (scaffold/mv-preserves-Order/plan-names-validates/AGENTS.md-single-grammar) into Orders 01/02 and close vf03z3 when they land; file the optional rename-on-migrate nicety (OQ-02 option) as a separate follow-up backlog item rather than gating the release on it.
   - Depends on: none
   - Expected outcome: Orders 01..02 executed; grammar in force for new files; this repo's files renamed; AGENTS.md single-grammar; spec implemented; 047ce9 + vf03z3 done.
   - Execution state: performed
@@ -64,7 +59,7 @@ means `.type.md` and bare `.md` files both read fine at all times.
   rename-on-migrate nicety is captured as a follow-up backlog item (not a release blocker).
 - Full serial suite green throughout; `aw attention --check` / `plans index --check` /
   `research index --check` / `specs check` / `backlog check` / `sanitize --agent` clean.
-- Spec 20260817-2147-01 -> implemented; backlog 047ce9 -> done (release Blocker 2 cleared).
+- Spec 20260817-6pw6h5-01 -> implemented; backlog 047ce9 -> done (release Blocker 2 cleared).
 
 ## Cross-IPD validation
 
@@ -78,7 +73,7 @@ means `.type.md` and bare `.md` files both read fine at all times.
 - The next-version NUMBER (S6-V01): maintainer decision, Section 9.
 - Run-artifacts naming (`.aw/workflow-artifacts/<workflow>/<RUN_ID>/`): keep the timestamp-dir convention (spec OUT).
 - Research's internal `.<model>.<kind>.md` suffix: kept (the one principled exception).
-- Directory taxonomy (spec 20260817-2124-01): already done (awretrofit Order 07).
+- Directory taxonomy (spec 20260817-3nao8m-01): already done (awretrofit Order 07).
 
 ## Scope check
 
@@ -146,8 +141,8 @@ re-runs the full check suite + a legacy->final migration-name fixture after all 
 Validation-state rule: inspect evidence in a separate pass. Do not mark a `V-*` item complete from memory or from the matching execution checkmark.
 
 - [x] V-01 validates E-01
-  - Required evidence: both child Orders 01-02 show `Status: executed` under `.aw/records/plans/executed/`; the whole-Set completion criteria are demonstrated (paste: a producer emits a `.type.md` name, `aw plan-names` clean over this repo, an artifact-name grammar sweep showing every durable type on `.type.md`, AGENTS.md single-grammar, full serial suite + all `--check`s + sanitize); spec 20260817-2147-01 is `implemented`, backlog 047ce9 is `done`, and the optional rename-on-migrate follow-up backlog item exists.
-  - Observed evidence: Order 01 (f8e6y7) executed at .aw/records/plans/executed/20260818-awnaming-01-f8e6y7-grammar-and-producers.ipd.md (code 0f8a861); Order 02 (975whv) executed at .aw/records/plans/executed/20260818-awnaming-02-975whv-rename-and-docs.ipd.md (renames 36c454f, code f0ddd40). Grammar sweep: plans 184/184 .ipd.md, specs 16/16 .spec.md, walkthroughs 11/11 .walkthrough.md, roadmaps 1/1 .roadmap.md, backlog (tracked) .backlog.md, prompts+library .prompt.md; comms + research documented exceptions. Producer emits `.type.md` (aw backlog new -> .backlog.md, aw ipd scaffold -> .ipd.md). AGENTS.md documents one grammar (`rg YYYYMMDD-HHMM-NN AGENTS.md` empty). Full serial suite 1021 passed, 1 skipped; aw sanitize --agent exit 0; aw plans/research index --check + specs/backlog check + attention --check all clean. Spec 20260817-2147-01 -> implemented; backlog 047ce9 -> done (Release Blocker 2 cleared); vf03z3 -> done; follow-up u9cicx filed open.
+  - Required evidence: both child Orders 01-02 show `Status: executed` under `.aw/records/plans/executed/`; the whole-Set completion criteria are demonstrated (paste: a producer emits a `.type.md` name, `aw plan-names` clean over this repo, an artifact-name grammar sweep showing every durable type on `.type.md`, AGENTS.md single-grammar, full serial suite + all `--check`s + sanitize); spec 20260817-6pw6h5-01 is `implemented`, backlog 047ce9 is `done`, and the optional rename-on-migrate follow-up backlog item exists.
+  - Observed evidence: Order 01 (f8e6y7) executed at .aw/records/plans/executed/20260818-awnaming-01-f8e6y7-grammar-and-producers.ipd.md (code 0f8a861); Order 02 (975whv) executed at .aw/records/plans/executed/20260818-awnaming-02-975whv-rename-and-docs.ipd.md (renames 36c454f, code f0ddd40). Grammar sweep: plans 184/184 .ipd.md, specs 16/16 .spec.md, walkthroughs 11/11 .walkthrough.md, roadmaps 1/1 .roadmap.md, backlog (tracked) .backlog.md, prompts+library .prompt.md; comms + research documented exceptions. Producer emits `.type.md` (aw backlog new -> .backlog.md, aw ipd scaffold -> .ipd.md). AGENTS.md documents one grammar (`rg YYYYMMDD-HHMM-NN AGENTS.md` empty). Full serial suite 1021 passed, 1 skipped; aw sanitize --agent exit 0; aw plans/research index --check + specs/backlog check + attention --check all clean. Spec 20260817-6pw6h5-01 -> implemented; backlog 047ce9 -> done (Release Blocker 2 cleared); vf03z3 -> done; follow-up u9cicx filed open.
   - Result: pass
 
 ## Approval and execution gate
@@ -159,5 +154,5 @@ Execution requires human approval (`Status: approved` + attributed `- Approval:`
 (opencode Opus 4.8) drives each child Order through its own lifecycle, owns all verification + path-scoped
 commits, never pushes, and moves each Order (and finally this orchestrator) to `executed/` only after
 `aw ipd lint --phase pre-transition` conforms and the V-items are verified with pasted evidence. On
-completion advances spec 20260817-2147-01 to implemented + backlog 047ce9 to done (clearing release
+completion advances spec 20260817-6pw6h5-01 to implemented + backlog 047ce9 to done (clearing release
 Blocker 2). The version bake + any tag/publish are Section 9, human-gated. RELEASE BLOCKER 2.

@@ -1,10 +1,9 @@
+---
+subject: 2eubdn
+subject_type: ipd
+---
+<!-- aw-managed: review metadata lives in .aw/records/meta/2eubdn.jsonl; use aw show 2eubdn; agents read .aw/AGENT_QUICKSTART.md -->
 # Review findings: plan 2eubdn
-
-- Subject-Id: 2eubdn
-- Subject-Type: ipd
-- Reviewed-At: 2026-10-02
-- Reviewer: opencode/its_direct/pt3-claude-opus-5.5-1m-us
-- Verdict: APPROVE WITH REVISIONS APPLIED
 
 ## Round 1
 

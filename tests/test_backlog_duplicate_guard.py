@@ -23,6 +23,7 @@ from pathlib import Path
 from typing import List, Tuple
 
 from agent_workflows import agent_schema as schema
+from agent_workflows import artifact_meta as _meta
 from agent_workflows import backlog as B
 from tests.record_builder import RecordBuilder
 
@@ -38,159 +39,148 @@ def _make_args(**kw):
 
 
 # Real-derived fixtures from the turn_bounds ambient-env defect family
-_TEXT_FAMILY_4VN040 = RecordBuilder().backlog(
-    id6="4vn040",
-    status="graduated",
-    set="envhermet",
-    priority="medium",
-    work_kind="bug",
-    summary="test_turn_bounds isolation-scoped permission policy test fails inside a runner lane because OPENCODE_CONFIG_CONTENT is ambient",
-    blocks_release="next",
-    when="2026-09-23",
-    history=["- 2026-09-23 graduated (aw set): Graduated to envhermet."],
-    body="tests/test_turn_bounds.py fails when OPENCODE_CONFIG_CONTENT is in ambient env.",
-    text_only=True,
-)
-FIXTURE_FAMILY_4VN040 = (
-    Path(
-        ".aw/records/backlog/graduated/20260923-envhermet-01-4vn040-turn-bounds.backlog.md"
+_FIXTURE_SPECS: list[tuple[str, dict[str, object]]] = [
+    (
+        "4vn040",
+        dict(
+            id6="4vn040",
+            status="graduated",
+            set="envhermet",
+            priority="medium",
+            work_kind="bug",
+            slug="turn-bounds",
+            summary="test_turn_bounds isolation-scoped permission policy test fails inside a runner lane because OPENCODE_CONFIG_CONTENT is ambient",
+            blocks_release="next",
+            when="2026-09-23",
+            history=["- 2026-09-23 graduated (aw set): Graduated to envhermet."],
+            body="tests/test_turn_bounds.py fails when OPENCODE_CONFIG_CONTENT is in ambient env.",
+        ),
     ),
-    B.item_from_text(_TEXT_FAMILY_4VN040),
-    _TEXT_FAMILY_4VN040,
-)
-
-_TEXT_FAMILY_06NGNX = RecordBuilder().backlog(
-    id6="06ngnx",
-    status="graduated",
-    set="envhermet",
-    priority="medium",
-    work_kind="bug",
-    summary="test_turn_bounds asserts OPENCODE_CONFIG_CONTENT is absent from a child env but inherits it from the parent turn, so the suite fails inside a lane run",
-    blocks_release="next",
-    when="2026-09-23",
-    history=["- 2026-09-23 graduated (aw set): Graduated to envhermet."],
-    body="test_turn_bounds ambient env leak.",
-    text_only=True,
-)
-FIXTURE_FAMILY_06NGNX = (
-    Path(
-        ".aw/records/backlog/graduated/20260923-envhermet-01-06ngnx-turn-bounds.backlog.md"
+    (
+        "06ngnx",
+        dict(
+            id6="06ngnx",
+            status="graduated",
+            set="envhermet",
+            priority="medium",
+            work_kind="bug",
+            slug="turn-bounds",
+            summary="test_turn_bounds asserts OPENCODE_CONFIG_CONTENT is absent from a child env but inherits it from the parent turn, so the suite fails inside a lane run",
+            blocks_release="next",
+            when="2026-09-23",
+            history=["- 2026-09-23 graduated (aw set): Graduated to envhermet."],
+            body="test_turn_bounds ambient env leak.",
+        ),
     ),
-    B.item_from_text(_TEXT_FAMILY_06NGNX),
-    _TEXT_FAMILY_06NGNX,
-)
-
-_TEXT_FAMILY_MEPBMP = RecordBuilder().backlog(
-    id6="mepbmp",
-    status="done",
-    set="mepbmp",
-    priority="medium",
-    work_kind="bug",
-    summary="test_turn_bounds asserts a non-isolated turn carries NO permission policy, but run_opencode now always sets OPENCODE_CONFIG_CONTENT, so 1 node fails on a clean tree",
-    when="2026-09-22",
-    history=["- 2026-09-22 done (aw set): Closed."],
-    body="test_turn_bounds and OPENCODE_CONFIG_CONTENT interaction.",
-    text_only=True,
-)
-FIXTURE_FAMILY_MEPBMP = (
-    Path(".aw/records/backlog/done/20260922-mepbmp-01-mepbmp-turn-bounds.backlog.md"),
-    B.item_from_text(_TEXT_FAMILY_MEPBMP),
-    _TEXT_FAMILY_MEPBMP,
-)
-
-_TEXT_FAMILY_WNABNS = RecordBuilder().backlog(
-    id6="wnabns",
-    status="open",
-    set="wnabns",
-    priority="medium",
-    work_kind="bug",
-    summary="test_the_permission_policy_by_contrast_IS_isolation_scoped reads the ambient env, so it fails inside an OpenCode-driven turn",
-    blocks_release="next",
-    when="2026-09-22",
-    history=["- 2026-09-22 created (aw backlog): filed."],
-    body="tests/test_turn_bounds.py::TestArmedForEveryUnattendedTurn::test_the_permission_policy_by_contrast_IS_isolation_scoped asserts OPENCODE_CONFIG_CONTENT is absent.",
-    text_only=True,
-)
-FIXTURE_FAMILY_WNABNS = (
-    Path(".aw/records/backlog/open/20260922-wnabns-01-wnabns-turn-bounds.backlog.md"),
-    B.item_from_text(_TEXT_FAMILY_WNABNS),
-    _TEXT_FAMILY_WNABNS,
-)
-
-# Unrelated fixtures (F-6) quoting test_turn_bounds for different concerns
-_TEXT_UNRELATED_Q6BBDB = RecordBuilder().backlog(
-    id6="q6bbdb",
-    status="open",
-    set="q6bbdb",
-    priority="medium",
-    work_kind="bug",
-    summary="14 slow-marked test failures remain unrelated to the runner-stop path and need triage (installer cleanup, CLI conformance, role guard, release readiness, turn bounds)",
-    blocks_release="next",
-    when="2026-09-23",
-    history=["- 2026-09-23 created (aw backlog): triage list."],
-    body=(
-        "The failing node ids across 14 slow tests include installer, cli conformance, and:\n"
-        "tests/test_turn_bounds.py::TestArmedForEveryUnattendedTurn::test_the_permission_policy_by_contrast_IS_isolation_scoped"
+    (
+        "mepbmp",
+        dict(
+            id6="mepbmp",
+            status="done",
+            set="mepbmp",
+            priority="medium",
+            work_kind="bug",
+            slug="turn-bounds",
+            summary="test_turn_bounds asserts a non-isolated turn carries NO permission policy, but run_opencode now always sets OPENCODE_CONFIG_CONTENT, so 1 node fails on a clean tree",
+            when="2026-09-22",
+            history=["- 2026-09-22 done (aw set): Closed."],
+            body="test_turn_bounds and OPENCODE_CONFIG_CONTENT interaction.",
+        ),
     ),
-    text_only=True,
-)
-FIXTURE_UNRELATED_Q6BBDB = (
-    Path(".aw/records/backlog/open/20260923-q6bbdb-01-q6bbdb-slow-failures.backlog.md"),
-    B.item_from_text(_TEXT_UNRELATED_Q6BBDB),
-    _TEXT_UNRELATED_Q6BBDB,
-)
-
-_TEXT_UNRELATED_4BHXNI = RecordBuilder().backlog(
-    id6="4bhxni",
-    status="open",
-    set="4bhxni",
-    priority="low",
-    work_kind="followup",
-    summary="Tell the agent its remaining turn budget in the execute prompt (x7wfyx item A, never implemented)",
-    when="2026-09-23",
-    history=["- 2026-09-23 created (aw backlog): filed."],
-    body="It is a change to the shared execute prompt with its own regression surface (tests/test_turn_bounds.py asserts three FOREGROUND properties).",
-    text_only=True,
-)
-FIXTURE_UNRELATED_4BHXNI = (
-    Path(".aw/records/backlog/open/20260923-4bhxni-01-4bhxni-turn-budget.backlog.md"),
-    B.item_from_text(_TEXT_UNRELATED_4BHXNI),
-    _TEXT_UNRELATED_4BHXNI,
-)
-
-_TEXT_UNRELATED_1Z58ZM = RecordBuilder().backlog(
-    id6="1z58zm",
-    status="open",
-    set="1z58zm",
-    priority="high",
-    work_kind="bug",
-    summary="Two release-blocking backlog items (34q6ha, mepbmp) exist only on the unmerged lane aw/lane/udgilu_attempt2, so they are invisible to attention, find and every release-gate check",
-    blocks_release="next",
-    when="2026-09-23",
-    history=["- 2026-09-23 created (aw backlog): filed."],
-    body="mepbmp does not reproduce at HEAD: python3 -m pytest tests/test_turn_bounds.py -> 43 passed.",
-    text_only=True,
-)
-FIXTURE_UNRELATED_1Z58ZM = (
-    Path(".aw/records/backlog/open/20260923-1z58zm-01-1z58zm-unmerged-lane.backlog.md"),
-    B.item_from_text(_TEXT_UNRELATED_1Z58ZM),
-    _TEXT_UNRELATED_1Z58ZM,
-)
+    (
+        "wnabns",
+        dict(
+            id6="wnabns",
+            status="open",
+            set="wnabns",
+            priority="medium",
+            work_kind="bug",
+            slug="turn-bounds",
+            summary="test_the_permission_policy_by_contrast_IS_isolation_scoped reads the ambient env, so it fails inside an OpenCode-driven turn",
+            blocks_release="next",
+            when="2026-09-22",
+            history=["- 2026-09-22 created (aw backlog): filed."],
+            body="tests/test_turn_bounds.py::TestArmedForEveryUnattendedTurn::test_the_permission_policy_by_contrast_IS_isolation_scoped asserts OPENCODE_CONFIG_CONTENT is absent.",
+        ),
+    ),
+    # Unrelated fixtures (F-6) quoting test_turn_bounds for different concerns
+    (
+        "q6bbdb",
+        dict(
+            id6="q6bbdb",
+            status="open",
+            set="q6bbdb",
+            priority="medium",
+            work_kind="bug",
+            slug="slow-failures",
+            summary="14 slow-marked test failures remain unrelated to the runner-stop path and need triage (installer cleanup, CLI conformance, role guard, release readiness, turn bounds)",
+            blocks_release="next",
+            when="2026-09-23",
+            history=["- 2026-09-23 created (aw backlog): triage list."],
+            body=(
+                "The failing node ids across 14 slow tests include installer, cli conformance, and:\n"
+                "tests/test_turn_bounds.py::TestArmedForEveryUnattendedTurn::test_the_permission_policy_by_contrast_IS_isolation_scoped"
+            ),
+        ),
+    ),
+    (
+        "4bhxni",
+        dict(
+            id6="4bhxni",
+            status="open",
+            set="4bhxni",
+            priority="low",
+            work_kind="followup",
+            slug="turn-budget",
+            summary="Tell the agent its remaining turn budget in the execute prompt (x7wfyx item A, never implemented)",
+            when="2026-09-23",
+            history=["- 2026-09-23 created (aw backlog): filed."],
+            body="It is a change to the shared execute prompt with its own regression surface (tests/test_turn_bounds.py asserts three FOREGROUND properties).",
+        ),
+    ),
+    (
+        "1z58zm",
+        dict(
+            id6="1z58zm",
+            status="open",
+            set="1z58zm",
+            priority="high",
+            work_kind="bug",
+            slug="unmerged-lane",
+            summary="Two release-blocking backlog items (34q6ha, mepbmp) exist only on the unmerged lane aw/lane/udgilu_attempt2, so they are invisible to attention, find and every release-gate check",
+            blocks_release="next",
+            when="2026-09-23",
+            history=["- 2026-09-23 created (aw backlog): filed."],
+            body="mepbmp does not reproduce at HEAD: python3 -m pytest tests/test_turn_bounds.py -> 43 passed.",
+        ),
+    ),
+]
+_FIXTURE_SPEC_BY_ID: dict[str, dict[str, object]] = dict(_FIXTURE_SPECS)
 
 
 class BacklogDuplicateGuardUnitTests(unittest.TestCase):
     """Unit tests for candidate duplicate detection algorithm on fixture data."""
 
     def setUp(self):
-        self.corpus_fixtures: List[Tuple[Path, B.BacklogItem, str]] = [
-            FIXTURE_FAMILY_4VN040,
-            FIXTURE_FAMILY_06NGNX,
-            FIXTURE_FAMILY_MEPBMP,
-            FIXTURE_FAMILY_WNABNS,
-            FIXTURE_UNRELATED_Q6BBDB,
-            FIXTURE_UNRELATED_4BHXNI,
-            FIXTURE_UNRELATED_1Z58ZM,
-        ]
+        self._tmp = tempfile.TemporaryDirectory()
+        self._repo = Path(self._tmp.name)
+        rb = RecordBuilder(self._repo)
+        ctx = _meta.legacy_context(self._repo)
+        self.corpus_fixtures: List[Tuple[Path, B.BacklogItem, str]] = []
+        for id6, spec in _FIXTURE_SPECS:
+            p = rb.backlog(**spec)
+            assert isinstance(p, Path)
+            state = _meta.read(id6, project_context=ctx)
+            self.corpus_fixtures.append(
+                (
+                    p.relative_to(self._repo),
+                    B.item_from_state(state),
+                    p.read_text(encoding="utf-8"),
+                )
+            )
+
+    def tearDown(self):
+        self._tmp.cleanup()
 
     def test_flags_family_members_across_statuses(self):
         """A new filing describing the ambient-env defect matches family members across open, graduated, and done."""
@@ -310,15 +300,9 @@ class BacklogDuplicateGuardCliIntegrationTests(unittest.TestCase):
             (self.repo / ".aw/records/backlog" / d).mkdir(parents=True, exist_ok=True)
 
         # Populate with fixtures
-        (self.repo / FIXTURE_FAMILY_4VN040[0]).write_text(
-            FIXTURE_FAMILY_4VN040[2], encoding="utf-8"
-        )
-        (self.repo / FIXTURE_FAMILY_MEPBMP[0]).write_text(
-            FIXTURE_FAMILY_MEPBMP[2], encoding="utf-8"
-        )
-        (self.repo / FIXTURE_UNRELATED_Q6BBDB[0]).write_text(
-            FIXTURE_UNRELATED_Q6BBDB[2], encoding="utf-8"
-        )
+        rb = RecordBuilder(self.repo)
+        for fid in ("4vn040", "mepbmp", "q6bbdb"):
+            rb.backlog(**_FIXTURE_SPEC_BY_ID[fid])
 
     def tearDown(self):
         self.tmp.cleanup()

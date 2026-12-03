@@ -1,10 +1,9 @@
+---
+subject: cqx5v7
+subject_type: ipd
+---
+<!-- aw-managed: review metadata lives in .aw/records/meta/cqx5v7.jsonl; use aw show cqx5v7; agents read .aw/AGENT_QUICKSTART.md -->
 # Review: Lane-relative prompt and closed-loop submission collection
-
-- Subject-Id: cqx5v7
-- Subject-Type: ipd
-- Reviewed-At: 2026-09-01
-- Reviewer: codex/gpt-5
-- Verdict: REVIEWED
 
 ## Round 1
 

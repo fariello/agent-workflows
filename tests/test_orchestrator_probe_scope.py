@@ -741,9 +741,10 @@ class OrchestratorProbeScopeTests(unittest.TestCase):
             ("agy", agy_runipd, "agy"),
         ]:
             with self.subTest(host=label):
+                tag = "oc" if label == "oc" else "ag"
                 setid = f"seth{label}"
-                orc_id6 = f"orc8{label}"
-                chi_id6 = f"chi8{label}"
+                orc_id6 = f"orc8{tag}"
+                chi_id6 = f"chi8{tag}"
                 self.write_plan(
                     bucket="pending",
                     id6=orc_id6,

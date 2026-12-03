@@ -1,30 +1,17 @@
+---
+id: 9y27t2
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/9y27t2.jsonl; use `aw show 9y27t2`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Contain agent-turn writes to the operator's user config
 
-- Date: 2026-10-12
-- Kind: child
-- Concern: Backlog `btw02e`: an `aw oc run` agent turn in lane `.aw/worktrees/cvtg9u` ran `aw config set color_depth none` against the OPERATOR'S REAL `~/.config/agent-workflows/config.json` (opencode log run `204e56ba`, 2026-10-12T09:06:22Z; file mtime the same second) and never restored it, silently decoloring every lifecycle surface for the operator. Root cause: the runner isolates the REPO (per-item worktree) but not USER STATE. `runner_shared.pinned_child_env` starts from `os.environ.copy()` and both agent-turn launchers (`oc_runipd.run_opencode`, `agy_runipd.run_agy_turn`, each `child_env = pinned_child_env()`) add only the role marker and run/item ids, so every `aw` an agent runs resolves `config.config_dir()` to the operator's real directory.
-- Scope: IN: an aw-specific `AW_CONFIG_DIR` override honored FIRST by `config.config_dir()` (and the two `except` fallbacks that mirror it); a per-turn seeded copy of the operator's aw user-config directory exported to each agent turn on BOTH hosts through one shared helper; a turn-end diff that DISCARDS changes, records each as a durable run event, and prints a warning; the end-of-run report line; the conftest scrub; behavioral tests; CHANGELOG and docs. OUT: redirecting `XDG_CONFIG_HOME` itself (see Findings F-04); `AW_HOME` containment (backlog `s4pys7`); `project_context`'s hard-coded `~/.config/agent-workflows` reader (backlog `m9dobx`); `aw runs` display of discarded changes (backlog `c4q9e8`); OS-level enforcement (the hardened profile already exists and is out of this plan's scope).
-- Scope-Paths: agent_workflows/config.py, agent_workflows/leak_sanitizer.py, agent_workflows/model_vocab.py, agent_workflows/runner_shared.py, agent_workflows/oc_runipd.py, agent_workflows/agy_runipd.py, conftest.py, tests/test_agent_user_config_containment.py, CHANGELOG.md, docs/security.md
-- Item-Dependencies: none
-- Status: executed
-- Readiness: go-pending-approval
-- Work-Kind: bug
-- Priority: high
-- From-Backlog: btw02e
-- Blocks-Release: next
-- Set: btw02e
-- Order: 1
-- Highest E allocated: 08
-- Author: opencode its_direct/pt3-claude-opus-5.5-1m-us
-- Id: 9y27t2
+## Concern
 
-## Workflow history
-- 2026-10-13 executed (aw agy run model=Gemini-3.8-Flash-High): aw agy run self-finalize: 9y27t2 verified (set btw02e, attempt 1).
-- 2026-10-12 approved (aw set): status set to approved
-- 2026-10-12 reviewed (aw set): /plan-review (opencode its_direct/pt3-claude-opus-5.5-1m-us): APPROVE WITH REVISIONS APPLIED; PR-001..PR-006 fixed; review record .aw/records/reviews/20261012-btw02e-01-9y27t2-contain-agent-turn-writes-to-the-operator-s-user-config.review.md
+Backlog `btw02e`: an `aw oc run` agent turn in lane `.aw/worktrees/cvtg9u` ran `aw config set color_depth none` against the OPERATOR'S REAL `~/.config/agent-workflows/config.json` (opencode log run `204e56ba`, 2026-10-12T09:06:22Z; file mtime the same second) and never restored it, silently decoloring every lifecycle surface for the operator. Root cause: the runner isolates the REPO (per-item worktree) but not USER STATE. `runner_shared.pinned_child_env` starts from `os.environ.copy()` and both agent-turn launchers (`oc_runipd.run_opencode`, `agy_runipd.run_agy_turn`, each `child_env = pinned_child_env()`) add only the role marker and run/item ids, so every `aw` an agent runs resolves `config.config_dir()` to the operator's real directory.
 
-- 2026-10-12 draft (opencode its_direct/pt3-claude-opus-5.5-1m-us): created.
-- 2026-10-12 to-review (opencode its_direct/pt3-claude-opus-5.5-1m-us): authored from backlog `btw02e` at the maintainer's instruction to graduate it. Resolved the design questions from repository evidence (Findings F-01..F-08); filed the out-of-scope residue as backlog `m9dobx` (bug, gates next), `s4pys7` and `c4q9e8` (followups).
+## Scope
+
+IN: an aw-specific `AW_CONFIG_DIR` override honored FIRST by `config.config_dir()` (and the two `except` fallbacks that mirror it); a per-turn seeded copy of the operator's aw user-config directory exported to each agent turn on BOTH hosts through one shared helper; a turn-end diff that DISCARDS changes, records each as a durable run event, and prints a warning; the end-of-run report line; the conftest scrub; behavioral tests; CHANGELOG and docs. OUT: redirecting `XDG_CONFIG_HOME` itself (see Findings F-04); `AW_HOME` containment (backlog `s4pys7`); `project_context`'s hard-coded `~/.config/agent-workflows` reader (backlog `m9dobx`); `aw runs` display of discarded changes (backlog `c4q9e8`); OS-level enforcement (the hardened profile already exists and is out of this plan's scope).
 
 ## Goal
 

@@ -1,33 +1,19 @@
+---
+id: jq82as
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/jq82as.jsonl; use `aw show jq82as`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Add the staged meta log append hook over artifact_meta
-
-- Date: 2026-11-09
-- Kind: child
-- Concern: Split from `t4gl15` (Order 09) in round 3 of the metastore re-split, per research `nj8zdp` guidance (at most 8 work Scope-Paths per plan): `t4gl15` declared 9 work Scope-Paths, 7 of them for this one hook. Spec `4sd62s` 4.8 (last bullet) requires a hook that refuses a staged non-append change to `meta/*.jsonl`, and 4.3 says "No other code, inside or outside `artifact_meta`, opens a log", so the judgement must be an `artifact_meta` function. No hook inspects `meta/*.jsonl` today (`t4gl15` F-08).
-- Scope: Add `artifact_meta.check_staged_log_append` with its spec 4.3 function-list entry, add the hook module `agent_workflows/hooks/meta_log_append_gate.py`, and wire it as the `aw meta-log-append-gate` leaf and an optional pre-commit hook (`t4gl15` E-05, carried and divided into two steps). EXCLUDES: the gate cache-parity and offline tests, the residual audit and the `CHANGELOG.md` line (kept in `t4gl15`); the post-cutover gate rules (`cxxmyv`).
-- Scope-Paths: agent_workflows/artifact_meta.py, agent_workflows/hooks/meta_log_append_gate.py, agent_workflows/cli.py, agent_workflows/command_surface.py, agent_workflows/engine.py, tests/conformance_matrix.py, tests/test_meta_log_append_gate.py, .aw/records/specs/approved/20260925-metastore-01-4sd62s-artifact-metadata-store.spec.md, .aw/records/plans/pending/20261109-metastore-141-jq82as-add-the-staged-meta-log-append-hook-over-artifact-meta.ipd.md
-- Item-Dependencies: executed:2zpw22, executed:ffceq0, executed:g5hpbb, executed:h58z9n, executed:jd7874, executed:tve77h, executed:xexn45, executed:y97k46
-- Status: executed
-- Readiness: go-pending-approval
-- Review-Depth: standard
-- From-Spec: 4sd62s
-- Work-Kind: feature
-- Priority: high
-- Blocks-Release: next
-- Set: metastore
-- Order: 141
-- Highest E allocated: 02
-- Author: opencode its_direct/pt3-claude-opus-5.5-1m-us
-- Id: jq82as
 
 > Write and proofread this plan per the technical writing standard, `.aw/system/workflows/technical-writing/technical-writing.md` (`.agents/workflows/technical-writing/technical-writing.md` in a legacy-layout install), including requirement 12 (diagrams).
 
-## Workflow history
-- 2026-11-23 executed (aw agy run model=Gemini-4-Neon-High): aw agy run self-finalize: jq82as verified (set metastore, attempt 1).
-- 2026-11-16 approved (aw set): status set to approved
+## Concern
 
-- 2026-11-14 reviewed (antigravity/gemini-3.8-flash): plan-review verified E/V bijection, Scope-Paths, hook specification, execution gate, and tests; findings PR-001..PR-004 fixed; marked reviewed and go-pending-approval.
-- 2026-11-09 to-review (opencode its_direct/pt3-claude-opus-5.5-1m-us): split from t4gl15 (round 3, research nj8zdp guidance).
-- 2026-11-09 draft (opencode its_direct/pt3-claude-opus-5.5-1m-us): created.
+Split from `t4gl15` (Order 09) in round 3 of the metastore re-split, per research `nj8zdp` guidance (at most 8 work Scope-Paths per plan): `t4gl15` declared 9 work Scope-Paths, 7 of them for this one hook. Spec `4sd62s` 4.8 (last bullet) requires a hook that refuses a staged non-append change to `meta/*.jsonl`, and 4.3 says "No other code, inside or outside `artifact_meta`, opens a log", so the judgement must be an `artifact_meta` function. No hook inspects `meta/*.jsonl` today (`t4gl15` F-08).
+
+## Scope
+
+Add `artifact_meta.check_staged_log_append` with its spec 4.3 function-list entry, add the hook module `agent_workflows/hooks/meta_log_append_gate.py`, and wire it as the `aw meta-log-append-gate` leaf and an optional pre-commit hook (`t4gl15` E-05, carried and divided into two steps). EXCLUDES: the gate cache-parity and offline tests, the residual audit and the `CHANGELOG.md` line (kept in `t4gl15`); the post-cutover gate rules (`cxxmyv`).
 
 ## Goal
 

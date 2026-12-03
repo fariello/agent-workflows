@@ -1,18 +1,13 @@
 ---
 id: gigsfc
-created: 20261017
-set: plainlang
-order: 05
-topic: [communication, plain-language, experiment]
-model: opus55high
-kind: findings
 status: active
-outcome: informational
-summary: Experiment 2026-10-17: old vs new communication contract vs old+separate rewrite pass, 3 writer models x 3 real failures x 2 samples, blind-scored by 3 judge models
-consumed-by: []
 ---
-
+<!-- aw-managed: metadata lives in .aw/records/meta/gigsfc.jsonl; use `aw show gigsfc`; agents read .aw/AGENT_QUICKSTART.md -->
 # Experiment: does the rewritten communication rule, or a separate rewrite pass, make agents' failure explanations easier to understand?
+
+## Summary
+
+Experiment 2026-10-17: old vs new communication contract vs old+separate rewrite pass, 3 writer models x 3 real failures x 2 samples, blind-scored by 3 judge models
 
 ## Question
 

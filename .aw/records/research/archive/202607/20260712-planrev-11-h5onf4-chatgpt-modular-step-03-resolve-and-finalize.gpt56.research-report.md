@@ -1,17 +1,13 @@
 ---
 id: h5onf4
-created: 20260712
-set: planrev
-order: 11
-topic: []
-model: gpt56
-kind: research-report
 status: archive
-outcome: rejected
-summary: Migrated from 20260712-planrev-11-h5onf4-chatgpt-modular-step-03-resolve-and-finalize.gpt56.research-report.md.
-consumed-by: []
 ---
+<!-- aw-managed: metadata lives in .aw/records/meta/h5onf4.jsonl; use `aw show h5onf4`; agents read .aw/AGENT_QUICKSTART.md -->
 # Step 3: Resolve, finalize, and report
+
+## Summary
+
+Migrated from 20260712-planrev-11-h5onf4-chatgpt-modular-step-03-resolve-and-finalize.gpt56.research-report.md.
 
 ## Purpose
 

@@ -19,7 +19,8 @@ from pathlib import Path
 
 import pytest
 
-from agent_workflows import agent_schema, coverage_record
+from agent_workflows import agent_schema, artifact_meta, coverage_record
+from agent_workflows.migrations import chain as _chain
 from tests.test_ipd_lint import _CONFORMING_CHILD_BODY
 from tests.record_builder import RecordBuilder, assert_field, assert_no_field
 
@@ -33,6 +34,7 @@ def _init_repo(tmp_dir: Path) -> Path:
     subprocess.run(["git", "config", "user.name", "Test User"], cwd=repo, check=True)
     (repo / ".aw" / "records" / "plans" / "pending").mkdir(parents=True, exist_ok=True)
     (repo / ".aw" / "records" / "plans" / "executed").mkdir(parents=True, exist_ok=True)
+    _chain.write_metadata_schema(repo, 2)
     return repo
 
 
@@ -151,38 +153,32 @@ def _make_child(
     status: str = "to-review",
     broken_lint: bool = False,
 ) -> Path:
-    p_dir = repo / ".aw" / "records" / "plans" / "pending"
-    p_dir.mkdir(parents=True, exist_ok=True)
-    child_path = p_dir / f"20261004-{setid}-{order:02d}-{id6}-test.ipd.md"
-
     body = _CONFORMING_CHILD_BODY
     if broken_lint:
         body = body.replace("## Goal\n", "")
-    text = str(
-        RecordBuilder().plan(
-            title="sample (Set x, Order 1)",
-            when="2026-08-03",
-            plan_role="child",
-            status=status,
-            work_kind="chore",
-            priority="medium",
-            set=setid,
-            order=order,
-            highest_e_allocated="01",
-            author="tester",
-            id6=id6,
-            history=["- 2026-08-03 to-review (tester): created."],
-            body=body,
-            raw_fields={
-                "Concern": "sample.",
-                "Scope": "sample.",
-                "Item-Dependencies": None,
-                "Scope-Paths": None,
-            },
-            text_only=True,
-        )
+    child_path = RecordBuilder(repo).plan(
+        title="sample (Set x, Order 1)",
+        when="2026-10-04",
+        plan_role="child",
+        status=status,
+        work_kind="chore",
+        priority="medium",
+        set=setid,
+        order=order,
+        highest_e_allocated="01",
+        author="tester",
+        id6=id6,
+        history=[f"- 2026-10-04 {status} (tester): created."],
+        body=body,
+        raw_fields={
+            "Concern": "sample.",
+            "Scope": "sample.",
+            "Item-Dependencies": None,
+            "Scope-Paths": None,
+        },
+        slug="test",
     )
-    child_path.write_text(text, encoding="utf-8")
+    assert isinstance(child_path, Path)
     return child_path
 
 
@@ -478,7 +474,12 @@ class TestOrchestratorStatusGate(unittest.TestCase):
                     f"Expected exit 0 for {src} -> {dst} with --message",
                 )
                 assert_field(orch, "status", dst)
-                text = orch.read_text(encoding="utf-8")
+                events = artifact_meta.history(
+                    "orc001", project_context=artifact_meta.legacy_context(repo)
+                )
+                history_messages = "\n".join(
+                    str(ev.get("message") or "") for ev in events
+                )
 
                 # 3. Warning emitted to stderr
                 self.assertIn(f"DEMOTED orc001: {src} -> {dst}:", p_msg.stderr)
@@ -486,10 +487,12 @@ class TestOrchestratorStatusGate(unittest.TestCase):
                     self.assertIn("APPROVAL WITHDRAWN", p_msg.stderr)
                     self.assertIn(
                         f"demoted {src} -> {dst}: APPROVAL WITHDRAWN: demoting reason",
-                        text,
+                        history_messages,
                     )
                 else:
-                    self.assertIn(f"demoted {src} -> {dst}: demoting reason", text)
+                    self.assertIn(
+                        f"demoted {src} -> {dst}: demoting reason", history_messages
+                    )
 
                 # 4. If target is draft or to-review, - Readiness: is stripped
                 if dst in ("draft", "to-review"):
@@ -498,28 +501,24 @@ class TestOrchestratorStatusGate(unittest.TestCase):
         # Terminal reopen still refused
         with tempfile.TemporaryDirectory() as td:
             repo = _init_repo(Path(td))
-            p_dir = repo / ".aw" / "records" / "plans" / "executed"
-            orch_path = p_dir / "20261004-tstset-00-orc001-test.ipd.md"
-            orch_path.write_text(
-                RecordBuilder().plan(
-                    title="Test",
-                    when="2026-10-04",
-                    plan_role="orchestrator",
-                    id6="orc001",
-                    set="tstset",
-                    order=0,
-                    status="executed",
-                    priority="medium",
-                    work_kind="chore",
-                    author="test",
-                    highest_e_allocated="01",
-                    scope_paths="none",
-                    item_dependencies="none",
-                    history=["- 2026-10-04 executed (aw ipd finalize): finalized"],
-                    body="## Goal\nx\n\n## Detailed Implementation Checklist (TODO)\n- [ ] E-01 x\n  - Depends on: none\n  - Expected outcome: x\n  - Execution state: performed\n\n## Validation and cross-check (verify before reporting the Set complete)\n- [ ] V-01 validates E-01\n  - Required evidence: x\n  - Observed evidence: pass\n  - Result: pass\n\n## Approval and execution gate\n- None.",
-                    text_only=True,
-                ),
-                encoding="utf-8",
+            RecordBuilder(repo).plan(
+                title="Test",
+                when="2026-10-04",
+                plan_role="orchestrator",
+                id6="orc001",
+                set="tstset",
+                order=0,
+                status="executed",
+                disposition="executed",
+                priority="medium",
+                work_kind="chore",
+                author="test",
+                highest_e_allocated="01",
+                scope_paths="none",
+                item_dependencies="none",
+                history=["- 2026-10-04 executed (aw ipd finalize): finalized"],
+                body="## Goal\nx\n\n## Detailed Implementation Checklist (TODO)\n- [ ] E-01 x\n  - Depends on: none\n  - Expected outcome: x\n  - Execution state: performed\n\n## Validation and cross-check (verify before reporting the Set complete)\n- [ ] V-01 validates E-01\n  - Required evidence: x\n  - Observed evidence: pass\n  - Result: pass\n\n## Approval and execution gate\n- None.",
+                slug="test",
             )
             p_reopen = _run_cli(
                 repo,
@@ -601,7 +600,7 @@ class TestOrchestratorStatusGate(unittest.TestCase):
                 check=False,
             )
             self.assertEqual(proc.returncode, 0)
-            self.assertIn("- Status: draft", proc.stdout)
+            self.assertIn("status: draft", proc.stdout)
 
 
 if __name__ == "__main__":

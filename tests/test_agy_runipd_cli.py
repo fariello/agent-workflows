@@ -17,7 +17,7 @@ from contextlib import redirect_stderr, redirect_stdout
 from pathlib import Path
 from unittest import mock
 
-from agent_workflows import agy_runipd, cli, render_stream, runner_shared
+from agent_workflows import agy_runipd, artifact_meta, cli, render_stream, runner_shared
 from tests import support
 from tests.repo_template import copy_template_repo
 from tests.test_oc_runipd import _CONFORMING_PLAN
@@ -69,13 +69,14 @@ class AgyRunipdCliTests(unittest.TestCase):
 # --- driverfin-01 (p7peqf): agy driver self-finalize (aw ipd begin before + aw ipd finalize after) ---
 
 
-def _conforming_plan_text(
+def _write_conforming_plan(
+    repo: Path,
     *,
     id6: str = "agy001",
     order: int = 1,
     scope_paths: str = "src/",
     from_backlog: str | None = None,
-) -> str:
+) -> Path:
     body = (
         "## Goal\n\n"
         "Demo goal sentence.\n\n"
@@ -121,37 +122,37 @@ def _conforming_plan_text(
     extra = {}
     if from_backlog is not None:
         extra["from_backlog"] = from_backlog
-    return str(
-        RecordBuilder().plan(
-            title="Demo self-finalize",
-            when="2026-08-28",
-            plan_role="child",
-            status="approved",
-            set="demo",
-            order=order,
-            priority="medium",
-            work_kind="chore",
-            author="test",
-            id6=id6,
-            scope_paths=scope_paths,
-            item_dependencies="none",
-            approval="2026-08-28, recorded via aw ipd set: status set to approved",
-            readiness="go-pending-approval",
-            history=[
-                "- 2026-08-28 approved (aw set): status set to approved",
-                "- 2026-08-28 /plan-review (test): APPROVE",
-                "- 2026-08-28 draft (test): created.",
-            ],
-            body=body,
-            raw_fields={
-                "Concern": "demo concern for the self-finalize test.",
-                "Scope": "demo scope.",
-                "Highest E allocated": "01",
-            },
-            text_only=True,
-            **extra,
-        )
+    plan = RecordBuilder(repo).plan(
+        title="Demo self-finalize",
+        when="2026-08-28",
+        slug="demo",
+        plan_role="child",
+        status="approved",
+        set="demo",
+        order=order,
+        priority="medium",
+        work_kind="chore",
+        author="test",
+        id6=id6,
+        scope_paths=scope_paths,
+        item_dependencies="none",
+        approval="2026-08-28, recorded via aw ipd set: status set to approved",
+        readiness="go-pending-approval",
+        history=[
+            "- 2026-08-28 approved (aw set): status set to approved",
+            "- 2026-08-28 /plan-review (test): APPROVE",
+            "- 2026-08-28 draft (test): created.",
+        ],
+        body=body,
+        raw_fields={
+            "Concern": "demo concern for the self-finalize test.",
+            "Scope": "demo scope.",
+            "Highest E allocated": "01",
+        },
+        **extra,
     )
+    assert isinstance(plan, Path)
+    return plan
 
 
 def _init_repo_with_conforming_plan(repo: Path, id6: str = "agy001") -> Path:
@@ -159,10 +160,7 @@ def _init_repo_with_conforming_plan(repo: Path, id6: str = "agy001") -> Path:
     (repo / ".gitignore").write_text(
         ".aw/state/\n.aw/worktrees/\n.aw/records/runs/\n", encoding="utf-8"
     )
-    pending = repo / ".aw" / "records" / "plans" / "pending"
-    pending.mkdir(parents=True, exist_ok=True)
-    plan = pending / f"20260828-demo-01-{id6}-demo.ipd.md"
-    plan.write_text(_CONFORMING_PLAN.format(id6=id6), encoding="utf-8")
+    plan = _write_conforming_plan(repo, id6=id6)
     subprocess.run(["git", "add", "-A"], cwd=repo, check=True)
     subprocess.run(["git", "commit", "-qm", "initial"], cwd=repo, check=True)
     return plan
@@ -525,13 +523,9 @@ class AgySelfFinalizeTests(unittest.TestCase):
             (repo / "docs").mkdir(parents=True, exist_ok=True)
             (repo / "docs" / "A.spec.md").write_text("# Spec A\n", encoding="utf-8")
 
-            plan_text = _conforming_plan_text(
-                id6="agy001", scope_paths="docs/A.spec.md"
+            plan = _write_conforming_plan(
+                repo, id6="agy001", scope_paths="docs/A.spec.md"
             )
-            pending = repo / ".aw" / "records" / "plans" / "pending"
-            pending.mkdir(parents=True, exist_ok=True)
-            plan = pending / "20260828-demo-01-agy001-demo.ipd.md"
-            plan.write_text(plan_text, encoding="utf-8")
             subprocess.run(["git", "add", "-A"], cwd=repo, check=True)
             subprocess.run(["git", "commit", "-qm", "initial"], cwd=repo, check=True)
 
@@ -1369,30 +1363,20 @@ class AgyFailClosedIntegrationGuardTests(unittest.TestCase):
             self.assertNotIn("aw oc run", subject)
 
     def _setup_backlog_and_two_carriers(self, repo: Path):
-        bdir = repo / ".aw" / "records" / "backlog" / "graduated"
-        bdir.mkdir(parents=True, exist_ok=True)
-        bitem = bdir / "20260928-1200-01-bg0001-test.backlog.md"
-        bitem.write_text(
-            RecordBuilder().backlog(
-                id6="bg0001",
-                status="graduated",
-                priority="medium",
-                work_kind="chore",
-                text_only=True,
-            ),
-            encoding="utf-8",
+        bitem = RecordBuilder(repo).backlog(
+            id6="bg0001",
+            when="2026-09-28",
+            set="bg0001",
+            order=1,
+            slug="test",
+            status="graduated",
+            priority="medium",
+            work_kind="chore",
         )
+        assert isinstance(bitem, Path)
 
-        pdir = repo / ".aw" / "records" / "plans" / "pending"
-        pdir.mkdir(parents=True, exist_ok=True)
-
-        p1_text = _conforming_plan_text(id6="agy001", order=1, from_backlog="bg0001")
-        p1 = pdir / "20260828-demo-01-agy001-demo.ipd.md"
-        p1.write_text(p1_text, encoding="utf-8")
-
-        p2_text = _conforming_plan_text(id6="agy002", order=2, from_backlog="bg0001")
-        p2 = pdir / "20260828-demo-02-agy002-demo.ipd.md"
-        p2.write_text(p2_text, encoding="utf-8")
+        p1 = _write_conforming_plan(repo, id6="agy001", order=1, from_backlog="bg0001")
+        p2 = _write_conforming_plan(repo, id6="agy002", order=2, from_backlog="bg0001")
 
         subprocess.run(["git", "add", "-A"], cwd=repo, check=True)
         subprocess.run(
@@ -1442,7 +1426,23 @@ class AgyFailClosedIntegrationGuardTests(unittest.TestCase):
             # Sibling carrier moves to executed
             edir = repo / ".aw" / "records" / "plans" / "executed"
             edir.mkdir(parents=True, exist_ok=True)
-            p2.rename(edir / p2.name)
+            p2_exec = edir / p2.name
+            p2.rename(p2_exec)
+            artifact_meta.append(
+                "agy002",
+                [
+                    {
+                        "op": "transition",
+                        "from": "approved",
+                        "to": "executed",
+                        "path": f"plans/executed/{p2.name}",
+                    },
+                    {"op": "unset", "fields": ["approval"]},
+                ],
+                project_context=artifact_meta.legacy_context(repo),
+                actor={"tool": "test"},
+                dry_run=False,
+            )
             subprocess.run(["git", "add", "-A"], cwd=repo, check=True)
             subprocess.run(
                 ["git", "commit", "-qm", "sibling executed"], cwd=repo, check=True
@@ -1525,32 +1525,24 @@ class AgyFullAutoApprovalTests(unittest.TestCase):
     def test_structured_readiness_decides_and_prose_does_not(self):
         with tempfile.TemporaryDirectory() as t:
             root = Path(t)
-            clear = root / "clear.ipd.md"
-            clear.write_text(
-                RecordBuilder().plan(
-                    id6="agy010",
-                    status="reviewed",
-                    readiness="go-pending-approval",
-                    history=["- 2026-08-29 /plan-review (agy): APPROVE; PR-001"],
-                    text_only=True,
-                ),
-                encoding="utf-8",
+            clear = RecordBuilder(root).plan(
+                id6="agy010",
+                status="reviewed",
+                readiness="go-pending-approval",
+                history=["- 2026-08-29 /plan-review (agy): APPROVE; PR-001"],
             )
+            assert isinstance(clear, Path)
             self.assertTrue(agy_runipd.is_plan_review_approved(clear))
 
-            refuse = root / "refuse.ipd.md"
-            refuse.write_text(
-                RecordBuilder().plan(
-                    id6="agy011",
-                    status="reviewed",
-                    readiness="no-go",
-                    history=[
-                        "- 2026-08-29 /plan-review (agy): APPROVE. Readiness: GO - PENDING HUMAN APPROVAL."
-                    ],
-                    text_only=True,
-                ),
-                encoding="utf-8",
+            refuse = RecordBuilder(root).plan(
+                id6="agy011",
+                status="reviewed",
+                readiness="no-go",
+                history=[
+                    "- 2026-08-29 /plan-review (agy): APPROVE. Readiness: GO - PENDING HUMAN APPROVAL."
+                ],
             )
+            assert isinstance(refuse, Path)
             self.assertFalse(agy_runipd.is_plan_review_approved(refuse))
 
     def test_set_plan_approved_uses_auto_approved_and_never_by_human(self):
@@ -2576,39 +2568,31 @@ class AgyDependencyPathsAreSharedTests(unittest.TestCase):
 
         with tempfile.TemporaryDirectory() as t:
             repo = Path(t) / "repo"
-            pending = repo / ".aw" / "records" / "plans" / "pending"
-            pending.mkdir(parents=True)
-            (pending / "20260908-demo-00-orch00-x.ipd.md").write_text(
-                RecordBuilder().plan(
-                    title="orch",
-                    when="2026-09-08",
-                    plan_role="orchestrator",
-                    scope_paths="x.py",
-                    item_dependencies="none",
-                    status="approved",
-                    set="demo",
-                    order=0,
-                    id6="orch00",
-                    body="## Children\n\n| Order | Id | Title |\n|---|---|---|\n| 01 | child1 | c |",
-                    text_only=True,
-                ),
-                encoding="utf-8",
+            RecordBuilder(repo).plan(
+                title="orch",
+                when="2026-09-08",
+                plan_role="orchestrator",
+                scope_paths="x.py",
+                item_dependencies="none",
+                status="approved",
+                set="demo",
+                order=0,
+                id6="orch00",
+                slug="x",
+                body="## Children\n\n| Order | Id | Title |\n|---|---|---|\n| 01 | child1 | c |",
             )
-            (pending / "20260908-demo-01-child1-x.ipd.md").write_text(
-                RecordBuilder().plan(
-                    title="child",
-                    when="2026-09-08",
-                    plan_role="child",
-                    scope_paths="x.py",
-                    item_dependencies="none",
-                    status="approved",
-                    set="demo",
-                    order=1,
-                    id6="child1",
-                    body="## Goal\ng",
-                    text_only=True,
-                ),
-                encoding="utf-8",
+            RecordBuilder(repo).plan(
+                title="child",
+                when="2026-09-08",
+                plan_role="child",
+                scope_paths="x.py",
+                item_dependencies="none",
+                status="approved",
+                set="demo",
+                order=1,
+                id6="child1",
+                slug="x",
+                body="## Goal\ng",
             )
             orch = {
                 "id6": "orch00",

@@ -1,15 +1,13 @@
-- Id: t90xwx
-- Status: open
-- Set: t90xwx
-- Work-Kind: followup
-- Priority: medium
-- Summary: Convert inline legacy backlog fixture in tests/test_partition_set_cohesion.py (commit 284f9b6f9) onto RecordBuilder
-- Short-Description: Convert inline legacy backlog fixture in tests/test_partition_set_cohesion.py (commit 284f9b6f9) onto RecordBuilder
-
+---
+id: t90xwx
+status: open
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/t90xwx.jsonl; use `aw show t90xwx`; agents read .aw/AGENT_QUICKSTART.md -->
 > Write and proofread this backlog item per the technical writing standard, `.aw/system/workflows/technical-writing/technical-writing.md` (`.agents/workflows/technical-writing/technical-writing.md` in a legacy-layout install), including requirement 12 (diagrams).
 
-## Workflow history
-- 2026-11-22 created (aw backlog): Convert inline legacy backlog fixture in tests/test_partition_set_cohesion.py (commit 284f9b6f9) onto RecordBuilder
+## Summary
+
+Convert inline legacy backlog fixture in tests/test_partition_set_cohesion.py (commit 284f9b6f9) onto RecordBuilder
 
 ## Context
 

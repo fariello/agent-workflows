@@ -1,10 +1,9 @@
+---
+subject: tb63qv
+subject_type: ipd
+---
+<!-- aw-managed: review metadata lives in .aw/records/meta/tb63qv.jsonl; use aw show tb63qv; agents read .aw/AGENT_QUICKSTART.md -->
 # Review findings: plan tb63qv
-
-- Subject-Id: tb63qv
-- Subject-Type: ipd
-- Reviewed-At: 2026-09-18
-- Reviewer: opencode/its_direct-pt3-claude-opus-5-1m-us
-- Verdict: APPROVE WITH REVISIONS APPLIED
 
 ## Round 1
 

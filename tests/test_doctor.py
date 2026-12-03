@@ -91,6 +91,10 @@ class DoctorTests(unittest.TestCase):
         self.assertEqual(data.get("exit"), 1)
 
     def test_untracked_dir_excluded_by_default(self) -> None:
+        (self.root / ".aw" / "config").mkdir(parents=True, exist_ok=True)
+        (self.root / ".aw" / "config" / "project.json").write_text(
+            '{"metadata_schema": 2}\n', encoding="utf-8"
+        )
         pdir = self.root / ".aw" / "records" / "prompts" / "untracked"
         pdir.mkdir(parents=True)
         (pdir / "bad-name.md").write_text("# Bad\n", encoding="utf-8")

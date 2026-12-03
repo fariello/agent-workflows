@@ -1,11 +1,13 @@
+---
+subject: h3bjue
+subject_type: ipd
+---
+<!-- aw-managed: review metadata lives in .aw/records/meta/h3bjue.jsonl; use aw show h3bjue; agents read .aw/AGENT_QUICKSTART.md -->
 # Review: pin the approval-gate corpus test to named id6s, child h3bjue (Set gatepin)
 
-- Subject-Id: h3bjue
-- Subject-Type: ipd
-- Reviewed-At: 2026-09-10
-- Reviewer: opencode its_direct/pt3-claude-opus-5-1m-us
-- Verdict: APPROVE WITH REVISIONS APPLIED
-- Readiness: go-pending-approval
+## Readiness
+
+go-pending-approval
 
 ## Round 1
 

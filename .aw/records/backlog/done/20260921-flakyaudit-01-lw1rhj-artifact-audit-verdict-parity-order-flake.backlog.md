@@ -1,14 +1,8 @@
-- Id: lw1rhj
-- Status: done
-- Set: flakyaudit
-- Priority: low
-- Work-Kind: bug
-- Summary: test_artifact_audit VerdictParityTests::test_four_verdict_shapes failed once under random ordering and did not reproduce in four subsequent full runs
-
-## Workflow history
-- 2026-09-25 done (aw set): OBSOLETE at 877545fc, closed during graduate-top10 triage: moot: tests/test_artifact_audit.py deleted in 19313eed
-- 2026-09-21 created (aw backlog): test_artifact_audit VerdictParityTests::test_four_verdict_shapes failed once under random ordering and did not reproduce in four subsequent full runs
-
+---
+id: lw1rhj
+status: done
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/lw1rhj.jsonl; use `aw show lw1rhj`; agents read .aw/AGENT_QUICKSTART.md -->
 OBSERVED ONCE 2026-09-21 during plan fqnj8k's validation, at HEAD ef640388 plus that plan's attention.py/cli.py/test_attention.py changes.
 
 THE OBSERVATION, stated exactly. One bare `python3 -m pytest` run reported:
@@ -24,3 +18,7 @@ WHY IT IS STILL WORTH FILING. `pyproject.toml` addopts enables `-n auto --dist=w
 WHAT THE TEST DOES, as a starting point: `test_four_verdict_shapes` builds a tmpdir repo with four plan files and asserts `artifact_audit.audit_artifact` returns clean / location-mismatch / status-mismatch / missing-entirely. It takes no repo-root argument from the ambient environment and uses `tempfile.TemporaryDirectory`, so a naive read suggests it is isolated; the failure says otherwise, so the isolation claim needs checking rather than assuming (candidates: a module-level cache in `artifact_audit` or its resolver, a shared id6 registry, or cwd leakage from a concurrently-running test).
 
 HOW TO HUNT IT: run the suite with a FIXED seed sweep (`-p randomly --randomly-seed=<n>`) until it reproduces, then bisect with `-p no:randomly` plus an explicit test order. Capture the assertion text when it does.
+
+## Summary
+
+test_artifact_audit VerdictParityTests::test_four_verdict_shapes failed once under random ordering and did not reproduce in four subsequent full runs

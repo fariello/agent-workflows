@@ -12,8 +12,6 @@ from pathlib import Path
 from unittest.mock import patch
 
 from agent_workflows import cli
-from agent_workflows import research_cmd as C
-from agent_workflows import research_contract as R
 from tests.record_builder import RecordBuilder
 
 
@@ -21,60 +19,37 @@ class CliFindResearchStatusTests(unittest.TestCase):
     def setUp(self):
         self.temp_dir = tempfile.mkdtemp(prefix="aw_test_cli_find_")
         self.repo_root = Path(self.temp_dir)
-        rroot = self.repo_root / ".aw" / "records" / "research"
-        rroot.mkdir(parents=True, exist_ok=True)
+        rb = RecordBuilder(self.repo_root)
 
         # 1. Statusless research-prompt
-        name_prompt = R.format_name(
-            R.ResearchName(
-                date="20260924",
-                set_id="testset",
-                order="00",
-                id6="prm001",
-                slug="test-prompt",
-                model=None,
-                kind="research-prompt",
-            )
-        )
-        content_prompt = C.build_frontmatter(
+        rb.research(
             id6="prm001",
-            created="20260924",
-            set_id="testset",
-            order="00",
+            when="2026-09-24",
+            set="testset",
+            order=0,
             topic=["t"],
-            model=None,
-            kind="research-prompt",
+            model="",
+            research_kind="research-prompt",
             status=None,
             outcome="none-yet",
             summary="prompt summary",
+            slug="test-prompt",
         )
-        (rroot / name_prompt).write_text(content_prompt, encoding="utf-8")
 
         # 2. Todo research-report
-        name_report = R.format_name(
-            R.ResearchName(
-                date="20260924",
-                set_id="testset",
-                order="01",
-                id6="rpt001",
-                slug="test-report",
-                model=None,
-                kind="research-report",
-            )
-        )
-        content_report = C.build_frontmatter(
+        rb.research(
             id6="rpt001",
-            created="20260924",
-            set_id="testset",
-            order="01",
+            when="2026-09-24",
+            set="testset",
+            order=1,
             topic=["t"],
-            model=None,
-            kind="research-report",
+            model="",
+            research_kind="research-report",
             status="todo",
             outcome="none-yet",
             summary="report summary",
+            slug="test-report",
         )
-        (rroot / name_report).write_text(content_report, encoding="utf-8")
 
     def tearDown(self):
         shutil.rmtree(self.temp_dir, ignore_errors=True)
@@ -126,18 +101,13 @@ class CliFindExitMatrixTests(unittest.TestCase):
     def setUp(self):
         self.temp_dir = tempfile.mkdtemp(prefix="aw_test_find_matrix_")
         self.repo_root = Path(self.temp_dir)
-        plans_dir = self.repo_root / ".aw" / "records" / "plans" / "pending"
-        plans_dir.mkdir(parents=True, exist_ok=True)
-        plan_file = plans_dir / "20260929-testplan-01-pln001-sample.ipd.md"
-        plan_file.write_text(
-            RecordBuilder().plan(
-                title="Sample",
-                id6="pln001",
-                status="approved",
-                set="testplan",
-                text_only=True,
-            ),
-            encoding="utf-8",
+        RecordBuilder(self.repo_root).plan(
+            title="Sample",
+            when="2026-09-29",
+            slug="sample",
+            id6="pln001",
+            status="approved",
+            set="testplan",
         )
         self.empty_repo = self.repo_root / "empty_repo"
         self.empty_repo.mkdir(parents=True, exist_ok=True)
@@ -236,25 +206,21 @@ class CliFindVocabularyAndMatchFactsTests(unittest.TestCase):
     def setUp(self):
         self.temp_dir = tempfile.mkdtemp(prefix="aw_test_find_vocab_")
         self.repo_root = Path(self.temp_dir)
-        plans_dir = self.repo_root / ".aw" / "records" / "plans" / "pending"
-        plans_dir.mkdir(parents=True, exist_ok=True)
-        (plans_dir / "20260929-testplan-01-pln001-sample.ipd.md").write_text(
-            RecordBuilder().plan(
-                title="Sample",
-                id6="pln001",
-                status="approved",
-                set="testplan",
-                text_only=True,
-            ),
-            encoding="utf-8",
+        rb = RecordBuilder(self.repo_root)
+        rb.plan(
+            title="Sample",
+            when="2026-09-29",
+            slug="sample",
+            id6="pln001",
+            status="approved",
+            set="testplan",
         )
-        bkl_dir = self.repo_root / ".aw" / "records" / "backlog" / "open"
-        bkl_dir.mkdir(parents=True, exist_ok=True)
-        (bkl_dir / "20260929-setbkl-01-bkl001-item.backlog.md").write_text(
-            RecordBuilder().backlog(
-                id6="bkl001", status="open", set="setbkl", text_only=True
-            ),
-            encoding="utf-8",
+        rb.backlog(
+            id6="bkl001",
+            when="2026-09-29",
+            slug="item",
+            status="open",
+            set="setbkl",
         )
 
     def tearDown(self):
@@ -317,17 +283,13 @@ class CliFindRefusalSurfacesTests(unittest.TestCase):
     def setUp(self):
         self.temp_dir = tempfile.mkdtemp(prefix="aw_test_find_surfaces_")
         self.repo_root = Path(self.temp_dir)
-        plans_dir = self.repo_root / ".aw" / "records" / "plans" / "pending"
-        plans_dir.mkdir(parents=True, exist_ok=True)
-        (plans_dir / "20260929-testplan-01-pln001-sample.ipd.md").write_text(
-            RecordBuilder().plan(
-                title="Sample",
-                id6="pln001",
-                status="approved",
-                set="testplan",
-                text_only=True,
-            ),
-            encoding="utf-8",
+        RecordBuilder(self.repo_root).plan(
+            title="Sample",
+            when="2026-09-29",
+            slug="sample",
+            id6="pln001",
+            status="approved",
+            set="testplan",
         )
 
     def tearDown(self):

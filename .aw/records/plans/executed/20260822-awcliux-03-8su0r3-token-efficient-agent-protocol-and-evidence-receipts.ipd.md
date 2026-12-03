@@ -1,22 +1,17 @@
+---
+id: 8su0r3
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/8su0r3.jsonl; use `aw show 8su0r3`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Token-Efficient Agent Protocol and Evidence Receipts
 
-- Date: 2026-08-22
-- Kind: child
-- Concern: Give coding agents deterministic, concise, evidence-bearing output.
-- Scope: Agent schema, receipts, budgets, errors, and examples; no vendor-specific dialect.
-- Status: executed
-- Set: awcliux
-- Order: 3
-- Highest E allocated: 03
-- Author: OpenAI
-- Id: 8su0r3
+## Concern
 
-## Workflow history
-- 2026-08-23 approved (aw set): status set to approved
+Give coding agents deterministic, concise, evidence-bearing output.
 
-- 2026-08-22 draft (OpenAI): created from agent/pipe output audit.
-- 2026-08-22 /plan-review (opencode its_direct/pt3-claude-opus-4.8-1m-us): APPROVE WITH REVISIONS APPLIED; PR-001 (Drift/spec-1525-01 reconciliation + Order 01 versioning cross-ref), PR-002 (repo-relative sanitizer-clean path/evidence fields), PR-003 (execution contract), PR-004 (V-02/V-03 concrete evidence + V-01 sanitizer test), PR-005 (schema-versioning owned by Order 01), PR-006 (fixed attention findings example exit 0->1), Status draft->reviewed.
-- 2026-08-22 executed (opencode (its_direct/pt3-claude-opus-4.8-1m-us)): E-01..E-03 executed via agy/Gemini (committed 9724d08 code + 18ce4d6/003f581 E-V evidence: agent_schema.py aw.agent/v1 + evidence receipts + token budgets, renderers.py/result_types.py, extended docs/cli-output-contract.md with the agent protocol reference, tests). agy fully marked E/V this run. opencode independently verified: 3 new test modules pass, full suite 1938 passed 1 skipped (pytest rc=0), V-01..V-03 pass. Terminal transition to executed/.
+## Scope
+
+Agent schema, receipts, budgets, errors, and examples; no vendor-specific dialect.
 
 ## Goal
 
@@ -28,7 +23,7 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
 
 ### Material change 1: Compact records
 
-- [x] E-01 Define `aw.agent/v1` JSONL with closed record kinds and required fields; use one result for bounded output and summary-plus-items only for streams. This schema is the machine convention that supersedes the existing `Drift`/`render_agent_drift`/`drift_exit_code` convention (`agent_workflows/artifact_core.py:247-266`) mandated by implemented spec `20260818-1525-01` G6; adopt the `Drift`-relationship decision frozen in Order 01 (hd3kln) E-03 and the schema-versioning mechanism frozen in Order 01 E-03 (the `schema:"aw.agent/v1"` tag and how a future `v2` is introduced) rather than re-deciding them here. All path-valued fields MUST be repo-relative and normalized (never absolute home paths, usernames, or hostnames) so records pass `aw sanitize --agent` when logged or pasted.
+- [x] E-01 Define `aw.agent/v1` JSONL with closed record kinds and required fields; use one result for bounded output and summary-plus-items only for streams. This schema is the machine convention that supersedes the existing `Drift`/`render_agent_drift`/`drift_exit_code` convention (`agent_workflows/artifact_core.py:247-266`) mandated by implemented spec `20260818-syhlhc-01` G6; adopt the `Drift`-relationship decision frozen in Order 01 (hd3kln) E-03 and the schema-versioning mechanism frozen in Order 01 E-03 (the `schema:"aw.agent/v1"` tag and how a future `v2` is introduced) rather than re-deciding them here. All path-valued fields MUST be repo-relative and normalized (never absolute home paths, usernames, or hostnames) so records pass `aw sanitize --agent` when logged or pasted.
   - Depends on: none
   - Expected outcome: every command emits schema-valid, ANSI-free, sanitizer-clean records under exactly one machine convention.
   - Execution state: performed
@@ -90,7 +85,7 @@ Schema-test every kind; fuzz paths; assert ordering, stable bytes, and size; cov
 
 ## Spec / documentation sync
 
-Publish schema, compatibility promise, exits, streams, examples, and “consume records; do not infer completion.” State that this schema SUPERSEDES the `Drift`/`drift_exit_code` machine convention required by implemented spec `20260818-1525-01` G6; Order 05 (e8hu4s) updates or supersedes that spec via `aw specs` so the repository does not carry two conflicting machine conventions.
+Publish schema, compatibility promise, exits, streams, examples, and “consume records; do not infer completion.” State that this schema SUPERSEDES the `Drift`/`drift_exit_code` machine convention required by implemented spec `20260818-syhlhc-01` G6; Order 05 (e8hu4s) updates or supersedes that spec via `aw specs` so the repository does not carry two conflicting machine conventions.
 
 ## Open questions
 

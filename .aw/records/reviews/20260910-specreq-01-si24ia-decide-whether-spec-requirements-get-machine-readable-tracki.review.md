@@ -1,11 +1,13 @@
+---
+subject: si24ia
+subject_type: ipd
+---
+<!-- aw-managed: review metadata lives in .aw/records/meta/si24ia.jsonl; use aw show si24ia; agents read .aw/AGENT_QUICKSTART.md -->
 # Review: decide whether spec requirements get machine-readable tracking, child si24ia (Set specreq)
 
-- Subject-Id: si24ia
-- Subject-Type: ipd
-- Reviewed-At: 2026-09-10
-- Reviewer: opencode its_direct/pt3-claude-opus-5-1m-us
-- Verdict: APPROVE WITH REVISIONS APPLIED
-- Readiness: go-pending-approval
+## Readiness
+
+go-pending-approval
 
 ## Round 1
 

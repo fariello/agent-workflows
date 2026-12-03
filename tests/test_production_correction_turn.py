@@ -23,9 +23,11 @@ from unittest import mock
 
 from agent_workflows import (
     agy_runipd,
+    artifact_meta as _meta,
     oc_runipd,
     runner_shared as rs,
 )
+from agent_workflows.migrations import chain as _chain
 from tests.record_builder import RecordBuilder, assert_field, assert_no_field
 
 _HOSTS = (("oc", oc_runipd), ("agy", agy_runipd))
@@ -35,8 +37,9 @@ def _make_test_repo(path: Path) -> Path:
     from tests.repo_template import copy_template_repo
 
     copy_template_repo(path)
+    _chain.write_metadata_schema(path, 2)
     (path / "README.md").write_text("# Test Repo\n", encoding="utf-8")
-    subprocess.run(["git", "add", "README.md"], cwd=path, check=True)
+    subprocess.run(["git", "add", "-A"], cwd=path, check=True)
     subprocess.run(["git", "commit", "-qm", "initial commit"], cwd=path, check=True)
     return path
 
@@ -103,7 +106,17 @@ Validation-state rule: inspect evidence.
 ## Approval and execution gate
 - None.
 """
-    content = RecordBuilder().plan(
+    meta_log = repo / ".aw" / "records" / "meta" / f"{id6}.jsonl"
+    if meta_log.exists():
+        ctx = _meta.legacy_context(repo)
+        st = _meta.read(id6, project_context=ctx)
+        events: list[dict[str, Any]] = []
+        if st.status != status:
+            events.append({"op": "transition", "from": st.status, "to": status})
+        if events:
+            _meta.append(id6, events, project_context=ctx, actor={"tool": "test"})
+        return file_path
+    built = RecordBuilder(repo).plan(
         id6=id6,
         plan_role="child",
         title=f"Test Child Plan {id6}",
@@ -123,11 +136,9 @@ Validation-state rule: inspect evidence.
         history=[f"- 2026-10-04 {status} (test): created."],
         raw_fields={"Concern": "Test child concern.", "Scope": "Test child scope."},
         body=body,
-        text_only=True,
     )
-    assert isinstance(content, str)
-    file_path.write_text(content, encoding="utf-8")
-    return file_path
+    assert isinstance(built, Path)
+    return built
 
 
 def _write_orchestrator_plan(
@@ -217,7 +228,26 @@ def _write_orchestrator_plan(
             "",
         ]
     )
-    content = RecordBuilder().plan(
+    meta_log = repo / ".aw" / "records" / "meta" / f"{id6}.jsonl"
+    if meta_log.exists():
+        ctx = _meta.legacy_context(repo)
+        st = _meta.read(id6, project_context=ctx)
+        events: list[dict[str, Any]] = []
+        if st.status != status:
+            events.append({"op": "transition", "from": st.status, "to": status})
+        if readiness is not None and st.fields.get("readiness") != readiness:
+            events.append(
+                {
+                    "op": "review",
+                    "review_kind": "gate",
+                    "round": 1,
+                    "readiness": readiness,
+                }
+            )
+        if events:
+            _meta.append(id6, events, project_context=ctx, actor={"tool": "test"})
+        return file_path
+    built = RecordBuilder(repo).plan(
         id6=id6,
         plan_role="orchestrator",
         title=f"Test Orchestrator {id6}",
@@ -241,11 +271,9 @@ def _write_orchestrator_plan(
             "Scope": "Test orchestrator scope.",
         },
         body="\n".join(body_lines),
-        text_only=True,
     )
-    assert isinstance(content, str)
-    file_path.write_text(content, encoding="utf-8")
-    return file_path
+    assert isinstance(built, Path)
+    return built
 
 
 def _patch_host_agent(module: Any, agent_fn: Any) -> Any:
@@ -460,9 +488,7 @@ class TestProductionCorrectionTurn(unittest.TestCase):
                     )
                     self.assertEqual(len(bkl_files), 1)
                     self.assertIn("/graduated/", str(bkl_files[0]).replace("\\", "/"))
-                    self.assertIn(
-                        "- Status: graduated", bkl_files[0].read_text(encoding="utf-8")
-                    )
+                    assert_field(bkl_files[0], "status", "graduated")
 
                     # Assert correction recorded in attempts
                     corrections = [
@@ -586,9 +612,7 @@ class TestProductionCorrectionTurn(unittest.TestCase):
                     )
                     self.assertEqual(len(bkl_files), 1)
                     self.assertIn("/open/", str(bkl_files[0]).replace("\\", "/"))
-                    self.assertIn(
-                        "- Status: open", bkl_files[0].read_text(encoding="utf-8")
-                    )
+                    assert_field(bkl_files[0], "status", "open")
 
                     # Refusal names turns spent
                     refusal = item.get("refusal") or {}
@@ -1286,6 +1310,136 @@ class TestProductionCorrectionTurn(unittest.TestCase):
                     else:
                         self.assertEqual(corr_kw.get("session_id"), "session-c-123")
                         self.assertFalse(corr_kw.get("use_continue", True))
+
+    def test_e03_review_orchestrator_record_missing_outcome_c_isolated(self) -> None:
+        """Isolated worktree regression: Outcome (c) correction promotes reviewed and integrates onto main."""
+        for host_label, mod in _HOSTS:
+            with self.subTest(host=host_label):
+                with tempfile.TemporaryDirectory() as td:
+                    repo = _make_test_repo(Path(td))
+                    (repo / ".gitignore").write_text(
+                        ".aw/state/\n.aw/records/runs/\n.aw/worktrees/\n",
+                        encoding="utf-8",
+                    )
+                    _write_orchestrator_plan(
+                        repo,
+                        id6="orci01",
+                        setid="setiso",
+                        status="to-review",
+                        child_rows=[
+                            (
+                                "01",
+                                "chd001",
+                                ".aw/records/plans/pending/20261004-setiso-01-chd001-test-child.ipd.md",
+                            ),
+                        ],
+                    )
+                    _write_child_plan(repo, id6="chd001", setid="setiso")
+                    subprocess.run(
+                        ["git", "add", ".gitignore", ".aw/records"],
+                        cwd=repo,
+                        check=True,
+                    )
+                    subprocess.run(
+                        ["git", "commit", "-qm", "add plans"], cwd=repo, check=True
+                    )
+
+                    run_id = f"run-{host_label}-iso-c"
+                    cmd = [
+                        "start",
+                        "orci01",
+                        "--action",
+                        "review",
+                        "--repo",
+                        str(repo),
+                        "--run-id",
+                        run_id,
+                        "--retry-budget",
+                        "2",
+                    ]
+                    args = mod.build_parser().parse_args(cmd)
+                    buf = io.StringIO()
+                    with (
+                        contextlib.redirect_stdout(buf),
+                        contextlib.redirect_stderr(buf),
+                    ):
+                        run_dir = mod.initialize_run(args)
+
+                    turn_counter = [0]
+
+                    def fake_agent_iso(
+                        state: Any,
+                        rdir: Any,
+                        item: Any,
+                        plan_path: Any,
+                        prompt_path: Any,
+                        attempt_no: Any,
+                        **kwargs: Any,
+                    ) -> tuple[int, str, Path, list[str]]:
+                        turn_counter[0] += 1
+                        target = Path(kwargs.get("work_dir") or state["repo"])
+                        if turn_counter[0] == 1:
+                            # Turn 1 completes the review record (positive evidence +
+                            # readiness attestation) while leaving status to-review
+                            # before the coverage record exists.
+                            RecordBuilder(target).review(
+                                "orci01",
+                                subject_type="ipd",
+                                set="setiso",
+                                order=0,
+                                slug="test-orch",
+                                when="2026-10-04",
+                                reviewer="test-reviewer",
+                                verdict="APPROVE WITH REVISIONS APPLIED",
+                                review_kind="gate",
+                                readiness="go-pending-approval",
+                            )
+                        else:
+                            subprocess.run(
+                                [
+                                    "python3",
+                                    "-m",
+                                    "agent_workflows",
+                                    "ipd",
+                                    "set",
+                                    "reviewed",
+                                    "orci01",
+                                    "--message",
+                                    "coverage present",
+                                    "--yes",
+                                    "--dir",
+                                    str(target),
+                                ],
+                                check=True,
+                            )
+                        return 0, "session-iso-123", rdir / "log.txt", ["cmd"]
+
+                    with (
+                        _patch_host_agent(mod, fake_agent_iso),
+                        mock.patch.object(
+                            rs, "ask_orchestrator_probe", _fake_probe_pass
+                        ),
+                    ):
+                        with (
+                            contextlib.redirect_stdout(buf),
+                            contextlib.redirect_stderr(buf),
+                        ):
+                            mod.run_queue(run_dir, retry_incomplete=False)
+
+                    state = json.loads(
+                        (run_dir / "state.json").read_text(encoding="utf-8")
+                    )
+                    item = state["queue"][0]
+                    self.assertEqual(item["status"], "reviewed")
+                    self.assertTrue(item.get("review_integrated"))
+                    self.assertIsNone(item.get("refusal"))
+                    self.assertEqual(rs.review_orchestrator_retry_attempts(item), 1)
+                    plan_p = list(
+                        repo.glob(
+                            ".aw/records/plans/**/20261004-setiso-00-orci01*.ipd.md"
+                        )
+                    )[0]
+                    assert_field(plan_p, "status", "reviewed")
 
     def test_e02_correction_prompt_contents(self) -> None:
         """E-05 (8): Correction prompt contains quoted passage and the 'never delete the checklist' rule."""

@@ -1,16 +1,7 @@
 ---
 id: bao493
-created: 20261016
-set: rq
-order: 02
-topic: [runner, questions, notifications, telegram, signal]
-model: claude-opus-5-5
-kind: research-prompt
-outcome: none-yet
-summary: Upload-ready research prompt: best way to implement two-way Telegram and Signal question/answer channels for aw runners on macOS, Linux and Windows
-consumed-by: []
 ---
-
+<!-- aw-managed: metadata lives in .aw/records/meta/bao493.jsonl; use `aw show bao493`; agents read .aw/AGENT_QUICKSTART.md -->
 # Research task: two-way Telegram and Signal channels for a developer CLI, on macOS, Linux and Windows
 
 You are a research agent with web search. Use it heavily: this task depends on current facts
@@ -18,6 +9,10 @@ You are a research agent with web search. Use it heavily: this task depends on c
 and that you must verify against primary sources rather than recall. For every factual claim that
 drives a recommendation, cite the source (official docs, the project's repository, release notes, or
 issue tracker) and the date or version you checked.
+
+## Summary
+
+Upload-ready research prompt: best way to implement two-way Telegram and Signal question/answer channels for aw runners on macOS, Linux and Windows
 
 ## The codebase under discussion
 

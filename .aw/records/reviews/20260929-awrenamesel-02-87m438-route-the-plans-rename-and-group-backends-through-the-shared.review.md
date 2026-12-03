@@ -1,11 +1,13 @@
+---
+subject: 87m438
+subject_type: ipd
+---
+<!-- aw-managed: review metadata lives in .aw/records/meta/87m438.jsonl; use aw show 87m438; agents read .aw/AGENT_QUICKSTART.md -->
 # Review findings: plan 87m438
 
-- Subject-Id: 87m438
-- Subject-Type: ipd
-- Reviewed-At: 2026-09-29
-- Reviewer: opencode/its_direct/pt3-claude-opus-5-1m-us
-- Verdict: APPROVE WITH REVISIONS APPLIED
-- Readiness: go-pending-approval
+## Readiness
+
+go-pending-approval
 
 ## Round 1
 
@@ -29,9 +31,9 @@ security reason. I re-derived all fourteen findings. ALL CONFIRMED:
   --paths` exits 0 and prints the path. `plans_refs.run_mv` and `plans_refs.plan_set_assign` both call
   `_find_plan_by_id`, an exact `- Id:` equality scan over `plans_dir.rglob("*.md")` with no shape guard.
 - **F-04, the corruption trap.** `clustered_name(date='20260808', set_id='plans-adopter', order=6,
-  id6='20260808-0004-06-migrate-existing-plans.ipd.md', slug='migrate-existing-plans',
+  id6='20260808-plans-adopter-06-7qx7ys-migrate-existing-plans.ipd.md', slug='migrate-existing-plans',
   artifact_type='ipd')` returns
-  `20260808-plans-adopter-06-20260808-0004-06-migrate-existing-plans.ipd.md-migrate-existing-plans.ipd.md`.
+  `20260808-plans-adopter-06-20260808-plans-adopter-06-7qx7ys-migrate-existing-plans.ipd.md-migrate-existing-plans.ipd.md`.
   `run_mv` really does pass `id6=id6` where `id6 = getattr(args,"id","")`.
 - **F-05, the sequencing premise.** `resolve_for_mutation(repo,'plans',<a spec path>)` returns the SPEC with
   `err=None`. `status_set.match_selector`'s docstring independently confirms the mechanism and names the

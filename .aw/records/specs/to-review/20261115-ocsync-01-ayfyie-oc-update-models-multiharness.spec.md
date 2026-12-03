@@ -1,12 +1,13 @@
+---
+id: ayfyie
+status: to-review
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/ayfyie.jsonl; use `aw show ayfyie`; agents read .aw/AGENT_QUICKSTART.md -->
 # Spec: Multi-harness model discovery and default selection for aw oc update-models
 
-- Date: 2026-11-15
-- Status: to-review
-- Id: ayfyie
-- Author: Antigravity
-- Scope: Enhance aw oc update-models to discover models from installed harnesses (agy, claude, codex, kiro), populate opencode.json, and select the default model
-- Work-Kind: feature
-- Set: ocsync
+## Scope
+
+Enhance aw oc update-models to discover models from installed harnesses (agy, claude, codex, kiro), populate opencode.json, and select the default model
 
 ## 0. Terms used in this spec
 
@@ -153,8 +154,3 @@ classDiagram
 3. Passing `--default-model <id>` sets `"model": "<id>"` in `opencode.json`.
 4. Automated tests with mock harness runners verify that absent harnesses are handled gracefully and no subprocess calls fail the run.
 5. All unit tests pass with zero network calls in the test suite.
-
-## Workflow history
-- 2026-11-15 to-review (aw set): complete spec draft for multi-harness update-models
-
-- 2026-11-15 created (aw specs): Enhance aw oc update-models to discover models from installed harnesses (agy, claude, codex, kiro), populate opencode.json, and select the default model

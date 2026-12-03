@@ -1,10 +1,9 @@
+---
+subject: zye6k4
+subject_type: ipd
+---
+<!-- aw-managed: review metadata lives in .aw/records/meta/zye6k4.jsonl; use aw show zye6k4; agents read .aw/AGENT_QUICKSTART.md -->
 # Review findings: plan zye6k4
-
-- Subject-Id: zye6k4
-- Subject-Type: ipd
-- Reviewed-At: 2026-10-07
-- Reviewer: opencode/its_direct/pt3-claude-opus-5.5-1m-us
-- Verdict: APPROVE WITH REVISIONS APPLIED
 
 ## Round 1
 
@@ -16,7 +15,7 @@ clear after.
 Verified:
 - `research_cmd._next_order_for_set` docstring and `return (max(orders) + 1) if orders else 0`; `plan_new` calls it
   after `normalize_kind`; `artifact_adopt.plan_adoption` calls `_rc.plan_new` (F-01, conventions hold).
-- Spec `20260730-2152-01`: naming list "`00` is the originating prompt (Section 4.6)", Section 4.6 "the prompt is
+- Spec `20260730-oho30q-01`: naming list "`00` is the originating prompt (Section 4.6)", Section 4.6 "the prompt is
   `NN=00` of its research set", Section 5.1 "or create a new set at `NN=00`" (F-03 holds).
 - Installer writes research README from `templates/agents-docs-{bucket}-README.md` (`engine.py`).
 - Scratch `private-target` install: new-set report, prompt, singleton findings and `aw adopt --set` all `-00-`;

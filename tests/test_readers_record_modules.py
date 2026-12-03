@@ -25,6 +25,7 @@ from pathlib import Path
 import pytest
 
 from agent_workflows import (
+    artifact_meta,
     completion,
     ipd_set_plan,
     plans_archive,
@@ -32,7 +33,6 @@ from agent_workflows import (
     plans_refs,
     prompts_index,
     research_archive,
-    research_cmd,
     research_contract,
     research_index,
 )
@@ -56,36 +56,42 @@ def _write_plan(
 ) -> Path:
     target_dir = plans_dir / rel_dir
     target_dir.mkdir(parents=True, exist_ok=True)
-    raw_fields: dict[str, str | None] = {}
-    if plan_id is None:
-        raw_fields["Id"] = None
-    if set_raw is None:
-        raw_fields["Set"] = None
-    else:
-        raw_fields["Set"] = set_raw
-    if order is None:
-        raw_fields["Order"] = None
-    if plan_date is None:
-        raw_fields["Date"] = None
-    else:
-        raw_fields["Date"] = plan_date
-    text = str(
-        RecordBuilder().plan(
-            id6=plan_id or "tmp001",
-            title=f"Plan {plan_id or filename}",
-            when="2026-07-01",
-            plan_role=kind,
-            set="alpha",
-            order=order if order is not None else 1,
-            status=status,
-            author="tester",
-            body=body,
-            raw_fields=raw_fields,
-            text_only=True,
-        )
-    )
     path = target_dir / filename
-    path.write_text(text, encoding="utf-8")
+    if plan_id is None:
+        path.write_text(
+            f"# IPD: Plan {filename}\n\n{body}\n",
+            encoding="utf-8",
+        )
+        return path
+
+    ctx, _records_root, _scan_repo = plans_index._meta_context_for_plans_dir(plans_dir)
+    fields: dict[str, object] = {
+        "title": f"Plan {plan_id}",
+        "status": status,
+        "plan_role": kind,
+        "author": "tester",
+    }
+    if set_raw is not None:
+        fields["set"] = set_raw.split()[0]
+    if order is not None:
+        fields["order"] = int(order)
+    if (
+        plan_date is not None
+        and len(plan_date) == 10
+        and plan_date[4] == "-"
+        and plan_date[7] == "-"
+    ):
+        fields["created_day"] = plan_date
+    res = artifact_meta.create(
+        plan_id,
+        "ipd",
+        fields,
+        f"# IPD: Plan {plan_id}\n\n{body}\n",
+        destination=path,
+        project_context=ctx,
+        actor={"tool": "test"},
+    )
+    assert res.get("committed") is True
     return path
 
 
@@ -94,7 +100,14 @@ def _build_plans_repo(tmp_path: Path) -> tuple[Path, Path]:
     cfg_dir = repo / ".aw" / "config"
     cfg_dir.mkdir(parents=True, exist_ok=True)
     (cfg_dir / "project.json").write_text(
-        json.dumps({"schema_version": 2, "records_backend": "repository"}) + "\n",
+        json.dumps(
+            {
+                "schema_version": 2,
+                "metadata_schema": 2,
+                "records_backend": "repository",
+            }
+        )
+        + "\n",
         encoding="utf-8",
     )
     plans_dir = repo / ".aw" / "records" / "plans"
@@ -213,37 +226,10 @@ def test_plans_index_scan_query_and_drift(tmp_path: Path) -> None:
     assert "name-metadata-mismatch" in rules
 
 
-def test_plans_index_multiword_status_d1(tmp_path: Path) -> None:
-    """Pin D-1 multi-word status behavior on plans_index.scan_plans."""
-    _repo, plans_dir = _build_plans_repo(tmp_path)
-    target = plans_dir / "executed" / "20260710-oldset-01-mlt001-multiword.ipd.md"
-    target.parent.mkdir(parents=True, exist_ok=True)
-    target.write_text(
-        RecordBuilder().plan(
-            title="Multiword Executed Plan",
-            when="2026-07-10",
-            plan_role="child",
-            id6="mlt001",
-            set="oldset",
-            order=1,
-            body="## Goal\n\nPin D-1 multi-word status.",
-            raw_fields={"Status": "EXECUTED (approved by maintainer)"},
-            text_only=True,
-        ),
-        encoding="utf-8",
-    )
-    entries, _ = plans_index.scan_plans(plans_dir)
-    assert len(entries) == 1
-    # D-1: plans_index returns the canonical normalized status for multi-word executed plans.
-    assert entries[0].status == "executed"
-
-
 def test_plans_readers_answer_without_index_files_from_log_format_meta(
     tmp_path: Path,
 ) -> None:
     """Verify AC-9: plans readers answer from artifact_meta.query on log-format metadata without INDEX files."""
-    from agent_workflows import artifact_meta
-
     repo, plans_dir = _build_plans_repo(tmp_path)
     pending_rel = "plans/pending/20261110-logset-01-log001-log-only.ipd.md"
     exec_rel = "plans/executed/20260110-logset-02-log002-log-exec.ipd.md"
@@ -251,10 +237,16 @@ def test_plans_readers_answer_without_index_files_from_log_format_meta(
     p_exec = repo / ".aw" / "records" / exec_rel
     p_pend.parent.mkdir(parents=True, exist_ok=True)
     p_exec.parent.mkdir(parents=True, exist_ok=True)
-    # Body-only markdown files (no bullet front matter); metadata lives solely in meta/<id6>.jsonl.
-    p_pend.write_text("# IPD: Log Pending\n\n## Goal\n\nBody only.\n", encoding="utf-8")
+    # Conforming 4.1 mirror + body; all other metadata lives in meta/<id6>.jsonl.
+    p_pend.write_text(
+        artifact_meta.render_in_file_mirror("log001", "ipd", "approved")
+        + "\n# IPD: Log Pending\n\n## Goal\n\nBody only.\n",
+        encoding="utf-8",
+    )
     p_exec.write_text(
-        "# IPD: Log Executed\n\n## Goal\n\nBody only.\n", encoding="utf-8"
+        artifact_meta.render_in_file_mirror("log002", "ipd", "executed")
+        + "\n# IPD: Log Executed\n\n## Goal\n\nBody only.\n",
+        encoding="utf-8",
     )
 
     meta_dir = repo / ".aw" / "records" / "meta"
@@ -438,18 +430,26 @@ def test_plans_refs_read_side_lookup_and_plan_set_assign(tmp_path: Path) -> None
         plan_date="2026-08-02",
     )
 
-    assert plans_refs._find_plan_by_id(plans_dir, "ref001") == p_child
+    assert plans_refs._find_plan_by_id(plans_dir, "ref001") == p_child.resolve()
     assert plans_refs._find_plan_by_id(plans_dir, "zzzzzz") is None
 
+    ctx = artifact_meta.legacy_context(repo)
+    st_child = artifact_meta.read("ref001", project_context=ctx)
+    st_no_order = artifact_meta.read("ref002", project_context=ctx)
     text_child = p_child.read_text(encoding="utf-8")
     text_no_order = p_no_order.read_text(encoding="utf-8")
     assert plans_refs._read_id(text_child) == "ref001"
-    assert plans_refs._plan_date(text_child) == "20260801"
-    assert plans_refs._preserved_order(p_child.name, text_child) == 2
-    assert plans_refs._preserved_order(p_no_order.name, text_no_order) == 5
-    assert plans_refs._preserved_date(p_child.name, text_child) == "20260801"
-    assert plans_refs._validate_plan_order(text_child, 2) is None
-    assert plans_refs._validate_plan_order(text_child, 0) is not None
+    assert plans_refs._preserved_order(p_child.name, text_child, state=st_child) == 2
+    assert (
+        plans_refs._preserved_order(p_no_order.name, text_no_order, state=st_no_order)
+        == 5
+    )
+    assert (
+        plans_refs._preserved_date(p_child.name, text_child, state=st_child)
+        == "20260801"
+    )
+    assert plans_refs._validate_plan_order(text_child, 2, state=st_child) is None
+    assert plans_refs._validate_plan_order(text_child, 0, state=st_child) is not None
 
     # plan_set_assign preserves each plan's order when start_order is None
     planned, err = plans_refs.plan_set_assign(
@@ -651,7 +651,14 @@ def _build_records_repo(
     cfg_dir = repo / ".aw" / "config"
     cfg_dir.mkdir(parents=True, exist_ok=True)
     (cfg_dir / "project.json").write_text(
-        json.dumps({"schema_version": 2, "records_backend": "repository"}) + "\n",
+        json.dumps(
+            {
+                "schema_version": 2,
+                "metadata_schema": 2,
+                "records_backend": "repository",
+            }
+        )
+        + "\n",
         encoding="utf-8",
     )
     research_dir = repo / ".aw" / "records" / "research"
@@ -681,6 +688,7 @@ def _write_research_doc(
     body: str | None = None,
     subdir: str | None = None,
 ) -> Path:
+    repo = research_dir.parent.parent.parent
     target_dir = research_dir / subdir if subdir else research_dir
     target_dir.mkdir(parents=True, exist_ok=True)
     name = research_contract.format_name(
@@ -694,25 +702,34 @@ def _write_research_doc(
             kind=kind,
         )
     )
-    content = research_cmd.build_frontmatter(
-        id6=id6,
-        created=created,
-        set_id=set_id,
-        order=f"{order:02d}",
-        topic=topic if topic is not None else ["pin"],
-        model=model,
-        kind=kind,
-        status=status,
-        outcome=outcome,
-        summary=f"summary {id6}",
-        consumed_by=consumed_by,
-        priority=priority,
+    fields: dict[str, object] = {
+        "created": created,
+        "set": set_id,
+        "order": int(order),
+        "topic": topic if topic is not None else ["pin"],
+        "model": model,
+        "research_kind": kind,
+        "outcome": outcome,
+        "summary": f"summary {id6}",
+        "consumed_by": list(consumed_by) if consumed_by is not None else [],
+    }
+    if status is not None:
+        fields["status"] = status
+    if priority is not None:
+        fields["priority"] = priority
+    dest = target_dir / name
+    ctx = artifact_meta.legacy_context(repo)
+    res = artifact_meta.create(
+        id6,
+        "research",
+        fields,
+        f"\n{body}\n" if body else "",
+        destination=dest,
+        project_context=ctx,
+        actor={"tool": "test"},
     )
-    if body:
-        content += f"\n{body}\n"
-    path = target_dir / name
-    path.write_text(content, encoding="utf-8")
-    return path
+    assert res.get("committed") is True
+    return dest
 
 
 def test_research_index_scan_query_cited_and_consumers(tmp_path: Path) -> None:
@@ -760,21 +777,26 @@ def test_research_index_scan_query_cited_and_consumers(tmp_path: Path) -> None:
     )
     # Non-conformant filename without frontmatter must be skipped quietly
     (research_dir / "notes-scratch.md").write_text("# Scratch\n", encoding="utf-8")
-    # Non-conformant filename WITH frontmatter must emit name-invalid
-    (research_dir / "bad-name-with-fm.md").write_text(
-        research_cmd.build_frontmatter(
-            id6="rbad01",
-            created="20260803",
-            set_id="bad",
-            order="00",
-            topic=["x"],
-            model=None,
-            kind="notes",
-            status="todo",
-            outcome="none-yet",
-            summary="bad name",
-        ),
-        encoding="utf-8",
+    # Non-conformant filename WITH log-backed research metadata must emit name-invalid
+    artifact_meta.create(
+        "rbad01",
+        "research",
+        {
+            "created": "20260803",
+            "set": "bad",
+            "order": 0,
+            "topic": ["x"],
+            "model": None,
+            "research_kind": "notes",
+            "status": "todo",
+            "outcome": "none-yet",
+            "summary": "bad name",
+            "consumed_by": [],
+        },
+        "",
+        destination=research_dir / "bad-name-with-fm.md",
+        project_context=artifact_meta.legacy_context(repo),
+        actor={"tool": "test"},
     )
 
     # Executed plan, implemented spec, and done backlog item (plus non-executed counterparts)
@@ -800,59 +822,43 @@ def test_research_index_scan_query_cited_and_consumers(tmp_path: Path) -> None:
         disposition="pending",
         body="## Goal\n\nCites RSCH-rpr001.\n",
     )
-    specs_dir = repo / ".aw" / "records" / "specs"
-    specs_dir.mkdir(parents=True, exist_ok=True)
-    (specs_dir / "20260805-cset-01-spc101-impl.spec.md").write_text(
-        RecordBuilder().spec(
-            id6="spc101",
-            title="Implemented Spec",
-            when="2026-08-05",
-            set="cset",
-            order=1,
-            slug="impl",
-            status="implemented",
-            body="## Scope\n\nCites RSCH-rref01.\n",
-            text_only=True,
-        ),
-        encoding="utf-8",
+    RecordBuilder(repo).spec(
+        id6="spc101",
+        title="Implemented Spec",
+        when="2026-08-05",
+        set="cset",
+        order=1,
+        slug="impl",
+        status="implemented",
+        disposition="implemented",
+        body="## Scope\n\nCites RSCH-rref01.\n",
     )
-    (specs_dir / "20260806-cset-02-spc102-draft.spec.md").write_text(
-        RecordBuilder().spec(
-            id6="spc102",
-            title="Draft Spec",
-            when="2026-08-06",
-            set="cset",
-            order=2,
-            slug="draft",
-            status="draft",
-            body="## Scope\n\nCites RSCH-unexec.\n",
-            text_only=True,
-        ),
-        encoding="utf-8",
+    RecordBuilder(repo).spec(
+        id6="spc102",
+        title="Draft Spec",
+        when="2026-08-06",
+        set="cset",
+        order=2,
+        slug="draft",
+        status="draft",
+        disposition="draft",
+        body="## Scope\n\nCites RSCH-unexec.\n",
     )
-    bkl_open = repo / ".aw" / "records" / "backlog" / "open"
-    bkl_open.mkdir(parents=True, exist_ok=True)
-    (bkl_open / "20260806-bkl101-01-bkl101-open.backlog.md").write_text(
-        RecordBuilder().backlog(
-            id6="bkl101",
-            title="Open Backlog",
-            when="2026-08-06",
-            status="open",
-            body="Cites RSCH-unbkl1.\n",
-            text_only=True,
-        ),
-        encoding="utf-8",
+    RecordBuilder(repo).backlog(
+        id6="bkl101",
+        title="Open Backlog",
+        when="2026-08-06",
+        status="open",
+        disposition="open",
+        body="Cites RSCH-unbkl1.\n",
     )
-    (bkl_open / "20260806-bkl102-01-bkl102-inline-done.backlog.md").write_text(
-        RecordBuilder().backlog(
-            id6="bkl102",
-            title="Inline Done Backlog",
-            when="2026-08-06",
-            status="done",
-            body="Cites RSCH-rpr001.\n",
-            text_only=True,
-        ),
-        encoding="utf-8",
+    RecordBuilder(repo).backlog(
+        id6="bkl102",
+        title="Inline Done Backlog",
+        when="2026-08-06",
+        status="done",
+        disposition="done",
+        body="Cites RSCH-rpr001.\n",
     )
 
     entries, scan_drift = research_index._scan_docs(research_dir, repo_root=repo)
@@ -989,18 +995,39 @@ def test_prompts_index_scan_build_and_drift(tmp_path: Path) -> None:
     for bucket in ("pending", "executed", "superseded", "untracked"):
         (prompts_dir / bucket).mkdir(parents=True, exist_ok=True)
 
-    (
-        prompts_dir / "pending" / "20260920-seta-01-prm101-first-prompt.prompt.md"
-    ).write_text(
-        "<!-- aw-prompt: Kind: research | Id: prm101 | Set: seta | Order: 01 | Status: pending | Slug: first-prompt -->\n\nPrompt body.\n",
-        encoding="utf-8",
+    builder = RecordBuilder(repo)
+    builder.prompt(
+        id6="prm101",
+        prompt_kind="research",
+        status="pending",
+        set="seta",
+        order=1,
+        when="2026-09-20",
+        slug="first-prompt",
+        disposition="pending",
+        body="Prompt body.\n",
     )
-    (prompts_dir / "executed" / "20260810-1544-01-old-run.prompt.md").write_text(
-        "<!-- aw-prompt: Kind: run-once | Status: executed | Created: 2026-08-10 -->\n\nLegacy prompt.\n",
-        encoding="utf-8",
+    builder.prompt(
+        id6="prm102",
+        prompt_kind="run-once",
+        status="executed",
+        set="seta",
+        order=2,
+        when="2026-08-10",
+        slug="old-run",
+        disposition="executed",
+        body="Executed prompt.\n",
     )
-    (prompts_dir / "superseded" / "20260717-1950-01-plain-old.prompt.md").write_text(
-        "# Old prompt\n\nBody.\n", encoding="utf-8"
+    builder.prompt(
+        id6="prm103",
+        prompt_kind="run-once",
+        status="superseded",
+        set="seta",
+        order=3,
+        when="2026-07-17",
+        slug="plain-old",
+        disposition="superseded",
+        body="# Old prompt\n\nBody.\n",
     )
     (prompts_dir / "untracked" / "20260920-local.prompt.md").write_text(
         "# Ignored\n", encoding="utf-8"
@@ -1017,23 +1044,37 @@ def test_prompts_index_scan_build_and_drift(tmp_path: Path) -> None:
     assert e1.order == 1
     assert e1.kind == "research"
     assert e1.status == "pending"
-    assert e1.date == "20260920"
+    assert e1.date == "2026-09-20"
 
-    e2 = by_path["executed/20260810-1544-01-old-run.prompt.md"]
-    assert e2.id6 is None
+    e2 = by_path["executed/20260810-seta-02-prm102-old-run.prompt.md"]
+    assert e2.id6 == "prm102"
     assert e2.kind == "run-once"
     assert e2.status == "executed"
     assert e2.date == "2026-08-10"
 
-    e3 = by_path["superseded/20260717-1950-01-plain-old.prompt.md"]
-    assert e3.id6 is None
+    e3 = by_path["superseded/20260717-seta-03-prm103-plain-old.prompt.md"]
+    assert e3.id6 == "prm103"
     assert e3.status == "superseded"
-    assert e3.date == "20260717"
+    assert e3.date == "2026-07-17"
 
-    # Mismatched filename id6 / set vs metadata comment must emit name-metadata-mismatch
-    (prompts_dir / "pending" / "20260920-setb-01-xyz111-badmeta.prompt.md").write_text(
-        "<!-- aw-prompt: Kind: research | Id: dif999 | Set: setc | Order: 01 | Status: pending | Slug: badmeta -->\n\nBody.\n",
-        encoding="utf-8",
+    # Mismatched filename id6 / set vs log metadata must emit name-metadata-mismatch
+    artifact_meta.create(
+        "dif999",
+        "prompt",
+        {
+            "prompt_kind": "research",
+            "set": "setc",
+            "order": 1,
+            "status": "pending",
+            "created_day": "2026-09-20",
+            "short_description": "Bad meta",
+        },
+        "Body.\n",
+        destination=prompts_dir
+        / "pending"
+        / "20260920-setb-01-xyz111-badmeta.prompt.md",
+        project_context=artifact_meta.legacy_context(repo),
+        actor={"tool": "test"},
     )
     drift_after = prompts_index.check_drift(repo, prompts_dir)
     mismatches = [d for d in drift_after if d.rule == "name-metadata-mismatch"]
@@ -1239,14 +1280,11 @@ def test_prompts_readers_answer_without_index_files_from_log_format_meta(
     assert e.slug == "log-prompt"
 
 
-@pytest.mark.parametrize("shape", ["banner", "no_banner"])
 @pytest.mark.parametrize("expected_position", ["unrun", "partial", "synthesized"])
 def test_research_banner_pipeline_position(
-    tmp_path: Path, shape: str, expected_position: str
+    tmp_path: Path, expected_position: str
 ) -> None:
-    """E-03 (F-09): research has_body ignores the 4.1 aw-managed banner in post-cutover and pre-cutover shapes."""
-    from agent_workflows import artifact_meta
-
+    """E-03 (F-09): research has_body ignores the 4.1 aw-managed banner in post-cutover shape."""
     repo, research_dir, _prompts_dir = _build_records_repo(tmp_path)
     meta_dir = repo / ".aw" / "records" / "meta"
 
@@ -1271,53 +1309,38 @@ def test_research_banner_pipeline_position(
             )
         )
         doc_path = research_dir / name
-        if shape == "banner":
-            meta_dir.mkdir(parents=True, exist_ok=True)
-            mirror = artifact_meta.render_in_file_mirror(id6, "research", status)
-            doc_path.write_text(mirror + body, encoding="utf-8")
-            fields: dict[str, object] = {
-                "type": "research",
-                "title": f"Doc {id6}",
-                "set": "bset01",
-                "order": order,
-                "research_kind": kind,
-                "outcome": "none-yet",
-                "created": "20261109",
-                "summary": f"summary {id6}",
-                "topic": ["banner"],
-                "consumed_by": [],
-            }
-            if status is not None:
-                fields["status"] = status
-            (meta_dir / f"{id6}.jsonl").write_text(
-                artifact_meta.encode_event(
-                    {
-                        "v": 1,
-                        "seq": 1,
-                        "append": 1,
-                        "at": "2026-11-09T00:00:00Z",
-                        "actor": {"tool": "aw"},
-                        "op": "create",
-                        "path": f"research/{name}",
-                        "fields": fields,
-                    }
-                ),
-                encoding="utf-8",
-            )
-        else:
-            fm = research_cmd.build_frontmatter(
-                id6=id6,
-                created="20261109",
-                set_id="bset01",
-                order=f"{order:02d}",
-                topic=["pre"],
-                model=None,
-                kind=kind,
-                status=status,
-                outcome="none-yet",
-                summary=f"summary {id6}",
-            )
-            doc_path.write_text(fm + body, encoding="utf-8")
+        meta_dir.mkdir(parents=True, exist_ok=True)
+        mirror = artifact_meta.render_in_file_mirror(id6, "research", status)
+        doc_path.write_text(mirror + body, encoding="utf-8")
+        fields: dict[str, object] = {
+            "type": "research",
+            "title": f"Doc {id6}",
+            "set": "bset01",
+            "order": order,
+            "research_kind": kind,
+            "outcome": "none-yet",
+            "created": "20261109",
+            "summary": f"summary {id6}",
+            "topic": ["banner"],
+            "consumed_by": [],
+        }
+        if status is not None:
+            fields["status"] = status
+        (meta_dir / f"{id6}.jsonl").write_text(
+            artifact_meta.encode_event(
+                {
+                    "v": 1,
+                    "seq": 1,
+                    "append": 1,
+                    "at": "2026-11-09T00:00:00Z",
+                    "actor": {"tool": "aw"},
+                    "op": "create",
+                    "path": f"research/{name}",
+                    "fields": fields,
+                }
+            ),
+            encoding="utf-8",
+        )
 
     # Tree 1 (unrun): research-prompt (outcome: none-yet) + reconciliation-report with no real body
     _add_doc(

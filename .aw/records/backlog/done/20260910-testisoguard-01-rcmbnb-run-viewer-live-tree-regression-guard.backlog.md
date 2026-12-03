@@ -1,16 +1,8 @@
-- Id: rcmbnb
-- Status: done
-- Graduated-To: viewerguard
-- Set: testisoguard
-- Priority: low
-- Work-Kind: chore
-- Summary: test_run_viewer.py has no guard against a new test re-reading the gitignored live .aw/records/runs/ tree
-
-## Workflow history
-- 2026-09-26 set (aw backlog): closed by aw oc run: IPD swps4w executed (every IPD carrier is executed and this run executed .aw/records/plans/executed/20260924-viewerguard-01-swps4w-guard-test-run-viewer-against-reading-the-live-runs-tree.ipd.md); evidence .aw/records/plans/executed/20260924-viewerguard-01-swps4w-guard-test-run-viewer-against-reading-the-live-runs-tree.ipd.md
-- 2026-09-25 graduated (aw set): graduated into viewerguard plan swps4w (to-review)
-- 2026-09-10 created (aw backlog): test_run_viewer.py has no guard against a new test re-reading the gitignored live .aw/records/runs/ tree
-
+---
+id: rcmbnb
+status: done
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/rcmbnb.jsonl; use `aw show rcmbnb`; agents read .aw/AGENT_QUICKSTART.md -->
 CARRIED FORWARD from plan `utwr6y` (`testiso` Order 01), retired `superseded` 2026-09-10. That plan's
 central premise is dead (the 14 live-tree-dependent cases were converted to a synthetic fixture by plan
 `xbwq8n` on 2026-09-08), but its E-03 REGRESSION GUARD was never built and is the one piece still live.
@@ -46,3 +38,7 @@ that might read run state.
 WHY LOW PRIORITY: the live defect is fixed and the suite is green everywhere, so this is prevention
 rather than repair. It is worth doing because the failure mode is invisible to the author who
 reintroduces it, but nothing is broken today.
+
+## Summary
+
+test_run_viewer.py has no guard against a new test re-reading the gitignored live .aw/records/runs/ tree

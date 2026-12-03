@@ -1,23 +1,17 @@
+---
+id: uh295u
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/uh295u.jsonl; use `aw show uh295u`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Repo-scoped verbs climb to the project root (find .aw/.agents upward) + verbose no-project message
 
-- Date: 2026-08-17
-- Kind: child
-- Concern: Maintainer report (2026-08-17): `aw att` run from a repo SUBDIRECTORY (e.g. a nested dir like `<repo>/.aw/state`) prints nothing and exits 0, because repo-scoped verbs resolve the project root as bare cwd/`--dir` with no upward climb (attention.py:510; and ~a dozen siblings: backlog.py:280/337/439, plans_index.py:302, plans_refs.py:316, plans_archive.py:152, research_*.py, specs.py:297, cli._run_plans cli.py:2803). Worse, run from a non-project dir (e.g. `~`) the empty output is indistinguishable from "a clean project", giving the user no clue why they see nothing (P3 self-documenting failure).
-- Scope: Add ONE canonical "find the project root by climbing the directory tree for a `.aw/` or `.agents/` marker" helper (git-style), wire the repo-scoped verbs through it so they work from any subdirectory, and when NO project root is found print a clear, verbose message telling the user to check they are inside the repo directory (instead of silent empty output). OUT: changing what each verb DOES once the root is found (Orders 01/02/04 own that).
-- Status: executed
-- Set: awretrofit
-- Order: 6
-- Highest E allocated: 04
-- Author: opencode Opus 4.8 (its_direct/pt3-claude-opus-4.8-1m-us)
-- Id: uh295u
+## Concern
 
-## Workflow history
+Maintainer report (2026-08-17): `aw att` run from a repo SUBDIRECTORY (e.g. a nested dir like `<repo>/.aw/state`) prints nothing and exits 0, because repo-scoped verbs resolve the project root as bare cwd/`--dir` with no upward climb (attention.py:510; and ~a dozen siblings: backlog.py:280/337/439, plans_index.py:302, plans_refs.py:316, plans_archive.py:152, research_*.py, specs.py:297, cli._run_plans cli.py:2803). Worse, run from a non-project dir (e.g. `~`) the empty output is indistinguishable from "a clean project", giving the user no clue why they see nothing (P3 self-documenting failure).
 
-- 2026-08-17 draft (opencode Opus 4.8 (its_direct/pt3-claude-opus-4.8-1m-us)): created.
-- 2026-08-17 authored (opencode Opus 4.8): filled from a maintainer report during release-review run 20260817-153418 (Set awretrofit Order 06).
-- 2026-08-17 /plan-review (opencode Opus 4.8 its_direct/pt3-claude-opus-4.8-1m-us): APPROVE WITH REVISIONS APPLIED. Structural preflight conforming. Re-verified against current code (post Orders 01/02/07): `find_project_root` does not yet exist; all ~12 resolver sites still do `Path(getattr(args,"dir",None) or ".")` with no climb (attention.py shifted :510->:526 by the Order-07 _classify_tree edit; other lines stable). PR-001 (LOW): clarified the E-02/E-03 interaction - climb is ONE flow (found->use; none->short-circuit with the verbose message, NOT a silent cwd-empty fallback) so the fix cannot accidentally reproduce the silent-empty output it removes; also flagged the `aw attention --check` fail-closed nuance for the no-project case. OQ-01 resolved (AW markers only, not bare .git). No open questions. GO - PENDING HUMAN APPROVAL.
-- 2026-08-17 executed (opencode Opus 4.8 its_direct/pt3-claude-opus-4.8-1m-us): human approved. Implemented E-01..E-04 in commit b8d47da (find_project_root + resolve_verb_repo_root/is_project_dir/no_project_message; wired ~12 verbs; attention+plans no-project message; 11-test file). During execution found + removed a real stray `.aw/state/.aw/` cruft tree that would have been a false root, hardened `_is_project_marker` to require a durable child. V-01..V-04 verified: your reported `aw att` from `.aw/state` now shows the real board; markerless dir emits the verbose message (exit 3); `--dir` verbatim; `--check` fail-closed preserved; mutation probe RED->GREEN; full serial suite 997 passed / 1 skipped. pre-transition lint conforming; moved pending -> executed/.
-- 2026-08-17 /plan-review (Antigravity (Gemini 3.7 Flash High)): APPROVE; verified against attention.py:526, backlog.py:280/337/439, specs.py:297, and sibling resolver sites; structural lint conforming; no findings; no open questions; GO - PENDING HUMAN APPROVAL.
+## Scope
+
+Add ONE canonical "find the project root by climbing the directory tree for a `.aw/` or `.agents/` marker" helper (git-style), wire the repo-scoped verbs through it so they work from any subdirectory, and when NO project root is found print a clear, verbose message telling the user to check they are inside the repo directory (instead of silent empty output). OUT: changing what each verb DOES once the root is found (Orders 01/02/04 own that).
 
 ## Goal
 

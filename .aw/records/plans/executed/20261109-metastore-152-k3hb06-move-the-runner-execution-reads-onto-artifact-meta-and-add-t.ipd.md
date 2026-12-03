@@ -1,33 +1,19 @@
+---
+id: k3hb06
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/k3hb06.jsonl; use `aw show k3hb06`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Move the runner execution reads onto artifact_meta and add the own-log finalize scope
-
-- Date: 2026-11-09
-- Kind: child
-- Concern: Split from `y97k46` (Order 34) in round 3 of the metastore re-split, per research `nj8zdp` guidance (at most 5 E-items per plan): `y97k46` held 6 E-items. Spec `4sd62s` C5a requires every runner to read metadata through the cache; the execution path (`execute_item_core`, the review sequence, the production-set retries, backlog resolution) still reads `_SET_RE`, `backlog.parse_item` and `ipd_schema.read_readiness` on file text (21 direct sites in 11 functions, `y97k46` F-02). Spec 4.4 also requires that a finalized plan's own `meta/<id6>.jsonl` be in its scope.
-- Scope: `y97k46` E-04 (move the execution-path reads) and E-05 (own-log finalize scope), carried unchanged. EXCLUDES: the search rows, the pin and the selection move (`k86yq7`, Order 147); the runner residual audit (kept in `y97k46`); every writer (Orders 06/07).
-- Scope-Paths: agent_workflows/runner_shared.py, agent_workflows/ipd_lifecycle.py, tests/test_readers_runner.py, .aw/records/plans/pending/20261109-metastore-152-k3hb06-move-the-runner-execution-reads-onto-artifact-meta-and-add-t.ipd.md
-- Item-Dependencies: executed:ffceq0, executed:g5hpbb, executed:h58z9n, executed:tve77h, executed:xexn45, executed:k86yq7
-- Status: executed
-- Readiness: go-pending-approval
-- Review-Depth: standard
-- From-Spec: 4sd62s
-- Work-Kind: feature
-- Priority: high
-- Blocks-Release: next
-- Set: metastore
-- Order: 152
-- Highest E allocated: 02
-- Author: opencode its_direct/pt3-claude-opus-5.5-1m-us
-- Id: k3hb06
 
 > Written to `.aw/system/workflows/technical-writing/technical-writing.md`. Every obligation, exact identifier, quotation, evidence record, and lifecycle status is preserved.
 
-## Workflow history
-- 2026-11-22 executed (aw agy run model=Gemini-4-Neon-High): aw agy run self-finalize: k3hb06 verified (set metastore, attempt 1).
-- 2026-11-16 approved (aw set): status set to approved
+## Concern
 
-- 2026-11-14 reviewed (antigravity/gemini-3.8-flash): /plan-review (antigravity/gemini-3.8-flash): APPROVE WITH REVISIONS APPLIED; PR-001, PR-002, PR-003, PR-004.
-- 2026-11-09 to-review (opencode its_direct/pt3-claude-opus-5.5-1m-us): split from y97k46 (round 3, research nj8zdp guidance).
-- 2026-11-09 draft (opencode its_direct/pt3-claude-opus-5.5-1m-us): created.
+Split from `y97k46` (Order 34) in round 3 of the metastore re-split, per research `nj8zdp` guidance (at most 5 E-items per plan): `y97k46` held 6 E-items. Spec `4sd62s` C5a requires every runner to read metadata through the cache; the execution path (`execute_item_core`, the review sequence, the production-set retries, backlog resolution) still reads `_SET_RE`, `backlog.parse_item` and `ipd_schema.read_readiness` on file text (21 direct sites in 11 functions, `y97k46` F-02). Spec 4.4 also requires that a finalized plan's own `meta/<id6>.jsonl` be in its scope.
+
+## Scope
+
+`y97k46` E-04 (move the execution-path reads) and E-05 (own-log finalize scope), carried unchanged. EXCLUDES: the search rows, the pin and the selection move (`k86yq7`, Order 147); the runner residual audit (kept in `y97k46`); every writer (Orders 06/07).
 
 ## Goal
 

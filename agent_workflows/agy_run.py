@@ -121,7 +121,7 @@ SUPPORTED MODES:
   2. Spec Mode (--spec <target> | positional *.spec.md):
      Authors a conformant IPD from a specification document using repository scaffolding tools,
      then performs a completeness and conformance audit in Turn 2.
-     Example: python3 tools/agy_run.py --spec .aw/records/specs/superseded/20260809-2211-01-aw-project-layout-storage-wizard-and-state.spec.md
+     Example: python3 tools/agy_run.py --spec .aw/records/specs/superseded/20260809-kso0s4-01-kso0s4-aw-project-layout-storage-wizard-and-state.spec.md
 
   3. File Mode (--file / -f <path>):
      Executes an external prompt brief file (e.g. under .aw/records/prompts/),
@@ -336,7 +336,7 @@ def _candidate_plans(root: Path, states: Iterable[str]) -> list[Path]:
     # than re-implementing a recursive walk. Non-recursion in the previous glob masked
     # the lack of an ignored-path filter; plans_index.plan_files couples the recursive walk,
     # the mandatory ignored-path filter (artifact_core.is_ignored_path), the exclusion
-    # of non-plan files (README.md, INDEX.md, STATUS.md), and legacy root compatibility.
+    # of non-plan files (README.md), and legacy root compatibility.
     # We import locally to avoid introducing top-level package imports in agy_run.
     from agent_workflows import plans_index
     from agent_workflows.project_context import project_records_dir
@@ -439,7 +439,7 @@ def resolve_spec(root: Path, value: str) -> Path:
     # than re-implementing a recursive walk. Non-recursion in the previous glob masked
     # the lack of an ignored-path filter; specs._spec_files couples the recursive walk,
     # the mandatory ignored-path filter (artifact_core.is_ignored_path), the exclusion
-    # of non-spec files (README.md, INDEX.md, STATUS.md), and legacy root compatibility.
+    # of non-spec files (README.md), and legacy root compatibility.
     # We import locally to avoid introducing top-level package imports in agy_run.
     from agent_workflows import specs
 

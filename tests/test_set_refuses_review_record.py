@@ -141,21 +141,21 @@ def test_set_refuses_review_record(
 
 def test_set_positive_control_backlog_item(repo_with_review: tuple[Path, Path]):
     repo, _ = repo_with_review
-    bkl_dir = repo / ".aw" / "records" / "backlog" / "open"
-    bkl_dir.mkdir(parents=True, exist_ok=True)
-    bkl_path = bkl_dir / "20260929-zz12cd-01-zz12cd-y.backlog.md"
-    content = RecordBuilder().backlog(
-        id6="zz12cd",
-        status="open",
-        set="zz12cd",
-        priority="low",
-        work_kind="chore",
-        summary="y",
-        text_only=True,
+    bkl_path = Path(
+        RecordBuilder(repo).backlog(
+            when="2026-09-29",
+            id6="zz12cd",
+            status="open",
+            set="zz12cd",
+            order=1,
+            slug="y",
+            priority="low",
+            work_kind="chore",
+            summary="y",
+        )
     )
-    bkl_path.write_text(content, encoding="utf-8")
     c_env = support.clean_git_env()
-    subprocess.run(["git", "add", "."], cwd=repo, check=True, env=c_env)
+    subprocess.run(["git", "add", ".aw/records"], cwd=repo, check=True, env=c_env)
     subprocess.run(
         ["git", "commit", "-m", "add backlog"], cwd=repo, check=True, env=c_env
     )

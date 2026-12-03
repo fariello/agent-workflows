@@ -1,10 +1,9 @@
+---
+subject: orziju
+subject_type: ipd
+---
+<!-- aw-managed: review metadata lives in .aw/records/meta/orziju.jsonl; use aw show orziju; agents read .aw/AGENT_QUICKSTART.md -->
 # Review findings: plan orziju
-
-- Subject-Id: orziju
-- Subject-Type: ipd
-- Reviewed-At: 2026-09-16
-- Reviewer: opencode/its_direct-pt3-claude-opus-5-1m-us
-- Verdict: REVIEWED - OPEN QUESTIONS
 
 ## Round 1
 

@@ -1,10 +1,9 @@
+---
+subject: ntto7n
+subject_type: ipd
+---
+<!-- aw-managed: review metadata lives in .aw/records/meta/ntto7n.jsonl; use aw show ntto7n; agents read .aw/AGENT_QUICKSTART.md -->
 # Review findings: plan ntto7n
-
-- Subject-Id: ntto7n
-- Subject-Type: ipd
-- Reviewed-At: 2026-09-26
-- Reviewer: opencode/its_direct/pt3-claude-opus-5-1m-us
-- Verdict: APPROVE WITH REVISIONS APPLIED
 
 ## Round 1
 

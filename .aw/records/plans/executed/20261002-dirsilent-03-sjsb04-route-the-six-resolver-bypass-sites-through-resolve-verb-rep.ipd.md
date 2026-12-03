@@ -1,34 +1,17 @@
+---
+id: sjsb04
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/sjsb04.jsonl; use `aw show sjsb04`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Route the six resolver-bypass sites through resolve_verb_repo_root so a bare invocation climbs
 
-- Date: 2026-10-02
-- Kind: child
-- Concern: Backlog `rgl2d4` names ONE resolver-bypass site as a sub-case: `doctor.run` reads `--dir` but computes its own `Path(getattr(args,"dir",None) or os.getcwd())`, so it neither climbs nor inherits the decision recorded at the resolver. Measured in this lane, there are SIX such sites, not one, and the other five are worse than `doctor`: `cli._run_check`, `cli._run_find`, `cli._run_search`, `cli._run_record_history` and `cli._run_graduation` carry the identical expression. Because they never climb, they under-report WITH NO FLAG AT ALL - a defect class the item does not describe. Measured with `cwd` at a project subdirectory and NO `--dir`: `aw check specs` prints `✓ CONFORMS  0 specs checked` where the same bare command at the root prints `1 specs checked`, while the resolver-calling `aw specs check` correctly prints `1 specs checked` from BOTH. `aw record-history <id6>` prints `✓ CLEAN  no sidecar history` from the subdirectory and the real history from the root, with the machine record asserting `"outcome":"clean","verified":true,"complete":true`. And `aw doctor` reports `Version: not installed` for a project where agent-workflows IS installed. An operator who simply `cd`s into `src/` gets a false clean answer from `aw check`, which is the command CI runs.
-- Scope: Route all six bypass sites through `resolve_verb_repo_root` so a bare invocation CLIMBS like its siblings, and refuse a non-surveyable root on the survey-class verbs using Order 01's primitive. IN: replacing the six hand-rolled resolutions with the resolver; adding the refusal to `cli._run_check`, `cli._run_find`, `cli._run_search`, `cli._run_record_history` and `cli._run_graduation`; fixing `doctor.run`'s resolution so it stops reporting an installed project as not-installed; and a regression test pinning the bare-cwd climb, the explicit-`--dir` refusal, and the controls for all six. OUT: changing `resolve_verb_repo_root` itself (body or docstring); making anything climb from an EXPLICIT `--dir`; changing what any of the six verbs CHECKS, FINDS or REPORTS for a correctly resolved root; `doctor`'s probe set or its 0/1 exit convention; the two fail-closed validators (Order 02); the shared read/write helper split and the remaining resolver callers (Order 04); and refactoring `attention.run` or `cli._run_plans` (Order 04).
-- Scope-Paths: agent_workflows/cli.py, agent_workflows/doctor.py, tests/test_resolver_bypass_sites_climb.py, tests/test_fields_flag_reach.py, tests/test_verbose_flag_reach.py, tests/test_agent_surface_conformance.py
-- Item-Dependencies: executed:i6mby8
-- Status: executed
-- Readiness: go-pending-approval
-- Work-Kind: bug
-- Priority: medium
-- From-Backlog: rgl2d4
-- Blocks-Release: next
-- Set: dirsilent
-- Order: 3
-- Highest E allocated: 04
-- Author: opencode its_direct/pt3-claude-opus-5-1m-us
-- Id: sjsb04
+## Concern
 
-## Workflow history
-- 2026-10-09 executed (aw agy run model=Gemini-3.8-Flash-High): aw agy run self-finalize: sjsb04 verified (set dirsilent, attempt 1). [Scope reconciliation - out-of-scope tests/test_cli_find.py: changed by the plan's approved execution (auto-reconciled by aw agy run)]
-- 2026-10-08 approved (aw set): status set to approved
-- 2026-10-07 reviewed (aw set): /plan-review (opencode its_direct/pt3-claude-opus-5.5-1m-us): APPROVE WITH REVISIONS APPLIED; PR-001, PR-002, PR-003, PR-004. Three greenwash-dependent test fixtures scoped for fixture-only repair (F-10); doctor climb bounded at the git root so it never diagnoses HOME (F-11); complete install recipe; baseline wording.
-- 2026-10-07 to-review (aw set): returned to review: each Set-level check the coverage probe quoted now names its owning child; coverage pass recorded
-- 2026-10-06 draft (aw set): demoted to-review -> draft: returned to authoring by gradcover 52opph: uncovered obligation: Check by reading each converted call site for a call to the primitive
+Backlog `rgl2d4` names ONE resolver-bypass site as a sub-case: `doctor.run` reads `--dir` but computes its own `Path(getattr(args,"dir",None) or os.getcwd())`, so it neither climbs nor inherits the decision recorded at the resolver. Measured in this lane, there are SIX such sites, not one, and the other five are worse than `doctor`: `cli._run_check`, `cli._run_find`, `cli._run_search`, `cli._run_record_history` and `cli._run_graduation` carry the identical expression. Because they never climb, they under-report WITH NO FLAG AT ALL - a defect class the item does not describe. Measured with `cwd` at a project subdirectory and NO `--dir`: `aw check specs` prints `✓ CONFORMS  0 specs checked` where the same bare command at the root prints `1 specs checked`, while the resolver-calling `aw specs check` correctly prints `1 specs checked` from BOTH. `aw record-history <id6>` prints `✓ CLEAN  no sidecar history` from the subdirectory and the real history from the root, with the machine record asserting `"outcome":"clean","verified":true,"complete":true`. And `aw doctor` reports `Version: not installed` for a project where agent-workflows IS installed. An operator who simply `cd`s into `src/` gets a false clean answer from `aw check`, which is the command CI runs.
 
-- 2026-10-02 to-review (opencode its_direct/pt3-claude-opus-5-1m-us): Authored from backlog item `rgl2d4`. GATE NOTE: item `rgl2d4` carries `- Blocks-Release: next`, which this plan INHERITS as required.
-  THIS PLAN WIDENS THE ITEM'S SUB-CASE FROM ONE SITE TO SIX, AND THE WIDENING CHANGES THE SEVERITY. The item records `doctor.run`'s drift as a low-cost sub-case to be carried because "the drift only MATTERS as the other callers are converted". Measured here, five MORE sites carry the same expression (F-01), and among them are `aw check`, `aw find` and `aw search`. That makes this NOT a latent consistency issue: it is a live, user-perceptible false clean answer reachable with no flag at all (F-02, F-03).
-  AND IT IS A DIFFERENT DEFECT CLASS FROM THE REST OF THE SET, which is why it is its own Order. Every other caller in this Set FALLS BACK silently for an explicit `--dir` but climbs correctly when invoked bare. These six never climb, so a plain `cd src && aw check` under-reports. The remedy is therefore different too: route through the resolver FIRST (which fixes the bare case outright), and only then add the refusal (which fixes the explicit case).
-  THE `doctor` FINDING IS THE MOST EMBARRASSING AND THE EASIEST TO VERIFY: from a subdirectory of an installed project, `aw doctor` reports `Version: not installed`, naming the subdirectory as the repository (F-04). That is the same class of falsehood `lmyeas` F-14 fixed in the attention message, surviving in a different verb.
+## Scope
+
+Route all six bypass sites through `resolve_verb_repo_root` so a bare invocation CLIMBS like its siblings, and refuse a non-surveyable root on the survey-class verbs using Order 01's primitive. IN: replacing the six hand-rolled resolutions with the resolver; adding the refusal to `cli._run_check`, `cli._run_find`, `cli._run_search`, `cli._run_record_history` and `cli._run_graduation`; fixing `doctor.run`'s resolution so it stops reporting an installed project as not-installed; and a regression test pinning the bare-cwd climb, the explicit-`--dir` refusal, and the controls for all six. OUT: changing `resolve_verb_repo_root` itself (body or docstring); making anything climb from an EXPLICIT `--dir`; changing what any of the six verbs CHECKS, FINDS or REPORTS for a correctly resolved root; `doctor`'s probe set or its 0/1 exit convention; the two fail-closed validators (Order 02); the shared read/write helper split and the remaining resolver callers (Order 04); and refactoring `attention.run` or `cli._run_plans` (Order 04).
 
 ## Goal
 

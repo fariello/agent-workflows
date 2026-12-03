@@ -1,8 +1,12 @@
+---
+id: 04qifi
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/04qifi.jsonl; use `aw show 04qifi`; agents read .aw/AGENT_QUICKSTART.md -->
 # Walkthrough: recovery of the 2026-10-09 overnight run failures
 
-- Id: 04qifi
-- Date: 2026-10-09
-- Author: opencode model=its_direct/pt3-claude-opus-5.5-1m-us
+## Author
+
+opencode model=its_direct/pt3-claude-opus-5.5-1m-us
 
 ## What failed
 

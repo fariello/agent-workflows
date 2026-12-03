@@ -1,34 +1,19 @@
+---
+id: bir7xm
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/bir7xm.jsonl; use `aw show bir7xm`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Write short_description at creation for research and adopt
-
-- Date: 2026-11-09
-- Kind: child
-- Concern: Spec `4sd62s` 4.2 SHORT DESCRIPTION and AC-36 case 1 require every creating command to write `--summary` as `short_description`. `aw research new` and `aw adopt` take `--summary` (F-01) but do not store it as that field. This is part of `6e93gt` (itself part of `xexn45`), split 2026-11-09 so each item names one command.
-- Scope: Make `aw research new` and `aw adopt` write `--summary` as `short_description` in their `create` event (`6e93gt` E-01, research and adopt subset). Research renders the value as a `short-description:` YAML key, not a bullet (OQ-02). EXCLUDES: backlog, specs, releases (`fekdwv`); plan scaffold and prompts (`py2vu9`).
-- Scope-Paths: agent_workflows/research_cmd.py, agent_workflows/artifact_adopt.py, agent_workflows/artifact_meta.py, tests/test_writers_create_summary.py, .aw/records/plans/pending/20261109-metastore-125-bir7xm-write-short-description-at-creation-for-research-and-adopt.ipd.md
-- Item-Dependencies: executed:tve77h, executed:2xwb9b, executed:7yr827, executed:g6tw94, executed:n5sxxk, executed:fekdwv
-- Status: executed
-- Readiness: go-pending-approval
-- Review-Depth: standard
-- From-Spec: 4sd62s
-- Work-Kind: feature
-- Priority: high
-- Blocks-Release: next
-- Set: metastore
-- Order: 125
-- Highest E allocated: 03
-- Author: opencode its_direct/pt3-claude-opus-5.5-1m-us
-- Id: bir7xm
 
 > Write and proofread this plan per the technical writing standard, `.aw/system/workflows/technical-writing/technical-writing.md` (`.agents/workflows/technical-writing/technical-writing.md` in a legacy-layout install), including requirement 12 (diagrams).
 
-## Workflow history
-- 2026-11-17 executed (aw agy run model=Gemini-4-Hydrogen-High): aw agy run self-finalize: bir7xm verified (set metastore, attempt 1).
-- 2026-11-16 approved (aw set): status set to approved
+## Concern
 
-- 2026-11-14 /plan-review (opencode its_direct/pt3-claude-opus-5.5-1m-us): APPROVE WITH REVISIONS APPLIED; PR-001..PR-008 FIXED; review record .aw/records/reviews/20261109-metastore-125-bir7xm-write-short-description-at-creation-for-research-and-adopt.review.md
-- 2026-11-14 reviewed (aw set): APPROVE WITH REVISIONS APPLIED; PR-001..PR-008 FIXED
-- 2026-11-09 to-review (opencode its_direct/pt3-claude-opus-5.5-1m-us): split from 6e93gt (round 3, research nj8zdp guidance).
-- 2026-11-09 draft (opencode its_direct/pt3-claude-opus-5.5-1m-us): created.
+Spec `4sd62s` 4.2 SHORT DESCRIPTION and AC-36 case 1 require every creating command to write `--summary` as `short_description`. `aw research new` and `aw adopt` take `--summary` (F-01) but do not store it as that field. This is part of `6e93gt` (itself part of `xexn45`), split 2026-11-09 so each item names one command.
+
+## Scope
+
+Make `aw research new` and `aw adopt` write `--summary` as `short_description` in their `create` event (`6e93gt` E-01, research and adopt subset). Research renders the value as a `short-description:` YAML key, not a bullet (OQ-02). EXCLUDES: backlog, specs, releases (`fekdwv`); plan scaffold and prompts (`py2vu9`).
 
 ## Goal
 

@@ -1,10 +1,9 @@
+---
+subject: 1bdxcp
+subject_type: ipd
+---
+<!-- aw-managed: review metadata lives in .aw/records/meta/1bdxcp.jsonl; use aw show 1bdxcp; agents read .aw/AGENT_QUICKSTART.md -->
 # Review: Migrate every spec into status subdirs and make location agree with status
-
-- Subject-Id: 1bdxcp
-- Subject-Type: ipd
-- Reviewed-At: 2026-09-10
-- Reviewer: opencode its_direct/pt3-claude-opus-5-1m-us
-- Verdict: REVIEWED - OPEN QUESTIONS
 
 ## Round 1
 

@@ -1,30 +1,17 @@
+---
+id: ygngc2
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/ygngc2.jsonl; use `aw show ygngc2`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Flag a reviewed or approved plan whose review may be stale, advisory only
 
-- Date: 2026-10-15
-- Kind: child
-- Concern: Backlog `dbr23q`, second half. Measured 2026-10-15: `jmogmv` stayed `reviewed` and approvable after the maintainer's answer to its blocking OQ-01 inverted the plan's design (exit 4 became exit 2 everywhere), and no surface said its review might no longer describe the plan. Maintainer ruling 2026-10-15: flagging changes and answered blocking questions is wanted, but it MUST NOT force a re-review before approval, because in about 95% of cases answering a blocking question is all that is needed and moving straight to approved is the desired path.
-- Scope: Add a deterministic, ADVISORY "review may be stale" signal for an IPD at `reviewed`, `approved` or `auto-approved`, computed from git (no new attested field): locate the plan's last review commit (newest commit touching the plan file whose subject starts `plan-review:`; no fallback, see OQ-02), read that blob, and compare it to the working text. Sweep surfaces (`aw check`, `aw attention`) resolve every candidate in ONE bulk `git log --name-only` plus ONE `git cat-file --batch`, never one `git log` per plan (F-4). Two reasons: (a) ANSWERED-QUESTION: an open question that was `Blocking: yes` and `Status: open` in the reviewed blob is `resolved` now; (b) SUBSTANTIVE-EDIT: `ipd_lifecycle.frozen_region_digest` differs between the reviewed blob and now. Surface it as (1) a new `info` rule `check.ipd-review-may-be-stale` in `check_engine` (never sets an exit code) mirrored as a passing `ipd_lint` advisory; (2) a warning line, NOT a refusal, from `aw ipd set approved` / `aw set approved` naming the reason and the remedy `aw oc review <id6> --yes`; (3) a marker in `aw attention`'s human board and a `review_stale` field on each JSON item, which bumps `attention.SCHEMA_VERSION` 4 -> 5 on that payload's own additive-bump precedent. Approval is never refused by this signal.
-- Scope-Paths: agent_workflows/plan_readiness.py, agent_workflows/check_engine.py, agent_workflows/ipd_lint.py, agent_workflows/status_set.py, agent_workflows/attention.py, tests/test_review_staleness_advisory.py, tests/test_attention.py, .aw/records/specs/implemented/20260726-1340-01-ipd-spec.spec.md, .aw/records/specs/implemented/20260808-1945-01-attention-registry-and-cross-tree-status.spec.md, CHANGELOG.md
-- Item-Dependencies: none
-- Status: executed
-- Readiness: go-pending-approval
-- Work-Kind: bug
-- Priority: high
-- From-Backlog: dbr23q
-- Blocks-Release: next
-- Set: rereview
-- Order: 2
-- Highest E allocated: 06
-- Author: opencode its_direct/pt3-claude-opus-5.5-1m-us
-- Id: ygngc2
+## Concern
 
-## Workflow history
-- 2026-10-16 executed (aw agy run model=Gemini-3.8-Flash-High): aw agy run self-finalize: ygngc2 verified (set rereview, attempt 1).
-- 2026-10-16 approved (aw set): status set to approved
-- 2026-10-15 reviewed (aw set): /plan-review (opencode its_direct/pt3-claude-opus-5.5-1m-us): APPROVE WITH REVISIONS APPLIED; PR-001, PR-002, PR-003, PR-004, PR-005, PR-006, PR-007
-- 2026-10-15 to-review (aw set): authored from backlog dbr23q at HEAD df9ededb4; maintainer rulings 2026-10-15 recorded in Concern
+Backlog `dbr23q`, second half. Measured 2026-10-15: `jmogmv` stayed `reviewed` and approvable after the maintainer's answer to its blocking OQ-01 inverted the plan's design (exit 4 became exit 2 everywhere), and no surface said its review might no longer describe the plan. Maintainer ruling 2026-10-15: flagging changes and answered blocking questions is wanted, but it MUST NOT force a re-review before approval, because in about 95% of cases answering a blocking question is all that is needed and moving straight to approved is the desired path.
 
-- 2026-10-15 draft (opencode its_direct/pt3-claude-opus-5.5-1m-us): created.
+## Scope
+
+Add a deterministic, ADVISORY "review may be stale" signal for an IPD at `reviewed`, `approved` or `auto-approved`, computed from git (no new attested field): locate the plan's last review commit (newest commit touching the plan file whose subject starts `plan-review:`; no fallback, see OQ-02), read that blob, and compare it to the working text. Sweep surfaces (`aw check`, `aw attention`) resolve every candidate in ONE bulk `git log --name-only` plus ONE `git cat-file --batch`, never one `git log` per plan (F-4). Two reasons: (a) ANSWERED-QUESTION: an open question that was `Blocking: yes` and `Status: open` in the reviewed blob is `resolved` now; (b) SUBSTANTIVE-EDIT: `ipd_lifecycle.frozen_region_digest` differs between the reviewed blob and now. Surface it as (1) a new `info` rule `check.ipd-review-may-be-stale` in `check_engine` (never sets an exit code) mirrored as a passing `ipd_lint` advisory; (2) a warning line, NOT a refusal, from `aw ipd set approved` / `aw set approved` naming the reason and the remedy `aw oc review <id6> --yes`; (3) a marker in `aw attention`'s human board and a `review_stale` field on each JSON item, which bumps `attention.SCHEMA_VERSION` 4 -> 5 on that payload's own additive-bump precedent. Approval is never refused by this signal.
 
 ## Goal
 
@@ -66,7 +53,7 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
   - Depends on: E-02, E-03, E-04
   - Expected outcome: every case passes; no test reads production source.
   - Execution state: performed
-- [x] E-06 Add to `ipd-spec` (`.aw/records/specs/implemented/20260726-1340-01-ipd-spec.spec.md`), after the status-lifecycle paragraph (anchor `"`draft` -> `to-review` -> `reviewed` (via `/plan-review`) -> `approved` (human)"`), a paragraph defining the advisory: its two reasons, that it is computed from git and adds no field, that it never refuses approval, the maintainer ruling of 2026-10-15 that answering a blocking question and approving directly is the normal path, and the honest limits (a review that did not commit with a `plan-review:` subject, or a plan renamed since review, is not detected). Record `aw specs note` entries on `ipd-spec` and on the attention spec (for the E-04 schema bump), and add a CHANGELOG line under the pending release section.
+- [x] E-06 Add to `ipd-spec` (`.aw/records/specs/implemented/20260726-rhchfc-01-rhchfc-ipd-spec.spec.md`), after the status-lifecycle paragraph (anchor `"`draft` -> `to-review` -> `reviewed` (via `/plan-review`) -> `approved` (human)"`), a paragraph defining the advisory: its two reasons, that it is computed from git and adds no field, that it never refuses approval, the maintainer ruling of 2026-10-15 that answering a blocking question and approving directly is the normal path, and the honest limits (a review that did not commit with a `plan-review:` subject, or a plan renamed since review, is not detected). Record `aw specs note` entries on `ipd-spec` and on the attention spec (for the E-04 schema bump), and add a CHANGELOG line under the pending release section.
   - Depends on: E-05
   - Expected outcome: spec text matches behavior; both spec history notes exist; `aw specs check` exits 0; `grep -nP '[\x{2013}\x{2014}]'` finds nothing in the added CHANGELOG line.
   - Execution state: performed
@@ -273,9 +260,9 @@ New non-info rules: set()
     > Review staleness advisory: a plan whose `- Status:` is `reviewed`, `approved`, or `auto-approved` is visibly flagged "review may be stale" across `aw check` (`check.ipd-review-may-be-stale`, info severity), `aw ipd lint` (advisory), `aw attention` (`review_stale` list, `[stale-review]` board marker), and `aw ipd set approved` (non-refusing warning on stderr in human mode and in agent diagnostics) when its text diverged from its reviewed state for either of two reasons: (a) an answered blocking open question (`answered-blocking-question`, where an `### OQ-NN` block with `Blocking: yes` read `Status: open` in the reviewed commit and reads `Status: resolved` in the current text), or (b) a substantive edit to the reviewed contract (`substantive-edit`, where `ipd_lifecycle.frozen_region_digest` differs between the reviewed commit and current text). The advisory is computed on demand from git history and introduces no new front-matter attestation field. It is strictly advisory: per maintainer ruling of 2026-10-15, answering a blocking question and proceeding directly to approval is the standard workflow, so staleness never blocks or refuses approval. Honest limits: detection locates the newest git commit on the plan's path whose commit subject begins with `plan-review:`; a review committed under a different subject format, or a plan renamed since review without `--follow` history tracking, is not detected and remains silent.
 
     Both `aw specs note` history lines:
-    1. `.aw/records/specs/implemented/20260808-1945-01-attention-registry-and-cross-tree-status.spec.md`:
+    1. `.aw/records/specs/implemented/20260808-9143a1-01-9143a1-attention-registry-and-cross-tree-status.spec.md`:
     `- 2026-10-16 note (aw specs): AMENDED by plan ygngc2: bump schema_version 4 -> 5 and add review_stale field to Item payload`
-    2. `.aw/records/specs/implemented/20260726-1340-01-ipd-spec.spec.md`:
+    2. `.aw/records/specs/implemented/20260726-rhchfc-01-rhchfc-ipd-spec.spec.md`:
     `- 2026-10-16 note (aw specs): AMENDED by plan ygngc2: add review staleness advisory contract`
 
     CHANGELOG line:

@@ -1,29 +1,17 @@
+---
+id: t8j7mn
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/t8j7mn.jsonl; use `aw show t8j7mn`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Restore behavioral test coverage for run_analytics_taxonomy
 
-- Date: 2026-10-17
-- Kind: child
-- Concern: Backlog item `aux1f6` (Set `trimgap`, group 4 of the `z2xs98` filing plan) records that 29 production keys in `agent_workflows/run_analytics_taxonomy.py` (416 exclusive lines) are `unreached` by the routine non-slow test selection at baseline HEAD `86f0d88d`, final verdict `unguarded-unreached` in `b1mx2w` `## Rollup mutation results`. The module's only behavioral test file, `tests/test_run_analytics_taxonomy.py`, was deleted by the suite trim `19313eed` ("test: trim test suite from 9,136 to under 2,000 tests") and no surviving test imports the module except `tests/test_run_analytics_statistics.py`, which does not exercise the classifier. So a mutation that, for example, made `classify_command` drop a label from a multi-class command, made `assert_no_command_text` stop raising on a planted leak, or made `ClassAccounting.unclassified_regressed` always return `False` would pass the routine suite.
-- Scope: Restore `tests/test_run_analytics_taxonomy.py` from `19313eed^` (51 tests in 9 classes, all of which pass unchanged against current HEAD, Finding F-02), add `pytestmark = pytest.mark.core` so the bare core-tier gate selects it, and add a small number of edge-case tests for the branches the restored file leaves unexecuted (Finding F-03). The 29 keys: `classify_command`, `classify_tool_call`, `ClassAccounting.format_report`, `_segment_head`, `ClassAccounting.to_dict`, `ClassAccounting.compare_to_baseline`, `Classification.to_dict`, `ClassAccounting.unclassified_regressed`, `assert_no_command_text`, `split_command_segments`, `_file_category`, `classify`, `LabelEvidence.to_dict`, `classify_corpus_calls`, `classify_segment.note`, `Classification.display_label`, `Classification.is_ambiguous`, `ClassAccounting._share`, `ClassAccounting.ambiguous_command_share`, `ClassAccounting.leading_cd_command_share`, `ClassAccounting.multi_class_command_share`, `ClassAccounting.multi_segment_command_share`, `ClassAccounting.single_class_command_share`, `ClassAccounting.unclassified_command_share`, `Classification.is_multi_class`, `Classification.is_unclassified`, `classify_segment`, `_closed_vocabulary`, `accumulate`. EXCLUDES any change to `agent_workflows/run_analytics_taxonomy.py` or any other production file, and EXCLUDES the sibling run-analytics modules owned by backlog items `n6h5eg` (`run_analytics_cli`), `yqpb7q` (`run_analytics_telemetry`) and `gjmiuw` (`run_analytics_submit`).
-- Scope-Paths: tests/test_run_analytics_taxonomy.py
-- Item-Dependencies: none
-- Status: executed
-- Readiness: go-pending-approval
-- Work-Kind: chore
-- Priority: low
-- From-Backlog: aux1f6
-- Set: trimgap
-- Order: 4
-- Highest E allocated: 03
-- Author: opencode
-- Id: t8j7mn
+## Concern
 
-## Workflow history
-- 2026-10-18 executed (aw agy run model=Gemini-3.8-Flash-High): aw agy run self-finalize: t8j7mn verified (set trimgap, attempt 1).
-- 2026-10-17 approved (aw set): status set to approved
-- 2026-10-17 reviewed (opencode/its_direct/pt3-claude-opus-5.5-1m-us): /plan-review (opencode/its_direct/pt3-claude-opus-5.5-1m-us): APPROVE WITH REVISIONS APPLIED; PR-001, PR-002, PR-003, PR-004, PR-005
+Backlog item `aux1f6` (Set `trimgap`, group 4 of the `z2xs98` filing plan) records that 29 production keys in `agent_workflows/run_analytics_taxonomy.py` (416 exclusive lines) are `unreached` by the routine non-slow test selection at baseline HEAD `86f0d88d`, final verdict `unguarded-unreached` in `b1mx2w` `## Rollup mutation results`. The module's only behavioral test file, `tests/test_run_analytics_taxonomy.py`, was deleted by the suite trim `19313eed` ("test: trim test suite from 9,136 to under 2,000 tests") and no surviving test imports the module except `tests/test_run_analytics_statistics.py`, which does not exercise the classifier. So a mutation that, for example, made `classify_command` drop a label from a multi-class command, made `assert_no_command_text` stop raising on a planted leak, or made `ClassAccounting.unclassified_regressed` always return `False` would pass the routine suite.
 
-- 2026-10-17 to-review (opencode): authored from backlog `aux1f6`. Replayed the deleted test file against HEAD `fafd612e1` (51 passed) and measured its line coverage of the module (97 percent, 11 missed lines) before writing any step, so the restore-verbatim decision and the residual edge cases below are observed rather than inferred.
-- 2026-10-17 draft (opencode): created.
+## Scope
+
+Restore `tests/test_run_analytics_taxonomy.py` from `19313eed^` (51 tests in 9 classes, all of which pass unchanged against current HEAD, Finding F-02), add `pytestmark = pytest.mark.core` so the bare core-tier gate selects it, and add a small number of edge-case tests for the branches the restored file leaves unexecuted (Finding F-03). The 29 keys: `classify_command`, `classify_tool_call`, `ClassAccounting.format_report`, `_segment_head`, `ClassAccounting.to_dict`, `ClassAccounting.compare_to_baseline`, `Classification.to_dict`, `ClassAccounting.unclassified_regressed`, `assert_no_command_text`, `split_command_segments`, `_file_category`, `classify`, `LabelEvidence.to_dict`, `classify_corpus_calls`, `classify_segment.note`, `Classification.display_label`, `Classification.is_ambiguous`, `ClassAccounting._share`, `ClassAccounting.ambiguous_command_share`, `ClassAccounting.leading_cd_command_share`, `ClassAccounting.multi_class_command_share`, `ClassAccounting.multi_segment_command_share`, `ClassAccounting.single_class_command_share`, `ClassAccounting.unclassified_command_share`, `Classification.is_multi_class`, `Classification.is_unclassified`, `classify_segment`, `_closed_vocabulary`, `accumulate`. EXCLUDES any change to `agent_workflows/run_analytics_taxonomy.py` or any other production file, and EXCLUDES the sibling run-analytics modules owned by backlog items `n6h5eg` (`run_analytics_cli`), `yqpb7q` (`run_analytics_telemetry`) and `gjmiuw` (`run_analytics_submit`).
 
 ## Goal
 

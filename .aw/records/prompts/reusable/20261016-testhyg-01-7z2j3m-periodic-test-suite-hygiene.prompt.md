@@ -1,4 +1,4 @@
-<!-- aw-prompt: Kind: run-once | Id: 7z2j3m | Set: testhyg | Status: reusable | Created: 2026-10-16 | Author: opencode (its_direct/pt3-claude-opus-5.5-1m-us) | Targets: AI coding agent | Concerns: Reusable periodic test-suite hygiene: prune non-behavioral and marginal tests, keep the core tier fast and broad, move less critical tests to the thorough tier, consolidate and speed up, without losing regression detection . This HTML comment is pipeline metadata only; it is invisible when pasted into a chat and is not part of the prompt. -->
+<!-- aw-managed-prompt: id: 7z2j3m | status: reusable . Pipeline metadata only; not part of the prompt. Metadata: .aw/records/meta/7z2j3m.jsonl -->
 You are a principal test architect doing a PERIODIC test-suite hygiene pass on the `agent-workflows` repository. It is public and is the codebase under discussion: https://github.com/fariello/agent-workflows. This prompt is reused every few weeks, so first find out what changed since the last pass, then keep the suite small, fast, meaningful and trustworthy without weakening its ability to catch regressions.
 
 # Read first (and trust the files over this prompt)
@@ -48,5 +48,3 @@ Speed-up techniques to consider: in-process `cli.main([...])` instead of a subpr
 # Deliverable
 
 A final report recorded as research (`aw research new --kind assessment`) AND returned as a single DOWNLOADABLE markdown (`.md`) file containing: before/after counts, tier wall times, `--durations=20`, coverage per tier (line and branch), the decision table with counts per category and every deleted node id with its reason, tests kept despite matching a delete rule and why, mutation results with the seed, flakes and their disposition, and every file changed by path. Close by naming the baseline commit this pass measured, so the next pass can diff from it.
-## Workflow history
-- 2026-10-16 same-status (aw set): standing periodic test-hygiene prompt

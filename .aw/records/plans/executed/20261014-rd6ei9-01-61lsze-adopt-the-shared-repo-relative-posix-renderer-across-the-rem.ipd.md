@@ -1,30 +1,17 @@
+---
+id: 61lsze
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/61lsze.jsonl; use `aw show 61lsze`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Adopt the shared repo-relative POSIX renderer across the remaining callers while preserving layout_inventory's None contract
 
-- Date: 2026-10-14
-- Kind: child
-- Concern: Backlog `rd6ei9` asks which of the four remaining repo-relative path renderers identified while authoring `amt9fs` (`ipd_lifecycle._repo_relative`, `attention._rel_posix`, `doctor.probe_artifacts`'s two inline `Drift.location` relativization blocks, and `layout_inventory._repo_relative`) should adopt `artifact_core.repo_relative_posix`. Measuring all four against their callers shows that the first three suffer from the exact defect classes `amt9fs` fixed (`ipd_lifecycle._repo_relative` falls back to a resolved absolute path that reaches `CommandResult.data["receipt_path"]` and resolves in-root symlinked files to their targets; `attention._rel_posix` raises an uncaught `ValueError` on out-of-root paths, relative paths when `cwd != repo_root`, and in-root symlinks under a symlinked root, breaking `attention.item_for_path`'s `Optional[Item]` contract; `doctor.probe_artifacts` duplicates pre-`amt9fs` non-resolving `is_relative_to` + `str(...)` + `loc.split(os.sep)` blocks in two loops, leaking absolute paths under a symlinked root and emitting `os.sep` backslashes on Windows), whereas the fourth (`layout_inventory._repo_relative`) has a genuinely distinct `Optional[str]` contract where `None` and non-resolution of symlinks are load-bearing signals for `within_repo`, `_git_state == "external"`, and `followlinks=False` symlink inventory.
-- Scope: IN: delegate `ipd_lifecycle._repo_relative` and `attention._rel_posix` to `artifact_core.repo_relative_posix`, render `ipd_lifecycle.run_begin`'s `receipt_path` against the checkout control root, and make `run_begin`/`run_finalize` refuse an out-of-root plan path (E-06); replace both inline `Drift.location` relativization blocks in `doctor.probe_artifacts` with `doctor._normalize_rel_path` and normalize its four `loc.split(os.sep)` segment checks to `loc.split("/")`; keep `layout_inventory._repo_relative` separate and document its load-bearing `None` and non-resolving symlink contract in its docstring; extend `tests/test_repo_relative_posix.py` to pin parity across the three adopting callers and the distinct `None`/`external` contract of `layout_inventory._repo_relative`. OUT: changing `layout_inventory._repo_relative`'s behavior; changing `check_engine.finding_dict` or `research_cmd._rel_posix` (neither is named by `rd6ei9`); any change to which findings fire in `aw check` or `aw doctor` in normal in-root operation.
-- Scope-Paths: agent_workflows/ipd_lifecycle.py, agent_workflows/attention.py, agent_workflows/doctor.py, agent_workflows/layout_inventory.py, tests/test_repo_relative_posix.py, .aw/records/plans/pending/20261014-rd6ei9-01-61lsze-adopt-the-shared-repo-relative-posix-renderer-across-the-rem.ipd.md
-- Item-Dependencies: none
-- Status: executed
-- Readiness: go-pending-approval
-- Work-Kind: chore
-- Priority: low
-- From-Backlog: rd6ei9
-- Set: rd6ei9
-- Order: 1
-- Highest E allocated: 06
-- Author: Antigravity Gemini 4 Argon model=High
-- Id: 61lsze
+## Concern
 
-## Workflow history
-- 2026-10-16 executed (aw agy run model=Gemini-3.8-Flash-High): aw agy run self-finalize: 61lsze verified (set rd6ei9, attempt 1).
-- 2026-10-15 approved (aw set): status set to approved
-- 2026-10-15 reviewed (opencode its_direct/pt3-claude-opus-5.5-1m-us): plan-review complete; PR-001..PR-006 fixed
-- 2026-10-15 /plan-review (opencode its_direct/pt3-claude-opus-5.5-1m-us): APPROVE WITH REVISIONS APPLIED; PR-001..PR-006 fixed (E-06 containment refusal added so delegated plan_rel cannot alias an in-root file, receipt_path anchored on the checkout control root, doctor parity made non-vacuous by injection, validation tightened); review record `.aw/records/reviews/20261014-rd6ei9-01-61lsze-adopt-the-shared-repo-relative-posix-renderer-across-the-rem.review.md`.
-- 2026-10-14 to-review (Antigravity Gemini 4 Argon model=High): authored from backlog item rd6ei9: measured all four remaining repo-relative path renderers against their callers (F-01..F-08), decided per-site adoption of artifact_core.repo_relative_posix (OQ-01, OQ-02), adopting in ipd_lifecycle._repo_relative, attention._rel_posix, and doctor.probe_artifacts while retaining and pinning layout_inventory._repo_relative's None/external contract.
+Backlog `rd6ei9` asks which of the four remaining repo-relative path renderers identified while authoring `amt9fs` (`ipd_lifecycle._repo_relative`, `attention._rel_posix`, `doctor.probe_artifacts`'s two inline `Drift.location` relativization blocks, and `layout_inventory._repo_relative`) should adopt `artifact_core.repo_relative_posix`. Measuring all four against their callers shows that the first three suffer from the exact defect classes `amt9fs` fixed (`ipd_lifecycle._repo_relative` falls back to a resolved absolute path that reaches `CommandResult.data["receipt_path"]` and resolves in-root symlinked files to their targets; `attention._rel_posix` raises an uncaught `ValueError` on out-of-root paths, relative paths when `cwd != repo_root`, and in-root symlinks under a symlinked root, breaking `attention.item_for_path`'s `Optional[Item]` contract; `doctor.probe_artifacts` duplicates pre-`amt9fs` non-resolving `is_relative_to` + `str(...)` + `loc.split(os.sep)` blocks in two loops, leaking absolute paths under a symlinked root and emitting `os.sep` backslashes on Windows), whereas the fourth (`layout_inventory._repo_relative`) has a genuinely distinct `Optional[str]` contract where `None` and non-resolution of symlinks are load-bearing signals for `within_repo`, `_git_state == "external"`, and `followlinks=False` symlink inventory.
 
-- 2026-10-14 draft (Antigravity Gemini 4 Argon model=High): created.
+## Scope
+
+IN: delegate `ipd_lifecycle._repo_relative` and `attention._rel_posix` to `artifact_core.repo_relative_posix`, render `ipd_lifecycle.run_begin`'s `receipt_path` against the checkout control root, and make `run_begin`/`run_finalize` refuse an out-of-root plan path (E-06); replace both inline `Drift.location` relativization blocks in `doctor.probe_artifacts` with `doctor._normalize_rel_path` and normalize its four `loc.split(os.sep)` segment checks to `loc.split("/")`; keep `layout_inventory._repo_relative` separate and document its load-bearing `None` and non-resolving symlink contract in its docstring; extend `tests/test_repo_relative_posix.py` to pin parity across the three adopting callers and the distinct `None`/`external` contract of `layout_inventory._repo_relative`. OUT: changing `layout_inventory._repo_relative`'s behavior; changing `check_engine.finding_dict` or `research_cmd._rel_posix` (neither is named by `rd6ei9`); any change to which findings fire in `aw check` or `aw doctor` in normal in-root operation.
 
 ## Goal
 

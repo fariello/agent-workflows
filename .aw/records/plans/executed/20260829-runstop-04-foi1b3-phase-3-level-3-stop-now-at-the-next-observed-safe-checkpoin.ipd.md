@@ -1,28 +1,17 @@
+---
+id: foi1b3
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/foi1b3.jsonl; use `aw show foi1b3`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Phase 3: level 3 stop-now at the next observed safe checkpoint with KNOWN disposition
 
-- Date: 2026-08-29
-- Kind: child
-- Blocks-Release: next
-- From-Backlog: kjzlgw
-- Concern: Spec c4gd2h level 3 (STOP-NOW) stops the CURRENT agent turn at its next SAFE checkpoint rather than letting it finish, and because it stopped at a DEFINED point the interrupted item's disposition is KNOWN (recorded stopped/incomplete, never `unknown_outcome`). This is the level that makes SIGTERM meaningful instead of fatal. Spec OQ-01 is RESOLVED: no agent cooperation is needed, because the driver already consumes the child's structured event stream line-by-line (`oc_runipd.py:1765-1786`, `--format json`) and the session JSONL carries discrete `step_start`/`tool_use` records, so the driver can define a safe checkpoint unilaterally.
-- Scope: Implement level 3 in BOTH drivers: define a SAFE CHECKPOINT as the instant after a completed tool/step event and before the next is dispatched (observable from the existing stream loop, spec R10), stop the turn there, record the interrupted item with KNOWN certainty, and end in the Phase-0 `clean_shutdown`. Does NOT implement the immediate interrupt or `unknown_outcome` (Phase 4), signal handlers, or the CLI verb (Phase 5).
-- Scope-Paths: agent_workflows/oc_runipd.py, agent_workflows/agy_runipd.py, agent_workflows/runner_stop.py, tests/test_runner_stop_level3.py
-- Item-Dependencies: executed:1qxuke
-- Status: executed
-- Set: runstop
-- Order: 4
-- Highest E allocated: 04
-- Author: opencode (its_direct/pt3-claude-opus-5-1m-us)
-- Id: foi1b3
+## Concern
 
-## Workflow history
-- 2026-08-30 executed (opencode (its_direct/pt3-claude-opus-5-1m-us)): Level 3 (STOP-NOW) in BOTH drivers: the safe checkpoint is OBSERVED from the child's own event stream (re-verified vocabulary: 122 step_start / 122 step_finish / 135 all-completed tool_use / 85 text), parsed independently of output_mode so it fires under clean, raw, AND quiet, with each driver reading its OWN schema. The stop routes through Phase 0's clean_shutdown (observed reaping the child pid), and reconcile_disposition now intercepts the deliberate stop so it is recorded interrupted + certainty known + last completed operation instead of the failed-safely the fallback produced. Bounded wait detected out-of-band (sub-second injected deadline, silent child, 4.69s) with escalation recorded but NOT performed (Phase 5's job). 46 new tests; both blocker defects mutation-verified as genuinely caught; zero net-new full-suite failures measured against a clean base worktree (19 == 19, failure sets identical). [Scope reconciliation - in-scope-unmodified agent_workflows/agy_runipd.py: MODIFIED by this execution in commit 0c564a50; appears unmodified only because the stale-digest gate forced a second `aw ipd begin` AFTER that commit, which re-froze base_head to it. NOT not-needed: the suggested wording would be false.; in-scope-unmodified agent_workflows/oc_runipd.py: MODIFIED by this execution in commit 0c564a50; appears unmodified only because the stale-digest gate forced a second `aw ipd begin` AFTER that commit, which re-froze base_head to it. NOT not-needed: the suggested wording would be false.; in-scope-unmodified agent_workflows/runner_stop.py: MODIFIED by this execution in commit 0c564a50; appears unmodified only because the stale-digest gate forced a second `aw ipd begin` AFTER that commit, which re-froze base_head to it. NOT not-needed: the suggested wording would be false.; in-scope-unmodified tests/test_runner_stop_level3.py: MODIFIED by this execution in commit 0c564a50; appears unmodified only because the stale-digest gate forced a second `aw ipd begin` AFTER that commit, which re-froze base_head to it. NOT not-needed: the suggested wording would be false.]
-- 2026-08-29 approved (aw set): status set to approved
-- 2026-08-29 /plan-review (OpenCode/its_direct/pt3-claude-opus-5-1m-us): APPROVE WITH REVISIONS APPLIED; PR-401..PR-407. Confirmed the spec OQ-01 evidence is REAL by parsing the cited session file (135 `tool_use`, every one carrying `part.state.status == "completed"`, plus 122 `step_start`, 122 `step_finish`, 85 `text`), so completion is an observed field and `step_finish` is the cleaner boundary. Then found two BLOCKERs. (1) Nothing owned the disposition path: a level-3 stop leaves NO outcome JSON (the runbook has the agent write it at turn end), the plan is not in `executed/`, and the terminated child exits nonzero, so `reconcile_disposition` falls through to `return ("partial" if exit_code == 0 else "failed-safely")` (`oc_runipd.py:1848`) and records a DELIBERATE operator stop as `failed-safely` - the exact crash-versus-intent conflation spec R21 forbids and a verdict R22 forbids. E-03 now owns intercepting it, and V-03 FAILS on a pasted `failed-safely`/`partial` and additionally requires a control case proving genuine failures still reconcile normally. (2) E-01 pinned checkpoint detection to `render_event`, which is invoked ONLY under `output_mode == "clean"` (:1780-1781), so the whole feature would silently never fire under `raw`/`quiet`; E-01 now requires mode-independent parsing and V-01 requires all three modes. Also corrected the honesty of the mechanism: the child is a one-shot `opencode run` with no stop channel and the cited `StallWatchdog` precedent calls `terminate_process` (:159-169), so level 3 is termination at an observed boundary and shares its mechanism with level 4, differing only in timing - "KNOWN" means no previously observed operation was cut mid-flight, not that the agent finished tidily. Recorded the oc-vs-agy event-schema asymmetry (`tool_use`/`state.status` vs `step_update`/`DONE`) for CID-3, noted that a blocking `for line in process.stdout` cannot notice a deadline so E-04 needs the out-of-band watchdog shape, required a short injected deadline so V-04 cannot pass by waiting out a real budget, fixed the off-by-one poll citation (:1774-1775 -> :1775-1776), aligned the R4 assertion with `2ouj70`'s observe-and-report semantics, and switched full-suite evidence to `make test-all`.
-- 2026-08-29 reviewed (aw set): status set to reviewed
-- 2026-08-29 to-review (aw set): Authored review-ready from spec c4gd2h (graduation of backlog kjzlgw).
+Spec c4gd2h level 3 (STOP-NOW) stops the CURRENT agent turn at its next SAFE checkpoint rather than letting it finish, and because it stopped at a DEFINED point the interrupted item's disposition is KNOWN (recorded stopped/incomplete, never `unknown_outcome`). This is the level that makes SIGTERM meaningful instead of fatal. Spec OQ-01 is RESOLVED: no agent cooperation is needed, because the driver already consumes the child's structured event stream line-by-line (`oc_runipd.py:1765-1786`, `--format json`) and the session JSONL carries discrete `step_start`/`tool_use` records, so the driver can define a safe checkpoint unilaterally.
 
-- 2026-08-29 draft (opencode (its_direct/pt3-claude-opus-5-1m-us)): created.
+## Scope
+
+Implement level 3 in BOTH drivers: define a SAFE CHECKPOINT as the instant after a completed tool/step event and before the next is dispatched (observable from the existing stream loop, spec R10), stop the turn there, record the interrupted item with KNOWN certainty, and end in the Phase-0 `clean_shutdown`. Does NOT implement the immediate interrupt or `unknown_outcome` (Phase 4), signal handlers, or the CLI verb (Phase 5).
 
 ## Goal
 

@@ -16,6 +16,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
+from agent_workflows import artifact_meta
 from agent_workflows import coverage_record
 from agent_workflows import orchestrator_readiness as readiness
 from agent_workflows import runner_shared as rs
@@ -397,7 +398,7 @@ class TestOrchestratorChildRetired(unittest.TestCase):
         """Retiring a child appends a history line to the orchestrator and commits both files."""
         with tempfile.TemporaryDirectory() as td:
             repo = _init_repo(Path(td))
-            orch = _make_orchestrator(repo, id6="orc001", setid="tstset")
+            _make_orchestrator(repo, id6="orc001", setid="tstset")
             _make_child(repo, id6="chd001", setid="tstset", status="to-review")
 
             subprocess.run(["git", "add", "-A"], cwd=repo, check=True)
@@ -420,10 +421,21 @@ class TestOrchestratorChildRetired(unittest.TestCase):
                 res.returncode, 0, f"CLI failed: {res.stderr}\n{res.stdout}"
             )
 
-            # Verify orchestrator workflow history was prepended with child retirement line
-            orch_text = orch.read_text(encoding="utf-8")
-            self.assertIn("child chd001 retired not-executed", orch_text)
-            self.assertIn("same-status", orch_text)
+            # Verify orchestrator workflow history in metadata log carries child retirement note
+            orch_events = artifact_meta.history(
+                "orc001", project_context=artifact_meta.legacy_context(repo)
+            )
+            retire_events = [
+                ev
+                for ev in orch_events
+                if "child chd001 retired not-executed" in str(ev.get("message", ""))
+            ]
+            self.assertEqual(len(retire_events), 1)
+            self.assertEqual(retire_events[0].get("op"), "note")
+            orch_state = artifact_meta.read(
+                "orc001", project_context=artifact_meta.legacy_context(repo)
+            )
+            self.assertEqual(orch_state.status, "to-review")
 
             # Verify git show HEAD lists both files
             show = subprocess.run(
@@ -493,36 +505,33 @@ class TestOrchestratorChildRetired(unittest.TestCase):
                 cwd=repo,
             )
             self.assertEqual(res.returncode, 0)
-            # Find orchestrator at destination
+            # Find orchestrator at destination and check metadata log history
             dest_orch = repo / ".aw" / "records" / "plans" / "not-executed" / orch.name
-            orch_text = dest_orch.read_text(encoding="utf-8")
+            self.assertTrue(dest_orch.is_file())
+            orch_events = artifact_meta.history(
+                "orc001", project_context=artifact_meta.legacy_context(repo)
+            )
+            history_summary = "\n".join(json.dumps(ev) for ev in orch_events)
             # Has its own retirement line, but NOT a "child chd001 retired" line
-            self.assertNotIn("child chd001 retired", orch_text)
+            self.assertNotIn("child chd001 retired", history_summary)
 
         # 3. No Set
         with tempfile.TemporaryDirectory() as td:
             repo = _init_repo(Path(td))
             # Standalone plan with no Set
-            pending_dir = repo / ".aw" / "records" / "plans" / "pending"
-            standalone = pending_dir / "20261004-pl0099-plan.ipd.md"
-            standalone.write_text(
-                str(
-                    RecordBuilder().plan(
-                        id6="pl0099",
-                        title="Standalone",
-                        when="2026-10-04",
-                        status="to-review",
-                        priority="medium",
-                        work_kind="chore",
-                        scope_paths="none",
-                        item_dependencies="none",
-                        history=["- 2026-10-04 to-review (test): init"],
-                        raw_fields={"Set": None},
-                        body="## Goal\n\nStandalone.\n",
-                        text_only=True,
-                    )
-                ),
-                encoding="utf-8",
+            RecordBuilder(repo).plan(
+                id6="pl0099",
+                title="Standalone",
+                slug="plan",
+                when="2026-10-04",
+                status="to-review",
+                priority="medium",
+                work_kind="chore",
+                scope_paths="none",
+                item_dependencies="none",
+                history=["- 2026-10-04 to-review (test): init"],
+                raw_fields={"Set": None},
+                body="## Goal\n\nStandalone.\n",
             )
             subprocess.run(["git", "add", "-A"], cwd=repo, check=True)
             subprocess.run(

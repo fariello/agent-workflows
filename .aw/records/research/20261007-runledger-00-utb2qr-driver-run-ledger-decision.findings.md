@@ -1,23 +1,18 @@
 ---
 id: utb2qr
-created: 20261007
-set: runledger
-order: 00
-topic: [run-ledger, driver, run-recovery]
-model: 
-kind: findings
 status: todo
-outcome: none-yet
-summary: Analysis and decision on driver run hash-chained ledger and run_recovery reachability
-consumed-by: [rdjka2]
 ---
-
+<!-- aw-managed: metadata lives in .aw/records/meta/utb2qr.jsonl; use `aw show utb2qr`; agents read .aw/AGENT_QUICKSTART.md -->
 # Analysis and Decision: Driver Run Hash-Chained Ledger and run_recovery Reachability
 
 - Artifact Id: `utb2qr`
 - Set: `runledger` (Order 00)
 - Date: 2026-10-07
 - Governing Plan: `rdjka2` (from backlog item `ye28s6`)
+
+## Summary
+
+Analysis and decision on driver run hash-chained ledger and run_recovery reachability
 
 ## 1. Executive Summary and Context
 

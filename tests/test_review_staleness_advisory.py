@@ -77,6 +77,67 @@ None.
 """
 
 
+def _write_plan_disk(
+    root: Path,
+    *,
+    id6: str = "test01",
+    order: int = 1,
+    slug: str = "test",
+    status: str = "reviewed",
+    e01_extra: str = "",
+    findings_extra: str = "",
+    open_questions: str = "None.\n",
+    readiness: str | None = None,
+    extra_history: list[str] | None = None,
+) -> Path:
+    if readiness is None:
+        eff_readiness: str | None = (
+            "go-pending-approval" if status in ("reviewed", "approved") else None
+        )
+    elif readiness:
+        eff_readiness = readiness
+    else:
+        eff_readiness = None
+
+    if status in ("reviewed", "approved"):
+        history_entries = ["- 2026-10-15 /plan-review (reviewer): APPROVE"]
+    else:
+        history_entries = [f"- 2026-10-15 {status} (author): created."]
+    if extra_history:
+        history_entries.extend(extra_history)
+
+    body = BASE_PLAN_BODY_TEMPLATE.format(
+        id6=id6,
+        e01_extra=e01_extra,
+        findings_extra=findings_extra,
+    )
+    return Path(
+        RecordBuilder(root).plan(
+            id6=id6,
+            title=f"Test {id6}",
+            when="2026-10-15",
+            status=status,
+            work_kind="chore",
+            priority="medium",
+            set="test",
+            order=order,
+            slug=slug,
+            scope_paths="README.md",
+            item_dependencies="none",
+            author="test",
+            highest_e_allocated="01",
+            readiness=eff_readiness,
+            history=history_entries,
+            body=body,
+            open_questions=open_questions,
+            raw_fields={
+                "Concern": f"Test concern for {id6}.",
+                "Scope": f"Test scope for {id6}.",
+            },
+        )
+    )
+
+
 def _make_plan_text(
     id6: str = "test01",
     status: str = "reviewed",
@@ -96,7 +157,7 @@ def _make_plan_text(
         eff_readiness = None
 
     if status in ("reviewed", "approved"):
-        history_entries = [f"- 2026-10-15 {status} (reviewer): /plan-review APPROVE."]
+        history_entries = ["- 2026-10-15 /plan-review (reviewer): APPROVE"]
     else:
         history_entries = [f"- 2026-10-15 {status} (author): created."]
     if extra_history:
@@ -503,14 +564,22 @@ class TestCliSurfaces(unittest.TestCase):
             "- Owner: author\n"
             "- Resolution or deferral rationale: pending.\n"
         )
-        self.stale_path = self.pending_dir / "20261015-test-01-stale1-test-stale.ipd.md"
-        self.stale_path.write_text(
-            _make_plan_text(id6="stale1", status="reviewed", open_questions=oq_open)
+        self.stale_path = _write_plan_disk(
+            self.root,
+            id6="stale1",
+            order=1,
+            slug="test-stale",
+            status="reviewed",
+            open_questions=oq_open,
         )
 
-        self.twin_path = self.pending_dir / "20261015-test-02-twin01-test-twin.ipd.md"
-        self.twin_path.write_text(
-            _make_plan_text(id6="twin01", status="reviewed", open_questions="None.\n")
+        self.twin_path = _write_plan_disk(
+            self.root,
+            id6="twin01",
+            order=2,
+            slug="test-twin",
+            status="reviewed",
+            open_questions="None.\n",
         )
 
         subprocess.run(["git", "add", "."], cwd=self.root, check=True)
@@ -529,7 +598,8 @@ class TestCliSurfaces(unittest.TestCase):
             "- Resolution or deferral rationale: resolved 2026-10-15.\n"
         )
         self.stale_path.write_text(
-            _make_plan_text(id6="stale1", status="reviewed", open_questions=oq_resolved)
+            self.stale_path.read_text(encoding="utf-8").replace(oq_open, oq_resolved),
+            encoding="utf-8",
         )
         subprocess.run(["git", "add", "."], cwd=self.root, check=True)
         subprocess.run(
@@ -694,9 +764,13 @@ class TestCliSurfaces(unittest.TestCase):
             "- Owner: author\n"
             "- Resolution or deferral rationale: pending.\n"
         )
-        stale2_path = self.pending_dir / "20261015-test-03-stale2-test-stale2.ipd.md"
-        stale2_path.write_text(
-            _make_plan_text(id6="stale2", status="reviewed", open_questions=oq_open)
+        stale2_path = _write_plan_disk(
+            self.root,
+            id6="stale2",
+            order=3,
+            slug="test-stale2",
+            status="reviewed",
+            open_questions=oq_open,
         )
         subprocess.run(["git", "add", "."], cwd=self.root, check=True)
         subprocess.run(
@@ -713,7 +787,8 @@ class TestCliSurfaces(unittest.TestCase):
             "- Resolution or deferral rationale: resolved.\n"
         )
         stale2_path.write_text(
-            _make_plan_text(id6="stale2", status="reviewed", open_questions=oq_resolved)
+            stale2_path.read_text(encoding="utf-8").replace(oq_open, oq_resolved),
+            encoding="utf-8",
         )
         subprocess.run(["git", "add", "."], cwd=self.root, check=True)
         subprocess.run(

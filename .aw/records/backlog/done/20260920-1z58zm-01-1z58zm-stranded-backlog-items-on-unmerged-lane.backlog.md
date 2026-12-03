@@ -1,14 +1,8 @@
-- Id: 1z58zm
-- Status: done
-- Set: 1z58zm
-- Priority: medium
-- Work-Kind: chore
-- Summary: Two release-blocking backlog items (34q6ha, mepbmp) exist only on the unmerged lane aw/lane/udgilu_attempt2, so they are invisible to attention, find and every release-gate check
-
-## Workflow history
-- 2026-09-25 done (aw set): OBSOLETE at 877545fc, closed during graduate-top10 triage: moot: stranded records rescued onto main by 2bc0abe0
-- 2026-09-20 created (aw backlog): Found while verifying a session handoff's claim that a suite failure was unfiled: it WAS filed, as 34q6ha, but on a lane that never merged. git merge-base --is-ancestor d7950155 HEAD returns 1 and aw find backlog 34q6ha returns nothing. Verified each stranded item individually at HEAD: 34q6ha's test is fixed by f1983f30 (28 passed) but its second, smaller defect is still live (resolve_plan_path raises TypeError on a str repo, runner_shared.py:5587); mepbmp no longer reproduces (43 passed). Filed chore not bug because no user-visible behavior is wrong; the loss is in the record tree.
-
+---
+id: 1z58zm
+status: done
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/1z58zm.jsonl; use `aw show 1z58zm`; agents read .aw/AGENT_QUICKSTART.md -->
 MEASURED AT HEAD 9d02743b. Commit `d7950155` ("backlog(34q6ha,mepbmp): file two pre-existing suite failures found verifying udgilu") created two backlog items, both `Status: open`, both `Work-Kind: bug`, both `Blocks-Release: next`. Neither file exists at HEAD:
 
     $ git merge-base --is-ancestor d7950155 HEAD ; echo $?
@@ -40,3 +34,7 @@ THE ASK, which is a records decision and not a code fix. Decide whether to (a) r
 RELATED, same root cause, already filed: the ten backlog items duplicated across `graduated/` and `done/` (`fwq5nu`, `5bmq5f`) are the other half of "records written inside a lane do not reliably reach main". A fix that makes lane-committed records land or fail loudly would address both.
 
 NOT FILED AS A BUG, deliberately. No user-visible behavior is wrong: a command that ran, ran correctly. The loss is in the record tree, so this is a `chore` under the perceptibility test in AGENTS.md, and it carries no `Blocks-Release` of its own even though the items it describes claim one.
+
+## Summary
+
+Two release-blocking backlog items (34q6ha, mepbmp) exist only on the unmerged lane aw/lane/udgilu_attempt2, so they are invisible to attention, find and every release-gate check

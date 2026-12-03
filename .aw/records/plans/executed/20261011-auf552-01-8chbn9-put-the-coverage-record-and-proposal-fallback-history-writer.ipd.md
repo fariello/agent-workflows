@@ -1,32 +1,17 @@
+---
+id: 8chbn9
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/8chbn9.jsonl; use `aw show 8chbn9`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Put the coverage-record and proposal-fallback history writers on the UTC clock so no history writer still reads the local date
 
-- Date: 2026-10-11
-- Kind: child
-- Concern: Backlog `auf552` reports that `## Workflow history` dates desync across UTC midnight because one writer reads the LOCAL date while another reads the UTC date. The backlog and `status_set` halves the item names were already converged by executed plan `5ivkdh` (Set `7qvs1c`) and are guarded by `tests/test_history_date_clock.py` and the derived-surface guard from executed plan `ayhveg`; both pass at this HEAD. But the defect CLASS the item describes is still live in two history writers that neither plan's census covered, because both were written AFTER `5ivkdh`'s E-05 audit (`coverage_record.py` first appears in commit `c4dc37203`, 2026-10-06; `5ivkdh` executed 2026-10-03). Measured live in this lane at HEAD `9e3b99850` under `TZ=Pacific/Honolulu` inside a skew window (local `2026-10-11`, UTC `2026-10-12`): `coverage_record.write` wrote `- 2026-10-11 coverage pass (aw oc run): fingerprint d6bcfbc5630b, model m` into a tracked plan's `## Workflow history`, while every `5ivkdh`-converted writer records `2026-10-12` at the same instant. The second site, `runner_shared.perform_coordinator_proposal_file`'s inner `_write_fallback_record`, stamps its `- <date> created (proposal fallback)` history line from `dt.date.today()`.
-- Scope: IN: route the two residual HISTORY-record date writers (`coverage_record.write`'s workflow-history line and its `- Coverage-Checked:` date, and the proposal-fallback backlog record's `created` history line) through the existing `artifact_core.utc_history_date()`; add timezone-parameterized behavioral tests that drive both writers under a zone east and west of UTC and assert the UTC date; re-run the `date.today()`-class census over `agent_workflows/` and record a verdict for every site so no HISTORY writer is left unaccounted for. OUT, each with a reason under "Deferred": FILENAME date prefixes (D55 rules them LOCAL); the walkthrough `- Date:` front matter in `set_records.render_walkthrough` (front matter, not a history record); the `setdisp` dispatch unification; closing the backlog item (the runner sets `graduated`).
-- Scope-Paths: agent_workflows/coverage_record.py, agent_workflows/runner_shared.py, tests/test_history_date_clock_residual.py, CHANGELOG.md
-- Item-Dependencies: none
-- Status: executed
-- Readiness: go-pending-approval
-- Work-Kind: bug
-- Priority: medium
-- From-Backlog: auf552
-- From-Spec: 2vev8j
-- Blocks-Release: next
-- Set: auf552
-- Order: 1
-- Highest E allocated: 05
-- Author: opencode/its_direct/pt3-claude-opus-5.5-1m-us
-- Id: 8chbn9
+## Concern
 
-## Workflow history
-- 2026-10-13 executed (aw agy run model=Gemini-3.8-Flash-High): aw agy run self-finalize: 8chbn9 verified (set auf552, attempt 1).
-- 2026-10-12 approved (aw set): status set to approved
-- 2026-10-12 /plan-review (opencode/its_direct/pt3-claude-opus-5.5-1m-us): APPROVE WITH REVISIONS APPLIED; PR-001, PR-002, PR-003, PR-004, PR-005 (all fixed; both writers re-driven local-dated under Honolulu at review; child-process tests now pin PYTHONPATH and drop the ambient worker role; record `.aw/records/reviews/20261011-auf552-01-8chbn9-put-the-coverage-record-and-proposal-fallback-history-writer.review.md`)
-- 2026-10-12 reviewed (opencode/its_direct/pt3-claude-opus-5.5-1m-us): APPROVE WITH REVISIONS APPLIED; PR-001..PR-005 fixed
-- 2026-10-12 to-review (opencode/its_direct/pt3-claude-opus-5.5-1m-us): authored from backlog auf552. The backlog/status_set divergence the item names is already fixed by executed 5ivkdh and guarded by executed ayhveg (5 TZ suites, 26 passed at HEAD 9e3b99850); this plan owns the two residual local-clock history writers (coverage_record.write, runner proposal fallback) measured live under TZ=Pacific/Honolulu (local 2026-10-11, UTC 2026-10-12). Clock RESOLVED from spec 2vev8j 4.4 and DECISIONS.md D55. Bare suite baseline: 6 failed, 7213 passed, 2 skipped (all six non-project-cwd tests, untouched here).
+Backlog `auf552` reports that `## Workflow history` dates desync across UTC midnight because one writer reads the LOCAL date while another reads the UTC date. The backlog and `status_set` halves the item names were already converged by executed plan `5ivkdh` (Set `7qvs1c`) and are guarded by `tests/test_history_date_clock.py` and the derived-surface guard from executed plan `ayhveg`; both pass at this HEAD. But the defect CLASS the item describes is still live in two history writers that neither plan's census covered, because both were written AFTER `5ivkdh`'s E-05 audit (`coverage_record.py` first appears in commit `c4dc37203`, 2026-10-06; `5ivkdh` executed 2026-10-03). Measured live in this lane at HEAD `9e3b99850` under `TZ=Pacific/Honolulu` inside a skew window (local `2026-10-11`, UTC `2026-10-12`): `coverage_record.write` wrote `- 2026-10-11 coverage pass (aw oc run): fingerprint d6bcfbc5630b, model m` into a tracked plan's `## Workflow history`, while every `5ivkdh`-converted writer records `2026-10-12` at the same instant. The second site, `runner_shared.perform_coordinator_proposal_file`'s inner `_write_fallback_record`, stamps its `- <date> created (proposal fallback)` history line from `dt.date.today()`.
 
-- 2026-10-12 draft (opencode/its_direct/pt3-claude-opus-5.5-1m-us): created.
+## Scope
+
+IN: route the two residual HISTORY-record date writers (`coverage_record.write`'s workflow-history line and its `- Coverage-Checked:` date, and the proposal-fallback backlog record's `created` history line) through the existing `artifact_core.utc_history_date()`; add timezone-parameterized behavioral tests that drive both writers under a zone east and west of UTC and assert the UTC date; re-run the `date.today()`-class census over `agent_workflows/` and record a verdict for every site so no HISTORY writer is left unaccounted for. OUT, each with a reason under "Deferred": FILENAME date prefixes (D55 rules them LOCAL); the walkthrough `- Date:` front matter in `set_records.render_walkthrough` (front matter, not a history record); the `setdisp` dispatch unification; closing the backlog item (the runner sets `graduated`).
 
 ## Goal
 

@@ -1,29 +1,17 @@
+---
+id: znjxom
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/znjxom.jsonl; use `aw show znjxom`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Restore behavioral test coverage for run_analytics_cli (analyze and query leaves)
 
-- Date: 2026-10-17
-- Kind: child
-- Concern: Backlog item `n6h5eg` (Set `trimgap`, group 2 of the `z2xs98` filing plan) records that `tests/test_run_analytics_cli.py`, the behavioral suite for the `aw runs analyze` and `aw runs query` leaves in `agent_workflows/run_analytics_cli.py`, lost 79 test names (75 `gap`-classified) in the suite trim `19313eed` ("test: trim test suite from 9,136 to under 2,000 tests"), leaving 445 exclusive lines (across `run_analytics_cli`, `run_analytics_query` and `run_analytics_report`) uncovered by the surviving suite (`b1mx2w` `## Recreated re-diff` row and `## Recreated missing names`), plus one `unguarded-unreached` production key of 4 exclusive lines. The current file was recreated with only 11 tests, none `core`-marked (F-03); this plan restores coverage in the default non-slow tier and deliberately leaves core-tier promotion out (OQ-01). A mutation that, for example, made the query grammar accept an un-allowlisted filter field, counted a missing metric as zero, let `--path` write files, launched a browser without `--open`, or dropped the agent-record byte budget would pass the routine suite.
-- Scope: Append to `tests/test_run_analytics_cli.py` the 75 `gap` tests from `git show 19313eed^:tests/test_run_analytics_cli.py` (with the helpers and fixtures they need) plus two `intended-change` tests adjusted to current behavior, dropping the one `retired-pin` name and the one `intended-change` name whose invariant another file owns (F-02, F-09), and add residual tests for the branches of `run_analytics_cli.run_analyze` and `run_analytics_cli._common_base` the restored tests leave unexecuted (F-05, F-06). No test is `core`-marked: the restored tests run in the default non-slow tier (OQ-01, F-08). Allowlist the one restored test that exceeds the 2s slow-report threshold in `tests/slow_allowlist.txt` (F-09). EXCLUDES any production change; EXCLUDES the `runs export`/`runs submit` leaf bodies (`run_export_leaf`, `run_submit_leaf`, carried by `gjmiuw`/`d2vfp2` and `pr6lo9`) beyond the one raw-export call needed to reach `_common_base`; EXCLUDES re-asserting invariants other files now own (F-02).
-- Scope-Paths: tests/test_run_analytics_cli.py, tests/slow_allowlist.txt
-- Item-Dependencies: none
-- Status: executed
-- Readiness: go-pending-approval
-- Work-Kind: chore
-- Priority: low
-- From-Backlog: n6h5eg
-- Set: trimgap
-- Order: 2
-- Highest E allocated: 03
-- Author: opencode
-- Id: znjxom
+## Concern
 
-## Workflow history
-- 2026-10-18 executed (aw agy run model=Gemini-3.8-Flash-High): aw agy run self-finalize: znjxom verified (set trimgap, attempt 1).
-- 2026-10-17 approved (aw set): status set to approved
-- 2026-10-17 reviewed (opencode/its_direct/pt3-claude-opus-5.5-1m-us): /plan-review: APPROVE WITH REVISIONS APPLIED; PR-001, PR-002, PR-003, PR-004, PR-005, PR-006
+Backlog item `n6h5eg` (Set `trimgap`, group 2 of the `z2xs98` filing plan) records that `tests/test_run_analytics_cli.py`, the behavioral suite for the `aw runs analyze` and `aw runs query` leaves in `agent_workflows/run_analytics_cli.py`, lost 79 test names (75 `gap`-classified) in the suite trim `19313eed` ("test: trim test suite from 9,136 to under 2,000 tests"), leaving 445 exclusive lines (across `run_analytics_cli`, `run_analytics_query` and `run_analytics_report`) uncovered by the surviving suite (`b1mx2w` `## Recreated re-diff` row and `## Recreated missing names`), plus one `unguarded-unreached` production key of 4 exclusive lines. The current file was recreated with only 11 tests, none `core`-marked (F-03); this plan restores coverage in the default non-slow tier and deliberately leaves core-tier promotion out (OQ-01). A mutation that, for example, made the query grammar accept an un-allowlisted filter field, counted a missing metric as zero, let `--path` write files, launched a browser without `--open`, or dropped the agent-record byte budget would pass the routine suite.
 
-- 2026-10-17 to-review (opencode): authored from backlog `n6h5eg`. Replayed the deleted file at HEAD `fbd39b772` (`3 failed, 76 passed in 19.71s`), measured module coverage before and after, re-derived every intended-change failure against the commit that caused it, and probed the residual branches and the core-tier budget before writing any step.
-- 2026-10-17 draft (opencode): created.
+## Scope
+
+Append to `tests/test_run_analytics_cli.py` the 75 `gap` tests from `git show 19313eed^:tests/test_run_analytics_cli.py` (with the helpers and fixtures they need) plus two `intended-change` tests adjusted to current behavior, dropping the one `retired-pin` name and the one `intended-change` name whose invariant another file owns (F-02, F-09), and add residual tests for the branches of `run_analytics_cli.run_analyze` and `run_analytics_cli._common_base` the restored tests leave unexecuted (F-05, F-06). No test is `core`-marked: the restored tests run in the default non-slow tier (OQ-01, F-08). Allowlist the one restored test that exceeds the 2s slow-report threshold in `tests/slow_allowlist.txt` (F-09). EXCLUDES any production change; EXCLUDES the `runs export`/`runs submit` leaf bodies (`run_export_leaf`, `run_submit_leaf`, carried by `gjmiuw`/`d2vfp2` and `pr6lo9`) beyond the one raw-export call needed to reach `_common_base`; EXCLUDES re-asserting invariants other files now own (F-02).
 
 ## Goal
 

@@ -1,24 +1,17 @@
+---
+id: 5qwy7d
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/5qwy7d.jsonl; use `aw show 5qwy7d`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: legacy flag stale message fix and ipd lint name conformity
 
-- Date: 2026-08-18
-- Kind: child
-- Concern: awcheck Order 03 (spec 20260818-1525-01; TODO items 6, 11, 20). Finish the check surface: (11) fix the stale message "All scanned plan/prompt filenames conform to YYYYMMDD-HHMM-NN-<slug>.md." (normalize_plan_names.py:677) which advertises the OLD grammar; (20) give the check engine a `--legacy` behavior so legacy-named files pass without findings; (6) make `aw ipd lint` also verify filename conformity via the engine's name check. Small, targeted edits building on the Order-01 engine.
-- Scope: `.aw/system/workflows/setup-repo/tools/normalize_plan_names.py` (message), `agent_workflows/check_engine.py` (legacy behavior in check_names), `agent_workflows/ipd_lint.py` (call name conformity), + test updates. IN: correct + grammar-accurate message honoring legacy; `check_names(..., legacy=True)` treats a legacy `YYYYMMDD-HHMM-NN-<slug>.md` name as conformant (no drift); `aw ipd lint` emits a name-conformity diagnostic for a nonconformant plan filename. OUT: the engine core (Order 01) + collisions (Order 02); CLI verb wiring for `aw check` (awcmdsurf).
-- Status: executed
-- Set: awcheck
-- Order: 3
-- Highest E allocated: 04
-- Author: opencode Opus 4.8 (its_direct/pt3-claude-opus-4.8-1m-us)
-- Id: 5qwy7d
+## Concern
 
-## Workflow history
+awcheck Order 03 (spec 20260818-syhlhc-01; TODO items 6, 11, 20). Finish the check surface: (11) fix the stale message "All scanned plan/prompt filenames conform to YYYYMMDD-HHMM-NN-<slug>.md." (normalize_plan_names.py:677) which advertises the OLD grammar; (20) give the check engine a `--legacy` behavior so legacy-named files pass without findings; (6) make `aw ipd lint` also verify filename conformity via the engine's name check. Small, targeted edits building on the Order-01 engine.
 
-- 2026-08-18 draft (opencode Opus 4.8 (its_direct/pt3-claude-opus-4.8-1m-us)): created.
-- 2026-08-18 authored (opencode Opus 4.8): Medium-grade from investigation (stale message normalize_plan_names.py:677; is_conformant expected_type normalize_plan_names.py:205; ipd_lint.run_lint legacy flag ipd_lint.py:767; _NEW_RE legacy grammar already faceted).
-- 2026-08-18 /plan-review (Antigravity (Gemini 3.7 Flash High)): APPROVE; verified citations against normalize_plan_names.py:677, ipd_lint.py:761-770, and check_engine.py:check_names; structural lint conforming; no findings; no open questions; GO - PENDING HUMAN APPROVAL.
-- 2026-08-18 /plan-review (opencode Opus 4.8): APPROVE; re-review (opencode): verified stale message:677, run_lint/legacy:761-768; conforming; no findings.
-- 2026-08-18 /plan-review (opencode Opus 4.8, RIGOROUS): APPROVE WITH REVISIONS APPLIED. Ran the live normalizer. PR-001 (MEDIUM): E-02/E-04/F2 used `20260101-1200-01-old-style.md` (HHMM-NN) as the "flagged without legacy" fixture, but that form is ALREADY is_conformant==True (accepted by _NEW_RE), so it is never flagged and the built test would FAIL. The legacy flag's mechanism is correct, but its exemplar was wrong; switched the fixture to a hyphenated-date legacy name `2026-01-01-<slug>.md` (is_conformant False, parse_name non-None), which actually exercises the flag. Stale-message fix (E-01), run_lint --legacy/terminal-short-circuit (E-03) verified accurate. Conforms at review-finalize. GO - PENDING HUMAN APPROVAL.
-- 2026-08-18 executed (opencode Opus 4.8): E-01..E-04 performed, V pass; stale message fixed + check_names legacy= + ipd-lint IPD-N001 (scoped to plans/ trees); full serial suite 1056 passed 1 skipped.
+## Scope
+
+`.aw/system/workflows/setup-repo/tools/normalize_plan_names.py` (message), `agent_workflows/check_engine.py` (legacy behavior in check_names), `agent_workflows/ipd_lint.py` (call name conformity), + test updates. IN: correct + grammar-accurate message honoring legacy; `check_names(..., legacy=True)` treats a legacy `YYYYMMDD-HHMM-NN-<slug>.md` name as conformant (no drift); `aw ipd lint` emits a name-conformity diagnostic for a nonconformant plan filename. OUT: the engine core (Order 01) + collisions (Order 02); CLI verb wiring for `aw check` (awcmdsurf).
 
 ## Goal
 
@@ -140,4 +133,4 @@ Execution requires human approval (`Status: approved` + attributed `- Approval:`
 performs each E exactly as written, verifies each V with pasted evidence, commits ONLY the four touched
 files path-scoped (never `git add -A`), never pushes, and transitions only after `aw ipd lint --phase
 pre-transition` conforms and every V is `pass`. Terminal Order of awcheck; depends on Order 01 (engine).
-On Set completion the orchestrator advances spec 20260818-1525-01 accordingly (jointly with awcmdsurf).
+On Set completion the orchestrator advances spec 20260818-syhlhc-01 accordingly (jointly with awcmdsurf).

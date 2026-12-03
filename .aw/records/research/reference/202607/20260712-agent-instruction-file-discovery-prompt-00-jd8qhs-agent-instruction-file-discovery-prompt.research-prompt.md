@@ -1,16 +1,8 @@
 ---
 id: jd8qhs
-created: 20260712
-set: agent-instruction-file-discovery-prompt
-order: 00
-topic: []
-model:
-kind: research-prompt
 status: reference
-outcome: informational
-summary: Migrated from 20260712-agent-instruction-file-discovery-prompt-00-jd8qhs-agent-instruction-file-discovery-prompt.research-prompt.md.
-consumed-by: []
 ---
+<!-- aw-managed: metadata lives in .aw/records/meta/jd8qhs.jsonl; use `aw show jd8qhs`; agents read .aw/AGENT_QUICKSTART.md -->
 # Research prompt: coding-agent instruction-file discovery and precedence
 
 Copy everything below the line into GPT-5.6 (High). It is written to be self-contained.
@@ -21,6 +13,10 @@ You are a research assistant with web access. I need a rigorous, **current, and 
 survey of how today's AI coding agents discover and prioritize their "instruction" / "rules" /
 "memory" files, and specifically what happens when a repository contains BOTH a cross-tool
 `AGENTS.md` AND a tool-specific file (e.g. `CLAUDE.md`, `GEMINI.md`).
+
+## Summary
+
+Migrated from 20260712-agent-instruction-file-discovery-prompt-00-jd8qhs-agent-instruction-file-discovery-prompt.research-prompt.md.
 
 ## Why I'm asking (context)
 

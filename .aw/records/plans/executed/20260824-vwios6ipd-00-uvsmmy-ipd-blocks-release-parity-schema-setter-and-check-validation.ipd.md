@@ -1,26 +1,17 @@
+---
+id: uvsmmy
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/uvsmmy.jsonl; use `aw show uvsmmy`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: IPD blocks-release parity: schema, setter, and check validation
 
-- Date: 2026-08-24
-- Kind: orchestrator
-- Concern: AGENTS.md (Release gates) states any backlog item, spec, OR plan may carry a `- Blocks-Release: <release-id6|next>` front-matter field, but for plans this is untrue today: the IPD linter rejects the field as IPD-M103 "unknown field" (so a plan carrying it cannot pass `aw ipd lint` nor the execution checkpoints that call it), there is no `aw ipd set --blocks-release` setter, and `aw check` has no path to validate the field on a plan. Backlog item vwios6 (release-blocker for 2.0.0 / f33nrj).
-- Scope: Achieve full release-gate parity for plans across the three enforcement surfaces (schema/lint, setter, check/attention), split into three dependency-ordered child IPDs so each is small and independently verifiable. Also fixes the shared blocks-release setter path (bug 61qk4a) so the fix is not duplicated as a broken code path.
-- Scope-Paths: agent_workflows/ipd_schema.py, agent_workflows/ipd_lint.py, agent_workflows/status_set.py, agent_workflows/cli.py, agent_workflows/backlog.py, agent_workflows/releases.py, agent_workflows/check_engine.py, agent_workflows/attention.py, tests/
-- Status: executed
-- Set: vwios6ipd
-- Order: 0
-- Highest E allocated: 03
-- Author: opencode its_direct/pt3-claude-opus-4.8-1m-us
-- Id: uvsmmy
+## Concern
 
-## Workflow history
-- 2026-08-25 executed (opencode its_direct/pt3-claude-opus-4.8-1m-us): all three vwios6ipd children (si3mmt schema, efnn74 setter+61qk4a, 7mw7m5 check+attention) executed; V-01..V-03 verified; pre-finalize parity self-mark confirmed plan/backlog/spec agree on release f33nrj; whole suite green (2221 passed, 1 skipped) [Scope reconciliation - in-scope-unmodified agent_workflows/attention.py: edited by child 7mw7m5, not this orchestrator; in-scope-unmodified agent_workflows/backlog.py: edited by child efnn74, not this orchestrator; in-scope-unmodified agent_workflows/check_engine.py: edited by child 7mw7m5, not this orchestrator; in-scope-unmodified agent_workflows/cli.py: edited by child efnn74, not this orchestrator; in-scope-unmodified agent_workflows/ipd_lint.py: orchestrator authors no code; lint behavior delivered via schema child si3mmt; in-scope-unmodified agent_workflows/ipd_schema.py: edited by child si3mmt, not this orchestrator (authors no code); in-scope-unmodified agent_workflows/releases.py: edited by children efnn74/7mw7m5, not this orchestrator; in-scope-unmodified agent_workflows/status_set.py: edited by child efnn74, not this orchestrator; in-scope-unmodified tests/: tests added by the three children, not this orchestrator]
-- 2026-08-25 approved (aw set): status set to approved
-- 2026-08-25 approved (aw set): status set to approved
-- 2026-08-25 approved (aw set): status set to approved
-- 2026-08-25 reviewed (aw set): /plan-review (opencode its_direct/pt3-claude-opus-4.8-1m-us): APPROVE WITH REVISIONS APPLIED; PR-001, PR-002 fixed
-- 2026-08-24 to-review (opencode its_direct/pt3-claude-opus-4.8-1m-us): Completed drafting: fully authored, lint-conforming, ready to critique
+AGENTS.md (Release gates) states any backlog item, spec, OR plan may carry a `- Blocks-Release: <release-id6|next>` front-matter field, but for plans this is untrue today: the IPD linter rejects the field as IPD-M103 "unknown field" (so a plan carrying it cannot pass `aw ipd lint` nor the execution checkpoints that call it), there is no `aw ipd set --blocks-release` setter, and `aw check` has no path to validate the field on a plan. Backlog item vwios6 (release-blocker for 2.0.0 / f33nrj).
 
-- 2026-08-24 draft (opencode its_direct/pt3-claude-opus-4.8-1m-us): created; orchestrator for backlog item vwios6 (IPD blocks-release parity), split into 3 dependency-ordered children. NOTE: this plan's own `- Blocks-Release: next` intent is DEFERRED (not written to front matter) until child 01 lands, because a plan carrying the field currently fails `aw ipd lint` (IPD-M103) - the exact bug this Set fixes. Interim release-blocker intent is tracked on backlog item vwios6 and the 2.0.0 (f33nrj) release record; re-mark via `aw ipd set --blocks-release next` after child 02 ships the setter.
+## Scope
+
+Achieve full release-gate parity for plans across the three enforcement surfaces (schema/lint, setter, check/attention), split into three dependency-ordered child IPDs so each is small and independently verifiable. Also fixes the shared blocks-release setter path (bug 61qk4a) so the fix is not duplicated as a broken code path.
 
 ## Goal
 

@@ -1,29 +1,17 @@
+---
+id: e97wtz
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/e97wtz.jsonl; use `aw show e97wtz`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Restore behavioral coverage of the run_cli._emit_error machine JSON payload key set
 
-- Date: 2026-10-14
-- Kind: child
-- Concern: `run_cli._emit_error` emits, in `--agent`/`--json` mode, a bare machine payload whose key set (`ok`/`error`/`exit_code`, EXTENDED by `extra` and never replaced) is a consumed contract per its own docstring; the test that pinned that key set EXACTLY for the unknown-target refusal (`test_machine_payload_carries_the_same_text_with_unchanged_keys` in `tests/test_run_cli_ledger_message.py`) was deleted in `19313eed`, so a rename or an unconditional extra key on the bare (no-`extra`) path of most `_emit_error` sites would now go undetected outside the single `runs resume --agent` row in `tests/test_run_recovery_cli.py`.
-- Scope: Add one new behavioral test module that drives `cli.main` in-process across several `aw run`/`aw runs` leaves and both machine renderers, reaching `_emit_error` through three distinct emit paths (unknown target via `_emit_ledger_not_found`, explicit absent path, and empty ledger via the engine builder), asserting on the returned exit code and on the parsed payload's exact key set and values; then update the stale "deleted in `19313eed`; no live guard currently asserts this" remark in the `_emit_error` docstring to name the new module.
-- Scope-Paths: tests/test_run_cli_error_payload_keys.py, agent_workflows/run_cli.py
-- Item-Dependencies: none
-- Status: executed
-- Readiness: go-pending-approval
-- Work-Kind: chore
-- Priority: low
-- From-Backlog: n2fx9i
-- Set: n2fx9i
-- Order: 1
-- Highest E allocated: 03
-- Author: opencode
-- Id: e97wtz
+## Concern
 
-## Workflow history
-- 2026-10-16 executed (aw agy run model=Gemini-3.8-Flash-High): aw agy run self-finalize: e97wtz verified (set n2fx9i, attempt 1).
-- 2026-10-15 approved (aw set): status set to approved
-- 2026-10-15 reviewed (/plan-review opencode model=its_direct/pt3-claude-opus-5.5-1m-us): APPROVE WITH REVISIONS APPLIED; PR-001, PR-002, PR-003, PR-004
+`run_cli._emit_error` emits, in `--agent`/`--json` mode, a bare machine payload whose key set (`ok`/`error`/`exit_code`, EXTENDED by `extra` and never replaced) is a consumed contract per its own docstring; the test that pinned that key set EXACTLY for the unknown-target refusal (`test_machine_payload_carries_the_same_text_with_unchanged_keys` in `tests/test_run_cli_ledger_message.py`) was deleted in `19313eed`, so a rename or an unconditional extra key on the bare (no-`extra`) path of most `_emit_error` sites would now go undetected outside the single `runs resume --agent` row in `tests/test_run_recovery_cli.py`.
 
-- 2026-10-15 draft (opencode): created.
-- 2026-10-15 to-review (opencode): authored from backlog n2fx9i; review-ready.
+## Scope
+
+Add one new behavioral test module that drives `cli.main` in-process across several `aw run`/`aw runs` leaves and both machine renderers, reaching `_emit_error` through three distinct emit paths (unknown target via `_emit_ledger_not_found`, explicit absent path, and empty ledger via the engine builder), asserting on the returned exit code and on the parsed payload's exact key set and values; then update the stale "deleted in `19313eed`; no live guard currently asserts this" remark in the `_emit_error` docstring to name the new module.
 
 ## Goal
 

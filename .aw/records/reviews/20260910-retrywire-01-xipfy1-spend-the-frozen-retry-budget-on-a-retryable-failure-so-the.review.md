@@ -1,11 +1,13 @@
+---
+subject: xipfy1
+subject_type: ipd
+---
+<!-- aw-managed: review metadata lives in .aw/records/meta/xipfy1.jsonl; use aw show xipfy1; agents read .aw/AGENT_QUICKSTART.md -->
 # Review: spend the frozen retry budget on a retryable failure, child xipfy1 (Set retrywire)
 
-- Subject-Id: xipfy1
-- Subject-Type: ipd
-- Reviewed-At: 2026-09-10
-- Reviewer: opencode its_direct/pt3-claude-opus-5-1m-us
-- Verdict: REVIEWED - OPEN QUESTIONS
-- Readiness: no-go
+## Readiness
+
+no-go
 
 ## Round 1
 

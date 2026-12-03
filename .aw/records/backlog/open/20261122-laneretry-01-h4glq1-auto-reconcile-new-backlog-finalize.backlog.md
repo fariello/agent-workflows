@@ -1,15 +1,13 @@
-- Id: h4glq1
-- Status: open
-- Set: laneretry
-- Work-Kind: feature
-- Priority: high
-- Summary: Auto-reconcile newly added open backlog items during aw ipd finalize
-- Short-Description: Auto-reconcile newly added open backlog items during aw ipd finalize
-
+---
+id: h4glq1
+status: open
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/h4glq1.jsonl; use `aw show h4glq1`; agents read .aw/AGENT_QUICKSTART.md -->
 > Write and proofread this backlog item per the technical writing standard, `.aw/system/workflows/technical-writing/technical-writing.md` (`.agents/workflows/technical-writing/technical-writing.md` in a legacy-layout install), including requirement 12 (diagrams).
 
-## Workflow history
-- 2026-11-23 created (aw backlog): Auto-reconcile newly added open backlog items during aw ipd finalize
+## Summary
+
+Auto-reconcile newly added open backlog items during aw ipd finalize
 
 ## Problem
 

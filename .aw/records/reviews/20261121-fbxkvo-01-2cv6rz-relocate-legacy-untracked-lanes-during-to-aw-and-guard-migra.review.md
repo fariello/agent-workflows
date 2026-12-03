@@ -1,14 +1,13 @@
+---
+subject: 2cv6rz
+subject_type: ipd
+---
+<!-- aw-managed: review metadata lives in .aw/records/meta/2cv6rz.jsonl; use aw show 2cv6rz; agents read .aw/AGENT_QUICKSTART.md -->
 # Review findings: plan 2cv6rz
-
-- Subject-Id: 2cv6rz
-- Subject-Type: ipd
-- Reviewed-At: 2026-11-24
-- Reviewer: opencode/its_direct/pt3-claude-opus-5.5-1m-us
-- Verdict: APPROVE WITH REVISIONS APPLIED
 
 ## Round 1
 
-Reviewed at HEAD `e29e38eb1` in a runner review-sweep lane worktree (non-interactive). The plan was committed and unmodified (last plan commit `51731d591`), so no pre-review snapshot was taken. `aw ipd lint --phase author` was clean before revisions, and `aw ipd lint --phase review-finalize` is clean after them. Reviewed against backlog `fbxkvo`, `agent_workflows/engine.py` (`resolve_target_layout`, `_records_member_destination`, `create_setup_artifacts`, `_merge_tree`, `_ensure_untracked_gitignore`, `_lane_bases`, `migrate_local_lanes_to_untracked`, `UNTRACKED_PATTERNS`, `ensure_untracked_gitignore`), `agent_workflows/layout_migration.py` (`_raw_move`, `_ensure_gitignore`, `commit_paths`, `_is_removable_leftover`, `_handle_leftovers`, `execute_migration`, `resume_migration`, `rollback_migration`, `apply_embedded_stage_one`, `rollback_embedded_stage_one`), `agent_workflows/layout_inventory.py` (`DEFAULT_ROOTS`, `classify_item`), `agent_workflows/cli.py` (`normalize-lanes`, the `--to-aw` install path), executed plan `njfyjt`, and spec `20260715-1722-01-agent-comms-convention`.
+Reviewed at HEAD `e29e38eb1` in a runner review-sweep lane worktree (non-interactive). The plan was committed and unmodified (last plan commit `51731d591`), so no pre-review snapshot was taken. `aw ipd lint --phase author` was clean before revisions, and `aw ipd lint --phase review-finalize` is clean after them. Reviewed against backlog `fbxkvo`, `agent_workflows/engine.py` (`resolve_target_layout`, `_records_member_destination`, `create_setup_artifacts`, `_merge_tree`, `_ensure_untracked_gitignore`, `_lane_bases`, `migrate_local_lanes_to_untracked`, `UNTRACKED_PATTERNS`, `ensure_untracked_gitignore`), `agent_workflows/layout_migration.py` (`_raw_move`, `_ensure_gitignore`, `commit_paths`, `_is_removable_leftover`, `_handle_leftovers`, `execute_migration`, `resume_migration`, `rollback_migration`, `apply_embedded_stage_one`, `rollback_embedded_stage_one`), `agent_workflows/layout_inventory.py` (`DEFAULT_ROOTS`, `classify_item`), `agent_workflows/cli.py` (`normalize-lanes`, the `--to-aw` install path), executed plan `njfyjt`, and spec `20260715-4qkg03-01-4qkg03-agent-comms-convention`.
 
 `AW-TIER: standard`
 `AW-REVIEW: DONE`
@@ -28,7 +27,7 @@ Reviewed at HEAD `e29e38eb1` in a runner review-sweep lane worktree (non-interac
 | E-03 | No embedded-path test, no local-lane test, no canonical `local/` test, `-k` names unstated | Adds three tests and a naming rule | PR-005, PR-007 |
 | E-03 collision test | No ignore rule for the pre-populated destination | Root `.gitignore` `**/*untracked*/` | PR-008 |
 | V-01, V-02 | Old E-02 wording | Names new tests and the unchanged `_lane_bases` | Bijection with revised E-items |
-| Spec / documentation sync | "existing specifications" | Cites spec `20260715-1722-01-agent-comms-convention` "Gitignore:" paragraph | Verifiable citation |
+| Spec / documentation sync | "existing specifications" | Cites spec `20260715-4qkg03-01-4qkg03-agent-comms-convention` "Gitignore:" paragraph | Verifiable citation |
 
 #### Issues
 
@@ -65,7 +64,7 @@ Tier: standard.
 
 ### Step R4
 
-- Checked: A data model: one new transaction key, `untracked_lane_relocations`, beside `move_journal`. C reuses `_raw_move`, `_records_root_for_backend`, and existing pruning. D invariants: non-clobber, no staging, `local/` untouched, legacy nested `.gitignore` preserved, each mapped to a test. E tests drive `execute_migration`, `rollback_migration`, the embedded pair, `migrate_local_lanes_to_untracked`, and `cli.main(["install", ...])` (P16 compliant). F smallest design: un-pruning the inventory walk is correctly declined (collision errors and grammar renames). Spec sync: spec `20260715-1722-01-agent-comms-convention` already reserves nested `.gitignore` files for the legacy layout, so no amendment is needed.
+- Checked: A data model: one new transaction key, `untracked_lane_relocations`, beside `move_journal`. C reuses `_raw_move`, `_records_root_for_backend`, and existing pruning. D invariants: non-clobber, no staging, `local/` untouched, legacy nested `.gitignore` preserved, each mapped to a test. E tests drive `execute_migration`, `rollback_migration`, the embedded pair, `migrate_local_lanes_to_untracked`, and `cli.main(["install", ...])` (P16 compliant). F smallest design: un-pruning the inventory walk is correctly declined (collision errors and grammar renames). Spec sync: spec `20260715-4qkg03-01-4qkg03-agent-comms-convention` already reserves nested `.gitignore` files for the legacy layout, so no amendment is needed.
 - Rollback pruning scope was vague (PR-004).
 
 ### Step S5

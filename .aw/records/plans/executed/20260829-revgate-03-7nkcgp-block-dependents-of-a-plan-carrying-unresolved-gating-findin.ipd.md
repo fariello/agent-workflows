@@ -1,27 +1,17 @@
+---
+id: 7nkcgp
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/7nkcgp.jsonl; use `aw show 7nkcgp`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Block dependents of a plan carrying unresolved gating findings
 
-- Date: 2026-08-29
-- Kind: child
-- Concern: A dependency is satisfied purely by the target reaching `executed/`, so a plan with unresolved High/Blocker findings still releases everything that depends on it.
-- Scope: Extend dependency satisfaction so a target carrying unresolved gating findings does NOT satisfy an `executed:` edge, in both host drivers and in the shared `Item-Dependencies` evaluator. Reuses the existing `dependency-blocked` state and cascade rather than adding a new outcome.
-- Scope-Paths: agent_workflows/oc_runipd.py, agent_workflows/agy_runipd.py, agent_workflows/check_engine.py, agent_workflows/review_findings.py, agent_workflows/ipd_set_plan.py, tests/test_review_findings_cascade.py
-- Item-Dependencies: executed:plqjt7
-- Status: executed
-- Set: revgate
-- Order: 3
-- Highest E allocated: 08
-- Author: opencode its_direct/pt3-claude-opus-5-1m-us
-- Id: 7nkcgp
-- Blocks-Release: next
+## Concern
 
-## Workflow history
-- 2026-08-30 executed (opencode its_direct/pt3-claude-opus-5-1m-us): revgate Order 03: findings-blocked plans no longer satisfy an executed: edge on any of the four authority surfaces
-- 2026-08-30 approved (aw set): status set to approved
-- 2026-08-30 reviewed (aw set): /plan-review: APPROVE WITH REVISIONS APPLIED; PR-001..PR-011 fixed in place
+A dependency is satisfied purely by the target reaching `executed/`, so a plan with unresolved High/Blocker findings still releases everything that depends on it.
 
-- 2026-08-29 draft (opencode its_direct/pt3-claude-opus-5-1m-us): created.
-- 2026-08-29 to-review (opencode its_direct/pt3-claude-opus-5-1m-us): authored on the maintainer's requirement that if an item fails, everything depending on it is blocked until resolved.
-- 2026-08-29 /plan-review (opencode its_direct/pt3-claude-opus-5-1m-us): APPROVE WITH REVISIONS APPLIED; F-7..F-11 added and fixed in place. Every line citation was STALE by 40-90 lines and was re-derived (F-7). F-3's "recovery is free on resume" was FALSE (re-queue needs --retry-incomplete; the loop is all-or-nothing and can end a run), which invalidated OQ-01's premise (F-10, E-08 added). A THIRD authority surface (ipd_set_plan's /exec-set cascade) was missed entirely (F-9, E-07 + E-06 added). F-6 mischaracterized its own evidence: the cited run has ZERO dependency-blocked events and was an orchestrator-deferred case. E-03's "reuse an existing rule id" was rejected on evidence (F-8). E-02's shared-predicate home would have created the first runner-to-runner import, colliding with the in-flight rununify Set (F-11).
+## Scope
+
+Extend dependency satisfaction so a target carrying unresolved gating findings does NOT satisfy an `executed:` edge, in both host drivers and in the shared `Item-Dependencies` evaluator. Reuses the existing `dependency-blocked` state and cascade rather than adding a new outcome.
 
 ## Goal
 

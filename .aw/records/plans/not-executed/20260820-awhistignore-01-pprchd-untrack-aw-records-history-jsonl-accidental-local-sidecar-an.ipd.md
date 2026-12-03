@@ -1,22 +1,19 @@
+---
+id: pprchd
+status: not-executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/pprchd.jsonl; use `aw show pprchd`; agents read .aw/AGENT_QUICKSTART.md -->
 <!-- RETIRED 2026-08-20: superseded by a DIRECT fix (maintainer chose to do this hygiene change directly, not via the IPD lifecycle). The planned work - git rm --cached .aw/records/history.jsonl, add records/history.jsonl to .aw/.gitignore + _AW_GITIGNORE_TEMPLATE, update tests - was implemented directly and verified (full serial suite 1243 passed, 1 skipped). This plan is filed not-executed to keep the record honest; it was never executed AS a plan. -->
 
 # IPD: untrack .aw/records/history.jsonl (accidental local sidecar) and gitignore it
 
-- Date: 2026-08-20
-- Kind: child
-- Concern: repo hygiene / P5 externalize-local-state. `.aw/records/history.jsonl` (the per-repo append-only workflow-history sidecar) is accidentally git-TRACKED, so every `aw` status write dirties the tree and can leak local operational detail into the public repo.
-- Scope: `git rm --cached` the tracked sidecar (keep on disk); add `records/history.jsonl` to the framework-owned `.aw/.gitignore` AND its source template `_AW_GITIGNORE_TEMPLATE` (engine.py) so fresh installs ignore it too; update the installer template tests. Does NOT touch `.aw/config/project.json` (that is a portable, MAY-be-tracked project policy, a different class) or the record_history writer/reader behavior.
-- Status: not-executed
-- Set: awhistignore
-- Order: 1
-- Highest E allocated: 03
-- Author: opencode (its_direct/pt3-claude-opus-4.8-1m-us)
-- Id: pprchd
+## Concern
 
-## Workflow history
+repo hygiene / P5 externalize-local-state. `.aw/records/history.jsonl` (the per-repo append-only workflow-history sidecar) is accidentally git-TRACKED, so every `aw` status write dirties the tree and can leak local operational detail into the public repo.
 
-- 2026-08-20 draft (opencode (its_direct/pt3-claude-opus-4.8-1m-us)): created.
-- 2026-08-20 not-executed (maintainer): retired - the change was applied directly (not via the lifecycle) and verified; filed not-executed rather than executed to avoid falsely claiming a plan-driven run.
+## Scope
+
+`git rm --cached` the tracked sidecar (keep on disk); add `records/history.jsonl` to the framework-owned `.aw/.gitignore` AND its source template `_AW_GITIGNORE_TEMPLATE` (engine.py) so fresh installs ignore it too; update the installer template tests. Does NOT touch `.aw/config/project.json` (that is a portable, MAY-be-tracked project policy, a different class) or the record_history writer/reader behavior.
 
 ## Goal
 
@@ -52,7 +49,7 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
 - `record_history.py:19` `SIDECAR_RELPATH = ".aw/records/history.jsonl"`; `history_path()` (`:25-27`) resolves it REPO-relative (no `~`/`$HOME`) - so "global sidecar" means one-file-per-repo across all record trees, NOT a home-dir file. Written append-only on every status transition (`specs.py:127`, `backlog.py:386` -> `record_history.append`).
 - The sidecar was first tracked ACCIDENTALLY: `git log --diff-filter=A -- .aw/records/history.jsonl` -> single commit `19f11bc` "feat(shims): implement /aw slash-command dispatcher" - the history lines were swept into an unrelated feature commit, not a deliberate track-this decision. The feature that created the sidecar (`awhistory` Set) neither committed nor ignored it.
 - Framework-owned gitignore: `engine.py` `AW_GITIGNORE_PATH = ".aw/.gitignore"`, `_AW_GITIGNORE_TEMPLATE` (currently `records/*/untracked/` + `setup-repo-needed.md`), re-emitted by `_ensure_aw_gitignore`; the template is in the install manifest. Template patterns are relative to `.aw/`.
-- `config/project.json` is a DIFFERENT class: spec `20260810-1447-01:63,106` classifies it as the portable, MAY-be-tracked project policy (counterpart to the gitignored `config/local.json`). It is only incidentally uncommitted; it MUST NOT be gitignored. Out of scope here.
+- `config/project.json` is a DIFFERENT class: spec `20260810-hc47zz-01:63,106` classifies it as the portable, MAY-be-tracked project policy (counterpart to the gitignored `config/local.json`). It is only incidentally uncommitted; it MUST NOT be gitignored. Out of scope here.
 - Nothing requires the sidecar git-tracked: readers (`read_all`/`read_for`) read it off disk (tracked or not); no test asserts `git ls-files`; not in packaging.
 
 ## Findings
@@ -70,7 +67,7 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
 
 ## Deferred / out of scope (with reason)
 
-- `.aw/config/project.json`: NOT touched - it is a portable, MAY-be-tracked project policy (spec `20260810-1447-01:63,106`), not a local sidecar; gitignoring it would be wrong. Its current uncommitted state is incidental.
+- `.aw/config/project.json`: NOT touched - it is a portable, MAY-be-tracked project policy (spec `20260810-hc47zz-01:63,106`), not a local sidecar; gitignoring it would be wrong. Its current uncommitted state is incidental.
 - `.agents/**/.gitignore` untracked litter: pre-migration stale-tool leftovers, addressed separately by the consent-gated `is_stale_tool_litter` sweep (`uninstall --deep`); not this plan.
 - Retroactively scrubbing the already-committed history.jsonl lines from git history: not needed (the content is this repo's own benign workflow log); out of scope.
 

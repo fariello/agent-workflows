@@ -1,10 +1,9 @@
+---
+subject: uopi8z
+subject_type: ipd
+---
+<!-- aw-managed: review metadata lives in .aw/records/meta/uopi8z.jsonl; use aw show uopi8z; agents read .aw/AGENT_QUICKSTART.md -->
 # Review findings: plan uopi8z
-
-- Subject-Id: uopi8z
-- Subject-Type: ipd
-- Reviewed-At: 2026-11-14
-- Reviewer: antigravity/gemini-3.8-flash
-- Verdict: APPROVE WITH REVISIONS APPLIED
 
 ## Round 1
 

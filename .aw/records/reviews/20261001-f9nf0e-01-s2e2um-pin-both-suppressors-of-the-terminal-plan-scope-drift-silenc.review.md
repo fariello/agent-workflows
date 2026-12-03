@@ -1,10 +1,9 @@
+---
+subject: s2e2um
+subject_type: ipd
+---
+<!-- aw-managed: review metadata lives in .aw/records/meta/s2e2um.jsonl; use aw show s2e2um; agents read .aw/AGENT_QUICKSTART.md -->
 # Review: Pin both suppressors of the terminal-plan scope-drift silence
-
-- Subject-Id: s2e2um
-- Subject-Type: ipd
-- Reviewed-At: 2026-10-02
-- Reviewer: opencode its_direct/pt3-claude-opus-5.5-1m-us
-- Verdict: APPROVE WITH REVISIONS APPLIED
 
 ## Round 1
 

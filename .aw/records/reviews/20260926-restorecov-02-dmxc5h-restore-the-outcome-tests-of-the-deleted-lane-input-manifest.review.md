@@ -1,10 +1,9 @@
+---
+subject: dmxc5h
+subject_type: ipd
+---
+<!-- aw-managed: review metadata lives in .aw/records/meta/dmxc5h.jsonl; use aw show dmxc5h; agents read .aw/AGENT_QUICKSTART.md -->
 # Review: Restore the outcome tests of the deleted lane input manifest suite
-
-- Subject-Id: dmxc5h
-- Subject-Type: ipd
-- Reviewed-At: 2026-09-26
-- Reviewer: opencode its_direct/pt3-claude-opus-5-1m-us
-- Verdict: APPROVE WITH REVISIONS APPLIED
 
 ## Round 1
 

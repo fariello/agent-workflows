@@ -1,22 +1,19 @@
+---
+id: kk41rr
+status: superseded
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/kk41rr.jsonl; use `aw show kk41rr`; agents read .aw/AGENT_QUICKSTART.md -->
 RETIRED 2026-08-21: superseded by the awoptimize re-scope (right-sizing into smaller child IPDs; see the re-scope proposal and DECISIONS). This old Order is resplit into new Orders 17, 18.
 
 # IPD: Compatibility Documentation and Cutover
 
-- Date: 2026-08-21
-- Kind: child
-- Concern: Ship the architecture safely with truthful documentation, reversible migration, validated compatibility, and explicit release gates.
-- Scope: Compatibility contract, migration tooling, operator/user docs, security and failure runbooks, deprecation telemetry, clean-install/update/rollback tests, release notes, and cutover. No release, tag, push, or deployment.
-- Status: superseded
-- Set: awoptimize
-- Order: 8
-- Highest E allocated: 09
-- Author: Codex GPT-5.6 Sol
-- Id: kk41rr
+## Concern
 
-## Workflow history
+Ship the architecture safely with truthful documentation, reversible migration, validated compatibility, and explicit release gates.
 
-- 2026-08-21 draft (Codex GPT-5.6 Sol): created as the final rollout and truthfulness gate for the architecture Set.
-- 2026-08-21 /plan-review (opencode (its_direct/pt3-claude-opus-4.8-1m-us)): APPROVE WITH REVISIONS APPLIED; GO - PENDING HUMAN APPROVAL. Compatibility contract, idempotent/previewable migration, rollback + interrupted-recovery, opt-in privacy-preserving deprecation telemetry, and an explicit GO/NO-GO release-readiness review that does NOT tag/publish/push are all present and honest. The compatibility-gates table (preserve-until / removal-authority per surface) is a strong safety fence. Canonical full-suite evidence command pinned to `make test`. Size assessment standard (correct). OQ-01 (deprecation window) is non-blocking with a sensible two-release default. This Order sequences last, after Orders 01-07.
+## Scope
+
+Compatibility contract, migration tooling, operator/user docs, security and failure runbooks, deprecation telemetry, clean-install/update/rollback tests, release notes, and cutover. No release, tag, push, or deployment.
 
 ## Goal
 

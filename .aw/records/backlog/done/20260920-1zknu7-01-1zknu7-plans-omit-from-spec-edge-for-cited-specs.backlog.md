@@ -1,16 +1,8 @@
-- Id: 1zknu7
-- Status: done
-- Graduated-To: 1zknu7
-- Set: 1zknu7
-- Priority: medium
-- Work-Kind: chore
-- Summary: plans cite a spec id6 in prose without carrying - From-Spec:, so coverage is uncomputable for the specs where it matters: 37 plans mention c4gd2h and 0 carry the edge
-
-## Workflow history
-- 2026-09-30 set (aw backlog): closed by aw oc run: IPD 0ykozn executed (every IPD carrier is executed and this run executed .aw/records/plans/executed/20260928-1zknu7-01-0ykozn-flag-a-plan-that-cites-a-spec-id6-without-carrying-from-spec.ipd.md); evidence .aw/records/plans/executed/20260928-1zknu7-01-0ykozn-flag-a-plan-that-cites-a-spec-id6-without-carrying-from-spec.ipd.md
-- 2026-09-28 set (aw backlog): graduated by run run-20260928T235632Z-1358353: 0ykozn
-- 2026-09-20 created (aw backlog): plans cite a spec id6 in prose without carrying - From-Spec:, so coverage is uncomputable for the specs where it matters: 37 plans mention c4gd2h and 0 carry the edge
-
+---
+id: 1zknu7
+status: done
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/1zknu7.jsonl; use `aw show 1zknu7`; agents read .aw/AGENT_QUICKSTART.md -->
 MEASURED 2026-09-20 at HEAD 96e93f8c by research survey vkub9o (plan si24ia). This is that survey SINGLE most important structural finding and it was not previously filed anywhere.
 
 WHAT IS WRONG. The plan-to-spec join edge (`- From-Spec: <id6>`) is absent on the plans of exactly the specs whose partial implementation causes pain.
@@ -32,3 +24,7 @@ WHY IT MATTERS. check.from-spec-dangling (check_engine.py:129-131, predicate :38
 CANDIDATE FIX (a design question, not settled here). Add a deterministic aw check rule that flags a plan whose Concern or Scope cites a spec id6 while carrying no `- From-Spec:`. Deterministic, unambiguous fix, and it would surface c4gd2h 37 edge-less plans. HONEST LIMIT: a prose mention is not always a graduation, so the rule would need to avoid firing on plans that merely reference a spec, which is exactly the judgement that makes it a design question. Survey vkub9o section 5 recommends it as step 2 of its recommendation and flags that it is NOT one of f1sw71 five questions, so it needs the maintainer assent rather than being smuggled in.
 
 RELATED. Backlog f1sw71 (graduated, the requirement-tracking open question) and research vkub9o (the survey). Not a duplicate of either: f1sw71 asks about REQUIREMENT-level tracking, this is about the ARTIFACT-level edge one level up.
+
+## Summary
+
+plans cite a spec id6 in prose without carrying - From-Spec:, so coverage is uncomputable for the specs where it matters: 37 plans mention c4gd2h and 0 carry the edge

@@ -1,30 +1,17 @@
+---
+id: sbo3hl
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/sbo3hl.jsonl; use `aw show sbo3hl`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Stop the upgrade rehearsal calling the live .agents/skills install output orphaned leftovers
 
-- Date: 2026-09-26
-- Kind: child
-- Concern: After a MIGRATING rehearsal, `derive_observations` reports the live `.agents/skills` install output as BOTH `orphaned-skills` ("unreferenced duplicates a host may still discover") and `legacy-leftovers` (it counts every file under `.agents/`), although `.agents/skills` is the INTENDED skills directory for both layouts (`engine.SKILLS_DIR`, `engine.resolve_skills_dir`). The harness whose job is to produce evidence a human judges therefore pushes that human toward deleting working install output, and it already misled backlog `x15f0q` once (corrected by plan `z1yefm` F-06). Measured at HEAD `f46b6775`: `derive_observations({"baseline_layout":"legacy","layout":"aw+litter","legacy_files_remaining":92,"legacy_breakdown":{"skills":92}})` returns `['empty-legacy-dirs', 'legacy-leftovers', 'orphaned-skills']`.
-- Scope: IN: in `agent_workflows/upgrade_rehearsal.py` (the post-`8ud1is` home of the harness logic): delete the `orphaned-skills` observation; exclude the `engine.resolve_skills_dir(layout)` subtree from the `legacy-leftovers` count and its breakdown detail; record the live skills-file count in the probe state; add the inverse observation `skills-missing` (a migrated run with no files under the skills directory); make the human `report` line say how many of the `.agents/` files are the live skills install; update the restored `ProbeAndObservationTests.OBSERVATIONS` row that pins the defect and add rows plus one real-probe test. OUT: changing `legacy_breakdown`'s attribution rule (a restored test pins it and it stays correct); changing where the installer writes skills; the tool's other observations; the `tools/aw_upgrade_test.py` shim (it re-exports, so it needs no edit).
-- Scope-Paths: agent_workflows/upgrade_rehearsal.py, tests/test_aw_upgrade_test.py
-- Item-Dependencies: executed:8ud1is
-- Status: executed
-- Readiness: go-pending-approval
-- Work-Kind: bug
-- Priority: medium
-- From-Backlog: izfscm
-- Blocks-Release: next
-- Set: upgrehearse
-- Order: 2
-- Highest E allocated: 07
-- Author: opencode/its_direct/pt3-claude-opus-5.5-1m-us
-- Id: sbo3hl
+## Concern
 
-## Workflow history
-- 2026-09-27 executed (aw agy run model=Gemini-3.8-Flash-High): aw agy run self-finalize: sbo3hl verified (set upgrehearse, attempt 1).
-- 2026-09-27 approved (aw set): status set to approved
-- 2026-09-27 reviewed (opencode/its_direct/pt3-claude-opus-5-1m-us): APPROVE WITH REVISIONS APPLIED; PR-501..PR-505 all FIXED. Premise re-driven two ways (state table and a real create_sandbox probe). Caught that the real-probe test would have passed vacuously against the unfixed module (probe reads baseline_layout from the sandbox marker, so a hand-built fixture yields zero observations); named the two other pinned rows the new subtraction reaches with their arithmetic; split E-05's three bundled test surfaces into E-05 plus E-07 per IPD-Z602.
+After a MIGRATING rehearsal, `derive_observations` reports the live `.agents/skills` install output as BOTH `orphaned-skills` ("unreferenced duplicates a host may still discover") and `legacy-leftovers` (it counts every file under `.agents/`), although `.agents/skills` is the INTENDED skills directory for both layouts (`engine.SKILLS_DIR`, `engine.resolve_skills_dir`). The harness whose job is to produce evidence a human judges therefore pushes that human toward deleting working install output, and it already misled backlog `x15f0q` once (corrected by plan `z1yefm` F-06). Measured at HEAD `f46b6775`: `derive_observations({"baseline_layout":"legacy","layout":"aw+litter","legacy_files_remaining":92,"legacy_breakdown":{"skills":92}})` returns `['empty-legacy-dirs', 'legacy-leftovers', 'orphaned-skills']`.
 
-- 2026-09-26 to-review (opencode/its_direct/pt3-claude-opus-5.5-1m-us): Graduated from backlog izfscm. Re-measured at HEAD f46b6775: the skills-only migrated state emits empty-legacy-dirs, legacy-leftovers AND orphaned-skills; engine.resolve_skills_dir returns .agents/skills for every layout. Ordered after 8ud1is (the package move plus the full test restore) because this plan edits the post-move module and the restored test row that pins the defect.
-- 2026-09-26 draft (opencode/its_direct/pt3-claude-opus-5.5-1m-us): created.
+## Scope
+
+IN: in `agent_workflows/upgrade_rehearsal.py` (the post-`8ud1is` home of the harness logic): delete the `orphaned-skills` observation; exclude the `engine.resolve_skills_dir(layout)` subtree from the `legacy-leftovers` count and its breakdown detail; record the live skills-file count in the probe state; add the inverse observation `skills-missing` (a migrated run with no files under the skills directory); make the human `report` line say how many of the `.agents/` files are the live skills install; update the restored `ProbeAndObservationTests.OBSERVATIONS` row that pins the defect and add rows plus one real-probe test. OUT: changing `legacy_breakdown`'s attribution rule (a restored test pins it and it stays correct); changing where the installer writes skills; the tool's other observations; the `tools/aw_upgrade_test.py` shim (it re-exports, so it needs no edit).
 
 ## Goal
 

@@ -22,30 +22,20 @@ from contextlib import redirect_stderr, redirect_stdout
 from pathlib import Path
 
 from agent_workflows import check_engine, cli
-from tests.record_builder import RecordBuilder, assert_field
+from tests.record_builder import RecordBuilder, assert_field, assert_no_field
 
 
 def _setup_repo(root: Path) -> Path:
     """Create a minimal repository structure with planned release."""
     for sub in ("open", "parked", "graduated", "done", "blocked"):
         (root / ".aw" / "records" / "backlog" / sub).mkdir(parents=True, exist_ok=True)
-    (root / ".aw" / "records" / "releases").mkdir(parents=True, exist_ok=True)
-    rel = (
-        root
-        / ".aw"
-        / "records"
-        / "releases"
-        / "20260901-rel001-01-rel001-v1.release.md"
-    )
-    rel.write_text(
-        RecordBuilder().release(
-            version="1.0.0",
-            id6="rel001",
-            status="planned",
-            summary="Test release",
-            text_only=True,
-        ),
-        encoding="utf-8",
+    RecordBuilder(root).release(
+        version="1.0.0",
+        id6="rel001",
+        status="planned",
+        summary="Test release",
+        when="2026-09-01",
+        slug="v1",
     )
     return root
 
@@ -62,29 +52,19 @@ def _create_item(
     extra: dict[str, str] = {}
     if blocks_release is not None:
         extra["blocks_release"] = blocks_release
-    p = (
-        repo
-        / ".aw"
-        / "records"
-        / "backlog"
-        / status
-        / f"20260928-{item_id}-01-{item_id}-test.backlog.md"
+    p = RecordBuilder(repo).backlog(
+        id6=item_id,
+        status=status,
+        set=item_id,
+        priority="medium",
+        work_kind=work_kind,
+        summary="Test defect",
+        when="2026-09-28",
+        slug="test",
+        history=["- 2026-09-28 created (tester): initial"],
+        **extra,
     )
-    p.write_text(
-        RecordBuilder().backlog(
-            id6=item_id,
-            status=status,
-            set=item_id,
-            priority="medium",
-            work_kind=work_kind,
-            summary="Test defect",
-            when="2026-09-28",
-            history=["- 2026-09-28 created (tester): initial"],
-            text_only=True,
-            **extra,
-        ),
-        encoding="utf-8",
-    )
+    assert isinstance(p, Path)
     return p
 
 
@@ -106,9 +86,6 @@ def _write_conforming_plan(
     backlog_id6: str = "bk0001",
     set_id: str = "demo",
 ) -> Path:
-    plan_dir = repo / ".aw" / "records" / "plans" / "pending"
-    plan_dir.mkdir(parents=True, exist_ok=True)
-    p = plan_dir / f"20260901-{set_id}-01-{id6}-plan.ipd.md"
     plan_body = (
         f"## Goal\n\nGoal {id6}.\n\n"
         "## Detailed Implementation Checklist (TODO)\n\n"
@@ -142,31 +119,29 @@ def _write_conforming_plan(
         "- Size assessment: standard\n"
         "- Cohesion rationale: not required\n"
     )
-    p.write_text(
-        RecordBuilder().plan(
-            id6=id6,
-            title=f"Plan {id6}",
-            when="2026-09-01",
-            status="to-review",
-            work_kind="chore",
-            priority="medium",
-            set=set_id,
-            order=1,
-            from_backlog=backlog_id6,
-            scope_paths="README.md",
-            highest_e_allocated="01",
-            author="test",
-            item_dependencies="none",
-            history=["- 2026-09-01 to-review (test): created"],
-            body=plan_body,
-            raw_fields={
-                "Concern": "Test concern.",
-                "Scope": "Test scope.",
-            },
-            text_only=True,
-        ),
-        encoding="utf-8",
+    p = RecordBuilder(repo).plan(
+        id6=id6,
+        title=f"Plan {id6}",
+        when="2026-09-01",
+        status="to-review",
+        work_kind="chore",
+        priority="medium",
+        set=set_id,
+        order=1,
+        slug="plan",
+        from_backlog=backlog_id6,
+        scope_paths="README.md",
+        highest_e_allocated="01",
+        author="test",
+        item_dependencies="none",
+        history=["- 2026-09-01 to-review (test): created"],
+        body=plan_body,
+        raw_fields={
+            "Concern": "Test concern.",
+            "Scope": "Test scope.",
+        },
     )
+    assert isinstance(p, Path)
     return p
 
 
@@ -501,8 +476,7 @@ class TestBacklogGateFollowsStatus(unittest.TestCase):
                     ]
                 )
             self.assertEqual(rc, 0, f"Command failed: {err.getvalue()}")
-            updated = _find_item(repo, "bk0006").read_text(encoding="utf-8")
-            self.assertNotIn("Blocks-Release", updated)
+            assert_no_field(_find_item(repo, "bk0006"), "blocks_release")
 
     def test_negative_explicit_blocks_release_dash_wins_positional_spelling(
         self,
@@ -532,8 +506,7 @@ class TestBacklogGateFollowsStatus(unittest.TestCase):
                     ]
                 )
             self.assertEqual(rc, 0, f"Command failed: {err.getvalue()}")
-            updated = _find_item(repo, "bk0006").read_text(encoding="utf-8")
-            self.assertNotIn("Blocks-Release", updated)
+            assert_no_field(_find_item(repo, "bk0006"), "blocks_release")
 
     def test_negative_existing_gate_preserved_status_spelling(self) -> None:
         """FENCE: Existing gate is preserved when transitioned (--status spelling).
@@ -625,8 +598,7 @@ class TestBacklogGateFollowsStatus(unittest.TestCase):
                     ]
                 )
             self.assertEqual(rc, 0, f"Command failed: {err.getvalue()}")
-            updated = _find_item(repo, "bk0008").read_text(encoding="utf-8")
-            self.assertNotIn("Blocks-Release", updated)
+            assert_no_field(_find_item(repo, "bk0008"), "blocks_release")
 
     def test_negative_transition_to_done_writes_no_gate_positional_spelling(
         self,
@@ -654,8 +626,7 @@ class TestBacklogGateFollowsStatus(unittest.TestCase):
                     ]
                 )
             self.assertEqual(rc, 0, f"Command failed: {err.getvalue()}")
-            updated = _find_item(repo, "bk0008").read_text(encoding="utf-8")
-            self.assertNotIn("Blocks-Release", updated)
+            assert_no_field(_find_item(repo, "bk0008"), "blocks_release")
 
     def test_negative_transition_to_parked_writes_no_gate_status_spelling(self) -> None:
         """FENCE: Transition to parked writes no gate (--status spelling).
@@ -683,8 +654,7 @@ class TestBacklogGateFollowsStatus(unittest.TestCase):
                     ]
                 )
             self.assertEqual(rc, 0, f"Command failed: {err.getvalue()}")
-            updated = _find_item(repo, "bk0009").read_text(encoding="utf-8")
-            self.assertNotIn("Blocks-Release", updated)
+            assert_no_field(_find_item(repo, "bk0009"), "blocks_release")
 
     def test_negative_transition_to_parked_writes_no_gate_positional_spelling(
         self,
@@ -712,8 +682,7 @@ class TestBacklogGateFollowsStatus(unittest.TestCase):
                     ]
                 )
             self.assertEqual(rc, 0, f"Command failed: {err.getvalue()}")
-            updated = _find_item(repo, "bk0009").read_text(encoding="utf-8")
-            self.assertNotIn("Blocks-Release", updated)
+            assert_no_field(_find_item(repo, "bk0009"), "blocks_release")
 
 
 if __name__ == "__main__":

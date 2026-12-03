@@ -55,6 +55,16 @@ PROSE_BODY_FIELDS: Tuple[str, ...] = (
     "Relation to prior work",
 )
 
+
+def _legacy_loader() -> Any:
+    """The schema-1 (bullet-block) loader, which lives in `m0001_metadata_v2` after the cutover.
+
+    Imported lazily: `m0001_metadata_v2` imports this module at load time."""
+    from agent_workflows.migrations import m0001_metadata_v2
+
+    return m0001_metadata_v2
+
+
 _BULLET_LINE_RE = re.compile(r"^-\s*([A-Za-z][A-Za-z0-9 /-]*?):\s*(.*)$")
 _PROMPT_COMMENT_RE = re.compile(r"\A<!--\s*aw-prompt:\s*(.*?)\s*-->", re.DOTALL)
 _FENCE_RE = re.compile(r"^[ \t]*(`{3,}|~{3,})")
@@ -1252,7 +1262,7 @@ def build_record_log(
     rel_path = record_path.relative_to(records_root).as_posix()
 
     if art_row is None:
-        art_row, _ = artifact_meta.load_legacy_artifact(
+        art_row, _ = _legacy_loader().load_legacy_artifact(
             record_path, records_root, text=text
         )
     id6 = str(art_row["id6"])
@@ -1392,7 +1402,7 @@ def build_record_log(
                 fields["item_dependencies"] = []
             continue
         if key == "Scope-Exceeded":
-            parsed_oos, _malformed = artifact_meta._parse_scope_exceeded_bullet(val)
+            parsed_oos, _malformed = _legacy_loader()._parse_scope_exceeded_bullet(val)
             fields["scope_result"] = "exceeded"
             fields["out_of_scope_paths"] = parsed_oos
             fields["scope_exceeded_raw"] = val
@@ -1970,7 +1980,7 @@ def convert_records(
         orig_text = rec_path.read_text(encoding="utf-8")
 
         # Determine id6 first so we can attach sidecar and review events for that id6.
-        art_probe, _ = artifact_meta.load_legacy_artifact(
+        art_probe, _ = _legacy_loader().load_legacy_artifact(
             rec_path, resolved_records, text=orig_text
         )
         id6_probe = str(art_probe["id6"])

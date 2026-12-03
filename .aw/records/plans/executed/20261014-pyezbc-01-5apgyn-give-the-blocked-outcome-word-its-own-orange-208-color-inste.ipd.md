@@ -1,28 +1,17 @@
+---
+id: 5apgyn
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/5apgyn.jsonl; use `aw show 5apgyn`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Give the BLOCKED outcome word its own orange 208 color instead of the cyan else-branch
 
-- Date: 2026-10-14
-- Kind: child
-- Concern: Outcome-word color selection in `render_stream.render_run_summary_table`
-- Scope: Give the `BLOCKED` outcome word an explicit branch in `render_stream.render_run_summary_table` that styles it through the shared lifecycle resolver as stage `blocked` (orange 208, `\033[38;5;208m` at depth 256, the authored 16-color code at depth 16, plain at depth none) instead of falling through to the cyan (`\033[36m`) else-branch, and pin SGR codes for `BLOCKED` and all sibling ladder outcome words in `tests/test_zero_dispatch_outcome.py`.
-- Scope-Paths: agent_workflows/render_stream.py, tests/test_zero_dispatch_outcome.py
-- Item-Dependencies: none
-- Status: executed
-- Readiness: go-pending-approval
-- Work-Kind: followup
-- Priority: low
-- From-Backlog: pyezbc
-- Set: pyezbc (Give the BLOCKED outcome word its own orange 208 color instead of the cyan else-branch)
-- Order: 1
-- Highest E allocated: 02
-- Author: antigravity
-- Id: 5apgyn
+## Concern
 
-## Workflow history
-- 2026-10-16 executed (aw agy run model=Gemini-3.8-Flash-High): aw agy run self-finalize: 5apgyn verified (set pyezbc, attempt 1).
-- 2026-10-15 approved (aw set): status set to approved
-- 2026-10-15 reviewed (aw set): /plan-review (opencode/its_direct/pt3-claude-opus-5.5-1m-us): APPROVE WITH REVISIONS APPLIED; PR-001, PR-002, PR-003, PR-004
+Outcome-word color selection in `render_stream.render_run_summary_table`
 
-- 2026-10-14 to-review (antigravity): created review-ready plan from backlog item `pyezbc` (`064awu` Finding F-06).
+## Scope
+
+Give the `BLOCKED` outcome word an explicit branch in `render_stream.render_run_summary_table` that styles it through the shared lifecycle resolver as stage `blocked` (orange 208, `\033[38;5;208m` at depth 256, the authored 16-color code at depth 16, plain at depth none) instead of falling through to the cyan (`\033[36m`) else-branch, and pin SGR codes for `BLOCKED` and all sibling ladder outcome words in `tests/test_zero_dispatch_outcome.py`.
 
 ## Goal
 

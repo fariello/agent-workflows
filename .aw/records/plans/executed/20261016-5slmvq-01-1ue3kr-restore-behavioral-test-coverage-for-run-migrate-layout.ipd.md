@@ -1,28 +1,17 @@
+---
+id: 1ue3kr
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/1ue3kr.jsonl; use `aw show 1ue3kr`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Restore behavioral test coverage for _run_migrate_layout
 
-- Date: 2026-10-16
-- Kind: child
-- Concern: The production property PROP-01 "`aw migrate-layout` (`cli._run_migrate_layout`) runs the guided wizard, honors the confirm gate, resolves `--config` keys under CLI-flag precedence, and fails closed when non-interactive and unconfirmed" survives a `return-none` mutation of `cli._run_migrate_layout` (0 failing tests) since commit 19313eed deleted `tests/test_layout_migration.py` and `tests/test_awmigrename.py` (findings `hpjj44`).
-- Scope: Add one new behavioral test module that drives `cli.main(["migrate-layout", ...])` in temporary git repos seeded with a legacy `.agents/` tree, asserting on exit codes and on-disk side effects; prove with an in-memory return-none mutant that the module kills the measured mutation. No production code changes.
-- Scope-Paths: tests/test_migrate_layout_cli.py
-- Item-Dependencies: none
-- Status: executed
-- Readiness: go-pending-approval
-- Work-Kind: chore
-- Priority: low
-- From-Backlog: 5slmvq
-- Set: 5slmvq
-- Order: 1
-- Highest E allocated: 05
-- Author: opencode
-- Id: 1ue3kr
+## Concern
 
-## Workflow history
-- 2026-10-16 executed (aw agy run model=Gemini-3.8-Flash-High): aw agy run self-finalize: 1ue3kr verified (set 5slmvq, attempt 1).
-- 2026-10-16 approved (aw set): status set to approved
-- 2026-10-16 reviewed (opencode its_direct/pt3-claude-opus-5.5-1m-us): /plan-review: APPROVE WITH REVISIONS APPLIED; PR-001 PR-002 PR-003 PR-004 PR-005 PR-006
-- 2026-10-16 to-review (opencode): authored review-ready plan graduating backlog 5slmvq.
-- 2026-10-16 draft (opencode): created.
+The production property PROP-01 "`aw migrate-layout` (`cli._run_migrate_layout`) runs the guided wizard, honors the confirm gate, resolves `--config` keys under CLI-flag precedence, and fails closed when non-interactive and unconfirmed" survives a `return-none` mutation of `cli._run_migrate_layout` (0 failing tests) since commit 19313eed deleted `tests/test_layout_migration.py` and `tests/test_awmigrename.py` (findings `hpjj44`).
+
+## Scope
+
+Add one new behavioral test module that drives `cli.main(["migrate-layout", ...])` in temporary git repos seeded with a legacy `.agents/` tree, asserting on exit codes and on-disk side effects; prove with an in-memory return-none mutant that the module kills the measured mutation. No production code changes.
 
 ## Goal
 

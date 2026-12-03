@@ -1,23 +1,17 @@
+---
+id: nyfgsz
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/nyfgsz.jsonl; use `aw show nyfgsz`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: review structural preflight + fail-closed enforcement (Set `ipd-structure`, Order 5)
 
-- Date: 2026-08-02
-- Kind: child
-- Concern: make the linter authoritative: `plan-review`, `plan-review-long`, `review-rubric` MUST invoke `aw ipd lint` at their checkpoints (structural preflight before semantic review), and a NEW authoritative execution-and-transition workflow (`.agents/workflows/ipd-lifecycle/ipd-lifecycle.md`) MUST fail closed at `pre-execution`/`pre-transition`/`post-transition`, instead of repeating a prose rule; and add parity tests for embedded-vs-standalone rubric/report-template content. Repository fact (spec Section 12.1): no authoritative general execution/transition workflow exists today (`verify-execution` is POST-execution only), so this Order CREATES the missing path rather than editing a nonexistent file.
-- Scope: review-workflow wiring + the NEW `ipd-lifecycle` workflow and its repository registration/generated shims/docs + parity and integration tests. No new linter logic (Order 02). Requires Orders 01, 02, 04 executed (schema + linter + updated templates/spec); if absent, STOP.
-- Status: executed
-- Set: ipdstruct (ipd-structure)
-- Order: 5
-- Highest E allocated: 05
-- Author: opencode (its_direct/pt3-claude-opus-4.8-1m-us)
-- Id: nyfgsz
+## Concern
 
-## Workflow history
+make the linter authoritative: `plan-review`, `plan-review-long`, `review-rubric` MUST invoke `aw ipd lint` at their checkpoints (structural preflight before semantic review), and a NEW authoritative execution-and-transition workflow (`.agents/workflows/ipd-lifecycle/ipd-lifecycle.md`) MUST fail closed at `pre-execution`/`pre-transition`/`post-transition`, instead of repeating a prose rule; and add parity tests for embedded-vs-standalone rubric/report-template content. Repository fact (spec Section 12.1): no authoritative general execution/transition workflow exists today (`verify-execution` is POST-execution only), so this Order CREATES the missing path rather than editing a nonexistent file.
 
-- 2026-08-02 to-review (opencode its_direct/pt3-claude-opus-4.8-1m-us): child of Set `ipd-structure`; closes the "reviewer approves a strong but misplaced checklist" gap by making enforcement mandatory and fail-closed.
-- 2026-08-02 /plan-review (opencode its_direct/pt3-claude-opus-4.8-1m-us): APPROVE; no findings (deps 01,02,04 correct; invoke-not-paraphrase + fail-closed + parity coverage match spec Sections 11/12). Bootstrap manual preflight. GO - PENDING HUMAN APPROVAL.
-- 2026-08-03 revision (opencode its_direct/pt3-claude-opus-4.8-1m-us): substantive revisions: the vague "execution/lifecycle workflow docs" is replaced with a NAMED, CREATED authoritative workflow `.agents/workflows/ipd-lifecycle/ipd-lifecycle.md` (+ `README.md`) that is the single entry point for beginning execution and performing the terminal transaction, with explicit `pre-execution`/`pre-transition`/`post-transition` checkpoints, fail-closed on exit 1 AND exit 2, and pre-/post-commit recovery (spec Section 12.1); the deterministic-vs-semantic boundary per checkpoint is made explicit (spec Section 10.1); renamed `## Findings (drivers)` to `## Findings`. These SUPERSEDE the earlier GO verdict for readiness; returned to `Status: to-review`; a fresh independent `/plan-review` is required; the revising agent does NOT self-approve.
-- 2026-08-03 /plan-review (Codex gpt-5.6): REVIEWED - OPEN QUESTIONS; PR-001 through PR-010 repaired where in scope. The controlling spec provenance contradiction remains outside the seven-plan candidate ledger and blocks GO.
-- 2026-08-03 executed (opencode its_direct/pt3-claude-opus-4.8-1m-us): executed Order 05 (after Orders 01-04). Wired the structural preflight into `plan-review.md` (author before semantic review, review-finalize after edits), `plan-review-long/01-discover-and-snapshot.md` (author before audit lanes) and `03-resolve-and-finalize.md` (review-finalize), and stated the identical checkpoint/disposition/exit-1/exit-2/boundary contract in `review-rubric.md` (INVOKE the linter, do not paraphrase; only `conforming` proceeds; the bootstrap label is scoped to while-the-linter-does-not-exist). Created the NEW authoritative `.agents/workflows/ipd-lifecycle/ipd-lifecycle.md` + `README.md` (pre-execution/pre-transition/post-transition gates, fail-closed on exit 1/2, the ordered terminal transaction, pre/post-commit recovery). Registered it in `index.md`, generated OpenCode+Claude shims via the engine, and updated the README workflow table + ARCHITECTURE tree. Added `tests/test_plan_review_parity.py` (13 tests). Full suite `Ran 555 tests OK (skipped=1)` (+13, no regressions); test_installer 105 OK; dash-clean; leak-clean. All E-01..E-05 performed, V-01..V-05 pass with evidence. Terminal move as a post-gate transaction.
+## Scope
+
+review-workflow wiring + the NEW `ipd-lifecycle` workflow and its repository registration/generated shims/docs + parity and integration tests. No new linter logic (Order 02). Requires Orders 01, 02, 04 executed (schema + linter + updated templates/spec); if absent, STOP.
 
 ## Goal
 

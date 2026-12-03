@@ -1,30 +1,17 @@
+---
+id: 1vwjdl
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/1vwjdl.jsonl; use `aw show 1vwjdl`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Contain incidental agent-turn writes to AW_HOME while preserving home-backend records
 
-- Date: 2026-10-14
-- Kind: child
-- Concern: Agent-turn `AW_HOME` containment and selective home-backend pass-through across `oc_runipd.py` and `agy_runipd.py`.
-- Scope: Measure what execute turns write to `AW_HOME`. Fix the latent `project_registry.find_project` default so it honors `AW_HOME` when both `registry_data` and `aw_home` are omitted. Add a selective per-turn `AW_HOME` sandbox to `runner_shared.py` (`prepare_agent_aw_home`, `reconcile_agent_aw_home`, `report_discarded_aw_home`). The sandbox isolates `<AW_HOME>/config/registry.json` and incidental `<AW_HOME>/projects/<other_pid>/` writes, such as the run directories that scratch temp-dir probes mint. It symlinks each project directory the turn's repository (and its lane worktree) already resolves to under the real `AW_HOME`, so home-backend records keep their current location. Wire both runners (`oc_runipd.run_opencode`, `agy_runipd.run_agy_turn`, and both `run_queue` summaries), add regression tests, and update `CHANGELOG.md` and `docs/security.md`.
-- Scope-Paths: agent_workflows/project_registry.py, agent_workflows/runner_shared.py, agent_workflows/oc_runipd.py, agent_workflows/agy_runipd.py, tests/test_agent_aw_home_containment.py, CHANGELOG.md, docs/security.md, .aw/records/plans/pending/20261014-s4pys7-01-1vwjdl-contain-incidental-agent-turn-writes-to-aw-home-while-preser.ipd.md
-- Item-Dependencies: none
-- Status: executed
-- Readiness: go-pending-approval
-- Work-Kind: followup
-- Priority: low
-- From-Backlog: s4pys7
-- Set: s4pys7 (Agent-turn AW_HOME containment)
-- Order: 1
-- Highest E allocated: 09
-- Author: Antigravity
-- Id: 1vwjdl
+## Concern
 
-## Workflow history
-- 2026-10-16 executed (aw agy run model=Gemini-3.8-Flash-High): aw agy run self-finalize: 1vwjdl verified (set s4pys7, attempt 1).
-- 2026-10-15 approved (aw set): status set to approved
-- 2026-10-15 reviewed (aw set): /plan-review: APPROVE WITH REVISIONS APPLIED; PR-001..PR-011
-- 2026-10-15 /plan-review (opencode its_direct/pt3-claude-opus-5.5-1m-us): APPROVE WITH REVISIONS APPLIED; PR-001..PR-011 fixed (review record 20261014-s4pys7-01-1vwjdl)
-- 2026-10-14 to-review (aw set): Review-ready IPD for graduating backlog item s4pys7 (agent-turn AW_HOME containment).
+Agent-turn `AW_HOME` containment and selective home-backend pass-through across `oc_runipd.py` and `agy_runipd.py`.
 
-- 2026-10-14 draft (Antigravity): created from backlog `s4pys7`.
+## Scope
+
+Measure what execute turns write to `AW_HOME`. Fix the latent `project_registry.find_project` default so it honors `AW_HOME` when both `registry_data` and `aw_home` are omitted. Add a selective per-turn `AW_HOME` sandbox to `runner_shared.py` (`prepare_agent_aw_home`, `reconcile_agent_aw_home`, `report_discarded_aw_home`). The sandbox isolates `<AW_HOME>/config/registry.json` and incidental `<AW_HOME>/projects/<other_pid>/` writes, such as the run directories that scratch temp-dir probes mint. It symlinks each project directory the turn's repository (and its lane worktree) already resolves to under the real `AW_HOME`, so home-backend records keep their current location. Wire both runners (`oc_runipd.run_opencode`, `agy_runipd.run_agy_turn`, and both `run_queue` summaries), add regression tests, and update `CHANGELOG.md` and `docs/security.md`.
 
 ## Goal
 

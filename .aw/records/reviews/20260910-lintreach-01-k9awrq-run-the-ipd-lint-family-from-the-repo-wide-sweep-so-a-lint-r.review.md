@@ -1,11 +1,13 @@
+---
+subject: k9awrq
+subject_type: ipd
+---
+<!-- aw-managed: review metadata lives in .aw/records/meta/k9awrq.jsonl; use aw show k9awrq; agents read .aw/AGENT_QUICKSTART.md -->
 # Review: run the IPD lint family from the repo-wide sweep, child k9awrq (Set lintreach)
 
-- Subject-Id: k9awrq
-- Subject-Type: ipd
-- Reviewed-At: 2026-09-10
-- Reviewer: opencode its_direct/pt3-claude-opus-5-1m-us
-- Verdict: APPROVE WITH REVISIONS APPLIED
-- Readiness: go-pending-approval
+## Readiness
+
+go-pending-approval
 
 ## Round 1
 

@@ -33,6 +33,8 @@ import time
 
 import pytest
 
+from agent_workflows import artifact_meta
+
 pytestmark = pytest.mark.slow
 
 REPO_ROOT = pathlib.Path(__file__).resolve().parent.parent
@@ -627,21 +629,30 @@ def test_research_composition_d10_d11_d12(fresh_target: FreshTarget) -> None:
 
     f1 = f1_list[0]
     f2 = f2_list[0]
+    ctx = artifact_meta.legacy_context(fresh_target.target_dir)
+    id1 = artifact_meta.read_mirror_id6(f1.read_text(encoding="utf-8"))
+    id2 = artifact_meta.read_mirror_id6(f2.read_text(encoding="utf-8"))
+    assert id1 is not None, f"D12: {f1.name} missing mirror id"
+    assert id2 is not None, f"D12: {f2.name} missing mirror id"
+    meta_dir = fresh_target.target_dir / ".aw" / "records" / "meta"
 
     try:
         # D12: Both filenames carry '-01-'
         assert "-01-" in f1.name, f"D12: {f1.name} does not carry -01-"
         assert "-01-" in f2.name, f"D12: {f2.name} does not carry -01-"
 
-        # D12: Both front matters carry 'order: 01'
-        f1_content = f1.read_text(encoding="utf-8")
-        f2_content = f2.read_text(encoding="utf-8")
-        assert re.search(
-            r"^order:\s*01\b", f1_content, re.MULTILINE
-        ), f"D12: {f1.name} does not carry 'order: 01' front matter"
-        assert re.search(
-            r"^order:\s*01\b", f2_content, re.MULTILINE
-        ), f"D12: {f2.name} does not carry 'order: 01' front matter"
+        # D12: Both companion metadata logs carry order 1
+        with artifact_meta.ephemeral_if_uninitialized():
+            st1 = artifact_meta.read(id1, project_context=ctx)
+            st2 = artifact_meta.read(id2, project_context=ctx)
+        assert st1.order_nn == 1 and st1.fields.get("order") == 1, (
+            f"D12: {f1.name} log state expected order 1, got order_nn={st1.order_nn!r}, "
+            f"fields.order={st1.fields.get('order')!r}"
+        )
+        assert st2.order_nn == 1 and st2.fields.get("order") == 1, (
+            f"D12: {f2.name} log state expected order 1, got order_nn={st2.order_nn!r}, "
+            f"fields.order={st2.fields.get('order')!r}"
+        )
 
         # D11: Both files have mode 0o644
         mode1 = stat.S_IMODE(f1.stat().st_mode)
@@ -669,11 +680,14 @@ def test_research_composition_d10_d11_d12(fresh_target: FreshTarget) -> None:
             idx_check1.returncode == 0
         ), f"research index --check failed unexpectedly:\n{idx_check1.stdout}\n{idx_check1.stderr}"
 
-        # Rewrite one file's front matter to 'order: 05' (leaving its filename -01-)
-        f1_tampered = re.sub(
-            r"^order:\s*01\b", "order: 05", f1_content, count=1, flags=re.MULTILINE
+        # Mutate one record's companion metadata log to order 5 (leaving its filename -01-)
+        tamper_res = artifact_meta.append(
+            id1,
+            [{"op": "set", "fields": {"order": 5}}],
+            project_context=ctx,
+            actor={"tool": "test_fresh_target_install_regression"},
         )
-        f1.write_text(f1_tampered, encoding="utf-8")
+        assert tamper_res.get("committed"), f"D10 tamper append failed: {tamper_res!r}"
 
         # D10 check half (okw4ke): research index --check exits non-zero and names 'order'
         idx_check2 = subprocess.run(
@@ -700,11 +714,15 @@ def test_research_composition_d10_d11_d12(fresh_target: FreshTarget) -> None:
         ), f"D10: research index --check output did not name 'order':\n{combined_output}"
 
     finally:
-        # Clean up created files to leave target clean
+        # Clean up created files and companion metadata logs to leave target clean
         if f1.exists():
             f1.unlink()
         if f2.exists():
             f2.unlink()
+        for created_id in (id1, id2):
+            meta_log = meta_dir / f"{created_id}.jsonl"
+            if meta_log.exists():
+                meta_log.unlink()
         for idx_file in (research_dir / "INDEX.json", research_dir / "INDEX.md"):
             if idx_file.exists():
                 idx_file.unlink()

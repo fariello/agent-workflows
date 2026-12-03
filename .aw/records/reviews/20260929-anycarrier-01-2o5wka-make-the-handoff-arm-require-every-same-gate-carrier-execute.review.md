@@ -1,11 +1,9 @@
+---
+subject: 2o5wka
+subject_type: ipd
+---
+<!-- aw-managed: review metadata lives in .aw/records/meta/2o5wka.jsonl; use aw show 2o5wka; agents read .aw/AGENT_QUICKSTART.md -->
 # Review findings: plan 2o5wka
-
-- Subject-Id: 2o5wka
-- Subject-Type: ipd
-- Reviewed-At: 2026-09-30
-- Reviewer: opencode/its_direct/pt3-claude-opus-5-1m-us
-- Verdict: APPROVE WITH REVISIONS APPLIED
-- Findings: PR-301 (HIGH, fixed), PR-302 (MEDIUM, fixed), PR-303 (MEDIUM, fixed), PR-304 (MEDIUM, fixed), PR-305 (LOW, fixed), PR-306 (LOW, fixed)
 
 ## Round 1
 

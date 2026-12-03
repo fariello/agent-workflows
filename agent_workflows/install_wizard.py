@@ -3,7 +3,7 @@
 This module implements the pure wizard state machine, four approved presets,
 custom placement validation, exact pre-write plan preview, update checkpoints,
 and atomic policy persistence specified by
-``.aw/records/specs/implemented/20260810-1447-01-physical-aw-hierarchy-placement-and-migration.spec.md``.
+``.aw/records/specs/implemented/20260810-hc47zz-01-hc47zz-physical-aw-hierarchy-placement-and-migration.spec.md``.
 
 Invariants:
 - SEPARATION: Choice logic and policy validation are separate from terminal rendering.
@@ -703,12 +703,9 @@ def config_placement_switch(
     return None
 
 
-# Files the installer scaffolds (.gitkeep, README.md) or that `aw index` /
-# `aw ipd board --write-index` regenerate (INDEX.json, INDEX.md, STATUS.md).
-# They carry no record content, so leaving them behind orphans nothing.
-_RECORDS_SCAFFOLD_NAMES = frozenset(
-    (".gitkeep", "README.md", "INDEX.json", "INDEX.md", "STATUS.md")
-)
+# Files the installer scaffolds (.gitkeep, README.md). They carry no record content, so leaving
+# them behind orphans nothing.
+_RECORDS_SCAFFOLD_NAMES = frozenset((".gitkeep", "README.md"))
 
 
 def _count_record_files(root: Path) -> int:

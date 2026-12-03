@@ -1,13 +1,11 @@
-- Id: ad87ah
-- Status: done
-- Set: ad87ah
-- Priority: medium
-- Work-Kind: bug
-- Summary: two standalone-verify tests assert a plan is not executed, but that plan has since executed, so they are red on a clean tree
+---
+id: ad87ah
+status: done
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/ad87ah.jsonl; use `aw show ad87ah`; agents read .aw/AGENT_QUICKSTART.md -->
+## Summary
 
-## Workflow history
-- 2026-09-25 done (aw set): OBSOLETE at 877545fc, closed during graduate-top10 triage: fixed by f1983f30; tests/test_standalone_verify.py later deleted in 19313eed
-- 2026-09-20 created (aw backlog): Pre-existing red on a clean tree; found while establishing a baseline for plan h5pyqa.
+two standalone-verify tests assert a plan is not executed, but that plan has since executed, so they are red on a clean tree
 
 ## What is wrong
 

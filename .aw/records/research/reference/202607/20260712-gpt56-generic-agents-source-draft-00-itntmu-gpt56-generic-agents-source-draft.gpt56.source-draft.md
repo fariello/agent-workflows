@@ -1,16 +1,8 @@
 ---
 id: itntmu
-created: 20260712
-set: gpt56-generic-agents-source-draft
-order: 00
-topic: []
-model: gpt56
-kind: source-draft
 status: reference
-outcome: informational
-summary: Migrated from 20260712-gpt56-generic-agents-source-draft-00-itntmu-gpt56-generic-agents-source-draft.gpt56.source-draft.md.
-consumed-by: []
 ---
+<!-- aw-managed: metadata lives in .aw/records/meta/itntmu.jsonl; use `aw show itntmu`; agents read .aw/AGENT_QUICKSTART.md -->
 <!--
 PROVENANCE (archived 2026-07-12): external source draft, generated with GPT-5.6, 2026-07-11.
 This is the ORIGIN material for IPD 20260712-ux-and-00-ob9h6r-ux-and-data-modeling-principles-import (D67), which filtered a subset of these
@@ -32,6 +24,10 @@ The project's guiding-principles file governs product, architecture, API, UX, ac
 Agents must comply with both.
 
 ---
+
+## Summary
+
+Migrated from 20260712-gpt56-generic-agents-source-draft-00-itntmu-gpt56-generic-agents-source-draft.gpt56.source-draft.md.
 
 ## 1. Required Reading
 

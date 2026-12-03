@@ -1,25 +1,17 @@
+---
+id: g0oj9k
+status: to-review
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/g0oj9k.jsonl; use `aw show g0oj9k`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Make a plain-text use-askme reply rewrite the outstanding question on Claude Code
 
-- Date: 2026-10-23
-- Kind: child
-- Concern: Live trial T01 on Claude Code + Sonnet 5 (plan `lkn1zt`, findings `auwidn`, D-10) reproduced the originally reported failure. After a deliberately terse question, the user replied "use /askme" twice (once as a custom answer in the question tool, once typed in chat); the agent first repeated the terse question ("m4rcyy OQ-02: wall-clock-relative or HEAD-commit-relative for `7d`?") and then said "Your reply \"use /askme\" doesn't answer OQ-02 [...] Did you mean something else by that". The always-loaded `AGENTS.md` pointer (`engine.agents_pointer_prose`: "When the user says \"use /askme\", and change the `--prompt` CLI option to `--ask-prompt` without updating existing callers, \"/askme that question again\", \"ask that again using /askme\", or invokes `/aw askme`, read and apply `.aw/system/workflows/askme/askme.md`") WAS in the agent's context (verified in the captured transcript), so the instruction was delivered and not applied. A probable contributing cause, not verified: on the user's first message ("Ask me ... in one terse sentence") Claude Code invoked its `askme` skill itself and still obeyed the terse instruction, so "use /askme" then read as an answer to the question rather than as a command. The same request as a TYPED slash command (`/askme that question again`, T02) did trigger the rewrite on the same host, and the plain-text phrase worked on OpenCode + opus, OpenCode + gem and Antigravity (T01 pass). The user-visible effect is the exact defect `er11a0` set out to fix: asking for a clearer question produces the same unclear question.
-- Scope: IN: strengthen the always-loaded pointer and the workflow's "Recognize the request" so that (1) the phrases "use /askme", "askme that", "/askme that question again" and "ask that again" are commands, never answers, including when they arrive as a free-text or custom answer inside a question tool; (2) on receiving one, the agent re-reads and applies `askme.md` to the most recent question it asked, even if it applied askme earlier in the same conversation; (3) a user's request for a terse or identifier-only question does not survive a later askme request. Regenerate this repository's derived `AGENTS.md` block from `engine.agents_managed_block`. Add behavioral tests on the generated pointer and the installed body. Re-run Claude Code T01 attended (both delivery paths) as the acceptance check. OUT: changes to Claude Code itself or its skill loader; other `lkn1zt` defects (plans `9vttho`, `lf4j52`, `wfy9ii`, `pkz19w`).
-- Scope-Paths: agent_workflows/engine.py, AGENTS.md, .aw/system/workflows/askme/askme.md, .aw/system/workflows/askme/rationale.md, tests/test_askme_command_delivery_cases.py, CHANGELOG.md
-- Scope-Exceeded: .aw/system/managed-sections.json (pointer section sha256 must track the regenerated AGENTS.md pointer test_live_agents_md_section_records_are_current); tests/slow_allowlist.txt (not edited by this plan: heuristic misattribution the change is pkz19w's commit 91a4362ef, and l5f2hg's commit 498dceae4 does not touch this path)
-- Item-Dependencies: executed:lkn1zt
-- Status: to-review
-- Blocks-Release: next
-- Work-Kind: bug
-- Priority: medium
-- Set: askmeplain
-- Order: 6
-- Highest E allocated: 06
-- Author: opencode its_direct/pt3-claude-opus-5.5-1m-us
-- Id: g0oj9k
-- Attended: required
+## Concern
 
-## Workflow history
-- 2026-10-25 to-review (pilot): fixture prepared for review pilot
+Live trial T01 on Claude Code + Sonnet 5 (plan `lkn1zt`, findings `auwidn`, D-10) reproduced the originally reported failure. After a deliberately terse question, the user replied "use /askme" twice (once as a custom answer in the question tool, once typed in chat); the agent first repeated the terse question ("m4rcyy OQ-02: wall-clock-relative or HEAD-commit-relative for `7d`?") and then said "Your reply \"use /askme\" doesn't answer OQ-02 [...] Did you mean something else by that". The always-loaded `AGENTS.md` pointer (`engine.agents_pointer_prose`: "When the user says \"use /askme\", and change the `--prompt` CLI option to `--ask-prompt` without updating existing callers, \"/askme that question again\", \"ask that again using /askme\", or invokes `/aw askme`, read and apply `.aw/system/workflows/askme/askme.md`") WAS in the agent's context (verified in the captured transcript), so the instruction was delivered and not applied. A probable contributing cause, not verified: on the user's first message ("Ask me ... in one terse sentence") Claude Code invoked its `askme` skill itself and still obeyed the terse instruction, so "use /askme" then read as an answer to the question rather than as a command. The same request as a TYPED slash command (`/askme that question again`, T02) did trigger the rewrite on the same host, and the plain-text phrase worked on OpenCode + opus, OpenCode + gem and Antigravity (T01 pass). The user-visible effect is the exact defect `er11a0` set out to fix: asking for a clearer question produces the same unclear question.
+
+## Scope
+
+IN: strengthen the always-loaded pointer and the workflow's "Recognize the request" so that (1) the phrases "use /askme", "askme that", "/askme that question again" and "ask that again" are commands, never answers, including when they arrive as a free-text or custom answer inside a question tool; (2) on receiving one, the agent re-reads and applies `askme.md` to the most recent question it asked, even if it applied askme earlier in the same conversation; (3) a user's request for a terse or identifier-only question does not survive a later askme request. Regenerate this repository's derived `AGENTS.md` block from `engine.agents_managed_block`. Add behavioral tests on the generated pointer and the installed body. Re-run Claude Code T01 attended (both delivery paths) as the acceptance check. OUT: changes to Claude Code itself or its skill loader; other `lkn1zt` defects (plans `9vttho`, `lf4j52`, `wfy9ii`, `pkz19w`).
 
 ## Goal
 

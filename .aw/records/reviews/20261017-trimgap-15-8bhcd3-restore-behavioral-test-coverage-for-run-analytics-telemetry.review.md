@@ -1,11 +1,9 @@
+---
+subject: 8bhcd3
+subject_type: ipd
+---
+<!-- aw-managed: review metadata lives in .aw/records/meta/8bhcd3.jsonl; use aw show 8bhcd3; agents read .aw/AGENT_QUICKSTART.md -->
 # Review findings: plan 8bhcd3
-
-- Subject-Id: 8bhcd3
-- Subject-Type: ipd
-- Reviewed-At: 2026-10-17
-- Reviewer: opencode/its_direct/pt3-claude-opus-5.5-1m-us
-- Verdict: APPROVE WITH REVISIONS APPLIED
-- Findings: PR-001 (MEDIUM, fixed), PR-002 (MEDIUM, fixed), PR-003 (MEDIUM, fixed), PR-004 (LOW, fixed), PR-005 (LOW, fixed), PR-006 (LOW, fixed)
 
 ## Round 1
 

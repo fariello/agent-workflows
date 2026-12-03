@@ -27,25 +27,19 @@ from tests.record_builder import RecordBuilder, assert_field
 
 def _setup_repo(root: Path) -> Path:
     """Create a minimal repository structure with backlog and releases trees."""
+    (root / ".aw" / "config").mkdir(parents=True, exist_ok=True)
+    (root / ".aw" / "config" / "project.json").write_text(
+        '{"metadata_schema": 2}\n', encoding="utf-8"
+    )
     for sub in ("open", "parked", "graduated", "done", "blocked"):
         (root / ".aw" / "records" / "backlog" / sub).mkdir(parents=True, exist_ok=True)
-    (root / ".aw" / "records" / "releases").mkdir(parents=True, exist_ok=True)
-    rel = (
-        root
-        / ".aw"
-        / "records"
-        / "releases"
-        / "20260901-rel001-01-rel001-v1.release.md"
-    )
-    rel.write_text(
-        RecordBuilder().release(
-            version="1.0.0",
-            id6="rel001",
-            status="planned",
-            summary="Test release",
-            text_only=True,
-        ),
-        encoding="utf-8",
+    RecordBuilder(root).release(
+        version="1.0.0",
+        id6="rel001",
+        status="planned",
+        summary="Test release",
+        when="2026-09-01",
+        slug="v1",
     )
     # Specs tree for case (e) non-backlog test
     for sub in (
@@ -70,29 +64,24 @@ def _write_conforming_plan(
     backlog_id6: str = "bk0001",
     set_id: str = "demo",
 ) -> Path:
-    plan_dir = repo / ".aw" / "records" / "plans" / "pending"
-    plan_dir.mkdir(parents=True, exist_ok=True)
-    p = plan_dir / f"20260901-{set_id}-01-{id6}-plan.ipd.md"
-    p.write_text(
-        RecordBuilder().plan(
-            title=f"Plan {id6}",
-            when="2026-09-01",
-            plan_role="child",
-            status="to-review",
-            work_kind="chore",
-            priority="medium",
-            set=set_id,
-            order=1,
-            id6=id6,
-            from_backlog=backlog_id6,
-            scope_paths="README.md",
-            author="test",
-            item_dependencies="none",
-            history=["- 2026-09-01 to-review (test): created"],
-            text_only=True,
-        ),
-        encoding="utf-8",
+    p = RecordBuilder(repo).plan(
+        title=f"Plan {id6}",
+        when="2026-09-01",
+        plan_role="child",
+        status="to-review",
+        work_kind="chore",
+        priority="medium",
+        set=set_id,
+        order=1,
+        slug="plan",
+        id6=id6,
+        from_backlog=backlog_id6,
+        scope_paths="README.md",
+        author="test",
+        item_dependencies="none",
+        history=["- 2026-09-01 to-review (test): created"],
     )
+    assert isinstance(p, Path)
     return p
 
 
@@ -115,30 +104,20 @@ def _create_item(
     raw_fields = {"status": raw_status} if raw_status is not None else None
     # Normalize directory based on canonical status
     dir_name = status.lower()
-    p = (
-        repo
-        / ".aw"
-        / "records"
-        / "backlog"
-        / dir_name
-        / f"20261001-{item_id}-01-{item_id}-test.backlog.md"
+    p = RecordBuilder(repo).backlog(
+        id6=item_id,
+        status=dir_name,
+        set=item_id,
+        priority=priority,
+        work_kind=work_kind,
+        summary="Test item",
+        when="2026-10-01",
+        slug="test",
+        history=[f"- 2026-10-01 created (tester): initial {status}"],
+        raw_fields=raw_fields,
+        **extra,
     )
-    p.write_text(
-        RecordBuilder().backlog(
-            id6=item_id,
-            status=dir_name,
-            set=item_id,
-            priority=priority,
-            work_kind=work_kind,
-            summary="Test item",
-            when="2026-10-01",
-            history=[f"- 2026-10-01 created (tester): initial {status}"],
-            raw_fields=raw_fields,
-            text_only=True,
-            **extra,
-        ),
-        encoding="utf-8",
-    )
+    assert isinstance(p, Path)
     return p
 
 
@@ -507,24 +486,16 @@ class TestBacklogTransitionGate(unittest.TestCase):
         """Case (e): Spec transition permitted by its own table succeeds, proving record_type gating."""
         with tempfile.TemporaryDirectory() as tmp:
             repo = _setup_repo(Path(tmp))
-            spec_file = (
-                repo
-                / ".aw"
-                / "records"
-                / "specs"
-                / "draft"
-                / "20261001-spec01-01-spec01-test.spec.md"
+            spec_file = RecordBuilder(repo).spec(
+                title="Test Spec",
+                id6="spec01",
+                status="draft",
+                disposition="draft",
+                when="2026-10-01",
+                slug="test",
+                history=["- 2026-10-01 draft (tester): initial"],
             )
-            spec_file.write_text(
-                RecordBuilder().spec(
-                    title="Test Spec",
-                    id6="spec01",
-                    status="draft",
-                    history=["- 2026-10-01 draft (tester): initial"],
-                    text_only=True,
-                ),
-                encoding="utf-8",
-            )
+            assert isinstance(spec_file, Path)
 
             out, err = io.StringIO(), io.StringIO()
             with redirect_stdout(out), redirect_stderr(err):

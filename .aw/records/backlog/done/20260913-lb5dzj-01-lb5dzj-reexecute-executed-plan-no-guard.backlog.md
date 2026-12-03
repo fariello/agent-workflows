@@ -1,13 +1,11 @@
-- Id: lb5dzj
-- Status: done
-- Set: lb5dzj
-- Priority: high
-- Work-Kind: bug
-- Summary: aw oc run will re-execute an already-executed plan named by id6: determine_action maps executed to execute and no gate refuses it, so an agent turn is spent before finalize rejects the backwards transition
+---
+id: lb5dzj
+status: done
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/lb5dzj.jsonl; use `aw show lb5dzj`; agents read .aw/AGENT_QUICKSTART.md -->
+## Summary
 
-## Workflow history
-- 2026-09-25 done (aw set): OBSOLETE at 877545fc, closed during graduate-top10 triage: obsolete: initial_queue_status/TERMINAL_QUEUE_STATUSES (ee99c41d) keep executed plans out of dispatch
-- 2026-09-18 open (aw set): Gated on next per the every-live-bug-gates-the-release rule (AGENTS.md); backfilled by nobugship rgaasb E-04.
+aw oc run will re-execute an already-executed plan named by id6: determine_action maps executed to execute and no gate refuses it, so an agent turn is spent before finalize rejects the backwards transition
 
 ## The defect
 

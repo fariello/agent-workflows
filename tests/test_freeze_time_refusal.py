@@ -222,14 +222,18 @@ class TestRefusalClassCases(unittest.TestCase):
             with self.subTest(host=label), tempfile.TemporaryDirectory() as td:
                 repo = _init_repo(Path(td))
                 val_plan = _write_plan(repo, "val001", status="approved")
-                bad_content = RecordBuilder().plan(
+                RecordBuilder(repo).plan(
                     title="Bad plan",
                     when="2026-09-27",
+                    set="demo",
+                    order=2,
+                    slug="bad-plan",
                     status="approved",
                     id6="bad001",
-                    text_only=True,
+                    scope_paths="TODO",
+                    approval="2026-09-27, test",
+                    readiness="go-pending-approval",
                 )
-                _write_plan(repo, "bad001", raw_content=bad_content)
                 subprocess.run(["git", "add", "-A"], cwd=repo, check=True)
                 subprocess.run(
                     ["git", "commit", "-qm", "add artifacts"], cwd=repo, check=True
@@ -261,9 +265,9 @@ class TestRefusalClassCases(unittest.TestCase):
                     id6="badspc",
                     title="Malformed spec badspc",
                     when="2026-09-27",
-                    status="draft",
+                    status="to-review",
                     slug="spec",
-                    history=[],
+                    raw_fields={"priority": "bogus"},
                 )
                 subprocess.run(["git", "add", "-A"], cwd=repo, check=True)
                 subprocess.run(
@@ -288,7 +292,7 @@ class TestRefusalClassCases(unittest.TestCase):
                 exc_msg = str(cm.exception)
                 self.assertIn("[RUN-STRUCTURE-PREFLIGHT]", exc_msg)
                 self.assertIn("spec badspc", exc_msg)
-                self.assertIn("attention.history-missing", exc_msg)
+                self.assertIn("spec.priority-invalid", exc_msg)
                 self.assertIn(
                     "No work started, and nothing durable was created.", exc_msg
                 )
@@ -870,7 +874,9 @@ class TestFreezeRefusalColorStyling(unittest.TestCase):
 
         with tempfile.TemporaryDirectory() as td:
             repo = _init_repo(Path(td))
-            plan = _write_plan(repo, "orc63i", status="approved", order=1)
+            plan = TestGroupedPreflightDiagnostics._write_orchestrator(
+                repo, "orc63i", setid="demo", child_ids=["chd001"]
+            )
             fake_readiness = orchestrator_readiness.ReviewReadiness(
                 applies=True,
                 ready=False,
@@ -885,12 +891,6 @@ class TestFreezeRefusalColorStyling(unittest.TestCase):
                 id6="orc63i",
                 setid="demo",
             )
-            raw = plan.read_text(encoding="utf-8")
-            if "- Kind: child" in raw:
-                raw = raw.replace("- Kind: child", "- Kind: orchestrator")
-            else:
-                raw = raw.replace("- Date:", "- Kind: orchestrator\n- Date:")
-            plan.write_text(raw, encoding="utf-8")
             with mock.patch(
                 "agent_workflows.orchestrator_readiness.review_readiness",
                 return_value=fake_readiness,
@@ -933,14 +933,18 @@ class TestFreezeRefusalColorStyling(unittest.TestCase):
         """Regression: default args.color=False must not disable TTY color on freeze-time refusal."""
         with tempfile.TemporaryDirectory() as td:
             repo = _init_repo(Path(td))
-            bad_content = RecordBuilder().plan(
+            RecordBuilder(repo).plan(
                 title="Bad plan",
                 when="2026-09-27",
+                set="demo",
+                order=1,
+                slug="plan",
                 status="approved",
                 id6="clr001",
-                text_only=True,
+                scope_paths="TODO",
+                approval="2026-09-27, test",
+                readiness="go-pending-approval",
             )
-            _write_plan(repo, "clr001", raw_content=bad_content)
             subprocess.run(["git", "add", "-A"], cwd=repo, check=True)
             subprocess.run(
                 ["git", "commit", "-qm", "add bad plan"], cwd=repo, check=True
@@ -1039,6 +1043,30 @@ class TestGroupedPreflightDiagnostics(unittest.TestCase):
             if not ln.startswith("- Readiness:")
         ]
         path.write_text("\n".join(lines) + "\n", encoding="utf-8")
+        # Also remove readiness from the companion metadata log so log-format lint emits IPD-M113.
+        parts = path.resolve().parts
+        if "records" in parts:
+            rec_idx = len(parts) - 1 - parts[::-1].index("records")
+            records_root = Path(*parts[: rec_idx + 1])
+            stem_parts = path.name.split("-")
+            if len(stem_parts) >= 4:
+                id6 = stem_parts[3]
+                log_path = records_root / "meta" / f"{id6}.jsonl"
+                if log_path.is_file():
+                    kept: list[str] = []
+                    for raw_ln in log_path.read_text(encoding="utf-8").splitlines():
+                        if not raw_ln.strip():
+                            continue
+                        ev = json.loads(raw_ln)
+                        if ev.get("op") == "review" and "readiness" in ev:
+                            ev.pop("readiness", None)
+                        fields = ev.get("fields")
+                        if isinstance(fields, dict):
+                            fields.pop("readiness", None)
+                        kept.append(
+                            json.dumps(ev, sort_keys=True, separators=(",", ":"))
+                        )
+                    log_path.write_text("\n".join(kept) + "\n", encoding="utf-8")
 
     @staticmethod
     def _write_orchestrator(
@@ -1398,13 +1426,18 @@ class TestGroupedPreflightDiagnostics(unittest.TestCase):
             repo = _init_repo(Path(td))
             p1 = _write_plan(repo, "grp801", status="approved", order=1, setid="grpd1")
             p2 = _write_plan(repo, "grp802", status="approved", order=2, setid="grpd1")
-            for p in (p1, p2):
-                p.write_text(
-                    p.read_text(encoding="utf-8").replace(
-                        "- Priority: medium\n", "", 1
-                    ),
-                    encoding="utf-8",
-                )
+            for pid in ("grp801", "grp802"):
+                log_path = repo / ".aw" / "records" / "meta" / f"{pid}.jsonl"
+                kept: list[str] = []
+                for raw_ln in log_path.read_text(encoding="utf-8").splitlines():
+                    if not raw_ln.strip():
+                        continue
+                    ev = json.loads(raw_ln)
+                    fields = ev.get("fields")
+                    if isinstance(fields, dict):
+                        fields.pop("priority", None)
+                    kept.append(json.dumps(ev, sort_keys=True, separators=(",", ":")))
+                log_path.write_text("\n".join(kept) + "\n", encoding="utf-8")
             queue = [
                 {
                     "id6": "grp801",

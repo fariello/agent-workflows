@@ -1,10 +1,9 @@
+---
+subject: dojh96
+subject_type: ipd
+---
+<!-- aw-managed: review metadata lives in .aw/records/meta/dojh96.jsonl; use aw show dojh96; agents read .aw/AGENT_QUICKSTART.md -->
 # Review findings: plan dojh96
-
-- Subject-Id: dojh96
-- Subject-Type: ipd
-- Reviewed-At: 2026-10-15
-- Reviewer: opencode/its_direct/pt3-claude-opus-5.5-1m-us
-- Verdict: APPROVE WITH REVISIONS APPLIED
 
 ## Round 1
 

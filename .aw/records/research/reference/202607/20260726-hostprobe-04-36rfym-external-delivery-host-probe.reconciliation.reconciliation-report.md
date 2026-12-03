@@ -1,21 +1,17 @@
 ---
 id: 36rfym
-created: 20260726
-set: hostprobe
-order: 04
-topic: []
-model: reconciliation
-kind: reconciliation-report
 status: reference
-outcome: adopted
-summary: Migrated from 20260726-hostprobe-04-36rfym-external-delivery-host-probe.reconciliation.reconciliation-report.md.
-consumed-by: []
 ---
+<!-- aw-managed: metadata lives in .aw/records/meta/36rfym.jsonl; use `aw show 36rfym`; agents read .aw/AGENT_QUICKSTART.md -->
 # Reconciliation of Four External-Delivery Host Probe Reports
 
 **Reconciliation date:** July 26, 2026
 **Reports compared:** Gemini 3.6 Flash Medium, Gemini 3.1 Pro, Claude Sonnet 5, and Codex
 **Original question:** Whether seven coding-agent hosts reliably resolve and follow workflow content delivered through an out-of-repository pointer (T1), a host-native skill (T2), or a user-global location (T3)
+
+## Summary
+
+Migrated from 20260726-hostprobe-04-36rfym-external-delivery-host-probe.reconciliation.reconciliation-report.md.
 
 ## Executive conclusion
 

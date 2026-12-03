@@ -1,11 +1,13 @@
+---
+subject: 5f2h8i
+subject_type: ipd
+---
+<!-- aw-managed: review metadata lives in .aw/records/meta/5f2h8i.jsonl; use aw show 5f2h8i; agents read .aw/AGENT_QUICKSTART.md -->
 # Review: OpenCode and Agy runner telemetry lifecycle integration (child 5f2h8i, Set runanalytics)
 
-- Subject-Id: 5f2h8i
-- Subject-Type: ipd
-- Reviewed-At: 2026-09-08
-- Reviewer: opencode its_direct/pt3-claude-opus-5-1m-us
-- Verdict: APPROVE WITH REVISIONS APPLIED
-- Readiness: go-pending-approval
+## Readiness
+
+go-pending-approval
 
 ## Round 1
 

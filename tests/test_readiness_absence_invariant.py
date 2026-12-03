@@ -18,12 +18,12 @@ Only property 1 reads the live corpus, which is why only it carries `livecorpus`
 from __future__ import annotations
 
 from pathlib import Path
-import re
 import subprocess
 from typing import List, Optional
 
 import pytest
 
+from agent_workflows import artifact_meta as _meta
 from agent_workflows import ipd_lint, plan_readiness
 from tests.record_builder import RecordBuilder
 
@@ -170,28 +170,126 @@ def test_corpus_partition_pre_review_plans_lack_readiness_field():
     )
 
 
-def test_linter_refuses_backfilled_readiness_field_with_m107():
-    """Property 2: lint_text yields a blocking IPD-M107 diagnostic upon simulated backfill."""
-    subject_name, orig_text = get_field_absent_pending_plan_fixture()
-    res_orig = ipd_lint.lint_text(orig_text, checkpoint="author", directory="pending")
+def _build_field_absent_plan_on_disk(
+    repo: Path,
+    *,
+    id6: str = "abc123",
+    status: str = "to-review",
+    readiness: Optional[str] = None,
+    history: Optional[List[str]] = None,
+    raw_fields: Optional[dict] = None,
+) -> Path:
+    eff_raw = {"Concern": "sample.", "Scope": "sample."}
+    if raw_fields:
+        eff_raw.update(raw_fields)
+    built = RecordBuilder(repo).plan(
+        title="sample (Set x, Order 1)",
+        when="2026-08-03",
+        plan_role="child",
+        status=status,
+        readiness=readiness,
+        work_kind="chore",
+        priority="medium",
+        set="x",
+        order=1,
+        slug="sample",
+        highest_e_allocated="01",
+        author="tester",
+        id6=id6,
+        history=history
+        if history is not None
+        else ["- 2026-08-03 to-review (tester): created."],
+        open_questions=(
+            "### OQ-01: a question\n\n"
+            "- Blocking: no\n"
+            "- Status: open\n"
+            "- Owner: none\n"
+            "- Resolution or deferral rationale: n/a"
+        ),
+        body="""## Goal
+
+Sample goal.
+
+## Detailed Implementation Checklist (TODO)
+
+Execution-state rule: mark performed only after doing it.
+
+### Task group 1: t
+
+- [ ] E-01 do a thing.
+  - Depends on: none
+  - Expected outcome: the thing exists.
+  - Execution state: pending
+
+## Project conventions discovered (Step 0)
+
+- x
+
+## Findings
+
+- x
+
+## Proposed changes (ordered, validatable)
+
+- x
+
+## Deferred / out of scope (with reason)
+
+- x
+
+## Scope check
+
+- x
+
+## Required tests / validation
+
+- x
+
+## Spec / documentation sync
+
+- x
+
+## Open questions
+
+## Validation and cross-check (verify before reporting done)
+
+Validation-state rule: inspect evidence separately.
+
+- [ ] V-01 validates E-01
+  - Required evidence: the thing is present at path X.
+  - Observed evidence:
+  - Result: pending
+
+## Approval and execution gate
+
+- Size assessment: standard
+- Cohesion rationale: not required
+
+Gate prose.""",
+        raw_fields=eff_raw,
+    )
+    assert isinstance(built, Path)
+    return built
+
+
+def test_linter_refuses_backfilled_readiness_field_with_m107(tmp_path: Path):
+    """Property 2: lint_file yields a blocking IPD-M107 diagnostic upon simulated backfill."""
+    p_orig = _build_field_absent_plan_on_disk(tmp_path / "orig", id6="abc123")
+    res_orig = ipd_lint.lint_file(p_orig, checkpoint="author")
     assert res_orig.disposition == "conforming", (
-        f"Expected unmodified subject {subject_name} to be conforming, got {res_orig.disposition}: "
+        f"Expected unmodified subject {p_orig.name} to be conforming, got {res_orig.disposition}: "
         f"{[d.code for d in res_orig.diagnostics]}"
     )
     assert not any(
         d.code == ipd_lint.C_READINESS_UNATTESTED for d in res_orig.diagnostics
     )
 
-    backfilled_text = re.sub(
-        r"(^-\s*Status:\s*.*$)",
-        r"\1\n- Readiness: go-pending-approval",
-        orig_text,
-        count=1,
-        flags=re.MULTILINE,
+    p_backfilled = _build_field_absent_plan_on_disk(
+        tmp_path / "backfilled",
+        id6="abc124",
+        raw_fields={"Readiness": "go-pending-approval"},
     )
-    res_backfilled = ipd_lint.lint_text(
-        backfilled_text, checkpoint="author", directory="pending"
-    )
+    res_backfilled = ipd_lint.lint_file(p_backfilled, checkpoint="author")
     assert (
         res_backfilled.disposition == "error"
     ), f"Expected backfilled text to produce error disposition, got {res_backfilled.disposition}"
@@ -208,35 +306,35 @@ def test_linter_refuses_backfilled_readiness_field_with_m107():
 
 def test_auto_approve_predicate_refuses_backfill_and_exercises_fallback(tmp_path: Path):
     """Property 3: is_plan_review_approved returns False before/after backfill, and True with approving review history."""
-    # tmp_path is required because is_plan_review_approved takes a Path rather than text.
-    _subject_name, orig_text = get_field_absent_pending_plan_fixture()
-
     # 1. Unmodified field-absent plan -> False
-    f_orig = tmp_path / "orig.ipd.md"
-    f_orig.write_text(orig_text, encoding="utf-8")
+    f_orig = _build_field_absent_plan_on_disk(tmp_path / "orig", id6="abc123")
     assert plan_readiness.is_plan_review_approved(f_orig) is False
 
     # 2. Simulated backfill without review record in history -> False
-    backfilled_text = re.sub(
-        r"(^-\s*Status:\s*.*$)",
-        r"\1\n- Readiness: go-pending-approval",
-        orig_text,
-        count=1,
-        flags=re.MULTILINE,
+    f_backfill = _build_field_absent_plan_on_disk(
+        tmp_path / "backfill",
+        id6="abc124",
+        raw_fields={"Readiness": "go-pending-approval"},
     )
-    f_backfill = tmp_path / "backfill.ipd.md"
-    f_backfill.write_text(backfilled_text, encoding="utf-8")
     assert plan_readiness.is_plan_review_approved(f_backfill) is False
 
     # 3. Field-absent plan with approving review record in history -> True (fallback arm)
-    history_approved_text = re.sub(
-        r"(## Workflow history\s*\n)",
-        r"\1- 2026-09-29 reviewed (reviewer): /plan-review: APPROVE WITH REVISIONS APPLIED\n",
-        orig_text,
-        count=1,
+    repo_hist = tmp_path / "hist"
+    f_history = _build_field_absent_plan_on_disk(repo_hist, id6="abc125")
+    _meta.append(
+        "abc125",
+        [
+            {
+                "op": "review",
+                "review_kind": "gate",
+                "round": 1,
+                "verdict": "APPROVE WITH REVISIONS APPLIED",
+                "reviewer": "reviewer",
+            }
+        ],
+        project_context=_meta.legacy_context(repo_hist),
+        actor={"tool": "reviewer"},
     )
-    f_history = tmp_path / "history_approved.ipd.md"
-    f_history.write_text(history_approved_text, encoding="utf-8")
     assert plan_readiness.is_plan_review_approved(f_history) is True
 
 
@@ -308,18 +406,15 @@ def test_fallback_arm_forgery_shapes_and_surviving_fallback(
     expected: bool,
 ):
     """Pin the four forgery shapes as False and genuine review shapes as True under is_plan_review_approved."""
-    plan_text = RecordBuilder().plan(
+    plan_file = RecordBuilder(tmp_path).plan(
         id6="tst001",
         title="Test Plan",
         status="reviewed",
         readiness=readiness_field,
         history=history_records,
         body="## Goal\n\nTest goal.",
-        text_only=True,
     )
-    assert isinstance(plan_text, str)
-    plan_file = tmp_path / "plan.ipd.md"
-    plan_file.write_text(plan_text, encoding="utf-8")
+    assert isinstance(plan_file, Path)
     actual = plan_readiness.is_plan_review_approved(plan_file)
     assert actual is expected, f"Shape '{shape_name}' expected {expected}, got {actual}"
 

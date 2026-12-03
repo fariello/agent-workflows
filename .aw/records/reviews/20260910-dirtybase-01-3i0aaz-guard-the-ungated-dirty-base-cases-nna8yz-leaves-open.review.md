@@ -1,11 +1,13 @@
+---
+subject: 3i0aaz
+subject_type: ipd
+---
+<!-- aw-managed: review metadata lives in .aw/records/meta/3i0aaz.jsonl; use aw show 3i0aaz; agents read .aw/AGENT_QUICKSTART.md -->
 # Review: guard the ungated dirty-base cases nna8yz leaves open, child 3i0aaz (Set dirtybase)
 
-- Subject-Id: 3i0aaz
-- Subject-Type: ipd
-- Reviewed-At: 2026-09-10
-- Reviewer: opencode its_direct/pt3-claude-opus-5-1m-us
-- Verdict: APPROVE WITH REVISIONS APPLIED
-- Readiness: go-pending-approval
+## Readiness
+
+go-pending-approval
 
 ## Round 1
 

@@ -1,10 +1,9 @@
+---
+subject: 3m0urk
+subject_type: ipd
+---
+<!-- aw-managed: review metadata lives in .aw/records/meta/3m0urk.jsonl; use aw show 3m0urk; agents read .aw/AGENT_QUICKSTART.md -->
 # Review: Named runner profiles and collision-safe run-as dispatch (orchestrator)
-
-- Subject-Id: 3m0urk
-- Subject-Type: ipd
-- Reviewed-At: 2026-08-31
-- Reviewer: opencode/its_direct/pt3-claude-opus-5-1m-us
-- Verdict: REVIEWED - OPEN QUESTIONS
 
 ## Round 1
 

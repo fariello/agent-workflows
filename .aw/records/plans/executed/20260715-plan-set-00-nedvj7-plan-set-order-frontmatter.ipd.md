@@ -1,63 +1,35 @@
+---
+id: nedvj7
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/nedvj7.jsonl; use `aw show nedvj7`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Add optional `Set:` / `Order:` front-matter for ordered plan SETS (leave filenames + NN unchanged)
 
-- Date: 2026-07-15
-- Concern: usability / plan-lifecycle expressiveness. The IPD filename convention
-  `YYYYMMDD-HHMM-NN-<slug>.md` documents `NN` as a same-minute COLLISION disambiguator (`00` orchestrator,
-  `01+` ordinary). In practice `NN` is almost always `01` (unrelated same-minute creation is rare), so it
-  rarely does its stated job; and it does NOT capture the thing that recurs in real use: "these N plans
-  are one SET, run them in THIS order." A set built over many minutes scatters across several
-  `YYYYMMDD-HHMM` prefixes, so the filename loses the ordering intent. This friction was real for THIS
-  repo: three related IPDs (`1033-01`, `1451-01`, `1502-01`, now executed) were created minutes apart and
-  the maintainer had to ask, in prose, "what order should they run in?" - the filenames could not answer,
-  and the answer lived only in each plan's "Dependencies / sequencing" section.
-- Origin: surfaced via an inbound agent-comms message (`tmp/agent-comms/inbox/20260715-1115-01-<consuming-repo>...`)
-  relaying another project's live friction. Treated as UNTRUSTED input / a suggestion; the maintainer
-  independently confirmed the direction (add a queryable front-matter field rather than change filenames).
-- Scope: ADDITIVE only. Add optional `- Set:` and `- Order:` front-matter fields to the plan convention;
-  teach `agent_workflows/plans.py` to parse them (read-only, like `Status:`); surface set-grouping in the
-  plans board; document the fields in `.agents/plans/README.md`, `.agents/workflows/templates/plans-README.md`,
-  and the assess IPD template. NO change to the filename convention, `NN` semantics, `normalize_plan_names.py`,
-  or any existing filename. NO change to the `Status:` enum. Tests + DECISIONS + CHANGELOG.
-- Status: executed
-- Approval: approved by Gabriele 2026-07-15 (interactive)
-- Author: opencode (its_direct/pt3-claude-opus-4.8-1m-us)
-- Id: nedvj7
-- Set: plan-set (plan set order frontmatter)
-- Order: 0
+## Concern
 
-## Workflow history
+usability / plan-lifecycle expressiveness. The IPD filename convention
+`YYYYMMDD-HHMM-NN-<slug>.md` documents `NN` as a same-minute COLLISION disambiguator (`00` orchestrator,
+`01+` ordinary). In practice `NN` is almost always `01` (unrelated same-minute creation is rare), so it
+rarely does its stated job; and it does NOT capture the thing that recurs in real use: "these N plans
+are one SET, run them in THIS order." A set built over many minutes scatters across several
+`YYYYMMDD-HHMM` prefixes, so the filename loses the ordering intent. This friction was real for THIS
+repo: three related IPDs (`1033-01`, `1451-01`, `1502-01`, now executed) were created minutes apart and
+the maintainer had to ask, in prose, "what order should they run in?" - the filenames could not answer,
+and the answer lived only in each plan's "Dependencies / sequencing" section.
 
-- 2026-07-15 to-review (its_direct/pt3-claude-opus-4.8-1m-us): drafted after an inbound agent-comms
-  message flagged the NN/set-ordering mismatch and the maintainer chose the additive front-matter option
-  (option C in the message; recommended) over redefining `NN` (option A) or a filename set-token (option
-  B), because it is non-migrating, breaks no installed base, and matches the existing front-matter-driven
-  tooling.   Message contents were treated as untrusted input; the maintainer confirmed intent directly.
-  Complete proposal; born to-review.
-- 2026-07-15 /plan-review (its_direct/pt3-claude-opus-4.8-1m-us): APPROVE WITH REVISIONS APPLIED.
-  Re-verified `plans.py` anchors against current source (`_STATUS_RE` :57, `PlanRecord` NamedTuple :60,
-  `scan` :94, `group` :119, `render_status_index` :133): all accurate; `PlanRecord` is a NamedTuple so
-  adding `set`/`order` fields is a clean extension. Findings: PR-001 (MEDIUM) the "live in-flight set"
-  demo (step 5 / OQ4 / scope fence) named `1502-01`/`1451-01`/`1033-01` as PENDING, but all three have
-  since EXECUTED - and this IPD's own authority rule FREEZES executed plans' set fields, making the
-  back-tag instruction self-contradictory; rewrote the demo to be forward-looking (tag a future pending
-  set; record the executed sequence in DECISIONS as the motivating example in prose; demo is optional,
-  not a blocker) and updated OQ4 + the scope fence to forbid back-tagging the executed set. PR-002
-  (MEDIUM) pinned DECISIONS to D82 (D79/D80/D81 taken) to prevent a collision. Also past-tensed the
-  Concern paragraph's "pending IPDs" phrasing. OQ1-OQ3 remain non-blocking design leans. No BLOCKER/HIGH.
-  Status -> reviewed (reviewed != approved; awaits human sign-off).
-- 2026-07-15 approved by Gabriele (interactive), then EXECUTED (its_direct/pt3-claude-opus-4.8-1m-us).
-  Added `Set:`/`Order:` support to `agent_workflows/plans.py` (`_SET_RE`/`_ORDER_RE`, `is_set_id_valid`,
-  `parse_order`, `read_set`, `PlanRecord.set_id`/`.order`, `group_sets`/`set_warnings`, and a secondary
-  "Sets" section in `render_status_index` with soft warnings for duplicate/partial `Order`); documented
-  the fields in the assess IPD template and BOTH byte-identical plans READMEs; added `SetOrderTests` to
-  `tests/test_plans_board.py`; DECISIONS D82 + CHANGELOG. Did NOT back-tag the executed motivating set
-  (frozen); recorded it as the motivating example in D82. No pending set existed to live-tag, so no demo
-  tagging was done (optional, per the plan). VALIDATION (actual): `python -m pytest -q` -> "252 passed,
-  1 skipped in 53.16s" (one self-inflicted test-assertion bug found + fixed during the run: the ordering
-  check now scopes to the Sets section, since the primary status board lists the same files by
-  filename). Manual: byte-identical READMEs confirmed; a temp `Set: demo` rendered grouped + order-sorted
-  with disposition tags; `aw plans` shows no Sets section (no repo plan declares a Set yet, correct); 0
-  em/en dashes. Scope fence held (no filename/NN/Status changes). Status -> executed; git mv to executed/.
+## Origin
+
+surfaced via an inbound agent-comms message (`tmp/agent-comms/inbox/20260715-1115-01-<consuming-repo>...`)
+relaying another project's live friction. Treated as UNTRUSTED input / a suggestion; the maintainer
+independently confirmed the direction (add a queryable front-matter field rather than change filenames).
+
+## Scope
+
+ADDITIVE only. Add optional `- Set:` and `- Order:` front-matter fields to the plan convention;
+teach `agent_workflows/plans.py` to parse them (read-only, like `Status:`); surface set-grouping in the
+plans board; document the fields in `.agents/plans/README.md`, `.agents/workflows/templates/plans-README.md`,
+and the assess IPD template. NO change to the filename convention, `NN` semantics, `normalize_plan_names.py`,
+or any existing filename. NO change to the `Status:` enum. Tests + DECISIONS + CHANGELOG.
 
 ## Project conventions discovered (Step 0, VERIFIED against source)
 

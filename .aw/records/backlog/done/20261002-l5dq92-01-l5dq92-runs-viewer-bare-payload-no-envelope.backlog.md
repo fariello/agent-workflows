@@ -1,17 +1,8 @@
-- Id: l5dq92
-- Status: done
-- Graduated-To: l5dq92
-- Blocks-Release: next
-- Set: l5dq92
-- Priority: low
-- Work-Kind: bug
-- Summary: aw runs and aw runs list emit the bare payload {"runs": []} under --agent with no aw.agent/v1 record
-
-## Workflow history
-- 2026-10-14 done (aw backlog): closed by aw agy run: IPD t76qdk executed (every IPD carrier is executed and this run executed .aw/records/plans/executed/20261012-l5dq92-01-t76qdk-aw-runs-empty-state-agent-emits-an-aw-agent-v1-summary-recor.ipd.md); evidence .aw/records/plans/executed/20261012-l5dq92-01-t76qdk-aw-runs-empty-state-agent-emits-an-aw-agent-v1-summary-recor.ipd.md
-- 2026-10-12 graduated (aw backlog): graduated by run run-20261012T005641Z-2321995: t76qdk
-- 2026-10-02 created (aw backlog): aw runs and aw runs list emit the bare payload {"runs": []} under --agent with no aw.agent/v1 record
-
+---
+id: l5dq92
+status: done
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/l5dq92.jsonl; use `aw show l5dq92`; agents read .aw/AGENT_QUICKSTART.md -->
 Measured in lane lbbo9s at HEAD b8e1e0157 while authoring plan 7pnneh (from backlog lbbo9s), which fixed the sibling defect on `aw upgrade-test` and declined this one because it has a different fix site.
 
 THE DEFECT. `python3 -m agent_workflows runs --agent` exits 0 printing exactly `{"runs": []}`, which is NOT an `aw.agent/v1` record: it has no `schema`, no `kind`, no `outcome` and no `exit` field. The declared leaf twin `aw runs list --agent` prints the IDENTICAL bare payload, and `--json` prints the same object pretty-printed. So a caller that parses stdout as JSONL and reads the terminal record finds none, and the exit-parity rule in `docs/cli-output-contract.md` Section 4 (a record embedded `exit` must equal the process exit code) has no record to apply to.
@@ -23,3 +14,7 @@ WHY IT NEEDS ITS OWN ITEM rather than being folded into the upgrade-test fix. (1
 WHAT TO DECIDE, not just what to change: whether the empty state becomes a `result`/`summary` record with `outcome: clean` and a zero count (the shape 16 other family roots use for a clean empty answer), and whether `runs list` keeps `agent_record_kind="summary"` or moves to `result`. Note that `aw runs --agent` returning a CLEAN EMPTY answer at exit 0 is CORRECT behavior per Section (standing questions about repository state are not refused); only the ENVELOPE is wrong, so this is not a change to the exit code.
 
 NOT COVERED BY ANY EXISTING SWEEP: `runs list` is not in `tests/test_agent_surface_conformance.py` UNIVERSE (it is declared `summary`, and the universe predicate keeps only `result`), and the bare root is not a leaf, so neither spelling is driven by the existing conformance harness. No `EXEMPTION_REGISTRY` entry covers either.
+
+## Summary
+
+aw runs and aw runs list emit the bare payload {"runs": []} under --agent with no aw.agent/v1 record

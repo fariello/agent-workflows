@@ -1,25 +1,25 @@
+---
+id: i4gpto
+status: draft
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/i4gpto.jsonl; use `aw show i4gpto`; agents read .aw/AGENT_QUICKSTART.md -->
 # Spec: Standalone post-hoc audit of an executed plan
 
-- Date: 2026-09-20
-- Status: draft
-- Id: i4gpto
-- Author: opencode/its_direct/pt3-claude-opus-5-1m-us
-- From-Backlog: 7u9kbm
-- Scope: An operator-invoked verb that buys one independent skeptical opinion on an already-executed plan, reusing the in-run verifier prompt and outcome schema, and never touching the finished plan document.
-- Constrained-by: `.aw/records/specs/approved/20260826-25kzda-01-25kzda-aw-run-deterministic-run-and-verify.spec.md`
-  (`25kzda`, `approved`), whose Section 1.3 "Audit only" row routes audit to `aw runs verify-ledger` or
-  `aw <host> run resume`. This spec does NOT amend that row and does not contradict it: that row is
-  about auditing a RUN LEDGER, and this verb audits a PLAN'S CLAIMS. Section 6 states the boundary.
-- Implemented-by: `.aw/records/plans/pending/20260908-reverify-01-mp289j-run-the-existing-verifier-prompt-against-an-already-executed.ipd.md`
-  (`mp289j`)
+## Scope
 
-## Workflow history
+An operator-invoked verb that buys one independent skeptical opinion on an already-executed plan, reusing the in-run verifier prompt and outcome schema, and never touching the finished plan document.
 
-- 2026-11-09 note (aw specs): proofread per the technical writing standard (spec ecmw83 R-08); meaning unchanged
-- 2026-10-13 note (aw specs): CORRECTION (79d4ix / o58r3r): the 2026-09-25 statusvocab note's 'no longer written by the runner' does not hold for failed-safely, which the runner still writes for contained host/driver failures by design; see spec 25kzda Section 5.5 'Live legacy-spelled token: failed-safely'.
-- 2026-09-25 note (aw specs): AMENDED 2026-09-25 (statusvocab 9x7otz / cyamvi): canonical terminal status vocabulary updated (fail-depend, fail-merge, fail-gate, fail-verify, fail-begin, fail-lane, not-run, interrupted). Legacy terminal status tokens (including dependency-blocked, integration-blocked, merge-needs-human, merge-conflict, merge-refused, substantially-complete, failed-safely, not-attempted) remain readable forever for backward compatibility on historical run records (via TERMINAL_STATUS_ALIASES), but are no longer written by the runner.
-- 2026-09-20 created (aw specs): An operator-invoked verb that buys one independent skeptical opinion on an already-executed plan, reusing the in-run verifier prompt and outcome schema, and never touching the finished plan document.
-- 2026-09-20 drafted (opencode its_direct/pt3-claude-opus-5-1m-us): Written as the recorded DECISION deliverable of plan `mp289j`, whose Spec/documentation sync section requires it under either outcome ("THE DECISION IS THE PRIMARY DELIVERABLE UNDER EITHER OUTCOME"), so the four questions backlog `7u9kbm` reserved are not re-derived by the next person who wants this. Records the maintainer's two resolutions of 2026-09-10 (OQ-01 build it, findings need a carrier; OQ-05 the audit may fix code but never the plan record) and the three design answers the plan directed its executor to choose (the verification base, the verdict destination, the tree). Every number here was re-measured at HEAD `4b8f22b5` rather than quoted.
+## Constrained-by
+
+`.aw/records/specs/approved/20260826-25kzda-01-25kzda-aw-run-deterministic-run-and-verify.spec.md`
+(`25kzda`, `approved`), whose Section 1.3 "Audit only" row routes audit to `aw runs verify-ledger` or
+`aw <host> run resume`. This spec does NOT amend that row and does not contradict it: that row is
+about auditing a RUN LEDGER, and this verb audits a PLAN'S CLAIMS. Section 6 states the boundary.
+
+## Implemented-by
+
+`.aw/records/plans/pending/20260908-reverify-01-mp289j-run-the-existing-verifier-prompt-against-an-already-executed.ipd.md`
+(`mp289j`)
 
 ## 1. The gap, and why it could not be closed by configuration
 

@@ -1,16 +1,8 @@
-- Id: s9p5x5
-- Status: done
-- Blocks-Release: next
-- Set: grouporder
-- Priority: high
-- Work-Kind: bug
-- Summary: aw group plans --set X --rename without --order silently renumbers every named plan from Order 0, demoting a child to the orchestrator-reserved slot and producing an IPD-M104 violation aw check cannot see
-
-## Workflow history
-- 2026-09-20 set (aw backlog): closed by aw oc run: IPD e3hzyc executed (every IPD carrier is executed and this run executed .aw/records/plans/executed/20260908-groupord-01-e3hzyc-preserve-each-plan-order-in-aw-group-the-way-aw-rename-alrea.ipd.md); evidence .aw/records/plans/executed/20260908-groupord-01-e3hzyc-preserve-each-plan-order-in-aw-group-the-way-aw-rename-alrea.ipd.md
-- 2026-09-08 graduated (aw set): Graduated to plan e3hzyc (groupord-01). Nothing obsolete: the root cause is unchanged at plans_refs.py:432/:437 with the ambiguous default at :212. THE ITEM'S ONE OPEN QUESTION IS ANSWERED AND IT SUPPLIES THE FIX: it asks whether aw rename shares the defect and notes it was NOT tested. It does NOT. run_mv preserves Order with a three-tier fallback (explicit flag, then front-matter Order, then filename NN) and a comment citing vf03z3 that 'a bare rename must NOT clobber Order to 0' (plans_refs.py:467-475), and it carries a regression test PlansMvPreservesOrderAndDateTests (tests/test_awnaming_grammar_and_producers.py:312) that group lacks. So the two verbs DIVERGED, one got the fix and the other did not, which makes this a PORT rather than a design task and leaves no blocking question. Reproduced deterministically in a throwaway repo before authoring. Blocks-Release: next inherited by the plan. Authoring note: scaffolding into Set grouporder collided with THIS item (the sjsoqq setid-reuse defect) and regrouping to groupord required passing --order explicitly, precisely to avoid the bug the plan fixes: the defect's third live occurrence.
-- 2026-09-08 created (aw backlog): aw group plans --set X --rename without --order silently renumbers every named plan from Order 0, demoting a child to the orchestrator-reserved slot and producing an IPD-M104 violation aw check cannot see
-
+---
+id: s9p5x5
+status: done
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/s9p5x5.jsonl; use `aw show s9p5x5`; agents read .aw/AGENT_QUICKSTART.md -->
 DISCOVERED 2026-09-08 while graduating backlog `sjsoqq`, and filed late: it was recorded only in the
 PROSE of four artifacts (`sjsoqq`'s body, and findings on plans `yku4ga`, `drzbs9`, `dw7i3m`), each saying
 it was "reported separately" when no durable carrier existed. That is exactly the failure
@@ -77,3 +69,7 @@ RELATED. `q0h9ls`/`k9awrq` (the `aw check` lint-reachability gap this defect hid
 `setidhard` (whose Order 03 will make this verb the recommended recovery for a collision refusal, so a
 fix should land before or with it). `rnkqrc` (`durablecapture`), whose whole subject is an IPD naming a
 defect with no durable carrier, which is how this one was nearly lost.
+
+## Summary
+
+aw group plans --set X --rename without --order silently renumbers every named plan from Order 0, demoting a child to the orchestrator-reserved slot and producing an IPD-M104 violation aw check cannot see

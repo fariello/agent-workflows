@@ -1,10 +1,9 @@
+---
+subject: 9380pe
+subject_type: ipd
+---
+<!-- aw-managed: review metadata lives in .aw/records/meta/9380pe.jsonl; use aw show 9380pe; agents read .aw/AGENT_QUICKSTART.md -->
 # Review findings: plan 9380pe
-
-- Subject-Id: 9380pe
-- Subject-Type: ipd
-- Reviewed-At: 2026-10-15
-- Reviewer: opencode/its_direct/pt3-claude-opus-5.5-1m-us
-- Verdict: APPROVE WITH REVISIONS APPLIED
 
 ## Round 1
 

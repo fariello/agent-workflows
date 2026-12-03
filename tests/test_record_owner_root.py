@@ -32,7 +32,6 @@ from agent_workflows import (
     specs,
     status_set,
 )
-from tests.record_builder import RecordBuilder
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 
@@ -194,25 +193,35 @@ def f2_tracked_home_backend(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
         capture_output=True,
     )
 
-    # Resolve project id and create a plan under aw_home records
-    pid = project_context.resolve_project_context(
-        str(target), aw_home=str(aw_home)
-    ).project_id
+    # Resolve project id and create a log-format plan under aw_home records
+    ctx = project_context.resolve_project_context(str(target), aw_home=str(aw_home))
+    pid = ctx.project_id
     plan_dir = aw_home / "projects" / pid / "records" / "plans" / "pending"
     plan_dir.mkdir(parents=True, exist_ok=True)
-    plan_path = plan_dir / "20261016-probe-01-f2plan-probe.ipd.md"
-    plan_path.write_text(
-        RecordBuilder().plan(
-            title="Probe",
-            when="2026-10-16",
-            id6="f2plan",
-            set="probe",
-            order=1,
-            status="draft",
-            text_only=True,
-        ),
-        encoding="utf-8",
+    plan_rel = "plans/pending/20261016-probe-01-f2plan-probe.ipd.md"
+    artifact_meta.create(
+        "f2plan",
+        "ipd",
+        {
+            "status": "draft",
+            "plan_role": "child",
+            "title": "Probe",
+            "author": "tester",
+            "set": "probe",
+            "order": 1,
+            "priority": "medium",
+            "work_kind": "chore",
+            "scope_paths": "agent_workflows/demo.py",
+            "item_dependencies": "none",
+            "highest_e_allocated": "01",
+        },
+        "# IPD: Probe\n\n## Goal\n\nProbe.\n",
+        destination=plan_rel,
+        dry_run=False,
+        project_context=ctx,
+        actor={"tool": "test"},
     )
+    plan_path = plan_dir / "20261016-probe-01-f2plan-probe.ipd.md"
 
     monkeypatch.setenv("HOME", str(home))
     monkeypatch.setenv("AW_HOME", str(aw_home))
@@ -516,13 +525,17 @@ def test_specs_note_history_lands_in_project_records(f1_clean_target):
     )
     assert res.returncode == 0, f"specs note failed: {res.stderr}"
 
-    # Project records history sidecar must contain spec_id6
+    # Project records per-artifact log must exist under projects/<pid>/records/meta/
     target_pid = spec_path.parents[3].name
-    project_history = aw_home / "projects" / target_pid / "records" / "history.jsonl"
-    assert project_history.exists(), f"{project_history} does not exist"
-    assert spec_id6 in project_history.read_text()
+    project_meta_log = (
+        aw_home / "projects" / target_pid / "records" / "meta" / f"{spec_id6}.jsonl"
+    )
+    assert project_meta_log.exists(), f"{project_meta_log} does not exist"
+    assert "note message" in project_meta_log.read_text(encoding="utf-8")
 
-    # Top-level AW_HOME records/history.jsonl must NOT exist
+    # Top-level AW_HOME records/meta/ and retired history.jsonl must NOT exist
+    top_meta_log = aw_home / "records" / "meta" / f"{spec_id6}.jsonl"
+    assert not top_meta_log.exists(), f"Found unexpected top-level {top_meta_log}"
     top_history = aw_home / "records" / "history.jsonl"
     assert not top_history.exists(), f"Found unexpected top-level {top_history}"
 
@@ -578,16 +591,13 @@ def test_ipd_lint_resolves_home_sibling_dependency(f1_clean_target):
         ["ipd", "set", "to-review", plan1_id6], cwd=target, home=home, aw_home=aw_home
     )
 
-    plan2_path.write_text(
-        artifact_meta.render_legacy_text(
-            plan2_path.read_text(encoding="utf-8"),
-            [{"op": "set", "fields": {"item_dependencies": f"executed:{plan1_id6}"}}],
-            record_type="ipd",
-            render=artifact_meta.LegacyRender(
-                tag="note", day="2026-10-16", actor_label="tester", history=False
-            ),
-        ),
-        encoding="utf-8",
+    ctx = project_context.resolve_project_context(str(target), aw_home=str(aw_home))
+    artifact_meta.append(
+        plan2_id6,
+        [{"op": "set", "fields": {"item_dependencies": f"executed:{plan1_id6}"}}],
+        dry_run=False,
+        project_context=ctx,
+        actor={"tool": "tester"},
     )
 
     run_aw(
@@ -605,16 +615,12 @@ def test_ipd_lint_resolves_home_sibling_dependency(f1_clean_target):
     assert "check.ipd-dependency-dangling" not in lint_res.stderr
 
     # Falsifiability: pointing at executed:zzzzzz DOES report it
-    plan2_path.write_text(
-        artifact_meta.render_legacy_text(
-            plan2_path.read_text(encoding="utf-8"),
-            [{"op": "set", "fields": {"item_dependencies": "executed:zzzzzz"}}],
-            record_type="ipd",
-            render=artifact_meta.LegacyRender(
-                tag="note", day="2026-10-16", actor_label="tester", history=False
-            ),
-        ),
-        encoding="utf-8",
+    artifact_meta.append(
+        plan2_id6,
+        [{"op": "set", "fields": {"item_dependencies": "executed:zzzzzz"}}],
+        dry_run=False,
+        project_context=ctx,
+        actor={"tool": "tester"},
     )
 
     lint_falsified = run_aw(

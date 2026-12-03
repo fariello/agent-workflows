@@ -1,31 +1,17 @@
+---
+id: g2z2pp
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/g2z2pp.jsonl; use `aw show g2z2pp`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Refuse a foreign merge instead of aborting it during lane integration
 
-- Date: 2026-09-28
-- Kind: child
-- Concern: `runner_shared.integrate_lane_branch` responds to a merge failure by testing `merge_in_progress(repo)` and, when true, running `git merge --abort` on the shared checkout. The structural test is correct for the case it was written for, but it answers "is ANY merge in progress" while the code uses it as "did MY merge start". When a THIRD PARTY's merge is already staged in main, git REFUSES to start the driver's merge precisely BECAUSE that `MERGE_HEAD` exists, the predicate then reads the foreign merge state, and the abort DESTROYS work the driver does not own. Measured 2026-09-18 in run `run-20260917T231229Z-2701568` (review item `i4ak5n`): 14 staged files vanished, leaving `reset: moving to HEAD` in the reflog. Reproduced synthetically at HEAD `6a68f7fa` (F-01). It is also SILENT: `--abort` succeeds, the refusal is recorded `fail-merge` with a plausible reason, and nothing anywhere says a foreign merge was discarded. The runner is doing by hand exactly what `AGENTS.md` forbids agents from doing ("never revert, stage, commit, discard, or clean up another party's work").
-- Scope: Make ownership a POSITIVE PROOF rather than an assumption, in the one shared function both hosts call. Add a `merge_head_commits` reader and an `owns_merge_in_progress` predicate to `runner_shared`; refuse BEFORE attempting any merge when a foreign merge is already in progress, returning the deferrable transient kind with its own distinguishable reason; and narrow the abort so it fires only on a merge this call provably started. Add a `tests/test_foreign_merge_refusal.py` regression file asserting, on BOTH hosts, that a foreign `MERGE_HEAD` yields a refusal with NO abort and a byte-identical staged index, and that the genuine-conflict case still aborts exactly as today. Change nothing about the existing conflict taxonomy, the records-only re-derivation path, the history-append auto-resolution, or the deferral ladder.
-- Scope-Paths: agent_workflows/runner_shared.py, tests/test_foreign_merge_refusal.py
-- Item-Dependencies: none
-- Status: executed
-- Readiness: go-pending-approval
-- Work-Kind: bug
-- Priority: medium
-- From-Backlog: csmtjp
-- Blocks-Release: next
-- Set: foreignmerge
-- Order: 1
-- Highest E allocated: 05
-- Author: opencode its_direct/pt3-claude-opus-5-1m-us
-- Id: g2z2pp
+## Concern
 
-## Workflow history
-- 2026-09-28 executed (aw agy run model=Gemini-3.8-Flash-High): aw agy run self-finalize: g2z2pp verified (set foreignmerge, attempt 1).
-- 2026-09-28 approved (aw set): status set to approved
-- 2026-09-28 reviewed (opencode/its_direct/pt3-claude-opus-5-1m-us): /plan-review complete: APPROVE WITH REVISIONS APPLIED; PR-201 (HIGH) through PR-205 all FIXED in place; findings, decisions and measurements in .aw/records/reviews/20260928-foreignmerge-01-g2z2pp-...review.md
+`runner_shared.integrate_lane_branch` responds to a merge failure by testing `merge_in_progress(repo)` and, when true, running `git merge --abort` on the shared checkout. The structural test is correct for the case it was written for, but it answers "is ANY merge in progress" while the code uses it as "did MY merge start". When a THIRD PARTY's merge is already staged in main, git REFUSES to start the driver's merge precisely BECAUSE that `MERGE_HEAD` exists, the predicate then reads the foreign merge state, and the abort DESTROYS work the driver does not own. Measured 2026-09-18 in run `run-20260917T231229Z-2701568` (review item `i4ak5n`): 14 staged files vanished, leaving `reset: moving to HEAD` in the reflog. Reproduced synthetically at HEAD `6a68f7fa` (F-01). It is also SILENT: `--abort` succeeds, the refusal is recorded `fail-merge` with a plausible reason, and nothing anywhere says a foreign merge was discarded. The runner is doing by hand exactly what `AGENTS.md` forbids agents from doing ("never revert, stage, commit, discard, or clean up another party's work").
 
-- 2026-09-28 /plan-review (opencode/its_direct/pt3-claude-opus-5-1m-us): APPROVE WITH REVISIONS APPLIED; PR-201 (HIGH), PR-202, PR-203, PR-204, PR-205, all FIXED in place. Reviewed at HEAD `821245a6`; full findings, decisions D-1..D-3 and the pasted measurements are in `.aw/records/reviews/20260928-foreignmerge-01-g2z2pp-refuse-a-foreign-merge-instead-of-aborting-it-during-lane-in.review.md`. THE DIAGNOSIS AND EVERY PREMISE MEASUREMENT REPRODUCED at this HEAD: F-01 verbatim including the `reset: moving to HEAD` reflog signature and the destroyed index tree, F-03's three blind guards, F-04 on both sides, F-06's octopus truncation, and E-01's linked-worktree resolution. ONE SUBSTANTIVE DEFECT WAS FOUND IN THE PROPOSED FIX: `MERGE_HEAD` records WHICH commit was merged and never WHO merged it, so `owns_merge_in_progress(branch=handle.branch)` answers True for a THIRD PARTY's merge of this lane's own branch. Measured: a human's hand-resolved merge of `lane/probe`, carrying a staged file existing on no branch, satisfied the predicate and was then destroyed by the abort - this plan's own harm class, through the very race E-03 admits it cannot close. E-04 therefore now requires a CONJUNCTION with a locale-safe signal already in scope at that arm: the driver's own merge returns rc=1 when it starts and conflicts and rc=128 when git refuses to start it because `MERGE_HEAD` exists (both measured, on clean and conflicted foreign merges), so ownership is proven without matching git's English and the shipped locale test is unaffected. E-05 gains a fifth case pinning the impostor shape, to be shown RED against a branch-comparison-only implementation. Four further fixes: the predicate's name must not overstate what it proves; E-04's "one condition" now records that all FOUR aborts in the block nest under the single guard (measured by indentation) so a partial fix is not invited; F-11's `2935 passed` baseline is stale (`2937` at this HEAD) and both citations now require a re-derived same-commit baseline; and the impostor shape is stated as explicitly IN scope rather than reading as an enumerated exclusion. `aw ipd lint --phase review-finalize --agent` conforms (exit 0, 0 findings). Suite re-checked unchanged at `2937 passed, 2 skipped`. Human approval is still required before execution.
-- 2026-09-28 to-review (opencode its_direct/pt3-claude-opus-5-1m-us): authored from backlog item `csmtjp`. Every claim in the item was re-measured at HEAD `6a68f7fa` rather than carried over. The defect REPRODUCES exactly as described, including the `reset: moving to HEAD` reflog signature (F-01). Two of the item's statements are CORRECTED by measurement: its fix sketch's pre/post ordering is necessary but NOT sufficient (F-05), and its step 6 asks for an agy-host confirmation that is unnecessary because both hosts already delegate to one shared implementation (F-08). One claim is now STALE: the item says `run_lock` being per-run means two drivers are not serialized, and `integrate_under_repository_lock` has since serialized publishes repository-wide (F-07). OQ-01 and OQ-02 resolved from repository evidence; OQ-03 is non-blocking and deferred with a carrier.
-- 2026-09-28 draft (opencode its_direct/pt3-claude-opus-5-1m-us): created.
+## Scope
+
+Make ownership a POSITIVE PROOF rather than an assumption, in the one shared function both hosts call. Add a `merge_head_commits` reader and an `owns_merge_in_progress` predicate to `runner_shared`; refuse BEFORE attempting any merge when a foreign merge is already in progress, returning the deferrable transient kind with its own distinguishable reason; and narrow the abort so it fires only on a merge this call provably started. Add a `tests/test_foreign_merge_refusal.py` regression file asserting, on BOTH hosts, that a foreign `MERGE_HEAD` yields a refusal with NO abort and a byte-identical staged index, and that the genuine-conflict case still aborts exactly as today. Change nothing about the existing conflict taxonomy, the records-only re-derivation path, the history-append auto-resolution, or the deferral ladder.
 
 ## Goal
 

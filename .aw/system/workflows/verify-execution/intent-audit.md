@@ -20,7 +20,7 @@ Verify 100% of what was explicitly required actually landed. Build the requireme
 - every acceptance criterion / "Required tests / validation" item;
 - every `V-*` validation item (was its Required evidence actually produced?);
 - every finding the plan agreed to fix during `/plan-review` (read the plan-review record and
-  `## Workflow history`) - these are part of "what was required";
+  `aw show <id6> --history`) - these are part of "what was required";
 - for a raw user prompt: every distinct instruction in it.
 
 For each, re-open the diff at `path:line` and classify it done / partial / missing / diverged
@@ -118,9 +118,11 @@ Verify nothing outside the authorized scope was changed or committed:
 
 Verify the surrounding artifacts and metadata conform to repo standards:
 
-- IPD lifecycle metadata is correct (Status, Workflow history, the terminal transition done as a
-  post-gate step, not as a checklist item); the plan does not falsely claim execution;
-- required spec/doc sync happened (specs, README, CHANGELOG, indexes regenerated where required);
+- IPD lifecycle metadata is correct (status and history recorded in `.aw/records/meta/<id6>.jsonl`,
+  inspected via `aw show <id6> --history`, and verified with `aw check meta`, with the terminal
+  transition done as a post-gate step, not as a checklist item); the plan does not falsely claim
+  execution;
+- required spec/doc sync happened (specs, README, CHANGELOG, metadata checks clean);
 - research/walkthrough artifacts are named and filed per convention (not hand-named where a tool
   owns naming/index);
 - the no-em/en-dash rule is applied only to user-facing prose (GUIDING_PRINCIPLES P13), not to

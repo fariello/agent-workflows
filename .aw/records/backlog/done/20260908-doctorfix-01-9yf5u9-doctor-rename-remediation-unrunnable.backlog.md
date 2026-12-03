@@ -1,18 +1,8 @@
-- Id: 9yf5u9
-- Status: done
-- Graduated-To: doctorhint
-- Blocks-Release: next
-- Set: doctorfix
-- Priority: medium
-- Work-Kind: bug
-- Summary: aw doctor prints an unrunnable rename remediation: 'aw rename <type> <path>' exits 2 without --slug, and with --slug but no --apply it exits 0 having written nothing
-
-## Workflow history
-- 2026-09-26 set (aw backlog): closed by aw oc run: IPD 6k7xot executed (every IPD carrier is executed and this run executed .aw/records/plans/executed/20260925-doctorhint-01-6k7xot-make-every-aw-doctor-remediation-command-runnable-as-printed.ipd.md); evidence .aw/records/plans/executed/20260925-doctorhint-01-6k7xot-make-every-aw-doctor-remediation-command-runnable-as-printed.ipd.md
-- 2026-09-25 graduated (aw set): graduated into doctorhint plan 6k7xot (covers two more unrunnable doctor hints)
-- 2026-09-13 open (aw set): Gate on next per the all-bugs-block-release ruling: every bug blocks the next release
-- 2026-09-08 created (aw backlog): aw doctor prints an unrunnable rename remediation: 'aw rename <type> <path>' exits 2 without --slug, and with --slug but no --apply it exits 0 having written nothing
-
+---
+id: 9yf5u9
+status: done
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/9yf5u9.jsonl; use `aw show 9yf5u9`; agents read .aw/AGENT_QUICKSTART.md -->
 FOUND 2026-09-08 while fixing the `aw doctor` findings on this repo (8 `check.name-nonconformant`
 items with truncated slugs). The rule's remediation is the one `aw doctor` and `aw check` present as
 the fix, and it cannot be run as printed. Both failure modes were reproduced in a throwaway repo.
@@ -79,3 +69,7 @@ the declared contract and the behavior disagree in the opposite direction; a fix
 NOT A REGRESSION AND NOT URGENT: the rule reports correctly and the underlying rename works fine when
 invoked properly. What is broken is only the suggested command. Filed rather than fixed inline because
 option 1 versus option 2 is a UX call about whether `aw doctor` may print a command a human must edit.
+
+## Summary
+
+aw doctor prints an unrunnable rename remediation: 'aw rename <type> <path>' exits 2 without --slug, and with --slug but no --apply it exits 0 having written nothing

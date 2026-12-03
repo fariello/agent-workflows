@@ -1,37 +1,25 @@
+---
+id: 7w8b8u
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/7w8b8u.jsonl; use `aw show 7w8b8u`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Add an `auto-approved` readiness status for small mechanical corrective IPDs
 
-- Date: 2026-07-12
-- Concern: plan lifecycle / velocity without eroding honesty. Corrective IPDs emitted by
-  `/verify-execution` (and similar "you forgot to do X, do exactly this" fixes) are usually tight,
-  fully-specified, already-cross-checked, and low-risk. Forcing them through human `to-review` ->
-  `reviewed` -> `approved` is low-value ceremony. But reusing `approved` for a machine judgment would
-  falsely imply human sign-off (violating the honest-record ethos and the D52/P10 human-approval
-  gate). This IPD adds a DISTINCT, honest status that means "an agent judged this a safe mechanical
-  corrective, ready to run, NOT human-approved".
-- Scope: extend the D52 readiness vocabulary with `auto-approved`; update the shared parser
-  (`agent_workflows/plans.py`), the drift-guard test, the IPD template, the `aw plans` board ordering,
-  DECISIONS, and wire `/verify-execution` (IPD 20260712-verify-execution-00-c5685e-verify-execution-workflow) to emit it under strict criteria.
-- Status: executed
-- Approval: approved by maintainer 2026-07-12. Executed 2026-07-12 (its_direct/pt3-claude-opus-4.8-1m-us);
-  full suite green (207).
-- Author: opencode (its_direct/pt3-claude-opus-4.8-1m-us)
-- Id: 7w8b8u
-- Set: auto-approved (auto approved status for mechanical correctives)
-- Order: 0
+## Concern
 
-## Workflow history
+plan lifecycle / velocity without eroding honesty. Corrective IPDs emitted by
+`/verify-execution` (and similar "you forgot to do X, do exactly this" fixes) are usually tight,
+fully-specified, already-cross-checked, and low-risk. Forcing them through human `to-review` ->
+`reviewed` -> `approved` is low-value ceremony. But reusing `approved` for a machine judgment would
+falsely imply human sign-off (violating the honest-record ethos and the D52/P10 human-approval
+gate). This IPD adds a DISTINCT, honest status that means "an agent judged this a safe mechanical
+corrective, ready to run, NOT human-approved".
 
-- 2026-07-12 to-review (its_direct/pt3-claude-opus-4.8-1m-us): decided interactively with the
-  maintainer while designing /verify-execution. Complete proposal; born to-review.
-- 2026-07-12 /plan-review (its_direct/pt3-claude-opus-4.8-1m-us): APPROVE WITH REVISIONS APPLIED.
-  Verified against source: PRE_TERMINAL (plans.py:22) is the single vocab source, drift-guard imports
-  RECOGNIZED/DIR_TERMINAL/LEGACY_MAP from it, and auto-approved is pre-terminal so the terminal-vs-dir
-  rule is unaffected. All 3 OQs resolved interactively (complexity-not-file-count bar; name
-  auto-approved; checker-only). Fixed the DECISIONS number (D65; D64 already taken). Status -> reviewed.
-- 2026-07-12 approved + executed (its_direct/pt3-claude-opus-4.8-1m-us): added auto-approved to
-  plans.py PRE_TERMINAL (+ board order idx 4); drift-guard test test_auto_approved_is_recognized_and_
-  pre_terminal; IPD template legend + D52 pointer; DECISIONS D65; wired the complexity-based emit
-  criteria into the /verify-execution IPD (1031-01). Full suite green (207). Status -> executed.
+## Scope
+
+extend the D52 readiness vocabulary with `auto-approved`; update the shared parser
+(`agent_workflows/plans.py`), the drift-guard test, the IPD template, the `aw plans` board ordering,
+DECISIONS, and wire `/verify-execution` (IPD 20260712-verify-execution-00-c5685e-verify-execution-workflow) to emit it under strict criteria.
 
 ## Decision taken (maintainer, 2026-07-12)
 

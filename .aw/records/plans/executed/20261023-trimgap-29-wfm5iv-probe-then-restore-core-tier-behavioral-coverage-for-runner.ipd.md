@@ -1,29 +1,17 @@
+---
+id: wfm5iv
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/wfm5iv.jsonl; use `aw show wfm5iv`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Probe then restore core-tier behavioral coverage for runner_shared recovery routing and spec-impact keys
 
-- Date: 2026-10-23
-- Kind: child
-- Concern: Backlog item `l2zsa9` (Set `trimgap`, group 11 of the `wo21z5` `## Filing plan`) carries three production keys of `agent_workflows/runner_shared.py` that the `wo21z5` budget probe never measured (verdict `budget-exhausted` at 11130.81s, operator `return-none`): `spec_impacts_for_queue`, `expand_selectors` and `route_recovery_turn`. Their control files were deleted by `19313eed` (`tests/test_spec_visibility.py`, `tests/test_runipd_selector_admission.py`, `tests/test_resumedupe.py`). Probing at authoring HEAD `35aa5ec9` under the routine core tier (bare `python3 -m pytest`, the runner merge gate) shows `spec_impacts_for_queue` and `route_recovery_turn` `return-none` mutants SURVIVE (F-01, F-03), while `expand_selectors` is already KILLED by nine existing core tests (F-02). So a regression making the spec-edit announcement collect nothing, or making a recovery turn skip recording its routing decision, would pass the merge gate.
-- Scope: Add ONE new core-marked test module, `tests/test_runner_shared_restored_behavior.py`, holding three behavioral tests mined from the `19313eed^` control files: `TestSpecImpactsForQueue::test_impacts_are_collected_across_the_queue_and_bad_items_are_skipped` (from `tests/test_spec_visibility.py`) and `TestDurableRecording::test_the_routing_decision_and_its_inputs_are_recorded` plus `TestDurableRecording::test_a_reexecuted_run_is_distinguishable_from_a_verify_run_in_state_alone` (from `tests/test_resumedupe.py`), which together kill both surviving mutants (F-04). Then re-probe all three keys under the core selection. EXCLUDES any production-code change; EXCLUDES restoring the control files whole; EXCLUDES new tests for `expand_selectors` (already killed in core, F-02); EXCLUDES every control test that reads module source (`module_source`, `TestDriverSymmetry`, `TestBothHostsShareOneDefinition`, `TheTwoHostsShareOnePredicateTests`), which `AGENTS.md` forbids restoring.
-- Scope-Paths: tests/test_runner_shared_restored_behavior.py
-- Item-Dependencies: none
-- Status: executed
-- Readiness: go-pending-approval
-- Work-Kind: chore
-- Priority: low
-- From-Backlog: l2zsa9
-- Set: trimgap
-- Order: 29
-- Highest E allocated: 04
-- Author: opencode
-- Id: wfm5iv
+## Concern
 
-## Workflow history
-- 2026-10-24 executed (aw agy run model=Gemini-3.8-Flash-High): aw agy run self-finalize: wfm5iv verified (set trimgap, attempt 1).
-- 2026-10-24 approved (aw set): status set to approved
+Backlog item `l2zsa9` (Set `trimgap`, group 11 of the `wo21z5` `## Filing plan`) carries three production keys of `agent_workflows/runner_shared.py` that the `wo21z5` budget probe never measured (verdict `budget-exhausted` at 11130.81s, operator `return-none`): `spec_impacts_for_queue`, `expand_selectors` and `route_recovery_turn`. Their control files were deleted by `19313eed` (`tests/test_spec_visibility.py`, `tests/test_runipd_selector_admission.py`, `tests/test_resumedupe.py`). Probing at authoring HEAD `35aa5ec9` under the routine core tier (bare `python3 -m pytest`, the runner merge gate) shows `spec_impacts_for_queue` and `route_recovery_turn` `return-none` mutants SURVIVE (F-01, F-03), while `expand_selectors` is already KILLED by nine existing core tests (F-02). So a regression making the spec-edit announcement collect nothing, or making a recovery turn skip recording its routing decision, would pass the merge gate.
 
-- 2026-10-23 reviewed (opencode): /plan-review (opencode/uri/its_direct/pt3-claude-opus-5.5-1m-us): APPROVE WITH REVISIONS APPLIED; PR-001 (V-01 grep unsatisfiable on verbatim body), PR-002 (gate lifecycle and honesty contract), PR-003 (E-03/V-03 exit-status bar on an enforcing host), PR-004 (baseline_failing and base sha evidence), PR-005 (ruff import layout) fixed; mined tests re-run 3 passed and expand_selectors re-probed killed at `e15d3e43` (F-07)
-- 2026-10-23 to-review (opencode): authored from backlog `l2zsa9`. Probed all three keys at HEAD `35aa5ec9` under `-m core` (`spec_impacts_for_queue` and `route_recovery_turn` `survived`, `expand_selectors` `killed` by 9), and probed three-test subsets of the `19313eed^` control files (both surviving keys `killed`); measured bare core at `1675 passed, 11 warnings in 105.48s`.
-- 2026-10-23 draft (opencode): created.
+## Scope
+
+Add ONE new core-marked test module, `tests/test_runner_shared_restored_behavior.py`, holding three behavioral tests mined from the `19313eed^` control files: `TestSpecImpactsForQueue::test_impacts_are_collected_across_the_queue_and_bad_items_are_skipped` (from `tests/test_spec_visibility.py`) and `TestDurableRecording::test_the_routing_decision_and_its_inputs_are_recorded` plus `TestDurableRecording::test_a_reexecuted_run_is_distinguishable_from_a_verify_run_in_state_alone` (from `tests/test_resumedupe.py`), which together kill both surviving mutants (F-04). Then re-probe all three keys under the core selection. EXCLUDES any production-code change; EXCLUDES restoring the control files whole; EXCLUDES new tests for `expand_selectors` (already killed in core, F-02); EXCLUDES every control test that reads module source (`module_source`, `TestDriverSymmetry`, `TestBothHostsShareOneDefinition`, `TheTwoHostsShareOnePredicateTests`), which `AGENTS.md` forbids restoring.
 
 ## Goal
 

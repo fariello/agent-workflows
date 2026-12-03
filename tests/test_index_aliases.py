@@ -18,7 +18,7 @@ from unittest.mock import patch
 
 import pytest
 
-from agent_workflows import agent_schema, cli
+from agent_workflows import agent_schema, artifact_meta, cli
 from tests.record_builder import RecordBuilder
 
 pytestmark = pytest.mark.core
@@ -37,50 +37,38 @@ def _repo(tmp_path: Path) -> Path:
     repo.mkdir(parents=True)
     _git(repo, "init", "-q")
     (repo / ".gitignore").write_text(".aw/state/\n", encoding="utf-8")
-    plans = repo / ".aw" / "records" / "plans" / "pending"
-    plans.mkdir(parents=True)
-    (plans / "20261106-alset-01-al0001-plan-al0001.ipd.md").write_text(
-        RecordBuilder().plan(
-            title="Plan al0001",
-            id6="al0001",
-            status="approved",
-            set="alset",
-            order=1,
-            history=["- 2026-11-06 approved (aw set): ok"],
-            body="## Goal\n\nBody.",
-            text_only=True,
-        ),
-        encoding="utf-8",
+    RecordBuilder(repo).plan(
+        title="Plan al0001",
+        id6="al0001",
+        status="approved",
+        disposition="pending",
+        when="2026-11-06",
+        set="alset",
+        order=1,
+        slug="plan-al0001",
+        history=["- 2026-11-06 approved (aw set): ok"],
+        body="## Goal\n\nBody.",
     )
-    prompts = repo / ".aw" / "records" / "prompts" / "pending"
-    prompts.mkdir(parents=True)
-    (prompts / "20260701-alset-01-al0002-prompt.prompt.md").write_text(
-        RecordBuilder().prompt(
-            id6="al0002",
-            prompt_kind="research",
-            set="alset",
-            order=1,
-            status="pending",
-            when="2026-07-01",
-            body="Prompt body.\n",
-            text_only=True,
-        ),
-        encoding="utf-8",
+    RecordBuilder(repo).prompt(
+        id6="al0002",
+        prompt_kind="research",
+        set="alset",
+        order=1,
+        status="pending",
+        disposition="pending",
+        when="2026-07-01",
+        slug="prompt",
+        body="Prompt body.\n",
     )
-    research = repo / ".aw" / "records" / "research"
-    research.mkdir(parents=True)
-    (research / "20260701-alset-01-al0003-notes.research-report.md").write_text(
-        RecordBuilder().research(
-            id6="al0003",
-            when="2026-07-01",
-            set="alset",
-            order=1,
-            status="active",
-            topic=["test"],
-            body="# Research notes\n\nResearch body.\n",
-            text_only=True,
-        ),
-        encoding="utf-8",
+    RecordBuilder(repo).research(
+        id6="al0003",
+        when="2026-07-01",
+        set="alset",
+        order=1,
+        status="active",
+        slug="notes",
+        topic=["test"],
+        body="# Research notes\n\nResearch body.\n",
     )
     _git(repo, "add", "-A")
     _git(
@@ -201,26 +189,23 @@ def test_check_runs_content_drift_and_fails_on_dangling_citation(
     (repo / "DECISIONS.md").write_text("See PLAN-zzzzzz here.\n", encoding="utf-8")
     # `dangling-citation` is registered `info`, so plant one `error`-severity companion, a
     # clustered plan whose name id disagrees with its metadata Id, to make the gate fail.
-    bad = (
-        repo
-        / ".aw"
-        / "records"
-        / "plans"
-        / "pending"
-        / "20261106-alset-02-al9999-plan-mismatch.ipd.md"
-    )
-    bad.write_text(
-        RecordBuilder().plan(
-            title="Plan al0004",
-            id6="al0004",
-            status="approved",
-            set="alset",
-            order=2,
-            history=["- 2026-11-06 approved (aw set): ok"],
-            body="## Goal\n\nBody.",
-            text_only=True,
-        ),
-        encoding="utf-8",
+    RecordBuilder(repo).materialize(
+        "ipd",
+        id6="al0004",
+        destination=".aw/records/plans/pending/20261106-alset-02-al9999-plan-mismatch.ipd.md",
+        fields={
+            "title": "Plan al0004",
+            "status": "approved",
+            "set": "alset",
+            "order": 2,
+            "created_day": "2026-11-06",
+            "plan_role": "child",
+            "priority": "medium",
+            "work_kind": "chore",
+            "scope_paths": "agent_workflows/demo.py",
+            "item_dependencies": "none",
+        },
+        body="# IPD: Plan al0004\n\n## Goal\n\nBody.\n",
     )
     rc, out, _ = _run(repo, ["index", "plans", "--check", "--agent"])
     rec = _record(out)
@@ -240,8 +225,8 @@ def test_check_runs_content_drift_and_fails_on_dangling_citation(
     assert _index_files(repo) == []
 
 
-def _completed_plan(plan_id: str) -> str:
-    """A ready plan from the shared builder with its one E/V pair performed, so finalize accepts it."""
+def _materialize_completed_plan(repo: Path, plan_id: str) -> Path:
+    """Materialize a ready log-format plan with its one E/V pair performed, so finalize accepts it."""
     from tests import support
 
     text = support.ready_plan_text(
@@ -253,10 +238,49 @@ def _completed_plan(plan_id: str) -> str:
     text = text.replace("- [ ] E-01 ", "- [x] E-01 ", 1).replace(
         "  - Execution state: pending", "  - Execution state: performed", 1
     )
-    return (
+    text = (
         text.replace("- [ ] V-01 validates E-01", "- [x] V-01 validates E-01", 1)
         .replace("  - Observed evidence:\n", "  - Observed evidence: done.\n", 1)
         .replace("  - Result: pending", "  - Result: pass", 1)
+    )
+    # Strip the dry-run mirror/banner so RecordBuilder(repo).materialize writes the real mirror + log
+    body = text.split("\n---\n", 1)[1] if text.startswith("---\n") else text
+    if body.startswith("\n<!-- aw-managed"):
+        body = body.split("-->\n", 1)[1].lstrip("\n")
+    elif body.startswith("<!-- aw-managed"):
+        body = body.split("-->\n", 1)[1].lstrip("\n")
+    return RecordBuilder(repo).materialize(
+        "ipd",
+        id6=plan_id,
+        destination=f".aw/records/plans/pending/20260824-alset-05-{plan_id}-demo.ipd.md",
+        fields={
+            "title": "Demo",
+            "status": "approved",
+            "set": "alset",
+            "order": 5,
+            "created_day": "2026-08-24",
+            "plan_role": "child",
+            "priority": "medium",
+            "work_kind": "chore",
+            "scope_paths": "agent_workflows/demo.py",
+            "item_dependencies": "none",
+            "highest_e_allocated": "01",
+            "author": "tester",
+            "approval": "2026-08-24, recorded via aw ipd set",
+            "readiness": "go-pending-approval",
+        },
+        body=body,
+        events=[
+            {
+                "op": "review",
+                "round": 1,
+                "review_kind": "gate",
+                "verdict": "APPROVE",
+                "readiness": "go-pending-approval",
+                "review_depth": "standard",
+                "reviewer": "tester",
+            }
+        ],
     )
 
 
@@ -301,10 +325,7 @@ def test_producers_write_no_index_files_and_find_sees_each_change(
     from tests import support
 
     repo = _repo(tmp_path)
-    pending = repo / ".aw" / "records" / "plans" / "pending"
-    (pending / "20260824-alset-05-al0005-demo.ipd.md").write_text(
-        _completed_plan("al0005"), encoding="utf-8"
-    )
+    _materialize_completed_plan(repo, "al0005")
     _commit(repo, "add a completed plan")
 
     # 1. aw ipd finalize.
@@ -372,10 +393,13 @@ def test_producers_write_no_index_files_and_find_sees_each_change(
     assert rc == 0, out + err
     assert _index_files(repo) == []
     (doc,) = _find_paths(repo, ["research", "al0003"])
-    text = (repo / doc).read_text(encoding="utf-8")
-    assert "outcome: adopted" in text
-    assert "consumed-by: [al0001]" in text
-    assert "priority: high" in text
+    assert (repo / doc).is_file()
+    st = artifact_meta.read(
+        "al0003", project_context=artifact_meta.legacy_context(repo)
+    )
+    assert st.fields.get("outcome") == "adopted"
+    assert st.fields.get("consumed_by") == ["al0001"]
+    assert st.fields.get("priority") == "high"
 
     # 5. aw research mv (the research citation rewriter).
     rc, out, err = _run(

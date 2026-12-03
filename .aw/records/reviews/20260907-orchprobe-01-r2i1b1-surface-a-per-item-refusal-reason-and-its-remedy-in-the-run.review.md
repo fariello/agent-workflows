@@ -1,11 +1,13 @@
+---
+subject: r2i1b1
+subject_type: ipd
+---
+<!-- aw-managed: review metadata lives in .aw/records/meta/r2i1b1.jsonl; use aw show r2i1b1; agents read .aw/AGENT_QUICKSTART.md -->
 # Review: surface a per-item refusal reason and its remedy in the run summary and aw runs (child r2i1b1, Set orchprobe)
 
-- Subject-Id: r2i1b1
-- Subject-Type: ipd
-- Reviewed-At: 2026-09-07
-- Reviewer: opencode its_direct/pt3-claude-opus-5-1m-us
-- Verdict: REVIEWED - OPEN QUESTIONS
-- Readiness: no-go
+## Readiness
+
+no-go
 
 ## Round 1
 

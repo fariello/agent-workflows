@@ -1,10 +1,9 @@
+---
+subject: um2kvx
+subject_type: ipd
+---
+<!-- aw-managed: review metadata lives in .aw/records/meta/um2kvx.jsonl; use aw show um2kvx; agents read .aw/AGENT_QUICKSTART.md -->
 # Review findings: plan um2kvx
-
-- Subject-Id: um2kvx
-- Subject-Type: ipd
-- Reviewed-At: 2026-11-14
-- Reviewer: antigravity/gemini-3.8-flash
-- Verdict: APPROVE WITH REVISIONS APPLIED
 
 ## Round 1
 

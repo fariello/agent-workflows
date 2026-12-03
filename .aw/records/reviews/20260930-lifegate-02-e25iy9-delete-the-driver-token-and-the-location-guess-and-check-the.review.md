@@ -1,11 +1,10 @@
+---
+subject: e25iy9
+subject_type: ipd
+ref: 20260930-lifegate-02
+---
+<!-- aw-managed: review metadata lives in .aw/records/meta/e25iy9.jsonl; use aw show e25iy9; agents read .aw/AGENT_QUICKSTART.md -->
 # Review findings: plan e25iy9
-
-- Subject-Id: e25iy9
-- Subject-Type: ipd
-- Reviewed-At: 2026-10-01
-- Reviewer: opencode/its_direct/pt3-claude-opus-5-1m-us
-- Verdict: APPROVE WITH REVISIONS APPLIED
-- Findings: PR-001 (BLOCKER, fixed), PR-002 (MEDIUM, fixed), PR-003 (MEDIUM, fixed), PR-004 (MEDIUM, fixed), PR-005 (LOW, fixed)
 
 ## Round 1
 

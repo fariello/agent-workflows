@@ -1,11 +1,13 @@
+---
+subject: f6idxs
+subject_type: ipd
+---
+<!-- aw-managed: review metadata lives in .aw/records/meta/f6idxs.jsonl; use aw show f6idxs; agents read .aw/AGENT_QUICKSTART.md -->
 # Review: refuse a dangling dependency target pre-write and add a remove verb, child f6idxs (Set depverb)
 
-- Subject-Id: f6idxs
-- Subject-Type: ipd
-- Reviewed-At: 2026-09-09
-- Reviewer: opencode its_direct/pt3-claude-opus-5-1m-us
-- Verdict: APPROVE WITH REVISIONS APPLIED
-- Readiness: go-pending-approval
+## Readiness
+
+go-pending-approval
 
 ## Round 1
 

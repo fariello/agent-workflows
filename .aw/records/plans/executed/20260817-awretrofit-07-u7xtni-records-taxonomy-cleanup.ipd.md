@@ -1,26 +1,21 @@
+---
+id: u7xtni
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/u7xtni.jsonl; use `aw show u7xtni`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Clean up .aw/records/ taxonomy: run-artifacts home, dedup prompts, flatten docs (pre-release, legacy->final only)
 
-- Date: 2026-08-17
-- Kind: child
-- Concern: Spec 20260817-2124-01 (RELEASE BLOCKER): the `.aw/records/` taxonomy has (A) workflow run-artifacts (assess-*/verify/verify-execution/release-review/advise-*) at the records ROOT, (B) two identically-named `prompts` dirs (staging vs library), (C) deeper-than-wanted `docs/` nesting. Backlog lavkg7 gates the release on this.
-- Scope: Implement the spec's FINAL `.aw/records/` taxonomy. PRE-RELEASE framing (spec Section 0): the `.aw/` layout has NOT shipped, so this changes the legacy `.agents/` -> FINAL migration DESTINATIONS in place and brings this dev repo onto the final layout by a one-time git mv - it does NOT build an intermediate `.aw/records/docs/` -> final migration hop. Task groups A (run-artifacts home), B (dedup prompts), C (flatten docs). OUT: the four physical roots, records-backend choice, changing what any workflow does.
-- Status: executed
-- Set: awretrofit
-- Order: 7
-- Highest E allocated: 08
-- Author: opencode Opus 4.8 (its_direct/pt3-claude-opus-4.8-1m-us)
-- Id: u7xtni
+## Concern
 
-## Workflow history
+Spec 20260817-3nao8m-01 (RELEASE BLOCKER): the `.aw/records/` taxonomy has (A) workflow run-artifacts (assess-*/verify/verify-execution/release-review/advise-*) at the records ROOT, (B) two identically-named `prompts` dirs (staging vs library), (C) deeper-than-wanted `docs/` nesting. Backlog lavkg7 gates the release on this.
 
-- 2026-08-17 authored (opencode Opus 4.8 its_direct/pt3-claude-opus-4.8-1m-us): created from spec 20260817-2124-01 (Set awretrofit Order 07); E-items finalized after the maintainer resolved the spec OQs (run-artifacts -> .aw/workflow-artifacts/; flatten -> .aw/records/{research,specs,walkthroughs,roadmaps}; library -> .aw/records/prompt-library/; no misc/). Ready for /plan-review.
-- 2026-08-17 /plan-review (opencode Opus 4.8 its_direct/pt3-claude-opus-4.8-1m-us): APPROVE WITH REVISIONS APPLIED. Structural preflight conforming. Verified against real code: PR-001 (HIGH, correctness) - `_RECORD_CLASS_SUBPATHS` (record_producers.py:120-129) is used for BOTH the `.aw/records/` primary AND the legacy `.agents/` read path (resolve_record_read_paths:603-609), so E-04 must DECOUPLE the subpaths (final `.aw/records/specs` while legacy stays `.agents/docs/specs`), NOT rewrite one constant; hardened E-04. PR-002 (MEDIUM) - the schema already has contradictory `RecordClass.RUNS -> "runs"` (the rejected `.aw/records/runs` home) AND `WORKFLOW_ARTIFACTS -> "workflow-artifacts"` (record_producers.py:126-127); E-01 hardened to reconcile them to the single `.aw/workflow-artifacts/` home. Both FIXED in plan. No open questions (spec OQs resolved). GO - PENDING HUMAN APPROVAL.
-- 2026-08-17 /plan-review (Antigravity (Gemini 3.7 Flash High)): APPROVE; verified against controlling spec 20260817-2124-01 and codebase evidence (record_producers.py, layout_migration.py); structural lint conforming; no open questions; GO - PENDING HUMAN APPROVAL.
-- 2026-08-17 executed (opencode Opus 4.8 its_direct/pt3-claude-opus-4.8-1m-us): human approved (after two independent /plan-review passes). Implemented E-01..E-08 in commits 1308220 (resolvers/migration/gitignore/git mv/tests) + 324ef2e (shipped-doc flatten) + 95d37bf (AGENTS.md regen + evidence). Flattened .aw/records/ (docs types direct; run-artifacts -> .aw/workflow-artifacts/; docs/prompts -> prompt-library); decoupled legacy read subpaths (PR-001); removed contradictory RUNS/WORKFLOW_ARTIFACTS classes (PR-002); legacy->final migration verified DIRECT (no intermediate hop). V-01..V-08 verified with pasted evidence; full serial suite 986 passed/1 skipped; wheel ships flat layout; all checks clean. pre-transition lint conforming; moved pending -> executed/. The spec 20260817-2124-01 -> implemented and backlog lavkg7 -> done are completed immediately after this move (citing this executed IPD as evidence).
+## Scope
+
+Implement the spec's FINAL `.aw/records/` taxonomy. PRE-RELEASE framing (spec Section 0): the `.aw/` layout has NOT shipped, so this changes the legacy `.agents/` -> FINAL migration DESTINATIONS in place and brings this dev repo onto the final layout by a one-time git mv - it does NOT build an intermediate `.aw/records/docs/` -> final migration hop. Task groups A (run-artifacts home), B (dedup prompts), C (flatten docs). OUT: the four physical roots, records-backend choice, changing what any workflow does.
 
 ## Goal
 
-Land the FINAL `.aw/records/` taxonomy from spec 20260817-2124-01 so the first release carrying the
+Land the FINAL `.aw/records/` taxonomy from spec 20260817-3nao8m-01 so the first release carrying the
 `.aw/` layout ships a clean, self-consistent record tree: run-artifacts in one obvious home, no
 duplicate `prompts` name, and the durable doc types at their agreed final paths - implemented as a
 legacy->final destination change plus a one-time dev-repo `git mv`, with NO intermediate migration hop.
@@ -29,12 +24,12 @@ legacy->final destination change plus a one-time dev-repo `git mv`, with NO inte
 
 Execution-state rule: mark an `E-*` item complete only after performing the action. That mark is not validation.
 
-FINALIZED TARGETS (spec 20260817-2124-01 OQs resolved by the maintainer 2026-08-17):
+FINALIZED TARGETS (spec 20260817-3nao8m-01 OQs resolved by the maintainer 2026-08-17):
 - Run-artifacts single home = **`.aw/workflow-artifacts/<workflow>/<RUN_ID>/`** (under `.aw/`, NOT repo-root).
 - Durable doc types FLATTENED to **`.aw/records/{research,specs,walkthroughs,roadmaps}`** (no `docs/`).
 - Prompt LIBRARY = **`.aw/records/prompt-library/`**; lifecycle STAGING `.aw/records/prompts/` UNCHANGED.
 - NO `misc/` catch-all.
-- Uniform `.type.md` FILE-naming is a SEPARATE spec (20260817-2147-01, its own Order); this Order is
+- Uniform `.type.md` FILE-naming is a SEPARATE spec (20260817-6pw6h5-01, its own Order); this Order is
   DIRECTORIES only and keeps existing filenames.
 
 ### Task group A: run-artifacts get one obvious home (spec G1, OQ-A1 -> `.aw/workflow-artifacts/`)
@@ -82,7 +77,7 @@ FINALIZED TARGETS (spec 20260817-2124-01 OQs resolved by the maintainer 2026-08-
 
 ### Task group E: verification + unblock the release gate
 
-- [x] E-08 Full validation: serial suite green (>= current baseline), `aw attention --check` / `aw plans index --check` / `aw research index --check` / `aw specs check` / `aw backlog check` / `aw sanitize --agent` clean, wheel rebuild ships the final-layout bundle, and a legacy-`.agents/` fixture migrates DIRECTLY to the final layout (no docs/ hop). Then advance spec 20260817-2124-01 to implemented and move blocked backlog lavkg7 to done (unblocking the release gate).
+- [x] E-08 Full validation: serial suite green (>= current baseline), `aw attention --check` / `aw plans index --check` / `aw research index --check` / `aw specs check` / `aw backlog check` / `aw sanitize --agent` clean, wheel rebuild ships the final-layout bundle, and a legacy-`.agents/` fixture migrates DIRECTLY to the final layout (no docs/ hop). Then advance spec 20260817-3nao8m-01 to implemented and move blocked backlog lavkg7 to done (unblocking the release gate).
   - Depends on: E-01, E-02, E-03, E-04, E-05, E-06, E-07
   - Expected outcome: all checks green; spec implemented; lavkg7 done; the release blocker is cleared.
   - Execution state: performed
@@ -102,7 +97,7 @@ Add further leaves as `- [ ] E-NEW <action>` and run `aw ipd sync` to assign ids
 
 ## Findings
 
-Per spec 20260817-2124-01 problems A/B/C (facts observed on disk in release-review run 20260817-153418).
+Per spec 20260817-3nao8m-01 problems A/B/C (facts observed on disk in release-review run 20260817-153418).
 Summarized in that spec's Sections 2-3; not duplicated here.
 
 ## Proposed changes (ordered, validatable)
@@ -130,7 +125,7 @@ destinations; D (E-06/E-07) shipped-docs reconcile + dev-repo git mv; E (E-08) v
 
 ## Spec / documentation sync
 
-- Implements spec 20260817-2124-01; E-08 advances it to `implemented` and moves blocked backlog lavkg7
+- Implements spec 20260817-3nao8m-01; E-08 advances it to `implemented` and moves blocked backlog lavkg7
   to done (release gate). Updates the Order-02-corrected shipped docs to the final flat paths.
 
 ## Open questions
@@ -193,7 +188,7 @@ Validation-state rule: inspect evidence in a separate pass. Do not mark a `V-*` 
 
 - [x] V-08 validates E-08
   - Required evidence: full serial suite green (>= baseline); all `aw ... --check`/`sanitize` clean; wheel ships the final-layout bundle; spec advanced to `implemented`; backlog lavkg7 moved to `done`. Paste.
-  - Observed evidence: full serial suite `986 passed, 1 skipped` (== baseline; fixed 5 pre-flatten-path tests + SOURCE_DOCS helper). `aw specs/research index/backlog/attention --check` + `aw sanitize --agent` all clean. Wheel rebuild: no `records/docs`, no legacy `.agents/workflows`, flat layout shipped. Spec 20260817-2124-01 walked draft->...->implementing; final `implemented` + backlog lavkg7 done are performed in the terminal transition step (cites the executed IPD as evidence) after this IPD moves to executed/.
+  - Observed evidence: full serial suite `986 passed, 1 skipped` (== baseline; fixed 5 pre-flatten-path tests + SOURCE_DOCS helper). `aw specs/research index/backlog/attention --check` + `aw sanitize --agent` all clean. Wheel rebuild: no `records/docs`, no legacy `.agents/workflows`, flat layout shipped. Spec 20260817-3nao8m-01 walked draft->...->implementing; final `implemented` + backlog lavkg7 done are performed in the terminal transition step (cites the executed IPD as evidence) after this IPD moves to executed/.
   - Result: pass
 
 ## Approval and execution gate
@@ -211,4 +206,4 @@ the spec/backlog transitions), commits only the scoped paths (`agent_workflows/r
 `.aw/system/**` docs, `AGENTS.md`, `.gitignore`, the workflow bodies for the run-artifacts home, tests,
 and the one-time `.aw/records/**` `git mv` + INDEX/STATUS), never pushes, runs `aw ipd lint
 --phase pre-transition` + the full suite, and the orchestrator owns the move to `executed/`. RELEASE
-BLOCKER: clears backlog lavkg7 + spec 20260817-2124-01, which the Section 8 Go/No-Go gates on.
+BLOCKER: clears backlog lavkg7 + spec 20260817-3nao8m-01, which the Section 8 Go/No-Go gates on.

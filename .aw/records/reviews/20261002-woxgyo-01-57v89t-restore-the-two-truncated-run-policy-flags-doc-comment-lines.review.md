@@ -1,10 +1,9 @@
+---
+subject: 57v89t
+subject_type: ipd
+---
+<!-- aw-managed: review metadata lives in .aw/records/meta/57v89t.jsonl; use aw show 57v89t; agents read .aw/AGENT_QUICKSTART.md -->
 # Review: Restore the two truncated RUN_POLICY_FLAGS doc-comment lines
-
-- Subject-Id: 57v89t
-- Subject-Type: ipd
-- Reviewed-At: 2026-10-02
-- Reviewer: opencode its_direct/pt3-claude-opus-5.5-1m-us
-- Verdict: APPROVE WITH REVISIONS APPLIED
 
 ## Round 1
 

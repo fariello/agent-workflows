@@ -1,30 +1,17 @@
+---
+id: nj640e
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/nj640e.jsonl; use `aw show nj640e`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Fix UnboundLocalError on PolicyCancelledError in cli._run_install when kept_legacy is True
 
-- Date: 2026-10-17
-- Kind: child
-- Concern: In `agent_workflows.cli._run_install`, `PolicyCancelledError` is imported lazily inside `if not kept_legacy:` (along with other wizard policy types). When installing into a legacy repository and migration is declined (or `--keep-legacy` is specified), `kept_legacy` is `True` and the `if not kept_legacy:` branch is bypassed. When execution reaches the final confirmation gate (`_confirm_install`), a user cancellation (e.g. `KeyboardInterrupt`, which `_confirm_install` translates into `PolicyCancelledError`) triggers the enclosing `except PolicyCancelledError:` handler in `_run_install`. Because `PolicyCancelledError` was only bound inside the skipped `if not kept_legacy:` block, Python treats `PolicyCancelledError` as an unassigned local variable and raises `UnboundLocalError: cannot access local variable 'PolicyCancelledError' where it is not associated with a value`. The same masking happens for ANY exception that propagates out of that `try` (Python evaluates the `except` expression to match it): measured at review, an `OSError` from `input()` on pytest's captured-stdin object surfaced as `UnboundLocalError` with the `OSError` only as `__context__`. `Order15CliTests.test_install_legacy_repo_interactive_decline_keeps_legacy` was quarantined in commit `f762cafce` under `@pytest.mark.xfail(strict=False, reason="flaky: zcouni - UnboundLocalError on PolicyCancelledError")`. Measured at review (lane HEAD `08fa69666`): in a normal pytest worker the ambient stdin is the `/dev/null` stream installed by the `tests/__init__.py` interactive-prompt guard, so `input()` raises `EOFError`, `_confirm_install` returns its default, and the test currently XPASSes (3 of 3 runs at `-n 4`, `3 passed, 2 xpassed`). The exact flake trigger is therefore NOT reproduced (cause unknown); the defect is the unbound handler name, which turns any cancellation or stdin error on the legacy path into a crash, plus the test's dependence on an ambient stdin it does not own.
-- Scope: In `agent_workflows/cli.py`, import `PolicyCancelledError` unconditionally in `cli._run_install` (at function entry before the repository iteration loop) so the `except PolicyCancelledError:` exception handler is always bound regardless of whether `kept_legacy` is True or False. In `tests/test_cli.py`, remove the `@pytest.mark.xfail` quarantine decorator from `Order15CliTests.test_install_legacy_repo_interactive_decline_keeps_legacy` and provide mocked interactive input (`io.StringIO("\n")`) so it runs cleanly without reading captured stdin. Add a dedicated test verifying that when `kept_legacy` is True and the user presses CTRL-C at the final install confirmation (which the real `_confirm_install` translates into `PolicyCancelledError`), `_run_install` reports `install cancelled; nothing written.`, writes nothing, and exits 1 without raising `UnboundLocalError`.
-- Scope-Paths: agent_workflows/cli.py, tests/test_cli.py
-- Item-Dependencies: none
-- Status: executed
-- Readiness: go-pending-approval
-- Work-Kind: bug
-- Priority: medium
-- From-Backlog: zcouni
-- Blocks-Release: next
-- Set: zcouni
-- Order: 1
-- Highest E allocated: 04
-- Author: antigravity
-- Id: nj640e
+## Concern
 
-## Workflow history
-- 2026-10-18 executed (aw oc run model=uri/its_direct/pt3-claude-opus-5.5-1m-us variant=high profile=opus): aw oc run self-finalize: nj640e verified (set zcouni, attempt 1).
-- 2026-10-18 approved (aw set): status set to approved
-- 2026-10-18 reviewed (plan-review opencode model=its_direct/pt3-claude-opus-5.5-1m-us): /plan-review: APPROVE WITH REVISIONS APPLIED; PR-001, PR-002, PR-003, PR-004, PR-005, PR-006
+In `agent_workflows.cli._run_install`, `PolicyCancelledError` is imported lazily inside `if not kept_legacy:` (along with other wizard policy types). When installing into a legacy repository and migration is declined (or `--keep-legacy` is specified), `kept_legacy` is `True` and the `if not kept_legacy:` branch is bypassed. When execution reaches the final confirmation gate (`_confirm_install`), a user cancellation (e.g. `KeyboardInterrupt`, which `_confirm_install` translates into `PolicyCancelledError`) triggers the enclosing `except PolicyCancelledError:` handler in `_run_install`. Because `PolicyCancelledError` was only bound inside the skipped `if not kept_legacy:` block, Python treats `PolicyCancelledError` as an unassigned local variable and raises `UnboundLocalError: cannot access local variable 'PolicyCancelledError' where it is not associated with a value`. The same masking happens for ANY exception that propagates out of that `try` (Python evaluates the `except` expression to match it): measured at review, an `OSError` from `input()` on pytest's captured-stdin object surfaced as `UnboundLocalError` with the `OSError` only as `__context__`. `Order15CliTests.test_install_legacy_repo_interactive_decline_keeps_legacy` was quarantined in commit `f762cafce` under `@pytest.mark.xfail(strict=False, reason="flaky: zcouni - UnboundLocalError on PolicyCancelledError")`. Measured at review (lane HEAD `08fa69666`): in a normal pytest worker the ambient stdin is the `/dev/null` stream installed by the `tests/__init__.py` interactive-prompt guard, so `input()` raises `EOFError`, `_confirm_install` returns its default, and the test currently XPASSes (3 of 3 runs at `-n 4`, `3 passed, 2 xpassed`). The exact flake trigger is therefore NOT reproduced (cause unknown); the defect is the unbound handler name, which turns any cancellation or stdin error on the legacy path into a crash, plus the test's dependence on an ambient stdin it does not own.
 
-- 2026-10-17 to-review (antigravity): authored from backlog zcouni with findings, checklist, and validation.
-- 2026-10-17 draft (antigravity): created.
+## Scope
+
+In `agent_workflows/cli.py`, import `PolicyCancelledError` unconditionally in `cli._run_install` (at function entry before the repository iteration loop) so the `except PolicyCancelledError:` exception handler is always bound regardless of whether `kept_legacy` is True or False. In `tests/test_cli.py`, remove the `@pytest.mark.xfail` quarantine decorator from `Order15CliTests.test_install_legacy_repo_interactive_decline_keeps_legacy` and provide mocked interactive input (`io.StringIO("\n")`) so it runs cleanly without reading captured stdin. Add a dedicated test verifying that when `kept_legacy` is True and the user presses CTRL-C at the final install confirmation (which the real `_confirm_install` translates into `PolicyCancelledError`), `_run_install` reports `install cancelled; nothing written.`, writes nothing, and exits 1 without raising `UnboundLocalError`.
 
 ## Goal
 

@@ -318,19 +318,15 @@ class DiscoverPlansRecordTypeTests(unittest.TestCase):
     """The record types are now the SAME, deliberately."""
 
     def _repo(self, tmp: pathlib.Path) -> pathlib.Path:
-        plans = tmp / ".aw" / "records" / "plans" / "pending"
-        plans.mkdir(parents=True)
-        (plans / "20260101-setaaa-01-aaaaaa-a-plan.ipd.md").write_text(
-            RecordBuilder().plan(
-                title="a plan",
-                id6="aaaaaa",
-                status="approved",
-                set="setaaa",
-                order=1,
-                plan_role="child",
-                text_only=True,
-            ),
-            encoding="utf-8",
+        RecordBuilder(tmp).plan(
+            title="a plan",
+            when="2026-01-01",
+            id6="aaaaaa",
+            status="approved",
+            set="setaaa",
+            order=1,
+            slug="a-plan",
+            plan_role="child",
         )
         return tmp
 
@@ -560,41 +556,56 @@ class LaneIntegrationBehaviorTests(unittest.TestCase):
                     self._git(repo, "branch", "--format=%(refname:short)"),
                 )
 
+    def _lane_with_builder(self, repo: pathlib.Path, id6: str, builder_fn):
+        """Run ``builder_fn(wt)`` on a lane branch, commit `.aw/records`, and return a handle."""
+        from agent_workflows import worktree_lease
+
+        base = self._git(repo, "rev-parse", "HEAD")
+        branch = f"aw/lane/{id6}"
+        self._git(repo, "branch", branch)
+        wt = repo.parent / f"wt-{id6}"
+        self._git(repo, "worktree", "add", "-q", str(wt), branch)
+        builder_fn(wt)
+        self._git(wt, "add", ".aw/records")
+        self._git(wt, "commit", "-qm", f"lane {id6}: write records")
+        return worktree_lease.WorktreeHandle(
+            lane_id=id6, path=wt, branch=branch, base_commit=base
+        )
+
     def test_review_lane_with_invalid_plan_is_refused_with_artifact_conformance(self):
         """A review lane that authors an invalid plan (e.g. blocking open question) is refused."""
         import tempfile
 
-        invalid_plan = RecordBuilder().plan(
-            title="Invalid Plan",
-            when="2026-10-18",
-            id6="inv001",
-            status="reviewed",
-            scope_paths="none",
-            item_dependencies="none",
-            readiness="no-go",
-            work_kind="bug",
-            priority="high",
-            blocks_release="none",
-            set="invset",
-            order=1,
-            author="test",
-            open_questions=(
-                "### OQ-01: Blocking open question\n"
-                "- Blocking: yes\n"
-                "- Status: open\n"
-                "- Resolution or deferral rationale: open"
-            ),
-            raw_fields={"Scope": "test scope"},
-            text_only=True,
-        )
-        plan_rel = (
-            ".aw/records/plans/pending/20261018-invset-01-inv001-invalid-plan.ipd.md"
-        )
-
         for runner in BOTH:
             with self.subTest(runner=runner), tempfile.TemporaryDirectory() as tmp:
                 repo = self._repo(pathlib.Path(tmp))
-                handle = self._lane(repo, "inv001", path=plan_rel, body=invalid_plan)
+
+                def _build(wt: pathlib.Path) -> None:
+                    RecordBuilder(wt).plan(
+                        title="Invalid Plan",
+                        when="2026-10-18",
+                        id6="inv001",
+                        status="reviewed",
+                        scope_paths="none",
+                        item_dependencies="none",
+                        readiness="no-go",
+                        work_kind="bug",
+                        priority="high",
+                        blocks_release="none",
+                        set="invset",
+                        order=1,
+                        slug="invalid-plan",
+                        author="test",
+                        open_questions=(
+                            "### OQ-01: Blocking open question\n"
+                            "- Blocking: yes\n"
+                            "- Status: open\n"
+                            "- Resolution or deferral rationale: open"
+                        ),
+                        raw_fields={"Scope": "test scope"},
+                    )
+
+                handle = self._lane_with_builder(repo, "inv001", _build)
                 head_before = self._git(repo, "rev-parse", "HEAD")
 
                 integrated, reason, kind = _MODULES[
@@ -611,69 +622,6 @@ class LaneIntegrationBehaviorTests(unittest.TestCase):
         """A review lane with a conforming plan integrates cleanly without errors."""
         import tempfile
 
-        conforming_plan = RecordBuilder().plan(
-            title="Conforming Plan",
-            when="2026-10-18",
-            plan_role="child",
-            scope_paths="none",
-            item_dependencies="none",
-            status="reviewed",
-            readiness="go-pending-approval",
-            work_kind="bug",
-            priority="high",
-            blocks_release="none",
-            set="cnfset",
-            order=1,
-            author="test",
-            id6="cnf001",
-            history=[
-                "- 2026-10-18 reviewed (test): /plan-review: APPROVE",
-                "- 2026-10-18 to-review (test): authored",
-            ],
-            body=(
-                "## Goal\n\nTest goal.\n\n"
-                "## Detailed Implementation Checklist (TODO)\n\n"
-                "### Task group 1: Do work\n\n"
-                "- [ ] E-01 Do work\n"
-                "  - Depends on: none\n"
-                "  - Expected outcome: done\n"
-                "  - Execution state: pending\n\n"
-                "## Project conventions discovered (Step 0)\n\n"
-                "- test convention\n\n"
-                "## Findings\n\n"
-                "| # | Finding | Evidence |\n"
-                "|---|---|---|\n"
-                "| F1 | test | test |\n\n"
-                "## Proposed changes (ordered, validatable)\n\n"
-                "1. E-01\n\n"
-                "## Deferred / out of scope (with reason)\n\n"
-                "- Out of scope work\n"
-                "  - Carrier-Declined: not needed for this change\n\n"
-                "## Scope check\n\n"
-                "- Over-scope: none\n"
-                "- Under-scope: none\n\n"
-                "## Required tests / validation\n\n"
-                "- test passes\n\n"
-                "## Spec / documentation sync\n\n"
-                "N/A\n\n"
-                "## Open questions\n\n"
-                "### OQ-01: Sample question\n\n"
-                "- Blocking: no\n"
-                "- Status: resolved\n"
-                "- Owner: executor\n"
-                "- Resolution or deferral rationale: resolved\n\n"
-                "## Validation and cross-check (verify before reporting done)\n\n"
-                "- [ ] V-01 validates E-01\n"
-                "  - Required evidence: output\n"
-                "  - Observed evidence:\n"
-                "  - Result: pending\n\n"
-                "## Approval and execution gate\n\n"
-                "- Size assessment: standard\n"
-                "- Cohesion rationale: not required"
-            ),
-            raw_fields={"Concern": "test concern", "Scope": "test scope"},
-            text_only=True,
-        )
         plan_rel = (
             ".aw/records/plans/pending/20261018-cnfset-01-cnf001-conforming-plan.ipd.md"
         )
@@ -681,7 +629,73 @@ class LaneIntegrationBehaviorTests(unittest.TestCase):
         for runner in BOTH:
             with self.subTest(runner=runner), tempfile.TemporaryDirectory() as tmp:
                 repo = self._repo(pathlib.Path(tmp))
-                handle = self._lane(repo, "cnf001", path=plan_rel, body=conforming_plan)
+
+                def _build(wt: pathlib.Path) -> None:
+                    RecordBuilder(wt).plan(
+                        title="Conforming Plan",
+                        when="2026-10-18",
+                        plan_role="child",
+                        scope_paths="none",
+                        item_dependencies="none",
+                        status="reviewed",
+                        readiness="go-pending-approval",
+                        work_kind="bug",
+                        priority="high",
+                        blocks_release="none",
+                        set="cnfset",
+                        order=1,
+                        slug="conforming-plan",
+                        author="test",
+                        id6="cnf001",
+                        history=[
+                            "- 2026-10-18 /plan-review (test): APPROVE",
+                            "- 2026-10-18 to-review (test): authored",
+                        ],
+                        body=(
+                            "## Goal\n\nTest goal.\n\n"
+                            "## Detailed Implementation Checklist (TODO)\n\n"
+                            "### Task group 1: Do work\n\n"
+                            "- [ ] E-01 Do work\n"
+                            "  - Depends on: none\n"
+                            "  - Expected outcome: done\n"
+                            "  - Execution state: pending\n\n"
+                            "## Project conventions discovered (Step 0)\n\n"
+                            "- test convention\n\n"
+                            "## Findings\n\n"
+                            "| # | Finding | Evidence |\n"
+                            "|---|---|---|\n"
+                            "| F1 | test | test |\n\n"
+                            "## Proposed changes (ordered, validatable)\n\n"
+                            "1. E-01\n\n"
+                            "## Deferred / out of scope (with reason)\n\n"
+                            "- Out of scope work\n"
+                            "  - Carrier-Declined: not needed for this change\n\n"
+                            "## Scope check\n\n"
+                            "- Over-scope: none\n"
+                            "- Under-scope: none\n\n"
+                            "## Required tests / validation\n\n"
+                            "- test passes\n\n"
+                            "## Spec / documentation sync\n\n"
+                            "N/A\n\n"
+                            "## Open questions\n\n"
+                            "### OQ-01: Sample question\n\n"
+                            "- Blocking: no\n"
+                            "- Status: resolved\n"
+                            "- Owner: executor\n"
+                            "- Resolution or deferral rationale: resolved\n\n"
+                            "## Validation and cross-check (verify before reporting done)\n\n"
+                            "- [ ] V-01 validates E-01\n"
+                            "  - Required evidence: output\n"
+                            "  - Observed evidence:\n"
+                            "  - Result: pending\n\n"
+                            "## Approval and execution gate\n\n"
+                            "- Size assessment: standard\n"
+                            "- Cohesion rationale: not required"
+                        ),
+                        raw_fields={"Concern": "test concern", "Scope": "test scope"},
+                    )
+
+                handle = self._lane_with_builder(repo, "cnf001", _build)
 
                 integrated, reason, kind = _MODULES[
                     runner
@@ -695,30 +709,30 @@ class LaneIntegrationBehaviorTests(unittest.TestCase):
         """A review lane that graduates a backlog item with no handoff plan is refused."""
         import tempfile
 
-        backlog_text = RecordBuilder().backlog(
-            id6="bkl001",
-            status="graduated",
-            graduated_to="bklset",
-            blocks_release="none",
-            set="bklset",
-            priority="high",
-            work_kind="bug",
-            summary="test incomplete graduation",
-            when="2026-10-18",
-            history=[
-                "- 2026-10-18 graduated (test): graduated",
-                "- 2026-10-18 created (test): created",
-            ],
-            text_only=True,
-        )
-        bkl_rel = (
-            ".aw/records/backlog/graduated/20261018-bkl001-01-bkl001-test.backlog.md"
-        )
-
         for runner in BOTH:
             with self.subTest(runner=runner), tempfile.TemporaryDirectory() as tmp:
                 repo = self._repo(pathlib.Path(tmp))
-                handle = self._lane(repo, "bkl001", path=bkl_rel, body=backlog_text)
+
+                def _build(wt: pathlib.Path) -> None:
+                    RecordBuilder(wt).backlog(
+                        id6="bkl001",
+                        status="graduated",
+                        graduated_to="bklset",
+                        blocks_release="none",
+                        set="bkl001",
+                        order=1,
+                        slug="test",
+                        priority="high",
+                        work_kind="bug",
+                        summary="test incomplete graduation",
+                        when="2026-10-18",
+                        history=[
+                            "- 2026-10-18 graduated (test): graduated",
+                            "- 2026-10-18 created (test): created",
+                        ],
+                    )
+
+                handle = self._lane_with_builder(repo, "bkl001", _build)
                 head_before = self._git(repo, "rev-parse", "HEAD")
 
                 integrated, reason, kind = _MODULES[
@@ -881,13 +895,13 @@ class LaneIntegrationBehaviorTests(unittest.TestCase):
 
     @classmethod
     def _spec_text(cls, history: list[str]) -> str:
+        hist_block = "## Workflow history\n" + "\n".join(history)
         text = RecordBuilder().spec(
             id6="sp0001",
             title="Spec",
             status="approved",
             when="2026-09-26",
-            body="Body.",
-            history=history,
+            body=f"{hist_block}\n\n## Scope\n\nBody.",
             text_only=True,
         )
         assert isinstance(text, str)
@@ -1031,34 +1045,64 @@ class LaneIntegrationBehaviorTests(unittest.TestCase):
         plan_filename = "20260928-test-01-xxxxxx-sample.ipd.md"
         pending_path = f".aw/records/plans/pending/{plan_filename}"
         executed_path = f".aw/records/plans/executed/{plan_filename}"
-        pending_content = RecordBuilder().plan(
-            title="Sample", status="to-review", text_only=True
-        )
-        executed_content = RecordBuilder().plan(
-            title="Sample", status="executed", text_only=True
-        )
 
         for runner in BOTH:
             with self.subTest(runner=runner), tempfile.TemporaryDirectory() as tmp:
                 repo = self._repo(pathlib.Path(tmp))
+                (repo / ".gitignore").write_text(".aw/state/\n", encoding="utf-8")
                 # Base commit has .gitkeep in lifecycle dirs so git tracks them (plan absent at merge base)
                 for bucket in ("pending", "executed"):
                     keep = repo / ".aw" / "records" / "plans" / bucket / ".gitkeep"
                     keep.parent.mkdir(parents=True, exist_ok=True)
                     keep.write_text("", encoding="utf-8")
-                self._git(repo, "add", ".aw")
+                self._git(repo, "add", ".aw", ".gitignore")
                 self._git(repo, "commit", "-qm", "base scaffolding")
 
                 # Lane branches from base and writes to pending/
-                handle = self._lane(
-                    repo, "dup111", path=pending_path, body=pending_content
-                )
+                def _build_pending(wt: pathlib.Path) -> None:
+                    RecordBuilder(wt).materialize(
+                        "ipd",
+                        id6="aaa111",
+                        destination=f"plans/pending/{plan_filename}",
+                        fields={
+                            "status": "to-review",
+                            "plan_role": "child",
+                            "title": "Sample",
+                            "author": "tester",
+                            "set": "test",
+                            "order": 1,
+                            "scope_paths": "none",
+                            "item_dependencies": "none",
+                            "priority": "medium",
+                            "work_kind": "chore",
+                            "highest_e_allocated": "01",
+                        },
+                        body="# IPD: Sample\n\n## Goal\n\nSample.\n",
+                    )
 
-                # Main commits the same plan at executed/
-                exec_file = repo / executed_path
-                exec_file.parent.mkdir(parents=True, exist_ok=True)
-                exec_file.write_text(executed_content, encoding="utf-8")
-                self._git(repo, "add", executed_path)
+                handle = self._lane_with_builder(repo, "dup111", _build_pending)
+
+                # Main commits the same plan filename at executed/
+                RecordBuilder(repo).materialize(
+                    "ipd",
+                    id6="bbb222",
+                    destination=f"plans/executed/{plan_filename}",
+                    fields={
+                        "status": "executed",
+                        "plan_role": "child",
+                        "title": "Sample",
+                        "author": "tester",
+                        "set": "test",
+                        "order": 1,
+                        "scope_paths": "none",
+                        "item_dependencies": "none",
+                        "priority": "medium",
+                        "work_kind": "chore",
+                        "highest_e_allocated": "01",
+                    },
+                    body="# IPD: Sample\n\n## Goal\n\nSample.\n",
+                )
+                self._git(repo, "add", ".aw/records")
                 self._git(repo, "commit", "-qm", "main finalizes plan to executed")
                 head_before_integrate = self._git(repo, "rev-parse", "HEAD")
 
@@ -1143,22 +1187,29 @@ class LaneIntegrationBehaviorTests(unittest.TestCase):
         import tempfile
 
         plan_filename = "20260928-test-01-xxxxxx-sample.ipd.md"
-        pending_path = f".aw/records/plans/pending/{plan_filename}"
         executed_path = f".aw/records/plans/executed/{plan_filename}"
 
         for runner in BOTH:
             with self.subTest(runner=runner), tempfile.TemporaryDirectory() as tmp:
                 repo = self._repo(pathlib.Path(tmp))
-                for p in (pending_path, executed_path):
-                    f = repo / p
-                    f.parent.mkdir(parents=True, exist_ok=True)
-                    f.write_text(
-                        RecordBuilder().plan(
-                            title="Pre-existing", status="draft", text_only=True
-                        ),
-                        encoding="utf-8",
+                created = pathlib.Path(
+                    RecordBuilder(repo).plan(
+                        title="Pre-existing",
+                        when="2026-09-28",
+                        set="test",
+                        order=1,
+                        id6="xxxxxx",
+                        slug="sample",
+                        status="draft",
+                        disposition="pending",
                     )
-                self._git(repo, "add", ".aw")
+                )
+                dup_exec = repo / executed_path
+                dup_exec.parent.mkdir(parents=True, exist_ok=True)
+                dup_exec.write_text(
+                    created.read_text(encoding="utf-8"), encoding="utf-8"
+                )
+                self._git(repo, "add", ".aw/records")
                 self._git(repo, "commit", "-qm", "base with pre-existing duplicate")
 
                 handle = self._lane(
@@ -2142,58 +2193,55 @@ class VerificationPolarityTests(unittest.TestCase):
         import subprocess
 
         repo = copy_template_repo(root / "repo")
-        (repo / ".gitignore").write_text(".aw/records/runs/\n", encoding="utf-8")
-        pending = repo / ".aw" / "records" / "plans" / "pending"
-        pending.mkdir(parents=True, exist_ok=True)
-        (pending / f"20260913-polarity-01-{id6}-probe.ipd.md").write_text(
-            RecordBuilder().plan(
-                title="polarity probe",
-                when="2026-09-13",
-                plan_role="child",
-                scope_paths="README.md",
-                status="approved",
-                set="polarity",
-                order=1,
-                author="test",
-                priority="medium",
-                work_kind="feature",
-                id6=id6,
-                approval="2026-09-13, fixture",
-                readiness="go-pending-approval",
-                history=[
-                    "- 2026-09-13 reviewed (test): APPROVE; no blocking findings."
-                ],
-                body=(
-                    "## Goal\nGoal.\n\n"
-                    "## Detailed Implementation Checklist (TODO)\n"
-                    "### Task group 1: work\n"
-                    "- [ ] E-01 Step 1\n"
-                    "  - Depends on: none\n"
-                    "  - Expected outcome: done\n"
-                    "  - Execution state: pending\n\n"
-                    "## Project conventions discovered (Step 0)\nNone.\n\n"
-                    "## Findings\nNone.\n\n"
-                    "## Proposed changes (ordered, validatable)\nNone.\n\n"
-                    "## Deferred / out of scope (with reason)\nNone.\n\n"
-                    "## Scope check\nNone.\n\n"
-                    "## Required tests / validation\nNone.\n\n"
-                    "## Spec / documentation sync\nNone.\n\n"
-                    "## Open questions\nNone.\n\n"
-                    "## Validation and cross-check (verify before reporting done)\n"
-                    "- [ ] V-01 validates E-01\n"
-                    "  - Required evidence: done\n"
-                    "  - Observed evidence:\n"
-                    "  - Result: pending\n\n"
-                    "## Approval and execution gate\n"
-                    "- Size assessment: standard\n"
-                    "- Cohesion rationale: not required"
-                ),
-                raw_fields={"Concern": "fixture", "Scope": "fixture"},
-                text_only=True,
-            ),
-            encoding="utf-8",
+        (repo / ".gitignore").write_text(
+            ".aw/records/runs/\n.aw/state/\n", encoding="utf-8"
         )
-        subprocess.run(["git", "add", "-A"], cwd=repo, check=True)
+        RecordBuilder(repo).plan(
+            title="polarity probe",
+            when="2026-09-13",
+            plan_role="child",
+            scope_paths="README.md",
+            status="approved",
+            set="polarity",
+            order=1,
+            slug="probe",
+            author="test",
+            priority="medium",
+            work_kind="feature",
+            id6=id6,
+            approval="2026-09-13, fixture",
+            readiness="go-pending-approval",
+            history=["- 2026-09-13 /plan-review (test): APPROVE"],
+            body=(
+                "## Goal\nGoal.\n\n"
+                "## Detailed Implementation Checklist (TODO)\n"
+                "### Task group 1: work\n"
+                "- [ ] E-01 Step 1\n"
+                "  - Depends on: none\n"
+                "  - Expected outcome: done\n"
+                "  - Execution state: pending\n\n"
+                "## Project conventions discovered (Step 0)\nNone.\n\n"
+                "## Findings\nNone.\n\n"
+                "## Proposed changes (ordered, validatable)\nNone.\n\n"
+                "## Deferred / out of scope (with reason)\nNone.\n\n"
+                "## Scope check\nNone.\n\n"
+                "## Required tests / validation\nNone.\n\n"
+                "## Spec / documentation sync\nNone.\n\n"
+                "## Open questions\nNone.\n\n"
+                "## Validation and cross-check (verify before reporting done)\n"
+                "- [ ] V-01 validates E-01\n"
+                "  - Required evidence: done\n"
+                "  - Observed evidence:\n"
+                "  - Result: pending\n\n"
+                "## Approval and execution gate\n"
+                "- Size assessment: standard\n"
+                "- Cohesion rationale: not required"
+            ),
+            raw_fields={"Concern": "fixture", "Scope": "fixture"},
+        )
+        subprocess.run(
+            ["git", "add", ".aw/records", ".gitignore"], cwd=repo, check=True
+        )
         subprocess.run(["git", "commit", "-qm", "initial"], cwd=repo, check=True)
         return repo
 
@@ -3786,15 +3834,17 @@ class SupersededLaneTests(unittest.TestCase):
 
     def _plan(self, repo: pathlib.Path, id6: str, bucket: str) -> None:
         """Write a minimal plan for ``id6`` into ``bucket`` and commit it."""
-        d = repo / ".aw" / "records" / "plans" / bucket
-        d.mkdir(parents=True, exist_ok=True)
-        (d / "20260101-set-01-{0}-slug.ipd.md".format(id6)).write_text(
-            RecordBuilder().plan(
-                title="probe", id6=id6, status="executed", text_only=True
-            ),
-            encoding="utf-8",
+        RecordBuilder(repo).plan(
+            title="probe",
+            when="2026-01-01",
+            set="set",
+            order=1,
+            id6=id6,
+            slug="slug",
+            status="executed" if bucket == "executed" else "approved",
+            disposition=bucket,
         )
-        _git(repo, "add", "-A")
+        _git(repo, "add", ".aw/records")
         _git(repo, "commit", "-q", "-m", "plan {0} in {1}".format(id6, bucket))
 
     def test_a_lane_whose_plan_is_EXECUTED_is_superseded_not_stranded(self):
@@ -3883,11 +3933,14 @@ class SupersededLaneTests(unittest.TestCase):
                 ("done", "bkl002"),
                 ("open", "bkl003"),
             ):
-                bdir = repo / ".aw" / "records" / "backlog" / status_dir
-                bdir.mkdir(parents=True, exist_ok=True)
-                (bdir / f"20261120-set-01-{id6}-slug.backlog.md").write_text(
-                    RecordBuilder().backlog(id6=id6, status=status_dir, text_only=True),
-                    encoding="utf-8",
+                RecordBuilder(repo).backlog(
+                    id6=id6,
+                    when="2026-11-20",
+                    set="set",
+                    order=1,
+                    slug="slug",
+                    status=status_dir,
+                    disposition=status_dir,
                 )
             self.assertIs(
                 runner_shared.lane_plan_is_terminal(repo, {"id6": "bkl001"}), True
@@ -4473,13 +4526,16 @@ def _repo_with_pending_plan(root: pathlib.Path, id6: str) -> pathlib.Path:
     (repo / ".gitignore").write_text(
         ".aw/state/\n.aw/worktrees/\n.aw/records/runs/\n", encoding="utf-8"
     )
-    pending = repo / ".aw" / "records" / "plans" / "pending"
-    pending.mkdir(parents=True, exist_ok=True)
-    (pending / "20260906-demo-01-{0}-demo.ipd.md".format(id6)).write_text(
-        RecordBuilder().plan(title="demo", id6=id6, status="approved", text_only=True),
-        encoding="utf-8",
+    RecordBuilder(repo).plan(
+        title="demo",
+        when="2026-09-06",
+        set="demo",
+        order=1,
+        id6=id6,
+        slug="demo",
+        status="approved",
     )
-    subprocess.run(["git", "add", "-A"], cwd=repo, check=True)
+    subprocess.run(["git", "add", ".aw/records", ".gitignore"], cwd=repo, check=True)
     subprocess.run(["git", "commit", "-qm", "initial"], cwd=repo, check=True)
     return repo
 
@@ -4488,13 +4544,16 @@ def _add_pending_plan(repo: pathlib.Path, id6: str) -> None:
     """Add an additional pending plan to an existing fixture repo."""
     import subprocess
 
-    pending = repo / ".aw" / "records" / "plans" / "pending"
-    pending.mkdir(parents=True, exist_ok=True)
-    (pending / "20260906-demo-01-{0}-demo.ipd.md".format(id6)).write_text(
-        RecordBuilder().plan(title="demo", id6=id6, status="approved", text_only=True),
-        encoding="utf-8",
+    RecordBuilder(repo).plan(
+        title="demo",
+        when="2026-09-06",
+        set="demo",
+        order=1,
+        id6=id6,
+        slug="demo",
+        status="approved",
     )
-    subprocess.run(["git", "add", "-A"], cwd=repo, check=True)
+    subprocess.run(["git", "add", ".aw/records"], cwd=repo, check=True)
     subprocess.run(
         ["git", "commit", "-qm", "add plan {0}".format(id6)], cwd=repo, check=True
     )
@@ -5090,20 +5149,20 @@ class MeasuredIncidentsAreSurvivedTests(unittest.TestCase):
                 root = pathlib.Path(d)
                 repo = _repo_with_pending_plan(root, "ff0001")
                 # Four plans, four lanes, exactly the shape the run left behind.
-                pending = repo / ".aw" / "records" / "plans" / "pending"
                 ids = ["ff0001", "ff0002", "ff0003", "ff0004"]
                 for id6 in ids[1:]:
-                    (
-                        pending / "20260906-demo-01-{0}-demo.ipd.md".format(id6)
-                    ).write_text(
-                        RecordBuilder().plan(
-                            title="demo", id6=id6, status="approved", text_only=True
-                        ),
-                        encoding="utf-8",
+                    RecordBuilder(repo).plan(
+                        title="demo",
+                        when="2026-09-06",
+                        set="demo",
+                        order=1,
+                        id6=id6,
+                        slug="demo",
+                        status="approved",
                     )
                 import subprocess
 
-                subprocess.run(["git", "add", "-A"], cwd=repo, check=True)
+                subprocess.run(["git", "add", ".aw/records"], cwd=repo, check=True)
                 subprocess.run(
                     ["git", "commit", "-qm", "four pending plans"], cwd=repo, check=True
                 )
@@ -5215,11 +5274,8 @@ class PathSelectorKindTests(unittest.TestCase):
         """E-10: Path selector to orchestrator IPD retains kind: orchestrator in manifest."""
         with tempfile.TemporaryDirectory() as temp:
             repo = pathlib.Path(temp)
-            plan_dir = repo / ".aw/records/plans/pending"
-            plan_dir.mkdir(parents=True, exist_ok=True)
-            plan_file = plan_dir / "20260908-orch-01-abc123-orchestrator.ipd.md"
-            plan_file.write_text(
-                RecordBuilder().plan(
+            plan_file = pathlib.Path(
+                RecordBuilder(repo).plan(
                     title="orchestrator",
                     when="2026-09-08",
                     plan_role="orchestrator",
@@ -5227,10 +5283,9 @@ class PathSelectorKindTests(unittest.TestCase):
                     set="orch",
                     order=1,
                     id6="abc123",
+                    slug="orchestrator",
                     body="## Goal\nOrchestrate.",
-                    text_only=True,
-                ),
-                encoding="utf-8",
+                )
             )
             for name, mod in (("oc_runipd", oc_runipd), ("agy_runipd", agy_runipd)):
                 with self.subTest(driver=name):
@@ -5416,10 +5471,8 @@ class LegacySpecEditsStateTests(unittest.TestCase):
     def test_legacy_spec_edits_reconciliation_summary_and_report(self):
         with tempfile.TemporaryDirectory() as td:
             repo = pathlib.Path(td)
-            plan = repo / "plan.ipd.md"
-            plan.write_text(
-                RecordBuilder().plan(scope_paths="docs/A.spec.md", text_only=True),
-                encoding="utf-8",
+            plan = pathlib.Path(
+                RecordBuilder(repo).plan(id6="leg001", scope_paths="docs/A.spec.md")
             )
 
             item = {
@@ -6336,11 +6389,8 @@ class ReviewSequenceIncompleteStatusRestoreTests(unittest.TestCase):
     def test_review_sequence_incomplete_restores_to_review_on_both_hosts(self) -> None:
         import subprocess
 
-        from agent_workflows import artifact_meta, ipd_lint
-        from tests.test_review_sequence_runner import (
-            _make_test_repo,
-            _render_plan_text,
-        )
+        from agent_workflows import artifact_meta
+        from tests.test_review_sequence_runner import _make_test_repo
 
         body = (
             "## Goal\n\nA quoted example the restore must not touch:\n\n"
@@ -6349,19 +6399,25 @@ class ReviewSequenceIncompleteStatusRestoreTests(unittest.TestCase):
         for host_name, host_mod in (("oc", oc_runipd), ("agy", agy_runipd)):
             with self.subTest(host=host_name), tempfile.TemporaryDirectory() as td:
                 repo = _make_test_repo(pathlib.Path(td))
-                plan_dir = repo / ".aw" / "records" / "plans" / "pending"
-                plan_dir.mkdir(parents=True)
-                plan_path = plan_dir / "20261015-revsteps-01-rsq001-test-plan.ipd.md"
-                plan_path.write_text(
-                    _render_plan_text(
+                plan_path = pathlib.Path(
+                    RecordBuilder(repo).plan(
                         id6="rsq001",
-                        status="reviewed",
+                        when="2026-10-15",
+                        set="revsteps",
+                        order=1,
+                        slug="test-plan",
+                        status="to-review",
                         readiness="go-pending-approval",
+                        history=["- 2026-10-15 /plan-review (test): APPROVE"],
                         body=body,
-                    ),
-                    encoding="utf-8",
+                    )
                 )
-                subprocess.run(["git", "add", str(plan_path)], cwd=repo, check=True)
+                # Simulate a stale in-file mirror (`status: reviewed`) while the log stays `to-review`.
+                stale_text = plan_path.read_text(encoding="utf-8").replace(
+                    "status: to-review", "status: reviewed", 1
+                )
+                plan_path.write_text(stale_text, encoding="utf-8")
+                subprocess.run(["git", "add", ".aw/records"], cwd=repo, check=True)
                 subprocess.run(
                     ["git", "commit", "-qm", "add plan"], cwd=repo, check=True
                 )
@@ -6406,12 +6462,16 @@ class ReviewSequenceIncompleteStatusRestoreTests(unittest.TestCase):
                     item["attempts"][-1].get("review_outcome"), "incomplete"
                 )
                 after = plan_path.read_text(encoding="utf-8")
-                self.assertEqual(
-                    ipd_lint.parse(after).meta_fields.get("Status"), "to-review"
+                st = artifact_meta.read(
+                    "rsq001", project_context=artifact_meta.legacy_context(repo)
                 )
-                self.assertEqual(artifact_meta.read_text(after).status, "to-review")
+                self.assertEqual(st.status, "to-review")
+                self.assertEqual(
+                    artifact_meta.read_text(after, record_type="ipd").status,
+                    "to-review",
+                )
                 self.assertIn("\n- Status: approved\n", after)
                 self.assertEqual(
-                    after.replace("- Status: to-review", "- Status: reviewed", 1),
+                    after.replace("status: to-review", "status: reviewed", 1),
                     before,
                 )

@@ -1,16 +1,13 @@
-- Id: d31qxm
-- Status: open
-- Set: d31qxm
-- Work-Kind: bug
-- Priority: high
-- Summary: Make aw install --to-aw leave a clean, valid 2.0.0 repository
-- Short-Description: Make aw install --to-aw leave a clean, valid 2.0.0 repository
-- Blocks-Release: next
-
+---
+id: d31qxm
+status: open
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/d31qxm.jsonl; use `aw show d31qxm`; agents read .aw/AGENT_QUICKSTART.md -->
 > Write and proofread this backlog item per the technical writing standard, `.aw/system/workflows/technical-writing/technical-writing.md` (`.agents/workflows/technical-writing/technical-writing.md` in a legacy-layout install), including requirement 12 (diagrams).
 
-## Workflow history
-- 2026-11-25 created (aw backlog): Make aw install --to-aw leave a clean, valid 2.0.0 repository
+## Summary
+
+Make aw install --to-aw leave a clean, valid 2.0.0 repository
 
 ## Problem
 

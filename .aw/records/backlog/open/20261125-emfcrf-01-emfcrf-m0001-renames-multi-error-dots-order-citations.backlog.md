@@ -1,16 +1,13 @@
-- Id: emfcrf
-- Status: open
-- Set: emfcrf
-- Work-Kind: bug
-- Priority: high
-- Summary: Harden m0001 rename and citation planner for multi-error reporting, dot slugs, annotated Order, and cross-type prefix warnings
-- Short-Description: Harden m0001 rename and citation planner for multi-error reporting, dot slugs, annotated Order, and cross-type prefix warnings
-- Blocks-Release: next
-
+---
+id: emfcrf
+status: open
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/emfcrf.jsonl; use `aw show emfcrf`; agents read .aw/AGENT_QUICKSTART.md -->
 > Write and proofread this backlog item per the technical writing standard, `.aw/system/workflows/technical-writing/technical-writing.md` (`.agents/workflows/technical-writing/technical-writing.md` in a legacy-layout install), including requirement 12 (diagrams).
 
-## Workflow history
-- 2026-11-26 created (aw backlog): Harden m0001 rename and citation planner for multi-error reporting, dot slugs, annotated Order, and cross-type prefix warnings
+## Summary
+
+Harden m0001 rename and citation planner for multi-error reporting, dot slugs, annotated Order, and cross-type prefix warnings
 
 ## Problem
 

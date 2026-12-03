@@ -1,30 +1,17 @@
+---
+id: dojh96
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/dojh96.jsonl; use `aw show dojh96`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Restore behavioral coverage of the lifecycle notice and driver prompt pure-ASCII invariant
 
-- Date: 2026-10-14
-- Kind: child
-- Concern: The pure-ASCII invariant of the driver execution and verifier prompts, and of the `ipd_lifecycle.runner_owns_lifecycle_notice` block they embed, has had no live behavioral guard since `tests/test_reporting_contract.py` (including `DriverPromptTests::test_prompts_are_pure_ascii`) was deleted in `19313eed`.
-- Scope: Add one new behavioral test module that renders the real execution, recovery, and verifier prompts through both host drivers (`oc_runipd`, `agy_runipd`) under both `self_finalize` settings, and the notice itself, and asserts on the rendered text: every string is pure ASCII and every prompt embeds the exact notice for its run's ownership mode. Then repoint the one docstring sentence in `ipd_lifecycle.runner_owns_lifecycle_notice` that claims "no live guard currently asserts this" at the new module. No executable production change.
-- Scope-Paths: tests/test_driver_prompt_ascii.py, agent_workflows/ipd_lifecycle.py
-- Item-Dependencies: none
-- Status: executed
-- Readiness: go-pending-approval
-- Work-Kind: chore
-- Priority: low
-- From-Backlog: 9yjp33
-- Set: 9yjp33
-- Order: 1
-- Highest E allocated: 04
-- Author: opencode
-- Id: dojh96
+## Concern
 
-## Workflow history
-- 2026-10-16 executed (aw agy run model=Gemini-3.8-Flash-High): aw agy run self-finalize: dojh96 verified (set 9yjp33, attempt 1).
-- 2026-10-15 approved (aw set): status set to approved
-- 2026-10-15 /plan-review (opencode/its_direct/pt3-claude-opus-5.5-1m-us): APPROVE WITH REVISIONS APPLIED; PR-001, PR-002, PR-003, PR-004, PR-005
-- 2026-10-15 reviewed (aw set): plan-review applied revisions
+The pure-ASCII invariant of the driver execution and verifier prompts, and of the `ipd_lifecycle.runner_owns_lifecycle_notice` block they embed, has had no live behavioral guard since `tests/test_reporting_contract.py` (including `DriverPromptTests::test_prompts_are_pure_ascii`) was deleted in `19313eed`.
 
-- 2026-10-14 draft (opencode): created.
-- 2026-10-14 to-review (opencode): authored review-ready from backlog `9yjp33`.
+## Scope
+
+Add one new behavioral test module that renders the real execution, recovery, and verifier prompts through both host drivers (`oc_runipd`, `agy_runipd`) under both `self_finalize` settings, and the notice itself, and asserts on the rendered text: every string is pure ASCII and every prompt embeds the exact notice for its run's ownership mode. Then repoint the one docstring sentence in `ipd_lifecycle.runner_owns_lifecycle_notice` that claims "no live guard currently asserts this" at the new module. No executable production change.
 
 ## Goal
 

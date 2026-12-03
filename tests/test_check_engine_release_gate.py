@@ -20,6 +20,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import re
 import subprocess
 import unittest
 from pathlib import Path
@@ -31,6 +32,85 @@ from agent_workflows import artifact_core as _core
 from agent_workflows import check_engine, cli, ipd_schema, releases, runner_shared
 from agent_workflows.term import Term
 from tests.record_builder import RecordBuilder
+
+
+def _emit_at(target: Path, kind: str, **kwargs: Any) -> Path:
+    """Create a log-backed record via RecordBuilder at the exact target path."""
+    parts = target.parts
+    aw_idx = parts.index(".aw")
+    repo = Path(*parts[:aw_idx])
+    rel_under_records = Path(*parts[aw_idx + 2 :])  # e.g. backlog/open/file.md
+    if len(rel_under_records.parts) >= 3:
+        kwargs.setdefault("disposition", rel_under_records.parts[1])
+    name = target.name
+    m = re.match(
+        r"^(\d{4})(\d{2})(\d{2})-([^-]+)-(\d+)-([a-z0-9]{6})-(.+?)\.(?:backlog|ipd|spec|release)\.md$",
+        name,
+    )
+    inferred_when: str | None = None
+    if m:
+        y, mo, d, _set, ord_s, _id6, slug = m.groups()
+        inferred_when = f"{y}-{mo}-{d}"
+        kwargs.setdefault("when", inferred_when)
+        if kind in ("plan", "spec", "release"):
+            kwargs.setdefault("order", int(ord_s))
+        kwargs.setdefault("slug", slug)
+    kwargs.pop("text_only", None)
+    id6 = kwargs.get("id6") or (m.group(6) if m else None)
+    if id6:
+        existing_log = repo / ".aw" / "records" / "meta" / f"{id6}.jsonl"
+        if existing_log.is_file():
+            existing_log.unlink()
+    if target.is_file():
+        target.unlink()
+    rb = RecordBuilder(repo)
+    written = Path(getattr(rb, kind)(**kwargs))
+    if written.resolve() != target.resolve():
+        target.parent.mkdir(parents=True, exist_ok=True)
+        written.rename(target)
+        if id6:
+            log_path = repo / ".aw" / "records" / "meta" / f"{id6}.jsonl"
+            if log_path.is_file():
+                old_rel = written.relative_to(repo / ".aw" / "records").as_posix()
+                new_rel = target.relative_to(repo / ".aw" / "records").as_posix()
+                log_path.write_text(
+                    log_path.read_text(encoding="utf-8").replace(old_rel, new_rel),
+                    encoding="utf-8",
+                )
+    if id6:
+        log_path = repo / ".aw" / "records" / "meta" / f"{id6}.jsonl"
+        if log_path.is_file():
+            raw_lines = [
+                json.loads(ln)
+                for ln in log_path.read_text(encoding="utf-8").splitlines()
+                if ln.strip()
+            ]
+            history_arg = kwargs.get("history")
+            hist_dates = [
+                dm.group(0)
+                for h in (history_arg or [])
+                for dm in [re.search(r"\d{4}-\d{2}-\d{2}", str(h))]
+                if dm
+            ]
+            target_day = max(hist_dates) if hist_dates else inferred_when
+            changed = False
+            if target_day is not None:
+                for ev in raw_lines:
+                    if ev.get("at"):
+                        ev["at"] = f"{target_day}T00:00:00+00:00"
+                        changed = True
+            if changed:
+                log_path.write_text(
+                    "".join(
+                        json.dumps(ev, sort_keys=True, separators=(",", ":")) + "\n"
+                        for ev in raw_lines
+                    ),
+                    encoding="utf-8",
+                )
+                idx_db = repo / ".aw" / "state" / "index.db"
+                if idx_db.is_file():
+                    idx_db.unlink()
+    return target
 
 
 def _create_minimal_repo(root: Path) -> Path:
@@ -52,15 +132,13 @@ def _create_minimal_repo(root: Path) -> Path:
         / "releases"
         / "20260901-rel001-01-rel001-v1.release.md"
     )
-    rel_file.write_text(
-        RecordBuilder().release(
-            version="1.0.0",
-            id6="rel001",
-            status="planned",
-            summary="Test release",
-            text_only=True,
-        ),
-        encoding="utf-8",
+    _emit_at(
+        rel_file,
+        "release",
+        version="1.0.0",
+        id6="rel001",
+        status="planned",
+        summary="Test release",
     )
     return root
 
@@ -88,17 +166,15 @@ class TestCheckEngineReleaseGate(unittest.TestCase):
                 / "open"
                 / "20260920-bug001-01-bug001-test-defect.backlog.md"
             )
-            bug_file.write_text(
-                RecordBuilder().backlog(
-                    id6="bug001",
-                    status="open",
-                    set="bug001",
-                    priority="medium",
-                    work_kind="bug",
-                    summary="Live ungated bug",
-                    text_only=True,
-                ),
-                encoding="utf-8",
+            _emit_at(
+                bug_file,
+                "backlog",
+                id6="bug001",
+                status="open",
+                set="bug001",
+                priority="medium",
+                work_kind="bug",
+                summary="Live ungated bug",
             )
             findings = check_engine.check_release_gates(repo)
             rules = [d.rule for d in findings]
@@ -117,18 +193,16 @@ class TestCheckEngineReleaseGate(unittest.TestCase):
                 / "open"
                 / "20260920-bug001-01-bug001-test-defect.backlog.md"
             )
-            bug_file.write_text(
-                RecordBuilder().backlog(
-                    id6="bug001",
-                    status="open",
-                    blocks_release="next",
-                    set="bug001",
-                    priority="medium",
-                    work_kind="bug",
-                    summary="Live gated bug",
-                    text_only=True,
-                ),
-                encoding="utf-8",
+            _emit_at(
+                bug_file,
+                "backlog",
+                id6="bug001",
+                status="open",
+                blocks_release="next",
+                set="bug001",
+                priority="medium",
+                work_kind="bug",
+                summary="Live gated bug",
             )
             findings = check_engine.check_release_gates(repo)
             self.assertEqual(findings, [])
@@ -145,17 +219,15 @@ class TestCheckEngineReleaseGate(unittest.TestCase):
                 / "open"
                 / "20260920-sec001-01-sec001-sec-defect.backlog.md"
             )
-            sec_file.write_text(
-                RecordBuilder().backlog(
-                    id6="sec001",
-                    status="open",
-                    set="sec001",
-                    priority="medium",
-                    work_kind="security",
-                    summary="Live ungated security item",
-                    text_only=True,
-                ),
-                encoding="utf-8",
+            _emit_at(
+                sec_file,
+                "backlog",
+                id6="sec001",
+                status="open",
+                set="sec001",
+                priority="medium",
+                work_kind="security",
+                summary="Live ungated security item",
             )
             findings = check_engine.check_release_gates(repo)
             self.assertEqual(findings, [])
@@ -178,17 +250,15 @@ class TestCheckEngineReleaseGate(unittest.TestCase):
                 / "open"
                 / "20260920-sec001-01-sec001-sec-defect.backlog.md"
             )
-            sec_file.write_text(
-                RecordBuilder().backlog(
-                    id6="sec001",
-                    status="open",
-                    set="sec001",
-                    priority="medium",
-                    work_kind="security",
-                    summary="Live ungated security item",
-                    text_only=True,
-                ),
-                encoding="utf-8",
+            _emit_at(
+                sec_file,
+                "backlog",
+                id6="sec001",
+                status="open",
+                set="sec001",
+                priority="medium",
+                work_kind="security",
+                summary="Live ungated security item",
             )
             findings = check_engine.check_release_gates(repo)
             rules = [d.rule for d in findings]
@@ -212,17 +282,15 @@ class TestCheckEngineReleaseGate(unittest.TestCase):
                 / "open"
                 / "20260920-bug001-01-bug001-test-defect.backlog.md"
             )
-            bug_file.write_text(
-                RecordBuilder().backlog(
-                    id6="bug001",
-                    status="open",
-                    set="bug001",
-                    priority="medium",
-                    work_kind="bug",
-                    summary="Live ungated bug",
-                    text_only=True,
-                ),
-                encoding="utf-8",
+            _emit_at(
+                bug_file,
+                "backlog",
+                id6="bug001",
+                status="open",
+                set="bug001",
+                priority="medium",
+                work_kind="bug",
+                summary="Live ungated bug",
             )
             findings = check_engine.check_release_gates(repo)
             self.assertEqual(findings, [])
@@ -239,17 +307,15 @@ class TestCheckEngineReleaseGate(unittest.TestCase):
                 / "open"
                 / "20260920-bug001-01-bug001-test-defect.backlog.md"
             )
-            bug_file.write_text(
-                RecordBuilder().backlog(
-                    id6="bug001",
-                    status="open",
-                    set="bug001",
-                    priority="medium",
-                    work_kind="bug",
-                    summary="Live handed-off bug",
-                    text_only=True,
-                ),
-                encoding="utf-8",
+            _emit_at(
+                bug_file,
+                "backlog",
+                id6="bug001",
+                status="open",
+                set="bug001",
+                priority="medium",
+                work_kind="bug",
+                summary="Live handed-off bug",
             )
             plan_file = (
                 repo
@@ -259,18 +325,16 @@ class TestCheckEngineReleaseGate(unittest.TestCase):
                 / "pending"
                 / "20260920-plan01-01-plan01-fix-bug.ipd.md"
             )
-            plan_file.write_text(
-                RecordBuilder().plan(
-                    title="Fix bug",
-                    id6="plan01",
-                    status="approved",
-                    from_backlog="bug001",
-                    blocks_release="next",
-                    set="plan01",
-                    scope_paths="foo.py",
-                    text_only=True,
-                ),
-                encoding="utf-8",
+            _emit_at(
+                plan_file,
+                "plan",
+                title="Fix bug",
+                id6="plan01",
+                status="approved",
+                from_backlog="bug001",
+                blocks_release="next",
+                set="plan01",
+                scope_paths="foo.py",
             )
             findings = check_engine.check_release_gates(repo)
             self.assertEqual(findings, [])
@@ -280,21 +344,17 @@ class TestCheckEngineReleaseGate(unittest.TestCase):
         with TemporaryDirectory() as tmp:
             repo = _create_minimal_repo(Path(tmp))
             # create another release record
-            (
+            _emit_at(
                 repo
                 / ".aw"
                 / "records"
                 / "releases"
-                / "20260902-rel002-01-rel002-v2.release.md"
-            ).write_text(
-                RecordBuilder().release(
-                    id6="rel002",
-                    status="planned",
-                    version="2.0.0",
-                    summary="R2",
-                    text_only=True,
-                ),
-                encoding="utf-8",
+                / "20260902-rel002-01-rel002-v2.release.md",
+                "release",
+                id6="rel002",
+                status="planned",
+                version="2.0.0",
+                summary="R2",
             )
             bug_file = (
                 repo
@@ -304,18 +364,16 @@ class TestCheckEngineReleaseGate(unittest.TestCase):
                 / "open"
                 / "20260920-bug001-01-bug001-test-defect.backlog.md"
             )
-            bug_file.write_text(
-                RecordBuilder().backlog(
-                    id6="bug001",
-                    status="open",
-                    blocks_release="rel001",
-                    set="bug001",
-                    priority="medium",
-                    work_kind="bug",
-                    summary="Gated bug",
-                    text_only=True,
-                ),
-                encoding="utf-8",
+            _emit_at(
+                bug_file,
+                "backlog",
+                id6="bug001",
+                status="open",
+                blocks_release="rel001",
+                set="bug001",
+                priority="medium",
+                work_kind="bug",
+                summary="Gated bug",
             )
             plan_file = (
                 repo
@@ -325,18 +383,16 @@ class TestCheckEngineReleaseGate(unittest.TestCase):
                 / "pending"
                 / "20260920-plan01-01-plan01-fix-bug.ipd.md"
             )
-            plan_file.write_text(
-                RecordBuilder().plan(
-                    title="Fix bug",
-                    id6="plan01",
-                    status="approved",
-                    from_backlog="bug001",
-                    blocks_release="rel002",
-                    set="plan01",
-                    scope_paths="foo.py",
-                    text_only=True,
-                ),
-                encoding="utf-8",
+            _emit_at(
+                plan_file,
+                "plan",
+                title="Fix bug",
+                id6="plan01",
+                status="approved",
+                from_backlog="bug001",
+                blocks_release="rel002",
+                set="plan01",
+                scope_paths="foo.py",
             )
             findings = check_engine.check_release_gates(repo)
             rules = [d.rule for d in findings]
@@ -354,18 +410,16 @@ class TestCheckEngineReleaseGate(unittest.TestCase):
                 / "open"
                 / "20260920-bug001-01-bug001-test-defect.backlog.md"
             )
-            bug_file.write_text(
-                RecordBuilder().backlog(
-                    id6="bug001",
-                    status="open",
-                    blocks_release="nonexist",
-                    set="bug001",
-                    priority="medium",
-                    work_kind="bug",
-                    summary="Dangling release gate",
-                    text_only=True,
-                ),
-                encoding="utf-8",
+            _emit_at(
+                bug_file,
+                "backlog",
+                id6="bug001",
+                status="open",
+                blocks_release="nonexist",
+                set="bug001",
+                priority="medium",
+                work_kind="bug",
+                summary="Dangling release gate",
             )
             findings = check_engine.check_release_gates(repo)
             rules = [d.rule for d in findings]
@@ -383,18 +437,16 @@ class TestCheckEngineReleaseGate(unittest.TestCase):
                 / "pending"
                 / "20260920-plan01-01-plan01-fix-bug.ipd.md"
             )
-            plan_file.write_text(
-                RecordBuilder().plan(
-                    title="Fix bug",
-                    id6="plan01",
-                    status="approved",
-                    from_backlog="noitem",
-                    blocks_release="next",
-                    set="plan01",
-                    scope_paths="foo.py",
-                    text_only=True,
-                ),
-                encoding="utf-8",
+            _emit_at(
+                plan_file,
+                "plan",
+                title="Fix bug",
+                id6="plan01",
+                status="approved",
+                from_backlog="noitem",
+                blocks_release="next",
+                set="plan01",
+                scope_paths="foo.py",
             )
             findings = check_engine.check_release_gates(repo)
             rules = [d.rule for d in findings]
@@ -420,18 +472,16 @@ class TestCheckEngineReleaseGate(unittest.TestCase):
                 / "done"
                 / "20260920-item01-01-item01-done-bug.backlog.md"
             )
-            done_file.write_text(
-                RecordBuilder().backlog(
-                    id6="item01",
-                    status="done",
-                    blocks_release="next",
-                    set="item01",
-                    priority="medium",
-                    work_kind="feature",
-                    summary="Closed without gate handoff",
-                    text_only=True,
-                ),
-                encoding="utf-8",
+            _emit_at(
+                done_file,
+                "backlog",
+                id6="item01",
+                status="done",
+                blocks_release="next",
+                set="item01",
+                priority="medium",
+                work_kind="feature",
+                summary="Closed without gate handoff",
             )
             subprocess.run(["git", "-C", str(repo), "add", "--", ".aw"], check=True)
             findings = check_engine.check_release_gates(repo)
@@ -450,7 +500,11 @@ class TestCheckEngineReleaseGate(unittest.TestCase):
             git("init", "-q")
             git("config", "user.name", "Test")
             git("config", "user.email", "test@test.com")
-            body = RecordBuilder().backlog(
+            done = repo / ".aw" / "records" / "backlog" / "done"
+            old = done / "20260920-item02-01-item02-old-slug-.backlog.md"
+            _emit_at(
+                old,
+                "backlog",
                 id6="item02",
                 status="done",
                 blocks_release="next",
@@ -458,11 +512,7 @@ class TestCheckEngineReleaseGate(unittest.TestCase):
                 priority="medium",
                 work_kind="feature",
                 summary="old close",
-                text_only=True,
             )
-            done = repo / ".aw" / "records" / "backlog" / "done"
-            old = done / "20260920-item02-01-item02-old-slug-.backlog.md"
-            old.write_text(body, encoding="utf-8")
             git("add", "--", ".aw")
             git("commit", "-qm", "seed")
             git(
@@ -476,15 +526,32 @@ class TestCheckEngineReleaseGate(unittest.TestCase):
             open_dir = repo / ".aw" / "records" / "backlog" / "open"
             open_dir.mkdir(parents=True, exist_ok=True)
             src = open_dir / "20260920-item03-01-item03-x.backlog.md"
-            src.write_text(
-                body.replace("item02", "item03").replace("done", "open"),
-                encoding="utf-8",
+            _emit_at(
+                src,
+                "backlog",
+                id6="item03",
+                status="open",
+                blocks_release="next",
+                set="item03",
+                priority="medium",
+                work_kind="feature",
+                summary="old close",
             )
             git("add", "--", ".aw")
             git("commit", "-qm", "open item")
             dst = done / "20260920-item03-01-item03-x.backlog.md"
             git("mv", str(src), str(dst))
-            dst.write_text(body.replace("item02", "item03"), encoding="utf-8")
+            _emit_at(
+                dst,
+                "backlog",
+                id6="item03",
+                status="done",
+                blocks_release="next",
+                set="item03",
+                priority="medium",
+                work_kind="feature",
+                summary="old close",
+            )
             git("add", "--", ".aw")
             rules = [d.rule for d in check_engine.check_release_gates(repo)]
             self.assertIn("check.blocking-item-closed-without-gate", rules)
@@ -509,18 +576,16 @@ class TestCheckEngineReleaseGate(unittest.TestCase):
                 / "pending"
                 / "20260920-plan01-01-plan01-fix-bug.ipd.md"
             )
-            plan_file.write_text(
-                RecordBuilder().plan(
-                    title="Fix bug",
-                    id6="plan01",
-                    status="approved",
-                    from_backlog="item01",
-                    blocks_release="next",
-                    set="plan01",
-                    scope_paths="foo.py",
-                    text_only=True,
-                ),
-                encoding="utf-8",
+            _emit_at(
+                plan_file,
+                "plan",
+                title="Fix bug",
+                id6="plan01",
+                status="approved",
+                from_backlog="item01",
+                blocks_release="next",
+                set="plan01",
+                scope_paths="foo.py",
             )
             done_file = (
                 repo
@@ -530,18 +595,16 @@ class TestCheckEngineReleaseGate(unittest.TestCase):
                 / "done"
                 / "20260920-item01-01-item01-done-bug.backlog.md"
             )
-            done_file.write_text(
-                RecordBuilder().backlog(
-                    id6="item01",
-                    status="done",
-                    blocks_release="next",
-                    set="item01",
-                    priority="medium",
-                    work_kind="feature",
-                    summary="Closed with pending carrier",
-                    text_only=True,
-                ),
-                encoding="utf-8",
+            _emit_at(
+                done_file,
+                "backlog",
+                id6="item01",
+                status="done",
+                blocks_release="next",
+                set="item01",
+                priority="medium",
+                work_kind="feature",
+                summary="Closed with pending carrier",
             )
             subprocess.run(["git", "-C", str(repo), "add", "--", ".aw"], check=True)
             findings = check_engine.check_release_gates(repo)
@@ -568,18 +631,16 @@ class TestCheckEngineReleaseGate(unittest.TestCase):
                 / "executed"
                 / "20260920-plan01-01-plan01-fix-bug.ipd.md"
             )
-            plan_file.write_text(
-                RecordBuilder().plan(
-                    title="Fix bug",
-                    id6="plan01",
-                    status="executed",
-                    from_backlog="item01",
-                    blocks_release="next",
-                    set="plan01",
-                    scope_paths="foo.py",
-                    text_only=True,
-                ),
-                encoding="utf-8",
+            _emit_at(
+                plan_file,
+                "plan",
+                title="Fix bug",
+                id6="plan01",
+                status="executed",
+                from_backlog="item01",
+                blocks_release="next",
+                set="plan01",
+                scope_paths="foo.py",
             )
             done_file = (
                 repo
@@ -589,18 +650,16 @@ class TestCheckEngineReleaseGate(unittest.TestCase):
                 / "done"
                 / "20260920-item01-01-item01-done-bug.backlog.md"
             )
-            done_file.write_text(
-                RecordBuilder().backlog(
-                    id6="item01",
-                    status="done",
-                    blocks_release="next",
-                    set="item01",
-                    priority="medium",
-                    work_kind="feature",
-                    summary="Closed with executed carrier",
-                    text_only=True,
-                ),
-                encoding="utf-8",
+            _emit_at(
+                done_file,
+                "backlog",
+                id6="item01",
+                status="done",
+                blocks_release="next",
+                set="item01",
+                priority="medium",
+                work_kind="feature",
+                summary="Closed with executed carrier",
             )
             subprocess.run(["git", "-C", str(repo), "add", "--", ".aw"], check=True)
             findings = check_engine.check_release_gates(repo)
@@ -644,17 +703,32 @@ class TestCheckEngineReleaseGate(unittest.TestCase):
                 / "20260920-ill01-01-ill01-test.backlog.md"
             )
             ill_file.parent.mkdir(parents=True, exist_ok=True)
-            ill_file.write_text(
-                RecordBuilder().backlog(
-                    id6="ill001",
-                    status="done",
-                    set="ill001",
-                    priority="low",
-                    work_kind="chore",
-                    summary="Test",
-                    text_only=True,
-                ),
-                encoding="utf-8",
+            _emit_at(
+                ill_file,
+                "backlog",
+                id6="ill001",
+                status="done",
+                set="ill001",
+                priority="low",
+                work_kind="chore",
+                summary="Test",
+            )
+            # Initial committed draft plan for untooled status-change testing
+            plan_file = (
+                repo
+                / ".aw"
+                / "records"
+                / "plans"
+                / "pending"
+                / "20260920-pln001-01-pln001-test.ipd.md"
+            )
+            _emit_at(
+                plan_file,
+                "plan",
+                title="Test",
+                id6="pln001",
+                status="draft",
+                set="pln001",
             )
             subprocess.run(["git", "-C", str(repo), "add", "--", ".aw"], check=True)
             subprocess.run(
@@ -669,35 +743,44 @@ class TestCheckEngineReleaseGate(unittest.TestCase):
                 ["git", "-C", str(repo), "mv", str(ill_file), str(parked_file)],
                 check=True,
             )
+            ill_log = repo / ".aw" / "records" / "meta" / "ill001.jsonl"
+            ill_events = [
+                json.loads(ln)
+                for ln in ill_log.read_text(encoding="utf-8").splitlines()
+                if ln.strip()
+            ]
+            ill_events.append(
+                {
+                    "v": 1,
+                    "seq": len(ill_events) + 1,
+                    "append": len(ill_events) + 1,
+                    "op": "transition",
+                    "from": "done",
+                    "to": "parked",
+                    "at": "2026-09-21T00:00:00+00:00",
+                    "actor": {"tool": "test"},
+                    "message": "illegal transition",
+                    "path": "backlog/parked/20260920-ill01-01-ill01-test.backlog.md",
+                }
+            )
+            ill_log.write_text(
+                "".join(
+                    json.dumps(ev, sort_keys=True, separators=(",", ":")) + "\n"
+                    for ev in ill_events
+                ),
+                encoding="utf-8",
+            )
             parked_file.write_text(
-                RecordBuilder().backlog(
-                    id6="ill001",
-                    status="parked",
-                    set="ill001",
-                    priority="low",
-                    work_kind="chore",
-                    summary="Test",
-                    text_only=True,
+                parked_file.read_text(encoding="utf-8").replace(
+                    "status: done", "status: parked", 1
                 ),
                 encoding="utf-8",
             )
 
             # 1. Staged hand-edited plan status change -> triggers check.status-untooled
-            plan_file = (
-                repo
-                / ".aw"
-                / "records"
-                / "plans"
-                / "pending"
-                / "20260920-p01-01-p01-test.ipd.md"
-            )
             plan_file.write_text(
-                RecordBuilder().plan(
-                    title="Test",
-                    status="approved",
-                    set="p01",
-                    raw_fields={"Id": "p01"},
-                    text_only=True,
+                plan_file.read_text(encoding="utf-8").replace(
+                    "status: draft", "status: approved", 1
                 ),
                 encoding="utf-8",
             )
@@ -710,18 +793,16 @@ class TestCheckEngineReleaseGate(unittest.TestCase):
                 / "done"
                 / "20260920-item01-01-item01-done.backlog.md"
             )
-            done_file.write_text(
-                RecordBuilder().backlog(
-                    id6="item01",
-                    status="done",
-                    blocks_release="next",
-                    set="item01",
-                    priority="medium",
-                    work_kind="feature",
-                    summary="Done",
-                    text_only=True,
-                ),
-                encoding="utf-8",
+            _emit_at(
+                done_file,
+                "backlog",
+                id6="item01",
+                status="done",
+                blocks_release="next",
+                set="item01",
+                priority="medium",
+                work_kind="feature",
+                summary="Done",
             )
             # 3. An open bug with blocks-release that triggers check.live-bug-ungated in full check_release_gates,
             # but must NOT appear in check_commit_invariants aggregate
@@ -731,20 +812,18 @@ class TestCheckEngineReleaseGate(unittest.TestCase):
                 / "records"
                 / "backlog"
                 / "open"
-                / "20260920-bug01-01-bug01-bug.backlog.md"
+                / "20260920-bug001-01-bug001-bug.backlog.md"
             )
-            open_bug.write_text(
-                RecordBuilder().backlog(
-                    status="open",
-                    blocks_release="next",
-                    set="bug01",
-                    priority="high",
-                    work_kind="bug",
-                    summary="Bug",
-                    raw_fields={"Id": "bug01"},
-                    text_only=True,
-                ),
-                encoding="utf-8",
+            _emit_at(
+                open_bug,
+                "backlog",
+                id6="bug001",
+                status="open",
+                blocks_release="next",
+                set="bug001",
+                priority="high",
+                work_kind="bug",
+                summary="Bug",
             )
             subprocess.run(["git", "-C", str(repo), "add", "--", ".aw"], check=True)
 
@@ -776,17 +855,15 @@ class TestCheckEngineReleaseGate(unittest.TestCase):
                 / "open"
                 / "20260920-bug001-01-bug001-test-defect.backlog.md"
             )
-            bug_file.write_text(
-                RecordBuilder().backlog(
-                    id6="bug001",
-                    status="open",
-                    set="bug001",
-                    priority="medium",
-                    work_kind="bug",
-                    summary="Live ungated bug",
-                    text_only=True,
-                ),
-                encoding="utf-8",
+            _emit_at(
+                bug_file,
+                "backlog",
+                id6="bug001",
+                status="open",
+                set="bug001",
+                priority="medium",
+                work_kind="bug",
+                summary="Live ungated bug",
             )
             gate_findings = check_engine.check_release_gates(repo)
             sweep_findings = check_engine.check_types(repo, ["all"])
@@ -808,24 +885,20 @@ class TestCheckEngineReleaseGate(unittest.TestCase):
         with TemporaryDirectory() as tmp:
             repo = _create_minimal_repo(Path(tmp))
             # Add an ungated bug
-            (
+            _emit_at(
                 repo
                 / ".aw"
                 / "records"
                 / "backlog"
                 / "open"
-                / "20260920-bug001-01-bug001-test-defect.backlog.md"
-            ).write_text(
-                RecordBuilder().backlog(
-                    id6="bug001",
-                    status="open",
-                    set="bug001",
-                    priority="medium",
-                    work_kind="bug",
-                    summary="Live ungated bug",
-                    text_only=True,
-                ),
-                encoding="utf-8",
+                / "20260920-bug001-01-bug001-test-defect.backlog.md",
+                "backlog",
+                id6="bug001",
+                status="open",
+                set="bug001",
+                priority="medium",
+                work_kind="bug",
+                summary="Live ungated bug",
             )
             args = argparse.Namespace(
                 command="check",
@@ -887,18 +960,16 @@ class TestCheckEngineReleaseGate(unittest.TestCase):
                 / "open"
                 / "20260920-bug001-01-bug001-test-defect.backlog.md"
             )
-            bug_file.write_text(
-                RecordBuilder().backlog(
-                    id6="bug001",
-                    status="open",
-                    blocks_release="next",
-                    set="bug001",
-                    priority="medium",
-                    work_kind="bug",
-                    summary="Gated bug",
-                    text_only=True,
-                ),
-                encoding="utf-8",
+            _emit_at(
+                bug_file,
+                "backlog",
+                id6="bug001",
+                status="open",
+                blocks_release="next",
+                set="bug001",
+                priority="medium",
+                work_kind="bug",
+                summary="Gated bug",
             )
             plan_file = (
                 repo
@@ -908,18 +979,16 @@ class TestCheckEngineReleaseGate(unittest.TestCase):
                 / "pending"
                 / "20260920-plan01-01-plan01-fix-bug.ipd.md"
             )
-            plan_file.write_text(
-                RecordBuilder().plan(
-                    title="Fix bug",
-                    id6="plan01",
-                    status="approved",
-                    from_backlog="bug001",
-                    blocks_release="rel001",
-                    set="plan01",
-                    scope_paths="foo.py",
-                    text_only=True,
-                ),
-                encoding="utf-8",
+            _emit_at(
+                plan_file,
+                "plan",
+                title="Fix bug",
+                id6="plan01",
+                status="approved",
+                from_backlog="bug001",
+                blocks_release="rel001",
+                set="plan01",
+                scope_paths="foo.py",
             )
             findings = check_engine.check_release_gates(repo)
             rules = [d.rule for d in findings]
@@ -939,18 +1008,16 @@ class TestCheckEngineReleaseGate(unittest.TestCase):
                 / "open"
                 / "20260920-bug001-01-bug001-test-defect.backlog.md"
             )
-            bug_file.write_text(
-                RecordBuilder().backlog(
-                    id6="bug001",
-                    status="open",
-                    blocks_release="next",
-                    set="bug001",
-                    priority="medium",
-                    work_kind="bug",
-                    summary="Gated bug",
-                    text_only=True,
-                ),
-                encoding="utf-8",
+            _emit_at(
+                bug_file,
+                "backlog",
+                id6="bug001",
+                status="open",
+                blocks_release="next",
+                set="bug001",
+                priority="medium",
+                work_kind="bug",
+                summary="Gated bug",
             )
             plan_file = (
                 repo
@@ -960,18 +1027,16 @@ class TestCheckEngineReleaseGate(unittest.TestCase):
                 / "executed"
                 / "20260920-plan01-01-plan01-fix-bug.ipd.md"
             )
-            plan_file.write_text(
-                RecordBuilder().plan(
-                    title="Fix bug",
-                    id6="plan01",
-                    status="executed",
-                    from_backlog="bug001",
-                    blocks_release="rel001",
-                    set="plan01",
-                    scope_paths="foo.py",
-                    text_only=True,
-                ),
-                encoding="utf-8",
+            _emit_at(
+                plan_file,
+                "plan",
+                title="Fix bug",
+                id6="plan01",
+                status="executed",
+                from_backlog="bug001",
+                blocks_release="rel001",
+                set="plan01",
+                scope_paths="foo.py",
             )
             verdict = check_engine.evaluate_blocking_close(repo, bug_file, "done")
             self.assertTrue(verdict.legitimate)
@@ -985,21 +1050,17 @@ class TestCheckEngineReleaseGate(unittest.TestCase):
         with TemporaryDirectory() as tmp:
             repo = _create_minimal_repo(Path(tmp))
             # Create a second planned release
-            (
+            _emit_at(
                 repo
                 / ".aw"
                 / "records"
                 / "releases"
-                / "20260902-rel002-01-rel002-v2.release.md"
-            ).write_text(
-                RecordBuilder().release(
-                    id6="rel002",
-                    status="planned",
-                    version="2.0.0",
-                    summary="R2",
-                    text_only=True,
-                ),
-                encoding="utf-8",
+                / "20260902-rel002-01-rel002-v2.release.md",
+                "release",
+                id6="rel002",
+                status="planned",
+                version="2.0.0",
+                summary="R2",
             )
             bug_file = (
                 repo
@@ -1009,18 +1070,16 @@ class TestCheckEngineReleaseGate(unittest.TestCase):
                 / "open"
                 / "20260920-bug001-01-bug001-test-defect.backlog.md"
             )
-            bug_file.write_text(
-                RecordBuilder().backlog(
-                    id6="bug001",
-                    status="open",
-                    blocks_release="rel001",
-                    set="bug001",
-                    priority="medium",
-                    work_kind="bug",
-                    summary="Gated bug",
-                    text_only=True,
-                ),
-                encoding="utf-8",
+            _emit_at(
+                bug_file,
+                "backlog",
+                id6="bug001",
+                status="open",
+                blocks_release="rel001",
+                set="bug001",
+                priority="medium",
+                work_kind="bug",
+                summary="Gated bug",
             )
             plan_file = (
                 repo
@@ -1030,18 +1089,16 @@ class TestCheckEngineReleaseGate(unittest.TestCase):
                 / "pending"
                 / "20260920-plan01-01-plan01-fix-bug.ipd.md"
             )
-            plan_file.write_text(
-                RecordBuilder().plan(
-                    title="Fix bug",
-                    id6="plan01",
-                    status="approved",
-                    from_backlog="bug001",
-                    blocks_release="rel002",
-                    set="plan01",
-                    scope_paths="foo.py",
-                    text_only=True,
-                ),
-                encoding="utf-8",
+            _emit_at(
+                plan_file,
+                "plan",
+                title="Fix bug",
+                id6="plan01",
+                status="approved",
+                from_backlog="bug001",
+                blocks_release="rel002",
+                set="plan01",
+                scope_paths="foo.py",
             )
             findings = check_engine.check_release_gates(repo)
             rules = [d.rule for d in findings]
@@ -1059,21 +1116,17 @@ class TestCheckEngineReleaseGate(unittest.TestCase):
         with TemporaryDirectory() as tmp:
             repo = _create_minimal_repo(Path(tmp))
             # Create a second planned release so 'next' fails to resolve (ambiguous)
-            (
+            _emit_at(
                 repo
                 / ".aw"
                 / "records"
                 / "releases"
-                / "20260902-rel002-01-rel002-v2.release.md"
-            ).write_text(
-                RecordBuilder().release(
-                    id6="rel002",
-                    status="planned",
-                    version="2.0.0",
-                    summary="R2",
-                    text_only=True,
-                ),
-                encoding="utf-8",
+                / "20260902-rel002-01-rel002-v2.release.md",
+                "release",
+                id6="rel002",
+                status="planned",
+                version="2.0.0",
+                summary="R2",
             )
             bug_file = (
                 repo
@@ -1083,18 +1136,16 @@ class TestCheckEngineReleaseGate(unittest.TestCase):
                 / "open"
                 / "20260920-bug001-01-bug001-test-defect.backlog.md"
             )
-            bug_file.write_text(
-                RecordBuilder().backlog(
-                    id6="bug001",
-                    status="open",
-                    blocks_release="next",
-                    set="bug001",
-                    priority="medium",
-                    work_kind="bug",
-                    summary="Gated bug",
-                    text_only=True,
-                ),
-                encoding="utf-8",
+            _emit_at(
+                bug_file,
+                "backlog",
+                id6="bug001",
+                status="open",
+                blocks_release="next",
+                set="bug001",
+                priority="medium",
+                work_kind="bug",
+                summary="Gated bug",
             )
             plan_file = (
                 repo
@@ -1104,18 +1155,16 @@ class TestCheckEngineReleaseGate(unittest.TestCase):
                 / "pending"
                 / "20260920-plan01-01-plan01-fix-bug.ipd.md"
             )
-            plan_file.write_text(
-                RecordBuilder().plan(
-                    title="Fix bug",
-                    id6="plan01",
-                    status="approved",
-                    from_backlog="bug001",
-                    blocks_release="rel001",
-                    set="plan01",
-                    scope_paths="foo.py",
-                    text_only=True,
-                ),
-                encoding="utf-8",
+            _emit_at(
+                plan_file,
+                "plan",
+                title="Fix bug",
+                id6="plan01",
+                status="approved",
+                from_backlog="bug001",
+                blocks_release="rel001",
+                set="plan01",
+                scope_paths="foo.py",
             )
             findings = check_engine.check_release_gates(repo)
             rules = [d.rule for d in findings]
@@ -1141,21 +1190,21 @@ class TestCheckEngineReleaseGate(unittest.TestCase):
                 / "open"
                 / "20260920-bug001-01-bug001-test-defect.backlog.md"
             )
-            bug_file.write_text(
-                RecordBuilder().backlog(
-                    id6="bug001",
-                    status="open",
-                    blocks_release="next",
-                    set="bug001",
-                    priority="medium",
-                    work_kind="bug",
-                    summary="Gated bug",
-                    text_only=True,
-                ),
-                encoding="utf-8",
+            _emit_at(
+                bug_file,
+                "backlog",
+                id6="bug001",
+                status="open",
+                blocks_release="next",
+                set="bug001",
+                priority="medium",
+                work_kind="bug",
+                summary="Gated bug",
             )
             plan_name = "20260920-plan01-01-plan01-fix-bug.ipd.md"
-            plan_content = RecordBuilder().plan(
+            _emit_at(
+                main_repo / ".aw" / "records" / "plans" / "executed" / plan_name,
+                "plan",
                 title="Fix bug",
                 id6="plan01",
                 status="executed",
@@ -1163,14 +1212,18 @@ class TestCheckEngineReleaseGate(unittest.TestCase):
                 blocks_release="rel001",
                 set="plan01",
                 scope_paths="foo.py",
-                text_only=True,
             )
-            (
-                main_repo / ".aw" / "records" / "plans" / "executed" / plan_name
-            ).write_text(plan_content, encoding="utf-8")
-            (
-                coord_repo / ".aw" / "records" / "plans" / "executed" / plan_name
-            ).write_text(plan_content, encoding="utf-8")
+            _emit_at(
+                coord_repo / ".aw" / "records" / "plans" / "executed" / plan_name,
+                "plan",
+                title="Fix bug",
+                id6="plan01",
+                status="executed",
+                from_backlog="bug001",
+                blocks_release="rel001",
+                set="plan01",
+                scope_paths="foo.py",
+            )
             item = {
                 "id6": "plan01",
                 "configured_file": f".aw/records/plans/executed/{plan_name}",
@@ -1205,21 +1258,21 @@ class TestCheckEngineReleaseGate(unittest.TestCase):
                 / "open"
                 / "20260920-bug001-01-bug001-test-defect.backlog.md"
             )
-            bug_file.write_text(
-                RecordBuilder().backlog(
-                    id6="bug001",
-                    status="open",
-                    blocks_release="next",
-                    set="bug001",
-                    priority="medium",
-                    work_kind="bug",
-                    summary="Gated bug",
-                    text_only=True,
-                ),
-                encoding="utf-8",
+            _emit_at(
+                bug_file,
+                "backlog",
+                id6="bug001",
+                status="open",
+                blocks_release="next",
+                set="bug001",
+                priority="medium",
+                work_kind="bug",
+                summary="Gated bug",
             )
             plan_name = "20260920-plan01-01-plan01-fix-bug.ipd.md"
-            plan_content = RecordBuilder().plan(
+            _emit_at(
+                repo / ".aw" / "records" / "plans" / "executed" / plan_name,
+                "plan",
                 title="Fix bug",
                 id6="plan01",
                 status="executed",
@@ -1227,10 +1280,6 @@ class TestCheckEngineReleaseGate(unittest.TestCase):
                 blocks_release="rel001",
                 set="plan01",
                 scope_paths="foo.py",
-                text_only=True,
-            )
-            (repo / ".aw" / "records" / "plans" / "executed" / plan_name).write_text(
-                plan_content, encoding="utf-8"
             )
             item = {
                 "id6": "plan01",
@@ -1295,18 +1344,16 @@ class TestCheckEngineReleaseGate(unittest.TestCase):
                 / "open"
                 / "20260920-bug001-01-bug001-test-defect.backlog.md"
             )
-            bug_file.write_text(
-                RecordBuilder().backlog(
-                    id6="bug001",
-                    status="open",
-                    blocks_release="next",
-                    set="bug001",
-                    priority="medium",
-                    work_kind="bug",
-                    summary="Gated bug",
-                    text_only=True,
-                ),
-                encoding="utf-8",
+            _emit_at(
+                bug_file,
+                "backlog",
+                id6="bug001",
+                status="open",
+                blocks_release="next",
+                set="bug001",
+                priority="medium",
+                work_kind="bug",
+                summary="Gated bug",
             )
             pending_plan = (
                 repo
@@ -1316,18 +1363,16 @@ class TestCheckEngineReleaseGate(unittest.TestCase):
                 / "pending"
                 / "20260920-plan01-01-plan01-fix-bug.ipd.md"
             )
-            pending_plan.write_text(
-                RecordBuilder().plan(
-                    title="Fix bug",
-                    id6="plan01",
-                    status="approved",
-                    from_backlog="bug001",
-                    blocks_release="next",
-                    set="plan01",
-                    scope_paths="foo.py",
-                    text_only=True,
-                ),
-                encoding="utf-8",
+            _emit_at(
+                pending_plan,
+                "plan",
+                title="Fix bug",
+                id6="plan01",
+                status="approved",
+                from_backlog="bug001",
+                blocks_release="next",
+                set="plan01",
+                scope_paths="foo.py",
             )
             # 1. With pending plan: warning remedies using graduated
             warns = check_engine.release_gate_warnings(repo)
@@ -1346,18 +1391,16 @@ class TestCheckEngineReleaseGate(unittest.TestCase):
                 / "executed"
                 / "20260920-plan01-01-plan01-fix-bug.ipd.md"
             )
-            exec_plan.write_text(
-                RecordBuilder().plan(
-                    title="Fix bug",
-                    id6="plan01",
-                    status="executed",
-                    from_backlog="bug001",
-                    blocks_release="next",
-                    set="plan01",
-                    scope_paths="foo.py",
-                    text_only=True,
-                ),
-                encoding="utf-8",
+            _emit_at(
+                exec_plan,
+                "plan",
+                title="Fix bug",
+                id6="plan01",
+                status="executed",
+                from_backlog="bug001",
+                blocks_release="next",
+                set="plan01",
+                scope_paths="foo.py",
             )
             # 2. With executed plan: warning remedies using --status done
             warns2 = check_engine.release_gate_warnings(repo)
@@ -1378,18 +1421,16 @@ class TestCheckEngineReleaseGate(unittest.TestCase):
                 / "open"
                 / "20260920-bug001-01-bug001-test-defect.backlog.md"
             )
-            bug_file.write_text(
-                RecordBuilder().backlog(
-                    id6="bug001",
-                    status="open",
-                    blocks_release="next",
-                    set="bug001",
-                    priority="medium",
-                    work_kind="bug",
-                    summary="Gated bug",
-                    text_only=True,
-                ),
-                encoding="utf-8",
+            _emit_at(
+                bug_file,
+                "backlog",
+                id6="bug001",
+                status="open",
+                blocks_release="next",
+                set="bug001",
+                priority="medium",
+                work_kind="bug",
+                summary="Gated bug",
             )
             exec_plan = (
                 repo
@@ -1399,18 +1440,16 @@ class TestCheckEngineReleaseGate(unittest.TestCase):
                 / "executed"
                 / "20260920-plan01-01-plan01-fix-bug.ipd.md"
             )
-            exec_plan.write_text(
-                RecordBuilder().plan(
-                    title="Fix bug 1",
-                    id6="plan01",
-                    status="executed",
-                    from_backlog="bug001",
-                    blocks_release="next",
-                    set="plan01",
-                    scope_paths="foo.py",
-                    text_only=True,
-                ),
-                encoding="utf-8",
+            _emit_at(
+                exec_plan,
+                "plan",
+                title="Fix bug 1",
+                id6="plan01",
+                status="executed",
+                from_backlog="bug001",
+                blocks_release="next",
+                set="plan01",
+                scope_paths="foo.py",
             )
             pend_plan = (
                 repo
@@ -1420,18 +1459,16 @@ class TestCheckEngineReleaseGate(unittest.TestCase):
                 / "pending"
                 / "20260920-plan02-01-plan02-fix-bug.ipd.md"
             )
-            pend_plan.write_text(
-                RecordBuilder().plan(
-                    title="Fix bug 2",
-                    id6="plan02",
-                    status="approved",
-                    from_backlog="bug001",
-                    blocks_release="next",
-                    set="plan02",
-                    scope_paths="bar.py",
-                    text_only=True,
-                ),
-                encoding="utf-8",
+            _emit_at(
+                pend_plan,
+                "plan",
+                title="Fix bug 2",
+                id6="plan02",
+                status="approved",
+                from_backlog="bug001",
+                blocks_release="next",
+                set="plan02",
+                scope_paths="bar.py",
             )
 
             # 1. Mixed executed + pending plans: advises graduated, NOT done
@@ -1453,18 +1490,16 @@ class TestCheckEngineReleaseGate(unittest.TestCase):
                 / "executed"
                 / "20260920-plan02-01-plan02-fix-bug.ipd.md"
             )
-            exec_plan2.write_text(
-                RecordBuilder().plan(
-                    title="Fix bug 2",
-                    id6="plan02",
-                    status="executed",
-                    from_backlog="bug001",
-                    blocks_release="next",
-                    set="plan02",
-                    scope_paths="bar.py",
-                    text_only=True,
-                ),
-                encoding="utf-8",
+            _emit_at(
+                exec_plan2,
+                "plan",
+                title="Fix bug 2",
+                id6="plan02",
+                status="executed",
+                from_backlog="bug001",
+                blocks_release="next",
+                set="plan02",
+                scope_paths="bar.py",
             )
             warns2 = check_engine.release_gate_warnings(repo)
             self.assertEqual(len(warns2), 1)
@@ -1485,18 +1520,16 @@ class TestCheckEngineReleaseGate(unittest.TestCase):
                 / "open"
                 / "20260920-bug001-01-bug001-test-defect.backlog.md"
             )
-            bug_file.write_text(
-                RecordBuilder().backlog(
-                    id6="bug001",
-                    status="open",
-                    blocks_release="next",
-                    set="bug001",
-                    priority="medium",
-                    work_kind="bug",
-                    summary="Gated bug",
-                    text_only=True,
-                ),
-                encoding="utf-8",
+            _emit_at(
+                bug_file,
+                "backlog",
+                id6="bug001",
+                status="open",
+                blocks_release="next",
+                set="bug001",
+                priority="medium",
+                work_kind="bug",
+                summary="Gated bug",
             )
             exec_plan = (
                 repo
@@ -1506,18 +1539,16 @@ class TestCheckEngineReleaseGate(unittest.TestCase):
                 / "executed"
                 / "20260920-plan01-01-plan01-fix-bug.ipd.md"
             )
-            exec_plan.write_text(
-                RecordBuilder().plan(
-                    title="Fix bug 1",
-                    id6="plan01",
-                    status="executed",
-                    from_backlog="bug001",
-                    blocks_release="next",
-                    set="plan01",
-                    scope_paths="foo.py",
-                    text_only=True,
-                ),
-                encoding="utf-8",
+            _emit_at(
+                exec_plan,
+                "plan",
+                title="Fix bug 1",
+                id6="plan01",
+                status="executed",
+                from_backlog="bug001",
+                blocks_release="next",
+                set="plan01",
+                scope_paths="foo.py",
             )
             pend_plan = (
                 repo
@@ -1527,17 +1558,15 @@ class TestCheckEngineReleaseGate(unittest.TestCase):
                 / "pending"
                 / "20260920-plan02-01-plan02-fix-bug.ipd.md"
             )
-            pend_plan.write_text(
-                RecordBuilder().plan(
-                    title="Fix bug 2",
-                    id6="plan02",
-                    status="approved",
-                    from_backlog="bug001",
-                    set="plan02",
-                    scope_paths="bar.py",
-                    text_only=True,
-                ),
-                encoding="utf-8",
+            _emit_at(
+                pend_plan,
+                "plan",
+                title="Fix bug 2",
+                id6="plan02",
+                status="approved",
+                from_backlog="bug001",
+                set="plan02",
+                scope_paths="bar.py",
             )
 
             warns = check_engine.release_gate_warnings(repo)
@@ -1610,12 +1639,7 @@ class TestCheckEngineReleaseGate(unittest.TestCase):
                         / "approved"
                         / "20260901-spc001-01-spc001-v1.spec.md"
                     )
-                    spec_file.write_text(
-                        RecordBuilder().spec(
-                            id6="spc001", status="approved", text_only=True
-                        ),
-                        encoding="utf-8",
-                    )
+                    _emit_at(spec_file, "spec", id6="spc001", status="approved")
                     plan_file = (
                         repo
                         / ".aw"
@@ -1624,17 +1648,15 @@ class TestCheckEngineReleaseGate(unittest.TestCase):
                         / "pending"
                         / "20260901-pln001-01-pln001-test.ipd.md"
                     )
-                    plan_file.write_text(
-                        RecordBuilder().plan(
-                            title="Test",
-                            id6="pln001",
-                            status="approved",
-                            from_spec=sentinel,
-                            set="pln001",
-                            scope_paths="foo.py",
-                            text_only=True,
-                        ),
-                        encoding="utf-8",
+                    _emit_at(
+                        plan_file,
+                        "plan",
+                        title="Test",
+                        id6="pln001",
+                        status="approved",
+                        from_spec=sentinel,
+                        set="pln001",
+                        scope_paths="foo.py",
                     )
                     findings = check_engine.check_from_spec_dangling(repo)
                     dangling = [
@@ -1655,17 +1677,15 @@ class TestCheckEngineReleaseGate(unittest.TestCase):
                 / "pending"
                 / "20260901-pln001-01-pln001-test.ipd.md"
             )
-            plan_file.write_text(
-                RecordBuilder().plan(
-                    title="Test",
-                    id6="pln001",
-                    status="approved",
-                    from_backlog="zz9zz9",
-                    set="pln001",
-                    scope_paths="foo.py",
-                    text_only=True,
-                ),
-                encoding="utf-8",
+            _emit_at(
+                plan_file,
+                "plan",
+                title="Test",
+                id6="pln001",
+                status="approved",
+                from_backlog="zz9zz9",
+                set="pln001",
+                scope_paths="foo.py",
             )
             findings = check_engine.check_release_gates(repo)
             dangling = [d for d in findings if d.rule == "check.from-backlog-dangling"]
@@ -1680,10 +1700,7 @@ class TestCheckEngineReleaseGate(unittest.TestCase):
                 / "approved"
                 / "20260901-spc001-01-spc001-v1.spec.md"
             )
-            spec_file.write_text(
-                RecordBuilder().spec(id6="spc001", status="approved", text_only=True),
-                encoding="utf-8",
-            )
+            _emit_at(spec_file, "spec", id6="spc001", status="approved")
             plan_file2 = (
                 repo
                 / ".aw"
@@ -1692,17 +1709,15 @@ class TestCheckEngineReleaseGate(unittest.TestCase):
                 / "pending"
                 / "20260901-pln002-01-pln002-test.ipd.md"
             )
-            plan_file2.write_text(
-                RecordBuilder().plan(
-                    title="Test",
-                    id6="pln002",
-                    status="approved",
-                    from_spec="zz9zz9",
-                    set="pln002",
-                    scope_paths="foo.py",
-                    text_only=True,
-                ),
-                encoding="utf-8",
+            _emit_at(
+                plan_file2,
+                "plan",
+                title="Test",
+                id6="pln002",
+                status="approved",
+                from_spec="zz9zz9",
+                set="pln002",
+                scope_paths="foo.py",
             )
             spec_findings = check_engine.check_from_spec_dangling(repo)
             spec_dangling = [
@@ -1727,12 +1742,7 @@ class TestCheckEngineReleaseGate(unittest.TestCase):
                     / "approved"
                     / "20260901-spc001-01-spc001-v1.spec.md"
                 )
-                spec_file.write_text(
-                    RecordBuilder().spec(
-                        id6="spc001", status="approved", text_only=True
-                    ),
-                    encoding="utf-8",
-                )
+                _emit_at(spec_file, "spec", id6="spc001", status="approved")
                 plan_bkl_text = RecordBuilder().plan(
                     title="Test",
                     id6="plnbkl",
@@ -1760,17 +1770,15 @@ class TestCheckEngineReleaseGate(unittest.TestCase):
                     / "pending"
                     / "20260901-plnspc-01-plnspc-test.ipd.md"
                 )
-                plan_spc_file.write_text(
-                    RecordBuilder().plan(
-                        title="Test",
-                        id6="plnspc",
-                        status="approved",
-                        from_spec=sentinel,
-                        set="plnspc",
-                        scope_paths="foo.py",
-                        text_only=True,
-                    ),
-                    encoding="utf-8",
+                _emit_at(
+                    plan_spc_file,
+                    "plan",
+                    title="Test",
+                    id6="plnspc",
+                    status="approved",
+                    from_spec=sentinel,
+                    set="plnspc",
+                    scope_paths="foo.py",
                 )
 
                 # 1. runner_shared._read_from_backlog
@@ -1866,19 +1874,17 @@ class TestCheckEngineReleaseGate(unittest.TestCase):
                 / "open"
                 / "20260920-bug002-01-bug002-exempt-bug.backlog.md"
             )
-            bug_file.write_text(
-                RecordBuilder().backlog(
-                    id6="bug002",
-                    status="open",
-                    set="bug002",
-                    priority="medium",
-                    work_kind="bug",
-                    summary="Live exempt bug",
-                    release_exempt_kind="decision",
-                    release_exempt_ref="D42",
-                    text_only=True,
-                ),
-                encoding="utf-8",
+            _emit_at(
+                bug_file,
+                "backlog",
+                id6="bug002",
+                status="open",
+                set="bug002",
+                priority="medium",
+                work_kind="bug",
+                summary="Live exempt bug",
+                release_exempt_kind="decision",
+                release_exempt_ref="D42",
             )
             findings = check_engine.check_release_gates(repo)
             rules = [d.rule for d in findings]
@@ -1897,19 +1903,17 @@ class TestCheckEngineReleaseGate(unittest.TestCase):
                 / "open"
                 / "20260920-bug003-01-bug003-bad-exempt-bug.backlog.md"
             )
-            bug_file.write_text(
-                RecordBuilder().backlog(
-                    id6="bug003",
-                    status="open",
-                    set="bug003",
-                    priority="medium",
-                    work_kind="bug",
-                    summary="Live bad exempt bug",
-                    release_exempt_kind="decision",
-                    release_exempt_ref="garbage",
-                    text_only=True,
-                ),
-                encoding="utf-8",
+            _emit_at(
+                bug_file,
+                "backlog",
+                id6="bug003",
+                status="open",
+                set="bug003",
+                priority="medium",
+                work_kind="bug",
+                summary="Live bad exempt bug",
+                release_exempt_kind="decision",
+                release_exempt_ref="garbage",
             )
             findings = check_engine.check_release_gates(repo)
             rules = [d.rule for d in findings]
@@ -1927,18 +1931,16 @@ class TestCheckEngineReleaseGate(unittest.TestCase):
                 / "open"
                 / "20260920-bug004-01-bug004-dash-bug.backlog.md"
             )
-            bug_file.write_text(
-                RecordBuilder().backlog(
-                    id6="bug004",
-                    status="open",
-                    set="bug004",
-                    priority="medium",
-                    work_kind="bug",
-                    summary="Live dash bug",
-                    blocks_release="-",
-                    text_only=True,
-                ),
-                encoding="utf-8",
+            _emit_at(
+                bug_file,
+                "backlog",
+                id6="bug004",
+                status="open",
+                set="bug004",
+                priority="medium",
+                work_kind="bug",
+                summary="Live dash bug",
+                blocks_release="-",
             )
             findings = check_engine.check_release_gates(repo)
             rules = [d.rule for d in findings]
@@ -1970,19 +1972,17 @@ class TestCheckEngineReleaseGate(unittest.TestCase):
                 / "done"
                 / "20261001-item01-01-item01-done-bug.backlog.md"
             )
-            done_file.write_text(
-                RecordBuilder().backlog(
-                    id6="item01",
-                    status="done",
-                    blocks_release="next",
-                    set="item01",
-                    priority="medium",
-                    work_kind="feature",
-                    summary="Closed without gate handoff",
-                    history=["- 2026-10-01 done (aw set): status set to done"],
-                    text_only=True,
-                ),
-                encoding="utf-8",
+            _emit_at(
+                done_file,
+                "backlog",
+                id6="item01",
+                status="done",
+                blocks_release="next",
+                set="item01",
+                priority="medium",
+                work_kind="feature",
+                summary="Closed without gate handoff",
+                history=["- 2026-10-01 done (aw set): status set to done"],
             )
             subprocess.run(["git", "-C", str(repo), "add", "--", "."], check=True)
             subprocess.run(
@@ -2019,19 +2019,17 @@ class TestCheckEngineReleaseGate(unittest.TestCase):
                 / "done"
                 / "20260920-item01-01-item01-done-bug.backlog.md"
             )
-            done_file.write_text(
-                RecordBuilder().backlog(
-                    id6="item01",
-                    status="done",
-                    blocks_release="next",
-                    set="item01",
-                    priority="medium",
-                    work_kind="feature",
-                    summary="Closed without gate handoff",
-                    history=["- 2026-09-30 done (aw set): status set to done"],
-                    text_only=True,
-                ),
-                encoding="utf-8",
+            _emit_at(
+                done_file,
+                "backlog",
+                id6="item01",
+                status="done",
+                blocks_release="next",
+                set="item01",
+                priority="medium",
+                work_kind="feature",
+                summary="Closed without gate handoff",
+                history=["- 2026-09-30 done (aw set): status set to done"],
             )
             subprocess.run(["git", "-C", str(repo), "add", "--", "."], check=True)
             subprocess.run(
@@ -2062,19 +2060,17 @@ class TestCheckEngineReleaseGate(unittest.TestCase):
                 / "done"
                 / "20261001-item01-01-item01-done-bug.backlog.md"
             )
-            done_file.write_text(
-                RecordBuilder().backlog(
-                    id6="item01",
-                    status="done",
-                    blocks_release="next",
-                    set="item01",
-                    priority="medium",
-                    work_kind="feature",
-                    summary="Closed without gate handoff",
-                    history=["- 2026-10-01 done (aw set): status set to done"],
-                    text_only=True,
-                ),
-                encoding="utf-8",
+            _emit_at(
+                done_file,
+                "backlog",
+                id6="item01",
+                status="done",
+                blocks_release="next",
+                set="item01",
+                priority="medium",
+                work_kind="feature",
+                summary="Closed without gate handoff",
+                history=["- 2026-10-01 done (aw set): status set to done"],
             )
             subprocess.run(["git", "-C", str(repo), "add", "--", "."], check=True)
             subprocess.run(
@@ -2111,19 +2107,17 @@ class TestCheckEngineReleaseGate(unittest.TestCase):
                 / "done"
                 / "20261001-item01-01-item01-done-bug.backlog.md"
             )
-            done_file.write_text(
-                RecordBuilder().backlog(
-                    id6="item01",
-                    status="done",
-                    blocks_release="next",
-                    set="item01",
-                    priority="medium",
-                    work_kind="feature",
-                    summary="Closed with gate handoff",
-                    history=["- 2026-10-01 done (aw set): status set to done"],
-                    text_only=True,
-                ),
-                encoding="utf-8",
+            _emit_at(
+                done_file,
+                "backlog",
+                id6="item01",
+                status="done",
+                blocks_release="next",
+                set="item01",
+                priority="medium",
+                work_kind="feature",
+                summary="Closed with gate handoff",
+                history=["- 2026-10-01 done (aw set): status set to done"],
             )
             carrier_file = (
                 repo
@@ -2133,17 +2127,15 @@ class TestCheckEngineReleaseGate(unittest.TestCase):
                 / "executed"
                 / "20261001-plan01-01-plan01-fix-bug.ipd.md"
             )
-            carrier_file.write_text(
-                RecordBuilder().plan(
-                    title="Fix bug",
-                    id6="plan01",
-                    status="executed",
-                    blocks_release="next",
-                    from_backlog="item01",
-                    set="item01",
-                    text_only=True,
-                ),
-                encoding="utf-8",
+            _emit_at(
+                carrier_file,
+                "plan",
+                title="Fix bug",
+                id6="plan01",
+                status="executed",
+                blocks_release="next",
+                from_backlog="item01",
+                set="item01",
             )
             subprocess.run(["git", "-C", str(repo), "add", "--", "."], check=True)
             subprocess.run(
@@ -2191,19 +2183,17 @@ class TestCheckEngineReleaseGate(unittest.TestCase):
                 / "done"
                 / "20261001-item01-01-item01-done-bug.backlog.md"
             )
-            done_file.write_text(
-                RecordBuilder().backlog(
-                    id6="item01",
-                    status="done",
-                    blocks_release="next",
-                    set="item01",
-                    priority="medium",
-                    work_kind="feature",
-                    summary="Closed without gate handoff",
-                    history=["- 2026-10-01 done (aw set): status set to done"],
-                    text_only=True,
-                ),
-                encoding="utf-8",
+            _emit_at(
+                done_file,
+                "backlog",
+                id6="item01",
+                status="done",
+                blocks_release="next",
+                set="item01",
+                priority="medium",
+                work_kind="feature",
+                summary="Closed without gate handoff",
+                history=["- 2026-10-01 done (aw set): status set to done"],
             )
             subprocess.run(["git", "-C", str(repo), "add", "--", "."], check=True)
             subprocess.run(
@@ -2274,19 +2264,17 @@ class TestCheckEngineReleaseGate(unittest.TestCase):
                 / "done"
                 / "20261001-item01-01-item01-done-bug.backlog.md"
             )
-            done_file.write_text(
-                RecordBuilder().backlog(
-                    id6="item01",
-                    status="done",
-                    blocks_release="next",
-                    set="item01",
-                    priority="medium",
-                    work_kind="feature",
-                    summary="Closed without gate handoff",
-                    history=["- 2026-10-01 done (aw set): status set to done"],
-                    text_only=True,
-                ),
-                encoding="utf-8",
+            _emit_at(
+                done_file,
+                "backlog",
+                id6="item01",
+                status="done",
+                blocks_release="next",
+                set="item01",
+                priority="medium",
+                work_kind="feature",
+                summary="Closed without gate handoff",
+                history=["- 2026-10-01 done (aw set): status set to done"],
             )
             # Item is on disk and also STAGED in git index
             subprocess.run(["git", "-C", str(repo), "add", "--", "."], check=True)
@@ -2332,19 +2320,17 @@ class TestCheckEngineReleaseGate(unittest.TestCase):
                 / "done"
                 / "20260920-item01-01-item01-done-bug.backlog.md"
             )
-            done_file.write_text(
-                RecordBuilder().backlog(
-                    id6="item01",
-                    status="done",
-                    blocks_release="next",
-                    set="item01",
-                    priority="medium",
-                    work_kind="bug",
-                    summary="Pre-cutover close without handoff",
-                    history=["- 2026-09-20 done (aw set): status set to done"],
-                    text_only=True,
-                ),
-                encoding="utf-8",
+            _emit_at(
+                done_file,
+                "backlog",
+                id6="item01",
+                status="done",
+                blocks_release="next",
+                set="item01",
+                priority="medium",
+                work_kind="bug",
+                summary="Pre-cutover close without handoff",
+                history=["- 2026-09-20 done (aw set): status set to done"],
             )
             subprocess.run(["git", "-C", str(repo), "add", "--", "."], check=True)
             subprocess.run(
@@ -2386,19 +2372,17 @@ class TestCheckEngineReleaseGate(unittest.TestCase):
                 / "done"
                 / "20260920-item01-01-item01-done-bug.backlog.md"
             )
-            done_file.write_text(
-                RecordBuilder().backlog(
-                    id6="item01",
-                    status="done",
-                    blocks_release="next",
-                    set="item01",
-                    priority="medium",
-                    work_kind="bug",
-                    summary="Pre-cutover close without handoff",
-                    history=["- 2026-09-20 done (aw set): status set to done"],
-                    text_only=True,
-                ),
-                encoding="utf-8",
+            _emit_at(
+                done_file,
+                "backlog",
+                id6="item01",
+                status="done",
+                blocks_release="next",
+                set="item01",
+                priority="medium",
+                work_kind="bug",
+                summary="Pre-cutover close without handoff",
+                history=["- 2026-09-20 done (aw set): status set to done"],
             )
             subprocess.run(["git", "-C", str(repo), "add", "--", "."], check=True)
             subprocess.run(
@@ -2442,19 +2426,17 @@ class TestCheckEngineReleaseGate(unittest.TestCase):
                 / "done"
                 / "20261005-item01-01-item01-done-bug.backlog.md"
             )
-            done_file.write_text(
-                RecordBuilder().backlog(
-                    id6="item01",
-                    status="done",
-                    blocks_release="next",
-                    set="item01",
-                    priority="medium",
-                    work_kind="bug",
-                    summary="Post-cutover close without handoff",
-                    history=["- 2026-10-05 done (aw set): status set to done"],
-                    text_only=True,
-                ),
-                encoding="utf-8",
+            _emit_at(
+                done_file,
+                "backlog",
+                id6="item01",
+                status="done",
+                blocks_release="next",
+                set="item01",
+                priority="medium",
+                work_kind="bug",
+                summary="Post-cutover close without handoff",
+                history=["- 2026-10-05 done (aw set): status set to done"],
             )
             subprocess.run(["git", "-C", str(repo), "add", "--", "."], check=True)
             subprocess.run(
@@ -2492,26 +2474,27 @@ class TestCheckEngineReleaseGate(unittest.TestCase):
                 / "done"
                 / "item01-done-bug.backlog.md"
             )
-            done_file.write_text(
-                RecordBuilder().backlog(
-                    id6="item01",
-                    status="done",
-                    blocks_release="next",
-                    set="item01",
-                    priority="medium",
-                    work_kind="bug",
-                    summary="Undatable close",
-                    history=["- done (aw set): status set to done"],
-                    text_only=True,
-                ),
-                encoding="utf-8",
+            _emit_at(
+                done_file,
+                "backlog",
+                id6="item01",
+                status="done",
+                blocks_release="next",
+                set="item01",
+                priority="medium",
+                work_kind="bug",
+                summary="Undatable close",
+                history=["- done (aw set): status set to done"],
             )
             subprocess.run(["git", "-C", str(repo), "add", "--", "."], check=True)
             subprocess.run(
                 ["git", "-C", str(repo), "commit", "-m", "commit done item"], check=True
             )
 
-            findings = check_engine.check_release_gates(repo, grandfathered=True)
+            from agent_workflows import artifact_meta as _meta
+
+            with mock.patch.object(_meta, "history", return_value=[]):
+                findings = check_engine.check_release_gates(repo, grandfathered=True)
             rules = [d.rule for d in findings]
             self.assertIn("check.blocking-close-grandfathered", rules)
             self.assertNotIn("check.blocking-item-closed-without-gate", rules)
@@ -2547,18 +2530,16 @@ class TestCheckEngineReleaseGate(unittest.TestCase):
                 / "done"
                 / "20260920-item01-01-item01-done-feat.backlog.md"
             )
-            done_file.write_text(
-                RecordBuilder().backlog(
-                    id6="item01",
-                    status="done",
-                    set="item01",
-                    priority="medium",
-                    work_kind="feature",
-                    summary="Ungated feature",
-                    history=["- 2026-09-20 done (aw set): status set to done"],
-                    text_only=True,
-                ),
-                encoding="utf-8",
+            _emit_at(
+                done_file,
+                "backlog",
+                id6="item01",
+                status="done",
+                set="item01",
+                priority="medium",
+                work_kind="feature",
+                summary="Ungated feature",
+                history=["- 2026-09-20 done (aw set): status set to done"],
             )
             subprocess.run(["git", "-C", str(repo), "add", "--", "."], check=True)
             subprocess.run(
@@ -2594,19 +2575,17 @@ class TestCheckEngineReleaseGate(unittest.TestCase):
                 / "done"
                 / "20260920-item01-01-item01-done-bug.backlog.md"
             )
-            done_file.write_text(
-                RecordBuilder().backlog(
-                    id6="item01",
-                    status="done",
-                    blocks_release="next",
-                    set="item01",
-                    priority="medium",
-                    work_kind="bug",
-                    summary="Pre-cutover bug with executed carrier",
-                    history=["- 2026-09-20 done (aw set): status set to done"],
-                    text_only=True,
-                ),
-                encoding="utf-8",
+            _emit_at(
+                done_file,
+                "backlog",
+                id6="item01",
+                status="done",
+                blocks_release="next",
+                set="item01",
+                priority="medium",
+                work_kind="bug",
+                summary="Pre-cutover bug with executed carrier",
+                history=["- 2026-09-20 done (aw set): status set to done"],
             )
             carrier_file = (
                 repo
@@ -2616,17 +2595,15 @@ class TestCheckEngineReleaseGate(unittest.TestCase):
                 / "executed"
                 / "20260920-plan01-01-plan01-fix-bug.ipd.md"
             )
-            carrier_file.write_text(
-                RecordBuilder().plan(
-                    title="Fix bug",
-                    id6="plan01",
-                    status="executed",
-                    blocks_release="next",
-                    from_backlog="item01",
-                    set="item01",
-                    text_only=True,
-                ),
-                encoding="utf-8",
+            _emit_at(
+                carrier_file,
+                "plan",
+                title="Fix bug",
+                id6="plan01",
+                status="executed",
+                blocks_release="next",
+                from_backlog="item01",
+                set="item01",
             )
             subprocess.run(["git", "-C", str(repo), "add", "--", "."], check=True)
             subprocess.run(
@@ -2670,19 +2647,17 @@ class TestCheckEngineReleaseGate(unittest.TestCase):
                 / "done"
                 / "20260920-item01-01-item01-done-bug.backlog.md"
             )
-            done_file.write_text(
-                RecordBuilder().backlog(
-                    id6="item01",
-                    status="done",
-                    blocks_release="next",
-                    set="item01",
-                    priority="medium",
-                    work_kind="bug",
-                    summary="Pre-cutover bug staged in commit",
-                    history=["- 2026-09-20 done (aw set): status set to done"],
-                    text_only=True,
-                ),
-                encoding="utf-8",
+            _emit_at(
+                done_file,
+                "backlog",
+                id6="item01",
+                status="done",
+                blocks_release="next",
+                set="item01",
+                priority="medium",
+                work_kind="bug",
+                summary="Pre-cutover bug staged in commit",
+                history=["- 2026-09-20 done (aw set): status set to done"],
             )
             # Item is staged in git index
             subprocess.run(["git", "-C", str(repo), "add", "--", "."], check=True)
@@ -2719,19 +2694,17 @@ class TestCheckEngineReleaseGate(unittest.TestCase):
                 / "done"
                 / "20260920-item01-01-item01-no-carrier.backlog.md"
             )
-            done_a.write_text(
-                RecordBuilder().backlog(
-                    id6="item01",
-                    status="done",
-                    blocks_release="next",
-                    set="item01",
-                    priority="medium",
-                    work_kind="bug",
-                    summary="No carrier",
-                    history=["- 2026-09-20 done (aw set): status set to done"],
-                    text_only=True,
-                ),
-                encoding="utf-8",
+            _emit_at(
+                done_a,
+                "backlog",
+                id6="item01",
+                status="done",
+                blocks_release="next",
+                set="item01",
+                priority="medium",
+                work_kind="bug",
+                summary="No carrier",
+                history=["- 2026-09-20 done (aw set): status set to done"],
             )
             # Item B: carrier present but pending (not executed)
             done_b = (
@@ -2742,19 +2715,17 @@ class TestCheckEngineReleaseGate(unittest.TestCase):
                 / "done"
                 / "20260921-item02-01-item02-pending-carrier.backlog.md"
             )
-            done_b.write_text(
-                RecordBuilder().backlog(
-                    id6="item02",
-                    status="done",
-                    blocks_release="next",
-                    set="item02",
-                    priority="medium",
-                    work_kind="bug",
-                    summary="Pending carrier",
-                    history=["- 2026-09-21 done (aw set): status set to done"],
-                    text_only=True,
-                ),
-                encoding="utf-8",
+            _emit_at(
+                done_b,
+                "backlog",
+                id6="item02",
+                status="done",
+                blocks_release="next",
+                set="item02",
+                priority="medium",
+                work_kind="bug",
+                summary="Pending carrier",
+                history=["- 2026-09-21 done (aw set): status set to done"],
             )
             carrier_b = (
                 repo
@@ -2764,17 +2735,15 @@ class TestCheckEngineReleaseGate(unittest.TestCase):
                 / "pending"
                 / "20260921-plan02-01-plan02-pending.ipd.md"
             )
-            carrier_b.write_text(
-                RecordBuilder().plan(
-                    title="Pending carrier",
-                    id6="plan02",
-                    blocks_release="next",
-                    from_backlog="item02",
-                    set="item02",
-                    raw_fields={"Status": "pending"},
-                    text_only=True,
-                ),
-                encoding="utf-8",
+            _emit_at(
+                carrier_b,
+                "plan",
+                title="Pending carrier",
+                id6="plan02",
+                blocks_release="next",
+                from_backlog="item02",
+                set="item02",
+                raw_fields={"Status": "pending"},
             )
             subprocess.run(["git", "-C", str(repo), "add", "--", "."], check=True)
             subprocess.run(
@@ -2836,19 +2805,17 @@ class TestCheckEngineReleaseGate(unittest.TestCase):
                 / "done"
                 / "20260920-item01-01-item01-sibling-carrier.backlog.md"
             )
-            done_file.write_text(
-                RecordBuilder().backlog(
-                    id6="item01",
-                    status="done",
-                    blocks_release="next",
-                    set="item01",
-                    priority="medium",
-                    work_kind="bug",
-                    summary="Sibling carrier item",
-                    history=["- 2026-09-20 done (aw set): status set to done"],
-                    text_only=True,
-                ),
-                encoding="utf-8",
+            _emit_at(
+                done_file,
+                "backlog",
+                id6="item01",
+                status="done",
+                blocks_release="next",
+                set="item01",
+                priority="medium",
+                work_kind="bug",
+                summary="Sibling carrier item",
+                history=["- 2026-09-20 done (aw set): status set to done"],
             )
             carrier_exec = (
                 repo
@@ -2858,17 +2825,15 @@ class TestCheckEngineReleaseGate(unittest.TestCase):
                 / "executed"
                 / "20260920-plan01-01-plan01-executed.ipd.md"
             )
-            carrier_exec.write_text(
-                RecordBuilder().plan(
-                    title="Executed carrier",
-                    id6="plan01",
-                    status="executed",
-                    blocks_release="next",
-                    from_backlog="item01",
-                    set="item01",
-                    text_only=True,
-                ),
-                encoding="utf-8",
+            _emit_at(
+                carrier_exec,
+                "plan",
+                title="Executed carrier",
+                id6="plan01",
+                status="executed",
+                blocks_release="next",
+                from_backlog="item01",
+                set="item01",
             )
             carrier_pend = (
                 repo
@@ -2878,16 +2843,14 @@ class TestCheckEngineReleaseGate(unittest.TestCase):
                 / "pending"
                 / "20260921-plan02-01-plan02-pending.ipd.md"
             )
-            carrier_pend.write_text(
-                RecordBuilder().plan(
-                    title="Pending carrier",
-                    id6="plan02",
-                    from_backlog="item01",
-                    set="item01",
-                    raw_fields={"Status": "pending"},
-                    text_only=True,
-                ),
-                encoding="utf-8",
+            _emit_at(
+                carrier_pend,
+                "plan",
+                title="Pending carrier",
+                id6="plan02",
+                from_backlog="item01",
+                set="item01",
+                raw_fields={"Status": "pending"},
             )
             subprocess.run(["git", "-C", str(repo), "add", "--", "."], check=True)
             subprocess.run(
@@ -2931,19 +2894,17 @@ class TestCheckEngineReleaseGate(unittest.TestCase):
                 / "done"
                 / "20260920-item01-01-item01-done-bug.backlog.md"
             )
-            done_file.write_text(
-                RecordBuilder().backlog(
-                    id6="item01",
-                    status="done",
-                    blocks_release="next",
-                    set="item01",
-                    priority="medium",
-                    work_kind="bug",
-                    summary="No cutover configured",
-                    history=["- 2026-09-20 done (aw set): status set to done"],
-                    text_only=True,
-                ),
-                encoding="utf-8",
+            _emit_at(
+                done_file,
+                "backlog",
+                id6="item01",
+                status="done",
+                blocks_release="next",
+                set="item01",
+                priority="medium",
+                work_kind="bug",
+                summary="No cutover configured",
+                history=["- 2026-09-20 done (aw set): status set to done"],
             )
             subprocess.run(["git", "-C", str(repo), "add", "--", "."], check=True)
             subprocess.run(
@@ -2982,19 +2943,17 @@ class TestCheckEngineReleaseGate(unittest.TestCase):
                 / "done"
                 / "20260920-item01-01-item01-done-bug.backlog.md"
             )
-            done_file.write_text(
-                RecordBuilder().backlog(
-                    id6="item01",
-                    status="done",
-                    blocks_release="next",
-                    set="item01",
-                    priority="medium",
-                    work_kind="bug",
-                    summary="Parity test item",
-                    history=["- 2026-09-20 done (aw set): status set to done"],
-                    text_only=True,
-                ),
-                encoding="utf-8",
+            _emit_at(
+                done_file,
+                "backlog",
+                id6="item01",
+                status="done",
+                blocks_release="next",
+                set="item01",
+                priority="medium",
+                work_kind="bug",
+                summary="Parity test item",
+                history=["- 2026-09-20 done (aw set): status set to done"],
             )
             subprocess.run(["git", "-C", str(repo), "add", "--", "."], check=True)
             subprocess.run(

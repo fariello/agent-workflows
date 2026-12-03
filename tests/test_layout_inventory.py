@@ -437,7 +437,11 @@ def test_migrate_layout_cli_routes_workflow_artifacts_and_passes_attention(
     repo = _make_git_repo(
         tmp_path / "repo_legacy_121",
         {
-            ".agents/plans/pending/20260701-01-plan.md": b"# IPD: Sample\n\n- Status: approved\n",
+            ".agents/plans/pending/20260701-01-plan.md": (
+                b"# IPD: Sample\n\n"
+                b"- Status: approved\n"
+                b"- Short-Description: Sample plan for layout migration.\n"
+            ),
             **tracked_wa,
         },
     )
@@ -488,6 +492,7 @@ def test_migrate_layout_cli_routes_workflow_artifacts_and_passes_attention(
     assert ign.returncode == 0, ign.stderr
     assert ".aw/.gitignore" in ign.stdout
 
+    assert cli.main(["migrate", "metadata", "--apply", "--no-describe", "--force"]) == 0
     att_doc = json.loads(attention.render_json(*attention.scan(repo), repo_root=repo))
     assert att_doc["valid"] is True, att_doc
     uninventoried = [
@@ -552,7 +557,11 @@ def test_workflow_artifacts_edge_cases_merge_collision_rename_home_and_rollback(
     repo_rename = _make_git_repo(
         tmp_path / "repo_wa_rename",
         {
-            ".agents/plans/pending/20260701-01-plan.md": b"# IPD: Sample\n\n- Status: approved\n",
+            ".agents/plans/pending/20260701-01-plan.md": (
+                b"# IPD: Sample\n\n"
+                b"- Status: approved\n"
+                b"- Short-Description: Sample plan for layout migration.\n"
+            ),
             "workflow-artifacts/assess-bugs/20260726-115243/report.md": legacy_bytes,
         },
     )

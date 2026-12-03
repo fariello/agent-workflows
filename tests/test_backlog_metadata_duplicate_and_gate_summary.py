@@ -26,25 +26,31 @@ from agent_workflows import backlog
 from agent_workflows import check_engine
 from agent_workflows import cli
 from agent_workflows import doctor
-from tests.record_builder import RecordBuilder
+from tests.record_builder import RecordBuilder, assert_field
+
+
+def _legacy_bullets(
+    lines: list[str], history: str = "- 2026-10-01 created: note"
+) -> str:
+    """Build literal legacy bullet-format text for duplicate-bullet unit tests (rule 3)."""
+    return "\n".join(lines + ["", "## Workflow history", "", history, ""])
 
 
 class BacklogMetadataDuplicateAndGateSummaryTests(unittest.TestCase):
     def test_duplicate_bullets_six_shapes(self) -> None:
         p_open = Path(".aw/records/backlog/open/abc123.md")
-        rb = RecordBuilder()
 
         # 1. Doubled - Status:
-        text_status = rb.backlog(
-            id6="abc123",
-            status="open",
-            set="9rl7cm",
-            priority="low",
-            work_kind="chore",
-            summary="Valid summary",
-            history=["- 2026-10-01 created: note"],
-            raw_fields={"Status": "open\n- Status: done"},
-            text_only=True,
+        text_status = _legacy_bullets(
+            [
+                "- Id: abc123",
+                "- Status: open",
+                "- Status: done",
+                "- Set: 9rl7cm",
+                "- Priority: low",
+                "- Work-Kind: chore",
+                "- Summary: Valid summary",
+            ]
         )
         drifts = backlog.validate_item(p_open, text_status)
         repeated = [d for d in drifts if d.rule == "backlog.metadata-bullet-repeated"]
@@ -53,16 +59,16 @@ class BacklogMetadataDuplicateAndGateSummaryTests(unittest.TestCase):
         self.assertIn("2", repeated[0].detail)
 
         # 2. Doubled - Work-Kind:
-        text_kind = rb.backlog(
-            id6="abc123",
-            status="open",
-            set="9rl7cm",
-            priority="low",
-            work_kind="chore",
-            summary="Valid summary",
-            history=["- 2026-10-01 created: note"],
-            raw_fields={"Work-Kind": "chore\n- Work-Kind: bug"},
-            text_only=True,
+        text_kind = _legacy_bullets(
+            [
+                "- Id: abc123",
+                "- Status: open",
+                "- Set: 9rl7cm",
+                "- Priority: low",
+                "- Work-Kind: chore",
+                "- Work-Kind: bug",
+                "- Summary: Valid summary",
+            ]
         )
         drifts = backlog.validate_item(p_open, text_kind)
         repeated = [d for d in drifts if d.rule == "backlog.metadata-bullet-repeated"]
@@ -71,16 +77,16 @@ class BacklogMetadataDuplicateAndGateSummaryTests(unittest.TestCase):
         self.assertIn("2", repeated[0].detail)
 
         # 3. One - Kind: plus one - Work-Kind:
-        text_canon = rb.backlog(
-            id6="abc123",
-            status="open",
-            set="9rl7cm",
-            priority="low",
-            work_kind="chore",
-            summary="Valid summary",
-            history=["- 2026-10-01 created: note"],
-            raw_fields={"Work-Kind": None, "Kind": "chore\n- Work-Kind: bug"},
-            text_only=True,
+        text_canon = _legacy_bullets(
+            [
+                "- Id: abc123",
+                "- Status: open",
+                "- Set: 9rl7cm",
+                "- Priority: low",
+                "- Kind: chore",
+                "- Work-Kind: bug",
+                "- Summary: Valid summary",
+            ]
         )
         drifts = backlog.validate_item(p_open, text_canon)
         repeated = [d for d in drifts if d.rule == "backlog.metadata-bullet-repeated"]
@@ -89,16 +95,17 @@ class BacklogMetadataDuplicateAndGateSummaryTests(unittest.TestCase):
         self.assertIn("2", repeated[0].detail)
 
         # 4. Doubled - Blocks-Release: agreeing and disagreeing
-        text_br_agree = rb.backlog(
-            id6="abc123",
-            status="open",
-            set="9rl7cm",
-            priority="low",
-            work_kind="chore",
-            summary="A valid summary line",
-            history=["- 2026-10-01 created (aw backlog): A valid summary line"],
-            raw_fields={"Blocks-Release": "next\n- Blocks-Release: next"},
-            text_only=True,
+        text_br_agree = _legacy_bullets(
+            [
+                "- Id: abc123",
+                "- Status: open",
+                "- Set: 9rl7cm",
+                "- Priority: low",
+                "- Work-Kind: chore",
+                "- Summary: A valid summary line",
+                "- Blocks-Release: next",
+                "- Blocks-Release: next",
+            ]
         )
         drifts = backlog.validate_item(p_open, text_br_agree)
         repeated = [d for d in drifts if d.rule == "backlog.metadata-bullet-repeated"]
@@ -106,16 +113,17 @@ class BacklogMetadataDuplicateAndGateSummaryTests(unittest.TestCase):
         self.assertIn("Blocks-Release", repeated[0].detail)
         self.assertIn("2", repeated[0].detail)
 
-        text_br_disagree = rb.backlog(
-            id6="abc123",
-            status="open",
-            set="9rl7cm",
-            priority="low",
-            work_kind="chore",
-            summary="A valid summary line",
-            history=["- 2026-10-01 created (aw backlog): A valid summary line"],
-            raw_fields={"Blocks-Release": "next\n- Blocks-Release: 1.0.0"},
-            text_only=True,
+        text_br_disagree = _legacy_bullets(
+            [
+                "- Id: abc123",
+                "- Status: open",
+                "- Set: 9rl7cm",
+                "- Priority: low",
+                "- Work-Kind: chore",
+                "- Summary: A valid summary line",
+                "- Blocks-Release: next",
+                "- Blocks-Release: 1.0.0",
+            ]
         )
         drifts = backlog.validate_item(p_open, text_br_disagree)
         repeated = [d for d in drifts if d.rule == "backlog.metadata-bullet-repeated"]
@@ -124,16 +132,16 @@ class BacklogMetadataDuplicateAndGateSummaryTests(unittest.TestCase):
         self.assertIn("2", repeated[0].detail)
 
         # 5. Doubled - Id:
-        text_id = rb.backlog(
-            id6="abc123",
-            status="open",
-            set="9rl7cm",
-            priority="low",
-            work_kind="chore",
-            summary="Valid summary",
-            history=["- 2026-10-01 created: note"],
-            raw_fields={"Id": "abc123\n- Id: def456"},
-            text_only=True,
+        text_id = _legacy_bullets(
+            [
+                "- Id: abc123",
+                "- Id: def456",
+                "- Status: open",
+                "- Set: 9rl7cm",
+                "- Priority: low",
+                "- Work-Kind: chore",
+                "- Summary: Valid summary",
+            ]
         )
         drifts = backlog.validate_item(p_open, text_id)
         repeated = [d for d in drifts if d.rule == "backlog.metadata-bullet-repeated"]
@@ -142,15 +150,15 @@ class BacklogMetadataDuplicateAndGateSummaryTests(unittest.TestCase):
         self.assertIn("2", repeated[0].detail)
 
         # 6. Conformant item
-        text_ok = rb.backlog(
-            id6="abc123",
-            status="open",
-            set="9rl7cm",
-            priority="low",
-            work_kind="chore",
-            summary="A valid summary line",
-            history=["- 2026-10-01 created (aw backlog): A valid summary line"],
-            text_only=True,
+        text_ok = _legacy_bullets(
+            [
+                "- Id: abc123",
+                "- Status: open",
+                "- Set: 9rl7cm",
+                "- Priority: low",
+                "- Work-Kind: chore",
+                "- Summary: A valid summary line",
+            ]
         )
         drifts = backlog.validate_item(p_open, text_ok)
         repeated = [d for d in drifts if d.rule == "backlog.metadata-bullet-repeated"]
@@ -158,18 +166,17 @@ class BacklogMetadataDuplicateAndGateSummaryTests(unittest.TestCase):
 
     def test_legacy_kind_canonicalization_both_orders(self) -> None:
         p_open = Path(".aw/records/backlog/open/abc123.md")
-        rb = RecordBuilder()
 
-        text_order1 = rb.backlog(
-            id6="abc123",
-            status="open",
-            set="9rl7cm",
-            priority="low",
-            work_kind="chore",
-            summary="Valid summary",
-            history=["- 2026-10-01 created: note"],
-            raw_fields={"Work-Kind": None, "Kind": "chore\n- Work-Kind: bug"},
-            text_only=True,
+        text_order1 = _legacy_bullets(
+            [
+                "- Id: abc123",
+                "- Status: open",
+                "- Set: 9rl7cm",
+                "- Priority: low",
+                "- Kind: chore",
+                "- Work-Kind: bug",
+                "- Summary: Valid summary",
+            ]
         )
         drifts1 = backlog.validate_item(p_open, text_order1)
         rep1 = [d for d in drifts1 if d.rule == "backlog.metadata-bullet-repeated"]
@@ -177,16 +184,16 @@ class BacklogMetadataDuplicateAndGateSummaryTests(unittest.TestCase):
         self.assertIn("Work-Kind", rep1[0].detail)
         self.assertIn("2", rep1[0].detail)
 
-        text_order2 = rb.backlog(
-            id6="abc123",
-            status="open",
-            set="9rl7cm",
-            priority="low",
-            work_kind="bug",
-            summary="Valid summary",
-            history=["- 2026-10-01 created: note"],
-            raw_fields={"Work-Kind": "bug\n- Kind: chore"},
-            text_only=True,
+        text_order2 = _legacy_bullets(
+            [
+                "- Id: abc123",
+                "- Status: open",
+                "- Set: 9rl7cm",
+                "- Priority: low",
+                "- Work-Kind: bug",
+                "- Kind: chore",
+                "- Summary: Valid summary",
+            ]
         )
         drifts2 = backlog.validate_item(p_open, text_order2)
         rep2 = [d for d in drifts2 if d.rule == "backlog.metadata-bullet-repeated"]
@@ -196,177 +203,197 @@ class BacklogMetadataDuplicateAndGateSummaryTests(unittest.TestCase):
 
     def test_sub_bullet_boundary_deliberate_non_finding(self) -> None:
         p_open = Path(".aw/records/backlog/open/abc123.md")
-        text = RecordBuilder().backlog(
-            id6="abc123",
-            status="open",
-            set="9rl7cm",
-            priority="low",
-            work_kind="chore",
-            summary="A summary line",
-            history=["- 2026-10-01 created: note"],
-            raw_fields={
-                "Summary": "A summary line\n  - indented sub bullet\n- Work-Kind: bug"
-            },
-            text_only=True,
+        text = _legacy_bullets(
+            [
+                "- Id: abc123",
+                "- Status: open",
+                "- Set: 9rl7cm",
+                "- Priority: low",
+                "- Work-Kind: chore",
+                "- Summary: A summary line",
+                "  - indented sub bullet",
+                "- Work-Kind: bug",
+            ]
         )
         drifts = backlog.validate_item(p_open, text)
         repeated = [d for d in drifts if d.rule == "backlog.metadata-bullet-repeated"]
         self.assertEqual(repeated, [])
 
     def test_gate_summary_rules(self) -> None:
-        p_open = Path(".aw/records/backlog/open/abc123.md")
-        p_done = Path(".aw/records/backlog/done/abc123.md")
-        p_blocked = Path(".aw/records/backlog/blocked/abc123.md")
-        rb = RecordBuilder()
+        with tempfile.TemporaryDirectory() as td:
+            repo = Path(td)
+            (repo / ".aw" / "config").mkdir(parents=True, exist_ok=True)
+            (repo / ".aw" / "config" / "project.json").write_text(
+                '{"metadata_schema": 2}\n', encoding="utf-8"
+            )
+            rb = RecordBuilder(repo)
 
-        # 1. done item with safe Gate-Summary
-        text_done = rb.backlog(
-            id6="abc123",
-            status="done",
-            set="9rl7cm",
-            priority="low",
-            work_kind="chore",
-            summary="A valid summary line",
-            gate_summary="waiting on a ruling",
-            history=["- 2026-10-01 created (aw backlog): A valid summary line"],
-            text_only=True,
-        )
-        drifts = backlog.validate_item(p_done, text_done)
-        rules = [d.rule for d in drifts]
-        self.assertIn("backlog.gate-summary-unexpected", rules)
-        self.assertNotIn("backlog.gate-descriptive-unsafe", rules)
-        self.assertNotIn("backlog.gate-unexpected", rules)
+            # 1. done item with safe Gate-Summary
+            p_done = rb.backlog(
+                id6="gs0001",
+                status="done",
+                set="9rl7cm",
+                priority="low",
+                work_kind="chore",
+                summary="A valid summary line",
+                gate_summary="waiting on a ruling",
+                history=["- 2026-10-01 created (aw backlog): A valid summary line"],
+            )
+            assert isinstance(p_done, Path)
+            drifts = backlog.validate_item(
+                p_done, p_done.read_text(encoding="utf-8"), repo_root=repo
+            )
+            rules = [d.rule for d in drifts]
+            self.assertIn("backlog.gate-summary-unexpected", rules)
+            self.assertNotIn("backlog.gate-descriptive-unsafe", rules)
+            self.assertNotIn("backlog.gate-unexpected", rules)
 
-        # 2. open item with safe Gate-Summary
-        text_open = rb.backlog(
-            id6="abc123",
-            status="open",
-            set="9rl7cm",
-            priority="low",
-            work_kind="chore",
-            summary="A valid summary line",
-            gate_summary="waiting on a ruling",
-            history=["- 2026-10-01 created (aw backlog): A valid summary line"],
-            text_only=True,
-        )
-        drifts = backlog.validate_item(p_open, text_open)
-        rules = [d.rule for d in drifts]
-        self.assertIn("backlog.gate-summary-unexpected", rules)
-        self.assertNotIn("backlog.gate-descriptive-unsafe", rules)
-        self.assertNotIn("backlog.gate-unexpected", rules)
+            # 2. open item with safe Gate-Summary
+            p_open = rb.backlog(
+                id6="gs0002",
+                status="open",
+                set="9rl7cm",
+                priority="low",
+                work_kind="chore",
+                summary="A valid summary line",
+                gate_summary="waiting on a ruling",
+                history=["- 2026-10-01 created (aw backlog): A valid summary line"],
+            )
+            assert isinstance(p_open, Path)
+            drifts = backlog.validate_item(
+                p_open, p_open.read_text(encoding="utf-8"), repo_root=repo
+            )
+            rules = [d.rule for d in drifts]
+            self.assertIn("backlog.gate-summary-unexpected", rules)
+            self.assertNotIn("backlog.gate-descriptive-unsafe", rules)
+            self.assertNotIn("backlog.gate-unexpected", rules)
 
-        # 3. blocked item with safe Gate-Summary
-        text_blocked = rb.backlog(
-            id6="abc123",
-            status="blocked",
-            set="9rl7cm",
-            priority="low",
-            work_kind="chore",
-            summary="A valid summary line",
-            gate_kind="date",
-            gate_ref="2026-10-15",
-            gate_summary="waiting on a ruling",
-            history=["- 2026-10-01 created (aw backlog): A valid summary line"],
-            text_only=True,
-        )
-        drifts = backlog.validate_item(p_blocked, text_blocked)
-        rules = [d.rule for d in drifts]
-        self.assertNotIn("backlog.gate-summary-unexpected", rules)
-        self.assertNotIn("backlog.gate-descriptive-unsafe", rules)
-        self.assertNotIn("backlog.gate-unexpected", rules)
-        self.assertEqual(drifts, [])
+            # 3. blocked item with safe Gate-Summary
+            p_blocked = rb.backlog(
+                id6="gs0003",
+                status="blocked",
+                set="9rl7cm",
+                priority="low",
+                work_kind="chore",
+                summary="A valid summary line",
+                gate_kind="date",
+                gate_ref="2026-10-15",
+                gate_summary="waiting on a ruling",
+                history=["- 2026-10-01 created (aw backlog): A valid summary line"],
+            )
+            assert isinstance(p_blocked, Path)
+            drifts = backlog.validate_item(
+                p_blocked, p_blocked.read_text(encoding="utf-8"), repo_root=repo
+            )
+            rules = [d.rule for d in drifts]
+            self.assertNotIn("backlog.gate-summary-unexpected", rules)
+            self.assertNotIn("backlog.gate-descriptive-unsafe", rules)
+            self.assertNotIn("backlog.gate-unexpected", rules)
+            self.assertEqual(drifts, [])
 
-        # 4. blocked item with ANSI escape in Gate-Summary
-        text_ansi = rb.backlog(
-            id6="abc123",
-            status="blocked",
-            set="9rl7cm",
-            priority="low",
-            work_kind="chore",
-            summary="A valid summary line",
-            gate_kind="date",
-            gate_ref="2026-10-15",
-            history=["- 2026-10-01 created (aw backlog): A valid summary line"],
-            raw_fields={"Gate-Summary": "bad\x1b[31mred"},
-            text_only=True,
-        )
-        drifts = backlog.validate_item(p_blocked, text_ansi)
-        rules = [d.rule for d in drifts]
-        self.assertIn("backlog.gate-descriptive-unsafe", rules)
-        self.assertNotIn("backlog.gate-summary-unexpected", rules)
+            # 4. blocked item with ANSI escape in Gate-Summary
+            p_ansi = rb.backlog(
+                id6="gs0004",
+                status="blocked",
+                set="9rl7cm",
+                priority="low",
+                work_kind="chore",
+                summary="A valid summary line",
+                gate_kind="date",
+                gate_ref="2026-10-15",
+                history=["- 2026-10-01 created (aw backlog): A valid summary line"],
+                raw_fields={"Gate-Summary": "bad\x1b[31mred"},
+            )
+            assert isinstance(p_ansi, Path)
+            drifts = backlog.validate_item(
+                p_ansi, p_ansi.read_text(encoding="utf-8"), repo_root=repo
+            )
+            rules = [d.rule for d in drifts]
+            self.assertIn("backlog.gate-descriptive-unsafe", rules)
+            self.assertNotIn("backlog.gate-summary-unexpected", rules)
 
-        # 5. blocked item at exactly 300 characters
-        safe_300 = "x" * 300
-        text_300 = rb.backlog(
-            id6="abc123",
-            status="blocked",
-            set="9rl7cm",
-            priority="low",
-            work_kind="chore",
-            summary="A valid summary line",
-            gate_kind="date",
-            gate_ref="2026-10-15",
-            gate_summary=safe_300,
-            history=["- 2026-10-01 created (aw backlog): A valid summary line"],
-            text_only=True,
-        )
-        drifts = backlog.validate_item(p_blocked, text_300)
-        rules = [d.rule for d in drifts]
-        self.assertNotIn("backlog.gate-descriptive-unsafe", rules)
+            # 5. blocked item at exactly 300 characters
+            safe_300 = "x" * 300
+            p_300 = rb.backlog(
+                id6="gs0005",
+                status="blocked",
+                set="9rl7cm",
+                priority="low",
+                work_kind="chore",
+                summary="A valid summary line",
+                gate_kind="date",
+                gate_ref="2026-10-15",
+                gate_summary=safe_300,
+                history=["- 2026-10-01 created (aw backlog): A valid summary line"],
+            )
+            assert isinstance(p_300, Path)
+            drifts = backlog.validate_item(
+                p_300, p_300.read_text(encoding="utf-8"), repo_root=repo
+            )
+            rules = [d.rule for d in drifts]
+            self.assertNotIn("backlog.gate-descriptive-unsafe", rules)
 
-        # 6. blocked item at 301 characters
-        unsafe_301 = "x" * 301
-        text_301 = rb.backlog(
-            id6="abc123",
-            status="blocked",
-            set="9rl7cm",
-            priority="low",
-            work_kind="chore",
-            summary="A valid summary line",
-            gate_kind="date",
-            gate_ref="2026-10-15",
-            history=["- 2026-10-01 created (aw backlog): A valid summary line"],
-            raw_fields={"Gate-Summary": unsafe_301},
-            text_only=True,
-        )
-        drifts = backlog.validate_item(p_blocked, text_301)
-        rules = [d.rule for d in drifts]
-        self.assertIn("backlog.gate-descriptive-unsafe", rules)
+            # 6. blocked item at 301 characters
+            unsafe_301 = "x" * 301
+            p_301 = rb.backlog(
+                id6="gs0006",
+                status="blocked",
+                set="9rl7cm",
+                priority="low",
+                work_kind="chore",
+                summary="A valid summary line",
+                gate_kind="date",
+                gate_ref="2026-10-15",
+                history=["- 2026-10-01 created (aw backlog): A valid summary line"],
+                raw_fields={"Gate-Summary": unsafe_301},
+            )
+            assert isinstance(p_301, Path)
+            drifts = backlog.validate_item(
+                p_301, p_301.read_text(encoding="utf-8"), repo_root=repo
+            )
+            rules = [d.rule for d in drifts]
+            self.assertIn("backlog.gate-descriptive-unsafe", rules)
 
-        # 7. blocked item with control character
-        text_ctrl = rb.backlog(
-            id6="abc123",
-            status="blocked",
-            set="9rl7cm",
-            priority="low",
-            work_kind="chore",
-            summary="A valid summary line",
-            gate_kind="date",
-            gate_ref="2026-10-15",
-            history=["- 2026-10-01 created (aw backlog): A valid summary line"],
-            raw_fields={"Gate-Summary": "line\x00zero"},
-            text_only=True,
-        )
-        drifts = backlog.validate_item(p_blocked, text_ctrl)
-        rules = [d.rule for d in drifts]
-        self.assertIn("backlog.gate-descriptive-unsafe", rules)
+            # 7. blocked item with control character
+            p_ctrl = rb.backlog(
+                id6="gs0007",
+                status="blocked",
+                set="9rl7cm",
+                priority="low",
+                work_kind="chore",
+                summary="A valid summary line",
+                gate_kind="date",
+                gate_ref="2026-10-15",
+                history=["- 2026-10-01 created (aw backlog): A valid summary line"],
+                raw_fields={"Gate-Summary": "line\x00zero"},
+            )
+            assert isinstance(p_ctrl, Path)
+            drifts = backlog.validate_item(
+                p_ctrl, p_ctrl.read_text(encoding="utf-8"), repo_root=repo
+            )
+            rules = [d.rule for d in drifts]
+            self.assertIn("backlog.gate-descriptive-unsafe", rules)
 
-        # 8. done item with unsafe Gate-Summary (both findings reported)
-        text_done_unsafe = rb.backlog(
-            id6="abc123",
-            status="done",
-            set="9rl7cm",
-            priority="low",
-            work_kind="chore",
-            summary="A valid summary line",
-            history=["- 2026-10-01 created (aw backlog): A valid summary line"],
-            raw_fields={"Gate-Summary": "bad\x1b[31mred"},
-            text_only=True,
-        )
-        drifts = backlog.validate_item(p_done, text_done_unsafe)
-        rules = [d.rule for d in drifts]
-        self.assertIn("backlog.gate-summary-unexpected", rules)
-        self.assertIn("backlog.gate-descriptive-unsafe", rules)
+            # 8. done item with unsafe Gate-Summary (both findings reported)
+            p_done_unsafe = rb.backlog(
+                id6="gs0008",
+                status="done",
+                set="9rl7cm",
+                priority="low",
+                work_kind="chore",
+                summary="A valid summary line",
+                history=["- 2026-10-01 created (aw backlog): A valid summary line"],
+                raw_fields={"Gate-Summary": "bad\x1b[31mred"},
+            )
+            assert isinstance(p_done_unsafe, Path)
+            drifts = backlog.validate_item(
+                p_done_unsafe,
+                p_done_unsafe.read_text(encoding="utf-8"),
+                repo_root=repo,
+            )
+            rules = [d.rule for d in drifts]
+            self.assertIn("backlog.gate-summary-unexpected", rules)
+            self.assertIn("backlog.gate-descriptive-unsafe", rules)
 
     def test_remediation_routing(self) -> None:
         # Chosen rule id: backlog.gate-descriptive-unsafe
@@ -409,18 +436,26 @@ class BacklogMetadataDuplicateAndGateSummaryTests(unittest.TestCase):
             self.assertEqual(spec.invariant, "")
 
     def test_live_tree_regression_floor(self) -> None:
-        text = RecordBuilder().backlog(
-            id6="abc123",
-            status="open",
-            set="9rl7cm",
-            priority="low",
-            work_kind="chore",
-            summary="A valid summary line",
-            history=["- 2026-10-01 created (aw backlog): A valid summary line"],
-            text_only=True,
-        )
-        p = Path(".aw/records/backlog/open/abc123.md")
-        self.assertEqual(backlog.validate_item(p, text), [])
+        with tempfile.TemporaryDirectory() as td:
+            repo = Path(td)
+            (repo / ".aw" / "config").mkdir(parents=True, exist_ok=True)
+            (repo / ".aw" / "config" / "project.json").write_text(
+                '{"metadata_schema": 2}\n', encoding="utf-8"
+            )
+            p = RecordBuilder(repo).backlog(
+                id6="abc123",
+                status="open",
+                set="9rl7cm",
+                priority="low",
+                work_kind="chore",
+                summary="A valid summary line",
+                history=["- 2026-10-01 created (aw backlog): A valid summary line"],
+            )
+            assert isinstance(p, Path)
+            self.assertEqual(
+                backlog.validate_item(p, p.read_text(encoding="utf-8"), repo_root=repo),
+                [],
+            )
 
         rc = cli.main(["backlog", "check", "--agent"])
         self.assertEqual(rc, 0)
@@ -428,23 +463,27 @@ class BacklogMetadataDuplicateAndGateSummaryTests(unittest.TestCase):
     def test_e2e_producer_blocks_release_duplicate(self) -> None:
         with tempfile.TemporaryDirectory() as td:
             root = Path(td)
+            (root / ".aw" / "config").mkdir(parents=True, exist_ok=True)
+            (root / ".aw" / "config" / "project.json").write_text(
+                '{"metadata_schema": 2}\n', encoding="utf-8"
+            )
             item_dir = root / ".aw" / "records" / "backlog" / "open"
             item_dir.mkdir(parents=True)
             item_path = item_dir / "20261001-9rl7cm-01-prod01-test-item.backlog.md"
 
-            # 1. Direct two-line check
-            seed_two = RecordBuilder().backlog(
-                id6="prod01",
-                status="open",
-                set="9rl7cm",
-                priority="low",
-                work_kind="chore",
-                summary="Test summary",
-                history=["- 2026-10-01 created: note"],
-                raw_fields={"Blocks-Release": "next\n- Blocks-Release:"},
-                text_only=True,
+            # 1. Direct two-line check (legacy bullet-format duplicate detection)
+            seed_two = _legacy_bullets(
+                [
+                    "- Id: prod01",
+                    "- Status: open",
+                    "- Set: 9rl7cm",
+                    "- Priority: low",
+                    "- Work-Kind: chore",
+                    "- Summary: Test summary",
+                    "- Blocks-Release: next",
+                    "- Blocks-Release:",
+                ]
             )
-            item_path.write_text(seed_two, encoding="utf-8")
             drifts = backlog.validate_item(item_path, seed_two)
             rules = [d.rule for d in drifts]
             self.assertIn("backlog.metadata-bullet-repeated", rules)
@@ -455,21 +494,21 @@ class BacklogMetadataDuplicateAndGateSummaryTests(unittest.TestCase):
             self.assertIn("2", repeated_drift.detail)
 
             # 2. Regression check matching F-04:
-            # Setting --blocks-release on an item carrying a bare/empty '- Blocks-Release:' line
-            # must replace it in place (via the artifact_meta Blocks-Release write)
-            # rather than leaving two '- Blocks-Release:' bullets behind.
-            seed_bare = RecordBuilder().backlog(
+            # Setting --blocks-release on an item carrying a bare/empty Blocks-Release
+            # must replace it cleanly in the metadata log without leaving duplicate lines.
+            log_item_path = RecordBuilder(root).backlog(
                 id6="prod01",
                 status="open",
                 set="9rl7cm",
                 priority="low",
                 work_kind="chore",
                 summary="Test summary",
+                when="2026-10-01",
+                slug="test-item",
                 blocks_release="",
                 history=["- 2026-10-01 created: note"],
-                text_only=True,
             )
-            item_path.write_text(seed_bare, encoding="utf-8")
+            assert isinstance(log_item_path, Path)
             rc = cli.main(
                 [
                     "backlog",
@@ -485,10 +524,11 @@ class BacklogMetadataDuplicateAndGateSummaryTests(unittest.TestCase):
             )
             self.assertEqual(rc, 0)
 
-            written_content = item_path.read_text(encoding="utf-8")
-            self.assertEqual(written_content.count("- Blocks-Release:"), 1)
-            self.assertIn("- Blocks-Release: next", written_content)
-            drifts_written = backlog.validate_item(item_path, written_content)
+            assert_field(log_item_path, "blocks_release", "next")
+            written_content = log_item_path.read_text(encoding="utf-8")
+            drifts_written = backlog.validate_item(
+                log_item_path, written_content, repo_root=root
+            )
             rules_written = [d.rule for d in drifts_written]
             self.assertNotIn("backlog.metadata-bullet-repeated", rules_written)
 

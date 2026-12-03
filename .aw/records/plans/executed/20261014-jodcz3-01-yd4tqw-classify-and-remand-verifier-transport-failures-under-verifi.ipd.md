@@ -1,30 +1,17 @@
+---
+id: yd4tqw
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/yd4tqw.jsonl; use `aw show yd4tqw`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Classify and remand verifier transport failures under verification_retry_decision
 
-- Date: 2026-10-14
-- Kind: child
-- Concern: Verifier session spawn errors and nonzero exit crashes in `runner_shared._run_verifier_turn` have no `verifier-transport-error` refusal code or retry classification in `verification_retry_decision`.
-- Scope: Define `VERIFY_REFUSAL_CODE_TRANSPORT_ERROR = "verifier-transport-error"` and `verifier_transport_refusal_text`, include it in `VERIFICATION_RETRYABLE_REFUSAL_CODES`, catch verifier spawn/transport errors and nonzero exit crashes in `_run_verifier_turn`, re-export across both host drivers (`oc_runipd`, `agy_runipd`), add unit and end-to-end tests in `tests/test_verification_sendback.py` and `tests/test_fixfirst_end_to_end.py`, and sync spec `25kzda` Section 5.5.
-- Scope-Paths: agent_workflows/runner_shared.py, agent_workflows/oc_runipd.py, agent_workflows/agy_runipd.py, tests/test_verification_sendback.py, tests/test_fixfirst_end_to_end.py, .aw/records/specs/approved/20260826-25kzda-01-25kzda-aw-run-deterministic-run-and-verify.spec.md, .aw/records/plans/pending/20261014-jodcz3-01-yd4tqw-classify-and-remand-verifier-transport-failures-under-verifi.ipd.md
-- Item-Dependencies: none
-- Status: executed
-- Readiness: go-pending-approval
-- Work-Kind: bug
-- Priority: medium
-- From-Backlog: jodcz3
-- Blocks-Release: f33nrj
-- Set: jodcz3
-- Order: 1
-- Highest E allocated: 06
-- Author: Antigravity
-- Id: yd4tqw
+## Concern
 
-## Workflow history
-- 2026-10-16 executed (aw agy run model=Gemini-3.8-Flash-High): aw agy run self-finalize: yd4tqw verified (set jodcz3, attempt 1).
-- 2026-10-15 approved (aw set): status set to approved
+Verifier session spawn errors and nonzero exit crashes in `runner_shared._run_verifier_turn` have no `verifier-transport-error` refusal code or retry classification in `verification_retry_decision`.
 
-- 2026-10-15 reviewed (/plan-review, opencode/its_direct/pt3-claude-opus-5.5-1m-us): APPROVE WITH REVISIONS APPLIED; PR-001, PR-002, PR-003, PR-004, PR-005, PR-006, PR-007, PR-008
-- 2026-10-14 draft (Antigravity): created.
-- 2026-10-14 to-review (Antigravity): populated review-ready IPD from backlog item `jodcz3`.
+## Scope
+
+Define `VERIFY_REFUSAL_CODE_TRANSPORT_ERROR = "verifier-transport-error"` and `verifier_transport_refusal_text`, include it in `VERIFICATION_RETRYABLE_REFUSAL_CODES`, catch verifier spawn/transport errors and nonzero exit crashes in `_run_verifier_turn`, re-export across both host drivers (`oc_runipd`, `agy_runipd`), add unit and end-to-end tests in `tests/test_verification_sendback.py` and `tests/test_fixfirst_end_to_end.py`, and sync spec `25kzda` Section 5.5.
 
 ## Goal
 

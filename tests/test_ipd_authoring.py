@@ -18,10 +18,21 @@ import unittest
 from contextlib import redirect_stdout
 from pathlib import Path
 
+from agent_workflows import artifact_meta as _meta
 from agent_workflows import ipd_authoring as A
 from agent_workflows import ipd_lint as L
 from agent_workflows import ipd_schema as S
-from tests.record_builder import RecordBuilder
+from tests.record_builder import RecordBuilder, assert_field
+
+
+def _init_project(root: Path) -> Path:
+    (root / ".aw" / "config").mkdir(parents=True, exist_ok=True)
+    (root / ".aw" / "config" / "project.json").write_text(
+        '{"metadata_schema": 2}\n', encoding="utf-8"
+    )
+    pending = root / ".aw" / "records" / "plans" / "pending"
+    pending.mkdir(parents=True, exist_ok=True)
+    return pending
 
 
 def _ns(**kw) -> argparse.Namespace:
@@ -32,6 +43,7 @@ def _ns(**kw) -> argparse.Namespace:
         set=None,
         order=None,
         author=None,
+        dir=None,
         apply=False,
         overwrite=False,
         legacy_name=True,
@@ -54,41 +66,44 @@ def _run(fn, ns) -> tuple:
 class ScaffoldTests(unittest.TestCase):
     def setUp(self):
         self.tmp = Path(tempfile.mkdtemp())
+        self.plans = _init_project(self.tmp)
 
     def test_dry_run_writes_nothing(self):
-        target = self.tmp / "a.md"
+        target = self.plans / "a.md"
         rc, out = _run(
             A.run_scaffold,
             _ns(
                 kind="child",
                 title="t (Set x, Order 1)",
                 path=str(target),
+                dir=str(self.tmp),
                 set="x",
                 order=1,
                 author="tester",
             ),
         )
-        self.assertEqual(rc, 0)
+        self.assertEqual(rc, 0, out)
         self.assertFalse(target.exists())
         self.assertTrue("would write" in out or "create" in out or "applied" in out)
 
     def test_apply_writes_conforming_child(self):
-        target = self.tmp / "b.md"
-        rc, _ = _run(
+        target = self.plans / "b.md"
+        rc, out = _run(
             A.run_scaffold,
             _ns(
                 kind="child",
                 title="t (Set x, Order 1)",
                 path=str(target),
+                dir=str(self.tmp),
                 set="x",
                 order=1,
                 author="tester",
                 apply=True,
             ),
         )
-        self.assertEqual(rc, 0)
+        self.assertEqual(rc, 0, out)
         self.assertTrue(target.exists())
-        res = L.lint_text(target.read_text(), checkpoint="author", directory="pending")
+        res = L.lint_file(target, checkpoint="author")
         self.assertEqual(
             res.disposition,
             S.DISPOSITION_CONFORMING,
@@ -96,28 +111,30 @@ class ScaffoldTests(unittest.TestCase):
         )
 
     def test_scaffold_emits_scope_paths_stub(self):
-        # Order oorry1: scaffold emits a Scope-Paths metadata stub, and the stub still lints
-        # clean at the author phase (the field is recognized-but-optional, and the checkpoint
-        # requirement does not fire while drafting).
-        text = A.build_skeleton(
-            kind="child",
-            title="t",
-            author="tester",
-            when="2026-08-24",
-            set_name="x",
-            order=1,
-            plan_id="abc123",
+        # Order oorry1: scaffold records a Scope-Paths metadata stub in the companion log, and
+        # the scaffolded plan still lints clean at the author phase.
+        target = self.plans / "20260824-x-01-abc123-t.ipd.md"
+        rc, out = _run(
+            A.run_scaffold,
+            _ns(
+                kind="child",
+                title="t",
+                path=str(target),
+                dir=str(self.tmp),
+                set="x",
+                order=1,
+                author="tester",
+                legacy_name=False,
+                apply=True,
+            ),
         )
-        meta_lines = []
-        for ln in text.splitlines():
-            if ln.startswith("## "):
-                break
-            meta_lines.append(ln)
-        self.assertTrue(
-            any(ln.startswith("- Scope-Paths:") for ln in meta_lines),
-            "scaffold must emit a Scope-Paths metadata stub",
+        self.assertEqual(rc, 0, out)
+        assert_field(
+            target,
+            "scope_paths",
+            "TODO (comma-separated repo-relative paths or pathspecs)",
         )
-        res = L.lint_text(text, checkpoint="author", directory="pending")
+        res = L.lint_file(target, checkpoint="author")
         self.assertEqual(
             res.disposition,
             S.DISPOSITION_CONFORMING,
@@ -125,21 +142,22 @@ class ScaffoldTests(unittest.TestCase):
         )
 
     def test_apply_writes_conforming_orchestrator(self):
-        target = self.tmp / "orch.md"
-        rc, _ = _run(
+        target = self.plans / "orch.md"
+        rc, out = _run(
             A.run_scaffold,
             _ns(
                 kind="orchestrator",
                 title="o (Set x, Order 0)",
                 path=str(target),
+                dir=str(self.tmp),
                 set="x",
                 order=0,
                 author="tester",
                 apply=True,
             ),
         )
-        self.assertEqual(rc, 0)
-        res = L.lint_text(target.read_text(), checkpoint="author", directory="pending")
+        self.assertEqual(rc, 0, out)
+        res = L.lint_file(target, checkpoint="author")
         self.assertEqual(
             res.disposition,
             S.DISPOSITION_CONFORMING,
@@ -147,25 +165,24 @@ class ScaffoldTests(unittest.TestCase):
         )
 
     def test_scaffold_emits_unique_valid_id(self):
-        # plans-adopter Order 02: scaffold emits a valid, collision-checked `- Id:`.
-        import re as _re
-
+        # plans-adopter Order 02: scaffold emits a valid, collision-checked id6.
         def _scaffold(name):
-            target = self.tmp / name
-            _run(
+            target = self.plans / name
+            rc, out = _run(
                 A.run_scaffold,
                 _ns(
                     kind="child",
                     title="t (Set x, Order 1)",
                     path=str(target),
+                    dir=str(self.tmp),
                     set="x",
                     order=1,
                     author="tester",
                     apply=True,
                 ),
             )
-            m = _re.search(r"(?m)^- Id: ([0-9a-z]{6})$", target.read_text())
-            return m.group(1) if m else None
+            self.assertEqual(rc, 0, out)
+            return _meta.read_mirror_id6(target.read_text(encoding="utf-8"))
 
         id_a = _scaffold("ida.md")
         id_b = _scaffold("idb.md")
@@ -174,7 +191,7 @@ class ScaffoldTests(unittest.TestCase):
         self.assertNotEqual(id_a, id_b)
 
     def test_overwrite_refused_without_flag(self):
-        target = self.tmp / "c.md"
+        target = self.plans / "c.md"
         target.write_text("existing\n")
         rc, out = _run(
             A.run_scaffold,
@@ -182,6 +199,7 @@ class ScaffoldTests(unittest.TestCase):
                 kind="child",
                 title="t (Set x, Order 1)",
                 path=str(target),
+                dir=str(self.tmp),
                 set="x",
                 order=1,
                 author="tester",
@@ -367,19 +385,22 @@ class ScaffoldTests(unittest.TestCase):
 class SyncTests(unittest.TestCase):
     def setUp(self):
         self.tmp = Path(tempfile.mkdtemp())
-        self.path = self.tmp / "plan.md"
-        _run(
+        self.plans = _init_project(self.tmp)
+        self.path = self.plans / "plan.md"
+        rc, out = _run(
             A.run_scaffold,
             _ns(
                 kind="child",
                 title="t (Set x, Order 1)",
                 path=str(self.path),
+                dir=str(self.tmp),
                 set="x",
                 order=1,
                 author="tester",
                 apply=True,
             ),
         )
+        self.assertEqual(rc, 0, out)
 
     def _add_unassigned(self, n=1):
         t = self.path.read_text()
@@ -396,15 +417,15 @@ class SyncTests(unittest.TestCase):
     def test_sync_assigns_from_watermark_and_advances(self):
         self._add_unassigned(2)
         rc, out = _run(A.run_sync, _ns(path=str(self.path), apply=True))
-        self.assertEqual(rc, 0)
+        self.assertEqual(rc, 0, out)
         t = self.path.read_text()
         # scaffold shipped E-01 (watermark 01); two new leaves -> E-02, E-03; watermark -> 03.
         self.assertIn("- [ ] E-02", t)
         self.assertIn("- [ ] E-03", t)
-        self.assertIn("- Highest E allocated: 03", t)
+        assert_field(self.path, "highest_e_allocated", "03")
         self.assertIn("- [ ] V-02 validates E-02", t)
         self.assertIn("- [ ] V-03 validates E-03", t)
-        res = L.lint_text(t, checkpoint="author", directory="pending")
+        res = L.lint_file(self.path, checkpoint="author")
         self.assertEqual(
             res.disposition,
             S.DISPOSITION_CONFORMING,
@@ -412,45 +433,63 @@ class SyncTests(unittest.TestCase):
         )
 
     def test_sync_backfills_missing_id_and_leaves_present_id(self):
-        # plans-adopter Order 02: sync backfills a missing `- Id:`, leaves an existing one.
+        # Rule 3: legacy bullet-format `- Id:` backfill is this test's subject.
         import re as _re
 
-        t = self.path.read_text()
-        m0 = _re.search(r"(?m)^- Id: ([0-9a-z]{6})$", t)
-        self.assertIsNotNone(m0)  # scaffold already emitted one
-        # Strip the Id to simulate a legacy plan lacking it.
-        t_noid = _re.sub(r"(?m)^- Id: [0-9a-z]{6}\n", "", t)
-        self.path.write_text(t_noid)
-        rc, out = _run(A.run_sync, _ns(path=str(self.path), apply=True))
-        self.assertEqual(rc, 0)
-        t_after = self.path.read_text()
+        legacy_path = self.tmp / "legacy_noid.md"
+        legacy_text = (
+            "# IPD: Legacy\n\n"
+            "- Date: 2026-08-24\n"
+            "- Kind: child\n"
+            "- Status: draft\n"
+            "- Set: x\n"
+            "- Order: 1\n"
+            "- Highest E allocated: 01\n\n"
+            "## Detailed Implementation Checklist (TODO)\n\n"
+            "- [ ] E-01 Do one thing.\n"
+            "  - Depends on: none\n"
+            "  - Expected outcome: done.\n"
+            "  - Execution state: pending\n\n"
+            "## Validation and cross-check (verify before reporting done)\n\n"
+            "- [ ] V-01 validates E-01\n"
+            "  - Required evidence: check.\n"
+            "  - Observed evidence:\n"
+            "  - Result: pending\n"
+        )
+        legacy_path.write_text(legacy_text, encoding="utf-8")
+        rc, out = _run(A.run_sync, _ns(path=str(legacy_path), apply=True))
+        self.assertEqual(rc, 0, out)
+        t_after = legacy_path.read_text(encoding="utf-8")
         m1 = _re.search(r"(?m)^- Id: ([0-9a-z]{6})$", t_after)
         self.assertIsNotNone(m1)  # backfilled
         # Running sync again does not add a second Id or change the existing one.
         existing = m1.group(1)
-        _run(A.run_sync, _ns(path=str(self.path), apply=True))
-        ids = _re.findall(r"(?m)^- Id: ([0-9a-z]{6})$", self.path.read_text())
+        _run(A.run_sync, _ns(path=str(legacy_path), apply=True))
+        ids = _re.findall(
+            r"(?m)^- Id: ([0-9a-z]{6})$", legacy_path.read_text(encoding="utf-8")
+        )
         self.assertEqual(ids, [existing])
 
     def test_sync_backfills_id_on_approved_plan_without_touching_structure(self):
-        # migusable: an approved legacy plan (e.g. migrated by `aw migrate-layout`) must still be
+        # Rule 3: legacy approved plan (e.g. migrated by `aw migrate-layout`) must still be
         # able to get its identity handle; only the Id line may change.
         import re as _re
 
-        t = RecordBuilder().plan(
-            kind="child",
-            title="t (Set x, Order 1)",
-            author="tester",
-            set_name="x",
-            order=1,
-            status="approved",
-            raw_fields={"id": None},
-            text_only=True,
+        legacy_path = self.tmp / "legacy_approved.md"
+        t = (
+            "# IPD: t (Set x, Order 1)\n\n"
+            "- Date: 2026-08-24\n"
+            "- Kind: child\n"
+            "- Status: approved\n"
+            "- Set: x\n"
+            "- Order: 1\n"
+            "- Author: tester\n\n"
+            "## Goal\n\nDo work.\n"
         )
-        self.path.write_text(t)
-        rc, out = _run(A.run_sync, _ns(path=str(self.path), apply=True))
+        legacy_path.write_text(t, encoding="utf-8")
+        rc, out = _run(A.run_sync, _ns(path=str(legacy_path), apply=True))
         self.assertEqual(rc, 0, out)
-        after = self.path.read_text()
+        after = legacy_path.read_text(encoding="utf-8")
         m = _re.search(r"(?m)^- Id: ([0-9a-z]{6})\n", after)
         self.assertIsNotNone(m)
         self.assertEqual(after.replace(m.group(0), "", 1), t)
@@ -473,16 +512,14 @@ class SyncTests(unittest.TestCase):
         t = re.sub(r"- \[ \] E-03 .*?\n(?:  - .*\n)+", "", t)
         t = re.sub(r"- \[ \] V-03 validates E-03\n(?:  - .*\n)+", "", t)
         self.path.write_text(t)
-        self.assertIn(
-            "- Highest E allocated: 03", self.path.read_text()
-        )  # watermark not decreased
+        assert_field(self.path, "highest_e_allocated", "03")  # watermark not decreased
         # Add a new leaf and sync: it must get E-04 (above watermark), NOT reuse E-03.
         self._add_unassigned(1)
         _run(A.run_sync, _ns(path=str(self.path), apply=True))
         t = self.path.read_text()
         self.assertIn("- [ ] E-04", t)
         self.assertNotIn("- [ ] E-03", t)
-        self.assertIn("- Highest E allocated: 04", t)
+        assert_field(self.path, "highest_e_allocated", "04")
 
     def test_refuses_after_execution_begun(self):
         # Add an unassigned leaf FIRST, then mark the scaffolded E-01 performed -> execution has
@@ -503,19 +540,31 @@ class SyncTests(unittest.TestCase):
         )
 
     def test_refuses_when_approved(self):
-        t = RecordBuilder().plan(
-            kind="child",
-            title="t (Set x, Order 1)",
-            author="tester",
-            set_name="x",
-            order=1,
-            status="approved",
-            approval="approved by x 2026-08-03",
-            text_only=True,
+        approved_path = Path(
+            RecordBuilder(self.tmp).plan(
+                id6="app001",
+                kind="child",
+                title="t (Set x, Order 1)",
+                slug="approved-plan",
+                author="tester",
+                set_name="x",
+                order=2,
+                status="approved",
+                approval="approved by x 2026-08-03",
+                body=(
+                    "## Detailed Implementation Checklist (TODO)\n\n"
+                    "- [ ] E-01 existing\n"
+                    "  - Depends on: none\n"
+                    "  - Expected outcome: done.\n"
+                    "  - Execution state: pending\n"
+                    f"- [ ] {A.UNASSIGNED_MARKER} TODO action.\n"
+                    "  - Depends on: none\n"
+                    "  - Expected outcome: TODO.\n"
+                    "  - Execution state: pending\n"
+                ),
+            )
         )
-        self.path.write_text(t)
-        self._add_unassigned(1)
-        rc, out = _run(A.run_sync, _ns(path=str(self.path), apply=True))
+        rc, out = _run(A.run_sync, _ns(path=str(approved_path), apply=True))
         self.assertEqual(rc, 1)
         self.assertTrue(
             "Status is 'approved'" in out
@@ -536,13 +585,56 @@ class SyncTests(unittest.TestCase):
         self.assertIn("the artifact exists at PATH-X.", self.path.read_text())
 
     def test_missing_watermark_refused(self):
-        t = self.path.read_text().replace("- Highest E allocated: 01\n", "")
-        self.path.write_text(t)
-        self._add_unassigned(1)
-        rc, out = _run(A.run_sync, _ns(path=str(self.path), apply=True))
+        import json as _json
+
+        no_wm_path = Path(
+            RecordBuilder(self.tmp).plan(
+                id6="nwm001",
+                kind="child",
+                title="No watermark",
+                slug="no-wm",
+                author="tester",
+                set_name="x",
+                order=3,
+                status="draft",
+                body=(
+                    "## Detailed Implementation Checklist (TODO)\n\n"
+                    "- [ ] E-01 existing\n"
+                    "  - Depends on: none\n"
+                    "  - Expected outcome: done.\n"
+                    "  - Execution state: pending\n"
+                    f"- [ ] {A.UNASSIGNED_MARKER} TODO action.\n"
+                    "  - Depends on: none\n"
+                    "  - Expected outcome: TODO.\n"
+                    "  - Execution state: pending\n\n"
+                    "## Validation and cross-check (verify before reporting done)\n\n"
+                    "- [ ] V-01 validates E-01\n"
+                    "  - Required evidence: check.\n"
+                    "  - Observed evidence:\n"
+                    "  - Result: pending\n\n"
+                    "## Approval and execution gate\n\n"
+                    "- Size assessment: standard\n"
+                ),
+            )
+        )
+        # Remove highest_e_allocated from the create event to simulate a missing watermark.
+        log_p = self.tmp / ".aw" / "records" / "meta" / "nwm001.jsonl"
+        lines = [
+            _json.loads(ln)
+            for ln in log_p.read_text(encoding="utf-8").splitlines()
+            if ln.strip()
+        ]
+        lines[0].get("fields", {}).pop("highest_e_allocated", None)
+        log_p.write_text(
+            "\n".join(_json.dumps(ev) for ev in lines) + "\n", encoding="utf-8"
+        )
+        rc, out = _run(A.run_sync, _ns(path=str(no_wm_path), apply=True))
         self.assertEqual(rc, 1)
         self.assertTrue(
-            "Highest E allocated" in out or "ipd.sync_error" in out or "findings" in out
+            "Highest E allocated" in out
+            or "ipd.sync_error" in out
+            or "findings" in out,
+            f"Unexpected output: {out!r}",
         )
 
     def test_no_unassigned_is_noop(self):
@@ -585,7 +677,8 @@ class AtomicWriteDelegatesToCoreTests(unittest.TestCase):
     def test_scaffold_and_sync_both_write_a_clean_plan(self):
         """Proven THROUGH THE REAL VERBS, since the helper alone was never the risk."""
         tmp = Path(tempfile.mkdtemp())
-        target = tmp / "20260916-wsprobe-01-zz9zz9-probe.ipd.md"
+        plans = _init_project(tmp)
+        target = plans / "20260916-wsprobe-01-zz9zz9-probe.ipd.md"
         buf = io.StringIO()
         with redirect_stdout(buf):
             rc = A.run_scaffold(
@@ -593,6 +686,7 @@ class AtomicWriteDelegatesToCoreTests(unittest.TestCase):
                     kind="child",
                     title="Probe",
                     path=str(target),
+                    dir=str(tmp),
                     set="wsprobe",
                     order=1,
                     author="opencode test",
@@ -632,22 +726,26 @@ class ScaffoldDurableCarrierGateTests(unittest.TestCase):
     ):
         with tempfile.TemporaryDirectory() as td:
             repo_root = Path(td)
-            pending_dir = repo_root / ".aw" / "records" / "plans" / "pending"
-            pending_dir.mkdir(parents=True)
-
-            text = A.build_skeleton(
-                title="Carrier Gate Probe",
-                plan_id="abc123",
-                kind="child",
-                author="tester",
-                when="2026-09-26",
-                set_name="carriergate",
-                order=1,
-            )
+            pending_dir = _init_project(repo_root)
             plan_file = (
                 pending_dir / "20260926-carriergate-01-abc123-carrier-gate-probe.ipd.md"
             )
-            plan_file.write_text(text, encoding="utf-8")
+            rc, out = _run(
+                A.run_scaffold,
+                _ns(
+                    kind="child",
+                    title="Carrier Gate Probe",
+                    path=str(plan_file),
+                    dir=str(repo_root),
+                    set="carriergate",
+                    order=1,
+                    author="tester",
+                    legacy_name=False,
+                    apply=True,
+                ),
+            )
+            self.assertEqual(rc, 0, out)
+            text = plan_file.read_text(encoding="utf-8")
 
             from agent_workflows import check_engine as ce
 
@@ -772,28 +870,40 @@ class ConformingOrchestratorScaffoldTests(unittest.TestCase):
     """Plan zojfn6: scaffolded orchestrator conforms to the typed row grammar and gates begin."""
 
     def test_scaffolded_orchestrator_conforms_to_row_grammar(self):
-        text = A.build_skeleton(
-            kind="orchestrator",
-            title="A title",
-            author="tester",
-            when="2026-10-01",
-            set_name="testset",
-            order=0,
-            plan_id="tmp1d6",
-            priority="medium",
-            work_kind="chore",
-        )
-        res = L.orchestrator_row_conformance(text)
-        self.assertTrue(res.applies)
-        self.assertTrue(res.conforming)
-        self.assertEqual(res.table_reason, "")
-        self.assertEqual(len(res.rows), 1)
-        row = res.rows[0]
-        self.assertEqual(row.ident, "E-01")
-        self.assertEqual(row.child_id6, "c0ch01")
-        self.assertEqual(row.status, "executed")
-        self.assertEqual(row.depends_on, "none")
-        self.assertTrue(row.conforming)
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td)
+            pending = _init_project(root)
+            target = pending / "20261001-testset-00-tmp1d6-a-title.ipd.md"
+            rc, out = _run(
+                A.run_scaffold,
+                _ns(
+                    kind="orchestrator",
+                    title="A title",
+                    path=str(target),
+                    dir=str(root),
+                    set="testset",
+                    order=0,
+                    author="tester",
+                    legacy_name=False,
+                    apply=True,
+                ),
+            )
+            self.assertEqual(rc, 0, out)
+            state, _ = L._lookup_tracked_state(target)
+            target_text = target.read_text(encoding="utf-8")
+            res = L.orchestrator_row_conformance(
+                target_text, doc=L.parse(target_text, state=state)
+            )
+            self.assertTrue(res.applies)
+            self.assertTrue(res.conforming)
+            self.assertEqual(res.table_reason, "")
+            self.assertEqual(len(res.rows), 1)
+            row = res.rows[0]
+            self.assertEqual(row.ident, "E-01")
+            self.assertEqual(row.child_id6, "c0ch01")
+            self.assertEqual(row.status, "executed")
+            self.assertEqual(row.depends_on, "none")
+            self.assertTrue(row.conforming)
 
     def test_child_skeleton_unaffected_and_row_rule_does_not_apply(self):
         text = A.build_skeleton(
@@ -854,25 +964,44 @@ class ConformingOrchestratorScaffoldTests(unittest.TestCase):
             subprocess.run(["git", "add", "init.txt"], cwd=root, check=True)
             subprocess.run(["git", "commit", "-qm", "init"], cwd=root, check=True)
 
-            fresh_text = A.build_skeleton(
-                kind="orchestrator",
-                title="Fresh Orch",
-                author="tester",
-                when="2026-10-01",
-                set_name="testset",
-                order=0,
-                plan_id="orc001",
-                priority="medium",
-                work_kind="chore",
+            pending = _init_project(root)
+            p_fresh = pending / "20261001-testset-00-orc001-fresh.ipd.md"
+            rc, out = _run(
+                A.run_scaffold,
+                _ns(
+                    kind="orchestrator",
+                    title="Fresh Orch",
+                    path=str(p_fresh),
+                    dir=str(root),
+                    set="testset",
+                    order=0,
+                    author="tester",
+                    legacy_name=False,
+                    apply=True,
+                ),
             )
-            p_fresh = root / "fresh.ipd.md"
-            p_fresh.write_text(fresh_text, encoding="utf-8")
+            self.assertEqual(rc, 0, out)
 
-            untyped_text = fresh_text.replace(
+            p_untyped = pending / "20261001-testset-00-orc002-untyped.ipd.md"
+            rc2, out2 = _run(
+                A.run_scaffold,
+                _ns(
+                    kind="orchestrator",
+                    title="Untyped Orch",
+                    path=str(p_untyped),
+                    dir=str(root),
+                    set="testset",
+                    order=0,
+                    author="tester",
+                    legacy_name=False,
+                    apply=True,
+                ),
+            )
+            self.assertEqual(rc2, 0, out2)
+            untyped_text = p_untyped.read_text(encoding="utf-8").replace(
                 "- [ ] E-01 CONFIRM c0ch01 REACHED executed",
                 "- [ ] E-01 TODO one observable action.",
             )
-            p_untyped = root / "untyped.ipd.md"
             p_untyped.write_text(untyped_text, encoding="utf-8")
 
             # 1. begin on untyped orchestrator fails with IPD-S407 in findings

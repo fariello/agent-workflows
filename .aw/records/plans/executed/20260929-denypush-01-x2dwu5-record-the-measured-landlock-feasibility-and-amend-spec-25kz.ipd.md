@@ -1,30 +1,17 @@
+---
+id: x2dwu5
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/x2dwu5.jsonl; use `aw show x2dwu5`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Record the measured Landlock feasibility and amend spec 25kzda 5.2 to state what a host can and cannot enforce
 
-- Date: 2026-09-29
-- Kind: child
-- Concern: Spec `25kzda` 5.2 asks whether a host can "deny push-capable network routes and withhold remote credentials" and the repository has never measured whether ANY host can. Plan `4h7tt0` named OS-level enforcement as the only candidate without an agent-level evasion but declined it for scope, leaving the feasibility question unanswered in writing. This plan answers it with measured evidence and amends the spec to say what is actually enforceable, so the next reader inherits a measurement rather than a direction.
-- Scope: Amend spec `25kzda` 5.2's push-denial requirement to carry the measured Landlock result (ABI 4 network denial is real, but port-granular and therefore cannot separate a git remote from the model API on TCP 443), and amend `host_sandbox_profile`'s module docstring where it currently declares network scoping out of scope. Records only: this plan adds NO probe, NO capability field, and NO finding code.
-- Scope-Paths: .aw/records/specs/approved/20260826-25kzda-01-25kzda-aw-run-deterministic-run-and-verify.spec.md, agent_workflows/host_sandbox_profile.py, .aw/records/research/20260929-denypush-00-uq4y6q-landlock-network-push-denial-feasibility.findings.md
-- Item-Dependencies: none
-- Status: executed
-- Readiness: go-pending-approval
-- Work-Kind: feature
-- Priority: low
-- From-Backlog: oq05nc
-- Set: denypush
-- Order: 1
-- Highest E allocated: 04
-- Author: opencode its_direct/pt3-claude-opus-5-1m-us
-- Id: x2dwu5
+## Concern
 
-## Workflow history
-- 2026-10-01 executed (aw agy run model=Gemini-3.8-Flash-High): aw agy run self-finalize: x2dwu5 verified (set denypush, attempt 1).
-- 2026-09-30 approved (aw set): status set to approved
-- 2026-09-30 reviewed (opencode its_direct/pt3-claude-opus-5-1m-us): plan-review complete: APPROVE WITH REVISIONS APPLIED; PR-701..PR-707 all fixed
+Spec `25kzda` 5.2 asks whether a host can "deny push-capable network routes and withhold remote credentials" and the repository has never measured whether ANY host can. Plan `4h7tt0` named OS-level enforcement as the only candidate without an agent-level evasion but declined it for scope, leaving the feasibility question unanswered in writing. This plan answers it with measured evidence and amends the spec to say what is actually enforceable, so the next reader inherits a measurement rather than a direction.
 
-- 2026-09-30 /plan-review (opencode its_direct/pt3-claude-opus-5-1m-us): APPROVE WITH REVISIONS APPLIED; PR-701 (HIGH, fixed), PR-702 (MEDIUM, fixed), PR-703 (MEDIUM, fixed), PR-704 (MEDIUM, fixed), PR-705 (LOW, fixed), PR-706 (LOW, fixed), PR-707 (LOW, fixed). Findings recorded in `.aw/records/reviews/20260930-denypush-01-x2dwu5-record-the-measured-landlock-feasibility-and-amend-spec-25kz.review.md`. I RE-RAN ALL THREE PROBES E-01 DEMANDS rather than reading research `uq4y6q`, since the plan's whole deliverable is a measurement: this host reports `abi: 4`, probe (a) gives `allowed connect ok: True` with `denied connect refused: True PermissionError(13, 'Permission denied')` and `RESULT: ENFORCED`, probe (b) gives `fs denied write: EPERM -> ENFORCED` and `net 443: EPERM -> ENFORCED` from ONE ruleset, and probe (c) confirms `net_port rule struct size: 16 (allowed_access u64 + port u64; NO address field)`. So F-1, F-2 and F-3 hold and the conclusion is correct. THE ONE SERIOUS FINDING was a security overclaim this plan would have written into an APPROVED spec: F-5 and E-03 said the credential half of 5.2's requirement "is ALREADY built and shipped", and it is not, in three measured ways - `runner_shared.pinned_child_env` is `os.environ.copy()` and the launcher pops only four internal keys, so NO environment-carried credential (`GH_TOKEN`, a forwarded `SSH_AUTH_SOCK`) is withheld even in hardened mode; `_apply_execution_profile` returns `argv` unchanged outside the opt-in Linux-only `hardened` profile; and `_hardened_credential_paths` is a fixed existing-paths enumeration. Since the requirement is about PUSH and an environment token is a push-capable credential, the unqualified sentence would have asserted a boundary the code does not provide, in the same spec section whose history is `RUN-NO-PUSH` retired and `supports_deny_push` deleted for exactly that shape. Now bounded in E-03, re-measured in F-5, failed by V-03, and OQ-01 re-framed because its case FOR splitting rested on the false premise. Also fixed: E-01's address-blindness probe required internet egress, which I proved unnecessary by re-measuring it entirely on loopback (`127.0.0.1:37037 CONNECTED`, `127.0.0.2:37037 CONNECTED` on one allowed port, `127.0.0.3:38573 EPERM`), so E-01 now requires that shape; V-04 named `aw research find --id uq4y6q` as consumed-by evidence when that verb prints only `id6/status/path/summary` in every mode including `--json` and `--agent` (measured), so it could never have contained the evidence; V-02's `count('out of scope')` could not discriminate, since the edit deliberately keeps container isolation out of scope; the gate carried no scope fence and no transition-ownership sentence; V-03's grep had no expected count although `grep -c 'deny push-capable'` returns 2, the second hit being Section 6.1 limit 4 which Order 03 owns.
-- 2026-09-29 to-review (opencode its_direct/pt3-claude-opus-5-1m-us): authored review-ready while graduating backlog `oq05nc`. Carries the measured Landlock findings (`uq4y6q`) into the spec.
-- 2026-09-29 draft (opencode its_direct/pt3-claude-opus-5-1m-us): created.
+## Scope
+
+Amend spec `25kzda` 5.2's push-denial requirement to carry the measured Landlock result (ABI 4 network denial is real, but port-granular and therefore cannot separate a git remote from the model API on TCP 443), and amend `host_sandbox_profile`'s module docstring where it currently declares network scoping out of scope. Records only: this plan adds NO probe, NO capability field, and NO finding code.
 
 ## Goal
 

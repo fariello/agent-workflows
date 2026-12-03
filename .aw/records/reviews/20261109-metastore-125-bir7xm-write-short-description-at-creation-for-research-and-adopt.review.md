@@ -1,10 +1,9 @@
+---
+subject: bir7xm
+subject_type: ipd
+---
+<!-- aw-managed: review metadata lives in .aw/records/meta/bir7xm.jsonl; use aw show bir7xm; agents read .aw/AGENT_QUICKSTART.md -->
 # Review: bir7xm - Write short_description at creation for research and adopt
-
-- Subject-Id: bir7xm
-- Subject-Type: ipd
-- Reviewed-At: 2026-11-14
-- Reviewer: opencode its_direct/pt3-claude-opus-5.5-1m-us
-- Verdict: APPROVE WITH REVISIONS APPLIED
 
 ## Round 1
 

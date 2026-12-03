@@ -1,10 +1,9 @@
+---
+subject: tjags7
+subject_type: ipd
+---
+<!-- aw-managed: review metadata lives in .aw/records/meta/tjags7.jsonl; use aw show tjags7; agents read .aw/AGENT_QUICKSTART.md -->
 # Review: Anchor the lane owner record on the checkout
-
-- Subject-Id: tjags7
-- Subject-Type: ipd
-- Reviewed-At: 2026-10-07
-- Reviewer: opencode its_direct/pt3-claude-opus-5.5-1m-us
-- Verdict: APPROVE WITH REVISIONS APPLIED
 
 ## Round 1
 

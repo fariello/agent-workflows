@@ -1,34 +1,19 @@
+---
+id: d8b9rp
+status: approved
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/d8b9rp.jsonl; use `aw show d8b9rp`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Refuse a status selector combined with another selector and name the correct review command
-
-- Date: 2026-11-21
-- Kind: child
-- Concern: `aw agy run reviews perf-opt` and `aw oc run reviews perf-opt` do not tell the operator that `reviews` is a status selector that must stand alone, or that `aw <host> review perf-opt` (the same as `--action review perf-opt`) reviews one Set. On `polyopen` the run failed with `No IPD plan, Set, or file matching 'reviews' found under .aw/records/plans/.`. In this repository it fails with `Ambiguous filename selector: reviews matches multiple plans: [...]`. When exactly one plan filename contains the token, it silently queues that plan instead of failing.
-- Scope: Add one guard at the top of `agent_workflows/runner_shared.py::expand_selectors`. The guard refuses a selector list that holds a status selector token (`reviews`, `review`, `to-review`, `all`) together with any other selector, and names the host's correct commands. Add function-level and CLI-level tests for both hosts, and one CHANGELOG bullet.
-- Scope-Paths: agent_workflows/runner_shared.py, tests/test_runner_reviews_selector_hint.py, CHANGELOG.md, .aw/records/plans/pending/20261121-dogfood-bugs-06-d8b9rp-emit-actionable-action-review-hint-when-reviews-is-combined.ipd.md
-- Item-Dependencies: none
-- Status: approved
-- Readiness: go-pending-approval
-- Review-Depth: standard
-- Short-Description: Refuse a status selector combined with another selector and name the correct review or run command
-- Work-Kind: bug
-- Priority: medium
-- From-Backlog: bqqhdu
-- Blocks-Release: next
-- Set: dogfood-bugs
-- Order: 6
-- Highest E allocated: 04
-- Author: antigravity
-- Id: d8b9rp
-- Approval: 2026-11-27, recorded via aw ipd set: status set to approved
 
 > Write and proofread this plan per the technical writing standard, `.aw/system/workflows/technical-writing/technical-writing.md` (`.agents/workflows/technical-writing/technical-writing.md` in a legacy-layout install), including requirement 12 (diagrams).
 
-## Workflow history
+## Concern
 
-- 2026-11-27 approved (aw set): status set to approved
-- 2026-11-24 reviewed (/plan-review model=claude-opus-5.5): APPROVE WITH REVISIONS APPLIED; F1..F7 FIXED, F8 DEFERRED; review record .aw/records/reviews/20261121-dogfood-bugs-06-d8b9rp-emit-actionable-action-review-hint-when-reviews-is-combined.review.md
-- 2026-11-21 to-review (aw set): Review-ready child plans for dogfood-bugs
-- 2026-11-21 draft (antigravity): created.
+`aw agy run reviews perf-opt` and `aw oc run reviews perf-opt` do not tell the operator that `reviews` is a status selector that must stand alone, or that `aw <host> review perf-opt` (the same as `--action review perf-opt`) reviews one Set. On `polyopen` the run failed with `No IPD plan, Set, or file matching 'reviews' found under .aw/records/plans/.`. In this repository it fails with `Ambiguous filename selector: reviews matches multiple plans: [...]`. When exactly one plan filename contains the token, it silently queues that plan instead of failing.
+
+## Scope
+
+Add one guard at the top of `agent_workflows/runner_shared.py::expand_selectors`. The guard refuses a selector list that holds a status selector token (`reviews`, `review`, `to-review`, `all`) together with any other selector, and names the host's correct commands. Add function-level and CLI-level tests for both hosts, and one CHANGELOG bullet.
 
 ## Goal
 

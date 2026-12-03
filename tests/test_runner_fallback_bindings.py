@@ -252,22 +252,67 @@ def test_fallback_driver_finalize_forwards_host_equivalent_arguments() -> None:
             assert item.get("status") == "executed"
 
 
+def _rewrite_plan(
+    repo_root: Path,
+    plan_file: Path,
+    *,
+    status: str,
+    readiness: str | None = None,
+    history: list[str] | None = None,
+    create_review_record: bool = False,
+) -> None:
+    meta_log = repo_root / ".aw" / "records" / "meta" / "tst001.jsonl"
+    if meta_log.exists():
+        meta_log.unlink()
+    if plan_file.exists():
+        plan_file.unlink()
+    written = RecordBuilder(repo_root).plan(
+        title="Test",
+        when="2026-10-01",
+        id6="tst001",
+        set="test",
+        order=1,
+        slug="test",
+        status=status,
+        readiness=readiness,
+        scope_paths="file.txt",
+        history=history,
+    )
+    assert Path(written) == plan_file
+    if create_review_record:
+        RecordBuilder(repo_root).review(
+            subject="tst001",
+            subject_type="ipd",
+            when="2026-10-12",
+            set="test",
+            order=1,
+            slug="test",
+            verdict="APPROVE WITH REVISIONS APPLIED",
+            reviewer="reviewer",
+            readiness=readiness or "go-pending-approval",
+        )
+
+
 def test_fallback_set_plan_approved_forwards_host_equivalent_arguments() -> None:
     """E-03 / E-05: set_plan_approved fallback forwards host labels and run_checked."""
     for host_labels in (runner_shared.OC_HOST_LABELS, runner_shared.AGY_HOST_LABELS):
         with tempfile.TemporaryDirectory() as td:
             root = Path(td)
             repo_root, plan_file = _setup_test_repo(root)
-            plan_file.write_text(
-                RecordBuilder().plan(
-                    title="Test",
-                    id6="tst001",
-                    set="test",
-                    status="to-review",
-                    scope_paths="file.txt",
-                    text_only=True,
-                ),
-                encoding="utf-8",
+            _rewrite_plan(repo_root, plan_file, status="to-review")
+            import subprocess
+
+            subprocess.run(
+                ["git", "add", ".aw/records"],
+                cwd=repo_root,
+                check=True,
+                capture_output=True,
+            )
+            subprocess.run(
+                ["git", "commit", "-m", "add plan to-review"],
+                cwd=repo_root,
+                check=True,
+                capture_output=True,
             )
 
             run_dir = repo_root / ".aw/runs/run-test"
@@ -289,20 +334,22 @@ def test_fallback_set_plan_approved_forwards_host_equivalent_arguments() -> None
                     ),
                     encoding="utf-8",
                 )
-                plan_file.write_text(
-                    RecordBuilder().plan(
-                        title="Test",
-                        id6="tst001",
-                        set="test",
-                        status="reviewed",
-                        readiness="go-pending-approval",
-                        scope_paths="file.txt",
-                        history=[
-                            "- 2026-10-12 reviewed (/plan-review): APPROVE WITH REVISIONS APPLIED"
-                        ],
-                        text_only=True,
-                    ),
-                    encoding="utf-8",
+                active_plan = Path(args[3]) if len(args) > 3 else plan_file
+                wt_root = repo_root / ".aw" / "worktrees" / "review-sweep-run-test"
+                if wt_root.is_dir():
+                    active_root = wt_root
+                    active_plan = wt_root / plan_file.relative_to(repo_root)
+                else:
+                    active_root = active_plan.parents[4]
+                _rewrite_plan(
+                    active_root,
+                    active_plan,
+                    status="reviewed",
+                    readiness="go-pending-approval",
+                    history=[
+                        "- 2026-10-12 /plan-review (reviewer): APPROVE WITH REVISIONS APPLIED"
+                    ],
+                    create_review_record=True,
                 )
                 return 0, "session-123", log_path, ["mock_agent"]
 
@@ -358,16 +405,20 @@ def test_fallback_integrate_review_lane_branch_forwards_host_equivalent_argument
         with tempfile.TemporaryDirectory() as td:
             root = Path(td)
             repo_root, plan_file = _setup_test_repo(root)
-            plan_file.write_text(
-                RecordBuilder().plan(
-                    title="Test",
-                    id6="tst001",
-                    set="test",
-                    status="to-review",
-                    scope_paths="file.txt",
-                    text_only=True,
-                ),
-                encoding="utf-8",
+            _rewrite_plan(repo_root, plan_file, status="to-review")
+            import subprocess
+
+            subprocess.run(
+                ["git", "add", ".aw/records"],
+                cwd=repo_root,
+                check=True,
+                capture_output=True,
+            )
+            subprocess.run(
+                ["git", "commit", "-m", "add plan to-review"],
+                cwd=repo_root,
+                check=True,
+                capture_output=True,
             )
 
             run_dir = repo_root / ".aw/runs/run-test"
@@ -389,20 +440,22 @@ def test_fallback_integrate_review_lane_branch_forwards_host_equivalent_argument
                     ),
                     encoding="utf-8",
                 )
-                plan_file.write_text(
-                    RecordBuilder().plan(
-                        title="Test",
-                        id6="tst001",
-                        set="test",
-                        status="reviewed",
-                        readiness="go-pending-approval",
-                        scope_paths="file.txt",
-                        history=[
-                            "- 2026-10-12 reviewed (/plan-review): APPROVE WITH REVISIONS APPLIED"
-                        ],
-                        text_only=True,
-                    ),
-                    encoding="utf-8",
+                active_plan = Path(args[3]) if len(args) > 3 else plan_file
+                wt_root = repo_root / ".aw" / "worktrees" / "review-sweep-run-test"
+                if wt_root.is_dir():
+                    active_root = wt_root
+                    active_plan = wt_root / plan_file.relative_to(repo_root)
+                else:
+                    active_root = active_plan.parents[4]
+                _rewrite_plan(
+                    active_root,
+                    active_plan,
+                    status="reviewed",
+                    readiness="go-pending-approval",
+                    history=[
+                        "- 2026-10-12 /plan-review (reviewer): APPROVE WITH REVISIONS APPLIED"
+                    ],
+                    create_review_record=True,
                 )
                 return 0, "session-123", log_path, ["mock_agent"]
 
@@ -511,16 +564,20 @@ def test_host_preference_preserved_for_shipped_hosts() -> None:
         with tempfile.TemporaryDirectory() as td:
             root = Path(td)
             repo_root, plan_file = _setup_test_repo(root)
-            plan_file.write_text(
-                RecordBuilder().plan(
-                    title="Test",
-                    id6="tst001",
-                    set="test",
-                    status="to-review",
-                    scope_paths="file.txt",
-                    text_only=True,
-                ),
-                encoding="utf-8",
+            _rewrite_plan(repo_root, plan_file, status="to-review")
+            import subprocess
+
+            subprocess.run(
+                ["git", "add", ".aw/records"],
+                cwd=repo_root,
+                check=True,
+                capture_output=True,
+            )
+            subprocess.run(
+                ["git", "commit", "-m", "add plan to-review"],
+                cwd=repo_root,
+                check=True,
+                capture_output=True,
             )
 
             run_dir = repo_root / ".aw/runs/run-test"
@@ -542,20 +599,22 @@ def test_host_preference_preserved_for_shipped_hosts() -> None:
                     ),
                     encoding="utf-8",
                 )
-                plan_file.write_text(
-                    RecordBuilder().plan(
-                        title="Test",
-                        id6="tst001",
-                        set="test",
-                        status="reviewed",
-                        readiness="go-pending-approval",
-                        scope_paths="file.txt",
-                        history=[
-                            "- 2026-10-12 reviewed (/plan-review): APPROVE WITH REVISIONS APPLIED"
-                        ],
-                        text_only=True,
-                    ),
-                    encoding="utf-8",
+                active_plan = Path(args[3]) if len(args) > 3 else plan_file
+                wt_root = repo_root / ".aw" / "worktrees" / "review-sweep-run-test"
+                if wt_root.is_dir():
+                    active_root = wt_root
+                    active_plan = wt_root / plan_file.relative_to(repo_root)
+                else:
+                    active_root = active_plan.parents[4]
+                _rewrite_plan(
+                    active_root,
+                    active_plan,
+                    status="reviewed",
+                    readiness="go-pending-approval",
+                    history=[
+                        "- 2026-10-12 /plan-review (reviewer): APPROVE WITH REVISIONS APPLIED"
+                    ],
+                    create_review_record=True,
                 )
                 return 0, "session-123", log_path, ["mock_agent"]
 
@@ -565,6 +624,16 @@ def test_host_preference_preserved_for_shipped_hosts() -> None:
 
             def mock_host_irlb(*args: Any, **kwargs: Any) -> tuple[bool, str, str]:
                 host_irlb_calls.append("host_irlb")
+                _rewrite_plan(
+                    repo_root,
+                    plan_file,
+                    status="reviewed",
+                    readiness="go-pending-approval",
+                    history=[
+                        "- 2026-10-12 /plan-review (reviewer): APPROVE WITH REVISIONS APPLIED"
+                    ],
+                    create_review_record=True,
+                )
                 return True, "merged", ""
 
             def mock_host_approve(*args: Any, **kwargs: Any) -> None:

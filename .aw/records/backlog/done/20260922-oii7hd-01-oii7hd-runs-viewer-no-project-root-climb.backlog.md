@@ -1,17 +1,8 @@
-- Id: oii7hd
-- Status: done
-- Graduated-To: oii7hd
-- Blocks-Release: next
-- Set: oii7hd
-- Priority: medium
-- Work-Kind: bug
-- Summary: run_viewer_cli reads args.dir directly instead of resolve_verb_repo_root, so aw runs cannot see a run from a subdirectory
-
-## Workflow history
-- 2026-10-01 set (aw backlog): closed by aw oc run: IPD e6f0jx executed (every IPD carrier is executed and this run executed .aw/records/plans/executed/20260928-oii7hd-01-e6f0jx-resolve-aw-runs-repo-root-by-climbing-to-the-project-root-on.ipd.md); evidence .aw/records/plans/executed/20260928-oii7hd-01-e6f0jx-resolve-aw-runs-repo-root-by-climbing-to-the-project-root-on.ipd.md
-- 2026-09-28 set (aw backlog): graduated by run run-20260929T021205Z-3914774: e6f0jx
-- 2026-09-22 created (aw backlog): run_viewer_cli reads args.dir directly instead of resolve_verb_repo_root, so aw runs cannot see a run from a subdirectory
-
+---
+id: oii7hd
+status: done
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/oii7hd.jsonl; use `aw show oii7hd`; agents read .aw/AGENT_QUICKSTART.md -->
 FOUND WHILE EXECUTING `d91i3e` (runrecon Order 01), whose finding F-15 axis (c) asserts the
 OPPOSITE and is now stale.
 
@@ -56,3 +47,7 @@ like every other repo-scoped verb. NOTE THE COUPLING before doing it: the ledger
 direction, which is exactly the open question `d91i3e` OQ-02 left for the maintainer ("should the
 ledger readers ALSO climb?"). So the honest scope is BOTH surfaces or a deliberate decision to
 leave one behind, not a one-line change to the viewer alone.
+
+## Summary
+
+run_viewer_cli reads args.dir directly instead of resolve_verb_repo_root, so aw runs cannot see a run from a subdirectory

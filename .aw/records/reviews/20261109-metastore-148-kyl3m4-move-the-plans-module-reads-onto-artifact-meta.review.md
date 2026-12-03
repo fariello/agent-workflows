@@ -1,10 +1,9 @@
+---
+subject: kyl3m4
+subject_type: ipd
+---
+<!-- aw-managed: review metadata lives in .aw/records/meta/kyl3m4.jsonl; use aw show kyl3m4; agents read .aw/AGENT_QUICKSTART.md -->
 # Review findings: plan kyl3m4
-
-- Subject-Id: kyl3m4
-- Subject-Type: ipd
-- Reviewed-At: 2026-11-14
-- Reviewer: antigravity/gemini-3.8-flash
-- Verdict: APPROVE WITH REVISIONS APPLIED
 
 ## Round 1
 

@@ -1,29 +1,17 @@
+---
+id: 44nfmd
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/44nfmd.jsonl; use `aw show 44nfmd`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Make the core-tier wall-time budget load-aware and name a budget-only red in suite reports
 
-- Date: 2026-10-17
-- Kind: child
-- Concern: The core-tier wall-time budget guard in the root `conftest.py` turns an all-green test run into exit 1 when the host is loaded, and when that exit reaches a runner the operator and the agent are told the suite was RED with "no test ids recorded", which names no cause and gives nothing to fix.
-- Scope: (1) Make the conftest budget guard demote an overrun to a warning when the host is measurably oversubscribed (1-minute load average above the CPU count), and print the measured load in the budget banner either way; (2) make `suite_cache.run_full_suite` report a nonzero exit whose only cause is the budget banner as a budget-only failure in its `reason` instead of a generic "suite FAILED"; (3) replace the runner's combined-red send-back text "no test ids recorded" with a sentence that states the recorded revalidation reason, through one small helper; (4) behavioral tests for all three; (5) sync the budget comment in `pyproject.toml`, the `CONTRIBUTING.md` suite paragraph, and a CHANGELOG `Fixed` line. It does NOT change the 30s budget value, the core marker membership, or the `ytz6z4` runner-side demotion already shipped in `8b798b0b8`.
-- Scope-Paths: conftest.py, tests/test_core_tier_selection.py, agent_workflows/suite_cache.py, tests/test_suite_cache.py, agent_workflows/runner_shared.py, tests/test_combined_red_failure_lines.py, pyproject.toml, CONTRIBUTING.md, CHANGELOG.md
-- Item-Dependencies: none
-- Status: executed
-- Readiness: go-pending-approval
-- Work-Kind: bug
-- Priority: medium
-- From-Backlog: 48hjbx
-- Blocks-Release: next
-- Set: 48hjbx
-- Order: 1
-- Highest E allocated: 08
-- Author: opencode its_direct/pt3-claude-opus-5.5-1m-us
-- Id: 44nfmd
+## Concern
 
-## Workflow history
-- 2026-10-17 executed (aw agy run model=Gemini-3.8-Flash-High): aw agy run self-finalize: 44nfmd verified (set 48hjbx, attempt 1).
-- 2026-10-17 approved (aw set): status set to approved
-- 2026-10-17 reviewed (opencode its_direct/pt3-claude-opus-5.5-1m-us): /plan-review: APPROVE WITH REVISIONS APPLIED; PR-001..PR-008 fixed (review record `.aw/records/reviews/20261017-48hjbx-01-44nfmd-make-the-core-tier-wall-time-budget-load-aware-and-name-a-bu.review.md`).
-- 2026-10-17 draft (opencode its_direct/pt3-claude-opus-5.5-1m-us): created.
-- 2026-10-17 to-review (opencode its_direct/pt3-claude-opus-5.5-1m-us): authored from backlog 48hjbx with Step 0 evidence; review-ready.
+The core-tier wall-time budget guard in the root `conftest.py` turns an all-green test run into exit 1 when the host is loaded, and when that exit reaches a runner the operator and the agent are told the suite was RED with "no test ids recorded", which names no cause and gives nothing to fix.
+
+## Scope
+
+(1) Make the conftest budget guard demote an overrun to a warning when the host is measurably oversubscribed (1-minute load average above the CPU count), and print the measured load in the budget banner either way; (2) make `suite_cache.run_full_suite` report a nonzero exit whose only cause is the budget banner as a budget-only failure in its `reason` instead of a generic "suite FAILED"; (3) replace the runner's combined-red send-back text "no test ids recorded" with a sentence that states the recorded revalidation reason, through one small helper; (4) behavioral tests for all three; (5) sync the budget comment in `pyproject.toml`, the `CONTRIBUTING.md` suite paragraph, and a CHANGELOG `Fixed` line. It does NOT change the 30s budget value, the core marker membership, or the `ytz6z4` runner-side demotion already shipped in `8b798b0b8`.
 
 ## Goal
 

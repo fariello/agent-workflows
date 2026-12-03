@@ -1,29 +1,17 @@
+---
+id: g00ljy
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/g00ljy.jsonl; use `aw show g00ljy`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Re-measure HEAD reach for the 319 budget-exhausted keys and build the probe queue
 
-- Date: 2026-10-17
-- Kind: child
-- Concern: Backlog `lrnh5f` carries 319 production keys whose final verdict in `b1mx2w` `## Rollup mutation results` is `budget-exhausted`: Order 05 `rf1xxr` of Set `trimcarry` stopped starting probes once cumulative wall time reached its 10,800s cap (10833.66s, `b1mx2w` `## Rollup mutation totals`). Their reach classes were measured at HEAD `86f0d88d` (`b1mx2w` `## Key reach`), and HEAD has moved: `git diff --stat 86f0d88d 476c7b7bd -- agent_workflows` reports 25 production files changed, and 79 of the 319 keys live in those files, so the old reach is stale for a quarter of the queue. The old probe also used whole surviving test FILES as the selection, which is what exhausted the budget: the 292 `reached` keys' file selections total 104,864 collected tests, while the contexts that actually reach them total 25,601 (`b1mx2w` `## All Candidate Production Keys` `Surviving Contexts`).
-- Scope: IN: create the Set `trimprobe` findings doc; run one full `tests/` coverage baseline at HEAD; for each of the 319 keys record its reach class, a valid mutation operator, its reaching test node ids count, its surviving test files, an estimated probe cost, and its assigned partition (Order 02, Order 03, Order 04, or a no-probe final verdict); commit the doc. OUT: any mutation probe (Orders 02 to 04); filing (Order 05); any code or test edit.
-- Scope-Paths: .aw/records/research/*-trimprobe-01-*.findings.md
-- Item-Dependencies: none
-- Status: executed
-- Readiness: go-pending-approval
-- Work-Kind: chore
-- Priority: low
-- From-Backlog: lrnh5f
-- Set: trimprobe
-- Order: 1
-- Highest E allocated: 04
-- Author: opencode
-- Id: g00ljy
+## Concern
 
-## Workflow history
-- 2026-10-17 executed (aw agy run model=Gemini-3.8-Flash-High): aw agy run self-finalize: g00ljy verified (set trimprobe, attempt 1).
-- 2026-10-17 approved (aw set): status set to approved
-- 2026-10-17 reviewed (aw set): /plan-review (opencode/uri/its_direct/pt3-claude-opus-5.5-1m-us): APPROVE WITH REVISIONS APPLIED; PR-001, PR-002, PR-003, PR-004
+Backlog `lrnh5f` carries 319 production keys whose final verdict in `b1mx2w` `## Rollup mutation results` is `budget-exhausted`: Order 05 `rf1xxr` of Set `trimcarry` stopped starting probes once cumulative wall time reached its 10,800s cap (10833.66s, `b1mx2w` `## Rollup mutation totals`). Their reach classes were measured at HEAD `86f0d88d` (`b1mx2w` `## Key reach`), and HEAD has moved: `git diff --stat 86f0d88d 476c7b7bd -- agent_workflows` reports 25 production files changed, and 79 of the 319 keys live in those files, so the old reach is stale for a quarter of the queue. The old probe also used whole surviving test FILES as the selection, which is what exhausted the budget: the 292 `reached` keys' file selections total 104,864 collected tests, while the contexts that actually reach them total 25,601 (`b1mx2w` `## All Candidate Production Keys` `Surviving Contexts`).
 
-- 2026-10-17 to-review (opencode): authored review-ready child of Set `trimprobe` graduating backlog `lrnh5f`.
-- 2026-10-17 draft (opencode): created.
+## Scope
+
+IN: create the Set `trimprobe` findings doc; run one full `tests/` coverage baseline at HEAD; for each of the 319 keys record its reach class, a valid mutation operator, its reaching test node ids count, its surviving test files, an estimated probe cost, and its assigned partition (Order 02, Order 03, Order 04, or a no-probe final verdict); commit the doc. OUT: any mutation probe (Orders 02 to 04); filing (Order 05); any code or test edit.
 
 ## Goal
 

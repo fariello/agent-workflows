@@ -1,29 +1,17 @@
+---
+id: wizzis
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/wizzis.jsonl; use `aw show wizzis`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Add an additive per-severity breakdown beside the aw.agent/v1 findings count
 
-- Date: 2026-10-11
-- Kind: child
-- Concern: The aw.agent/v1 `findings` integer is severity-blind, so a clean, exit-0 record carrying one warning-severity Diagnostic reports `findings: 1`, and an agent has no in-record way to tell gating problems from advisories.
-- Scope: Add one additive, optional `findings_by_severity` object (`{"error": n, "warning": n, "info": n}`) to every aw.agent/v1 record built by `CommandResult.to_agent_record` that carries diagnostics, leave the `findings` integer's derivation and meaning unchanged, and document the new field in the agent protocol and output contract docs.
-- Scope-Paths: agent_workflows/result_types.py, docs/cli-agent-protocol.md, docs/cli-output-contract.md, tests/test_agent_findings_severity.py, tests/fixtures/conformance_goldens/check_findings.agent.golden
-- Item-Dependencies: none
-- Status: executed
-- Readiness: go-pending-approval
-- Work-Kind: chore
-- Priority: medium
-- From-Backlog: 3ouico
-- Set: agentfindings
-- Order: 1
-- Highest E allocated: 05
-- Author: opencode
-- Id: wizzis
+## Concern
 
-## Workflow history
-- 2026-10-14 executed (aw agy run model=Gemini-3.8-Flash-High): aw agy run self-finalize: wizzis verified (set agentfindings, attempt 1).
-- 2026-10-12 approved (aw set): status set to approved
-- 2026-10-12 reviewed (aw set): /plan-review (opencode/its_direct/pt3-claude-opus-5.5-1m-us): APPROVE WITH REVISIONS APPLIED; PR-001, PR-002, PR-003, PR-004, PR-005
+The aw.agent/v1 `findings` integer is severity-blind, so a clean, exit-0 record carrying one warning-severity Diagnostic reports `findings: 1`, and an agent has no in-record way to tell gating problems from advisories.
 
-- 2026-10-12 draft (opencode): created.
-- 2026-10-12 to-review (opencode): authored review-ready from backlog 3ouico; route decision (additive breakdown, no v2 bump) resolved from repository evidence in OQ-01.
+## Scope
+
+Add one additive, optional `findings_by_severity` object (`{"error": n, "warning": n, "info": n}`) to every aw.agent/v1 record built by `CommandResult.to_agent_record` that carries diagnostics, leave the `findings` integer's derivation and meaning unchanged, and document the new field in the agent protocol and output contract docs.
 
 ## Goal
 

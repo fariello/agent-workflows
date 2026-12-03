@@ -16,7 +16,42 @@ from agent_workflows import check_engine as ce
 from agent_workflows import oc_runipd, runner_shared
 from agent_workflows.render_stream import refusal_of_item
 from tests import support
-from tests.test_oc_runipd import _CONFORMING_PLAN, _init_repo_with_conforming_plan
+from tests.record_builder import RecordBuilder
+
+
+def _plan_body(deferred_block: str = "none.") -> str:
+    return (
+        "## Goal\n\nDemo goal.\n\n"
+        "## Detailed Implementation Checklist (TODO)\n\n"
+        "### Task group 1: work\n\n"
+        "- [x] E-01 Create src/demo.txt\n"
+        "  - Depends on: none\n"
+        "  - Expected outcome: src/demo.txt exists\n"
+        "  - Execution state: performed\n\n"
+        "## Project conventions discovered (Step 0)\n\n"
+        "None.\n\n"
+        "## Findings\n\n"
+        "None.\n\n"
+        "## Proposed changes (ordered, validatable)\n\n"
+        "1. E-01 create src/demo.txt.\n\n"
+        f"## Deferred / out of scope (with reason)\n\n{deferred_block}\n\n"
+        "## Scope check\n\n"
+        "- None.\n\n"
+        "## Required tests / validation\n\n"
+        "- None.\n\n"
+        "## Spec / documentation sync\n\n"
+        "- None.\n\n"
+        "## Open questions\n\n"
+        "- None.\n\n"
+        "## Validation and cross-check (verify before reporting done)\n\n"
+        "- [x] V-01 validates E-01\n"
+        "  - Required evidence: src/demo.txt exists.\n"
+        "  - Observed evidence: verified.\n"
+        "  - Result: pass\n\n"
+        "## Approval and execution gate\n\n"
+        "- Size assessment: standard\n"
+        "- Cohesion rationale: not required\n"
+    )
 
 
 class CarrierFinishedVerificationTests(unittest.TestCase):
@@ -39,31 +74,69 @@ class CarrierFinishedVerificationTests(unittest.TestCase):
         carrier_target: str = "pl000b",
     ) -> tuple[Path, Path, Path]:
         repo = Path(td) / "repo"
-        # Plan B
-        plan_b = _init_repo_with_conforming_plan(repo, "pl000b")
+        repo.mkdir(parents=True, exist_ok=True)
+        subprocess.run(["git", "init", "-q", "-b", "main"], cwd=repo, check=True)
+        subprocess.run(
+            ["git", "config", "user.email", "test@example.invalid"],
+            cwd=repo,
+            check=True,
+        )
+        subprocess.run(["git", "config", "user.name", "Test"], cwd=repo, check=True)
+        subprocess.run(
+            ["git", "config", "commit.gpgsign", "false"], cwd=repo, check=True
+        )
+        (repo / ".gitignore").write_text(
+            ".aw/state/\n.aw/worktrees/\n.aw/records/runs/\n", encoding="utf-8"
+        )
 
-        # Project config with carrier cutover
+        # Project config with schema 2 and carrier cutover
         cfg = repo / ".aw" / "config"
         cfg.mkdir(parents=True, exist_ok=True)
         (cfg / "project.json").write_text(
-            json.dumps({"cutovers": {"carrier_obligations": "20260901"}}),
+            json.dumps(
+                {"metadata_schema": 2, "cutovers": {"carrier_obligations": "20260901"}}
+            ),
             encoding="utf-8",
         )
 
-        # Plan A deferring to carrier_target
-        pending = repo / ".aw" / "records" / "plans" / "pending"
-        plan_a_text = _CONFORMING_PLAN.format(id6="pl000a")
-        # Add deferred carrier row
-        plan_a_text = plan_a_text.replace(
-            "## Deferred / out of scope (with reason)\n\nnone.",
-            f"## Deferred / out of scope (with reason)\n\n- Row 1 deferred\n  - Carrier: {carrier_target}",
+        rb = RecordBuilder(repo)
+        # Plan B
+        plan_b = rb.plan(
+            id6="pl000b",
+            title="Demo plan B",
+            when="2026-08-28",
+            status="approved",
+            set="demo",
+            order=1,
+            slug="demo",
+            scope_paths="src/",
+            approval="2026-08-28, human: approved",
+            readiness="go-pending-approval",
+            body=_plan_body("none."),
         )
-        plan_a = pending / "20260828-demo-01-pl000a-demo.ipd.md"
-        plan_a.write_text(plan_a_text, encoding="utf-8")
+        assert isinstance(plan_b, Path)
+
+        # Plan A deferring to carrier_target
+        plan_a = rb.plan(
+            id6="pl000a",
+            title="Demo plan A",
+            when="2026-08-28",
+            status="approved",
+            set="demo",
+            order=1,
+            slug="demo",
+            scope_paths="src/",
+            approval="2026-08-28, human: approved",
+            readiness="go-pending-approval",
+            body=_plan_body(f"- Row 1 deferred\n  - Carrier: {carrier_target}"),
+        )
+        assert isinstance(plan_a, Path)
 
         subprocess.run(["git", "add", "-A"], cwd=repo, check=True)
         subprocess.run(
-            ["git", "commit", "-qm", "add plan a and config"], cwd=repo, check=True
+            ["git", "commit", "-qm", "add plan a, plan b, and config"],
+            cwd=repo,
+            check=True,
         )
 
         return repo, plan_a, plan_b

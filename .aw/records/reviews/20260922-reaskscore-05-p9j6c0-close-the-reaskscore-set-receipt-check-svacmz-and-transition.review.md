@@ -1,10 +1,9 @@
+---
+subject: p9j6c0
+subject_type: ipd
+---
+<!-- aw-managed: review metadata lives in .aw/records/meta/p9j6c0.jsonl; use aw show p9j6c0; agents read .aw/AGENT_QUICKSTART.md -->
 # Review: Close the reaskscore Set: receipt-check svacmz and transition both source backlog items honestly
-
-- Subject-Id: p9j6c0
-- Subject-Type: ipd
-- Reviewed-At: 2026-09-22
-- Reviewer: opencode its_direct/pt3-claude-opus-5-1m-us
-- Verdict: APPROVE WITH REVISIONS APPLIED
 
 ## Round 1
 

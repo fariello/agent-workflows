@@ -1,11 +1,9 @@
+---
+subject: 52opph
+subject_type: ipd
+---
+<!-- aw-managed: review metadata lives in .aw/records/meta/52opph.jsonl; use aw show 52opph; agents read .aw/AGENT_QUICKSTART.md -->
 # Review findings: plan 52opph
-
-- Subject-Id: 52opph
-- Subject-Type: ipd
-- Reviewed-At: 2026-10-06
-- Reviewer: opencode/its_direct/pt3-claude-opus-5.5-1m-us
-- Verdict: APPROVE WITH REVISIONS APPLIED
-- Findings: PR-001 (HIGH, fixed), PR-002 (HIGH, fixed), PR-003 (HIGH, fixed), PR-004 (MEDIUM, fixed), PR-005 (MEDIUM, fixed), PR-006 (MEDIUM, fixed), PR-007 (LOW, fixed), PR-008 (LOW, fixed)
 
 ## Round 1
 

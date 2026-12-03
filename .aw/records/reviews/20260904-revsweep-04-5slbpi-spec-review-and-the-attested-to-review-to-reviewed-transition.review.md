@@ -1,10 +1,9 @@
+---
+subject: 5slbpi
+subject_type: ipd
+---
+<!-- aw-managed: review metadata lives in .aw/records/meta/5slbpi.jsonl; use aw show 5slbpi; agents read .aw/AGENT_QUICKSTART.md -->
 # Review: spec review and the attested to-review to reviewed transition
-
-- Subject-Id: 5slbpi
-- Subject-Type: ipd
-- Reviewed-At: 2026-09-04
-- Reviewer: opencode its_direct/pt3-claude-opus-5-1m-us
-- Verdict: APPROVE WITH REVISIONS APPLIED
 
 ## Round 1
 

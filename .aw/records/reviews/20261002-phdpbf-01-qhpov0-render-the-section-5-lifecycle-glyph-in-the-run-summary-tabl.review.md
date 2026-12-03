@@ -1,10 +1,9 @@
+---
+subject: qhpov0
+subject_type: ipd
+---
+<!-- aw-managed: review metadata lives in .aw/records/meta/qhpov0.jsonl; use aw show qhpov0; agents read .aw/AGENT_QUICKSTART.md -->
 # Review: Render the Section 5 lifecycle glyph in the run summary table Status cell
-
-- Subject-Id: qhpov0
-- Subject-Type: ipd
-- Reviewed-At: 2026-10-02
-- Reviewer: opencode its_direct/pt3-claude-opus-5.5-1m-us
-- Verdict: APPROVE WITH REVISIONS APPLIED
 
 ## Round 1
 

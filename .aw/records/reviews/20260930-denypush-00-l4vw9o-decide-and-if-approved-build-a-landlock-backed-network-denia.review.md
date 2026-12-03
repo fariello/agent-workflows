@@ -1,11 +1,10 @@
+---
+subject: l4vw9o
+subject_type: ipd
+ref: 20260930-denypush-00
+---
+<!-- aw-managed: review metadata lives in .aw/records/meta/l4vw9o.jsonl; use aw show l4vw9o; agents read .aw/AGENT_QUICKSTART.md -->
 # Review findings: plan l4vw9o
-
-- Subject-Id: l4vw9o
-- Subject-Type: ipd
-- Reviewed-At: 2026-09-30
-- Reviewer: opencode/its_direct/pt3-claude-opus-5-1m-us
-- Verdict: APPROVE WITH REVISIONS APPLIED
-- Findings: PR-601 (MEDIUM, fixed), PR-602 (MEDIUM, fixed), PR-603 (MEDIUM, fixed), PR-604 (LOW, fixed), PR-605 (LOW, fixed)
 
 ## Round 1
 

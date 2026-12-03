@@ -1,16 +1,8 @@
-- Id: 4bicgv
-- Status: done
-- Graduated-To: runsexits
-- Set: runsexits
-- Priority: low
-- Work-Kind: chore
-- Summary: runs next and runs status under-declare their exit contracts: reachable codes 2, 5 and 7 are missing
-
-## Workflow history
-- 2026-10-01 done (aw backlog): closed by aw oc run: IPD 69rdv6 executed (every IPD carrier is executed and this run executed .aw/records/plans/executed/20260930-runsexits-01-69rdv6-declare-runs-next-and-runs-status-by-their-measured-exit-cod.ipd.md); evidence .aw/records/plans/executed/20260930-runsexits-01-69rdv6-declare-runs-next-and-runs-status-by-their-measured-exit-cod.ipd.md
-- 2026-09-30 set (aw backlog): graduated by run run-20260930T053024Z-3198670: 69rdv6
-- 2026-09-28 created (aw backlog): runs next and runs status under-declare their exit contracts: reachable codes 2, 5 and 7 are missing
-
+---
+id: 4bicgv
+status: done
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/4bicgv.jsonl; use `aw show 4bicgv`; agents read .aw/AGENT_QUICKSTART.md -->
 Measured at plan review of ck0vya (2026-09-28) by driving all three sibling verbs over identical fixtures.
 
 THE MATRIX, observed through the real CLI:
@@ -30,3 +22,7 @@ SUGGESTED FIX: measure each leaf's own reachability matrix, then widen `next` to
 NOTE THE NEIGHBOUR: pending plan fuuw94 (set z63xoh) moves `runs show|evidence|verify-ledger` from exit 2 to exit 5 on a corrupt ledger. It does not touch next/status/resume, but whoever executes THIS item should re-measure rather than trust this matrix if fuuw94 has landed.
 
 CARRIER FOR: plan ck0vya's OQ-02 and its second Deferred row.
+
+## Summary
+
+runs next and runs status under-declare their exit contracts: reachable codes 2, 5 and 7 are missing

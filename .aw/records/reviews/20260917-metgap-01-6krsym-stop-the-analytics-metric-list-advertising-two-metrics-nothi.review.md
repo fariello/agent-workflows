@@ -1,11 +1,13 @@
+---
+subject: 6krsym
+subject_type: ipd
+---
+<!-- aw-managed: review metadata lives in .aw/records/meta/6krsym.jsonl; use aw show 6krsym; agents read .aw/AGENT_QUICKSTART.md -->
 # Review findings: plan 6krsym
 
-- Subject-Id: 6krsym
-- Subject-Type: ipd
-- Reviewed-At: 2026-09-18
-- Reviewer: opencode/its_direct-pt3-claude-opus-5-1m-us
-- Verdict: APPROVE WITH REVISIONS APPLIED
-- Readiness: go-pending-approval
+## Readiness
+
+go-pending-approval
 
 ## Round 1
 

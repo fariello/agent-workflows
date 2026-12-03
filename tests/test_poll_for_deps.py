@@ -11,7 +11,7 @@ from pathlib import Path
 
 import pytest
 
-from agent_workflows import agy_runipd, oc_runipd, runner_shared
+from agent_workflows import agy_runipd, artifact_meta, oc_runipd, runner_shared
 from tests.record_builder import RecordBuilder
 
 pytestmark = pytest.mark.core
@@ -53,71 +53,92 @@ def _write_plan(
         if status in ("reviewed", "approved", "executed")
         else None
     )
-    text = RecordBuilder().plan(
-        id6=id6,
-        title=f"Plan {id6}",
-        when="2026-11-21",
-        set="demo",
-        order=order,
-        slug=f"plan-{id6}",
-        status=status,
-        readiness=readiness,
-        approval=approval,
-        scope_paths="README.md",
-        item_dependencies=dependencies,
-        work_kind="feature",
-        priority="medium",
-        author="tester",
-        history=history,
-        body=(
-            "## Goal\n\n"
-            f"Deliver {id6}.\n\n"
-            "## Detailed Implementation Checklist (TODO)\n\n"
-            "### Task group 1: work\n\n"
-            "- [ ] E-01 Update README.md.\n"
-            "  - Depends on: none\n"
-            "  - Expected outcome: README.md updated.\n"
-            "  - Execution state: pending\n\n"
-            "## Project conventions discovered (Step 0)\n\n"
-            "- Standard conventions.\n\n"
-            "## Findings\n\n"
-            "None.\n\n"
-            "## Proposed changes (ordered, validatable)\n\n"
-            "1. Update README.md.\n\n"
-            "## Deferred / out of scope (with reason)\n\n"
-            "None.\n\n"
-            "## Scope check\n\n"
-            "- Over-scope: none.\n"
-            "- Under-scope: none.\n\n"
-            "## Required tests / validation\n\n"
-            "Verify README.md.\n\n"
-            "## Spec / documentation sync\n\n"
-            "N/A.\n\n"
-            "## Open questions\n\n"
-            "None.\n\n"
-            "## Validation and cross-check (verify before reporting done)\n\n"
-            "- [ ] V-01 validates E-01\n"
-            "  - Required evidence: diff of README.md.\n"
-            "  - Observed evidence:\n"
-            "  - Result: pending\n\n"
-            "## Approval and execution gate\n\n"
-            "- Size assessment: standard\n"
-            "- Cohesion rationale: not required\n"
-        ),
-        text_only=True,
+    path = Path(
+        RecordBuilder(repo).plan(
+            id6=id6,
+            title=f"Plan {id6}",
+            when="2026-11-21",
+            set="demo",
+            order=order,
+            slug=f"plan-{id6}",
+            status=status,
+            disposition=subdir,
+            readiness=readiness,
+            approval=approval,
+            scope_paths="README.md",
+            item_dependencies=dependencies,
+            work_kind="feature",
+            priority="medium",
+            author="tester",
+            history=history,
+            body=(
+                "## Goal\n\n"
+                f"Deliver {id6}.\n\n"
+                "## Detailed Implementation Checklist (TODO)\n\n"
+                "### Task group 1: work\n\n"
+                "- [ ] E-01 Update README.md.\n"
+                "  - Depends on: none\n"
+                "  - Expected outcome: README.md updated.\n"
+                "  - Execution state: pending\n\n"
+                "## Project conventions discovered (Step 0)\n\n"
+                "- Standard conventions.\n\n"
+                "## Findings\n\n"
+                "None.\n\n"
+                "## Proposed changes (ordered, validatable)\n\n"
+                "1. Update README.md.\n\n"
+                "## Deferred / out of scope (with reason)\n\n"
+                "None.\n\n"
+                "## Scope check\n\n"
+                "- Over-scope: none.\n"
+                "- Under-scope: none.\n\n"
+                "## Required tests / validation\n\n"
+                "Verify README.md.\n\n"
+                "## Spec / documentation sync\n\n"
+                "N/A.\n\n"
+                "## Open questions\n\n"
+                "None.\n\n"
+                "## Validation and cross-check (verify before reporting done)\n\n"
+                "- [ ] V-01 validates E-01\n"
+                "  - Required evidence: diff of README.md.\n"
+                "  - Observed evidence:\n"
+                "  - Result: pending\n\n"
+                "## Approval and execution gate\n\n"
+                "- Size assessment: standard\n"
+                "- Cohesion rationale: not required\n"
+            ),
+        )
     )
-    assert isinstance(text, str)
-    target = (
-        repo
-        / ".aw"
-        / "records"
-        / "plans"
-        / subdir
-        / f"20261121-demo-{order:02d}-{id6}-plan-{id6}.ipd.md"
-    )
-    target.parent.mkdir(parents=True, exist_ok=True)
-    target.write_text(text, encoding="utf-8")
-    return target
+    return path
+
+
+def _transition_plan(
+    repo: Path, plan_path: Path, id6: str, *, to_status: str, subdir: str
+) -> Path:
+    dest = repo / ".aw" / "records" / "plans" / subdir / plan_path.name
+    dest.parent.mkdir(parents=True, exist_ok=True)
+    plan_path.rename(dest)
+    dest_rel = dest.relative_to(repo / ".aw" / "records").as_posix()
+    events: list[dict[str, object]] = [
+        {
+            "op": "transition",
+            "from": "approved",
+            "to": to_status,
+            "path": dest_rel,
+        },
+        {
+            "op": "unset",
+            "fields": ["approval"],
+        },
+    ]
+    ctx = artifact_meta.legacy_context(repo)
+    with artifact_meta.ephemeral_if_uninitialized():
+        artifact_meta.append(
+            id6,
+            events,
+            project_context=ctx,
+            actor={"tool": "test"},
+        )
+    return dest
 
 
 def _make_args(
@@ -291,8 +312,9 @@ def test_poll_for_deps_waits_until_external_plan_executes_then_starts(
                 _init_via_core(_make_args(repo, ["cns002"]))
             conflict_blocked = True
         if len(sleeps) == 2:
-            dep_path.unlink()
-            _write_plan(repo, "dep001", order=1, status="executed", subdir="executed")
+            _transition_plan(
+                repo, dep_path, "dep001", to_status="executed", subdir="executed"
+            )
 
     err = io.StringIO()
     with contextlib.redirect_stderr(err):
@@ -433,8 +455,9 @@ def test_poll_for_deps_releases_claim_on_stop_request_and_on_dep_failure(
     # 2. Upstream dependency becomes permanently unsatisfiable mid-wait -> claim released.
     def _supersede_dep(_secs: float) -> None:
         assert attention.get_active_runs_map(repo).get("cns002") == "queued"
-        dep_path.unlink()
-        _write_plan(repo, "dep001", order=1, status="superseded", subdir="superseded")
+        _transition_plan(
+            repo, dep_path, "dep001", to_status="superseded", subdir="superseded"
+        )
 
     with pytest.raises(runner_shared.DriverError, match="RUN-DEPENDENCY-UNSATISFIABLE"):
         _init_via_core(

@@ -1,30 +1,17 @@
+---
+id: 24qw39
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/24qw39.jsonl; use `aw show 24qw39`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Let a production action resume an unfinished handoff instead of refusing it as a duplicate
 
-- Date: 2026-10-04
-- Kind: child
-- Concern: After Orders 06 and 07, a graduation that exhausts its corrections leaves the backlog item `open`. The maintainer's direction (2026-10-04) is that a failed graduation is RESUMED, not restarted, and that its plans are kept. Today that is impossible in two ways. First, `production_checks.backlog_graduate_count` refuses when any active plan already carries the same `- From-Backlog:` (`duplicate_active = True` for a baseline plan not in a terminal directory), so re-running graduation on an item whose earlier plans exist fails with `BACKLOG-GRADUATE-COUNT` without doing anything; `spec_plan_count` has the same rule for `From-Spec`. Second, the production prompt (`build_backlog_production_prompt`) tells the agent to "Author one or more review-ready plans" with no mention of existing ones, so even if the count check passed the agent would write a second Set. Spec `25kzda` 3.3, 3.4, 4.8 and 4.9 as amended by Order 01 make continued output legitimate and redefine the count checks. This matters immediately: Order 09 reopens backlog items whose orchestrators already exist on `main`.
-- Scope: IN: change `backlog_graduate_count` and `spec_plan_count` to accept existing active plans that carry the same source link as this action's continued output, refusing only a second Set (active plans for the same source spanning more than one `- Set:`) or a new plan linking a different source; give the production prompts a "continue this handoff" section, emitted only when such plans exist, listing each existing plan's path, status and the shared readiness check's findings, and instructing the agent to fix those plans rather than write a parallel Set; include existing plans in the Set-level verification (Order 06's verifier receives existing plus new paths). OUT: the readiness check (Order 03); the correction loop (Order 07); retiring or superseding existing plans (a human decision); recovering work left only in a preserved lane from an earlier run (the lane is already preserved and nameable by `aw runs`; integrating it is a separate operator action).
-- Scope-Paths: agent_workflows/production_checks.py, agent_workflows/runner_shared.py, tests/test_production_resume_handoff.py, tests/test_backlog_production.py, tests/test_spec_production.py
-- Item-Dependencies: executed:nnsa2o, executed:26m1nb
-- Status: executed
-- Readiness: go-pending-approval
-- From-Spec: none
-- Work-Kind: bug
-- Priority: high
-- Blocks-Release: f33nrj
-- Set: gradcover
-- Order: 8
-- Highest E allocated: 05
-- Author: opencode its_direct/pt3-claude-opus-5.5-1m-us
-- Id: 24qw39
+## Concern
 
-## Workflow history
-- 2026-10-06 executed (aw agy run model=Gemini-3.8-Flash-High): aw agy run self-finalize: 24qw39 verified (set gradcover, attempt 1).
-- 2026-10-06 approved (aw set): status set to approved
-- 2026-10-06 reviewed (aw set): /plan-review: APPROVE WITH REVISIONS APPLIED; PR-001..PR-008 (all fixed)
+After Orders 06 and 07, a graduation that exhausts its corrections leaves the backlog item `open`. The maintainer's direction (2026-10-04) is that a failed graduation is RESUMED, not restarted, and that its plans are kept. Today that is impossible in two ways. First, `production_checks.backlog_graduate_count` refuses when any active plan already carries the same `- From-Backlog:` (`duplicate_active = True` for a baseline plan not in a terminal directory), so re-running graduation on an item whose earlier plans exist fails with `BACKLOG-GRADUATE-COUNT` without doing anything; `spec_plan_count` has the same rule for `From-Spec`. Second, the production prompt (`build_backlog_production_prompt`) tells the agent to "Author one or more review-ready plans" with no mention of existing ones, so even if the count check passed the agent would write a second Set. Spec `25kzda` 3.3, 3.4, 4.8 and 4.9 as amended by Order 01 make continued output legitimate and redefine the count checks. This matters immediately: Order 09 reopens backlog items whose orchestrators already exist on `main`.
 
-- 2026-10-06 /plan-review (opencode its_direct/pt3-claude-opus-5.5-1m-us): APPROVE WITH REVISIONS APPLIED; PR-001 to PR-008. Fixed: new E-05 commits the agent's edits to EXISTING handoff plans, which the production commit helpers classify out of scope today (measured), so a resumed handoff's fixes would never be committed (PR-001); the parallel-Set rule fails only a Set this action INTRODUCES, since four approved specs already have active plans in 2 to 7 Sets (measured) (PR-002); existing plans pass the per-plan verifier at `to-review` or later rather than exactly `to-review` (59 linked active plans are `approved`, measured) (PR-003); the continue section names the backward-move and children-first rules and forbids deleting or moving existing plans, `26m1nb` added to dependencies (PR-004); `--graduated-to` and the transition message read existing plus new plans (PR-005); prompt reads the lane tree; Set-less plan grouping (PR-006); the two pinned duplicate-rule tests named and declared (PR-007); gate contract (PR-008).
-- 2026-10-04 to-review (opencode its_direct/pt3-claude-opus-5.5-1m-us): Authored as Order 08 of Set `gradcover`. Implements the "continued, not re-produced" rule of `25kzda` 3.3/3.4 and the amended `SPEC-PLAN-COUNT` / `BACKLOG-GRADUATE-COUNT` pass criteria from Order 01.
+## Scope
+
+IN: change `backlog_graduate_count` and `spec_plan_count` to accept existing active plans that carry the same source link as this action's continued output, refusing only a second Set (active plans for the same source spanning more than one `- Set:`) or a new plan linking a different source; give the production prompts a "continue this handoff" section, emitted only when such plans exist, listing each existing plan's path, status and the shared readiness check's findings, and instructing the agent to fix those plans rather than write a parallel Set; include existing plans in the Set-level verification (Order 06's verifier receives existing plus new paths). OUT: the readiness check (Order 03); the correction loop (Order 07); retiring or superseding existing plans (a human decision); recovering work left only in a preserved lane from an earlier run (the lane is already preserved and nameable by `aw runs`; integrating it is a separate operator action).
 
 ## Goal
 

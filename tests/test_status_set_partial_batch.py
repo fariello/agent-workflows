@@ -26,7 +26,6 @@ from pathlib import Path
 
 from agent_workflows import agent_schema, artifact_meta
 from tests.record_builder import RecordBuilder, assert_field
-from tests.test_ipd_lint import _conforming_child
 
 
 def _init_repo(tmp_dir: Path) -> Path:
@@ -42,6 +41,10 @@ def _init_repo(tmp_dir: Path) -> Path:
     (repo / ".aw" / "records" / "backlog").mkdir(parents=True, exist_ok=True)
     (repo / ".aw" / "records" / "prompts" / "draft").mkdir(parents=True, exist_ok=True)
     (repo / ".aw" / "records" / "prompts" / "active").mkdir(parents=True, exist_ok=True)
+    (repo / ".aw" / "config").mkdir(parents=True, exist_ok=True)
+    (repo / ".aw" / "config" / "project.json").write_text(
+        '{"metadata_schema": 2}\n', encoding="utf-8"
+    )
     return repo
 
 
@@ -53,9 +56,10 @@ def _run_cli(
 ) -> subprocess.CompletedProcess[str]:
     env = dict(os.environ)
     env["PYTHONPATH"] = str(Path.cwd())
-    # Strip CI and AW_NONINTERACTIVE so --interactive triggers term.is_interactive()
+    # Strip CI, AW_NONINTERACTIVE, and AW_HOME so subprocesses stay hermetic
     env.pop("CI", None)
     env.pop("AW_NONINTERACTIVE", None)
+    env.pop("AW_HOME", None)
     if extra_env:
         env.update(extra_env)
     cmd = ["python3", "-m", "agent_workflows"] + args + ["--dir", str(repo)]
@@ -78,9 +82,6 @@ def _make_orchestrator(
     status: str = "draft",
     child_rows: list[tuple[str, str, str]] | None = None,
 ) -> Path:
-    pending_dir = repo / ".aw" / "records" / "plans" / "pending"
-    orch_path = pending_dir / f"20261004-{setid}-00-{id6}-test.ipd.md"
-
     if child_rows is None:
         child_rows = [
             (
@@ -144,32 +145,24 @@ def _make_orchestrator(
             "- None.",
         ]
     )
-    text = str(
-        RecordBuilder().plan(
-            title=f"Orchestrator {id6}",
-            when="2026-10-04",
-            plan_role="orchestrator",
-            id6=id6,
-            set=setid,
-            order=0,
-            status=status,
-            priority="medium",
-            work_kind="chore",
-            author="test",
-            scope_paths="none",
-            item_dependencies="none",
-            history=[f"- 2026-10-04 {status} (test): created."],
-            body=body,
-            raw_fields={
-                "Concern": "test concern.",
-                "Scope": "test scope.",
-                "Highest E allocated": "01",
-            },
-            text_only=True,
-        )
+    return RecordBuilder(repo).plan(
+        title=f"Orchestrator {id6}",
+        slug="test",
+        when="2026-10-04",
+        plan_role="orchestrator",
+        id6=id6,
+        set=setid,
+        order=0,
+        status=status,
+        priority="medium",
+        work_kind="chore",
+        author="test",
+        scope_paths="none",
+        item_dependencies="none",
+        highest_e_allocated="01",
+        history=[f"- 2026-10-04 {status} (test): created."],
+        body="## Concern\n\ntest concern.\n\n## Scope\n\ntest scope.\n\n" + body,
     )
-    orch_path.write_text(text, encoding="utf-8")
-    return orch_path
 
 
 def _make_child(
@@ -183,23 +176,62 @@ def _make_child(
     from_backlog: str | None = None,
     raw_fields: dict[str, str] | None = None,
 ) -> Path:
-    p_dir = repo / ".aw" / "records" / "plans" / disposition
-    p_dir.mkdir(parents=True, exist_ok=True)
-    child_path = p_dir / f"20261004-{setid}-{order:02d}-{id6}-test.ipd.md"
-
-    extra_raw: dict[str, str] = {"id": id6}
+    extra: dict[str, object] = {}
     if from_backlog is not None:
-        extra_raw["from_backlog"] = from_backlog
-    if raw_fields:
-        extra_raw.update(raw_fields)
-    text = _conforming_child(
-        set_name=setid,
+        extra["from_backlog"] = from_backlog
+    body = (
+        "## Concern\n\nTest child concern.\n\n"
+        "## Scope\n\nTest child scope.\n\n"
+        "## Goal\n\nTest child goal.\n\n"
+        "## Detailed Implementation Checklist (TODO)\n\n"
+        "### Task group 1: work\n\n"
+        "- [ ] E-01 Execute step one.\n"
+        "  - Depends on: none\n"
+        "  - Expected outcome: observable step result.\n"
+        "  - Execution state: pending\n\n"
+        "## Project conventions discovered (Step 0)\n\nNone.\n\n"
+        "## Findings\n\nNone.\n\n"
+        "## Proposed changes (ordered, validatable)\n\n1. E-01.\n\n"
+        "## Deferred / out of scope (with reason)\n\n- None.\n\n"
+        "## Scope check\n\n- None.\n\n"
+        "## Required tests / validation\n\n- pytest.\n\n"
+        "## Spec / documentation sync\n\n- None.\n\n"
+        "## Open questions\n\nNone open.\n\n"
+        "## Validation and cross-check (verify before reporting done)\n\n"
+        "- [ ] V-01 validates E-01\n"
+        "  - Required evidence: paste command output.\n"
+        "  - Observed evidence:\n"
+        "  - Result: pending\n\n"
+        "## Approval and execution gate\n\n"
+        "- Size assessment: standard\n"
+        "- Cohesion rationale: not required\n"
+    )
+    filtered_raw = (
+        {k: v for k, v in raw_fields.items() if k != "Disposition"}
+        if raw_fields
+        else None
+    )
+    return RecordBuilder(repo).plan(
+        title=f"Child {id6}",
+        slug="test",
+        when="2026-10-04",
+        plan_role="child",
+        id6=id6,
+        set=setid,
         order=order,
         status=status,
-        raw_fields=extra_raw,
+        disposition=disposition,
+        priority="medium",
+        work_kind="chore",
+        author="test",
+        scope_paths="README.md",
+        item_dependencies="none",
+        highest_e_allocated="01",
+        history=[f"- 2026-10-04 {status} (test): created."],
+        body=body,
+        raw_fields=filtered_raw or None,
+        **extra,
     )
-    child_path.write_text(text, encoding="utf-8")
-    return child_path
 
 
 def _setup_mixed_fixture(repo: Path) -> tuple[Path, Path, Path]:
@@ -519,24 +551,13 @@ class TestStatusSetPartialBatch(unittest.TestCase):
             p1 = _make_child(
                 repo, id6="pla001", setid="setbatch", order=1, status="draft"
             )
-            prompt_file = (
-                repo
-                / ".aw"
-                / "records"
-                / "prompts"
-                / "draft"
-                / "20261004-prm001-test.prompt.md"
-            )
-            prompt_file.write_text(
-                RecordBuilder().prompt(
-                    id6="prm001",
-                    status="pending",
-                    when="2026-10-04",
-                    body="# Prompt\n\n## Goal\nTest\n",
-                    raw_fields={"status": "draft"},
-                    text_only=True,
-                ),
-                encoding="utf-8",
+            RecordBuilder(repo).prompt(
+                id6="prm001",
+                slug="test",
+                status="pending",
+                when="2026-10-04",
+                body="# Prompt\n\n## Goal\nTest\n",
+                raw_fields={"status": "draft"},
             )
 
             # Target status 'reviewed' is legal for plans but invalid for prompts
@@ -573,37 +594,28 @@ class TestStatusSetPartialBatch(unittest.TestCase):
         """Gate (b): evaluate_blocking_close lands in data.skipped."""
         with tempfile.TemporaryDirectory() as td:
             repo = _init_repo(Path(td))
-            b_dir = repo / ".aw" / "records" / "backlog"
             # Item 1: High priority + blocks-release, no evidence -> illegitimate close
-            b1 = b_dir / "20261004-bkl001-item1.backlog.md"
-            b1.write_text(
-                RecordBuilder().backlog(
-                    id6="bkl001",
-                    status="open",
-                    priority="high",
-                    work_kind="bug",
-                    blocks_release="yes",
-                    summary="x",
-                    author="test",
-                    when="2026-10-04",
-                    text_only=True,
-                ),
-                encoding="utf-8",
+            b1 = RecordBuilder(repo).backlog(
+                id6="bkl001",
+                slug="item1",
+                status="open",
+                priority="high",
+                work_kind="bug",
+                blocks_release="yes",
+                summary="x",
+                author="test",
+                when="2026-10-04",
             )
             # Item 2: Low priority, un-gated (no blocks-release line) -> legitimate close
-            b2 = b_dir / "20261004-bkl002-item2.backlog.md"
-            b2.write_text(
-                RecordBuilder().backlog(
-                    id6="bkl002",
-                    status="open",
-                    priority="low",
-                    work_kind="chore",
-                    summary="x",
-                    author="test",
-                    when="2026-10-04",
-                    text_only=True,
-                ),
-                encoding="utf-8",
+            b2 = RecordBuilder(repo).backlog(
+                id6="bkl002",
+                slug="item2",
+                status="open",
+                priority="low",
+                work_kind="chore",
+                summary="x",
+                author="test",
+                when="2026-10-04",
             )
 
             proc = _run_cli(
@@ -636,36 +648,27 @@ class TestStatusSetPartialBatch(unittest.TestCase):
         """Gate (c): evaluate_handoff_ready lands in data.skipped with check.graduation-incomplete."""
         with tempfile.TemporaryDirectory() as td:
             repo = _init_repo(Path(td))
-            b_dir = repo / ".aw" / "records" / "backlog"
             # bkl001: no plan authored -> graduation not ready
-            b1 = b_dir / "20261004-bkl001-item1.backlog.md"
-            b1.write_text(
-                RecordBuilder().backlog(
-                    id6="bkl001",
-                    status="open",
-                    priority="medium",
-                    work_kind="feature",
-                    summary="x",
-                    author="test",
-                    when="2026-10-04",
-                    text_only=True,
-                ),
-                encoding="utf-8",
+            b1 = RecordBuilder(repo).backlog(
+                id6="bkl001",
+                slug="item1",
+                status="open",
+                priority="medium",
+                work_kind="feature",
+                summary="x",
+                author="test",
+                when="2026-10-04",
             )
             # bkl002: has conforming to-review plan -> graduation ready
-            b2 = b_dir / "20261004-bkl002-item2.backlog.md"
-            b2.write_text(
-                RecordBuilder().backlog(
-                    id6="bkl002",
-                    status="open",
-                    priority="medium",
-                    work_kind="feature",
-                    summary="x",
-                    author="test",
-                    when="2026-10-04",
-                    text_only=True,
-                ),
-                encoding="utf-8",
+            b2 = RecordBuilder(repo).backlog(
+                id6="bkl002",
+                slug="item2",
+                status="open",
+                priority="medium",
+                work_kind="feature",
+                summary="x",
+                author="test",
+                when="2026-10-04",
             )
             _make_child(
                 repo,

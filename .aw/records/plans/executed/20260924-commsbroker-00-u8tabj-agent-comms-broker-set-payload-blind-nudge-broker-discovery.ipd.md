@@ -1,30 +1,17 @@
+---
+id: u8tabj
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/u8tabj.jsonl; use `aw show u8tabj`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Agent comms broker Set: payload-blind nudge broker, discovery registry, agent acks
 
-- Date: 2026-09-24
-- Kind: orchestrator
-- Concern: The comms convention shipped broker-free (executed plan `ssmov3`; spec `20260715-1722-01-agent-comms-convention`, implemented) and deferred its three follow-ups, which `ssmov3` calls "IPDs 2, 3, and 4". READ THE MAPPING FROM THIS TABLE AND NOT FROM POSITION, because this Set's Orders are deliberately NOT in `ssmov3`'s numbering: `ssmov3` IPD 2 (payload-blind broker, backlog `ifeyjv`) is Order 01 `nomhl1`; `ssmov3` IPD 4 (discovery/registry, backlog `lbhmi3`) is Order 02 `ex539u`; `ssmov3` IPD 3 (agent-side ack writing plus status aggregation, backlog `0gd5w6`) is Order 03 `ozcfjr`. Discovery is sequenced before acks because it is the smaller change to the module child 01 creates, and neither depends on the other. This Set sequences them as three small, opt-in children.
-- Scope: Orchestration only. Child 01 `nomhl1` (broker, OpenCode HTTP API nudge, loopback-only), child 02 `ex539u` (filesystem target registry, depends on 01), child 03 `ozcfjr` (agent acks and status, depends on 01). This plan authors no code and no docs; each child owns its own spec amendment.
-- Scope-Paths: .aw/records/plans/pending/20260924-commsbroker-00-u8tabj-agent-comms-broker-set-payload-blind-nudge-broker-discovery.ipd.md
-- Item-Dependencies: none
-- Status: executed
-- Readiness: go-pending-approval
-- Work-Kind: feature
-- Priority: low
-- From-Backlog: ifeyjv
-- Set: commsbroker
-- Order: 0
-- Highest E allocated: 03
-- Author: opencode/its_direct/pt3-claude-opus-5.5-1m-us
-- Id: u8tabj
+## Concern
 
-## Workflow history
-- 2026-09-26 executed (aw agy run model=Gemini-3.8-Flash-High): RETIRED as the orchestrator rollup step of a runner Set completion, not executed by an agent: every child of Set commsbroker reached executed, so the runner (run run-20260926T042128Z-3748222) retired this Order-0 plan as bookkeeping. Its own E-*/V-* items were NOT performed; the runner superseded them by enforcing the ordering, the isolation and the per-child merge gate. Justifying children: nomhl1, ex539u, ozcfjr.
-- 2026-09-25 approved (aw set): status set to approved
+The comms convention shipped broker-free (executed plan `ssmov3`; spec `20260715-4qkg03-01-4qkg03-agent-comms-convention`, implemented) and deferred its three follow-ups, which `ssmov3` calls "IPDs 2, 3, and 4". READ THE MAPPING FROM THIS TABLE AND NOT FROM POSITION, because this Set's Orders are deliberately NOT in `ssmov3`'s numbering: `ssmov3` IPD 2 (payload-blind broker, backlog `ifeyjv`) is Order 01 `nomhl1`; `ssmov3` IPD 4 (discovery/registry, backlog `lbhmi3`) is Order 02 `ex539u`; `ssmov3` IPD 3 (agent-side ack writing plus status aggregation, backlog `0gd5w6`) is Order 03 `ozcfjr`. Discovery is sequenced before acks because it is the smaller change to the module child 01 creates, and neither depends on the other. This Set sequences them as three small, opt-in children.
 
-- 2026-09-25 /plan-review (opencode/its_direct/pt3-claude-opus-5-1m-us): APPROVE WITH REVISIONS APPLIED; PR-001 (uncarriered OQ, `check.ipd-uncarried-obligation` at `error`), PR-002 (cross-IPD opt-in grep false-positives on its own Set), PR-003 (backlog closure asserted a route no child carries), PR-004 (a completion criterion no child owns; recorded as OQ-02), PR-005 (gate carried almost no execution contract) all FIXED. Findings recorded in `.aw/records/reviews/20260924-commsbroker-00-u8tabj-agent-comms-broker-set-payload-blind-nudge-broker-discovery.review.md`. Readiness go-pending-approval.
-- 2026-09-25 reviewed (aw set): plan-review round 1: APPROVE WITH REVISIONS APPLIED; PR-001..PR-005 all FIXED; review record written
+## Scope
 
-- 2026-09-24 to-review (opencode/its_direct/pt3-claude-opus-5.5-1m-us): Graduated from backlog ifeyjv, lbhmi3, 0gd5w6; re-measured that OpenCode 1.18.32 still exposes the `/tui/show-toast`, `/tui/append-prompt` and `/session/{sessionID}/prompt_async` routes the broker design relies on.
+Orchestration only. Child 01 `nomhl1` (broker, OpenCode HTTP API nudge, loopback-only), child 02 `ex539u` (filesystem target registry, depends on 01), child 03 `ozcfjr` (agent acks and status, depends on 01). This plan authors no code and no docs; each child owns its own spec amendment.
 
 ## Goal
 
@@ -67,7 +54,7 @@ This orchestrator carries orchestration only; every piece of work lives in a chi
 
 Children 02 and 03 are independent of each other, and each declares `- Item-Dependencies: executed:nomhl1`, which the parent's E-02 and E-03 `Depends on: E-01` edges mirror.
 
-SPEC-FILE OVERLAP, AND WHAT ACTUALLY HANDLES IT. All three children declare `.aw/records/specs/implemented/20260715-1722-01-agent-comms-convention.spec.md` in `- Scope-Paths:`, and all three edit its Deferred list. Each execute item runs in its own isolated worktree whose changes return through the merge-and-revalidate gate (the `isolate_worktree` option, default on, opt out with `--no-isolate-worktree`), and the queue is sorted with dependency depth first (`runner_shared.queue_sort_key`, `runner_shared.dependency_depth`), so child 01 always lands before 02 or 03 begin. What that leaves is a real, bounded hazard between 02 and 03 ALONE: neither depends on the other, both delete a different line from the same Deferred list, and a merge of the second onto the first can conflict on that hunk. Two things make it survivable rather than a design flaw: `ipd_lifecycle.land_worktree_commit` REFUSES rather than clobbers, so the failure mode is a refused merge naming the item, not a silently lost spec edit; and the fix is mechanical (re-run the refused child, whose worktree is then cut from a tree already containing the other's edit). An executor who sees that refusal should re-run the refused item, NOT hand-resolve the spec by hand.
+SPEC-FILE OVERLAP, AND WHAT ACTUALLY HANDLES IT. All three children declare `.aw/records/specs/implemented/20260715-4qkg03-01-4qkg03-agent-comms-convention.spec.md` in `- Scope-Paths:`, and all three edit its Deferred list. Each execute item runs in its own isolated worktree whose changes return through the merge-and-revalidate gate (the `isolate_worktree` option, default on, opt out with `--no-isolate-worktree`), and the queue is sorted with dependency depth first (`runner_shared.queue_sort_key`, `runner_shared.dependency_depth`), so child 01 always lands before 02 or 03 begin. What that leaves is a real, bounded hazard between 02 and 03 ALONE: neither depends on the other, both delete a different line from the same Deferred list, and a merge of the second onto the first can conflict on that hunk. Two things make it survivable rather than a design flaw: `ipd_lifecycle.land_worktree_commit` REFUSES rather than clobbers, so the failure mode is a refused merge naming the item, not a silently lost spec edit; and the fix is mechanical (re-run the refused child, whose worktree is then cut from a tree already containing the other's edit). An executor who sees that refusal should re-run the refused item, NOT hand-resolve the spec by hand.
 
 DO NOT declare a `03 depends on 02` edge to avoid it. That would assert a dependency that does not exist (child 03 touches `comms_acks.py`, not the registry), and it would make child 03 unreachable if child 02 is ever retired.
 
@@ -163,7 +150,7 @@ WHAT A HUMAN IS ACTUALLY APPROVING, SINCE IT IS NOT VISIBLE FROM THIS FILE. Chil
 
 SCOPE FENCE, DECLARED SO THE RUNNER CAN RECONCILE IT AFTERWARDS: this plan's `- Scope-Paths:` is its OWN file alone, which is the honest declaration for a plan whose every item is a child confirmation. It is a DECLARATION and not a stop order: an out-of-scope edit that is genuinely required must be MADE and then JUSTIFIED to `aw ipd finalize` with a `--scope-reason` per path, and a declared path left unmodified needs a `--scope-ack`. Do not halt over a scope question. DO halt for a genuinely unsafe condition: an unresolvable concurrent-edit conflict (which on this Set means the 02/03 spec-hunk conflict described above, whose correct response is to re-run the refused item, not to hand-resolve the spec), or a prerequisite whose symbols are absent.
 
-SPEC EDITS THIS SET DECLARES: all three children declare `.aw/records/specs/implemented/20260715-1722-01-agent-comms-convention.spec.md`, so both runners will ANNOUNCE three declared spec edits before the run and reconcile them at the end. That is expected, not a defect. An UNDECLARED spec edit from any child is a defect.
+SPEC EDITS THIS SET DECLARES: all three children declare `.aw/records/specs/implemented/20260715-4qkg03-01-4qkg03-agent-comms-convention.spec.md`, so both runners will ANNOUNCE three declared spec edits before the run and reconcile them at the end. That is expected, not a defect. An UNDECLARED spec edit from any child is a defect.
 
 HONESTY RULE (hard MUST): paste the ACTUAL command output for every `V-*` above. A `V-*` may not be marked complete from the matching `E-*` checkmark, from memory, or from a child's own self-report. Never claim a test pass that was not run.
 

@@ -1,29 +1,17 @@
+---
+id: aan0nv
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/aan0nv.jsonl; use `aw show aan0nv`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Render the aw runs not-a-ledger refusal message with a repo-relative path
 
-- Date: 2026-10-17
-- Kind: child
-- Concern: The shared `aw runs` not-a-ledger refusal (`run_cli._emit_not_a_ledger`, exit 7) builds its message as `f"error: not a run ledger: {exc}"`, and `str(exc)` comes from `run_ledger_store.NotALedgerError.__init__`, which formats `f"{self.path} is not a run ledger file"` with the ABSOLUTE path. So the human line and the machine `error` key both leak the absolute filesystem path (home directory, username), even though plan `lpvcln` already made the machine `path` key repo-relative via `agent_schema.normalize_repo_path`. The two keys of one record disagree, and the `error` key is exactly what the leak-sanitizer exists to keep out of shared output.
-- Scope: Change only the CLI-layer rendering in `run_cli._emit_not_a_ledger` so the message is composed from the repo-relative path plus `exc.detail`, in both human and machine modes; leave `NotALedgerError` (store layer, which has no repo root) unchanged. Add behavioral regression tests driving the real CLI.
-- Scope-Paths: agent_workflows/run_cli.py, tests/test_runs_machine_output_paths.py
-- Item-Dependencies: none
-- Status: executed
-- Readiness: go-pending-approval
-- Work-Kind: chore
-- Priority: low
-- From-Backlog: kv7tj0
-- Set: kv7tj0
-- Order: 1
-- Highest E allocated: 03
-- Author: opencode
-- Id: aan0nv
+## Concern
 
-## Workflow history
-- 2026-10-17 executed (aw agy run model=Gemini-3.8-Flash-High): aw agy run self-finalize: aan0nv verified (set kv7tj0, attempt 1).
-- 2026-10-17 approved (aw set): status set to approved
-- 2026-10-17 reviewed (opencode its_direct/pt3-claude-opus-5.5-1m-us): /plan-review: APPROVE WITH REVISIONS APPLIED; PR-001..PR-005 fixed (review record `.aw/records/reviews/20261017-kv7tj0-01-aan0nv-render-the-aw-runs-not-a-ledger-refusal-message-with-a-repo.review.md`)
+The shared `aw runs` not-a-ledger refusal (`run_cli._emit_not_a_ledger`, exit 7) builds its message as `f"error: not a run ledger: {exc}"`, and `str(exc)` comes from `run_ledger_store.NotALedgerError.__init__`, which formats `f"{self.path} is not a run ledger file"` with the ABSOLUTE path. So the human line and the machine `error` key both leak the absolute filesystem path (home directory, username), even though plan `lpvcln` already made the machine `path` key repo-relative via `agent_schema.normalize_repo_path`. The two keys of one record disagree, and the `error` key is exactly what the leak-sanitizer exists to keep out of shared output.
 
-- 2026-10-17 draft (opencode): created.
-- 2026-10-17 to-review (opencode): authored from backlog kv7tj0; findings measured against source in this lane.
+## Scope
+
+Change only the CLI-layer rendering in `run_cli._emit_not_a_ledger` so the message is composed from the repo-relative path plus `exc.detail`, in both human and machine modes; leave `NotALedgerError` (store layer, which has no repo root) unchanged. Add behavioral regression tests driving the real CLI.
 
 ## Goal
 

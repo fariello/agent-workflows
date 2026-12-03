@@ -24,71 +24,67 @@ class ReadVerbZeroMatchRefusalTests(unittest.TestCase):
     def setUp(self) -> None:
         self.temp_dir = tempfile.mkdtemp(prefix="aw_test_zero_match_")
         self.repo_root = Path(self.temp_dir)
+        builder = RecordBuilder(self.repo_root)
 
         # Plans
-        plans_dir = self.repo_root / ".aw" / "records" / "plans" / "pending"
-        plans_dir.mkdir(parents=True, exist_ok=True)
-        self.p1_path = plans_dir / "20261012-test-01-p10001-plan-one.ipd.md"
-        self.p1_content = RecordBuilder().plan(
+        self.p1_path = builder.plan(
             title="Plan One",
             id6="p10001",
+            when="2026-10-12",
             status="to-review",
             readiness="no-go",
             set="test",
             order=1,
+            slug="plan-one",
             from_backlog="b10001",
             open_questions="None",
-            text_only=True,
         )
-        self.p1_path.write_text(self.p1_content, encoding="utf-8")
+        assert isinstance(self.p1_path, Path)
+        self.p1_content = self.p1_path.read_text(encoding="utf-8")
 
-        self.p2_path = plans_dir / "20261012-test-02-p20002-plan-two.ipd.md"
-        self.p2_content = RecordBuilder().plan(
+        self.p2_path = builder.plan(
             title="Plan Two",
             id6="p20002",
+            when="2026-10-12",
             status="to-review",
             set="test",
             order=2,
+            slug="plan-two",
             open_questions="None",
-            text_only=True,
         )
-        self.p2_path.write_text(self.p2_content, encoding="utf-8")
+        assert isinstance(self.p2_path, Path)
+        self.p2_content = self.p2_path.read_text(encoding="utf-8")
 
         # Backlog
-        backlog_dir = self.repo_root / ".aw" / "records" / "backlog" / "open"
-        backlog_dir.mkdir(parents=True, exist_ok=True)
-        (backlog_dir / "20261012-test-01-b10001-item.backlog.md").write_text(
-            RecordBuilder().backlog(
-                id6="b10001",
-                status="open",
-                set="test",
-                order=1,
-                summary="Item One",
-                body="Content.\n",
-                text_only=True,
-            ),
-            encoding="utf-8",
+        builder.backlog(
+            id6="b10001",
+            when="2026-10-12",
+            status="open",
+            set="test",
+            order=1,
+            slug="item",
+            summary="Item One",
+            body="Content.\n",
         )
-        (backlog_dir / "20261012-test-02-b20002-item.backlog.md").write_text(
-            RecordBuilder().backlog(
-                id6="b20002",
-                status="open",
-                set="test",
-                order=2,
-                summary="Item Two",
-                body="Non-plan.\n",
-                text_only=True,
-            ),
-            encoding="utf-8",
+        builder.backlog(
+            id6="b20002",
+            when="2026-10-12",
+            status="open",
+            set="test",
+            order=2,
+            slug="item",
+            summary="Item Two",
+            body="Non-plan.\n",
         )
 
         # Reviews
-        reviews_dir = self.repo_root / ".aw" / "records" / "reviews"
-        reviews_dir.mkdir(parents=True, exist_ok=True)
-        self.r1_path = reviews_dir / "20261012-test-01-p10001-plan-one.review.md"
-        self.r1_content = RecordBuilder().review(
+        self.r1_path = builder.review(
             "p10001",
             subject_type="ipd",
+            when="2026-10-12",
+            set="test",
+            order=1,
+            slug="plan-one",
             reviewed_at="2026-10-12",
             reviewer="test-agent",
             verdict="APPROVE",
@@ -115,9 +111,9 @@ class ReadVerbZeroMatchRefusalTests(unittest.TestCase):
                     ],
                 }
             ],
-            text_only=True,
         )
-        self.r1_path.write_text(self.r1_content, encoding="utf-8")
+        assert isinstance(self.r1_path, Path)
+        self.r1_content = self.r1_path.read_text(encoding="utf-8")
 
         # History sidecar
         history_file = self.repo_root / ".aw" / "records" / "history.jsonl"

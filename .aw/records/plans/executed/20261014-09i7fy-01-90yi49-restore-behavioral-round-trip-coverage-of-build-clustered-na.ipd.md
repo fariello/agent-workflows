@@ -1,30 +1,17 @@
+---
+id: 90yi49
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/90yi49.jsonl; use `aw show 90yi49`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Restore behavioral round-trip coverage of build_clustered_name and parse_clustered
 
-- Date: 2026-10-14
-- Kind: child
-- Concern: The clustered filename grammar's builder (`artifact_naming.build_clustered_name`) and parser (`artifact_naming.parse_clustered`) have no live test asserting they agree. `tests/test_naming_authority_single_source.py::RoundTripTests` asserted that `parse(build(c)) == c` and `build(parse(n)) == n`; the file was deleted in `19313eed`, and plan `ev7t1w` site S-03 dispositioned the `artifact_naming` module docstring as RETIRE-UNGUARDED. A future regex or builder edit can now make the package emit a name its own validator rejects with no test failing.
-- Scope: IN: a new behavioral test module that calls `build_clustered_name` and `parse_clustered` and asserts the round-trip identity in both directions, plus a builder-rejects-unknown-facet outcome and a parser-rejects-typo-facet outcome; repointing the "no live guard currently asserts this" clause in the `artifact_naming` module docstring (site `ev7t1w` S-03) at the new test. OUT: any source-reading, `ast`, regex-over-source or symbol-census check (P16); the structural single-source assertions the deleted file also carried (`SingleSourceStructuralTests`, `NormalizerDriftGuardTests`), which were code pins; the research-grammar round trip (`research_contract`) and the `prompts.build_prompt_name` delegation round trip, which are separate properties not named by backlog `09i7fy`; the docstrings at `prompts.build_prompt_name` (`ev7t1w` S-20-family) and `attention.py` (S-05), which cite the structural single-source property rather than the round trip; any change to the grammar or to executable code.
-- Scope-Paths: tests/test_artifact_naming_round_trip.py, agent_workflows/artifact_naming.py, .aw/records/plans/pending/20261014-09i7fy-01-90yi49-restore-behavioral-round-trip-coverage-of-build-clustered-na.ipd.md
-- Item-Dependencies: none
-- Status: executed
-- Readiness: go-pending-approval
-- Work-Kind: chore
-- Priority: low
-- From-Backlog: 09i7fy
-- Set: 09i7fy
-- Order: 1
-- Highest E allocated: 04
-- Author: opencode
-- Id: 90yi49
+## Concern
 
-## Workflow history
-- 2026-10-16 executed (aw agy run model=Gemini-3.8-Flash-High): aw agy run self-finalize: 90yi49 verified (set 09i7fy, attempt 1).
-- 2026-10-15 approved (aw set): status set to approved
-- 2026-10-15 /plan-review (opencode/its_direct/pt3-claude-opus-5.5-1m-us): APPROVE WITH REVISIONS APPLIED; PR-001, PR-002, PR-003, PR-004, PR-005, PR-006
-- 2026-10-15 reviewed (aw set): plan-review applied revisions
+The clustered filename grammar's builder (`artifact_naming.build_clustered_name`) and parser (`artifact_naming.parse_clustered`) have no live test asserting they agree. `tests/test_naming_authority_single_source.py::RoundTripTests` asserted that `parse(build(c)) == c` and `build(parse(n)) == n`; the file was deleted in `19313eed`, and plan `ev7t1w` site S-03 dispositioned the `artifact_naming` module docstring as RETIRE-UNGUARDED. A future regex or builder edit can now make the package emit a name its own validator rejects with no test failing.
 
-- 2026-10-14 draft (opencode): created.
-- 2026-10-14 to-review (opencode): authored review-ready from backlog `09i7fy`.
+## Scope
+
+IN: a new behavioral test module that calls `build_clustered_name` and `parse_clustered` and asserts the round-trip identity in both directions, plus a builder-rejects-unknown-facet outcome and a parser-rejects-typo-facet outcome; repointing the "no live guard currently asserts this" clause in the `artifact_naming` module docstring (site `ev7t1w` S-03) at the new test. OUT: any source-reading, `ast`, regex-over-source or symbol-census check (P16); the structural single-source assertions the deleted file also carried (`SingleSourceStructuralTests`, `NormalizerDriftGuardTests`), which were code pins; the research-grammar round trip (`research_contract`) and the `prompts.build_prompt_name` delegation round trip, which are separate properties not named by backlog `09i7fy`; the docstrings at `prompts.build_prompt_name` (`ev7t1w` S-20-family) and `attention.py` (S-05), which cite the structural single-source property rather than the round trip; any change to the grammar or to executable code.
 
 ## Goal
 

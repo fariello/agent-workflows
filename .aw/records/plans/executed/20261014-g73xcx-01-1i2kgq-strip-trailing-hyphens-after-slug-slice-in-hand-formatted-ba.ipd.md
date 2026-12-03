@@ -1,29 +1,17 @@
+---
+id: 1i2kgq
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/1i2kgq.jsonl; use `aw show 1i2kgq`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Strip trailing hyphens after slug slice in hand-formatted backlog filenames
 
-- Date: 2026-10-14
-- Kind: child
-- Concern: `aw backlog new` (and the deferred-question promotion path) can write a backlog filename whose slug ends in `-`, which `aw check backlog` immediately flags as `check.name-nonconformant`.
-- Scope: Strip trailing hyphens after the fixed-length slug slice in the two hand-formatted backlog filename builders (`backlog.run_new`, `set_records.promote_question_to_backlog`), with behavioral regression tests. No other naming path changes.
-- Scope-Paths: agent_workflows/backlog.py, agent_workflows/set_records.py, tests/test_slug_slice_trailing_hyphen.py
-- Item-Dependencies: none
-- Status: executed
-- Readiness: go-pending-approval
-- Work-Kind: chore
-- Priority: low
-- From-Backlog: g73xcx
-- Set: g73xcx
-- Order: 1
-- Highest E allocated: 03
-- Author: opencode
-- Id: 1i2kgq
+## Concern
 
-## Workflow history
-- 2026-10-16 executed (aw agy run model=Gemini-3.8-Flash-High): aw agy run self-finalize: 1i2kgq verified (set g73xcx, attempt 1).
-- 2026-10-15 approved (aw set): status set to approved
-- 2026-10-15 reviewed (aw set): /plan-review (opencode/its_direct/pt3-claude-opus-5.5-1m-us): APPROVE WITH REVISIONS APPLIED; PR-001, PR-002, PR-003, PR-004
+`aw backlog new` (and the deferred-question promotion path) can write a backlog filename whose slug ends in `-`, which `aw check backlog` immediately flags as `check.name-nonconformant`.
 
-- 2026-10-14 draft (opencode): created.
-- 2026-10-14 to-review (opencode): authored from backlog g73xcx; plan complete and lint-conforming.
+## Scope
+
+Strip trailing hyphens after the fixed-length slug slice in the two hand-formatted backlog filename builders (`backlog.run_new`, `set_records.promote_question_to_backlog`), with behavioral regression tests. No other naming path changes.
 
 ## Goal
 

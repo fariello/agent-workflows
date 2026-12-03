@@ -1,15 +1,8 @@
-- Id: i452hf
-- Status: done
-- Set: lanefinal
-- Priority: high
-- Work-Kind: bug
-- Summary: Driver self-finalize refuses with a STALE receipt because the agent already finalized in its lane: finalizing rewrites and moves the plan, invalidating the digest the driver froze from main, so completed work strands
-
-## Workflow history
-- 2026-09-01 done (aw set): FIXED on main by cdef9c90, which cherry-picks rchpms's two owning commits WITHOUT its Phase-1 prerequisite qcqhj7 (maintainer decision: take the targeted fix, defer Phase 1, because qcqhj7's prompt-isolation design COLLIDES with the design main built independently while the lane sat unmerged). Reproduced BEFORE and AFTER in throwaway clones with the same script: on main both the agent's in-lane finalize and the driver's self-finalize refused ('the begin receipt is STALE'), plan stayed in pending/, work stranded; after the fix the agent is cleanly refused with AW-LIFECYCLE-ROLE-001 and the DRIVER's finalize succeeds ('finalized bl9q3d -> executed'), plan reaches executed/. MEASURED that BOTH halves are required: the frozen-region digest alone (1c751814, cherry-picked clean, 0 conflicts) fixes the STALE refusal but the driver's own second finalize then still refuses ('no begin receipt' / 'pre-transition gate did NOT conform'); the worker-role refusal is what stops the double-finalize. cfe446d8 did NOT apply cleanly (it drags in Phase-1 machinery), so only its authority rule was taken, wired minimally and symmetrically into both drivers via the SHARED pinned_child_env. Suite in the PRIMARY checkout, bare: 3996 passed, 3 skipped, 4 xfailed (baseline 3983; +12 new tests +1 retargeted, zero regressions). NOT yet proven: that a real unattended aw oc run now integrates end to end - that needs an actual run, and is the remaining step toward the maintainer's stated goal. Siblings still open: dh0uno (lane-relative state) and the deferred Phase-1 prompt-isolation design decision.
-- 2026-09-01 triaged (opencode/its_direct/pt3-claude-opus-5-1m-us): DO NOT BUILD A NEW FIX. Found that approved plan `rchpms` (wtiso Phase 2, driver-owned lifecycle) already owns BOTH halves of this bug and named them in advance: its Concern cites stale-on-self-execution (backlog xmqv5l) AND 'NO WORKER-ROLE REFUSAL: nothing stops an in-lane aw ipd begin/finalize from forking a second receipt/run the driver cannot see', which is exactly the observed failure. Measured: rchpms is `approved`, passes `aw ipd lint --phase pre-execution` conforming, and its lane already holds TEN COMMITS of written work. So the action is LANDING existing reviewed work (via approved plan `6knsrx`, which covers five wtiso lanes and 26 unique commits), not authoring a competing design. If landing rchpms demonstrably fixes this, close this item citing the merge commit. What this item still uniquely adds and must keep: the measured field reproduction (both items of a real 2-item run hit it independently, $22.66 stranded, receipts verified byte-identical to main) and the note that evgi9n's E-07 test used --no-isolate-worktree and so never exercised the lane finalize path.
-- 2026-09-01 created (aw backlog): Driver self-finalize refuses with a STALE receipt because the agent already finalized in its lane: finalizing rewrites and moves the plan, invalidating the digest the driver froze from main, so completed work strands
-
+---
+id: i452hf
+status: done
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/i452hf.jsonl; use `aw show i452hf`; agents read .aw/AGENT_QUICKSTART.md -->
 OBSERVED 2026-09-01 on run `run-20260901T042331Z-118022`, on BOTH items independently, so it is
 systematic rather than a fluke. Cost: two finalizes refused after $22.66 of completed work, leaving
 both plans in `pending/` with their work stranded on lanes.
@@ -119,3 +112,7 @@ EVIDENCE. Run directory `.aw/records/runs/run-20260901T042331Z-118022/` (durable
 `events.jsonl` (2x `ipd-finalize-refused`, 2x `worktree-preserved`), and the per-item prompts. Lane
 branches `aw/lane/m73aet` and `aw/lane/6lu3rq` hold the work. Receipts at
 `.aw/state/ipd-lifecycle/{m73aet,6lu3rq}.receipt.json`, both frozen at base `26973ca6`.
+
+## Summary
+
+Driver self-finalize refuses with a STALE receipt because the agent already finalized in its lane: finalizing rewrites and moves the plan, invalidating the digest the driver froze from main, so completed work strands

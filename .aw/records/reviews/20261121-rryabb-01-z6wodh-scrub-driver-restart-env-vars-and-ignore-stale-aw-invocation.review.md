@@ -1,10 +1,9 @@
+---
+subject: z6wodh
+subject_type: ipd
+---
+<!-- aw-managed: review metadata lives in .aw/records/meta/z6wodh.jsonl; use aw show z6wodh; agents read .aw/AGENT_QUICKSTART.md -->
 # Review findings: ipd z6wodh
-
-- Subject-Id: z6wodh
-- Subject-Type: ipd
-- Reviewed-At: 2026-11-24
-- Reviewer: uri/its_direct/pt3-claude-opus-5.5-1m-us
-- Verdict: APPROVE WITH REVISIONS APPLIED
 
 ## Round 1
 

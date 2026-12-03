@@ -1,22 +1,17 @@
+---
+id: qb3ubs
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/qb3ubs.jsonl; use `aw show qb3ubs`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: plans regroup/rename + reference integrity (Set `plans-adopter`, Order 4)
 
-- Date: 2026-08-08
-- Kind: child
-- Concern: enable after-the-fact topic regrouping of plans (the capability the timestamp stem cannot provide, spec 8) without breaking citations: (re)assign a plan's `Set:`/`Order:`, optionally rename it to the Set-clustering grammar, keep its `Id` stable, and rewrite the three plan-citation forms.
-- Scope: `aw plans set-assign`/`mv`, consuming the Order-01 core (id6, dangling detector, atomic write, git mv), Order-02 `Id`, and Order-03 manifest. The clustering grammar is `YYYYMMDD-<set-id>-<NN>-<id6>-<slug>.md` (OQ1). No shards (05), no bulk migration (06). Requires Orders 01, 02, 03.
-- Status: executed
-- Set: plansadopt (plans-adopter)
-- Order: 4
-- Highest E allocated: 06
-- Author: opencode (its_direct/pt3-claude-opus-4.8-1m-us)
-- Id: qb3ubs
+## Concern
 
-## Workflow history
+enable after-the-fact topic regrouping of plans (the capability the timestamp stem cannot provide, spec 8) without breaking citations: (re)assign a plan's `Set:`/`Order:`, optionally rename it to the Set-clustering grammar, keep its `Id` stable, and rewrite the three plan-citation forms.
 
-- 2026-08-08 to-review (opencode its_direct/pt3-claude-opus-4.8-1m-us): child of Set `plans-adopter`; the regroup/rename capability. Authored from spec `20260808-plansadopt-01-qkc93l-shared-artifact-core` Section 4.3 + 4.5 + OQ1.
-- 2026-08-08 reviewed (opencode its_direct/pt3-claude-opus-4.8-1m-us): APPROVE WITH REVISIONS APPLIED; PR-004/D5 (HIGH): the bare-stem YYYYMMDD-HHMM-NN grammar collides with .agents/docs/specs/ ids (20260808-plansadopt-01-qkc93l-shared-artifact-core is both a plan and a spec), so the rewriter must rewrite a bare stem ONLY when it maps to a plan; PR-007: right-sized the range-shorthand framing (~2 occurrences).
-- 2026-08-08 executed (opencode its_direct/pt3-claude-opus-4.8-1m-us): built `agent_workflows/plans_refs.py` (`aw plans set-assign`/`mv`, the 3-citation-form reference updater driven by an explicit PLAN old->new map) + wired the CLI + `tests/test_plans_refs.py` (5). During execution the spec-untouched test caught a real prefix-mangling bug (a bare stem that is the prefix of a longer spec filename); fixed by excluding a trailing hyphen in the word-boundary. Product commit e8bb981; full suite green (Ran 666 tests OK, skipped=1); leak-clean; no em/en dashes. All E-01..E-06 performed and V-01..V-06 pass.
-- 2026-08-08 /plan-review (Antigravity Agent): APPROVE; (none)
+## Scope
+
+`aw plans set-assign`/`mv`, consuming the Order-01 core (id6, dangling detector, atomic write, git mv), Order-02 `Id`, and Order-03 manifest. The clustering grammar is `YYYYMMDD-<set-id>-<NN>-<id6>-<slug>.md` (OQ1). No shards (05), no bulk migration (06). Requires Orders 01, 02, 03.
 
 ## Goal
 

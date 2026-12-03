@@ -1,35 +1,19 @@
+---
+id: hdwqex
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/hdwqex.jsonl; use `aw show hdwqex`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Make ipd lint and ipd scaffold log-aware in the cutover code patch
-
-- Date: 2026-11-25
-- Kind: child
-- Concern: Backlog `jycxw8` (post-cutover IPD lint and scaffold mismatch): after the cutover loader and writer switch (`2k5t16`, `g45vyv`), `aw ipd scaffold --apply` writes a log-backed plan (`.aw/records/meta/<id6>.jsonl` plus the two-key YAML mirror), but `agent_workflows/ipd_authoring.py::build_skeleton` still emits the legacy bullet block and a `## Workflow history` heading, `agent_workflows/ipd_authoring.py::compute_sync` parses without `artifact_meta.State`, and `agent_workflows/ipd_lint.py` plus `agent_workflows/ipd_schema.py` still require bullet-block fields (`Date`, `Concern`, `Scope`), `## Workflow history`, legacy `coverage_checked`, and bullet-only ready-to-execute metadata. As a result, a plan in the post-cutover shape of spec `4sd62s` Section 4.1 and the patched `ipd-structure-and-linting.spec.md` Sections 4.3 and 4.4 fails lint and `aw ipd sync`. Every later metastore child that builds log-format plans (`89mtbl` and the test batches `nv3upa` to `x3mig6`) needs a lint, scaffold, and sync path that agrees on that shape.
-- Scope: In an isolated scratch worktree with both cutover patches applied, make `agent_workflows/ipd_schema.py` and `agent_workflows/ipd_lint.py` accept a log-format plan matching spec `4sd62s` Section 4.1 and the patched `ipd-structure-and-linting.spec.md` Sections 4.3 and 4.4 (required metadata `Date`, `Kind`/`plan_role`, `Status`, `Author`, `Id` overlaid from `artifact_meta.State` with date resolution across `created_day`, `filename_date`, filename prefix, and `created_at`; `Highest E allocated` overlaid from `highest_e_allocated`; optional `## Concern` and `## Scope` body sections tolerated; no required `## Workflow history` H2; ready-to-execute gates `IPD-M106`, `IPD-M110`, `IPD-M111`, `check_item_dependencies`, `IPD-S404`, and `IPD-M112` reading overlaid State while keeping legacy bullet-format reading intact), update `agent_workflows/ipd_authoring.py` (`build_skeleton`, `_AUTHORING_PLACEHOLDERS`/`authoring_placeholders_resolved`, and `compute_sync`/`run_sync`) for the post-cutover shape, add and run a standalone core behavioral test module `tests/test_ipd_log_format.py` in the scratch worktree (recording the `tests/record_builder.py` import error on the four deferred legacy test modules in F-03), and regenerate `.aw/system/cutover/metastore-code.cutover.patch`. No live code changes.
-- Scope-Paths: .aw/records/plans/pending/20261125-metastore-305-hdwqex-make-ipd-lint-and-ipd-scaffold-log-aware-in-the-cutover-code.ipd.md, .aw/system/cutover/metastore-code.cutover.patch
-- Item-Dependencies: executed:2k5t16, executed:g45vyv
-- Status: executed
-- Review-Depth: standard
-- Readiness: go-pending-approval
-- From-Spec: 4sd62s
-- Work-Kind: bug
-- Priority: high
-- From-Backlog: jycxw8
-- Blocks-Release: next
-- Set: metastore
-- Order: 305
-- Highest E allocated: 05
-- Author: opencode its_direct/pt3-claude-opus-5.5-1m-us
-- Id: hdwqex
 
 > Write and proofread this plan per the technical writing standard, `.aw/system/workflows/technical-writing/technical-writing.md` (`.agents/workflows/technical-writing/technical-writing.md` in a legacy-layout install), including requirement 12 (diagrams).
 
-## Workflow history
+## Concern
 
-- 2026-11-27 executed (aw agy run model=Gemini-4-Neon-High): aw agy run self-finalize: hdwqex verified (set metastore, attempt 1).
-- 2026-11-26 approved (aw set): status set to approved
-- 2026-11-26 reviewed (aw set): APPROVE WITH REVISIONS APPLIED; PR-001..PR-006 FIXED
-- 2026-11-26 /plan-review (antigravity/gemini): APPROVE WITH REVISIONS APPLIED; PR-001, PR-002, PR-003, PR-004, PR-005, PR-006; review record .aw/records/reviews/20261125-metastore-305-hdwqex-make-ipd-lint-and-ipd-scaffold-log-aware-in-the-cutover-code.review.md
-- 2026-11-26 to-review (aw set): authored as part of the x1mmdp split per maintainer answer to run-20261125T162650Z-1337442 question 06-x1mmdp-a1-Q-01 (Split into new children; fix jycxw8 first)
-- 2026-11-26 draft (opencode its_direct/pt3-claude-opus-5.5-1m-us): created.
+Backlog `jycxw8` (post-cutover IPD lint and scaffold mismatch): after the cutover loader and writer switch (`2k5t16`, `g45vyv`), `aw ipd scaffold --apply` writes a log-backed plan (`.aw/records/meta/<id6>.jsonl` plus the two-key YAML mirror), but `agent_workflows/ipd_authoring.py::build_skeleton` still emits the legacy bullet block and a `## Workflow history` heading, `agent_workflows/ipd_authoring.py::compute_sync` parses without `artifact_meta.State`, and `agent_workflows/ipd_lint.py` plus `agent_workflows/ipd_schema.py` still require bullet-block fields (`Date`, `Concern`, `Scope`), `## Workflow history`, legacy `coverage_checked`, and bullet-only ready-to-execute metadata. As a result, a plan in the post-cutover shape of spec `4sd62s` Section 4.1 and the patched `ipd-structure-and-linting.spec.md` Sections 4.3 and 4.4 fails lint and `aw ipd sync`. Every later metastore child that builds log-format plans (`89mtbl` and the test batches `nv3upa` to `x3mig6`) needs a lint, scaffold, and sync path that agrees on that shape.
+
+## Scope
+
+In an isolated scratch worktree with both cutover patches applied, make `agent_workflows/ipd_schema.py` and `agent_workflows/ipd_lint.py` accept a log-format plan matching spec `4sd62s` Section 4.1 and the patched `ipd-structure-and-linting.spec.md` Sections 4.3 and 4.4 (required metadata `Date`, `Kind`/`plan_role`, `Status`, `Author`, `Id` overlaid from `artifact_meta.State` with date resolution across `created_day`, `filename_date`, filename prefix, and `created_at`; `Highest E allocated` overlaid from `highest_e_allocated`; optional `## Concern` and `## Scope` body sections tolerated; no required `## Workflow history` H2; ready-to-execute gates `IPD-M106`, `IPD-M110`, `IPD-M111`, `check_item_dependencies`, `IPD-S404`, and `IPD-M112` reading overlaid State while keeping legacy bullet-format reading intact), update `agent_workflows/ipd_authoring.py` (`build_skeleton`, `_AUTHORING_PLACEHOLDERS`/`authoring_placeholders_resolved`, and `compute_sync`/`run_sync`) for the post-cutover shape, add and run a standalone core behavioral test module `tests/test_ipd_log_format.py` in the scratch worktree (recording the `tests/record_builder.py` import error on the four deferred legacy test modules in F-03), and regenerate `.aw/system/cutover/metastore-code.cutover.patch`. No live code changes.
 
 ## Goal
 
@@ -82,7 +66,7 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
 ## Project conventions discovered (Step 0)
 
 - The scratch procedure and cumulative code patch are defined in executed plan `2k5t16` (Step 0, OQ-01); executed sibling `g45vyv` follows the same procedure.
-- `.aw/system/cutover/metastore-docs.cutover.patch` already updates `.aw/records/specs/implemented/20260802-1904-01-ipd-structure-and-linting.spec.md` (Sections 4.3 and 4.4) and both templates (`.aw/system/workflows/assess/templates/ipd.md` and `orchestrator-ipd.md`) to remove the bullet block and `## Workflow history` and start directly at `## Goal`.
+- `.aw/system/cutover/metastore-docs.cutover.patch` already updates `.aw/records/specs/implemented/20260802-wq0s7h-01-wq0s7h-ipd-structure-and-linting.spec.md` (Sections 4.3 and 4.4) and both templates (`.aw/system/workflows/assess/templates/ipd.md` and `orchestrator-ipd.md`) to remove the bullet block and `## Workflow history` and start directly at `## Goal`.
 - Tests must exercise real behavior and assert on observable outcomes (AGENTS.md "TEST OUTCOMES, NOT CODE STRUCTURE"); no `inspect`, `ast`, regex, or substring code-pinning tests.
 - Cite code by symbol (`path::Symbol`) or by a quoted content string, with a line number only appended as a hint and never alone (advisory `IPD-C801`).
 
@@ -137,7 +121,7 @@ flowchart TD
 
 ## Spec / documentation sync
 
-No spec or documentation change is needed in this plan. Spec `4sd62s` Section 4.1 already defines the post-cutover shape, and `.aw/system/cutover/metastore-docs.cutover.patch` already updates `.aw/records/specs/implemented/20260802-1904-01-ipd-structure-and-linting.spec.md` (Sections 4.3 and 4.4), `.aw/records/specs/implemented/20260726-1340-01-ipd-spec.spec.md`, `.aw/system/workflows/assess/templates/ipd.md`, and `.aw/system/workflows/assess/templates/orchestrator-ipd.md` (no bullet block, no `## Workflow history`, required logical fields `Date`, `plan_role`, `Status`, `Author`, `Id`). This plan brings the cutover code patch into agreement with those already-patched specifications and templates.
+No spec or documentation change is needed in this plan. Spec `4sd62s` Section 4.1 already defines the post-cutover shape, and `.aw/system/cutover/metastore-docs.cutover.patch` already updates `.aw/records/specs/implemented/20260802-wq0s7h-01-wq0s7h-ipd-structure-and-linting.spec.md` (Sections 4.3 and 4.4), `.aw/records/specs/implemented/20260726-rhchfc-01-rhchfc-ipd-spec.spec.md`, `.aw/system/workflows/assess/templates/ipd.md`, and `.aw/system/workflows/assess/templates/orchestrator-ipd.md` (no bullet block, no `## Workflow history`, required logical fields `Date`, `plan_role`, `Status`, `Author`, `Id`). This plan brings the cutover code patch into agreement with those already-patched specifications and templates.
 
 ## Open questions
 

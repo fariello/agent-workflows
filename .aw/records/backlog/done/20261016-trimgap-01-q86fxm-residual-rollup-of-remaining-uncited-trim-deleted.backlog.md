@@ -1,16 +1,8 @@
-- Id: q86fxm
-- Status: done
-- Graduated-To: trimgap
-- Set: trimgap
-- Priority: low
-- Work-Kind: chore
-- Summary: Residual rollup of remaining uncited trim-deleted test audit gaps across 45 modules
-
-## Workflow history
-- 2026-10-18 done (aw backlog): closed by aw agy run: IPD kn7xtw executed (every IPD carrier is executed and this run executed .aw/records/plans/executed/20261017-trimgap-00-kn7xtw-restore-behavioral-test-coverage-for-the-residual-trim-audit.ipd.md, .aw/records/plans/executed/20261017-trimgap-16-ivap17-restore-behavioral-test-coverage-for-run-analytics-wizard-re.ipd.md, .aw/records/plans/executed/20261017-trimgap-17-vqr3xq-restore-behavioral-test-coverage-for-the-set-executor-worktr.ipd.md, .aw/records/plans/executed/20261017-trimgap-18-zhoul7-restore-behavioral-test-coverage-for-check-engine-layout-dep.ipd.md, .aw/records/plans/executed/20261017-trimgap-19-78g6ic-restore-behavioral-test-coverage-for-benchmark-manifest-corp.ipd.md, .aw/records/plans/executed/20261017-trimgap-20-5e7czd-restore-behavioral-test-coverage-for-layout-migration-litter.ipd.md, .aw/records/plans/executed/20261017-trimgap-21-y4bt1c-restore-behavioral-test-coverage-for-agy-cli-surfaces-term-c.ipd.md, .aw/records/plans/executed/20261017-trimgap-22-9gjvrq-restore-behavioral-test-coverage-for-rename-history-selector.ipd.md, .aw/records/plans/executed/20261017-trimgap-23-ya63p5-restore-the-stranded-run-and-dispatchable-work-tests-of-test.ipd.md); evidence .aw/records/plans/executed/20261017-trimgap-00-kn7xtw-restore-behavioral-test-coverage-for-the-residual-trim-audit.ipd.md
-- 2026-10-17 graduated (aw backlog): graduated by run run-20261017T053756Z-504097: 5e7czd, 78g6ic, 9gjvrq, ivap17, kn7xtw, vqr3xq, y4bt1c, ya63p5, zhoul7
-- 2026-10-17 created (aw backlog): Residual rollup of remaining uncited trim-deleted test audit gaps across 45 modules
-
+---
+id: q86fxm
+status: done
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/q86fxm.jsonl; use `aw show q86fxm`; agents read .aw/AGENT_QUICKSTART.md -->
 Carries the 45 residual uncited trim audit gap groups (ranks 16 through 60) spanning 169 items (135 production keys across 44 modules and 34 missing test names from tests/test_run_summary_table.py covering render_stream.py), totaling 1,183 exclusive lines.
 
 Details in Set findings doc b1mx2w ## Rollup mutation results, ## Rollup mutation totals, ## Recreated missing names, and ## Filing plan.
@@ -63,3 +55,7 @@ Enumeration of rolled-up groups:
 
 Deleted test files to mine: see hpjj44 ## Derived properties and tests/test_run_summary_table.py at 19313eed^.
 Remedy: restore behavioral test coverage for each enumerated module.
+
+## Summary
+
+Residual rollup of remaining uncited trim-deleted test audit gaps across 45 modules

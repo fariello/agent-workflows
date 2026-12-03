@@ -1,11 +1,13 @@
+---
+subject: 5942n7
+subject_type: ipd
+---
+<!-- aw-managed: review metadata lives in .aw/records/meta/5942n7.jsonl; use aw show 5942n7; agents read .aw/AGENT_QUICKSTART.md -->
 # Review: the shared on-disk Set-completeness decision predicate (child 5942n7, Set orchretire)
 
-- Subject-Id: 5942n7
-- Subject-Type: ipd
-- Reviewed-At: 2026-09-06
-- Reviewer: opencode its_direct/pt3-claude-opus-5-1m-us
-- Verdict: APPROVE WITH REVISIONS APPLIED
-- Readiness: go-pending-approval
+## Readiness
+
+go-pending-approval
 
 ## Round 1
 

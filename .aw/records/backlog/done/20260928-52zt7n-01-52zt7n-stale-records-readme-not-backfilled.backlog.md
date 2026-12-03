@@ -1,16 +1,8 @@
-- Id: 52zt7n
-- Status: done
-- Graduated-To: readmestale
-- Set: 52zt7n
-- Priority: low
-- Work-Kind: followup
-- Summary: A stale records-root README survives forever in an already-installed repo because the ensurer is no-clobber
-
-## Workflow history
-- 2026-10-01 done (aw backlog): closed by aw oc run: IPD xqf71x executed (every IPD carrier is executed and this run executed .aw/records/plans/executed/20260930-readmestale-01-xqf71x-give-the-framework-generated-records-root-readme-a-known-shi.ipd.md); evidence .aw/records/plans/executed/20260930-readmestale-01-xqf71x-give-the-framework-generated-records-root-readme-a-known-shi.ipd.md
-- 2026-09-30 set (aw backlog): graduated by run run-20260930T053059Z-3200713: xqf71x
-- 2026-09-28 created (aw backlog): A stale records-root README survives forever in an already-installed repo because the ensurer is no-clobber
-
+---
+id: 52zt7n
+status: done
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/52zt7n.jsonl; use `aw show 52zt7n`; agents read .aw/AGENT_QUICKSTART.md -->
 MEASURED 2026-09-28 at HEAD db024a61 while authoring plan v3cw46 (backlog 2oq6s8).
 
 WHAT WAS MEASURED. `engine.ensure_plans_readmes` skips any target that already exists (`if readme_path.is_file(): skipped.append(f"{rel_path} [already current]")`). Confirmed empirically: after a fresh install into a scratch repo, overwriting `.aw/records/README.md` with custom text and re-running the installer reported `[no change] .aw/records/README.md` and left the custom text intact.
@@ -28,3 +20,7 @@ A THIRD OPTION IS TO DO NOTHING, and it is defensible: the stale text misroutes 
 WHY FILED RATHER THAN FIXED IN v3cw46. Deciding whether the installer may rewrite an existing user-visible file is a policy question for the maintainer, not a side effect of a template correction, and building a back-fill mechanism inside that plan would be scope broadening. Plan v3cw46 E-05 files this item and cites it in its Deferred section.
 
 SECOND, SMALLER FINDING FOUND IN THE SAME PASS (cosmetic, not functional). `releases` is a key in `engine._record_scaffold_dirs('aw')` but is absent from the `for key in (...)` .gitkeep loop in `engine.create_setup_artifacts`, so a fresh install creates `.aw/records/` with ten typed trees and no `releases/`. IT IS NOT BROKEN: `aw release new --apply` was run in a fresh scratch install and created the tree plus the record successfully (the producer mkdirs its parent), so nothing fails and no user is blocked. The only consequence is that the tree is absent until first use, unlike its ten siblings which ship a `.gitkeep`. Worth deciding deliberately (scaffold it for symmetry, or leave it lazily created), which is why it is recorded rather than dropped. Plan v3cw46 deliberately does NOT name `releases/` in the corrected template for this reason.
+
+## Summary
+
+A stale records-root README survives forever in an already-installed repo because the ensurer is no-clobber

@@ -1,29 +1,17 @@
+---
+id: aqyh40
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/aqyh40.jsonl; use `aw show aqyh40`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Run the whole-Set end-state consistency check for the universal selector Set
 
-- Date: 2026-10-02
-- Kind: child
-- Concern: THE ORCHESTRATOR `95jk4s` CARRIED A WHOLE-SET VERIFICATION THAT NO CHILD OWNED. Its `Required tests / validation` section requires "The end-state consistency check, run once after all four" (`aw rename plans <a filename>`, `aw group plans <a filename>`, `aw archive plans <a filename>` all resolve, `aw rename plans <a spec path>` refuses), its V-04 demands that check be pasted, and its completion criterion 7 requires a green `python3 -m pytest` for the Set. Orders 01 to 04 each verify their OWN change; none runs the combined end state. The runner retires an orchestrator once every child is `executed` and SKIPS the pre-transition E/V checkpoint, so as authored that verification would have been reported complete having never run. The orchestrator coverage probe flagged exactly this. This child owns it.
-- Scope: Run, read-only, the Set's end-state consistency check and the full suite at a HEAD where Orders 01 to 04 are all executed, and record the pasted evidence here. EXCLUDES any production code, test, spec, or record change: every verb is run in its default PREVIEW mode (no `--apply`), so nothing on disk moves. If any check fails, this plan records the failure and STOPS; the fix belongs to a new corrective IPD against the owning child, never to this file.
-- Scope-Paths: .aw/records/plans/pending/20261002-awrenamesel-05-aqyh40-run-the-whole-set-end-state-consistency-check-for-the-univer.ipd.md
-- Item-Dependencies: executed:eby93o, executed:87m438, executed:1x4tdo, executed:3qxuw1
-- Status: executed
-- Readiness: go-pending-approval
-- Work-Kind: bug
-- Priority: medium
-- From-Backlog: gyv9tf
-- Blocks-Release: next
-- Set: awrenamesel
-- Order: 5
-- Highest E allocated: 08
-- Author: opencode its_direct/pt3-claude-opus-5.5-1m-us
-- Id: aqyh40
+## Concern
 
-## Workflow history
-- 2026-10-07 executed (aw agy run model=Gemini-3.8-Flash-High): aw agy run self-finalize: aqyh40 verified (set awrenamesel, attempt 1).
-- 2026-10-03 approved (aw set, --by-human): maintainer approved in session after /plan-review (APPROVE WITH REVISIONS APPLIED)
-- 2026-10-03 reviewed (aw set): /plan-review: APPROVE WITH REVISIONS APPLIED; PR-001 (MEDIUM), PR-002 (MEDIUM), PR-003 (LOW), PR-004 (LOW), all FIXED. Every end-state check re-run in preview mode at review behaves as expected. Findings in .aw/records/reviews/20261002-awrenamesel-05-aqyh40-run-the-whole-set-end-state-consistency-check-for-the-univer.review.md.
+THE ORCHESTRATOR `95jk4s` CARRIED A WHOLE-SET VERIFICATION THAT NO CHILD OWNED. Its `Required tests / validation` section requires "The end-state consistency check, run once after all four" (`aw rename plans <a filename>`, `aw group plans <a filename>`, `aw archive plans <a filename>` all resolve, `aw rename plans <a spec path>` refuses), its V-04 demands that check be pasted, and its completion criterion 7 requires a green `python3 -m pytest` for the Set. Orders 01 to 04 each verify their OWN change; none runs the combined end state. The runner retires an orchestrator once every child is `executed` and SKIPS the pre-transition E/V checkpoint, so as authored that verification would have been reported complete having never run. The orchestrator coverage probe flagged exactly this. This child owns it.
 
-- 2026-10-02 to-review (opencode its_direct/pt3-claude-opus-5.5-1m-us): created to own the whole-Set end-state verification the orchestrator `95jk4s` carried with no child covering it, after the orchestrator coverage probe refused `aw agy run` on it. The parent's checklist is left unchanged; this child is added as Order 05 in its child table.
+## Scope
+
+Run, read-only, the Set's end-state consistency check and the full suite at a HEAD where Orders 01 to 04 are all executed, and record the pasted evidence here. EXCLUDES any production code, test, spec, or record change: every verb is run in its default PREVIEW mode (no `--apply`), so nothing on disk moves. If any check fails, this plan records the failure and STOPS; the fix belongs to a new corrective IPD against the owning child, never to this file.
 
 ## Goal
 

@@ -38,7 +38,7 @@ class TestCarrierUngatedRule(unittest.TestCase):
         self,
         td: str,
         *,
-        plan_text: str,
+        plan_kwargs: dict | None = None,
         plan_lane: str = "pending",
         carrier_status: str = "open",
         carrier_id: str = "bk0001",
@@ -47,14 +47,15 @@ class TestCarrierUngatedRule(unittest.TestCase):
         cfg = root / ".aw" / "config"
         cfg.mkdir(parents=True, exist_ok=True)
         (cfg / "project.json").write_text(
-            json.dumps({"cutovers": {"carrier_obligations": "20260901"}}),
+            json.dumps(
+                {"metadata_schema": 2, "cutovers": {"carrier_obligations": "20260901"}}
+            ),
             encoding="utf-8",
         )
 
+        rb = RecordBuilder(root)
         # Create carrier as live backlog item
-        bk_dir = root / ".aw" / "records" / "backlog" / carrier_status
-        bk_dir.mkdir(parents=True, exist_ok=True)
-        bk_text = RecordBuilder().backlog(
+        rb.backlog(
             id6=carrier_id,
             status=carrier_status,
             set="sample",
@@ -62,18 +63,20 @@ class TestCarrierUngatedRule(unittest.TestCase):
             work_kind="chore",
             summary="Carrier item",
             when="2026-09-26",
+            slug="carrier-item",
             history=["- 2026-09-26 created (aw backlog): Carrier item"],
             body="Description",
-            text_only=True,
         )
-        (
-            bk_dir / f"20260926-sample-01-{carrier_id}-carrier-item.backlog.md"
-        ).write_text(bk_text, encoding="utf-8")
 
-        p_dir = root / ".aw" / "records" / "plans" / plan_lane
-        p_dir.mkdir(parents=True, exist_ok=True)
-        p_path = p_dir / "20260926-sample-01-pl000a-plan-a.ipd.md"
-        p_path.write_text(plan_text, encoding="utf-8")
+        kwargs = dict(plan_kwargs or {})
+        kwargs.setdefault("plan_id", "pl000a")
+        kwargs.setdefault("when", "2026-09-26")
+        kwargs.setdefault("status", "approved")
+        kwargs.setdefault("set", "sample")
+        kwargs.setdefault("slug", "plan-a")
+        kwargs["disposition"] = plan_lane
+        p_path = rb.plan(**kwargs)
+        assert isinstance(p_path, Path)
 
         return root, p_path
 
@@ -104,18 +107,18 @@ class TestCarrierUngatedRule(unittest.TestCase):
                 "Carrier": "bk0001",
             }
         ]
-        plan_text = RecordBuilder().plan(
-            plan_id="pl000a",
-            when="2026-09-26",
-            status="approved",
-            item_dependencies="none",
-            open_questions=self._make_oq_block(questions),
-            text_only=True,
-        )
         with tempfile.TemporaryDirectory() as td:
-            repo, plan_path = self._setup_repo(td, plan_text=plan_text)
+            repo, plan_path = self._setup_repo(
+                td,
+                plan_kwargs=dict(
+                    item_dependencies="none",
+                    open_questions=self._make_oq_block(questions),
+                ),
+            )
             drifts = ce.evaluate_carrier_ungated(
-                repo, plan_path=plan_path, plan_text=plan_text
+                repo,
+                plan_path=plan_path,
+                plan_text=plan_path.read_text(encoding="utf-8"),
             )
             self.assertEqual(len(drifts), 1)
             d = drifts[0]
@@ -135,54 +138,27 @@ class TestCarrierUngatedRule(unittest.TestCase):
                 "Carrier": "bk0001",
             }
         ]
-        # state:backlog:graduated
-        plan_grad = RecordBuilder().plan(
-            plan_id="pl000a",
-            when="2026-09-26",
-            status="approved",
-            item_dependencies="state:backlog:graduated:bk0001",
-            open_questions=self._make_oq_block(questions),
-            text_only=True,
-        )
-        # state:backlog:done
-        plan_done = RecordBuilder().plan(
-            plan_id="pl000a",
-            when="2026-09-26",
-            status="approved",
-            item_dependencies="state:backlog:done:bk0001",
-            open_questions=self._make_oq_block(questions),
-            text_only=True,
-        )
-        # exists:backlog
-        plan_exists = RecordBuilder().plan(
-            plan_id="pl000a",
-            when="2026-09-26",
-            status="approved",
-            item_dependencies="exists:backlog:bk0001",
-            open_questions=self._make_oq_block(questions),
-            text_only=True,
-        )
-
-        with tempfile.TemporaryDirectory() as td:
-            repo, plan_path = self._setup_repo(td, plan_text=plan_grad)
-            self.assertEqual(
-                ce.evaluate_carrier_ungated(
-                    repo, plan_path=plan_path, plan_text=plan_grad
-                ),
-                [],
-            )
-            self.assertEqual(
-                ce.evaluate_carrier_ungated(
-                    repo, plan_path=plan_path, plan_text=plan_done
-                ),
-                [],
-            )
-            self.assertEqual(
-                ce.evaluate_carrier_ungated(
-                    repo, plan_path=plan_path, plan_text=plan_exists
-                ),
-                [],
-            )
+        for dep in (
+            "state:backlog:graduated:bk0001",
+            "state:backlog:done:bk0001",
+            "exists:backlog:bk0001",
+        ):
+            with self.subTest(dep=dep), tempfile.TemporaryDirectory() as td:
+                repo, plan_path = self._setup_repo(
+                    td,
+                    plan_kwargs=dict(
+                        item_dependencies=dep,
+                        open_questions=self._make_oq_block(questions),
+                    ),
+                )
+                self.assertEqual(
+                    ce.evaluate_carrier_ungated(
+                        repo,
+                        plan_path=plan_path,
+                        plan_text=plan_path.read_text(encoding="utf-8"),
+                    ),
+                    [],
+                )
 
     def test_case_c_non_subject_rows_are_silent(self):
         """Case (c): resolved, deferred, and Carrier-Declined questions yield nothing."""
@@ -214,50 +190,27 @@ class TestCarrierUngatedRule(unittest.TestCase):
             }
         ]
 
-        with tempfile.TemporaryDirectory() as td:
-            plan_res = RecordBuilder().plan(
-                plan_id="pl000a",
-                when="2026-09-26",
-                status="approved",
-                item_dependencies="none",
-                open_questions=self._make_oq_block(q_resolved),
-                text_only=True,
-            )
-            plan_def = RecordBuilder().plan(
-                plan_id="pl000a",
-                when="2026-09-26",
-                status="approved",
-                item_dependencies="none",
-                open_questions=self._make_oq_block(q_deferred),
-                text_only=True,
-            )
-            plan_dec = RecordBuilder().plan(
-                plan_id="pl000a",
-                when="2026-09-26",
-                status="approved",
-                item_dependencies="none",
-                open_questions=self._make_oq_block(q_declined),
-                text_only=True,
-            )
-            repo, plan_path = self._setup_repo(td, plan_text=plan_res)
-            self.assertEqual(
-                ce.evaluate_carrier_ungated(
-                    repo, plan_path=plan_path, plan_text=plan_res
-                ),
-                [],
-            )
-            self.assertEqual(
-                ce.evaluate_carrier_ungated(
-                    repo, plan_path=plan_path, plan_text=plan_def
-                ),
-                [],
-            )
-            self.assertEqual(
-                ce.evaluate_carrier_ungated(
-                    repo, plan_path=plan_path, plan_text=plan_dec
-                ),
-                [],
-            )
+        for label, qs in (
+            ("resolved", q_resolved),
+            ("deferred", q_deferred),
+            ("declined", q_declined),
+        ):
+            with self.subTest(case=label), tempfile.TemporaryDirectory() as td:
+                repo, plan_path = self._setup_repo(
+                    td,
+                    plan_kwargs=dict(
+                        item_dependencies="none",
+                        open_questions=self._make_oq_block(qs),
+                    ),
+                )
+                self.assertEqual(
+                    ce.evaluate_carrier_ungated(
+                        repo,
+                        plan_path=plan_path,
+                        plan_text=plan_path.read_text(encoding="utf-8"),
+                    ),
+                    [],
+                )
 
     def test_case_d_tier_and_exit_code_invariance(self):
         """Case (d): emitted Drift severity is info and drift_exit_code over it returns 0."""
@@ -270,18 +223,18 @@ class TestCarrierUngatedRule(unittest.TestCase):
                 "Carrier": "bk0001",
             }
         ]
-        plan_text = RecordBuilder().plan(
-            plan_id="pl000a",
-            when="2026-09-26",
-            status="approved",
-            item_dependencies="none",
-            open_questions=self._make_oq_block(questions),
-            text_only=True,
-        )
         with tempfile.TemporaryDirectory() as td:
-            repo, plan_path = self._setup_repo(td, plan_text=plan_text)
+            repo, plan_path = self._setup_repo(
+                td,
+                plan_kwargs=dict(
+                    item_dependencies="none",
+                    open_questions=self._make_oq_block(questions),
+                ),
+            )
             drifts = ce.evaluate_carrier_ungated(
-                repo, plan_path=plan_path, plan_text=plan_text
+                repo,
+                plan_path=plan_path,
+                plan_text=plan_path.read_text(encoding="utf-8"),
             )
             self.assertEqual(len(drifts), 1)
             self.assertEqual(drifts[0].severity, "info")
@@ -298,18 +251,16 @@ class TestCarrierUngatedRule(unittest.TestCase):
                 "Carrier": "bk0001",
             }
         ]
-        plan_text = RecordBuilder().plan(
-            plan_id="pl000a",
-            when="2026-09-26",
-            status="approved",
-            item_dependencies="none",
-            approval="2026-09-26, human: approved",
-            readiness="go-pending-approval",
-            open_questions=self._make_oq_block(questions),
-            text_only=True,
-        )
         with tempfile.TemporaryDirectory() as td:
-            repo, plan_path = self._setup_repo(td, plan_text=plan_text)
+            repo, _plan_path = self._setup_repo(
+                td,
+                plan_kwargs=dict(
+                    item_dependencies="none",
+                    approval="2026-09-26, human: approved",
+                    readiness="go-pending-approval",
+                    open_questions=self._make_oq_block(questions),
+                ),
+            )
             code, data = self._run_check_plans(repo)
             self.assertEqual(code, 0)
             self.assertEqual(data.get("outcome"), "conforms")
@@ -332,17 +283,15 @@ class TestCarrierUngatedRule(unittest.TestCase):
                 "Carrier": "bk0001",
             }
         ]
-        plan_text = RecordBuilder().plan(
-            plan_id="pl000a",
-            when="2026-09-26",
-            status="executed",
-            item_dependencies="none",
-            open_questions=self._make_oq_block(questions),
-            text_only=True,
-        )
         with tempfile.TemporaryDirectory() as td:
-            repo, plan_path = self._setup_repo(
-                td, plan_text=plan_text, plan_lane="executed"
+            repo, _plan_path = self._setup_repo(
+                td,
+                plan_kwargs=dict(
+                    status="executed",
+                    item_dependencies="none",
+                    open_questions=self._make_oq_block(questions),
+                ),
+                plan_lane="executed",
             )
             drifts = ce.check_carrier_ungated(repo)
             self.assertEqual(drifts, [])
@@ -359,18 +308,18 @@ class TestCarrierUngatedRule(unittest.TestCase):
             }
             for i in range(1, 7)
         ]
-        plan_text = RecordBuilder().plan(
-            plan_id="pl000a",
-            when="2026-09-26",
-            status="approved",
-            item_dependencies="none",
-            open_questions=self._make_oq_block(questions),
-            text_only=True,
-        )
         with tempfile.TemporaryDirectory() as td:
-            repo, plan_path = self._setup_repo(td, plan_text=plan_text)
+            repo, plan_path = self._setup_repo(
+                td,
+                plan_kwargs=dict(
+                    item_dependencies="none",
+                    open_questions=self._make_oq_block(questions),
+                ),
+            )
             drifts = ce.evaluate_carrier_ungated(
-                repo, plan_path=plan_path, plan_text=plan_text
+                repo,
+                plan_path=plan_path,
+                plan_text=plan_path.read_text(encoding="utf-8"),
             )
             self.assertEqual(len(drifts), 1)
             detail = drifts[0].detail
@@ -390,32 +339,34 @@ class TestCarrierUngatedRule(unittest.TestCase):
                 "Carrier": "bk0001",
             }
         ]
-        # Pre-cutover date: 2026-08-15 (cutover is 20260901)
-        plan_pre = RecordBuilder().plan(
-            plan_id="pl000a",
-            when="2026-08-15",
-            status="approved",
-            item_dependencies="none",
-            open_questions=self._make_oq_block(questions),
-            text_only=True,
-        )
-        # Post-cutover date: 2026-09-26
-        plan_post = RecordBuilder().plan(
-            plan_id="pl000a",
-            when="2026-09-26",
-            status="approved",
-            item_dependencies="none",
-            open_questions=self._make_oq_block(questions),
-            text_only=True,
-        )
-
-        with tempfile.TemporaryDirectory() as td:
-            repo, plan_path = self._setup_repo(td, plan_text=plan_pre)
+        with tempfile.TemporaryDirectory() as td_pre, tempfile.TemporaryDirectory() as td_post:
+            # Pre-cutover date: 2026-08-15 (cutover is 20260901)
+            repo_pre, path_pre = self._setup_repo(
+                td_pre,
+                plan_kwargs=dict(
+                    when="2026-08-15",
+                    item_dependencies="none",
+                    open_questions=self._make_oq_block(questions),
+                ),
+            )
+            # Post-cutover date: 2026-09-26
+            repo_post, path_post = self._setup_repo(
+                td_post,
+                plan_kwargs=dict(
+                    when="2026-09-26",
+                    item_dependencies="none",
+                    open_questions=self._make_oq_block(questions),
+                ),
+            )
             drifts_pre = ce.evaluate_carrier_ungated(
-                repo, plan_path=plan_path, plan_text=plan_pre
+                repo_pre,
+                plan_path=path_pre,
+                plan_text=path_pre.read_text(encoding="utf-8"),
             )
             drifts_post = ce.evaluate_carrier_ungated(
-                repo, plan_path=plan_path, plan_text=plan_post
+                repo_post,
+                plan_path=path_post,
+                plan_text=path_post.read_text(encoding="utf-8"),
             )
             self.assertEqual(len(drifts_pre), 1)
             self.assertEqual(len(drifts_post), 1)

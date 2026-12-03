@@ -1,11 +1,13 @@
+---
+subject: udgilu
+subject_type: ipd
+---
+<!-- aw-managed: review metadata lives in .aw/records/meta/udgilu.jsonl; use aw show udgilu; agents read .aw/AGENT_QUICKSTART.md -->
 # Review findings: plan udgilu
 
-- Subject-Id: udgilu
-- Subject-Type: ipd
-- Reviewed-At: 2026-09-19
-- Reviewer: opencode/its_direct-pt3-claude-opus-5-1m-us
-- Verdict: REVIEWED - OPEN QUESTIONS
-- Readiness: no-go
+## Readiness
+
+no-go
 
 ## Round 1
 

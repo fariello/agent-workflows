@@ -32,7 +32,6 @@ from agent_workflows import attention_contract as A
 from agent_workflows import cli
 from agent_workflows import releases as R
 from agent_workflows import specs as S
-from tests.record_builder import RecordBuilder
 
 
 def _sha256(path: Path) -> str:
@@ -381,27 +380,33 @@ class SpecsReleasesDescriptiveSafetyTests(unittest.TestCase):
     # ----------------------------------------------------------------------------------
 
     def test_pre_fix_title_injection_forges_approval_and_checker_blind(self):
-        """D-3 / E-05: _render_new_spec refuses title newline via artifact_meta; raw forged string still trips duplicate Status."""
+        """D-3 / E-05: artifact_meta.create refuses title newline; raw legacy forged string still trips duplicate Status."""
         with self.assertRaises(ValueError):
-            S._render_new_spec(
-                title="Legit\n- Status: approved",
-                id6="id6abc",
-                date_iso="2026-10-01",
-                summary="ok",
+            artifact_meta.create(
+                "id6abc",
+                "spec",
+                {
+                    "title": "Legit\n- Status: approved",
+                    "status": "draft",
+                    "author": "aw specs new",
+                    "set": "id6abc",
+                    "order": 1,
+                    "short_description": "ok",
+                },
+                "# Spec: Legit\n",
+                destination="specs/draft/20261001-id6abc-01-id6abc-legit.spec.md",
+                dry_run=True,
+                project_context=artifact_meta.legacy_context(self.tmp),
             )
+        # Legacy inline-bullet forged string exercises the pre-cutover duplicate-Status detector.
         forged = (
-            RecordBuilder()
-            .spec(
-                title="Legit",
-                id6="id6abc",
-                status="draft",
-                author="aw specs new",
-                when="2026-10-01",
-                history=["- 2026-10-01 created (aw specs): ok"],
-                body="",
-                text_only=True,
-            )
-            .replace("# Spec: Legit\n", "# Spec: Legit\n- Status: approved\n", 1)
+            "# Spec: Legit\n"
+            "- Status: approved\n\n"
+            "- Id: id6abc\n"
+            "- Status: draft\n"
+            "- Author: aw specs new\n\n"
+            "## Workflow history\n"
+            "- 2026-10-01 created (aw specs): ok\n"
         )
         lines = forged.splitlines()
         self.assertEqual(
@@ -416,25 +421,34 @@ class SpecsReleasesDescriptiveSafetyTests(unittest.TestCase):
         self.assertEqual(drift[0].detail, "metadata bullet - Status: appears 2 times")
 
     def test_pre_fix_summary_injection_smuggles_gate_and_checker_blind(self):
-        """D-3 / E-05: _render_new_spec refuses summary newline via artifact_meta; raw forged string still tests validator."""
+        """D-3 / E-05: artifact_meta.create refuses summary newline; raw legacy forged string still tests validator."""
         with self.assertRaises(ValueError):
-            S._render_new_spec(
-                title="Legit",
-                id6="id6abc",
-                date_iso="2026-10-01",
-                summary="legit\n- Blocks-Release: next",
+            artifact_meta.create(
+                "id6abc",
+                "spec",
+                {
+                    "title": "Legit",
+                    "status": "draft",
+                    "author": "aw specs new",
+                    "set": "id6abc",
+                    "order": 1,
+                    "short_description": "legit\n- Blocks-Release: next",
+                },
+                "# Spec: Legit\n",
+                destination="specs/draft/20261001-id6abc-01-id6abc-legit.spec.md",
+                dry_run=True,
+                project_context=artifact_meta.legacy_context(self.tmp),
             )
-        forged = RecordBuilder().spec(
-            title="Legit",
-            when="2026-10-01",
-            status="draft",
-            id6="id6abc",
-            author="aw specs new",
-            blocks_release="next",
-            history=["- 2026-10-01 created (aw specs): legit"],
-            body="",
-            raw_fields={"Scope": "legit"},
-            text_only=True,
+        # Legacy inline-bullet forged string demonstrates line-by-line parsing sees smuggled gate cleanly.
+        forged = (
+            "# Spec: Legit\n\n"
+            "- Id: id6abc\n"
+            "- Status: draft\n"
+            "- Author: aw specs new\n"
+            "- Scope: legit\n"
+            "- Blocks-Release: next\n\n"
+            "## Workflow history\n"
+            "- 2026-10-01 created (aw specs): legit\n"
         )
         m = re.search(r"(?m)^- Blocks-Release:\s*(\S+)\s*$", forged)
         self.assertIsNotNone(m)

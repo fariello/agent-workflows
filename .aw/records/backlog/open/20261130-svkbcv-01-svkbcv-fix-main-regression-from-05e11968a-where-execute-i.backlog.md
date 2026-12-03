@@ -1,16 +1,13 @@
-- Id: svkbcv
-- Status: open
-- Set: svkbcv
-- Work-Kind: bug
-- Priority: medium
-- Summary: Fix main regression from 05e11968a where execute_item_core skips handle_review_orchestrator_readiness on ipd-review-incomplete for orchestrators, breaking nnsa2o Outcome (c)
-- Short-Description: Fix main regression from 05e11968a where execute_item_core skips handle_review_orchestrator_readiness on ipd-review-incomplete for orchestrators, breaking nnsa2o Outcome (c)
-- Blocks-Release: next
-
+---
+id: svkbcv
+status: open
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/svkbcv.jsonl; use `aw show svkbcv`; agents read .aw/AGENT_QUICKSTART.md -->
 > Write and proofread this backlog item per the technical writing standard, `.aw/system/workflows/technical-writing/technical-writing.md` (`.agents/workflows/technical-writing/technical-writing.md` in a legacy-layout install), including requirement 12 (diagrams).
 
-## Workflow history
-- 2026-11-30 created (aw backlog): Fix main regression from 05e11968a where execute_item_core skips handle_review_orchestrator_readiness on ipd-review-incomplete for orchestrators, breaking nnsa2o Outcome (c)
+## Summary
+
+Fix main regression from 05e11968a where execute_item_core skips handle_review_orchestrator_readiness on ipd-review-incomplete for orchestrators, breaking nnsa2o Outcome (c)
 
 ## Problem and reproduction
 

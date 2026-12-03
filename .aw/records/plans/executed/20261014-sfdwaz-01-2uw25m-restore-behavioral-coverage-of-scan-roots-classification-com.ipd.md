@@ -1,30 +1,17 @@
+---
+id: 2uw25m
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/2uw25m.jsonl; use `aw show 2uw25m`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Restore behavioral coverage of SCAN_ROOTS classification completeness
 
-- Date: 2026-10-14
-- Kind: child
-- Concern: Commit `19313eed` deleted `tests/test_artifact_core.py`, and with it `ScanRootClassificationInvariantTests`, the only guard that no `artifact_core.SCAN_ROOTS` entry is scanned and then silently dropped because `attention._classify_tree` returns `None` for it (the `TODO.md` trap closed by `diof9n`). The comment above `SCAN_ROOTS` now says "no live guard currently asserts this" (left so by `ev7t1w` S-02, RETIRE-UNGUARDED). `rg -n "SCAN_ROOTS" tests/` finds only `tests/test_attention_blind_spot.py` and `tests/test_attention_contract.py`, and neither asserts the scanned-then-dropped property: `TrackedTreeScanCoverageTests` is deliberately one-directional (tracked tree -> scan root) and says so.
-- Scope: IN: a new behavioral test module `tests/test_scan_root_classification.py` that exercises `artifact_core.iter_scan_files`, `attention._classify_tree` and `attention.scan` on synthesized temp repositories and asserts their outputs; repointing the one comment above `artifact_core.SCAN_ROOTS` from "no live guard currently asserts this" to the new test. OUT: any change to `SCAN_ROOTS`, `TREE_POLICY`, `attention._classify_tree`, `attention.scan` or `attention_contract.is_exempt_unclassified` behavior; restoring any other deleted test; any source-reading assertion (P16).
-- Scope-Paths: tests/test_scan_root_classification.py, agent_workflows/artifact_core.py, .aw/records/plans/pending/20261014-sfdwaz-01-2uw25m-restore-behavioral-coverage-of-scan-roots-classification-com.ipd.md
-- Item-Dependencies: none
-- Status: executed
-- Readiness: go-pending-approval
-- Work-Kind: chore
-- Priority: low
-- From-Backlog: sfdwaz
-- Set: sfdwaz
-- Order: 1
-- Highest E allocated: 05
-- Author: opencode
-- Id: 2uw25m
+## Concern
 
-## Workflow history
-- 2026-10-16 executed (aw agy run model=Gemini-3.8-Flash-High): aw agy run self-finalize: 2uw25m verified (set sfdwaz, attempt 1).
-- 2026-10-15 approved (aw set): status set to approved
+Commit `19313eed` deleted `tests/test_artifact_core.py`, and with it `ScanRootClassificationInvariantTests`, the only guard that no `artifact_core.SCAN_ROOTS` entry is scanned and then silently dropped because `attention._classify_tree` returns `None` for it (the `TODO.md` trap closed by `diof9n`). The comment above `SCAN_ROOTS` now says "no live guard currently asserts this" (left so by `ev7t1w` S-02, RETIRE-UNGUARDED). `rg -n "SCAN_ROOTS" tests/` finds only `tests/test_attention_blind_spot.py` and `tests/test_attention_contract.py`, and neither asserts the scanned-then-dropped property: `TrackedTreeScanCoverageTests` is deliberately one-directional (tracked tree -> scan root) and says so.
 
-- 2026-10-15 reviewed (opencode its_direct/pt3-claude-opus-5.5-1m-us): plan-review complete; PR-001..PR-005 fixed
-- 2026-10-15 /plan-review (opencode its_direct/pt3-claude-opus-5.5-1m-us): APPROVE WITH REVISIONS APPLIED; PR-001..PR-005 fixed (E-03 split into E-03/E-05 with corrected sort order, E-02 mechanism clarified, V-* bars re-based on behavior); review record `.aw/records/reviews/20261014-sfdwaz-01-2uw25m-restore-behavioral-coverage-of-scan-roots-classification-com.review.md`.
-- 2026-10-15 draft (opencode): created.
-- 2026-10-15 to-review (opencode): authored from backlog `sfdwaz`; review-ready.
+## Scope
+
+IN: a new behavioral test module `tests/test_scan_root_classification.py` that exercises `artifact_core.iter_scan_files`, `attention._classify_tree` and `attention.scan` on synthesized temp repositories and asserts their outputs; repointing the one comment above `artifact_core.SCAN_ROOTS` from "no live guard currently asserts this" to the new test. OUT: any change to `SCAN_ROOTS`, `TREE_POLICY`, `attention._classify_tree`, `attention.scan` or `attention_contract.is_exempt_unclassified` behavior; restoring any other deleted test; any source-reading assertion (P16).
 
 ## Goal
 

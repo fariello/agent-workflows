@@ -1,31 +1,17 @@
+---
+id: f0kolj
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/f0kolj.jsonl; use `aw show f0kolj`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Verify and close the --source-anchors --agent crash fix and add bare-command and non-info severity tests
 
-- Date: 2026-10-14
-- Kind: child
-- Concern: Backlog `g3ropl` (`Blocks-Release: next`, filed 2026-10-12 at `92a6f240d` while graduating `1vd74h`) reports that `aw check --source-anchors --agent` (and `aw check specs --source-anchors --agent`) crashed with `ValueError: Invalid aw.agent/v1 record: Exit code mismatch: exit=0 incompatible with negative outcome 'findings'` whenever `spec_citations.stale_spec_anchors` returned any finding, because `cli._run_check` hardcoded `exit_code = 0` beside `status = "findings"`. Sibling plan `fz3i3m` (`sbh1o1` Order 03, commit `44696b524`) already landed the `cli._run_check` fix as its `E-02` and added `aw check specs --source-anchors --agent` tests `test_e`/`test_f` in `tests/test_spec_citation_anchors.py`, but left `g3ropl` open because `fz3i3m` carried `- From-Backlog: 1vd74h` (`Work-Kind: chore`, no `Blocks-Release`). Moreover, `tests/test_spec_citation_anchors.py` still does not test (a) the bare `aw check --source-anchors --agent` command (without the positional `specs` noun, the primary command named in `g3ropl`'s Summary and workflow history) or its `--verbose` `evidence` records (`source_anchors` and `rules` statuses and severity counts, repaired in `fz3i3m` review PR-002), or (b) the `exit_code == 1` / `status = "findings"` arm of `cli._run_check` when `check.spec-anchor-stale` has a non-`info` severity.
-- Scope: (1) Verify with pasted runner output on the current tree that commit `44696b524` (`fz3i3m` `E-02`) repaired `cli._run_check`'s `--source-anchors` branch, that both `aw check --source-anchors --agent` and `aw check specs --source-anchors --agent` succeed on the real tree, and that all existing tests in `tests/test_spec_citation_anchors.py` pass (`E-01`). (2) Add two behavioral tests (`test_g` and `test_h`) to `tests/test_spec_citation_anchors.py` over self-written fixtures (`temp_spec_repo`) covering bare `aw check --source-anchors --agent --verbose` with attributed and unattributed findings (`outcome: "conforms"`, `exit: 0`, and `evidence` statuses/counts) and the non-`info` severity arm (`outcome: "findings"`, `exit: 1`, and `evidence` statuses/counts), then run the module and the bare test suite (`E-02`), so `g3ropl` closes through its `From-Backlog: g3ropl` / `Blocks-Release: next` carrier. EXCLUDES any edit to `agent_workflows/cli.py` or `agent_workflows/spec_citations.py` unless `E-01` uncovers a regression, EXCLUDES changing the registered severity of `check.spec-anchor-stale` in `agent_workflows/check_engine.py`, and EXCLUDES any live-tree census assertion in tests.
-- Scope-Paths: tests/test_spec_citation_anchors.py
-- Item-Dependencies: executed:fz3i3m
-- Status: executed
-- Readiness: go-pending-approval
-- Work-Kind: bug
-- Priority: medium
-- From-Backlog: g3ropl
-- Blocks-Release: next
-- Set: sbh1o1
-- Order: 5
-- Highest E allocated: 02
-- Author: antigravity/Gemini-4-Argon-High
-- Id: f0kolj
+## Concern
 
-## Workflow history
-- 2026-10-16 executed (aw agy run model=Gemini-3.8-Flash-High): aw agy run self-finalize: f0kolj verified (set sbh1o1, attempt 1).
-- 2026-10-15 approved (aw set): status set to approved
-- 2026-10-15 reviewed (aw set): plan-review applied revisions
-- 2026-10-15 /plan-review (opencode/its_direct/pt3-claude-opus-5.5-1m-us): APPROVE WITH REVISIONS APPLIED; PR-001, PR-002, PR-003
-- 2026-10-14 to-review (aw set): Authored review-ready from backlog g3ropl at HEAD 89413ed93; verifies the fz3i3m crash fix in cli._run_check and adds bare-command verbose and non-info severity tests in tests/test_spec_citation_anchors.py
+Backlog `g3ropl` (`Blocks-Release: next`, filed 2026-10-12 at `92a6f240d` while graduating `1vd74h`) reports that `aw check --source-anchors --agent` (and `aw check specs --source-anchors --agent`) crashed with `ValueError: Invalid aw.agent/v1 record: Exit code mismatch: exit=0 incompatible with negative outcome 'findings'` whenever `spec_citations.stale_spec_anchors` returned any finding, because `cli._run_check` hardcoded `exit_code = 0` beside `status = "findings"`. Sibling plan `fz3i3m` (`sbh1o1` Order 03, commit `44696b524`) already landed the `cli._run_check` fix as its `E-02` and added `aw check specs --source-anchors --agent` tests `test_e`/`test_f` in `tests/test_spec_citation_anchors.py`, but left `g3ropl` open because `fz3i3m` carried `- From-Backlog: 1vd74h` (`Work-Kind: chore`, no `Blocks-Release`). Moreover, `tests/test_spec_citation_anchors.py` still does not test (a) the bare `aw check --source-anchors --agent` command (without the positional `specs` noun, the primary command named in `g3ropl`'s Summary and workflow history) or its `--verbose` `evidence` records (`source_anchors` and `rules` statuses and severity counts, repaired in `fz3i3m` review PR-002), or (b) the `exit_code == 1` / `status = "findings"` arm of `cli._run_check` when `check.spec-anchor-stale` has a non-`info` severity.
 
-- 2026-10-14 draft (antigravity/Gemini-4-Argon-High): created.
+## Scope
+
+(1) Verify with pasted runner output on the current tree that commit `44696b524` (`fz3i3m` `E-02`) repaired `cli._run_check`'s `--source-anchors` branch, that both `aw check --source-anchors --agent` and `aw check specs --source-anchors --agent` succeed on the real tree, and that all existing tests in `tests/test_spec_citation_anchors.py` pass (`E-01`). (2) Add two behavioral tests (`test_g` and `test_h`) to `tests/test_spec_citation_anchors.py` over self-written fixtures (`temp_spec_repo`) covering bare `aw check --source-anchors --agent --verbose` with attributed and unattributed findings (`outcome: "conforms"`, `exit: 0`, and `evidence` statuses/counts) and the non-`info` severity arm (`outcome: "findings"`, `exit: 1`, and `evidence` statuses/counts), then run the module and the bare test suite (`E-02`), so `g3ropl` closes through its `From-Backlog: g3ropl` / `Blocks-Release: next` carrier. EXCLUDES any edit to `agent_workflows/cli.py` or `agent_workflows/spec_citations.py` unless `E-01` uncovers a regression, EXCLUDES changing the registered severity of `check.spec-anchor-stale` in `agent_workflows/check_engine.py`, and EXCLUDES any live-tree census assertion in tests.
 
 ## Goal
 

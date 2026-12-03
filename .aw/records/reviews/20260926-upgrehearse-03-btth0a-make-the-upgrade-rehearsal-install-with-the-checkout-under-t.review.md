@@ -1,10 +1,9 @@
+---
+subject: btth0a
+subject_type: ipd
+---
+<!-- aw-managed: review metadata lives in .aw/records/meta/btth0a.jsonl; use aw show btth0a; agents read .aw/AGENT_QUICKSTART.md -->
 # Review findings: plan btth0a
-
-- Subject-Id: btth0a
-- Subject-Type: ipd
-- Reviewed-At: 2026-09-26
-- Reviewer: opencode/its_direct/pt3-claude-opus-5-1m-us
-- Verdict: APPROVE WITH REVISIONS APPLIED
 
 ## Round 1
 

@@ -1,10 +1,9 @@
+---
+subject: 1o7i7g
+subject_type: ipd
+---
+<!-- aw-managed: review metadata lives in .aw/records/meta/1o7i7g.jsonl; use aw show 1o7i7g; agents read .aw/AGENT_QUICKSTART.md -->
 # Review: Restore the backlog-close delegation and host-independence guards as behavioral tests
-
-- Subject-Id: 1o7i7g
-- Subject-Type: ipd
-- Reviewed-At: 2026-10-02
-- Reviewer: opencode its_direct/pt3-claude-opus-5.5-1m-us
-- Verdict: APPROVE WITH REVISIONS APPLIED
 
 ## Round 1
 

@@ -1,30 +1,17 @@
+---
+id: 9en4fy
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/9en4fy.jsonl; use `aw show 9en4fy`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Finish legacy plans end to end: annotated header values, migration renames, index warnings, bold Id anchors, migration commit counts
 
-- Date: 2026-11-06
-- Kind: child
-- Concern: Finishing ONE approved legacy plan in a migrated pre-cutover repository (field report from a migrated private target repository, versions 1.1.1.dev12572 to dev12607) still needed a 34-error hand rewrite, a hand-written Readiness, `--base`, and 928 `--scope-reason` arguments, and finalize then reported COMMITTED-INCOMPLETE over an unrelated plan.
-- Scope: Reduced legacy lint reads annotated `Status`/`Date` values; the git-derived baseline accepts an annotated approval; finalize rewrites an annotated status without duplicating it; a no-cutover advisory/hint; pure layout-migration renames excused from the finalize scope audit; index findings on other plans become finalize warnings; Id backfill anchors on bold field names; the migrate-layout commit subject counts what the commit changes; the IPD-C801 message and scaffold line stop citing a spec target repos do not have; spec Section 13.2a amended.
-- Scope-Paths: .aw/system/workflows/assess/templates/ipd.md, agent_workflows/ipd_lint.py, agent_workflows/ipd_lifecycle.py, agent_workflows/status_set.py, agent_workflows/ipd_authoring.py, agent_workflows/cli.py, tests/test_legacy_finalize.py, tests/test_orchestrator_retirement.py, .aw/records/specs/implemented/20260802-1904-01-ipd-structure-and-linting.spec.md
-- Item-Dependencies: executed:18kg7o
-- Status: executed
-- Work-Kind: bug
-- Priority: high
-- Blocks-Release: next
-- Set: legacyfin
-- Order: 2
-- Highest E allocated: 09
-- Readiness: go
-- Review-Depth: standard
-- Author: opencode/claude-opus
-- Id: 9en4fy
+## Concern
 
-## Workflow history
-- 2026-11-06 executed (opencode/claude-opus): executed: legacy plans in a migrated repo finish with plain finalize (annotated Status/Date read as meant, annotation kept as Prior-Status, IPD-L002 missing-cutover hint, pure layout renames excused, other-plan index findings are warnings, bold Id anchors, honest migration commit subject, self-contained C801); core 1860 passed [Scope attribution - 1 changed path(s) OUTSIDE Scope-Paths were DISREGARDED as not attributable to this execution (evidence: commit-cohesion), so no --scope-reason was demanded for them: .aw/records/specs/draft/20261024-specflow-30-11037v-synth-merged.spec.md]
-- 2026-11-06 /plan-review (opencode/its_direct/pt3-claude-opus-5.5-1m-us): APPROVE WITH REVISIONS APPLIED; PR-001, PR-002 fixed in place (standard tier: references, executability, security, engineering).
-- 2026-11-06 approved (opencode/claude-opus, --by-human): maintainer instruction 2026-11-06: 'Let's address these. Use the repos conventions.'
+Finishing ONE approved legacy plan in a migrated pre-cutover repository (field report from a migrated private target repository, versions 1.1.1.dev12572 to dev12607) still needed a 34-error hand rewrite, a hand-written Readiness, `--base`, and 928 `--scope-reason` arguments, and finalize then reported COMMITTED-INCOMPLETE over an unrelated plan.
 
-- 2026-11-06 to-review (opencode/claude-opus): authored from the maintainer's field report on a migrated target repository ("Let's address these. Use the repos conventions."); code written alongside, validation pending.
-- 2026-11-06 draft (opencode/claude-opus): created.
+## Scope
+
+Reduced legacy lint reads annotated `Status`/`Date` values; the git-derived baseline accepts an annotated approval; finalize rewrites an annotated status without duplicating it; a no-cutover advisory/hint; pure layout-migration renames excused from the finalize scope audit; index findings on other plans become finalize warnings; Id backfill anchors on bold field names; the migrate-layout commit subject counts what the commit changes; the IPD-C801 message and scaffold line stop citing a spec target repos do not have; spec Section 13.2a amended.
 
 ## Goal
 
@@ -125,7 +112,7 @@ New classes in `tests/test_legacy_finalize.py` drive `aw ipd finalize`, `aw ipd 
 
 ## Spec / documentation sync
 
-Amends `.aw/records/specs/implemented/20260802-1904-01-ipd-structure-and-linting.spec.md` Section 13.2a (declared in Scope-Paths): the legacy-format rules and the finalize scope/index behavior are the contract every other plan is reviewed against, so they must state the annotated-value reading, `IPD-L002`, the pure-rename exemption and the other-plan index warning.
+Amends `.aw/records/specs/implemented/20260802-wq0s7h-01-wq0s7h-ipd-structure-and-linting.spec.md` Section 13.2a (declared in Scope-Paths): the legacy-format rules and the finalize scope/index behavior are the contract every other plan is reviewed against, so they must state the annotated-value reading, `IPD-L002`, the pure-rename exemption and the other-plan index warning.
 
 ## Open questions
 

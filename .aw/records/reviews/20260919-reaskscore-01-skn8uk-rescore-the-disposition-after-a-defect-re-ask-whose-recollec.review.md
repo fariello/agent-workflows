@@ -1,11 +1,13 @@
+---
+subject: skn8uk
+subject_type: ipd
+---
+<!-- aw-managed: review metadata lives in .aw/records/meta/skn8uk.jsonl; use aw show skn8uk; agents read .aw/AGENT_QUICKSTART.md -->
 # Review findings: plan skn8uk
 
-- Subject-Id: skn8uk
-- Subject-Type: ipd
-- Reviewed-At: 2026-09-19
-- Reviewer: opencode/its_direct-pt3-claude-opus-5-1m-us
-- Verdict: APPROVE WITH REVISIONS APPLIED
-- Readiness: go-pending-approval
+## Readiness
+
+go-pending-approval
 
 ## Round 1
 

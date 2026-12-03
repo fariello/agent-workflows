@@ -1,27 +1,17 @@
+---
+id: plqjt7
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/plqjt7.jsonl; use `aw show plqjt7`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Unfixed findings at or above the threshold must carry a blocking open question
 
-- Date: 2026-08-29
-- Kind: child
-- Concern: A High or Blocker finding left `open`/`deferred` gates nothing, because severity is invisible to every deterministic gate; only a `Blocking: yes` open question stops execution today.
-- Scope: Add ONE consistency rule so an unfixed finding at or above the configured threshold must carry a matching blocking open question, and make plan-review emit the findings artifact. Deliberately adds NO second enforcement gate: it reuses the pre-execution open-question gate that already works. Dependency cascade is `7nkcgp` (Order 03).
-- Scope-Paths: agent_workflows/ipd_lint.py, agent_workflows/check_engine.py, agent_workflows/ipd_schema.py, .aw/system/workflows/plan-review/plan-review.md, .aw/system/workflows/plan-review-long/02-review-and-revise.md, .aw/system/workflows/plan-review-long/03-resolve-and-finalize.md, .aw/records/reviews/README.md, tests/test_review_findings_gate.py, tests/test_plan_review_parity.py
-- Item-Dependencies: executed:15zvu6
-- Status: executed
-- Set: revgate
-- Order: 2
-- Highest E allocated: 08
-- Author: opencode its_direct/pt3-claude-opus-5-1m-us
-- Id: plqjt7
-- Blocks-Release: next
+## Concern
 
-## Workflow history
-- 2026-08-30 executed (opencode its_direct/pt3-claude-opus-5-1m-us): Added check.review-finding-unescalated on both aw check and aw ipd lint (review-finalize/pre-execution), reusing the pre-existing blocking-question gate rather than adding a second severity gate; absent artifact silent, malformed reported, off disables; both review variants now emit the typed record and escalate; 43 new tests, live-corpus delta zero.
-- 2026-08-30 approved (aw set): status set to approved
-- 2026-08-30 reviewed (aw set): /plan-review: APPROVE WITH REVISIONS APPLIED; PR-001..PR-005 fixed in place
+A High or Blocker finding left `open`/`deferred` gates nothing, because severity is invisible to every deterministic gate; only a `Blocking: yes` open question stops execution today.
 
-- 2026-08-29 draft (opencode its_direct/pt3-claude-opus-5-1m-us): created.
-- 2026-08-29 to-review (opencode its_direct/pt3-claude-opus-5-1m-us): authored after the maintainer chose reuse of the existing gate over a second independent severity gate, preferring fewer pieces of code.
-- 2026-08-29 /plan-review (opencode its_direct/pt3-claude-opus-5-1m-us): APPROVE WITH REVISIONS APPLIED; F-6..F-10 added and fixed in place (wrong long-variant file; unspecified rule placement + missing RULE_REGISTRY registration + missing terminal grandfathering; unspecified fail-open/fail-closed; missing OQ->finding naming mechanism; live-state test risk + duplicate parity harness), F-2's "100% catch rate" overclaim corrected, F-3 re-measured, E-07/E-08 added, Scope-Paths corrected.
+## Scope
+
+Add ONE consistency rule so an unfixed finding at or above the configured threshold must carry a matching blocking open question, and make plan-review emit the findings artifact. Deliberately adds NO second enforcement gate: it reuses the pre-execution open-question gate that already works. Dependency cascade is `7nkcgp` (Order 03).
 
 ## Goal
 
@@ -340,7 +330,7 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
   new entry. Do not invent a rules-doc file; if you conclude one is needed, say so rather than adding it
   silently.
 - The `- Finding: <F-id>` OQ subfield (E-08) may warrant a line in the ipd-spec's open-question contract
-  (`.aw/records/specs/20260726-1340-01-ipd-spec.spec.md:26`). That spec is NOT in `Scope-Paths` and must
+  (`.aw/records/specs/20260726-rhchfc-01-rhchfc-ipd-spec.spec.md:26`). That spec is NOT in `Scope-Paths` and must
   not be edited by this plan; record the required amendment in the execution evidence so it is
   reconciled when the spec is next reviewed, following the same convention `7nkcgp` uses for spec
   `25kzda`.
@@ -829,7 +819,7 @@ Validation-state rule: inspect evidence in a separate pass. Do not mark a `V-*` 
     allowlist.
 
     SPEC AMENDMENT RECORDED FOR LATER RECONCILIATION, NOT EDITED HERE (the ipd-spec is deliberately not
-    in `Scope-Paths`): `.aw/records/specs/20260726-1340-01-ipd-spec.spec.md:26` should gain a line
+    in `Scope-Paths`): `.aw/records/specs/20260726-rhchfc-01-rhchfc-ipd-spec.spec.md:26` should gain a line
     naming the OPTIONAL `- Finding: <F-id>` open-question subfield and its meaning (it escalates a
     review finding at or above the gate threshold; matched as a typed field, never as prose). Same
     convention `7nkcgp` uses for spec `25kzda`.

@@ -1,10 +1,9 @@
+---
+subject: lz0o6j
+subject_type: ipd
+---
+<!-- aw-managed: review metadata lives in .aw/records/meta/lz0o6j.jsonl; use aw show lz0o6j; agents read .aw/AGENT_QUICKSTART.md -->
 # Review: Make IPD-M105 see a non-terminal status sitting in a terminal plan directory
-
-- Subject-Id: lz0o6j
-- Subject-Type: ipd
-- Reviewed-At: 2026-09-25
-- Reviewer: opencode its_direct/pt3-claude-opus-5-1m-us
-- Verdict: APPROVE WITH REVISIONS APPLIED
 
 ## Round 1
 

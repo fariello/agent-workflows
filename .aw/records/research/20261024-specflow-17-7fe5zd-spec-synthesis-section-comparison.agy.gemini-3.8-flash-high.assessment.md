@@ -1,18 +1,13 @@
 ---
 id: 7fe5zd
-created: 20261025
-set: specflow
-order: 17
-topic: [specflow, spec-synthesis]
-model: gemini38flashhigh
-kind: assessment
 status: active
-outcome: none-yet
-summary: Section-by-section keep/discard/alter comparison of candidate specs 18hh1u and yfz5u9, with metastore 4sd62s entity reconciliation
-consumed-by: []
 ---
-
+<!-- aw-managed: metadata lives in .aw/records/meta/7fe5zd.jsonl; use `aw show 7fe5zd`; agents read .aw/AGENT_QUICKSTART.md -->
 # Section-by-Section Assessment: Candidate Specs 18hh1u (C01) and yfz5u9 (C03)
+
+## Summary
+
+Section-by-section keep/discard/alter comparison of candidate specs 18hh1u and yfz5u9, with metastore 4sd62s entity reconciliation
 
 ## 1. Identity and independence
 

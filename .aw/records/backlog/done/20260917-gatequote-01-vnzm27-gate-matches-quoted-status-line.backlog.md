@@ -1,18 +1,8 @@
-- Id: vnzm27
-- Status: done
-- Graduated-To: gatequote
-- Blocks-Release: next
-- Set: gatequote
-- Priority: medium
-- Work-Kind: bug
-- Summary: executed_transition_gate reads a QUOTED status-executed line inside a fenced evidence block as the plan's own terminal status
-
-## Workflow history
-- 2026-09-28 set (aw backlog): closed by aw oc run: IPD q5l2r3 executed (every IPD carrier is executed and this run executed .aw/records/plans/executed/20260928-gatequote-01-q5l2r3-bound-the-last-unbounded-metadata-reader-in-the-executed-tra.ipd.md); evidence .aw/records/plans/executed/20260928-gatequote-01-q5l2r3-bound-the-last-unbounded-metadata-reader-in-the-executed-tra.ipd.md
-- 2026-09-28 set (aw backlog): graduated by run run-20260928T034313Z-2200079: q5l2r3
-- 2026-09-18 open (aw set): Gated on next per the every-live-bug-gates-the-release rule (AGENTS.md); backfilled by nobugship rgaasb E-04.
-- 2026-09-17 created (aw backlog): executed_transition_gate reads a QUOTED status-executed line inside a fenced evidence block as the plan's own terminal status
-
+---
+id: vnzm27
+status: done
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/vnzm27.jsonl; use `aw show vnzm27`; agents read .aw/AGENT_QUICKSTART.md -->
 MEASURED 2026-09-18 at HEAD 36129255 while executing integpath child 05 (3v7wo6).
 
 A plan whose V-item evidence QUOTES another artifact's status line (which is exactly what a
@@ -42,3 +32,7 @@ Candidate fix: make the scan fence-aware (skip lines inside fenced blocks), or a
 line with NO leading whitespace, which is what a real metadata line has. The second is the smaller
 change and preserves the hand-edit detection the gate exists for, since a genuine status line is
 never indented.
+
+## Summary
+
+executed_transition_gate reads a QUOTED status-executed line inside a fenced evidence block as the plan's own terminal status

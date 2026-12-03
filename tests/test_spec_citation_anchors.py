@@ -22,18 +22,15 @@ def temp_spec_repo(tmp_path: Path) -> Path:
     repo_root = tmp_path / "repo"
     repo_root.mkdir()
 
-    specs_dir = repo_root / ".aw" / "records" / "specs" / "approved"
-    specs_dir.mkdir(parents=True)
-
-    spec_text = RecordBuilder().spec(
+    RecordBuilder(repo_root).spec(
         id6="smpl01",
         title="Sample Protocol",
         status="approved",
         when="2026-09-01",
+        slug="sample",
         history=["- 2026-09-01 approved"],
         body=(
             "Overview.\n"
-            "\n"
             "### 1.1 Normative Roles\n"
             "\n"
             "Line 11: Normative content here.\n"
@@ -48,10 +45,7 @@ def temp_spec_repo(tmp_path: Path) -> Path:
             "\n"
             "Line 21: Grammar rules here."
         ),
-        text_only=True,
     )
-    spec_path = specs_dir / "20260901-smpl01-01-smpl01-sample.spec.md"
-    spec_path.write_text(spec_text, encoding="utf-8")
 
     src_dir = repo_root / "agent_workflows"
     src_dir.mkdir()

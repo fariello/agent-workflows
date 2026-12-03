@@ -1,42 +1,19 @@
+---
+id: lmlji2
+status: approved
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/lmlji2.jsonl; use `aw show lmlji2`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Orchestrate verb-first top-level CLI commands and unified aw show views
-
-- Date: 2026-11-22
-- Kind: orchestrator
-- Concern: Deliver verb-first top-level CLI commands (`aw rev`/`review`, `aw exec`, `aw plan`/`grad`/`graduate`, `aw approve`), Antigravity (`agy`) + OpenCode (`oc`) dispatch parity, per-state runner profile routing with single-host `PATH` fallback, unified read-only `aw show` views, and removal of `aw reviews decisions` (keeping `aw reviews record` intact through `metastore` cutover `cxxmyv` until `pqqqzf`) per spec `ogd2nv` Sections 2-4 (`i8dc07`; `ogd2nv` R-15 `aw validate` deferred to backlog `2hssxe`).
-- Scope: Coordinate Orders 01 through 03 of Set `cliverbs`: Order 01 (`m7jcis`) adds per-state default profile routing, single-host `PATH` fallback, and host-neutral `aw profile`; Order 02 (`p06t7i`) unifies read-only views under `aw show` (`stale-reviews`, `review-decisions`, `graduation`, `board`, `history` matching durable `aw show <id6> --history`, `runs`, `artifact`) and removes `aw reviews decisions` while keeping `aw reviews record` intact through `metastore` cutover `cxxmyv` (full `aw reviews` retirement deferred to `pqqqzf`); Order 03 (`xocj8i`) adds the Antigravity (`agy`) dispatch adapter and `agy_runipd.py` `as <profile>` support (`E-06`), enables `--action execute`, adds the four verb-first top-level CLI commands (`rev`/`review`, `exec`, `plan`/`grad`/`graduate`, `approve`), updates completions/declarations/conformance/docs/`CHANGELOG.md`, and performs whole-Set verification (`E-05`/`V-05`; standalone `--action validate` and `aw validate` deferred to backlog `2hssxe`). This orchestrator performs no code edits itself.
-- Scope-Paths: .aw/records/plans/pending/20261122-cliverbs-00-lmlji2-orchestrate-verb-first-top-level-cli-commands-and-unified-aw.ipd.md
-- Item-Dependencies: executed:m7jcis, executed:p06t7i, executed:xocj8i
-- Status: approved
-- Readiness: go-pending-approval
-- Review-Depth: orchestrator
-- Coverage: pass
-- Coverage-Fingerprint: 9f52ff9575058271afeba2fd61b63ce4ff71539e1448ab98b5582e6546dd36e4
-- Coverage-Checked: 2026-11-27 by uri/its_direct/pt3-claude-opus-5.5-1m-us
-- Short-Description: Coordinate Orders 01-03 adding per-state runner routing, unified aw show views, agy dispatch parity, and top-level verbs
-- Work-Kind: feature
-- Priority: medium
-- From-Backlog: i8dc07
-- From-Spec: ogd2nv
-- Set: cliverbs
-- Order: 0
-- Highest E allocated: 03
-- Author: antigravity
-- Id: lmlji2
-- Approval: 2026-11-27, recorded via aw ipd set: status set to approved
 
 > Write and proofread this plan per the technical writing standard, `.aw/system/workflows/technical-writing/technical-writing.md` (`.agents/workflows/technical-writing/technical-writing.md` in a legacy-layout install), including requirement 12 (diagrams).
 
-## Workflow history
+## Concern
 
-- 2026-11-27 approved (aw set): status set to approved
-- 2026-11-27 reviewed (aw set): plan-review: APPROVE WITH REVISIONS APPLIED; PR-001, PR-002 (FIXED)
-- 2026-11-27 /plan-review (antigravity/gemini): APPROVE WITH REVISIONS APPLIED; PR-001, PR-002 (FIXED); review record .aw/records/reviews/20261122-cliverbs-00-lmlji2-orchestrate-verb-first-top-level-cli-commands-and-unified-aw.review.md
-- 2026-11-27 coverage pass (aw oc run): fingerprint 9f52ff957505, model uri/its_direct/pt3-claude-opus-5.5-1m-us
-- 2026-11-27 coverage pass (aw agy run): fingerprint 684388d57f13, model by host-default
-- 2026-11-27 note (antigravity/gemini): Aligned scope, E-02, child table, and deferred scope with amended spec ogd2nv (R-09, R-11, AC-05) and follow-up backlog pqqqzf (aw show review-decisions, durable aw show history, keeping aw reviews record until post-cutover pqqqzf).
-- 2026-11-23 to-review (aw set): status set to to-review
-- 2026-11-23 coverage pass (aw oc run): fingerprint adac3176384a, model uri/its_direct/pt3-claude-opus-5.5-1m-us
-- 2026-11-23 draft (antigravity): created and authored as Order 00 orchestrator for Set `cliverbs` graduating `i8dc07` under spec `ogd2nv`.
+Deliver verb-first top-level CLI commands (`aw rev`/`review`, `aw exec`, `aw plan`/`grad`/`graduate`, `aw approve`), Antigravity (`agy`) + OpenCode (`oc`) dispatch parity, per-state runner profile routing with single-host `PATH` fallback, unified read-only `aw show` views, and removal of `aw reviews decisions` (keeping `aw reviews record` intact through `metastore` cutover `cxxmyv` until `pqqqzf`) per spec `ogd2nv` Sections 2-4 (`i8dc07`; `ogd2nv` R-15 `aw validate` deferred to backlog `2hssxe`).
+
+## Scope
+
+Coordinate Orders 01 through 03 of Set `cliverbs`: Order 01 (`m7jcis`) adds per-state default profile routing, single-host `PATH` fallback, and host-neutral `aw profile`; Order 02 (`p06t7i`) unifies read-only views under `aw show` (`stale-reviews`, `review-decisions`, `graduation`, `board`, `history` matching durable `aw show <id6> --history`, `runs`, `artifact`) and removes `aw reviews decisions` while keeping `aw reviews record` intact through `metastore` cutover `cxxmyv` (full `aw reviews` retirement deferred to `pqqqzf`); Order 03 (`xocj8i`) adds the Antigravity (`agy`) dispatch adapter and `agy_runipd.py` `as <profile>` support (`E-06`), enables `--action execute`, adds the four verb-first top-level CLI commands (`rev`/`review`, `exec`, `plan`/`grad`/`graduate`, `approve`), updates completions/declarations/conformance/docs/`CHANGELOG.md`, and performs whole-Set verification (`E-05`/`V-05`; standalone `--action validate` and `aw validate` deferred to backlog `2hssxe`). This orchestrator performs no code edits itself.
 
 ## Goal
 

@@ -1,11 +1,13 @@
+---
+subject: m7gvuz
+subject_type: ipd
+---
+<!-- aw-managed: review metadata lives in .aw/records/meta/m7gvuz.jsonl; use aw show m7gvuz; agents read .aw/AGENT_QUICKSTART.md -->
 # Review: probe every queued orchestrator for uncovered work before the run starts (child m7gvuz, Set orchprobe)
 
-- Subject-Id: m7gvuz
-- Subject-Type: ipd
-- Reviewed-At: 2026-09-07
-- Reviewer: opencode its_direct/pt3-claude-opus-5-1m-us
-- Verdict: REVIEWED - OPEN QUESTIONS
-- Readiness: no-go
+## Readiness
+
+no-go
 
 ## Round 1
 

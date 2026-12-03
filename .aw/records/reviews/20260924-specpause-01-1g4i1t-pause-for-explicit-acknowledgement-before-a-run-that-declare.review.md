@@ -1,10 +1,9 @@
+---
+subject: 1g4i1t
+subject_type: ipd
+---
+<!-- aw-managed: review metadata lives in .aw/records/meta/1g4i1t.jsonl; use aw show 1g4i1t; agents read .aw/AGENT_QUICKSTART.md -->
 # Review: Pause for explicit acknowledgement before a run that declares spec edits
-
-- Subject-Id: 1g4i1t
-- Subject-Type: ipd
-- Reviewed-At: 2026-09-25
-- Reviewer: opencode its_direct/pt3-claude-opus-5-1m-us
-- Verdict: APPROVE WITH REVISIONS APPLIED
 
 ## Round 1
 

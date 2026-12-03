@@ -1,10 +1,9 @@
+---
+subject: 90iqr1
+subject_type: ipd
+---
+<!-- aw-managed: review metadata lives in .aw/records/meta/90iqr1.jsonl; use aw show 90iqr1; agents read .aw/AGENT_QUICKSTART.md -->
 # Review findings: plan 90iqr1
-
-- Subject-Id: 90iqr1
-- Subject-Type: ipd
-- Reviewed-At: 2026-11-14
-- Reviewer: antigravity/gemini-3.8-flash
-- Verdict: APPROVE WITH REVISIONS APPLIED
 
 ## Round 1
 
@@ -44,7 +43,7 @@ AW-TIER: standard
 
 ### Step R1
 
-- Checked: the spec 5.4 bullet list. It names "the ipd-spec reference documents" (`.aw/records/specs/implemented/20260726-1340-01-ipd-spec.spec.md`, `20260802-1904-01-ipd-structure-and-linting.spec.md`), which the plan omitted (PR-001).
+- Checked: the spec 5.4 bullet list. It names "the ipd-spec reference documents" (`.aw/records/specs/implemented/20260726-rhchfc-01-rhchfc-ipd-spec.spec.md`, `20260802-wq0s7h-01-wq0s7h-ipd-structure-and-linting.spec.md`), which the plan omitted (PR-001).
 - Spec 4.1 and OQ-25 change the staged-prompt comment to `aw-managed-prompt`. `aw-prompt` appears in `docs/artifact-lifecycles.md`, `.aw/records/prompts/README.md`, `templates/prompts-README.md` and `research-prompt/research-prompt.md`, and the E-01 search could not find them (PR-002).
 - `--kind` exists on `aw ipd scaffold` and `aw research mv` (`cli.py`). Spec 5.4 renames the field in option help text, and the plan's E-05 said "every `aw` option" while its test fence allowed only `cli.py` "help text" (PR-003).
 - `engine.agents_pointer_prose` exists. `tools/regen_agents_block.py` is the repository's path for re-recording `managed-sections.json` section hashes, and `tests/test_agents_section_records.py` (core) asserts that they are current (PR-006).

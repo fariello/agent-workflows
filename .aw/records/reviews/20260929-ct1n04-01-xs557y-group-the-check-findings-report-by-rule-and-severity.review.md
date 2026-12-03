@@ -1,10 +1,9 @@
+---
+subject: xs557y
+subject_type: ipd
+---
+<!-- aw-managed: review metadata lives in .aw/records/meta/xs557y.jsonl; use aw show xs557y; agents read .aw/AGENT_QUICKSTART.md -->
 # Review: Group the check findings report by rule and severity so an advisory is not lost in a per-finding enumeration
-
-- Subject-Id: xs557y
-- Subject-Type: ipd
-- Reviewed-At: 2026-09-30
-- Reviewer: opencode/its_direct/pt3-claude-opus-5-1m-us
-- Verdict: REVIEWED - OPEN QUESTIONS
 
 ## Round 1
 

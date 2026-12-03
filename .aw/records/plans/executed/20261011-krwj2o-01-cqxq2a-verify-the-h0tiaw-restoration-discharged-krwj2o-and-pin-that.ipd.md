@@ -1,30 +1,17 @@
+---
+id: cqxq2a
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/cqxq2a.jsonl; use `aw show cqxq2a`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Verify the h0tiaw restoration discharged krwj2o and pin that every conformance golden has a reader
 
-- Date: 2026-10-11
-- Kind: child
-- Concern: Backlog `krwj2o` (filed 2026-10-01 as a carrier from executed plan `zosxj4`, Set `zdjhug`) asks for two things: (F-04) restore the CLI quality and conformance gates deleted by trim commit `19313eed7` (`tests/test_cli_quality_gates.py`, `tests/test_cli_conformance_matrix.py`) so `tests/conformance_matrix.py` and the twelve goldens under `tests/fixtures/conformance_goldens/` are exercised again, and (F-05) refresh the stale `Fix:` remediation strings in `check_findings.human.golden`. MEASURED IN THIS LANE AT HEAD `075a7b9cf`, BOTH ARE ALREADY DONE by the independently filed Set `h0tiaw` (backlog `h0tiaw`, orchestrator `l8wvv3`, children `dq9bj9` and `9i2hge`, all `executed`): `tests/test_conformance_matrix_structure.py` (commit `3ec1c2d5a`, `work(dq9bj9)`) revives the structural matrix and alias gates, `tests/test_cli_quality_gates.py` (commit `67d026bcd`, `work(9i2hge)`) restores the seven renderer gates and reads all twelve goldens, and `check_findings.human.golden` now carries the `--to-id6 --apply` and `--rename --apply` strings the live renderer emits. Neither `h0tiaw` plan carries `- From-Backlog: krwj2o`, so nothing machine-readable records that `krwj2o` was discharged by `h0tiaw`. (The item has since moved `open` -> `graduated`, graduated to THIS plan by run `run-20261012T005606Z-2321569`, so this plan is now its only carrier and must execute for the item to close.) ONE RESIDUAL GAP survives the restoration and is in the item's own words ("twelve goldens ... are exercised again"): the restored reader iterates the four fixture names in `_fixtures()` crossed with three suffixes, so a THIRTEENTH `.golden` file dropped into the directory, or a golden orphaned by a fixture rename, is read by nothing and passes silently. Measured: `touch tests/fixtures/conformance_goldens/zzz_orphan.human.golden` then `python3 -m pytest tests/test_cli_quality_gates.py` reports `14 passed`. That is exactly the condition `krwj2o` and `h0tiaw` filed (committed reviewed bytes that no test reads), so the guarantee is currently a one-time measurement and not a gate.
-- Scope: IN: (1) re-measure and record, with pasted output, that F-04 and F-05 are discharged by the `h0tiaw` Set at execution HEAD; (2) add ONE default-collected test to `tests/test_cli_quality_gates.py` asserting that the set of `*.golden` files present in `GOLDEN_DIR` equals exactly the set the module's fixtures and render suffixes read, so an orphaned or extra golden fails; (3) prove that test is sensitive with a reverted throwaway orphan. OUT: re-restoring anything `h0tiaw` already restored; the live per-leaf scenario sweep and the live fact-parity gate (carrier `2wowfy`, now pending plan `34iwyp`, Set `livesweep`); any change to `agent_workflows/` production code; any edit to the twelve golden files' contents; any edit to the executed `h0tiaw` or `zosxj4` plans.
-- Scope-Paths: tests/test_cli_quality_gates.py, .aw/records/plans/pending/20261011-krwj2o-01-cqxq2a-verify-the-h0tiaw-restoration-discharged-krwj2o-and-pin-that.ipd.md
-- Item-Dependencies: none
-- Status: executed
-- Readiness: go-pending-approval
-- Work-Kind: chore
-- Priority: medium
-- From-Backlog: krwj2o
-- Set: krwj2o
-- Order: 1
-- Highest E allocated: 04
-- Author: opencode uri/its_direct/pt3-claude-opus-5.5-1m-us
-- Id: cqxq2a
+## Concern
 
-## Workflow history
-- 2026-10-13 executed (aw agy run model=Gemini-3.8-Flash-High): aw agy run self-finalize: cqxq2a verified (set krwj2o, attempt 1).
-- 2026-10-12 approved (aw set): status set to approved
-- 2026-10-12 /plan-review (opencode model=its_direct/pt3-claude-opus-5.5-1m-us): APPROVE WITH REVISIONS APPLIED; PR-001..PR-006 fixed (review record 20261011-krwj2o-01-cqxq2a)
-- 2026-10-12 reviewed (aw set): /plan-review: APPROVE WITH REVISIONS APPLIED; PR-001..PR-006
+Backlog `krwj2o` (filed 2026-10-01 as a carrier from executed plan `zosxj4`, Set `zdjhug`) asks for two things: (F-04) restore the CLI quality and conformance gates deleted by trim commit `19313eed7` (`tests/test_cli_quality_gates.py`, `tests/test_cli_conformance_matrix.py`) so `tests/conformance_matrix.py` and the twelve goldens under `tests/fixtures/conformance_goldens/` are exercised again, and (F-05) refresh the stale `Fix:` remediation strings in `check_findings.human.golden`. MEASURED IN THIS LANE AT HEAD `075a7b9cf`, BOTH ARE ALREADY DONE by the independently filed Set `h0tiaw` (backlog `h0tiaw`, orchestrator `l8wvv3`, children `dq9bj9` and `9i2hge`, all `executed`): `tests/test_conformance_matrix_structure.py` (commit `3ec1c2d5a`, `work(dq9bj9)`) revives the structural matrix and alias gates, `tests/test_cli_quality_gates.py` (commit `67d026bcd`, `work(9i2hge)`) restores the seven renderer gates and reads all twelve goldens, and `check_findings.human.golden` now carries the `--to-id6 --apply` and `--rename --apply` strings the live renderer emits. Neither `h0tiaw` plan carries `- From-Backlog: krwj2o`, so nothing machine-readable records that `krwj2o` was discharged by `h0tiaw`. (The item has since moved `open` -> `graduated`, graduated to THIS plan by run `run-20261012T005606Z-2321569`, so this plan is now its only carrier and must execute for the item to close.) ONE RESIDUAL GAP survives the restoration and is in the item's own words ("twelve goldens ... are exercised again"): the restored reader iterates the four fixture names in `_fixtures()` crossed with three suffixes, so a THIRTEENTH `.golden` file dropped into the directory, or a golden orphaned by a fixture rename, is read by nothing and passes silently. Measured: `touch tests/fixtures/conformance_goldens/zzz_orphan.human.golden` then `python3 -m pytest tests/test_cli_quality_gates.py` reports `14 passed`. That is exactly the condition `krwj2o` and `h0tiaw` filed (committed reviewed bytes that no test reads), so the guarantee is currently a one-time measurement and not a gate.
 
-- 2026-10-11 to-review (opencode uri/its_direct/pt3-claude-opus-5.5-1m-us): Authored from backlog `krwj2o`. Measured at HEAD `075a7b9cf` that both of the item's findings were already delivered by Set `h0tiaw` (filed separately, same root cause), so this plan does NOT re-restore anything: it re-measures the discharge with pasted evidence, closes the one residual gap the item's wording implies (an unread golden still passes silently; measured `14 passed` with a planted orphan), and carries `- From-Backlog: krwj2o` so the item's discharge becomes machine-readable. No `- Blocks-Release:` on the item, so none is inherited.
-- 2026-10-11 draft (opencode uri/its_direct/pt3-claude-opus-5.5-1m-us): created.
+## Scope
+
+IN: (1) re-measure and record, with pasted output, that F-04 and F-05 are discharged by the `h0tiaw` Set at execution HEAD; (2) add ONE default-collected test to `tests/test_cli_quality_gates.py` asserting that the set of `*.golden` files present in `GOLDEN_DIR` equals exactly the set the module's fixtures and render suffixes read, so an orphaned or extra golden fails; (3) prove that test is sensitive with a reverted throwaway orphan. OUT: re-restoring anything `h0tiaw` already restored; the live per-leaf scenario sweep and the live fact-parity gate (carrier `2wowfy`, now pending plan `34iwyp`, Set `livesweep`); any change to `agent_workflows/` production code; any edit to the twelve golden files' contents; any edit to the executed `h0tiaw` or `zosxj4` plans.
 
 ## Goal
 

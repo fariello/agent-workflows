@@ -1,34 +1,17 @@
+---
+id: jei45f
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/jei45f.jsonl; use `aw show jei45f`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Convert the two fail-closed validators specs check and backlog check to refuse a non-surveyable --dir
 
-- Date: 2026-10-02
-- Kind: child
-- Concern: Backlog `rgl2d4` names `specs.run_check` and `backlog.run_check` as "the highest-value conversions because they are fail-closed gates whose false 'conform' is the most dangerous output in the set", and both reproduce at this lane's HEAD. Measured in a temp project holding one real spec and one real open backlog item, `cwd` outside any AW project: `aw specs check --dir <subdir>` prints `all specs conform. 0 specs checked.` at exit 0 where `--dir <root>` prints `1 specs checked.`, and `aw backlog check --dir <subdir>` prints `all backlog items conform.` at exit 0. The MACHINE surface is worse, because it is what a CI step reads: both emit `"outcome":"clean","exit":0,"verified":true,"complete":true,"checked":0,"findings":0`, a record asserting VERIFIED and COMPLETE for zero examined artifacts. That is the Anti-Greenwashing Invariant `docs/cli-output-contract.md` states outright, and a human reading `all specs conform` gets no signal that nothing was checked.
-- Scope: Make both validators REFUSE, rather than greenwash, when their resolved root is not a surveyable AW project root, using the primitive Order 01 adds. IN: the guard in `specs.run_check` and `backlog.run_check`; the human refusal on stderr naming the enclosing root and the corrected command; the machine `cannot-run` record at exit 2 with a path-free summary; PRESERVING the `specs check <path>` single-file form, which deliberately does not consult the root at all (F-04); and a regression test pinning the refusal, the machine record, and the three controls. OUT: changing what either validator CHECKS or any `validate_spec` / `validate_item` rule; changing the `checked` count semantics for a surveyable root; converting any other verb (Orders 03 and 04); touching `aw check`, `aw find` or `aw search`, which under-report through a DIFFERENT mechanism and are Order 03's (F-05); the shared read/write helper split (Order 04); and refactoring `attention.run` or `cli._run_plans`.
-- Scope-Paths: agent_workflows/specs.py, agent_workflows/backlog.py, tests/test_validator_nonsurveyable_dir.py
-- Item-Dependencies: executed:i6mby8
-- Status: executed
-- Readiness: go-pending-approval
-- Work-Kind: bug
-- Priority: medium
-- From-Backlog: rgl2d4
-- Blocks-Release: next
-- Set: dirsilent
-- Order: 2
-- Highest E allocated: 03
-- Author: opencode its_direct/pt3-claude-opus-5-1m-us
-- Id: jei45f
+## Concern
 
-## Workflow history
-- 2026-10-09 executed (aw agy run model=Gemini-3.8-Flash-High): aw agy run self-finalize: jei45f verified (set dirsilent, attempt 1).
-- 2026-10-08 approved (aw set): status set to approved
-- 2026-10-07 reviewed (aw set): /plan-review (opencode its_direct/pt3-claude-opus-5.5-1m-us): APPROVE WITH REVISIONS APPLIED; PR-001, PR-002, PR-003, PR-004, PR-005. OQ-02 bare no-project refusal now carried into E/V items; working non-interactive fixture recipe (F-10); HOME isolation; corrected focused test list; alias and CI impact stated.
-- 2026-10-07 to-review (aw set): returned to review: each Set-level check the coverage probe quoted now names its owning child; coverage pass recorded
-- 2026-10-06 draft (aw set): demoted to-review -> draft: returned to authoring by gradcover 52opph: uncovered obligation: Check by reading each converted call site for a call to the primitive
+Backlog `rgl2d4` names `specs.run_check` and `backlog.run_check` as "the highest-value conversions because they are fail-closed gates whose false 'conform' is the most dangerous output in the set", and both reproduce at this lane's HEAD. Measured in a temp project holding one real spec and one real open backlog item, `cwd` outside any AW project: `aw specs check --dir <subdir>` prints `all specs conform. 0 specs checked.` at exit 0 where `--dir <root>` prints `1 specs checked.`, and `aw backlog check --dir <subdir>` prints `all backlog items conform.` at exit 0. The MACHINE surface is worse, because it is what a CI step reads: both emit `"outcome":"clean","exit":0,"verified":true,"complete":true,"checked":0,"findings":0`, a record asserting VERIFIED and COMPLETE for zero examined artifacts. That is the Anti-Greenwashing Invariant `docs/cli-output-contract.md` states outright, and a human reading `all specs conform` gets no signal that nothing was checked.
 
-- 2026-10-02 to-review (opencode its_direct/pt3-claude-opus-5-1m-us): Authored from backlog item `rgl2d4`. GATE NOTE: item `rgl2d4` carries `- Blocks-Release: next`, which this plan INHERITS as required.
-  THIS IS THE ITEM'S OWN "START HERE", and it is deliberately the SECOND Order rather than the first because it calls Order 01's primitive instead of hand-rolling a third copy of the refusal (F-02 of `i6mby8` measures that the refusal is already duplicated twice).
-  THE MACHINE SURFACE IS THE REAL DEFECT AND THE ITEM UNDERSTATES IT. The item argues from the human string `all specs conform`. Measured here, the `--agent` record carries `"verified":true,"complete":true,"outcome":"clean","checked":0` (F-03), which is a stronger and more consequential claim than the prose: a CI step or agent consuming that field is told the validation ran and passed. That is what makes this a bug rather than an empty answer.
-  AND ONE CARVE-OUT IS LOAD-BEARING, measured during authoring: `aw specs check <path>` takes a POSITIONAL spec file and, when given one, never looks at the records tree. Driven at this HEAD, `aw specs check <file> --dir <subdir>` correctly reports `1 specs checked.` It MUST keep working, so the guard belongs on the TREE-SURVEY path only (F-04). A guard placed at the top of the function would break a working form and is the most likely way to get this plan wrong.
+## Scope
+
+Make both validators REFUSE, rather than greenwash, when their resolved root is not a surveyable AW project root, using the primitive Order 01 adds. IN: the guard in `specs.run_check` and `backlog.run_check`; the human refusal on stderr naming the enclosing root and the corrected command; the machine `cannot-run` record at exit 2 with a path-free summary; PRESERVING the `specs check <path>` single-file form, which deliberately does not consult the root at all (F-04); and a regression test pinning the refusal, the machine record, and the three controls. OUT: changing what either validator CHECKS or any `validate_spec` / `validate_item` rule; changing the `checked` count semantics for a surveyable root; converting any other verb (Orders 03 and 04); touching `aw check`, `aw find` or `aw search`, which under-report through a DIFFERENT mechanism and are Order 03's (F-05); the shared read/write helper split (Order 04); and refactoring `attention.run` or `cli._run_plans`.
 
 ## Goal
 

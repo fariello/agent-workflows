@@ -1,31 +1,17 @@
+---
+id: 5q924d
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/5q924d.jsonl; use `aw show 5q924d`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Pin and stdin-deny the two nested aw launches in the release-readiness gates, and guard them behaviorally
 
-- Date: 2026-09-28
-- Concern: `release_readiness.gate_leak_scan` and `release_readiness.gate_ipd_lint` each build a bare `[sys.executable, "-m", "agent_workflows", ...]` argv and call `subprocess.run` with NEITHER `stdin=subprocess.DEVNULL` nor the `af7i6p` tooling pin, then pass `cwd=str(root)` where `root` is a CALLER-SUPPLIED `repo_root`. Because Python seeds `sys.path[0]` from the cwd for `-m`, a `repo_root` that contains its own `agent_workflows/` makes the gate execute THAT package and report ITS exit code as the release verdict. Measured at this HEAD: pointing `gate_leak_scan` at a tree holding a three-line decoy package returned `passed=True, evidence={'returncode': 0}` while the real leak scanner never ran, so the gate rendered a PASS for a scan that did not happen. The backlog item judged the exposure structural-only on the grounds that `--agent` makes the child non-interactive; that half is confirmed, but the item did not measure the false-verdict path, which is a live correctness defect rather than a latent one.
-- Scope: Route both launches through `pinned_module_argv` / `pinned_child_env` and add `stdin=subprocess.DEVNULL`, so the gate always runs the RUNNER's OWN tooling and can never inherit a terminal. Add one behavioral test file that would fail on either omission. Change no gate semantics: the argv the child receives, the `GateResult` names, details, evidence keys and the GO / NO-GO aggregation are byte-identical.
-- Scope-Paths: agent_workflows/release_readiness.py, tests/test_release_readiness_child_pin.py
-- Item-Dependencies: none
-- Kind: child
-- Status: executed
-- Readiness: go-pending-approval
-- Work-Kind: bug
-- Priority: medium
-- From-Backlog: xzdudk
-- Blocks-Release: next
-- Set: xzdudk
-- Order: 1
-- Highest E allocated: 03
-- Author: opencode
-- Id: 5q924d
+## Concern
 
-## Workflow history
-- 2026-09-29 executed (aw agy run model=Gemini-3.8-Flash-High): aw agy run self-finalize: 5q924d verified (set xzdudk, attempt 1).
-- 2026-09-29 approved (aw set): status set to approved
-- 2026-09-28 reviewed (aw set): plan-review complete: APPROVE WITH REVISIONS APPLIED; PR-001..PR-004 all fixed; readiness go-pending-approval
+`release_readiness.gate_leak_scan` and `release_readiness.gate_ipd_lint` each build a bare `[sys.executable, "-m", "agent_workflows", ...]` argv and call `subprocess.run` with NEITHER `stdin=subprocess.DEVNULL` nor the `af7i6p` tooling pin, then pass `cwd=str(root)` where `root` is a CALLER-SUPPLIED `repo_root`. Because Python seeds `sys.path[0]` from the cwd for `-m`, a `repo_root` that contains its own `agent_workflows/` makes the gate execute THAT package and report ITS exit code as the release verdict. Measured at this HEAD: pointing `gate_leak_scan` at a tree holding a three-line decoy package returned `passed=True, evidence={'returncode': 0}` while the real leak scanner never ran, so the gate rendered a PASS for a scan that did not happen. The backlog item judged the exposure structural-only on the grounds that `--agent` makes the child non-interactive; that half is confirmed, but the item did not measure the false-verdict path, which is a live correctness defect rather than a latent one.
 
-- 2026-09-28 /plan-review (opencode its_direct/pt3-claude-opus-5-1m-us): APPROVE WITH REVISIONS APPLIED; PR-001 PR-002 PR-003 PR-004. Re-measured every claim by driving the real gates, including a scratch application of E-02 that was reverted clean. The headline finding reproduces exactly: the shipped `gate_leak_scan` returns `passed=True, evidence={'returncode': 0}` against a decoy tree for a leak scan that never ran. Four findings changed the plan. PR-001: F-13's baseline is stale in BOTH directions (`3153 passed, 2 skipped`, zero failures, 199 commits later) and the failure it told the executor to tolerate is FIXED, so that instruction is inverted rather than updated. PR-002: E-01(a) as written would be RED before AND after the fix, because the real scanner refuses a non-git `tmp_path` with exit 2; the fixture now needs `git init` and the primary assertion is now "the decoy did not run". PR-003: F-05's third row was wrong (`-P` alone avoids the decoy but resolves a stale site-packages copy), which strengthens the two-part-pin conclusion rather than weakening it. PR-004: two deferred rows named the now-`done` carrier `1bxw6o`, failing `check.ipd-carrier-finished-unverified`, and that item's closing maintainer ruling settles OQ-01 as policy. Record: `.aw/records/reviews/20260928-xzdudk-01-5q924d-pin-and-stdin-deny-the-two-nested-aw-launches-in-the-release.review.md`.
-- 2026-09-28 to-review (opencode): authored from backlog item `xzdudk`. Every claim the item makes was re-measured at this HEAD rather than carried forward, and two of them changed. (1) The item says the exposure is that "the protection is incidental rather than structural" and that the wedge shape "is not reachable through them today"; the non-interactive half reproduces, but a decoy-package probe shows the unpinned `-m` produces a FALSE PASS verdict, which makes this a live correctness defect (F-03, F-04). (2) The item's prescribed final step, "remove the allowlist entry in tests/test_nested_tty_noninteractive.py", is NOT PERFORMABLE: that file and `tests/test_lane_tool_identity.py` were both deleted by commit `19313eed`, so there is no allowlist to remove and no guard of either kind left in the suite (F-06, F-07). The plan therefore adds a behavioral guard instead of editing a nonexistent one, and OQ-01 records why it is not a rebuilt AST scanner.
-- 2026-09-28 draft (opencode): created.
+## Scope
+
+Route both launches through `pinned_module_argv` / `pinned_child_env` and add `stdin=subprocess.DEVNULL`, so the gate always runs the RUNNER's OWN tooling and can never inherit a terminal. Add one behavioral test file that would fail on either omission. Change no gate semantics: the argv the child receives, the `GateResult` names, details, evidence keys and the GO / NO-GO aggregation are byte-identical.
 
 ## Goal
 

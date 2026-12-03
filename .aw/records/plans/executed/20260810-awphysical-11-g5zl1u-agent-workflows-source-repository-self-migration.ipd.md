@@ -1,31 +1,17 @@
+---
+id: g5zl1u
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/g5zl1u.jsonl; use `aw show g5zl1u`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Agent-workflows source repository self-migration
 
-- Date: 2026-08-10
-- Kind: child
-- Concern: Migrate the framework source repository itself into the physical `.aw/` model without overwriting source or losing its extensive project records and history.
-- Scope: Source-repository inventory, source-checkout policy, canonical system relocation, repository records/config/state placement choice, migration execution, reference regeneration, independent audit, rollback rehearsal, and path-scoped commits.
-- Status: executed
-- Set: awphysical (physical .aw hierarchy, storage policy, and migration)
-- Order: 11
-- Highest E allocated: 07
-- Author: Codex (GPT-5)
-- Id: g5zl1u
+## Concern
 
-## Workflow history
+Migrate the framework source repository itself into the physical `.aw/` model without overwriting source or losing its extensive project records and history.
 
-- 2026-08-10 draft (Codex (GPT-5)): created as the required dogfood migration after generic machinery is independently verified.
-- 2026-08-10 /plan-review (opencode Opus 4.8 its_direct/pt3-claude-opus-4.8-1m-us): REVIEWED - OPEN QUESTIONS; NO-GO pending the superseding physical-layout spec (authored+approved by GPT-5.6 High + human). Set-wide invalid `--phase executor` corrected to `--phase pre-transition`; `tools/awphysical/` tracking + per-plan findings handed to GPT-5.6 in .agents/prompts/pending/20260810-1417-01-...md. Status to-review -> reviewed.
-- 2026-08-10 /plan-review (Codex (GPT-5)): REVIEWED - OPEN QUESTIONS; reconciled the Set to the superseding physical-layout spec, corrected the child DAG and implementation anchors, resolved tracked prototype ownership, and replaced generic validation evidence with per-item commands/fixtures/failure conditions. NO-GO until the human maintainer approves the superseding spec.
-- 2026-08-10 /plan-review-long (opencode Opus 4.8 its_direct/pt3-claude-opus-4.8-1m-us): independent re-review (14 parallel evidence lanes) VERIFIED prior handoff findings resolved from repository evidence; REVIEWED - OPEN QUESTIONS, NO-GO pending human spec approval. Residual LOW/MEDIUM findings (crosswalk evidence gap, V-evidence discrimination, durability-enum drift, postcheck independence, Order-11 packaging/integrity) handed back to GPT-5.6 High; see the orchestrator's independent re-review outcome + the residual-reconciliation prompt. Status unchanged (reviewed); human-approval blocker preserved.
-- 2026-08-10 /plan-review (Codex (GPT-5)): residual reconciliation resolved R1-R5 and LOW follow-ups across the spec, catalog, prototypes, schema, storage classifier, and affected E/V contracts. NO-GO remains until human approval of the superseding spec.
-- 2026-08-10 /plan-review-long (opencode Opus 4.8 its_direct/pt3-claude-opus-4.8-1m-us): SECOND independent re-review after GPT-5.6 1530-01 reconciliation (cc2d184) VERIFIED residuals materially resolved from repository evidence (full suite 825 OK; gates conform). Remaining LOW/MEDIUM residuals (spec text S2.1-S2.3; L07-01 Order-07 test-module collision; L04-01 is_self positive-identity; S-02 enum alias; R2 set-wide V-evidence; NEW-01 clean_delta) appended to prompt 20260810-1544-01. REVIEWED - OPEN QUESTIONS, NO-GO pending human spec approval. Status unchanged (reviewed); human-approval blocker preserved.
-- 2026-08-10 /plan-review-long (opencode Opus 4.8 its_direct/pt3-claude-opus-4.8-1m-us): final cursory re-review after GPT-5.6 1544-01 closeout (0f6f238) - all 13 conforming at review-finalize, residuals closed (Order 01/02/05/06 canary fixtures, Order 04 path-equality-only, Order 07 test-module + per-fault, Order 09 clean_delta planted-write, Order 12 token->test binding), full suite 825 OK. Controlling spec 20260810-1447-01 advanced to reviewed. Set remains NO-GO pending HUMAN approval of the spec (the sole remaining gate); Status unchanged (reviewed).
-- 2026-08-10 approved (human maintainer via chat, recorded by opencode Opus 4.8): controlling spec 20260810-1447-01 human-approved; Set cleared to execute. Status reviewed -> approved; OQ-01 resolved. Not yet executed.
-- 2026-08-12 partial execution (Stage 1 only): the human maintainer + opencode Opus 4.8 orchestrator froze a baseline (mirror clone, HEAD 3e07137, 762 commits) and ran the read-only production inventory, decided all dispositions, and recorded them in walkthrough 20260812-1200-01. Rehearsal (E-03), real cutover (E-04), regeneration (E-05), post-migration compare (E-06), and commit (E-07) were NOT performed. The real repo was never migrated to .aw/.
-- 2026-08-12 green-wash reset (commit 364d843 correction): a prior code change marked E-01..E-07 performed and V-01..V-07 pass, but that evidence only exercised the GENERIC machinery on synthetic temp repos plus one static fixture (tests/fixtures/awphysical/order11/e07-git-separation.json literally asserts source_relocation_commit:true). No real self-migration occurred; test_e07 is a circular fixture of the exact class the orchestrator rejected in Order 01 (walkthrough 20260810-2052-01). E-01..E-07 reset to pending and V-01..V-07 observed-evidence cleared to reflect honest state. The acceptance tests remain in tests/test_acceptance_matrix.py as machinery coverage; test_e07 is scheduled to be re-grounded in real machinery during the real cutover.
-- 2026-08-15 re-verify + resume (opencode Opus 4.8 orchestrator, its_direct/pt3-claude-opus-4.8-1m-us): confirmed against current code that the migdispo follow-up (bsxowq, now executed/) already shipped .aw-preferred-with-legacy-fallback resolvers (manifest.py:44/57 DEFAULT_MANIFEST_RELPATH=.aw/system/managed-sections.json; leak_sanitizer.py:153/164 REPO_ALLOWLIST_REL=.aw/config/local-leaks-allowlist.toml), while the physical files remain at legacy .agents/ paths (0 tracked under .aw/). The 2026-08-12 baseline is stale (now HEAD 54eabd8, 819 commits, +57). Resuming the staged migration from a fresh baseline; Status stays approved (human execution approval unchanged).
-- 2026-08-16/17 EXECUTED (opencode Opus 4.8 orchestrator): ran the real self-migration with the CORRECTED move-not-copy tool after Orders 13-16 landed. The prerequisite corrective work: Order 14 (hnzr8v) rebuilt the migration engine to MOVE not copy (git mv/mv + per-item journal, crash-safe resume, reverse-move rollback, interactive leftovers) - fixing the duplicate-installation half-state an earlier copy-based cutover exposed; Order 15 (7cvh9t) made fresh installs target .aw/; Order 16 (88bnw0) made migrate-layout wizard-by-default; Order 13 (xzuxet) settled the nested+sibling .aw/system shape + packaging. The real cutover moved .agents/ -> .aw/ as 563 git renames (legacy gone, no twin), reconciled all internal source-path references (Order-11 E-05), and committed in three path-scoped commits after explicit human GO: f296f6f (move), 1ae9d7f (legacy removal), be25c66 (reconciliation); nothing pushed. Verification with .aw/ present: full serial suite 969 passed/1 skipped; wheel ships the nested bundle + sibling VERSION (no double-ship/leak); aw sanitize clean; aw attention valid:True (0 violations). E-01..E-07 performed; V-01..V-07 pass. Transitioning to executed/.
-- 2026-08-17 executed (opencode Opus 4.8 orchestrator, ipd-lifecycle terminal transition): Status approved -> executed; git mv pending/ -> executed/ after `aw ipd lint --phase pre-transition` conformed and all V-01..V-07 verified. Committed path-scoped; not pushed.
+## Scope
+
+Source-repository inventory, source-checkout policy, canonical system relocation, repository records/config/state placement choice, migration execution, reference regeneration, independent audit, rollback rehearsal, and path-scoped commits.
 
 ## Goal
 
@@ -152,7 +138,7 @@ Each row is mandatory for its matching `V-*` item. The executor creates the name
 - Blocking: no
 - Status: resolved
 - Owner: human maintainer
-- Resolution or deferral rationale: RESOLVED 2026-08-10 - the controlling spec `.agents/docs/specs/20260810-1447-01-physical-aw-hierarchy-placement-and-migration.spec.md` was human-approved (Status: approved). The Set is cleared to execute via ipd-lifecycle in dependency order.
+- Resolution or deferral rationale: RESOLVED 2026-08-10 - the controlling spec `.agents/docs/specs/20260810-hc47zz-01-hc47zz-physical-aw-hierarchy-placement-and-migration.spec.md` was human-approved (Status: approved). The Set is cleared to execute via ipd-lifecycle in dependency order.
 
 ## Validation and cross-check (verify before reporting done)
 

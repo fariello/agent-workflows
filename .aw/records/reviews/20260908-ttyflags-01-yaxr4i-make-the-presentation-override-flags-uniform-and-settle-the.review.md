@@ -1,11 +1,13 @@
+---
+subject: yaxr4i
+subject_type: ipd
+---
+<!-- aw-managed: review metadata lives in .aw/records/meta/yaxr4i.jsonl; use aw show yaxr4i; agents read .aw/AGENT_QUICKSTART.md -->
 # Review: make the presentation override flags uniform and settle the documented non-TTY mode rule, child yaxr4i (Set ttyflags)
 
-- Subject-Id: yaxr4i
-- Subject-Type: ipd
-- Reviewed-At: 2026-09-10
-- Reviewer: opencode its_direct/pt3-claude-opus-5-1m-us
-- Verdict: REVIEWED - OPEN QUESTIONS
-- Readiness: no-go
+## Readiness
+
+no-go
 
 ## Round 1
 

@@ -1,11 +1,9 @@
+---
+subject: zb81ah
+subject_type: ipd
+---
+<!-- aw-managed: review metadata lives in .aw/records/meta/zb81ah.jsonl; use aw show zb81ah; agents read .aw/AGENT_QUICKSTART.md -->
 # Review findings: plan zb81ah
-
-- Subject-Id: zb81ah
-- Subject-Type: ipd
-- Reviewed-At: 2026-10-01
-- Reviewer: opencode/its_direct/pt3-claude-opus-5-1m-us
-- Verdict: APPROVE WITH REVISIONS APPLIED
-- Findings: PR-001 (HIGH, fixed), PR-002 (HIGH, fixed), PR-003 (HIGH, fixed), PR-004 (HIGH, fixed), PR-005 (MEDIUM, fixed), PR-006 (MEDIUM, fixed), PR-007 (MEDIUM, fixed), PR-008 (MEDIUM, fixed), PR-009 (LOW, fixed), PR-010 (LOW, fixed)
 
 ## Round 1
 

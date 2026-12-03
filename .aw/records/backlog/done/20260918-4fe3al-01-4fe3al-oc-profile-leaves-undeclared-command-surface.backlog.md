@@ -1,17 +1,8 @@
-- Id: 4fe3al
-- Status: done
-- Graduated-To: cmdsurf
-- Blocks-Release: next
-- Set: 4fe3al
-- Priority: medium
-- Work-Kind: bug
-- Summary: the five 'aw oc profile *' parser leaves are undeclared in command_surface, failing test_zero_undeclared_parser_leaves outside the default -m 'not slow' subset
-
-## Workflow history
-- 2026-10-11 done (aw set): status set to done
-- 2026-09-25 graduated (aw set): graduated into cmdsurf (plan 0yrtne); verified live at 8e74dcac
-- 2026-09-18 created (aw backlog): the five 'aw oc profile *' parser leaves are undeclared in command_surface, failing test_zero_undeclared_parser_leaves outside the default -m 'not slow' subset
-
+---
+id: 4fe3al
+status: done
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/4fe3al.jsonl; use `aw show 4fe3al`; agents read .aw/AGENT_QUICKSTART.md -->
 Found while executing plan `di08i9` (Set `nobugship`). That plan's scope check told the executor to
 settle whether `agent_workflows/command_surface.py` needed touching, so this test was run
 deliberately; the failure is PRE-EXISTING and unrelated to that plan, which changed no parser flag.
@@ -46,3 +37,7 @@ SUGGESTED FIX. Add the five `oc profile` leaves to `CommandDeclaration`s in
 `command_class`/`human_recipe`/`agent_record_kind`/`mutation_gate`/`exit_contract`), then re-run the
 file. Worth also asking whether this harness belongs in the `slow` bucket at all, given that its whole
 value is catching a drift that a bare run cannot see.
+
+## Summary
+
+the five 'aw oc profile *' parser leaves are undeclared in command_surface, failing test_zero_undeclared_parser_leaves outside the default -m 'not slow' subset

@@ -1,18 +1,8 @@
-- Id: q96tpi
-- Status: done
-- Close-Evidence: .aw/records/plans/executed/20260917-stranrep-01-0ta5vg-make-the-stranded-lane-report-tell-the-truth-content-landed.ipd.md
-- Blocks-Release: next
-- Set: q96tpi
-- Priority: medium
-- Work-Kind: bug
-- Summary: aw attention reports one stranded lane once per run, so 12 lanes render as 19 rows: the dedup key includes run_id
-
-## Workflow history
-- 2026-10-11 done (aw set): status set to done
-- 2026-09-18 graduated (aw set): Gated on next per the every-live-bug-gates-the-release rule (AGENTS.md); backfilled by nobugship rgaasb E-04.
-- 2026-09-18 graduated (aw set): Design handed off to plan 0ta5vg (stranrep-01), which fixes all four stranded-report defects as one cohesive change; that plan carries From-Backlog: kvf5xo and inherits Blocks-Release: next
-- 2026-09-17 created (aw backlog): aw attention reports one stranded lane once per run (dedup key includes run_id), so 12 lanes render as 19 rows; measured 19 rows / 12 distinct at HEAD d188eaad
-
+---
+id: q96tpi
+status: done
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/q96tpi.jsonl; use `aw show q96tpi`; agents read .aw/AGENT_QUICKSTART.md -->
 MEASURED 2026-09-18 at HEAD `d188eaad`, in the maintainer's primary (non-lane) checkout:
 
     $ aw att --format json | (count lane violations vs distinct locations)
@@ -21,6 +11,10 @@ MEASURED 2026-09-18 at HEAD `d188eaad`, in the maintainer's primary (non-lane) c
 
 So the STRANDED LANES section claims 19 items of lost work when there are 12 lanes, overstating the
 count by 58%. Four lanes are printed two or three times, each row differing only in the `run` id.
+
+## Summary
+
+aw attention reports one stranded lane once per run, so 12 lanes render as 19 rows: the dedup key includes run_id
 
 ## Root cause
 

@@ -8,7 +8,6 @@ records/*/untracked/
 setup-repo-needed.md
 # The per-repo append-only workflow-history sidecar (record_history): a local activity log
 # appended on every `aw` status write; local-only, never committed (awhistignore).
-records/history.jsonl
 # The ipdrunner IPD-driver per-run durable state (queue state.json, session JSONL logs, prompts,
 # outcomes, driver.lock): box-local, ephemeral working material; never committed (awrunsignore).
 records/runs/
@@ -45,12 +44,6 @@ system/layout.schema.json
 # `aw index research`; a fresh clone has none until then, which `check.stale-index-missing` reports
 # at `info` rather than failing. Written as four ANCHORED specific paths, never a bare `INDEX.json`
 # that would match at any depth (the same trap the `/inbox/` comment above warns about).
-records/plans/INDEX.json
-records/plans/INDEX.md
-records/research/INDEX.json
-records/research/INDEX.md
-records/prompts/INDEX.json
-records/prompts/INDEX.md
 # The per-machine state tree and the machine-local config binding. NEVER committed, and this is a
 # LEAK-CONTAINMENT rule rather than a tidiness one: `state/durable/install.json` records the
 # resolved policy INCLUDING absolute paths (`aw_home`), and `state/*/history/installs.jsonl` appends
@@ -64,7 +57,7 @@ records/prompts/INDEX.md
 # ANCHORED for the `/inbox/` reason, and `state/` covers `durable/` and `runtime/` both.
 /state/
 /config/local.json
-# The run-scratch home for workflow runs (wfartifacts Order 02; Order 07, spec `20260817-2124-01`,
+# The run-scratch home for workflow runs (wfartifacts Order 02; Order 07, spec `20260817-3nao8m-01`,
 # gave run scratch this ONE untracked home under `.aw/`, off the repo root). NEVER committed, and
 # like the `/state/` rule above this is LEAK CONTAINMENT rather than tidiness (D92): a run record
 # carries local context, ABSOLUTE HOME PATHS and session detail, so committing one publishes machine

@@ -1,15 +1,23 @@
+---
+id: 509kn1
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/509kn1.jsonl; use `aw show 509kn1`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Installer updates framework-namespace files by default (drop the --force papercut)
 
-- Date: 2026-07-01
-- Concern: installer usability / correctness (framework tooling)
-- Scope: `.agents/workflows/install-workflows.py` (conflict/overwrite policy for
-  framework-namespace files), plus doc sync in `README.md`, `ARCHITECTURE.md`, and a
-  `DECISIONS.md` entry. Also the shell wrapper help text if it mentions `--force`.
-- Status: EXECUTED (approved 2026-07-01; --force removed per OQ1; all steps applied and validated)
-- Author: OpenCode (its_direct/pt3-claude-opus-4.8-1m-us)
-- Id: 509kn1
-- Set: installer-update (installer update framework files by default)
-- Order: 0
+## Concern
+
+installer usability / correctness (framework tooling)
+
+## Scope
+
+`.agents/workflows/install-workflows.py` (conflict/overwrite policy for
+framework-namespace files), plus doc sync in `README.md`, `ARCHITECTURE.md`, and a
+`DECISIONS.md` entry. Also the shell wrapper help text if it mentions `--force`.
+
+## Status-Note
+
+(approved 2026-07-01; --force removed per OQ1; all steps applied and validated)
 
 ## Goal
 

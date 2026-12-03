@@ -56,6 +56,7 @@ from agent_workflows import (
     question_inbox,
     runner_shared,
 )
+from agent_workflows.migrations import chain as _chain
 from tests.record_builder import RecordBuilder
 
 
@@ -70,6 +71,7 @@ def _create_test_repo(root: Path) -> Path:
     )
     subprocess.run(["git", "config", "commit.gpgsign", "false"], cwd=repo, check=True)
 
+    _chain.write_metadata_schema(repo, 2)
     (repo / ".gitignore").write_text(
         ".aw/state/\n.aw/worktrees/\n.aw/runs/\n.aw/records/runs/\n", encoding="utf-8"
     )
@@ -122,24 +124,27 @@ def _create_plan_with_oqs(
             f"{rat_line}"
         )
 
-    oq_section = "## Open questions\n\n" + "\n\n".join(oq_blocks) if oq_blocks else ""
-
-    content = RecordBuilder().plan(
+    plan_path = RecordBuilder(repo).plan(
         title=f"Test Plan {id6}",
+        when="2026-10-17",
         plan_role="child",
         status=status,
         set=setid,
         order=order,
         id6=id6,
+        slug="plan",
         priority="medium",
         work_kind="feature",
         scope_paths="README.md",
-        body=f"## Detailed Implementation Checklist (TODO)\n- [ ] E-01 Perform task\n- [ ] V-01 Verify task\n\n{oq_section}",
-        text_only=True,
+        body="## Detailed Implementation Checklist (TODO)\n- [ ] E-01 Perform task\n- [ ] V-01 Verify task",
+        open_questions="\n\n".join(oq_blocks) if oq_blocks else None,
     )
-    plan_path.write_text(content, encoding="utf-8")
+    assert isinstance(plan_path, Path)
     if commit:
-        subprocess.run(["git", "add", str(plan_path)], cwd=repo, check=True)
+        meta_path = repo / ".aw" / "records" / "meta" / f"{id6}.jsonl"
+        subprocess.run(
+            ["git", "add", str(plan_path), str(meta_path)], cwd=repo, check=True
+        )
         subprocess.run(
             ["git", "commit", "-qm", f"add plan {id6}"], cwd=repo, check=True
         )

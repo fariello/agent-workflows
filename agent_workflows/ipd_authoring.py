@@ -21,7 +21,7 @@ import re
 import sys
 from datetime import date
 from pathlib import Path
-from typing import List, Optional
+from typing import Any, Dict, List, Optional
 
 from agent_workflows import artifact_core as _core
 from agent_workflows import ipd_lint as LINT
@@ -146,18 +146,13 @@ def _gate_body() -> str:
 # Authoring-placeholder predicate (agentadhere Phase 1, IPD uisjns E-03; catalog invariant I-12).
 # --------------------------------------------------------------------------------------
 
-# The ANCHORED scaffold placeholder markers emitted by `scaffold_text` above (OQ-02: match the
-# LITERAL scaffold tokens, NOT a bare `TODO` substring, so legitimate prose containing the word
-# "TODO" never false-positives). Each entry is a substring that appears in the scaffold output and
-# is meant to be REPLACED by the author. Kept in lock-step with the scaffold helpers above; if a
-# scaffold placeholder string changes, update it here (and the E-03 test pins this coupling).
+# The ANCHORED scaffold placeholder markers emitted by `build_skeleton` above (OQ-02: match the
+# LITERAL scaffold tokens, NOT a bare `TODO` or `TODO.` substring, so legitimate prose containing
+# the word "TODO" never false-positives). Each entry is a substring that appears in the post-cutover
+# body skeleton and is meant to be REPLACED by the author. Metadata-log placeholders (`scope_paths`
+# starting with `TODO`, or `item_dependencies`/`priority`/`work_kind` equal to `unresolved`) are
+# checked against `artifact_meta.State` in `authoring_placeholders_resolved`.
 _AUTHORING_PLACEHOLDERS = (
-    "- Concern: TODO.",
-    "- Scope: TODO.",
-    "- Scope-Paths: TODO",
-    "- Item-Dependencies: unresolved",
-    "- Work-Kind: unresolved",
-    "- Priority: unresolved",
     _SECTION_BODY[
         S.H_GOAL
     ],  # "TODO: one or two sentences on what this plan achieves and why."
@@ -173,18 +168,57 @@ _AUTHORING_PLACEHOLDERS = (
 )
 
 
-def authoring_placeholders_resolved(plan_text: str) -> bool:
-    """True iff a plan's text contains NONE of the anchored scaffold authoring placeholders.
+def _is_todo_scope_placeholder(value: Any) -> bool:
+    """True when a logged ``scope_paths`` value still carries a scaffold ``TODO`` placeholder."""
+    if isinstance(value, str):
+        s = value.strip()
+        return s == "TODO" or s.startswith(("TODO ", "TODO(", "TODO:"))
+    if isinstance(value, list):
+        return any(_is_todo_scope_placeholder(item) for item in value)
+    return False
 
-    A freshly scaffolded IPD is peppered with literal `TODO.`/`unresolved`/`E-NEW`/placeholder-body
-    markers (see `scaffold_text`). While ANY of them remains, the plan is still a stub and MUST NOT
-    be nudged toward `to-review`. When ALL are replaced by real authored content, the draft is
-    "ready" and the `check.ipd-draft-ready-to-review` rule may nudge the author to advance it.
 
-    Conservative and anchored (OQ-02): it matches the exact scaffold marker strings, so narrative
-    prose that merely contains the word "TODO" does not count as an unresolved placeholder.
+def authoring_placeholders_resolved(
+    plan_text: str, *, state: Optional[Any] = None
+) -> bool:
+    """True iff a plan has NONE of the anchored scaffold authoring placeholders.
+
+    Checks both the body text (literal anchored scaffold markers, never bare ``TODO``/``TODO.``)
+    and, when ``state`` (an ``artifact_meta.State``) is supplied, unresolved metadata-log
+    placeholders (``scope_paths`` starting with ``TODO``, or ``item_dependencies``, ``priority``,
+    or ``work_kind`` equal to ``unresolved``). While ANY placeholder remains, the plan is still a
+    stub and MUST NOT be nudged toward ``to-review``.
     """
-    return not any(marker in plan_text for marker in _AUTHORING_PLACEHOLDERS)
+    if any(marker in plan_text for marker in _AUTHORING_PLACEHOLDERS):
+        return False
+    if state is not None:
+        st_fields = getattr(state, "fields", None)
+        if isinstance(st_fields, dict):
+            if _is_todo_scope_placeholder(st_fields.get("scope_paths")):
+                return False
+            dep = st_fields.get("item_dependencies")
+            if (
+                isinstance(dep, str)
+                and dep.strip().lower() == S.ITEM_DEPENDENCIES_UNRESOLVED
+            ):
+                return False
+            if (dep is None or (isinstance(dep, list) and not dep)) and str(
+                st_fields.get("dependency_declaration") or ""
+            ).strip().lower() == S.ITEM_DEPENDENCIES_UNRESOLVED:
+                return False
+            prio = st_fields.get("priority")
+            if (
+                prio is not None
+                and str(prio).strip().lower() == S.PLAN_PRIORITY_UNRESOLVED
+            ):
+                return False
+            wk = st_fields.get("work_kind")
+            if (
+                wk is not None
+                and str(wk).strip().lower() == S.PLAN_WORK_KIND_UNRESOLVED
+            ):
+                return False
+    return True
 
 
 def normalize_author(author: str) -> str:
@@ -242,88 +276,35 @@ def build_skeleton(
     history_date: Optional[str] = None,
     history_record: bool = True,
 ) -> str:
-    """Return a conformant IPD skeleton for ``kind`` from the schema's H2 order.
+    """Return a conformant post-cutover IPD body skeleton for ``kind`` from ``ipd_schema``.
 
-    ``priority``/``work_kind`` are the decided values (planprio lkexaw). When omitted the skeleton
-    carries the ``unresolved`` sentinel, which is what the byte-pinned templates contain and what the
-    ready-to-execute gate refuses; ``aw ipd scaffold`` itself never omits them (it refuses instead).
-    ``from_backlog``/``blocks_release`` are written only when given.
+    Under spec ``4sd62s`` Section 4.1, plan metadata and workflow history live in
+    ``.aw/records/meta/<id6>.jsonl`` and the two-key YAML mirror is prepended by
+    ``artifact_meta.create``. This function therefore emits NO metadata bullet block and NO
+    ``## Workflow history`` section, starting its H2 sequence at ``## Goal`` to match
+    ``ipd_schema.H2_ORDER_BY_KIND[kind]`` and the post-cutover templates ``ipd.md`` and
+    ``orchestrator-ipd.md``.
 
-    ``history_date`` stamps the ``draft`` history record under ``## Workflow history`` and defaults
-    to ``when`` if omitted. The history date is recorded in UTC per spec ``4sd62s`` Section 4.2b
-    ("One clock for each stored value"), whereas the ``- Date:`` metadata field (and the artifact's
-    filename) remain machine-local per ``DECISIONS.md`` D55 ("Human-facing timestamps use LOCAL
-    time, not UTC").
-
-    ``plan_id`` is the stable ``- Id:`` handle (6-char base36); when omitted a fresh one is
-    generated. Deterministic output for tests can pin ``plan_id``.
-
-    The author is NORMALIZED through :func:`normalize_author` (plan fn2l1u E-05), which covers BOTH
-    places it lands - the ``- Author:`` field and the ``draft`` history line - so a parenthesized
-    ``--author`` can no longer put an unparseable record into a brand-new plan.
+    The full parameter signature is kept backward-compatible for existing callers; metadata
+    parameters (``set_name``, ``order``, ``plan_id``, ``priority``, ``work_kind``,
+    ``from_backlog``, ``blocks_release``, ``history_date``, ``history_record``) are accepted
+    without emitting legacy bullets into the body.
     """
-    if plan_id is None:
-        # IPD sk7ggr E-02. REACHABILITY, MEASURED: no PRODUCTION path reaches this branch today.
-        # `build_skeleton` is the only holder of the old `generate_id6(set())`, and its single
-        # production caller (`run_scaffold`, below) always passes `plan_id=plan_id` explicitly; every
-        # other caller is under `tests/`. So this was a LATENT TRAP, not a live minting bug.
-        #
-        # It is fixed rather than merely documented because unreachability is exactly the property a
-        # future caller can change silently, and the failure mode is invisible: `generate_id6(set())`
-        # checks a candidate against NOTHING, so any id6 it returns is "unique" by vacuous truth and a
-        # duplicate is only discovered once the plan is written and cited. Minting against the
-        # repository-wide set costs one scan on a path that writes a file anyway.
-        #
-        # A caller that wants determinism must PIN `plan_id` (the documented contract above); it must
-        # not rely on this default being unchecked.
-        plan_id = _core.mint_id6(_core.repo_root_of(Path.cwd()))
+    _ = (
+        set_name,
+        order,
+        plan_id,
+        priority,
+        work_kind,
+        from_backlog,
+        blocks_release,
+        history_date,
+        history_record,
+    )
     author = normalize_author(author)
-    hist_date = history_date if history_date is not None else when
     order_seq = S.H2_ORDER_BY_KIND[kind]
     lines: List[str] = []
     lines.append(f"# IPD: {title}")
-    lines.append("")
-    # Metadata block.
-    lines.append(f"- Date: {when}")
-    lines.append(f"- Kind: {kind}")
-    lines.append("- Concern: TODO.")
-    lines.append("- Scope: TODO.")
-    # Scope-Paths (Order oorry1): the machine-readable allowlist of repo-relative paths this plan
-    # may change. Replace the TODO with a comma-separated list of literal paths or bounded
-    # pathspecs (e.g. `agent_workflows/foo.py, tests/test_foo.py`), or the reserved sentinel
-    # `grandfathered` for a pre-cutoff plan. REQUIRED at the ready-to-execute gate (pre-execution /
-    # approved), OPTIONAL while drafting. Absolute paths, `..` escapes, and repo-wide globs are
-    # rejected; the plan's own lifecycle artifacts under .aw/records/plans/** are implicit.
-    lines.append(
-        "- Scope-Paths: TODO (comma-separated repo-relative paths or pathspecs)"
-    )
-    # Item-Dependencies (ipddeps Order g69y23; spec 25kzda 2.7): the machine-readable, id6-grounded
-    # cross-IPD prerequisite statement. Scaffold emits the reserved `unresolved` sentinel (NEVER
-    # blank, NEVER `none`) so a freshly scaffolded plan is an HONEST not-ready draft: `unresolved`
-    # is a declared-but-not-triaged marker distinct from `none` (an explicit assertion of zero
-    # cross-IPD dependencies). Replace it with `none` or a comma-separated edge list
-    # (`executed:<id6>` | `exists:<type>:<id6>` | `state:<type>:<status>:<id6>`) via
-    # `aw ipd dependencies set`. Positioned immediately after `Scope-Paths` (spec 2.7). DIFFERENT
-    # from the intra-plan `Depends on:` E-item ordering.
-    lines.append("- Item-Dependencies: unresolved")
-    lines.append("- Status: draft")
-    # Priority and Work-Kind (planprio lkexaw E-01/E-10; spec 20260802 Section 4.4/9.2). They are
-    # DECIDED AT FIRST RECORDING (maintainer ruling 2026-09-24): inherited from the backlog item when
-    # the plan graduates from one, otherwise supplied when the plan is first drafted. The `unresolved`
-    # sentinel survives only as the no-argument default (the byte-pinned templates, hand authoring),
-    # where the ready-to-execute gate refuses it. Positioned immediately after `- Status:` to match
-    # where shipped writers anchor.
-    lines.append(f"- Work-Kind: {work_kind or S.PLAN_WORK_KIND_UNRESOLVED}")
-    lines.append(f"- Priority: {priority or S.PLAN_PRIORITY_UNRESOLVED}")
-    if from_backlog:
-        lines.append(f"- From-Backlog: {from_backlog}")
-    if blocks_release:
-        lines.append(f"- Blocks-Release: {blocks_release}")
-    lines.append(f"- Set: {set_name}")
-    lines.append(f"- Order: {order}")
-    lines.append("- Highest E allocated: 01")
-    lines.append(f"- Author: {author}")
-    lines.append(f"- Id: {plan_id}")
     lines.append("")
     lines.append(_core.writing_standard_pointer("plan"))
     lines.append("")
@@ -347,10 +328,6 @@ def build_skeleton(
             lines.append("- Resolution or deferral rationale: TODO.")
         elif h == S.H_APPROVAL_GATE:
             lines.append(_gate_body())
-        elif h == S.H_WORKFLOW_HISTORY:
-            if history_record:
-                body = _SECTION_BODY.get(h, "TODO.")
-                lines.append(body.format(date=hist_date, author=author))
         else:
             if kind == S.KIND_ORCHESTRATOR and h in _ORCH_SECTION_BODY:
                 body = _ORCH_SECTION_BODY[h]
@@ -465,9 +442,11 @@ def run_scaffold(args: argparse.Namespace) -> int:
 
     ctx = select_output(args)
     repo_root = _ctx.resolve_verb_repo_root(getattr(args, "dir", None))
-    kind = getattr(args, "kind", None)
+    kind = getattr(args, "plan_role", None)
+    if kind is None:
+        kind = getattr(args, "kind", None)
     if kind not in S.KINDS:
-        return _refuse_scaffold("--kind must be child or orchestrator", ctx)
+        return _refuse_scaffold("--plan-role must be child or orchestrator", ctx)
     title = getattr(args, "title", None)
     target = getattr(args, "path", None)
     if not title:
@@ -669,6 +648,7 @@ def run_scaffold(args: argparse.Namespace) -> int:
     apply = bool(getattr(args, "apply", False))
     fields = {
         "status": "draft",
+        "title": title,
         "plan_role": kind,
         "set": set_name,
         "order": order,
@@ -686,14 +666,31 @@ def run_scaffold(args: argparse.Namespace) -> int:
     if short_description:
         fields["short_description"] = short_description
 
-    legacy_render = _meta.LegacyRender(
-        tag="draft",
-        day=history_date,
-        actor_label=author,
-    )
     meta_ctx = _meta.legacy_context(repo_root)
-    records_root = Path(meta_ctx.logical_roots["records"]).resolve()
+    from agent_workflows import lane_containment as _lc_scaf
+
+    _staged_rec = _lc_scaf.companion_staged_records_root(repo_root)
     resolved_path = path.resolve()
+    if _staged_rec is not None:
+        _staged_res = _staged_rec.resolve()
+        try:
+            resolved_path.relative_to(_staged_res)
+            meta_ctx = type(
+                "_StagedScaffoldCtx",
+                (),
+                {
+                    "logical_roots": {
+                        **meta_ctx.logical_roots,
+                        "records": str(_staged_res),
+                    },
+                    "physical_classes": getattr(meta_ctx, "physical_classes", {}),
+                    "repo_root": getattr(meta_ctx, "repo_root", repo_root.resolve()),
+                    "target_repo": getattr(meta_ctx, "target_repo", None),
+                },
+            )()
+        except ValueError:
+            pass
+    records_root = Path(meta_ctx.logical_roots["records"]).resolve()
     rel_dest: Optional[str] = None
     try:
         rel_candidate = resolved_path.relative_to(records_root)
@@ -714,47 +711,30 @@ def run_scaffold(args: argparse.Namespace) -> int:
         print(f"error: scaffold write failed: {exc}")
         return 2
 
-    if rel_dest is not None and not path.exists():
-        try:
-            preview = _meta.create(
-                plan_id,
-                "ipd",
-                fields,
-                skeleton_body,
-                destination=rel_dest,
-                dry_run=not apply,
-                project_context=meta_ctx,
-                legacy_render=legacy_render,
-                repo_root=repo_root,
-                message="created.",
-            )
-            text = preview.text
-        except ValueError as exc:
-            return _refuse_scaffold(str(exc), ctx)
-        except Exception as exc:
-            return _emit_write_failed(exc)
-    else:
-        create_ev = {
-            "op": "create",
-            "path": f"plans/pending/{plan_id}.ipd.md",
-            "fields": {**fields, "id": plan_id, "type": "ipd"},
-            "message": "created.",
-        }
-        try:
-            text = _meta.render_legacy_text(
-                skeleton_body,
-                [create_ev],
-                record_type="ipd",
-                render=legacy_render,
-                repo_root=repo_root,
-            )
-        except ValueError as exc:
-            return _refuse_scaffold(str(exc), ctx)
-        if apply:
-            try:
-                _atomic_write(path, text)
-            except Exception as exc:
-                return _emit_write_failed(exc)
+    if rel_dest is None:
+        # Post-cutover (spec 4.3) a plan is its `meta/<id6>.jsonl` log, which lives under the
+        # records root; a file outside it would have no log.
+        return _refuse_scaffold(
+            f"--path must be under the records root ({records_root}); got {path}", ctx
+        )
+    try:
+        preview = _meta.create(
+            plan_id,
+            "ipd",
+            fields,
+            skeleton_body,
+            destination=rel_dest,
+            dry_run=not apply,
+            project_context=meta_ctx,
+            actor={"tool": "aw ipd scaffold"},
+            message="created.",
+            overwrite=bool(getattr(args, "overwrite", False)),
+        )
+        text = preview["text"]
+    except ValueError as exc:
+        return _refuse_scaffold(str(exc), ctx)
+    except Exception as exc:
+        return _emit_write_failed(exc)
 
     if not apply:
         if ctx.is_agent or ctx.is_json:
@@ -812,13 +792,18 @@ class SyncResult:
         self.new_watermark: Optional[str] = None
 
 
-def compute_sync(text: str, *, directory: Optional[str]) -> SyncResult:
+def compute_sync(
+    text: str,
+    *,
+    directory: Optional[str],
+    state: Optional[Any] = None,
+) -> SyncResult:
     """Compute the sync result for ``text``. Pure: returns new text + assigned ids + errors."""
     res = SyncResult()
 
     # Preflight with the linter's parser and refuse on any structural error EXCEPT the presence of
     # unassigned E-NEW leaves (which is exactly what we are here to fix).
-    doc = LINT.parse(text)
+    doc = LINT.parse(text, state=state)
     status = doc.meta_fields.get("Status", "")
     # Refuse structural change once execution has begun or approval is granted (Section 6.1).
     if status in ("approved", "auto-approved"):
@@ -1051,11 +1036,7 @@ def _run_bulk_id_backfill(args: argparse.Namespace, targets: List[str]) -> int:
         if not plans_root.is_dir():
             print(f"error: no plans tree found under {root_arg}")
             return 2
-        paths = sorted(
-            p
-            for p in plans_root.rglob("*.md")
-            if p.name not in ("README.md", "INDEX.md", "STATUS.md")
-        )
+        paths = sorted(p for p in plans_root.rglob("*.md") if p.name != "README.md")
     for t in targets:
         p = Path(t)
         if p.is_file():
@@ -1161,6 +1142,9 @@ def run_sync(args: argparse.Namespace) -> int:
         print(f"error: not a file: {target}")
         return 2
     id_only_notes: List[str] = []
+    watermark_ev: List[Dict[str, Any]] = []
+    watermark_ctx: Any = None
+    watermark_id6 = ""
     try:
         text = path.read_text(encoding="utf-8")
         # Backfill a missing stable `Id` first (plans-adopter Order 02), then sync E/V leaves.
@@ -1170,7 +1154,10 @@ def run_sync(args: argparse.Namespace) -> int:
             text,
             _existing_plan_ids(path) | _core.global_id6s(_core.repo_root_of(path)),
         )
-        res = compute_sync(text_after_id, directory=LINT._dir_of(path))
+        tracked_state, tracked_ctx = LINT._lookup_tracked_state(path)
+        res = compute_sync(
+            text_after_id, directory=LINT._dir_of(path), state=tracked_state
+        )
         # AN ID BACKFILL IS NOT A STRUCTURAL CHANGE. compute_sync refuses on an approved or
         # in-flight plan because assigning E/V ids would rewrite the reviewed contract. A missing
         # `- Id:` is different: it is the plan's identity handle, which every lifecycle verb
@@ -1188,22 +1175,24 @@ def run_sync(args: argparse.Namespace) -> int:
             from agent_workflows import artifact_meta as _meta
 
             sync_repo_root = _core.repo_root_of(path.parent)
-            res.new_text = _meta.render_legacy_text(
-                res.new_text,
-                [
-                    {
-                        "op": "set",
-                        "fields": {"highest_e_allocated": res.new_watermark},
-                    }
-                ],
-                record_type="ipd",
-                render=_meta.LegacyRender(
-                    tag="sync",
-                    day=_core.utc_history_date(),
-                    actor_label="aw ipd sync",
-                    history=False,
-                ),
-                repo_root=sync_repo_root,
+            # The watermark is a log field (spec 4.2); the sync's body edits are written below.
+            # A dry run validates the `set` now so a refusal precedes any write.
+            watermark_ev = [
+                {"op": "set", "fields": {"highest_e_allocated": res.new_watermark}}
+            ]
+            watermark_ctx = tracked_ctx or _meta.legacy_context(sync_repo_root)
+            watermark_id6 = (
+                getattr(tracked_state, "id6", None)
+                if tracked_state is not None
+                and not getattr(tracked_state, "id_derived", False)
+                else None
+            ) or _meta.file_id6(path)
+            _meta.append(
+                watermark_id6,
+                watermark_ev,
+                dry_run=True,
+                project_context=watermark_ctx,
+                actor={"tool": "aw ipd sync"},
             )
     except Exception as exc:
         print(f"error: sync failed to run: {exc}")
@@ -1287,6 +1276,17 @@ def run_sync(args: argparse.Namespace) -> int:
 
     try:
         _atomic_write(path, res.new_text)
+        if watermark_ev:
+            wm_res = _meta.append(
+                watermark_id6,
+                watermark_ev,
+                project_context=watermark_ctx,
+                actor={"tool": "aw ipd sync"},
+            )
+            if not wm_res.get("committed"):
+                raise RuntimeError(
+                    str(wm_res.get("error") or "the watermark write failed")
+                )
     except Exception as exc:
         if ctx.is_agent or ctx.is_json:
             res_cmd = CommandResult(

@@ -14,20 +14,28 @@ POINTER_SNIPPET = ".aw/system/workflows/technical-writing/technical-writing.md"
 
 
 def _assert_pointer_before_history(text: str, label: str) -> None:
-    """Assert the writing standard pointer appears exactly once and before workflow history."""
+    """Assert the writing standard pointer appears once in the body after the YAML mirror."""
     assert (
         text.count(POINTER_SNIPPET) == 1
     ), f"Expected exactly one pointer in {label}, found {text.count(POINTER_SNIPPET)}"
+    assert text.startswith("---\n"), f"Missing leading YAML mirror in {label}"
+    _, rest = text.split("---\n", 1)
+    assert "\n---\n" in rest, f"Unterminated YAML mirror in {label}"
+    mirror, body = rest.split("\n---\n", 1)
     assert (
-        "## Workflow history" in text
-    ), f"Missing '## Workflow history' heading in {label}"
-    pre_hist, post_hist = text.split("## Workflow history", 1)
-    assert (
-        POINTER_SNIPPET in pre_hist
-    ), f"Pointer not before '## Workflow history' in {label}"
-    assert (
-        POINTER_SNIPPET not in post_hist
-    ), f"Pointer unexpectedly found after history in {label}"
+        POINTER_SNIPPET not in mirror
+    ), f"Pointer unexpectedly inside YAML mirror in {label}"
+    assert POINTER_SNIPPET in body, f"Pointer missing from body in {label}"
+    for heading in ("## Goal", "## Scope"):
+        if heading in body:
+            pre_sec, post_sec = body.split(heading, 1)
+            assert (
+                POINTER_SNIPPET in pre_sec
+            ), f"Pointer not before {heading!r} in {label}"
+            assert (
+                POINTER_SNIPPET not in post_sec
+            ), f"Pointer unexpectedly found after {heading!r} in {label}"
+            break
 
 
 @pytest.fixture

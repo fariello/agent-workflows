@@ -1,11 +1,9 @@
+---
+subject: u28vqb
+subject_type: ipd
+---
+<!-- aw-managed: review metadata lives in .aw/records/meta/u28vqb.jsonl; use aw show u28vqb; agents read .aw/AGENT_QUICKSTART.md -->
 # Review findings: plan u28vqb
-
-- Subject-Id: u28vqb
-- Subject-Type: ipd
-- Reviewed-At: 2026-10-01
-- Reviewer: opencode/its_direct/pt3-claude-opus-5-1m-us
-- Verdict: APPROVE WITH REVISIONS APPLIED
-- Findings: PR-701 (HIGH, fixed), PR-702 (HIGH, fixed), PR-703 (HIGH, fixed), PR-704 (MEDIUM, fixed), PR-705 (MEDIUM, fixed), PR-706 (MEDIUM, fixed), PR-707 (MEDIUM, fixed), PR-708 (MEDIUM, fixed), PR-709 (LOW, fixed), PR-710 (LOW, fixed), PR-711 (LOW, fixed), PR-712 (LOW, fixed)
 
 ## Round 1
 

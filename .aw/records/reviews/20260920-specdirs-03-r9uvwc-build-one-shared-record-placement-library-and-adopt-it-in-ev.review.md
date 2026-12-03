@@ -1,11 +1,13 @@
+---
+subject: r9uvwc
+subject_type: ipd
+---
+<!-- aw-managed: review metadata lives in .aw/records/meta/r9uvwc.jsonl; use aw show r9uvwc; agents read .aw/AGENT_QUICKSTART.md -->
 # Review: build one shared record placement library and adopt it in every spec writer, child r9uvwc (Set specdirs)
 
-- Subject-Id: r9uvwc
-- Subject-Type: ipd
-- Reviewed-At: 2026-09-21
-- Reviewer: opencode its_direct/pt3-claude-opus-5-1m-us
-- Verdict: REVIEWED - OPEN QUESTIONS
-- Readiness: no-go
+## Readiness
+
+no-go
 
 ## Round 1
 

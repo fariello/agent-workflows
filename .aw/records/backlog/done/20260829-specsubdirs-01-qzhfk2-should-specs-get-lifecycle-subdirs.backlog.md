@@ -1,15 +1,8 @@
-- Id: qzhfk2
-- Status: done
-- Set: specsubdirs
-- Priority: medium
-- Work-Kind: chore
-- Summary: Should specs get lifecycle subdirs? 24 specs sit intermixed in a flat tree while carrying a real 6-state lifecycle, 16 of them terminal
-
-## Workflow history
-- 2026-10-11 done (aw set): status set to done
-- 2026-09-08 graduated (aw set): DECIDED YES by maintainer ruling 2026-09-08 and graduated to the specdirs Set: wfjsp4 (Order 0), y4bdoz (01, make spec readers recursive), 1bdxcp (02, migrate and make location agree with status). THE RULING: humans and to a lesser extent agents use the HIERARCHY to see what is pending and browse what needs to happen, so a lifecycle-bearing type that does not partition on status fails the surface the hierarchy exists for. An agent recommendation to PARK was overruled, and the measurements supported the ruling. THREE MEASUREMENTS DECIDED IT: specs are the ONLY lifecycle-bearing type not partitioned (plans/backlog/prompts have 5 subdirs each, specs 0) while every FLAT type is flat because it lacks a lifecycle (roadmaps 0 of 1 files carry a Status, reviews 1 of 81, walkthroughs 2 of 17, releases a single record); the live set GREW from this item's 8 to 12 of 28 while terminal held at 16, so a flat listing is getting noisier; and finding those twelve required a scripted loop over every file. TWO THINGS THIS ITEM DID NOT KNOW, both reshaping the work: this item's cost estimate is INVERTED, since check_engine._iter_type_files is already recursive while specs._spec_files is NOT (specs.py:89), and a spec placed in a subdir made aw specs check print 'all specs conform' over ZERO files examined (proven in a throwaway repo) - a latent bug today and the reason Order 01 must precede the migration; and aw specs set does NOT move files (specs.py:498) while aw backlog set does (backlog.py:534), so without teaching the setter to relocate the invariant would be decorative. The item's counter-argument (location-must-agree-with-status becomes load-bearing) is ACCEPTED as a cost, with the severity question left open as the orchestrator's OQ-03. The instruction not to bundle the reviews question is honored: sv0sf3 is parked separately. No Blocks-Release on this item, so no plan inherits one.
-- 2026-08-29 created (aw backlog): Should specs get lifecycle subdirs? 24 specs sit intermixed in a flat tree while carrying a real 6-state lifecycle, 16 of them terminal
-
+---
+id: qzhfk2
+status: done
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/qzhfk2.jsonl; use `aw show qzhfk2`; agents read .aw/AGENT_QUICKSTART.md -->
 DECIDED YES 2026-09-08 BY MAINTAINER RULING, and graduated to the `specdirs` Set: `wfjsp4` (Order 0,
 orchestrator), `y4bdoz` (01, make the readers recursive), `1bdxcp` (02, migrate and make location agree
 with status).
@@ -85,3 +78,7 @@ requires a tracked walkthrough at Set checkpoints, so that tree is live, not ves
 
 DO NOT bundle this with the reviews-location question (separate item); entangling a specs migration with
 a new artifact tree would make both harder to review.
+
+## Summary
+
+Should specs get lifecycle subdirs? 24 specs sit intermixed in a flat tree while carrying a real 6-state lifecycle, 16 of them terminal

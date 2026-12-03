@@ -1,29 +1,17 @@
+---
+id: pbl020
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/pbl020.jsonl; use `aw show pbl020`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Case-fold RedactionPolicy sensitive-key matching
 
-- Date: 2026-10-12
-- Kind: child
-- Concern: `RedactionPolicy` sensitive-key matching is case-sensitive, so a secret under `TOKEN` or `Authorization` reaches the run ledger unmasked.
-- Scope: Fold key case on both sides of the sensitive-key comparison in `run_ledger_store.RedactionPolicy`, add outcome tests for mixed-case keys, and record the behavior change in CHANGELOG and docs/evidence.md.
-- Scope-Paths: agent_workflows/run_ledger_store.py, tests/test_redaction_key_casefold.py, CHANGELOG.md, docs/evidence.md
-- Item-Dependencies: none
-- Status: executed
-- Readiness: go-pending-approval
-- Work-Kind: security
-- Priority: medium
-- From-Backlog: go20fk
-- Set: go20fk
-- Order: 1
-- Highest E allocated: 05
-- Author: opencode
-- Id: pbl020
+## Concern
 
-## Workflow history
-- 2026-10-13 executed (aw agy run model=Gemini-3.8-Flash-High): aw agy run self-finalize: pbl020 verified (set go20fk, attempt 1).
-- 2026-10-12 approved (aw set): status set to approved
-- 2026-10-12 reviewed (opencode/its_direct/pt3-claude-opus-5.5-1m-us): /plan-review: APPROVE WITH REVISIONS APPLIED; PR-001, PR-002, PR-003, PR-004
+`RedactionPolicy` sensitive-key matching is case-sensitive, so a secret under `TOKEN` or `Authorization` reaches the run ledger unmasked.
 
-- 2026-10-12 draft (opencode): created.
-- 2026-10-12 to-review (opencode): authored from backlog go20fk; review-ready.
+## Scope
+
+Fold key case on both sides of the sensitive-key comparison in `run_ledger_store.RedactionPolicy`, add outcome tests for mixed-case keys, and record the behavior change in CHANGELOG and docs/evidence.md.
 
 ## Goal
 

@@ -1,36 +1,17 @@
+---
+id: wzhe4n
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/wzhe4n.jsonl; use `aw show wzhe4n`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: File the carrier for host-granular network filtering and close the decision with an honest capability report
 
-- Date: 2026-09-29
-- Kind: child
-- Concern: This Set answers backlog `oq05nc`'s decision question PARTIALLY: it proves port denial and leaves the 443 gap open, because Landlock network rules are address-blind. If the Set ends there, the remaining work vanishes the moment these plans reach `executed` and class `done` in `aw attention`, which is the exact failure `check.ipd-uncarried-obligation` exists to catch and the reason backlog `oq05nc` itself had to be filed after plan `4h7tt0`.
-- Scope: Verify the durable backlog carrier for host-granular network filtering (`sv9ce4`, filed at authoring time) is intact and honestly worded, point spec 5.2 at it, and verify the Set's end state reports honestly: no artifact claims push denial, no finding code was reintroduced, and the capability report matches what was actually probed. Records and verification only; no product code. NOTE the title says "File" because the filename derives from it and was minted before the carrier was moved earlier; the carrier is FILED at authoring time and this plan VERIFIES it, which is the stronger arrangement and is explained in E-01.
-- Scope-Paths: .aw/records/backlog/open, .aw/records/specs/approved/20260826-25kzda-01-25kzda-aw-run-deterministic-run-and-verify.spec.md
-- Item-Dependencies: executed:pi3bk8
-- Status: executed
-- Readiness: go-pending-approval
-- From-Spec: 25kzda
-- Work-Kind: feature
-- Priority: low
-- From-Backlog: oq05nc
-- Set: denypush
-- Order: 3
-- Highest E allocated: 04
-- Author: opencode its_direct/pt3-claude-opus-5-1m-us
-- Id: wzhe4n
+## Concern
 
-## Workflow history
-- 2026-10-09 executed (aw agy run model=Gemini-3.8-Flash-High): aw agy run self-finalize: wzhe4n verified (set denypush, attempt 1).
-- 2026-10-08 approved (aw set): status set to approved
-- 2026-10-07 reviewed (aw set): APPROVE WITH REVISIONS APPLIED; PR-1001 (HIGH, fixed), PR-1002 (MEDIUM, fixed), PR-1003 (MEDIUM, fixed), PR-1004 (MEDIUM, fixed), PR-1005 (LOW, fixed), PR-1006 (LOW, fixed). Re-review after return to authoring. PR-1001: carrier sv9ce4 now carries Graduated-To: netnsfilter, so E-01's 'still open, else re-file' would fork the carrier once that Set graduates or completes; 'live' now includes graduated or done via netnsfilter. PR-1002: netnsfilter wn956n also amends spec 5.2, so the sentence is re-read at execution. PR-1003: sub-check (e) reframed as definition-vs-mention, since 15 historical mentions make zero hits impossible. PR-1004: uq4y6q stale-state-to-promote is pre-existing. Record: .aw/records/reviews/20260930-denypush-03-wzhe4n-file-the-carrier-for-host-granular-network-filtering-and-clo.review.md (Round 2).
-- 2026-10-07 to-review (aw set): returned to review: Set-level checks owned by wzhe4n E-03/E-04 (runs last); carrier sv9ce4 already exists; coverage pass recorded
-- 2026-10-07 note (opencode its_direct/pt3-claude-opus-5.5-1m-us): E-03 gains sub-check (e), the name-consistency check orchestrator `l4vw9o` assigns here; measurement only.
-- 2026-10-06 draft (aw set): demoted approved -> draft: APPROVAL WITHDRAWN: returned to authoring by gradcover 52opph: uncovered obligation: - THE CARRIER OUTLIVES THE SET. Backlog `sv9ce4` is filed before any child runs, so the unbuilt half
-- 2026-09-30 approved (aw set): status set to approved
-- 2026-09-30 reviewed (opencode its_direct/pt3-claude-opus-5-1m-us): plan-review complete: APPROVE WITH REVISIONS APPLIED; PR-901..PR-908 all fixed
+This Set answers backlog `oq05nc`'s decision question PARTIALLY: it proves port denial and leaves the 443 gap open, because Landlock network rules are address-blind. If the Set ends there, the remaining work vanishes the moment these plans reach `executed` and class `done` in `aw attention`, which is the exact failure `check.ipd-uncarried-obligation` exists to catch and the reason backlog `oq05nc` itself had to be filed after plan `4h7tt0`.
 
-- 2026-09-30 /plan-review (opencode its_direct/pt3-claude-opus-5-1m-us): APPROVE WITH REVISIONS APPLIED; PR-901 (HIGH, fixed), PR-902 (HIGH, fixed), PR-903 (MEDIUM, fixed), PR-904 (MEDIUM, fixed), PR-905 (MEDIUM, fixed), PR-906 (LOW, fixed), PR-907 (LOW, fixed), PR-908 (LOW, fixed). Findings recorded in `.aw/records/reviews/20260930-denypush-03-wzhe4n-file-the-carrier-for-host-granular-network-filtering-and-clo.review.md`. I RAN THIS PLAN'S OWN AUDIT rather than reading it, because an audit plan can only be reviewed by attempting its checks. Both serious findings share one shape: a check too narrow to find anything, reported honestly. PR-901: E-03(d) is the Set's ONLY defense against the combination-level overclaim and it named NO search term; measured on the current spec the hit count ranges from 2 to 28 by term (`deny push-capable` 2, `push denial` 3, `no-push` 7, `deny_push` 6, bare `push` 28), so the executor was choosing the audit's own thoroughness and the cheapest choice is narrowest. All five terms are now fixed in E-03 with each count required. PR-902: the spec asserts push denial at TWO sites, and orchestrator `l4vw9o`'s Cross-IPD section states "Order 03's E-03 and V-03 now name it" about Section 6.1 limit 4 while this plan mentioned Section 6.1, limit 4, or that heading ZERO times; the parent believed the obligation was discharged here and it was not, which is exactly how the Set could amend 5.2 to say denial is MEASURED while limit 4 keeps describing the design as requiring a control nothing provides. E-03 and V-03 now name limit 4 with its required judgement and the DO-NOT-AMEND resolution. PR-903: E-04's bar "All checks pass" was UNREACHABLE; measured on a clean tree `aw check` exits 1 with 60 findings and `aw research index --check` exits 1 with 96 (all `adopted-without-consumer` on ARCHIVED docs, none naming `uq4y6q` or `denypush`), 156 findings this Set does not own, so the bar is now a DELTA with counts re-derived at execution, while `aw backlog check` and `aw sanitize --agent` (both exit 0 today) stay held to a genuine zero. PR-904: the Scope check said `.aw/records/backlog/open` "is written by E-01" while E-01's first word is VERIFY, so finalize would surprise the executor with a `--scope-ack` demand; the entry is deliberately kept and the expectation recorded. Also fixed: the validation section cited `check.from-backlog-dangling`, which reports ZERO rows today, and `aw research index --check` "reports no drift", which it cannot. Verified sound and left alone: the carrier `sv9ce4` is `open`/`low`/`feature` with no `Blocks-Release:` and visible in `aw attention`, `len(RUN_FINDING_CODES)` is 12 with `validate_finding_table()` returning `ok=True`, 5.2's bullet and the 5.6 `deny_push` string are each present once, F-3's `4h7tt0` quotation is verbatim, and both OQs were already correctly resolved. A latent `to-review -> draft` history inversion was corrected. `aw ipd lint --phase review-finalize` conforming, zero findings.
-- 2026-09-29 to-review (opencode its_direct/pt3-claude-opus-5-1m-us): authored review-ready while graduating backlog `oq05nc`. Exists so the Set's unfinished half has a carrier a status view can see.
-- 2026-09-29 draft (opencode its_direct/pt3-claude-opus-5-1m-us): created.
+## Scope
+
+Verify the durable backlog carrier for host-granular network filtering (`sv9ce4`, filed at authoring time) is intact and honestly worded, point spec 5.2 at it, and verify the Set's end state reports honestly: no artifact claims push denial, no finding code was reintroduced, and the capability report matches what was actually probed. Records and verification only; no product code. NOTE the title says "File" because the filename derives from it and was minted before the carrier was moved earlier; the carrier is FILED at authoring time and this plan VERIFIES it, which is the stronger arrangement and is explained in E-01.
 
 ## Goal
 

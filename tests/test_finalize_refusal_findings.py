@@ -16,7 +16,39 @@ from agent_workflows import render_stream as rs_render
 from agent_workflows import runner_shared as rs
 from tests import support
 from tests.record_builder import RecordBuilder
-from tests.test_orchestrator_retirement import _init_git_repo, _write_conforming_plan
+from tests.test_orchestrator_retirement import _init_git_repo
+
+
+def _write_conforming_plan(
+    root: Path,
+    directory: str,
+    *,
+    plan_id: str,
+    set_id: str,
+    order: int,
+    status: str,
+    kind: str,
+) -> Path:
+    return RecordBuilder(root).plan(
+        plan_role=kind,
+        title=f"synthetic {kind}",
+        author="tester",
+        when="2026-09-06",
+        set=set_id,
+        order=order,
+        id6=plan_id,
+        status=status,
+        scope_paths="none" if kind == "orchestrator" else "target.py",
+        item_dependencies="none",
+        priority="medium",
+        work_kind="chore",
+        approval="2026-09-06, human: approved"
+        if status in ("approved", "executed")
+        else None,
+        readiness="go-pending-approval" if status in ("approved", "executed") else None,
+        disposition=directory,
+        slug="synthetic",
+    )
 
 
 class FinalizeRefusalFindingsTests(unittest.TestCase):
@@ -54,10 +86,11 @@ class FinalizeRefusalFindingsTests(unittest.TestCase):
         )
 
         text = orch_path.read_text(encoding="utf-8")
-        self.assertIn("- Concern: TODO.\n", text)
+        self.assertIn("# IPD: synthetic orchestrator\n", text)
         text = text.replace(
-            "- Concern: TODO.\n",
-            "- Concern: TODO.\n- Bogus-Field: x\n",
+            "# IPD: synthetic orchestrator\n",
+            "# IPD: synthetic orchestrator\n\n- Bogus-Field: x\n",
+            1,
         )
         orch_path.write_text(text, encoding="utf-8")
 

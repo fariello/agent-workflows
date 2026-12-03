@@ -1,30 +1,17 @@
+---
+id: 63h054
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/63h054.jsonl; use `aw show 63h054`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Stop inferring workflow-history order from line position in the lifecycle-transition check
 
-- Date: 2026-09-24
-- Kind: child
-- Concern: `ipd_lifecycle._plan_status_events` ends with `# Inline history is stored newest-first; reverse to oldest-first for derivation.` / `events.reverse()`. Writers disagree on direction (`status_set.apply_status_change` PREPENDS; authors APPEND; a tool-touched plan carries BOTH, separated by a blank line), so the reversal inverts every oldest-first block and `check_engine.check_lifecycle_transitions` reports `check.lifecycle-transition-invalid` on conformant plans. RE-MEASURED 2026-09-25 at `d39d58e9` (this plan's own review HEAD; the authored numbers at `cfc7f5c1` are superseded and every live count below is a re-derivation obligation, never a bar - see F-1a): `aw check plans --agent` reports ZERO findings of that rule, but only because no current `pending/` plan is oldest-first or mixed; the reader defect is unchanged (probe F-2 still inverts a two-line oldest-first history to `['to-review', 'draft']`), and over the whole plans tree the same predicate flags 846 edges on 617 plans as the checker really calls it (with `actor=`), or 435 on 270 without. The zero is an artifact of today's corpus, and the next hand-authored pending plan reintroduces it.
-- Scope: IN: replace the fixed reversal with a per-block direction detection keyed on the record DATE plus the in-block ordinal, with an explicit UNORDERED outcome for a same-date tie the file cannot resolve; make the checker skip (never guess) edges touching an unordered tie; hold `derive_plan_status`'s answer BYTE-IDENTICAL across the change (the reader has a SECOND consumer with different needs, F-7); enumerate the legal backward edges (`approved -> reviewed` and its `auto-approved` tier sibling, spec `2vev8j` 4.8 plus `25kzda` 4.5) and fail closed on every other; record the ordering rule and the backward-edge table in the IPD spec; tests for newest-first, oldest-first, mixed and single-date files. OUT: the `seq` journal (spec `2vev8j` 4.3, owned by `ms06pi`), the UTC/local writer defect (spec 4.4), and any rewrite of plan histories.
-- Scope-Paths: agent_workflows/ipd_lifecycle.py, agent_workflows/check_engine.py, tests/test_history_order.py, tests/fixtures/derive_plan_status_baseline.json, .aw/records/specs/implemented/20260726-1340-01-ipd-spec.spec.md
-- Item-Dependencies: none
-- Status: executed
-- Readiness: go-pending-approval
-- Work-Kind: bug
-- Priority: medium
-- Set: historder
-- Order: 1
-- Highest E allocated: 09
-- Author: opencode/its_direct/pt3-claude-opus-5.5-1m-us
-- Id: 63h054
-- From-Backlog: tk1gqo
-- Blocks-Release: next
-- From-Spec: 2vev8j
+## Concern
 
-## Workflow history
-- 2026-09-25 executed (aw agy run model=gemini-3.7-flash-high): aw agy run self-finalize: 63h054 verified (set historder, attempt 1).
-- 2026-09-25 approved (aw set): status set to approved
+`ipd_lifecycle._plan_status_events` ends with `# Inline history is stored newest-first; reverse to oldest-first for derivation.` / `events.reverse()`. Writers disagree on direction (`status_set.apply_status_change` PREPENDS; authors APPEND; a tool-touched plan carries BOTH, separated by a blank line), so the reversal inverts every oldest-first block and `check_engine.check_lifecycle_transitions` reports `check.lifecycle-transition-invalid` on conformant plans. RE-MEASURED 2026-09-25 at `d39d58e9` (this plan's own review HEAD; the authored numbers at `cfc7f5c1` are superseded and every live count below is a re-derivation obligation, never a bar - see F-1a): `aw check plans --agent` reports ZERO findings of that rule, but only because no current `pending/` plan is oldest-first or mixed; the reader defect is unchanged (probe F-2 still inverts a two-line oldest-first history to `['to-review', 'draft']`), and over the whole plans tree the same predicate flags 846 edges on 617 plans as the checker really calls it (with `actor=`), or 435 on 270 without. The zero is an artifact of today's corpus, and the next hand-authored pending plan reintroduces it.
 
-- 2026-09-25 reviewed (opencode/its_direct/pt3-claude-opus-5-1m-us): /plan-review round 1: APPROVE WITH REVISIONS APPLIED; readiness GO - PENDING HUMAN APPROVAL. 9 findings PR-601..PR-609, all FIXED; 5 decisions D-1..D-5 recorded in the typed review record; `aw ipd lint` conforming at `--phase author` before review and at `--phase review-finalize` after. THE FINDING THAT RESHAPED THE PLAN is PR-601: E-02's "keep `_plan_status_events` as the flattened oldest-first list of those groups" silently regressed the reader's SECOND consumer, `derive_plan_status`, on 307 of 776 plans, including 8 of 49 pending plans whose shipped two-line same-date `reviewed`/`to-review` history would have started deriving `to-review` against an authoritative `- Status: reviewed` - a NEW false finding manufactured by a plan whose purpose is removing false findings. The plan now KEEPS `events.reverse()` deliberately and adds a whole-tree baseline plus a guard test that must pass before the reader changes. Also fixed: the fixture in (e) could not discriminate (it yields 0 findings on the current reader too, so it passed before and after; replaced with `draft` above `approved`, which yields 1 today); "reset `prev` to `None`" MANUFACTURES 215 findings because `validate_transition(None, x)` rejects everything but `draft`; the backward-edge table omitted `auto-approved -> reviewed`, leaving the automated tier's own documented recovery (spec `25kzda` 4.5) illegal; fixtures writing `executed` with an agent actor would have failed for the unrelated unauthorized-terminal reason; 1097 continuation lines across 120 plans would fragment blocks under a non-blank-line boundary rule; the whole-tree count was measured WITHOUT `actor=` and so understated the real population by 411 edges (846 versus 435), of which 286 of 296 survivors are actor rejections this plan does not fix; the plan bought 0 pending findings partly by validating 8 fewer pending and 1224 fewer tree-wide edges, now stated as a cost; every live count is now a re-derivation obligation rather than a bar; and the gate was missing its approval statement, scope fence, honesty rule, stop conditions and conditional finalize ownership. Reviewed sound and unchanged: the central diagnosis, the per-block direction algorithm, the unordered-tie rule, the refusal to rewrite histories, and the rejection of both a rank-free date sort and a lifecycle-rank tiebreak.
-- 2026-09-24 to-review (opencode/its_direct/pt3-claude-opus-5.5-1m-us): Graduated from backlog tk1gqo; re-measured 0 pending findings (corpus artifact) versus a still-live inverting reader, 435 whole-tree edges today, and 22 flagged plans (0 pending) under the proposed direction-detecting reader.
+## Scope
+
+IN: replace the fixed reversal with a per-block direction detection keyed on the record DATE plus the in-block ordinal, with an explicit UNORDERED outcome for a same-date tie the file cannot resolve; make the checker skip (never guess) edges touching an unordered tie; hold `derive_plan_status`'s answer BYTE-IDENTICAL across the change (the reader has a SECOND consumer with different needs, F-7); enumerate the legal backward edges (`approved -> reviewed` and its `auto-approved` tier sibling, spec `2vev8j` 4.8 plus `25kzda` 4.5) and fail closed on every other; record the ordering rule and the backward-edge table in the IPD spec; tests for newest-first, oldest-first, mixed and single-date files. OUT: the `seq` journal (spec `2vev8j` 4.3, owned by `ms06pi`), the UTC/local writer defect (spec 4.4), and any rewrite of plan histories.
 
 ## Goal
 
@@ -74,7 +61,7 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
 
 ### Task group 5: contract and corpus
 
-- [x] E-07 Amend `.aw/records/specs/implemented/20260726-1340-01-ipd-spec.spec.md` next to its `## Workflow history` bullet: state that the file's line direction is NOT normative (writers prepend, authors append), that readers derive order from the date plus per-block direction and treat an unresolvable same-date tie as unordered, that the durable fix is the `seq` journal of spec `2vev8j` 4.3, and list the legal backward edges (`approved -> reviewed` and `auto-approved -> reviewed`, nothing else). Write the SECTION BODY ONLY: do NOT hand-edit the spec's `- Status:` or its `## Workflow history`, which `.aw/records/specs/README.md` forbids and routes through `aw specs note`. An `implemented` spec is amendable in place (AGENTS.md: "A PLAN MAY AMEND A SPEC, AND MUST DECLARE IT") and this plan declares it in `- Scope-Paths:`.
+- [x] E-07 Amend `.aw/records/specs/implemented/20260726-rhchfc-01-rhchfc-ipd-spec.spec.md` next to its `## Workflow history` bullet: state that the file's line direction is NOT normative (writers prepend, authors append), that readers derive order from the date plus per-block direction and treat an unresolvable same-date tie as unordered, that the durable fix is the `seq` journal of spec `2vev8j` 4.3, and list the legal backward edges (`approved -> reviewed` and `auto-approved -> reviewed`, nothing else). Write the SECTION BODY ONLY: do NOT hand-edit the spec's `- Status:` or its `## Workflow history`, which `.aw/records/specs/README.md` forbids and routes through `aw specs note`. An `implemented` spec is amendable in place (AGENTS.md: "A PLAN MAY AMEND A SPEC, AND MUST DECLARE IT") and this plan declares it in `- Scope-Paths:`.
   - Depends on: E-06
   - Expected outcome: the spec names the rule and both edges; `grep -n "auto-approved -> reviewed" <spec>` shows the second one.
   - Execution state: performed
@@ -160,7 +147,7 @@ WHAT THIS PLAN DOES NOT BUY, stated because the headline number invites the wron
 
 ## Spec / documentation sync
 
-Amends `.aw/records/specs/implemented/20260726-1340-01-ipd-spec.spec.md` (declared in Scope-Paths). WHY: its "append one dated line per workflow touch" wording implies oldest-first while `aw set` prepends, and spec `2vev8j` 4.8 point 3 names the IPD spec as the home of the enumerated backward-edge table. Spec `2vev8j` itself is not edited. The amendment is BODY-ONLY; the spec's `- Status:` and `## Workflow history` are owned by `aw specs` (`.aw/records/specs/README.md`) and are not hand-edited, so if a history line is wanted it goes through `aw specs note`.
+Amends `.aw/records/specs/implemented/20260726-rhchfc-01-rhchfc-ipd-spec.spec.md` (declared in Scope-Paths). WHY: its "append one dated line per workflow touch" wording implies oldest-first while `aw set` prepends, and spec `2vev8j` 4.8 point 3 names the IPD spec as the home of the enumerated backward-edge table. Spec `2vev8j` itself is not edited. The amendment is BODY-ONLY; the spec's `- Status:` and `## Workflow history` are owned by `aw specs` (`.aw/records/specs/README.md`) and are not hand-edited, so if a history line is wanted it goes through `aw specs note`.
 
 ## Open questions
 
@@ -293,7 +280,7 @@ Drift findings: []
 ```
   - Result: pass
 - [x] V-07 validates E-07
-  - Required evidence: paste `git diff .aw/records/specs/implemented/20260726-1340-01-ipd-spec.spec.md` showing the ordering rule and BOTH table entries, plus `git diff` evidence that the spec's `- Status:` line and `## Workflow history` block are UNCHANGED.
+  - Required evidence: paste `git diff .aw/records/specs/implemented/20260726-rhchfc-01-rhchfc-ipd-spec.spec.md` showing the ordering rule and BOTH table entries, plus `git diff` evidence that the spec's `- Status:` line and `## Workflow history` block are UNCHANGED.
   - Observed evidence: IPD spec updated with ordering rule and legal backward edges; Status and Workflow history unchanged
 ```
 $ git diff .aw/records/specs/implemented/20260726-1340-01-ipd-spec.spec.md

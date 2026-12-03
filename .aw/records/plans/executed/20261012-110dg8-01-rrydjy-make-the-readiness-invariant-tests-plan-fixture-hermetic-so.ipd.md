@@ -1,30 +1,17 @@
+---
+id: rrydjy
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/rrydjy.jsonl; use `aw show rrydjy`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Make the readiness-invariant tests' plan fixture hermetic so a demoted live plan cannot break them
 
-- Date: 2026-10-12
-- Kind: child
-- Concern: `tests/test_readiness_absence_invariant.py` properties 2, 3 and 4 run in the DEFAULT (fast) suite but take their subject plan from the LIVE `.aw/records/plans/pending/` tree, so whichever pending plan sorts first and passes a too-weak filter decides whether three non-`livecorpus` tests pass.
-- Scope: Replace the live-corpus subject selection used by properties 2-4 with the module's existing synthetic plan, keep property 1 (the genuine live-corpus partition, already marked `livecorpus`) unchanged, and update the module docstring to match.
-- Scope-Paths: tests/test_readiness_absence_invariant.py
-- Item-Dependencies: none
-- Status: executed
-- Readiness: go-pending-approval
-- Work-Kind: bug
-- Priority: medium
-- From-Backlog: 110dg8
-- Blocks-Release: next
-- Set: 110dg8
-- Order: 1
-- Highest E allocated: 03
-- Author: opencode its_direct/pt3-claude-opus-5.5-1m-us
-- Id: rrydjy
+## Concern
 
-## Workflow history
-- 2026-10-13 executed (aw agy run model=Gemini-3.8-Flash-High): aw agy run self-finalize: rrydjy verified (set 110dg8, attempt 1).
-- 2026-10-12 approved (aw set): status set to approved
+`tests/test_readiness_absence_invariant.py` properties 2, 3 and 4 run in the DEFAULT (fast) suite but take their subject plan from the LIVE `.aw/records/plans/pending/` tree, so whichever pending plan sorts first and passes a too-weak filter decides whether three non-`livecorpus` tests pass.
 
-- 2026-10-12 reviewed (opencode its_direct/pt3-claude-opus-5.5-1m-us): /plan-review: APPROVE WITH REVISIONS APPLIED; PR-001, PR-002 fixed.
-- 2026-10-12 to-review (opencode its_direct/pt3-claude-opus-5.5-1m-us): Authored from backlog `110dg8` in an isolated lane at HEAD `2d77c00ee`. The defect reproduced in a scratch tree (F-03) and is LATENT on the live corpus right now (F-04): the selector today picks `o58r3r`, which passes, but the 40th live candidate `wa64wz` already has the failing shape. Fix chosen: hermetic synthetic subject for properties 2-4 (F-06), not a tighter filter (F-07).
-- 2026-10-12 draft (opencode its_direct/pt3-claude-opus-5.5-1m-us): created.
+## Scope
+
+Replace the live-corpus subject selection used by properties 2-4 with the module's existing synthetic plan, keep property 1 (the genuine live-corpus partition, already marked `livecorpus`) unchanged, and update the module docstring to match.
 
 ## Goal
 

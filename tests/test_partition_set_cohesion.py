@@ -8,7 +8,7 @@ from pathlib import Path
 
 import pytest
 
-from agent_workflows import agent_schema, cli
+from agent_workflows import agent_schema, artifact_meta, cli
 from tests.record_builder import RecordBuilder
 
 
@@ -419,17 +419,14 @@ def test_filtered_out_child_and_setid_selection(
 
     # 2. Selecting Set B with full runnable members on disk
     # Make bchl03 approved so Set B can finish
-    make_fixture_plan(
-        cohesion_repo,
-        "pending",
-        "20261010",
-        "child",
-        "approved",
-        "setb",
-        "Set B",
-        3,
+    artifact_meta.append(
         "bchl03",
-        "Set B Child 3",
+        [
+            {"op": "transition", "from": "to-review", "to": "reviewed"},
+            {"op": "transition", "from": "reviewed", "to": "approved"},
+        ],
+        project_context=artifact_meta.legacy_context(cohesion_repo),
+        actor={"tool": "test"},
     )
 
     code_setid = cli.main(
@@ -609,12 +606,8 @@ def test_backlog_and_specs_unaffected(
     repo.mkdir(parents=True, exist_ok=True)
     subprocess.run(["git", "init"], cwd=repo, check=True, capture_output=True)
 
-    bkl_dir = repo / ".aw" / "records" / "backlog" / "open"
-    bkl_dir.mkdir(parents=True, exist_ok=True)
-    (bkl_dir / "20261010-bkl001-01-bkl001-item.backlog.md").write_text(
-        RecordBuilder().backlog(
-            id6="bkl001", status="open", work_kind="bug", text_only=True
-        )
+    RecordBuilder(repo).backlog(
+        id6="bkl001", status="open", work_kind="bug", when="2026-10-10", slug="item"
     )
 
     code_bkl = cli.main(
@@ -1582,16 +1575,17 @@ def test_partition_split_sets_for_backlog(
     repo = tmp_path / "repo_split_backlog"
     repo.mkdir(parents=True, exist_ok=True)
     subprocess.run(["git", "init"], cwd=repo, check=True, capture_output=True)
-    bkl_dir = repo / ".aw" / "records" / "backlog"
-    bkl_dir.mkdir(parents=True, exist_ok=True)
     for idx, bid in enumerate(("bkl001", "bkl002", "bkl003", "bkl004"), start=1):
-        (bkl_dir / f"20261010-bklset-{idx:02d}-{bid}-item-{idx}.backlog.md").write_text(
-            f"# Backlog Item {idx}\n\n"
-            f"- Id: {bid}\n"
-            f"- Set: bklset (Backlog Set)\n"
-            f"- Status: open\n"
-            f"- Priority: medium\n",
-            encoding="utf-8",
+        RecordBuilder(repo).backlog(
+            id6=bid,
+            set="bklset",
+            order=idx,
+            status="open",
+            priority="medium",
+            work_kind="chore",
+            when="2026-10-10",
+            title=f"Backlog Item {idx}",
+            slug=f"item-{idx}",
         )
 
     # Default: all 4 kept in 1 shard + hint suggesting --split-sets

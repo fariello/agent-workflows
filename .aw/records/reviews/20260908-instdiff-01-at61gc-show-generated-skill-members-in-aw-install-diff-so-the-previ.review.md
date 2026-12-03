@@ -1,11 +1,13 @@
+---
+subject: at61gc
+subject_type: ipd
+---
+<!-- aw-managed: review metadata lives in .aw/records/meta/at61gc.jsonl; use aw show at61gc; agents read .aw/AGENT_QUICKSTART.md -->
 # Review: show generated skill members in the install --diff preview, child at61gc (Set instdiff)
 
-- Subject-Id: at61gc
-- Subject-Type: ipd
-- Reviewed-At: 2026-09-09
-- Reviewer: opencode its_direct/pt3-claude-opus-5-1m-us
-- Verdict: APPROVE WITH REVISIONS APPLIED
-- Readiness: go-pending-approval
+## Readiness
+
+go-pending-approval
 
 ## Round 1
 

@@ -1,30 +1,17 @@
+---
+id: wgp0g3
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/wgp0g3.jsonl; use `aw show wgp0g3`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Keep the nested plans-index refresh off a machine-readable finalize's stdout
 
-- Date: 2026-09-29
-- Kind: child
-- Concern: `aw ipd finalize --json` / `--agent` emits a non-JSON first line on its SUCCESS path, so a programmatic consumer cannot parse its own documented machine surface.
-- Scope: Make the fail-loud plans-index refresh inside the finalize transaction compute its verdict WITHOUT printing, so `aw ipd finalize --json|--agent` stdout carries only the `aw.agent/v1` payload, and fold the drift the nested check found into the structured refusal instead of dropping it on stdout.
-- Scope-Paths: agent_workflows/ipd_lifecycle.py, tests/test_ipd_lifecycle_cli.py
-- Item-Dependencies: none
-- Status: executed
-- Readiness: go-pending-approval
-- Work-Kind: bug
-- Priority: medium
-- From-Backlog: eaffgr
-- Blocks-Release: next
-- Set: eaffgr
-- Order: 1
-- Highest E allocated: 03
-- Author: opencode its_direct/pt3-claude-opus-5-1m-us
-- Id: wgp0g3
+## Concern
 
-## Workflow history
-- 2026-10-01 executed (aw agy run model=Gemini-3.8-Flash-High): aw agy run self-finalize: wgp0g3 verified (set eaffgr, attempt 1).
-- 2026-09-30 approved (aw set): status set to approved
-- 2026-09-30 reviewed (aw set): status set to reviewed
+`aw ipd finalize --json` / `--agent` emits a non-JSON first line on its SUCCESS path, so a programmatic consumer cannot parse its own documented machine surface.
 
-- 2026-09-30 /plan-review (opencode/its_direct/pt3-claude-opus-5-1m-us): APPROVE WITH REVISIONS APPLIED; PR-901 (HIGH), PR-902 (MEDIUM), PR-903 (MEDIUM), PR-904 (LOW), PR-905 (LOW), all FIXED. All thirteen authored findings were re-driven through the real CLI in throwaway repos and all thirteen reproduce, including the headline defect (`--json` success stdout begins `plans index --check: clean` and `json.loads` raises) and the candidate fix's verdict-equivalence and silence. The findings are precision defects in the TESTS and the message, not in the approach. PR-901: E-03(d)'s "payload names the offending plan path" assertion is VACUOUS, because the mismatching id6 already appears in the HEAD payload via the diagnostic's `location`; only the rule name discriminates, measured absent at HEAD. PR-902: E-02 would have rendered `info`-severity advisory findings into a message explaining a refusal they did not cause, so it now filters on `drift_exit_code`'s own predicate (new OQ-03). PR-903: V-01's three trees omit the `info` case, which is the exact class the cited `yvvf98` E-02 bug lived in, so a fourth tree is now required. PR-904: the drift location's first segment is the DISPOSITION and changes mid-transaction, so a literal `pending/` prefix must not be pinned; and the `--agent` payload is already per-line recoverable at HEAD, so that assertion had to be strengthened to "every line parses". PR-905: the gate gained a scope fence, the conditional-ownership transition, and three measured fixture prerequisites that cost review three iterations. PR-906: the plan itself tripped two `aw check` findings, both pre-existing, both now cleared, namely a backwards `to-review` -> `draft` history order (the section is newest-first) and four `## Deferred` rows with no carrier line, one of which named a real residual defect now carried by backlog `eeiytw` filed at review.
-- 2026-09-29 to-review (opencode its_direct/pt3-claude-opus-5-1m-us): authored from backlog item `eaffgr`. Every claim in Findings was MEASURED at HEAD `acc87352` through the real CLI in throwaway git repos. The probe scripts were scratch in a disposable lane worktree and are deliberately NOT committed, so every Findings row states its technique well enough to be rebuilt from the row alone; an executor or reviewer should re-derive rather than look for a retained script. The backlog item's diagnosis is CORRECT on its load-bearing half and WRONG on two sub-claims, both corrected in F-02 and F-06 rather than repeated. (Originally recorded as a `draft` record BELOW this one, which read as a backwards `to-review` -> `draft` transition; the redundant record was removed at review, see PR-906.)
+## Scope
+
+Make the fail-loud plans-index refresh inside the finalize transaction compute its verdict WITHOUT printing, so `aw ipd finalize --json|--agent` stdout carries only the `aw.agent/v1` payload, and fold the drift the nested check found into the structured refusal instead of dropping it on stdout.
 
 ## Goal
 

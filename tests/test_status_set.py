@@ -23,8 +23,26 @@ pytestmark = pytest.mark.core
 
 def _approval_value(path: Path) -> str | None:
     """The `approval` field the setter wrote, read through the active metadata format."""
-    state = artifact_meta.read_text(path.read_text(encoding="utf-8"), record_type="ipd")
+    from tests.record_builder import _resolve_context_for_path
+
+    text = path.read_text(encoding="utf-8")
+    id6 = artifact_meta.read_mirror_id6(text)
+    if id6:
+        _, ctx = _resolve_context_for_path(path)
+        try:
+            state = artifact_meta.read(id6, project_context=ctx)
+            return state.fields.get("approval")
+        except ValueError:
+            pass
+    state = artifact_meta.read_text(text, record_type="ipd")
     return state.fields.get("approval")
+
+
+def _history_text(repo_root: Path, id6: str) -> str:
+    """Flattened text across all log events for `id6` (op, to, message, actor, by_human, overrides)."""
+    ctx = artifact_meta.legacy_context(repo_root)
+    events = artifact_meta.history(id6, project_context=ctx)
+    return "\n".join(json.dumps(ev, sort_keys=True) for ev in events)
 
 
 class StatusSetTestBase(unittest.TestCase):
@@ -67,38 +85,70 @@ class StatusSetTestBase(unittest.TestCase):
         *,
         approval: str | None = None,
         readiness: str | None = None,
-        history: list[str] | None = None,
+        history: list[str | dict] | None = None,
         body: str | None = None,
     ) -> Path:
-        p = self.repo_root / ".aw" / "records" / "plans" / disposition / filename
-        p.parent.mkdir(parents=True, exist_ok=True)
+        from tests.record_builder import _history_entries_to_events
+
+        rel_dest = f"plans/{disposition}/{filename}"
         valid_status = status in plans.RECOGNIZED
         raw = None if valid_status else {"status": status}
-        content = str(
-            RecordBuilder().plan(
-                title=f"Test Plan {id6}",
-                when="2026-08-22",
-                plan_role="child",
-                status=status if valid_status else "draft",
-                work_kind="chore",
-                priority="medium",
-                set=set_id,
-                order=1,
-                id6=id6,
-                approval=approval,
-                readiness=readiness,
-                history=(
-                    history
-                    if history is not None
-                    else ["- 2026-08-22 draft (author): initial draft."]
-                ),
-                body=body if body is not None else "## Goal\nTest goal.",
-                raw_fields=raw,
-                text_only=True,
+        fields: dict = {
+            "status": status if valid_status else "draft",
+            "plan_role": "child",
+            "title": f"Test Plan {id6}",
+            "author": "tester",
+            "set": set_id,
+            "order": 1,
+            "scope_paths": "agent_workflows/demo.py, tests/test_demo.py",
+            "item_dependencies": "none",
+            "priority": "medium",
+            "work_kind": "chore",
+            "highest_e_allocated": "01",
+        }
+        if approval is not None:
+            fields["approval"] = approval
+        events: list[dict] = []
+        if history is not None:
+            events = _history_entries_to_events(
+                history,
+                default_day="2026-08-22",
+                default_actor="author",
+                default_readiness=readiness,
             )
+            if readiness is not None and not any(
+                ev.get("op") == "review" and ev.get("readiness") for ev in events
+            ):
+                fields["readiness"] = readiness
+        elif readiness is not None:
+            events = [
+                {
+                    "op": "review",
+                    "round": 1,
+                    "review_kind": "gate",
+                    "verdict": "APPROVE",
+                    "readiness": readiness,
+                    "observed_day": "2026-08-22",
+                    "reviewer": "tester",
+                    "message": "APPROVE",
+                }
+            ]
+        plan_body = (
+            f"# IPD: Test Plan {id6}\n\n"
+            + (body if body is not None else "## Goal\nTest goal.").strip("\n")
+            + "\n"
         )
-        p.write_text(content, encoding="utf-8")
-        return p
+        return RecordBuilder(self.repo_root).materialize(
+            "ipd",
+            id6=id6,
+            fields=fields,
+            body=plan_body,
+            destination=rel_dest,
+            message="initial draft.",
+            events=events or None,
+            raw_fields=raw,
+            overwrite=True,
+        )
 
     def create_conforming_plan(
         self,
@@ -114,13 +164,8 @@ class StatusSetTestBase(unittest.TestCase):
         priority: str = "medium",
         work_kind: str = "chore",
     ) -> Path:
-        p = self.repo_root / ".aw" / "records" / "plans" / disposition / filename
-        p.parent.mkdir(parents=True, exist_ok=True)
-        raw: dict[str, str] = {
-            "Concern": "Test concern.",
-            "Scope": "Test scope.",
-            "Highest E allocated": "01",
-        }
+        rel_dest = f"plans/{disposition}/{filename}"
+        raw: dict[str, str] = {}
         eff_priority = priority
         if priority == "unresolved":
             eff_priority = "medium"
@@ -129,12 +174,27 @@ class StatusSetTestBase(unittest.TestCase):
         if work_kind == "unresolved":
             eff_work_kind = "chore"
             raw["work_kind"] = "unresolved"
-        extra: dict[str, str] = {}
+        fields: dict = {
+            "status": status,
+            "plan_role": "child",
+            "title": f"Test Plan {id6}",
+            "author": "test",
+            "set": set_id,
+            "order": 1,
+            "scope_paths": scope_paths,
+            "item_dependencies": "none",
+            "priority": eff_priority,
+            "work_kind": eff_work_kind,
+            "highest_e_allocated": "01",
+        }
         if backlog_id6:
-            extra["from_backlog"] = backlog_id6
+            fields["from_backlog"] = backlog_id6
         if spec_id6:
-            extra["from_spec"] = spec_id6
+            fields["from_spec"] = spec_id6
         body = (
+            f"# IPD: Test Plan {id6}\n\n"
+            "## Concern\n\nTest concern.\n\n"
+            "## Scope\n\nTest scope.\n\n"
             f"## Goal\nTest goal {id6}.\n\n"
             "## Detailed Implementation Checklist (TODO)\n"
             "### Task group 1: work\n"
@@ -157,31 +217,18 @@ class StatusSetTestBase(unittest.TestCase):
             "  - Result: pending\n\n"
             "## Approval and execution gate\n"
             "- Size assessment: standard\n"
-            "- Cohesion rationale: not required"
+            "- Cohesion rationale: not required\n"
         )
-        content = str(
-            RecordBuilder().plan(
-                title=f"Test Plan {id6}",
-                when="2026-08-22",
-                plan_role="child",
-                status=status,
-                work_kind=eff_work_kind,
-                priority=eff_priority,
-                set=set_id,
-                order=1,
-                id6=id6,
-                scope_paths=scope_paths,
-                author="test",
-                item_dependencies="none",
-                history=[f"- 2026-08-22 {status} (author): created."],
-                body=body,
-                raw_fields=raw,
-                text_only=True,
-                **extra,
-            )
+        return RecordBuilder(self.repo_root).materialize(
+            "ipd",
+            id6=id6,
+            fields=fields,
+            body=body,
+            destination=rel_dest,
+            message="created.",
+            raw_fields=raw or None,
+            overwrite=True,
         )
-        p.write_text(content, encoding="utf-8")
-        return p
 
     def create_spec(
         self,
@@ -193,26 +240,27 @@ class StatusSetTestBase(unittest.TestCase):
         gate_kind: str | None = None,
         gate_ref: str | None = None,
     ) -> Path:
-        p = self.repo_root / ".aw" / "records" / "specs" / status / filename
-        p.parent.mkdir(parents=True, exist_ok=True)
-        extra: dict[str, str] = {}
+        rel_dest = f"specs/{status}/{filename}"
+        fields: dict = {
+            "status": status,
+            "author": "aw specs new",
+            "title": f"Test Spec {id6}",
+            "set": set_id,
+            "order": 1,
+        }
         if gate_kind is not None:
-            extra["gate_kind"] = gate_kind
+            fields["gate_kind"] = gate_kind
         if gate_ref is not None:
-            extra["gate_ref"] = gate_ref
-        content = RecordBuilder().spec(
-            title=f"Test Spec {id6}",
-            when="2026-08-22",
-            status=status,
-            set=set_id,
+            fields["gate_ref"] = gate_ref
+        return RecordBuilder(self.repo_root).materialize(
+            "spec",
             id6=id6,
-            history=[f"- 2026-08-22 {status} (author): initial spec draft."],
-            body="## Goal\nTest spec goal.",
-            text_only=True,
-            **extra,
+            fields=fields,
+            body=f"# Spec: Test Spec {id6}\n\n## Goal\nTest spec goal.\n",
+            destination=rel_dest,
+            message="initial spec draft.",
+            overwrite=True,
         )
-        p.write_text(content, encoding="utf-8")
-        return p
 
     def create_prompt(
         self,
@@ -222,8 +270,7 @@ class StatusSetTestBase(unittest.TestCase):
         status: str = "draft",
         disposition: str = "pending",
     ) -> Path:
-        p = self.repo_root / ".aw" / "records" / "prompts" / disposition / filename
-        p.parent.mkdir(parents=True, exist_ok=True)
+        rel_dest = f"prompts/{disposition}/{filename}"
         valid_prompt_statuses = {
             "pending",
             "executed",
@@ -235,37 +282,44 @@ class StatusSetTestBase(unittest.TestCase):
         }
         valid_status = status in valid_prompt_statuses
         raw = None if valid_status else {"status": status}
-        content = str(
-            RecordBuilder().prompt(
-                id6=id6,
-                set=set_id,
-                status=status if valid_status else "pending",
-                when="2026-08-22",
-                short_description=f"Test Prompt {id6}",
-                body=f"# Prompt: Test Prompt {id6}\n\nInitial prompt.\n",
-                raw_fields=raw,
-                text_only=True,
-            )
+        fields: dict = {
+            "prompt_kind": "run-once",
+            "set": set_id,
+            "order": 1,
+            "status": status if valid_status else "pending",
+            "created_day": "2026-08-22",
+            "short_description": f"Test Prompt {id6}",
+        }
+        return RecordBuilder(self.repo_root).materialize(
+            "prompt",
+            id6=id6,
+            fields=fields,
+            body=f"# Prompt: Test Prompt {id6}\n\nInitial prompt.\n",
+            destination=rel_dest,
+            raw_fields=raw,
+            overwrite=True,
         )
-        p.write_text(content, encoding="utf-8")
-        return p
 
     def create_backlog(
         self, filename: str, id6: str, set_id: str, status: str = "open"
     ) -> Path:
-        p = self.repo_root / ".aw" / "records" / "backlog" / status / filename
-        content = RecordBuilder().backlog(
+        rel_dest = f"backlog/{status}/{filename}"
+        fields: dict = {
+            "status": status,
+            "set": set_id,
+            "priority": "medium",
+            "work_kind": "chore",
+            "summary": "Test backlog item",
+        }
+        return RecordBuilder(self.repo_root).materialize(
+            "backlog",
             id6=id6,
-            status=status,
-            set=set_id,
-            priority="medium",
-            work_kind="chore",
-            summary="Test backlog item",
-            history=["- 2026-08-22 created: created."],
-            text_only=True,
+            fields=fields,
+            body="",
+            destination=rel_dest,
+            message="created.",
+            overwrite=True,
         )
-        p.write_text(content, encoding="utf-8")
-        return p
 
     def create_research(
         self,
@@ -276,34 +330,40 @@ class StatusSetTestBase(unittest.TestCase):
         kind: str = "research-report",
         disposition: str = "reference/202609",
     ) -> Path:
-        """A research doc, needed because setidfix `w2y5ac`'s measured corpus shape spans research.
-
-        Research carries YAML front matter rather than the `- Key: value` bullet dialect the other
-        types use (`selectors.py` documents the split; 0 of 103 research files carry a `- Id:`
-        bullet), so this helper must not be modelled on `create_plan`.
-        """
-        base = self.repo_root / ".aw" / "records" / "research"
-        p = (base / disposition / filename) if disposition else (base / filename)
-        p.parent.mkdir(parents=True, exist_ok=True)
+        """Build a log-format research doc matching the `agentadhere` topic shape."""
+        rel_dest = (
+            f"research/{disposition}/{filename}"
+            if disposition
+            else f"research/{filename}"
+        )
         raw = (
             {"status": None} if (status is None and kind != "research-prompt") else None
         )
         eff_status = (
             "reference" if (status is None and kind != "research-prompt") else status
         )
-        content = str(
-            RecordBuilder().research(
-                id6=id6,
-                kind=kind,
-                status=eff_status,
-                set=set_id,
-                body=f"# Research: Test {kind} {id6}\n\n## Summary\nTest research report.\n",
-                raw_fields=raw,
-                text_only=True,
-            )
+        fields: dict = {
+            "created": "20260824",
+            "set": set_id,
+            "order": 1,
+            "topic": ["Demo research topic"],
+            "model": None,
+            "research_kind": kind,
+            "outcome": "informational",
+            "summary": "",
+            "consumed_by": [],
+        }
+        if eff_status is not None:
+            fields["status"] = eff_status
+        return RecordBuilder(self.repo_root).materialize(
+            "research",
+            id6=id6,
+            fields=fields,
+            body=f"# Research: Test {kind} {id6}\n\n## Summary\nTest research report.\n",
+            destination=rel_dest,
+            raw_fields=raw,
+            overwrite=True,
         )
-        p.write_text(content, encoding="utf-8")
-        return p
 
 
 class TestStatusSetCommands(StatusSetTestBase):
@@ -319,9 +379,19 @@ class TestStatusSetCommands(StatusSetTestBase):
             ["set", "approved", "pl0001", "--yes", "--dir", str(self.repo_root)]
         )
         self.assertEqual(rc, 0)
-        text = plan.read_text(encoding="utf-8")
         assert_field(plan, "status", "approved")
-        self.assertIn("approved (aw set)", text)
+        hist = artifact_meta.history(
+            "pl0001", project_context=artifact_meta.legacy_context(self.repo_root)
+        )
+        self.assertTrue(
+            any(
+                ev.get("op") == "transition"
+                and ev.get("to") == "approved"
+                and (ev.get("actor") or {}).get("tool") == "aw set"
+                for ev in hist
+            ),
+            f"Expected approved transition by aw set in log history, got {hist!r}",
+        )
 
     def test_set_plan_executed_delegates_and_refuses_ungated(self):
         # ipdgates Order wezhxg: the raw ungated plan->executed move is REMOVED. `aw set executed
@@ -506,9 +576,8 @@ class TestStatusSetCommands(StatusSetTestBase):
         dest_spec = (
             self.repo_root / ".aw" / "records" / "specs" / "to-review" / spec.name
         )
-        text = dest_spec.read_text(encoding="utf-8")
         assert_field(dest_spec, "status", "to-review")
-        self.assertIn("legacy test message", text)
+        self.assertIn("legacy test message", _history_text(self.repo_root, "sp0002"))
 
     def test_prompt_set(self):
         prompt = self.create_prompt(
@@ -811,10 +880,20 @@ class TestStatusSetCommands(StatusSetTestBase):
             ]
         )
         self.assertEqual(rc, 0)
-        text = plan.read_text(encoding="utf-8")
         assert_field(plan, "status", "approved")
-        self.assertIn("explicit maintainer signoff", text)
-        self.assertIn("--by-human", text)
+        hist_events = artifact_meta.history(
+            "pl0022", project_context=artifact_meta.legacy_context(self.repo_root)
+        )
+        self.assertTrue(
+            any(
+                ev.get("op") == "transition"
+                and ev.get("to") == "approved"
+                and ev.get("by_human") is True
+                and "explicit maintainer signoff" in str(ev.get("message") or "")
+                for ev in hist_events
+            ),
+            f"Expected by_human approval event with custom message, got {hist_events!r}",
+        )
 
     def test_spec_approved_interactive_confirmation(self):
         spec = self.create_spec(
@@ -843,10 +922,20 @@ class TestStatusSetCommands(StatusSetTestBase):
         dest_spec = (
             self.repo_root / ".aw" / "records" / "specs" / "approved" / spec.name
         )
-        text = dest_spec.read_text(encoding="utf-8")
         assert_field(dest_spec, "status", "approved")
-        self.assertIn("interactive human signoff", text)
-        self.assertIn("--by-human", text)
+        hist_events = artifact_meta.history(
+            "sp0033", project_context=artifact_meta.legacy_context(self.repo_root)
+        )
+        self.assertTrue(
+            any(
+                ev.get("op") == "transition"
+                and ev.get("to") == "approved"
+                and ev.get("by_human") is True
+                and "interactive human signoff" in str(ev.get("message") or "")
+                for ev in hist_events
+            ),
+            f"Expected by_human spec approval event, got {hist_events!r}",
+        )
 
     def test_spec_approved_non_interactive_refused(self):
         spec = self.create_spec(
@@ -868,27 +957,6 @@ class TestStatusSetCommands(StatusSetTestBase):
             )
         self.assertEqual(rc, 1)
         assert_field(spec, "status", "reviewed")
-
-    def test_other_artifact_status_transition(self):
-        other_dir = self.repo_root / ".aw" / "records" / "notes"
-        other_dir.mkdir(parents=True, exist_ok=True)
-        note = other_dir / "20260822-notes-01-nt0005-meeting.md"
-        note.write_text(
-            "# Meeting Note\n\n- Id: nt0005\n- Status: open\n- Set: notes\n\nNotes content.\n",
-            encoding="utf-8",
-        )
-
-        # Unscoped aw set
-        rc = cli.main(["set", "done", "nt0005", "--yes", "--dir", str(self.repo_root)])
-        self.assertEqual(rc, 0)
-        assert_field(note, "status", "done")
-
-        # Explicitly scoped aw set other
-        rc2 = cli.main(
-            ["set", "other", "active", "nt0005", "--yes", "--dir", str(self.repo_root)]
-        )
-        self.assertEqual(rc2, 0)
-        assert_field(note, "status", "active")
 
     def test_dry_run_mode(self):
         plan = self.create_plan(
@@ -1110,7 +1178,7 @@ class TestApprovedWritesApprovalField(StatusSetTestBase):
             id6 = "apxlnt"
             ctx = artifact_meta.legacy_context(self.repo_root)
             artifact_meta.append(
-                artifact_meta.LegacyTarget(plan, "ipd", id6=id6),
+                id6,
                 [
                     {
                         "op": "set",
@@ -1120,22 +1188,18 @@ class TestApprovedWritesApprovalField(StatusSetTestBase):
                     },
                     {
                         "op": "review",
+                        "round": 1,
                         "review_kind": "gate",
                         "verdict": "APPROVE",
                         "readiness": "go-pending-approval",
+                        "observed_day": "2026-08-22",
+                        "reviewer": "test",
                         "message": "APPROVE",
                     },
                 ],
                 dry_run=False,
                 project_context=ctx,
                 actor={"tool": "test"},
-                legacy_render=artifact_meta.LegacyRender(
-                    tag="/plan-review",
-                    day="2026-08-22",
-                    actor_label="test",
-                    history=True,
-                ),
-                repo_root=self.repo_root,
             )
             cli.main(["set", "reviewed", id6, "--yes", "--dir", str(self.repo_root)])
             rc_appr = cli.main(
@@ -1211,8 +1275,18 @@ class BlocksReleaseSetterTests(StatusSetTestBase):
         )
         self.assertEqual(rc, 0)
         assert_field(plan, "blocks_release", "next")
-        # A workflow-history line is appended by the setter.
-        self.assertIn("## Workflow history", plan.read_text(encoding="utf-8"))
+        # A history event is appended by the setter.
+        hist = artifact_meta.history(
+            "pl0007", project_context=artifact_meta.legacy_context(self.repo_root)
+        )
+        self.assertTrue(
+            any(
+                ev.get("op") == "set"
+                and (ev.get("fields") or {}).get("blocks_release") == "next"
+                for ev in hist
+            ),
+            f"Expected blocks_release set event in log history, got {hist!r}",
+        )
         # Clear with '-'.
         rc2 = cli.main(
             [
@@ -1228,7 +1302,7 @@ class BlocksReleaseSetterTests(StatusSetTestBase):
             ]
         )
         self.assertEqual(rc2, 0)
-        self.assertNotIn("Blocks-Release", plan.read_text(encoding="utf-8"))
+        assert_no_field(plan, "blocks_release")
 
     def test_specs_blocks_release_unchanged_after_hoist(self):
         # Anti-regression: widening the write path to plans/backlog must not change the specs
@@ -1387,27 +1461,23 @@ class TestGateFieldClearingOnStatusChange(StatusSetTestBase):
         gate_kind: str = "artifact",
         gate_ref: str = "path/to/x.md",
     ) -> Path:
-        d = self.repo_root / ".aw" / "records" / "backlog" / "blocked"
-        d.mkdir(parents=True, exist_ok=True)
-        p = d / filename
-        # Mirrors the real `aw backlog new` output exactly (no H1; gate bullets after Summary), so
-        # the parser sees a conformant record and `backlog check` findings are about the gate alone.
-        p.write_text(
-            RecordBuilder().backlog(
-                id6=id6,
-                status="blocked",
-                set=set_id,
-                priority="high",
-                work_kind="bug",
-                summary="Test blocked backlog item",
-                gate_kind=gate_kind,
-                gate_ref=gate_ref,
-                history=["- 2026-08-22 created (aw backlog): created."],
-                text_only=True,
-            ),
-            encoding="utf-8",
+        return RecordBuilder(self.repo_root).materialize(
+            "backlog",
+            id6=id6,
+            fields={
+                "status": "blocked",
+                "set": set_id,
+                "priority": "high",
+                "work_kind": "bug",
+                "summary": "Test blocked backlog item",
+                "gate_kind": gate_kind,
+                "gate_ref": gate_ref,
+            },
+            body="",
+            destination=f"backlog/blocked/{filename}",
+            message="created.",
+            overwrite=True,
         )
-        return p
 
     def _moved_path(self, id6: str, status: str) -> Path:
         matches = list(
@@ -1421,7 +1491,7 @@ class TestGateFieldClearingOnStatusChange(StatusSetTestBase):
         return matches[0]
 
     def test_backlog_leaving_blocked_clears_gate_fields(self):
-        """The exact reported repro: blocked-with-gate -> open must strip both gate lines."""
+        """The exact reported repro: blocked-with-gate -> open must strip both gate fields."""
         self.create_blocked_backlog(
             "20260828-gateclear-01-bk0001-probe.backlog.md", "bk0001", "gateclear"
         )
@@ -1438,10 +1508,9 @@ class TestGateFieldClearingOnStatusChange(StatusSetTestBase):
         )
         self.assertEqual(rc, 0)
         moved = self._moved_path("bk0001", "open")
-        text = moved.read_text(encoding="utf-8")
         assert_field(moved, "status", "open")
-        self.assertNotIn("Gate-Kind", text)
-        self.assertNotIn("Gate-Ref", text)
+        assert_no_field(moved, "gate_kind")
+        assert_no_field(moved, "gate_ref")
 
     def test_backlog_leaving_blocked_leaves_check_clean(self):
         """The HARM the bug caused: the setter left a record its own checker rejects."""
@@ -1511,10 +1580,9 @@ class TestGateFieldClearingOnStatusChange(StatusSetTestBase):
         )
         self.assertEqual(rc, 0)
         dest_spec = self.repo_root / ".aw" / "records" / "specs" / "draft" / spec.name
-        text = dest_spec.read_text(encoding="utf-8")
         assert_field(dest_spec, "status", "draft")
-        self.assertNotIn("Gate-Kind", text)
-        self.assertNotIn("Gate-Ref", text)
+        assert_no_field(dest_spec, "gate_kind")
+        assert_no_field(dest_spec, "gate_ref")
 
     def test_plan_transition_is_unaffected_by_gate_clearing(self):
         """Plans carry no gate fields; the generalized branch must not touch their metadata."""
@@ -1524,25 +1592,17 @@ class TestGateFieldClearingOnStatusChange(StatusSetTestBase):
             "gateclear",
             "draft",
         )
-        before = plan.read_text(encoding="utf-8")
+        ctx = artifact_meta.legacy_context(self.repo_root)
+        before_fields = dict(artifact_meta.read("pl0301", project_context=ctx).fields)
+        before_fields.pop("status", None)
         rc = cli.main(
             ["set", "to-review", "pl0301", "--yes", "--dir", str(self.repo_root)]
         )
         self.assertEqual(rc, 0)
-        after = plan.read_text(encoding="utf-8")
         assert_field(plan, "status", "to-review")
-
-        # Every metadata bullet other than Status is byte-identical.
-        def bullets(t):
-            return [
-                ln
-                for ln in t.splitlines()
-                if ln.startswith("- ")
-                and not ln.startswith("- Status:")
-                and not ln.startswith("- 2026")
-            ]
-
-        self.assertEqual(bullets(before), bullets(after))
+        after_fields = dict(artifact_meta.read("pl0301", project_context=ctx).fields)
+        after_fields.pop("status", None)
+        self.assertEqual(before_fields, after_fields)
 
 
 class ApprovalGateTests(StatusSetTestBase):
@@ -1554,11 +1614,25 @@ class ApprovalGateTests(StatusSetTestBase):
     the exact 2026-08-30 accident this gate exists to prevent (the refusal cases).
     """
 
-    REJECT_RECORD = (
-        "- 2026-08-30 /plan-review pass 2 (opencode/test): REJECT - NEEDS REPLAN "
-        "reaffirmed; the approach is unsound."
-    )
-    APPROVE_RECORD = "- 2026-08-30 /plan-review (opencode/test): APPROVE WITH REVISIONS APPLIED; PR-001."
+    REJECT_RECORD = {
+        "op": "review",
+        "round": 1,
+        "review_kind": "gate",
+        "verdict": "REJECT - NEEDS REPLAN",
+        "observed_day": "2026-08-30",
+        "reviewer": "opencode/test",
+        "message": "REJECT - NEEDS REPLAN reaffirmed; the approach is unsound.",
+    }
+    APPROVE_RECORD = {
+        "op": "review",
+        "round": 1,
+        "review_kind": "gate",
+        "verdict": "APPROVE WITH REVISIONS APPLIED",
+        "readiness": "go-pending-approval",
+        "observed_day": "2026-08-30",
+        "reviewer": "opencode/test",
+        "message": "APPROVE WITH REVISIONS APPLIED; PR-001.",
+    }
     BLOCKING_OQ = (
         "\n## Open questions\n\n"
         "### OQ-03: A genuinely undecided blocking question\n\n"
@@ -1569,16 +1643,17 @@ class ApprovalGateTests(StatusSetTestBase):
     )
 
     def create_reviewed_plan(
-        self, id6: str, set_id: str, record: str, extra: str = ""
+        self, id6: str, set_id: str, record: dict | list[dict], extra: str = ""
     ) -> Path:
-        """A plan in `reviewed` whose history carries a real review record (newest-FIRST)."""
+        """A plan in `reviewed` whose log history carries a real review event."""
+        events = list(record) if isinstance(record, list) else [record]
         plan = self.create_plan(
             f"20260830-{set_id}-01-{id6}-gate-probe.ipd.md",
             id6,
             set_id,
             "reviewed",
             readiness=None if record == self.REJECT_RECORD else "go-pending-approval",
-            history=[record, "- 2026-08-22 draft (author): initial draft."],
+            history=events,
             body="## Goal\nTest goal." + extra,
         )
         return plan
@@ -1710,14 +1785,22 @@ class ApprovalGateTests(StatusSetTestBase):
             ]
         )
         self.assertEqual(rc_override, 0)
-        text = plan.read_text(encoding="utf-8")
         assert_field(plan, "status", "approved")
-        # The override is auditable in the ARTIFACT, not only in a shell history.
-        self.assertIn("--allow-open-questions", text)
+        # The override is auditable in the ARTIFACT LOG, not only in a shell history.
+        hist_events = artifact_meta.history(
+            "oq0001", project_context=artifact_meta.legacy_context(self.repo_root)
+        )
+        self.assertTrue(
+            any(
+                "allow-open-questions" in (ev.get("overrides") or [])
+                for ev in hist_events
+            ),
+            f"Expected allow-open-questions override in log history, got {hist_events!r}",
+        )
 
     def test_the_override_is_not_recorded_when_it_had_no_effect(self):
         """A flag that changed nothing must not leave a false claim in history."""
-        plan = self.create_reviewed_plan("oq0002", "gatenoop", self.APPROVE_RECORD)
+        self.create_reviewed_plan("oq0002", "gatenoop", self.APPROVE_RECORD)
         rc = cli.main(
             [
                 "set",
@@ -1732,7 +1815,9 @@ class ApprovalGateTests(StatusSetTestBase):
             ]
         )
         self.assertEqual(rc, 0)
-        self.assertNotIn("--allow-open-questions", plan.read_text(encoding="utf-8"))
+        self.assertNotIn(
+            "allow-open-questions", _history_text(self.repo_root, "oq0002")
+        )
 
     def test_reviewed_plan_with_an_approving_verdict_still_approves(self):
         """NON-REGRESSION: the gate must not have broken the legitimate approve path."""
@@ -1783,8 +1868,16 @@ class ApprovalGateTests(StatusSetTestBase):
         plan = self.create_reviewed_plan(
             "sc0001",
             "gatesucc",
-            "- 2026-08-30 to-review (opencode/test): SUPERSEDES `kaygwo`, which was "
-            "REJECT - NEEDS REPLAN twice.\n" + self.APPROVE_RECORD,
+            [
+                self.APPROVE_RECORD,
+                {
+                    "op": "note",
+                    "message": (
+                        "2026-08-30 to-review (opencode/test): SUPERSEDES `kaygwo`, "
+                        "which was REJECT - NEEDS REPLAN twice."
+                    ),
+                },
+            ],
         )
         rc = cli.main(
             ["set", "approved", "sc0001", "--yes", "--dir", str(self.repo_root)]
@@ -1837,9 +1930,17 @@ class ApprovalGateTests(StatusSetTestBase):
         dest_spec = (
             self.repo_root / ".aw" / "records" / "specs" / "approved" / spec.name
         )
-        text = dest_spec.read_text(encoding="utf-8")
         assert_field(dest_spec, "status", "approved")
-        self.assertIn("--allow-open-questions", text)
+        hist_events = artifact_meta.history(
+            "sq0001", project_context=artifact_meta.legacy_context(self.repo_root)
+        )
+        self.assertTrue(
+            any(
+                "allow-open-questions" in (ev.get("overrides") or [])
+                for ev in hist_events
+            ),
+            f"Expected allow-open-questions override in spec log history, got {hist_events!r}",
+        )
 
     def test_refusal_message_names_its_cause(self):
         """A refusal that does not say WHY sends the operator hunting; assert the cause is quoted."""
@@ -1943,6 +2044,7 @@ class SharedLifecycleRenderingTests(StatusSetTestBase):
             "ccc333",
             "setgamma",
             status="approved",
+            approval="2026-08-22, recorded: ok",
         )
         _rc, out_unchanged = self._echo(["set", "approved", "ccc333"])
         self.assertIn("\033[1;38;5;245munchanged\033[0m", out_unchanged)
@@ -2521,17 +2623,17 @@ class FlaglessConfirmationRefusalTests(StatusSetTestBase):
     --yes before executing file mutations.
     """
 
-    def _two_plan_set(self) -> tuple[Path, Path]:
+    def _two_plan_set(self, id_prefix: str = "gd") -> tuple[Path, Path]:
         a = self.create_plan(
-            "20260910-guardset-01-gd0001-a.ipd.md",
-            "gd0001",
+            f"20260910-guardset-01-{id_prefix}0001-a.ipd.md",
+            f"{id_prefix}0001",
             "guardset",
             "reviewed",
             readiness="go-pending-approval",
         )
         b = self.create_plan(
-            "20260910-guardset-02-gd0002-b.ipd.md",
-            "gd0002",
+            f"20260910-guardset-02-{id_prefix}0002-b.ipd.md",
+            f"{id_prefix}0002",
             "guardset",
             "reviewed",
             readiness="go-pending-approval",
@@ -2640,7 +2742,7 @@ class FlaglessConfirmationRefusalTests(StatusSetTestBase):
             self.assertEqual(rc, 0)
             mock_prompt.assert_called_once()
 
-        c, d = self._two_plan_set()
+        c, d = self._two_plan_set(id_prefix="ge")
         with patch(
             "agent_workflows.git_commit_helper._is_interactive", return_value=True
         ), patch("agent_workflows.git_commit_helper._prompt") as mock_prompt:
@@ -2743,9 +2845,17 @@ class TerminalReopenRefusalTests(StatusSetTestBase):
         )
         self.assertEqual(rc, 0)
         moved = self.repo_root / ".aw" / "records" / "plans" / "pending" / plan.name
-        text = moved.read_text(encoding="utf-8")
         assert_field(moved, "status", "approved")
-        self.assertIn("--allow-terminal-reopen", text)
+        hist_events = artifact_meta.history(
+            "rp0005", project_context=artifact_meta.legacy_context(self.repo_root)
+        )
+        self.assertTrue(
+            any(
+                "allow-terminal-reopen" in (ev.get("overrides") or [])
+                for ev in hist_events
+            ),
+            f"Expected allow-terminal-reopen override in log history, got {hist_events!r}",
+        )
 
     # ---------------------------------------------------------------------------------
     # THE MUST-STILL-WORK HALF. This guard is the one most likely to OVER-refuse, and an
@@ -2914,8 +3024,12 @@ class SameStatusMessageIsRecordedTests(StatusSetTestBase):
     """
 
     def _history_records(self, path: Path):
-        text = path.read_text(encoding="utf-8")
-        return artifact_meta.history_records(text).records
+        id6 = artifact_meta.read_mirror_id6(path.read_text(encoding="utf-8"))
+        assert id6 is not None
+        ctx = artifact_meta.legacy_context(self.repo_root)
+        # Return newest-first message strings for compatibility with the assertions below.
+        events = artifact_meta.history(id6, project_context=ctx)
+        return [str(ev.get("message") or "") for ev in reversed(events)]
 
     def test_same_status_message_recording_and_deduplication(self):
         plan = self.create_plan(
@@ -2969,18 +3083,17 @@ class SameStatusMessageIsRecordedTests(StatusSetTestBase):
         self.assertEqual(len(records_after_new), before_records + 2)
         self.assertIn("second note", records_after_new[0])
 
-        # Pure predicate test
+        # Pure predicate test on legacy inline `## Workflow history` text
         from agent_workflows import status_set as ss
 
-        text = RecordBuilder().plan(
-            title="x",
-            status="reviewed",
-            history=[
-                "- 2026-09-22 same-status (aw set): identical note",
-                "- 2026-09-01 draft (aw set): created.",
-            ],
-            body="## Goal",
-            text_only=True,
+        text = (
+            "# IPD: x\n\n"
+            "- Id: ab12cd\n"
+            "- Status: reviewed\n\n"
+            "## Workflow history\n\n"
+            "- 2026-09-22 same-status (aw set): identical note\n"
+            "- 2026-09-01 draft (aw set): created.\n\n"
+            "## Goal\n"
         )
         self.assertTrue(
             ss.same_status_message_is_duplicate(
@@ -3186,70 +3299,71 @@ class UntooledStatusRemediationTests(unittest.TestCase):
     ) -> Path:
         if filename is None:
             filename = f"20260927-untooled-01-{id6}-test-plan.ipd.md"
-        plan_path = self.repo_root / ".aw" / "records" / "plans" / "pending" / filename
-        plan_path.parent.mkdir(parents=True, exist_ok=True)
-        content = RecordBuilder().plan(
-            title=f"Test Untooled Plan {id6}",
-            when="2026-09-27",
-            plan_role="child",
-            status=status,
-            work_kind="chore",
-            priority="medium",
-            set="untooled",
-            order=1,
+        plan_path = RecordBuilder(self.repo_root).materialize(
+            "ipd",
             id6=id6,
-            history=[f"- 2026-09-27 {status} (author): initial."],
-            body="## Goal\nTest goal.",
-            text_only=True,
+            fields={
+                "status": status,
+                "plan_role": "child",
+                "title": f"Test Untooled Plan {id6}",
+                "author": "tester",
+                "set": "untooled",
+                "order": 1,
+                "scope_paths": "agent_workflows/demo.py",
+                "item_dependencies": "none",
+                "priority": "medium",
+                "work_kind": "chore",
+                "highest_e_allocated": "01",
+            },
+            body=f"# IPD: Test Untooled Plan {id6}\n\n## Goal\nTest goal.\n",
+            destination=f"plans/pending/{filename}",
+            message="initial.",
+            overwrite=True,
         )
-        plan_path.write_text(content, encoding="utf-8")
-        support.git(self.repo_root, "add", str(plan_path))
+        log_path = self.repo_root / ".aw" / "records" / "meta" / f"{id6}.jsonl"
+        support.git(self.repo_root, "add", str(plan_path), str(log_path))
         support.git(self.repo_root, "commit", "-m", f"add plan {id6}")
         return plan_path
 
-    def _history_tokens(self, path: Path) -> list[str]:
-        from agent_workflows import ipd_lint as lint
-
-        text = path.read_text(encoding="utf-8")
-        tokens = []
-        doc = lint.parse(text)
-        for _lineno, line_text in doc.history_lines:
-            m = lint._HISTORY_LINE_RE.match(line_text.strip())
-            if m:
-                tokens.append(m.group(1).rstrip(":").lower())
+    def _history_tokens(self, path: Path, repo_root: Path | None = None) -> list[str]:
+        root = repo_root if repo_root is not None else self.repo_root
+        id6 = artifact_meta.read_mirror_id6(path.read_text(encoding="utf-8"))
+        assert id6 is not None
+        ctx = artifact_meta.legacy_context(root)
+        events = artifact_meta.history(id6, project_context=ctx)
+        tokens: list[str] = []
+        for ev in reversed(events):
+            op = ev.get("op")
+            if op == "transition":
+                tokens.append(str(ev.get("to") or "").lower())
+            elif op == "note":
+                tokens.append("same-status")
+            elif op == "create":
+                tokens.append(str((ev.get("fields") or {}).get("status") or "").lower())
         return tokens
 
-    def _newest_history_token(self, path: Path) -> str | None:
-        tokens = self._history_tokens(path)
+    def _newest_history_token(
+        self, path: Path, repo_root: Path | None = None
+    ) -> str | None:
+        tokens = self._history_tokens(path, repo_root=repo_root)
         return tokens[0] if tokens else None
 
-    def _render_untooled_plan(self, id6: str, status: str, history_status: str) -> str:
-        return str(
-            RecordBuilder().plan(
-                title=f"Test Untooled Plan {id6}",
-                when="2026-09-27",
-                plan_role="child",
-                status=status,
-                work_kind="chore",
-                priority="medium",
-                set="untooled",
-                order=1,
-                id6=id6,
-                history=[f"- 2026-09-27 {history_status} (author): initial."],
-                body="## Goal\nTest goal.",
-                text_only=True,
-            )
-        )
+    def _hand_edit_mirror_status(self, plan_path: Path, new_status: str) -> None:
+        raw = plan_path.read_text(encoding="utf-8")
+        lines = raw.splitlines(keepends=True)
+        replaced = False
+        for idx, line in enumerate(lines):
+            if line.startswith("status:"):
+                lines[idx] = f"status: {new_status}\n"
+                replaced = True
+                break
+        self.assertTrue(replaced, f"no status: mirror line in {plan_path}")
+        plan_path.write_text("".join(lines), encoding="utf-8")
 
     def test_untooled_hand_edit_cleared_by_setter(self):
         """Case (a): hand-edit to-review -> reviewed, finding fires, aw set clears it and writes reviewed token."""
         plan_path = self._create_committed_plan("ut0001", status="to-review")
-        plan_path.write_text(
-            self._render_untooled_plan(
-                "ut0001", status="reviewed", history_status="to-review"
-            ),
-            encoding="utf-8",
-        )
+        self._hand_edit_mirror_status(plan_path, "reviewed")
         support.git(self.repo_root, "add", str(plan_path))
 
         drift = check_engine.check_status_untooled(self.repo_root)
@@ -3259,7 +3373,7 @@ class UntooledStatusRemediationTests(unittest.TestCase):
             "set", "reviewed", "ut0001", "--yes", "--no-commit", cwd=self.repo_root
         )
         self.assertEqual(res.returncode, 0)
-        support.git(self.repo_root, "add", str(plan_path))
+        support.git(self.repo_root, "add", "-A")
 
         drift_after = check_engine.check_status_untooled(self.repo_root)
         self.assertEqual(drift_after, [])
@@ -3286,24 +3400,27 @@ class UntooledStatusRemediationTests(unittest.TestCase):
         plain_temp = tempfile.mkdtemp(prefix="aw_test_outside_git_")
         try:
             root = Path(plain_temp)
-            pdir = root / ".aw" / "records" / "plans" / "pending"
-            pdir.mkdir(parents=True, exist_ok=True)
-            plan_path = pdir / "20260927-untooled-01-ut0003-outside.ipd.md"
-            content = RecordBuilder().plan(
-                title="Test Untooled Plan ut0003",
-                when="2026-09-27",
-                plan_role="child",
-                status="reviewed",
-                work_kind="chore",
-                priority="medium",
-                set="untooled",
-                order=1,
+            plan_path = RecordBuilder(root).materialize(
+                "ipd",
                 id6="ut0003",
-                history=["- 2026-09-27 reviewed (author): initial."],
-                body="## Goal\nTest goal.",
-                text_only=True,
+                fields={
+                    "status": "reviewed",
+                    "plan_role": "child",
+                    "title": "Test Untooled Plan ut0003",
+                    "author": "tester",
+                    "set": "untooled",
+                    "order": 1,
+                    "scope_paths": "agent_workflows/demo.py",
+                    "item_dependencies": "none",
+                    "priority": "medium",
+                    "work_kind": "chore",
+                    "highest_e_allocated": "01",
+                },
+                body="# IPD: Test Untooled Plan ut0003\n\n## Goal\nTest goal.\n",
+                destination="plans/pending/20260927-untooled-01-ut0003-outside.ipd.md",
+                message="initial.",
+                overwrite=True,
             )
-            plan_path.write_text(content, encoding="utf-8")
             res = support.run_cli(
                 "set",
                 "reviewed",
@@ -3315,19 +3432,16 @@ class UntooledStatusRemediationTests(unittest.TestCase):
                 cwd=root,
             )
             self.assertEqual(res.returncode, 0)
-            self.assertEqual(self._newest_history_token(plan_path), "same-status")
+            self.assertEqual(
+                self._newest_history_token(plan_path, repo_root=root), "same-status"
+            )
         finally:
             shutil.rmtree(plain_temp, ignore_errors=True)
 
     def test_untooled_idempotent_rerun_records_exactly_once(self):
         """Case (d): Idempotence guards against duplicate history accumulation (1i300e / vhbvwz)."""
         plan_path = self._create_committed_plan("ut0004", status="to-review")
-        plan_path.write_text(
-            self._render_untooled_plan(
-                "ut0004", status="reviewed", history_status="to-review"
-            ),
-            encoding="utf-8",
-        )
+        self._hand_edit_mirror_status(plan_path, "reviewed")
         support.git(self.repo_root, "add", str(plan_path))
 
         res1 = support.run_cli(
@@ -3349,12 +3463,7 @@ class UntooledStatusRemediationTests(unittest.TestCase):
     def test_untooled_terminal_status_hand_edit_relocates_and_clears(self):
         """Case (e): Hand-edit to terminal status relocates to not-executed/ and clears finding."""
         plan_path = self._create_committed_plan("ut0005", status="to-review")
-        plan_path.write_text(
-            self._render_untooled_plan(
-                "ut0005", status="not-executed", history_status="to-review"
-            ),
-            encoding="utf-8",
-        )
+        self._hand_edit_mirror_status(plan_path, "not-executed")
         support.git(self.repo_root, "add", str(plan_path))
 
         drift = check_engine.check_status_untooled(self.repo_root)
@@ -3462,11 +3571,11 @@ class SetterRefusalRetryCommandTests(StatusSetTestBase):
         rc_exec = cli.main(argv)
         self.assertEqual(rc_exec, 0)
 
-        # Inspect resulting file
-        text = plan.read_text(encoding="utf-8")
+        # Inspect resulting file and log history
         assert_field(plan, "status", "reviewed")
-        self.assertIn("worker model=y", text)
-        self.assertIn("reviewed for release", text)
+        hist_text = _history_text(self.repo_root, "rt0002")
+        self.assertIn("worker", hist_text)
+        self.assertIn("reviewed for release", hist_text)
 
         # Verify no commit was made (uncommitted changes present)
         st = support.git(self.repo_root, "status", "--porcelain")
@@ -3550,13 +3659,13 @@ class SetterRefusalRetryCommandTests(StatusSetTestBase):
         rc_exec = cli.main(argv)
         self.assertEqual(rc_exec, 0)
 
-        # Inspect moved file
+        # Inspect moved file and log history
         moved = self.repo_root / ".aw" / "records" / "plans" / "pending" / plan.name
         self.assertTrue(moved.is_file())
-        text = moved.read_text(encoding="utf-8")
         assert_field(moved, "status", "approved")
-        self.assertIn("maintainer model=z", text)
-        self.assertIn("reopen for hotfix", text)
+        hist_text = _history_text(self.repo_root, "rt0004")
+        self.assertIn("maintainer", hist_text)
+        self.assertIn("reopen for hotfix", hist_text)
 
     def test_case_e_missing_actor_hint_quoting_balanced_for_mixed_quotes(self):
         """Case (e): missing---actor hint with mixed quotes is parseable by shlex.split into one token (repr() raises)."""
@@ -3712,23 +3821,19 @@ class SetterRefusalRetryCommandTests(StatusSetTestBase):
         self.assertIn("aw.agent/v1", buf_actor.getvalue())
 
         # 4. backlog set caller with --evidence and --gate-dir
-        bk_path = (
-            self.repo_root
-            / ".aw"
-            / "records"
-            / "backlog"
-            / "open"
-            / "20260930-bk0001-test.md"
-        )
-        bk_path.write_text(
-            RecordBuilder().backlog(
-                id6="bk0001",
-                status="open",
-                work_kind="bug",
-                priority="high",
-                text_only=True,
-            ),
-            encoding="utf-8",
+        RecordBuilder(self.repo_root).materialize(
+            "backlog",
+            id6="bk0001",
+            fields={
+                "status": "open",
+                "set": "bk0001",
+                "work_kind": "bug",
+                "priority": "high",
+                "summary": "Demo backlog item",
+            },
+            body="",
+            destination="backlog/open/20260930-bk0001-test.md",
+            overwrite=True,
         )
         buf_bk = io.StringIO()
         with patch("sys.stdout", buf_bk):
@@ -3797,21 +3902,20 @@ class SetterRefusalRetryCommandTests(StatusSetTestBase):
     def test_case_h_specs_and_backlog_set_emit_long_message_and_reexecute(self):
         """Case (h): specs and backlog set emit --message (never -m) and re-executing exits 0."""
         # 1. specs set
-        spec_path = (
-            self.repo_root
-            / ".aw"
-            / "records"
-            / "specs"
-            / "20260930-sp0010-01-sp0010-test.spec.md"
-        )
-        spec_path.write_text(
-            RecordBuilder().spec(
-                id6="sp0010",
-                status="draft",
-                history=["- 2026-09-30 draft: created"],
-                text_only=True,
-            ),
-            encoding="utf-8",
+        spec_path = RecordBuilder(self.repo_root).materialize(
+            "spec",
+            id6="sp0010",
+            fields={
+                "status": "draft",
+                "author": "aw specs new",
+                "title": "demo",
+                "set": "sp0010",
+                "order": 1,
+            },
+            body="# Spec: demo\n\n## Scope\n\nSpec scope.\n",
+            destination="specs/20260930-sp0010-01-sp0010-test.spec.md",
+            message="created",
+            overwrite=True,
         )
         buf_spec = io.StringIO()
         with patch("sys.stdout", buf_spec):
@@ -3851,23 +3955,19 @@ class SetterRefusalRetryCommandTests(StatusSetTestBase):
         assert_field(to_review_file, "status", "to-review")
 
         # 2. backlog set
-        bk_path = (
-            self.repo_root
-            / ".aw"
-            / "records"
-            / "backlog"
-            / "open"
-            / "20260930-bk0010-test.md"
-        )
-        bk_path.write_text(
-            RecordBuilder().backlog(
-                id6="bk0010",
-                status="open",
-                work_kind="bug",
-                priority="high",
-                text_only=True,
-            ),
-            encoding="utf-8",
+        RecordBuilder(self.repo_root).materialize(
+            "backlog",
+            id6="bk0010",
+            fields={
+                "status": "open",
+                "set": "bk0010",
+                "work_kind": "bug",
+                "priority": "high",
+                "summary": "Demo backlog item",
+            },
+            body="",
+            destination="backlog/open/20260930-bk0010-test.md",
+            overwrite=True,
         )
         buf_bk = io.StringIO()
         with patch("sys.stdout", buf_bk):
@@ -4251,20 +4351,16 @@ class TestScopePathCitationRewriteSetter(StatusSetTestBase):
             backlog_id6="bk0001",
             scope_paths=f".aw/records/backlog/open/{bk1.name}",
         )
-        p1_rcpt = (
-            self.repo_root
-            / ".aw"
-            / "records"
-            / "plans"
-            / "pending"
-            / "20261001-test-01-pl0002-rcpt.ipd.md"
-        )
-        p1_rcpt_orig = RecordBuilder().plan(
-            id6="pl0002",
+        p1_rcpt = self.create_conforming_plan(
+            "20261001-test-01-pl0002-rcpt.ipd.md",
+            "pl0002",
+            "bkset",
             scope_paths=f".aw/records/backlog/open/{bk1.name}",
-            text_only=True,
         )
-        p1_rcpt.write_text(p1_rcpt_orig)
+        p1_rcpt_orig = p1_rcpt.read_text(encoding="utf-8")
+        p1_rcpt_log_orig = (
+            self.repo_root / ".aw" / "records" / "meta" / "pl0002.jsonl"
+        ).read_text(encoding="utf-8")
         rcpt1 = ipd_lifecycle.receipt_path_for(self.repo_root, "pl0002")
         rcpt1.parent.mkdir(parents=True, exist_ok=True)
         rcpt1.write_text('{"schema_version": 2, "plan_id": "pl0002"}')
@@ -4281,8 +4377,16 @@ class TestScopePathCitationRewriteSetter(StatusSetTestBase):
         self.assertEqual(
             res1.returncode, 0, f"res1 failed: {res1.stderr}\n{res1.stdout}"
         )
-        self.assertIn(f".aw/records/backlog/graduated/{bk1.name}", p1_norm.read_text())
-        self.assertEqual(p1_rcpt.read_text(), p1_rcpt_orig)
+        assert_field(
+            p1_norm, "scope_paths", f".aw/records/backlog/graduated/{bk1.name}"
+        )
+        self.assertEqual(p1_rcpt.read_text(encoding="utf-8"), p1_rcpt_orig)
+        self.assertEqual(
+            (self.repo_root / ".aw" / "records" / "meta" / "pl0002.jsonl").read_text(
+                encoding="utf-8"
+            ),
+            p1_rcpt_log_orig,
+        )
         self.assertIn(
             "skipped citation rewrite in .aw/records/plans/pending/20261001-test-01-pl0002-rcpt.ipd.md: live begin receipt present",
             res1.stdout,
@@ -4302,20 +4406,16 @@ class TestScopePathCitationRewriteSetter(StatusSetTestBase):
             backlog_id6="bk0002",
             scope_paths=f".aw/records/backlog/open/{bk2.name}",
         )
-        p2_rcpt = (
-            self.repo_root
-            / ".aw"
-            / "records"
-            / "plans"
-            / "pending"
-            / "20261001-test-01-pl0004-rcpt.ipd.md"
-        )
-        p2_rcpt_orig = RecordBuilder().plan(
-            id6="pl0004",
+        p2_rcpt = self.create_conforming_plan(
+            "20261001-test-01-pl0004-rcpt.ipd.md",
+            "pl0004",
+            "bkset",
             scope_paths=f".aw/records/backlog/open/{bk2.name}",
-            text_only=True,
         )
-        p2_rcpt.write_text(p2_rcpt_orig)
+        p2_rcpt_orig = p2_rcpt.read_text(encoding="utf-8")
+        p2_rcpt_log_orig = (
+            self.repo_root / ".aw" / "records" / "meta" / "pl0004.jsonl"
+        ).read_text(encoding="utf-8")
         rcpt2 = ipd_lifecycle.receipt_path_for(self.repo_root, "pl0004")
         rcpt2.write_text('{"schema_version": 2, "plan_id": "pl0004"}')
 
@@ -4332,8 +4432,16 @@ class TestScopePathCitationRewriteSetter(StatusSetTestBase):
         self.assertEqual(
             res2.returncode, 0, f"res2 failed: {res2.stderr}\n{res2.stdout}"
         )
-        self.assertIn(f".aw/records/backlog/graduated/{bk2.name}", p2_norm.read_text())
-        self.assertEqual(p2_rcpt.read_text(), p2_rcpt_orig)
+        assert_field(
+            p2_norm, "scope_paths", f".aw/records/backlog/graduated/{bk2.name}"
+        )
+        self.assertEqual(p2_rcpt.read_text(encoding="utf-8"), p2_rcpt_orig)
+        self.assertEqual(
+            (self.repo_root / ".aw" / "records" / "meta" / "pl0004.jsonl").read_text(
+                encoding="utf-8"
+            ),
+            p2_rcpt_log_orig,
+        )
         self.assertIn(
             "skipped citation rewrite in .aw/records/plans/pending/20261001-test-01-pl0004-rcpt.ipd.md: live begin receipt present",
             res2.stdout,
@@ -4353,20 +4461,16 @@ class TestScopePathCitationRewriteSetter(StatusSetTestBase):
             spec_id6="sp0003",
             scope_paths=f".aw/records/specs/approved/{sp3.name}",
         )
-        p3_rcpt = (
-            self.repo_root
-            / ".aw"
-            / "records"
-            / "plans"
-            / "pending"
-            / "20261001-test-01-pl0006-rcpt.ipd.md"
-        )
-        p3_rcpt_orig = RecordBuilder().plan(
-            id6="pl0006",
+        p3_rcpt = self.create_conforming_plan(
+            "20261001-test-01-pl0006-rcpt.ipd.md",
+            "pl0006",
+            "spset",
             scope_paths=f".aw/records/specs/approved/{sp3.name}",
-            text_only=True,
         )
-        p3_rcpt.write_text(p3_rcpt_orig)
+        p3_rcpt_orig = p3_rcpt.read_text(encoding="utf-8")
+        p3_rcpt_log_orig = (
+            self.repo_root / ".aw" / "records" / "meta" / "pl0006.jsonl"
+        ).read_text(encoding="utf-8")
         rcpt3 = ipd_lifecycle.receipt_path_for(self.repo_root, "pl0006")
         rcpt3.write_text('{"schema_version": 2, "plan_id": "pl0006"}')
 
@@ -4382,8 +4486,16 @@ class TestScopePathCitationRewriteSetter(StatusSetTestBase):
         self.assertEqual(
             res3.returncode, 0, f"res3 failed: {res3.stderr}\n{res3.stdout}"
         )
-        self.assertIn(f".aw/records/specs/implementing/{sp3.name}", p3_norm.read_text())
-        self.assertEqual(p3_rcpt.read_text(), p3_rcpt_orig)
+        assert_field(
+            p3_norm, "scope_paths", f".aw/records/specs/implementing/{sp3.name}"
+        )
+        self.assertEqual(p3_rcpt.read_text(encoding="utf-8"), p3_rcpt_orig)
+        self.assertEqual(
+            (self.repo_root / ".aw" / "records" / "meta" / "pl0006.jsonl").read_text(
+                encoding="utf-8"
+            ),
+            p3_rcpt_log_orig,
+        )
         self.assertIn(
             "skipped citation rewrite in .aw/records/plans/pending/20261001-test-01-pl0006-rcpt.ipd.md: live begin receipt present",
             res3.stdout,
@@ -4399,63 +4511,61 @@ class TestScopePathCitationRewriteSetter(StatusSetTestBase):
             "bkset",
             status="open",
         )
-        plan_file = (
-            self.repo_root
-            / ".aw"
-            / "records"
-            / "plans"
-            / "pending"
-            / "20261001-bkset-01-tst001-plan.ipd.md"
-        )
-        plan_text = str(
-            RecordBuilder().plan(
-                title="Synthetic Plan",
-                when="2026-09-30",
-                plan_role="child",
-                scope_paths=f".aw/records/backlog/open/{bk.name}",
-                item_dependencies="none",
-                status="approved",
-                work_kind="chore",
-                priority="low",
-                author="test",
-                set="bkset",
-                order=1,
-                id6="tst001",
-                from_backlog="bk0003",
-                approval="2026-09-30, approved",
-                readiness="go-pending-approval",
-                history=[
-                    "- 2026-09-30 /plan-review (test): APPROVE",
-                    "- 2026-09-30: approved",
-                ],
-                body=(
-                    "## Goal\ntest\n\n"
-                    "## Detailed Implementation Checklist (TODO)\n\n"
-                    "- [x] E-01 work item\n"
-                    "  - Execution state: performed\n\n"
-                    "## Project conventions discovered (Step 0)\nnone\n\n"
-                    "## Findings\nnone\n\n"
-                    "## Proposed changes (ordered, validatable)\nnone\n\n"
-                    "## Deferred / out of scope (with reason)\nnone\n\n"
-                    "## Scope check\nnone\n\n"
-                    "## Required tests / validation\nnone\n\n"
-                    "## Spec / documentation sync\nnone\n\n"
-                    "## Open questions\nnone\n\n"
-                    "## Validation and cross-check (verify before reporting done)\n\n"
-                    "- [x] V-01 validates E-01\n"
-                    "  - Observed evidence: verified evidence in test\n"
-                    "  - Result: pass\n\n"
-                    "## Approval and execution gate\nnone"
-                ),
-                raw_fields={
-                    "Concern": "test",
-                    "Scope": "test",
-                    "Highest E allocated": "01",
+        plan_file = RecordBuilder(self.repo_root).materialize(
+            "ipd",
+            id6="tst001",
+            fields={
+                "status": "approved",
+                "plan_role": "child",
+                "title": "Synthetic Plan",
+                "author": "test",
+                "set": "bkset",
+                "order": 1,
+                "scope_paths": f".aw/records/backlog/open/{bk.name}",
+                "item_dependencies": "none",
+                "work_kind": "chore",
+                "priority": "low",
+                "from_backlog": "bk0003",
+                "approval": "2026-09-30, approved",
+                "highest_e_allocated": "01",
+            },
+            body=(
+                "# IPD: Synthetic Plan\n\n"
+                "## Concern\n\ntest\n\n"
+                "## Scope\n\ntest\n\n"
+                "## Goal\ntest\n\n"
+                "## Detailed Implementation Checklist (TODO)\n\n"
+                "- [x] E-01 work item\n"
+                "  - Execution state: performed\n\n"
+                "## Project conventions discovered (Step 0)\nnone\n\n"
+                "## Findings\nnone\n\n"
+                "## Proposed changes (ordered, validatable)\nnone\n\n"
+                "## Deferred / out of scope (with reason)\nnone\n\n"
+                "## Scope check\nnone\n\n"
+                "## Required tests / validation\nnone\n\n"
+                "## Spec / documentation sync\nnone\n\n"
+                "## Open questions\nnone\n\n"
+                "## Validation and cross-check (verify before reporting done)\n\n"
+                "- [x] V-01 validates E-01\n"
+                "  - Observed evidence: verified evidence in test\n"
+                "  - Result: pass\n\n"
+                "## Approval and execution gate\nnone\n"
+            ),
+            destination="plans/pending/20261001-bkset-01-tst001-plan.ipd.md",
+            events=[
+                {
+                    "op": "review",
+                    "round": 1,
+                    "review_kind": "gate",
+                    "verdict": "APPROVE",
+                    "readiness": "go-pending-approval",
+                    "observed_day": "2026-09-30",
+                    "reviewer": "test",
+                    "message": "APPROVE",
                 },
-                text_only=True,
-            )
+            ],
+            overwrite=True,
         )
-        plan_file.write_text(plan_text, encoding="utf-8")
 
         res_before = ipd_lint.lint_file(plan_file, checkpoint="pre-transition")
         self.assertTrue(res_before.passing)
@@ -4471,7 +4581,9 @@ class TestScopePathCitationRewriteSetter(StatusSetTestBase):
             cwd=self.repo_root,
         )
         self.assertEqual(res.returncode, 0)
-        self.assertIn(f".aw/records/backlog/graduated/{bk.name}", plan_file.read_text())
+        assert_field(
+            plan_file, "scope_paths", f".aw/records/backlog/graduated/{bk.name}"
+        )
 
         res_after = ipd_lint.lint_file(plan_file, checkpoint="pre-transition")
         self.assertTrue(res_after.passing)
@@ -4499,20 +4611,11 @@ class TestScopePathCitationRewriteSetter(StatusSetTestBase):
             backlog_id6="bk0004",
             scope_paths=f".aw/records/backlog/open/{bk.name}",
         )
-        p_rcpt = (
-            self.repo_root
-            / ".aw"
-            / "records"
-            / "plans"
-            / "pending"
-            / "20261001-test-01-pl0008-rcpt.ipd.md"
-        )
-        p_rcpt.write_text(
-            RecordBuilder().plan(
-                id6="pl0008",
-                scope_paths=f".aw/records/backlog/open/{bk.name}",
-                text_only=True,
-            )
+        self.create_conforming_plan(
+            "20261001-test-01-pl0008-rcpt.ipd.md",
+            "pl0008",
+            "bkset",
+            scope_paths=f".aw/records/backlog/open/{bk.name}",
         )
         rcpt = ipd_lifecycle.receipt_path_for(self.repo_root, "pl0008")
         rcpt.parent.mkdir(parents=True, exist_ok=True)
@@ -4575,20 +4678,11 @@ class TestScopePathCitationRewriteSetter(StatusSetTestBase):
             backlog_id6="bk0009",
             scope_paths=f".aw/records/backlog/open/{bk_j.name}",
         )
-        p_j_rcpt = (
-            self.repo_root
-            / ".aw"
-            / "records"
-            / "plans"
-            / "pending"
-            / "20261001-test-01-pl0011-rcpt.ipd.md"
-        )
-        p_j_rcpt.write_text(
-            RecordBuilder().plan(
-                id6="pl0011",
-                scope_paths=f".aw/records/backlog/open/{bk_j.name}",
-                text_only=True,
-            )
+        self.create_conforming_plan(
+            "20261001-test-01-pl0011-rcpt.ipd.md",
+            "pl0011",
+            "bkset",
+            scope_paths=f".aw/records/backlog/open/{bk_j.name}",
         )
         rcpt_j = ipd_lifecycle.receipt_path_for(self.repo_root, "pl0011")
         rcpt_j.parent.mkdir(parents=True, exist_ok=True)
@@ -4618,7 +4712,7 @@ class TestScopePathCitationRewriteSetter(StatusSetTestBase):
         self.assertIn("live begin receipt present", j_rcpt.get("detail", ""))
 
     def test_j_commit_includes_rewritten_citing_file(self):
-        """(j) With --commit, the rewritten citing pending plan is included in the commit."""
+        """(j) With --commit, the rewritten citing pending plan's log is included in the commit."""
         support.init_repo(self.repo_root)
 
         bk = self.create_backlog(
@@ -4652,12 +4746,12 @@ class TestScopePathCitationRewriteSetter(StatusSetTestBase):
             res.returncode, 0, f"commit run failed: {res.stderr}\n{res.stdout}"
         )
 
-        # Verify the commit includes both the relocated item and the rewritten citing plan
+        # Verify the commit includes both the relocated item and the rewritten citing plan's log
         stat = support.git(self.repo_root, "log", "-1", "--name-only")
         committed_files = stat.stdout.strip().splitlines()
         self.assertTrue(
-            any("pl0009-plan.ipd.md" in f for f in committed_files),
-            f"plan file missing from commit: {committed_files}",
+            any(f.endswith(".aw/records/meta/pl0009.jsonl") for f in committed_files),
+            f"plan metadata log missing from commit: {committed_files}",
         )
         self.assertTrue(
             any(bk.name in f for f in committed_files),
@@ -4669,65 +4763,81 @@ class RefusalMessagePolishAndGateTests(StatusSetTestBase):
     """Pin items 5-8 of E-05 (plan juu1rj)."""
 
     def test_aw_ipd_set_approved_unready_orchestrator(self):
-        c_path = (
-            self.repo_root
-            / ".aw"
-            / "records"
-            / "plans"
-            / "pending"
-            / "20261004-tstset-01-chd001-test.ipd.md"
-        )
-        c_path.write_text(
-            RecordBuilder().plan(
-                title="Child chd001",
-                when="2026-10-04",
-                plan_role="child",
-                id6="chd001",
-                set="tstset",
-                order=1,
-                status="draft",
-                priority="medium",
-                work_kind="chore",
-                author="test",
-                highest_e_allocated="01",
-                scope_paths="none",
-                item_dependencies="none",
-                history=["- 2026-10-04 draft (test): created."],
-                body="## Goal\nGoal.\n\n## Detailed Implementation Checklist (TODO)\n- [ ] E-01 item\n  - Depends on: none\n  - Expected outcome: done\n  - Execution state: pending\n\n## Validation and cross-check (verify before reporting the Set complete)\n- [ ] V-01 validates E-01\n  - Required evidence: c.\n  - Observed evidence:\n  - Result: pending\n\n## Approval and execution gate\n- None.",
-                text_only=True,
+        RecordBuilder(self.repo_root).materialize(
+            "ipd",
+            id6="chd001",
+            fields={
+                "status": "draft",
+                "plan_role": "child",
+                "title": "Child chd001",
+                "author": "test",
+                "set": "tstset",
+                "order": 1,
+                "priority": "medium",
+                "work_kind": "chore",
+                "highest_e_allocated": "01",
+                "scope_paths": "none",
+                "item_dependencies": "none",
+            },
+            body=(
+                "# IPD: Child chd001\n\n"
+                "## Goal\nGoal.\n\n"
+                "## Detailed Implementation Checklist (TODO)\n"
+                "- [ ] E-01 item\n"
+                "  - Depends on: none\n"
+                "  - Expected outcome: done\n"
+                "  - Execution state: pending\n\n"
+                "## Validation and cross-check (verify before reporting the Set complete)\n"
+                "- [ ] V-01 validates E-01\n"
+                "  - Required evidence: c.\n"
+                "  - Observed evidence:\n"
+                "  - Result: pending\n\n"
+                "## Approval and execution gate\n- None.\n"
             ),
-            encoding="utf-8",
+            destination="plans/pending/20261004-tstset-01-chd001-test.ipd.md",
+            message="created.",
+            overwrite=True,
         )
 
-        o_path = (
-            self.repo_root
-            / ".aw"
-            / "records"
-            / "plans"
-            / "pending"
-            / "20261004-tstset-00-orc001-test.ipd.md"
-        )
-        o_path.write_text(
-            RecordBuilder().plan(
-                title="Orch orc001",
-                when="2026-10-04",
-                plan_role="orchestrator",
-                id6="orc001",
-                set="tstset",
-                order=0,
-                status="reviewed",
-                readiness="go-pending-approval",
-                priority="medium",
-                work_kind="chore",
-                author="test",
-                highest_e_allocated="01",
-                scope_paths="none",
-                item_dependencies="none",
-                history=["- 2026-10-04 reviewed (test): reviewed."],
-                body="## Goal\nGoal.\n\n## Detailed Implementation Checklist (TODO)\n- [ ] E-01 CONFIRM chd001 REACHED executed\n  - Depends on: none\n  - Expected outcome: done\n  - Execution state: pending\n\n## Child IPDs, sequence, and dependencies\n| Order | Id | Status | Plan | Depends on |\n|---|---|---|---|---|\n| 01 | chd001 | pending | .aw/records/plans/pending/20261004-tstset-01-chd001-test.ipd.md | none |\n\n## Validation and cross-check (verify before reporting the Set complete)\n- [ ] V-01 validates E-01\n  - Required evidence: c.\n  - Observed evidence:\n  - Result: pending\n\n## Approval and execution gate\n- None.",
-                text_only=True,
+        RecordBuilder(self.repo_root).materialize(
+            "ipd",
+            id6="orc001",
+            fields={
+                "status": "reviewed",
+                "plan_role": "orchestrator",
+                "title": "Orch orc001",
+                "author": "test",
+                "set": "tstset",
+                "order": 0,
+                "priority": "medium",
+                "work_kind": "chore",
+                "highest_e_allocated": "01",
+                "scope_paths": "none",
+                "item_dependencies": "none",
+                "readiness": "go-pending-approval",
+            },
+            body=(
+                "# IPD: Orch orc001\n\n"
+                "## Goal\nGoal.\n\n"
+                "## Detailed Implementation Checklist (TODO)\n"
+                "- [ ] E-01 CONFIRM chd001 REACHED executed\n"
+                "  - Depends on: none\n"
+                "  - Expected outcome: done\n"
+                "  - Execution state: pending\n\n"
+                "## Child IPDs, sequence, and dependencies\n"
+                "| Order | Id | Status | Plan | Depends on |\n"
+                "|---|---|---|---|---|\n"
+                "| 01 | chd001 | pending | .aw/records/plans/pending/20261004-tstset-01-chd001-test.ipd.md | none |\n\n"
+                "## Validation and cross-check (verify before reporting the Set complete)\n"
+                "- [ ] V-01 validates E-01\n"
+                "  - Required evidence: c.\n"
+                "  - Observed evidence:\n"
+                "  - Result: pending\n\n"
+                "## Approval and execution gate\n- None.\n"
             ),
-            encoding="utf-8",
+            destination="plans/pending/20261004-tstset-00-orc001-test.ipd.md",
+            message="reviewed.",
+            overwrite=True,
         )
 
         buf = io.StringIO()

@@ -1,16 +1,8 @@
-- Id: j2srcc
-- Status: done
-- Graduated-To: trailread
-- Set: trailread
-- Priority: medium
-- Work-Kind: feature
-- Summary: Make the agent's own code commits carry AW-Run/AW-Item trailers, which is the half that would let finalize attribute a committed path
-
-## Workflow history
-- 2026-09-27 set (aw backlog): closed by aw oc run: IPD a6xbso executed (every IPD carrier is executed and this run executed .aw/records/plans/executed/20260926-trailread-01-a6xbso-stamp-aw-run-and-aw-item-trailers-on-the-agent-s-own-aw-comm.ipd.md); evidence .aw/records/plans/executed/20260926-trailread-01-a6xbso-stamp-aw-run-and-aw-item-trailers-on-the-agent-s-own-aw-comm.ipd.md
-- 2026-09-26 graduated (aw set): Graduated 2026-09-26 into plan a6xbso (Set trailread), re-verified live at HEAD.
-- 2026-09-22 created (aw backlog): Make the agent's own code commits carry AW-Run/AW-Item trailers, which is the half that would let finalize attribute a committed path
-
+---
+id: j2srcc
+status: done
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/j2srcc.jsonl; use `aw show j2srcc`; agents read .aw/AGENT_QUICKSTART.md -->
 THE LARGER HALF OF a8eufb, filed at plan wao266's finalize as its execution gate requires, rather than left implicit.
 
 WHAT wao266 DELIVERED AND WHAT IT DELIBERATELY DID NOT. wao266 wired `run_item_trailers` into `oc_runipd.commit_backlog_close`, the ONE `offer_commit` call site both runners share. Measured at its execution: that path has produced 46 commits across the repository's 3971 (review had measured 3 of 2926; the path became routine after 2026-09-04 and the newest is same-day), and EVERY file any of them touched is a `.backlog.md`. So the writer is real, tested, and in active use - and it puts a trailer on no commit that finalize's attribution reads.
@@ -24,3 +16,7 @@ THE FAIL-OPEN TRAP THIS MUST AVOID, recorded because it is the likely failure mo
 WHY IT NEEDS A MAINTAINER DECISION BEFORE A PLAN. Choosing (A) or (B) is a decision about the agent's committing contract and about how much enforcement is worth, which is scope and risk appetite, not a fact recoverable from the repository. A plan should not be authored until that choice is made.
 
 DEPENDENCY: the follow-up that teaches finalize to READ trailers is backlog `am1g38`, which is blocked on this one; building the reader first would mean reading an empty corpus.
+
+## Summary
+
+Make the agent's own code commits carry AW-Run/AW-Item trailers, which is the half that would let finalize attribute a committed path

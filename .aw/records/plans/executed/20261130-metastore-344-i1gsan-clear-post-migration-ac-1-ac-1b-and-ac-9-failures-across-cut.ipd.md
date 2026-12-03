@@ -1,36 +1,19 @@
+---
+id: i1gsan
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/i1gsan.jsonl; use `aw show i1gsan`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Clear post-migration AC-1, AC-1b, and AC-9 failures across cutover patches and acceptance demo
-
-- Date: 2026-11-30
-- Kind: child
-- Concern: Rehearsal plan `5qyba0` (`run-20261130T043438Z-3007337`) ran `.aw/system/cutover/metastore-acceptance-demo.sh` (`readonly` section) on a migrated clone and hit failures on three acceptance criteria of specification `4sd62s` (Artifact Metadata Store), tracked in backlog item `hei7g6`: (1) AC-1 (metadata-ownership grep) had 33 surviving hits outside `agent_workflows/artifact_meta.py` and `agent_workflows/migrations/m0001_*.py`, plus 21 `legacy_in_artifact_meta` hits from an extra demo check stricter than spec `4sd62s` AC-1; (2) AC-1b (no legacy bullet blocks on migrated records) had 13 false positives across a fenced code block, two status-less walkthroughs, one prompt body line, and nine research body prose lines; and (3) AC-9 (no retired `INDEX.json`/`STATUS.md` references outside migration cleanup) had 24 hits across stale comments/docstrings, `agent_workflows/runner_shared.py::generated_manifest_paths`, `agent_workflows/doctor.py::_DANGLING_REF_ALLOWLIST`, and three legitimate legacy-upgrade cleanup modules omitted from the demo's exclusion filter.
-- Scope: Remove live spec `4sd62s` AC-1 and AC-9 violations across three `main` strings (`agent_workflows/agy_runipd.py`, `agent_workflows/oc_runipd.py`, `agent_workflows/completion.py`), `.aw/system/cutover/metastore-docs.cutover.patch`, and `.aw/system/cutover/metastore-code.cutover.patch` (regenerating both stacked patches cleanly in a `HEAD`-based scratch worktree); update `.aw/system/cutover/metastore-acceptance-demo.sh` so AC-1 aligns with spec `4sd62s` AC-1, AC-1b is fence-aware and record-format-aware, and AC-9 excludes all three legacy-upgrade cleanup modules (`agent_workflows/migrations/chain.py`, `agent_workflows/layout_migration.py`, `agent_workflows/placement_switch.py`); and verify AC-1, AC-1b, AC-9, `aw doctor`, and switched-tree tests in the scratch tree.
-- Scope-Paths: .aw/records/plans/pending/20261130-metastore-344-i1gsan-clear-post-migration-ac-1-ac-1b-and-ac-9-failures-across-cut.ipd.md, agent_workflows/agy_runipd.py, agent_workflows/oc_runipd.py, agent_workflows/completion.py, .aw/system/cutover/metastore-code.cutover.patch, .aw/system/cutover/metastore-docs.cutover.patch, .aw/system/cutover/metastore-acceptance-demo.sh
-- Item-Dependencies: executed:n8c11t
-- Status: executed
-- Review-Depth: standard
-- Readiness: go-pending-approval
-- Short-Description: Resolve post-migration AC-1, AC-1b, and AC-9 failures in cutover code/docs patches, 3 main strings, and metastore-acceptance-demo.sh
-- Work-Kind: bug
-- Priority: high
-- From-Spec: 4sd62s
-- From-Backlog: hei7g6
-- Blocks-Release: next
-- Set: metastore
-- Order: 344
-- Highest E allocated: 05
-- Author: antigravity/gemini
-- Id: i1gsan
 
 > Write and proofread this plan per the technical writing standard, `.aw/system/workflows/technical-writing/technical-writing.md` (`.agents/workflows/technical-writing/technical-writing.md` in a legacy-layout install), including requirement 12 (diagrams).
 
-## Workflow history
+## Concern
 
-- 2026-12-01 executed (aw agy run model=Gemini-4-Neon-High): aw agy run self-finalize: i1gsan verified (set metastore, attempt 1).
-- 2026-12-01 approved (aw set): status set to approved
-- 2026-12-01 reviewed (aw set): /plan-review: APPROVE WITH REVISIONS APPLIED; PR-001, PR-002, PR-003, PR-004, PR-005, PR-006
-- 2026-12-01 /plan-review (antigravity/gemini): APPROVE WITH REVISIONS APPLIED; PR-001, PR-002, PR-003, PR-004, PR-005, PR-006
-- 2026-12-01 to-review (aw set): Authored review-ready metastore cutover rehearsal prerequisite plan from 5qyba0 findings
-- 2026-12-01 draft (antigravity/gemini): created.
+Rehearsal plan `5qyba0` (`run-20261130T043438Z-3007337`) ran `.aw/system/cutover/metastore-acceptance-demo.sh` (`readonly` section) on a migrated clone and hit failures on three acceptance criteria of specification `4sd62s` (Artifact Metadata Store), tracked in backlog item `hei7g6`: (1) AC-1 (metadata-ownership grep) had 33 surviving hits outside `agent_workflows/artifact_meta.py` and `agent_workflows/migrations/m0001_*.py`, plus 21 `legacy_in_artifact_meta` hits from an extra demo check stricter than spec `4sd62s` AC-1; (2) AC-1b (no legacy bullet blocks on migrated records) had 13 false positives across a fenced code block, two status-less walkthroughs, one prompt body line, and nine research body prose lines; and (3) AC-9 (no retired `INDEX.json`/`STATUS.md` references outside migration cleanup) had 24 hits across stale comments/docstrings, `agent_workflows/runner_shared.py::generated_manifest_paths`, `agent_workflows/doctor.py::_DANGLING_REF_ALLOWLIST`, and three legitimate legacy-upgrade cleanup modules omitted from the demo's exclusion filter.
+
+## Scope
+
+Remove live spec `4sd62s` AC-1 and AC-9 violations across three `main` strings (`agent_workflows/agy_runipd.py`, `agent_workflows/oc_runipd.py`, `agent_workflows/completion.py`), `.aw/system/cutover/metastore-docs.cutover.patch`, and `.aw/system/cutover/metastore-code.cutover.patch` (regenerating both stacked patches cleanly in a `HEAD`-based scratch worktree); update `.aw/system/cutover/metastore-acceptance-demo.sh` so AC-1 aligns with spec `4sd62s` AC-1, AC-1b is fence-aware and record-format-aware, and AC-9 excludes all three legacy-upgrade cleanup modules (`agent_workflows/migrations/chain.py`, `agent_workflows/layout_migration.py`, `agent_workflows/placement_switch.py`); and verify AC-1, AC-1b, AC-9, `aw doctor`, and switched-tree tests in the scratch tree.
 
 ## Goal
 
@@ -95,7 +78,7 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
 
 - Both `.aw/system/cutover/metastore-docs.cutover.patch` (diffed against `HEAD`) and `.aw/system/cutover/metastore-code.cutover.patch` (diffed against `HEAD` plus `metastore-docs.cutover.patch`) touch `agent_workflows/` (`metastore-docs.cutover.patch` patches `agent_workflows/cli.py`, `agent_workflows/engine.py`, and `agent_workflows/ipd_schema.py`). Verifying AC-1 and AC-9 requires applying both patches in sequence, and regenerating both patches requires the two-stage `HEAD`-based scratch procedure so neither patch includes the three `main`-only edits (`agent_workflows/agy_runipd.py`, `agent_workflows/oc_runipd.py`, `agent_workflows/completion.py`, none of which appear in either patch).
 - Spec `4sd62s` AC-1 states that no module outside `artifact_meta` reads or writes front matter, staged-prompt comments, bullet metadata, `## Workflow history`, or `meta/*.jsonl`, and that the grep *"finds matches ONLY in `artifact_meta.py` and `migrations/m0001_metadata_v2.py`."* Requiring `legacy_am_n == 0` in `.aw/system/cutover/metastore-acceptance-demo.sh` went beyond the spec and failed on 21 shared helper regexes and docstrings owned by `agent_workflows/artifact_meta.py`. Moving `_strip_legacy_metadata_for_create` into `agent_workflows/artifact_meta.py` keeps runtime ownership inside `artifact_meta.py` and avoids adding hunks to `agent_workflows/migrations/m0001_metadata_v2.py` ahead of Order 345 plan `3xpxrk`.
-- All 13 AC-1b hits from rehearsal `5qyba0` are false positives in `.aw/system/cutover/metastore-acceptance-demo.sh`: 1 fenced code block in backlog item `7w6zsl`, 2 status-less walkthroughs (`20260812-1200-01-order11-self-migration-decision-record-walkthrough.walkthrough.md`, `4533x3`) whose free-prose `- Status:` lines are deliberately preserved per spec `4sd62s` Section 4.1, 1 prompt body line (`06nu85`), and 9 research body prose lines (`utb2qr`, `x96s18`, `kdr9kv`, `y1eb0q`, `effzzi`, `ebh1ap`, `524dw1`, `620gq2`, `2m4i0o`).
+- All 13 AC-1b hits from rehearsal `5qyba0` are false positives in `.aw/system/cutover/metastore-acceptance-demo.sh`: 1 fenced code block in backlog item `7w6zsl`, 2 status-less walkthroughs (`20260812-krljpr-01-krljpr-order11-self-migration-decision-record-walkthrough.walkthrough.md`, `4533x3`) whose free-prose `- Status:` lines are deliberately preserved per spec `4sd62s` Section 4.1, 1 prompt body line (`06nu85`), and 9 research body prose lines (`utb2qr`, `x96s18`, `kdr9kv`, `y1eb0q`, `effzzi`, `ebh1ap`, `524dw1`, `620gq2`, `2m4i0o`).
 - `tests/test_orchestrator_retirement.py` asserts `"gitignored"` (not `"INDEX.json"`) in `agent_workflows/ipd_lifecycle.py::_pre_commit_phase_leaves_manifests_untouched`; rewording `"INDEX.json"` while keeping `"gitignored"` preserves that test.
 - `agent_workflows/doctor.py::_DANGLING_REF_ALLOWLIST` currently allowlists `"INDEX.json"`, `"INDEX.md"`, and `"records/plans/INDEX.json"` (not `"STATUS.md"`). On the patched tree, four doctor-scanned files carry backticked retired index names: `.aw/records/plans/README.md`, `.aw/records/prompts/README.md`, `.aw/records/research/README.md` (not yet in `metastore-docs.cutover.patch`, permitted by `tests/test_metastore_cutover_patch.py::RECORDS_README_RE`), and `.aw/system/workflows/templates/agents-docs-research-README.md` (already in `metastore-docs.cutover.patch` and gated on fresh installs by `tests/test_fresh_target_install_regression.py::test_install_doctor_zero_dangling_references`). All four files must drop backticks on those retired names together with removing the three allowlist entries.
 - `agent_workflows/engine.py` lines 6510-6635 in the patched tree define `_AGENT_QUICKSTART_TEMPLATE` (`.aw/AGENT_QUICKSTART.md`) and `_QUICKSTART_TEMPLATE` (`.aw/QUICKSTART.md`), not `.aw/records/README.md`.

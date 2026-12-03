@@ -1,14 +1,22 @@
+---
+id: 3dfcdf
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/3dfcdf.jsonl; use `aw show 3dfcdf`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: run_checks.py npm-script execution on Windows
 
-- Date: 2026-07-08
-- Concern: cross-platform correctness (tooling)
-- Scope: `run_checks.py`'s execution of npm/package.json checks on Windows only. NOT the
-  CLI/distribution (IPD-2), which is verified green cross-OS.
-- Status: EXECUTED 2026-07-09
-- Author: opencode (its_direct/pt3-claude-opus-4.8-1m-us)
-- Id: 3dfcdf
-- Set: run-checks (run checks windows npm)
-- Order: 0
+## Concern
+
+cross-platform correctness (tooling)
+
+## Scope
+
+`run_checks.py`'s execution of npm/package.json checks on Windows only. NOT the
+CLI/distribution (IPD-2), which is verified green cross-OS.
+
+## Status-Note
+
+2026-07-09
 
 ## Goal
 

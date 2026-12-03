@@ -63,25 +63,19 @@ class SelectorEchoSanitizationTests(unittest.TestCase):
         cls.repo_root = Path(cls._td.name)
 
         # Create minimal git repository structure so aw recognizes it as a repo
-        plans_dir = cls.repo_root / ".aw" / "records" / "plans" / "pending"
-        plans_dir.mkdir(parents=True, exist_ok=True)
-        sample_plan = plans_dir / "20261001-test-01-pln001-test-plan.ipd.md"
-        sample_plan.write_text(
-            RecordBuilder().plan(
-                title="Test plan",
-                when="2026-10-01",
-                plan_role="child",
-                status="to-review",
-                priority="medium",
-                work_kind="chore",
-                set="test",
-                order=1,
-                id6="pln001",
-                author="test",
-                history=["- 2026-10-01 to-review (test): authored."],
-                text_only=True,
-            ),
-            encoding="utf-8",
+        RecordBuilder(cls.repo_root).plan(
+            title="Test plan",
+            when="2026-10-01",
+            plan_role="child",
+            status="to-review",
+            priority="medium",
+            work_kind="chore",
+            set="test",
+            order=1,
+            slug="test-plan",
+            id6="pln001",
+            author="test",
+            history=["- 2026-10-01 to-review (test): authored."],
         )
 
     @classmethod

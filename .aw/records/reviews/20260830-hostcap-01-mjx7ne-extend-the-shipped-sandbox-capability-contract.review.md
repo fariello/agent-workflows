@@ -1,10 +1,9 @@
+---
+subject: mjx7ne
+subject_type: ipd
+---
+<!-- aw-managed: review metadata lives in .aw/records/meta/mjx7ne.jsonl; use aw show mjx7ne; agents read .aw/AGENT_QUICKSTART.md -->
 # Review: Extend the shipped sandbox capability contract with the runner-safety guarantees and a fail-closed action preflight
-
-- Subject-Id: mjx7ne
-- Subject-Type: ipd
-- Reviewed-At: 2026-08-30
-- Reviewer: opencode/its_direct/pt3-claude-opus-5-1m-us
-- Verdict: REVIEWED - OPEN QUESTIONS
 
 ## Round 1
 

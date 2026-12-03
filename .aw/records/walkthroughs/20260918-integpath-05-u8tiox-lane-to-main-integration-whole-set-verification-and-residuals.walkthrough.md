@@ -1,15 +1,8 @@
+---
+id: u8tiox
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/u8tiox.jsonl; use `aw show u8tiox`; agents read .aw/AGENT_QUICKSTART.md -->
 # Walkthrough: `integpath` whole-Set verification and residuals
-
-- Date: 2026-09-18
-- Kind: whole-Set verification and residuals record
-- Id: u8tiox
-- Target-Id: 3v7wo6
-- Author: opencode its_direct/pt3-claude-opus-5-1m-us
-- Verified at: HEAD `36129255`
-
-## Workflow history
-
-- 2026-09-29 note (jji5zx): the cross-type setid collision arm was removed by commit `c6648722`; a setid is a shared cross-type topic label (DECISIONS D153 / spec `2lcqno` N1), so the `- Set:` omission this walkthrough explains is no longer necessary (though still permitted, since the field is optional); the paragraphs below are retained as the primary-source record of the pre-fix behavior.
 
 No `- Set:` line is declared here deliberately, and the reason is mechanical rather than stylistic.
 `check.setid-collision` treats a setid as owned by ONE record type, and it skips `executed/` plans as
@@ -23,6 +16,18 @@ This is the record child 05 (`3v7wo6`) E-02 requires, written here because
 `.aw/records/walkthroughs/` is the path its `Scope-Paths` declares for exactly this output. No
 product code was authored for it. Its own id6 is `u8tiox`, minted fresh; the plan it documents is
 linked by `Target-Id: 3v7wo6` above, never by the filename identity slot (DECISIONS.md D140).
+
+## Kind
+
+whole-Set verification and residuals record
+
+## Author
+
+opencode its_direct/pt3-claude-opus-5-1m-us
+
+## Verified at
+
+HEAD `36129255`
 
 ## Summary
 

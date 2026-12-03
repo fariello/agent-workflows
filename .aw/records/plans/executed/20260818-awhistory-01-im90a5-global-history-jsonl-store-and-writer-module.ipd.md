@@ -1,23 +1,17 @@
+---
+id: im90a5
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/im90a5.jsonl; use `aw show im90a5`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: global history jsonl store and writer module
 
-- Date: 2026-08-18
-- Kind: child
-- Concern: awhistory Order 01 (spec 20260818-1525-02; RELEASE BLOCKER; requirements R1; acceptance AC1/AC2 substrate). Build ONE self-contained store-and-writer module for the ONE GLOBAL append-only history sidecar `.aw/records/history.jsonl` (spec Section 3), keyed by id6, where each line is a JSON object `{id6, date, tree, workflow, actor, message}`. This is a PURE PRIMITIVE with no CLI wiring and no edits to existing writers: Order 02 (route status writers + slim inline) and Order 03 (migrate + read verb) consume it. Building the store/append/read as its own module with its own tests keeps this Order small, unambiguous, and independently green.
-- Scope: ONE new module `agent_workflows/record_history.py` + ONE new test file `tests/test_record_history.py`. IN: `history_path(repo_root)->Path` (the `.aw/records/history.jsonl` location), `append(repo_root, *, id6, tree, workflow, actor, message, date=None)` (one JSON line, parent-dir create, utf-8 append, default date = today YYYYMMDD, ValueError on a bad id6 via `artifact_core.ID6_RE`), `read_for(repo_root, id6)->List[dict]` (file order, `[]` when missing, skip malformed JSON lines), `read_all(repo_root)->List[dict]`, and the `MANAGED_BY_DIRECTIVE` string constant (spec G4). OUT: any change to `cli.py`, `specs.py`, `backlog.py`, `attention_contract.py`, any existing writer, any template/generator, the migration, or the read verb (all Order 02 / Order 03 / spec R5). This Order adds a NEW file and a NEW test file ONLY.
-- Status: executed
-- Set: awhistory
-- Order: 1
-- Highest E allocated: 06
-- Author: opencode Opus 4.8 (its_direct/pt3-claude-opus-4.8-1m-us)
-- Id: im90a5
+## Concern
 
-## Workflow history
+awhistory Order 01 (spec 20260818-68ifnu-02; RELEASE BLOCKER; requirements R1; acceptance AC1/AC2 substrate). Build ONE self-contained store-and-writer module for the ONE GLOBAL append-only history sidecar `.aw/records/history.jsonl` (spec Section 3), keyed by id6, where each line is a JSON object `{id6, date, tree, workflow, actor, message}`. This is a PURE PRIMITIVE with no CLI wiring and no edits to existing writers: Order 02 (route status writers + slim inline) and Order 03 (migrate + read verb) consume it. Building the store/append/read as its own module with its own tests keeps this Order small, unambiguous, and independently green.
 
-- 2026-08-18 draft (opencode Opus 4.8 (its_direct/pt3-claude-opus-4.8-1m-us)): created.
-- 2026-08-18 authored (opencode Opus 4.8): Medium-grade from spec 20260818-1525-02.
-- 2026-08-18 to-review (opencode Opus 4.8): authored + lint-conforming; advanced draft->to-review (readiness, not a review).
-- 2026-08-18 /plan-review (opencode Opus 4.8, RIGOROUS): APPROVE. Pure new module (record_history.py) + tests; verified artifact_core.ID6_RE, the global-sidecar path, and append/read_for shape; no interaction with existing code; no findings.
-- 2026-08-18 executed (opencode Opus 4.8): E-01..E-06 performed, V pass; record_history.py store/writer/reader; 6 module tests pass; pure module, no existing-code impact.
+## Scope
+
+ONE new module `agent_workflows/record_history.py` + ONE new test file `tests/test_record_history.py`. IN: `history_path(repo_root)->Path` (the `.aw/records/history.jsonl` location), `append(repo_root, *, id6, tree, workflow, actor, message, date=None)` (one JSON line, parent-dir create, utf-8 append, default date = today YYYYMMDD, ValueError on a bad id6 via `artifact_core.ID6_RE`), `read_for(repo_root, id6)->List[dict]` (file order, `[]` when missing, skip malformed JSON lines), `read_all(repo_root)->List[dict]`, and the `MANAGED_BY_DIRECTIVE` string constant (spec G4). OUT: any change to `cli.py`, `specs.py`, `backlog.py`, `attention_contract.py`, any existing writer, any template/generator, the migration, or the read verb (all Order 02 / Order 03 / spec R5). This Order adds a NEW file and a NEW test file ONLY.
 
 ## Goal
 
@@ -220,7 +214,7 @@ its output. Use 4-space indentation and `from __future__ import annotations` at 
 
 ## Spec / documentation sync
 
-No `AGENTS.md`/README grammar change here (the `- Managed-by:` directive + user-facing docs are spec R5, separate work). No spec transition in this Order: awhistory is a multi-Order Set and the orchestrator (Order 00) advances spec `20260818-1525-02` (draft -> implemented) only on Set completion, after the terminal Order (03) lands.
+No `AGENTS.md`/README grammar change here (the `- Managed-by:` directive + user-facing docs are spec R5, separate work). No spec transition in this Order: awhistory is a multi-Order Set and the orchestrator (Order 00) advances spec `20260818-68ifnu-02` (draft -> implemented) only on Set completion, after the terminal Order (03) lands.
 
 ## Open questions
 
@@ -269,7 +263,7 @@ Execution requires human approval (`Status: approved` + an attributed `- Approva
 (Gemini 3.7 Flash Medium via `agy`, with opencode Opus 4.8 owning verification + path-scoped commits)
 performs each E exactly as written, verifies each V with pasted evidence, commits ONLY the two new files
 path-scoped (`git commit -- agent_workflows/record_history.py tests/test_record_history.py`; never
-`git add -A`), and NEVER pushes. This is a RELEASE BLOCKER (spec 20260818-1525-02, OQ-3) and Order 01 of
+`git add -A`), and NEVER pushes. This is a RELEASE BLOCKER (spec 20260818-68ifnu-02, OQ-3) and Order 01 of
 the awhistory Set; Order 02 (route writers + slim inline) and Order 03 (migrate + read verb) depend on this
 module. The plan moves to `.aw/records/plans/executed/` only after `aw ipd lint --phase pre-transition`
 conforms and every V-item is `pass`.

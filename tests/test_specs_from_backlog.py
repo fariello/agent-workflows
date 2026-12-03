@@ -9,7 +9,7 @@ import unittest
 from pathlib import Path
 
 from agent_workflows import specs, status_set
-from tests.record_builder import RecordBuilder, assert_field
+from tests.record_builder import RecordBuilder, assert_field, assert_no_field
 
 
 class SpecsFromBacklogTests(unittest.TestCase):
@@ -45,67 +45,37 @@ class SpecsFromBacklogTests(unittest.TestCase):
         )
 
         # Planned release relaaa
-        (
-            self.repo_root
-            / ".aw"
-            / "records"
-            / "releases"
-            / "20260925-relaaa-01-relaaa-test-rel.release.md"
-        ).write_text(
-            RecordBuilder().release(
-                id6="relaaa",
-                version="1.0.0",
-                status="planned",
-                summary="Test Release",
-                when="2026-09-25",
-                author="tester",
-                history=["- 2026-09-25 planned (tester): planned"],
-                text_only=True,
-            ),
-            encoding="utf-8",
+        RecordBuilder(self.repo_root).release(
+            id6="relaaa",
+            version="1.0.0",
+            status="planned",
+            summary="Test Release",
+            when="2026-09-25",
+            author="tester",
+            history=["- 2026-09-25 planned (tester): planned"],
         )
         # Planned release relbbb
-        (
-            self.repo_root
-            / ".aw"
-            / "records"
-            / "releases"
-            / "20260925-relbbb-01-relbbb-other-rel.release.md"
-        ).write_text(
-            RecordBuilder().release(
-                id6="relbbb",
-                version="2.0.0",
-                status="planned",
-                summary="Other Release",
-                when="2026-09-25",
-                author="tester",
-                history=["- 2026-09-25 planned (tester): planned"],
-                text_only=True,
-            ),
-            encoding="utf-8",
+        RecordBuilder(self.repo_root).release(
+            id6="relbbb",
+            version="2.0.0",
+            status="planned",
+            summary="Other Release",
+            when="2026-09-25",
+            author="tester",
+            history=["- 2026-09-25 planned (tester): planned"],
         )
         # Open backlog item with Blocks-Release: relaaa
-        (
-            self.repo_root
-            / ".aw"
-            / "records"
-            / "backlog"
-            / "open"
-            / "20260925-bkl001-01-bkl001-my-bug.backlog.md"
-        ).write_text(
-            RecordBuilder().backlog(
-                id6="bkl001",
-                status="open",
-                priority="medium",
-                work_kind="bug",
-                blocks_release="relaaa",
-                summary="Test bug",
-                when="2026-09-25",
-                author="tester",
-                history=["- 2026-09-25 open (tester): created"],
-                text_only=True,
-            ),
-            encoding="utf-8",
+        RecordBuilder(self.repo_root).backlog(
+            id6="bkl001",
+            slug="my-bug",
+            status="open",
+            priority="medium",
+            work_kind="bug",
+            blocks_release="relaaa",
+            summary="Test bug",
+            when="2026-09-25",
+            author="tester",
+            history=["- 2026-09-25 open (tester): created"],
         )
 
     def tearDown(self) -> None:
@@ -118,31 +88,22 @@ class SpecsFromBacklogTests(unittest.TestCase):
         blocks_release: str | None = None,
         from_backlog: str | None = None,
     ) -> Path:
-        p = (
-            self.repo_root
-            / ".aw"
-            / "records"
-            / "specs"
-            / "draft"
-            / f"20260925-{id6}-01-{id6}-{name}.spec.md"
-        )
         extra: dict[str, str] = {}
         if blocks_release is not None:
             extra["blocks_release"] = blocks_release
         if from_backlog is not None:
             extra["from_backlog"] = from_backlog
-        content = RecordBuilder().spec(
+        p = RecordBuilder(self.repo_root).spec(
             id6=id6,
             title=name,
+            slug=name,
             when="2026-09-25",
             status="draft",
             author="tester",
             history=["- 2026-09-25 draft (tester): created"],
             body="",
-            text_only=True,
             **extra,
         )
-        p.write_text(content, encoding="utf-8")
         subprocess.run(["git", "add", "-A"], cwd=self.repo_root, check=True)
         subprocess.run(
             ["git", "commit", "-m", f"add spec {id6}"],
@@ -308,10 +269,9 @@ class SpecsFromBacklogTests(unittest.TestCase):
             / "20260925-sp0004-01-sp0004-spec-d.spec.md"
         )
         self.assertTrue(dest_path.exists())
-        content = dest_path.read_text(encoding="utf-8")
         assert_field(dest_path, "status", "to-review")
-        self.assertNotIn("From-Backlog", content)
-        self.assertNotIn("Blocks-Release", content)
+        assert_no_field(dest_path, "from_backlog")
+        assert_no_field(dest_path, "blocks_release")
 
     # --- bare spelling tests (status_set.run_set_command) ---
 
@@ -485,7 +445,6 @@ class SpecsFromBacklogTests(unittest.TestCase):
             / "20260925-sp0008-01-sp0008-spec-h.spec.md"
         )
         self.assertTrue(dest_path.exists())
-        content = dest_path.read_text(encoding="utf-8")
         assert_field(dest_path, "status", "to-review")
-        self.assertNotIn("From-Backlog", content)
-        self.assertNotIn("Blocks-Release", content)
+        assert_no_field(dest_path, "from_backlog")
+        assert_no_field(dest_path, "blocks_release")

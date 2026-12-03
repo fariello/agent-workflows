@@ -1,28 +1,17 @@
+---
+id: 2ouj70
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/2ouj70.jsonl; use `aw show 2ouj70`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Phase 0: the shared clean-shutdown routine (reap tree, release lock, coherent ledger, quarantine tree) plus characterization tests
 
-- Date: 2026-08-29
-- Kind: child
-- Blocks-Release: next
-- From-Backlog: kjzlgw
-- Concern: Spec c4gd2h R1-R6 require that EVERY stop level end in one identical clean shutdown: all descendant agent processes reaped, `driver.lock` released, the run ledger coherent, and partial worktree edits quarantined. Today none of that is guaranteed on a stop: the driver installs no signal handler (the only signal use in `oc_runipd.py` is inside `terminate_process`, :1632-1670), `run_lock` (:738-756) releases `flock` only via a `finally` on the normal path and never unlinks the lock file, and there is no tree-quarantine step at all. Without ONE shared routine first, each of the four levels would grow its own divergent cleanup, which spec R5 forbids.
-- Scope: Add ONE shared clean-shutdown routine in a new module and make the existing driver teardown call it, in BOTH drivers. Also add characterization tests that PIN today's broken behavior so the later phases prove a real change rather than a re-assertion. Does NOT add any stop level, flag, poll, signal handler, or CLI verb (Phases 1-5 own those); this child only establishes the always-clean endpoint and its proof harness.
-- Scope-Paths: agent_workflows/runner_shutdown.py, agent_workflows/oc_runipd.py, agent_workflows/agy_runipd.py, tests/test_runner_shutdown.py
-- Item-Dependencies: none
-- Status: executed
-- Set: runstop
-- Order: 1
-- Highest E allocated: 05
-- Author: opencode (its_direct/pt3-claude-opus-5-1m-us)
-- Id: 2ouj70
+## Concern
 
-## Workflow history
-- 2026-08-30 executed (opencode/its_direct/pt3-claude-opus-5-1m-us): Landed the ONE shared clean-shutdown routine (runner_shutdown.clean_shutdown) satisfying spec c4gd2h R1-R6/R23, routed both drivers through it at the lock-holding layer, and added 27 tests incl. characterization tests pinning today's orphan/stale-lock behavior. make test-all: zero net-new failures vs base HEAD be49ac4 (19 pre-existing, proven identical). [Scope reconciliation - out-of-scope tests/test_wtiso_adversarial.py: OUT OF SCOPE, consciously updated and recorded as DECISION 02-2ouj70-D1: it text-grepped oc_runipd.py for killpg/getpgid, which moved into the single shared reaper as spec c4gd2h R5 requires; the guard now asserts the primitives in runner_shutdown AND that the driver still delegates, so it is strengthened, not weakened; in-scope-unmodified agent_workflows/agy_runipd.py: modified in commit 2256846, before the receipt refresh; E-04 symmetric rewire per orchestrator CID-3; in-scope-unmodified agent_workflows/oc_runipd.py: modified in commit 2256846, before the receipt refresh; E-04 rewire (locked_run, run_lock handle, reaper delegation); in-scope-unmodified agent_workflows/runner_shutdown.py: modified in commit 2256846, which the refreshed begin receipt froze as its own base; created by this execution (E-01/E-02/E-03); in-scope-unmodified tests/test_runner_shutdown.py: modified in commit 2256846, before the receipt refresh; created by E-05 (27 tests)]
-- 2026-08-29 approved (aw set): status set to approved
-- 2026-08-29 /plan-review (OpenCode/its_direct/pt3-claude-opus-5-1m-us): APPROVE WITH REVISIONS APPLIED; PR-101..PR-108. Fixed a BLOCKER layering error in E-04: the named call site `oc_runipd.py:1785-1799` is inside `run_opencode` (def :1679), which holds no lock (`run_lock` is taken in `main` at :2926/:2958), runs PER TURN (called :2001, :2106), and has no queue authority, so three of the four spec invariants (R2 lock, R3 ledger, R4 tree) were unreachable from it; the full `clean_shutdown` now goes at the lock-holding `main` layer with a reap-only call left at the per-turn handlers, and all FIVE handler sites are enumerated (oc :1786, :1798; agy :1835, :1856, :1868) instead of "one counterpart" each. Rewrote E-03, which would have auto-stashed a user's uncommitted work at stop time: the house policy for un-owned dirty paths is REFUSE-AND-REPORT (`dirty_tree_overlap`, :516-545, :578-587) and `wtiso` Phase 5 requires "never auto-stash/reset/overwrite a dirty user main", so R4 is now observe-and-report with before/after proof that the tree was NOT modified (GUIDING_PRINCIPLES 10). Measured and corrected the plan's central R2 premise: a stale `driver.lock` is COSMETIC, not a liveness bug - verified by holding the lock, SIGKILLing the holder, and re-acquiring successfully (`re-acquire: SUCCEEDS (flock auto-released by OS)`), so E-05 is now forbidden from pinning the false "stale lock blocks the next run" defect and must assert file-presence AND lock-freeness. Corrected the validation command (a bare `pytest -q` deselects `slow` per `pyproject.toml:122`, exactly this child's subprocess tests) to `make test-all`. Corrected two false convention claims (no `pytest-randomly` in this repo; `run_lock` is at :739 and acquired in `main`, not in the turn path). Corrected the `fcntl` deferral: `platform_lock` is already owned by `wtiso` `2c122z`, not by Phase 5 of this Set. Bounded the under-scope R3 claim and recorded the verified spec-transition mechanic (`approved -> implemented` is refused; use `implementing`).
-- 2026-08-29 reviewed (aw set): status set to reviewed
-- 2026-08-29 to-review (aw set): Authored review-ready from spec c4gd2h (graduation of backlog kjzlgw).
+Spec c4gd2h R1-R6 require that EVERY stop level end in one identical clean shutdown: all descendant agent processes reaped, `driver.lock` released, the run ledger coherent, and partial worktree edits quarantined. Today none of that is guaranteed on a stop: the driver installs no signal handler (the only signal use in `oc_runipd.py` is inside `terminate_process`, :1632-1670), `run_lock` (:738-756) releases `flock` only via a `finally` on the normal path and never unlinks the lock file, and there is no tree-quarantine step at all. Without ONE shared routine first, each of the four levels would grow its own divergent cleanup, which spec R5 forbids.
 
-- 2026-08-29 draft (opencode (its_direct/pt3-claude-opus-5-1m-us)): created.
+## Scope
+
+Add ONE shared clean-shutdown routine in a new module and make the existing driver teardown call it, in BOTH drivers. Also add characterization tests that PIN today's broken behavior so the later phases prove a real change rather than a re-assertion. Does NOT add any stop level, flag, poll, signal handler, or CLI verb (Phases 1-5 own those); this child only establishes the always-clean endpoint and its proof harness.
 
 ## Goal
 

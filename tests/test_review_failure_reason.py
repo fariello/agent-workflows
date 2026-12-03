@@ -292,21 +292,15 @@ class ReviewFailureReasonIntegrationTests(unittest.TestCase):
         (repo / ".gitignore").write_text(
             ".aw/records/runs/\n.aw/state/\n", encoding="utf-8"
         )
-        plans_dir = repo / ".aw" / "records" / "plans" / "pending"
-        plans_dir.mkdir(parents=True)
-        plan_name = f"20261007-set1-01-{id6}-test.ipd.md"
-        plan_file = plans_dir / plan_name
-        plan_file.write_text(
-            RecordBuilder().plan(
-                title="Test",
-                id6=id6,
-                plan_role=kind,
-                set="set1",
-                order=1,
-                status=status,
-                text_only=True,
-            ),
-            encoding="utf-8",
+        plan_file = RecordBuilder(repo).plan(
+            title="Test",
+            id6=id6,
+            plan_role=kind,
+            set="set1",
+            order=1,
+            when="2026-10-07",
+            slug="test",
+            status=status,
         )
         subprocess.run(["git", "add", "-A"], cwd=repo, check=True)
         subprocess.run(["git", "commit", "-qm", "initial"], cwd=repo, check=True)

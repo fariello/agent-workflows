@@ -1,23 +1,17 @@
+---
+id: 7xzlug
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/7xzlug.jsonl; use `aw show 7xzlug`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: research tiered index generator + `find` (Set `research-org`, Order 3)
 
-- Date: 2026-07-30
-- Kind: child
-- Concern: make "what did we find re X?" and "what needs addressing?" answerable without reading the corpus, via a tool-generated tiered manifest (INDEX.json = all; INDEX.md = bounded hot glance) and a query verb. Resolves OQ2 (default N) and OQ3 (commit vs generate the index).
-- Scope: index generation + query + drift check, consuming Order-01 frontmatter, Order-02-created docs, and Order-04's dangling-cite detector primitive (so `--check` catches citation rot, spec 5.2). No rename verbs (04), no archival moves (05). Requires Orders 01, 02, 04 executed; if their symbols are absent, STOP. Executes AFTER Order 04.
-- Status: executed
-- Set: researchorg (research-org)
-- Order: 3
-- Highest E allocated: 07
-- Author: opencode (its_direct/pt3-claude-opus-4.8-1m-us)
-- Id: 7xzlug
+## Concern
 
-## Workflow history
+make "what did we find re X?" and "what needs addressing?" answerable without reading the corpus, via a tool-generated tiered manifest (INDEX.json = all; INDEX.md = bounded hot glance) and a query verb. Resolves OQ2 (default N) and OQ3 (commit vs generate the index).
 
-- 2026-07-30 to-review (opencode its_direct/pt3-claude-opus-4.8-1m-us): child of Set `research-org`; the token-economy payoff (F1/F2).
-- 2026-08-03 quarantined (opencode its_direct/pt3-claude-opus-4.8-1m-us): deferred by the maintainer's IPD-system-first sequencing; quarantined pending re-authoring to the new E-*/V-* shape.
-- 2026-08-03 re-authored (opencode its_direct/pt3-claude-opus-4.8-1m-us): lifted out of quarantine and converted to the new IPD shape (Kind + E-*/V-* bijection + Execution state / Result fields + allocation watermark + OQ-* grammar + Size assessment) per DECISIONS D122; content preserved. Conforms to `aw ipd lint --phase author`.
-- 2026-08-07 reviewed (opencode its_direct/pt3-claude-opus-4.8-1m-us): APPROVE WITH REVISIONS APPLIED; PR-001 (pytest->unittest), PR-006 (dep on Order 04 + `--check` consumes its dangling detector, spec 5.2's 4th class), PR-011 (OQ2 N=40 configurable; OQ3 commit-the-index confirmed), PR-C03-6 (determinism: byte-compare + total sort), PR-C03-7 (`--agent` output + 0/1/2 exit codes), PR-C03-9 (V asserts reference PRESENT).
-- 2026-08-07 executed (opencode its_direct/pt3-claude-opus-4.8-1m-us): built `agent_workflows/research_index.py` (`index`/`find`/`--check`) + `parse_frontmatter` in the contract + refined the Order 04 dangling detector to a precise citation matcher (found during dogfooding) + wired subparsers + `tests/test_research_index.py` (12) + a detector-precision test; documented the index in the README. Product commits 561b632 + 57514bd; the full suite is green (Ran 619 tests OK, skipped=1); leak-clean; no em/en dashes. All E-01..E-07 performed and V-01..V-07 pass.
+## Scope
+
+index generation + query + drift check, consuming Order-01 frontmatter, Order-02-created docs, and Order-04's dangling-cite detector primitive (so `--check` catches citation rot, spec 5.2). No rename verbs (04), no archival moves (05). Requires Orders 01, 02, 04 executed; if their symbols are absent, STOP. Executes AFTER Order 04.
 
 ## Goal
 

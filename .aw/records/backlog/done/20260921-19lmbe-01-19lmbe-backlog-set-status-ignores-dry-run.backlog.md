@@ -1,14 +1,8 @@
-- Id: 19lmbe
-- Status: done
-- Set: 19lmbe
-- Priority: high
-- Work-Kind: bug
-- Summary: aw backlog set --status ignores --dry-run and mutates the tree, because the path-form handler reads a nonexistent 'apply' flag
-
-## Workflow history
-- 2026-10-01 done (aw backlog): Fixed in commit 23ec426df7: dry_run honored in backlog.py
-- 2026-09-21 created (aw backlog): Filed from /plan-review of yv4tb1 after the defect fired on me during review.
-
+---
+id: 19lmbe
+status: done
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/19lmbe.jsonl; use `aw show 19lmbe`; agents read .aw/AGENT_QUICKSTART.md -->
 `aw backlog set <path> --status <s> --dry-run` IGNORES `--dry-run` AND PERFORMS THE TRANSITION. It
 rewrites the item, moves the file into the new status directory, and appends a history record, while
 printing only the success line `aw backlog set: <name> -> <status>`. It prints NO preview and gives no
@@ -51,3 +45,7 @@ this same verb and is unrelated to the guard.
 
 GATE. Carries `- Blocks-Release: next` per the repository rule that a live `bug` gates the next
 release.
+
+## Summary
+
+aw backlog set --status ignores --dry-run and mutates the tree, because the path-form handler reads a nonexistent 'apply' flag

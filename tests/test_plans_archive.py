@@ -15,6 +15,7 @@ from pathlib import Path
 
 from agent_workflows import plans_archive as A
 from agent_workflows import plans_index as I
+from agent_workflows.migrations import chain as _chain
 from tests.record_builder import RecordBuilder, assert_field
 
 
@@ -22,6 +23,7 @@ def _init_git(root: Path):
     subprocess.run(["git", "init", "-q"], cwd=root, check=True)
     subprocess.run(["git", "config", "user.email", "t@e.com"], cwd=root, check=True)
     subprocess.run(["git", "config", "user.name", "T"], cwd=root, check=True)
+    _chain.write_metadata_schema(root, 2)
 
 
 def _plan(
@@ -36,45 +38,42 @@ def _plan(
     raw_date=None,
     include_date=True,
 ):
-    d = root / ".agents" / "plans" / disposition
-    d.mkdir(parents=True, exist_ok=True)
     when = (
         f"{date_[:4]}-{date_[4:6]}-{date_[6:8]}"
         if len(date_) == 8 and date_.isdigit()
         else date_
     )
-    raw_fields: dict[str, str | None] = {"Concern": "x.", "Scope": "x."}
-    if not include_date:
-        raw_fields["Date"] = None
-    elif raw_date is not None:
-        raw_fields["Date"] = raw_date
-    if not set_id:
-        raw_fields["Set"] = None
-        raw_fields["Order"] = None
-    text = str(
-        RecordBuilder().plan(
-            id6=plan_id,
-            kind="child",
-            title="x",
-            author="t",
-            when=when,
-            set=set_id or "demo",
-            order=int(order) if set_id and order is not None else 1,
-            status="executed",
-            body="## Goal\n\nx\n",
-            raw_fields=raw_fields,
-            text_only=True,
-        )
+    fields: dict[str, object] = {
+        "status": "executed",
+        "plan_role": "child",
+        "title": "x",
+        "author": "t",
+        "priority": "medium",
+        "work_kind": "chore",
+    }
+    if include_date and raw_date is None:
+        fields["created_day"] = when
+    if set_id:
+        fields["set"] = set_id
+        fields["order"] = int(order) if order is not None else 1
+    raw_fields: dict[str, object] = {}
+    if raw_date is not None:
+        raw_fields["created_day"] = raw_date
+    return RecordBuilder(root).materialize(
+        "ipd",
+        id6=plan_id,
+        fields=fields,
+        body="# IPD: x\n\n## Goal\n\nx\n",
+        destination=f"plans/{disposition}/{name}",
+        raw_fields=raw_fields or None,
     )
-    (d / name).write_text(text, encoding="utf-8")
-    return d / name
 
 
 class ShardMoveTests(unittest.TestCase):
     def setUp(self):
         self.root = Path(tempfile.mkdtemp())
         _init_git(self.root)
-        self.pdir = self.root / ".agents" / "plans"
+        self.pdir = self.root / ".aw" / "records" / "plans"
         self.p = _plan(
             self.root, "executed", "20260701-grp-00-aaaaaa-x.md", plan_id="aaaaaa"
         )
@@ -99,7 +98,7 @@ class ShardMoveTests(unittest.TestCase):
             text=True,
         ).stdout
         # The move is staged (git mv), so the tree is not showing an untracked add for it.
-        self.assertNotIn("?? .agents/plans/executed/202607", out)
+        self.assertNotIn("?? .aw/records/plans/executed/202607", out)
 
     def test_pending_not_eligible(self):
         p2 = _plan(
@@ -176,7 +175,7 @@ class ArchiveVerbTests(unittest.TestCase):
     def setUp(self):
         self.root = Path(tempfile.mkdtemp())
         _init_git(self.root)
-        self.pdir = self.root / ".agents" / "plans"
+        self.pdir = self.root / ".aw" / "records" / "plans"
 
     def test_targeted_archive_by_id(self):
         import argparse

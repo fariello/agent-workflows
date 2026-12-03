@@ -1,10 +1,9 @@
+---
+subject: 7zutcc
+subject_type: ipd
+---
+<!-- aw-managed: review metadata lives in .aw/records/meta/7zutcc.jsonl; use aw show 7zutcc; agents read .aw/AGENT_QUICKSTART.md -->
 # Review: Delete dead cli._run_plan_names argv reserialization and its private normalizer loader
-
-- Subject-Id: 7zutcc
-- Subject-Type: ipd
-- Reviewed-At: 2026-10-12
-- Reviewer: opencode/its_direct/pt3-claude-opus-5.5-1m-us
-- Verdict: APPROVE WITH REVISIONS APPLIED
 
 ## Round 1
 

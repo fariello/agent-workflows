@@ -1,43 +1,17 @@
+---
+id: cxxmyv
+status: approved
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/cxxmyv.jsonl; use `aw show cxxmyv`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Perform the attended metadata cutover commit
 
-- Date: 2026-11-02
-- Kind: child
-- Concern: Spec `4sd62s` section 7 step 9 and section 5.2 require ONE attended commit that switches `artifact_meta` from the legacy bullet-block format to per-artifact event logs, runs migration `m0001` on this repository in the checkout that holds the gitignored history sidecar, applies the post-cutover documentation, and stamps `metadata_schema: 2`. Every earlier child deferred its log-format half here (re-measured 2026-11-06: deferral rows naming `Carrier: cxxmyv` in 11 of the 12 sibling plans; `7ehv8l` has none), because C10a forbids a second on-disk format on `main` before this commit.
-- Scope: Apply the two prepared cutover patches (documentation: `90iqr1` family; code switch to the log format: `2k5t16`, `g45vyv`, `x1mmdp`, `0zylig`), run the real migration on this repository with the invocation the `5qyba0` rehearsal proved, and make the ONE cutover commit; then run the prepared demonstration script (`33vxoi`) on the migrated repository, add the changelog and finalize. The post-cutover code that is dormant on `main` was built earlier by `clors0`, the setter-byte test conversion by `iog3cw` and `w13bkp` (split 2026-11-07), and the preparation, patch writing and rehearsal by the round-3 parts (split 2026-11-09). One commit, attended by the maintainer.
-- Scope-Paths: .aw/records/specs/approved/20260925-metastore-01-4sd62s-artifact-metadata-store.spec.md, agent_workflows/, tests/, .aw/records/, .aw/system/workflows/, .aw/system/cutover/, .aw/system/managed-sections.json, .aw/.gitignore, .aw/config/project.json, .aw/AGENT_QUICKSTART.md, .aw/QUICKSTART.md, docs/, AGENTS.md, CHANGELOG.md, .aw/records/plans/pending/20261102-metastore-13-cxxmyv-perform-the-attended-metadata-cutover-commit.ipd.md
-- Item-Dependencies: executed:0zylig, executed:1ajqaa, executed:2k5t16, executed:33vxoi, executed:5qyba0, executed:60mazt, executed:75jciz, executed:87rvs2, executed:89mtbl, executed:90iqr1, executed:aqc3m6, executed:clors0, executed:cugg3w, executed:dcerjg, executed:e0g2gt, executed:fkvrc7, executed:g45vyv, executed:g5hpbb, executed:hdwqex, executed:iog3cw, executed:nv3upa, executed:psm9ac, executed:qi0kl6, executed:rdg0qv, executed:t3t7za, executed:tub3ir, executed:w13bkp, executed:wgn3bl, executed:x1mmdp, executed:x3mig6, executed:x8id25, executed:ya4ee4, executed:zgyna1
-- Status: approved
-- Readiness: go-pending-approval
-- From-Spec: 4sd62s
-- Work-Kind: feature
-- Priority: high
-- Blocks-Release: next
-- Attended: required
-- Set: metastore
-- Order: 13
-- Highest E allocated: 17
-- Author: opencode its_direct/pt3-claude-opus-5.5-1m-us
-- Id: cxxmyv
-- Approval: 2026-11-16, recorded via aw ipd set: status set to approved
-- Review-Depth: complex
+## Concern
 
-## Workflow history
-- 2026-11-26 same-status (aw set): added the x1mmdp split children (Orders 305-313) per maintainer answer to run-20261125T162650Z-1337442 question 06-x1mmdp-a1-Q-01
-- 2026-11-25 note (antigravity): replaced executed:rgva3w with Orders 301-304 (executed:wgn3bl, executed:t3t7za, executed:fkvrc7, executed:75jciz) per maintainer decision on run-20261125T031842Z-2538031.
-- 2026-11-18 same-status (aw set): Add executed:60mazt per maintainer decision on g5hpbb-ac42-order08-circular-dependency
-- 2026-11-16 approved (aw set): status set to approved
-- 2026-11-14 reviewed (antigravity/gemini-3.8-flash): plan-review round 2 verified post-split scope (E-08, E-09, E-10, E-11, E-13), dependencies, and attended execution gate; findings PR-201..PR-203 fixed; marked reviewed and go-pending-approval.
-- 2026-11-09 note (opencode its_direct/pt3-claude-opus-5.5-1m-us): round-3 split per research nj8zdp; items E-01, E-02 moved to tub3ir; E-03 to 2k5t16 (which starts the inert code patch and its guard test); E-04 to g45vyv; E-07 to x1mmdp; E-16 to 0zylig; E-17 to 5qyba0 (rehearsal now runs before the attended turn on the prepared patches); E-11 and E-12 prepared as a script by 33vxoi, with E-12's obligation merged into E-11, which runs the script on the real repository. E-08 now applies both patches; E-09, E-10, E-11, E-13 kept. The format switch, the migration run on this repository and the single cutover commit stay here (spec 5.2, C10a).
-- 2026-11-08 note (opencode its_direct/pt3-claude-opus-5.5-1m-us): added executed:87rvs2, executed:rdg0qv, executed:aqc3m6, executed:zgyna1 (setter-byte assertion batches split from iog3cw and w13bkp, Orders 59 to 62) per maintainer step-complexity rule.
-- 2026-11-07 note (opencode its_direct/pt3-claude-opus-5.5-1m-us): split per maintainer step-complexity rule; items E-05, E-06, E-14, E-15 and the log-format halves of E-04 (rename events) and E-17 (the one-commit extra-path mechanism, with its spec 5.2 step 7 amendment) moved to clors0; the setter-byte half of E-07 moved to iog3cw and w13bkp. The format switch, the migration run and the single cutover commit stay here (spec 5.2, C10a).
-- 2026-11-07 same-status (aw set): maintainer direction 2026-11-07 (spec 4sd62s C12/5.2a step 3a): the any-repo migration and multi-shape cache (g5hpbb) must land before any reader move and before the cutover
-- 2026-11-07 to-review (aw set): demoted approved -> to-review: APPROVAL WITHDRAWN: maintainer direction 2026-11-07: paused before re-review; the metastore plans MUST build the tools that migrate ANY repo from ANY prior format (.agents layout, id-less/untitled records, no sidecar), not only this repository. Re-review against the amended spec 4sd62s before re-approval.
-- 2026-11-07 approved (aw set): status set to approved
-- 2026-11-06 reviewed (aw set): APPROVE WITH REVISIONS APPLIED; PR-001..PR-016 FIXED
-- 2026-11-06 /plan-review (opencode/its_direct/pt3-claude-opus-5.5-1m-us): APPROVE WITH REVISIONS APPLIED; PR-001..PR-016 FIXED; feasibility risk named: the one-commit mechanism is proven only by the E-17 rehearsal; review record .aw/records/reviews/20261102-metastore-13-cxxmyv-perform-the-attended-metadata-cutover-commit.review.md
-- 2026-11-05 to-review (aw set): authored review-ready for spec 4sd62s (Set metastore)
+Spec `4sd62s` section 7 step 9 and section 5.2 require ONE attended commit that switches `artifact_meta` from the legacy bullet-block format to per-artifact event logs, runs migration `m0001` on this repository in the checkout that holds the gitignored history sidecar, applies the post-cutover documentation, and stamps `metadata_schema: 2`. Every earlier child deferred its log-format half here (re-measured 2026-11-06: deferral rows naming `Carrier: cxxmyv` in 11 of the 12 sibling plans; `7ehv8l` has none), because C10a forbids a second on-disk format on `main` before this commit.
 
-- 2026-11-02 draft (opencode its_direct/pt3-claude-opus-5.5-1m-us): created.
+## Scope
+
+Apply the two prepared cutover patches (documentation: `90iqr1` family; code switch to the log format: `2k5t16`, `g45vyv`, `x1mmdp`, `0zylig`), run the real migration on this repository with the invocation the `5qyba0` rehearsal proved, and make the ONE cutover commit; then run the prepared demonstration script (`33vxoi`) on the migrated repository, add the changelog and finalize. The post-cutover code that is dormant on `main` was built earlier by `clors0`, the setter-byte test conversion by `iog3cw` and `w13bkp` (split 2026-11-07), and the preparation, patch writing and rehearsal by the round-3 parts (split 2026-11-09). One commit, attended by the maintainer.
 
 ## Goal
 

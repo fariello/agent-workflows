@@ -1,10 +1,9 @@
+---
+subject: s4utmv
+subject_type: ipd
+---
+<!-- aw-managed: review metadata lives in .aw/records/meta/s4utmv.jsonl; use aw show s4utmv; agents read .aw/AGENT_QUICKSTART.md -->
 # Review findings: ipd s4utmv
-
-- Subject-Id: s4utmv
-- Subject-Type: ipd
-- Reviewed-At: 2026-11-21
-- Reviewer: antigravity/gemini-4-neon-high
-- Verdict: APPROVE WITH REVISIONS APPLIED
 
 ## Round 1
 

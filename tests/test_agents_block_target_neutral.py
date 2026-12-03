@@ -245,7 +245,7 @@ class AgentsBlockTargetNeutralTests(unittest.TestCase):
                 "Refers to missing `.aw/nope/README.md`.\n"
                 "Contains placeholder `<id6>` and glob `*.py`.\n"
                 "Contains slash command `/setup-repo`.\n"
-                "Contains allowlisted `TODO.md` and `INDEX.md`.\n"
+                "Contains allowlisted `TODO.md` and `CONTRIBUTING.md`.\n"
                 "<!-- /aw:block -->\n"
             )
             (target / "AGENTS.md").write_text(agents_text, encoding="utf-8")

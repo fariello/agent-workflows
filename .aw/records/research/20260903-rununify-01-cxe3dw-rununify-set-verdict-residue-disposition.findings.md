@@ -1,23 +1,18 @@
 ---
 id: cxe3dw
-created: 20260923
-set: rununify
-order: 01
-topic: [runner-unification, duplication, set-verification]
-model:
-kind: findings
 status: active
-outcome: adopted
-summary: Per-symbol disposition of every residue symbol between the host runners at HEAD b61d4252, and the rununify Set's verdict against the maintainer's one-shared-codebase directive
-consumed-by: [40it5e]
 ---
-
+<!-- aw-managed: metadata lives in .aw/records/meta/cxe3dw.jsonl; use `aw show cxe3dw`; agents read .aw/AGENT_QUICKSTART.md -->
 # The rununify residue, dispositioned per symbol, and the Set's verdict
 
 This is IPD `40it5e` (rununify 12) E-02's deliverable, which is in turn the orchestrator `5e4sb6`'s
 own E-03. It dispositions EVERY symbol in the measured residue between `oc_runipd` and `agy_runipd`
 against the maintainer's test for a legitimate host difference, and it is the input `40it5e` E-04
 states the Set's verdict from.
+
+## Summary
+
+Per-symbol disposition of every residue symbol between the host runners at HEAD b61d4252, and the rununify Set's verdict against the maintainer's one-shared-codebase directive
 
 ## What this document is NOT, stated first because a sibling already exists
 

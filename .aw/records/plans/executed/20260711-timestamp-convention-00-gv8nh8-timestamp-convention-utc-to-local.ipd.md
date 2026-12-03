@@ -1,13 +1,10 @@
+---
+id: gv8nh8
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/gv8nh8.jsonl; use `aw show gv8nh8`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Human-facing timestamp convention - reverse UTC to LOCAL time (plan filenames AND run-ids)
 
-- Date: 2026-07-11
-- Concern: developer UX / convention correctness. The plan filename convention
-  (`YYYYMMDD-HHMM-NN-<slug>.md`) was defined in D48/D50 to use UTC date+time. For a solo/small-team
-  tool where a human constantly reads these filenames, UTC is confusing: a file created at 8:27pm
-  local (EDT) is named `20260712-0027-...`, off by a day and four hours from the wall clock. UTC's
-  justification (a monotonic global order for cross-timezone teams) does not fit this use; filenames
-  are for humans first. Reverse the UTC directive to LOCAL time (the creating machine's local tz),
-  keeping the same `YYYYMMDD-HHMM` shape (no offset suffix in the name).
 - Scope (BROADENED by plan-review): ALL human-facing timestamp NAMES flip UTC -> local - both plan
   filenames (`YYYYMMDD-HHMM-NN-<slug>`) AND `workflow-artifacts/` RUN_IDs (`YYYYMMDD-HHMMSS`). Only
   the timezone changes; shapes, `NN` sequence, `00`-orchestrator, and earliest-evidence creation
@@ -15,36 +12,16 @@
   "prefer UTC" for logs; `bench_env.py` `captured_at_utc` ISO-8601 field) and the dev-version-string
   date segment (`versioning.py:52`). Touches: `normalize_plan_names.py` date-derivation (real UTC
   code) + ~24 authored docs stating "UTC" for plan/RUN_ID names.
-- Status: executed
-- Approval: approved by maintainer 2026-07-11 (reviewed; OQ3 resolved - `versioning.py:52` version
-  date stays UTC, excluded). Executed 2026-07-11 (changes 1-5); full suite green (178 tests).
-- Author: opencode (its_direct/pt3-claude-opus-4.8-1m-us)
-- Id: gv8nh8
-- Set: timestamp-convention (timestamp convention utc to local)
-- Order: 0
 
-## Workflow history
+## Concern
 
-- 2026-07-11 to-review (its_direct/pt3-claude-opus-4.8-1m-us): raised in an interactive session - the
-  maintainer noted UTC is horrible UX and was never chosen this session (it came from D48/D50 in a
-  prior session). Decision: reverse to local time, no offset in the name, update everywhere, add a
-  DECISIONS entry reversing the UTC part of D48/D50; leave historical UTC-named files as-is (P4).
-  Complete proposal; born to-review.
-- 2026-07-11 /plan-review (its_direct/pt3-claude-opus-4.8-1m-us): APPROVE WITH REVISIONS APPLIED.
-  Re-opened the evidence and found: (TL-1) RUN_ID timestamps (verify/benchmark/advise/release-review
-  `YYYYMMDD-HHMMSS`) are also UTC in PROSE - maintainer broadened scope to ALL human-facing timestamp
-  names; (TL-2) the run-id-generating CODE (`engine.py` x5) already uses `datetime.now()` = LOCAL, so
-  those docs are simply WRONG today and flipping the prose to "local" makes docs match code (no code
-  change there); (TL-3) `bench_env.py:625 captured_at_utc` and `logging-audit.md:32` are
-  telemetry/log timestamps, NOT filenames - EXCLUDED; (TL-4) `versioning.py:52 _utc_date()` is a
-   dev-VERSION-string segment, a distinct concern - EXCLUDED pending maintainer confirm. Status ->
-   reviewed.
-- 2026-07-11 approved (maintainer): OQ3 resolved (versioning.py stays UTC, excluded). Status ->
-  approved.
-- 2026-07-11 executed (its_direct/pt3-claude-opus-4.8-1m-us): normalizer local-time code + ~12 doc
-  reconciliations + DECISIONS D55 + local-time guard tests, committed 5828f04. Full suite green (178).
-  Status -> executed; git mv to executed/.
-
+developer UX / convention correctness. The plan filename convention
+(`YYYYMMDD-HHMM-NN-<slug>.md`) was defined in D48/D50 to use UTC date+time. For a solo/small-team
+tool where a human constantly reads these filenames, UTC is confusing: a file created at 8:27pm
+local (EDT) is named `20260712-0027-...`, off by a day and four hours from the wall clock. UTC's
+justification (a monotonic global order for cross-timezone teams) does not fit this use; filenames
+are for humans first. Reverse the UTC directive to LOCAL time (the creating machine's local tz),
+keeping the same `YYYYMMDD-HHMM` shape (no offset suffix in the name).
 
 ## Project conventions discovered (Step 0, VERIFIED against source)
 

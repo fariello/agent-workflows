@@ -1,11 +1,9 @@
+---
+subject: czut8j
+subject_type: ipd
+---
+<!-- aw-managed: review metadata lives in .aw/records/meta/czut8j.jsonl; use aw show czut8j; agents read .aw/AGENT_QUICKSTART.md -->
 # Review findings: plan czut8j
-
-- Subject-Id: czut8j
-- Subject-Type: ipd
-- Reviewed-At: 2026-09-30
-- Reviewer: opencode/its_direct/pt3-claude-opus-5-1m-us
-- Verdict: APPROVE WITH REVISIONS APPLIED
-- Findings: PR-501 (HIGH, fixed), PR-502 (HIGH, fixed), PR-503 (MEDIUM, fixed), PR-504 (LOW, fixed), PR-505 (LOW, fixed), PR-506 (LOW, fixed)
 
 ## Round 1
 

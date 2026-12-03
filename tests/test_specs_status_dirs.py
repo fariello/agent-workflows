@@ -44,6 +44,7 @@ class SpecStatusDirectoriesTests(unittest.TestCase):
         (self.repo_root / ".aw" / "records" / "specs" / "to-review").mkdir(
             parents=True, exist_ok=True
         )
+        (self.repo_root / ".aw" / ".gitignore").write_text("state/\n", encoding="utf-8")
 
     def tearDown(self) -> None:
         self.temp_dir.cleanup()
@@ -72,25 +73,14 @@ class SpecStatusDirectoriesTests(unittest.TestCase):
         assert_field(created, "status", "draft")
 
     def test_specs_run_set_relocates_file_on_transition(self) -> None:
-        spec_path = (
-            self.repo_root
-            / ".aw"
-            / "records"
-            / "specs"
-            / "draft"
-            / "20260924-aa1111-01-aa1111-test.spec.md"
-        )
-        spec_path.write_text(
-            RecordBuilder().spec(
-                title="Test Spec",
-                when="2026-09-24",
-                status="draft",
-                id6="aa1111",
-                author="tester",
-                history=["- 2026-09-24 draft (tester): created"],
-                text_only=True,
-            ),
-            encoding="utf-8",
+        spec_path = RecordBuilder(self.repo_root).spec(
+            title="Test Spec",
+            slug="test",
+            when="2026-09-24",
+            status="draft",
+            id6="aa1111",
+            author="tester",
+            history=["- 2026-09-24 draft (tester): created"],
         )
         subprocess.run(["git", "add", "-A"], cwd=self.repo_root, check=True)
         subprocess.run(
@@ -133,25 +123,14 @@ class SpecStatusDirectoriesTests(unittest.TestCase):
         assert_field(dest_path, "status", "to-review")
 
     def test_status_set_run_set_command_relocates_spec(self) -> None:
-        spec_path = (
-            self.repo_root
-            / ".aw"
-            / "records"
-            / "specs"
-            / "draft"
-            / "20260924-bb2222-01-bb2222-test.spec.md"
-        )
-        spec_path.write_text(
-            RecordBuilder().spec(
-                title="Test Spec",
-                when="2026-09-24",
-                status="draft",
-                id6="bb2222",
-                author="tester",
-                history=["- 2026-09-24 draft (tester): created"],
-                text_only=True,
-            ),
-            encoding="utf-8",
+        spec_path = RecordBuilder(self.repo_root).spec(
+            title="Test Spec",
+            slug="test",
+            when="2026-09-24",
+            status="draft",
+            id6="bb2222",
+            author="tester",
+            history=["- 2026-09-24 draft (tester): created"],
         )
         subprocess.run(["git", "add", "-A"], cwd=self.repo_root, check=True)
         subprocess.run(
@@ -199,25 +178,14 @@ class SpecStatusDirectoriesTests(unittest.TestCase):
     def test_specs_set_status_dry_run_leaves_file_and_tree_clean(self) -> None:
         from agent_workflows import cli
 
-        spec_path = (
-            self.repo_root
-            / ".aw"
-            / "records"
-            / "specs"
-            / "draft"
-            / "20260924-aa1111-01-aa1111-test.spec.md"
-        )
-        spec_path.write_text(
-            RecordBuilder().spec(
-                title="Test Spec",
-                when="2026-09-24",
-                status="draft",
-                id6="aa1111",
-                author="tester",
-                history=["- 2026-09-24 draft (tester): created"],
-                text_only=True,
-            ),
-            encoding="utf-8",
+        spec_path = RecordBuilder(self.repo_root).spec(
+            title="Test Spec",
+            slug="test",
+            when="2026-09-24",
+            status="draft",
+            id6="aa1111",
+            author="tester",
+            history=["- 2026-09-24 draft (tester): created"],
         )
         subprocess.run(["git", "add", "-A"], cwd=self.repo_root, check=True)
         subprocess.run(
@@ -264,29 +232,17 @@ class SpecStatusDirectoriesTests(unittest.TestCase):
     ) -> None:
         from agent_workflows import cli
 
-        spec_path = (
-            self.repo_root
-            / ".aw"
-            / "records"
-            / "specs"
-            / "reviewed"
-            / "20260924-cc3333-01-cc3333-test.spec.md"
-        )
-        spec_path.parent.mkdir(parents=True, exist_ok=True)
-        spec_path.write_text(
-            RecordBuilder().spec(
-                title="Test Spec",
-                when="2026-09-24",
-                status="reviewed",
-                id6="cc3333",
-                author="tester",
-                history=[
-                    "- 2026-09-24 reviewed (tester): ready",
-                    "- 2026-09-24 draft (tester): created",
-                ],
-                text_only=True,
-            ),
-            encoding="utf-8",
+        spec_path = RecordBuilder(self.repo_root).spec(
+            title="Test Spec",
+            slug="test",
+            when="2026-09-24",
+            status="reviewed",
+            id6="cc3333",
+            author="tester",
+            history=[
+                "- 2026-09-24 reviewed (tester): ready",
+                "- 2026-09-24 draft (tester): created",
+            ],
         )
         subprocess.run(["git", "add", "-A"], cwd=self.repo_root, check=True)
         subprocess.run(
@@ -317,25 +273,14 @@ class SpecStatusDirectoriesTests(unittest.TestCase):
     def test_specs_set_positional_dry_run_leaves_tree_unchanged(self) -> None:
         from agent_workflows import cli
 
-        spec_path = (
-            self.repo_root
-            / ".aw"
-            / "records"
-            / "specs"
-            / "draft"
-            / "20260924-dd4444-01-dd4444-test.spec.md"
-        )
-        spec_path.write_text(
-            RecordBuilder().spec(
-                title="Test Spec",
-                when="2026-09-24",
-                status="draft",
-                id6="dd4444",
-                author="tester",
-                history=["- 2026-09-24 draft (tester): created"],
-                text_only=True,
-            ),
-            encoding="utf-8",
+        spec_path = RecordBuilder(self.repo_root).spec(
+            title="Test Spec",
+            slug="test",
+            when="2026-09-24",
+            status="draft",
+            id6="dd4444",
+            author="tester",
+            history=["- 2026-09-24 draft (tester): created"],
         )
         subprocess.run(["git", "add", "-A"], cwd=self.repo_root, check=True)
         subprocess.run(

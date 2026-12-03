@@ -25,7 +25,7 @@ from agent_workflows import agy_runipd, oc_runipd, runner_shared, spec_citations
 from tests import support
 from tests.repo_template import copy_template_repo
 from tests.record_builder import RecordBuilder
-from tests.test_oc_runipd import _CONFORMING_PLAN
+from tests.test_oc_runipd import _write_conforming_plan
 
 BOTH = ("oc_runipd", "agy_runipd")
 _MODULES = {
@@ -34,24 +34,11 @@ _MODULES = {
     "runner_shared": runner_shared,
 }
 
-_SPEC_CONTENT = str(
-    RecordBuilder().spec(
-        id6="demo01",
-        title="Test Spec",
-        status="approved",
-        body=(
-            "## 1. Introduction\n\n"
-            "Line content for intro.\n\n"
-            "## 2. Details\n\n"
-            "Line content for details.\n"
-        ),
-        text_only=True,
-    )
-)
-_INTRO_LINE = next(
-    idx
-    for idx, line in enumerate(_SPEC_CONTENT.splitlines(), 1)
-    if "Line content for intro." in line
+_SPEC_BODY = (
+    "## 1. Introduction\n\n"
+    "Line content for intro.\n\n"
+    "## 2. Details\n\n"
+    "Line content for details.\n"
 )
 
 
@@ -71,31 +58,44 @@ class MergeGateSpecAnchorsTests(unittest.TestCase):
         (repo / "base.txt").write_text("base\n", encoding="utf-8")
 
         # Create a spec in .aw/records/specs/approved/
-        specs_dir = repo / ".aw" / "records" / "specs" / "approved"
-        specs_dir.mkdir(parents=True, exist_ok=True)
-        spec_path = specs_dir / "20260101-demo01-01-demo01-test.spec.md"
-        spec_path.write_text(_SPEC_CONTENT, encoding="utf-8")
+        spec_path = RecordBuilder(repo).spec(
+            id6="demo01",
+            set="demo01",
+            order=1,
+            when="2026-01-01",
+            slug="test",
+            title="Test Spec",
+            status="approved",
+            disposition="approved",
+            body=_SPEC_BODY,
+        )
+        assert isinstance(spec_path, pathlib.Path)
+        intro_line = next(
+            idx
+            for idx, line in enumerate(
+                spec_path.read_text(encoding="utf-8").splitlines(), 1
+            )
+            if "Line content for intro." in line
+        )
 
         # Create a python file citing the intro line of demo01 under agent_workflows/
         src_dir = repo / "agent_workflows"
         src_dir.mkdir(parents=True, exist_ok=True)
         foo_path = src_dir / "foo.py"
         foo_path.write_text(
-            f"# spec demo01 Section 1 :{_INTRO_LINE}\ndef foo():\n    pass\n",
+            f"# spec demo01 Section 1 :{intro_line}\ndef foo():\n    pass\n",
             encoding="utf-8",
         )
 
-        pending = repo / ".aw" / "records" / "plans" / "pending"
-        pending.mkdir(parents=True, exist_ok=True)
-        plan_text = _CONFORMING_PLAN.format(id6=id6)
-        plan_text = plan_text.replace(
-            "Scope-Paths: src/",
-            "Scope-Paths: agent_workflows/foo.py, agent_workflows/bar.py, "
-            "agent_workflows/stale_base.py, "
-            ".aw/records/specs/approved/20260101-demo01-01-demo01-test.spec.md",
+        plan = _write_conforming_plan(
+            repo,
+            id6=id6,
+            scope_paths=(
+                "agent_workflows/foo.py, agent_workflows/bar.py, "
+                "agent_workflows/stale_base.py, "
+                ".aw/records/specs/approved/20260101-demo01-01-demo01-test.spec.md"
+            ),
         )
-        plan = pending / f"20260828-demo-01-{id6}-demo.ipd.md"
-        plan.write_text(plan_text, encoding="utf-8")
         subprocess.run(["git", "add", "-A"], cwd=repo, check=True)
         subprocess.run(["git", "commit", "-qm", "initial"], cwd=repo, check=True)
 
@@ -129,6 +129,7 @@ class MergeGateSpecAnchorsTests(unittest.TestCase):
             },
             "queue": [item],
         }
+        self._intro_line = intro_line
         return repo, run_dir, state, item
 
     def _passing_suite(self, repo: pathlib.Path) -> runner_shared.SuiteCheckResult:
@@ -205,7 +206,7 @@ class MergeGateSpecAnchorsTests(unittest.TestCase):
                         / "approved"
                         / "20260101-demo01-01-demo01-test.spec.md"
                     )
-                    shifted = _SPEC_CONTENT.replace(
+                    shifted = spec_p.read_text(encoding="utf-8").replace(
                         "## 1. Introduction",
                         "# Extra line 1\n# Extra line 2\n# Extra line 3\n# Extra line 4\n# Extra line 5\n\n## 1. Introduction",
                         1,
@@ -309,7 +310,7 @@ class MergeGateSpecAnchorsTests(unittest.TestCase):
                     target_dir = pathlib.Path(work_dir)
                     bar_p = target_dir / "agent_workflows" / "bar.py"
                     bar_p.write_text(
-                        f"# spec demo01 Section 2 :{_INTRO_LINE}\ndef bar():\n    pass\n",
+                        f"# spec demo01 Section 2 :{self._intro_line}\ndef bar():\n    pass\n",
                         encoding="utf-8",
                     )
                     subprocess.run(
@@ -389,7 +390,7 @@ class MergeGateSpecAnchorsTests(unittest.TestCase):
                 # Add a pre-existing stale pointer to base commit
                 stale_base = repo / "agent_workflows" / "stale_base.py"
                 stale_base.write_text(
-                    f"# spec demo01 Section 2 :{_INTRO_LINE}\ndef stale():\n    pass\n",
+                    f"# spec demo01 Section 2 :{self._intro_line}\ndef stale():\n    pass\n",
                     encoding="utf-8",
                 )
                 subprocess.run(["git", "add", str(stale_base)], cwd=repo, check=True)
@@ -411,7 +412,7 @@ class MergeGateSpecAnchorsTests(unittest.TestCase):
                     target_dir = pathlib.Path(work_dir)
                     foo_p = target_dir / "agent_workflows" / "foo.py"
                     foo_p.write_text(
-                        f"# spec demo01 Section 1 :{_INTRO_LINE}\ndef foo():\n    return 42\n",
+                        f"# spec demo01 Section 1 :{self._intro_line}\ndef foo():\n    return 42\n",
                         encoding="utf-8",
                     )
                     subprocess.run(
@@ -477,7 +478,7 @@ class MergeGateSpecAnchorsTests(unittest.TestCase):
                 # Add a stale pointer on base at line 2
                 stale_file = repo / "agent_workflows" / "stale_base.py"
                 stale_file.write_text(
-                    f"# Header\n# spec demo01 Section 2 :{_INTRO_LINE}\ndef stale():\n    pass\n",
+                    f"# Header\n# spec demo01 Section 2 :{self._intro_line}\ndef stale():\n    pass\n",
                     encoding="utf-8",
                 )
                 subprocess.run(["git", "add", str(stale_file)], cwd=repo, check=True)
@@ -500,7 +501,7 @@ class MergeGateSpecAnchorsTests(unittest.TestCase):
                     target_stale = target_dir / "agent_workflows" / "stale_base.py"
                     # Move the comment down 5 lines without changing its text
                     target_stale.write_text(
-                        f"# Header\n# line 2\n# line 3\n# line 4\n# line 5\n# line 6\n# spec demo01 Section 2 :{_INTRO_LINE}\ndef stale():\n    pass\n",
+                        f"# Header\n# line 2\n# line 3\n# line 4\n# line 5\n# line 6\n# spec demo01 Section 2 :{self._intro_line}\ndef stale():\n    pass\n",
                         encoding="utf-8",
                     )
                     subprocess.run(
@@ -575,7 +576,7 @@ class MergeGateSpecAnchorsTests(unittest.TestCase):
                     target_dir = pathlib.Path(work_dir)
                     foo_p = target_dir / "agent_workflows" / "foo.py"
                     foo_p.write_text(
-                        f"# spec demo01 Section 1 :{_INTRO_LINE}\ndef foo():\n    return 'changed'\n",
+                        f"# spec demo01 Section 1 :{self._intro_line}\ndef foo():\n    return 'changed'\n",
                         encoding="utf-8",
                     )
                     subprocess.run(
@@ -679,7 +680,7 @@ class MergeGateSpecAnchorsTests(unittest.TestCase):
                         # Scripted agent fails to fix it: commits another change keeping stale pointer
                         foo_p = target_dir / "agent_workflows" / "foo.py"
                         foo_p.write_text(
-                            f"# spec demo01 Section 2 :{_INTRO_LINE}\ndef foo():\n    pass # not fixed\n",
+                            f"# spec demo01 Section 2 :{self._intro_line}\ndef foo():\n    pass # not fixed\n",
                             encoding="utf-8",
                         )
                         subprocess.run(
@@ -697,7 +698,7 @@ class MergeGateSpecAnchorsTests(unittest.TestCase):
                     # Initial turn introduces stale pointer
                     foo_p = target_dir / "agent_workflows" / "foo.py"
                     foo_p.write_text(
-                        f"# spec demo01 Section 2 :{_INTRO_LINE}\ndef foo():\n    pass\n",
+                        f"# spec demo01 Section 2 :{self._intro_line}\ndef foo():\n    pass\n",
                         encoding="utf-8",
                     )
                     subprocess.run(

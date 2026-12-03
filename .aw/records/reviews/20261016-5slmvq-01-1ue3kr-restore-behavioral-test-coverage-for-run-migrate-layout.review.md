@@ -1,10 +1,9 @@
+---
+subject: 1ue3kr
+subject_type: ipd
+---
+<!-- aw-managed: review metadata lives in .aw/records/meta/1ue3kr.jsonl; use aw show 1ue3kr; agents read .aw/AGENT_QUICKSTART.md -->
 # Review findings: plan 1ue3kr
-
-- Subject-Id: 1ue3kr
-- Subject-Type: ipd
-- Reviewed-At: 2026-10-16
-- Reviewer: opencode/its_direct/pt3-claude-opus-5.5-1m-us
-- Verdict: APPROVE WITH REVISIONS APPLIED
 
 ## Round 1
 

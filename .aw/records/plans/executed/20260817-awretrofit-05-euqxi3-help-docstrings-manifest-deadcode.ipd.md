@@ -1,22 +1,17 @@
+---
+id: euqxi3
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/euqxi3.jsonl; use `aw show euqxi3`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: CLI help + docstrings + records READMEs + managed-sections regen + dead-code + typing + sdist
 
-- Date: 2026-08-17
-- Kind: child
-- Concern: Release-review 20260817-153418 findings S4-D04, S4-D05, S5-K01, S6-V02, S5-DC01, S2-Q01, S6-C01 (the lower-risk cleanup tail): CLI `--help` strings + module docstrings still cite `.agents/` (code correct); relocated `.aw/records/**/README.md` stubs + tracked `.agents/README.md` describe the old layout; the self-install manifest `.aw/system/managed-sections.json` is keyed entirely on legacy `.agents/workflows/*` (150 keys, 0 `.aw/`); `DEFAULT_FRAMEWORK_VERSION` is a hardcoded second version source; dead constants/aliases linger; the pre-existing companion-dir typing errors (cli.py) and an sdist `.gitignore` inclusion + stale CI/shell comments; plus a pre-existing SyntaxWarning (plans_refs.py:204 invalid `\`` escape).
-- Scope: Prose/annotation/manifest/dead-code cleanup with no behavioral change to the fixed verbs. OUT: shipped workflow bodies/AGENTS.md (Order 02), release mechanics (Order 03), and the version NUMBER (S6-V01, maintainer).
-- Status: executed
-- Set: awretrofit
-- Order: 5
-- Highest E allocated: 07
-- Author: opencode Opus 4.8 (its_direct/pt3-claude-opus-4.8-1m-us)
-- Id: euqxi3
+## Concern
 
-## Workflow history
+Release-review 20260817-153418 findings S4-D04, S4-D05, S5-K01, S6-V02, S5-DC01, S2-Q01, S6-C01 (the lower-risk cleanup tail): CLI `--help` strings + module docstrings still cite `.agents/` (code correct); relocated `.aw/records/**/README.md` stubs + tracked `.agents/README.md` describe the old layout; the self-install manifest `.aw/system/managed-sections.json` is keyed entirely on legacy `.agents/workflows/*` (150 keys, 0 `.aw/`); `DEFAULT_FRAMEWORK_VERSION` is a hardcoded second version source; dead constants/aliases linger; the pre-existing companion-dir typing errors (cli.py) and an sdist `.gitignore` inclusion + stale CI/shell comments; plus a pre-existing SyntaxWarning (plans_refs.py:204 invalid `\`` escape).
 
-- 2026-08-17 draft (opencode Opus 4.8 (its_direct/pt3-claude-opus-4.8-1m-us)): created.
-- 2026-08-17 authored (opencode Opus 4.8): filled from release-review run 20260817-153418 findings S4-D04/D05, S5-K01, S6-V02, S5-DC01, S2-Q01, S6-C01 (Set awretrofit Order 05).
-- 2026-08-17 /plan-review (opencode Opus 4.8 its_direct/pt3-claude-opus-4.8-1m-us): APPROVE WITH REVISIONS APPLIED. Re-verified all findings against CURRENT code (post Orders 02/06/07). PR-001 (LOW): E-02 README list corrected to the FLAT 8-stub set. PR-002 (LOW): sanitize-after-regen moved with E-03 to Order 09. OQ-01 for the maintainer. GO - PENDING HUMAN APPROVAL.
-- 2026-08-17 executed (opencode Opus 4.8 its_direct/pt3-claude-opus-4.8-1m-us): human approved; OQ-01 resolved = REMOVE .agents/README.md. Implemented E-01/E-02/E-04/E-05/E-06 in commit 8ba0bef (help+docstrings -> .aw/; 8 record READMEs retitled + .agents/README.md removed; DEFAULT_FRAMEWORK_VERSION documented as floor; dead plans_index.PLANS_DIR + _compat._DATA_RELATIVE removed + versioning legacy-default landmine fixed; companion typing guards + plans_refs SyntaxWarning fixed + CI/shell comments). E-03 (managed-sections regen, K01) SPLIT to Order 09 (needs a full self-install). V-01/V-02/V-04/V-05/V-06/V-07 verified; full serial suite 1004 passed / 1 skipped (no behavioral change); sanitize + attention clean; 0 tracked .agents/ files. pre-transition lint conforming; moved pending -> executed/.
+## Scope
+
+Prose/annotation/manifest/dead-code cleanup with no behavioral change to the fixed verbs. OUT: shipped workflow bodies/AGENTS.md (Order 02), release mechanics (Order 03), and the version NUMBER (S6-V01, maintainer).
 
 ## Goal
 

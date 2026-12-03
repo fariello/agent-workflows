@@ -1,17 +1,8 @@
-- Id: mx1b4v
-- Status: done
-- Graduated-To: movehalf
-- Blocks-Release: next
-- Set: closemove
-- Priority: high
-- Work-Kind: bug
-- Summary: The runner's backlog-close commit lands the addition but not the deletion, duplicating 22 items across graduated/ and done/
-
-## Workflow history
-- 2026-09-24 set (aw backlog): closed by aw oc run: IPD hv9gar executed (every IPD carrier is executed and this run executed .aw/records/plans/executed/20260923-movehalf-01-hv9gar-refuse-or-expand-a-directory-argument-in-the-commit-path-so.ipd.md); evidence .aw/records/plans/executed/20260923-movehalf-01-hv9gar-refuse-or-expand-a-directory-argument-in-the-commit-path-so.ipd.md
-- 2026-09-23 graduated (aw set): Graduated to IPD hv9gar (movehalf Order 01), NARROWED and RE-AIMED. This item's STATED cause is FIXED: commit 26519096 replaced 'git diff --name-only --cached' with '--name-status --cached -z' and parses R/C records as two paths. Verified at HEAD 22cf67d9 on a realistic 30-line record: naming both sides as explicit FILES commits one R095 rename and leaves git status --porcelain EMPTY. WHAT SURVIVES is a route the rename fix cannot reach: aw backlog set relocates by atomic_write + unlink with no git mv, so the destination is UNTRACKED and NO rename record forms for the parser to pair. A DIRECTORY argument then contributes zero paths to the intersection and the call still reports success. MEASURED FOR REAL while graduating this very item: commit ca8e22e4 landed ten 'D open/...' lines and zero 'A done/...' lines, so all ten items existed in NEITHER tree until 65109c8c repaired it. Reproduced in isolation to isolate the discriminator as directory-versus-file, not rename detection. Strictly worse per occurrence than the duplicate this item reports: a duplicated record is caught by attention.duplicate-id, while a record that exists nowhere is caught by nothing.
-- 2026-09-22 created (aw backlog): The runner's backlog-close commit lands the addition but not the deletion, duplicating 22 items across graduated/ and done/
-
+---
+id: mx1b4v
+status: done
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/mx1b4v.jsonl; use `aw show mx1b4v`; agents read .aw/AGENT_QUICKSTART.md -->
 MEASURED 2026-09-22 while executing plan wao266 (runtrailwire-01), in this repository at HEAD c6596383.
 
 WHAT IS WRONG. `git_commit_helper._staged_paths` reads `git diff --name-only --cached`, which has git's RENAME DETECTION ON. When `aw backlog set done` moves an item file (it `atomic_write`s the destination and `unlink`s the source, with no `git mv`), git can pair the staged add and delete into a single `R<score> old -> new` entry, and `--name-only` then prints ONLY the destination. `offer_commit` intersects that with its requested paths, so `our_staged` contains the destination alone, and `commit_isolated` commits the ADDITION while the DELETION stays staged-but-uncommitted in the shared checkout.
@@ -31,3 +22,7 @@ WHERE. `agent_workflows/git_commit_helper._staged_paths` (the `git diff --name-o
 LIKELY FIX. Pass `--no-renames` in `_staged_paths` so a staged pair reports BOTH sides, which is what every caller intersecting against an explicit path set actually means. Needs care: `offer_commit` already carries measured scar tissue about staged renames (the `_in_index` ADD-set exclusion exists because naming a `git mv` source made `git add` fail and stage nothing), so the fix must be validated against the `git mv` path too, and the fixture must use a REALISTIC item body or the new assertion passes vacuously for the reason above. The 22 already-duplicated items are a separate data-repair question, and one worth answering: until they are reconciled, those items sit in two status directories at once.
 
 NOT FIXED BY wao266, which is scoped to passing ownership trailers and must not widen into the shared commit helper's staging semantics.
+
+## Summary
+
+The runner's backlog-close commit lands the addition but not the deletion, duplicating 22 items across graduated/ and done/

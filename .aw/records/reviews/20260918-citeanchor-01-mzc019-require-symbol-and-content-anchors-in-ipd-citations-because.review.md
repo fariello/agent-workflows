@@ -1,11 +1,13 @@
+---
+subject: mzc019
+subject_type: ipd
+---
+<!-- aw-managed: review metadata lives in .aw/records/meta/mzc019.jsonl; use aw show mzc019; agents read .aw/AGENT_QUICKSTART.md -->
 # Review findings: plan mzc019
 
-- Subject-Id: mzc019
-- Subject-Type: ipd
-- Reviewed-At: 2026-09-19
-- Reviewer: opencode/its_direct-pt3-claude-opus-5-1m-us
-- Verdict: APPROVE WITH REVISIONS APPLIED
-- Readiness: go-pending-approval
+## Readiness
+
+go-pending-approval
 
 ## Round 1
 

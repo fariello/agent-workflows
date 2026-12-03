@@ -1,32 +1,17 @@
+---
+id: 7ehv8l
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/7ehv8l.jsonl; use `aw show 7ehv8l`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Supersede spec 2vev8j and re-home backlog ms06pi's release gate to 4sd62s
 
-- Date: 2026-11-02
-- Kind: child
-- Concern: Approved spec `4sd62s` SUPERSEDES approved spec `2vev8j` (4sd62s "Relation to prior work"; OQ-4, maintainer ruling 2026-10-24, SR-102), but the records still say otherwise. Measured 2026-11-02: `2vev8j` sits in `.aw/records/specs/approved/` with `- Status: approved`, `- From-Backlog: ms06pi` and `- Blocks-Release: next`, so `aw releases show next` lists BOTH `2vev8j` and `4sd62s` as live blockers of release 2.0.0 (`f33nrj`); `4sd62s` carries no `- From-Backlog:`, so backlog `ms06pi` (`graduated`, `Blocks-Release: next`) hands its gate only to a spec that will never be implemented; and `rg -l 2vev8j agent_workflows tests` returns 16 files (8 modules, 8 tests) whose comments, docstrings and one user-facing recovery string cite the superseded spec as the authority. Spec section 7 requires this to be fixed by the first plan of phase A, "so that the records are consistent before any code changes".
-- Scope: Records and citation hygiene only. Transition `2vev8j` to `superseded` with a history message citing `4sd62s`, and clear its `- From-Backlog:` so it stops counting as an unshippable carrier of `ms06pi`; add `- From-Backlog: ms06pi` to `4sd62s` with the tooled setter; record the handoff on `ms06pi`; re-point every `2vev8j` citation in `agent_workflows/` and `tests/` to the `4sd62s` section that now holds the rule. EXCLUDES any behavior change, any code other than comments, docstrings and one recovery-hint string, and `CHANGELOG.md` (released history).
-- Scope-Paths: .aw/records/specs/approved/20260908-2vev8j-01-2vev8j-artifact-metadata-storage.spec.md, .aw/records/specs/superseded/20260908-2vev8j-01-2vev8j-artifact-metadata-storage.spec.md, .aw/records/specs/approved/20260925-metastore-01-4sd62s-artifact-metadata-store.spec.md, .aw/records/backlog/graduated/20260905-awmetastore-01-ms06pi-decide-where-aw-metadata-lives.backlog.md, agent_workflows/artifact_core.py, agent_workflows/attention.py, agent_workflows/backlog.py, agent_workflows/check_engine.py, agent_workflows/ipd_authoring.py, agent_workflows/record_history.py, agent_workflows/specs.py, agent_workflows/status_set.py, tests/test_backlog.py, tests/test_backlog_history_dedup_parity.py, tests/test_history_date_clock.py, tests/test_history_date_clock_parity.py, tests/test_history_date_clock_residual.py, tests/test_history_date_clock_sidecar.py, tests/test_history_label_parity.py, tests/test_scaffold_history_clock.py, .aw/records/plans/pending/20261102-metastore-01-7ehv8l-supersede-spec-2vev8j-and-re-home-backlog-ms06pi-s-release-g.ipd.md
-- Item-Dependencies: none
-- Status: executed
-- From-Spec: 4sd62s
-- Work-Kind: feature
-- Priority: high
-- Blocks-Release: next
-- Set: metastore
-- Order: 1
-- Highest E allocated: 07
-- Author: opencode its_direct/pt3-claude-opus-5.5-1m-us
-- Id: 7ehv8l
-- Readiness: go-pending-approval
-- Review-Depth: standard
+## Concern
 
-## Workflow history
-- 2026-11-07 executed (aw agy run model=Gemini-3.8-Flash-High): aw agy run self-finalize: 7ehv8l verified (set metastore, attempt 1).
-- 2026-11-07 approved (aw set): status set to approved
-- 2026-11-06 reviewed (aw set): APPROVE WITH REVISIONS APPLIED; PR-001..PR-006 FIXED
-- 2026-11-06 /plan-review (opencode/its_direct/pt3-claude-opus-5.5-1m-us): APPROVE WITH REVISIONS APPLIED; PR-001..PR-006 FIXED; review record .aw/records/reviews/20261102-metastore-01-7ehv8l-supersede-spec-2vev8j-and-re-home-backlog-ms06pi-s-release-g.review.md
-- 2026-11-05 to-review (aw set): authored review-ready for spec 4sd62s (Set metastore)
+Approved spec `4sd62s` SUPERSEDES approved spec `2vev8j` (4sd62s "Relation to prior work"; OQ-4, maintainer ruling 2026-10-24, SR-102), but the records still say otherwise. Measured 2026-11-02: `2vev8j` sits in `.aw/records/specs/approved/` with `- Status: approved`, `- From-Backlog: ms06pi` and `- Blocks-Release: next`, so `aw releases show next` lists BOTH `2vev8j` and `4sd62s` as live blockers of release 2.0.0 (`f33nrj`); `4sd62s` carries no `- From-Backlog:`, so backlog `ms06pi` (`graduated`, `Blocks-Release: next`) hands its gate only to a spec that will never be implemented; and `rg -l 2vev8j agent_workflows tests` returns 16 files (8 modules, 8 tests) whose comments, docstrings and one user-facing recovery string cite the superseded spec as the authority. Spec section 7 requires this to be fixed by the first plan of phase A, "so that the records are consistent before any code changes".
 
-- 2026-11-02 draft (opencode its_direct/pt3-claude-opus-5.5-1m-us): created.
+## Scope
+
+Records and citation hygiene only. Transition `2vev8j` to `superseded` with a history message citing `4sd62s`, and clear its `- From-Backlog:` so it stops counting as an unshippable carrier of `ms06pi`; add `- From-Backlog: ms06pi` to `4sd62s` with the tooled setter; record the handoff on `ms06pi`; re-point every `2vev8j` citation in `agent_workflows/` and `tests/` to the `4sd62s` section that now holds the rule. EXCLUDES any behavior change, any code other than comments, docstrings and one recovery-hint string, and `CHANGELOG.md` (released history).
 
 ## Goal
 

@@ -1,19 +1,15 @@
 ---
 id: x9whzs
-created: 20260802
-set: skills
-order: 01
-topic: []
-model: gemini31pro
-kind: research-report
 status: reference
-outcome: informational
-summary: Migrated from 20260726-skills-01-x9whzs-suggested-future-skill-usage.gemini31pro.research-report.md.
-consumed-by: []
 ---
+<!-- aw-managed: metadata lives in .aw/records/meta/x9whzs.jsonl; use `aw show x9whzs`; agents read .aw/AGENT_QUICKSTART.md -->
 # Suggested Future Skill Usage Architecture for fariello/agent-workflows
 
 This document outlines the strategic reconfiguration of the `agent-workflows` repository to transition from `/command` style shims to a host-native skills architecture.
+
+## Summary
+
+Migrated from 20260726-skills-01-x9whzs-suggested-future-skill-usage.gemini31pro.research-report.md.
 
 ## 1. The Core Strategy: Moving to T2 Native Skills
 

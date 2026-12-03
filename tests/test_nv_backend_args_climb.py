@@ -22,44 +22,8 @@ import tempfile
 import unittest
 
 from agent_workflows.agent_schema import validate_agent_record
-from agent_workflows import engine, versioning
+from agent_workflows import artifact_meta, engine, versioning
 from tests.record_builder import RecordBuilder
-
-_PLAN_CONTENT = RecordBuilder().plan(
-    title="Test Plan",
-    when="2026-10-01",
-    id6="p00001",
-    priority="high",
-    work_kind="bug",
-    set="testset",
-    body="## Details\nPlan details.",
-    raw_fields={"Status": "pending"},
-    text_only=True,
-)
-
-_PLAN_SECOND_CONTENT = RecordBuilder().plan(
-    title="Second Plan",
-    when="2026-10-01",
-    id6="p00002",
-    priority="high",
-    work_kind="bug",
-    set="testset",
-    body="## Details\nSecond plan details.",
-    raw_fields={"Status": "pending"},
-    text_only=True,
-)
-
-_PLAN_DONE_CONTENT = RecordBuilder().plan(
-    title="Done Plan",
-    when="2026-10-01",
-    id6="p00003",
-    status="executed",
-    priority="high",
-    work_kind="bug",
-    set="testset",
-    body="## Details\nDone plan details.",
-    text_only=True,
-)
 
 
 def _snapshot_tree(root: Path) -> dict[str, tuple[bytes, int, int]]:
@@ -105,6 +69,7 @@ class NvBackendArgsClimbTests(unittest.TestCase):
                     "preset": "private-target",
                     "records_backend": "repository",
                     "delivery_mode": "tracked",
+                    "metadata_schema": 2,
                 }
             ),
             encoding="utf-8",
@@ -170,20 +135,30 @@ class NvBackendArgsClimbTests(unittest.TestCase):
         )
         research_dir = self.proj_root / ".aw" / "records" / "research"
         (doctwo,) = sorted(research_dir.glob("*-doctwo.findings.md"))
-        doctwo.write_text(
-            re.sub(
-                r"(?m)^set: .*$", "set: othertopic", doctwo.read_text("utf-8"), count=1
-            ),
-            encoding="utf-8",
+        m_id = re.search(r"-([a-z0-9]{6})-doctwo\.findings\.md$", doctwo.name)
+        assert m_id is not None
+        artifact_meta.append(
+            m_id.group(1),
+            [{"op": "set", "fields": {"set": "othertopic"}}],
+            project_context=artifact_meta.legacy_context(self.proj_root),
+            actor={"tool": "test"},
+            message="introduce set drift",
         )
 
         # Seed plan records with a nonzero observable. Plan w819as deleted the stale-INDEX rules,
-        # so the observable is a non-INDEX drift class: the second plan's filename id6 disagrees
-        # with its metadata Id (`name-metadata-mismatch`).
-        plans_pending = self.proj_root / ".aw" / "records" / "plans" / "pending"
-        plans_pending.mkdir(parents=True)
-        (plans_pending / "20261001-testset-01-p00001-plan.ipd.md").write_text(
-            _PLAN_CONTENT, encoding="utf-8"
+        # so the observable is a non-INDEX drift class: the second plan's filename set disagrees
+        # with its metadata Set (`name-metadata-mismatch`).
+        RecordBuilder(self.proj_root).plan(
+            title="Test Plan",
+            slug="plan",
+            when="2026-10-01",
+            id6="p00001",
+            priority="high",
+            work_kind="bug",
+            set="testset",
+            order=1,
+            status="to-review",
+            body="## Details\nPlan details.",
         )
         subprocess.run(
             [sys.executable, "-m", "agent_workflows", "index", "plans"],
@@ -192,15 +167,34 @@ class NvBackendArgsClimbTests(unittest.TestCase):
             check=True,
             capture_output=True,
         )
-        (plans_pending / "20261001-testset-02-p00009-plan.ipd.md").write_text(
-            _PLAN_SECOND_CONTENT, encoding="utf-8"
+        p2 = RecordBuilder(self.proj_root).plan(
+            title="Second Plan",
+            slug="plan",
+            when="2026-10-01",
+            id6="p00002",
+            priority="high",
+            work_kind="bug",
+            set="testset",
+            order=2,
+            status="to-review",
+            body="## Details\nSecond plan details.",
         )
+        assert isinstance(p2, Path)
+        p2.rename(p2.parent / "20261001-testset-02-p00009-plan.ipd.md")
 
         # Executed plan for archive
-        plans_executed = self.proj_root / ".aw" / "records" / "plans" / "executed"
-        plans_executed.mkdir(parents=True)
-        (plans_executed / "20261001-testset-03-p00003-done.ipd.md").write_text(
-            _PLAN_DONE_CONTENT, encoding="utf-8"
+        RecordBuilder(self.proj_root).plan(
+            title="Done Plan",
+            slug="done",
+            when="2026-10-01",
+            id6="p00003",
+            status="executed",
+            disposition="executed",
+            priority="high",
+            work_kind="bug",
+            set="testset",
+            order=3,
+            body="## Details\nDone plan details.",
         )
 
     def tearDown(self):

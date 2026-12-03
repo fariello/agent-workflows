@@ -1,16 +1,8 @@
 ---
 id: zsbirf
-created: 20260713
-set: occomms
-order: 02
-topic: []
-model:
-kind: research-prompt
 status: archive
-outcome: adopted
-summary: Migrated from 20260713-occomms-02-zsbirf-opencode-filesystem-runtime-artifacts-research-prompt.research-prompt.md.
-consumed-by: []
 ---
+<!-- aw-managed: metadata lives in .aw/records/meta/zsbirf.jsonl; use `aw show zsbirf`; agents read .aw/AGENT_QUICKSTART.md -->
 # Deep-research prompt: OpenCode filesystem, configuration, storage, and runtime artifacts for ocman
 
 - **Created:** 2026-07-13 12:54 America/New_York
@@ -19,6 +11,10 @@ consumed-by: []
 - **Purpose:** Produce an exhaustive, source-grounded technical reference for the coding agent maintaining `ocman`.
 - **Required output:** One standalone, downloadable Markdown file.
 - **Do not modify:** `ocman` source code, tests, configuration, packaging, or documentation other than creating the requested research deliverable.
+
+## Summary
+
+Migrated from 20260713-occomms-02-zsbirf-opencode-filesystem-runtime-artifacts-research-prompt.research-prompt.md.
 
 ## Role
 

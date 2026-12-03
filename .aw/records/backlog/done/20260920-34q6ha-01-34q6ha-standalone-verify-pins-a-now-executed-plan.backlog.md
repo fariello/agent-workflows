@@ -1,14 +1,8 @@
-- Id: 34q6ha
-- Status: done
-- Set: 34q6ha
-- Priority: high
-- Work-Kind: bug
-- Summary: test_standalone_verify pins plan mp289j as a NOT-executed fixture, but mp289j is now executed, so 2 nodes fail on a clean tree
-
-## Workflow history
-- 2026-09-25 done (aw set): OBSOLETE at 877545fc, closed during graduate-top10 triage: moot: tests/test_standalone_verify.py deleted in 19313eed (same mp289j pin as ad87ah)
-- 2026-09-20 created (aw backlog): test_standalone_verify pins plan mp289j as a NOT-executed fixture, but mp289j is now executed, so 2 nodes fail on a clean tree
-
+---
+id: 34q6ha
+status: done
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/34q6ha.jsonl; use `aw show 34q6ha`; agents read .aw/AGENT_QUICKSTART.md -->
 Two nodes in `tests/test_standalone_verify.py::TheAuditCannotTouchTheFinishedPlan` fail on a CLEAN checkout at main (`5211f722`), with no working-tree changes at all:
 
     FAILED tests/test_standalone_verify.py::TheAuditCannotTouchTheFinishedPlan::test_a_plan_that_has_not_executed_is_refused_rather_than_audited
@@ -34,3 +28,7 @@ and 'str'` instead of accepting a path-like argument as its siblings do (runner_
 from plan_audit_target at runner_shared.py:4799).
 
 Found while executing plan `udgilu`; unrelated to that plan's scope (lifecycle_style).
+
+## Summary
+
+test_standalone_verify pins plan mp289j as a NOT-executed fixture, but mp289j is now executed, so 2 nodes fail on a clean tree

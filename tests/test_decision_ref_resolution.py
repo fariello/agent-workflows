@@ -93,24 +93,19 @@ class DecisionRefResolutionTests(unittest.TestCase):
             (root / "DECISIONS.md").write_text(
                 "### D10. Existing ruling\n", encoding="utf-8"
             )
-            item_dir = root / ".aw" / "records" / "backlog" / "blocked"
-            item_dir.mkdir(parents=True)
-            (item_dir / "20261001-test01-01-aaaaaa-item.backlog.md").write_text(
-                RecordBuilder().backlog(
-                    id6="aaaaaa",
-                    status="blocked",
-                    set="test01",
-                    priority="low",
-                    work_kind="chore",
-                    summary="test item",
-                    gate_kind="decision",
-                    gate_ref="D999",
-                    when="2026-10-01",
-                    history=["- 2026-10-01 created (test): created"],
-                    body="Prose",
-                    text_only=True,
-                ),
-                encoding="utf-8",
+            RecordBuilder(root).backlog(
+                id6="aaaaaa",
+                status="blocked",
+                set="test01",
+                slug="item",
+                priority="low",
+                work_kind="chore",
+                summary="test item",
+                gate_kind="decision",
+                gate_ref="D999",
+                when="2026-10-01",
+                history=["- 2026-10-01 created (test): created"],
+                body="Prose",
             )
             drift = check_engine.check_decision_ref_dangling(root)
             self.assertEqual(len(drift), 1)
@@ -126,24 +121,19 @@ class DecisionRefResolutionTests(unittest.TestCase):
             (root / "DECISIONS.md").write_text(
                 "### D10. Existing ruling\n", encoding="utf-8"
             )
-            item_dir = root / ".aw" / "records" / "backlog" / "blocked"
-            item_dir.mkdir(parents=True)
-            (item_dir / "20261001-test01-01-aaaaaa-item.backlog.md").write_text(
-                RecordBuilder().backlog(
-                    id6="aaaaaa",
-                    status="blocked",
-                    set="test01",
-                    priority="low",
-                    work_kind="chore",
-                    summary="test item",
-                    gate_kind="decision",
-                    gate_ref="D10",
-                    when="2026-10-01",
-                    history=["- 2026-10-01 created (test): created"],
-                    body="Prose",
-                    text_only=True,
-                ),
-                encoding="utf-8",
+            RecordBuilder(root).backlog(
+                id6="aaaaaa",
+                status="blocked",
+                set="test01",
+                slug="item",
+                priority="low",
+                work_kind="chore",
+                summary="test item",
+                gate_kind="decision",
+                gate_ref="D10",
+                when="2026-10-01",
+                history=["- 2026-10-01 created (test): created"],
+                body="Prose",
             )
             drift = check_engine.check_decision_ref_dangling(root)
             self.assertEqual(drift, [])
@@ -157,24 +147,19 @@ class DecisionRefResolutionTests(unittest.TestCase):
             (root / "DECISIONS.md").write_text(
                 "### D10. Existing ruling\n", encoding="utf-8"
             )
-            item_dir = root / ".aw" / "records" / "backlog" / "blocked"
-            item_dir.mkdir(parents=True)
-            (item_dir / "20261001-test01-01-aaaaaa-item.backlog.md").write_text(
-                RecordBuilder().backlog(
-                    id6="aaaaaa",
-                    status="blocked",
-                    set="test01",
-                    priority="low",
-                    work_kind="chore",
-                    summary="test item",
-                    gate_kind="decision",
-                    when="2026-10-01",
-                    history=["- 2026-10-01 created (test): created"],
-                    body="Prose",
-                    raw_fields={"Gate-Ref": "D10-garbage"},
-                    text_only=True,
-                ),
-                encoding="utf-8",
+            RecordBuilder(root).backlog(
+                id6="aaaaaa",
+                status="blocked",
+                set="test01",
+                slug="item",
+                priority="low",
+                work_kind="chore",
+                summary="test item",
+                gate_kind="decision",
+                when="2026-10-01",
+                history=["- 2026-10-01 created (test): created"],
+                body="Prose",
+                raw_fields={"Gate-Ref": "D10-garbage"},
             )
             drift = check_engine.check_decision_ref_dangling(root)
             self.assertEqual(drift, [])
@@ -190,24 +175,19 @@ class DecisionRefResolutionTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as td:
             root = Path(td)
             self.assertFalse((root / "DECISIONS.md").exists())
-            item_dir = root / ".aw" / "records" / "backlog" / "blocked"
-            item_dir.mkdir(parents=True)
-            (item_dir / "20261001-test01-01-aaaaaa-item.backlog.md").write_text(
-                RecordBuilder().backlog(
-                    id6="aaaaaa",
-                    status="blocked",
-                    set="test01",
-                    priority="low",
-                    work_kind="chore",
-                    summary="test item",
-                    gate_kind="decision",
-                    gate_ref="D999",
-                    when="2026-10-01",
-                    history=["- 2026-10-01 created (test): created"],
-                    body="Prose",
-                    text_only=True,
-                ),
-                encoding="utf-8",
+            RecordBuilder(root).backlog(
+                id6="aaaaaa",
+                status="blocked",
+                set="test01",
+                slug="item",
+                priority="low",
+                work_kind="chore",
+                summary="test item",
+                gate_kind="decision",
+                gate_ref="D999",
+                when="2026-10-01",
+                history=["- 2026-10-01 created (test): created"],
+                body="Prose",
             )
             drift = check_engine.check_decision_ref_dangling(root)
             self.assertEqual(drift, [])
@@ -221,24 +201,19 @@ class DecisionRefResolutionTests(unittest.TestCase):
             (root / "DECISIONS.md").write_text(
                 "### D10. Existing ruling\n", encoding="utf-8"
             )
-            item_dir = root / ".aw" / "records" / "backlog" / "blocked"
-            item_dir.mkdir(parents=True)
-            (item_dir / "20261001-test01-01-aaaaaa-item.backlog.md").write_text(
-                RecordBuilder().backlog(
-                    id6="aaaaaa",
-                    status="blocked",
-                    set="test01",
-                    priority="low",
-                    work_kind="chore",
-                    summary="test item",
-                    gate_kind="decision",
-                    gate_ref="D999",
-                    when="2026-10-01",
-                    history=["- 2026-10-01 created (test): created"],
-                    body="Prose",
-                    text_only=True,
-                ),
-                encoding="utf-8",
+            RecordBuilder(root).backlog(
+                id6="aaaaaa",
+                status="blocked",
+                set="test01",
+                slug="item",
+                priority="low",
+                work_kind="chore",
+                summary="test item",
+                gate_kind="decision",
+                gate_ref="D999",
+                when="2026-10-01",
+                history=["- 2026-10-01 created (test): created"],
+                body="Prose",
             )
             drift = check_engine.check_decision_ref_dangling(root)
             self.assertEqual(len(drift), 1)
@@ -256,21 +231,17 @@ class DecisionRefResolutionTests(unittest.TestCase):
             (root / "DECISIONS.md").write_text(
                 "### D10. Existing ruling\n", encoding="utf-8"
             )
-            spec_dir = root / ".aw" / "records" / "specs" / "approved"
-            spec_dir.mkdir(parents=True)
-            (spec_dir / "20261001-test01-01-bbbbbb-spec.spec.md").write_text(
-                RecordBuilder().spec(
-                    id6="bbbbbb",
-                    title="Test",
-                    status="approved",
-                    gate_kind="decision",
-                    gate_ref="D999",
-                    when="2026-10-01",
-                    history=["- 2026-10-01 approved (test): approved"],
-                    body="Prose",
-                    text_only=True,
-                ),
-                encoding="utf-8",
+            RecordBuilder(root).spec(
+                id6="bbbbbb",
+                title="Test",
+                set="test01",
+                slug="spec",
+                status="approved",
+                gate_kind="decision",
+                gate_ref="D999",
+                when="2026-10-01",
+                history=["- 2026-10-01 approved (test): approved"],
+                body="Prose",
             )
             drift = check_engine.check_decision_ref_dangling(root)
             self.assertEqual(len(drift), 1)

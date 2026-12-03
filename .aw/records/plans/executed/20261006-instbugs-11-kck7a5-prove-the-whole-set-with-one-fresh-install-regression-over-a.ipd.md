@@ -1,31 +1,17 @@
+---
+id: kck7a5
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/kck7a5.jsonl; use `aw show kck7a5`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Prove the whole Set with one fresh-install regression over a scratch non-Python target
 
-- Date: 2026-10-06
-- Kind: child
-- Concern: Set `instbugs` fixes the present-at-HEAD defects of research report `l6cbbb` across ten children, each with its own unit-level tests. The report's defects were found TOGETHER, by one fresh install into a package.json-only target, and several of them only show up as disagreements BETWEEN children's outputs: the preset's git policy (`gi1w75`), the files actually written (`pfub72`), what the install stages (`gzsfqn`) and what `.aw/.gitignore` ignores; whether the installed bundle is free of dangling references (the `ka0g86` check, over `xzlu9b` and `jbnkkh` content); and whether the research verbs compose (`zye6k4` numbering, `ic4eg0` mode, `okw4ke` check). Defects D02 and D06 and the fixed halves of D10, D13 and D15 were fixed before this Set and have no pin in it. Nothing in the suite today installs into a non-Python target and checks these outcomes end to end.
-- Scope: IN: one regression test module that builds a scratch git repo containing only `package.json`, runs a fresh `aw install` with the private-target preset non-interactively, and asserts that every original observation of the report is gone (D01 version consistency, D02, D03, D04, D05, D06, D07, D08, D09, D10 check half, D11, D12, D14, D15, N1, N2), plus the three cross-child checks; a full bare suite run; a user-facing CHANGELOG entry. OUT: re-fixing anything (a failing assertion here sends the defect back to its owning child as a corrective plan); the wheel-build proof of D01 (owned by `whz0oi`'s own test, because building a wheel is too slow for this module); D13 companion files (backlog `bh1cy5`); the D15 upgrade-warning half and the D10 rename half, which already have pins (see Findings F-07).
-- Scope-Paths: tests/test_fresh_target_install_regression.py, CHANGELOG.md
-- Item-Dependencies: executed:whz0oi, executed:gzsfqn, executed:ka0g86, executed:okw4ke, executed:ic4eg0, executed:zye6k4
-- Status: executed
-- Readiness: go-pending-approval
-- Blocks-Release: f33nrj
-- Work-Kind: chore
-- Priority: high
-- Set: instbugs
-- Order: 11
-- Highest E allocated: 04
-- Author: antigravity/claude-opus-5.5
-- Id: kck7a5
+## Concern
 
-## Workflow history
-- 2026-10-08 executed (aw agy run model=Gemini-3.8-Flash-High): aw agy run self-finalize: kck7a5 verified (set instbugs, attempt 1).
-- 2026-10-07 approved (aw set): status set to approved
-- 2026-10-07 reviewed (opencode/its_direct/pt3-claude-opus-5.5-1m-us): plan-review
-- 2026-10-07 same-status (aw set): gate on release 2.0.0 (f33nrj) at the maintainer's instruction 2026-10-06: all instbugs plans block 2.0.0
+Set `instbugs` fixes the present-at-HEAD defects of research report `l6cbbb` across ten children, each with its own unit-level tests. The report's defects were found TOGETHER, by one fresh install into a package.json-only target, and several of them only show up as disagreements BETWEEN children's outputs: the preset's git policy (`gi1w75`), the files actually written (`pfub72`), what the install stages (`gzsfqn`) and what `.aw/.gitignore` ignores; whether the installed bundle is free of dangling references (the `ka0g86` check, over `xzlu9b` and `jbnkkh` content); and whether the research verbs compose (`zye6k4` numbering, `ic4eg0` mode, `okw4ke` check). Defects D02 and D06 and the fixed halves of D10, D13 and D15 were fixed before this Set and have no pin in it. Nothing in the suite today installs into a non-Python target and checks these outcomes end to end.
 
-- 2026-10-07 /plan-review (opencode its_direct/pt3-claude-opus-5.5-1m-us): APPROVE WITH REVISIONS APPLIED; PR-001..PR-009. Reviewed at lane HEAD `7da9f9719`; plan committed and byte-identical to the lane input, so no pre-review snapshot. Drove the whole E-02/E-03 scenario against HEAD in a scratch target (F-05..F-09): install 2.8 s, re-install 0.8 s, doctor 1.1 s, each research verb 0.5 s. Fixed: the consent plan is NOT printed on the `-y` path, only on `--dry-run`, so the D04 assertion was unobservable as written (PR-001); D14's "tracked or staged" contradicts the post-`gzsfqn` empty-porcelain bar, now "tracked", and the inbox drop step needs `xzlu9b` (PR-002); `aw doctor --format json` does not exist, now `--json` filtered to the `ka0g86` rule id rather than "reports zero" over all diagnostics (doctor exits 1 on unrelated drift) (PR-003); the six `Item-Dependencies` edges cover all ten siblings transitively (gi1w75 via gzsfqn->pfub72, xzlu9b/jbnkkh via ka0g86) and match the orchestrator table, but E-01 checked only the six, so E-01 now confirms all ten (PR-004); D10 check-half assertion is a CLI edit with no reachable `order:`-only mismatch until `okw4ke`, made explicit, and the `aw adopt` invocation spelled out (PR-005); 15 s marker rule could not be met by a module that installs, now decided up front as `slow` (PR-006); STOP clause reframed as an unsafe-condition stop (PR-007); `- Blocks-Release: next`, since this plan is the Set's proof and the Set gates `next` (PR-008); gate gains resolved-OQ statement, honesty rule, scope fence, temp HOME and conditional finalize ownership (PR-009).
-- 2026-10-07 draft (antigravity/claude-opus-5.5): created.
-- 2026-10-07 to-review (antigravity/claude-opus-5.5): authored as Order 11 of Set `instbugs`, the whole-Set proof, from the orchestrator's Findings triage and its cross-IPD validation list.
+## Scope
+
+IN: one regression test module that builds a scratch git repo containing only `package.json`, runs a fresh `aw install` with the private-target preset non-interactively, and asserts that every original observation of the report is gone (D01 version consistency, D02, D03, D04, D05, D06, D07, D08, D09, D10 check half, D11, D12, D14, D15, N1, N2), plus the three cross-child checks; a full bare suite run; a user-facing CHANGELOG entry. OUT: re-fixing anything (a failing assertion here sends the defect back to its owning child as a corrective plan); the wheel-build proof of D01 (owned by `whz0oi`'s own test, because building a wheel is too slow for this module); D13 companion files (backlog `bh1cy5`); the D15 upgrade-warning half and the D10 rename half, which already have pins (see Findings F-07).
 
 ## Goal
 

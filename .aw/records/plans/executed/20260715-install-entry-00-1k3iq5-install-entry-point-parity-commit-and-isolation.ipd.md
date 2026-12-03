@@ -1,65 +1,29 @@
+---
+id: 1k3iq5
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/1k3iq5.jsonl; use `aw show 1k3iq5`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: True install entry-point parity - batch paths must offer to commit (no silent-dirty) + finish the SystemExit isolation + release-review Lows
 
-- Date: 2026-07-15
-- Concern: correctness / single-source-of-truth (P8) / user-trust. A LIVE, high-impact bug: `aw install all`
-  and `aw setup` call `engine.install_into_repo` (which STAGES the framework files) but never call
-  `engine.prompt_and_run_commit`, so they install into every configured repo and NEVER prompt or commit -
-  leaving the entire fleet DIRTY (staged) with no indication. The maintainer ran `aw setup`, said yes to
-  "install all", and got ~30 dirty repos, no prompt, no commit. Meanwhile `aw install <dir>` and
-  `install-workflows.py`/`engine.run()` DO call `prompt_and_run_commit`. This is the SAME
-  incomplete-unification family as release-review REL-001 (the D85 F8 SystemExit fix landed only in the
-  CLI batch paths, not in `engine.run()`): D83 unified the install STEPS but the commit/prompt and
-  error-isolation SHELLS still diverge across the four entry points, contradicting the stated invariant
-  that `aw setup` / `aw install` / `aw install <dir>` / `install-workflows.py` all behave the same.
-- Scope: `agent_workflows/cli.py` (`_install_all`, the `setup` install loop) + `agent_workflows/engine.py`
-  (`run()` isolation; the shared commit/summary shell) + tests; plus the release-review report-only Lows
-  (REL-003/004/006/007) which are the same "finish the job" cleanup. NO change to install no-clobber/
-  backup/staging safety. NO release cut.
-- Status: executed
-- Approval: approved by Gabriele 2026-07-15 (interactive)
-- Author: opencode (its_direct/pt3-claude-opus-4.8-1m-us)
-- Id: 1k3iq5
-- Set: install-entry (install entry point parity commit and isolation)
-- Order: 0
+## Concern
 
-## Workflow history
+correctness / single-source-of-truth (P8) / user-trust. A LIVE, high-impact bug: `aw install all`
+and `aw setup` call `engine.install_into_repo` (which STAGES the framework files) but never call
+`engine.prompt_and_run_commit`, so they install into every configured repo and NEVER prompt or commit -
+leaving the entire fleet DIRTY (staged) with no indication. The maintainer ran `aw setup`, said yes to
+"install all", and got ~30 dirty repos, no prompt, no commit. Meanwhile `aw install <dir>` and
+`install-workflows.py`/`engine.run()` DO call `prompt_and_run_commit`. This is the SAME
+incomplete-unification family as release-review REL-001 (the D85 F8 SystemExit fix landed only in the
+CLI batch paths, not in `engine.run()`): D83 unified the install STEPS but the commit/prompt and
+error-isolation SHELLS still diverge across the four entry points, contradicting the stated invariant
+that `aw setup` / `aw install` / `aw install <dir>` / `install-workflows.py` all behave the same.
 
-- 2026-07-15 to-review (its_direct/pt3-claude-opus-4.8-1m-us): raised when the maintainer hit the
-  silent-dirty-fleet bug live (aw setup -> install all -> 30 dirty repos, never committed/prompted), and
-  from the report-only release-review (run 20260715-215056) which found REL-001 (SystemExit isolation
-  missing in engine.run() multi-repo loop) and REL-003/004/006/007. Root-caused as the same incomplete
-  entry-point unification D83 began. Maintainer decision: batch paths MUST offer to commit per-repo like
-  single-repo (honoring --yes), i.e. TRUE parity - none may leave a repo silently dirty.
-- 2026-07-15 /plan-review (its_direct/pt3-claude-opus-4.8-1m-us): APPROVE WITH REVISIONS APPLIED
-  (self-review with extra skepticism). Verified all findings against source: P-1 (prompt_and_run_commit
-  only at cli.py:424 + engine.py:2845; _install_all/_run_setup lack it - CONFIRMED, independently proven
-  by the live 30-repo silent-dirty incident + the cleanup), P-2 (engine.py run() install_into_repo call
-  outside the try/except SystemExit), P-3 (run_rollback OSError-only guard), P-4 (NOTICE 2 dashes), P-5
-  (multiple 3.8 refs in _compat.py/tests.yml), P-6 (make version-file doesn't touch index stamp); next D
-  = D85. Findings: PR-001 (MEDIUM) strengthened the never-silent-dirty INVARIANT - on interactive DECLINE
-  the batch paths must still print the "left staged; commit with X" line (not silently skip), and named
-  `install all --yes` as the primary bulk regression target; PR-002 (MEDIUM) added an explicit
-  BEHAVIOR-PRESERVATION guard so extracting the shared shell does not regress the working `_run_install`/
-  `run()` single-repo behavior (only _install_all/setup gain commit, run() gains isolation), STOP-and-
-  report otherwise; PR-003 (LOW) fixed a stray non-ASCII char in the DECISIONS bullet. OQ2 (batch prompt
-  UX) resolved by the strengthened invariant; OQ1/OQ3 non-blocking leans. No unfixed BLOCKER/HIGH.
-  Status -> reviewed (awaits human sign-off).
-- 2026-07-15 approved by Gabriele (interactive), then EXECUTED (its_direct/pt3-claude-opus-4.8-1m-us).
-  P-1: extracted `cli._install_one` (shared per-repo shell: install_into_repo -> print_summary -> status
-  -> prompt_and_run_commit, SystemExit-isolated) and routed `_run_install` (behavior preserved),
-  `_install_all`, and the `setup` loop through it - the two batch paths now commit/summarize instead of
-  silently staging. P-2: wrapped `engine.run()`'s install_into_repo in except (Exception, SystemExit).
-  P-3: run_rollback catches (OSError, ValueError) + warns. P-4: NOTICE dashes removed. P-5: _compat.py
-  3.8->3.9 wording (tests.yml already accurate, left as-is). P-6: `make version-file` now syncs the
-  index.md stamp (verified idempotent at 1.2.1). DECISIONS D85 + CHANGELOG 1.2.1. Fixed one
-  behavior-preservation regression the tests caught (build_install_plan needs dry_run/no_backup/no_prune
-  attrs the setup/install-all namespaces lack - filled with getattr defaults in _install_one) and updated
-  the pre-existing isolation test's mock to the full result shape. Added regression tests:
-  test_install_all_yes_commits_and_leaves_no_dirty (the headline bug), test_run_multi_repo_isolates_
-  systemexit, test_rollback_survives_corrupt_created_files_record, NoticeStyleTests. VALIDATION (actual):
-  `python -m pytest -q` -> "262 passed, 1 skipped in 61.22s". Manual: `aw install all --yes` on a
-  throwaway 2-repo config COMMITTED both and left staged=0 (the exact bug, now fixed); non-interactive
-  no-yes cleanly aborts (no silent-dirty). 0 em/en dashes. Status -> executed; git mv to executed/.
+## Scope
+
+`agent_workflows/cli.py` (`_install_all`, the `setup` install loop) + `agent_workflows/engine.py`
+(`run()` isolation; the shared commit/summary shell) + tests; plus the release-review report-only Lows
+(REL-003/004/006/007) which are the same "finish the job" cleanup. NO change to install no-clobber/
+backup/staging safety. NO release cut.
 
 ## Findings this IPD fixes (VERIFIED against source)
 

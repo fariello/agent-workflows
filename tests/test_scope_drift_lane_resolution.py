@@ -55,19 +55,17 @@ def _create_plan_and_receipt(
     base_head: str,
     scope_paths: list[str],
 ) -> tuple[Path, Path]:
-    plans_dir = repo / ".aw" / "records" / "plans" / "pending"
-    plans_dir.mkdir(parents=True, exist_ok=True)
-    plan_file = plans_dir / f"20261001-fkmjoy-01-{plan_id}-test-plan.ipd.md"
     scope_decl = ", ".join(scope_paths) if scope_paths else "allowed.txt"
-    plan_file.write_text(
-        RecordBuilder().plan(
+    plan_file = Path(
+        RecordBuilder(repo).plan(
+            when="2026-10-01",
             id6=plan_id,
             set="fkmjoy",
+            order=1,
+            slug="test-plan",
             scope_paths=scope_decl,
             status="approved",
-            text_only=True,
-        ),
-        encoding="utf-8",
+        )
     )
 
     state_dir = repo / ".aw" / "state" / "ipd-lifecycle"

@@ -1,11 +1,9 @@
+---
+subject: pi3bk8
+subject_type: ipd
+---
+<!-- aw-managed: review metadata lives in .aw/records/meta/pi3bk8.jsonl; use aw show pi3bk8; agents read .aw/AGENT_QUICKSTART.md -->
 # Review findings: plan pi3bk8
-
-- Subject-Id: pi3bk8
-- Subject-Type: ipd
-- Reviewed-At: 2026-10-07
-- Reviewer: opencode/its_direct/pt3-claude-opus-5.5-1m-us
-- Verdict: APPROVE WITH REVISIONS APPLIED
-- Findings: round 2: PR-901 (HIGH, fixed), PR-902 (MEDIUM, fixed), PR-903 (MEDIUM, fixed), PR-904 (LOW, fixed), PR-905 (LOW, fixed), PR-906 (LOW, fixed)
 
 ## Round 1
 

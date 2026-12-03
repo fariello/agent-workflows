@@ -1,11 +1,9 @@
+---
+subject: pkz19w
+subject_type: ipd
+---
+<!-- aw-managed: review metadata lives in .aw/records/meta/pkz19w.jsonl; use aw show pkz19w; agents read .aw/AGENT_QUICKSTART.md -->
 # Review findings: plan pkz19w
-
-- Subject-Id: pkz19w
-- Subject-Type: ipd
-- Reviewed-At: 2026-10-23
-- Reviewer: opencode/uri/its_direct/pt3-claude-opus-5.5-1m-us
-- Verdict: APPROVE WITH REVISIONS APPLIED
-- Findings: PR-001 (MEDIUM, fixed), PR-002 (MEDIUM, fixed), PR-003 (MEDIUM, fixed), PR-004 (MEDIUM, fixed), PR-005 (LOW, fixed), PR-006 (LOW, fixed), PR-007 (LOW, fixed)
 
 ## Round 1
 

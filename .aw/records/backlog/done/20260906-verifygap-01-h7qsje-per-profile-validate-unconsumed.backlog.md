@@ -1,15 +1,8 @@
-- Id: h7qsje
-- Status: done
-- Blocks-Release: next
-- Set: verifygap
-- Priority: high
-- Work-Kind: bug
-- Summary: the per-profile validate tri-state shipped in f2mrsw but no runner reads it, so the measured Opus-off/Gemini-on split is still an per-invocation flag the operator must remember
-
-## Workflow history
-- 2026-09-07 done (aw set): Handed off to plan tm2cz8 (approved, carries the same Blocks-Release: next), which moves the verification default into the per-host runner registry, with ybkmzp (to-review) wiring the resolved decision into both drivers. Note mn3gwr, the earlier carrier, is superseded. Closing per maintainer decision 2026-09-07: the release gate is PRESERVED via the From-Backlog handoff. Clears check.orphaned-live-blocker.
-- 2026-09-06 created (aw backlog): the per-profile validate tri-state shipped in f2mrsw but no runner reads it, so the measured Opus-off/Gemini-on split is still an per-invocation flag the operator must remember
-
+---
+id: h7qsje
+status: done
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/h7qsje.jsonl; use `aw show h7qsje`; agents read .aw/AGENT_QUICKSTART.md -->
 THE GAP, and it is a WIRING gap rather than a design question. Executed plan `f2mrsw`
 (`runprofile-01`) shipped the per-profile verification default as a genuine TRI-STATE: each profile
 and the top-level `defaults` object may carry an optional `validate` boolean, where ABSENT falls
@@ -62,3 +55,7 @@ other half of per-role routing; the two should be sequenced together. Spec `25kz
 1.3 now records that skipping the verifier turn is a RETAINED, host-configurable choice rather than a
 prohibited bypass, so this wiring is the mechanism that makes that choice configuration rather than a
 remembered flag.
+
+## Summary
+
+the per-profile validate tri-state shipped in f2mrsw but no runner reads it, so the measured Opus-off/Gemini-on split is still an per-invocation flag the operator must remember

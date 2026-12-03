@@ -1,22 +1,18 @@
 ---
 id: 0jl8pv
-created: 20260722
-set: token-efficient-managed-sections-in-agent-instruction-files
-order: 00
-topic: []
-model: gpt56
-kind: findings
 status: reference
-outcome: informational
-summary: Migrated from 20260722-token-efficient-managed-sections-in-agent-instruction-files-00-0jl8pv-token-efficient-managed-sections-in-agent-instruction-files.gpt56.findings.md.
-consumed-by: []
 ---
+<!-- aw-managed: metadata lives in .aw/records/meta/0jl8pv.jsonl; use `aw show 0jl8pv`; agents read .aw/AGENT_QUICKSTART.md -->
 # Token-Efficient Managed Sections in Agent Instruction Files
 
 **Research finding for:** `agent-workflows` maintainers
 **Research date:** 2026-07-22
 **Scope:** Claude Code, OpenAI Codex, OpenCode, GitHub Copilot, Gemini CLI, Cursor, Windsurf, Kiro, Cline, and the model-provider caching layers most relevant to those hosts
 **Confidence scale:** **High** = official documentation explicitly states the behavior; **Medium** = a direct inference from official documentation or upstream implementation guidance; **Low** = version-sensitive, host-internal, or not independently verified
+
+## Summary
+
+Migrated from 20260722-token-efficient-managed-sections-in-agent-instruction-files-00-0jl8pv-token-efficient-managed-sections-in-agent-instruction-files.gpt56.findings.md.
 
 ## Executive summary
 

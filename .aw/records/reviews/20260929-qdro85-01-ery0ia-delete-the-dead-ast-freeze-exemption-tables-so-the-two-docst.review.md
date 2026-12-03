@@ -1,11 +1,9 @@
+---
+subject: ery0ia
+subject_type: ipd
+---
+<!-- aw-managed: review metadata lives in .aw/records/meta/ery0ia.jsonl; use aw show ery0ia; agents read .aw/AGENT_QUICKSTART.md -->
 # Review findings: plan ery0ia
-
-- Subject-Id: ery0ia
-- Subject-Type: ipd
-- Reviewed-At: 2026-09-30
-- Reviewer: opencode/its_direct/pt3-claude-opus-5-1m-us
-- Verdict: APPROVE WITH REVISIONS APPLIED
-- Findings: PR-401 (HIGH, fixed), PR-402 (HIGH, fixed), PR-403 (MEDIUM, fixed), PR-404 (LOW, fixed), PR-405 (LOW, fixed)
 
 ## Round 1
 

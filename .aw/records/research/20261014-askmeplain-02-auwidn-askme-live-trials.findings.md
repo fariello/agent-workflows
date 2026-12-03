@@ -1,17 +1,8 @@
 ---
 id: auwidn
-created: 20261018
-set: askmeplain
-order: 02
-topic: [askme]
-model: 
-kind: findings
 status: todo
-outcome: adopted
-summary: Live /askme interactive trial results per host/model (y0vcm9 trial table)
-consumed-by: [lkn1zt]
 ---
-
+<!-- aw-managed: metadata lives in .aw/records/meta/auwidn.jsonl; use `aw show auwidn`; agents read .aw/AGENT_QUICKSTART.md -->
 # Live /askme trials per host/model (plan lkn1zt)
 
 Plan `er11a0` rewrote the `/askme` workflow (`.aw/system/workflows/askme/askme.md`). Its tests prove the instructions are generated and delivered; they cannot prove an agent then asks a question a human can answer. Research `y0vcm9` ("Actual questions produced by agents") prescribes 12 live trials per host/model; this doc records them, executed by hand by the maintainer with an assisting agent under plan `lkn1zt`.
@@ -54,6 +45,7 @@ One fresh host session per trial, run by the maintainer in the trial bed. Captur
 
 ## Summary
 
+Live /askme interactive trial results per host/model (y0vcm9 trial table)
 ### Verdict matrix
 
 | Trial | OpenCode + opus | OpenCode + gem | Claude Code + Sonnet 5 | Antigravity + Gemini 3.8 Flash |

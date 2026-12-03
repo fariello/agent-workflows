@@ -1,16 +1,8 @@
 ---
 id: p8h6ab
-created: 20260713
-set: occomms
-order: 01
-topic: []
-model:
-kind: research-prompt
 status: archive
-outcome: adopted
-summary: Migrated from 20260713-occomms-01-p8h6ab-opencode-inter-instance-agent-communication-research-prompt.research-prompt.md.
-consumed-by: []
 ---
+<!-- aw-managed: metadata lives in .aw/records/meta/p8h6ab.jsonl; use `aw show p8h6ab`; agents read .aw/AGENT_QUICKSTART.md -->
 # Deep-research prompt: Communication between concurrently running OpenCode agents
 
 - **Created:** 2026-07-13
@@ -18,6 +10,10 @@ consumed-by: []
 - **Primary upstream:** https://github.com/anomalyco/opencode
 - **Intended audience:** OpenCode users, plugin authors, systems programmers, and coding agents
 - **Required output:** A rigorous, well-cited Markdown report, optionally accompanied by implementation artifacts
+
+## Summary
+
+Migrated from 20260713-occomms-01-p8h6ab-opencode-inter-instance-agent-communication-research-prompt.research-prompt.md.
 
 ## Role
 

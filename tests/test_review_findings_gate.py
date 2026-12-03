@@ -274,10 +274,10 @@ def _build(case: _Case) -> tuple[Path, Path, Path | None]:
         ]
         review = _review(repo, rounds=rounds)
         if case.artifact == "retired-field":
+            orig_text = review.read_text(encoding="utf-8")
+            assert "subject: aaa111" in orig_text, orig_text
             review.write_text(
-                review.read_text(encoding="utf-8").replace(
-                    "- Subject-Id: aaa111", "- Plan-Id: aaa111"
-                ),
+                orig_text.replace("subject: aaa111", "plan_id: aaa111", 1),
                 encoding="utf-8",
             )
     elif case.artifact == "malformed":
@@ -1056,7 +1056,7 @@ class SubjectFieldIndexTests(unittest.TestCase):
     SPELLINGS = (
         (
             "the neutral subject field",
-            "- Subject-Id: aaa111",
+            "subject: aaa111",
             {"aaa111"},
             True,
             "THE LOAD-BEARING ROW: with the shipped spelling the record IS indexed and the gate "
@@ -1065,7 +1065,7 @@ class SubjectFieldIndexTests(unittest.TestCase):
         ),
         (
             "the retired plan-scoped field",
-            "- Plan-Id: aaa111",
+            "plan_id: aaa111",
             set(),
             False,
             "the CONTRAST: no dual-field compatibility reader exists, by design, so a record "
@@ -1082,10 +1082,10 @@ class SubjectFieldIndexTests(unittest.TestCase):
             try:
                 plan = _plan(repo)
                 review = _review(repo)
+                orig_text = review.read_text(encoding="utf-8")
+                assert "subject: aaa111" in orig_text, orig_text
                 review.write_text(
-                    review.read_text(encoding="utf-8").replace(
-                        "- Subject-Id: aaa111", field_line
-                    ),
+                    orig_text.replace("subject: aaa111", field_line, 1),
                     encoding="utf-8",
                 )
                 problems = []

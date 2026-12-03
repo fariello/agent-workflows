@@ -30,8 +30,6 @@ from pathlib import Path
 from unittest.mock import patch
 
 from agent_workflows import cli
-from agent_workflows import research_cmd as C
-from agent_workflows import research_contract as R
 from tests.record_builder import RecordBuilder
 
 
@@ -39,149 +37,117 @@ class TestFindFilters(unittest.TestCase):
     def setUp(self):
         self.temp_dir = tempfile.mkdtemp(prefix="aw_test_find_filters_")
         self.repo_root = Path(self.temp_dir)
+        cfg_dir = self.repo_root / ".aw" / "config"
+        cfg_dir.mkdir(parents=True, exist_ok=True)
+        (cfg_dir / "project.json").write_text(
+            json.dumps({"metadata_schema": 2}) + "\n",
+            encoding="utf-8",
+        )
+        rb = RecordBuilder(self.repo_root)
 
         # 1. Specs in .aw/records/specs/<status>/
-        specs_to_review = self.repo_root / ".aw" / "records" / "specs" / "to-review"
-        specs_approved = self.repo_root / ".aw" / "records" / "specs" / "approved"
-        specs_to_review.mkdir(parents=True, exist_ok=True)
-        specs_approved.mkdir(parents=True, exist_ok=True)
-
-        self.spec_1 = specs_to_review / "20260927-setalpha-01-spc001-one.spec.md"
-        self.spec_1.write_text(
-            RecordBuilder().spec(
-                title="One",
-                id6="spc001",
-                status="to-review",
-                set="setalpha",
-                text_only=True,
-            ),
-            encoding="utf-8",
+        self.spec_1 = rb.spec(
+            title="One",
+            id6="spc001",
+            status="to-review",
+            set="setalpha",
+            order=1,
+            when="2026-09-27",
+            slug="one",
         )
-        self.spec_2 = specs_to_review / "20260927-setbeta-01-spc002-two.spec.md"
-        self.spec_2.write_text(
-            RecordBuilder().spec(
-                title="Two",
-                id6="spc002",
-                status="to-review",
-                set="setbeta",
-                text_only=True,
-            ),
-            encoding="utf-8",
+        self.spec_2 = rb.spec(
+            title="Two",
+            id6="spc002",
+            status="to-review",
+            set="setbeta",
+            order=1,
+            when="2026-09-27",
+            slug="two",
         )
-        self.spec_3 = specs_approved / "20260927-setalpha-01-spc003-three.spec.md"
-        self.spec_3.write_text(
-            RecordBuilder().spec(
-                title="Three",
-                id6="spc003",
-                status="approved",
-                set="setalpha",
-                text_only=True,
-            ),
-            encoding="utf-8",
+        self.spec_3 = rb.spec(
+            title="Three",
+            id6="spc003",
+            status="approved",
+            set="setalpha",
+            order=1,
+            when="2026-09-27",
+            slug="three",
         )
 
         # 2. Backlog items in .aw/records/backlog/open/ and done/
-        bkl_open = self.repo_root / ".aw" / "records" / "backlog" / "open"
-        bkl_done = self.repo_root / ".aw" / "records" / "backlog" / "done"
-        bkl_open.mkdir(parents=True, exist_ok=True)
-        bkl_done.mkdir(parents=True, exist_ok=True)
-
-        self.bkl_1 = bkl_open / "20260927-setgamma-01-bkl001-item-one.backlog.md"
-        self.bkl_1.write_text(
-            RecordBuilder().backlog(
-                id6="bkl001",
-                status="open",
-                set="setgamma",
-                work_kind="bug",
-                priority="high",
-                body="## Summary\nOpen item",
-                text_only=True,
-            ),
-            encoding="utf-8",
+        self.bkl_1 = rb.backlog(
+            id6="bkl001",
+            status="open",
+            set="setgamma",
+            order=1,
+            when="2026-09-27",
+            slug="item-one",
+            work_kind="bug",
+            priority="high",
+            body="## Summary\nOpen item",
         )
-        self.bkl_2 = bkl_done / "20260927-setdelta-01-bkl002-item-two.backlog.md"
-        self.bkl_2.write_text(
-            RecordBuilder().backlog(
-                id6="bkl002",
-                status="done",
-                set="setdelta",
-                work_kind="bug",
-                priority="low",
-                body="## Summary\nDone item",
-                text_only=True,
-            ),
-            encoding="utf-8",
+        self.bkl_2 = rb.backlog(
+            id6="bkl002",
+            status="done",
+            set="setdelta",
+            order=1,
+            when="2026-09-27",
+            slug="item-two",
+            work_kind="bug",
+            priority="low",
+            body="## Summary\nDone item",
         )
 
         # 3. Release record in .aw/records/releases/
-        releases_dir = self.repo_root / ".aw" / "records" / "releases"
-        releases_dir.mkdir(parents=True, exist_ok=True)
-        self.release_1 = releases_dir / "20260927-setrel-01-rel001-release.release.md"
-        self.release_1.write_text(
-            RecordBuilder().release(
-                version="1.0.0",
-                id6="rel001",
-                status="planned",
-                set="setrel",
-                text_only=True,
-            ),
-            encoding="utf-8",
+        self.release_1 = rb.release(
+            version="1.0.0",
+            id6="rel001",
+            status="planned",
+            set="setrel",
+            order=1,
+            when="2026-09-27",
+            slug="release",
         )
 
         # 4. Plans in .aw/records/plans/pending/
-        plans_dir = self.repo_root / ".aw" / "records" / "plans" / "pending"
-        plans_dir.mkdir(parents=True, exist_ok=True)
-        self.plan_1 = plans_dir / "20260927-setplan-01-pln001-plan-one.ipd.md"
-        self.plan_1.write_text(
-            RecordBuilder().plan(
-                title="Plan One",
-                id6="pln001",
-                status="approved",
-                set="setplan",
-                text_only=True,
-            ),
-            encoding="utf-8",
+        self.plan_1 = rb.plan(
+            title="Plan One",
+            id6="pln001",
+            status="approved",
+            set="setplan",
+            order=1,
+            when="2026-09-27",
+            slug="plan-one",
+            disposition="pending",
+            approval="2026-09-27, human: approved",
+            readiness="go-pending-approval",
         )
-        self.plan_2 = plans_dir / "20260927-setplan-02-pln002-plan-two.ipd.md"
-        self.plan_2.write_text(
-            RecordBuilder().plan(
-                title="Plan Two",
-                id6="pln002",
-                status="draft",
-                set="setplan",
-                text_only=True,
-            ),
-            encoding="utf-8",
+        self.plan_2 = rb.plan(
+            title="Plan Two",
+            id6="pln002",
+            status="draft",
+            set="setplan",
+            order=2,
+            when="2026-09-27",
+            slug="plan-two",
+            disposition="pending",
         )
 
         # 5. Research in .aw/records/research/ (status: intake)
-        research_dir = self.repo_root / ".aw" / "records" / "research"
-        research_dir.mkdir(parents=True, exist_ok=True)
-        name_report = R.format_name(
-            R.ResearchName(
-                date="20260927",
-                set_id="resset",
-                order="01",
-                id6="res001",
-                slug="research-one",
-                model=None,
-                kind="research-report",
-            )
-        )
-        content_report = C.build_frontmatter(
+        self.research_1 = rb.research(
             id6="res001",
-            created="20260927",
-            set_id="resset",
-            order="01",
+            when="2026-09-27",
+            set="resset",
+            order=1,
+            slug="research-one",
             topic=["test"],
-            model=None,
-            kind="research-report",
-            status="intake",
+            model="",
+            research_kind="research-report",
+            status="active",
             outcome="none-yet",
             summary="research summary",
+            raw_fields={"status": "intake"},
         )
-        self.research_1 = research_dir / name_report
-        self.research_1.write_text(content_report, encoding="utf-8")
 
         # 6. Walkthrough in .aw/records/walkthroughs/ (no readable - Status:)
         walkthrough_dir = self.repo_root / ".aw" / "records" / "walkthroughs"
@@ -402,6 +368,10 @@ class TestFindMigratedLegacyResearch(unittest.TestCase):
             json.dumps({"records_backend": "repository"}) + "\n",
             encoding="utf-8",
         )
+        (config_dir / "project.json").write_text(
+            json.dumps({"metadata_schema": 2}) + "\n",
+            encoding="utf-8",
+        )
 
         # (a) Migrated v2 research record lacking a .<kind>.md facet, backed by meta/ab12cd.jsonl
         self.migrated_rel = "research/20260708-ab12cd-01-ab12cd-survey-notes.md"
@@ -504,6 +474,10 @@ class TestFindMigratedLegacyResearch(unittest.TestCase):
             meta_dir.mkdir(parents=True, exist_ok=True)
             (config_dir / "config.json").write_text(
                 json.dumps({"records_backend": "repository"}) + "\n",
+                encoding="utf-8",
+            )
+            (config_dir / "project.json").write_text(
+                json.dumps({"metadata_schema": 2}) + "\n",
                 encoding="utf-8",
             )
 

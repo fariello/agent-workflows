@@ -1,29 +1,17 @@
+---
+id: 9vttho
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/9vttho.jsonl; use `aw show 9vttho`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Stop bare /askme from scanning the repository for other authors' open questions
 
-- Date: 2026-10-23
-- Kind: child
-- Concern: Live trials (plan `lkn1zt`, findings `auwidn`, row T05) showed that `/askme` with no arguments and no outstanding conversational question makes three of four host/model combinations SCAN THE REPOSITORY for open questions: Claude Code + Sonnet 5 ran `grep -rln "Blocking: yes" .aw/records/plans/pending/ .aw/records/specs/`; Antigravity + Gemini 3.8 Flash ran `aw attention`, `find .aw/records -type f -mmin -120` and `grep -rn "Status: open"`; OpenCode + Gemini 3.8 Flash ran `aw attention` and grepped every record for `^### OQ-`. Two of them (Antigravity, OpenCode + Gemini) then asked the human all three open questions of a plan they had not authored, without checking authorship or asking whether that plan was meant. The workflow already says "Do not scan the entire repository by default" (`askme.md` "Recognize the request" item 4); the instruction is present and is not followed. OpenCode + opus, given the same input, did no search and reported nothing to ask (T05 pass). The effect on a user: a bare `/askme` in a shared checkout can put another agent's or human's decisions to the wrong person and record answers in their records.
-- Scope: IN: rewrite the no-argument scope rule in `askme.md` so the permitted search is defined positively and narrowly (this conversation; records this session created or edited, identified by this session's own edits, not by searching), name the forbidden actions concretely (running `aw attention`, recursive grep or find over `.aw/records`, reading records the session did not touch), and state the required output when both scopes are empty (say so, offer the three ways to point at a subject, and stop); mirror the rule in `rationale.md`; add a behavioral test that the installed workflow body carries the rule (the generated shims only point at that body via `engine.shim_body` and need no change). OUT: changes to any host's tool permissions; a runtime enforcement layer (research `y0vcm9`: "Start with these source and instruction changes before adding a new enforcement service"); the other defects found by `lkn1zt` (separate plans `lf4j52`, `wfy9ii`, `l5f2hg`, `pkz19w`).
-- Scope-Paths: .aw/system/workflows/askme/askme.md, .aw/system/workflows/askme/rationale.md, tests/test_askme_command_delivery.py, CHANGELOG.md
-- Item-Dependencies: executed:lkn1zt
-- Status: executed
-- Readiness: go-pending-approval
-- Blocks-Release: next
-- Work-Kind: bug
-- Priority: high
-- Set: askmeplain
-- Order: 3
-- Highest E allocated: 04
-- Author: opencode its_direct/pt3-claude-opus-5.5-1m-us
-- Id: 9vttho
+## Concern
 
-## Workflow history
-- 2026-10-24 executed (aw agy run model=Gemini-3.8-Flash-High): aw agy run self-finalize: 9vttho verified (set askmeplain, attempt 1).
-- 2026-10-23 approved (aw set): status set to approved
-- 2026-10-23 reviewed (opencode its_direct/pt3-claude-opus-5.5-1m-us): /plan-review: APPROVE WITH REVISIONS APPLIED; PR-001, PR-002, PR-003, PR-004, PR-005, PR-006
-- 2026-10-23 to-review (aw set): authored review-ready from lkn1zt findings auwidn (D-8)
+Live trials (plan `lkn1zt`, findings `auwidn`, row T05) showed that `/askme` with no arguments and no outstanding conversational question makes three of four host/model combinations SCAN THE REPOSITORY for open questions: Claude Code + Sonnet 5 ran `grep -rln "Blocking: yes" .aw/records/plans/pending/ .aw/records/specs/`; Antigravity + Gemini 3.8 Flash ran `aw attention`, `find .aw/records -type f -mmin -120` and `grep -rn "Status: open"`; OpenCode + Gemini 3.8 Flash ran `aw attention` and grepped every record for `^### OQ-`. Two of them (Antigravity, OpenCode + Gemini) then asked the human all three open questions of a plan they had not authored, without checking authorship or asking whether that plan was meant. The workflow already says "Do not scan the entire repository by default" (`askme.md` "Recognize the request" item 4); the instruction is present and is not followed. OpenCode + opus, given the same input, did no search and reported nothing to ask (T05 pass). The effect on a user: a bare `/askme` in a shared checkout can put another agent's or human's decisions to the wrong person and record answers in their records.
 
-- 2026-10-23 draft (opencode its_direct/pt3-claude-opus-5.5-1m-us): created.
+## Scope
+
+IN: rewrite the no-argument scope rule in `askme.md` so the permitted search is defined positively and narrowly (this conversation; records this session created or edited, identified by this session's own edits, not by searching), name the forbidden actions concretely (running `aw attention`, recursive grep or find over `.aw/records`, reading records the session did not touch), and state the required output when both scopes are empty (say so, offer the three ways to point at a subject, and stop); mirror the rule in `rationale.md`; add a behavioral test that the installed workflow body carries the rule (the generated shims only point at that body via `engine.shim_body` and need no change). OUT: changes to any host's tool permissions; a runtime enforcement layer (research `y0vcm9`: "Start with these source and instruction changes before adding a new enforcement service"); the other defects found by `lkn1zt` (separate plans `lf4j52`, `wfy9ii`, `l5f2hg`, `pkz19w`).
 
 ## Goal
 

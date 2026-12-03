@@ -1,39 +1,19 @@
+---
+id: 5qqgfb
+status: approved
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/5qqgfb.jsonl; use `aw show 5qqgfb`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Package gemini-quota and add opt-in aw install more with discovery tip
-
-- Date: 2026-11-17
-- Kind: orchestrator
-- Concern: Make `gemini-quota` part of `agent-workflows`, installed after asking via `aw install more`, and advertise `aw install more` from `aw install`.
-- Scope: Orchestration only: sequence the two child plans below (`z403j4` Order 01 and `58isyp` Order 02) in dependency order and confirm each reaches `executed`. No code, test, or record work of its own.
-- Scope-Paths: .aw/records/plans/pending/20261117-installmore-00-5qqgfb-package-gemini-quota-and-add-opt-in-aw-install-more-with-dis.ipd.md
-- Item-Dependencies: none
-- Status: approved
-- Readiness: go-pending-approval
-- Review-Depth: orchestrator
-- Coverage: pass
-- Coverage-Fingerprint: 33886112ea5b9b0d69b4219282c1044340fc8d9ec073ecc21220a2727edee576
-- Coverage-Checked: 2026-11-18 by uri/its_direct/pt3-claude-opus-5.5-1m-us
-- Short-Description: Integrate gemini-quota into agent_workflows, install optional extras with consent via aw install more, and announce aw install more from aw install
-- Work-Kind: feature
-- Priority: medium
-- Set: installmore
-- Order: 0
-- Highest E allocated: 02
-- Author: antigravity
-- Id: 5qqgfb
-- Approval: 2026-11-27, recorded via aw ipd set: status set to approved
 
 > Write and proofread this plan per the technical writing standard, `.aw/system/workflows/technical-writing/technical-writing.md` (`.agents/workflows/technical-writing/technical-writing.md` in a legacy-layout install), including requirement 12 (diagrams).
 
-## Workflow history
+## Concern
 
-- 2026-11-27 approved (aw set): status set to approved
-- 2026-11-18 reviewed (aw set): APPROVE WITH REVISIONS APPLIED; PR-001, PR-002, PR-003
-- 2026-11-18 /plan-review (antigravity/gemini-4-hydrogen-high): APPROVE WITH REVISIONS APPLIED; PR-001, PR-002, PR-003; review record .aw/records/reviews/20261117-installmore-00-5qqgfb-package-gemini-quota-and-add-opt-in-aw-install-more-with-dis.review.md
-- 2026-11-18 to-review (aw set): status set to to-review
-- 2026-11-18 coverage pass (aw oc run): fingerprint 33886112ea5b, model uri/its_direct/pt3-claude-opus-5.5-1m-us
-- 2026-11-18 coverage pass (aw oc run): fingerprint 913513f30092, model uri/its_direct/pt3-claude-opus-5.5-1m-us
-- 2026-11-18 coverage pass (aw oc run): fingerprint beaa9d973f58, model uri/its_direct/pt3-claude-opus-5.5-1m-us
-- 2026-11-18 draft (antigravity): created and authored orchestrator for Set `installmore`.
+Make `gemini-quota` part of `agent-workflows`, installed after asking via `aw install more`, and advertise `aw install more` from `aw install`.
+
+## Scope
+
+Orchestration only: sequence the two child plans below (`z403j4` Order 01 and `58isyp` Order 02) in dependency order and confirm each reaches `executed`. No code, test, or record work of its own.
 
 ## Goal
 

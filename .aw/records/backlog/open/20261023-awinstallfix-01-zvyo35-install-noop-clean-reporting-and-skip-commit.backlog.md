@@ -1,14 +1,11 @@
-- Id: zvyo35
-- Status: open
-- Blocks-Release: next
-- Set: awinstallfix
-- Priority: high
-- Work-Kind: bug
-- Summary: aw install: report no-op cleanly and skip commit prompt when staging is empty
+---
+id: zvyo35
+status: open
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/zvyo35.jsonl; use `aw show zvyo35`; agents read .aw/AGENT_QUICKSTART.md -->
+## Summary
 
-## Workflow history
-- 2026-11-09 note (aw backlog): proofread per the technical writing standard (spec ecmw83 R-08); meaning unchanged
-- 2026-10-23 created (aw backlog): aw install: report no-op cleanly and skip commit prompt when staging is empty
+aw install: report no-op cleanly and skip commit prompt when staging is empty
 
 ### Problem Statement
 

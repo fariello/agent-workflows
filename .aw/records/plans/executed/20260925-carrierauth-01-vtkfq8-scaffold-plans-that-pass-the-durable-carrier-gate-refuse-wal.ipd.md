@@ -1,28 +1,17 @@
+---
+id: vtkfq8
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/vtkfq8.jsonl; use `aw show vtkfq8`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Scaffold plans that pass the durable-carrier gate, refuse walkthroughs as carrier evidence, and carry the new pending rows
 
-- Date: 2026-09-25
-- Kind: child
-- Concern: Every freshly scaffolded plan FAILS `check.ipd-uncarried-obligation` at error the moment it is written: `aw ipd scaffold` emits an example `OQ-01` with `Status: open` and no carrier field, and nothing in authoring or any README mentions carriers. `aw check plans` is fail-closed in CI and is RED on exactly this (24 findings over 37 rows at HEAD `0c2e7970`; 29 over 36 when re-measured at review, a population that moves as lanes land). Separately, `Carrier-Evidence` accepts a walkthrough path, and the walkthroughs tree carries no lifecycle status (`tracked=False` in the attention contract) and is filename-only checked, so an obligation parked there is never revisited (maintainer ruling 2026-09-25: refuse it).
-- Scope: IN: (a) `ipd_authoring.build_skeleton` emits a carrier-ready example question that does not itself fail the gate, without becoming a universal bypass; (b) `evaluate_carrier_obligation` refuses `Carrier-Evidence` under the walkthroughs tree, both path generations; (c) document the carrier vocabulary and the walkthrough rule, which no README, spec or AGENTS.md currently mentions at all; (d) give every currently-flagged live row a real carrier, re-derived at execution time. OUT: the uncarried rows in executed and superseded plans, which the rule by design never reads; changing `resolve_evidence_artifact` or backlog close evidence (OQ-02); adding an `aw ipd carrier` verb.
-- Scope-Paths: agent_workflows/ipd_authoring.py, agent_workflows/check_engine.py, .aw/system/workflows/assess/templates/ipd.md, .aw/system/workflows/assess/templates/orchestrator-ipd.md, .aw/records/plans/README.md, .aw/records/walkthroughs/README.md, tests/test_ipd_authoring.py, tests/test_check_engine.py, .aw/records/plans/pending/**
-- Item-Dependencies: none
-- Status: executed
-- Readiness: go-pending-approval
-- Work-Kind: bug
-- Priority: high
-- Set: carrierauth
-- Order: 1
-- Highest E allocated: 07
-- Author: opencode/its_direct/pt3-claude-opus-5-1m-us
-- Id: vtkfq8
-- From-Backlog: dtrect
-- Blocks-Release: next
+## Concern
 
-## Workflow history
-- 2026-09-26 executed (aw agy run model=Gemini-3.8-Flash-High): aw agy run self-finalize: vtkfq8 verified (set carrierauth, attempt 2). [Scope reconciliation - in-scope-unmodified .aw/system/workflows/assess/templates/ipd.md: declared-but-unmodified (auto-acknowledged by aw agy run); in-scope-unmodified .aw/system/workflows/assess/templates/orchestrator-ipd.md: declared-but-unmodified (auto-acknowledged by aw agy run); in-scope-unmodified agent_workflows/ipd_authoring.py: declared-but-unmodified (auto-acknowledged by aw agy run)]
-- 2026-09-25 approved (aw set): status set to approved
-- 2026-09-25 reviewed (opencode/its_direct/pt3-claude-opus-5-1m-us): /plan-review round 1: APPROVE WITH REVISIONS APPLIED; 10 findings PR-701..PR-710 all FIXED, 7 decisions D-1..D-7 recorded; review record written; aw ipd lint --phase review-finalize conforming
-- 2026-09-25 to-review (opencode/its_direct/pt3-claude-opus-5-1m-us): Graduated from backlog dtrect, absorbing 3yr30q (walkthrough carrier rule, maintainer ruling 2026-09-25) and the live remainder of retired rtyapw (0 grandfathered rows remain; 37 new rows fail CI). Reproduced at HEAD: a fresh `aw ipd scaffold` plan yields `check.ipd-uncarried-obligation` error on OQ-01; `resolve_evidence_artifact` accepts a walkthrough path.
+Every freshly scaffolded plan FAILS `check.ipd-uncarried-obligation` at error the moment it is written: `aw ipd scaffold` emits an example `OQ-01` with `Status: open` and no carrier field, and nothing in authoring or any README mentions carriers. `aw check plans` is fail-closed in CI and is RED on exactly this (24 findings over 37 rows at HEAD `0c2e7970`; 29 over 36 when re-measured at review, a population that moves as lanes land). Separately, `Carrier-Evidence` accepts a walkthrough path, and the walkthroughs tree carries no lifecycle status (`tracked=False` in the attention contract) and is filename-only checked, so an obligation parked there is never revisited (maintainer ruling 2026-09-25: refuse it).
+
+## Scope
+
+IN: (a) `ipd_authoring.build_skeleton` emits a carrier-ready example question that does not itself fail the gate, without becoming a universal bypass; (b) `evaluate_carrier_obligation` refuses `Carrier-Evidence` under the walkthroughs tree, both path generations; (c) document the carrier vocabulary and the walkthrough rule, which no README, spec or AGENTS.md currently mentions at all; (d) give every currently-flagged live row a real carrier, re-derived at execution time. OUT: the uncarried rows in executed and superseded plans, which the rule by design never reads; changing `resolve_evidence_artifact` or backlog close evidence (OQ-02); adding an `aw ipd carrier` verb.
 
 ## Goal
 

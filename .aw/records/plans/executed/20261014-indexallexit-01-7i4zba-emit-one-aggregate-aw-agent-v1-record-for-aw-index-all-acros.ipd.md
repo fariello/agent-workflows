@@ -1,31 +1,17 @@
+---
+id: 7i4zba
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/7i4zba.jsonl; use `aw show 7i4zba`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Emit one aggregate aw.agent/v1 record for aw index all across check and write paths
 
-- Date: 2026-10-14
-- Kind: child
-- Concern: `aw index all --check` and `aw index all` under `--agent` and `--json` loop over `plans`, `prompts`, and `research` in `agent_workflows.cli._run_noun_verb` and let each per-type backend call `get_renderer(ctx).emit(result, ctx)` independently, emitting three separate `kind: "result"` records with each backend's own `exit_code` while the process exits with `rc = max(rc, result)`. Whenever one type exits `1` and another exits `0`, the `exit: 0` records violate `docs/cli-output-contract.md` Section 4 (every record's `exit` must equal the process exit code), `aw index all --check --agent` emits a false-clean terminal record (`records[-1]`) whenever `plans` or `prompts` fails while `research` is clean, and `aw index all [--check] --json` prints three concatenated JSON documents that fail `json.loads` with `JSONDecodeError`.
-- Scope: Add sink-based per-type `CommandResult` collection and `aggregate_index_results` in `agent_workflows/artifact_core.py`, wire `agent_workflows.cli._run_noun_verb` to emit one aggregate `CommandResult` (`command="index"`, `target="all"`) once after the per-type loop when `not emit_human and verb == "index" and len(types) > 1`, add subprocess behavior tests in `tests/test_index_check_agent_records.py` and `tests/test_index_write_agent_records.py`, and record the fix in `CHANGELOG.md`.
-- Scope-Paths: agent_workflows/artifact_core.py, agent_workflows/cli.py, tests/test_index_check_agent_records.py, tests/test_index_write_agent_records.py, CHANGELOG.md
-- Item-Dependencies: none
-- Status: executed
-- Readiness: go-pending-approval
-- From-Backlog: hu2wka
-- Work-Kind: bug
-- Priority: low
-- Blocks-Release: next
-- Set: indexallexit
-- Order: 1
-- Highest E allocated: 05
-- Author: Antigravity
-- Id: 7i4zba
+## Concern
 
-## Workflow history
-- 2026-10-16 executed (aw agy run model=Gemini-3.8-Flash-High): aw agy run self-finalize: 7i4zba verified (set indexallexit, attempt 1).
-- 2026-10-15 approved (aw set): status set to approved
-- 2026-10-15 reviewed (aw set): plan-review applied revisions
-- 2026-10-15 /plan-review (opencode/its_direct/pt3-claude-opus-5.5-1m-us): APPROVE WITH REVISIONS APPLIED; PR-001, PR-002, PR-003, PR-004, PR-005, PR-006, PR-007
-- 2026-10-14 to-review (aw set): status set to to-review
+`aw index all --check` and `aw index all` under `--agent` and `--json` loop over `plans`, `prompts`, and `research` in `agent_workflows.cli._run_noun_verb` and let each per-type backend call `get_renderer(ctx).emit(result, ctx)` independently, emitting three separate `kind: "result"` records with each backend's own `exit_code` while the process exits with `rc = max(rc, result)`. Whenever one type exits `1` and another exits `0`, the `exit: 0` records violate `docs/cli-output-contract.md` Section 4 (every record's `exit` must equal the process exit code), `aw index all --check --agent` emits a false-clean terminal record (`records[-1]`) whenever `plans` or `prompts` fails while `research` is clean, and `aw index all [--check] --json` prints three concatenated JSON documents that fail `json.loads` with `JSONDecodeError`.
 
-- 2026-10-14 draft (Antigravity): created from backlog item `hu2wka`.
+## Scope
+
+Add sink-based per-type `CommandResult` collection and `aggregate_index_results` in `agent_workflows/artifact_core.py`, wire `agent_workflows.cli._run_noun_verb` to emit one aggregate `CommandResult` (`command="index"`, `target="all"`) once after the per-type loop when `not emit_human and verb == "index" and len(types) > 1`, add subprocess behavior tests in `tests/test_index_check_agent_records.py` and `tests/test_index_write_agent_records.py`, and record the fix in `CHANGELOG.md`.
 
 ## Goal
 

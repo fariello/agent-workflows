@@ -1,11 +1,13 @@
+---
+subject: u06zo2
+subject_type: ipd
+---
+<!-- aw-managed: review metadata lives in .aw/records/meta/u06zo2.jsonl; use aw show u06zo2; agents read .aw/AGENT_QUICKSTART.md -->
 # Review: specify the lifecycle automation policy before any verb implements one, child u06zo2 (Set lcpolicy)
 
-- Subject-Id: u06zo2
-- Subject-Type: ipd
-- Reviewed-At: 2026-09-09
-- Reviewer: opencode its_direct/pt3-claude-opus-5-1m-us
-- Verdict: REVIEWED - OPEN QUESTIONS
-- Readiness: no-go
+## Readiness
+
+no-go
 
 ## Round 1
 
@@ -28,8 +30,8 @@ SCOPE: only this child was a candidate; the Set has exactly one member. Read as 
 `agent_workflows/oc_runipd.py`, `agent_workflows/agy_runipd.py`, `agent_workflows/plan_readiness.py`,
 `agent_workflows/ipd_schema.py`, `agent_workflows/attention_contract.py`,
 `agent_workflows/check_engine.py`, backlog item `rxya25`, executed plan `97df1z`, specs
-`20260815-0151-01-honest-human-approval-attestation.spec.md` and
-`20260802-1904-01-ipd-structure-and-linting.spec.md`, and commit `0f0eb2b4`.
+`20260815-52ajew-01-52ajew-honest-human-approval-attestation.spec.md` and
+`20260802-wq0s7h-01-wq0s7h-ipd-structure-and-linting.spec.md`, and commit `0f0eb2b4`.
 
 ### Findings
 
@@ -77,4 +79,4 @@ gate, three transcribed line numbers, a wrong baseline, an uncited attestation) 
 | D-2 | Is the incomplete inventory a documentation gap or a safety defect (PR-001)? | A safety defect, and E-01 must be exhaustive with the search that proves it. | Treating it as a completeness nicety and simply adding the three missing rows; rejected because the rows are a symptom: the plan took the item's five surfaces as a boundary, so the next automated advance added anywhere would be omitted the same way. Requiring a search plus a stated exhaustiveness method addresses the method, not just the instances. | OQ-01 resolved the default to allow-unless-forbidden, so an unlisted transition is PERMITTED rather than merely undocumented; measured, three real automated advances already sit outside the item's list, one of them writing a TERMINAL state with no human (`finalize_orchestrator`). | yes |
 | D-3 | OQ-01's recorded reasoning contains a wrong measurement ("exactly ONE advance", PR-003). Re-escalate the decision, or correct the fact and keep the decision? | Correct the fact, keep the decision, and make the spec's reconciliation passage cite E-01's measurement rather than the OQ prose. | Re-escalating OQ-01 to the maintainer on the ground that a premise was wrong; rejected because the premise that actually carries the decision is the HONESTY property (no site claims human `approved`), and that holds at all four sites; the count understates breadth but does not reverse the argument. Re-asking would spend the maintainer's time on a conclusion the corrected facts still support. | Read all four call sites: each routes through `set_plan_approved`, which sets `auto-approved` with an automated actor string and never `--by-human`; the post-review site additionally sets `action: execute`, which is breadth, not a change in honesty. | yes |
 | D-4 | E-05 asserted the indistinguishability prohibition itself. Keep it as an assertion with strong evidence, or make it OQ-04's answer? | Make it OQ-04's answer; E-05 writes the ruling rather than deciding it. | Keeping the assertion on the strength of `97df1z`'s precedent; rejected because that ruling covered ONE transition on ONE path, whereas this would be a universal non-overridable property of every transition under a new policy - and under OQ-02's both-directions answer someone will eventually ask whether a loosening override may relax it, which needs an attested "never" to refuse. | `97df1z`'s OQ-02 scope (one transition); the mechanical enforcement that already exists (`auto-approved` as a separate status, `Approval` refused on it, automated actor strings in both drivers) which is what makes YES the recommendation rather than an open toss-up. | no |
-| D-5 | Is `Scope-Paths: .aw/records/specs` (a bare directory) legal, given the plan produces one spec file? | Legal; left unchanged. | Requiring a narrowed entry or the eventual filename; rejected because the filename is minted by `aw specs new` during execution and so cannot be declared in advance, and the IPD spec expressly allows a bounded pathspec whose leading segment is a concrete directory. | Spec `20260802-1904-01-ipd-structure-and-linting.spec.md:183`: "an entry whose leading segment is a concrete directory bounds the blast radius, so `tests/`, `agent_workflows/**` ... are all legal". | yes |
+| D-5 | Is `Scope-Paths: .aw/records/specs` (a bare directory) legal, given the plan produces one spec file? | Legal; left unchanged. | Requiring a narrowed entry or the eventual filename; rejected because the filename is minted by `aw specs new` during execution and so cannot be declared in advance, and the IPD spec expressly allows a bounded pathspec whose leading segment is a concrete directory. | Spec `20260802-wq0s7h-01-wq0s7h-ipd-structure-and-linting.spec.md:183`: "an entry whose leading segment is a concrete directory bounds the blast radius, so `tests/`, `agent_workflows/**` ... are all legal". | yes |

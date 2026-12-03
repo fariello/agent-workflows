@@ -1,17 +1,8 @@
-- Id: 4vhe5o
-- Status: done
-- Graduated-To: fencegate
-- Blocks-Release: next
-- Set: 4vhe5o
-- Priority: medium
-- Work-Kind: bug
-- Summary: the executed-transition pre-commit hook is not fence-aware, so a plan quoting '- Status: executed' inside a code fence is refused as a raw transition
-
-## Workflow history
-- 2026-09-26 set (aw backlog): closed by aw oc run: IPD kecxnb executed (every IPD carrier is executed and this run executed .aw/records/plans/executed/20260925-fencegate-01-kecxnb-make-the-executed-transition-hook-read-only-the-plan-s-own-s.ipd.md); evidence .aw/records/plans/executed/20260925-fencegate-01-kecxnb-make-the-executed-transition-hook-read-only-the-plan-s-own-s.ipd.md
-- 2026-09-25 graduated (aw set): graduated into fencegate (plan kecxnb); verified live at 8e74dcac
-- 2026-09-18 created (aw backlog): the executed-transition pre-commit hook is not fence-aware, so a plan quoting '- Status: executed' inside a code fence is refused as a raw transition
-
+---
+id: 4vhe5o
+status: done
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/4vhe5o.jsonl; use `aw show 4vhe5o`; agents read .aw/AGENT_QUICKSTART.md -->
 Found while executing plan `di08i9` (Set `nobugship`), committing that plan's own evidence update.
 
 WHAT IS WRONG. `agent_workflows/hooks/executed_transition_gate.py::_has_executed_status` walks the
@@ -48,3 +39,7 @@ SUGGESTED FIX. Make `_has_executed_status` fence-aware by consuming the same str
 FRONT-MATTER bullet block, since a plan's `- Status:` is only meaningful there. Note the same
 line-by-line shape appears in the `no untooled plan status change` detector, so check whether it has
 the identical blind spot.
+
+## Summary
+
+the executed-transition pre-commit hook is not fence-aware, so a plan quoting '- Status: executed' inside a code fence is refused as a raw transition

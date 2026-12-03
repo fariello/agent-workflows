@@ -1,22 +1,17 @@
+---
+id: hd3kln
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/hd3kln.jsonl; use `aw show hd3kln`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Output Mode Contract and Renderer Boundary
 
-- Date: 2026-08-22
-- Kind: child
-- Concern: Centralize output selection and prevent command-specific format drift.
-- Scope: Mode detection, typed results, renderer interface, streams, exits, and overrides.
-- Status: executed
-- Set: awcliux
-- Order: 1
-- Highest E allocated: 03
-- Author: OpenAI
-- Id: hd3kln
+## Concern
 
-## Workflow history
-- 2026-08-23 approved (aw set): status set to approved
+Centralize output selection and prevent command-specific format drift.
 
-- 2026-08-22 draft (OpenAI): created after parser/output audit.
-- 2026-08-22 /plan-review (opencode its_direct/pt3-claude-opus-4.8-1m-us): APPROVE WITH REVISIONS APPLIED; PR-001 (blocking OQ-01 resolved: hard cutover), PR-002 (Drift/spec-1525-01 reconciliation in E-03 + sync), PR-003 (execution contract added), PR-004 (V-02/V-03 concrete evidence), PR-005 (E-02 scope clarified vs Order 04), PR-006 (Status draft->reviewed).
-- 2026-08-22 executed (opencode (its_direct/pt3-claude-opus-4.8-1m-us)): E-01..E-03 executed via agy/Gemini (committed 2c0defa: OutputContext in cli.py, result_types.py, renderers.py, doctor.py reference handler, docs/cli-output-contract.md + README link, tests). opencode independently verified: module tests pass, full suite 1886 passed 1 skipped (pytest rc=0), V-01..V-03 pass. Terminal transition to executed/.
+## Scope
+
+Mode detection, typed results, renderer interface, streams, exits, and overrides.
 
 ## Goal
 
@@ -85,7 +80,7 @@ Truth-table stdout/stdin TTY, agent/JSON flags, `--no-color`, `NO_COLOR`, `FORCE
 
 ## Spec / documentation sync
 
-Add one normative CLI output contract and link help to it. This contract SUPERSEDES the machine-output requirement in the implemented, release-blocking spec `20260818-1525-01-command-surface-redesign.spec.md` G6 (which mandates reusing `Drift`/`drift_exit_code`); Order 05 updates or supersedes that spec via `aw specs` so the repository does not carry two conflicting machine conventions. Record the `Drift`-relationship decision (E-03) in the new contract.
+Add one normative CLI output contract and link help to it. This contract SUPERSEDES the machine-output requirement in the implemented, release-blocking spec `20260818-syhlhc-01-syhlhc-command-surface-redesign.spec.md` G6 (which mandates reusing `Drift`/`drift_exit_code`); Order 05 updates or supersedes that spec via `aw specs` so the repository does not carry two conflicting machine conventions. Record the `Drift`-relationship decision (E-03) in the new contract.
 
 ## Open questions
 
@@ -94,7 +89,7 @@ Add one normative CLI output contract and link help to it. This contract SUPERSE
 - Blocking: yes
 - Status: resolved
 - Owner: maintainer
-- Resolution or deferral rationale: HARD CUTOVER to compact `aw.agent/v1` JSONL now, no deprecation window (maintainer decision 2026-08-22 via /plan-review on orchestrator awcliux-00 OQ-01; consistent with the pre-release hard cutover already accepted in spec `20260818-1525-01`). Non-TTY/piped stdout selects `aw.agent/v1` immediately. Consequence: any consumer parsing the current piped bytes (`status` JSON, `render_agent_drift` TSV, `find`/`search` path lines) breaks at the release; Order 05 documents this loudly in release notes and the migration guide, and the `Drift`-relationship decision (E-03) governs how the TSV wire form is retired or retained.
+- Resolution or deferral rationale: HARD CUTOVER to compact `aw.agent/v1` JSONL now, no deprecation window (maintainer decision 2026-08-22 via /plan-review on orchestrator awcliux-00 OQ-01; consistent with the pre-release hard cutover already accepted in spec `20260818-syhlhc-01`). Non-TTY/piped stdout selects `aw.agent/v1` immediately. Consequence: any consumer parsing the current piped bytes (`status` JSON, `render_agent_drift` TSV, `find`/`search` path lines) breaks at the release; Order 05 documents this loudly in release notes and the migration guide, and the `Drift`-relationship decision (E-03) governs how the TSV wire form is retired or retained.
 
 ## Validation and cross-check (verify before reporting done)
 

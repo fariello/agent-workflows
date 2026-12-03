@@ -1,10 +1,9 @@
+---
+subject: llbr2b
+subject_type: spec
+---
+<!-- aw-managed: review metadata lives in .aw/records/meta/llbr2b.jsonl; use aw show llbr2b; agents read .aw/AGENT_QUICKSTART.md -->
 # Review findings: spec llbr2b
-
-- Subject-Id: llbr2b
-- Subject-Type: spec
-- Reviewed-At: 2026-10-15
-- Reviewer: opencode/its_direct/pt3-claude-opus-5.5-1m-us
-- Verdict: REVIEWED - OPEN QUESTIONS
 
 ## Round 1
 

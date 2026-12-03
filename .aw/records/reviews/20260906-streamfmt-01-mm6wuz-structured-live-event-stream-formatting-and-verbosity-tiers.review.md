@@ -1,11 +1,13 @@
+---
+subject: mm6wuz
+subject_type: ipd
+---
+<!-- aw-managed: review metadata lives in .aw/records/meta/mm6wuz.jsonl; use aw show mm6wuz; agents read .aw/AGENT_QUICKSTART.md -->
 # Review: structured live event stream formatting and verbosity tiers (child mm6wuz, Set streamfmt)
 
-- Subject-Id: mm6wuz
-- Subject-Type: ipd
-- Reviewed-At: 2026-09-06
-- Reviewer: opencode its_direct/pt3-claude-opus-5-1m-us
-- Verdict: APPROVE WITH REVISIONS APPLIED
-- Readiness: go-pending-approval
+## Readiness
+
+go-pending-approval
 
 ## Round 1
 

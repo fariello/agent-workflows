@@ -1,10 +1,9 @@
+---
+subject: a5wdne
+subject_type: ipd
+---
+<!-- aw-managed: review metadata lives in .aw/records/meta/a5wdne.jsonl; use aw show a5wdne; agents read .aw/AGENT_QUICKSTART.md -->
 # Review findings: plan a5wdne
-
-- Subject-Id: a5wdne
-- Subject-Type: ipd
-- Reviewed-At: 2026-09-18
-- Reviewer: Antigravity
-- Verdict: APPROVE WITH REVISIONS APPLIED
 
 ## Round 2
 

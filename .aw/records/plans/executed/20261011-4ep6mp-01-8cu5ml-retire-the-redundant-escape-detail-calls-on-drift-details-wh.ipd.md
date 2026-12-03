@@ -1,29 +1,17 @@
+---
+id: 8cu5ml
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/8cu5ml.jsonl; use `aw show 8cu5ml`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Retire the redundant escape_detail calls on drift details while keeping it where it still guards a line
 
-- Date: 2026-10-11
-- Kind: child
-- Concern: `attention_contract.escape_detail` was written to keep a drift `detail` on one line of the retired `location<TAB>rule<TAB>detail` TSV agent record (`artifact_core.render_agent_drift`, deleted by executed plan `n9ua3b`). That wire form is gone: `--agent` now emits `aw.agent/v1`, where `detail` is JSON-encoded. Yet 26 call sites still route values through it, and measurement shows the escaping is not merely redundant on most of them: 8 sites wrap a `{value!r}` that `repr` has ALREADY escaped, so `escape_detail` doubles every backslash a second time and a reader sees `'we\\\\ird'` for a status that was authored `we\ird` (measured, F-03). Another 9 sites pass a constant or a tool-built string that can contain no tab, newline, carriage return or backslash, so the call is a provable identity (F-04). The remaining 9 sites still do real work on a HUMAN single-line surface (F-05) and must stay.
-- Scope: IN: remove `A.escape_detail` from the 17 drift-detail call sites F-03 and F-04 classify (8 repr-wrapped, 9 provable identity) in `attention.py`, `specs.py`, `research_index.py` and `releases.py`; rewrite the `_AGENT_ESCAPES` comment and the `escape_detail` docstring in `attention_contract.py` so they state the helper's REMAINING purpose (keep an untrusted value on one line of a human-rendered surface) instead of a deleted wire form; add a behavioral test module; amend spec Section 8.8's stale `--agent` TSV escaping clause; add a CHANGELOG line. OUT: the 9 call sites F-05 keeps (`attention.scan` duplicate-id, `attention.stranded_lane_drift`, the four board gate-ref renders, the `cli.py` gate-ref render, and the two `specs.run_migrate` history-message writes); deleting or renaming `escape_detail` or `_AGENT_ESCAPES`; `tests/test_attention_contract.py::test_detail_escaping_keeps_one_line`; any change to `_CONTROL_CHAR_RE`, `is_safe_descriptive`, `neutralize_control_characters` or `escape_markdown_inline`.
-- Scope-Paths: agent_workflows/attention.py, agent_workflows/specs.py, agent_workflows/research_index.py, agent_workflows/releases.py, agent_workflows/attention_contract.py, tests/test_drift_detail_escaping.py, .aw/records/specs/implemented/20260808-1945-01-attention-registry-and-cross-tree-status.spec.md, CHANGELOG.md
-- Item-Dependencies: none
-- Status: executed
-- Readiness: go-pending-approval
-- Work-Kind: chore
-- Priority: low
-- From-Backlog: 4ep6mp
-- Set: 4ep6mp
-- Order: 1
-- Highest E allocated: 06
-- Author: opencode
-- Id: 8cu5ml
+## Concern
 
-## Workflow history
-- 2026-10-13 executed (aw agy run model=Gemini-3.8-Flash-High): aw agy run self-finalize: 8cu5ml verified (set 4ep6mp, attempt 1).
-- 2026-10-12 approved (aw set): status set to approved
-- 2026-10-12 reviewed (aw set): APPROVE WITH REVISIONS APPLIED; PR-001..PR-004
+`attention_contract.escape_detail` was written to keep a drift `detail` on one line of the retired `location<TAB>rule<TAB>detail` TSV agent record (`artifact_core.render_agent_drift`, deleted by executed plan `n9ua3b`). That wire form is gone: `--agent` now emits `aw.agent/v1`, where `detail` is JSON-encoded. Yet 26 call sites still route values through it, and measurement shows the escaping is not merely redundant on most of them: 8 sites wrap a `{value!r}` that `repr` has ALREADY escaped, so `escape_detail` doubles every backslash a second time and a reader sees `'we\\\\ird'` for a status that was authored `we\ird` (measured, F-03). Another 9 sites pass a constant or a tool-built string that can contain no tab, newline, carriage return or backslash, so the call is a provable identity (F-04). The remaining 9 sites still do real work on a HUMAN single-line surface (F-05) and must stay.
 
-- 2026-10-12 to-review (opencode): Authored from backlog `4ep6mp`. Classified all 26 live call sites by measurement into remove-repr-wrapped (8), remove-provable-identity (9) and keep-human-single-line (9); measured that the repr-wrapped sites double-escape backslashes today.
-- 2026-10-12 draft (opencode): created.
+## Scope
+
+IN: remove `A.escape_detail` from the 17 drift-detail call sites F-03 and F-04 classify (8 repr-wrapped, 9 provable identity) in `attention.py`, `specs.py`, `research_index.py` and `releases.py`; rewrite the `_AGENT_ESCAPES` comment and the `escape_detail` docstring in `attention_contract.py` so they state the helper's REMAINING purpose (keep an untrusted value on one line of a human-rendered surface) instead of a deleted wire form; add a behavioral test module; amend spec Section 8.8's stale `--agent` TSV escaping clause; add a CHANGELOG line. OUT: the 9 call sites F-05 keeps (`attention.scan` duplicate-id, `attention.stranded_lane_drift`, the four board gate-ref renders, the `cli.py` gate-ref render, and the two `specs.run_migrate` history-message writes); deleting or renaming `escape_detail` or `_AGENT_ESCAPES`; `tests/test_attention_contract.py::test_detail_escaping_keeps_one_line`; any change to `_CONTROL_CHAR_RE`, `is_safe_descriptive`, `neutralize_control_characters` or `escape_markdown_inline`.
 
 ## Goal
 
@@ -69,7 +57,7 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
 
 ### Task group 3: record the contract and the change
 
-- [x] E-06 Amend spec `20260808-1945-01-attention-registry-and-cross-tree-status.spec.md` Section 8.8's "Deterministic escaping per surface" bullet with a parenthetical `(AMENDED by plan 8cu5ml: ...)` recording that the `--agent` TSV form no longer exists, that `--agent` emits `aw.agent/v1` whose JSON encoding keeps `detail` single-line, and that tab/newline/backslash escaping now applies only to non-`repr`'d untrusted values on human single-line surfaces. Append a history line with `aw specs note <spec> --message ...` (do not hand-edit the history section). Add one `- Fixed:` line to `CHANGELOG.md` under the pending release, in plain user-facing prose with no em or en dashes, saying that drift messages quoting an authored status or gate value no longer double their backslashes.
+- [x] E-06 Amend spec `20260808-9143a1-01-9143a1-attention-registry-and-cross-tree-status.spec.md` Section 8.8's "Deterministic escaping per surface" bullet with a parenthetical `(AMENDED by plan 8cu5ml: ...)` recording that the `--agent` TSV form no longer exists, that `--agent` emits `aw.agent/v1` whose JSON encoding keeps `detail` single-line, and that tab/newline/backslash escaping now applies only to non-`repr`'d untrusted values on human single-line surfaces. Append a history line with `aw specs note <spec> --message ...` (do not hand-edit the history section). Add one `- Fixed:` line to `CHANGELOG.md` under the pending release, in plain user-facing prose with no em or en dashes, saying that drift messages quoting an authored status or gate value no longer double their backslashes.
   - Depends on: E-05
   - Expected outcome: the spec bullet carries the amendment and a new history line; `aw specs check` stays clean for that spec; CHANGELOG has the new line.
   - Execution state: performed
@@ -94,7 +82,7 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
 | F-04 | **9 sites are a provable identity.** Their argument is a constant, or is built only from values that cannot contain `\`, tab, newline or CR: `specs.validate_spec` duplicate-bullet (`k` matches `_TOP_KEY_RE`'s `[A-Za-z0-9_-]+`, `count` is an int) and the `Scope`/`Summary` constants; `research_index.check_drift`'s three constants; `releases.validate_release`'s two constants; `attention._plans_record` `dir {disp} vs status {status}`, which fires only when `disp in plans_mod.DIR_TERMINAL` and `status in plans_mod.TERMINAL`, both closed sets of plain words. | Read: `specs._TOP_KEY_RE = re.compile(r"^- ([A-Za-z0-9_-]+):(?:\s*(.*))?$")`; `plans.TERMINAL = ("executed", "superseded", "not-executed")`; `plans.DIR_TERMINAL` keys the same three words. E-02 (b) proves the identity on the unmodified tree by passing before any edit. |
 | F-05 | **9 sites still do real work and stay.** `attention.scan` duplicate-id (`id {rec.id} also on {seen_ids[rec.id]}`, not `repr`'d; `rec.id` comes from a fallback `- Id:` parse that keeps an internal tab, measured `att._plans_id('- Id: ab\tcd\n') == 'ab\tcd'`, and the location is a repo path); `attention.stranded_lane_drift` (composes free-text `why` from a run record, and `tests/test_attention_lane_detail_bound.py` asserts that detail has no newline); the four board gate-ref renders in `_shared_gate_ref`, `_render_item_row` (both branches) and `_render_table_row`, plus the `cli.py` gate-ref render (`g_ref = att.A.escape_detail(g.get("ref", ""))`), which print an authored `Gate-Ref` on a human board line and are not drift details at all; and `specs.run_migrate`'s two history-message writes, which put authored prose into a durable Markdown history line. | Each site read at HEAD. The gate-ref sites print into the human board, not `aw.agent/v1`, so `n9ua3b`'s "JSON-encoded, therefore redundant" argument does not apply to them. `run_migrate` is a WRITE path whose output is persisted; changing it would change what future history lines contain. |
 | F-06 | No existing test pins the double-escaped form, so removing the wrapper at F-03's sites changes no expected value in the suite. | `rg` over `tests/` for the F-03 message prefixes (`backlog status`, `plan status`, `not in the spec enum`, `invalid Gate-Ref for`, `research status`, `release status`, `prompt disposition`) returns no assertion on a detail value. The only escaping test is `test_detail_escaping_keeps_one_line`, which calls the helper directly and stays. |
-| F-07 | The governing spec still describes the deleted surface: Section 8.8 says "The `--agent` `location<TAB>rule<TAB>detail` form escapes tab, newline, and backslash per Section 8.3." A 2026-10-01 spec note records the TSV removal but the bullet itself was never amended. | `.aw/records/specs/implemented/20260808-1945-01-attention-registry-and-cross-tree-status.spec.md`, Section 8.8 bullet "Deterministic escaping per surface" and the `## Workflow history` line "TSV render_agent_drift removed". |
+| F-07 | The governing spec still describes the deleted surface: Section 8.8 says "The `--agent` `location<TAB>rule<TAB>detail` form escapes tab, newline, and backslash per Section 8.3." A 2026-10-01 spec note records the TSV removal but the bullet itself was never amended. | `.aw/records/specs/implemented/20260808-9143a1-01-9143a1-attention-registry-and-cross-tree-status.spec.md`, Section 8.8 bullet "Deterministic escaping per surface" and the `## Workflow history` line "TSV render_agent_drift removed". |
 
 ## Proposed changes (ordered, validatable)
 
@@ -127,7 +115,7 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
 
 ## Spec / documentation sync
 
-E-06 amends `.aw/records/specs/implemented/20260808-1945-01-attention-registry-and-cross-tree-status.spec.md` Section 8.8 and adds a `CHANGELOG.md` line. The spec path is declared in `- Scope-Paths:` so both runners announce the edit before the run and reconcile it at run end. WHY the amendment is required: the bullet still mandates escaping for a `--agent` TSV form that no longer exists (F-07), so after this plan narrows where escaping applies, an unamended spec would describe a contract the code deliberately does not implement and every later reviewer would read it as a defect.
+E-06 amends `.aw/records/specs/implemented/20260808-9143a1-01-9143a1-attention-registry-and-cross-tree-status.spec.md` Section 8.8 and adds a `CHANGELOG.md` line. The spec path is declared in `- Scope-Paths:` so both runners announce the edit before the run and reconcile it at run end. WHY the amendment is required: the bullet still mandates escaping for a `--agent` TSV form that no longer exists (F-07), so after this plan narrows where escaping applies, an unamended spec would describe a contract the code deliberately does not implement and every later reviewer would read it as a defect.
 
 ## Open questions
 
@@ -545,13 +533,13 @@ Validation-state rule: inspect evidence in a separate pass. Do not mark a `V-*` 
 - [x] V-06 validates E-06
   - Required evidence: paste the amended Section 8.8 bullet text, the new spec history line written by `aw specs note`, the `aw specs check` output for that spec showing no finding, and the new CHANGELOG line. Then paste the bare `python3 -m pytest` summary line and state the failing node-id set equals the V-01 baseline, plus `aw check` and `aw ipd lint` output for this plan.
   - Observed evidence:
-    Amended Section 8.8 bullet text in `.aw/records/specs/implemented/20260808-1945-01-attention-registry-and-cross-tree-status.spec.md`:
+    Amended Section 8.8 bullet text in `.aw/records/specs/implemented/20260808-9143a1-01-9143a1-attention-registry-and-cross-tree-status.spec.md`:
     `- **Deterministic escaping per surface.** JSON output escapes per the canonical profile. The Markdown board escapes Markdown metacharacters deterministically so a field cannot break the table, inject a link/image, or start a new block. The \`--agent\` \`location<TAB>rule<TAB>detail\` form escapes tab, newline, and backslash per Section 8.3. (AMENDED by plan qpw45x: narrowed the Markdown board escaping to the five measured metacharacters \`\\\`, \`|\`, \`[\`, \`]\`, \`<\` applied to \`detail_text\` at inline emission, with \`\\\` escaped first for unambiguity, \`|\` preventing table breaks, \`[\`/\`]\` neutralizing link/image injection, and \`<\` neutralizing HTML tags. An unbounded reading of "Markdown metacharacters" would backslash-litter the majority of the live corpus on a human-facing surface with no machine reader; five characters are deliberately left unescaped (measured 2026-10-07 over 3379 extracted details via \`_extract_detail\` on \`.aw/records/**/*.md\`: \`\` \` \`\` in 1196 values, zero odd counts; \`_\` in 1287 values, cosmetic intraword emphasis; \`*\` in 88 values, cosmetic emphasis; \`#\` in 55 values and \`>\` in 212 values, heading/blockquote syntax inactive after the fixed six-space detail indent). \`--format markdown\` is the default board rendered color-free (constructing Term with \`color=False\`), ensuring deterministic ANSI-free Markdown output across environments without a separate renderer.) (AMENDED by plan 8cu5ml: the retired --agent TSV location<TAB>rule<TAB>detail form no longer exists; --agent emits aw.agent/v1 whose JSON encoding keeps detail single-line without wire escaping; tab, newline, carriage return, and backslash escaping now applies only to non-repr'd untrusted values on human single-line surfaces.)`
 
     New spec history line written by `aw specs note`:
     `- 2026-10-13 note (aw specs): AMENDED by plan 8cu5ml (4ep6mp-01): Section 8.8 amended to state --agent TSV form no longer exists, aw.agent/v1 JSON encoding keeps detail single-line without wire escaping, and tab/newline/CR/backslash escaping applies only to non-repr'd untrusted values on human single-line surfaces.`
 
-    `aw specs check .aw/records/specs/implemented/20260808-1945-01-attention-registry-and-cross-tree-status.spec.md`:
+    `aw specs check .aw/records/specs/implemented/20260808-9143a1-01-9143a1-attention-registry-and-cross-tree-status.spec.md`:
     `aw specs check: all specs conform. 1 specs checked.`
 
     New CHANGELOG line:

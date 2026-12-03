@@ -1,29 +1,17 @@
+---
+id: 6o8q4k
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/6o8q4k.jsonl; use `aw show 6o8q4k`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Add aw agy profile writer verbs and a defaults.validate writer
 
-- Date: 2026-09-25
-- Kind: child
-- Concern: Antigravity runs resolve a stored verification choice (plan `ybkmzp`), but nothing shipped can write it: `runner_profile_wizard.RUNNER = "oc"` is baked into every `aw oc profile` handler, `aw agy profile` does not exist, and `runner_profiles.set_validate_default` has no caller, so operators must hand-edit `runner-profiles.json`.
-- Scope: Parameterize the `aw oc profile` handlers by runner, register the same fixed verb set as `aw agy profile {add,list,show,remove,default}` (noninteractive `add` with `--validate/--no-validate`), GUARD the runner-scoped verbs against the flat profile namespace so a verb in one host's namespace cannot read, retarget or delete the other host's profile, add one `validate-default` verb under both namespaces that writes the host-neutral `defaults.validate` through `set_validate_default`, and replace the documented hand-edit step.
-- Scope-Paths: agent_workflows/cli.py, agent_workflows/command_surface.py, agent_workflows/runner_profile_wizard.py, tests/test_agy_profile_cli.py, tests/test_oc_profile_cli_regression.py, docs/runner-profiles.md, CHANGELOG.md
-- Item-Dependencies: none
-- Status: executed
-- Readiness: go-pending-approval
-- Work-Kind: feature
-- Priority: medium
-- Id: 6o8q4k
-- From-Backlog: fxiqse
-- Set: agyprofile
-- Order: 1
-- Highest E allocated: 11
-- Author: opencode/its_direct/pt3-claude-opus-5.5-1m-us
+## Concern
 
-## Workflow history
-- 2026-09-26 executed (aw agy run model=Gemini-3.8-Flash-High): aw agy run self-finalize: 6o8q4k verified (set agyprofile, attempt 1). [Scope reconciliation - widened-scope agent_workflows/command_surface.py: declared in Scope-Paths during execution because the approved work required it (additive widening, auto-reconciled by aw agy run)]
-- 2026-09-25 approved (aw set): status set to approved
-- 2026-09-25 reviewed (aw set): status set to reviewed
+Antigravity runs resolve a stored verification choice (plan `ybkmzp`), but nothing shipped can write it: `runner_profile_wizard.RUNNER = "oc"` is baked into every `aw oc profile` handler, `aw agy profile` does not exist, and `runner_profiles.set_validate_default` has no caller, so operators must hand-edit `runner-profiles.json`.
 
-- 2026-09-25 /plan-review (opencode/its_direct/pt3-claude-opus-5-1m-us): APPROVE WITH REVISIONS APPLIED; PR-901..PR-907 all FIXED, OQ-01 deliberately left OPEN and non-blocking as a public CLI contract choice for the maintainer. F-1, F-2, F-4 and F-5 reproduced exactly, and the store mechanism was driven end to end (an agy profile made default resolves `validate=False` with provenance `default-profile`). One BLOCKER found by driving the proposed CLI against the store: profile names are ONE FLAT NAMESPACE, so `agy profile show/remove/default <oc-name>` would respectively display a foreign profile, DELETE it, and silently rewrite the OPENCODE default, because `cfg.get` and `set_default_profile` take no runner. Also found: E-01's byte-identical claim had NO test able to falsify it (zero tests drive any oc profile verb); E-02 silently changed a `--json` contract; and the linter's own `IPD-Z602` advisory on E-05 was correct. Record: `.aw/records/reviews/20260925-agyprofile-01-6o8q4k-add-aw-agy-profile-writer-verbs-and-a-defaults-validate-writ.review.md`.
-- 2026-09-25 to-review (opencode/its_direct/pt3-claude-opus-5.5-1m-us): Graduated from backlog fxiqse; re-measured `aw agy --help` (no `profile` choice, argparse exits 2), `RUNNER = "oc"` in the wizard, the zero callers of `set_validate_default`, and that `agy_runipd` consumes a profile only for the validate tier.
+## Scope
+
+Parameterize the `aw oc profile` handlers by runner, register the same fixed verb set as `aw agy profile {add,list,show,remove,default}` (noninteractive `add` with `--validate/--no-validate`), GUARD the runner-scoped verbs against the flat profile namespace so a verb in one host's namespace cannot read, retarget or delete the other host's profile, add one `validate-default` verb under both namespaces that writes the host-neutral `defaults.validate` through `set_validate_default`, and replace the documented hand-edit step.
 
 ## Goal
 

@@ -1,17 +1,8 @@
 ---
 id: tvnq50
-created: 20260903
-set: rununify
-order: 00
-topic: [runners, de-duplication, rununify]
-model:
-kind: findings
 status: todo
-outcome: none-yet
-summary: Function-by-function four-class partition of oc_runipd.py and agy_runipd.py (E-01 of plan 5e4sb6), measured by AST comparison at HEAD 769989ce
-consumed-by: []
 ---
-
+<!-- aw-managed: metadata lives in .aw/records/meta/tvnq50.jsonl; use `aw show tvnq50`; agents read .aw/AGENT_QUICKSTART.md -->
 # Runner symbol inventory: the four-class partition
 
 E-01 of plan `5e4sb6` (`rununify-00`). This is the function-by-function inventory backlog item
@@ -20,6 +11,10 @@ must be drawn from.
 
 MEASUREMENT HEAD: `769989ce`. Every number below was taken at that commit and WILL move; the
 reproduction script is in the Method section so a reader can re-run it rather than trust it.
+
+## Summary
+
+Function-by-function four-class partition of oc_runipd.py and agy_runipd.py (E-01 of plan 5e4sb6), measured by AST comparison at HEAD 769989ce
 
 ## Headline: the plan's own numbers were stale, and the shape of the problem changed
 

@@ -1,25 +1,17 @@
+---
+id: v7e88a
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/v7e88a.jsonl; use `aw show v7e88a`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: aw ipd finalize atomic terminal transaction
 
-- Date: 2026-08-23
-- Kind: child
-- Concern: A plan reaches `executed` today via `aw set executed`, which moves the file and writes a generic `executed (aw set)` actor with no scope comparison and no captured pre/post gate evidence - exactly the p7dqwz failure signature. There is no single command that atomically performs the terminal transition WHILE proving the changed paths stayed within the reviewed `Scope-Paths` and the gates ran.
-- Scope: Add `aw ipd finalize <plan> --actor <agent/model> --message <summary> --apply` as the only supported single-IPD terminal transaction (happy path + scope comparison + evidence). Touch: the single-IPD lifecycle module (from Order 03), agent_workflows/cli.py (register `ipd finalize`), agent_workflows/ipd_lint.py (invoke pre/post-transition phases), agent_workflows/status_set.py (reuse the status-write/move + owned-index-refresh helpers), and tests/test_ipd_lifecycle_cli.py. Does NOT implement the two-way scope RECONCILIATION prompt (split out to the new Order 05, D141), the two-phase ROLLBACK/failure semantics (Order 06), or removing the raw bypass (Order 07); this child delivers the forward transaction and the scope-delta COMPUTATION (which Order 05's reconciliation and Order 06's rollback both build on) plus the out-of-scope refusal for the pre-reconciliation baseline.
-- Scope-Paths: grandfathered
-- Status: executed
-- Set: ipdgates
-- Order: 4
-- Highest E allocated: 03
-- Author: opencode (its_direct/pt3-claude-opus-4.8-1m-us)
-- Id: v7e88a
+## Concern
 
-## Workflow history
-- 2026-08-24 executed (opencode/its_direct/pt3-claude-opus-4.8): Implemented aw ipd finalize atomic terminal transaction; dogfooded on its own plan.
-- 2026-08-24 approved (aw set, --by-human): status set to approved
-- 2026-08-24 reviewed (aw set): /plan-review (opencode its_direct/pt3-claude-opus-4.8-1m-us): APPROVE (no revisions needed); GO - PENDING HUMAN APPROVAL. No findings. Verified all material path:line claims: status_set._auto_index_types swallow at status_set.py:580-581,617-618 (E-02 fail-loud hardening correct); generic 'aw set' actor default at status_set.py:356; verify_roles.procedure_scope_audit fnmatch matcher + VP-SCOPE-UNAUTHORIZED-PATH at verify_roles.py:1310,1343; CHECKPOINTS pre-transition/post-transition at ipd_schema.py:495; run_freeze.freeze_requirements at run_freeze.py:131; test_ipd_lifecycle_cli.py net-new; aw ipd finalize not yet registered. Cross-plan dependency satisfied: Order 03 receipt persists the literal Scope-Paths (03 E-01/E-03), so this plan's E-01 per-path comparison is feasible. OQ-01 resolved + consistent with Order 03 OQ-01. Right-sizing: E-02's density is intrinsic/irreducible (an atomic terminal transaction is one unit by design; reconciliation=Order05, rollback=Order06 correctly deferred); no split warranted. Sibling refs (05/06/07) consistent post-renumber.
+A plan reaches `executed` today via `aw set executed`, which moves the file and writes a generic `executed (aw set)` actor with no scope comparison and no captured pre/post gate evidence - exactly the p7dqwz failure signature. There is no single command that atomically performs the terminal transition WHILE proving the changed paths stayed within the reviewed `Scope-Paths` and the gates ran.
 
-- 2026-08-23 draft (opencode its_direct/pt3-claude-opus-4.8-1m-us): created (decomposition of 39fz2x E-04, forward-transaction portion; rollback split to a later order).
-- 2026-08-23 /plan-review (opencode its_direct/pt3-claude-opus-4.8-1m-us): APPROVE WITH REVISIONS APPLIED; PR-001 (HIGH: `status_set._auto_index_types` swallows index-refresh failures at status_set.py:544,580-581 - finalize MUST refresh fail-LOUD, not reuse the swallow; E-02/V-02 hardened with a fault-injection test), PR-002 (receipt must persist the LITERAL Scope-Paths not just the Order 03 digest; cross-ref Order 03), PR-003 (reuse verify_roles.procedure_scope_audit fnmatch matcher, verify_roles.py:1310-1340), OQ-01 human-resolved = Order-03-consistent path-overlap rule (this execution's changes = diff restricted to Scope-Paths since base; refuse on out-of-scope change or in-scope intervening-commit collision; ignore disjoint concurrent edits). Verified: finalize/begin net-new, `aw set executed` ungated for plans + generic actor (status_set.py:356,463), lint phases pre-transition/post-transition exist (ipd_schema.py:495-501), Orders 02+03 deliver Scope-Paths schema + receipt (both still pending).
-- 2026-08-23 rescope+renumber (opencode its_direct/pt3-claude-opus-4.8-1m-us): the two-way scope RECONCILIATION was SPLIT OUT of this order into a new Order 05 (`qmt3yk`, D141) at human direction (density: distinct deliverable + test surface); rollback moved 05 -> 06 and remove-bypass 06 -> 07. This order now delivers the forward transaction + scope-delta COMPUTATION + baseline out-of-scope refusal; Order 05 turns that refusal into the low-friction two-way reconciliation. Updated all sibling number references (reconciliation=05, rollback=06, remove-bypass=07). Reset to `to-review` because the deliverable boundary changed (reconciliation removed) and re-review-in-context is warranted.
+## Scope
+
+Add `aw ipd finalize <plan> --actor <agent/model> --message <summary> --apply` as the only supported single-IPD terminal transaction (happy path + scope comparison + evidence). Touch: the single-IPD lifecycle module (from Order 03), agent_workflows/cli.py (register `ipd finalize`), agent_workflows/ipd_lint.py (invoke pre/post-transition phases), agent_workflows/status_set.py (reuse the status-write/move + owned-index-refresh helpers), and tests/test_ipd_lifecycle_cli.py. Does NOT implement the two-way scope RECONCILIATION prompt (split out to the new Order 05, D141), the two-phase ROLLBACK/failure semantics (Order 06), or removing the raw bypass (Order 07); this child delivers the forward transaction and the scope-delta COMPUTATION (which Order 05's reconciliation and Order 06's rollback both build on) plus the out-of-scope refusal for the pre-reconciliation baseline.
 
 ## Goal
 

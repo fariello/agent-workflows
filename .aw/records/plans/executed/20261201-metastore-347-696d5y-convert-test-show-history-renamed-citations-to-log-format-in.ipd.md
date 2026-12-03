@@ -1,36 +1,19 @@
+---
+id: 696d5y
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/696d5y.jsonl; use `aw show 696d5y`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Convert test_show_history_renamed_citations to log format in cutover code patch
-
-- Date: 2026-12-01
-- Kind: child
-- Concern: Rehearsal plan `5qyba0` (`run-20261201T214211Z-960006`) observed 10 of 15 tests failing in `tests/test_show_history_renamed_citations.py` on the patched schema-2 clone during both the bare core gate and `make test-all` with `ValueError`/exit 2 (`invalid record hx0001: orphan: no metadata log meta/hx0001.jsonl`, backlog `g3ovsb`). Plan `i7wzcf` added `tests/test_show_history_renamed_citations.py` to `main` after plan `x1mmdp` completed test conversions in `.aw/system/cutover/metastore-code.cutover.patch`, so the test module is absent from the code patch. Its `_write_citer` helper writes a schema-1 bullet-block plan via `RecordBuilder().plan(..., text_only=True)` without a companion `.aw/records/meta/hx0001.jsonl` log, and `test_unmigrated_legacy_repo_history_renders_verbatim` expects schema-1 legacy bullet reading on a repository with no `meta/` directory.
-- Scope: Inside an isolated `HEAD`-based scratch worktree (`.aw/state/696d5y/scratch`) with `.aw/system/cutover/metastore-docs.cutover.patch` and `.aw/system/cutover/metastore-code.cutover.patch` applied, convert `tests/test_show_history_renamed_citations.py` to schema-2 log format using `_write_log_artifact` with a `checkpoint` event (seq 0) plus imported `op: "legacy"` history events (matching `agent_workflows/migrations/m0001_convert.py::build_record_log` and `tests/test_show_history.py`), and update the storage, JSON, agent, and no-rename assertions accordingly. Format and lint the edited module under pre-commit-cache `ruff 0.4.4`, verify all collected tests in `tests/test_show_history_renamed_citations.py` pass inside scratch, regenerate `.aw/system/cutover/metastore-code.cutover.patch` cleanly against `$BASE` (confirming only `tests/test_show_history_renamed_citations.py` changes in the patch diff), remove the scratch worktree, and verify cutover patch guards and bare core `pytest` on `main`. Make no live edits to `tests/test_show_history_renamed_citations.py` on `main`.
-- Scope-Paths: .aw/records/plans/pending/20261201-metastore-347-696d5y-convert-test-show-history-renamed-citations-to-log-format-in.ipd.md, .aw/system/cutover/metastore-code.cutover.patch
-- Item-Dependencies: executed:9ho69g
-- Status: executed
-- Review-Depth: standard
-- Readiness: go-pending-approval
-- Short-Description: Convert tests/test_show_history_renamed_citations.py to log format in metastore-code.cutover.patch under ruff 0.4.4
-- Work-Kind: bug
-- Priority: high
-- From-Spec: 4sd62s
-- From-Backlog: g3ovsb
-- Blocks-Release: next
-- Set: metastore
-- Order: 347
-- Highest E allocated: 04
-- Author: antigravity/gemini
-- Id: 696d5y
 
 > Write and proofread this plan per the technical writing standard, `.aw/system/workflows/technical-writing/technical-writing.md` (`.agents/workflows/technical-writing/technical-writing.md` in a legacy-layout install), including requirement 12 (diagrams).
 
-## Workflow history
+## Concern
 
-- 2026-12-02 executed (aw agy run model=Gemini-4-Neon-High): aw agy run self-finalize: 696d5y verified (set metastore, attempt 1).
-- 2026-12-02 approved (aw set): status set to approved
-- 2026-12-02 reviewed (aw set): /plan-review: APPROVE WITH REVISIONS APPLIED; PR-001, PR-002, PR-003
-- 2026-12-02 /plan-review (antigravity/gemini): APPROVE WITH REVISIONS APPLIED; PR-001, PR-002, PR-003 FIXED
-- 2026-12-02 to-review (aw set): Authored review-ready metastore cutover rehearsal prerequisite plan from 5qyba0 run-20261201T214211Z-960006 findings
-- 2026-12-02 draft (antigravity/gemini): created.
+Rehearsal plan `5qyba0` (`run-20261201T214211Z-960006`) observed 10 of 15 tests failing in `tests/test_show_history_renamed_citations.py` on the patched schema-2 clone during both the bare core gate and `make test-all` with `ValueError`/exit 2 (`invalid record hx0001: orphan: no metadata log meta/hx0001.jsonl`, backlog `g3ovsb`). Plan `i7wzcf` added `tests/test_show_history_renamed_citations.py` to `main` after plan `x1mmdp` completed test conversions in `.aw/system/cutover/metastore-code.cutover.patch`, so the test module is absent from the code patch. Its `_write_citer` helper writes a schema-1 bullet-block plan via `RecordBuilder().plan(..., text_only=True)` without a companion `.aw/records/meta/hx0001.jsonl` log, and `test_unmigrated_legacy_repo_history_renders_verbatim` expects schema-1 legacy bullet reading on a repository with no `meta/` directory.
+
+## Scope
+
+Inside an isolated `HEAD`-based scratch worktree (`.aw/state/696d5y/scratch`) with `.aw/system/cutover/metastore-docs.cutover.patch` and `.aw/system/cutover/metastore-code.cutover.patch` applied, convert `tests/test_show_history_renamed_citations.py` to schema-2 log format using `_write_log_artifact` with a `checkpoint` event (seq 0) plus imported `op: "legacy"` history events (matching `agent_workflows/migrations/m0001_convert.py::build_record_log` and `tests/test_show_history.py`), and update the storage, JSON, agent, and no-rename assertions accordingly. Format and lint the edited module under pre-commit-cache `ruff 0.4.4`, verify all collected tests in `tests/test_show_history_renamed_citations.py` pass inside scratch, regenerate `.aw/system/cutover/metastore-code.cutover.patch` cleanly against `$BASE` (confirming only `tests/test_show_history_renamed_citations.py` changes in the patch diff), remove the scratch worktree, and verify cutover patch guards and bare core `pytest` on `main`. Make no live edits to `tests/test_show_history_renamed_citations.py` on `main`.
 
 ## Goal
 

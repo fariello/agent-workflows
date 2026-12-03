@@ -1,10 +1,9 @@
+---
+subject: 818uru
+subject_type: ipd
+---
+<!-- aw-managed: review metadata lives in .aw/records/meta/818uru.jsonl; use aw show 818uru; agents read .aw/AGENT_QUICKSTART.md -->
 # Review: Extract the 34 common symbols into a shared runner library, pure move
-
-- Subject-Id: 818uru
-- Subject-Type: ipd
-- Reviewed-At: 2026-09-03
-- Reviewer: opencode its_direct/pt3-claude-opus-5-1m-us
-- Verdict: APPROVE WITH REVISIONS APPLIED
 
 ## Round 1
 

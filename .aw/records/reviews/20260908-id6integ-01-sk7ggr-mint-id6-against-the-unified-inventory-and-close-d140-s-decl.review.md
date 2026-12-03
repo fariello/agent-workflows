@@ -1,11 +1,13 @@
+---
+subject: sk7ggr
+subject_type: ipd
+---
+<!-- aw-managed: review metadata lives in .aw/records/meta/sk7ggr.jsonl; use aw show sk7ggr; agents read .aw/AGENT_QUICKSTART.md -->
 # Review: mint id6 against the unified inventory and close D140's declared-duplicate blind spot, child sk7ggr (Set id6integ)
 
-- Subject-Id: sk7ggr
-- Subject-Type: ipd
-- Reviewed-At: 2026-09-10
-- Reviewer: opencode its_direct/pt3-claude-opus-5-1m-us
-- Verdict: APPROVE WITH REVISIONS APPLIED
-- Readiness: go-pending-approval
+## Readiness
+
+go-pending-approval
 
 ## Round 1
 

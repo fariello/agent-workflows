@@ -1,10 +1,9 @@
+---
+subject: wirc2e
+subject_type: ipd
+---
+<!-- aw-managed: review metadata lives in .aw/records/meta/wirc2e.jsonl; use aw show wirc2e; agents read .aw/AGENT_QUICKSTART.md -->
 # Review findings: plan wirc2e
-
-- Subject-Id: wirc2e
-- Subject-Type: ipd
-- Reviewed-At: 2026-11-14
-- Reviewer: antigravity/gemini-3.8-flash
-- Verdict: APPROVE WITH REVISIONS APPLIED
 
 ## Round 1
 

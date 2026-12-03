@@ -1,12 +1,21 @@
+---
+id: 4ys2p2
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/4ys2p2.jsonl; use `aw show 4ys2p2`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Verification / evidence layer (proof, not prose)
 
-- Date: 2026-07-04
-- Concern: trustworthiness (the single highest-leverage enterprise-grade gap)
-- Scope: a new `verify` workflow + a helper that runs repo-native checks and captures
-- Id: 4ys2p2
-  real results; wiring so `release-review` and relevant `assess` lenses CITE that
-  evidence instead of relying on LLM self-report.
-- Status: EXECUTED 2026-07-04. See DECISIONS.md D33.
+## Concern
+
+trustworthiness (the single highest-leverage enterprise-grade gap)
+
+## Scope
+
+a new `verify` workflow + a helper that runs repo-native checks and captures
+
+## Status-Note
+
+2026-07-04. See DECISIONS.md D33.
 
 ## Goal
 

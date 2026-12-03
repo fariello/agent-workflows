@@ -1,10 +1,9 @@
+---
+subject: pxg4li
+subject_type: ipd
+---
+<!-- aw-managed: review metadata lives in .aw/records/meta/pxg4li.jsonl; use aw show pxg4li; agents read .aw/AGENT_QUICKSTART.md -->
 # Review findings: ipd pxg4li
-
-- Subject-Id: pxg4li
-- Subject-Type: ipd
-- Reviewed-At: 2026-11-28
-- Reviewer: antigravity/gemini
-- Verdict: APPROVE WITH REVISIONS APPLIED
 
 ## Round 1
 

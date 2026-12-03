@@ -1,29 +1,17 @@
+---
+id: j0ufrj
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/j0ufrj.jsonl; use `aw show j0ufrj`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Consume answers at dispatch checkpoints and resume the parked item in the same session
 
-- Date: 2026-10-17
-- Kind: child
-- Concern: An answer written to `answers/` (Order 03) changes nothing until the driver reads it. Spec `6kwd2e` R9.3-R9.4 (amended 2026-10-17) require the live driver to consume answers at every dispatch checkpoint, re-queue the answered item AHEAD of not-yet-started work, and resume the SAME agent session with the answer, falling back to a fresh turn on the same preserved lane; R5.6 requires a stale answer (artifact changed since the question) to be refused, not applied.
-- Scope: IN: a checkpoint step at the top of both drivers' `run_queue` loops (beside `runner_stop.poll_stop`, the dependency cascade and the deferred-integration retry); staleness check; priority re-queue; same-session resume through the host's own executor launcher with the recorded session id and an answer notice built like `build_fix_it_notice`; fresh-turn fallback on the preserved lane with the answer in the prompt (R5.5); resuming a parked review by merging its `aw/parked/<run_id>/<id6>` branch into the sweep lane; start-of-run and resume drain (the same loop-top call) so answers written while no driver was live are consumed; marking a consumed question `answered` in the inbox and refreshing `open-questions.md`. OUT: re-asking after a stale answer (Order 08 drain), the CLI (Order 05), channels (Orders 09-11).
-- Scope-Paths: agent_workflows/runner_shared.py, agent_workflows/oc_runipd.py, agent_workflows/agy_runipd.py, agent_workflows/question_inbox.py, tests/test_question_resume.py
-- Item-Dependencies: executed:mtmqlm
-- Status: executed
-- Readiness: go-pending-approval
-- Work-Kind: feature
-- Priority: high
-- From-Spec: 6kwd2e
-- Set: qchan
-- Order: 4
-- Highest E allocated: 06
-- Author: opencode its_direct/pt3-claude-opus-5.5-1m-us
-- Id: j0ufrj
+## Concern
 
-## Workflow history
-- 2026-10-18 executed (aw agy run model=Gemini-3.8-Flash-High): aw agy run self-finalize: j0ufrj verified (set qchan, attempt 1). [Scope reconciliation - in-scope-unmodified agent_workflows/question_inbox.py: declared-but-unmodified (auto-acknowledged by aw agy run)]
-- 2026-10-17 approved (aw set): status set to approved
-- 2026-10-17 reviewed (aw set): /plan-review (opencode its_direct/pt3-claude-opus-5.5-1m-us): APPROVE WITH REVISIONS APPLIED; PR-001, PR-002, PR-003, PR-004, PR-005, PR-006, PR-007
-- 2026-10-17 to-review (aw set): authored review-ready against spec 6kwd2e (amended 2026-10-17)
+An answer written to `answers/` (Order 03) changes nothing until the driver reads it. Spec `6kwd2e` R9.3-R9.4 (amended 2026-10-17) require the live driver to consume answers at every dispatch checkpoint, re-queue the answered item AHEAD of not-yet-started work, and resume the SAME agent session with the answer, falling back to a fresh turn on the same preserved lane; R5.6 requires a stale answer (artifact changed since the question) to be refused, not applied.
 
-- 2026-10-17 draft (opencode its_direct/pt3-claude-opus-5.5-1m-us): created.
+## Scope
+
+IN: a checkpoint step at the top of both drivers' `run_queue` loops (beside `runner_stop.poll_stop`, the dependency cascade and the deferred-integration retry); staleness check; priority re-queue; same-session resume through the host's own executor launcher with the recorded session id and an answer notice built like `build_fix_it_notice`; fresh-turn fallback on the preserved lane with the answer in the prompt (R5.5); resuming a parked review by merging its `aw/parked/<run_id>/<id6>` branch into the sweep lane; start-of-run and resume drain (the same loop-top call) so answers written while no driver was live are consumed; marking a consumed question `answered` in the inbox and refreshing `open-questions.md`. OUT: re-asking after a stale answer (Order 08 drain), the CLI (Order 05), channels (Orders 09-11).
 
 ## Goal
 

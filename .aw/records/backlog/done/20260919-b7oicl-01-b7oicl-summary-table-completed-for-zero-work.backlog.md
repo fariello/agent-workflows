@@ -1,17 +1,8 @@
-- Id: b7oicl
-- Status: done
-- Graduated-To: b7oicl
-- Blocks-Release: next
-- Set: b7oicl
-- Priority: medium
-- Work-Kind: bug
-- Summary: The exit summary table reads COMPLETED at 100% for a run that performed zero work
-
-## Workflow history
-- 2026-09-28 set (aw backlog): closed by aw oc run: IPD 4po0sc executed (every IPD carrier is executed and this run executed .aw/records/plans/executed/20260928-b7oicl-01-4po0sc-say-no-work-performed-in-the-exit-summary-table-for-a-run-th.ipd.md); evidence .aw/records/plans/executed/20260928-b7oicl-01-4po0sc-say-no-work-performed-in-the-exit-summary-table-for-a-run-th.ipd.md
-- 2026-09-28 set (aw backlog): graduated by run run-20260928T034313Z-2200079: 4po0sc
-- 2026-09-19 created (aw backlog): Found while executing runnoop Order 03 (bsc457); OQ-02 directed reporting over a cross-fence edit.
-
+---
+id: b7oicl
+status: done
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/b7oicl.jsonl; use `aw show b7oicl`; agents read .aw/AGENT_QUICKSTART.md -->
 Measured 2026-09-19 while executing runnoop Order 03 (`bsc457`). Rendering the real
 `render_stream.render_run_summary_table` with ONE `reviewed`/zero-attempt item yields:
 
@@ -36,3 +27,7 @@ FIX: decide what `Outcome:` should say for a run whose queue is entirely never-d
 disposition vocabulary to key on already exists as
 `run_selection_policy.derive_item_disposition`/`summarize_dispositions`, so the table can consume
 the same judgement the summary uses rather than re-deriving a verdict from queue statuses.
+
+## Summary
+
+The exit summary table reads COMPLETED at 100% for a run that performed zero work

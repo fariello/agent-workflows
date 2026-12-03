@@ -1,13 +1,21 @@
+---
+subject: 4fodkt
+subject_type: ipd
+---
+<!-- aw-managed: review metadata lives in .aw/records/meta/4fodkt.jsonl; use aw show 4fodkt; agents read .aw/AGENT_QUICKSTART.md -->
 # Review findings: plan 4fodkt
 
-- Subject-Id: 4fodkt
-- Subject-Type: ipd
-- Reviewed-At: 2026-09-16
-- Reviewer: opencode/its_direct-pt3-claude-opus-5-1m-us
-- Verdict: APPROVE WITH REVISIONS APPLIED
-- Readiness: go-pending-approval
-- Set: lanectn
-- Order: 7
+## Readiness
+
+go-pending-approval
+
+## Set
+
+lanectn
+
+## Order
+
+7
 
 ## Round 1
 

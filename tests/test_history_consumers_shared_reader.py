@@ -54,19 +54,17 @@ class TestHistoryConsumersSharedReader(unittest.TestCase):
         with tempfile.TemporaryDirectory() as td:
             plan_path = Path(td) / "20261012-testset-01-tst002-test-plan-reject.ipd.md"
             reject_line = "- 2026-10-12 reviewed (aw set): /plan-review (x): REJECT - NEEDS REPLAN; major findings"
-            plan_text = RecordBuilder().plan(
-                title="Test Plan",
-                when="2026-10-12",
-                status="reviewed",
-                id6="tst002",
-                raw_fields={"Readiness": "go-pending-approval"},
-                history=[
-                    f"{reject_line}\n\n"
-                    "Here is a column-zero prose note explaining background.\n\n"
-                    "    - 2026-10-12 reviewed (aw set): /plan-review (x): APPROVE; none"
-                ],
-                body="## Goal\n\nDescribe goal here.\n",
-                text_only=True,
+            plan_text = (
+                "# IPD: Test Plan\n\n"
+                "- Date: 2026-10-12\n"
+                "- Status: reviewed\n"
+                "- Id: tst002\n"
+                "- Readiness: go-pending-approval\n\n"
+                "## Workflow history\n\n"
+                f"{reject_line}\n\n"
+                "Here is a column-zero prose note explaining background.\n\n"
+                "    - 2026-10-12 reviewed (aw set): /plan-review (x): APPROVE; none\n\n"
+                "## Goal\n\nDescribe goal here.\n"
             )
             plan_path.write_text(plan_text, encoding="utf-8")
 
@@ -151,18 +149,17 @@ class TestHistoryConsumersSharedReader(unittest.TestCase):
         history_has_review_record sees the review record placed third.
         """
         first_record = "- 2026-10-12 to-review (aw set): first line of record"
-        plan_text = RecordBuilder().plan(
-            title="Test Multi-line Plan",
-            when="2026-10-12",
-            status="reviewed",
-            id6="tst006",
-            history=[
-                f"{first_record}\n    indented continuation line",
-                "- 2026-10-11 draft (aw set): created draft",
-                "- 2026-10-10 reviewed (aw set): /plan-review (x): APPROVE; initial review",
-            ],
-            body="## Goal\n\nGoal text\n",
-            text_only=True,
+        plan_text = (
+            "# IPD: Test Multi-line Plan\n\n"
+            "- Date: 2026-10-12\n"
+            "- Status: reviewed\n"
+            "- Id: tst006\n\n"
+            "## Workflow history\n\n"
+            f"{first_record}\n"
+            "    indented continuation line\n"
+            "- 2026-10-11 draft (aw set): created draft\n"
+            "- 2026-10-10 reviewed (aw set): /plan-review (x): APPROVE; initial review\n\n"
+            "## Goal\n\nGoal text\n"
         )
 
         self.assertEqual(

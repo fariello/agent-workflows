@@ -1,12 +1,20 @@
+---
+id: pi4wof
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/pi4wof.jsonl; use `aw show pi4wof`; agents read .aw/AGENT_QUICKSTART.md -->
 # Walkthrough: `execute_item` was MEASURED, not split (`rununify` Order 07, `yrqyxb`)
 
-- Date: 2026-09-17
-- Id: pi4wof
-- Target-Id: yrqyxb
-- Plan: `.aw/records/plans/pending/20260915-rununify-07-yrqyxb-split-execute-item-into-a-shared-core-and-a-thin-host-hook.ipd.md`
-- Base commit: `85c14014`
-- Executed by: opencode/its_direct-pt3-claude-opus-5-1m-us, in lane `aw/lane/yrqyxb`
-- Set: eiclosure (this walkthrough's own Set; the plan it documents belongs to `rununify`, referenced above by `Target-Id`; a setid is a shared cross-type topic label, and this walkthrough carries its own Set while `Target-Id` points at the plan)
+## Plan
+
+`.aw/records/plans/pending/20260915-rununify-07-yrqyxb-split-execute-item-into-a-shared-core-and-a-thin-host-hook.ipd.md`
+
+## Base commit
+
+`85c14014`
+
+## Executed by
+
+opencode/its_direct-pt3-claude-opus-5-1m-us, in lane `aw/lane/yrqyxb`
 
 ## Why this walkthrough exists
 

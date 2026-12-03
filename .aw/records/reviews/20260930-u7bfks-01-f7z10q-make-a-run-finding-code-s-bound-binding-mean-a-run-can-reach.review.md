@@ -1,11 +1,9 @@
+---
+subject: f7z10q
+subject_type: ipd
+---
+<!-- aw-managed: review metadata lives in .aw/records/meta/f7z10q.jsonl; use aw show f7z10q; agents read .aw/AGENT_QUICKSTART.md -->
 # Review findings: plan f7z10q
-
-- Subject-Id: f7z10q
-- Subject-Type: ipd
-- Reviewed-At: 2026-10-01
-- Reviewer: opencode/its_direct/pt3-claude-opus-5-1m-us
-- Verdict: APPROVE WITH REVISIONS APPLIED
-- Findings: PR-101 (HIGH, fixed), PR-102 (HIGH, fixed), PR-103 (MEDIUM, fixed), PR-104 (MEDIUM, fixed), PR-105 (LOW, fixed)
 
 ## Round 1
 

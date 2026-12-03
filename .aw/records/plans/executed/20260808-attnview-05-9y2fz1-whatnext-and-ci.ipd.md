@@ -1,22 +1,17 @@
+---
+id: 9y2fz1
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/9y2fz1.jsonl; use `aw show 9y2fz1`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: whatnext rewire and CI wiring (Set attnview, Order 5)
 
-- Date: 2026-08-08
-- Kind: child
-- Concern: make the attention view actually change behavior: rewire the `/whatnext` workflow to CONSUME `aw attention --format json` first (stop on an invalid view) instead of re-scouring raw files, wire `aw attention --check` (and `aw specs check`) into CI, and land the docs/DECISIONS updates that record the convention.
-- Scope: edit the `/whatnext` workflow body, add the CI check, update AGENTS.md pointer + relevant READMEs + DECISIONS. Consumes the Order 03 command; does NOT change the scanner/verbs. Requires Orders 01, 02, 03 executed (04 recommended so the repo view is clean, but not a code dependency).
-- Status: executed
-- Set: attnview
-- Order: 5
-- Highest E allocated: 06
-- Author: opencode (its_direct/pt3-claude-opus-4.8-1m-us)
-- Id: 9y2fz1
+## Concern
 
-## Workflow history
+make the attention view actually change behavior: rewire the `/whatnext` workflow to CONSUME `aw attention --format json` first (stop on an invalid view) instead of re-scouring raw files, wire `aw attention --check` (and `aw specs check`) into CI, and land the docs/DECISIONS updates that record the convention.
 
-- 2026-08-08 draft (opencode (its_direct/pt3-claude-opus-4.8-1m-us)): created. Child of Set `attnview`, authored from the approved spec Sections 8.7 (whatnext), 5 (CI), and G5/G7; requires the Order 03 `aw attention` command.
-- 2026-08-08 reviewed /plan-review (opencode its_direct/pt3-claude-opus-4.8-1m-us): APPROVE WITH REVISIONS APPLIED. FIXED L5-01 (HIGH: the CI premise was false - no existing `aw ipd lint`/`aw plans index --check` CI gate to "match"; E-03 now states the ground truth and pins the new mechanism, a GitHub Actions step, and names it the first such gate), L5-02 (confirm `aw specs check` is delivered by Order 02 before wiring it, else gate only `aw attention --check`), L5-03 (resolve OQ-01: AGENTS.md source of truth is `agents_pointer_prose()` + regenerate + empty-diff invariant; forbid hand-editing the tracked pointer), L5-04 (V-01 asserts the no-silent-rescan negative), L5-05 (preserve the comms untrusted-payload headers-only invariant among the bounded secondary sources). Status draft -> reviewed.
-- 2026-08-08 approved (human maintainer): "Approved all. Go." Status reviewed -> approved; cleared for execution via ipd-lifecycle.
-- 2026-08-08 executed (opencode its_direct/pt3-claude-opus-4.8-1m-us): rewired /whatnext to consume aw attention --format json first (stop on invalid, no silent raw rescan, comms headers-only preserved) + README; added the CI attention-check job (aw specs check + aw attention --check, fail-closed); added the AGENTS 'What needs attention' pointer via agents_pointer_prose (empty-diff invariant holds); DECISIONS D125; TODO deferred-adopters note; specs README status/verb docs. Also refined the contract to exclude non-artifacts (STATUS/templates/index/READMEs + the docs/prompts library) so --check is clean on the real repo. E-01..E-06 performed; V-01..V-06 pass. Full suite Ran 716 tests OK (skipped=1); aw attention --check + aw specs check exit 0; leak-clean; no em/en dashes. Commits c7a2f86, 56f6a70, 0beb7f6, f8e150c.
+## Scope
+
+edit the `/whatnext` workflow body, add the CI check, update AGENTS.md pointer + relevant READMEs + DECISIONS. Consumes the Order 03 command; does NOT change the scanner/verbs. Requires Orders 01, 02, 03 executed (04 recommended so the repo view is clean, but not a code dependency).
 
 ## Goal
 
@@ -128,7 +123,7 @@ Validation-state rule: inspect evidence in a separate pass. Do not mark a `V-*` 
   - Result: pass
 - [x] V-05 validates E-05
   - Required evidence: the DECISIONS entry records the model (cite spec + review set); TODO notes the deferred adopters.
-  - Observed evidence: `DECISIONS.md` D125 records the attention-view + owner-written-spec-status model, citing the approved spec `20260808-1945-01` and the executed `attnview` Set; `TODO.md` "Planned next" gained a note that the attnview Set shipped and enumerates the deferred future work (prompts/comms Phase-3 adopters, walkthroughs/roadmaps excluded, optional snapshot, the two deferred specs' gates, plans `executing`).
+  - Observed evidence: `DECISIONS.md` D125 records the attention-view + owner-written-spec-status model, citing the approved spec `20260808-9143a1-01` and the executed `attnview` Set; `TODO.md` "Planned next" gained a note that the attnview Set shipped and enumerates the deferred future work (prompts/comms Phase-3 adopters, walkthroughs/roadmaps excluded, optional snapshot, the two deferred specs' gates, plans `executing`).
   - Result: pass
 - [x] V-06 validates E-06
   - Required evidence: paste the actual `python3 -m unittest` summary; `aw attention --check` + `aw specs check` clean; AGENTS.md empty-diff invariant (if applicable); leak-clean.

@@ -1,10 +1,9 @@
+---
+subject: 1bshrb
+subject_type: ipd
+---
+<!-- aw-managed: review metadata lives in .aw/records/meta/1bshrb.jsonl; use aw show 1bshrb; agents read .aw/AGENT_QUICKSTART.md -->
 # Review findings: plan 1bshrb
-
-- Subject-Id: 1bshrb
-- Subject-Type: ipd
-- Reviewed-At: 2026-11-14
-- Reviewer: antigravity/gemini-3.8-flash
-- Verdict: APPROVE WITH REVISIONS APPLIED
 
 ## Round 1
 

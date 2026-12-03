@@ -16,17 +16,220 @@ import subprocess
 import tempfile
 import unittest
 from pathlib import Path
+from typing import Any
 from unittest import mock
 
 from agent_workflows import agy_runipd, artifact_meta, oc_runipd, runner_shared
 from tests import support
-from tests.test_oc_runipd import (
-    _conforming_plan_text,
-    _init_repo_with_conforming_plan,
-)
 from tests.record_builder import RecordBuilder
+from tests.repo_template import copy_template_repo
 
 _HOSTS = (("oc", oc_runipd, "run_opencode"), ("agy", agy_runipd, "run_agy_turn"))
+
+_CONFORMING_BODY = (
+    "## Goal\n\n"
+    "Demo goal sentence.\n\n"
+    "## Detailed Implementation Checklist (TODO)\n\n"
+    "Execution-state rule: mark an `E-*` item complete only after performing the action. That mark is not validation.\n\n"
+    "### Task group 1: demo\n\n"
+    "- [x] E-01 Create the demo file.\n"
+    "  - Depends on: none\n"
+    "  - Expected outcome: the demo file exists.\n"
+    "  - Execution state: performed\n\n"
+    "## Project conventions discovered (Step 0)\n\n"
+    "- demo convention.\n\n"
+    "## Findings\n\n"
+    "demo findings.\n\n"
+    "## Proposed changes (ordered, validatable)\n\n"
+    "1. src/demo.txt: create it.\n\n"
+    "## Deferred / out of scope (with reason)\n\n"
+    "none.\n\n"
+    "## Scope check\n\n"
+    "- Over-scope: none.\n"
+    "- Under-scope: none.\n\n"
+    "## Required tests / validation\n\n"
+    "Manual check that src/demo.txt exists.\n\n"
+    "## Spec / documentation sync\n\n"
+    "N/A: demo only.\n\n"
+    "## Open questions\n\n"
+    "### OQ-01: none?\n\n"
+    "- Blocking: no\n"
+    "- Status: resolved\n"
+    "- Owner: none\n"
+    "- Resolution or deferral rationale: none.\n\n"
+    "## Validation and cross-check (verify before reporting done)\n\n"
+    "Validation-state rule: inspect evidence in a separate pass.\n\n"
+    "- [x] V-01 validates E-01\n"
+    "  - Required evidence: src/demo.txt present.\n"
+    "  - Observed evidence: src/demo.txt present.\n"
+    "  - Result: pass\n\n"
+    "## Approval and execution gate\n\n"
+    "- Size assessment: standard\n"
+    "- Cohesion rationale: not required\n\n"
+    "Execution contract: commit path-scoped; do not push."
+)
+
+
+def _write_conforming_plan(
+    repo: Path,
+    *,
+    id6: str = "slf001",
+    order: int = 1,
+    status: str = "approved",
+    disposition: str = "pending",
+    from_backlog: str | None = None,
+) -> Path:
+    extra: dict[str, Any] = {}
+    if from_backlog is not None:
+        extra["from_backlog"] = from_backlog
+    return Path(
+        RecordBuilder(repo).plan(
+            title="Demo self-finalize",
+            when="2026-08-28",
+            plan_role="child",
+            scope_paths="src/",
+            item_dependencies="none",
+            status=status,
+            disposition=disposition,
+            set="demo",
+            order=order,
+            slug="demo",
+            highest_e_allocated="01",
+            priority="medium",
+            work_kind="chore",
+            author="test",
+            id6=id6,
+            approval="2026-08-28, recorded via aw ipd set: status set to approved",
+            readiness="go-pending-approval",
+            body=_CONFORMING_BODY,
+            **extra,
+        )
+    )
+
+
+def _init_repo_with_conforming_plan(repo: Path, id6: str = "slf001") -> Path:
+    """Create a git repo (with .aw/state gitignored) holding one approved, lint-conforming plan."""
+    copy_template_repo(repo)
+    (repo / ".gitignore").write_text(
+        ".aw/state/\n.aw/worktrees/\n.aw/records/runs/\n", encoding="utf-8"
+    )
+    plan = _write_conforming_plan(repo, id6=id6)
+    subprocess.run(["git", "add", "-A"], cwd=repo, check=True)
+    subprocess.run(["git", "commit", "-qm", "initial"], cwd=repo, check=True)
+    return plan
+
+
+def _git_out(repo: Path, *args: str) -> str:
+    return subprocess.run(
+        ["git", *args], cwd=repo, capture_output=True, text=True, check=True
+    ).stdout.strip()
+
+
+def _repo_with_pending_plan(root: Path, id6: str) -> Path:
+    """A throwaway repo holding one pending log-format plan for `id6`."""
+    repo = copy_template_repo(root / "repo")
+    (repo / ".gitignore").write_text(
+        ".aw/state/\n.aw/worktrees/\n.aw/records/runs/\n", encoding="utf-8"
+    )
+    RecordBuilder(repo).plan(
+        title="demo",
+        id6=id6,
+        when="2026-09-06",
+        set="demo",
+        order=1,
+        slug="demo",
+        status="approved",
+        disposition="pending",
+    )
+    subprocess.run(["git", "add", "-A"], cwd=repo, check=True)
+    subprocess.run(["git", "commit", "-qm", "initial"], cwd=repo, check=True)
+    return repo
+
+
+def _verified_lane(
+    repo: Path,
+    root: Path,
+    id6: str,
+    *,
+    branch_suffix: str = "",
+    commit: bool = True,
+) -> dict:
+    lane_id = f"{id6}{branch_suffix}"
+    branch = f"aw/lane/{lane_id}"
+    lane_dir = root / f"lane-{lane_id}"
+    base = _git_out(repo, "rev-parse", "HEAD")
+    subprocess.run(
+        ["git", "worktree", "add", "-q", "-b", branch, str(lane_dir), base],
+        cwd=repo,
+        check=True,
+    )
+    if commit:
+        (lane_dir / "src").mkdir(parents=True, exist_ok=True)
+        (lane_dir / "src" / f"{id6}.txt").write_text("lane work\n", encoding="utf-8")
+        subprocess.run(["git", "add", "-A"], cwd=lane_dir, check=True)
+        subprocess.run(
+            ["git", "commit", "-qm", f"{id6}: lane work"], cwd=lane_dir, check=True
+        )
+    return {
+        "id6": id6,
+        "lane_id": lane_id,
+        "branch": branch,
+        "worktree": str(lane_dir),
+        "base_commit": base,
+    }
+
+
+def _write_run_state(repo: Path, state: dict, run_id: str = "run-fixture") -> Path:
+    run_dir = runner_shared.state_root(repo) / run_id
+    (run_dir / "outcomes").mkdir(parents=True, exist_ok=True)
+    state = dict(state)
+    state.setdefault("run_id", run_id)
+    (run_dir / "state.json").write_text(
+        json.dumps(state, indent=2, sort_keys=True), encoding="utf-8"
+    )
+    return run_dir
+
+
+def _stranded_item(lane: dict, status: str = "merge-needs-human") -> dict:
+    return {
+        "id6": lane["id6"],
+        "position": 1,
+        "setid": "demo",
+        "status": status,
+        "configured_file": f".aw/records/plans/pending/20260906-demo-01-{lane['id6']}-demo.ipd.md",
+        "preserved_lane_id": lane["lane_id"],
+        "preserved_branch": lane["branch"],
+        "preserved_base": lane["base_commit"],
+        "preserved_worktree": lane["worktree"],
+        "attempts": [{"number": 1, "disposition": status}],
+    }
+
+
+class _SuiteResult:
+    def __init__(self, passing: bool, reason: str = "suite (fake)") -> None:
+        self.passing = passing
+        self.reason = reason
+
+
+def _passing_suite(*_a: Any, **_k: Any) -> _SuiteResult:
+    return _SuiteResult(True, "suite passed (fake)")
+
+
+def _insert_after_mirror(text: str, note: str) -> str:
+    """Insert `note` into the markdown body after the leading YAML mirror and managed banner."""
+    lines = text.splitlines(keepends=True)
+    idx = 0
+    if lines and lines[0].strip() == "---":
+        idx = 1
+        while idx < len(lines) and lines[idx].strip() != "---":
+            idx += 1
+        if idx < len(lines):
+            idx += 1
+    while idx < len(lines) and (
+        not lines[idx].strip() or lines[idx].lstrip().startswith("<!-- aw-managed:")
+    ):
+        idx += 1
+    return "".join(lines[:idx]) + note + "".join(lines[idx:])
 
 
 def _state_and_item(repo: Path, plan: Path) -> tuple[dict, dict]:
@@ -86,36 +289,40 @@ def _fake_agent_retires_in_lane(
         pending = next((wt / ".aw" / "records" / "plans" / "pending").glob("*ret001*"))
         sup = wt / ".aw" / "records" / "plans" / "superseded"
         sup.mkdir(parents=True, exist_ok=True)
-        artifact_meta.append(
-            artifact_meta.LegacyTarget(pending, "ipd", id6="ret001"),
-            [
-                {
-                    "op": "transition",
-                    "from": "approved",
-                    "to": "superseded",
-                    "message": "premise spent",
-                },
-                {"op": "unset", "fields": ["approval"]},
-            ],
-            dry_run=False,
-            project_context=artifact_meta.legacy_context(wt),
-            actor={"tool": "test"},
-            legacy_render=artifact_meta.LegacyRender(
-                tag="superseded",
-                day="2026-09-27",
-                actor_label="aw set",
-                history=tooled,
-            ),
-            repo_root=wt,
-        )
-        text = pending.read_text(encoding="utf-8")
-        pending.write_text(
-            "RETIRED 2026-09-27: premise spent.\n\n" + text, encoding="utf-8"
-        )
-        subprocess.run(
-            ["git", "mv", str(pending), str(sup / pending.name)], cwd=wt, check=True
-        )
-        subprocess.run(["git", "commit", "-qam", "retire ret001"], cwd=wt, check=True)
+        dest = sup / pending.name
+        if tooled:
+            artifact_meta.append(
+                "ret001",
+                [
+                    {
+                        "op": "transition",
+                        "from": "approved",
+                        "to": "superseded",
+                        "path": f"plans/superseded/{pending.name}",
+                        "message": "premise spent",
+                    },
+                    {"op": "unset", "fields": ["approval"]},
+                ],
+                dry_run=False,
+                project_context=artifact_meta.legacy_context(wt),
+                actor={"tool": "aw set"},
+            )
+            text = dest.read_text(encoding="utf-8")
+            dest.write_text(
+                _insert_after_mirror(text, "RETIRED 2026-09-27: premise spent.\n\n"),
+                encoding="utf-8",
+            )
+        else:
+            # Hand-edited retirement: flip only the in-file YAML mirror without appending to the log.
+            text = pending.read_text(encoding="utf-8")
+            text = text.replace("status: approved", "status: superseded", 1)
+            pending.write_text(
+                _insert_after_mirror(text, "RETIRED 2026-09-27: premise spent.\n\n"),
+                encoding="utf-8",
+            )
+            subprocess.run(["git", "mv", str(pending), str(dest)], cwd=wt, check=True)
+        subprocess.run(["git", "add", "-A"], cwd=wt, check=True)
+        subprocess.run(["git", "commit", "-qm", "retire ret001"], cwd=wt, check=True)
         (
             run_dir / "outcomes" / f"{item['position']:02d}-{item['id6']}.json"
         ).write_text(
@@ -228,7 +435,7 @@ class InLaneRetirementLandsTests(unittest.TestCase):
                     runner_shared.UNTOOLED_STATUS_REFUSAL_CODE,
                 )
                 self.assertIn(
-                    "Workflow history", str(item.get("untooled_status_refusal") or "")
+                    "in-file mirror", str(item.get("untooled_status_refusal") or "")
                 )
 
 
@@ -237,27 +444,28 @@ class RetiredLaneReintegrationTests(unittest.TestCase):
     was refused as 'not finalized'), and still refuses a lane whose plan is merely pending."""
 
     def _retired_lane(self, bucket: str):
-        import pathlib
-        import subprocess
-
-        from tests.test_runner_shared import (
-            _repo_with_pending_plan,
-            _verified_lane,
-            _write_run_state,
-            _stranded_item,
-        )
-
         temp = tempfile.TemporaryDirectory()
         self.addCleanup(temp.cleanup)
-        root = pathlib.Path(temp.name)
+        root = Path(temp.name)
         repo = _repo_with_pending_plan(root, "rr0001")
-        lane = _verified_lane(repo, root, "rr0001", finalize=False)
-        lane_dir = pathlib.Path(lane["worktree"])
+        lane = _verified_lane(repo, root, "rr0001")
+        lane_dir = Path(lane["worktree"])
         name = "20260906-demo-01-rr0001-demo.ipd.md"
-        src = lane_dir / ".aw" / "records" / "plans" / "pending" / name
-        dst = lane_dir / ".aw" / "records" / "plans" / bucket / name
-        dst.parent.mkdir(parents=True, exist_ok=True)
-        subprocess.run(["git", "mv", str(src), str(dst)], cwd=lane_dir, check=True)
+        artifact_meta.append(
+            "rr0001",
+            [
+                {
+                    "op": "transition",
+                    "from": "approved",
+                    "to": bucket,
+                    "path": f"plans/{bucket}/{name}",
+                    "message": "retire rr0001",
+                }
+            ],
+            project_context=artifact_meta.legacy_context(lane_dir),
+            actor={"tool": "aw set"},
+        )
+        subprocess.run(["git", "add", "-A"], cwd=lane_dir, check=True)
         subprocess.run(
             ["git", "commit", "-qm", "retire rr0001"], cwd=lane_dir, check=True
         )
@@ -270,8 +478,6 @@ class RetiredLaneReintegrationTests(unittest.TestCase):
         return oc_runipd.integrate_lane_branch(repo, handle, id6, validation_runner)
 
     def test_retired_lane_reintegrates_and_is_marked_retired(self):
-        from tests.test_runner_shared import _passing_suite
-
         for bucket in ("superseded", "not-executed"):
             with self.subTest(bucket=bucket):
                 repo, name = self._retired_lane(bucket)
@@ -343,33 +549,37 @@ class InLaneRetirementBacklogCloseTests(unittest.TestCase):
             ".aw/state/\n.aw/worktrees/\n.aw/records/runs/\n", encoding="utf-8"
         )
 
-        bdir = repo / ".aw" / "records" / "backlog" / bstatus
-        bdir.mkdir(parents=True, exist_ok=True)
-        bitem = bdir / "20260928-1200-01-bg0001-test.backlog.md"
-        bitem.write_text(
-            RecordBuilder().backlog(
+        bitem = Path(
+            RecordBuilder(repo).backlog(
                 id6="bg0001",
                 status=bstatus,
+                disposition=bstatus,
+                when="2026-09-28",
+                set="1200",
+                order=1,
+                slug="test",
                 priority="medium",
                 work_kind="chore",
-                text_only=True,
-            ),
-            encoding="utf-8",
+            )
         )
 
-        pdir = repo / ".aw" / "records" / "plans" / "pending"
-        pdir.mkdir(parents=True, exist_ok=True)
-        p1_text = _conforming_plan_text(id6="ret001", from_backlog="bg0001")
-        plan1 = pdir / "20260828-demo-01-ret001-demo.ipd.md"
-        plan1.write_text(p1_text, encoding="utf-8")
-
-        edir = repo / ".aw" / "records" / "plans" / "executed"
-        edir.mkdir(parents=True, exist_ok=True)
-        p2_text = _conforming_plan_text(
-            id6="ret002", from_backlog="bg0001", status="executed"
+        plan1 = _write_conforming_plan(
+            repo,
+            id6="ret001",
+            order=1,
+            status="approved",
+            disposition="pending",
+            from_backlog="bg0001",
         )
-        plan2 = edir / "20260828-demo-02-ret002-demo.ipd.md"
-        plan2.write_text(p2_text, encoding="utf-8")
+
+        plan2 = _write_conforming_plan(
+            repo,
+            id6="ret002",
+            order=2,
+            status="executed",
+            disposition="executed",
+            from_backlog="bg0001",
+        )
 
         subprocess.run(["git", "add", "-A"], cwd=repo, check=True)
         subprocess.run(["git", "commit", "-qm", "initial"], cwd=repo, check=True)
@@ -386,22 +596,12 @@ class InLaneRetirementBacklogCloseTests(unittest.TestCase):
                 and detach
             ):
                 wt = Path(kwargs["work_dir"])
-                pending = next(
-                    (wt / ".aw" / "records" / "plans" / "pending").glob("*ret001*")
-                )
                 artifact_meta.append(
-                    artifact_meta.LegacyTarget(pending, "ipd", id6="ret001"),
-                    [{"op": "set", "fields": {"from_backlog": []}}],
+                    "ret001",
+                    [{"op": "unset", "fields": ["from_backlog"]}],
                     dry_run=False,
                     project_context=artifact_meta.legacy_context(wt),
-                    actor={"tool": "test"},
-                    legacy_render=artifact_meta.LegacyRender(
-                        tag="note",
-                        day="2026-09-27",
-                        actor_label="aw set",
-                        history=False,
-                    ),
-                    repo_root=wt,
+                    actor={"tool": "aw set"},
                 )
             return base(state, rd, item, *args, **kwargs)
 

@@ -1,10 +1,9 @@
+---
+subject: sdzcur
+subject_type: ipd
+---
+<!-- aw-managed: review metadata lives in .aw/records/meta/sdzcur.jsonl; use aw show sdzcur; agents read .aw/AGENT_QUICKSTART.md -->
 # Review findings: plan sdzcur
-
-- Subject-Id: sdzcur
-- Subject-Type: ipd
-- Reviewed-At: 2026-11-14
-- Reviewer: antigravity/gemini-3.8-flash
-- Verdict: APPROVE WITH REVISIONS APPLIED
 
 ## Round 1
 

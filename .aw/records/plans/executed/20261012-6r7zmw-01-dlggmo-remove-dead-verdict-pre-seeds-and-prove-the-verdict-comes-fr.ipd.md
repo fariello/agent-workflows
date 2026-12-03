@@ -1,30 +1,17 @@
+---
+id: dlggmo
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/dlggmo.jsonl; use `aw show dlggmo`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Remove dead verdict pre-seeds and prove the verdict comes from the verifier turn in agy and stale-plan-path tests
 
-- Date: 2026-10-12
-- Kind: child
-- Concern: Backlog 6r7zmw asks that verifier mocks in the agy runner tests and the stale-plan-path finalize tests write the verification outcome DURING the verifier turn. Commit 91d973f58 ("test: reconcile verifier mocks in agy and stale plan path tests (fixes 6r7zmw)", AW-Item t18l64) added in-turn writes, so the tests pass, but it left the old pre-seeded `NN-<id6>-verification.json` writes in place (before `execute_item` in `tests/test_agy_runipd_cli.py`, and inside the EXECUTOR mock in `tests/test_finalize_stale_plan_path.py`). `runner_shared.execute_item_core._run_verifier_turn` unlinks that file before spawning the verifier, so the pre-seeds are dead and obscure what each test proves. The agy fakes also branch on `k.get("fresh_session")`, a kwarg `agy_runipd._spawn_verifier` never passes (it passes `log_suffix="verify"`), so half of that condition is dead too. The backlog item was never closed because no plan carried it.
-- Scope: Test-only. In `tests/test_agy_runipd_cli.py` (`AgySelfFinalizeTests.test_finalize_fires_on_verified_and_marks_executed`, `AgySelfFinalizeTests.test_finalize_refusal_leaves_not_executed_and_not_forced`) remove the pre-seeded verification write and the dead `fresh_session` branch, so the verdict exists only because the verifier-turn fake wrote it. In `tests/test_finalize_stale_plan_path.py` (`test_a1_lane_arm_refuses_when_finalize_re_resolution_fails`, `test_a2_non_lane_arm_refuses_when_finalize_re_resolution_fails`) remove the verification write from the executor mock and keep it only in `mock_verifier`. Add one negative control in `tests/test_agy_runipd_cli.py` showing that a verdict written only BEFORE the run (with a verifier fake that writes nothing) does not let the item reach `executed`, which proves the in-turn write is load-bearing on the agy host. No production code changes.
-- Scope-Paths: tests/test_agy_runipd_cli.py, tests/test_finalize_stale_plan_path.py
-- Item-Dependencies: none
-- Status: executed
-- Readiness: go-pending-approval
-- Work-Kind: bug
-- Priority: medium
-- From-Backlog: 6r7zmw
-- Blocks-Release: next
-- Set: 6r7zmw
-- Order: 1
-- Highest E allocated: 04
-- Author: opencode
-- Id: dlggmo
+## Concern
 
-## Workflow history
-- 2026-10-13 executed (aw agy run model=Gemini-3.8-Flash-High): aw agy run self-finalize: dlggmo verified (set 6r7zmw, attempt 1).
-- 2026-10-12 approved (aw set): status set to approved
-- 2026-10-12 reviewed (aw set): /plan-review (opencode its_direct/pt3-claude-opus-5.5-1m-us): APPROVE WITH REVISIONS APPLIED; PR-001..PR-004 fixed; review record .aw/records/reviews/20261012-6r7zmw-01-dlggmo-remove-dead-verdict-pre-seeds-and-prove-the-verdict-comes-fr.review.md
+Backlog 6r7zmw asks that verifier mocks in the agy runner tests and the stale-plan-path finalize tests write the verification outcome DURING the verifier turn. Commit 91d973f58 ("test: reconcile verifier mocks in agy and stale plan path tests (fixes 6r7zmw)", AW-Item t18l64) added in-turn writes, so the tests pass, but it left the old pre-seeded `NN-<id6>-verification.json` writes in place (before `execute_item` in `tests/test_agy_runipd_cli.py`, and inside the EXECUTOR mock in `tests/test_finalize_stale_plan_path.py`). `runner_shared.execute_item_core._run_verifier_turn` unlinks that file before spawning the verifier, so the pre-seeds are dead and obscure what each test proves. The agy fakes also branch on `k.get("fresh_session")`, a kwarg `agy_runipd._spawn_verifier` never passes (it passes `log_suffix="verify"`), so half of that condition is dead too. The backlog item was never closed because no plan carried it.
 
-- 2026-10-12 draft (opencode): created.
-- 2026-10-12 to-review (opencode): authored the plan graduating backlog 6r7zmw. Repository evidence: commit 91d973f58 already adds in-turn verifier writes; `python3 -m pytest tests/test_agy_runipd_cli.py tests/test_finalize_stale_plan_path.py` reports `67 passed`; the remaining work is removing the dead pre-seeds and adding a negative control.
+## Scope
+
+Test-only. In `tests/test_agy_runipd_cli.py` (`AgySelfFinalizeTests.test_finalize_fires_on_verified_and_marks_executed`, `AgySelfFinalizeTests.test_finalize_refusal_leaves_not_executed_and_not_forced`) remove the pre-seeded verification write and the dead `fresh_session` branch, so the verdict exists only because the verifier-turn fake wrote it. In `tests/test_finalize_stale_plan_path.py` (`test_a1_lane_arm_refuses_when_finalize_re_resolution_fails`, `test_a2_non_lane_arm_refuses_when_finalize_re_resolution_fails`) remove the verification write from the executor mock and keep it only in `mock_verifier`. Add one negative control in `tests/test_agy_runipd_cli.py` showing that a verdict written only BEFORE the run (with a verifier fake that writes nothing) does not let the item reach `executed`, which proves the in-turn write is load-bearing on the agy host. No production code changes.
 
 ## Goal
 

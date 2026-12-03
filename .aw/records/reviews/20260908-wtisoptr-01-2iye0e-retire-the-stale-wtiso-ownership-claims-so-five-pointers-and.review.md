@@ -1,11 +1,13 @@
+---
+subject: 2iye0e
+subject_type: ipd
+---
+<!-- aw-managed: review metadata lives in .aw/records/meta/2iye0e.jsonl; use aw show 2iye0e; agents read .aw/AGENT_QUICKSTART.md -->
 # Review: retire the stale wtiso ownership claims so five pointers and one spec OQ stop naming a plan that will never run, child 2iye0e (Set wtisoptr)
 
-- Subject-Id: 2iye0e
-- Subject-Type: ipd
-- Reviewed-At: 2026-09-09
-- Reviewer: opencode its_direct/pt3-claude-opus-5-1m-us
-- Verdict: APPROVE WITH REVISIONS APPLIED
-- Readiness: go-pending-approval
+## Readiness
+
+go-pending-approval
 
 ## Round 1
 

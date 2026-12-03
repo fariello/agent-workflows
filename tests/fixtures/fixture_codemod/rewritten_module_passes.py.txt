@@ -22,8 +22,7 @@ def test_rewritten_plain_plan() -> None:
     st = artifact_meta.read_text(text, record_type="ipd")
     assert st.id6 == "pl8001"
     assert st.status == "approved"
-    assert st.fields["set"] == "demo"
-    assert st.fields["order"] == "2"
+    assert "# IPD: Pass Check Plan" in text
 
 
 def test_rewritten_fstring_spec() -> None:

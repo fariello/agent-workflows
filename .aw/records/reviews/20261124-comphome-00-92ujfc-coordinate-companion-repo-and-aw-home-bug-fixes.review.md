@@ -1,11 +1,13 @@
+---
+subject: 92ujfc
+subject_type: ipd
+---
+<!-- aw-managed: review metadata lives in .aw/records/meta/92ujfc.jsonl; use aw show 92ujfc; agents read .aw/AGENT_QUICKSTART.md -->
 # Review: Coordinate companion repo and AW_HOME bug fixes
 
-- Subject-Id: 92ujfc
-- Subject-Type: ipd
-- Subject-Path: .aw/records/plans/pending/20261124-comphome-00-92ujfc-coordinate-companion-repo-and-aw-home-bug-fixes.ipd.md
-- Reviewed-At: 2026-11-25
-- Reviewer: antigravity/Gemini 4 Neon (High)
-- Verdict: APPROVE WITH REVISIONS APPLIED
+## Subject-Path
+
+.aw/records/plans/pending/20261124-comphome-00-92ujfc-coordinate-companion-repo-and-aw-home-bug-fixes.ipd.md
 
 ## Round 1
 

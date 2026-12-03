@@ -1,10 +1,9 @@
+---
+subject: fwgq2u
+subject_type: ipd
+---
+<!-- aw-managed: review metadata lives in .aw/records/meta/fwgq2u.jsonl; use aw show fwgq2u; agents read .aw/AGENT_QUICKSTART.md -->
 # Review findings: plan fwgq2u
-
-- Subject-Id: fwgq2u
-- Subject-Type: ipd
-- Reviewed-At: 2026-09-24
-- Reviewer: opencode/its_direct-pt3-claude-opus-5-1m-us
-- Verdict: APPROVE WITH REVISIONS APPLIED
 
 ## Round 1
 

@@ -1,13 +1,11 @@
-- Id: 3q6tcr
-- Status: done
-- Set: 3q6tcr
-- Priority: low
-- Work-Kind: bug
-- Summary: aw backlog set has no --work-kind or --priority setter, so reclassifying an item requires a hand edit of a gate-bearing field
+---
+id: 3q6tcr
+status: done
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/3q6tcr.jsonl; use `aw show 3q6tcr`; agents read .aw/AGENT_QUICKSTART.md -->
+## Summary
 
-## Workflow history
-- 2026-09-25 done (aw set): OBSOLETE at 877545fc, closed during graduate-top10 triage: fixed by plan b5sfwm: aw backlog set has --work-kind and --priority
-- 2026-09-12 created (aw backlog): aw backlog set has no --work-kind or --priority setter, so reclassifying an item requires a hand edit of a gate-bearing field
+aw backlog set has no --work-kind or --priority setter, so reclassifying an item requires a hand edit of a gate-bearing field
 
 ## How this was found
 

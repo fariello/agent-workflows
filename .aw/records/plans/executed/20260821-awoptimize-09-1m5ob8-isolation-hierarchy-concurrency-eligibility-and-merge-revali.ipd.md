@@ -1,23 +1,17 @@
+---
+id: 1m5ob8
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/1m5ob8.jsonl; use `aw show 1m5ob8`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Isolation Hierarchy Concurrency Eligibility and Merge Revalidate Gates
 
-- Date: 2026-08-21
-- Kind: child
-- Concern: Use parallelism only for independent read-only work and integrate isolated mutators safely.
-- Scope: Portable isolation hierarchy (fresh/subagent/fork/same-session) + concurrency eligibility analyzer + merge-and-revalidate gates (stale-base, ownership, combined revalidation) + seeded orchestration adversarial tests (identity collision, leaked summary, worktree conflict).
-- Status: executed
-- Set: awoptimize
-- Order: 9
-- Highest E allocated: 04
-- Author: opencode (its_direct/pt3-claude-opus-4.8-1m-us)
-- Id: 1m5ob8
+## Concern
 
-## Workflow history
+Use parallelism only for independent read-only work and integrate isolated mutators safely.
 
-- 2026-08-21 draft (opencode (its_direct/pt3-claude-opus-4.8-1m-us)): created.
-- 2026-08-21 authored (opencode (its_direct/pt3-claude-opus-4.8-1m-us)): body carved from superseded old-Order-04 E-05..E-08 into 4 right-sized E-items (isolation hierarchy, concurrency eligibility, merge-and-revalidate, adversarial suite); carries the orchestration decision table.
-- 2026-08-21 /plan-review (opencode (its_direct/pt3-claude-opus-4.8-1m-us)): APPROVE; GO - PENDING HUMAN APPROVAL. orchestrate_isolation.py genuinely absent; deps on Order 08 (roles/packet) + Order 05 (engine) are justified. Key invariants sound: context isolation != filesystem isolation, per-lane green != integrated green, a timed-out/missing lane is a failure not a pass, fork rejected for the verifier. V-01..V-04 map 1:1 with falsifiable evidence. No findings. OQ-01 resolved.
-- 2026-08-22 approved (Gabriele Fariello, human): explicit human approval of the awoptimize Set after /plan-review; reviewed -> approved.
-- 2026-08-22 executed (opencode (its_direct/pt3-claude-opus-4.8-1m-us)): E-01..E-04 executed via agy/Gemini (committed aa0ed48: orchestrate_isolation.py + tests, scope-clean; run stream-interrupted after commit). opencode independently verified (isolation hierarchy, concurrency eligibility, merge-and-revalidate gates), 31 module tests + full suite 1551 passed 1 skipped (pytest rc=0), filled V-01..V-04. Terminal transition to executed/.
+## Scope
+
+Portable isolation hierarchy (fresh/subagent/fork/same-session) + concurrency eligibility analyzer + merge-and-revalidate gates (stale-base, ownership, combined revalidation) + seeded orchestration adversarial tests (identity collision, leaked summary, worktree conflict).
 
 ## Goal
 

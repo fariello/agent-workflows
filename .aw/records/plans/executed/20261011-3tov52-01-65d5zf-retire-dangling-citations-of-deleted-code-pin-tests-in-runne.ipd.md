@@ -1,29 +1,17 @@
+---
+id: 65d5zf
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/65d5zf.jsonl; use `aw show 65d5zf`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Retire dangling citations of deleted code-pin tests in runner comments
 
-- Date: 2026-10-11
-- Kind: child
-- Concern: Comments and docstrings in `agent_workflows/runner_shared.py`, `agent_workflows/agy_runipd.py` (and the byte-for-byte twin paragraph in `agent_workflows/oc_runipd.py`) cite tests that no longer exist as if they were LIVE guards: `tests/test_review_findings_cascade.py::SharedPredicateTests` (a source-substring table, deleted with the file in `19313eed7`), `tests/test_review_findings_cascade.py::test_no_runner_to_runner_import` (a substring guard, folded into `SharedPredicateTests` by `d27e5eac8`, then deleted with it), `tests/test_runner_stop_triggers.py` (whose `_shim_set` read the inline `subcommands` set off `main`'s AST, earlier by regex; file deleted in `19313eed7`), and `tests/test_orchestrator_probe_cache.py::TheRowWalkIsSharedWithTheRetirementGate` plus the import-count baseline in the same file (file deleted in `19313eed7`). Measured at authoring HEAD `31c16869b`: `ls tests/test_review_findings_cascade.py tests/test_runner_stop_triggers.py tests/test_orchestrator_probe_cache.py` -> all three absent.
-- Scope: Comment, docstring, and test-docstring prose only. Each cited deleted test is rewritten into a retirement statement (what it asserted, that it was deleted in which commit, that the source-reading form is a code pin that will not return under `GUIDING_PRINCIPLES` P16, and that the property is now held by review). The design reasoning each comment carries is preserved. No executable statement, constant, signature, import, or test assertion changes.
-- Scope-Paths: agent_workflows/runner_shared.py, agent_workflows/agy_runipd.py, agent_workflows/oc_runipd.py, tests/test_agy_runipd_cli.py, .aw/records/plans/pending/20261011-3tov52-01-65d5zf-retire-dangling-citations-of-deleted-code-pin-tests-in-runne.ipd.md
-- Item-Dependencies: none
-- Status: executed
-- Readiness: go-pending-approval
-- Work-Kind: chore
-- Priority: low
-- From-Backlog: 3tov52
-- Set: 3tov52
-- Order: 1
-- Highest E allocated: 07
-- Author: opencode
-- Id: 65d5zf
+## Concern
 
-## Workflow history
-- 2026-10-13 executed (aw agy run model=Gemini-3.8-Flash-High): aw agy run self-finalize: 65d5zf verified (set 3tov52, attempt 1).
-- 2026-10-12 approved (aw set): status set to approved
-- 2026-10-12 reviewed (aw set): APPROVE WITH REVISIONS APPLIED; PR-001..PR-004
+Comments and docstrings in `agent_workflows/runner_shared.py`, `agent_workflows/agy_runipd.py` (and the byte-for-byte twin paragraph in `agent_workflows/oc_runipd.py`) cite tests that no longer exist as if they were LIVE guards: `tests/test_review_findings_cascade.py::SharedPredicateTests` (a source-substring table, deleted with the file in `19313eed7`), `tests/test_review_findings_cascade.py::test_no_runner_to_runner_import` (a substring guard, folded into `SharedPredicateTests` by `d27e5eac8`, then deleted with it), `tests/test_runner_stop_triggers.py` (whose `_shim_set` read the inline `subcommands` set off `main`'s AST, earlier by regex; file deleted in `19313eed7`), and `tests/test_orchestrator_probe_cache.py::TheRowWalkIsSharedWithTheRetirementGate` plus the import-count baseline in the same file (file deleted in `19313eed7`). Measured at authoring HEAD `31c16869b`: `ls tests/test_review_findings_cascade.py tests/test_runner_stop_triggers.py tests/test_orchestrator_probe_cache.py` -> all three absent.
 
-- 2026-10-12 draft (opencode): created.
-- 2026-10-11 to-review (opencode): authored from backlog `3tov52`; sites measured at HEAD `31c16869b`.
+## Scope
+
+Comment, docstring, and test-docstring prose only. Each cited deleted test is rewritten into a retirement statement (what it asserted, that it was deleted in which commit, that the source-reading form is a code pin that will not return under `GUIDING_PRINCIPLES` P16, and that the property is now held by review). The design reasoning each comment carries is preserved. No executable statement, constant, signature, import, or test assertion changes.
 
 ## Goal
 

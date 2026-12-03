@@ -1,11 +1,13 @@
+---
+subject: lkexaw
+subject_type: ipd
+---
+<!-- aw-managed: review metadata lives in .aw/records/meta/lkexaw.jsonl; use aw show lkexaw; agents read .aw/AGENT_QUICKSTART.md -->
 # Review: emit Priority and Work-Kind on scaffold and enforce them at the ready-to-execute gate, child lkexaw (Set planprio)
 
-- Subject-Id: lkexaw
-- Subject-Type: ipd
-- Reviewed-At: 2026-09-13
-- Reviewer: opencode its_direct/pt3-claude-opus-5-1m-us
-- Verdict: REVIEWED - OPEN QUESTIONS
-- Readiness: go-pending-approval
+## Readiness
+
+go-pending-approval
 
 ## Round 1
 

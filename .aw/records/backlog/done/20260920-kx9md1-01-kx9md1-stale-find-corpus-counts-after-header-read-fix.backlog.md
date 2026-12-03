@@ -1,15 +1,11 @@
-- Id: kx9md1
-- Status: done
-- Graduated-To: kx9md1
-- Set: kx9md1
-- Priority: low
-- Work-Kind: chore
-- Summary: Stale aw find corpus counts in findtier records: ecdd348f changed wtiso from 3 to 8
+---
+id: kx9md1
+status: done
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/kx9md1.jsonl; use `aw show kx9md1`; agents read .aw/AGENT_QUICKSTART.md -->
+## Summary
 
-## Workflow history
-- 2026-10-01 set (aw backlog): closed by aw oc run: IPD d7jpo3 executed (every IPD carrier is executed and this run executed .aw/records/plans/executed/20260929-kx9md1-01-d7jpo3-correct-the-stale-aw-find-wtiso-count-in-the-one-live-guidance-site.ipd.md); evidence .aw/records/plans/executed/20260929-kx9md1-01-d7jpo3-correct-the-stale-aw-find-wtiso-count-in-the-one-live-guidance-site.ipd.md
-- 2026-09-29 set (aw backlog): graduated by run run-20260928T235941Z-1396311: d7jpo3
-- 2026-09-20 created (aw backlog): Filed by plan 826o13 execution: commit ecdd348f (2026-09-19) fixed a truncated 4096-byte header read, so aw find plans wtiso now correctly returns 8 Set members rather than 3. Records authored before that fix still cite 3 as the contract answer.
+Stale aw find corpus counts in findtier records: ecdd348f changed wtiso from 3 to 8
 
 ## What is wrong
 

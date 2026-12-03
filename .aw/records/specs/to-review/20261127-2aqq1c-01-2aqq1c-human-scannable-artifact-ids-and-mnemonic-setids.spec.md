@@ -1,16 +1,11 @@
+---
+id: 2aqq1c
+status: to-review
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/2aqq1c.jsonl; use `aw show 2aqq1c`; agents read .aw/AGENT_QUICKSTART.md -->
 # Spec: Human-scannable artifact identifiers and mnemonic set IDs
 
-- Id: 2aqq1c
-- Status: to-review
-- Short-Description: Define the MNCuVCu-CuVCuMN artifact ID format and mnemonic set ID contract while preserving legacy six-character IDs.
-- Author: antigravity
-
 > Write and proofread this spec per the technical writing standard, `.aw/system/workflows/technical-writing/technical-writing.md` (`.agents/workflows/technical-writing/technical-writing.md` in a legacy-layout install), including requirement 12 (diagrams).
-
-## Workflow history
-
-- 2026-11-28 to-review (aw specs): Ready for spec review
-- 2026-11-28 created (aw specs): Define the MNCuVCu-CuVCuMN artifact ID format and mnemonic set ID contract while preserving legacy six-character IDs.
 
 ## Purpose
 

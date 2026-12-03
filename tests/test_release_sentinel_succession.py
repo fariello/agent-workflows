@@ -38,43 +38,26 @@ def _create_fixture_repo(root: Path, planned_count: int = 1) -> Path:
     ):
         p.mkdir(parents=True, exist_ok=True)
 
+    rb = RecordBuilder(root)
     if planned_count >= 1:
-        rel1 = (
-            root
-            / ".aw"
-            / "records"
-            / "releases"
-            / "20260901-rel001-01-rel001-v1.release.md"
-        )
-        rel1.write_text(
-            RecordBuilder().release(
-                version="1.0.0",
-                id6="rel001",
-                status="planned",
-                summary="First release",
-                history=["- 2026-09-01 created (aw releases): First release"],
-                text_only=True,
-            ),
-            encoding="utf-8",
+        rb.release(
+            version="1.0.0",
+            id6="rel001",
+            when="2026-09-01",
+            slug="v1",
+            status="planned",
+            summary="First release",
+            history=["- 2026-09-01 created (aw releases): First release"],
         )
     if planned_count >= 2:
-        rel2 = (
-            root
-            / ".aw"
-            / "records"
-            / "releases"
-            / "20260902-rel002-01-rel002-v2.release.md"
-        )
-        rel2.write_text(
-            RecordBuilder().release(
-                version="2.0.0",
-                id6="rel002",
-                status="planned",
-                summary="Second release",
-                history=["- 2026-09-02 created (aw releases): Second release"],
-                text_only=True,
-            ),
-            encoding="utf-8",
+        rb.release(
+            version="2.0.0",
+            id6="rel002",
+            when="2026-09-02",
+            slug="v2",
+            status="planned",
+            summary="Second release",
+            history=["- 2026-09-02 created (aw releases): Second release"],
         )
     return root
 
@@ -123,60 +106,35 @@ class TestReleaseSentinelSuccession(unittest.TestCase):
         """Case (c): check_release_gates on zero-planned tree emits exactly one sentinel finding and suppresses per-record."""
         with TemporaryDirectory() as tmp:
             repo = _create_fixture_repo(Path(tmp), planned_count=0)
+            rb = RecordBuilder(repo)
             # Add three gated records across backlog, specs, and plans
-            (
-                repo
-                / ".aw"
-                / "records"
-                / "backlog"
-                / "open"
-                / "20260920-item01-01-item01-b1.backlog.md"
-            ).write_text(
-                RecordBuilder().backlog(
-                    id6="item01",
-                    status="open",
-                    blocks_release="next",
-                    set="item01",
-                    priority="medium",
-                    work_kind="feature",
-                    text_only=True,
-                ),
-                encoding="utf-8",
+            rb.backlog(
+                id6="item01",
+                status="open",
+                blocks_release="next",
+                set="item01",
+                when="2026-09-20",
+                slug="b1",
+                priority="medium",
+                work_kind="feature",
             )
-            (
-                repo
-                / ".aw"
-                / "records"
-                / "specs"
-                / "approved"
-                / "20260920-spec01-01-spec01-s1.spec.md"
-            ).write_text(
-                RecordBuilder().spec(
-                    id6="spec01",
-                    status="approved",
-                    blocks_release="next",
-                    set="spec01",
-                    text_only=True,
-                ),
-                encoding="utf-8",
+            rb.spec(
+                id6="spec01",
+                status="approved",
+                disposition="approved",
+                blocks_release="next",
+                set="spec01",
+                when="2026-09-20",
+                slug="s1",
             )
-            (
-                repo
-                / ".aw"
-                / "records"
-                / "plans"
-                / "pending"
-                / "20260920-plan01-01-plan01-p1.ipd.md"
-            ).write_text(
-                RecordBuilder().plan(
-                    title="Plan 1",
-                    id6="plan01",
-                    status="approved",
-                    blocks_release="next",
-                    set="plan01",
-                    text_only=True,
-                ),
-                encoding="utf-8",
+            rb.plan(
+                title="Plan 1",
+                id6="plan01",
+                status="approved",
+                blocks_release="next",
+                set="plan01",
+                when="2026-09-20",
+                slug="p1",
             )
 
             findings = check_engine.check_release_gates(repo)
@@ -189,43 +147,26 @@ class TestReleaseSentinelSuccession(unittest.TestCase):
         """Case (d): check_release_gates on two-planned tree emits exactly one ambiguous finding."""
         with TemporaryDirectory() as tmp:
             repo = _create_fixture_repo(Path(tmp), planned_count=2)
+            rb = RecordBuilder(repo)
             # Add multiple next-valued records
-            (
-                repo
-                / ".aw"
-                / "records"
-                / "backlog"
-                / "open"
-                / "20260920-item01-01-item01-b1.backlog.md"
-            ).write_text(
-                RecordBuilder().backlog(
-                    id6="item01",
-                    status="open",
-                    blocks_release="next",
-                    set="item01",
-                    priority="medium",
-                    work_kind="feature",
-                    text_only=True,
-                ),
-                encoding="utf-8",
+            rb.backlog(
+                id6="item01",
+                status="open",
+                blocks_release="next",
+                set="item01",
+                when="2026-09-20",
+                slug="b1",
+                priority="medium",
+                work_kind="feature",
             )
-            (
-                repo
-                / ".aw"
-                / "records"
-                / "plans"
-                / "pending"
-                / "20260920-plan01-01-plan01-p1.ipd.md"
-            ).write_text(
-                RecordBuilder().plan(
-                    title="Plan 1",
-                    id6="plan01",
-                    status="approved",
-                    blocks_release="next",
-                    set="plan01",
-                    text_only=True,
-                ),
-                encoding="utf-8",
+            rb.plan(
+                title="Plan 1",
+                id6="plan01",
+                status="approved",
+                blocks_release="next",
+                set="plan01",
+                when="2026-09-20",
+                slug="p1",
             )
 
             findings = check_engine.check_release_gates(repo)
@@ -242,45 +183,28 @@ class TestReleaseSentinelSuccession(unittest.TestCase):
                 repo = _create_fixture_repo(
                     Path(tmp) / f"r{count}", planned_count=count
                 )
+                rb = RecordBuilder(repo)
                 # Next-gated record
-                (
-                    repo
-                    / ".aw"
-                    / "records"
-                    / "backlog"
-                    / "open"
-                    / "20260920-item01-01-item01-b1.backlog.md"
-                ).write_text(
-                    RecordBuilder().backlog(
-                        id6="item01",
-                        status="open",
-                        blocks_release="next",
-                        set="item01",
-                        priority="medium",
-                        work_kind="feature",
-                        text_only=True,
-                    ),
-                    encoding="utf-8",
+                rb.backlog(
+                    id6="item01",
+                    status="open",
+                    blocks_release="next",
+                    set="item01",
+                    when="2026-09-20",
+                    slug="b1",
+                    priority="medium",
+                    work_kind="feature",
                 )
                 # Planted unresolvable non-next record
-                (
-                    repo
-                    / ".aw"
-                    / "records"
-                    / "backlog"
-                    / "open"
-                    / "20260920-item02-01-item02-b2.backlog.md"
-                ).write_text(
-                    RecordBuilder().backlog(
-                        id6="item02",
-                        status="open",
-                        blocks_release="nonexist",
-                        set="item02",
-                        priority="medium",
-                        work_kind="feature",
-                        text_only=True,
-                    ),
-                    encoding="utf-8",
+                rb.backlog(
+                    id6="item02",
+                    status="open",
+                    blocks_release="nonexist",
+                    set="item02",
+                    when="2026-09-20",
+                    slug="b2",
+                    priority="medium",
+                    work_kind="feature",
                 )
 
                 findings = check_engine.check_release_gates(repo)
@@ -297,24 +221,15 @@ class TestReleaseSentinelSuccession(unittest.TestCase):
         with TemporaryDirectory() as tmp:
             repo = _create_fixture_repo(Path(tmp), planned_count=1)
             # Add records that would dangle
-            (
-                repo
-                / ".aw"
-                / "records"
-                / "backlog"
-                / "open"
-                / "20260920-item01-01-item01-b1.backlog.md"
-            ).write_text(
-                RecordBuilder().backlog(
-                    id6="item01",
-                    status="open",
-                    blocks_release="next",
-                    set="item01",
-                    priority="medium",
-                    work_kind="feature",
-                    text_only=True,
-                ),
-                encoding="utf-8",
+            RecordBuilder(repo).backlog(
+                id6="item01",
+                status="open",
+                blocks_release="next",
+                set="item01",
+                when="2026-09-20",
+                slug="b1",
+                priority="medium",
+                work_kind="feature",
             )
             rel_file = (
                 repo
@@ -373,24 +288,15 @@ class TestReleaseSentinelSuccession(unittest.TestCase):
         """Case (h): override flag permits write, records justification in history, and refuses empty/whitespace."""
         with TemporaryDirectory() as tmp:
             repo = _create_fixture_repo(Path(tmp), planned_count=1)
-            (
-                repo
-                / ".aw"
-                / "records"
-                / "backlog"
-                / "open"
-                / "20260920-item01-01-item01-b1.backlog.md"
-            ).write_text(
-                RecordBuilder().backlog(
-                    id6="item01",
-                    status="open",
-                    blocks_release="next",
-                    set="item01",
-                    priority="medium",
-                    work_kind="feature",
-                    text_only=True,
-                ),
-                encoding="utf-8",
+            RecordBuilder(repo).backlog(
+                id6="item01",
+                status="open",
+                blocks_release="next",
+                set="item01",
+                when="2026-09-20",
+                slug="b1",
+                priority="medium",
+                work_kind="feature",
             )
             rel_file = (
                 repo
@@ -461,32 +367,26 @@ class TestReleaseSentinelSuccession(unittest.TestCase):
             )
             self.assertEqual(res_valid.returncode, 0)
             assert_field(rel_file, "status", "shipped")
-            txt = rel_file.read_text(encoding="utf-8")
-            self.assertIn(justification, txt)
+            rel_rec = releases.parse_release(
+                rel_file, rel_file.read_text(encoding="utf-8"), repo_root=repo
+            )
+            history_text = "\n".join(str(entry) for entry in rel_rec.history)
+            self.assertIn(justification, history_text)
 
     def test_check_release_gates_agent_cli_exits_nonzero_in_bad_states(self) -> None:
         """Case (i): aw check release-gates --agent exits nonzero in both absent and ambiguous states."""
         with TemporaryDirectory() as tmp:
             # Absent state
             repo0 = _create_fixture_repo(Path(tmp) / "r0", planned_count=0)
-            (
-                repo0
-                / ".aw"
-                / "records"
-                / "backlog"
-                / "open"
-                / "20260920-item01-01-item01-b1.backlog.md"
-            ).write_text(
-                RecordBuilder().backlog(
-                    id6="item01",
-                    status="open",
-                    blocks_release="next",
-                    set="item01",
-                    priority="medium",
-                    work_kind="feature",
-                    text_only=True,
-                ),
-                encoding="utf-8",
+            RecordBuilder(repo0).backlog(
+                id6="item01",
+                status="open",
+                blocks_release="next",
+                set="item01",
+                when="2026-09-20",
+                slug="b1",
+                priority="medium",
+                work_kind="feature",
             )
             res0 = subprocess.run(
                 [
@@ -507,24 +407,15 @@ class TestReleaseSentinelSuccession(unittest.TestCase):
 
             # Ambiguous state
             repo2 = _create_fixture_repo(Path(tmp) / "r2", planned_count=2)
-            (
-                repo2
-                / ".aw"
-                / "records"
-                / "backlog"
-                / "open"
-                / "20260920-item01-01-item01-b1.backlog.md"
-            ).write_text(
-                RecordBuilder().backlog(
-                    id6="item01",
-                    status="open",
-                    blocks_release="next",
-                    set="item01",
-                    priority="medium",
-                    work_kind="feature",
-                    text_only=True,
-                ),
-                encoding="utf-8",
+            RecordBuilder(repo2).backlog(
+                id6="item01",
+                status="open",
+                blocks_release="next",
+                set="item01",
+                when="2026-09-20",
+                slug="b1",
+                priority="medium",
+                work_kind="feature",
             )
             res2 = subprocess.run(
                 [

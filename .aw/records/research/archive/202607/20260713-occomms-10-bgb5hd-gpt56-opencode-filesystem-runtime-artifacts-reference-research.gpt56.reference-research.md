@@ -1,16 +1,8 @@
 ---
 id: bgb5hd
-created: 20260713
-set: occomms
-order: 10
-topic: []
-model: gpt56
-kind: reference-research
 status: archive
-outcome: adopted
-summary: Migrated from 20260713-occomms-10-bgb5hd-gpt56-opencode-filesystem-runtime-artifacts-reference-research.gpt56.reference-research.md.
-consumed-by: []
 ---
+<!-- aw-managed: metadata lives in .aw/records/meta/bgb5hd.jsonl; use `aw show bgb5hd`; agents read .aw/AGENT_QUICKSTART.md -->
 <!--
 ARCHIVED IN AGENT-WORKFLOWS AS REFERENCE (framing note added 2026-07-13; body verbatim below).
 This report was written FOR the `ocman` project (it names ocman's baseline commit and recommends
@@ -31,6 +23,10 @@ The authoritative copy for ocman lives in the ocman project. External GPT-5.6 ar
 - **Evidence labels:** **Documented**, **Source-verified**, **Empirically observed**, **Inferred**, and **Unverified or version-dependent**
 
 > **Important limitation:** OpenCode was not installed in the research container, and outbound `git clone` access was unavailable. Stable and development source were therefore inspected through immutable GitHub commit URLs. Linux, macOS, Windows, WSL, desktop, and live concurrency behavior were not exercised with a running OpenCode binary. Claims below are source-derived unless explicitly labeled otherwise. No destructive operation was performed against a real OpenCode installation or repository.
+
+## Summary
+
+Migrated from 20260713-occomms-10-bgb5hd-gpt56-opencode-filesystem-runtime-artifacts-reference-research.gpt56.reference-research.md.
 
 ## 1. Executive summary
 

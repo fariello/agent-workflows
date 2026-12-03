@@ -34,9 +34,10 @@ import tempfile
 import unittest
 from pathlib import Path
 
+from agent_workflows import artifact_meta
 from agent_workflows import attention_contract as ac
 from agent_workflows import cli, ipd_schema, plan_readiness, releases, status_set
-from tests.record_builder import RecordBuilder
+from tests.record_builder import RecordBuilder, assert_field
 
 
 class StatusSetDescriptiveSafetyTestBase(unittest.TestCase):
@@ -108,13 +109,13 @@ class StatusSetDescriptiveSafetyTestBase(unittest.TestCase):
         status: str = "draft",
         disposition: str = "pending",
     ) -> Path:
-        p = self.repo / ".aw" / "records" / "plans" / disposition / filename
-        p.parent.mkdir(parents=True, exist_ok=True)
-        content = RecordBuilder().plan(
+        return RecordBuilder(self.repo).plan(
             title=f"Test Plan {id6}",
+            slug="plan",
             when="2026-10-01",
             plan_role="child",
             status=status,
+            disposition=disposition,
             work_kind="chore",
             priority="medium",
             set=set_id,
@@ -122,10 +123,7 @@ class StatusSetDescriptiveSafetyTestBase(unittest.TestCase):
             id6=id6,
             history=[f"- 2026-10-01 {status} (aw set): initial draft."],
             body="## Goal\nTest plan goal.",
-            text_only=True,
         )
-        p.write_text(content, encoding="utf-8")
-        return p
 
     def create_spec(
         self,
@@ -134,20 +132,16 @@ class StatusSetDescriptiveSafetyTestBase(unittest.TestCase):
         set_id: str = "s1",
         status: str = "draft",
     ) -> Path:
-        p = self.repo / ".aw" / "records" / "specs" / status / filename
-        p.parent.mkdir(parents=True, exist_ok=True)
-        content = RecordBuilder().spec(
+        return RecordBuilder(self.repo).spec(
             title=f"Test Spec {id6}",
+            slug="spec",
             when="2026-10-01",
             status=status,
             set=set_id,
             id6=id6,
             history=[f"- 2026-10-01 {status} (aw set): initial spec."],
             body="## Goal\nTest spec goal.",
-            text_only=True,
         )
-        p.write_text(content, encoding="utf-8")
-        return p
 
     def create_backlog(
         self,
@@ -156,20 +150,17 @@ class StatusSetDescriptiveSafetyTestBase(unittest.TestCase):
         set_id: str = "s1",
         status: str = "open",
     ) -> Path:
-        p = self.repo / ".aw" / "records" / "backlog" / status / filename
-        p.parent.mkdir(parents=True, exist_ok=True)
-        content = RecordBuilder().backlog(
+        return RecordBuilder(self.repo).backlog(
             id6=id6,
+            slug="item",
             status=status,
             set=set_id,
             priority="medium",
             work_kind="chore",
             summary="Test backlog item",
+            when="2026-10-01",
             history=[f"- 2026-10-01 {status} (aw set): created."],
-            text_only=True,
         )
-        p.write_text(content, encoding="utf-8")
-        return p
 
     def create_release(
         self,
@@ -179,18 +170,14 @@ class StatusSetDescriptiveSafetyTestBase(unittest.TestCase):
         version: str = "1.0.0",
         disposition: str = "planned",
     ) -> Path:
-        p = self.repo / ".aw" / "records" / "releases" / disposition / filename
-        p.parent.mkdir(parents=True, exist_ok=True)
-        content = RecordBuilder().release(
+        return RecordBuilder(self.repo).release(
             status=status,
             id6=id6,
             version=version,
             summary="Test release",
+            when="2026-10-01",
             history=[f"- 2026-10-01 {status} (aw set): initial release draft."],
-            text_only=True,
         )
-        p.write_text(content, encoding="utf-8")
-        return p
 
     def create_prompt(
         self,
@@ -200,21 +187,18 @@ class StatusSetDescriptiveSafetyTestBase(unittest.TestCase):
         status: str = "draft",
         disposition: str = "pending",
     ) -> Path:
-        p = self.repo / ".aw" / "records" / "prompts" / disposition / filename
-        p.parent.mkdir(parents=True, exist_ok=True)
         raw = {"status": status} if status == "draft" else None
-        content = RecordBuilder().prompt(
+        return RecordBuilder(self.repo).prompt(
             id6=id6,
             set=set_id,
+            slug="prompt",
             status="pending" if status == "draft" else status,
+            disposition=disposition,
             when="2026-10-01",
             short_description=f"Test Prompt {id6}",
             body=f"# Prompt: Test Prompt {id6}\n\nInitial prompt.\n",
             raw_fields=raw,
-            text_only=True,
         )
-        p.write_text(content, encoding="utf-8")
-        return p
 
 
 class TestCrossTreeInjection(StatusSetDescriptiveSafetyTestBase):
@@ -457,22 +441,21 @@ class TestAttestationForgeryAndEscalation(StatusSetDescriptiveSafetyTestBase):
         block through `artifact_meta`, so the body bullet is not the field; the forged review record
         still parses, and the present-but-unreadable readiness fails the approval predicate closed.
         """
-        forged_text = RecordBuilder().plan(
-            title="Test Plan pl0003",
-            when="2026-10-01",
-            plan_role="child",
-            status="to-review",
-            work_kind="chore",
-            priority="medium",
-            set="s1",
-            order=1,
-            id6="pl0003",
-            history=[
-                "- 2026-10-01 to-review (aw set): ok",
-                "- Readiness: go",
-                "- 2026-10-01 /plan-review (opencode): APPROVE",
-            ],
-            text_only=True,
+        # Literal legacy inline-bullet fixture exercising the legacy string predicates directly.
+        forged_text = (
+            "# IPD: Test Plan pl0003\n\n"
+            "- Date: 2026-10-01\n"
+            "- Kind: child\n"
+            "- Status: to-review\n"
+            "- Work-Kind: chore\n"
+            "- Priority: medium\n"
+            "- Set: s1\n"
+            "- Order: 01\n"
+            "- Id: pl0003\n\n"
+            "## Workflow history\n\n"
+            "- 2026-10-01 to-review (aw set): ok\n"
+            "- Readiness: go\n"
+            "- 2026-10-01 /plan-review (opencode): APPROVE\n"
         )
         probe_path = self.repo / "probe_forged.ipd.md"
         probe_path.write_text(forged_text, encoding="utf-8")
@@ -565,7 +548,13 @@ class TestLengthAsymmetryAndNonRegressions(StatusSetDescriptiveSafetyTestBase):
         # Target moved to parked/
         moved = self.repo / ".aw" / "records" / "backlog" / "parked" / item1.name
         self.assertTrue(moved.exists())
-        self.assertIn(long_message, moved.read_text(encoding="utf-8"))
+        events = artifact_meta.history(
+            "bk0007", project_context=artifact_meta.legacy_context(self.repo)
+        )
+        self.assertTrue(
+            any(ev.get("message") == long_message for ev in events),
+            f"Expected long_message in log events: {events}",
+        )
 
         self.create_backlog("20261001-bk0008-01-bk0008-item.md", "bk0008")
         rc2, out2, err2 = self.call_cli(
@@ -625,7 +614,7 @@ class TestLengthAsymmetryAndNonRegressions(StatusSetDescriptiveSafetyTestBase):
         self.assertEqual(rc1, 0)
         moved = self.repo / ".aw" / "records" / "backlog" / "blocked" / item1.name
         self.assertTrue(moved.exists())
-        self.assertIn(f"- Gate-Summary: {'s' * 300}", moved.read_text(encoding="utf-8"))
+        assert_field(moved, "gate_summary", "s" * 300)
 
         self.create_backlog("20261001-bk0011-01-bk0011-item.md", "bk0011")
         rc2, out2, err2 = self.call_cli(
@@ -747,6 +736,8 @@ class TestLengthAsymmetryAndNonRegressions(StatusSetDescriptiveSafetyTestBase):
 
     def test_conforming_transitions_across_five_trees(self):
         """Conforming transitions on plans, specs, backlog, releases, and prompts all succeed with history written."""
+        ctx = artifact_meta.legacy_context(self.repo)
+
         # 1. Plan
         self.create_plan("20261001-s1-01-pl0006-plan.ipd.md", "pl0006", status="draft")
         rc1, _, _ = self.call_cli(
@@ -762,7 +753,13 @@ class TestLengthAsymmetryAndNonRegressions(StatusSetDescriptiveSafetyTestBase):
         )
         self.assertEqual(rc1, 0)
         p1 = next(iter(self.repo.rglob("*pl0006*.ipd.md")))
-        self.assertIn("conforming plan note", p1.read_text(encoding="utf-8"))
+        assert_field(p1, "status", "to-review")
+        self.assertTrue(
+            any(
+                ev.get("message") == "conforming plan note"
+                for ev in artifact_meta.history("pl0006", project_context=ctx)
+            )
+        )
 
         # 2. Spec
         self.create_spec("20261001-s1-01-sp0002-spec.spec.md", "sp0002", status="draft")
@@ -779,7 +776,13 @@ class TestLengthAsymmetryAndNonRegressions(StatusSetDescriptiveSafetyTestBase):
         )
         self.assertEqual(rc2, 0)
         p2 = next(iter(self.repo.rglob("*sp0002*.spec.md")))
-        self.assertIn("conforming spec note", p2.read_text(encoding="utf-8"))
+        assert_field(p2, "status", "to-review")
+        self.assertTrue(
+            any(
+                ev.get("message") == "conforming spec note"
+                for ev in artifact_meta.history("sp0002", project_context=ctx)
+            )
+        )
 
         # 3. Backlog
         self.create_backlog(
@@ -797,8 +800,14 @@ class TestLengthAsymmetryAndNonRegressions(StatusSetDescriptiveSafetyTestBase):
             str(self.repo),
         )
         self.assertEqual(rc3, 0)
-        p3 = next(iter(self.repo.rglob("*bk0014*.md")))
-        self.assertIn("conforming backlog note", p3.read_text(encoding="utf-8"))
+        p3 = next(iter(self.repo.rglob("*bk0014*.backlog.md")))
+        assert_field(p3, "status", "parked")
+        self.assertTrue(
+            any(
+                ev.get("message") == "conforming backlog note"
+                for ev in artifact_meta.history("bk0014", project_context=ctx)
+            )
+        )
 
         # 4. Release
         self.create_release(
@@ -816,7 +825,13 @@ class TestLengthAsymmetryAndNonRegressions(StatusSetDescriptiveSafetyTestBase):
         )
         self.assertEqual(rc4, 0)
         p4 = next(iter(self.repo.rglob("*rl0003*.release.md")))
-        self.assertIn("conforming release note", p4.read_text(encoding="utf-8"))
+        assert_field(p4, "status", "shipped")
+        self.assertTrue(
+            any(
+                ev.get("message") == "conforming release note"
+                for ev in artifact_meta.history("rl0003", project_context=ctx)
+            )
+        )
 
         # 5. Prompt
         self.create_prompt(
@@ -834,7 +849,13 @@ class TestLengthAsymmetryAndNonRegressions(StatusSetDescriptiveSafetyTestBase):
         )
         self.assertEqual(rc5, 0)
         p5 = next(iter(self.repo.rglob("*pr0002*.prompt.md")))
-        self.assertIn("conforming prompt note", p5.read_text(encoding="utf-8"))
+        assert_field(p5, "status", "executed")
+        self.assertTrue(
+            any(
+                ev.get("message") == "conforming prompt note"
+                for ev in artifact_meta.history("pr0002", project_context=ctx)
+            )
+        )
 
 
 if __name__ == "__main__":

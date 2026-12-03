@@ -37,9 +37,8 @@ def _conforming_orchestrator_path() -> Path:
 
     tmp_dir = Path(tempfile.mkdtemp(prefix="aw-conforming-orch-"))
     atexit.register(shutil.rmtree, tmp_dir, ignore_errors=True)
-    dest = tmp_dir / "conforming-orchestrator.md"
-    text = str(
-        RecordBuilder().plan(
+    return Path(
+        RecordBuilder(tmp_dir).plan(
             id6="fix000",
             kind="orchestrator",
             title="sample fixture (Set fixture, Order 0)",
@@ -48,11 +47,8 @@ def _conforming_orchestrator_path() -> Path:
             set="fixture",
             order=0,
             status="draft",
-            text_only=True,
         )
     )
-    dest.write_text(text, encoding="utf-8")
-    return dest
 
 
 CONFORMING_ORCHESTRATOR = _conforming_orchestrator_path()
@@ -87,7 +83,7 @@ SOURCE_PLANS = _source_plans_root()
 
 def _source_docs_root() -> Path:
     """The framework's OWN source doc-types base, layout-aware. Consumers use ``SOURCE_DOCS/<type>``
-    (e.g. ``/specs``). Order 07 (spec 20260817-2124-01) FLATTENED the doc types out of ``docs/``:
+    (e.g. ``/specs``). Order 07 (spec 20260817-3nao8m-01) FLATTENED the doc types out of ``docs/``:
     they now sit directly under ``.aw/records/`` (so the base is the records root). Falls back to the
     intermediate ``.aw/records/docs/`` and then legacy ``.agents/docs/`` for older/pre-migration trees."""
 
@@ -631,19 +627,77 @@ def scope_drift_repo(
     root = init_repo(path)
     (root / ".gitignore").write_text(".aw/state/\n.aw/worktrees/\n", encoding="utf-8")
 
-    plan_dir_path = root / ".aw" / "records" / "plans" / plan_dir
-    plan_dir_path.mkdir(parents=True, exist_ok=True)
-    plan_file = plan_dir_path / f"20260901-demo-01-{plan_id}-demo.ipd.md"
+    from tests.record_builder import RecordBuilder
 
     scope_paths_str = (
         scope_paths if isinstance(scope_paths, str) else ", ".join(scope_paths)
     )
-    plan_content = ready_plan_text(
-        plan_id=plan_id,
-        scope_paths=scope_paths_str,
-        status="approved",
-    )
-    plan_file.write_text(plan_content, encoding="utf-8")
+    plan_dir_str = str(plan_dir).strip("/")
+    plan_rel = f"plans/{plan_dir_str}/20260901-demo-01-{plan_id}-demo.ipd.md"
+    if plan_dir_str in (
+        "pending",
+        "executed",
+        "superseded",
+        "not-executed",
+        "reusable",
+    ):
+        RecordBuilder(root).plan(
+            id6=plan_id,
+            when="2026-09-01",
+            set="demo",
+            order=1,
+            slug="demo",
+            status="approved",
+            scope_paths=scope_paths_str,
+            approval="2026-08-24, human: approved",
+            readiness="go-pending-approval",
+            disposition=plan_dir_str,
+        )
+    else:
+        plan_content = ready_plan_text(
+            plan_id=plan_id,
+            when="2026-09-01",
+            set_name="demo",
+            order=1,
+            scope_paths=scope_paths_str,
+            status="approved",
+        )
+        # Strip mirror/banner so materialize applies the canonical mirror cleanly.
+        from agent_workflows import artifact_meta as _meta
+
+        body_only = _meta._strip_leading_yaml_mirror(plan_content)
+        RecordBuilder(root).materialize(
+            "ipd",
+            id6=plan_id,
+            fields={
+                "status": "approved",
+                "plan_role": "child",
+                "title": "demo",
+                "author": "tester",
+                "set": "demo",
+                "order": 1,
+                "scope_paths": scope_paths_str,
+                "item_dependencies": "none",
+                "priority": READY_PLAN_PRIORITY,
+                "work_kind": READY_PLAN_WORK_KIND,
+                "highest_e_allocated": "01",
+                "approval": "2026-08-24, human: approved",
+            },
+            body=body_only,
+            destination=plan_rel,
+            events=[
+                {
+                    "op": "review",
+                    "round": 1,
+                    "review_kind": "gate",
+                    "verdict": "APPROVE",
+                    "readiness": "go-pending-approval",
+                    "observed_day": "2026-09-01",
+                    "reviewer": "tester",
+                    "message": "APPROVE",
+                }
+            ],
+        )
 
     git(root, "add", "-A")
     git(root, "commit", "-m", "initial", "-q")

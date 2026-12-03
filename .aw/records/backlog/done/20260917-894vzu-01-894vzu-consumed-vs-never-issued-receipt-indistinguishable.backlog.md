@@ -1,17 +1,11 @@
-- Id: 894vzu
-- Status: done
-- Close-Evidence: .aw/records/plans/executed/20260917-finidem-01-ld8lb3-make-the-driver-finalize-idempotent-and-tell-a-consumed-rece.ipd.md
-- Blocks-Release: next
-- Set: 894vzu
-- Priority: medium
-- Work-Kind: bug
-- Summary: A CONSUMED begin receipt (finalize already succeeded) and a NEVER-ISSUED one (no execution authority) produce an identical refusal message, so a completed lane is indistinguishable from an unauthorized one
+---
+id: 894vzu
+status: done
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/894vzu.jsonl; use `aw show 894vzu`; agents read .aw/AGENT_QUICKSTART.md -->
+## Summary
 
-## Workflow history
-- 2026-10-11 done (aw set): status set to done
-- 2026-09-18 graduated (aw set): Gated on next per the every-live-bug-gates-the-release rule (AGENTS.md); backfilled by nobugship rgaasb E-04.
-- 2026-09-17 graduated (aw set): Graduated into IPD ld8lb3 alongside sibling 02371s; the plan's From-Backlog field is single-valued and holds 02371s, so this item's handoff is recorded in the plan's Backlog provenance section
-- 2026-09-17 created (aw backlog): A CONSUMED begin receipt (finalize already succeeded) and a NEVER-ISSUED one (no execution authority) produce an identical refusal message, so a completed lane is indistinguishable from an unauthorized one
+A CONSUMED begin receipt (finalize already succeeded) and a NEVER-ISSUED one (no execution authority) produce an identical refusal message, so a completed lane is indistinguishable from an unauthorized one
 
 ## Observed
 

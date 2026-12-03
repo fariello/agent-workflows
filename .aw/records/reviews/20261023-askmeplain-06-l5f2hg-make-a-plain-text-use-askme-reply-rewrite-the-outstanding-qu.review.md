@@ -1,10 +1,9 @@
+---
+subject: l5f2hg
+subject_type: ipd
+---
+<!-- aw-managed: review metadata lives in .aw/records/meta/l5f2hg.jsonl; use aw show l5f2hg; agents read .aw/AGENT_QUICKSTART.md -->
 # Review findings: plan l5f2hg
-
-- Subject-Id: l5f2hg
-- Subject-Type: ipd
-- Reviewed-At: 2026-10-23
-- Reviewer: opencode/its_direct/pt3-claude-opus-5.5-1m-us
-- Verdict: APPROVE WITH REVISIONS APPLIED
 
 ## Round 1
 

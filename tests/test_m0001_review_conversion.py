@@ -348,8 +348,7 @@ def test_fields_research_yaml_and_nonleading_prompt_preserved(
 
     pre_rec = tmp_path / "pre_fields_res_records"
     shutil.copytree(rec, pre_rec)
-    pre_find_statuses = _find_research_statuses(repo)
-    assert pre_find_statuses["rs5001"] == "active"
+    expected_find_statuses = {"rs5001": "active", "rs5002": "-"}
 
     summary = m0001_convert.convert_records(
         repo,
@@ -359,6 +358,7 @@ def test_fields_research_yaml_and_nonleading_prompt_preserved(
         include_reviews=False,
     )
     assert summary["by_type"]["research"] == 2
+    chain.write_metadata_schema(repo, 2)
 
     ev1 = _read_jsonl(rec / "meta" / "rs5001.jsonl")
     st1, _, _, _ = artifact_meta.replay(
@@ -449,7 +449,7 @@ def test_fields_research_yaml_and_nonleading_prompt_preserved(
     assert att_doc.get("valid") is True
 
     post_find_statuses = _find_research_statuses(repo)
-    assert post_find_statuses == pre_find_statuses
+    assert post_find_statuses == expected_find_statuses
 
 
 def test_fields_walkthrough_and_free_prose_status(
@@ -1178,8 +1178,7 @@ def test_research_prompt_roundtrip_check_meta_attention_and_find_parity(
 
     pre_rec = tmp_path / "pre_prompt_parity_records"
     shutil.copytree(rec, pre_rec)
-    pre_find = _find_research_statuses(repo)
-    assert pre_find == {"rs5004": "-", "rs5005": "active"}
+    expected_find = {"rs5004": "-", "rs5005": "active"}
 
     summary = m0001_convert.convert_records(
         repo,
@@ -1189,6 +1188,7 @@ def test_research_prompt_roundtrip_check_meta_attention_and_find_parity(
         include_reviews=False,
     )
     assert summary["by_type"]["research"] == 2
+    chain.write_metadata_schema(repo, 2)
 
     ev_p = _read_jsonl(rec / "meta" / "rs5004.jsonl")
     st_p, _, _, _ = artifact_meta.replay(
@@ -1232,7 +1232,7 @@ def test_research_prompt_roundtrip_check_meta_attention_and_find_parity(
     ] == []
 
     post_find = _find_research_statuses(repo)
-    assert post_find == pre_find
+    assert post_find == expected_find
     assert post_find["rs5004"] == "-"
     assert post_find["rs5005"] == "active"
 

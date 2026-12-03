@@ -1,13 +1,8 @@
-- Id: q5pdiy
-- Status: done
-- Set: runnamecollapse
-- Priority: medium
-- Work-Kind: chore
-- Summary: aw run list duplicates aw runs byte-for-byte; collapse run inspection under aw runs and retire the aw run noun
-
-## Workflow history
-- 2026-09-04 set (aw backlog): closed by aw oc run: IPD 0soncw executed (every IPD carrier is executed and this run executed .aw/records/plans/executed/20260829-runnamecollapse-01-0soncw-collapse-run-inspection-under-aw-runs-and-retire-the-aw-run.ipd.md); evidence .aw/records/plans/executed/20260829-runnamecollapse-01-0soncw-collapse-run-inspection-under-aw-runs-and-retire-the-aw-run.ipd.md
-
+---
+id: q5pdiy
+status: done
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/q5pdiy.jsonl; use `aw show q5pdiy`; agents read .aw/AGENT_QUICKSTART.md -->
 DEFECT (verified live at HEAD 477569a). `aw run list` and `aw runs` emit BYTE-IDENTICAL output: both
 dispatch to the same renderer (`run_cli.run_cli` maps `list`/`runs`/`summary`/`viewer` straight to
 `run_viewer.run_viewer_cli`, agent_workflows/run_cli.py:49-52). Measured:
@@ -37,3 +32,7 @@ SCOPE NOTE / NON-GOAL: actually making `aw run <selector>` MEAN 'run on the defa
 requires a default-host concept, which does NOT exist anywhere (project_schema.py has `enabled_hosts`
 but no default/preferred host, and nothing is in the pipeline for it). That resolution must be designed
 separately; freeing the name can land WITHOUT it. Do not conflate the two.
+
+## Summary
+
+aw run list duplicates aw runs byte-for-byte; collapse run inspection under aw runs and retire the aw run noun

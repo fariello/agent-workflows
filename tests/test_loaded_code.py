@@ -14,6 +14,7 @@ import unittest
 from pathlib import Path
 
 from agent_workflows import loaded_code, runner_shared
+from tests.record_builder import RecordBuilder
 
 
 class FingerprintBehavioralTests(unittest.TestCase):
@@ -198,13 +199,17 @@ class InitializeRunLoadedCodeTests(unittest.TestCase):
         ):
             subprocess.run(cmd, cwd=self.root, check=True)
 
-        pending = self.root / ".aw" / "records" / "plans" / "pending"
-        pending.mkdir(parents=True, exist_ok=True)
-        from tests.test_oc_runipd import _CONFORMING_PLAN
-
-        (pending / "20260924-test-01-tst001-test.ipd.md").write_text(
-            _CONFORMING_PLAN.format(id6="tst001"),
-            encoding="utf-8",
+        RecordBuilder(self.root).plan(
+            id6="tst001",
+            title="Demo test plan",
+            set="test",
+            order=1,
+            when="2026-09-24",
+            slug="test",
+            status="approved",
+            scope_paths="src/",
+            readiness="go-pending-approval",
+            approval="2026-09-24, recorded via aw ipd set: status set to approved",
         )
         subprocess.run(["git", "add", "-A"], cwd=self.root, check=True)
         subprocess.run(["git", "commit", "-qm", "initial"], cwd=self.root, check=True)

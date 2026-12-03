@@ -1,22 +1,18 @@
 ---
 id: fpt0dg
-created: 20260802
-set: chkplace
-order: 06
-topic: []
-model:
-kind: research-report
 status: reference
-outcome: adopted
-summary: Migrated from 20260731-chkplace-06-fpt0dg-ipd-structure-and-linting-change-rationale.research-report.md.
-consumed-by: []
 ---
+<!-- aw-managed: metadata lives in .aw/records/meta/fpt0dg.jsonl; use `aw show fpt0dg`; agents read .aw/AGENT_QUICKSTART.md -->
 # Explanation of revisions and recommendations for the IPD structure and linting specification
 
 - Date: 2026-08-02
 - Companion specification: `20260731-chkplace-05-kdr9kv-ipd-structure-and-linting.reference-research.md`
-- Source reviewed: `20260802-1904-01-ipd-structure-and-linting.spec.md`
+- Source reviewed: `20260802-wq0s7h-01-wq0s7h-ipd-structure-and-linting.spec.md`
 - Purpose: explain the material revisions, their rationale, and the implementation recommendations that follow from them
+
+## Summary
+
+Migrated from 20260731-chkplace-06-fpt0dg-ipd-structure-and-linting-change-rationale.research-report.md.
 
 ## 1. Overall assessment
 

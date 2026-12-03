@@ -1,17 +1,8 @@
-- Id: 03aicr
-- Status: done
-- Graduated-To: 03aicr
-- Blocks-Release: next
-- Set: 03aicr
-- Priority: medium
-- Work-Kind: bug
-- Summary: test_drain_and_cascade_mapped_reasons_rendered_once asserts against live repo state and now fails on a clean tree
-
-## Workflow history
-- 2026-10-01 done (aw backlog): closed by aw oc run: IPD jefifu executed (every IPD carrier is executed and this run executed .aw/records/plans/executed/20260929-03aicr-01-jefifu-restore-the-drain-test-s-real-branch-coverage-which-an-inter.ipd.md); evidence .aw/records/plans/executed/20260929-03aicr-01-jefifu-restore-the-drain-test-s-real-branch-coverage-which-an-inter.ipd.md
-- 2026-09-29 set (aw backlog): graduated by run run-20260929T021205Z-3914774: jefifu
-- 2026-09-28 created (aw backlog): Filed while authoring the plan for backlog 3f4ayi: the one bare-suite failure at HEAD 71aee0d3 is an unrelated test coupled to plan 5o1jye's live lifecycle status.
-
+---
+id: 03aicr
+status: done
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/03aicr.jsonl; use `aw show 03aicr`; agents read .aw/AGENT_QUICKSTART.md -->
 MEASURED 2026-09-28 at HEAD `71aee0d3` while authoring the plan for backlog item `3f4ayi`. A BARE `python3 -m pytest` reports `1 failed, 3034 passed, 2 skipped` and the one failure is unrelated to that item's scope:
 
     FAILED tests/test_dependency_block_reporting.py::test_drain_and_cascade_mapped_reasons_rendered_once
@@ -32,3 +23,7 @@ SUGGESTED FIX: decouple the assertion from live repository state. Either point t
 RELATED BUT DISTINCT, so this is not a duplicate: `8mohre` (bug, gated) concerns `derive_item_disposition` MISLABELLING an in-queue unmet dependency as external, and `csjq81` (chore) concerns the reason string printing its token twice. Both were filed at `/plan-review` of plan `5o1jye` and both are about the PRODUCTION reason/disposition text. Neither mentions this test's coupling to live state, and neither would turn the suite green. `5mc38x` (followup) asks the adjacent STANDING-CONVENTION question (loud skip versus synthesize for a test that genuinely depends on the checkout root) and explicitly records that no test in the tree needed the answer at filing time; this item is the concrete instance that does, and its fix should follow whatever `5mc38x` settles.
 
 NOT FIXED while authoring `3f4ayi`'s plan: `tests/test_dependency_block_reporting.py` is not in that plan's Scope-Paths, and that plan's fence is the `aw.agent/v1` field-projection contract. Filed so the failure has a carrier a release gate can see rather than living only in a run log.
+
+## Summary
+
+test_drain_and_cascade_mapped_reasons_rendered_once asserts against live repo state and now fails on a clean tree

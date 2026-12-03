@@ -1,16 +1,8 @@
 ---
 id: e1majf
-created: 20260713
-set: occomms
-order: 07
-topic: []
-model:
-kind: research-report
 status: archive
-outcome: adopted
-summary: Migrated from 20260713-occomms-07-e1majf-plugin-feasibility-and-design.research-report.md.
-consumed-by: []
 ---
+<!-- aw-managed: metadata lives in .aw/records/meta/e1majf.jsonl; use `aw show e1majf`; agents read .aw/AGENT_QUICKSTART.md -->
 <!--
 Research baseline: OpenCode v1.17.18, tag commit b1fc811, released 2026-07-09.
 Research date: 2026-07-13, America/New_York.
@@ -18,6 +10,10 @@ Evidence labels: VERIFIED-SOURCE, DOCUMENTED, OBSERVED-EXTERNAL-REPORT, INFERRED
 No live OpenCode binary was available in the execution sandbox, so runtime claims are source-derived unless explicitly labeled otherwise.
 -->
 # Plugin Feasibility and Proposed `opencode-peer` Design
+
+## Summary
+
+Migrated from 20260713-occomms-07-e1majf-plugin-feasibility-and-design.research-report.md.
 
 ## 1. Feasibility summary
 

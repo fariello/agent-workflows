@@ -1,18 +1,8 @@
-- Id: nmg89m
-- Status: done
-- Graduated-To: nmg89m
-- Blocks-Release: next
-- Set: nmg89m
-- Priority: medium
-- Work-Kind: bug
-- Summary: The mutating pre-commit hooks' exclude regex names a research path that matches zero live files, so the verbatim-preservation intent is unenforced
-
-## Workflow history
-- 2026-09-28 set (aw backlog): closed by aw oc run: IPD 3fat1n executed (every IPD carrier is executed and this run executed .aw/records/plans/executed/20260928-nmg89m-01-3fat1n-make-the-mutating-hooks-verbatim-preservation-exclusion-name.ipd.md); evidence .aw/records/plans/executed/20260928-nmg89m-01-3fat1n-make-the-mutating-hooks-verbatim-preservation-exclusion-name.ipd.md
-- 2026-09-28 set (aw backlog): graduated by run run-20260928T034313Z-2200079: 3fat1n
-- 2026-09-18 open (aw set): Gated on next per the every-live-bug-gates-the-release rule (AGENTS.md); backfilled by nobugship rgaasb E-04.
-- 2026-09-17 created (aw backlog): The mutating pre-commit hooks' exclude regex names a research path that matches zero live files, so the verbatim-preservation intent is unenforced
-
+---
+id: nmg89m
+status: done
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/nmg89m.jsonl; use `aw show nmg89m`; agents read .aw/AGENT_QUICKSTART.md -->
 DISCOVERED while executing IPD `lqly9m` (E-05), and recorded there in F-19 and in that plan's deferred
 section as explicitly NOT its own to fix.
 
@@ -40,3 +30,7 @@ the current state is the worst one: a comment claiming a protection the regex do
 MEASURED BASIS: `.pre-commit-config.yaml:1-10` (the stated reason), `:29-35` (the four hooks and the
 regex), `git ls-files .aw/records/docs/research | wc -l` = 0, `git ls-files .aw/records/research | wc -l`
 = 129.
+
+## Summary
+
+The mutating pre-commit hooks' exclude regex names a research path that matches zero live files, so the verbatim-preservation intent is unenforced

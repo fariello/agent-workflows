@@ -21,6 +21,8 @@ import sys
 import tempfile
 import unittest
 
+from agent_workflows import artifact_meta
+from agent_workflows.migrations import chain
 from tests import support
 from tests.record_builder import RecordBuilder
 import tools.review_pilot as review_pilot
@@ -77,6 +79,7 @@ class ReviewPilotTests(unittest.TestCase):
         )
         test_fixtures_dst = self.repo / "tests" / "fixtures" / "review-pilot"
         shutil.copytree(test_fixtures_src, test_fixtures_dst)
+        chain.write_metadata_schema(self.repo, 2)
 
         # Commit pilot state
         subprocess.check_call(["git", "add", "-A"], cwd=self.repo)
@@ -182,10 +185,19 @@ class ReviewPilotTests(unittest.TestCase):
         fixture_in_cell = (
             cell_dir / ".aw" / "records" / "plans" / "pending" / cell.fixture_filename
         )
+        meta_in_cell = (
+            cell_dir / ".aw" / "records" / "meta" / f"{cell.fixture_id6}.jsonl"
+        )
         fixtures_tree = cell_dir / "tests" / "fixtures" / "review-pilot"
 
         self.assertTrue(fixture_in_cell.exists())
+        self.assertTrue(meta_in_cell.exists())
         self.assertFalse(fixtures_tree.exists())
+        state = artifact_meta.read(
+            cell.fixture_id6,
+            project_context=artifact_meta.legacy_context(cell_dir),
+        )
+        self.assertEqual(state.fields.get("status"), "to-review")
 
     def test_c_plan_review_workflow_matches_baseline_or_pilot(self) -> None:
         """(c) a single cell's plan-review.md is byte-identical to the baseline commit's copy and a steps cell's is the pilot commit's."""
@@ -301,14 +313,10 @@ class ReviewPilotTests(unittest.TestCase):
 
     def test_f_redaction_replaces_agent_model_host_runid(self) -> None:
         """(f) the E-06 redaction replaces every agent/model string in a sample after-plan and review record."""
-        sample_review = RecordBuilder().review(
-            "pil001",
-            when="2026-10-25",
-            reviewer="opencode uri/its_direct/pt3-claude-opus-5.5-1m-us",
-            verdict="APPROVE",
-            text_only=True,
-        )
-        sample_plan = RecordBuilder().plan(
+        sample_repo = self.temp_dir / "redaction-sample"
+        sample_repo.mkdir(parents=True, exist_ok=True)
+        rb = RecordBuilder(sample_repo)
+        plan_path = rb.plan(
             id6="pil001",
             title="Pilot sample",
             when="2026-10-25",
@@ -316,11 +324,39 @@ class ReviewPilotTests(unittest.TestCase):
             history=[
                 "- 2026-10-25 reviewed (opencode uri/its_direct/pt3-claude-opus-5.5-1m-us): APPROVE",
                 "- 2026-10-25 review progress (antigravity gemini-3.8-flash-high): Round 1",
+                "- 2026-10-25 reviewed (custom-history-actor): APPROVE",
             ],
             body="Model: openai/gpt-6.1-sol\nRun ID: run-20261025T230000Z-1234567\n",
-            text_only=True,
         )
-        sample_text = f"{sample_review}\n{sample_plan}"
+        review_path = rb.review(
+            "pil001",
+            when="2026-10-25",
+            reviewer="opencode uri/its_direct/pt3-claude-opus-5.5-1m-us custom-reviewer-token",
+            verdict="APPROVE",
+        )
+        assert isinstance(plan_path, Path)
+        assert isinstance(review_path, Path)
+        meta_path = sample_repo / ".aw" / "records" / "meta" / "pil001.jsonl"
+        sample_text = "\n".join(
+            [
+                review_path.read_text(encoding="utf-8"),
+                plan_path.read_text(encoding="utf-8"),
+                meta_path.read_text(encoding="utf-8"),
+            ]
+        )
+        # Confirm every target token is present before redaction (non-vacuous).
+        for token in (
+            "pt3-claude-opus",
+            "gpt-6.1-sol",
+            "gemini-3.8-flash",
+            "opencode",
+            "antigravity",
+            "run-20261025T230000Z-1234567",
+            "custom-history-actor",
+            "custom-reviewer-token",
+        ):
+            self.assertIn(token, sample_text)
+
         redacted = review_pilot.redact_text(sample_text)
         self.assertNotIn("pt3-claude-opus", redacted)
         self.assertNotIn("gpt-6.1-sol", redacted)
@@ -328,6 +364,8 @@ class ReviewPilotTests(unittest.TestCase):
         self.assertNotIn("opencode", redacted.lower())
         self.assertNotIn("antigravity", redacted.lower())
         self.assertNotIn("run-20261025T230000Z-1234567", redacted)
+        self.assertNotIn("custom-history-actor", redacted)
+        self.assertNotIn("custom-reviewer-token", redacted)
         self.assertIn("<redacted>", redacted)
 
     def test_g_launch_argv_options(self) -> None:

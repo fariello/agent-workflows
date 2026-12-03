@@ -1,30 +1,17 @@
+---
+id: o34rb3
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/o34rb3.jsonl; use `aw show o34rb3`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Persist workflow beside ledger on aw run init and verify workflow_digest
 
-- Date: 2026-10-14
-- Kind: child
-- Concern: `aw run init` (plan `v47z9u`) writes only the `workflow_digest` into the `kind: "run"` header record at `runner_shared.state_root(repo) / <run-id> / ledger.jsonl` without persisting the workflow JSON beside the ledger, and `run_cli._load_workflow_arg` reads only an explicit `--workflow` CLI flag before `run_cli._build_engine` falls back to `run_cli._reconstruct_workflow_from_ledger`. Because `_reconstruct_workflow_from_ledger` recovers step IDs only from ledger step records and cannot recover unattempted steps or DAG `depends_on` / `gates` edges, omitting `--workflow` on `aw run start <id> --step S-01` after `aw run init` fails with `error: unknown step 'S-01'` (exit 2) and `aw runs next <id>` reports no runnable steps (exit 3). Furthermore, when `--workflow` is supplied, `_build_engine` never compares the loaded workflow's digest against the header's `workflow_digest`. Backlog `sflov4`.
-- Scope: (1) In `agent_workflows/run_cli.py`, add `WORKFLOW_FILENAME = "workflow.json"` and `_workflow_digest(workflow)`, have `_run_init` persist the canonical workflow JSON to `ledger_file.parent / WORKFLOW_FILENAME` alongside `ledger.jsonl`, and update `_load_workflow_arg(args, ledger_file=None)` to fall back to `ledger_file.parent / WORKFLOW_FILENAME` when `--workflow` is not supplied. (2) In `agent_workflows/run_cli.py` inside `_build_engine`, verify that any workflow loaded from `--workflow` or from the persisted `workflow.json` matches the `kind: "run"` header's `workflow_digest`, refusing a mismatch with `EXIT_INVALID_INVOCATION` (exit 2). (3) Align the one hand-seeded `kind: "run"` fixture that the new check actually reaches (`tests/test_run_recovery_cli.py` `_run_record`, F-04) with its test workflow digest, and add behavioral coverage in `tests/test_run_init.py` and `tests/test_run_recovery_cli.py`. (4) Update the `--workflow` help text in `agent_workflows/cli.py`, the `aw run` exit-2 description in `docs/cli-output-contract.md` Section 3.1, and add a CHANGELOG line. OUT, each carried by its own plan in Set `runledger`: adding `aw run init` itself (`v47z9u`), amending spec `25kzda` (`9epp40`), adding ledger leaves to `LIVE_SAFE_LEAVES` (`g5s94t`), writing `requirement_set` / `verifier_decision` records (`um0twl`), and rendering ledger-only directories in the `aw runs` viewer (`3a3hh9`).
-- Scope-Paths: agent_workflows/run_cli.py, agent_workflows/cli.py, tests/test_run_init.py, tests/test_run_recovery_cli.py, tests/test_run_cli_declarations.py, docs/cli-output-contract.md, CHANGELOG.md
-- Item-Dependencies: executed:v47z9u
-- Status: executed
-- Readiness: go-pending-approval
-- Work-Kind: followup
-- Priority: low
-- From-Backlog: sflov4
-- From-Spec: 25kzda
-- Set: runledger
-- Order: 7
-- Highest E allocated: 08
-- Author: antigravity
-- Id: o34rb3
+## Concern
 
-## Workflow history
-- 2026-10-16 executed (aw agy run model=Gemini-3.8-Flash-High): aw agy run self-finalize: o34rb3 verified (set runledger, attempt 1). [Scope reconciliation - widened-scope tests/test_run_cli_declarations.py: declared in Scope-Paths during execution because the approved work required it (additive widening, auto-reconciled by aw agy run)]
-- 2026-10-15 approved (aw set): status set to approved
-- 2026-10-15 reviewed (opencode its_direct/pt3-claude-opus-5.5-1m-us): /plan-review (opencode its_direct/pt3-claude-opus-5.5-1m-us): APPROVE WITH REVISIONS APPLIED; PR-001, PR-002, PR-003, PR-004, PR-005, PR-006, PR-007, PR-008
-- 2026-10-14 to-review (aw set): Authored review-ready IPD from backlog sflov4
+`aw run init` (plan `v47z9u`) writes only the `workflow_digest` into the `kind: "run"` header record at `runner_shared.state_root(repo) / <run-id> / ledger.jsonl` without persisting the workflow JSON beside the ledger, and `run_cli._load_workflow_arg` reads only an explicit `--workflow` CLI flag before `run_cli._build_engine` falls back to `run_cli._reconstruct_workflow_from_ledger`. Because `_reconstruct_workflow_from_ledger` recovers step IDs only from ledger step records and cannot recover unattempted steps or DAG `depends_on` / `gates` edges, omitting `--workflow` on `aw run start <id> --step S-01` after `aw run init` fails with `error: unknown step 'S-01'` (exit 2) and `aw runs next <id>` reports no runnable steps (exit 3). Furthermore, when `--workflow` is supplied, `_build_engine` never compares the loaded workflow's digest against the header's `workflow_digest`. Backlog `sflov4`.
 
-- 2026-10-14 draft (antigravity): created.
+## Scope
+
+(1) In `agent_workflows/run_cli.py`, add `WORKFLOW_FILENAME = "workflow.json"` and `_workflow_digest(workflow)`, have `_run_init` persist the canonical workflow JSON to `ledger_file.parent / WORKFLOW_FILENAME` alongside `ledger.jsonl`, and update `_load_workflow_arg(args, ledger_file=None)` to fall back to `ledger_file.parent / WORKFLOW_FILENAME` when `--workflow` is not supplied. (2) In `agent_workflows/run_cli.py` inside `_build_engine`, verify that any workflow loaded from `--workflow` or from the persisted `workflow.json` matches the `kind: "run"` header's `workflow_digest`, refusing a mismatch with `EXIT_INVALID_INVOCATION` (exit 2). (3) Align the one hand-seeded `kind: "run"` fixture that the new check actually reaches (`tests/test_run_recovery_cli.py` `_run_record`, F-04) with its test workflow digest, and add behavioral coverage in `tests/test_run_init.py` and `tests/test_run_recovery_cli.py`. (4) Update the `--workflow` help text in `agent_workflows/cli.py`, the `aw run` exit-2 description in `docs/cli-output-contract.md` Section 3.1, and add a CHANGELOG line. OUT, each carried by its own plan in Set `runledger`: adding `aw run init` itself (`v47z9u`), amending spec `25kzda` (`9epp40`), adding ledger leaves to `LIVE_SAFE_LEAVES` (`g5s94t`), writing `requirement_set` / `verifier_decision` records (`um0twl`), and rendering ledger-only directories in the `aw runs` viewer (`3a3hh9`).
 
 ## Goal
 

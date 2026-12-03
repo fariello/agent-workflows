@@ -1,32 +1,19 @@
+---
+id: n0li9v
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/n0li9v.jsonl; use `aw show n0li9v`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Test that the fixture codemod refuses each static reason code
-
-- Date: 2026-11-09
-- Kind: child
-- Concern: The codemod must leave every site it cannot prove untouched and name why; the batch plans size their hand work by those refusal codes. `653ndz` E-04 case (d) asked for one fixture per refusal reason code inside an eight-group item; research `nj8zdp` guidance splits it into this plan, about three codes per item.
-- Scope: Part 3 of the round-3 split of `653ndz` (2026-11-09, research `nj8zdp` guidance): `653ndz` E-04 case (d) for the six static reason codes (E-11, E-12), plus the finishing item E-13. EXCLUDES: the `not-equivalent` code (apply-time, Order 173 case (g)); the tool (`y3uowx`); production code.
-- Scope-Paths: tests/test_fixture_codemod.py, tests/fixtures/fixture_codemod/**, .aw/records/plans/pending/20261109-metastore-216-n0li9v-test-that-the-fixture-codemod-refuses-each-static-reason-cod.ipd.md
-- Item-Dependencies: executed:9rgn2w, executed:g5hpbb, executed:tve77h, executed:xexn45, executed:j2xjtt
-- Status: executed
-- Readiness: go-pending-approval
-- Review-Depth: standard
-- From-Spec: 4sd62s
-- Work-Kind: feature
-- Priority: high
-- Blocks-Release: next
-- Set: metastore
-- Order: 216
-- Highest E allocated: 13
-- Author: opencode its_direct/pt3-claude-opus-5.5-1m-us
-- Id: n0li9v
 
 > Write and proofread this plan per the technical writing standard, `.aw/system/workflows/technical-writing/technical-writing.md` (`.agents/workflows/technical-writing/technical-writing.md` in a legacy-layout install), including requirement 12 (diagrams).
 
-## Workflow history
-- 2026-11-21 executed (aw agy run model=gemini-4-neon-high): aw agy run self-finalize: n0li9v verified (set metastore, attempt 1).
-- 2026-11-16 approved (aw set): status set to approved
-- 2026-11-14 reviewed (antigravity/claude-opus-5.5): plan-review APPROVE WITH REVISIONS APPLIED; PR-001..PR-005 FIXED
-- 2026-11-14 /plan-review (antigravity/claude-opus-5.5): APPROVE WITH REVISIONS APPLIED; PR-001..PR-005 FIXED; review record .aw/records/reviews/20261109-metastore-216-n0li9v-test-that-the-fixture-codemod-refuses-each-static-reason-cod.review.md
-- 2026-11-09 to-review (opencode its_direct/pt3-claude-opus-5.5-1m-us): split from 653ndz (round 3, research nj8zdp guidance).
+## Concern
+
+The codemod must leave every site it cannot prove untouched and name why; the batch plans size their hand work by those refusal codes. `653ndz` E-04 case (d) asked for one fixture per refusal reason code inside an eight-group item; research `nj8zdp` guidance splits it into this plan, about three codes per item.
+
+## Scope
+
+Part 3 of the round-3 split of `653ndz` (2026-11-09, research `nj8zdp` guidance): `653ndz` E-04 case (d) for the six static reason codes (E-11, E-12), plus the finishing item E-13. EXCLUDES: the `not-equivalent` code (apply-time, Order 173 case (g)); the tool (`y3uowx`); production code.
 
 ## Goal
 

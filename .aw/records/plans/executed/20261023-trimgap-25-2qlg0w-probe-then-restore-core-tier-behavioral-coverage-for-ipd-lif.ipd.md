@@ -1,29 +1,17 @@
+---
+id: 2qlg0w
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/2qlg0w.jsonl; use `aw show 2qlg0w`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Probe then restore core-tier behavioral coverage for ipd_lifecycle begin and finalize keys
 
-- Date: 2026-10-23
-- Kind: child
-- Concern: Backlog item `gcpj15` (Set `trimgap`, group 4 of the `wo21z5` `## Filing plan`) carries four production keys of `agent_workflows/ipd_lifecycle.py` that the `wo21z5` budget probe never measured (verdict `budget-exhausted` at 11130.81s): `_baseline_ambiguity`, `begin`, `_execution_cohesive_committed_paths` and `finalize_precheck`, all with operator `return-none`. Their control files were deleted by `19313eed` (`tests/test_begin_dirty_gate_scope.py`, `tests/test_finalize_exact_attribution.py`, `tests/test_finalize_scope_ownership.py`). Probing at authoring HEAD `5fc148a3` (F-01..F-03) shows all four `return-none` mutants SURVIVE the routine core tier (bare `python3 -m pytest`, the runner merge gate), and are killed only by non-core files that a routine run deselects. So a regression that made `begin` or `finalize_precheck` return nothing would pass the merge gate.
-- Scope: Add ONE new core-marked test module, `tests/test_ipd_lifecycle_restored_behavior.py`, holding eight behavioral tests mined verbatim (fixtures and bodies) from the three `19313eed^` control files: two per key, chosen because each pair alone kills that key's `return-none` mutant (F-04). Then re-probe all four keys under the core selection. EXCLUDES any production-code change; EXCLUDES restoring the three control files whole (core budget, F-05); EXCLUDES the `run_evidence.py` keys `_porcelain_paths`, `dirty_within`, `get_git_head` that share the `test_begin_dirty_gate_scope.py` control file (owned by backlog `i2g20d`); EXCLUDES `RunnerDeclaresTheExecutionBaselineTests::test_driver_begin_accepts_the_isolated_declaration` (it pins a signature through `inspect`, which `AGENTS.md` forbids).
-- Scope-Paths: tests/test_ipd_lifecycle_restored_behavior.py
-- Item-Dependencies: none
-- Status: executed
-- Readiness: go-pending-approval
-- Work-Kind: chore
-- Priority: low
-- From-Backlog: gcpj15
-- Set: trimgap
-- Order: 25
-- Highest E allocated: 04
-- Author: opencode
-- Id: 2qlg0w
+## Concern
 
-## Workflow history
-- 2026-10-24 executed (aw agy run model=Gemini-3.8-Flash-High): aw agy run self-finalize: 2qlg0w verified (set trimgap, attempt 1).
-- 2026-10-23 approved (aw set): status set to approved
-- 2026-10-23 reviewed (aw set): /plan-review (opencode/uri/its_direct/pt3-claude-opus-5.5-1m-us): APPROVE WITH REVISIONS APPLIED; PR-001..PR-006 fixed (ruff-safe import set, _commit_paths collision named, V-03 kill attribution, commit-then-probe, count bars and <base>, execution contract); swap demonstrated (F-08)
+Backlog item `gcpj15` (Set `trimgap`, group 4 of the `wo21z5` `## Filing plan`) carries four production keys of `agent_workflows/ipd_lifecycle.py` that the `wo21z5` budget probe never measured (verdict `budget-exhausted` at 11130.81s): `_baseline_ambiguity`, `begin`, `_execution_cohesive_committed_paths` and `finalize_precheck`, all with operator `return-none`. Their control files were deleted by `19313eed` (`tests/test_begin_dirty_gate_scope.py`, `tests/test_finalize_exact_attribution.py`, `tests/test_finalize_scope_ownership.py`). Probing at authoring HEAD `5fc148a3` (F-01..F-03) shows all four `return-none` mutants SURVIVE the routine core tier (bare `python3 -m pytest`, the runner merge gate), and are killed only by non-core files that a routine run deselects. So a regression that made `begin` or `finalize_precheck` return nothing would pass the merge gate.
 
-- 2026-10-23 to-review (opencode): authored from backlog `gcpj15`. Probed all four keys at HEAD `5fc148a3` under `-m core` (all `survived`), under existing non-core lifecycle files (all `killed`), and under two-test subsets of the `19313eed^` control files (all `killed`, `mutant_failing: 2`); measured bare core at `1675 passed ... 91.54s` with the budget already exceeded, which is why the restore is a minimal subset.
-- 2026-10-23 draft (opencode): created.
+## Scope
+
+Add ONE new core-marked test module, `tests/test_ipd_lifecycle_restored_behavior.py`, holding eight behavioral tests mined verbatim (fixtures and bodies) from the three `19313eed^` control files: two per key, chosen because each pair alone kills that key's `return-none` mutant (F-04). Then re-probe all four keys under the core selection. EXCLUDES any production-code change; EXCLUDES restoring the three control files whole (core budget, F-05); EXCLUDES the `run_evidence.py` keys `_porcelain_paths`, `dirty_within`, `get_git_head` that share the `test_begin_dirty_gate_scope.py` control file (owned by backlog `i2g20d`); EXCLUDES `RunnerDeclaresTheExecutionBaselineTests::test_driver_begin_accepts_the_isolated_declaration` (it pins a signature through `inspect`, which `AGENTS.md` forbids).
 
 ## Goal
 

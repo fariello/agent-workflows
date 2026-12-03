@@ -1,14 +1,8 @@
-- Id: hz28uy
-- Status: done
-- Set: gradguard
-- Priority: low
-- Work-Kind: bug
-- Summary: graduation-view rule prohibition matches the bare words graduation and duplicate, rejecting unrelated rules with a misdiagnosing message
-
-## Workflow history
-- 2026-09-25 done (aw set): OBSOLETE at 877545fc, closed during graduate-top10 triage: moot: guard test removed in 19313eed
-- 2026-09-23 created (aw backlog): graduation-view rule prohibition matches the bare words graduation and duplicate, rejecting unrelated rules with a misdiagnosing message
-
+---
+id: hz28uy
+status: done
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/hz28uy.jsonl; use `aw show hz28uy`; agents read .aw/AGENT_QUICKSTART.md -->
 Found while executing plan `bwgyum`, which had to RENAME a correct new rule to get past this guard.
 
 WHAT IT IS. `tests/test_graduation_view.py::NoUniquenessRuleTests::test_no_check_rule_was_registered_for_this_view`
@@ -35,3 +29,7 @@ finding is a defect in the guard.
 POSSIBLE FIX DIRECTION (not designed here). Assert the prohibition against what it actually means: no rule
 that COUNTS artifacts per source. For example pin the specific forbidden ids, or scope the keyword match to
 ids in the graduation-view family, so an unrelated rule using a common word is not collateral.
+
+## Summary
+
+graduation-view rule prohibition matches the bare words graduation and duplicate, rejecting unrelated rules with a misdiagnosing message

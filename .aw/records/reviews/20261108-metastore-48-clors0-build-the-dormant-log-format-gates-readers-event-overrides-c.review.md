@@ -1,10 +1,9 @@
+---
+subject: clors0
+subject_type: ipd
+---
+<!-- aw-managed: review metadata lives in .aw/records/meta/clors0.jsonl; use aw show clors0; agents read .aw/AGENT_QUICKSTART.md -->
 # Review findings: plan clors0
-
-- Subject-Id: clors0
-- Subject-Type: ipd
-- Reviewed-At: 2026-11-14
-- Reviewer: antigravity/gemini-3.8-flash
-- Verdict: APPROVE WITH REVISIONS APPLIED
 
 ## Round 1
 

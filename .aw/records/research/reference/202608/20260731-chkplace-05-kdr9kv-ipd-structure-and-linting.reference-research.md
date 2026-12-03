@@ -1,26 +1,22 @@
 ---
 id: kdr9kv
-created: 20260802
-set: chkplace
-order: 05
-topic: []
-model:
-kind: reference-research
 status: reference
-outcome: adopted
-summary: Migrated from 20260731-chkplace-05-kdr9kv-ipd-structure-and-linting.reference-research.md.
-consumed-by: []
 ---
+<!-- aw-managed: metadata lives in .aw/records/meta/kdr9kv.jsonl; use `aw show kdr9kv`; agents read .aw/AGENT_QUICKSTART.md -->
 # Specification: IPD structure, stable E-*/V-* mapping, lifecycle state, and deterministic linting
 
 - Date: 2026-08-02
 - Status: DRAFT for maintainer approval; not yet an approved convention
-- Supersedes for review: `20260802-1904-01-ipd-structure-and-linting.spec.md`
+- Supersedes for review: `20260802-wq0s7h-01-wq0s7h-ipd-structure-and-linting.spec.md`
 - Origin: checklist-placement and instruction-audit research study
 - Implementation state: no IPD has executed against this specification
 - Scope: new and nonterminal Implementation Plan Documents (IPDs); legacy terminal IPDs are grandfathered as defined in Section 12
 
 Evidence base: `.agents/docs/research/20260731-checklist-placement/`, containing three independent model reports and a consolidated reconciliation. This specification adopts the study's high-confidence recommendations and makes additional engineering decisions needed to produce an implementable, deterministic contract.
+
+## Summary
+
+Migrated from 20260731-chkplace-05-kdr9kv-ipd-structure-and-linting.reference-research.md.
 
 ## 1. Purpose and problem statement
 

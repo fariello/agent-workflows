@@ -1,23 +1,17 @@
+---
+id: 1fpmg7
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/1fpmg7.jsonl; use `aw show 1fpmg7`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: rewrite terse and jargon help strings
 
-- Date: 2026-08-18
-- Kind: child
-- Concern: awhelp Order 01 (spec 20260818-1525-01 goal G6; TODO items 4, 10, 13, 14, 29, 31). The `aw` help text is written for the maintainer, not for a layperson OR a coding agent. Many entries in the `_DESCRIPTIONS` dict (cli.py:36-323) and several short inline `help=` lines use unexplained jargon: "Owner verbs", "durability", "backend", "drift", "fail closed", "clustering filename grammar", without ever saying WHAT the verb is for, WHERE the records live, or giving a concrete example. The `--phase` flag on `ipd lint` (cli.py:698-702) just lists five phase names with no gloss of what each phase checks, even though those semantics are pinned in code (ipd_lint.py:589-669). This Order rewrites the terse/jargon strings so BOTH a first-time human and a non-TTY coding agent can understand each verb, and expands the `--phase` help with a one-line gloss per phase. Text-only: no behavior change.
-- Scope: `agent_workflows/cli.py` (the `_DESCRIPTIONS` dict entries for storage cli.py:179-214, project cli.py:162-166, backlog cli.py:259-279, ipd/show cli.py:89-100 + cli.py:240-243; the `--phase` help at cli.py:698-702; the terse short `help=` at backlog check cli.py:1481 and siblings) plus a new test `tests/test_help_text.py`. IN: clearer, jargon-defined, example-bearing help strings for the listed verbs; a per-phase gloss on `--phase`; a test asserting the new strings appear in `--help` and that banned-terse phrases are gone. OUT: the verbose top-level epilog + arg-hungry examples (awhelp Order 02); `--json`/exit-code documentation (awhelp Order 03); any change to what the verbs DO (routing/dispatch untouched); the new-verb command surface (Set awcmdsurf).
-- Status: executed
-- Set: awhelp
-- Order: 1
-- Highest E allocated: 04
-- Author: opencode Opus 4.8 (its_direct/pt3-claude-opus-4.8-1m-us)
-- Id: 1fpmg7
+## Concern
 
-## Workflow history
+awhelp Order 01 (spec 20260818-syhlhc-01 goal G6; TODO items 4, 10, 13, 14, 29, 31). The `aw` help text is written for the maintainer, not for a layperson OR a coding agent. Many entries in the `_DESCRIPTIONS` dict (cli.py:36-323) and several short inline `help=` lines use unexplained jargon: "Owner verbs", "durability", "backend", "drift", "fail closed", "clustering filename grammar", without ever saying WHAT the verb is for, WHERE the records live, or giving a concrete example. The `--phase` flag on `ipd lint` (cli.py:698-702) just lists five phase names with no gloss of what each phase checks, even though those semantics are pinned in code (ipd_lint.py:589-669). This Order rewrites the terse/jargon strings so BOTH a first-time human and a non-TTY coding agent can understand each verb, and expands the `--phase` help with a one-line gloss per phase. Text-only: no behavior change.
 
-- 2026-08-18 draft (opencode Opus 4.8 (its_direct/pt3-claude-opus-4.8-1m-us)): created.
-- 2026-08-18 authored (opencode Opus 4.8): Medium-grade from TODO items 4,10,13,14,29,31 (Set awhelp).
-- 2026-08-18 to-review (opencode Opus 4.8): authored + lint-conforming; advanced draft->to-review (readiness, not a review).
-- 2026-08-18 /plan-review (opencode Opus 4.8, RIGOROUS): APPROVE. Help-string rewrites at verified anchors (_DESCRIPTIONS, --phase semantics ipd_lint.py:589-669); text-only, named test; no findings.
-- 2026-08-18 executed (opencode Opus 4.8): E-01..E-04 performed, V pass; plainer help text (jargon defined, locations named, --phase gloss); full serial suite 1124 passed 1 skipped.
+## Scope
+
+`agent_workflows/cli.py` (the `_DESCRIPTIONS` dict entries for storage cli.py:179-214, project cli.py:162-166, backlog cli.py:259-279, ipd/show cli.py:89-100 + cli.py:240-243; the `--phase` help at cli.py:698-702; the terse short `help=` at backlog check cli.py:1481 and siblings) plus a new test `tests/test_help_text.py`. IN: clearer, jargon-defined, example-bearing help strings for the listed verbs; a per-phase gloss on `--phase`; a test asserting the new strings appear in `--help` and that banned-terse phrases are gone. OUT: the verbose top-level epilog + arg-hungry examples (awhelp Order 02); `--json`/exit-code documentation (awhelp Order 03); any change to what the verbs DO (routing/dispatch untouched); the new-verb command surface (Set awcmdsurf).
 
 ## Goal
 
@@ -152,7 +146,7 @@ the records live, end with a concrete `aw ...` example). Keep every string a val
 
 ## Spec / documentation sync
 
-Implements spec 20260818-1525-01 goal G6's readability intent for the existing surface. No AGENTS.md change. No spec status transition (the Set orchestrator advances the spec).
+Implements spec 20260818-syhlhc-01 goal G6's readability intent for the existing surface. No AGENTS.md change. No spec status transition (the Set orchestrator advances the spec).
 
 ## Open questions
 
@@ -195,4 +189,4 @@ performs each E exactly as written, verifies each V with pasted evidence, commit
 paths (`agent_workflows/cli.py` and `tests/test_help_text.py`) path-scoped (never `git add -A`), and
 never pushes. Transition to executed only after `aw ipd lint --phase pre-transition` conforms and every V
 is `pass`. First Order of Set awhelp; independent of Orders 02/03 (all three are text-only). On Set
-completion the orchestrator advances spec 20260818-1525-01 accordingly.
+completion the orchestrator advances spec 20260818-syhlhc-01 accordingly.

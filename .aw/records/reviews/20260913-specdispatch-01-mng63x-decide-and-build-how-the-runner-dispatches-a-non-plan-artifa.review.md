@@ -1,10 +1,9 @@
+---
+subject: mng63x
+subject_type: ipd
+---
+<!-- aw-managed: review metadata lives in .aw/records/meta/mng63x.jsonl; use aw show mng63x; agents read .aw/AGENT_QUICKSTART.md -->
 # Review: decide and build how the runner dispatches a non-plan artifact, child mng63x (Set specdispatch)
-
-- Subject-Id: mng63x
-- Subject-Type: ipd
-- Reviewed-At: 2026-09-13
-- Reviewer: opencode its_direct/pt3-claude-opus-5-1m-us
-- Verdict: REVIEWED - OPEN QUESTIONS
 
 ## Round 1
 

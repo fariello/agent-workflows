@@ -1,16 +1,8 @@
-- Id: f2u4l0
-- Status: done
-- Graduated-To: wkthid6
-- Set: promptid6
-- Priority: low
-- Work-Kind: chore
-- Summary: Roadmaps, releases and walkthroughs still carry no id6, so the uniform artifact grammar has three remaining holdouts
-
-## Workflow history
-- 2026-09-27 set (aw backlog): closed by aw oc run: IPD nrqo90 executed (every IPD carrier is executed and this run executed .aw/records/plans/executed/20260926-wkthid6-01-nrqo90-mint-a-walkthrough-s-own-id6-in-write-walkthrough-add-the-wa.ipd.md); evidence .aw/records/plans/executed/20260926-wkthid6-01-nrqo90-mint-a-walkthrough-s-own-id6-in-write-walkthrough-add-the-wa.ipd.md
-- 2026-09-26 graduated (aw set): Graduated 2026-09-26 into to-review plan Set wkthid6 (commit 2c7068ca).
-- 2026-09-23 created (aw backlog): Roadmaps, releases and walkthroughs still carry no id6, so the uniform artifact grammar has three remaining holdouts
-
+---
+id: f2u4l0
+status: done
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/f2u4l0.jsonl; use `aw show f2u4l0`; agents read .aw/AGENT_QUICKSTART.md -->
 DEFERRED BY IPD ubac5n (promptid6). AGENTS.md states ONE uniform artifact-naming grammar, YYYYMMDD-<setid>-NN-<id6>-<slug>.<type>.md. Four types had not adopted it; ubac5n moved PROMPTS (following ha55fi, which moved specs), leaving three.
 
 WHAT IS LEFT, per agent_workflows/artifact_naming.py's id6-less enumeration (now naming exactly these three): roadmaps, releases, walkthroughs.
@@ -24,3 +16,7 @@ THE SHAPE IS NOW ESTABLISHED TWICE (ha55fi for specs, ubac5n for prompts) and is
 ONE BLOCKER TO RESOLVE FIRST for walkthroughs and roadmaps: see backlog a88210. The shared '- Id:' injector anchors the bullet under the H1 when a file has no Status/Date bullet, and many walkthroughs/roadmaps have none, so --to-id6 would write metadata into their body. Fix that before converting either type.
 
 ALSO NOTE walkthroughs have an extra rule: DECISIONS D140 says a walkthrough's filename identity slot must be its OWN id6 and must NOT reuse the id6 of the plan it documents (the link is the Target-Id: field), enforced by check.id6-identity-slot.
+
+## Summary
+
+Roadmaps, releases and walkthroughs still carry no id6, so the uniform artifact grammar has three remaining holdouts

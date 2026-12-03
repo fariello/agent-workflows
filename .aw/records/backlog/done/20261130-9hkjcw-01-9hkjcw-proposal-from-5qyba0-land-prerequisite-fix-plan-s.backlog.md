@@ -1,18 +1,13 @@
-- Id: 9hkjcw
-- Status: done
-- Close-Evidence: .aw/records/plans/executed/20261130-metastore-345-3xpxrk-honor-m0001-marker-in-status-untooled-gate-preserve-file-mod.ipd.md
-- Set: 9hkjcw
-- Work-Kind: feature
-- Priority: high
-- Summary: Proposal from 5qyba0: Land prerequisite fix plan(s) for blnx50 (allow explicitly
-- Short-Description: Proposal from 5qyba0: Land prerequisite fix plan(s) for blnx50 (allow explicitly
-- Blocks-Release: next
-
+---
+id: 9hkjcw
+status: done
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/9hkjcw.jsonl; use `aw show 9hkjcw`; agents read .aw/AGENT_QUICKSTART.md -->
 > Write and proofread this backlog item per the technical writing standard, `.aw/system/workflows/technical-writing/technical-writing.md` (`.agents/workflows/technical-writing/technical-writing.md` in a legacy-layout install), including requirement 12 (diagrams).
 
-## Workflow history
-- 2026-12-03 done (aw set): Superseded and completed by executed Orders 341-345 (0p4b6x, wej4v0, n8c11t, i1gsan, 3xpxrk) and i7wzcf
-- 2026-12-01 created (aw backlog): Proposal from 5qyba0: Land prerequisite fix plan(s) for blnx50 (allow explicitly
+## Summary
+
+Proposal from 5qyba0: Land prerequisite fix plan(s) for blnx50 (allow explicitly
 
 ## Agent Proposal from 5qyba0
 

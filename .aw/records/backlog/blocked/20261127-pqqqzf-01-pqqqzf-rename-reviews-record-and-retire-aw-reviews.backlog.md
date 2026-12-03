@@ -1,18 +1,13 @@
-- Id: pqqqzf
-- Status: blocked
-- Set: pqqqzf
-- Work-Kind: followup
-- Priority: medium
-- Summary: Relocate and rename aw reviews record (for example to aw meta log-review) and remove top-level aw reviews before 2.0.0
-- Short-Description: Relocate and rename aw reviews record (for example to aw meta log-review) and remove top-level aw reviews before 2.0.0
-- Blocks-Release: f33nrj
-- Gate-Kind: artifact
-- Gate-Ref: cxxmyv
-
+---
+id: pqqqzf
+status: blocked
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/pqqqzf.jsonl; use `aw show pqqqzf`; agents read .aw/AGENT_QUICKSTART.md -->
 > Write and proofread this backlog item per the technical writing standard, `.aw/system/workflows/technical-writing/technical-writing.md` (`.agents/workflows/technical-writing/technical-writing.md` in a legacy-layout install), including requirement 12 (diagrams).
 
-## Workflow history
-- 2026-11-27 created (aw backlog): Filed during p06t7i review (g-2e41f7b9dfa2e5dc) so p06t7i can keep aw reviews record intact through the metastore cutover (cxxmyv) and retire top-level aw reviews cleanly before 2.0.0.
+## Summary
+
+Relocate and rename aw reviews record (for example to aw meta log-review) and remove top-level aw reviews before 2.0.0
 
 ## Problem
 

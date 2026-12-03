@@ -1,17 +1,8 @@
 ---
 id: i5gj61
-created: 20260905
-set: hostskill
-order: 03
-topic: []
-model: gemini31prodeepthink
-kind: research-report
 status: reference
-outcome: none-yet
-summary: research report: ai agent skill discovery and skill.md reliability
-consumed-by: []
 ---
-
+<!-- aw-managed: metadata lives in .aw/records/meta/i5gj61.jsonl; use `aw show i5gj61`; agents read .aw/AGENT_QUICKSTART.md -->
 <!-- aw-adopt: provenance -->
 > EXTERNAL PROVENANCE. This document was adopted from the gitignored `.aw/inbox/` raw-drop
 > lane on 20260920 by `aw adopt`. Original filename: `agent-skill-runtimes-research.gemini31prodeepthink.md`.
@@ -26,6 +17,10 @@ consumed-by: []
 This report documents the real, current behavior of AI coding-agent hosts that consume on-disk "skill" packages. Findings are drawn directly from primary sources (official documentation, standard specifications, and ecosystem changelogs) as of September 2026, directly evaluating the architectural decisions in your toolkit.
 
 ---
+
+## Summary
+
+research report: ai agent skill discovery and skill.md reliability
 
 ## Question 1: Which hosts actually discover skills, and from where?
 

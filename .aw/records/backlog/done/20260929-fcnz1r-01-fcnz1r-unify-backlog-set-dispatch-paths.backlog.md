@@ -1,18 +1,8 @@
-- Id: fcnz1r
-- Status: done
-- Graduated-To: setdispfork
-- Set: fcnz1r
-- Priority: medium
-- Work-Kind: chore
-- Summary: Unify the two aw backlog set dispatch paths so a behavior wired into one spelling cannot be missing from the other
-
-## Workflow history
-- 2026-10-26 done (aw set): 2026-10-25 spec audit: every carrier is executed (setdisp 63zo2f..7zb4ny and setdispfork 19fch9); both spellings of aw backlog set and aw specs set enter through one adapter into status_set. Spec wy9aru flagged implemented 2026-10-25.
-- 2026-10-12 graduated (aw backlog): graduated by run run-20261012T005617Z-2321742: 19fch9
-- 2026-10-06 open (aw set): 63zo2f returned to authoring: uncovered obligation: The bare suite pytest after the final child compared by name against baseline; re-run graduation to complete the handoff
-- 2026-10-01 graduated (aw backlog): graduated: 63zo2f, afdmn6, c6f6sj, m1jlwm, m94eht, vhiqo6
-- 2026-09-29 created (aw backlog): Unify the two aw backlog set dispatch paths so a behavior wired into one spelling cannot be missing from the other
-
+---
+id: fcnz1r
+status: done
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/fcnz1r.jsonl; use `aw show fcnz1r`; agents read .aw/AGENT_QUICKSTART.md -->
 Filed while authoring plan 47ttnv (backlog mawwlc), which named this as its under-scope and needs a durable carrier for it.
 
 ROOT CAUSE OF A RECURRING CLASS. 'aw backlog set' forks in cli.main on whether --status was PASSED: absent routes to status_set.run_set_command (the positional spelling), present routes to backlog.run_set. The two implement overlapping behavior separately, and the SAME class of defect has now been found on that fork THREE times:
@@ -25,3 +15,7 @@ Each was fixed by DUPLICATING the behavior into the second path, which is the co
 KNOWN CONSTRAINTS, so this is not mistaken for a small refactor: run_set_command is reached by five CLI surfaces (aw set, aw ipd set, aw prompts set, aw specs set bare, aw backlog set positional) plus work_cmd's 'aw finish' delegation, and is shared by plans, specs, prompts and research; the two paths differ in ways that are each deliberate and separately pinned (git_mv single staged rename vs atomic_write+unlink, history sidecar written by one and not the other, --gate-dir honored by one only, multi-selector batch semantics on one only). So this needs a spec-level decision about which behaviors are canonical before any code moves.
 
 Note 'aw specs set' carries the identical --status fork, so the same audit applies there.
+
+## Summary
+
+Unify the two aw backlog set dispatch paths so a behavior wired into one spelling cannot be missing from the other

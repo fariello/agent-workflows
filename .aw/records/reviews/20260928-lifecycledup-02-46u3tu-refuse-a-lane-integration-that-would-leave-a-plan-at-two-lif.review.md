@@ -1,10 +1,9 @@
+---
+subject: 46u3tu
+subject_type: ipd
+---
+<!-- aw-managed: review metadata lives in .aw/records/meta/46u3tu.jsonl; use aw show 46u3tu; agents read .aw/AGENT_QUICKSTART.md -->
 # Review findings: plan 46u3tu
-
-- Subject-Id: 46u3tu
-- Subject-Type: ipd
-- Reviewed-At: 2026-09-28
-- Reviewer: opencode/its_direct/pt3-claude-opus-5-1m-us
-- Verdict: APPROVE WITH REVISIONS APPLIED
 
 ## Round 1
 

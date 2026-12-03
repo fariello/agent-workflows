@@ -36,11 +36,8 @@ def temp_repo(tmp_path: Path) -> Path:
 
 
 def test_plans_backend_facts_preview_and_apply(temp_repo: Path):
-    pdir = temp_repo / ".aw/records/plans"
-    pdir.mkdir(parents=True, exist_ok=True)
-    plan_file = pdir / "20261001-eeiytw-01-abc123-demo.ipd.md"
-    plan_file.write_text(
-        RecordBuilder().plan(id6="abc123", set="eeiytw", order=1, text_only=True)
+    RecordBuilder(temp_repo).plan(
+        id6="abc123", set="eeiytw", order=1, when="2026-10-01", slug="demo"
     )
     subprocess.run(["git", "add", "."], cwd=temp_repo, check=True)
     subprocess.run(
@@ -62,10 +59,13 @@ def test_plans_backend_facts_preview_and_apply(temp_repo: Path):
     t_prev = res_prev.targets[0]
     assert t_prev.id6 == "abc123"
     assert t_prev.kind == "rename"
-    assert t_prev.old_path == ".aw/records/plans/20261001-eeiytw-01-abc123-demo.ipd.md"
+    assert (
+        t_prev.old_path
+        == ".aw/records/plans/pending/20261001-eeiytw-01-abc123-demo.ipd.md"
+    )
     assert (
         t_prev.new_path
-        == ".aw/records/plans/20261001-eeiytw-01-abc123-renamed-demo.ipd.md"
+        == ".aw/records/plans/pending/20261001-eeiytw-01-abc123-renamed-demo.ipd.md"
     )
     assert t_prev.detail == "-> 20261001-eeiytw-01-abc123-renamed-demo.ipd.md"
 
@@ -84,19 +84,19 @@ def test_plans_backend_facts_preview_and_apply(temp_repo: Path):
     t_apply = res_apply.targets[0]
     assert t_apply.id6 == "abc123"
     assert t_apply.kind == "rename"
-    assert t_apply.old_path == ".aw/records/plans/20261001-eeiytw-01-abc123-demo.ipd.md"
+    assert (
+        t_apply.old_path
+        == ".aw/records/plans/pending/20261001-eeiytw-01-abc123-demo.ipd.md"
+    )
     assert (
         t_apply.new_path
-        == ".aw/records/plans/20261001-eeiytw-01-abc123-renamed-demo.ipd.md"
+        == ".aw/records/plans/pending/20261001-eeiytw-01-abc123-renamed-demo.ipd.md"
     )
 
 
 def test_artifact_rename_backend_facts_preview_and_apply(temp_repo: Path):
-    sdir = temp_repo / ".aw/records/specs"
-    sdir.mkdir(parents=True, exist_ok=True)
-    spec_file = sdir / "20261001-abc123-01-abc123-demo.spec.md"
-    spec_file.write_text(
-        RecordBuilder().spec(id6="abc123", set="abc123", order=1, text_only=True)
+    RecordBuilder(temp_repo).spec(
+        id6="abc123", set="abc123", order=1, when="2026-10-01", slug="demo"
     )
     subprocess.run(["git", "add", "."], cwd=temp_repo, check=True)
     subprocess.run(
@@ -138,25 +138,20 @@ def test_artifact_rename_backend_facts_preview_and_apply(temp_repo: Path):
 
 
 def test_research_backend_facts_preview_and_apply(temp_repo: Path):
-    rdir = temp_repo / ".aw/records/research"
-    rdir.mkdir(parents=True, exist_ok=True)
-    res_file = rdir / "20261001-seta-01-r1id66-demo.findings.md"
-    res_file.write_text(
-        RecordBuilder().research(
-            id6="r1id66",
-            when="2026-10-01",
-            set="seta",
-            order=1,
-            topic=["testing"],
-            model="gpt5",
-            research_kind="findings",
-            status="active",
-            outcome="adopted",
-            summary="test",
-            consumed_by=[],
-            body="# Res\n",
-            text_only=True,
-        )
+    RecordBuilder(temp_repo).research(
+        id6="r1id66",
+        when="2026-10-01",
+        set="seta",
+        order=1,
+        slug="demo",
+        topic=["testing"],
+        model="gpt5",
+        research_kind="findings",
+        status="active",
+        outcome="adopted",
+        summary="test",
+        consumed_by=[],
+        body="# Res\n",
     )
     subprocess.run(["git", "add", "."], cwd=temp_repo, check=True)
     subprocess.run(
@@ -197,28 +192,27 @@ def test_research_backend_facts_preview_and_apply(temp_repo: Path):
 
 
 def test_research_mv_beside_drift_regenerates_no_manifest(temp_repo: Path):
+    cfg = temp_repo / ".aw/config/project.json"
+    cfg.parent.mkdir(parents=True, exist_ok=True)
+    cfg.write_text('{"metadata_schema": 2}\n', encoding="utf-8")
     rdir = temp_repo / ".aw/records/research"
-    rdir.mkdir(parents=True, exist_ok=True)
     # Valid doc to move
-    r1 = rdir / "20261001-seta-01-r1id66-demo.findings.md"
-    r1.write_text(
-        RecordBuilder().research(
-            id6="r1id66",
-            when="2026-10-01",
-            set="seta",
-            order=1,
-            topic=["testing"],
-            model="gpt5",
-            research_kind="findings",
-            status="active",
-            outcome="adopted",
-            summary="test",
-            consumed_by=[],
-            body="# Res\n",
-            text_only=True,
-        )
+    RecordBuilder(temp_repo).research(
+        id6="r1id66",
+        when="2026-10-01",
+        set="seta",
+        order=1,
+        slug="demo",
+        topic=["testing"],
+        model="gpt5",
+        research_kind="findings",
+        status="active",
+        outcome="adopted",
+        summary="test",
+        consumed_by=[],
+        body="# Res\n",
     )
-    # Drift doc: missing frontmatter block
+    # Drift doc: missing companion metadata log / frontmatter block
     r2 = rdir / "20261001-seta-02-r2id66-drift.findings.md"
     r2.write_text("# Drift doc with no frontmatter\n")
 
@@ -247,7 +241,7 @@ def test_research_mv_beside_drift_regenerates_no_manifest(temp_repo: Path):
         sorted(p for p in temp_repo.rglob("INDEX.*") if p.name.startswith("INDEX."))
         == []
     )
-    assert (rdir / "20261001-seta-01-r1id66-renamed-demo.findings.md").is_file()
+    assert (rdir / "20261001-seta-01-r1id66-renamed-demo.gpt5.findings.md").is_file()
     # The drift is still reported, by the checker that owns it.
     check = subprocess.run(
         [
@@ -269,25 +263,20 @@ def test_research_mv_beside_drift_regenerates_no_manifest(temp_repo: Path):
 
 
 def test_research_index_clean_no_drift_diagnostic(temp_repo: Path):
-    rdir = temp_repo / ".aw/records/research"
-    rdir.mkdir(parents=True, exist_ok=True)
-    r1 = rdir / "20261001-seta-01-r1id66-demo.findings.md"
-    r1.write_text(
-        RecordBuilder().research(
-            id6="r1id66",
-            when="2026-10-01",
-            set="seta",
-            order=1,
-            topic=["testing"],
-            model="gpt5",
-            research_kind="findings",
-            status="active",
-            outcome="adopted",
-            summary="test",
-            consumed_by=[],
-            body="# Res\n",
-            text_only=True,
-        )
+    RecordBuilder(temp_repo).research(
+        id6="r1id66",
+        when="2026-10-01",
+        set="seta",
+        order=1,
+        slug="demo",
+        topic=["testing"],
+        model="gpt5",
+        research_kind="findings",
+        status="active",
+        outcome="adopted",
+        summary="test",
+        consumed_by=[],
+        body="# Res\n",
     )
     subprocess.run(["git", "add", "."], cwd=temp_repo, check=True)
     subprocess.run(
@@ -312,11 +301,8 @@ def test_research_index_clean_no_drift_diagnostic(temp_repo: Path):
 
 
 def test_refusals_carry_diagnostics(temp_repo: Path):
-    pdir = temp_repo / ".aw/records/plans"
-    pdir.mkdir(parents=True, exist_ok=True)
-    f1 = pdir / "20261001-eeiytw-01-abc123-demo.ipd.md"
-    f1.write_text(
-        RecordBuilder().plan(id6="abc123", set="eeiytw", order=1, text_only=True)
+    RecordBuilder(temp_repo).plan(
+        id6="abc123", set="eeiytw", order=1, when="2026-10-01", slug="demo"
     )
     subprocess.run(["git", "add", "."], cwd=temp_repo, check=True)
     subprocess.run(
@@ -375,43 +361,29 @@ _NESTED_RESEARCH_INDEX_LINE = (
 
 
 def test_human_stdout_byte_identical(temp_repo: Path):
-    pdir = temp_repo / ".aw/records/plans"
-    pdir.mkdir(parents=True, exist_ok=True)
-    pf = pdir / "20261001-eeiytw-01-abc123-demo.ipd.md"
-    pf.write_text(
-        RecordBuilder().plan(id6="abc123", set="eeiytw", order=1, text_only=True)
+    RecordBuilder(temp_repo).plan(
+        id6="abc123", set="eeiytw", order=1, when="2026-10-01", slug="demo"
     )
-
-    sdir = temp_repo / ".aw/records/specs"
-    sdir.mkdir(parents=True, exist_ok=True)
-    sf1 = sdir / "20261001-abc123-01-abc123-demo.spec.md"
-    sf1.write_text(
-        RecordBuilder().spec(id6="abc123", set="abc123", order=1, text_only=True)
+    RecordBuilder(temp_repo).spec(
+        id6="s1id66", set="s1id66", order=1, when="2026-10-01", slug="demo"
     )
-    sf2 = sdir / "20261001-s2id66-01-s2id66-second.spec.md"
-    sf2.write_text(
-        RecordBuilder().spec(id6="s2id66", set="s2id66", order=1, text_only=True)
+    RecordBuilder(temp_repo).spec(
+        id6="s2id66", set="s2id66", order=1, when="2026-10-01", slug="second"
     )
-
-    rdir = temp_repo / ".aw/records/research"
-    rdir.mkdir(parents=True, exist_ok=True)
-    rf = rdir / "20261001-seta-01-r1id66-res.findings.md"
-    rf.write_text(
-        RecordBuilder().research(
-            id6="r1id66",
-            when="2026-10-01",
-            set="seta",
-            order=1,
-            topic=["slash-commands"],
-            model="reconciliation",
-            research_kind="findings",
-            status="active",
-            outcome="adopted",
-            summary="test",
-            consumed_by=[],
-            body="# Res\n",
-            text_only=True,
-        )
+    RecordBuilder(temp_repo).research(
+        id6="r1id66",
+        when="2026-10-01",
+        set="seta",
+        order=1,
+        slug="res",
+        topic=["slash-commands"],
+        model="reconciliation",
+        research_kind="findings",
+        status="active",
+        outcome="adopted",
+        summary="test",
+        consumed_by=[],
+        body="# Res\n",
     )
 
     subprocess.run(["git", "add", "."], cwd=temp_repo, check=True)
@@ -450,7 +422,7 @@ def test_human_stdout_byte_identical(temp_repo: Path):
         str(temp_repo),
     ]
     p2 = subprocess.run(cmd2, capture_output=True, text=True, check=True)
-    expected2 = "renamed .aw/records/plans/20261001-eeiytw-01-abc123-demo.ipd.md -> .aw/records/plans/20261001-eeiytw-01-abc123-renamed-demo.ipd.md\n"
+    expected2 = "renamed .aw/records/plans/pending/20261001-eeiytw-01-abc123-demo.ipd.md -> .aw/records/plans/pending/20261001-eeiytw-01-abc123-renamed-demo.ipd.md\n"
     assert p2.stdout == expected2
 
     # 3. group plans apply
@@ -479,7 +451,7 @@ def test_human_stdout_byte_identical(temp_repo: Path):
         "agent_workflows.cli",
         "rename",
         "specs",
-        "abc123",
+        "s1id66",
         "--slug",
         "renamed-spec",
         "--apply",
@@ -488,7 +460,7 @@ def test_human_stdout_byte_identical(temp_repo: Path):
         str(temp_repo),
     ]
     p4 = subprocess.run(cmd4, capture_output=True, text=True, check=True)
-    expected4 = "renamed .aw/records/specs/20261001-abc123-01-abc123-demo.spec.md -> .aw/records/specs/20261001-abc123-01-abc123-renamed-spec.spec.md\n"
+    expected4 = "renamed .aw/records/specs/draft/20261001-s1id66-01-s1id66-demo.spec.md -> .aw/records/specs/draft/20261001-s1id66-01-s1id66-renamed-spec.spec.md\n"
     assert p4.stdout == expected4
 
     # 5. group specs --rename apply
@@ -509,8 +481,8 @@ def test_human_stdout_byte_identical(temp_repo: Path):
     ]
     p5 = subprocess.run(cmd5, capture_output=True, text=True, check=True)
     expected5 = (
-        "renamed .aw/records/specs/20261001-s2id66-01-s2id66-second.spec.md -> .aw/records/specs/20261001-specgrp-01-s2id66-second.spec.md\n"
-        "set metadata Set: specgrp in .aw/records/specs/20261001-specgrp-01-s2id66-second.spec.md\n"
+        "renamed .aw/records/specs/draft/20261001-s2id66-01-s2id66-second.spec.md -> .aw/records/specs/draft/20261001-specgrp-01-s2id66-second.spec.md\n"
+        "set Set: specgrp in .aw/records/meta/s2id66.jsonl\n"
     )
     assert p5.stdout == expected5
 
@@ -531,8 +503,8 @@ def test_human_stdout_byte_identical(temp_repo: Path):
     ]
     p6 = subprocess.run(cmd6, capture_output=True, text=True, check=True)
     expected6 = (
-        "renamed .aw/records/research/20261001-seta-01-r1id66-res.findings.md -> .aw/records/research/20261001-seta-01-r1id66-renamed-res.findings.md\n"
-        "set metadata set/order/kind in .aw/records/research/20261001-seta-01-r1id66-renamed-res.findings.md\n"
+        "renamed .aw/records/research/20261001-seta-01-r1id66-res.reconciliation.findings.md -> .aw/records/research/20261001-seta-01-r1id66-renamed-res.reconciliation.findings.md\n"
+        "set metadata set/order/model/kind in .aw/records/research/20261001-seta-01-r1id66-renamed-res.reconciliation.findings.md\n"
     )
     assert p6.stdout == expected6
 
@@ -543,11 +515,8 @@ def test_human_stdout_byte_identical(temp_repo: Path):
 
 
 def test_self_commit_path_set_unchanged(temp_repo: Path):
-    pdir = temp_repo / ".aw/records/plans"
-    pdir.mkdir(parents=True, exist_ok=True)
-    f1 = pdir / "20261001-eeiytw-01-abc123-demo.ipd.md"
-    f1.write_text(
-        RecordBuilder().plan(id6="abc123", set="eeiytw", order=1, text_only=True)
+    RecordBuilder(temp_repo).plan(
+        id6="abc123", set="eeiytw", order=1, when="2026-10-01", slug="demo"
     )
     subprocess.run(["git", "add", "."], cwd=temp_repo, check=True)
     subprocess.run(
@@ -570,7 +539,10 @@ def test_self_commit_path_set_unchanged(temp_repo: Path):
     ]
     res = subprocess.run(cmd, capture_output=True, text=True, check=True)
     assert "Committed 2 path(s)" in res.stdout
-    assert ".aw/records/plans/20261001-eeiytw-01-abc123-demo.ipd.md" in res.stdout
     assert (
-        ".aw/records/plans/20261001-eeiytw-01-abc123-renamed-demo.ipd.md" in res.stdout
+        ".aw/records/plans/pending/20261001-eeiytw-01-abc123-demo.ipd.md" in res.stdout
+    )
+    assert (
+        ".aw/records/plans/pending/20261001-eeiytw-01-abc123-renamed-demo.ipd.md"
+        in res.stdout
     )

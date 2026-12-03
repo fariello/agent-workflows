@@ -1,10 +1,9 @@
+---
+subject: 1fzist
+subject_type: ipd
+---
+<!-- aw-managed: review metadata lives in .aw/records/meta/1fzist.jsonl; use aw show 1fzist; agents read .aw/AGENT_QUICKSTART.md -->
 # Review: Refuse a finalize against a plan path the runner knows may be stale
-
-- Subject-Id: 1fzist
-- Subject-Type: ipd
-- Reviewed-At: 2026-09-30
-- Reviewer: opencode its_direct/pt3-claude-opus-5-1m-us
-- Verdict: APPROVE WITH REVISIONS APPLIED
 
 ## Round 1
 

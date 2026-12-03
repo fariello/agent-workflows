@@ -1,29 +1,17 @@
+---
+id: xssw86
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/xssw86.jsonl; use `aw show xssw86`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Restore behavioral coverage that the suite exit code, not the failing-test list, decides integration
 
-- Date: 2026-10-14
-- Kind: child
-- Concern: The property that the post-merge suite's EXIT CODE (not its parsed failing-test list) is the authority on integration, so a red suite with an EMPTY failing list never integrates (the `32ij2j` inversion), lost its only behavioral guard when `tests/test_suite_adjudication.py::TheExitCodeIsTheAuthorityAndNotTheList` was deleted in `19313eed` (yuhl6o sites S-18, S-22, S-23, S-24, all RETIRE-UNGUARDED). Nothing now asserts it for `integration_is_earned`, `new_failures_since_baseline`, or `unattributed_merged_failures`.
-- Scope: Add one new behavior-only test module, `tests/test_suite_exit_code_authority.py`, that calls the real `integration_is_earned` (both hosts), `gate_answer_is_warranted`, `SuiteCheckResult.failing_text`/`gate_answer_question`, `new_failures_since_baseline`, and `unattributed_merged_failures` and asserts their returned verdicts; then repoint the four `runner_shared.py` comments that cite the deleted guard as "no live guard currently asserts this" to the new module (comment and docstring text only; no behavior change).
-- Scope-Paths: tests/test_suite_exit_code_authority.py, agent_workflows/runner_shared.py
-- Item-Dependencies: none
-- Status: executed
-- Readiness: go-pending-approval
-- Work-Kind: chore
-- Priority: low
-- From-Backlog: jgpts7
-- Set: jgpts7
-- Order: 1
-- Highest E allocated: 05
-- Author: OpenCode Claude Opus
-- Id: xssw86
+## Concern
 
-## Workflow history
-- 2026-10-16 executed (aw agy run model=Gemini-3.8-Flash-High): aw agy run self-finalize: xssw86 verified (set jgpts7, attempt 1).
-- 2026-10-15 approved (aw set): status set to approved
-- 2026-10-15 reviewed (aw set): /plan-review (opencode/its_direct/pt3-claude-opus-5.5-1m-us): APPROVE WITH REVISIONS APPLIED; PR-001..PR-006 fixed
+The property that the post-merge suite's EXIT CODE (not its parsed failing-test list) is the authority on integration, so a red suite with an EMPTY failing list never integrates (the `32ij2j` inversion), lost its only behavioral guard when `tests/test_suite_adjudication.py::TheExitCodeIsTheAuthorityAndNotTheList` was deleted in `19313eed` (yuhl6o sites S-18, S-22, S-23, S-24, all RETIRE-UNGUARDED). Nothing now asserts it for `integration_is_earned`, `new_failures_since_baseline`, or `unattributed_merged_failures`.
 
-- 2026-10-14 draft (OpenCode Claude Opus): created.
-- 2026-10-14 to-review (OpenCode Claude Opus): authored from backlog `jgpts7`; Step 0 evidence gathered (including a throwaway probe of every restored property against current code); ready for `/plan-review`.
+## Scope
+
+Add one new behavior-only test module, `tests/test_suite_exit_code_authority.py`, that calls the real `integration_is_earned` (both hosts), `gate_answer_is_warranted`, `SuiteCheckResult.failing_text`/`gate_answer_question`, `new_failures_since_baseline`, and `unattributed_merged_failures` and asserts their returned verdicts; then repoint the four `runner_shared.py` comments that cite the deleted guard as "no live guard currently asserts this" to the new module (comment and docstring text only; no behavior change).
 
 ## Goal
 

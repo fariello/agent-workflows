@@ -1,25 +1,17 @@
+---
+id: 2h7777
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/2h7777.jsonl; use `aw show 2h7777`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Exec Set Workflow Skill Shims and Conformance Tests
 
-- Date: 2026-08-23
-- Kind: child
-- Concern: Make autonomous Set execution discoverable, portable, understandable, and regression-proof.
-- Scope: Canonical `/exec-set` workflow, thin skill/shims, CLI UX, examples, lifecycle wording, conformance, security, and release readiness.
-- Scope-Paths: grandfathered
-- Status: executed
-- Set: execset
-- Order: 5
-- Highest E allocated: 03
-- Author: OpenAI GPT 5.6 Sol
-- Id: 2h7777
+## Concern
 
-## Workflow history
-- 2026-08-24 executed (opencode its_direct/pt3-claude-opus-4.8-1m-us (ipdrunner run-20260824T150827Z-2301181)): execset Order 05: /exec-set workflow, run inspection commands (decisions/questions), execute-set --resume, and conformance tests
-- 2026-08-24 approved (aw set, --by-human): status set to approved
-- 2026-08-23 /plan-review focused (opencode its_direct/pt3-claude-opus-4.8-1m-us): APPROVE WITH REVISIONS APPLIED; PR-001 (help advertised nonexistent commands - aw run questions/decisions, --max-parallel, execute-set --resume; E-02 must own or trim), PR-002 (lifecycle-wording overlap with Order 02 - inherit, do not re-author the shared always-loaded surface), PR-003 (skill-generation-into-installer wiring is net-new), PR-004 (manifest-row registration mechanism clarified). V-02 strengthened.
-- 2026-08-23 /plan-review (opencode its_direct/pt3-claude-opus-4.8-1m-us): APPROVE WITH REVISIONS APPLIED; no plan-specific finding (reviewed as Set evidence; conforms).
-- 2026-08-23 to-review (aw set): Authored from current runtime, lifecycle, isolation, and cross-host capability research; ready for plan review.
+Make autonomous Set execution discoverable, portable, understandable, and regression-proof.
 
-- 2026-08-23 draft (OpenAI GPT 5.6 Sol): created as the packaging and proof tail of the Set.
+## Scope
+
+Canonical `/exec-set` workflow, thin skill/shims, CLI UX, examples, lifecycle wording, conformance, security, and release readiness.
 
 ## Goal
 
@@ -99,7 +91,7 @@ Forward-test the skill on realistic Sets using fresh agents; run all focused/uni
 
 Update workflow index, README/getting-started/list-workflows, CLI help, contributor command checklist, lifecycle/template wording, generated skills/shims, and evidence-derived support matrix.
 
-CROSS-PLAN COORDINATION (verified): the child-`STOP`-containment / "deferred work cannot be reported executed" wording lives on the SHARED, always-loaded surfaces `.aw/system/workflows/ipd-lifecycle/ipd-lifecycle.md:20`, `.aw/records/specs/20260726-1340-01-ipd-spec.spec.md:35`, and the generated AGENTS block `agent_workflows/engine.py:1138-1148` - and Order 02 (`3m4e54`) already OWNS the substantive semantic change there (its Spec-sync claims those exact lines). Because this Order runs after 01-04, it MUST INHERIT Order 02's wording and confine itself to the exec-set workflow/skill/TEMPLATE surface (new `.aw/system/workflows/exec-set/`, generated skills/shims, README/index rows); it MUST NOT re-author the shared lifecycle/spec/always-loaded text Order 02 changed (avoid divergent phrasing on an always-loaded surface). Verified doc-sync targets that DO exist: `.aw/system/workflows/index.md` manifest, `README.md:150-160` workflow table, `/list-workflows` (a workflow, not a CLI verb), `CONTRIBUTING.md:14-30` doc-sync checklist, `getting-started`.
+CROSS-PLAN COORDINATION (verified): the child-`STOP`-containment / "deferred work cannot be reported executed" wording lives on the SHARED, always-loaded surfaces `.aw/system/workflows/ipd-lifecycle/ipd-lifecycle.md:20`, `.aw/records/specs/20260726-rhchfc-01-rhchfc-ipd-spec.spec.md:35`, and the generated AGENTS block `agent_workflows/engine.py:1138-1148` - and Order 02 (`3m4e54`) already OWNS the substantive semantic change there (its Spec-sync claims those exact lines). Because this Order runs after 01-04, it MUST INHERIT Order 02's wording and confine itself to the exec-set workflow/skill/TEMPLATE surface (new `.aw/system/workflows/exec-set/`, generated skills/shims, README/index rows); it MUST NOT re-author the shared lifecycle/spec/always-loaded text Order 02 changed (avoid divergent phrasing on an always-loaded surface). Verified doc-sync targets that DO exist: `.aw/system/workflows/index.md` manifest, `README.md:150-160` workflow table, `/list-workflows` (a workflow, not a CLI verb), `CONTRIBUTING.md:14-30` doc-sync checklist, `getting-started`.
 
 ## Open questions
 

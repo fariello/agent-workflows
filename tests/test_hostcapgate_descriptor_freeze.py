@@ -87,14 +87,50 @@ class HostCapGateDescriptorFreezeTests(unittest.TestCase):
             ):
                 subprocess.run(cmd, cwd=repo_root, check=True)
 
-            pending = repo_root / ".aw" / "records" / "plans" / "pending"
-            pending.mkdir(parents=True, exist_ok=True)
-            plan_file = pending / "20261003-test-01-tst001-sample.ipd.md"
-            from tests.test_oc_runipd import _CONFORMING_PLAN
+            from tests.record_builder import RecordBuilder
 
-            plan_file.write_text(
-                _CONFORMING_PLAN.format(id6="tst001"),
-                encoding="utf-8",
+            _ = Path(
+                RecordBuilder(repo_root).plan(
+                    id6="tst001",
+                    title="Demo self-finalize",
+                    slug="sample",
+                    when="2026-10-03",
+                    plan_role="child",
+                    set="test",
+                    order=1,
+                    status="approved",
+                    approval="2026-10-03, recorded via aw ipd set: status set to approved",
+                    readiness="go",
+                    scope_paths="src/",
+                    item_dependencies="none",
+                    priority="medium",
+                    work_kind="chore",
+                    author="test",
+                    highest_e_allocated="01",
+                    raw_fields={"Concern": "demo concern.", "Scope": "demo scope."},
+                    body=(
+                        "## Goal\nDemo goal sentence.\n\n"
+                        "## Detailed Implementation Checklist (TODO)\n"
+                        "- [x] E-01 Create the demo file.\n"
+                        "  - Depends on: none\n"
+                        "  - Expected outcome: the demo file exists.\n"
+                        "  - Execution state: performed\n\n"
+                        "## Project conventions discovered (Step 0)\n- demo convention.\n\n"
+                        "## Findings\ndemo findings.\n\n"
+                        "## Proposed changes (ordered, validatable)\n1. src/demo.txt: create it.\n\n"
+                        "## Deferred / out of scope (with reason)\nnone.\n\n"
+                        "## Scope check\n- Over-scope: none.\n- Under-scope: none.\n\n"
+                        "## Required tests / validation\nManual check.\n\n"
+                        "## Spec / documentation sync\nN/A.\n\n"
+                        "## Open questions\nNone.\n\n"
+                        "## Validation and cross-check (verify before reporting done)\n"
+                        "- [x] V-01 validates E-01\n"
+                        "  - Required evidence: check.\n"
+                        "  - Observed evidence: verified.\n"
+                        "  - Result: pass\n\n"
+                        "## Approval and execution gate\n- Size assessment: standard\n"
+                    ),
+                )
             )
             subprocess.run(["git", "add", "-A"], cwd=repo_root, check=True)
             subprocess.run(

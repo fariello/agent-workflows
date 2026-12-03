@@ -1,32 +1,23 @@
+---
+id: mi4s9f
+status: not-executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/mi4s9f.jsonl; use `aw show mi4s9f`; agents read .aw/AGENT_QUICKSTART.md -->
 RETIRED 2026-09-26: maintainer decided against any prompt-purity gate (phrase lists miss new wordings and flag innocent text; existing instructions already prevent the problem, 0 violations in the 7 prompts written since 2026-08-20); no replacement.
 
-# IPD: Implement aw prompts check, the prompt-purity lint of approved spec 20260808-1958-01
+# IPD: Implement aw prompts check, the prompt-purity lint of approved spec 20260808-dwlyjq-01
 
-- Date: 2026-09-26
-- Kind: child
-- Concern: Approved spec `20260808-1958-01-prompt-purity-lint` specifies `aw prompts check`, a deterministic lint that fails a staged prompt containing anything but the prompt itself; it is unimplemented (`aw prompts check` is an invalid choice), and `aw check prompts` covers only the metadata comment, so nothing mechanically guards prompt purity.
-- Scope: IN: `agent_workflows/prompts_lint.py` with R1/R2/R3, the `aw prompts check` verb and its command-surface declaration, the same rules inside `aw check prompts`, outcome tests for spec A1-A6, docs sync (managed AGENTS.md block via `engine.py`, prompts README, shipped template, research-prompt workflow), the spec's stale-path amendment and its move to `implementing`. OUT: `.aw/records/prompt-library/` (spec OQ4), a scaffold/--fix verb (OQ5), a separate pre-commit hook, setting the spec `implemented`.
-- Scope-Paths: agent_workflows/prompts_lint.py, agent_workflows/cli.py, agent_workflows/check_engine.py, agent_workflows/command_surface.py, agent_workflows/prompts.py, agent_workflows/engine.py, AGENTS.md, tests/test_prompts_check.py, .aw/records/prompts/README.md, .aw/system/workflows/templates/prompts-README.md, .aw/system/workflows/research-prompt/research-prompt.md, .aw/records/specs/approved/20260808-1958-01-prompt-purity-lint.spec.md, .aw/records/specs/implementing/20260808-1958-01-prompt-purity-lint.spec.md, CHANGELOG.md
-- Item-Dependencies: none
-- Status: not-executed
-- Work-Kind: feature
-- Priority: medium
-- From-Backlog: kkzgrk
-- Set: promptlint
-- Order: 1
-- Highest E allocated: 10
-- Author: opencode/its_direct/pt3-claude-opus-5.5-1m-us
-- Id: mi4s9f
+## Concern
 
-## Workflow history
-- 2026-09-26 not-executed (opencode/its_direct/pt3-claude-opus-5.5-1m-us): Retired 2026-09-26 by maintainer decision: no prompt-purity gate. A phrase-list lint misses new wordings and falsely flags innocent text; the existing instructions (AGENTS.md, /research-prompt, aw prompts new) already prevent the problem, with zero violations in the 7 prompts written since 2026-08-20.
-- 2026-09-26 to-review (opencode/its_direct/pt3-claude-opus-5.5-1m-us): Graduated from backlog kkzgrk: implement aw prompts check (spec 20260808-1958-01 R1-R3) with OQ1/OQ2 left open at the spec's defaults.
+Approved spec `20260808-dwlyjq-01-dwlyjq-prompt-purity-lint` specifies `aw prompts check`, a deterministic lint that fails a staged prompt containing anything but the prompt itself; it is unimplemented (`aw prompts check` is an invalid choice), and `aw check prompts` covers only the metadata comment, so nothing mechanically guards prompt purity.
 
-- 2026-09-26 draft (opencode/its_direct/pt3-claude-opus-5.5-1m-us): created.
+## Scope
+
+IN: `agent_workflows/prompts_lint.py` with R1/R2/R3, the `aw prompts check` verb and its command-surface declaration, the same rules inside `aw check prompts`, outcome tests for spec A1-A6, docs sync (managed AGENTS.md block via `engine.py`, prompts README, shipped template, research-prompt workflow), the spec's stale-path amendment and its move to `implementing`. OUT: `.aw/records/prompt-library/` (spec OQ4), a scaffold/--fix verb (OQ5), a separate pre-commit hook, setting the spec `implemented`.
 
 ## Goal
 
-Implement `aw prompts check`, the deterministic prompt-purity lint approved spec `20260808-1958-01-prompt-purity-lint` specifies (rules R1-R3, `--agent` output, exit 0/1/2), so a staged prompt that carries operator instructions, delimiter markers, or non-comment content above its body is caught mechanically instead of by a maintainer re-reading it. Document the convention in the managed AGENTS.md block and the prompts README, and hand the spec to `implementing` with evidence ready for a human to mark it `implemented`.
+Implement `aw prompts check`, the deterministic prompt-purity lint approved spec `20260808-dwlyjq-01-dwlyjq-prompt-purity-lint` specifies (rules R1-R3, `--agent` output, exit 0/1/2), so a staged prompt that carries operator instructions, delimiter markers, or non-comment content above its body is caught mechanically instead of by a maintainer re-reading it. Document the convention in the managed AGENTS.md block and the prompts README, and hand the spec to `implementing` with evidence ready for a human to mark it `implemented`.
 
 ## Detailed Implementation Checklist (TODO)
 
@@ -142,7 +133,7 @@ Outcome tests only, per the maintainer's standing rule: `tests/test_prompts_chec
 
 ## Spec / documentation sync
 
-- `.aw/records/specs/approved/20260808-1958-01-prompt-purity-lint.spec.md` IS AMENDED (declared in Scope-Paths, together with its post-transition path under `implementing/`): its paths are stale (`.agents/prompts`, `local/`), and leaving them would make the approved contract describe a tree that no longer exists, so every later reviewer would be checking this plan against the wrong paths. The amendment changes locations only, not rules, plus a note recording the OQ1/OQ2 defaults. Its status moves `approved -> implementing`; `implemented` is left to the maintainer with the evidence command stated.
+- `.aw/records/specs/approved/20260808-dwlyjq-01-dwlyjq-prompt-purity-lint.spec.md` IS AMENDED (declared in Scope-Paths, together with its post-transition path under `implementing/`): its paths are stale (`.agents/prompts`, `local/`), and leaving them would make the approved contract describe a tree that no longer exists, so every later reviewer would be checking this plan against the wrong paths. The amendment changes locations only, not rules, plus a note recording the OQ1/OQ2 defaults. Its status moves `approved -> implementing`; `implemented` is left to the maintainer with the evidence command stated.
 - `agent_workflows/engine.py` + regenerated `AGENTS.md` (spec F4: the prompt section is the managed `aw:pointer` block).
 - `.aw/records/prompts/README.md`, `.aw/system/workflows/templates/prompts-README.md`, `.aw/system/workflows/research-prompt/research-prompt.md`.
 - `CHANGELOG.md`.
@@ -231,7 +222,7 @@ Validation-state rule: inspect evidence in a separate pass. Do not mark a `V-*` 
 - Size assessment: standard
 - Cohesion rationale: not required
 
-WHAT A HUMAN IS APPROVING. A new read-only lint, `aw prompts check`, implementing approved spec `20260808-1958-01-prompt-purity-lint` (R1 structure, R2 user-directed phrases, R3 delimiter markers), also folded into `aw check prompts`. It reports 0 findings on this repository today (measured). Two spec questions are implemented at the spec's own leaning and remain OPEN for the maintainer (OQ-01 phrase-list-only, OQ-02 no escape hatch); neither blocks, and either can be changed additively later. The spec's stale `.agents/` paths are corrected and the spec moves to `implementing`; a human marks it `implemented` with the evidence command the executor supplies.
+WHAT A HUMAN IS APPROVING. A new read-only lint, `aw prompts check`, implementing approved spec `20260808-dwlyjq-01-dwlyjq-prompt-purity-lint` (R1 structure, R2 user-directed phrases, R3 delimiter markers), also folded into `aw check prompts`. It reports 0 findings on this repository today (measured). Two spec questions are implemented at the spec's own leaning and remain OPEN for the maintainer (OQ-01 phrase-list-only, OQ-02 no escape hatch); neither blocks, and either can be changed additively later. The spec's stale `.agents/` paths are corrected and the spec moves to `implementing`; a human marks it `implemented` with the evidence command the executor supplies.
 
 SCOPE FENCE, a declaration for reconciliation: the `- Scope-Paths:` list. Do not expand scope casually; if the work genuinely requires a file outside the fence, make the edit and JUSTIFY it in the two-way scope reconciliation at finalize (`aw ipd finalize --scope-reason`). The one anticipated out-of-fence write is `.aw/system/managed-sections.json`, needed ONLY if the manifest drift-preserve rule blocks the AGENTS.md regeneration (E-06).
 

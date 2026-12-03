@@ -1,20 +1,15 @@
 ---
 id: 7ry5kv
-created: 20261016
-set: testtier
-order: 01
-topic: [testing]
-model: 
-kind: assessment
 status: reference
-outcome: informational
-summary: Baseline for test tiers: default 695 tests ~19s but 28% line coverage (93/196 modules at zero) vs full 8794 tests ~565s at 75%
-consumed-by: []
 ---
-
+<!-- aw-managed: metadata lives in .aw/records/meta/7ry5kv.jsonl; use `aw show 7ry5kv`; agents read .aw/AGENT_QUICKSTART.md -->
 # Test tier baseline (2026-10-16, main at eca2e2211)
 
 Host: 12 CPUs; xdist auto resolves to 6 workers (`conftest.pytest_xdist_auto_num_workers`). Measured in an isolated worktree.
+
+## Summary
+
+Baseline for test tiers: default 695 tests ~19s but 28% line coverage (93/196 modules at zero) vs full 8794 tests ~565s at 75%
 
 ## Counts and wall times
 

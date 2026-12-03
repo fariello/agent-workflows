@@ -24,6 +24,11 @@ from tests.record_builder import assert_field, assert_no_field
 
 def _setup_repo(root: Path) -> Path:
     subprocess.run(["git", "init", "-q", str(root)], check=True)
+    (root / ".aw" / "config").mkdir(parents=True, exist_ok=True)
+    (root / ".aw" / "config" / "project.json").write_text(
+        '{"metadata_schema": 2}\n', encoding="utf-8"
+    )
+    (root / ".aw" / "records" / "backlog" / "open").mkdir(parents=True, exist_ok=True)
     return root
 
 

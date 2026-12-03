@@ -1,28 +1,19 @@
+---
+id: cjq541
+status: to-review
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/cjq541.jsonl; use `aw show cjq541`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Add dual-format artifact ID support to checks, lint, runners, and CLI
-
-- Date: 2026-11-27
-- Kind: child
-- Concern: Checking, linting, research naming, runner orchestration, commit scoping, and shell completion still contain six-character ID regexes and length assumptions that reject `MNCuVCu-CuVCuMN` artifacts.
-- Scope: Audit and update `agent_workflows/check_engine.py`, `agent_workflows/research_contract.py`, `agent_workflows/ipd_schema.py`, `agent_workflows/ipd_lint.py`, `agent_workflows/runner_shared.py`, `agent_workflows/git_commit_helper.py`, and `agent_workflows/completion.py` to consume the shared dual-format ID helpers from `k4c3jb`, with behavioral tests in `tests/test_artifact_id_checks_and_runners.py`. EXCLUDES core grammar/readers (`k4c3jb`), new-format ID allocation and mnemonic set ID enforcement (`k6s16e`), and migration/docs sync (`1k9mzr`).
-- Scope-Paths: agent_workflows/check_engine.py, agent_workflows/research_contract.py, agent_workflows/ipd_schema.py, agent_workflows/ipd_lint.py, agent_workflows/runner_shared.py, agent_workflows/git_commit_helper.py, agent_workflows/completion.py, tests/test_artifact_id_checks_and_runners.py, .aw/records/plans/pending/20261127-artifact-ids-02-cjq541-add-dual-format-artifact-id-support-to-checks-lint-runners-a.ipd.md
-- Item-Dependencies: executed:k4c3jb
-- From-Spec: 2aqq1c
-- Status: to-review
-- Short-Description: Update check_engine, ipd_schema, ipd_lint, research_contract, runner_shared, git_commit_helper, and completion for dual-format IDs
-- Work-Kind: feature
-- Priority: medium
-- Set: artifact-ids
-- Order: 2
-- Highest E allocated: 05
-- Author: antigravity
-- Id: cjq541
 
 > Write and proofread this plan per the technical writing standard, `.aw/system/workflows/technical-writing/technical-writing.md` (`.agents/workflows/technical-writing/technical-writing.md` in a legacy-layout install), including requirement 12 (diagrams).
 
-## Workflow history
+## Concern
 
-- 2026-11-28 to-review (aw set): status set to to-review
-- 2026-11-28 draft (antigravity): created as Order 02 of Set `artifact-ids` for spec `2aqq1c`.
+Checking, linting, research naming, runner orchestration, commit scoping, and shell completion still contain six-character ID regexes and length assumptions that reject `MNCuVCu-CuVCuMN` artifacts.
+
+## Scope
+
+Audit and update `agent_workflows/check_engine.py`, `agent_workflows/research_contract.py`, `agent_workflows/ipd_schema.py`, `agent_workflows/ipd_lint.py`, `agent_workflows/runner_shared.py`, `agent_workflows/git_commit_helper.py`, and `agent_workflows/completion.py` to consume the shared dual-format ID helpers from `k4c3jb`, with behavioral tests in `tests/test_artifact_id_checks_and_runners.py`. EXCLUDES core grammar/readers (`k4c3jb`), new-format ID allocation and mnemonic set ID enforcement (`k6s16e`), and migration/docs sync (`1k9mzr`).
 
 ## Goal
 

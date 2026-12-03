@@ -35,25 +35,15 @@ class TestCheckRecoveryFidelity(unittest.TestCase):
         """A rule with populated recovery publishes the engine's recovery verbatim."""
         with TemporaryDirectory() as tmp:
             repo = _create_minimal_repo(Path(tmp))
-            bug_file = (
-                repo
-                / ".aw"
-                / "records"
-                / "backlog"
-                / "open"
-                / "20260920-bug001-01-bug001-test-defect.backlog.md"
-            )
-            bug_file.write_text(
-                RecordBuilder().backlog(
-                    id6="bug001",
-                    status="open",
-                    set="bug001",
-                    priority="medium",
-                    work_kind="bug",
-                    summary="Live ungated bug",
-                    text_only=True,
-                ),
-                encoding="utf-8",
+            RecordBuilder(repo).backlog(
+                id6="bug001",
+                when="2026-09-20",
+                slug="test-defect",
+                status="open",
+                set="bug001",
+                priority="medium",
+                work_kind="bug",
+                summary="Live ungated bug",
             )
 
             # Derive engine drift at run time (never hard-code literals)
@@ -102,17 +92,18 @@ class TestCheckRecoveryFidelity(unittest.TestCase):
                 / "open"
                 / "badly-named-file.backlog.md"
             )
-            bad_file.write_text(
-                RecordBuilder().backlog(
-                    id6="bad001",
-                    status="open",
-                    set="bad001",
-                    priority="medium",
-                    work_kind="bug",
-                    summary="Bad file name",
-                    text_only=True,
-                ),
-                encoding="utf-8",
+            RecordBuilder(repo).materialize(
+                "backlog",
+                id6="bad001",
+                fields={
+                    "status": "open",
+                    "set": "bad001",
+                    "priority": "medium",
+                    "work_kind": "bug",
+                    "summary": "Bad file name",
+                },
+                body="# Backlog: Bad file name\n",
+                destination=bad_file,
             )
 
             # Derive engine drift and doctor human fix at run time
@@ -163,25 +154,15 @@ class TestCheckRecoveryFidelity(unittest.TestCase):
         """The human surface (--agent next field) still reflects human remediation prose."""
         with TemporaryDirectory() as tmp:
             repo = _create_minimal_repo(Path(tmp))
-            bug_file = (
-                repo
-                / ".aw"
-                / "records"
-                / "backlog"
-                / "open"
-                / "20260920-bug001-01-bug001-test-defect.backlog.md"
-            )
-            bug_file.write_text(
-                RecordBuilder().backlog(
-                    id6="bug001",
-                    status="open",
-                    set="bug001",
-                    priority="medium",
-                    work_kind="bug",
-                    summary="Live ungated bug",
-                    text_only=True,
-                ),
-                encoding="utf-8",
+            RecordBuilder(repo).backlog(
+                id6="bug001",
+                when="2026-09-20",
+                slug="test-defect",
+                status="open",
+                set="bug001",
+                priority="medium",
+                work_kind="bug",
+                summary="Live ungated bug",
             )
 
             engine_drifts = ce.check_release_gates(repo)

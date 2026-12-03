@@ -1,31 +1,17 @@
+---
+id: yxsfjc
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/yxsfjc.jsonl; use `aw show yxsfjc`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Make reviews decisions, record-history, graduation and ipd recheck-readiness refuse a zero-match selector with exit 2
 
-- Date: 2026-10-12
-- Kind: child
-- Concern: Four selector-taking verbs answer a selector that names NO artifact anywhere in the repository with a success-shaped or wrong-code answer, so a caller cannot tell a typo from a legitimately empty answer. Re-measured in this lane at HEAD `ebcbf0676` with token `zzzzzz` (which resolves to nothing under any `artifact_types.ARTIFACT_TYPES` member): `aw reviews decisions zzzzzz` exits 0 on human, `--agent` (`outcome:clean, verified:true`) and `--json`; `aw record-history zzzzzz` exits 0 on all three (`✓ CLEAN  no sidecar history for id6 zzzzzz`); `aw graduation zzzzzz` exits 0 on all three and tells the operator `nothing yet ... Proceed.`; `aw ipd recheck-readiness zzzzzz` exits 1 on all three (`outcome:findings`, rule `readiness.selector-unresolved`). Spec `25kzda` Section 2.3 rules "Zero matches return exit 2", Section 2.4a exempts only standing-question selectors, and `docs/cli-output-contract.md` Section 11.1 already states the read-verb convention (a named-artifact assertion that matches nothing is a `cannot-run` at exit 2). `aw find`, `aw attention` and `aw runs` conform; these four do not.
-- Scope: Make the four verbs refuse, at exit 2 with a `cannot-run` outcome naming each offending token on every surface they have (human, `--agent`, `--json`), a selector token that matches NO artifact in any tracked record tree AND is not a standing-vocabulary token, through ONE shared predicate and ONE shared emitter. Keep every legitimately empty answer at exit 0: a selector naming a REAL artifact that simply has no review, no sidecar history, or no linked plan/spec is a correct "nothing yet" answer, not an error. Update the `ipd recheck-readiness` exit contract declaration and docstring, the `graduation` help text that promises it "never refuses", the one shipped test that pins the defect, the read-verb contract doc, and the CHANGELOG. Does NOT touch `aw find`, `aw attention`, `aw runs`, `aw show` (filed separately as `upryxf`), any mutating `set`/`rename`/`group` verb, or what any verb matches when the selector DOES resolve.
-- Scope-Paths: agent_workflows/cli.py, agent_workflows/reviews.py, agent_workflows/readiness_recheck.py, agent_workflows/command_surface.py, tests/test_read_verb_zero_match_refusal.py, tests/test_graduation_forward_links.py, docs/cli-output-contract.md, CHANGELOG.md
-- Scope-Exceeded: tests/test_live_conformance_sweep.py (fixture setup for record-history in test_fact_parity_non_vacuous)
-- Item-Dependencies: executed:zyj8io
-- Status: executed
-- Readiness: go-pending-approval
-- Work-Kind: bug
-- Priority: medium
-- From-Backlog: tbe8v0
-- Blocks-Release: next
-- Set: selquiet
-- Order: 2
-- Highest E allocated: 09
-- Author: opencode/its_direct-pt3-claude-opus-5.5-1m-us
-- Id: yxsfjc
+## Concern
 
-## Workflow history
-- 2026-10-15 executed (aw agy run model=Gemini-3.8-Flash-High): aw agy run self-finalize: yxsfjc verified (set selquiet, attempt 1). [Scope reconciliation - out-of-scope tests/test_live_conformance_sweep.py: fixture setup for record-history in test_fact_parity_non_vacuous]
-- 2026-10-12 approved (aw set): status set to approved
-- 2026-10-12 reviewed (aw set): /plan-review (opencode model=its_direct/pt3-claude-opus-5.5-1m-us): APPROVE WITH REVISIONS APPLIED; PR-001..PR-006. Record: .aw/records/reviews/20261012-selquiet-02-yxsfjc-make-reviews-decisions-record-history-graduation-and-ipd-rec.review.md Round 1
+Four selector-taking verbs answer a selector that names NO artifact anywhere in the repository with a success-shaped or wrong-code answer, so a caller cannot tell a typo from a legitimately empty answer. Re-measured in this lane at HEAD `ebcbf0676` with token `zzzzzz` (which resolves to nothing under any `artifact_types.ARTIFACT_TYPES` member): `aw reviews decisions zzzzzz` exits 0 on human, `--agent` (`outcome:clean, verified:true`) and `--json`; `aw record-history zzzzzz` exits 0 on all three (`✓ CLEAN  no sidecar history for id6 zzzzzz`); `aw graduation zzzzzz` exits 0 on all three and tells the operator `nothing yet ... Proceed.`; `aw ipd recheck-readiness zzzzzz` exits 1 on all three (`outcome:findings`, rule `readiness.selector-unresolved`). Spec `25kzda` Section 2.3 rules "Zero matches return exit 2", Section 2.4a exempts only standing-question selectors, and `docs/cli-output-contract.md` Section 11.1 already states the read-verb convention (a named-artifact assertion that matches nothing is a `cannot-run` at exit 2). `aw find`, `aw attention` and `aw runs` conform; these four do not.
 
-- 2026-10-12 draft (opencode/its_direct-pt3-claude-opus-5.5-1m-us): created.
-- 2026-10-12 to-review (opencode/its_direct-pt3-claude-opus-5.5-1m-us): Authored from backlog item `tbe8v0`, graduating it. Every exit code in the Concern was re-driven in this lane at HEAD `ebcbf0676` rather than copied from the item. One fact the item did not state was found and filed rather than absorbed: `aw show zzzzzz` exits 1 on every surface, although `zyj8io`'s E-08 survey table recorded it as exit 2 and conforming; that is filed as backlog `upryxf` (same Set, same release gate) because the item names only four verbs and widening to a fifth would change scope this graduation does not own.
+## Scope
+
+Make the four verbs refuse, at exit 2 with a `cannot-run` outcome naming each offending token on every surface they have (human, `--agent`, `--json`), a selector token that matches NO artifact in any tracked record tree AND is not a standing-vocabulary token, through ONE shared predicate and ONE shared emitter. Keep every legitimately empty answer at exit 0: a selector naming a REAL artifact that simply has no review, no sidecar history, or no linked plan/spec is a correct "nothing yet" answer, not an error. Update the `ipd recheck-readiness` exit contract declaration and docstring, the `graduation` help text that promises it "never refuses", the one shipped test that pins the defect, the read-verb contract doc, and the CHANGELOG. Does NOT touch `aw find`, `aw attention`, `aw runs`, `aw show` (filed separately as `upryxf`), any mutating `set`/`rename`/`group` verb, or what any verb matches when the selector DOES resolve.
 
 ## Goal
 
@@ -158,7 +144,7 @@ Add further leaves as `- [ ] E-NEW <action>` and run `aw ipd sync` to assign ids
 
 ## Spec / documentation sync
 
-- NO SPEC AMENDMENT. Spec `25kzda` Section 2.3/2.4a already rules this behavior and `docs/cli-output-contract.md` Section 11.1 already states it for read verbs; this plan makes four more verbs conform. The sidecar spec (`20260818-1525-02-sidecar-metadata-and-history`, R3/AC2) specifies what `aw record-history` returns for a known id6 and states no exit code for an unknown one, so it is unaffected. No `.spec.md` path is in `- Scope-Paths:`.
+- NO SPEC AMENDMENT. Spec `25kzda` Section 2.3/2.4a already rules this behavior and `docs/cli-output-contract.md` Section 11.1 already states it for read verbs; this plan makes four more verbs conform. The sidecar spec (`20260818-68ifnu-02-68ifnu-sidecar-metadata-and-history`, R3/AC2) specifies what `aw record-history` returns for a known id6 and states no exit code for an unknown one, so it is unaffected. No `.spec.md` path is in `- Scope-Paths:`.
 - `docs/cli-output-contract.md` Section 11.1 names the conforming verbs and must name these four (E-09).
 - `CHANGELOG.md` records the exit changes, including the one exit 1 -> 2 move (E-09).
 - The `aw graduation` parser help text in `cli.py` must stop claiming the verb "never refuses" (E-05).

@@ -1,30 +1,17 @@
+---
+id: ml7b9e
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/ml7b9e.jsonl; use `aw show ml7b9e`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Add an advisory check rule flagging shipped-source comments that cite nonexistent test files
 
-- Date: 2026-10-11
-- Kind: child
-- Concern: Comments and docstrings in shipped source (`agent_workflows/`, `tools/`, non-test `.py`) cite `tests/test_*.py` paths as live guards, and many of those files no longer exist (the `19313eed` and `80db6750c` suite trims removed hundreds). Nothing detects a NEW dangling citation, so the rot regrows as fast as sibling cleanup plans remove it. The existing `check.test-citation-dangling` rule (`check_engine.check_spec_test_citations_for_text`, IPD `h65phz`) covers spec bodies only, and `tests/test_docs_test_citations.py` (plan `1jg2m2`) covers `docs/` plus five root prose files only. Shipped source has no equivalent.
-- Scope: IN: (a) a new `check_engine` rule `check.source-test-citation-dangling` registered in `RULE_REGISTRY` at severity `info` (advisory, exit code unaffected), evaluated on the `aw check all` full-sweep seam in `check_engine.check_types`; (b) a keyed exemption for retirement statements (a citation whose sentence names it deleted/retired/removed together with a commit hash) and for an explicit placeholder set of illustrative names; (c) a behavioral test over synthesized fixture trees; (d) a CHANGELOG entry. OUT: fixing any existing dangling citation (owned by `iosmvn`, `3tov52`/`65d5zf`, `9vfxhn`/`l4lc6p` and siblings); promoting the rule to `error` (needs the baseline at zero first); `.aw/records/`, `docs/`, `CHANGELOG.md`/`DECISIONS.md` citation scanning (owned elsewhere or append-only history); test files themselves (fixture literals).
-- Scope-Paths: agent_workflows/check_engine.py, tests/test_check_engine_source_test_citation.py, CHANGELOG.md
-- Item-Dependencies: none
-- Status: executed
-- Readiness: go-pending-approval
-- Work-Kind: feature
-- Priority: low
-- From-Backlog: j7daih
-- Set: j7daih
-- Order: 1
-- Highest E allocated: 07
-- Author: opencode
-- Id: ml7b9e
+## Concern
 
-## Workflow history
-- 2026-10-13 executed (aw agy run model=Gemini-3.8-Flash-High): aw agy run self-finalize: ml7b9e verified (set j7daih, attempt 1).
-- 2026-10-12 approved (aw set): status set to approved
-- 2026-10-12 reviewed (aw set): /plan-review: APPROVE WITH REVISIONS APPLIED; PR-001..PR-008
+Comments and docstrings in shipped source (`agent_workflows/`, `tools/`, non-test `.py`) cite `tests/test_*.py` paths as live guards, and many of those files no longer exist (the `19313eed` and `80db6750c` suite trims removed hundreds). Nothing detects a NEW dangling citation, so the rot regrows as fast as sibling cleanup plans remove it. The existing `check.test-citation-dangling` rule (`check_engine.check_spec_test_citations_for_text`, IPD `h65phz`) covers spec bodies only, and `tests/test_docs_test_citations.py` (plan `1jg2m2`) covers `docs/` plus five root prose files only. Shipped source has no equivalent.
 
-- 2026-10-12 /plan-review (opencode model=its_direct/pt3-claude-opus-5.5-1m-us): APPROVE WITH REVISIONS APPLIED; PR-001..PR-008 fixed (review record 20261011-j7daih-01-ml7b9e)
-- 2026-10-12 draft (opencode): created.
-- 2026-10-11 to-review (opencode): authored from backlog `j7daih`; baseline measured at HEAD `0d67a8b70`.
+## Scope
+
+IN: (a) a new `check_engine` rule `check.source-test-citation-dangling` registered in `RULE_REGISTRY` at severity `info` (advisory, exit code unaffected), evaluated on the `aw check all` full-sweep seam in `check_engine.check_types`; (b) a keyed exemption for retirement statements (a citation whose sentence names it deleted/retired/removed together with a commit hash) and for an explicit placeholder set of illustrative names; (c) a behavioral test over synthesized fixture trees; (d) a CHANGELOG entry. OUT: fixing any existing dangling citation (owned by `iosmvn`, `3tov52`/`65d5zf`, `9vfxhn`/`l4lc6p` and siblings); promoting the rule to `error` (needs the baseline at zero first); `.aw/records/`, `docs/`, `CHANGELOG.md`/`DECISIONS.md` citation scanning (owned elsewhere or append-only history); test files themselves (fixture literals).
 
 ## Goal
 

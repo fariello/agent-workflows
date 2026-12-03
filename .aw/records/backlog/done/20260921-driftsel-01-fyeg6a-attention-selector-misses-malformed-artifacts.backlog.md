@@ -1,17 +1,8 @@
-- Id: fyeg6a
-- Status: done
-- Graduated-To: driftsel
-- Blocks-Release: next
-- Set: driftsel
-- Priority: medium
-- Work-Kind: bug
-- Summary: aw attention cannot find a MALFORMED artifact by id6: a parse failure yields drift and no item, so the selector matched nothing
-
-## Workflow history
-- 2026-10-01 set (aw backlog): closed by aw oc run: IPD a21sr5 executed (every IPD carrier is executed and this run executed .aw/records/plans/executed/20260929-driftsel-01-a21sr5-emit-a-degraded-attention-item-for-a-malformed-artifact-so-e.ipd.md); evidence .aw/records/plans/executed/20260929-driftsel-01-a21sr5-emit-a-degraded-attention-item-for-a-malformed-artifact-so-e.ipd.md
-- 2026-09-29 set (aw backlog): graduated by run run-20260928T235632Z-1358353: a21sr5
-- 2026-09-21 created (aw backlog): aw attention cannot find a MALFORMED artifact by id6: a parse failure yields drift and no item, so the selector matched nothing
-
+---
+id: fyeg6a
+status: done
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/fyeg6a.jsonl; use `aw show fyeg6a`; agents read .aw/AGENT_QUICKSTART.md -->
 FOUND 2026-09-21 by plan fqnj8k's own E-06 test rather than predicted, and PARTIALLY FIXED there; this item covers the part fqnj8k could not reach.
 
 THE SHAPE OF IT. A tracked artifact that fails to parse (measured case: a plan carrying no `- Status:`) produces ONE `attention.missing-status` Drift record and ZERO Items. Everything downstream of `scan()` that reasons over `items` therefore cannot see the file at all. `aw attention <its-id6>` consequently showed an empty board: the ONE artifact an operator most needs to find is the broken one, and the view could not name it.
@@ -30,3 +21,7 @@ WHY IT IS A BUG BY THIS REPO'S OWN TEST. The user-perceptible impact is that the
 A LIKELY DESIGN, not prescribed: emit a degraded Item for an artifact that resolves to a tracked tree but fails its per-tree parse (id6 from the filename, native_status "-", an attention class of `blocked` or a new `invalid`), so every surface can render it, WHILE keeping the Drift record so `--check` still fails closed. Note that adding an attention class touches `attention_contract.py`, which approved plan m867ox declares; sequence accordingly.
 
 NOT FIXED IN fqnj8k because a new class or a degraded-item contract is a change to what the view SHOWS, which that plan's scope explicitly excludes.
+
+## Summary
+
+aw attention cannot find a MALFORMED artifact by id6: a parse failure yields drift and no item, so the selector matched nothing

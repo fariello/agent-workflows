@@ -9,8 +9,7 @@ generated ``INDEX.{json,md}`` views (spec 4sd62s 4.5).
 Consumes the shared core (Order 01: id6, Drift shape, dangling detector) and the required plan
 ``Id`` (Order 02). The scan is RECURSIVE so plans that Order 05 moves into
 ``<disposition>/YYYYMM/`` shards remain visible; disposition is the TOP-LEVEL directory even
-when a plan sits in a shard subdir. Complements (does not replace) the disposition-grouped
-``STATUS.md`` from ``plans.py``.
+when a plan sits in a shard subdir. Complements the disposition-grouped plan views from ``plans.py``.
 """
 
 from __future__ import annotations
@@ -28,7 +27,7 @@ from agent_workflows import plans as _plans
 
 # (The former module-level `PLANS_DIR = ".agents/plans"` was dead - resolution is via `_dirs()` /
 # `resolve_record_path` - and was removed in Order 05, S5-DC01.)
-_EXCLUDE_NAMES = {"INDEX.json", "INDEX.md", "STATUS.md", "README.md"}
+_EXCLUDE_NAMES = {"README.md"}
 
 
 class PlanEntry(NamedTuple):
@@ -287,7 +286,7 @@ def plan_files(
     the ignored-path filter returns box-local `untracked/` plans that are never committed.
     (See backlog item `mlcbk9` and `specs._spec_files` docstring recording the same lesson.)
 
-    Skips `_EXCLUDE_NAMES` (`INDEX.json`, `INDEX.md`, `STATUS.md`, `README.md`) and any path
+    Skips `_EXCLUDE_NAMES` (`README.md`) and any path
     matching `_core.is_ignored_path(p, plans_dir, ignored_dirs)`.
     For any returned plan `p`, its top-level lifecycle disposition is `p.relative_to(plans_dir).parts[0]`.
     """

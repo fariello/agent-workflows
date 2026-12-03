@@ -1,31 +1,17 @@
+---
+id: h65phz
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/h65phz.jsonl; use `aw show h65phz`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Make spec 25kzda Section 4.2 byte-equality promise true again by restoring the inspects and pass_criterion guard
 
-- Date: 2026-09-30
-- Kind: child
-- Concern: Spec `25kzda` Section 4.2's "NOTE ON TRANSCRIBING THIS TABLE" tells an editor that `run_evidence.RUN_FINDING_CODES` transcribes the `inspects` and `pass_criterion` cells VERBATIM and that "`tests/test_run_evidence_completion.py` asserts byte equality, so editing a cell here is a code change". That file was deleted whole by commit `19313eed` and NO test in the tree references `RUN_FINDING_CODES`, so the promised guard does not exist. An author who edits a 4.2 cell trusting the stated guard silently desynchronizes the spec from the shipped `message` strings an operator reads on a failure. MEASURED WIDER THAN THE ITEM FILED IT: the same spec cites THREE deleted test files (lines 232, 824, 1251), and `runner_shared.py`'s own module docstring names one of them as the guard that "replaces the fingerprint" for the policy flag surface, so the false-guard claim is a class and not one sentence.
-- Scope: Make the promise TRUE for the cells it names rather than withdrawing it, and stop the same lie recurring. IN: a new behavioral test module asserting byte equality between spec 4.2's parsed `inspects`/`pass_criterion`/`message`/`action` cells and the shipped table, proven mutation-sensitive; the spec's transcription note repointed at the restored file with its code-count sentence left intact; the spec's two OTHER dangling test citations (lines 232 and 1251) corrected to state what is actually guarded today; `runner_shared.py`'s stale docstring claim corrected; and a new deterministic `aw check` rule that fails a records artifact citing a `tests/test_*.py` path which does not exist, so this defect class is caught at rest instead of by a human reading prose. OUT: every row's DATA is unchanged (no `inspects`, `pass_criterion`, `message`, `action`, `abort`, `abort_classes`, `binding` or `predicates` value is edited), no row is added or removed so `RC-COUNT`'s literal 12 is untouched, the abort-partition dimension is left entirely to approved plan `xjmjq4`, no deleted test is restored wholesale, and no code-pinning assertion is reintroduced.
-- Scope-Paths: tests/test_run_finding_spec_transcription.py, .aw/records/specs/approved/20260826-25kzda-01-25kzda-aw-run-deterministic-run-and-verify.spec.md, agent_workflows/runner_shared.py, agent_workflows/check_engine.py, tests/test_check_engine_test_citation.py
-- Item-Dependencies: none
-- Status: executed
-- Readiness: go-pending-approval
-- Work-Kind: bug
-- Priority: low
-- From-Backlog: 089bq4
-- From-Spec: 25kzda
-- Blocks-Release: next
-- Set: 089bq4
-- Order: 1
-- Highest E allocated: 06
-- Author: opencode its_direct/pt3-claude-opus-5-1m-us
-- Id: h65phz
+## Concern
 
-## Workflow history
-- 2026-10-01 executed (aw agy run model=Gemini-3.8-Flash-High): aw agy run self-finalize: h65phz verified (set 089bq4, attempt 2).
-- 2026-10-01 approved (aw set): status set to approved
-- 2026-10-01 /plan-review (opencode/its_direct/pt3-claude-opus-5-1m-us): APPROVE WITH REVISIONS APPLIED; PR-301 (HIGH, fixed), PR-302 (MEDIUM, fixed), PR-303 (MEDIUM, fixed), PR-304 (MEDIUM, fixed). Readiness recorded in `- Readiness:`. OQ-02 resolved at review, so the plan now carries no open question. Detail on the `reviewed (aw set)` record below and in `.aw/records/reviews/20260930-089bq4-01-h65phz-...review.md`.
-- 2026-10-01 reviewed (aw set): APPROVE WITH REVISIONS APPLIED; PR-301 (HIGH, fixed), PR-302 (MEDIUM, fixed), PR-303 (MEDIUM, fixed), PR-304 (MEDIUM, fixed). Re-derived every load-bearing claim independently at review HEAD fc91266df. F-01, F-02, F-04, F-05, F-06, F-07, F-08 and F-09 all reproduce, including the StopIteration-at-import hazard of the legacy spec glob, the mutation sensitivity, the True permission default, and the collision state (xjmjq4 still pending/approved with its test file not landed). Four findings added. F-10: the spec has a FOURTH dangling citation site at line 1621 inside Workflow history, which E-04 must NOT fix because a dated note is a record, and which forces E-06 to exempt that zone or land red on the file E-04 just corrected. F-11: the zone breakdown RESOLVES OQ-02, which was the plans only open question; of 11 dangling spec citations across 6 files only 3 are body-level and all 3 are in this spec, so a body-scoped rule is clean after E-04 and registers error, and the five other specs need no amendment. F-12: the shipped-code instance is SEVEN sites in runner_shared.py rather than one docstring, plus an eighth in agy_runipd.py that tells a maintainer not to harden a security-relevant default on the strength of a deleted guard, carried to xvp5vx. F-13: F-06 zero-mismatch claim holds only under a both-ends backtick rule the plan never stated; the naive rule yields twelve false mismatches an executor would misread as a real divergence. E-01, E-04, E-05, E-06, OQ-02, V-01, V-04, V-05, V-06, the Scope check and the Deferred rows all amended accordingly.
+Spec `25kzda` Section 4.2's "NOTE ON TRANSCRIBING THIS TABLE" tells an editor that `run_evidence.RUN_FINDING_CODES` transcribes the `inspects` and `pass_criterion` cells VERBATIM and that "`tests/test_run_evidence_completion.py` asserts byte equality, so editing a cell here is a code change". That file was deleted whole by commit `19313eed` and NO test in the tree references `RUN_FINDING_CODES`, so the promised guard does not exist. An author who edits a 4.2 cell trusting the stated guard silently desynchronizes the spec from the shipped `message` strings an operator reads on a failure. MEASURED WIDER THAN THE ITEM FILED IT: the same spec cites THREE deleted test files (lines 232, 824, 1251), and `runner_shared.py`'s own module docstring names one of them as the guard that "replaces the fingerprint" for the policy flag surface, so the false-guard claim is a class and not one sentence.
 
-- 2026-09-30 to-review (opencode its_direct/pt3-claude-opus-5-1m-us): Authored from backlog item `089bq4`. Every claim in Findings was MEASURED in this lane at HEAD `27ae3785` rather than transcribed from the item. The item's own two claims both reproduced exactly (F-01, F-02), and the measurement found the defect is THREE times wider than filed (F-03) plus one shipped-code instance (F-04). The item's open decision (restore a guard versus reword the promise) is RESOLVED to restore, from repository evidence and a directly applicable GUIDING_PRINCIPLES P16 clause, recorded as D-1 with the counter-argument stated (F-06, F-07). COLLISION NOTE: approved plan `xjmjq4` restores byte equality for the `action` cell only and names this item as the carrier for the rest; F-08 records the division of labour and E-01 re-checks it at execution. GATE NOTE: item `089bq4` carries `- Blocks-Release: next`, which this plan INHERITS as required.
+## Scope
+
+Make the promise TRUE for the cells it names rather than withdrawing it, and stop the same lie recurring. IN: a new behavioral test module asserting byte equality between spec 4.2's parsed `inspects`/`pass_criterion`/`message`/`action` cells and the shipped table, proven mutation-sensitive; the spec's transcription note repointed at the restored file with its code-count sentence left intact; the spec's two OTHER dangling test citations (lines 232 and 1251) corrected to state what is actually guarded today; `runner_shared.py`'s stale docstring claim corrected; and a new deterministic `aw check` rule that fails a records artifact citing a `tests/test_*.py` path which does not exist, so this defect class is caught at rest instead of by a human reading prose. OUT: every row's DATA is unchanged (no `inspects`, `pass_criterion`, `message`, `action`, `abort`, `abort_classes`, `binding` or `predicates` value is edited), no row is added or removed so `RC-COUNT`'s literal 12 is untouched, the abort-partition dimension is left entirely to approved plan `xjmjq4`, no deleted test is restored wholesale, and no code-pinning assertion is reintroduced.
 
 ## Goal
 

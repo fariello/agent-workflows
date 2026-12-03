@@ -1,10 +1,9 @@
+---
+subject: 55tt85
+subject_type: ipd
+---
+<!-- aw-managed: review metadata lives in .aw/records/meta/55tt85.jsonl; use aw show 55tt85; agents read .aw/AGENT_QUICKSTART.md -->
 # Review findings: ipd 55tt85
-
-- Subject-Id: 55tt85
-- Subject-Type: ipd
-- Reviewed-At: 2026-11-27
-- Reviewer: antigravity/gemini
-- Verdict: APPROVE WITH REVISIONS APPLIED
 
 ## Round 1
 

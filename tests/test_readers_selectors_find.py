@@ -14,7 +14,7 @@ from pathlib import Path
 
 import pytest
 
-from agent_workflows import artifact_meta, cli, plans, selectors
+from agent_workflows import artifact_meta, cli, selectors
 from tests.record_builder import RecordBuilder
 
 pytestmark = pytest.mark.core
@@ -47,84 +47,68 @@ def _build_fixture_repo(tmp_path: Path) -> dict[str, Path]:
     ):
         (recs / sub).mkdir(parents=True, exist_ok=True)
 
-    p1 = recs / "plans" / "pending" / "20261101-alpha-01-pln001-first-plan.ipd.md"
-    p1.write_text(
-        RecordBuilder().plan(
+    b = RecordBuilder(repo)
+
+    p1 = Path(
+        b.plan(
             title="First Plan",
             id6="pln001",
             status="approved",
-            set="alpha (Alpha Set)",
+            when="2026-11-01",
+            set="alpha",
             order=1,
+            slug="first-plan",
             blocks_release="next",
             history=["- 2026-11-01 created"],
-            text_only=True,
-        ),
-        encoding="utf-8",
+        )
     )
 
-    p2 = recs / "plans" / "pending" / "20261101-alpha-02-pln002-second-plan.ipd.md"
-    p2.write_text(
-        RecordBuilder().plan(
+    p2 = Path(
+        b.plan(
             title="Second Plan",
             id6="pln002",
             status="draft",
-            set="alpha (Alpha Set)",
+            when="2026-11-01",
+            set="alpha",
             order=2,
+            slug="second-plan",
             history=["- 2026-11-01 created"],
-            text_only=True,
-        ),
-        encoding="utf-8",
+        )
     )
 
-    p_multi = (
-        recs / "plans" / "executed" / "20260710-oldset-01-pln003-multiword-exec.ipd.md"
-    )
-    p_multi.write_text(
-        RecordBuilder().plan(
-            title="Multiword Executed Plan",
-            id6="pln003",
-            set="oldset",
-            order=1,
-            history=["- 2026-07-10 executed"],
-            raw_fields={"Status": "EXECUTED (approved by maintainer)"},
-            text_only=True,
-        ),
-        encoding="utf-8",
-    )
-
-    s1 = recs / "specs" / "to-review" / "20261101-spc001-01-spc001-core-spec.spec.md"
-    s1.write_text(
-        RecordBuilder().spec(
+    s1 = Path(
+        b.spec(
             title="Core Spec",
             id6="spc001",
             status="to-review",
+            when="2026-11-01",
             set="spc001",
-            text_only=True,
-        ),
-        encoding="utf-8",
+            order=1,
+            slug="core-spec",
+        )
     )
 
-    b1 = recs / "backlog" / "open" / "20261101-bklset-01-bkl001-open-bug.backlog.md"
-    b1.write_text(
-        RecordBuilder().backlog(
+    b1 = Path(
+        b.backlog(
             id6="bkl001",
             status="open",
+            when="2026-11-01",
             set="bklset",
+            order=1,
+            slug="open-bug",
             work_kind="bug",
             priority="high",
             body="## Summary\nOpen bug item",
-            text_only=True,
-        ),
-        encoding="utf-8",
+        )
     )
 
-    r1 = recs / "research" / "20261101-resset-01-res001-topic-study.research-report.md"
-    r1.write_text(
-        RecordBuilder().research(
+    r1 = Path(
+        b.research(
             id6="res001",
             when="2026-11-01",
             set="resset",
             order=1,
+            slug="topic-study",
             topic=["cache"],
             model="opus",
             research_kind="research-report",
@@ -133,73 +117,74 @@ def _build_fixture_repo(tmp_path: Path) -> dict[str, Path]:
             summary="Study of cache reads",
             consumed_by=[],
             body="# Topic Study\n\nBody text.\n",
-            text_only=True,
-        ),
-        encoding="utf-8",
+        )
     )
 
-    pr1 = (
-        recs
-        / "prompts"
-        / "pending"
-        / "20261101-prset1-01-pr0001-comment-prompt.prompt.md"
-    )
-    pr1.write_text(
-        RecordBuilder().prompt(
+    pr1 = Path(
+        b.prompt(
             prompt_kind="research",
             id6="pr0001",
             set="prset1",
+            order=1,
+            slug="comment-prompt",
             status="pending",
             when="2026-11-01",
             body="# Comment Prompt\n\nPrompt text.",
-            text_only=True,
-        ),
-        encoding="utf-8",
+        )
     )
 
-    pr2 = (
-        recs
-        / "prompts"
-        / "executed"
-        / "20261101-prset2-01-pr0002-slot-prompt.prompt.md"
-    )
-    pr2.write_text(
-        "# Slot Prompt\n\nPrompt without comment.\n",
-        encoding="utf-8",
-    )
-
-    rel1 = recs / "releases" / "20261101-relset-01-rel001-v2.release.md"
-    rel1.write_text(
-        RecordBuilder().release(
-            id6="rel001", status="planned", set="relset", text_only=True
-        ),
-        encoding="utf-8",
+    pr2 = Path(
+        b.prompt(
+            prompt_kind="research",
+            id6="pr0002",
+            set="prset2",
+            order=1,
+            slug="slot-prompt",
+            status="executed",
+            disposition="executed",
+            when="2026-11-01",
+            body="# Slot Prompt\n\nPrompt without comment.",
+        )
     )
 
-    w1 = recs / "walkthroughs" / "20261101-wlkset-01-wlk001-walkthrough.walkthrough.md"
-    w1.write_text(
-        RecordBuilder().walkthrough(
+    rel1 = Path(
+        b.release(
+            id6="rel001",
+            status="planned",
+            when="2026-11-01",
+            set="relset",
+            order=1,
+            slug="v2",
+        )
+    )
+
+    w1 = Path(
+        b.walkthrough(
             id6="wlk001",
+            when="2026-11-01",
             set="wlkset",
+            order=1,
+            slug="walkthrough",
             body="# Walkthrough: wlkset\n\n## Notes\nDone.",
-            text_only=True,
-        ),
-        encoding="utf-8",
+        )
     )
 
-    rev1 = recs / "reviews" / "20261101-alpha-01-pln001-first-plan.review.md"
-    rev1.write_text(
-        RecordBuilder().review(
-            subject="pln001", subject_type="ipd", verdict="APPROVE", text_only=True
-        ),
-        encoding="utf-8",
+    rev1 = Path(
+        b.review(
+            subject="pln001",
+            subject_type="ipd",
+            verdict="APPROVE",
+            when="2026-11-01",
+            set="alpha",
+            order=1,
+            slug="first-plan",
+        )
     )
 
     return {
         "repo": repo,
         "p1": p1,
         "p2": p2,
-        "p_multi": p_multi,
         "s1": s1,
         "b1": b1,
         "r1": r1,
@@ -319,33 +304,7 @@ def test_find_research_and_prompts_rows(tmp_path: Path) -> None:
 
 
 def test_loose_whitespace_and_quoted_example_fixtures(tmp_path: Path) -> None:
-    """Pin public loose-whitespace readers, declared_id6, and quoted-example bounding."""
-    two_spaces = (
-        "# IPD: Two Spaces\n\n"
-        "-  Id: lse001\n"
-        "-  Status: approved\n"
-        "-  Blocks-Release: next\n\n"
-        "## Workflow history\n- 2026-11-01 created\n"
-    )
-    tab_sep = (
-        "# IPD: Tab\n\n"
-        "-\tId: lse002\n"
-        "-\tStatus: reviewed\n"
-        "-\tBlocks-Release: abc123\n\n"
-        "## Workflow history\n- 2026-11-01 created\n"
-    )
-    assert artifact_meta.read_text(two_spaces).loose_id == "lse001"
-    assert artifact_meta.read_text(two_spaces).loose_status == "approved"
-    assert artifact_meta.read_text(two_spaces).loose_blocks_release == "next"
-    assert selectors._read_id(two_spaces) is None
-    assert selectors._read_status(two_spaces) is None
-
-    assert artifact_meta.read_text(tab_sep).loose_id == "lse002"
-    assert artifact_meta.read_text(tab_sep).loose_status == "reviewed"
-    assert artifact_meta.read_text(tab_sep).loose_blocks_release == "abc123"
-    assert selectors._read_id(tab_sep) is None
-    assert selectors._read_status(tab_sep) is None
-
+    """Pin declared_id6, id6_ownership, and quoted-example bounding on log-format mirrors."""
     quoted = RecordBuilder().plan(
         title="Real",
         id6="real01",
@@ -353,9 +312,10 @@ def test_loose_whitespace_and_quoted_example_fixtures(tmp_path: Path) -> None:
         body="## Example\n- Id: quot01\n- Status: approved\n- Blocks-Release: next",
         text_only=True,
     )
-    assert artifact_meta.read_text(quoted).loose_id == "real01"
-    assert artifact_meta.read_text(quoted).loose_status == "draft"
-    assert artifact_meta.read_text(quoted).loose_blocks_release is None
+    st = artifact_meta.read_text(quoted, record_type="ipd")
+    assert st.id6 == "real01"
+    assert st.status == "draft"
+    assert st.loose_blocks_release is None
 
     p_real = tmp_path / "20261101-demo-01-real01-real.ipd.md"
     p_real.write_text(quoted, encoding="utf-8")
@@ -381,29 +341,3 @@ def test_find_zero_match_exits_2(tmp_path: Path) -> None:
     rec = json.loads(out_agent.strip())
     assert rec["exit"] == 2
     assert rec["outcome"] == "cannot-run"
-
-
-def test_multiword_executed_plan_disagreement_fixture(tmp_path: Path) -> None:
-    """Pin the 24-plan disagreement fixture: `- Status: EXECUTED (approved ...)` in executed/."""
-    fx = _build_fixture_repo(tmp_path)
-    repo = fx["repo"]
-    multi_rel = (
-        ".aw/records/plans/executed/20260710-oldset-01-pln003-multiword-exec.ipd.md"
-    )
-    multi_text = fx["p_multi"].read_text(encoding="utf-8")
-
-    # Canonical plan status reader (artifact_meta.read_text, as plans.scan uses) reports 'executed'
-    assert (
-        plans._status_from_state(artifact_meta.read_text(multi_text, record_type="ipd"))
-        == "executed"
-    )
-
-    # D-1 convergence: selector path and filter path both normalize multi-word EXECUTED to 'executed'
-    rc_flt, out_flt, _ = _run_find(repo, "plans", "--status", "executed", "--paths")
-    assert rc_flt == 0
-    assert multi_rel in out_flt.splitlines()
-
-    rc_sel, out_sel, _ = _run_find(repo, "plans", "executed", "--paths")
-    assert rc_sel == 0
-    assert multi_rel in out_sel.splitlines()
-    assert selectors._read_status(multi_text) == "executed"

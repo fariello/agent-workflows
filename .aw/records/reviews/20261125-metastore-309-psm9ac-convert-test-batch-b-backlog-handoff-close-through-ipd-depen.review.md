@@ -1,10 +1,9 @@
+---
+subject: psm9ac
+subject_type: ipd
+---
+<!-- aw-managed: review metadata lives in .aw/records/meta/psm9ac.jsonl; use aw show psm9ac; agents read .aw/AGENT_QUICKSTART.md -->
 # Review findings: ipd psm9ac
-
-- Subject-Id: psm9ac
-- Subject-Type: ipd
-- Reviewed-At: 2026-11-27
-- Reviewer: antigravity/gemini
-- Verdict: APPROVE WITH REVISIONS APPLIED
 
 ## Round 1
 

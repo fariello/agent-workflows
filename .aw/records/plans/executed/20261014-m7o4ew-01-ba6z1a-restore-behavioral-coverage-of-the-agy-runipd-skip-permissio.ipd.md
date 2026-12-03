@@ -1,30 +1,17 @@
+---
+id: ba6z1a
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/ba6z1a.jsonl; use `aw show ba6z1a`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Restore behavioral coverage of the agy_runipd skip-permissions default (True) end to end
 
-- Date: 2026-10-14
-- Kind: child
-- Concern: Commit `19313eed` deleted `tests/test_lane_permission_posture.py`, and with it `TestAntigravitySkipPermissionsDefaultIsPinned`, the only behavioral guard that `agy_runipd.build_parser()` defaults `dangerously_skip_permissions` to True (spec R4.1c, a decided maintainer constraint: running agy without `--dangerously-skip-permissions` was measured to deadlock unattended turns). Executed plan `9rthek` recorded site S-14 (`agy_runipd.run_agy_turn` comment) as RETIRE-UNGUARDED. A silent flip of the default would make every unattended agy turn hang on an interactive permission prompt nobody answers.
-- Scope: Add one new behavioral test module asserting the default on the real parser, its propagation through `initialize_run` into frozen run options, and its effect on BOTH launch sites that read the frozen option: the real `agy_runipd.run_agy_turn` argv (with `subprocess.Popen` faked) and the real `runner_shared.probe_argv(host="agy")` argv. Then repoint the S-14 comment in `agy_runipd.run_agy_turn` at the new module. No production behavior change.
-- Scope-Paths: tests/test_agy_skip_permissions_default.py, agent_workflows/agy_runipd.py
-- Item-Dependencies: none
-- Status: executed
-- Readiness: go-pending-approval
-- Work-Kind: chore
-- Priority: low
-- From-Backlog: m7o4ew
-- Set: m7o4ew
-- Order: 1
-- Highest E allocated: 05
-- Author: opencode
-- Id: ba6z1a
+## Concern
 
-## Workflow history
-- 2026-10-16 executed (aw agy run model=Gemini-3.8-Flash-High): aw agy run self-finalize: ba6z1a verified (set m7o4ew, attempt 1).
-- 2026-10-15 approved (aw set): status set to approved
-- 2026-10-15 reviewed (aw set): plan-review applied revisions
+Commit `19313eed` deleted `tests/test_lane_permission_posture.py`, and with it `TestAntigravitySkipPermissionsDefaultIsPinned`, the only behavioral guard that `agy_runipd.build_parser()` defaults `dangerously_skip_permissions` to True (spec R4.1c, a decided maintainer constraint: running agy without `--dangerously-skip-permissions` was measured to deadlock unattended turns). Executed plan `9rthek` recorded site S-14 (`agy_runipd.run_agy_turn` comment) as RETIRE-UNGUARDED. A silent flip of the default would make every unattended agy turn hang on an interactive permission prompt nobody answers.
 
-- 2026-10-15 /plan-review (opencode/its_direct/pt3-claude-opus-5.5-1m-us): APPROVE WITH REVISIONS APPLIED; PR-001, PR-002, PR-003, PR-004, PR-005
-- 2026-10-15 draft (opencode): created.
-- 2026-10-15 to-review (opencode): authored from backlog `m7o4ew`; review-ready.
+## Scope
+
+Add one new behavioral test module asserting the default on the real parser, its propagation through `initialize_run` into frozen run options, and its effect on BOTH launch sites that read the frozen option: the real `agy_runipd.run_agy_turn` argv (with `subprocess.Popen` faked) and the real `runner_shared.probe_argv(host="agy")` argv. Then repoint the S-14 comment in `agy_runipd.run_agy_turn` at the new module. No production behavior change.
 
 ## Goal
 

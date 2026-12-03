@@ -1,30 +1,17 @@
+---
+id: xzroy8
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/xzroy8.jsonl; use `aw show xzroy8`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Scope a lane input revision to its turn so a shared sweep lane attaches the right plan
 
-- Date: 2026-09-25
-- Kind: child
-- Concern: Spec `7ckptx` R5.1a (iii) treats a lane's manifest revisions as ONE owner's input history ("any legitimate change to the input set is a NEW MANIFEST REVISION"), and the code inherits that assumption: `lane_containment.localize_attachment` defaults to `revision=None`, which `read_lane_input_manifest` resolves to `latest_lane_input_revision` (the highest `rev-<N>` directory on disk). The review sweep lane breaks the assumption: `runner_shared.execute_item_core` materializes each review at `revision=int(item["position"])`, but the queue dispatches by `queue_sort_key` (dependency depth first), not by position, so a review dispatched after a higher-positioned one gets the OTHER plan attached. `oc_runipd.run_opencode` calls `localize_attachment` for the plan with no `revision`. The backlog item called this wording-only; it is not: it is shipped misbehavior, REPRODUCED DETERMINISTICALLY at review by driving the real `run_opencode` (a turn recording `lane_input_revision: 3` received `rev-5/plan-planB.ipd.md`), and corroborated in recorded runs. The item was reclassified `bug` with `- Blocks-Release: next` before this plan was authored.
-- Scope: IN: (a) `oc_runipd.run_opencode` passes the current attempt's `lane_input_revision` to both `localize_attachment` calls; (b) docstrings state that `revision=None` means "latest" and is only correct for a single-owner lane, across all FIVE `revision`-taking readers in `lane_containment` that share that default; (c) spec `7ckptx` R5.1a (iii) and acceptance A12b state that a revision is scoped to the (lane, turn) pair, that a shared lane holds one revision per turn, and that a consumer MUST address a turn's own revision rather than the latest, plus a note in A12b naming which of its parts currently has no shipped test; (d) a regression test with no-regression cases that can actually fail. OUT: renaming or re-keying `rev-<N>` directories; narrowing the four verifier signatures from a defaulting `None` (no product caller); restoring the deleted R5 acceptance test file; the agy host (it has no `--file` surface and names the lane plan path in the prompt, which `resolve_plan_path(lane_root, ...)` already resolves per turn); the execute lane (single owner, always rev-1).
-- Scope-Paths: agent_workflows/oc_runipd.py, agent_workflows/lane_containment.py, .aw/records/specs/approved/20260901-7ckptx-01-7ckptx-worker-lane-containment.spec.md, tests/test_lane_input_revision_scope.py
-- Item-Dependencies: none
-- Status: executed
-- Readiness: go-pending-approval
-- Work-Kind: bug
-- Priority: low
-- From-Backlog: i4y84y
-- Blocks-Release: next
-- Set: lanevocab
-- Order: 1
-- Highest E allocated: 10
-- Author: opencode/its_direct/pt3-claude-opus-5.5-1m-us
-- Id: xzroy8
+## Concern
 
-## Workflow history
-- 2026-09-26 executed (aw agy run model=Gemini-3.8-Flash-High): aw agy run self-finalize: xzroy8 verified (set lanevocab, recovered after the parenthesized-actor refusal fixed in b47d7816).
-- 2026-09-25 approved (aw set): status set to approved
-- 2026-09-25 reviewed (aw set): status set to reviewed
+Spec `7ckptx` R5.1a (iii) treats a lane's manifest revisions as ONE owner's input history ("any legitimate change to the input set is a NEW MANIFEST REVISION"), and the code inherits that assumption: `lane_containment.localize_attachment` defaults to `revision=None`, which `read_lane_input_manifest` resolves to `latest_lane_input_revision` (the highest `rev-<N>` directory on disk). The review sweep lane breaks the assumption: `runner_shared.execute_item_core` materializes each review at `revision=int(item["position"])`, but the queue dispatches by `queue_sort_key` (dependency depth first), not by position, so a review dispatched after a higher-positioned one gets the OTHER plan attached. `oc_runipd.run_opencode` calls `localize_attachment` for the plan with no `revision`. The backlog item called this wording-only; it is not: it is shipped misbehavior, REPRODUCED DETERMINISTICALLY at review by driving the real `run_opencode` (a turn recording `lane_input_revision: 3` received `rev-5/plan-planB.ipd.md`), and corroborated in recorded runs. The item was reclassified `bug` with `- Blocks-Release: next` before this plan was authored.
 
-- 2026-09-25 /plan-review (opencode/its_direct/pt3-claude-opus-5-1m-us): APPROVE WITH REVISIONS APPLIED; PR-001..PR-007 all FIXED, no deferrals, no open questions (OQ-01 resolved from the tree). Reproduced F-1 deterministically by driving the real `run_opencode`. Split E-01 (scratch reproduction now authoritative; the run-corpus probe demoted to corroboration because a bare glob returns 0 from a lane and the tree is gitignored), added the no-regression cases that can actually fail (the single-owner lane the plan proposed cannot discriminate), widened the docstring work to all five `revision`-taking readers, added an A12b note that R5 has NO shipped test since `19313eed` deleted its 21-test file, corrected the nonexistent `lane_containment.lane_input_paths` citation, and rewrote the gate with a scope fence, honesty rule, and two stop conditions. Renumbered E/V to E-01..E-10 / V-01..V-10.
-- 2026-09-25 to-review (opencode/its_direct/pt3-claude-opus-5.5-1m-us): Graduated from backlog i4y84y; re-measured the sweep lane's revision use across all 22 recorded runs with sweep reviews and found 4 review attempts whose `--file` attachment named a different plan's `rev-<N>` copy.
+## Scope
+
+IN: (a) `oc_runipd.run_opencode` passes the current attempt's `lane_input_revision` to both `localize_attachment` calls; (b) docstrings state that `revision=None` means "latest" and is only correct for a single-owner lane, across all FIVE `revision`-taking readers in `lane_containment` that share that default; (c) spec `7ckptx` R5.1a (iii) and acceptance A12b state that a revision is scoped to the (lane, turn) pair, that a shared lane holds one revision per turn, and that a consumer MUST address a turn's own revision rather than the latest, plus a note in A12b naming which of its parts currently has no shipped test; (d) a regression test with no-regression cases that can actually fail. OUT: renaming or re-keying `rev-<N>` directories; narrowing the four verifier signatures from a defaulting `None` (no product caller); restoring the deleted R5 acceptance test file; the agy host (it has no `--file` surface and names the lane plan path in the prompt, which `resolve_plan_path(lane_root, ...)` already resolves per turn); the execute lane (single owner, always rev-1).
 
 ## Goal
 

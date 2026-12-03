@@ -1,10 +1,9 @@
+---
+subject: n2bfd4
+subject_type: ipd
+---
+<!-- aw-managed: review metadata lives in .aw/records/meta/n2bfd4.jsonl; use aw show n2bfd4; agents read .aw/AGENT_QUICKSTART.md -->
 # Review findings: ipd n2bfd4
-
-- Subject-Id: n2bfd4
-- Subject-Type: ipd
-- Reviewed-At: 2026-11-20
-- Reviewer: antigravity/gemini-4-neon-high
-- Verdict: APPROVE WITH REVISIONS APPLIED
 
 ## Round 1
 

@@ -1,34 +1,19 @@
+---
+id: 55tt85
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/55tt85.jsonl; use `aw show 55tt85`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Gate unreviewed plan approval in aw set and group actionable IPD-M113/IPD-S408 runner preflight diagnostics
-
-- Date: 2026-11-27
-- Kind: child
-- Concern: Setter safety and runner preflight diagnostic clarity for unreviewed plans
-- Scope: Refuse unreviewed plan approval in `aw set` unless `--allow-unreviewed` (alias `--ignore-review-error`) is passed, register `"allow-unreviewed"` in `artifact_meta.SUPPORTED_OVERRIDES`, and group actionable `IPD-M113` and `IPD-S408` runner freeze-time preflight diagnostics
-- Scope-Paths: .aw/records/plans/pending/20261127-reviewgateux-01-55tt85-gate-unreviewed-plan-approval-in-aw-set-and-group-actionable.ipd.md, agent_workflows/status_set.py, agent_workflows/artifact_meta.py, agent_workflows/cli.py, agent_workflows/runner_shared.py, tests/test_plan_transition_gate.py, tests/test_freeze_time_refusal.py, tests/test_status_set.py, tests/test_*.py
-- Item-Dependencies: none
-- From-Spec: none
-- Status: executed
-- Readiness: go-pending-approval
-- Review-Depth: standard
-- Short-Description: Refuse approving unreviewed plans without --allow-unreviewed and group actionable IPD-M113/IPD-S408 preflight errors
-- Work-Kind: feature
-- Priority: high
-- Set: reviewgateux
-- Order: 1
-- Highest E allocated: 05
-- Author: antigravity/gemini
-- Id: 55tt85
 
 > Write and proofread this plan per the technical writing standard, `.aw/system/workflows/technical-writing/technical-writing.md` (`.agents/workflows/technical-writing/technical-writing.md` in a legacy-layout install), including requirement 12 (diagrams).
 
-## Workflow history
+## Concern
 
-- 2026-11-27 executed (aw agy run model=Gemini-4-Neon-High): aw agy run self-finalize: 55tt85 verified (set reviewgateux, attempt 1).
-- 2026-11-27 approved (aw set): status set to approved
-- 2026-11-27 reviewed (aw set): plan-review: APPROVE WITH REVISIONS APPLIED
-- 2026-11-27 /plan-review (antigravity/gemini): APPROVE WITH REVISIONS APPLIED; PR-001, PR-002, PR-003, PR-004, PR-005, PR-006. Reviewed at tier `standard` in an isolated review-sweep lane; plan was committed and unchanged, so pre-review snapshot skipped. Fixed all 6 findings in place: registered `"allow-unreviewed"` in `agent_workflows/artifact_meta.py::SUPPORTED_OVERRIDES` and added `agent_workflows/artifact_meta.py` to `Scope-Paths` (PR-001); skipped same-status updates in step `(e2)`, defined structured `--json`/`--agent` override warnings, preserved step `(a)` negative-verdict precedence, and enforced repo-path-free hint tokens (PR-002); ordered non-collapsed IPD preflight findings ahead of collapsed orchestrator `IPD-S408` summaries, keyed `IPD-M113` grouping on normalized `(code, status.lower())`, and aligned ANSI ID highlighting (PR-003); added durable carriers (`- Carrier-Declined:` / `- Carrier: oxv48x`) to `## Deferred / out of scope` to pass `check.ipd-uncarried-obligation` (PR-004); corrected parser-uniformity, spec, and `test_case_d` citations plus added missing execution-contract elements in `## Approval and execution gate` (PR-005); tightened prose, first-use glosses, code citations, and Mermaid flowchart synchronization (PR-006).
-- 2026-11-27 to-review (antigravity/gemini): authored review-ready plan for the unreviewed-approval gate and grouped IPD-M113/IPD-S408 runner preflight diagnostics.
-- 2026-11-27 draft (antigravity/gemini): created.
+Setter safety and runner preflight diagnostic clarity for unreviewed plans
+
+## Scope
+
+Refuse unreviewed plan approval in `aw set` unless `--allow-unreviewed` (alias `--ignore-review-error`) is passed, register `"allow-unreviewed"` in `artifact_meta.SUPPORTED_OVERRIDES`, and group actionable `IPD-M113` and `IPD-S408` runner freeze-time preflight diagnostics
 
 ## Goal
 

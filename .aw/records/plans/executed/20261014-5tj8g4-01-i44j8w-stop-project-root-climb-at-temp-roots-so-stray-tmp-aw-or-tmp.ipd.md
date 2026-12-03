@@ -1,30 +1,17 @@
+---
+id: i44j8w
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/i44j8w.jsonl; use `aw show i44j8w`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Stop project-root climb at temp roots so stray /tmp/.aw or /tmp/.agents cannot poison temp fixtures
 
-- Date: 2026-10-14
-- Kind: child
-- Concern: project-root climb ceiling at shared temp roots and test session temp boundaries
-- Scope: Stop find_project_root, is_project_dir, and _find_git_root at shared temporary root containers (/tmp, /var/tmp, tempfile.gettempdir(), TMPDIR/TEMP/TMP, and AW_PROJECT_CEILING) and export AW_PROJECT_CEILING in conftest.py and tests/__init__.py so stray /tmp/.aw or /tmp/.agents (or an enclosing checkout when basetemp is inside a repo) cannot poison non-project temp fixtures.
-- Scope-Paths: agent_workflows/project_context.py, conftest.py, tests/__init__.py, tests/test_nonsurveyable_root_refusal.py, CHANGELOG.md
-- Item-Dependencies: none
-- Status: executed
-- Readiness: go-pending-approval
-- From-Backlog: 5tj8g4
-- Work-Kind: chore
-- Priority: low
-- Set: 5tj8g4
-- Order: 1
-- Highest E allocated: 04
-- Author: Antigravity
-- Id: i44j8w
+## Concern
 
-## Workflow history
-- 2026-10-16 executed (aw agy run model=Gemini-3.8-Flash-High): aw agy run self-finalize: i44j8w verified (set 5tj8g4, attempt 1).
-- 2026-10-15 approved (aw set): status set to approved
-- 2026-10-15 reviewed (aw set): plan-review applied revisions
-- 2026-10-15 /plan-review (opencode/its_direct/pt3-claude-opus-5.5-1m-us): APPROVE WITH REVISIONS APPLIED; PR-001, PR-002, PR-003, PR-004, PR-005, PR-006
-- 2026-10-14 to-review (aw set): Ready for review; resolves 5tj8g4 temp-root climb ceiling.
+project-root climb ceiling at shared temp roots and test session temp boundaries
 
-- 2026-10-14 draft (Antigravity): created.
+## Scope
+
+Stop find_project_root, is_project_dir, and _find_git_root at shared temporary root containers (/tmp, /var/tmp, tempfile.gettempdir(), TMPDIR/TEMP/TMP, and AW_PROJECT_CEILING) and export AW_PROJECT_CEILING in conftest.py and tests/__init__.py so stray /tmp/.aw or /tmp/.agents (or an enclosing checkout when basetemp is inside a repo) cannot poison non-project temp fixtures.
 
 ## Goal
 
@@ -137,7 +124,7 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
 
 ## Spec / documentation sync
 
-- Update `CHANGELOG.md` under `## 2.0.0 (pending)` (E-04) and update the docstrings of `find_project_root`, `is_project_dir`, and `_find_git_root` in `agent_workflows/project_context.py` (E-01). No specification file requires modification: no live spec governs the upward climb (`rg -n -i 'climb|find_project_root'` over `.aw/records/specs/{approved,implemented,implementing,reviewed}` returns nothing at review), and the layout spec `20260809-2211-01-aw-project-layout-storage-wizard-and-state.spec.md` lives under `.aw/records/specs/superseded/`, not `implemented/`. The new `AW_PROJECT_CEILING` variable is documented in `CHANGELOG.md` (E-04) and in the `find_project_root` docstring (E-01).
+- Update `CHANGELOG.md` under `## 2.0.0 (pending)` (E-04) and update the docstrings of `find_project_root`, `is_project_dir`, and `_find_git_root` in `agent_workflows/project_context.py` (E-01). No specification file requires modification: no live spec governs the upward climb (`rg -n -i 'climb|find_project_root'` over `.aw/records/specs/{approved,implemented,implementing,reviewed}` returns nothing at review), and the layout spec `20260809-kso0s4-01-kso0s4-aw-project-layout-storage-wizard-and-state.spec.md` lives under `.aw/records/specs/superseded/`, not `implemented/`. The new `AW_PROJECT_CEILING` variable is documented in `CHANGELOG.md` (E-04) and in the `find_project_root` docstring (E-01).
 
 ## Open questions
 

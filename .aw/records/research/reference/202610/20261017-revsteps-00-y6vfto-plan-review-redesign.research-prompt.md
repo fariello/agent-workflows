@@ -1,23 +1,18 @@
 ---
 id: y6vfto
-created: 20261017
-set: revsteps
-order: 00
-topic: [plan-review, runner]
-model: 
-kind: research-prompt
 status: reference
-outcome: informational
-summary: Multi-model design review of the runner-enforced, depth-scaled plan review redesign (Originating prompt for the comparison set)
-consumed-by: []
 ---
-
+<!-- aw-managed: metadata lives in .aw/records/meta/y6vfto.jsonl; use `aw show y6vfto`; agents read .aw/AGENT_QUICKSTART.md -->
 # Design review: runner-enforced, depth-scaled plan review for agent-workflows
 
 You are reviewing a proposed design for the agent-workflows toolkit before a specification is
 written from it. Your output is one input to a revised design. Several independent reviewers receive
 this same prompt, and their outputs are merged mechanically, so follow the output format in Section 6
 exactly.
+
+## Summary
+
+Multi-model design review of the runner-enforced, depth-scaled plan review redesign (Originating prompt for the comparison set)
 
 ## 1. The codebase under discussion
 
@@ -60,7 +55,7 @@ These repository files are the most relevant context. Read the ones that bear on
 - `.aw/records/plans/README.md` and `.aw/records/reviews/README.md`: the plan and review-record
   contracts.
 - `.aw/records/specs/` (spec `25kzda`, the runner contract) and the IPD spec
-  (`20260726-1340-01-ipd-spec.spec.md`), both of which the design proposes to amend.
+  (`20260726-rhchfc-01-rhchfc-ipd-spec.spec.md`), both of which the design proposes to amend.
 - `AGENTS.md`: the operating rules for agents in this repository.
 
 ## 3. Fixed decisions

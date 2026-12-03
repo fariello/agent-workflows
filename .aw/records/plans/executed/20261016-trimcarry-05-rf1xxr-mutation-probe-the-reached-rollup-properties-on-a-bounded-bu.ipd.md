@@ -1,29 +1,17 @@
+---
+id: rf1xxr
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/rf1xxr.jsonl; use `aw show rf1xxr`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Mutation-probe the reached rollup properties on a bounded budget
 
-- Date: 2026-10-16
-- Kind: child
-- Concern: The 747 rollup keys (backlog `9qvfie` outcome 2) were never mutation-probed: `rq3q7v` spent its budget (3466.82s) on two full-default-selection survivor runs (`hpjj44` `## Mutation totals`). A key's guard status follows from its `hpjj44` classification or its reach class (Order 03 `8dyt88` `## Key reach`) for four classes and needs a probe for the rest: an `unreached` key cannot be guarded by the routine non-slow selection, since no test in that selection executes it (in-process or in a traced subprocess), so any mutant of it survives that selection by construction; a `reached` key may or may not be guarded, and only a probe with a positive control decides. Probing with a NARROWED selection (the surviving test files whose contexts reach the key) costs seconds rather than the ~1600s a full-selection survivor took.
-- Scope: IN: assign every key a final verdict from its reach class and `hpjj44` classification without a probe where the class decides it (`pin-retired`, `property-unidentifiable`, `key-gone`, `unreached`); probe `reached` keys (and then `subprocess-only` keys with the explicit full non-slow `tests/` selection, budget permitting) with `tools/mutation_probe.py`, survivor plus positive control, in descending `hpjj44` exclusive-line order until a 10,800s cumulative cap; write `## Rollup mutation results` and totals. OUT: filing (Order 06 `z2xs98`); code or test edits.
-- Scope-Paths: .aw/records/research/*-trimcarry-01-*.findings.md
-- Item-Dependencies: executed:8dyt88
-- Status: executed
-- Readiness: go-pending-approval
-- Work-Kind: chore
-- Priority: low
-- From-Backlog: 9qvfie
-- Set: trimcarry
-- Order: 5
-- Highest E allocated: 03
-- Author: opencode
-- Id: rf1xxr
+## Concern
 
-## Workflow history
-- 2026-10-17 executed (aw agy run model=Gemini-3.8-Flash-High): aw agy run self-finalize: rf1xxr verified (set trimcarry, attempt 1).
-- 2026-10-16 approved (aw set): status set to approved
-- 2026-10-16 reviewed (aw set): /plan-review (opencode/its_direct/pt3-claude-opus-5.5-1m-us): APPROVE WITH REVISIONS APPLIED; PR-001, PR-002, PR-003, PR-004, PR-005, PR-006
+The 747 rollup keys (backlog `9qvfie` outcome 2) were never mutation-probed: `rq3q7v` spent its budget (3466.82s) on two full-default-selection survivor runs (`hpjj44` `## Mutation totals`). A key's guard status follows from its `hpjj44` classification or its reach class (Order 03 `8dyt88` `## Key reach`) for four classes and needs a probe for the rest: an `unreached` key cannot be guarded by the routine non-slow selection, since no test in that selection executes it (in-process or in a traced subprocess), so any mutant of it survives that selection by construction; a `reached` key may or may not be guarded, and only a probe with a positive control decides. Probing with a NARROWED selection (the surviving test files whose contexts reach the key) costs seconds rather than the ~1600s a full-selection survivor took.
 
-- 2026-10-16 draft (opencode): created.
-- 2026-10-16 to-review (opencode): authored review-ready child of Set trimcarry graduating backlog 9qvfie.
+## Scope
+
+IN: assign every key a final verdict from its reach class and `hpjj44` classification without a probe where the class decides it (`pin-retired`, `property-unidentifiable`, `key-gone`, `unreached`); probe `reached` keys (and then `subprocess-only` keys with the explicit full non-slow `tests/` selection, budget permitting) with `tools/mutation_probe.py`, survivor plus positive control, in descending `hpjj44` exclusive-line order until a 10,800s cumulative cap; write `## Rollup mutation results` and totals. OUT: filing (Order 06 `z2xs98`); code or test edits.
 
 ## Goal
 

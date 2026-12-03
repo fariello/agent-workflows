@@ -1,16 +1,13 @@
-- Id: q34myg
-- Status: open
-- Set: q34myg
-- Work-Kind: bug
-- Priority: medium
-- Summary: Suggest and explain --retry-incomplete when resuming a run with only failed or blocked items left
-- Short-Description: Suggest and explain --retry-incomplete when resuming a run with only failed or blocked items left
-- Blocks-Release: next
-
+---
+id: q34myg
+status: open
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/q34myg.jsonl; use `aw show q34myg`; agents read .aw/AGENT_QUICKSTART.md -->
 > Write and proofread this backlog item per the technical writing standard, `.aw/system/workflows/technical-writing/technical-writing.md` (`.agents/workflows/technical-writing/technical-writing.md` in a legacy-layout install), including requirement 12 (diagrams).
 
-## Workflow history
-- 2026-12-01 created (aw backlog): Suggest and explain --retry-incomplete when resuming a run with only failed or blocked items left
+## Summary
+
+Suggest and explain --retry-incomplete when resuming a run with only failed or blocked items left
 
 ## Problem
 

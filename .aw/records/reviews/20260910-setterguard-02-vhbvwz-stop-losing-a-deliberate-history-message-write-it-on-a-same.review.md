@@ -1,11 +1,13 @@
+---
+subject: vhbvwz
+subject_type: ipd
+---
+<!-- aw-managed: review metadata lives in .aw/records/meta/vhbvwz.jsonl; use aw show vhbvwz; agents read .aw/AGENT_QUICKSTART.md -->
 # Review: stop losing a deliberate history message and make durable history survive a clone, child vhbvwz (Set setterguard)
 
-- Subject-Id: vhbvwz
-- Subject-Type: ipd
-- Reviewed-At: 2026-09-10
-- Reviewer: opencode its_direct/pt3-claude-opus-5-1m-us
-- Verdict: APPROVE WITH REVISIONS APPLIED
-- Readiness: go-pending-approval
+## Readiness
+
+go-pending-approval
 
 ## Round 1
 

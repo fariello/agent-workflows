@@ -1,24 +1,35 @@
+---
+id: o7ilfm
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/o7ilfm.jsonl; use `aw show o7ilfm`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Plan filename convention `YYYYMMDD-HHMM-NN-<slug>.md` + `/setup-repo` normalization
 
-- Date: 2026-07-11
-- Concern: A more precise, collision-proof plan-file naming convention, and a guided, safe way to
-  bring existing installed repos into conformance. Auditability + honest identity of plan files
-  (P2), self-documenting/learn-as-you-go (P3), safety/reversibility of the rename (P10).
-- Scope: (1) Change the documented plan-filename convention from `YYYYMMDD-<slug>.md` (D45) to
-  `YYYYMMDD-HHMM-NN-<slug>.md`; (2) add a DETERMINISTIC Python helper that scans a repo's plan
-  lifecycle dirs, reports files whose names do not conform, and computes + (on confirmation)
-  performs `git mv` normalization; (3) wire `/setup-repo` to run that check and offer to normalize;
-  (4) reconcile all doc sites + a new DECISIONS entry. Does NOT build an `aw` CLI verb (noted as a
-  later follow-on).
-- Status: DONE (executed 2026-07-11; see DECISIONS D48). Convention live; this repo's 23 plan files
-  normalized; suite 147 green. Executed second of three (after superseded/not-executed).
-- Author: opencode (its_direct/pt3-claude-opus-4.8-1m-us)
-- Id: o7ilfm
-- Set: plan-filename (plan filename convention hhmm nn)
-- Order: 0
-- Self-note: under the NEW convention this very file would normalize to something like
-  `20260711-HHMM-01-plan-filename-convention-hhmm-nn.md`; it is named in the CURRENT `YYYYMMDD-<slug>`
-  scheme (consistent with its siblings) and would be picked up by the normalizer once adopted.
+## Concern
+
+A more precise, collision-proof plan-file naming convention, and a guided, safe way to
+bring existing installed repos into conformance. Auditability + honest identity of plan files
+(P2), self-documenting/learn-as-you-go (P3), safety/reversibility of the rename (P10).
+
+## Scope
+
+(1) Change the documented plan-filename convention from `YYYYMMDD-<slug>.md` (D45) to
+`YYYYMMDD-HHMM-NN-<slug>.md`; (2) add a DETERMINISTIC Python helper that scans a repo's plan
+lifecycle dirs, reports files whose names do not conform, and computes + (on confirmation)
+performs `git mv` normalization; (3) wire `/setup-repo` to run that check and offer to normalize;
+(4) reconcile all doc sites + a new DECISIONS entry. Does NOT build an `aw` CLI verb (noted as a
+later follow-on).
+
+## Status-Note
+
+(executed 2026-07-11; see DECISIONS D48). Convention live; this repo's 23 plan files
+normalized; suite 147 green. Executed second of three (after superseded/not-executed).
+
+## Self-note
+
+under the NEW convention this very file would normalize to something like
+`20260711-HHMM-01-plan-filename-convention-hhmm-nn.md`; it is named in the CURRENT `YYYYMMDD-<slug>`
+scheme (consistent with its siblings) and would be picked up by the normalizer once adopted.
 
 ## Decisions taken (maintainer, 2026-07-11)
 

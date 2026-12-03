@@ -1,10 +1,9 @@
+---
+subject: w13bkp
+subject_type: ipd
+---
+<!-- aw-managed: review metadata lives in .aw/records/meta/w13bkp.jsonl; use aw show w13bkp; agents read .aw/AGENT_QUICKSTART.md -->
 # Review findings: plan w13bkp
-
-- Subject-Id: w13bkp
-- Subject-Type: ipd
-- Reviewed-At: 2026-11-14
-- Reviewer: antigravity/gemini-3.8-flash
-- Verdict: APPROVE WITH REVISIONS APPLIED
 
 ## Round 1
 

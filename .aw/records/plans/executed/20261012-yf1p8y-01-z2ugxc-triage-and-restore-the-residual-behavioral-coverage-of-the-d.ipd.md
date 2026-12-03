@@ -1,29 +1,17 @@
+---
+id: z2ugxc
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/z2ugxc.jsonl; use `aw show z2ugxc`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Triage and restore the residual behavioral coverage of the deleted tests/test_runner_backlog_close.py
 
-- Date: 2026-10-12
-- Kind: child
-- Concern: Commit `19313eed7` ("test: trim test suite from 9,136 to under 2,000 tests") deleted `tests/test_runner_backlog_close.py` (2703 lines, 12 classes, 58 tests). Executed plan `1o7i7g` (backlog `p7k57l`) restored only its DELEGATION and HOST-INDEPENDENCE properties, in `tests/test_runner_delegation_and_host_independence.py`, and re-pointed the rest to this item because `xvp5vx`'s census plan `oyh28b` treated the file as owned by `p7k57l` and filed nothing for it. Nobody has since checked which of the remaining behavioral properties (the backlog-close decision and its fail-closed paths, the path-scoped close commit, the unclosed-item report and `aw runs` pointer, the shutdown report on SIGINT/SIGTERM with exit 130/143, signal-handler safety, the child-kill separation, and the working-tree and committed-tree integrity self-check) are still guarded. Authoring measured that several have NO live test at all (F-03). Separately, two comments in `agent_workflows/runner_shared.py` (and a twin in `agent_workflows/oc_runipd.py`) claim LIVE guards that do not exist: "`tests/test_runner_layering.py` now freezes" and "`tests/test_runner_shared.py::ReHomedHostNeutralNameTests` proves it" (F-05).
-- Scope: IN: (a) recover the deleted file from `19313eed7^` and produce a per-test triage of all 58 tests into PIN (code/AST/text/census, stays deleted), COVERED (a named live test already asserts the outcome), or UNGUARDED; (b) mutation-test every candidate UNGUARDED property against the live tree to confirm it is really unguarded; (c) restore each confirmed-unguarded property as a BEHAVIORAL test in ONE new module, `tests/test_runner_backlog_close_behavior.py`, which drives real callables, real subprocesses and real git fixtures and asserts outputs, exit codes, files and ledger records; (d) prove each restored test is sensitive by a recorded mutation; (e) correct the two stale `runner_shared.py` guard citations and the `oc_runipd.py` twin into retirement statements; (f) re-point the one-line "tracked under backlog item yf1p8y" pointer in `tests/test_runner_delegation_and_host_independence.py` to the new module. OUT: any code, AST, text, caller-count or census pin (GUIDING_PRINCIPLES P16 and the `xvp5vx`/`pn7rw3`/`s4jctz`/`aced01` rulings); restoring `tests/test_runner_layering.py`; reading `tests/fixtures/runnerlayer_rehomed_premove_fingerprints.json`; any change to an executable statement in any production module; the dangling-citation check rule (`j7daih`); the other dangling citations `65d5zf` (backlog `3tov52`) and `dtelfb` (backlog `046nys`) own.
-- Scope-Paths: tests/test_runner_backlog_close_behavior.py, tests/test_runner_delegation_and_host_independence.py, agent_workflows/runner_shared.py, agent_workflows/oc_runipd.py
-- Item-Dependencies: none
-- Status: executed
-- Readiness: go-pending-approval
-- Work-Kind: chore
-- Priority: low
-- From-Backlog: yf1p8y
-- Set: yf1p8y
-- Order: 1
-- Highest E allocated: 11
-- Author: opencode Claude Opus
-- Id: z2ugxc
+## Concern
 
-## Workflow history
-- 2026-10-15 executed (aw agy run model=Gemini-3.8-Flash-High): aw agy run self-finalize: z2ugxc verified (set yf1p8y, attempt 1).
-- 2026-10-12 approved (aw set): status set to approved
+Commit `19313eed7` ("test: trim test suite from 9,136 to under 2,000 tests") deleted `tests/test_runner_backlog_close.py` (2703 lines, 12 classes, 58 tests). Executed plan `1o7i7g` (backlog `p7k57l`) restored only its DELEGATION and HOST-INDEPENDENCE properties, in `tests/test_runner_delegation_and_host_independence.py`, and re-pointed the rest to this item because `xvp5vx`'s census plan `oyh28b` treated the file as owned by `p7k57l` and filed nothing for it. Nobody has since checked which of the remaining behavioral properties (the backlog-close decision and its fail-closed paths, the path-scoped close commit, the unclosed-item report and `aw runs` pointer, the shutdown report on SIGINT/SIGTERM with exit 130/143, signal-handler safety, the child-kill separation, and the working-tree and committed-tree integrity self-check) are still guarded. Authoring measured that several have NO live test at all (F-03). Separately, two comments in `agent_workflows/runner_shared.py` (and a twin in `agent_workflows/oc_runipd.py`) claim LIVE guards that do not exist: "`tests/test_runner_layering.py` now freezes" and "`tests/test_runner_shared.py::ReHomedHostNeutralNameTests` proves it" (F-05).
 
-- 2026-10-12 reviewed (opencode its_direct/pt3-claude-opus-5.5-1m-us): /plan-review: APPROVE WITH REVISIONS APPLIED; PR-001..PR-007 fixed.
-- 2026-10-12 draft (opencode Claude Opus): created.
-- 2026-10-12 to-review (opencode Claude Opus): Authored from backlog item `yf1p8y` (Work-Kind `chore`, Priority `low`, no `Blocks-Release`, so none is inherited or invented). Authoring recovered `tests/test_runner_backlog_close.py` from `19313eed7^`, enumerated its 12 classes and 58 tests, and grepped the live suite for each property's collaborators (F-02, F-03). It found the shutdown report, signal funnel, handler safety, and both integrity self-check queries have no live test outside the delegation guard. It also found that `1o7i7g`'s claim that "`backlog_item_paths_for_commit` has live coverage" is not true at HEAD `6245c7074`: no file under `tests/` names it (F-04). The final per-test verdict is left to E-02, so the executor re-measures it rather than trusting authoring's spot checks.
+## Scope
+
+IN: (a) recover the deleted file from `19313eed7^` and produce a per-test triage of all 58 tests into PIN (code/AST/text/census, stays deleted), COVERED (a named live test already asserts the outcome), or UNGUARDED; (b) mutation-test every candidate UNGUARDED property against the live tree to confirm it is really unguarded; (c) restore each confirmed-unguarded property as a BEHAVIORAL test in ONE new module, `tests/test_runner_backlog_close_behavior.py`, which drives real callables, real subprocesses and real git fixtures and asserts outputs, exit codes, files and ledger records; (d) prove each restored test is sensitive by a recorded mutation; (e) correct the two stale `runner_shared.py` guard citations and the `oc_runipd.py` twin into retirement statements; (f) re-point the one-line "tracked under backlog item yf1p8y" pointer in `tests/test_runner_delegation_and_host_independence.py` to the new module. OUT: any code, AST, text, caller-count or census pin (GUIDING_PRINCIPLES P16 and the `xvp5vx`/`pn7rw3`/`s4jctz`/`aced01` rulings); restoring `tests/test_runner_layering.py`; reading `tests/fixtures/runnerlayer_rehomed_premove_fingerprints.json`; any change to an executable statement in any production module; the dangling-citation check rule (`j7daih`); the other dangling citations `65d5zf` (backlog `3tov52`) and `dtelfb` (backlog `046nys`) own.
 
 ## Goal
 

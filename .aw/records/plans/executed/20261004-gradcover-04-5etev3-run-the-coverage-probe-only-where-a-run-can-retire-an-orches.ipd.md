@@ -1,34 +1,17 @@
+---
+id: 5etev3
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/5etev3.jsonl; use `aw show 5etev3`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Run the coverage probe only where a run can retire an orchestrator, and again at retirement
 
-- Date: 2026-10-04
-- Kind: child
-- Concern: `runner_shared.enforce_orchestrator_probe_gate` probes every queued orchestrator, chosen by `queued_orchestrator_targets`, which filters on `kind == "orchestrator"` and never on the item's action. A `review` action cannot retire anything (retirement happens only in `dispatch_orchestrator_item`, which both hosts call only for `action == "orchestrate"`), so on 2026-10-03 three `--action review` runs over 53 plans were refused before any turn, after a 3-minute probe and a 180-second unanswered prompt each, over 13 orchestrators none of which they could retire. Conversely, the run-start probe is the ONLY coverage check before retirement: an orchestrator edited by a child's turn during the run (an orchestrator review legitimately reads and edits children, per `classify_review_writes`) is retired on a verdict for text that no longer exists. Spec `25kzda` 2.5b as amended by Order 01 (A.1, A.2, A.5) requires both changes.
-- Scope: IN: restrict the run-start gate's targets to queued orchestrators whose frozen action is `orchestrate`; announce, in one line, how many queued orchestrators were not probed because the run cannot retire them; call the Order 03 shared check `orchestrator_readiness.review_readiness(..., ask=True)` inside `dispatch_orchestrator_item` on the `ORCH_DISPATCH_RETIRE` path immediately before `ipd_lifecycle.retire_orchestrator`, turning a not-ready COVERAGE result (condition 4 only; conditions 1 to 3 stay with the existing retirement gates, OQ-02) into the existing `ORCH_REASON_FINALIZE_REFUSED` termination with the findings as detail; keep the override flag and phrase scoped to the run-start gate only. OUT: the probe's prompt and parser (Order 02); the readiness function itself (Order 03); the retirement predicate `evaluate_set_retirement` and the transition `retire_orchestrator` (unchanged); the shape gate `enforce_orchestrator_shape_gate` (unchanged; it still runs over every queued orchestrator because it is free and deterministic).
-- Scope-Paths: agent_workflows/runner_shared.py, agent_workflows/oc_runipd.py, agent_workflows/agy_runipd.py, tests/test_orchestrator_probe_scope.py, tests/test_orchestrator_retirement.py
-- Item-Dependencies: executed:qs00nc
-- Status: executed
-- Readiness: go-pending-approval
-- From-Spec: none
-- Work-Kind: bug
-- Priority: high
-- Blocks-Release: f33nrj
-- Set: gradcover
-- Order: 4
-- Highest E allocated: 04
-- Author: opencode its_direct/pt3-claude-opus-5.5-1m-us
-- Id: 5etev3
+## Concern
 
-## Workflow history
-- 2026-10-06 executed (aw agy run model=Gemini-3.8-Flash-High): aw agy run self-finalize: 5etev3 verified (set gradcover, attempt 1).
-- 2026-10-06 approved (aw set): status set to approved
-- 2026-10-06 reviewed (aw set): /plan-review: APPROVE WITH REVISIONS APPLIED; PR-007..PR-011 (round 2, all fixed)
-- 2026-10-06 /plan-review (opencode its_direct/pt3-claude-opus-5.5-1m-us): APPROVE WITH REVISIONS APPLIED; PR-007 to PR-011 (round 2). Fixed: retirement re-check refuses on coverage findings only, so a `superseded` child or a `pending/` child at `executed` no longer blocks retirement (`31y86f`; PR-007); dirty-plan ordering settled from Order 02's commit-at-write (PR-008); asker/runner seams for dispatch and host-argv test specified and demonstrated (PR-009); existing tests needing a record measured and named, stale "seed a verdict" wording replaced (PR-010); third mutation, test list and V-items reconciled (PR-011).
-- 2026-10-05 to-review (aw set): returned to review after revision: maintainer ruling 2026-10-04 stores the coverage answer in the plan (25kzda 2.5e), resolving blocking OQ-03; every affected plan was rewritten to match
-- 2026-10-04 note (opencode its_direct/pt3-claude-opus-5.5-1m-us): revised after review. Maintainer ruling 2026-10-04: the coverage answer is stored in the plan itself (`25kzda` 2.5e, Order 02's `coverage_record`), not in the gitignored 30-day cache. E-02's cache wording changed to the plan's record; the retirement-time write must be reconciled with `_assert_rollup_touched_only_owned_paths` (a dirty plan file refuses retirement), which E-02 now requires the executor to settle and record.
-- 2026-10-04 reviewed (aw set): /plan-review: APPROVE WITH REVISIONS APPLIED; PR-001..PR-006 (all fixed)
+`runner_shared.enforce_orchestrator_probe_gate` probes every queued orchestrator, chosen by `queued_orchestrator_targets`, which filters on `kind == "orchestrator"` and never on the item's action. A `review` action cannot retire anything (retirement happens only in `dispatch_orchestrator_item`, which both hosts call only for `action == "orchestrate"`), so on 2026-10-03 three `--action review` runs over 53 plans were refused before any turn, after a 3-minute probe and a 180-second unanswered prompt each, over 13 orchestrators none of which they could retire. Conversely, the run-start probe is the ONLY coverage check before retirement: an orchestrator edited by a child's turn during the run (an orchestrator review legitimately reads and edits children, per `classify_review_writes`) is retired on a verdict for text that no longer exists. Spec `25kzda` 2.5b as amended by Order 01 (A.1, A.2, A.5) requires both changes.
 
-- 2026-10-04 /plan-review (opencode its_direct/pt3-claude-opus-5.5-1m-us): APPROVE WITH REVISIONS APPLIED; PR-001 to PR-006. Fixed: probe host string is `oc`/`agy` passed from each loop, not the state's CLI identity (PR-001); existing retirement tests get seeded verdicts and are declared in scope (PR-002); refusal goes through the existing terminate tail with the shared remedy in the detail (PR-003); frozen retry budget passed (PR-004); action-filter soundness under `--full-auto` and the empty-target event specified (PR-005); could-not-ask and per-host cases, scope fence and honesty rule (PR-006).
-- 2026-10-04 to-review (opencode its_direct/pt3-claude-opus-5.5-1m-us): Authored as Order 04 of Set `gradcover`. Implements spec `25kzda` 2.5b A.1, A.2 and A.5 and spec `77tr3o` R-12 as amended by Order 01 (B.1). The two changes ship together so no commit exists in which retirement is unchecked.
+## Scope
+
+IN: restrict the run-start gate's targets to queued orchestrators whose frozen action is `orchestrate`; announce, in one line, how many queued orchestrators were not probed because the run cannot retire them; call the Order 03 shared check `orchestrator_readiness.review_readiness(..., ask=True)` inside `dispatch_orchestrator_item` on the `ORCH_DISPATCH_RETIRE` path immediately before `ipd_lifecycle.retire_orchestrator`, turning a not-ready COVERAGE result (condition 4 only; conditions 1 to 3 stay with the existing retirement gates, OQ-02) into the existing `ORCH_REASON_FINALIZE_REFUSED` termination with the findings as detail; keep the override flag and phrase scoped to the run-start gate only. OUT: the probe's prompt and parser (Order 02); the readiness function itself (Order 03); the retirement predicate `evaluate_set_retirement` and the transition `retire_orchestrator` (unchanged); the shape gate `enforce_orchestrator_shape_gate` (unchanged; it still runs over every queued orchestrator because it is free and deterministic).
 
 ## Goal
 

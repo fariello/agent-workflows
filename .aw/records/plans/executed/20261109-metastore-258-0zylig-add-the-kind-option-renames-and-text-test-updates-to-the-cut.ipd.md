@@ -1,32 +1,19 @@
+---
+id: 0zylig
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/0zylig.jsonl; use `aw show 0zylig`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Add the Kind option renames and text-test updates to the cutover code patch
-
-- Date: 2026-11-09
-- Kind: child
-- Concern: `cxxmyv` E-16 renamed the `aw` options that name the legacy `Kind` field (spec `4sd62s` 5.4) and updated the tests that `90iqr1` F-07 lists as failing on the docs-patched tree, inside the attended cutover turn. Those tests assert the post-cutover documentation text, which reaches `main` only in the cutover commit (C10a), so their updates must land in that commit too; both can be prepared in the inert cumulative code patch, whose scratch base already has the docs patch applied (round-3 split, research `nj8zdp`).
-- Scope: In a scratch worktree with both cutover patches applied, rename the plan-role, research-kind and prompt-kind options keeping each old spelling as an alias, and update every `90iqr1` F-07 test; regenerate `.aw/system/cutover/metastore-code.cutover.patch`. No live code changes.
-- Scope-Paths: .aw/records/plans/pending/20261109-metastore-258-0zylig-add-the-kind-option-renames-and-text-test-updates-to-the-cut.ipd.md, .aw/system/cutover/metastore-code.cutover.patch
-- Item-Dependencies: executed:1ajqaa, executed:87rvs2, executed:90iqr1, executed:aqc3m6, executed:clors0, executed:dcerjg, executed:g5hpbb, executed:iog3cw, executed:rdg0qv, executed:w13bkp, executed:ya4ee4, executed:zgyna1, executed:x1mmdp
-- Status: executed
-- Readiness: go-pending-approval
-- Review-Depth: standard
-- From-Spec: 4sd62s
-- Work-Kind: feature
-- Priority: high
-- Blocks-Release: next
-- Set: metastore
-- Order: 258
-- Highest E allocated: 04
-- Author: opencode its_direct/pt3-claude-opus-5.5-1m-us
-- Id: 0zylig
 
 > Written to .aw/system/workflows/technical-writing/technical-writing.md. Every obligation, exact identifier, quotation, evidence record, and lifecycle status is preserved.
 
-## Workflow history
-- 2026-11-30 executed (aw agy run model=Gemini-4-Neon-High): aw agy run self-finalize: 0zylig verified (set metastore, attempt 1).
-- 2026-11-16 approved (aw set): status set to approved
+## Concern
 
-- 2026-11-14 reviewed (antigravity/gemini-3.8-flash): APPROVE WITH REVISIONS APPLIED; PR-001..PR-006 FIXED.
-- 2026-11-09 to-review (opencode its_direct/pt3-claude-opus-5.5-1m-us): split from cxxmyv (round 3, research nj8zdp guidance).
+`cxxmyv` E-16 renamed the `aw` options that name the legacy `Kind` field (spec `4sd62s` 5.4) and updated the tests that `90iqr1` F-07 lists as failing on the docs-patched tree, inside the attended cutover turn. Those tests assert the post-cutover documentation text, which reaches `main` only in the cutover commit (C10a), so their updates must land in that commit too; both can be prepared in the inert cumulative code patch, whose scratch base already has the docs patch applied (round-3 split, research `nj8zdp`).
+
+## Scope
+
+In a scratch worktree with both cutover patches applied, rename the plan-role, research-kind and prompt-kind options keeping each old spelling as an alias, and update every `90iqr1` F-07 test; regenerate `.aw/system/cutover/metastore-code.cutover.patch`. No live code changes.
 
 ## Goal
 

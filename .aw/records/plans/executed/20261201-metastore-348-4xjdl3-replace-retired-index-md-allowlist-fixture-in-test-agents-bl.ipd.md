@@ -1,36 +1,19 @@
+---
+id: 4xjdl3
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/4xjdl3.jsonl; use `aw show 4xjdl3`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Replace retired INDEX.md allowlist fixture in test_agents_block_target_neutral in cutover code patch
-
-- Date: 2026-12-01
-- Kind: child
-- Concern: Rehearsal plan `5qyba0` (`run-20261201T214211Z-960006`) observed 1 test failure in `tests/test_agents_block_target_neutral.py::AgentsBlockTargetNeutralTests.test_probe_filtering_and_edge_cases` on the patched schema-2 clone during `make test-all` (`AssertionError: Expected exactly 1 finding for .aw/nope/README.md, got 2 findings` including `doctor.dangling-doc-reference` for `INDEX.md`, backlog `owalp5`). Plan `i1gsan` E-02 removed retired `"INDEX.md"` from `agent_workflows/doctor.py::_DANGLING_REF_ALLOWLIST` inside `.aw/system/cutover/metastore-code.cutover.patch`, but `tests/test_agents_block_target_neutral.py` still embeds `"Contains allowlisted `TODO.md` and `INDEX.md`.\n"` as an allowlisted fixture string and is absent from the code patch.
-- Scope: Inside an isolated `HEAD`-based scratch worktree (`.aw/state/4xjdl3/scratch`) with `.aw/system/cutover/metastore-docs.cutover.patch` and `.aw/system/cutover/metastore-code.cutover.patch` applied, update the fixture string in `tests/test_agents_block_target_neutral.py::AgentsBlockTargetNeutralTests.test_probe_filtering_and_edge_cases` from `` `INDEX.md` `` to `` `CONTRIBUTING.md` `` (an active member of the post-cutover `agent_workflows/doctor.py::_DANGLING_REF_ALLOWLIST`). Verify formatting and linting under pre-commit-cache `ruff 0.4.4`, verify all collected tests in `tests/test_agents_block_target_neutral.py` pass inside scratch, regenerate `.aw/system/cutover/metastore-code.cutover.patch` cleanly against `$BASE` (confirming only the 1-line hunk for `tests/test_agents_block_target_neutral.py` was added), remove the scratch worktree, and verify live `tests/test_agents_block_target_neutral.py`, cutover patch guards, and bare core `pytest` on `main`. Make no live edits to `tests/test_agents_block_target_neutral.py` on `main`.
-- Scope-Paths: .aw/records/plans/pending/20261201-metastore-348-4xjdl3-replace-retired-index-md-allowlist-fixture-in-test-agents-bl.ipd.md, .aw/system/cutover/metastore-code.cutover.patch
-- Item-Dependencies: executed:696d5y
-- Status: executed
-- Review-Depth: standard
-- Readiness: go-pending-approval
-- Short-Description: Replace retired INDEX.md allowlist fixture with CONTRIBUTING.md in tests/test_agents_block_target_neutral.py inside metastore-code.cutover.patch
-- Work-Kind: bug
-- Priority: high
-- From-Spec: 4sd62s
-- From-Backlog: owalp5
-- Blocks-Release: next
-- Set: metastore
-- Order: 348
-- Highest E allocated: 04
-- Author: antigravity/gemini
-- Id: 4xjdl3
 
 > Write and proofread this plan per the technical writing standard, `.aw/system/workflows/technical-writing/technical-writing.md` (`.agents/workflows/technical-writing/technical-writing.md` in a legacy-layout install), including requirement 12 (diagrams).
 
-## Workflow history
+## Concern
 
-- 2026-12-02 executed (aw agy run model=Gemini-4-Neon-High): aw agy run self-finalize: 4xjdl3 verified (set metastore, attempt 1).
-- 2026-12-02 approved (aw set): status set to approved
-- 2026-12-02 reviewed (aw set): /plan-review: APPROVE WITH REVISIONS APPLIED; PR-001, PR-002
-- 2026-12-02 /plan-review (antigravity/gemini): APPROVE WITH REVISIONS APPLIED; PR-001, PR-002 FIXED
-- 2026-12-02 to-review (aw set): Authored review-ready metastore cutover rehearsal prerequisite plan from 5qyba0 run-20261201T214211Z-960006 findings
-- 2026-12-02 draft (antigravity/gemini): created.
+Rehearsal plan `5qyba0` (`run-20261201T214211Z-960006`) observed 1 test failure in `tests/test_agents_block_target_neutral.py::AgentsBlockTargetNeutralTests.test_probe_filtering_and_edge_cases` on the patched schema-2 clone during `make test-all` (`AssertionError: Expected exactly 1 finding for .aw/nope/README.md, got 2 findings` including `doctor.dangling-doc-reference` for `INDEX.md`, backlog `owalp5`). Plan `i1gsan` E-02 removed retired `"INDEX.md"` from `agent_workflows/doctor.py::_DANGLING_REF_ALLOWLIST` inside `.aw/system/cutover/metastore-code.cutover.patch`, but `tests/test_agents_block_target_neutral.py` still embeds `"Contains allowlisted `TODO.md` and `INDEX.md`.\n"` as an allowlisted fixture string and is absent from the code patch.
+
+## Scope
+
+Inside an isolated `HEAD`-based scratch worktree (`.aw/state/4xjdl3/scratch`) with `.aw/system/cutover/metastore-docs.cutover.patch` and `.aw/system/cutover/metastore-code.cutover.patch` applied, update the fixture string in `tests/test_agents_block_target_neutral.py::AgentsBlockTargetNeutralTests.test_probe_filtering_and_edge_cases` from `` `INDEX.md` `` to `` `CONTRIBUTING.md` `` (an active member of the post-cutover `agent_workflows/doctor.py::_DANGLING_REF_ALLOWLIST`). Verify formatting and linting under pre-commit-cache `ruff 0.4.4`, verify all collected tests in `tests/test_agents_block_target_neutral.py` pass inside scratch, regenerate `.aw/system/cutover/metastore-code.cutover.patch` cleanly against `$BASE` (confirming only the 1-line hunk for `tests/test_agents_block_target_neutral.py` was added), remove the scratch worktree, and verify live `tests/test_agents_block_target_neutral.py`, cutover patch guards, and bare core `pytest` on `main`. Make no live edits to `tests/test_agents_block_target_neutral.py` on `main`.
 
 ## Goal
 

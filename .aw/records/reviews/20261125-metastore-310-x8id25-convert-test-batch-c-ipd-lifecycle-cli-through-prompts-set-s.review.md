@@ -1,10 +1,9 @@
+---
+subject: x8id25
+subject_type: ipd
+---
+<!-- aw-managed: review metadata lives in .aw/records/meta/x8id25.jsonl; use aw show x8id25; agents read .aw/AGENT_QUICKSTART.md -->
 # Review findings: ipd x8id25
-
-- Subject-Id: x8id25
-- Subject-Type: ipd
-- Reviewed-At: 2026-11-26
-- Reviewer: antigravity/gemini
-- Verdict: APPROVE WITH REVISIONS APPLIED
 
 ## Round 1
 

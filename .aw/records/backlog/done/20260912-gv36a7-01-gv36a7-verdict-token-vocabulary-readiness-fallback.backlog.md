@@ -1,17 +1,11 @@
-- Id: gv36a7
-- Status: done
-- Close-Evidence: .aw/records/plans/executed/20260924-verdictread-01-xpta5g-classify-a-review-history-record-by-its-structure-not-by-rev.ipd.md
-- Graduated-To: verdictread
-- Blocks-Release: next
-- Set: gv36a7
-- Priority: medium
-- Work-Kind: bug
-- Summary: newest_verdict misreads a review record as NEGATIVE when its verdict token is outside VERDICTS and its prose narrates a no-go readiness
+---
+id: gv36a7
+status: done
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/gv36a7.jsonl; use `aw show gv36a7`; agents read .aw/AGENT_QUICKSTART.md -->
+## Summary
 
-## Workflow history
-- 2026-10-11 done (aw set): status set to done
-- 2026-09-25 graduated (aw set): folded into verdictread plan xpta5g (one structural classifier fixes all three)
-- 2026-09-12 created (aw backlog): newest_verdict misreads a review record as NEGATIVE when its verdict token is outside VERDICTS and its prose narrates a no-go readiness
+newest_verdict misreads a review record as NEGATIVE when its verdict token is outside VERDICTS and its prose narrates a no-go readiness
 
 ## How this was found
 

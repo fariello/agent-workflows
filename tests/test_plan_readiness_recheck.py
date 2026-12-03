@@ -42,10 +42,11 @@ import unittest
 import pytest
 from pathlib import Path
 
+from agent_workflows import artifact_meta as _meta
 from agent_workflows import ipd_schema as S
 from agent_workflows import plan_readiness as pr
 from agent_workflows import review_findings as rf
-from tests.record_builder import RecordBuilder
+from tests.record_builder import RecordBuilder, assert_field
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 
@@ -129,6 +130,27 @@ def _plan(
         raw_fields=raw_fields or None,
     )
     assert isinstance(path, Path)
+    if with_id and hist and pr.is_review_history_entry(hist):
+        verdict_tok, _ = pr.classify_verdict(hist)
+        ctx = _meta.legacy_context(repo)
+        ev: dict[str, object] = {
+            "op": "review",
+            "round": 1,
+            "review_kind": "gate",
+            "observed_day": "2026-09-09",
+            "reviewer": "tester",
+            "findings_summary": "PR-001..PR-008",
+        }
+        if verdict_tok is not None:
+            ev["verdict"] = verdict_tok
+        res = _meta.append(
+            id6,
+            [ev],
+            dry_run=False,
+            project_context=ctx,
+            actor={"tool": "tester"},
+        )
+        assert res.get("committed"), res
     return path
 
 
@@ -151,15 +173,19 @@ def _finding(
 def _review(repo: Path, *, id6: str = "aaa111", rounds=None) -> Path:
     if rounds is None:
         rounds = [rf.Round(1, (_finding(),), ())]
-    return rf.write_review(
-        repo / ".aw" / "records" / "reviews" / f"20260910-rdy-01-{id6}-fix.review.md",
-        subject_id=id6,
+    res = RecordBuilder(repo).review(
+        id6,
         subject_type="ipd",
-        reviewed_at="2026-09-10",
+        when="2026-09-10",
+        set="rdy",
+        order=1,
+        slug="fix",
         reviewer="test",
         verdict="REVIEWED - OPEN QUESTIONS",
         rounds=rounds,
     )
+    assert isinstance(res, Path)
+    return res
 
 
 def _recheck(repo: Path, path: Path, *, apply: bool = False):
@@ -272,10 +298,7 @@ class WriteTargetIsPinnedTests(_RepoCase):
                     )
                     self.assertTrue(res.may_write, res.refusals)
                     self.assertIsNotNone(new_text)
-                    self.assertEqual(
-                        S.read_readiness(p.read_text(encoding="utf-8")),
-                        pr.RECHECK_TARGET_READINESS,
-                    )
+                    assert_field(p, "readiness", pr.RECHECK_TARGET_READINESS)
                     self.assertEqual(pr.RECHECK_TARGET_READINESS, "go-pending-approval")
                 finally:
                     shutil.rmtree(repo, ignore_errors=True)
@@ -287,19 +310,26 @@ class WriteTargetIsPinnedTests(_RepoCase):
         above makes is applied to it. It must FAIL there.
         """
         p = _plan(self.repo)
-        text = p.read_text(encoding="utf-8")
-        lines = text.split("\n")
-        hits = [i for i, line in enumerate(lines) if line.startswith("- Readiness:")]
-        self.assertTrue(hits)
-        lines[hits[0]] = "- Readiness: go"
-        widened = "\n".join(lines)
-        self.assertEqual(S.read_readiness(widened), "go")
+        ctx = _meta.legacy_context(self.repo)
+        res = _meta.append(
+            "aaa111",
+            [
+                {
+                    "op": "review",
+                    "review_kind": "gate",
+                    "round": 1,
+                    "readiness": "go",
+                }
+            ],
+            dry_run=False,
+            project_context=ctx,
+            actor={"tool": "widened-writer"},
+        )
+        self.assertTrue(res.get("committed"), res)
+        st = _meta.read("aaa111", project_context=ctx)
+        self.assertEqual(st.fields.get("readiness"), "go")
         with self.assertRaises(AssertionError):
-            self.assertEqual(
-                S.read_readiness(widened),
-                pr.RECHECK_TARGET_READINESS,
-                "a widened writer must FAIL the write-target pin",
-            )
+            assert_field(p, "readiness", pr.RECHECK_TARGET_READINESS)
 
     def test_the_internal_assertion_itself_refuses_a_widened_target(self) -> None:
         """The guard is in the PRODUCTION path, not only in this test file.
@@ -389,10 +419,10 @@ class HistoryEntryIsNotAVerdictTests(_RepoCase):
         p = _plan(self.repo)
         _, new_text = _recheck(self.repo, p, apply=True)
         assert new_text is not None
-        polarity, entry = pr.newest_verdict(new_text)
-        self.assertIn("reviewed (tester)", entry)
-        self.assertNotIn("readiness re-check", entry)
-        self.assertEqual(polarity, pr.NEUTRAL)
+        snap = pr._read_readiness_and_review(self.repo, p, new_text)
+        self.assertIn("tester", snap.reviewed_entry)
+        self.assertNotIn("readiness re-check", snap.reviewed_entry)
+        self.assertEqual(snap.verdict_polarity, pr.NEUTRAL)
 
     def test_the_entry_states_NO_review_verdict_token(self) -> None:
         """Asserted with the CONSUMER'S scanner, not with a substring search.
@@ -406,10 +436,13 @@ class HistoryEntryIsNotAVerdictTests(_RepoCase):
         p = _plan(self.repo)
         _, new_text = _recheck(self.repo, p, apply=True)
         assert new_text is not None
-        entry = pr.extract_newest_history_entry(new_text)
-        assert entry is not None
-        self.assertIn("readiness re-check", entry)
-        self.assertEqual(pr.classify_verdict(entry), (None, None))
+        events = _meta.history(
+            "aaa111", project_context=_meta.legacy_context(self.repo)
+        )
+        newest = events[-1]
+        msg = str(newest.get("message") or "")
+        self.assertIn("RE-CHECKED REVIEW", msg)
+        self.assertEqual(pr.classify_verdict(msg), (None, None))
 
     def test_the_review_CITATION_carries_no_verdict_token(self) -> None:
         """Regression: quoting the review record VERBATIM imported its verdict.
@@ -429,35 +462,48 @@ class HistoryEntryIsNotAVerdictTests(_RepoCase):
     def test_the_entry_is_not_classified_as_a_review_record(self) -> None:
         """If it were, `history_has_review_record` would let a re-check attest its own field."""
         p = _plan(self.repo)
-        _, new_text = _recheck(self.repo, p, apply=True)
+        res, new_text = _recheck(self.repo, p, apply=True)
         assert new_text is not None
-        entry = pr.extract_newest_history_entry(new_text)
-        assert entry is not None
-        self.assertFalse(pr.is_review_history_entry(entry))
+        events = _meta.history(
+            "aaa111", project_context=_meta.legacy_context(self.repo)
+        )
+        newest = events[-1]
+        self.assertFalse(pr._is_gate_review_log_event(newest))
+        formatted = pr.format_recheck_history_entry(
+            res, date="2026-09-21", actor="tester", reviewed_entry=_review_history()
+        )
+        self.assertFalse(pr.is_review_history_entry(formatted))
 
     def test_the_entry_names_the_three_conditions_and_cites_the_review(self) -> None:
         p = _plan(self.repo)
         _, new_text = _recheck(self.repo, p, apply=True)
         assert new_text is not None
-        entry = pr.extract_newest_history_entry(new_text)
-        assert entry is not None
+        events = _meta.history(
+            "aaa111", project_context=_meta.legacy_context(self.repo)
+        )
+        msg = str(events[-1].get("message") or "")
         for name in (
             pr.C_BLOCKING_QUESTION,
             pr.C_GATING_FINDING,
             pr.C_NEGATIVE_VERDICT,
         ):
-            self.assertIn(name, entry)
-        self.assertIn("RE-CHECKED REVIEW", entry)
-        self.assertIn("HUMAN APPROVAL IS STILL REQUIRED", entry)
-        self.assertIn("deadbee", entry)
+            self.assertIn(name, msg)
+        self.assertIn("RE-CHECKED REVIEW", msg)
+        self.assertIn("HUMAN APPROVAL IS STILL REQUIRED", msg)
+        self.assertIn("deadbee", msg)
 
     def test_the_entry_is_PREPENDED_so_it_is_the_newest(self) -> None:
         p = _plan(self.repo)
         _, new_text = _recheck(self.repo, p, apply=True)
         assert new_text is not None
-        self.assertIn(
-            "readiness re-check", pr.extract_newest_history_entry(new_text) or ""
+        events = _meta.history(
+            "aaa111", project_context=_meta.legacy_context(self.repo)
         )
+        newest = events[-1]
+        self.assertEqual(
+            (newest.get("actor") or {}).get("tool"), "aw ipd recheck-readiness"
+        )
+        self.assertIn("RE-CHECKED REVIEW", str(newest.get("message") or ""))
 
 
 # ======================================================================================
@@ -676,7 +722,9 @@ class CliVerbTests(_RepoCase):
         self,
     ) -> None:
         p = _plan(self.repo)
-        before = p.read_text(encoding="utf-8").split("\n")
+        ctx = _meta.legacy_context(self.repo)
+        before_text = p.read_text(encoding="utf-8")
+        before_events = _meta.history("aaa111", project_context=ctx)
         r = _aw(
             "ipd",
             "recheck-readiness",
@@ -687,19 +735,13 @@ class CliVerbTests(_RepoCase):
             cwd=self.repo,
         )
         self.assertEqual(r.returncode, 0, r.stderr)
-        after = p.read_text(encoding="utf-8").split("\n")
-        changed = [ln for ln in after if ln not in before]
-        self.assertEqual(
-            len([ln for ln in changed if ln.startswith("- Readiness:")]),
-            1,
-            changed,
-        )
-        self.assertEqual(
-            S.read_readiness("\n".join(after)), pr.RECHECK_TARGET_READINESS
-        )
-        self.assertEqual(
-            len([ln for ln in changed if "readiness re-check" in ln]), 1, changed
-        )
+        assert_field(p, "readiness", pr.RECHECK_TARGET_READINESS)
+        self.assertEqual(p.read_text(encoding="utf-8"), before_text)
+        after_events = _meta.history("aaa111", project_context=ctx)
+        self.assertEqual(len(after_events), len(before_events) + 1)
+        added = after_events[-1]
+        self.assertEqual(added.get("readiness"), pr.RECHECK_TARGET_READINESS)
+        self.assertIn("RE-CHECKED REVIEW", str(added.get("message") or ""))
 
     def test_a_refusal_exits_0_and_names_the_cause(self) -> None:
         """A refusal is a CORRECT outcome, not an error: the verb reports and continues."""

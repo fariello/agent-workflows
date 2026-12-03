@@ -1,11 +1,13 @@
+---
+subject: dtg7dz
+subject_type: ipd
+---
+<!-- aw-managed: review metadata lives in .aw/records/meta/dtg7dz.jsonl; use aw show dtg7dz; agents read .aw/AGENT_QUICKSTART.md -->
 # Review: refuse an unsafe --summary at backlog creation instead of writing an item the checker immediately flags, child dtg7dz (Set a0s33b)
 
-- Subject-Id: dtg7dz
-- Subject-Type: ipd
-- Reviewed-At: 2026-09-28
-- Reviewer: opencode its_direct/pt3-claude-opus-5-1m-us
-- Verdict: APPROVE WITH REVISIONS APPLIED
-- Readiness: go-pending-approval
+## Readiness
+
+go-pending-approval
 
 ## Round 1
 
@@ -119,7 +121,7 @@ unfixed review finding. It is recorded here so the residue is readable beside th
 
 | ID | Question | Chosen | Alternatives considered | Basis | Reversible |
 |----|----------|--------|-------------------------|-------|------------|
-| D-1 | Should the `--message` guard bound LENGTH, as E-03 originally implied by applying the whole predicate? | No. Bound line integrity only (newline, CR, control chars); leave length unbounded for `--message`. | (a) Apply the full predicate and accept the refusals, rejected because it regresses the verb on 35.8% of its own historical output; (b) raise `MAX_DESCRIPTIVE_LEN`, rejected because that weakens the shipped `backlog.summary-unsafe` bound on the field it correctly governs; (c) truncate the message, rejected outright by spec Section 8.8 ("Over-length values are a contract violation, not silently truncated"). | Measured in this lane over `.aw/records/backlog/**/*.backlog.md`: 531/1483 history messages exceed 300 chars (max 4849), 335 of them written by the `aw backlog` actor; 0/1483 contain a C0/C1 control char. Spec `20260808-1945-01-attention-registry-and-cross-tree-status.spec.md:218` bounds a "descriptive FIELD"; `agent_workflows/backlog.py:436` applies that bound to `- Summary:` and to no history record, and no checker anywhere bounds a history message. | yes |
+| D-1 | Should the `--message` guard bound LENGTH, as E-03 originally implied by applying the whole predicate? | No. Bound line integrity only (newline, CR, control chars); leave length unbounded for `--message`. | (a) Apply the full predicate and accept the refusals, rejected because it regresses the verb on 35.8% of its own historical output; (b) raise `MAX_DESCRIPTIVE_LEN`, rejected because that weakens the shipped `backlog.summary-unsafe` bound on the field it correctly governs; (c) truncate the message, rejected outright by spec Section 8.8 ("Over-length values are a contract violation, not silently truncated"). | Measured in this lane over `.aw/records/backlog/**/*.backlog.md`: 531/1483 history messages exceed 300 chars (max 4849), 335 of them written by the `aw backlog` actor; 0/1483 contain a C0/C1 control char. Spec `20260808-9143a1-01-9143a1-attention-registry-and-cross-tree-status.spec.md:218` bounds a "descriptive FIELD"; `agent_workflows/backlog.py:436` applies that bound to `- Summary:` and to no history record, and no checker anywhere bounds a history message. | yes |
 | D-2 | Is `run_note` in scope, or a second carrier? | In scope. Same module, same flag, one guard line, and it is the verb the repo now tells agents to use for annotation. | Filing it on `qbz8i1`, rejected because that carrier is about OTHER TREES' creating verbs, and deferring a one-line guard in the very module being edited would leave the plan's own Scope sentence false. | `agent_workflows/backlog.py:1368` is in the plan's declared `- Scope-Paths:` already; driven measurement shows the identical newline vector at rc 0 with zero drift. | yes |
 | D-3 | Is the POSITIONAL `aw backlog set` spelling in scope? | No. Deferred with the carrier extended and the residue stated in Under-scope. | Fixing it here, rejected on the Fix Bar: Medium-High complexity/functionality risk because `status_set.run_set_command` serves five trees and the measured over-bound population in specs (40.3%) and plans (38.8%) means a guard written for backlog would regress the others. | `agent_workflows/status_set.py:1633`; `agent_workflows/runner_shared.py:34081` documents the dual dispatch as deliberate; driven through the real CLI at rc 0 with the smuggled bullet written. | yes |
 | D-4 | Does the plan need a new spec amendment for the `--message` asymmetry? | No. The plan's `N/A with reason` spec-sync section stays, extended to state the asymmetry explicitly. | Amending Section 8.8 to define a history-record message as a non-descriptive field, rejected as out of proportion: the spec already scopes itself to descriptive FIELDS and never claims to govern a history record, so nothing in it is contradicted. | Spec `...attention-registry-and-cross-tree-status.spec.md:216-218` enumerates descriptive metadata as `Gate-Summary`, `- Status:` neighbours, paths, URLs and future tree metadata; a `## Workflow history` record is none of those. `is_safe_descriptive` has no history-record caller anywhere in the tree. | yes |

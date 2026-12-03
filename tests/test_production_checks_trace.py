@@ -13,7 +13,8 @@ from pathlib import Path
 
 from agent_workflows import config
 from agent_workflows import production_checks as pc
-from tests.record_builder import RecordBuilder
+from agent_workflows.migrations import chain as _chain
+from tests.record_builder import RecordBuilder, assert_field
 
 
 class TestSpecRequirementIdParser(unittest.TestCase):
@@ -267,11 +268,27 @@ class TestSpecPlanTraceVerifier(unittest.TestCase):
     def _create_spec(
         self, repo: Path, id6: str, content: str, filename_date: str = "20261001"
     ) -> Path:
-        specs_dir = repo / ".aw" / "records" / "specs" / "approved"
-        specs_dir.mkdir(parents=True, exist_ok=True)
-        spec_path = specs_dir / f"{filename_date}-{id6}-01-{id6}-test.spec.md"
-        spec_path.write_text(content, encoding="utf-8")
-        return spec_path
+        _chain.write_metadata_schema(repo, 2)
+        body = content
+        h1_idx = body.find("\n# ")
+        if h1_idx != -1:
+            body = body[h1_idx + 1 :]
+        elif body.startswith("---"):
+            parts = body.split("---", 2)
+            if len(parts) == 3:
+                body = parts[2].lstrip("\n")
+        when = f"{filename_date[:4]}-{filename_date[4:6]}-{filename_date[6:8]}"
+        return RecordBuilder(repo).materialize(
+            "spec",
+            id6=id6,
+            fields={
+                "status": "approved",
+                "title": "Spec",
+                "created_day": when,
+            },
+            body=body,
+            destination=f"specs/approved/{filename_date}-{id6}-01-{id6}-test.spec.md",
+        )
 
     def _create_plan(
         self,
@@ -283,10 +300,7 @@ class TestSpecPlanTraceVerifier(unittest.TestCase):
         bucket: str = "pending",
         kind: str = "child",
     ) -> Path:
-        plans_dir = repo / ".aw" / "records" / "plans" / bucket
-        plans_dir.mkdir(parents=True, exist_ok=True)
-        plan_path = plans_dir / f"20261001-set-01-{plan_id6}-test.ipd.md"
-
+        _chain.write_metadata_schema(repo, 2)
         e_lines = []
         for i, text in enumerate(e_items, 1):
             e_lines.append(
@@ -301,21 +315,27 @@ class TestSpecPlanTraceVerifier(unittest.TestCase):
 
         e_section = "\n\n".join(e_lines) if e_lines else "- [ ] E-01 placeholder"
         v_section = "\n\n".join(v_lines) if v_lines else "- [ ] V-01 placeholder"
+        plan_status = "to-review" if bucket == "pending" else bucket
 
-        content = RecordBuilder().plan(
-            title=f"Test Plan {plan_id6}",
-            when="2026-10-01",
-            plan_role=kind,
-            scope_paths="README.md",
-            status="to-review",
-            from_spec=spec_id6,
-            set="set01",
+        return RecordBuilder(repo).materialize(
+            "ipd",
             id6=plan_id6,
-            body=f"## Goal\nGoal for {plan_id6}\n\n## Detailed Implementation Checklist (TODO)\n### Task group 1\n{e_section}\n\n## Validation and cross-check (verify before reporting done)\n{v_section}",
-            text_only=True,
+            fields={
+                "status": plan_status,
+                "plan_role": kind,
+                "title": f"Test Plan {plan_id6}",
+                "author": "tester",
+                "set": "set01",
+                "order": 1,
+                "priority": "medium",
+                "work_kind": "chore",
+                "scope_paths": "README.md",
+                "from_spec": spec_id6,
+                "created_day": "2026-10-01",
+            },
+            body=f"# IPD: Test Plan {plan_id6}\n\n## Goal\nGoal for {plan_id6}\n\n## Detailed Implementation Checklist (TODO)\n### Task group 1\n{e_section}\n\n## Validation and cross-check (verify before reporting done)\n{v_section}\n",
+            destination=f"plans/{bucket}/20261001-set-01-{plan_id6}-test.ipd.md",
         )
-        plan_path.write_text(content, encoding="utf-8")
-        return plan_path
 
     def test_full_coverage_passes(self):
         """Case (i): Produced plan cites every mandatory requirement and acceptance criterion -> PASS."""
@@ -470,22 +490,22 @@ class TestSpecPlanTraceVerifier(unittest.TestCase):
                 when="2026-10-01",
                 status="approved",
                 body="Prose description with no requirement IDs.",
-                raw_fields={"Id": "spcnoid"},
+                raw_fields={"Id": "spnoid"},
                 text_only=True,
             )
-            self._create_spec(repo, "spcnoid", spec_content)
+            self._create_spec(repo, "spnoid", spec_content)
             plan = self._create_plan(
                 repo,
                 "pln001",
-                "spcnoid",
+                "spnoid",
                 e_items=["Does work"],
                 v_items=["Validates work"],
             )
             findings = pc.spec_plan_trace(
-                repo, "spcnoid", [plan], host="oc", run_id="run123"
+                repo, "spnoid", [plan], host="oc", run_id="run123"
             )
             self.assertEqual(findings, [])
-            self.assertEqual(pc.spec_plan_trace_vacuity(repo, "spcnoid"), "no-ids")
+            self.assertEqual(pc.spec_plan_trace_vacuity(repo, "spnoid"), "no-ids")
 
     def test_no_acceptance_section_passes_with_requirements_only(self):
         """Spec declaring requirements but no acceptance section cannot fail acceptance half."""
@@ -497,19 +517,19 @@ class TestSpecPlanTraceVerifier(unittest.TestCase):
                 when="2026-10-01",
                 status="approved",
                 body="- R-1 Requirement one.",
-                raw_fields={"Id": "spcnoac"},
+                raw_fields={"Id": "spnoac"},
                 text_only=True,
             )
-            self._create_spec(repo, "spcnoac", spec_content)
+            self._create_spec(repo, "spnoac", spec_content)
             plan = self._create_plan(
                 repo,
                 "pln001",
-                "spcnoac",
-                e_items=["Implements `spcnoac` R-1"],
+                "spnoac",
+                e_items=["Implements `spnoac` R-1"],
                 v_items=["General validation"],
             )
             findings = pc.spec_plan_trace(
-                repo, "spcnoac", [plan], host="oc", run_id="run123"
+                repo, "spnoac", [plan], host="oc", run_id="run123"
             )
             self.assertEqual(findings, [])
 
@@ -661,15 +681,15 @@ class TestSpecPlanTraceVerifier(unittest.TestCase):
                     "## Acceptance Criteria\n"
                     "- AC-1 Acceptance one."
                 ),
-                raw_fields={"Id": "spcorch"},
+                raw_fields={"Id": "sporch"},
                 text_only=True,
             )
-            self._create_spec(repo, "spcorch", spec_content)
+            self._create_spec(repo, "sporch", spec_content)
             # Orchestrator plan
             orch_plan = self._create_plan(
                 repo,
                 "orch01",
-                "spcorch",
+                "sporch",
                 e_items=["CONFIRM child1 REACHED executed"],
                 v_items=["Check child1 status"],
                 kind="orchestrator",
@@ -678,12 +698,12 @@ class TestSpecPlanTraceVerifier(unittest.TestCase):
             child_plan = self._create_plan(
                 repo,
                 "chld01",
-                "spcorch",
-                e_items=["Implements `spcorch` R-1"],
-                v_items=["Validates `spcorch` AC-1"],
+                "sporch",
+                e_items=["Implements `sporch` R-1"],
+                v_items=["Validates `sporch` AC-1"],
             )
             findings = pc.spec_plan_trace(
-                repo, "spcorch", [orch_plan, child_plan], host="oc", run_id="run123"
+                repo, "sporch", [orch_plan, child_plan], host="oc", run_id="run123"
             )
             self.assertEqual(findings, [])
 
@@ -702,26 +722,26 @@ class TestSpecPlanTraceVerifier(unittest.TestCase):
                     "## Acceptance Criteria\n"
                     "- AC-1 Acceptance one."
                 ),
-                raw_fields={"Id": "spcpool"},
+                raw_fields={"Id": "sppool"},
                 text_only=True,
             )
-            self._create_spec(repo, "spcpool", spec_content)
+            self._create_spec(repo, "sppool", spec_content)
             plan1 = self._create_plan(
                 repo,
                 "pln001",
-                "spcpool",
-                e_items=["Implements `spcpool` R-1"],
+                "sppool",
+                e_items=["Implements `sppool` R-1"],
                 v_items=["No AC"],
             )
             plan2 = self._create_plan(
                 repo,
                 "pln002",
-                "spcpool",
-                e_items=["Implements `spcpool` R-2"],
-                v_items=["Validates `spcpool` AC-1"],
+                "sppool",
+                e_items=["Implements `sppool` R-2"],
+                v_items=["Validates `sppool` AC-1"],
             )
             findings = pc.spec_plan_trace(
-                repo, "spcpool", [plan1, plan2], host="oc", run_id="run123"
+                repo, "sppool", [plan1, plan2], host="oc", run_id="run123"
             )
             self.assertEqual(findings, [])
 
@@ -735,16 +755,16 @@ class TestSpecPlanTraceVerifier(unittest.TestCase):
                 when="2026-10-01",
                 status="approved",
                 body="- R-1 Requirement one.\n- R-2 Requirement two.",
-                raw_fields={"Id": "spcexec"},
+                raw_fields={"Id": "spexec"},
                 text_only=True,
             )
-            self._create_spec(repo, "spcexec", spec_content)
+            self._create_spec(repo, "spexec", spec_content)
             # Create an executed linked plan covering R-1
             self._create_plan(
                 repo,
                 "px0001",
-                "spcexec",
-                e_items=["Implements `spcexec` R-1"],
+                "spexec",
+                e_items=["Implements `spexec` R-1"],
                 v_items=["Validation"],
                 bucket="executed",
             )
@@ -752,13 +772,13 @@ class TestSpecPlanTraceVerifier(unittest.TestCase):
             new_plan = self._create_plan(
                 repo,
                 "pn0001",
-                "spcexec",
-                e_items=["Implements `spcexec` R-2"],
+                "spexec",
+                e_items=["Implements `spexec` R-2"],
                 v_items=["Validation"],
                 bucket="pending",
             )
             findings = pc.spec_plan_trace(
-                repo, "spcexec", [new_plan], host="oc", run_id="run123"
+                repo, "spexec", [new_plan], host="oc", run_id="run123"
             )
             self.assertEqual(findings, [])
 
@@ -812,24 +832,24 @@ class TestSpecPlanTraceVerifier(unittest.TestCase):
                 text_only=True,
             )
             self._create_spec(repo, "spcsub", spec_content)
-            plans_dir = repo / ".aw" / "records" / "plans" / "pending"
-            plans_dir.mkdir(parents=True, exist_ok=True)
-            plan_path = plans_dir / "20261001-set-01-psub01-test.ipd.md"
-            # Place citation in Expected outcome sub-field, not in the first line
-            plan_path.write_text(
-                RecordBuilder().plan(
-                    title="Test Plan psub01",
-                    when="2026-10-01",
-                    plan_role="child",
-                    scope_paths="README.md",
-                    status="to-review",
-                    from_spec="spcsub",
-                    set="set01",
-                    id6="psub01",
-                    body="## Goal\nGoal\n\n## Detailed Implementation Checklist (TODO)\n### Task group 1\n- [ ] E-01 Perform implementation\n  - Depends on: none\n  - Expected outcome: Satisfies `spcsub` R-1 completely\n  - Execution state: pending\n\n## Validation and cross-check (verify before reporting done)\n- [ ] V-01 Validate\n  - Required evidence: check\n  - Observed evidence:\n  - Result: pending",
-                    text_only=True,
-                ),
-                encoding="utf-8",
+            plan_path = RecordBuilder(repo).materialize(
+                "ipd",
+                id6="psub01",
+                fields={
+                    "status": "to-review",
+                    "plan_role": "child",
+                    "title": "Test Plan psub01",
+                    "author": "tester",
+                    "set": "set01",
+                    "order": 1,
+                    "priority": "medium",
+                    "work_kind": "chore",
+                    "scope_paths": "README.md",
+                    "from_spec": "spcsub",
+                    "created_day": "2026-10-01",
+                },
+                body="# IPD: Test Plan psub01\n\n## Goal\nGoal\n\n## Detailed Implementation Checklist (TODO)\n### Task group 1\n- [ ] E-01 Perform implementation\n  - Depends on: none\n  - Expected outcome: Satisfies `spcsub` R-1 completely\n  - Execution state: pending\n\n## Validation and cross-check (verify before reporting done)\n- [ ] V-01 Validate\n  - Required evidence: check\n  - Observed evidence:\n  - Result: pending\n",
+                destination="plans/pending/20261001-set-01-psub01-test.ipd.md",
             )
             findings = pc.spec_plan_trace(
                 repo, "spcsub", [plan_path], host="oc", run_id="run123"
@@ -855,25 +875,29 @@ class TestSpecDeferredImplementedGate(unittest.TestCase):
             ["git", "config", "user.name", "Tester"], cwd=self.repo, check=True
         )
 
+        _chain.write_metadata_schema(self.repo, 2)
+        (self.repo / ".gitignore").write_text(".aw/state/\n", encoding="utf-8")
+
         # Create an executed IPD to cite as evidence
-        exec_dir = self.repo / ".aw" / "records" / "plans" / "executed"
-        exec_dir.mkdir(parents=True, exist_ok=True)
-        self.evidence_path = exec_dir / "20261001-reqids-02-rtvdak-test.ipd.md"
-        self.evidence_path.write_text(
-            RecordBuilder().plan(status="executed", text_only=True), encoding="utf-8"
+        self.evidence_path = RecordBuilder(self.repo).plan(
+            id6="rtvdak",
+            set="reqids",
+            order=2,
+            when="2026-10-01",
+            status="executed",
+            disposition="executed",
+            slug="test",
         )
+        assert isinstance(self.evidence_path, Path)
 
         # Create an implementing spec declaring R-1, R-3 [Deferred], AC-1, and AC-2 [Deferred]
-        self.spec_dir = self.repo / ".aw" / "records" / "specs" / "implementing"
-        self.spec_dir.mkdir(parents=True, exist_ok=True)
-        self.spec_path = (
-            self.spec_dir / "20261001-tst001-01-tst001-deferred-gate.spec.md"
-        )
-        self.spec_content = RecordBuilder().spec(
+        self.spec_path = RecordBuilder(self.repo).spec(
             id6="tst001",
             title="Deferred Gate Test",
             when="2026-10-01",
             status="implementing",
+            disposition="implementing",
+            slug="deferred-gate",
             history=["- 2026-10-01 implementing (tester): stage planned"],
             body=(
                 "## 1. Requirements\n"
@@ -883,10 +907,10 @@ class TestSpecDeferredImplementedGate(unittest.TestCase):
                 "- AC-1 Mandatory acceptance one.\n"
                 "- AC-2 [Deferred] Deferred acceptance two."
             ),
-            raw_fields={"Slug": "deferred-gate", "Graduated-To": "reqids"},
-            text_only=True,
+            graduated_to="reqids",
         )
-        self.spec_path.write_text(self.spec_content, encoding="utf-8")
+        assert isinstance(self.spec_path, Path)
+        self.spec_content = self.spec_path.read_text(encoding="utf-8")
         subprocess.run(["git", "add", "-A"], cwd=self.repo, check=True)
         subprocess.run(
             ["git", "commit", "-qm", "initial state"], cwd=self.repo, check=True
@@ -1035,9 +1059,7 @@ class TestSpecDeferredImplementedGate(unittest.TestCase):
             / self.spec_path.name
         )
         self.assertTrue(implemented_path.exists())
-        self.assertIn(
-            "- Status: implemented", implemented_path.read_text(encoding="utf-8")
-        )
+        assert_field(implemented_path, "status", "implemented")
 
 
 if __name__ == "__main__":

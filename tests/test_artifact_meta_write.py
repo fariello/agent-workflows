@@ -88,7 +88,7 @@ def test_append_consecutive_seq_and_single_append_metadata(tmp_path: Path):
 
 
 def test_append_dry_run(tmp_path: Path):
-    """dry_run=True returns prepared events without writing to disk."""
+    """dry_run=True returns prepared events without writing to disk on create and append."""
     records_root = tmp_path / "records"
     state_root = tmp_path / "state"
     records_root.mkdir()
@@ -97,24 +97,43 @@ def test_append_dry_run(tmp_path: Path):
         "Ctx", (), {"logical_roots": {"records": records_root, "state": state_root}}
     )()
 
-    res = meta.append(
+    # 1. Creation dry-run writes neither log nor document
+    res_create = meta.create(
         "dry001",
-        [
-            {
-                "op": "create",
-                "path": "plans/pending/dry001.ipd.md",
-                "fields": {"id": "dry001", "type": "ipd", "status": "draft"},
-            }
-        ],
+        "ipd",
+        {"status": "draft", "set": "test", "order": 1},
+        "# Dry Run Plan\n",
+        destination="plans/pending/dry001.ipd.md",
         dry_run=True,
         project_context=ctx,
     )
-    assert res["committed"] is False
-    assert res["dry_run"] is True
-    assert len(res["events"]) == 1
+    assert res_create["committed"] is False
+    assert res_create["dry_run"] is True
+    assert len(res_create["events"]) == 1
+    assert not (records_root / "meta" / "dry001.jsonl").exists()
+    assert not (records_root / "plans" / "pending" / "dry001.ipd.md").exists()
 
-    log_p = records_root / "meta" / "dry001.jsonl"
-    assert not log_p.exists()
+    # 2. Append dry-run on an existing record leaves the log untouched
+    meta.create(
+        "dry002",
+        "ipd",
+        {"status": "draft", "set": "test", "order": 2},
+        "# Existing Plan\n",
+        destination="plans/pending/dry002.ipd.md",
+        project_context=ctx,
+    )
+    log_p = records_root / "meta" / "dry002.jsonl"
+    before_bytes = log_p.read_bytes()
+    res_append = meta.append(
+        "dry002",
+        [{"op": "note", "message": "dry run note"}],
+        dry_run=True,
+        project_context=ctx,
+    )
+    assert res_append["committed"] is False
+    assert res_append["dry_run"] is True
+    assert len(res_append["events"]) == 1
+    assert log_p.read_bytes() == before_bytes
 
 
 def test_append_optimistic_concurrency(tmp_path: Path):
@@ -557,3 +576,338 @@ def test_repair_git_merge_two_branch_divergence(tmp_path: Path):
     st = meta.read("mrg001", project_context=ctx)
     assert st.id6 == "mrg001"
     assert st.valid == 1
+
+
+# --------------------------------------------------------------------------------------
+# Event-owned fields (spec 4sd62s AC-15), review_kind / refinement (AC-14a), and leak refusal
+# (Migrated from retired tests/test_artifact_meta_legacy_write.py under IPD nv3upa E-03)
+# --------------------------------------------------------------------------------------
+
+
+def _make_log_ctx(tmp_path: Path):
+    records_root = tmp_path / "records"
+    state_root = tmp_path / "state"
+    records_root.mkdir()
+    state_root.mkdir()
+    ctx = type(
+        "Ctx", (), {"logical_roots": {"records": records_root, "state": state_root}}
+    )()
+    return records_root, ctx
+
+
+def _refuse_append(
+    records_root: Path,
+    ctx: object,
+    id6: str,
+    events: list[dict],
+    match: str,
+) -> str:
+    log_p = records_root / "meta" / f"{id6}.jsonl"
+    before = log_p.read_bytes()
+    with pytest.raises(ValueError, match=match) as exc:
+        meta.append(id6, events, project_context=ctx)
+    assert log_p.read_bytes() == before
+    return str(exc.value)
+
+
+def test_append_ac15_1_set_readiness_refused_alone_and_beside_review(
+    tmp_path: Path,
+) -> None:
+    """AC-15 (1): generic set of review-owned readiness is refused alone and beside a review."""
+    records_root, ctx = _make_log_ctx(tmp_path)
+    meta.create(
+        "ac1501",
+        "ipd",
+        {"status": "draft", "set": "pset", "order": 1},
+        "# IPD: P\n\n## Goal\nG\n",
+        destination="plans/pending/20260101-pset-01-ac1501-p.ipd.md",
+        project_context=ctx,
+    )
+    _refuse_append(
+        records_root,
+        ctx,
+        "ac1501",
+        [{"op": "set", "fields": {"readiness": "go"}}],
+        "review-owned field 'readiness'",
+    )
+    _refuse_append(
+        records_root,
+        ctx,
+        "ac1501",
+        [
+            {"op": "review", "round": 1, "review_kind": "gate", "verdict": "APPROVE"},
+            {"op": "set", "fields": {"readiness": "go"}},
+        ],
+        "review-owned",
+    )
+
+
+def test_append_ac15_2_gate_review_sets_readiness(tmp_path: Path) -> None:
+    """AC-15 (2): a gate review event carrying readiness persists and projects readiness."""
+    _, ctx = _make_log_ctx(tmp_path)
+    meta.create(
+        "ac1502",
+        "ipd",
+        {"status": "to-review", "set": "pset", "order": 1},
+        "# IPD: P\n\n## Goal\nG\n",
+        destination="plans/pending/20260101-pset-01-ac1502-p.ipd.md",
+        project_context=ctx,
+    )
+    res = meta.append(
+        "ac1502",
+        [
+            {
+                "op": "review",
+                "round": 1,
+                "review_kind": "gate",
+                "verdict": "APPROVE",
+                "readiness": "go",
+            }
+        ],
+        project_context=ctx,
+    )
+    assert res["committed"] is True
+    st = meta.read("ac1502", project_context=ctx)
+    assert st.fields["readiness"] == "go"
+
+
+def test_append_ac15_3_set_coverage_refused_and_coverage_event_persists(
+    tmp_path: Path,
+) -> None:
+    """AC-15 (3): generic set of coverage is refused; op='coverage' records coverage and fingerprint."""
+    records_root, ctx = _make_log_ctx(tmp_path)
+    meta.create(
+        "ac1503",
+        "ipd",
+        {"status": "draft", "set": "pset", "order": 1},
+        "# IPD: P\n\n## Goal\nG\n",
+        destination="plans/pending/20260101-pset-01-ac1503-p.ipd.md",
+        project_context=ctx,
+    )
+    _refuse_append(
+        records_root,
+        ctx,
+        "ac1503",
+        [{"op": "set", "fields": {"coverage": "pass"}}],
+        "coverage-owned",
+    )
+    res = meta.append(
+        "ac1503",
+        [{"op": "coverage", "coverage": "pass", "coverage_fingerprint": "abc123"}],
+        project_context=ctx,
+    )
+    assert res["committed"] is True
+    st = meta.read("ac1503", project_context=ctx)
+    assert st.fields["coverage"] == "pass"
+    assert st.fields["coverage_fingerprint"] == "abc123"
+
+
+def test_append_ac15_4_approval_owned_by_approved_transition(tmp_path: Path) -> None:
+    """AC-15 (4): approval may be set only alongside transition->approved and must be unset leaving approved."""
+    records_root, ctx = _make_log_ctx(tmp_path)
+    meta.create(
+        "ac1504",
+        "ipd",
+        {"status": "reviewed", "set": "pset", "order": 1},
+        "# IPD: P\n\n## Goal\nG\n",
+        destination="plans/pending/20260101-pset-01-ac1504-p.ipd.md",
+        project_context=ctx,
+    )
+    _refuse_append(
+        records_root,
+        ctx,
+        "ac1504",
+        [{"op": "set", "fields": {"approval": "x"}}],
+        "approval",
+    )
+    res = meta.append(
+        "ac1504",
+        [
+            {"op": "transition", "from": "reviewed", "to": "approved"},
+            {
+                "op": "set",
+                "fields": {"approval": "2030-01-02, recorded via aw ipd set: go"},
+            },
+        ],
+        project_context=ctx,
+    )
+    assert res["committed"] is True
+    st_approved = meta.read("ac1504", project_context=ctx)
+    assert st_approved.status == "approved"
+    assert st_approved.fields["approval"] == "2030-01-02, recorded via aw ipd set: go"
+
+    _refuse_append(
+        records_root,
+        ctx,
+        "ac1504",
+        [{"op": "transition", "from": "approved", "to": "reviewed"}],
+        "approval must be unset",
+    )
+    res_leave = meta.append(
+        "ac1504",
+        [
+            {"op": "transition", "from": "approved", "to": "reviewed"},
+            {"op": "unset", "fields": ["approval"]},
+        ],
+        project_context=ctx,
+    )
+    assert res_leave["committed"] is True
+    st_reviewed = meta.read("ac1504", project_context=ctx)
+    assert st_reviewed.status == "reviewed"
+    assert st_reviewed.fields.get("approval") is None
+
+
+def test_append_ac15_5_backward_transition_requires_unset_readiness(
+    tmp_path: Path,
+) -> None:
+    """AC-15 (5): backward plan transition refuses unless readiness is unset in the same append."""
+    records_root, ctx = _make_log_ctx(tmp_path)
+    meta.create(
+        "ac1505",
+        "ipd",
+        {"status": "reviewed", "set": "pset", "order": 1},
+        "# IPD: P\n\n## Goal\nG\n",
+        destination="plans/pending/20260101-pset-01-ac1505-p.ipd.md",
+        project_context=ctx,
+    )
+    # Record a gate review setting readiness in current_fields before testing backward transition
+    meta.append(
+        "ac1505",
+        [
+            {
+                "op": "review",
+                "round": 1,
+                "review_kind": "gate",
+                "verdict": "APPROVE",
+                "readiness": "go",
+            }
+        ],
+        project_context=ctx,
+    )
+    assert meta.read("ac1505", project_context=ctx).fields["readiness"] == "go"
+
+    _refuse_append(
+        records_root,
+        ctx,
+        "ac1505",
+        [{"op": "transition", "from": "reviewed", "to": "draft"}],
+        "readiness must be unset",
+    )
+    res = meta.append(
+        "ac1505",
+        [
+            {"op": "transition", "from": "reviewed", "to": "draft"},
+            {"op": "unset", "fields": ["readiness"]},
+        ],
+        project_context=ctx,
+    )
+    assert res["committed"] is True
+    st = meta.read("ac1505", project_context=ctx)
+    assert st.status == "draft"
+    assert st.fields.get("readiness") is None
+
+
+def test_append_ac14a_1_gate_review_with_refinement_verdict_refused(
+    tmp_path: Path,
+) -> None:
+    """AC-14a (1): a gate review event with a refinement verdict is refused."""
+    records_root, ctx = _make_log_ctx(tmp_path)
+    meta.create(
+        "ac1401",
+        "spec",
+        {"status": "draft"},
+        "# Spec: S\n",
+        destination="specs/draft/20260101-ac1401-01-ac1401-s.spec.md",
+        project_context=ctx,
+    )
+    _refuse_append(
+        records_root,
+        ctx,
+        "ac1401",
+        [
+            {
+                "op": "review",
+                "round": 1,
+                "review_kind": "gate",
+                "verdict": "REVIEWED - MATERIAL CHANGES APPLIED",
+            }
+        ],
+        "invalid gate verdict",
+    )
+
+
+def test_append_ac14a_2_refinement_review_with_readiness_refused(
+    tmp_path: Path,
+) -> None:
+    """AC-14a (2): a refinement review event carrying readiness is refused."""
+    records_root, ctx = _make_log_ctx(tmp_path)
+    meta.create(
+        "ac1402",
+        "spec",
+        {"status": "draft"},
+        "# Spec: S\n",
+        destination="specs/draft/20260101-ac1402-01-ac1402-s.spec.md",
+        project_context=ctx,
+    )
+    _refuse_append(
+        records_root,
+        ctx,
+        "ac1402",
+        [{"op": "review", "round": 1, "review_kind": "refinement", "readiness": "go"}],
+        "refinement review must not carry 'readiness'",
+    )
+
+
+def test_append_ac14a_3_refinement_rounds_keep_seq_order(tmp_path: Path) -> None:
+    """AC-14a (3): sequential refinement review rounds keep monotonic seq and round order."""
+    records_root, ctx = _make_log_ctx(tmp_path)
+    meta.create(
+        "ac1403",
+        "spec",
+        {"status": "draft"},
+        "# Spec: S\n",
+        destination="specs/draft/ac1403.spec.md",
+        project_context=ctx,
+    )
+    for n in (1, 2, 3):
+        meta.append(
+            "ac1403",
+            [
+                {
+                    "op": "review",
+                    "round": n,
+                    "review_kind": "refinement",
+                    "verdict": "REVIEWED - MATERIAL CHANGES APPLIED",
+                }
+            ],
+            project_context=ctx,
+        )
+    lines = (
+        (records_root / "meta" / "ac1403.jsonl")
+        .read_text(encoding="utf-8")
+        .splitlines(keepends=True)
+    )
+    _state, _fc, _ap, proj = meta.replay("ac1403", "spec", lines)
+    rounds = [(r["seq"], r["round"]) for r in proj["reviews"]]
+    assert rounds == [(2, 1), (3, 2), (4, 3)]
+
+
+def test_append_message_with_home_path_refused(tmp_path: Path) -> None:
+    """Writer leak check refuses a machine-local home path in an event message."""
+    records_root, ctx = _make_log_ctx(tmp_path)
+    meta.create(
+        "lk0001",
+        "ipd",
+        {"status": "draft", "set": "pset", "order": 1},
+        "# IPD: P\n\n## Goal\nG\n",
+        destination="plans/pending/20260101-pset-01-lk0001-p.ipd.md",
+        project_context=ctx,
+    )
+    home = "/" + "home" + "/someone/a.md"
+    _refuse_append(
+        records_root,
+        ctx,
+        "lk0001",
+        [{"op": "note", "message": f"see {home}"}],
+        "message",
+    )

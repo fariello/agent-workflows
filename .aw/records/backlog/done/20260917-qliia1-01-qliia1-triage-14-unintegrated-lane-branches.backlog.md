@@ -1,14 +1,8 @@
-- Id: qliia1
-- Status: done
-- Set: qliia1
-- Priority: high
-- Work-Kind: followup
-- Summary: 14 aw/lane/* branches hold commits that never reached main; the work needs triaging or deliberate discarding
-
-## Workflow history
-- 2026-09-24 done (aw set): Discharged by research record ebh1ap: full triage and disposition of the 14 lane branches
-- 2026-09-17 created (aw backlog): 14 aw/lane/* branches hold commits that never reached main; the work needs triaging or deliberate discarding
-
+---
+id: qliia1
+status: done
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/qliia1.jsonl; use `aw show qliia1`; agents read .aw/AGENT_QUICKSTART.md -->
 MEASURED 2026-09-17 from the shared git object store (readable from any worktree), at main 1171f7b2:
 
     $ git for-each-ref --format='%(refname:short)' 'refs/heads/aw/lane/*' | wc -l   -> 38
@@ -27,3 +21,7 @@ WHY THIS IS FILED RATHER THAN ACTED ON: plan pr5b0t (lanestrand-01) makes this V
 WHAT THE WORK IS: for each branch, decide MERGE (the work is wanted) or DISCARD (superseded, or the plan was re-executed and this is the abandoned first attempt, e.g. the attempt-scoped clusters). Do not bulk-delete: some of these are the only copy of validated work. aw oc integrate does not exist yet (plan rl67b0 is still pending), so today the route is manual: git log main..<branch> to see the work, then merge.
 
 NOTE some of these lanes ALSO have live worktrees under .aw/worktrees/, and other agents may be working in them concurrently; check before touching one.
+
+## Summary
+
+14 aw/lane/* branches hold commits that never reached main; the work needs triaging or deliberate discarding

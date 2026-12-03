@@ -19,7 +19,7 @@ inspects through normal AW records/attention:
   * ``promote_local_checkpoints`` - on recovery, promote any untracked local decision/question
     checkpoint into the tracked walkthrough before releasing another lane.
 
-Reuses: ``backlog.BacklogItem``/``_render_item``/``item_from_text``/``validate_item``,
+Reuses: ``backlog.BacklogItem``/``item_from_text``, ``artifact_meta.create``/``append``,
 ``attention_contract.validate_gate_ref``, ``artifact_naming.build_clustered_name``,
 ``record_producers.resolve_record_path``, and ``artifact_core.atomic_write``. Emits no consent and
 never marks an IPD executed.
@@ -325,13 +325,7 @@ def write_walkthrough(
         destination=dest,
         dry_run=False,
         project_context=ctx,
-        repo_root=repo_root,
-        legacy_render=_meta.LegacyRender(
-            tag="created",
-            day=_core.utc_history_date(),
-            actor_label="aw walkthrough",
-            history=False,
-        ),
+        actor={"tool": "aw walkthrough"},
     )
     return dest
 
@@ -369,11 +363,7 @@ def promote_question_to_backlog(
     if not _ac.validate_gate_ref("decision", gate_ref):
         raise ValueError("derived decision Gate-Ref {0!r} is invalid".format(gate_ref))
 
-    existing_ids = set()
-    for f in _backlog._iter_items(repo_root):
-        pid = _backlog.item_from_text(f.read_text(encoding="utf-8")).id
-        if pid:
-            existing_ids.add(pid)
+    existing_ids = _backlog.existing_backlog_ids(repo_root)
     # IPD sk7ggr E-01: repository-wide mint (see artifact_core.mint_id6). This site was absent from
     # the plan's original call-site list and mints a BACKLOG id6, so it needs the global set exactly
     # as `backlog.run_new` does.
@@ -412,13 +402,9 @@ def promote_question_to_backlog(
         "gate_ref": gate_ref,
     }
     hist_message = f"promoted blocking question ({gate_ref})"
-    render = _meta.LegacyRender(
-        tag="created",
-        day=_core.utc_history_date(),
-        actor_label="aw backlog",
-        history=True,
-    )
-    preview = _meta.create(
+    # The dry run validates the create event against the backlog field registry (spec 4.3) before
+    # anything is written.
+    _meta.create(
         minted_id,
         "backlog",
         fields,
@@ -426,17 +412,10 @@ def promote_question_to_backlog(
         destination=dest,
         dry_run=True,
         project_context=ctx,
-        repo_root=repo_root,
+        actor={"tool": "aw backlog"},
         message=hist_message,
-        legacy_render=render,
     )
-    drift = _backlog.validate_item(dest, preview.text)
-    if drift:
-        raise ValueError(
-            "promoted backlog item failed validation: "
-            + "; ".join("{0}: {1}".format(d.rule, d.detail) for d in drift)
-        )
-    _meta.create(
+    res = _meta.create(
         minted_id,
         "backlog",
         fields,
@@ -444,10 +423,11 @@ def promote_question_to_backlog(
         destination=dest,
         dry_run=False,
         project_context=ctx,
-        repo_root=repo_root,
+        actor={"tool": "aw backlog"},
         message=hist_message,
-        legacy_render=render,
     )
+    if not res.get("committed"):
+        raise RuntimeError(f"promoted backlog item was not created: {res.get('error')}")
     return PromotionResult(path=dest, backlog_id=minted_id, decision_ref=gate_ref)
 
 
@@ -463,68 +443,77 @@ def close_on_answer(repo_root: Path, backlog_path: Path) -> Path:
     from agent_workflows import check_engine as _check_engine
 
     text = backlog_path.read_text(encoding="utf-8")
-    item = _backlog.item_from_text(text)
+    state, log_has_history, log_error = _backlog.read_item_state(
+        backlog_path, text, repo_root=repo_root
+    )
+    if log_error is not None:
+        raise ValueError(
+            f"close_on_answer: corrupt/invalid metadata log for {backlog_path}: {log_error}"
+        )
+    item = (
+        _backlog.item_from_state(state)
+        if log_has_history is not None and state is not None
+        else _backlog.item_from_text(text)
+    )
     if item.status != "blocked":
         raise ValueError(
             f"close_on_answer requires status 'blocked', got {item.status!r}"
         )
 
-    root = _backlog._resolve_backlog_root(repo_root)
-    dest = root / "done" / backlog_path.name
-    ctx = _records_legacy_context(repo_root, root.resolve().parent)
-    target = _meta.LegacyTarget(backlog_path, "backlog", item.id or None)
+    records_root, _owner = _backlog._resolve_item_roots(
+        backlog_path, repo_root=repo_root
+    )
+    if (
+        backlog_path.parent.name in _backlog.STATUSES
+        and backlog_path.parent.parent.name == "backlog"
+    ):
+        backlog_root = backlog_path.parent.parent
+    else:
+        backlog_root = _backlog._resolve_backlog_root(repo_root)
+    if records_root is None:
+        records_root = backlog_root.parent
+    dest = backlog_root / "done" / backlog_path.name
+    ctx = _records_legacy_context(repo_root, records_root.resolve())
+    target_id6 = _meta.file_id6(backlog_path, item.id or None)
     events = [
         {
             "op": "transition",
             "from": item.status,
             "to": "done",
             "message": "question answered; close-on-answer",
+            # Spec 4.3: the disposition move is the transition's `path`; `append` moves the file.
+            "path": _meta.stored_path(dest, records_root.resolve(), repo_root),
         },
         {"op": "unset", "fields": ["gate_kind", "gate_ref", "gate_summary"]},
     ]
-    render = _meta.LegacyRender(
-        tag="done",
-        day=_core.utc_history_date(),
-        actor_label="aw backlog",
-        history=True,
-    )
 
     preview = _meta.append(
-        target,
+        target_id6,
         events,
         dry_run=True,
         project_context=ctx,
-        legacy_render=render,
-        repo_root=repo_root,
-        destination=dest,
+        actor={"tool": "aw backlog"},
     )
-    drift = _backlog.validate_item(dest, preview.text)
-    if drift:
-        raise ValueError(
-            "closed backlog item failed validation: "
-            + "; ".join("{0}: {1}".format(d.rule, d.detail) for d in drift)
-        )
 
     # rendrop 2yqt0a E-08 (review PR-004, F-11): refuse closing an item that carries a live release
     # gate with no handoff and no evidence, so close_on_answer cannot manufacture a done item
     # carrying a dropped release gate that escapes the commit-staged check.
     verdict = _check_engine.evaluate_blocking_close(
-        repo_root, backlog_path, "done", item_text=preview.text
+        repo_root, backlog_path, "done", item_state=preview.get("state")
     )
     if not verdict.legitimate and verdict.severity == "error":
         fixes = "; ".join(verdict.fixes)
         msg = f"{verdict.reason}; fixes: {fixes}" if fixes else verdict.reason
         raise ValueError(msg)
 
-    _meta.append(
-        target,
+    res = _meta.append(
+        target_id6,
         events,
-        dry_run=False,
         project_context=ctx,
-        legacy_render=render,
-        repo_root=repo_root,
-        destination=dest,
+        actor={"tool": "aw backlog"},
     )
+    if not res.get("committed"):
+        raise RuntimeError(f"backlog item was not closed: {res.get('error')}")
     return dest
 
 

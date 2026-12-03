@@ -1,11 +1,9 @@
+---
+subject: lxb1ew
+subject_type: ipd
+---
+<!-- aw-managed: review metadata lives in .aw/records/meta/lxb1ew.jsonl; use aw show lxb1ew; agents read .aw/AGENT_QUICKSTART.md -->
 # Review findings: plan lxb1ew
-
-- Subject-Id: lxb1ew
-- Subject-Type: ipd
-- Reviewed-At: 2026-10-11
-- Reviewer: opencode/its_direct/pt3-claude-opus-5.5-1m-us
-- Verdict: APPROVE WITH REVISIONS APPLIED
-- Findings: PR-001 (HIGH, fixed round 2), PR-002 (MEDIUM, fixed), PR-003 (MEDIUM, fixed), PR-004 (LOW, fixed), PR-005 (LOW, fixed), PR-006 (HIGH, fixed), PR-007 (LOW, fixed), PR-008 (LOW, fixed)
 
 ## Round 1
 

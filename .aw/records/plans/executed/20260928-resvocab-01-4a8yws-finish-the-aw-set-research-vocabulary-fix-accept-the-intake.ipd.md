@@ -1,31 +1,17 @@
+---
+id: 4a8yws
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/4a8yws.jsonl; use `aw show 4a8yws`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Finish the aw set research vocabulary fix: accept the intake alias and refuse a hot target that would strand a cold-sharded doc
 
-- Date: 2026-09-28
-- Kind: child
-- Concern: `aw set`'s research status vocabulary is now DERIVED but still incomplete in two measured ways: it refuses the `intake` alias that `research_contract.STATUS_NORMALIZATIONS` exists to accept, and it writes a hot status onto a doc physically sitting in a cold shard without moving it and with no checker that notices.
-- Scope: `status_set.normalize_target_status` (the shared alias helper, guarded to research) and the research branch of `status_set.validate_transition_allowed`, plus its `tests/test_status_set.py` coverage, which includes repairing the one pre-existing test the new refusal necessarily breaks (F-12). Adds a normalization call and one placement-aware refusal. Does NOT touch `aw research promote`, the shard layout, the `research_contract` vocabularies, or the 35 pre-existing cold-status-at-hot-root docs (see Deferred).
-- Scope-Paths: agent_workflows/status_set.py, tests/test_status_set.py
-- Item-Dependencies: none
-- Status: executed
-- Readiness: go-pending-approval
-- Work-Kind: bug
-- Priority: high
-- From-Backlog: 5u7mug
-- Blocks-Release: next
-- Set: resvocab
-- Order: 1
-- Highest E allocated: 03
-- Author: opencode its_direct/pt3-claude-opus-5-1m-us
-- Id: 4a8yws
+## Concern
 
-## Workflow history
-- 2026-09-30 executed (aw agy run model=Gemini-3.8-Flash-High): aw agy run self-finalize: 4a8yws verified (set resvocab, attempt 1).
-- 2026-09-30 approved (aw set): status set to approved
-- 2026-09-29 reviewed (aw set): plan-review: revisions applied; PR-801..PR-805 fixed
+`aw set`'s research status vocabulary is now DERIVED but still incomplete in two measured ways: it refuses the `intake` alias that `research_contract.STATUS_NORMALIZATIONS` exists to accept, and it writes a hot status onto a doc physically sitting in a cold shard without moving it and with no checker that notices.
 
-- 2026-09-29 /plan-review (opencode its_direct/pt3-claude-opus-5-1m-us): APPROVE WITH REVISIONS APPLIED; PR-801 (blocker), PR-802 (high), PR-803, PR-804, PR-805 (low), all FIXED. Findings recorded in `.aw/records/reviews/20260928-resvocab-01-4a8yws-...review.md`. Every measured claim F-1..F-10 reproduced exactly, including the 123/64/59 corpus split and the 35 cold-at-hot docs. Two authored items were unworkable as written. PR-801: the plan promises all four pre-existing tests pass unmodified, which is impossible, because `create_research`'s DEFAULT disposition is a cold shard and `test_set_active_writes_status_for_report` therefore asserts exactly the write E-02 must refuse (proven `AssertionError: 1 != 0`); F-11's claim that the fixture cannot shard is false, and E-03 now owns the one-argument repair. PR-802: E-01's authored change site passes validation and then writes `status: intake`, the legacy spelling it exists to eliminate, because `apply_status_change` re-normalizes independently; the change moved to the shared `normalize_target_status` (new OQ-02 records the widened blast radius). Also corrected a mis-cited symbol (`_shard_subpath` cannot classify a path) and confirmed E-02's remedy is not a dead end (`promote --to active --apply` does move a doc back to the hot root).
-- 2026-09-28 to-review (opencode its_direct/pt3-claude-opus-5-1m-us): authored from backlog `5u7mug`; both defects the item measured are already fixed by executed plan `5e3nj2`, so this plan re-scopes to the two residual gaps measured 2026-09-28 against this worktree.
-- 2026-09-28 draft (opencode its_direct/pt3-claude-opus-5-1m-us): created.
+## Scope
+
+`status_set.normalize_target_status` (the shared alias helper, guarded to research) and the research branch of `status_set.validate_transition_allowed`, plus its `tests/test_status_set.py` coverage, which includes repairing the one pre-existing test the new refusal necessarily breaks (F-12). Adds a normalization call and one placement-aware refusal. Does NOT touch `aw research promote`, the shard layout, the `research_contract` vocabularies, or the 35 pre-existing cold-status-at-hot-root docs (see Deferred).
 
 ## Goal
 

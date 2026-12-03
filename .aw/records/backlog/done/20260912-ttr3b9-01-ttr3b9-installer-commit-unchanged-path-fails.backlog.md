@@ -1,13 +1,11 @@
-- Id: ttr3b9
-- Status: done
-- Set: ttr3b9
-- Priority: high
-- Work-Kind: bug
-- Summary: aw install ends 'Error: git commit failed' when the framework is already current: the manifest is offered for commit unchanged, and a back-filled .aw/.gitignore was missing from the commit set
+---
+id: ttr3b9
+status: done
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/ttr3b9.jsonl; use `aw show ttr3b9`; agents read .aw/AGENT_QUICKSTART.md -->
+## Summary
 
-## Workflow history
-- 2026-09-25 done (aw set): OBSOLETE at 877545fc, closed during graduate-top10 triage: fixed: engine drops unchanged paths from the offered install commit
-- 2026-09-12 created (aw backlog): aw install ends 'Error: git commit failed' when the framework is already current: the manifest is offered for commit unchanged, and a back-filled .aw/.gitignore was missing from the commit set
+aw install ends 'Error: git commit failed' when the framework is already current: the manifest is offered for commit unchanged, and a back-filled .aw/.gitignore was missing from the commit set
 
 ## Reported and FIXED 2026-09-12 (filed for the record, per the carrier rule)
 

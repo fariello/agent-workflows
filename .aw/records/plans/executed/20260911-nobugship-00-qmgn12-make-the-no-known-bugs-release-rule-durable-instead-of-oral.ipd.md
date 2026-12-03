@@ -1,28 +1,17 @@
+---
+id: qmgn12
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/qmgn12.jsonl; use `aw show qmgn12`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Make the no-known-bugs release rule durable instead of oral
 
-- Date: 2026-09-11
-- Kind: orchestrator
-- Concern: The maintainer's rule that EVERY BUG BLOCKS THE NEXT RELEASE ("We don't ship known bugs") is recorded NOWHERE. It exists only in conversation, so every agent must rediscover or remember it, and measurably they do not: live bug-kind backlog items carry no release gate, including two filed by the agent authoring this Set hours after being told the rule. RE-MEASURED AT REVIEW (2026-09-12, HEAD `9582c659`): the oral-rule claim HOLDS EXACTLY (the grep across `AGENTS.md`, `DECISIONS.md`, `GUIDING_PRINCIPLES.md`, `.aw/records/backlog/README.md`, `CONTRIBUTING.md` and `RELEASING.md` still returns nothing), but every COUNT has moved and the direction is favourable: 196 items total (authored 187), 112 `Work-Kind: bug` (103), 68 live (60), 46 gated (32), and 22 GATELESS (28), split 10 `open`, 11 `graduated`, 1 `blocked`. Do not re-quote these either; E-01 re-measures.
-- Scope: Make the rule survive without anyone remembering it, in the three places that make a rule hold here: write it down where it is discoverable, apply it at creation so the default is correct, and enforce it in the checker so drift cannot accumulate silently. Then backfill the existing violations. Does NOT change what counts as a bug, does NOT change the release record's own contract, and does NOT gate any non-bug work-kind.
-- Scope-Paths: .aw/records/plans/pending
-- Item-Dependencies: none
-- Status: executed
-- Readiness: go-pending-approval
-- Set: nobugship
-- Order: 0
-- Highest E allocated: 02
-- Author: opencode its_direct/pt3-claude-opus-5-1m-us
-- Id: qmgn12
-- Blocks-Release: next
+## Concern
 
-## Workflow history
-- 2026-09-18 executed (aw oc run): RETIRED as the orchestrator rollup step of a runner Set completion, not executed by an agent: every child of Set nobugship reached executed, so the runner (run run-20260918T205349Z-3540382) retired this Order-0 plan as bookkeeping. Its own E-*/V-* items were NOT performed; the runner superseded them by enforcing the ordering, the isolation and the per-child merge gate. Justifying children: zqs0px, di08i9, rgaasb.
-- 2026-09-13 approved (aw set): status set to approved
+The maintainer's rule that EVERY BUG BLOCKS THE NEXT RELEASE ("We don't ship known bugs") is recorded NOWHERE. It exists only in conversation, so every agent must rediscover or remember it, and measurably they do not: live bug-kind backlog items carry no release gate, including two filed by the agent authoring this Set hours after being told the rule. RE-MEASURED AT REVIEW (2026-09-12, HEAD `9582c659`): the oral-rule claim HOLDS EXACTLY (the grep across `AGENTS.md`, `DECISIONS.md`, `GUIDING_PRINCIPLES.md`, `.aw/records/backlog/README.md`, `CONTRIBUTING.md` and `RELEASING.md` still returns nothing), but every COUNT has moved and the direction is favourable: 196 items total (authored 187), 112 `Work-Kind: bug` (103), 68 live (60), 46 gated (32), and 22 GATELESS (28), split 10 `open`, 11 `graduated`, 1 `blocked`. Do not re-quote these either; E-01 re-measures.
 
-- 2026-09-12 reviewed (opencode its_direct/pt3-claude-opus-5-1m-us): REVIEWED - OPEN QUESTIONS; PR-001 (BLOCKER, OPEN and escalated to blocking OQ-03), PR-002..PR-007 FIXED; readiness `no-go` because one blocking question remains. Record: `.aw/records/reviews/20260911-nobugship-00-qmgn12-make-the-no-known-bugs-release-rule-durable-instead-of-oral.review.md`. `aw ipd lint --phase author` CONFORMING (clean, 0 findings) on this plan and on all three children before semantic review. DISCLOSURE: same agent/model family authored this Set, so treat as a near-self-review; its value rests on what was EXECUTED. EIGHT things were measured rather than recalled: the oral-rule grep re-run verbatim across six files; all five population counts recomputed from disk; the graduation leak recomputed per-item; the shipped `check_release_gate_consistency` predicate DRIVEN on the live tree; the same predicate driven again in a THROWAWAY COPY after backfilling one item, which is how the blocker was found; the gate spelling tallied across all gated items; the release record's `next` resolution confirmed; and the terminal-plan edit policy read.
-  THE SET'S THESIS IS CORRECT AND ITS THREE-PART SHAPE IS RIGHT. The rule really is written nowhere, and the graduation leak reproduces EXACTLY as authored: 11 of 11 graduated gateless bugs have a plan carrying their `- From-Backlog:` and 0 of 11 of those plans carry a gate. Write-it-down, default-at-creation, enforce-and-backfill is the right decomposition and none of it was changed.
-  THE BLOCKER IS THAT THE BACKFILL DETONATES A SHIPPED ERROR RULE, and this was proven by execution rather than reasoned. `check.from-backlog-gate-mismatch` (ERROR, exit-blocking, `check_engine.py:2226-2241`) fires when a `From-Backlog` carrier's gate differs from its item's. Child 03 CITES that rule as precedent for its own registration and never notices that its backfill is what trips it: adding `Blocks-Release: next` to the 11 graduated items creates a mismatch against 13 carrier plans, and 2 of those 13 sit in `executed/`, which AGENTS.md forbids editing in place. Measured in a throwaway copy: backfilling ONE item (`t156g1`) immediately produced one `check.from-backlog-gate-mismatch` against a plan in `executed/`. So the Set as sequenced cannot reach a clean checker by any route it authorizes, and its own completion criterion 4 plus V-02's `aw check backlog` clean are unreachable. Escalated as blocking OQ-03 with three costed options.
-- 2026-09-11 to-review (opencode its_direct/pt3-claude-opus-5-1m-us): Authored after the maintainer asked "I think I've said before that every bug is blocking for next. We don't ship known bugs. How do we ensure that approach persists?" THE ANSWER TO THEIR QUESTION IS THAT IT DOES NOT PERSIST, and the evidence is this session. MEASURED at HEAD `2ff2b1b1`: `grep` for the rule across `AGENTS.md`, `DECISIONS.md`, `GUIDING_PRINCIPLES.md` and `.aw/records/backlog/README.md` returns NOTHING, so the rule is oral. Of 187 backlog items, 103 are `Work-Kind: bug`; 60 of those are live (`open`/`blocked`/`graduated`); and 28 of the 60 carry no `- Blocks-Release:`. TWO OF THE 28 WERE FILED BY THIS AGENT TODAY (`kyb0v5`, `mqmlug`), hours after the maintainer stated the rule in this same session, which is the sharpest available evidence that memory and loaded context are not sufficient mechanisms. A SECOND LEAK WAS FOUND WHILE MEASURING: of the 11 graduated bugs among the 28, ALL 11 have a plan carrying `- From-Backlog:` and NONE of those plans carries `- Blocks-Release:`, so the gate is also lost at the graduation handoff rather than only at creation. That is why child 02 covers preservation as well as defaulting.
+## Scope
+
+Make the rule survive without anyone remembering it, in the three places that make a rule hold here: write it down where it is discoverable, apply it at creation so the default is correct, and enforce it in the checker so drift cannot accumulate silently. Then backfill the existing violations. Does NOT change what counts as a bug, does NOT change the release record's own contract, and does NOT gate any non-bug work-kind.
 
 ## Goal
 

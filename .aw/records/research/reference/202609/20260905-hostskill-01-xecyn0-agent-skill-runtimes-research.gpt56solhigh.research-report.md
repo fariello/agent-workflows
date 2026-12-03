@@ -1,17 +1,8 @@
 ---
 id: xecyn0
-created: 20260905
-set: hostskill
-order: 01
-topic: []
-model: gpt56solhigh
-kind: research-report
 status: reference
-outcome: none-yet
-summary: what agent “skill” runtimes actually discover, and what makes a `skill.md` reliable?
-consumed-by: []
 ---
-
+<!-- aw-managed: metadata lives in .aw/records/meta/xecyn0.jsonl; use `aw show xecyn0`; agents read .aw/AGENT_QUICKSTART.md -->
 <!-- aw-adopt: provenance -->
 > EXTERNAL PROVENANCE. This document was adopted from the gitignored `.aw/inbox/` raw-drop
 > lane on 20260920 by `aw adopt`. Original filename: `agent-skill-runtimes-research.gpt56solhigh.md`.
@@ -23,6 +14,10 @@ consumed-by: []
 **Research date:** 2026-09-05 (UTC)
 **Repository examined:** [`fariello/agent-workflows` at commit `4763eb8`](https://github.com/fariello/agent-workflows/tree/4763eb8de8784aff4547015efe68546c11ab0f92)
 **Scope:** Current shipping behavior of coding-agent hosts that consume on-disk skills, with particular attention to `.agents/skills`, context loading, external pointers, and executable verifier scripts.
+
+## Summary
+
+what agent “skill” runtimes actually discover, and what makes a `skill.md` reliable?
 
 ## Status vocabulary and method
 

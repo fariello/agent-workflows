@@ -1,14 +1,11 @@
-- Id: mo3h5b
-- Status: done
-- Set: toolidraise
-- Priority: high
-- Work-Kind: bug
-- Summary: run_queue's except ToolIdentityError swallows a run-fatal error on both hosts; the raise was lost in merge 04a613aa
+---
+id: mo3h5b
+status: done
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/mo3h5b.jsonl; use `aw show mo3h5b`; agents read .aw/AGENT_QUICKSTART.md -->
+## Summary
 
-## Workflow history
-- 2026-09-25 done (aw set): OBSOLETE at 877545fc, closed during graduate-top10 triage: fixed by 61137509: raise restored in both hosts' except ToolIdentityError
-- 2026-09-18 open (aw set): Gated on next per the every-live-bug-gates-the-release rule (AGENTS.md); backfilled by nobugship rgaasb E-04.
-- 2026-09-17 created (aw backlog): Found while executing rununify Order 08 (ty3cj6) E-02
+run_queue's except ToolIdentityError swallows a run-fatal error on both hosts; the raise was lost in merge 04a613aa
 
 ## What is wrong
 

@@ -1,38 +1,19 @@
+---
+id: szykgd
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/szykgd.jsonl; use `aw show szykgd`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Make specs, releases, spec-link, search, and dep-gate log-aware in the cutover code patch
-
-- Date: 2026-11-25
-- Kind: child
-- Concern: Backlog `ldfefd` (metastore cutover test conversion; recorded in batch B plan `psm9ac` F-05 and OQ-01, split per maintainer answer to `run-20261126T020242Z-3080634` question `05-psm9ac-a1-batch-b-production-log-aware-gaps`): inside `.aw/system/cutover/metastore-code.cutover.patch`, writers already create post-cutover log-backed records whose `.md` file holds only the two-key YAML mirror (`id`, `status`) while all other fields and history live in `.aw/records/meta/<id6>.jsonl`. Five non-backlog production areas were not updated to read companion logs: (1) `agent_workflows/specs.py` (`validate_spec`, `run_check`, `_review_attestation_refusal`, `_deferred_ids_refusal`) and its callers (`agent_workflows/check_engine.py::check_content`, `agent_workflows/runner_shared.py::check_review_lane_artifacts`, `agent_workflows/runner_shared.py::enforce_freeze_time_refusal`) fail on conformant log-format specs with `attention.history-missing` or miss mirror `id` values; (2) `agent_workflows/releases.py` (`validate_release`, `parse_release`, `resolve_release_outcome`, `describe_planned_release`, `list_releases`, `get_release`, `check_from_backlog`, `check_graduated_to`, `get_release_blockers`, `_declared_blocks_release`, `count_blocks_release_sentinel`, `check_blocks_release`, and `run_new` dry-run) plus `agent_workflows/check_engine.py::check_content` read inline text only (`validate_release` emits `release.version-missing`, `resolve_release` fails by version, and `check_from_backlog` returns `[]`); (3) `agent_workflows/check_engine.py::parse_cited_spec_ids` and `check_plan_spec_link_missing` read only legacy `- Concern:`/`- Scope:`/`- Scope-Paths:` bullets instead of `## Concern`/`## Scope` body sections and log-stored `scope_paths`; (4) `agent_workflows/cli.py::_run_search` skips `# <Title>` behind the `<!-- aw-managed: ... -->` banner and misses log-stored `title`/`summary`/`short_description`; and (5) `agent_workflows/hooks/ipd_dependency_statement_gate.py::_staged_ipd_overlay` skips staged `meta/<id6>.jsonl` files where `item_dependencies` lives post-cutover. These five gaps block at least 6 batch B test modules (`psm9ac`) plus later test batches.
-- Scope: In an isolated scratch worktree with both cutover patches applied (including prerequisite plans `hdwqex`, `89mtbl`, `nv3upa`, `fljn9b`, and `cugg3w`), make `agent_workflows/specs.py` (and its `check_engine`/`runner_shared` callers), `agent_workflows/releases.py` (and its `check_engine` caller), `agent_workflows/check_engine.py::parse_cited_spec_ids`/`check_plan_spec_link_missing`, `agent_workflows/cli.py::_run_search`, and `agent_workflows/hooks/ipd_dependency_statement_gate.py::_staged_ipd_overlay` log-aware while preserving legacy bullet-format parity. Add and pass core behavioral test module `tests/test_cutover_log_checkers.py` in the scratch worktree, and regenerate `.aw/system/cutover/metastore-code.cutover.patch`. Make no live code changes outside the cutover code patch.
-- Scope-Paths: .aw/records/plans/pending/20261125-metastore-315-szykgd-make-specs-releases-spec-link-search-and-dep-gate-log-aware.ipd.md, .aw/system/cutover/metastore-code.cutover.patch
-- Item-Dependencies: executed:fljn9b
-- Status: executed
-- Review-Depth: standard
-- Readiness: go-pending-approval
-- From-Spec: 4sd62s
-- Work-Kind: bug
-- Priority: high
-- From-Backlog: ldfefd
-- Blocks-Release: next
-- Set: metastore
-- Order: 315
-- Highest E allocated: 05
-- Author: antigravity/gemini
-- Id: szykgd
 
 > Write and proofread this plan per the technical writing standard, `.aw/system/workflows/technical-writing/technical-writing.md` (`.agents/workflows/technical-writing/technical-writing.md` in a legacy-layout install), including requirement 12 (diagrams).
 
-## Workflow history
+## Concern
 
-- 2026-11-27 executed (aw agy run model=Gemini-4-Neon-High): aw agy run self-finalize: szykgd verified (set metastore, attempt 1).
-- 2026-11-27 same-status (aw set): Option 2 re-chain (igbr4f): run prod-fix chain szykgd..3e0vfy ahead of 6cltab and test batches
-- 2026-11-27 approved (aw set): status set to approved
-- 2026-11-26 /plan-review (antigravity/gemini): APPROVE WITH REVISIONS APPLIED; PR-006, PR-007, PR-008; review record .aw/records/reviews/20261125-metastore-315-szykgd-make-specs-releases-spec-link-search-and-dep-gate-log-aware.review.md
-- 2026-11-26 to-review (aw set): demoted reviewed -> to-review: These were flagged as '[stale-review]'
-- 2026-11-26 reviewed (aw set): APPROVE WITH REVISIONS APPLIED; PR-001..PR-005 FIXED
-- 2026-11-26 /plan-review (antigravity/gemini): APPROVE WITH REVISIONS APPLIED; PR-001, PR-002, PR-003, PR-004, PR-005; review record .aw/records/reviews/20261125-metastore-315-szykgd-make-specs-releases-spec-link-search-and-dep-gate-log-aware.review.md
-- 2026-11-26 to-review (antigravity/gemini): authored as Order 315 ahead of psm9ac per maintainer answer to run-20261126T020242Z-3080634 question 05-psm9ac-a1-batch-b-production-log-aware-gaps ("Fix backlog pointer in fljn9b and split 1 production-fix plan ahead of psm9ac (Recommended)").
-- 2026-11-26 draft (antigravity/gemini): created.
+Backlog `ldfefd` (metastore cutover test conversion; recorded in batch B plan `psm9ac` F-05 and OQ-01, split per maintainer answer to `run-20261126T020242Z-3080634` question `05-psm9ac-a1-batch-b-production-log-aware-gaps`): inside `.aw/system/cutover/metastore-code.cutover.patch`, writers already create post-cutover log-backed records whose `.md` file holds only the two-key YAML mirror (`id`, `status`) while all other fields and history live in `.aw/records/meta/<id6>.jsonl`. Five non-backlog production areas were not updated to read companion logs: (1) `agent_workflows/specs.py` (`validate_spec`, `run_check`, `_review_attestation_refusal`, `_deferred_ids_refusal`) and its callers (`agent_workflows/check_engine.py::check_content`, `agent_workflows/runner_shared.py::check_review_lane_artifacts`, `agent_workflows/runner_shared.py::enforce_freeze_time_refusal`) fail on conformant log-format specs with `attention.history-missing` or miss mirror `id` values; (2) `agent_workflows/releases.py` (`validate_release`, `parse_release`, `resolve_release_outcome`, `describe_planned_release`, `list_releases`, `get_release`, `check_from_backlog`, `check_graduated_to`, `get_release_blockers`, `_declared_blocks_release`, `count_blocks_release_sentinel`, `check_blocks_release`, and `run_new` dry-run) plus `agent_workflows/check_engine.py::check_content` read inline text only (`validate_release` emits `release.version-missing`, `resolve_release` fails by version, and `check_from_backlog` returns `[]`); (3) `agent_workflows/check_engine.py::parse_cited_spec_ids` and `check_plan_spec_link_missing` read only legacy `- Concern:`/`- Scope:`/`- Scope-Paths:` bullets instead of `## Concern`/`## Scope` body sections and log-stored `scope_paths`; (4) `agent_workflows/cli.py::_run_search` skips `# <Title>` behind the `<!-- aw-managed: ... -->` banner and misses log-stored `title`/`summary`/`short_description`; and (5) `agent_workflows/hooks/ipd_dependency_statement_gate.py::_staged_ipd_overlay` skips staged `meta/<id6>.jsonl` files where `item_dependencies` lives post-cutover. These five gaps block at least 6 batch B test modules (`psm9ac`) plus later test batches.
+
+## Scope
+
+In an isolated scratch worktree with both cutover patches applied (including prerequisite plans `hdwqex`, `89mtbl`, `nv3upa`, `fljn9b`, and `cugg3w`), make `agent_workflows/specs.py` (and its `check_engine`/`runner_shared` callers), `agent_workflows/releases.py` (and its `check_engine` caller), `agent_workflows/check_engine.py::parse_cited_spec_ids`/`check_plan_spec_link_missing`, `agent_workflows/cli.py::_run_search`, and `agent_workflows/hooks/ipd_dependency_statement_gate.py::_staged_ipd_overlay` log-aware while preserving legacy bullet-format parity. Add and pass core behavioral test module `tests/test_cutover_log_checkers.py` in the scratch worktree, and regenerate `.aw/system/cutover/metastore-code.cutover.patch`. Make no live code changes outside the cutover code patch.
 
 ## Goal
 

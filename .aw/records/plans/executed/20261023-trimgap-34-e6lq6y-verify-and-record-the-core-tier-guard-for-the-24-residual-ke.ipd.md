@@ -1,29 +1,17 @@
+---
+id: e6lq6y
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/e6lq6y.jsonl; use `aw show e6lq6y`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Verify and record the core-tier guard for the 24 residual keys already killed
 
-- Date: 2026-10-23
-- Kind: child
-- Concern: Residual backlog item `nzc6dm` (Set `trimgap`, groups 16 to 52 of the `wo21z5` `## Filing plan`) rolls up 43 keys. Probed at authoring HEAD `6c0a6b72a` (F-01, F-02), 24 of them are ALREADY killed by the routine core tier: a mutant of each fails at least one core-marked test that reaches it. Most were `budget-exhausted` in `wo21z5` (never probed), and four (`comms.validate_envelope_header`, `cli._dispatch`, `engine.resolve_source_root`, `engine.migrate_local_lanes_to_untracked`) were since restored into core by executed sibling plans `y4bt1c` and `33f8tn`. The other 19 keys are covered by sibling plans `1z19cn`, `qx3ppg`, `j77z5h`, `sbcmke` and `v44udc` (F-03). What is owed for these 24 is the recorded, re-checked proof that the routine gate guards them, plus a restore for any key whose guard has regressed by execution time.
-- Scope: Re-probe the 24 keys at execution HEAD under a `-m core` selection and record every verdict; for any key that no longer reports `killed`, add a behavioral test to one new core-marked module `tests/test_residual_guard_fallback.py`, and only then. EXCLUDES any production-code change; EXCLUDES the 19 keys owned by the five sibling plans; EXCLUDES changes to existing test files.
-- Scope-Paths: tests/test_residual_guard_fallback.py
-- Item-Dependencies: none
-- Status: executed
-- Readiness: go-pending-approval
-- Work-Kind: chore
-- Priority: low
-- From-Backlog: nzc6dm
-- Set: trimgap
-- Order: 34
-- Highest E allocated: 06
-- Author: opencode
-- Id: e6lq6y
+## Concern
 
-## Workflow history
-- 2026-10-24 executed (aw agy run model=Gemini-3.8-Flash-High): aw agy run self-finalize: e6lq6y verified (set trimgap, attempt 1). [Scope reconciliation - in-scope-unmodified tests/test_residual_guard_fallback.py: declared-but-unmodified (auto-acknowledged by aw agy run)] [Scope delta - no declared Scope-Paths were modified since the frozen base (1 declared path(s) unmodified; work may have landed before the begin baseline or not at all): tests/test_residual_guard_fallback.py]
-- 2026-10-24 approved (aw set): status set to approved
-- 2026-10-23 reviewed (aw set): /plan-review (opencode/uri/its_direct/pt3-claude-opus-5.5-1m-us): APPROVE WITH REVISIONS APPLIED; PR-001..PR-003 fixed (execution contract, <execution base> recorded at E-01, non-killed verdicts enumerated and Goal aligned with the E-05 restore path); all 24 operators re-applied and F-03 carrier assignments verified at e19e6895b
+Residual backlog item `nzc6dm` (Set `trimgap`, groups 16 to 52 of the `wo21z5` `## Filing plan`) rolls up 43 keys. Probed at authoring HEAD `6c0a6b72a` (F-01, F-02), 24 of them are ALREADY killed by the routine core tier: a mutant of each fails at least one core-marked test that reaches it. Most were `budget-exhausted` in `wo21z5` (never probed), and four (`comms.validate_envelope_header`, `cli._dispatch`, `engine.resolve_source_root`, `engine.migrate_local_lanes_to_untracked`) were since restored into core by executed sibling plans `y4bt1c` and `33f8tn`. The other 19 keys are covered by sibling plans `1z19cn`, `qx3ppg`, `j77z5h`, `sbcmke` and `v44udc` (F-03). What is owed for these 24 is the recorded, re-checked proof that the routine gate guards them, plus a restore for any key whose guard has regressed by execution time.
 
-- 2026-10-23 to-review (opencode): authored from backlog `nzc6dm`. Measured core reach of all 43 keys at HEAD `6c0a6b72a` and probed the 32 core-reached keys against their core-reaching files (24 `killed`, 8 `survived`); the 8 survivors and the 11 unreached keys are assigned to five sibling plans.
-- 2026-10-23 draft (opencode): created.
+## Scope
+
+Re-probe the 24 keys at execution HEAD under a `-m core` selection and record every verdict; for any key that no longer reports `killed`, add a behavioral test to one new core-marked module `tests/test_residual_guard_fallback.py`, and only then. EXCLUDES any production-code change; EXCLUDES the 19 keys owned by the five sibling plans; EXCLUDES changes to existing test files.
 
 ## Goal
 

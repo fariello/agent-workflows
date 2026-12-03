@@ -1,16 +1,8 @@
-- Id: rtbcok
-- Status: done
-- Graduated-To: treegap
-- Set: treegap
-- Priority: low
-- Work-Kind: chore
-- Summary: aw attention still cannot see the roadmaps and walkthroughs trees, so a selector naming one is answered only by the vocabulary exemption
-
-## Workflow history
-- 2026-10-08 done (aw backlog): closed by aw agy run: IPD uxb0tz executed (every IPD carrier is executed and this run executed .aw/records/plans/executed/20260929-treegap-01-uxb0tz-answer-an-id6-that-lives-in-a-deliberately-untracked-records.ipd.md); evidence .aw/records/plans/executed/20260929-treegap-01-uxb0tz-answer-an-id6-that-lives-in-a-deliberately-untracked-records.ipd.md
-- 2026-09-29 set (aw backlog): graduated by run run-20260928T235941Z-1396311: uxb0tz
-- 2026-09-21 created (aw backlog): aw attention still cannot see the roadmaps and walkthroughs trees, so a selector naming one is answered only by the vocabulary exemption
-
+---
+id: rtbcok
+status: done
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/rtbcok.jsonl; use `aw show rtbcok`; agents read .aw/AGENT_QUICKSTART.md -->
 MEASURED 2026-09-21 at HEAD ef640388 while executing plan fqnj8k (attsel). This is the RESIDUAL of a gap whose other half is already closed, which is why it is filed fresh rather than pointed at the old carrier.
 
 WHAT IS ALREADY FIXED. Plan m867ox (durablecapture-02, now in .aw/records/plans/executed/) closed the RELEASES half: `attention_contract.TRACKED_TREES` is ('specs','plans','research','backlog','releases') and a live scan now yields items from all five, including 1 releases item. Plan fqnj8k's deferred section originally named m867ox as the carrier for the whole gap; that is no longer a live carrier, and the remaining half needs one of its own.
@@ -24,3 +16,7 @@ A DESIGN NOTE, not a prescription. The two trees are not obviously the same case
 WHERE THE WORK LANDS. `attention_contract.py` (TRACKED_TREES plus a CLASS_MAPS fragment per added tree) and `attention.py`'s `_TREE_TO_SCAN_ROOTS`/`_classify_tree`. Note that adding a tree also widens the vocabulary automatically, since `selector_vocabulary()` derives from the contract symbols; no edit is needed there.
 
 NOT FIXED IN fqnj8k, whose scope explicitly excludes changing which artifacts are shown, and which proved by `git diff --stat` that it left `attention_contract.py` untouched.
+
+## Summary
+
+aw attention still cannot see the roadmaps and walkthroughs trees, so a selector naming one is answered only by the vocabulary exemption

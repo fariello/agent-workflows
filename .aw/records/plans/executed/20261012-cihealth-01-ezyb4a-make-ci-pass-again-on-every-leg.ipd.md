@@ -1,30 +1,17 @@
+---
+id: ezyb4a
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/ezyb4a.jsonl; use `aw show ezyb4a`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Make CI pass again on every leg
 
-- Date: 2026-10-12
-- Kind: child
-- Concern: Every `tests.yml` run since 2026-09-27 has failed. In the last completed run (`38168033704`, commit `3468cabbd`, 2026-10-11) five separate causes fail the jobs: (1) every Python 3.9 leg fails at `pip install -e ".[test]"`, because the `test` extra pins `filelock>=4` and filelock 4.x requires Python >=3.10 (`ResolutionImpossible`), while `requires-python = ">=3.9"`; (2) the unit-test legs that do install report 20 failed and 2 errors, among them 3.11+ only APIs (`typing.Self` imported by production module `agent_workflows/egress_policy.py`, which `tests/test_egress_policy.py` imports; `contextlib.chdir` in `tests/test_run_dir_outcomes_parent_is_guaranteed.py`), tests that need the `agy` binary on PATH, a sandbox probe that needs user namespaces, and tests sensitive to an interactive terminal; (3) the static type gate reports 15 mypy errors in 8 files; (4) the `attention + specs contract check` job fails on `aw check plans --agent` (exit 1), i.e. committed plan records that do not conform; (5) the same job's later `aw check backlog --agent` step also exits 1 (two backlog filenames off the naming grammar), masked today because the earlier step fails first. A sixth cause is latent behind the 3.9 install failure: `tests/test_check_engine_spec_criteria.py` does not compile on 3.9 (a backslash inside an f-string expression).
-- Scope: Make every job in `tests.yml` pass on main, on every OS and Python leg it declares, without removing a leg and without weakening a gate. Fix the code, the tests and the records; do not skip tests, lower a gate's severity, or loosen the type gate to get there. If one leg's failure needs a maintainer decision (for example dropping Python 3.9 support), stop that item and ask, because that changes the published support contract.
-- Scope-Paths: pyproject.toml, tests, agent_workflows, .aw/records/plans, .aw/records/backlog, .github/workflows/tests.yml, conftest.py
-- Item-Dependencies: none
-- Status: executed
-- Readiness: go-pending-approval
-- Work-Kind: bug
-- Priority: high
-- From-Backlog: 5st6e5
-- Blocks-Release: next
-- Set: cihealth
-- Order: 1
-- Highest E allocated: 07
-- Author: opencode model=its_direct/pt3-claude-opus-5.5-1m-us
-- Id: ezyb4a
+## Concern
 
-## Workflow history
-- 2026-10-13 executed (aw agy run model=Gemini-3.8-Flash-High): aw agy run self-finalize: ezyb4a verified (set cihealth, attempt 1). [Scope reconciliation - widened-scope conftest.py: declared in Scope-Paths during execution because the approved work required it (additive widening, auto-reconciled by aw agy run); in-scope-unmodified pyproject.toml: declared-but-unmodified (auto-acknowledged by aw agy run)]
-- 2026-10-13 approved (aw set, --by-human): Approved by maintainer via Antigravity turn
-- 2026-10-13 reviewed (aw set): plan-review done
-- 2026-10-12 /plan-review (opencode its_direct/pt3-claude-opus-5.5-1m-us): APPROVE WITH REVISIONS APPLIED; PR-001..PR-008
-- 2026-10-12 to-review (opencode its_direct/pt3-claude-opus-5.5-1m-us): authored during /plan-review of Set gradfix; failures measured from run 38168033704 job logs.
-- 2026-10-12 draft (opencode model=its_direct/pt3-claude-opus-5.5-1m-us): created.
+Every `tests.yml` run since 2026-09-27 has failed. In the last completed run (`38168033704`, commit `3468cabbd`, 2026-10-11) five separate causes fail the jobs: (1) every Python 3.9 leg fails at `pip install -e ".[test]"`, because the `test` extra pins `filelock>=4` and filelock 4.x requires Python >=3.10 (`ResolutionImpossible`), while `requires-python = ">=3.9"`; (2) the unit-test legs that do install report 20 failed and 2 errors, among them 3.11+ only APIs (`typing.Self` imported by production module `agent_workflows/egress_policy.py`, which `tests/test_egress_policy.py` imports; `contextlib.chdir` in `tests/test_run_dir_outcomes_parent_is_guaranteed.py`), tests that need the `agy` binary on PATH, a sandbox probe that needs user namespaces, and tests sensitive to an interactive terminal; (3) the static type gate reports 15 mypy errors in 8 files; (4) the `attention + specs contract check` job fails on `aw check plans --agent` (exit 1), i.e. committed plan records that do not conform; (5) the same job's later `aw check backlog --agent` step also exits 1 (two backlog filenames off the naming grammar), masked today because the earlier step fails first. A sixth cause is latent behind the 3.9 install failure: `tests/test_check_engine_spec_criteria.py` does not compile on 3.9 (a backslash inside an f-string expression).
+
+## Scope
+
+Make every job in `tests.yml` pass on main, on every OS and Python leg it declares, without removing a leg and without weakening a gate. Fix the code, the tests and the records; do not skip tests, lower a gate's severity, or loosen the type gate to get there. If one leg's failure needs a maintainer decision (for example dropping Python 3.9 support), stop that item and ask, because that changes the published support contract.
 
 ## Goal
 

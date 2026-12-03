@@ -1,10 +1,9 @@
+---
+subject: z7uxhf
+subject_type: ipd
+---
+<!-- aw-managed: review metadata lives in .aw/records/meta/z7uxhf.jsonl; use aw show z7uxhf; agents read .aw/AGENT_QUICKSTART.md -->
 # Review findings: ipd z7uxhf
-
-- Subject-Id: z7uxhf
-- Subject-Type: ipd
-- Reviewed-At: 2026-11-22
-- Reviewer: antigravity/gemini
-- Verdict: APPROVE WITH REVISIONS APPLIED
 
 ## Round 1
 

@@ -1,31 +1,17 @@
+---
+id: ny8eh8
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/ny8eh8.jsonl; use `aw show ny8eh8`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Keep conftest pytest_xdist_auto_num_workers optional under -p no:xdist and harden serial xdist-disabled tests
 
-- Date: 2026-10-14
-- Kind: child
-- Concern: Backlog item `6ljil4` (`Work-Kind: bug`, `Priority: low`, `Blocks-Release: next`) was filed during execution of IPD `sk2rbf` (`7c95d8bbd`, `2026-10-13`) when `conftest.pytest_xdist_auto_num_workers` (`def pytest_xdist_auto_num_workers(config: pytest.Config) -> int:` in `conftest.py`, line 90) carried a bare `@pytest.hookimpl` decorator (introduced by `acd3d406f`). Because `pytest_xdist_auto_num_workers` is a hookspec declared by `xdist.newhooks` (loaded only when `xdist.plugin` is active), running `pytest` with `-p no:xdist` (such as `tools/replay_coverage_diff.py` serial runs or `python3 -m pytest -o addopts="" -p no:xdist`) caused `pluggy`'s `PytestPluginManager.check_pending()` to fail with `pluggy.PluginValidationError: unknown hook 'pytest_xdist_auto_num_workers' in plugin <module 'conftest' ...>`. An un-planned commit (`497d35913`, "cihealth: scale -n auto to all cpus in CI and min 4 locally") subsequently changed `conftest.pytest_xdist_auto_num_workers` (`conftest.py`, line 89) to `@pytest.hookimpl(optionalhook=True)` and added `test_pytest_runs_without_xdist_plugin` (`tests/test_xdist_auto_workers.py`, line 116), but did not link or graduate `6ljil4` and left three defects in `conftest.py` and `tests/test_xdist_auto_workers.py`: (1) `test_pytest_runs_without_xdist_plugin` spawns `pytest -o addopts= -p no:xdist` without scrubbing `PYTEST_ADDOPTS` or `PYTEST_PLUGINS` from the subprocess environment, so any ambient `PYTEST_ADDOPTS` carrying `-n` or `--dist` (prepended before `_initini` in `_pytest.config.Config._preparse`) causes the test to fail with `exit 4` (`unrecognized arguments: -n`); (2) `tests/test_xdist_auto_workers.py` defines bare module-level `def test_*()` functions with no `unittest.TestCase` class, so `make test-serial` (`python3 -m unittest discover -s tests -t . -p test_xdist_auto_workers.py`) discovers `0 tests` and exits `5` (`NO TESTS RAN`), violating the `pyproject.toml` `unittest.TestCase` contract; and (3) `tests/test_xdist_auto_workers.py` lacks an in-process `pytest.PytestPluginManager.check_pending()` test for `conftest` without `xdist` hookspecs, while `conftest.py` lacks contract documentation explaining why `optionalhook=True` on `pytest_xdist_auto_num_workers` is load-bearing.
-- Scope: Document the `optionalhook=True` contract on `conftest.pytest_xdist_auto_num_workers` (`conftest.py`, lines 1-20 and 89-96); convert `tests/test_xdist_auto_workers.py` to a `unittest.TestCase` class (`XdistAutoWorkersTests`) so both `pytest` and `unittest discover` (`make test-serial`) execute all tests; scrub `PYTEST_ADDOPTS` and `PYTEST_PLUGINS` in the `-p no:xdist` subprocess helper (keeping the production `-p no:xdist` argv) and contain the import-time side effects of `import conftest` under `unittest`; and add behavioral tests verifying both ambient-`PYTEST_ADDOPTS` isolation and in-process `pytest.PytestPluginManager.check_pending()` validation of `conftest` without `xdist` hookspecs.
-- Scope-Paths: conftest.py, tests/test_xdist_auto_workers.py
-- Item-Dependencies: none
-- Status: executed
-- Readiness: go-pending-approval
-- From-Backlog: 6ljil4
-- Blocks-Release: next
-- Work-Kind: bug
-- Priority: low
-- Set: 6ljil4
-- Order: 1
-- Highest E allocated: 03
-- Author: Antigravity
-- Id: ny8eh8
+## Concern
 
-## Workflow history
-- 2026-10-16 executed (aw agy run model=Gemini-3.8-Flash-High): aw agy run self-finalize: ny8eh8 verified (set 6ljil4, attempt 1).
-- 2026-10-15 approved (aw set): status set to approved
-- 2026-10-15 reviewed (aw set): APPROVE WITH REVISIONS APPLIED; PR-001..PR-007
-- 2026-10-15 /plan-review (opencode/its_direct/pt3-claude-opus-5.5-1m-us): APPROVE WITH REVISIONS APPLIED; PR-001, PR-002, PR-003, PR-004, PR-005, PR-006, PR-007
-- 2026-10-14 to-review (aw set): Authored review-ready child IPD ny8eh8 from backlog 6ljil4
+Backlog item `6ljil4` (`Work-Kind: bug`, `Priority: low`, `Blocks-Release: next`) was filed during execution of IPD `sk2rbf` (`7c95d8bbd`, `2026-10-13`) when `conftest.pytest_xdist_auto_num_workers` (`def pytest_xdist_auto_num_workers(config: pytest.Config) -> int:` in `conftest.py`, line 90) carried a bare `@pytest.hookimpl` decorator (introduced by `acd3d406f`). Because `pytest_xdist_auto_num_workers` is a hookspec declared by `xdist.newhooks` (loaded only when `xdist.plugin` is active), running `pytest` with `-p no:xdist` (such as `tools/replay_coverage_diff.py` serial runs or `python3 -m pytest -o addopts="" -p no:xdist`) caused `pluggy`'s `PytestPluginManager.check_pending()` to fail with `pluggy.PluginValidationError: unknown hook 'pytest_xdist_auto_num_workers' in plugin <module 'conftest' ...>`. An un-planned commit (`497d35913`, "cihealth: scale -n auto to all cpus in CI and min 4 locally") subsequently changed `conftest.pytest_xdist_auto_num_workers` (`conftest.py`, line 89) to `@pytest.hookimpl(optionalhook=True)` and added `test_pytest_runs_without_xdist_plugin` (`tests/test_xdist_auto_workers.py`, line 116), but did not link or graduate `6ljil4` and left three defects in `conftest.py` and `tests/test_xdist_auto_workers.py`: (1) `test_pytest_runs_without_xdist_plugin` spawns `pytest -o addopts= -p no:xdist` without scrubbing `PYTEST_ADDOPTS` or `PYTEST_PLUGINS` from the subprocess environment, so any ambient `PYTEST_ADDOPTS` carrying `-n` or `--dist` (prepended before `_initini` in `_pytest.config.Config._preparse`) causes the test to fail with `exit 4` (`unrecognized arguments: -n`); (2) `tests/test_xdist_auto_workers.py` defines bare module-level `def test_*()` functions with no `unittest.TestCase` class, so `make test-serial` (`python3 -m unittest discover -s tests -t . -p test_xdist_auto_workers.py`) discovers `0 tests` and exits `5` (`NO TESTS RAN`), violating the `pyproject.toml` `unittest.TestCase` contract; and (3) `tests/test_xdist_auto_workers.py` lacks an in-process `pytest.PytestPluginManager.check_pending()` test for `conftest` without `xdist` hookspecs, while `conftest.py` lacks contract documentation explaining why `optionalhook=True` on `pytest_xdist_auto_num_workers` is load-bearing.
 
-- 2026-10-14 draft (Antigravity): created.
+## Scope
+
+Document the `optionalhook=True` contract on `conftest.pytest_xdist_auto_num_workers` (`conftest.py`, lines 1-20 and 89-96); convert `tests/test_xdist_auto_workers.py` to a `unittest.TestCase` class (`XdistAutoWorkersTests`) so both `pytest` and `unittest discover` (`make test-serial`) execute all tests; scrub `PYTEST_ADDOPTS` and `PYTEST_PLUGINS` in the `-p no:xdist` subprocess helper (keeping the production `-p no:xdist` argv) and contain the import-time side effects of `import conftest` under `unittest`; and add behavioral tests verifying both ambient-`PYTEST_ADDOPTS` isolation and in-process `pytest.PytestPluginManager.check_pending()` validation of `conftest` without `xdist` hookspecs.
 
 ## Goal
 

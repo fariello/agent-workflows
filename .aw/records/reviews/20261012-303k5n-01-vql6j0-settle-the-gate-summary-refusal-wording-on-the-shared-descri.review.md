@@ -1,10 +1,9 @@
+---
+subject: vql6j0
+subject_type: ipd
+---
+<!-- aw-managed: review metadata lives in .aw/records/meta/vql6j0.jsonl; use aw show vql6j0; agents read .aw/AGENT_QUICKSTART.md -->
 # Review findings: plan vql6j0
-
-- Subject-Id: vql6j0
-- Subject-Type: ipd
-- Reviewed-At: 2026-10-12
-- Reviewer: opencode/its_direct/pt3-claude-opus-5.5-1m-us
-- Verdict: APPROVE WITH REVISIONS APPLIED
 
 ## Round 1
 
@@ -19,7 +18,7 @@ Re-verified by driving the code:
 - `git grep 'bounded single control-char-free' -- agent_workflows tests` hits only `attention_contract.py` (`validate_gate_flags`) and the stale test comment. `validate_gate_flags` has one production caller (`status_set.validate_transition_allowed`) and no test caller (F-06).
 - `-k non_regression_already` -> `1 passed, 18 deselected`. The five related test files -> `1051 passed`.
 - `CHANGELOG.md` has no `Unreleased` heading; the topmost pending section is `## 2.0.0 (pending)`.
-- Spec `20260808-1945-01-attention-registry-and-cross-tree-status.spec.md` exists under `specs/implemented/`.
+- Spec `20260808-9143a1-01-9143a1-attention-registry-and-cross-tree-status.spec.md` exists under `specs/implemented/`.
 
 ### Findings
 

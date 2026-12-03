@@ -1,19 +1,13 @@
-- Id: ujxi56
-- Status: graduated
-- Graduated-To: ujxi56
-- Set: pubrun-bugs
-- Work-Kind: bug
-- Priority: high
-- Summary: Fix --to-aw layout migration moving workflow-artifacts/* and .agents/docs/README.md into uninventoried .aw/records/* trees
-- Short-Description: Fix --to-aw layout migration moving workflow-artifacts/* and .agents/docs/README.md into uninventoried .aw/records/* trees
-- Blocks-Release: next
-
+---
+id: ujxi56
+status: graduated
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/ujxi56.jsonl; use `aw show ujxi56`; agents read .aw/AGENT_QUICKSTART.md -->
 > Write and proofread this backlog item per the technical writing standard, `.aw/system/workflows/technical-writing/technical-writing.md` (`.agents/workflows/technical-writing/technical-writing.md` in a legacy-layout install), including requirement 12 (diagrams).
 
-## Workflow history
-- 2026-11-22 graduated (aw backlog): graduated by run run-20261122T002647Z-1444530: qpvem9
-- 2026-11-22 created (aw backlog): Fix --to-aw layout migration moving workflow-artifacts/* and .agents/docs/README.md into uninventoried .aw/records/* trees
+## Summary
 
+Fix --to-aw layout migration moving workflow-artifacts/* and .agents/docs/README.md into uninventoried .aw/records/* trees
 
 ## Context and observed behavior
 

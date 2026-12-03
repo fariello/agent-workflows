@@ -1,16 +1,8 @@
-- Id: wx95o4
-- Status: done
-- Blocks-Release: next
-- Set: id6global
-- Priority: medium
-- Work-Kind: bug
-- Summary: id6 is minted per-tree not globally, D140's identity-slot rule cannot catch a walkthrough that DECLARES a plan's id6, and the cross-type collision rule only runs in the full sweep
-
-## Workflow history
-- 2026-09-20 set (aw backlog): closed by aw oc run: IPD sk7ggr executed (every IPD carrier is executed and this run executed .aw/records/plans/executed/20260908-id6integ-01-sk7ggr-mint-id6-against-the-unified-inventory-and-close-d140-s-decl.ipd.md); evidence .aw/records/plans/executed/20260908-id6integ-01-sk7ggr-mint-id6-against-the-unified-inventory-and-close-d140-s-decl.ipd.md
-- 2026-09-08 graduated (aw set): Graduated to plan sk7ggr (id6integ-01), RESHAPED. Defects 1, 2, 3 and 4 survive; both named INSTANCES are DEAD (the y6mfgo walkthrough was renamed to its own id6 5gdzyz and the duplicate ntf6sx pending plan deleted, both in ba8bcf2e/6a29f9c0 on 2026-08-31, the same commit that filed this item), so the IMMEDIATE SEPARABLE CLEANUP paragraph is dropped. A DIFFERENT live collision was found and is now the plan's E-04: research prompt 27rjro declares '- Id: uyeko5' at :60 inside a QUOTED EXAMPLE, so check_engine._ID_LINE_RE:758 reads a body line as identity. Defect 4's mechanism is worse than stated: aw check all reports ZERO id6-collisions while aw check all --all and aw doctor each report ONE, because _iter_type_files:493 skips retired paths and executed/ counts as retired (46 plans iterated versus 532). Defect 3 verified by direct call on _check_identity_slots (zero findings for a declared-and-slotted duplicate). DECLINED with a reason: folding sjsoqq in, since 12 setid-collision findings today are dominated by the legitimate backlog-shares-its-plan's-setid convention. Blocks-Release: next inherited.
-- 2026-09-03 set (aw backlog): GATED by the 2026-09-03 all-bugs-block-release audit (maintainer rule: we do not ship with known bugs). Work-Kind is bug and the defect is live on main, so the item now carries Blocks-Release: next. Status and Priority unchanged; no code touched.
-
+---
+id: wx95o4
+status: done
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/wx95o4.jsonl; use `aw show wx95o4`; agents read .aw/AGENT_QUICKSTART.md -->
 PARTIAL OBSOLESCENCE RECORDED 2026-09-08 AT GRADUATION. Graduated to plan `sk7ggr` (`id6integ-01`),
 RESHAPED. Both INSTANCES this item names are gone; three of its four numbered DEFECTS survive, two of
 them in a different shape than described; and a new live instance was found while verifying.
@@ -128,3 +120,7 @@ lifecycle directories) that happens to surface through the same rule.
 IMMEDIATE, SEPARABLE CLEANUP: the `y6mfgo` walkthrough needs its own id6 and a typed reference to its
 source plan (D140 suggests `Target-Id:`/`References:`). That is a small rename plus a frontmatter edit
 and does not need to wait for the design questions above.
+
+## Summary
+
+id6 is minted per-tree not globally, D140's identity-slot rule cannot catch a walkthrough that DECLARES a plan's id6, and the cross-type collision rule only runs in the full sweep

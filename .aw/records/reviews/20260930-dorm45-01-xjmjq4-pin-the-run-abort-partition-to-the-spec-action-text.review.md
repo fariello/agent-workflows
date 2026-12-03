@@ -1,11 +1,9 @@
+---
+subject: xjmjq4
+subject_type: ipd
+---
+<!-- aw-managed: review metadata lives in .aw/records/meta/xjmjq4.jsonl; use aw show xjmjq4; agents read .aw/AGENT_QUICKSTART.md -->
 # Review findings: plan xjmjq4
-
-- Subject-Id: xjmjq4
-- Subject-Type: ipd
-- Reviewed-At: 2026-09-30
-- Reviewer: opencode/its_direct/pt3-claude-opus-5-1m-us
-- Verdict: APPROVE WITH REVISIONS APPLIED
-- Findings: PR-X01 (HIGH, fixed), PR-X02 (HIGH, fixed), PR-X03 (MEDIUM, fixed), PR-X04 (MEDIUM, fixed), PR-X05 (LOW, fixed)
 
 ## Round 1
 

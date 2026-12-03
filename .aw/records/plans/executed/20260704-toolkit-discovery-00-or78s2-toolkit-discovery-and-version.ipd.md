@@ -1,11 +1,21 @@
+---
+id: or78s2
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/or78s2.jsonl; use `aw show or78s2`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Toolkit discovery (`/list`) and version stamping
 
-- Date: 2026-07-04
-- Concern: usability / discoverability (of both capabilities and installed state)
-- Scope: a new discovery workflow generated from the manifest; a framework version
-- Id: or78s2
-  marker; a `--version` on the tools. No change to existing workflow behavior.
-- Status: EXECUTED 2026-07-04. See DECISIONS.md D32.
+## Concern
+
+usability / discoverability (of both capabilities and installed state)
+
+## Scope
+
+a new discovery workflow generated from the manifest; a framework version
+
+## Status-Note
+
+2026-07-04. See DECISIONS.md D32.
 
 ## Goal
 

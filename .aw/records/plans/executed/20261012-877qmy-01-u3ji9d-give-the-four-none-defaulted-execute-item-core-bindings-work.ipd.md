@@ -1,30 +1,17 @@
+---
+id: u3ji9d
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/u3ji9d.jsonl; use `aw show u3ji9d`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Give the four None-defaulted execute_item_core bindings working shared fallbacks
 
-- Date: 2026-10-12
-- Kind: child
-- Concern: `runner_shared.execute_item_core` binds `integration_is_earned`, `driver_finalize`, `set_plan_approved` and `integrate_review_lane_branch` off `driver_module` with a default of `None` (directly, or via `globals().get(...)` of a name `runner_shared` does not define) and then CALLS them unguarded, so a host module that does not define one of them aborts the turn with `TypeError: 'NoneType' object is not callable` deep inside the shared body.
-- Scope: replace those four `None` defaults with working pre-bound fallbacks that delegate to the ONE shared definition each host wrapper already delegates to, preserving the `getattr` host preference; update the limit-pin test that currently asserts the `integration_is_earned` wall, and add behavioral coverage for each new fallback.
-- Scope-Paths: agent_workflows/runner_shared.py, tests/test_runner_fallback_bindings.py
-- Item-Dependencies: none
-- Status: executed
-- Readiness: go-pending-approval
-- Work-Kind: bug
-- Priority: medium
-- From-Backlog: 877qmy
-- Blocks-Release: next
-- Set: 877qmy
-- Order: 1
-- Highest E allocated: 05
-- Author: opencode its_direct/pt3-claude-opus-5.5-1m-us
-- Id: u3ji9d
+## Concern
 
-## Workflow history
-- 2026-10-14 executed (aw agy run model=Gemini-3.8-Flash-High): aw agy run self-finalize: u3ji9d verified (set 877qmy, attempt 1).
-- 2026-10-12 approved (aw set): status set to approved
-- 2026-10-12 reviewed (aw set): /plan-review (opencode model=its_direct/pt3-claude-opus-5.5-1m-us): APPROVE WITH REVISIONS APPLIED; PR-001..PR-005. Record: .aw/records/reviews/20261012-877qmy-01-u3ji9d-give-the-four-none-defaulted-execute-item-core-bindings-work.review.md Round 1
+`runner_shared.execute_item_core` binds `integration_is_earned`, `driver_finalize`, `set_plan_approved` and `integrate_review_lane_branch` off `driver_module` with a default of `None` (directly, or via `globals().get(...)` of a name `runner_shared` does not define) and then CALLS them unguarded, so a host module that does not define one of them aborts the turn with `TypeError: 'NoneType' object is not callable` deep inside the shared body.
 
-- 2026-10-12 draft (opencode its_direct/pt3-claude-opus-5.5-1m-us): created.
-- 2026-10-12 to-review (opencode its_direct/pt3-claude-opus-5.5-1m-us): authored from backlog `877qmy`, which is the follow-up carrier plan `vfjw09` (Set `fbkfix`, executed) declared for its deferred F-06 class. Every claim re-measured at HEAD `e57a0884a`; the per-symbol remedy is recorded in F-04 and the measured end state of a descriptor-only turn in F-06.
+## Scope
+
+replace those four `None` defaults with working pre-bound fallbacks that delegate to the ONE shared definition each host wrapper already delegates to, preserving the `getattr` host preference; update the limit-pin test that currently asserts the `integration_is_earned` wall, and add behavioral coverage for each new fallback.
 
 ## Goal
 

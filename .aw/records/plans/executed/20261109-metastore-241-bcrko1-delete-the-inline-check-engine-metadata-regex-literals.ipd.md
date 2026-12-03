@@ -1,32 +1,19 @@
+---
+id: bcrko1
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/bcrko1.jsonl; use `aw show bcrko1`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Delete the inline check_engine metadata regex literals
-
-- Date: 2026-11-09
-- Kind: child
-- Concern: Spec `4sd62s` C5 and 4.3 require deleting every `^-` metadata regex literal outside `artifact_meta`. Besides its named patterns, `agent_workflows/check_engine.py` has eight inline `^-` literals inside six rule functions. This is part 3 of the round-3 split of `e8420v` (Order 45), carrying the inline subset of `e8420v` E-12.
-- Scope: delete the eight inline literals, each use reading the value through `artifact_meta.read`, `read_text` or `read_at`; confirm the two `body prose` rows stay; update comments in `check_engine` that cite a deleted literal. EXCLUDES the parsers (Order 239) and named patterns (Order 240).
-- Scope-Paths: agent_workflows/check_engine.py, .aw/records/plans/pending/20261109-metastore-241-bcrko1-delete-the-inline-check-engine-metadata-regex-literals.ipd.md
-- Item-Dependencies: executed:1ajqaa, executed:59aiyh, executed:786w7r, executed:dcerjg, executed:ffceq0, executed:g5hpbb, executed:js35bz, executed:k6jd6l, executed:t4gl15
-- Status: executed
-- Readiness: go-pending-approval
-- Review-Depth: standard
-- From-Spec: 4sd62s
-- Work-Kind: feature
-- Priority: high
-- Blocks-Release: next
-- Set: metastore
-- Order: 241
-- Highest E allocated: 04
-- Author: opencode its_direct/pt3-claude-opus-5.5-1m-us
-- Id: bcrko1
 
 > Written to .aw/system/workflows/technical-writing/technical-writing.md. Every obligation, exact identifier, quotation, evidence record, and lifecycle status is preserved.
 
-## Workflow history
-- 2026-11-24 executed (aw oc run model=uri/its_direct/pt3-claude-opus-5.5-1m-us variant=high profile=opus): aw oc run self-finalize: bcrko1 verified (set metastore, attempt 1). [Scope reconciliation - in-scope-unmodified agent_workflows/check_engine.py: declared-but-unmodified (auto-acknowledged by aw oc run)]
-- 2026-11-16 approved (aw set): status set to approved
+## Concern
 
-- 2026-11-14 reviewed (antigravity/gemini-3.8-flash): /plan-review (antigravity/gemini-3.8-flash): APPROVE WITH REVISIONS APPLIED; PR-001..PR-006; review record .aw/records/reviews/20261109-metastore-241-bcrko1-delete-the-inline-check-engine-metadata-regex-literals.review.md
-- 2026-11-09 to-review (opencode its_direct/pt3-claude-opus-5.5-1m-us): split from e8420v (round 3, research nj8zdp guidance).
+Spec `4sd62s` C5 and 4.3 require deleting every `^-` metadata regex literal outside `artifact_meta`. Besides its named patterns, `agent_workflows/check_engine.py` has eight inline `^-` literals inside six rule functions. This is part 3 of the round-3 split of `e8420v` (Order 45), carrying the inline subset of `e8420v` E-12.
+
+## Scope
+
+delete the eight inline literals, each use reading the value through `artifact_meta.read`, `read_text` or `read_at`; confirm the two `body prose` rows stay; update comments in `check_engine` that cite a deleted literal. EXCLUDES the parsers (Order 239) and named patterns (Order 240).
 
 ## Goal
 

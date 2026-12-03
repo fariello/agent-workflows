@@ -1,11 +1,9 @@
+---
+subject: z3si7r
+subject_type: ipd
+---
+<!-- aw-managed: review metadata lives in .aw/records/meta/z3si7r.jsonl; use aw show z3si7r; agents read .aw/AGENT_QUICKSTART.md -->
 # Review findings: plan z3si7r
-
-- Subject-Id: z3si7r
-- Subject-Type: ipd
-- Reviewed-At: 2026-09-30
-- Reviewer: opencode/its_direct/pt3-claude-opus-5-1m-us
-- Verdict: APPROVE WITH REVISIONS APPLIED
-- Findings: PR-901 (HIGH, fixed), PR-902 (HIGH, fixed), PR-903 (MEDIUM, fixed), PR-904 (MEDIUM, fixed), PR-905 (MEDIUM, fixed), PR-906 (LOW, fixed)
 
 ## Round 1
 

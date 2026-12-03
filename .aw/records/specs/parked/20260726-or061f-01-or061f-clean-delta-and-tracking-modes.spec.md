@@ -1,14 +1,23 @@
+---
+id: or061f
+status: parked
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/or061f.jsonl; use `aw show or061f`; agents read .aw/AGENT_QUICKSTART.md -->
 # Spec: clean-delta contribution and artifact-tracking modes for agent-workflows
 
-- Date: 2026-07-26
-- Status: parked
-- Id: or061f
-- Author: opencode (its_direct/pt3-claude-opus-4.8-1m-us)
-- Evidence: `.agents/docs/research/20260726-0054-aw-delivery-and-clean-delta-research/` (clean-delta reconciliation `...-0054-05`, host-probe reconciliation `...-1045-05`, and eight underlying model reports). Documentation-graded as of 2026-07-26; no live host fixture was run, so "Followed" means documented, not reproduced.
-- Supersedes/extends: `.agents/docs/specs/20260725-0957-01-external-delivery-and-skills.spec.md` (IPD 05's tier spec, whose open per-host questions this resolves).
-- Related: IPD 01 (manifest, D103), IPD 02 (managed sections, D104), IPD 03 (untracked convention, D105), IPD 04 (conservative uninstall, D106), IPD 05 (external-delivery + host-probe).
-
 This spec defines the architecture for letting a developer use agent-workflows in a repo they do not own and will PR upstream, leaving that repo a clean delta while tracking their own artifacts elsewhere; and, generally, how much agent-workflows footprint a repo carries. It builds nothing: the build is decomposed into separate, gated per-phase IPDs (Section 9).
+
+## Evidence
+
+`.agents/docs/research/20260726-0054-aw-delivery-and-clean-delta-research/` (clean-delta reconciliation `...-0054-05`, host-probe reconciliation `...-1045-05`, and eight underlying model reports). Documentation-graded as of 2026-07-26; no live host fixture was run, so "Followed" means documented, not reproduced.
+
+## Supersedes/extends
+
+`.agents/docs/specs/20260725-0957-01-external-delivery-and-skills.spec.md` (IPD 05's tier spec, whose open per-host questions this resolves).
+
+## Related
+
+IPD 01 (manifest, D103), IPD 02 (managed sections, D104), IPD 03 (untracked convention, D105), IPD 04 (conservative uninstall, D106), IPD 05 (external-delivery + host-probe).
 
 ## 1. Modes
 
@@ -144,12 +153,3 @@ This spec builds nothing. The build is a sequence of separate IPDs, each with it
 - Gemini CLI noninteractive/CI behavior for the activation-consent gate.
 - Whether machine-local T3 content is available in each cloud-agent surface.
 - Sibling-companion read/write/commit under each host's default sandbox.
-
-## Workflow history
-
-- 2026-11-09 note (aw specs): proofread per the technical writing standard (spec ecmw83 R-08); meaning unchanged
-- 2026-10-26 note (aw specs): 2026-10-25 spec audit: stays parked (parked->deferred is not a legal transition); the remaining build is tracked by backlog m15n3k (its former deferral gate). NOT superseded by isolated worktrees, which solve concurrent-run isolation, not clean-delta contribution. BUILT: --delivery-mode {tracked,clean-delta}, --preset completely-clean-target, --records-backend {home,companion,repository,repository-untracked}, aw storage attach/detach/move/reattach/preflight, aw context resolver, clean_delta.py merge-base/index/filesystem proof, and the zero-write cleantgt Set (ucr3h8, 3m8aix, xoy5yg, nwporz). REMAINING: user-scope skill delivery (~/.claude/skills, ~/.config/opencode/skills; Phase 2, declined by three cleantgt plans naming this spec as owner), recorded per-host Phase 0 conformance results, and the global ownership manifest for user-level files. Absorbs lz6bem (superseded 2026-10-25).
-- 2026-10-15 parked (aw set): status set to parked
-
-- 2026-08-08 migrated (aw specs): normalized status to `deferred` (was: draft spec (evidence-gated; build deferred to per-phase IPDs); produced by IPD `20260723-instsafe-07-qrokie-clean-delta-and-tracking-modes-design-spec`)
-- 2026-09-18 deferred (aw specs): IPD diof9n E-03: repointed the dangling gate off the retired TODO.md work surface onto backlog item m15n3k, created by this plan because the spec's awaited condition (its Section 11 build phases, gated on the Phase 0 conformance harness) had no carrier at all. Gate-Kind changed artifact->todo because an id6 survives the item moving between backlog lifecycle directories while a path does not. No other field of this spec changed.

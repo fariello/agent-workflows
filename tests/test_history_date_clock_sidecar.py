@@ -12,7 +12,6 @@ from __future__ import annotations
 
 import contextlib
 import datetime as dt
-import json
 import os
 import pathlib
 import subprocess
@@ -21,7 +20,7 @@ import tempfile
 import time
 import unittest
 
-from agent_workflows import record_history
+from agent_workflows import artifact_meta as _meta
 from tests.record_builder import RecordBuilder
 
 SKEW_ZONES = [
@@ -116,29 +115,21 @@ class HistoryDateClockSidecarTests(unittest.TestCase):
 
                 env = {**os.environ, "TZ": zone, "AW_NO_REEXEC": "1"}
 
-                # Create backlog item fixture
-                slug = f"bk-{direction}-{zone.replace('/', '_').replace(':', '_').replace('+', 'p').replace('-', 'm')}"
-                item_file = (
-                    self.root
-                    / ".aw"
-                    / "records"
-                    / "backlog"
-                    / "open"
-                    / f"20261001-{slug}.backlog.md"
-                )
+                # Create backlog item fixture via RecordBuilder (log format)
+                slug = f"bk-{direction}"
                 item_id6 = f"bk{direction[:4]}"
-                item_file.write_text(
-                    RecordBuilder().backlog(
+                item_file = pathlib.Path(
+                    RecordBuilder(self.root).backlog(
                         id6=item_id6,
                         status="open",
                         set="testset",
                         priority="high",
                         work_kind="bug",
                         summary=f"test item under {zone}",
+                        slug=slug,
+                        when="2026-10-01",
                         history=["- 2026-09-01 created (test): init"],
-                        text_only=True,
-                    ),
-                    encoding="utf-8",
+                    )
                 )
 
                 # Drive real aw backlog set via CLI in subprocess
@@ -162,62 +153,47 @@ class HistoryDateClockSidecarTests(unittest.TestCase):
                     res.returncode, 0, f"aw backlog set failed: stderr={res.stderr}"
                 )
 
-                # 1. Read inline history line
-                item_text = item_file.read_text(encoding="utf-8")
-                inline_lines = [
-                    line
-                    for line in item_text.splitlines()
-                    if f"probe-{direction}" in line
+                # 1. Read metadata log event (spec 4sd62s 4.2 / 4.2b)
+                events = _meta.history(
+                    item_id6, project_context=_meta.legacy_context(self.root)
+                )
+                matching_events = [
+                    ev for ev in events if ev.get("message") == f"probe-{direction}"
                 ]
                 self.assertTrue(
-                    inline_lines, f"Missing inline history line in:\n{item_text}"
+                    matching_events,
+                    f"Missing log event for {item_id6} in {events}",
                 )
-                inline_line = inline_lines[0]
-                inline_date = inline_line.split()[1]
+                ev = matching_events[-1]
+                at_day = ev["at"][:10]
+                observed_day = ev.get("observed_day") or at_day
 
-                # 2. Read sidecar history line
+                # 2. Retired global sidecar must NOT be written (spec 4sd62s 5.2 step 2, AC-31)
                 sidecar_file = self.root / ".aw" / "records" / "history.jsonl"
-                self.assertTrue(
-                    sidecar_file.is_file(), "Sidecar file history.jsonl was not created"
+                self.assertFalse(
+                    sidecar_file.exists(),
+                    "Retired sidecar file history.jsonl must not be created",
                 )
-                sidecar_lines = [
-                    json.loads(line)
-                    for line in sidecar_file.read_text(encoding="utf-8").splitlines()
-                    if line.strip()
-                ]
-                matching_sidecar = [
-                    rec
-                    for rec in sidecar_lines
-                    if rec.get("id6") == item_id6
-                    and rec.get("message") == f"probe-{direction}"
-                ]
-                self.assertTrue(
-                    matching_sidecar, f"Missing sidecar record for {item_id6}"
-                )
-                sidecar_rec = matching_sidecar[-1]
-                sidecar_date = sidecar_rec["date"]
 
                 print(
-                    f"[test_backlog_set] zone={zone}: inline_date={inline_date}, sidecar_date={sidecar_date}"
+                    f"[test_backlog_set] zone={zone}: observed_day={observed_day}, at_day={at_day}"
                 )
 
-                # Assert both match expected UTC dates
+                # Assert both observed_day and at timestamp match expected UTC dates
                 self.assertIn(
-                    inline_date,
+                    observed_day,
                     expected_iso,
-                    f"Inline date {inline_date} not in expected UTC set {expected_iso}",
+                    f"Log observed_day {observed_day} not in expected UTC set {expected_iso}",
                 )
                 self.assertIn(
-                    sidecar_date,
-                    expected_compact,
-                    f"Sidecar date {sidecar_date} not in expected UTC compact set {expected_compact}",
+                    at_day,
+                    expected_iso,
+                    f"Log at date {at_day} not in expected UTC set {expected_iso}",
                 )
-
-                # Assert inline and sidecar agree on the same day
                 self.assertEqual(
-                    sidecar_date,
-                    inline_date.replace("-", ""),
-                    f"Disagreement between inline date ({inline_date}) and sidecar date ({sidecar_date}) under {zone}",
+                    observed_day,
+                    at_day,
+                    f"Disagreement between observed_day ({observed_day}) and at ({at_day}) under {zone}",
                 )
 
         # Fail explicitly if neither zone entered skew
@@ -225,92 +201,6 @@ class HistoryDateClockSidecarTests(unittest.TestCase):
             skew_window_entered_count,
             0,
             "Neither east nor west zone entered a skew window; test proved nothing",
-        )
-
-    def test_explicit_date_precedence_in_append_and_record_rename(self) -> None:
-        """Explicit date parameter takes precedence over the default in append and record_rename."""
-        explicit_date = "20200101"
-
-        # Direct call to append with explicit date
-        record_history.append(
-            self.root,
-            id6="ex0001",
-            tree="backlog",
-            workflow="aw test",
-            actor="test-actor",
-            message="explicit date append test",
-            date=explicit_date,
-        )
-
-        # Direct call to record_rename with explicit date
-        record_history.record_rename(
-            self.root,
-            tree="specs",
-            verb="rename",
-            actor="test-actor",
-            from_name="old-spec",
-            to_name="20261001-ex0002-01-ex0002-new-spec.spec.md",
-            message="explicit date rename test",
-            date=explicit_date,
-        )
-
-        records = record_history.read_all(self.root)
-        append_rec = [r for r in records if r.get("id6") == "ex0001"][0]
-        rename_rec = [r for r in records if r.get("id6") == "ex0002"][0]
-
-        self.assertEqual(append_rec["date"], explicit_date)
-        self.assertEqual(rename_rec["date"], explicit_date)
-
-    def test_sidecar_schema_and_key_order(self) -> None:
-        """Sidecar records preserve schema and exact key order."""
-        # Append status record
-        record_history.append(
-            self.root,
-            id6="sc0001",
-            tree="backlog",
-            workflow="aw test",
-            actor="test-actor",
-            message="schema test",
-        )
-        # Append rename record
-        record_history.record_rename(
-            self.root,
-            tree="specs",
-            verb="rename",
-            actor="test-actor",
-            from_name="old-name",
-            to_name="20261001-sc0002-01-sc0002-new-name.spec.md",
-            message="rename test",
-        )
-
-        sidecar_file = self.root / ".aw" / "records" / "history.jsonl"
-        lines = [
-            line.strip()
-            for line in sidecar_file.read_text(encoding="utf-8").splitlines()
-            if line.strip()
-        ]
-        self.assertEqual(len(lines), 2)
-
-        raw_rec1 = json.loads(lines[0])
-        self.assertEqual(
-            list(raw_rec1.keys()),
-            ["id6", "date", "tree", "workflow", "actor", "message"],
-        )
-
-        raw_rec2 = json.loads(lines[1])
-        self.assertEqual(
-            list(raw_rec2.keys()),
-            [
-                "id6",
-                "date",
-                "tree",
-                "workflow",
-                "actor",
-                "message",
-                "verb",
-                "from_name",
-                "to_name",
-            ],
         )
 
     def test_in_process_temporary_timezone_restoration(self) -> None:

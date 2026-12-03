@@ -1,22 +1,18 @@
+---
+id: 3a4wh8
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/3a4wh8.jsonl; use `aw show 3a4wh8`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD (ORCHESTRATOR): dual-checklist + creator/reviewer + size/orchestrator convention for agent-executable artifacts
 
-- Date: 2026-07-27
-- Concern: execution quality / honest reporting - make agent-executable documents (IPDs and similar) carry a top execution checklist AND an end verification/cross-check checklist, require creator and reviewer to implement and assess both, and encode strong size guidance + a defined `00` orchestrator so large work is sequenced rather than drifting
-- Scope: ORCHESTRATOR for the ordered Set `ipd-dual-checklist-convention`. It defines the sequence, dependencies, completion criteria, and cross-IPD validation for the three child IPDs. It does NOT itself change files (each child does its own edits). This is a dogfood: the convention being added is used to structure its own rollout.
-- Status: executed
-- Set: dualchk (ipd dual-checklist convention)
-- Order: 0
-- Author: opencode (its_direct/pt3-claude-opus-4.8-1m-us)
-- Id: 3a4wh8
-- Approval: 2026-07-27, human ("All approved.") after /plan-review (APPROVE / APPROVE WITH REVISIONS APPLIED). Executing per the 00 orchestrator.
+## Concern
 
-## Workflow history
+execution quality / honest reporting - make agent-executable documents (IPDs and similar) carry a top execution checklist AND an end verification/cross-check checklist, require creator and reviewer to implement and assess both, and encode strong size guidance + a defined `00` orchestrator so large work is sequenced rather than drifting
 
-- 2026-07-27 created (opencode its_direct/pt3-claude-opus-4.8-1m-us): authored from a maintainer instruction to standardize a two-checklist + creator/reviewer + size-guidance/orchestrator convention. Because the work spans the IPD template, the plan-review workflow, the canonical ipd-spec, and an orchestrator template - and the convention itself says to sequence large work as a Set with a `00` orchestrator - it is shaped as this orchestrated Set. Builds ON D111 (the single checklist + completion rule + light split guidance) and D112 (the canonical ipd-spec + always-loaded directive), which it extends.
+## Scope
 
-- 2026-07-27 /plan-review (opencode its_direct/pt3-claude-opus-4.8-1m-us): APPROVE WITH REVISIONS APPLIED; PR-002. Verified the child sequence/deps + cross-IPD-validation are coherent; tightened the dogfood note (children already carry BOTH checklists, not an interim single one). Cross-IPD consistency holds (the two-checklist rule matches across 00/01/02/03); each child <=5 steps; D111 superseded-not-forked, D112 updated-in-place. No open questions (OQ1/OQ2 resolved by maintainer); no unfixed BLOCKER/HIGH. Readiness: GO - PENDING HUMAN APPROVAL.
+ORCHESTRATOR for the ordered Set `ipd-dual-checklist-convention`. It defines the sequence, dependencies, completion criteria, and cross-IPD validation for the three child IPDs. It does NOT itself change files (each child does its own edits). This is a dogfood: the convention being added is used to structure its own rollout.
 
-- 2026-07-27 executed (opencode its_direct/pt3-claude-opus-4.8-1m-us): orchestrated the Set. Children executed in order - 01 (template two checklists + size guidance, D114, commit ddf490e), 02 (plan-review creator/reviewer duties, D115, commit ac2f37e), 03 (ipd-spec update + orchestrator template, D116, commit 2bd4fd7) - each validated against its own two checklists. Cross-IPD validation PASSED: the two-checklist rule is consistent across the IPD template, both plan-review variants, the ipd-spec, and the orchestrator template; D114 superseded D111's placement and D116 updated the D112 spec in place (no forks); dependency order (01->02->03) respected; each child <=5 steps. Final full suite 440 passed, 1 skipped; leak-clean; no em/en dashes. Set `ipd-dual-checklist-convention` complete. Status: approved -> executed; moved to executed/.
 ## Goal
 
 Coordinate the rollout of one convention across three child IPDs so each stays small and independently verifiable while the whole lands coherently: (01) the IPD TEMPLATE gains a top execution checklist + an end verification/cross-check checklist + the completion/verification rules + sharper size guidance; (02) PLAN-REVIEW requires the creator to implement both checklists and the reviewer to assess both (and to verify each top item has a concrete end cross-check); (03) the canonical IPD-SPEC is updated and a `00` ORCHESTRATOR TEMPLATE is added. This orchestrator states the order, the dependencies, and the cross-IPD checks that prove the convention is coherent end to end.

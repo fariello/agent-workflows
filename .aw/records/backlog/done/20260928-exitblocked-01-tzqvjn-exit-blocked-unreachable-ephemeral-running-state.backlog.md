@@ -1,17 +1,8 @@
-- Id: tzqvjn
-- Status: done
-- Graduated-To: exitblocked
-- Blocks-Release: next
-- Set: exitblocked
-- Priority: low
-- Work-Kind: bug
-- Summary: run_cli EXIT_BLOCKED is unreachable from any separate process: a step's running state is never durable
-
-## Workflow history
-- 2026-10-11 done (aw set): status set to done
-- 2026-10-01 graduated (aw backlog): graduated by run run-20261001T221834Z-1991716: hrdmfy
-- 2026-09-28 created (aw backlog): run_cli EXIT_BLOCKED is unreachable from any separate process: a step's running state is never durable
-
+---
+id: tzqvjn
+status: done
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/tzqvjn.jsonl; use `aw show tzqvjn`; agents read .aw/AGENT_QUICKSTART.md -->
 Measured at plan review of ck0vya (2026-09-28), independently of that plan's own authoring measurement.
 
 WHAT IS WRONG. `run_cli._run_resume` returns `EXIT_BLOCKED` (3) only from its `except run_recovery.UnknownOutcomeError` arm. `run_recovery.detect_unknown_outcomes` raises only for a step whose reconstructed state is `run_state.STATE_RUNNING` with `last_attempt_state is None`. But `running` is absent from `run_ledger_schema.ATTEMPT_STATES` (`frozenset({'blocked','failed','performed'})`), so `RunLedgerStore.append` REFUSES a `step_attempt` carrying it, and the sole producer of that state is `run_engine.start_step`'s in-process `_ephemeral_step_states` dict, which no separate CLI invocation can observe.
@@ -31,3 +22,7 @@ WHAT THIS ITEM MUST DECIDE. First, whether a step's `running` state must survive
 NOT THE SAME AS bn58ha, which is about precheck ignoring an unknown-outcome journal. This one is that the unknown-outcome condition can never be reconstructed at all.
 
 CARRIER FOR: plan ck0vya's OQ-01 and its first Deferred row. ck0vya only stops the DECLARATION asserting exit 3; it deliberately does not fix this.
+
+## Summary
+
+run_cli EXIT_BLOCKED is unreachable from any separate process: a step's running state is never durable

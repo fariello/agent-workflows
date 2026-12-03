@@ -1,15 +1,27 @@
+---
+id: 01ad6r
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/01ad6r.jsonl; use `aw show 01ad6r`; agents read .aw/AGENT_QUICKSTART.md -->
 # Walkthrough: `runstop` whole-Set verification (spec `c4gd2h` graceful quit)
-
-- Date: 2026-09-01
-- Id: 01ad6r
-- Kind: whole-Set verification record
-- Target-Id: zpbx7o
-- Spec: `c4gd2h` (runner lifecycle graceful quit)
-- Author: opencode/its_direct/pt3-claude-opus-5-1m-us
-- Verified at: HEAD `33dc8264`
 
 This is the record `zpbx7o` E-01 requires, written here because `.aw/records/walkthroughs/` is the
 path its `Scope-Paths` declares for exactly this output. No product code was authored for it.
+
+## Kind
+
+whole-Set verification record
+
+## Spec
+
+`c4gd2h` (runner lifecycle graceful quit)
+
+## Author
+
+opencode/its_direct/pt3-claude-opus-5-1m-us
+
+## Verified at
+
+HEAD `33dc8264`
 
 ## Summary
 

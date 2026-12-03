@@ -1,17 +1,8 @@
-- Id: nueip1
-- Status: done
-- Blocks-Release: next
-- Set: depblock
-- Priority: medium
-- Work-Kind: bug
-- Summary: dependency-blocked is terminal and unsatisfiable-means-end-the-run: an item blocked once is never revisited even after its prerequisite completes
-
-## Workflow history
-- 2026-09-21 set (aw backlog): closed by aw oc run: IPD akzy45 executed (every IPD carrier is executed and this run executed .aw/records/plans/executed/20260908-depblock-01-akzy45-distinguish-not-ready-yet-from-can-never-be-ready-so-a-trans.ipd.md); evidence .aw/records/plans/executed/20260908-depblock-01-akzy45-distinguish-not-ready-yet-from-can-never-be-ready-so-a-trans.ipd.md
-- 2026-09-18 graduated (aw set): Gated on next per the every-live-bug-gates-the-release rule (AGENTS.md); backfilled by nobugship rgaasb E-04.
-- 2026-09-08 graduated (aw set): Graduated to plan akzy45 (depblock-01), carrying both parts. See the RE-MEASUREMENT section appended. Both confirmed live and every claim held in substance, but EVERY line number had drifted by 1300 to 3400 lines and was re-located by symbol. THE MEASUREMENT IS STRONGER THAN THIS ITEM RECORDED: reading run-20260905T050043Z-639569's state.json shows 5slbpi was blocked on 'executed:6ypimw (target dependency-blocked)', a CASCADE OF A CASCADE where a dependent was killed by a sibling's LABEL rather than by any real unsatisfiability. That is the case no root-cause fix elsewhere prevents, and it is the strongest argument for the split. All three prerequisites now read executed, so all three dependents were killed by a condition that has since cleared. The scope boundary re-verified against the covering plans: 51vw4y E-01 states that keeping integration-deferred OUT of TERMINAL_STATES 'is exactly what stops the cascade from killing dependents', so that plan already DEPENDS on this distinction rather than duplicating it, and this item's instruction not to close it by pointing at 5wdoze/yocdq4 is correct. 7nkcgp's deliberate preservation re-verified, so this is a design change with a stated rationale.
-- 2026-09-05 created (aw backlog): dependency-blocked is terminal and unsatisfiable-means-end-the-run: an item blocked once is never revisited even after its prerequisite completes
-
+---
+id: nueip1
+status: done
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/nueip1.jsonl; use `aw show nueip1`; agents read .aw/AGENT_QUICKSTART.md -->
 THE DEFECT, IN TWO PARTS.
 
 PART 1 - BLOCKED IS TERMINAL. `dependency-blocked` is in `TERMINAL_STATES`
@@ -71,6 +62,10 @@ deliberate as of that plan, and changing it is a real decision rather than a bug
 considered. `mzy2so` (done) is the adjacent ordering defect where a level-2 wind-down breaks BEFORE
 the marking block, closed as a fixture bug with no product change. Sibling: the deferred-orchestrator
 dead end, filed separately.
+
+## Summary
+
+dependency-blocked is terminal and unsatisfiable-means-end-the-run: an item blocked once is never revisited even after its prerequisite completes
 
 ## RE-MEASUREMENT, 2026-09-08 at HEAD a2e0438a during graduation
 

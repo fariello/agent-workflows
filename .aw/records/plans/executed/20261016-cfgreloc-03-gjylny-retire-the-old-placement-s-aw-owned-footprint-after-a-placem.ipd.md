@@ -1,30 +1,17 @@
+---
+id: gjylny
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/gjylny.jsonl; use `aw show gjylny`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Retire the old placement's AW-owned footprint after a placement switch
 
-- Date: 2026-10-16
-- Kind: child
-- Concern: After a placement switch the OLD side still holds AW-owned files: for `to-home` the target keeps `.aw/system/**`, `.aw/.gitignore`, `.aw/inbox/README.md`, `.aw/setup-repo-needed.md`, `.aw/workflow-artifacts/`, managed host adapters (`.claude/commands/*.md`, `.opencode/commands/*.md`, `.agents/skills/**`) and the managed `AGENTS.md` block, all tracked by a `private-target` install (Order 02 `xvlemm` F-02); for `to-target` the home dir `<AW_HOME>/projects/<id>/` keeps `system/`, `state/`, `config/`. Leaving them means a `completely-clean-target` repo is not clean (the preset's whole point) and, worse, `project_context.project_config_dir` and `project_system_dir` would still find in-tree material. `engine.uninstall_repo` already removes exactly this footprint, manifest-driven and drift-preserving, but it auto-selects its side through `engine._clean_delta_home_trees(repo_root)`, which after a `to-home` flip returns the NEW home trees, so calling it as-is would delete the freshly moved destination instead of the old target files.
-- Scope: IN: `placement_switch.retire_footprint(repo_root, side, *, use_git=True, preserve=(), changed_out=None) -> list[str]` that retires ONE explicit side; for `side="target"` it calls `engine.uninstall_repo(repo_root, use_git, home_trees=None, ...)` through a new keyword `engine.uninstall_repo(..., side="target")` that forces the in-tree branch (skips the `_clean_delta_home_trees` auto-detect and the clean-delta lane teardown) while keeping every existing caller's default behavior; `preserve` is a set of repo-relative paths the retirement must not touch (the executor passes the already-handled config and records paths); for `side="home"` it removes only `<project_dir>/system`, `<project_dir>/state` and the remaining `<project_dir>/config` files, then prunes `<project_dir>` only when empty, refusing (raising) if `<project_dir>/records` still holds files. OUT: moving data (Order 04), CLI (Order 05).
-- Scope-Paths: agent_workflows/placement_switch.py, agent_workflows/engine.py, tests/test_placement_switch_retire.py
-- Item-Dependencies: executed:xvlemm
-- Status: executed
-- Readiness: go-pending-approval
-- Work-Kind: bug
-- Priority: medium
-- From-Backlog: ui1aln
-- Blocks-Release: next
-- Set: cfgreloc
-- Order: 3
-- Highest E allocated: 04
-- Author: opencode
-- Id: gjylny
+## Concern
 
-## Workflow history
-- 2026-10-16 executed (aw agy run model=Gemini-3.8-Flash-High): aw agy run self-finalize: gjylny verified (set cfgreloc, attempt 1).
-- 2026-10-16 approved (aw set): status set to approved
-- 2026-10-16 reviewed (aw set): APPROVE WITH REVISIONS APPLIED; PR-001, PR-002, PR-003, PR-004, PR-005, PR-006
+After a placement switch the OLD side still holds AW-owned files: for `to-home` the target keeps `.aw/system/**`, `.aw/.gitignore`, `.aw/inbox/README.md`, `.aw/setup-repo-needed.md`, `.aw/workflow-artifacts/`, managed host adapters (`.claude/commands/*.md`, `.opencode/commands/*.md`, `.agents/skills/**`) and the managed `AGENTS.md` block, all tracked by a `private-target` install (Order 02 `xvlemm` F-02); for `to-target` the home dir `<AW_HOME>/projects/<id>/` keeps `system/`, `state/`, `config/`. Leaving them means a `completely-clean-target` repo is not clean (the preset's whole point) and, worse, `project_context.project_config_dir` and `project_system_dir` would still find in-tree material. `engine.uninstall_repo` already removes exactly this footprint, manifest-driven and drift-preserving, but it auto-selects its side through `engine._clean_delta_home_trees(repo_root)`, which after a `to-home` flip returns the NEW home trees, so calling it as-is would delete the freshly moved destination instead of the old target files.
 
-- 2026-10-16 draft (opencode): created.
-- 2026-10-16 to-review (opencode): authored review-ready child of Set cfgreloc graduating backlog ui1aln.
+## Scope
+
+IN: `placement_switch.retire_footprint(repo_root, side, *, use_git=True, preserve=(), changed_out=None) -> list[str]` that retires ONE explicit side; for `side="target"` it calls `engine.uninstall_repo(repo_root, use_git, home_trees=None, ...)` through a new keyword `engine.uninstall_repo(..., side="target")` that forces the in-tree branch (skips the `_clean_delta_home_trees` auto-detect and the clean-delta lane teardown) while keeping every existing caller's default behavior; `preserve` is a set of repo-relative paths the retirement must not touch (the executor passes the already-handled config and records paths); for `side="home"` it removes only `<project_dir>/system`, `<project_dir>/state` and the remaining `<project_dir>/config` files, then prunes `<project_dir>` only when empty, refusing (raising) if `<project_dir>/records` still holds files. OUT: moving data (Order 04), CLI (Order 05).
 
 ## Goal
 

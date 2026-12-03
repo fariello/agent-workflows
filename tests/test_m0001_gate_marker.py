@@ -12,13 +12,14 @@ from typing import Tuple
 
 import pytest
 
-from agent_workflows import layout_migration
+from agent_workflows import artifact_meta, layout_migration
 from agent_workflows.hooks import (
     backlog_blocking_close_gate,
     executed_transition_gate,
     status_untooled_gate,
 )
-from agent_workflows.migrations import m0001_metadata_v2
+from agent_workflows.migrations import chain, m0001_metadata_v2
+from tests.record_builder import RecordBuilder
 
 pytestmark = pytest.mark.core
 
@@ -33,7 +34,11 @@ def _git(cwd: Path, *args: str, check: bool = True) -> subprocess.CompletedProce
 
 
 def _init_git_repo(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, *, name: str = "repo"
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    *,
+    name: str = "repo",
+    metadata_schema: int | None = None,
 ) -> Path:
     aw_home = tmp_path / f"aw_home_{name}"
     aw_home.mkdir(parents=True, exist_ok=True)
@@ -45,11 +50,14 @@ def _init_git_repo(
     _git(repo, "config", "user.name", "Test User")
     _git(repo, "config", "user.email", "test@example.com")
     (repo / ".aw" / "config").mkdir(parents=True, exist_ok=True)
+    proj_cfg: dict[str, object] = {
+        "schema_version": 2,
+        "cutovers": {"release_gate_at_rest": "2026-10-01"},
+    }
+    if metadata_schema is not None:
+        proj_cfg["metadata_schema"] = metadata_schema
     (repo / ".aw" / "config" / "project.json").write_text(
-        json.dumps(
-            {"schema_version": 2, "cutovers": {"release_gate_at_rest": "2026-10-01"}}
-        )
-        + "\n",
+        json.dumps(proj_cfg) + "\n",
         encoding="utf-8",
     )
     (repo / ".aw" / ".gitignore").write_text(
@@ -59,38 +67,75 @@ def _init_git_repo(
     return repo
 
 
-def _stage_plan_executed_transition(repo: Path) -> Tuple[Path, Path]:
+def _stage_plan_executed_transition(
+    repo: Path, *, legacy: bool = False
+) -> Tuple[Path, Path]:
     """Commit a pending plan, then stage its raw move into executed/."""
     pending_dir = repo / ".aw" / "records" / "plans" / "pending"
     executed_dir = repo / ".aw" / "records" / "plans" / "executed"
     pending_dir.mkdir(parents=True, exist_ok=True)
     executed_dir.mkdir(parents=True, exist_ok=True)
 
-    pending_plan = pending_dir / "20261101-demo-01-pl0001-sample.ipd.md"
-    pending_plan.write_text(
-        "# IPD: Sample\n\n- Id: pl0001\n- Status: approved\n- Set: demo\n- Order: 1\n",
-        encoding="utf-8",
-    )
-    _git(repo, "add", "-A")
-    _git(repo, "commit", "-q", "-m", "seed pending plan")
+    if legacy:
+        pending_plan = pending_dir / "20261101-demo-01-pl0001-sample.ipd.md"
+        pending_plan.write_text(
+            "# IPD: Sample\n\n- Id: pl0001\n- Status: approved\n- Set: demo\n- Order: 1\n",
+            encoding="utf-8",
+        )
+        _git(repo, "add", "-A")
+        _git(repo, "commit", "-q", "-m", "seed pending plan")
 
-    executed_plan = executed_dir / pending_plan.name
-    _git(
-        repo,
-        "mv",
-        pending_plan.relative_to(repo).as_posix(),
-        executed_plan.relative_to(repo).as_posix(),
-    )
-    executed_plan.write_text(
-        "# IPD: Sample\n\n- Id: pl0001\n- Status: executed\n- Set: demo\n- Order: 1\n",
-        encoding="utf-8",
-    )
-    _git(repo, "add", executed_plan.relative_to(repo).as_posix())
+        executed_plan = executed_dir / pending_plan.name
+        _git(
+            repo,
+            "mv",
+            pending_plan.relative_to(repo).as_posix(),
+            executed_plan.relative_to(repo).as_posix(),
+        )
+        executed_plan.write_text(
+            "# IPD: Sample\n\n- Id: pl0001\n- Status: executed\n- Set: demo\n- Order: 1\n",
+            encoding="utf-8",
+        )
+        _git(repo, "add", executed_plan.relative_to(repo).as_posix())
+    else:
+        chain.write_metadata_schema(repo, 2)
+        pending_plan = Path(
+            RecordBuilder(repo).plan(
+                id6="pl0001",
+                title="Sample",
+                when="2026-11-01",
+                set="demo",
+                order=1,
+                slug="sample",
+                status="approved",
+                approval="2026-11-01, human: approved",
+                readiness="go-pending-approval",
+            )
+        )
+        _git(repo, "add", "-A")
+        _git(repo, "commit", "-q", "-m", "seed pending plan")
+
+        executed_plan = executed_dir / pending_plan.name
+        _git(
+            repo,
+            "mv",
+            pending_plan.relative_to(repo).as_posix(),
+            executed_plan.relative_to(repo).as_posix(),
+        )
+        executed_plan.write_text(
+            executed_plan.read_text(encoding="utf-8").replace(
+                "status: approved", "status: executed", 1
+            ),
+            encoding="utf-8",
+        )
+        _git(repo, "add", executed_plan.relative_to(repo).as_posix())
     journal_dir = repo / ".aw" / "state" / "durable" / "migrations" / "m0001"
     return executed_plan, journal_dir
 
 
-def _stage_release_blocking_backlog_close(repo: Path) -> Tuple[Path, Path]:
+def _stage_release_blocking_backlog_close(
+    repo: Path, *, legacy: bool = False
+) -> Tuple[Path, Path]:
     """Commit an open release-blocking backlog item, then stage its raw close to done/."""
     releases_dir = repo / ".aw" / "records" / "releases"
     open_dir = repo / ".aw" / "records" / "backlog" / "open"
@@ -99,42 +144,90 @@ def _stage_release_blocking_backlog_close(repo: Path) -> Tuple[Path, Path]:
     open_dir.mkdir(parents=True, exist_ok=True)
     done_dir.mkdir(parents=True, exist_ok=True)
 
-    (releases_dir / "20260901-rel001-01-rel001-v1.release.md").write_text(
-        "# Release: 1.0.0\n\n- Id: rel001\n- Status: planned\n- Version: 1.0.0\n",
-        encoding="utf-8",
-    )
-    open_item = open_dir / "20261101-bk0001-01-bk0001-gate-item.backlog.md"
-    open_item.write_text(
-        "- Id: bk0001\n"
-        "- Status: open\n"
-        "- Blocks-Release: next\n"
-        "- Set: bk0001\n"
-        "- Priority: high\n"
-        "- Work-Kind: feature\n"
-        "- Summary: Release blocking item\n",
-        encoding="utf-8",
-    )
-    _git(repo, "add", "-A")
-    _git(repo, "commit", "-q", "-m", "seed release and open backlog item")
+    if legacy:
+        (releases_dir / "20260901-rel001-01-rel001-v1.release.md").write_text(
+            "# Release: 1.0.0\n\n- Id: rel001\n- Status: planned\n- Version: 1.0.0\n",
+            encoding="utf-8",
+        )
+        open_item = open_dir / "20261101-bk0001-01-bk0001-gate-item.backlog.md"
+        open_item.write_text(
+            "- Id: bk0001\n"
+            "- Status: open\n"
+            "- Blocks-Release: next\n"
+            "- Set: bk0001\n"
+            "- Priority: high\n"
+            "- Work-Kind: feature\n"
+            "- Summary: Release blocking item\n",
+            encoding="utf-8",
+        )
+        _git(repo, "add", "-A")
+        _git(repo, "commit", "-q", "-m", "seed release and open backlog item")
 
-    done_item = done_dir / open_item.name
-    _git(
-        repo,
-        "mv",
-        open_item.relative_to(repo).as_posix(),
-        done_item.relative_to(repo).as_posix(),
-    )
-    done_item.write_text(
-        "- Id: bk0001\n"
-        "- Status: done\n"
-        "- Blocks-Release: next\n"
-        "- Set: bk0001\n"
-        "- Priority: high\n"
-        "- Work-Kind: feature\n"
-        "- Summary: Release blocking item\n",
-        encoding="utf-8",
-    )
-    _git(repo, "add", done_item.relative_to(repo).as_posix())
+        done_item = done_dir / open_item.name
+        _git(
+            repo,
+            "mv",
+            open_item.relative_to(repo).as_posix(),
+            done_item.relative_to(repo).as_posix(),
+        )
+        done_item.write_text(
+            "- Id: bk0001\n"
+            "- Status: done\n"
+            "- Blocks-Release: next\n"
+            "- Set: bk0001\n"
+            "- Priority: high\n"
+            "- Work-Kind: feature\n"
+            "- Summary: Release blocking item\n",
+            encoding="utf-8",
+        )
+        _git(repo, "add", done_item.relative_to(repo).as_posix())
+    else:
+        chain.write_metadata_schema(repo, 2)
+        rb = RecordBuilder(repo)
+        rb.release(
+            id6="rel001",
+            version="1.0.0",
+            status="planned",
+            when="2026-09-01",
+            slug="v1",
+        )
+        open_item = Path(
+            rb.backlog(
+                id6="bk0001",
+                status="open",
+                set="bk0001",
+                priority="high",
+                work_kind="feature",
+                summary="Release blocking item",
+                blocks_release="next",
+                when="2026-11-01",
+                slug="gate-item",
+            )
+        )
+        _git(repo, "add", "-A")
+        _git(repo, "commit", "-q", "-m", "seed release and open backlog item")
+
+        done_item = done_dir / open_item.name
+        _git(
+            repo,
+            "mv",
+            open_item.relative_to(repo).as_posix(),
+            done_item.relative_to(repo).as_posix(),
+        )
+        done_rel = done_item.relative_to(repo / ".aw" / "records").as_posix()
+        ctx = artifact_meta.legacy_context(repo)
+        artifact_meta.append(
+            "bk0001",
+            [{"op": "transition", "from": "open", "to": "done", "path": done_rel}],
+            project_context=ctx,
+            actor={"tool": "test"},
+        )
+        _git(
+            repo,
+            "add",
+            done_item.relative_to(repo).as_posix(),
+            ".aw/records/meta/bk0001.jsonl",
+        )
     journal_dir = repo / ".aw" / "state" / "durable" / "migrations" / "m0001"
     return done_item, journal_dir
 
@@ -161,7 +254,7 @@ class TestExecutedTransitionGateMarker:
         self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
     ) -> None:
         repo = _init_git_repo(tmp_path, monkeypatch, name="exec_match")
-        _executed_plan, journal_dir = _stage_plan_executed_transition(repo)
+        _executed_plan, journal_dir = _stage_plan_executed_transition(repo, legacy=True)
 
         marker_path = m0001_metadata_v2._step_4a_write_marker(repo, journal_dir)
         assert marker_path.is_file()
@@ -275,7 +368,9 @@ class TestBacklogBlockingCloseGateMarker:
         self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
     ) -> None:
         repo = _init_git_repo(tmp_path, monkeypatch, name="bk_match")
-        _done_item, journal_dir = _stage_release_blocking_backlog_close(repo)
+        _done_item, journal_dir = _stage_release_blocking_backlog_close(
+            repo, legacy=True
+        )
         marker_path = m0001_metadata_v2._step_4a_write_marker(repo, journal_dir)
         assert marker_path.is_file()
 
@@ -321,6 +416,7 @@ class TestBacklogBlockingCloseGateMarker:
             [
                 ".aw/records/backlog/open/20261101-bk0001-01-bk0001-gate-item.backlog.md",
                 ".aw/records/backlog/done/20261101-bk0001-01-bk0001-gate-item.backlog.md",
+                ".aw/records/meta/bk0001.jsonl",
             ],
         )
         assert outcome.status == "committed"
@@ -331,19 +427,26 @@ class TestBacklogBlockingCloseGateMarker:
         assert journal_data["terminal_commit_marker"] is None
 
         # A subsequent raw close without a new marker is refused.
-        done_dir = repo / ".aw" / "records" / "backlog" / "done"
-        second = done_dir / "20261102-bk0002-01-bk0002-second.backlog.md"
-        second.write_text(
-            "- Id: bk0002\n"
-            "- Status: done\n"
-            "- Blocks-Release: next\n"
-            "- Set: bk0002\n"
-            "- Priority: high\n"
-            "- Work-Kind: feature\n"
-            "- Summary: Second ungated close\n",
-            encoding="utf-8",
+        second = Path(
+            RecordBuilder(repo).backlog(
+                id6="bk0002",
+                status="done",
+                disposition="done",
+                set="bk0002",
+                priority="high",
+                work_kind="feature",
+                summary="Second ungated close",
+                blocks_release="next",
+                when="2026-11-02",
+                slug="second",
+            )
         )
-        _git(repo, "add", second.relative_to(repo).as_posix())
+        _git(
+            repo,
+            "add",
+            second.relative_to(repo).as_posix(),
+            ".aw/records/meta/bk0002.jsonl",
+        )
         rc, msgs = backlog_blocking_close_gate.check(repo)
         assert rc == 1
         assert msgs
@@ -479,32 +582,26 @@ class TestStep5Cleanup:
 
 
 def _stage_plan_untooled_status_change(repo: Path) -> Tuple[Path, Path]:
-    """Commit a draft plan, then stage a hand-edited status flip with no history line."""
-    pending_dir = repo / ".aw" / "records" / "plans" / "pending"
-    pending_dir.mkdir(parents=True, exist_ok=True)
-
-    plan_path = pending_dir / "20261101-demo-01-pl0004-untooled.ipd.md"
-    plan_path.write_text(
-        "# IPD: Untooled\n\n"
-        "- Id: pl0004\n"
-        "- Status: draft\n"
-        "- Set: demo\n"
-        "- Order: 1\n\n"
-        "## Workflow history\n\n"
-        "- 2026-11-01 draft (tester): created.\n",
-        encoding="utf-8",
+    """Commit a draft plan, then stage a hand-edited status flip with no log transition."""
+    chain.write_metadata_schema(repo, 2)
+    plan_path = Path(
+        RecordBuilder(repo).plan(
+            id6="pl0004",
+            title="Untooled",
+            when="2026-11-01",
+            set="demo",
+            order=1,
+            slug="untooled",
+            status="draft",
+        )
     )
     _git(repo, "add", "-A")
     _git(repo, "commit", "-q", "-m", "seed draft plan")
 
     plan_path.write_text(
-        "# IPD: Untooled\n\n"
-        "- Id: pl0004\n"
-        "- Status: approved\n"
-        "- Set: demo\n"
-        "- Order: 1\n\n"
-        "## Workflow history\n\n"
-        "- 2026-11-01 draft (tester): created.\n",
+        plan_path.read_text(encoding="utf-8").replace(
+            "status: draft", "status: approved", 1
+        ),
         encoding="utf-8",
     )
     _git(repo, "add", plan_path.relative_to(repo).as_posix())
@@ -670,7 +767,9 @@ class TestMarkerErrorHandling:
     def test_unmerged_index_falls_back_to_refusal(
         self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
     ) -> None:
-        repo = _init_git_repo(tmp_path, monkeypatch, name="err_unmerged")
+        repo = _init_git_repo(
+            tmp_path, monkeypatch, name="err_unmerged", metadata_schema=2
+        )
         journal_dir = repo / ".aw" / "state" / "durable" / "migrations" / "m0001"
 
         # Build a real merge conflict so git write-tree exits non-zero.
@@ -698,20 +797,24 @@ class TestMarkerErrorHandling:
 
         # Stage a raw executed plan transition alongside the unmerged index and a marker;
         # the hook fails closed without crashing when git write-tree fails.
-        raw_plan = (
-            repo
-            / ".aw"
-            / "records"
-            / "plans"
-            / "executed"
-            / "20261102-demo-01-pl0003-unmerged.ipd.md"
+        raw_plan = Path(
+            RecordBuilder(repo).plan(
+                id6="pl0003",
+                title="Unmerged",
+                when="2026-11-02",
+                set="demo",
+                order=1,
+                slug="unmerged",
+                status="executed",
+                disposition="executed",
+            )
         )
-        raw_plan.parent.mkdir(parents=True, exist_ok=True)
-        raw_plan.write_text(
-            "# IPD: Unmerged\n\n- Id: pl0003\n- Status: executed\n",
-            encoding="utf-8",
+        _git(
+            repo,
+            "add",
+            raw_plan.relative_to(repo).as_posix(),
+            ".aw/records/meta/pl0003.jsonl",
         )
-        _git(repo, "add", raw_plan.relative_to(repo).as_posix())
         journal_dir.mkdir(parents=True, exist_ok=True)
         (journal_dir / "terminal_commit_marker.json").write_text(
             json.dumps({"migration_id": "m0001", "tree_id": "0" * 40}),

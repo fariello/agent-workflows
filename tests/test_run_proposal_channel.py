@@ -67,22 +67,14 @@ def _create_test_repo(root: Path) -> Path:
     (repo / ".aw" / "records" / "plans" / "pending").mkdir(parents=True, exist_ok=True)
     (repo / ".aw" / "records" / "backlog" / "open").mkdir(parents=True, exist_ok=True)
     (repo / ".aw" / "records" / "releases").mkdir(parents=True, exist_ok=True)
-    (
-        repo
-        / ".aw"
-        / "records"
-        / "releases"
-        / "20261009-rel001-01-rel001-v1.release.md"
-    ).write_text(
-        RecordBuilder().release(
-            version="1.0.0",
-            id6="rel001",
-            status="planned",
-            set="rel001 (1.0.0)",
-            order=1,
-            text_only=True,
-        ),
-        encoding="utf-8",
+    RecordBuilder(repo).release(
+        version="1.0.0",
+        id6="rel001",
+        status="planned",
+        set="rel001",
+        order=1,
+        when="2026-10-09",
+        slug="v1",
     )
     (repo / ".aw" / "records" / "plans" / "pending" / ".gitkeep").write_text(
         "", encoding="utf-8"
@@ -139,7 +131,11 @@ def _create_plan_file(
             **extra,
         )
     )
-    subprocess.run(["git", "add", str(plan_path)], cwd=repo, check=True)
+    to_add = [str(plan_path), str(repo / ".aw" / "records" / "meta" / f"{id6}.jsonl")]
+    proj_json = repo / ".aw" / "config" / "project.json"
+    if proj_json.is_file():
+        to_add.append(str(proj_json))
+    subprocess.run(["git", "add", *to_add], cwd=repo, check=True)
     subprocess.run(["git", "commit", "-qm", f"add plan {id6}"], cwd=repo, check=True)
     return plan_path
 
@@ -1028,15 +1024,19 @@ def test_needs_attended_proposal_marks_plan_and_files_no_stub(
     assert refusal.get("code") == runner_shared.ATTENDED_REQUIRED_CODE
     assert "aw work begin att001" in refusal.get("remedy", "")
 
-    # The proposing plan on main now carries the marker (committed, not just written).
-    on_main = subprocess.run(
-        ["git", "show", f"main:{plan_file.relative_to(repo).as_posix()}"],
+    # The proposing plan's companion meta log on main now carries attended: required (committed, not just written).
+    assert_field(plan_file, "attended", "required")
+    meta_on_main = subprocess.run(
+        ["git", "show", "main:.aw/records/meta/att001.jsonl"],
         cwd=repo,
         capture_output=True,
         text=True,
         check=True,
     ).stdout
-    assert "- Attended: required" in on_main
+    assert (
+        '"attended":"required"' in meta_on_main
+        or '"attended": "required"' in meta_on_main
+    )
 
     # No stub plan and no backlog item were filed.
     pending = repo / ".aw" / "records" / "plans" / "pending"
@@ -1277,6 +1277,64 @@ def _valid_open_backlog_text(
     )
 
 
+def _write_open_backlog(
+    wt: Path,
+    id6: str,
+    *,
+    rel: str,
+    setid: str | None = None,
+    work_kind: str = "bug",
+    priority: str = "high",
+    summary: str | None = "Lane discovered defect",
+    blocks_release: str | None = "next",
+    release_exempt_kind: str | None = None,
+    release_exempt_ref: str | None = None,
+    body: str = "## Problem\n\nObserved defect during lane execution.\n",
+    overwrite: bool = False,
+) -> Path:
+    """Write a log-backed open backlog file + companion meta/<id6>.jsonl inside ``wt``."""
+    from agent_workflows import artifact_meta as _meta
+
+    dest = wt / rel
+    dest.parent.mkdir(parents=True, exist_ok=True)
+    fields: dict[str, Any] = {
+        "status": "open",
+        "set": id6,
+        "work_kind": work_kind,
+        "priority": priority,
+        "summary": summary if summary is not None else "placeholder",
+    }
+    if blocks_release is not None:
+        fields["blocks_release"] = blocks_release
+    if release_exempt_kind is not None:
+        fields["release_exempt_kind"] = release_exempt_kind
+    if release_exempt_ref is not None:
+        fields["release_exempt_ref"] = release_exempt_ref
+    RecordBuilder(wt).materialize(
+        "backlog",
+        id6=id6,
+        fields=fields,
+        body=body,
+        destination=dest,
+        overwrite=overwrite,
+    )
+    # Patch event 1 for negative fixtures (overlength setid, omitted summary, etc.).
+    needs_patch = (setid is not None and setid != id6) or (summary is None)
+    if needs_patch:
+        log_path = wt / ".aw" / "records" / "meta" / f"{id6}.jsonl"
+        lines = log_path.read_text(encoding="utf-8").splitlines(keepends=True)
+        ev0 = _meta.decode_line(lines[0])
+        f0 = dict(ev0.get("fields") or {})
+        if setid is not None:
+            f0["set"] = setid
+        if summary is None:
+            f0.pop("summary", None)
+        ev0["fields"] = f0
+        lines[0] = _meta.encode_event(ev0)
+        log_path.write_text("".join(lines), encoding="utf-8")
+    return dest
+
+
 def _commit_on_lane_branch(
     repo: Path,
     tmp_path: Path,
@@ -1330,11 +1388,18 @@ def test_proposal_lane_recovers_defect_backlog_and_isolates_code_edits(
 
     defect_id6 = "def001"
     defect_rel = f".aw/records/backlog/open/20261121-{defect_id6}-01-{defect_id6}-lane-defect.backlog.md"
-    defect_content = _valid_open_backlog_text(
+    defect_meta_rel = f".aw/records/meta/{defect_id6}.jsonl"
+    seed_root = tmp_path / f"seed_{runner_name}"
+    seed_root.mkdir(parents=True, exist_ok=True)
+    seed_bl = _write_open_backlog(
+        seed_root,
         defect_id6,
+        rel=defect_rel,
         summary="Tool parser fails on multiline input",
         blocks_release="next",
     )
+    defect_content = seed_bl.read_text(encoding="utf-8")
+    defect_meta_content = (seed_root / defect_meta_rel).read_text(encoding="utf-8")
 
     fake_agent = support.make_fake_executable(
         tmp_path / f"fake_lane_agent_{runner_name}",
@@ -1369,18 +1434,23 @@ print(json.dumps({"type": "text", "sessionID": "ses-rec", "part": {"text": "fili
 
 defect_rel = os.environ["FAKE_DEFECT_REL"]
 defect_text = os.environ["FAKE_DEFECT_TEXT"]
+defect_meta_rel = os.environ["FAKE_DEFECT_META_REL"]
+defect_meta_text = os.environ["FAKE_DEFECT_META_TEXT"]
 cwd = Path.cwd()
 
-# Commit BOTH a conformant defect backlog item AND a failing test edit on the lane branch
+# Commit BOTH a conformant defect backlog item (with companion meta log) AND a failing test edit on the lane branch
 defect_path = cwd / defect_rel
 defect_path.parent.mkdir(parents=True, exist_ok=True)
 defect_path.write_text(defect_text, encoding="utf-8")
+defect_meta_path = cwd / defect_meta_rel
+defect_meta_path.parent.mkdir(parents=True, exist_ok=True)
+defect_meta_path.write_text(defect_meta_text, encoding="utf-8")
 
 failing_test = cwd / "tests" / "test_broken_lane_edit.py"
 failing_test.parent.mkdir(parents=True, exist_ok=True)
 failing_test.write_text("def test_broken():\\n    assert False\\n", encoding="utf-8")
 
-subprocess.run(["git", "add", defect_rel, "tests/test_broken_lane_edit.py"], cwd=cwd, check=True)
+subprocess.run(["git", "add", defect_rel, defect_meta_rel, "tests/test_broken_lane_edit.py"], cwd=cwd, check=True)
 subprocess.run(["git", "commit", "-qm", "lane defect backlog and failing test edit"], cwd=cwd, check=True)
 
 payload = os.environ["FAKE_PAYLOAD_JSON"]
@@ -1456,6 +1526,8 @@ sys.exit(0)
         "FAKE_PAYLOAD_JSON": json.dumps(outcome_payload),
         "FAKE_DEFECT_REL": defect_rel,
         "FAKE_DEFECT_TEXT": defect_content,
+        "FAKE_DEFECT_META_REL": defect_meta_rel,
+        "FAKE_DEFECT_META_TEXT": defect_meta_content,
     }
     with (
         mock.patch.dict(os.environ, env_patch),
@@ -1558,50 +1630,40 @@ def test_proposal_lane_recovery_fail_closed_validation_and_attempt_branch(
 
     def _populate_lane(wt: Path) -> None:
         # 1. Valid bug carrying typed release exemption (NO Blocks-Release) -> MUST land
-        (wt / exempt_rel).write_text(
-            _valid_open_backlog_text(
-                "exm001",
-                summary="Exempted bug from lane",
-                blocks_release=None,
-                release_exempt_kind="decision",
-                release_exempt_ref="D42",
-            ),
-            encoding="utf-8",
+        _write_open_backlog(
+            wt,
+            "exm001",
+            rel=exempt_rel,
+            summary="Exempted bug from lane",
+            blocks_release=None,
+            release_exempt_kind="decision",
+            release_exempt_ref="D42",
         )
-        # 2. Malformed open backlog (missing Summary and Workflow history)
-        (wt / malformed_rel).write_text(
-            str(
-                RecordBuilder().backlog(
-                    id6="bad001",
-                    set="bad001",
-                    work_kind="bug",
-                    priority="high",
-                    status="open",
-                    raw_fields={"Summary": None},
-                    text_only=True,
-                )
-            ),
-            encoding="utf-8",
+        # 2. Malformed open backlog (missing Summary)
+        _write_open_backlog(
+            wt,
+            "bad001",
+            rel=malformed_rel,
+            summary=None,
+            blocks_release="next",
         )
         # 3. Ungated bug when planned release exists (no Blocks-Release, no Release-Exempt)
-        (wt / ungated_rel).write_text(
-            _valid_open_backlog_text(
-                "ung001",
-                summary="Ungated live bug",
-                blocks_release=None,
-            ),
-            encoding="utf-8",
+        _write_open_backlog(
+            wt,
+            "ung001",
+            rel=ungated_rel,
+            summary="Ungated live bug",
+            blocks_release=None,
         )
         # 4. Dangling Blocks-Release
-        (wt / dangling_rel).write_text(
-            _valid_open_backlog_text(
-                "dng001",
-                summary="Dangling release gate",
-                blocks_release="zzz999",
-            ),
-            encoding="utf-8",
+        _write_open_backlog(
+            wt,
+            "dng001",
+            rel=dangling_rel,
+            summary="Dangling release gate",
+            blocks_release="zzz999",
         )
-        # 5. id6 collision with existing plan val001 on main
+        # 5. id6 collision with existing plan val001 on main (write markdown directly; val001.jsonl already exists as plan)
         (wt / collision_rel).write_text(
             _valid_open_backlog_text(
                 "val001",
@@ -1611,35 +1673,31 @@ def test_proposal_lane_recovery_fail_closed_validation_and_attempt_branch(
             encoding="utf-8",
         )
         # 6. Over-length setid (> 24 chars)
-        (wt / longset_rel).write_text(
-            _valid_open_backlog_text(
-                "lng001",
-                setid="setid_that_is_way_over_24_chars",
-                summary="Overlength setid",
-                blocks_release="next",
-            ),
-            encoding="utf-8",
+        _write_open_backlog(
+            wt,
+            "lng001",
+            rel=longset_rel,
+            setid="setid_that_is_way_over_24_chars",
+            summary="Overlength setid",
+            blocks_release="next",
         )
-        # 7. Filename id6 mismatch
-        (wt / mismatch_rel).write_text(
-            _valid_open_backlog_text(
-                "mis001",
-                summary="Filename mismatch",
-                blocks_release="next",
-            ),
-            encoding="utf-8",
+        # 7. Filename id6 mismatch (file says other9, mirror/meta says mis001)
+        _write_open_backlog(
+            wt,
+            "mis001",
+            rel=mismatch_rel,
+            summary="Filename mismatch",
+            blocks_release="next",
         )
         # 8. Symlink (mode 120000) under open/
         os.symlink(str(wt / exempt_rel), wt / symlink_rel)
         # 9. Nested subdirectory path under open/
-        (wt / nested_rel).parent.mkdir(parents=True, exist_ok=True)
-        (wt / nested_rel).write_text(
-            _valid_open_backlog_text(
-                "nst001",
-                summary="Nested path backlog",
-                blocks_release="next",
-            ),
-            encoding="utf-8",
+        _write_open_backlog(
+            wt,
+            "nst001",
+            rel=nested_rel,
+            summary="Nested path backlog",
+            blocks_release="next",
         )
 
     base_sha = _commit_on_lane_branch(repo, tmp_path, attempt_branch, _populate_lane)
@@ -1672,7 +1730,7 @@ def test_proposal_lane_recovery_fail_closed_validation_and_attempt_branch(
     assert skipped[malformed_rel].startswith("backlog-validation-failed:")
     assert skipped[ungated_rel] == "live-bug-ungated"
     assert skipped[dangling_rel] == "blocks-release-dangling"
-    assert skipped[collision_rel] == "id6-collision"
+    assert skipped[collision_rel] in ("id6-collision", "companion-log-already-exists")
     assert skipped[longset_rel].startswith("setid-length-error:")
     assert skipped[mismatch_rel] == "filename-id-mismatch"
     assert skipped[symlink_rel] == "non-regular-file-mode:120000"
@@ -1771,12 +1829,11 @@ def test_proposal_lane_recovery_commit_hook_rejection_falls_back_to_proposal_onl
     )
 
     def _add_defect(wt: Path) -> None:
-        (wt / defect_rel).write_text(
-            _valid_open_backlog_text(
-                "hkd001",
-                summary="Defect triggering hook on combined commit",
-            ),
-            encoding="utf-8",
+        _write_open_backlog(
+            wt,
+            "hkd001",
+            rel=defect_rel,
+            summary="Defect triggering hook on combined commit",
         )
 
     base_sha = _commit_on_lane_branch(repo, tmp_path, "aw/lane/hok001", _add_defect)
@@ -1788,7 +1845,7 @@ def test_proposal_lane_recovery_commit_hook_rejection_falls_back_to_proposal_onl
         repo_root: Path, paths: list[str], *args: Any, **kwargs: Any
     ) -> Any:
         seen_calls.append(list(paths))
-        if len(paths) > 1:
+        if defect_rel in paths:
             return _gch.CommitOutcome(
                 _gch.STATUS_ERROR,
                 None,
@@ -1825,7 +1882,8 @@ def test_proposal_lane_recovery_commit_hook_rejection_falls_back_to_proposal_onl
     assert dict(res.skipped_backlog_reasons) == {defect_rel: "commit-hook-rejected"}
     assert len(seen_calls) == 2
     assert defect_rel in seen_calls[0]
-    assert seen_calls[1] == [res.record_path]
+    assert res.record_path in seen_calls[1]
+    assert defect_rel not in seen_calls[1]
     assert (repo / res.record_path).is_file()
     assert not (repo / defect_rel).exists()
 
@@ -1847,12 +1905,11 @@ def test_needs_attended_already_marked_still_recovers_lane_defect_backlog(
     )
 
     def _add_defect(wt: Path) -> None:
-        (wt / defect_rel).write_text(
-            _valid_open_backlog_text(
-                "atd099",
-                summary="Defect discovered before stopping needs-attended",
-            ),
-            encoding="utf-8",
+        _write_open_backlog(
+            wt,
+            "atd099",
+            rel=defect_rel,
+            summary="Defect discovered before stopping needs-attended",
         )
 
     base_sha = _commit_on_lane_branch(repo, tmp_path, "aw/lane/att099", _add_defect)
@@ -1886,10 +1943,16 @@ def test_needs_attended_already_marked_still_recovers_lane_defect_backlog(
         text=True,
         check=True,
     ).stdout
-    committed_copy = tmp_path / "committed" / Path(defect_rel).name
-    committed_copy.parent.mkdir()
-    committed_copy.write_text(committed, encoding="utf-8")
-    assert_field(committed_copy, "id", "atd099")
+    assert "id: atd099" in committed
+    committed_meta = subprocess.run(
+        ["git", "show", "main:.aw/records/meta/atd099.jsonl"],
+        cwd=repo,
+        capture_output=True,
+        text=True,
+        check=True,
+    ).stdout
+    assert '"id":"atd099"' in committed_meta or '"id": "atd099"' in committed_meta
+    assert_field(repo / defect_rel, "id", "atd099")
 
 
 def test_collect_lane_added_open_backlogs_bounds_legacy_and_noop(
@@ -2077,10 +2140,7 @@ def test_coordinator_material_proposal_truncates_summary_and_slug_on_word_bounda
         "Proposal from trc001: Create and execute a scoped "
         "follow-up plan for coordinator"
     )
-    from agent_workflows import artifact_meta
-
-    fields = artifact_meta.read_text(bl_text, record_type="backlog").fields
-    assert fields.get("summary") == expected_summary
+    assert_field(bl_file, "summary", expected_summary)
     assert "Create and execute a sco\n" not in bl_text
 
     parsed_name = artifact_naming.parse_clustered(bl_file.name)
@@ -2136,7 +2196,12 @@ def test_coordinator_small_proposal_truncates_title_on_word_boundary(
         "# IPD: Proposal from trc002: Create and execute a scoped "
         "follow-up plan for coordinator"
     )
-    assert plan_text.splitlines()[0] == expected_title
+    assert expected_title in plan_text.splitlines()
+    assert_field(
+        created_plan,
+        "title",
+        expected_title.removeprefix("# IPD: "),
+    )
 
     parsed_name = artifact_naming.parse_clustered(created_plan.name)
     assert parsed_name is not None
@@ -2229,25 +2294,31 @@ def test_companion_repo_proposal_filing_commits_to_companion_not_target(
     target, companion, env = _provision_companion_repos(tmp_path)
     records_root = companion / "records"
     plan_name = "20261125-cmpset-01-was3ig-sample.ipd.md"
-    plan_path = records_root / "plans" / "pending" / plan_name
-    plan_path.parent.mkdir(parents=True, exist_ok=True)
-    plan_path.write_text(
-        "# IPD: Sample companion plan\n\n"
-        "- Date: 2026-11-25\n"
-        "- Kind: child\n"
-        "- Status: approved\n"
-        "- Work-Kind: feature\n"
-        "- Priority: medium\n"
-        "- Set: cmpset\n"
-        "- Order: 01\n"
-        "- Id: was3ig\n\n"
-        "## Workflow history\n"
-        "- 2026-11-25 approved (human): approved\n\n"
-        "## Goal\nDemo.\n",
-        encoding="utf-8",
-    )
+    with _patched_env(env):
+        RecordBuilder(target).plan(
+            id6="was3ig",
+            title="Sample companion plan",
+            when="2026-11-25",
+            plan_role="child",
+            status="approved",
+            work_kind="feature",
+            priority="medium",
+            set="cmpset",
+            order=1,
+            slug="sample",
+            scope_paths="src/app.py",
+            history=["- 2026-11-25 approved (human): approved"],
+            body="## Goal\nDemo.\n",
+        )
     subprocess.run(
-        ["git", "-C", str(companion), "add", f"records/plans/pending/{plan_name}"],
+        [
+            "git",
+            "-C",
+            str(companion),
+            "add",
+            f"records/plans/pending/{plan_name}",
+            "records/meta/was3ig.jsonl",
+        ],
         env=env,
         check=True,
     )
@@ -2298,7 +2369,11 @@ def test_companion_repo_proposal_filing_commits_to_companion_not_target(
     ), "companion repo must receive the proposal filing commit"
     assert (companion / res.record_path).is_file()
     if kind == runner_shared.PROPOSAL_KIND_NEEDS_ATTENDED:
-        assert "- Attended: required" in plan_path.read_text(encoding="utf-8")
+        from agent_workflows import artifact_meta as _meta
+
+        with _patched_env(env):
+            st = _meta.read("was3ig", project_context=_meta.legacy_context(target))
+        assert (st.fields or {}).get("attended") == "required"
     elif size == "small":
         assert res.record_path.startswith("records/plans/pending/")
     else:

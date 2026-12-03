@@ -1,16 +1,8 @@
-- Id: 17gydk
-- Status: done
-- Blocks-Release: next
-- Set: laneorphan
-- Priority: high
-- Work-Kind: bug
-- Summary: CTRL-C orphans lane worktrees/branches and lane allocation is not idempotent, so every later aw oc run of that Set dies on 'a branch named aw/lane/<id6> already exists' until someone clears them by hand
-
-## Workflow history
-- 2026-09-01 done (aw set): Design shipped: plan zwnjp3 is executed (From-Backlog: 17gydk). Verified on main: worktree_lease carries write_lane_owner/OWNERS_SUBDIR (5 hits), the idempotent-allocation + lane-owner record this item asked for.
-- 2026-08-30 graduated (aw set): design handed off to plan zwnjp3 (laneorphan-01, to-review, carries From-Backlog: 17gydk and Blocks-Release: next); gate preserved via handoff. Both reported defects reproduced verbatim in throwaway repos. Plan adds a defect the item did not know about: teardown_worktree(force=True) deletes the lane BRANCH, leaving commits unreferenced with an empty reflog and GC-able, so preserve-only-empty-lanes is a data-safety requirement, not a nicety. Fix sketch item 3 (aw doctor --lanes / aw recover) deliberately NOT adopted: owned by plan 2c122z.
-- 2026-08-29 created (aw backlog): CTRL-C orphans lane worktrees/branches and lane allocation is not idempotent, so every later aw oc run of that Set dies on 'a branch named aw/lane/<id6> already exists' until someone clears them by hand
-
+---
+id: 17gydk
+status: done
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/17gydk.jsonl; use `aw show 17gydk`; agents read .aw/AGENT_QUICKSTART.md -->
 OBSERVED 2026-08-29 (twice today): a CTRL-C during 'aw oc run wtiso' left five lane branches + worktrees behind (aw/lane/{8zgybk,qcqhj7,rchpms,7p9n2v,58ha43}). The next 'aw oc run wtiso' then failed EVERY lane at allocation:
   worktree allocation failed; not launching. git worktree add failed for lane '8zgybk': fatal: a branch named 'aw/lane/8zgybk' already exists
 The run is permanently wedged until a human removes the worktrees and branches. Recovery required inspecting each lane by hand (four were empty; 8zgybk held ~1180 lines of real Phase-0 work that had to be merged before cleanup).
@@ -26,3 +18,7 @@ FIX SKETCH: (1) install an interrupt handler that, per allocated lane, records a
 TEST: (1) start a run, send SIGINT mid-lane, assert the ledger records each allocated lane, empty lanes are gone, a lane with work is PRESERVED and reported, and a subsequent run of the same Set allocates successfully (no 'already exists'); (2) with a pre-existing lane branch for the same id6, allocation adopts or attempt-scopes rather than failing the step; (3) assert a lane holding commits is NEVER force-removed by cleanup.
 
 RELATED: kjzlgw (graceful-quit protocol, the general case), x03wgn Section 4/7 (attempt-scoped lane naming, orphaned-worktree recovery invariants).
+
+## Summary
+
+CTRL-C orphans lane worktrees/branches and lane allocation is not idempotent, so every later aw oc run of that Set dies on 'a branch named aw/lane/<id6> already exists' until someone clears them by hand

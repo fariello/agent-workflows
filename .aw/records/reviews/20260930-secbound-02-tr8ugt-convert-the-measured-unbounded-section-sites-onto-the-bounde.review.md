@@ -1,11 +1,9 @@
+---
+subject: tr8ugt
+subject_type: ipd
+---
+<!-- aw-managed: review metadata lives in .aw/records/meta/tr8ugt.jsonl; use aw show tr8ugt; agents read .aw/AGENT_QUICKSTART.md -->
 # Review findings: plan tr8ugt
-
-- Subject-Id: tr8ugt
-- Subject-Type: ipd
-- Reviewed-At: 2026-09-30
-- Reviewer: opencode/its_direct/pt3-claude-opus-5-1m-us
-- Verdict: APPROVE WITH REVISIONS APPLIED
-- Findings: PR-D01 (HIGH, fixed), PR-D02 (MEDIUM, fixed), PR-D03 (MEDIUM, fixed), PR-D04 (LOW, fixed), PR-D05 (LOW, fixed)
 
 ## Round 1
 

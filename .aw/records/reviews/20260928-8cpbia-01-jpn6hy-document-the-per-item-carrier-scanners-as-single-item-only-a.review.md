@@ -1,10 +1,9 @@
+---
+subject: jpn6hy
+subject_type: ipd
+---
+<!-- aw-managed: review metadata lives in .aw/records/meta/jpn6hy.jsonl; use aw show jpn6hy; agents read .aw/AGENT_QUICKSTART.md -->
 # Review findings: plan jpn6hy
-
-- Subject-Id: jpn6hy
-- Subject-Type: ipd
-- Reviewed-At: 2026-09-28
-- Reviewer: opencode its_direct/pt3-claude-opus-5-1m-us
-- Verdict: APPROVE WITH REVISIONS APPLIED
 
 ## Round 1
 

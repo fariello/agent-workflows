@@ -33,7 +33,16 @@ def _make_args(
 
 @pytest.fixture
 def tmp_repo(tmp_path: Path) -> Path:
+    import json
+
     repo = tmp_path / "repo"
+    cfg_dir = repo / ".aw" / "config"
+    cfg_dir.mkdir(parents=True, exist_ok=True)
+    (cfg_dir / "project.json").write_text(
+        json.dumps({"metadata_schema": 2}) + "\n",
+        encoding="utf-8",
+    )
+    rb = RecordBuilder(repo)
     prompts_dir = repo / ".aw" / "records" / "prompts"
     walkthroughs_dir = repo / ".aw" / "records" / "walkthroughs"
 
@@ -42,50 +51,51 @@ def tmp_repo(tmp_path: Path) -> Path:
         lane_dir = prompts_dir / lane
         lane_dir.mkdir(parents=True, exist_ok=True)
         id6 = f"pr{lane[:4]}"
-        prompt_file = lane_dir / f"20260927-{id6}-01-{id6}-{lane}-prompt.prompt.md"
-        prompt_kwargs: dict[str, object] = {
-            "prompt_kind": "research",
-            "status": lane,
-            "when": "2026-09-27",
-            "body": f"# {lane.title()} Prompt\n\nPrompt in {lane} lane.\n",
-            "text_only": True,
-        }
         if id6 == "prnot-":
-            prompt_kwargs["raw_fields"] = {"Id": id6, "Set": None}
+            # prnot- is intentionally invalid under ID6_RE (tested in test_prompt_id6_rendered_for_existing_fixture_prompts).
+            prompt_file = lane_dir / f"20260927-{id6}-01-{id6}-{lane}-prompt.prompt.md"
+            prompt_file.write_text(
+                RecordBuilder().prompt(
+                    prompt_kind="research",
+                    status=lane,
+                    when="2026-09-27",
+                    body=f"# {lane.title()} Prompt\n\nPrompt in {lane} lane.\n",
+                    raw_fields={"Id": id6, "Set": None},
+                    text_only=True,
+                ),
+                encoding="utf-8",
+            )
         else:
-            prompt_kwargs["id6"] = id6
-        prompt_file.write_text(
-            RecordBuilder().prompt(**prompt_kwargs),
-            encoding="utf-8",
-        )
+            rb.prompt(
+                prompt_kind="research",
+                id6=id6,
+                set=id6,
+                order=1,
+                slug=f"{lane}-prompt",
+                status=lane,
+                disposition=lane,
+                when="2026-09-27",
+                body=f"# {lane.title()} Prompt\n\nPrompt in {lane} lane.\n",
+            )
 
-    # Divergent prompt in pending lane that carries an explicit - Status: superseded bullet
-    div_p = (
-        prompts_dir / "pending" / "20260927-prmdiv-01-prmdiv-divergent-status.prompt.md"
-    )
-    div_p.write_text(
-        RecordBuilder().prompt(
-            prompt_kind="research",
-            id6="prmdiv",
-            status="pending",
-            when="2026-09-27",
-            body="# Divergent Prompt\n\n- Status: superseded\n\nPrompt body text with explicit diverging bullet.",
-            text_only=True,
-        ),
-        encoding="utf-8",
+    # Divergent prompt in pending lane whose declared metadata status is superseded
+    rb.prompt(
+        prompt_kind="research",
+        id6="prmdiv",
+        set="prmdiv",
+        order=1,
+        slug="divergent-status",
+        status="superseded",
+        disposition="pending",
+        when="2026-09-27",
+        body="# Divergent Prompt\n\nPrompt body text with explicit diverging metadata status.",
     )
 
-    # Prompt in no lane directory (directly under .aw/records/prompts/)
+    # Prompt in no lane directory (directly under .aw/records/prompts/) with no status
     no_lane_p = prompts_dir / "20260927-prmnol-01-prmnol-no-lane-prompt.prompt.md"
     no_lane_p.write_text(
-        RecordBuilder().prompt(
-            prompt_kind="research",
-            id6="prmnol",
-            status="pending",
-            when="2026-09-27",
-            body="# No Lane Prompt\n\nPrompt sitting directly in prompts root.",
-            text_only=True,
-        ),
+        "<!-- aw-managed-prompt: id: prmnol | kind: research -->\n"
+        "# No Lane Prompt\n\nPrompt sitting directly in prompts root.\n",
         encoding="utf-8",
     )
 
@@ -303,22 +313,30 @@ def test_prompt_id6_resolution_paths_and_filters(tmp_path: Path) -> None:
     (c) no metadata comment, id6 in filename slot only (pr0003, digit-bearing)
     (d) comment Id (pr0004) and Set (set004) whose body quotes - Id: bogus1 and - Set: bogus2
     """
+    import json
+
     repo = tmp_path / "repo"
+    cfg_dir = repo / ".aw" / "config"
+    cfg_dir.mkdir(parents=True, exist_ok=True)
+    (cfg_dir / "project.json").write_text(
+        json.dumps({"metadata_schema": 2}) + "\n",
+        encoding="utf-8",
+    )
+    rb = RecordBuilder(repo)
     prompts_dir = repo / ".aw" / "records" / "prompts" / "executed"
     prompts_dir.mkdir(parents=True, exist_ok=True)
 
     # (a) comment Id AND matching filename slot
-    pa = prompts_dir / "20260927-pr0001-01-pr0001-matching-slot.prompt.md"
-    pa.write_text(
-        RecordBuilder().prompt(
-            prompt_kind="research",
-            id6="pr0001",
-            status="executed",
-            when="2026-09-27",
-            body="# Matching Prompt\n\nPrompt with matching comment and slot.",
-            text_only=True,
-        ),
-        encoding="utf-8",
+    rb.prompt(
+        prompt_kind="research",
+        id6="pr0001",
+        set="pr0001",
+        order=1,
+        slug="matching-slot",
+        status="executed",
+        disposition="executed",
+        when="2026-09-27",
+        body="# Matching Prompt\n\nPrompt with matching comment and slot.",
     )
 
     # (b) comment Id and legacy YYYYMMDD-HHMM-NN-<slug> filename (no id6 slot)
@@ -343,19 +361,35 @@ def test_prompt_id6_resolution_paths_and_filters(tmp_path: Path) -> None:
     )
 
     # (d) comment Id and Set, body quotes - Id: and - Set: bullets above first ## heading
-    pd = prompts_dir / "20260927-pr0004-01-pr0004-quoted-bullets.prompt.md"
-    pd.write_text(
-        RecordBuilder().prompt(
-            prompt_kind="research",
-            id6="pr0004",
-            status="executed",
-            set="set004",
-            when="2026-09-27",
-            body="# Quoted Bullets Prompt\n\n- Id: bogus1\n- Set: bogus2\n\n## Real Section\n\nBody content after heading.",
-            text_only=True,
-        ),
-        encoding="utf-8",
+    from agent_workflows import artifact_meta
+
+    pd_created = rb.prompt(
+        prompt_kind="research",
+        id6="pr0004",
+        set="set004",
+        order=1,
+        slug="quoted-bullets",
+        status="executed",
+        disposition="executed",
+        when="2026-09-27",
+        body="# Quoted Bullets Prompt\n\n- Id: bogus1\n- Set: bogus2\n\n## Real Section\n\nBody content after heading.",
     )
+    pd = prompts_dir / "20260927-pr0004-01-pr0004-quoted-bullets.prompt.md"
+    if pd_created != pd:
+        pd_created.rename(pd)
+        artifact_meta.append(
+            "pr0004",
+            [
+                {
+                    "op": "rename",
+                    "verb": "rename",
+                    "path": f"prompts/executed/{pd.name}",
+                    "message": "rename prompt fixture",
+                }
+            ],
+            actor={"tool": "test"},
+            project_context=artifact_meta.legacy_context(repo),
+        )
 
     term = Term(color=False)
     args_all = _make_args(repo)

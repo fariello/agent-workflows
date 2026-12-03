@@ -1,17 +1,8 @@
 ---
 id: o7v25q
-created: 20261017
-set: plainlang
-order: 02
-topic: []
-model: gemini4argonmedium
-kind: research-report
 status: todo
-outcome: none-yet
-summary: Response to ng0ga4 by gemini4argonmedium: can written instructions make an agent write plain language, and what should agent-workflows do
-consumed-by: []
 ---
-
+<!-- aw-managed: metadata lives in .aw/records/meta/o7v25q.jsonl; use `aw show o7v25q`; agents read .aw/AGENT_QUICKSTART.md -->
 <!-- aw-adopt: provenance -->
 > EXTERNAL PROVENANCE. This document was adopted from the gitignored `.aw/inbox/` raw-drop
 > lane on 20261017 by `aw adopt`. Original filename: `20261017-plain-language-reporting-instructions.agy.gemini4med.md`.
@@ -25,6 +16,10 @@ consumed-by: []
 - **Date**: `2026-10-17`
 
 ---
+
+## Summary
+
+Response to ng0ga4 by gemini4argonmedium: can written instructions make an agent write plain language, and what should agent-workflows do
 
 ## Executive Verdict (The Honest Bottom Line)
 

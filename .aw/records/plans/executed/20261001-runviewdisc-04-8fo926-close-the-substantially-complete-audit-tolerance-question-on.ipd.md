@@ -1,29 +1,17 @@
+---
+id: 8fo926
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/8fo926.jsonl; use `aw show 8fo926`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Close the substantially-complete audit tolerance question on measurement, and fence the answer
 
-- Date: 2026-10-01
-- Kind: child
-- Concern: Backlog `64a03w` asks whether `substantially-complete` should share `complete`'s audit tolerance, and forbids acting without a measurement nobody had made. The measurement is now made, and it answers the question in the NEGATIVE DIRECTION NOBODY ANTICIPATED: there is no asymmetry left to decide. `artifact_audit._status_disagrees`, the predicate whose two return values the item quotes, was DELETED by `cdcf19681` (IPD `p5yaqw` E-04), so the pair the item cites is no longer evaluable. Through the live mechanism the two statuses are BYTE-IDENTICAL across 270 plans-shape combinations and 216 cross-type combinations, and across all 102 real `substantially-complete` rows in the 355-run corpus not one row is alarming. Nothing protects that symmetry, and the shape of the live lever makes the forbidden fix WORSE than the item knew: `_RUN_SUCCESS_STATUSES` is consulted on the CANONICAL status, so admitting `substantially-complete` is a silent no-op and admitting its canonical `fail-gate` collaterally tolerates `blocked` and `failed-safely` too.
-- Scope: CLOSE the question with a recorded NO (keep the status outside `_RUN_SUCCESS_STATUSES`) on the measured ground that the asymmetry does not exist and that the only lever able to change it is unsafe; and FENCE that answer behaviorally in `tests/test_artifact_audit.py` with (a) a symmetry pin asserting `substantially-complete` and `complete` are indistinguishable across the plans lifecycle shape matrix, (b) a fail-gate-family pin asserting that EACH of the three legacy spellings that canonicalize to `fail-gate`, and `fail-gate` itself, is indistinguishable from the non-success reference `complete`, naming every member that diverges, so a future one-line tolerance edit cannot pass unnoticed, and (c) a comment in `agent_workflows/artifact_audit.py` recording the decision and the collateral-tolerance hazard beside `_RUN_SUCCESS_STATUSES`. NO behavior changes.
-- Scope-Paths: tests/test_artifact_audit.py, agent_workflows/artifact_audit.py
-- Item-Dependencies: executed:p5yaqw
-- Status: executed
-- Readiness: go-pending-approval
-- Work-Kind: followup
-- Priority: low
-- From-Backlog: 64a03w
-- Set: runviewdisc
-- Order: 4
-- Highest E allocated: 04
-- Author: opencode its_direct/pt3-claude-opus-5-1m-us
-- Id: 8fo926
+## Concern
 
-## Workflow history
-- 2026-10-03 executed (aw agy run model=Gemini-3.8-Flash-High): aw agy run self-finalize: 8fo926 verified (set runviewdisc, attempt 1).
-- 2026-10-03 approved (aw set): status set to approved
-- 2026-10-02 reviewed (aw set): /plan-review (opencode its_direct/pt3-claude-opus-5.5-1m-us): APPROVE WITH REVISIONS APPLIED; PR-001..PR-004. Re-measured at lane HEAD fbb729c65: _status_disagrees absent; RUN_SUCCESS {'executed'}; symmetry sweep 270/0; legacy-spelling mutation 270/0 (no-op); fail-gate mutation sym 270/168. KEY FIX: E-03 as authored (members equal each other) CANNOT fail under the fail-gate mutation (measured fam+fg 270/0) because all four canonicalize together; rewritten to compare each member to the non-success reference complete (each diverges 168/270 under mutation, 0 at HEAD); OQ-02 corrected. Review record: .aw/records/reviews/20261002-runviewdisc-04-8fo926-close-the-substantially-complete-audit-tolerance-question-on.review.md.
+Backlog `64a03w` asks whether `substantially-complete` should share `complete`'s audit tolerance, and forbids acting without a measurement nobody had made. The measurement is now made, and it answers the question in the NEGATIVE DIRECTION NOBODY ANTICIPATED: there is no asymmetry left to decide. `artifact_audit._status_disagrees`, the predicate whose two return values the item quotes, was DELETED by `cdcf19681` (IPD `p5yaqw` E-04), so the pair the item cites is no longer evaluable. Through the live mechanism the two statuses are BYTE-IDENTICAL across 270 plans-shape combinations and 216 cross-type combinations, and across all 102 real `substantially-complete` rows in the 355-run corpus not one row is alarming. Nothing protects that symmetry, and the shape of the live lever makes the forbidden fix WORSE than the item knew: `_RUN_SUCCESS_STATUSES` is consulted on the CANONICAL status, so admitting `substantially-complete` is a silent no-op and admitting its canonical `fail-gate` collaterally tolerates `blocked` and `failed-safely` too.
 
-- 2026-10-01 to-review (opencode its_direct/pt3-claude-opus-5-1m-us): authored from backlog `64a03w`. The item's demanded measurement was PERFORMED during authoring (F-01..F-08) and it dissolves the premise rather than confirming it: the quoted predicate no longer exists, and the live mechanism treats the two statuses identically everywhere. The plan therefore closes the question with a recorded NO plus a regression fence, instead of changing a tolerance list, which is exactly what the item's own prohibition demanded of whoever measured first.
-- 2026-10-01 draft (opencode its_direct/pt3-claude-opus-5-1m-us): created.
+## Scope
+
+CLOSE the question with a recorded NO (keep the status outside `_RUN_SUCCESS_STATUSES`) on the measured ground that the asymmetry does not exist and that the only lever able to change it is unsafe; and FENCE that answer behaviorally in `tests/test_artifact_audit.py` with (a) a symmetry pin asserting `substantially-complete` and `complete` are indistinguishable across the plans lifecycle shape matrix, (b) a fail-gate-family pin asserting that EACH of the three legacy spellings that canonicalize to `fail-gate`, and `fail-gate` itself, is indistinguishable from the non-success reference `complete`, naming every member that diverges, so a future one-line tolerance edit cannot pass unnoticed, and (c) a comment in `agent_workflows/artifact_audit.py` recording the decision and the collateral-tolerance hazard beside `_RUN_SUCCESS_STATUSES`. NO behavior changes.
 
 ## Goal
 

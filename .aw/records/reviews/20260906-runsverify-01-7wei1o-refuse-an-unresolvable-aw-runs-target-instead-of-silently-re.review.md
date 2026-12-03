@@ -1,11 +1,13 @@
+---
+subject: 7wei1o
+subject_type: ipd
+---
+<!-- aw-managed: review metadata lives in .aw/records/meta/7wei1o.jsonl; use aw show 7wei1o; agents read .aw/AGENT_QUICKSTART.md -->
 # Review: refuse an unresolvable aw runs target instead of silently reporting success (child 7wei1o, Set runsverify)
 
-- Subject-Id: 7wei1o
-- Subject-Type: ipd
-- Reviewed-At: 2026-09-06
-- Reviewer: opencode its_direct/pt3-claude-opus-5-1m-us
-- Verdict: APPROVE WITH REVISIONS APPLIED
-- Readiness: go-pending-approval
+## Readiness
+
+go-pending-approval
 
 ## Round 1
 

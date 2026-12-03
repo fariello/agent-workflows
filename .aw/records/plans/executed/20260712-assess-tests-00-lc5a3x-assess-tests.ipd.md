@@ -1,25 +1,17 @@
+---
+id: lc5a3x
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/lc5a3x.jsonl; use `aw show lc5a3x`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Assess tests - Testing suite completeness and regression coverage
 
-- Date: 2026-07-12
-- Concern: testing
-- Scope: test suite (tests/test_*.py) and code testability
-- Status: executed
-- Author: Antigravity (Gemini 1.5 Pro)
-- Id: lc5a3x
-- Set: assess-tests (assess tests)
-- Order: 0
+## Concern
 
-## Workflow history
+testing
 
-- 2026-07-12 /assess tests (Antigravity/Gemini): assessed testing suite; proposed 4 changes.
-- 2026-07-12 /plan-review (opencode / its_direct/pt3-claude-opus-4.8-1m-us): APPROVE WITH REVISIONS
-  APPLIED. Independently verified all 4 gaps are real (TEST-01 no skip-reason coverage; TEST-02
-  only happy-path fs_stamp, no error case; TEST-03 no non-dict PyPI coverage; TEST-04 history test
-  asserts only total>=1, not line format). PL-1 (cross-plan: this IPD OWNS the regression tests
-  paired with the bugs IPD 20260712-assess-bugs-00-hq4p3a-assess-bugs-in-scripts; they are coupled and execute together), PL-2 (TEST-01
-  must pin the exact "unclassified; not run" reason per the behavior-preserving BUG-01 resolution),
-  PL-3 (TEST-04 needs a known-offset fixture). No BLOCKER/HIGH. Status -> reviewed.
-- 2026-07-12 executed (Antigravity/Gemini): implemented regression tests for TEST-01, TEST-02, TEST-03, and TEST-04.
+## Scope
+
+test suite (tests/test_*.py) and code testability
 
 ## Goal
 

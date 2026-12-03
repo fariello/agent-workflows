@@ -1,64 +1,29 @@
+---
+id: gs65w2
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/gs65w2.jsonl; use `aw show gs65w2`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Git diagnostics false alarm - offers a no-op pull for untracked-only, in-sync repos
 
-- Date: 2026-07-12
-- Concern: correctness / first-run UX / adoption. Shipped in 1.2.0. On a repo that is "dirty" ONLY
-  from UNTRACKED files and fully in sync with its remote (`behind == 0`), `run_git_diagnostics` still
-  prints the 3-option menu with "git pull --rebase" as option [1] AND the default. Two defects:
-  (A) it offers and defaults to a pull when there is nothing to pull (`behind == 0`); (B) it treats
-  untracked files as "dirty" and warns about them, even though untracked files are harmless to both a
-  rebase and the installer (which only writes its own paths). Observed live in `pubrun`: 4 untracked
-  files, nothing tracked-dirty, `git pull` reports "Already up to date", yet the user saw a scary menu
-  defaulting to a pointless pull. This is the FIRST thing a new adopter sees on install, so it matters
-  for adoption, not just correctness.
-- Scope: `agent_workflows/engine.py` `run_git_diagnostics` (state detection + the prompt/menu logic,
-  :1348-1467) and a new regression test. Docs/DECISIONS. Ships in the 1.2.1 patch ALONGSIDE IPD
-  `20260712-aw-install-00-ysuonq-aw-install-missing-git-diagnostics-preflight` (both are install pre-flight bugs); coordinate the two (1837-01's scope fence
-  currently says "do not modify run_git_diagnostics" - that carve-out is lifted for THIS IPD, which
-  owns the diagnostics logic; 1837-01 still only ROUTES the CLI through it).
-- Status: executed
-- Author: opencode (its_direct/pt3-claude-opus-4.8-1m-us)
-- Id: gs65w2
-- Set: git-diagnostics (git diagnostics untracked and in sync false alarm)
-- Order: 0
+## Concern
 
-## Workflow history
+correctness / first-run UX / adoption. Shipped in 1.2.0. On a repo that is "dirty" ONLY
+from UNTRACKED files and fully in sync with its remote (`behind == 0`), `run_git_diagnostics` still
+prints the 3-option menu with "git pull --rebase" as option [1] AND the default. Two defects:
+(A) it offers and defaults to a pull when there is nothing to pull (`behind == 0`); (B) it treats
+untracked files as "dirty" and warns about them, even though untracked files are harmless to both a
+rebase and the installer (which only writes its own paths). Observed live in `pubrun`: 4 untracked
+files, nothing tracked-dirty, `git pull` reports "Already up to date", yet the user saw a scary menu
+defaulting to a pointless pull. This is the FIRST thing a new adopter sees on install, so it matters
+for adoption, not just correctness.
 
-- 2026-07-12 to-review (its_direct/pt3-claude-opus-4.8-1m-us): raised after the maintainer hit it in
-  `pubrun`. Root-caused against source (engine.py:1356-1448). Complete proposal; born to-review.
-- 2026-07-12 /plan-review (its_direct/pt3-claude-opus-4.8-1m-us): APPROVE (no revisions). Verified the
-  cited logic against source: the proceed-silently guard (:1407 `not is_dirty and behind == 0`), the
-  default-to-pull (:1447-48), and porcelain-includes-untracked as `is_dirty` (:1356) all confirmed - so
-  defects A (no-op pull default) and B (untracked counted as dirty) are real. Fix (split tracked vs
-  untracked; offer pull only when behind>0; adapt the menu) is Low risk and testable. Cross-plan:
-   owns `run_git_diagnostics` internals; 1837-01 only ROUTES into it (no overlap). No findings.
-   Status -> reviewed.
-- 2026-07-13 executed (its_direct/pt3-claude-opus-4.8-1m-us): implemented changes 1-4. Extracted a
-  pure `classify_git_state` helper + `GitState` NamedTuple (split tracked-dirty vs untracked via the
-  porcelain `??` marker); rewired `run_git_diagnostics` to proceed silently when no real risk
-  (untracked-only and/or in sync), and to offer/default a pull ONLY when behind>0 (adaptive menu:
-  pull/proceed/abort when behind; proceed/abort when in-sync-but-tracked-dirty, OQ2 proceed-default;
-  no menu for untracked-only, OQ1 fully-silent). New `tests/test_git_diagnostics.py` (7 tests incl. the
-  exact pubrun untracked-only-in-sync case). DECISIONS D76. Validated: 194 passed + 1 skipped with the
-  pre-existing (unrelated, date-flakiness) `test_normalize_plan_names.py` excluded; the 7 new
-  diagnostics tests green. Committed path-scoped `65754d9`; never pushed. Ships in 1.2.1 (not cut yet).
+## Scope
 
-- `run_git_diagnostics` (engine.py:1339) computes `is_dirty = bool(git status --porcelain output)`
-  (:1356) - which INCLUDES untracked files (porcelain marks them with a leading `?? `). It computes
-  `behind` from `git rev-list --left-right --count HEAD...@{u}` (:1393-1404).
-- Proceed-silently guard (:1407): `if not is_dirty and behind == 0: return True`. So ANY dirty state
-  (including untracked-only) OR any behind>0 triggers the interactive menu.
-- The menu (:1436-1439) is STATIC: it always lists "[1] Pull latest changes (git pull --rebase) and
-  proceed / [2] Proceed anyway / [3] Abort", and the empty-input default is "1" (:1447-1448), which
-  runs `git pull --rebase` (:1450-1462). When `behind == 0`, that pull is a no-op at best and
-  confusing at worst; when the dirtiness is untracked-only, there is nothing a rebase interacts with.
-- Non-interactive path (:1425-1428) already prints warnings to stderr and proceeds - unaffected by
-  this change except that untracked-only should not produce a scary warning.
-- No existing test covers `run_git_diagnostics` (verified: no test references it). The fix MUST add one
-  (it would have caught this).
-- Porcelain format (VERIFIED): untracked lines start with `?? `; tracked changes start with a two-char
-  XY status (e.g. ` M`, `M `, `A `, `??` is the only untracked marker). So tracked-dirty vs
-  untracked-only is cheanly separable by counting lines that do NOT start with `??`.
-- House rule: no em dashes in authored Markdown.
+`agent_workflows/engine.py` `run_git_diagnostics` (state detection + the prompt/menu logic,
+:1348-1467) and a new regression test. Docs/DECISIONS. Ships in the 1.2.1 patch ALONGSIDE IPD
+`20260712-aw-install-00-ysuonq-aw-install-missing-git-diagnostics-preflight` (both are install pre-flight bugs); coordinate the two (1837-01's scope fence
+currently says "do not modify run_git_diagnostics" - that carve-out is lifted for THIS IPD, which
+owns the diagnostics logic; 1837-01 still only ROUTES the CLI through it).
 
 ## Proposed changes (ordered, validatable)
 

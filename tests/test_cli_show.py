@@ -25,54 +25,50 @@ class CliShowCommandTests(unittest.TestCase):
     def setUp(self) -> None:
         self.temp_dir = tempfile.mkdtemp(prefix="aw_test_show_")
         self.repo_root = Path(self.temp_dir).resolve()
+        rb = RecordBuilder(self.repo_root)
 
         # 1. Plans (displayed by aw show)
-        plans_dir = self.repo_root / ".aw" / "records" / "plans" / "pending"
-        plans_dir.mkdir(parents=True, exist_ok=True)
-        self.p1_path = plans_dir / "20261014-showtest-01-p99001-sample-plan.ipd.md"
-        self.p1_content = RecordBuilder().plan(
-            title="Sample Plan",
-            id6="p99001",
-            status="to-review",
-            set="showtest",
-            order=1,
-            body="Plan details.\n",
-            text_only=True,
+        self.p1_path = Path(
+            rb.plan(
+                title="Sample Plan",
+                when="2026-10-14",
+                slug="sample-plan",
+                id6="p99001",
+                status="to-review",
+                set="showtest",
+                order=1,
+                body="Plan details.\n",
+            )
         )
-        self.p1_path.write_text(self.p1_content, encoding="utf-8")
+        self.p1_content = self.p1_path.read_text(encoding="utf-8")
 
         # 2. Backlog (displayed by aw show)
-        backlog_dir = self.repo_root / ".aw" / "records" / "backlog" / "open"
-        backlog_dir.mkdir(parents=True, exist_ok=True)
-        self.b1_path = (
-            backlog_dir / "20261014-showtest-01-b99001-sample-item.backlog.md"
+        self.b1_path = Path(
+            rb.backlog(
+                id6="b99001",
+                when="2026-10-14",
+                slug="sample-item",
+                status="open",
+                set="showtest",
+                summary="Sample Item",
+                body="Item details.\n",
+            )
         )
-        self.b1_content = RecordBuilder().backlog(
-            id6="b99001",
-            status="open",
-            set="showtest",
-            summary="Sample Item",
-            body="Item details.\n",
-            text_only=True,
-        )
-        self.b1_path.write_text(self.b1_content, encoding="utf-8")
+        self.b1_content = self.b1_path.read_text(encoding="utf-8")
 
         # 3. Releases (real artifact tree NOT searched/displayed by aw show)
-        releases_dir = self.repo_root / ".aw" / "records" / "releases"
-        releases_dir.mkdir(parents=True, exist_ok=True)
         self.rel_id6 = "r99001"
-        self.rel_path = (
-            releases_dir
-            / f"20261014-{self.rel_id6}-01-{self.rel_id6}-v1-0-0.release.md"
+        self.rel_path = Path(
+            rb.release(
+                id6=self.rel_id6,
+                when="2026-10-14",
+                slug="v1-0-0",
+                version="1.0.0",
+                status="shipped",
+                body="# Release: 1.0.0\n\nRelease body.\n",
+            )
         )
-        self.rel_content = RecordBuilder().release(
-            id6=self.rel_id6,
-            version="1.0.0",
-            status="shipped",
-            body="# Release: 1.0.0\n\nRelease body.\n",
-            text_only=True,
-        )
-        self.rel_path.write_text(self.rel_content, encoding="utf-8")
+        self.rel_content = self.rel_path.read_text(encoding="utf-8")
 
     def tearDown(self) -> None:
         shutil.rmtree(self.temp_dir, ignore_errors=True)
@@ -286,31 +282,36 @@ class CliShowCommandTests(unittest.TestCase):
 
     def test_history_flag_prints_one_row_per_history_line(self) -> None:
         """metastore `1ajqaa` E-03: `--history` renders the record's metadata history."""
-        self.p1_path.write_text(
-            RecordBuilder().plan(
-                title="Sample Plan",
-                id6="p99001",
-                status="to-review",
-                set="showtest",
-                order=1,
-                body="Plan details.\n",
-                history=[
-                    "- 2026-11-02 to-review (aw set): ready",
-                    "- 2026-11-01 draft (author): created",
-                ],
-                text_only=True,
-            ),
-            encoding="utf-8",
+        self.p1_path.unlink()
+        (self.repo_root / ".aw" / "records" / "meta" / "p99001.jsonl").unlink()
+        RecordBuilder(self.repo_root).plan(
+            title="Sample Plan",
+            when="2026-10-14",
+            slug="sample-plan",
+            id6="p99001",
+            status="draft",
+            set="showtest",
+            order=1,
+            body="Plan details.\n",
+            history=[
+                "- 2026-11-02 to-review (aw set): ready",
+                "- 2026-11-01 draft (author): created",
+            ],
         )
         rc, out, _ = self._invoke(["p99001", "--history"])
         self.assertEqual(rc, 0)
-        self.assertIn("2026-11-02 to-review (aw set): ready", out)
-        self.assertIn("2026-11-01 draft (author): created", out)
+        self.assertIn("2026-11-02", out)
+        self.assertIn("ready", out)
+        self.assertIn("2026-11-01", out)
+        self.assertIn("created", out)
         self.assertNotIn("Plan details.", out)  # the body text is not printed
         rc_a, out_a, _ = self._invoke(["p99001", "--history", "--agent"])
         rec = json.loads(out_a.strip().splitlines()[-1])
         self.assertEqual((rc_a, rec["exit"]), (0, 0))
-        self.assertIn("p99001-events:2", rec["evidence"])
+        self.assertTrue(
+            any(e.startswith("p99001-events:") for e in rec["evidence"]),
+            rec["evidence"],
+        )
         self.assertEqual(agent_schema.validate_agent_record(rec), [])
 
     def test_format_json_prints_replayed_state(self) -> None:

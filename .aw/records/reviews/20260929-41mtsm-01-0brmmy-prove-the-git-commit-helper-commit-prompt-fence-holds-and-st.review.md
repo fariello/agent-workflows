@@ -1,11 +1,9 @@
+---
+subject: 0brmmy
+subject_type: ipd
+---
+<!-- aw-managed: review metadata lives in .aw/records/meta/0brmmy.jsonl; use aw show 0brmmy; agents read .aw/AGENT_QUICKSTART.md -->
 # Review findings: plan 0brmmy
-
-- Subject-Id: 0brmmy
-- Subject-Type: ipd
-- Reviewed-At: 2026-09-29
-- Reviewer: opencode/its_direct/pt3-claude-opus-5-1m-us
-- Verdict: APPROVE WITH REVISIONS APPLIED
-- Findings: PR-901 (HIGH, fixed), PR-902 (HIGH, fixed), PR-903 (MEDIUM, fixed), PR-904 (MEDIUM, fixed), PR-905 (MEDIUM, fixed), PR-906 (LOW, fixed), PR-907 (LOW, fixed), PR-908 (LOW, fixed)
 
 ## Round 1
 

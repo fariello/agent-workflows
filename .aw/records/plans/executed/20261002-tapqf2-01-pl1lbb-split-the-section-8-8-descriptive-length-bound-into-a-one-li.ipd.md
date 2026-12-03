@@ -1,30 +1,17 @@
+---
+id: pl1lbb
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/pl1lbb.jsonl; use `aw show pl1lbb`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Split the Section 8.8 descriptive length bound into a one-line class and a prose class, and enforce it at the write path
 
-- Date: 2026-10-02
-- Kind: child
-- Concern: Spec `attention-registry-and-cross-tree-status` Section 8.8 declares that "Every descriptive field is a single logical line with a defined maximum length" and that "Over-length values are a contract violation", and F10 makes such a violation a stable named `--check` failure. `attention_contract.MAX_DESCRIPTIVE_LEN` sets that maximum at 300 for EVERY descriptive field, and backlog `tapqf2` reports the bound is corpus-violating. Measured in this lane it is worse than reported: the bound is violated by 1976 of the 2561 live `- Scope:`/`- Concern:`/`- Question:` values (77.2 percent), and the violation is already LIVE rather than latent, because plan `ynhst5` shipped the bound into `specs.validate_spec` for `- Scope:` and a conforming-at-the-time corpus has since drifted. `main` is RED today on two fail-closed CI steps (`aw specs check` and `aw attention --check`, both exit 1) and on one default-suite test, all three from a single committed spec whose `- Scope:` is 343 chars. The same bound also DEADLOCKS the lifecycle: `specs.run_set` re-validates prospective text and refuses a nonconforming result, so an over-length spec cannot be transitioned even to fix itself.
-- Scope: Split the one bound into two measured classes in `attention_contract` (a 300-char ONE-LINE class for `Summary`/`Gate-Summary`/`Title`/evidence fields, unchanged; a new prose class for the multi-sentence `- Scope:`/`- Concern:`/`- Question:` fields), repoint the two `specs.validate_spec` prose judgements at the prose bound, close the write-path hole in `specs.run_new` that let the red spec be authored, and add the hostile-string tests. EXCLUDES a grandfather cutover tier (route (a), refused with reasons below), EXCLUDES raising the single bound for all fields (route (b)), EXCLUDES touching the plans tree's `- Concern:`/`- Scope:` which no checker judges today, and EXCLUDES the renderer escaping that plan `qpw45x` owns.
-- Scope-Paths: agent_workflows/attention_contract.py, agent_workflows/specs.py, tests/test_descriptive_length_classes.py, tests/test_specs_releases_unsafe_field.py, tests/test_specs_releases_descriptive_safety.py, .aw/records/specs/implemented/20260808-1945-01-attention-registry-and-cross-tree-status.spec.md, CHANGELOG.md
-- Item-Dependencies: none
-- Status: executed
-- Readiness: go-pending-approval
-- Work-Kind: chore
-- Priority: low
-- From-Backlog: tapqf2
-- Set: tapqf2
-- Order: 1
-- Highest E allocated: 06
-- Author: opencode its_direct/pt3-claude-opus-5-1m-us
-- Id: pl1lbb
+## Concern
 
-## Workflow history
-- 2026-10-07 executed (aw agy run model=Gemini-3.8-Flash-High): aw agy run self-finalize: pl1lbb verified (set tapqf2, attempt 1).
-- 2026-10-03 approved (aw set): status set to approved
-- 2026-10-02 reviewed (opencode/its_direct/pt3-claude-opus-5.5-1m-us): plan-review: APPROVE WITH REVISIONS APPLIED; readiness go-pending-approval
+Spec `attention-registry-and-cross-tree-status` Section 8.8 declares that "Every descriptive field is a single logical line with a defined maximum length" and that "Over-length values are a contract violation", and F10 makes such a violation a stable named `--check` failure. `attention_contract.MAX_DESCRIPTIVE_LEN` sets that maximum at 300 for EVERY descriptive field, and backlog `tapqf2` reports the bound is corpus-violating. Measured in this lane it is worse than reported: the bound is violated by 1976 of the 2561 live `- Scope:`/`- Concern:`/`- Question:` values (77.2 percent), and the violation is already LIVE rather than latent, because plan `ynhst5` shipped the bound into `specs.validate_spec` for `- Scope:` and a conforming-at-the-time corpus has since drifted. `main` is RED today on two fail-closed CI steps (`aw specs check` and `aw attention --check`, both exit 1) and on one default-suite test, all three from a single committed spec whose `- Scope:` is 343 chars. The same bound also DEADLOCKS the lifecycle: `specs.run_set` re-validates prospective text and refuses a nonconforming result, so an over-length spec cannot be transitioned even to fix itself.
 
-- 2026-10-02 /plan-review (opencode/its_direct/pt3-claude-opus-5.5-1m-us): APPROVE WITH REVISIONS APPLIED; PR-001, PR-002, PR-003, PR-004, PR-005, PR-006, PR-007. Readiness go-pending-approval. OQ-02 resolved (keep chore; gate lives on `6bolin`). Re-measured at HEAD `033d50385`: `specs check`, `attention --check --agent`, `check specs` all exit 1 on `89xjll` (343-char Scope, the only spec Scope over 300 of 24).
-- 2026-10-02 to-review (opencode its_direct/pt3-claude-opus-5-1m-us): Authored from backlog `tapqf2`. The item left the route open among (a) a grandfather cutover tier, (b) raising the bound, and (c) write-path-only enforcement; all three are RESOLVED from repository evidence rather than deferred, and the chosen design is none of them verbatim (see OQ-01). Authoring also corrected the item's own measurement and found a defect STRICTLY WORSE than the one it reports: the item says enforcing the bound "would fail `aw check` on a clean checkout", describing a hypothetical, but the bound is ALREADY enforced for spec `- Scope:` by plan `ynhst5` and `main` is ALREADY red on two fail-closed CI steps plus one default-suite test (F-03). That makes this a live breakage rather than the latent-debt `chore` the item assumed; the Work-Kind question is raised for the reviewer at OQ-02 rather than decided here.
-- 2026-10-02 draft (opencode its_direct/pt3-claude-opus-5-1m-us): created.
+## Scope
+
+Split the one bound into two measured classes in `attention_contract` (a 300-char ONE-LINE class for `Summary`/`Gate-Summary`/`Title`/evidence fields, unchanged; a new prose class for the multi-sentence `- Scope:`/`- Concern:`/`- Question:` fields), repoint the two `specs.validate_spec` prose judgements at the prose bound, close the write-path hole in `specs.run_new` that let the red spec be authored, and add the hostile-string tests. EXCLUDES a grandfather cutover tier (route (a), refused with reasons below), EXCLUDES raising the single bound for all fields (route (b)), EXCLUDES touching the plans tree's `- Concern:`/`- Scope:` which no checker judges today, and EXCLUDES the renderer escaping that plan `qpw45x` owns.
 
 ## Goal
 
@@ -138,7 +125,7 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
 
 ## Spec / documentation sync
 
-- `.aw/records/specs/implemented/20260808-1945-01-attention-registry-and-cross-tree-status.spec.md` Section 8.8 and F10 are AMENDED by E-06, and the path is declared in `- Scope-Paths:` so both runners announce the spec edit before the run starts and reconcile it at the end.
+- `.aw/records/specs/implemented/20260808-9143a1-01-9143a1-attention-registry-and-cross-tree-status.spec.md` Section 8.8 and F10 are AMENDED by E-06, and the path is declared in `- Scope-Paths:` so both runners announce the spec edit before the run starts and reconcile it at the end.
 - WHY the amendment is necessary rather than optional: Section 8.8's "a defined maximum length" and F10's "length-bounded" read today as ONE bound for all descriptive fields, and that reading is what `MAX_DESCRIPTIVE_LEN` implements. Leaving the spec untouched while shipping two bounds would leave the contract asserting a uniformity the code no longer has, and would leave the next reader to conclude that the 1976 over-length prose values are violations. The spec is `Status: implemented`, so the amendment keeps it true of the shipped code.
 - The spec carries NO `- Id:` (it is a pre-cutover `YYYYMMDD-HHMM-NN-<slug>.spec.md` legacy name, grandfathered). This plan does NOT rename or id6-convert it: that is an unrelated change to a path it must edit, and bundling it would obscure the amendment.
 

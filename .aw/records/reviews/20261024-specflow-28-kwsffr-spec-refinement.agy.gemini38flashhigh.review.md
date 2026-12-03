@@ -1,13 +1,16 @@
+---
+subject: 18hh1u
+subject_type: spec
+ref: kwsffr
+---
+<!-- aw-managed: review metadata lives in .aw/records/meta/18hh1u.jsonl; use aw show 18hh1u; agents read .aw/AGENT_QUICKSTART.md -->
 # Review: Configurable Spec and Research Synthesis Design Refinement (Iteration 23)
 
-- Subject-Id: 18hh1u
-- Subject-Type: spec
-- Reviewed-At: 2026-10-25
-- Reviewer: agy/gemini38flashhigh
-- Verdict: REVIEWED - MATERIAL CHANGES APPLIED
-- Audited-Scope: [FR-01..FR-37, AT-01..AT-76, Decisions 01..14, Sections 1..13, 4 Mermaid diagrams, Flowcharts 7.1 and 7.2, State Diagram 7.3, Table 3.4, Table 6.1, Table 6.2, Worked Inventories 1..4]
-
 This is a design-refinement record produced by prompt `jsgs0f` (refinement prompt). It is not a `/spec-review` attestation and grants no approval.
+
+## Audited-Scope
+
+[FR-01..FR-37, AT-01..AT-76, Decisions 01..14, Sections 1..13, 4 Mermaid diagrams, Flowcharts 7.1 and 7.2, State Diagram 7.3, Table 3.4, Table 6.1, Table 6.2, Worked Inventories 1..4]
 
 ## Round 23
 

@@ -5,7 +5,7 @@ data + validators only; it contains no scanner, no CLI, and no writer (those are
 stdlib-only and Python 3.9 compatible (D46).
 
 It freezes the design of the approved spec
-``.agents/docs/specs/20260808-1945-01-attention-registry-and-cross-tree-status.spec.md``:
+``.agents/docs/specs/20260808-9143a1-01-9143a1-attention-registry-and-cross-tree-status.spec.md``:
 
 - Section 6: the five-value attention-class enum + the PURE, TOTAL per-tree ``class_of`` mapping.
 - Section 6/8.6: the tree POLICY inventory (each tree tracked-with-owner+mapping or excluded-with-reason).
@@ -235,7 +235,7 @@ TREE_POLICY: Tuple[TreePolicy, ...] = (
         "release records (ship-gate anchors); tracked lifecycle planned/blocked/shipped (awrelease)",
     ),
     # durablecapture-02 (`m867ox`) E-03: `reviews` was the only consequential tree that was ABSENT
-    # from this inventory rather than DECIDED, which spec 20260808-1945-01 Section 8.6 calls a
+    # from this inventory rather than DECIDED, which spec 20260808-9143a1-01 Section 8.6 calls a
     # violation ("every known tree is `tracked` ... or `excluded` (with rationale)"). It is EXCLUDED,
     # and the reason is decisive rather than a preference:
     #
@@ -273,7 +273,7 @@ def is_nonartifact_name(name: str) -> bool:
     than flagged. Kept deliberately narrow and name-based so it is predictable."""
 
     lower = name.lower()
-    if name in ("README.md", "INDEX.md", "INDEX.json", "STATUS.md"):
+    if name == "README.md":
         return True
     if lower.endswith("-template.md") or lower.endswith("-index.md"):
         return True
@@ -364,7 +364,7 @@ _PROMPT_PIPELINE_MAP: Dict[str, str] = {
 # redundant with the backlog tier and its scan stamped `.aw/state/` on read. The one reminder it held
 # (setup-repo) is now the derived `.aw/setup-repo-needed.md` marker, not an attention tree.
 
-# Backlog (attention-visible backlog tier; spec 20260813-1833-01). open -> ready (committed,
+# Backlog (attention-visible backlog tier; spec 20260813-ngidsa-01). open -> ready (committed,
 # actionable), blocked -> blocked (committed but gated; carries a typed Gate-Kind/Gate-Ref),
 # parked -> parked (uncommitted "maybe"; auto-hidden from the default board), done -> done.
 # bklgrad Order 01 (v58bvy) E-02: graduated -> ACTIVE. The item's design was handed off to a

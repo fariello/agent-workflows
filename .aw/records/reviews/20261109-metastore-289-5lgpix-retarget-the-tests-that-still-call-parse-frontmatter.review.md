@@ -1,10 +1,9 @@
+---
+subject: 5lgpix
+subject_type: ipd
+---
+<!-- aw-managed: review metadata lives in .aw/records/meta/5lgpix.jsonl; use aw show 5lgpix; agents read .aw/AGENT_QUICKSTART.md -->
 # Review findings: plan 5lgpix
-
-- Subject-Id: 5lgpix
-- Subject-Type: ipd
-- Reviewed-At: 2026-11-14
-- Reviewer: antigravity/gemini
-- Verdict: APPROVE WITH REVISIONS APPLIED
 
 ## Round 1
 

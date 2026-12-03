@@ -1,29 +1,17 @@
+---
+id: ev7t1w
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/ev7t1w.jsonl; use `aw show ev7t1w`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Retire or repoint the dangling test citations in the non-runner shipped modules
 
-- Date: 2026-10-11
-- Kind: child
-- Concern: Seventeen non-runner modules under `agent_workflows/` carry 27 comment/docstring citations of test files that commit `19313eed` deleted, that do not exist at HEAD, that no sibling plan owns, and whose surrounding prose (3 lines either side) does not already name `19313eed`. Several are load-bearing claims that a property is guarded (`check_engine.check_spec_review_attestation` names an "anti-duplication guard ... enforces its absence"; `plan_readiness.approval_refusals` names "an explicit anti-fork guard test"; `plans` names its "repo drift-guard test"). Measured at authoring HEAD `8538be828` with the Set measurement command over the 17 files in Scope-Paths: `UNRETIRED 27`.
-- Scope: IN: comment and docstring prose at the 27 sites in Findings, each dispositioned REPOINT, RETIRE-PIN or RETIRE-UNGUARDED (definitions in sibling `9rthek` Project conventions), preserving each comment's design reason. Three sites (S-02, S-03, S-07) already describe their test in the past tense without naming the commit; they are brought to the same form by naming `19313eed`. OUT: any executable change; restoring any test; `tools/lost_guard_census.py` (its two hits are classifier fixtures that read deleted blobs via `git show 19313eed^:...`/`80db6750c^:...`, which is correct usage and not a citation, see F-01); the `ipd_lifecycle._run_record_committed_paths` incident narrative naming `tests/test_orchestrator_probe_cache.py` as a path a past plan declared (F-02: accurate history, not a guard claim); filing backlog (Order 04 `ellenm`).
-- Scope-Paths: agent_workflows/artifact_core.py, agent_workflows/artifact_naming.py, agent_workflows/artifact_types.py, agent_workflows/attention.py, agent_workflows/check_engine.py, agent_workflows/cli.py, agent_workflows/ipd_lifecycle.py, agent_workflows/lane_containment.py, agent_workflows/plan_readiness.py, agent_workflows/plans.py, agent_workflows/prompts.py, agent_workflows/pwatch.py, agent_workflows/render_stream.py, agent_workflows/run_cli.py, agent_workflows/runner_profile_wizard.py, agent_workflows/selectors.py, agent_workflows/work_cmd.py, .aw/records/plans/pending/20261011-iosmvn-03-ev7t1w-retire-or-repoint-the-dangling-test-citations-in-the-non-run.ipd.md
-- Item-Dependencies: none
-- Status: executed
-- Readiness: go-pending-approval
-- Work-Kind: chore
-- Priority: low
-- From-Backlog: iosmvn
-- Set: iosmvn
-- Order: 3
-- Highest E allocated: 04
-- Author: opencode its_direct/pt3-claude-opus-5.5-1m-us
-- Id: ev7t1w
+## Concern
 
-## Workflow history
-- 2026-10-13 executed (aw agy run model=Gemini-3.8-Flash-High): aw agy run self-finalize: ev7t1w verified (set iosmvn, attempt 1).
-- 2026-10-13 approved (aw set): status set to approved
-- 2026-10-13 reviewed (opencode its_direct/pt3-claude-opus-5.5-1m-us): /plan-review: APPROVE WITH REVISIONS APPLIED; PR-001..PR-005 fixed.
+Seventeen non-runner modules under `agent_workflows/` carry 27 comment/docstring citations of test files that commit `19313eed` deleted, that do not exist at HEAD, that no sibling plan owns, and whose surrounding prose (3 lines either side) does not already name `19313eed`. Several are load-bearing claims that a property is guarded (`check_engine.check_spec_review_attestation` names an "anti-duplication guard ... enforces its absence"; `plan_readiness.approval_refusals` names "an explicit anti-fork guard test"; `plans` names its "repo drift-guard test"). Measured at authoring HEAD `8538be828` with the Set measurement command over the 17 files in Scope-Paths: `UNRETIRED 27`.
 
-- 2026-10-12 draft (opencode its_direct/pt3-claude-opus-5.5-1m-us): created.
-- 2026-10-12 to-review (opencode its_direct/pt3-claude-opus-5.5-1m-us): authored review-ready from backlog `iosmvn`; 27 sites measured at HEAD `8538be828`.
+## Scope
+
+IN: comment and docstring prose at the 27 sites in Findings, each dispositioned REPOINT, RETIRE-PIN or RETIRE-UNGUARDED (definitions in sibling `9rthek` Project conventions), preserving each comment's design reason. Three sites (S-02, S-03, S-07) already describe their test in the past tense without naming the commit; they are brought to the same form by naming `19313eed`. OUT: any executable change; restoring any test; `tools/lost_guard_census.py` (its two hits are classifier fixtures that read deleted blobs via `git show 19313eed^:...`/`80db6750c^:...`, which is correct usage and not a citation, see F-01); the `ipd_lifecycle._run_record_committed_paths` incident narrative naming `tests/test_orchestrator_probe_cache.py` as a path a past plan declared (F-02: accurate history, not a guard claim); filing backlog (Order 04 `ellenm`).
 
 ## Goal
 

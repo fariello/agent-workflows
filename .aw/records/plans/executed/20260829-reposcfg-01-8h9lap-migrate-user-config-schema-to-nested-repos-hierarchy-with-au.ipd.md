@@ -1,26 +1,17 @@
+---
+id: 8h9lap
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/8h9lap.jsonl; use `aw show 8h9lap`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Migrate user config schema to nested repos hierarchy with automatic migration
 
-- Date: 2026-08-29
-- Kind: child
-- Concern: User configuration schema organization and migration to nested repos hierarchy without alias bloat.
-- Scope: Refactor the user config schema in config.py to nest repository settings under repos (repos.search, repos.installed, repos.exclude, repos.ignore); bump config_version to 2 with a version-aware migrate() and a forward-compatibility guard so a newer config is never silently emptied; update accessors and every real call site in cli.py and project_context.py; keep the aw.agent/v1 status payload keys stable; sync the governing spec and CHANGELOG; update every affected test file.
-- Scope-Paths: agent_workflows/config.py, agent_workflows/cli.py, agent_workflows/project_context.py, .aw/records/specs/20260706-0000-01-pip-distribution-and-multi-repo-setup.spec.md, CHANGELOG.md, tests/test_config.py, tests/test_cli.py, tests/test_exclude_include_status.py, tests/test_exclude_guard.py, tests/test_installer.py, tests/test_empty_state_ux.py, tests/test_json_and_exitcodes.py
-- Item-Dependencies: none
-- Status: executed
-- Set: reposcfg
-- Order: 1
-- Highest E allocated: 14
-- Author: antigravity
-- Id: 8h9lap
+## Concern
 
-## Workflow history
-- 2026-08-30 executed (opencode its_direct/pt3-claude-opus-5-1m-us): nested repos.* user config schema (config_version 2) with shape-driven idempotent migration, fail-closed downgrade guard, is_configured() truthiness fix, actionable bare-repos break, call sites and spec/CHANGELOG synced; V-01..V-14 verified with pasted evidence; 19 pre-existing suite failures proven identical to baseline d4d265b (3239 -> 3270 passing) [Scope reconciliation - in-scope-unmodified .aw/records/specs/20260706-0000-01-pip-distribution-and-multi-repo-setup.spec.md: modified-in-commit-6734160a-before-begin-receipt-base; in-scope-unmodified CHANGELOG.md: modified-in-commit-6734160a-before-begin-receipt-base; in-scope-unmodified agent_workflows/cli.py: modified-in-commit-6734160a-before-begin-receipt-base; in-scope-unmodified agent_workflows/config.py: modified-in-commit-6734160a-before-begin-receipt-base; in-scope-unmodified agent_workflows/project_context.py: modified-in-commit-6734160a-before-begin-receipt-base; in-scope-unmodified tests/test_cli.py: modified-in-commit-6734160a-before-begin-receipt-base; in-scope-unmodified tests/test_config.py: modified-in-commit-6734160a-before-begin-receipt-base; in-scope-unmodified tests/test_empty_state_ux.py: modified-in-commit-6734160a-before-begin-receipt-base; in-scope-unmodified tests/test_exclude_guard.py: modified-in-commit-6734160a-before-begin-receipt-base; in-scope-unmodified tests/test_exclude_include_status.py: modified-in-commit-6734160a-before-begin-receipt-base; in-scope-unmodified tests/test_installer.py: modified-in-commit-6734160a-before-begin-receipt-base; in-scope-unmodified tests/test_json_and_exitcodes.py: deliberately-unmodified-payload-stability-guard-see-V-08]
-- 2026-08-30 approved (aw set): status set to approved
+User configuration schema organization and migration to nested repos hierarchy without alias bloat.
 
-- 2026-08-29 draft (antigravity): created.
-- 2026-08-29 to-review (antigravity): authored complete plan.
-- 2026-08-30 /plan-review (opencode/its_direct/pt3-claude-opus-5-1m-us): APPROVE WITH REVISIONS APPLIED; PR-001..PR-012 fixed in place (config_version 2 + downgrade guard, is_configured() dict trap, repos type change breaking `aw config add ... to repos`, real call-site inventory replacing the wrong doctor.py/discovery.py scope, agent-payload key stability, spec/CHANGELOG sync, E-01/E-02 split into right-sized items, V-items given concrete pasted evidence).
-- 2026-08-30 reviewed (aw set): status set to reviewed
+## Scope
+
+Refactor the user config schema in config.py to nest repository settings under repos (repos.search, repos.installed, repos.exclude, repos.ignore); bump config_version to 2 with a version-aware migrate() and a forward-compatibility guard so a newer config is never silently emptied; update accessors and every real call site in cli.py and project_context.py; keep the aw.agent/v1 status payload keys stable; sync the governing spec and CHANGELOG; update every affected test file.
 
 ## Goal
 
@@ -105,7 +96,7 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
 
 - [x] E-11 Sync the governing spec and the module docstring.
   - Depends on: E-02
-  - Expected outcome: the schema is NORMATIVELY specified in `.aw/records/specs/20260706-0000-01-pip-distribution-and-multi-repo-setup.spec.md:275-278` (`Status: implemented`), which literally states `{config_version:1, search_roots:[...], repos:[...], ignore:[...], defaults:{...}}`. That spec is amended (or superseded by an addendum recording the v2 schema) so it does not contradict the code, per the plan-review requirement that a behavior/schema change carries spec sync. The `config.py` module docstring (`agent_workflows/config.py:8-27`) shows the v2 nested example while keeping the `ignore` vs `exclude` distinction it documents today.
+  - Expected outcome: the schema is NORMATIVELY specified in `.aw/records/specs/20260706-s28026-01-s28026-pip-distribution-and-multi-repo-setup.spec.md:275-278` (`Status: implemented`), which literally states `{config_version:1, search_roots:[...], repos:[...], ignore:[...], defaults:{...}}`. That spec is amended (or superseded by an addendum recording the v2 schema) so it does not contradict the code, per the plan-review requirement that a behavior/schema change carries spec sync. The `config.py` module docstring (`agent_workflows/config.py:8-27`) shows the v2 nested example while keeping the `ignore` vs `exclude` distinction it documents today.
   - Execution state: performed
 
 - [x] E-12 Record the breaking change in `CHANGELOG.md`.
@@ -149,7 +140,7 @@ Findings added during plan review (each verified against the code, not assumed):
 - **The original Scope-Paths were wrong in both directions.** `discovery.py` never imports `config` (it takes `ignore=`/`exclude=` as arguments, `agent_workflows/discovery.py:111-134`) and `doctor.py` has no user-config repo-key references, so neither needs editing; meanwhile `project_context.py` (untouched by the original plan) reads `repos` raw and would be affected. Similarly `tests/test_discovery.py` and `tests/test_cli_help_and_errors.py` have zero flat-key hits, while `test_cli.py`, `test_exclude_include_status.py`, `test_exclude_guard.py`, `test_empty_state_ux.py`, and `test_installer.py` do. Corrected in E-07/E-09/E-14.
 - **`repos` would carry two incompatible meanings.** `project_context.py:477-480` treats a dict-valued `repos` as a per-repo settings mapping keyed by absolute repo path. The nested schema makes `repos` a dict of `search`/`installed`/`exclude`/`ignore`. It does not crash (verified: yields `{}`), so the collision is silent. E-09 disambiguates it.
 - **The wire format must not move with the disk format.** `aw status` publishes `search_roots` and `repos_configured` in its payload (`agent_workflows/cli.py:5004-5005`); `docs/cli-output-contract.md:153-155` makes any breaking field-semantics change an `aw.agent/v2` matter. E-08 pins these names and `tests/test_json_and_exitcodes.py:37` is kept as the guard.
-- **A normative spec contradicts the change.** The schema is specified as v1 flat in `.aw/records/specs/20260706-0000-01-pip-distribution-and-multi-repo-setup.spec.md:275-278`, whose `Status:` is `implemented`. E-11 syncs it so the spec does not silently become false.
+- **A normative spec contradicts the change.** The schema is specified as v1 flat in `.aw/records/specs/20260706-s28026-01-s28026-pip-distribution-and-multi-repo-setup.spec.md:275-278`, whose `Status:` is `implemented`. E-11 syncs it so the spec does not silently become false.
 - **`_ALLOWED_TOP_KEYS` is dead code.** Declared at `agent_workflows/config.py:44-54` and referenced nowhere else (repo-wide grep); `normalize()` enforces the allowlist implicitly by rebuilding from `default_config()`. E-01 requires wiring or deleting it rather than adding a second unused constant beside it.
 - **Migration must be shape-driven and idempotent.** Deciding by `config_version` alone would skip a hand-edited file with a stale version, and re-applying legacy keys over already-nested values could clobber them. E-02 fixes migration on shape and honors a legacy key only when its nested counterpart is absent.
 
@@ -230,7 +221,7 @@ Validation-safety rule: every command above that can WRITE config MUST run with 
 
 ## Spec / documentation sync
 
-- `.aw/records/specs/20260706-0000-01-pip-distribution-and-multi-repo-setup.spec.md:275-278` amended: it currently specifies the flat v1 schema normatively and carries `Status: implemented`, so leaving it untouched would make an approved spec false. (E-11)
+- `.aw/records/specs/20260706-s28026-01-s28026-pip-distribution-and-multi-repo-setup.spec.md:275-278` amended: it currently specifies the flat v1 schema normatively and carries `Status: implemented`, so leaving it untouched would make an approved spec false. (E-11)
 - `CHANGELOG.md` gains a `Changed (BREAKING)` entry under `2.0.0 (pending)`, in user-facing prose with no em or en dashes per `CONTRIBUTING.md:142`. (E-12)
 - Module docstring in `agent_workflows/config.py:8-27` shows the v2 nested schema, preserving the documented `ignore` vs `exclude` distinction. (E-11)
 - CLI help epilog and per-argument examples in `agent_workflows/cli.py:2288-2371` updated to `repos.*`. (E-10)

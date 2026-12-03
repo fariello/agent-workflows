@@ -44,19 +44,17 @@ class ExplicitDirSubdirResolutionTests(unittest.TestCase):
 
         # 1. Real AW project with an open backlog item and git initialized
         self.real_proj = self.fix_root / "real_project"
-        backlog_open = self.real_proj / ".aw" / "records" / "backlog" / "open"
-        backlog_open.mkdir(parents=True)
-        (backlog_open / "20261001-ci9kx2-01-abc123-test.backlog.md").write_text(
-            RecordBuilder().backlog(
-                id6="abc123",
-                status="open",
-                when="2026-10-01",
-                work_kind="feature",
-                priority="low",
-                summary="Test item",
-                body="## Description\nTest backlog item",
-                text_only=True,
-            )
+        RecordBuilder(self.real_proj).backlog(
+            id6="abc123",
+            set="ci9kx2",
+            order=1,
+            slug="test",
+            status="open",
+            when="2026-10-01",
+            work_kind="feature",
+            priority="low",
+            summary="Test item",
+            body="## Description\nTest backlog item",
         )
         subprocess.run(
             ["git", "init", str(self.real_proj)], check=True, capture_output=True

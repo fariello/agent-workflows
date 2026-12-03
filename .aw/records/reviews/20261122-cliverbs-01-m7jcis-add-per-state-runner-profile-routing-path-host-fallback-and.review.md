@@ -1,10 +1,9 @@
+---
+subject: m7jcis
+subject_type: ipd
+---
+<!-- aw-managed: review metadata lives in .aw/records/meta/m7jcis.jsonl; use aw show m7jcis; agents read .aw/AGENT_QUICKSTART.md -->
 # Review findings: ipd m7jcis
-
-- Subject-Id: m7jcis
-- Subject-Type: ipd
-- Reviewed-At: 2026-11-24
-- Reviewer: uri/its_direct/pt3-claude-opus-5.5-1m-us
-- Verdict: APPROVE WITH REVISIONS APPLIED
 
 ## Round 1
 

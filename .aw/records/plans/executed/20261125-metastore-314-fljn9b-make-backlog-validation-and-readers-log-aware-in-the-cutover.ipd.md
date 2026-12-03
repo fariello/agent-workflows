@@ -1,38 +1,19 @@
+---
+id: fljn9b
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/fljn9b.jsonl; use `aw show fljn9b`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Make backlog validation and readers log-aware in the cutover code patch
-
-- Date: 2026-11-25
-- Kind: child
-- Concern: Backlog `ldfefd` (metastore cutover test conversion; recorded in batch A plan `cugg3w` F-05 and OQ-01, split per maintainer answer to `run-20261126T020242Z-3080634` question `04-cugg3w-a1-backlog-log-aware-gap`, plus the writing-standard pointer fix from `psm9ac` question `05-psm9ac-a1-batch-b-production-log-aware-gaps`): inside `.aw/system/cutover/metastore-code.cutover.patch`, `agent_workflows/backlog.py::run_new` and `agent_workflows/backlog.py::run_note` already write post-cutover log-format backlog records whose `.backlog.md` file holds only the two-key YAML mirror (`id`, `status`) while `priority`, `work_kind`, `set`, `summary`, `short_description`, gates, release exemptions, close evidence, and history live in `.aw/records/meta/<id6>.jsonl`. However, `backlog.validate_item`, `backlog.run_check`, `backlog.find_duplicate_candidates_in_items`, and `backlog.item_from_text` callers (`existing_backlog_ids`, `blocks_release_of_item`, `find_item`, `find_duplicate_candidates`, `run_new`'s duplicate scan, `agent_workflows/check_engine.py::check_content`, `agent_workflows/runner_shared.py::enforce_freeze_time_refusal` and `perform_coordinator_proposal_file`, and `agent_workflows/set_records.py::promote_question_to_backlog` and `close_on_answer`) were not updated to read companion logs, and removing `artifact_meta.render_legacy` dropped `core.writing_standard_pointer("backlog item")` from `backlog.run_new`. Probing `backlog.validate_item` on a conformant post-cutover backlog item produces 5 false-positive errors (`backlog.priority-invalid`, `backlog.kind-invalid`, `backlog.set-missing`, `backlog.summary-missing`, `backlog.history-empty`), blocking `tests/test_backlog.py` in `cugg3w` and 13 sibling `tests/test_backlog_*.py` modules.
-- Scope: In an isolated scratch worktree with both cutover patches applied (including prerequisite plans `hdwqex`, `89mtbl`, and `nv3upa`), make `agent_workflows/backlog.py` (`item_from_state`, `validate_item_state`, `validate_item`, `run_check`, `run_note`, `existing_backlog_ids`, `blocks_release_of_item`, `find_item`, `find_duplicate_candidates`, `find_duplicate_candidates_in_items`, and `run_new`'s duplicate scan and writing-standard pointer) and its production callers (`agent_workflows/check_engine.py::check_content`, `agent_workflows/runner_shared.py::enforce_freeze_time_refusal` and `perform_coordinator_proposal_file`, and `agent_workflows/set_records.py::promote_question_to_backlog` and `close_on_answer`) log-aware while keeping legacy bullet-format parity intact. Add and pass a core behavioral test module `tests/test_backlog_log_format.py` in the scratch worktree, and regenerate `.aw/system/cutover/metastore-code.cutover.patch`. Make no live code changes outside the cutover code patch.
-- Scope-Paths: .aw/records/plans/pending/20261125-metastore-314-fljn9b-make-backlog-validation-and-readers-log-aware-in-the-cutover.ipd.md, .aw/system/cutover/metastore-code.cutover.patch
-- Item-Dependencies: executed:nv3upa
-- Status: executed
-- Review-Depth: standard
-- Readiness: go-pending-approval
-- From-Spec: 4sd62s
-- Work-Kind: bug
-- Priority: high
-- From-Backlog: ldfefd
-- Blocks-Release: next
-- Set: metastore
-- Order: 314
-- Highest E allocated: 05
-- Author: antigravity/gemini
-- Id: fljn9b
 
 > Write and proofread this plan per the technical writing standard, `.aw/system/workflows/technical-writing/technical-writing.md` (`.agents/workflows/technical-writing/technical-writing.md` in a legacy-layout install), including requirement 12 (diagrams).
 
-## Workflow history
+## Concern
 
-- 2026-11-27 executed (aw agy run model=Gemini-4-Neon-High): aw agy run self-finalize: fljn9b verified (set metastore, attempt 1).
-- 2026-11-27 approved (aw set): status set to approved
-- 2026-11-26 /plan-review (antigravity/gemini): APPROVE WITH REVISIONS APPLIED; PR-006, PR-007, PR-008; review record .aw/records/reviews/20261125-metastore-314-fljn9b-make-backlog-validation-and-readers-log-aware-in-the-cutover.review.md
-- 2026-11-26 to-review (aw set): demoted reviewed -> to-review: These were flagged as '[stale-review]'
-- 2026-11-26 reviewed (aw set): APPROVE WITH REVISIONS APPLIED; PR-001..PR-005 FIXED
-- 2026-11-26 /plan-review (antigravity/gemini): APPROVE WITH REVISIONS APPLIED; PR-001, PR-002, PR-003, PR-004, PR-005; review record .aw/records/reviews/20261125-metastore-314-fljn9b-make-backlog-validation-and-readers-log-aware-in-the-cutover.review.md
-- 2026-11-26 note (antigravity/gemini): added backlog.run_new writing-standard pointer fix (core.writing_standard_pointer("backlog item"), lost when metastore-code.cutover.patch removed artifact_meta.render_legacy) per maintainer answer to run-20261126T020242Z-3080634 question 05-psm9ac-a1-batch-b-production-log-aware-gaps.
-- 2026-11-26 to-review (antigravity/gemini): authored as Order 314 ahead of cugg3w per maintainer answer to run-20261126T020242Z-3080634 question 04-cugg3w-a1-backlog-log-aware-gap ("Split out a dedicated production-fix child plan ahead of cugg3w (Recommended)").
-- 2026-11-26 draft (antigravity/gemini): created.
+Backlog `ldfefd` (metastore cutover test conversion; recorded in batch A plan `cugg3w` F-05 and OQ-01, split per maintainer answer to `run-20261126T020242Z-3080634` question `04-cugg3w-a1-backlog-log-aware-gap`, plus the writing-standard pointer fix from `psm9ac` question `05-psm9ac-a1-batch-b-production-log-aware-gaps`): inside `.aw/system/cutover/metastore-code.cutover.patch`, `agent_workflows/backlog.py::run_new` and `agent_workflows/backlog.py::run_note` already write post-cutover log-format backlog records whose `.backlog.md` file holds only the two-key YAML mirror (`id`, `status`) while `priority`, `work_kind`, `set`, `summary`, `short_description`, gates, release exemptions, close evidence, and history live in `.aw/records/meta/<id6>.jsonl`. However, `backlog.validate_item`, `backlog.run_check`, `backlog.find_duplicate_candidates_in_items`, and `backlog.item_from_text` callers (`existing_backlog_ids`, `blocks_release_of_item`, `find_item`, `find_duplicate_candidates`, `run_new`'s duplicate scan, `agent_workflows/check_engine.py::check_content`, `agent_workflows/runner_shared.py::enforce_freeze_time_refusal` and `perform_coordinator_proposal_file`, and `agent_workflows/set_records.py::promote_question_to_backlog` and `close_on_answer`) were not updated to read companion logs, and removing `artifact_meta.render_legacy` dropped `core.writing_standard_pointer("backlog item")` from `backlog.run_new`. Probing `backlog.validate_item` on a conformant post-cutover backlog item produces 5 false-positive errors (`backlog.priority-invalid`, `backlog.kind-invalid`, `backlog.set-missing`, `backlog.summary-missing`, `backlog.history-empty`), blocking `tests/test_backlog.py` in `cugg3w` and 13 sibling `tests/test_backlog_*.py` modules.
+
+## Scope
+
+In an isolated scratch worktree with both cutover patches applied (including prerequisite plans `hdwqex`, `89mtbl`, and `nv3upa`), make `agent_workflows/backlog.py` (`item_from_state`, `validate_item_state`, `validate_item`, `run_check`, `run_note`, `existing_backlog_ids`, `blocks_release_of_item`, `find_item`, `find_duplicate_candidates`, `find_duplicate_candidates_in_items`, and `run_new`'s duplicate scan and writing-standard pointer) and its production callers (`agent_workflows/check_engine.py::check_content`, `agent_workflows/runner_shared.py::enforce_freeze_time_refusal` and `perform_coordinator_proposal_file`, and `agent_workflows/set_records.py::promote_question_to_backlog` and `close_on_answer`) log-aware while keeping legacy bullet-format parity intact. Add and pass a core behavioral test module `tests/test_backlog_log_format.py` in the scratch worktree, and regenerate `.aw/system/cutover/metastore-code.cutover.patch`. Make no live code changes outside the cutover code patch.
 
 ## Goal
 

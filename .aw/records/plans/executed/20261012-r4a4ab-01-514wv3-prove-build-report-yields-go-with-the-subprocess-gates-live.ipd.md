@@ -1,29 +1,17 @@
+---
+id: 514wv3
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/514wv3.jsonl; use `aw show 514wv3`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Prove build_report yields GO with the subprocess gates live on a synthetic clean tree
 
-- Date: 2026-10-12
-- Kind: child
-- Concern: Backlog `r4a4ab` recorded that `aw ipd lint --all` exited 1 on this repository's live tree (no longer true at review HEAD `03363cbc8`, where it exits 0; see F-01), so `release_readiness.gate_ipd_lint` fails and `release_readiness.build_report` can never return GO against it. As a result no test asserts a GO verdict with the two shelling-out gates (`gate_leak_scan`, `gate_ipd_lint`) actually running: the existing GO test passes `run_subprocess_gates=False`, so the end-to-end GO path through real subprocesses is unproven.
-- Scope: Add hermetic behavioral tests to `tests/test_release_readiness.py` that build a synthetic clean repository in `tmp_path`, call `build_report` with `run_subprocess_gates=True`, and assert GO; then add one nonconforming pending plan to the same synthetic tree and assert the verdict flips to NO-GO with `failing_gates() == ["ipd_lint"]`. The live tree's lint state is NOT touched and NOT asserted on: whether it is red or green at any moment is a property of other agents' pending plans (livecorpus hazard).
-- Scope-Paths: tests/test_release_readiness.py
-- Item-Dependencies: none
-- Status: executed
-- Readiness: go-pending-approval
-- Work-Kind: chore
-- Priority: medium
-- From-Backlog: r4a4ab
-- Set: r4a4ab
-- Order: 1
-- Highest E allocated: 04
-- Author: opencode/its_direct/pt3-claude-opus-5.5-1m-us
-- Id: 514wv3
+## Concern
 
-## Workflow history
-- 2026-10-13 executed (aw agy run model=Gemini-3.8-Flash-High): aw agy run self-finalize: 514wv3 verified (set r4a4ab, attempt 1).
-- 2026-10-12 approved (aw set): status set to approved
-- 2026-10-12 reviewed (aw set): /plan-review: APPROVE WITH REVISIONS APPLIED; PR-001..PR-004
+Backlog `r4a4ab` recorded that `aw ipd lint --all` exited 1 on this repository's live tree (no longer true at review HEAD `03363cbc8`, where it exits 0; see F-01), so `release_readiness.gate_ipd_lint` fails and `release_readiness.build_report` can never return GO against it. As a result no test asserts a GO verdict with the two shelling-out gates (`gate_leak_scan`, `gate_ipd_lint`) actually running: the existing GO test passes `run_subprocess_gates=False`, so the end-to-end GO path through real subprocesses is unproven.
 
-- 2026-10-12 draft (opencode): created.
-- 2026-10-12 to-review (opencode): authored from backlog r4a4ab; findings re-measured at HEAD 58f0f7fe5.
+## Scope
+
+Add hermetic behavioral tests to `tests/test_release_readiness.py` that build a synthetic clean repository in `tmp_path`, call `build_report` with `run_subprocess_gates=True`, and assert GO; then add one nonconforming pending plan to the same synthetic tree and assert the verdict flips to NO-GO with `failing_gates() == ["ipd_lint"]`. The live tree's lint state is NOT touched and NOT asserted on: whether it is red or green at any moment is a property of other agents' pending plans (livecorpus hazard).
 
 ## Goal
 

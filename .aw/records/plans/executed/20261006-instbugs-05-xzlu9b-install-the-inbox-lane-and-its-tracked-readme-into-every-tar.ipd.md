@@ -1,31 +1,17 @@
+---
+id: xzlu9b
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/xzlu9b.jsonl; use `aw show xzlu9b`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Install the inbox lane and its tracked README into every target
 
-- Date: 2026-10-06
-- Kind: child
-- Concern: Defect D14 of research report `l6cbbb`, present at HEAD `474b037a9`. A fresh scratch install creates no `.aw/inbox/` and no `.aw/inbox/README.md`, although the managed AGENTS.md block the same install writes has a whole section "The inbox: raw drops awaiting adoption" pointing agents at `.aw/inbox/`, and `aw adopt` reads from it. The downstream user, who knew the lane existed, could not find it and dropped external research into a repo-root `tmp/`. The packaged `_data/.aw/` holds only `system/`, and nothing in the installer writes the README: the engine only adds the `/inbox/` ignore line (`engine._AW_GITIGNORE_TEMPLATE`, back-filled by `engine._ensure_aw_gitignore`). In THIS repository the README exists and is tracked only because it was force-added: `git check-ignore -v --no-index .aw/inbox/README.md` prints `.aw/.gitignore:28:/inbox/` while `git ls-files .aw/inbox` lists it. A directory pattern like `/inbox/` cannot be re-included by a negation, so the README cannot be tracked normally under the current rule.
-- Scope: IN: (1) a packaged template `.aw/system/workflows/templates/aw-inbox-README.md` whose content is this repository's `.aw/inbox/README.md` (one source; this repo's copy becomes an installed instance); (2) install (fresh and upgrade) creates `.aw/inbox/` and writes its README with the same no-clobber semantics as the records READMEs, staged and listed; (3) the ignore rule becomes `/inbox/*` followed by `!/inbox/README.md` in the template, and the back-fill rewrites an existing exact `/inbox/` line into the pair, keeping the leading-slash anchoring that protects `records/comms/shared/inbox/`; this repository's own `.aw/.gitignore` is updated the same way; (4) the post-install "next steps" and the `getting-started` workflow name `.aw/inbox/` as where to drop external material for `aw adopt`. OUT: the content of the README beyond what is needed to be target-correct; `aw adopt` itself.
-- Scope-Paths: .aw/system/workflows/templates/aw-inbox-README.md, .aw/inbox/README.md, .aw/.gitignore, agent_workflows/engine.py, agent_workflows/cli.py, .aw/system/workflows/getting-started/getting-started.md, tests/test_install_inbox_lane.py
-- Item-Dependencies: none
-- Status: executed
-- Readiness: go-pending-approval
-- Work-Kind: bug
-- Priority: medium
-- Blocks-Release: f33nrj
-- Set: instbugs
-- Order: 5
-- Highest E allocated: 05
-- Author: antigravity/claude-opus-5.5
-- Id: xzlu9b
+## Concern
 
-## Workflow history
-- 2026-10-08 executed (aw agy run model=Gemini-3.8-Flash-High): aw agy run self-finalize: xzlu9b verified (set instbugs, attempt 1).
-- 2026-10-07 approved (aw set): status set to approved
-- 2026-10-07 same-status (aw set): gate on release 2.0.0 (f33nrj) at the maintainer's instruction 2026-10-06: all instbugs plans block 2.0.0
-- 2026-10-07 reviewed (aw set): plan-review
+Defect D14 of research report `l6cbbb`, present at HEAD `474b037a9`. A fresh scratch install creates no `.aw/inbox/` and no `.aw/inbox/README.md`, although the managed AGENTS.md block the same install writes has a whole section "The inbox: raw drops awaiting adoption" pointing agents at `.aw/inbox/`, and `aw adopt` reads from it. The downstream user, who knew the lane existed, could not find it and dropped external research into a repo-root `tmp/`. The packaged `_data/.aw/` holds only `system/`, and nothing in the installer writes the README: the engine only adds the `/inbox/` ignore line (`engine._AW_GITIGNORE_TEMPLATE`, back-filled by `engine._ensure_aw_gitignore`). In THIS repository the README exists and is tracked only because it was force-added: `git check-ignore -v --no-index .aw/inbox/README.md` prints `.aw/.gitignore:28:/inbox/` while `git ls-files .aw/inbox` lists it. A directory pattern like `/inbox/` cannot be re-included by a negation, so the README cannot be tracked normally under the current rule.
 
-- 2026-10-07 /plan-review (opencode its_direct/pt3-claude-opus-5.5-1m-us): APPROVE WITH REVISIONS APPLIED; PR-001..PR-007. Reviewed at lane HEAD `01ad8b2ae`; plan committed and byte-identical to the lane input, so no pre-review snapshot. Demonstrated the `/inbox/*` + `!/inbox/README.md` pair in a scratch repo (F-04) and re-measured D14 with a scratch install (F-06). Fixed: README's own gitignore section argues against this change and instructs `git add -f`, now rewritten in E-02 (PR-001); upgrade would leave the README unstaged because the old `/inbox/` rule is still live when the ensurer runs, now ordered in E-03 (PR-002); E-05(c) asserted an inbox count in `--format json` that does not exist (PR-003); ensurer routed through `collect_scaffold_members` so `--diff` and layout gating come for free (PR-004); post-install pointer site named and `cli.py` added to Scope-Paths (PR-005); `- Blocks-Release: next` (PR-006); gate gains honesty rule, scope fence, temp HOME, inbox-safety note and conditional finalize ownership (PR-007).
-- 2026-10-07 draft (antigravity/claude-opus-5.5): created.
-- 2026-10-07 to-review (antigravity/claude-opus-5.5): authored as Order 05 of Set `instbugs` after reproducing D14 in a scratch target at HEAD `474b037a9` and confirming the force-added README in this repository.
+## Scope
+
+IN: (1) a packaged template `.aw/system/workflows/templates/aw-inbox-README.md` whose content is this repository's `.aw/inbox/README.md` (one source; this repo's copy becomes an installed instance); (2) install (fresh and upgrade) creates `.aw/inbox/` and writes its README with the same no-clobber semantics as the records READMEs, staged and listed; (3) the ignore rule becomes `/inbox/*` followed by `!/inbox/README.md` in the template, and the back-fill rewrites an existing exact `/inbox/` line into the pair, keeping the leading-slash anchoring that protects `records/comms/shared/inbox/`; this repository's own `.aw/.gitignore` is updated the same way; (4) the post-install "next steps" and the `getting-started` workflow name `.aw/inbox/` as where to drop external material for `aw adopt`. OUT: the content of the README beyond what is needed to be target-correct; `aw adopt` itself.
 
 ## Goal
 

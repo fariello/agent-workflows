@@ -39,84 +39,79 @@ class SelectorPrecedenceOutcomesTests(unittest.TestCase):
         self.pend.mkdir(parents=True, exist_ok=True)
 
         # Several plans declaring `- Set: demo`
-        self.demo_plan_1 = self.pend / "20260101-demo-01-aa0001-first-demo-plan.ipd.md"
-        self.demo_plan_1.write_text(
-            RecordBuilder().plan(
+        rb = RecordBuilder(self.repo_root)
+        self.demo_plan_1 = Path(
+            rb.plan(
+                when="2026-01-01",
                 id6="aa0001",
                 status="draft",
                 set="demo",
+                order=1,
+                slug="first-demo-plan",
                 body="## Goal\nDemo 1",
-                text_only=True,
-            ),
-            encoding="utf-8",
+            )
         )
-        self.demo_plan_2 = self.pend / "20260101-demo-02-aa0002-second-demo-plan.ipd.md"
-        self.demo_plan_2.write_text(
-            RecordBuilder().plan(
+        self.demo_plan_2 = Path(
+            rb.plan(
+                when="2026-01-01",
                 id6="aa0002",
                 status="draft",
                 set="demo",
+                order=2,
+                slug="second-demo-plan",
                 body="## Goal\nDemo 2",
-                text_only=True,
-            ),
-            encoding="utf-8",
+            )
         )
-        self.demo_plan_3 = self.pend / "20260101-demo-03-aa0003-third-demo-plan.ipd.md"
-        self.demo_plan_3.write_text(
-            RecordBuilder().plan(
+        self.demo_plan_3 = Path(
+            rb.plan(
+                when="2026-01-01",
                 id6="aa0003",
                 status="approved",
                 set="demo",
+                order=3,
+                slug="third-demo-plan",
                 body="## Goal\nDemo 3",
-                text_only=True,
-            ),
-            encoding="utf-8",
+            )
         )
         self.demo_plans = [self.demo_plan_1, self.demo_plan_2, self.demo_plan_3]
 
         # Colliding plan declaring `- Set: other` whose FILENAME contains `demo`
-        self.setid_collide_plan = (
-            self.pend / "20260101-other-01-dd0001-demo-colliding-plan.ipd.md"
-        )
-        self.setid_collide_plan.write_text(
-            RecordBuilder().plan(
+        self.setid_collide_plan = Path(
+            rb.plan(
+                when="2026-01-01",
                 id6="dd0001",
                 status="draft",
                 set="other",
+                order=1,
+                slug="demo-colliding-plan",
                 body="## Goal\nCollide setid",
-                text_only=True,
-            ),
-            encoding="utf-8",
+            )
         )
 
         # Colliding plan declaring `- Set: other` and `- Status: draft` whose FILENAME contains `approved`
-        self.status_collide_plan = (
-            self.pend / "20260101-other-02-dd0002-approved-naming-check.ipd.md"
-        )
-        self.status_collide_plan.write_text(
-            RecordBuilder().plan(
+        self.status_collide_plan = Path(
+            rb.plan(
+                when="2026-01-01",
                 id6="dd0002",
                 status="draft",
                 set="other",
+                order=2,
+                slug="approved-naming-check",
                 body="## Goal\nCollide status",
-                text_only=True,
-            ),
-            encoding="utf-8",
+            )
         )
 
         # Non-colliding plan with a distinct substring token not present in any front matter
-        self.fallthrough_plan = (
-            self.pend / "20260101-other-03-dd0003-unique-substring-fallback.ipd.md"
-        )
-        self.fallthrough_plan.write_text(
-            RecordBuilder().plan(
+        self.fallthrough_plan = Path(
+            rb.plan(
+                when="2026-01-01",
                 id6="dd0003",
                 status="draft",
                 set="other",
+                order=3,
+                slug="unique-substring-fallback",
                 body="## Goal\nFallthrough substring",
-                text_only=True,
-            ),
-            encoding="utf-8",
+            )
         )
 
     def tearDown(self) -> None:

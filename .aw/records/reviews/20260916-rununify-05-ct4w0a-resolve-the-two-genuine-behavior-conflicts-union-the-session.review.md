@@ -1,10 +1,9 @@
+---
+subject: ct4w0a
+subject_type: ipd
+---
+<!-- aw-managed: review metadata lives in .aw/records/meta/ct4w0a.jsonl; use aw show ct4w0a; agents read .aw/AGENT_QUICKSTART.md -->
 # Review findings: plan ct4w0a
-
-- Subject-Id: ct4w0a
-- Subject-Type: ipd
-- Reviewed-At: 2026-09-16
-- Reviewer: opencode/its_direct-pt3-claude-opus-5-1m-us
-- Verdict: REVIEWED - OPEN QUESTIONS
 
 ## Round 1
 

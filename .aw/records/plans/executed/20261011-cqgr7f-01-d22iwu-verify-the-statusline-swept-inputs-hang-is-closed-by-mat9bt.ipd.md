@@ -1,31 +1,17 @@
+---
+id: d22iwu
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/d22iwu.jsonl; use `aw show d22iwu`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Verify the statusline swept-inputs hang is closed by mat9bt and 6ye76g and record cqgr7f as its duplicate
 
-- Date: 2026-10-11
-- Kind: child
-- Concern: Backlog `cqgr7f` reports `tests/test_statusline_behavior.py::TestStatuslineBoxInvariants::test_box_renderer_invariants_across_swept_inputs` exceeding the 90s per-test hang guard under `-n auto` xdist CPU contention. Two executed plans (`mat9bt`, `6ye76g`) already addressed this exact nodeid via sibling backlog items `8sr0or` and `mu4k1g`, and both explicitly declined to close `cqgr7f` as a duplicate, leaving a live release-gating bug record with no remaining defect behind it.
-- Scope: Verification-only. Re-measure the named test in isolation and in the full default suite, confirm the two existing fixes are present and behaving, and record the evidence in this plan so `cqgr7f` can be closed as satisfied by this plan's execution. No production or test code change.
-- Scope-Paths: .aw/records/plans/**
-- Item-Dependencies: none
-- Status: executed
-- Readiness: go-pending-approval
-- Work-Kind: bug
-- Priority: medium
-- From-Backlog: cqgr7f
-- Blocks-Release: next
-- Set: cqgr7f
-- Order: 1
-- Highest E allocated: 04
-- Author: opencode
-- Id: d22iwu
+## Concern
 
-## Workflow history
-- 2026-10-13 executed (aw agy run model=Gemini-3.8-Flash-High): aw agy run self-finalize: d22iwu verified (set cqgr7f, attempt 1).
-- 2026-10-12 approved (aw set): status set to approved
-- 2026-10-12 reviewed (aw set): plan-review complete: APPROVE WITH REVISIONS APPLIED
+Backlog `cqgr7f` reports `tests/test_statusline_behavior.py::TestStatuslineBoxInvariants::test_box_renderer_invariants_across_swept_inputs` exceeding the 90s per-test hang guard under `-n auto` xdist CPU contention. Two executed plans (`mat9bt`, `6ye76g`) already addressed this exact nodeid via sibling backlog items `8sr0or` and `mu4k1g`, and both explicitly declined to close `cqgr7f` as a duplicate, leaving a live release-gating bug record with no remaining defect behind it.
 
-- 2026-10-12 /plan-review (opencode/its_direct/pt3-claude-opus-5.5-1m-us): APPROVE WITH REVISIONS APPLIED; PR-001, PR-002, PR-003, PR-004 (all fixed; E-01..E-04 re-measured at review: pairwise + slow markers present, hang guard `9 passed`, isolated call `0.04s`, full suite `39 failed, 7180 passed` with the named nodeid absent from FAILED and the slowest-50; F-04 cause corrected).
-- 2026-10-12 draft (opencode): created.
-- 2026-10-11 to-review (opencode): authored from backlog cqgr7f as a verification-only plan; root cause already fixed by executed plans mat9bt and 6ye76g.
+## Scope
+
+Verification-only. Re-measure the named test in isolation and in the full default suite, confirm the two existing fixes are present and behaving, and record the evidence in this plan so `cqgr7f` can be closed as satisfied by this plan's execution. No production or test code change.
 
 ## Goal
 

@@ -1,10 +1,9 @@
+---
+subject: sy7uwh
+subject_type: ipd
+---
+<!-- aw-managed: review metadata lives in .aw/records/meta/sy7uwh.jsonl; use aw show sy7uwh; agents read .aw/AGENT_QUICKSTART.md -->
 # Review findings: plan sy7uwh
-
-- Subject-Id: sy7uwh
-- Subject-Type: ipd
-- Reviewed-At: 2026-09-16
-- Reviewer: opencode/its_direct-pt3-claude-opus-5-1m-us
-- Verdict: REVIEWED - OPEN QUESTIONS
 
 ## Round 1
 

@@ -1,11 +1,13 @@
+---
+subject: u23gbn
+subject_type: ipd
+---
+<!-- aw-managed: review metadata lives in .aw/records/meta/u23gbn.jsonl; use aw show u23gbn; agents read .aw/AGENT_QUICKSTART.md -->
 # Review: retire an orchestrator in a coordinator-owned throwaway worktree, child u23gbn (Set dirtygates)
 
-- Subject-Id: u23gbn
-- Subject-Type: ipd
-- Reviewed-At: 2026-09-13
-- Reviewer: opencode its_direct/pt3-claude-opus-5-1m-us
-- Verdict: REVIEWED - OPEN QUESTIONS
-- Rounds: 3 (the CURRENT round is the last one written; the findings gate reads it alone)
+## Rounds
+
+3 (the CURRENT round is the last one written; the findings gate reads it alone)
 
 ## Round 1
 

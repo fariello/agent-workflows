@@ -1,29 +1,17 @@
+---
+id: e54nz9
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/e54nz9.jsonl; use `aw show e54nz9`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Defer unmet dependencies in runner queue and wait for in-flight peer runs
 
-- Date: 2026-09-26
-- Kind: child
-- Concern: WHEN A RUN HAS NOTHING LEFT TO DISPATCH, AN ITEM WHOSE PREREQUISITE A LIVE PEER RUN IS EXECUTING RIGHT NOW IS FAILED AS IF THE PREREQUISITE COULD NEVER ARRIVE. Two runs in one checkout (a supported configuration: Policy B, `runner_shared` "SERIALIZE THE INTEGRATION STEP, do not refuse a start") can hold a prerequisite and its dependent in different queues. The dependent's `executed:<id6>` edge targets a plan NOT in its own run, so `runner_shared.edge_satisfied` returns "(it is not in this run, so it cannot become satisfied here)", and at drain time `runner_shared.classify_drain_block` classifies that external edge PERMANENT, so the host's drain arm writes `fail-depend` and the run ends, even when the peer is minutes from finalizing it. Recovery then needs a human `--retry-incomplete` (`DEPENDENCY_BLOCK_RECOVERY_HINT`). Independent work is NOT held up today: each dispatch pass already picks the first `queued` item whose dependencies are satisfied (`oc_runipd.run_queue`, "for item in sorted(queued, key=lambda it: queue_sort_key(it, by_id))"), so only the drain-time case is broken.
-- Scope: IN: (a) one shared, read-only predicate in `runner_shared` answering "is this external `executed:` prerequisite still live in a peer run", built on the EXISTING `peer_drivers` (OS-lock liveness) and the peer's `state.json` queue; (b) one shared bounded wait that, at drain time only, polls until every such edge is satisfied on disk, its peer stops holding it live, a stop is requested, or the bound expires; (c) wiring it into BOTH hosts' drain arms (`oc_runipd.run_queue`, `agy_runipd.run_queue`) BEFORE the existing classification, so a satisfied item re-enters dispatch and anything else falls through to today's unchanged labelling; (d) behavioral tests. OUT: changing `edge_satisfied`'s disk-authority rule or `classify_drain_block`'s verdicts; waiting on a `spec`/`backlog` edge or on a prerequisite no live peer holds; in-queue reordering (already how selection works); cross-machine coordination.
-- Scope-Paths: agent_workflows/runner_shared.py, agent_workflows/oc_runipd.py, agent_workflows/agy_runipd.py, tests/test_runner_peer_dependency.py, CHANGELOG.md
-- Item-Dependencies: executed:xu3yxw
-- Status: executed
-- Readiness: go-pending-approval
-- Work-Kind: feature
-- Priority: medium
-- Set: partition
-- Order: 2
-- Highest E allocated: 05
-- Author: antigravity
-- Id: e54nz9
+## Concern
 
-## Workflow history
-- 2026-09-27 executed (antigravity): finalize e54nz9: defer unmet dependencies and wait for live peer runs [Scope reconciliation - in-scope-unmodified CHANGELOG.md: committed in a7adb1c3; in-scope-unmodified agent_workflows/agy_runipd.py: committed in a7adb1c3; in-scope-unmodified agent_workflows/oc_runipd.py: committed in a7adb1c3; in-scope-unmodified agent_workflows/runner_shared.py: committed in a7adb1c3; in-scope-unmodified tests/test_runner_peer_dependency.py: committed in a7adb1c3]
-- 2026-09-26 approved (aw set, --by-human): Human approved in chat: 'OK, They're reviewed. I approve them both. Please do 01.'
-- 2026-09-26 reviewed (opencode/its_direct/pt3-claude-opus-5.5-1m-us): /plan-review round 1: APPROVE WITH REVISIONS APPLIED; PR-001..PR-007 FIXED
+WHEN A RUN HAS NOTHING LEFT TO DISPATCH, AN ITEM WHOSE PREREQUISITE A LIVE PEER RUN IS EXECUTING RIGHT NOW IS FAILED AS IF THE PREREQUISITE COULD NEVER ARRIVE. Two runs in one checkout (a supported configuration: Policy B, `runner_shared` "SERIALIZE THE INTEGRATION STEP, do not refuse a start") can hold a prerequisite and its dependent in different queues. The dependent's `executed:<id6>` edge targets a plan NOT in its own run, so `runner_shared.edge_satisfied` returns "(it is not in this run, so it cannot become satisfied here)", and at drain time `runner_shared.classify_drain_block` classifies that external edge PERMANENT, so the host's drain arm writes `fail-depend` and the run ends, even when the peer is minutes from finalizing it. Recovery then needs a human `--retry-incomplete` (`DEPENDENCY_BLOCK_RECOVERY_HINT`). Independent work is NOT held up today: each dispatch pass already picks the first `queued` item whose dependencies are satisfied (`oc_runipd.run_queue`, "for item in sorted(queued, key=lambda it: queue_sort_key(it, by_id))"), so only the drain-time case is broken.
 
-- 2026-09-26 /plan-review (opencode/its_direct/pt3-claude-opus-5.5-1m-us): APPROVE WITH REVISIONS APPLIED; PR-001..PR-007 all FIXED. Narrowed on the maintainer's 2026-09-26 ruling to the one missing behavior (a bounded, stop-aware drain-time wait for a prerequisite a LIVE peer run holds), after measuring that in-queue deferral and peer detection already exist; rebuilt on peer_drivers, wired into both hosts' drain arms, bound raised 900s -> 1800s on measured item durations. Readiness GO - PENDING HUMAN APPROVAL.
-- 2026-09-26 to-review (antigravity): authored review-ready plan for runner peer-dependency deferral and wait.
-- 2026-09-26 draft (antigravity): created.
+## Scope
+
+IN: (a) one shared, read-only predicate in `runner_shared` answering "is this external `executed:` prerequisite still live in a peer run", built on the EXISTING `peer_drivers` (OS-lock liveness) and the peer's `state.json` queue; (b) one shared bounded wait that, at drain time only, polls until every such edge is satisfied on disk, its peer stops holding it live, a stop is requested, or the bound expires; (c) wiring it into BOTH hosts' drain arms (`oc_runipd.run_queue`, `agy_runipd.run_queue`) BEFORE the existing classification, so a satisfied item re-enters dispatch and anything else falls through to today's unchanged labelling; (d) behavioral tests. OUT: changing `edge_satisfied`'s disk-authority rule or `classify_drain_block`'s verdicts; waiting on a `spec`/`backlog` edge or on a prerequisite no live peer holds; in-queue reordering (already how selection works); cross-machine coordination.
 
 ## Goal
 

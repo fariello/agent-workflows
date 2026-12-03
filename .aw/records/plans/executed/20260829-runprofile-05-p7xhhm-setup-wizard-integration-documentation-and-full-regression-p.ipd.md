@@ -1,30 +1,17 @@
+---
+id: p7xhhm
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/p7xhhm.jsonl; use `aw show p7xhhm`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: setup wizard integration documentation and full regression proof
 
-- Date: 2026-08-29
-- Kind: child
-- Concern: A standalone profile wizard is insufficient if normal setup never offers it, but automatically configuring or defaulting a model would be a surprising behavioral and cost change. The completed feature also spans configuration, model discovery, two CLI grammars, durable state, resume, execution/verifier argv, and existing run-ledger commands; focused child tests alone can miss cross-layer drift.
-- Scope: Add an optional, default-No runner-profile step to interactive aw setup; reuse the Order-02 wizard; document all canonical configuration and run forms, precedence, storage/privacy, failure behavior, and exact examples; add end-to-end tests across setup through durable launch; run generation, complete regression, packaging, and sanitizer gates; and record coordination with pending rununify.
-- Scope-Paths: agent_workflows/cli.py, tests/test_cli.py, tests/test_runner_profiles_e2e.py, docs/runner-profiles.md, docs/cli-human-guide.md, README.md
-- Item-Dependencies: executed:ygzq71
-- Status: executed
-- Readiness: go-pending-approval
-- Set: runprofile
-- Order: 5
-- Highest E allocated: 05
-- Author: codex gpt-5.6
-- Id: p7xhhm
+## Concern
 
-## Workflow history
-- 2026-09-06 executed (aw oc run): aw oc run self-finalize: p7xhhm verified (set runprofile, attempt 1).
-- 2026-09-05 approved (aw set): status set to approved
-- 2026-09-04 /plan-review (opencode its_direct/pt3-claude-opus-5-1m-us): READINESS BOOKKEEPING, no scope or content change. Added the `- Readiness:` front-matter field, which postdates this plan (the field is a later addition to the review contract, `plan-review.md:377-398`, and automation FAILS CLOSED when it is absent, so a clean plan without it is simply never picked up). Value `go-pending-approval`.
-  AND SUPERSEDED THE STALE `REVIEWED - OPEN QUESTIONS` VERDICT, which is the substantive half. That verdict was correct when written on 2026-09-01: the Set carried ONE blocking question, OQ-01, asking whether approved `runnamecollapse-01` (`0soncw`) had to land first, and the maintainer answered ORDER: `0soncw` FIRST, which made the Set depend on `0soncw` reaching `executed` AND inherited `0soncw`'s own unresolved blocking question. BOTH CONDITIONS ARE NOW DISCHARGED, verified rather than assumed: `0soncw` is in `.aw/records/plans/executed/` with `Status: executed`, and its three open questions (OQ-01 permanence, OQ-02 noun placement, OQ-03 subcommand-versus-viewer disambiguation, the one that gated this Set) are all `Status: resolved`. This plan's own OQ-01 is `Status: resolved`, and `aw ipd lint` reports no unresolved blocking question. So the verdict is stated here as APPROVE WITH REVISIONS APPLIED, superseding the neutral one, on the maintainer's 2026-09-04 reading that the outstanding record was bookkeeping rather than an unanswered question. NO re-review of the plan's technical content was performed in this pass and none is claimed: round 1's findings and their fixes stand as recorded.
+A standalone profile wizard is insufficient if normal setup never offers it, but automatically configuring or defaulting a model would be a surprising behavioral and cost change. The completed feature also spans configuration, model discovery, two CLI grammars, durable state, resume, execution/verifier argv, and existing run-ledger commands; focused child tests alone can miss cross-layer drift.
 
-- 2026-09-01 reviewed (aw set): plan-review round 1 (whole Set): REVIEWED - OPEN QUESTIONS. Blocking OQ on the aw run noun retirement by approved 0soncw; f2mrsw additionally APPROVE WITH REVISIONS APPLIED for the two maintainer-directed validate findings. See .aw/records/reviews/.
-- 2026-08-31 reviewed (opencode/its_direct/pt3-claude-opus-5-1m-us): plan-review round 1 (whole `runprofile` Set, 6 plans, reviewed together at HEAD 6a29f9c0): REVIEWED - OPEN QUESTIONS. BLOCKER PR-001, escalated ONCE as blocking OQ-01 on the orchestrator 3m0urk: this Set builds its entire grammar on the `aw run` noun (measured: `aw run as` x16, `aw run ipd` x12) that APPROVED 0soncw is RETIRING behind a nonzero-exit deprecation stub, and NO plan in the Set mentions 0soncw even once. They are COMPLEMENTARY not contradictory (0soncw frees the name "for a future driver verb", which is this Set), so the fix is ORDER: 0soncw first, then this Set. Reversed, `aw run as gem` would start exiting nonzero. Not agent-resolvable: a cross-Set order decision, and 0soncw itself still carries an unresolved blocking OQ-03. PR-002 MEDIUM, fixed: the Set carries ZERO file:line citations across all six plans (versus 9/4/5 in the comparable 6lu3rq/m73aet/wlxkoz); spot-checked claims were TRUE so this is evidence discipline, and each plan now requires measuring and citing every "already" claim. PR-003 MEDIUM, fixed: this child PUBLISHES the `aw run as` grammar to users (docs/runner-profiles.md, docs/cli-human-guide.md, README.md), so a wrong OQ-01 answer would ship documentation telling readers to run a command that exits nonzero; a stale doc outlives a merge conflict. Doc writes are now conditional on OQ-01 and must be confirmed against the shipped parser and docs_check. Review artifact: .aw/records/reviews/20260831-runprofile-*-p7xhhm-*.review.md
+## Scope
 
-- 2026-08-30 to-review (codex gpt-5.6): authored as the setup, documentation, and whole-feature proof gate.
-- 2026-08-29 draft (codex gpt-5.6): created.
+Add an optional, default-No runner-profile step to interactive aw setup; reuse the Order-02 wizard; document all canonical configuration and run forms, precedence, storage/privacy, failure behavior, and exact examples; add end-to-end tests across setup through durable launch; run generation, complete regression, packaging, and sanitizer gates; and record coordination with pending rununify.
 
 ## Goal
 

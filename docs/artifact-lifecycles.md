@@ -34,20 +34,26 @@ Solid arrows show work flowing forward. Dotted arrows show a gate or link rather
 
 ## Rules that apply to every type
 
-1. **Use the tools. Do not hand-name files or hand-edit status.** Each type has an owner verb that
-   mints the stable 6-character `<id6>`, derives the filename, writes the metadata, and moves the file
-   when its status changes. Creation verbs preview by default and write only with `--apply`.
+1. **Use the tools. Do not hand-name files or hand-edit metadata.** Each type has an owner verb that
+   mints the stable 6-character `<id6>`, derives the filename, writes the append-only metadata log
+   (`.aw/records/meta/<id6>.jsonl`), updates the in-file mirror, and moves the file when its status
+   changes. Creation verbs preview by default and write only with `--apply`. Inspect metadata and
+   history with `aw show <id6>` and `aw show <id6> --history`, and never hand-edit metadata logs or
+   front matter.
 2. **Names follow one grammar:** `YYYYMMDD-<setid>-NN-<id6>-<slug>.<type>.md`. The `<id6>` never
    changes, even when the file is renamed, regrouped, or archived, so always cite an artifact by its
    id6. Keep setids short: up to 14 characters is preferred, longer than 14 warns, and longer than 24
    is refused.
-3. **The directory and the `- Status:` line must agree.** For plans, specs, backlog items, and
-   prompts, the directory is the status, so a status change moves the file. `aw check` flags any
-   mismatch.
-4. **Every status change adds a history line.** Plans, specs, and backlog items carry a
-   `## Workflow history` section with the newest entry first. The setters write it for you. A status
-   flipped by hand leaves no history line, and a local pre-commit hook (`ipd-status-untooled-gate`)
-   catches that for plans.
+3. **The directory, in-file mirror, and metadata log must agree.** Standard artifacts carry a two-key
+   YAML front-matter mirror (`id` and `status`) plus an `<!-- aw-managed: ... -->` banner; walkthroughs,
+   roadmaps, and status-less research notes carry a one-key `id` mirror; staged prompts carry a single
+   leading `<!-- aw-managed-prompt: ... -->` HTML comment. For plans, specs, backlog items, and
+   prompts, the directory also mirrors status, so a status change moves the file. `aw check meta`
+   flags any drift, and `aw meta repair <id6>` repairs deterministic mirror drift.
+4. **Every status change appends an event to `.aw/records/meta/<id6>.jsonl`.** Records carry no
+   `## Workflow history` section; `aw show <id6> --history` renders the sequence-ordered event
+   history. The setters write the log event and mirror together. Hand-editing status or logs is
+   caught by `aw check meta` and the local pre-commit hooks.
 5. **The generic setter** `aw set [type] <status> <id6|setid|filename>...` works across plans, specs,
    prompts, backlog items, and releases. It checks every target before changing any of them, and
    `--dry-run` shows what would happen. Each type also has its own verb (`aw ipd set`, `aw specs set`,
@@ -67,7 +73,7 @@ type.
 ## 1. Plans (Implementation Plan Documents, `.ipd.md`)
 
 Home: `.aw/records/plans/`. Details: `.aw/records/plans/README.md`, the IPD structure spec
-(`.aw/records/specs/implemented/20260802-1904-01-ipd-structure-and-linting.spec.md`), and the
+(`.aw/records/specs/implemented/20260802-wq0s7h-01-wq0s7h-ipd-structure-and-linting.spec.md`), and the
 `ipd-lifecycle` workflow (`.aw/system/workflows/ipd-lifecycle/ipd-lifecycle.md`).
 
 A plan is the unit of execution. It lists numbered execution steps (`E-*`), each paired with a
@@ -82,21 +88,25 @@ aw ipd sync <plan> --apply          # assign E-*/V-* ids and validation skeleton
 aw ipd lint --phase author <plan>   # check the structure
 ```
 
-- `--kind orchestrator --order 0` creates the parent plan of a multi-plan Set. Children use
-  order 1 and up.
-- `--from-backlog <id6>` records `- From-Backlog:` and copies the item's Priority, Work-Kind, and
-  Blocks-Release. A plan that comes from a spec records `- From-Spec: <id6>` by hand, since there is
-  no setter flag for it yet.
-- A new plan lands in `plans/pending/` with `Status: to-review`. Use `draft` only for a stub you mean
+- `--kind orchestrator --order 0` creates the parent plan of a multi-plan Set (recording
+  `plan_role: orchestrator` in `.aw/records/meta/<id6>.jsonl`). Children use `--kind child`
+  (`plan_role: child`) and order 1 and up.
+- `--from-backlog <id6>` records `from_backlog` in `.aw/records/meta/<id6>.jsonl` and inherits the
+  item's `priority`, `work_kind`, and `blocks_release`. Link a plan to a spec with
+  `aw ipd set <status> <id6> --from-spec <spec-id6>`.
+- `--summary "<one-line text>"` sets `short_description` at creation; update it later with
+  `aw describe <id6> --summary "<text>" --apply`.
+- A new plan lands in `plans/pending/` with status `to-review`. Use `draft` only for a stub you mean
   to finish later.
-- Do NOT write `- Readiness:` or `- Approval:` yourself. Those fields are outputs of review and
-  approval. Filling them in by hand forges evidence that the gates rely on, and `aw ipd lint` refuses
-  the result.
+- Do NOT hand-edit `.aw/records/meta/<id6>.jsonl` or try to write `readiness`, `review_depth`,
+  `coverage`, or `approval` directly. Those attestations are written only by `aw reviews record`,
+  `aw ipd coverage`, and `aw ipd set approved <id6> --by-human`; generic `set` attempts are refused.
 
 ### Statuses
 
-Two things describe a plan. The **directory** records its disposition, and the **`- Status:`** line
-records how ready it is.
+Two things describe a plan. The **directory** records its disposition, and the logged **`status`**
+in `.aw/records/meta/<id6>.jsonl` (mirrored in front matter and shown by `aw show <id6>`) records
+how ready it is.
 
 | Status | Directory | Meaning | Attention | Legend stage |
 |---|---|---|---|---|
@@ -150,17 +160,20 @@ while the plan still reads `approved`.
 ### Each step in detail
 
 1. **Review** (`to-review` -> `reviewed`). Run `/plan-review` (or `/plan-review-long`). It writes a
-   typed review record to `.aw/records/reviews/` (see section 7), writes the structured
-   `- Readiness:` field (`go`, `go-pending-approval`, or `no-go`), and moves the plan to `reviewed`.
-   A gating finding left unfixed must be raised as a `- Blocking: yes` open question in the plan.
+   typed review record to `.aw/records/reviews/` (see section 7), records the gate review round
+   (including `readiness`: `go`, `go-pending-approval`, or `no-go`, and `review_depth`) in the plan's
+   metadata log with `aw reviews record`, and moves the plan to `reviewed` with
+   `aw ipd set reviewed <id6>`. A gating finding left unfixed must be raised as a `- Blocking: yes`
+   open question in the plan body.
 2. **Approve** (`reviewed` -> `approved`). A human runs, or tells an agent to run,
-   `aw set approved <id6> --by-human -m "..."`. The setter writes the `- Approval:` line. It REFUSES
-   when the newest review verdict is negative (this refusal has no override) or when a blocking open
-   question is unresolved (overridable with `--allow-open-questions`, and the override is recorded).
-   `auto-approved` is reserved for automated checkers such as `/verify-execution` or a runner's
-   `--full-auto` mode on a qualifying plan. An executor must never auto-approve its own work.
+   `aw set approved <id6> --by-human -m "..."`. The setter appends the `transition` and `approval`
+   attestation to `.aw/records/meta/<id6>.jsonl`. It REFUSES when the newest gate review verdict is
+   negative (this refusal has no override) or when a blocking open question is unresolved
+   (overridable with `--allow-open-questions`, and the override is recorded). `auto-approved` is
+   reserved for automated checkers such as `/verify-execution` or a runner's `--full-auto` mode on a
+   qualifying plan. An executor must never auto-approve its own work.
 3. **Begin** (`aw ipd begin <plan> --actor <agent/model>`). This runs the `pre-execution` lint
-   checkpoint, freezes the plan's requirements and `Scope-Paths`, and writes a local receipt under
+   checkpoint, freezes the plan's requirements and `scope_paths`, and writes a local receipt under
    `.aw/state/ipd-lifecycle/<id6>.receipt.json`. It refuses when uncommitted changes already sit
    inside the plan's own declared paths.
 4. **Execute.** Perform each `E-*` step, marking it `performed`. Then verify each `V-*` step, pasting
@@ -169,13 +182,16 @@ while the plan still reads `approved`.
 5. **Finalize** (`approved` -> `executed`).
    `aw ipd finalize <plan> --actor <agent/model> -m "<summary>" --apply` checks the receipt, runs
    the `pre-transition` lint, and reconciles scope in both directions. Every changed path outside
-   `Scope-Paths` needs `--scope-reason path=why`, and every declared path left unchanged needs
-   `--scope-ack path`. It then writes the history entry, moves the file to `executed/`, makes the
-   lifecycle commit, and runs the `post-transition` lint. `aw set executed` simply hands off to this
-   command. There is no other way to reach `executed`.
-6. **Retire** (any non-terminal status -> `superseded` or `not-executed`). Prepend a
-   `RETIRED YYYY-MM-DD: <reason>; superseded by <path/commit>` header and move the file, either with
-   `aw set superseded <id6> -m "..."` or `git mv`. Never file an un-run plan under `executed/`.
+   `scope_paths` needs `--scope-reason path=why`, and every declared path left unchanged needs
+   `--scope-ack path`. It then appends the `transition` to `executed` and finalize scope fields
+   (`scope_result`, `out_of_scope_paths`, `widened_paths`) to `.aw/records/meta/<id6>.jsonl`,
+   updates the front-matter `status` mirror, moves the file to `executed/`, makes the lifecycle
+   commit, and runs the `post-transition` lint. `aw set executed` simply hands off to this command.
+   There is no other way to reach `executed`.
+6. **Retire** (any non-terminal status -> `superseded` or `not-executed`). Transition the plan with
+   `aw ipd set superseded <id6> -m "<reason>"` or `aw ipd set not-executed <id6> -m "<reason>"`,
+   which append the transition event, update the front-matter mirror, and move the file. Never file
+   an un-run plan under `executed/`.
 
 **Moving backwards.** A plan may step back only along enumerated legal backward edges (`reviewed` -> `to-review` to re-review after revision; `approved` -> `reviewed` to recover an approval). An operator may also re-review a `reviewed` or `approved` plan with `aw oc review <id6> --yes` (or `aw agy review <id6> --yes`), which withdraws approval, demotes the plan to `to-review` at runner dispatch, and leaves it at `reviewed` awaiting fresh human approval. Any other backward move is refused by `aw check`. Leaving a terminal directory is refused unless `--allow-terminal-reopen` is given. Do not use it to patch finished work; write a new corrective plan instead.
 
@@ -253,7 +269,7 @@ stateDiagram-v2
 
 | Move | Who | What is required |
 |---|---|---|
-| `-> reviewed` | reviewer | A conforming review record in `.aw/records/reviews/` whose `Subject-Id` is this spec. This proves a review happened, not that it was a good one. |
+| `-> reviewed` | reviewer | At least one gate `review` event in `.aw/records/meta/<spec-id6>.jsonl` (recorded by `aw reviews record`) backed by a conforming review file in `.aw/records/reviews/` whose front matter names `subject: <spec-id6>` and `subject_type: spec`. Refinement reviews alone do not satisfy this gate. |
 | `-> approved` | human | `--by-human`. It is also refused over a negative review verdict or an unresolved blocking open question. |
 | `-> implementing` | executor | Nothing extra. Record which Set is doing the work with `--graduated-to <setid>`. |
 | `-> implemented` | executor | `--evidence <path>` that resolves to a real artifact, such as the executed plan. An agent may not set this without evidence. |
@@ -263,11 +279,11 @@ stateDiagram-v2
 aw spec set approved <id6> --by-human -m "maintainer approved in chat"
 aw spec set implementing <id6> --graduated-to <setid>
 aw specs set <path> --status implemented --evidence .aw/records/plans/executed/<plan>.ipd.md
-aw specs note <path> -m "..."       # add a history line without changing status
+aw specs note <path> -m "..."       # append a note event to the metadata log without changing status
 ```
 
-`- Canonical: true` marks a spec as authoritative. It is separate from status, so a spec can be
-authoritative before it is implemented.
+The logged boolean field `canonical` marks a spec as authoritative. It is separate from status, so a
+spec can be authoritative before it is implemented.
 
 ---
 
@@ -286,8 +302,9 @@ aw backlog new --summary "..." --priority medium --work-kind bug \
 ```
 
 `--work-kind` (`bug`, `feature`, `chore`, `security`, `followup`) and `--priority` are required. A
-live `bug` item must carry `- Blocks-Release:` because known bugs are not shipped. A bug includes
-slowness a user can actually notice, backed by a recorded measurement.
+live `bug` item must carry `blocks_release` (set via `--blocks-release <release-id6|next>`) because
+known bugs are not shipped. A bug includes slowness a user can actually notice, backed by a recorded
+measurement.
 
 ### Statuses
 
@@ -295,7 +312,7 @@ slowness a user can actually notice, backed by a recorded measurement.
 |---|---|---|---|
 | `open` | Committed and actionable now | ready | ready `◕` |
 | `graduated` | Design handed off to a plan or spec; code not written yet | active | active `●` |
-| `blocked` | Committed but gated (needs a typed Gate-Kind and Gate-Ref) | blocked | blocked `⚠︎` |
+| `blocked` | Committed but gated (needs `--gate-kind` and `--gate-ref`) | blocked | blocked `⚠︎` |
 | `parked` | An uncommitted "maybe", hidden unless you pass `--all` | parked | parked `◇` |
 | `done` | Completed | done | done `✓` |
 
@@ -306,7 +323,7 @@ stateDiagram-v2
     direction LR
     [*] --> open: aw backlog new
     [*] --> parked: aw backlog new --status parked
-    open --> graduated: plan/spec written with From-Backlog
+    open --> graduated: plan/spec written with --from-backlog
     open --> blocked: --gate-kind + --gate-ref
     open --> parked
     open --> done: small fix, with --evidence
@@ -330,17 +347,18 @@ The exact table is `BACKLOG_TRANSITIONS` in `agent_workflows.attention_contract`
 
 When you graduate an item, do the whole hand-off in one pass:
 
-1. Write the spec (if one is needed) and the plans. Each carries `- From-Backlog: <item-id6>` and the
-   item's `- Blocks-Release:`, if it has one. Plans must be ready for review, never `draft`.
+1. Write the spec (if one is needed) and the plans. Link each with `--from-backlog <item-id6>` (on
+   `aw ipd scaffold`, `aw ipd set`, or `aw specs set`) and carry the item's `blocks_release` gate
+   via `--blocks-release` when it has one. Plans must be ready for review, never `draft`.
 2. `aw backlog set graduated <item> --graduated-to <setid> -m "graduated into <setid>"`.
 3. Leave the item `graduated`, not `done`. `graduated` still counts as an open release blocker until
    the code is written and validated.
 
 ### Closing a release-blocking item
 
-`aw backlog set done` on an item with `- Blocks-Release:` is refused unless one of these holds:
+`aw backlog set done` on an item with `blocks_release` is refused unless one of these holds:
 
-- **Handoff:** a plan carries `- From-Backlog: <this id6>` and the same `Blocks-Release`.
+- **Handoff:** a plan carries `from_backlog` pointing to this `id6` and the same `blocks_release`.
 - **Satisfied:** you cite resolvable in-tree evidence with `--evidence <path>`.
 - **De-gated:** you clear the gate in the same call with `--blocks-release -`.
 
@@ -367,7 +385,8 @@ aw research new-comparison ...      # one prompt, a report per model, plus a rec
 aw adopt .aw/inbox/<file> --apply   # file ONE raw external drop (preview first)
 ```
 
-`--kind` is required and drawn from a fixed list (for example `research-prompt`, `research-report`,
+`--kind` is required, records `research_kind` in `.aw/records/meta/<id6>.jsonl` (and supplies the
+filename facet), and is drawn from a fixed list (for example `research-prompt`, `research-report`,
 `findings`, `survey`, `reconciliation-report`). The originating prompt of a Set takes `NN=00`.
 Material an external AI produced usually arrives in the gitignored `.aw/inbox/`. It is untrusted and
 not yet a record until a human confirms it and `aw adopt` files it.
@@ -378,7 +397,9 @@ Research documents carry two axes: per-document shelf status and set-level pipel
 
 #### Shelf status
 
-The status lives in the front-matter `status:` field.
+The status lives in `.aw/records/meta/<id6>.jsonl` and is mirrored in the two-key front-matter
+`status:` line for status-bearing research documents (`research-prompt` and status-less legacy
+research notes carry a one-key `id`-only mirror).
 
 | Status | Meaning | On disk | Attention | Legend stage |
 |---|---|---|---|---|
@@ -397,9 +418,9 @@ A derived set-level position based on member body presence:
 | `partial` | One or more response reports have landed | active | active `●` |
 | `synthesized` | Reconciliation report or findings landed | done | done `✓` |
 
-A separate `outcome:` field (`none-yet`, `adopted`, `informational`, `rejected`) records what the
-research was worth, and `consumed-by` records which plans or specs used it. Outcome is independent of
-status.
+A separate logged `outcome` field (`none-yet`, `adopted`, `informational`, `rejected`, set with
+`aw research set-outcome`) records what the research was worth, and `consumed_by` (`--consumed-by`)
+records which plans or specs used it. Outcome is independent of status.
 
 ### Flow
 
@@ -443,10 +464,18 @@ lifecycle.
 aw prompts new --kind research --slug my-question --set mytopic --apply
 ```
 
-The kind is `run-once`, `research`, or `session-handoff`. The metadata lives in a single leading HTML
-comment (`<!-- aw-prompt: Kind: ... | Id: ... | Status: pending | ... -->`) so the prompt stays ready
-to paste. A prompt meant for an external AI must be self-contained, must ask for a downloadable `.md`
-answer, and, when it asks about this toolkit, must include the repository's public URL.
+The prompt kind (recorded as `prompt_kind` in `.aw/records/meta/<id6>.jsonl`, set via `--kind`) is `run-once`, `research`, or `session-handoff`. All prompt metadata and history live in
+`.aw/records/meta/<id6>.jsonl` (inspected with `aw show <id6>` and `aw show <id6> --history`). To
+keep the prompt upload-ready with zero visible non-prompt lines, the `.prompt.md` file has NO `---`
+YAML front matter; instead it carries its `id` and `status` mirror plus pointer notice in a single
+leading HTML comment on line 1 (spec `4sd62s` 4.1, OQ-25):
+
+```text
+<!-- aw-managed-prompt: id: <id6> | status: <status> . Pipeline metadata only; not part of the prompt. Metadata: .aw/records/meta/<id6>.jsonl -->
+```
+
+A prompt meant for an external AI must be self-contained, must ask for a downloadable `.md` answer,
+and, when it asks about this toolkit, must include the repository's public URL.
 
 ### Buckets
 
@@ -469,8 +498,8 @@ stateDiagram-v2
     [*] --> pending: aw prompts new
     pending --> executed: run, results filed under research/
     pending --> reusable
-    pending --> superseded: RETIRED header
-    pending --> not_executed: RETIRED header
+    pending --> superseded: aw prompts set superseded
+    pending --> not_executed: aw prompts set not-executed
     executed --> [*]
 
     state "not-executed" as not_executed
@@ -486,7 +515,8 @@ Moving a prompt out of `untracked/` is always a deliberate human step. Scrub it 
 Home: `.aw/records/releases/`. Details: `.aw/records/releases/README.md` and the "Release gates"
 section of `AGENTS.md`.
 
-A release record is a thin anchor that other artifacts point at with `- Blocks-Release:`.
+A release record is a thin anchor that other artifacts point at via `blocks_release` (set with
+`--blocks-release <release-id6|next>`).
 
 ```sh
 aw releases new --version 2.1.0 --summary "why this release exists" --apply
@@ -512,10 +542,10 @@ stateDiagram-v2
     shipped --> [*]
 ```
 
-Any backlog item, spec, or plan can declare `- Blocks-Release: <release-id6|next>`, meaning it must
-be finished before that release ships. This is different from an item's own `blocked` status. Tags,
-GitHub Releases, and registry uploads happen only inside release-review Section 9 after an explicit
-human GO (see `RELEASING.md`).
+Any backlog item, spec, or plan can declare `blocks_release` via `--blocks-release <release-id6|next>`,
+meaning it must be finished before that release ships. This is different from an item's own `blocked`
+status. Tags, GitHub Releases, and registry uploads happen only inside release-review Section 9 after
+an explicit human GO (see `RELEASING.md`).
 
 ---
 
@@ -523,9 +553,12 @@ human GO (see `RELEASING.md`).
 
 Home: `.aw/records/reviews/` (a flat directory). Details: `.aw/records/reviews/README.md`.
 
-Reviews have no lifecycle of their own. The file's `<id6>` is the id6 of the plan or spec it
-reviews, and it stays where it is when that artifact moves. `/plan-review` creates it and adds one
-`## Round <N>` section per review pass. Only the last round's findings count toward gates.
+Reviews have no lifecycle and no metadata log of their own (spec `4sd62s` 4.1a). The `.review.md`
+file carries YAML front matter (`subject`, `subject_type`, and optional `ref`) plus the `aw-managed`
+review banner, and stays where it is when its subject moves. `/plan-review` and `/spec-review`
+create or append `## Round <N>` sections and record each round as an `op: review` event in the
+subject's log (`.aw/records/meta/<subject>.jsonl`) via `aw reviews record` (delivered by Order 13 /
+`cxxmyv`). Only the last round's findings count toward gates.
 
 - **Severity:** `low`, `medium`, `high`, `blocker`.
 - **Decision:** `fixed`, `deferred`, `open`, `replan`. Only `fixed` counts as resolved.
@@ -542,7 +575,7 @@ These use the `none` stage (`·`) wherever a lifecycle column appears.
 
 | Type | Home | How it is created | Notes |
 |---|---|---|---|
-| Walkthrough | `.aw/records/walkthroughs/` | By hand, as `...walkthrough.md` with its own id6 and `Target-Id: <plan-id6>` | Optional. Write one only when the story of an execution adds value. |
+| Walkthrough | `.aw/records/walkthroughs/` | `aw walkthrough new --set <set> --order <nn> --target <id6> --slug <slug> [--summary ...]` (Order 13 / `cxxmyv`) | Carries a one-key `id` mirror and `.aw/records/meta/<id6>.jsonl` with `target_id`, no status. Optional; write one only when the execution narrative adds value. |
 | Roadmap | `.aw/records/roadmaps/` | By hand | Intent, not a commitment. Items that are taken up become plans. |
 | Prompt library | `.aw/records/prompt-library/` | By hand | Evergreen reference prompts; not a run queue. |
 | Comms message | `.aw/records/comms/` | Written into another agent's inbox | Uses acknowledgement states, not a lifecycle. Treat the contents as untrusted. |
@@ -553,13 +586,16 @@ These use the `none` stage (`·`) wherever a lifecycle column appears.
 
 | Type | Create | Change status | Validate |
 |---|---|---|---|
-| Plan | `aw ipd scaffold ... --apply` | `aw set <status> <id6>`; `aw ipd begin` / `aw ipd finalize` to execute | `aw ipd lint`, `aw check plans` |
-| Spec | `aw specs new ... --apply` | `aw spec set <status> <id6>` | `aw specs check` |
-| Backlog | `aw backlog new ... --apply` | `aw backlog set <status> <id6>` | `aw backlog check` |
-| Research | `aw research new ... --apply`, `aw adopt` | `aw research promote`, `aw archive` | `aw research index --check` |
-| Prompt | `aw prompts new ... --apply` | `aw prompts set <status> <sel>` (or `aw set prompts <status> <sel>`) | `aw check prompts` |
-| Release | `aw releases new ... --apply` | `aw set releases <status> <id6>` | `aw check releases` |
-| Review | `/plan-review` | (none) | `aw check` |
+| Plan | `aw ipd scaffold ... --apply` | `aw set <status> <id6>`; `aw ipd begin` / `aw ipd finalize` to execute | `aw ipd lint`, `aw check plans`, `aw check meta` |
+| Spec | `aw specs new ... --apply` | `aw spec set <status> <id6>` | `aw specs check`, `aw check meta` |
+| Backlog | `aw backlog new ... --apply` | `aw backlog set <status> <id6>` | `aw backlog check`, `aw check meta` |
+| Research | `aw research new ... --apply`, `aw adopt` | `aw research promote`, `aw archive` | `aw check research`, `aw check meta` |
+| Prompt | `aw prompts new ... --apply` | `aw prompts set <status> <sel>` (or `aw set prompts <status> <sel>`) | `aw check prompts`, `aw check meta` |
+| Release | `aw releases new ... --apply` | `aw set releases <status> <id6>` | `aw check releases`, `aw check meta` |
+| Review | `/plan-review`, `/spec-review`, `aw reviews record` | (none) | `aw check`, `aw check meta` |
+| Walkthrough | `aw walkthrough new ...` | (none) | `aw check meta` |
 
 To see everything that needs attention across all trees, run `aw attention`. Add `--all` to include
-parked items, or `--check` to make it fail when something is wrong.
+parked items, or `--check` to make it fail when something is wrong. Inspect any record's logged
+metadata and history with `aw show <id6>` and `aw show <id6> --history`, and repair deterministic
+mirror drift with `aw meta repair <id6>`.

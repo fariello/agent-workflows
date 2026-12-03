@@ -1,10 +1,9 @@
+---
+subject: 6vozur
+subject_type: ipd
+---
+<!-- aw-managed: review metadata lives in .aw/records/meta/6vozur.jsonl; use aw show 6vozur; agents read .aw/AGENT_QUICKSTART.md -->
 # Review: Restore the outcome tests of the deleted executed-transition gate end-to-end suite
-
-- Subject-Id: 6vozur
-- Subject-Type: ipd
-- Reviewed-At: 2026-09-26
-- Reviewer: opencode its_direct/pt3-claude-opus-5-1m-us
-- Verdict: APPROVE WITH REVISIONS APPLIED
 
 ## Round 1
 

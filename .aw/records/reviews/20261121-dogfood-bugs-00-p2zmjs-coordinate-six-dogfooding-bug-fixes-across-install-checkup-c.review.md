@@ -1,10 +1,9 @@
+---
+subject: p2zmjs
+subject_type: ipd
+---
+<!-- aw-managed: review metadata lives in .aw/records/meta/p2zmjs.jsonl; use aw show p2zmjs; agents read .aw/AGENT_QUICKSTART.md -->
 # Review findings: ipd p2zmjs
-
-- Subject-Id: p2zmjs
-- Subject-Type: ipd
-- Reviewed-At: 2026-11-25
-- Reviewer: antigravity/gemini-4-neon-high
-- Verdict: APPROVE WITH REVISIONS APPLIED
 
 ## Round 1
 

@@ -1,11 +1,9 @@
+---
+subject: 8kd4eo
+subject_type: ipd
+---
+<!-- aw-managed: review metadata lives in .aw/records/meta/8kd4eo.jsonl; use aw show 8kd4eo; agents read .aw/AGENT_QUICKSTART.md -->
 # Review findings: plan 8kd4eo
-
-- Subject-Id: 8kd4eo
-- Subject-Type: ipd
-- Reviewed-At: 2026-09-30
-- Reviewer: opencode/its_direct/pt3-claude-opus-5-1m-us
-- Verdict: APPROVE WITH REVISIONS APPLIED
-- Findings: PR-501 (HIGH, fixed), PR-502 (HIGH, fixed), PR-503 (HIGH, fixed), PR-504 (MEDIUM, fixed), PR-505 (MEDIUM, fixed), PR-506 (LOW, fixed), PR-507 (LOW, fixed), PR-508 (LOW, fixed)
 
 ## Round 1
 

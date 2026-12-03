@@ -1,32 +1,17 @@
+---
+id: e4n4p3
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/e4n4p3.jsonl; use `aw show e4n4p3`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Point the authoring and review workflow bodies at the writing standard
 
-- Date: 2026-10-25
-- Kind: child
-- Concern: Spec `ecmw83` R-06 requires every shipped workflow that writes, reviews, or revises a spec, backlog item, or plan to direct the agent to the writing standard, and R-04 adds its diagram requirement. Maintainer commit `0cbfcc706` shipped the standard at `.aw/system/workflows/technical-writing/technical-writing.md` and already added a pointer to `spec/spec.md`, `spec-review/spec-review.md`, `plan-review/plan-review.md`, `plan-review-long/plan-review-long.md`, and `research-prompt/research-prompt.md`. Still missing: `ipd-lifecycle/ipd-lifecycle.md`, `advise/personas/spec-editor.md`, the plan-review step files (`p-proofread.md` still applies prompt `wcisgc` with a fallback summary), and the `plan-review-long` rubric. No body mentions the diagram requirement (requirement 12, added by Order 01 `g4719s`), and two bodies say "all eleven" requirements, which becomes wrong once requirement 12 exists. Spec `k3yx72` non-goal N5 still limits proofreading to review time.
-- Scope: Add the missing pointers; add the diagram check (requirement 12) to every authoring and review body; replace the requirement count in `spec.md` and `research-prompt.md` with count-free wording; point `plan-review/steps/p-proofread.md` at the standard's "Proofreading procedure" section; amend spec `k3yx72` N5 and its two `wcisgc` rows; add an install test that every pointer resolves. EXCLUDES the generators (Order 04), runner prompts (Order 05), the standard's own text (Order 01), and splitting or restructuring any workflow.
-- Scope-Paths: .aw/system/workflows/spec/spec.md, .aw/system/workflows/spec-review/spec-review.md, .aw/system/workflows/plan-review/plan-review.md, .aw/system/workflows/plan-review/steps/p-proofread.md, .aw/system/workflows/plan-review/steps/_kernel.md, .aw/system/workflows/plan-review-long/plan-review-long.md, .aw/system/workflows/plan-review-long/02-review-and-revise.md, .aw/system/workflows/plan-review-long/review-rubric.md, .aw/system/workflows/ipd-lifecycle/ipd-lifecycle.md, .aw/system/workflows/advise/personas/spec-editor.md, .aw/system/workflows/research-prompt/research-prompt.md, .aw/records/specs/approved/20261017-revsteps-01-k3yx72-plan-review-redesign.spec.md, tests/test_workflow_bodies_writing_standard.py, CHANGELOG.md
-- Item-Dependencies: executed:g4719s, executed:3bwrfx
-- Status: executed
-- Readiness: go-pending-approval
-- Review-Depth: standard
-- Work-Kind: feature
-- Priority: high
-- From-Backlog: qph7c5
-- From-Spec: ecmw83
-- Set: writestd
-- Order: 6
-- Highest E allocated: 08
-- Author: opencode its_direct/pt3-claude-opus-5.5-1m-us
-- Id: e4n4p3
+## Concern
 
-## Workflow history
-- 2026-11-07 executed (aw agy run model=Gemini-3.8-Flash-High): aw agy run self-finalize: e4n4p3 verified (set writestd, attempt 1).
-- 2026-11-07 approved (aw set): status set to approved
-- 2026-11-06 reviewed (aw set): /plan-review round 1: APPROVE WITH REVISIONS APPLIED; PR-001..PR-009 fixed
-- 2026-11-05 /plan-review (opencode/its_direct/pt3-claude-opus-5.5-1m-us): APPROVE WITH REVISIONS APPLIED; PR-001..PR-009 FIXED; review record .aw/records/reviews/20261025-writestd-06-e4n4p3-point-the-authoring-and-review-workflow-bodies-at-the-writin.review.md
-- 2026-10-26 to-review (aw set): authored review-ready from spec ecmw83 / backlog qph7c5
+Spec `ecmw83` R-06 requires every shipped workflow that writes, reviews, or revises a spec, backlog item, or plan to direct the agent to the writing standard, and R-04 adds its diagram requirement. Maintainer commit `0cbfcc706` shipped the standard at `.aw/system/workflows/technical-writing/technical-writing.md` and already added a pointer to `spec/spec.md`, `spec-review/spec-review.md`, `plan-review/plan-review.md`, `plan-review-long/plan-review-long.md`, and `research-prompt/research-prompt.md`. Still missing: `ipd-lifecycle/ipd-lifecycle.md`, `advise/personas/spec-editor.md`, the plan-review step files (`p-proofread.md` still applies prompt `wcisgc` with a fallback summary), and the `plan-review-long` rubric. No body mentions the diagram requirement (requirement 12, added by Order 01 `g4719s`), and two bodies say "all eleven" requirements, which becomes wrong once requirement 12 exists. Spec `k3yx72` non-goal N5 still limits proofreading to review time.
 
-- 2026-10-26 draft (opencode its_direct/pt3-claude-opus-5.5-1m-us): created.
+## Scope
+
+Add the missing pointers; add the diagram check (requirement 12) to every authoring and review body; replace the requirement count in `spec.md` and `research-prompt.md` with count-free wording; point `plan-review/steps/p-proofread.md` at the standard's "Proofreading procedure" section; amend spec `k3yx72` N5 and its two `wcisgc` rows; add an install test that every pointer resolves. EXCLUDES the generators (Order 04), runner prompts (Order 05), the standard's own text (Order 01), and splitting or restructuring any workflow.
 
 ## Goal
 

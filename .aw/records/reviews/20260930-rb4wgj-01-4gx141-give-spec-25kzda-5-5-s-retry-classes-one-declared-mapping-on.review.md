@@ -1,10 +1,9 @@
+---
+subject: 4gx141
+subject_type: ipd
+---
+<!-- aw-managed: review metadata lives in .aw/records/meta/4gx141.jsonl; use aw show 4gx141; agents read .aw/AGENT_QUICKSTART.md -->
 # Review: Give spec 25kzda 5.5's retry classes one declared mapping onto the drivers' disposition vocabulary
-
-- Subject-Id: 4gx141
-- Subject-Type: ipd
-- Reviewed-At: 2026-09-30
-- Reviewer: opencode its_direct/pt3-claude-opus-5-1m-us
-- Verdict: APPROVE WITH REVISIONS APPLIED
 
 ## Round 1
 

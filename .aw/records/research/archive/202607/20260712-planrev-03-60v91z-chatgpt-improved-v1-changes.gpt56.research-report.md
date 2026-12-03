@@ -1,20 +1,13 @@
 ---
 id: 60v91z
-created: 20260712
-set: planrev
-order: 03
-topic: []
-model: gpt56
-kind: research-report
 status: archive
-outcome: rejected
-summary: Migrated from 20260712-planrev-03-60v91z-chatgpt-improved-v1-changes.gpt56.research-report.md.
-consumed-by: []
 ---
+<!-- aw-managed: metadata lives in .aw/records/meta/60v91z.jsonl; use `aw show 60v91z`; agents read .aw/AGENT_QUICKSTART.md -->
 # Changes to `plan-review.md`
 
 ## Summary
 
+Migrated from 20260712-planrev-03-60v91z-chatgpt-improved-v1-changes.gpt56.research-report.md.
 The revised runbook keeps the original purpose, Fix Bar, multi-perspective
 review, interactive decision loop, two-commit provenance, and final
 reviewed/not-reviewed enumeration.

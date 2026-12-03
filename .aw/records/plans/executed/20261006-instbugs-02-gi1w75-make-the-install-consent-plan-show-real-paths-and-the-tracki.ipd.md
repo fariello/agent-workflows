@@ -1,31 +1,17 @@
+---
+id: gi1w75
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/gi1w75.jsonl; use `aw show gi1w75`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Make the install consent plan show real paths and the tracking policy the ignore rules actually apply
 
-- Date: 2026-10-06
-- Kind: child
-- Concern: Defects D04 and D15 of research report `l6cbbb`, both present at HEAD `474b037a9`. D04: `install_wizard.render_pre_write_plan` first resolves the correct physical paths (`project_context.resolve_project_context(...).physical_classes`, which maps `config_project` to the `project.json` path, `state_durable` to `<state_root>/durable`, `state_runtime` to `<state_root>/runtime`), then its loop over `ROOT_CLASSES` OVERWRITES every entry with `f"{repo_formatted}/.aw/{cls}"` (and the home/companion branches with `.../.aw/{cls}`), so the consent surface lists `.aw/config_project`, `.aw/config_local`, `.aw/state_durable`, `.aw/state_runtime`, none of which is ever created. D15: the `private-target` preset (`install_wizard.get_preset_defaults` and `project_schema.PRESET_PLACEMENTS`) declares `state_durable` as `target-tracked` / `target-git`, and the consent text says "Target Delta: .aw/system/, .aw/config/project.json, .aw/state/durable created/updated.", while the shipped `.aw/.gitignore` template ignores `/state/` as D92 leak containment. A fresh scratch install writes exactly this contradiction into `.aw/config/project.json` (`"state_durable": "target-git"`), and the downstream user committed `state/durable/install.json` because of it.
-- Scope: IN: (1) the consent plan prints the physical path each class resolves to, in every placement branch, with a file path where the class is a file; (2) every target-placement preset declares `state_durable` as `target-ignored` / `ignored`, matching the ignore rule, in all THREE places that derive it (`install_wizard.get_preset_defaults` private-target and custom branches, `project_schema.PRESET_PLACEMENTS`, and the per-class `git_policies` computed in `project_context.resolve_project_context`), plus the spec 6 preset table row; (3) the "Target Delta" line lists what is written AND whether it is tracked, consistent with the tables; (4) an upgrade over an existing `project.json` that still declares `state_durable: target-git` normalizes it to `ignored` and says so in the install output. OUT: what the installer writes and where (Order 03 `pfub72`); what is staged (Order 04 `gzsfqn`); companion-placement presets (a private companion repo is not a publication surface; unchanged and stated); clean-delta presets writing `.aw/config/` and `.aw/state/` into the target despite the 'ZERO AW-owned target files' line (backlog `mbx0o4`, found at review).
-- Scope-Paths: agent_workflows/install_wizard.py, agent_workflows/project_schema.py, agent_workflows/project_context.py, tests/test_install_consent_truth.py, tests/fixtures/awphysical/order02/e01-portable-and-local.json, .aw/records/specs/implemented/20260810-1447-01-physical-aw-hierarchy-placement-and-migration.spec.md
-- Item-Dependencies: none
-- Status: executed
-- Readiness: go-pending-approval
-- Work-Kind: bug
-- Priority: high
-- Blocks-Release: f33nrj
-- Set: instbugs
-- Order: 2
-- Highest E allocated: 06
-- Author: antigravity/claude-opus-5.5
-- Id: gi1w75
+## Concern
 
-## Workflow history
-- 2026-10-07 executed (aw agy run model=Gemini-3.8-Flash-High): aw agy run self-finalize: gi1w75 verified (set instbugs, attempt 1). [Scope reconciliation - out-of-scope agent_workflows/cli.py: changed by the plan's approved execution (auto-reconciled by aw agy run); in-scope-unmodified tests/fixtures/awphysical/order02/e01-portable-and-local.json: declared-but-unmodified (auto-acknowledged by aw agy run)]
-- 2026-10-07 approved (aw set): status set to approved
-- 2026-10-07 same-status (aw set): gate on release 2.0.0 (f33nrj) at the maintainer's instruction 2026-10-06: all instbugs plans block 2.0.0
-- 2026-10-07 reviewed (aw set): plan-review
+Defects D04 and D15 of research report `l6cbbb`, both present at HEAD `474b037a9`. D04: `install_wizard.render_pre_write_plan` first resolves the correct physical paths (`project_context.resolve_project_context(...).physical_classes`, which maps `config_project` to the `project.json` path, `state_durable` to `<state_root>/durable`, `state_runtime` to `<state_root>/runtime`), then its loop over `ROOT_CLASSES` OVERWRITES every entry with `f"{repo_formatted}/.aw/{cls}"` (and the home/companion branches with `.../.aw/{cls}`), so the consent surface lists `.aw/config_project`, `.aw/config_local`, `.aw/state_durable`, `.aw/state_runtime`, none of which is ever created. D15: the `private-target` preset (`install_wizard.get_preset_defaults` and `project_schema.PRESET_PLACEMENTS`) declares `state_durable` as `target-tracked` / `target-git`, and the consent text says "Target Delta: .aw/system/, .aw/config/project.json, .aw/state/durable created/updated.", while the shipped `.aw/.gitignore` template ignores `/state/` as D92 leak containment. A fresh scratch install writes exactly this contradiction into `.aw/config/project.json` (`"state_durable": "target-git"`), and the downstream user committed `state/durable/install.json` because of it.
 
-- 2026-10-07 /plan-review (opencode its_direct/pt3-claude-opus-5.5-1m-us): APPROVE WITH REVISIONS APPLIED; PR-001..PR-007. Reviewed in an isolated review-sweep lane; plan committed and byte-identical to the lane input, so no pre-review snapshot. Reproduced D04 on all four presets and D15 with a scratch install (F-07). Fixed: third `state_durable: target-git` derivation in `project_context.resolve_project_context` and the `custom` preset branch added to E-03 (PR-001); E-04 rewritten after measuring that upgrades already discard the stored policy (PR-002); spec `20260810-1447-01` Section 6 contradicts E-03, amendment added as E-06/V-06 with the spec in Scope-Paths (PR-003); E-02 now passes `companion_dir`, removes the invented-path fallback on resolver failure, and has a checkable outcome for non-target presets (PR-004); clean-delta presets writing into the target filed as backlog `mbx0o4` (PR-005); `- Blocks-Release: next` (PR-006); gate gains honesty rule, scope fence, temp HOME, conditional finalize ownership (PR-007). OQ-01 ratified from backlog `2812t3`.
-- 2026-10-07 draft (antigravity/claude-opus-5.5): created.
-- 2026-10-07 to-review (antigravity/claude-opus-5.5): authored as Order 02 of Set `instbugs` after reproducing D04 (code reading of the overwrite loop) and D15 (scratch `project.json`) at HEAD `474b037a9`.
+## Scope
+
+IN: (1) the consent plan prints the physical path each class resolves to, in every placement branch, with a file path where the class is a file; (2) every target-placement preset declares `state_durable` as `target-ignored` / `ignored`, matching the ignore rule, in all THREE places that derive it (`install_wizard.get_preset_defaults` private-target and custom branches, `project_schema.PRESET_PLACEMENTS`, and the per-class `git_policies` computed in `project_context.resolve_project_context`), plus the spec 6 preset table row; (3) the "Target Delta" line lists what is written AND whether it is tracked, consistent with the tables; (4) an upgrade over an existing `project.json` that still declares `state_durable: target-git` normalizes it to `ignored` and says so in the install output. OUT: what the installer writes and where (Order 03 `pfub72`); what is staged (Order 04 `gzsfqn`); companion-placement presets (a private companion repo is not a publication surface; unchanged and stated); clean-delta presets writing `.aw/config/` and `.aw/state/` into the target despite the 'ZERO AW-owned target files' line (backlog `mbx0o4`, found at review).
 
 ## Goal
 
@@ -59,7 +45,7 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
   - Expected outcome: an upgrade over a `project.json` carrying `target-git` leaves it carrying `ignored` and prints the normalization line once; a second install prints no such line.
   - Execution state: performed
 
-- [x] E-06 Amend spec `20260810-1447-01-physical-aw-hierarchy-placement-and-migration` (status `implemented`) Section 6 preset table: the `private-target` row's "Durable state" cell `target tracked` becomes `target ignored`, and the Section 3 table rows for `state/durable/install.json`, `history/installs.jsonl`, `actions/` and `migrations/` ("MAY be tracked according to policy") gain the note that the shipped `.aw/.gitignore` ignores `state/` (D92), so policy no longer selects tracking. Record the amendment with `aw specs note` naming this plan.
+- [x] E-06 Amend spec `20260810-hc47zz-01-hc47zz-physical-aw-hierarchy-placement-and-migration` (status `implemented`) Section 6 preset table: the `private-target` row's "Durable state" cell `target tracked` becomes `target ignored`, and the Section 3 table rows for `state/durable/install.json`, `history/installs.jsonl`, `actions/` and `migrations/` ("MAY be tracked according to policy") gain the note that the shipped `.aw/.gitignore` ignores `state/` (D92), so policy no longer selects tracking. Record the amendment with `aw specs note` naming this plan.
   - Depends on: E-03
   - Expected outcome: the spec's preset table and the shipped preset agree; `aw specs check` reports no new finding for this spec.
   - Execution state: performed
@@ -91,7 +77,7 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
 | F-06 | (review) The upgrade path ignores stored `placements`/`git_policies`: seeding `project.json` with `git_policies: {"state_durable": "untracked", "system": "untracked"}` and calling `resolve_existing_policy` then `resolve_policy_noninteractive` yields `state_durable = target-git` (the preset default), so the stored value never survives an upgrade and E-03 alone migrates it; E-04 only needs to announce it. | Review probe at lane HEAD: `existing git_policies.state_durable = target-git` / `resolved git_policies.state_durable = target-git`; `resolve_existing_policy` constructs `ProjectPolicy(...)` without `placements`/`git_policies`, and `ProjectPolicy.__post_init__` fills preset defaults |
 | F-07 | (review) Reproduced D04 at lane HEAD across all four presets. `private-target` prints `<R>/.aw/config_project`, `<R>/.aw/state_durable` while the resolver returns `<R>/.aw/config/project.json`, `<R>/.aw/state/durable`; companion and home branches likewise print `.../.aw/<cls>` paths that the resolver does not return. | Review probe calling `render_pre_write_plan` and `resolve_project_context` per preset |
 | F-08 | (review) Clean-delta presets write into the target: `aw install --preset completely-clean-target -y --no-interactive` left `.aw/config/{local,project}.json` and `.aw/state/durable/install.json` in the target while the plan says "ZERO AW-owned target files". `persist_project_policy` hard-codes `p_repo / ".aw" / "config"`. Out of this plan's scope (a writer, not the consent surface); filed. | Scratch install with temp `HOME`; backlog `mbx0o4` |
-| F-09 | (review) Spec `20260810-1447-01` (implemented) Section 6 tabulates `private-target` Durable state as `target tracked`, so E-03 contradicts an approved contract unless the spec is amended in the same change. | spec Section 6 "Presets" table, `private-target` row |
+| F-09 | (review) Spec `20260810-hc47zz-01` (implemented) Section 6 tabulates `private-target` Durable state as `target tracked`, so E-03 contradicts an approved contract unless the spec is amended in the same change. | spec Section 6 "Presets" table, `private-target` row |
 
 ## Proposed changes (ordered, validatable)
 
@@ -122,7 +108,7 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
 
 ## Spec / documentation sync
 
-- Spec `20260810-1447-01-physical-aw-hierarchy-placement-and-migration` (implemented; listed in Scope-Paths): it DOES tabulate `private-target` Durable state as `target tracked` (F-09), so E-06 amends the Section 6 row and the Section 3 durable-state rows, and records the amendment with `aw specs note`. WHY: the spec is the contract every other plan is reviewed against; leaving it saying `tracked` after the preset says `ignored` reintroduces the exact contradiction D15 is about. The `install_wizard` module docstring cites the spec under the legacy path `.agents/docs/specs/...`; correct that citation to `.aw/records/specs/implemented/...` while there.
+- Spec `20260810-hc47zz-01-hc47zz-physical-aw-hierarchy-placement-and-migration` (implemented; listed in Scope-Paths): it DOES tabulate `private-target` Durable state as `target tracked` (F-09), so E-06 amends the Section 6 row and the Section 3 durable-state rows, and records the amendment with `aw specs note`. WHY: the spec is the contract every other plan is reviewed against; leaving it saying `tracked` after the preset says `ignored` reintroduces the exact contradiction D15 is about. The `install_wizard` module docstring cites the spec under the legacy path `.agents/docs/specs/...`; correct that citation to `.aw/records/specs/implemented/...` while there.
 - `project_schema.RootClass` docstring: the divergence paragraph is rewritten (E-03).
 
 ## Open questions
@@ -280,7 +266,7 @@ Validation-state rule: inspect evidence in a separate pass. Do not mark a `V-*` 
 - [x] V-06 validates E-06
   - Required evidence: PASTE `git diff` of the spec's Section 6 `private-target` row and Section 3 durable-state rows, the `aw specs note` output, and `aw specs check` output.
   - Observed evidence:
-    `git diff` of spec `20260810-1447-01-physical-aw-hierarchy-placement-and-migration.spec.md`:
+    `git diff` of spec `20260810-hc47zz-01-hc47zz-physical-aw-hierarchy-placement-and-migration.spec.md`:
     ```diff
     --- a/.aw/records/specs/implemented/20260810-1447-01-physical-aw-hierarchy-placement-and-migration.spec.md
     +++ b/.aw/records/specs/implemented/20260810-1447-01-physical-aw-hierarchy-placement-and-migration.spec.md

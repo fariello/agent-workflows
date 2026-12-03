@@ -1,29 +1,17 @@
+---
+id: sqmzwj
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/sqmzwj.jsonl; use `aw show sqmzwj`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Restore behavioral coverage of ses_ preference over an earlier conversation_id hit in extract_session_id
 
-- Date: 2026-10-14
-- Kind: child
-- Concern: The `06-ct4w0a-D1` precedence decision in `runner_shared.extract_session_id` (a `conversation_id` hit EARLY in a log and a `ses_`-prefixed value LATER resolves to the `ses_` value) lost its only behavioral test when `tests/test_rununify_conflicts.py` was deleted in `19313eed`.
-- Scope: Add behavioral tests to `tests/test_runner_shared.py` that write mixed JSONL logs and assert the value `extract_session_id` returns, reached through `runner_shared` and through both host modules; then repoint the two source comments that currently say "no live guard currently asserts this conflict case" at the new test.
-- Scope-Paths: tests/test_runner_shared.py, agent_workflows/runner_shared.py, agent_workflows/agy_runipd.py, .aw/records/plans/pending/20261014-u77lip-01-sqmzwj-restore-behavioral-coverage-of-ses-preference-over-an-earlie.ipd.md
-- Item-Dependencies: none
-- Status: executed
-- Readiness: go-pending-approval
-- Work-Kind: chore
-- Priority: low
-- From-Backlog: u77lip
-- Set: u77lip
-- Order: 1
-- Highest E allocated: 03
-- Author: OpenCode Claude Opus
-- Id: sqmzwj
+## Concern
 
-## Workflow history
-- 2026-10-16 executed (aw agy run model=Gemini-3.8-Flash-High): aw agy run self-finalize: sqmzwj verified (set u77lip, attempt 1).
-- 2026-10-15 approved (aw set): status set to approved
-- 2026-10-15 reviewed (aw set): /plan-review: APPROVE WITH REVISIONS APPLIED; PR-001..PR-004
-- 2026-10-15 /plan-review (opencode its_direct/pt3-claude-opus-5.5-1m-us): APPROVE WITH REVISIONS APPLIED; PR-001..PR-004 fixed (review record 20261014-u77lip-01-sqmzwj)
-- 2026-10-15 draft (OpenCode Claude Opus): created.
-- 2026-10-15 to-review (OpenCode Claude Opus): authored review-ready from backlog `u77lip`.
+The `06-ct4w0a-D1` precedence decision in `runner_shared.extract_session_id` (a `conversation_id` hit EARLY in a log and a `ses_`-prefixed value LATER resolves to the `ses_` value) lost its only behavioral test when `tests/test_rununify_conflicts.py` was deleted in `19313eed`.
+
+## Scope
+
+Add behavioral tests to `tests/test_runner_shared.py` that write mixed JSONL logs and assert the value `extract_session_id` returns, reached through `runner_shared` and through both host modules; then repoint the two source comments that currently say "no live guard currently asserts this conflict case" at the new test.
 
 ## Goal
 

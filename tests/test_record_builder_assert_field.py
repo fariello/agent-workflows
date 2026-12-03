@@ -241,16 +241,13 @@ class AssertFieldByRecordTypeTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as td:
             repo = _fresh_records_repo(Path(td) / "repo")
             rb = RecordBuilder(repo)
+            rb.plan(id6="p10001", status="to-review")
             with_field = Path(rb.review("p10001", verdict="APPROVE"))
+            # p10002 has no meta/p10002.jsonl log, so verdict event is absent.
             without_field = Path(rb.review("p10002", verdict="APPROVE"))
-            # Remove - Verdict: line from without_field to verify absent-field behavior.
-            stripped = "\n".join(
-                ln
-                for ln in without_field.read_text(encoding="utf-8").splitlines()
-                if not ln.startswith("- Verdict:")
-            )
-            without_field.write_text(stripped + "\n", encoding="utf-8")
             assert_field(with_field, "subject_id", "p10001")
+            assert_field(with_field, "subject", "p10001")
+            assert_field(with_field, "subject_type", "ipd")
             self._check_present_and_absent(
                 present_path=with_field,
                 absent_path=without_field,
@@ -261,91 +258,106 @@ class AssertFieldByRecordTypeTests(unittest.TestCase):
 
 
 class AssertFieldStrictnessAndEdgeCaseTests(unittest.TestCase):
-    """Loose-spelling rejection, duplicate rejection, path inference, and refusal guards."""
+    """Log-plus-mirror strictness checks, path inference, and refusal guards."""
 
-    def test_loose_bullet_double_space_after_dash_fails_assert_field(self) -> None:
+    def test_mirror_status_drift_fails_assert_field_and_assert_no_field(self) -> None:
         with tempfile.TemporaryDirectory() as td:
             repo = _fresh_records_repo(Path(td) / "repo")
             rb = RecordBuilder(repo)
             path = Path(rb.plan(id6="p20001", status="approved"))
-            loose_text = path.read_text(encoding="utf-8").replace(
-                "- Status: approved", "-  Status: approved", 1
+            drifted = path.read_text(encoding="utf-8").replace(
+                "status: approved", "status: draft", 1
             )
-            path.write_text(loose_text, encoding="utf-8")
+            path.write_text(drifted, encoding="utf-8")
 
             with self.assertRaises(AssertionError) as ctx:
                 assert_field(path, "status", "approved")
             msg = str(ctx.exception)
-            self.assertIn("status", msg)
+            self.assertIn("mirror/log status mismatch", msg)
+            self.assertIn("draft", msg)
             self.assertIn("approved", msg)
-            self.assertIn("-  Status: approved", msg)
 
-    def test_loose_bullet_double_space_after_colon_fails_exact_line_half(self) -> None:
+            with self.assertRaises(AssertionError) as no_ctx:
+                assert_no_field(path, "blocks_release")
+            self.assertIn("mirror/log status mismatch", str(no_ctx.exception))
+
+    def test_malformed_extra_mirror_key_fails_assert_field(self) -> None:
         with tempfile.TemporaryDirectory() as td:
             repo = _fresh_records_repo(Path(td) / "repo")
             rb = RecordBuilder(repo)
             path = Path(rb.backlog(id6="b20001", status="done"))
-            loose_text = path.read_text(encoding="utf-8").replace(
-                "- Status: done", "- Status:  done", 1
+            bad_mirror = path.read_text(encoding="utf-8").replace(
+                "status: done\n---", "status: done\nextra: bad\n---", 1
             )
-            path.write_text(loose_text, encoding="utf-8")
+            path.write_text(bad_mirror, encoding="utf-8")
 
             with self.assertRaises(AssertionError) as ctx:
                 assert_field(path, "status", "done")
             msg = str(ctx.exception)
-            self.assertIn("status", msg)
-            self.assertIn("- Status: done", msg)
-            self.assertIn("- Status:  done", msg)
+            self.assertIn("invalid backlog in-file mirror", msg)
+            self.assertIn("expected exactly 2 front-matter keys", msg)
 
-    def test_loose_bullet_fails_assert_no_field(self) -> None:
+    def test_missing_companion_log_fails_assert_field_and_assert_no_field(self) -> None:
         with tempfile.TemporaryDirectory() as td:
             repo = _fresh_records_repo(Path(td) / "repo")
             rb = RecordBuilder(repo)
             path = Path(rb.backlog(id6="b20002", status="open", blocks_release="next"))
-            loose_text = path.read_text(encoding="utf-8").replace(
-                "- Blocks-Release: next", "-  Blocks-Release: next", 1
-            )
-            path.write_text(loose_text, encoding="utf-8")
+            log_path = repo / ".aw" / "records" / "meta" / "b20002.jsonl"
+            self.assertTrue(log_path.is_file())
+            log_path.unlink()
 
             with self.assertRaises(AssertionError) as ctx:
-                assert_no_field(path, "blocks_release")
-            msg = str(ctx.exception)
-            self.assertIn("blocks_release", msg)
-            self.assertIn("-  Blocks-Release: next", msg)
+                assert_field(path, "status", "open")
+            self.assertIn("missing companion metadata log", str(ctx.exception))
 
-    def test_duplicate_bullet_fails_assert_field(self) -> None:
+            with self.assertRaises(AssertionError) as no_ctx:
+                assert_no_field(path, "blocks_release")
+            self.assertIn("missing companion metadata log", str(no_ctx.exception))
+
+    def test_prompt_mirror_drift_fails_assert_field(self) -> None:
         with tempfile.TemporaryDirectory() as td:
             repo = _fresh_records_repo(Path(td) / "repo")
             rb = RecordBuilder(repo)
-            path = Path(rb.backlog(id6="b20003", status="open", graduated_to="bar"))
-            dup_text = path.read_text(encoding="utf-8").replace(
-                "- Graduated-To: bar",
-                "- Graduated-To: bar\n- Graduated-To: foo",
-                1,
+            path = Path(
+                rb.prompt(id6="m20003", status="pending", prompt_kind="run-once")
             )
-            path.write_text(dup_text, encoding="utf-8")
+            drifted = path.read_text(encoding="utf-8").replace(
+                "status: pending", "status: executed", 1
+            )
+            path.write_text(drifted, encoding="utf-8")
 
             with self.assertRaises(AssertionError) as ctx:
-                assert_field(path, "graduated_to", "bar")
+                assert_field(path, "status", "pending")
             msg = str(ctx.exception)
-            self.assertIn("graduated_to", msg)
-            self.assertIn("- Graduated-To: foo", msg)
+            self.assertIn("mirror/log status mismatch", msg)
+            self.assertIn("executed", msg)
+            self.assertIn("pending", msg)
 
-    def test_legacy_agents_backlog_md_filename_infers_backlog_type(self) -> None:
+    def test_plain_md_backlog_filename_infers_backlog_type_from_parent_dir(
+        self,
+    ) -> None:
+        from agent_workflows import artifact_meta as _meta
+
         with tempfile.TemporaryDirectory() as td:
-            legacy_dir = Path(td) / ".agents" / "backlog" / "open"
-            legacy_dir.mkdir(parents=True)
-            path = legacy_dir / "20260824-s-01-b20004-item.md"
-            path.write_text(
-                RecordBuilder().backlog(
-                    id6="b20004",
-                    status="open",
-                    priority="high",
-                    work_kind="bug",
-                    text_only=True,
-                ),
-                encoding="utf-8",
+            repo = _fresh_records_repo(Path(td) / "repo")
+            ctx = _meta.legacy_context(repo)
+            rel = "backlog/open/20260824-s-01-b20004-item.md"
+            _meta.create(
+                "b20004",
+                "backlog",
+                {
+                    "status": "open",
+                    "set": "s",
+                    "priority": "high",
+                    "work_kind": "bug",
+                    "summary": "Plain md filename backlog item",
+                },
+                "",
+                destination=rel,
+                project_context=ctx,
+                actor={"tool": "test"},
             )
+            path = repo / ".aw" / "records" / rel
             assert_field(path, "status", "open")
             assert_field(path, "work_kind", "bug")
             assert_no_field(path, "blocks_release")

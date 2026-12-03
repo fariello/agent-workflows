@@ -1,16 +1,8 @@
-- Id: 45l00y
-- Status: done
-- Graduated-To: padvisible
-- Set: 45l00y
-- Priority: low
-- Work-Kind: followup
-- Summary: Decide whether term._pad_visible should become a public alignment-aware padding helper
-
-## Workflow history
-- 2026-10-01 done (aw backlog): closed by aw agy run: IPD n7yaa6 executed (every IPD carrier is executed and this run executed .aw/records/plans/executed/20260930-padvisible-01-n7yaa6-promote-the-private-visible-width-padding-helper-to-one-shar.ipd.md); evidence .aw/records/plans/executed/20260930-padvisible-01-n7yaa6-promote-the-private-visible-width-padding-helper-to-one-shar.ipd.md
-- 2026-09-30 set (aw backlog): graduated by run run-20260930T053053Z-3200037: n7yaa6
-- 2026-09-29 created (aw backlog): Filed at review of plan it6tpj (/plan-review), discharging OQ-01's carrier obligation.
-
+---
+id: 45l00y
+status: done
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/45l00y.jsonl; use `aw show 45l00y`; agents read .aw/AGENT_QUICKSTART.md -->
 An API DECISION for the maintainer, surfaced by two concurrent renderer conversions. No defect exists;
 the question is whether a private helper should be promoted rather than duplicated.
 
@@ -55,3 +47,7 @@ PROVENANCE: plan `it6tpj` OQ-01 (`Blocking: no`, `Status: deferred`, `Owner: mai
 `Finding: F-05`), whose `Carrier-Declined` instructed the executor to file this. Filed at review so the
 question does not depend on an executor remembering. See also `it6tpj` F-05 for the abandoned
 three-site attempt.
+
+## Summary
+
+Decide whether term._pad_visible should become a public alignment-aware padding helper

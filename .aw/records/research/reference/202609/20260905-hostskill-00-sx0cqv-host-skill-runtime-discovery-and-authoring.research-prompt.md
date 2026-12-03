@@ -1,17 +1,8 @@
 ---
 id: sx0cqv
-created: 20260905
-set: hostskill
-order: 00
-topic: [skills, hosts, discovery]
-model:
-kind: research-prompt
 status: reference
-outcome: none-yet
-summary: What do real agent/IDE skill runtimes actually discover and reward: does any host require .agents/skills, and what makes a SKILL.md reliable
-consumed-by: []
-priority: high
 ---
+<!-- aw-managed: metadata lives in .aw/records/meta/sx0cqv.jsonl; use `aw show sx0cqv`; agents read .aw/AGENT_QUICKSTART.md -->
 # Research request: what do agent "skill" runtimes actually discover, and what makes a SKILL.md reliable?
 
 You are researching the real, current behavior of AI coding-agent hosts that consume on-disk
@@ -19,6 +10,10 @@ You are researching the real, current behavior of AI coding-agent hosts that con
 notes, issue trackers) and say plainly when something is undocumented or unverifiable.
 
 RETURN YOUR ANSWER AS A DOWNLOADABLE MARKDOWN (`.md`) FILE. Do not answer only in chat.
+
+## Summary
+
+What do real agent/IDE skill runtimes actually discover and reward: does any host require .agents/skills, and what makes a SKILL.md reliable
 
 ## The codebase under discussion
 

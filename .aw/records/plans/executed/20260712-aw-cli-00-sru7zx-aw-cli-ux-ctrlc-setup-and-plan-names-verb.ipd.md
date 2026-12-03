@@ -1,44 +1,24 @@
+---
+id: sru7zx
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/sru7zx.jsonl; use `aw show sru7zx`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: aw CLI UX - graceful CTRL-C, better setup input loop, and an aw verb for plan-name normalization
 
-- Date: 2026-07-12
-- Concern: CLI ergonomics + discoverability. Three `aw` UX problems: (1) CTRL-C during interactive
-  prompts dumps a raw Python traceback; (2) the `aw setup` roots loop does no path validation, no
-  `~`-relative storage, and is plain/uncolored; (3) the plan-filename normalizer is buried at
-  `.agents/workflows/setup-repo/tools/normalize_plan_names.py` with no ergonomic entry point, so
-  users cannot discover or run it (unlike `aw plans`). Plus a small docs clarification (ITEM-05):
-  `aw install` IS the idempotent updater; there is no separate update command.
-- Scope: `agent_workflows/cli.py` (signal handling wrapper + setup loop), possibly `engine.py`
-  input sites, a new `aw plan-names` (working name) verb delegating to the existing normalizer, and
-  docs/help. No new config format (keep `config.json`); no `/setup-repo` rename.
-- Status: executed
-- Approval: approved by maintainer 2026-07-12 (reviewed; OQ1-5 leans confirmed - verb `aw plan-names`;
-  normalizer stays in place + loaded via _compat; CTRL-C guard returns 130 in cli.main + engine.main;
-  setup warns-but-allows non-existent dirs; exit 130 for SIGINT). Executed 2026-07-12 (changes 1-5);
-  full suite green (183 tests).
-- Author: opencode (its_direct/pt3-claude-opus-4.8-1m-us)
-- Id: sru7zx
-- Set: aw-cli (aw cli ux ctrlc setup and plan names verb)
-- Order: 0
+## Concern
 
-## Workflow history
+CLI ergonomics + discoverability. Three `aw` UX problems: (1) CTRL-C during interactive
+prompts dumps a raw Python traceback; (2) the `aw setup` roots loop does no path validation, no
+`~`-relative storage, and is plain/uncolored; (3) the plan-filename normalizer is buried at
+`.agents/workflows/setup-repo/tools/normalize_plan_names.py` with no ergonomic entry point, so
+users cannot discover or run it (unlike `aw plans`). Plus a small docs clarification (ITEM-05):
+`aw install` IS the idempotent updater; there is no separate update command.
 
-- 2026-07-12 drafted (its_direct/pt3-claude-opus-4.8-1m-us): captured from an interactive session
-  (ITEM-04, ITEM-05, ITEM-06, ITEM-07). Awaiting flesh-out.
-- 2026-07-12 to-review (its_direct/pt3-claude-opus-4.8-1m-us): fleshed out with verified anchors
-  (input() sites; normalizer's main(argv)/flags; _compat.packaged_source_root() for locating the
-  bundled script in a wheel). OQs leaned. Approach committed; promoted to to-review.
-- 2026-07-12 /plan-review (its_direct/pt3-claude-opus-4.8-1m-us): APPROVE WITH REVISIONS APPLIED.
-  Re-opened evidence: all 3 console scripts -> `agent_workflows.cli:main` (pyproject:36-38); `main()`
-  RETURNS an int and `__main__` does `raise SystemExit(main())` (cli.py:726); tests call
-  `cli.main(argv)` IN-PROCESS and read the return code (test_cli.py:30); `engine.main()` also returns
-  int (engine.py:2363). Findings: PC-1 the CTRL-C guard MUST `return 130` from `main()`, NOT
-  `sys.exit()` inside it (else it breaks in-process tests / raises SystemExit mid-call); PC-2 apply the
-  same return-code guard shape to `engine.main()`; PC-3 the CTRL-C test patches `input` to raise
-  KeyboardInterrupt and asserts `main()` returns 130 with no traceback escaping. Status -> reviewed.
-- 2026-07-12 approved (maintainer): OQ1-5 leans confirmed. Status -> approved.
-- 2026-07-12 executed (its_direct/pt3-claude-opus-4.8-1m-us): CTRL-C/EOF guard in cli.main +
-  engine.main (08f369d), validating setup loop, aw plan-names verb; README + DECISIONS D56 + 5 CLI
-  tests (b80519a). Full suite green (183). Status -> executed; git mv to executed/.
+## Scope
+
+`agent_workflows/cli.py` (signal handling wrapper + setup loop), possibly `engine.py`
+input sites, a new `aw plan-names` (working name) verb delegating to the existing normalizer, and
+docs/help. No new config format (keep `config.json`); no `/setup-repo` rename.
 
 ## Project conventions discovered (Step 0, VERIFIED against source)
 

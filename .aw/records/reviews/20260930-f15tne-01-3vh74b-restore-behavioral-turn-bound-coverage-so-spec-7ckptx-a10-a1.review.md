@@ -1,11 +1,9 @@
+---
+subject: 3vh74b
+subject_type: ipd
+---
+<!-- aw-managed: review metadata lives in .aw/records/meta/3vh74b.jsonl; use aw show 3vh74b; agents read .aw/AGENT_QUICKSTART.md -->
 # Review findings: plan 3vh74b
-
-- Subject-Id: 3vh74b
-- Subject-Type: ipd
-- Reviewed-At: 2026-10-01
-- Reviewer: opencode/its_direct/pt3-claude-opus-5-1m-us
-- Verdict: APPROVE WITH REVISIONS APPLIED
-- Findings: PR-801 (HIGH, fixed), PR-802 (MEDIUM, fixed), PR-803 (MEDIUM, fixed), PR-804 (LOW, fixed), PR-805 (LOW, fixed), PR-806 (LOW, fixed)
 
 ## Round 1
 

@@ -1,35 +1,19 @@
+---
+id: rvwuqc
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/rvwuqc.jsonl; use `aw show rvwuqc`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Convert missed core batch G2 and slow fixtures to reach zero core failures in the cutover code patch
-
-- Date: 2026-11-28
-- Kind: child
-- Concern: Follow-up backlog item `dx2zh7` tracks remaining test-suite conversions for the metadata-store cutover. After defect-fix plan `0lt393` (Order 325) fixes the four verified cutover defects and batch G1 plan `pxg4li` (Order 326) converts the four lint and dependency core modules (49 core failures), 11 missed core modules (24 core failures) and 2 unconverted slow-tier modules (6 slow failures) remain before bare `python3 -m pytest` reaches zero failures on the switched tree (capstone plan `x1mmdp` `F-08` and `F-10`). Under the maintainer's Option 3 decision on `x1mmdp` open question `OQ-02`, this batch finishes all remaining core modules (bringing bare `python3 -m pytest` to 0 failures) plus the two unconverted slow-tier modules ahead of the unmarked-tier triage (`goesob`) and capstone plan `x1mmdp`.
-- Scope: Work strictly inside an isolated scratch worktree `.aw/state/rvwuqc/scratch` with both cutover patches applied, sequenced after batch G1 plan `pxg4li` (Order 326) and ahead of unmarked-tier triage plan `goesob` (Order 328). Convert the 11 remaining missed core modules (`tests/test_review_sequence.py`, `tests/test_review_rereview.py`, `tests/test_review_tier.py`, `tests/test_plan_readiness_recheck.py`, `tests/test_history_order.py`, `tests/test_review_findings_gate.py`, `tests/test_run_selection_policy.py`, `tests/test_selector_resolver_matrix.py`, `tests/test_check_engine_restored_behavior.py`, `tests/test_scope_match.py`, `tests/test_runner_shared_restored_behavior.py`) and the 2 unconverted slow-tier modules (`tests/test_runfresh_end_to_end.py`, `tests/test_fresh_target_install_regression.py`) under the shared conversion rules from backlog item `ldfefd`. Verify bare `python3 -m pytest` passes with 0 failures across the entire core tier and that both slow modules plus all 9 pure-core/slow modules pass completely. Record any rule-4 retirements in F-02 and any remaining failures in F-03, and regenerate `.aw/system/cutover/metastore-code.cutover.patch`. Make no live code or test changes outside `- Scope-Paths:`.
-- Scope-Paths: .aw/records/plans/pending/20261128-metastore-327-rvwuqc-convert-missed-core-batch-g2-and-slow-fixtures-to-reach-zero.ipd.md, .aw/system/cutover/metastore-code.cutover.patch
-- Item-Dependencies: executed:pxg4li
-- Status: executed
-- Review-Depth: complex
-- Readiness: go-pending-approval
-- From-Spec: 4sd62s
-- Work-Kind: followup
-- Priority: high
-- From-Backlog: dx2zh7
-- Blocks-Release: next
-- Set: metastore
-- Order: 327
-- Highest E allocated: 05
-- Author: antigravity/gemini
-- Id: rvwuqc
 
 > Write and proofread this plan per the technical writing standard, `.aw/system/workflows/technical-writing/technical-writing.md` (`.agents/workflows/technical-writing/technical-writing.md` in a legacy-layout install), including requirement 12 (diagrams).
 
-## Workflow history
+## Concern
 
-- 2026-11-28 executed (aw agy run model=Gemini-4-Neon-High): aw agy run self-finalize: rvwuqc verified (set metastore, attempt 1).
-- 2026-11-28 approved (aw set): status set to approved
-- 2026-11-28 reviewed (aw set): APPROVE WITH REVISIONS APPLIED; PR-001, PR-002, PR-003, PR-004, PR-005
-- 2026-11-28 /plan-review (antigravity/gemini): APPROVE WITH REVISIONS APPLIED; PR-001, PR-002, PR-003, PR-004, PR-005
-- 2026-11-28 to-review (aw set): Authored review-ready per maintainer Option 3 answer to x1mmdp OQ-02 (dx2zh7 missed core batch G2 and 2 slow modules)
-- 2026-11-28 draft (antigravity/gemini): created per maintainer Option 3 answer to run-20261128T034644Z-479405 question 06-x1mmdp-a1-x1mmdp-full-suite-unmarked-split (backlog dx2zh7, missed core batch G2 and 2 slow modules).
+Follow-up backlog item `dx2zh7` tracks remaining test-suite conversions for the metadata-store cutover. After defect-fix plan `0lt393` (Order 325) fixes the four verified cutover defects and batch G1 plan `pxg4li` (Order 326) converts the four lint and dependency core modules (49 core failures), 11 missed core modules (24 core failures) and 2 unconverted slow-tier modules (6 slow failures) remain before bare `python3 -m pytest` reaches zero failures on the switched tree (capstone plan `x1mmdp` `F-08` and `F-10`). Under the maintainer's Option 3 decision on `x1mmdp` open question `OQ-02`, this batch finishes all remaining core modules (bringing bare `python3 -m pytest` to 0 failures) plus the two unconverted slow-tier modules ahead of the unmarked-tier triage (`goesob`) and capstone plan `x1mmdp`.
+
+## Scope
+
+Work strictly inside an isolated scratch worktree `.aw/state/rvwuqc/scratch` with both cutover patches applied, sequenced after batch G1 plan `pxg4li` (Order 326) and ahead of unmarked-tier triage plan `goesob` (Order 328). Convert the 11 remaining missed core modules (`tests/test_review_sequence.py`, `tests/test_review_rereview.py`, `tests/test_review_tier.py`, `tests/test_plan_readiness_recheck.py`, `tests/test_history_order.py`, `tests/test_review_findings_gate.py`, `tests/test_run_selection_policy.py`, `tests/test_selector_resolver_matrix.py`, `tests/test_check_engine_restored_behavior.py`, `tests/test_scope_match.py`, `tests/test_runner_shared_restored_behavior.py`) and the 2 unconverted slow-tier modules (`tests/test_runfresh_end_to_end.py`, `tests/test_fresh_target_install_regression.py`) under the shared conversion rules from backlog item `ldfefd`. Verify bare `python3 -m pytest` passes with 0 failures across the entire core tier and that both slow modules plus all 9 pure-core/slow modules pass completely. Record any rule-4 retirements in F-02 and any remaining failures in F-03, and regenerate `.aw/system/cutover/metastore-code.cutover.patch`. Make no live code or test changes outside `- Scope-Paths:`.
 
 ## Goal
 

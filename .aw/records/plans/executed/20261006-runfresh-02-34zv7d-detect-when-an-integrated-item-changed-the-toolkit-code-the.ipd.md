@@ -1,30 +1,17 @@
+---
+id: 34zv7d
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/34zv7d.jsonl; use `aw show 34zv7d`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Detect when an integrated item changed the toolkit code the runner is running
 
-- Date: 2026-10-06
-- Kind: child
-- Concern: Nothing records which toolkit code a driver loaded, so nothing can tell that the code on disk has moved past it. `initialize_run_core` writes a `driver` record with the driver module's own path and digest (`runner_shared.sha256_file(driver_path)`), which covers one file, not the package, and is never compared again. On run `run-20261006T134924Z-332833` eighteen `agent_workflows/*.py` files changed under the driver (`git diff --name-only 3f4763b56 f723865c6 -- agent_workflows` lists 18, including `ipd_lint.py` and `ipd_schema.py`) and the driver could not have known. Spec `25kzda` 5.3b points 1 and 6 (added by Order 01) require a loaded-code record at run start and a classification of whether a restart could pick up new code.
-- Scope: IN: a new module `agent_workflows/loaded_code.py` with (a) `fingerprint(root)`: a sha256 over the sorted relative paths and contents of every `agent_workflows/**/*.py` under `root`; (b) `loaded_code_record()`: the package root the CURRENT process imported `agent_workflows` from (`runner_shared.runner_package_root()`), its fingerprint, the time, and whether that root is the checkout the run targets; (c) `code_changed(repo)`: compares the record of the CURRENT process (kept in process memory, set when the process first called `loaded_code_record` or `code_changed`) with the fingerprint of the same root on disk now, returning `changed`, the old and new fingerprints, and a `restartable` flag that is False when the imported root is not the run's repository; writing the start record into `state["driver"]["loaded_code"]` (a list, first entry at creation) in `initialize_run_core`; a test file. OUT: acting on a change (Order 03); recording lint findings (Order 04).
-- Scope-Paths: agent_workflows/loaded_code.py, agent_workflows/runner_shared.py, tests/test_loaded_code.py, tests/test_oc_runipd.py
-- Item-Dependencies: executed:0bjke0
-- Status: executed
-- Readiness: go-pending-approval
-- From-Spec: none
-- Work-Kind: bug
-- Priority: high
-- Blocks-Release: f33nrj
-- Set: runfresh
-- Order: 2
-- Highest E allocated: 04
-- Author: opencode its_direct/pt3-claude-opus-5.5-1m-us
-- Id: 34zv7d
+## Concern
 
-## Workflow history
-- 2026-10-08 executed (aw agy run model=Gemini-3.8-Flash-High): aw agy run self-finalize: 34zv7d verified (set runfresh, attempt 1). [Scope reconciliation - widened-scope tests/test_oc_runipd.py: declared in Scope-Paths during execution because the approved work required it (additive widening, auto-reconciled by aw agy run)]
-- 2026-10-07 approved (aw set): status set to approved
-- 2026-10-07 reviewed (aw set): plan-review: APPROVE WITH REVISIONS APPLIED
+Nothing records which toolkit code a driver loaded, so nothing can tell that the code on disk has moved past it. `initialize_run_core` writes a `driver` record with the driver module's own path and digest (`runner_shared.sha256_file(driver_path)`), which covers one file, not the package, and is never compared again. On run `run-20261006T134924Z-332833` eighteen `agent_workflows/*.py` files changed under the driver (`git diff --name-only 3f4763b56 f723865c6 -- agent_workflows` lists 18, including `ipd_lint.py` and `ipd_schema.py`) and the driver could not have known. Spec `25kzda` 5.3b points 1 and 6 (added by Order 01) require a loaded-code record at run start and a classification of whether a restart could pick up new code.
 
-- 2026-10-07 /plan-review (opencode its_direct/pt3-claude-opus-5.5-1m-us): APPROVE WITH REVISIONS APPLIED; PR-001, PR-002, PR-003, PR-004, PR-005
-- 2026-10-06 to-review (opencode its_direct/pt3-claude-opus-5.5-1m-us): Authored as Order 02 of Set `runfresh`. Implements spec `25kzda` 5.3b points 1 and 6 and the A.2 driver-record sentence, as amended by Order 01. Detection only.
+## Scope
+
+IN: a new module `agent_workflows/loaded_code.py` with (a) `fingerprint(root)`: a sha256 over the sorted relative paths and contents of every `agent_workflows/**/*.py` under `root`; (b) `loaded_code_record()`: the package root the CURRENT process imported `agent_workflows` from (`runner_shared.runner_package_root()`), its fingerprint, the time, and whether that root is the checkout the run targets; (c) `code_changed(repo)`: compares the record of the CURRENT process (kept in process memory, set when the process first called `loaded_code_record` or `code_changed`) with the fingerprint of the same root on disk now, returning `changed`, the old and new fingerprints, and a `restartable` flag that is False when the imported root is not the run's repository; writing the start record into `state["driver"]["loaded_code"]` (a list, first entry at creation) in `initialize_run_core`; a test file. OUT: acting on a change (Order 03); recording lint findings (Order 04).
 
 ## Goal
 

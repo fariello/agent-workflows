@@ -1,12 +1,22 @@
+---
+id: i9xi81
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/i9xi81.jsonl; use `aw show i9xi81`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Lifecycle workflows (spec, incident, release-notes, migration)
 
-- Date: 2026-07-04
-- Concern: lifecycle coverage - the toolkit is strong on assess/review but thin at the
-- Id: i9xi81
-  front of the funnel (requirements) and the back (incident, release, migration).
-- Scope: up to four new distinct workflows. This IPD proposes the set; each may become
-  its own execution IPD when built.
-- Status: EXECUTED 2026-07-04 (all four built). See DECISIONS.md D35.
+## Concern
+
+lifecycle coverage - the toolkit is strong on assess/review but thin at the
+
+## Scope
+
+up to four new distinct workflows. This IPD proposes the set; each may become
+its own execution IPD when built.
+
+## Status-Note
+
+2026-07-04 (all four built). See DECISIONS.md D35.
 
 ## Goal
 

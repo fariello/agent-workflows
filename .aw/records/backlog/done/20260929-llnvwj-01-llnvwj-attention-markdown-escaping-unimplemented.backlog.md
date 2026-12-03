@@ -1,16 +1,8 @@
-- Id: llnvwj
-- Status: done
-- Graduated-To: llnvwj
-- Set: llnvwj
-- Priority: low
-- Work-Kind: chore
-- Summary: The attention markdown board emits a descriptive field unescaped, so a pipe or link in a spec Scope reaches the rendered surface raw; spec 8.8 requires deterministic Markdown escaping and nothing implements it
-
-## Workflow history
-- 2026-10-08 done (aw backlog): closed by aw agy run: IPD qpw45x executed (every IPD carrier is executed and this run executed .aw/records/plans/executed/20261001-llnvwj-01-qpw45x-escape-markdown-metacharacters-in-the-attention-board-s-deta.ipd.md); evidence .aw/records/plans/executed/20261001-llnvwj-01-qpw45x-escape-markdown-metacharacters-in-the-attention-board-s-deta.ipd.md
-- 2026-10-01 set (aw backlog): graduated by run run-20260930T053053Z-3200037: qpw45x
-- 2026-09-29 created (aw backlog): The attention markdown board emits a descriptive field unescaped, so a pipe or link in a spec Scope reaches the rendered surface raw; spec 8.8 requires deterministic Markdown escaping and nothing implements it
-
+---
+id: llnvwj
+status: done
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/llnvwj.jsonl; use `aw show llnvwj`; agents read .aw/AGENT_QUICKSTART.md -->
 FILED AS THE CARRIER for the Markdown-escaping row in plan `ynhst5` (Set `qbz8i1`), which makes over-length and control-character descriptive values a named finding but adds no escaping to any renderer.
 
 MEASURED 2026-09-29 in a lane at HEAD `f4b00263`, against temporary fixture repositories.
@@ -24,3 +16,7 @@ SEVERITY IS DELIBERATELY `low`/`chore` RATHER THAN `bug`, and the reason is wort
 TWO THINGS WHOEVER FIXES THIS MUST DECIDE, neither of which is settled here: (1) WHICH surfaces escape, since Section 8.8 names the Markdown board specifically while the JSON and `--agent` paths have their own already-implemented escaping (`A.escape_detail` for the `location<TAB>rule<TAB>detail` record); and (2) whether escaping is applied at RENDER time or whether the metacharacter is treated as a contract violation the way over-length and control characters are, because the spec's own text does both (it requires escaping in one bullet and names violations as `--check` failures in F10). Escaping at render is the reading this item assumes, since a pipe in prose is legitimate content in a way an ANSI escape is not.
 
 NOTE `A.escape_detail` IS NOT THE FIX AND MUST NOT BE MISTAKEN FOR IT: it escapes tab, newline and backslash to keep an agent record on one line, and does not touch Markdown metacharacters or C0/C1 control characters.
+
+## Summary
+
+The attention markdown board emits a descriptive field unescaped, so a pipe or link in a spec Scope reaches the rendered surface raw; spec 8.8 requires deterministic Markdown escaping and nothing implements it

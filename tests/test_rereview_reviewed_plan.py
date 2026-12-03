@@ -30,7 +30,7 @@ from agent_workflows import (
     oc_runipd,
     run_selection_policy,
 )
-from tests.record_builder import RecordBuilder, assert_field, assert_no_field
+from tests.record_builder import RecordBuilder, assert_field
 
 _HOSTS = (("oc", oc_runipd), ("agy", agy_runipd))
 
@@ -61,7 +61,7 @@ def _write_plan(
     if status == "approved":
         history.append("- 2026-10-15 approved (test): status set to approved")
     if status in ("reviewed", "approved"):
-        history.append("- 2026-10-15 reviewed (test): /plan-review (test): APPROVE")
+        history.append("- 2026-10-15 /plan-review (test): APPROVE")
     history.append("- 2026-10-15 to-review (test): authored")
     history.append("- 2026-10-15 draft (test): created")
 
@@ -200,7 +200,7 @@ def _write_plan(
             },
         )
     )
-    subprocess.run(["git", "add", str(plan_path)], cwd=repo, check=True)
+    subprocess.run(["git", "add", ".aw/records"], cwd=repo, check=True)
     subprocess.run(["git", "commit", "-qm", f"add plan {id6}"], cwd=repo, check=True)
     return plan_path
 
@@ -507,22 +507,23 @@ class TestRereviewExecutionTurn(unittest.TestCase):
                 "queue": [item],
             }
 
-            seen_plan_text = {}
-            seen_snapshot = Path(td) / "seen-by-turn.ipd.md"
+            seen_plan: dict[str, object] = {}
 
             def fake_run(st, rd, it, p_rec, prompt_file, att_no, *a, **kw):
-                # Check what plan fake_run sees
-                curr_plan = Path(st["repo"]) / it["configured_file"]
-                text = curr_plan.read_text(encoding="utf-8")
-                seen_plan_text["text"] = text
-                seen_snapshot.write_text(text, encoding="utf-8")
+                # Capture the log state and history that the review turn sees
+                ctx = artifact_meta.legacy_context(Path(st["repo"]))
+                seen_plan["state"] = artifact_meta.read(it["id6"], project_context=ctx)
+                seen_plan["history"] = artifact_meta.history(
+                    it["id6"], project_context=ctx
+                )
 
-                # Turn updates the plan to reviewed with fresh Readiness in front matter
+                # Turn updates the plan to reviewed with fresh Readiness in the log
                 artifact_meta.append(
-                    artifact_meta.LegacyTarget(curr_plan, "ipd", id6=it["id6"]),
+                    it["id6"],
                     [
                         {
                             "op": "review",
+                            "round": 2,
                             "review_kind": "gate",
                             "verdict": "APPROVE",
                             "readiness": "go-pending-approval",
@@ -535,30 +536,8 @@ class TestRereviewExecutionTurn(unittest.TestCase):
                         },
                     ],
                     dry_run=False,
-                    project_context=artifact_meta.legacy_context(Path(st["repo"])),
+                    project_context=ctx,
                     actor={"tool": "opencode"},
-                    legacy_render=artifact_meta.LegacyRender(
-                        tag="reviewed",
-                        day="2026-10-16",
-                        actor_label="opencode",
-                        history=True,
-                    ),
-                    repo_root=Path(st["repo"]),
-                )
-                from agent_workflows import review_findings as _rf
-
-                _rf.write_review(
-                    Path(st["repo"])
-                    / ".aw"
-                    / "records"
-                    / "reviews"
-                    / f"20261016-rereview-01-{it['id6']}-test-plan.review.md",
-                    subject_id=it["id6"],
-                    subject_type="ipd",
-                    reviewed_at="2026-10-16",
-                    reviewer="opencode",
-                    verdict="APPROVE",
-                    rounds=[_rf.Round(number=1, findings=(), decisions=())],
                 )
                 return 0, "ses1", str(rd / "log"), ["oc"]
 
@@ -566,11 +545,15 @@ class TestRereviewExecutionTurn(unittest.TestCase):
                 oc_runipd.execute_item(run_dir, state, item, recovery=False)
 
             # Assert what the turn saw
-            self.assertIn("text", seen_plan_text)
-            assert_field(seen_snapshot, "status", "to-review")
-            assert_no_field(seen_snapshot, "approval")
-            self.assertIn("APPROVAL WITHDRAWN", seen_plan_text["text"])
-            self.assertIn("re-review requested via oc review", seen_plan_text["text"])
+            self.assertIn("state", seen_plan)
+            seen_state = seen_plan["state"]
+            self.assertEqual(seen_state.status, "to-review")
+            self.assertIsNone((seen_state.fields or {}).get("approval"))
+            history_msgs = " ".join(
+                str(ev.get("message") or "") for ev in seen_plan["history"]
+            )
+            self.assertIn("APPROVAL WITHDRAWN", history_msgs)
+            self.assertIn("re-review requested via oc review", history_msgs)
 
             # Assert disposition
             self.assertEqual(item["status"], "reviewed")
@@ -647,12 +630,12 @@ class TestRereviewExecutionTurn(unittest.TestCase):
             }
 
             def fake_review_run(st, rd, it, p_rec, prompt_file, att_no, *a, **kw):
-                curr_plan = Path(st["repo"]) / it["configured_file"]
                 artifact_meta.append(
-                    artifact_meta.LegacyTarget(curr_plan, "ipd", id6=it["id6"]),
+                    it["id6"],
                     [
                         {
                             "op": "review",
+                            "round": 2,
                             "review_kind": "gate",
                             "verdict": "APPROVE",
                             "readiness": "go-pending-approval",
@@ -667,28 +650,6 @@ class TestRereviewExecutionTurn(unittest.TestCase):
                     dry_run=False,
                     project_context=artifact_meta.legacy_context(Path(st["repo"])),
                     actor={"tool": "opencode"},
-                    legacy_render=artifact_meta.LegacyRender(
-                        tag="reviewed",
-                        day="2026-10-16",
-                        actor_label="opencode",
-                        history=True,
-                    ),
-                    repo_root=Path(st["repo"]),
-                )
-                from agent_workflows import review_findings as _rf
-
-                _rf.write_review(
-                    Path(st["repo"])
-                    / ".aw"
-                    / "records"
-                    / "reviews"
-                    / f"20261016-rereview-01-{it['id6']}-test-plan.review.md",
-                    subject_id=it["id6"],
-                    subject_type="ipd",
-                    reviewed_at="2026-10-16",
-                    reviewer="opencode",
-                    verdict="APPROVE",
-                    rounds=[_rf.Round(number=1, findings=(), decisions=())],
                 )
                 return 0, "ses1", str(rd / "log"), ["oc"]
 

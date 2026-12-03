@@ -1,39 +1,17 @@
+---
+id: qtz0us
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/qtz0us.jsonl; use `aw show qtz0us`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Apply P15 to the existing gates: audit every anti-malice check and keep, simplify, or delete each
 
-- Date: 2026-09-30
-- Kind: orchestrator
-- Concern: GUIDING_PRINCIPLES P15 was added on 2026-09-26 ("we guard against honest mistakes, never against a malicious agent") and nothing has yet applied it BACKWARDS to the mechanisms that already ship. P15 closes by obliging any review that touches a gate to keep it, simplify it, or delete it, but a principle applied only at the next accidental touch leaves the existing machinery in place indefinitely, and that machinery has already cost real recovery time: the per-run driver token blocked a human's own feature worktree while its own honest-limits note conceded a same-user agent could read the token file (measured 2026-09-26). Backlog `ariaau` asks for the deliberate sweep, and authoring measured that it cannot be one plan. It needs a RECORD (two of the four decision classes leave no diff at all, so an audit whose only output is code changes cannot show what was considered and kept), it needs a CODE DELETION whose safety rests on a caller census (nine predicates, zero product callers, and a pinning test that turns out not to exist), and it needs a COMMENT REFRAMING whose main hazard is the opposite of the obvious one (the anti-malice vocabulary is densest in the comments that are already compliant). Those three have different subjects, different risks, and different validation shapes.
-- Scope: Orchestrate three children that together apply P15 to the shipped gates: `bec7ee` writes the durable audit record enumerating every mechanism with its keep / simplify / delete decision and evidence, `38pxaz` deletes the five unowned raising predicates in `wtiso_gate` plus the dangling test citations that claim they are pinned and amends spec `7ckptx` accordingly, and `dmjp0u` reframes the comment sites whose stated justification for a mechanism is a hostile agent. This plan holds ORCHESTRATION ONLY: every deliverable belongs to a child, and this file contributes no code, no test, no record and no spec edit of its own. EXCLUDES, in every child without exception: the driver attestation token and the `lane_worktree_active` location guess (designed in backlog `dvonrn`), re-deciding the four items backlog `ariaau` marks ALREADY DECIDED, rewording any honest-limit disclaimer that names a hostile agent in order to deny protecting against one, and restoring any test file deleted by the 2026-09-24 suite trim.
-- Scope-Paths: .aw/records/plans/pending/20260930-malgate-00-qtz0us-apply-p15-to-the-existing-gates-audit-every-anti-malice-chec.ipd.md
-- Item-Dependencies: none
-- Status: executed
-- Readiness: go-pending-approval
-- Coverage: pass
-- Coverage-Fingerprint: a55c2d8e222733c5c4c84ee29948d7d86dd23306a1cc9ac3a9c6167b4cc87878
-- Coverage-Checked: 2026-10-07 by uri/its_direct/pt3-claude-opus-5.5-1m-us
-- Work-Kind: chore
-- Priority: medium
-- From-Backlog: ariaau
-- Set: malgate
-- Order: 0
-- Highest E allocated: 03
-- Author: opencode its_direct/pt3-claude-opus-5-1m-us
-- Id: qtz0us
+## Concern
 
-## Workflow history
-- 2026-10-09 executed (aw agy run model=Gemini-3.8-Flash-High): RETIRED as the orchestrator rollup step of a runner Set completion, not executed by an agent: every child of Set malgate reached executed, so the runner (run run-20261009T030837Z-2088618) retired this Order-0 plan as bookkeeping. Its own E-*/V-* items were NOT performed; the runner superseded them by enforcing the ordering, the isolation and the per-child merge gate. Justifying children: bec7ee, 38pxaz, dmjp0u.
-- 2026-10-08 approved (aw set): status set to approved
-- 2026-10-07 reviewed (aw set): APPROVE WITH REVISIONS APPLIED; PR-501 (HIGH, fixed), PR-502 (MEDIUM, fixed), PR-503 (LOW, fixed), PR-504 (LOW, fixed). All three children re-verified executed on disk with passing V-* evidence and in declared order; the three recorded cross-checks reproduce. PR-501: criterion 4 / V-02 demanded per-child full-suite lines no child recorded; reviewer ran the bare suite on the combined tree (`5219 passed, 2 skipped, 3 warnings in 138.58s`) and recorded it as a Set-level check. PR-502: V-01's green `aw research index --check` was unsatisfiable (exit 1 repo-wide). OQ-01/OQ-02 resolved from on-disk history (D-1, D-2). Coverage repair loop took 2 attempts, rows 3 -> 3. Record: `.aw/records/reviews/20260930-malgate-00-qtz0us-apply-p15-to-the-existing-gates-audit-every-anti-malice-chec.review.md`.
-- 2026-10-07 coverage pass (aw oc run): fingerprint a55c2d8e2227, model uri/its_direct/pt3-claude-opus-5.5-1m-us
-- 2026-10-07 to-review (aw set): returned to review: every child executed; owners named and the three cross-child checks measured and recorded; coverage pass recorded
-- 2026-10-07 coverage pass (aw oc run): fingerprint c0e92a0b6517, model uri/its_direct/pt3-claude-opus-5.5-1m-us
-- 2026-10-07 coverage fail (aw oc run): fingerprint 1d55f5dad923, model uri/its_direct/pt3-claude-opus-5.5-1m-us
-- 2026-10-07 note (opencode its_direct/pt3-claude-opus-5.5-1m-us): every child is executed; each completion criterion leads with its owner, and the three cross-child checks were measured against the resulting tree and recorded.
-- 2026-10-06 draft (aw set): demoted to-review -> draft: returned to authoring by gradcover 52opph: uncovered obligation: Three checks span the children and cannot be performed by any child alone, which is why they live here.
+GUIDING_PRINCIPLES P15 was added on 2026-09-26 ("we guard against honest mistakes, never against a malicious agent") and nothing has yet applied it BACKWARDS to the mechanisms that already ship. P15 closes by obliging any review that touches a gate to keep it, simplify it, or delete it, but a principle applied only at the next accidental touch leaves the existing machinery in place indefinitely, and that machinery has already cost real recovery time: the per-run driver token blocked a human's own feature worktree while its own honest-limits note conceded a same-user agent could read the token file (measured 2026-09-26). Backlog `ariaau` asks for the deliberate sweep, and authoring measured that it cannot be one plan. It needs a RECORD (two of the four decision classes leave no diff at all, so an audit whose only output is code changes cannot show what was considered and kept), it needs a CODE DELETION whose safety rests on a caller census (nine predicates, zero product callers, and a pinning test that turns out not to exist), and it needs a COMMENT REFRAMING whose main hazard is the opposite of the obvious one (the anti-malice vocabulary is densest in the comments that are already compliant). Those three have different subjects, different risks, and different validation shapes.
 
-- 2026-10-06 coverage fail (aw oc run): fingerprint bc636fe12725, model uri/its_direct/pt3-claude-opus-5.5-1m-us
-- 2026-09-30 to-review (opencode its_direct/pt3-claude-opus-5-1m-us): Graduated backlog `ariaau` as a Set of three children rather than one plan, because authoring measured three separable pieces of work with different risk profiles and different validation shapes. TWO MEASUREMENTS CHANGED THE SET'S SHAPE FROM THE ITEM'S DESCRIPTION. FIRST, the item states the `wtiso_gate.py` predicates are "Pinned by tests/test_containment_predicates.py", which implied a plan shape of 'retire the pin, then delete'; that file does not exist, having been deleted in commit `19313eed` (the 2026-09-24 suite trim), so nothing pins them, the module cites two deleted files as live enforcement at three sites, and Order 02's deletion is both smaller and safer than the item implies while gaining a citation strike the item does not mention. SECOND, the item's instruction to find comments "citing a 'determined same-user agent' or 'malicious' agent as the justification for a check" reads as a vocabulary sweep, and measurement inverted it: the large majority of hits are honest-limit DISCLAIMERS that name the hostile agent precisely in order to deny protecting against one, and those are the model P15 itself cites, so Order 03 is narrow and its primary obligation is a classification rather than a replacement. A third measurement widened Order 02: all NINE `wtiso_gate` predicates have zero product callers, not only the five raising stubs, so the honest subject is the module's whole disposition.
-- 2026-09-30 draft (opencode its_direct/pt3-claude-opus-5-1m-us): created.
+## Scope
+
+Orchestrate three children that together apply P15 to the shipped gates: `bec7ee` writes the durable audit record enumerating every mechanism with its keep / simplify / delete decision and evidence, `38pxaz` deletes the five unowned raising predicates in `wtiso_gate` plus the dangling test citations that claim they are pinned and amends spec `7ckptx` accordingly, and `dmjp0u` reframes the comment sites whose stated justification for a mechanism is a hostile agent. This plan holds ORCHESTRATION ONLY: every deliverable belongs to a child, and this file contributes no code, no test, no record and no spec edit of its own. EXCLUDES, in every child without exception: the driver attestation token and the `lane_worktree_active` location guess (designed in backlog `dvonrn`), re-deciding the four items backlog `ariaau` marks ALREADY DECIDED, rewording any honest-limit disclaimer that names a hostile agent in order to deny protecting against one, and restoring any test file deleted by the 2026-09-24 suite trim.
 
 ## Goal
 

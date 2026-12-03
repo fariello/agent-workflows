@@ -1,12 +1,11 @@
-- Id: 7ts6ek
-- Status: done
-- Set: 7ts6ek
-- Priority: high
-- Work-Kind: bug
-- Summary: finalize's commit-cohesion scope audit demands reasons for other plans' paths when several lanes share a hot file
+---
+id: 7ts6ek
+status: done
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/7ts6ek.jsonl; use `aw show 7ts6ek`; agents read .aw/AGENT_QUICKSTART.md -->
+## Summary
 
-## Workflow history
-- 2026-09-14 set (aw backlog): FIXED by plan gys47u (scopeexact-01), executed 2026-09-14. _run_record_committed_paths reads the driver's own per-item commit SHAs from .aw/records/runs/*/outcomes/ and decides attribution exactly, with commit cohesion kept as the fallback for any tree without a run corpus. 8tgg6g went from 19 demanded --scope-reason paths to 0. All ten recovered plans are now finalized to executed/ except ixis0c, which correctly refuses because its E-01 is genuinely unperformed. The predicted knock-on cleared as stated: aw check plans went 623 -> 287 findings and check.scope-drift no longer names any recovered plan; grouped issue types are now BELOW the pre-incident baseline (13 lifecycle-transition-invalid + 4 scope-drift, versus 17 + 4 + 1 at fea2c9f8).
+finalize's commit-cohesion scope audit demands reasons for other plans' paths when several lanes share a hot file
 
 ## What happens
 

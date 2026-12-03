@@ -1,10 +1,9 @@
+---
+subject: iog3cw
+subject_type: ipd
+---
+<!-- aw-managed: review metadata lives in .aw/records/meta/iog3cw.jsonl; use aw show iog3cw; agents read .aw/AGENT_QUICKSTART.md -->
 # Review findings: plan iog3cw
-
-- Subject-Id: iog3cw
-- Subject-Type: ipd
-- Reviewed-At: 2026-11-14
-- Reviewer: antigravity/gemini-3.8-flash
-- Verdict: APPROVE WITH REVISIONS APPLIED
 
 ## Round 1
 

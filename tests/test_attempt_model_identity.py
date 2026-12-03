@@ -68,20 +68,17 @@ def _setup_test_repo(root: Path) -> tuple[Path, Path]:
         ["git", "commit", "-m", "init"], cwd=root, check=True, capture_output=True
     )
 
-    plan_dir = root / ".aw/records/plans/pending"
-    plan_dir.mkdir(parents=True, exist_ok=True)
-    plan_file = plan_dir / "20261001-test-01-tst001-test.ipd.md"
-    plan_file.write_text(
-        RecordBuilder().plan(
-            title="Test",
-            id6="tst001",
-            set="test",
-            status="approved",
-            scope_paths="file.txt",
-            text_only=True,
-        ),
-        encoding="utf-8",
+    plan_file = RecordBuilder(root).plan(
+        title="Test",
+        when="2026-10-01",
+        id6="tst001",
+        set="test",
+        order=1,
+        slug="test",
+        status="approved",
+        scope_paths="file.txt",
     )
+    assert isinstance(plan_file, Path)
     return root, plan_file
 
 
@@ -378,20 +375,18 @@ class TestAttemptModelIdentity(unittest.TestCase):
         with tempfile.TemporaryDirectory() as td:
             repo_root, _ = _setup_test_repo(Path(td))
             # Create a plan with a vanished/stale scope path
-            plan_dir = repo_root / ".aw/records/plans/pending"
-            plan_file = plan_dir / "20261001-test-02-stale1-stale.ipd.md"
             # Reference a path under .aw/records/ that does not exist (vanished)
-            plan_file.write_text(
-                RecordBuilder().plan(
-                    title="Stale",
-                    id6="stale1",
-                    set="test",
-                    status="approved",
-                    scope_paths=".aw/records/plans/pending/20261001-nonexistent-99-nonex-vanished.ipd.md",
-                    text_only=True,
-                ),
-                encoding="utf-8",
+            plan_file = RecordBuilder(repo_root).plan(
+                title="Stale",
+                when="2026-10-01",
+                id6="stale1",
+                set="test",
+                order=2,
+                slug="stale",
+                status="approved",
+                scope_paths=".aw/records/plans/pending/20261001-nonexistent-99-nonex-vanished.ipd.md",
             )
+            assert isinstance(plan_file, Path)
             run_dir = repo_root / ".aw/runs/run-stale"
             run_dir.mkdir(parents=True, exist_ok=True)
             item: dict[str, Any] = {

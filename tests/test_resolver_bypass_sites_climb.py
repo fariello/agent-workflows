@@ -105,22 +105,41 @@ class ResolverBypassSitesClimbTests(unittest.TestCase):
                     "preset": "private-target",
                     "records_backend": "repository",
                     "delivery_mode": "tracked",
+                    "metadata_schema": 2,
                 }
             ),
             encoding="utf-8",
         )
 
+        rb = RecordBuilder(self.proj_root)
         # Real spec
-        specs_dir = self.proj_root / ".aw" / "records" / "specs" / "approved"
-        specs_dir.mkdir(parents=True)
-        self.spec_file = specs_dir / "20261001-test01-01-test.spec.md"
-        self.spec_file.write_text(_SPEC_CONTENT, encoding="utf-8")
+        self.spec_file = rb.spec(
+            title="Test Spec",
+            when="2026-10-01",
+            slug="test",
+            status="approved",
+            disposition="approved",
+            author="tester",
+            id6="test01",
+            history=[
+                "- 2026-10-01 draft (tester): created.",
+                "- 2026-10-01 approved (tester): approved.",
+            ],
+            body="## Body\n\nprobe keyword for search",
+        )
 
         # Real backlog item
-        backlog_dir = self.proj_root / ".aw" / "records" / "backlog" / "open"
-        backlog_dir.mkdir(parents=True)
-        self.backlog_file = backlog_dir / "20261001-b00001-01-test.item.md"
-        self.backlog_file.write_text(_BACKLOG_CONTENT, encoding="utf-8")
+        self.backlog_file = rb.backlog(
+            id6="b00001",
+            when="2026-10-01",
+            slug="test",
+            status="open",
+            set="testset",
+            priority="high",
+            work_kind="bug",
+            summary="probe keyword for search",
+            body="## Details\nprobe details",
+        )
 
         # Sidecar history
         self.history_file = self.proj_root / ".aw" / "records" / "history.jsonl"
@@ -138,10 +157,18 @@ class ResolverBypassSitesClimbTests(unittest.TestCase):
         )
 
         # Linked plan for graduation
-        plans_dir = self.proj_root / ".aw" / "records" / "plans" / "pending"
-        plans_dir.mkdir(parents=True)
-        self.plan_file = plans_dir / "20261001-testset-01-p00001-plan.ipd.md"
-        self.plan_file.write_text(_PLAN_CONTENT, encoding="utf-8")
+        self.plan_file = rb.plan(
+            title="Test Plan",
+            when="2026-10-01",
+            slug="plan",
+            id6="p00001",
+            status="to-review",
+            priority="high",
+            work_kind="bug",
+            set="testset",
+            from_backlog="b00001",
+            body="## Details\nPlan details",
+        )
 
         # Deep subdirectory inside real project
         self.deep_subdir = self.proj_root / "src" / "deep"

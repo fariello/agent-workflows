@@ -1,35 +1,19 @@
+---
+id: lec341
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/lec341.jsonl; use `aw show lec341`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Make research_cmd create, research_refs renames, and research_archive moves log-aware in the cutover code patch
-
-- Date: 2026-11-26
-- Kind: child
-- Concern: Backlog `ldfefd` (metastore cutover test conversion) and batch E test-conversion plan `qi0kl6` (F-05 and resolved OQ-01, split per maintainer answer to `run-20261126T055808Z-863961` question `05-qi0kl6-a1-batch-e-production-log-aware-gaps` into two prerequisite production-fix plans ahead of `qi0kl6`, chained after Order 319 `j1f454`): inside `.aw/system/cutover/metastore-code.cutover.patch`, three research write paths drop metadata, fail to update companion log paths, or omit `.aw/records/meta/<id6>.jsonl` from `touched`. First, `agent_workflows/research_cmd.py::_render_research_create` calls `artifact_meta.create(..., dry_run=True)` and stores only the post-cutover 1- or 2-key YAML mirror (`id` and optional `status`) in `PlannedFile.content`, yet `_write_planned_research_file` reconstructs the log `fields` dictionary by parsing `PlannedFile.content` (dropping `created`, `set`, `order`, `topic`, `model`, `research_kind`, `outcome`, `summary`, `consumed_by`, `priority`, `short_description`, and `ace` on every `aw research new --apply` and `aw research new-comparison --apply`), leaves leading BOM/banner handling incomplete, and ignores `_meta.create`'s `committed` result. Second, `agent_workflows/research_refs.py::_apply_renames` runs `_git_mv` before calling `artifact_meta.append` with `op: "set"` only (never emitting `op: "rename"` to update `state.path`, skipping slug-only or date-only renames when `event_fields` is empty, swallowing append errors as frontmatter warnings, and omitting the companion log path from `touched`). Third, `agent_workflows/research_archive.py::apply_moves` appends `op: "transition"` with `path` via `artifact_meta.append` but ignores `res.get("warning")` on Step-3 move failures, lacks a same-path companion guard, and omits the repo-relative companion log path from `touched` so callers such as `aw archive research --apply --commit` drop the log transition from self-commits.
-- Scope: In an isolated scratch worktree `.aw/state/lec341/scratch` with both cutover patches applied (including earlier prerequisite and test-batch plans `hdwqex`, `89mtbl`, `nv3upa`, `fljn9b`, `cugg3w`, `szykgd`, `psm9ac`, `otin36`, `x8id25`, `p109wy`, `q6fiws`, `e0g2gt`, and `j1f454`), fix `agent_workflows/research_cmd.py` (`PlannedFile`, `plan_new`, `plan_new_comparison`, `_render_research_create`, `_write_planned_research_file`), `agent_workflows/research_refs.py` (`_apply_renames`), and `agent_workflows/research_archive.py` (`apply_moves`) inside `.aw/system/cutover/metastore-code.cutover.patch`. Add and pass core behavioral test module `tests/test_cutover_log_research_writers.py` in the scratch worktree, and regenerate `.aw/system/cutover/metastore-code.cutover.patch`. Make no live code or test changes outside `- Scope-Paths:`.
-- Scope-Paths: .aw/records/plans/pending/20261126-metastore-320-lec341-make-research-cmd-create-research-refs-renames-and-research.ipd.md, .aw/system/cutover/metastore-code.cutover.patch
-- Item-Dependencies: executed:j1f454
-- Status: executed
-- Review-Depth: standard
-- Readiness: go-pending-approval
-- From-Spec: 4sd62s
-- Work-Kind: bug
-- Priority: high
-- From-Backlog: ldfefd
-- Blocks-Release: next
-- Set: metastore
-- Order: 320
-- Highest E allocated: 05
-- Author: antigravity/gemini
-- Id: lec341
 
 > Write and proofread this plan per the technical writing standard, `.aw/system/workflows/technical-writing/technical-writing.md` (`.agents/workflows/technical-writing/technical-writing.md` in a legacy-layout install), including requirement 12 (diagrams).
 
-## Workflow history
+## Concern
 
-- 2026-11-27 executed (aw agy run model=Gemini-4-Neon-High): aw agy run self-finalize: lec341 verified (set metastore, attempt 1).
-- 2026-11-26 approved (aw set): status set to approved
-- 2026-11-26 reviewed (aw set): APPROVE WITH REVISIONS APPLIED; PR-001..PR-004 FIXED
-- 2026-11-26 /plan-review (antigravity/gemini): APPROVE WITH REVISIONS APPLIED; PR-001, PR-002, PR-003, PR-004 (all FIXED); review record .aw/records/reviews/20261126-metastore-320-lec341-make-research-cmd-create-research-refs-renames-and-research.review.md
-- 2026-11-26 to-review (aw set): authored as Order 320 (part 2 of 2) ahead of qi0kl6 per maintainer answer to run-20261126T055808Z-863961 question 05-qi0kl6-a1-batch-e-production-log-aware-gaps
-- 2026-11-26 draft (antigravity/gemini): created.
+Backlog `ldfefd` (metastore cutover test conversion) and batch E test-conversion plan `qi0kl6` (F-05 and resolved OQ-01, split per maintainer answer to `run-20261126T055808Z-863961` question `05-qi0kl6-a1-batch-e-production-log-aware-gaps` into two prerequisite production-fix plans ahead of `qi0kl6`, chained after Order 319 `j1f454`): inside `.aw/system/cutover/metastore-code.cutover.patch`, three research write paths drop metadata, fail to update companion log paths, or omit `.aw/records/meta/<id6>.jsonl` from `touched`. First, `agent_workflows/research_cmd.py::_render_research_create` calls `artifact_meta.create(..., dry_run=True)` and stores only the post-cutover 1- or 2-key YAML mirror (`id` and optional `status`) in `PlannedFile.content`, yet `_write_planned_research_file` reconstructs the log `fields` dictionary by parsing `PlannedFile.content` (dropping `created`, `set`, `order`, `topic`, `model`, `research_kind`, `outcome`, `summary`, `consumed_by`, `priority`, `short_description`, and `ace` on every `aw research new --apply` and `aw research new-comparison --apply`), leaves leading BOM/banner handling incomplete, and ignores `_meta.create`'s `committed` result. Second, `agent_workflows/research_refs.py::_apply_renames` runs `_git_mv` before calling `artifact_meta.append` with `op: "set"` only (never emitting `op: "rename"` to update `state.path`, skipping slug-only or date-only renames when `event_fields` is empty, swallowing append errors as frontmatter warnings, and omitting the companion log path from `touched`). Third, `agent_workflows/research_archive.py::apply_moves` appends `op: "transition"` with `path` via `artifact_meta.append` but ignores `res.get("warning")` on Step-3 move failures, lacks a same-path companion guard, and omits the repo-relative companion log path from `touched` so callers such as `aw archive research --apply --commit` drop the log transition from self-commits.
+
+## Scope
+
+In an isolated scratch worktree `.aw/state/lec341/scratch` with both cutover patches applied (including earlier prerequisite and test-batch plans `hdwqex`, `89mtbl`, `nv3upa`, `fljn9b`, `cugg3w`, `szykgd`, `psm9ac`, `otin36`, `x8id25`, `p109wy`, `q6fiws`, `e0g2gt`, and `j1f454`), fix `agent_workflows/research_cmd.py` (`PlannedFile`, `plan_new`, `plan_new_comparison`, `_render_research_create`, `_write_planned_research_file`), `agent_workflows/research_refs.py` (`_apply_renames`), and `agent_workflows/research_archive.py` (`apply_moves`) inside `.aw/system/cutover/metastore-code.cutover.patch`. Add and pass core behavioral test module `tests/test_cutover_log_research_writers.py` in the scratch worktree, and regenerate `.aw/system/cutover/metastore-code.cutover.patch`. Make no live code or test changes outside `- Scope-Paths:`.
 
 ## Goal
 

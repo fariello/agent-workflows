@@ -91,31 +91,32 @@ def repo(tmp_path: Path) -> Path:
     """A minimal records tree with one plan, one spec, and one backlog item, all sharing a selector
     so a single token genuinely spans three types."""
     (tmp_path / ".git").mkdir()
-    recs = tmp_path / ".aw" / "records"
-    _write(
-        recs / "plans" / "pending" / "20260101-mixdemo-01-aaa111-demo.ipd.md",
-        RecordBuilder().plan(
-            title="demo", id6="aaa111", set="mixdemo", status="approved", text_only=True
-        ),
+    builder = RecordBuilder(tmp_path)
+    builder.plan(
+        title="demo",
+        when="2026-01-01",
+        id6="aaa111",
+        set="mixdemo",
+        order=1,
+        slug="demo",
+        status="approved",
     )
-    _write(
-        recs / "specs" / "20260101-bbb222-01-bbb222-demo.spec.md",
-        str(
-            RecordBuilder().spec(
-                title="demo",
-                id6="bbb222",
-                set="mixdemo",
-                status="approved",
-                raw_fields={"Set": "mixdemo"},
-                text_only=True,
-            )
-        ),
+    builder.spec(
+        title="demo",
+        when="2026-01-01",
+        id6="bbb222",
+        set="mixdemo",
+        order=1,
+        slug="demo",
+        status="approved",
     )
-    _write(
-        recs / "backlog" / "20260101-ccc333-01-ccc333-demo.backlog.md",
-        RecordBuilder().backlog(
-            id6="ccc333", set="mixdemo", status="open", text_only=True
-        ),
+    builder.backlog(
+        id6="ccc333",
+        when="2026-01-01",
+        set="mixdemo",
+        order=1,
+        slug="demo",
+        status="open",
     )
     return tmp_path
 
@@ -277,20 +278,14 @@ def test_every_selection_classifies_to_the_types_and_actions_it_should(repo: Pat
             repo / ".aw" / "records" / "comms" / "shared" / "note.md",
             "# note\n\n- Id: ddd444\n",
         ),
-        "reviewed-plan": _write(
-            repo
-            / ".aw"
-            / "records"
-            / "plans"
-            / "pending"
-            / "20260101-mixdemo-03-eee555-rev.ipd.md",
-            RecordBuilder().plan(
-                title="rev",
-                id6="eee555",
-                set="mixdemo",
-                status="reviewed",
-                text_only=True,
-            ),
+        "reviewed-plan": RecordBuilder(repo).plan(
+            title="rev",
+            when="2026-01-01",
+            id6="eee555",
+            set="mixdemo",
+            order=3,
+            slug="rev",
+            status="reviewed",
         ),
     }
     wrong = []
@@ -404,6 +399,7 @@ def test_resolution_defers_to_selectors_resolve(repo: Path, monkeypatch):
 def test_unique_kind_collision_is_reported_using_the_shipped_policy(repo: Path):
     """spec 2.3 step 4: an id6 matching several files is corruption, not a multi-item selection.
     The policy applies selectors' own UNIQUE_KINDS rather than a second ambiguity policy."""
+    orig = next((repo / ".aw" / "records" / "plans").rglob("*-aaa111-*.ipd.md"))
     _write(
         repo
         / ".aw"
@@ -411,9 +407,7 @@ def test_unique_kind_collision_is_reported_using_the_shipped_policy(repo: Path):
         / "plans"
         / "pending"
         / "20260101-mixdemo-02-aaa111-dupe.ipd.md",
-        RecordBuilder().plan(
-            title="dupe", id6="aaa111", set="mixdemo", status="approved", text_only=True
-        ),
+        orig.read_text(encoding="utf-8"),
     )
     c, errors = pol.resolve_selection(repo, "aaa111", spec_types=("ipd",))
     assert errors and "collision" in errors[0]
@@ -720,7 +714,7 @@ def test_refusal_path_starts_nothing_and_writes_nothing(repo: Path, monkeypatch)
     def snapshot():
         return {
             str(p.relative_to(repo)): p.read_bytes()
-            for p in sorted(repo.rglob("*"))
+            for p in sorted((repo / ".aw" / "records").rglob("*"))
             if p.is_file()
         }
 
@@ -763,52 +757,61 @@ def test_gate_is_pure_and_leaves_no_module_state():
 _HOSTS = ("oc", "agy")
 
 
-def _complete_plan(id6: str, status: str, order: int) -> str:
+def _complete_plan(
+    repo: Path,
+    id6: str,
+    status: str,
+    order: int,
+    *,
+    disposition: str = "pending",
+    slug: str = "x",
+) -> Path:
     """Build a COMPLETE plan body (no anchored scaffold placeholder) via RecordBuilder.
 
     Complete on purpose: spec 2.5a splits a draft on authoring completeness, and this property is
     about what the table routes, so the completeness variable is held at "complete" here and
     varied in its own test.
     """
-    return str(
-        RecordBuilder().plan(
-            title="sweep property fixture",
-            when="2026-09-05",
-            plan_role="child",
-            scope_paths="src/",
-            item_dependencies="none",
-            status=status,
-            set="s1",
-            order=order,
-            author="test",
-            id6=id6,
-            history=["- 2026-09-05 draft (test): created."],
-            raw_fields={
-                "Concern": "a real concern sentence, so no anchored placeholder remains.",
-                "Scope": "a real scope sentence.",
-            },
-            body=(
-                "## Goal\n\n"
-                "A real goal sentence for the fixture.\n\n"
-                "## Detailed Implementation Checklist (TODO)\n\n"
-                "### Task group 1: fixture\n\n"
-                "- [ ] E-01 Do one observable thing.\n"
-                "  - Depends on: none\n"
-                "  - Expected outcome: the observable thing happened.\n"
-                "  - Execution state: pending\n\n"
-                "## Validation and cross-check (verify before reporting done)\n\n"
-                "- [ ] V-01 validates E-01\n"
-                "  - Required evidence: the observable thing, pasted.\n"
-                "  - Observed evidence:\n"
-                "  - Result: pending\n\n"
-                "## Approval and execution gate\n\n"
-                "- Size assessment: small\n"
-                "- Cohesion rationale: one concern.\n\n"
-                "Real gate prose: commit path-scoped, never push."
-            ),
-            text_only=True,
-        )
+    path = RecordBuilder(repo).plan(
+        title="sweep property fixture",
+        when="2026-09-05",
+        plan_role="child",
+        scope_paths="src/",
+        item_dependencies="none",
+        status=status,
+        set="s1",
+        order=order,
+        disposition=disposition,
+        slug=slug,
+        author="test",
+        id6=id6,
+        history=["- 2026-09-05 draft (test): created."],
+        raw_fields={
+            "Concern": "a real concern sentence, so no anchored placeholder remains.",
+            "Scope": "a real scope sentence.",
+        },
+        body=(
+            "## Goal\n\n"
+            "A real goal sentence for the fixture.\n\n"
+            "## Detailed Implementation Checklist (TODO)\n\n"
+            "### Task group 1: fixture\n\n"
+            "- [ ] E-01 Do one observable thing.\n"
+            "  - Depends on: none\n"
+            "  - Expected outcome: the observable thing happened.\n"
+            "  - Execution state: pending\n\n"
+            "## Validation and cross-check (verify before reporting done)\n\n"
+            "- [ ] V-01 validates E-01\n"
+            "  - Required evidence: the observable thing, pasted.\n"
+            "  - Observed evidence:\n"
+            "  - Result: pending\n\n"
+            "## Approval and execution gate\n\n"
+            "- Size assessment: small\n"
+            "- Cohesion rationale: one concern.\n\n"
+            "Real gate prose: commit path-scoped, never push."
+        ),
     )
+    assert isinstance(path, Path)
+    return path
 
 
 def _host_module(host: str):
@@ -847,10 +850,10 @@ def test_sweep_membership_equals_dispatch_routing_for_every_status(
             # A terminal STATUS lives in its terminal DIRECTORY; putting it under pending/ would test
             # a directory/status mismatch, which spec 3.2 makes a red abort rather than a review.
             bucket = status
-        rel = ".aw/records/plans/{0}/20260101-s1-{1:02d}-{2}-x.ipd.md".format(
-            bucket, n, id6
+        written = _complete_plan(
+            tmp_path, id6=id6, status=status, order=n, disposition=bucket, slug="x"
         )
-        _write(tmp_path / rel, _complete_plan(id6=id6, status=status, order=n))
+        rel = written.relative_to(tmp_path).as_posix()
         plans_by_id[id6] = {
             "set": "s1",
             "file": rel,
@@ -906,20 +909,19 @@ def test_a_complete_draft_is_swept_and_an_incomplete_one_is_not(
         order=2,
         plan_id="dr0002",
     )
+    complete_path = _complete_plan(
+        tmp_path, id6="dr0001", status="draft", order=1, slug="complete"
+    )
     assert ipd_authoring.authoring_placeholders_resolved(stub_text) is False
     assert (
         ipd_authoring.authoring_placeholders_resolved(
-            _complete_plan(id6="dr0001", status="draft", order=1)
+            complete_path.read_text(encoding="utf-8")
         )
         is True
     )
 
-    complete_rel = ".aw/records/plans/pending/20260101-s1-01-dr0001-complete.ipd.md"
+    complete_rel = complete_path.relative_to(tmp_path).as_posix()
     stub_rel = ".aw/records/plans/pending/20260101-s1-02-dr0002-stub.ipd.md"
-    _write(
-        tmp_path / complete_rel,
-        _complete_plan(id6="dr0001", status="draft", order=1),
-    )
     _write(tmp_path / stub_rel, stub_text)
     plans_by_id = {
         "dr0001": {
@@ -2164,21 +2166,14 @@ def test_edge_satisfied_refusal_does_not_assert_queue_absence(tmp_path: Path):
     """E-06: edge_satisfied executed refusal asserts only disk facts, not queue absence."""
     from agent_workflows import runner_shared
 
-    pending = tmp_path / ".aw" / "records" / "plans" / "pending"
-    pending.mkdir(parents=True)
-    target_plan = pending / "20260929-8mohre-01-5o1jye-target.ipd.md"
-    target_plan.write_text(
-        str(
-            RecordBuilder().plan(
-                id6="5o1jye",
-                set="8mohre",
-                order=1,
-                when="2026-09-29",
-                status="to-review",
-                title="Target",
-                text_only=True,
-            )
-        )
+    RecordBuilder(tmp_path).plan(
+        id6="5o1jye",
+        set="8mohre",
+        order=1,
+        when="2026-09-29",
+        slug="target",
+        status="to-review",
+        title="Target",
     )
 
     edge = runner_shared.parse_dependency_token("executed:5o1jye")
@@ -2208,10 +2203,6 @@ def test_edge_satisfied_allows_reviewed_or_approved_target_for_review_action(
     """
     from agent_workflows import runner_shared
 
-    pending = tmp_path / ".aw" / "records" / "plans" / "pending"
-    pending.mkdir(parents=True)
-    target_plan = pending / "20260929-8mohre-01-5o1jye-target.ipd.md"
-
     edge = runner_shared.parse_dependency_token("executed:5o1jye")
     state_edge = runner_shared.parse_dependency_token("state:ipd:approved:5o1jye")
     assert edge is not None
@@ -2226,23 +2217,20 @@ def test_edge_satisfied_allows_reviewed_or_approved_target_for_review_action(
         "id6": "dep002",
         "dependencies": ["executed:5o1jye"],
     }
-    state = {"repo": str(tmp_path), "queue": [review_item]}
     by_id = {"dep001": review_item}
 
     for status in ("reviewed", "approved", "auto-approved"):
-        target_plan.write_text(
-            str(
-                RecordBuilder().plan(
-                    id6="5o1jye",
-                    set="8mohre",
-                    order=1,
-                    when="2026-09-29",
-                    status=status,
-                    title="Target",
-                    text_only=True,
-                )
-            )
+        sub_repo = tmp_path / status
+        RecordBuilder(sub_repo).plan(
+            id6="5o1jye",
+            set="8mohre",
+            order=1,
+            when="2026-09-29",
+            slug="target",
+            status=status,
+            title="Target",
         )
+        state = {"repo": str(sub_repo), "queue": [review_item]}
         ok, reason = runner_shared.edge_satisfied(edge, review_item, state, by_id)
         assert ok is True
         assert reason == ""

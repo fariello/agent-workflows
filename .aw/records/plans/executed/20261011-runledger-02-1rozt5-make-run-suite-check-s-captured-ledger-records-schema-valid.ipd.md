@@ -1,30 +1,17 @@
+---
+id: 1rozt5
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/1rozt5.jsonl; use `aw show 1rozt5`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Make run_suite_check's captured ledger records schema-valid (runtime / test_report)
 
-- Date: 2026-10-11
-- Kind: child
-- Concern: `runner_shared.run_suite_check` calls `run_evidence.capture_command` with `actor="driver"` and `evidence_kind="tests"`, neither of which is in the run-ledger schema's closed vocabulary, so both records it produces fail `run_ledger_schema.validate_record` (`RL-E014`, `RL-E033`).
-- Scope: Change the two literal arguments at the single defective call site to the legal `actor="runtime"` and `evidence_kind="test_report"`, and add one behavior test that drives the real `run_suite_check` and validates the records `capture_command` actually returned. No schema vocabulary change, no ledger wiring, no change to `host_runner`.
-- Scope-Paths: agent_workflows/runner_shared.py, tests/test_capture_command_contract.py
-- Item-Dependencies: none
-- Status: executed
-- Readiness: go-pending-approval
-- Work-Kind: bug
-- Priority: medium
-- From-Backlog: 1g8lbe
-- Blocks-Release: next
-- Set: runledger
-- Order: 2
-- Highest E allocated: 03
-- Author: opencode its_direct/pt3-claude-opus-5.5-1m-us
-- Id: 1rozt5
+## Concern
 
-## Workflow history
-- 2026-10-13 executed (aw agy run model=Gemini-3.8-Flash-High): aw agy run self-finalize: 1rozt5 verified (set runledger, attempt 1).
-- 2026-10-12 approved (aw set): status set to approved
+`runner_shared.run_suite_check` calls `run_evidence.capture_command` with `actor="driver"` and `evidence_kind="tests"`, neither of which is in the run-ledger schema's closed vocabulary, so both records it produces fail `run_ledger_schema.validate_record` (`RL-E014`, `RL-E033`).
 
-- 2026-10-12 reviewed (opencode/its_direct/pt3-claude-opus-5.5-1m-us): /plan-review (opencode/its_direct/pt3-claude-opus-5.5-1m-us): APPROVE WITH REVISIONS APPLIED; PR-001 (MEDIUM, fixed: suite bar by failing node id, not total), PR-002 (LOW, fixed: finalize ownership and mutation-revert guard in gate). F-01/F-02/F-03 re-measured at HEAD 7b8dde681; E-03's spy test shape demonstrated (HEAD args: RL-E014 / RL-E014+RL-E033; fixed args: clean; SuiteCheckResult unchanged). Record: .aw/records/reviews/20261011-runledger-02-1rozt5-make-run-suite-check-s-captured-ledger-records-schema-valid.review.md.
-- 2026-10-12 draft (opencode its_direct/pt3-claude-opus-5.5-1m-us): created.
-- 2026-10-11 to-review (opencode its_direct/pt3-claude-opus-5.5-1m-us): authored from backlog `1g8lbe` after plan `rdjka2` (executed) resolved its OQ-01 to option (b); OQ-02 resolved here from repository evidence.
+## Scope
+
+Change the two literal arguments at the single defective call site to the legal `actor="runtime"` and `evidence_kind="test_report"`, and add one behavior test that drives the real `run_suite_check` and validates the records `capture_command` actually returned. No schema vocabulary change, no ledger wiring, no change to `host_runner`.
 
 ## Goal
 

@@ -1,16 +1,11 @@
-- Id: c1f6rd
-- Status: open
-- Set: awfed
-- Priority: high
-- Work-Kind: feature
-- Summary: Federate AW projects across sibling repositories: project-qualified Item-Dependencies, multi-project attention, and registry registration on install
+---
+id: c1f6rd
+status: open
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/c1f6rd.jsonl; use `aw show c1f6rd`; agents read .aw/AGENT_QUICKSTART.md -->
+## Summary
 
-## Workflow history
-- 2026-11-09 note (aw backlog): proofread per the technical writing standard (spec ecmw83 R-08); meaning unchanged
-- 2026-11-02 note (aw backlog): R4.1 and R4.4 changed to match AceLM PR-06/PR-08 (2026-11-01): qualifier on the target after the condition; qualified edges resolve against the fetched remote default branch
-- 2026-11-02 note (aw backlog): D7 prerequisite confirmed by maintainer (for now); D8 amended: first version supports repository-backed peers only, others refused as federation-unsupported-backend, companion support gated on m1wdj8; acceptance step 16 added.
-- 2026-11-01 note (aw backlog): Review findings 1-12 resolved as maintainer decisions D1-D12 (Decisions section); R-items amended to cite them; acceptance evidence 10-15 added. Open: D7 AceLM contractor visibility of acelm; D8 companion project.json location.
-- 2026-11-01 created (aw backlog): Filed at the maintainer's request (AceLM multi-repo layout decision 2026-11-01)
+Federate AW projects across sibling repositories: project-qualified Item-Dependencies, multi-project attention, and registry registration on install
 
 ## Problem
 
@@ -25,11 +20,11 @@ Observed in AceLM (maintainer decision 2026-11-01): the product is split into se
 ## Alternatives considered and rejected (evidence from probes in a scratch directory, 2026-11-01)
 
 - **Monorepo.** Every AW surface works, but every contributor receives all code and records. Rejected for AceLM by the maintainer because of contractor isolation.
-- **Parent repository with git submodules, no `.aw/` in the submodules.** `aw commit <plan> -- deck/src/lib.rs` fails with `fatal: Pathspec 'deck/src/lib.rs' is in submodule 'deck'`; `aw commit -- deck` is refused by `git_commit_helper.offer_commit` as a directory argument; `aw ipd finalize` marked the plan executed while the submodule change stayed uncommitted ("Disregarded 1 path(s) not owned by this execution ... deck"), which loses work silently. `git worktree add` on the parent leaves submodule directories empty, and lane teardown needs `--force`, which destroys unpushed submodule commits. The superseded layout spec `20260809-2211-01` section 20.5 already rejected submodules as a default. Worktree-isolation research `x03wgn` open item 14 is still unresolved.
+- **Parent repository with git submodules, no `.aw/` in the submodules.** `aw commit <plan> -- deck/src/lib.rs` fails with `fatal: Pathspec 'deck/src/lib.rs' is in submodule 'deck'`; `aw commit -- deck` is refused by `git_commit_helper.offer_commit` as a directory argument; `aw ipd finalize` marked the plan executed while the submodule change stayed uncommitted ("Disregarded 1 path(s) not owned by this execution ... deck"), which loses work silently. `git worktree add` on the parent leaves submodule directories empty, and lane teardown needs `--force`, which destroys unpushed submodule commits. The superseded layout spec `20260809-kso0s4-01` section 20.5 already rejected submodules as a default. Worktree-isolation research `x03wgn` open item 14 is still unresolved.
 - **Parent repository with submodules, each with its own `.aw/`.** Behaves exactly like separate repositories; the parent adds nothing for AW.
 - **One companion records repository serving several code repositories, with repository-aliased Scope-Paths.** Not supported and costly to add: `ipd begin` and `ipd finalize` refuse a plan outside the repository root (`ipd_lifecycle.run_begin` and `run_finalize` plan-path check); Scope-Paths reject `..` and absolute paths (`ipd_schema._scope_path_entry_error`, IPD-M106); `storage.validate_companion_preflight` raises `IdentityConflictError` for a second target; lanes lose the companion binding because `.aw/config/` is untracked. Kept as possible later work (see "Out of scope"), not this item.
 
-Selected: **separate repositories, each its own AW project, federated.** This matches the physical layout spec `20260810-1447-01` section 14: "Cross-repository Git operations cannot be atomic. AW coordinates and reports independent transactions but never claims a global commit." Each repository keeps its own plans, Scope-Paths, lanes, and commits. Federation adds only cross-project reads.
+Selected: **separate repositories, each its own AW project, federated.** This matches the physical layout spec `20260810-hc47zz-01` section 14: "Cross-repository Git operations cannot be atomic. AW coordinates and reports independent transactions but never claims a global commit." Each repository keeps its own plans, Scope-Paths, lanes, and commits. Federation adds only cross-project reads.
 
 ## Required change
 
@@ -136,7 +131,7 @@ Decision (amended by maintainer 2026-11-01 after verification):
 
 Why (a): delegating to the project's own resolver inherits every placement mode instead of maintaining a second, partial copy of placement logic, so lifting (b) later needs no resolution change.
 
-Why (b), verified 2026-11-01 by a code read and a scratch install with `--preset public-target-private-companion`: (1) `project.json` was written to `<target>/.aw/config/` and left UNTRACKED there, although the preset table and layout spec `20260810-1447-01` declare `config_project` `companion-tracked`, and `project_config_dir` resolves the target location; so a `federation.name` there would reach no other machine, breaking D4. (2) The companion directory was not a git repository, so D6's ref read has nothing to read. (3) No `companion_identity.json` was written. (4) The `home` and `local-only` layouts keep config and records untracked under `AW_HOME` by design, invisible to any other machine. Alternatives rejected: trusting the resolved location as-is works only on the installing machine and fails silently elsewhere, the machine-dependent behavior D1 and D4 exist to prevent; carrying the name in `companion_identity.json` builds on a file install does not write and still leaves no ref to read; fixing companion placement inside this item couples federation to an independent placement decision (filed separately as `m1wdj8`). Refusal is honest, deterministic, and cheap to verify. No impact for AceLM if each repository keeps `.aw/records/` in-repo (not verified here).
+Why (b), verified 2026-11-01 by a code read and a scratch install with `--preset public-target-private-companion`: (1) `project.json` was written to `<target>/.aw/config/` and left UNTRACKED there, although the preset table and layout spec `20260810-hc47zz-01` declare `config_project` `companion-tracked`, and `project_config_dir` resolves the target location; so a `federation.name` there would reach no other machine, breaking D4. (2) The companion directory was not a git repository, so D6's ref read has nothing to read. (3) No `companion_identity.json` was written. (4) The `home` and `local-only` layouts keep config and records untracked under `AW_HOME` by design, invisible to any other machine. Alternatives rejected: trusting the resolved location as-is works only on the installing machine and fails silently elsewhere, the machine-dependent behavior D1 and D4 exist to prevent; carrying the name in `companion_identity.json` builds on a file install does not write and still leaves no ref to read; fixing companion placement inside this item couples federation to an independent placement decision (filed separately as `m1wdj8`). Refusal is honest, deterministic, and cheap to verify. No impact for AceLM if each repository keeps `.aw/records/` in-repo (not verified here).
 
 ### D9. A self-qualified edge is normalized, not refused
 
@@ -191,8 +186,8 @@ All evidence must be actual command output from real runs, pasted into the plans
 - Attention: `agent_workflows/attention.py` `scan(repo_root, ...)`, `dependency_depths`.
 - Registry: `agent_workflows/project_registry.py` `register_or_update_project`, `find_project`, `get_registry_path` (`AW_HOME/config/registry.json`); callers only in the `cli.py` attach and move handlers.
 - Project ID: `agent_workflows/project_context.py` `_derive_project_id` (path hash), project-ID precedence in `resolve_project_context` section 6.
-- Layout spec: `.aw/records/specs/implemented/20260810-1447-01-physical-aw-hierarchy-placement-and-migration.spec.md` section 14 (independent transactions), section 4.1 (`config/local.json` is machine-local and never tracked).
-- Rejected submodule default: `.aw/records/specs/superseded/20260809-2211-01-aw-project-layout-storage-wizard-and-state.spec.md` section 20.5.
+- Layout spec: `.aw/records/specs/implemented/20260810-hc47zz-01-hc47zz-physical-aw-hierarchy-placement-and-migration.spec.md` section 14 (independent transactions), section 4.1 (`config/local.json` is machine-local and never tracked).
+- Rejected submodule default: `.aw/records/specs/superseded/20260809-kso0s4-01-kso0s4-aw-project-layout-storage-wizard-and-state.spec.md` section 20.5.
 - Open isolation item: `.aw/records/research/20260828-wtiso-00-x03wgn-worktree-isolation-state-model.gpt56.research-report.md` open item 14.
 
 ## Scope limits and out of scope

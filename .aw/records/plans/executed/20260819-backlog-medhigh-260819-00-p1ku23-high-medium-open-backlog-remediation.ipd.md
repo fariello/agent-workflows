@@ -1,23 +1,17 @@
+---
+id: p1ku23
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/p1ku23.jsonl; use `aw show p1ku23`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: high+medium open backlog remediation
 
-- Date: 2026-08-19
-- Concern: The open backlog carries 3 high + 7 medium items. This orchestrator drives the whole set through the IPD lifecycle. During scoping, one item (d3jkws /handoff) was found ALREADY EXECUTED and closed to done outside this Set; the remaining nine are the child Orders below. Two are human/process-owned (Orders 03, 08) and carry a `-human` slug facet on the human part.
-- Scope: Drive child Orders 01..09 (author -> human approval -> execute -> verify -> transition), owning verification + path-scoped commits, never pushing. OUT: the d3jkws item (already done, closed separately); Order 03/2p6mgq (RETIRED to not-executed by maintainer decision - disclosure is human-owned end to end); the release itself (Section 9).
-- Kind: orchestrator
-- Status: executed
-- Set: backlog-medhigh-260819
-- Order: 0
-- Highest E allocated: 01
-- Author: opencode (its_direct/pt3-claude-opus-4.8-1m-us)
-- Id: p1ku23
+## Concern
 
-## Workflow history
+The open backlog carries 3 high + 7 medium items. This orchestrator drives the whole set through the IPD lifecycle. During scoping, one item (d3jkws /handoff) was found ALREADY EXECUTED and closed to done outside this Set; the remaining nine are the child Orders below. Two are human/process-owned (Orders 03, 08) and carry a `-human` slug facet on the human part.
 
-- 2026-08-19 executed (opencode Opus 4.8, orchestrating agy_run.py + independent validate): all eight child Orders executed + independently validated + transitioned; eight backlog items done; Order 03 retired to not-executed. Set complete.
-- 2026-08-19 revised (opencode, maintainer decision): Order 03 (2p6mgq disclosure) RETIRED to not-executed (human-owned end to end); the Set is now eight executable child Orders (01,02,04,05,06,07,08,09). Order 06 renamed to `/aw research` (namespaced under Order 05's dispatcher), so 06 now depends on 05.
+## Scope
 
-- 2026-08-19 draft (opencode (its_direct/pt3-claude-opus-4.8-1m-us)): created - one Set addressing all high+medium open backlog items; d3jkws was verified already-executed and closed to done, so it is not a child here.
-- 2026-08-19 /plan-review (opencode (its_direct/pt3-claude-opus-4.8-1m-us)): APPROVE WITH REVISIONS APPLIED; PR-000-1..3 (status to-review, canonical serial-runner note, Order 02 dependency clarified as soft-after). GO - PENDING HUMAN APPROVAL. Set-level scope accounting (3 high + 7 medium = 10; eight child Orders + d3jkws already done) verified against the open backlog.
+Drive child Orders 01..09 (author -> human approval -> execute -> verify -> transition), owning verification + path-scoped commits, never pushing. OUT: the d3jkws item (already done, closed separately); Order 03/2p6mgq (RETIRED to not-executed by maintainer decision - disclosure is human-owned end to end); the release itself (Section 9).
 
 ## Goal
 

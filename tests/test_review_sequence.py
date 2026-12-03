@@ -7,7 +7,7 @@ from __future__ import annotations
 
 import pytest
 
-from agent_workflows import review_sequence, review_tier
+from agent_workflows import artifact_meta, review_sequence, review_tier
 from tests.record_builder import RecordBuilder
 
 pytestmark = pytest.mark.core
@@ -15,6 +15,17 @@ pytestmark = pytest.mark.core
 _DEFAULT_HISTORY = [
     "- 2026-10-25 to-review (test): authored",
     "- 2026-10-25 draft (test): created",
+]
+_DEFAULT_HISTORY_EVENTS: list[dict[str, object]] = [
+    {"seq": 1, "op": "create", "actor": {"tool": "test"}, "message": "created"},
+    {
+        "seq": 2,
+        "op": "transition",
+        "from": "draft",
+        "to": "to-review",
+        "actor": {"tool": "test"},
+        "message": "authored",
+    },
 ]
 _DEFAULT_OQ = "### OQ-01: Is this a test question?\n\n- Blocking: no\n- Status: open\n- Rationale: Non-blocking test question."
 _DEFAULT_BODY = "## Goal\n\nTest goal.\n\n## Detailed Implementation Checklist (TODO)\n\n- [ ] E-01 Implement the feature\n  - Depends on: none\n  - Expected outcome: feature is working\n  - Execution state: pending\n\n## Validation and cross-check (verify before reporting done)\n\n- [ ] V-01 validates E-01\n  - Required evidence: tests pass\n  - Result: pending"
@@ -44,7 +55,32 @@ def _sample_plan(**overrides: object) -> str:
     return str(RecordBuilder().plan(**kwargs))  # type: ignore[arg-type]
 
 
+def _sample_state(**overrides: object) -> artifact_meta.State:
+    fields: dict[str, object] = {
+        "plan_role": overrides.get("plan_role", "child"),
+        "scope_paths": overrides.get("scope_paths", "none"),
+        "item_dependencies": overrides.get("item_dependencies", "none"),
+        "priority": overrides.get("priority", "medium"),
+        "work_kind": overrides.get("work_kind", "feature"),
+        "author": overrides.get("author", "test"),
+        "highest_e_allocated": overrides.get("highest_e_allocated", "01"),
+    }
+    if overrides.get("readiness") is not None:
+        fields["readiness"] = overrides["readiness"]
+    return artifact_meta.State(
+        id6=str(overrides.get("id6", "spl001")),
+        type="ipd",
+        status=str(overrides.get("status", "to-review")),
+        title=str(overrides.get("title", "Sample Test Plan")),
+        set_id=str(overrides.get("set", "sample")),
+        order_nn=int(overrides.get("order", 1)),  # type: ignore[arg-type]
+        created_day=str(overrides.get("when", "2026-10-25")),
+        fields=fields,
+    )
+
+
 SAMPLE_PLAN = _sample_plan()
+SAMPLE_STATE = _sample_state()
 
 
 def test_prompt_plan_counts() -> None:
@@ -112,7 +148,9 @@ def test_render_prompt_and_reask() -> None:
         p1,
         first=True,
         plan_rel=".aw/records/plans/pending/test.ipd.md",
-        facts_md=review_tier.render_tier_facts(review_tier.tier_facts(SAMPLE_PLAN)),
+        facts_md=review_tier.render_tier_facts(
+            review_tier.tier_facts(SAMPLE_PLAN, state=SAMPLE_STATE)
+        ),
         lane_notice="[ISOLATION NOTICE]",
     )
     assert "Review plan: .aw/records/plans/pending/test.ipd.md" in rendered
@@ -283,6 +321,33 @@ def test_postcondition_S5() -> None:
 
 def test_postcondition_S7() -> None:
     """V-03: check_S7 verifies (a)/(b), exactly one verdict history entry, and lint."""
+    verdict_event: dict[str, object] = {
+        "seq": 3,
+        "op": "review",
+        "review_kind": "gate",
+        "round": 1,
+        "verdict": "APPROVE",
+        "readiness": "go",
+        "actor": {"tool": "test"},
+        "message": "/plan-review (test): APPROVE; looks good",
+    }
+    progress_event: dict[str, object] = {
+        "seq": 4,
+        "op": "note",
+        "actor": {"tool": "test"},
+        "message": "review progress (test): pass 2 re-ran R2",
+    }
+    second_verdict_event: dict[str, object] = {
+        "seq": 5,
+        "op": "review",
+        "review_kind": "gate",
+        "round": 2,
+        "verdict": "APPROVE WITH REVISIONS APPLIED",
+        "readiness": "go",
+        "actor": {"tool": "test"},
+        "message": "/plan-review (test): APPROVE WITH REVISIONS APPLIED",
+    }
+
     # Conforming review finalization
     finalized_plan = _sample_plan(
         status="reviewed",
@@ -292,8 +357,18 @@ def test_postcondition_S7() -> None:
             *_DEFAULT_HISTORY,
         ],
     )
+    finalized_state = _sample_state(status="reviewed", readiness="go")
     assert (
-        review_sequence.check_S7(SAMPLE_PLAN, finalized_plan, "## Round 1\n", "")
+        review_sequence.check_S7(
+            SAMPLE_PLAN,
+            finalized_plan,
+            "## Round 1\n",
+            "",
+            state_before=SAMPLE_STATE,
+            state_after=finalized_state,
+            history_before=_DEFAULT_HISTORY_EVENTS,
+            history_after=[*_DEFAULT_HISTORY_EVENTS, verdict_event],
+        )
         is None
     )
 
@@ -308,7 +383,16 @@ def test_postcondition_S7() -> None:
         ],
     )
     assert (
-        review_sequence.check_S7(SAMPLE_PLAN, plan_with_progress, "## Round 1\n", "")
+        review_sequence.check_S7(
+            SAMPLE_PLAN,
+            plan_with_progress,
+            "## Round 1\n",
+            "",
+            state_before=SAMPLE_STATE,
+            state_after=finalized_state,
+            history_before=_DEFAULT_HISTORY_EVENTS,
+            history_after=[*_DEFAULT_HISTORY_EVENTS, verdict_event, progress_event],
+        )
         is None
     )
 
@@ -324,7 +408,19 @@ def test_postcondition_S7() -> None:
         ],
     )
     res_two = review_sequence.check_S7(
-        SAMPLE_PLAN, two_verdicts_plan, "## Round 1\n", ""
+        SAMPLE_PLAN,
+        two_verdicts_plan,
+        "## Round 1\n",
+        "",
+        state_before=SAMPLE_STATE,
+        state_after=finalized_state,
+        history_before=_DEFAULT_HISTORY_EVENTS,
+        history_after=[
+            *_DEFAULT_HISTORY_EVENTS,
+            verdict_event,
+            progress_event,
+            second_verdict_event,
+        ],
     )
     assert res_two is not None
     assert "Exactly one verdict-bearing history entry" in res_two
@@ -337,8 +433,16 @@ def test_postcondition_S7() -> None:
             *_DEFAULT_HISTORY,
         ],
     )
+    unmoved_state = _sample_state(status="to-review")
     res_unmoved = review_sequence.check_S7(
-        SAMPLE_PLAN, unmoved_plan, "## Round 1\n", ""
+        SAMPLE_PLAN,
+        unmoved_plan,
+        "## Round 1\n",
+        "",
+        state_before=SAMPLE_STATE,
+        state_after=unmoved_state,
+        history_before=_DEFAULT_HISTORY_EVENTS,
+        history_after=[*_DEFAULT_HISTORY_EVENTS, verdict_event],
     )
     assert res_unmoved is not None
     assert "One of: (a)" in res_unmoved
@@ -347,13 +451,17 @@ def test_postcondition_S7() -> None:
 def test_structural_diff() -> None:
     """V-04: structural_diff distinguishes refused vs confirm-only changes."""
     # 1. Unchanged plan
-    refused, confirm = review_sequence.structural_diff(SAMPLE_PLAN, SAMPLE_PLAN)
+    refused, confirm = review_sequence.structural_diff(
+        SAMPLE_PLAN, SAMPLE_PLAN, state_before=SAMPLE_STATE, state_after=SAMPLE_STATE
+    )
     assert refused == []
     assert confirm == []
 
     # 2. Ticking an E-* checkbox -> yields 1 refused entry, 0 confirm
     ticked_e_plan = SAMPLE_PLAN.replace("- [ ] E-01", "- [x] E-01")
-    refused, confirm = review_sequence.structural_diff(SAMPLE_PLAN, ticked_e_plan)
+    refused, confirm = review_sequence.structural_diff(
+        SAMPLE_PLAN, ticked_e_plan, state_before=SAMPLE_STATE, state_after=SAMPLE_STATE
+    )
     assert len(refused) == 1
     assert "checkbox state changed" in refused[0]
     assert confirm == []
@@ -363,23 +471,35 @@ def test_structural_diff() -> None:
         "- Expected outcome: feature is working",
         "- Expected outcome: feature is working and validated",
     )
-    refused, confirm = review_sequence.structural_diff(SAMPLE_PLAN, reworded_eo_plan)
+    refused, confirm = review_sequence.structural_diff(
+        SAMPLE_PLAN,
+        reworded_eo_plan,
+        state_before=SAMPLE_STATE,
+        state_after=SAMPLE_STATE,
+    )
     assert refused == []
     assert len(confirm) == 1
     assert "Expected outcome changed" in confirm[0]
 
     # 4. Modifying front-matter -> refused
     fm_plan = _sample_plan(priority="high")
-    refused, _ = review_sequence.structural_diff(SAMPLE_PLAN, fm_plan)
+    fm_state = _sample_state(priority="high")
+    refused, _ = review_sequence.structural_diff(
+        SAMPLE_PLAN, fm_plan, state_before=SAMPLE_STATE, state_after=fm_state
+    )
     assert len(refused) == 1
     assert "Priority" in refused[0]
 
     # 5. Modifying H2 headings -> refused
     h2_plan = SAMPLE_PLAN.replace("## Goal", "## Objectives")
-    refused, _ = review_sequence.structural_diff(SAMPLE_PLAN, h2_plan)
+    refused, _ = review_sequence.structural_diff(
+        SAMPLE_PLAN, h2_plan, state_before=SAMPLE_STATE, state_after=SAMPLE_STATE
+    )
     assert any("H2 headings" in r for r in refused)
 
     # 6. Modifying open question Status/Blocking -> refused
     oq_plan = SAMPLE_PLAN.replace("- Blocking: no", "- Blocking: yes")
-    refused, _ = review_sequence.structural_diff(SAMPLE_PLAN, oq_plan)
+    refused, _ = review_sequence.structural_diff(
+        SAMPLE_PLAN, oq_plan, state_before=SAMPLE_STATE, state_after=SAMPLE_STATE
+    )
     assert any("Blocking" in r for r in refused)

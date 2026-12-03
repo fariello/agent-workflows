@@ -1,22 +1,17 @@
+---
+id: 0pf3pn
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/0pf3pn.jsonl; use `aw show 0pf3pn`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: flip the workflow-artifacts/ policy in product code + top-level docs + the repo .gitignore
 
-- Date: 2026-07-27
-- Concern: data-exposure safety - invert the "workflow-artifacts/ is a committed deliverable" default in the code that checks it and in the top-level docs, and add the ignore rule to this repo's own `.gitignore`
-- Scope: `agent_workflows/engine.py` (`check_gitignore` + the two docstring mentions), the repo root `.gitignore`, `ARCHITECTURE.md`, `README.md`, DECISIONS + CHANGELOG. Product-code touch limited to `check_gitignore` + docstrings.
-- Status: executed
-- Set: untrackwf (untrack workflow artifacts)
-- Order: 1
-- Author: opencode (its_direct/pt3-claude-opus-4.8-1m-us)
-- Id: 0pf3pn
+## Concern
 
-## Workflow history
+data-exposure safety - invert the "workflow-artifacts/ is a committed deliverable" default in the code that checks it and in the top-level docs, and add the ignore rule to this repo's own `.gitignore`
 
-- 2026-07-27 created (opencode its_direct/pt3-claude-opus-4.8-1m-us): child 01 of the `untrack-workflow-artifacts` Set (see the `-00-` orchestrator). Flips the code + top-level docs; runbooks are child 02, the migration tool is child 03.
+## Scope
 
-- 2026-07-27 /plan-review (opencode its_direct/pt3-claude-opus-4.8-1m-us): APPROVE WITH REVISIONS APPLIED; PR-002. Verified `check_gitignore` at engine.py:1916-1932 asserts the old policy, and that NO test pins its strings (only a stub `""` at tests/test_cli.py:113), so the flip is no-regression; recorded that in the validation. <=5 steps; both checklists present. Readiness: GO - PENDING HUMAN APPROVAL.
-
-- 2026-07-27 executed (Antigravity): Inverted `check_gitignore` in `agent_workflows/engine.py`, updated docstring line 35, updated `.gitignore` comment, updated `ARCHITECTURE.md` and `README.md`, added DECISION D117 and CHANGELOG entry.
-
+`agent_workflows/engine.py` (`check_gitignore` + the two docstring mentions), the repo root `.gitignore`, `ARCHITECTURE.md`, `README.md`, DECISIONS + CHANGELOG. Product-code touch limited to `check_gitignore` + docstrings.
 
 ## Goal
 

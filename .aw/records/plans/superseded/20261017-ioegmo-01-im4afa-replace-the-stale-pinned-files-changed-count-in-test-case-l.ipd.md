@@ -1,28 +1,17 @@
+---
+id: im4afa
+status: superseded
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/im4afa.jsonl; use `aw show im4afa`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Replace the stale pinned files-changed count in test_case_l with a derived oracle
 
-- Date: 2026-10-17
-- Kind: child
-- Concern: `TestCleanTargetConfigHome.test_case_l_tracked_install_still_writes_target` asserts a hard-coded `git show --stat` total ("358 files changed") for a private-target install, so every new file added to the installed payload (most recently `.aw/system/workflows/askme/rationale.md`) breaks the suite even though install behavior is correct.
-- Scope: Replace the literal count with an assertion derived from the installer's own observable outputs, so the test still proves that the commit contains exactly what the install wrote and nothing else, without pinning a payload size.
-- Scope-Paths: tests/test_clean_target_config_home.py
-- Item-Dependencies: none
-- Status: superseded
-- Readiness: no-go
-- Work-Kind: bug
-- Priority: high
-- From-Backlog: ioegmo
-- Blocks-Release: next
-- Set: ioegmo
-- Order: 1
-- Highest E allocated: 03
-- Author: opencode
-- Id: im4afa
+## Concern
 
-## Workflow history
-- 2026-10-18 superseded (aw set): Superseded by 84cba788c and executed plan 3nczai
-- 2026-10-17 reviewed (aw set): /plan-review (opencode/its_direct/pt3-claude-opus-5.5-1m-us): REVIEWED - OPEN QUESTIONS; PR-001 (HIGH, open, OQ-02 blocking), PR-002 (MEDIUM, open)
-- 2026-10-17 draft (opencode): created.
-- 2026-10-17 to-review (opencode): authored from backlog ioegmo; reproduced the failure in the lane (363 actual vs 358 pinned).
+`TestCleanTargetConfigHome.test_case_l_tracked_install_still_writes_target` asserts a hard-coded `git show --stat` total ("358 files changed") for a private-target install, so every new file added to the installed payload (most recently `.aw/system/workflows/askme/rationale.md`) breaks the suite even though install behavior is correct.
+
+## Scope
+
+Replace the literal count with an assertion derived from the installer's own observable outputs, so the test still proves that the commit contains exactly what the install wrote and nothing else, without pinning a payload size.
 
 ## Goal
 

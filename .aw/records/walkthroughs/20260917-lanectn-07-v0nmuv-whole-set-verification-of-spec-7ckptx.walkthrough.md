@@ -1,20 +1,38 @@
+---
+id: v0nmuv
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/v0nmuv.jsonl; use `aw show v0nmuv`; agents read .aw/AGENT_QUICKSTART.md -->
 # Walkthrough: `lanectn` whole-Set verification (spec `7ckptx` worker lane containment)
-
-- Date: 2026-09-17
-- Id: v0nmuv
-- Kind: whole-Set verification record
-- Target-Id: 4fodkt
-- Spec: `7ckptx` (worker lane containment: one authoritative signal per instruction)
-- From-Spec: 7ckptx
-- From-Backlog: vqv9im
-- Author: opencode/its_direct-pt3-claude-opus-5-1m-us
-- Verified at: HEAD `e299a9a587fad4472dd694fb005c673160b883c8`, branch `aw/lane/4fodkt`
 
 This is the record `h0zljh` E-02 promised and could not produce. It exists because that verification
 was parked on the Order-0 ORCHESTRATOR, whose six children are all `executed`, so the runner would
 retire it on sight and retirement deliberately skips the pre-transition checkpoint. The 31 live
 criteria would have been marked demonstrated having never been run. Plan `4fodkt` carries the work as
 a child that an agent actually executes; this file is its deliverable. No product code was authored.
+
+## Kind
+
+whole-Set verification record
+
+## Spec
+
+`7ckptx` (worker lane containment: one authoritative signal per instruction)
+
+## From-Spec
+
+7ckptx
+
+## From-Backlog
+
+vqv9im
+
+## Author
+
+opencode/its_direct-pt3-claude-opus-5-1m-us
+
+## Verified at
+
+HEAD `e299a9a587fad4472dd694fb005c673160b883c8`, branch `aw/lane/4fodkt`
 
 ## Summary
 

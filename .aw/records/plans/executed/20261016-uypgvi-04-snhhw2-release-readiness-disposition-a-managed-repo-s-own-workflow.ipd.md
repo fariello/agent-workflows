@@ -1,31 +1,17 @@
+---
+id: snhhw2
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/snhhw2.jsonl; use `aw show snhhw2`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: release_readiness: disposition a managed repo's own workflow rows as repo-local instead of failing workflow_disposition
 
-- Date: 2026-10-16
-- Kind: child
-- Concern: `release_readiness.gate_workflow_disposition` (behind `aw releases readiness`, which plan `kmmoca` makes release-review run in every managed repository) calls `migration_inventory.build_inventory`, whose `_command_disposition` raises `InventoryError` "manifest command '<name>' has no reviewed family assignment (silent omission)" for any manifest command absent from `migration_inventory._COMMAND_FAMILY`. That table is THIS toolkit's own reviewed catalog. A managed repository that adds its own workflow row (exactly what the installed `/scaffold` workflow tells it to do) therefore gets a permanent `NO-GO` it cannot clear without editing toolkit source. Measured at `00d07c836` (F-01).
-- Scope: IN: (1) `migration_inventory.build_inventory` and `migration_inventory.check_completeness` gain an opt-in repo-local mode in which a manifest COMMAND absent from `_COMMAND_FAMILY` is collected into a new `InventoryResult.repo_local` list instead of raising, and is exempt from the "has NO disposition" completeness finding; the default (opt-in off) is byte-for-byte today's fail-closed behavior; (2) `release_readiness.gate_workflow_disposition` enables that mode exactly when the repository is NOT this toolkit's source checkout (`engine.is_source_checkout(root)` is False), and reports the repo-local commands by name in `detail` and `evidence["repo_local"]`; (3) behavioral tests in a new module plus the one existing test that pins the old managed-tree failure; (4) `docs/recovery.md` and `CHANGELOG.md`. OUT: giving repo-local workflows a fabricated family or disposition row (OQ-02); any change to `_COMMAND_FAMILY`, `_FAMILY_DEFAULTS`, catalog (`assess-*`/`advise-*`) handling, or the Order-14 ownership fence; the not-applicable state and absent-`index.md` behavior (owned by `4bw2u5`); release-review workflow bodies and `RELEASING.md` (owned by `kmmoca`); the installer and `index.md` version stamps (owned by `e9l2e0`).
-- Scope-Paths: agent_workflows/migration_inventory.py, agent_workflows/release_readiness.py, tests/test_release_readiness_repo_local_workflows.py, tests/test_release_readiness_producers.py, docs/recovery.md, CHANGELOG.md
-- Item-Dependencies: executed:4bw2u5
-- Status: executed
-- Readiness: go-pending-approval
-- Work-Kind: bug
-- Priority: medium
-- From-Backlog: ufawpb
-- Blocks-Release: next
-- Set: uypgvi
-- Order: 4
-- Highest E allocated: 07
-- Author: opencode
-- Id: snhhw2
+## Concern
 
-## Workflow history
-- 2026-10-17 executed (aw agy run model=Gemini-3.8-Flash-High): aw agy run self-finalize: snhhw2 verified (set uypgvi, attempt 1).
-- 2026-10-16 approved (aw set): status set to approved
-- 2026-10-16 reviewed (aw set): /plan-review APPROVE WITH REVISIONS APPLIED; PR-001..PR-005
+`release_readiness.gate_workflow_disposition` (behind `aw releases readiness`, which plan `kmmoca` makes release-review run in every managed repository) calls `migration_inventory.build_inventory`, whose `_command_disposition` raises `InventoryError` "manifest command '<name>' has no reviewed family assignment (silent omission)" for any manifest command absent from `migration_inventory._COMMAND_FAMILY`. That table is THIS toolkit's own reviewed catalog. A managed repository that adds its own workflow row (exactly what the installed `/scaffold` workflow tells it to do) therefore gets a permanent `NO-GO` it cannot clear without editing toolkit source. Measured at `00d07c836` (F-01).
 
-- 2026-10-16 /plan-review (opencode/its_direct/pt3-claude-opus-5.5-1m-us): APPROVE WITH REVISIONS APPLIED; PR-001, PR-002, PR-003, PR-004, PR-005
-- 2026-10-16 draft (opencode): created.
-- 2026-10-16 to-review (opencode): authored from backlog ufawpb at HEAD 00d07c836; reproduced on a fresh managed install; resolved the support question from repository evidence (OQ-01).
+## Scope
+
+IN: (1) `migration_inventory.build_inventory` and `migration_inventory.check_completeness` gain an opt-in repo-local mode in which a manifest COMMAND absent from `_COMMAND_FAMILY` is collected into a new `InventoryResult.repo_local` list instead of raising, and is exempt from the "has NO disposition" completeness finding; the default (opt-in off) is byte-for-byte today's fail-closed behavior; (2) `release_readiness.gate_workflow_disposition` enables that mode exactly when the repository is NOT this toolkit's source checkout (`engine.is_source_checkout(root)` is False), and reports the repo-local commands by name in `detail` and `evidence["repo_local"]`; (3) behavioral tests in a new module plus the one existing test that pins the old managed-tree failure; (4) `docs/recovery.md` and `CHANGELOG.md`. OUT: giving repo-local workflows a fabricated family or disposition row (OQ-02); any change to `_COMMAND_FAMILY`, `_FAMILY_DEFAULTS`, catalog (`assess-*`/`advise-*`) handling, or the Order-14 ownership fence; the not-applicable state and absent-`index.md` behavior (owned by `4bw2u5`); release-review workflow bodies and `RELEASING.md` (owned by `kmmoca`); the installer and `index.md` version stamps (owned by `e9l2e0`).
 
 ## Goal
 

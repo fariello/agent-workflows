@@ -1,11 +1,9 @@
+---
+subject: 8eei5p
+subject_type: ipd
+---
+<!-- aw-managed: review metadata lives in .aw/records/meta/8eei5p.jsonl; use aw show 8eei5p; agents read .aw/AGENT_QUICKSTART.md -->
 # Review findings: plan 8eei5p
-
-- Subject-Id: 8eei5p
-- Subject-Type: ipd
-- Reviewed-At: 2026-09-29
-- Reviewer: opencode/its_direct/pt3-claude-opus-5-1m-us
-- Verdict: APPROVE WITH REVISIONS APPLIED
-- Findings: PR-401, PR-402 (MEDIUM, fixed), PR-403 (LOW, fixed)
 
 ## Round 1
 

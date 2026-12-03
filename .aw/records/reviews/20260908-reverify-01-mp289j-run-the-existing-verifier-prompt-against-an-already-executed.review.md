@@ -1,11 +1,13 @@
+---
+subject: mp289j
+subject_type: ipd
+---
+<!-- aw-managed: review metadata lives in .aw/records/meta/mp289j.jsonl; use aw show mp289j; agents read .aw/AGENT_QUICKSTART.md -->
 # Review: run the existing verifier prompt against an already executed plan, child mp289j (Set reverify)
 
-- Subject-Id: mp289j
-- Subject-Type: ipd
-- Reviewed-At: 2026-09-09
-- Reviewer: opencode its_direct/pt3-claude-opus-5-1m-us
-- Verdict: APPROVE WITH REVISIONS APPLIED
-- Readiness: no-go
+## Readiness
+
+no-go
 
 ## Round 1
 

@@ -1,13 +1,13 @@
-- Id: 1iojci
-- Status: graduated
-- Graduated-To: selectors
-- Set: selectors
-- Work-Kind: feature
-- Priority: medium
-- Summary: Aggregate and normalize all artifact selector flags across all aw commands
-- Short-Description: Aggregate and normalize all artifact selector flags across all aw commands
-
+---
+id: 1iojci
+status: graduated
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/1iojci.jsonl; use `aw show 1iojci`; agents read .aw/AGENT_QUICKSTART.md -->
 > Write and proofread this backlog item per the technical writing standard, `.aw/system/workflows/technical-writing/technical-writing.md` (`.agents/workflows/technical-writing/technical-writing.md` in a legacy-layout install), including requirement 12 (diagrams).
+
+## Summary
+
+Aggregate and normalize all artifact selector flags across all aw commands
 
 ## Scope
 
@@ -130,7 +130,3 @@ Every filter flag should be repeatable (and accept comma-separated values consis
   3. **Standardize strictly on `--not-<field>` and deprecate `--status-not`.** Cleanest single spelling, but breaks scripts using `--status-not`.
 - Recommendation: Option 1 (canonical `--not-<field>` in `--help`, with `--<field>-not` accepted everywhere so existing `--status-not` scripts continue working).
 - Resolution or deferral rationale: RESOLVED 2026-11-22 by the user via /askme: Option A (use `--not-<field>` as the canonical form in `--help`, and also accept `--<field>-not` as aliases for backward compatibility). No reason was given.
-
-## Workflow history
-- 2026-11-23 graduated (aw set): Graduated to spec ogd2nv (to-review) and review-ready Set selectors (3xwbvs, bzsoai, mnlaoa, e36q6r)
-- 2026-11-22 created (aw backlog): Aggregate and normalize all artifact selector flags across all aw commands

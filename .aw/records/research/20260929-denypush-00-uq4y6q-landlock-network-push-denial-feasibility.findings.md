@@ -1,18 +1,8 @@
 ---
 id: uq4y6q
-created: 20260929
-set: denypush
-order: 00
-topic: [sandbox, security, landlock, push-denial]
-model: 
-kind: findings
 status: todo
-outcome: adopted
-summary: Measured feasibility of OS-level push denial via Landlock ABI4 network rules: two-sided denial proven, but rules are port-only with no address field
-consumed-by: [x2dwu5]
-priority: low
 ---
-
+<!-- aw-managed: metadata lives in .aw/records/meta/uq4y6q.jsonl; use `aw show uq4y6q`; agents read .aw/AGENT_QUICKSTART.md -->
 # Landlock network rules as a push-denial boundary: measured feasibility
 
 Authored while graduating backlog `oq05nc` ("Decide whether to build OS-level push-denial
@@ -20,6 +10,10 @@ enforcement, the only non-evadable route to a real no-push boundary"). Every num
 PRODUCED BY RUNNING CODE on the development host, not read from documentation, because that is the
 standard `host_sandbox_profile` already holds itself to and because the whole area exists to refuse
 inferred capability claims.
+
+## Summary
+
+Measured feasibility of OS-level push denial via Landlock ABI4 network rules: two-sided denial proven, but rules are port-only with no address field
 
 ## Why this was measured at all
 

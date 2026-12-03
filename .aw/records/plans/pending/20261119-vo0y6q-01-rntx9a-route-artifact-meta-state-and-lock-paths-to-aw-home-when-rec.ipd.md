@@ -1,35 +1,19 @@
+---
+id: rntx9a
+status: approved
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/rntx9a.jsonl; use `aw show rntx9a`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Route artifact_meta state and lock paths to AW_HOME when records_backend is home
-
-- Date: 2026-11-19
-- Kind: child
-- Concern: Backlog `vo0y6q` reported that running `aw backlog new --apply --dir <target>` against a repository with `records_backend: "home"` in `.aw/config/project.json` created `<target>/.aw/state/locks/meta-<id6>.lock` inside the target checkout, causing `tests/test_records_root_accessor.py::test_home_records_reproduction_backlog` to fail with `?? .aw/state/`. Commit `5ca9a65a2` (2026-11-20) partially mitigated this in `agent_workflows/artifact_meta.py::legacy_context` by returning `records_res.parent / "state"` whenever `not records_res.is_relative_to(root)`, which makes `test_home_records_reproduction_backlog` pass at current HEAD, but leaves three gaps: (1) `agent_workflows/meta_cli.py::meta_context` still reads `logical_roots["state"]` directly from `agent_workflows/project_context.py::resolve_project_context`, so `aw show` and `aw index rebuild` still create `<target>/.aw/state/index.db` inside a clean `records_backend: "home"` repository; (2) all 13 `agent_workflows/artifact_meta.py` reader/writer entry points still read `Path(ctx.logical_roots["state"])` directly when passed a `ProjectContext` (such as from `agent_workflows/ipd_lint.py::_meta_context_and_state_map`); and (3) `legacy_context`'s shortcut skips `resolve_project_context` on external records roots, silently ignoring explicit `local.json` `state_root` overrides.
-- Scope: Unify `artifact_meta` metadata state-root resolution (used for `locks/meta-<key>.lock`, `operation_journal/`, and `index.db`) across `agent_workflows/artifact_meta.py::legacy_context`, all 13 `agent_workflows/artifact_meta.py` entry points (`read`, `history`, `resolve`, `query`, `query_lineage`, `review_rows`, `resolve_mirror_at`, `read_path_at`, `read_at`, `write_legacy`, `append`, `create`, `repair`), and `agent_workflows/meta_cli.py::meta_context`: honor any explicit `local.json` `state_root` override first, route default `<repo>/.aw/state` to `<AW_HOME>/projects/<project_id>/state` when `records_backend` resolves to stored `home`, preserve `<companion>/state` (`records_res.parent / "state"`) for external `companion` records roots when no explicit `state_root` override exists (preserving commit `5ca9a65a2`'s clean-target protection), keep `agent_workflows/project_context.py::resolve_project_context` unchanged for `spec 20260810-1447-01` Section 5, keep unconfigured (`builtin_defaults`) and `repository`/`repository-untracked` repositories unchanged, and expand `tests/test_records_root_accessor.py` to pin lock/cache placement, `meta_context`/`legacy_context` parity, direct `ProjectContext` callers, and clean-target behavior.
-- Scope-Paths: agent_workflows/artifact_meta.py, agent_workflows/meta_cli.py, tests/test_records_root_accessor.py, .aw/records/plans/pending/20261119-vo0y6q-01-rntx9a-route-artifact-meta-state-and-lock-paths-to-aw-home-when-rec.ipd.md
-- Item-Dependencies: none
-- Status: approved
-- Readiness: go-pending-approval
-- Review-Depth: standard
-- Short-Description: Route artifact_meta state and meta locks under AW_HOME when records_backend resolves to home
-- Work-Kind: bug
-- Priority: medium
-- From-Backlog: vo0y6q
-- Blocks-Release: next
-- Set: vo0y6q
-- Order: 1
-- Highest E allocated: 04
-- Author: antigravity/gemini
-- Id: rntx9a
-- Approval: 2026-11-27, recorded via aw ipd set: status set to approved
 
 > Write and proofread this plan per the technical writing standard, `.aw/system/workflows/technical-writing/technical-writing.md` (`.agents/workflows/technical-writing/technical-writing.md` in a legacy-layout install), including requirement 12 (diagrams).
 
-## Workflow history
+## Concern
 
-- 2026-11-27 approved (aw set): status set to approved
-- 2026-11-21 reviewed (aw set): APPROVE WITH REVISIONS APPLIED; PR-001..PR-005 FIXED
-- 2026-11-21 /plan-review (antigravity/gemini-4-neon-high): APPROVE WITH REVISIONS APPLIED; PR-001, PR-002, PR-003, PR-004, PR-005 FIXED; review record .aw/records/reviews/20261121-vo0y6q-01-rntx9a-route-artifact-meta-state-and-lock-paths-to-aw-home-when-rec.review.md
-- 2026-11-19 to-review (aw set): authored review-ready plan from backlog vo0y6q
-- 2026-11-19 draft (antigravity/gemini): created.
+Backlog `vo0y6q` reported that running `aw backlog new --apply --dir <target>` against a repository with `records_backend: "home"` in `.aw/config/project.json` created `<target>/.aw/state/locks/meta-<id6>.lock` inside the target checkout, causing `tests/test_records_root_accessor.py::test_home_records_reproduction_backlog` to fail with `?? .aw/state/`. Commit `5ca9a65a2` (2026-11-20) partially mitigated this in `agent_workflows/artifact_meta.py::legacy_context` by returning `records_res.parent / "state"` whenever `not records_res.is_relative_to(root)`, which makes `test_home_records_reproduction_backlog` pass at current HEAD, but leaves three gaps: (1) `agent_workflows/meta_cli.py::meta_context` still reads `logical_roots["state"]` directly from `agent_workflows/project_context.py::resolve_project_context`, so `aw show` and `aw index rebuild` still create `<target>/.aw/state/index.db` inside a clean `records_backend: "home"` repository; (2) all 13 `agent_workflows/artifact_meta.py` reader/writer entry points still read `Path(ctx.logical_roots["state"])` directly when passed a `ProjectContext` (such as from `agent_workflows/ipd_lint.py::_meta_context_and_state_map`); and (3) `legacy_context`'s shortcut skips `resolve_project_context` on external records roots, silently ignoring explicit `local.json` `state_root` overrides.
+
+## Scope
+
+Unify `artifact_meta` metadata state-root resolution (used for `locks/meta-<key>.lock`, `operation_journal/`, and `index.db`) across `agent_workflows/artifact_meta.py::legacy_context`, all 13 `agent_workflows/artifact_meta.py` entry points (`read`, `history`, `resolve`, `query`, `query_lineage`, `review_rows`, `resolve_mirror_at`, `read_path_at`, `read_at`, `write_legacy`, `append`, `create`, `repair`), and `agent_workflows/meta_cli.py::meta_context`: honor any explicit `local.json` `state_root` override first, route default `<repo>/.aw/state` to `<AW_HOME>/projects/<project_id>/state` when `records_backend` resolves to stored `home`, preserve `<companion>/state` (`records_res.parent / "state"`) for external `companion` records roots when no explicit `state_root` override exists (preserving commit `5ca9a65a2`'s clean-target protection), keep `agent_workflows/project_context.py::resolve_project_context` unchanged for `spec 20260810-hc47zz-01` Section 5, keep unconfigured (`builtin_defaults`) and `repository`/`repository-untracked` repositories unchanged, and expand `tests/test_records_root_accessor.py` to pin lock/cache placement, `meta_context`/`legacy_context` parity, direct `ProjectContext` callers, and clean-target behavior.
 
 ## Goal
 
@@ -78,7 +62,7 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
 ## Project conventions discovered (Step 0)
 
 - Cite code by SYMBOL (`module.function`) or by a quoted content string, never by a line number alone (advisory `IPD-C801`).
-- `agent_workflows/project_context.py::resolve_project_context` sets `state_root` to `<repo>/.aw/state` whenever `delivery_mode` is `tracked` (even when `records_backend` is `home`), unless `local.json` binds `state_root`. That behavior is governed by `spec 20260810-1447-01` Section 5 (tracked `state_durable` and `state_runtime` stay in the repository; only `clean-delta` moves general project state to `AW_HOME`) and is pinned for unconfigured repositories by `tests/test_project_layout.py::PhysicalPolicyMatrixTests::test_e01` and for in-place switching by `tests/test_records_root_switch_execute.py`.
+- `agent_workflows/project_context.py::resolve_project_context` sets `state_root` to `<repo>/.aw/state` whenever `delivery_mode` is `tracked` (even when `records_backend` is `home`), unless `local.json` binds `state_root`. That behavior is governed by `spec 20260810-hc47zz-01` Section 5 (tracked `state_durable` and `state_runtime` stay in the repository; only `clean-delta` moves general project state to `AW_HOME`) and is pinned for unconfigured repositories by `tests/test_project_layout.py::PhysicalPolicyMatrixTests::test_e01` and for in-place switching by `tests/test_records_root_switch_execute.py`.
 - `agent_workflows/project_context.py::project_records_dir` returns `<repo>/.aw/records` for unconfigured repositories (whose `resolve_project_context` provenance for `records_backend` is `builtin_defaults`) and returns `AW_HOME/projects/<project_id>/records` only when `has_stored_records_placement` is true (`project_durable_config`, `machine_local_binding`, or `delivery_mode == "clean-delta"`).
 - `tests/test_artifact_meta_legacy_writer.py::_init_repo` initializes an unconfigured git repository with `.aw/records` and `.aw/state` (no `.aw/config/project.json`) and `test_phase_b_create_preview_apply_lock_and_source_digest_refusal` asserts `(root / ".aw" / "state" / "locks" / "meta-cr0001.lock").exists()`.
 - Phase-B writers (`backlog.run_new`, `backlog.run_note`, `specs.run_new`, `prompts.run_new`, `research_cmd._research_legacy_context`, `artifact_adopt`, `set_records._records_legacy_context`, `status_set`) all obtain `logical_roots["state"]` from `artifact_meta.legacy_context(repo_root)`.
@@ -117,8 +101,8 @@ flowchart TD
 
 ## Deferred / out of scope (with reason)
 
-- Changing `project_context.resolve_project_context` `logical_roots["state"]` or `physical_classes["state_durable"]`/`["state_runtime"]` for `delivery_mode: tracked` with `records_backend: home`: governed by `spec 20260810-1447-01` Section 5 (`delivery_mode` controls `state_durable` and `state_runtime`, while `records_backend` controls `records`) and outside backlog `vo0y6q`.
-  - Carrier-Declined: `spec 20260810-1447-01` Section 5 already defines the `tracked` vs `clean-delta` split for general project state; only `artifact_meta` locks, journals, and cache tied to `home`-backed records need `AW_HOME` routing here.
+- Changing `project_context.resolve_project_context` `logical_roots["state"]` or `physical_classes["state_durable"]`/`["state_runtime"]` for `delivery_mode: tracked` with `records_backend: home`: governed by `spec 20260810-hc47zz-01` Section 5 (`delivery_mode` controls `state_durable` and `state_runtime`, while `records_backend` controls `records`) and outside backlog `vo0y6q`.
+  - Carrier-Declined: `spec 20260810-hc47zz-01` Section 5 already defines the `tracked` vs `clean-delta` split for general project state; only `artifact_meta` locks, journals, and cache tied to `home`-backed records need `AW_HOME` routing here.
 - Routing `aw specs new --apply` locks on a bare UNCONFIGURED repository (no stored `project.json`): `kfnfji` OQ-04 declined unifying unconfigured-repo divergence (`aw specs new` vs `aw backlog new`) as pre-existing behavior outside stored `records_backend: home`.
   - Carrier-Evidence: .aw/records/plans/executed/20261015-cleantgt-01-kfnfji-route-every-records-reader-and-writer-through-one-records-ro.ipd.md
 
@@ -146,7 +130,7 @@ flowchart TD
 - Blocking: no
 - Status: resolved
 - Owner: plan author
-- Resolution or deferral rationale: No. Measured in `agent_workflows/project_context.py::resolve_project_context`, `agent_workflows/placement_switch.py`, `tests/test_project_layout.py::PhysicalPolicyMatrixTests::test_e01`, and `tests/test_records_root_switch_execute.py`: `delivery_mode` (`tracked` vs `clean-delta`) governs `state_durable` (`install.json`, `history/`) and `state_runtime` under `spec 20260810-1447-01` Section 5. Moving `artifact_meta`'s metadata state (`locks/meta-*.lock`, `operation_journal/`, `index.db`) in `artifact_meta.legacy_context`, `artifact_meta._meta_state_root`, and `meta_cli.meta_context` resolves `vo0y6q` without altering `install_history` or `placement_switch` contracts.
+- Resolution or deferral rationale: No. Measured in `agent_workflows/project_context.py::resolve_project_context`, `agent_workflows/placement_switch.py`, `tests/test_project_layout.py::PhysicalPolicyMatrixTests::test_e01`, and `tests/test_records_root_switch_execute.py`: `delivery_mode` (`tracked` vs `clean-delta`) governs `state_durable` (`install.json`, `history/`) and `state_runtime` under `spec 20260810-hc47zz-01` Section 5. Moving `artifact_meta`'s metadata state (`locks/meta-*.lock`, `operation_journal/`, `index.db`) in `artifact_meta.legacy_context`, `artifact_meta._meta_state_root`, and `meta_cli.meta_context` resolves `vo0y6q` without altering `install_history` or `placement_switch` contracts.
 
 ### OQ-02: Should `artifact_meta` keep an explicit `local.json` `state_root` override if one is present alongside `records_backend: "home"`?
 

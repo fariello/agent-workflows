@@ -1,10 +1,9 @@
+---
+subject: k6nukd
+subject_type: ipd
+---
+<!-- aw-managed: review metadata lives in .aw/records/meta/k6nukd.jsonl; use aw show k6nukd; agents read .aw/AGENT_QUICKSTART.md -->
 # Review findings: plan k6nukd
-
-- Subject-Id: k6nukd
-- Subject-Type: ipd
-- Reviewed-At: 2026-11-14
-- Reviewer: antigravity/gemini-3.8-flash
-- Verdict: APPROVE WITH REVISIONS APPLIED
 
 ## Round 1
 

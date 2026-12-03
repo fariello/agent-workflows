@@ -1,10 +1,9 @@
+---
+subject: 8fvkmp
+subject_type: ipd
+---
+<!-- aw-managed: review metadata lives in .aw/records/meta/8fvkmp.jsonl; use aw show 8fvkmp; agents read .aw/AGENT_QUICKSTART.md -->
 # Review findings: plan 8fvkmp
-
-- Subject-Id: 8fvkmp
-- Subject-Type: ipd
-- Reviewed-At: 2026-11-02
-- Reviewer: opencode/its_direct/pt3-claude-opus-5.5-1m-us
-- Verdict: APPROVE WITH REVISIONS APPLIED
 
 ## Round 1
 

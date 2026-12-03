@@ -1,30 +1,17 @@
+---
+id: j3rlrf
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/j3rlrf.jsonl; use `aw show j3rlrf`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Require artifact type flag in aw partition and support backlog and specs
 
-- Date: 2026-09-28
-- Kind: child
-- Concern: partition-typed-dispatch
-- Scope: Make artifact type flag required in aw partition, supporting plans, backlog, and specs with type-specific candidate collection, status validation, runner action formatting, and chronological sorting
-- Scope-Paths: agent_workflows/partition.py, agent_workflows/cli.py, tests/test_partition.py
-- Item-Dependencies: none
-- Status: executed
-- Readiness: go-pending-approval
-- Work-Kind: feature
-- Priority: high
-- Set: typepart
-- Order: 1
-- Highest E allocated: 05
-- Author: Gabriele Fariello
-- Id: j3rlrf
+## Concern
 
-## Workflow history
-- 2026-09-28 executed (Antigravity/Gemini): Require artifact type flag in aw partition and support backlog and specs
-- 2026-09-28 approved (aw set): status set to approved
-- 2026-09-28 reviewed (aw set): APPROVE WITH REVISIONS APPLIED; /plan-review (Codex/GPT-6); PR-001 through PR-005 fixed
-- 2026-09-28 to-review (aw set): Restore tool-owned review transition after local commit hook rejected a manually replaced history line
-- 2026-09-28 /plan-review (Codex/GPT-6): APPROVE WITH REVISIONS APPLIED; PR-001 through PR-005 fixed.
+partition-typed-dispatch
 
-- 2026-09-28 to-review (Gabriele Fariello): author review-ready plan requiring artifact type in aw partition.
-- 2026-09-28 draft (Gabriele Fariello): created.
+## Scope
+
+Make artifact type flag required in aw partition, supporting plans, backlog, and specs with type-specific candidate collection, status validation, runner action formatting, and chronological sorting
 
 ## Goal
 

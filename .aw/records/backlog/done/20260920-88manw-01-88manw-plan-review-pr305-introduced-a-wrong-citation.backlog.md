@@ -1,17 +1,8 @@
-- Id: 88manw
-- Status: done
-- Graduated-To: 88manw
-- Blocks-Release: next
-- Set: 88manw
-- Priority: low
-- Work-Kind: bug
-- Summary: plan si24ia review finding PR-305 rejected a correct spec section citation and substituted a wrong one, and the 25kzda 0..10 retry bound is stated in four different sections
-
-## Workflow history
-- 2026-10-01 set (aw backlog): closed by aw oc run: IPD cpi6p3 executed (every IPD carrier is executed and this run executed .aw/records/plans/executed/20260928-88manw-01-cpi6p3-make-spec-25kzda-section-5-5-the-canonical-home-of-the-0-10.ipd.md); evidence .aw/records/plans/executed/20260928-88manw-01-cpi6p3-make-spec-25kzda-section-5-5-the-canonical-home-of-the-0-10.ipd.md
-- 2026-09-28 set (aw backlog): graduated by run run-20260928T235632Z-1358353: cpi6p3
-- 2026-09-20 created (aw backlog): plan si24ia review finding PR-305 rejected a correct spec section citation and substituted a wrong one, and the 25kzda 0..10 retry bound is stated in four different sections
-
+---
+id: 88manw
+status: done
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/88manw.jsonl; use `aw show 88manw`; agents read .aw/AGENT_QUICKSTART.md -->
 MEASURED 2026-09-20 at HEAD 96e93f8c by research survey vkub9o (plan si24ia), which had to adjudicate between its own plan and that plan review.
 
 WHAT IS WRONG, IN TWO PARTS.
@@ -37,3 +28,7 @@ WHY THIS IS FILED AS A BUG RATHER THAN A CHORE. The user-perceptible impact is o
 WHAT TO FIX. (a) Record in plan si24ia workflow history that PR-305 was itself incorrect (si24ia is already executed, so per AGENTS.md this needs a corrective note rather than an in-place edit of the findings table). (b) Decide which section of 25kzda is the CANONICAL home of the retry-budget bound and make the other three cross-reference it, so the code comment has one true anchor. (b) is the substantive half.
 
 WORTH NOTING. Survey vkub9o treats this as its strongest single piece of evidence on the f1sw71 question, and it points at the CHEAP answer: a requirement PARSER would not have prevented it (the text carries no requirement id at any of the four sites), while a stable ADDRESSING CONVENTION would. It is an addressing failure, not a coverage-tracking failure.
+
+## Summary
+
+plan si24ia review finding PR-305 rejected a correct spec section citation and substituted a wrong one, and the 25kzda 0..10 retry bound is stated in four different sections

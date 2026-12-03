@@ -1,31 +1,17 @@
+---
+id: r6ykw2
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/r6ykw2.jsonl; use `aw show r6ykw2`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Confirm and harden the collision-guard mutation test against preflight refusals
 
-- Date: 2026-10-12
-- Kind: child
-- Concern: `tests/test_runwire_verifier_authority.py::test_collision_guard_bites_by_mutation` failed in the bare suite with `KeyError: 'verification_status'` (backlog `0016hm`, filed during `tha7a6`), because the `_drive_execute_turn` helper let `runner_shared.execute_item_core` take the host-capability preflight early return, which never writes `verification_status`.
-- Scope: Confirm the defect is fixed at HEAD by the frozen `host_capabilities` descriptor that `psgyzw` (commit `163874fcc`) added to the helper, and harden the helper so any future pre-verify early return fails with a named diagnostic instead of a bare KeyError. Test-only change.
-- Scope-Paths: tests/test_runwire_verifier_authority.py, .aw/records/plans/pending/20261012-0016hm-01-r6ykw2-confirm-and-harden-the-collision-guard-mutation-test-against.ipd.md
-- Item-Dependencies: none
-- Status: executed
-- Readiness: go-pending-approval
-- Work-Kind: bug
-- Priority: high
-- From-Backlog: 0016hm
-- Blocks-Release: next
-- Set: 0016hm
-- Order: 1
-- Highest E allocated: 03
-- Author: opencode Claude Opus
-- Id: r6ykw2
+## Concern
 
-## Workflow history
-- 2026-10-13 executed (aw agy run model=Gemini-3.8-Flash-High): aw agy run self-finalize: r6ykw2 verified (set 0016hm, attempt 1).
-- 2026-10-12 approved (aw set): status set to approved
+`tests/test_runwire_verifier_authority.py::test_collision_guard_bites_by_mutation` failed in the bare suite with `KeyError: 'verification_status'` (backlog `0016hm`, filed during `tha7a6`), because the `_drive_execute_turn` helper let `runner_shared.execute_item_core` take the host-capability preflight early return, which never writes `verification_status`.
 
-- 2026-10-12 /plan-review (opencode its_direct/pt3-claude-opus-5.5-1m-us): APPROVE WITH REVISIONS APPLIED; PR-001..PR-004 fixed (negative control made deterministic; refusal key corrected to singular `refusal`; guard raises explicitly; execution contract completed)
-- 2026-10-12 reviewed (aw set): plan-review revisions applied (PR-001..PR-004)
-- 2026-10-12 draft (opencode Claude Opus): created.
-- 2026-10-12 to-review (opencode Claude Opus): authored review-ready from backlog 0016hm with root cause reproduced at the filing commit.
+## Scope
+
+Confirm the defect is fixed at HEAD by the frozen `host_capabilities` descriptor that `psgyzw` (commit `163874fcc`) added to the helper, and harden the helper so any future pre-verify early return fails with a named diagnostic instead of a bare KeyError. Test-only change.
 
 ## Goal
 

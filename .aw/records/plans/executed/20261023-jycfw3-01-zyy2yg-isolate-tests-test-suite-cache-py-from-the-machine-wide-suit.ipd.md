@@ -1,29 +1,17 @@
+---
+id: zyy2yg
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/zyy2yg.jsonl; use `aw show zyy2yg`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Isolate tests/test_suite_cache.py from the machine-wide suite slot lock
 
-- Date: 2026-10-23
-- Kind: child
-- Concern: `tests/test_suite_cache.py` drives `suite_cache.run_full_suite` (directly in `test_reproducible_failure_stored_and_not_served_to_seam`, `test_collection_error_and_corrupt_or_expired_records` and `test_runner_seams_cache_hit_miss_and_failure_rerun`; indirectly through the `aw suite` subprocess helper `_run_aw_suite` and the `runner_shared` seams `run_suite_check`, `start_suite_baseline`, `make_integration_validation_runner`) without pointing `AW_SUITE_LOCK_DIR` at a private directory. Every such call enters `suite_cache.suite_slot`, which waits up to `DEFAULT_AW_SUITE_SLOT_TIMEOUT = 3600.0` seconds for one of N slot locks in the machine-wide per-user directory (`$XDG_RUNTIME_DIR/agent-workflows`). When the enclosing suite run or peer drivers hold every slot, a test waits past the conftest per-test wall ceiling (`_DEFAULT_TEST_WALL_TIMEOUT = 240.0`) and fails with `TestHangTimeout`. This is the same starvation fixed for `tests/test_core_tier_selection.py` in commit `548fa71da` (backlog `twz0tw`); the two budget tests at the end of this file already borrow that fix via `_gate_env`, the rest do not.
-- Scope: Add one module-level autouse fixture in `tests/test_suite_cache.py` that sets `AW_SUITE_LOCK_DIR` to a per-test private directory under `tmp_path`, so every in-process call, every `_fixture_env()` copy and every `aw suite` subprocess in the module resolves a private slot directory; add one behavioral regression test that holds every slot of a contended ambient lock directory and asserts a `run_full_suite` call driven the way this module's tests drive it acquires a private slot promptly; mutation-check that test. Test-only; no production change, no change to slot semantics, slot counts, timeouts or the hang-guard ceiling.
-- Scope-Paths: tests/test_suite_cache.py
-- Item-Dependencies: none
-- Status: executed
-- Readiness: go-pending-approval
-- Work-Kind: followup
-- Priority: low
-- From-Backlog: jycfw3
-- Set: jycfw3
-- Order: 1
-- Highest E allocated: 04
-- Author: opencode
-- Id: zyy2yg
+## Concern
 
-## Workflow history
-- 2026-10-24 executed (aw agy run model=Gemini-3.8-Flash-High): aw agy run self-finalize: zyy2yg verified (set jycfw3, attempt 1).
-- 2026-10-24 approved (aw set): status set to approved
-- 2026-10-24 reviewed (aw set): /plan-review (opencode/its_direct/pt3-claude-opus-5.5-1m-us): APPROVE WITH REVISIONS APPLIED; PR-001 (E-02 serial argv, no 12-worker child), PR-002 (re-derived test-count bars), PR-003 (F-1 call-site count), PR-004 (V-03 diff bar, holder early stop) fixed; mechanism demonstrated at e9e14c28d
+`tests/test_suite_cache.py` drives `suite_cache.run_full_suite` (directly in `test_reproducible_failure_stored_and_not_served_to_seam`, `test_collection_error_and_corrupt_or_expired_records` and `test_runner_seams_cache_hit_miss_and_failure_rerun`; indirectly through the `aw suite` subprocess helper `_run_aw_suite` and the `runner_shared` seams `run_suite_check`, `start_suite_baseline`, `make_integration_validation_runner`) without pointing `AW_SUITE_LOCK_DIR` at a private directory. Every such call enters `suite_cache.suite_slot`, which waits up to `DEFAULT_AW_SUITE_SLOT_TIMEOUT = 3600.0` seconds for one of N slot locks in the machine-wide per-user directory (`$XDG_RUNTIME_DIR/agent-workflows`). When the enclosing suite run or peer drivers hold every slot, a test waits past the conftest per-test wall ceiling (`_DEFAULT_TEST_WALL_TIMEOUT = 240.0`) and fails with `TestHangTimeout`. This is the same starvation fixed for `tests/test_core_tier_selection.py` in commit `548fa71da` (backlog `twz0tw`); the two budget tests at the end of this file already borrow that fix via `_gate_env`, the rest do not.
 
-- 2026-10-23 draft (opencode): created.
-- 2026-10-23 to-review (opencode): authored from backlog `jycfw3` (carried from plan `f4txy2` deferred row 2) with findings measured at HEAD `3969bf382`, checklist, and validation.
+## Scope
+
+Add one module-level autouse fixture in `tests/test_suite_cache.py` that sets `AW_SUITE_LOCK_DIR` to a per-test private directory under `tmp_path`, so every in-process call, every `_fixture_env()` copy and every `aw suite` subprocess in the module resolves a private slot directory; add one behavioral regression test that holds every slot of a contended ambient lock directory and asserts a `run_full_suite` call driven the way this module's tests drive it acquires a private slot promptly; mutation-check that test. Test-only; no production change, no change to slot semantics, slot counts, timeouts or the hang-guard ceiling.
 
 ## Goal
 

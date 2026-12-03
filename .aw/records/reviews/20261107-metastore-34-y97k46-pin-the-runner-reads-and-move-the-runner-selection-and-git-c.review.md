@@ -1,10 +1,9 @@
+---
+subject: y97k46
+subject_type: ipd
+---
+<!-- aw-managed: review metadata lives in .aw/records/meta/y97k46.jsonl; use aw show y97k46; agents read .aw/AGENT_QUICKSTART.md -->
 # Review findings: plan y97k46
-
-- Subject-Id: y97k46
-- Subject-Type: ipd
-- Reviewed-At: 2026-11-14
-- Reviewer: antigravity/gemini-3.8-flash
-- Verdict: APPROVE WITH REVISIONS APPLIED
 
 ## Round 1
 

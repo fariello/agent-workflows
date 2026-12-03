@@ -1,31 +1,17 @@
+---
+id: 2ptgds
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/2ptgds.jsonl; use `aw show 2ptgds`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Dispatch a to-review spec to the spec review and advance it only on a conforming review record
 
-- Date: 2026-09-26
-- Kind: child
-- Concern: `aw oc run reviews --type spec` can SELECT the specs awaiting review, and after plan `8l8dgb` a queue can CARRY one, but nothing can RUN one (spec `z7nbn1` section 0, 1.6 first bullet, acceptance 5.4). Measured at HEAD `310ea53e`: the only review prompt is `runner_shared.build_review_prompt`, which returns `/plan-review <path>` unconditionally; `runner_shared.reconcile_disposition`'s review rung reads the artifact through `resolve_plan_path` and returns `reviewed` on exit 0 even when the status did not change ("if status in (reviewed, approved): return status ... return reviewed"); and the `--full-auto` bridge after a review (`is_plan_review_approved` / `set_plan_approved`) is plan-only. Handing a spec to that path would run the WRONG workflow (`/plan-review`'s IPD-lint preflight and `Readiness` write corrupt a spec, per the `spec-review` row of `.aw/system/workflows/index.md`) and would report success for a turn that never advanced the spec. The spec-side machinery already exists and must be CONSUMED, not rebuilt: the `/spec-review` workflow (`.aw/system/workflows/spec-review/spec-review.md`, shims under `.opencode/commands/` and `.claude/commands/`) advances a spec with `aw specs set reviewed <id6>`, and that transition already REFUSES without a conforming record through `specs._review_attestation_refusal` over `review_findings.review_attestation_missing(repo, id6, "spec")`.
-- Scope: IN: (a) type-appropriate review dispatch: a queue entry with `artifact_type: spec` and action `review` gets the `/spec-review <path>` command (same argv-safety and lane-isolation-notice shape as `build_review_prompt`), and the run record names the handler (`review_handler: spec-review` on the attempt and in the `ipd-started`-equivalent event); (b) spec-aware disposition: after the turn, the spec is `reviewed` ONLY if its on-disk `- Status:` is `reviewed` AND `review_attestation_missing(repo, id6, "spec")` is `None`; otherwise the item ends `fail-gate` with a recorded refusal naming what is missing and the spec is left as it was; (c) the review output commit/integration for a spec lane scoped to the spec file, its history, and its review record (`classify_review_writes` keys on the id6, which the spec path and the record path both carry); (d) the `--full-auto` approval bridge is NEVER applied to a spec (spec `25kzda` 3.3: a reviewed spec stops at the human approval gate "including under `--full-auto`"); (e) replace plan `8l8dgb`'s item-local "no dispatcher" refusal for spec review with this dispatch. OUT: spec `draft` completeness (no spec completeness parser exists; `draft` stays `undetermined` and plan `jdn790` refuses it); `--action review` on a `reviewed` spec (re-review row of `25kzda` 3.3) beyond confirming the existing `enforce_requested_action` legality still refuses it until a later change; the review workflow body itself.
-- Scope-Paths: agent_workflows/runner_shared.py, agent_workflows/oc_runipd.py, agent_workflows/agy_runipd.py, tests/test_spec_review_dispatch.py, tests/test_typed_queue_entries.py
-- Item-Dependencies: executed:jdn790
-- Status: executed
-- Readiness: go-pending-approval
-- Work-Kind: feature
-- Priority: high
-- From-Spec: z7nbn1
-- Blocks-Release: next
-- Set: artdispatch
-- Order: 4
-- Highest E allocated: 09
-- Author: opencode/its_direct/pt3-claude-opus-5.5-1m-us
-- Id: 2ptgds
+## Concern
 
-## Workflow history
-- 2026-09-28 executed (aw agy run model=Gemini-3.8-Flash-High): aw agy run self-finalize: 2ptgds verified (set artdispatch, attempt 1). [Scope reconciliation - widened-scope tests/test_typed_queue_entries.py: declared in Scope-Paths during execution because the approved work required it (additive widening, auto-reconciled by aw agy run)]
-- 2026-09-27 approved (aw set): status set to approved
+`aw oc run reviews --type spec` can SELECT the specs awaiting review, and after plan `8l8dgb` a queue can CARRY one, but nothing can RUN one (spec `z7nbn1` section 0, 1.6 first bullet, acceptance 5.4). Measured at HEAD `310ea53e`: the only review prompt is `runner_shared.build_review_prompt`, which returns `/plan-review <path>` unconditionally; `runner_shared.reconcile_disposition`'s review rung reads the artifact through `resolve_plan_path` and returns `reviewed` on exit 0 even when the status did not change ("if status in (reviewed, approved): return status ... return reviewed"); and the `--full-auto` bridge after a review (`is_plan_review_approved` / `set_plan_approved`) is plan-only. Handing a spec to that path would run the WRONG workflow (`/plan-review`'s IPD-lint preflight and `Readiness` write corrupt a spec, per the `spec-review` row of `.aw/system/workflows/index.md`) and would report success for a turn that never advanced the spec. The spec-side machinery already exists and must be CONSUMED, not rebuilt: the `/spec-review` workflow (`.aw/system/workflows/spec-review/spec-review.md`, shims under `.opencode/commands/` and `.claude/commands/`) advances a spec with `aw specs set reviewed <id6>`, and that transition already REFUSES without a conforming record through `specs._review_attestation_refusal` over `review_findings.review_attestation_missing(repo, id6, "spec")`.
 
-- 2026-09-26 reviewed (opencode/its_direct/pt3-claude-opus-5-1m-us): /plan-review round 1: APPROVE WITH REVISIONS APPLIED; PR-001..PR-010 all FIXED; review record `.aw/records/reviews/20260926-artdispatch-04-2ptgds-dispatch-a-to-review-spec-to-the-spec-review-and-advance-it.review.md`. Re-verified F-1..F-5 at lane HEAD 9c94ff0b: every seam reproduced, and F-4 additionally reproduced end to end on a scratch repo (setter refuses without a record, succeeds with one, and MOVES the spec to reviewed/). ADDED one HIGH finding: scope (d)'s "the bridge is NEVER applied to a spec" reads as policy but the bridge's first statement is a resolve sitting OUTSIDE its own try, and executed plan mxzogk makes that resolve fail closed on a .spec.md, so the first --full-auto run whose spec review SUCCEEDS raises DriverError and records the item failed-safely after a review that worked (F-6); E-04 now adds an explicit type guard ahead of the resolve. Also fixed a claim that cannot fire (F-7: item_needs_approval returns False for any review item by construction, and NEEDS_INPUT_KEY is written once at queue build and never recomputed, so the approval gate spec 25kzda 3.3 requires had no reporter; E-05 must choose and record one), a scope premise true only for id6-bearing filenames (F-8: 1 of 19 id-bearing specs is legacy-named and grandfathered, so its own file would be left uncommitted), an unstated read-tree dependency (F-9: reconcile_disposition runs BEFORE the lane commit and the integration, so the gate works only because both predicates are filesystem reads), an unstated directory move (F-10), and a second plan-shaped string that lands in git history (F-11). Split the four items into nine (E-01..E-09) and rebuilt the V checklist to a 9-item bijection. `aw ipd lint --phase review-finalize` conforming, 0 findings.
+## Scope
 
-- 2026-09-26 to-review (opencode/its_direct/pt3-claude-opus-5.5-1m-us): Graduated from approved spec z7nbn1 (Order 04 of Set artdispatch). build_review_prompt, reconcile_disposition's review rung and the full-auto bridge measured plan-only at HEAD 310ea53e; the spec->reviewed attestation predicate and the /spec-review workflow and shims confirmed present, so this plan consumes them.
-- 2026-09-26 draft (opencode/its_direct/pt3-claude-opus-5.5-1m-us): created.
+IN: (a) type-appropriate review dispatch: a queue entry with `artifact_type: spec` and action `review` gets the `/spec-review <path>` command (same argv-safety and lane-isolation-notice shape as `build_review_prompt`), and the run record names the handler (`review_handler: spec-review` on the attempt and in the `ipd-started`-equivalent event); (b) spec-aware disposition: after the turn, the spec is `reviewed` ONLY if its on-disk `- Status:` is `reviewed` AND `review_attestation_missing(repo, id6, "spec")` is `None`; otherwise the item ends `fail-gate` with a recorded refusal naming what is missing and the spec is left as it was; (c) the review output commit/integration for a spec lane scoped to the spec file, its history, and its review record (`classify_review_writes` keys on the id6, which the spec path and the record path both carry); (d) the `--full-auto` approval bridge is NEVER applied to a spec (spec `25kzda` 3.3: a reviewed spec stops at the human approval gate "including under `--full-auto`"); (e) replace plan `8l8dgb`'s item-local "no dispatcher" refusal for spec review with this dispatch. OUT: spec `draft` completeness (no spec completeness parser exists; `draft` stays `undetermined` and plan `jdn790` refuses it); `--action review` on a `reviewed` spec (re-review row of `25kzda` 3.3) beyond confirming the existing `enforce_requested_action` legality still refuses it until a later change; the review workflow body itself.
 
 ## Goal
 
@@ -220,7 +206,7 @@ Validation-state rule: inspect evidence in a separate pass. Do not mark a `V-*` 
     Both pass prompt file containing `/<handler> <rel_path>\n<isolation_notice>`.
 
     6. Legacy-named populations:
-    - Specs lacking id6 in filename: 1 of 19 (`4w7d6s`: `20260827-1514-01-setid-uniqueness-across-types-and-graduation-links.spec.md`).
+    - Specs lacking id6 in filename: 1 of 19 (`4w7d6s`: `20260827-4w7d6s-01-4w7d6s-setid-uniqueness-across-types-and-graduation-links.spec.md`).
     - Spec review records lacking subject id6 in filename: 0 of 10.
   - Result: pass
 

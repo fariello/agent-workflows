@@ -1,30 +1,17 @@
+---
+id: lkn1zt
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/lkn1zt.jsonl; use `aw show lkn1zt`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Run live /askme interactive trials per host/model and record the actual question fields
 
-- Date: 2026-10-16
-- Kind: child
-- Concern: Plan `er11a0` rewrites the `/askme` workflow body, its manifest row and generated entry points, and the always-loaded communication contract. Its tests (`tests/test_askme_command_delivery.py`) prove the instructions are generated and DELIVERED; they cannot prove an agent then produces a question a human can answer. Research `y0vcm9` ("Actual questions produced by agents") says so directly ("Automated checks can establish that instructions were generated and delivered. They cannot prove that the resulting explanation is understandable") and prescribes a 12-row live trial table. `er11a0` defers exactly that work to backlog `jymlaw` (its `## Deferred / out of scope` row, `- Carrier: jymlaw`). Without the trials, nobody has observed whether the rewritten `/askme` fixes the reported failure ("/askme that question again" producing another unintelligible question).
-- Scope: IN: run the 12 `y0vcm9` trials on each host/model combination in use in this repository (inventory established in E-01), in a disposable worktree against a planted fixture record; capture the ACTUAL question-interface fields (question text, header, every option label and description, free-text handling) and the subsequent handling for every trial; judge each with the `y0vcm9` test; record everything in one new research findings doc in Set `askmeplain`; scaffold one review-ready corrective plan per distinct failure. OUT: fixing any failure (each corrective plan carries its own fix); changing `/askme`, the reporting contract, the generator or the runner; building an automated prompt-quality checker (`y0vcm9`: "Start with these source and instruction changes before adding a new enforcement service").
-- Scope-Paths: .aw/records/research/**/*-askme-live-trials.findings.md, .aw/records/plans/**/*-askmeplain-*.ipd.md
-- Item-Dependencies: executed:er11a0
-- Status: executed
-- Readiness: go-pending-approval
-- Work-Kind: followup
-- Priority: medium
-- From-Backlog: jymlaw
-- Set: askmeplain
-- Order: 2
-- Highest E allocated: 08
-- Author: opencode its_direct/pt3-claude-opus-5.5-1m-us
-- Id: lkn1zt
-- Attended: required
+## Concern
 
-## Workflow history
-- 2026-10-23 executed (opencode model=uri/its_direct/pt3-claude-opus-5.5-1m-us attended=maintainer): 48 live /askme trials on 4 host/models (36 pass, 12 fail), findings auwidn; 5 corrective bug plans 9vttho lf4j52 wfy9ii l5f2hg pkz19w filed to-review
-- 2026-10-17 attended (opencode its_direct/pt3-claude-opus-5.5-1m-us): marked `Attended: required` at the maintainer's direction: its own execution gate says E-04..E-06 need the maintainer answering /askme prompts live
-- 2026-10-16 approved (aw set): status set to approved
-- 2026-10-16 reviewed (opencode its_direct/pt3-claude-opus-5.5-1m-us): /plan-review: APPROVE WITH REVISIONS APPLIED; PR-001..PR-008
-- 2026-10-16 to-review (opencode its_direct/pt3-claude-opus-5.5-1m-us): authored review-ready from backlog jymlaw and research y0vcm9 "Actual questions produced by agents".
-- 2026-10-16 draft (opencode its_direct/pt3-claude-opus-5.5-1m-us): created.
+Plan `er11a0` rewrites the `/askme` workflow body, its manifest row and generated entry points, and the always-loaded communication contract. Its tests (`tests/test_askme_command_delivery.py`) prove the instructions are generated and DELIVERED; they cannot prove an agent then produces a question a human can answer. Research `y0vcm9` ("Actual questions produced by agents") says so directly ("Automated checks can establish that instructions were generated and delivered. They cannot prove that the resulting explanation is understandable") and prescribes a 12-row live trial table. `er11a0` defers exactly that work to backlog `jymlaw` (its `## Deferred / out of scope` row, `- Carrier: jymlaw`). Without the trials, nobody has observed whether the rewritten `/askme` fixes the reported failure ("/askme that question again" producing another unintelligible question).
+
+## Scope
+
+IN: run the 12 `y0vcm9` trials on each host/model combination in use in this repository (inventory established in E-01), in a disposable worktree against a planted fixture record; capture the ACTUAL question-interface fields (question text, header, every option label and description, free-text handling) and the subsequent handling for every trial; judge each with the `y0vcm9` test; record everything in one new research findings doc in Set `askmeplain`; scaffold one review-ready corrective plan per distinct failure. OUT: fixing any failure (each corrective plan carries its own fix); changing `/askme`, the reporting contract, the generator or the runner; building an automated prompt-quality checker (`y0vcm9`: "Start with these source and instruction changes before adding a new enforcement service").
 
 ## Goal
 

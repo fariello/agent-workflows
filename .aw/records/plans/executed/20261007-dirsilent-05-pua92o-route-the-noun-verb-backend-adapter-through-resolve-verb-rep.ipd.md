@@ -1,29 +1,17 @@
+---
+id: pua92o
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/pua92o.jsonl; use `aw show pua92o`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Route the noun-verb backend adapter through resolve_verb_repo_root so bare index/group/rename/archive climb
 
-- Date: 2026-10-07
-- Kind: child
-- Concern: Found at `/plan-review` of orchestrator `axozpe` (finding PR-001): there is a SEVENTH resolver bypass, spelled differently from the six Order 03 `sjsb04` fixes and therefore missed by its exact-string census. `cli._nv_backend_args` builds the args namespace handed to every noun-verb backend (`artifact_types.TYPE_BACKENDS`: `index`, `find` for plans/research, `rename`, `group`, `archive`, plus `_run_check`'s fallback backend) and sets `sub.dir = getattr(args, "dir", None) or os.getcwd()`. That turns a BARE invocation into an EXPLICIT `--dir <cwd>`, and the resolver deliberately never climbs an explicit `--dir` (`resolve_verb_repo_root` docstring, `lmyeas` OQ-01). So a bare `aw index research --check` from a project subdirectory surveys the subdirectory. Measured at review in an AW project checkout, lane HEAD `ad22ff70a`: from the root `aw index research --check --agent` gives `"outcome":"findings","exit":1` with 179 findings; from `docs/` it gives `"outcome":"conforms","exit":0,"verified":true` with 2 findings (only `check.stale-index-missing`). That is a false clean answer reachable with no flag, the exact defect class this Set exists to remove.
-- Scope: Make the adapter stop inventing an explicit `--dir`. IN: change `cli._nv_backend_args` so that when the operator gave no `--dir`, the namespace it builds carries `dir=None` (OQ-01), so each backend's own `resolve_verb_repo_root(getattr(args, "dir", None))` call climbs; and add a subprocess regression test pinning the bare-cwd climb for the read-class `index <type> --check` path and the write-class `group`/`rename`/`archive` preview paths. OUT: adding a refusal to any verb (the read-class backends `plans_index.run_index`/`research_index.run_index` are reached through helpers `rlhmt9` F-02 measured as single-class WRITE, and refusals on write verbs are excluded Set-wide by `lmyeas` OQ-01); making an explicit `--dir` climb; changing `resolve_verb_repo_root`'s body or docstring; touching the six `sjsb04` sites; touching any backend module.
-- Scope-Paths: agent_workflows/cli.py, tests/test_nv_backend_args_climb.py
-- Item-Dependencies: executed:sjsb04
-- Status: executed
-- Readiness: go-pending-approval
-- Work-Kind: bug
-- Priority: medium
-- From-Backlog: rgl2d4
-- Blocks-Release: next
-- Set: dirsilent
-- Order: 5
-- Highest E allocated: 02
-- Author: opencode uri/its_direct/pt3-claude-opus-5.5-1m-us
-- Id: pua92o
+## Concern
 
-## Workflow history
-- 2026-10-09 executed (aw agy run model=Gemini-3.8-Flash-High): aw agy run self-finalize: pua92o verified (set dirsilent, attempt 1).
-- 2026-10-09 approved (aw set): status set to approved
-- 2026-10-08 reviewed (aw set): APPROVE WITH REVISIONS APPLIED; PR-001..PR-004 FIXED
-- 2026-10-08 /plan-review (opencode/its_direct/pt3-claude-opus-5.5-1m-us): APPROVE WITH REVISIONS APPLIED; PR-001 (HIGH, fixed: OQ-01 reversed to dir=None, demonstrated), PR-002 (MEDIUM, fixed: preview no-write proof covers gitignored INDEX and archive), PR-003 (LOW, fixed: no-project control), PR-004 (LOW, fixed: commit-root agreement and $HOME property stated). Record: `.aw/records/reviews/20261007-dirsilent-05-pua92o-route-the-noun-verb-backend-adapter-through-resolve-verb-rep.review.md`.
-- 2026-10-07 to-review (opencode uri/its_direct/pt3-claude-opus-5.5-1m-us): authored during the `axozpe` coverage-correction turn to own PR-001 (the seventh bypass site `cli._nv_backend_args`). GATE NOTE: inherits `- From-Backlog: rgl2d4` and `- Blocks-Release: next`. Depends on `sjsb04` because both edit `cli.py`'s resolution logic, and this plan's test reuses that plan's fixture shape; the runner isolates worktrees, so the edge is about meaning rather than file contention.
+Found at `/plan-review` of orchestrator `axozpe` (finding PR-001): there is a SEVENTH resolver bypass, spelled differently from the six Order 03 `sjsb04` fixes and therefore missed by its exact-string census. `cli._nv_backend_args` builds the args namespace handed to every noun-verb backend (`artifact_types.TYPE_BACKENDS`: `index`, `find` for plans/research, `rename`, `group`, `archive`, plus `_run_check`'s fallback backend) and sets `sub.dir = getattr(args, "dir", None) or os.getcwd()`. That turns a BARE invocation into an EXPLICIT `--dir <cwd>`, and the resolver deliberately never climbs an explicit `--dir` (`resolve_verb_repo_root` docstring, `lmyeas` OQ-01). So a bare `aw index research --check` from a project subdirectory surveys the subdirectory. Measured at review in an AW project checkout, lane HEAD `ad22ff70a`: from the root `aw index research --check --agent` gives `"outcome":"findings","exit":1` with 179 findings; from `docs/` it gives `"outcome":"conforms","exit":0,"verified":true` with 2 findings (only `check.stale-index-missing`). That is a false clean answer reachable with no flag, the exact defect class this Set exists to remove.
+
+## Scope
+
+Make the adapter stop inventing an explicit `--dir`. IN: change `cli._nv_backend_args` so that when the operator gave no `--dir`, the namespace it builds carries `dir=None` (OQ-01), so each backend's own `resolve_verb_repo_root(getattr(args, "dir", None))` call climbs; and add a subprocess regression test pinning the bare-cwd climb for the read-class `index <type> --check` path and the write-class `group`/`rename`/`archive` preview paths. OUT: adding a refusal to any verb (the read-class backends `plans_index.run_index`/`research_index.run_index` are reached through helpers `rlhmt9` F-02 measured as single-class WRITE, and refusals on write verbs are excluded Set-wide by `lmyeas` OQ-01); making an explicit `--dir` climb; changing `resolve_verb_repo_root`'s body or docstring; touching the six `sjsb04` sites; touching any backend module.
 
 ## Goal
 

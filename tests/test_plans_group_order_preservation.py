@@ -182,16 +182,18 @@ def test_bare_metadata_only_regroup_preserves_a_child_order(
     assert rc == 0, f"stdout: {out}, stderr: {err}"
     kept = _only(seeded_plans_repo, "bbb222")
     assert kept.name == "20260908-probeset-01-bbb222-probe-child-one.ipd.md"
-    text = kept.read_text(encoding="utf-8")
     assert_field(kept, "set", "metaset")
     assert_field(kept, "order", 1)
     m = refs._CLUSTERED_RE.match(kept.name)
     assert m is not None, kept.name
-    order_val = artifact_meta.read_text(text, record_type="ipd").fields.get("order")
-    assert order_val is not None, text
+    st = artifact_meta.read(
+        "bbb222", project_context=artifact_meta.legacy_context(seeded_plans_repo)
+    )
+    order_val = st.fields.get("order")
+    assert order_val is not None, st
     assert int(order_val) == int(
         m.group("nn")
-    ), f"filename NN {m.group('nn')} disagrees with front matter {order_val}"
+    ), f"filename NN {m.group('nn')} disagrees with metadata order {order_val}"
 
 
 def test_explicit_order_still_renumbers_sequentially(seeded_plans_repo: Path) -> None:
@@ -259,28 +261,22 @@ def test_explicit_order_zero_is_still_reachable(seeded_plans_repo: Path) -> None
 
 def test_mv_preserves_order_date_and_adds_facet(seeded_plans_repo: Path) -> None:
     """E-04: bare rename plans zzz111 --slug new-slug --apply preserves Order 3, Date 20260810, and emits .ipd.md."""
-    legacy_path = (
-        seeded_plans_repo
-        / ".aw"
-        / "records"
-        / "plans"
-        / "pending"
-        / "20260810-demo-03-zzz111-old-slug.md"
-    )
-    legacy_path.write_text(
-        RecordBuilder().plan(
-            id6="zzz111",
-            title="Test plan zzz111",
-            when="2026-08-10",
-            plan_role="child",
-            set="demo",
-            order=3,
-            slug="old-slug",
-            body="## Goal\n\nTest goal.",
-            raw_fields={"Set": "demo (demo)", "Date": "20260810"},
-            text_only=True,
-        ),
-        encoding="utf-8",
+    RecordBuilder(seeded_plans_repo).materialize(
+        "ipd",
+        id6="zzz111",
+        fields={
+            "status": "draft",
+            "plan_role": "child",
+            "title": "Test plan zzz111",
+            "author": "tester",
+            "set": "demo",
+            "order": 3,
+            "priority": "medium",
+            "work_kind": "chore",
+            "created_day": "2026-08-10",
+        },
+        body="# IPD: Test plan zzz111\n\n## Goal\n\nTest goal.\n",
+        destination="plans/pending/20260810-demo-03-zzz111-old-slug.md",
     )
     rc, out, err = _run_rename_plans(
         "zzz111", seeded_plans_repo, slug="new-slug", apply=True
@@ -290,9 +286,11 @@ def test_mv_preserves_order_date_and_adds_facet(seeded_plans_repo: Path) -> None
     name = renamed.name
     assert name.startswith("20260810-demo-03-zzz111-"), name
     assert name.endswith(".ipd.md"), name
-    text = renamed.read_text(encoding="utf-8")
     assert_field(renamed, "order", 3)
-    assert "- Date: 20260810" in text
+    st = artifact_meta.read(
+        "zzz111", project_context=artifact_meta.legacy_context(seeded_plans_repo)
+    )
+    assert st.created_day == "2026-08-10", st
 
 
 # --- E-05: end-to-end lint case ---

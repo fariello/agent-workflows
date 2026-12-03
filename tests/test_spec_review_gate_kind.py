@@ -25,27 +25,23 @@ pytestmark = pytest.mark.core
 SPEC_ID = "gk0001"
 
 
-def _spec_text(status: str) -> str:
-    return RecordBuilder().spec(
-        title="Gate kind fixture",
-        when="2026-01-01",
-        status=status,
-        id6=SPEC_ID,
-        author="tester",
-        history=["- 2026-01-01 to-review (tester): created"],
-        body="## Goal\n\nA fixture spec.",
-        text_only=True,
-    )
-
-
 def _repo(tmp_path: Path, status: str = "to-review") -> tuple[Path, Path]:
     root = tmp_path / "repo"
     root.mkdir()
     subprocess.run(["git", "init", "-q"], cwd=root, check=True)
-    d = root / ".aw" / "records" / "specs" / status
-    d.mkdir(parents=True)
-    spec = d / f"20260101-{SPEC_ID}-01-{SPEC_ID}-gate-kind.spec.md"
-    spec.write_text(_spec_text(status), encoding="utf-8")
+    spec = RecordBuilder(root).spec(
+        title="Gate kind fixture",
+        when="2026-01-01",
+        status=status,
+        id6=SPEC_ID,
+        set=SPEC_ID,
+        order=1,
+        slug="gate-kind",
+        author="tester",
+        history=["- 2026-01-01 to-review (tester): created"],
+        body="## Goal\n\nA fixture spec.",
+    )
+    assert isinstance(spec, Path)
     return root, spec
 
 
@@ -72,24 +68,32 @@ def _round() -> rf.Round:
 def _review(root: Path, *, slug: str, verdict: str, file_id6: str = SPEC_ID) -> Path:
     """A review record for the fixture spec. A `specflow` refinement record carries its OWN id6 in
     its filename (as the 24 real ones do), a `/spec-review` gate record the subject's."""
-    p = (
-        root
-        / ".aw"
-        / "records"
-        / "reviews"
-        / rf.build_review_name(
-            date="20260102", set_id="specflow", order=4, subject_id6=file_id6, slug=slug
-        )
-    )
-    rf.write_review(
-        p,
-        subject_id=SPEC_ID,
+    review_kind = "refinement" if verdict == REFINEMENT else "gate"
+    p = RecordBuilder(root).review(
+        SPEC_ID,
         subject_type="spec",
-        reviewed_at="2026-01-02",
+        when="2026-01-02",
         reviewer="fixture",
         verdict=verdict,
+        review_kind=review_kind,
+        set="specflow",
+        order=4,
+        slug=slug,
         rounds=[_round()],
     )
+    assert isinstance(p, Path)
+    if file_id6 != SPEC_ID:
+        renamed = p.with_name(
+            rf.build_review_name(
+                date="20260102",
+                set_id="specflow",
+                order=4,
+                subject_id6=file_id6,
+                slug=slug,
+            )
+        )
+        p.rename(renamed)
+        p = renamed
     return p
 
 

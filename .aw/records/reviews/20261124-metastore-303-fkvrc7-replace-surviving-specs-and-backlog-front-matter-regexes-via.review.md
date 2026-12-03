@@ -1,10 +1,9 @@
+---
+subject: fkvrc7
+subject_type: ipd
+---
+<!-- aw-managed: review metadata lives in .aw/records/meta/fkvrc7.jsonl; use aw show fkvrc7; agents read .aw/AGENT_QUICKSTART.md -->
 # Review findings: ipd fkvrc7
-
-- Subject-Id: fkvrc7
-- Subject-Type: ipd
-- Reviewed-At: 2026-11-25
-- Reviewer: antigravity/gemini
-- Verdict: APPROVE WITH REVISIONS APPLIED
 
 ## Round 1
 

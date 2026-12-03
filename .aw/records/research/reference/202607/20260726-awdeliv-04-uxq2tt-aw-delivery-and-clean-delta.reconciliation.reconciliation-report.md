@@ -1,16 +1,8 @@
 ---
 id: uxq2tt
-created: 20260726
-set: awdeliv
-order: 04
-topic: []
-model: reconciliation
-kind: reconciliation-report
 status: reference
-outcome: adopted
-summary: Migrated from 20260726-awdeliv-04-uxq2tt-aw-delivery-and-clean-delta.reconciliation.reconciliation-report.md.
-consumed-by: []
 ---
+<!-- aw-managed: metadata lives in .aw/records/meta/uxq2tt.jsonl; use `aw show uxq2tt`; agents read .aw/AGENT_QUICKSTART.md -->
 # Reconciliation of Four Agent-Workflows Clean-Delta Architecture Reports
 
 **Date:** July 26, 2026
@@ -22,6 +14,10 @@ consumed-by: []
 4. `20260726-awdeliv-03-lc6898-aw-delivery-and-clean-delta.sonnet5.research-report.md`
 
 **Purpose:** Identify where the reports agree, where they differ, what each omitted, which disputed claims are supported by current official documentation, and what a single reconciled architecture should retain.
+
+## Summary
+
+Migrated from 20260726-awdeliv-04-uxq2tt-aw-delivery-and-clean-delta.reconciliation.reconciliation-report.md.
 
 ## Executive synthesis
 

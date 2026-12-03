@@ -1,33 +1,17 @@
+---
+id: yqv6b7
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/yqv6b7.jsonl; use `aw show yqv6b7`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Refuse an out-of-grammar --order in aw group and aw rename, and make the Order substitution regex fail safe instead of silently duplicating the field
 
-- Date: 2026-10-02
-- Kind: child
-- Concern: Backlog `bmhoxe` measured that `aw group plans <id6> --set <s> --order -1 --rename --apply` and `aw rename plans --id <id6> --order -1 --apply` both exit 0 and corrupt the plan twice: the front matter gains a SECOND `- Order: -1` line (so `aw ipd lint` reports `IPD-M102: Order: duplicate field`), and the file is renamed with a double hyphen where the two-digit `NN` facet belongs (`20260920-negset--1-hhh888-orch.ipd.md`). A later repair with `--order 0` folds the broken prefix into the slug (`...-negset-00-hhh888-negset-1-orch.ipd.md`). Cause, read in code: `plans_refs._ORDER_LINE_RE` is `(?m)^- Order:\s*(\d+)\s*$`, which cannot match a minus sign, so `plans_refs._set_metadata`'s substitution finds nothing, its early-return guard is False, and the insertion branch appends a second `- Order:` line; the name builder formats the order into the `NN` facet without a range check. The existing Kind-conditional refusal (`plans_refs._validate_plan_order`, executed plan `qhcojn`) only fires for `Kind: child`, so a plan with no `- Kind:` line is not protected, and 102 plans in this tree carry none.
-- Scope: IN: an unconditional range check on the RESOLVED order, per plan, at both write sites (`plans_refs.plan_set_assign` for `aw group plans`, and the `aw rename plans` path in `plans_refs` that resolves `order` before calling `_validate_plan_order`), refusing a value outside 0 to 99 with exit 2 and nothing written, and NOT overridable by `--allow-invalid-order` (that flag overrides the Kind rule, not the grammar); make `_set_metadata` fail safe by widening `_ORDER_LINE_RE` to `-?\d+` and asserting the result carries exactly one `- Order:` line; apply the same widening to `artifact_rename._ORDER_LINE_RE`, its twin; a regression test. OUT: the Kind-conditional rule (`qhcojn`, executed; `xvi55d`, pending); repairing existing plans (the corpus is clean, re-measured at execution); any other verb.
-- Scope-Paths: agent_workflows/plans_refs.py, agent_workflows/artifact_rename.py, tests/test_plans_order_grammar.py
-- Item-Dependencies: none
-- Status: executed
-- Readiness: go-pending-approval
-- From-Spec: none
-- Work-Kind: bug
-- Priority: low
-- From-Backlog: bmhoxe
-- Blocks-Release: next
-- Set: negorder
-- Order: 1
-- Highest E allocated: 04
-- Author: opencode its_direct/pt3-claude-opus-5-1m-us
-- Id: yqv6b7
+## Concern
 
-## Workflow history
-- 2026-10-09 executed (aw agy run model=Gemini-3.8-Flash-High): aw agy run self-finalize: yqv6b7 verified (set negorder, attempt 1).
-- 2026-10-08 approved (aw set): status set to approved
-- 2026-10-07 /plan-review (opencode uri/its_direct/pt3-claude-opus-5.5-1m-us): APPROVE WITH REVISIONS APPLIED; PR-001, PR-002, PR-003, PR-004 (all fixed; record `.aw/records/reviews/20261007-negorder-01-yqv6b7-refuse-an-out-of-grammar-order-in-aw-group-and-aw-rename-and.review.md`)
-- 2026-10-07 reviewed (aw set): APPROVE WITH REVISIONS APPLIED; PR-001..PR-004 fixed
-- 2026-10-07 to-review (aw set): authored from backlog bmhoxe; all placeholders replaced, lints conforming
+Backlog `bmhoxe` measured that `aw group plans <id6> --set <s> --order -1 --rename --apply` and `aw rename plans --id <id6> --order -1 --apply` both exit 0 and corrupt the plan twice: the front matter gains a SECOND `- Order: -1` line (so `aw ipd lint` reports `IPD-M102: Order: duplicate field`), and the file is renamed with a double hyphen where the two-digit `NN` facet belongs (`20260920-negset--1-hhh888-orch.ipd.md`). A later repair with `--order 0` folds the broken prefix into the slug (`...-negset-00-hhh888-negset-1-orch.ipd.md`). Cause, read in code: `plans_refs._ORDER_LINE_RE` is `(?m)^- Order:\s*(\d+)\s*$`, which cannot match a minus sign, so `plans_refs._set_metadata`'s substitution finds nothing, its early-return guard is False, and the insertion branch appends a second `- Order:` line; the name builder formats the order into the `NN` facet without a range check. The existing Kind-conditional refusal (`plans_refs._validate_plan_order`, executed plan `qhcojn`) only fires for `Kind: child`, so a plan with no `- Kind:` line is not protected, and 102 plans in this tree carry none.
 
-- 2026-10-06 note (opencode its_direct/pt3-claude-opus-5.5-1m-us): authored the plan body from backlog `bmhoxe`, whose measurements and proposed fix are complete; every placeholder replaced. The item's "IF BUILT" section is the design; the range 0 to 99 is the two-digit `NN` facet the uniform naming grammar defines.
-- 2026-10-02 draft (opencode its_direct/pt3-claude-opus-5-1m-us): created.
+## Scope
+
+IN: an unconditional range check on the RESOLVED order, per plan, at both write sites (`plans_refs.plan_set_assign` for `aw group plans`, and the `aw rename plans` path in `plans_refs` that resolves `order` before calling `_validate_plan_order`), refusing a value outside 0 to 99 with exit 2 and nothing written, and NOT overridable by `--allow-invalid-order` (that flag overrides the Kind rule, not the grammar); make `_set_metadata` fail safe by widening `_ORDER_LINE_RE` to `-?\d+` and asserting the result carries exactly one `- Order:` line; apply the same widening to `artifact_rename._ORDER_LINE_RE`, its twin; a regression test. OUT: the Kind-conditional rule (`qhcojn`, executed; `xvi55d`, pending); repairing existing plans (the corpus is clean, re-measured at execution); any other verb.
 
 ## Goal
 

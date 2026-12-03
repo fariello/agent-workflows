@@ -1,31 +1,17 @@
+---
+id: xtensb
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/xtensb.jsonl; use `aw show xtensb`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Sweep the uonrjg criteria for stale citations and uncovered lifecycle surfaces
 
-- Date: 2026-10-02
-- Kind: child
-- Concern: Spec `uonrjg` carries citations and published measurements that have rotted since they were written, and two acceptance criteria (A5, A19) assert properties nothing exercises. Correct the record and close the two coverage holes.
-- Scope: Amend the approved spec `uonrjg` so every citation it makes resolves at HEAD, and add behavioral coverage for the two criteria the sweep found genuinely unasserted. No renderer behavior changes.
-- Scope-Paths: .aw/records/specs/approved/20260913-uonrjg-01-uonrjg-cross-artifact-lifecycle-symbols-and-ansi-status-styling.spec.md, tests/test_lifecycle_style.py
-- Item-Dependencies: none
-- Status: executed
-- Readiness: go-pending-approval
-- From-Spec: uonrjg
-- Work-Kind: chore
-- Priority: low
-- From-Backlog: nzqj6m
-- Set: uonrjgcite
-- Order: 1
-- Highest E allocated: 07
-- Author: aw oc run model=agent
-- Id: xtensb
+## Concern
 
-## Workflow history
-- 2026-10-08 executed (aw agy run model=Gemini-3.8-Flash-High): aw agy run self-finalize: xtensb verified (set uonrjgcite, attempt 1).
-- 2026-10-07 approved (aw set): status set to approved
-- 2026-10-07 reviewed (aw set): /plan-review (opencode its_direct/pt3-claude-opus-5.5-1m-us): APPROVE WITH REVISIONS APPLIED; PR-001, PR-002, PR-003, PR-004, PR-005, PR-006. Re-verified S1-S5 and F4 at a93c72277; found a sixth stale offset (Section 12a point 3, contract doc 159-163) the symbol-only sweep missed and added an offset grep; re-walked the census (252/34/286, miss 29) and fixed the counting definition; made the A5 counterfactual reachable via mock.patch.object; made A19 non-vacuous with a consumer-level backlog Work-Kind pair; replaced count bars; added scope fence and finalize ownership.
+Spec `uonrjg` carries citations and published measurements that have rotted since they were written, and two acceptance criteria (A5, A19) assert properties nothing exercises. Correct the record and close the two coverage holes.
 
-- 2026-10-02 draft (aw oc run model=agent): created.
-- 2026-10-02 to-review (aw oc run model=agent): authored from backlog `nzqj6m`; the suggested per-criterion sweep was performed and its measured results are recorded in `## Findings`.
-- 2026-10-02 same-status (aw set): status unchanged (to-review); recorded `- From-Spec: uonrjg`, the link the advisory `check.plan-spec-link-missing` asked for.
+## Scope
+
+Amend the approved spec `uonrjg` so every citation it makes resolves at HEAD, and add behavioral coverage for the two criteria the sweep found genuinely unasserted. No renderer behavior changes.
 
 ## Goal
 
@@ -340,7 +326,7 @@ Validation-state rule: inspect evidence in a separate pass. Do not mark a `V-*` 
       is on a light theme, or simply dislikes the palette, so a tool SHOULD let the user pin the
     ```
     Amended Section 0.5 table row:
-    `| The historical wording of the accessibility lens ("Do not assume 256-color... prefer the 16 named colors", with an \`aw attention\`-only D133 exception), which survived only until OQ-01 corrected the lens | \`.aw/system/workflows/assess/lenses/accessibility.md\` | not a spec; it is the normative rubric \`20260706-0000-01\` Goal 9 delegates to | RETIRED BY AMENDMENT RATHER THAN AN OVERRIDE. The lens was corrected 2026-09-13 by OQ-01's resolution to adopt DECISIONS D42's normative 256 -> 16 -> none degradation ladder, with 256 as the top tier and 16-color and no-color as required fallbacks. The old "prefer the 16 named colors" wording survives only as marked history in the lens, so the former conflict is resolved. |`
+    `| The historical wording of the accessibility lens ("Do not assume 256-color... prefer the 16 named colors", with an \`aw attention\`-only D133 exception), which survived only until OQ-01 corrected the lens | \`.aw/system/workflows/assess/lenses/accessibility.md\` | not a spec; it is the normative rubric \`20260706-s28026-01\` Goal 9 delegates to | RETIRED BY AMENDMENT RATHER THAN AN OVERRIDE. The lens was corrected 2026-09-13 by OQ-01's resolution to adopt DECISIONS D42's normative 256 -> 16 -> none degradation ladder, with 256 as the top tier and 16-color and no-color as required fallbacks. The old "prefer the 16 named colors" wording survives only as marked history in the lens, so the former conflict is resolved. |`
     Amended OQ-01 resolution rationale:
     `- Resolution or deferral rationale: THIS CONFLICT WAS RESOLVED BY CORRECTING THE LENS, not by overriding it. The accessibility lens at \`.aw/system/workflows/assess/lenses/accessibility.md\` was corrected during review of this spec (2026-09-13) to normatively specify the 256 -> 16 -> none degradation ladder of DECISIONS D42: 256-color is the top tier and may be used where it earns its keep, while 16-color and no-color are the required fallbacks below it. The former wording ("prefer the terminal's default fg/bg and the 16 named colors", which contradicted D42 and created an artificial conflict) survives in the lens only as explicitly marked history. The lens and this spec now agree on the 256 -> 16 -> none ladder, and Section 9.3a defines the authored 16-color palette and fallbacks.`
 

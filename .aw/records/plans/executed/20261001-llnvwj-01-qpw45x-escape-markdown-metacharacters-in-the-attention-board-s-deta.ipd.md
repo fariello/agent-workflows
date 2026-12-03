@@ -1,30 +1,17 @@
+---
+id: qpw45x
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/qpw45x.jsonl; use `aw show qpw45x`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Escape Markdown metacharacters in the attention board's detail line, the one surface that renders an untrusted descriptive field
 
-- Date: 2026-10-01
-- Kind: child
-- Concern: Spec `attention-registry-and-cross-tree-status` Section 8.8 requires that "The Markdown board escapes Markdown metacharacters deterministically so a field cannot break the table, inject a link/image, or start a new block", and its A14 criterion requires a fixture proving a "Markdown-table-breaking string" is caught. NOTHING in the codebase implements either: a search for `md_escape`/`escape_markdown`/`escape_md`/`markdown_escape`/`_MD_ESCAPE` finds no definition, and the only Markdown-metacharacter escaper in the tree is `review_findings._row`, which belongs to a different surface. Measured in this lane: `attention._render_item_row` interpolates `it.detail_text` into its detail line with no transformation at all, so a spec whose `- Scope:` is `a | b | c cell break [link](http://x) ![img](http://y)` reaches the board verbatim. A second, worse half is measured below: the SAME line emits raw C0 control characters, which Section 8.8's own "The renderers never emit raw control characters" forbids absolutely.
-- Scope: Add ONE deterministic Markdown escaper to `attention_contract` and apply it to `detail_text` at the three board detail-emission sites in `attention.py` plus the fourth site `attention.format_plan_detail_line` (which reproduces the board's detail line "identically to `aw att -d`" in the run banner; found at review), plus a control-character neutralizer applied at the same sites. Add the A14 fixture that does not exist. EXCLUDES the JSON and `--agent` surfaces (measured already safe) and excludes making a metacharacter a `--check` violation.
-- Scope-Paths: agent_workflows/attention_contract.py, agent_workflows/attention.py, tests/test_attention_output_safety.py, .aw/records/specs/implemented/20260808-1945-01-attention-registry-and-cross-tree-status.spec.md, CHANGELOG.md
-- Item-Dependencies: none
-- Status: executed
-- Readiness: go-pending-approval
-- Work-Kind: chore
-- Priority: low
-- From-Backlog: llnvwj
-- Set: llnvwj
-- Order: 1
-- Highest E allocated: 06
-- Author: opencode its_direct/pt3-claude-opus-5-1m-us
-- Id: qpw45x
+## Concern
 
-## Workflow history
-- 2026-10-08 executed (aw agy run model=Gemini-3.8-Flash-High): aw agy run self-finalize: qpw45x verified (set llnvwj, attempt 1).
-- 2026-10-07 approved (aw set): status set to approved
-- 2026-10-07 reviewed (opencode/its_direct/pt3-claude-opus-5.5-1m-us): /plan-review: APPROVE WITH REVISIONS APPLIED; round 2 (status had been reset to to-review and `Readiness` removed by `8c460a9a1`). PR-007 (MEDIUM, fixed): executed plan `0obt4k` widened `_CONTROL_CHAR_RE` to the nine bidi code points and amended Section 8.8 after round 1, so E-01's quoted regex, its 'do not widen' rationale, OQ-05 and the bidi Deferred row were stale; E-01/V-01/E-05 now expect bidi neutralization through the shared regex, OQ-05 is resolved, the Deferred row and Under-scope line are reconciled. PR-008 (LOW, fixed): E-05 prescribed pytest `monkeypatch` for a `unittest`-style module; now `mock.patch.dict(os.environ)`. PR-009 (LOW, fixed): V-04's pre-change ESC-line count marked as context, re-measured (916 at `ca03f0c56`). Re-verified at `ca03f0c56`: F-1/F-3 reproduce on `_render_item_row`; four emission sites unchanged; `--no-color --details` and `--format markdown --details` byte-identical; forced-color markdown emits ESC; `FORCE_COLOR=1` makes `Term(color=None).color` True; no Markdown library importable; test module absent. PR-010 (LOW, fixed): review record Round 1 PR-005 row had an unescaped pipe (REV-P001) that made review-finalize lint fail; escaped in place, syntax only, noted in Round 2.
+Spec `attention-registry-and-cross-tree-status` Section 8.8 requires that "The Markdown board escapes Markdown metacharacters deterministically so a field cannot break the table, inject a link/image, or start a new block", and its A14 criterion requires a fixture proving a "Markdown-table-breaking string" is caught. NOTHING in the codebase implements either: a search for `md_escape`/`escape_markdown`/`escape_md`/`markdown_escape`/`_MD_ESCAPE` finds no definition, and the only Markdown-metacharacter escaper in the tree is `review_findings._row`, which belongs to a different surface. Measured in this lane: `attention._render_item_row` interpolates `it.detail_text` into its detail line with no transformation at all, so a spec whose `- Scope:` is `a | b | c cell break [link](http://x) ![img](http://y)` reaches the board verbatim. A second, worse half is measured below: the SAME line emits raw C0 control characters, which Section 8.8's own "The renderers never emit raw control characters" forbids absolutely.
 
-- 2026-10-02 /plan-review (opencode/its_direct/pt3-claude-opus-5.5-1m-us): APPROVE WITH REVISIONS APPLIED; PR-001, PR-002, PR-003, PR-004, PR-005, PR-006. Readiness go-pending-approval. PR-001 added the fourth emission site `attention.format_plan_detail_line` (run banner; promises output identical to `aw att -d`) to E-03/E-05/V-03 (F-17). PR-002 corrected E-04's mechanism: forcing the local `colored` flag leaves `term.color` true and `render_board` re-derives color from the term, so the Term must be built `color=False` (F-18, measured). PR-003 resolved the contradiction between OQ-02 and A14 (which requires a table-breaking string to FAIL as a violation): E-06 now amends only that A14 clause instead of claiming A14 is satisfied unchanged (F-19). PR-004 replaced the hand-appended amendment note with `aw specs note`, matching the spec's three prior amendment records. PR-005 V-04 now counts ESC bytes over the whole output rather than `head -12`; corpus counts are re-measured at execution (review saw 3191 details vs 2820); E-06 records all five unescaped characters, not three. PR-006 gate gained the missing execution-contract elements (scope fence wording, finalize ownership) and the suite is compared by failing node-id set; addopts quote corrected. Review record `.aw/records/reviews/20261001-llnvwj-01-qpw45x-escape-markdown-metacharacters-in-the-attention-board-s-deta.review.md`.
-- 2026-10-01 to-review (opencode its_direct/pt3-claude-opus-5-1m-us): Authored from backlog `llnvwj`. Both questions the item left open are RESOLVED from repository evidence rather than deferred (see OQ-01 and OQ-02): the escaping surface is the board's detail line only, because the JSON and `--agent` paths were measured already safe; and the policy is ESCAPE AT RENDER rather than a `--check` violation, because 7.0 percent of the live corpus (197 of 2820 extracted details) carries a character in the candidate escape set and 883 of 2820 already exceed `MAX_DESCRIPTIVE_LEN`, so a violation-only reading would fail a clean checkout en masse. Authoring also found a defect STRICTLY WORSE than the one the item reports and folded it in as E-03: the same three sites emit raw ANSI, violating Section 8.8's absolute "never emit raw control characters", and the sibling plan `ynhst5`'s metadata-region bound cannot close it.
-- 2026-10-01 draft (opencode its_direct/pt3-claude-opus-5-1m-us): created.
+## Scope
+
+Add ONE deterministic Markdown escaper to `attention_contract` and apply it to `detail_text` at the three board detail-emission sites in `attention.py` plus the fourth site `attention.format_plan_detail_line` (which reproduces the board's detail line "identically to `aw att -d`" in the run banner; found at review), plus a control-character neutralizer applied at the same sites. Add the A14 fixture that does not exist. EXCLUDES the JSON and `--agent` surfaces (measured already safe) and excludes making a metacharacter a `--check` violation.
 
 ## Goal
 
@@ -172,7 +159,7 @@ All findings were driven in this lane. Each is reproducible with the command or 
 
 ## Spec / documentation sync
 
-E-06 amends `.aw/records/specs/implemented/20260808-1945-01-attention-registry-and-cross-tree-status.spec.md` Section 8.8 and adds a `CHANGELOG.md` entry. The spec path is declared in `- Scope-Paths:` so both runners announce the declared spec edit before the run and reconcile it at run end. WHY the amendment is required rather than optional: the current bullet is unbounded and unimplementable as literally written (F-11/F-12 measure that escaping every Markdown metacharacter would transform the majority of the live corpus), so implementing it without recording the measured narrowing would leave the code and the contract describing different behavior, which is the drift the amendment rule exists to prevent.
+E-06 amends `.aw/records/specs/implemented/20260808-9143a1-01-9143a1-attention-registry-and-cross-tree-status.spec.md` Section 8.8 and adds a `CHANGELOG.md` entry. The spec path is declared in `- Scope-Paths:` so both runners announce the declared spec edit before the run and reconcile it at run end. WHY the amendment is required rather than optional: the current bullet is unbounded and unimplementable as literally written (F-11/F-12 measure that escaping every Markdown metacharacter would transform the majority of the live corpus), so implementing it without recording the measured narrowing would leave the code and the contract describing different behavior, which is the drift the amendment rule exists to prevent.
 
 ## Open questions
 
@@ -547,7 +534,7 @@ Validation-state rule: inspect evidence in a separate pass. Do not mark a `V-*` 
 - [x] V-06 validates E-06
   - Required evidence: paste the spec diff showing the amended Section 8.8 bullet naming the five escaped characters, the five deliberately-unescaped ones with their execution-time counts and the command that produced them, and the `--format markdown` relationship; show that A14's diff touches ONLY the Markdown-table-breaking clause and that its other clauses are byte-identical; show `- Status:` unchanged; paste the `aw specs note` invocation and its output proving the history record was tool-appended; paste the `CHANGELOG.md` entry and confirm it contains no em or en dash (user-facing); and paste `aw check` output showing no new finding. Also paste the A6 determinism spot-check: the same `--format markdown --details` command under two different `TZ`/`LANG` settings producing identical bytes.
   - Observed evidence:
-    Spec diff for `.aw/records/specs/implemented/20260808-1945-01-attention-registry-and-cross-tree-status.spec.md`:
+    Spec diff for `.aw/records/specs/implemented/20260808-9143a1-01-9143a1-attention-registry-and-cross-tree-status.spec.md`:
     ```diff
     diff --git a/.aw/records/specs/implemented/20260808-1945-01-attention-registry-and-cross-tree-status.spec.md b/.aw/records/specs/implemented/20260808-1945-01-attention-registry-and-cross-tree-status.spec.md
     index 1aa8a0157..6229436f7 100644

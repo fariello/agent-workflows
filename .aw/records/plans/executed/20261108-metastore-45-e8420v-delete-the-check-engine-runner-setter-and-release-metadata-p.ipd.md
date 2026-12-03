@@ -1,33 +1,19 @@
+---
+id: e8420v
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/e8420v.jsonl; use `aw show e8420v`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Delete the check_engine, runner, setter and release metadata parsers and regular expressions
-
-- Date: 2026-11-08
-- Kind: child
-- Concern: Spec `4sd62s` 4.3 requires deleting every metadata parser and `^-` metadata regular expression outside `artifact_meta`, and AC-1 audits for them. Measured 2026-11-07 at `ac76110f4`: `rg -n "re\.(compile|search|match|finditer|findall|sub|fullmatch)\(\s*r?[\"'](\(\?m\))?\^-" agent_workflows` prints 211 literals in 36 files; excluding `artifact_meta.py`, the E/V and open-question checklist fields (N3), and the 18 literals that Order 43 deletes with their writers and readers, 168 remain in 34 files. Four files hold 62 of them: `check_engine` 30, `runner_shared` 16, `status_set` 10 and `releases` 6; `check_engine` also defines the named parsers `_blob_text`, `_status_meta` and `_metadata_status` (51 references, 50 of them in modules a phase-B reader plan already moves). Part 5 of the split of `9o83cr` (Order 11).
-- Scope: FINISHING PART after the round-3 split (2026-11-09). The `check_engine`, runner and setter/release subsets of `9o83cr` E-12 and this plan's baseline now run in six earlier parts: shared baseline and site table F-26 `786w7r` (Order 238); `check_engine` parsers and their external callers `7uq6xg` (239), named patterns `js35bz` (240), inline literals `bcrko1` (241); runner `k6nukd` (242); setter and release `kmf6w4` (243). This plan keeps only E-17 (split into E-17 and new E-21): the family re-run, a final sweep of comments citing a deleted symbol, and the comparison against the `786w7r` baseline. EXCLUDES: every other module's literals (Order 46, `0xsx2n`), the record text readers and grammars (Order 43, `k6jd6l`), and the AC-1 audit (`9o83cr`).
-- Scope-Paths: agent_workflows/check_engine.py, agent_workflows/runner_shared.py, agent_workflows/status_set.py, agent_workflows/releases.py, .aw/records/plans/pending/20261108-metastore-45-e8420v-delete-the-check-engine-runner-setter-and-release-metadata-p.ipd.md
-- Item-Dependencies: executed:1ajqaa, executed:59aiyh, executed:786w7r, executed:7uq6xg, executed:bcrko1, executed:dcerjg, executed:ffceq0, executed:g5hpbb, executed:js35bz, executed:k6jd6l, executed:k6nukd, executed:kmf6w4, executed:t4gl15
-- Status: executed
-- Readiness: go-pending-approval
-- Review-Depth: standard
-- From-Spec: 4sd62s
-- Work-Kind: feature
-- Priority: high
-- Blocks-Release: next
-- Set: metastore
-- Order: 45
-- Highest E allocated: 21
-- Author: opencode its_direct/pt3-claude-opus-5.5-1m-us
-- Id: e8420v
 
 > Written to .aw/system/workflows/technical-writing/technical-writing.md. Every obligation, exact identifier, quotation, evidence record, and lifecycle status is preserved.
 
-## Workflow history
-- 2026-11-24 executed (aw oc run model=uri/its_direct/pt3-claude-opus-5.5-1m-us variant=high profile=opus): aw oc run self-finalize: e8420v verified (set metastore, attempt 1). [Scope reconciliation - in-scope-unmodified agent_workflows/check_engine.py: declared-but-unmodified (auto-acknowledged by aw oc run); in-scope-unmodified agent_workflows/releases.py: declared-but-unmodified (auto-acknowledged by aw oc run); in-scope-unmodified agent_workflows/runner_shared.py: declared-but-unmodified (auto-acknowledged by aw oc run); in-scope-unmodified agent_workflows/status_set.py: declared-but-unmodified (auto-acknowledged by aw oc run)]
-- 2026-11-16 approved (aw set): status set to approved
+## Concern
 
-- 2026-11-14 reviewed (antigravity/gemini-3.8-flash): /plan-review APPROVE WITH REVISIONS APPLIED; PR-001..PR-005 FIXED; review record .aw/records/reviews/20261108-metastore-45-e8420v-delete-the-check-engine-runner-setter-and-release-metadata-p.review.md
-- 2026-11-09 note (opencode its_direct/pt3-claude-opus-5.5-1m-us): round-3 split per research nj8zdp; items E-01 moved to 786w7r; E-12 split across 7uq6xg, js35bz, bcrko1; E-19 moved to k6nukd; E-20 moved to kmf6w4 (its `tools/gate_drop_audit.py` `_status_meta` retarget to 7uq6xg); E-17 kept and split in place into E-17 and E-21.
-- 2026-11-07 to-review (opencode its_direct/pt3-claude-opus-5.5-1m-us): split from 9o83cr per maintainer step-complexity rule (no single E/V item hides hundreds of steps).
+Spec `4sd62s` 4.3 requires deleting every metadata parser and `^-` metadata regular expression outside `artifact_meta`, and AC-1 audits for them. Measured 2026-11-07 at `ac76110f4`: `rg -n "re\.(compile|search|match|finditer|findall|sub|fullmatch)\(\s*r?[\"'](\(\?m\))?\^-" agent_workflows` prints 211 literals in 36 files; excluding `artifact_meta.py`, the E/V and open-question checklist fields (N3), and the 18 literals that Order 43 deletes with their writers and readers, 168 remain in 34 files. Four files hold 62 of them: `check_engine` 30, `runner_shared` 16, `status_set` 10 and `releases` 6; `check_engine` also defines the named parsers `_blob_text`, `_status_meta` and `_metadata_status` (51 references, 50 of them in modules a phase-B reader plan already moves). Part 5 of the split of `9o83cr` (Order 11).
+
+## Scope
+
+FINISHING PART after the round-3 split (2026-11-09). The `check_engine`, runner and setter/release subsets of `9o83cr` E-12 and this plan's baseline now run in six earlier parts: shared baseline and site table F-26 `786w7r` (Order 238); `check_engine` parsers and their external callers `7uq6xg` (239), named patterns `js35bz` (240), inline literals `bcrko1` (241); runner `k6nukd` (242); setter and release `kmf6w4` (243). This plan keeps only E-17 (split into E-17 and new E-21): the family re-run, a final sweep of comments citing a deleted symbol, and the comparison against the `786w7r` baseline. EXCLUDES: every other module's literals (Order 46, `0xsx2n`), the record text readers and grammars (Order 43, `k6jd6l`), and the AC-1 audit (`9o83cr`).
 
 ## Goal
 

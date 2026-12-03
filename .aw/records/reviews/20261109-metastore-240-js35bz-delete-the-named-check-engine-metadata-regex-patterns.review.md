@@ -1,10 +1,9 @@
+---
+subject: js35bz
+subject_type: ipd
+---
+<!-- aw-managed: review metadata lives in .aw/records/meta/js35bz.jsonl; use aw show js35bz; agents read .aw/AGENT_QUICKSTART.md -->
 # Review findings: plan js35bz
-
-- Subject-Id: js35bz
-- Subject-Type: ipd
-- Reviewed-At: 2026-11-14
-- Reviewer: antigravity/gemini-3.8-flash
-- Verdict: APPROVE WITH REVISIONS APPLIED
 
 ## Round 1
 

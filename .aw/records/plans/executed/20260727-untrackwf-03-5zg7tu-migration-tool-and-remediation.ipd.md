@@ -1,22 +1,17 @@
+---
+id: 5zg7tu
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/5zg7tu.jsonl; use `aw show 5zg7tu`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: adopt/test/document the untrack-workflow-artifacts migration tool + remediation guidance
 
-- Date: 2026-07-27
-- Concern: safe migration - a repo that already tracks `workflow-artifacts/` needs a safe, opt-in way to stop tracking it (index-only, keep local files, no silent commit), plus guidance for the leak-remediation case
-- Scope: verify/adopt `tools/untrack-workflow-artifacts.py`, add tests that exercise it in a temp git repo, document it + the already-committed remediation options, and make any installer migration opt-in/confirmed (detect + offer/document; never silently remove/stage/commit). Tests + docs; light installer wiring if any.
-- Status: executed
-- Set: untrackwf (untrack workflow artifacts)
-- Order: 3
-- Author: opencode (its_direct/pt3-claude-opus-4.8-1m-us)
-- Id: 5zg7tu
+## Concern
 
-## Workflow history
+safe migration - a repo that already tracks `workflow-artifacts/` needs a safe, opt-in way to stop tracking it (index-only, keep local files, no silent commit), plus guidance for the leak-remediation case
 
-- 2026-07-27 created (opencode its_direct/pt3-claude-opus-4.8-1m-us): child 03 of the `untrack-workflow-artifacts` Set (see the `-00-` orchestrator). Depends on child 01 (the gitignore rule + rationale). The tool `tools/untrack-workflow-artifacts.py` ALREADY EXISTS (5561 bytes) and already implements the required behavior; this IPD ADOPTS/verifies it (adds tests + docs), it does not re-write it.
+## Scope
 
-- 2026-07-27 /plan-review (opencode its_direct/pt3-claude-opus-4.8-1m-us): APPROVE; no defects. Verified tools/untrack-workflow-artifacts.py already implements the required contract (dry-run default, --apply index-only git rm --cached + stage .gitignore, separate --commit rejecting unrelated staged, refuses dirty .gitignore, idempotent) and has NO tests; this IPD adds tests + docs + opt-in installer. Depends on 01. <=5 steps; both checklists present. Readiness: GO - PENDING HUMAN APPROVAL.
-
-- 2026-07-27 executed (Antigravity): Aligned IGNORE_COMMENT in `tools/untrack-workflow-artifacts.py`, added unit test suite `tests/test_untrack_workflow_artifacts.py` (5 tests passing), added documentation & remediation guide in `tools/README.md`, added DECISION D119 and CHANGELOG entry.
-
+verify/adopt `tools/untrack-workflow-artifacts.py`, add tests that exercise it in a temp git repo, document it + the already-committed remediation options, and make any installer migration opt-in/confirmed (detect + offer/document; never silently remove/stage/commit). Tests + docs; light installer wiring if any.
 
 ## Goal
 

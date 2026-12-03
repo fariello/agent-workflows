@@ -1,11 +1,9 @@
+---
+subject: syzi9i
+subject_type: ipd
+---
+<!-- aw-managed: review metadata lives in .aw/records/meta/syzi9i.jsonl; use aw show syzi9i; agents read .aw/AGENT_QUICKSTART.md -->
 # Review findings: plan syzi9i
-
-- Subject-Id: syzi9i
-- Subject-Type: ipd
-- Reviewed-At: 2026-10-17
-- Reviewer: opencode/its_direct/pt3-claude-opus-5.5-1m-us
-- Verdict: APPROVE WITH REVISIONS APPLIED
-- Findings: PR-001 (MEDIUM, fixed), PR-002 (LOW, fixed), PR-003 (LOW, fixed), PR-004 (LOW, fixed)
 
 ## Round 1
 

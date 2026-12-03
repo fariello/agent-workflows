@@ -226,37 +226,42 @@ class WorkCmdRefusalRemedyTests(unittest.TestCase):
 
     def test_out_of_scope_refusal_contains_remedy_hint(self) -> None:
         """The refusal message must name --no-plan and Scope-Paths as remedies."""
-        plan_content = RecordBuilder().plan(
-            title="Test",
-            scope_paths="agent_workflows/ipd_lifecycle.py",
-            status="approved",
-            text_only=True,
-        )
-        fake_plan_path = Path("/dummy/repo/.aw/records/plans/pending/test.ipd.md")
-        with patch.object(Path, "read_text", return_value=plan_content), patch.object(
-            work_cmd, "_resolve_repo_root", return_value=Path("/dummy/repo")
-        ), patch.object(
-            work_cmd, "_resolve_plan", return_value=(fake_plan_path, None)
-        ), patch.object(work_cmd, "_staged_paths", return_value=[]):
-            buf = io.StringIO()
-            with redirect_stdout(buf):
-                ns = argparse.Namespace(
-                    path_argv=[
-                        "test",
-                        "--",
-                        ".aw/records/backlog/open/out_of_scope.backlog.md",
-                    ],
-                    trailers=[],
-                )
-                rc = work_cmd.run_commit(ns)
-            output = buf.getvalue()
-
-            self.assertEqual(rc, 1)
-            self.assertIn(
-                "aw commit: refusing - out-of-scope change(s) present:", output
+        with tempfile.TemporaryDirectory() as tmp:
+            repo = Path(tmp)
+            plan_path = RecordBuilder(repo).plan(
+                title="Test",
+                id6="tst001",
+                set="demo",
+                order=1,
+                slug="test",
+                scope_paths="agent_workflows/ipd_lifecycle.py",
+                status="approved",
             )
-            self.assertIn("--no-plan", output)
-            self.assertIn("Scope-Paths", output)
+            assert isinstance(plan_path, Path)
+            with patch.object(
+                work_cmd, "_resolve_repo_root", return_value=repo
+            ), patch.object(
+                work_cmd, "_resolve_plan", return_value=(plan_path, None)
+            ), patch.object(work_cmd, "_staged_paths", return_value=[]):
+                buf = io.StringIO()
+                with redirect_stdout(buf):
+                    ns = argparse.Namespace(
+                        path_argv=[
+                            "test",
+                            "--",
+                            ".aw/records/backlog/open/out_of_scope.backlog.md",
+                        ],
+                        trailers=[],
+                    )
+                    rc = work_cmd.run_commit(ns)
+                output = buf.getvalue()
+
+                self.assertEqual(rc, 1)
+                self.assertIn(
+                    "aw commit: refusing - out-of-scope change(s) present:", output
+                )
+                self.assertIn("--no-plan", output)
+                self.assertIn("Scope-Paths", output)
 
     def test_surviving_refusal_named_and_staged_arms(self) -> None:
         """IPD ygb3nk E-04: out-of-scope refusal survives for both named and staged paths.
@@ -266,24 +271,6 @@ class WorkCmdRefusalRemedyTests(unittest.TestCase):
           (b) out-of-scope path merely STAGED, with only in-scope paths named, is refused
               with exit 1 and HEAD unchanged.
         """
-        plan_text = RecordBuilder().plan(
-            title="Demo work plan",
-            when="2026-08-28",
-            plan_role="child",
-            scope_paths="src/in_scope.py",
-            item_dependencies="none",
-            status="approved",
-            priority="medium",
-            work_kind="chore",
-            set="demo",
-            order=1,
-            highest_e_allocated="01",
-            author="tester",
-            id6="dem001",
-            history=["- 2026-08-28 approved (aw set): approved"],
-            body="## Goal\nA real goal statement.\n\n## Detailed Implementation Checklist (TODO)\n\n### Task group 1: work\n- [ ] E-01 Do a real observable thing.\n  - Depends on: none\n  - Expected outcome: a real observable result.\n  - Execution state: pending\n\n## Validation and cross-check (verify before reporting done)\n- [ ] V-01 validates E-01\n  - Required evidence: a real falsifiable evidence statement.\n  - Observed evidence:\n  - Result: pending\n\n## Approval and execution gate\n- Size assessment: standard\n- Cohesion rationale: not required",
-            text_only=True,
-        )
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
             subprocess.run(["git", "init", "-q"], cwd=root, check=True)
@@ -291,10 +278,24 @@ class WorkCmdRefusalRemedyTests(unittest.TestCase):
                 ["git", "config", "user.email", "t@e.com"], cwd=root, check=True
             )
             subprocess.run(["git", "config", "user.name", "T"], cwd=root, check=True)
-            plans = root / ".aw" / "records" / "plans" / "pending"
-            plans.mkdir(parents=True)
-            plan_path = plans / "20260828-demo-01-dem001-test.ipd.md"
-            plan_path.write_text(plan_text, encoding="utf-8")
+            RecordBuilder(root).plan(
+                title="Demo work plan",
+                when="2026-08-28",
+                plan_role="child",
+                scope_paths="src/in_scope.py",
+                item_dependencies="none",
+                status="approved",
+                priority="medium",
+                work_kind="chore",
+                set="demo",
+                order=1,
+                slug="test",
+                highest_e_allocated="01",
+                author="tester",
+                id6="dem001",
+                history=["- 2026-08-28 approved (aw set): approved"],
+                body="## Goal\nA real goal statement.\n\n## Detailed Implementation Checklist (TODO)\n\n### Task group 1: work\n- [ ] E-01 Do a real observable thing.\n  - Depends on: none\n  - Expected outcome: a real observable result.\n  - Execution state: pending\n\n## Validation and cross-check (verify before reporting done)\n- [ ] V-01 validates E-01\n  - Required evidence: a real falsifiable evidence statement.\n  - Observed evidence:\n  - Result: pending\n\n## Approval and execution gate\n- Size assessment: standard\n- Cohesion rationale: not required",
+            )
             (root / "src").mkdir()
             (root / "src" / "in_scope.py").write_text(
                 "print('hello')\n", encoding="utf-8"

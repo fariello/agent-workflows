@@ -1,20 +1,16 @@
 ---
 id: dw4wrj
-created: 20260712
-set: filesystem-inter-project-agent-comms-concept
-order: 00
-topic: []
-model:
-kind: concept
 status: archive
-outcome: informational
-summary: Migrated from 20260712-filesystem-inter-project-agent-comms-concept-00-dw4wrj-filesystem-inter-project-agent-comms-concept.concept.md.
-consumed-by: []
 ---
+<!-- aw-managed: metadata lives in .aw/records/meta/dw4wrj.jsonl; use `aw show dw4wrj`; agents read .aw/AGENT_QUICKSTART.md -->
 # Concept: filesystem-based inter-project agent communication
 
 Status: concept note (durable). Trial in progress. NOT yet a framework feature.
 Related spec: `.agents/docs/specs/20260715-1722-01-agent-comms-convention.md` (the canonical convention; the earlier `-2133-02-` draft it grew from has been removed).
+
+## Summary
+
+Migrated from 20260712-filesystem-inter-project-agent-comms-concept-00-dw4wrj-filesystem-inter-project-agent-comms-concept.concept.md.
 
 ## Problem
 

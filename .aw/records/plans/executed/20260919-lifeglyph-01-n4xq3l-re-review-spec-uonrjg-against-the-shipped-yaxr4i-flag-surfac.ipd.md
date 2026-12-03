@@ -1,29 +1,17 @@
+---
+id: n4xq3l
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/n4xq3l.jsonl; use `aw show n4xq3l`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Re-review spec uonrjg against the shipped yaxr4i flag surface before any resolver is built
 
-- Date: 2026-09-19
-- Kind: child
-- Concern: Spec `uonrjg` Section 12a imposes a HARD, NON-OPTIONAL gate on its own implementation: "RE-REVIEW THIS SPEC AFTER `yaxr4i` EXECUTES, BEFORE THE RESOLVER IS BUILT. This is a requirement, not a suggestion." The reason is mechanical rather than procedural: `yaxr4i` moves the exact surface three of the spec's acceptance criteria are written against. It adds a `--color` flag where only `FORCE_COLOR` existed, adds `--no-color` to 25 of 219 subcommands that do not inherit it, settles the precedence between the two, and rewrites `docs/cli-output-contract.md` to retract a published promise that non-TTY stdout adopts `aw.agent/v1`. A11, A12, and A13 must be re-read against the flags AS SHIPPED, and Section 9.3's "MUST preserve current NO_COLOR/FORCE_COLOR/TERM=dumb/TTY behavior" needs re-pointing at whatever "current" then means.
-- Scope: IN: re-read A11/A12/A13 and Section 9.3 of `uonrjg` once `yaxr4i` is `executed`, against the shipped flag surface and the rewritten contract doc, and record the round in the spec's workflow history via `aw specs note`. Amend A11/A12/A13/9.3 text if and only if the shipped surface differs from what the spec anticipates. OUT: building any part of the resolver (that is `udgilu` onward); any change to the spec's palette, glyph table, or mappings, none of which `yaxr4i` touches; invoking `/spec-review` or filing a `.review.md` for this spec (both are wrong for an `approved` spec, for the measured reasons in E-01 and findings F-04/F-05); and any transition of the spec's `- Status:`, which MUST remain `approved`.
-- Scope-Paths: .aw/records/specs/20260913-uonrjg-01-uonrjg-cross-artifact-lifecycle-symbols-and-ansi-status-styling.spec.md
-- Item-Dependencies: executed:yaxr4i
-- Status: executed
-- Readiness: go-pending-approval
-- Set: lifeglyph
-- Order: 1
-- Highest E allocated: 03
-- Author: opencode its_direct/pt3-claude-opus-5-1m-us
-- Id: n4xq3l
-- From-Spec: uonrjg
-- Blocks-Release: next
+## Concern
 
-## Workflow history
-- 2026-09-20 executed (aw oc run model=uri/its_direct/pt3-claude-opus-5-1m-us variant=high profile=opus): aw oc run self-finalize: n4xq3l verified (set lifeglyph, attempt 2).
-- 2026-09-19 approved (aw set): status set to approved
-- 2026-09-19 reviewed (aw set): plan-review round 1: APPROVE WITH REVISIONS APPLIED. PR-101..PR-105 all FIXED, none deferred, none open. Readiness go-pending-approval. OQ-01 left open, non-blocking and conditional.
+Spec `uonrjg` Section 12a imposes a HARD, NON-OPTIONAL gate on its own implementation: "RE-REVIEW THIS SPEC AFTER `yaxr4i` EXECUTES, BEFORE THE RESOLVER IS BUILT. This is a requirement, not a suggestion." The reason is mechanical rather than procedural: `yaxr4i` moves the exact surface three of the spec's acceptance criteria are written against. It adds a `--color` flag where only `FORCE_COLOR` existed, adds `--no-color` to 25 of 219 subcommands that do not inherit it, settles the precedence between the two, and rewrites `docs/cli-output-contract.md` to retract a published promise that non-TTY stdout adopts `aw.agent/v1`. A11, A12, and A13 must be re-read against the flags AS SHIPPED, and Section 9.3's "MUST preserve current NO_COLOR/FORCE_COLOR/TERM=dumb/TTY behavior" needs re-pointing at whatever "current" then means.
 
-- 2026-09-19 /plan-review (opencode its_direct/pt3-claude-opus-5-1m-us): APPROVE WITH REVISIONS APPLIED; PR-101 (BLOCKER), PR-102 (HIGH), PR-103 (MEDIUM), PR-104 (MEDIUM), PR-105 (LOW) all FIXED, none deferred, none open. Reviewed at HEAD `6ce719d5`; `aw ipd lint --phase author --agent` clean, exit 0. THE CENTRAL DEFECT WAS THE MECHANISM, NOT THE INTENT: E-01 instructed running `/spec-review` on `uonrjg`, but that workflow REFUSES an `approved` spec (its Step 0.1 classifies it NOT REVIEWED), so the Section 12a gate this plan exists to discharge would have silently discharged nothing. Worse, running it anyway would have de-approved a release-gating spec (`approved -> reviewed` is a legal transition) and filed a review record that arms an approval gate with no override. E-01 now performs the re-read directly via `aw specs note`, and three writes are forbidden by name. Also: the waived suite run is restored with a measured baseline (25 test modules read the live tree), and OQ-01's rationale no longer rests on a Section 12a sentence whose premise does not hold at `approved`.
-- 2026-09-19 to-review (opencode its_direct/pt3-claude-opus-5-1m-us): authored from spec uonrjg Section 12a obligation 2. Carries the spec's `Blocks-Release: next` gate.
-- 2026-09-19 draft (opencode its_direct/pt3-claude-opus-5-1m-us): created.
+## Scope
+
+IN: re-read A11/A12/A13 and Section 9.3 of `uonrjg` once `yaxr4i` is `executed`, against the shipped flag surface and the rewritten contract doc, and record the round in the spec's workflow history via `aw specs note`. Amend A11/A12/A13/9.3 text if and only if the shipped surface differs from what the spec anticipates. OUT: building any part of the resolver (that is `udgilu` onward); any change to the spec's palette, glyph table, or mappings, none of which `yaxr4i` touches; invoking `/spec-review` or filing a `.review.md` for this spec (both are wrong for an `approved` spec, for the measured reasons in E-01 and findings F-04/F-05); and any transition of the spec's `- Status:`, which MUST remain `approved`.
 
 ## Goal
 

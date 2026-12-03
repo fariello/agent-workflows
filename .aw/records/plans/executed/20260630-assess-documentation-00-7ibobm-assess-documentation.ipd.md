@@ -1,20 +1,28 @@
+---
+id: 7ibobm
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/7ibobm.jsonl; use `aw show 7ibobm`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Assess documentation - accuracy and consistency of the ai-coding repo docs
 
-- Date: 2026-06-30
-- Concern: documentation (repository documentation lens)
-- Scope: whole project. Documentation surface only: `README.md`, `ARCHITECTURE.md`,
-  `DECISIONS.md`, `GUIDING_PRINCIPLES.md`, `AGENTS.md`, `.agents/workflows/index.md`,
-  `.agents/workflows/release-review/README.md` + `MANIFEST.md`, `prompts/*.md`, and the
-  root `release-review-final-checks.txt`. Per the framework's own scope-exclusion rule
-  (`.agents/workflows/00-run-protocol.md`, referenced by assess.md Step 0.5), the
-  workflow *instruction bodies* are the framework itself and are not assessed as
-  "project code"; their role as user-facing documentation (READMEs, index, MANIFEST) is
-  in scope.
-- Status: EXECUTED (approved by maintainer 2026-06-30; all steps applied and validated)
-- Author: OpenCode (its_direct/pt3-claude-opus-4.8-1m-us)
-- Id: 7ibobm
-- Set: assess-documentation (assess documentation)
-- Order: 0
+## Concern
+
+documentation (repository documentation lens)
+
+## Scope
+
+whole project. Documentation surface only: `README.md`, `ARCHITECTURE.md`,
+`DECISIONS.md`, `GUIDING_PRINCIPLES.md`, `AGENTS.md`, `.agents/workflows/index.md`,
+`.agents/workflows/release-review/README.md` + `MANIFEST.md`, `prompts/*.md`, and the
+root `release-review-final-checks.txt`. Per the framework's own scope-exclusion rule
+(`.agents/workflows/00-run-protocol.md`, referenced by assess.md Step 0.5), the
+workflow *instruction bodies* are the framework itself and are not assessed as
+"project code"; their role as user-facing documentation (READMEs, index, MANIFEST) is
+in scope.
+
+## Status-Note
+
+(approved by maintainer 2026-06-30; all steps applied and validated)
 
 ## Goal
 

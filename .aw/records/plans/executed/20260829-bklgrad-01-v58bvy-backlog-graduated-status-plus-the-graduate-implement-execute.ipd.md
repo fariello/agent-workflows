@@ -1,28 +1,17 @@
+---
+id: v58bvy
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/v58bvy.jsonl; use `aw show v58bvy`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Backlog graduated status plus the graduate-implement-execute contract and spec-as-gate-carrier
 
-- Date: 2026-08-29
-- Kind: child
-- Blocks-Release: next
-- From-Backlog: kjzlgw
-- Concern: Backlog status is binary in practice (`open` or `done`), which forces a FALSE choice once an item's design work is finished but its code is not: the item still reads `open`, indistinguishable from something nobody has touched, and the only way to change that is `done`, which would be a lie and would drop the release gate. This was hit live on 2026-08-29 with item `kjzlgw`: an approved spec (`c4gd2h`) plus 7 review-ready IPDs existed, yet the item read `open`. Two adjacent defects made it worse: (1) NOTHING in AGENTS.md tells an agent that acting on a backlog item must produce REVIEW-READY IPDs, so the obligation lives only in the maintainer's head; (2) `check_engine.find_from_backlog_plans` scans plan IPDs ONLY, so a spec carrying `From-Backlog` + a matching `Blocks-Release` cannot satisfy the HANDOFF gate, making a spec-first graduation unclosable by construction.
-- Scope: Add a `graduated` backlog status between `open` and `done` (enum, directory, attention class, close-legitimacy handling), document the graduate/implement/execute contract in AGENTS.md so agents produce review-ready IPDs without being told, and let a SPEC carrying `From-Backlog` + a matching `Blocks-Release` satisfy the HANDOFF gate. Does NOT change the plan or spec lifecycles, does NOT auto-transition existing items, and does NOT alter what `done` means.
-- Scope-Paths: agent_workflows/backlog.py, agent_workflows/ipd_schema.py, agent_workflows/attention_contract.py, agent_workflows/attention.py, agent_workflows/check_engine.py, AGENTS.md, .aw/records/backlog/README.md, tests/test_backlog_graduated.py, tests/test_check_engine_spec_handoff.py
-- Item-Dependencies: none
-- Status: executed
-- Set: bklgrad
-- Order: 1
-- Highest E allocated: 08
-- Author: opencode (its_direct/pt3-claude-opus-5-1m-us)
-- Id: v58bvy
+## Concern
 
-## Workflow history
-- 2026-08-29 executed (opencode its_direct/pt3-claude-opus-5-1m-us): Implemented E-01..E-08; graduated status live (kjzlgw open -> graduated, still a 2.0.0 blocker); 37 new tests; full suite 2773 passed. E-01 extended at execution to two further hardcoded status copies in status_set.py (both live bugs: the setter refused the transition, the mover would silently not relocate the file). [Scope reconciliation - out-of-scope agent_workflows/project_context.py: NOT THIS PLAN'S WORK: uncommitted awfindperf change from a concurrent runner in the shared checkout; left untouched and excluded from my commit 9f5a04e; out-of-scope agent_workflows/selectors.py: NOT THIS PLAN'S WORK: same uncommitted awfindperf change from a concurrent runner; left untouched and excluded from my commit 9f5a04e; in-scope-unmodified .aw/records/backlog/README.md: committed-in-9f5a04e; in-scope-unmodified AGENTS.md: committed-in-9f5a04e; in-scope-unmodified agent_workflows/attention.py: not-needed: attention.py already derives the vocabulary from backlog.STATUSES and resolves the class via attention_contract.class_of, so no edit was required; in-scope-unmodified agent_workflows/attention_contract.py: committed-in-9f5a04e; in-scope-unmodified agent_workflows/backlog.py: committed-in-9f5a04e; in-scope-unmodified agent_workflows/check_engine.py: committed-in-9f5a04e; in-scope-unmodified agent_workflows/ipd_schema.py: committed-in-9f5a04e; in-scope-unmodified tests/test_backlog_graduated.py: committed-in-9f5a04e; in-scope-unmodified tests/test_check_engine_spec_handoff.py: committed-in-9f5a04e]
-- 2026-08-29 approved (aw set, --by-human): Human approved in session 2026-08-29 after /plan-review (APPROVE WITH REVISIONS APPLIED; PR-001 BLOCKER + 3 others fixed).
-- 2026-08-29 /plan-review (opencode / its_direct/pt3-claude-opus-5-1m-us): APPROVE WITH REVISIONS APPLIED; PR-001 (BLOCKER), PR-002, PR-003, PR-004 all FIXED; no open questions; readiness GO - PENDING HUMAN APPROVAL.
-- 2026-08-29 reviewed (aw set): /plan-review: APPROVE WITH REVISIONS APPLIED; PR-001..PR-004 fixed (incl. a BLOCKER: second hardcoded status set at ipd_schema.py:527).
-- 2026-08-29 to-review (aw set): Authored review-ready: graduated status + graduate/implement/execute contract + spec-as-gate-carrier.
+Backlog status is binary in practice (`open` or `done`), which forces a FALSE choice once an item's design work is finished but its code is not: the item still reads `open`, indistinguishable from something nobody has touched, and the only way to change that is `done`, which would be a lie and would drop the release gate. This was hit live on 2026-08-29 with item `kjzlgw`: an approved spec (`c4gd2h`) plus 7 review-ready IPDs existed, yet the item read `open`. Two adjacent defects made it worse: (1) NOTHING in AGENTS.md tells an agent that acting on a backlog item must produce REVIEW-READY IPDs, so the obligation lives only in the maintainer's head; (2) `check_engine.find_from_backlog_plans` scans plan IPDs ONLY, so a spec carrying `From-Backlog` + a matching `Blocks-Release` cannot satisfy the HANDOFF gate, making a spec-first graduation unclosable by construction.
 
-- 2026-08-29 draft (opencode (its_direct/pt3-claude-opus-5-1m-us)): created.
+## Scope
+
+Add a `graduated` backlog status between `open` and `done` (enum, directory, attention class, close-legitimacy handling), document the graduate/implement/execute contract in AGENTS.md so agents produce review-ready IPDs without being told, and let a SPEC carrying `From-Backlog` + a matching `Blocks-Release` satisfy the HANDOFF gate. Does NOT change the plan or spec lifecycles, does NOT auto-transition existing items, and does NOT alter what `done` means.
 
 ## Goal
 

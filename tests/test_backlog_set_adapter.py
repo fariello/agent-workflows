@@ -26,6 +26,7 @@ import unittest
 from contextlib import redirect_stderr, redirect_stdout
 from pathlib import Path
 
+from agent_workflows import artifact_meta as _meta
 from agent_workflows import backlog, runner_shared
 from tests.record_builder import RecordBuilder, assert_field
 
@@ -47,6 +48,10 @@ class BacklogSetAdapterTests(unittest.TestCase):
             cwd=self.tmp,
             check=True,
         )
+        (self.tmp / ".aw" / "config").mkdir(parents=True, exist_ok=True)
+        (self.tmp / ".aw" / "config" / "project.json").write_text(
+            '{"metadata_schema": 2}\n', encoding="utf-8"
+        )
 
     def _create_item(
         self,
@@ -62,29 +67,26 @@ class BacklogSetAdapterTests(unittest.TestCase):
         body_extra: str = "",
     ) -> Path:
         target_repo = repo or self.tmp
-        bk_dir = target_repo / ".aw" / "records" / "backlog" / status
-        bk_dir.mkdir(parents=True, exist_ok=True)
-        p = bk_dir / f"20261009-{id6}-{slug}.md"
         extra: dict[str, str] = {}
         if blocks_release:
             extra["blocks_release"] = blocks_release
         body = "## Description\nFixture description"
         if body_extra.strip():
             body = f"{body_extra.strip()}\n\n{body}"
-        text = RecordBuilder().backlog(
+        p = RecordBuilder(target_repo).backlog(
             id6=id6,
             status=status,
             work_kind=work_kind,
             priority=priority,
             set=setid,
+            slug=slug,
             summary=f"Backlog item {id6}",
             when="2026-10-09",
             history=[f"- 2026-10-09 {status} (tester): initial"],
             body=body,
-            text_only=True,
             **extra,
         )
-        p.write_text(text, encoding="utf-8")
+        assert isinstance(p, Path)
         subprocess.run(["git", "add", "-A"], cwd=target_repo, check=True)
         subprocess.run(
             ["git", "commit", "-m", f"add {id6}"], cwd=target_repo, check=True
@@ -99,22 +101,21 @@ class BacklogSetAdapterTests(unittest.TestCase):
         from_backlog: str = "bk0001",
         blocks_release: str = "next",
     ) -> Path:
-        plan_dir = repo / ".aw" / "records" / "plans" / "executed"
-        plan_dir.mkdir(parents=True, exist_ok=True)
-        p = plan_dir / f"20261009-testset-01-{id6}-plan.ipd.md"
-        text = RecordBuilder().plan(
+        p = RecordBuilder(repo).plan(
             title=f"Plan {id6}",
             id6=id6,
             status="executed",
+            disposition="executed",
             set="testset",
+            when="2026-10-09",
+            slug="plan",
             from_backlog=from_backlog,
             blocks_release=blocks_release,
             scope_paths="tests/test_backlog_set_adapter.py",
             history=["- 2026-10-09 executed (tester): finished"],
             body="## Goal\nDone",
-            text_only=True,
         )
-        p.write_text(text, encoding="utf-8")
+        assert isinstance(p, Path)
         subprocess.run(["git", "add", "-A"], cwd=repo, check=True)
         subprocess.run(
             ["git", "commit", "-m", f"add executed plan {id6}"], cwd=repo, check=True
@@ -137,14 +138,7 @@ class BacklogSetAdapterTests(unittest.TestCase):
             rc = backlog.run_set(args)
 
         self.assertEqual(rc, 0, f"Expected rc=0, got {rc}: {err.getvalue()}")
-        dest = (
-            self.tmp
-            / ".aw"
-            / "records"
-            / "backlog"
-            / "done"
-            / "20261009-sh0001-fixture.md"
-        )
+        dest = self.tmp / ".aw" / "records" / "backlog" / "done" / p.name
         self.assertTrue(dest.is_file(), f"Destination not found: {dest}")
         assert_field(dest, "status", "done")
 
@@ -164,19 +158,12 @@ class BacklogSetAdapterTests(unittest.TestCase):
             rc = backlog.run_set(args)
 
         self.assertEqual(rc, 0, f"Expected rc=0, got {rc}: {err.getvalue()}")
-        dest = (
-            self.tmp
-            / ".aw"
-            / "records"
-            / "backlog"
-            / "done"
-            / "20261009-sh0002-fixture.md"
-        )
+        dest = self.tmp / ".aw" / "records" / "backlog" / "done" / p.name
         self.assertTrue(dest.is_file(), f"Destination not found: {dest}")
 
     def test_recorded_actor_defaults_to_aw_backlog(self) -> None:
         """History entries stamp (aw backlog) when actor is not explicitly specified."""
-        self._create_item(id6="sh0003", status="open")
+        p = self._create_item(id6="sh0003", status="open")
         args = argparse.Namespace(
             path="sh0003",
             status="done",
@@ -190,16 +177,11 @@ class BacklogSetAdapterTests(unittest.TestCase):
             rc = backlog.run_set(args)
 
         self.assertEqual(rc, 0, f"Expected rc=0, got {rc}: {err.getvalue()}")
-        dest = (
-            self.tmp
-            / ".aw"
-            / "records"
-            / "backlog"
-            / "done"
-            / "20261009-sh0003-fixture.md"
-        )
-        content = dest.read_text(encoding="utf-8")
-        self.assertIn("(aw backlog): verified actor stamp", content)
+        dest = self.tmp / ".aw" / "records" / "backlog" / "done" / p.name
+        self.assertTrue(dest.is_file(), f"Destination not found: {dest}")
+        events = _meta.history("sh0003", project_context=_meta.legacy_context(self.tmp))
+        self.assertEqual(events[-1]["actor"]["tool"], "aw backlog")
+        self.assertEqual(events[-1]["message"], "verified actor stamp")
 
     def test_gate_dir_splits_gate_root_from_write_root(self) -> None:
         """--gate-dir evaluates release gates against gate_root while relocating in repo_root."""
@@ -216,8 +198,12 @@ class BacklogSetAdapterTests(unittest.TestCase):
             cwd=gate_repo,
             check=True,
         )
+        (gate_repo / ".aw" / "config").mkdir(parents=True, exist_ok=True)
+        (gate_repo / ".aw" / "config" / "project.json").write_text(
+            '{"metadata_schema": 2}\n', encoding="utf-8"
+        )
 
-        self._create_item(
+        p = self._create_item(
             id6="gt0001",
             status="graduated",
             blocks_release="next",
@@ -256,14 +242,7 @@ class BacklogSetAdapterTests(unittest.TestCase):
             rc_ok = backlog.run_set(args_success)
         self.assertEqual(rc_ok, 0, f"Expected rc=0, got {rc_ok}: {err.getvalue()}")
 
-        dest = (
-            self.tmp
-            / ".aw"
-            / "records"
-            / "backlog"
-            / "done"
-            / "20261009-gt0001-fixture.md"
-        )
+        dest = self.tmp / ".aw" / "records" / "backlog" / "done" / p.name
         self.assertTrue(dest.is_file(), f"Destination not found in lane repo: {dest}")
         self.assertFalse(
             (gate_repo / ".aw" / "records" / "backlog" / "done").exists(),
@@ -325,8 +304,8 @@ class BacklogSetAdapterTests(unittest.TestCase):
 
     def test_setid_multi_selector_updates_all_matches(self) -> None:
         """A multi-match setid updates every matching item in the set."""
-        self._create_item(id6="mm0001", setid="multiset", status="open")
-        self._create_item(id6="mm0002", setid="multiset", status="open")
+        p1 = self._create_item(id6="mm0001", setid="multiset", status="open")
+        p2 = self._create_item(id6="mm0002", setid="multiset", status="open")
 
         args = argparse.Namespace(
             path="multiset",
@@ -341,22 +320,8 @@ class BacklogSetAdapterTests(unittest.TestCase):
             rc = backlog.run_set(args)
         self.assertEqual(rc, 0, f"Expected rc=0: {err.getvalue()}")
 
-        dest1 = (
-            self.tmp
-            / ".aw"
-            / "records"
-            / "backlog"
-            / "done"
-            / "20261009-mm0001-fixture.md"
-        )
-        dest2 = (
-            self.tmp
-            / ".aw"
-            / "records"
-            / "backlog"
-            / "done"
-            / "20261009-mm0002-fixture.md"
-        )
+        dest1 = self.tmp / ".aw" / "records" / "backlog" / "done" / p1.name
+        dest2 = self.tmp / ".aw" / "records" / "backlog" / "done" / p2.name
         self.assertTrue(dest1.is_file(), f"First item not moved: {dest1}")
         self.assertTrue(dest2.is_file(), f"Second item not moved: {dest2}")
 
@@ -391,14 +356,7 @@ class BacklogSetAdapterTests(unittest.TestCase):
             run_checked=runner_run_checked,
         )
         self.assertEqual(rc, 0, f"close_backlog_item failed: {output}")
-        dest = (
-            self.tmp
-            / ".aw"
-            / "records"
-            / "backlog"
-            / "done"
-            / "20261009-rs0001-fixture.md"
-        )
+        dest = self.tmp / ".aw" / "records" / "backlog" / "done" / item.name
         self.assertTrue(dest.is_file(), f"Item not moved to done: {dest}")
 
 

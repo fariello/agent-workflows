@@ -1,21 +1,17 @@
 ---
 id: ibl5kt
-created: 20260726
-set: hostprobe
-order: 00
-topic: []
-model: gpt56
-kind: research-report
 status: reference
-outcome: adopted
-summary: Migrated from 20260726-hostprobe-00-ibl5kt-external-delivery-host-probe.gpt56.research-report.md.
-consumed-by: []
 ---
+<!-- aw-managed: metadata lives in .aw/records/meta/ibl5kt.jsonl; use `aw show ibl5kt`; agents read .aw/AGENT_QUICKSTART.md -->
 # External Delivery of Coding-Agent Workflows: Host Resolution and Execution Evidence
 
 **Research date:** July 25, 2026
 **Access date for all cited web sources:** July 25, 2026
 **Question:** Can each host reliably resolve and then follow workflow instructions that live outside the working repository, or that live in a host-native `SKILL.md`?
+
+## Summary
+
+Migrated from 20260726-hostprobe-00-ibl5kt-external-delivery-host-probe.gpt56.research-report.md.
 
 ## Scope and verdict method
 

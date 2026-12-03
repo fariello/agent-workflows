@@ -1,16 +1,11 @@
-- Id: 58x9mw
-- Status: done
-- Graduated-To: suiteeff
-- Blocks-Release: next
-- Set: suiteeff
-- Priority: high
-- Work-Kind: bug
-- Summary: Full pytest suites are run wastefully and concurrently: 322 runner baselines never collected, 1,258 agent full-suite runs (91.5h) with no reuse, oversubscribed -n auto, and no machine-wide serialization
+---
+id: 58x9mw
+status: done
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/58x9mw.jsonl; use `aw show 58x9mw`; agents read .aw/AGENT_QUICKSTART.md -->
+## Summary
 
-## Workflow history
-- 2026-10-15 done (aw backlog): status set to done
-- 2026-10-12 graduated (aw set): graduated to Set suiteeff (z3cqvz, 9ec94f, 0o0wt2, xvm6no, 1qut7y; all to-review, lint clean, coverage pass)
-- 2026-10-12 created (aw backlog): filed from operator investigation of 2026-10-12 stalls
+Full pytest suites are run wastefully and concurrently: 322 runner baselines never collected, 1,258 agent full-suite runs (91.5h) with no reuse, oversubscribed -n auto, and no machine-wide serialization
 
 ## Measured (2026-10-12, October run records `.aw/records/runs/run-202610*`)
 

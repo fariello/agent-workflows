@@ -1,29 +1,17 @@
+---
+id: mxja4g
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/mxja4g.jsonl; use `aw show mxja4g`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Make _scope_match honor the suffix after '**' so a declared Scope-Paths glob cannot admit every file under its directory
 
-- Date: 2026-09-24
-- Kind: child
-- Concern: `ipd_lifecycle._scope_match` is the ONE predicate behind every Scope-Paths fence in the toolkit: the pre-commit refusal in `work_cmd.run_commit` (via `work_cmd._in_scope`), the finalize scope reconciliation in `ipd_lifecycle.finalize_precheck` (directly and via `ipd_lifecycle._working_tree_path_is_owned` / `ipd_lifecycle._is_implicitly_allowed`), the begin baseline dirty check (`dirty_within(str(repo_root), scope_paths, _scope_match)`), the post-execution scope-drift rule in `check_engine` (`_life._scope_match(c, pat)`), and `wtiso_gate.check_scope`. For any pattern containing `**` that `fnmatch` rejects, it falls back to `prefix = pat.split("**", 1)[0].rstrip("/")` and returns a bare directory-prefix test, DISCARDING the suffix. Re-measured at HEAD `877545fc`: `_scope_match('tests/anything.txt', 'tests/**/*.py')` and `_scope_match('agent_workflows/README.md', 'agent_workflows/**/*.py')` are `True`, and the implicit allowance `.aw/records/**/index.md` admits ANY path under `.aw/records/`, e.g. `.aw/records/backlog/open/x.md`. The hole is not theoretical: 10 backlog files in 5 `work:` commits since 2026-09-22 entered plan-governed commits ONLY through that allowance (F-5). A second, smaller gap in the same branch: plain `fnmatch` lets `*` cross `/`, so `tests/*.py` admits `tests/sub/a.py`, contradicting the function's own comment "`dir/*.py` should not match nested" (F-3).
-- Scope: IN: replace the glob branch of `ipd_lifecycle._scope_match` with a small pure, segment-aware matcher (`**` = zero or more whole segments, `*`/`?`/`[...]` confined to one segment, the remainder after `**` must match); keep the `dir/`, `dir/**`, and literal/bare-directory branches byte-equivalent in behavior; add a focused unit-test module pinning the backlog's rows plus positive `dir/**` and zero-segment `**` cases and the `aw commit` incident row; add one sentence to spec `ipd-structure-and-linting` Section 4.5 stating the matching semantics; add a REMEDY HINT to the `aw commit` out-of-scope refusal (E-07), which this change makes routine rather than rare (F-5, F-9) and which today names no way forward. OUT: the separate `fnmatch` fences in `orchestrate_isolation` and `verify_roles` (different grammar, fail-closed direction, F-7), renaming the lowercase `index.md` allowance (OQ-02), and adding any new implicit allowance for backlog filing (OQ-01).
-- Scope-Paths: agent_workflows/ipd_lifecycle.py, agent_workflows/work_cmd.py, tests/test_scope_match.py, .aw/records/specs/implemented/20260802-1904-01-ipd-structure-and-linting.spec.md
-- Item-Dependencies: none
-- Status: executed
-- Readiness: go-pending-approval
-- Set: scopeglob
-- Order: 1
-- Highest E allocated: 07
-- Author: opencode/its_direct/pt3-claude-opus-5.5-1m-us
-- Id: mxja4g
-- From-Backlog: cfab6d
-- Blocks-Release: next
-- Priority: high
-- Work-Kind: bug
+## Concern
 
-## Workflow history
-- 2026-09-25 executed (aw agy run model=gemini-3.7-flash-high): aw agy run self-finalize: mxja4g verified (set scopeglob, attempt 1).
-- 2026-09-25 approved (aw set): status set to approved
-- 2026-09-25 reviewed (opencode/its_direct/pt3-claude-opus-5-1m-us step=plan-review): plan-review complete: 5 findings (F-9..F-15) all FIXED, 5 recorded decisions, none irreversible; review-finalize lint clean
-- 2026-09-24 /plan-review (opencode/its_direct/pt3-claude-opus-5-1m-us): reviewed; APPROVE WITH REVISIONS APPLIED; PR-001..PR-005 all FIXED, none deferred, none open. Every one of the author's eight findings was independently re-derived at HEAD f768cadd and HELD, including the zero-narrowing blast radius (re-derived over 444 plans and 2623 tracked paths) and the uniqueness of the `split("**")` fallback; E-02's proposed matcher was implemented at review and behaves exactly as specified on all 14 rows, with the pathological pattern returning False in about 0.0001s (F-15). The findings are about what the plan did NOT say: the `aw commit` refusal this change makes routine names no remedy, so E-07 and V-07 were added and `work_cmd.py` declared (PR-001, F-9); F-5's own behavior-change measurement was an undercount that also misframed the affected class as backlog-only when a spec path is included, which widened OQ-01 (PR-002, F-10); four live artifact counts were stated as acceptance bars rather than context (PR-003, F-11/F-12); the plan named five fences without saying which can actually regress, now enumerated after verifying three are inert or permissive (PR-004, F-13/F-14); and the gate missed this plan's self-application hazard, since E-02 changes the predicate that judges its own commit (PR-005). Lint: `--phase author` conforming before review, `--phase review-finalize` clean with zero findings after.
-- 2026-09-24 to-review (opencode/its_direct/pt3-claude-opus-5.5-1m-us): Graduated from backlog cfab6d; re-measured all four suffix-dropping rows and the two must-refuse rows at HEAD 877545fc, measured zero narrowing across all 438 plans declaring Scope-Paths, found 10 backlog files committed only through the hole since 2026-09-22, and ran the full bare suite with a segment-aware matcher patched in (1826 passed, identical to baseline).
+`ipd_lifecycle._scope_match` is the ONE predicate behind every Scope-Paths fence in the toolkit: the pre-commit refusal in `work_cmd.run_commit` (via `work_cmd._in_scope`), the finalize scope reconciliation in `ipd_lifecycle.finalize_precheck` (directly and via `ipd_lifecycle._working_tree_path_is_owned` / `ipd_lifecycle._is_implicitly_allowed`), the begin baseline dirty check (`dirty_within(str(repo_root), scope_paths, _scope_match)`), the post-execution scope-drift rule in `check_engine` (`_life._scope_match(c, pat)`), and `wtiso_gate.check_scope`. For any pattern containing `**` that `fnmatch` rejects, it falls back to `prefix = pat.split("**", 1)[0].rstrip("/")` and returns a bare directory-prefix test, DISCARDING the suffix. Re-measured at HEAD `877545fc`: `_scope_match('tests/anything.txt', 'tests/**/*.py')` and `_scope_match('agent_workflows/README.md', 'agent_workflows/**/*.py')` are `True`, and the implicit allowance `.aw/records/**/index.md` admits ANY path under `.aw/records/`, e.g. `.aw/records/backlog/open/x.md`. The hole is not theoretical: 10 backlog files in 5 `work:` commits since 2026-09-22 entered plan-governed commits ONLY through that allowance (F-5). A second, smaller gap in the same branch: plain `fnmatch` lets `*` cross `/`, so `tests/*.py` admits `tests/sub/a.py`, contradicting the function's own comment "`dir/*.py` should not match nested" (F-3).
+
+## Scope
+
+IN: replace the glob branch of `ipd_lifecycle._scope_match` with a small pure, segment-aware matcher (`**` = zero or more whole segments, `*`/`?`/`[...]` confined to one segment, the remainder after `**` must match); keep the `dir/`, `dir/**`, and literal/bare-directory branches byte-equivalent in behavior; add a focused unit-test module pinning the backlog's rows plus positive `dir/**` and zero-segment `**` cases and the `aw commit` incident row; add one sentence to spec `ipd-structure-and-linting` Section 4.5 stating the matching semantics; add a REMEDY HINT to the `aw commit` out-of-scope refusal (E-07), which this change makes routine rather than rare (F-5, F-9) and which today names no way forward. OUT: the separate `fnmatch` fences in `orchestrate_isolation` and `verify_roles` (different grammar, fail-closed direction, F-7), renaming the lowercase `index.md` allowance (OQ-02), and adding any new implicit allowance for backlog filing (OQ-01).
 
 ## Goal
 
@@ -61,7 +49,7 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
 
 ### Task group 4: contract and regression
 
-- [x] E-05 AMEND spec `.aw/records/specs/implemented/20260802-1904-01-ipd-structure-and-linting.spec.md` Section 4.5 ("Value grammar" bullet list): add ONE sentence defining match semantics, namely that `**` as a whole segment matches zero or more path segments, any other glob character matches within a single segment only, and the portion after `**` must match. Re-run the blast-radius probe from Findings F-4 (every plan under `.aw/records/plans/` with a `- Scope-Paths:` value, old matcher vs new, over `git ls-files`) and record the count of plans whose effective scope narrowed.
+- [x] E-05 AMEND spec `.aw/records/specs/implemented/20260802-wq0s7h-01-wq0s7h-ipd-structure-and-linting.spec.md` Section 4.5 ("Value grammar" bullet list): add ONE sentence defining match semantics, namely that `**` as a whole segment matches zero or more path segments, any other glob character matches within a single segment only, and the portion after `**` must match. Re-run the blast-radius probe from Findings F-4 (every plan under `.aw/records/plans/` with a `- Scope-Paths:` value, old matcher vs new, over `git ls-files`) and record the count of plans whose effective scope narrowed.
   - Depends on: E-02
   - Expected outcome: one added sentence in Section 4.5, nothing else in the spec changed; the probe reports 0 narrowed plans (or, if a newly authored plan narrows, it is named in the V-05 evidence with the paths it loses).
   - Execution state: performed
@@ -148,7 +136,7 @@ Added at review (2026-09-24), independently measured in this lane at HEAD `f768c
 
 ## Spec / documentation sync
 
-- Spec `ipd-structure-and-linting` (`.aw/records/specs/implemented/20260802-1904-01-ipd-structure-and-linting.spec.md`) Section 4.5 lists `docs/**/*.md` as legal but never says what it MATCHES; that silence is what let a directory-prefix implementation pass as conforming. E-05 adds one sentence stating the segment semantics so the contract every fence is reviewed against is explicit. Declared in `- Scope-Paths:` per the spec-amendment rule. The implicit-allowance sentence in the same section is unchanged, because F-6 shows the fix preserves its meaning.
+- Spec `ipd-structure-and-linting` (`.aw/records/specs/implemented/20260802-wq0s7h-01-wq0s7h-ipd-structure-and-linting.spec.md`) Section 4.5 lists `docs/**/*.md` as legal but never says what it MATCHES; that silence is what let a directory-prefix implementation pass as conforming. E-05 adds one sentence stating the segment semantics so the contract every fence is reviewed against is explicit. Declared in `- Scope-Paths:` per the spec-amendment rule. The implicit-allowance sentence in the same section is unchanged, because F-6 shows the fix preserves its meaning.
 - `wtiso_gate.check_scope`'s docstring lists "`dir/**`, and fnmatch globs" as the grammar; it stays accurate enough (it delegates) and is not edited.
 
 ## Open questions
@@ -194,8 +182,8 @@ Validation-state rule: inspect evidence in a separate pass. Do not mark a `V-*` 
   - Result: pass
 
 - [x] V-05 validates E-05
-  - Required evidence: paste `git diff -- .aw/records/specs/implemented/20260802-1904-01-ipd-structure-and-linting.spec.md` showing exactly one added sentence in Section 4.5 and NOTHING else changed (in particular the implicit-allowance sentence and the `Value grammar` bullets unchanged); paste the blast-radius probe command and its per-directory output lines (`<dir> plans with Scope-Paths: N narrowed: M`), naming any narrowed plan and the paths it loses. The counts are LIVE artifact figures: report what the probe says at execution HEAD, do not reproduce the authored `10/400/27/1` or the reviewer's `14/402/27/1`; the REQUIRED PROPERTY is `narrowed: 0` in every directory, and a nonzero count is a finding to report rather than a number to paste past.
-  - Observed evidence: Verified `git diff -- .aw/records/specs/implemented/20260802-1904-01-ipd-structure-and-linting.spec.md` shows exactly one added sentence in Section 4.5; blast-radius probe over all tracked files reported narrowed: 0 across all directories (pending: 35 narrowed: 0, executed: 401 narrowed: 0, superseded: 27 narrowed: 0, not-executed: 1 narrowed: 0, reusable: 0 narrowed: 0).
+  - Required evidence: paste `git diff -- .aw/records/specs/implemented/20260802-wq0s7h-01-wq0s7h-ipd-structure-and-linting.spec.md` showing exactly one added sentence in Section 4.5 and NOTHING else changed (in particular the implicit-allowance sentence and the `Value grammar` bullets unchanged); paste the blast-radius probe command and its per-directory output lines (`<dir> plans with Scope-Paths: N narrowed: M`), naming any narrowed plan and the paths it loses. The counts are LIVE artifact figures: report what the probe says at execution HEAD, do not reproduce the authored `10/400/27/1` or the reviewer's `14/402/27/1`; the REQUIRED PROPERTY is `narrowed: 0` in every directory, and a nonzero count is a finding to report rather than a number to paste past.
+  - Observed evidence: Verified `git diff -- .aw/records/specs/implemented/20260802-wq0s7h-01-wq0s7h-ipd-structure-and-linting.spec.md` shows exactly one added sentence in Section 4.5; blast-radius probe over all tracked files reported narrowed: 0 across all directories (pending: 35 narrowed: 0, executed: 401 narrowed: 0, superseded: 27 narrowed: 0, not-executed: 1 narrowed: 0, reusable: 0 narrowed: 0).
   - Result: pass
 
 - [x] V-07 validates E-07

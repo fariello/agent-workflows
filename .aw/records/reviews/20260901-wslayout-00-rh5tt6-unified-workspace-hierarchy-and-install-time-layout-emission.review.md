@@ -1,10 +1,9 @@
+---
+subject: rh5tt6
+subject_type: ipd
+---
+<!-- aw-managed: review metadata lives in .aw/records/meta/rh5tt6.jsonl; use aw show rh5tt6; agents read .aw/AGENT_QUICKSTART.md -->
 # Review: Unified Workspace Hierarchy and Install-Time Layout Emission (Set wslayout, 6 plans)
-
-- Subject-Id: rh5tt6
-- Subject-Type: ipd
-- Reviewed-At: 2026-09-01
-- Reviewer: opencode/its_direct/pt3-claude-opus-5-1m-us
-- Verdict: APPROVE WITH REVISIONS APPLIED
 
 ## Round 1
 

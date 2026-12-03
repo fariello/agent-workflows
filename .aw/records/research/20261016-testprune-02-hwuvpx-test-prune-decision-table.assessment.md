@@ -1,18 +1,13 @@
 ---
 id: hwuvpx
-created: 20261017
-set: testprune
-order: 02
-topic: [testing]
-model: 
-kind: assessment
 status: active
-outcome: informational
-summary: Per-test coverage and classification baseline across 576 modules and 9801 tests
-consumed-by: [tv72xy, 83nnyn, c8bfp9, vgus66]
 ---
-
+<!-- aw-managed: metadata lives in .aw/records/meta/hwuvpx.jsonl; use `aw show hwuvpx`; agents read .aw/AGENT_QUICKSTART.md -->
 # Test Prune Decision Table (Baseline Run 2026-10-17)
+
+## Summary
+
+Per-test coverage and classification baseline across 576 modules and 9801 tests
 
 ## Measurement Metadata
 - **Baseline Directory**: `.aw/state/percov/baseline`

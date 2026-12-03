@@ -1,10 +1,9 @@
+---
+subject: 0hdqbw
+subject_type: ipd
+---
+<!-- aw-managed: review metadata lives in .aw/records/meta/0hdqbw.jsonl; use aw show 0hdqbw; agents read .aw/AGENT_QUICKSTART.md -->
 # Review findings: ipd 0hdqbw
-
-- Subject-Id: 0hdqbw
-- Subject-Type: ipd
-- Reviewed-At: 2026-11-21
-- Reviewer: antigravity/gemini-4-neon-high
-- Verdict: APPROVE WITH REVISIONS APPLIED
 
 ## Round 1
 
@@ -41,7 +40,7 @@ AW-TIER: standard
 ### Step R1
 
 - Checked: backlog `.aw/records/backlog/graduated/20261121-2biutm-01-2biutm-layout-migration-workflow-artifacts-into-records.backlog.md`, `agent_workflows/layout_inventory.py` (`classify_item`, `_legacy_class`, `build_migration_map`, `_walk`, `_ignored_dirs`), `agent_workflows/layout_migration.py` (`MigrationManager.__init__`, `_records_root_for_backend`, `_resolve_destination_path`, `_perform_move`, `_raw_move`, `summarize`, `commit_paths`, `_LEGACY_LEFTOVER_ROOTS`, `_handle_leftovers`, `execute_migration`, `rollback_migration`, `plan_embedded_stage_one`, `project_stage_one_to_scratch`, `apply_embedded_stage_one`, `rollback_embedded_stage_one`), `agent_workflows/engine.py` (`ARTIFACTS_DIR`, `_ensure_aw_gitignore`, `migrate_root_workflow_artifacts`), `agent_workflows/record_producers.py` (`RecordClass`, `resolve_record_path`, `guard_write`), `agent_workflows/git_commit_helper.py` (`_ignored_paths`, `offer_commit`), `agent_workflows/cli.py` (`_run_migrate_layout`, `attention` parser), `agent_workflows/attention.py` (`scan`, `render_json`), `agent_workflows/migrations/m0001_metadata_v2.py` (`_collect_stageable_paths`, `commit_staged`, `_rollback_all_locked`, `run`), `agent_workflows/migrations/m0001_discover.py` (`_compute_layout_stage_needed`), `tools/awphysical/aw_layout_inventory.py`, `tools/awphysical/aw_layout_postcheck.py`, `tests/fixtures/awphysical/order06/e03-classification.json`, `tests/test_layout_inventory.py`, `tests/test_layout_migration.py`, `tests/test_awphysical_tools.py`, `tests/test_m0001_layout_stage.py`, and `tests/migration_corpus.py`.
-- Found that `Step 0` cited `record_producers.py::resolve_record_path` instead of `guard_write` / `RecordClass`, `E-03` item 2 conflated `attention.scan(repo)` with `attention.render_json` / CLI exit code, and diagram 1 labeled `m0001_metadata_v2.py` with `offer_commit` instead of `commit_staged` (`PR-004`). All other symbols, specs (`20260817-2124-01`, `20260810-1447-01`, executed `u7xtni`), and behavior claims resolved accurately.
+- Found that `Step 0` cited `record_producers.py::resolve_record_path` instead of `guard_write` / `RecordClass`, `E-03` item 2 conflated `attention.scan(repo)` with `attention.render_json` / CLI exit code, and diagram 1 labeled `m0001_metadata_v2.py` with `offer_commit` instead of `commit_staged` (`PR-004`). All other symbols, specs (`20260817-3nao8m-01`, `20260810-hc47zz-01`, executed `u7xtni`), and behavior claims resolved accurately.
 
 ### Step R2
 
@@ -55,7 +54,7 @@ AW-TIER: standard
 
 ### Step R4
 
-- Checked: correctness and data integrity (`PR-001` fixes standalone `rollback_migration` git status expectation and exercises `_restore_tracked_source` fallback under legacy root `.gitignore`; `PR-003` specifies resolving `src_top` before `_raw_move` and tests fail-closed non-identical collision refusal), anti-regression and testing (`PR-002` ensures `home` backend test genuinely configures `records_backend: "home"` and proves records move to `AW_HOME` while `workflow-artifacts/` stays repo-local; verified `test_move_mutation_probe` compatibility via separate `_perform_move_untracked` helper; verified `tests/test_awphysical_tools.py` does not break on `workflow-artifacts` reclassification), right-sizing (`5` E-items, `4` Scope-Paths, cohesive single-subsystem bug fix with one concern per E-item), and `## Spec / documentation sync` (`N/A` verified truthful against implemented specs `20260817-2124-01` and `20260810-1447-01`).
+- Checked: correctness and data integrity (`PR-001` fixes standalone `rollback_migration` git status expectation and exercises `_restore_tracked_source` fallback under legacy root `.gitignore`; `PR-003` specifies resolving `src_top` before `_raw_move` and tests fail-closed non-identical collision refusal), anti-regression and testing (`PR-002` ensures `home` backend test genuinely configures `records_backend: "home"` and proves records move to `AW_HOME` while `workflow-artifacts/` stays repo-local; verified `test_move_mutation_probe` compatibility via separate `_perform_move_untracked` helper; verified `tests/test_awphysical_tools.py` does not break on `workflow-artifacts` reclassification), right-sizing (`5` E-items, `4` Scope-Paths, cohesive single-subsystem bug fix with one concern per E-item), and `## Spec / documentation sync` (`N/A` verified truthful against implemented specs `20260817-3nao8m-01` and `20260810-hc47zz-01`).
 
 ### Step S5
 

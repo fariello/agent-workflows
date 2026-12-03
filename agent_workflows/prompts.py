@@ -301,10 +301,13 @@ def run_new(args) -> int:
             "aw prompts new: --slug must contain at least one alphanumeric character"
         )
 
-    kind = (getattr(args, "kind", None) or "research").strip()
+    raw_kind = getattr(args, "prompt_kind", None)
+    if raw_kind is None:
+        raw_kind = getattr(args, "kind", None)
+    kind = (raw_kind if raw_kind is not None else "research").strip()
     if kind not in PROMPT_KINDS:
         return _refuse(
-            "aw prompts new: unrecognized --kind {!r}; expected one of {}".format(
+            "aw prompts new: unrecognized --prompt-kind {!r}; expected one of {}".format(
                 kind, ", ".join(PROMPT_KINDS)
             )
         )
@@ -373,6 +376,7 @@ def run_new(args) -> int:
     fields = {
         "prompt_kind": kind,
         "set": set_id,
+        "order": order,
         "status": status,
         "created_day": date_iso,
     }
@@ -403,13 +407,6 @@ def run_new(args) -> int:
         },
     )()
     rel_dest = dest.resolve().relative_to(records_root).as_posix()
-    legacy_render = _meta.LegacyRender(
-        tag="created",
-        day=core.utc_history_date(),
-        actor_label="aw prompts new",
-        history=False,
-        is_prompt=True,
-    )
     try:
         preview = _meta.create(
             id6,
@@ -419,14 +416,13 @@ def run_new(args) -> int:
             destination=rel_dest,
             dry_run=not apply,
             project_context=create_ctx,
-            legacy_render=legacy_render,
-            repo_root=repo_root,
+            actor={"tool": "aw prompts new"},
         )
     except ValueError as exc:
         msg = str(exc)
         prefix = "" if msg.startswith("aw prompts new:") else "aw prompts new: "
         return _refuse(f"{prefix}{msg}")
-    rendered = preview.text
+    rendered = preview["text"]
 
     data = {
         "path": str(dest),

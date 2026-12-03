@@ -1,10 +1,9 @@
+---
+subject: tl2b2r
+subject_type: ipd
+---
+<!-- aw-managed: review metadata lives in .aw/records/meta/tl2b2r.jsonl; use aw show tl2b2r; agents read .aw/AGENT_QUICKSTART.md -->
 # Review findings: plan tl2b2r
-
-- Subject-Id: tl2b2r
-- Subject-Type: ipd
-- Reviewed-At: 2026-09-28
-- Reviewer: opencode/its_direct/pt3-claude-opus-5-1m-us
-- Verdict: APPROVE WITH REVISIONS APPLIED
 
 ## Round 1
 

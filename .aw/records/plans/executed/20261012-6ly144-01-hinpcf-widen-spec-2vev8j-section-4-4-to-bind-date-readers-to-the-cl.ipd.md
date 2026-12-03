@@ -1,30 +1,17 @@
+---
+id: hinpcf
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/hinpcf.jsonl; use `aw show hinpcf`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Widen spec 2vev8j Section 4.4 to bind date READERS to the clock of the value they compare against
 
-- Date: 2026-10-12
-- Kind: child
-- Concern: Spec `2vev8j` Section 4.4 ("One timezone for every writer") binds only WRITERS ("Every writer, tool and human-facing helper alike, records UTC; local time is a RENDER-TIME concern only"). It says nothing about code that COMPARES a stored date against "today", so the reader rule that executed plan `840y6i` had to derive (a reader must use the clock of the value it compares against) lives only in that plan's prose (`840y6i` OQ-01, F-07, E-04 table). That gap is not hypothetical: `840y6i` F-01 measured TEN live artifacts carrying two contradictory staleness verdicts at the same instant because `attention._age_marker` compared a UTC history date against a local `date.today()`, and its own review (PR-001) caught a near-miss in the opposite direction, where the obvious "unify every reader onto UTC" reading would have put a mixed-clock error into the `workflow_artifacts_prune` DELETION planner. The literal 4.4 sentence "local time is a RENDER-TIME concern only" reads as license for exactly that mistake, because the three correctly-LOCAL readers (`plans_archive._age_days`, `research_archive._age_days`, `workflow_artifacts_prune._calculate_run_age`) compare against values `DECISIONS.md` D55 rules LOCAL. Backlog `6ly144` (raised as `840y6i` OQ-02) asks whether the contract should state the invariant once.
-- Scope: IN: re-derive the census of every date-comparing READER in `agent_workflows/` with its stored operand's clock, so the amendment is written against the tree as it is at execution and not against `840y6i`'s 2026-10-02 snapshot; add one behavioral test module asserting the invariant on the four known readers under two always-skewed timezones, including a negative control proving the test can see a mixed-clock pairing; amend spec `2vev8j` Section 4.4 by APPENDING a reader paragraph (the heading and the existing writer sentence are left byte-unchanged, because three test modules quote the heading text "One timezone for every writer" and others cite "2vev8j 4.4"); record the amendment in the spec's `## Workflow history` with `aw specs note`. OUT, each with a reason under "Deferred": converting or otherwise editing any reader or writer (none is wrong at authoring, measured below); `DECISIONS.md` D55 (its scope is human-facing NAMES and needs no change for readers to follow it); re-approving the spec or writing any approval attestation; the per-artifact journal migration the spec itself specifies; closing the backlog item (the runner sets `graduated`).
-- Scope-Paths: .aw/records/specs/approved/20260908-2vev8j-01-2vev8j-artifact-metadata-storage.spec.md, tests/test_date_reader_clock_parity.py, .aw/records/plans/pending/20261012-6ly144-01-hinpcf-widen-spec-2vev8j-section-4-4-to-bind-date-readers-to-the-cl.ipd.md
-- Item-Dependencies: none
-- Status: executed
-- Readiness: go-pending-approval
-- Work-Kind: followup
-- Priority: low
-- From-Backlog: 6ly144
-- From-Spec: 2vev8j
-- Set: 6ly144
-- Order: 1
-- Highest E allocated: 04
-- Author: opencode its_direct/pt3-claude-opus-5.5-1m-us
-- Id: hinpcf
+## Concern
 
-## Workflow history
-- 2026-10-13 executed (aw agy run model=Gemini-3.8-Flash-High): aw agy run self-finalize: hinpcf verified (set 6ly144, attempt 1).
-- 2026-10-12 approved (aw set): status set to approved
-- 2026-10-12 reviewed (aw set): /plan-review (opencode/its_direct/pt3-claude-opus-5.5-1m-us): APPROVE WITH REVISIONS APPLIED; PR-001, PR-002, PR-003, PR-004, PR-005
+Spec `2vev8j` Section 4.4 ("One timezone for every writer") binds only WRITERS ("Every writer, tool and human-facing helper alike, records UTC; local time is a RENDER-TIME concern only"). It says nothing about code that COMPARES a stored date against "today", so the reader rule that executed plan `840y6i` had to derive (a reader must use the clock of the value it compares against) lives only in that plan's prose (`840y6i` OQ-01, F-07, E-04 table). That gap is not hypothetical: `840y6i` F-01 measured TEN live artifacts carrying two contradictory staleness verdicts at the same instant because `attention._age_marker` compared a UTC history date against a local `date.today()`, and its own review (PR-001) caught a near-miss in the opposite direction, where the obvious "unify every reader onto UTC" reading would have put a mixed-clock error into the `workflow_artifacts_prune` DELETION planner. The literal 4.4 sentence "local time is a RENDER-TIME concern only" reads as license for exactly that mistake, because the three correctly-LOCAL readers (`plans_archive._age_days`, `research_archive._age_days`, `workflow_artifacts_prune._calculate_run_age`) compare against values `DECISIONS.md` D55 rules LOCAL. Backlog `6ly144` (raised as `840y6i` OQ-02) asks whether the contract should state the invariant once.
 
-- 2026-10-12 draft (opencode its_direct/pt3-claude-opus-5.5-1m-us): created.
-- 2026-10-12 to-review (opencode its_direct/pt3-claude-opus-5.5-1m-us): authored from backlog `6ly144` (OQ-02 of executed `840y6i`). The item is a CONTRACT-WORDING question, so this plan PROPOSES a concrete amendment and the maintainer's approval of this plan is the ruling; declining it means retiring the plan to `not-executed`, which leaves today's correct code untouched. Measured at authoring in this lane: under `TZ=XXX-24` a just-minted LOCAL date `20261013` gives `plans_archive._age_days`=0.0 and `research_archive._age_days`=0.0, and the UTC history date `2026-10-12` gives `attention._age_marker`='' (recent), while the MIXED pairing (local today minus UTC history date) is 1 day; under `TZ=XXX+23:59` the mixed pairing is -1 day. So every known reader already matches its operand's clock and the amendment codifies rather than changes behavior. No pending plan scopes the spec file (grep of `.aw/records/plans/pending/` for the spec path: only this plan). Backlog item carries no `- Blocks-Release:`; none is invented.
+## Scope
+
+IN: re-derive the census of every date-comparing READER in `agent_workflows/` with its stored operand's clock, so the amendment is written against the tree as it is at execution and not against `840y6i`'s 2026-10-02 snapshot; add one behavioral test module asserting the invariant on the four known readers under two always-skewed timezones, including a negative control proving the test can see a mixed-clock pairing; amend spec `2vev8j` Section 4.4 by APPENDING a reader paragraph (the heading and the existing writer sentence are left byte-unchanged, because three test modules quote the heading text "One timezone for every writer" and others cite "2vev8j 4.4"); record the amendment in the spec's `## Workflow history` with `aw specs note`. OUT, each with a reason under "Deferred": converting or otherwise editing any reader or writer (none is wrong at authoring, measured below); `DECISIONS.md` D55 (its scope is human-facing NAMES and needs no change for readers to follow it); re-approving the spec or writing any approval attestation; the per-artifact journal migration the spec itself specifies; closing the backlog item (the runner sets `graduated`).
 
 ## Goal
 

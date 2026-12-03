@@ -1,29 +1,17 @@
+---
+id: 1z19cn
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/1z19cn.jsonl; use `aw show 1z19cn`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Restore behavioral coverage for benchmark ablation cell key and metric and gate to_dict payloads
 
-- Date: 2026-10-23
-- Kind: child
-- Concern: Residual backlog item `nzc6dm` (Set `trimgap`, groups 26, 28 and 29 of the `wo21z5` `## Filing plan`, remedy "investigate probe") carries three benchmark keys whose `wo21z5` verdict was `unprovable` ("control survived"): `benchmark_ablations.AblationTrialSpec.cell_key`, `benchmark_metrics.MetricSummary.to_dict` and `benchmark_thresholds.GateEvaluationResult.to_dict`, all with operator `return-none`. Re-measured at authoring HEAD `6c0a6b72a` (F-01, F-02): none of the three is reached by the routine core tier at all, and a `return-none` mutant of each SURVIVES the whole surviving non-core file that reaches it (`tests/test_benchmark_runners_reports.py`). So the probe IS applicable (the operator applies and the mutation changes the returned value, F-03); the gap is that no test anywhere asserts on what these three return.
-- Scope: Add ONE new core-marked test module, `tests/test_benchmark_residual_payloads.py`, that calls the three keys through their public objects (`AblationScheduler.generate_schedule` and `AblationTrialSpec`, `compute_aggregate_metrics`, `GateEvaluationResult`) and asserts on the returned tuple and dicts, then probes each key under the core selection. EXCLUDES any production-code change; EXCLUDES the other benchmark keys owned by sibling items (`BenchmarkManifest.to_dict` is guarded by core, F-01 of plan `e6lq6y`; the digest keys are owned by plan `ya0h23`; `TrialResult.to_dict` and `RunnerAdapter.adapter_digest` belong to backlog `l9ssp6`).
-- Scope-Paths: tests/test_benchmark_residual_payloads.py
-- Item-Dependencies: none
-- Status: executed
-- Readiness: go-pending-approval
-- Work-Kind: chore
-- Priority: low
-- From-Backlog: nzc6dm
-- Set: trimgap
-- Order: 29
-- Highest E allocated: 05
-- Author: opencode
-- Id: 1z19cn
+## Concern
 
-## Workflow history
-- 2026-10-24 executed (aw agy run model=Gemini-3.8-Flash-High): aw agy run self-finalize: 1z19cn verified (set trimgap, attempt 1).
-- 2026-10-24 approved (aw set): status set to approved
-- 2026-10-23 reviewed (aw set): /plan-review (opencode/uri/its_direct/pt3-claude-opus-5.5-1m-us): APPROVE WITH REVISIONS APPLIED; PR-001..PR-003 fixed (execution contract, E-04 commit/parent recorded, two-architectures-per-cell assertion); F-03/F-04 reproduced at 72da75876
+Residual backlog item `nzc6dm` (Set `trimgap`, groups 26, 28 and 29 of the `wo21z5` `## Filing plan`, remedy "investigate probe") carries three benchmark keys whose `wo21z5` verdict was `unprovable` ("control survived"): `benchmark_ablations.AblationTrialSpec.cell_key`, `benchmark_metrics.MetricSummary.to_dict` and `benchmark_thresholds.GateEvaluationResult.to_dict`, all with operator `return-none`. Re-measured at authoring HEAD `6c0a6b72a` (F-01, F-02): none of the three is reached by the routine core tier at all, and a `return-none` mutant of each SURVIVES the whole surviving non-core file that reaches it (`tests/test_benchmark_runners_reports.py`). So the probe IS applicable (the operator applies and the mutation changes the returned value, F-03); the gap is that no test anywhere asserts on what these three return.
 
-- 2026-10-23 to-review (opencode): authored from backlog `nzc6dm` (groups 26, 28, 29). Measured core reach at HEAD `6c0a6b72a` (all three unreached) and probed all three against their surviving non-core file (all `survived`) before writing expected outcomes.
-- 2026-10-23 draft (opencode): created.
+## Scope
+
+Add ONE new core-marked test module, `tests/test_benchmark_residual_payloads.py`, that calls the three keys through their public objects (`AblationScheduler.generate_schedule` and `AblationTrialSpec`, `compute_aggregate_metrics`, `GateEvaluationResult`) and asserts on the returned tuple and dicts, then probes each key under the core selection. EXCLUDES any production-code change; EXCLUDES the other benchmark keys owned by sibling items (`BenchmarkManifest.to_dict` is guarded by core, F-01 of plan `e6lq6y`; the digest keys are owned by plan `ya0h23`; `TrialResult.to_dict` and `RunnerAdapter.adapter_digest` belong to backlog `l9ssp6`).
 
 ## Goal
 

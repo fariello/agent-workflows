@@ -1,11 +1,13 @@
+---
+subject: bxx9af
+subject_type: ipd
+---
+<!-- aw-managed: review metadata lives in .aw/records/meta/bxx9af.jsonl; use aw show bxx9af; agents read .aw/AGENT_QUICKSTART.md -->
 # Review: consume the verifier evidence the runner already asks for, child bxx9af (Set runverdict)
 
-- Subject-Id: bxx9af
-- Subject-Type: ipd
-- Reviewed-At: 2026-09-09
-- Reviewer: opencode its_direct/pt3-claude-opus-5-1m-us
-- Verdict: APPROVE WITH REVISIONS APPLIED
-- Readiness: go-pending-approval
+## Readiness
+
+go-pending-approval
 
 ## Round 1
 

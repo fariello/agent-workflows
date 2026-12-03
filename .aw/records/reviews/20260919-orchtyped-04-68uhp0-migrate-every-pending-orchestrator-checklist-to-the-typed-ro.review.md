@@ -1,10 +1,9 @@
+---
+subject: 68uhp0
+subject_type: ipd
+---
+<!-- aw-managed: review metadata lives in .aw/records/meta/68uhp0.jsonl; use aw show 68uhp0; agents read .aw/AGENT_QUICKSTART.md -->
 # Review findings: plan 68uhp0
-
-- Subject-Id: 68uhp0
-- Subject-Type: ipd
-- Reviewed-At: 2026-09-19
-- Reviewer: opencode/its_direct-pt3-claude-opus-5-1m-us
-- Verdict: APPROVE WITH REVISIONS APPLIED
 
 ## Round 1
 

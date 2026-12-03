@@ -1,10 +1,9 @@
+---
+subject: 0i4fkt
+subject_type: ipd
+---
+<!-- aw-managed: review metadata lives in .aw/records/meta/0i4fkt.jsonl; use aw show 0i4fkt; agents read .aw/AGENT_QUICKSTART.md -->
 # Review: Five small cleanups: runner parser seam, stale runner comment, tracked-tree reachability test, backlog CI gate, and relocation note
-
-- Subject-Id: 0i4fkt
-- Subject-Type: ipd
-- Reviewed-At: 2026-09-25
-- Reviewer: opencode its_direct/pt3-claude-opus-5-1m-us
-- Verdict: APPROVE WITH REVISIONS APPLIED
 
 ## Round 1
 

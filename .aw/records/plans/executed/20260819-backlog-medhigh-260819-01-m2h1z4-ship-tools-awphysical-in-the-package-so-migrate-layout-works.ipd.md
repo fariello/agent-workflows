@@ -1,21 +1,17 @@
+---
+id: m2h1z4
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/m2h1z4.jsonl; use `aw show m2h1z4`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: ship tools.awphysical in the package so migrate-layout works when pip-installed
 
-- Date: 2026-08-19
-- Concern: `agent_workflows.layout_migration` (line 30) and `cli.py` `_run_migrate_layout` (import at cli.py:4505 as of review; the plan targets this import by content, not line number) do `from tools.awphysical import aw_layout_inventory`, but the wheel ships `packages = ["agent_workflows"]` only (pyproject.toml:67) - `tools/` is not packaged and is not even a package (no `__init__.py`). So in a pip-installed repo `import agent_workflows.layout_migration` raises `ModuleNotFoundError: No module named 'tools'`, and `aw migrate-layout` + the install-time migration are DEAD. Proven in a clean installed wheel during the awuntrackedfix review. Backlog: revnjq.
-- Scope: move `aw_layout_inventory.py` into the shipped `agent_workflows/` package and repoint the two shipped importers + the tests; keep a thin re-export shim at `tools/awphysical/aw_layout_inventory.py` for any source-side `tools.` caller. No behavior change to the inventory logic. Close backlog revnjq.
-- Kind: child
-- Status: executed
-- Set: backlog-medhigh-260819
-- Order: 1
-- Highest E allocated: 03
-- Author: opencode (its_direct/pt3-claude-opus-4.8-1m-us)
-- Id: m2h1z4
+## Concern
 
-## Workflow history
+`agent_workflows.layout_migration` (line 30) and `cli.py` `_run_migrate_layout` (import at cli.py:4505 as of review; the plan targets this import by content, not line number) do `from tools.awphysical import aw_layout_inventory`, but the wheel ships `packages = ["agent_workflows"]` only (pyproject.toml:67) - `tools/` is not packaged and is not even a package (no `__init__.py`). So in a pip-installed repo `import agent_workflows.layout_migration` raises `ModuleNotFoundError: No module named 'tools'`, and `aw migrate-layout` + the install-time migration are DEAD. Proven in a clean installed wheel during the awuntrackedfix review. Backlog: revnjq.
 
-- 2026-08-19 executed (agy_run.py Gemini 3.7 + opencode independent-validate): E-01..E-03 performed; agy moved layout_inventory into the package + repointed importers + repointed tests + added a packaging installed-wheel test + closed revnjq. opencode INDEPENDENTLY verified: imports clean, zero `from tools` in shipped importers, installed-wheel import of layout_migration has NO ModuleNotFoundError: tools, full serial suite 1181 passed 1 skipped, revnjq done. Committed by agy at 5ea4eef.
-- 2026-08-19 draft (opencode (its_direct/pt3-claude-opus-4.8-1m-us)): created - move the unshipped tools.awphysical.aw_layout_inventory into the package so migrate-layout works when pip-installed (revnjq).
-- 2026-08-19 /plan-review (opencode (its_direct/pt3-claude-opus-4.8-1m-us)): APPROVE WITH REVISIONS APPLIED; PR-01-1 status->to-review, PR-01-2 stale cli.py:4461 anchor corrected to :4505 / find-by-content, PR-01-3 canonical serial-runner note. Anchors verified against the tree (layout_migration.py:30, cli.py:4505, pyproject.toml:67, tools/ no __init__, 5 symbols present). GO - PENDING HUMAN APPROVAL.
+## Scope
+
+move `aw_layout_inventory.py` into the shipped `agent_workflows/` package and repoint the two shipped importers + the tests; keep a thin re-export shim at `tools/awphysical/aw_layout_inventory.py` for any source-side `tools.` caller. No behavior change to the inventory logic. Close backlog revnjq.
 
 ## Goal
 

@@ -1,13 +1,11 @@
-- Id: n8akr5
-- Status: done
-- Set: n8akr5
-- Priority: medium
-- Work-Kind: bug
-- Summary: migrate test_orchestrator_probe BothHostsActuallyRefuse fixtures to typed orchestrator row grammar
+---
+id: n8akr5
+status: done
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/n8akr5.jsonl; use `aw show n8akr5`; agents read .aw/AGENT_QUICKSTART.md -->
+## Summary
 
-## Workflow history
-- 2026-09-25 done (aw set): OBSOLETE at 877545fc, closed during graduate-top10 triage: fixed by b165ba2d; file later removed in 19313eed
-- 2026-09-24 created (aw backlog): migrate test_orchestrator_probe BothHostsActuallyRefuse fixtures to typed orchestrator row grammar
+migrate test_orchestrator_probe BothHostsActuallyRefuse fixtures to typed orchestrator row grammar
 
 ## Problem
 

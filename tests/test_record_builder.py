@@ -86,7 +86,7 @@ class RecordBuilderRoundTripTests(unittest.TestCase):
             self.assertEqual(st.status, "approved")
             self.assertEqual(st.set_id, "rtset")
             self.assertEqual(st.order_nn, 2)
-            self.assertEqual(st.title, "IPD: Round Trip Plan")
+            self.assertEqual(st.title, "Round Trip Plan")
             self.assertEqual(st.short_description, "Plan round trip")
             self.assertEqual(st.fields["plan_role"], "child")
             self.assertEqual(st.fields["author"], "alice")
@@ -128,7 +128,7 @@ class RecordBuilderRoundTripTests(unittest.TestCase):
             self.assertEqual(st.status, "to-review")
             self.assertEqual(st.set_id, "rtset")
             self.assertEqual(st.order_nn, 3)
-            self.assertEqual(st.title, "Spec: Round Trip Spec")
+            self.assertEqual(st.title, "Round Trip Spec")
             self.assertEqual(st.short_description, "Spec round trip")
             self.assertEqual(st.fields["author"], "bob")
             self.assertEqual(st.fields["priority"], "high")
@@ -155,12 +155,13 @@ class RecordBuilderRoundTripTests(unittest.TestCase):
                 short_description="Backlog short desc",
             )
             self.assertTrue(Path(dest).is_file())
+            self.assertIn("-04-b10001-", Path(dest).name)
             st = _meta.read("b10001", project_context=_meta.legacy_context(repo))
             self.assertEqual(st.id6, "b10001")
             self.assertEqual(st.type, "backlog")
             self.assertEqual(st.status, "blocked")
             self.assertEqual(st.set_id, "rtset")
-            self.assertEqual(st.order_nn, 4)
+            self.assertIsNone(st.order_nn)
             self.assertEqual(st.short_description, "Backlog short desc")
             self.assertEqual(st.fields["summary"], "Backlog round trip summary")
             self.assertEqual(st.fields["priority"], "high")
@@ -193,9 +194,10 @@ class RecordBuilderRoundTripTests(unittest.TestCase):
             parsed_name, name_err = _research_contract.parse_name(dest_path.name)
             self.assertIsNone(name_err)
             self.assertIsNotNone(parsed_name)
-            fm = _meta.front_matter_mapping(dest_path.read_text(encoding="utf-8"))
-            self.assertIsNotNone(fm)
-            self.assertEqual(_research_contract.validate_frontmatter(fm), [])
+            mirror = _meta.parse_artifact_mirror(
+                dest_path.read_text(encoding="utf-8"), allow_statusless=True
+            )
+            self.assertEqual(mirror, {"id": "q10001", "status": "active"})
 
             st = _meta.read("q10001", project_context=_meta.legacy_context(repo))
             self.assertEqual(st.id6, "q10001")
@@ -211,7 +213,7 @@ class RecordBuilderRoundTripTests(unittest.TestCase):
             self.assertEqual(st.fields["summary"], "Research round trip summary")
             self.assertEqual(st.fields["consumed_by"], [])
             self.assertEqual(st.fields["priority"], "medium")
-            self.assertEqual(st.fields["topic"], "[topic-alpha]")
+            self.assertEqual(st.fields["topic"], ["topic-alpha"])
 
     def test_round_trip_release(self) -> None:
         with tempfile.TemporaryDirectory() as td:
@@ -293,6 +295,7 @@ class RecordBuilderRoundTripTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as td:
             repo = _fresh_records_repo(Path(td) / "repo")
             rb = RecordBuilder(repo)
+            rb.plan(id6="p10001", set="rtset", order=1, status="to-review")
             rounds = [
                 {
                     "number": 1,
@@ -334,12 +337,10 @@ class RecordBuilderRoundTripTests(unittest.TestCase):
             dest_path = Path(dest)
             self.assertTrue(dest_path.is_file())
             text = dest_path.read_text(encoding="utf-8")
-            doc = _review_findings.parse_review_text(text)
-            self.assertEqual(doc.subject_id, "p10001")
+            mirror = _meta.parse_review_mirror(text)
+            self.assertEqual(mirror, {"subject": "p10001", "subject_type": "ipd"})
+            doc = _review_findings.parse_review_file(dest_path)
             self.assertEqual(doc.subject_type, "ipd")
-            self.assertEqual(doc.reviewed_at, "2026-08-24")
-            self.assertEqual(doc.reviewer, "opencode/test-model")
-            self.assertEqual(doc.verdict, "APPROVE WITH REVISIONS APPLIED")
             self.assertEqual(len(doc.rounds), 1)
             self.assertEqual(doc.rounds[0].number, 1)
             self.assertEqual(len(doc.rounds[0].findings), 1)
@@ -347,6 +348,65 @@ class RecordBuilderRoundTripTests(unittest.TestCase):
             self.assertEqual(doc.rounds[0].findings[0].decision, "fixed")
             self.assertEqual(len(doc.rounds[0].decisions), 1)
             self.assertEqual(doc.rounds[0].decisions[0].id, "D-01")
+            # Review events live in the subject's log; no separate review log exists.
+            meta_logs = sorted(
+                p.name for p in (repo / ".aw" / "records" / "meta").glob("*.jsonl")
+            )
+            self.assertEqual(meta_logs, ["p10001.jsonl"])
+            hist = _meta.history("p10001", project_context=_meta.legacy_context(repo))
+            rev_events = [ev for ev in hist if ev.get("op") == "review"]
+            self.assertEqual(len(rev_events), 1)
+            self.assertEqual(rev_events[0]["round"], 1)
+            self.assertEqual(rev_events[0]["review_kind"], "gate")
+            self.assertEqual(rev_events[0]["observed_day"], "2026-08-24")
+            self.assertEqual(rev_events[0]["reviewer"], "opencode/test-model")
+            self.assertEqual(rev_events[0]["verdict"], "APPROVE WITH REVISIONS APPLIED")
+
+    def test_materialize_accepts_repo_relative_and_records_relative_destinations(
+        self,
+    ) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            repo = _fresh_records_repo(Path(td) / "repo")
+            rb = RecordBuilder(repo)
+            ctx = _meta.legacy_context(repo)
+
+            # Repo-relative path (F-02 example form: starts with .aw/records/)
+            p_repo_rel = rb.materialize(
+                id6="m10001",
+                record_type="ipd",
+                destination=".aw/records/plans/pending/20260824-s-01-m10001-demo.ipd.md",
+                fields={"status": "draft", "title": "Repo Rel Demo"},
+                body="# IPD: Repo Rel Demo\n",
+            )
+            self.assertEqual(
+                p_repo_rel.relative_to(repo).as_posix(),
+                ".aw/records/plans/pending/20260824-s-01-m10001-demo.ipd.md",
+            )
+            self.assertTrue(p_repo_rel.is_file())
+            self.assertTrue(
+                (repo / ".aw" / "records" / "meta" / "m10001.jsonl").is_file()
+            )
+            st1 = _meta.read("m10001", project_context=ctx)
+            self.assertEqual(st1.title, "Repo Rel Demo")
+            self.assertEqual(st1.status, "draft")
+
+            # Records-root-relative path (e.g. plans/pending/...)
+            p_rec_rel = rb.materialize(
+                "ipd",
+                id6="m10002",
+                destination="plans/pending/20260824-s-02-m10002-demo.ipd.md",
+                fields={"status": "draft", "title": "Records Rel Demo"},
+                body="# IPD: Records Rel Demo\n",
+                raw_fields={"Priority": "bogus"},
+            )
+            self.assertEqual(
+                p_rec_rel.relative_to(repo).as_posix(),
+                ".aw/records/plans/pending/20260824-s-02-m10002-demo.ipd.md",
+            )
+            self.assertTrue(p_rec_rel.is_file())
+            st2 = _meta.read("m10002", project_context=ctx)
+            self.assertEqual(st2.title, "Records Rel Demo")
+            self.assertEqual(st2.fields["priority"], "bogus")
 
 
 class RecordBuilderLintAndRefusalTests(unittest.TestCase):
@@ -366,8 +426,19 @@ class RecordBuilderLintAndRefusalTests(unittest.TestCase):
             self.assertEqual(res.disposition, "conforming")
             self.assertTrue(res.passing)
 
+            # Under the F-02 log-format contract, ready_plan_text() returns the 2-key
+            # YAML mirror, banner, and skeleton body; in-memory lint_text pairs it with
+            # its log State and review history.
+            ready_text = support.ready_plan_text(plan_id="p20001")
+            mirror = _meta.parse_artifact_mirror(ready_text)
+            self.assertEqual(mirror, {"id": "p20001", "status": "approved"})
+            ctx = _meta.legacy_context(repo)
+            st = _meta.read("p20001", project_context=ctx)
             text_res = _ipd_lint.lint_text(
-                support.ready_plan_text(), checkpoint="pre-execution"
+                ready_text,
+                checkpoint="pre-execution",
+                state=st,
+                _history_loader=lambda: _meta.history("p20001", project_context=ctx),
             )
             self.assertEqual(text_res.disposition, "conforming")
             self.assertTrue(text_res.passing)

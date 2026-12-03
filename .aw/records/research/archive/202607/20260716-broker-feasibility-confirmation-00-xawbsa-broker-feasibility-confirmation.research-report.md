@@ -1,22 +1,18 @@
 ---
 id: xawbsa
-created: 20260716
-set: broker-feasibility-confirmation
-order: 00
-topic: []
-model:
-kind: research-report
 status: archive
-outcome: informational
-summary: Migrated from 20260716-broker-feasibility-confirmation-00-xawbsa-broker-feasibility-confirmation.research-report.md.
-consumed-by: []
 ---
+<!-- aw-managed: metadata lives in .aw/records/meta/xawbsa.jsonl; use `aw show xawbsa`; agents read .aw/AGENT_QUICKSTART.md -->
 # Broker feasibility: confirmation of open questions (follow-up)
 
 Status: research note (authored, verified live and by source-grounded consult)
 Date: 2026-07-16
 Author: agent-workflows session (opencode)
 Scope: closes the "open scope questions still to resolve" in `20260714-same-box-agent-wakeup-mechanisms-00-j2000q-same-box-agent-wakeup-mechanisms.research-report.md` with confirmed facts, so IPD 2 (the payload-blind broker) can be drafted on verified ground. Read that note first; this only records what changed from "open" to "confirmed."
+
+## Summary
+
+Migrated from 20260716-broker-feasibility-confirmation-00-xawbsa-broker-feasibility-confirmation.research-report.md.
 
 ## What this note settles
 

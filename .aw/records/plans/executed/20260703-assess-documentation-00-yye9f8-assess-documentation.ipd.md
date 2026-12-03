@@ -1,15 +1,23 @@
+---
+id: yye9f8
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/yye9f8.jsonl; use `aw show yye9f8`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Assess documentation - repository written docs for agent-workflows
 
-- Date: 2026-07-03
-- Concern: documentation (repository written docs: README, ARCHITECTURE, DECISIONS,
-  CONTRIBUTING, AGENTS, index.md, release-review MANIFEST/README)
-- Scope: whole repository's written documentation (not the workflow instruction bodies
-  themselves, which are the framework's "product")
-- Status: EXECUTED 2026-07-03 (approved by user; reviewed via plan-review). Steps 1-2 applied to release-review/MANIFEST.md and validated (every Files-table row exists; MANIFEST.md now listed; plan-review.md row removed; drift-prone assess enumeration replaced with a pointer to index.md). D3-D5 were already resolved by the README rewrite.
-- Author: assess-documentation workflow (agent)
-- Id: yye9f8
-- Set: assess-documentation (assess documentation)
-- Order: 0
+## Concern
+
+documentation (repository written docs: README, ARCHITECTURE, DECISIONS,
+CONTRIBUTING, AGENTS, index.md, release-review MANIFEST/README)
+
+## Scope
+
+whole repository's written documentation (not the workflow instruction bodies
+themselves, which are the framework's "product")
+
+## Status-Note
+
+2026-07-03 (approved by user; reviewed via plan-review). Steps 1-2 applied to release-review/MANIFEST.md and validated (every Files-table row exists; MANIFEST.md now listed; plan-review.md row removed; drift-prone assess enumeration replaced with a pointer to index.md). D3-D5 were already resolved by the README rewrite.
 
 ## Goal
 

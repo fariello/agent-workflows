@@ -1,63 +1,27 @@
+---
+id: z0416p
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/z0416p.jsonl; use `aw show z0416p`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Assess documentation - CHANGELOG version-scoping + post-session doc accuracy
 
-- Date: 2026-07-15
-- Concern: documentation (lens: `documentation`), with a CHANGELOG + version-scoping PRIMARY emphasis and
-  a full-docs-surface accuracy pass SECONDARY. Driven by: this session executed six IPDs (D79-D84) and
-  the durable/specialized docs (DECISIONS, CHANGELOG bullets, workflow bodies, plans README) captured
-  them well, but the CHANGELOG mis-scopes new features as a patch, and several SECONDARY discoverability
-  surfaces (TODO, top-level README/ARCHITECTURE/AGENTS, the generated STATUS/AGENTS artifacts) did not
-  catch up. Assessed with the framework itself as the subject (its own docs are the product here).
-- Scope: authored docs only - CHANGELOG.md (primary), TODO.md, README.md, ARCHITECTURE.md, CONTRIBUTING.md,
-  the repo's own AGENTS.md block, `.agents/README.md`; plus two REGENERATED artifacts (`.agents/plans/STATUS.md`
-  via `aw plans --write-index`, and this repo's `AGENTS.md` block via `aw install .`). NO product code
-  change. NO change to the versioning MECHANISM (git-tag-driven / bake-then-tag) - only CHANGELOG content
-  re-scoping. The version-scoping is a release-scoping RECOMMENDATION the human decides at approval (or
-  defers to release-review Section 8).
-- Status: executed
-- Approval: approved by Gabriele 2026-07-15 (interactive). OQ1 resolved: ACCEPT the 1.2.1/1.3.0 re-scope
-  now (move D80/D81/D82 features to 1.3.0). OQ2 resolved: keep D79's `aw plan-names` bucket line in 1.2.1
-  as a bug fix. OQ3: concise pointer for F5 (no fuller section).
-- Author: opencode (its_direct/pt3-claude-opus-4.8-1m-us)
-- Id: z0416p
-- Set: assess-documentation (assess documentation)
-- Order: 0
+## Concern
 
-## Workflow history
+documentation (lens: `documentation`), with a CHANGELOG + version-scoping PRIMARY emphasis and
+a full-docs-surface accuracy pass SECONDARY. Driven by: this session executed six IPDs (D79-D84) and
+the durable/specialized docs (DECISIONS, CHANGELOG bullets, workflow bodies, plans README) captured
+them well, but the CHANGELOG mis-scopes new features as a patch, and several SECONDARY discoverability
+surfaces (TODO, top-level README/ARCHITECTURE/AGENTS, the generated STATUS/AGENTS artifacts) did not
+catch up. Assessed with the framework itself as the subject (its own docs are the product here).
 
-- 2026-07-15 /assess documentation (its_direct/pt3-claude-opus-4.8-1m-us): assessed; proposed 8 changes.
-  Run with the framework as the subject and a CHANGELOG-primary emphasis, using two parallel read-only
-  audit lanes (dogfooding D84: lane 1 CHANGELOG/versioning, lane 2 broader docs), coordinator synthesized.
-  The two highest-severity findings (CHANGELOG mis-scoping; TODO calling comms "on trial") were
-  independently re-verified against source before filing.
-- 2026-07-15 /plan-review (its_direct/pt3-claude-opus-4.8-1m-us): APPROVE WITH REVISIONS APPLIED
-  (self-review of the assess output, applied with extra skepticism). Independently re-verified all 8
-  findings against current source (F5 zero comms mentions in README/ARCHITECTURE; F6 CONTRIBUTING:54
-  module list; F7 ARCHITECTURE test inventory; F8 .agents/README.md children; F1-F4 earlier) - all
-  accurate. Findings: PR-004 (HIGH) the F3 fix as written (`aw install .`) triggers a "would DOWNGRADE"
-  warning in this repo (VERSION 1.2.1 vs installed dev build) and re-syncs the whole framework (verified
-  by dry-run); changed F3 to regenerate ONLY the block via `engine.update_agents_pointer` with a
-  STOP-and-report guard. PR-001 (MEDIUM) STATUS.md (F4) must regenerate LAST, after this IPD's git-mv to
-  executed/, or it re-lists this IPD as pending; added an explicit commit/move ORDER to the gate. PR-002
-  (MEDIUM) scoped the AGENTS-block regeneration to avoid an unexpected broad diff. PR-003 (LOW) noted 8
-  findings map to 7 proposed-change steps (F6/F7/F8 combined). Verified the current block lacks "check
-  your inbox" while the generator includes it (so the fix is warranted). OQ1 (accept re-scope now vs
-  defer) and OQ2 (F1c bucket) are release-scoping decisions left for the approver with leans, not
-  guessed. No unfixed BLOCKER/HIGH. Status -> reviewed (awaits human sign-off).
-- 2026-07-15 approved by Gabriele (interactive; OQ1 accept re-scope now, OQ2 keep bucket line in 1.2.1,
-  OQ3 concise F5 pointer), then EXECUTED (its_direct/pt3-claude-opus-4.8-1m-us). F1: CHANGELOG re-scoped -
-  moved the comms (D81), Set/Order (D82), and readiness-vocab (D80) feature bullets from 1.2.1 into
-  1.3.0; split D79's `aw plan-names` bucket fix into its own 1.2.1 bug-fix bullet and made the rest of the
-  docs pass documentation-only; revised the 1.3.0 header/note. F2: TODO updated (comms formalized in D81;
-  repointed to the canonical spec `20260715-1722-01`; dropped the "on trial/gated" framing while keeping
-  trust-tiers/provenance/`aw comms` as open follow-ups). F5: surfaced `.agents/comms/` in ARCHITECTURE
-  (new subsection + repo-tree line) and README. F6/F7/F8: CONTRIBUTING module list (+comms/plans/
-  pypi_links), ARCHITECTURE test inventory (+comms/plans-board tests), `.agents/README.md` (+docs/comms
-  bullets). F3: regenerated ONLY this repo's AGENTS block via `engine.update_agents_pointer` (NOT
-  `aw install .`) - verified the sole file changed was AGENTS.md and it now carries the "check your
-  inbox" clause; no downgrade warning, no broad re-sync. VALIDATION (actual): `python -m pytest -q` ->
-  "254 passed, 1 skipped in 56.12s"; greps confirmed (features in 1.3.0; 0 "on trial"/"gated" in TODO;
-  AGENTS clause present; 0 em/en dashes). Committed doc edits + AGENTS block (76145c0). F4 (STATUS.md
-  regen) done LAST, after this git-mv, per the reviewed ordering. Status -> executed.
+## Scope
+
+authored docs only - CHANGELOG.md (primary), TODO.md, README.md, ARCHITECTURE.md, CONTRIBUTING.md,
+the repo's own AGENTS.md block, `.agents/README.md`; plus two REGENERATED artifacts (`.agents/plans/STATUS.md`
+via `aw plans --write-index`, and this repo's `AGENTS.md` block via `aw install .`). NO product code
+change. NO change to the versioning MECHANISM (git-tag-driven / bake-then-tag) - only CHANGELOG content
+re-scoping. The version-scoping is a release-scoping RECOMMENDATION the human decides at approval (or
+defers to release-review Section 8).
 
 ## Project conventions discovered (Step 0)
 

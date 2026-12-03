@@ -1,15 +1,11 @@
-- Id: dthgoi
-- Status: open
-- Blocks-Release: next
-- Set: tabcomp
-- Priority: high
-- Work-Kind: bug
-- Summary: aw completion install: verify shell loader prerequisites and guide activation
+---
+id: dthgoi
+status: open
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/dthgoi.jsonl; use `aw show dthgoi`; agents read .aw/AGENT_QUICKSTART.md -->
+## Summary
 
-## Workflow history
-- 2026-11-09 note (aw backlog): proofread per the technical writing standard (spec ecmw83 R-08); meaning unchanged
-- 2026-10-24 open (aw set): status set to open
-- 2026-10-23 created (aw backlog): aw completion install: verify shell loader prerequisites and guide activation
+aw completion install: verify shell loader prerequisites and guide activation
 
 ### Problem Statement
 

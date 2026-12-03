@@ -1,11 +1,9 @@
+---
+subject: prj0vm
+subject_type: ipd
+---
+<!-- aw-managed: review metadata lives in .aw/records/meta/prj0vm.jsonl; use aw show prj0vm; agents read .aw/AGENT_QUICKSTART.md -->
 # Review findings: plan prj0vm
-
-- Subject-Id: prj0vm
-- Subject-Type: ipd
-- Reviewed-At: 2026-10-01
-- Reviewer: opencode/its_direct/pt3-claude-opus-5-1m-us
-- Verdict: APPROVE WITH REVISIONS APPLIED
-- Findings: PR-101 (HIGH, fixed), PR-102 (HIGH, fixed), PR-103 (MEDIUM, fixed), PR-104 (HIGH, fixed), PR-105 (MEDIUM, fixed), PR-106 (MEDIUM, fixed), PR-107 (MEDIUM, fixed), PR-108 (MEDIUM, fixed), PR-109 (LOW, fixed), PR-110 (LOW, fixed), PR-111 (MEDIUM, fixed), PR-112 (LOW, fixed)
 
 ## Round 1
 

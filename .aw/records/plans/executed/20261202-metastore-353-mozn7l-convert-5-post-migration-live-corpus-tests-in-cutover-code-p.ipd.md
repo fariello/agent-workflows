@@ -1,36 +1,19 @@
+---
+id: mozn7l
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/mozn7l.jsonl; use `aw show mozn7l`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Convert 5 post-migration live-corpus tests in cutover code patch
-
-- Date: 2026-12-02
-- Kind: child
-- Concern: During rehearsal plan `5qyba0` (`run-20261202T185923Z-2748870`), 5 live-corpus tests failed in post-migration `make test-all` on the migrated schema-2 clone because they still inspect migrated `.aw/records/` Markdown files for removed legacy inline bullet metadata or `## Workflow history` sections, or pass `REPO_ROOT` whose migrated logs shadow synthetic in-memory fixtures (backlog `wi0btu`): (1) `tests/test_ipd_lint.py::ReadinessRequiredTests.test_every_nonterminal_plan_at_gated_status_carries_readiness` calls `ipd_lint.lint_text` without log state (50 false `IPD-M113` failures); (2) `tests/test_orchestrator_shape_composed.py::TestSetBaselineAndCriterion4.test_parent_d1u4sy_rows_conform_and_coexist_with_cross_child_dependencies` calls `ipd_lint.orchestrator_row_conformance(text)` without log state (`len(res.rows) == 0`) and asserts raw inline `"Item-Dependencies: ..."` text on `h9cbn4`; (3) `tests/test_fixfirst_end_to_end.py::TestFixFirstEndToEnd.test_e05_spec_5_5_table_owner_ids_resolve` (and `test_e05_spec_5_5_checker_rejects_stale_owner`) regex-matches `- Order:` and `- Set:` and reads `loose_status` from raw plan Markdown in `_spec_5_5_owner_problems_scan`; (4) `tests/test_history_order.py::DerivationIsUnchangedTests.test_whole_tree_derivation_is_unchanged` reads `loose_id` and `ipd_lifecycle.derive_plan_status(text)` from raw migrated terminal plan text instead of schema-2 mirror identity and log history; and (5) `tests/test_review_record_classifier.py::TestPerItemRegression` (and `TestClearedNoGoVerdictShapes.test_a3ugp1_and_sibling_shapes_approval_refusals`) passes `REPO_ROOT` to `plan_readiness.approval_refusals(...)`, causing real migrated `.aw/records/meta/<id6>.jsonl` logs (`ycg597.jsonl`, `nwrb0j.jsonl`, `gv36a7.jsonl`, `a3ugp1.jsonl`) in `REPO_ROOT` to shadow synthetic in-memory `plan_text` fixtures.
-- Scope: Create an isolated `HEAD`-based scratch worktree (`.aw/state/mozn7l/scratch`) with `.aw/system/cutover/metastore-docs.cutover.patch` and `.aw/system/cutover/metastore-code.cutover.patch` applied. Update those 5 test modules inside the scratch worktree so each passes on migrated schema-2 repositories without introducing any new pre-migration schema-1 refusal outside `x1mmdp` F-03 during `5qyba0` E-02 and `cxxmyv` E-09. Format and lint all 5 modified files with pre-commit-cache `ruff 0.4.4`, verify both unmigrated schema-1 and migrated schema-2 behavior inside scratch with `AW_NO_REEXEC=1 PYTHONPATH=.`, regenerate `.aw/system/cutover/metastore-code.cutover.patch` against `$BASE`, confirm only those 5 test modules changed in the patch diff, and remove the scratch worktree. Finally, verify the cutover patch guards and bare core `pytest` in the executing checkout. Make no live edits to the 5 test modules in the executing checkout.
-- Scope-Paths: .aw/records/plans/pending/20261202-metastore-353-mozn7l-convert-5-post-migration-live-corpus-tests-in-cutover-code-p.ipd.md, .aw/system/cutover/metastore-code.cutover.patch
-- Item-Dependencies: executed:heujjc
-- Status: executed
-- Readiness: go-pending-approval
-- Review-Depth: standard
-- Short-Description: Convert 5 live-corpus tests in metastore-code.cutover.patch to read schema-2 metadata logs under ruff 0.4.4
-- Work-Kind: bug
-- Priority: high
-- From-Spec: 4sd62s
-- From-Backlog: wi0btu
-- Blocks-Release: next
-- Set: metastore
-- Order: 353
-- Highest E allocated: 05
-- Author: antigravity/gemini
-- Id: mozn7l
 
 > Write and proofread this plan per the technical writing standard, `.aw/system/workflows/technical-writing/technical-writing.md` (`.agents/workflows/technical-writing/technical-writing.md` in a legacy-layout install), including requirement 12 (diagrams).
 
-## Workflow history
+## Concern
 
-- 2026-12-03 executed (aw agy run model=Gemini-4-Neon-High): aw agy run self-finalize: mozn7l verified (set metastore, attempt 1).
-- 2026-12-03 approved (aw set): status set to approved
-- 2026-12-03 reviewed (aw set): /plan-review: APPROVE WITH REVISIONS APPLIED; PR-001, PR-002, PR-003, PR-004
-- 2026-12-03 /plan-review (antigravity/gemini): APPROVE WITH REVISIONS APPLIED; PR-001, PR-002, PR-003, PR-004
-- 2026-12-03 to-review (aw set): Authored review-ready metastore closeout prerequisite plan ahead of 5qyba0 and cxxmyv
-- 2026-12-03 draft (antigravity/gemini): created.
+During rehearsal plan `5qyba0` (`run-20261202T185923Z-2748870`), 5 live-corpus tests failed in post-migration `make test-all` on the migrated schema-2 clone because they still inspect migrated `.aw/records/` Markdown files for removed legacy inline bullet metadata or `## Workflow history` sections, or pass `REPO_ROOT` whose migrated logs shadow synthetic in-memory fixtures (backlog `wi0btu`): (1) `tests/test_ipd_lint.py::ReadinessRequiredTests.test_every_nonterminal_plan_at_gated_status_carries_readiness` calls `ipd_lint.lint_text` without log state (50 false `IPD-M113` failures); (2) `tests/test_orchestrator_shape_composed.py::TestSetBaselineAndCriterion4.test_parent_d1u4sy_rows_conform_and_coexist_with_cross_child_dependencies` calls `ipd_lint.orchestrator_row_conformance(text)` without log state (`len(res.rows) == 0`) and asserts raw inline `"Item-Dependencies: ..."` text on `h9cbn4`; (3) `tests/test_fixfirst_end_to_end.py::TestFixFirstEndToEnd.test_e05_spec_5_5_table_owner_ids_resolve` (and `test_e05_spec_5_5_checker_rejects_stale_owner`) regex-matches `- Order:` and `- Set:` and reads `loose_status` from raw plan Markdown in `_spec_5_5_owner_problems_scan`; (4) `tests/test_history_order.py::DerivationIsUnchangedTests.test_whole_tree_derivation_is_unchanged` reads `loose_id` and `ipd_lifecycle.derive_plan_status(text)` from raw migrated terminal plan text instead of schema-2 mirror identity and log history; and (5) `tests/test_review_record_classifier.py::TestPerItemRegression` (and `TestClearedNoGoVerdictShapes.test_a3ugp1_and_sibling_shapes_approval_refusals`) passes `REPO_ROOT` to `plan_readiness.approval_refusals(...)`, causing real migrated `.aw/records/meta/<id6>.jsonl` logs (`ycg597.jsonl`, `nwrb0j.jsonl`, `gv36a7.jsonl`, `a3ugp1.jsonl`) in `REPO_ROOT` to shadow synthetic in-memory `plan_text` fixtures.
+
+## Scope
+
+Create an isolated `HEAD`-based scratch worktree (`.aw/state/mozn7l/scratch`) with `.aw/system/cutover/metastore-docs.cutover.patch` and `.aw/system/cutover/metastore-code.cutover.patch` applied. Update those 5 test modules inside the scratch worktree so each passes on migrated schema-2 repositories without introducing any new pre-migration schema-1 refusal outside `x1mmdp` F-03 during `5qyba0` E-02 and `cxxmyv` E-09. Format and lint all 5 modified files with pre-commit-cache `ruff 0.4.4`, verify both unmigrated schema-1 and migrated schema-2 behavior inside scratch with `AW_NO_REEXEC=1 PYTHONPATH=.`, regenerate `.aw/system/cutover/metastore-code.cutover.patch` against `$BASE`, confirm only those 5 test modules changed in the patch diff, and remove the scratch worktree. Finally, verify the cutover patch guards and bare core `pytest` in the executing checkout. Make no live edits to the 5 test modules in the executing checkout.
 
 ## Goal
 

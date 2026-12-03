@@ -66,25 +66,28 @@ class TestArtifactRename(unittest.TestCase):
         return rc, out.getvalue() + err.getvalue()
 
     def test_rename_backlog_preview_and_apply(self):
-        bkl = self.backlog_dir / "20260823-bklset-01-bk1234-old-task.backlog.md"
-        bkl.write_text(
-            RecordBuilder().backlog(
-                id6="bk1234",
-                set="bklset",
-                order=1,
-                status="open",
-                summary="Old Task",
-                text_only=True,
-            ),
-            encoding="utf-8",
+        bkl = RecordBuilder(self.tmp_dir).backlog(
+            id6="bk1234",
+            when="2026-08-23",
+            set="bklset",
+            order=1,
+            slug="old-task",
+            status="open",
+            summary="Old Task",
         )
+        assert isinstance(bkl, Path)
 
         # Referencing doc in plans
-        ref_doc = self.plans_dir / "20260823-planset-01-pl1234-ref.ipd.md"
-        ref_doc.write_text(
-            "Citing 20260823-bklset-01-bk1234-old-task.backlog.md here.\n",
-            encoding="utf-8",
+        ref_doc = RecordBuilder(self.tmp_dir).plan(
+            id6="pl1234",
+            when="2026-08-23",
+            set="planset",
+            order=1,
+            slug="ref",
+            status="draft",
+            body="Citing 20260823-bklset-01-bk1234-old-task.backlog.md here.\n",
         )
+        assert isinstance(ref_doc, Path)
 
         subprocess.run(["git", "add", "-A"], cwd=self.tmp_dir, check=True)
         subprocess.run(["git", "commit", "-qm", "init"], cwd=self.tmp_dir, check=True)

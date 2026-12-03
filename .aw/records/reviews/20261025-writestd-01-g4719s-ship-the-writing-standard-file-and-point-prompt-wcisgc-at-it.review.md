@@ -1,10 +1,9 @@
+---
+subject: g4719s
+subject_type: ipd
+---
+<!-- aw-managed: review metadata lives in .aw/records/meta/g4719s.jsonl; use aw show g4719s; agents read .aw/AGENT_QUICKSTART.md -->
 # Review findings: plan g4719s
-
-- Subject-Id: g4719s
-- Subject-Type: ipd
-- Reviewed-At: 2026-11-05
-- Reviewer: opencode/its_direct/pt3-claude-opus-5.5-1m-us
-- Verdict: APPROVE WITH REVISIONS APPLIED
 
 ## Round 1
 

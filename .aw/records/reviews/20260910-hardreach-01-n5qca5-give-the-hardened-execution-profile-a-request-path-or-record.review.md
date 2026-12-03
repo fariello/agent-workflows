@@ -1,11 +1,13 @@
+---
+subject: n5qca5
+subject_type: ipd
+---
+<!-- aw-managed: review metadata lives in .aw/records/meta/n5qca5.jsonl; use aw show n5qca5; agents read .aw/AGENT_QUICKSTART.md -->
 # Review: give the hardened execution profile a request path or record why it has none, child n5qca5 (Set hardreach)
 
-- Subject-Id: n5qca5
-- Subject-Type: ipd
-- Reviewed-At: 2026-09-10
-- Reviewer: opencode its_direct/pt3-claude-opus-5-1m-us
-- Verdict: APPROVE WITH REVISIONS APPLIED
-- Readiness: go-pending-approval
+## Readiness
+
+go-pending-approval
 
 ## Round 1
 

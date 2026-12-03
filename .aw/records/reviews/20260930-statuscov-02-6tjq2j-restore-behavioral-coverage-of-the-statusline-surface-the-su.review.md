@@ -1,11 +1,9 @@
+---
+subject: 6tjq2j
+subject_type: ipd
+---
+<!-- aw-managed: review metadata lives in .aw/records/meta/6tjq2j.jsonl; use aw show 6tjq2j; agents read .aw/AGENT_QUICKSTART.md -->
 # Review findings: plan 6tjq2j
-
-- Subject-Id: 6tjq2j
-- Subject-Type: ipd
-- Reviewed-At: 2026-10-01
-- Reviewer: opencode/its_direct/pt3-claude-opus-5-1m-us
-- Verdict: APPROVE WITH REVISIONS APPLIED
-- Findings: PR-301 (HIGH, fixed), PR-302 (HIGH, fixed), PR-303 (HIGH, fixed), PR-304 (MEDIUM, fixed)
 
 ## Round 1
 

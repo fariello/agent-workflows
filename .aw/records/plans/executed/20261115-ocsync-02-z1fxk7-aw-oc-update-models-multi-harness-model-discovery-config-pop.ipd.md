@@ -1,31 +1,19 @@
+---
+id: z1fxk7
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/z1fxk7.jsonl; use `aw show z1fxk7`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: aw oc update-models: multi-harness model discovery, config population, and default model selection
-
-- Date: 2026-11-15
-- Kind: child
-- Concern: `aw oc update-models` previously only probed LiteLLM gateways for pricing, leaving other installed AI harnesses (`agy`, `claude`, `codex`, `kiro`) unchecked, omitting new models (Gemini 4, Antigravity Claude, GPT-6 series) from `opencode.json`, and providing no mechanism to inspect or set OpenCode's default model.
-- Scope: Enhance `aw oc update-models` to detect installed agent harnesses (`agy`, `claude`, `codex`, `kiro`), extract available models via CLI queries and OpenCode live catalog, populate missing model entries in `opencode.json` under respective provider blocks, display current default models, and interactively or via flags configure the default and small models.
-- Scope-Paths: agent_workflows/oc_models.py, agent_workflows/cli.py, docs/runner-profiles.md, tests/test_oc_models.py, .aw/records/specs/to-review/20261115-ayfyie-01-ayfyie-oc-update-models-multiharness.spec.md
-- Item-Dependencies: none
-- Status: executed
-- Work-Kind: feature
-- Priority: medium
-- Set: ocsync
-- Order: 2
-- Highest E allocated: 04
-- Author: Antigravity
-- Id: z1fxk7
-- Readiness: go
-- From-Spec: ayfyie
 
 > Write and proofread this plan per the technical writing standard, `.aw/system/workflows/technical-writing/technical-writing.md` (`.agents/workflows/technical-writing/technical-writing.md` in a legacy-layout install), including requirement 12 (diagrams).
 
-## Workflow history
-- 2026-11-15 executed (Antigravity): execute multi-harness model discovery, OpenCode v1/v2 support, and default model selection
-- 2026-11-15 approved (aw set, --by-human): user approved execution of multi-harness model discovery
-- 2026-11-15 reviewed (aw set): /plan-review APPROVE; E-01..E-04 well-formed and scoped
+## Concern
 
-- 2026-11-15 to-review (Antigravity): Completed review-ready plan for multi-harness model discovery, config population, and default model selection.
-- 2026-11-15 draft (Antigravity): created.
+`aw oc update-models` previously only probed LiteLLM gateways for pricing, leaving other installed AI harnesses (`agy`, `claude`, `codex`, `kiro`) unchecked, omitting new models (Gemini 4, Antigravity Claude, GPT-6 series) from `opencode.json`, and providing no mechanism to inspect or set OpenCode's default model.
+
+## Scope
+
+Enhance `aw oc update-models` to detect installed agent harnesses (`agy`, `claude`, `codex`, `kiro`), extract available models via CLI queries and OpenCode live catalog, populate missing model entries in `opencode.json` under respective provider blocks, display current default models, and interactively or via flags configure the default and small models.
 
 ## Goal
 

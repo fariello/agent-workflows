@@ -25,7 +25,7 @@ from unittest import mock
 from agent_workflows import agy_runipd, lane_containment, oc_runipd, runner_shared
 from tests import support
 from tests.test_agy_runipd_cli import _init_repo_with_conforming_plan as _init_agy_plan
-from tests.test_oc_runipd import _init_repo_with_conforming_plan as _init_oc_plan
+from tests.test_agy_runipd_cli import _init_repo_with_conforming_plan as _init_oc_plan
 
 
 class AttemptLaneFactsTests(unittest.TestCase):

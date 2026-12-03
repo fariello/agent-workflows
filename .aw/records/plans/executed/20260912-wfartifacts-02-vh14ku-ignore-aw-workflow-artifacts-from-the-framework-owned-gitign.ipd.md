@@ -1,32 +1,19 @@
+---
+id: vh14ku
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/vh14ku.jsonl; use `aw show vh14ku`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Ignore .aw/workflow-artifacts from the framework-owned gitignore, template and back-fill
 
-- Date: 2026-09-12
-- Kind: child
-- Concern: `.aw/workflow-artifacts/` IS NOT IGNORED IN ANY TARGET REPO, so the moment anything writes run scratch there it becomes tracked working material carrying local context, absolute home paths and session detail (D92). This repo's own root `.gitignore:68` ignores it, but that file is NOT shipped; a target repo gets the framework-owned `.aw/.gitignore`, and `grep -n 'workflow-artifacts' agent_workflows/engine.py` shows the template (`_AW_GITIGNORE_TEMPLATE`, `engine.py:4321+`) has NO entry for it.
-  THIS MUST LAND FIRST IN THE SET. Orders 01 and 03 both make the new path real (one by writing there, the other by TELLING agents it is "gitignored by default"), so landing either before this one opens a window where run scratch is written to a path nothing ignores, which is the exact failure this Set exists to end.
-  THE BACK-FILL IS THE HALF THAT MATTERS FOR EXISTING REPOS, and it is easy to miss: `_ensure_aw_gitignore` (`engine.py:5397`) is the ONLY code path that reaches an ALREADY-INSTALLED repo, because a repo that already has a `.aw/.gitignore` never re-reads the template. Every prior pattern addition in that function carries a comment saying exactly this (`records/history.jsonl`, `system/layout.json`, the four `INDEX.*` manifests), each added after the template-only version silently missed installed repos.
-- Scope: Add ONE anchored pattern for the run-scratch tree to the framework-owned `.aw/.gitignore`, in BOTH `_AW_GITIGNORE_TEMPLATE` (fresh installs) and the `_ensure_aw_gitignore` back-fill list (already-installed repos), with a comment recording why it is untracked. Re-sync this repo's own `.aw/.gitignore` to the template, which an existing guard test requires. EXCLUDES any change to the repo-root `workflow-artifacts/` path (Order 01), any change to a user's root `.gitignore`, and any file movement (Order 05).
-- Scope-Paths: agent_workflows/engine.py, .aw/.gitignore, tests/test_engine_install.py
-- Item-Dependencies: none
-- Status: executed
-- Priority: high
-- Work-Kind: bug
-- Readiness: go-pending-approval
-- Blocks-Release: next
-- From-Backlog: o9inwt
-- Set: wfartifacts
-- Order: 2
-- Highest E allocated: 03
-- Author: opencode its_direct/pt3-claude-opus-5-1m-us
-- Id: vh14ku
+## Concern
 
-## Workflow history
-- 2026-09-18 executed (aw oc run): aw oc run self-finalize: vh14ku verified (set wfartifacts, attempt 1).
-- 2026-09-12 approved (aw set): status set to approved
-- 2026-09-12 reviewed (aw set): /plan-review round 1: APPROVE WITH REVISIONS APPLIED; PR-001..PR-004 all FIXED in place, none deferred, none REPLAN. aw ipd lint conformed at --phase author before semantic review and at --phase review-finalize after every revision. THE REVIEW RE-MEASURED EVERY NUMERIC CLAIM RATHER THAN TRUSTING IT, which is what produced the findings: the 86 occurrences, the 0 prefixed, the 29 repos, the 11-file and 3-file affected repos, the 170 reviews, the 42/10 test refs and all four engine.py citations re-verified EXACTLY, but the file count was 27 and is 25 (grep -rl without --include matched three __pycache__ binaries) and two per-file figures mixed grep -c lines with grep -o occurrences (18/11 vs the true 20/12). PR-002 found the riskiest gap: Order 05 described a MOVE where both trees are populated and three workflow names collide, so it is a MERGE; no RUN_ID collides because run ids are timestamps, but that is the data's property not the design's, so a merge test is now mandatory. PR-004 NARROWED Order 04 after finding the shipped agents-README.md template is already CORRECT and a fresh install receives it, so the wrong .aw/records/README.md is local drift from the Order 11 migration and the template must NOT be edited. PR-003 named the five tests that assert the defect. Also added, per the maintainer's instruction: an isolated-worktree clause to all six execution contracts, recording that aw oc run / aw agy run default isolate_worktree True and that a hand run must allocate its own lane. Typed review records written for all six. No product code was modified by this review. HUMAN APPROVAL IS STILL REQUIRED.
-- 2026-09-12 to-review (aw set): Authored as Order 07 delivery (Set wfartifacts) from backlog o9inwt: the spec's run-scratch relocation was implemented in this repo but never delivered to the shipped surface (86 stale references, installer still creating a repo-root dir with a 'DO NOT gitignore' README, 29 repos affected). Review-ready: no TODO placeholders, E/V bijection complete, every V-item demands pasted evidence.
+`.aw/workflow-artifacts/` IS NOT IGNORED IN ANY TARGET REPO, so the moment anything writes run scratch there it becomes tracked working material carrying local context, absolute home paths and session detail (D92). This repo's own root `.gitignore:68` ignores it, but that file is NOT shipped; a target repo gets the framework-owned `.aw/.gitignore`, and `grep -n 'workflow-artifacts' agent_workflows/engine.py` shows the template (`_AW_GITIGNORE_TEMPLATE`, `engine.py:4321+`) has NO entry for it.
+THIS MUST LAND FIRST IN THE SET. Orders 01 and 03 both make the new path real (one by writing there, the other by TELLING agents it is "gitignored by default"), so landing either before this one opens a window where run scratch is written to a path nothing ignores, which is the exact failure this Set exists to end.
+THE BACK-FILL IS THE HALF THAT MATTERS FOR EXISTING REPOS, and it is easy to miss: `_ensure_aw_gitignore` (`engine.py:5397`) is the ONLY code path that reaches an ALREADY-INSTALLED repo, because a repo that already has a `.aw/.gitignore` never re-reads the template. Every prior pattern addition in that function carries a comment saying exactly this (`records/history.jsonl`, `system/layout.json`, the four `INDEX.*` manifests), each added after the template-only version silently missed installed repos.
 
-- 2026-09-12 draft (opencode its_direct/pt3-claude-opus-5-1m-us): created.
+## Scope
+
+Add ONE anchored pattern for the run-scratch tree to the framework-owned `.aw/.gitignore`, in BOTH `_AW_GITIGNORE_TEMPLATE` (fresh installs) and the `_ensure_aw_gitignore` back-fill list (already-installed repos), with a comment recording why it is untracked. Re-sync this repo's own `.aw/.gitignore` to the template, which an existing guard test requires. EXCLUDES any change to the repo-root `workflow-artifacts/` path (Order 01), any change to a user's root `.gitignore`, and any file movement (Order 05).
 
 ## Goal
 
@@ -41,11 +28,11 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
 - [x] E-01 ADD THE PATTERN TO `_AW_GITIGNORE_TEMPLATE` AND TO THE `_ensure_aw_gitignore` BACK-FILL LIST, as one anchored line with a comment stating why.
   USE THE ANCHORED FORM `/workflow-artifacts/`, not a bare `workflow-artifacts/`. The template's own `/inbox/` comment records the measured reason: a bare pattern matches a directory of that name at ANY depth, and the bare `inbox/` form once silently swallowed the TRACKED `records/comms/shared/inbox/` lane and broke `aw install` on a fresh repo. Patterns in this file are `.aw/`-relative, so `/workflow-artifacts/` resolves to `.aw/workflow-artifacts/` exactly.
   MATCH THE EXISTING BACK-FILL SHAPE rather than inventing one: a line-anchored `re.search(r"(?m)^{0}[ \t]*$", ...)` presence test then an append, which is what the `system/layout.json` and `records/plans/INDEX.json` additions already do. That shape is what makes repeated calls idempotent, and `_ensure_aw_gitignore` is called several times per install.
-  RECORD THE REASON IN THE COMMENT, since this file is read by users: run records hold local context, absolute home paths and session detail (D92), and Order 07 (spec `20260817-2124-01`) gave them one untracked home. A future reader who does not know that will "helpfully" remove the line.
+  RECORD THE REASON IN THE COMMENT, since this file is read by users: run records hold local context, absolute home paths and session detail (D92), and Order 07 (spec `20260817-3nao8m-01`) gave them one untracked home. A future reader who does not know that will "helpfully" remove the line.
   - Depends on: none
   - Expected outcome: `/workflow-artifacts/` present in the template AND in the back-fill list, appended idempotently, with a comment citing D92 and Order 07.
   - Execution state: performed
-  - Execution notes: added the anchored `/workflow-artifacts/` as the last pattern of `_AW_GITIGNORE_TEMPLATE` (after `/config/local.json`), with a 6-line comment citing wfartifacts Order 02, Order 07 (spec `20260817-2124-01`), D92 and the `/inbox/` anchoring trap, plus an explicit DO-NOT-REMOVE note. Added the matching back-fill in `_ensure_aw_gitignore`, placed after the `awstateignore` `/state/` loop and before the `if additions:` write, using the EXISTING shape verbatim: a `for` over a pattern tuple with a line-anchored `re.search(r"(?m)^{0}[ \t]*$".format(re.escape(...)))` presence test then `additions.append(...)`, which is what the `system/layout.json` and `records/plans/INDEX.json` additions already do and is what makes the several-per-install calls idempotent. The line-anchored test also means the explanatory comments that themselves contain the substring `workflow-artifacts/` cannot satisfy it.
+  - Execution notes: added the anchored `/workflow-artifacts/` as the last pattern of `_AW_GITIGNORE_TEMPLATE` (after `/config/local.json`), with a 6-line comment citing wfartifacts Order 02, Order 07 (spec `20260817-3nao8m-01`), D92 and the `/inbox/` anchoring trap, plus an explicit DO-NOT-REMOVE note. Added the matching back-fill in `_ensure_aw_gitignore`, placed after the `awstateignore` `/state/` loop and before the `if additions:` write, using the EXISTING shape verbatim: a `for` over a pattern tuple with a line-anchored `re.search(r"(?m)^{0}[ \t]*$".format(re.escape(...)))` presence test then `additions.append(...)`, which is what the `system/layout.json` and `records/plans/INDEX.json` additions already do and is what makes the several-per-install calls idempotent. The line-anchored test also means the explanatory comments that themselves contain the substring `workflow-artifacts/` cannot satisfy it.
 
 - [x] E-02 RE-SYNC THIS REPO'S OWN `.aw/.gitignore` TO THE TEMPLATE, because a guard test requires them byte-identical and will otherwise fail.
   THE TEST IS `tests/test_engine_install.py::ManifestIndexGitignoreTests::test_template_and_this_repos_own_gitignore_agree`, which exists so the next install does not re-diff this repo against its own template. It caught exactly this omission on 2026-09-12 during an unrelated pattern addition, so treat it as the mechanism rather than a surprise.
@@ -65,7 +52,7 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
 
 ## Project conventions discovered (Step 0)
 
-- ORDER 07 IS THE AUTHORITY AND IT IS ALREADY `implemented`: spec `20260817-2124-01-records-taxonomy-cleanup` (`u7xtni`), history line "run-artifacts -> `.aw/workflow-artifacts/`". This Set DELIVERS that decision; it does not revisit it.
+- ORDER 07 IS THE AUTHORITY AND IT IS ALREADY `implemented`: spec `20260817-3nao8m-01-3nao8m-records-taxonomy-cleanup` (`u7xtni`), history line "run-artifacts -> `.aw/workflow-artifacts/`". This Set DELIVERS that decision; it does not revisit it.
 - RUN SCRATCH IS UNTRACKED BECAUSE OF D92: run records carry local context, absolute home paths and session detail, so committing them publishes machine identity into permanent history. That is the reason, and it is why "just track it" is not an option.
 - THIS REPO'S ROOT `.gitignore:62-68` ALREADY ENCODES THE TARGET STATE and is the best statement of intent in the tree, but it is NOT shipped: a target repo receives the framework-owned `.aw/.gitignore` instead. Never cite the root file as evidence that a target repo is protected.
 - PATTERNS IN `.aw/.gitignore` ARE `.aw/`-RELATIVE AND MUST BE ANCHORED. The template's own `/inbox/` comment records the measured reason: a bare `inbox/` matched at any depth and silently swallowed the TRACKED `records/comms/shared/inbox/` lane, breaking `aw install`.
@@ -130,7 +117,7 @@ Validation-state rule: inspect evidence in a separate pass. Do not mark a `V-*` 
 
 - [x] V-01 validates E-01
   - Required evidence: paste the `engine.py` diff showing `/workflow-artifacts/` added to BOTH `_AW_GITIGNORE_TEMPLATE` and the `_ensure_aw_gitignore` back-fill list, with the comment citing D92 and Order 07. Quote the anchored form and state explicitly that it is `/workflow-artifacts/` and NOT a bare `workflow-artifacts/`. A bare pattern is a FAILED validation, not a style nit: the template's own `/inbox/` comment records that a bare form once swallowed the tracked `records/comms/shared/inbox/` lane.
-  - Observed evidence: the anchored `/workflow-artifacts/` is present on BOTH code paths in one diff: hunk `@@ -4516` adds it to `_AW_GITIGNORE_TEMPLATE` (fresh installs) and hunk `@@ -5644` adds it to the `_ensure_aw_gitignore` back-fill list (the only path reaching an already-installed repo), each with a comment citing D92 and Order 07 / spec `20260817-2124-01`. The form is `/workflow-artifacts/` WITH the leading slash and is NOT a bare `workflow-artifacts/`. Full pasted diff below.
+  - Observed evidence: the anchored `/workflow-artifacts/` is present on BOTH code paths in one diff: hunk `@@ -4516` adds it to `_AW_GITIGNORE_TEMPLATE` (fresh installs) and hunk `@@ -5644` adds it to the `_ensure_aw_gitignore` back-fill list (the only path reaching an already-installed repo), each with a comment citing D92 and Order 07 / spec `20260817-3nao8m-01`. The form is `/workflow-artifacts/` WITH the leading slash and is NOT a bare `workflow-artifacts/`. Full pasted diff below.
 
     THE FORM IS ANCHORED. The pattern written on BOTH code paths is `/workflow-artifacts/`, WITH the leading slash, and it is NOT a bare `workflow-artifacts/`. Because `.aw/.gitignore` patterns are `.aw/`-relative, the leading slash pins the match to `.aw/workflow-artifacts/` exactly and leaves a same-named directory at any other depth visible; V-03 proves that IN EFFECT rather than by reading. A machine-checked assertion of the same fact now ships as `RunScratchGitignoreTests::test_the_pattern_is_anchored_not_a_bare_directory_name`, which fails if a bare form ever appears among the template's non-comment lines.
 
@@ -182,7 +169,7 @@ Validation-state rule: inspect evidence in a separate pass. Do not mark a `V-*` 
                  text.rstrip("\n") + "\n" + "\n".join(additions) + "\n", encoding="utf-8"
     ```
 
-    BOTH PATHS ARE PRESENT IN THAT ONE DIFF, which is the point of the item: hunk `@@ -4516` is `_AW_GITIGNORE_TEMPLATE` (the FRESH-install path) and hunk `@@ -5644` is the `_ensure_aw_gitignore` back-fill list (the ONLY path that reaches an ALREADY-INSTALLED repo). Both comments cite D92 and Order 07 / spec `20260817-2124-01` by name.
+    BOTH PATHS ARE PRESENT IN THAT ONE DIFF, which is the point of the item: hunk `@@ -4516` is `_AW_GITIGNORE_TEMPLATE` (the FRESH-install path) and hunk `@@ -5644` is the `_ensure_aw_gitignore` back-fill list (the ONLY path that reaches an ALREADY-INSTALLED repo). Both comments cite D92 and Order 07 / spec `20260817-3nao8m-01` by name.
   - Result: pass
 
 - [x] V-02 validates E-02

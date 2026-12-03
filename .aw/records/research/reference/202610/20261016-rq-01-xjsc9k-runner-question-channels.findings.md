@@ -1,20 +1,15 @@
 ---
 id: xjsc9k
-created: 20261016
-set: rq
-order: 01
-topic: [runner, questions, notifications]
-model: 
-kind: findings
 status: reference
-outcome: informational
-summary: How a live aw run can ask the maintainer a question and take the answer back, over the terminal, a CLI verb, and push/chat channels (ntfy, Telegram, Teams, Google Chat, Signal)
-consumed-by: []
 ---
-
+<!-- aw-managed: metadata lives in .aw/records/meta/xjsc9k.jsonl; use `aw show xjsc9k`; agents read .aw/AGENT_QUICKSTART.md -->
 # How a running `aw` run can ask the maintainer a question, and take the answer back
 
 This document was produced with `claude-opus-5-5`.
+
+## Summary
+
+How a live aw run can ask the maintainer a question and take the answer back, over the terminal, a CLI verb, and push/chat channels (ntfy, Telegram, Teams, Google Chat, Signal)
 
 ## Question
 

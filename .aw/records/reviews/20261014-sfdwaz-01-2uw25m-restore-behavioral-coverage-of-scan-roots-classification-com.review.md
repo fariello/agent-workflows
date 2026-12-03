@@ -1,10 +1,9 @@
+---
+subject: 2uw25m
+subject_type: ipd
+---
+<!-- aw-managed: review metadata lives in .aw/records/meta/2uw25m.jsonl; use aw show 2uw25m; agents read .aw/AGENT_QUICKSTART.md -->
 # Review: Restore behavioral coverage of SCAN_ROOTS classification completeness
-
-- Subject-Id: 2uw25m
-- Subject-Type: ipd
-- Reviewed-At: 2026-10-15
-- Reviewer: opencode its_direct/pt3-claude-opus-5.5-1m-us
-- Verdict: APPROVE WITH REVISIONS APPLIED
 
 ## Round 1
 

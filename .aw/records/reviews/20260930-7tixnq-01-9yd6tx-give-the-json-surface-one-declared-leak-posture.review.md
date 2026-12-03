@@ -1,11 +1,9 @@
+---
+subject: 9yd6tx
+subject_type: ipd
+---
+<!-- aw-managed: review metadata lives in .aw/records/meta/9yd6tx.jsonl; use aw show 9yd6tx; agents read .aw/AGENT_QUICKSTART.md -->
 # Review findings: plan 9yd6tx
-
-- Subject-Id: 9yd6tx
-- Subject-Type: ipd
-- Reviewed-At: 2026-10-01
-- Reviewer: opencode/its_direct/pt3-claude-opus-5-1m-us
-- Verdict: APPROVE WITH REVISIONS APPLIED
-- Findings: PR-001 (HIGH, fixed), PR-002 (HIGH, fixed), PR-003 (MEDIUM, fixed), PR-004 (MEDIUM, fixed), PR-005 (MEDIUM, fixed), PR-006 (MEDIUM, fixed)
 
 ## Round 1
 
@@ -133,7 +131,7 @@ class of input that triggers it. I widened the `un6ppd` Deferred row to say so e
 | PR-003 | MEDIUM | UNDER-SCOPE | B (privacy) / E (testing) | `agent_workflows/result_types.py` `Evidence.value: Any`; `agent_workflows/cli.py` `Evidence(key="repos", value={"count": len(repos)})` | E-03's "string values only" qualifier leaves dict- and list-valued home paths leaking while E-06's string-fixture matrix would declare the `evidence.value` channel clean | C:Low; U:Low; S:Low; F:Low; Overall:Low | FIXED | Added E-08 (container-aware, type-preserving redaction) and V-08 (per-shape type and no-leak evidence); added F-19; E-03 reworded so it does not narrow the field to `str` |
 | PR-004 | MEDIUM | IN-SCOPE | G (live-artifact success criteria) | the plan's F-03 and its Required tests / V-04 bars | the 22 / 3 / 35 hit counts are live-artifact figures used as the validation bar, and had already drifted to 16 / 1 envelope hits one day later | C:Low; U:Low; S:Low; F:Low; Overall:Low | FIXED | F-03, Required tests and V-04 now demand re-derivation in the execution lane and hold the executor to the property (nonzero before, zero envelope after), keeping the numbers as context |
 | PR-005 | MEDIUM | UNDER-SCOPE | E (testing) / C (operability) | `.pre-commit-config.yaml` the `local-leaks` hook; `agent_workflows/leak_sanitizer.py` `_tracked_files`; `tests/test_local_leaks.py` `POSIX_HOME` | E-06's planted fixtures, written as literals, would be rejected by the repository's own `local-leaks` pre-commit hook the moment the new module is staged | C:Low; U:Low; S:Low; F:Low; Overall:Low | FIXED | E-06 now mandates runtime fragment assembly following the shipped convention; V-06 demands a grep proving no literal survives and that `aw sanitize --agent` runs after staging; added F-20 |
-| PR-006 | MEDIUM | IN-SCOPE | Step 1 (evidence accuracy) | `.aw/records/specs/implemented/20260808-1945-01-attention-registry-and-cross-tree-status.spec.md` F8a; `.aw/records/specs/approved/20260913-uonrjg-01-uonrjg-cross-artifact-lifecycle-symbols-and-ansi-status-styling.spec.md` A14 | F-04 and OQ-01 claim two specs "already forbid" an absolute home path in `--json`; F8a's prohibition is lane-scoped (only its rationale generalizes) and A14 is about ANSI and decorated status values, not paths | C:Low; U:Low; S:Low; F:Low; Overall:Low | FIXED | F-04, OQ-01 and the spec-sync section now state each citation's actual scope and record the posture as a decision resting on rationale plus contract status rather than on a binding clause |
+| PR-006 | MEDIUM | IN-SCOPE | Step 1 (evidence accuracy) | `.aw/records/specs/implemented/20260808-9143a1-01-9143a1-attention-registry-and-cross-tree-status.spec.md` F8a; `.aw/records/specs/approved/20260913-uonrjg-01-uonrjg-cross-artifact-lifecycle-symbols-and-ansi-status-styling.spec.md` A14 | F-04 and OQ-01 claim two specs "already forbid" an absolute home path in `--json`; F8a's prohibition is lane-scoped (only its rationale generalizes) and A14 is about ANSI and decorated status values, not paths | C:Low; U:Low; S:Low; F:Low; Overall:Low | FIXED | F-04, OQ-01 and the spec-sync section now state each citation's actual scope and record the posture as a decision resting on rationale plus contract status rather than on a binding clause |
 
 ### Decisions
 

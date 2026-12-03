@@ -1,10 +1,9 @@
+---
+subject: w15vzb
+subject_type: spec
+---
+<!-- aw-managed: review metadata lives in .aw/records/meta/w15vzb.jsonl; use aw show w15vzb; agents read .aw/AGENT_QUICKSTART.md -->
 # Review findings: spec w15vzb
-
-- Subject-Id: w15vzb
-- Subject-Type: spec
-- Reviewed-At: 2026-09-13
-- Reviewer: opencode/its_direct/pt3-claude-opus-5-1m-us
-- Verdict: APPROVE WITH REVISIONS APPLIED
 
 ## Round 1
 

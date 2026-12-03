@@ -1,10 +1,9 @@
+---
+subject: dx0u4s
+subject_type: ipd
+---
+<!-- aw-managed: review metadata lives in .aw/records/meta/dx0u4s.jsonl; use aw show dx0u4s; agents read .aw/AGENT_QUICKSTART.md -->
 # Review: Make staged prompts a full artifact-organization and attention adopter
-
-- Subject-Id: dx0u4s
-- Subject-Type: ipd
-- Reviewed-At: 2026-09-25
-- Reviewer: opencode its_direct/pt3-claude-opus-5-1m-us
-- Verdict: APPROVE WITH REVISIONS APPLIED
 
 ## Round 1
 

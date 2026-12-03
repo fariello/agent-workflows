@@ -1,10 +1,9 @@
+---
+subject: tsonlq
+subject_type: ipd
+---
+<!-- aw-managed: review metadata lives in .aw/records/meta/tsonlq.jsonl; use aw show tsonlq; agents read .aw/AGENT_QUICKSTART.md -->
 # Review findings: plan tsonlq
-
-- Subject-Id: tsonlq
-- Subject-Type: ipd
-- Reviewed-At: 2026-11-14
-- Reviewer: antigravity/gemini-3.8-flash
-- Verdict: APPROVE WITH REVISIONS APPLIED
 
 ## Round 1
 

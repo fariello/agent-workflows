@@ -1,17 +1,8 @@
-- Id: x15f0q
-- Status: done
-- Blocks-Release: next
-- Set: x15f0q
-- Priority: high
-- Work-Kind: bug
-- Summary: install --to-aw leaves empty legacy directories and .agents/README.md behind, so every migrated repo permanently reports a dual-layout split-brain and doctor advises a migration that already ran
-
-## Workflow history
-- 2026-09-23 set (aw backlog): closed by aw oc run: IPD z1yefm executed (every IPD carrier is executed and this run executed .aw/records/plans/executed/20260912-migleftover-01-z1yefm-stop-install-to-aw-leaving-a-permanent-split-brain-classify.ipd.md); evidence .aw/records/plans/executed/20260912-migleftover-01-z1yefm-stop-install-to-aw-leaving-a-permanent-split-brain-classify.ipd.md
-- 2026-09-12 graduated (aw set): Design handed off to a review-ready IPD authored from repo-verified root cause
-- 2026-09-12 open (aw set): status set to open
-- 2026-09-12 created (aw backlog): Reproduced on 9 real 1.2.1 legacy repos via tools/aw_upgrade_test.py
-
+---
+id: x15f0q
+status: done
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/x15f0q.jsonl; use `aw show x15f0q`; agents read .aw/AGENT_QUICKSTART.md -->
 MEASURED on nine real repos (pysyslib, veraclavis, ansurv, cscie86-scratch, emo-train, Misc-Dev, zmm, grant-data, pubrun-benchmarks), each installed at 1.2.1 in the legacy .agents/ layout, upgraded with 'aw install <repo> -y --to-aw' inside a disposable sandbox. Every one exited 0 and every one ended in the same state:
 
 - 4 to 9 EMPTY directories remain under '.agents/workflows/' (e.g. assess/tools, verify/tools, benchmark/tools, setup-repo/tools). Zero files, directories only.
@@ -30,3 +21,7 @@ ROOT CAUSE (repo-verified, not inferred): cli._handle_legacy_migration hardcodes
 The REAL residue after --to-aw is therefore: empty directories under .agents/workflows/ plus .agents/README.md, and NOT the skills tree. That is enough on its own to trip the dual-layout detector, because the detector keys off directory EXISTENCE rather than live content.
 
 REPRODUCE: tools/aw_upgrade_test.py new <repo> -y -- --to-aw
+
+## Summary
+
+install --to-aw leaves empty legacy directories and .agents/README.md behind, so every migrated repo permanently reports a dual-layout split-brain and doctor advises a migration that already ran

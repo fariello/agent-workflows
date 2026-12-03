@@ -173,6 +173,7 @@ def _provision_lightweight_companion_repo(
 
     proj_data = {
         "schema_version": 2,
+        "metadata_schema": 2,
         "preset": "public-target-private-companion",
         "delivery_mode": "tracked",
         "records_backend": "companion",
@@ -227,7 +228,7 @@ def _add_linked_worktree(
 
 
 def _write_plan(
-    plans_root: Path,
+    repo_root: Path,
     bucket: str,
     *,
     id6: str,
@@ -237,49 +238,46 @@ def _write_plan(
     status: str,
     deferred_block: str = "None.",
 ) -> Path:
-    p = plans_root / bucket / f"20261121-{setid}-{order:02d}-{id6}-{slug}.ipd.md"
-    p.parent.mkdir(parents=True, exist_ok=True)
     raw_fields: dict[str, str] = {"Concern": slug, "Scope": "`app.py`"}
     builder_status = status
     if status == "pending":
         builder_status = "draft"
         raw_fields["Status"] = status
-    text = str(
-        RecordBuilder().plan(
-            title=slug,
-            when="2026-11-21",
-            plan_role="child",
-            scope_paths="app.py",
-            status=builder_status,
-            short_description=f"Test plan {id6}",
-            work_kind="bug",
-            priority="high",
-            set=setid,
-            order=order,
-            highest_e_allocated="01",
-            author="Test",
-            id6=id6,
-            raw_fields=raw_fields,
-            body=(
-                "## Goal\n\nTest plan.\n\n"
-                "## Detailed Implementation Checklist (TODO)\n\n"
-                "- [ ] E-01 Do work\n"
-                "  - Depends on: none\n"
-                "  - Expected outcome: Done.\n"
-                "  - Execution state: pending\n\n"
-                "## Deferred / out of scope (with reason)\n\n"
-                f"{deferred_block}\n\n"
-                "## Open questions\n\nNone.\n\n"
-                "## Validation and cross-check (verify before reporting done)\n\n"
-                "- [ ] V-01 validates E-01\n"
-                "  - Required evidence: Done.\n"
-                "  - Observed evidence:\n"
-                "  - Result: pending"
-            ),
-            text_only=True,
-        )
+    p = RecordBuilder(repo_root).plan(
+        title=slug,
+        when="2026-11-21",
+        slug=slug,
+        disposition=bucket,
+        plan_role="child",
+        scope_paths="app.py",
+        status=builder_status,
+        short_description=f"Test plan {id6}",
+        work_kind="bug",
+        priority="high",
+        set=setid,
+        order=order,
+        highest_e_allocated="01",
+        author="Test",
+        id6=id6,
+        raw_fields=raw_fields,
+        body=(
+            "## Goal\n\nTest plan.\n\n"
+            "## Detailed Implementation Checklist (TODO)\n\n"
+            "- [ ] E-01 Do work\n"
+            "  - Depends on: none\n"
+            "  - Expected outcome: Done.\n"
+            "  - Execution state: pending\n\n"
+            "## Deferred / out of scope (with reason)\n\n"
+            f"{deferred_block}\n\n"
+            "## Open questions\n\nNone.\n\n"
+            "## Validation and cross-check (verify before reporting done)\n\n"
+            "- [ ] V-01 validates E-01\n"
+            "  - Required evidence: Done.\n"
+            "  - Observed evidence:\n"
+            "  - Result: pending"
+        ),
     )
-    p.write_text(text, encoding="utf-8")
+    assert isinstance(p, Path)
     return p
 
 
@@ -742,127 +740,127 @@ class TestCompanionCarriersAndEvidence(unittest.TestCase):
 
             comp_records = companion / "records"
             comp_plans = comp_records / "plans"
-            comp_specs = comp_records / "specs"
 
-            # 1. Valid sibling pending carrier plan (id6: sib111)
-            _write_plan(
-                comp_plans,
-                "pending",
-                id6="sib111",
-                setid="compcheck",
-                order=2,
-                slug="sibling-carrier",
-                status="pending",
-            )
-            # 2. Executed companion plan (id6: exe222)
-            exec_plan = _write_plan(
-                comp_plans,
-                "executed",
-                id6="exe222",
-                setid="compcheck",
-                order=1,
-                slug="executed-work",
-                status="executed",
-            )
-            exec_logical = f".aw/records/plans/executed/{exec_plan.name}"
-            pending_logical = ".aw/records/plans/pending/20261121-compcheck-02-sib111-sibling-carrier.ipd.md"
+            with _patched_env(env):
+                # 1. Valid sibling pending carrier plan (id6: sib111)
+                _write_plan(
+                    target,
+                    "pending",
+                    id6="sib111",
+                    setid="compcheck",
+                    order=2,
+                    slug="sibling-carrier",
+                    status="pending",
+                )
+                # 2. Executed companion plan (id6: exe222)
+                exec_plan = _write_plan(
+                    target,
+                    "executed",
+                    id6="exe222",
+                    setid="compcheck",
+                    order=1,
+                    slug="executed-work",
+                    status="executed",
+                )
+                exec_logical = f".aw/records/plans/executed/{exec_plan.name}"
+                pending_logical = ".aw/records/plans/pending/20261121-compcheck-02-sib111-sibling-carrier.ipd.md"
 
-            # 3. Companion specs: one implemented, one draft
-            impl_spec = (
-                comp_specs / "implemented" / "20261121-spc333-01-spc333-done.spec.md"
-            )
-            impl_spec.parent.mkdir(parents=True, exist_ok=True)
-            impl_spec.write_text(
-                RecordBuilder().spec(
-                    title="Done", id6="spc333", status="implemented", text_only=True
-                ),
-                encoding="utf-8",
-            )
-            draft_spec = (
-                comp_specs / "draft" / "20261121-spc444-01-spc444-draft.spec.md"
-            )
-            draft_spec.parent.mkdir(parents=True, exist_ok=True)
-            draft_spec.write_text(
-                RecordBuilder().spec(
-                    title="Draft", id6="spc444", status="draft", text_only=True
-                ),
-                encoding="utf-8",
-            )
+                # 3. Companion specs: one implemented, one draft
+                impl_spec = Path(
+                    RecordBuilder(target).spec(
+                        title="Done",
+                        when="2026-11-21",
+                        slug="done",
+                        id6="spc333",
+                        status="implemented",
+                        disposition="implemented",
+                    )
+                )
+                draft_spec = Path(
+                    RecordBuilder(target).spec(
+                        title="Draft",
+                        when="2026-11-21",
+                        slug="draft",
+                        id6="spc444",
+                        status="draft",
+                        disposition="draft",
+                    )
+                )
 
-            # 4. Outside file and symlink escape inside companion records
-            outside_file = td_path / "outside.md"
-            outside_file.write_text("# Outside\n", encoding="utf-8")
-            symlink_escape = comp_plans / "executed" / "escape.ipd.md"
-            os.symlink(outside_file, symlink_escape)
+                # 4. Outside file and symlink escape inside companion records
+                outside_file = td_path / "outside.md"
+                outside_file.write_text("# Outside\n", encoding="utf-8")
+                symlink_escape = comp_plans / "executed" / "escape.ipd.md"
+                os.symlink(outside_file, symlink_escape)
 
-            # 5. Plans exercising each carrier / evidence case
-            valid_carrier_plan = _write_plan(
-                comp_plans,
-                "pending",
-                id6="okp555",
-                setid="compcheck",
-                order=3,
-                slug="valid-carrier",
-                status="to-review",
-                deferred_block=(
-                    "- Followup handled by sibling.\n"
-                    "  - Carrier: sib111\n"
-                    "- Already shipped work.\n"
-                    f"  - Carrier-Evidence: {exec_logical}\n"
-                    "- Already shipped spec.\n"
-                    f"  - Carrier-Evidence: .aw/records/specs/implemented/{impl_spec.name}\n"
-                ),
-            )
-            bad_carrier_plan = _write_plan(
-                comp_plans,
-                "pending",
-                id6="bad666",
-                setid="compcheck",
-                order=4,
-                slug="nonexistent-carrier",
-                status="to-review",
-                deferred_block="- Missing carrier.\n  - Carrier: zzzzzz\n",
-            )
-            unshipped_ev_plan = _write_plan(
-                comp_plans,
-                "pending",
-                id6="unp777",
-                setid="compcheck",
-                order=5,
-                slug="unshipped-evidence",
-                status="to-review",
-                deferred_block=(
-                    "- Pending plan evidence.\n"
-                    f"  - Carrier-Evidence: {pending_logical}\n"
-                    "- Draft spec evidence.\n"
-                    f"  - Carrier-Evidence: .aw/records/specs/draft/{draft_spec.name}\n"
-                ),
-            )
-            traversal_ev_plan = _write_plan(
-                comp_plans,
-                "pending",
-                id6="trv888",
-                setid="compcheck",
-                order=6,
-                slug="traversal-evidence",
-                status="to-review",
-                deferred_block=(
-                    "- Traversal evidence.\n"
-                    "  - Carrier-Evidence: .aw/records/../../outside.md\n"
-                    "- Symlink escape evidence.\n"
-                    "  - Carrier-Evidence: .aw/records/plans/executed/escape.ipd.md\n"
-                ),
-            )
-            finished_carrier_plan = _write_plan(
-                comp_plans,
-                "pending",
-                id6="fin999",
-                setid="compcheck",
-                order=7,
-                slug="finished-carrier",
-                status="to-review",
-                deferred_block="- Handed off to executed plan.\n  - Carrier: exe222\n",
-            )
+                # 5. Plans exercising each carrier / evidence case
+                valid_carrier_plan = _write_plan(
+                    target,
+                    "pending",
+                    id6="okp555",
+                    setid="compcheck",
+                    order=3,
+                    slug="valid-carrier",
+                    status="to-review",
+                    deferred_block=(
+                        "- Followup handled by sibling.\n"
+                        "  - Carrier: sib111\n"
+                        "- Already shipped work.\n"
+                        f"  - Carrier-Evidence: {exec_logical}\n"
+                        "- Already shipped spec.\n"
+                        f"  - Carrier-Evidence: .aw/records/specs/implemented/{impl_spec.name}\n"
+                    ),
+                )
+                bad_carrier_plan = _write_plan(
+                    target,
+                    "pending",
+                    id6="bad666",
+                    setid="compcheck",
+                    order=4,
+                    slug="nonexistent-carrier",
+                    status="to-review",
+                    deferred_block="- Missing carrier.\n  - Carrier: zzzzzz\n",
+                )
+                unshipped_ev_plan = _write_plan(
+                    target,
+                    "pending",
+                    id6="unp777",
+                    setid="compcheck",
+                    order=5,
+                    slug="unshipped-evidence",
+                    status="to-review",
+                    deferred_block=(
+                        "- Pending plan evidence.\n"
+                        f"  - Carrier-Evidence: {pending_logical}\n"
+                        "- Draft spec evidence.\n"
+                        f"  - Carrier-Evidence: .aw/records/specs/draft/{draft_spec.name}\n"
+                    ),
+                )
+                traversal_ev_plan = _write_plan(
+                    target,
+                    "pending",
+                    id6="trv888",
+                    setid="compcheck",
+                    order=6,
+                    slug="traversal-evidence",
+                    status="to-review",
+                    deferred_block=(
+                        "- Traversal evidence.\n"
+                        "  - Carrier-Evidence: .aw/records/../../outside.md\n"
+                        "- Symlink escape evidence.\n"
+                        "  - Carrier-Evidence: .aw/records/plans/executed/escape.ipd.md\n"
+                    ),
+                )
+                finished_carrier_plan = _write_plan(
+                    target,
+                    "pending",
+                    id6="fin999",
+                    setid="compcheck",
+                    order=7,
+                    slug="finished-carrier",
+                    status="to-review",
+                    deferred_block="- Handed off to executed plan.\n  - Carrier: exe222\n",
+                )
 
             # Create a stray <target>/.aw/records/plans/pending/stray.ipd.md (gitignored by /records/)
             stray_plan = (

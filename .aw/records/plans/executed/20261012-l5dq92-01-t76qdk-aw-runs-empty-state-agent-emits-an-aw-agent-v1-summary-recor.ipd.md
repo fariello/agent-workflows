@@ -1,30 +1,17 @@
+---
+id: t76qdk
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/t76qdk.jsonl; use `aw show t76qdk`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: aw runs empty-state --agent emits an aw.agent/v1 summary record
 
-- Date: 2026-10-12
-- Kind: child
-- Concern: `aw runs --agent` and its declared leaf twin `aw runs list --agent` print the bare payload `{"runs": []}` (optionally with `excluded_runs`) when no run survives resolution and filtering. That line carries no `schema`, `kind`, `outcome` or `exit`, so it is not an `aw.agent/v1` record: a JSONL caller reading the terminal record finds none, and the Section 4 exit-parity rule of `docs/cli-output-contract.md` has nothing to apply to (backlog `l5dq92`, `Blocks-Release: next`). The exit code (0) is CORRECT per Section 11.1 (a standing question with a clean empty answer); only the envelope is wrong.
-- Scope: Change ONLY the `--agent` arm of the empty-state branch of `run_viewer.run_viewer_cli` (the block guarded by `if not summaries and not issues_only:`) so it emits one validated `kind: "summary"` record with `outcome: "clean"`, `exit: 0` and zero counts, carrying any `excluded_runs` and the active filters. Both spellings (`aw runs`, `aw runs list`) reach that one branch, so one edit decides both. Keep `runs list` declared `agent_record_kind="summary"` (no `command_surface` change). Leave the `--json` empty payload and the exit code unchanged. Update the one existing test that pins the bare agent line, add behavioral tests for both spellings, add a sentence to `docs/cli-output-contract.md` Section 3.1, and a CHANGELOG line. The non-empty `--agent` stream and the bare flag-conflict refusals are OUT of scope and filed as backlog `4d3ynu`.
-- Scope-Paths: agent_workflows/run_viewer.py, tests/test_run_viewer.py, tests/test_runs_empty_agent_record.py, docs/cli-output-contract.md, CHANGELOG.md, tests/conformance_matrix.py, .aw/records/plans/pending/20261012-l5dq92-01-t76qdk-aw-runs-empty-state-agent-emits-an-aw-agent-v1-summary-recor.ipd.md
-- Item-Dependencies: none
-- Status: executed
-- Readiness: go-pending-approval
-- Work-Kind: bug
-- Priority: low
-- From-Backlog: l5dq92
-- Blocks-Release: next
-- Set: l5dq92
-- Order: 1
-- Highest E allocated: 05
-- Author: opencode/its_direct/pt3-claude-opus-5.5-1m-us
-- Id: t76qdk
+## Concern
 
-## Workflow history
-- 2026-10-14 executed (aw agy run model=Gemini-3.8-Flash-High): aw agy run self-finalize: t76qdk verified (set l5dq92, attempt 1). [Scope reconciliation - widened-scope tests/conformance_matrix.py: declared in Scope-Paths during execution because the approved work required it (additive widening, auto-reconciled by aw agy run)]
-- 2026-10-12 approved (aw set): status set to approved
+`aw runs --agent` and its declared leaf twin `aw runs list --agent` print the bare payload `{"runs": []}` (optionally with `excluded_runs`) when no run survives resolution and filtering. That line carries no `schema`, `kind`, `outcome` or `exit`, so it is not an `aw.agent/v1` record: a JSONL caller reading the terminal record finds none, and the Section 4 exit-parity rule of `docs/cli-output-contract.md` has nothing to apply to (backlog `l5dq92`, `Blocks-Release: next`). The exit code (0) is CORRECT per Section 11.1 (a standing question with a clean empty answer); only the envelope is wrong.
 
-- 2026-10-12 reviewed (opencode its_direct/pt3-claude-opus-5.5-1m-us): /plan-review: APPROVE WITH REVISIONS APPLIED; PR-001..PR-006 fixed.
-- 2026-10-12 draft (opencode): created.
-- 2026-10-12 to-review (opencode/its_direct/pt3-claude-opus-5.5-1m-us): authored from backlog l5dq92; empty-state branch, dispatch, declaration, schema validator and the pinning test measured at authoring HEAD 4dc9b2f82. Out-of-scope sibling defects filed as backlog 4d3ynu.
+## Scope
+
+Change ONLY the `--agent` arm of the empty-state branch of `run_viewer.run_viewer_cli` (the block guarded by `if not summaries and not issues_only:`) so it emits one validated `kind: "summary"` record with `outcome: "clean"`, `exit: 0` and zero counts, carrying any `excluded_runs` and the active filters. Both spellings (`aw runs`, `aw runs list`) reach that one branch, so one edit decides both. Keep `runs list` declared `agent_record_kind="summary"` (no `command_surface` change). Leave the `--json` empty payload and the exit code unchanged. Update the one existing test that pins the bare agent line, add behavioral tests for both spellings, add a sentence to `docs/cli-output-contract.md` Section 3.1, and a CHANGELOG line. The non-empty `--agent` stream and the bare flag-conflict refusals are OUT of scope and filed as backlog `4d3ynu`.
 
 ## Goal
 

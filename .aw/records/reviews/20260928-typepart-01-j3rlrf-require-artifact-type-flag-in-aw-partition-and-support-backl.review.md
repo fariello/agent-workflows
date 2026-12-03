@@ -1,10 +1,9 @@
+---
+subject: j3rlrf
+subject_type: ipd
+---
+<!-- aw-managed: review metadata lives in .aw/records/meta/j3rlrf.jsonl; use aw show j3rlrf; agents read .aw/AGENT_QUICKSTART.md -->
 # Review: Require artifact type flag in aw partition and support backlog and specs
-
-- Subject-Id: j3rlrf
-- Subject-Type: ipd
-- Reviewed-At: 2026-09-28
-- Reviewer: Codex/GPT-6
-- Verdict: APPROVE WITH REVISIONS APPLIED
 
 ## Round 1
 

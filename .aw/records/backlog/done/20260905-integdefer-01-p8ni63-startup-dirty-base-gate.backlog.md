@@ -1,16 +1,8 @@
-- Id: p8ni63
-- Status: done
-- Blocks-Release: next
-- Set: integdefer
-- Priority: high
-- Work-Kind: bug
-- Summary: both runners start against a dirty main tree without warning, then refuse integration hours later: add a startup dirty-base gate with an explicit override
-
-## Workflow history
-- 2026-10-11 done (aw set): status set to done
-- 2026-09-08 graduated (aw set): Graduated to plan 3i0aaz (to-review), which carries From-Backlog: p8ni63 and inherits Blocks-Release: next.
-- 2026-09-05 created (aw backlog): both runners start against a dirty main tree without warning, then refuse integration hours later: add a startup dirty-base gate with an explicit override
-
+---
+id: p8ni63
+status: done
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/p8ni63.jsonl; use `aw show p8ni63`; agents read .aw/AGENT_QUICKSTART.md -->
 PARTIALLY OBSOLETE 2026-09-08, VERIFIED. READ THIS BEFORE GRADUATING: approved plan `nna8yz`
 (`lanectn` Order 02, `- Status: approved`, queued to execute) already delivers a large part of what this
 item asks for, and the graduating plan MUST NOT re-implement it. `nna8yz` E-05 adds "a pre-launch guard
@@ -110,3 +102,7 @@ DURING a run; this handles dirt present BEFORE it). `z2isfg` (executed) is prior
 begin-time dirty gate and for the lesson that a refusal message must not tell the operator to commit
 or stash work AGENTS.md forbids them to touch - reuse that wording discipline here. `a8eufb` (open)
 would improve the message quality once ownership is knowable, but is not a substitute.
+
+## Summary
+
+both runners start against a dirty main tree without warning, then refuse integration hours later: add a startup dirty-base gate with an explicit override

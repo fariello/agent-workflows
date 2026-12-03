@@ -1,34 +1,19 @@
+---
+id: qpvem9
+status: approved
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/qpvem9.jsonl; use `aw show qpvem9`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Skip legacy .agents/docs/README.md in layout migration and verify aw install --to-aw attention validity
-
-- Date: 2026-11-21
-- Kind: child
-- Concern: Backlog `ujxi56` (`Work-Kind: bug`, `Priority: high`, `Blocks-Release: next`) reports that running `aw install --to-aw` on a legacy `.agents/` repository containing `workflow-artifacts/` and `.agents/docs/README.md` (`pubrun`, commit `3f01e99f`) breaks `aw attention` with `attention.uninventoried-tree` contract violations (`VIEW INVALID`). Two causes combine: (1) `agent_workflows/layout_inventory.py::classify_item` classified `label == "workflow-artifacts"` as `records` instead of `.aw/workflow-artifacts/` (resolved by approved dependency `0hdqbw`, graduated from backlog `2biutm`); and (2) `agent_workflows/layout_inventory.py::classify_item` classifies `.agents/docs/README.md` (and intermediate `.agents/records/docs/README.md`) as `records` with `disposition: "migrate"`, and `_flatten_records_subpath` rewrites only the five doc-family subdirectories (`docs/prompts/`, `docs/research/`, `docs/specs/`, `docs/walkthroughs/`, `docs/roadmaps/`), so `build_migration_map` routes `docs/README.md` into an uninventoried `.aw/records/docs/README.md` directory that fails `agent_workflows/attention.py::scan`.
-- Scope: IN: (1) update `agent_workflows/layout_inventory.py::classify_item` to classify `agents:docs/README.md` and `agents:records/docs/README.md` with `ownership: "doc"`, `lifecycle_class: "doc"`, `expected_destination_class: "doc"`, `disposition: "regenerate"`, and `destination_relpath_override: "records/README.md"` (matching `.agents/README.md`'s existing `regenerate` pattern), and update `agent_workflows/layout_inventory.py::build_migration_map` so `disposition == "regenerate"` entries do not trigger cross-item `destination-collision` errors; (2) add fast behavioral tests in `tests/test_layout_inventory.py` covering `classify_item`, `build_migration_map` coexistence with `.agents/README.md` and doc-family subtrees, `MigrationManager.execute_migration` across `remove` (tracked unmodified vs. locally modified/untracked), `defer`, and `keep` leftover dispositions, and `MigrationManager.project_stage_one_to_scratch`; and (3) add an end-to-end `@pytest.mark.slow` behavioral test in `tests/test_layout_migration.py` (registered in `tests/slow_allowlist.txt`) driving `aw install --to-aw --yes` on a legacy repository containing both `workflow-artifacts/assess-bugs/...` and `.agents/docs/README.md` and asserting that `aw attention --check` exits `0` with zero `attention.uninventoried-tree` findings. OUT: duplicating the `workflow-artifacts/` classification and untracked-relocation implementation owned by dependency `0hdqbw`, editing `agent_workflows/layout_migration.py`, altering `agent_workflows/attention.py` or `agent_workflows/attention_contract.py`, or dropping arbitrary user-authored files other than `README.md` placed directly under `.agents/docs/`.
-- Scope-Paths: agent_workflows/layout_inventory.py, tests/test_layout_inventory.py, tests/test_layout_migration.py, tests/slow_allowlist.txt
-- Item-Dependencies: executed:0hdqbw
-- Status: approved
-- Readiness: go-pending-approval
-- Review-Depth: standard
-- Short-Description: Classify legacy .agents/docs/README.md for regeneration instead of migrating to .aw/records/docs/ and verify aw install --to-aw leaves aw attention --check valid
-- Work-Kind: bug
-- Priority: high
-- From-Backlog: ujxi56
-- Blocks-Release: next
-- Set: ujxi56
-- Order: 1
-- Highest E allocated: 04
-- Author: antigravity/gemini-4-neon-high
-- Id: qpvem9
-- Approval: 2026-11-27, recorded via aw ipd set: status set to approved
 
 > Write and proofread this plan per the technical writing standard, `.aw/system/workflows/technical-writing/technical-writing.md` (`.agents/workflows/technical-writing/technical-writing.md` in a legacy-layout install), including requirement 12 (diagrams).
 
-## Workflow history
+## Concern
 
-- 2026-11-27 approved (aw set): status set to approved
-- 2026-11-25 reviewed (uri/its_direct/pt3-claude-opus-5.5-1m-us): plan-review (standard): APPROVE WITH REVISIONS APPLIED; PR-001..PR-007 fixed; review record .aw/records/reviews/20261121-ujxi56-01-qpvem9-skip-legacy-agents-docs-readme-md-in-layout-migration-and-ve.review.md
-- 2026-11-22 to-review (aw set): Authored review-ready child plan graduated from backlog ujxi56
-- 2026-11-22 draft (antigravity/gemini-4-neon-high): created.
+Backlog `ujxi56` (`Work-Kind: bug`, `Priority: high`, `Blocks-Release: next`) reports that running `aw install --to-aw` on a legacy `.agents/` repository containing `workflow-artifacts/` and `.agents/docs/README.md` (`pubrun`, commit `3f01e99f`) breaks `aw attention` with `attention.uninventoried-tree` contract violations (`VIEW INVALID`). Two causes combine: (1) `agent_workflows/layout_inventory.py::classify_item` classified `label == "workflow-artifacts"` as `records` instead of `.aw/workflow-artifacts/` (resolved by approved dependency `0hdqbw`, graduated from backlog `2biutm`); and (2) `agent_workflows/layout_inventory.py::classify_item` classifies `.agents/docs/README.md` (and intermediate `.agents/records/docs/README.md`) as `records` with `disposition: "migrate"`, and `_flatten_records_subpath` rewrites only the five doc-family subdirectories (`docs/prompts/`, `docs/research/`, `docs/specs/`, `docs/walkthroughs/`, `docs/roadmaps/`), so `build_migration_map` routes `docs/README.md` into an uninventoried `.aw/records/docs/README.md` directory that fails `agent_workflows/attention.py::scan`.
+
+## Scope
+
+IN: (1) update `agent_workflows/layout_inventory.py::classify_item` to classify `agents:docs/README.md` and `agents:records/docs/README.md` with `ownership: "doc"`, `lifecycle_class: "doc"`, `expected_destination_class: "doc"`, `disposition: "regenerate"`, and `destination_relpath_override: "records/README.md"` (matching `.agents/README.md`'s existing `regenerate` pattern), and update `agent_workflows/layout_inventory.py::build_migration_map` so `disposition == "regenerate"` entries do not trigger cross-item `destination-collision` errors; (2) add fast behavioral tests in `tests/test_layout_inventory.py` covering `classify_item`, `build_migration_map` coexistence with `.agents/README.md` and doc-family subtrees, `MigrationManager.execute_migration` across `remove` (tracked unmodified vs. locally modified/untracked), `defer`, and `keep` leftover dispositions, and `MigrationManager.project_stage_one_to_scratch`; and (3) add an end-to-end `@pytest.mark.slow` behavioral test in `tests/test_layout_migration.py` (registered in `tests/slow_allowlist.txt`) driving `aw install --to-aw --yes` on a legacy repository containing both `workflow-artifacts/assess-bugs/...` and `.agents/docs/README.md` and asserting that `aw attention --check` exits `0` with zero `attention.uninventoried-tree` findings. OUT: duplicating the `workflow-artifacts/` classification and untracked-relocation implementation owned by dependency `0hdqbw`, editing `agent_workflows/layout_migration.py`, altering `agent_workflows/attention.py` or `agent_workflows/attention_contract.py`, or dropping arbitrary user-authored files other than `README.md` placed directly under `.agents/docs/`.
 
 ## Goal
 
@@ -41,7 +26,7 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
 ### Task group 1: Classify legacy `.agents/docs/README.md` for regeneration in `layout_inventory.py`
 
 - [ ] E-01 Update `agent_workflows/layout_inventory.py::classify_item` and `agent_workflows/layout_inventory.py::build_migration_map` so legacy `.agents/docs/README.md` (and intermediate `.agents/records/docs/README.md`) is never migrated into `.aw/records/docs/`:
-  1. In `classify_item` inside the `if label == "agents":` block, placed BEFORE `if first in _AGENTS_RECORD_SUBDIRS:` and `if first == "records":`, add an explicit branch matching `posix in {"docs/README.md", "records/docs/README.md"}` that returns `{"ownership": "doc", "lifecycle_class": "doc", "expected_destination_class": "doc", "disposition": "regenerate", "destination_relpath_override": "records/README.md"}`. Add a brief comment explaining that doc-family subtrees flatten directly under `.aw/records/` (`spec 20260817-2124-01` Order 07), `.aw/records/README.md` replaces this overview (`engine.collect_scaffold_members` emits no `docs/README.md` in canonical `.aw/` layout), and `MigrationManager._handle_leftovers` removes an unmodified tracked copy under `remove` while preserving locally modified or untracked copies in place.
+  1. In `classify_item` inside the `if label == "agents":` block, placed BEFORE `if first in _AGENTS_RECORD_SUBDIRS:` and `if first == "records":`, add an explicit branch matching `posix in {"docs/README.md", "records/docs/README.md"}` that returns `{"ownership": "doc", "lifecycle_class": "doc", "expected_destination_class": "doc", "disposition": "regenerate", "destination_relpath_override": "records/README.md"}`. Add a brief comment explaining that doc-family subtrees flatten directly under `.aw/records/` (`spec 20260817-3nao8m-01` Order 07), `.aw/records/README.md` replaces this overview (`engine.collect_scaffold_members` emits no `docs/README.md` in canonical `.aw/` layout), and `MigrationManager._handle_leftovers` removes an unmodified tracked copy under `remove` while preserving locally modified or untracked copies in place.
   2. In `build_migration_map`, change the collision-tracking guard from `if not preserve_in_place:` to `if not preserve_in_place and item.get("disposition") != "regenerate":` so multiple `regenerate` entries (which `MigrationManager` never moves or copies) cannot trigger a false `destination-collision` error when both `.agents/docs/README.md` and `.agents/records/docs/README.md` exist with differing bytes. Keep `destination-collision` detection unchanged for all `migrate` and relocated `preserve` entries.
   3. Leave `_AGENTS_RECORD_SUBDIRS`, `_RECORDS_SUBPATH_REWRITES`, `_flatten_records_subpath`, `.agents/docs/{specs,research,walkthroughs,prompts,roadmaps}/...` routing, and the `workflow-artifacts` classification added by dependency `0hdqbw` unchanged.
   - Depends on: none
@@ -159,7 +144,7 @@ flowchart TD
 
 ## Spec / documentation sync
 
-N/A with reason: canonical `.aw/records/` flattening (removing `.agents/docs/` and replacing `.agents/docs/README.md` with `.aw/records/README.md`) and `.aw/workflow-artifacts/` separation are already specified in `spec 20260817-2124-01` (Order 07) and implemented in `agent_workflows/engine.py::collect_scaffold_members` and `agent_workflows/engine.py::ARTIFACTS_DIR`; this bug fix aligns `agent_workflows/layout_inventory.py` with that existing contract without changing user-facing commands or flags.
+N/A with reason: canonical `.aw/records/` flattening (removing `.agents/docs/` and replacing `.agents/docs/README.md` with `.aw/records/README.md`) and `.aw/workflow-artifacts/` separation are already specified in `spec 20260817-3nao8m-01` (Order 07) and implemented in `agent_workflows/engine.py::collect_scaffold_members` and `agent_workflows/engine.py::ARTIFACTS_DIR`; this bug fix aligns `agent_workflows/layout_inventory.py` with that existing contract without changing user-facing commands or flags.
 
 ## Open questions
 

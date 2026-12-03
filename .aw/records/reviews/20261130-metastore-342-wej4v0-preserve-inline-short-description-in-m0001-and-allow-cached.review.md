@@ -1,10 +1,9 @@
+---
+subject: wej4v0
+subject_type: ipd
+---
+<!-- aw-managed: review metadata lives in .aw/records/meta/wej4v0.jsonl; use aw show wej4v0; agents read .aw/AGENT_QUICKSTART.md -->
 # Review findings: ipd wej4v0
-
-- Subject-Id: wej4v0
-- Subject-Type: ipd
-- Reviewed-At: 2026-12-01
-- Reviewer: antigravity/claude-opus-5.5
-- Verdict: APPROVE WITH REVISIONS APPLIED
 
 ## Round 1
 

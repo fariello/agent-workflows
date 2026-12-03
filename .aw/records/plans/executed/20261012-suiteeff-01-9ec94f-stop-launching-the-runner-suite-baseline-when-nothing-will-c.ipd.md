@@ -1,32 +1,17 @@
+---
+id: 9ec94f
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/9ec94f.jsonl; use `aw show 9ec94f`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Stop launching the runner suite baseline when nothing will collect it
 
-- Date: 2026-10-12
-- Kind: child
-- Concern: `runner_shared.execute_item_core` starts a full-suite pre-work baseline (`start_suite_baseline`, condition: not review, not production, self-finalize, extractor and `SUITE_CHECK_ARGV` present) BEFORE the turn, but collects it only inside `if integration_gate_relevant and not validate:` after the turn, and then abandons it in the turn's `finally`. `validate` is computed after the turn (`validate = opts.get("validate", False)`, defaulting to `not (no_verify or no_audit)` when the key is absent), and is True in the default configuration. Measured over October: 322 `suite-baseline-started`, 0 `suite-baseline-collected`; of 320 baseline-bearing attempts, 318 had validation ON. Each was a full 12-worker suite thrown away.
-- Scope: IN: compute the attempt's `validate` value once, BEFORE the baseline start, from the same expression, and start the baseline only when `not validate` (the only mode that collects it); a test proving both directions; one CHANGELOG line. OUT: changing what `validate` means or its default; the baseline's consumers (`revalidation_baseline_for`, `suite_baseline_context`), which only read a collected baseline; caching (Order 02).
-- Scope-Paths: agent_workflows/runner_shared.py, tests/test_suite_baseline_mode_gate.py, CHANGELOG.md
-- Item-Dependencies: none
-- Status: executed
-- Readiness: go-pending-approval
-- Work-Kind: bug
-- Priority: high
-- From-Backlog: 58x9mw
-- Blocks-Release: next
-- Set: suiteeff
-- Order: 1
-- Highest E allocated: 04
-- Author: opencode its_direct/pt3-claude-opus-5.5-1m-us
-- Id: 9ec94f
+## Concern
 
-## Workflow history
-- 2026-10-13 executed (aw agy run model=Gemini-3.8-Flash-High): aw agy run self-finalize: 9ec94f verified (set suiteeff, attempt 1).
-- 2026-10-13 approved (aw set): status set to approved
+`runner_shared.execute_item_core` starts a full-suite pre-work baseline (`start_suite_baseline`, condition: not review, not production, self-finalize, extractor and `SUITE_CHECK_ARGV` present) BEFORE the turn, but collects it only inside `if integration_gate_relevant and not validate:` after the turn, and then abandons it in the turn's `finally`. `validate` is computed after the turn (`validate = opts.get("validate", False)`, defaulting to `not (no_verify or no_audit)` when the key is absent), and is True in the default configuration. Measured over October: 322 `suite-baseline-started`, 0 `suite-baseline-collected`; of 320 baseline-bearing attempts, 318 had validation ON. Each was a full 12-worker suite thrown away.
 
-- 2026-10-13 /plan-review (opencode its_direct/pt3-claude-opus-5.5-1m-us): APPROVE WITH REVISIONS APPLIED; PR-001, PR-002, PR-003, PR-004, PR-005, PR-006 (record `.aw/records/reviews/20261012-suiteeff-01-9ec94f-stop-launching-the-runner-suite-baseline-when-nothing-will-c.review.md`)
-- 2026-10-13 reviewed (aw set): plan-review: APPROVE WITH REVISIONS APPLIED; PR-001..PR-006
+## Scope
 
-- 2026-10-12 draft (opencode its_direct/pt3-claude-opus-5.5-1m-us): created.
-- 2026-10-12 to-review (opencode its_direct/pt3-claude-opus-5.5-1m-us): authored as Order 01 of Set `suiteeff` from backlog `58x9mw`.
+IN: compute the attempt's `validate` value once, BEFORE the baseline start, from the same expression, and start the baseline only when `not validate` (the only mode that collects it); a test proving both directions; one CHANGELOG line. OUT: changing what `validate` means or its default; the baseline's consumers (`revalidation_baseline_for`, `suite_baseline_context`), which only read a collected baseline; caching (Order 02).
 
 ## Goal
 

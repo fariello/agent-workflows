@@ -1,10 +1,9 @@
+---
+subject: dcerjg
+subject_type: ipd
+---
+<!-- aw-managed: review metadata lives in .aw/records/meta/dcerjg.jsonl; use aw show dcerjg; agents read .aw/AGENT_QUICKSTART.md -->
 # Review findings: plan dcerjg
-
-- Subject-Id: dcerjg
-- Subject-Type: ipd
-- Reviewed-At: 2026-11-14
-- Reviewer: antigravity/gemini
-- Verdict: APPROVE WITH REVISIONS APPLIED
 
 ## Round 1
 

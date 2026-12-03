@@ -299,78 +299,59 @@ def test_packing_determinism() -> None:
 @pytest.fixture
 def plan_fixture_repo(tmp_path: Path) -> Path:
     repo = tmp_path / "repo"
-    pending = repo / ".aw" / "records" / "plans" / "pending"
-    executed = repo / ".aw" / "records" / "plans" / "executed"
-    pending.mkdir(parents=True)
-    executed.mkdir(parents=True)
+    rb = RecordBuilder(repo)
 
     # 1. Root plan 1 (approved, high)
-    (pending / "20260926-set1-01-pln001-plan-one.ipd.md").write_text(
-        str(
-            RecordBuilder().plan(
-                id6="pln001",
-                title="Plan One",
-                when="2026-09-26",
-                set="set1",
-                order=1,
-                status="approved",
-                priority="high",
-                item_dependencies="none",
-                text_only=True,
-            )
-        )
+    rb.plan(
+        id6="pln001",
+        title="Plan One",
+        when="2026-09-26",
+        set="set1",
+        order=1,
+        slug="plan-one",
+        status="approved",
+        priority="high",
+        item_dependencies="none",
     )
 
     # 2. Child plan 2 (approved, medium, depends on pln001)
-    (pending / "20260926-set1-02-pln002-plan-two.ipd.md").write_text(
-        str(
-            RecordBuilder().plan(
-                id6="pln002",
-                title="Plan Two",
-                when="2026-09-26",
-                set="set1",
-                order=2,
-                status="approved",
-                priority="medium",
-                item_dependencies="executed:pln001",
-                text_only=True,
-            )
-        )
+    rb.plan(
+        id6="pln002",
+        title="Plan Two",
+        when="2026-09-26",
+        set="set1",
+        order=2,
+        slug="plan-two",
+        status="approved",
+        priority="medium",
+        item_dependencies="executed:pln001",
     )
 
     # 3. Plan 3 (to-review, low)
-    (pending / "20260926-set2-01-pln003-plan-three.ipd.md").write_text(
-        str(
-            RecordBuilder().plan(
-                id6="pln003",
-                title="Plan Three",
-                when="2026-09-26",
-                set="set2",
-                order=1,
-                status="to-review",
-                priority="low",
-                item_dependencies="none",
-                text_only=True,
-            )
-        )
+    rb.plan(
+        id6="pln003",
+        title="Plan Three",
+        when="2026-09-26",
+        set="set2",
+        order=1,
+        slug="plan-three",
+        status="to-review",
+        priority="low",
+        item_dependencies="none",
     )
 
     # 4. Terminal plan in executed/ directory
-    (executed / "20260926-set3-01-pln004-plan-four.ipd.md").write_text(
-        str(
-            RecordBuilder().plan(
-                id6="pln004",
-                title="Plan Four",
-                when="2026-09-26",
-                set="set3",
-                order=1,
-                status="executed",
-                priority="high",
-                item_dependencies="none",
-                disposition="executed",
-                text_only=True,
-            )
-        )
+    rb.plan(
+        id6="pln004",
+        title="Plan Four",
+        when="2026-09-26",
+        set="set3",
+        order=1,
+        slug="plan-four",
+        status="executed",
+        priority="high",
+        item_dependencies="none",
+        disposition="executed",
     )
 
     return repo
@@ -829,87 +810,84 @@ def test_cli_partition_agent_mode(
 @pytest.fixture
 def backlog_fixture_repo(tmp_path: Path) -> Path:
     repo = tmp_path / "bkl_repo"
-    open_dir = repo / ".aw" / "records" / "backlog" / "open"
-    done_dir = repo / ".aw" / "records" / "backlog" / "done"
-    plan_dir = repo / ".aw" / "records" / "plans" / "pending"
-    open_dir.mkdir(parents=True)
-    done_dir.mkdir(parents=True)
-    plan_dir.mkdir(parents=True)
+    rb = RecordBuilder(repo)
 
     # Cross-tree plan item to test wrong-type selector error
-    (plan_dir / "20260920-setx-01-plnx01-other-plan.ipd.md").write_text(
-        str(
-            RecordBuilder().plan(
-                id6="plnx01",
-                title="Other Plan",
-                when="2026-09-20",
-                set="setx",
-                order=1,
-                status="approved",
-                item_dependencies="none",
-                text_only=True,
-            )
-        )
+    rb.plan(
+        id6="plnx01",
+        title="Other Plan",
+        when="2026-09-20",
+        set="setx",
+        order=1,
+        slug="other-plan",
+        status="approved",
+        item_dependencies="none",
     )
 
     # 1. bkl001: oldest open item (2026-09-20)
-    (open_dir / "20260920-bkl001-01-bkl001-item-one.backlog.md").write_text(
-        RecordBuilder().backlog(
-            id6="bkl001",
-            status="open",
-            priority="high",
-            item_dependencies="none",
-            history=["- 2026-09-20 created: item one"],
-            text_only=True,
-        )
+    rb.backlog(
+        id6="bkl001",
+        when="2026-09-20",
+        set="bkl001",
+        order=1,
+        slug="item-one",
+        status="open",
+        priority="high",
+        item_dependencies="none",
+        history=["- 2026-09-20 created: item one"],
     )
 
     # 2. bkl002: second oldest open item (2026-09-22), depends on bkl001
-    (open_dir / "20260922-bkl002-01-bkl002-item-two.backlog.md").write_text(
-        RecordBuilder().backlog(
-            id6="bkl002",
-            status="open",
-            priority="medium",
-            item_dependencies="exists:backlog:bkl001",
-            history=["- 2026-09-22 created: item two"],
-            text_only=True,
-        )
+    rb.backlog(
+        id6="bkl002",
+        when="2026-09-22",
+        set="bkl002",
+        order=1,
+        slug="item-two",
+        status="open",
+        priority="medium",
+        item_dependencies="exists:backlog:bkl001",
+        history=["- 2026-09-22 created: item two"],
     )
 
     # 3. bkl003: third oldest open item (2026-09-25)
-    (open_dir / "20260925-bkl003-01-bkl003-item-three.backlog.md").write_text(
-        RecordBuilder().backlog(
-            id6="bkl003",
-            status="open",
-            priority="low",
-            item_dependencies="none",
-            history=["- 2026-09-25 created: item three"],
-            text_only=True,
-        )
+    rb.backlog(
+        id6="bkl003",
+        when="2026-09-25",
+        set="bkl003",
+        order=1,
+        slug="item-three",
+        status="open",
+        priority="low",
+        item_dependencies="none",
+        history=["- 2026-09-25 created: item three"],
     )
 
     # 4. bkl004: newest open item (2026-09-28), depends on bkl003
-    (open_dir / "20260928-bkl004-01-bkl004-item-four.backlog.md").write_text(
-        RecordBuilder().backlog(
-            id6="bkl004",
-            status="open",
-            priority="high",
-            item_dependencies="exists:backlog:bkl003",
-            history=["- 2026-09-28 created: item four"],
-            text_only=True,
-        )
+    rb.backlog(
+        id6="bkl004",
+        when="2026-09-28",
+        set="bkl004",
+        order=1,
+        slug="item-four",
+        status="open",
+        priority="high",
+        item_dependencies="exists:backlog:bkl003",
+        history=["- 2026-09-28 created: item four"],
     )
 
     # 5. bkl005: done item (2026-09-10) - non-runnable
-    (done_dir / "20260910-bkl005-01-bkl005-item-five.backlog.md").write_text(
-        RecordBuilder().backlog(
-            id6="bkl005",
-            status="done",
-            priority="high",
-            item_dependencies="none",
-            history=["- 2026-09-10 created: item five"],
-            text_only=True,
-        )
+    rb.backlog(
+        id6="bkl005",
+        when="2026-09-10",
+        set="bkl005",
+        order=1,
+        slug="item-five",
+        status="done",
+        disposition="done",
+        priority="high",
+        item_dependencies="none",
+        history=["- 2026-09-10 created: item five"],
     )
 
     return repo
@@ -1022,15 +1000,14 @@ def test_cli_partition_infers_backlog_type_and_clusters_shared_sets(
 ) -> None:
     """Omitting -t infers backlog from selectors, and shared backlog Sets stay in one shard."""
     repo = tmp_path / "bkl_set_repo"
-    open_dir = repo / ".aw" / "records" / "backlog" / "open"
-    plans_dir = repo / ".aw" / "records" / "plans" / "pending"
-    open_dir.mkdir(parents=True)
-    plans_dir.mkdir(parents=True)
-    (plans_dir / "20261119-demo-01-pln901-demo-plan.ipd.md").write_text(
-        RecordBuilder().plan(
-            id6="pln901", set="demo", order=1, status="approved", text_only=True
-        ),
-        encoding="utf-8",
+    rb = RecordBuilder(repo)
+    rb.plan(
+        id6="pln901",
+        when="2026-11-19",
+        set="demo",
+        order=1,
+        slug="demo-plan",
+        status="approved",
     )
 
     # 3 items in Set 'metastore' and 3 singleton items.
@@ -1045,19 +1022,24 @@ def test_cli_partition_infers_backlog_type_and_clusters_shared_sets(
         ),
         start=1,
     ):
-        (open_dir / f"2026111{idx}-{sid}-01-{bid}-item.backlog.md").write_text(
-            RecordBuilder().backlog(
-                id6=bid, status="open", work_kind="bug", set=sid, text_only=True
-            ),
-            encoding="utf-8",
+        rb.backlog(
+            id6=bid,
+            when=f"2026-11-1{idx}",
+            set=sid,
+            order=1,
+            slug="item",
+            status="open",
+            work_kind="bug",
         )
 
     # Also add a plan whose Set name collides with backlog id ms0001 (e.g. a sibling plan).
-    (plans_dir / "20261119-ms0001-01-pln902-sibling.ipd.md").write_text(
-        RecordBuilder().plan(
-            id6="pln902", set="ms0001", order=1, status="approved", text_only=True
-        ),
-        encoding="utf-8",
+    rb.plan(
+        id6="pln902",
+        when="2026-11-19",
+        set="ms0001",
+        order=1,
+        slug="sibling",
+        status="approved",
     )
 
     # 1. Passing -t plan --action plan on a backlog selector produces the actionable hint.
@@ -1141,59 +1123,58 @@ def test_cli_partition_infers_backlog_type_and_clusters_shared_sets(
 @pytest.fixture
 def specs_fixture_repo(tmp_path: Path) -> Path:
     repo = tmp_path / "spc_repo"
-    toreview_dir = repo / ".aw" / "records" / "specs" / "to-review"
-    approved_dir = repo / ".aw" / "records" / "specs" / "approved"
-    implemented_dir = repo / ".aw" / "records" / "specs" / "implemented"
-    toreview_dir.mkdir(parents=True)
-    approved_dir.mkdir(parents=True)
-    implemented_dir.mkdir(parents=True)
+    rb = RecordBuilder(repo)
 
     # 1. spc001: to-review (2026-09-21)
-    (toreview_dir / "20260921-spc001-01-spc001-spec-one.spec.md").write_text(
-        RecordBuilder().spec(
-            id6="spc001",
-            status="to-review",
-            priority="high",
-            item_dependencies="none",
-            history=["- 2026-09-21 created: spec one"],
-            text_only=True,
-        )
+    rb.spec(
+        id6="spc001",
+        when="2026-09-21",
+        set="spc001",
+        order=1,
+        slug="spec-one",
+        status="to-review",
+        priority="high",
+        item_dependencies="none",
+        history=["- 2026-09-21 created: spec one"],
     )
 
     # 2. spc002: to-review (2026-09-23), depends on spc001
-    (toreview_dir / "20260923-spc002-01-spc002-spec-two.spec.md").write_text(
-        RecordBuilder().spec(
-            id6="spc002",
-            status="to-review",
-            priority="medium",
-            item_dependencies="exists:spec:spc001",
-            history=["- 2026-09-23 created: spec two"],
-            text_only=True,
-        )
+    rb.spec(
+        id6="spc002",
+        when="2026-09-23",
+        set="spc002",
+        order=1,
+        slug="spec-two",
+        status="to-review",
+        priority="medium",
+        item_dependencies="exists:spec:spc001",
+        history=["- 2026-09-23 created: spec two"],
     )
 
     # 3. spc003: approved (2026-09-24)
-    (approved_dir / "20260924-spc003-01-spc003-spec-three.spec.md").write_text(
-        RecordBuilder().spec(
-            id6="spc003",
-            status="approved",
-            priority="high",
-            item_dependencies="none",
-            history=["- 2026-09-24 created: spec three"],
-            text_only=True,
-        )
+    rb.spec(
+        id6="spc003",
+        when="2026-09-24",
+        set="spc003",
+        order=1,
+        slug="spec-three",
+        status="approved",
+        priority="high",
+        item_dependencies="none",
+        history=["- 2026-09-24 created: spec three"],
     )
 
     # 4. spc004: implemented (2026-09-18) - non-runnable
-    (implemented_dir / "20260918-spc004-01-spc004-spec-four.spec.md").write_text(
-        RecordBuilder().spec(
-            id6="spc004",
-            status="implemented",
-            priority="low",
-            item_dependencies="none",
-            history=["- 2026-09-18 created: spec four"],
-            text_only=True,
-        )
+    rb.spec(
+        id6="spc004",
+        when="2026-09-18",
+        set="spc004",
+        order=1,
+        slug="spec-four",
+        status="implemented",
+        priority="low",
+        item_dependencies="none",
+        history=["- 2026-09-18 created: spec four"],
     )
 
     return repo
@@ -1616,34 +1597,26 @@ def test_cli_partition_ineligible_aggregated_diagnostics(
     capsys: pytest.CaptureFixture[str],
 ) -> None:
     """Multiple ineligible items are aggregated with clear expected status and remedy hints."""
-    pending = plan_fixture_repo / ".aw" / "records" / "plans" / "pending"
-    (pending / "20261017-revset-01-r20rid-plan-r20.ipd.md").write_text(
-        str(
-            RecordBuilder().plan(
-                id6="r20rid",
-                title="Plan R20",
-                when="2026-10-17",
-                set="revset",
-                order=1,
-                status="reviewed",
-                item_dependencies="none",
-                text_only=True,
-            )
-        )
+    rb = RecordBuilder(plan_fixture_repo)
+    rb.plan(
+        id6="r20rid",
+        title="Plan R20",
+        when="2026-10-17",
+        set="revset",
+        order=1,
+        slug="plan-r20",
+        status="reviewed",
+        item_dependencies="none",
     )
-    (pending / "20261017-revset-02-44nfmd-plan-44n.ipd.md").write_text(
-        str(
-            RecordBuilder().plan(
-                id6="44nfmd",
-                title="Plan 44N",
-                when="2026-10-17",
-                set="revset",
-                order=2,
-                status="reviewed",
-                item_dependencies="none",
-                text_only=True,
-            )
-        )
+    rb.plan(
+        id6="44nfmd",
+        title="Plan 44N",
+        when="2026-10-17",
+        set="revset",
+        order=2,
+        slug="plan-44n",
+        status="reviewed",
+        item_dependencies="none",
     )
 
     monkeypatch.setattr("sys.stdin", io.StringIO("r20rid\n44nfmd\n"))
@@ -1672,20 +1645,15 @@ def test_cli_partition_skip_ineligible_flag(
     capsys: pytest.CaptureFixture[str],
 ) -> None:
     """--skip-ineligible warns on stderr and partitions the runnable subset."""
-    pending = plan_fixture_repo / ".aw" / "records" / "plans" / "pending"
-    (pending / "20261017-revset-01-r20rid-plan-r20.ipd.md").write_text(
-        str(
-            RecordBuilder().plan(
-                id6="r20rid",
-                title="Plan R20",
-                when="2026-10-17",
-                set="revset",
-                order=1,
-                status="reviewed",
-                item_dependencies="none",
-                text_only=True,
-            )
-        )
+    RecordBuilder(plan_fixture_repo).plan(
+        id6="r20rid",
+        title="Plan R20",
+        when="2026-10-17",
+        set="revset",
+        order=1,
+        slug="plan-r20",
+        status="reviewed",
+        item_dependencies="none",
     )
 
     monkeypatch.setattr("sys.stdin", io.StringIO("r20rid\npln001\n"))
@@ -1722,20 +1690,15 @@ def test_partition_id6_highlighting_with_color(
     from agent_workflows import partition
     from agent_workflows.term import Term
 
-    pending = plan_fixture_repo / ".aw" / "records" / "plans" / "pending"
-    (pending / "20261017-revset-01-r20rid-plan-r20.ipd.md").write_text(
-        str(
-            RecordBuilder().plan(
-                id6="r20rid",
-                title="Plan R20",
-                when="2026-10-17",
-                set="revset",
-                order=1,
-                status="reviewed",
-                item_dependencies="none",
-                text_only=True,
-            )
-        )
+    RecordBuilder(plan_fixture_repo).plan(
+        id6="r20rid",
+        title="Plan R20",
+        when="2026-10-17",
+        set="revset",
+        order=1,
+        slug="plan-r20",
+        status="reviewed",
+        item_dependencies="none",
     )
 
     stderr_buf = io.StringIO()
@@ -1806,6 +1769,7 @@ def test_dag_safe_split_extracts_parallel_branches_and_appends_poll_for_deps(
     repo = init_repo(tmp_path / "dagrepo")
     pending = repo / ".aw" / "records" / "plans" / "pending"
     pending.mkdir(parents=True, exist_ok=True)
+    rb = RecordBuilder(repo)
 
     def _write_plan(
         id6: str,
@@ -1814,32 +1778,35 @@ def test_dag_safe_split_extracts_parallel_branches_and_appends_poll_for_deps(
         kind: str | None = None,
         children_table: str = "",
     ) -> None:
-        text = str(
-            RecordBuilder().plan(
+        plan_path = Path(
+            rb.plan(
                 id6=id6,
                 title=f"Plan {id6}",
                 when="2026-11-23",
                 set="dagset",
                 order=order,
+                slug=f"plan-{id6}",
                 status="approved",
                 readiness="go-pending-approval",
                 approval="2026-11-23, tester",
                 priority="medium",
                 item_dependencies=deps,
-                kind=kind,
+                plan_role=kind or "child",
                 history=[
                     "- 2026-11-23 approved (tester): approved",
                     "- 2026-11-23 /plan-review (tester): APPROVE",
                     "- 2026-11-23 draft (tester): created.",
                 ],
-                text_only=True,
             )
         )
         if children_table:
-            text += "\n## Child IPDs\n\n" + children_table + "\n"
-        (pending / f"20261123-dagset-{order:02d}-{id6}-plan-{id6}.ipd.md").write_text(
-            text, encoding="utf-8"
-        )
+            plan_path.write_text(
+                plan_path.read_text(encoding="utf-8")
+                + "\n## Child IPDs, sequence, and dependencies\n\n"
+                + children_table
+                + "\n",
+                encoding="utf-8",
+            )
 
     child_ids = [
         ("br1001", 1, "none"),
@@ -1859,7 +1826,7 @@ def test_dag_safe_split_extracts_parallel_branches_and_appends_poll_for_deps(
     _write_plan("orch00", 0, deps="none", kind="orchestrator", children_table=table)
     for cid, order, deps in child_ids:
         _write_plan(cid, order, deps=deps)
-    git(repo, "add", ".aw/records/plans/pending")
+    git(repo, "add", ".aw/records")
     git(repo, "commit", "-qm", "seed dagset")
 
     def _run(verbose: bool, color: bool) -> tuple[int, str, str]:
@@ -1984,11 +1951,10 @@ class TestArtifactMetaWidenedFrontMatterReaders:
     def test_scope_paths_plan_and_apply_rewrites_and_skips(
         self, tmp_path: Path
     ) -> None:
-        from agent_workflows import artifact_refs
+        from agent_workflows import artifact_meta, artifact_refs
 
         repo = tmp_path / "repo"
-        pending = repo / ".aw" / "records" / "plans" / "pending"
-        pending.mkdir(parents=True)
+        rb = RecordBuilder(repo)
 
         old_p = ".aw/records/backlog/open/20261124-bk0001-01-bk0001-item.backlog.md"
         new_p = (
@@ -2000,47 +1966,53 @@ class TestArtifactMetaWidenedFrontMatterReaders:
         prose_line = f"Historical prose mentions {old_p} untouched.\n"
         history_entries = ["- 2026-11-24 draft (tester): seeded plan"]
 
-        # 1. Normal pending plan: Scope-Paths rewritten, prose/fenced/history unchanged.
-        normal_plan = pending / "20261124-demo-01-pl0001-normal.ipd.md"
-        normal_text = RecordBuilder().plan(
-            title="Normal Rewrite Plan",
-            id6="pl0001",
-            set="demo",
-            order=1,
-            status="approved",
-            scope_paths=f"{old_p}, agent_workflows/artifact_meta.py",
-            history=history_entries,
-            body=f"## Notes\n\n{prose_line}\n{fenced_block}",
-            text_only=True,
+        # 1. Normal pending plan: Scope-Paths rewritten in log, prose/fenced/history unchanged.
+        normal_plan = Path(
+            rb.plan(
+                title="Normal Rewrite Plan",
+                id6="pl0001",
+                when="2026-11-24",
+                set="demo",
+                order=1,
+                slug="normal",
+                status="approved",
+                scope_paths=f"{old_p}, agent_workflows/artifact_meta.py",
+                history=history_entries,
+                body=f"## Notes\n\n{prose_line}\n{fenced_block}",
+            )
         )
-        normal_plan.write_text(normal_text, encoding="utf-8")
+        normal_text_before = normal_plan.read_text(encoding="utf-8")
 
         # 2. Grandfathered Scope-Paths: skipped, bytes untouched.
-        gf_plan = pending / "20261124-demo-02-pl0002-gf.ipd.md"
-        gf_text = RecordBuilder().plan(
-            title="Grandfathered Plan",
-            id6="pl0002",
-            set="demo",
-            order=2,
-            status="approved",
-            scope_paths="grandfathered",
-            body=f"## Notes\n\nMentions {old_p} in prose only.\n",
-            text_only=True,
+        gf_plan = Path(
+            rb.plan(
+                title="Grandfathered Plan",
+                id6="pl0002",
+                when="2026-11-24",
+                set="demo",
+                order=2,
+                slug="gf",
+                status="approved",
+                scope_paths="grandfathered",
+                body=f"## Notes\n\nMentions {old_p} in prose only.\n",
+            )
         )
-        gf_plan.write_text(gf_text, encoding="utf-8")
+        gf_text = gf_plan.read_text(encoding="utf-8")
 
         # 3. Forward declaration (destination already listed): skipped with reason, untouched.
-        fwd_plan = pending / "20261124-demo-03-pl0003-fwd.ipd.md"
-        fwd_text = RecordBuilder().plan(
-            title="Forward Declaration Plan",
-            id6="pl0003",
-            set="demo",
-            order=3,
-            status="approved",
-            scope_paths=f"{old_p}, {new_p}",
-            text_only=True,
+        fwd_plan = Path(
+            rb.plan(
+                title="Forward Declaration Plan",
+                id6="pl0003",
+                when="2026-11-24",
+                set="demo",
+                order=3,
+                slug="fwd",
+                status="approved",
+                scope_paths=f"{old_p}, {new_p}",
+            )
         )
-        fwd_plan.write_text(fwd_text, encoding="utf-8")
+        fwd_text = fwd_plan.read_text(encoding="utf-8")
 
         edits, skipped = artifact_refs.plan_scope_path_reference_rewrites(
             repo, path_map
@@ -2055,17 +2027,22 @@ class TestArtifactMetaWidenedFrontMatterReaders:
         modified = artifact_refs.apply_scope_path_reference_rewrites(repo, edits)
         assert modified == [normal_plan]
 
-        updated = normal_plan.read_text(encoding="utf-8")
-        assert f"- Scope-Paths: {new_p}, agent_workflows/artifact_meta.py\n" in updated
-        assert prose_line in updated
-        assert fenced_block in updated
-        assert updated.count("2026-11-24 draft (tester): seeded plan") == 1
-        # No new history entry was appended.
-        hist_idx = updated.index("## Workflow history")
-        next_h2 = updated.find("\n## ", hist_idx + 1)
-        hist_section = updated[hist_idx : next_h2 if next_h2 != -1 else len(updated)]
-        hist_bullets = [ln for ln in hist_section.splitlines() if ln.startswith("- ")]
-        assert len(hist_bullets) == 1
+        ctx = artifact_meta.legacy_context(repo)
+        with artifact_meta.ephemeral_if_uninitialized():
+            st_normal = artifact_meta.read("pl0001", project_context=ctx)
+            hist_normal = artifact_meta.history("pl0001", project_context=ctx)
+        assert st_normal.fields.get("scope_paths") == [
+            new_p,
+            "agent_workflows/artifact_meta.py",
+        ]
+        # Markdown body (including prose mentions and fenced block) stays byte-identical.
+        assert normal_plan.read_text(encoding="utf-8") == normal_text_before
+        assert prose_line in normal_plan.read_text(encoding="utf-8")
+        assert fenced_block in normal_plan.read_text(encoding="utf-8")
+        # No new note/transition history entry was appended (only the scope_paths set event).
+        non_set_events = [ev for ev in hist_normal if ev.get("op") != "set"]
+        assert len(non_set_events) == 2  # create + seeded draft note
+        assert any("seeded plan" in str(ev.get("message", "")) for ev in non_set_events)
         assert gf_plan.read_text(encoding="utf-8") == gf_text
         assert fwd_plan.read_text(encoding="utf-8") == fwd_text
 

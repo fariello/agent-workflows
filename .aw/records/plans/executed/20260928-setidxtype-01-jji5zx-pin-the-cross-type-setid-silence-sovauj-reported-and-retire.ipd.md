@@ -1,37 +1,17 @@
+---
+id: jji5zx
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/jji5zx.jsonl; use `aw show jji5zx`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Pin the cross-type setid silence sovauj reported and retire the workaround prose it forced
 
-- Date: 2026-09-28
-- Kind: child
-- Concern: The defect backlog `sovauj` reports (a walkthrough declaring `- Set:` beside a pending plan of the same setid is reported `check.setid-collision`) is ALREADY FIXED in code, but nothing pins the walkthrough-vs-plan shape against regression and five tracked walkthroughs plus an undocumented README still teach the reverse rule.
-- Scope: Add the missing plans-plus-walkthrough clean row to the `CollisionTests` table, correct the five tracked walkthroughs whose `- Set:` descriptive asserts the reversed prohibition, and state in the walkthroughs README that a walkthrough MAY declare `- Set:`. No change to `check_engine.check_collisions` behavior.
-- Scope-Paths: tests/test_check_engine.py, .aw/records/walkthroughs/README.md, .aw/records/walkthroughs/20260917-bpclosure-01-ryn48z-build-parser-two-cli-contracts-not-one-with-drift.walkthrough.md, .aw/records/walkthroughs/20260917-eiclosure-01-pi4wof-execute-item-closure-measured-not-split.walkthrough.md, .aw/records/walkthroughs/20260917-irclosure-01-ztmh1b-initialize-run-the-line-count-that-hides-the-divergence.walkthrough.md, .aw/records/walkthroughs/20260917-mnclosure-01-zogmmg-main-is-an-entry-point-and-the-set-shared-nothing.walkthrough.md, .aw/records/walkthroughs/20260917-rqclosure-01-k2vn8p-run-queue-closure-measured-and-a-swallowed-run-fatal-error.walkthrough.md, .aw/records/walkthroughs/20260918-integpath-05-u8tiox-lane-to-main-integration-whole-set-verification-and-residuals.walkthrough.md
-- Item-Dependencies: none
-- Status: executed
-- Readiness: go-pending-approval
-- Work-Kind: bug
-- Priority: low
-- From-Backlog: sovauj
-- Blocks-Release: next
-- Set: setidxtype
-- Order: 1
-- Highest E allocated: 04
-- Author: opencode its_direct/pt3-claude-opus-5-1m-us
-- Id: jji5zx
+## Concern
 
-## Workflow history
-- 2026-09-29 executed (aw agy run model=Gemini-3.8-Flash-High): aw agy run self-finalize: jji5zx verified (set setidxtype, attempt 1).
-- 2026-09-29 approved (aw set): status set to approved
-- 2026-09-28 reviewed (aw set): /plan-review round 1 complete: APPROVE WITH REVISIONS APPLIED; PR-A01 through PR-A06 all FIXED; OQ-01 resolved by the reviewer it was addressed to; review record written; review-finalize lint conforming.
+The defect backlog `sovauj` reports (a walkthrough declaring `- Set:` beside a pending plan of the same setid is reported `check.setid-collision`) is ALREADY FIXED in code, but nothing pins the walkthrough-vs-plan shape against regression and five tracked walkthroughs plus an undocumented README still teach the reverse rule.
 
-- 2026-09-28 /plan-review (opencode its_direct/pt3-claude-opus-5-1m-us): APPROVE WITH REVISIONS APPLIED; PR-A01 through PR-A06 all FIXED. Review record `.aw/records/reviews/20260928-setidxtype-01-jji5zx-pin-the-cross-type-setid-silence-sovauj-reported-and-retire.review.md` Round 1.
-  THE PLAN'S CENTRAL JUDGEMENT IS ACCEPTED AND ITS EVIDENCE HOLDS. F-1 re-driven: the exact `sovauj` fixture (pending plan plus walkthrough sharing a setid) returns `[]` from `check_collisions` at both `include_retired` settings AND from the full sweep, so the reported defect genuinely does not reproduce. F-2 re-driven: `c6648722` is an ancestor of HEAD and the `"(different type: ...)"` emission is absent from the module. F-3 re-driven: the parity test's `assertNotIn`/`assertIn` pair does pin the retired-population behavior the item's second fix would have retargeted. F-4, F-5 (two walkthroughs with differing descriptives DO report the within-type collision, so the new row is not vacuous), F-6, F-7 all hold. Re-aiming the plan at the regression pin and the stale prose, rather than re-fixing a fixed defect, is the right call and the plan says so honestly.
-  THE FINDING THAT WOULD HAVE FAILED THE ROW ON ARRIVAL (PR-A01, HIGH, F-9): Step 0 recorded the new fixture's full sweep as `['check.ipd-draft-ready-to-review']`. Re-measured, it is `[]` - with or without descriptives. The one-element prediction is reachable only by passing `status="draft"` to `_plan_text`, which neither this plan nor the existing cross-type row does (that row takes the `approved` default and expects only `(HISTORY_MISSING,)`, from its SPEC). The runner compares the full-sweep set EXACTLY, and a failing CLEAN row sets `clean_row_broken`, so the authored tuple would have failed and reported itself as the cross-type carve-out being broken rather than as a wrong expectation. E-01 and Step 0 now specify `()` with the measurement and require re-driving.
-  THE FINDING THAT COULD HAVE DAMAGED A SHARED CHECKOUT (PR-A02, HIGH, F-10): V-01 instructed restoring the cross-type comparison inside `agent_workflows/check_engine.py` and reverting. That module is outside `- Scope-Paths:` by this plan's own choice, and TWO other pending plans (`jpn6hy`, `ghna7l`) declare it while `tl2b2r` declares this plan's own `tests/test_check_engine.py`; a write-then-revert can race a co-worker and a failed revert leaves the repository's collision rule mutated with every suite still green. The falsification itself is sound and was DEMONSTRATED at review without touching the tree: grouping the fixture's records by setid ALONE reports `setid 'topic' held by 2 files across types ['plans','walkthroughs']` while `check_collisions` returns `[]`. V-01 now mandates the in-memory route and an empty `git status --porcelain` on that module as proof.
-  THREE RECORD-ACCURACY CORRECTIONS. F-6 and V-03 implied all six `- Set:` declarers need corrected descriptives; measured, the sixth is `5gdzyz`'s bare `- Set: locksafe`, which carries no false clause, is correctly absent from `- Scope-Paths:`, and must stay byte-unchanged, while `u8tiox` declares no `- Set:` line at all and is in scope for the history line only (PR-A03). `u8tiox` carries a THIRD now-false passage the plan does not name, in its `- Date:` block, stating the reversed rule as current fact; E-04 correctly refuses to rewrite it, so the appended history line must name the removed arm and the true rule rather than only pointing at this plan, or a reader of that sentence still believes it (PR-A04, F-11). F-8's baseline of 5 findings is spent, re-measured as 3 with a different mix, so V-04's bar is restated as the `check.setid-collision` count staying 0, which is invariant to that drift (PR-A05, F-12).
-  OQ-01 WAS ADDRESSED TO THE REVIEWER AND IS NOW RESOLVED (PR-A06): KEEP THE LONG FORM. The author's reasoning is accepted and strengthened - the passage answers a question that is still non-obvious after the fix, and deleting the explanation is how the five reversed clauses arose. `5gdzyz` proves the terse form is also legitimate, so this is style rather than correctness and five files should not be churned toward a form the tree does not require. Verified harmless: `_parse_setid` treats the parenthetical opaquely, and the rule fires only on a within-type descriptive mismatch, which five distinct setids cannot trigger.
-  NO BLOCKING QUESTION REMAINS and no finding is left OPEN or DEFERRED, so nothing is escalated. All four authored `Carrier-Declined` rows were checked against evidence and all four are legitimate; the strongest is the rejected second fix, where three independent sources (the module's own comment, the parity test, and open item `e2j5w4`'s explicit instruction to keep the setid pass on the caller's corpus) endorse the behavior it would have changed.
-- 2026-09-28 to-review (opencode its_direct/pt3-claude-opus-5-1m-us): authored from backlog `sovauj`; Step 0 measurement found the reported code defect already fixed by `c6648722`, so the plan is re-aimed at the regression pin and the stale prose that defect left behind.
-- 2026-09-28 draft (opencode its_direct/pt3-claude-opus-5-1m-us): created.
+## Scope
+
+Add the missing plans-plus-walkthrough clean row to the `CollisionTests` table, correct the five tracked walkthroughs whose `- Set:` descriptive asserts the reversed prohibition, and state in the walkthroughs README that a walkthrough MAY declare `- Set:`. No change to `check_engine.check_collisions` behavior.
 
 ## Goal
 

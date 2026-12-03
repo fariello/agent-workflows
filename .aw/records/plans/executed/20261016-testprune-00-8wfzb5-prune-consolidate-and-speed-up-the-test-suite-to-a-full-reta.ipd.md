@@ -1,34 +1,17 @@
+---
+id: 8wfzb5
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/8wfzb5.jsonl; use `aw show 8wfzb5`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Prune, consolidate and speed up the test suite to a full retained run under 2 minutes without losing regression detection
 
-- Date: 2026-10-16
-- Kind: orchestrator
-- Concern: Prompt `4ul37x` (Set `testprune`). Measured 2026-10-16 (research `7ry5kv`, `offdhr`): the full suite is 8794 tests taking 565s on 6 workers, 1922 of them parametrize cases from 92 functions (one function has 900 cases), with dozens of structure-pin candidates and two `doctor` conformance tests alone taking 118s and 64s. The maintainer asked to prune tests that do not check FUNCTION, eliminate change-freezing and marginal tests, merge and speed up the rest, and keep regression detection intact; the prompt targets a full retained run under 2 minutes.
-- Scope: Orchestrate five children in strict order: (01) measurement tooling and decision table; (02) delete structure/name/architecture pins; (03) consolidate duplicates, marginal and combinatorial tests; (04) speed up to under 120s; (05) prove nothing was lost (coverage parity, mutation spot-check, flakes, final numbers). Runs after `hguae9` (Set `testtier`) so the `core` marker exists and is protected. Orchestration only.
-- Scope-Paths: .aw/records/plans/pending/20261016-testprune-00-8wfzb5-prune-consolidate-and-speed-up-the-test-suite-to-a-full-reta.ipd.md
-- Item-Dependencies: none
-- Status: executed
-- Readiness: go-pending-approval
-- Coverage: pass
-- Coverage-Fingerprint: 153a062252c4516c10eb91dd738ba25a83ddee5a5c792aa03cd5f10046bdd40c
-- Coverage-Checked: 2026-10-16 by uri/its_direct/pt3-claude-opus-5.5-1m-us
-- Work-Kind: chore
-- Priority: high
-- Set: testprune
-- Order: 0
-- Highest E allocated: 05
-- Author: opencode its_direct/pt3-claude-opus-5.5-1m-us
-- Id: 8wfzb5
+## Concern
 
-## Workflow history
-- 2026-10-17 executed (aw agy run model=Gemini-3.8-Flash-High): RETIRED as the orchestrator rollup step of a runner Set completion, not executed by an agent: every child of Set testprune reached executed, so the runner (run run-20261017T051051Z-101161) retired this Order-0 plan as bookkeeping. Its own E-*/V-* items were NOT performed; the runner superseded them by enforcing the ordering, the isolation and the per-child merge gate. Justifying children: qqrgv3, tv72xy, 83nnyn, c8bfp9, vgus66.
-- 2026-10-16 approved (aw set): status set to approved
-- 2026-10-16 reviewed (aw set): status set to reviewed
-- 2026-10-16 coverage pass (aw oc run): fingerprint 153a062252c4, model uri/its_direct/pt3-claude-opus-5.5-1m-us
-- 2026-10-16 /plan-review (opencode its_direct/pt3-claude-opus-5.5-1m-us): APPROVE WITH REVISIONS APPLIED; PR-001, PR-002, PR-003, PR-004
-- 2026-10-16 to-review (aw set): authored from prompt 4ul37x (Set testprune)
+Prompt `4ul37x` (Set `testprune`). Measured 2026-10-16 (research `7ry5kv`, `offdhr`): the full suite is 8794 tests taking 565s on 6 workers, 1922 of them parametrize cases from 92 functions (one function has 900 cases), with dozens of structure-pin candidates and two `doctor` conformance tests alone taking 118s and 64s. The maintainer asked to prune tests that do not check FUNCTION, eliminate change-freezing and marginal tests, merge and speed up the rest, and keep regression detection intact; the prompt targets a full retained run under 2 minutes.
 
-- 2026-10-16 coverage pass (aw oc run): fingerprint b66a93808155, model uri/its_direct/pt3-claude-opus-5.5-1m-us
-- 2026-10-16 draft (opencode its_direct/pt3-claude-opus-5.5-1m-us): created.
+## Scope
+
+Orchestrate five children in strict order: (01) measurement tooling and decision table; (02) delete structure/name/architecture pins; (03) consolidate duplicates, marginal and combinatorial tests; (04) speed up to under 120s; (05) prove nothing was lost (coverage parity, mutation spot-check, flakes, final numbers). Runs after `hguae9` (Set `testtier`) so the `core` marker exists and is protected. Orchestration only.
 
 ## Goal
 

@@ -1,17 +1,8 @@
 ---
 id: 9bd3j8
-created: 20260823
-set: agentadhere
-order: 00
-topic: [workflow-reliability, process-adherence, agent-harness, enforcement, tooling-ergonomics]
-model:
-kind: research-prompt
 status: reference
-outcome: adopted
-summary: How to make agent-workflow process steps (aw set, aw ipd begin/finalize, IPD authoring, path-scoped commits) reliably adhered-to by untrained heterogeneous coding agents
-consumed-by: [79li67]
 ---
-
+<!-- aw-managed: metadata lives in .aw/records/meta/9bd3j8.jsonl; use `aw show 9bd3j8`; agents read .aw/AGENT_QUICKSTART.md -->
 <!-- aw-prompt: Kind: research | Status: pending | Created: 2026-08-23 | Author: opencode (Claude Opus 4.8) | Targets: GPT-5.6, Claude Opus 4.8/5, Gemini 3.x, and capable successor coding/research models with web access | Concerns: reliable agent process-adherence, behavioral enforcement vs soft prose, tooling ergonomics, detection of process violations, cross-agent portability | Results-go-to: FILED under .aw/records/research/. This HTML comment is pipeline metadata only; it is invisible when pasted into a chat and is not part of the prompt. -->
 You are a principal investigator combining the expertise of an agent-harness/tooling engineer, a prompt-and-context engineer, an applied behavioral/HCI researcher, a developer-experience designer, and a skeptical staff software engineer. Produce a rigorous, citation-backed research report for the maintainers of an open-source toolkit called `agent-workflows`. Return your answer as a single downloadable Markdown file named exactly `agent-process-adherence-findings.md`.
 
@@ -75,3 +66,7 @@ These soft, prose-based directives are NOT reliably obeyed by ANY current agent,
 - Favor mechanisms that are DETERMINISTIC and PORTABLE (do not depend on any one model's goodwill or any single host) over ones that rely on the agent choosing to comply.
 - Be concrete and implementation-oriented: the maintainers will convert your recommendations into actual CLI/tooling/hook/CI changes.
 - Return exactly one downloadable Markdown file named `agent-process-adherence-findings.md`. Do not include anything outside that file.
+
+## Summary
+
+How to make agent-workflow process steps (aw set, aw ipd begin/finalize, IPD authoring, path-scoped commits) reliably adhered-to by untrained heterogeneous coding agents

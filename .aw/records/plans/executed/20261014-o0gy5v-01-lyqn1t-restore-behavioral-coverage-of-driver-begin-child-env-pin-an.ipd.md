@@ -1,29 +1,17 @@
+---
+id: lyqn1t
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/lyqn1t.jsonl; use `aw show lyqn1t`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Restore behavioral coverage of driver_begin child env pin and baseline overlay
 
-- Date: 2026-10-14
-- Kind: child
-- Concern: The env and argv that `runner_shared.driver_begin` hands the `aw ipd begin` child (tool-identity pin from `pinned_child_env`/`pinned_module_argv`, plus the `begin_baseline_env` isolated-baseline overlay, plus `stdin=DEVNULL`) have had no live test since `tests/test_lane_tool_identity.py` was deleted in `19313eed`.
-- Scope: Add one new behavioral test module that drives both hosts' real `driver_begin` with `subprocess.run` spied, and repoint the now-stale comment in `runner_shared.driver_begin` at it. No production behavior changes.
-- Scope-Paths: tests/test_driver_begin_child_env.py, agent_workflows/runner_shared.py, .aw/records/plans/pending/20261014-o0gy5v-01-lyqn1t-restore-behavioral-coverage-of-driver-begin-child-env-pin-an.ipd.md
-- Item-Dependencies: none
-- Status: executed
-- Readiness: go-pending-approval
-- Work-Kind: chore
-- Priority: low
-- From-Backlog: o0gy5v
-- Set: o0gy5v
-- Order: 1
-- Highest E allocated: 04
-- Author: opencode
-- Id: lyqn1t
+## Concern
 
-## Workflow history
-- 2026-10-16 executed (aw agy run model=Gemini-3.8-Flash-High): aw agy run self-finalize: lyqn1t verified (set o0gy5v, attempt 1).
-- 2026-10-15 approved (aw set): status set to approved
-- 2026-10-15 reviewed (aw set): /plan-review: APPROVE WITH REVISIONS APPLIED; PR-001..PR-005
-- 2026-10-15 /plan-review (opencode its_direct/pt3-claude-opus-5.5-1m-us): APPROVE WITH REVISIONS APPLIED; PR-001..PR-005 fixed (review record 20261014-o0gy5v-01-lyqn1t)
-- 2026-10-15 draft (opencode): created.
-- 2026-10-15 to-review (opencode): authored from backlog o0gy5v; review-ready.
+The env and argv that `runner_shared.driver_begin` hands the `aw ipd begin` child (tool-identity pin from `pinned_child_env`/`pinned_module_argv`, plus the `begin_baseline_env` isolated-baseline overlay, plus `stdin=DEVNULL`) have had no live test since `tests/test_lane_tool_identity.py` was deleted in `19313eed`.
+
+## Scope
+
+Add one new behavioral test module that drives both hosts' real `driver_begin` with `subprocess.run` spied, and repoint the now-stale comment in `runner_shared.driver_begin` at it. No production behavior changes.
 
 ## Goal
 

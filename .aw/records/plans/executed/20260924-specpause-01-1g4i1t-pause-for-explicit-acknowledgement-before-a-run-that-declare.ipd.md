@@ -1,28 +1,17 @@
+---
+id: 1g4i1t
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/1g4i1t.jsonl; use `aw show 1g4i1t`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Pause for explicit acknowledgement before a run that declares spec edits
 
-- Date: 2026-09-24
-- Kind: child
-- Concern: A run whose queue declares a `.spec.md` edit in `- Scope-Paths:` only ANNOUNCES it (plan `st5klo`, report-only by design), so an unattended run rewrites a contract every other plan is reviewed against with nobody consenting.
-- Scope: Add a shared, host-neutral spec-edit acknowledgement gate: prompt y/N on a TTY listing the declared specs; unattended runs proceed only with `--ack-spec-edits <justification>` and otherwise refuse before any agent turn, recording the refusal durably with the same carrier the orchestrator coverage gate uses. Amend spec `25kzda` 2.1 and add 2.5c.
-- Scope-Paths: agent_workflows/runner_shared.py, tests/test_spec_edit_ack_gate.py, .aw/records/specs/approved/20260826-25kzda-01-25kzda-aw-run-deterministic-run-and-verify.spec.md
-- Item-Dependencies: none
-- Status: executed
-- Readiness: go-pending-approval
-- Work-Kind: feature
-- Priority: medium
-- Set: specpause
-- Order: 1
-- Highest E allocated: 06
-- Author: opencode/its_direct/pt3-claude-opus-5.5-1m-us
-- Id: 1g4i1t
-- From-Backlog: 10qxm7
+## Concern
 
-## Workflow history
-- 2026-09-25 executed (aw agy run model=gemini-3.7-flash-high): aw agy run self-finalize: 1g4i1t verified (set specpause, attempt 1).
-- 2026-09-25 approved (aw set): status set to approved
-- 2026-09-25 reviewed (opencode/its_direct/pt3-claude-opus-5-1m-us): Reviewed via /plan-review; 7 findings (PR-901..PR-907), all FIXED. Corrected a - Scope-Paths: spec path that resolved to no file (would have announced a phantom spec edit while E-01 amended the real spec undeclared). Closed a FAIL-OPEN the plan's exception-handling sentence did not cover: neither spec_impacts_for_queue (except OSError: continue) nor queue_with_plan_paths (documented drop) raises on an unreadable declaring plan, so the gate would have proceeded silently on an empty impact list; E-04 now refuses on that accounting and new case (h) pins it. Recorded why RESUME_REFUSE diverges from both str precedents (which use none-default) and corrected the Deferred text that inverted its meaning. Justified the --prepare-only placement inverting the model gate's (it closes the prepare-then-resume bypass, since resume never calls initialize_run_core). Warned that case (g)'s source-counting assertion traps E-05's own comment. Rewrote the gate; gave OQ-02 a declined carrier.
+A run whose queue declares a `.spec.md` edit in `- Scope-Paths:` only ANNOUNCES it (plan `st5klo`, report-only by design), so an unattended run rewrites a contract every other plan is reviewed against with nobody consenting.
 
-- 2026-09-24 to-review (opencode/its_direct/pt3-claude-opus-5.5-1m-us): Graduated from backlog 10qxm7; re-measured that `announce_run_order` still only prints the spec-impact lines (catching every exception) and that `enforce_orchestrator_probe_gate` records its refusal via `render_stream.record_refusal` + `save_state` + an `events.jsonl` event, sited in `initialize_run_core` after the run directory exists.
+## Scope
+
+Add a shared, host-neutral spec-edit acknowledgement gate: prompt y/N on a TTY listing the declared specs; unattended runs proceed only with `--ack-spec-edits <justification>` and otherwise refuse before any agent turn, recording the refusal durably with the same carrier the orchestrator coverage gate uses. Amend spec `25kzda` 2.1 and add 2.5c.
 
 ## Goal
 

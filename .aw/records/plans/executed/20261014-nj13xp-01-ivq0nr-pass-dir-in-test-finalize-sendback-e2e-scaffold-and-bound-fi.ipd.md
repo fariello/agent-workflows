@@ -1,30 +1,17 @@
+---
+id: ivq0nr
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/ivq0nr.jsonl; use `aw show ivq0nr`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Pass --dir in test_finalize_sendback e2e scaffold and bound find_project_root at enclosing git root
 
-- Date: 2026-10-14
-- Kind: child
-- Concern: Test isolation in test_finalize_sendback e2e and project-root discovery boundary at enclosing git root.
-- Scope: Wire --dir into aw ipd scaffold via resolve_verb_repo_root, pass --dir in test_finalize_sendback e2e subprocesses, and stop find_project_root from climbing past an uninstalled .git boundary.
-- Scope-Paths: agent_workflows/cli.py, agent_workflows/ipd_authoring.py, agent_workflows/project_context.py, tests/test_finalize_sendback.py, tests/test_ipd_authoring.py, tests/test_nonsurveyable_root_refusal.py, CHANGELOG.md
-- Item-Dependencies: none
-- Status: executed
-- Readiness: go-pending-approval
-- Work-Kind: bug
-- Priority: medium
-- From-Backlog: nj13xp
-- Blocks-Release: next
-- Set: nj13xp
-- Order: 1
-- Highest E allocated: 07
-- Author: antigravity
-- Id: ivq0nr
+## Concern
 
-## Workflow history
-- 2026-10-16 executed (aw agy run model=Gemini-3.8-Flash-High): aw agy run self-finalize: ivq0nr verified (set nj13xp, attempt 1).
-- 2026-10-16 approved (aw set): status set to approved
-- 2026-10-15 reviewed (/plan-review opencode model=its_direct/pt3-claude-opus-5.5-1m-us): REVIEWED - OPEN QUESTIONS; PR-001 (OPEN, escalated OQ-01), PR-002..PR-007 fixed
-- 2026-10-14 to-review (antigravity): authored review-ready child IPD for backlog nj13xp
+Test isolation in test_finalize_sendback e2e and project-root discovery boundary at enclosing git root.
 
-- 2026-10-14 draft (antigravity): created.
+## Scope
+
+Wire --dir into aw ipd scaffold via resolve_verb_repo_root, pass --dir in test_finalize_sendback e2e subprocesses, and stop find_project_root from climbing past an uninstalled .git boundary.
 
 ## Goal
 

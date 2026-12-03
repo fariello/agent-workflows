@@ -1,10 +1,9 @@
+---
+subject: k1qi85
+subject_type: ipd
+---
+<!-- aw-managed: review metadata lives in .aw/records/meta/k1qi85.jsonl; use aw show k1qi85; agents read .aw/AGENT_QUICKSTART.md -->
 # Review findings: ipd k1qi85
-
-- Subject-Id: k1qi85
-- Subject-Type: ipd
-- Reviewed-At: 2026-11-21
-- Reviewer: antigravity/gemini-4-neon-high
-- Verdict: REJECT - NEEDS REPLAN
 
 ## Round 1
 

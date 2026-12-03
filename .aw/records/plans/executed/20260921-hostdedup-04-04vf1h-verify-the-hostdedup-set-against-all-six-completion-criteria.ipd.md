@@ -1,30 +1,17 @@
+---
+id: 04vf1h
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/04vf1h.jsonl; use `aw show 04vf1h`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Verify the hostdedup Set against all six completion criteria
 
-- Date: 2026-09-21
-- Kind: child
-- Concern: The `hostdedup` Set's six-criterion acceptance check is owned by nobody who will run it. It sits on the Order-0 orchestrator `a5wdne` as that plan's only `E-*` item, and the runner RETIRES an orchestrator once every child is `executed` while deliberately SKIPPING the pre-transition E/V checkpoint. THE PARENT ALREADY KNOWS THIS AND SAYS SO IN ITS OWN ITEM TEXT: "if the runner retires this Set, this item is marked complete WITHOUT being performed, so the criteria that only E-01 checks (the cross-Set fork count and the two Order-03 durability properties) are verified by nobody. That is a known limitation of orchestrator retirement, not something this plan can fix." IT IS FIXABLE, and this is the fix: a child that owns the verification gets an agent turn. MEASURED 2026-09-22 in run `run-20260922T003414Z-1020752`, where the orchestrator coverage probe refused a 34-set launch naming `a5wdne` among five uncovered parents (`events.jsonl`, event `orchestrator-probe-gate`).
-- Scope: Perform the Set-level acceptance check `a5wdne` E-01 describes, against all SIX completion criteria, and record its evidence. IN: the fork-count measurement using the COMMITTED scanner Order 01 produces; the coupling-guard check; the third-host execution and attribution check; the pre-cutover attribution check; the research immortalization check; and a bare green suite. OUT: any lifting, unifying, guard-rewriting or host-adding work (Orders 01/02/03 own those), and any re-performance of a child's own validation - this plan READS recorded evidence and measures the COMBINED result.
-- Scope-Paths: .aw/records/plans/pending
-- Item-Dependencies: executed:li44r9, executed:xdvglg
-- Status: executed
-- Work-Kind: followup
-- Priority: high
-- Readiness: go-pending-approval
-- Set: hostdedup
-- Order: 4
-- Highest E allocated: 03
-- Author: opencode/its_direct-pt3-claude-opus-5-1m-us
-- Id: 04vf1h
+## Concern
 
-## Workflow history
-- 2026-09-24 executed (aw agy run model=gemini-3.7-flash-high): aw agy run self-finalize: 04vf1h verified (set hostdedup, attempt 1).
-- 2026-09-24 approved (aw set): backfill: Priority/Work-Kind derived from hostdedup orchestrator a5wdne per planprio-03 lc4unl
-- 2026-09-23 approved (aw set): status set to approved
-- 2026-09-22 reviewed (aw set): plan-review complete: APPROVE WITH REVISIONS APPLIED; 6 findings, all FIXED; readiness go-pending-approval; typed review record under .aw/records/reviews/
+The `hostdedup` Set's six-criterion acceptance check is owned by nobody who will run it. It sits on the Order-0 orchestrator `a5wdne` as that plan's only `E-*` item, and the runner RETIRES an orchestrator once every child is `executed` while deliberately SKIPPING the pre-transition E/V checkpoint. THE PARENT ALREADY KNOWS THIS AND SAYS SO IN ITS OWN ITEM TEXT: "if the runner retires this Set, this item is marked complete WITHOUT being performed, so the criteria that only E-01 checks (the cross-Set fork count and the two Order-03 durability properties) are verified by nobody. That is a known limitation of orchestrator retirement, not something this plan can fix." IT IS FIXABLE, and this is the fix: a child that owns the verification gets an agent turn. MEASURED 2026-09-22 in run `run-20260922T003414Z-1020752`, where the orchestrator coverage probe refused a 34-set launch naming `a5wdne` among five uncovered parents (`events.jsonl`, event `orchestrator-probe-gate`).
 
-- 2026-09-22 /plan-review (opencode/its_direct-pt3-claude-opus-5-1m-us): APPROVE WITH REVISIONS APPLIED; PR-001..PR-008, all FIXED. Reviewed at HEAD `5b29bfa0`; `aw ipd lint --phase author` conforming before, `--phase review-finalize` conforming after. THE PLAN'S PREMISE IS CORRECT AND VERIFIED: the parent `a5wdne` does carry its six-criterion check as its only `E-*` item, its own E-01 text does say retirement would mark it complete unperformed, `runner_shared` does call `ipd_lifecycle.retire_orchestrator`, the three children are `approved` with `Item-Dependencies` satisfied, and the parent's child table already carries the Order-04 row pointing at this file. So the coverage gap is real and this child is the right fix. EVERY FINDING IS THE SAME CLASS: the plan inherited the parent's DATED MEASUREMENTS as if they were constants, and each would have produced a FALSE NEGATIVE against a correctly-executed Set. Re-measured with the repository's own `_is_pure_delegation` predicate: the fork baseline moved 55/21/34 at `84f140da` to 58/22/36 now, so the pinned `34` is stale (PR-001). The residual target is ambiguous 5-or-3 with BOTH readings present in the parent, and measurement shows both are true at once because `initialize_run`/`execute_item` delegate to `runner_shared.*_core` while still holding 3 statements each, so they are not the one-statement wrapper the predicate counts (PR-002). Property (a) demanded a completed third-host execution where Order 03's own approved V-03 says "A DOCUMENTED WALL SATISFIES THIS ITEM" (PR-003). Property (b) pointed at `.aw/records/runs/`, which `.aw/.gitignore` ignores and which is empty in this lane, where Order 03's V-02 names a TRACKED fixture instead (PR-004). The bare green suite is unreachable and was never the parent's gate: measured `2 failed, 8521 passed`, one an ambient `OPENCODE_CONFIG_CONTENT` leak (`76 passed` with it unset) and one unrelated `commitguard` corpus drift whose own test forbids loosening (PR-005). And the falsifiability proof did not say which import spelling to use, though only `from agent_workflows.oc_runipd import` (9 still present) proves anything, since the vacuous guard already rejects `import oc_runipd` (PR-006). TWO PRE-EXISTING `aw check` ERRORS WERE ALSO CARRIED, invisible to the IPD linter, which is why both were run: the history lines had `draft` above `to-review` in a newest-first section so the derived event stream read as a backwards transition (PR-007, `check.lifecycle-transition-invalid`), and all three Deferred rows named no durable carrier so they would have vanished from `aw attention` on finalize (PR-008, `check.ipd-uncarried-obligation`). All eight fixed in place; `aw check` now reports ZERO findings for this plan (tree total 63 -> 61); OQ-02 and OQ-03 added as recorded decisions.
-- 2026-09-21 to-review (opencode/its_direct-pt3-claude-opus-5-1m-us): Authored at the maintainer's direction after the orchestrator coverage gate refused run `run-20260922T003414Z-1020752`, naming `a5wdne` as carrying work no child covers. The parent's E-01 had ALREADY RECORDED this exact hazard as "a known limitation of orchestrator retirement, not something this plan can fix"; this child is what makes it fixable. Content is lifted from the parent's item and its six criteria rather than invented, so the obligation is unchanged and only its owner moves; the parent's checklist stays in place.
-- 2026-09-21 draft (opencode/its_direct-pt3-claude-opus-5-1m-us): created.
+## Scope
+
+Perform the Set-level acceptance check `a5wdne` E-01 describes, against all SIX completion criteria, and record its evidence. IN: the fork-count measurement using the COMMITTED scanner Order 01 produces; the coupling-guard check; the third-host execution and attribution check; the pre-cutover attribution check; the research immortalization check; and a bare green suite. OUT: any lifting, unifying, guard-rewriting or host-adding work (Orders 01/02/03 own those), and any re-performance of a child's own validation - this plan READS recorded evidence and measures the COMBINED result.
 
 ## Goal
 

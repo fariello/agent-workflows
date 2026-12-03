@@ -1,11 +1,13 @@
+---
+subject: hp9rot
+subject_type: ipd
+---
+<!-- aw-managed: review metadata lives in .aw/records/meta/hp9rot.jsonl; use aw show hp9rot; agents read .aw/AGENT_QUICKSTART.md -->
 # Review: Runner correctness and safety bug fixes for oc_runipd and agy_runipd
 
-- Subject-Id: hp9rot
-- Subject-Type: ipd
-- Reviewed-At: 2026-09-08
-- Reviewer: Codex/GPT-5
-- Verdict: APPROVE WITH REVISIONS APPLIED
-- Readiness: go-pending-approval
+## Readiness
+
+go-pending-approval
 
 ## Round 1
 

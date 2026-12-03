@@ -1,11 +1,13 @@
+---
+subject: ingpvc
+subject_type: ipd
+---
+<!-- aw-managed: review metadata lives in .aw/records/meta/ingpvc.jsonl; use aw show ingpvc; agents read .aw/AGENT_QUICKSTART.md -->
 # Review: verify the browse affordance arrived and that nothing reading a spec broke, child ingpvc (Set specdirs)
 
-- Subject-Id: ingpvc
-- Subject-Type: ipd
-- Reviewed-At: 2026-09-21
-- Reviewer: opencode its_direct/pt3-claude-opus-5-1m-us
-- Verdict: APPROVE WITH REVISIONS APPLIED
-- Readiness: go-pending-approval
+## Readiness
+
+go-pending-approval
 
 ## Round 1
 

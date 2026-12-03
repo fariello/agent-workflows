@@ -1,13 +1,11 @@
-- Id: 2812t3
-- Status: done
-- Set: 2812t3
-- Priority: high
-- Work-Kind: bug
-- Summary: aw install left .aw/state/ and .aw/config/local.json untracked-and-unignored in target repos, offering machine paths (aw_home) to git add
+---
+id: 2812t3
+status: done
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/2812t3.jsonl; use `aw show 2812t3`; agents read .aw/AGENT_QUICKSTART.md -->
+## Summary
 
-## Workflow history
-- 2026-09-25 done (aw set): OBSOLETE at 877545fc, closed during graduate-top10 triage: fixed: /state/ and /config/local.json ignored (engine.py gitignore block + backfill)
-- 2026-09-12 created (aw backlog): aw install left .aw/state/ and .aw/config/local.json untracked-and-unignored in target repos, offering machine paths (aw_home) to git add
+aw install left .aw/state/ and .aw/config/local.json untracked-and-unignored in target repos, offering machine paths (aw_home) to git add
 
 ## Reported and FIXED 2026-09-12 (filed for the record, per the carrier rule)
 

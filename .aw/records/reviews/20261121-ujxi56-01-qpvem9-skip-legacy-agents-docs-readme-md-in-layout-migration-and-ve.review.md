@@ -1,10 +1,9 @@
+---
+subject: qpvem9
+subject_type: ipd
+---
+<!-- aw-managed: review metadata lives in .aw/records/meta/qpvem9.jsonl; use aw show qpvem9; agents read .aw/AGENT_QUICKSTART.md -->
 # Review findings: ipd qpvem9
-
-- Subject-Id: qpvem9
-- Subject-Type: ipd
-- Reviewed-At: 2026-11-24
-- Reviewer: uri/its_direct/pt3-claude-opus-5.5-1m-us
-- Verdict: APPROVE WITH REVISIONS APPLIED
 
 ## Round 1
 
@@ -36,7 +35,7 @@ The review read backlog `ujxi56`, `agent_workflows/layout_inventory.py` (`classi
 
 ### Step T
 
-1. No: no spec, CLI flag, output format, or config key changes. Migration output for one legacy file changes, toward the existing `20260817-2124-01` layout.
+1. No: no spec, CLI flag, output format, or config key changes. Migration output for one legacy file changes, toward the existing `20260817-3nao8m-01` layout.
 2. No: `layout_inventory.py` is not a listed guard module, although its output decides which legacy files `remove` may delete.
 3. No: 4 E-items in 3 task groups, one production module.
 4. Yes: `- Scope-Paths:` names all four touched files.
@@ -65,7 +64,7 @@ Tier: standard.
 
 ### Step R1
 
-- Checked: every cited symbol exists at HEAD. These are `classify_item`, `_AGENTS_RECORD_SUBDIRS` (contains `"docs"`), `_RECORDS_SUBPATH_REWRITES` (five prefixes), `_flatten_records_subpath`, `build_migration_map` (the `if not preserve_in_place:` collision guard), `MigrationManager._handle_leftovers`, `_is_removable_leftover`, `commit_paths`, `project_stage_one_to_scratch`, `engine.collect_scaffold_members` (emits `docs/README.md` only for `layout != "aw"`), `engine.ARTIFACTS_DIR`, `engine.ensure_plans_readmes`, and the sibling test `tests/test_cli.py::Order15CliTests::test_install_legacy_repo_to_aw_flag`. Spec `20260817-2124-01` exists (`implemented/`).
+- Checked: every cited symbol exists at HEAD. These are `classify_item`, `_AGENTS_RECORD_SUBDIRS` (contains `"docs"`), `_RECORDS_SUBPATH_REWRITES` (five prefixes), `_flatten_records_subpath`, `build_migration_map` (the `if not preserve_in_place:` collision guard), `MigrationManager._handle_leftovers`, `_is_removable_leftover`, `commit_paths`, `project_stage_one_to_scratch`, `engine.collect_scaffold_members` (emits `docs/README.md` only for `layout != "aw"`), `engine.ARTIFACTS_DIR`, `engine.ensure_plans_readmes`, and the sibling test `tests/test_cli.py::Order15CliTests::test_install_legacy_repo_to_aw_flag`. Spec `20260817-3nao8m-01` exists (`implemented/`).
 - Found: the `0hdqbw` status and path are stale (PR-003), and the slow-threshold claim was stated as fact without a measurement (PR-007).
 
 ### Step R2

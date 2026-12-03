@@ -34,13 +34,17 @@ import tempfile
 import unittest
 from collections.abc import Sequence
 from contextlib import redirect_stdout
+from dataclasses import dataclass, replace as _dc_replace
 from pathlib import Path
 from typing import Any
 
 import pytest
 
+from agent_workflows import artifact_meta as _meta
 from agent_workflows import ipd_lint as L
 from agent_workflows import ipd_schema as S
+from agent_workflows import selectors
+from agent_workflows.migrations import chain as migrations_chain
 from tests.support import CONFORMING_ORCHESTRATOR, REPO_ROOT, SOURCE_DOCS, SOURCE_PLANS
 from tests.support import SOURCE_WORKFLOWS as _SWF
 from tests.record_builder import RecordBuilder
@@ -49,7 +53,9 @@ pytestmark = pytest.mark.core
 
 CHILD_TEMPLATE = _SWF / "assess" / "templates" / "ipd.md"
 SPEC = next(
-    (SOURCE_DOCS / "specs").rglob("20260802-1904-01-ipd-structure-and-linting.spec.md")
+    (SOURCE_DOCS / "specs").rglob(
+        "20260802-wq0s7h-01-wq0s7h-ipd-structure-and-linting.spec.md"
+    )
 )
 
 
@@ -204,6 +210,225 @@ def _executed_child(
     )
 
 
+def _actor_dict(actor: str) -> dict[str, str]:
+    """Convert an actor label (such as ``opencode/model`` or ``aw set``) into a log actor dict."""
+    if "/" in actor:
+        tool, model = actor.split("/", 1)
+        return {"tool": tool, "model": model}
+    return {"tool": actor}
+
+
+def _insert_bullets_after_h1(text: str, bullet_block: str) -> str:
+    """Insert inline metadata bullet lines immediately after the plan H1 heading."""
+    idx = text.index("# IPD:")
+    nl = text.index("\n", idx)
+    return text[: nl + 1] + "\n" + bullet_block.strip("\n") + "\n" + text[nl + 1 :]
+
+
+@dataclass(frozen=True)
+class _PlanFixture:
+    """In-memory log-format IPD fixture pairing rendered text with companion ``artifact_meta.State``."""
+
+    text: str
+    state: _meta.State
+    history_events: tuple[dict[str, Any], ...] = ()
+
+    def replace(self, old: str, new: str, count: int = -1) -> "_PlanFixture":
+        updated = (
+            self.text.replace(old, new, count)
+            if count >= 0
+            else self.text.replace(old, new)
+        )
+        return _PlanFixture(
+            text=updated,
+            state=self.state,
+            history_events=self.history_events,
+        )
+
+    def append(self, suffix: str) -> "_PlanFixture":
+        return _PlanFixture(
+            text=self.text + suffix,
+            state=self.state,
+            history_events=self.history_events,
+        )
+
+    def with_text(self, text: str) -> "_PlanFixture":
+        return _PlanFixture(
+            text=text,
+            state=self.state,
+            history_events=self.history_events,
+        )
+
+    def with_fields(self, **field_updates: Any) -> "_PlanFixture":
+        new_fields = dict(self.state.fields)
+        for k, v in field_updates.items():
+            if v is None:
+                new_fields.pop(k, None)
+            else:
+                new_fields[k] = v
+        return _PlanFixture(
+            text=self.text,
+            state=_dc_replace(self.state, fields=new_fields),
+            history_events=self.history_events,
+        )
+
+    def with_bullets_after_h1(self, bullet_block: str) -> "_PlanFixture":
+        return self.with_text(_insert_bullets_after_h1(self.text, bullet_block))
+
+    def lint(self, **kwargs: Any) -> L.LintResult:
+        def loader() -> list[dict[str, Any]]:
+            return list(self.history_events)
+
+        return L.lint_text(
+            self.text,
+            state=self.state,
+            _history_loader=loader,
+            **kwargs,
+        )
+
+
+def _conforming_child_fixture(
+    *,
+    when: str | None = "2026-08-03",
+    plan_role: str = "child",
+    status: str | None = "to-review",
+    set_name: str = "x",
+    order: int = 1,
+    highest_e_allocated: str | None = "01",
+    scope_paths: str | None = None,
+    approval: str | None = None,
+    readiness: str | None = None,
+    history_events: Sequence[dict[str, Any]] | None = None,
+    body: str | None = None,
+    raw_fields: dict[str, Any] | None = None,
+) -> _PlanFixture:
+    """Build a log-format child plan paired with its companion ``artifact_meta.State``."""
+    eff_when = when if when is not None else "2026-08-03"
+    eff_status = status if status is not None and status != "EXECUTED" else "to-review"
+    text = _conforming_child(
+        when=eff_when,
+        plan_role=plan_role,
+        status=eff_status,
+        set_name=set_name,
+        order=order,
+        scope_paths=scope_paths,
+        approval=approval,
+        readiness=readiness if readiness else None,
+        body=body,
+        raw_fields=raw_fields,
+    )
+    fields: dict[str, Any] = {
+        "plan_role": plan_role,
+        "author": "tester",
+        "work_kind": "chore",
+        "priority": "medium",
+    }
+    if highest_e_allocated is not None:
+        fields["highest_e_allocated"] = highest_e_allocated
+    if scope_paths is not None:
+        fields["scope_paths"] = scope_paths
+    if approval is not None:
+        fields["approval"] = approval
+    if readiness is not None:
+        fields["readiness"] = readiness
+
+    created_day: str | None = when
+    st_status: str | None = status
+    legacy_raw_status: str | None = None
+    legacy_raw_set: str | None = None
+    if status == "EXECUTED":
+        st_status = "executed"
+        legacy_raw_status = "EXECUTED"
+    if raw_fields:
+        if "Date" in raw_fields:
+            created_day = raw_fields["Date"]
+        if "Status" in raw_fields:
+            raw_st = raw_fields["Status"]
+            if raw_st is None:
+                st_status = None
+                legacy_raw_status = None
+            else:
+                legacy_raw_status = str(raw_st)
+                st_status = str(raw_st).strip().lower()
+        if "Set" in raw_fields and raw_fields["Set"] is not None:
+            legacy_raw_set = str(raw_fields["Set"])
+        if "Readiness" in raw_fields:
+            if raw_fields["Readiness"] is None:
+                fields.pop("readiness", None)
+            else:
+                fields["readiness"] = raw_fields["Readiness"]
+        if "Highest E allocated" in raw_fields:
+            if raw_fields["Highest E allocated"] is None:
+                fields.pop("highest_e_allocated", None)
+            else:
+                fields["highest_e_allocated"] = str(raw_fields["Highest E allocated"])
+
+    state = _meta.State(
+        id6="abc123",
+        type="ipd",
+        status=st_status,
+        title=f"sample (Set {set_name}, Order {order})",
+        set_id=set_name,
+        order_nn=order,
+        created_day=created_day,
+        fields=fields,
+        legacy_raw_status=legacy_raw_status,
+        legacy_raw_set=legacy_raw_set,
+    )
+    events = tuple(
+        dict(ev)
+        for ev in (
+            history_events
+            if history_events is not None
+            else (
+                {
+                    "op": "create",
+                    "actor": {"tool": "tester"},
+                    "message": "created.",
+                },
+            )
+        )
+    )
+    return _PlanFixture(text=text, state=state, history_events=events)
+
+
+def _executed_child_fixture(
+    include_executed_history: bool = True,
+    *,
+    scope_paths: str | None = None,
+    history_events: Sequence[dict[str, Any]] | None = None,
+) -> _PlanFixture:
+    if history_events is None:
+        eff_events: list[dict[str, Any]] = [
+            {"op": "create", "actor": {"tool": "tester"}, "message": "created."}
+        ]
+        if include_executed_history:
+            eff_events.append(
+                {
+                    "op": "transition",
+                    "from": "approved",
+                    "to": "executed",
+                    "actor": {"tool": "tester"},
+                    "message": "executed.",
+                }
+            )
+    else:
+        eff_events = [dict(ev) for ev in history_events]
+    body = _CONFORMING_CHILD_BODY.replace(
+        "- [ ] E-01 do a thing.\n  - Depends on: none\n  - Expected outcome: the thing exists.\n  - Execution state: pending",
+        "- [x] E-01 do a thing.\n  - Depends on: none\n  - Expected outcome: the thing exists.\n  - Execution state: performed",
+    ).replace(
+        "- [ ] V-01 validates E-01\n  - Required evidence: the thing is present at path X.\n  - Observed evidence:\n  - Result: pending",
+        "- [x] V-01 validates E-01\n  - Required evidence: the thing is present at path X.\n  - Observed evidence: verified at path X.\n  - Result: pass",
+    )
+    return _conforming_child_fixture(
+        status="executed",
+        scope_paths=scope_paths,
+        history_events=eff_events,
+        body=body,
+    )
+
+
 class ParserExclusionTests(unittest.TestCase):
     """What the parser must NOT see as document structure.
 
@@ -319,7 +544,7 @@ class StructuralRuleTests(unittest.TestCase):
     RULES = (
         (
             "the minimal conforming child, unmodified",
-            _conforming_child(),
+            _conforming_child_fixture(),
             (),
             (),
             (),
@@ -329,7 +554,7 @@ class StructuralRuleTests(unittest.TestCase):
         ),
         (
             "an IPD containing an em dash and an en dash",
-            _conforming_child().replace(
+            _conforming_child_fixture().replace(
                 "Sample goal.",
                 "Sample goal \u2014 with an em dash \u2013 and an en dash.",
             ),
@@ -342,7 +567,7 @@ class StructuralRuleTests(unittest.TestCase):
         ),
         (
             "a required H2 deleted",
-            _conforming_child().replace("## Scope check\n\n- x\n\n", ""),
+            _conforming_child_fixture().replace("## Scope check\n\n- x\n\n", ""),
             ("IPD-H202",),
             (),
             (),
@@ -351,7 +576,7 @@ class StructuralRuleTests(unittest.TestCase):
         ),
         (
             "the execution checklist moved out from under Goal",
-            _conforming_child().replace(
+            _conforming_child_fixture().replace(
                 "## Goal\n\nSample goal.\n\n## Detailed Implementation Checklist (TODO)",
                 "## Goal\n\nSample goal.\n\n## Findings\n\n- x\n\n## Detailed Implementation Checklist (TODO)",
             ),
@@ -365,7 +590,7 @@ class StructuralRuleTests(unittest.TestCase):
         ),
         (
             "a duplicated H2",
-            _conforming_child() + "\n## Goal\n\ndup\n",
+            _conforming_child_fixture().append("\n## Goal\n\ndup\n"),
             ("IPD-H203",),
             (),
             (),
@@ -374,9 +599,7 @@ class StructuralRuleTests(unittest.TestCase):
         ),
         (
             "an unrecognized metadata field",
-            _conforming_child().replace(
-                "- Author: tester", "- Author: tester\n- Bogus: y"
-            ),
+            _conforming_child_fixture().with_bullets_after_h1("- Bogus: y"),
             ("IPD-M103",),
             (),
             (),
@@ -385,7 +608,7 @@ class StructuralRuleTests(unittest.TestCase):
         ),
         (
             "an orchestrator declaring a nonzero Order",
-            _conforming_child(plan_role="orchestrator"),
+            _conforming_child_fixture(plan_role="orchestrator"),
             ("IPD-M104",),
             ("Order",),
             (),
@@ -395,7 +618,7 @@ class StructuralRuleTests(unittest.TestCase):
         ),
         (
             "Status: auto-approved",
-            _conforming_child(status="auto-approved"),
+            _conforming_child_fixture(status="auto-approved"),
             (),
             (),
             ("IPD-M104", "IPD-M101"),
@@ -405,9 +628,7 @@ class StructuralRuleTests(unittest.TestCase):
         ),
         (
             "a watermark below the highest present E id",
-            _conforming_child().replace(
-                "- Highest E allocated: 01", "- Highest E allocated: 00"
-            ),
+            _conforming_child_fixture(highest_e_allocated="00"),
             ("IPD-I304",),
             (),
             (),
@@ -416,7 +637,7 @@ class StructuralRuleTests(unittest.TestCase):
         ),
         (
             "a validation targeting an execution id that does not exist",
-            _conforming_child().replace(
+            _conforming_child_fixture().replace(
                 "- [ ] V-01 validates E-01",
                 "- [ ] V-01 validates E-01\n  - Required evidence: r\n  - Observed evidence:\n  - Result: pending\n- [ ] V-02 validates E-02",
             ),
@@ -428,7 +649,7 @@ class StructuralRuleTests(unittest.TestCase):
         ),
         (
             "two execution items depending on each other",
-            _conforming_child()
+            _conforming_child_fixture()
             .replace(
                 "- [ ] E-01 do a thing.\n  - Depends on: none\n  - Expected outcome: the thing exists.\n  - Execution state: pending\n",
                 "- [ ] E-01 a.\n  - Depends on: E-02\n  - Expected outcome: o.\n  - Execution state: pending\n"
@@ -448,7 +669,7 @@ class StructuralRuleTests(unittest.TestCase):
         ),
         (
             "an item CHECKED while its state says pending",
-            _conforming_child().replace(
+            _conforming_child_fixture().replace(
                 "- [ ] E-01 do a thing.", "- [x] E-01 do a thing."
             ),
             ("IPD-S401",),
@@ -459,7 +680,7 @@ class StructuralRuleTests(unittest.TestCase):
         ),
         (
             "a validation marked pass with EMPTY observed evidence",
-            _conforming_child().replace(
+            _conforming_child_fixture().replace(
                 "  - Observed evidence:\n  - Result: pending",
                 "  - Observed evidence:\n  - Result: pass",
             ),
@@ -473,7 +694,7 @@ class StructuralRuleTests(unittest.TestCase):
         ),
         (
             "a BLOCKING open question marked deferred",
-            _conforming_child().replace(
+            _conforming_child_fixture().replace(
                 "- Blocking: no\n- Status: open",
                 "- Blocking: yes\n- Status: deferred",
             ),
@@ -485,7 +706,7 @@ class StructuralRuleTests(unittest.TestCase):
         ),
         (
             "an out-of-vocabulary size assessment",
-            _conforming_child().replace(
+            _conforming_child_fixture().replace(
                 "- Size assessment: standard", "- Size assessment: bogus"
             ),
             ("IPD-Z601",),
@@ -499,8 +720,8 @@ class StructuralRuleTests(unittest.TestCase):
     def test_every_structural_rule_fires_on_its_own_violation(self):
         wrong = []
         positive_rows_broken = 0
-        for case, text, codes, needles, forbidden, why in self.RULES:
-            res = L.lint_text(text, checkpoint="author", directory="pending")
+        for case, fixture, codes, needles, forbidden, why in self.RULES:
+            res = fixture.lint(checkpoint="author", directory="pending")
             reported = [d.code for d in res.diagnostics]
             problems = []
             if not codes and not forbidden:
@@ -593,25 +814,40 @@ class ReadinessAttestationTests(unittest.TestCase):
     unreviewed to executing. The vocabulary was already policed (IPD-M104); the PROVENANCE was not.
     """
 
-    ATTESTING_APPROVE = (
-        "- 2026-09-06 reviewed (tester): /plan-review round 1: "
-        "APPROVE WITH REVISIONS APPLIED; GO - PENDING HUMAN APPROVAL."
-    )
-    ATTESTING_NO_GO = (
-        "- 2026-09-06 reviewed (tester): /plan-review round 1: "
-        "NO-GO, a blocking open question remains."
-    )
+    ATTESTING_APPROVE = {
+        "op": "review",
+        "round": 1,
+        "review_kind": "gate",
+        "verdict": "APPROVE WITH REVISIONS APPLIED",
+        "observed_day": "2026-09-06",
+        "reviewer": "tester",
+        "message": "APPROVE WITH REVISIONS APPLIED; GO - PENDING HUMAN APPROVAL.",
+    }
+    ATTESTING_NO_GO = {
+        "op": "review",
+        "round": 1,
+        "review_kind": "gate",
+        "verdict": "NO-GO",
+        "observed_day": "2026-09-06",
+        "reviewer": "tester",
+        "message": "NO-GO, a blocking open question remains.",
+    }
 
-    def _plan(self, readiness=None, review=None, approved=False) -> str:
+    def _plan(self, readiness=None, review=None, approved=False) -> _PlanFixture:
         """The conforming child with an optional `- Readiness:` and an optional review record."""
-        history = ["- 2026-08-03 to-review (tester): created."]
+        events: list[dict[str, Any]] = [
+            {"op": "create", "actor": {"tool": "tester"}, "message": "created."}
+        ]
         if review is not None:
-            history = [review, *history]
-        return _conforming_child(
+            ev = dict(review)
+            if readiness is not None:
+                ev["readiness"] = readiness
+            events.append(ev)
+        return _conforming_child_fixture(
             status="approved" if approved else "to-review",
             approval="2026-09-06, probe" if approved else None,
             readiness=readiness,
-            history=history,
+            history_events=events,
         )
 
     #: (case, the `- Readiness:` value or None to omit it, a review history record or None, whether
@@ -699,8 +935,9 @@ class ReadinessAttestationTests(unittest.TestCase):
         """
         wrong = []
         for case, readiness, review, approved, phase, fires, why in self.ATTESTATIONS:
-            res = L.lint_text(
-                self._plan(readiness=readiness, review=review, approved=approved),
+            res = self._plan(
+                readiness=readiness, review=review, approved=approved
+            ).lint(
                 checkpoint=phase,
                 directory="pending",
             )
@@ -787,28 +1024,38 @@ class ReadinessRequiredTests(unittest.TestCase):
     M113 refuses the absence of a field a review owes.
     """
 
-    REVIEW_ENTRY = (
-        "- 2026-10-07 reviewed (tester): /plan-review round 1: "
-        "APPROVE WITH REVISIONS APPLIED; GO - PENDING HUMAN APPROVAL."
-    )
+    REVIEW_ENTRY = {
+        "op": "review",
+        "round": 1,
+        "review_kind": "gate",
+        "verdict": "APPROVE WITH REVISIONS APPLIED",
+        "observed_day": "2026-10-07",
+        "reviewer": "tester",
+        "message": "APPROVE WITH REVISIONS APPLIED; GO - PENDING HUMAN APPROVAL.",
+    }
 
     def _plan(
         self,
         status: str = "reviewed",
         readiness: str | None = None,
         approval: bool = False,
-        review: str | None = None,
-    ) -> str:
+        review: dict[str, Any] | None = None,
+    ) -> _PlanFixture:
         """The conforming child with configurable status, readiness, approval, and history."""
-        history = ["- 2026-08-03 to-review (tester): created."]
+        events: list[dict[str, Any]] = [
+            {"op": "create", "actor": {"tool": "tester"}, "message": "created."}
+        ]
         if review is not None:
-            history = [review, *history]
+            ev = dict(review)
+            if readiness:
+                ev["readiness"] = readiness
+            events.append(ev)
         raw = {"Readiness": ""} if readiness == "" else None
-        return _conforming_child(
+        return _conforming_child_fixture(
             status=status,
             approval="2026-10-07, human probe" if approval else None,
-            readiness=readiness if readiness else None,
-            history=history,
+            readiness=readiness,
+            history_events=events,
             raw_fields=raw,
         )
 
@@ -896,7 +1143,13 @@ class ReadinessRequiredTests(unittest.TestCase):
             "executed",
             None,
             False,
-            "- 2026-10-07 executed (tester): executed",
+            {
+                "op": "transition",
+                "from": "approved",
+                "to": "executed",
+                "actor": {"tool": "tester"},
+                "message": "executed",
+            },
             "author",
             "executed",
             False,
@@ -918,10 +1171,10 @@ class ReadinessRequiredTests(unittest.TestCase):
             fires,
             why,
         ) in self.CASES:
-            text = self._plan(
+            fixture = self._plan(
                 status=status, readiness=readiness, approval=approval, review=review
             )
-            res = L.lint_text(text, checkpoint=phase, directory=directory)
+            res = fixture.lint(checkpoint=phase, directory=directory)
             blocking = [d for d in res.diagnostics if d.code == L.C_READINESS_REQUIRED]
             advisory = [d for d in res.advisories if d.code == L.C_READINESS_REQUIRED]
             problems = []
@@ -964,8 +1217,9 @@ class ReadinessRequiredTests(unittest.TestCase):
         """IPD-M113 is keyed on STATUS and is checkpoint-independent across all 5 checkpoints."""
         for cp in S.CHECKPOINTS:
             # Firing case: reviewed with absent readiness
-            res_fail = L.lint_text(
-                self._plan(status="reviewed", readiness=None, review=self.REVIEW_ENTRY),
+            res_fail = self._plan(
+                status="reviewed", readiness=None, review=self.REVIEW_ENTRY
+            ).lint(
                 checkpoint=cp,
                 directory="pending",
             )
@@ -989,12 +1243,11 @@ class ReadinessRequiredTests(unittest.TestCase):
             )
 
             # Silent case: reviewed with valid readiness
-            res_pass = L.lint_text(
-                self._plan(
-                    status="reviewed",
-                    readiness="go-pending-approval",
-                    review=self.REVIEW_ENTRY,
-                ),
+            res_pass = self._plan(
+                status="reviewed",
+                readiness="go-pending-approval",
+                review=self.REVIEW_ENTRY,
+            ).lint(
                 checkpoint=cp,
                 directory="pending",
             )
@@ -1013,14 +1266,37 @@ class ReadinessRequiredTests(unittest.TestCase):
     def test_every_nonterminal_plan_at_gated_status_carries_readiness(self):
         """Corpus regression guard: every nonterminal tracked plan at reviewed or ready-to-execute status must carry - Readiness: (IPD-M113)."""
         offenders = []
-        for plan in sorted((REPO_ROOT / SOURCE_PLANS).rglob("*.ipd.md")):
-            text = plan.read_text(encoding="utf-8")
-            res = L.lint_text(text, checkpoint="author", directory=plan.parent.name)
-            if res.disposition in (S.DISPOSITION_LEGACY, S.DISPOSITION_QUARANTINED):
-                continue
-            diags = [d for d in res.diagnostics if d.code == L.C_READINESS_REQUIRED]
-            if diags:
-                offenders.append(plan.name)
+        plans = sorted((REPO_ROOT / SOURCE_PLANS).rglob("*.ipd.md"))
+        if (migrations_chain.read_metadata_schema(REPO_ROOT) or 1) >= 2:
+            with (
+                selectors.scan_once(),
+                _meta.scan_once(),
+                _meta.ephemeral_if_uninitialized(),
+            ):
+                for plan in plans:
+                    res = L.lint_file(plan, checkpoint="author", suppress_s408=True)
+                    if res.disposition in (
+                        S.DISPOSITION_LEGACY,
+                        S.DISPOSITION_QUARANTINED,
+                    ):
+                        continue
+                    diags = [
+                        d for d in res.diagnostics if d.code == L.C_READINESS_REQUIRED
+                    ]
+                    if diags:
+                        offenders.append(plan.name)
+        else:
+            for plan in plans:
+                text = plan.read_text(encoding="utf-8")
+                res = L.lint_text(text, checkpoint="author", directory=plan.parent.name)
+                if res.disposition in (
+                    S.DISPOSITION_LEGACY,
+                    S.DISPOSITION_QUARANTINED,
+                ):
+                    continue
+                diags = [d for d in res.diagnostics if d.code == L.C_READINESS_REQUIRED]
+                if diags:
+                    offenders.append(plan.name)
         self.assertEqual(
             offenders,
             [],
@@ -1070,8 +1346,8 @@ class CheckpointPhaseTests(unittest.TestCase):
     """
 
     @staticmethod
-    def _approved_with_blocking_question() -> str:
-        return _conforming_child(
+    def _approved_with_blocking_question() -> _PlanFixture:
+        return _conforming_child_fixture(
             status="approved",
             approval="approved by x 2026-08-03",
         ).replace(
@@ -1079,12 +1355,12 @@ class CheckpointPhaseTests(unittest.TestCase):
             "- Blocking: yes\n- Status: open\n- Owner: someone\n- Resolution or deferral rationale:",
         )
 
-    #: (case, plan text, phase, whether IPD-S404 must fire, message substrings required on the S404
+    #: (case, plan fixture, phase, whether IPD-S404 must fire, message substrings required on the S404
     #: diagnostics (lower-cased comparison), why this row exists)
     PHASES = (
         (
             "the unmodified conforming child at the AUTHORING phase",
-            _conforming_child(),
+            _conforming_child_fixture(),
             "author",
             False,
             (),
@@ -1095,7 +1371,7 @@ class CheckpointPhaseTests(unittest.TestCase):
         ),
         (
             "the SAME all-pending plan at PRE-TRANSITION",
-            _conforming_child(),
+            _conforming_child_fixture(),
             "pre-transition",
             True,
             ("not 'performed'", "not 'pass'", "empty observed evidence"),
@@ -1106,7 +1382,7 @@ class CheckpointPhaseTests(unittest.TestCase):
         ),
         (
             "a to-review plan at PRE-EXECUTION",
-            _conforming_child(),
+            _conforming_child_fixture(),
             "pre-execution",
             True,
             ("status 'to-review' is incompatible",),
@@ -1129,8 +1405,8 @@ class CheckpointPhaseTests(unittest.TestCase):
     def test_every_phase_imposes_exactly_its_own_demands(self):
         wrong = []
         author_row_broken = False
-        for case, text, phase, fires, needles, why in self.PHASES:
-            res = L.lint_text(text, checkpoint=phase, directory="pending")
+        for case, fixture, phase, fires, needles, why in self.PHASES:
+            res = fixture.lint(checkpoint=phase, directory="pending")
             found = [d for d in res.diagnostics if d.code == L.C_CHECKPOINT]
             messages = " | ".join(d.message.lower() for d in found)
             problems = []
@@ -1271,17 +1547,23 @@ class PostTransitionExecutedHistoryTests(unittest.TestCase):
         ),
     )
 
-    def _executed_with(self, actor: str, msg: str, scope_paths) -> str:
+    def _executed_with(self, actor: str, msg: str, scope_paths) -> _PlanFixture:
         """An executed child whose newest history entry is `executed (<actor>): <msg>`.
 
         ``scope_paths`` declares a real (post-cutoff) or ``grandfathered`` (pre-cutoff) allowlist, or
         is None to omit the field entirely, which is also pre-cutoff.
         """
-        return _executed_child(
+        return _executed_child_fixture(
             scope_paths=scope_paths,
-            history=[
-                f"- 2026-08-05 executed ({actor}): {msg}",
-                "- 2026-08-03 to-review (tester): created.",
+            history_events=[
+                {"op": "create", "actor": {"tool": "tester"}, "message": "created."},
+                {
+                    "op": "transition",
+                    "from": "approved",
+                    "to": "executed",
+                    "actor": _actor_dict(actor),
+                    "message": msg,
+                },
             ],
         )
 
@@ -1308,8 +1590,7 @@ class PostTransitionExecutedHistoryTests(unittest.TestCase):
         wrong = []
         accepted_rows_broken = 0
         for case, actor, msg, scope_paths, fires, why in self.ATTRIBUTIONS:
-            res = L.lint_text(
-                self._executed_with(actor, msg, scope_paths),
+            res = self._executed_with(actor, msg, scope_paths).lint(
                 checkpoint="post-transition",
                 directory="executed",
             )
@@ -1403,7 +1684,7 @@ class DispositionTests(unittest.TestCase):
     DISPOSITIONS = (
         (
             "an executed plan carrying its `executed` history entry, at post-transition",
-            _executed_child(include_executed_history=True),
+            _executed_child_fixture(include_executed_history=True),
             "executed",
             "post-transition",
             S.DISPOSITION_CONFORMING,
@@ -1417,7 +1698,7 @@ class DispositionTests(unittest.TestCase):
         ),
         (
             "the SAME plan with its `executed` history entry REMOVED, at post-transition",
-            _executed_child(include_executed_history=False),
+            _executed_child_fixture(include_executed_history=False),
             "executed",
             "post-transition",
             S.DISPOSITION_ERROR,
@@ -1435,7 +1716,7 @@ class DispositionTests(unittest.TestCase):
         ),
         (
             "that same evidence-free plan at the AUTHOR phase",
-            _executed_child(include_executed_history=False),
+            _executed_child_fixture(include_executed_history=False),
             "executed",
             "author",
             S.DISPOSITION_LEGACY,
@@ -1449,7 +1730,7 @@ class DispositionTests(unittest.TestCase):
         ),
         (
             "a perfectly conforming CHILD plan sitting in a terminal directory",
-            _conforming_child(status="executed"),
+            _conforming_child_fixture(status="executed"),
             "executed",
             "author",
             S.DISPOSITION_LEGACY,
@@ -1462,10 +1743,9 @@ class DispositionTests(unittest.TestCase):
         ),
         (
             "a plan whose metadata declares QUARANTINE",
-            _conforming_child().replace(
-                "- Author: tester",
+            _conforming_child_fixture().with_bullets_after_h1(
                 "- Quarantine: re-author later\n- Quarantine owner: maintainer\n"
-                "- Quarantine follow-up: after the Set\n- Author: tester",
+                "- Quarantine follow-up: after the Set"
             ),
             "pending",
             "author",
@@ -1485,7 +1765,7 @@ class DispositionTests(unittest.TestCase):
         conforming_row_broken = False
         for (
             case,
-            text,
+            fixture,
             directory,
             phase,
             disposition,
@@ -1494,7 +1774,7 @@ class DispositionTests(unittest.TestCase):
             empty,
             why,
         ) in self.DISPOSITIONS:
-            res = L.lint_text(text, checkpoint=phase, directory=directory)
+            res = fixture.lint(checkpoint=phase, directory=directory)
             reported = [d.code for d in res.diagnostics]
             problems = []
             if res.disposition != disposition:
@@ -1694,27 +1974,24 @@ class ExitCodeTests(unittest.TestCase):
 
         A repo whose only plan conforms must exit 0, which is what keeps the aggregation from
         reporting failure for a clean tree. It additionally depends on `ipd_authoring.build_skeleton`
-        to produce that plan, so it pins the scaffolder and the linter agreeing.
+        (via `RecordBuilder.plan` with default body) to produce that plan, so it pins the scaffolder
+        and the linter agreeing.
         """
         import tempfile
 
-        from agent_workflows import ipd_authoring as A
-
         root = Path(tempfile.mkdtemp())
-        pend = root / ".agents" / "plans" / "pending"
-        pend.mkdir(parents=True)
-        # Use a grammar-conformant filename: aw ipd lint now name-checks plans (IPD-N001, awcheck-03).
-        (pend / "20260803-x-01-aaa111-ok.ipd.md").write_text(
-            A.build_skeleton(
-                kind="child",
-                title="ok (Set x, Order 1)",
-                author="t",
-                when="2026-08-03",
-                set_name="x",
-                order=1,
-                plan_id="aaa111",
-            ),
-            encoding="utf-8",
+        # Use a grammar-conformant filename and companion metadata log: aw ipd lint name-checks plans
+        # (IPD-N001, awcheck-03) and reads log-format plan metadata through artifact_meta.
+        RecordBuilder(root).plan(
+            plan_role="child",
+            title="ok (Set x, Order 1)",
+            author="t",
+            when="2026-08-03",
+            set="x",
+            order=1,
+            id6="aaa111",
+            status="to-review",
+            slug="ok",
         )
         self.assertEqual(self._run(all=True, path=str(root)), 0)
 
@@ -1918,25 +2195,61 @@ class NameConformityTests(unittest.TestCase):
 class DensityAdvisoryLintTests(unittest.TestCase):
     """Order 07: Per-E-item density heuristic surfacing in linter (spec Section 8.1)."""
 
-    def _dense_child(self, *, ready: bool = False) -> str:
+    _DENSE_BODY = _CONFORMING_CHILD_BODY.replace(
+        "- [ ] E-01 do a thing.",
+        "- [ ] E-01 add an append-only tamper-evident ledger AND crash recovery AND a 12-class evidence validator",
+    )
+
+    def _dense_child(self, *, ready: bool = False) -> _PlanFixture:
         # A conforming child IPD with a multi-concern E-item
         if ready:
-            doc = _conforming_child(
+            return _conforming_child_fixture(
                 status="approved",
                 approval="tester 2026-08-03",
                 readiness="go-pending-approval",
                 scope_paths="agent_workflows/foo.py",
-                history=[
-                    "- 2026-08-03 approved (tester): approved.",
-                    "- 2026-08-03 reviewed (tester): /plan-review: APPROVE WITH REVISIONS APPLIED",
+                history_events=[
+                    {
+                        "op": "create",
+                        "actor": {"tool": "tester"},
+                        "message": "created.",
+                    },
+                    {
+                        "op": "review",
+                        "round": 1,
+                        "review_kind": "gate",
+                        "verdict": "APPROVE WITH REVISIONS APPLIED",
+                        "readiness": "go-pending-approval",
+                        "observed_day": "2026-08-03",
+                        "reviewer": "tester",
+                    },
                 ],
+                body=self._DENSE_BODY,
             )
-        else:
-            doc = _conforming_child()
-        # Replace E-01 action with a multi-concern action
-        return doc.replace(
-            "- [ ] E-01 do a thing.",
-            "- [ ] E-01 add an append-only tamper-evident ledger AND crash recovery AND a 12-class evidence validator",
+        return _conforming_child_fixture(body=self._DENSE_BODY)
+
+    def _write_dense_child(self, root: Path) -> Path:
+        return Path(
+            RecordBuilder(root).plan(
+                title="sample (Set test, Order 1)",
+                when="2026-08-22",
+                plan_role="child",
+                status="to-review",
+                work_kind="chore",
+                priority="medium",
+                set="test",
+                order=1,
+                author="tester",
+                id6="abc123",
+                slug="dense",
+                body=self._DENSE_BODY,
+                raw_fields={
+                    "Concern": "sample.",
+                    "Scope": "sample.",
+                    "Scope-Paths": None,
+                    "Item-Dependencies": None,
+                },
+            )
         )
 
     #: (case, whether the E-item bundles multiple concerns, the lint PHASE, how many Z602 advisories
@@ -1989,10 +2302,10 @@ class DensityAdvisoryLintTests(unittest.TestCase):
         positive_row_broken = False
         for case, dense, phase, count, why in self.DENSITY:
             if dense:
-                text = self._dense_child(ready=(phase != "author"))
+                fixture = self._dense_child(ready=(phase != "author"))
             else:
-                text = _conforming_child()
-            res = L.lint_text(text, checkpoint=phase, directory="pending")
+                fixture = _conforming_child_fixture()
+            res = fixture.lint(checkpoint=phase, directory="pending")
             found = [a for a in res.advisories if a.code == L.C_SIZE_DENSITY]
             problems = []
             if len(found) != count:
@@ -2064,8 +2377,7 @@ class DensityAdvisoryLintTests(unittest.TestCase):
         import tempfile
 
         with tempfile.TemporaryDirectory() as td:
-            plan_file = Path(td) / "20260822-test-01-abc123-dense.ipd.md"
-            plan_file.write_text(self._dense_child(), encoding="utf-8")
+            plan_file = self._write_dense_child(Path(td))
 
             ns = argparse.Namespace(
                 phase="author", all=False, legacy=False, agent=True, path=str(plan_file)
@@ -2095,8 +2407,7 @@ class DensityAdvisoryLintTests(unittest.TestCase):
         import tempfile
 
         with tempfile.TemporaryDirectory() as td:
-            plan_file = Path(td) / "20260822-test-01-abc123-dense.ipd.md"
-            plan_file.write_text(self._dense_child(), encoding="utf-8")
+            plan_file = self._write_dense_child(Path(td))
 
             # Default: displays "advisory" on the item row without detailed sub-lines
             ns = argparse.Namespace(
@@ -2157,15 +2468,15 @@ class CitationAnchorAdvisoryTests(unittest.TestCase):
         L.CITATION_ANCHOR_CUTOVER_DATE[6:8],
     )
 
-    def _plan(self, body: str, *, date=None) -> str:
+    def _plan(self, body: str, *, date=None) -> _PlanFixture:
         """A conforming child plan whose Findings section carries ``body``."""
-        return _conforming_child(
+        return _conforming_child_fixture(
             when=date if date is not None else self.POST_CUTOVER_DATE,
         ).replace("## Findings\n\n- x", "## Findings\n\n" + body)
 
     def _advisories(self, body: str, *, date=None, phase="author"):
-        text = self._plan(body, date=date)
-        res = L.lint_text(text, checkpoint=phase, directory="pending")
+        fixture = self._plan(body, date=date)
+        res = fixture.lint(checkpoint=phase, directory="pending")
         return res, [a for a in res.advisories if a.code == L.C_CITATION_ANCHOR]
 
     #: (case, the Findings body, how many IPD-C801 advisories are expected, why this row exists)
@@ -2487,12 +2798,30 @@ class CitationAnchorAdvisoryTests(unittest.TestCase):
         """
         import tempfile
 
-        def render(text, *, detail):
+        def render(body, *, when, detail):
             with tempfile.TemporaryDirectory() as td:
-                d = Path(td) / ".aw" / "records" / "plans" / "pending"
-                d.mkdir(parents=True)
-                plan = d / "20260803-x-01-abc123-sample.ipd.md"
-                plan.write_text(text, encoding="utf-8")
+                plan = Path(
+                    RecordBuilder(Path(td)).plan(
+                        title="sample (Set x, Order 1)",
+                        when=when,
+                        plan_role="child",
+                        status="to-review",
+                        work_kind="chore",
+                        priority="medium",
+                        set="x",
+                        order=1,
+                        author="tester",
+                        id6="abc123",
+                        slug="sample",
+                        body=body,
+                        raw_fields={
+                            "Concern": "sample.",
+                            "Scope": "sample.",
+                            "Scope-Paths": None,
+                            "Item-Dependencies": None,
+                        },
+                    )
+                )
                 ns = argparse.Namespace(
                     phase="author",
                     all=False,
@@ -2507,8 +2836,11 @@ class CitationAnchorAdvisoryTests(unittest.TestCase):
                     rc = L.run_lint(ns)
                 return rc, buf.getvalue()
 
-        anchored = self._plan("- the defect is at foo.py:123 and must be fixed")
-        rc, out = render(anchored, detail=False)
+        anchored_body = _CONFORMING_CHILD_BODY.replace(
+            "## Findings\n\n- x",
+            "## Findings\n\n- the defect is at foo.py:123 and must be fixed",
+        )
+        rc, out = render(anchored_body, when=self.POST_CUTOVER_DATE, detail=False)
         self.assertEqual(rc, 0, "the advisory must not move the exit status")
         self.assertIn(
             L.C_CITATION_ANCHOR,
@@ -2522,11 +2854,11 @@ class CitationAnchorAdvisoryTests(unittest.TestCase):
             f"the advisory's MESSAGE must appear too, not just its code. Output was:\n{out}",
         )
 
-        dense = _conforming_child().replace(
+        dense_body = _CONFORMING_CHILD_BODY.replace(
             "- [ ] E-01 do a thing.",
             "- [ ] E-01 add an append-only ledger AND crash recovery AND a 12-class validator",
         )
-        rc_quiet, quiet = render(dense, detail=False)
+        rc_quiet, quiet = render(dense_body, when="2026-08-03", detail=False)
         self.assertEqual(rc_quiet, 0)
         self.assertIn("advisory", quiet)
         self.assertNotIn(
@@ -2536,7 +2868,7 @@ class CitationAnchorAdvisoryTests(unittest.TestCase):
             "default would change unrelated output for every plan in the tree, which is a separate "
             f"decision with its own blast radius. Output was:\n{quiet}",
         )
-        rc_detail, detailed = render(dense, detail=True)
+        rc_detail, detailed = render(dense_body, when="2026-08-03", detail=True)
         self.assertEqual(rc_detail, 0)
         self.assertIn(
             L.C_SIZE_DENSITY,
@@ -2687,21 +3019,33 @@ class ScopePathsCheckpointTests(unittest.TestCase):
             why,
         ) in self.SCOPES:
             if directory == "executed":
-                text = _executed_child(scope_paths=value)
+                fixture = _executed_child_fixture(scope_paths=value)
             elif approved:
-                text = _conforming_child(
+                fixture = _conforming_child_fixture(
                     scope_paths=value,
                     status="approved",
                     approval="2026-08-24, human: approved",
                     readiness="go-pending-approval",
-                    history=[
-                        "- 2026-08-24 reviewed (tester): /plan-review: APPROVE WITH REVISIONS APPLIED",
-                        "- 2026-08-03 to-review (tester): created.",
+                    history_events=[
+                        {
+                            "op": "create",
+                            "actor": {"tool": "tester"},
+                            "message": "created.",
+                        },
+                        {
+                            "op": "review",
+                            "round": 1,
+                            "review_kind": "gate",
+                            "verdict": "APPROVE WITH REVISIONS APPLIED",
+                            "readiness": "go-pending-approval",
+                            "observed_day": "2026-08-24",
+                            "reviewer": "tester",
+                        },
                     ],
                 )
             else:
-                text = _conforming_child(scope_paths=value)
-            res = L.lint_text(text, checkpoint=phase, directory=directory)
+                fixture = _conforming_child_fixture(scope_paths=value)
+            res = fixture.lint(checkpoint=phase, directory=directory)
             blocking = [d for d in res.diagnostics if d.code == L.C_SCOPE_PATHS]
             advisory = [d for d in res.advisories if d.code == L.C_SCOPE_PATHS]
             got = "blocking" if blocking else ("advisory" if advisory else "silent")
@@ -2905,12 +3249,13 @@ class ParenthesizedActorParsesInTheAttributionRegex(unittest.TestCase):
             status="executed",
             approval="2026-08-24, human: approved",
             readiness="go-pending-approval",
-            history=[
+            body=(
+                "## Workflow history\n\n"
                 "- 2026-08-30 executed (opencode (its_direct/some-model)): did the work "
-                "and validated it.",
-                "- 2026-08-24 reviewed (tester): /plan-review: APPROVE WITH REVISIONS APPLIED",
-                "- 2026-08-03 to-review (tester): created.",
-            ],
+                "and validated it.\n"
+                "- 2026-08-24 reviewed (tester): /plan-review: APPROVE WITH REVISIONS APPLIED\n"
+                "- 2026-08-03 to-review (tester): created.\n\n" + _CONFORMING_CHILD_BODY
+            ),
         )
         doc = L.parse(plan)
         parsed = L._newest_executed_history(doc)
@@ -2954,7 +3299,7 @@ class GateContractLintTests(unittest.TestCase):
     GATES = (
         (
             "a gate carrying the PRODUCTION clause 13 text",
-            _conforming_child().replace("Gate prose.", PRODUCTION_CLAUSE_13),
+            _conforming_child_fixture().replace("Gate prose.", PRODUCTION_CLAUSE_13),
             True,
             ("aw ipd finalize", "git mv"),
             S.DISPOSITION_ERROR,
@@ -2965,7 +3310,7 @@ class GateContractLintTests(unittest.TestCase):
         ),
         (
             "a gate naming `aw ipd finalize`",
-            _conforming_child().replace("Gate prose.", CORRECTED_CLAUSE),
+            _conforming_child_fixture().replace("Gate prose.", CORRECTED_CLAUSE),
             False,
             (),
             S.DISPOSITION_CONFORMING,
@@ -2975,7 +3320,7 @@ class GateContractLintTests(unittest.TestCase):
         ),
         (
             "a RETIREMENT gate that `git mv`s to superseded/",
-            _conforming_child().replace("Gate prose.", RETIREMENT_CLAUSE),
+            _conforming_child_fixture().replace("Gate prose.", RETIREMENT_CLAUSE),
             False,
             (),
             S.DISPOSITION_CONFORMING,
@@ -2986,7 +3331,7 @@ class GateContractLintTests(unittest.TestCase):
         ),
         (
             "the SAME defective clause quoted OUTSIDE the gate section",
-            _conforming_child().replace(
+            _conforming_child_fixture().replace(
                 "Sample goal.",
                 f"Sample goal.\n\nHere is a quote of defective text:\n{PRODUCTION_CLAUSE_13}\n",
             ),
@@ -3019,8 +3364,8 @@ class GateContractLintTests(unittest.TestCase):
         """
         wrong = []
         positive_rows_broken = 0
-        for case, text, fires, needles, disposition, why in self.GATES:
-            res = L.lint_text(text, checkpoint="author")
+        for case, fixture, fires, needles, disposition, why in self.GATES:
+            res = fixture.lint(checkpoint="author")
             found = [d for d in res.diagnostics if d.code == L.C_GATE_HAND_ROLLED_MOVE]
             problems = []
             if fires and not found:
@@ -3116,23 +3461,63 @@ class SharedLifecycleRenderingTests(unittest.TestCase):
     for listing the value at all ("the lint view must show it without calling it a pass").
     """
 
-    _QUARANTINED = _conforming_child().replace(
-        "- Author: tester",
+    _QUARANTINED = _conforming_child_fixture().with_bullets_after_h1(
         "- Quarantine: re-author later\n- Quarantine owner: maintainer\n"
-        "- Quarantine follow-up: after the Set\n- Author: tester",
+        "- Quarantine follow-up: after the Set"
     )
 
-    def _render(self, text, *, force_color=True, agent=False):
+    def _render(
+        self,
+        plan: "_PlanFixture | str",
+        *,
+        force_color=True,
+        agent=False,
+        disposition="pending",
+    ):
         import os
         import tempfile
         from pathlib import Path as _Path
         from unittest import mock
 
         with tempfile.TemporaryDirectory() as td:
-            d = _Path(td) / ".aw" / "records" / "plans" / "pending"
-            d.mkdir(parents=True)
-            p = d / "20260803-x-01-abc123-sample.ipd.md"
-            p.write_text(text, encoding="utf-8")
+            root = _Path(td)
+            if isinstance(plan, _PlanFixture):
+                status = plan.state.status or "to-review"
+                p = _Path(
+                    RecordBuilder(root).plan(
+                        title=plan.state.title or "sample (Set x, Order 1)",
+                        when=plan.state.created_day or "2026-08-03",
+                        plan_role=str(plan.state.fields.get("plan_role", "child")),
+                        status=status,
+                        work_kind=str(plan.state.fields.get("work_kind", "chore")),
+                        priority=str(plan.state.fields.get("priority", "medium")),
+                        set=plan.state.set_id or "x",
+                        order=plan.state.order_nn
+                        if plan.state.order_nn is not None
+                        else 1,
+                        author=str(plan.state.fields.get("author", "tester")),
+                        id6=plan.state.id6,
+                        slug="sample",
+                        disposition=disposition,
+                        body=_CONFORMING_CHILD_BODY,
+                        raw_fields={
+                            "Concern": "sample.",
+                            "Scope": "sample.",
+                            "Scope-Paths": None,
+                            "Item-Dependencies": None,
+                        },
+                    )
+                )
+                if plan.text != _conforming_child(
+                    when=plan.state.created_day or "2026-08-03",
+                    status=status,
+                ):
+                    p.write_text(plan.text, encoding="utf-8")
+            else:
+                d = root / ".aw" / "records" / "plans" / disposition
+                d.mkdir(parents=True)
+                p = d / "20260803-x-01-abc123-sample.ipd.md"
+                p.write_text(plan, encoding="utf-8")
             ns = argparse.Namespace(
                 phase="author", all=False, legacy=False, agent=agent, path=str(p)
             )
@@ -3146,14 +3531,14 @@ class SharedLifecycleRenderingTests(unittest.TestCase):
             return buf.getvalue()
 
     def test_the_status_column_renders_the_shared_marker_and_color(self):
-        out = self._render(_conforming_child())
+        out = self._render(_conforming_child_fixture())
         # `to-review` is spec Section 6.1 `review-queued`: `◔`, index 39, not bold. The glyph and the
         # word must carry the SAME escape (Section 9.1).
         self.assertIn("\033[38;5;39m\u25d4\033[0m", out, f"glyph missing: {out!r}")
         self.assertIn("\033[38;5;39mto-review\033[0m", out, f"status color: {out!r}")
 
     def test_the_artifact_type_word_carries_no_escape(self):
-        out = self._render(_conforming_child())
+        out = self._render(_conforming_child_fixture())
         self.assertIn("plan", out)
         for escape in ("\033[1;38;5;33mplan", "\033[38;5;33mplan"):
             self.assertNotIn(
@@ -3188,7 +3573,7 @@ class SharedLifecycleRenderingTests(unittest.TestCase):
         self,
     ):
         """R10.3: the other four disposition words are generic outcomes and stay generic."""
-        out = self._render(_conforming_child())
+        out = self._render(_conforming_child_fixture())
         self.assertIn(
             "\033[1;38;5;46mconforming\033[0m",
             out,
@@ -3213,12 +3598,12 @@ class SharedLifecycleRenderingTests(unittest.TestCase):
 
     def test_agent_mode_emits_no_ansi(self):
         """Criterion A14, as a CHARACTERIZATION: this command already emitted zero and must stay at zero."""
-        for label, text in (
-            ("conforming", _conforming_child()),
+        for label, fixture in (
+            ("conforming", _conforming_child_fixture()),
             ("quarantined", self._QUARANTINED),
         ):
             with self.subTest(plan=label):
-                out = self._render(text, agent=True)
+                out = self._render(fixture, agent=True)
                 self.assertNotIn(
                     "\033", out, f"criterion A14 violation in --agent: {out!r}"
                 )
@@ -3226,7 +3611,7 @@ class SharedLifecycleRenderingTests(unittest.TestCase):
     def test_quarantined_remains_distinguishable_from_legacy_not_evaluated(self):
         """The property the `parked` color costs and the glyph restores, asserted as a DIFFERENCE."""
         quarantined = self._render(self._QUARANTINED)
-        legacy_ns_out = self._render(_executed_child())
+        legacy_ns_out = self._render(_executed_child_fixture(), disposition="executed")
         q_line = [ln for ln in quarantined.splitlines() if ln.startswith("- ")]
         l_line = [ln for ln in legacy_ns_out.splitlines() if ln.startswith("- ")]
         self.assertTrue(
@@ -3255,10 +3640,13 @@ class SetidLengthLintTests(unittest.TestCase):
     path, so one row asserts that it does NOT.
     """
 
-    def _plan_text(self, setid, date="2026-09-23", *, status="to-review"):
-        return _conforming_child(
+    def _plan_fixture(
+        self, setid, date="2026-09-23", *, status="to-review"
+    ) -> _PlanFixture:
+        return _conforming_child_fixture(
             when=date,
             status=status,
+            set_name=setid,
             raw_fields={"Set": f"{setid} (topic)"},
         )
 
@@ -3278,9 +3666,29 @@ class SetidLengthLintTests(unittest.TestCase):
         self, setid, *, date="2026-09-23", cutover: "str | None" = "2026-09-23"
     ):
         with tempfile.TemporaryDirectory() as d:
-            _root, pend = self._repo(d, cutover=cutover)
-            p = pend / f"{date.replace('-', '')}-{setid}-01-abc123-x.ipd.md"
-            p.write_text(self._plan_text(setid, date), encoding="utf-8")
+            root, _pend = self._repo(d, cutover=cutover)
+            p = Path(
+                RecordBuilder(root).plan(
+                    title=f"sample (Set {setid}, Order 1)",
+                    when=date,
+                    plan_role="child",
+                    status="to-review",
+                    work_kind="chore",
+                    priority="medium",
+                    set=setid,
+                    order=1,
+                    author="tester",
+                    id6="abc123",
+                    slug="x",
+                    body=_CONFORMING_CHILD_BODY,
+                    raw_fields={
+                        "Concern": "sample.",
+                        "Scope": "sample.",
+                        "Scope-Paths": None,
+                        "Item-Dependencies": None,
+                    },
+                )
+            )
             res = L.lint_file(p, checkpoint="author")
             return (
                 res.disposition,
@@ -3325,14 +3733,14 @@ class SetidLengthLintTests(unittest.TestCase):
         self.assertEqual(diag_err, [L.C_SETID_LENGTH])
 
         # Purity contract: lint_text does no I/O, no advisory, but schema error fires
-        res = L.lint_text(
-            self._plan_text("a" * 20), checkpoint="author", directory="pending"
+        res = self._plan_fixture("a" * 20).lint(
+            checkpoint="author", directory="pending"
         )
         self.assertEqual(
             [a.code for a in res.advisories if a.code == L.C_SETID_LENGTH], []
         )
-        err = L.lint_text(
-            self._plan_text("a" * 25), checkpoint="author", directory="pending"
+        err = self._plan_fixture("a" * 25).lint(
+            checkpoint="author", directory="pending"
         )
         self.assertEqual(
             [x.code for x in err.diagnostics if x.code == L.C_SETID_LENGTH],
@@ -3340,8 +3748,7 @@ class SetidLengthLintTests(unittest.TestCase):
         )
 
         # Terminal plan reaches legacy disposition first
-        res_leg = L.lint_text(
-            self._plan_text("a" * 25, status="executed"),
+        res_leg = self._plan_fixture("a" * 25, status="executed").lint(
             checkpoint="author",
             directory="executed",
         )
@@ -3359,7 +3766,7 @@ class TerminalPathStatusLintTests(unittest.TestCase):
         *,
         date: str | None = "2026-09-25",
         status: str | None = "to-review",
-    ) -> str:
+    ) -> _PlanFixture:
         raw: dict[str, Any] = {}
         if date is None:
             raw["Date"] = None
@@ -3367,13 +3774,9 @@ class TerminalPathStatusLintTests(unittest.TestCase):
             raw["Status"] = None
         elif status == "EXECUTED":
             raw["Status"] = "EXECUTED"
-        eff_status = (
-            status if status is not None and status != "EXECUTED" else "to-review"
-        )
-        return _conforming_child(
-            when=date if date is not None else "2026-09-25",
-            status=eff_status,
-            history=["- 2026-09-25 to-review: test"],
+        return _conforming_child_fixture(
+            when=date,
+            status=status,
             raw_fields=raw or None,
         )
 
@@ -3395,7 +3798,7 @@ class TerminalPathStatusLintTests(unittest.TestCase):
             pre_term, other_term, matching = status_map[tdir]
 
             # Pre-terminal status in terminal directory -> error with IPD-M105
-            res_pre = L.lint_text(self._plan(status=pre_term), directory=tdir)
+            res_pre = self._plan(status=pre_term).lint(directory=tdir)
             self.assertEqual(
                 res_pre.disposition,
                 S.DISPOSITION_ERROR,
@@ -3407,7 +3810,7 @@ class TerminalPathStatusLintTests(unittest.TestCase):
             )
 
             # Other terminal status in terminal directory -> error with IPD-M105
-            res_other = L.lint_text(self._plan(status=other_term), directory=tdir)
+            res_other = self._plan(status=other_term).lint(directory=tdir)
             self.assertEqual(
                 res_other.disposition,
                 S.DISPOSITION_ERROR,
@@ -3419,7 +3822,7 @@ class TerminalPathStatusLintTests(unittest.TestCase):
             )
 
             # Matching status in terminal directory -> legacy with no diagnostics
-            res_match = L.lint_text(self._plan(status=matching), directory=tdir)
+            res_match = self._plan(status=matching).lint(directory=tdir)
             self.assertEqual(
                 res_match.disposition,
                 S.DISPOSITION_LEGACY,
@@ -3429,22 +3832,22 @@ class TerminalPathStatusLintTests(unittest.TestCase):
 
     def test_status_less_terminal_file_stays_legacy(self):
         """A terminal file with no Status line stays legacy/not evaluated."""
-        res = L.lint_text(self._plan(status=None), directory="executed")
+        res = self._plan(status=None).lint(directory="executed")
         self.assertEqual(res.disposition, S.DISPOSITION_LEGACY)
         self.assertEqual(res.diagnostics, [])
 
     def test_pre_cutover_plan_stays_legacy(self):
         """A pre-cutover plan with mismatched status is suppressed and stays legacy/not evaluated."""
-        res = L.lint_text(
-            self._plan(date="2026-07-01", status="to-review"), directory="executed"
+        res = self._plan(date="2026-07-01", status="to-review").lint(
+            directory="executed"
         )
         self.assertEqual(res.disposition, S.DISPOSITION_LEGACY)
         self.assertEqual(res.diagnostics, [])
 
     def test_uppercase_executed_status_stays_legacy(self):
         """An upper-case '- Status: EXECUTED' in executed/ stays legacy because normalized reader matches."""
-        res = L.lint_text(
-            self._plan(date="2026-09-25", status="EXECUTED"), directory="executed"
+        res = self._plan(date="2026-09-25", status="EXECUTED").lint(
+            directory="executed"
         )
         self.assertEqual(res.disposition, S.DISPOSITION_LEGACY)
         self.assertEqual(res.diagnostics, [])
@@ -3455,32 +3858,70 @@ class TerminalPathStatusLintTests(unittest.TestCase):
 
         with tempfile.TemporaryDirectory() as td:
             root = Path(td)
-            exec_dir = root / ".aw" / "records" / "plans" / "executed"
-            shard_dir = exec_dir / "202608"
-            shard_dir.mkdir(parents=True)
+            rb = RecordBuilder(root)
 
             # Post-cutover to-review under executed/ -> error
-            p_exec = exec_dir / "20260925-sample-01-abc123-slug.ipd.md"
-            p_exec.write_text(
-                self._plan(date="2026-09-25", status="to-review"), encoding="utf-8"
+            p_exec = Path(
+                rb.plan(
+                    id6="abc123",
+                    set="sample",
+                    order=1,
+                    when="2026-09-25",
+                    status="to-review",
+                    disposition="executed",
+                    slug="slug",
+                    body=_CONFORMING_CHILD_BODY,
+                )
             )
             res_exec = L.lint_file(p_exec)
             self.assertEqual(res_exec.disposition, S.DISPOSITION_ERROR)
             self.assertEqual([d.code for d in res_exec.diagnostics], [L.C_META_PATH])
 
             # Post-cutover to-review under executed/202608/ -> error
-            p_shard = shard_dir / "20260925-sample-01-def456-shard.ipd.md"
-            p_shard.write_text(
-                self._plan(date="2026-09-25", status="to-review"), encoding="utf-8"
+            p_shard_src = Path(
+                rb.plan(
+                    id6="def456",
+                    set="sample",
+                    order=1,
+                    when="2026-09-25",
+                    status="to-review",
+                    disposition="executed",
+                    slug="shard",
+                    body=_CONFORMING_CHILD_BODY,
+                )
+            )
+            shard_dir = p_shard_src.parent / "202608"
+            shard_dir.mkdir(parents=True, exist_ok=True)
+            p_shard = shard_dir / p_shard_src.name
+            p_shard_src.rename(p_shard)
+            _meta.append(
+                "def456",
+                [
+                    {
+                        "op": "rename",
+                        "verb": "archive",
+                        "path": f"plans/executed/202608/{p_shard.name}",
+                    }
+                ],
+                project_context=_meta.legacy_context(root),
+                actor={"tool": "tester"},
             )
             res_shard = L.lint_file(p_shard)
             self.assertEqual(res_shard.disposition, S.DISPOSITION_ERROR)
             self.assertEqual([d.code for d in res_shard.diagnostics], [L.C_META_PATH])
 
             # Matching status executed under executed/ -> legacy
-            p_clean = exec_dir / "20260925-sample-01-ghi789-clean.ipd.md"
-            p_clean.write_text(
-                self._plan(date="2026-09-25", status="executed"), encoding="utf-8"
+            p_clean = Path(
+                rb.plan(
+                    id6="ghi789",
+                    set="sample",
+                    order=1,
+                    when="2026-09-25",
+                    status="executed",
+                    disposition="executed",
+                    slug="clean",
+                    body=_CONFORMING_CHILD_BODY,
+                )
             )
             res_clean = L.lint_file(p_clean)
             self.assertEqual(res_clean.disposition, S.DISPOSITION_LEGACY)
@@ -3499,30 +3940,30 @@ class CitationAnchorsOnDemandTests(unittest.TestCase):
 
     def _pre_cutover_fixture(
         self, *, body: str = "- the defect is at foo.py:123 and must be fixed"
-    ) -> str:
-        return _conforming_child(when=self.PRE_CUTOVER_DATE).replace(
+    ) -> _PlanFixture:
+        return _conforming_child_fixture(when=self.PRE_CUTOVER_DATE).replace(
             "## Findings\n\n- x", "## Findings\n\n" + body
         )
 
     def _post_cutover_fixture(
         self, *, body: str = "- the defect is at foo.py:123 and must be fixed"
-    ) -> str:
-        return _conforming_child(when=self.POST_CUTOVER_DATE).replace(
+    ) -> _PlanFixture:
+        return _conforming_child_fixture(when=self.POST_CUTOVER_DATE).replace(
             "## Findings\n\n- x", "## Findings\n\n" + body
         )
 
     def test_citation_anchors_flag_reports_pre_cutover_bare_citation_advisory(self):
         """Property 1: WITH the flag, a pre-cutover fixture plan carrying a bare citation yields IPD-C801."""
-        text = self._pre_cutover_fixture()
-        res = L.lint_text(text, directory="pending", citation_anchors=True)
+        fixture = self._pre_cutover_fixture()
+        res = fixture.lint(directory="pending", citation_anchors=True)
         adv = [a for a in res.advisories if a.code == L.C_CITATION_ANCHOR]
         self.assertEqual(len(adv), 1)
         self.assertIn("foo.py:123", adv[0].message)
 
     def test_unflagged_lint_suppresses_pre_cutover_bare_citation_advisory(self):
         """Property 2: WITHOUT the flag, the same fixture yields NONE (default-unchanged guarantee)."""
-        text = self._pre_cutover_fixture()
-        res = L.lint_text(text, directory="pending", citation_anchors=False)
+        fixture = self._pre_cutover_fixture()
+        res = fixture.lint(directory="pending", citation_anchors=False)
         adv = [a for a in res.advisories if a.code == L.C_CITATION_ANCHOR]
         self.assertEqual(len(adv), 0)
 
@@ -3530,18 +3971,36 @@ class CitationAnchorsOnDemandTests(unittest.TestCase):
         self,
     ):
         """Property 3: The flag does NOT change the conformance disposition or the exit code."""
-        text = self._pre_cutover_fixture()
-        res_flagged = L.lint_text(text, directory="pending", citation_anchors=True)
-        res_unflagged = L.lint_text(text, directory="pending", citation_anchors=False)
+        fixture = self._pre_cutover_fixture()
+        res_flagged = fixture.lint(directory="pending", citation_anchors=True)
+        res_unflagged = fixture.lint(directory="pending", citation_anchors=False)
         self.assertEqual(res_flagged.disposition, res_unflagged.disposition)
         self.assertEqual(res_flagged.disposition, S.DISPOSITION_CONFORMING)
         self.assertEqual(res_flagged.diagnostics, res_unflagged.diagnostics)
         self.assertEqual(res_flagged.diagnostics, [])
 
         with tempfile.TemporaryDirectory() as td:
-            plan = Path(td) / "pending" / "20260803-sample-01-abc123-slug.ipd.md"
-            plan.parent.mkdir(parents=True)
-            plan.write_text(text, encoding="utf-8")
+            body = _CONFORMING_CHILD_BODY.replace(
+                "## Findings\n\n- x",
+                "## Findings\n\n- the defect is at foo.py:123 and must be fixed",
+            )
+            plan = Path(
+                RecordBuilder(Path(td)).plan(
+                    id6="abc123",
+                    set="sample",
+                    order=1,
+                    when=self.PRE_CUTOVER_DATE,
+                    status="to-review",
+                    slug="slug",
+                    body=body,
+                    raw_fields={
+                        "Concern": "sample.",
+                        "Scope": "sample.",
+                        "Scope-Paths": None,
+                        "Item-Dependencies": None,
+                    },
+                )
+            )
             ns_flagged = argparse.Namespace(
                 phase="author",
                 legacy=False,
@@ -3577,9 +4036,9 @@ class CitationAnchorsOnDemandTests(unittest.TestCase):
 
     def test_post_cutover_plan_behaves_identically_with_and_without_flag(self):
         """Property 4: A POST-cutover plan behaves identically with and without the flag."""
-        text = self._post_cutover_fixture()
-        res_flagged = L.lint_text(text, directory="pending", citation_anchors=True)
-        res_unflagged = L.lint_text(text, directory="pending", citation_anchors=False)
+        fixture = self._post_cutover_fixture()
+        res_flagged = fixture.lint(directory="pending", citation_anchors=True)
+        res_unflagged = fixture.lint(directory="pending", citation_anchors=False)
         self.assertEqual(res_flagged.disposition, res_unflagged.disposition)
         self.assertEqual(res_flagged.diagnostics, res_unflagged.diagnostics)
         self.assertEqual(res_flagged.advisories, res_unflagged.advisories)
@@ -3714,8 +4173,6 @@ class AllRootRegressionTests(unittest.TestCase):
 
     def test_all_root_with_conforming_plan_exits_0(self):
         """Case (b): --all <root> over a configured repo holding one conforming plan exits 0."""
-        from agent_workflows import ipd_authoring as A
-
         with tempfile.TemporaryDirectory() as td:
             root = Path(td)
             cfg = root / ".aw" / "config"
@@ -3723,20 +4180,16 @@ class AllRootRegressionTests(unittest.TestCase):
             (cfg / "project.json").write_text(
                 '{"records_backend": "repository"}\n', encoding="utf-8"
             )
-            pend = root / ".aw" / "records" / "plans" / "pending"
-            pend.mkdir(parents=True)
-            plan_path = pend / "20260803-x-01-aaa111-ok.ipd.md"
-            plan_path.write_text(
-                A.build_skeleton(
-                    kind="child",
-                    title="ok (Set x, Order 1)",
-                    author="t",
-                    when="2026-08-03",
-                    set_name="x",
-                    order=1,
-                    plan_id="aaa111",
-                ),
-                encoding="utf-8",
+            RecordBuilder(root).plan(
+                plan_role="child",
+                title="ok (Set x, Order 1)",
+                author="t",
+                when="2026-08-03",
+                set="x",
+                order=1,
+                id6="aaa111",
+                status="to-review",
+                slug="ok",
             )
 
             rc, out = self._run_argv(["--all", str(root)])
@@ -3863,7 +4316,7 @@ class ContinuationSubfieldOutcomeTests(unittest.TestCase):
         (
             "row_a_indented_plain",
             "pre-transition",
-            _conforming_child()
+            _conforming_child_fixture()
             .replace(
                 "- [ ] E-01 do a thing.\n  - Depends on: none\n  - Expected outcome: the thing exists.\n  - Execution state: pending",
                 "- [x] E-01 do a thing.\n  - Depends on: none\n  - Expected outcome: the thing exists.\n  - Execution state: performed",
@@ -3879,7 +4332,7 @@ class ContinuationSubfieldOutcomeTests(unittest.TestCase):
         (
             "row_a2_blank_then_block",
             "pre-transition",
-            _conforming_child()
+            _conforming_child_fixture()
             .replace(
                 "- [ ] E-01 do a thing.\n  - Depends on: none\n  - Expected outcome: the thing exists.\n  - Execution state: pending",
                 "- [x] E-01 do a thing.\n  - Depends on: none\n  - Expected outcome: the thing exists.\n  - Execution state: performed",
@@ -3895,7 +4348,7 @@ class ContinuationSubfieldOutcomeTests(unittest.TestCase):
         (
             "row_a3_indented_fence",
             "pre-transition",
-            _conforming_child()
+            _conforming_child_fixture()
             .replace(
                 "- [ ] E-01 do a thing.\n  - Depends on: none\n  - Expected outcome: the thing exists.\n  - Execution state: pending",
                 "- [x] E-01 do a thing.\n  - Depends on: none\n  - Expected outcome: the thing exists.\n  - Execution state: performed",
@@ -3911,7 +4364,7 @@ class ContinuationSubfieldOutcomeTests(unittest.TestCase):
         (
             "row_a4_col0_fence",
             "pre-transition",
-            _conforming_child()
+            _conforming_child_fixture()
             .replace(
                 "- [ ] E-01 do a thing.\n  - Depends on: none\n  - Expected outcome: the thing exists.\n  - Execution state: pending",
                 "- [x] E-01 do a thing.\n  - Depends on: none\n  - Expected outcome: the thing exists.\n  - Execution state: performed",
@@ -3927,7 +4380,7 @@ class ContinuationSubfieldOutcomeTests(unittest.TestCase):
         (
             "row_b_empty_evidence_refused",
             "pre-transition",
-            _conforming_child()
+            _conforming_child_fixture()
             .replace(
                 "- [ ] E-01 do a thing.\n  - Depends on: none\n  - Expected outcome: the thing exists.\n  - Execution state: pending",
                 "- [x] E-01 do a thing.\n  - Depends on: none\n  - Expected outcome: the thing exists.\n  - Execution state: performed",
@@ -3946,7 +4399,7 @@ class ContinuationSubfieldOutcomeTests(unittest.TestCase):
         (
             "row_c_pending_with_continuation_refused_at_author",
             "author",
-            _conforming_child().replace(
+            _conforming_child_fixture().replace(
                 "- [ ] V-01 validates E-01\n  - Required evidence: the thing is present at path X.\n  - Observed evidence:\n  - Result: pending",
                 "- [ ] V-01 validates E-01\n  - Required evidence: the thing is present at path X.\n  - Observed evidence:\n    $ python3 -m pytest\n    123 passed\n  - Result: pending",
             ),
@@ -3957,7 +4410,7 @@ class ContinuationSubfieldOutcomeTests(unittest.TestCase):
         (
             "row_d_execution_note_continuation_satisfies_blocked_state",
             "author",
-            _conforming_child().replace(
+            _conforming_child_fixture().replace(
                 "- [ ] E-01 do a thing.\n  - Depends on: none\n  - Expected outcome: the thing exists.\n  - Execution state: pending",
                 "- [ ] E-01 do a thing.\n  - Depends on: none\n  - Expected outcome: the thing exists.\n  - Execution state: blocked\n  - Execution note:\n    blocked by dependency X",
             ),
@@ -3968,7 +4421,7 @@ class ContinuationSubfieldOutcomeTests(unittest.TestCase):
         (
             "row_e_execution_state_narrowness_control",
             "pre-transition",
-            _conforming_child()
+            _conforming_child_fixture()
             .replace(
                 "- [ ] E-01 do a thing.\n  - Depends on: none\n  - Expected outcome: the thing exists.\n  - Execution state: pending",
                 "- [x] E-01 do a thing.\n  - Depends on: none\n  - Expected outcome: the thing exists.\n  - Execution state: performed\n    some trailing prose about the work",
@@ -3985,8 +4438,8 @@ class ContinuationSubfieldOutcomeTests(unittest.TestCase):
 
     def _check_row(self, name: str) -> None:
         row = next(r for r in self.ROWS if r[0] == name)
-        _, cp, text, expected_disp, expected_needles, reason = row
-        res = L.lint_text(text, checkpoint=cp)
+        _, cp, fixture, expected_disp, expected_needles, reason = row
+        res = fixture.lint(checkpoint=cp)
         rendered = [f"{d.code} {d.message}" for d in res.diagnostics]
         self.assertEqual(
             res.disposition,
@@ -4139,18 +4592,16 @@ class DateMetadataLintTests(unittest.TestCase):
     """End-to-end lint assertions for the - Date: metadata field (Set 5h8u3z, fqcax0 E-02)."""
 
     def test_malformed_date_yields_error_with_ipd_m104_beside_conforming_control(self):
-        good_text = _conforming_child()
-        malformed_text = _conforming_child(
+        good_fixture = _conforming_child_fixture()
+        malformed_fixture = _conforming_child_fixture(
             raw_fields={"Date": "2026-07-23 (fleshed later)"}
         )
 
-        res_good = L.lint_text(good_text, checkpoint="author", directory="pending")
+        res_good = good_fixture.lint(checkpoint="author", directory="pending")
         self.assertEqual(res_good.disposition, S.DISPOSITION_CONFORMING)
         self.assertEqual(res_good.diagnostics, [])
 
-        res_malformed = L.lint_text(
-            malformed_text, checkpoint="author", directory="pending"
-        )
+        res_malformed = malformed_fixture.lint(checkpoint="author", directory="pending")
         self.assertEqual(res_malformed.disposition, S.DISPOSITION_ERROR)
         codes = [d.code for d in res_malformed.diagnostics]
         self.assertIn("IPD-M104", codes)

@@ -16,6 +16,7 @@ from contextlib import redirect_stdout
 from pathlib import Path
 
 from agent_workflows import (
+    artifact_meta,
     check_engine,
     cli,
     ipd_lifecycle as LC,
@@ -331,7 +332,14 @@ class ReceiptScopeReasonTests(unittest.TestCase):
         self.assertEqual(audit[1]["previous_reason"], "initial reason")
 
         # 4. Invariant: base_head is untouched and receipt remains current
-        self.assertTrue(LC.receipt_is_current(receipt, self.plan_text))
+        st = artifact_meta.read(
+            self.plan_id, project_context=artifact_meta.legacy_context(self.root)
+        )
+        self.assertTrue(
+            LC.receipt_is_current(
+                receipt, self.plan_path.read_text(encoding="utf-8"), state=st
+            )
+        )
         pre_exit, pre_msg, _, _ = LC.finalize_precheck(self.root, self.plan_path)
         self.assertEqual(pre_exit, LC.EXIT_OK, pre_msg)
 
@@ -480,15 +488,19 @@ class LifecycleEndToEndTests(unittest.TestCase):
             f"Apply finalize should pass exit 0; got {res_apply.exit_code}: {res_apply.message}. Findings: {res_apply.findings}",
         )
 
-        # Check moved plan in executed/ has the reason text verbatim in history
+        # Check moved plan in executed/ has the reason text verbatim in metadata history
         executed_plan = (
             self.lane / ".aw" / "records" / "plans" / "executed" / self.plan_name
         )
         self.assertTrue(
             executed_plan.is_file(), f"Plan must be moved to executed: {executed_plan}"
         )
-        content = executed_plan.read_text(encoding="utf-8")
-        self.assertIn("out-of-scope agent_workflows/render.py: " + reason_text, content)
+        log_path = self.lane / ".aw" / "records" / "meta" / f"{self.plan_id}.jsonl"
+        self.assertTrue(log_path.is_file(), f"Missing metadata log: {log_path}")
+        self.assertIn(
+            "out-of-scope agent_workflows/render.py: " + reason_text,
+            log_path.read_text(encoding="utf-8"),
+        )
 
     def test_end_to_end_unjustified_path_refuses_at_finalize(self) -> None:
         """Contrast: when no reason is supplied, finalize refuses with exit 1 demanding it."""

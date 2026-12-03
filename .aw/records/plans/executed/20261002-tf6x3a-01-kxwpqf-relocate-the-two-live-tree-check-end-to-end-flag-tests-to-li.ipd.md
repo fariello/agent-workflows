@@ -1,31 +1,17 @@
+---
+id: kxwpqf
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/kxwpqf.jsonl; use `aw show kxwpqf`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Relocate the two live-tree check end-to-end flag tests to livecorpus and keep their coverage in the fast suite with synthetic-repo twins
 
-- Date: 2026-10-02
-- Kind: child
-- Concern: The two end-to-end `aw check plans` flag tests (`--verbose` and `--fields`) sweep this repository's own live `.aw/records/` tree in-process, cost 27.26s and 13.49s in isolation and 82.98s and 47.82s under a loaded parallel suite, and so sit at or past the 90s per-test hang guard while asserting a property that does not need the live tree at all.
-- Scope: Mark the two offending test methods `livecorpus` so the default fast suite stops paying for a whole-corpus sweep, and add synthetic-repo twins in the same two files so the compact-versus-verbose key contract and the `--fields` projection contract keep failing in the fast suite when they regress. Two test files only; no production module and no suite configuration is touched.
-- Scope-Paths: tests/test_verbose_flag_reach.py, tests/test_fields_flag_reach.py
-- Item-Dependencies: none
-- Status: executed
-- Readiness: go-pending-approval
-- Work-Kind: bug
-- Priority: medium
-- From-Backlog: tf6x3a
-- Blocks-Release: next
-- Set: tf6x3a
-- Order: 1
-- Highest E allocated: 04
-- Author: opencode
-- Id: kxwpqf
+## Concern
 
-## Workflow history
-- 2026-10-07 executed (opencode): finalize kxwpqf verified lane
-- 2026-10-03 approved (aw set): status set to approved
-- 2026-10-02 reviewed (opencode/its_direct/pt3-claude-opus-5.5-1m-us): plan-review: APPROVE WITH REVISIONS APPLIED; readiness go-pending-approval
+The two end-to-end `aw check plans` flag tests (`--verbose` and `--fields`) sweep this repository's own live `.aw/records/` tree in-process, cost 27.26s and 13.49s in isolation and 82.98s and 47.82s under a loaded parallel suite, and so sit at or past the 90s per-test hang guard while asserting a property that does not need the live tree at all.
 
-- 2026-10-02 /plan-review (opencode/its_direct/pt3-claude-opus-5.5-1m-us): APPROVE WITH REVISIONS APPLIED; PR-001, PR-002, PR-003, PR-004, PR-005, PR-006. Readiness go-pending-approval. Premise re-measured at HEAD `e094aa0c2`: 30.92s and 15.38s isolated, `7 passed in 47.22s`.
-- 2026-10-02 draft (opencode): created.
-- 2026-10-02 to-review (opencode): authored from backlog item `tf6x3a`; measurements, mutation study, and synthetic-twin prototype performed at HEAD `923bad6e6` and the prototype reverted, leaving the tree clean.
+## Scope
+
+Mark the two offending test methods `livecorpus` so the default fast suite stops paying for a whole-corpus sweep, and add synthetic-repo twins in the same two files so the compact-versus-verbose key contract and the `--fields` projection contract keep failing in the fast suite when they regress. Two test files only; no production module and no suite configuration is touched.
 
 ## Goal
 

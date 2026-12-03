@@ -1,10 +1,9 @@
+---
+subject: 3ekfua
+subject_type: ipd
+---
+<!-- aw-managed: review metadata lives in .aw/records/meta/3ekfua.jsonl; use aw show 3ekfua; agents read .aw/AGENT_QUICKSTART.md -->
 # Review findings: ipd 3ekfua
-
-- Subject-Id: 3ekfua
-- Subject-Type: ipd
-- Reviewed-At: 2026-11-28
-- Reviewer: antigravity/gemini
-- Verdict: APPROVE WITH REVISIONS APPLIED
 
 ## Round 1
 

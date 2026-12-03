@@ -36,19 +36,21 @@ class MutationVerbsTests(unittest.TestCase):
             ["git", "config", "user.email", "t@e.com"], cwd=self.root, check=True
         )
         subprocess.run(["git", "config", "user.name", "T"], cwd=self.root, check=True)
-        self.pend = self.root / ".agents" / "plans" / "pending"
-        self.plan_a = self.pend / "20260101-demo-01-aaa111-original.ipd.md"
-        _write(
-            self.plan_a,
-            RecordBuilder().plan(
-                id6="aaa111",
-                set="demo (demo)",
-                status="draft",
-                history=["- 2026-01-01 draft (t): x"],
-                text_only=True,
-            ),
+        self.pend = self.root / ".aw" / "records" / "plans" / "pending"
+        self.plan_a = RecordBuilder(self.root).plan(
+            id6="aaa111",
+            set="demo",
+            order=1,
+            when="2026-01-01",
+            slug="original",
+            status="draft",
+            history=["- 2026-01-01 draft (t): x"],
         )
-        self.doc_b = self.root / ".agents" / "docs" / "ref.md"
+        assert isinstance(self.plan_a, Path)
+        self.assertEqual(
+            self.plan_a, self.pend / "20260101-demo-01-aaa111-original.ipd.md"
+        )
+        self.doc_b = self.root / "README.md"
         _write(self.doc_b, "citing 20260101-demo-01-aaa111-original.ipd.md here\n")
         subprocess.run(["git", "add", "-A"], cwd=self.root, check=True)
         subprocess.run(["git", "commit", "-qm", "init"], cwd=self.root, check=True)

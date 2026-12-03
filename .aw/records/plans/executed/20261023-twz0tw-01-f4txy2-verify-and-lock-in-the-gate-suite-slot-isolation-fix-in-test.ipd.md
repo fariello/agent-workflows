@@ -1,29 +1,17 @@
+---
+id: f4txy2
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/f4txy2.jsonl; use `aw show f4txy2`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Verify and lock in the gate_suite slot-isolation fix in tests/test_core_tier_selection.py
 
-- Date: 2026-10-23
-- Kind: child
-- Concern: Three tests in `tests/test_core_tier_selection.py` (`test_gate_suite_passes_an_all_green_over_budget_tree[subprocess|run-evidence]` and `test_gate_suite_honors_explicit_enforce`) failed twice on 2026-10-18 in the bare routine gate under host load. Backlog `twz0tw` records the root cause: `suite_cache.run_full_suite` enters `suite_cache.suite_slot`, which waits (default bound `DEFAULT_AW_SUITE_SLOT_TIMEOUT = 3600.0`) for one of N machine-wide slot locks; when the enclosing suite run or peer drivers held every slot, the wait outlived the conftest per-test wall ceiling (`_DEFAULT_TEST_WALL_TIMEOUT = 240.0`). Commit `548fa71da` ("test(twz0tw): isolate core-tier gate_suite tests from the machine-wide suite slot lock") already points `AW_SUITE_LOCK_DIR` at a per-test private dir via `_gate_env`. What is missing is (a) re-verification on the current tree and (b) a behavioral regression test that would go red if the isolation were lost, since today nothing fails fast when it regresses: the failure only reappears as a 240s hang under real contention.
-- Scope: Re-verify the existing fix under simulated full-slot contention; add one behavioral regression test in `tests/test_core_tier_selection.py` that holds every slot of a contended lock dir set in the ambient environment and asserts that `run_full_suite` driven with `_gate_env(...)` acquires a private slot promptly. Test-only; no production change.
-- Scope-Paths: tests/test_core_tier_selection.py
-- Item-Dependencies: none
-- Status: executed
-- Readiness: go-pending-approval
-- Work-Kind: followup
-- Priority: low
-- From-Backlog: twz0tw
-- Set: twz0tw
-- Order: 1
-- Highest E allocated: 03
-- Author: OpenCode Claude Opus
-- Id: f4txy2
+## Concern
 
-## Workflow history
-- 2026-10-24 executed (aw agy run model=Gemini-3.8-Flash-High): aw agy run self-finalize: f4txy2 verified (set twz0tw, attempt 1). [Scope reconciliation - in-scope-unmodified tests/test_core_tier_selection.py: declared-but-unmodified (auto-acknowledged by aw agy run)] [Scope delta - no declared Scope-Paths were modified since the frozen base (1 declared path(s) unmodified; work may have landed before the begin baseline or not at all): tests/test_core_tier_selection.py]
-- 2026-10-24 approved (aw set): status set to approved
-- 2026-10-23 reviewed (aw set): /plan-review (opencode/its_direct/pt3-claude-opus-5.5-1m-us): APPROVE WITH REVISIONS APPLIED; PR-001 (vacuous res.stderr assertion -> capfd), PR-002 (dup guard vs b9n3ad), PR-003 (setup order), PR-004 (execution contract), PR-005 (bounded real-slot holder), PR-006 (re-derived V bars, budget-only overrun) fixed; mechanism demonstrated at 891f9124a
+Three tests in `tests/test_core_tier_selection.py` (`test_gate_suite_passes_an_all_green_over_budget_tree[subprocess|run-evidence]` and `test_gate_suite_honors_explicit_enforce`) failed twice on 2026-10-18 in the bare routine gate under host load. Backlog `twz0tw` records the root cause: `suite_cache.run_full_suite` enters `suite_cache.suite_slot`, which waits (default bound `DEFAULT_AW_SUITE_SLOT_TIMEOUT = 3600.0`) for one of N machine-wide slot locks; when the enclosing suite run or peer drivers held every slot, the wait outlived the conftest per-test wall ceiling (`_DEFAULT_TEST_WALL_TIMEOUT = 240.0`). Commit `548fa71da` ("test(twz0tw): isolate core-tier gate_suite tests from the machine-wide suite slot lock") already points `AW_SUITE_LOCK_DIR` at a per-test private dir via `_gate_env`. What is missing is (a) re-verification on the current tree and (b) a behavioral regression test that would go red if the isolation were lost, since today nothing fails fast when it regresses: the failure only reappears as a 240s hang under real contention.
 
-- 2026-10-23 draft (OpenCode Claude Opus): created.
-- 2026-10-23 to-review (OpenCode Claude Opus): authored from backlog twz0tw with findings, checklist, and validation.
+## Scope
+
+Re-verify the existing fix under simulated full-slot contention; add one behavioral regression test in `tests/test_core_tier_selection.py` that holds every slot of a contended lock dir set in the ambient environment and asserts that `run_full_suite` driven with `_gate_env(...)` acquires a private slot promptly. Test-only; no production change.
 
 ## Goal
 

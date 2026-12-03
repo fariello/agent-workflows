@@ -1,11 +1,13 @@
+---
+subject: 8v5pwa
+subject_type: ipd
+---
+<!-- aw-managed: review metadata lives in .aw/records/meta/8v5pwa.jsonl; use aw show 8v5pwa; agents read .aw/AGENT_QUICKSTART.md -->
 # Review: make the auto-approve predicate require the review evidence IPD-M107 demands, child 8v5pwa (Set rdattest)
 
-- Subject-Id: 8v5pwa
-- Subject-Type: ipd
-- Reviewed-At: 2026-09-10
-- Reviewer: opencode its_direct/pt3-claude-opus-5-1m-us
-- Verdict: APPROVE WITH REVISIONS APPLIED
-- Readiness: go-pending-approval
+## Readiness
+
+go-pending-approval
 
 ## Round 1
 

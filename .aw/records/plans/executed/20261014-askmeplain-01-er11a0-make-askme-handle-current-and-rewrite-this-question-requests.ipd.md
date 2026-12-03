@@ -1,32 +1,17 @@
+---
+id: er11a0
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/er11a0.jsonl; use `aw show er11a0`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Make /askme handle current and rewrite-this-question requests, and install plain-language communication as a shared default
 
-- Date: 2026-10-14
-- Kind: child
-- Concern: `/askme` is documented and generated only as an artifact-scanning command (its manifest `arg-hint` says arguments are "the artifact whose open questions to ask about"), so a maintainer's ordinary use, "/askme that question again" after an unintelligible question, has no defined behavior; the workflow body mixes active rules with dated incident history and internal vocabulary; and the general plain-language requirement lives only inside `/askme` and P12 instead of being a default every agent turn receives. Source: adopted external review research `y0vcm9`.
-- Scope: Replace `.aw/system/workflows/askme/askme.md` with a procedure-only workflow that recognizes four request scopes (rewrite the previous question, ask a supplied question, examine named records, use the current conversation); move its historical rationale to a sibling `rationale.md`; update the `askme` manifest row (description + arg-hint), the index paragraph and README; make `engine.shim_body` emit a supported-alias note instead of the deprecation note for `askme` only; add an inline-request rule to `engine.agents_pointer_prose` and align its "Ask self-contained questions" paragraph; extend `reporting_contract._CONTRACT` with a communication (plain language, necessary context) section and a decision-question exception to the word cap; revise GUIDING_PRINCIPLES P12 and clarify P13; regenerate the two `askme` shims and this repo's `AGENTS.md` managed block from the generator functions (NOT via `aw install .`, which is measured unsafe and ineffective in this checkout, see E-07); add outcome tests; record DECISIONS and CHANGELOG entries; note the relocation on spec `6kwd2e`. DOES NOT change the deprecation note for any other command, the shim pointer line, `ipd_lint` behavior, or runner behavior.
-- Scope-Paths: .aw/system/workflows/askme/askme.md, .aw/system/workflows/askme/rationale.md, .aw/system/workflows/askme/README.md, .aw/system/workflows/index.md, .opencode/commands/askme.md, .claude/commands/askme.md, agent_workflows/engine.py, agent_workflows/reporting_contract.py, agent_workflows/migration_inventory.py, docs/reporting-contract.md, GUIDING_PRINCIPLES.md, AGENTS.md, README.md, DECISIONS.md, CHANGELOG.md, tests/test_askme_command_delivery.py, .aw/records/specs/approved/20260912-6kwd2e-01-6kwd2e-midrun-question-surfacing.spec.md, .aw/records/plans/pending/20261014-askmeplain-01-er11a0-make-askme-handle-current-and-rewrite-this-question-requests.ipd.md, .aw/records/backlog/open/20261016-q3ogs0-01-q3ogs0-installer-reports-agents-md-aw-pointer-as-manually.backlog.md
-- Item-Dependencies: none
-- Status: executed
-- Work-Kind: bug
-- Priority: high
-- Blocks-Release: next
-- Set: askmeplain
-- Order: 1
-- Highest E allocated: 09
-- Author: opencode its_direct/pt3-claude-opus-5.5-1m-us
-- Id: er11a0
-- Readiness: go-pending-approval
+## Concern
 
-## Workflow history
-- 2026-10-16 executed (aw agy run model=Gemini-3.8-Flash-High): aw agy run self-finalize: er11a0 verified (set askmeplain, attempt 1). [Scope reconciliation - widened-scope .aw/records/backlog/open/20261016-q3ogs0-01-q3ogs0-installer-reports-agents-md-aw-pointer-as-manually.backlog.md: declared in Scope-Paths during execution because the approved work required it (additive widening, auto-reconciled by aw agy run)]
-- 2026-10-15 approved (aw set): status set to approved
-- 2026-10-15 reviewed (aw set): plan-review: APPROVE WITH REVISIONS APPLIED; PR-001..PR-008 fixed
-- 2026-10-15 /plan-review (opencode its_direct/pt3-claude-opus-5.5-1m-us): APPROVE WITH REVISIONS APPLIED; PR-001..PR-008 fixed (record .aw/records/reviews/20261014-askmeplain-01-er11a0-make-askme-handle-current-and-rewrite-this-question-requests.review.md)
-- 2026-10-15 to-review (aw set): demoted approved -> to-review: APPROVAL WITHDRAWN: returned to to-review: approval preceded the required /plan-review (IPD-M113); re-approve after review
-- 2026-10-15 approved (aw set, --by-human): maintainer instruction 2026-10-14: ingest y0vcm9 and execute it in an isolated worktree so it is done
-- 2026-10-15 to-review (aw set): authored from research y0vcm9 at HEAD cc01eee7a
+`/askme` is documented and generated only as an artifact-scanning command (its manifest `arg-hint` says arguments are "the artifact whose open questions to ask about"), so a maintainer's ordinary use, "/askme that question again" after an unintelligible question, has no defined behavior; the workflow body mixes active rules with dated incident history and internal vocabulary; and the general plain-language requirement lives only inside `/askme` and P12 instead of being a default every agent turn receives. Source: adopted external review research `y0vcm9`.
 
-- 2026-10-15 draft (opencode): created.
+## Scope
+
+Replace `.aw/system/workflows/askme/askme.md` with a procedure-only workflow that recognizes four request scopes (rewrite the previous question, ask a supplied question, examine named records, use the current conversation); move its historical rationale to a sibling `rationale.md`; update the `askme` manifest row (description + arg-hint), the index paragraph and README; make `engine.shim_body` emit a supported-alias note instead of the deprecation note for `askme` only; add an inline-request rule to `engine.agents_pointer_prose` and align its "Ask self-contained questions" paragraph; extend `reporting_contract._CONTRACT` with a communication (plain language, necessary context) section and a decision-question exception to the word cap; revise GUIDING_PRINCIPLES P12 and clarify P13; regenerate the two `askme` shims and this repo's `AGENTS.md` managed block from the generator functions (NOT via `aw install .`, which is measured unsafe and ineffective in this checkout, see E-07); add outcome tests; record DECISIONS and CHANGELOG entries; note the relocation on spec `6kwd2e`. DOES NOT change the deprecation note for any other command, the shim pointer line, `ipd_lint` behavior, or runner behavior.
 
 ## Goal
 

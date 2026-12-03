@@ -1,17 +1,8 @@
-- Id: b0dcyp
-- Status: done
-- Graduated-To: relexempt
-- Blocks-Release: next
-- Set: b0dcyp
-- Priority: medium
-- Work-Kind: bug
-- Summary: There is no way to record a bug's release-gate EXEMPTION: a literal Blocks-Release dash trades one error rule for another
-
-## Workflow history
-- 2026-09-30 set (aw backlog): closed by aw oc run: IPD ghna7l executed (every IPD carrier is executed and this run executed .aw/records/plans/executed/20260928-relexempt-01-ghna7l-make-a-release-gate-exemption-expressible-as-a-typed-atteste.ipd.md); evidence .aw/records/plans/executed/20260928-relexempt-01-ghna7l-make-a-release-gate-exemption-expressible-as-a-typed-atteste.ipd.md
-- 2026-09-28 set (aw backlog): graduated by run run-20260928T034313Z-2200079: ghna7l
-- 2026-09-18 created (aw backlog): There is no way to record a bug's release-gate EXEMPTION: a literal Blocks-Release dash trades one error rule for another
-
+---
+id: b0dcyp
+status: done
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/b0dcyp.jsonl; use `aw show b0dcyp`; agents read .aw/AGENT_QUICKSTART.md -->
 FOUND 2026-09-18 while executing nobugship rgaasb E-04, which instructs that a bug which genuinely should not gate the release 'needs an explicit - Blocks-Release: - plus a reason in its history, not silent omission'. That mechanism DOES NOT WORK.
 
 MEASURED, two ways.
@@ -42,3 +33,7 @@ understands (for example a '- Gate-Exempt: <reason-ref>' field, or teaching chec
 accept an item whose history carries an attributed de-gate record), so an exemption is a positive
 assertion with an author and a reason rather than an absence. Whichever shape is chosen must also fix
 the no-op-discards-message behavior, or the reason still cannot be written.
+
+## Summary
+
+There is no way to record a bug's release-gate EXEMPTION: a literal Blocks-Release dash trades one error rule for another

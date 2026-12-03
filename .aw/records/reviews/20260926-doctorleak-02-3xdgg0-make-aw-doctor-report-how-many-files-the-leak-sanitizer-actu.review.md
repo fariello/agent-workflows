@@ -1,10 +1,9 @@
+---
+subject: 3xdgg0
+subject_type: ipd
+---
+<!-- aw-managed: review metadata lives in .aw/records/meta/3xdgg0.jsonl; use aw show 3xdgg0; agents read .aw/AGENT_QUICKSTART.md -->
 # Review: Make aw doctor report how many files the leak sanitizer actually scanned
-
-- Subject-Id: 3xdgg0
-- Subject-Type: ipd
-- Reviewed-At: 2026-09-26
-- Reviewer: opencode its_direct/pt3-claude-opus-5-1m-us
-- Verdict: APPROVE WITH REVISIONS APPLIED
 
 ## Round 1
 

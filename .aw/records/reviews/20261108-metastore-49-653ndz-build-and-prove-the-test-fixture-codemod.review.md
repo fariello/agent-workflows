@@ -1,10 +1,9 @@
+---
+subject: 653ndz
+subject_type: ipd
+---
+<!-- aw-managed: review metadata lives in .aw/records/meta/653ndz.jsonl; use aw show 653ndz; agents read .aw/AGENT_QUICKSTART.md -->
 # Review findings: plan 653ndz
-
-- Subject-Id: 653ndz
-- Subject-Type: ipd
-- Reviewed-At: 2026-11-14
-- Reviewer: antigravity/gemini-3.8-flash
-- Verdict: APPROVE WITH REVISIONS APPLIED
 
 ## Round 1
 

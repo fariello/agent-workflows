@@ -1,23 +1,17 @@
+---
+id: 1qe40j
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/1qe40j.jsonl; use `aw show 1qe40j`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: universal selectors and multi-target and aw show id6 resolution
 
-- Date: 2026-08-18
-- Kind: orchestrator
-- Concern: TODO items 16, 17, 18. Today action-taking verbs each hand-roll target resolution and only understand one namespace: `aw show pp6y76` (an id6 handle for a RECORDS artifact) FAILS with "Action 'pp6y76' not found" because `_run_show` (cli.py:3514) -> `ActionManager.find_action_file` (actions.py:136) globs ONLY the STATE action ledger `<STATE>/actions/{open,...}/<id>-v*.md` and has no awareness of the records id6 namespace under `.aw/records/{plans,specs,research,backlog,...}` (#16, plus the confusing "Action ID or ID@generation" help). There is no shared way to name a plan/spec/prompt/etc. by id6, setid, full/partial filename, or STATUS, and no verb accepts MORE THAN ONE target (#17), nor status-based selection where it would be natural (#18).
-- Scope: Ship ONE shared SELECTOR grammar module that resolves, for a given record TYPE, one-or-more tokens - each token an id6 (artifact_core.ID6_RE, artifact_core.py:39), a setid, a full/partial filename (via the clustered grammar plans_refs._CLUSTERED_RE, plans_refs.py:47), or a STATUS - to the matching record path(s), accepting MULTIPLE selectors OR-combined; and consume it to (a) fix `aw show` to also resolve a records id6/filename by routing to the records resolver (not only the action ledger) and clarify the "ID@generation" help, and (b) enable status-based selection across verbs (#18). IN: the resolver module + tests; the `aw show` routing fix + help clarification; the status-selection plumbing. OUT: the noun-verb command grammar and per-verb wiring (Set A / awcmdsurf, which DEPENDS ON this Set's resolver); the `check` engine (Set D / awcheck); help-text quality (Set B); color/pretty (Set C). This Set provides the shared selector primitive; awcmdsurf's verbs are its first consumers.
-- Status: executed
-- Set: awselect
-- Order: 0
-- Highest E allocated: 01
-- Author: opencode Opus 4.8 (its_direct/pt3-claude-opus-4.8-1m-us)
-- Id: 1qe40j
+## Concern
 
-## Workflow history
+TODO items 16, 17, 18. Today action-taking verbs each hand-roll target resolution and only understand one namespace: `aw show pp6y76` (an id6 handle for a RECORDS artifact) FAILS with "Action 'pp6y76' not found" because `_run_show` (cli.py:3514) -> `ActionManager.find_action_file` (actions.py:136) globs ONLY the STATE action ledger `<STATE>/actions/{open,...}/<id>-v*.md` and has no awareness of the records id6 namespace under `.aw/records/{plans,specs,research,backlog,...}` (#16, plus the confusing "Action ID or ID@generation" help). There is no shared way to name a plan/spec/prompt/etc. by id6, setid, full/partial filename, or STATUS, and no verb accepts MORE THAN ONE target (#17), nor status-based selection where it would be natural (#18).
 
-- 2026-08-18 draft (opencode Opus 4.8 (its_direct/pt3-claude-opus-4.8-1m-us)): created.
-- 2026-08-18 authored (opencode Opus 4.8): high-level skeleton from TODO items 16,17,18 (shared selector grammar consumed by awcmdsurf); children to be fleshed out.
-- 2026-08-18 to-review (opencode Opus 4.8): authored + lint-conforming; advanced draft->to-review (readiness, not a review).
-- 2026-08-18 /plan-review (opencode Opus 4.8, RIGOROUS): APPROVE. Orchestrator for selectors; child decomposition (selector module -> aw show fix) sound; cross-Set dependency (awcmdsurf consumes the selector) truthfully stated; no phantom-verb evidence. No findings.
-- 2026-08-18 executed (opencode Opus 4.8): Set complete - Orders 01+02 executed; selector resolver + aw show records-first shipped; suite 1038p/1s.
+## Scope
+
+Ship ONE shared SELECTOR grammar module that resolves, for a given record TYPE, one-or-more tokens - each token an id6 (artifact_core.ID6_RE, artifact_core.py:39), a setid, a full/partial filename (via the clustered grammar plans_refs._CLUSTERED_RE, plans_refs.py:47), or a STATUS - to the matching record path(s), accepting MULTIPLE selectors OR-combined; and consume it to (a) fix `aw show` to also resolve a records id6/filename by routing to the records resolver (not only the action ledger) and clarify the "ID@generation" help, and (b) enable status-based selection across verbs (#18). IN: the resolver module + tests; the `aw show` routing fix + help clarification; the status-selection plumbing. OUT: the noun-verb command grammar and per-verb wiring (Set A / awcmdsurf, which DEPENDS ON this Set's resolver); the `check` engine (Set D / awcheck); help-text quality (Set B); color/pretty (Set C). This Set provides the shared selector primitive; awcmdsurf's verbs are its first consumers.
 
 ## Goal
 

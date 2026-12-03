@@ -145,60 +145,61 @@ repair; exit `2` is a hard stop. INVOKE the linter; do not paraphrase it. It pro
 only; it does not establish semantic adequacy. (The `machine preflight unavailable: bootstrap`
 label applies only while the linter does not yet exist.)
 
-For a plan whose own first `- Kind:` bullet reads `orchestrator` (read from the plan's own first
-`- Kind:` bullet in front matter; never use a whole-file containment scan like
-`grep -l 'Kind: orchestrator'`, which misclassifies child plans quoting the bullet such as `m7gvuz`),
-`review-finalize` enforces typed child-tracking row conformance (`IPD-S407`).
+For a plan whose `plan_role` in `.aw/records/meta/<id6>.jsonl` (inspected with `aw show <id6>`;
+replacing the quoted legacy `- Kind: orchestrator` bullet) reads `orchestrator` (never use a
+whole-file containment scan like `grep -l 'Kind: orchestrator'`, which misclassifies child plans
+quoting the legacy bullet such as `m7gvuz`), `review-finalize` enforces typed child-tracking row
+conformance (`IPD-S407`).
 
 **Honest exhaustion (R6):** If the orchestrator repair loop (budget of 2 attempts) exhausts with
-`IPD-S407` violations unresolved, the plan remains `- Status: to-review`, the findings are recorded
-in the review round, and `- Readiness:` is left ABSENT. Do NOT write `- Readiness:` at all in this
-path (not `no-go` and not a pass); absence is legal, silent, and leaves the plan unclearable by the field (and clearable by prose only on a genuine review record, which this path does not write).
+`IPD-S407` violations unresolved, the plan remains at status `to-review`, the findings are recorded
+in the review round, and no gate `review` event is recorded via `aw reviews record`. Do NOT record
+`readiness` at all in this path (not `no-go` and not a pass); absence of a gate review event is
+legal, silent, and makes downstream gates fail closed.
 
 Beside `review-finalize`, for an orchestrator, review readiness is checked with `aw ipd coverage <id6>` (`IPD-S408`). `aw ipd set reviewed` refuses an orchestrator with unresolved coverage findings (Order 05), so the reviewer resolves each quoted finding by assigning it by id6 to a child in the table or by adding a child plan and its row (never by deleting the checklist).
 
-**Honest exhaustion for review readiness (`IPD-S408` / R6):** If the orchestrator review readiness repair loop (budget of 2 attempts) exhausts with findings unresolved, the plan remains `- Status: to-review`, the findings are recorded in the review round, and `- Readiness:` is left ABSENT. Do NOT write `- Readiness:` at all in this path (not `no-go` and not a pass); absence is legal, silent, and leaves the plan unclearable by the field (and clearable by prose only on a genuine review record, which this path does not write).
+**Honest exhaustion for review readiness (`IPD-S408` / R6):** If the orchestrator review readiness repair loop (budget of 2 attempts) exhausts with findings unresolved, the plan remains at status `to-review`, the findings are recorded in the review round, and no gate `review` event is recorded via `aw reviews record`. Do NOT record `readiness` at all in this path (not `no-go` and not a pass); absence of a gate review event is legal, silent, and makes downstream gates fail closed.
 
-Apply the project's review-complete status. If it uses `Status`, set `reviewed`
-unless the contract requires another value.
+### Record the review round (REQUIRED output of the review)
 
-`reviewed` does not mean approved, GO, ready to execute, or executed.
+Record the review verdict, readiness, and review depth as a `gate` review event in the plan's metadata log (`.aw/records/meta/<id6>.jsonl`, per spec `4sd62s` 4.1a) using the review-round recorder command (delivered by Order 13 / `cxxmyv`; available after `aw migrate metadata`; replaces the legacy hand-written `- Readiness:` front-matter bullet and `## Workflow history` review line):
 
-### Write the structured `Readiness` field (REQUIRED output of the review)
-
-Write your readiness into the plan's front matter as a machine-readable field, beside
-`Status`:
-
-```markdown
-- Readiness: <go | go-pending-approval | no-go>
+```sh
+aw reviews record <subject-id6> --round <n> --kind gate --verdict "<verdict>" \
+    --readiness <go | go-pending-approval | no-go> \
+    --review-depth <simple | standard | complex | orchestrator> \
+    [--reviewer "<agent/model>"] [--review-ref <ref>] [--findings-summary "<summary>"]
 ```
 
-Map it from the readiness vocabulary in Section 4:
+- `--round <n>` matches the `## Round <n>` heading in the typed review record.
+- `--kind gate|refinement` selects a gate review (`gate`, which decides readiness and accepts only the four gate verdicts) or a refinement round (`refinement`, which uses the refinement verdict vocabulary and refuses `--readiness`).
+- `--reviewer` uses the real agent/model name, or `unknown`.
+- `--review-ref` identifies the review file when the subject has more than one review file (spec `4sd62s` 4.1a K4).
 
-| Readiness you report | Field value |
+Map `--readiness` from the readiness vocabulary in Section 4:
+
+| Readiness you report | `--readiness` value |
 |---|---|
 | GO | `go` |
 | GO - PENDING HUMAN APPROVAL | `go-pending-approval` |
 | NO-GO | `no-go` |
 
-THE HISTORY-LINE PROSE IS NOT THE PRIMARY MACHINE SIGNAL. Downstream automation evaluates readiness using a three-way rule: a valid attested field decides; a corrupt field refuses outright with no fallback; and an absent field falls back to history prose, clearing the plan only if the newest history entry is a genuine review record with an approving verdict, which is why IPD-M113 now refuses the absence at `reviewed` upstream of that fallback. Omitting the field leaves a clean plan that should have read `go-pending-approval` dependent on prose fallback instead of machine-attested clearance. Write exactly one of the three values, lowercase, with no extra words.
+THE `review` EVENT IN THE METADATA LOG IS THE PRIMARY MACHINE SIGNAL. Downstream automation evaluates readiness from the subject's replayed gate `review` events (inspected with `aw show <id6>` and `aw show <id6> --history`), never by scraping prose. `aw ipd set reviewed` and `IPD-M113` refuse a `reviewed` plan that lacks a recorded gate review event; hand-editing a metadata log or attempting a generic `set readiness` is refused. Run `aw reviews record` BEFORE transitioning status with `aw ipd set reviewed`.
 
 **Exception for exhausted orchestrator repair loop (`IPD-S407` / `IPD-S408` / R6):** If an orchestrator's
-checklist repair loop or coverage repair loop exhausts its budget of 2 attempts unresolved, leave `- Readiness:` ABSENT
-entirely. Do NOT write `- Readiness: no-go` or any other value; absence leaves the plan unclearable by the field and clearable by prose only on a genuine review record, which an exhausted R6 round has not produced, while honestly reflecting that no review verdict was reached.
+checklist repair loop or coverage repair loop exhausts its budget of 2 attempts unresolved, do NOT run
+`aw reviews record` with a readiness value and do NOT transition the plan to `reviewed`. Leave no gate
+review event recorded (neither `no-go` nor a pass); absence leaves the plan at `to-review` and makes
+downstream gates fail closed while honestly reflecting that no review verdict was reached.
 
-Append or update:
+Transition the plan's status to `reviewed` through the setter (never hand-edit the `status` front-matter mirror or the metadata log, and never add a legacy `## Workflow history` section):
 
-```markdown
-## Workflow history
-
-- <date> /plan-review (<agent/model>): <verdict>; <finding IDs>
+```sh
+aw ipd set reviewed <id6> --message "<verdict>; <finding IDs>"
 ```
 
-Use `unknown` when the identifier is unavailable.
-
-Note the history section is NEWEST-FIRST: a new record goes directly under the
-`## Workflow history` heading, so the first record is the most recent.
+`reviewed` does not mean approved, GO, ready to execute, or executed. Only a human may approve (with `aw ipd set approved <id6> --by-human`). For non-review annotations while the plan is `reviewed`, use a same-status note `aw ipd set reviewed <id6> --message "<label>: ..."` (never `aw reviews record`). Inspect recorded history with `aw show <id6> --history`.
 
 ## 3. Hardened-result commit
 
@@ -225,7 +226,7 @@ clean plan is `GO - PENDING HUMAN APPROVAL`, never a bare `NO-GO`; reserve `NO-G
 for genuine not-ready conditions):
 
 - `GO` requires APPROVE or APPROVE WITH REVISIONS APPLIED, no open questions, no
-  unfixed BLOCKER or HIGH, AND human approval (`Status: approved`). Cleared to proceed.
+  unfixed BLOCKER or HIGH, AND human approval (status `approved` in `aw show <id6>`). Cleared to proceed.
 - `GO - PENDING HUMAN APPROVAL` - same clean bar as GO, but the human sign-off has
   not happened yet. The correct, positive readiness for a plan that passed review
   and only awaits approval. NOT a failure state.
@@ -248,7 +249,7 @@ Step 1 scope ledger and MUST be the literal last output.
 The run is complete only when:
 
 - [ ] All resolvable questions are answered and applied.
-- [ ] Each plan's review status and workflow history are updated.
+- [ ] Each plan's review round (`aw reviews record`) and status (`aw ipd set reviewed`) are recorded in its metadata log.
 - [ ] Every finding and deferral is reconciled.
 - [ ] Verdict and GO/NO-GO are consistent.
 - [ ] Hardened commit exists or is explained.

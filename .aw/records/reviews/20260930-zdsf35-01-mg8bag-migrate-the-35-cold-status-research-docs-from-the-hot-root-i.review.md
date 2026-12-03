@@ -1,11 +1,9 @@
+---
+subject: mg8bag
+subject_type: ipd
+---
+<!-- aw-managed: review metadata lives in .aw/records/meta/mg8bag.jsonl; use aw show mg8bag; agents read .aw/AGENT_QUICKSTART.md -->
 # Review findings: plan mg8bag
-
-- Subject-Id: mg8bag
-- Subject-Type: ipd
-- Reviewed-At: 2026-10-01
-- Reviewer: opencode/its_direct/pt3-claude-opus-5-1m-us
-- Verdict: APPROVE WITH REVISIONS APPLIED
-- Findings: PR-201 (BLOCKER, fixed), PR-202 (HIGH, fixed), PR-203 (MEDIUM, fixed), PR-204 (MEDIUM, fixed), PR-205 (HIGH, fixed), PR-206 (HIGH, fixed), PR-207 (MEDIUM, fixed), PR-208 (LOW, fixed), PR-209 (LOW, fixed)
 
 ## Round 1
 

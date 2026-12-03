@@ -1,16 +1,8 @@
-- Id: fe6aro
-- Status: done
-- Graduated-To: fe6aro
-- Set: fe6aro
-- Priority: medium
-- Work-Kind: chore
-- Summary: host_runner module docstring claims captured output is masked, but redact_worker_output only detects a leak without masking it
-
-## Workflow history
-- 2026-10-12 done (aw backlog): closed by aw agy run: IPD 0ev8cz executed (every IPD carrier is executed and this run executed .aw/records/plans/executed/20261012-fe6aro-01-0ev8cz-correct-host-runner-redaction-docstrings-to-say-detected-and.ipd.md); evidence .aw/records/plans/executed/20261012-fe6aro-01-0ev8cz-correct-host-runner-redaction-docstrings-to-say-detected-and.ipd.md
-- 2026-10-12 graduated (aw backlog): graduated by run run-20261012T005617Z-2321742: 0ev8cz
-- 2026-10-02 created (aw backlog): filed from mflqqf plan authoring; measured at HEAD 4fbbc8386
-
+---
+id: fe6aro
+status: done
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/fe6aro.jsonl; use `aw show fe6aro`; agents read .aw/AGENT_QUICKSTART.md -->
 Measured at HEAD 4fbbc8386 while authoring plan gqyold (backlog item mflqqf).
 
 agent_workflows/host_runner.py's module docstring says, of the REDACTION bullet, that all captured stdout/stderr/diff pass through security_hardening.check_evidence_redaction and that 'a planted home-path/secret is masked/blocked'.
@@ -31,3 +23,7 @@ THIS MAY NOT BE A CODE DEFECT. The function's own docstring states the contract 
 Why it matters despite the ambiguity: redact_worker_output has ZERO callers today (measured: rg -ln redact_worker_output over the package matches only its own definition), so the first caller written will be written against whichever statement its author reads. If that author reads the module docstring, they may reasonably skip checking ok and assume the text is safe.
 
 Plan gqyold adds the first test caller and PINS the measured behavior (both halves) so the gap is observable, but deliberately does not change host_runner.py, which is outside its declared Scope-Paths.
+
+## Summary
+
+host_runner module docstring claims captured output is masked, but redact_worker_output only detects a leak without masking it

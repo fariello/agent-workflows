@@ -1,14 +1,11 @@
-- Id: n2lr3g
-- Status: open
-- Blocks-Release: next
-- Set: askmerequired
-- Priority: high
-- Work-Kind: bug
-- Summary: Make /askme mandatory for substantive human questions and decisions
+---
+id: n2lr3g
+status: open
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/n2lr3g.jsonl; use `aw show n2lr3g`; agents read .aw/AGENT_QUICKSTART.md -->
+## Summary
 
-## Workflow history
-- 2026-11-09 note (aw backlog): proofread per the technical writing standard (spec ecmw83 R-08); meaning unchanged
-- 2026-10-26 created (aw backlog): Make /askme mandatory for substantive human questions and decisions
+Make /askme mandatory for substantive human questions and decisions
 
 ## Problem
 

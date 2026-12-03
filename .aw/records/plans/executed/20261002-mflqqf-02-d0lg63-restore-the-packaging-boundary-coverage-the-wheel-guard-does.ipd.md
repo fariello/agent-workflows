@@ -1,30 +1,17 @@
+---
+id: d0lg63
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/d0lg63.jsonl; use `aw show d0lg63`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Restore the packaging boundary coverage the wheel guard does not reach: sdist, console scripts, and the browser assets
 
-- Date: 2026-10-02
-- Kind: child
-- Concern: THE BACKLOG ITEM'S PACKAGING MEASUREMENT IS NOW PARTLY STALE, AND THE REAL GAP IS NARROWER AND SHARPER THAN IT STATES. The item (measured at HEAD `4e6cae095`) says `tests/test_packaging.py` was deleted by `19313eed` and that no test builds a wheel and asserts its contents. THAT IS NO LONGER TRUE: commit `2edb9ff8e` ("Restore a behavioral wheel ship-vs-dev packaging guard...", plan `iocyf3`) restored a 183-line `tests/test_packaging.py` that DOES build the wheel and assert on its entries. SO I RE-MEASURED THE SURFACE RATHER THAN RESTORING WHAT ALREADY EXISTS, and what the restored guard does NOT reach is a closed, checkable list. The guard covers two properties, the ship-versus-dev boundary and the runtime-dependency allowlist, and it NEVER BUILDS AN SDIST AT ALL: `rg -ln 'build.*--sdist|tarfile' tests/` matches only `tests/test_installer.py`, and there for an installer backup archive, not a distribution. The sdist is a DIFFERENT mechanism from the wheel, an EXPLICIT ALLOWLIST in `[tool.hatch.build.targets.sdist].include`, so anything outside `/agent_workflows` is absent from the sdist even when the wheel carries it, and nothing checks that. Nothing asserts the three console scripts either (`rg -ln entry_points.txt tests/` returns nothing), so a wheel that installs with no `aw` command on PATH passes the suite. AND THE BROWSER ASSETS HAVE NO PRESENCE ASSERTION IN EITHER ARTIFACT (`rg -ln run_analytics_assets tests/` returns nothing), which is the one that matters most because the failure mode is SILENT: I reproduced it at authoring, hatchling honors `.gitignore` and omitted a matching asset from a probe wheel at exit 0 with no warning on stderr.
-- Scope: Add the packaging properties the restored wheel guard does not reach, as one new test file that builds the SDIST and asserts the distribution-contents properties neither artifact currently has a caller for: the sdist allowlist carries the package, the data tree and the browser assets; the wheel registers its three console scripts; and the browser assets are present AND non-empty in both artifacts, with the declared asset list kept honest against `run_analytics_spa.REQUIRED_ASSETS` rather than hand-maintained. Out of scope: the two properties `tests/test_packaging.py` already covers (the ship-versus-dev boundary and the runtime-dependency allowlist), which are NOT re-asserted anywhere here; the deleted `tests/test_run_analytics_packaging.py` performance-baseline arms, which are benchmarks and not packaging (carrier below); the `.gitignore`-injected-into-sdist nit `pyproject.toml` already documents as accepted; and the security-hardening half of the item, which is Order 01 of this Set.
-- Scope-Paths: tests/test_packaging_distribution.py
-- Item-Dependencies: none
-- Status: executed
-- Readiness: go-pending-approval
-- Work-Kind: security
-- Priority: high
-- From-Backlog: mflqqf
-- Set: mflqqf
-- Order: 2
-- Highest E allocated: 06
-- Author: opencode its_direct/pt3-claude-opus-5-1m-us
-- Id: d0lg63
+## Concern
 
-## Workflow history
-- 2026-10-03 executed (aw agy run model=Gemini-3.8-Flash-High): aw agy run self-finalize: d0lg63 verified (set mflqqf, attempt 1).
-- 2026-10-03 approved (aw set): status set to approved
-- 2026-10-02 /plan-review (opencode its_direct/pt3-claude-opus-5.5-1m-us): APPROVE WITH REVISIONS APPLIED; PR-001, PR-002, PR-003 (review record 20261002-mflqqf-02-d0lg63-...review.md).
-- 2026-10-02 reviewed (opencode its_direct/pt3-claude-opus-5.5-1m-us): plan-review revisions applied; see review record
+THE BACKLOG ITEM'S PACKAGING MEASUREMENT IS NOW PARTLY STALE, AND THE REAL GAP IS NARROWER AND SHARPER THAN IT STATES. The item (measured at HEAD `4e6cae095`) says `tests/test_packaging.py` was deleted by `19313eed` and that no test builds a wheel and asserts its contents. THAT IS NO LONGER TRUE: commit `2edb9ff8e` ("Restore a behavioral wheel ship-vs-dev packaging guard...", plan `iocyf3`) restored a 183-line `tests/test_packaging.py` that DOES build the wheel and assert on its entries. SO I RE-MEASURED THE SURFACE RATHER THAN RESTORING WHAT ALREADY EXISTS, and what the restored guard does NOT reach is a closed, checkable list. The guard covers two properties, the ship-versus-dev boundary and the runtime-dependency allowlist, and it NEVER BUILDS AN SDIST AT ALL: `rg -ln 'build.*--sdist|tarfile' tests/` matches only `tests/test_installer.py`, and there for an installer backup archive, not a distribution. The sdist is a DIFFERENT mechanism from the wheel, an EXPLICIT ALLOWLIST in `[tool.hatch.build.targets.sdist].include`, so anything outside `/agent_workflows` is absent from the sdist even when the wheel carries it, and nothing checks that. Nothing asserts the three console scripts either (`rg -ln entry_points.txt tests/` returns nothing), so a wheel that installs with no `aw` command on PATH passes the suite. AND THE BROWSER ASSETS HAVE NO PRESENCE ASSERTION IN EITHER ARTIFACT (`rg -ln run_analytics_assets tests/` returns nothing), which is the one that matters most because the failure mode is SILENT: I reproduced it at authoring, hatchling honors `.gitignore` and omitted a matching asset from a probe wheel at exit 0 with no warning on stderr.
 
-- 2026-10-02 to-review (opencode its_direct/pt3-claude-opus-5-1m-us): authored from backlog item `mflqqf` in a non-interactive authoring turn. The item's packaging measurement was re-checked at HEAD `4fbbc8386` and found PARTLY STALE (F-01), so the plan's subject narrowed from "restore the deleted packaging suite" to "add only the properties the already-restored guard does not reach", and the authoring turn measured which those are rather than inferring them (F-03 through F-06).
-- 2026-10-02 draft (opencode its_direct/pt3-claude-opus-5-1m-us): created.
+## Scope
+
+Add the packaging properties the restored wheel guard does not reach, as one new test file that builds the SDIST and asserts the distribution-contents properties neither artifact currently has a caller for: the sdist allowlist carries the package, the data tree and the browser assets; the wheel registers its three console scripts; and the browser assets are present AND non-empty in both artifacts, with the declared asset list kept honest against `run_analytics_spa.REQUIRED_ASSETS` rather than hand-maintained. Out of scope: the two properties `tests/test_packaging.py` already covers (the ship-versus-dev boundary and the runtime-dependency allowlist), which are NOT re-asserted anywhere here; the deleted `tests/test_run_analytics_packaging.py` performance-baseline arms, which are benchmarks and not packaging (carrier below); the `.gitignore`-injected-into-sdist nit `pyproject.toml` already documents as accepted; and the security-hardening half of the item, which is Order 01 of this Set.
 
 ## Goal
 

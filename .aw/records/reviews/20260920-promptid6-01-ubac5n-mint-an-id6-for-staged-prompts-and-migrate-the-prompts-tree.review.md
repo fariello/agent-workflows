@@ -1,11 +1,13 @@
+---
+subject: ubac5n
+subject_type: ipd
+---
+<!-- aw-managed: review metadata lives in .aw/records/meta/ubac5n.jsonl; use aw show ubac5n; agents read .aw/AGENT_QUICKSTART.md -->
 # Review: mint an id6 for staged prompts and migrate the prompts tree, child ubac5n (Set promptid6)
 
-- Subject-Id: ubac5n
-- Subject-Type: ipd
-- Reviewed-At: 2026-09-21
-- Reviewer: opencode its_direct/pt3-claude-opus-5-1m-us
-- Verdict: APPROVE WITH REVISIONS APPLIED
-- Readiness: go-pending-approval
+## Readiness
+
+go-pending-approval
 
 ## Round 1
 
@@ -40,7 +42,7 @@ the injection: `_update_frontmatter_metadata` anchors the `- Id:` bullet after `
 `- Date:`, else after the first `# ` heading, and a prompt has neither bullet, so the third anchor
 fires. Computed against the real file, the bullet lands on line 3, immediately beneath the H1, as
 VISIBLE TEXT inside the body a human pastes into a chat. That is a direct violation of approved spec
-`20260808-1958-01-prompt-purity-lint` R1 and P4, the very contract this plan's own Scope section
+`20260808-dwlyjq-01-dwlyjq-prompt-purity-lint` R1 and P4, the very contract this plan's own Scope section
 promises to leave untouched. Nothing catches it, because `aw prompts check` (the lint that spec
 specifies) is not implemented at all. So the item is a REPAIR of a shared code path, with a hard
 requirement that specs' behavior stay byte-unchanged, and it is now the highest-risk item in the plan.
@@ -75,8 +77,8 @@ SCOPE: only this plan was a candidate. Read as evidence: `agent_workflows/prompt
 (`_ID_LINE_RE` `:209`, `_update_frontmatter_metadata` `:214-266`, the apply path `:586-596`),
 `agent_workflows/cli.py` (`--to-id6` `:3707-3714`), `.aw/config/project.json`, both prompts READMEs,
 `.aw/system/workflows/research-prompt/research-prompt.md:9`, two shipped templates, specs
-`20260808-1958-01-prompt-purity-lint` (P4/P5 `:30-31`, R1 `:58`) and
-`20260730-2152-01-agents-artifact-organization` (`:4`, `:182`, `:218`, `:248`), executed plan `jxqdcw`
+`20260808-dwlyjq-01-dwlyjq-prompt-purity-lint` (P4/P5 `:30-31`, R1 `:58`) and
+`20260730-oho30q-01-oho30q-agents-artifact-organization` (`:4`, `:182`, `:218`, `:248`), executed plan `jxqdcw`
 OQ-02, `tests/test_prompts_new.py`, and `tests/test_standalone_verify.py`.
 
 ### Findings
@@ -104,7 +106,7 @@ OQ-02, `tests/test_prompts_new.py`, and `tests/test_standalone_verify.py`.
 | D-4 | Are the two shipped templates carrying the legacy sentence in scope? | Neither in nor out by reviewer fiat: E-05 must ANSWER it in writing, with the consequence recorded. | Silently including them (changes what every managed repo is told) or silently excluding them (leaves templates contradicting this repo's README with nobody noticing). | `templates/prompts-README.md:4` and `templates/agents-docs-README.md:13` are installed into target repos, which have no cutover and no minted id6s until they install this version. | yes |
 | D-5 | V-03 cannot get a 17-file result from a default check. Loosen the bar or change the method? | Change the method: require the retired-inclusive call plus a pasted file count. | Loosening to "the prompts that are checked", which would let a 2-file pass stand as evidence about 17. | `_iter_type_files` returns 2 vs 17 for `include_retired` False/True; `is_retired` excludes those path segments. | yes |
 | D-6 | May this plan amend a spec whose `- Status:` is `implemented`? | Yes: amending the BODY is permitted; SETTING the status is not, and this plan does neither to the status. | Refusing to amend (leaves requirement E3's enumerated vocabulary contradicting the code) or changing the status (forbidden to an agent). | AGENTS.md restricts an agent from SETTING `implemented`; the spec's own 5.4 already carries dated `AMENDED` entries made by tooling. | yes |
-| D-7 | Should this plan implement `aw prompts check`, the unimplemented purity lint? | No: record it as out of scope with the honest consequence that E-04's purity property has no mechanical guard. | Building it here, rejected because it has its own approved spec and would make one review cover a naming migration plus a new lint. | `aw prompts check` exits 2 ("invalid choice: 'check'"); the lint is specified by spec `20260808-1958-01`. | yes |
+| D-7 | Should this plan implement `aw prompts check`, the unimplemented purity lint? | No: record it as out of scope with the honest consequence that E-04's purity property has no mechanical guard. | Building it here, rejected because it has its own approved spec and would make one review cover a naming migration plus a new lint. | `aw prompts check` exits 2 ("invalid choice: 'check'"); the lint is specified by spec `20260808-dwlyjq-01`. | yes |
 | D-8 | The two declared test files do not exist. Create them or redeclare? | Redeclare to the real files and require updating their legacy-pinning assertions. | Creating new files beside the existing ones, which would leave two test files covering one verb and the old assertions still failing. | `tests/test_prompts.py`/`test_artifact_naming.py` absent; `tests/test_prompts_new.py:83,183` pin the legacy name and the per-minute increment. | yes |
 | D-9 | Is the `Scope-Paths` widening a reviewer over-reach? | No: four additions and two corrections, each justified in the scope check. | Leaving the fence as authored, which would make every new surface an out-of-scope edit discovered at finalize, and would keep two undeclarable nonexistent test paths. | Each addition traces to a finding (F-11, F-12, F-13, F-16); declaring a nonexistent path yields an unsatisfiable `--scope-ack` demand. | yes |
 | D-10 | Is the plan's approach sound overall, or does the reversal itself need re-litigating? | Sound; no REPLAN. The reversal is the maintainer's recorded ruling and the plan handles it honestly. | REPLAN, rejected because the goal, the mint seam, the facet support, and the grandfathering strategy all verify; only four premises were stale. | Maintainer ruling quoted verbatim in the history; `ARTIFACT_TYPE_FACETS`/`TYPE_FACET` already support `prompt`; `mint_id6` is the established seam. | yes |

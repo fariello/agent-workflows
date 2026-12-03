@@ -1,10 +1,9 @@
+---
+subject: 75gxkj
+subject_type: ipd
+---
+<!-- aw-managed: review metadata lives in .aw/records/meta/75gxkj.jsonl; use aw show 75gxkj; agents read .aw/AGENT_QUICKSTART.md -->
 # Review: Bound stderr against max_output_bytes with a per-stream cap
-
-- Subject-Id: 75gxkj
-- Subject-Type: ipd
-- Reviewed-At: 2026-10-02
-- Reviewer: opencode its_direct/pt3-claude-opus-5.5-1m-us
-- Verdict: APPROVE WITH REVISIONS APPLIED
 
 ## Round 1
 

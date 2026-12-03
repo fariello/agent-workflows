@@ -1,11 +1,13 @@
+---
+subject: 7eivm2
+subject_type: ipd
+---
+<!-- aw-managed: review metadata lives in .aw/records/meta/7eivm2.jsonl; use aw show 7eivm2; agents read .aw/AGENT_QUICKSTART.md -->
 # Review: Fix rename archive partition attention board search and check_engine external-record bugs
 
-- Subject-Id: 7eivm2
-- Subject-Type: ipd
-- Subject-Path: .aw/records/plans/pending/20261124-comphome-04-7eivm2-fix-rename-archive-partition-attention-board-search-and-chec.ipd.md
-- Reviewed-At: 2026-11-25
-- Reviewer: antigravity/Gemini 4 Neon (High)
-- Verdict: APPROVE WITH REVISIONS APPLIED
+## Subject-Path
+
+.aw/records/plans/pending/20261124-comphome-04-7eivm2-fix-rename-archive-partition-attention-board-search-and-chec.ipd.md
 
 ## Round 1
 

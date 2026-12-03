@@ -1,37 +1,23 @@
+---
+id: 7y7pbh
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/7y7pbh.jsonl; use `aw show 7y7pbh`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Fix installer shim false-positive, Ctrl-C abort, and add a diff view on conflict
 
-- Date: 2026-07-12
-- Concern: installer correctness + UX. Three bugs observed installing into `<a-consuming-repo>`:
-  (1) the installer flagged its OWN freshly-generated `plan-review` command shims as having "manual
-  modifications" (false positive); (2) Ctrl-C at the overwrite prompt was swallowed and the install
-  CONTINUED instead of aborting; (3) there is no way to SEE what differs when a file is flagged, which
-  would have immediately revealed that bug #1 was a false positive.
-- Scope: `agent_workflows/engine.py` (the `is_shim_customized` heuristic; the four interactive
-  `input()` prompt sites; a diff renderer reused from the existing `difflib` usage at ~engine.py:1512)
-  + tests + DECISIONS. Behavior change to Ctrl-C semantics and the conflict prompt.
-- Status: executed
-- Author: opencode (its_direct/pt3-claude-opus-4.8-1m-us)
-- Id: 7y7pbh
-- Set: installer-shim (installer shim detection ctrlc and diff)
-- Order: 0
+## Concern
 
-## Workflow history
+installer correctness + UX. Three bugs observed installing into `<a-consuming-repo>`:
+(1) the installer flagged its OWN freshly-generated `plan-review` command shims as having "manual
+modifications" (false positive); (2) Ctrl-C at the overwrite prompt was swallowed and the install
+CONTINUED instead of aborting; (3) there is no way to SEE what differs when a file is flagged, which
+would have immediately revealed that bug #1 was a false positive.
 
-- 2026-07-12 to-review (its_direct/pt3-claude-opus-4.8-1m-us): three bugs root-caused from a real
-  a consuming repo install log; verified against source. Complete proposal; born to-review.
-- 2026-07-12 /plan-review (its_direct/pt3-claude-opus-4.8-1m-us): APPROVE WITH REVISIONS APPLIED;
-  PR-1 (reconcile EOF vs Ctrl-C with the existing main() guard - dedicated per-prompt EOF decline,
-  Ctrl-C propagates to abort), PR-2 (base BUG-1 fix on the existing `shim_body` generator, verified
-  at engine.py:392, per command+tool), PR-3 (the drift-guard test must GENERATE shims from the
-  manifest, not hardcode them). All 4 OQs resolved interactively. No BLOCKER/HIGH. Status -> reviewed.
-- 2026-07-12 /plan-review-long (its_direct/pt3-claude-opus-4.8-1m-us): independent modular re-review
-  (A/B dogfood). Confirmed PR-1/2/3 sound; 2 new low-risk findings FIXED: PL-1 (stale-delete path has
-  no manifest Workflow -> cannot render shim_body; use a structural check for stale shims), PL-2
-  (validation should also cover an old-but-generated shim - detector must distinguish "current
-  generated" from "not current" and offer the diff). No new open questions; no BLOCKER/HIGH. Remains
-  reviewed. GO for execution (unchanged).
-- 2026-07-12 executed (Antigravity/Gemini): implemented template-truth check, prompt improvements, and 5 unit tests.
+## Scope
 
+`agent_workflows/engine.py` (the `is_shim_customized` heuristic; the four interactive
+`input()` prompt sites; a diff renderer reused from the existing `difflib` usage at ~engine.py:1512)
++ tests + DECISIONS. Behavior change to Ctrl-C semantics and the conflict prompt.
 
 ## Plan-review record (2026-07-12)
 

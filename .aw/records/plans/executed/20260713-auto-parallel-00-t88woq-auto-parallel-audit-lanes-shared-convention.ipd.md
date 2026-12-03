@@ -1,57 +1,30 @@
+---
+id: t88woq
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/t88woq.jsonl; use `aw show t88woq`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Auto-engaging parallel read-only audit lanes (shared convention for release-review + plan-review)
 
-- Date: 2026-07-13
-- Concern: review throughput without sacrificing safety or correctness. Reviewing several plans (or
-  several independent audit surfaces) one at a time single-threads the expensive part - reading source,
-  verifying every `path:line` claim, running the rubric/personas/security lens. That work is
-  parallelizable across independent units; the WRITES (in-place edits, commits) and the interactive
-  human decisions are not. Today release-review's parallel audit lanes are OPTIONAL ("the agent may
-  use..."), and plan-review has no parallel mode at all. Make the safe fan-out AUTO-ENGAGE when it pays
-  off (2+ eligible units), define the convention ONCE, and apply it to both workflows.
-- Scope: `.agents/workflows/release-review/00-run-protocol.md` (the shared sibling file both
-  plan-review workflows already reference) - promote the existing "Optional controlled parallel audit
-  mode" (line 346+) into the canonical AUTO-PARALLEL convention with the >=2 trigger and the
-  coordinator-owns-mutations rule; `.agents/workflows/release-review/README.md` + Section files as
-  needed to name the trial MODE; `.agents/workflows/plan-review-long/plan-review-long.md` (+ its step
-  files) to inherit the convention for multi-plan review; `.agents/workflows/plan-review/plan-review.md`
-  to DOCUMENT that the single-file portable variant stays serial by design. Docs/DECISIONS. Prose-only
-  workflow change; no code.
-- Status: executed
-- Approval: approved by Gabriele 2026-07-15 (interactive)
-- Author: opencode (its_direct/pt3-claude-opus-4.8-1m-us)
-- Id: t88woq
-- Set: auto-parallel (auto parallel audit lanes shared convention)
-- Order: 0
+## Concern
 
-## Workflow history
+review throughput without sacrificing safety or correctness. Reviewing several plans (or
+several independent audit surfaces) one at a time single-threads the expensive part - reading source,
+verifying every `path:line` claim, running the rubric/personas/security lens. That work is
+parallelizable across independent units; the WRITES (in-place edits, commits) and the interactive
+human decisions are not. Today release-review's parallel audit lanes are OPTIONAL ("the agent may
+use..."), and plan-review has no parallel mode at all. Make the safe fan-out AUTO-ENGAGE when it pays
+off (2+ eligible units), define the convention ONCE, and apply it to both workflows.
 
-- 2026-07-13 to-review (its_direct/pt3-claude-opus-4.8-1m-us): raised after a 4-plan /plan-review batch
-  was single-threaded; the maintainer asked for automatic parallel fan-out gated on 2+ plans, with
-  corrective actions handed to the coordinator, and extended the same idea to release-review as a named
-  trial mode. Complete proposal; born to-review.
-- 2026-07-15 /plan-review (its_direct/pt3-claude-opus-4.8-1m-us): APPROVE WITH REVISIONS APPLIED (first
-  review). RE-VERIFIED all anchors against current source (this file targets `00-run-protocol.md`, which
-  this session's D80 readiness-vocab work did NOT touch, so the anchors aged well): "Optional controlled
-  parallel audit mode" is at :346-379 with the read-only lane rules (2-9), coordinator-owns-synthesis/
-  IDs/registers/commits (11-12), and serial 7/8/9 (13-15) exactly as the plan characterizes;
-  `plan-review.md:10-11` and `plan-review-long.md` sibling refs to `00-run-protocol.md` confirmed, so a
-  convention defined there is inherited without duplication (P8 sound). Architecture/security lens: the
-  plan preserves all lane SAFETY rules and only makes them auto-engage; mutation/ship phases stay serial;
-  no BLOCKER/HIGH. Findings: PR-001 (MEDIUM) pinned DECISIONS to D84 (D79-D83 taken this session); PR-002
-  (LOW) em -> em/en dashes. Added a real-world-validation note (this session's 4-lane repo-wide .md audit
-  and the earlier release-review both exercised the convention successfully). OQ1-OQ4 are legitimate
-  trial-tuning leans, non-blocking. Status -> reviewed (awaits human sign-off).
-- 2026-07-15 approved by Gabriele (interactive), then EXECUTED (its_direct/pt3-claude-opus-4.8-1m-us).
-  Promoted `00-run-protocol.md`'s "Optional controlled parallel audit mode" into the canonical
-  "Auto-parallel read-only audit lanes" convention (>=2-unit auto-engage trigger, `--parallel`/
-  `--no-parallel` override, coordinator-owns-mutations + cross-unit conflict pass made explicit, serial
-  7/8/9, marked TRIAL) with ALL lane safety rules kept intact; named the trial mode in release-review
-  `README.md`; had `plan-review-long.md` inherit the convention for >=2 eligible plans; added the
-  serial-by-design note to the single-file `plan-review.md` pointing at plan-review-long. DECISIONS D84 +
-  CHANGELOG 1.3.0 (pending). Prose-only; no code, no manifest/shim change. VALIDATION (actual):
-  `python -m pytest -q` -> "254 passed, 1 skipped in 54.22s"; `index.md` unchanged (no shim regen); 0
-  em/en dashes; scope fence held (only the four workflow files + DECISIONS + CHANGELOG). Status ->
-  executed; git mv to executed/.
+## Scope
+
+`.agents/workflows/release-review/00-run-protocol.md` (the shared sibling file both
+plan-review workflows already reference) - promote the existing "Optional controlled parallel audit
+mode" (line 346+) into the canonical AUTO-PARALLEL convention with the >=2 trigger and the
+coordinator-owns-mutations rule; `.agents/workflows/release-review/README.md` + Section files as
+needed to name the trial MODE; `.agents/workflows/plan-review-long/plan-review-long.md` (+ its step
+files) to inherit the convention for multi-plan review; `.agents/workflows/plan-review/plan-review.md`
+to DOCUMENT that the single-file portable variant stays serial by design. Docs/DECISIONS. Prose-only
+workflow change; no code.
 
 ## Project conventions discovered (Step 0, VERIFIED against source)
 

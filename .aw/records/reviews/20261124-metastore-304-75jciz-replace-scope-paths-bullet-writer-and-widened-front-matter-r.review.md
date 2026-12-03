@@ -1,10 +1,9 @@
+---
+subject: 75jciz
+subject_type: ipd
+---
+<!-- aw-managed: review metadata lives in .aw/records/meta/75jciz.jsonl; use aw show 75jciz; agents read .aw/AGENT_QUICKSTART.md -->
 # Review findings: ipd 75jciz
-
-- Subject-Id: 75jciz
-- Subject-Type: ipd
-- Reviewed-At: 2026-11-25
-- Reviewer: antigravity/gemini
-- Verdict: APPROVE WITH REVISIONS APPLIED
 
 ## Round 1
 

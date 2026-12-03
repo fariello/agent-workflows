@@ -1,29 +1,17 @@
+---
+id: ya0h23
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/ya0h23.jsonl; use `aw show ya0h23`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Restore behavioral test coverage for benchmark_manifest digest keys
 
-- Date: 2026-10-23
-- Kind: child
-- Concern: Backlog item `g5ypvb` (Set `trimgap`, group 8 of the `wo21z5` `## Filing plan`) carries three production keys of `agent_workflows/benchmark_manifest.py` that the `wo21z5` budget probe classified `unprovable` with reason "control survived": `BenchmarkManifest.digest`, `Ceilings.digest` and `_digest`, all under operator `return-none`, with control file `tests/test_benchmark_corpus.py`. The item's remedy is "investigate probe" (is the probe applicable at all?). Investigation at authoring HEAD `db8853d1` (F-02, F-03) answers it: the probe IS applicable, and the `raise` operator is KILLED for all three keys, but `return-none` SURVIVES for all three even with the control file now restored by executed plan `78g6ic`. The cause is that every existing test compares two digests for EQUALITY (`test_round_trip_preserves_identity_and_digest` asserts `m.digest() == rt.digest()`), and `None == None` holds, so no test pins that a digest is a real value or that it distinguishes different content. That is a genuine behavioral gap, not a probe artifact: a digest that silently returned a constant would let `benchmark_reports` pool and compare runs whose configurations differ.
-- Scope: Add ONE new behavioral test module, `tests/test_benchmark_manifest_digest.py`, marked `core`, that builds manifests and ceilings through the public `benchmark_manifest.build_manifest` / `make_ceilings` / `manifest_from_dict` API and asserts on the returned digests: each is a 64-character lowercase hex string, equal for equal content, different when an identity factor or a ceiling differs, unchanged when only `usage` differs, and the manifest's `identity["ceilings_digest"]` equals its ceilings' `Ceilings.digest()`. Then re-run the three `return-none` probes with the new module in the selection and record `killed`. EXCLUDES any production-code change; EXCLUDES editing `tests/test_benchmark_corpus.py` (owned by executed `78g6ic`, and pending sibling `btubm6` also avoids it); EXCLUDES other `benchmark_manifest.py` keys (`BenchmarkManifest.to_dict` is group 27, rolled up elsewhere; `Ceilings.as_dict` and `_canonical_json` are already `guarded`).
-- Scope-Paths: tests/test_benchmark_manifest_digest.py
-- Item-Dependencies: none
-- Status: executed
-- Readiness: go-pending-approval
-- Work-Kind: chore
-- Priority: low
-- From-Backlog: g5ypvb
-- Set: trimgap
-- Order: 25
-- Highest E allocated: 03
-- Author: opencode
-- Id: ya0h23
+## Concern
 
-## Workflow history
-- 2026-10-24 executed (aw agy run model=Gemini-3.8-Flash-High): aw agy run self-finalize: ya0h23 verified (set trimgap, attempt 1).
-- 2026-10-23 approved (aw set): status set to approved
-- 2026-10-23 reviewed (aw set): /plan-review (opencode/uri/its_direct/pt3-claude-opus-5.5-1m-us): APPROVE WITH REVISIONS APPLIED; PR-001 (unsatisfiable 30s budget bar), PR-002 (probe evidence: head, baseline_failing, newly_failing attribution, base sha, committed-range diff), PR-003 (execution contract) fixed; F-02 and F-04 reproduced at 6b94e8d4a (F-06)
+Backlog item `g5ypvb` (Set `trimgap`, group 8 of the `wo21z5` `## Filing plan`) carries three production keys of `agent_workflows/benchmark_manifest.py` that the `wo21z5` budget probe classified `unprovable` with reason "control survived": `BenchmarkManifest.digest`, `Ceilings.digest` and `_digest`, all under operator `return-none`, with control file `tests/test_benchmark_corpus.py`. The item's remedy is "investigate probe" (is the probe applicable at all?). Investigation at authoring HEAD `db8853d1` (F-02, F-03) answers it: the probe IS applicable, and the `raise` operator is KILLED for all three keys, but `return-none` SURVIVES for all three even with the control file now restored by executed plan `78g6ic`. The cause is that every existing test compares two digests for EQUALITY (`test_round_trip_preserves_identity_and_digest` asserts `m.digest() == rt.digest()`), and `None == None` holds, so no test pins that a digest is a real value or that it distinguishes different content. That is a genuine behavioral gap, not a probe artifact: a digest that silently returned a constant would let `benchmark_reports` pool and compare runs whose configurations differ.
 
-- 2026-10-23 to-review (opencode): authored from backlog `g5ypvb`. Re-ran `tools/mutation_probe.py` for the three keys under both `return-none` and `raise` at HEAD `db8853d1` against restored `tests/test_benchmark_corpus.py` (F-02), then prototyped the proposed assertions in-process against monkeypatched `return None` mutants and saw every mutant fail them (F-04).
-- 2026-10-23 draft (opencode): created.
+## Scope
+
+Add ONE new behavioral test module, `tests/test_benchmark_manifest_digest.py`, marked `core`, that builds manifests and ceilings through the public `benchmark_manifest.build_manifest` / `make_ceilings` / `manifest_from_dict` API and asserts on the returned digests: each is a 64-character lowercase hex string, equal for equal content, different when an identity factor or a ceiling differs, unchanged when only `usage` differs, and the manifest's `identity["ceilings_digest"]` equals its ceilings' `Ceilings.digest()`. Then re-run the three `return-none` probes with the new module in the selection and record `killed`. EXCLUDES any production-code change; EXCLUDES editing `tests/test_benchmark_corpus.py` (owned by executed `78g6ic`, and pending sibling `btubm6` also avoids it); EXCLUDES other `benchmark_manifest.py` keys (`BenchmarkManifest.to_dict` is group 27, rolled up elsewhere; `Ceilings.as_dict` and `_canonical_json` are already `guarded`).
 
 ## Goal
 

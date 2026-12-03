@@ -1,11 +1,9 @@
+---
+subject: btak7a
+subject_type: ipd
+---
+<!-- aw-managed: review metadata lives in .aw/records/meta/btak7a.jsonl; use aw show btak7a; agents read .aw/AGENT_QUICKSTART.md -->
 # Review findings: plan btak7a
-
-- Subject-Id: btak7a
-- Subject-Type: ipd
-- Reviewed-At: 2026-10-01
-- Reviewer: opencode/its_direct/pt3-claude-opus-5-1m-us
-- Verdict: APPROVE WITH REVISIONS APPLIED
-- Findings: PR-401 (HIGH, fixed), PR-402 (HIGH, fixed), PR-403 (HIGH, fixed), PR-404 (MEDIUM, fixed), PR-405 (MEDIUM, fixed), PR-406 (LOW, fixed), PR-407 (LOW, fixed), PR-408 (LOW, fixed), PR-409 (LOW, fixed)
 
 ## Round 1
 

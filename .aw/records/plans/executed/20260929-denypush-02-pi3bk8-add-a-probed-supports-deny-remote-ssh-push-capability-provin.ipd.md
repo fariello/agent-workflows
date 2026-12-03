@@ -1,36 +1,17 @@
+---
+id: pi3bk8
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/pi3bk8.jsonl; use `aw show pi3bk8`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Add a probed supports_deny_tcp_port capability proving TCP port denial by attempt
 
-- Date: 2026-09-29
-- Kind: child
-- Concern: Spec `25kzda` 5.2 requires a host descriptor that answers, from probe evidence, whether the host can deny push-capable network routes. No capability answers it today: `supports_deny_push` was removed by plan `01reg8` precisely because it was declared and never probed. The measured result (research `uq4y6q`) is that kernel TCP denial IS provable but is port-granular, so the honestly-probable claim is narrower than "deny push" and must be named for what it proves.
-- Scope: Add ONE new capability to `HostSandboxCapabilities`, `supports_deny_tcp_port`, decided by an EXECUTED two-sided Landlock network probe, reported through the existing `aw host capabilities` surface, and extend `landlock_bootstrap_source` to carry network rules. The capability gates NO action and reintroduces NO finding code. It must NOT be named `supports_deny_push`, because it does not prove push denial.
-- Scope-Paths: agent_workflows/host_sandbox_profile.py, tests/test_host_sandbox_profile.py, tests/test_host_capability_extension.py, .aw/records/specs/approved/20260826-25kzda-01-25kzda-aw-run-deterministic-run-and-verify.spec.md, CHANGELOG.md
-- Item-Dependencies: executed:x2dwu5
-- Status: executed
-- Readiness: go-pending-approval
-- From-Spec: 25kzda
-- Work-Kind: feature
-- Priority: low
-- From-Backlog: oq05nc
-- Set: denypush
-- Order: 2
-- Highest E allocated: 09
-- Author: opencode its_direct/pt3-claude-opus-5-1m-us
-- Id: pi3bk8
+## Concern
 
-## Workflow history
-- 2026-10-09 executed (aw agy run model=Gemini-3.8-Flash-High): aw agy run self-finalize: pi3bk8 verified (set denypush, attempt 1). [Scope reconciliation - out-of-scope .aw/records/backlog/open/20261009-qkzet8-01-qkzet8-test-collision-guard-bites-by-mutation-fails-under.backlog.md: changed by the plan's approved execution (auto-reconciled by aw agy run)]
-- 2026-10-08 approved (aw set): status set to approved
-- 2026-10-07 reviewed (aw set): APPROVE WITH REVISIONS APPLIED; PR-901..PR-906 FIXED (round 2)
-- 2026-10-07 /plan-review (opencode/its_direct/pt3-claude-opus-5.5-1m-us): APPROVE WITH REVISIONS APPLIED; PR-901 (HIGH, fixed: E-02 required the denied connect fail with EPERM, but Landlock returns EACCES/errno 13, measured; a literal EPERM check makes the probe never True), PR-902 (MEDIUM, fixed: E-08/E-09 said 'through the seam' but no ABI or allowed-port seam existed; forced_runner_safety_verdicts would make E-09 vacuous; E-02 now specifies both, E-08 arrangement measured reachable), PR-903 (MEDIUM, fixed: E-06 must coordinate the shared PRESENCE_VS_OBSERVATION consumer with nxh5s4), PR-904 (LOW, fixed: F-12/OQ-02 call-frequency stale, runners freeze the descriptor per run), PR-905 (LOW, fixed: gate surfaces l4vw9o OQ-01 ship-at-all at the point of approval), PR-906 (LOW, fixed: gate claimed oq05nc is graduated; it is open; close ownership named). Host Landlock ABI 4. Lint clean at author and review-finalize. Record: `.aw/records/reviews/20260930-denypush-02-pi3bk8-add-a-probed-supports-deny-remote-ssh-push-capability-provin.review.md` Round 2.
-- 2026-10-07 to-review (aw set): returned to review: Set-level checks owned by wzhe4n E-03/E-04 (runs last); carrier sv9ce4 already exists; coverage pass recorded
-- 2026-10-06 draft (aw set): demoted approved -> draft: APPROVAL WITHDRAWN: returned to authoring by gradcover 52opph: uncovered obligation: - THE CARRIER OUTLIVES THE SET. Backlog `sv9ce4` is filed before any child runs, so the unbuilt half
-- 2026-09-30 approved (aw set): status set to approved
-- 2026-09-30 reviewed (opencode its_direct/pt3-claude-opus-5-1m-us): plan-review complete: APPROVE WITH REVISIONS APPLIED; PR-801..PR-811 all fixed
+Spec `25kzda` 5.2 requires a host descriptor that answers, from probe evidence, whether the host can deny push-capable network routes. No capability answers it today: `supports_deny_push` was removed by plan `01reg8` precisely because it was declared and never probed. The measured result (research `uq4y6q`) is that kernel TCP denial IS provable but is port-granular, so the honestly-probable claim is narrower than "deny push" and must be named for what it proves.
 
-- 2026-09-30 /plan-review (opencode its_direct/pt3-claude-opus-5-1m-us): APPROVE WITH REVISIONS APPLIED; PR-801 (BLOCKER, fixed), PR-802 (HIGH, fixed), PR-803 (HIGH, fixed), PR-804 (MEDIUM, fixed), PR-805 (MEDIUM, fixed), PR-806 (MEDIUM, fixed), PR-807 (MEDIUM, fixed), PR-808 (LOW, fixed), PR-809 (LOW, fixed), PR-810 (LOW, fixed), PR-811 (LOW, fixed). Findings recorded in `.aw/records/reviews/20260930-denypush-02-pi3bk8-add-a-probed-supports-deny-remote-ssh-push-capability-provin.review.md`. I BUILT THE PROBE THIS PLAN SPECIFIES rather than reading research `uq4y6q`, and the authored design CANNOT WORK. PR-801: E-02 said "the child binds a loopback listener, applies a ruleset allowing only that listener's port", but `landlock_bootstrap_source` restricts BEFORE it `execv`s, so every allowed port is fixed while the child does not exist. Measured: with only port 40001 allowed and `restrict_self` applied, the process bound `127.0.0.1:56659` fine (bind is unrestricted, only `CONNECT_TCP` is handled) and connecting to its OWN socket gave `[Errno 13] Permission denied`. The ALLOWED half therefore always fails, so the probe returns False on a fully capable host: fail-CLOSED, which is why it would have survived review, and which would have made the capability permanently unreachable while the False was pasted as "the measurement". I then DEMONSTRATED the parent-binds design works (parent listeners 46623/46745, `rc: 0`, `denied connect refused: [Errno 13] Permission denied`), so E-02 now specifies it and V-02 requires a True on an ABI >= 4 host. PR-802: E-06 targeted the `PRESENCE_VS_OBSERVATION` table, which has had NO CONSUMER since commit `80db6750` deleted `test_no_runner_safety_probe_infers_support_from_helper_presence`; an `ast` walk finds exactly one reference, its own assignment, and the table's comment still claims a `_helper_exists` that exists nowhere. A fourth row plus a green suite line would have been evidence of nothing, so E-06 now restores the consumer FIRST and E-08 adds the row. PR-803: applying E-03's edits alone leaves the suite RED (`1 failed, 73 passed`, `AssertionError: 'supports_deny_tcp_port' not found in (...)`) because `test_new_contract_fields_and_defaults` asserts every `RUNNER_SAFETY_CAPABILITIES` member is in `CONTRACT_FIELDS`; the tuple append moved into E-03, making it `74 passed`. Also fixed: the credential row repeated the exact "already built and shipped" overclaim Order 01's own review corrected as its PR-701 (`pinned_child_env` is `os.environ.copy()`, so no env-carried token is withheld), `CHANGELOG.md` was warranted but undeclared, OQ-03 named sibling plan `wzhe4n` as a carrier for product work it forbids itself (correct carrier: backlog `sv9ce4`), V-07's `grep -c REFUSED` returns 1 on the current tree (the fresh-verifier note says "was REFUSED") where the test asserts the two-space form, and V-05 asked for `probe() == probe()`, vacuous against a constant. OQ-01 RESOLVED at review (keep the short name; the direction ambiguity is real, both rights are separately accepted by this kernel, but `_capability_rows` renders the note beneath every row so direction is read at the point of use). E-06 split into E-06/E-08/E-09 after `IPD-Z602` flagged my own rewrite as multi-concern. `aw ipd lint --phase review-finalize` conforming, zero findings.
-- 2026-09-29 to-review (opencode its_direct/pt3-claude-opus-5-1m-us): authored review-ready while graduating backlog `oq05nc`. Depends on Order 01 landing the measurement and the spec amendment first.
-- 2026-09-29 draft (opencode its_direct/pt3-claude-opus-5-1m-us): created.
+## Scope
+
+Add ONE new capability to `HostSandboxCapabilities`, `supports_deny_tcp_port`, decided by an EXECUTED two-sided Landlock network probe, reported through the existing `aw host capabilities` surface, and extend `landlock_bootstrap_source` to carry network rules. The capability gates NO action and reintroduces NO finding code. It must NOT be named `supports_deny_push`, because it does not prove push denial.
 
 ## Goal
 

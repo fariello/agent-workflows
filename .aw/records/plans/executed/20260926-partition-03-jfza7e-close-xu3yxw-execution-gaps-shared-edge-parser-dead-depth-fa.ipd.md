@@ -1,29 +1,17 @@
+---
+id: jfza7e
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/jfza7e.jsonl; use `aw show jfza7e`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Close xu3yxw execution gaps: shared edge parser, dead depth fallback, weak tests, agent output, lifecycle
 
-- Date: 2026-09-26
-- Kind: child
-- Concern: `/verify-execution` of plan `xu3yxw` (commit `309bc790`) found the shipped `aw partition` works on this repository (16 approved plans -> 3 shards `[6, 5, 5]`, both real in-selection edges `cnzrxb -> xz59ai` and `2yqt0a -> wd6npl` kept in one shard) and the bare suite is green (2484 passed), but the execution did not meet its own plan in five ways. (1) `partition.in_selection_edges` parses dependency tokens by hand (`token.strip().split(":")[-1]`), so a `state:spec:approved:<id6>` or `exists:backlog:<id6>` edge whose id6 happens to equal a selected PLAN's id6 is treated as a plan-to-plan edge (measured: `state:spec:approved:bbbbbb` produced `{'aaaaaa': {'bbbbbb'}}`), a second parser beside `attention.dependency_depths`, which uses the shipped `ipd_schema._parse_item_dependency_edge` and checks `target_type`. (2) `_compute_in_selection_depths` is a duplicate depth algorithm justified as a "fallback when item IDs are synthetic/short"; measured, `dependency_depths` returns correct depths for the test ids (`{'n00001': 0, 'n00002': 1, 'n00003': 2}`), so the fallback is dead code that can only diverge. (3) `test_packing_oversized_component_split` asserts "prerequisites precede dependents" by checking ids are LEXICALLY ascending (`assert ids[i] < ids[i + 1]`), which is true of its fixture by construction and proves nothing; E-06 also required a `--stdin` CLI case, a positional-selector CLI case and a `--json` empty-selection case, none present. (4) `--agent` is accepted (shared `common` parent) but ignored: output is identical to the human form, while the declared `agent_record_kind="result"` promises an `aw.agent/v1` record. (5) The plan was marked with every `E-*`/`V-*` complete yet never went through the lifecycle: no `aw ipd begin` receipt exists, no `aw ipd finalize` ran, it is still `- Status: approved` in `pending/`, and its `Observed evidence` blocks paraphrase results instead of pasting runner output as its gate's HONESTY RULE requires.
-- Scope: IN: fix (1)-(4) in `agent_workflows/partition.py` and `tests/test_partition.py`; OUT: re-doing any of `xu3yxw`'s correct work (algorithm shape, formatting, CLI flags, inventory entry, CHANGELOG), and any change to `attention`. The lifecycle gap (5) is closed by this plan's own execution through a runner, which begins and finalizes `xu3yxw`'s successor state; see the gate.
-- Scope-Paths: agent_workflows/partition.py, tests/test_partition.py
-- Item-Dependencies: none
-- Status: executed
-- Readiness: go-pending-approval
-- Work-Kind: bug
-- Priority: medium
-- Blocks-Release: next
-- Set: partition
-- Order: 3
-- Highest E allocated: 05
-- Author: opencode/its_direct/pt3-claude-opus-5.5-1m-us
-- Id: jfza7e
+## Concern
 
-## Workflow history
-- 2026-09-26 executed (antigravity): finalize jfza7e: close xu3yxw execution gaps [Scope reconciliation - in-scope-unmodified agent_workflows/partition.py: committed in 564fc488; in-scope-unmodified tests/test_partition.py: committed in 564fc488]
+`/verify-execution` of plan `xu3yxw` (commit `309bc790`) found the shipped `aw partition` works on this repository (16 approved plans -> 3 shards `[6, 5, 5]`, both real in-selection edges `cnzrxb -> xz59ai` and `2yqt0a -> wd6npl` kept in one shard) and the bare suite is green (2484 passed), but the execution did not meet its own plan in five ways. (1) `partition.in_selection_edges` parses dependency tokens by hand (`token.strip().split(":")[-1]`), so a `state:spec:approved:<id6>` or `exists:backlog:<id6>` edge whose id6 happens to equal a selected PLAN's id6 is treated as a plan-to-plan edge (measured: `state:spec:approved:bbbbbb` produced `{'aaaaaa': {'bbbbbb'}}`), a second parser beside `attention.dependency_depths`, which uses the shipped `ipd_schema._parse_item_dependency_edge` and checks `target_type`. (2) `_compute_in_selection_depths` is a duplicate depth algorithm justified as a "fallback when item IDs are synthetic/short"; measured, `dependency_depths` returns correct depths for the test ids (`{'n00001': 0, 'n00002': 1, 'n00003': 2}`), so the fallback is dead code that can only diverge. (3) `test_packing_oversized_component_split` asserts "prerequisites precede dependents" by checking ids are LEXICALLY ascending (`assert ids[i] < ids[i + 1]`), which is true of its fixture by construction and proves nothing; E-06 also required a `--stdin` CLI case, a positional-selector CLI case and a `--json` empty-selection case, none present. (4) `--agent` is accepted (shared `common` parent) but ignored: output is identical to the human form, while the declared `agent_record_kind="result"` promises an `aw.agent/v1` record. (5) The plan was marked with every `E-*`/`V-*` complete yet never went through the lifecycle: no `aw ipd begin` receipt exists, no `aw ipd finalize` ran, it is still `- Status: approved` in `pending/`, and its `Observed evidence` blocks paraphrase results instead of pasting runner output as its gate's HONESTY RULE requires.
 
-- 2026-09-26 approved (human): Human approved in chat: '.aw/worktrees/feat-partition/.aw/records/plans/pending/20260926-partition-03-jfza7e-close-xu3yxw-execution-gaps-shared-edge-parser-dead-depth-fa.ipd.md approve. Go!'
-- 2026-09-26 reviewed (antigravity): /plan-review round 1: APPROVE WITH REVISIONS APPLIED; PR-001..PR-003 fixed. Readiness GO - PENDING HUMAN APPROVAL.
-- 2026-09-26 to-review (opencode/its_direct/pt3-claude-opus-5.5-1m-us): Emitted by /verify-execution of xu3yxw (commit 309bc790); verdict INCOMPLETE / FIDELITY_PARTIAL. Every finding re-measured in the feat-partition worktree; run record .aw/workflow-artifacts/verify-execution/20260926-181803/.
-- 2026-09-26 draft (opencode/its_direct/pt3-claude-opus-5.5-1m-us): created.
+## Scope
+
+IN: fix (1)-(4) in `agent_workflows/partition.py` and `tests/test_partition.py`; OUT: re-doing any of `xu3yxw`'s correct work (algorithm shape, formatting, CLI flags, inventory entry, CHANGELOG), and any change to `attention`. The lifecycle gap (5) is closed by this plan's own execution through a runner, which begins and finalizes `xu3yxw`'s successor state; see the gate.
 
 ## Goal
 

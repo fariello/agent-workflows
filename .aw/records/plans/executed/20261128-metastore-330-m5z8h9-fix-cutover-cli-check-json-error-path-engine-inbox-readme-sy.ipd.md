@@ -1,36 +1,19 @@
+---
+id: m5z8h9
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/m5z8h9.jsonl; use `aw show m5z8h9`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Fix cutover CLI check JSON error path, engine inbox README sync, and IPD templates parity
-
-- Date: 2026-11-28
-- Kind: child
-- Concern: Unmarked-tier triage plan `goesob` (Order 328, research report `6wh98r`) verified three cutover code and documentation-patch parity defects (backlog items `876ozw`, `uxbs0h`, and `65mw7f`). First (`876ozw`), `agent_workflows/cli.py::_run_check` swallows `MetadataSchemaError` in a broad `except Exception:` block and stores raw `pathlib.Path` `repo_root` values inside `CommandResult.data["repo_root"]` across five error and source-check branches, crashing `aw check all --json` on unmigrated schema-1 repositories with `TypeError: Object of type PosixPath is not JSON serializable` (`tests/test_check_severity_tally.py`). Second (`uxbs0h`), `.aw/system/cutover/metastore-docs.cutover.patch` updates `.aw/system/workflows/templates/aw-inbox-README.md` (which `agent_workflows/engine.py::collect_scaffold_members` copies into installed repositories) to post-cutover wording, but omits `.aw/inbox/README.md`, failing byte parity in `tests/test_install_inbox_lane.py::test_fresh_install_inbox_lane` (and live core guard test `tests/test_metastore_cutover_patch.py::ALLOWED_EXACT_PATHS` does not yet allow `.aw/inbox/README.md`). Third (`65mw7f`), `.aw/system/cutover/metastore-docs.cutover.patch` added a YAML mirror (matching `artifact_meta.render_in_file_mirror`) plus an extra hand-written `> Manage ... metadata` callout to `.aw/system/workflows/assess/templates/ipd.md` and `orchestrator-ipd.md`, whereas `agent_workflows/ipd_authoring.py::build_skeleton` emits body-only markdown starting at `# IPD:`, breaking `tests/test_ipd_templates.py`. Resolving all three parity defects ahead of unmarked test batches U01 through U10 (`ucz8ng` through `8ath4d`) gives every downstream batch a consistent CLI, installer, and template contract.
-- Scope: Work inside an isolated scratch worktree `.aw/state/m5z8h9/scratch` in two clean stacked layers (documentation patch first, then code patch on top of the updated `$DOCS_BASE`), sequenced after runtime-fix plan `3ekfua` (Order 329) and ahead of unmarked conversion batch U01 (`ucz8ng`, Order 331). Fix all three verified defects: (1) `uxbs0h` by syncing `.aw/inbox/README.md` to `.aw/system/workflows/templates/aw-inbox-README.md` inside `.aw/system/cutover/metastore-docs.cutover.patch` and adding `".aw/inbox/README.md"` to `ALLOWED_EXACT_PATHS` in live `tests/test_metastore_cutover_patch.py`; (2) `65mw7f` by removing the extra hand-added `> Manage ... metadata` callout from `.aw/system/workflows/assess/templates/ipd.md` and `orchestrator-ipd.md` in `.aw/system/cutover/metastore-docs.cutover.patch` (preserving their `render_in_file_mirror` YAML mirror and `REQUIRED_REWRITE_FILES` membership), keeping `agent_workflows/ipd_authoring.py::build_skeleton` body-only, and updating `tests/test_ipd_templates.py` inside `.aw/system/cutover/metastore-code.cutover.patch` to assert parity against `artifact_meta.render_in_file_mirror(...) + build_skeleton(...)` and pass log `State` to `ipd_lint.lint_text`; and (3) `876ozw` in `agent_workflows/cli.py::_run_check` (serializing `str(repo_root)` across all five `CommandResult.data` sites and handling `MetadataSchemaError` explicitly) plus updating `tests/test_check_severity_tally.py` inside `.aw/system/cutover/metastore-code.cutover.patch`. Verify `tests/test_check_severity_tally.py`, `tests/test_install_inbox_lane.py`, `tests/test_ipd_templates.py`, `mypy`, and bare `python3 -m pytest --tb=line` (0 core failures) in scratch, and verify both `tests/test_metastore_cutover_patch.py` and `tests/test_metastore_cutover_code_patch.py` in the executing checkout. Make no live edits outside `- Scope-Paths:`.
-- Scope-Paths: .aw/records/plans/pending/20261128-metastore-330-m5z8h9-fix-cutover-cli-check-json-error-path-engine-inbox-readme-sy.ipd.md, .aw/system/cutover/metastore-code.cutover.patch, .aw/system/cutover/metastore-docs.cutover.patch, tests/test_metastore_cutover_patch.py
-- Scope-Exceeded: .aw/records/backlog/open/20261128-metastore-01-j0ld00-check-release-gates-swallows-schema-error.backlog.md (defect-report backlog carrier j0ld00 filed per runner prompt auto-reconciled by aw agy run)
-- Item-Dependencies: executed:3ekfua
-- Status: executed
-- Review-Depth: complex
-- Readiness: go-pending-approval
-- From-Spec: 4sd62s
-- Work-Kind: bug
-- Priority: high
-- From-Backlog: 876ozw
-- Blocks-Release: next
-- Set: metastore
-- Order: 330
-- Highest E allocated: 05
-- Author: antigravity/gemini
-- Id: m5z8h9
 
 > Write and proofread this plan per the technical writing standard, `.aw/system/workflows/technical-writing/technical-writing.md` (`.agents/workflows/technical-writing/technical-writing.md` in a legacy-layout install), including requirement 12 (diagrams).
 
-## Workflow history
+## Concern
 
-- 2026-11-29 executed (aw agy run model=Gemini-4-Neon-High): aw agy run self-finalize: m5z8h9 verified (set metastore, attempt 1). [Scope reconciliation - out-of-scope .aw/records/backlog/open/20261128-metastore-01-j0ld00-check-release-gates-swallows-schema-error.backlog.md: defect-report backlog carrier j0ld00 filed per runner prompt (auto-reconciled by aw agy run)]
-- 2026-11-28 approved (aw set): status set to approved
-- 2026-11-28 reviewed (aw set): APPROVE WITH REVISIONS APPLIED; PR-001, PR-002, PR-003, PR-004, PR-005
-- 2026-11-28 /plan-review (antigravity/gemini): APPROVE WITH REVISIONS APPLIED; PR-001, PR-002, PR-003, PR-004, PR-005
-- 2026-11-28 to-review (aw set): Authored review-ready by goesob E-05 from unmarked triage report 6wh98r
-- 2026-11-28 draft (antigravity/gemini): scaffolded by `goesob` E-05 from research report `6wh98r` (carriers `876ozw`, `uxbs0h`, `65mw7f`).
+Unmarked-tier triage plan `goesob` (Order 328, research report `6wh98r`) verified three cutover code and documentation-patch parity defects (backlog items `876ozw`, `uxbs0h`, and `65mw7f`). First (`876ozw`), `agent_workflows/cli.py::_run_check` swallows `MetadataSchemaError` in a broad `except Exception:` block and stores raw `pathlib.Path` `repo_root` values inside `CommandResult.data["repo_root"]` across five error and source-check branches, crashing `aw check all --json` on unmigrated schema-1 repositories with `TypeError: Object of type PosixPath is not JSON serializable` (`tests/test_check_severity_tally.py`). Second (`uxbs0h`), `.aw/system/cutover/metastore-docs.cutover.patch` updates `.aw/system/workflows/templates/aw-inbox-README.md` (which `agent_workflows/engine.py::collect_scaffold_members` copies into installed repositories) to post-cutover wording, but omits `.aw/inbox/README.md`, failing byte parity in `tests/test_install_inbox_lane.py::test_fresh_install_inbox_lane` (and live core guard test `tests/test_metastore_cutover_patch.py::ALLOWED_EXACT_PATHS` does not yet allow `.aw/inbox/README.md`). Third (`65mw7f`), `.aw/system/cutover/metastore-docs.cutover.patch` added a YAML mirror (matching `artifact_meta.render_in_file_mirror`) plus an extra hand-written `> Manage ... metadata` callout to `.aw/system/workflows/assess/templates/ipd.md` and `orchestrator-ipd.md`, whereas `agent_workflows/ipd_authoring.py::build_skeleton` emits body-only markdown starting at `# IPD:`, breaking `tests/test_ipd_templates.py`. Resolving all three parity defects ahead of unmarked test batches U01 through U10 (`ucz8ng` through `8ath4d`) gives every downstream batch a consistent CLI, installer, and template contract.
+
+## Scope
+
+Work inside an isolated scratch worktree `.aw/state/m5z8h9/scratch` in two clean stacked layers (documentation patch first, then code patch on top of the updated `$DOCS_BASE`), sequenced after runtime-fix plan `3ekfua` (Order 329) and ahead of unmarked conversion batch U01 (`ucz8ng`, Order 331). Fix all three verified defects: (1) `uxbs0h` by syncing `.aw/inbox/README.md` to `.aw/system/workflows/templates/aw-inbox-README.md` inside `.aw/system/cutover/metastore-docs.cutover.patch` and adding `".aw/inbox/README.md"` to `ALLOWED_EXACT_PATHS` in live `tests/test_metastore_cutover_patch.py`; (2) `65mw7f` by removing the extra hand-added `> Manage ... metadata` callout from `.aw/system/workflows/assess/templates/ipd.md` and `orchestrator-ipd.md` in `.aw/system/cutover/metastore-docs.cutover.patch` (preserving their `render_in_file_mirror` YAML mirror and `REQUIRED_REWRITE_FILES` membership), keeping `agent_workflows/ipd_authoring.py::build_skeleton` body-only, and updating `tests/test_ipd_templates.py` inside `.aw/system/cutover/metastore-code.cutover.patch` to assert parity against `artifact_meta.render_in_file_mirror(...) + build_skeleton(...)` and pass log `State` to `ipd_lint.lint_text`; and (3) `876ozw` in `agent_workflows/cli.py::_run_check` (serializing `str(repo_root)` across all five `CommandResult.data` sites and handling `MetadataSchemaError` explicitly) plus updating `tests/test_check_severity_tally.py` inside `.aw/system/cutover/metastore-code.cutover.patch`. Verify `tests/test_check_severity_tally.py`, `tests/test_install_inbox_lane.py`, `tests/test_ipd_templates.py`, `mypy`, and bare `python3 -m pytest --tb=line` (0 core failures) in scratch, and verify both `tests/test_metastore_cutover_patch.py` and `tests/test_metastore_cutover_code_patch.py` in the executing checkout. Make no live edits outside `- Scope-Paths:`.
 
 ## Goal
 

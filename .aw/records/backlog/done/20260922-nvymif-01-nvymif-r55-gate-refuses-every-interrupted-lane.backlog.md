@@ -1,16 +1,8 @@
-- Id: nvymif
-- Status: done
-- Graduated-To: nvymif
-- Set: nvymif
-- Priority: medium
-- Work-Kind: chore
-- Summary: The R5.5 teardown gate refuses every interrupted lane, because an absent collection receipt reads as uncollected even for a lane that submitted nothing
-
-## Workflow history
-- 2026-10-08 done (aw backlog): closed by aw agy run: IPD z8ex9f executed (every IPD carrier is executed and this run executed .aw/records/plans/executed/20260930-nvymif-01-z8ex9f-distinguish-a-lane-that-provably-submitted-nothing-from-one.ipd.md); evidence .aw/records/plans/executed/20260930-nvymif-01-z8ex9f-distinguish-a-lane-that-provably-submitted-nothing-from-one.ipd.md
-- 2026-09-30 set (aw backlog): graduated by run run-20260930T053024Z-3198670: z8ex9f
-- 2026-09-22 created (aw backlog): The R5.5 teardown gate refuses every interrupted lane, because an absent collection receipt reads as uncollected even for a lane that submitted nothing
-
+---
+id: nvymif
+status: done
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/nvymif.jsonl; use `aw show nvymif`; agents read .aw/AGENT_QUICKSTART.md -->
 MEASURED 2026-09-22 while executing plan 65cuw0 (laneorph Order 01), on a real git lane with a real run directory and a real queue item:
 
     PROVABLY EMPTY LANE, inventory with a REAL run_dir and item:
@@ -44,3 +36,7 @@ does an absent receipt mean for a lane that submitted nothing?) and needs its ow
 
 EVIDENCE: decision record 08-65cuw0-D1 in the run's decisions-and-questions register; plan 65cuw0's
 V-05 observed evidence.
+
+## Summary
+
+The R5.5 teardown gate refuses every interrupted lane, because an absent collection receipt reads as uncollected even for a lane that submitted nothing

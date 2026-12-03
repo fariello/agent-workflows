@@ -1,10 +1,9 @@
+---
+subject: tcx2ok
+subject_type: ipd
+---
+<!-- aw-managed: review metadata lives in .aw/records/meta/tcx2ok.jsonl; use aw show tcx2ok; agents read .aw/AGENT_QUICKSTART.md -->
 # Review findings: plan tcx2ok
-
-- Subject-Id: tcx2ok
-- Subject-Type: ipd
-- Reviewed-At: 2026-09-26
-- Reviewer: opencode/its_direct/pt3-claude-opus-5-1m-us
-- Verdict: APPROVE WITH REVISIONS APPLIED
 
 ## Round 1
 

@@ -1,34 +1,19 @@
+---
+id: k1qi85
+status: not-executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/k1qi85.jsonl; use `aw show k1qi85`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Fix test_proposal_continuation_agy and test_proposal_continuation_oc in tests/test_fixfirst_end_to_end.py
-
-- Date: 2026-11-19
-- Kind: child
-- Concern: `tests/test_fixfirst_end_to_end.py::TestFixFirstEndToEnd._run_proposal_continuation` currently fails for both `oc` (OpenCode runner `oc_runipd`) and `agy` (Antigravity runner `agy_runipd`) with `AssertionError: 1 != 3 : Run exit code must be 3, got 1`. Three test-fixture defects prevent the test from exercising the runner proposal channel under `isolate_worktree=True` and post-cutover `.aw/records/` conventions: 7-character `agy` fixture identifiers (`prp1agy`, `prp2agy`, `prp3agy`) fail `ipd_schema.parse_item_dependencies` (`unparseable dependency token`), `fake_turn` writes outcomes to the driver `outcomes/` directory instead of each isolated lane's `lane_outcome` submission path so `outcome_fresh` remains `False` and `validate_proposal` never runs, and post-run assertions check `.agents/backlog/open` and an inverted `git branch --contains` direction.
-- Scope: Update `tests/test_fixfirst_end_to_end.py` (`lane_containment` import and `TestFixFirstEndToEnd._run_proposal_continuation`) to generate 6-character `[0-9a-z]{6}` fixture `id6` identifiers for both `oc` and `agy`, write isolated-turn outcome JSON files to `lane_containment.project_worker_paths(...).lane_outcome` (with an isolated lane commit on `idA`), assert `.aw/records/backlog/open` on `main`, and verify two-way branch non-containment between `main` and `aw/lane/<idA>`. EXCLUDES modifying production runner code (`agent_workflows/runner_shared.py`, `agent_workflows/lane_containment.py`, `agent_workflows/ipd_schema.py`), modifying other tests in `tests/test_fixfirst_end_to_end.py`, or modifying `tests/slow_allowlist.txt`.
-- Scope-Paths: tests/test_fixfirst_end_to_end.py, .aw/records/plans/pending/20261119-lflu5y-01-k1qi85-fix-test-proposal-continuation-agy-and-test-proposal-continu.ipd.md
-- Item-Dependencies: none
-- Status: not-executed
-- Readiness: no-go
-- Review-Depth: standard
-- Short-Description: Fix fixture id6 length, isolated lane outcome paths, and post-cutover repo assertions in _run_proposal_continuation
-- Work-Kind: bug
-- Priority: medium
-- From-Backlog: lflu5y
-- Blocks-Release: next
-- Set: lflu5y
-- Order: 1
-- Highest E allocated: 03
-- Author: Gemini 4 Hydrogen
-- Id: k1qi85
 
 > Write and proofread this plan per the technical writing standard, `.aw/system/workflows/technical-writing/technical-writing.md` (`.agents/workflows/technical-writing/technical-writing.md` in a legacy-layout install), including requirement 12 (diagrams).
 
-## Workflow history
+## Concern
 
-- 2026-11-29 not-executed (aw set): Retired: motivating failures already fixed on main by commit 5ca9a65a2 (verified 2 passed in test_proposal_continuation; see review 20261121-lflu5y-01-k1qi85).
-- 2026-11-21 reviewed (aw set): REJECT - NEEDS REPLAN; PR-001..PR-003 REPLAN, PR-004 FIXED
-- 2026-11-21 /plan-review (antigravity/gemini-4-neon-high): REJECT - NEEDS REPLAN; PR-001, PR-002, PR-003, PR-004
-- 2026-11-19 to-review (aw set): ready for review: authored for backlog lflu5y
-- 2026-11-19 draft (Gemini 4 Hydrogen): created.
+`tests/test_fixfirst_end_to_end.py::TestFixFirstEndToEnd._run_proposal_continuation` currently fails for both `oc` (OpenCode runner `oc_runipd`) and `agy` (Antigravity runner `agy_runipd`) with `AssertionError: 1 != 3 : Run exit code must be 3, got 1`. Three test-fixture defects prevent the test from exercising the runner proposal channel under `isolate_worktree=True` and post-cutover `.aw/records/` conventions: 7-character `agy` fixture identifiers (`prp1agy`, `prp2agy`, `prp3agy`) fail `ipd_schema.parse_item_dependencies` (`unparseable dependency token`), `fake_turn` writes outcomes to the driver `outcomes/` directory instead of each isolated lane's `lane_outcome` submission path so `outcome_fresh` remains `False` and `validate_proposal` never runs, and post-run assertions check `.agents/backlog/open` and an inverted `git branch --contains` direction.
+
+## Scope
+
+Update `tests/test_fixfirst_end_to_end.py` (`lane_containment` import and `TestFixFirstEndToEnd._run_proposal_continuation`) to generate 6-character `[0-9a-z]{6}` fixture `id6` identifiers for both `oc` and `agy`, write isolated-turn outcome JSON files to `lane_containment.project_worker_paths(...).lane_outcome` (with an isolated lane commit on `idA`), assert `.aw/records/backlog/open` on `main`, and verify two-way branch non-containment between `main` and `aw/lane/<idA>`. EXCLUDES modifying production runner code (`agent_workflows/runner_shared.py`, `agent_workflows/lane_containment.py`, `agent_workflows/ipd_schema.py`), modifying other tests in `tests/test_fixfirst_end_to_end.py`, or modifying `tests/slow_allowlist.txt`.
 
 ## Goal
 

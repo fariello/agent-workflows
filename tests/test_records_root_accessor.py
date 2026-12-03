@@ -192,17 +192,20 @@ def test_home_records_reproduction_history_sidecar(home_records_env):
     )
     assert res.returncode == 0, f"stdout: {res.stdout}\nstderr: {res.stderr}"
 
-    # History file must not be in target
+    # History/metadata logs must not be in target
     assert not (
         target / ".aw" / "records" / "history.jsonl"
     ).exists(), "Found target/.aw/records/history.jsonl"
+    assert not (
+        target / ".aw" / "records" / "meta"
+    ).exists(), "Found target/.aw/records/meta"
 
-    # History file must exist under AW_HOME
+    # Per-artifact metadata history log must exist under AW_HOME
     projects_dir = aw_home / "projects"
-    history_files = list(projects_dir.glob("*/records/history.jsonl"))
+    meta_files = list(projects_dir.glob("*/records/meta/*.jsonl"))
     assert (
-        len(history_files) == 1
-    ), f"Expected 1 history file under AW_HOME, found: {history_files}"
+        len(meta_files) == 1
+    ), f"Expected 1 metadata history log under AW_HOME, found: {meta_files}"
 
 
 def test_home_records_reproduction_prompts_index(home_records_env):
@@ -517,7 +520,9 @@ def test_is_ignored_path_external_records(
     assert artifact_core.is_ignored_path(untracked_prompt, target)
 
 
-def test_home_records_find_attention_check(home_records_env):
+def test_home_records_find_attention_check(
+    home_records_env, monkeypatch: pytest.MonkeyPatch
+):
     target, home, aw_home = home_records_env
 
     # 1. Create a backlog item
@@ -544,23 +549,21 @@ def test_home_records_find_attention_check(home_records_env):
     assert res.returncode == 0, f"backlog new failed: {res.stdout}\n{res.stderr}"
 
     # 2. Create a plan under the external records dir
+    monkeypatch.setenv("HOME", str(home))
+    monkeypatch.setenv("AW_HOME", str(aw_home))
     projects_dir = aw_home / "projects"
     rec_dirs = list(projects_dir.glob("*/records"))
     assert len(rec_dirs) == 1
-    ext_rec = rec_dirs[0]
-    pending_dir = ext_rec / "plans" / "pending"
-    pending_dir.mkdir(parents=True, exist_ok=True)
-    plan_content = RecordBuilder().plan(
+    RecordBuilder(target).plan(
         id6="abcdef",
         set="test (Test)",
         order=1,
+        when="2026-10-15",
+        slug="my-plan",
         plan_role="child",
+        status="draft",
         body="## Summary\nTest plan.",
-        raw_fields={"Status": "pending"},
-        text_only=True,
     )
-    plan_file = pending_dir / "20261015-test-01-abcdef-my-plan.ipd.md"
-    plan_file.write_text(plan_content, encoding="utf-8")
 
     # 3. Verify git status of target has no records files
     git_st = subprocess.run(
@@ -626,76 +629,75 @@ def test_home_records_find_attention_check(home_records_env):
     assert "missing-tree" not in res_check.stdout
 
 
-_DISCOVERY_FIXTURE_PLAN = RecordBuilder().plan(
-    title="Fixture plan for runner discovery test",
-    when="2026-01-01",
-    plan_role="child",
-    scope_paths="tests/test_records_root_accessor.py",
-    item_dependencies="none",
-    status="approved",
-    readiness="go-pending-approval",
-    approval="2026-01-01, recorded via aw ipd set: status set to approved",
-    work_kind="chore",
-    priority="low",
-    set="fixtset",
-    order=1,
-    highest_e_allocated="01",
-    author="pytest",
-    id6="zq9fx1",
-    history=[
-        "- 2026-01-01 /plan-review (tester test/model): APPROVE; none",
-        "- 2026-01-01 approved (aw set): status set to approved",
-    ],
-    raw_fields={
-        "Concern": "Runner discovery fixture concern.",
-        "Scope": "Runner discovery fixture scope.",
-    },
-    body=(
-        "## Goal\n\n"
-        "Synthetic fixture plan for home records runner discovery tests.\n\n"
-        "## Detailed Implementation Checklist (TODO)\n\n"
-        "- [ ] E-01 Synthetic execution step.\n"
-        "  - Depends on: none\n"
-        "  - Expected outcome: synthetic step complete.\n"
-        "  - Execution state: pending\n\n"
-        "## Project conventions discovered (Step 0)\n\n"
-        "- Fixture convention.\n\n"
-        "## Findings\n\n"
-        "- Fixture finding.\n\n"
-        "## Proposed changes (ordered, validatable)\n\n"
-        "1. Fixture change.\n\n"
-        "## Deferred / out of scope (with reason)\n\n"
-        "- None.\n\n"
-        "## Scope check\n\n"
-        "- In scope.\n\n"
-        "## Required tests / validation\n\n"
-        "- Fixture validation.\n\n"
-        "## Spec / documentation sync\n\n"
-        "- None.\n\n"
-        "## Open questions\n\n"
-        "- None.\n\n"
-        "## Validation and cross-check (verify before reporting done)\n\n"
-        "- [ ] V-01 validates E-01\n"
-        "  - Required evidence: fixture evidence.\n"
-        "  - Observed evidence:\n"
-        "  - Result: pending\n\n"
-        "## Approval and execution gate\n\n"
-        "- Gate info."
-    ),
-    text_only=True,
+_DISCOVERY_FIXTURE_BODY = (
+    "## Goal\n\n"
+    "Synthetic fixture plan for home records runner discovery tests.\n\n"
+    "## Detailed Implementation Checklist (TODO)\n\n"
+    "- [ ] E-01 Synthetic execution step.\n"
+    "  - Depends on: none\n"
+    "  - Expected outcome: synthetic step complete.\n"
+    "  - Execution state: pending\n\n"
+    "## Project conventions discovered (Step 0)\n\n"
+    "- Fixture convention.\n\n"
+    "## Findings\n\n"
+    "- Fixture finding.\n\n"
+    "## Proposed changes (ordered, validatable)\n\n"
+    "1. Fixture change.\n\n"
+    "## Deferred / out of scope (with reason)\n\n"
+    "- None.\n\n"
+    "## Scope check\n\n"
+    "- In scope.\n\n"
+    "## Required tests / validation\n\n"
+    "- Fixture validation.\n\n"
+    "## Spec / documentation sync\n\n"
+    "- None.\n\n"
+    "## Open questions\n\n"
+    "- None.\n\n"
+    "## Validation and cross-check (verify before reporting done)\n\n"
+    "- [ ] V-01 validates E-01\n"
+    "  - Required evidence: fixture evidence.\n"
+    "  - Observed evidence:\n"
+    "  - Result: pending\n\n"
+    "## Approval and execution gate\n\n"
+    "- Gate info."
 )
 
 
-def test_home_records_runner_discovery(home_records_env):
+def test_home_records_runner_discovery(
+    home_records_env, monkeypatch: pytest.MonkeyPatch
+):
     target, home, aw_home = home_records_env
 
     # Write a conforming plan into the external records dir
-    ext_rec = project_context.project_records_dir(target, aw_home=aw_home)
-    pending_dir = ext_rec / "plans" / "pending"
-    pending_dir.mkdir(parents=True, exist_ok=True)
-
-    plan_file = pending_dir / "20260101-fixtset-01-zq9fx1-fixture-plan.ipd.md"
-    plan_file.write_text(_DISCOVERY_FIXTURE_PLAN, encoding="utf-8")
+    monkeypatch.setenv("HOME", str(home))
+    monkeypatch.setenv("AW_HOME", str(aw_home))
+    RecordBuilder(target).plan(
+        title="Fixture plan for runner discovery test",
+        when="2026-01-01",
+        slug="fixture-plan",
+        plan_role="child",
+        scope_paths="tests/test_records_root_accessor.py",
+        item_dependencies="none",
+        status="approved",
+        readiness="go-pending-approval",
+        approval="2026-01-01, recorded via aw ipd set: status set to approved",
+        work_kind="chore",
+        priority="low",
+        set="fixtset",
+        order=1,
+        highest_e_allocated="01",
+        author="pytest",
+        id6="zq9fx1",
+        history=[
+            "- 2026-01-01 /plan-review (tester test/model): APPROVE; none",
+            "- 2026-01-01 approved (aw set): status set to approved",
+        ],
+        raw_fields={
+            "Concern": "Runner discovery fixture concern.",
+            "Scope": "Runner discovery fixture scope.",
+        },
+        body=_DISCOVERY_FIXTURE_BODY,
+    )
 
     # 1. aw show zq9fx1
     res_show = run_aw(

@@ -1,23 +1,17 @@
+---
+id: h1d5aa
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/h1d5aa.jsonl; use `aw show h1d5aa`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Migration Disposition Inventory and Shared Family Migration
 
-- Date: 2026-08-21
-- Kind: child
-- Concern: Account for every workflow before migrating any, and migrate the shared families first.
-- Scope: Machine-validated disposition inventory for every manifest command/lens/persona/conformance file + migration of the shared assess+lenses and advise+personas harness families. No complex/compact migration (Orders 15/16).
-- Status: executed
-- Set: awoptimize
-- Order: 14
-- Highest E allocated: 04
-- Author: opencode (its_direct/pt3-claude-opus-4.8-1m-us)
-- Id: h1d5aa
+## Concern
 
-## Workflow history
+Account for every workflow before migrating any, and migrate the shared families first.
 
-- 2026-08-21 draft (opencode (its_direct/pt3-claude-opus-4.8-1m-us)): created.
-- 2026-08-21 authored (opencode (its_direct/pt3-claude-opus-4.8-1m-us)): body carved from superseded old-Order-07 E-01..E-03 into 4 right-sized E-items (complete disposition inventory, shared assess/advise harness migration, plan-review collapse to one source, tests); carries the disposition-by-family table.
-- 2026-08-21 /plan-review (opencode (its_direct/pt3-claude-opus-4.8-1m-us)): APPROVE; GO - PENDING HUMAN APPROVAL. Deps on Order 05 (runtime) + Order 11 (skill/adapter generator it reuses via engine.py) are justified. Sound: completeness tool guarantees zero unassigned rows; shared harness cannot fork lifecycle/evidence; plan-review collapses to one canonical source with digest parity; clean boundary vs Order 15 (release-review deferred there). V-01..V-04 map 1:1 with falsifiable evidence. No findings. OQ-01 resolved.
-- 2026-08-22 approved (Gabriele Fariello, human): explicit human approval of the awoptimize Set after /plan-review; reviewed -> approved.
-- 2026-08-22 executed (opencode (its_direct/pt3-claude-opus-4.8-1m-us)): E-01..E-04 implemented directly (general subagent under opencode direction) - migration_inventory.py (disposition inventory + shared assess/advise harness contract + plan-review one-source collapse, reusing Order-01 compiler/profile + engine.parse_manifest) + tests/test_migration_inventory_shared.py (28 tests). Non-destructive: validates/generates without a manifest/body cutover (full package generation deferred to Order 16 per the plan's prefer-generate guidance). opencode independently verified: no manifest/workflow-body edits, 28 module tests + full suite 1682 passed 1 skipped (pytest rc=0). V-01..V-04 filled. Terminal transition to executed/.
+## Scope
+
+Machine-validated disposition inventory for every manifest command/lens/persona/conformance file + migration of the shared assess+lenses and advise+personas harness families. No complex/compact migration (Orders 15/16).
 
 ## Goal
 

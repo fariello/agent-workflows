@@ -1,32 +1,17 @@
+---
+id: wytlly
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/wytlly.jsonl; use `aw show wytlly`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Prove end to end that a graduation yields an orchestrator the runner accepts
 
-- Date: 2026-10-04
-- Kind: child
-- Concern: Each child of Set `gradcover` proves its own surface, but the defect the Set exists to fix only shows across surfaces: a graduation run produced orchestrators that a later review run refused (2026-10-03). Nothing short of driving the real runner through graduate, then review, then orchestrate, over the same records, shows the surfaces agree. This is the Set's final cross-child measurement; the orchestrator `1f4faf` assigns it here rather than carrying it.
-- Scope: IN: one integration test module that, inside a temp repository seeded with `--records-backend repository`, drives the real `aw oc run` entry point (in process, with the host turn and the probe replaced by scripted doubles through the existing injection seams) over a fixture backlog item through three runs: (A) graduate, where the scripted agent writes an orchestrator plus children, first with an uncovered whole-Set obligation and then, on the correction turn, with that obligation assigned to a child by id6; (B) `--action review` over the produced Set; (C) an orchestrate pass with the children marked `executed` by fixture; plus the refusal variant of (A) with the correction never made. Then the bare suite. OUT: any production code change; any real model call; changing any other test.
-- Scope-Paths: tests/test_gradcover_end_to_end.py
-- Item-Dependencies: executed:sbiv1j, executed:dalmk4, executed:5etev3, executed:nnsa2o, executed:24qw39, executed:26m1nb, executed:r2wa38, executed:qs00nc, executed:8mabmu
-- Status: executed
-- Readiness: go-pending-approval
-- From-Spec: none
-- Work-Kind: bug
-- Priority: high
-- Blocks-Release: f33nrj
-- Set: gradcover
-- Order: 12
-- Highest E allocated: 07
-- Author: opencode its_direct/pt3-claude-opus-5.5-1m-us
-- Id: wytlly
+## Concern
 
-## Workflow history
-- 2026-10-07 executed (aw agy run model=Gemini-3.8-Flash-High): aw agy run self-finalize: wytlly verified (set gradcover, attempt 1).
-- 2026-10-06 approved (aw set): status set to approved
-- 2026-10-06 reviewed (aw set): /plan-review: APPROVE WITH REVISIONS APPLIED; PR-001..PR-010 (all fixed)
-- 2026-10-06 /plan-review (opencode its_direct/pt3-claude-opus-5.5-1m-us): APPROVE WITH REVISIONS APPLIED; PR-001 to PR-010. Fixed: Run C approves the orchestrator first, since a `reviewed` plan is not dispatched (PR-001); E-01 split into Runs A/B/C as E-01/E-06/E-07 (PR-002); probe injected by patching `ask_orchestrator_probe`, with the double's answer format and the scripted-judgement limit stated (PR-003); lane isolation kept on so preservation and integration are real (PR-004); probe counts reconciled (E-02 is 1 call, Run B counts the whole run) (PR-005); parity redefined as one inner code on three surfaces and one quote on five (PR-006); `IPD-REVIEW-ORCHESTRATOR-READY` observed as absence (PR-007); every exercised child declared in `- Item-Dependencies:` (PR-008); `--records-backend` convention corrected, OQ-01 threshold made concrete, both hosts covered (PR-009); V-items demand per-host concrete evidence, gate contract completed (PR-010).
-- 2026-10-04 note (opencode its_direct/pt3-claude-opus-5.5-1m-us): wording updated for the maintainer ruling 2026-10-04 (coverage answer stored in the plan).
+Each child of Set `gradcover` proves its own surface, but the defect the Set exists to fix only shows across surfaces: a graduation run produced orchestrators that a later review run refused (2026-10-03). Nothing short of driving the real runner through graduate, then review, then orchestrate, over the same records, shows the surfaces agree. This is the Set's final cross-child measurement; the orchestrator `1f4faf` assigns it here rather than carrying it.
 
-- 2026-10-04 re-scope (opencode its_direct/pt3-claude-opus-5.5-1m-us): from the /plan-review of orchestrator `1f4faf` (findings PR-002, PR-003): added `executed:5etev3` to `- Item-Dependencies:` because Runs B and C assert Order 04's behavior (no run-start probe on a review run; the retirement-time re-check) and Order 04 was not reachable through `sbiv1j` or `dalmk4`; added E-05/V-05, the cross-surface ONE PREDICATE parity check that the orchestrator's `## Cross-IPD validation` previously carried with no owner. This plan owns the orchestrator's Completion criteria 1, 2 and 13 (the authoring line below says 11, which is `jm27py`'s since Order 13 was added).
-- 2026-10-04 to-review (opencode its_direct/pt3-claude-opus-5.5-1m-us): Authored as Order 12 of Set `gradcover`, the final child, owning the whole-Set measurement named in the orchestrator's Completion criteria 1, 2 and 11.
+## Scope
+
+IN: one integration test module that, inside a temp repository seeded with `--records-backend repository`, drives the real `aw oc run` entry point (in process, with the host turn and the probe replaced by scripted doubles through the existing injection seams) over a fixture backlog item through three runs: (A) graduate, where the scripted agent writes an orchestrator plus children, first with an uncovered whole-Set obligation and then, on the correction turn, with that obligation assigned to a child by id6; (B) `--action review` over the produced Set; (C) an orchestrate pass with the children marked `executed` by fixture; plus the refusal variant of (A) with the correction never made. Then the bare suite. OUT: any production code change; any real model call; changing any other test.
 
 ## Goal
 

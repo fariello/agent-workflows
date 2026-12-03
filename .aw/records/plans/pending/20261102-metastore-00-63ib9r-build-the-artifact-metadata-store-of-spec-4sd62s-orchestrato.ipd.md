@@ -1,74 +1,19 @@
+---
+id: 63ib9r
+status: approved
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/63ib9r.jsonl; use `aw show 63ib9r`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Build the artifact metadata store of spec 4sd62s (orchestrator)
-
-- Date: 2026-11-02
-- Kind: orchestrator
-- Concern: Spec `4sd62s` (artifact metadata store, approved 2026-11-02, amended 2026-11-07 for C12 generic prior-format migration, `Blocks-Release: next`) replaces hand-editable bullet metadata and `## Workflow history` sections with tracked per-artifact event logs, a SQLite read cache and one interface, `artifact_meta`, ending with a one-commit attended cutover (spec `4sd62s` section 7). Four early children (`7ehv8l`, `tve77h`, `1ajqaa`, `2xwb9b`) are `executed`; the remaining 208 children are `pending`.
-- Scope: Orchestration only: sequence the 212 children below (14 top-level families and their split parts) in dependency order and confirm each reaches `executed`. No code, test or record work of its own.
-- Scope-Paths: .aw/records/plans/pending/20261102-metastore-00-63ib9r-build-the-artifact-metadata-store-of-spec-4sd62s-orchestrato.ipd.md
-- Item-Dependencies: none
-- Status: approved
-- Readiness: go-pending-approval
-- From-Spec: 4sd62s
-- Coverage: pass
-- Coverage-Fingerprint: 965f16734bb9f7dd878094e0a78da16d55f1b44368391f684411d2e266874553
-- Coverage-Checked: 2026-12-03 by uri/its_direct/pt3-claude-opus-5.5-1m-us
-- Work-Kind: feature
-- Priority: high
-- Blocks-Release: next
-- Set: metastore
-- Order: 0
-- Highest E allocated: 263
-- Author: opencode its_direct/pt3-claude-opus-5.5-1m-us
-- Id: 63ib9r
-- Approval: 2026-11-16, recorded via aw ipd set: status set to approved
-- Review-Depth: orchestrator
 
 > Write and proofread this plan per the technical writing standard, `.aw/system/workflows/technical-writing/technical-writing.md` (`.agents/workflows/technical-writing/technical-writing.md` in a legacy-layout install), including requirement 12 (diagrams).
 
-## Workflow history
-- 2026-12-03 coverage pass (aw oc run): fingerprint 965f16734bb9, model uri/its_direct/pt3-claude-opus-5.5-1m-us
-- 2026-12-03 note (antigravity/gemini): per maintainer direction after run-20261202T185923Z-2748870 5qyba0 E-04 blockers, added Orders 349-354 ahead of 5qyba0 and cxxmyv: 7qoo4v (4t4kjv), 4kxuec (nkg7am), k40g6i (j0ld00), heujjc (lern3a), mozn7l (wi0btu), and 830ru9 (g2x1a4); E-258..E-263 confirm them; E-182 (5qyba0) and E-13 (cxxmyv) depend on E-258..E-263.
-- 2026-12-02 coverage pass (aw oc run): fingerprint 7e450996f7eb, model uri/its_direct/pt3-claude-opus-5.5-1m-us
-- 2026-12-02 note (antigravity/gemini): per maintainer direction after run-20261201T214211Z-960006 5qyba0 blockers, added Orders 346-348 ahead of 5qyba0 and cxxmyv: 9ho69g (kljpwc), 696d5y (g3ovsb), and 4xjdl3 (owalp5); E-255..E-257 confirm them; E-182 (5qyba0) and E-13 (cxxmyv) depend on E-255..E-257.
-- 2026-12-01 coverage pass (aw agy run): fingerprint a96867f7e158, model by host-default
-- 2026-12-01 note (antigravity/gemini): per maintainer direction after run-20261130T043438Z-3007337 5qyba0 proposal 9hkjcw, added Orders 341-345 ahead of 5qyba0 and cxxmyv: 0p4b6x (blnx50), wej4v0 (xlensb), n8c11t (w2g712), i1gsan (hei7g6), and 3xpxrk (lhwdtb); E-250..E-254 confirm them; E-182 (5qyba0) and E-13 (cxxmyv) depend on E-250..E-254.
-- 2026-11-28 coverage pass (aw agy run): fingerprint a351b2acad29, model by host-default
-- 2026-11-28 note (antigravity/gemini): goesob E-05 (research 6wh98r) added Orders 329-340 ahead of x1mmdp: 3ekfua (H1: fix mquirg, vmkwi7, jxfxhu, 0dfbki, 1aoth6), m5z8h9 (H2: fix 876ozw, uxbs0h, 65mw7f), and unmarked conversion batches U01-U10 (ucz8ng, jyadvf, g1hcns, qh6a6q, 5chdxb, 73tx2x, 9zkk8s, q0vo0y, 0udx0g, 8ath4d); E-238..E-249 confirm them; E-179 (x1mmdp) and E-13 (cxxmyv) depend on E-238..E-249.
-- 2026-11-28 note (antigravity/gemini): per maintainer Option 3 answer to run-20261128T034644Z-479405 question 06-x1mmdp-a1-x1mmdp-full-suite-unmarked-split, added Orders 325-328 ahead of x1mmdp: 0lt393 (fix ysg51c, xozued, tceuo7, do9t8w), pxg4li (missed core batch G1), rvwuqc (missed core batch G2 and 2 slow modules for 0 core failures), and goesob (chunked unmarked failure-class triage and follow-on batch plan authoring); E-234..E-237 confirm them; E-179 (x1mmdp) and E-13 (cxxmyv) depend on E-234..E-237.
-- 2026-11-27 coverage pass (aw agy run): fingerprint 3b14c951d854, model by host-default
-- 2026-11-27 coverage pass (aw agy run): fingerprint 98f7d5fe4eae, model by host-default
-- 2026-11-27 coverage pass (aw agy run): fingerprint 48a208fc592d, model by host-default
-- 2026-11-27 note (antigravity/gemini): added Order 323 (ztvubn: status_set, selectors, and runner commit meta log fixes for 2zknl8, kj0neb, nwz9nd, tjfc7p) and Order 324 (639g02: check_engine log readers and dep-gate hook corrupt-log refusal for 0wilvu, ay07de, 1fmcdk, 197ak8) after executed cugg3w and ahead of psm9ac per run-20261127T195325Z-3081649 verified batch B blockers; updated psm9ac -> executed:639g02 and x1mmdp to include executed:ztvubn, executed:639g02.
-- 2026-11-27 note (antigravity/gemini): per maintainer Option 2 decision on run-20261127T045218Z-1963184 question g-b366f2ff84656927 (proposal igbr4f), expanded Order 322 (6cltab) with backlog 3pxjya (status_set and check_engine bare-repo context fallbacks) and re-chained the cutover code-patch order to fljn9b -> szykgd -> otin36 -> p109wy -> q6fiws -> j1f454 -> lec341 -> 3e0vfy -> 6cltab -> cugg3w -> psm9ac -> x8id25 -> e0g2gt -> qi0kl6 -> x3mig6 -> x1mmdp.
-- 2026-11-26 note (antigravity/gemini): split Order 321 (3e0vfy, make plan_readiness, status_set, artifact_refs, and artifact_adopt log-aware in the cutover code patch) ahead of x3mig6 per maintainer answer to run-20261126T055808Z-863961 question 06-x3mig6-a1-batch-f-production-log-aware-gaps; E-233 confirms 3e0vfy; E-225 (x3mig6) depends on E-233; E-179 (x1mmdp) and E-13 (cxxmyv) depend on E-233.
-- 2026-11-26 note (antigravity/gemini): split Orders 319 (j1f454, make selectors status matching, typed-subject ownership, and artifact_rename to-id6 log-aware in the cutover code patch) and 320 (lec341, make research_cmd create, research_refs renames, and research_archive moves log-aware in the cutover code patch) ahead of qi0kl6 per maintainer answer to run-20261126T055808Z-863961 question 05-qi0kl6-a1-batch-e-production-log-aware-gaps; E-231 confirms j1f454; E-232 confirms lec341; E-224 (qi0kl6) depends on E-232; E-179 (x1mmdp) and E-13 (cxxmyv) depend on E-231 and E-232.
-- 2026-11-26 note (antigravity/gemini): split Orders 317 (p109wy, make review mirrors, prompt metadata, and check_engine priority log-aware in the cutover code patch) and 318 (q6fiws, make coverage_record, readiness, runner, and review-sequence evaluators log-aware in the cutover code patch) ahead of e0g2gt per maintainer answer to run-20261126T055808Z-863961 question 04-e0g2gt-a1-batch-d-production-log-aware-gaps; E-229 confirms p109wy; E-230 confirms q6fiws; E-223 (e0g2gt) depends on E-230; E-179 (x1mmdp) and E-13 (cxxmyv) depend on E-229 and E-230.
-- 2026-11-26 note (antigravity/gemini): split Order 316 (otin36, make ipd_lifecycle, partition, plans, untooled-range, hooks, and meta_repair log-aware in the cutover code patch) ahead of x8id25 per recovery of run-20261126T020242Z-3080634 parked x8id25 OQ-01 Option 1; E-228 confirms otin36; E-222 (x8id25), E-179 (x1mmdp), and E-13 (cxxmyv) depend on E-228.
-- 2026-11-26 coverage pass (aw oc run): fingerprint c43b7eb71194, model uri/its_direct/pt3-claude-opus-5.5-1m-us
-- 2026-11-26 note (antigravity/gemini): split Order 315 (szykgd, make specs, releases, spec-link, search, and dep-gate log-aware in the cutover code patch) ahead of psm9ac per maintainer answer to run-20261126T020242Z-3080634 question 05-psm9ac-a1-batch-b-production-log-aware-gaps; E-227 confirms szykgd; E-221 (psm9ac), E-179 (x1mmdp), and E-13 (cxxmyv) depend on E-227.
-- 2026-11-26 note (antigravity/gemini): split Order 314 (fljn9b, make backlog validation and readers log-aware in the cutover code patch) ahead of cugg3w per maintainer answer to run-20261126T020242Z-3080634 question 04-cugg3w-a1-backlog-log-aware-gap; E-226 confirms fljn9b; E-220 (cugg3w), E-179 (x1mmdp), and E-13 (cxxmyv) depend on E-226.
-- 2026-11-26 coverage pass (aw oc run): fingerprint 4e5bec5a7e81, model uri/its_direct/pt3-claude-opus-5.5-1m-us
-- 2026-11-26 note (opencode its_direct/pt3-claude-opus-5.5-1m-us): split x1mmdp per the maintainer answer to run-20261125T162650Z-1337442 question 06-x1mmdp-a1-Q-01 ("Split into new children; fix jycxw8 first"): added Orders 305-313 (hdwqex, 89mtbl, nv3upa, cugg3w, psm9ac, x8id25, e0g2gt, qi0kl6, x3mig6) as a chain after g45vyv and before x1mmdp; E-217..E-225 confirm them; E-179 and E-13 depend on them.
-- 2026-11-25 coverage pass (aw oc run): fingerprint 6106283b926c, model uri/its_direct/pt3-claude-opus-5.5-1m-us
-- 2026-11-25 coverage pass (aw oc run): fingerprint 05de8ffbbfea, model uri/its_direct/pt3-claude-opus-5.5-1m-us
-- 2026-11-16 approved (aw set): status set to approved
-- 2026-11-13 reviewed (aw set): APPROVE WITH REVISIONS APPLIED; PR-004..PR-007 FIXED
-- 2026-11-13 /plan-review (antigravity/gemini): APPROVE WITH REVISIONS APPLIED; PR-004..PR-007 FIXED; review record .aw/records/reviews/20261102-metastore-00-63ib9r-build-the-artifact-metadata-store-of-spec-4sd62s-orchestrato.review.md
-- 2026-11-13 coverage pass (aw oc run): fingerprint 702f3b688c5b, model uri/its_direct/pt3-claude-opus-5.5-1m-us
-- 2026-11-09 coverage pass (aw oc run): fingerprint a27fb86976ec, model uri/its_direct/pt3-claude-opus-5.5-1m-us
-- 2026-11-09 note (opencode its_direct/pt3-claude-opus-5.5-1m-us): child table and checklist regenerated for the round-3 split (212 children; research nj8zdp followability guidance).
-- 2026-11-08 coverage pass (aw oc run): fingerprint 5ee2b9b89d8c, model uri/its_direct/pt3-claude-opus-5.5-1m-us
-- 2026-11-07 note (opencode its_direct/pt3-claude-opus-5.5-1m-us): child table and checklist regenerated for the step-complexity split (54 children; Orders 15-62 are split parts plus the 653ndz codemod; ordering by dependency edges).
-- 2026-11-07 coverage pass (aw oc run): fingerprint 979ef50d956a, model uri/its_direct/pt3-claude-opus-5.5-1m-us
-- 2026-11-07 to-review (aw set): demoted approved -> to-review: APPROVAL WITHDRAWN: maintainer direction 2026-11-07: paused before re-review; the metastore plans MUST build the tools that migrate ANY repo from ANY prior format (.agents layout, id-less/untitled records, no sidecar), not only this repository. Re-review against the amended spec 4sd62s before re-approval.
-- 2026-11-07 approved (aw set): status set to approved
-- 2026-11-06 reviewed (aw set): APPROVE WITH REVISIONS APPLIED; PR-001..PR-003 FIXED
-- 2026-11-06 /plan-review (opencode/its_direct/pt3-claude-opus-5.5-1m-us): APPROVE WITH REVISIONS APPLIED; PR-001..PR-003 FIXED; review record .aw/records/reviews/20261102-metastore-00-63ib9r-build-the-artifact-metadata-store-of-spec-4sd62s-orchestrato.review.md
-- 2026-11-06 coverage pass (aw oc run): fingerprint 96fe24cd857b, model uri/its_direct/pt3-claude-opus-5.5-1m-us
-- 2026-11-05 to-review (aw set): authored review-ready: orchestrates spec 4sd62s across 13 children; coverage pass
-- 2026-11-05 coverage pass (aw oc run): fingerprint b5e3d8673f4a, model uri/its_direct/pt3-claude-opus-5.5-1m-us
-- 2026-11-05 coverage fail (aw oc run): fingerprint c66561f7c8ed, model uri/its_direct/pt3-claude-opus-5.5-1m-us
-- 2026-11-02 draft (opencode its_direct/pt3-claude-opus-5.5-1m-us): created.
+## Concern
+
+Spec `4sd62s` (artifact metadata store, approved 2026-11-02, amended 2026-11-07 for C12 generic prior-format migration, `Blocks-Release: next`) replaces hand-editable bullet metadata and `## Workflow history` sections with tracked per-artifact event logs, a SQLite read cache and one interface, `artifact_meta`, ending with a one-commit attended cutover (spec `4sd62s` section 7). Four early children (`7ehv8l`, `tve77h`, `1ajqaa`, `2xwb9b`) are `executed`; the remaining 208 children are `pending`.
+
+## Scope
+
+Orchestration only: sequence the 212 children below (14 top-level families and their split parts) in dependency order and confirm each reaches `executed`. No code, test or record work of its own.
 
 ## Goal
 

@@ -1,10 +1,9 @@
+---
+subject: 87apfx
+subject_type: ipd
+---
+<!-- aw-managed: review metadata lives in .aw/records/meta/87apfx.jsonl; use aw show 87apfx; agents read .aw/AGENT_QUICKSTART.md -->
 # Review: Tell a cross-run adjacency conflict from a real failure of the work and route it to a resolver instead of stranding it
-
-- Subject-Id: 87apfx
-- Subject-Type: ipd
-- Reviewed-At: 2026-09-22
-- Reviewer: opencode its_direct/pt3-claude-opus-5-1m-us
-- Verdict: APPROVE WITH REVISIONS APPLIED
 
 ## Round 1
 

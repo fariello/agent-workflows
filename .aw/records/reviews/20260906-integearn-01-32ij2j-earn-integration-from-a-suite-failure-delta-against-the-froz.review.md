@@ -1,11 +1,13 @@
+---
+subject: 32ij2j
+subject_type: ipd
+---
+<!-- aw-managed: review metadata lives in .aw/records/meta/32ij2j.jsonl; use aw show 32ij2j; agents read .aw/AGENT_QUICKSTART.md -->
 # Review: earn integration from a suite-failure delta against the frozen base (child 32ij2j, Set integearn)
 
-- Subject-Id: 32ij2j
-- Subject-Type: ipd
-- Reviewed-At: 2026-09-08
-- Reviewer: opencode its_direct/pt3-claude-opus-5-1m-us
-- Verdict: REJECT - NEEDS REPLAN
-- Readiness: no-go
+## Readiness
+
+no-go
 
 ## Round 1
 

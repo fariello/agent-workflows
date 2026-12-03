@@ -1,45 +1,17 @@
+---
+id: 9wzlou
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/9wzlou.jsonl; use `aw show 9wzlou`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Decide and build the spec requirement-ID convention that SPEC-PLAN-TRACE needs
 
-- Date: 2026-09-30
-- Kind: orchestrator
-- Concern: Approved spec `25kzda` 4.8 declares `SPEC-PLAN-TRACE` with a fixed pass criterion, message template and `RETRY, then FAIL ITEM` Action. Its three siblings in that row shipped; TRACE alone has zero enforcement, because a spec requirement carries no machine-readable id by any agreed convention. Spec `z7nbn1` 4.4 deferred it to backlog `vy20et` and, until it exists, binds the repository to the negative claim that "a produced plan MUST NOT be described as trace-verified". The work splits cleanly at a decision the maintainer owns: the convention must be an approved spec BEFORE a parser reads it, because the convention IS the parser's input grammar, and in-tree research `vkub9o` recommended against a parser on grounds that must be reconciled rather than ignored.
-- Scope: Coordinate two children: Order 01 authors the convention, retrofit policy and TRACE contract as a spec and hands it to human review; Order 02 builds the parser, the `spec_plan_trace` verifier, its production wiring and its tests, gated on that spec being approved. This orchestrator performs no product change of its own and writes no spec, no parser and no test.
-- Scope-Paths: .aw/records/plans/pending/20260930-reqids-00-9wzlou-decide-and-build-the-spec-requirement-id-convention-that-spe.ipd.md
-- Item-Dependencies: none
-- Status: executed
-- Readiness: go-pending-approval
-- Coverage: pass
-- Coverage-Fingerprint: f0e42dcb1b73ed37bb184c345294973a4e94a1b21c11e57a90ba0972106c2b62
-- Coverage-Checked: 2026-10-07 by uri/its_direct/pt3-claude-opus-5.5-1m-us
-- From-Spec: 25kzda
-- Work-Kind: feature
-- Priority: medium
-- From-Backlog: vy20et
-- Set: reqids
-- Order: 0
-- Highest E allocated: 02
-- Author: opencode its_direct/pt3-claude-opus-5-1m-us
-- Id: 9wzlou
+## Concern
 
-## Workflow history
-- 2026-10-09 executed (aw agy run model=Gemini-3.8-Flash-High): RETIRED as the orchestrator rollup step of a runner Set completion, not executed by an agent: every child of Set reqids reached executed, so the runner (run run-20261009T024714Z-1667714) retired this Order-0 plan as bookkeeping. Its own E-*/V-* items were NOT performed; the runner superseded them by enforcing the ordering, the isolation and the per-child merge gate. Justifying children: jjh4aj, rtvdak.
-- 2026-10-08 approved (aw set): status set to approved
-- 2026-10-07 /plan-review (opencode/its_direct/pt3-claude-opus-5.5-1m-us): APPROVE WITH REVISIONS APPLIED; PR-201 (MEDIUM, fixed: gate paragraph still claimed no edge can express the approval), PR-202 (MEDIUM, fixed: E-01/V-01 pinned the spec's live status at to-review, unsatisfiable once 89xjll moved), PR-203 (LOW, fixed: child table path to executed/), PR-204 (LOW, fixed: backlog close actors named), PR-205 (LOW, fixed: 89xjll's blocking OQ-04/OQ-05 surfaced). Lint clean at author and review-finalize; S407 no violation; coverage re-probed ready. Record: `.aw/records/reviews/20260930-reqids-00-9wzlou-decide-and-build-the-spec-requirement-id-convention-that-spe.review.md` Round 2.
-- 2026-10-07 reviewed (aw set): APPROVE WITH REVISIONS APPLIED; PR-201..PR-205 FIXED (round 2)
-- 2026-10-07 coverage pass (aw oc run): fingerprint f0e42dcb1b73, model uri/its_direct/pt3-claude-opus-5.5-1m-us
-- 2026-10-07 to-review (aw set): returned to review: each criterion and cross-cutting property names its owner (rtvdak); coverage pass recorded. rtvdak still waits on spec 89xjll's human approval through its state:spec:approved edge
-- 2026-10-07 coverage pass (aw oc run): fingerprint d695699013fc, model uri/its_direct/pt3-claude-opus-5.5-1m-us
-- 2026-10-07 coverage fail (aw oc run): fingerprint 72b185ccc945, model uri/its_direct/pt3-claude-opus-5.5-1m-us
-- 2026-10-07 note (opencode its_direct/pt3-claude-opus-5.5-1m-us): each completion criterion and cross-cutting property now names its owner; the backlog close is the runner's.
-- 2026-10-06 draft (aw set): demoted approved -> draft: APPROVAL WITHDRAWN: returned to authoring by gradcover 52opph: uncovered obligation: Close backlog `vy20et` by shipping both halves it asks for
-- 2026-10-06 coverage fail (aw oc run): fingerprint 174d25c7615d, model uri/its_direct/pt3-claude-opus-5.5-1m-us
-- 2026-10-01 approved (aw set): status set to approved
-- 2026-10-01 reviewed (opencode/its_direct/pt3-claude-opus-5-1m-us): plan-review complete; 5 findings all fixed; the human approval gate is now runner-enforced via a state:spec:approved edge written by Order 01 E-09
+Approved spec `25kzda` 4.8 declares `SPEC-PLAN-TRACE` with a fixed pass criterion, message template and `RETRY, then FAIL ITEM` Action. Its three siblings in that row shipped; TRACE alone has zero enforcement, because a spec requirement carries no machine-readable id by any agreed convention. Spec `z7nbn1` 4.4 deferred it to backlog `vy20et` and, until it exists, binds the repository to the negative claim that "a produced plan MUST NOT be described as trace-verified". The work splits cleanly at a decision the maintainer owns: the convention must be an approved spec BEFORE a parser reads it, because the convention IS the parser's input grammar, and in-tree research `vkub9o` recommended against a parser on grounds that must be reconciled rather than ignored.
 
-- 2026-10-01 /plan-review (opencode/its_direct/pt3-claude-opus-5-1m-us): APPROVE WITH REVISIONS APPLIED; PR-101 (HIGH, fixed), PR-102 (MEDIUM, fixed), PR-103 (MEDIUM, fixed), PR-104 (LOW, fixed), PR-105 (LOW, fixed). Reviewed at HEAD `b66eb5f9`; plan byte-identical to the lane input, so no pre-review snapshot. `aw ipd lint --phase author --agent` reported `clean`, and because this plan's own first `- Kind:` bullet reads `orchestrator` the `IPD-S407` child-row check applied and reported NO violation, so no repair loop ran. THE ORCHESTRATOR COVERAGE QUESTION, which is the one that matters most for a parent, PASSES: every one of the eight completion criteria maps to a named child item (the spec to `jjh4aj` E-03..E-09, the parser/verifier/wiring/cutover/tests to `rtvdak` E-03..E-08), so the parent carries orchestration only and the runner may legitimately retire it without an agent turn. THE DOMINANT FINDING IS THAT THE PLAN ARGUED AWAY A GUARD THE REPOSITORY ALREADY SHIPS: it claimed the dependency grammar offers edges only "over plans" so no edge "CANNOT express 'and a human approved it'", and concluded the human gate is undetectable by any runner. Measured, `25kzda` 2.7's grammar admits `state:spec:approved:<id6>`, `parse_dependency_token` returns a valid `state`/`spec`/`approved` edge, `edge_satisfied` refuses the dependent with "needs exactly 'approved'", and `aw ipd dependencies set rtvdak executed:jjh4aj state:spec:approved:<id6> --dry-run` validates. So the Set's one human gate was being left to an agent's self-discipline when the runner could hold it; Order 01 E-09 now writes that edge and the parent's V-02 verifies it. Three further corrections: the five-plan `25kzda` co-editor list was partly false and stale (`00pirb` has executed; `mt54wr` and `6uhtko` never declared that path, including at the cited HEAD; 13 pending plans declare it now), replaced by a re-derivation rule; the gate lacked the paste-actual-output honesty rule, a path-scoped commit instruction and conditional finalize ownership, all added; and the survey reconciliation is now recorded as STRONGER than authored, because `vkub9o`'s decisive objection was filed as backlog `1zknu7`, is `done`, and its recommendation #2 shipped as `check.plan-spec-link-missing` firing on 34 plans. Full findings and decisions: `.aw/records/reviews/20260930-reqids-00-9wzlou-decide-and-build-the-spec-requirement-id-convention-that-spe.review.md`.
-- 2026-09-30 same-status (aw set): status unchanged (to-review)
+## Scope
 
-- 2026-09-30 to-review (opencode its_direct/pt3-claude-opus-5-1m-us): Authored review-ready while graduating backlog `vy20et`. Carries orchestration only; every deliverable belongs to a child. The split is forced by a human approval gate between the two children, not chosen for convenience.
+Coordinate two children: Order 01 authors the convention, retrofit policy and TRACE contract as a spec and hands it to human review; Order 02 builds the parser, the `spec_plan_trace` verifier, its production wiring and its tests, gated on that spec being approved. This orchestrator performs no product change of its own and writes no spec, no parser and no test.
 
 ## Goal
 

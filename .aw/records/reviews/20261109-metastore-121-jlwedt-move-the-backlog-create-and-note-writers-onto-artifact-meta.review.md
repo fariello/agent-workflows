@@ -1,10 +1,9 @@
+---
+subject: jlwedt
+subject_type: ipd
+---
+<!-- aw-managed: review metadata lives in .aw/records/meta/jlwedt.jsonl; use aw show jlwedt; agents read .aw/AGENT_QUICKSTART.md -->
 # Review: jlwedt - Move the backlog create and note writers onto artifact_meta
-
-- Subject-Id: jlwedt
-- Subject-Type: ipd
-- Reviewed-At: 2026-11-13
-- Reviewer: antigravity/gemini
-- Verdict: APPROVE WITH REVISIONS APPLIED
 
 ## Round 1
 

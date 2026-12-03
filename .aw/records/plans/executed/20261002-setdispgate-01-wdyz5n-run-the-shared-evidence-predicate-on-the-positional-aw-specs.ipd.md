@@ -1,30 +1,17 @@
+---
+id: wdyz5n
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/wdyz5n.jsonl; use `aw show wdyz5n`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Run the shared evidence predicate on the positional aw specs set implemented spelling
 
-- Date: 2026-10-02
-- Kind: child
-- Concern: `aw specs set implemented <id6>` (the POSITIONAL spelling) moves a spec from `implementing` to `implemented` at exit 0 with NO `--evidence` citation, while `aw specs set <path> --status implemented` refuses the identical transition at exit 1. `AGENTS.md` states an agent "may NOT set `implemented` (needs cited evidence)", so the positional spelling lets an agent assert a spec is implemented with no cited executed IPD: a forged attestation of the same class the `Readiness` and `--by-human` rules exist to prevent. `specs.run_set` enforces the gate via `auth.get("evidence")` plus `specs._evidence_resolvable`; `status_set.validate_transition_allowed` has NO evidence branch at all. The bypass spelling is the shorter, more idiomatic one an agent is likelier to type. Two FURTHER surfaces share the hole and were measured here but are absent from the backlog item: `aw set implemented <id6>` and `aw set specs implemented <id6>` both exit 0 too, and neither even declares `--evidence`, so on those surfaces the gate is unreachable by any argument.
-- Scope: IN: make the `implementing -> implemented` evidence requirement fire on every surface reaching `status_set.validate_transition_allowed`, by CONSUMING the existing `specs._evidence_resolvable` predicate rather than writing a second copy; register `--evidence` on the untyped `aw set` parser and declare it in that command's `CommandDeclaration`, so the refusal is satisfiable rather than merely unreachable; repair the one existing test this breaks; and pin the parity as paired outcome tests on both spellings. OUT, each with a reason recorded under "Deferred": the `deferred` gate-kind validation bypass (a separate measured defect under its own release-gated carrier `fv4b6s`); removing the `cli.main` dispatch fork itself (the durable fix, gated on a blocking maintainer decision); changing what `_evidence_resolvable` ACCEPTS; the post-write `validate_spec` conformance refusal; and the three pre-existing suite failures this plan neither causes nor fixes.
-- Scope-Paths: agent_workflows/status_set.py, agent_workflows/specs.py, agent_workflows/cli.py, agent_workflows/command_surface.py, tests/test_specs_evidence_gate_parity.py, tests/test_status_set.py, CHANGELOG.md
-- Item-Dependencies: none
-- Status: executed
-- Readiness: go-pending-approval
-- Work-Kind: bug
-- Priority: high
-- From-Backlog: h4fiwa
-- Blocks-Release: next
-- Set: setdispgate
-- Order: 1
-- Highest E allocated: 06
-- Author: opencode/its_direct/pt3-claude-opus-5-1m-us
-- Id: wdyz5n
+## Concern
 
-## Workflow history
-- 2026-10-08 executed (aw agy run model=Gemini-3.8-Flash-High): aw agy run self-finalize: wdyz5n verified (set setdispgate, attempt 1).
-- 2026-10-07 approved (aw set): status set to approved
-- 2026-10-07 reviewed (aw set): /plan-review (opencode its_direct/pt3-claude-opus-5.5-1m-us): APPROVE WITH REVISIONS APPLIED; PR-001, PR-002, PR-003, PR-004, PR-005, PR-006. Re-measured F-01/F-02 at review HEAD 9ccffaca3. Found the --status spelling already refuses an implemented no-op, so E-04's no-op fence is unpaired by design; required the stale legacy path fixed in both messages; replaced a nonexistent set agreement test with an E-04 assertion; surfaced that aw set --evidence also feeds the backlog close gate; corrected the stale h4fiwa open expectation (it is graduated); named m94eht as the overlapping sibling; added the scope fence and finalize ownership; replaced git stash with a scratch worktree.
+`aw specs set implemented <id6>` (the POSITIONAL spelling) moves a spec from `implementing` to `implemented` at exit 0 with NO `--evidence` citation, while `aw specs set <path> --status implemented` refuses the identical transition at exit 1. `AGENTS.md` states an agent "may NOT set `implemented` (needs cited evidence)", so the positional spelling lets an agent assert a spec is implemented with no cited executed IPD: a forged attestation of the same class the `Readiness` and `--by-human` rules exist to prevent. `specs.run_set` enforces the gate via `auth.get("evidence")` plus `specs._evidence_resolvable`; `status_set.validate_transition_allowed` has NO evidence branch at all. The bypass spelling is the shorter, more idiomatic one an agent is likelier to type. Two FURTHER surfaces share the hole and were measured here but are absent from the backlog item: `aw set implemented <id6>` and `aw set specs implemented <id6>` both exit 0 too, and neither even declares `--evidence`, so on those surfaces the gate is unreachable by any argument.
 
-- 2026-10-02 to-review (opencode/its_direct/pt3-claude-opus-5-1m-us): authored from backlog `h4fiwa`. The item's measurement was re-reproduced at this tree's HEAD `31b5ed6b9` rather than trusted, and the reproduction WIDENED it: two further surfaces (`aw set implemented`, `aw set specs implemented`) share the bypass and were not in the item. The fix's blast radius was measured by applying the fix in-memory and running the five candidate specs/status modules, which identified exactly ONE breaking test by name. Both of the item's open design questions (`_evidence_resolvable`'s accepted layout, and whether the repair can use `aw set --evidence`) were resolved from measurement and are recorded in "Findings".
-- 2026-10-02 draft (opencode/its_direct/pt3-claude-opus-5-1m-us): created.
+## Scope
+
+IN: make the `implementing -> implemented` evidence requirement fire on every surface reaching `status_set.validate_transition_allowed`, by CONSUMING the existing `specs._evidence_resolvable` predicate rather than writing a second copy; register `--evidence` on the untyped `aw set` parser and declare it in that command's `CommandDeclaration`, so the refusal is satisfiable rather than merely unreachable; repair the one existing test this breaks; and pin the parity as paired outcome tests on both spellings. OUT, each with a reason recorded under "Deferred": the `deferred` gate-kind validation bypass (a separate measured defect under its own release-gated carrier `fv4b6s`); removing the `cli.main` dispatch fork itself (the durable fix, gated on a blocking maintainer decision); changing what `_evidence_resolvable` ACCEPTS; the post-write `validate_spec` conformance refusal; and the three pre-existing suite failures this plan neither causes nor fixes.
 
 ## Goal
 
@@ -401,7 +388,7 @@ Validation-state rule: inspect evidence in a separate pass. Do not mark a `V-*` 
        +++ b/CHANGELOG.md
        @@ -24,6 +24,7 @@ now under way. The direction of the 2.x line (in progress, not all shipped in th
 
-        Major storage-layout boundary. The logical model (D126-D129) was superseded by the PHYSICAL `.aw/` hierarchy specified in `20260810-1447-01-physical-aw-hierarchy-placement-and-migration.spec.md` (D130, D134-D137), which the framework now implements and has migrated its own repository onto:
+        Major storage-layout boundary. The logical model (D126-D129) was superseded by the PHYSICAL `.aw/` hierarchy specified in `20260810-hc47zz-01-hc47zz-physical-aw-hierarchy-placement-and-migration.spec.md` (D130, D134-D137), which the framework now implements and has migrated its own repository onto:
 
        +- Fixed: aw specs set and aw set now refuse to mark a spec implemented unless a resolvable evidence citation is supplied, whichever spelling is used, and aw set now accepts --evidence so that citation can be given.
         - Added: documented CommandDeclaration.exit_contract as enumerating codes produced by a command's own return path while excluding signal-derived codes (130/143), pinned by a conformance gate on the universal 130 floor (D162).

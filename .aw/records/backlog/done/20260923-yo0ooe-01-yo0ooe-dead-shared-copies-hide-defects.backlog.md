@@ -1,14 +1,8 @@
-- Id: yo0ooe
-- Status: done
-- Set: yo0ooe
-- Priority: medium
-- Work-Kind: chore
-- Summary: a dead symbol in runner_shared can carry defects indefinitely: four of the twelve unified symbols had an unreferenced shared copy, and two of those copies were broken in ways that would have fired on first call
-
-## Workflow history
-- 2026-09-26 done (aw set): DECLINED by maintainer 2026-09-26 (retired, not implemented): a structural fork-scan guard reverses the decision recorded in plan 0i4fkt (Carrier-Declined: restoring a fingerprint/refork guard reverses a maintainer decision). The four dead copies this item named are gone (63b71d8b); the one remaining genuine dead host copy (_record_forced_stop) is deleted by approved plan 184tn9.
-- 2026-09-23 created (aw backlog): Found by hostdedup Order 02 (nmlx47) E-01/E-03/E-05. The four copies are gone (commit 63b71d8b); what is filed here is the DETECTION GAP that let them rot.
-
+---
+id: yo0ooe
+status: done
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/yo0ooe.jsonl; use `aw show yo0ooe`; agents read .aw/AGENT_QUICKSTART.md -->
 MEASURED 2026-09-23 at HEAD 525442c4 with tools/runner_fork_scan.py --triples.
 
 THE PATTERN. The scanner's `--triples` mode reports a symbol defined in BOTH hosts AND ALSO in `runner_shared`, with the hosts ignoring the shared copy. Its own docstring calls this 'strictly worse than a two-way fork (three bodies to keep in step, and the shared one is dead)'. Four of the twelve symbols hostdedup Order 02 unified were in exactly that state, and BEING DEAD IS WHAT LET TWO OF THEM BE BROKEN:
@@ -20,3 +14,7 @@ THE PATTERN. The scanner's `--triples` mode reports a symbol defined in BOTH hos
 WHY NO GUARD CAUGHT IT. Every existing census answers 'is this symbol forked?' or 'does this host delegate?'. None answers 'is this shared definition REACHED BY ANYBODY?'. A dead definition is invisible to the test suite by construction: no test imports it, so no test exercises its bugs, and a type checker sees a plausible function. The scanner CAN see it (`--triples`) but nothing consumes that output as a gate.
 
 THE WORK. Make an unreferenced `runner_shared` definition a REPORTED condition rather than a mode of a measuring tool. Options, in rising cost: (a) a test that fails when `--triples` is non-empty, which is cheap and would have caught all four; (b) extend `tools/runner_fork_scan.py` to report shared definitions no host reaches even when the hosts do NOT define a twin, which is the more general 'dead shared code' question; (c) surface it in the Set's Order 04 acceptance criteria. Option (a) is probably enough, but it needs a decision about whether a deliberately-unreached shared symbol is ever legitimate (a scaffold for a not-yet-migrated host, say), which is why this is filed rather than just written.
+
+## Summary
+
+a dead symbol in runner_shared can carry defects indefinitely: four of the twelve unified symbols had an unreferenced shared copy, and two of those copies were broken in ways that would have fired on first call

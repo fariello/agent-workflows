@@ -1,10 +1,9 @@
+---
+subject: b3l7y6
+subject_type: ipd
+---
+<!-- aw-managed: review metadata lives in .aw/records/meta/b3l7y6.jsonl; use aw show b3l7y6; agents read .aw/AGENT_QUICKSTART.md -->
 # Review: b3l7y6 - Move the specs create, note, and migrate writers onto artifact_meta
-
-- Subject-Id: b3l7y6
-- Subject-Type: ipd
-- Reviewed-At: 2026-11-13
-- Reviewer: antigravity/gemini
-- Verdict: APPROVE WITH REVISIONS APPLIED
 
 ## Round 1
 

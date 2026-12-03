@@ -1,23 +1,17 @@
+---
+id: mp88bl
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/mp88bl.jsonl; use `aw show mp88bl`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Opt-in commit-scoped ipd-dependency-statement-gate hook delegating to the shared predicate
 
-- Date: 2026-08-27
-- Kind: child
-- Concern: The child-02 `aw check`/lint enforcement can be bypassed by hand-editing an IPD's `Item-Dependencies` (or staging a malformed/cyclic statement) and committing directly. Spec 25kzda (2.10) calls for an OPT-IN, commit-scoped, type-scoped pre-commit hook that catches this at commit time, delegating to the SAME shared evaluator so hook and check never diverge - exactly the bklggrad `backlog-blocking-close-gate` / existing `ipd-status-untooled-gate` model.
-- Scope: Add an opt-in local pre-commit hook `ipd-dependency-statement-gate`, mirroring `hooks/backlog_blocking_close_gate.py` / `hooks/status_untooled_gate.py`: (1) a hook module whose `check(repo_root) -> (exit, messages)` inspects the STAGED diff, and for each staged `.ipd.md` evaluates its dependency statement over the staged overlay + HEAD via the child-02 evaluator, refusing (exit 1) only when a staged IPD is malformed, unresolved-where-blocking, dangling, ambiguous, or introduces/participates in a cycle - printing the same rule IDs + recovery commands as `aw check`; (2) register a top-level shim verb (like `ipd-status-untooled-gate`) so the hook can invoke it; (3) opt-in installer wiring (`aw hooks install ipd-dependency-statement-gate`, or the existing hook-install mechanism) - NOT installed by default; idempotent; opt-out honored. Honest local-only limits documented (local, not cloned by default, `--no-verify` bypasses; `aw check`/CI is the portable authority). Never blocks an unrelated commit on a pre-existing finding in a file it did not touch (commit-scoped).
-- Scope-Paths: agent_workflows/hooks/, agent_workflows/check_engine.py, agent_workflows/cli.py, agent_workflows/engine.py, tests/
-- Status: executed
-- Set: ipddeps
-- Order: 3
-- Highest E allocated: 02
-- Author: opencode its_direct/pt3-claude-opus-4.8-1m-us
-- Id: mp88bl
+## Concern
 
-## Workflow history
-- 2026-08-28 executed (opencode its_direct/pt3-claude-opus-4.8-1m-us): Opt-in ipd-dependency-statement-gate pre-commit hook delegating to the child-02 shared evaluator (staged overlay + commit-scoping, same rule IDs as aw check); top-level shim + opt-in installer create_dependency_gate_hook (idempotent/no-clobber/dry-run/opt-out, not in default setup). 16 tests; suite green modulo pre-existing CLI-conformance failures [Scope reconciliation - in-scope-unmodified agent_workflows/check_engine.py: thin staged-overlay adapter param in preceding commit beef8f6; in-scope-unmodified agent_workflows/cli.py: shim verb + description in preceding commit beef8f6; in-scope-unmodified agent_workflows/engine.py: opt-in installer in preceding commit beef8f6; in-scope-unmodified agent_workflows/hooks/: hook module added in preceding commit beef8f6; in-scope-unmodified tests/: hook + installer tests in preceding commit beef8f6]
-- 2026-08-27 approved (aw set): status set to approved
-- 2026-08-27 reviewed (opencode its_direct/pt3-claude-opus-4.8-1m-us): /plan-review: APPROVE WITH REVISIONS APPLIED; PR-301/302/303/304 fixed, PR-305 considered (no split)
+The child-02 `aw check`/lint enforcement can be bypassed by hand-editing an IPD's `Item-Dependencies` (or staging a malformed/cyclic statement) and committing directly. Spec 25kzda (2.10) calls for an OPT-IN, commit-scoped, type-scoped pre-commit hook that catches this at commit time, delegating to the SAME shared evaluator so hook and check never diverge - exactly the bklggrad `backlog-blocking-close-gate` / existing `ipd-status-untooled-gate` model.
 
-- 2026-08-27 draft (opencode its_direct/pt3-claude-opus-4.8-1m-us): created.
+## Scope
+
+Add an opt-in local pre-commit hook `ipd-dependency-statement-gate`, mirroring `hooks/backlog_blocking_close_gate.py` / `hooks/status_untooled_gate.py`: (1) a hook module whose `check(repo_root) -> (exit, messages)` inspects the STAGED diff, and for each staged `.ipd.md` evaluates its dependency statement over the staged overlay + HEAD via the child-02 evaluator, refusing (exit 1) only when a staged IPD is malformed, unresolved-where-blocking, dangling, ambiguous, or introduces/participates in a cycle - printing the same rule IDs + recovery commands as `aw check`; (2) register a top-level shim verb (like `ipd-status-untooled-gate`) so the hook can invoke it; (3) opt-in installer wiring (`aw hooks install ipd-dependency-statement-gate`, or the existing hook-install mechanism) - NOT installed by default; idempotent; opt-out honored. Honest local-only limits documented (local, not cloned by default, `--no-verify` bypasses; `aw check`/CI is the portable authority). Never blocks an unrelated commit on a pre-existing finding in a file it did not touch (commit-scoped).
 
 ## Goal
 

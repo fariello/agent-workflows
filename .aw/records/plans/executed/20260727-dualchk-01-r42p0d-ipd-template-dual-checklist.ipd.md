@@ -1,22 +1,18 @@
+---
+id: r42p0d
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/r42p0d.jsonl; use `aw show r42p0d`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: IPD template gains a top execution checklist + an end verification/cross-check checklist + size guidance
 
-- Date: 2026-07-27
-- Concern: execution quality / honest reporting - one checklist (D111) helps, but a second end-of-document verification checklist that cross-checks each execution item with concrete evidence is what catches unsupported completion claims
-- Scope: edit the shipped IPD template so it carries an EXECUTION checklist near the beginning and a distinct VALIDATION AND CROSS-CHECK checklist near the end (1:1 mapping), a completion + verification rule, and sharper size guidance. Prose-only template edits + DECISIONS/CHANGELOG.
-- Status: executed
-- Set: dualchk (ipd dual-checklist convention)
-- Order: 1
-- Author: opencode (its_direct/pt3-claude-opus-4.8-1m-us)
-- Id: r42p0d
-- Approval: 2026-07-27, human ("All approved.") after /plan-review (APPROVE / APPROVE WITH REVISIONS APPLIED). Executing per the 00 orchestrator.
+## Concern
 
-## Workflow history
+execution quality / honest reporting - one checklist (D111) helps, but a second end-of-document verification checklist that cross-checks each execution item with concrete evidence is what catches unsupported completion claims
 
-- 2026-07-27 created (opencode its_direct/pt3-claude-opus-4.8-1m-us): child 01 of the `ipd-dual-checklist-convention` Set (see the `-00-` orchestrator). Extends D111 (which added ONE checklist near the end) by moving the execution checklist to the top and adding a distinct end verification checklist; sharpens the D111 size guidance.
+## Scope
 
-- 2026-07-27 /plan-review (opencode its_direct/pt3-claude-opus-4.8-1m-us): APPROVE; no defects. Verified D111 placed one checklist at ipd.md:104 + size line :137; this correctly moves execution to the top + adds the end verification checklist + supersedes the D111 placement. <=5 steps. Readiness: GO - PENDING HUMAN APPROVAL.
+edit the shipped IPD template so it carries an EXECUTION checklist near the beginning and a distinct VALIDATION AND CROSS-CHECK checklist near the end (1:1 mapping), a completion + verification rule, and sharper size guidance. Prose-only template edits + DECISIONS/CHANGELOG.
 
-- 2026-07-27 executed (opencode its_direct/pt3-claude-opus-4.8-1m-us): moved the execution checklist to the top of assess/templates/ipd.md (after Goal), added '## Validation and cross-check' near the end (1:1 + concrete evidence + report-incomplete rule), updated the completion rule to require both checklists, sharpened the size guidance (<=5 / ~10 / 12-18 -> ordered Set + 00 orchestrator). Added DECISIONS D114 + CHANGELOG. Verified: sections at ipd.md:49 (execution, top) and :127 (validation, end); no pre-existing section removed; leak-clean; no em/en dashes; full suite 440 passed, 1 skipped. Path-scoped commit ddf490e. Status: approved -> executed; moved to executed/.
 ## Goal
 
 Make the shipped IPD template (`.agents/workflows/assess/templates/ipd.md`) require TWO checklists: (1) a `## Detailed Implementation Checklist (TODO)` execution checklist near the BEGINNING, covering every required action, decision, deliverable, and validation as GitHub-style `- [x]` items; and (2) a `## Validation and cross-check` checklist near the END whose items map 1:1 to the execution checklist and require the executing agent to verify each with CONCRETE evidence before reporting success. Add the completion + honesty rule (no item may be represented complete unless actually performed AND verified; incomplete/blocked/skipped/unverified work is reported explicitly). Sharpen the size guidance: prefer <=5 major steps; avoid more than ~10 major steps or 12-18 total actionable checklist items in one IPD; beyond that, or when parts are independently executable, prefer a sequenced Set coordinated by a `00` orchestrator.

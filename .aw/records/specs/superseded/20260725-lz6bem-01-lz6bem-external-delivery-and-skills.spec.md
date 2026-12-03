@@ -1,13 +1,19 @@
+---
+id: lz6bem
+status: superseded
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/lz6bem.jsonl; use `aw show lz6bem`; agents read .aw/AGENT_QUICKSTART.md -->
 # Spec: external / out-of-repo delivery and host-native skills for agent-workflows
 
-- Date: 2026-07-25
-- Status: superseded
-- Id: lz6bem
-- Author: opencode (its_direct/pt3-claude-opus-4.8-1m-us)
-- Sources: research `.agents/docs/research/20260722-agent-coding-system-file-discovery-and-write-safety-00-x41kw0-agent-coding-system-file-discovery-and-write-safety.findings.md` and `.agents/docs/research/20260722-token-efficient-managed-sections-in-agent-instruction-files-00-0jl8pv-token-efficient-managed-sections-in-agent-instruction-files.gpt56.findings.md`
-- Related: IPD `20260723-instsafe-01-920qnm-install-manifest-and-managed-sections-model` (install manifest / ownership), IPD `20260722-instsafe-06-mv7hw7-deepen-interactive-questions-convention` (interactive-questions trigger)
-
 This spec decides, from evidence, how much of agent-workflows can live OUTSIDE a repo and still be discovered AND followed per host, and defines the probe protocol that produces that evidence. It builds nothing: the delivery build is a separate later IPD, gated on the probe results recorded here.
+
+## Sources
+
+research `.agents/docs/research/20260722-agent-coding-system-file-discovery-and-write-safety-00-x41kw0-agent-coding-system-file-discovery-and-write-safety.findings.md` and `.agents/docs/research/20260722-token-efficient-managed-sections-in-agent-instruction-files-00-0jl8pv-token-efficient-managed-sections-in-agent-instruction-files.gpt56.findings.md`
+
+## Related
+
+IPD `20260723-instsafe-01-920qnm-install-manifest-and-managed-sections-model` (install manifest / ownership), IPD `20260722-instsafe-06-mv7hw7-deepen-interactive-questions-convention` (interactive-questions trigger)
 
 ## 1. Problem and goal
 
@@ -99,10 +105,3 @@ This protocol is run by a human or a host-with-access operator, NOT by the IPD. 
 1. Run the probe protocol per host/version; record the results table (operator work).
 2. A per-tier BUILD IPD (T1/T2/T3) for the hosts the evidence supports, keeping T0 fallback, manifest ownership, and consent gates.
 3. A `SKILL.md` mapping IPD for the skill-eligible set, reconciled with the T2 outcome.
-
-## Workflow history
-- 2026-10-25 superseded (aw set): Audit 2026-10-25: superseded by spec or061f, which states it supersedes and extends lz6bem and owns the remaining need (user-scope/out-of-repo skill discovery, backlog m15n3k). Host-native SKILL.md emission to .agents/skills shipped via plans bmd1ur and rldro6/kvfsak.
-- 2026-10-15 parked (aw set): status set to parked
-
-- 2026-08-08 migrated (aw specs): normalized status to `deferred` (was: draft spec (evidence-gated); produced by IPD `20260723-instsafe-05-kemhdg-external-install-and-skills-delivery-research-spec`)
-- 2026-09-18 deferred (aw specs): IPD diof9n E-03: repointed the dangling gate off the retired TODO.md work surface onto backlog item ju93oc ('Re-evaluate delivery model around host-native SKILLS'), which is this spec's awaited condition and has a machine-visible lifecycle (aw attention surfaces it, aw backlog check validates it). Gate-Kind changed artifact->todo because an id6 survives the item moving between backlog lifecycle directories while a path does not. No other field of this spec changed.

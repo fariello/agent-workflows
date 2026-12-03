@@ -1,30 +1,17 @@
+---
+id: nrqo90
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/nrqo90.jsonl; use `aw show nrqo90`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Mint a walkthrough's own id6 in write_walkthrough, add the walkthrough id6 cutover, and re-id the three D140 walkthroughs
 
-- Date: 2026-09-26
-- Kind: child
-- Concern: Walkthroughs are the last artifact type without id6-in-filename adoption: 11 of 24 use legacy names, the only programmatic producer (`set_records.write_walkthrough`) names the file with a caller-supplied id6 that its caller fills with the documented PLAN's id6, and three hand-written walkthroughs already reuse their plan's id6, producing 3 live `check.id6-identity-slot` errors (D140).
-- Scope: IN: mint the walkthrough's own id6 in `write_walkthrough` and record the plan as `- Target-Id:`; a `walkthrough_id6` feature cutover with a `_walkthrough_requires_id6` checker twin; correct the stale `artifact_naming` docstring; re-id the 3 D140 walkthroughs and update their live citations; README, shipped template and uniform-grammar spec row. OUT: renaming the 11 grandfathered legacy walkthroughs; releases and roadmaps (already id6-bearing); any new rename verb.
-- Scope-Paths: agent_workflows/set_records.py, agent_workflows/config.py, agent_workflows/check_engine.py, agent_workflows/artifact_naming.py, .aw/config/project.json, tests/test_walkthrough_id6.py, .aw/records/walkthroughs/, .aw/records/plans/executed/20260829-runstop-00-zpbx7o-runner-graceful-quit-protocol-adopt-spec-c4gd2h.ipd.md, .aw/records/plans/executed/20260901-lanectn-04-y5od1h-bounded-missing-input-repair-without-original-checkout-acces.ipd.md, .aw/records/plans/executed/20260916-lanectn-07-4fodkt-demonstrate-the-whole-set-acceptance-criteria-of-spec-7ckptx.ipd.md, .aw/system/workflows/templates/agents-docs-walkthroughs-README.md, .aw/records/specs/implemented/20260817-2147-01-uniform-artifact-naming-grammar.spec.md
-- Item-Dependencies: none
-- Status: executed
-- Readiness: go-pending-approval
-- Work-Kind: chore
-- Priority: low
-- From-Backlog: f2u4l0
-- Set: wkthid6
-- Order: 1
-- Highest E allocated: 09
-- Author: opencode/its_direct/pt3-claude-opus-5.5-1m-us
-- Id: nrqo90
+## Concern
 
-## Workflow history
-- 2026-09-27 executed (aw agy run model=Gemini-3.8-Flash-High): aw agy run self-finalize: nrqo90 verified (set wkthid6, attempt 1).
-- 2026-09-27 approved (aw set): status set to approved
-- 2026-09-27 reviewed (aw set): Reviewed by /plan-review: 9 findings (3 HIGH, 4 MEDIUM, 2 LOW), all FIXED in place; readiness go-pending-approval. Three verification defects fixed: the check.id6-identity-slot proof was satisfied by renaming alone (new E-06 asserts the '- Id:' half with a test that can fail); the 'aw find returns only the plan' assertion was false for y5od1h/4fodkt; and the citation census named 5 of 8 files, one a recorded transcript a wholesale rewrite would corrupt. HEAD finding baseline corrected (5, not 9) and E-03's cutover rationale corrected against the documented two-date contract. Findings and 6 decisions in .aw/records/reviews/20260926-wkthid6-01-nrqo90-*.review.md
-- 2026-09-26 /plan-review (opencode/its_direct/pt3-claude-opus-5-1m-us): APPROVE WITH REVISIONS APPLIED; PR-601..PR-609. Reviewed in an isolated lane worktree at HEAD 74e672a2. Every claim re-measured: F-1/F-2/F-5/F-6 confirmed, F-3's count corrected (5 total findings at HEAD, not 9) and its `e2j5w4` status corrected (still `open`). Three verification defects fixed: E-09's `check.id6-identity-slot` proof is satisfied by RENAMING ALONE (measured: rule (b) exempts a renamed file with no `- Id:`), so the `- Id:` half of E-05 had no failing assertion; E-09's `aw find` assertion is FALSE as written for `y5od1h`/`4fodkt` (a review record shares the plan's stem); and E-07's citation census missed 2 of 8 citing files. E-03's cutover rationale contradicted the documented two-date contract and was corrected.
-- 2026-09-26 to-review (opencode/its_direct/pt3-claude-opus-5.5-1m-us): Graduated from backlog f2u4l0: walkthroughs mint their own id6 with a walkthrough_id6 cutover; re-id the 3 D140 walkthroughs; releases/roadmaps already done.
+Walkthroughs are the last artifact type without id6-in-filename adoption: 11 of 24 use legacy names, the only programmatic producer (`set_records.write_walkthrough`) names the file with a caller-supplied id6 that its caller fills with the documented PLAN's id6, and three hand-written walkthroughs already reuse their plan's id6, producing 3 live `check.id6-identity-slot` errors (D140).
 
-- 2026-09-26 draft (opencode/its_direct/pt3-claude-opus-5.5-1m-us): created.
+## Scope
+
+IN: mint the walkthrough's own id6 in `write_walkthrough` and record the plan as `- Target-Id:`; a `walkthrough_id6` feature cutover with a `_walkthrough_requires_id6` checker twin; correct the stale `artifact_naming` docstring; re-id the 3 D140 walkthroughs and update their live citations; README, shipped template and uniform-grammar spec row. OUT: renaming the 11 grandfathered legacy walkthroughs; releases and roadmaps (already id6-bearing); any new rename verb.
 
 ## Goal
 
@@ -77,7 +64,7 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
 
 ### Task group 4: docs and proof
 
-- [x] E-08 Docs: in `.aw/records/walkthroughs/README.md` add one sentence that walkthroughs dated at/after the repository's `walkthrough_id6` cutover must use the clustered grammar, that a programmatic walkthrough (`set_records.write_walkthrough`) mints its own id6 and records the plan as `Target-Id:`, and that the 11 pre-cutover legacy names stay valid. Fix the shipped template `.aw/system/workflows/templates/agents-docs-walkthroughs-README.md`, which still says "Named `YYYYMMDD-HHMM-NN-<slug>-walkthrough.md` (local time)", to the clustered grammar with the same sentence. Amend spec `20260817-2147-01-uniform-artifact-naming-grammar` Section 2.1's Walkthrough row the way ubac5n amended the Prompt row (id6-clustered going forward under the `walkthrough_id6` cutover, legacy grandfathered, own id6 + `Target-Id:` per D140) and record it with `aw specs note <spec> --message "IPD nrqo90 (wkthid6): walkthroughs adopt id6-in-filename going forward ..."`.
+- [x] E-08 Docs: in `.aw/records/walkthroughs/README.md` add one sentence that walkthroughs dated at/after the repository's `walkthrough_id6` cutover must use the clustered grammar, that a programmatic walkthrough (`set_records.write_walkthrough`) mints its own id6 and records the plan as `Target-Id:`, and that the 11 pre-cutover legacy names stay valid. Fix the shipped template `.aw/system/workflows/templates/agents-docs-walkthroughs-README.md`, which still says "Named `YYYYMMDD-HHMM-NN-<slug>-walkthrough.md` (local time)", to the clustered grammar with the same sentence. Amend spec `20260817-6pw6h5-01-6pw6h5-uniform-artifact-naming-grammar` Section 2.1's Walkthrough row the way ubac5n amended the Prompt row (id6-clustered going forward under the `walkthrough_id6` cutover, legacy grandfathered, own id6 + `Target-Id:` per D140) and record it with `aw specs note <spec> --message "IPD nrqo90 (wkthid6): walkthroughs adopt id6-in-filename going forward ..."`.
   - Depends on: E-04
   - Expected outcome: README, template and spec agree with the code.
   - Execution state: performed
@@ -147,7 +134,7 @@ THE LOAD-BEARING EVIDENCE FOR THE DATA HALF IS E-06, NOT `aw check`. Measured in
 
 ## Spec / documentation sync
 
-- `.aw/records/specs/implemented/20260817-2147-01-uniform-artifact-naming-grammar.spec.md` IS AMENDED (declared in Scope-Paths): its Section 2.1 Walkthrough row is the contract for walkthrough names, and ubac5n established that each type's adoption of id6-in-filename is recorded in its row; leaving it would make the implemented spec silent on a checker rule this plan adds.
+- `.aw/records/specs/implemented/20260817-6pw6h5-01-6pw6h5-uniform-artifact-naming-grammar.spec.md` IS AMENDED (declared in Scope-Paths): its Section 2.1 Walkthrough row is the contract for walkthrough names, and ubac5n established that each type's adoption of id6-in-filename is recorded in its row; leaving it would make the implemented spec silent on a checker rule this plan adds.
 - `.aw/records/walkthroughs/README.md`, `.aw/system/workflows/templates/agents-docs-walkthroughs-README.md`, `agent_workflows/artifact_naming.py` docstring.
 
 ## Open questions

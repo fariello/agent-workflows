@@ -1,31 +1,17 @@
+---
+id: ka0g86
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/ka0g86.jsonl; use `aw show ka0g86`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Make the managed AGENTS.md block target-neutral and refuse dangling references in installed agent docs
 
-- Date: 2026-10-06
-- Kind: child
-- Concern: Defect D07 of research report `l6cbbb`, present at HEAD `474b037a9` and re-measured at review HEAD `3a03589f8`. `engine.agents_pointer_prose(target_layout)` emits ONE managed `aw:pointer` section that is written both into this repository's `AGENTS.md` and into every target's `AGENTS.md` (`engine.update_agents_pointer` -> `engine.agents_managed_sections`). That section carries material that is only true of agent-workflows itself: the "HOW TO RUN THE SUITE: run it BARE, as `python3 -m pytest` (or `make test`)" paragraph and its `pyproject.toml` `addopts` reasoning; mandates to read `RELEASING.md`, `CONTRIBUTING.md` and `GUIDING_PRINCIPLES` P12/P16; a citation of the `ipd-spec` doc under `.aw/records/specs/` (specs are not installed into targets); and runner guarantees cited "BY SYMBOL in `oc_runipd.py` ... `runner_shared.py`", source files a target does not contain. In a scratch Node target (package.json only) the installed `AGENTS.md` is 125 lines and line 80 instructs agents to run `python3 -m pytest`, which is wrong for that project, and several mandated files do not exist. Nothing detects a managed doc that points at a path the target lacks.
-- Scope: IN: split the managed `aw:pointer` prose into target-neutral content (stays in `agents_pointer_prose`) and agent-workflows-only content (moves BELOW `<!-- /aw:block -->` in this repository's own `AGENTS.md`, the repo-local region that already exists and is never installed); rephrase the runner-guarantees paragraph to point at `aw host capabilities` and `aw oc run --help` instead of source symbols; point the IPD contract at the installed `ipd-lifecycle` workflow, `.aw/records/plans/README.md` and `aw ipd --help` instead of an uninstalled spec; replace the hard-coded test command with "run the project's own test command (see `/setup-repo` or the project's docs)"; repoint the two existing tests that pin AW-only text to `agents_pointer_prose`; add a dangling-reference probe reported by `aw doctor` (advisory `info` severity) and as a post-install advisory line, scanning the managed `AGENTS.md` block and the installed records READMEs; tests. OUT: the retired `.agents/` strings in installed READMEs and install messages (Order 06 `jbnkkh`); the inbox README (Order 05 `xzlu9b`, which this plan's check must find present); rewriting the content of the AW-only paragraphs (they move verbatim); the installed workflow bundle `.aw/system/**` (see Deferred); the `aw:reporting` section (measured: it cites no path).
-- Scope-Paths: agent_workflows/engine.py, agent_workflows/doctor.py, agent_workflows/check_engine.py, agent_workflows/cli.py, AGENTS.md, tests/test_suite_instruction_marker_parity.py, tests/test_agents_block_target_neutral.py
-- Item-Dependencies: executed:xzlu9b, executed:jbnkkh
-- Status: executed
-- Readiness: go-pending-approval
-- Blocks-Release: f33nrj
-- Work-Kind: bug
-- Priority: high
-- Set: instbugs
-- Order: 7
-- Highest E allocated: 06
-- Author: antigravity/claude-opus-5.5
-- Id: ka0g86
+## Concern
 
-## Workflow history
-- 2026-10-08 executed (aw agy run model=Gemini-3.8-Flash-High): aw agy run self-finalize: ka0g86 verified (set instbugs, attempt 1).
-- 2026-10-07 approved (aw set): status set to approved
-- 2026-10-07 reviewed (opencode/its_direct/pt3-claude-opus-5.5-1m-us): plan-review
-- 2026-10-07 same-status (aw set): gate on release 2.0.0 (f33nrj) at the maintainer's instruction 2026-10-06: all instbugs plans block 2.0.0
+Defect D07 of research report `l6cbbb`, present at HEAD `474b037a9` and re-measured at review HEAD `3a03589f8`. `engine.agents_pointer_prose(target_layout)` emits ONE managed `aw:pointer` section that is written both into this repository's `AGENTS.md` and into every target's `AGENTS.md` (`engine.update_agents_pointer` -> `engine.agents_managed_sections`). That section carries material that is only true of agent-workflows itself: the "HOW TO RUN THE SUITE: run it BARE, as `python3 -m pytest` (or `make test`)" paragraph and its `pyproject.toml` `addopts` reasoning; mandates to read `RELEASING.md`, `CONTRIBUTING.md` and `GUIDING_PRINCIPLES` P12/P16; a citation of the `ipd-spec` doc under `.aw/records/specs/` (specs are not installed into targets); and runner guarantees cited "BY SYMBOL in `oc_runipd.py` ... `runner_shared.py`", source files a target does not contain. In a scratch Node target (package.json only) the installed `AGENTS.md` is 125 lines and line 80 instructs agents to run `python3 -m pytest`, which is wrong for that project, and several mandated files do not exist. Nothing detects a managed doc that points at a path the target lacks.
 
-- 2026-10-07 /plan-review (opencode its_direct/pt3-claude-opus-5.5-1m-us): APPROVE WITH REVISIONS APPLIED; PR-001..PR-009. Reviewed at lane HEAD `3a03589f8`; plan committed and byte-identical to the lane input, so no pre-review snapshot. Re-measured D07 with a scratch `private-target` install (125-line `AGENTS.md`, line 80 `python3 -m pytest`) and a `--keep-legacy` install, and prototyped the extraction rule on both (F-06..F-08). Fixed: two existing tests pin the AW-only text to `agents_pointer_prose` and would break, now repointed by new E-06 (PR-001); E-04's extraction rule was undefined and, applied naively to the bundle, reports 433 hits, so the token rule is specified, the scan scope is the managed block plus `.aw/records/**/README.md`, and the bundle is deferred (PR-002); probe severity, rule registry and doctor exit-code effect specified as advisory `info` (PR-003); legacy layout cites `.aw/inbox/` and `.aw/records/plans/pending/`, both absent there, now in E-03 (PR-004); the "TEST OUTCOMES" paragraph is half general rule, so only its P16 citation is AW-only (PR-005); install advisory call site named and `cli.py` added (PR-006); E-02 regeneration path named and verbatim-preservation check made behavioral (PR-007); `- Blocks-Release: next` (PR-008); gate gains resolved-OQ statement, honesty rule, scope fence, temp HOME and conditional finalize ownership (PR-009).
-- 2026-10-07 draft (antigravity/claude-opus-5.5): created.
-- 2026-10-07 to-review (antigravity/claude-opus-5.5): authored as Order 07 of Set `instbugs` after reading the 125-line `AGENTS.md` a HEAD (`474b037a9`) install wrote into a package.json-only scratch target, and locating each AW-only paragraph in `engine.agents_pointer_prose`.
+## Scope
+
+IN: split the managed `aw:pointer` prose into target-neutral content (stays in `agents_pointer_prose`) and agent-workflows-only content (moves BELOW `<!-- /aw:block -->` in this repository's own `AGENTS.md`, the repo-local region that already exists and is never installed); rephrase the runner-guarantees paragraph to point at `aw host capabilities` and `aw oc run --help` instead of source symbols; point the IPD contract at the installed `ipd-lifecycle` workflow, `.aw/records/plans/README.md` and `aw ipd --help` instead of an uninstalled spec; replace the hard-coded test command with "run the project's own test command (see `/setup-repo` or the project's docs)"; repoint the two existing tests that pin AW-only text to `agents_pointer_prose`; add a dangling-reference probe reported by `aw doctor` (advisory `info` severity) and as a post-install advisory line, scanning the managed `AGENTS.md` block and the installed records READMEs; tests. OUT: the retired `.agents/` strings in installed READMEs and install messages (Order 06 `jbnkkh`); the inbox README (Order 05 `xzlu9b`, which this plan's check must find present); rewriting the content of the AW-only paragraphs (they move verbatim); the installed workflow bundle `.aw/system/**` (see Deferred); the `aw:reporting` section (measured: it cites no path).
 
 ## Goal
 

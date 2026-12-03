@@ -1,18 +1,8 @@
 ---
 id: 524dw1
-created: 20260928
-set: opencode-crosstree-silent-turn
-order: 00
-topic: [opencode, sessions]
-model:
-kind: research-report
 status: reference
-outcome: informational
-summary: Upstream defect report: opencode run cross-tree session produces silent exit-0
-consumed-by: [r0iob3]
-priority: medium
 ---
-
+<!-- aw-managed: metadata lives in .aw/records/meta/524dw1.jsonl; use `aw show 524dw1`; agents read .aw/AGENT_QUICKSTART.md -->
 # Upstream Defect Report: opencode run cross-tree session produces silent exit-0
 
 - Status: NOT FILED UPSTREAM (created as durable artifact in execution environment; awaiting maintainer submission)
@@ -22,6 +12,7 @@ priority: medium
 
 ## Summary
 
+Upstream defect report: opencode run cross-tree session produces silent exit-0
 When `opencode run --session <session-id> --dir <worktree-path>` is invoked where `<session-id>` was originally bound to a different directory (such as a parent git repository or a different git worktree), the command immediately exits with exit code 0 having produced ZERO output:
 - No stdout / JSON event stream
 - No stderr messages or diagnostic logs

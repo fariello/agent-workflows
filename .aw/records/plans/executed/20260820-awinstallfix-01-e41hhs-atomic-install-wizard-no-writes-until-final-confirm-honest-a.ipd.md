@@ -1,26 +1,21 @@
+---
+id: e41hhs
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/e41hhs.jsonl; use `aw show e41hhs`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: atomic install wizard - no writes until final confirm, honest abort, companion validation, quit on ctrl-c, uninstall sees partial footprint
 
-- Date: 2026-08-20
-- Kind: child
-- Concern: install/uninstall correctness + UX. A live `aw install` session on a remote repo exposed 6 spec-conformance defects rooted in (a) the wizard writing to disk MID-interview instead of atomically after one final confirm, and (b) uninstall's installed-detection being too narrow to see a partial footprint. Governing spec: `.aw/records/specs/20260809-2211-01-aw-project-layout-storage-wizard-and-state.spec.md` (L33/334/364 "fail before writes" + single final confirmation; §14 L507-519 companion Git safety; L40 safe uninstall).
-- Scope: `agent_workflows/install_wizard.py` (interview -> pure data-collection; ctrl-c aborts; companion validation via the existing `storage.validate_companion_preflight`/`materialize_companion_storage`; path-in-prompt) + `agent_workflows/cli.py` (`_run_install` ordering so `persist_project_policy` runs only after ONE final Yes-default gate; honest abort message; `_run_uninstall` footprint detection) + the spec + regression tests. Does NOT redesign presets/placements, storage backends, or the companion attach/detach verbs (only wires the wizard into existing helpers).
-- Status: executed
-- Set: awinstallfix
-- Order: 1
-- Highest E allocated: 07
-- Author: opencode (its_direct/pt3-claude-opus-4.8-1m-us)
-- Id: e41hhs
+## Concern
 
-## Workflow history
+install/uninstall correctness + UX. A live `aw install` session on a remote repo exposed 6 spec-conformance defects rooted in (a) the wizard writing to disk MID-interview instead of atomically after one final confirm, and (b) uninstall's installed-detection being too narrow to see a partial footprint. Governing spec: `.aw/records/specs/20260809-kso0s4-01-kso0s4-aw-project-layout-storage-wizard-and-state.spec.md` (L33/334/364 "fail before writes" + single final confirmation; §14 L507-519 companion Git safety; L40 safe uninstall).
 
-- 2026-08-20 draft (opencode (its_direct/pt3-claude-opus-4.8-1m-us)): created.
-- 2026-08-20 /plan-review (opencode its_direct/pt3-claude-opus-4.8-1m-us): APPROVE WITH REVISIONS APPLIED; verified all anchors against code (IN-001..IN-007 confirmed); PR-001 (distinct PolicyCancelledError handler, not a [FAIL]), PR-002 (E-06 git-init timing decided: validate/record intent in interview, materialize after final Yes), PR-003 (E-04 cross-ref) fixed in place; OQ-01 resolved (no speculative rollback). review-finalize lint conforming.
-- 2026-08-20 approved (maintainer, human): cleared for execution.
-- 2026-08-20 executed (agy gemini exec + opencode independent validation): E-01..E-07 implemented in commit 48a727c; V-01..V-07 independently verified (persist moved after final gate; ctrl-c -> PolicyCancelledError distinct [SKIP] handler; companion preflight/defer; visibility prompt names repo; uninstall footprint broadened; spec synced). Full serial suite 1253 passed, 1 skipped; sanitize clean; attention valid. agy reported status ERROR (known false-error uhbdt1, view_file wrong-path) but work committed cleanly; validated against actual repo state.
+## Scope
+
+`agent_workflows/install_wizard.py` (interview -> pure data-collection; ctrl-c aborts; companion validation via the existing `storage.validate_companion_preflight`/`materialize_companion_storage`; path-in-prompt) + `agent_workflows/cli.py` (`_run_install` ordering so `persist_project_policy` runs only after ONE final Yes-default gate; honest abort message; `_run_uninstall` footprint detection) + the spec + regression tests. Does NOT redesign presets/placements, storage backends, or the companion attach/detach verbs (only wires the wizard into existing helpers).
 
 ## Goal
 
-Make `aw install` atomic and honest: the interactive interview collects all choices and writes NOTHING to disk until a single final confirmation (defaulting Yes after a completed interview); CTRL-C at any prompt aborts the whole install cleanly with nothing written; a companion path is validated (and offered creation/git-init) instead of silently accepted; prompts name the specific repo; the abort message never claims "nothing changed" when files were written; and `aw uninstall` recognizes and can clean a partial/aborted `.aw/` footprint. Bring the code into conformance with spec `20260809-2211-01`.
+Make `aw install` atomic and honest: the interactive interview collects all choices and writes NOTHING to disk until a single final confirmation (defaulting Yes after a completed interview); CTRL-C at any prompt aborts the whole install cleanly with nothing written; a companion path is validated (and offered creation/git-init) instead of silently accepted; prompts name the specific repo; the abort message never claims "nothing changed" when files were written; and `aw uninstall` recognizes and can clean a partial/aborted `.aw/` footprint. Bring the code into conformance with spec `20260809-kso0s4-01`.
 
 ## Detailed Implementation Checklist (TODO)
 
@@ -64,14 +59,14 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
 
 ### Task group 4: uninstall sees a partial footprint (defect #6) + tests + spec
 
-- [x] E-07 Broaden uninstall detection AND add regression tests + spec sync. (a) In `cli.py:_run_uninstall` (detection at cli.py:2588-2591 currently checks ONLY `.aw/system/workflows` OR `.agents/workflows`), also treat a repo as "has an AW footprint to remove" when other owned `.aw/` artifacts exist (e.g. `.aw/config/`, `.aw/state/`, `.aw/records/` created by a partial/aborted install), so uninstall can clean them and never falsely says "framework not installed" while `.aw/` exists; keep it scoped to AW-owned paths (do not remove user content). (b) Add regression tests: `tests/test_install_wizard.py` / `tests/test_cli.py` - a CTRL-C at the preset prompt writes ZERO files (assert target dir unchanged / no `.aw/`); a declined final gate writes zero files; the final gate defaults Yes on empty input in an interactive stub; the visibility prompt contains the repo path; a nonexistent companion is not silently accepted (preflight invoked); `tests/test_cli.py` - `aw uninstall` on a config/state-only `.aw/` footprint detects + removes it (no false "not installed"). (c) Sync spec `20260809-2211-01`: state explicitly that the interactive installer performs NO filesystem/Git writes before the final confirmation and that companion selection is validated + may be initialized only on confirmation (align prose with L33/334/364 and §14). Run the FULL serial suite (`python3 -m pytest -p no:xdist`) and paste the tail.
+- [x] E-07 Broaden uninstall detection AND add regression tests + spec sync. (a) In `cli.py:_run_uninstall` (detection at cli.py:2588-2591 currently checks ONLY `.aw/system/workflows` OR `.agents/workflows`), also treat a repo as "has an AW footprint to remove" when other owned `.aw/` artifacts exist (e.g. `.aw/config/`, `.aw/state/`, `.aw/records/` created by a partial/aborted install), so uninstall can clean them and never falsely says "framework not installed" while `.aw/` exists; keep it scoped to AW-owned paths (do not remove user content). (b) Add regression tests: `tests/test_install_wizard.py` / `tests/test_cli.py` - a CTRL-C at the preset prompt writes ZERO files (assert target dir unchanged / no `.aw/`); a declined final gate writes zero files; the final gate defaults Yes on empty input in an interactive stub; the visibility prompt contains the repo path; a nonexistent companion is not silently accepted (preflight invoked); `tests/test_cli.py` - `aw uninstall` on a config/state-only `.aw/` footprint detects + removes it (no false "not installed"). (c) Sync spec `20260809-kso0s4-01`: state explicitly that the interactive installer performs NO filesystem/Git writes before the final confirmation and that companion selection is validated + may be initialized only on confirmation (align prose with L33/334/364 and §14). Run the FULL serial suite (`python3 -m pytest -p no:xdist`) and paste the tail.
   - Depends on: E-01,E-02,E-03,E-04,E-05,E-06
   - Expected outcome: uninstall cleans a partial footprint; all new regression tests pass; spec updated; full serial suite green.
   - Execution state: performed
 
 ## Project conventions discovered (Step 0)
 
-- Governing spec `20260809-2211-01`: L33/364 "fail before writes when required choices are missing"/"MUST fail before writes ... MUST NOT silently select a publication or privacy policy"; L334 "a final review and confirmation"; §14 (L507-519) companion + home Git safety, L177 "AW MAY initialize a local Git repository only with confirmation".
+- Governing spec `20260809-kso0s4-01`: L33/364 "fail before writes when required choices are missing"/"MUST fail before writes ... MUST NOT silently select a publication or privacy policy"; L334 "a final review and confirmation"; §14 (L507-519) companion + home Git safety, L177 "AW MAY initialize a local Git repository only with confirmation".
 - The write ordering bug: `cli.py:_run_install` calls `persist_project_policy` (cli.py:2370) BEFORE the final `_confirm` install gate (cli.py:2386); `persist_project_policy` (install_wizard.py:754-798) creates `.aw/config/{project,local}.json` + `.aw/state/durable/`.
 - Every wizard prompt currently does `except (EOFError, KeyboardInterrupt): <default>` (install_wizard.py:635/660/683/699/716/745), so CTRL-C advances with the default instead of aborting; the final confirm coerces CTRL-C to "y" and proceeds. `PolicyCancelledError` (install_wizard.py:67) already exists and is caught as a `PolicyError` in `_run_install` (cli.py:2355).
 - A full companion-safety API ALREADY EXISTS and is unused by the wizard: `storage.validate_companion_preflight` (storage.py:409, checks traversal/nesting/identity/registry/dirty), `materialize_companion_storage` (:527), `create_companion_identity` (:320), `attach_companion` (:610). Reuse, do not reinvent.
@@ -119,7 +114,7 @@ New/updated tests in `tests/test_install_wizard.py` + `tests/test_cli.py`: (1) C
 
 ## Spec / documentation sync
 
-Update `.aw/records/specs/20260809-2211-01-aw-project-layout-storage-wizard-and-state.spec.md`: state explicitly that the interactive installer performs NO filesystem/Git writes before the single final confirmation, CTRL-C aborts with nothing written, and companion selection is validated (and initialized only on confirmation) per §14 (E-07). Keep the tracking intent single-sourced in the spec.
+Update `.aw/records/specs/20260809-kso0s4-01-kso0s4-aw-project-layout-storage-wizard-and-state.spec.md`: state explicitly that the interactive installer performs NO filesystem/Git writes before the single final confirmation, CTRL-C aborts with nothing written, and companion selection is validated (and initialized only on confirmation) per §14 (E-07). Keep the tracking intent single-sourced in the spec.
 
 ## Open questions
 
@@ -165,8 +160,8 @@ Validation-state rule: inspect evidence in a separate pass. Do not mark a `V-*` 
   - Result: pass
 
 - [x] V-07 validates E-07
-  - Required evidence: `aw uninstall` on a repo whose `.aw/` has only config/state (no `.aw/system/workflows`) detects the footprint and removes AW-owned artifacts (no false "framework not installed"); spec `20260809-2211-01` updated with the no-writes-before-confirm + companion-validation statements; `python3 -m pytest -p no:xdist` full serial suite tail pasted, green.
-  - Observed evidence: `test_uninstall_partial_footprint_detected_and_removed` passed; INDEPENDENT opencode verification: `_run_uninstall` footprint check (cli.py:2657-2665) now also matches `.aw/config`, `.aw/state`, `.aw/records`, `.aw/system`, and any `.aw/` (not just `.aw/system/workflows`); spec `20260809-2211-01` diff confirmed (L334 "single final review"+"zero filesystem or Git writes before the single final confirmation"+CTRL-C-aborts; §14 companion preflight/confirm-before-init/defer-to-atomic + decline-with-instructions). INDEPENDENT FULL serial suite run by opencode: `python3 -m pytest -p no:xdist` => `1253 passed, 1 skipped in 240.92s (0:04:00)`; `aw sanitize --agent` rc=0; `aw attention --check` valid. All V-01..V-07 re-verified against actual repo state (agy reported status ERROR - known false-error uhbdt1, view_file on a wrong artifact path - but work committed cleanly in 48a727c).
+  - Required evidence: `aw uninstall` on a repo whose `.aw/` has only config/state (no `.aw/system/workflows`) detects the footprint and removes AW-owned artifacts (no false "framework not installed"); spec `20260809-kso0s4-01` updated with the no-writes-before-confirm + companion-validation statements; `python3 -m pytest -p no:xdist` full serial suite tail pasted, green.
+  - Observed evidence: `test_uninstall_partial_footprint_detected_and_removed` passed; INDEPENDENT opencode verification: `_run_uninstall` footprint check (cli.py:2657-2665) now also matches `.aw/config`, `.aw/state`, `.aw/records`, `.aw/system`, and any `.aw/` (not just `.aw/system/workflows`); spec `20260809-kso0s4-01` diff confirmed (L334 "single final review"+"zero filesystem or Git writes before the single final confirmation"+CTRL-C-aborts; §14 companion preflight/confirm-before-init/defer-to-atomic + decline-with-instructions). INDEPENDENT FULL serial suite run by opencode: `python3 -m pytest -p no:xdist` => `1253 passed, 1 skipped in 240.92s (0:04:00)`; `aw sanitize --agent` rc=0; `aw attention --check` valid. All V-01..V-07 re-verified against actual repo state (agy reported status ERROR - known false-error uhbdt1, view_file on a wrong artifact path - but work committed cleanly in 48a727c).
   - Result: pass
 
 ## Approval and execution gate

@@ -1,21 +1,16 @@
 ---
 id: 3nlmug
-created: 20260826
-set: awrunverify
-order: 00
-topic: [runner, run-and-verify, dependencies, prompt-provenance, spec-25kzda]
-model:
-kind: research-prompt
-outcome: adopted
-summary: The two-pass frontier-model design prompts (initial checking-spec + addendum + revision followup) that produced spec 25kzda's aw-run deterministic run-and-verify design
-consumed-by: [25kzda]
 ---
-
+<!-- aw-managed: metadata lives in .aw/records/meta/3nlmug.jsonl; use `aw show 3nlmug`; agents read .aw/AGENT_QUICKSTART.md -->
 # Provenance: the design prompts that produced spec 25kzda
 
 Captured for durability (previously loose in tmp/). These are the actual prompts handed to a frontier model, in sequence, whose output became `.aw/records/specs/approved/20260826-25kzda-01-25kzda-aw-run-deterministic-run-and-verify.spec.md` (id 25kzda). Kept so the spec's design has traceable provenance: what was asked, in what order, and why. Three phases: (1) the initial checking-spec design prompt; (2) an addendum adding context mid-run; (3) a revision followup folding in four accepted pushbacks + the new dependency-enforcement mechanism. The model's design output itself is NOT reproduced here (it lives in the spec); this doc is the QUESTION provenance, not the answer.
 
 ---
+
+## Summary
+
+The two-pass frontier-model design prompts (initial checking-spec + addendum + revision followup) that produced spec 25kzda's aw-run deterministic run-and-verify design
 
 ## Phase 1 - initial checking-spec design prompt
 

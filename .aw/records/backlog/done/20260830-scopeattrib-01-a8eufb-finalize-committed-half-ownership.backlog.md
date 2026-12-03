@@ -1,16 +1,8 @@
-- Id: a8eufb
-- Status: done
-- Blocks-Release: next
-- Set: scopeattrib
-- Priority: medium
-- Work-Kind: bug
-- Summary: finalize still demands a scope reason for a CONCURRENT agent's COMMITTED out-of-scope path (the committed half of the shared-checkout attribution defect)
-
-## Workflow history
-- 2026-09-22 set (aw backlog): closed by aw oc run: IPD wao266 executed (every IPD carrier is executed and this run executed .aw/records/plans/executed/20260908-runtrailwire-01-wao266-wire-the-run-ownership-trailers-the-runner-already-writes-no.ipd.md); evidence .aw/records/plans/executed/20260908-runtrailwire-01-wao266-wire-the-run-ownership-trailers-the-runner-already-writes-no.ipd.md
-- 2026-09-08 graduated (aw set): Graduated to plan wao266 (runtrailwire-01), NARROWED TO STEP (1) ONLY. Step (2) is ALREADY DONE: commit_backlog_close (oc_runipd.py:1331) holds the only offer_commit call in either runner (:1405) and agy_runipd.py IMPORTS it (:320), calling the shared process_backlog_close (:3907), so one call site serves both hosts and a second would regress the rununify extraction. Step (3) is OWNED by APPROVED plan h9cn0y, whose review F-13/F-14 independently reached this item's conclusion (authorship cannot partition actors, the run record is unreachable from finalize, so trailers are the ONLY identified attribution channel) and which explicitly defers trailers to a later plan naming a8eufb; re-graduating it would re-implement declared work, and h9cn0y also owns inverting the characterization test. The sequencing warning has weakened: 18 pending plans declare a runner file (not 21), four of seven lanectn children have EXECUTED, and the 'cheaper path already queued' is now the DEFAULT (isolate_worktree defaults True, oc_runipd.py:7661-7665). The plan adds a WRITER only, no reader, and does not bind RUN-COMMIT-CONTENTS/RUN-COMMIT-GATEWAY. Blocks-Release: next inherited.
-- 2026-09-03 set (aw backlog): RECLASSIFIED followup -> bug AND GATED, maintainer ruling 2026-09-03. Each of these three describes shipped behavior that does not match what the product claims, so under the all-bugs-block-release rule they are bugs, and the 'followup' label was the reason the 2026-09-03 gating audit skipped them. Work-Kind edited directly because 'aw backlog set' has no --work-kind flag (its 'aw ipd set' twin does); that tooling gap is filed separately.
-
+---
+id: a8eufb
+status: done
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/a8eufb.jsonl; use `aw show a8eufb`; agents read .aw/AGENT_QUICKSTART.md -->
 PARTIAL OBSOLESCENCE RECORDED 2026-09-08 AT GRADUATION. Graduated to plan `wao266` (`runtrailwire-01`),
 NARROWED TO STEP (1) ONLY of the three-step plan in the staleness correction below. Read this before
 acting on those steps, because two of the three are dead or owned elsewhere.
@@ -57,6 +49,10 @@ WHY IT WAS NOT FIXED IN lbgzxg: the committed half has no usable ownership signa
 - Git authorship CANNOT discriminate: every agent in this shared checkout commits under a single user.name/user.email, so an `%an` filter would look like a fix and do nothing. The pinning test `test_committed_half_of_a_coworker_is_STILL_refused_documented_limitation` in tests/test_finalize_scope_ownership.py constructs the co-worker commit under the SAME identity precisely so a future implementer cannot reach for %an and believe it works.
 - Filtering by "commits whose message names this plan id" is prose-matching of the kind `97df1z` replaces with a structured field, so it is not acceptable either.
 - A real fix needs a durable per-path or per-commit ownership record. lbgzxg's F5 eliminated the existing candidates by measurement: the begin receipt carries no per-path ownership (keys are actor, base_head, kind, plan_content_digest, plan_id, plan_path, pre_execution, requirement_digest, schema_version, scope_paths, timestamp), and `worktree_lease.LeaseTable` is an in-memory allocator structure, not a durable registry finalize can read.
+
+## Summary
+
+finalize still demands a scope reason for a CONCURRENT agent's COMMITTED out-of-scope path (the committed half of the shared-checkout attribution defect)
 
 ## STALENESS CORRECTION 2026-09-03: the ownership record now EXISTS, but nothing writes it
 

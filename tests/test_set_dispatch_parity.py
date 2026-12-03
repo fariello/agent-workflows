@@ -38,8 +38,7 @@ from unittest.mock import patch
 
 from agent_workflows import artifact_meta as _meta
 from agent_workflows import backlog, cli, runner_shared, specs, status_set
-from tests import support
-from tests.record_builder import RecordBuilder, assert_field
+from tests.record_builder import RecordBuilder, assert_field, assert_no_field
 
 # =============================================================================
 # NORMALIZATION HELPERS (E-01)
@@ -103,7 +102,6 @@ def _write_conforming_plan(
 ) -> Path:
     plan_dir = repo / ".aw" / "records" / "plans" / "pending"
     plan_dir.mkdir(parents=True, exist_ok=True)
-    p = plan_dir / f"20260901-{set_id}-01-{id6}-plan.ipd.md"
     body = (
         "## Goal\n"
         f"Goal {id6}.\n\n"
@@ -138,8 +136,8 @@ def _write_conforming_plan(
         "- Size assessment: standard\n"
         "- Cohesion rationale: not required\n"
     )
-    p.write_text(
-        RecordBuilder().plan(
+    return Path(
+        RecordBuilder(repo).plan(
             id6=id6,
             kind="child",
             title=f"Plan {id6}",
@@ -147,6 +145,7 @@ def _write_conforming_plan(
             when="2026-09-01",
             set_name=set_id,
             order=1,
+            slug="plan",
             status="to-review",
             work_kind="chore",
             priority="medium",
@@ -156,11 +155,8 @@ def _write_conforming_plan(
             history=["- 2026-09-01 to-review (test): created"],
             body=body,
             raw_fields={"Concern": "Test concern.", "Scope": "Test scope."},
-            text_only=True,
-        ),
-        encoding="utf-8",
+        )
     )
-    return p
 
 
 def _setup_repo(root: Path) -> Path:
@@ -168,6 +164,7 @@ def _setup_repo(root: Path) -> Path:
     _git(root, "init")
     _git(root, "config", "user.name", "Parity Tester")
     _git(root, "config", "user.email", "parity@example.com")
+    (root / ".gitignore").write_text(".aw/state/\n", encoding="utf-8")
 
     for sub in ("open", "parked", "graduated", "done", "blocked"):
         (root / ".aw" / "records" / "backlog" / sub).mkdir(parents=True, exist_ok=True)
@@ -187,22 +184,14 @@ def _setup_repo(root: Path) -> Path:
     (root / ".aw" / "records" / "plans" / "pending").mkdir(parents=True, exist_ok=True)
 
     # Planned release for release-gate checks
-    rel = (
-        root
-        / ".aw"
-        / "records"
-        / "releases"
-        / "20260901-rel001-01-rel001-v1.release.md"
-    )
-    rel.write_text(
-        RecordBuilder().release(
-            version="1.0.0",
-            id6="rel001",
-            status="planned",
-            summary="Test release",
-            text_only=True,
-        ),
-        encoding="utf-8",
+    RecordBuilder(root).release(
+        version="1.0.0",
+        when="2026-09-01",
+        order=1,
+        slug="v1",
+        id6="rel001",
+        status="planned",
+        summary="Test release",
     )
 
     # Conforming plan for graduation checks
@@ -226,19 +215,13 @@ def _create_backlog_item(
     gate_ref: str | None = None,
     prior_history: list[str] | None = None,
 ) -> Path:
-    p = (
-        repo
-        / ".aw"
-        / "records"
-        / "backlog"
-        / status
-        / f"20260928-{set_id}-01-{item_id}-test.backlog.md"
-    )
-    p.write_text(
-        RecordBuilder().backlog(
+    return Path(
+        RecordBuilder(repo).backlog(
             id6=item_id,
             status=status,
             set_name=set_id,
+            order=1,
+            slug="test",
             priority=priority,
             work_kind=work_kind,
             summary="Parity test item",
@@ -251,11 +234,8 @@ def _create_backlog_item(
                 if prior_history is not None
                 else ["- 2026-09-28 created (tester): initial"]
             ),
-            text_only=True,
-        ),
-        encoding="utf-8",
+        )
     )
-    return p
 
 
 def _find_backlog_item(repo: Path, item_id: str) -> Path:
@@ -281,20 +261,14 @@ def _create_spec(
     gate_ref: str | None = None,
     prior_history: list[str] | None = None,
 ) -> Path:
-    p = (
-        repo
-        / ".aw"
-        / "records"
-        / "specs"
-        / status
-        / f"20261001-{set_id}-01-{spec_id}-test.spec.md"
-    )
-    p.write_text(
-        RecordBuilder().spec(
+    return Path(
+        RecordBuilder(repo).spec(
             id6=spec_id,
             title=f"Parity Spec {spec_id}",
             status=status,
             set_name=set_id,
+            order=1,
+            slug="test",
             when="2026-10-01",
             work_kind=work_kind,
             priority=priority,
@@ -307,12 +281,8 @@ def _create_spec(
                 else ["- 2026-10-01 created (tester): initial"]
             ),
             body="",
-            raw_fields={"Scope": "Parity testing"},
-            text_only=True,
-        ),
-        encoding="utf-8",
+        )
     )
-    return p
 
 
 def _find_spec(repo: Path, spec_id: str) -> Path:
@@ -470,7 +440,7 @@ class TestBacklogSetDispatchParity(unittest.TestCase):
                     gate_kind="artifact",
                     gate_ref="records/specs/draft/sp0001.spec.md",
                 )
-                self.assertIn("Gate-Kind: artifact", item.read_text(encoding="utf-8"))
+                assert_field(item, "gate_kind", "artifact")
                 out, err = io.StringIO(), io.StringIO()
                 with redirect_stdout(out), redirect_stderr(err):
                     if spelling == "status":
@@ -506,10 +476,9 @@ class TestBacklogSetDispatchParity(unittest.TestCase):
                         )
                 self.assertEqual(rc, 0)
                 moved = _find_backlog_item(repo, "bk0001")
-                text = moved.read_text(encoding="utf-8")
                 assert_field(moved, "status", "open")
-                self.assertNotIn("Gate-Kind", text)
-                self.assertNotIn("Gate-Ref", text)
+                assert_no_field(moved, "gate_kind")
+                assert_no_field(moved, "gate_ref")
 
     def test_backlog_release_gate_close_predicate_refusal_agreement(self) -> None:
         """Both spellings refuse illegitimate close of release-gated item with exit 1."""
@@ -576,7 +545,7 @@ class TestBacklogSetDispatchParity(unittest.TestCase):
                     item_id="bk0001",
                     blocks_release=None,
                 )
-                self.assertNotIn("Blocks-Release", item.read_text(encoding="utf-8"))
+                assert_no_field(item, "blocks_release")
                 out, err = io.StringIO(), io.StringIO()
                 with redirect_stdout(out), redirect_stderr(err):
                     if spelling == "status":
@@ -663,9 +632,7 @@ class TestBacklogSetDispatchParity(unittest.TestCase):
                         )
                 self.assertEqual(rc, 0)
                 moved = _find_backlog_item(repo, "bk0001")
-                self.assertIn(
-                    "- Blocks-Release: rel001", moved.read_text(encoding="utf-8")
-                )
+                assert_field(moved, "blocks_release", "rel001")
 
                 # Clear gate with '-'
                 out, err = io.StringIO(), io.StringIO()
@@ -707,9 +674,7 @@ class TestBacklogSetDispatchParity(unittest.TestCase):
                         )
                 self.assertEqual(rc, 0)
                 moved_after = _find_backlog_item(repo, "bk0001")
-                self.assertNotIn(
-                    "Blocks-Release", moved_after.read_text(encoding="utf-8")
-                )
+                assert_no_field(moved_after, "blocks_release")
 
     def test_backlog_graduated_to_canonicalization_agreement(self) -> None:
         """Both spellings set --graduated-to on transition to graduated."""
@@ -830,6 +795,8 @@ class TestBacklogSetDispatchParity(unittest.TestCase):
                 item = _create_backlog_item(
                     repo, status="open", item_id="bk0001", prior_history=priors
                 )
+                ctx = _meta.legacy_context(repo)
+                before_events = _meta.history("bk0001", project_context=ctx)
                 out, err = io.StringIO(), io.StringIO()
                 with redirect_stdout(out), redirect_stderr(err):
                     if spelling == "status":
@@ -864,13 +831,13 @@ class TestBacklogSetDispatchParity(unittest.TestCase):
                             ]
                         )
                 self.assertEqual(rc, 0)
-                moved = _find_backlog_item(repo, "bk0001")
-                after_lines = _meta.history_records(
-                    moved.read_text(encoding="utf-8")
-                ).records
-                self.assertEqual(len(after_lines), 4)
-                self.assertIn("fourth record", after_lines[0])
-                self.assertEqual(after_lines[1:], priors)
+                after_events = _meta.history("bk0001", project_context=ctx)
+                self.assertEqual(len(after_events), len(before_events) + 1)
+                self.assertEqual(after_events[:-1], before_events)
+                self.assertEqual(after_events[-1].get("op"), "transition")
+                self.assertIn(
+                    "fourth record", str(after_events[-1].get("message") or "")
+                )
 
     def test_backlog_number_of_records_appended_agreement(self) -> None:
         """Both spellings append exactly one record on a genuine status transition."""
@@ -878,9 +845,8 @@ class TestBacklogSetDispatchParity(unittest.TestCase):
             with tempfile.TemporaryDirectory() as tmp:
                 repo = _setup_repo(Path(tmp))
                 item = _create_backlog_item(repo, status="open", item_id="bk0001")
-                before_count = len(
-                    _meta.history_records(item.read_text(encoding="utf-8")).records
-                )
+                ctx = _meta.legacy_context(repo)
+                before_count = len(_meta.history("bk0001", project_context=ctx))
                 out, err = io.StringIO(), io.StringIO()
                 with redirect_stdout(out), redirect_stderr(err):
                     if spelling == "status":
@@ -915,10 +881,7 @@ class TestBacklogSetDispatchParity(unittest.TestCase):
                             ]
                         )
                 self.assertEqual(rc, 0)
-                moved = _find_backlog_item(repo, "bk0001")
-                after_count = len(
-                    _meta.history_records(moved.read_text(encoding="utf-8")).records
-                )
+                after_count = len(_meta.history("bk0001", project_context=ctx))
                 self.assertEqual(after_count, before_count + 1)
 
     def test_backlog_unsafe_descriptive_newline_refusal_agreement(self) -> None:
@@ -1720,9 +1683,7 @@ class TestSpecsSetDispatchParity(unittest.TestCase):
                 self.assertEqual(rc, 0)
                 spec_after = _find_spec(repo, "sp0001")
                 self.assertEqual(spec_after.parent.name, "approved")
-                self.assertIn(
-                    "- Status: approved", spec_after.read_text(encoding="utf-8")
-                )
+                assert_field(spec_after, "status", "approved")
 
     def test_specs_blocks_release_set_and_cleared_agreement(self) -> None:
         """Both spellings support setting and clearing --blocks-release on specs."""
@@ -1773,9 +1734,7 @@ class TestSpecsSetDispatchParity(unittest.TestCase):
                         )
                 self.assertEqual(rc, 0)
                 moved = _find_spec(repo, "sp0001")
-                self.assertIn(
-                    "- Blocks-Release: rel001", moved.read_text(encoding="utf-8")
-                )
+                assert_field(moved, "blocks_release", "rel001")
 
                 # Clear gate
                 out, err = io.StringIO(), io.StringIO()
@@ -1817,9 +1776,7 @@ class TestSpecsSetDispatchParity(unittest.TestCase):
                         )
                 self.assertEqual(rc, 0)
                 moved_after = _find_spec(repo, "sp0001")
-                self.assertNotIn(
-                    "Blocks-Release", moved_after.read_text(encoding="utf-8")
-                )
+                assert_no_field(moved_after, "blocks_release")
 
     def test_specs_graduated_to_agreement(self) -> None:
         """Both spellings write --graduated-to on specs."""
@@ -1866,9 +1823,7 @@ class TestSpecsSetDispatchParity(unittest.TestCase):
                         )
                 self.assertEqual(rc, 0)
                 moved = _find_spec(repo, "sp0001")
-                self.assertIn(
-                    "- Graduated-To: pl0001", moved.read_text(encoding="utf-8")
-                )
+                assert_field(moved, "graduated_to", "pl0001")
 
     def test_specs_prior_history_preservation_agreement(self) -> None:
         """Both spellings preserve prior history records on specs verbatim."""
@@ -1882,6 +1837,8 @@ class TestSpecsSetDispatchParity(unittest.TestCase):
                 spec = _create_spec(
                     repo, status="draft", spec_id="sp0001", prior_history=priors
                 )
+                ctx = _meta.legacy_context(repo)
+                before_events = _meta.history("sp0001", project_context=ctx)
                 out, err = io.StringIO(), io.StringIO()
                 with redirect_stdout(out), redirect_stderr(err):
                     if spelling == "status":
@@ -1916,13 +1873,11 @@ class TestSpecsSetDispatchParity(unittest.TestCase):
                             ]
                         )
                 self.assertEqual(rc, 0)
-                moved = _find_spec(repo, "sp0001")
-                after_lines = _meta.history_records(
-                    moved.read_text(encoding="utf-8")
-                ).records
-                self.assertEqual(len(after_lines), 3)
-                self.assertIn("third note", after_lines[0])
-                self.assertEqual(after_lines[1:], priors)
+                after_events = _meta.history("sp0001", project_context=ctx)
+                self.assertEqual(len(after_events), len(before_events) + 1)
+                self.assertEqual(after_events[:-1], before_events)
+                self.assertEqual(after_events[-1].get("op"), "transition")
+                self.assertIn("third note", str(after_events[-1].get("message") or ""))
 
 
 # =============================================================================
@@ -1938,18 +1893,13 @@ class TestSetDispatchExpectedDifferences(unittest.TestCase):
     """
 
     def test_backlog_sidecar_append_expected_difference(self) -> None:
-        """Axis (d): aw backlog set --status appends to history.jsonl; positional appends none.
-
-        Owning artifact: spec wy9aru Section 4.3 (ratified in OQ-1: keep sidecar, type-conditional).
-        Canonical side: shared engine (status_set) will append sidecar record after durable write.
-        Child that flips it: child 05 (vhiqo6) migrates backlog.run_set to status_set.
-        """
-        # --status spelling writes sidecar
+        """Axis (d): both spellings append transition events to per-artifact meta/<id6>.jsonl (spec 4sd62s 4.1)."""
+        # --status spelling appends to meta/bk0001.jsonl
         with tempfile.TemporaryDirectory() as tmp:
             repo = _setup_repo(Path(tmp))
             item = _create_backlog_item(repo, status="open", item_id="bk0001")
-            sidecar = repo / ".aw" / "records" / "history.jsonl"
-            self.assertFalse(sidecar.exists())
+            ctx = _meta.legacy_context(repo)
+            before_count = len(_meta.history("bk0001", project_context=ctx))
 
             out, err = io.StringIO(), io.StringIO()
             with redirect_stdout(out), redirect_stderr(err):
@@ -1969,17 +1919,16 @@ class TestSetDispatchExpectedDifferences(unittest.TestCase):
                     ]
                 )
             self.assertEqual(rc, 0)
-            self.assertTrue(
-                sidecar.exists(), "--status spelling MUST append to history.jsonl"
-            )
-            self.assertGreater(sidecar.stat().st_size, 0)
+            after_events = _meta.history("bk0001", project_context=ctx)
+            self.assertEqual(len(after_events), before_count + 1)
+            self.assertEqual(after_events[-1].get("op"), "transition")
 
-        # positional spelling ALSO writes sidecar (flipped by child 05 vhiqo6)
+        # positional spelling ALSO appends to meta/bk0001.jsonl
         with tempfile.TemporaryDirectory() as tmp:
             repo = _setup_repo(Path(tmp))
             item = _create_backlog_item(repo, status="open", item_id="bk0001")
-            sidecar = repo / ".aw" / "records" / "history.jsonl"
-            self.assertFalse(sidecar.exists())
+            ctx = _meta.legacy_context(repo)
+            before_count = len(_meta.history("bk0001", project_context=ctx))
 
             out, err = io.StringIO(), io.StringIO()
             with redirect_stdout(out), redirect_stderr(err):
@@ -1998,10 +1947,9 @@ class TestSetDispatchExpectedDifferences(unittest.TestCase):
                     ]
                 )
             self.assertEqual(rc, 0)
-            self.assertTrue(
-                sidecar.exists(), "positional spelling appends sidecar record"
-            )
-            self.assertGreater(sidecar.stat().st_size, 0)
+            after_events = _meta.history("bk0001", project_context=ctx)
+            self.assertEqual(len(after_events), before_count + 1)
+            self.assertEqual(after_events[-1].get("op"), "transition")
 
     def test_backlog_setid_multi_selector_expected_difference(self) -> None:
         """Axis (e): setid selector moves one item under --status, both items under positional.
@@ -2247,24 +2195,45 @@ class TestSetEntryConvergence(unittest.TestCase):
         if not p.exists():
             return ""
         text = p.read_text(encoding="utf-8")
-        if "## Workflow history" not in text:
+        mirror = _meta.parse_artifact_mirror(text)
+        id6 = str(mirror.get("id") or "")
+        if not id6:
             return ""
-        after = support.final_section(text, "## Workflow history", next_marker="## ")
-        for line in after.splitlines():
-            line = line.strip()
-            if line.startswith("- "):
-                return line
-        return ""
+        repo = next(
+            (anc for anc in p.resolve().parents if (anc / ".aw").is_dir()), None
+        )
+        if repo is None:
+            return ""
+        events = _meta.history(id6, project_context=_meta.legacy_context(repo))
+        transitions = [ev for ev in events if ev.get("op") == "transition"]
+        if not transitions:
+            return ""
+        ev = transitions[-1]
+        day = str(ev.get("at") or "")[:10]
+        to_st = str(ev.get("to") or "")
+        actor = ev.get("actor") or {}
+        tool = (
+            str(actor.get("tool") or actor.get("name") or "")
+            if isinstance(actor, dict)
+            else str(actor)
+        )
+        msg = str(ev.get("message") or "")
+        return f"- {day} {to_st} ({tool}): {msg}"
 
     def _get_sidecar_records(self, repo: Path) -> list[str]:
-        sc = repo / ".aw" / "records" / "history.jsonl"
-        if not sc.exists():
+        meta_dir = repo / ".aw" / "records" / "meta"
+        if not meta_dir.is_dir():
             return []
-        return [
-            line.strip()
-            for line in sc.read_text(encoding="utf-8").splitlines()
-            if line.strip()
-        ]
+        ctx = _meta.legacy_context(repo)
+        out: list[str] = []
+        for log_file in sorted(meta_dir.glob("*.jsonl")):
+            id6 = log_file.stem
+            for ev in _meta.history(id6, project_context=ctx):
+                if ev.get("op") == "transition":
+                    out.append(
+                        f"{id6}:{ev.get('from')}->{ev.get('to')}:{ev.get('message') or ''}"
+                    )
+        return out
 
     # -------------------------------------------------------------------------
     # Case (1): The property itself (mock wrapper on backlog.run_set / specs.run_set)
@@ -2728,8 +2697,8 @@ class TestSetEntryConvergence(unittest.TestCase):
 
             sc_f = self._get_sidecar_records(repo_f)
             sc_p = self._get_sidecar_records(repo_p)
-            self.assertEqual(sc_f, [])
-            self.assertEqual(sc_p, [])
+            self.assertEqual(sc_f, sc_p)
+            self.assertEqual(len(sc_f), 1)
 
         # Specs (converged F-06)
         with (

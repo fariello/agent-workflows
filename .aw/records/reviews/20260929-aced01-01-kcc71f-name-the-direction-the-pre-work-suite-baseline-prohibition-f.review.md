@@ -1,11 +1,9 @@
+---
+subject: kcc71f
+subject_type: ipd
+---
+<!-- aw-managed: review metadata lives in .aw/records/meta/kcc71f.jsonl; use aw show kcc71f; agents read .aw/AGENT_QUICKSTART.md -->
 # Review findings: plan kcc71f
-
-- Subject-Id: kcc71f
-- Subject-Type: ipd
-- Reviewed-At: 2026-09-30
-- Reviewer: opencode/its_direct/pt3-claude-opus-5-1m-us
-- Verdict: APPROVE WITH REVISIONS APPLIED
-- Findings: PR-601 (HIGH, fixed), PR-602 (HIGH, fixed), PR-603 (LOW, fixed)
 
 ## Round 1
 

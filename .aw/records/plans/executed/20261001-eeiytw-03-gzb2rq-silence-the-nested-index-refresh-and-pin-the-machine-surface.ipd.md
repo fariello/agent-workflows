@@ -1,31 +1,17 @@
+---
+id: gzb2rq
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/gzb2rq.jsonl; use `aw show gzb2rq`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Silence the nested index refresh and tighten the rename and group machine assertions
 
-- Date: 2026-10-01
-- Kind: child
-- Concern: `plans_refs.apply_renames` and `research_refs` each regenerate their manifest through a nested `plans_index.run_index` / `research_index.run_index` call that passes NO `quiet` key, so the regeneration announces itself on the OUTER command's stdout: `wrote        .aw/records/plans/INDEX.json, INDEX.md (1 plans)`. Measured at HEAD, this is the SECOND line of `aw rename plans --apply --json` stdout. Every other nested caller of the same function passes `quiet=True` and is therefore silent (`status_set._auto_index_types`, two in `artifact_rename`, and three more in `ipd_lifecycle`, `artifact_adopt` and `research_cmd`), so these two are the outliers, not the convention. `docs/cli-output-contract.md` Section 7 reserves stdout for structured results and Section 11.2 states "Progress cues MUST NEVER be written to `stdout`"; a nested regeneration's outcome line is exactly such a cue. Until it is gone, `json.loads(stdout)` cannot succeed on the `plans` or `research` paths even once Order 02 emits a correct payload.
-- Scope: Pass `quiet=True` at the two nested `run_index` call sites that omit it, carry the regeneration into the structured payload as a `Change` rather than dropping the information, and TIGHTEN Order 02's parseability assertions for the `plans` and `research` types from payload-recoverability to strict `json.loads(stdout)`. EXCLUDES: changing `plans_index.run_index` or `research_index.run_index` themselves, changing `aw index <type>`'s own output, and the `--check` branch of either (which `wgp0g3` already addressed for a different caller).
-- Scope-Paths: agent_workflows/plans_refs.py, agent_workflows/research_refs.py, agent_workflows/cli.py, tests/test_rename_group_machine_output.py, tests/test_mutation_result_facts.py
-- Item-Dependencies: executed:vfqjc0
-- Status: executed
-- Readiness: go-pending-approval
-- Work-Kind: bug
-- Priority: low
-- From-Backlog: eeiytw
-- Blocks-Release: next
-- Set: eeiytw
-- Order: 3
-- Highest E allocated: 04
-- Author: opencode its_direct/pt3-claude-opus-5-1m-us
-- Id: gzb2rq
+## Concern
 
-## Workflow history
-- 2026-10-09 executed (aw agy run model=Gemini-3.8-Flash-High): aw agy run self-finalize: gzb2rq verified (set eeiytw, attempt 1).
-- 2026-10-08 approved (aw set): status set to approved
-- 2026-10-07 reviewed (opencode uri/its_direct/pt3-claude-opus-5.5-1m-us): APPROVE WITH REVISIONS APPLIED; PR-301..PR-305 fixed
-- 2026-10-07 to-review (aw set): returned to review: every Set-level check the coverage probe quoted now names its owning child (Order 03 gzb2rq) and the backlog close is the runner's; coverage pass recorded
-- 2026-10-06 draft (aw set): demoted to-review -> draft: returned to authoring by gradcover 52opph: uncovered obligation: Close backlog item eeiytw by making both verbs emit exactly one parseable aw.agent/v1 record
+`plans_refs.apply_renames` and `research_refs` each regenerate their manifest through a nested `plans_index.run_index` / `research_index.run_index` call that passes NO `quiet` key, so the regeneration announces itself on the OUTER command's stdout: `wrote        .aw/records/plans/INDEX.json, INDEX.md (1 plans)`. Measured at HEAD, this is the SECOND line of `aw rename plans --apply --json` stdout. Every other nested caller of the same function passes `quiet=True` and is therefore silent (`status_set._auto_index_types`, two in `artifact_rename`, and three more in `ipd_lifecycle`, `artifact_adopt` and `research_cmd`), so these two are the outliers, not the convention. `docs/cli-output-contract.md` Section 7 reserves stdout for structured results and Section 11.2 states "Progress cues MUST NEVER be written to `stdout`"; a nested regeneration's outcome line is exactly such a cue. Until it is gone, `json.loads(stdout)` cannot succeed on the `plans` or `research` paths even once Order 02 emits a correct payload.
 
-- 2026-10-01 to-review (opencode its_direct/pt3-claude-opus-5-1m-us): Authored from backlog item `eeiytw` as Order 03 of three children, owning the half the item calls "trivially available" plus the assertion tightening that makes the Set's claim true end to end. Every Findings row was MEASURED at HEAD `f824b915f` through the real CLI in throwaway git repos. Authoring found that the `research` path has the SAME un-quieted call, which the item does not mention (F-03).
+## Scope
+
+Pass `quiet=True` at the two nested `run_index` call sites that omit it, carry the regeneration into the structured payload as a `Change` rather than dropping the information, and TIGHTEN Order 02's parseability assertions for the `plans` and `research` types from payload-recoverability to strict `json.loads(stdout)`. EXCLUDES: changing `plans_index.run_index` or `research_index.run_index` themselves, changing `aw index <type>`'s own output, and the `--check` branch of either (which `wgp0g3` already addressed for a different caller).
 
 ## Goal
 

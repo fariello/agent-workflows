@@ -1,35 +1,19 @@
+---
+id: bsl45u
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/bsl45u.jsonl; use `aw show bsl45u`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Move the rename, regroup and archive field writers onto artifact_meta
-
-- Date: 2026-11-07
-- Kind: child
-- Concern: Spec `4sd62s` (artifact metadata store) section 7 step 4 requires the rename, regroup, and archive verbs to write their metadata edits through `agent_workflows/artifact_meta.py` in phase B, while each file move itself stays a `git mv` until the cutover (section 7: path-bearing events start at the cutover commit). Re-measured at `326d38481` before the three move parts execute: `agent_workflows/artifact_rename.py` holds 11 hand-built `- Set:`/`- Order:`/`- Id:` bullet literals and 3 `atomic_write` calls, `agent_workflows/plans_refs.py` holds 4 bullet literals and 1 `atomic_write` call, `agent_workflows/research_refs.py` holds 1 `_atomic_write` call (`update_frontmatter_fields`), and `agent_workflows/research_archive.py` holds 1 `RF._atomic_write` call (`_rewrite_status_in_text`). This plan is a split part of `xexn45` (the phase-B remaining-writers plan), split 2026-11-07.
-- Scope: Finishing close-out and writer audit of the rename, regroup, and archive field-writer move (`xexn45` E-06). After the 2026-11-09 round-3 split per research `nj8zdp` (plan-size calibration), the code moves live in `1hfmpb` (Order 127, `agent_workflows/artifact_rename.py`, which also captures and records the family baseline in `1hfmpb` `F-03`), `fnu6kw` (Order 128, `agent_workflows/plans_refs.py` and the pure-move check of `agent_workflows/plans_archive.py::apply_shard_moves`), and `9gy5jk` (Order 129, `agent_workflows/research_refs.py` and `agent_workflows/research_archive.py`). This plan runs the cross-module test baseline comparison and `D-4` rename-ledger check (`E-02`, including isolated-lane regeneration of `.aw/state/bsl45u/family-before.txt` from `1hfmpb` `F-03`) and the five-module writer audit (`E-03`) recorded in `F-04`. EXCLUDES: `rename` and path-bearing events and sidecar retirement (`cxxmyv`, attended metadata cutover), and retiring thin compatibility adapters and `INDEX.*` manifest writers (`9o83cr`).
-- Scope-Paths: .aw/records/plans/pending/20261107-metastore-25-bsl45u-move-the-rename-regroup-and-archive-field-writers-onto-artif.ipd.md
-- Item-Dependencies: executed:tve77h, executed:2xwb9b, executed:7yr827, executed:1hfmpb, executed:fnu6kw, executed:9gy5jk
-- Status: executed
-- Readiness: go-pending-approval
-- Review-Depth: complex
-- From-Spec: 4sd62s
-- Work-Kind: feature
-- Priority: high
-- Blocks-Release: next
-- Set: metastore
-- Order: 25
-- Highest E allocated: 03
-- Author: opencode its_direct/pt3-claude-opus-5.5-1m-us
-- Id: bsl45u
 
 > Write and proofread this plan per the technical writing standard, `.aw/system/workflows/technical-writing/technical-writing.md` (`.agents/workflows/technical-writing/technical-writing.md` in a legacy-layout install), including requirement 12 (diagrams).
 
-## Workflow history
-- 2026-11-17 executed (aw agy run model=Gemini-4-Hydrogen-High): aw agy run self-finalize: bsl45u verified (set metastore, attempt 1).
-- 2026-11-16 approved (aw set): status set to approved
-- 2026-11-14 reviewed (aw set): APPROVE WITH REVISIONS APPLIED; PR-001..PR-003 FIXED
+## Concern
 
-- 2026-11-14 /plan-review (antigravity/gemini): APPROVE WITH REVISIONS APPLIED; PR-001..PR-003 FIXED; review record .aw/records/reviews/20261107-metastore-25-bsl45u-move-the-rename-regroup-and-archive-field-writers-onto-artif.review.md
-- 2026-11-09 note (opencode its_direct/pt3-claude-opus-5.5-1m-us): round-3 split per research nj8zdp; items E-01 (split by writer module) moved to 1hfmpb, fnu6kw, 9gy5jk.
-- 2026-11-07 to-review (opencode its_direct/pt3-claude-opus-5.5-1m-us): split from xexn45 per maintainer step-complexity rule (no single E/V item hides hundreds of steps).
-- 2026-11-07 draft (opencode its_direct/pt3-claude-opus-5.5-1m-us): created.
+Spec `4sd62s` (artifact metadata store) section 7 step 4 requires the rename, regroup, and archive verbs to write their metadata edits through `agent_workflows/artifact_meta.py` in phase B, while each file move itself stays a `git mv` until the cutover (section 7: path-bearing events start at the cutover commit). Re-measured at `326d38481` before the three move parts execute: `agent_workflows/artifact_rename.py` holds 11 hand-built `- Set:`/`- Order:`/`- Id:` bullet literals and 3 `atomic_write` calls, `agent_workflows/plans_refs.py` holds 4 bullet literals and 1 `atomic_write` call, `agent_workflows/research_refs.py` holds 1 `_atomic_write` call (`update_frontmatter_fields`), and `agent_workflows/research_archive.py` holds 1 `RF._atomic_write` call (`_rewrite_status_in_text`). This plan is a split part of `xexn45` (the phase-B remaining-writers plan), split 2026-11-07.
+
+## Scope
+
+Finishing close-out and writer audit of the rename, regroup, and archive field-writer move (`xexn45` E-06). After the 2026-11-09 round-3 split per research `nj8zdp` (plan-size calibration), the code moves live in `1hfmpb` (Order 127, `agent_workflows/artifact_rename.py`, which also captures and records the family baseline in `1hfmpb` `F-03`), `fnu6kw` (Order 128, `agent_workflows/plans_refs.py` and the pure-move check of `agent_workflows/plans_archive.py::apply_shard_moves`), and `9gy5jk` (Order 129, `agent_workflows/research_refs.py` and `agent_workflows/research_archive.py`). This plan runs the cross-module test baseline comparison and `D-4` rename-ledger check (`E-02`, including isolated-lane regeneration of `.aw/state/bsl45u/family-before.txt` from `1hfmpb` `F-03`) and the five-module writer audit (`E-03`) recorded in `F-04`. EXCLUDES: `rename` and path-bearing events and sidecar retirement (`cxxmyv`, attended metadata cutover), and retiring thin compatibility adapters and `INDEX.*` manifest writers (`9o83cr`).
 
 ## Goal
 
@@ -62,7 +46,7 @@ Add further leaves as `- [ ] E-NEW <action>` and run `aw ipd sync` to assign ids
 - None of the rename, regroup, or archive verbs appends a `## Workflow history` line in phase B, so `1hfmpb`, `fnu6kw`, and `9gy5jk` pass `LegacyRender(..., history=False)`.
 - Identity ownership (`4sd62s` AC-15, `agent_workflows/artifact_meta.py::_check_owned_fields`): `op == "set"` unconditionally refuses `"id"` and `"status"`, so `1hfmpb` E-02 emits `op: "checkpoint"` for `--to-id6` initial `Id` minting and `9gy5jk` E-02 emits `op: "transition"` for `research_archive.apply_moves` status updates.
 - The rename ledger is `agent_workflows/record_history.py::record_rename`, called by `agent_workflows/artifact_rename.py` (`run_rename_generic`, `run_group_generic`), `agent_workflows/plans_refs.py::apply_renames`, and `agent_workflows/research_refs.py::_apply_renames`; the sidecar file `.aw/records/history.jsonl` is gitignored (`.aw/.gitignore`) and stays active until `cxxmyv` (`D-4`).
-- The prompt metadata mirror is the single leading `<!-- aw-prompt: ... -->` HTML comment (`agent_workflows/prompts.py::render_metadata_comment`, `inject_metadata_id6`, `update_metadata_status`); nothing visible may precede the prompt body (spec `20260808-1958-01-prompt-purity-lint` R1/P4), while `1hfmpb` E-04 preserves `op == "set"` updates on legacy bullet-header `.prompt.md` fixtures lacking `aw-prompt`.
+- The prompt metadata mirror is the single leading `<!-- aw-prompt: ... -->` HTML comment (`agent_workflows/prompts.py::render_metadata_comment`, `inject_metadata_id6`, `update_metadata_status`); nothing visible may precede the prompt body (spec `20260808-dwlyjq-01-dwlyjq-prompt-purity-lint` R1/P4), while `1hfmpb` E-04 preserves `op == "set"` updates on legacy bullet-header `.prompt.md` fixtures lacking `aw-prompt`.
 - Core test tier: `pyproject.toml` marker `core`; run the routine gate bare as `python3 -m pytest` (`4sd62s` AC-1b).
 - Cite code by `path::Symbol` or by a backticked path with a quoted string, never by a bare line number (`IPD-C801`).
 

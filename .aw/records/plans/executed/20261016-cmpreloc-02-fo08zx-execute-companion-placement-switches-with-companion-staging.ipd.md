@@ -1,30 +1,17 @@
+---
+id: fo08zx
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/fo08zx.jsonl; use `aw show fo08zx`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Execute companion placement switches with companion staging and attach or detach
 
-- Date: 2026-10-16
-- Kind: child
-- Concern: Backlog `n9vd2h`: the cfgreloc executor (`placement_switch.execute_placement_switch`, plan `6u755v`) stages only in the target repository and never touches a companion identity, so a switch into or out of `public-target-private-companion` must keep refusing until the transaction can (1) create, stage into and remove from a SECOND git repository (the companion), (2) attach or detach the companion binding (`storage.attach_companion` writes `<companion>/.aw/companion_identity.json`, `<repo>/.aw/state/durable/companion_attachment.json` and the companion `.gitignore`; `storage.detach_companion` removes the attachment record), and (3) untrack or retrack the in-tree `project.json` for the two in-place pairs, all inside the same journal, verify, single-flip, resume and rollback discipline (spec `20260810-1447-01` Section 8.1, written by `ppu39q`). Order 01 (`xc8nae`) supplies the plan.
-- Scope: IN: companion handling inside `execute_placement_switch`, `resume_placement_switch`, `rollback_placement_switch` and `placement_switch_status` for plans carrying `companion_action`; the `in-place` direction (config rewritten in place, no retirement); the attach and detach phases; per-repository staging (target and companion) with an ignore filter; companion entries in the journal and receipt; companion fault points; a keyword-only `allow_companion` opt-in past the interim `companion-unsupported` blocker (E-06); tests. OUT: removing that blocker from the default path (Order 03 `y1e2m9`, together with the CLI gating that makes it safe); CLI, docs and spec (Order 03 `y1e2m9`); `cli._run_install`'s own fresh-install companion attach, which stays as is.
-- Scope-Paths: agent_workflows/placement_switch.py, tests/test_placement_switch_companion_execute.py
-- Item-Dependencies: executed:xc8nae, executed:6u755v
-- Status: executed
-- Readiness: go-pending-approval
-- Work-Kind: feature
-- Priority: low
-- From-Backlog: n9vd2h
-- Set: cmpreloc
-- Order: 2
-- Highest E allocated: 06
-- Author: opencode
-- Id: fo08zx
+## Concern
 
-## Workflow history
-- 2026-10-17 executed (aw agy run model=Gemini-3.8-Flash-High): aw agy run self-finalize: fo08zx verified (set cmpreloc, attempt 1).
-- 2026-10-16 approved (aw set): status set to approved
-- 2026-10-16 reviewed (opencode/its_direct/pt3-claude-opus-5.5-1m-us): APPROVE WITH REVISIONS APPLIED; PR-001, PR-002, PR-003, PR-004
+Backlog `n9vd2h`: the cfgreloc executor (`placement_switch.execute_placement_switch`, plan `6u755v`) stages only in the target repository and never touches a companion identity, so a switch into or out of `public-target-private-companion` must keep refusing until the transaction can (1) create, stage into and remove from a SECOND git repository (the companion), (2) attach or detach the companion binding (`storage.attach_companion` writes `<companion>/.aw/companion_identity.json`, `<repo>/.aw/state/durable/companion_attachment.json` and the companion `.gitignore`; `storage.detach_companion` removes the attachment record), and (3) untrack or retrack the in-tree `project.json` for the two in-place pairs, all inside the same journal, verify, single-flip, resume and rollback discipline (spec `20260810-hc47zz-01` Section 8.1, written by `ppu39q`). Order 01 (`xc8nae`) supplies the plan.
 
-- 2026-10-16 cross-reference (opencode, from /plan-review of xc8nae PR-001): Order 01 `xc8nae` now KEEPS `companion-unsupported` as an ordinary blocker beside a full companion census, so the cfgreloc executor and `ozr356` keep refusing companion pairs until this plan ships. This plan must remove that blocker in `placement_switch.plan_placement_switch` in the same change that adds executor support, and update `xc8nae`'s tests that assert it; its review should add that step explicitly. Also from that review: pair (d)'s `config_project` item carries `dest_git=None` (the new in-tree `project.json` stays untracked, F-02), and the target `dirty-aw-tree` rule now ignores exactly the untracked `.aw/config/project.json` a fresh companion install leaves.
-- 2026-10-16 draft (opencode): created.
-- 2026-10-16 to-review (opencode): authored review-ready child of Set cmpreloc graduating backlog n9vd2h.
+## Scope
+
+IN: companion handling inside `execute_placement_switch`, `resume_placement_switch`, `rollback_placement_switch` and `placement_switch_status` for plans carrying `companion_action`; the `in-place` direction (config rewritten in place, no retirement); the attach and detach phases; per-repository staging (target and companion) with an ignore filter; companion entries in the journal and receipt; companion fault points; a keyword-only `allow_companion` opt-in past the interim `companion-unsupported` blocker (E-06); tests. OUT: removing that blocker from the default path (Order 03 `y1e2m9`, together with the CLI gating that makes it safe); CLI, docs and spec (Order 03 `y1e2m9`); `cli._run_install`'s own fresh-install companion attach, which stays as is.
 
 ## Goal
 
@@ -120,7 +107,7 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
 
 ## Spec / documentation sync
 
-N/A: implements spec `20260810-1447-01` Section 8.1 items 4 to 7 for companion pairs; Order 03 (`y1e2m9`) amends item 3, which today says companion switches refuse. If execution finds the Section 8.1 contract unimplementable for a companion pair, STOP and record a blocking open question.
+N/A: implements spec `20260810-hc47zz-01` Section 8.1 items 4 to 7 for companion pairs; Order 03 (`y1e2m9`) amends item 3, which today says companion switches refuse. If execution finds the Section 8.1 contract unimplementable for a companion pair, STOP and record a blocking open question.
 
 ## Open questions
 

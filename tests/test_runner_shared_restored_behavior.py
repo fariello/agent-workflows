@@ -22,23 +22,21 @@ from tests.record_builder import RecordBuilder
 
 pytestmark = pytest.mark.core
 
-PLAN = RecordBuilder().plan(
-    title="demo",
-    when="2026-09-07",
-    plan_role="child",
-    scope_paths="{scope}",
-    status="approved",
-    set="demo",
-    order=1,
-    raw_fields={"Id": "{id6}"},
-    text_only=True,
-)
-
 
 def _plan(root: Path, id6: str, scope: str) -> Path:
-    p = root / f"20260907-demo-01-{id6}-demo.ipd.md"
-    p.write_text(PLAN.format(scope=scope, id6=id6), encoding="utf-8")
-    return p
+    path = RecordBuilder(root).plan(
+        title="demo",
+        when="2026-09-07",
+        plan_role="child",
+        scope_paths=scope,
+        status="approved",
+        set="demo",
+        order=1,
+        slug="demo",
+        id6=id6,
+    )
+    assert isinstance(path, Path)
+    return path
 
 
 def git(root: Path, *args: str) -> subprocess.CompletedProcess:
@@ -207,7 +205,11 @@ class TestSpecImpactsForQueue:
                 if spelling == "absolute":
                     entry = {"id6": id6, "setid": "demo", "path": str(written)}
                 elif spelling == "relative":
-                    entry = {"id6": id6, "setid": "demo", "path": written.name}
+                    entry = {
+                        "id6": id6,
+                        "setid": "demo",
+                        "path": written.relative_to(tmp_path).as_posix(),
+                    }
                 elif spelling == "missing":
                     entry = {
                         "id6": id6,

@@ -1,30 +1,17 @@
+---
+id: ge4qh3
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/ge4qh3.jsonl; use `aw show ge4qh3`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: record_oq_answer appends the pre-flight answer to existing OQ rationale
 
-- Date: 2026-10-23
-- Kind: child
-- Concern: The runner pre-flight question sweep (`aw oc run` / `aw agy run`) and `aw runs answer` write a human's answer into an artifact's `### OQ-*` block through `runner_shared.record_oq_answer`. That function substitutes the whole `- Resolution or deferral rationale:` line, including indented continuation lines (`rationale_pattern.sub(rationale_line, new_block, count=1)`), so any author text already in the field is silently and permanently lost. This is the same overwrite plan `lf4j52` forbids for agents as defect D-7. Backlog `mqsitd` (Work-Kind bug, Blocks-Release next; maintainer confirmed via /askme 2026-10-23: change the runner to append).
-- Scope: Change only the existing-rationale branch of `runner_shared.record_oq_answer` so it appends `RESOLVED <date> by <who> via <channel>: <answer>` after the existing text (writing the `RESOLVED ...` text alone when the field is empty); update that function's docstring; add behavioral tests in `tests/test_question_preflight.py`. The status rewrite, hash refusal, Blocking/Owner invariance and the no-rationale-line insertion branch are unchanged.
-- Scope-Paths: agent_workflows/runner_shared.py, tests/test_question_preflight.py
-- Item-Dependencies: none
-- Status: executed
-- Readiness: go-pending-approval
-- Work-Kind: bug
-- Priority: medium
-- From-Backlog: mqsitd
-- Blocks-Release: next
-- Set: mqsitd
-- Order: 1
-- Highest E allocated: 03
-- Author: opencode
-- Id: ge4qh3
+## Concern
 
-## Workflow history
-- 2026-10-24 executed (aw agy run model=Gemini-3.8-Flash-High): aw agy run self-finalize: ge4qh3 verified (set mqsitd, attempt 1).
-- 2026-10-24 approved (aw set): status set to approved
-- 2026-10-24 reviewed (aw set): /plan-review (opencode/its_direct/pt3-claude-opus-5.5-1m-us): APPROVE WITH REVISIONS APPLIED; PR-001, PR-002, PR-003, PR-004, PR-005. Re-verified F-1 at the lane HEAD and demonstrated F-2 by direct call (`\1` raises `re.error`; `\n` becomes a newline).
+The runner pre-flight question sweep (`aw oc run` / `aw agy run`) and `aw runs answer` write a human's answer into an artifact's `### OQ-*` block through `runner_shared.record_oq_answer`. That function substitutes the whole `- Resolution or deferral rationale:` line, including indented continuation lines (`rationale_pattern.sub(rationale_line, new_block, count=1)`), so any author text already in the field is silently and permanently lost. This is the same overwrite plan `lf4j52` forbids for agents as defect D-7. Backlog `mqsitd` (Work-Kind bug, Blocks-Release next; maintainer confirmed via /askme 2026-10-23: change the runner to append).
 
-- 2026-10-23 draft (opencode): created.
-- 2026-10-23 to-review (opencode): authored review-ready from backlog mqsitd (graduation turn).
+## Scope
+
+Change only the existing-rationale branch of `runner_shared.record_oq_answer` so it appends `RESOLVED <date> by <who> via <channel>: <answer>` after the existing text (writing the `RESOLVED ...` text alone when the field is empty); update that function's docstring; add behavioral tests in `tests/test_question_preflight.py`. The status rewrite, hash refusal, Blocking/Owner invariance and the no-rationale-line insertion branch are unchanged.
 
 ## Goal
 

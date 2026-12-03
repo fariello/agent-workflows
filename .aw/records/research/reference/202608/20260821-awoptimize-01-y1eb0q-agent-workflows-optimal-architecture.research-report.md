@@ -1,17 +1,8 @@
 ---
 id: y1eb0q
-created: 20260821
-set: awoptimize
-order: 01
-topic: [workflow-reliability, anti-false-completion, portability, orchestration, verification]
-model:
-kind: research-report
 status: reference
-outcome: adopted
-summary: Optimal architecture research, workflow inventory, false-completion threat model, matrices, and recommendation
-consumed-by: [p070c8]
 ---
-
+<!-- aw-managed: metadata lives in .aw/records/meta/y1eb0q.jsonl; use `aw show y1eb0q`; agents read .aw/AGENT_QUICKSTART.md -->
 # Agent Workflows Optimal Architecture Research
 
 - Research date: 2026-08-21
@@ -19,6 +10,10 @@ consumed-by: [p070c8]
 - Reviewed commit: `a2110e96b980fbf778027f1676a73774cb819292`
 - Repository version at commit: `1.2.1`
 - Status: architecture recommendation and unexecuted implementation plan
+
+## Summary
+
+Optimal architecture research, workflow inventory, false-completion threat model, matrices, and recommendation
 
 ## 1. Executive summary
 

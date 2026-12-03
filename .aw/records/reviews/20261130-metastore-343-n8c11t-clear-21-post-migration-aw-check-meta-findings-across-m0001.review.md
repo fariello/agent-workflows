@@ -1,10 +1,9 @@
+---
+subject: n8c11t
+subject_type: ipd
+---
+<!-- aw-managed: review metadata lives in .aw/records/meta/n8c11t.jsonl; use aw show n8c11t; agents read .aw/AGENT_QUICKSTART.md -->
 # Review findings: ipd n8c11t
-
-- Subject-Id: n8c11t
-- Subject-Type: ipd
-- Reviewed-At: 2026-12-01
-- Reviewer: antigravity/claude-opus-5.5
-- Verdict: APPROVE WITH REVISIONS APPLIED
 
 ## Round 1
 

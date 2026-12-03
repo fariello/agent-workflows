@@ -1,17 +1,8 @@
-- Id: uip0z6
-- Status: done
-- Graduated-To: uip0z6
-- Blocks-Release: next
-- Set: uip0z6
-- Priority: medium
-- Work-Kind: bug
-- Summary: aw config get --help claims a nonzero exit for an unset variable that never happens
-
-## Workflow history
-- 2026-10-08 done (aw backlog): closed by aw agy run: IPD w89bo8 executed (every IPD carrier is executed and this run executed .aw/records/plans/executed/20261001-uip0z6-01-w89bo8-replace-the-false-exit-code-claim-in-the-config-get-help-wit.ipd.md); evidence .aw/records/plans/executed/20261001-uip0z6-01-w89bo8-replace-the-false-exit-code-claim-in-the-config-get-help-wit.ipd.md
-- 2026-10-01 set (aw backlog): graduated by run run-20260930T053053Z-3200037: w89bo8
-- 2026-09-29 created (aw backlog): Filed at review of plan ypnk56 (/plan-review). Measured, not inferred.
-
+---
+id: uip0z6
+status: done
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/uip0z6.jsonl; use `aw show uip0z6`; agents read .aw/AGENT_QUICKSTART.md -->
 `aw config get --help` states a contract the command does not honor, so a script written from the
 help text branches on an exit code that never arrives.
 
@@ -54,3 +45,7 @@ prints an empty line and exits 0, and only an UNRECOGNIZED name is refused with 
 valid keys. Check the other `config *` descriptions for the same class of unverified claim while
 there. Any replacement must be DRIVEN, not reasoned: this defect exists because a plausible sentence
 was never run.
+
+## Summary
+
+aw config get --help claims a nonzero exit for an unset variable that never happens

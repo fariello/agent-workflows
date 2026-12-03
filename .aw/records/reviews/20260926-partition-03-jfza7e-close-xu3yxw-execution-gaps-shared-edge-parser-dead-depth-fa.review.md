@@ -1,10 +1,9 @@
+---
+subject: jfza7e
+subject_type: ipd
+---
+<!-- aw-managed: review metadata lives in .aw/records/meta/jfza7e.jsonl; use aw show jfza7e; agents read .aw/AGENT_QUICKSTART.md -->
 # Review findings: plan jfza7e
-
-- Subject-Id: jfza7e
-- Subject-Type: ipd
-- Reviewed-At: 2026-09-26
-- Reviewer: antigravity
-- Verdict: APPROVE WITH REVISIONS APPLIED
 
 ## Round 1
 

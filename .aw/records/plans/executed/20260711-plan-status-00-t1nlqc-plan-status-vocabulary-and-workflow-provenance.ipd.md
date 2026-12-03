@@ -1,47 +1,22 @@
+---
+id: t1nlqc
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/t1nlqc.jsonl; use `aw show t1nlqc`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Plan readiness-status vocabulary, workflow-history provenance, and commit-not-push discipline
 
-- Date: 2026-07-11
-- Concern: plan/prompt lifecycle - capturing READINESS within the pending phase, recording which
-  workflows have touched an artifact, and making the commit history show a plan moving through the
-  pipeline. Plus the documentation reconciliation those changes require.
-- Scope: the IPD template + the plan-mutating workflow bodies (`assess`, `assess-all`, `plan-review`,
-  `spec`, `migrate`, `incident`) + a new `aw plans` status board + docs (lifecycle prose, AGENTS.md,
-  `.agents/plans/README.md`, DECISIONS). Does NOT change disposition directories (the five-state dir
-  set from D45/D47 is unchanged) or the filename convention (D48/D50 unchanged).
-- Status: executed
-- Approval: approved by maintainer 2026-07-11 (all open questions OQ2-6 resolved; `aw plans` board
-  split to a follow-on per OQ6; advisory-first gating per OQ2). Executed 2026-07-11 in four batches
-  (template, workflow bodies, docs, DECISIONS+test); full suite green (171 tests). The `aw plans`
-  board (was change #5) was split to follow-on `20260711-aw-plans-00-gwu2pv-aw-plans-status-board.md` and is
-  NOT part of this execution.
-- Author: opencode (its_direct/pt3-claude-opus-4.8-1m-us)
-- Id: t1nlqc
-- Set: plan-status (plan status vocabulary and workflow provenance)
-- Order: 0
+## Concern
 
-## Workflow history
+plan/prompt lifecycle - capturing READINESS within the pending phase, recording which
+workflows have touched an artifact, and making the commit history show a plan moving through the
+pipeline. Plus the documentation reconciliation those changes require.
 
-- 2026-07-11 drafted (its_direct/pt3-claude-opus-4.8-1m-us): initial draft from an interactive
-  design session; status vocabulary + visibility + provenance + commit discipline decided with the
-  maintainer.
-- 2026-07-11 promoted to `to-review` (its_direct/pt3-claude-opus-4.8-1m-us): approach committed;
-  OQ1 resolved (born-`to-review`, `draft` opt-in); remaining open questions are refinement-level and
-  left for `/plan-review` to interrogate.
-- 2026-07-11 folded in audience/teachability consideration (its_direct/pt3-claude-opus-4.8-1m-us):
-  most users are not discussion-first; added change #11 (teach draft-vs-to-review; `/plan-review`
-  names an unready plan) + background rationale.
-- 2026-07-11 /plan-review (its_direct/pt3-claude-opus-4.8-1m-us): APPROVE WITH REVISIONS APPLIED;
-  PS-1 (status<->dir for pre-terminal `approved`), PS-2 (approval-enforcement gap -> OQ2), PS-3
-  (batching + `aw plans` split candidate -> OQ6), PS-4 (reframed prompts OQ). Status -> reviewed;
-  refinement OQs 2-6 open for maintainer.
-- 2026-07-11 approved (maintainer): OQ2-6 resolved (advisory-first gating; prompts get
-  Workflow-history + optional enum; assess-all single-IPD; `aw plans` board SPLIT to a follow-on).
-  Status -> approved. Ready to execute the core (vocabulary + provenance + commit-discipline + docs);
-  board excluded.
-- 2026-07-11 executed (its_direct/pt3-claude-opus-4.8-1m-us): four batches - B1 template
-  (5dbfb14), B2 workflow bodies + plan-review two-commit (b5006ab), B3 docs + approval + board split
-  (B3 commit), B4 DECISIONS D52 + advisory drift-guard test (0ef6a6d). Full suite green (171 tests).
-  Status -> executed; git mv to executed/. Board (change #5) split to 20260711-aw-plans-00-gwu2pv-aw-plans-status-board.
+## Scope
+
+the IPD template + the plan-mutating workflow bodies (`assess`, `assess-all`, `plan-review`,
+`spec`, `migrate`, `incident`) + a new `aw plans` status board + docs (lifecycle prose, AGENTS.md,
+`.agents/plans/README.md`, DECISIONS). Does NOT change disposition directories (the five-state dir
+set from D45/D47 is unchanged) or the filename convention (D48/D50 unchanged).
 
 ## Goal
 

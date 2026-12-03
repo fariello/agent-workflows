@@ -1,11 +1,21 @@
+---
+id: bl0nph
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/bl0nph.jsonl; use `aw show bl0nph`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Command-surface redesign (`/assess <thing>`, `/advise <persona>`)
 
-- Date: 2026-07-04
-- Concern: usability / command sprawl (the toolkit has 34 commands and is growing)
-- Scope: how workflows are exposed as commands; the installer's shim generation; the
-- Id: bl0nph
-  manifest format. Does NOT change any workflow's behavior/content.
-- Status: EXECUTED 2026-07-04 (the `/assess` half; `/advise` half deferred to the advise workflow). See DECISIONS.md D31.
+## Concern
+
+usability / command sprawl (the toolkit has 34 commands and is growing)
+
+## Scope
+
+how workflows are exposed as commands; the installer's shim generation; the
+
+## Status-Note
+
+2026-07-04 (the `/assess` half; `/advise` half deferred to the advise workflow). See DECISIONS.md D31.
 
 ## Goal
 

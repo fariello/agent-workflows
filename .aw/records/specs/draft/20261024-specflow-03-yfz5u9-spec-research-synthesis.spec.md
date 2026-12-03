@@ -1,33 +1,15 @@
+---
+id: yfz5u9
+status: draft
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/yfz5u9.jsonl; use `aw show yfz5u9`; agents read .aw/AGENT_QUICKSTART.md -->
 # Spec: Multi-participant spec and research synthesis (aw synth)
 
-- Date: 2026-10-24
-- Status: draft
-- Id: yfz5u9
-- Author: aw specs new
-- Scope: Independent candidate (opencode, opus55high prompt slot) for configurable spec and research synthesis
-- Set: specflow
-- Order: 3
-
-## Workflow history
-
-- 2026-11-09 note (aw specs): proofread per the technical writing standard (spec ecmw83 R-08); meaning unchanged
-- 2026-10-25 note (aw specs): third review against the pre-proofread revision (commit fca4b91bd): fixed cross-references (2.2 R-92 to R-70, R-93 to Section 6.6.1); completed the Section 3.6 exit columns (resume `run-locked` and `no-candidates-available`, accept `--message`, finalize wrong state and `run-locked`, status soft limitation per R-102); aligned N = 1 wording in 3.4, R-53, R-64 (d), 6.1, and 6.2 with R-47 and R-61; synth-refine now depends on `decision-wait` (R-46); verify skip and citation-check count made consistent with Section 3.4; added `skipped` and failed R-63 checks to the 6.3.1 soft-limitation list (R-64); restored ORIG's closed list of states in R-85; corrected the N = 1 incumbent record bound, research facet rule, archive location for superseded runs, AC-26, AC-39, AC-69, and the 7.5 confidence rule; fixed worked examples (distinct fictional run ids for 6.3.3 and 6.6.7, 12.3.2 warning per R-102, gem split reason, 12.3.3 stage name and claim ids, 12.3.5 roster); extended OQ-13 to participant budgets; added OQ-16 (what counts as an accepted reduction). Also recorded here: b27918a05 added precedence level 4 (`modes.<mode>`), changed the Synthesis mode row to sources (R-40), aligned R-56 with the R-52 small-participant split, and extended the R-111 agreement ban to `--partition same` after a participant failure; b3f6e4f16 also named `skipped` in R-64 (d) and aligned the 1.6 splitting, 2.2 launch, and 3.5 handoff rows with R-52, R-83, and R-67
-- 2026-10-25 note (aw specs): second review against the pre-proofread revision (commit fca4b91bd): restored MUST lost in proofread splits (R-24, R-41, R-86); reverted proofread drift (R-72 `revision` on every record, R-39 keys only, Section 8.1 control and network wording, AC-58 walk scope, Summary steps 3 to 5 actors, review-attestation description, model-token gap); fixed contradictions with Section 4 (3.6 exit columns vs R-102, `run-locked` and `capped-unverified` in 3.6, R-07/AC-7 vs R-81 worktree removal, `failed -> superseded` per R-25b, N = 1 refine role and synth-refine dependency, rendered-prompt filenames, hard-block list wording, transcript NN range, ceiling and reference path); fixed escaped pipes in tables; glossary Stage, Stage attempt, Iteration, Generation barrier, run directory refined; recorded the 12-obligation unit bound in Section 7.6 (agrees with R-52); OQ-9 moved into order; OQ-12 to OQ-15 added for questions that need a maintainer decision (R-44 scope, explicit form and `allow_reduced`, R-117 `skipped`, R-96 `oscillating`); no requirement strength changed otherwise
-- 2026-10-25 note (aw specs): post-proofread review against the pre-proofread revision (commit fca4b91bd): R-68/R-27/R-37 prohibitions moved from MAY to MUST NOT; restored meaning the proofread dropped or shifted (MUSTs lost in splits, 'research' scope in R-25b/R-66, verify-role fallback, NN-not-record bound); fixed pre-existing contradictions (state table exits, hard-block list, finalize exit 2, worktree lifetime, R-68 vs R-81, R-117 accepted-open); glossary corrected and extended; OQ-9 restored, OQ-11 added; writing-only otherwise
-- 2026-10-25 note (aw specs): proofread to tmp/20261025-technical-artifact-writing-requirements.md: sentences split one obligation each, actors named, glossary extended (working document, intermediate record, brief companion, runs root, packet, outbox, barrier, owner verb, id6/setid/NN, soft limitation/hard block, abbreviations), terms unified; writing-only, no requirement, acceptance, or obligation changed
-- 2026-10-25 note (aw specs): refinement iteration 8 (prompt khjc70, OpenCode with the authoring model in a new session; self-review by model, not /spec-review): 14 findings (4 high, 6 medium, 4 low) corrected; R-25b and AC-77..AC-82 added; capped-clean replaced by capped-unverified; record research yibf7z
-- 2026-10-25 note (aw specs): refinement iteration 7 (prompt khjc70, Antigravity with Gemini 3.8 Flash High, independent review, not /spec-review): 11 findings (3 high, 4 medium, 4 low) corrected; record research yibf7z
-- 2026-10-25 note (aw specs): refinement iteration 6 (prompt khjc70, Antigravity with Gemini 3.8 Flash High, independent review, not /spec-review): 11 findings (3 high, 5 medium, 3 low) corrected; record research yibf7z
-- 2026-10-25 note (aw specs): refinement iteration 5 (prompt khjc70, Antigravity with Gemini 3.8 Flash High, independent review, not /spec-review): 8 findings (3 high, 4 medium, 1 low) corrected; record research yibf7z
-- 2026-10-25 note (aw specs): refinement iteration 4 (prompt khjc70, Antigravity with Gemini 3.8 Flash High, independent review, not /spec-review): 15 findings (3 high, 7 medium, 5 low) corrected; record research yibf7z
-- 2026-10-25 note (aw specs): refinement iteration 3 (prompt khjc70, self-review, not /spec-review): 7 findings (2 high, 3 medium, 2 low) corrected; record research yibf7z
-- 2026-10-25 note (aw specs): refinement iteration 2 (prompt khjc70, self-review, not /spec-review): 12 findings (3 high, 7 medium, 2 low) corrected; record research yibf7z
-- 2026-10-25 note (aw specs): refinement iteration 1 (prompt khjc70, self-review, not /spec-review): 22 findings (4 high, 11 medium, 7 low) corrected; record research yibf7z
-- 2026-10-25 note (aw specs): maintainer answered OQ-1 (yes: candidates in research tree) and OQ-2 (auto to-review only after a final merge across multiple model candidates); R-64, R-67, AC-37b, AC-38, flows and transcripts updated
-- 2026-10-25 note (aw specs): independent candidate authored from generation prompt 443ltw (opencode); code citations pinned to 6f430cefd; not reviewed; input to specflow synthesis
-- 2026-10-24 created (aw specs): Independent candidate (opencode, opus55high prompt slot) for configurable spec and research synthesis
-
 ---
+
+## Scope
+
+Independent candidate (opencode, opus55high prompt slot) for configurable spec and research synthesis
 
 ## 0. Candidate status, baseline, and how to read this document
 

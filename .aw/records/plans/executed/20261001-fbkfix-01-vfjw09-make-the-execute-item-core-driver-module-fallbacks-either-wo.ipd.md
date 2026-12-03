@@ -1,29 +1,17 @@
+---
+id: vfjw09
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/vfjw09.jsonl; use `aw show vfjw09`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Make the execute_item_core driver_module fallbacks either work or fail at bind time
 
-- Date: 2026-10-01
-- Kind: child
-- Concern: `runner_shared.execute_item_core` rebinds 25 names off `driver_module`, and for five of them the shared default CANNOT satisfy the call site because it declares a required keyword-only argument the call site does not pass. The default is therefore not a fallback but a deferred `TypeError`. The two shipped hosts both define every one, so nothing is broken today; a THIRD host, which this repository already treats as a supported shape, lands directly on the broken seam. The same class has shipped two silent defects already by the repository's own written measurements.
-- Scope: Repair the FALLBACK SHAPE of the broken `getattr(driver_module, ...)` defaults in `runner_shared.execute_item_core`, per symbol, with the choice recorded per symbol; and add a behavioral guard that drives a turn through a descriptor-only host so the seam is exercised in the direction a third host will actually use it. NO behavior change on either shipped host: both define every rebound name, so every host-bound path resolves exactly as it does today. This plan does NOT lift any forked function, does NOT add a third host to `DEFAULT_HOSTS`, and does NOT attempt to make a descriptor-only host fully execute (four unrelated structural walls block that, and they are out of scope).
-- Scope-Paths: agent_workflows/runner_shared.py, tests/test_runner_fallback_bindings.py
-- Item-Dependencies: none
-- Status: executed
-- Readiness: go-pending-approval
-- Work-Kind: chore
-- Priority: medium
-- From-Backlog: 4mdi4v
-- Set: fbkfix
-- Order: 1
-- Highest E allocated: 05
-- Author: opencode its_direct/pt3-claude-opus-5-1m-us
-- Id: vfjw09
+## Concern
 
-## Workflow history
-- 2026-10-08 executed (aw agy run model=Gemini-3.8-Flash-High): aw agy run self-finalize: vfjw09 verified (set fbkfix, attempt 1). [Scope reconciliation - out-of-scope .aw/records/backlog/open/20261008-877qmy-01-877qmy-guard-or-provide-working-fallbacks-for-none-defaul.backlog.md: changed by the plan's approved execution (auto-reconciled by aw agy run)]
-- 2026-10-07 approved (aw set): status set to approved
-- 2026-10-07 reviewed (opencode/its_direct/pt3-claude-opus-5.5-1m-us): /plan-review: APPROVE WITH REVISIONS APPLIED; PR-401, PR-402, PR-403, PR-404, PR-405. Reviewed at HEAD bc5b6b18e; census re-derived (25 rebindings, the same five broken). PR-401 (HIGH, fixed): E-04's 'reaches a terminal item status' is unreachable; with the five fixes the turn raises at integration_is_earned and leaves the item running (measured), contradicting E-05. E-04 now asserts the observed starting_head/starting_status inside pytest.raises, and the harness hard-codes oc_runipd in an out-of-scope file, so it is reused locally. PR-404 (MEDIUM, fixed): E-03's 'full keyword set' would break both hosts, whose wrappers are 4-positional; both take the shim's first branch today. PR-405: lambda shape and globals() rule stated. PR-402/403: call-site counts and regression set corrected. Review record .aw/records/reviews/20261001-fbkfix-01-vfjw09-make-the-execute-item-core-driver-module-fallbacks-either-wo.review.md.
+`runner_shared.execute_item_core` rebinds 25 names off `driver_module`, and for five of them the shared default CANNOT satisfy the call site because it declares a required keyword-only argument the call site does not pass. The default is therefore not a fallback but a deferred `TypeError`. The two shipped hosts both define every one, so nothing is broken today; a THIRD host, which this repository already treats as a supported shape, lands directly on the broken seam. The same class has shipped two silent defects already by the repository's own written measurements.
 
-- 2026-10-01 draft (opencode its_direct/pt3-claude-opus-5-1m-us): created.
-- 2026-10-01 to-review (opencode its_direct/pt3-claude-opus-5-1m-us): authored from backlog `4mdi4v`. Every claim in the item was re-measured at HEAD `7168b42b` rather than inherited, which CORRECTED the item in four material ways (F-02, F-03, F-04, F-05) and found a defect class the item did not name (F-06). The per-symbol decision the item asked for is recorded in F-08.
+## Scope
+
+Repair the FALLBACK SHAPE of the broken `getattr(driver_module, ...)` defaults in `runner_shared.execute_item_core`, per symbol, with the choice recorded per symbol; and add a behavioral guard that drives a turn through a descriptor-only host so the seam is exercised in the direction a third host will actually use it. NO behavior change on either shipped host: both define every rebound name, so every host-bound path resolves exactly as it does today. This plan does NOT lift any forked function, does NOT add a third host to `DEFAULT_HOSTS`, and does NOT attempt to make a descriptor-only host fully execute (four unrelated structural walls block that, and they are out of scope).
 
 ## Goal
 

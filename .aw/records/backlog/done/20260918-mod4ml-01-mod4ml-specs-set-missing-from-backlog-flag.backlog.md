@@ -1,16 +1,8 @@
-- Id: mod4ml
-- Status: done
-- Graduated-To: specfb
-- Set: mod4ml
-- Priority: low
-- Work-Kind: chore
-- Summary: aw specs set has no --from-backlog flag, so a spec-first graduation has no setter route to record or inherit its gate
-
-## Workflow history
-- 2026-09-26 set (aw backlog): closed by aw oc run: IPD uruqaz executed (every IPD carrier is executed and this run executed .aw/records/plans/executed/20260925-specfb-01-uruqaz-let-aw-specs-set-record-and-inherit-from-backlog-on-both-spe.ipd.md); evidence .aw/records/plans/executed/20260925-specfb-01-uruqaz-let-aw-specs-set-record-and-inherit-from-backlog-on-both-spe.ipd.md
-- 2026-09-25 graduated (aw set): graduated into specfb (plan uruqaz); verified live at 8e74dcac
-- 2026-09-18 created (aw backlog): aw specs set has no --from-backlog flag, so a spec-first graduation has no setter route to record or inherit its gate
-
+---
+id: mod4ml
+status: done
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/mod4ml.jsonl; use `aw show mod4ml`; agents read .aw/AGENT_QUICKSTART.md -->
 Found while executing plan `di08i9` (Set `nobugship`) building that plan's V-03 route inventory. The
 plan names this gap in its own "Deferred / out of scope" section, so it is a KNOWN asymmetry rather
 than a discovery; this item exists so the gap has a durable carrier instead of living only inside a
@@ -40,3 +32,7 @@ SUGGESTED FIX. Add `--from-backlog` to the `aw specs set` parser. The write side
 both verbs route through `status_set.apply_status_change`, whose `From-Backlog` write and the new gate
 inheritance beside it are already record-type-agnostic, so registering the flag should be sufficient.
 Worth confirming against `command_surface.py`'s declared flag set for that command in the same change.
+
+## Summary
+
+aw specs set has no --from-backlog flag, so a spec-first graduation has no setter route to record or inherit its gate

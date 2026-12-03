@@ -1,29 +1,17 @@
+---
+id: btubm6
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/btubm6.jsonl; use `aw show btubm6`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Restore behavioral test coverage for benchmark_corpus load_corpus and SeededTask.workspace_seed_path
 
-- Date: 2026-10-23
-- Kind: child
-- Concern: Backlog item `3hurk1` (Set `trimgap`, group 12 of the `wo21z5` `## Filing plan`) records two `agent_workflows/benchmark_corpus.py` keys, `SeededTask.workspace_seed_path` and `load_corpus`, whose `return-none` mutants SURVIVED the surviving suite and were KILLED by the control file `tests/test_benchmark_corpus.py` (`wo21z5` `## Budget probe results`, final verdict `unguarded`), measured at baseline HEAD `f3afece92`. That control file had been deleted by suite trim `19313eed`. Since the baseline, executed sibling plan `78g6ic` (`trimgap` Order 19, commit `03241d58a`) restored `tests/test_benchmark_corpus.py` as a `core`-marked module, and a re-probe at HEAD `390d90f07` shows both recorded mutants are now killed by the routine suite (F-02). What remains unpinned is every behavior of the two keys other than "returns something non-None": `load_corpus` is only ever called on the one checked-in fixture root, so its refusal of a non-directory root, its skipping of non-seed children, its name-ordered return, its empty-root result, and its propagation of a malformed seed's `CorpusError` are reached by no test; and `workspace_seed_path` is asserted only indirectly, through `materialize_task`/`reset_task` hashes, so a mutant returning a wrong-but-existing directory (for example `seed_path` itself) is not named by any assertion of the path's value; existing tests catch such a mutant only indirectly, through side effects like the ground-truth leak guard (F-03, F-04).
-- Scope: Add ONE new behavioral test module, `tests/test_benchmark_corpus_restored_behavior.py`, marked `core`, that drives `benchmark_corpus.load_corpus` against `tmp_path` corpus roots built by copying seeds from `tests/benchmark_fixtures/corpus/`, and asserts `SeededTask.workspace_seed_path` returns `seed_path / "workspace"`, an existing directory, for every fixture seed. EXCLUDES any change to `agent_workflows/benchmark_corpus.py` or any other production file, EXCLUDES editing `tests/test_benchmark_corpus.py` (owned by executed plan `78g6ic`), and EXCLUDES any change under `tests/benchmark_fixtures/`.
-- Scope-Paths: tests/test_benchmark_corpus_restored_behavior.py
-- Item-Dependencies: none
-- Status: executed
-- Readiness: go-pending-approval
-- Work-Kind: chore
-- Priority: low
-- From-Backlog: 3hurk1
-- Set: trimgap
-- Order: 24
-- Highest E allocated: 03
-- Author: opencode
-- Id: btubm6
+## Concern
 
-## Workflow history
-- 2026-10-24 executed (aw agy run model=Gemini-3.8-Flash-High): aw agy run self-finalize: btubm6 verified (set trimgap, attempt 1).
-- 2026-10-23 approved (aw set): status set to approved
-- 2026-10-23 reviewed (aw set): /plan-review (opencode/its_direct/pt3-claude-opus-5.5-1m-us): APPROVE WITH REVISIONS APPLIED; PR-001 (E-02(e) seeds named against class order, docstring/code order contradiction filed as qtd3lj, mutation (4b) added), PR-002 (E-03 ground-truth absence made recursive and non-vacuous) fixed
+Backlog item `3hurk1` (Set `trimgap`, group 12 of the `wo21z5` `## Filing plan`) records two `agent_workflows/benchmark_corpus.py` keys, `SeededTask.workspace_seed_path` and `load_corpus`, whose `return-none` mutants SURVIVED the surviving suite and were KILLED by the control file `tests/test_benchmark_corpus.py` (`wo21z5` `## Budget probe results`, final verdict `unguarded`), measured at baseline HEAD `f3afece92`. That control file had been deleted by suite trim `19313eed`. Since the baseline, executed sibling plan `78g6ic` (`trimgap` Order 19, commit `03241d58a`) restored `tests/test_benchmark_corpus.py` as a `core`-marked module, and a re-probe at HEAD `390d90f07` shows both recorded mutants are now killed by the routine suite (F-02). What remains unpinned is every behavior of the two keys other than "returns something non-None": `load_corpus` is only ever called on the one checked-in fixture root, so its refusal of a non-directory root, its skipping of non-seed children, its name-ordered return, its empty-root result, and its propagation of a malformed seed's `CorpusError` are reached by no test; and `workspace_seed_path` is asserted only indirectly, through `materialize_task`/`reset_task` hashes, so a mutant returning a wrong-but-existing directory (for example `seed_path` itself) is not named by any assertion of the path's value; existing tests catch such a mutant only indirectly, through side effects like the ground-truth leak guard (F-03, F-04).
 
-- 2026-10-23 to-review (opencode): authored from backlog `3hurk1`. Re-probed both recorded `return-none` mutants at HEAD `390d90f07` against `tests/test_benchmark_corpus.py` + `tests/test_benchmark_runners_reports.py` (both killed; scratch edits reverted, `git diff agent_workflows/` empty) and measured every `load_corpus` branch by direct call before writing any expected outcome (F-02 through F-04).
-- 2026-10-23 draft (opencode): created.
+## Scope
+
+Add ONE new behavioral test module, `tests/test_benchmark_corpus_restored_behavior.py`, marked `core`, that drives `benchmark_corpus.load_corpus` against `tmp_path` corpus roots built by copying seeds from `tests/benchmark_fixtures/corpus/`, and asserts `SeededTask.workspace_seed_path` returns `seed_path / "workspace"`, an existing directory, for every fixture seed. EXCLUDES any change to `agent_workflows/benchmark_corpus.py` or any other production file, EXCLUDES editing `tests/test_benchmark_corpus.py` (owned by executed plan `78g6ic`), and EXCLUDES any change under `tests/benchmark_fixtures/`.
 
 ## Goal
 

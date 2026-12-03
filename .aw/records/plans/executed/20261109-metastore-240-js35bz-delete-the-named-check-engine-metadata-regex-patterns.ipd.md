@@ -1,32 +1,19 @@
+---
+id: js35bz
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/js35bz.jsonl; use `aw show js35bz`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Delete the named check_engine metadata regex patterns
-
-- Date: 2026-11-09
-- Kind: child
-- Concern: Spec `4sd62s` C5 and 4.3 require deleting every `^-` metadata regex literal outside `artifact_meta`. `agent_workflows/check_engine.py` defines 19 named module-level patterns that each parse one front-matter bullet. This is part 2 of the round-3 split of `e8420v` (Order 45), carrying the named-pattern subset of `e8420v` E-12.
-- Scope: delete the 19 named patterns in four groups, each use reading the value through `artifact_meta.read`, `read_text` or `read_at` at its caller, and update comments in `check_engine` that cite a deleted pattern. EXCLUDES the three parsers (Order 239), the inline literals (Order 241), and the two `body prose` patterns `_TARGET_BULLET_RE` and the `parse_spec_acceptance_criteria` table-rule literal (kept, N3).
-- Scope-Paths: agent_workflows/check_engine.py, .aw/records/plans/pending/20261109-metastore-240-js35bz-delete-the-named-check-engine-metadata-regex-patterns.ipd.md
-- Item-Dependencies: executed:1ajqaa, executed:59aiyh, executed:786w7r, executed:7uq6xg, executed:dcerjg, executed:ffceq0, executed:g5hpbb, executed:k6jd6l, executed:t4gl15
-- Status: executed
-- Readiness: go-pending-approval
-- Review-Depth: standard
-- From-Spec: 4sd62s
-- Work-Kind: feature
-- Priority: high
-- Blocks-Release: next
-- Set: metastore
-- Order: 240
-- Highest E allocated: 05
-- Author: opencode its_direct/pt3-claude-opus-5.5-1m-us
-- Id: js35bz
 
 > Write and proofread this plan per the technical writing standard, `.aw/system/workflows/technical-writing/technical-writing.md` (`.agents/workflows/technical-writing/technical-writing.md` in a legacy-layout install), including requirement 12 (diagrams).
 
-## Workflow history
-- 2026-11-24 executed (aw oc run model=uri/its_direct/pt3-claude-opus-5.5-1m-us variant=high profile=opus): aw oc run self-finalize: js35bz verified (set metastore, attempt 1).
-- 2026-11-16 approved (aw set): status set to approved
+## Concern
 
-- 2026-11-14 reviewed (antigravity/gemini-3.8-flash): plan-review verified E/V bijection, Scope-Paths, check_engine regex groups, PIN rule, execution gate, and state directory initialization; findings PR-001..PR-005 fixed; marked reviewed and go-pending-approval.
-- 2026-11-09 to-review (opencode its_direct/pt3-claude-opus-5.5-1m-us): split from e8420v (round 3, research nj8zdp guidance).
+Spec `4sd62s` C5 and 4.3 require deleting every `^-` metadata regex literal outside `artifact_meta`. `agent_workflows/check_engine.py` defines 19 named module-level patterns that each parse one front-matter bullet. This is part 2 of the round-3 split of `e8420v` (Order 45), carrying the named-pattern subset of `e8420v` E-12.
+
+## Scope
+
+delete the 19 named patterns in four groups, each use reading the value through `artifact_meta.read`, `read_text` or `read_at` at its caller, and update comments in `check_engine` that cite a deleted pattern. EXCLUDES the three parsers (Order 239), the inline literals (Order 241), and the two `body prose` patterns `_TARGET_BULLET_RE` and the `parse_spec_acceptance_criteria` table-rule literal (kept, N3).
 
 ## Goal
 

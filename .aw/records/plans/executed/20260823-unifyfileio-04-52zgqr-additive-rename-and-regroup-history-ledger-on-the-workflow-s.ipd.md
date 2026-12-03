@@ -1,23 +1,17 @@
+---
+id: 52zgqr
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/52zgqr.jsonl; use `aw show 52zgqr`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Additive rename/regroup history ledger on the workflow sidecar
 
-- Date: 2026-08-23
-- Kind: child
-- Concern: The `aw` rename/regroup engines keep NO durable application-level from->to filename history; the only rename history is git's own (`git mv` + `git log --follow`). A repo-wide grep for `from_name|to_name|rename_ledger|previous_name` returns zero matches. This means a future `aw` audit/undo verb, or a "which Sets did this artifact move through" query, must reconstruct everything from git, which records moves only as opaque path changes and cannot see external/uncommitted references. There IS already a durable, git-tracked, id6-keyed, append-only sidecar (`.aw/records/history.jsonl`) - but it records status/workflow events only, never renames.
-- Scope: Add an ADDITIVE rename/regroup record type to the existing sidecar and emit it from the (by then unified) rename path. Touch: agent_workflows/record_history.py (the `append`/schema + a small `append_rename` helper and a reader filter), and ONE call site on the unified rename/regroup engine delivered by Order 03 (or, if executed before the engine is unified, the current `plans_refs.apply_renames`, `research_refs._apply_renames`, and `artifact_rename.run_rename_generic`/`run_group_generic`). Plus tests. Does NOT make the ledger authoritative for anything: id6 already guarantees citation stability and git already records moves, so the ledger is a query/audit convenience only.
-- Status: executed
-- Set: unifyfileio
-- Order: 4
-- Highest E allocated: 06
-- Author: Gabriele Fariello
-- Id: 52zgqr
-- Approval: 2026-08-24, human ("approved. go."): status set to approved
+## Concern
 
-## Workflow history
-- 2026-08-24 executed (opencode its_direct/pt3-claude-opus-4.8-1m-us, run-20260824T150827Z-2301181): added the additive, non-authoritative rename/regroup ledger on the existing `.aw/records/history.jsonl` sidecar. E-01: `record_history.append_rename` (rename record = superset of the status record + verb/from_name/to_name/key_kind; raises on a malformed id6, accepts a synthetic key only for Case 3) + `read_renames_for` + a failure-isolated `record_rename` convenience that keys by endpoint case (OQ-01). E-02: emit `record_rename` after the successful `git_mv` at all three apply sites (plans_refs.apply_renames with verb passed through; research_refs._apply_renames; artifact_rename rename/group), only on --apply, only when the name changed, wrapped so a ledger failure never breaks the rename. E-03 (Case 2 id6-less->id6, keyed on new id6, old name in from_name) and E-05 (Case 3 both-id6-less, deterministic synthetic key tagged key_kind:synthetic) are delivered by record_rename. The migration dedup and status readers are unaffected (they key only on id6/date/message and ignore the extra keys; migrate_inline_history never folds plan rename records). Doc-sync: record_history docstring + sidecar spec 20260818-1525-02 Section 3. Tests: tests/test_rename_ledger.py (12), incl. additivity-under-unwritable-ledger and multi-rename read. aw check all unchanged at 28; pytest -n auto = 2216 passed, 1 skipped. No material question arose (all OQ-01 cases were human-resolved in the plan). Status set to executed; moved pending/ -> executed/.
-- 2026-08-24 approved (aw set, --by-human): status set to approved
+The `aw` rename/regroup engines keep NO durable application-level from->to filename history; the only rename history is git's own (`git mv` + `git log --follow`). A repo-wide grep for `from_name|to_name|rename_ledger|previous_name` returns zero matches. This means a future `aw` audit/undo verb, or a "which Sets did this artifact move through" query, must reconstruct everything from git, which records moves only as opaque path changes and cannot see external/uncommitted references. There IS already a durable, git-tracked, id6-keyed, append-only sidecar (`.aw/records/history.jsonl`) - but it records status/workflow events only, never renames.
 
-- 2026-08-23 draft (Gabriele Fariello): created.
-- 2026-08-23 /plan-review (opencode its_direct/pt3-claude-opus-4.8-1m-us): APPROVE WITH REVISIONS APPLIED. PR-001 (HIGH: `record_history.append` RAISES on non-id6 - E-01 now honors that contract and confines the synthetic-key relaxation to Case 3); PR-002 (HIGH: `plans` is excluded from sidecar inline-history MIGRATION, but rename records are distinct - E-02 now records plans too and requires confirming no migration/lint interaction); PR-003 (schema/reader backward-compat: V-01 asserts readers + migration dedup tolerate the new keys). OQ-01 resolved by human after reviewer correction (I initially wrongly recommended skipping id6-less): RECORD EVERY rename by endpoint case - id6->id6 and id6-less->id6 (the valuable migration record) key on the real id6; both-id6-less uses a synthetic `key_kind:"synthetic"` key. Split the two id6-less mechanisms into E-03 (Case 2, no writer change) and E-05 (Case 3, synthetic key), clearing an IPD-Z602 density advisory. Verified record_history.py:45-56 (id6 required), :94-106 (plans excluded), :199 (migration dedup key), and git_mv sites plans_refs.py:356/research_refs.py:254/artifact_rename.py:396,528.
+## Scope
+
+Add an ADDITIVE rename/regroup record type to the existing sidecar and emit it from the (by then unified) rename path. Touch: agent_workflows/record_history.py (the `append`/schema + a small `append_rename` helper and a reader filter), and ONE call site on the unified rename/regroup engine delivered by Order 03 (or, if executed before the engine is unified, the current `plans_refs.apply_renames`, `research_refs._apply_renames`, and `artifact_rename.run_rename_generic`/`run_group_generic`). Plus tests. Does NOT make the ledger authoritative for anything: id6 already guarantees citation stability and git already records moves, so the ledger is a query/audit convenience only.
 
 ## Goal
 
@@ -69,7 +63,7 @@ Add further leaves as `- [ ] E-NEW <action>` and run `aw ipd sync` to assign ids
 - `## Workflow history` and the sidecar record STATUS transitions only (`status_set.py:462-463`; sidecar writers `specs.py:128-135`, `backlog.py:417-421`); `plans` is excluded from the sidecar (`record_history.py:94-97`).
 - The existing sidecar `.aw/records/history.jsonl` (`record_history.py:19`) is append-only, git-tracked, id6-keyed, schema `{id6,date,tree,workflow,actor,message}` (`append`, `:49-56`) with a reader `read_for` (`:63`) - the natural, precedented home for a rename record.
 - Manifest entries store current state only, no alias/previous-name field (`PlanEntry` `plans_index.py:45-57`; `DocEntry` `research_index.py:35-49`).
-- Design premise: the stable `id6` already guarantees citation stability (spec `20260808-0004-01:149`), and git already records filesystem moves - so the ledger must be additive, not a new source of truth.
+- Design premise: the stable `id6` already guarantees citation stability (spec `20260808-w5hwa2-01:149`), and git already records filesystem moves - so the ledger must be additive, not a new source of truth.
 
 ## Findings
 
@@ -101,7 +95,7 @@ A rename ledger is warranted but only as a minimal, additive convenience: the tw
 
 ## Spec / documentation sync
 
-- Update the sidecar/history spec (`20260818-1525-02`, referenced by `record_history.py:1`) to document the additive rename record type and its non-authoritative status. If that spec cannot be extended, add the note to the `record_history` docstring and record the spec touch as N/A with reason.
+- Update the sidecar/history spec (`20260818-68ifnu-02`, referenced by `record_history.py:1`) to document the additive rename record type and its non-authoritative status. If that spec cannot be extended, add the note to the `record_history` docstring and record the spec touch as N/A with reason.
 
 ## Open questions
 

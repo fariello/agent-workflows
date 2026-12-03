@@ -43,92 +43,79 @@ class TestFindAgentStream(unittest.TestCase):
         self.temp_dir = tempfile.mkdtemp(prefix="aw_test_find_agent_stream_")
         self.repo_root = Path(self.temp_dir)
 
-        # 1. Three plans across two dispositions (pending, executed)
-        plans_pending = self.repo_root / ".aw" / "records" / "plans" / "pending"
-        plans_executed = self.repo_root / ".aw" / "records" / "plans" / "executed"
-        plans_pending.mkdir(parents=True, exist_ok=True)
-        plans_executed.mkdir(parents=True, exist_ok=True)
+        rb = RecordBuilder(self.repo_root)
 
-        self.plan_1 = plans_pending / "20260927-setalpha-01-pln001-plan-one.ipd.md"
-        self.plan_1.write_text(
-            RecordBuilder().plan(
-                title="Plan One",
-                id6="pln001",
-                status="approved",
-                set="setalpha",
-                text_only=True,
-            ),
-            encoding="utf-8",
+        # 1. Three plans across two dispositions (pending, executed)
+        self.plan_1 = rb.plan(
+            title="Plan One",
+            id6="pln001",
+            status="approved",
+            set="setalpha",
+            order=1,
+            when="2026-09-27",
+            slug="plan-one",
+            disposition="pending",
+            approval="2026-09-27, human: approved",
+            readiness="go-pending-approval",
         )
-        self.plan_2 = plans_pending / "20260927-setalpha-02-pln002-plan-two.ipd.md"
-        self.plan_2.write_text(
-            RecordBuilder().plan(
-                title="Plan Two",
-                id6="pln002",
-                status="draft",
-                set="setalpha",
-                text_only=True,
-            ),
-            encoding="utf-8",
+        self.plan_2 = rb.plan(
+            title="Plan Two",
+            id6="pln002",
+            status="draft",
+            set="setalpha",
+            order=2,
+            when="2026-09-27",
+            slug="plan-two",
+            disposition="pending",
         )
-        self.plan_3 = plans_executed / "20260927-setbeta-01-pln003-plan-three.ipd.md"
-        self.plan_3.write_text(
-            RecordBuilder().plan(
-                title="Plan Three",
-                id6="pln003",
-                status="executed",
-                set="setbeta",
-                text_only=True,
-            ),
-            encoding="utf-8",
+        self.plan_3 = rb.plan(
+            title="Plan Three",
+            id6="pln003",
+            status="executed",
+            set="setbeta",
+            order=1,
+            when="2026-09-27",
+            slug="plan-three",
+            disposition="executed",
+            approval="2026-09-27, human: approved",
+            readiness="go-pending-approval",
         )
 
         # 2. One spec in to-review
-        specs_to_review = self.repo_root / ".aw" / "records" / "specs" / "to-review"
-        specs_to_review.mkdir(parents=True, exist_ok=True)
-        self.spec_1 = specs_to_review / "20260927-setalpha-01-spc001-spec-one.spec.md"
-        self.spec_1.write_text(
-            RecordBuilder().spec(
-                title="Spec One",
-                id6="spc001",
-                status="to-review",
-                set="setalpha",
-                text_only=True,
-            ),
-            encoding="utf-8",
+        self.spec_1 = rb.spec(
+            title="Spec One",
+            id6="spc001",
+            status="to-review",
+            set="setalpha",
+            order=1,
+            when="2026-09-27",
+            slug="spec-one",
         )
 
         # 3. One backlog item in open
-        bkl_open = self.repo_root / ".aw" / "records" / "backlog" / "open"
-        bkl_open.mkdir(parents=True, exist_ok=True)
-        self.bkl_1 = bkl_open / "20260927-setbeta-01-bkl001-item-one.backlog.md"
-        self.bkl_1.write_text(
-            RecordBuilder().backlog(
-                id6="bkl001",
-                status="open",
-                set="setbeta",
-                work_kind="bug",
-                priority="high",
-                body="## Summary\nBacklog One",
-                text_only=True,
-            ),
-            encoding="utf-8",
+        self.bkl_1 = rb.backlog(
+            id6="bkl001",
+            status="open",
+            set="setbeta",
+            order=1,
+            when="2026-09-27",
+            slug="item-one",
+            work_kind="bug",
+            priority="high",
+            body="## Summary\nBacklog One",
         )
 
         # 4. Cross-type id6 collision fixture (col001 claimed by both spec and backlog)
-        self.coll_spec = (
-            specs_to_review / "20260927-setalpha-01-col001-coll-spec.spec.md"
+        self.coll_spec = rb.spec(
+            title="Coll Spec",
+            id6="col001",
+            status="to-review",
+            set="setalpha",
+            order=1,
+            when="2026-09-27",
+            slug="coll-spec",
         )
-        self.coll_spec.write_text(
-            RecordBuilder().spec(
-                title="Coll Spec",
-                id6="col001",
-                status="to-review",
-                set="setalpha",
-                text_only=True,
-            ),
-            encoding="utf-8",
-        )
+        bkl_open = self.repo_root / ".aw" / "records" / "backlog" / "open"
         self.coll_bkl = bkl_open / "20260927-setalpha-01-col001-coll-bkl.backlog.md"
         self.coll_bkl.write_text(
             RecordBuilder().backlog(

@@ -1,6 +1,7 @@
-- Id: pr9h5n
-- Target-Id: 381ml6
-
+---
+id: pr9h5n
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/pr9h5n.jsonl; use `aw show pr9h5n`; agents read .aw/AGENT_QUICKSTART.md -->
 ## Summary
 
 This walkthrough records the execution and verification of plan `381ml6` (Set `writestd`, Order 9). Every live plan in `.aw/records/plans/pending/` and `reusable/` at baseline commit `ab7eb19bdcbc42ba95427b0a602558dfb03a2eb8` was evaluated against the technical writing standard (`.aw/system/workflows/technical-writing/technical-writing.md`).

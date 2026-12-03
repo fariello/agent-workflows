@@ -1,29 +1,17 @@
+---
+id: gbizqt
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/gbizqt.jsonl; use `aw show gbizqt`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Refresh the run_analytics_cli query-summary comment now that a --fields projection preserves next
 
-- Date: 2026-10-12
-- Kind: child
-- Concern: The comment block above the `render_summary` call in `run_analytics_cli._emit_query_agent` justifies the call's no-context shape with "The summary takes no field projection because `next` is not in `agent_schema._PRESERVED_FIELDS`, so projecting this record could drop the paging continuation". Plan `6rcby1` (executed) added `next` to `_PRESERVED_FIELDS`, and the renderer independently retains `next` on a summary (`AgentRenderer.render_summary`, "IPD okiso1 E-03"), so that causal claim is now false and the comment misdescribes live behavior.
-- Scope: Rewrite that one comment block so it describes the post-fix reality: a projection is now a no-op on this summary record, the call is kept as shipped, and the load-bearing reason for the call's SHAPE is that the summary carries the query engine's counts (the neighbouring `THE SUMMARY CARRIES THE QUERY'S COUNTS, NOT THE STREAM'S` block), not a paging workaround. Comment lines only; no executable statement in `agent_workflows/run_analytics_cli.py` changes, the `render_summary` call and its arguments stay byte-identical, and no test, spec, or doc is touched.
-- Scope-Paths: agent_workflows/run_analytics_cli.py, .aw/records/plans/pending/20261012-d6u2hz-01-gbizqt-refresh-the-run-analytics-cli-query-summary-comment-now-that.ipd.md
-- Item-Dependencies: none
-- Status: executed
-- Readiness: go-pending-approval
-- Work-Kind: chore
-- Priority: low
-- From-Backlog: d6u2hz
-- Set: d6u2hz
-- Order: 1
-- Highest E allocated: 03
-- Author: opencode
-- Id: gbizqt
+## Concern
 
-## Workflow history
-- 2026-10-13 executed (aw agy run model=Gemini-3.8-Flash-High): aw agy run self-finalize: gbizqt verified (set d6u2hz, attempt 1).
-- 2026-10-12 approved (aw set): status set to approved
-- 2026-10-12 reviewed (aw set): /plan-review: APPROVE WITH REVISIONS APPLIED; PR-001..PR-003
-- 2026-10-12 /plan-review (opencode/its_direct/pt3-claude-opus-5.5-1m-us): APPROVE WITH REVISIONS APPLIED; PR-001, PR-002, PR-003
-- 2026-10-12 draft (opencode): created.
-- 2026-10-12 to-review (opencode): authored from backlog d6u2hz; prerequisite 6rcby1 confirmed executed; F-01..F-05 measured at HEAD 114af0797.
+The comment block above the `render_summary` call in `run_analytics_cli._emit_query_agent` justifies the call's no-context shape with "The summary takes no field projection because `next` is not in `agent_schema._PRESERVED_FIELDS`, so projecting this record could drop the paging continuation". Plan `6rcby1` (executed) added `next` to `_PRESERVED_FIELDS`, and the renderer independently retains `next` on a summary (`AgentRenderer.render_summary`, "IPD okiso1 E-03"), so that causal claim is now false and the comment misdescribes live behavior.
+
+## Scope
+
+Rewrite that one comment block so it describes the post-fix reality: a projection is now a no-op on this summary record, the call is kept as shipped, and the load-bearing reason for the call's SHAPE is that the summary carries the query engine's counts (the neighbouring `THE SUMMARY CARRIES THE QUERY'S COUNTS, NOT THE STREAM'S` block), not a paging workaround. Comment lines only; no executable statement in `agent_workflows/run_analytics_cli.py` changes, the `render_summary` call and its arguments stay byte-identical, and no test, spec, or doc is touched.
 
 ## Goal
 

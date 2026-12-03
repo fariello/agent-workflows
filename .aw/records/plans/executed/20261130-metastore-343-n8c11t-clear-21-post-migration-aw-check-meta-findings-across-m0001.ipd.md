@@ -1,36 +1,19 @@
+---
+id: n8c11t
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/n8c11t.jsonl; use `aw show n8c11t`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Clear 21 post-migration aw check meta findings across m0001, meta checks, and source records
-
-- Date: 2026-11-30
-- Kind: child
-- Concern: During `5qyba0` rehearsal (`run-20261130T043438Z-3007337`), `aw check meta --agent` exited 1 with 21 error findings on the migrated clone (blocking `cxxmyv` E-10 and spec `4sd62s` AC-7, which require 0 findings), tracked in backlog `w2g712`. All 21 findings decompose into 5 concrete root causes: 7 legacy executed plans declaring `- Status: DONE (...)` not canonicalized to `"executed"` by `m0001_convert`; 2 root research assessments declaring `status: reference` sitting outside `research/reference/202610/`; 6 non-record templates (`prompt-library/` and `*-template.md`) excluded by `m0001` but indexed as orphans by `artifact_meta`; 4 reviews containing `## Round 1 escalation` matched as a duplicate Round 1 by unanchored regexes in `meta_cli` and `artifact_meta`; 1 research record (`xjsc9k`) declaring non-blessed `model: claude-opus-5-5` with no filename model facet; and 1 `to-review` spec (`ayfyie`) whose filename Set (`ayfyie`) disagrees with its declared `- Set: ocsync`.
-- Scope: Canonicalize IPD status aliases in `m0001_convert.build_record_log` and `m0001_verify._legacy_field_pairs_for_record`; inside `.aw/system/cutover/metastore-code.cutover.patch` (regenerated with the scratch procedure), exclude `"prompt-library"` and `*-template.md` from cache indexing in `artifact_meta.py` and anchor the review round-heading regex in `meta_cli.py` (and `artifact_meta.load_legacy_review`), with tests in the patched `tests/test_check_meta.py`; repair the 4 pre-existing source-record drift files (`offdhr`, `7ry5kv`, `xjsc9k`, `ayfyie`) with tooled verbs; and add behavioral regression tests in `tests/test_m0001_conversion.py`.
-- Scope-Paths: .aw/records/plans/pending/20261130-metastore-343-n8c11t-clear-21-post-migration-aw-check-meta-findings-across-m0001.ipd.md, agent_workflows/migrations/m0001_convert.py, agent_workflows/migrations/m0001_verify.py, .aw/system/cutover/metastore-code.cutover.patch, .aw/records/research/, .aw/records/specs/to-review/, tests/test_m0001_conversion.py
-- Item-Dependencies: executed:wej4v0
-- Status: executed
-- Review-Depth: standard
-- Readiness: go-pending-approval
-- Short-Description: Resolve all 21 post-migration aw check meta findings in m0001_convert, artifact_meta, meta_cli, cutover code patch, and 4 source records
-- Work-Kind: bug
-- Priority: high
-- From-Spec: 4sd62s
-- From-Backlog: w2g712
-- Blocks-Release: next
-- Set: metastore
-- Order: 343
-- Highest E allocated: 06
-- Author: antigravity/gemini
-- Id: n8c11t
 
 > Write and proofread this plan per the technical writing standard, `.aw/system/workflows/technical-writing/technical-writing.md` (`.agents/workflows/technical-writing/technical-writing.md` in a legacy-layout install), including requirement 12 (diagrams).
 
-## Workflow history
+## Concern
 
-- 2026-12-01 executed (aw agy run model=Gemini-4-Neon-High): aw agy run self-finalize: n8c11t verified (set metastore, attempt 1).
-- 2026-12-01 approved (aw set): status set to approved
-- 2026-12-01 reviewed (aw set): /plan-review: APPROVE WITH REVISIONS APPLIED; PR-001, PR-002, PR-003, PR-004, PR-005, PR-006, PR-007
-- 2026-12-01 /plan-review (antigravity/claude-opus-5.5): APPROVE WITH REVISIONS APPLIED; PR-001, PR-002, PR-003, PR-004, PR-005, PR-006, PR-007
-- 2026-12-01 to-review (aw set): Authored review-ready metastore cutover rehearsal prerequisite plan from 5qyba0 findings
-- 2026-12-01 draft (antigravity/gemini): created.
+During `5qyba0` rehearsal (`run-20261130T043438Z-3007337`), `aw check meta --agent` exited 1 with 21 error findings on the migrated clone (blocking `cxxmyv` E-10 and spec `4sd62s` AC-7, which require 0 findings), tracked in backlog `w2g712`. All 21 findings decompose into 5 concrete root causes: 7 legacy executed plans declaring `- Status: DONE (...)` not canonicalized to `"executed"` by `m0001_convert`; 2 root research assessments declaring `status: reference` sitting outside `research/reference/202610/`; 6 non-record templates (`prompt-library/` and `*-template.md`) excluded by `m0001` but indexed as orphans by `artifact_meta`; 4 reviews containing `## Round 1 escalation` matched as a duplicate Round 1 by unanchored regexes in `meta_cli` and `artifact_meta`; 1 research record (`xjsc9k`) declaring non-blessed `model: claude-opus-5-5` with no filename model facet; and 1 `to-review` spec (`ayfyie`) whose filename Set (`ayfyie`) disagrees with its declared `- Set: ocsync`.
+
+## Scope
+
+Canonicalize IPD status aliases in `m0001_convert.build_record_log` and `m0001_verify._legacy_field_pairs_for_record`; inside `.aw/system/cutover/metastore-code.cutover.patch` (regenerated with the scratch procedure), exclude `"prompt-library"` and `*-template.md` from cache indexing in `artifact_meta.py` and anchor the review round-heading regex in `meta_cli.py` (and `artifact_meta.load_legacy_review`), with tests in the patched `tests/test_check_meta.py`; repair the 4 pre-existing source-record drift files (`offdhr`, `7ry5kv`, `xjsc9k`, `ayfyie`) with tooled verbs; and add behavioral regression tests in `tests/test_m0001_conversion.py`.
 
 ## Goal
 

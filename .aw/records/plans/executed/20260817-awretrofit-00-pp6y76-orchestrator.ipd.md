@@ -1,22 +1,17 @@
+---
+id: pp6y76
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/pp6y76.jsonl; use `aw show pp6y76`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Complete the .aw/ migration retrofit (writer/board/lint verbs, shipped docs, release mechanics)
 
-- Date: 2026-08-17
-- Kind: orchestrator
-- Concern: The awphysical `.aw/` migration shipped INCOMPLETE. Release-review run 20260817-153418 found (and reproduced) that the reader/index verbs were retrofitted but the writer/board/lint verbs, the shipped/executed workflow bodies, the always-loaded AGENTS.md block, the release mechanics (RELEASING.md + Makefile), and several docstrings/manifests still target the vanished legacy `.agents/` tree. This is a NO-GO for release.
-- Scope: Complete the retrofit so a migrated (`.aw/`) repo works end-to-end. Five child Orders (01 record verbs + tests; 02 shipped docs + AGENTS.md generator; 03 release mechanics; 04 install/uninstall + migration-engine safety; 05 help/docstrings/READMEs/manifest/dead-code). OUT: the next version NUMBER (S6-V01) is a maintainer decision recorded here, not an Order action; no push/tag/publish (Section 9 human GO).
-- Status: executed
-- Set: awretrofit
-- Order: 0
-- Highest E allocated: 01
-- Author: opencode Opus 4.8 (its_direct/pt3-claude-opus-4.8-1m-us)
-- Id: pp6y76
+## Concern
 
-## Workflow history
+The awphysical `.aw/` migration shipped INCOMPLETE. Release-review run 20260817-153418 found (and reproduced) that the reader/index verbs were retrofitted but the writer/board/lint verbs, the shipped/executed workflow bodies, the always-loaded AGENTS.md block, the release mechanics (RELEASING.md + Makefile), and several docstrings/manifests still target the vanished legacy `.agents/` tree. This is a NO-GO for release.
 
-- 2026-08-17 draft (opencode Opus 4.8 (its_direct/pt3-claude-opus-4.8-1m-us)): created.
-- 2026-08-17 authored (opencode Opus 4.8): built from release-review run 20260817-153418 (Set awretrofit).
-- 2026-08-17 /plan-review (opencode Opus 4.8 its_direct/pt3-claude-opus-4.8-1m-us): APPROVE WITH REVISIONS APPLIED. Structural preflight conforming. Child-Order table, dependencies (04->01, 05->01/02), and whole-Set completion criteria verified against the release-review findings; version-number decision correctly deferred to the maintainer (not an Order action). No findings requiring plan edits; OQ-01 resolved (blanket Set approval, per-Order lint gates retained). GO - PENDING HUMAN APPROVAL.
-- 2026-08-19 executed (opencode Opus 4.8): all child Orders 01..10 executed; E-01/V-01 verified; version decision S6-V01 recorded as 2.0.0 (stamped at release). This orchestrator does not gate the release; closing the record.
+## Scope
+
+Complete the retrofit so a migrated (`.aw/`) repo works end-to-end. Five child Orders (01 record verbs + tests; 02 shipped docs + AGENTS.md generator; 03 release mechanics; 04 install/uninstall + migration-engine safety; 05 help/docstrings/READMEs/manifest/dead-code). OUT: the next version NUMBER (S6-V01) is a maintainer decision recorded here, not an Order action; no push/tag/publish (Section 9 human GO).
 
 ## Goal
 
@@ -48,7 +43,7 @@ Add further leaves as `- [ ] E-NEW <action>` and run `aw ipd sync` to assign ids
 | 04 | 20260817-awretrofit-04-y5zxql-install-uninstall-migration-safety.md | install scaffolder + uninstall --deep + migration-engine cleanup/move safety (S2-B02/B03/M01/L01) | 01 (shares resolver) |
 | 05 | 20260817-awretrofit-05-euqxi3-help-docstrings-manifest-deadcode.md | CLI help + docstrings + records READMEs + managed-sections regen + dead-code + typing + sdist (S4-D04/D05, S5-K01, S6-V02, DC01, S2-Q01, S6-C01) | 01,02 (help mirrors behavior) |
 | 06 | 20260817-awretrofit-06-uh295u-cwd-climb-project-root.md | repo-scoped verbs climb to the project root (find .aw/.agents upward) + verbose no-project message (maintainer report during the run) | 01 (shares the resolved verbs) |
-| 07 | 20260817-awretrofit-07-u7xtni-records-taxonomy-cleanup.md | RELEASE BLOCKER: .aw/records/ taxonomy cleanup (run-artifacts home, dedup prompts, flatten docs/) per spec 20260817-2124-01; pre-release legacy->final only | 01,02 (resolvers + shipped docs); spec 20260817-2124-01 |
+| 07 | 20260817-awretrofit-07-u7xtni-records-taxonomy-cleanup.md | RELEASE BLOCKER: .aw/records/ taxonomy cleanup (run-artifacts home, dedup prompts, flatten docs/) per spec 20260817-3nao8m-01; pre-release legacy->final only | 01,02 (resolvers + shipped docs); spec 20260817-3nao8m-01 |
 | 08 | 20260817-awretrofit-08-ksim8l-install-scaffolder-flat.md | install scaffolder + README-stub placement + uninstall --deep -> layout-aware FLAT .aw/records/ (B02/B03; split out of Order 04) | 01,07 (resolver + flat layout) |
 | 09 | 20260818-awretrofit-09-7m458z-managed-sections-regen.md | regenerate self-install managed-sections.json to .aw/system keys (K01; split out of Order 05); BLOCKED on Order 10 (aw install . is broken) | 07, 10 |
 | 10 | 20260818-awretrofit-10-oznad0-install-selfheal-and-shims.md | fix aw install failing on a gitignored git-add target (workflow-artifacts README) + regenerate 42 stale .claude/.opencode host shims (found executing Order 09) | 07,08 |
@@ -81,7 +76,7 @@ Add further leaves as `- [ ] E-NEW <action>` and run `aw ipd sync` to assign ids
 
 ## Additional release blocker discovered mid-run (Order 07)
 
-Order 07 (records-taxonomy-cleanup, spec 20260817-2124-01, backlog lavkg7) was added after a maintainer
+Order 07 (records-taxonomy-cleanup, spec 20260817-3nao8m-01, backlog lavkg7) was added after a maintainer
 observation during release-review run 20260817-153418. It is a MAINTAINER-DESIGNATED RELEASE BLOCKER:
 the Set is not release-ready until Order 07 lands (or the maintainer explicitly waives it). Order 07 is
 DRAFT and blocked on the spec's OQs being resolved before it can be reviewed/approved/executed.

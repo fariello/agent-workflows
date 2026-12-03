@@ -1,15 +1,13 @@
-- Id: hqt8tb
-- Status: open
-- Set: awnamespace
-- Priority: high
-- Work-Kind: feature
-- Summary: Choose the slash-command syntax: /aw-<verb>, /<verb>, or both, never /aw <verb>; research host collisions and completion first, then reverse the unreleased /aw dispatcher decision (2bodwq) before 1.3.0
-
+---
+id: hqt8tb
+status: open
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/hqt8tb.jsonl; use `aw show hqt8tb`; agents read .aw/AGENT_QUICKSTART.md -->
 > Write and proofread this backlog item per the technical writing standard, `.aw/system/workflows/technical-writing/technical-writing.md` (`.agents/workflows/technical-writing/technical-writing.md` in a legacy-layout install), including requirement 12 (diagrams).
 
-## Workflow history
-- 2026-11-09 note (aw backlog): proofread per the technical writing standard (spec ecmw83 R-08); meaning unchanged
-- 2026-11-07 created (aw backlog): filed from maintainer note 2026-11-07: /aw <verb> is unwieldy and unused; ruling: /aw-<verb> or /<verb> or both, not /aw <verb>
+## Summary
+
+Choose the slash-command syntax: /aw-<verb>, /<verb>, or both, never /aw <verb>; research host collisions and completion first, then reverse the unreleased /aw dispatcher decision (2bodwq) before 1.3.0
 
 ## Problem
 

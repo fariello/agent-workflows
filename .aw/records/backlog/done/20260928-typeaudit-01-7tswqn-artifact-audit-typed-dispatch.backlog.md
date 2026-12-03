@@ -1,16 +1,11 @@
-- Id: 7tswqn
-- Status: done
-- Graduated-To: typeaudit
-- Blocks-Release: next
-- Set: typeaudit
-- Priority: high
-- Work-Kind: bug
-- Summary: artifact audit type blindness flags graduated backlog items as regressed
+---
+id: 7tswqn
+status: done
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/7tswqn.jsonl; use `aw show 7tswqn`; agents read .aw/AGENT_QUICKSTART.md -->
+## Summary
 
-## Workflow history
-- 2026-10-11 done (aw set): status set to done
-- 2026-09-28 graduated (aw set): graduated to plan mlhryi
-- 2026-09-28 created (aw backlog): artifact audit type blindness flags graduated backlog items as regressed
+artifact audit type blindness flags graduated backlog items as regressed
 
 ## Description
 When plan `8l8dgb` introduced typed queue entries for runner dispatch (allowing runs to execute `--action plan` over backlog items and `--action review` over specs), `agent_workflows/artifact_audit.py` was not updated to be artifact-type or action aware.

@@ -1,31 +1,17 @@
+---
+id: s07f73
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/s07f73.jsonl; use `aw show s07f73`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Refuse a records-root switch at every install entry point and specify it
 
-- Date: 2026-10-16
-- Kind: child
-- Concern: Backlog `wbz75c`: on an installed repository, `aw install <repo> --records-backend home -y --no-interactive` (no `--preset`) exits `0`, rewrites `<repo>/.aw/config/project.json` with `records_backend: home` while keeping `preset: private-target` and `delivery_mode: tracked`, and `project_context.resolve_project_context` then returns `<AW_HOME>/projects/<id>/records` as the records root while every existing record stays in `<repo>/.aw/records/` where no reader looks. The config directory does not change, so neither the `on0keo` label guard nor the `ppu39q` path detector (`install_wizard.config_placement_switch`, which compares CONFIG directories) fires. Nothing refuses a records-root change today.
-- Scope: IN: a pure detector `install_wizard.records_root_switch(repo_path, policy, existing_policy=None) -> Optional[RecordsRootSwitch]` comparing the CURRENT records root (stored policy) with the records root the new policy resolves, firing only on an installed repo whose current root holds record-bearing files and only when `config_placement_switch` does not already report a full placement switch; a typed `RecordsRootSwitchRequired(InvalidPolicyError)`; the refusal in `resolve_policy_noninteractive`, at the top of `persist_project_policy` (before any write) and in `cli._run_install` right after the `ppu39q` check (before the dry-run render and every write); spec Section 8.2 describing the records-root switch contract. OUT: actually moving records (Order 02 `fxbm7j`), the `--relocate` wiring (Order 03 `vv9ki4`), companion records (backlog `n9vd2h`).
-- Scope-Paths: agent_workflows/install_wizard.py, agent_workflows/cli.py, tests/test_records_root_switch_guard.py, .aw/records/specs/implemented/20260810-1447-01-physical-aw-hierarchy-placement-and-migration.spec.md
-- Scope-Exceeded: .aw/records/backlog/open/20261016-6i9viq-01-6i9viq-tests-test-clean-target-config-home-py-test-case-l.backlog.md (The execution contract requires every defect found during the turn to be filed with aw backlog new this records the pre-existing test_case_l hard-coded install file count failure observed while runnin...)
-- Item-Dependencies: executed:ppu39q
-- Status: executed
-- Readiness: go-pending-approval
-- Work-Kind: bug
-- Priority: medium
-- From-Backlog: wbz75c
-- Blocks-Release: next
-- Set: rbswitch
-- Order: 1
-- Highest E allocated: 05
-- Author: opencode
-- Id: s07f73
+## Concern
 
-## Workflow history
-- 2026-10-17 executed (aw oc run model=uri/its_direct/pt3-claude-opus-5.5-1m-us variant=high profile=opus): aw oc run self-finalize: s07f73 verified (set rbswitch, attempt 2). [Scope reconciliation - out-of-scope .aw/records/backlog/open/20261016-6i9viq-01-6i9viq-tests-test-clean-target-config-home-py-test-case-l.backlog.md: The execution contract requires every defect found during the turn to be filed with aw backlog new; this records the pre-existing test_case_l hard-coded install file count failure observed while running the plan's required adjacent suites.]
-- 2026-10-16 approved (aw set): status set to approved
-- 2026-10-16 reviewed (aw set): APPROVE WITH REVISIONS APPLIED; PR-001, PR-002, PR-003, PR-004
+Backlog `wbz75c`: on an installed repository, `aw install <repo> --records-backend home -y --no-interactive` (no `--preset`) exits `0`, rewrites `<repo>/.aw/config/project.json` with `records_backend: home` while keeping `preset: private-target` and `delivery_mode: tracked`, and `project_context.resolve_project_context` then returns `<AW_HOME>/projects/<id>/records` as the records root while every existing record stays in `<repo>/.aw/records/` where no reader looks. The config directory does not change, so neither the `on0keo` label guard nor the `ppu39q` path detector (`install_wizard.config_placement_switch`, which compares CONFIG directories) fires. Nothing refuses a records-root change today.
 
-- 2026-10-16 draft (opencode): created.
-- 2026-10-16 to-review (opencode): authored review-ready child of Set rbswitch graduating backlog wbz75c.
+## Scope
+
+IN: a pure detector `install_wizard.records_root_switch(repo_path, policy, existing_policy=None) -> Optional[RecordsRootSwitch]` comparing the CURRENT records root (stored policy) with the records root the new policy resolves, firing only on an installed repo whose current root holds record-bearing files and only when `config_placement_switch` does not already report a full placement switch; a typed `RecordsRootSwitchRequired(InvalidPolicyError)`; the refusal in `resolve_policy_noninteractive`, at the top of `persist_project_policy` (before any write) and in `cli._run_install` right after the `ppu39q` check (before the dry-run render and every write); spec Section 8.2 describing the records-root switch contract. OUT: actually moving records (Order 02 `fxbm7j`), the `--relocate` wiring (Order 03 `vv9ki4`), companion records (backlog `n9vd2h`).
 
 ## Goal
 
@@ -52,7 +38,7 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
   - Expected outcome: the E-01 probes now exit `1` naming both roots, with `project.json` byte-identical and no new file under `<AW_HOME>/projects/`.
   - Execution state: performed
 
-- [x] E-04 Amend spec `.aw/records/specs/implemented/20260810-1447-01-physical-aw-hierarchy-placement-and-migration.spec.md`: add `### 8.2 Records-root switch on update` immediately after Section 8.1 (written by `ppu39q`), stating: (1) a records-root switch is an update that keeps the authoritative config directory but changes the resolved records root (today `repository` or `repository-untracked` versus `home` under `delivery_mode: tracked`); (2) when the current records root holds record-bearing files (anything but installer scaffold `.gitkeep`/`README.md` and generated `INDEX.json`/`INDEX.md`/`STATUS.md`), every entry point refuses before any write and names the remedy, and with nothing to orphan the change proceeds as a plain policy update; (3) a records-root switch to or from the companion backend that would orphan records refuses with a companion-specific message (backlog `n9vd2h`), and with nothing to orphan proceeds like any other; (4) the deliberate move applies the Section 8.1 / 11.2 discipline to the `records` class alone: lock, journal, copy-verify, one atomic rewrite of `project.json` carrying every other key as the authority flip, source removal after it, resume and rollback, tracked removals and additions left STAGED and never committed; (5) a full placement switch (Section 8.1) subsumes a records-root switch. Open the section with an implementation-status sentence: the refusal is implemented by `s07f73`; the relocation is specified for Set `rbswitch` Orders 02 and 03 and until it ships every records-root switch that would orphan records refuses. Add a dated `## Workflow history` note line. Do not change the spec's `- Status:`. If Section 8.1 is absent at execution HEAD, stop and report (the `ppu39q` dependency is broken).
+- [x] E-04 Amend spec `.aw/records/specs/implemented/20260810-hc47zz-01-hc47zz-physical-aw-hierarchy-placement-and-migration.spec.md`: add `### 8.2 Records-root switch on update` immediately after Section 8.1 (written by `ppu39q`), stating: (1) a records-root switch is an update that keeps the authoritative config directory but changes the resolved records root (today `repository` or `repository-untracked` versus `home` under `delivery_mode: tracked`); (2) when the current records root holds record-bearing files (anything but installer scaffold `.gitkeep`/`README.md` and generated `INDEX.json`/`INDEX.md`/`STATUS.md`), every entry point refuses before any write and names the remedy, and with nothing to orphan the change proceeds as a plain policy update; (3) a records-root switch to or from the companion backend that would orphan records refuses with a companion-specific message (backlog `n9vd2h`), and with nothing to orphan proceeds like any other; (4) the deliberate move applies the Section 8.1 / 11.2 discipline to the `records` class alone: lock, journal, copy-verify, one atomic rewrite of `project.json` carrying every other key as the authority flip, source removal after it, resume and rollback, tracked removals and additions left STAGED and never committed; (5) a full placement switch (Section 8.1) subsumes a records-root switch. Open the section with an implementation-status sentence: the refusal is implemented by `s07f73`; the relocation is specified for Set `rbswitch` Orders 02 and 03 and until it ships every records-root switch that would orphan records refuses. Add a dated `## Workflow history` note line. Do not change the spec's `- Status:`. If Section 8.1 is absent at execution HEAD, stop and report (the `ppu39q` dependency is broken).
   - Depends on: none
   - Expected outcome: spec carries Section 8.2; `aw specs check` on the spec conforms.
   - Execution state: performed
@@ -81,7 +67,7 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
 | F-02 | High | `project_context.resolve_project_context` (`# records root` block) | The records root is selected by `resolved_records_backend` alone ("if resolved_records_backend in (RecordsBackend.REPOSITORY.value, RecordsBackend.REPOSITORY_UNTRACKED.value)" -> `<repo>/.aw/records`, else `HOME` -> `project_aw_dir/records`), independently of the config root, so a backend change moves the records root without moving the config root. |
 | F-03 | Medium | `ppu39q` E-02 `config_placement_switch` | Compares CONFIG directories (and preset labels); a records-only change keeps both, so it returns `None` here by design. The two detectors are complementary. |
 | F-04 | Medium | `layout_migration.MigrationManager` via `aw migrate-layout apply --target-backend home` | Not a usable remedy today: authoring probe on the same repo printed `FAIL Migration plan invalid: [{'rule': 'unknown-owner', 'detail': 'partial-aw:inbox has unknown owner/disposition', ...}]` and moved nothing; its switch phase also writes the legacy `config.json`, not `project.json` (`cfgreloc` `xvlemm` F-01). |
-| F-05 | Info | spec `20260810-1447-01` Section 8 | "a placement change invokes migration planning rather than silently moving files" is violated: nothing is planned and the resolver silently switches. |
+| F-05 | Info | spec `20260810-hc47zz-01` Section 8 | "a placement change invokes migration planning rather than silently moving files" is violated: nothing is planned and the resolver silently switches. |
 | F-07 | Medium | `install_wizard.collect_policy_interactive` ("if choice in ("", "y", "yes"): return existing_policy") | Answering `y` at the update checkpoint returns the stored policy and silently drops `--records-backend`; only answering `n` and re-picking a preset reaches a policy with the new backend. Review probe on an installed `private-target` repo with a committed record: `cli.main(["--no-color","install",repo,"--records-backend","home"])` with stdin `"y\n"` printed `rc 0 repository`; with `"n\n1\nprivate\n"` printed `rc 0 home` (the interactive bypass). E-05 test (7) uses the second sequence. |
 | F-08 | Medium | `tests/test_reinstall_preserves_config.py` `test_preserves_companion_dir_for_companion_backend` | A `local.json`-only repo ("installed" for condition 1) given a companion policy: review probe printed current root `<aw_home>/projects/test_id/records` and target `/saved/companion/dir/records`, so the roots differ. An unconditional companion branch would refuse this existing `persist_project_policy` test; E-02 count-gates it. |
 | F-06 | Info | `cli._run_setup` | Reads `args.records_backend` only to refuse `repository-untracked`, then calls `_install_one`, which never persists policy, so `aw setup` cannot switch the records root; no call site needed there. |
@@ -116,7 +102,7 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
 
 ## Spec / documentation sync
 
-Amends `.aw/records/specs/implemented/20260810-1447-01-physical-aw-hierarchy-placement-and-migration.spec.md` with Section 8.2 (E-04). WHY: Section 8 forbids silently moving or switching storage on update, and Section 8.1 (from `ppu39q`) only covers config placement; the records-only case needs its own contract before Order 02 implements a destructive move. No CHANGELOG entry here: Order 03 (`vv9ki4`) adds the single user-facing entry once the remedy exists.
+Amends `.aw/records/specs/implemented/20260810-hc47zz-01-hc47zz-physical-aw-hierarchy-placement-and-migration.spec.md` with Section 8.2 (E-04). WHY: Section 8 forbids silently moving or switching storage on update, and Section 8.1 (from `ppu39q`) only covers config placement; the records-only case needs its own contract before Order 02 implements a destructive move. No CHANGELOG entry here: Order 03 (`vv9ki4`) adds the single user-facing entry once the remedy exists.
 
 ## Open questions
 

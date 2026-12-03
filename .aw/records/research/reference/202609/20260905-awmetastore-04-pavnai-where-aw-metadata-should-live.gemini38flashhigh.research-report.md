@@ -1,17 +1,8 @@
 ---
 id: pavnai
-created: 20260908
-set: awmetastore
-order: 04
-topic: [artifact-storage, token-cost, history, schema]
-model: gemini38flashhigh
-kind: research-report
 status: reference
-outcome: adopted
-summary: Gemini 3.8 Flash High: recommended hybrid of per-artifact JSONL plus a one-line inline status, evaluated against a live checkout and scoring four storage options
-consumed-by: [ms06pi, tk1gqo]
 ---
-
+<!-- aw-managed: metadata lives in .aw/records/meta/pavnai.jsonl; use `aw show pavnai`; agents read .aw/AGENT_QUICKSTART.md -->
 <!-- PROVENANCE: verbatim external artifact, adopted from `.aw/inbox/awmetastore-research-report.gemini38flashhigh.agy.md`
      on 2026-09-08 in answer to research prompt `27rjro`. Author: Gemini 3.8 Flash High (via agy).
      Preserved AS RECEIVED per the research README's external-artifacts rule, so its own
@@ -34,6 +25,10 @@ consumed-by: [ms06pi, tk1gqo]
 - **Evaluation Baseline**: Live repository checkout at HEAD (`pyproject.toml`, 5,377 passing tests, 489 plan artifacts)
 
 ---
+
+## Summary
+
+Gemini 3.8 Flash High: recommended hybrid of per-artifact JSONL plus a one-line inline status, evaluated against a live checkout and scoring four storage options
 
 ## 0. Executive Summary & Verification Accounting
 

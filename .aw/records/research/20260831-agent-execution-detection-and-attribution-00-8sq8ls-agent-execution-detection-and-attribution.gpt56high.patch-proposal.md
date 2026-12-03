@@ -1,18 +1,8 @@
 ---
 id: 8sq8ls
-created: 20260831
-set: agent-execution-detection-and-attribution
-order: 00
-topic: [agent-detection, git-hooks, attribution]
-model: gpt56high
-kind: patch-proposal
 status: todo
-outcome: none-yet
-summary: Proposed three-channel approach to detecting agent execution and attributing it: a normalized AW_* env contract, native tool markers, and process ancestry, plus a per-invocation context file for facts that change mid-session
-consumed-by: []
-priority: high
 ---
-
+<!-- aw-managed: metadata lives in .aw/records/meta/8sq8ls.jsonl; use `aw show 8sq8ls`; agents read .aw/AGENT_QUICKSTART.md -->
 # Proposed AW Agent Execution Detection and Attribution Approach
 
 - Source: authored by GPT 5.6 Sol High (high reasoning effort) and handed to this repo on 2026-08-31.
@@ -45,6 +35,10 @@ priority: high
   verified here.
 
 ---
+
+## Summary
+
+Proposed three-channel approach to detecting agent execution and attributing it: a normalized AW_* env contract, native tool markers, and process ancestry, plus a per-invocation context file for facts that change mid-session
 
 ## Executive recommendation
 

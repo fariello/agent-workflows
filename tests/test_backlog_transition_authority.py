@@ -29,6 +29,9 @@ def _setup_repo(root: Path) -> Path:
     (root / ".aw" / "records" / "releases").mkdir(parents=True, exist_ok=True)
     (root / ".aw" / "config").mkdir(parents=True, exist_ok=True)
     (root / ".aw" / "config" / "config.json").write_text("{}", encoding="utf-8")
+    (root / ".aw" / "config" / "project.json").write_text(
+        '{"metadata_schema": 2}\n', encoding="utf-8"
+    )
     return root
 
 
@@ -44,29 +47,19 @@ def _create_item(
     extra: dict[str, str] = {}
     if blocks_release is not None:
         extra["blocks_release"] = blocks_release
-    p = (
-        repo
-        / ".aw"
-        / "records"
-        / "backlog"
-        / status
-        / f"20261007-{item_id}-01-{item_id}-test.backlog.md"
+    p = RecordBuilder(repo).backlog(
+        id6=item_id,
+        status=status,
+        set=item_id,
+        priority="low",
+        work_kind=work_kind,
+        summary=f"Test defect {item_id}",
+        when="2026-10-07",
+        slug="test",
+        history=[f"- 2026-10-07 created (tester): Test defect {item_id}"],
+        **extra,
     )
-    p.write_text(
-        RecordBuilder().backlog(
-            id6=item_id,
-            status=status,
-            set=item_id,
-            priority="low",
-            work_kind=work_kind,
-            summary=f"Test defect {item_id}",
-            when="2026-10-07",
-            history=[f"- 2026-10-07 created (tester): Test defect {item_id}"],
-            text_only=True,
-            **extra,
-        ),
-        encoding="utf-8",
-    )
+    assert isinstance(p, Path)
     return p
 
 
@@ -80,9 +73,6 @@ def _write_conforming_plan(
 ) -> Path:
     """Write a fully-conforming plan citing the backlog item."""
     target_dir = "executed" if status == "executed" else "pending"
-    plan_dir = repo / ".aw" / "records" / "plans" / target_dir
-    plan_dir.mkdir(parents=True, exist_ok=True)
-    p = plan_dir / f"20260901-{set_id}-01-{id6}-plan.ipd.md"
     exec_state = "performed" if status == "executed" else "pending"
     val_result = "pass" if status == "executed" else "pending"
     plan_body = (
@@ -118,31 +108,30 @@ def _write_conforming_plan(
         "- Size assessment: standard\n"
         "- Cohesion rationale: not required\n"
     )
-    p.write_text(
-        RecordBuilder().plan(
-            id6=id6,
-            title=f"Plan {id6}",
-            when="2026-09-01",
-            status=status,
-            work_kind="chore",
-            priority="medium",
-            set=set_id,
-            order=1,
-            from_backlog=backlog_id6,
-            scope_paths="README.md",
-            highest_e_allocated="01",
-            author="test",
-            item_dependencies="none",
-            history=[f"- 2026-09-01 {status} (test): created"],
-            body=plan_body,
-            raw_fields={
-                "Concern": "Test concern.",
-                "Scope": "Test scope.",
-            },
-            text_only=True,
-        ),
-        encoding="utf-8",
+    p = RecordBuilder(repo).plan(
+        id6=id6,
+        title=f"Plan {id6}",
+        when="2026-09-01",
+        status=status,
+        disposition=target_dir,
+        work_kind="chore",
+        priority="medium",
+        set=set_id,
+        order=1,
+        slug="plan",
+        from_backlog=backlog_id6,
+        scope_paths="README.md",
+        highest_e_allocated="01",
+        author="test",
+        item_dependencies="none",
+        history=[f"- 2026-09-01 {status} (test): created"],
+        body=plan_body,
+        raw_fields={
+            "Concern": "Test concern.",
+            "Scope": "Test scope.",
+        },
     )
+    assert isinstance(p, Path)
     return p
 
 

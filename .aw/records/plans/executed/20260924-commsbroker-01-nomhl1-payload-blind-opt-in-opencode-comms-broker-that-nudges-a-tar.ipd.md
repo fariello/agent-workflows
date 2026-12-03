@@ -1,30 +1,17 @@
+---
+id: nomhl1
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/nomhl1.jsonl; use `aw show nomhl1`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Payload-blind opt-in OpenCode comms broker that nudges a target on new inbox mail
 
-- Date: 2026-09-24
-- Kind: child
-- Concern: The comms convention (executed plan `ssmov3`, implemented spec `20260715-1722-01-agent-comms-convention`) is broker-free: a message waits on disk until the target agent happens to check its inbox at a turn boundary. The spec's "Deferred" list names the missing accelerator ("The payload-blind broker: ... header-only reads, fixed nudge, mode-aware delivery, `Not-Before` ENFORCEMENT, broker-authored delivery acks. Optional, OpenCode-only, opt-in.") and `comms.py` already ships the data it needs (`BROKER_ACK_STATES`, `ACK_WRITER`, `ack_filename`, `validate_ack`, `parse_not_before`) with no writer. Backlog `ifeyjv` ("agent-comms IPD 2") is that broker.
-- Scope: IN: a new stdlib-only module `agent_workflows/comms_broker.py`, run explicitly as `python3 -m agent_workflows.comms_broker run --target-agent <proj.agent> --target-url <loopback url> --mode tui|headless [--session <id>] [--once] [--interval N]`, that (a) scans `untracked/inbox/` (and `shared/inbox/`) for messages whose `To:` equals the target, (b) reads ONLY the header block, (c) enforces `Not-Before`, (d) sends ONE fixed constant nudge via the OpenCode server HTTP API chosen by mode, and (e) writes broker-authored acks only. OUT: discovery/registry (child 02, `ex539u`), agent-side ack writing and status aggregation (child 03, `ozcfjr`), an `aw comms` CLI verb, installer changes, `Depends-On`, cross-box delivery, inotify.
-- Scope-Paths: agent_workflows/comms_broker.py, tests/test_comms_broker.py, .aw/records/specs/implemented/20260715-1722-01-agent-comms-convention.spec.md
-- Item-Dependencies: none
-- Status: executed
-- Readiness: go-pending-approval
-- Work-Kind: feature
-- Priority: low
-- From-Backlog: ifeyjv
-- Set: commsbroker
-- Order: 1
-- Highest E allocated: 09
-- Author: opencode/its_direct/pt3-claude-opus-5.5-1m-us
-- Id: nomhl1
+## Concern
 
-## Workflow history
-- 2026-09-25 executed (aw agy run model=gemini-3.7-flash-high): aw agy run self-finalize: nomhl1 verified (set commsbroker, attempt 1).
-- 2026-09-25 approved (aw set): status set to approved
+The comms convention (executed plan `ssmov3`, implemented spec `20260715-4qkg03-01-4qkg03-agent-comms-convention`) is broker-free: a message waits on disk until the target agent happens to check its inbox at a turn boundary. The spec's "Deferred" list names the missing accelerator ("The payload-blind broker: ... header-only reads, fixed nudge, mode-aware delivery, `Not-Before` ENFORCEMENT, broker-authored delivery acks. Optional, OpenCode-only, opt-in.") and `comms.py` already ships the data it needs (`BROKER_ACK_STATES`, `ACK_WRITER`, `ack_filename`, `validate_ack`, `parse_not_before`) with no writer. Backlog `ifeyjv` ("agent-comms IPD 2") is that broker.
 
-- 2026-09-25 /plan-review (opencode/its_direct/pt3-claude-opus-5-1m-us): APPROVE WITH REVISIONS APPLIED. PR-001 (BLOCKER: measured `/tui/show-toast` and `/tui/append-prompt` returning `200 true` with NO TUI attached while `/tui/control/next` blocked, so the spike's status-code stop condition could not catch an accept-and-discard and the broker would write false `delivered` acks), PR-002 (untrusted `To:` identity into an ack filename), PR-003 (URL policy had no redirect story), PR-004 (comms-dir rule misdescribed as a fallback), PR-005 (crash on a fresh clone with no `untracked/` lane), PR-006 (`scheduled` ack rewritten every poll), PR-007 (uncarriered OQ, `check.ipd-uncarried-obligation` at `error`) all FIXED. Added E-09 (URL policy predicate) and V-09; watermark 08 -> 09. OQ-02 authored carrying `- Finding: F-1a`. Findings in `.aw/records/reviews/20260924-commsbroker-01-nomhl1-payload-blind-opt-in-opencode-comms-broker-that-nudges-a-tar.review.md`. Readiness go-pending-approval.
-- 2026-09-25 reviewed (aw set): plan-review round 1: APPROVE WITH REVISIONS APPLIED; PR-001 (BLOCKER: tui spike could not catch accept-and-discard) .. PR-007 all FIXED
+## Scope
 
-- 2026-09-24 to-review (opencode/its_direct/pt3-claude-opus-5.5-1m-us): Graduated from backlog ifeyjv; re-measured the OpenCode server API by reading `/doc` from a throwaway `opencode serve --pure` (1.18.32) and confirmed the `/tui/show-toast`, `/tui/append-prompt` and `/session/{sessionID}/prompt_async` routes the research report recorded.
+IN: a new stdlib-only module `agent_workflows/comms_broker.py`, run explicitly as `python3 -m agent_workflows.comms_broker run --target-agent <proj.agent> --target-url <loopback url> --mode tui|headless [--session <id>] [--once] [--interval N]`, that (a) scans `untracked/inbox/` (and `shared/inbox/`) for messages whose `To:` equals the target, (b) reads ONLY the header block, (c) enforces `Not-Before`, (d) sends ONE fixed constant nudge via the OpenCode server HTTP API chosen by mode, and (e) writes broker-authored acks only. OUT: discovery/registry (child 02, `ex539u`), agent-side ack writing and status aggregation (child 03, `ozcfjr`), an `aw comms` CLI verb, installer changes, `Depends-On`, cross-box delivery, inotify.
 
 ## Goal
 
@@ -141,7 +128,7 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
 - An `aw comms broker` CLI verb: it would need `command_surface` declarations and conformance coverage (`tests/conformance_matrix.py` fails an undeclared leaf); a module entry point keeps the opt-in explicit and the change small.
   - Carrier-Declined: Surface choice, not an obligation; revisit if the broker sees real use.
 - `Depends-On` conditional delivery and cross-box delivery: deferred by the spec itself.
-  - Carrier-Evidence: .aw/records/specs/implemented/20260715-1722-01-agent-comms-convention.spec.md
+  - Carrier-Evidence: .aw/records/specs/implemented/20260715-4qkg03-01-4qkg03-agent-comms-convention.spec.md
 
 ## Scope check
 
@@ -157,7 +144,7 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
 
 ## Spec / documentation sync
 
-- Amends `.aw/records/specs/implemented/20260715-1722-01-agent-comms-convention.spec.md` (declared in `- Scope-Paths:`) because the spec lists the broker as deferred; leaving it would make the contract false once this ships. The installed comms README (`engine._COMMS_README_TEMPLATE`) is not changed here: it already describes the broker-free path, which remains the default.
+- Amends `.aw/records/specs/implemented/20260715-4qkg03-01-4qkg03-agent-comms-convention.spec.md` (declared in `- Scope-Paths:`) because the spec lists the broker as deferred; leaving it would make the contract false once this ships. The installed comms README (`engine._COMMS_README_TEMPLATE`) is not changed here: it already describes the broker-free path, which remains the default.
 
 ## Open questions
 
@@ -207,7 +194,7 @@ Validation-state rule: inspect evidence in a separate pass. Do not mark a `V-*` 
   - Observed evidence: full test run passed (19 passed in 1.84s); payload size is 6046 bytes (>4096 bytes); mutated read_header_only failed (1 failed, 18 passed: FAILED test_header_only_reading - AssertionError); mutation reverted and git diff --stat comms_broker.py clean.
   - Result: pass
 - [x] V-07 validates E-07
-  - Required evidence: paste `git diff -- .aw/records/specs/implemented/20260715-1722-01-agent-comms-convention.spec.md` showing the broker moved out of Deferred and the new note line, PLUS the post-edit Deferred list itself, showing it still names discovery/mDNS, agent-side ack writing, `Depends-On` and cross-box comms. If `tui` was not built, the diff must ALSO show a Deferred bullet retained for attended-TUI delivery; a spec claiming mode-aware delivery that did not ship is a failure of this item.
+  - Required evidence: paste `git diff -- .aw/records/specs/implemented/20260715-4qkg03-01-4qkg03-agent-comms-convention.spec.md` showing the broker moved out of Deferred and the new note line, PLUS the post-edit Deferred list itself, showing it still names discovery/mDNS, agent-side ack writing, `Depends-On` and cross-box comms. If `tui` was not built, the diff must ALSO show a Deferred bullet retained for attended-TUI delivery; a spec claiming mode-aware delivery that did not ship is a failure of this item.
   - Observed evidence: spec git diff adds `## Broker (optional, accelerator)` for headless-only broker and note line to `## Workflow history`; `## Deferred` retains attended-TUI delivery (pending upstream observability), agent-side ack writing, discovery/registry, and conditional scheduling (Depends-On).
   - Result: pass
 - [x] V-08 validates E-08
@@ -234,7 +221,7 @@ THE ONLY LIVE `opencode` CONTACT IS E-01's THROWAWAY SERVER, started by the exec
 
 SCOPE FENCE, DECLARED SO THE RUNNER CAN RECONCILE IT AFTERWARDS: `- Scope-Paths:` is `agent_workflows/comms_broker.py`, `tests/test_comms_broker.py`, and the comms spec. It is a DECLARATION, not a stop order: an out-of-scope edit that is genuinely required must be MADE and then JUSTIFIED to `aw ipd finalize` with a `--scope-reason` per path, and a declared path left unmodified needs a `--scope-ack`. Do not halt over a scope question. DO halt for a genuinely unsafe condition, and note the specific one here: if the spec file is being changed under you by a sibling child of this Set, stop rather than overwriting. NOTE that a headless-only re-scope still touches all three declared paths, so no `--scope-ack` is expected under either outcome.
 
-SPEC EDIT DECLARED: this plan amends `.aw/records/specs/implemented/20260715-1722-01-agent-comms-convention.spec.md`, so both runners will announce it before the run and reconcile it at the end. It must describe what ACTUALLY shipped (E-07), not what this plan hoped to ship.
+SPEC EDIT DECLARED: this plan amends `.aw/records/specs/implemented/20260715-4qkg03-01-4qkg03-agent-comms-convention.spec.md`, so both runners will announce it before the run and reconcile it at the end. It must describe what ACTUALLY shipped (E-07), not what this plan hoped to ship.
 
 HONESTY RULE (hard MUST): paste the ACTUAL command output for every `V-*` above. V-01 in particular may not be satisfied by three status codes; it demands the `/tui/control/next` observation. Never claim a test pass that was not run, and never mark a `V-*` from the matching `E-*` checkmark or from memory.
 

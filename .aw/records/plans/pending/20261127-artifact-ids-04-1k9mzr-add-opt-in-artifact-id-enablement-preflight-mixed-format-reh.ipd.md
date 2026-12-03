@@ -1,28 +1,19 @@
+---
+id: 1k9mzr
+status: to-review
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/1k9mzr.jsonl; use `aw show 1k9mzr`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Add opt-in artifact ID enablement preflight, mixed-format rehearsal, and docs sync
-
-- Date: 2026-11-27
-- Kind: child
-- Concern: Enabling `MNCuVCu-CuVCuMN` issuance on an existing repository needs an explicit, fail-closed preflight and pause flow, an end-to-end mixed-format rehearsal proving zero damage to legacy records, and synchronized naming/metadata specs and CLI help.
-- Scope: Implement the opt-in enablement preflight, explicit apply, stale-preview refusal, and pause-issuance path in `agent_workflows/migrations/artifact_ids.py`, `agent_workflows/migrations/chain.py`, and `agent_workflows/cli.py`; rehearse the full mixed-format transition in an isolated repository fixture in `tests/test_artifact_id_transition.py`; and synchronize `.aw/system/workflows/migrate/migrate.md`, `.aw/records/specs/implemented/20260817-2147-01-uniform-artifact-naming-grammar.spec.md`, `.aw/records/specs/approved/20260925-metastore-01-4sd62s-artifact-metadata-store.spec.md`, and `.aw/records/specs/implemented/20260730-2152-01-agents-artifact-organization.spec.md` with spec `2aqq1c`. EXCLUDES core readers (`k4c3jb`), check/runner updates (`cjq541`), and allocator/setid enforcement (`k6s16e`).
-- Scope-Paths: agent_workflows/migrations/artifact_ids.py, agent_workflows/migrations/chain.py, agent_workflows/cli.py, .aw/system/workflows/migrate/migrate.md, .aw/records/specs/implemented/20260817-2147-01-uniform-artifact-naming-grammar.spec.md, .aw/records/specs/approved/20260925-metastore-01-4sd62s-artifact-metadata-store.spec.md, .aw/records/specs/implemented/20260730-2152-01-agents-artifact-organization.spec.md, tests/test_artifact_id_transition.py, .aw/records/plans/pending/20261127-artifact-ids-04-1k9mzr-add-opt-in-artifact-id-enablement-preflight-mixed-format-reh.ipd.md
-- Item-Dependencies: executed:k6s16e
-- From-Spec: 2aqq1c
-- Status: to-review
-- Short-Description: Add opt-in enablement and pause flow, end-to-end mixed-format rehearsal, and naming/metadata spec sync
-- Work-Kind: feature
-- Priority: medium
-- Set: artifact-ids
-- Order: 4
-- Highest E allocated: 05
-- Author: antigravity
-- Id: 1k9mzr
 
 > Write and proofread this plan per the technical writing standard, `.aw/system/workflows/technical-writing/technical-writing.md` (`.agents/workflows/technical-writing/technical-writing.md` in a legacy-layout install), including requirement 12 (diagrams).
 
-## Workflow history
+## Concern
 
-- 2026-11-28 to-review (aw set): status set to to-review
-- 2026-11-28 draft (antigravity): created as Order 04 of Set `artifact-ids` for spec `2aqq1c`.
+Enabling `MNCuVCu-CuVCuMN` issuance on an existing repository needs an explicit, fail-closed preflight and pause flow, an end-to-end mixed-format rehearsal proving zero damage to legacy records, and synchronized naming/metadata specs and CLI help.
+
+## Scope
+
+Implement the opt-in enablement preflight, explicit apply, stale-preview refusal, and pause-issuance path in `agent_workflows/migrations/artifact_ids.py`, `agent_workflows/migrations/chain.py`, and `agent_workflows/cli.py`; rehearse the full mixed-format transition in an isolated repository fixture in `tests/test_artifact_id_transition.py`; and synchronize `.aw/system/workflows/migrate/migrate.md`, `.aw/records/specs/implemented/20260817-6pw6h5-01-6pw6h5-uniform-artifact-naming-grammar.spec.md`, `.aw/records/specs/approved/20260925-metastore-01-4sd62s-artifact-metadata-store.spec.md`, and `.aw/records/specs/implemented/20260730-oho30q-01-oho30q-agents-artifact-organization.spec.md` with spec `2aqq1c`. EXCLUDES core readers (`k4c3jb`), check/runner updates (`cjq541`), and allocator/setid enforcement (`k6s16e`).
 
 ## Goal
 
@@ -54,7 +45,7 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
 
 - [ ] E-03 Synchronize documentation and specifications with spec `2aqq1c` (keeping user-facing docs free of em/en dashes per `AGENTS.md`):
   - Update `.aw/system/workflows/migrate/migrate.md` and `cli.py` help text to explain opt-in `MNCuVCu-CuVCuMN` enablement, prerequisite checks, and pausing issuance.
-  - Update `.aw/records/specs/implemented/20260817-2147-01-uniform-artifact-naming-grammar.spec.md`, `.aw/records/specs/approved/20260925-metastore-01-4sd62s-artifact-metadata-store.spec.md`, and `.aw/records/specs/implemented/20260730-2152-01-agents-artifact-organization.spec.md` with cross-references to spec `2aqq1c` for dual-format artifact IDs and mnemonic `<setid>` rules.
+  - Update `.aw/records/specs/implemented/20260817-6pw6h5-01-6pw6h5-uniform-artifact-naming-grammar.spec.md`, `.aw/records/specs/approved/20260925-metastore-01-4sd62s-artifact-metadata-store.spec.md`, and `.aw/records/specs/implemented/20260730-oho30q-01-oho30q-agents-artifact-organization.spec.md` with cross-references to spec `2aqq1c` for dual-format artifact IDs and mnemonic `<setid>` rules.
   - Depends on: E-02
   - Expected outcome: Command help, migration workflow instructions, and naming/organization/metadata specs accurately match the implemented behavior.
   - Execution state: pending
@@ -80,7 +71,7 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
 | Finding | Evidence | Impact on this plan |
 | --- | --- | --- |
 | Bare `aw migrate` auto-applies pending migrations | `cli.py` migration entrypoints apply pending upgrades by default unless `--dry-run` is passed | Keep `artifact-ids` enablement explicitly opt-in (never auto-applied by bare `aw migrate`) |
-| Three standing specs define the legacy `id6` grammar and metadata paths | `20260817-2147-01-uniform-artifact-naming-grammar.spec.md`, `20260925-metastore-01-4sd62s-artifact-metadata-store.spec.md`, `20260730-2152-01-agents-artifact-organization.spec.md` | Add aligned cross-references to spec `2aqq1c` so the repository's naming and metadata contracts stay consistent |
+| Three standing specs define the legacy `id6` grammar and metadata paths | `20260817-6pw6h5-01-6pw6h5-uniform-artifact-naming-grammar.spec.md`, `20260925-metastore-01-4sd62s-artifact-metadata-store.spec.md`, `20260730-oho30q-01-oho30q-agents-artifact-organization.spec.md` | Add aligned cross-references to spec `2aqq1c` so the repository's naming and metadata contracts stay consistent |
 
 ## Proposed changes (ordered, validatable)
 

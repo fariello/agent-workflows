@@ -1,17 +1,8 @@
-- Id: cjrjtu
-- Status: done
-- Graduated-To: cjrjtu
-- Blocks-Release: next
-- Set: cjrjtu
-- Priority: high
-- Work-Kind: bug
-- Summary: lane_work_has_landed defaults target to the symbolic HEAD, so run from inside a lane it resolves to the lane's own tip and reports UNMERGED work as merged, making inspect_lane report reclaimable=True on work that reached nothing
-
-## Workflow history
-- 2026-10-03 done (aw backlog): closed by aw agy run: IPD 3mv7li executed (every IPD carrier is executed and this run executed .aw/records/plans/executed/20261002-cjrjtu-01-3mv7li-anchor-the-lane-landing-predicate-s-target-on-the-checkout-s.ipd.md); evidence .aw/records/plans/executed/20261002-cjrjtu-01-3mv7li-anchor-the-lane-landing-predicate-s-target-on-the-checkout-s.ipd.md
-- 2026-10-02 graduated (aw backlog): graduated by run run-20261001T221834Z-1991716: 3mv7li
-- 2026-10-01 created (aw backlog): Filed while authoring the plan graduating backlog voxbcx: verifying that item's anchoring claims surfaced a second, independent and more dangerous anchoring defect in the landing predicate's default target.
-
+---
+id: cjrjtu
+status: done
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/cjrjtu.jsonl; use `aw show cjrjtu`; agents read .aw/AGENT_QUICKSTART.md -->
 MEASURED 2026-10-01 at HEAD `faf47d81a` (git 2.43.0) while authoring the plan that graduates backlog `voxbcx`.
 
 THIS IS A SECOND, INDEPENDENT ANCHORING DEFECT, found while verifying `voxbcx`'s claims, and it is
@@ -72,3 +63,7 @@ and `attention._resolve_runs_repo_root`, which climbs out of `.aw/worktrees/` by
 verbs resolve their repo root from cwd (`project_context.resolve_verb_repo_root` climbs to the LANE, and
 `runner_shared.add_integrate_parser` defaults `--repo` to `.`), so an operator running a verb from inside
 a lane supplies the lane as `repo`.
+
+## Summary
+
+lane_work_has_landed defaults target to the symbolic HEAD, so run from inside a lane it resolves to the lane's own tip and reports UNMERGED work as merged, making inspect_lane report reclaimable=True on work that reached nothing

@@ -1,30 +1,17 @@
+---
+id: 7l1t6x
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/7l1t6x.jsonl; use `aw show 7l1t6x`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Make the continuation verdict-neutrality corpus test accept a delta that only removes evidence-emptiness diagnostics
 
-- Date: 2026-10-12
-- Kind: child
-- Concern: `tests/test_ipd_lint.py::ContinuationSubfieldOutcomeTests::test_corpus_verdict_neutrality_delta` fails on the live plan corpus (552 plan/checkpoint pairs) whenever the `livecorpus` subset runs (`make test-all`, release-review), because its legitimate-adoption exemption is stricter than the property it claims to assert.
-- Scope: Correct the exemption predicate inside that one test so it accepts exactly the deltas continuation parsing is meant to produce (removal of evidence-emptiness diagnostics only, nothing added), and keep it refusing every other verdict change. No production code change.
-- Scope-Paths: tests/test_ipd_lint.py
-- Item-Dependencies: none
-- Status: executed
-- Readiness: go-pending-approval
-- Work-Kind: bug
-- Priority: medium
-- From-Backlog: gxvifo
-- Blocks-Release: next
-- Set: gxvifo
-- Order: 1
-- Highest E allocated: 03
-- Author: opencode
-- Id: 7l1t6x
+## Concern
 
-## Workflow history
-- 2026-10-13 executed (aw agy run model=Gemini-3.8-Flash-High): aw agy run self-finalize: 7l1t6x verified (set gxvifo, attempt 1).
-- 2026-10-12 approved (aw set): status set to approved
-- 2026-10-12 reviewed (aw set): /plan-review (opencode/its_direct/pt3-claude-opus-5.5-1m-us): APPROVE WITH REVISIONS APPLIED; PR-001..PR-005. Re-measured at HEAD fee276097: 555 deltas all removed-only-evidence, error->error; Execution-state mutation adds diagnostics.
+`tests/test_ipd_lint.py::ContinuationSubfieldOutcomeTests::test_corpus_verdict_neutrality_delta` fails on the live plan corpus (552 plan/checkpoint pairs) whenever the `livecorpus` subset runs (`make test-all`, release-review), because its legitimate-adoption exemption is stricter than the property it claims to assert.
 
-- 2026-10-12 draft (opencode): created.
-- 2026-10-12 to-review (opencode): authored from backlog gxvifo; review-ready.
+## Scope
+
+Correct the exemption predicate inside that one test so it accepts exactly the deltas continuation parsing is meant to produce (removal of evidence-emptiness diagnostics only, nothing added), and keep it refusing every other verdict change. No production code change.
 
 ## Goal
 

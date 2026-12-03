@@ -1,11 +1,13 @@
+---
+subject: lc4unl
+subject_type: ipd
+---
+<!-- aw-managed: review metadata lives in .aw/records/meta/lc4unl.jsonl; use aw show lc4unl; agents read .aw/AGENT_QUICKSTART.md -->
 # Review: decide and record Priority and Work-Kind for the pending plans with no source item, child lc4unl (Set planprio)
 
-- Subject-Id: lc4unl
-- Subject-Type: ipd
-- Reviewed-At: 2026-09-12
-- Reviewer: opencode its_direct/pt3-claude-opus-5-1m-us
-- Verdict: REVIEWED - OPEN QUESTIONS
-- Readiness: go-pending-approval
+## Readiness
+
+go-pending-approval
 
 ## Round 1
 

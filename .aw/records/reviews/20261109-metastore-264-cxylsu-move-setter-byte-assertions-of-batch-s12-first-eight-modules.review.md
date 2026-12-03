@@ -1,10 +1,9 @@
+---
+subject: cxylsu
+subject_type: ipd
+---
+<!-- aw-managed: review metadata lives in .aw/records/meta/cxylsu.jsonl; use aw show cxylsu; agents read .aw/AGENT_QUICKSTART.md -->
 # Review findings: plan cxylsu
-
-- Subject-Id: cxylsu
-- Subject-Type: ipd
-- Reviewed-At: 2026-11-14
-- Reviewer: antigravity/gemini
-- Verdict: APPROVE WITH REVISIONS APPLIED
 
 ## Round 1
 

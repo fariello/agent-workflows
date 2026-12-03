@@ -1,37 +1,19 @@
+---
+id: 92ujfc
+status: approved
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/92ujfc.jsonl; use `aw show 92ujfc`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Coordinate companion repo and AW_HOME bug fixes
-
-- Date: 2026-11-24
-- Kind: orchestrator
-- Concern: A targeted `/assess-bugs` audit across `agent_workflows/` scoped strictly to companion `aw` repositories (`records_backend == "companion"`) and `~/.aw/` (`AW_HOME` / `records_backend == "home"` / `clean-delta`) identified 55 verified, open bugs (excluding issues already fixed in commits `b77c6ef43`, `70f911304`, and `c8a130148`, and excluding `emit_index_write_result` deleted in `snin8q`). These span six architectural layers: core storage/context/placement switching, installer and policy persistence, metadata/selectors/self-commit locking, CLI record verbs and attention/check engine, pre-commit hooks and run monitoring, and runner execution/question inbox/`~/.aw/` lanes.
-- Scope: Coordinate six right-sized child IPDs (`ywl7uc`, `7gverp`, `mmuv3v`, `7eivm2`, `7hfx7r`, `4vnd36`) that remediate every confirmed companion and `~/.aw/` bug with behavioral regression coverage. This orchestrator performs no code edits of its own and retires once all six children reach `executed/`.
-- Scope-Paths: .aw/records/plans/pending/20261124-comphome-00-92ujfc-coordinate-companion-repo-and-aw-home-bug-fixes.ipd.md
-- Item-Dependencies: executed:4vnd36, executed:7eivm2, executed:7gverp, executed:7hfx7r, executed:mmuv3v, executed:ywl7uc
-- Status: approved
-- Readiness: go-pending-approval
-- Review-Depth: orchestrator
-- Coverage: pass
-- Coverage-Fingerprint: 1be5a065843f436113fd840724350dcd9b0ec5dd1b8399baedd168d66657659f
-- Coverage-Checked: 2026-11-25 by uri/its_direct/pt3-claude-opus-5.5-1m-us
-- Priority: high
-- Work-Kind: bug
-- Blocks-Release: next
-- Set: comphome
-- Order: 0
-- Highest E allocated: 6
-- Id: 92ujfc
-- Approval: 2026-11-27, recorded via aw ipd set: status set to approved
-- Author: antigravity
 
 > Write and proofread this plan per the technical writing standard, `.aw/system/workflows/technical-writing/technical-writing.md` (`.agents/workflows/technical-writing/technical-writing.md` in a legacy-layout install), including requirement 12 (diagrams).
 
-## Workflow history
+## Concern
 
-- 2026-11-27 approved (aw set): status set to approved
-- 2026-11-25 reviewed (aw set): APPROVE WITH REVISIONS APPLIED; PR-001, PR-002, PR-003
-- 2026-11-25 coverage pass (aw oc run): fingerprint 1be5a065843f, model uri/its_direct/pt3-claude-opus-5.5-1m-us
-- 2026-11-25 /plan-review (antigravity/Gemini 4 Neon (High)): APPROVE WITH REVISIONS APPLIED; PR-001, PR-002, PR-003
-- 2026-11-25 coverage pass (aw oc run): fingerprint 78bb57faef4d, model uri/its_direct/pt3-claude-opus-5.5-1m-us
-- 2026-11-24 to-review (antigravity): authored orchestrator for `/assess-bugs` (companion repos and `~/.aw/` scope), coordinating six child IPDs (`ywl7uc`, `7gverp`, `mmuv3v`, `7eivm2`, `7hfx7r`, `4vnd36`).
+A targeted `/assess-bugs` audit across `agent_workflows/` scoped strictly to companion `aw` repositories (`records_backend == "companion"`) and `~/.aw/` (`AW_HOME` / `records_backend == "home"` / `clean-delta`) identified 55 verified, open bugs (excluding issues already fixed in commits `b77c6ef43`, `70f911304`, and `c8a130148`, and excluding `emit_index_write_result` deleted in `snin8q`). These span six architectural layers: core storage/context/placement switching, installer and policy persistence, metadata/selectors/self-commit locking, CLI record verbs and attention/check engine, pre-commit hooks and run monitoring, and runner execution/question inbox/`~/.aw/` lanes.
+
+## Scope
+
+Coordinate six right-sized child IPDs (`ywl7uc`, `7gverp`, `mmuv3v`, `7eivm2`, `7hfx7r`, `4vnd36`) that remediate every confirmed companion and `~/.aw/` bug with behavioral regression coverage. This orchestrator performs no code edits of its own and retires once all six children reach `executed/`.
 
 ## Goal
 

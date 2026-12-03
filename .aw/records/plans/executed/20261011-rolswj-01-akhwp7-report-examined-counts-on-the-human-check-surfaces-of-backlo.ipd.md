@@ -1,31 +1,17 @@
+---
+id: akhwp7
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/akhwp7.jsonl; use `aw show akhwp7`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Report examined counts on the human check surfaces of backlog check, attention --check, research check-refs, and sanitize
 
-- Date: 2026-10-11
-- Kind: child
-- Concern: Backlog `rolswj` (the F-7 sweep filed by executed plan `121j2r`) records that four check commands, `aw backlog check`, `aw attention --check`, `aw research check-refs` and `aw sanitize` (alias of `aw check-local-leaks`), hand-write their human output and print a clean verdict with NO examined count, so a clean result over zero artifacts is indistinguishable from a clean result over thousands. This is the same defect `121j2r` fixed for `aw specs check`, and it violates `docs/cli-output-contract.md` Section 2 ("Both renderers expose identical facts (counts, paths, evidence, exit code) with zero domain drift"). Two of the four (`research check-refs`, `sanitize`) do not even COMPUTE an examined count today, so their machine surfaces lack it too.
-- Scope: IN: (1) `backlog.run_check` human branch prints the already-computed `items_count` on clean and drift paths; (2) `attention.run`'s `--check` human branch prints the already-computed `len(items)` on clean and drift paths, including the no-project climb branch; (3) `research_refs.run_check_refs` gains an examined-file count from a counted variant of `artifact_core.find_dangling_citations`, reported on all three surfaces; (4) `leak_sanitizer.main` gains a scanned-unit count from a counted variant of `leak_sanitizer.run`, reported on all three surfaces; (5) behavioral regression tests for each command at zero and nonzero; (6) one CHANGELOG line. OUT: adopting `HumanRenderer` for any of the four (OQ-01); `--fix` output of `sanitize`; `plans_index`'s use of the dangling detector; any change to which artifacts or files are examined; any exit code.
-- Scope-Paths: agent_workflows/backlog.py, agent_workflows/attention.py, agent_workflows/research_refs.py, agent_workflows/artifact_core.py, agent_workflows/leak_sanitizer.py, tests/test_agent_checked_count.py, tests/test_validator_nonsurveyable_dir.py, CHANGELOG.md
-- Scope-Exceeded: .aw/records/backlog/open/20261012-5tj8g4-01-5tj8g4-suite-tests-assuming-tempdirs-are-outside-any-aw-p.backlog.md (follow-up defect the executor found and filed instead of fixing out of scope)
-- Item-Dependencies: none
-- Status: executed
-- Readiness: go-pending-approval
-- Work-Kind: followup
-- Priority: medium
-- From-Backlog: rolswj
-- Set: rolswj
-- Order: 1
-- Highest E allocated: 11
-- Author: opencode/its_direct/pt3-claude-opus-5.5-1m-us
-- Id: akhwp7
+## Concern
 
-## Workflow history
-- 2026-10-13 executed (opencode its_direct/pt3-claude-opus-5.5-1m-us): finalized during stranded-lane recovery 2026-10-12: the lane's suite_check failed only on host-environment tests later traced to a stray /tmp/.aw (backlog 5tj8g4); the merge of this lane onto current main re-ran green (69pxm5: 7296 passed; akhwp7: 7295 passed) [Scope reconciliation - out-of-scope .aw/records/backlog/open/20261012-5tj8g4-01-5tj8g4-suite-tests-assuming-tempdirs-are-outside-any-aw-p.backlog.md: follow-up defect the executor found and filed instead of fixing out of scope]
-- 2026-10-12 approved (aw set): status set to approved
-- 2026-10-12 reviewed (aw set): plan-review complete: APPROVE WITH REVISIONS APPLIED
+Backlog `rolswj` (the F-7 sweep filed by executed plan `121j2r`) records that four check commands, `aw backlog check`, `aw attention --check`, `aw research check-refs` and `aw sanitize` (alias of `aw check-local-leaks`), hand-write their human output and print a clean verdict with NO examined count, so a clean result over zero artifacts is indistinguishable from a clean result over thousands. This is the same defect `121j2r` fixed for `aw specs check`, and it violates `docs/cli-output-contract.md` Section 2 ("Both renderers expose identical facts (counts, paths, evidence, exit code) with zero domain drift"). Two of the four (`research check-refs`, `sanitize`) do not even COMPUTE an examined count today, so their machine surfaces lack it too.
 
-- 2026-10-12 /plan-review (opencode/its_direct/pt3-claude-opus-5.5-1m-us): APPROVE WITH REVISIONS APPLIED; PR-001, PR-002, PR-003, PR-004, PR-005, PR-006 (all fixed; F-1..F-4 re-measured in throwaway repos; fixture-anchoring convention added after a bare temp repo was measured climbing to a stray ancestor `.aw/`; `backlog new` invocation corrected).
-- 2026-10-12 draft (opencode/its_direct/pt3-claude-opus-5.5-1m-us): created.
-- 2026-10-12 to-review (opencode/its_direct/pt3-claude-opus-5.5-1m-us): Authored from backlog `rolswj`. All four countless human lines were re-measured live in this lane and in throwaway empty repositories (F-1..F-4); the two commands that compute no count at all were identified from source (F-3, F-4), and one existing test that pins the countless backlog line was found (F-6). OQ-01 (in-place vs `HumanRenderer`) is resolved by the author to in-place, following `121j2r`'s reviewed precedent; a reviewer may overturn it.
+## Scope
+
+IN: (1) `backlog.run_check` human branch prints the already-computed `items_count` on clean and drift paths; (2) `attention.run`'s `--check` human branch prints the already-computed `len(items)` on clean and drift paths, including the no-project climb branch; (3) `research_refs.run_check_refs` gains an examined-file count from a counted variant of `artifact_core.find_dangling_citations`, reported on all three surfaces; (4) `leak_sanitizer.main` gains a scanned-unit count from a counted variant of `leak_sanitizer.run`, reported on all three surfaces; (5) behavioral regression tests for each command at zero and nonzero; (6) one CHANGELOG line. OUT: adopting `HumanRenderer` for any of the four (OQ-01); `--fix` output of `sanitize`; `plans_index`'s use of the dangling detector; any change to which artifacts or files are examined; any exit code.
 
 ## Goal
 

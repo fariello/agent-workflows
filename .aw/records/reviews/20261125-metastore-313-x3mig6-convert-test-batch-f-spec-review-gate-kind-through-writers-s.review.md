@@ -1,10 +1,9 @@
+---
+subject: x3mig6
+subject_type: ipd
+---
+<!-- aw-managed: review metadata lives in .aw/records/meta/x3mig6.jsonl; use aw show x3mig6; agents read .aw/AGENT_QUICKSTART.md -->
 # Review findings: ipd x3mig6
-
-- Subject-Id: x3mig6
-- Subject-Type: ipd
-- Reviewed-At: 2026-11-26
-- Reviewer: antigravity/gemini
-- Verdict: APPROVE WITH REVISIONS APPLIED
 
 ## Round 1
 

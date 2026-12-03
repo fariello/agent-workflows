@@ -1,10 +1,9 @@
+---
+subject: 03zubf
+subject_type: ipd
+---
+<!-- aw-managed: review metadata lives in .aw/records/meta/03zubf.jsonl; use aw show 03zubf; agents read .aw/AGENT_QUICKSTART.md -->
 # Review: Honor explicit ordering in the non-colored attention board and de-flake the live-repo alias tests
-
-- Subject-Id: 03zubf
-- Subject-Type: ipd
-- Reviewed-At: 2026-09-06
-- Reviewer: opencode its_direct/pt3-claude-opus-5-1m-us
-- Verdict: APPROVE WITH REVISIONS APPLIED
 
 ## Round 1
 

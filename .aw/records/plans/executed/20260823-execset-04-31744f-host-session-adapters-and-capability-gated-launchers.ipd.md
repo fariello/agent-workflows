@@ -1,25 +1,17 @@
+---
+id: 31744f
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/31744f.jsonl; use `aw show 31744f`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Host Session Adapters and Capability Gated Launchers
 
-- Date: 2026-08-23
-- Kind: child
-- Concern: Launch structured fresh workers across coding hosts without duplicating semantics.
-- Scope: Generic runner, OpenCode/Codex/Claude/Antigravity/Kiro/Gemini adapters, capability evidence, structured streams, and fresh verification.
-- Scope-Paths: grandfathered
-- Status: executed
-- Set: execset
-- Order: 4
-- Highest E allocated: 03
-- Author: OpenAI GPT 5.6 Sol
-- Id: 31744f
+## Concern
 
-## Workflow history
-- 2026-08-24 executed (opencode its_direct/pt3-claude-opus-4.8-1m-us (ipdrunner run-20260824T150827Z-2301181)): execset Order 04: host worker runner, capability-gated launchers, and the Kiro matrix row
-- 2026-08-24 approved (aw set, --by-human): status set to approved
-- 2026-08-23 /plan-review focused security (opencode its_direct/pt3-claude-opus-4.8-1m-us): APPROVE WITH REVISIONS APPLIED; PR-001 (HIGH: mandate shell=False/argv worker spawn - avoid the shell=True probe pattern), PR-002 (reuse security_hardening.py boundaries, not net-new), PR-003 (map 6 net-new worker states to ledger performed|blocked|failed), PR-004 (timeout/cancellation is net-new), PR-005 (name reused anti-greenwashing + distinct-session validators to wire host output into). V-01 strengthened.
-- 2026-08-23 /plan-review (opencode its_direct/pt3-claude-opus-4.8-1m-us): APPROVE WITH REVISIONS APPLIED; PR-001 (agy_run.py does not exist -> use agy_verifier.py), PR-004 (corrected host matrix facts: 7 rows incl. Copilot/Cursor, Kiro row missing).
-- 2026-08-23 to-review (aw set): Authored from current runtime, lifecycle, isolation, and cross-host capability research; ready for plan review.
+Launch structured fresh workers across coding hosts without duplicating semantics.
 
-- 2026-08-23 draft (OpenAI GPT 5.6 Sol): created from official host documentation and repository capability audit.
+## Scope
+
+Generic runner, OpenCode/Codex/Claude/Antigravity/Kiro/Gemini adapters, capability evidence, structured streams, and fresh verification.
 
 ## Goal
 

@@ -1,26 +1,24 @@
+---
+id: ttyiqx
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/ttyiqx.jsonl; use `aw show ttyiqx`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Scope-review Gemini's assess-bugs + assess-tests execution (over-scope rewrite of scan_secrets)
 
-- Date: 2026-07-12
-- Concern: scope discipline / over-scope (P6 KISS, P8 single-source). Cross-checking Gemini's
-  execution of `20260712-0959-01-assess-bugs-in-scripts` + `20260712-1005-01-assess-tests` (commit
-  57b2ae3) found the four targeted bugs correctly fixed, BUT the same commit performed a large
-  UNREQUESTED refactor of `scan_secrets.py` (and substantial `run_checks.py` changes) far beyond what
-  the reviewed-and-approved plans authorized. This IPD records the divergence and decides what to do
-  about it.
-- Scope: assessment/decision + (pending the OQ) either accept-and-document or trim the over-scope.
-  No code is changed by THIS IPD directly (Gemini may still be editing; and the /verify-execution
-  contract is emit-a-corrective-IPD, not fix-in-place).
-- Status: executed
-- Author: opencode (its_direct/pt3-claude-opus-4.8-1m-us)
-- Id: ttyiqx
-- Set: scope-review (scope review gemini bugs tests execution)
-- Order: 0
+## Concern
 
-## Workflow history
+scope discipline / over-scope (P6 KISS, P8 single-source). Cross-checking Gemini's
+execution of `20260712-0959-01-assess-bugs-in-scripts` + `20260712-1005-01-assess-tests` (commit
+57b2ae3) found the four targeted bugs correctly fixed, BUT the same commit performed a large
+UNREQUESTED refactor of `scan_secrets.py` (and substantial `run_checks.py` changes) far beyond what
+the reviewed-and-approved plans authorized. This IPD records the divergence and decides what to do
+about it.
 
-- 2026-07-12 to-review (its_direct/pt3-claude-opus-4.8-1m-us): produced by a manual /verify-execution
-  cross-check (the workflow itself is proposed in 20260712-verify-execution-00-c5685e-verify-execution-workflow, not yet built) of commit 57b2ae3.
-- 2026-07-12 executed (Antigravity/Gemini): Executed Option 3 (SPLIT). Reverted the over-scope scan_secrets refactors back to the minimal approved bug fixes, and created a new pending IPD for the line-offset refactor.
+## Scope
+
+assessment/decision + (pending the OQ) either accept-and-document or trim the over-scope.
+No code is changed by THIS IPD directly (Gemini may still be editing; and the /verify-execution
+contract is emit-a-corrective-IPD, not fix-in-place).
 
 ## Verify-execution verdict: DIVERGES (over-scope). NO-GO on "truly executed as approved".
 

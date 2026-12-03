@@ -2849,3 +2849,579 @@ def rollback(repo: Union[str, Path]) -> Dict[str, Any]:
         }
     finally:
         mgr._release_lock()
+
+
+# --------------------------------------------------------------------------------------
+# The legacy (bullet-block) loader, moved here unchanged from `artifact_meta` at the cutover
+# (spec `4sd62s` 4.4 and 5.2 step 9, plan `2k5t16` E-03). After the cutover the live loader reads
+# only `meta/<id6>.jsonl` logs; this reader exists only so the migration can read a repository at
+# metadata schema 1. A later change deletes it when no supported version migrates from 1.x (C9).
+# --------------------------------------------------------------------------------------
+
+import contextlib  # noqa: E402
+import hashlib  # noqa: E402
+from typing import Iterable  # noqa: E402
+
+from agent_workflows import artifact_core as _core  # noqa: E402
+from agent_workflows import artifact_naming as _naming  # noqa: E402
+from agent_workflows import project_context as _proj_ctx  # noqa: E402
+from agent_workflows.artifact_meta import (  # noqa: E402
+    REGISTRY,
+    _BULLET_RE,
+    _LEGACY_PLURAL_TO_TYPE,
+    _LOOSE_BULLET_RE,
+    _MANAGED_PROMPT_COMMENT_RE,
+    _STRICT_BULLET_RE,
+    _first_set_token,
+    _first_token,
+    _history_block,
+    _last_history_at,
+    _newest_history_record,
+    _normalize_yaml_scalar,
+    _parse_bullet_metadata_with_loose,
+    _parse_metadata_comment,
+    _parse_yaml_front_matter,
+    _scan_repo_root,
+    metadata_region,
+    stored_path,
+    validate_id6,
+)
+
+
+#: The legacy loader's own version, folded into the schema hash so that a change to WHAT THE LOADER
+#: READS rebuilds every existing cache (backlog `suth7l`). Without it the hash covers only the field
+#: registry, so a loader fix leaves each cache built by the old loader in place: rows are reloaded
+#: only when their source FILE changes, and a loader change touches no source file. Bump it whenever
+#: `load_legacy_artifact` or its parsers change what they produce for an unchanged file.
+#: "legacy_v3" (2026-11-07, suth7l): bullet blocks without a `# ` title are read; YAML front matter
+#: is read for every record that opens with `---`; per-type fields are written to their tables.
+#: "legacy_v4" (2026-11-17, 1dvb08): parse `- Scope-Exceeded:` in metadata_region into `scope_result`
+#: / `out_of_scope_paths` / `scope_exceeded_raw` and project unlogged `scope_exceptions`.
+#: "legacy_v5" (2026-11-17, 6oi2nu): scan extra roots from `selectors.record_dirs` as `@repo/...`,
+#: derive deterministic `id6` values for id-less records (`id_derived`), and add `artifacts.id_derived`.
+#: "legacy_v6" (2026-11-18, cdglt1): add `artifacts.legacy_raw_status` and `artifacts.legacy_raw_set`,
+#: enforce strict `^- <Key>:` bullet matching and lowercase scalar normalization for YAML front matter.
+#: "legacy_v7" (2026-11-18, r81uvz): map legacy backlog `- Kind:` bullets to `work_kind` when `- Work-Kind:` is absent.
+#: "legacy_v8" (2026-11-19, xxdzcq): map prompt `Kind`/`kind` to `prompt_kind` and `Created`/`created` to `created_day`, and set `artifact_row["created_day"]` for prompts.
+#: "legacy_v9" (2026-11-21, dqutt8): extract workflow history via the shared history-block reader (now `history_records`) for both bullet and YAML records (fixing indented-line leaks and YAML research history), and register `blocks_release` on `research`.
+#: "legacy_v10" (2026-11-21): register `item_dependencies` and `dependency_declaration` on `backlog`, `spec`, and `research` so non-IPD dependency edges reach the cache and `attention.scan()`.
+LEGACY_LOADER_VERSION = "legacy_v10"
+
+
+#: Per-process id6 collision pools for the legacy loader's fallback mint, keyed by resolved records
+#: root (see `load_legacy_artifact`).
+_LEGACY_MINT_POOLS: Dict[str, Set[str]] = {}
+
+
+def derive_id6(stored: str, taken: Iterable[str]) -> str:
+    """Derive a deterministic 6-char base36 id6 from ``stored`` avoiding ``taken``."""
+    taken_set = taken if isinstance(taken, (set, frozenset)) else set(taken)
+    alphabet = _core.ID6_ALPHABET
+    base = len(alphabet)
+    k = 0
+    while True:
+        digest = hashlib.sha256(f"{stored}\0{k}".encode("utf-8")).digest()
+        val = int.from_bytes(digest[:8], "big")
+        chars: List[str] = []
+        for _ in range(_core.ID6_LENGTH):
+            val, rem = divmod(val, base)
+            chars.append(alphabet[rem])
+        cand = "".join(reversed(chars))
+        if cand not in taken_set:
+            return cand
+        k += 1
+
+
+def _parse_scope_exceeded_bullet(raw_text: str) -> Tuple[List[Dict[str, str]], bool]:
+    """Parse `- Scope-Exceeded:` bullet text into `{path, reason}` entries and a malformed flag."""
+    entries: List[Dict[str, str]] = []
+    malformed = False
+    stripped = raw_text.strip()
+    if not stripped:
+        return entries, True
+    for segment in raw_text.split(";"):
+        seg = segment.strip()
+        if not seg:
+            malformed = True
+            continue
+        m = re.match(r"^(?P<path>[^()\s]+)\s+\((?P<reason>.*)\)$", seg)
+        if not m:
+            malformed = True
+            continue
+        entries.append({"path": m.group("path"), "reason": m.group("reason")})
+    return entries, malformed
+
+
+_LINEAGE_BULLET_KEYS: Dict[str, str] = {
+    "From-Backlog": "from_backlog",
+    "From-Spec": "from_spec",
+    "From-Plan": "from_plan",
+    "Supersedes": "supersedes",
+}
+
+
+def _extract_legacy_lineage(
+    text: str,
+    id6: str,
+    *,
+    is_yaml: bool = False,
+    yaml_data: Optional[Dict[str, str]] = None,
+) -> List[Dict[str, Any]]:
+    """Collect all metadata-region lineage bullets (preserving multi-bullet declarations)."""
+    rows: List[Dict[str, Any]] = []
+    seen: Set[Tuple[str, str]] = set()
+    if is_yaml and yaml_data is not None:
+        for rel in ("from_backlog", "from_spec", "from_plan", "supersedes"):
+            raw = yaml_data.get(rel)
+            if not raw:
+                continue
+            raw_s = _normalize_yaml_scalar(str(raw))
+            if raw_s and (rel, raw_s) not in seen:
+                seen.add((rel, raw_s))
+                m_id6 = _core.ID6_RE.search(raw_s)
+                rows.append(
+                    {
+                        "child_id6": id6,
+                        "relation": rel,
+                        "parent_raw": raw_s,
+                        "parent_id6": m_id6.group(0) if m_id6 else None,
+                    }
+                )
+        return rows
+
+    for line in text.splitlines():
+        stripped = line.strip()
+        if stripped.startswith("## Workflow history") or re.match(
+            r"^#{2,}(?:[ \t]|$)", stripped
+        ):
+            break
+        m_strict = _STRICT_BULLET_RE.match(line)
+        key: Optional[str] = None
+        val: str = ""
+        if m_strict:
+            cand_k = m_strict.group(1).strip()
+            if cand_k in _LINEAGE_BULLET_KEYS:
+                key = cand_k
+                val = m_strict.group(2).strip()
+        if key is None:
+            m_loose = _LOOSE_BULLET_RE.match(line)
+            if m_loose and m_loose.group(1).strip() == "From-Spec":
+                key = "From-Spec"
+                val = m_loose.group(2).strip()
+        if key is None or not val:
+            continue
+        rel = _LINEAGE_BULLET_KEYS[key]
+        if (rel, val) in seen:
+            continue
+        seen.add((rel, val))
+        m_id6 = _core.ID6_RE.search(val)
+        rows.append(
+            {
+                "child_id6": id6,
+                "relation": rel,
+                "parent_raw": val,
+                "parent_id6": m_id6.group(0) if m_id6 else None,
+            }
+        )
+    return rows
+
+
+def load_legacy_artifact(
+    path: Path,
+    records_root: Path,
+    text: Optional[str] = None,
+    *,
+    repo_root: Optional[Path] = None,
+    extra_taken: Optional[Iterable[str]] = None,
+) -> Tuple[Dict[str, Any], List[Dict[str, Any]]]:
+    """Load an existing legacy .md artifact into cache projection rows."""
+    if text is None:
+        text = path.read_text(encoding="utf-8")
+
+    filename = path.name
+    scan_repo = (
+        Path(repo_root)
+        if repo_root is not None
+        else _scan_repo_root(None, records_root)
+    )
+    rel_path = stored_path(path, records_root, scan_repo)
+    disposition = path.parent.name
+
+    # Identity detection order:
+    # 1. _LEGACY_TIMESTAMP_RE first
+    # 2. _CLUSTERED_PREFIX_RE
+    # 3. parse_attributed
+    id6: Optional[str] = None
+    art_type: str = "ipd"
+    set_id: Optional[str] = None
+    order_nn: Optional[int] = None
+    filename_date: Optional[str] = None
+    ace_val: Optional[str] = None
+    model_val: Optional[str] = None
+
+    # Determine type from parent folder or facet
+    type_map = {
+        "plans": "ipd",
+        "specs": "spec",
+        "backlog": "backlog",
+        "research": "research",
+        "releases": "release",
+        "prompts": "prompt",
+        "walkthroughs": "walkthrough",
+        "roadmaps": "roadmap",
+    }
+    if rel_path.startswith("@repo/"):
+        from agent_workflows import status_set as _status_set
+
+        detected = (
+            _status_set.detect_artifact_type(path, scan_repo)
+            if scan_repo is not None
+            else None
+        )
+        top_dir = detected or ""
+        art_type = _LEGACY_PLURAL_TO_TYPE.get(top_dir, "ipd")
+    else:
+        rel_parts = Path(rel_path).parts
+        top_dir = rel_parts[0] if rel_parts else ""
+        art_type = type_map.get(top_dir, "ipd")
+
+    m_legacy = _naming._LEGACY_TIMESTAMP_RE.match(filename)
+    if m_legacy:
+        filename_date = m_legacy.group("date")
+        try:
+            order_nn = int(m_legacy.group("nn"))
+        except Exception:
+            order_nn = None
+        # id6 is not in legacy timestamp name
+    else:
+        m_attr = _naming.parse_attributed(filename)
+        if m_attr:
+            filename_date = m_attr.date
+            set_id = m_attr.set
+            id6 = m_attr.id6
+            try:
+                order_nn = int(m_attr.nn)
+            except Exception:
+                order_nn = None
+            ace_val = m_attr.ace
+            model_val = m_attr.model
+            if m_attr.type:
+                art_type = m_attr.type
+        else:
+            m_clust = _naming.parse_clustered(filename)
+            if m_clust:
+                filename_date = m_clust.group("date")
+                set_id = m_clust.group("set")
+                id6 = m_clust.group("id6")
+                try:
+                    order_nn = int(m_clust.group("nn"))
+                except Exception:
+                    order_nn = None
+                ftype = m_clust.group("type")
+                if ftype:
+                    art_type = ftype
+
+    # A FILENAME FACET IS NOT ALWAYS A REGISTRY TYPE (backlog `suth7l`). Research records are named
+    # by their KIND (`findings`, `research-report`, `roadmap`, `assessment`, ...), which
+    # `parse_clustered`/`parse_attributed` return in the `type` slot, so `art_type` used to become
+    # that kind: 21 distinct "types" were cached on this repository, none of them `research`, and
+    # every per-type table lookup (keyed on the REGISTRY type) failed. The registry type is decided
+    # by the records tree the file lives in when the facet is not itself a registry type, and the
+    # facet is kept as the record's `research_kind`.
+    facet_kind: Optional[str] = None
+    if top_dir == "research" and art_type != "research":
+        facet_kind = art_type
+        art_type = "research"
+    elif art_type not in REGISTRY:
+        facet_kind = art_type
+        # A roadmap is research-shaped (YAML front matter, a `kind`), so it shares that table.
+        art_type = type_map.get(top_dir, "research")
+        if art_type not in REGISTRY:
+            art_type = "research"
+
+    bullets: Dict[str, str] = {}
+    title: Optional[str] = None
+    history_lines: List[str] = []
+
+    # ANY record that opens with a YAML fence is read as YAML front matter (backlog `suth7l`), not
+    # only one whose type resolved to the literal "research". Research records carry a type FACET
+    # (`findings`, `research-report`, `roadmap`, ...) that `parse_clustered` returns as the type,
+    # so the old `art_type == "research"` test never matched them: their YAML `status:` reached
+    # no column, which measured as 156 research and roadmap records with no cached status. A
+    # bullet-format record in this repository never opens with `---` (measured: 166 tracked records
+    # do, all YAML), but a fixture or another repository can open a bullet block with a bare `---`
+    # rule, so the YAML branch is taken only when the fence actually yields YAML keys and no
+    # bullet block follows; otherwise the bullet parser runs as before.
+    _yaml_probe: Dict[str, str] = {}
+    if text.startswith("---"):
+        _yaml_probe, _ = _parse_yaml_front_matter(text)
+    _after_fence = text.split("\n", 1)[1][:200] if "\n" in text else ""
+    is_yaml_record = bool(_yaml_probe and not _BULLET_RE.search(_after_fence))
+    raw_status_legacy: Optional[str] = None
+    legacy_raw_set: Optional[str] = None
+    yaml_id: Optional[str] = None
+    yaml_status: Optional[str] = None
+
+    if is_yaml_record:
+        yaml_data, title = _parse_yaml_front_matter(text)
+        bullets = dict(yaml_data)
+        history_lines = _history_block(text).records
+        raw_y_id = bullets.get("id")
+        if raw_y_id:
+            yaml_id = _first_token(_normalize_yaml_scalar(raw_y_id))
+            if yaml_id and _core.ID6_RE.fullmatch(yaml_id) and not id6:
+                id6 = yaml_id
+        raw_y_set = bullets.get("set")
+        if raw_y_set:
+            norm_y_set = _normalize_yaml_scalar(raw_y_set)
+            tok_y_set = _first_set_token(norm_y_set)
+            legacy_raw_set = (
+                _normalize_yaml_scalar(tok_y_set) or None if tok_y_set else None
+            )
+            if legacy_raw_set and not set_id:
+                set_id = legacy_raw_set
+        raw_y_status = bullets.get("status")
+        if raw_y_status:
+            yaml_status = _normalize_yaml_scalar(raw_y_status) or None
+        if "order" in bullets and order_nn is None:
+            with contextlib.suppress(Exception):
+                order_nn = int(bullets["order"])
+        if "kind" in bullets:
+            bullets["research_kind"] = bullets["kind"]
+    elif art_type == "prompt" and text.startswith("<!--"):
+        # Staged prompt
+        lines = text.splitlines()
+        first_line = lines[0].strip()
+        m_prompt = _MANAGED_PROMPT_COMMENT_RE.match(first_line)
+        comment_bullets: Dict[str, str] = _parse_metadata_comment(first_line)
+        explicit_bullets, _, bullet_title, bullet_history = (
+            _parse_bullet_metadata_with_loose(text)
+        )
+        history_lines = bullet_history
+        bullets = dict(explicit_bullets)
+        bullets.update(comment_bullets)
+        if explicit_bullets.get("Status") or explicit_bullets.get("status"):
+            bullets["Status"] = (
+                explicit_bullets.get("Status") or explicit_bullets["status"]
+            )
+        title = bullet_title
+        if not title:
+            for ln in lines:
+                if ln.strip().startswith("# "):
+                    title = ln.strip()[2:].strip()
+                    break
+        raw_status_legacy = (
+            explicit_bullets.get("Status")
+            or explicit_bullets.get("status")
+            or (comment_bullets.get("status") if m_prompt else None)
+        )
+        raw_set_p = (
+            comment_bullets.get("Set")
+            or comment_bullets.get("set")
+            or explicit_bullets.get("Set")
+        )
+        legacy_raw_set = _first_set_token(raw_set_p)
+    else:
+        bullets, _, title, history_lines = _parse_bullet_metadata_with_loose(text)
+        raw_status_legacy = bullets.get("Status") or bullets.get("status")
+        raw_set_b = bullets.get("Set")
+        legacy_raw_set = _first_set_token(raw_set_b)
+
+    # In-file Id override (accept only valid 6-char id6s; invalid/placeholder tokens stay ignored)
+    if not is_yaml_record:
+        id_cand = _first_token(bullets.get("Id"))
+        if id_cand and _core.ID6_RE.fullmatch(id_cand):
+            id6 = id_cand
+        else:
+            id_cand_lower = _first_token(bullets.get("id"))
+            if id_cand_lower and _core.ID6_RE.fullmatch(id_cand_lower) and not id6:
+                id6 = id_cand_lower
+
+    if not set_id and legacy_raw_set and not legacy_raw_set.startswith(("`", "'", '"')):
+        set_id = legacy_raw_set
+
+    id_derived = False
+    if not id6:
+        # Derive a stable path-keyed id6 for id-less legacy files. The repository-wide collision
+        # pool is scanned ONCE per records root per process from declared ids only; derived ids are
+        # never added to it so warm/edited/rebuilt caches derive the same id6.
+        _pool_key = str(Path(records_root).resolve())
+        _pool = _LEGACY_MINT_POOLS.get(_pool_key)
+        if _pool is None:
+            _pool = set(
+                _core.global_id6s(
+                    _proj_ctx.record_git_root(records_root) or records_root
+                )
+            )
+            _LEGACY_MINT_POOLS[_pool_key] = _pool
+        taken = _pool | set(extra_taken) if extra_taken else _pool
+        id6 = derive_id6(rel_path, taken)
+        id_derived = True
+
+    validate_id6(id6)
+
+    # Status handling (OQ-03):
+    # Only single-token status sets artifacts.status; legacy_raw_status preserves exact/multi-word token
+    if is_yaml_record:
+        raw_status = yaml_status
+        raw_status_legacy = yaml_status
+    else:
+        raw_status = bullets.get("Status") or bullets.get("status")
+        if raw_status_legacy is not None:
+            raw_status_legacy = raw_status_legacy.strip() or None
+    clean_status: Optional[str] = None
+    if raw_status:
+        st_parts = raw_status.strip().split()
+        if len(st_parts) == 1:
+            clean_status = st_parts[0].lower()
+
+    # Legacy field mappings (4.2, 4.5c)
+    field_map = {
+        "Kind": "plan_role",
+        "kind": "research_kind",
+        "Work-Kind": "work_kind",
+        "Gate-Kind": "gate_kind",
+        "Gate-Ref": "gate_ref",
+        "Gate-Summary": "gate_summary",
+        "Blocks-Release": "blocks_release",
+        "From-Backlog": "from_backlog",
+        "From-Spec": "from_spec",
+        "From-Plan": "from_plan",
+        "Supersedes": "supersedes",
+        "Graduated-To": "graduated_to",
+        "Scope-Paths": "scope_paths",
+        "Coverage": "coverage",
+        "Coverage-Fingerprint": "coverage_fingerprint",
+        "Coverage-Checked": "coverage_checked",
+        "Review-Depth": "review_depth",
+        "Pipeline": "pipeline",
+        "Attended": "attended",
+        "Close-Evidence": "close_evidence",
+        "Release-Exempt-Kind": "release_exempt_kind",
+        "Release-Exempt-Ref": "release_exempt_ref",
+        "Short-Description": "short_description",
+        "Priority": "priority",
+        "Readiness": "readiness",
+        "Approval": "approval",
+        "Author": "author",
+        "Targets": "targets",
+        "Concerns": "concerns",
+        "Results": "results",
+        "Results-go-to": "results_go_to",
+        "Grounding": "grounding",
+        "Goal": "goal",
+        "Reviews-spec": "reviews_spec",
+        "Basis": "basis",
+        "Relation": "relation",
+    }
+
+    mapped_fields: Dict[str, Any] = {}
+    if facet_kind and "research_kind" in REGISTRY.get(art_type, {}):
+        mapped_fields["research_kind"] = facet_kind
+    if ace_val:
+        mapped_fields["ace"] = ace_val
+    if model_val:
+        mapped_fields["model"] = model_val
+    if set_id:
+        mapped_fields["set"] = set_id
+    if order_nn is not None:
+        mapped_fields["order"] = order_nn
+    if title:
+        mapped_fields["title"] = title
+
+    for bk, bv in bullets.items():
+        if bk in ("Id", "id", "Status", "status"):
+            continue
+        if bk == "Kind" and art_type == "backlog":
+            if "Work-Kind" in bullets:
+                continue
+            target_k = "work_kind"
+        elif art_type == "prompt" and bk in ("Kind", "kind"):
+            target_k = "prompt_kind"
+        elif art_type == "prompt" and bk in ("Created", "created"):
+            target_k = "created_day"
+        else:
+            target_k = field_map.get(bk, bk.lower().replace("-", "_"))
+        if bv == "" and target_k in mapped_fields:
+            continue
+        reg = REGISTRY.get(art_type, {})
+        if target_k in reg:
+            mapped_fields[target_k] = bv
+        else:
+            # Unregistered legacy bullet (OQ-02): keep in mapped_fields but mark legacy
+            mapped_fields[target_k] = bv
+
+    if art_type == "ipd" and not is_yaml_record:
+        meta_region = metadata_region(text)
+        se_match = re.search(r"(?m)^-\s*Scope-Exceeded:\s*(.*)$", meta_region)
+        if se_match is not None:
+            raw_se = se_match.group(1).strip()
+            parsed_oos, se_malformed = _parse_scope_exceeded_bullet(raw_se)
+            mapped_fields["scope_result"] = "exceeded"
+            mapped_fields["out_of_scope_paths"] = parsed_oos
+            if se_malformed:
+                mapped_fields["scope_exceeded_raw"] = raw_se
+
+    # Item-Dependencies
+    raw_deps = bullets.get("Item-Dependencies") or bullets.get("item-dependencies")
+    if raw_deps:
+        mapped_fields["item_dependencies"] = raw_deps
+
+    # Newest history day
+    last_hist_day: Optional[str] = None
+    if history_lines:
+        newest = _newest_history_record(history_lines)
+        if newest:
+            last_hist_day = _last_history_at([newest])
+
+    artifact_row = {
+        "id6": id6,
+        "type": art_type,
+        "path": rel_path,
+        "disposition": disposition,
+        "status": clean_status,
+        "title": title,
+        "short_description": mapped_fields.get("short_description"),
+        "set_id": set_id,
+        "order_nn": order_nn,
+        "filename_date": filename_date,
+        "created_day": mapped_fields.get("created_day")
+        if art_type == "prompt"
+        else None,
+        "created_at": None,
+        "updated_at": None,
+        "last_history_day": last_hist_day,
+        "last_seq": len(history_lines),
+        "valid": 1,
+        "defect": None,
+        "id_derived": id_derived,
+        "legacy_raw_status": raw_status_legacy,
+        "legacy_raw_set": legacy_raw_set,
+        # The registry-typed field values, for the per-type table (backlog `suth7l`: the loader
+        # computed these and then dropped them, so every per-type table held 0 rows). Only fields
+        # the REGISTRY declares for this type are carried; unregistered legacy bullets (OQ-02) stay
+        # out of the typed table, exactly as the log branch's replay keeps them out.
+        "fields": {
+            k: v for k, v in mapped_fields.items() if k in REGISTRY.get(art_type, {})
+        },
+        "lineage": _extract_legacy_lineage(
+            text,
+            id6,
+            is_yaml=is_yaml_record,
+            yaml_data=bullets if is_yaml_record else None,
+        ),
+    }
+
+    # History rows
+    hist_rows: List[Dict[str, Any]] = []
+    for i, hline in enumerate(history_lines, start=1):
+        hist_rows.append(
+            {
+                "id6": id6,
+                "seq": i,
+                "line": hline,
+                "observed_day": _last_history_at([hline]),
+            }
+        )
+
+    return artifact_row, hist_rows

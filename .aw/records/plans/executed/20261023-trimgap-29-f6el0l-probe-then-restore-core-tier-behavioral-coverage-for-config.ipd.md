@@ -1,29 +1,17 @@
+---
+id: f6el0l
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/f6el0l.jsonl; use `aw show f6el0l`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Probe then restore core-tier behavioral coverage for config review-findings gate readers
 
-- Date: 2026-10-23
-- Kind: child
-- Concern: Backlog item `yvmxs9` (Set `trimgap`) carries two production keys of `agent_workflows/config.py`, `findings_gate_threshold` and `read_review_findings_gate` (operator `return-none`), whose `wo21z5` budget probe never ran (verdict `budget-exhausted`, "budget exhausted at 10845.88s"). These two functions resolve the `review_findings_gate.block_at` threshold from `.aw/config/project.json`, which every review-findings gate (`check_engine.check_review_finding_unescalated`, `check_engine.evaluate_review_finding_escalation`, `review_findings.subject_gating_blocks`, the dependency findings gate) reads. Probing at authoring HEAD `18eca2f15` (F-01) shows BOTH `return-none` mutants SURVIVE the routine core tier, so the merge gate would stay green if threshold resolution broke. The restored control file `tests/test_plan_readiness_recheck.py` (non-core) kills `findings_gate_threshold` but NOT `read_review_findings_gate` (F-02), because its fixture writes `block_at: high`, the same value the fail-closed default yields when the reader returns None.
-- Scope: Add ONE new core-marked test module, `tests/test_config_review_findings_gate.py`, holding direct behavioral tests that call `config.read_review_findings_gate` and `config.findings_gate_threshold` on isolated temp repos with varied `project.json` contents and assert the returned values (F-04 prototype). Then re-probe both keys under the full core selection. EXCLUDES any production-code change; EXCLUDES core-marking or editing `tests/test_plan_readiness_recheck.py` (it does not kill `read_review_findings_gate` anyway, F-02); EXCLUDES restoring `tests/test_review_findings_gate.py` (owned by sibling plan `p79jts`, F-05).
-- Scope-Paths: tests/test_config_review_findings_gate.py
-- Item-Dependencies: none
-- Status: executed
-- Readiness: go-pending-approval
-- Work-Kind: chore
-- Priority: low
-- From-Backlog: yvmxs9
-- Set: trimgap
-- Order: 29
-- Highest E allocated: 03
-- Author: opencode
-- Id: f6el0l
+## Concern
 
-## Workflow history
-- 2026-10-24 executed (aw agy run model=Gemini-3.8-Flash-High): aw agy run self-finalize: f6el0l verified (set trimgap, attempt 1).
-- 2026-10-23 approved (aw set): status set to approved
-- 2026-10-23 reviewed (aw set): /plan-review (opencode/its_direct/pt3-claude-opus-5.5-1m-us): APPROVE WITH REVISIONS APPLIED; PR-001 (kill attribution to new module via newly_failing), PR-002 (budget overrun reported not failed), PR-003 (AW_HOME fallback note for missing-file case), PR-004 (execution contract) fixed; E-01 rows reproduced at 306ad1182 (F-07)
+Backlog item `yvmxs9` (Set `trimgap`) carries two production keys of `agent_workflows/config.py`, `findings_gate_threshold` and `read_review_findings_gate` (operator `return-none`), whose `wo21z5` budget probe never ran (verdict `budget-exhausted`, "budget exhausted at 10845.88s"). These two functions resolve the `review_findings_gate.block_at` threshold from `.aw/config/project.json`, which every review-findings gate (`check_engine.check_review_finding_unescalated`, `check_engine.evaluate_review_finding_escalation`, `review_findings.subject_gating_blocks`, the dependency findings gate) reads. Probing at authoring HEAD `18eca2f15` (F-01) shows BOTH `return-none` mutants SURVIVE the routine core tier, so the merge gate would stay green if threshold resolution broke. The restored control file `tests/test_plan_readiness_recheck.py` (non-core) kills `findings_gate_threshold` but NOT `read_review_findings_gate` (F-02), because its fixture writes `block_at: high`, the same value the fail-closed default yields when the reader returns None.
 
-- 2026-10-23 to-review (opencode): authored from backlog `yvmxs9`. Probed both keys at HEAD `18eca2f15` under `-m core` (both `survived`) and under the restored control file `tests/test_plan_readiness_recheck.py` (`findings_gate_threshold` killed 7, `read_review_findings_gate` survived 0); prototyped four direct tests in a scratch file that failed under each key's monkeypatched `return-none` mutant and then deleted it.
-- 2026-10-23 draft (opencode): created.
+## Scope
+
+Add ONE new core-marked test module, `tests/test_config_review_findings_gate.py`, holding direct behavioral tests that call `config.read_review_findings_gate` and `config.findings_gate_threshold` on isolated temp repos with varied `project.json` contents and assert the returned values (F-04 prototype). Then re-probe both keys under the full core selection. EXCLUDES any production-code change; EXCLUDES core-marking or editing `tests/test_plan_readiness_recheck.py` (it does not kill `read_review_findings_gate` anyway, F-02); EXCLUDES restoring `tests/test_review_findings_gate.py` (owned by sibling plan `p79jts`, F-05).
 
 ## Goal
 

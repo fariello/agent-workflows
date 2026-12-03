@@ -1,17 +1,8 @@
-- Id: tfx39h
-- Status: done
-- Blocks-Release: next
-- Set: lanetool
-- Priority: high
-- Work-Kind: bug
-- Summary: Nested aw invoked inside a lane worktree executes the LANE BRANCH's copy of agent_workflows, so lifecycle fixes are void in lanes and unreviewed lane tool code runs the driver's own transitions
-
-## Workflow history
-- 2026-09-01 done (aw set): Design shipped: plan af7i6p is executed (From-Backlog: tfx39h). Verified on main: oc_runipd carries 19 pinned_module_argv/pinned_child_env references, so a nested aw in a lane runs the RUNNER's tooling, not the lane copy.
-- 2026-08-30 graduated (aw set): design handed off to plan af7i6p (lanetruth-01, approved, carries From-Backlog: tfx39h and Blocks-Release: next); gate preserved via handoff, code not yet written so NOT done
-- 2026-08-29 open (aw set): status set to open
-- 2026-08-29 created (aw backlog): Filed from run-20260829T153858Z-3207626: the 18:06:42Z finalize scope prompt was NOT a g40w37 regression (6332a04 landed 17:55:25Z); the lane ran a pre-fix copy of the tool. Measured in .aw/worktrees/8zgybk: -m resolves to the lane package, version g5e78e33, AW_NONINTERACTIVE guard absent
-
+---
+id: tfx39h
+status: done
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/tfx39h.jsonl; use `aw show tfx39h`; agents read .aw/AGENT_QUICKSTART.md -->
 ROOT CAUSE (tool-integrity hole, verified): under `isolate_worktree` the driver runs nested `aw` with `cwd` set to the LANE WORKTREE, invoked as `[sys.executable, "-m", "agent_workflows", ...]`. Python puts the cwd first on `sys.path` for `-m`, so `agent_workflows` resolves to the LANE BRANCH's checked-out copy of the package, NOT the installed/main-tree one the driver itself is running. `oc_runipd.driver_finalize` (oc_runipd.py:425-446) builds that argv and passes `cwd=str(repo)`, and the caller hands it `finalize_repo = Path(work_dir) if (work_dir and wt_handle) else repo` (oc_runipd.py:2198, called at :2212-2214). Same shape at the other nested-`aw` call sites (oc_runipd.py:248, :317, :356; agy_runipd.py:421, :481, :548).
 
 MEASURED (in .aw/worktrees/8zgybk, lane base 5e78e33):
@@ -42,3 +33,7 @@ FIX SKETCH: the driver must pin the tool it invokes to ITSELF, not to the tree i
 REPRO: with `isolate_worktree` on, allocate a lane whose base predates a change to `agent_workflows/`, then have the driver run any nested `aw` in that lane: `python3 -m agent_workflows --version` inside the worktree reports the LANE's version, and the pre-change behaviour executes.
 
 TEST: (a) a nested `aw` invoked by the driver for a lane reports the DRIVER's module path and version, not the lane's, even when the lane's checked-out `agent_workflows/` differs; (b) a lane based before a lifecycle fix still gets the fixed behaviour (regression-pin the g40w37 case: a driver-spawned finalize in such a lane refuses non-interactively in under a second instead of prompting); (c) a mismatch between driver and nested tool identity is detected and fails closed rather than proceeding.
+
+## Summary
+
+Nested aw invoked inside a lane worktree executes the LANE BRANCH's copy of agent_workflows, so lifecycle fixes are void in lanes and unreviewed lane tool code runs the driver's own transitions

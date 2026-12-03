@@ -1,11 +1,9 @@
+---
+subject: nw088c
+subject_type: ipd
+---
+<!-- aw-managed: review metadata lives in .aw/records/meta/nw088c.jsonl; use aw show nw088c; agents read .aw/AGENT_QUICKSTART.md -->
 # Review findings: plan nw088c
-
-- Subject-Id: nw088c
-- Subject-Type: ipd
-- Reviewed-At: 2026-10-01
-- Reviewer: opencode/its_direct/pt3-claude-opus-5-1m-us
-- Verdict: APPROVE WITH REVISIONS APPLIED
-- Findings: PR-001 (HIGH, fixed), PR-002 (MEDIUM, fixed), PR-003 (LOW, fixed), PR-004 (LOW, fixed)
 
 ## Round 1
 

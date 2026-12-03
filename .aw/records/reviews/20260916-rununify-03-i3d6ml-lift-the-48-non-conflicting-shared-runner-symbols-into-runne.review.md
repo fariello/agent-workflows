@@ -1,10 +1,9 @@
+---
+subject: i3d6ml
+subject_type: ipd
+---
+<!-- aw-managed: review metadata lives in .aw/records/meta/i3d6ml.jsonl; use aw show i3d6ml; agents read .aw/AGENT_QUICKSTART.md -->
 # Review findings: plan i3d6ml
-
-- Subject-Id: i3d6ml
-- Subject-Type: ipd
-- Reviewed-At: 2026-09-16
-- Reviewer: opencode/its_direct-pt3-claude-opus-5-1m-us
-- Verdict: REVIEWED - OPEN QUESTIONS
 
 ## Round 1
 

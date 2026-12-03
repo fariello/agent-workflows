@@ -1,29 +1,17 @@
+---
+id: lr0lln
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/lr0lln.jsonl; use `aw show lr0lln`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Add a repository-untracked records backend (git-ignored in-tree .aw/records)
 
-- Date: 2026-09-24
-- Kind: child
-- Concern: There is no way to keep AW records inside the target working tree without tracking them: `repository` commits them, and `home`/`companion` move them out of the tree. Users who want in-tree, editor-visible, never-committed records have no supported backend.
-- Scope: Add one records backend value `repository-untracked`, resolve it to `<target>/.aw/records` with an ignored Git policy and honest `unversioned` durability, repair the pre-existing `record_producers.get_git_owner` crash the new value would hit, write an anchored `/records/` line into the framework-owned `.aw/.gitignore` at install, keep the record scanners able to see a git-ignored records root, refuse the backend on a repo that already TRACKS records, warn that such records are not durable across clones, and amend the canonical storage spec.
-- Scope-Paths: agent_workflows/project_schema.py, agent_workflows/project_context.py, agent_workflows/storage.py, agent_workflows/install_wizard.py, agent_workflows/engine.py, agent_workflows/cli.py, agent_workflows/artifact_core.py, agent_workflows/record_producers.py, agent_workflows/project_layout.py, tests/test_project_context.py, tests/test_records_untracked_backend.py, .aw/records/specs/implemented/20260810-1447-01-physical-aw-hierarchy-placement-and-migration.spec.md, .aw/records/backlog/open/20260925-74lqbe-01-74lqbe-update-hardcoded-spec-count-assertions-in-test-spe.backlog.md, .aw/records/backlog/open/20260925-kcahc0-01-kcahc0-update-derive-plan-status-baseline-json-fixture-or.backlog.md
-- Item-Dependencies: none
-- Status: executed
-- Readiness: go-pending-approval
-- Work-Kind: feature
-- Priority: low
-- Id: lr0lln
-- From-Backlog: hsixiz
-- Set: untrackrec
-- Order: 1
-- Highest E allocated: 13
-- Author: opencode/its_direct/pt3-claude-opus-5.5-1m-us
+## Concern
 
-## Workflow history
-- 2026-09-25 executed (aw agy run model=gemini-3.7-flash-high): aw agy run self-finalize: lr0lln verified (set untrackrec, attempt 1). [Scope reconciliation - widened-scope .aw/records/backlog/open/20260925-74lqbe-01-74lqbe-update-hardcoded-spec-count-assertions-in-test-spe.backlog.md: declared in Scope-Paths during execution because the approved work required it (additive widening, auto-reconciled by aw agy run); widened-scope .aw/records/backlog/open/20260925-kcahc0-01-kcahc0-update-derive-plan-status-baseline-json-fixture-or.backlog.md: declared in Scope-Paths during execution because the approved work required it (additive widening, auto-reconciled by aw agy run)]
-- 2026-09-25 approved (aw set): status set to approved
-- 2026-09-25 reviewed (aw set): plan-review complete: PR-501..PR-510 all fixed; 13 items, 13:13 E/V bijection; OQ-01/OQ-02 resolved from evidence; findings and decisions in .aw/records/reviews/20260924-untrackrec-01-lr0lln-...review.md
+There is no way to keep AW records inside the target working tree without tracking them: `repository` commits them, and `home`/`companion` move them out of the tree. Users who want in-tree, editor-visible, never-committed records have no supported backend.
 
-- 2026-09-25 /plan-review (opencode/its_direct/pt3-claude-opus-5-1m-us): APPROVE WITH REVISIONS APPLIED; PR-501..PR-510, all FIXED. Added E-02 (repair the pre-existing `get_git_owner` `AttributeError` the new value hits), E-03 (the storage-boundary and layout-materialization dispatch sites), E-06 (refuse the backend on a repo that already TRACKS records, which gitignore cannot untrack), and the `aw setup` half of E-11; scoped E-08's `get_ignored_dirs` discard to the repo's RECORDED backend so a user's own `.aw/records/` ignore is not overridden; required E-04's placement override to survive an explicit preset fill; line-anchored E-07's presence test; split for right-sizing into 13 items with a 13:13 E/V bijection; corrected `Highest E allocated` (IPD-I304); rewrote the gate with the full execution contract; resolved OQ-01 and OQ-02 from in-tree evidence and carried both, clearing an error-severity `check.ipd-uncarried-obligation`. Findings and five recorded decisions in `.aw/records/reviews/20260924-untrackrec-01-lr0lln-...review.md`.
-- 2026-09-24 to-review (opencode/its_direct/pt3-claude-opus-5.5-1m-us): Graduated from backlog hsixiz; re-measured the backend enum and resolver branches, and probed that a git-ignored `.aw/records/` makes `aw attention` report zero items.
+## Scope
+
+Add one records backend value `repository-untracked`, resolve it to `<target>/.aw/records` with an ignored Git policy and honest `unversioned` durability, repair the pre-existing `record_producers.get_git_owner` crash the new value would hit, write an anchored `/records/` line into the framework-owned `.aw/.gitignore` at install, keep the record scanners able to see a git-ignored records root, refuse the backend on a repo that already TRACKS records, warn that such records are not durable across clones, and amend the canonical storage spec.
 
 ## Goal
 
@@ -94,7 +82,7 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
   - Expected outcome: `aw install` succeeds, records exist on disk, nothing under `.aw/records` is tracked; `aw setup --records-backend repository-untracked` either produces the same ignored state or refuses explicitly, never silently ignores the flag.
   - Execution state: performed
 
-- [x] E-12 Amend Section 5 of the canonical storage spec `.aw/records/specs/implemented/20260810-1447-01-physical-aw-hierarchy-placement-and-migration.spec.md` with the `repository-untracked` contract. Section 5's `target-ignored` bullet currently reads "Only `config_local` and `state_runtime` may use it by preset", which this backend contradicts, so the amendment is REQUIRED, not cosmetic: state that `records` may also take `target-ignored` when this backend is EXPLICITLY selected (never by preset, which is what preserves the existing sentence's intent); that the path is in-tree, ignored by an anchored `/records/` line in `.aw/.gitignore`, never staged, observed as `unversioned`/`local-git` (never `repository-managed`), refused with clean-delta, refused on a repo that already tracks records, and not durable across clones. Write the BODY only; record the amendment via `python3 -m agent_workflows specs note <path> --message "..."` citing `lr0lln`, because `.aw/records/specs/README.md` forbids hand-editing the status or the workflow history.
+- [x] E-12 Amend Section 5 of the canonical storage spec `.aw/records/specs/implemented/20260810-hc47zz-01-hc47zz-physical-aw-hierarchy-placement-and-migration.spec.md` with the `repository-untracked` contract. Section 5's `target-ignored` bullet currently reads "Only `config_local` and `state_runtime` may use it by preset", which this backend contradicts, so the amendment is REQUIRED, not cosmetic: state that `records` may also take `target-ignored` when this backend is EXPLICITLY selected (never by preset, which is what preserves the existing sentence's intent); that the path is in-tree, ignored by an anchored `/records/` line in `.aw/.gitignore`, never staged, observed as `unversioned`/`local-git` (never `repository-managed`), refused with clean-delta, refused on a repo that already tracks records, and not durable across clones. Write the BODY only; record the amendment via `python3 -m agent_workflows specs note <path> --message "..."` citing `lr0lln`, because `.aw/records/specs/README.md` forbids hand-editing the status or the workflow history.
   - Depends on: E-11
   - Expected outcome: the spec's Section 5 names `repository-untracked` with the explicit-selection qualifier, and its workflow history carries an `aw specs note` line citing `lr0lln`.
   - Execution state: performed
@@ -116,7 +104,7 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
 
 - F-01: `project_context.resolve_project_context` maps anything that is not `repository`/`companion` to the HOME records root (`else:  # HOME`), so an unknown backend would silently land in AW_HOME; the new value needs its own branch.
 - F-02 (measured, probe under `/tmp/opencode/g2/probe-untrackrec/`): with `.aw/.gitignore` = `records/`, `aw attention --format json` printed `"items": []`; after removing the rule the same repo listed `abc123` as `ready`. Cause: `artifact_core.get_ignored_dirs` returned `.aw/records`. `plans_index.scan_plans` rooted at the plans dir still found the plan, so the blindness is in repo-rooted scanners. This is why E-04 exists.
-- F-03: the storage spec named in the task (`20260809-2211-01-...storage-wizard-and-state.spec.md`) is `Status: superseded` by `20260810-1447-01-physical-aw-hierarchy-placement-and-migration.spec.md` (`Status: implemented`, `Canonical: true`). Amending a superseded spec changes no live contract, so E-07 amends the canonical successor.
+- F-03: the storage spec named in the task (`20260809-2211-01-...storage-wizard-and-state.spec.md`) is `Status: superseded` by `20260810-hc47zz-01-hc47zz-physical-aw-hierarchy-placement-and-migration.spec.md` (`Status: implemented`, `Canonical: true`). Amending a superseded spec changes no live contract, so E-07 amends the canonical successor.
 - F-04: `record_producers.resolve_record_routing` sets `allow_git = backend == RecordsBackend.REPOSITORY.value`, so the new backend already gets no commit destination; no change needed there. VERIFIED at review by running it with the value in `RECORDS_BACKENDS`: it returned `repository-untracked`, `allow_git_stage=False`, `commit_destination=None`.
 - F-05 (measured at review): `record_producers.get_git_owner` CRASHES for this backend, and already crashes for `home`. Its `elif` reads `elif "companion" in backend or backend == RecordsBackend.COMPANION_TRACKED.value:`, and `RecordsBackend` has no `COMPANION_TRACKED` member - `COMPANION_TRACKED` belongs to `Placement`. Probe with a real project.json in a temp repo: `home` raised `AttributeError: type object 'RecordsBackend' has no attribute 'COMPANION_TRACKED'`, while `repository` returned `"target"` and `companion` returned `"companion"` (both short-circuit before the bad attribute). The new value would take the same crashing path. This is why E-02 exists and why it precedes everything that routes records.
 - F-06 (measured at review): the ignore rule does NOT untrack already-tracked records, so applying this backend to a repo with committed records yields a half-state. In a temp repo with `.aw/records/plans/pending/p.ipd.md` committed, adding `/records/` to `.aw/.gitignore` left `git ls-files .aw/records` still listing the file and `git status` still reporting it modified, while `git add` on a NEW record exited 1 with "The following paths are ignored by one of your .gitignore files: .aw/records". Some records tracked, some untrackable, nothing reconciling them. This is why E-06 refuses rather than proceeding.
@@ -161,7 +149,7 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
 
 ## Spec / documentation sync
 
-- Amend `.aw/records/specs/implemented/20260810-1447-01-physical-aw-hierarchy-placement-and-migration.spec.md` Section 5 (declared in Scope-Paths). Why: the spec's `target-ignored` bullet reads "Only `config_local` and `state_runtime` may use it by preset", so this backend would violate the written contract without the amendment. The amendment keeps that sentence's intent by qualifying the new case as EXPLICITLY SELECTED rather than preset-reachable. Body only; the history line goes through `aw specs note`, because `.aw/records/specs/README.md` forbids hand-editing status or history. The superseded `20260809-2211-01` spec is left untouched (F-03).
+- Amend `.aw/records/specs/implemented/20260810-hc47zz-01-hc47zz-physical-aw-hierarchy-placement-and-migration.spec.md` Section 5 (declared in Scope-Paths). Why: the spec's `target-ignored` bullet reads "Only `config_local` and `state_runtime` may use it by preset", so this backend would violate the written contract without the amendment. The amendment keeps that sentence's intent by qualifying the new case as EXPLICITLY SELECTED rather than preset-reachable. Body only; the history line goes through `aw specs note`, because `.aw/records/specs/README.md` forbids hand-editing status or history. The superseded `20260809-kso0s4-01` spec is left untouched (F-03).
 
 ## Open questions
 
@@ -170,7 +158,7 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
 - Blocking: no
 - Status: resolved
 - Owner: none
-- Resolution or deferral rationale: Resolved from the repository at review. The task names `20260809-2211-01-...storage-wizard-and-state.spec.md`, whose own front matter reads `Status: superseded`; the successor `20260810-1447-01-physical-aw-hierarchy-placement-and-migration.spec.md` reads `Status: implemented` and `Canonical: true` and carries the live Section 5 placement vocabulary this plan contradicts. Amending the superseded file would change no live contract, so E-12 amends the canonical successor (F-03).
+- Resolution or deferral rationale: Resolved from the repository at review. The task names `20260809-2211-01-...storage-wizard-and-state.spec.md`, whose own front matter reads `Status: superseded`; the successor `20260810-hc47zz-01-hc47zz-physical-aw-hierarchy-placement-and-migration.spec.md` reads `Status: implemented` and `Canonical: true` and carries the live Section 5 placement vocabulary this plan contradicts. Amending the superseded file would change no live contract, so E-12 amends the canonical successor (F-03).
 - Carrier-Declined: Resolved from in-tree evidence, so nothing is outstanding to carry; the decision is recorded here and in the review record's Decisions table.
 
 ### OQ-02: Backend value name
@@ -354,9 +342,9 @@ Validation-state rule: inspect evidence in a separate pass. Do not mark a `V-*` 
   - Result: pass
 
 - [x] V-12 validates E-12
-  - Required evidence: paste `git diff -- .aw/records/specs/implemented/20260810-1447-01-physical-aw-hierarchy-placement-and-migration.spec.md` showing the Section 5 edit, and confirm the diff touches NEITHER the `- Status:` line NOR the `## Workflow history` section by hand. Paste the `aw specs note` command output and the resulting history line citing `lr0lln`, plus `aw specs check` reporting conforming afterwards.
+  - Required evidence: paste `git diff -- .aw/records/specs/implemented/20260810-hc47zz-01-hc47zz-physical-aw-hierarchy-placement-and-migration.spec.md` showing the Section 5 edit, and confirm the diff touches NEITHER the `- Status:` line NOR the `## Workflow history` section by hand. Paste the `aw specs note` command output and the resulting history line citing `lr0lln`, plus `aw specs check` reporting conforming afterwards.
   - Observed evidence: PASS. Detailed evidence:
-    `git diff -- .aw/records/specs/implemented/20260810-1447-01-physical-aw-hierarchy-placement-and-migration.spec.md`:
+    `git diff -- .aw/records/specs/implemented/20260810-hc47zz-01-hc47zz-physical-aw-hierarchy-placement-and-migration.spec.md`:
     ```diff
     @@ -81,7 +81,7 @@ Files at `AGENTS.md`, `.agents/skills/`, `.claude/`, `.opencode/`, or another ho
      The closed initial placement vocabulary is:
@@ -368,7 +356,7 @@ Validation-state rule: inspect evidence in a separate pass. Do not mark a `V-*` 
      - `companion-tracked`: the class is under `<companion>/.aw/` and intentionally tracked by the companion Git repository.
      - `companion-untracked`: the class is under `<companion>/.aw/` but is excluded from that repository's index.
     ```
-    Command run: `python3 -m agent_workflows specs note .aw/records/specs/implemented/20260810-1447-01-physical-aw-hierarchy-placement-and-migration.spec.md --message "Amend Section 5 for repository-untracked backend (IPD lr0lln)"`
+    Command run: `python3 -m agent_workflows specs note .aw/records/specs/implemented/20260810-hc47zz-01-hc47zz-physical-aw-hierarchy-placement-and-migration.spec.md --message "Amend Section 5 for repository-untracked backend (IPD lr0lln)"`
     Resulting history entry in spec:
     `- 2026-09-25 note (aw specs): Amend Section 5 for repository-untracked backend (IPD lr0lln)`
     `python3 -m agent_workflows specs check` output:

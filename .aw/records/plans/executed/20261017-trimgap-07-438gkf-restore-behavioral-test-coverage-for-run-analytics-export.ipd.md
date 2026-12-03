@@ -1,29 +1,17 @@
+---
+id: 438gkf
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/438gkf.jsonl; use `aw show 438gkf`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Restore behavioral test coverage for run_analytics_export
 
-- Date: 2026-10-17
-- Kind: child
-- Concern: Backlog item `liybkg` (Set `trimgap`, group 7 of the `z2xs98` filing plan) records that 10 production keys in `agent_workflows/run_analytics_export.py` (291 exclusive lines) are `unreached` by the routine non-slow test selection at baseline HEAD `86f0d88d`, final verdict `unguarded-unreached` in `b1mx2w` `## Rollup mutation results`. The module's own behavioral test file, `tests/test_run_analytics_export.py`, was deleted by the suite trim `19313eed` ("test: trim test suite from 9,136 to under 2,000 tests"), and no surviving test drives the export module (only `tests/test_run_analytics_privacy_docs.py` and `tests/fixtures/run_analytics/__init__.py` mention it, F-04). So a mutation that, for example, let `build_redacted_events` copy an un-allowlisted field, made `archive_member_refusal` accept a `../` traversal, made `select_raw_files` default to everything, or made `build_manifest` drop checksums would pass the routine suite.
-- Scope: Restore the behavioral part of `tests/test_run_analytics_export.py` from `19313eed^` (everything above its `# --- E-01: the surface contract` banner, minus the three tests that read production source text and the `_code_lines` helper they use, Finding F-02/F-03), add `pytestmark = pytest.mark.core` so the bare core-tier gate selects it, and append residual edge-case tests for the branches the restored file leaves unexecuted (F-05). The 10 keys: `build_manifest`, `_bundle_readme`, `_sha256_file`, `archive_member_refusal`, `select_raw_files`, `_categorize`, `ExportManifestEntry.to_dict`, `write_bundle`, `sanitizer_blind_spot_report`, `build_redacted_events`. EXCLUDES any change to `agent_workflows/run_analytics_export.py` or any other production file; EXCLUDES restoring `tests/test_run_analytics_privacy_boundary.py`, `tests/test_run_analytics_submit.py` and `tests/test_run_analytics_wizard.py`, which backlog item `gjmiuw` (`run_analytics_submit`) lists as its own files to mine and which `q86fxm` group 16 covers for the wizard; EXCLUDES the `runs export`/`runs submit` CLI surface-contract tests of the deleted file (F-03).
-- Scope-Paths: tests/test_run_analytics_export.py
-- Item-Dependencies: none
-- Status: executed
-- Readiness: go-pending-approval
-- Work-Kind: chore
-- Priority: low
-- From-Backlog: liybkg
-- Set: trimgap
-- Order: 7
-- Highest E allocated: 02
-- Author: opencode
-- Id: 438gkf
+## Concern
 
-## Workflow history
-- 2026-10-17 executed (aw agy run model=Gemini-3.8-Flash-High): aw agy run self-finalize: 438gkf verified (set trimgap, attempt 1).
-- 2026-10-17 approved (aw set): status set to approved
-- 2026-10-17 reviewed (aw set): /plan-review (opencode/its_direct/pt3-claude-opus-5.5-1m-us): APPROVE WITH REVISIONS APPLIED; PR-001, PR-002, PR-003, PR-004, PR-005. Readiness go-pending-approval. Review record .aw/records/reviews/20261017-trimgap-07-438gkf-restore-behavioral-test-coverage-for-run-analytics-export.review.md
+Backlog item `liybkg` (Set `trimgap`, group 7 of the `z2xs98` filing plan) records that 10 production keys in `agent_workflows/run_analytics_export.py` (291 exclusive lines) are `unreached` by the routine non-slow test selection at baseline HEAD `86f0d88d`, final verdict `unguarded-unreached` in `b1mx2w` `## Rollup mutation results`. The module's own behavioral test file, `tests/test_run_analytics_export.py`, was deleted by the suite trim `19313eed` ("test: trim test suite from 9,136 to under 2,000 tests"), and no surviving test drives the export module (only `tests/test_run_analytics_privacy_docs.py` and `tests/fixtures/run_analytics/__init__.py` mention it, F-04). So a mutation that, for example, let `build_redacted_events` copy an un-allowlisted field, made `archive_member_refusal` accept a `../` traversal, made `select_raw_files` default to everything, or made `build_manifest` drop checksums would pass the routine suite.
 
-- 2026-10-17 to-review (opencode): authored from backlog `liybkg`. Replayed the deleted test file (and, for comparison, `test_run_analytics_privacy_boundary.py`) against HEAD `314987396` and measured line coverage of the module before writing any step, so the restore-subset decision and the residual edge cases below are observed rather than inferred.
-- 2026-10-17 draft (opencode): created.
+## Scope
+
+Restore the behavioral part of `tests/test_run_analytics_export.py` from `19313eed^` (everything above its `# --- E-01: the surface contract` banner, minus the three tests that read production source text and the `_code_lines` helper they use, Finding F-02/F-03), add `pytestmark = pytest.mark.core` so the bare core-tier gate selects it, and append residual edge-case tests for the branches the restored file leaves unexecuted (F-05). The 10 keys: `build_manifest`, `_bundle_readme`, `_sha256_file`, `archive_member_refusal`, `select_raw_files`, `_categorize`, `ExportManifestEntry.to_dict`, `write_bundle`, `sanitizer_blind_spot_report`, `build_redacted_events`. EXCLUDES any change to `agent_workflows/run_analytics_export.py` or any other production file; EXCLUDES restoring `tests/test_run_analytics_privacy_boundary.py`, `tests/test_run_analytics_submit.py` and `tests/test_run_analytics_wizard.py`, which backlog item `gjmiuw` (`run_analytics_submit`) lists as its own files to mine and which `q86fxm` group 16 covers for the wizard; EXCLUDES the `runs export`/`runs submit` CLI surface-contract tests of the deleted file (F-03).
 
 ## Goal
 

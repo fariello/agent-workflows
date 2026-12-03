@@ -1,10 +1,9 @@
+---
+subject: d8sc5n
+subject_type: ipd
+---
+<!-- aw-managed: review metadata lives in .aw/records/meta/d8sc5n.jsonl; use aw show d8sc5n; agents read .aw/AGENT_QUICKSTART.md -->
 # Review: Restore a behavioral stdlib-only guard for worktree_lease and correct its stale test citation
-
-- Subject-Id: d8sc5n
-- Subject-Type: ipd
-- Reviewed-At: 2026-10-02
-- Reviewer: opencode its_direct/pt3-claude-opus-5.5-1m-us
-- Verdict: APPROVE WITH REVISIONS APPLIED
 
 ## Round 1
 

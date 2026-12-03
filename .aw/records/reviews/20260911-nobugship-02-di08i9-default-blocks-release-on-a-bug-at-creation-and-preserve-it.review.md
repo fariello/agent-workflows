@@ -1,11 +1,13 @@
+---
+subject: di08i9
+subject_type: ipd
+---
+<!-- aw-managed: review metadata lives in .aw/records/meta/di08i9.jsonl; use aw show di08i9; agents read .aw/AGENT_QUICKSTART.md -->
 # Review: default Blocks-Release on a bug at creation and preserve it through graduation, child di08i9 (Set nobugship)
 
-- Subject-Id: di08i9
-- Subject-Type: ipd
-- Reviewed-At: 2026-09-12
-- Reviewer: opencode its_direct/pt3-claude-opus-5-1m-us
-- Verdict: APPROVE WITH REVISIONS APPLIED
-- Readiness: go-pending-approval
+## Readiness
+
+go-pending-approval
 
 ## Round 1
 

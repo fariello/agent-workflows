@@ -1,16 +1,8 @@
-- Id: nos070
-- Status: done
-- Graduated-To: nos070
-- Set: nos070
-- Priority: medium
-- Work-Kind: followup
-- Summary: A tabulated test suite makes named-test and test-count evidence requirements in already-approved IPDs unsatisfiable as written
-
-## Workflow history
-- 2026-10-08 done (aw backlog): closed by aw agy run: IPD t5txjk executed (every IPD carrier is executed and this run executed .aw/records/plans/executed/20260929-nos070-02-t5txjk-give-row-level-test-evidence-a-sound-repeatable-driver-and-f.ipd.md); evidence .aw/records/plans/executed/20260929-nos070-02-t5txjk-give-row-level-test-evidence-a-sound-repeatable-driver-and-f.ipd.md
-- 2026-09-29 set (aw backlog): graduated by run run-20260928T235632Z-1358353: t5txjk, vtup6x
-- 2026-09-20 created (aw backlog): A tabulated test suite makes named-test and test-count evidence requirements in already-approved IPDs unsatisfiable as written
-
+---
+id: nos070
+status: done
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/nos070.jsonl; use `aw show nos070`; agents read .aw/AGENT_QUICKSTART.md -->
 Found 2026-09-20 while executing IPD i4c0c3, which was reviewed on 2026-09-08.
 
 WHAT IS WRONG. Approved IPDs commonly write validation evidence requirements that name individual test FUNCTIONS and assert a COLLECTED COUNT, e.g. i4c0c3's V-03 ('paste the passing results of `test_hand_edited_status_executed_without_receipt_refused` and `test_hand_edit_outside_a_merge_still_refused`') and its V-04 ('showing a total of 31 (27 existing plus 4 new); a count below 31 means tests were lost'). The repository is concurrently converting suites to TABLE-DRIVEN form: commit 75b90271 ('test: tabulate eleven more suites (385 -> 160 tests)') turned those two named functions into ROWS of two `SITUATIONS`/`MERGE_DECISIONS` tables and collapsed the file from 27 collected tests to 6.
@@ -25,3 +17,7 @@ WHAT TO SOLVE FOR.
   3. POSSIBLE TOOLING: a verb that enumerates table rows with verdicts would make row-level evidence a first-class, repeatable paste instead of a per-plan ad-hoc script. Worth considering, not obviously worth building yet.
 
 EVIDENCE. i4c0c3's V-03/V-04 observed-evidence blocks record the substitution actually made, with the row counts read off the tables (29 rows at HEAD, 33 after) and each merge row's verdict printed by name.
+
+## Summary
+
+A tabulated test suite makes named-test and test-count evidence requirements in already-approved IPDs unsatisfiable as written

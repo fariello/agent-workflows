@@ -1,24 +1,17 @@
+---
+id: y9pj2h
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/y9pj2h.jsonl; use `aw show y9pj2h`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Deduplicate release blockers, move setup notice and legend to bottom, and bold interactive section headers
 
-- Date: 2026-08-30
-- Kind: child
-- Concern: The `aw attention` board lists release-blocking items redundantly in both their native readiness section (e.g. ready/blocked) and in the release-blockers section; notices (setup required) and the legend occupy prominent space at the very top of the board; and interactive section headers use raw markdown "## " markers rather than clean bold styling.
-- Scope: Update `agent_workflows/attention.py` so that items qualifying as release-blockers are rendered exclusively in the `release-blockers` section, move the setup required note and legend to the bottom of the output, eliminate superfluous blank lines, drop the "## " prefix in interactive colored mode in favor of bold colored section headers (while preserving "## " in uncolored machine/markdown mode), and update unit tests.
-- Scope-Paths: agent_workflows/attention.py, tests/test_attention.py
-- Item-Dependencies: none
-- Status: executed
-- Set: attux
-- Order: 1
-- Highest E allocated: 03
-- Author: antigravity
-- Id: y9pj2h
+## Concern
 
-## Workflow history
-- 2026-08-31 executed (antigravity): Refine attention board layout: deduplicate blockers, footer notice/legend, and bold interactive headers [Scope reconciliation - in-scope-unmodified agent_workflows/attention.py: acknowledged; in-scope-unmodified tests/test_attention.py: acknowledged]
+The `aw attention` board lists release-blocking items redundantly in both their native readiness section (e.g. ready/blocked) and in the release-blockers section; notices (setup required) and the legend occupy prominent space at the very top of the board; and interactive section headers use raw markdown "## " markers rather than clean bold styling.
 
-- 2026-08-30 draft (antigravity): created.
-- 2026-08-30 to-review (antigravity): authored complete plan.
-- 2026-08-30 approved (antigravity): human approval attested per user directive.
+## Scope
+
+Update `agent_workflows/attention.py` so that items qualifying as release-blockers are rendered exclusively in the `release-blockers` section, move the setup required note and legend to the bottom of the output, eliminate superfluous blank lines, drop the "## " prefix in interactive colored mode in favor of bold colored section headers (while preserving "## " in uncolored machine/markdown mode), and update unit tests.
 
 ## Goal
 

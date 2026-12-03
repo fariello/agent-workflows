@@ -1,30 +1,18 @@
+---
+id: s7cu7n
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/s7cu7n.jsonl; use `aw show s7cu7n`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Make aw commit and aw work begin block only on error-severity plan findings, so a warning rule cannot silently acquire commit-blocking authority
 
-- Date: 2026-09-24
-- Kind: child
-- Concern: `work_cmd._validate_plan_via_engine`, which backs BOTH `aw work begin` and `aw commit`, keeps every plan finding whose severity is not exactly `info`, so any rule registered `warning` silently acquires commit-blocking and begin-blocking authority the moment it fires on a plan, contradicting every `warning` RuleSpec comment in `check_engine` that says the tier adds no lifecycle gate and must not block a commit.
-  THE DEFECT IS LIVE AND ORDINARY, NOT LATENT, AND THE PLAN'S OWN F-2 UNDERSTATED IT BY MEASURING TOO EARLY (corrected at review as F-7). At the review HEAD `de94e2dc` THREE `warning` rules reach this gate, not one: `check.review-decision-unescalated` plus `check.ipd-priority-required` and `check.ipd-work-kind-required`, which landed in `9e3ed86e` (a DESCENDANT of the authoring HEAD `877545fc`) and fire on ANY plan whose `- Status:` is `approved`/`auto-approved` and which lacks either field. Measured end to end: such a plan gets `aw commit: refusing - 2 finding(s)` and `aw work begin: refusing to start - 2 finding(s)` naming both rules, while the same plan carrying `- Priority:`/`- Work-Kind:` commits normally. So an operator today can be refused a commit by a rule whose own registry comment stages it as advisory. Note the two are DELIBERATELY staged toward `error` (F-8), which this plan records rather than reverses.
-- Scope: IN: change the gate predicate in `work_cmd` so only `error`-class findings (including the conservative `_DEFAULT_RULESPEC` `error` for an unregistered rule, and any unrecognized severity string, which fails closed) refuse; print `warning` findings as a named, non-blocking advisory on both verbs instead of dropping them; keep `info` silent as today; record in a `work_cmd` code comment that two of the reaching `warning` rules are deliberately STAGED toward `error` and will block here once promoted (E-07, from F-8); add a new test module covering warning-commits-with-advisory and error-still-refuses for both verbs, with a fixture that carries `- Priority:`/`- Work-Kind:` and an asserted finding-free baseline; one CHANGELOG line. OUT: `artifact_core.drift_exit_code` and the `aw check` exit-code contract (a different contract where `warning` deliberately fails CI); re-tiering any rule's severity; removing the plan-findings gate altogether (OQ-02); rewording `check_engine` comments that describe the exit-code contract.
-- Scope-Paths: agent_workflows/work_cmd.py, tests/test_work_gate_severity.py, CHANGELOG.md
-- Item-Dependencies: none
-- Status: executed
-- Readiness: go-pending-approval
-- Set: gatesev
-- Order: 1
-- Highest E allocated: 07
-- Author: opencode/its_direct/pt3-claude-opus-5.5-1m-us
-- Id: s7cu7n
-- From-Backlog: 7a53rm
-- Blocks-Release: next
-- Priority: high
-- Work-Kind: bug
+## Concern
 
-## Workflow history
-- 2026-09-25 executed (aw agy run model=gemini-3.7-flash-high): aw agy run self-finalize: s7cu7n verified (set gatesev, attempt 1).
-- 2026-09-25 approved (aw set): status set to approved
-- 2026-09-25 reviewed (opencode/its_direct-pt3-claude-opus-5-1m-us): /plan-review: APPROVE WITH REVISIONS APPLIED; PR-001..PR-005 all FIXED; F-2's narrowing conclusion corrected (three warning rules reach the gate, not one; the two omitted landed after the authoring HEAD), E-03/E-04 fixture corrected, E-07/V-07 added for the lkexaw staged-severity interaction, OQ-03 added and resolved (D-2); readiness GO - PENDING HUMAN APPROVAL
+`work_cmd._validate_plan_via_engine`, which backs BOTH `aw work begin` and `aw commit`, keeps every plan finding whose severity is not exactly `info`, so any rule registered `warning` silently acquires commit-blocking and begin-blocking authority the moment it fires on a plan, contradicting every `warning` RuleSpec comment in `check_engine` that says the tier adds no lifecycle gate and must not block a commit.
+THE DEFECT IS LIVE AND ORDINARY, NOT LATENT, AND THE PLAN'S OWN F-2 UNDERSTATED IT BY MEASURING TOO EARLY (corrected at review as F-7). At the review HEAD `de94e2dc` THREE `warning` rules reach this gate, not one: `check.review-decision-unescalated` plus `check.ipd-priority-required` and `check.ipd-work-kind-required`, which landed in `9e3ed86e` (a DESCENDANT of the authoring HEAD `877545fc`) and fire on ANY plan whose `- Status:` is `approved`/`auto-approved` and which lacks either field. Measured end to end: such a plan gets `aw commit: refusing - 2 finding(s)` and `aw work begin: refusing to start - 2 finding(s)` naming both rules, while the same plan carrying `- Priority:`/`- Work-Kind:` commits normally. So an operator today can be refused a commit by a rule whose own registry comment stages it as advisory. Note the two are DELIBERATELY staged toward `error` (F-8), which this plan records rather than reverses.
 
-- 2026-09-24 to-review (opencode/its_direct/pt3-claude-opus-5.5-1m-us): Graduated from backlog 7a53rm; re-measured at HEAD 877545fc that a registered `warning` finding located at the plan makes `aw commit` exit 1 with "refusing", and that of the nine `warning` rules only `check.review-decision-unescalated` is actually reachable from the gate's `check_type(repo_root, "plans")` call today (the other eight run only in the `check_types` full sweep).
+## Scope
+
+IN: change the gate predicate in `work_cmd` so only `error`-class findings (including the conservative `_DEFAULT_RULESPEC` `error` for an unregistered rule, and any unrecognized severity string, which fails closed) refuse; print `warning` findings as a named, non-blocking advisory on both verbs instead of dropping them; keep `info` silent as today; record in a `work_cmd` code comment that two of the reaching `warning` rules are deliberately STAGED toward `error` and will block here once promoted (E-07, from F-8); add a new test module covering warning-commits-with-advisory and error-still-refuses for both verbs, with a fixture that carries `- Priority:`/`- Work-Kind:` and an asserted finding-free baseline; one CHANGELOG line. OUT: `artifact_core.drift_exit_code` and the `aw check` exit-code contract (a different contract where `warning` deliberately fails CI); re-tiering any rule's severity; removing the plan-findings gate altogether (OQ-02); rewording `check_engine` comments that describe the exit-code contract.
 
 ## Goal
 

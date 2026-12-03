@@ -1,17 +1,8 @@
 ---
 id: ebh1ap
-created: 20260924
-set: lane-branch-triage
-order: 00
-topic: [lanes, git, triage, laneorph]
-model:
-kind: findings
 status: reference
-outcome: adopted
-summary: Triage and disposition record for lane branches holding unmerged commits
-consumed-by: [qliia1, ut0vzr]
 ---
-
+<!-- aw-managed: metadata lives in .aw/records/meta/ebh1ap.jsonl; use `aw show ebh1ap`; agents read .aw/AGENT_QUICKSTART.md -->
 # Research: Triage and Disposition Record for Lane Branches Holding Unmerged Commits
 
 - Set: `lane-branch-triage` (Order 00, id `ebh1ap`)
@@ -20,6 +11,10 @@ consumed-by: [qliia1, ut0vzr]
 - Date: 2026-09-24
 - Status: done
 - Outcome: resolved
+
+## Summary
+
+Triage and disposition record for lane branches holding unmerged commits
 
 ## 1. Executive Summary
 

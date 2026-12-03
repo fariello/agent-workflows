@@ -1,31 +1,17 @@
+---
+id: qk0ew6
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/qk0ew6.jsonl; use `aw show qk0ew6`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Put clean-target run state and isolated worktrees under AW_HOME
 
-- Date: 2026-10-15
-- Kind: child
-- Concern: In a clean-delta (`delivery_mode: clean-delta`) repository, per-machine control state and isolated lane worktrees are still composed as `<target>/.aw/...`: `ipd_lifecycle.checkout_control_root` returns `<main>/.aw` (receipts, finalize lock, journals, lane owner records), `worktree_lease.allocate_worktree` creates lanes at `repo_root / WORKTREES_SUBDIR` (`.aw/worktrees/<name>`), and `work_cmd`, `checkup` and `runner_shared.suite_baseline_checkout_path` write `<repo>/.aw/state/...`; measured at HEAD `62803305b` on a scratch clean-target install, every one of those resolved inside the target, so the first `aw ipd begin`, `aw work begin` or `aw oc run` re-creates an (unignored, since clean-delta writes no `.aw/.gitignore`) `.aw/` in the target, defeating the maintainer's zero-delta decision (irjoga OQ-04, resolved 2026-10-15).
-- Scope: Make `ipd_lifecycle.checkout_control_root` return `<AW_HOME>/projects/<project_id>` for a clean-delta checkout (from the main tree AND from any linked lane), so every existing caller (receipts, locks, journals, owner records, run-record reads) moves with it; add `worktree_lease.worktrees_root` and `ipd_lifecycle.control_state_dir` accessors and route lane allocation, `lanes_cli`, `oc_runipd`'s sibling-lane scan, `work_cmd`'s lease/evidence dir, `checkup.checkup_dir` and `runner_shared.suite_baseline_checkout_path` through them; make a clean-delta lane self-ignore its in-lane scratch; fix the two display heuristics that assume `.aw/worktrees` (`render_stream._relativize_path`, `runner_shared.lane_worktree_display`) and `ipd_lifecycle.is_main_checkout`, which derives the main tree from the control root; refuse the hardened profile for clean-delta honestly; non-clean-delta modes byte-identical. Outcome tests in a new `tests/test_clean_target_control_state.py`.
-- Scope-Paths: agent_workflows/project_context.py, agent_workflows/ipd_lifecycle.py, agent_workflows/worktree_lease.py, agent_workflows/work_cmd.py, agent_workflows/checkup.py, agent_workflows/runner_shared.py, agent_workflows/lanes_cli.py, agent_workflows/oc_runipd.py, agent_workflows/render_stream.py, agent_workflows/runner_stop.py, tests/test_clean_target_control_state.py
-- Item-Dependencies: executed:fnnwj3
-- Status: executed
-- Readiness: go-pending-approval
-- Work-Kind: bug
-- Priority: high
-- From-Backlog: kvwwt0
-- Blocks-Release: next
-- Set: cleantgt
-- Order: 4
-- Highest E allocated: 09
-- Author: opencode its_direct/pt3-claude-opus-5.5-1m-us
-- Id: qk0ew6
+## Concern
 
-## Workflow history
-- 2026-10-16 executed (aw agy run model=Gemini-3.8-Flash-High): aw agy run self-finalize: qk0ew6 verified (set cleantgt, attempt 1).
-- 2026-10-16 approved (aw set): status set to approved
-- 2026-10-16 reviewed (aw set): plan-review: revisions applied (PR-001..PR-008)
-- 2026-10-15 /plan-review (opencode its_direct/pt3-claude-opus-5.5-1m-us): APPROVE WITH REVISIONS APPLIED; PR-001, PR-002, PR-003, PR-004, PR-005, PR-006, PR-007, PR-008
-- 2026-10-15 to-review (aw set): authored review-ready child of Set cleantgt (orchestrator ucr3h8) from backlog kvwwt0
+In a clean-delta (`delivery_mode: clean-delta`) repository, per-machine control state and isolated lane worktrees are still composed as `<target>/.aw/...`: `ipd_lifecycle.checkout_control_root` returns `<main>/.aw` (receipts, finalize lock, journals, lane owner records), `worktree_lease.allocate_worktree` creates lanes at `repo_root / WORKTREES_SUBDIR` (`.aw/worktrees/<name>`), and `work_cmd`, `checkup` and `runner_shared.suite_baseline_checkout_path` write `<repo>/.aw/state/...`; measured at HEAD `62803305b` on a scratch clean-target install, every one of those resolved inside the target, so the first `aw ipd begin`, `aw work begin` or `aw oc run` re-creates an (unignored, since clean-delta writes no `.aw/.gitignore`) `.aw/` in the target, defeating the maintainer's zero-delta decision (irjoga OQ-04, resolved 2026-10-15).
 
-- 2026-10-15 draft (opencode its_direct/pt3-claude-opus-5.5-1m-us): created.
+## Scope
+
+Make `ipd_lifecycle.checkout_control_root` return `<AW_HOME>/projects/<project_id>` for a clean-delta checkout (from the main tree AND from any linked lane), so every existing caller (receipts, locks, journals, owner records, run-record reads) moves with it; add `worktree_lease.worktrees_root` and `ipd_lifecycle.control_state_dir` accessors and route lane allocation, `lanes_cli`, `oc_runipd`'s sibling-lane scan, `work_cmd`'s lease/evidence dir, `checkup.checkup_dir` and `runner_shared.suite_baseline_checkout_path` through them; make a clean-delta lane self-ignore its in-lane scratch; fix the two display heuristics that assume `.aw/worktrees` (`render_stream._relativize_path`, `runner_shared.lane_worktree_display`) and `ipd_lifecycle.is_main_checkout`, which derives the main tree from the control root; refuse the hardened profile for clean-delta honestly; non-clean-delta modes byte-identical. Outcome tests in a new `tests/test_clean_target_control_state.py`.
 
 ## Goal
 
@@ -129,7 +115,7 @@ Measured at HEAD `62803305b`: scratch `aw install <tmp>/r --preset completely-cl
   - Carrier: 3m8aix
 - Removing `<AW_HOME>/projects/<id>/state/` and `worktrees/` on uninstall (and refusing or tearing down live lanes first).
   - Carrier: xoy5yg
-- The end-to-end zero-delta proof through `aw work begin`, `aw ipd begin` on a real approved plan and `aw oc run --prepare-only`, and the spec `20260810-1447-01` Section 5 amendment that names clean-delta as the `wmuu4k` exception: E-08 proves the accessors and the bar for the operations this plan owns, while a real plan in home records needs Orders 01..05.
+- The end-to-end zero-delta proof through `aw work begin`, `aw ipd begin` on a real approved plan and `aw oc run --prepare-only`, and the spec `20260810-hc47zz-01` Section 5 amendment that names clean-delta as the `wmuu4k` exception: E-08 proves the accessors and the bar for the operations this plan owns, while a real plan in home records needs Orders 01..05.
   - Carrier: nwporz
 - Hardened execution profile for clean-delta (granting the jailed inner `aw` read access to the project's home `config/`, `system/`, `records/`): this plan refuses it explicitly (E-07 (3)); building it is a sandbox-profile design change with no child in this Set, so it stays owned by the source backlog item until the maintainer answers OQ-02 and a backlog item is filed for it. See OQ-02.
   - Carrier: kvwwt0
@@ -151,7 +137,7 @@ Measured at HEAD `62803305b`: scratch `aw install <tmp>/r --preset completely-cl
 
 ## Spec / documentation sync
 
-- Spec `20260810-1447-01` Section 5 ("Per-machine control state ... stays IN the target repository ... relocation out of the repo (retired `58ha43`) is not pursued") becomes false for clean-delta once this plan lands. The brief assigns the Set's single Section 4/5 amendment, its `aw specs note`, and the CHANGELOG `- Fixed:` entry to Order 07 `nwporz`, which runs after this plan within the same Set and release gate, so the spec and code converge before `next` ships; this plan therefore edits no `.spec.md` and lists none in `- Scope-Paths:`. The behavior decision itself is already recorded (irjoga OQ-04, maintainer, 2026-10-15).
+- Spec `20260810-hc47zz-01` Section 5 ("Per-machine control state ... stays IN the target repository ... relocation out of the repo (retired `58ha43`) is not pursued") becomes false for clean-delta once this plan lands. The brief assigns the Set's single Section 4/5 amendment, its `aw specs note`, and the CHANGELOG `- Fixed:` entry to Order 07 `nwporz`, which runs after this plan within the same Set and release gate, so the spec and code converge before `next` ships; this plan therefore edits no `.spec.md` and lists none in `- Scope-Paths:`. The behavior decision itself is already recorded (irjoga OQ-04, maintainer, 2026-10-15).
 - Docstrings updated in place: `checkout_control_root`, `clean_delta_control_root` (new), `is_main_checkout`, `WORKTREES_SUBDIR`/`OWNERS_SUBDIR` comments, `_owner_record_path`, `suite_baseline_checkout_path`, `checkup_dir`, `lane_worktree_display`, `runner_stop` module note.
 
 ## Open questions
@@ -177,7 +163,7 @@ Measured at HEAD `62803305b`: scratch `aw install <tmp>/r --preset completely-cl
 - Status: open
 - Owner: maintainer
 - Carrier: nwporz
-- Resolution or deferral rationale: Spec `20260810-1447-01` Section 5 lists `.aw/workflow-artifacts/` as per-machine control state, but its runtime writers are agents following workflow prose (`release-review` and others write `.aw/workflow-artifacts/<workflow>/<run-id>/`), not a code accessor this plan can redirect; the install-time README is `3m8aix`'s. Order 07's ordinary-use proof list in the brief does not exercise a workflow run. Order 07 `nwporz`, which owns the Section 5 amendment, must either route it (for example a resolver verb such as `aw context --class workflow-artifacts` plus prose rewiring, which would need its own child) or record it as a documented residual; it is NOT parked on the orchestrator. Not blocking this plan.
+- Resolution or deferral rationale: Spec `20260810-hc47zz-01` Section 5 lists `.aw/workflow-artifacts/` as per-machine control state, but its runtime writers are agents following workflow prose (`release-review` and others write `.aw/workflow-artifacts/<workflow>/<run-id>/`), not a code accessor this plan can redirect; the install-time README is `3m8aix`'s. Order 07's ordinary-use proof list in the brief does not exercise a workflow run. Order 07 `nwporz`, which owns the Section 5 amendment, must either route it (for example a resolver verb such as `aw context --class workflow-artifacts` plus prose rewiring, which would need its own child) or record it as a documented residual; it is NOT parked on the orchestrator. Not blocking this plan.
 
 ## Validation and cross-check (verify before reporting done)
 

@@ -1,16 +1,8 @@
-- Id: ahlgnm
-- Status: done
-- Graduated-To: attselratify
-- Set: attselratify
-- Priority: medium
-- Work-Kind: followup
-- Summary: Ratify or relax the aw attention no-match exit contract: exit 2 and a refusing --check shipped as the fail-closed default
-
-## Workflow history
-- 2026-10-01 done (aw backlog): closed by aw oc run: IPD o6ksmw executed (every IPD carrier is executed and this run executed .aw/records/plans/executed/20260929-attselratify-01-o6ksmw-ratify-the-aw-attention-no-match-exit-contract-by-publishing.ipd.md); evidence .aw/records/plans/executed/20260929-attselratify-01-o6ksmw-ratify-the-aw-attention-no-match-exit-contract-by-publishing.ipd.md
-- 2026-09-29 set (aw backlog): graduated by run run-20260928T235941Z-1396311: o6ksmw
-- 2026-09-21 created (aw backlog): Ratify or relax the aw attention no-match exit contract: exit 2 and a refusing --check shipped as the fail-closed default
-
+---
+id: ahlgnm
+status: done
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/ahlgnm.jsonl; use `aw show ahlgnm`; agents read .aw/AGENT_QUICKSTART.md -->
 CARRIES OQ-01 AND OQ-02 of plan fqnj8k (attsel-01) past that plan's execution, so the maintainer's outstanding call does not vanish when the plan classes done. Both questions were NON-BLOCKING and both are IMPLEMENTED; what is outstanding is ratification, not design.
 
 WHAT SHIPPED, 2026-09-21, at the plan's own direction ("execute with the FAIL-CLOSED form (nonzero on a no-match, --check refusing) and do not guess a relaxation"):
@@ -25,3 +17,7 @@ WHAT A MAINTAINER MIGHT STILL WANT, and why this is worth a durable item rather 
 NO CI CHANGE IS INVOLVED EITHER WAY: .github/workflows/tests.yml runs `attention --check --agent` with NO selector, so the new predicate cannot fire on it (measured unchanged, exit 1 from the repository's 27 pre-existing violations).
 
 CLOSE THIS by either recording ratification (no code change) or filing the relaxation.
+
+## Summary
+
+Ratify or relax the aw attention no-match exit contract: exit 2 and a refusing --check shipped as the fail-closed default

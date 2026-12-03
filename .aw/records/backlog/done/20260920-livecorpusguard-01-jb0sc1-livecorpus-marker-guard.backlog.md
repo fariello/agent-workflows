@@ -1,16 +1,8 @@
-- Id: jb0sc1
-- Status: done
-- Graduated-To: lcnotice
-- Set: livecorpusguard
-- Priority: low
-- Work-Kind: chore
-- Summary: Six live-corpus tests carry no livecorpus marker, so a third party's artifact can still red a lane's suite
-
-## Workflow history
-- 2026-10-01 done (aw backlog): closed by aw oc run: IPD mvcwsd executed (every IPD carrier is executed and this run executed .aw/records/plans/executed/20260929-lcnotice-01-mvcwsd-name-the-live-corpus-read-in-the-failure-report-and-refuse-t.ipd.md); evidence .aw/records/plans/executed/20260929-lcnotice-01-mvcwsd-name-the-live-corpus-read-in-the-failure-report-and-refuse-t.ipd.md
-- 2026-09-29 set (aw backlog): graduated by run run-20260928T235941Z-1396311: mvcwsd
-- 2026-09-20 created (aw backlog): Carried forward from plan h3bjue E-04: the livecorpus marker added in 7b9f3ae2 supplies the discriminator a class-wide guard previously lacked; six unmarked live-corpus call sites measured 2026-09-20.
-
+---
+id: jb0sc1
+status: done
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/jb0sc1.jsonl; use `aw show jb0sc1`; agents read .aw/AGENT_QUICKSTART.md -->
 CARRIED FORWARD from plan `h3bjue` (`gatepin` Order 01) E-04, which repaired ONE instance of this
 class and was scoped to RECORD a decision about the class rather than build a guard. That plan's
 finding is that a guard is now TRACTABLE where it previously was not, and this item is the capture.
@@ -70,3 +62,7 @@ should decide that first, since a guard that is easy to evade will be trusted fu
 WHY LOW PRIORITY: nothing is broken today. The measured suite is green and the two most expensive
 instances are repaired. This is prevention against a recurrence whose cost is well documented but
 whose trigger is another party's ordinary work.
+
+## Summary
+
+Six live-corpus tests carry no livecorpus marker, so a third party's artifact can still red a lane's suite

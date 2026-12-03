@@ -1,16 +1,11 @@
-- Id: he9x6j
-- Status: done
-- Graduated-To: toolevtext
-- Blocks-Release: next
-- Set: he9x6j
-- Priority: high
-- Work-Kind: bug
-- Summary: tool_event carried no output text, so every consumer's stdout read silently yielded empty string
+---
+id: he9x6j
+status: done
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/he9x6j.jsonl; use `aw show he9x6j`; agents read .aw/AGENT_QUICKSTART.md -->
+## Summary
 
-## Workflow history
-- 2026-10-01 set (aw backlog): closed by aw oc run: IPD emzbut executed (every IPD carrier is executed and this run executed .aw/records/plans/executed/20260929-toolevtext-01-emzbut-make-capture-command-s-output-text-contract-explicit-and-tes.ipd.md); evidence .aw/records/plans/executed/20260929-toolevtext-01-emzbut-make-capture-command-s-output-text-contract-explicit-and-tes.ipd.md
-- 2026-09-29 set (aw backlog): graduated by run run-20260928T235632Z-1358353: emzbut
-- 2026-09-20 created (aw backlog): Found while executing plan h5pyqa. FIXED IN THAT PLAN for the two live readers; filed so the wider class is visible.
+tool_event carried no output text, so every consumer's stdout read silently yielded empty string
 
 ## What is wrong
 

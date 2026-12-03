@@ -1,30 +1,17 @@
+---
+id: t1fri2
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/t1fri2.jsonl; use `aw show t1fri2`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Govern and regression-test the work begin plan_path relativization fix for clean-delta repos
 
-- Date: 2026-10-16
-- Kind: child
-- Concern: `aw work begin` crashed with `ValueError` on clean-delta repos (`completely-clean-target`, `local-only`) because the plan lives under `<AW_HOME>/projects/<id>/records/` and `Path.relative_to(repo_root)` raises for an out-of-root path. A guard landed inline during `nwporz` (commit `3d80673c1`) as declared scope drift, with no governing plan and no dedicated regression test.
-- Scope: Add a dedicated behavioral regression test module for the `run_work_begin` lease `plan_path` computation covering both the out-of-root (clean-delta) and in-root (tracked records) cases, prove it fails without the guard, normalize the out-of-root value to POSIX form, and record the fix in CHANGELOG.
-- Scope-Paths: agent_workflows/work_cmd.py, tests/test_work_begin_plan_path_outside_root.py, CHANGELOG.md
-- Item-Dependencies: none
-- Status: executed
-- Readiness: go-pending-approval
-- Work-Kind: bug
-- Priority: high
-- From-Backlog: 707qi4
-- Blocks-Release: next
-- Set: 707qi4
-- Order: 1
-- Highest E allocated: 05
-- Author: opencode
-- Id: t1fri2
+## Concern
 
-## Workflow history
-- 2026-10-17 executed (aw agy run model=Gemini-3.8-Flash-High): aw agy run self-finalize: t1fri2 verified (set 707qi4, attempt 1).
-- 2026-10-16 approved (aw set): status set to approved
-- 2026-10-16 reviewed (aw set): /plan-review (opencode/its_direct/pt3-claude-opus-5.5-1m-us): APPROVE WITH REVISIONS APPLIED; PR-001, PR-002, PR-003, PR-004, PR-005, PR-006
+`aw work begin` crashed with `ValueError` on clean-delta repos (`completely-clean-target`, `local-only`) because the plan lives under `<AW_HOME>/projects/<id>/records/` and `Path.relative_to(repo_root)` raises for an out-of-root path. A guard landed inline during `nwporz` (commit `3d80673c1`) as declared scope drift, with no governing plan and no dedicated regression test.
 
-- 2026-10-16 draft (opencode): created.
-- 2026-10-16 to-review (opencode): authored from backlog 707qi4; review-ready.
+## Scope
+
+Add a dedicated behavioral regression test module for the `run_work_begin` lease `plan_path` computation covering both the out-of-root (clean-delta) and in-root (tracked records) cases, prove it fails without the guard, normalize the out-of-root value to POSIX form, and record the fix in CHANGELOG.
 
 ## Goal
 

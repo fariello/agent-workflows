@@ -1,10 +1,9 @@
+---
+subject: r07vma
+subject_type: spec
+---
+<!-- aw-managed: review metadata lives in .aw/records/meta/r07vma.jsonl; use aw show r07vma; agents read .aw/AGENT_QUICKSTART.md -->
 # Review findings: spec r07vma
-
-- Subject-Id: r07vma
-- Subject-Type: spec
-- Reviewed-At: 2026-09-19
-- Reviewer: opencode/its_direct/pt3-claude-opus-5-1m-us
-- Verdict: APPROVE WITH REVISIONS APPLIED
 
 ## Round 1
 

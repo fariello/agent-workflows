@@ -1,10 +1,9 @@
+---
+subject: qb3n9s
+subject_type: ipd
+---
+<!-- aw-managed: review metadata lives in .aw/records/meta/qb3n9s.jsonl; use aw show qb3n9s; agents read .aw/AGENT_QUICKSTART.md -->
 # Review findings: ipd qb3n9s
-
-- Subject-Id: qb3n9s
-- Subject-Type: ipd
-- Reviewed-At: 2026-11-14
-- Reviewer: antigravity/gemini
-- Verdict: APPROVE WITH REVISIONS APPLIED
 
 ## Round 1
 

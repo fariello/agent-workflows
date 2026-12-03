@@ -1,32 +1,19 @@
+---
+id: 7gverp
+status: approved
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/7gverp.jsonl; use `aw show 7gverp`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Fix installer clean-delta hijack companion project policy diff and leak allowlist bugs
-
-- Date: 2026-11-24
-- Kind: child
-- Concern: Six verified installer and configuration bugs break `tracked`+`home`, `public-target-private-companion`, and `clean-delta` (`~/.aw/`) repositories: (1) `agent_workflows/engine.py::_clean_delta_home_trees` unconditionally enters partial-uninstall recovery whenever `<AW_HOME>/projects/<pid>/records` exists, hijacking `tracked`+`home` updates into `~/.aw/.../system` and stranding `<repo>/.aw/` on uninstall; (2) `public-target-private-companion` install leaves `.aw/config/project.json` permanently untracked and uncommitted due to policy drift across `install_wizard.py`, `project_schema.py`, `project_context.py`, and `placement_switch.py` (which also untracks `project.json` on `in-place` attach); (3) noninteractive `aw install --preset public-target-private-companion --yes` without `--companion-dir` skips companion git init and attachment on first install; (4) `agent_workflows/engine.py::migrate_local_lanes_to_untracked` crashes with `ValueError` on external `records/` trees and writes stray nested `.gitignore` files outside `.agents/`; (5) `aw install --diff` (`engine.py::run` and `show_install_diffs`) ignores external `system`/`records` destinations and `clean-delta` exclusions; and (6) `agent_workflows/leak_sanitizer.py::resolve_allowlist_path` hardcodes `<repo>/.aw/config/local-leaks-allowlist.toml` instead of `project_config_dir`, dirtying `clean-delta` target repos.
-- Scope: Fix all six installer, wizard, policy-alignment, and leak-allowlist bugs across `agent_workflows/engine.py`, `agent_workflows/install_wizard.py`, `agent_workflows/cli.py`, `agent_workflows/project_context.py`, `agent_workflows/project_schema.py`, `agent_workflows/placement_switch.py`, and `agent_workflows/leak_sanitizer.py`, update existing tests that pinned the overruled `public-target-private-companion` unstaged/`untrack` behavior, and add end-to-end behavioral tests across `tracked`+`home`, `public-target-private-companion`, and `clean-delta`.
-- Scope-Paths: agent_workflows/engine.py, agent_workflows/install_wizard.py, agent_workflows/cli.py, agent_workflows/project_context.py, agent_workflows/project_schema.py, agent_workflows/placement_switch.py, agent_workflows/leak_sanitizer.py, tests/test_home_isolation.py, tests/test_companion_containment_and_storage.py, tests/test_leak_sanitizer.py, tests/test_installer.py, tests/test_placement_switch_companion_plan.py, tests/test_placement_switch_companion_execute.py, tests/test_placement_switch_companion_cli.py, .aw/records/plans/pending/20261124-comphome-02-7gverp-fix-installer-clean-delta-hijack-companion-project-policy-di.ipd.md
-- Item-Dependencies: executed:ywl7uc
-- Status: approved
-- Readiness: go-pending-approval
-- Review-Depth: complex
-- Priority: high
-- Work-Kind: bug
-- Blocks-Release: next
-- Set: comphome
-- Order: 2
-- Highest E allocated: 5
-- Id: 7gverp
-- Approval: 2026-11-27, recorded via aw ipd set: status set to approved
-- Author: antigravity
 
 > Write and proofread this plan per the technical writing standard, `.aw/system/workflows/technical-writing/technical-writing.md` (`.agents/workflows/technical-writing/technical-writing.md` in a legacy-layout install), including requirement 12 (diagrams).
 
-## Workflow history
+## Concern
 
-- 2026-11-27 approved (aw set): status set to approved
-- 2026-11-25 reviewed (aw set): APPROVE WITH REVISIONS APPLIED; PR-001..PR-007
-- 2026-11-25 /plan-review (antigravity/Gemini 4 Neon (High)): APPROVE WITH REVISIONS APPLIED; PR-001..PR-007
-- 2026-11-24 to-review (antigravity): authored Order 02 child IPD for `/assess-bugs` (Set `comphome`).
+Six verified installer and configuration bugs break `tracked`+`home`, `public-target-private-companion`, and `clean-delta` (`~/.aw/`) repositories: (1) `agent_workflows/engine.py::_clean_delta_home_trees` unconditionally enters partial-uninstall recovery whenever `<AW_HOME>/projects/<pid>/records` exists, hijacking `tracked`+`home` updates into `~/.aw/.../system` and stranding `<repo>/.aw/` on uninstall; (2) `public-target-private-companion` install leaves `.aw/config/project.json` permanently untracked and uncommitted due to policy drift across `install_wizard.py`, `project_schema.py`, `project_context.py`, and `placement_switch.py` (which also untracks `project.json` on `in-place` attach); (3) noninteractive `aw install --preset public-target-private-companion --yes` without `--companion-dir` skips companion git init and attachment on first install; (4) `agent_workflows/engine.py::migrate_local_lanes_to_untracked` crashes with `ValueError` on external `records/` trees and writes stray nested `.gitignore` files outside `.agents/`; (5) `aw install --diff` (`engine.py::run` and `show_install_diffs`) ignores external `system`/`records` destinations and `clean-delta` exclusions; and (6) `agent_workflows/leak_sanitizer.py::resolve_allowlist_path` hardcodes `<repo>/.aw/config/local-leaks-allowlist.toml` instead of `project_config_dir`, dirtying `clean-delta` target repos.
+
+## Scope
+
+Fix all six installer, wizard, policy-alignment, and leak-allowlist bugs across `agent_workflows/engine.py`, `agent_workflows/install_wizard.py`, `agent_workflows/cli.py`, `agent_workflows/project_context.py`, `agent_workflows/project_schema.py`, `agent_workflows/placement_switch.py`, and `agent_workflows/leak_sanitizer.py`, update existing tests that pinned the overruled `public-target-private-companion` unstaged/`untrack` behavior, and add end-to-end behavioral tests across `tracked`+`home`, `public-target-private-companion`, and `clean-delta`.
 
 ## Goal
 
@@ -60,7 +47,7 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
   - Execution state: pending
 
 - [ ] E-03 Fix noninteractive first-install companion initialization in `agent_workflows/install_wizard.py::resolve_policy_noninteractive` and `agent_workflows/cli.py::_run_install`:
-  1. In `install_wizard.py::resolve_policy_noninteractive` on first install (`existing_policy is None`), when `preset_name == Preset.PUBLIC_TARGET_PRIVATE_COMPANION.value` or `backend_final == RecordsBackend.COMPANION.value` and `explicit_companion` is omitted, default `companion_dir` to `<anchor>.aw` (using `checkout_main_root` + `_canonical_path` matching `project_context.py`'s sibling convention). Do NOT apply this default on `--relocate` switches (`existing_policy is not None` with a preset switch), preserving `cli.py`'s refusal requiring explicit `--companion-dir <path>` during relocation per spec `20260810-1447-01`.
+  1. In `install_wizard.py::resolve_policy_noninteractive` on first install (`existing_policy is None`), when `preset_name == Preset.PUBLIC_TARGET_PRIVATE_COMPANION.value` or `backend_final == RecordsBackend.COMPANION.value` and `explicit_companion` is omitted, default `companion_dir` to `<anchor>.aw` (using `checkout_main_root` + `_canonical_path` matching `project_context.py`'s sibling convention). Do NOT apply this default on `--relocate` switches (`existing_policy is not None` with a preset switch), preserving `cli.py`'s refusal requiring explicit `--companion-dir <path>` during relocation per spec `20260810-hc47zz-01`.
   2. In `cli.py::_run_install`, ensure non-relocating companion setup runs `git -C <comp_p> init` (checking exit status rather than silently ignoring failure) and passes `aw_home=policy.aw_home` to `storage.attach_companion` so `.aw/companion_identity.json`, target attachment metadata, `local.json:companion_dir`, and companion `.gitignore` always materialize cleanly.
   - Depends on: E-02
   - Expected outcome: first-install `aw install --preset public-target-private-companion --yes` (without `--companion-dir`) initializes and attaches `<repo>.aw` as a versioned companion repository, while `--relocate` into `public-target-private-companion` without `--companion-dir` still refuses as specified.
@@ -145,7 +132,7 @@ flowchart TD
 
 ## Spec / documentation sync
 
-No spec or user-doc edit is required. Checked `ARCHITECTURE.md:91` (already documents that `public-target-private-companion` keeps system, config, and state tracked in the target repository), `README.md:138` (consistent), and `.aw/records/specs/implemented/20260810-1447-01-physical-aw-hierarchy-placement-and-migration.spec.md:143` (requires explicit `--companion-dir <path>` on `--relocate`, which `E-03` explicitly preserves).
+No spec or user-doc edit is required. Checked `ARCHITECTURE.md:91` (already documents that `public-target-private-companion` keeps system, config, and state tracked in the target repository), `README.md:138` (consistent), and `.aw/records/specs/implemented/20260810-hc47zz-01-hc47zz-physical-aw-hierarchy-placement-and-migration.spec.md:143` (requires explicit `--companion-dir <path>` on `--relocate`, which `E-03` explicitly preserves).
 
 ## Open questions
 

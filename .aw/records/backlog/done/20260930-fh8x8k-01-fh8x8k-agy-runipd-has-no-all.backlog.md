@@ -1,16 +1,8 @@
-- Id: fh8x8k
-- Status: done
-- Graduated-To: fh8x8k
-- Set: fh8x8k
-- Priority: low
-- Work-Kind: chore
-- Summary: agy_runipd has no __all__, so its deliberate re-exports can only be justified by noqa comments
-
-## Workflow history
-- 2026-10-15 done (aw backlog): closed by aw agy run: IPD vzk1iw executed (every IPD carrier is executed and this run executed .aw/records/plans/executed/20261011-fh8x8k-01-vzk1iw-justify-agy-runipd-re-exports-by-its-same-name-idiom-and-rec.ipd.md); evidence .aw/records/plans/executed/20261011-fh8x8k-01-vzk1iw-justify-agy-runipd-re-exports-by-its-same-name-idiom-and-rec.ipd.md
-- 2026-10-12 graduated (aw backlog): graduated by run run-20261012T005650Z-2322198: vzk1iw
-- 2026-09-30 created (aw backlog): agy_runipd has no __all__, so its deliberate re-exports can only be justified by noqa comments
-
+---
+id: fh8x8k
+status: done
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/fh8x8k.jsonl; use `aw show fh8x8k`; agents read .aw/AGENT_QUICKSTART.md -->
 Found while authoring plan h0zk2g (backlog s4jctz), measured at HEAD 27a80985.
 
 WHAT IS ASYMMETRIC. `agent_workflows/oc_runipd.py` declares an `__all__` (22 entries, five of them underscore-prefixed: `_ANSI_CODES`, `_ANSI_RESET`, `_ANSI_STRIP_RE`, `_one_line`, `_strip_ansi`). `agent_workflows/agy_runipd.py` declares NONE (`hasattr(agy_runipd, '__all__')` is False).
@@ -22,3 +14,7 @@ WHY THIS IS NOT SIMPLY 'ADD AN __all__'. Introducing a module-wide export list t
 NOTE a related shim asymmetry worth deciding at the same time: `tools/ipdrunner/runagy.py` re-exports by looping `for _k, _v in vars(agy_runipd).items()` (capturing PRIVATE names), while `tools/ipdrunner/runipd.py` assigns five names explicitly. That divergence is why `agy_runipd._read_id` has a live consumer and `oc_runipd._read_id` has none.
 
 FILED chore AND low: nothing is broken and no behavior differs; this is a consistency and maintainability question about how deliberate re-exports are justified.
+
+## Summary
+
+agy_runipd has no __all__, so its deliberate re-exports can only be justified by noqa comments

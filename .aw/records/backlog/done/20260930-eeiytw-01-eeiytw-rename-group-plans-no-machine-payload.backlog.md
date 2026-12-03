@@ -1,19 +1,8 @@
-- Id: eeiytw
-- Status: done
-- Graduated-To: eeiytw
-- Blocks-Release: next
-- Set: eeiytw
-- Priority: low
-- Work-Kind: bug
-- Summary: aw rename plans and aw group plans emit no aw.agent/v1 payload at all under --json/--agent, and print a nested index-refresh line onto stdout
-
-## Workflow history
-- 2026-10-11 done (aw backlog): status set to done
-- 2026-10-08 note (aw backlog): Measured in plan vfv2db (F-10): missing-payload defect is a family, not confined to rename plans and group plans. rename backlog shares this shape (rc 2, 'error: at least one <id6>, <setid>, or <path> is required' on stdout under --agent with no record). archive plans also exhibited this shape prior to archive fixes.
-- 2026-10-06 open (aw set): z2l43n returned to authoring: uncovered obligation: Close backlog item eeiytw by making both verbs emit exactly one parseable aw.agent/v1 record; re-run graduation to complete the handoff
-- 2026-10-01 graduated (aw backlog): graduated by run run-20261001T221821Z-1985969: gzb2rq, vfqjc0, x7unul, z2l43n
-- 2026-09-30 created (aw backlog): Filed by /plan-review of plan wgp0g3 2026-09-30 to carry that plan's F-12 deferral.
-
+---
+id: eeiytw
+status: done
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/eeiytw.jsonl; use `aw show eeiytw`; agents read .aw/AGENT_QUICKSTART.md -->
 MEASURED 2026-09-29 while authoring plan `wgp0g3` (recorded there as F-12) and re-derived at its review 2026-09-30.
 
 `aw rename plans <id6> --slug ... --apply --json` exits 0 and writes to stdout:
@@ -30,3 +19,7 @@ THE CONTRACT THIS VIOLATES is already written: `docs/cli-output-contract.md` Sec
 WORK-KIND bug AND RELEASE-GATING, on the same reasoning `wgp0g3` carries: a documented machine surface that a programmatic consumer cannot parse is a user-perceptible defect, not a chore. A consumer of these two verbs cannot script them at all today.
 
 SCOPE NOTE: the nested `run_index` regeneration line here comes from a call that passes NO `quiet` key, unlike the three other nested callers (`status_set._auto_index_types` and two in `artifact_rename`) which pass `quiet=True` and are therefore silent. So part of the fix is trivially available; the payload half is the real work.
+
+## Summary
+
+aw rename plans and aw group plans emit no aw.agent/v1 payload at all under --json/--agent, and print a nested index-refresh line onto stdout

@@ -1,15 +1,13 @@
-- Id: cv5gav
-- Status: open
-- Set: laneretry
-- Work-Kind: feature
-- Priority: high
-- Summary: Reuse prior attempt lane on retryable finalize refusals with a snapshot ref
-- Short-Description: Reuse prior attempt lane on retryable finalize refusals with a snapshot ref
-
+---
+id: cv5gav
+status: open
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/cv5gav.jsonl; use `aw show cv5gav`; agents read .aw/AGENT_QUICKSTART.md -->
 > Write and proofread this backlog item per the technical writing standard, `.aw/system/workflows/technical-writing/technical-writing.md` (`.agents/workflows/technical-writing/technical-writing.md` in a legacy-layout install), including requirement 12 (diagrams).
 
-## Workflow history
-- 2026-11-23 created (aw backlog): Reuse prior attempt lane on retryable finalize refusals with a snapshot ref
+## Summary
+
+Reuse prior attempt lane on retryable finalize refusals with a snapshot ref
 
 ## Problem
 

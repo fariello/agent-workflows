@@ -1,30 +1,17 @@
+---
+id: g0u7f9
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/g0u7f9.jsonl; use `aw show g0u7f9`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Repair and collect the tools/ipdrunner shim tests
 
-- Date: 2026-10-11
-- Kind: child
-- Concern: `tools/ipdrunner/test_runagy.py` is collected by NO standard invocation (`pyproject.toml` `testpaths = ["tests"]`; `Makefile` `test`/`test-all` and both `.github/workflows/tests.yml` pytest steps pass `tests/` explicitly), so its 25 tests rot invisibly. Measured at HEAD `d74169f1b`: `10 failed, 15 passed`, and every one of the 10 is drift between the test and the shipped runner, not a runner defect. The file is the only in-tree live reader of the `agy_runipd._read_id` re-export that `agy_runipd.py` and `oc_runipd.py` comments cite as justification for keeping it.
-- Scope: Move the module into `tests/` (so every existing gate collects it with zero gate-config change), repair the 10 drifted tests against the CURRENT shipped behavior without weakening any behavioral assertion, update the in-code comments that cite the old path, and prove the bare suite now collects and passes it. No runner behavior changes.
-- Scope-Paths: tools/ipdrunner/test_runagy.py, tests/test_ipdrunner_runagy_shim.py, agent_workflows/agy_runipd.py, agent_workflows/oc_runipd.py, tests/test_uncollected_test_modules.py
-- Item-Dependencies: none
-- Status: executed
-- Readiness: go-pending-approval
-- Work-Kind: chore
-- Priority: medium
-- From-Backlog: gte0pd
-- Set: gte0pd
-- Order: 1
-- Highest E allocated: 07
-- Author: opencode
-- Id: g0u7f9
+## Concern
 
-## Workflow history
-- 2026-10-13 executed (aw agy run model=Gemini-3.8-Flash-High): aw agy run self-finalize: g0u7f9 verified (set gte0pd, attempt 1).
-- 2026-10-12 approved (aw set): status set to approved
-- 2026-10-12 /plan-review (opencode model=its_direct/pt3-claude-opus-5.5-1m-us): APPROVE WITH REVISIONS APPLIED; PR-001..PR-009 fixed (review record 20261011-gte0pd-01-g0u7f9). Coordination note: sibling `5s31xp` seeds an EXEMPT entry for `tools/ipdrunner/test_runagy.py`; this plan's E-07 removes it if present.
-- 2026-10-12 reviewed (aw set): /plan-review: APPROVE WITH REVISIONS APPLIED; PR-001..PR-009
+`tools/ipdrunner/test_runagy.py` is collected by NO standard invocation (`pyproject.toml` `testpaths = ["tests"]`; `Makefile` `test`/`test-all` and both `.github/workflows/tests.yml` pytest steps pass `tests/` explicitly), so its 25 tests rot invisibly. Measured at HEAD `d74169f1b`: `10 failed, 15 passed`, and every one of the 10 is drift between the test and the shipped runner, not a runner defect. The file is the only in-tree live reader of the `agy_runipd._read_id` re-export that `agy_runipd.py` and `oc_runipd.py` comments cite as justification for keeping it.
 
-- 2026-10-12 to-review (opencode): authored review-ready from backlog gte0pd; option (b)-by-relocation chosen and recorded as OQ-01.
-- 2026-10-12 draft (opencode): created.
+## Scope
+
+Move the module into `tests/` (so every existing gate collects it with zero gate-config change), repair the 10 drifted tests against the CURRENT shipped behavior without weakening any behavioral assertion, update the in-code comments that cite the old path, and prove the bare suite now collects and passes it. No runner behavior changes.
 
 ## Goal
 

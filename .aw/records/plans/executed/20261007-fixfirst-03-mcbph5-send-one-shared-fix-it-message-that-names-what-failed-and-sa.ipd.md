@@ -1,32 +1,17 @@
+---
+id: mcbph5
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/mcbph5.jsonl; use `aw show mcbph5`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Send one shared fix-it message that names what failed and says to fix the cause, not the gate
 
-- Date: 2026-10-07
-- Kind: child
-- Concern: Fix-it turns today are built by several separate notices (`runner_shared.build_correction_notice`, `build_stale_receipt_notice`, `build_verification_refusal_notice`, the merge-conflict send-back), none of which tells the agent the rule the maintainer set on 2026-10-07: fix the thing that made the gate refuse, do not alter the gate; a small, clearly-a-bug fix to a gate or tool is acceptable with a stated reason; anything material belongs in a separately scoped artifact, so propose it. The execute prompt says only "Do not weaken checks", and nothing tells the agent what to do instead. Without this, widening what is retried (Orders 04 to 07) would invite an agent to "fix" a refusal by weakening the gate.
-- Scope: Add one message builder, `build_fix_it_notice`, that every fix-it turn uses: what failed (kind, verbatim evidence, attempt n of N), what to do (fix the cause), the gate-and-tool rule, and how to propose (Order 02's `proposal` field). Route the existing notices through it so their specific evidence is kept and the rule text is stated once. Add the same rule, once, to the execute prompt. EXCLUDES new retry classes (Orders 04 to 07) and the proposal mechanism itself (Order 02).
-- Scope-Paths: agent_workflows/runner_shared.py, tests/test_fix_it_notice.py
-- Item-Dependencies: executed:tha7a6
-- Status: executed
-- Readiness: go-pending-approval
-- Work-Kind: bug
-- Priority: high
-- From-Backlog: coivul
-- From-Spec: 25kzda
-- Blocks-Release: f33nrj
-- Set: fixfirst
-- Order: 3
-- Highest E allocated: 05
-- Author: opencode its_direct/pt3-claude-opus-5.5-1m-us
-- Id: mcbph5
+## Concern
 
-## Workflow history
-- 2026-10-09 executed (aw agy run model=Gemini-3.8-Flash-High): aw agy run self-finalize: mcbph5 verified (set fixfirst, attempt 1).
-- 2026-10-09 approved (aw set): status set to approved
-- 2026-10-08 reviewed (aw set): plan-review round 1: APPROVE WITH REVISIONS APPLIED
-- 2026-10-08 /plan-review (opencode its_direct/pt3-claude-opus-5.5-1m-us): APPROVE WITH REVISIONS APPLIED; PR-001..PR-006. The three notices are concatenated into one prompt, so the rule is now deduplicated per prompt (`include_rule=False` plus one append at the `build_prompt` assembly site); E-03 handles body-vs-notice duplication and aligns `DEFAULT_RUNBOOK_TEXT`; new E-05/V-05 routes the production, review-orchestrator and merge-conflict (`merge_conflict_question`) correction texts, since the merge send-back is not a notice function; redaction, bound constant, `recovery=False` contract and test-pinned phrases made explicit; tests widened; gate contract added. Review record `.aw/records/reviews/20261007-fixfirst-03-mcbph5-send-one-shared-fix-it-message-that-names-what-failed-and-sa.review.md`.
-- 2026-10-07 to-review (aw set): authored review-ready from backlog coivul (maintainer rulings 2026-10-07)
+Fix-it turns today are built by several separate notices (`runner_shared.build_correction_notice`, `build_stale_receipt_notice`, `build_verification_refusal_notice`, the merge-conflict send-back), none of which tells the agent the rule the maintainer set on 2026-10-07: fix the thing that made the gate refuse, do not alter the gate; a small, clearly-a-bug fix to a gate or tool is acceptable with a stated reason; anything material belongs in a separately scoped artifact, so propose it. The execute prompt says only "Do not weaken checks", and nothing tells the agent what to do instead. Without this, widening what is retried (Orders 04 to 07) would invite an agent to "fix" a refusal by weakening the gate.
 
-- 2026-10-07 draft (opencode its_direct/pt3-claude-opus-5.5-1m-us): created.
+## Scope
+
+Add one message builder, `build_fix_it_notice`, that every fix-it turn uses: what failed (kind, verbatim evidence, attempt n of N), what to do (fix the cause), the gate-and-tool rule, and how to propose (Order 02's `proposal` field). Route the existing notices through it so their specific evidence is kept and the rule text is stated once. Add the same rule, once, to the execute prompt. EXCLUDES new retry classes (Orders 04 to 07) and the proposal mechanism itself (Order 02).
 
 ## Goal
 

@@ -1,10 +1,9 @@
+---
+subject: 6ypimw
+subject_type: ipd
+---
+<!-- aw-managed: review metadata lives in .aw/records/meta/6ypimw.jsonl; use aw show 6ypimw; agents read .aw/AGENT_QUICKSTART.md -->
 # Review: one shared needs-review predicate and the draft admission gate
-
-- Subject-Id: 6ypimw
-- Subject-Type: ipd
-- Reviewed-At: 2026-09-04
-- Reviewer: opencode its_direct/pt3-claude-opus-5-1m-us
-- Verdict: APPROVE WITH REVISIONS APPLIED
 
 ## Round 1
 

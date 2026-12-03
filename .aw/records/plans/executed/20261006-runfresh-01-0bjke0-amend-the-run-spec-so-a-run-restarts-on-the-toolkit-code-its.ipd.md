@@ -1,30 +1,17 @@
+---
+id: 0bjke0
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/0bjke0.jsonl; use `aw show 0bjke0`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Amend the run spec so a run restarts on the toolkit code its children landed
 
-- Date: 2026-10-06
-- Kind: child
-- Concern: Spec `25kzda` Section 5.3 ("Durable state and restartability") requires the run to be restartable from durable state and requires the frozen driver record to name the module that created the run, but says nothing about the driver's own code changing during the run. In practice the driver keeps the code it loaded at start for the whole run, so a run whose children change the toolkit judges later steps by outdated rules. Measured 2026-10-06 on run `run-20261006T134924Z-332833`: the retirement of `1f4faf` failed post-transition lint with three `IPD-M103 ... unknown field` findings because the driver's linter predated the `- Coverage:` fields a child of the same run had added; current code lints the same file `conforming`. The same section also does not require a refusal to carry the lint findings that caused it, and the run record kept only "post-transition validation failed". Orders 02 to 05 of Set `runfresh` need an approved contract to implement.
-- Scope: Edit exactly one spec file, `25kzda`, adding the text in Proposed changes (a new Section 5.3b and two sentences elsewhere), append a dated history line through `aw specs note`, and run `aw specs check`. OUT: any code or test; any other spec; the spec's `- Status:`.
-- Scope-Paths: .aw/records/specs/approved/20260826-25kzda-01-25kzda-aw-run-deterministic-run-and-verify.spec.md
-- Item-Dependencies: none
-- Status: executed
-- Readiness: go-pending-approval
-- From-Spec: none
-- Work-Kind: bug
-- Priority: high
-- Blocks-Release: f33nrj
-- Set: runfresh
-- Order: 1
-- Highest E allocated: 03
-- Author: opencode its_direct/pt3-claude-opus-5.5-1m-us
-- Id: 0bjke0
+## Concern
 
-## Workflow history
-- 2026-10-07 executed (aw agy run model=Gemini-3.8-Flash-High): aw agy run self-finalize: 0bjke0 verified (set runfresh, attempt 2).
-- 2026-10-07 approved (aw set): status set to approved
-- 2026-10-07 reviewed (aw set): plan-review: APPROVE WITH REVISIONS APPLIED
+Spec `25kzda` Section 5.3 ("Durable state and restartability") requires the run to be restartable from durable state and requires the frozen driver record to name the module that created the run, but says nothing about the driver's own code changing during the run. In practice the driver keeps the code it loaded at start for the whole run, so a run whose children change the toolkit judges later steps by outdated rules. Measured 2026-10-06 on run `run-20261006T134924Z-332833`: the retirement of `1f4faf` failed post-transition lint with three `IPD-M103 ... unknown field` findings because the driver's linter predated the `- Coverage:` fields a child of the same run had added; current code lints the same file `conforming`. The same section also does not require a refusal to carry the lint findings that caused it, and the run record kept only "post-transition validation failed". Orders 02 to 05 of Set `runfresh` need an approved contract to implement.
 
-- 2026-10-07 /plan-review (opencode its_direct/pt3-claude-opus-5.5-1m-us): APPROVE WITH REVISIONS APPLIED; PR-001, PR-002, PR-003, PR-004, PR-005
-- 2026-10-06 to-review (opencode its_direct/pt3-claude-opus-5.5-1m-us): Authored as Order 01 of Set `runfresh`. Amendment text is written below in full, cited by section name, so the contract can be approved before any code exists.
+## Scope
+
+Edit exactly one spec file, `25kzda`, adding the text in Proposed changes (a new Section 5.3b and two sentences elsewhere), append a dated history line through `aw specs note`, and run `aw specs check`. OUT: any code or test; any other spec; the spec's `- Status:`.
 
 ## Goal
 

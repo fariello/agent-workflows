@@ -1,17 +1,8 @@
-- Id: l76ir6
-- Status: done
-- Graduated-To: l76ir6
-- Blocks-Release: next
-- Set: l76ir6
-- Priority: medium
-- Work-Kind: bug
-- Summary: Statusline pads box columns with len() rather than visible_width, so any Ambiguous-width or VS-bearing glyph misaligns the box
-
-## Workflow history
-- 2026-10-01 done (aw backlog): closed by aw oc run: IPD it6tpj executed (every IPD carrier is executed and this run executed .aw/records/plans/executed/20260929-l76ir6-01-it6tpj-measure-every-statusline-box-column-in-visible-terminal-colu.ipd.md); evidence .aw/records/plans/executed/20260929-l76ir6-01-it6tpj-measure-every-statusline-box-column-in-visible-terminal-colu.ipd.md
-- 2026-09-29 set (aw backlog): graduated by run run-20260928T235632Z-1358353: it6tpj
-- 2026-09-20 created (aw backlog): Found executing plan qdd5jq (lifeglyph 07).
-
+---
+id: l76ir6
+status: done
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/l76ir6.jsonl; use `aw show l76ir6`; agents read .aw/AGENT_QUICKSTART.md -->
 FOUND WHILE EXECUTING plan `qdd5jq` (Set `lifeglyph`, spec `uonrjg`).
 
 WHAT IS WRONG. `render_stream.format_statusline_lines` computes every column width and every pad with bare `len()` (the `col2_w`/`col3_w`/`col5_w`..`col10_w` computations and their `f"{...:>{w}s}"` pads). Spec `uonrjg` Section 9.4 bullet 4 forbids exactly this ("no use of `len(styled_text)` to compute a visible column"), because `len()` counts a zero-width variation selector as a column and counts ANSI bytes as columns.
@@ -23,3 +14,7 @@ WHY IT IS STILL A LIVE DEFECT. Any other cell that ever carries a VS-bearing or 
 SCOPE NOTE. This is deliberately NOT fixed in `qdd5jq`: that plan's scope fence covers the lifecycle rows and its own activity cell, and converting the whole box is a wider change to a layout pinned byte-for-byte by `tests/test_render_stream.py::test_format_statusline_user_example_box_layout`.
 
 WHERE. `agent_workflows/render_stream.py`, `format_statusline_lines` (the `col*_w` width computations and their pads).
+
+## Summary
+
+Statusline pads box columns with len() rather than visible_width, so any Ambiguous-width or VS-bearing glyph misaligns the box

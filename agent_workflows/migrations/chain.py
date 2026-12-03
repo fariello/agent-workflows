@@ -67,10 +67,10 @@ class Migration:
         )
 
 
-CURRENT_METADATA_SCHEMA = 1
+CURRENT_METADATA_SCHEMA = 2
 
 _EXCLUDED_FILENAMES = frozenset({"README.md", "STATUS.md"})
-_EXCLUDED_DIRNAMES = frozenset({"comms", "prompt-library"})
+_EXCLUDED_DIRNAMES = frozenset({"comms", "prompt-library", "runs"})
 # Non-record subdirectories under legacy `.agents/` (host skill packages installed by `aw install`,
 # legacy system workflows, inbox, run records, and runtime state).
 _AGENTS_NON_RECORD_TOP_DIRS = frozenset({"workflows", "inbox", "runs", "state"})
@@ -261,6 +261,7 @@ def repo_has_legacy_records(
     skills_top_dir = _agents_skills_top_dir()
 
     for root_dir, is_agents in candidate_roots:
+        root_dir_res = root_dir.resolve()
         for cur_dir, dirs, files in os.walk(root_dir):
             cur_path = Path(cur_dir)
             is_root_level = cur_path == root_dir
@@ -294,9 +295,17 @@ def repo_has_legacy_records(
                     and fname in _AGENTS_NON_RECORD_TOP_FILES
                 ):
                     continue
+                fpath = cur_path / fname
+                if fpath.is_symlink():
+                    try:
+                        resolved_target = fpath.resolve(strict=True)
+                    except OSError:
+                        continue
+                    if not resolved_target.is_relative_to(root_dir_res):
+                        continue
                 if is_agents:
                     return True
-                text = (cur_path / fname).read_text(encoding="utf-8", errors="replace")
+                text = fpath.read_text(encoding="utf-8", errors="replace")
                 if _meta.split_history_section(text)[2]:
                     return True
                 rel_path = (cur_path / fname).relative_to(root_dir).as_posix()

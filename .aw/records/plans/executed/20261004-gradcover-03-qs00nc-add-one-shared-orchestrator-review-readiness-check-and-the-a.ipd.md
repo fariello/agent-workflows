@@ -1,35 +1,17 @@
+---
+id: qs00nc
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/qs00nc.jsonl; use `aw show qs00nc`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Add one shared orchestrator review-readiness check and the aw ipd coverage verb
 
-- Date: 2026-10-04
-- Kind: child
-- Concern: Nothing in the toolkit answers "is this orchestrator plan ready for review?" as one question. The pieces exist in different places and are never combined: child-table resolution (`runner_shared.find_unauthored_child_rows`, `runner_shared.read_set_membership`), row conformance (`ipd_lint.orchestrator_row_conformance`, `IPD-S407`), per-child lint (`ipd_lint.lint_file`), and the coverage answer (`runner_shared.probe_orchestrator`; after Order 02, `coverage_record.read`, which reads the answer stored in the plan). The only consumer of the coverage verdict is the run-start gate, so an orchestrator reaches `to-review` with no check at all. Spec `25kzda` Section 2.5d (added by Order 01, `hm1h3l`) defines the four conditions and requires ONE function shared by every consumer, a model-free lint rule `IPD-S408`, an `aw check plans` rule, and an `aw ipd coverage` command that asks the probe once and records the answer.
-- Scope: Add the shared function and its result type, the `aw ipd coverage` subcommand, the `IPD-S408` lint rule, and the `check.orchestrator-not-review-ready` check rule. IN: a new module `agent_workflows/orchestrator_readiness.py` holding `review_readiness(repo, plan_path, *, ask=False, ...)` and its result; wiring in `ipd_lint.py` (rule `IPD-S408` at `review-finalize`/`pre-execution`, advisory at `author`; and rule `IPD-M112`, which refuses a coverage record that is incomplete or has no matching history line, at every checkpoint), `check_engine.py` (rule over pending orchestrators), `cli.py` (subcommand), and `command_surface.py` (the subcommand's `CommandDeclaration`, required by `tests/test_command_surface_declarations.py` `test_zero_undeclared_parser_leaves`); one new test file; and the minimal fixture update in the three existing test files whose synthetic `approved` orchestrators must keep passing `pre-execution` lint (E-08). OUT: any status setter (Order 05); any runner gate or retirement change (Order 04); production verification (Order 06); prompt or template text (Order 11); the probe's prompt or parser (Order 02, already executed).
-- Scope-Paths: agent_workflows/orchestrator_readiness.py, agent_workflows/ipd_lint.py, agent_workflows/check_engine.py, agent_workflows/cli.py, agent_workflows/command_surface.py, tests/test_orchestrator_readiness.py, tests/test_orchestrator_retirement.py, tests/test_orchestrator_shape_gate.py, tests/test_action_table_runner_parity.py
-- Item-Dependencies: executed:8mabmu
-- Status: executed
-- Readiness: go-pending-approval
-- From-Spec: none
-- Work-Kind: bug
-- Priority: high
-- Blocks-Release: f33nrj
-- Set: gradcover
-- Order: 3
-- Highest E allocated: 08
-- Author: opencode its_direct/pt3-claude-opus-5.5-1m-us
-- Id: qs00nc
+## Concern
 
-## Workflow history
-- 2026-10-06 executed (aw agy run model=Gemini-3.8-Flash-High): aw agy run self-finalize: qs00nc verified (set gradcover, attempt 1). [Scope reconciliation - out-of-scope agent_workflows/runner_shared.py: changed by the plan's approved execution (auto-reconciled by aw agy run)]
-- 2026-10-06 approved (aw set): status set to approved
-- 2026-10-06 reviewed (aw set): /plan-review: APPROVE WITH REVISIONS APPLIED; PR-008..PR-012 (round 2, all fixed)
-- 2026-10-06 /plan-review (opencode its_direct/pt3-claude-opus-5.5-1m-us): APPROVE WITH REVISIONS APPLIED; PR-008 to PR-012 (round 2). Fixed: new E-08/V-08 for four existing runner tests whose synthetic approved orchestrators must pass `pre-execution` lint, measured by a lint spy over the bare suite (PR-008); `--commit` reconciled with Order 02's commit-at-write, now `--no-commit` (PR-009); real-tree `axozpe` restore made commit-aware (PR-010); `retry_budget` threaded through `ask=True` (PR-011); V-02 remedy wording, scope counts (PR-012). Round-1 PR-001 confirmed fixed by the maintainer's 2026-10-04 ruling.
-- 2026-10-05 to-review (aw set): returned to review after revision: maintainer ruling 2026-10-04 stores the coverage answer in the plan (25kzda 2.5e), resolving blocking OQ-03; every affected plan was rewritten to match
-- 2026-10-04 note (opencode its_direct/pt3-claude-opus-5.5-1m-us): revised after review. OQ-03 RESOLVED by the maintainer (2026-10-04): the coverage answer is stored in the plan. Condition 4 now reads the plan's record (Order 02's `coverage_record`); an absent or out-of-date record is an error in lint and check; new lint rule `IPD-M112` refuses an incomplete or unattested record; `aw ipd coverage` writes the record and gains `--commit`.
-- 2026-10-04 reviewed (aw set): /plan-review: REVIEWED - OPEN QUESTIONS; PR-001..PR-007 (PR-001 open, blocking OQ-03)
+Nothing in the toolkit answers "is this orchestrator plan ready for review?" as one question. The pieces exist in different places and are never combined: child-table resolution (`runner_shared.find_unauthored_child_rows`, `runner_shared.read_set_membership`), row conformance (`ipd_lint.orchestrator_row_conformance`, `IPD-S407`), per-child lint (`ipd_lint.lint_file`), and the coverage answer (`runner_shared.probe_orchestrator`; after Order 02, `coverage_record.read`, which reads the answer stored in the plan). The only consumer of the coverage verdict is the run-start gate, so an orchestrator reaches `to-review` with no check at all. Spec `25kzda` Section 2.5d (added by Order 01, `hm1h3l`) defines the four conditions and requires ONE function shared by every consumer, a model-free lint rule `IPD-S408`, an `aw check plans` rule, and an `aw ipd coverage` command that asks the probe once and records the answer.
 
-- 2026-10-04 /plan-review (opencode its_direct/pt3-claude-opus-5.5-1m-us): REVIEWED - OPEN QUESTIONS; PR-001 to PR-007. Fixed: executed children are not linted (PR-002); recursion guard for a malformed Set (PR-003); `aw ipd coverage` registered in `command_surface` and its no-arg conformance path specified, Scope-Paths widened (PR-004); probe call shape and cache-observable record specified (PR-005); one plans-tree read per sweep with a 1 s budget (PR-006); parity fixture pre-records verdicts, unusable-table case, gate contract (PR-007). OPEN, blocking: OQ-03 / PR-001 (absent-verdict severity, same decision as `hm1h3l` OQ-03, plus the newly found freeze-gate ordering).
-- 2026-10-04 re-scope (opencode its_direct/pt3-claude-opus-5.5-1m-us): from the /plan-review of `hm1h3l` (finding PR-001): the `aw ipd lint` MUST-check list and its "MUST make no model calls" sentence are in `ipd-structure-and-linting` Section 10 ("Deterministic linter contract"), not Section 9; three citations corrected. The same review widened the asking consumers of `25kzda` 2.5d to include the post-review and retirement-time checks; the shared function's `ask=True` path already serves them.
-- 2026-10-04 to-review (opencode its_direct/pt3-claude-opus-5.5-1m-us): Authored as Order 03 of Set `gradcover`. Implements spec `25kzda` Section 2.5d and `ipd-structure-and-linting` Section 10 rule 19 as amended by Order 01. Every later gate in the Set calls the function this plan adds.
+## Scope
+
+Add the shared function and its result type, the `aw ipd coverage` subcommand, the `IPD-S408` lint rule, and the `check.orchestrator-not-review-ready` check rule. IN: a new module `agent_workflows/orchestrator_readiness.py` holding `review_readiness(repo, plan_path, *, ask=False, ...)` and its result; wiring in `ipd_lint.py` (rule `IPD-S408` at `review-finalize`/`pre-execution`, advisory at `author`; and rule `IPD-M112`, which refuses a coverage record that is incomplete or has no matching history line, at every checkpoint), `check_engine.py` (rule over pending orchestrators), `cli.py` (subcommand), and `command_surface.py` (the subcommand's `CommandDeclaration`, required by `tests/test_command_surface_declarations.py` `test_zero_undeclared_parser_leaves`); one new test file; and the minimal fixture update in the three existing test files whose synthetic `approved` orchestrators must keep passing `pre-execution` lint (E-08). OUT: any status setter (Order 05); any runner gate or retirement change (Order 04); production verification (Order 06); prompt or template text (Order 11); the probe's prompt or parser (Order 02, already executed).
 
 ## Goal
 

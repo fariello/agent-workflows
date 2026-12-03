@@ -2,18 +2,19 @@
 
 Verify the plan's structural and semantic executability:
 - The E/V bijection: each `E-*` item maps 1:1 to a `V-*` item with concrete evidence.
-- Scope fence: `- Scope-Paths:` declares all files the plan intends to modify.
-- Dependencies: `- Item-Dependencies:` accurately captures all prerequisite plans and their terminal state.
+- Scope fence: `scope_paths` (inspected with `aw show <id6>`) declares all files the plan intends to modify.
+- Dependencies: `item_dependencies` (set via `aw ipd dependencies set` and inspected with `aw show <id6>`) accurately captures all prerequisite plans and their terminal state.
 - Concrete evidence in every `V-*`: every validation item demands verifiable, non-tautological evidence.
 - No hardcoded counts of mutable record trees.
 
 ## Orchestrator checks
 
 #### Orchestrator checklist row check and bounded repair loop (`IPD-S407`)
-Beside `review-finalize`, for any plan whose own first `- Kind:` bullet reads `orchestrator`
-(read from the plan's own first `- Kind:` bullet in front matter; never use a whole-file containment
-scan like `grep -l 'Kind: orchestrator'`, which misclassifies child plans quoting the bullet such as
-`m7gvuz`), the linter validates typed child-tracking row conformance (`IPD-S407`).
+Beside `review-finalize`, for any plan whose `plan_role` in `.aw/records/meta/<id6>.jsonl`
+(inspected with `aw show <id6>`; replacing the quoted legacy `- Kind: orchestrator` bullet) reads
+`orchestrator` (never use a whole-file containment scan like `grep -l 'Kind: orchestrator'`, which
+misclassifies child plans quoting the legacy bullet such as `m7gvuz`), the linter validates typed
+child-tracking row conformance (`IPD-S407`).
 
 If `IPD-S407` violations are reported:
 1. **Bounded repair loop:** Ask the agent to repair the checklist rows and re-run the check, up to
@@ -23,25 +24,26 @@ If `IPD-S407` violations are reported:
    (which states the invariant, forbids satisfying it by deletion, and names both remedies: moving the
    step to a child with dependencies, or removing it if redundant).
 3. **Attempt logging:** Log every attempt into the current `## Round <n>` of the typed review record
-   (`.aw/records/reviews/<...>.review.md`, append-only per round; not the workflow history), recording
+   (`.aw/records/reviews/<...>.review.md`, append-only per round; not as a note in the plan's metadata log), recording
    the attempt number, what the check reported, what changed, and the row count before and after
    (`rows: N -> M`) so repair by deletion is distinguishable from relocation.
 4. **Honest exhaustion (R6):** If the 2-attempt budget is exhausted with violations unresolved, the
-   plan remains `- Status: to-review`, the findings are recorded in the review round, and `- Readiness:`
-   is left ABSENT. Do NOT write `- Readiness:` at all in this path (not `no-go` and not a pass);
-   absence is the correct state, it is silent, and it makes downstream gates fail closed. (The
-   auto-approve predicate reads `- Readiness:` first; `IPD-M107` refuses unattested values).
+   plan remains at status `to-review`, the findings are recorded in the review round, and no gate
+   `review` event is recorded via `aw reviews record`. Do NOT record `readiness` at all in this path
+   (not `no-go` and not a pass); absence of a gate review event is the correct state, it is silent,
+   and it makes downstream gates fail closed (`aw check meta` and `IPD-M107` refuse unattested
+   readiness).
 
 (Only while the linter does not yet exist may a run record say `machine preflight unavailable:
 bootstrap`; once `aw ipd lint` is available that exception no longer applies.)
 
 #### Orchestrator review readiness (`IPD-S408`)
-Beside `review-finalize`, for any plan whose own first `- Kind:` bullet reads `orchestrator`, check review readiness with `aw ipd coverage <id6>`.
+Beside `review-finalize`, for any plan whose `plan_role` (inspected with `aw show <id6>`) reads `orchestrator`, check review readiness with `aw ipd coverage <id6>`.
 
 If coverage findings are reported:
 1. **Bounded repair loop:** Resolve each quoted finding by assigning it by id6 to a child in the `## Child IPDs` table or by adding a child plan and its row (never by deleting the checklist), up to an attempt budget of 2.
-2. **Attempt logging:** Log every attempt into the current `## Round <n>` of the typed review record (`.aw/records/reviews/<...>.review.md`, append-only per round; not the workflow history), recording the attempt number, what `aw ipd coverage` reported, and what changed.
-3. **Honest exhaustion (R6):** If the 2-attempt budget is exhausted with findings unresolved, the plan remains `- Status: to-review`, the findings are recorded in the review round, and `- Readiness:` is left ABSENT. Do NOT write `- Readiness:` at all in this path (not `no-go` and not a pass); absence is the correct state, it is silent, and it makes downstream gates fail closed.
+2. **Attempt logging:** Log every attempt into the current `## Round <n>` of the typed review record (`.aw/records/reviews/<...>.review.md`, append-only per round; not as a note in the plan's metadata log), recording the attempt number, what `aw ipd coverage` reported, and what changed.
+3. **Honest exhaustion (R6):** If the 2-attempt budget is exhausted with findings unresolved, the plan remains at status `to-review`, the findings are recorded in the review round, and no gate `review` event is recorded via `aw reviews record`. Do NOT record `readiness` at all in this path (not `no-go` and not a pass); absence of a gate review event is the correct state, it is silent, and it makes downstream gates fail closed.
 
 `aw ipd set reviewed` refuses an orchestrator with unresolved coverage findings (Order 05), so the reviewer resolves the findings before setting the status.
 
@@ -61,7 +63,7 @@ Verify the plan states:
 - For an agent-executable plan: BOTH a top execution checklist AND an end verification/cross-check
   checklist that maps 1:1 with concrete per-item evidence. A weak or absent verification checklist
   (one that could let an agent claim completion without doing every step) is an UNDER-SCOPE finding.
-- **Qualified spec citations (post-cutover spec trace convention):** When a plan carries `- From-Spec: <spec-id6>` for a post-cutover spec (filename date `>= 20261001`), every mandatory spec requirement citation in `E-*` items and every acceptance criterion citation in `V-*` items MUST be qualified with `<spec-id6>` (for example `` `89xjll` R-3 `` or `89xjll AC-2`), because `SPEC-PLAN-TRACE` ignores unqualified tokens in both directions (spec 89xjll Section 6.2b).
+- **Qualified spec citations (post-cutover spec trace convention):** When a plan links a post-cutover spec via `from_spec` (set with `--from-spec <spec-id6>` and shown by `aw show <id6>`; filename date `>= 20261001`), every mandatory spec requirement citation in `E-*` items and every acceptance criterion citation in `V-*` items MUST be qualified with `<spec-id6>` (for example `` `89xjll` R-3 `` or `89xjll AC-2`), because `SPEC-PLAN-TRACE` ignores unqualified tokens in both directions (spec 89xjll Section 6.2b).
 - **Live-artifact success criteria vs. stable code facts (re-derivation convention):** An `Expected outcome` or acceptance criterion that counts **live artifacts** (such as pending plans, open review findings, or stranded repository state) MUST state the required property and require re-derivation at execution time; a count measured at authoring belongs in the item's prose as context, never as the bar. Criteria counting **stable code facts** (schema keys, enum members) or an orchestrator counting its own declared children are EXEMPT, because these are fixed authored facts rather than drifting live populations. In contrast, a collected test count and a test function name are ARTIFACTS OF TEST ORGANIZATION, not stable authored facts; neither may serve as a V-item's bar (a test function name is permitted only as a non-binding pointer). A V-item must instead demand the behaviour pinned plus the mechanism that pins it, and must require re-derivation at execution time. (Review is the only enforcement surface; no mechanical lint rule is attempted because distinguishing live artifact counts from stable code facts requires semantic reading.)
 - **Canonical no-error-added proof shape vs. unsatisfiable exit-0 demands (evidence-feasibility convention):** When a plan demands proof that an advisory rule adds no error, the author must demand evidence that can actually be produced. The canonical proof requires two limbs:
   (a) a **registry severity assertion**, showing the rule id resolves through `check_engine.rule_spec` to the intended severity; and

@@ -1,11 +1,13 @@
+---
+subject: tm2cz8
+subject_type: ipd
+---
+<!-- aw-managed: review metadata lives in .aw/records/meta/tm2cz8.jsonl; use aw show tm2cz8; agents read .aw/AGENT_QUICKSTART.md -->
 # Review: move the verification default into the per-host runner registry row (child tm2cz8, Set hostdefault)
 
-- Subject-Id: tm2cz8
-- Subject-Type: ipd
-- Reviewed-At: 2026-09-06
-- Reviewer: opencode its_direct/pt3-claude-opus-5-1m-us
-- Verdict: APPROVE WITH REVISIONS APPLIED
-- Readiness: go-pending-approval
+## Readiness
+
+go-pending-approval
 
 ## Round 1
 

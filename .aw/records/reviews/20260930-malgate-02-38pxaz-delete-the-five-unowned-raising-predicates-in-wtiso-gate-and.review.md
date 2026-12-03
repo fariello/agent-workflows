@@ -1,11 +1,9 @@
+---
+subject: 38pxaz
+subject_type: ipd
+---
+<!-- aw-managed: review metadata lives in .aw/records/meta/38pxaz.jsonl; use aw show 38pxaz; agents read .aw/AGENT_QUICKSTART.md -->
 # Review findings: plan 38pxaz
-
-- Subject-Id: 38pxaz
-- Subject-Type: ipd
-- Reviewed-At: 2026-10-01
-- Reviewer: opencode/its_direct/pt3-claude-opus-5-1m-us
-- Verdict: APPROVE WITH REVISIONS APPLIED
-- Findings: PR-301 (HIGH, fixed), PR-302 (HIGH, fixed), PR-303 (HIGH, fixed), PR-304 (MEDIUM, fixed), PR-305 (MEDIUM, fixed), PR-306 (MEDIUM, fixed), PR-307 (MEDIUM, fixed), PR-308 (LOW, fixed), PR-309 (LOW, fixed), PR-310 (LOW, fixed)
 
 ## Round 1
 

@@ -1,17 +1,15 @@
-- Id: a220ap
-- Status: done
-- Blocks-Release: next
-- Set: bklgkind
-- Priority: medium
-- Work-Kind: bug
-- Summary: aw backlog set has no --work-kind flag although its aw ipd set twin does, so correcting a mislabeled backlog item requires hand-editing the frontmatter the tool otherwise owns
-
-## Workflow history
-- 2026-09-13 set (aw backlog): closed by aw oc run: IPD b5sfwm executed (every IPD carrier is executed and this run executed .aw/records/plans/executed/20260908-bklgkind-01-b5sfwm-give-aw-backlog-set-the-work-kind-and-priority-setters-its-p.ipd.md); evidence .aw/records/plans/executed/20260908-bklgkind-01-b5sfwm-give-aw-backlog-set-the-work-kind-and-priority-setters-its-p.ipd.md
-
+---
+id: a220ap
+status: done
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/a220ap.jsonl; use `aw show a220ap`; agents read .aw/AGENT_QUICKSTART.md -->
 FOUND 2026-09-03 while applying the maintainer's ruling to reclassify three mislabeled items
 (`cnwy8g`, `fjs11i`, `a8eufb`) from `followup` to `bug`. The reclassification could not be done with
 the owner verb and had to be a hand edit, which is exactly what the noun-verb grammar exists to prevent.
+
+## Summary
+
+aw backlog set has no --work-kind flag although its aw ipd set twin does, so correcting a mislabeled backlog item requires hand-editing the frontmatter the tool otherwise owns
 
 ## The asymmetry
 

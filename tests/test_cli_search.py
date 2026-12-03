@@ -44,105 +44,107 @@ class SearchOptionsTests(unittest.TestCase):
             d.mkdir(parents=True, exist_ok=True)
 
         # 1. Plan approved with unique metadata keyword ALPHA_SECRET and body keyword BETA_BODY
-        (self.plans_dir / "20260901-testplan-01-pln001-sample-plan.ipd.md").write_text(
-            RecordBuilder().plan(
-                title="Sample Plan Title ALPHA_SECRET",
-                id6="pln001",
-                status="approved",
-                set="testplan",
-                body="## Context\n\nThis is body text containing BETA_BODY.",
-                text_only=True,
-            ),
-            encoding="utf-8",
+        RecordBuilder(self.repo).plan(
+            title="Sample Plan Title ALPHA_SECRET",
+            id6="pln001",
+            status="approved",
+            disposition="pending",
+            when="2026-09-01",
+            set="testplan",
+            order=1,
+            slug="sample-plan",
+            body="## Context\n\nThis is body text containing BETA_BODY.",
         )
 
         # 2. Plan executed
-        (
-            self.plans_exec_dir / "20260901-testplan-02-pln002-executed-plan.ipd.md"
-        ).write_text(
-            RecordBuilder().plan(
-                title="Executed Plan Title ALPHA_SECRET",
-                id6="pln002",
-                status="executed",
-                set="testplan",
-                body="## Context\n\nExecuted plan body text with BETA_BODY.",
-                text_only=True,
-            ),
-            encoding="utf-8",
+        RecordBuilder(self.repo).plan(
+            title="Executed Plan Title ALPHA_SECRET",
+            id6="pln002",
+            status="executed",
+            disposition="executed",
+            when="2026-09-01",
+            set="testplan",
+            order=2,
+            slug="executed-plan",
+            body="## Context\n\nExecuted plan body text with BETA_BODY.",
         )
 
         # 3. Spec to-review
-        (self.specs_dir / "20260901-spc001-01-spc001-sample-spec.spec.md").write_text(
-            RecordBuilder().spec(
-                title="Sample Spec Title ALPHA_SECRET",
-                id6="spc001",
-                status="to-review",
-                body="## Requirements\n\nRequirements body containing BETA_BODY.",
-                text_only=True,
-            ),
-            encoding="utf-8",
+        RecordBuilder(self.repo).spec(
+            title="Sample Spec Title ALPHA_SECRET",
+            id6="spc001",
+            status="to-review",
+            disposition="to-review",
+            when="2026-09-01",
+            set="spc001",
+            order=1,
+            slug="sample-spec",
+            body="## Requirements\n\nRequirements body containing BETA_BODY.",
         )
 
         # 4. Spec draft
-        (self.specs_dir / "20260901-spc002-01-spc002-draft-spec.spec.md").write_text(
-            RecordBuilder().spec(
-                title="Draft Spec Title ALPHA_SECRET",
-                id6="spc002",
-                status="draft",
-                body="## Requirements\n\nDraft requirements body containing BETA_BODY.",
-                text_only=True,
-            ),
-            encoding="utf-8",
+        RecordBuilder(self.repo).spec(
+            title="Draft Spec Title ALPHA_SECRET",
+            id6="spc002",
+            status="draft",
+            disposition="draft",
+            when="2026-09-01",
+            set="spc002",
+            order=1,
+            slug="draft-spec",
+            body="## Requirements\n\nDraft requirements body containing BETA_BODY.",
         )
 
         # 5. Backlog open
-        (self.backlog_dir / "20260901-bkl001-01-bkl001-sample-backlog.md").write_text(
-            RecordBuilder().backlog(
-                id6="bkl001",
-                status="open",
-                summary="Sample Backlog Title ALPHA_SECRET",
-                body="## Details\n\nBacklog body text containing BETA_BODY.",
-                text_only=True,
-            ),
-            encoding="utf-8",
+        RecordBuilder(self.repo).backlog(
+            id6="bkl001",
+            status="open",
+            disposition="open",
+            when="2026-09-01",
+            set="bkl001",
+            order=1,
+            slug="sample-backlog",
+            summary="Sample Backlog Title ALPHA_SECRET",
+            body="## Details\n\nBacklog body text containing BETA_BODY.",
         )
 
         # 6. Backlog done
-        (self.backlog_dir / "20260901-bkl002-01-bkl002-done-backlog.md").write_text(
-            RecordBuilder().backlog(
-                id6="bkl002",
-                status="done",
-                summary="Done Backlog Title ALPHA_SECRET",
-                body="## Details\n\nDone body text containing BETA_BODY.",
-                text_only=True,
-            ),
-            encoding="utf-8",
+        RecordBuilder(self.repo).backlog(
+            id6="bkl002",
+            status="done",
+            disposition="done",
+            when="2026-09-01",
+            set="bkl002",
+            order=1,
+            slug="done-backlog",
+            summary="Done Backlog Title ALPHA_SECRET",
+            body="## Details\n\nDone body text containing BETA_BODY.",
         )
 
-        # 7. Research reference (YAML front matter)
-        (
-            self.research_dir / "20260901-res001-00-res001-sample-survey.survey.md"
-        ).write_text(
-            RecordBuilder().research(
-                id6="res001",
-                status="reference",
-                summary="Research summary with ALPHA_SECRET",
-                body="# Research Survey\n\n## Findings\n\nResearch body text containing BETA_BODY.\n",
-                text_only=True,
-            ),
-            encoding="utf-8",
+        # 7. Research reference
+        RecordBuilder(self.repo).research(
+            id6="res001",
+            status="reference",
+            when="2026-09-01",
+            set="res001",
+            order=0,
+            slug="sample-survey",
+            research_kind="survey",
+            summary="Research summary with ALPHA_SECRET",
+            body="# Research Survey\n\n## Findings\n\nResearch body text containing BETA_BODY.\n",
         )
 
         # 8. Prompt
-        (self.prompts_dir / "20260901-prm001-01-prm001-sample-prompt.md").write_text(
-            RecordBuilder().prompt(
-                id6="prm001",
-                short_description="Sample Prompt ALPHA_SECRET",
-                body="# Prompt: Sample Prompt ALPHA_SECRET\n\n## Prompt\n\nPrompt body containing BETA_BODY.\n",
-                raw_fields={"Status": "reviewed"},
-                text_only=True,
-            ),
-            encoding="utf-8",
+        RecordBuilder(self.repo).prompt(
+            id6="prm001",
+            status="pending",
+            disposition="pending",
+            when="2026-09-01",
+            set="prm001",
+            order=1,
+            slug="sample-prompt",
+            short_description="Sample Prompt ALPHA_SECRET",
+            body="# Prompt: Sample Prompt ALPHA_SECRET\n\n## Prompt\n\nPrompt body containing BETA_BODY.\n",
         )
 
     def tearDown(self):
@@ -157,12 +159,12 @@ class SearchOptionsTests(unittest.TestCase):
     def test_status_filter_comma_separated(self):
         """1. --status / -s with comma-separated list returns ONLY matching statuses."""
         rc, out = self._run(
-            "search", "-s", "open,to-review,reviewed,approved", "-p", "ALPHA_SECRET"
+            "search", "-s", "open,to-review,pending,approved", "-p", "ALPHA_SECRET"
         )
         self.assertEqual(rc, 0)
         lines = [line.strip() for line in out.strip().split("\n") if line.strip()]
         self.assertEqual(len(lines), 4)
-        # Should include pln001 (approved), spc001 (to-review), bkl001 (open), prm001 (reviewed)
+        # Should include pln001 (approved), spc001 (to-review), bkl001 (open), prm001 (pending)
         self.assertTrue(any("pln001" in entry for entry in lines))
         self.assertTrue(any("spc001" in entry for entry in lines))
         self.assertTrue(any("bkl001" in entry for entry in lines))

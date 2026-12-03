@@ -1,10 +1,9 @@
+---
+subject: x05v02
+subject_type: ipd
+---
+<!-- aw-managed: review metadata lives in .aw/records/meta/x05v02.jsonl; use aw show x05v02; agents read .aw/AGENT_QUICKSTART.md -->
 # Review findings: plan x05v02
-
-- Subject-Id: x05v02
-- Subject-Type: ipd
-- Reviewed-At: 2026-11-14
-- Reviewer: antigravity/gemini-3.8-flash
-- Verdict: APPROVE WITH REVISIONS APPLIED
 
 ## Round 1
 

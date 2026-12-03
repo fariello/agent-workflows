@@ -1,29 +1,17 @@
+---
+id: tv72xy
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/tv72xy.jsonl; use `aw show tv72xy`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Delete tests that pin code structure, names or architecture rather than behavior
 
-- Date: 2026-10-16
-- Kind: child
-- Concern: Prompt `4ul37x` categories 1 to 3 (code-structure pins, name and shape pins, architecture and change freezes) and `GUIDING_PRINCIPLES.md` P16 ("No production source inspection", "No count or census pins", "No text, banner, or docstring pins", "No architectural placement pins"). Research `offdhr` listed 53 files matching a heuristic scan and warned that "the word-based patterns over-match". Re-run and read while authoring this plan (main `6ea45c974`): the baseline's own pattern set now matches 56 files and 222 lines, and about 200 of those lines are FALSE POSITIVES, chiefly tests that build a throwaway repo containing an `agent_workflows/demo.py` fixture (`tests/test_ipd_lifecycle_cli.py`, `tests/test_commit_scope_reason.py`, `tests/test_finalize_disregarded_record.py`, `tests/test_lifecycle_holder_gate.py`, `tests/test_merge_gate_spec_anchors.py`, `tests/test_spec_citation_anchors.py`, `tests/test_check_engine_source_test_citation.py`) and docstrings that merely say "no inspect.getsource". The real pins are a different, smaller population found by wider patterns the baseline did not use (host-module identity `assertIs`, `hasattr` on production modules, `__doc__`, `len(<CONST>) ==`, `sys.modules` fences). Prior pass `ad9213cc6` already removed `tests/test_no_code_structure_pins.py` and several pins, so the residue is scattered single assertions inside otherwise behavioral tests rather than whole files.
-- Scope: Using `qqrgv3`'s `tests/tools/pinscan.py` output (re-run at execution), classify every candidate by reading (true pin or false positive, with category); for each true pin choose DELETE (assertion or whole test), CONVERT (replace with a behavioral assertion that exercises the same contract), or KEEP (documented contract, or architecture freeze with a written compelling reason); execute in subsystem batches; record every deleted node id with category and one-line reason in the `qqrgv3` decision-table research record. Tests citing a backlog id6, plan id6 or incident lose only the pin assertion and keep their behavioral body; whole-test deletion applies only to tests whose sole assertions are pins. No production behavior change (at most a citing comment in `agent_workflows/worktree_lease.py`, only if a cited test is renamed).
-- Scope-Paths: tests/, .aw/records/research/, agent_workflows/worktree_lease.py
-- Item-Dependencies: executed:qqrgv3
-- Status: executed
-- Readiness: go-pending-approval
-- Work-Kind: chore
-- Priority: high
-- Set: testprune
-- Order: 2
-- Highest E allocated: 09
-- Author: opencode its_direct/pt3-claude-opus-5.5-1m-us
-- Id: tv72xy
+## Concern
 
-## Workflow history
-- 2026-10-17 executed (aw agy run model=Gemini-3.8-Flash-High): aw agy run self-finalize: tv72xy verified (set testprune, attempt 1). [Scope reconciliation - in-scope-unmodified agent_workflows/worktree_lease.py: declared-but-unmodified (auto-acknowledged by aw agy run)]
-- 2026-10-16 approved (aw set): status set to approved
-- 2026-10-16 reviewed (aw set): status set to reviewed
-- 2026-10-16 /plan-review (opencode its_direct/pt3-claude-opus-5.5-1m-us): APPROVE WITH REVISIONS APPLIED; PR-001, PR-002, PR-003, PR-004, PR-005, PR-006, PR-007
-- 2026-10-16 to-review (aw set): authored from prompt 4ul37x (Set testprune) with baseline research offdhr/7ry5kv
+Prompt `4ul37x` categories 1 to 3 (code-structure pins, name and shape pins, architecture and change freezes) and `GUIDING_PRINCIPLES.md` P16 ("No production source inspection", "No count or census pins", "No text, banner, or docstring pins", "No architectural placement pins"). Research `offdhr` listed 53 files matching a heuristic scan and warned that "the word-based patterns over-match". Re-run and read while authoring this plan (main `6ea45c974`): the baseline's own pattern set now matches 56 files and 222 lines, and about 200 of those lines are FALSE POSITIVES, chiefly tests that build a throwaway repo containing an `agent_workflows/demo.py` fixture (`tests/test_ipd_lifecycle_cli.py`, `tests/test_commit_scope_reason.py`, `tests/test_finalize_disregarded_record.py`, `tests/test_lifecycle_holder_gate.py`, `tests/test_merge_gate_spec_anchors.py`, `tests/test_spec_citation_anchors.py`, `tests/test_check_engine_source_test_citation.py`) and docstrings that merely say "no inspect.getsource". The real pins are a different, smaller population found by wider patterns the baseline did not use (host-module identity `assertIs`, `hasattr` on production modules, `__doc__`, `len(<CONST>) ==`, `sys.modules` fences). Prior pass `ad9213cc6` already removed `tests/test_no_code_structure_pins.py` and several pins, so the residue is scattered single assertions inside otherwise behavioral tests rather than whole files.
 
-- 2026-10-16 draft (opencode its_direct/pt3-claude-opus-5.5-1m-us): created.
+## Scope
+
+Using `qqrgv3`'s `tests/tools/pinscan.py` output (re-run at execution), classify every candidate by reading (true pin or false positive, with category); for each true pin choose DELETE (assertion or whole test), CONVERT (replace with a behavioral assertion that exercises the same contract), or KEEP (documented contract, or architecture freeze with a written compelling reason); execute in subsystem batches; record every deleted node id with category and one-line reason in the `qqrgv3` decision-table research record. Tests citing a backlog id6, plan id6 or incident lose only the pin assertion and keep their behavioral body; whole-test deletion applies only to tests whose sole assertions are pins. No production behavior change (at most a citing comment in `agent_workflows/worktree_lease.py`, only if a cited test is renamed).
 
 ## Goal
 

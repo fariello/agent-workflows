@@ -1,29 +1,17 @@
+---
+id: yfo6z6
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/yfo6z6.jsonl; use `aw show yfo6z6`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Restore behavioral coverage of aw commit routing through the shared offer_commit helper
 
-- Date: 2026-10-14
-- Kind: child
-- Concern: `aw commit` (`work_cmd.run_commit`) is required to commit ONLY through the shared `git_commit_helper.offer_commit` (snapshot-then-intersect, path-scoped staging, `on_unrelated_staged="scope"`), but the behavioral tests that proved this were deleted with `tests/test_work_primitives.py` in commit `19313eed`, so a forked `git commit` path in `run_commit` would now go undetected.
-- Scope: Add one new behavioral test module that drives `aw commit` through `cli.main` against a throwaway git repo and asserts (a) the shared helper is invoked exactly once with only the requested paths and `on_unrelated_staged="scope"`, for both plan-governed and `--no-plan` modes, and (b) with the helper stubbed to commit nothing, no `git commit` subprocess is spawned and HEAD is unchanged; then remove the now-stale "no live guard currently asserts this" remark in `work_cmd.run_commit`.
-- Scope-Paths: tests/test_work_commit_routes_through_shared_helper.py, agent_workflows/work_cmd.py
-- Item-Dependencies: none
-- Status: executed
-- Readiness: go-pending-approval
-- Work-Kind: chore
-- Priority: low
-- From-Backlog: 3vz4wj
-- Set: 3vz4wj
-- Order: 1
-- Highest E allocated: 03
-- Author: opencode
-- Id: yfo6z6
+## Concern
 
-## Workflow history
-- 2026-10-16 executed (aw agy run model=Gemini-3.8-Flash-High): aw agy run self-finalize: yfo6z6 verified (set 3vz4wj, attempt 1).
-- 2026-10-15 approved (aw set): status set to approved
-- 2026-10-15 reviewed (aw set): /plan-review (opencode/its_direct/pt3-claude-opus-5.5-1m-us): APPROVE WITH REVISIONS APPLIED; PR-001..PR-005 fixed
+`aw commit` (`work_cmd.run_commit`) is required to commit ONLY through the shared `git_commit_helper.offer_commit` (snapshot-then-intersect, path-scoped staging, `on_unrelated_staged="scope"`), but the behavioral tests that proved this were deleted with `tests/test_work_primitives.py` in commit `19313eed`, so a forked `git commit` path in `run_commit` would now go undetected.
 
-- 2026-10-14 draft (opencode): created.
-- 2026-10-14 to-review (opencode): authored from backlog 3vz4wj; review-ready.
+## Scope
+
+Add one new behavioral test module that drives `aw commit` through `cli.main` against a throwaway git repo and asserts (a) the shared helper is invoked exactly once with only the requested paths and `on_unrelated_staged="scope"`, for both plan-governed and `--no-plan` modes, and (b) with the helper stubbed to commit nothing, no `git commit` subprocess is spawned and HEAD is unchanged; then remove the now-stale "no live guard currently asserts this" remark in `work_cmd.run_commit`.
 
 ## Goal
 

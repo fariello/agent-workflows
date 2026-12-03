@@ -1,17 +1,8 @@
-- Id: kw31r2
-- Status: done
-- Graduated-To: verremand
-- Blocks-Release: next
-- Set: verremand
-- Priority: high
-- Work-Kind: bug
-- Summary: Remand verification evidence refusals and verification failures back to the agent under retry conventions
-
-## Workflow history
-- 2026-10-02 done (aw backlog): closed by aw agy run: IPD t18l64 executed (every IPD carrier is executed and this run executed .aw/records/plans/executed/20261001-verremand-01-t18l64-remand-verification-evidence-refusals-and-verification-failu.ipd.md); evidence .aw/records/plans/executed/20261001-verremand-01-t18l64-remand-verification-evidence-refusals-and-verification-failu.ipd.md
-- 2026-10-01 graduated (aw set): Graduated to plan t18l64
-- 2026-10-01 created (aw backlog): Remand verification evidence refusals and verification failures back to the agent under retry conventions
-
+---
+id: kw31r2
+status: done
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/kw31r2.jsonl; use `aw show kw31r2`; agents read .aw/AGENT_QUICKSTART.md -->
 WHAT IS WRONG. When an execute-action child turn completes execution and reaches the independent verifier turn, any failure during verification (e.g. `verifier-no-test-evidence` from `has_verifier_test_evidence`, an unverified or failed verdict, or missing/unreadable outcome file) immediately sets `disposition = "fail-verify"`. In `agent_workflows/runner_shared.py`, `turn_failure_is_retryable` marks `fail-verify` as non-retryable (`"disposition 'fail-verify' is not retryable: verifier refused or turn fell short; not retryable as a host failure"`).
 
 Consequently, the runner never remands the failure back to the agent under the run's `--retry-budget` (frozen retry budget). The turn retry is skipped (`turn_retry_skipped`), the lane worktree is preserved in `fail-verify`, the item is marked `fail-verify` on disk and `blocked` in active runner views, and the runner moves on to the next queued item.
@@ -33,3 +24,7 @@ SUGGESTED FIX.
    If budget is exhausted:
      - Record `fail-verify` (exhausted) and preserve lane.
 3. Ensure symmetry across both OpenCode (`oc_runipd`) and Antigravity (`agy_runipd`) runners.
+
+## Summary
+
+Remand verification evidence refusals and verification failures back to the agent under retry conventions

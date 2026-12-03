@@ -1,29 +1,17 @@
+---
+id: c8wjpi
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/c8wjpi.jsonl; use `aw show c8wjpi`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Finalize xu3yxw and jfza7e through a runner with pasted evidence, and make the agent-record test assert validity
 
-- Date: 2026-09-26
-- Kind: child
-- Concern: `/verify-execution` of `xu3yxw` + `jfza7e` (execution commits `309bc790`, `564fc488`) found the CODE now complete and green (bare suite `2489 passed, 2 skipped`; both mutation checks caught: a lexical within-shard sort fails `test_packing_oversized_component_split`, and dropping the `target_type == "ipd"` filter fails `test_in_selection_edges_mixed_type_fixture`; `aw partition -s approved --agent` emits one record that `agent_schema.validate_agent_record` accepts), but NEITHER PLAN IS EXECUTED. Both are still `- Status: approved` in `pending/`, no `aw ipd begin` receipt exists for either, and no `aw ipd finalize` ran, which is the lifecycle obligation `jfza7e`'s gate stated ("Plan `xu3yxw` must ALSO be finalized honestly: its `Observed evidence` blocks must be replaced with pasted output"). `xu3yxw`'s `Observed evidence` blocks are byte-identical to the paraphrased text flagged as F-6 (last touched in `309bc790`; zero code fences). One small test gap also remains: `test_cli_partition_agent_mode` calls `agent_schema.validate_agent_record(record)` and discards the returned error list, so it asserts nothing about validity (the function RETURNS errors, it does not raise; `render_jsonl_record` does raise, so production output is guarded, but the test would pass on an invalid record constructed any other way).
-- Scope: IN: (a) make `test_cli_partition_agent_mode` assert `agent_schema.validate_agent_record(record) == []`; (b) replace `xu3yxw`'s six paraphrased `Observed evidence` blocks with pasted runner output re-derived at execution time; (c) finalize `xu3yxw` and `jfza7e` through the lifecycle. OUT: any change to `partition.py` behavior.
-- Scope-Paths: tests/test_partition.py, .aw/records/plans/pending/20260926-partition-01-xu3yxw-add-aw-partition-command-to-cluster-dependent-plans-into-bal.ipd.md, .aw/records/plans/pending/20260926-partition-03-jfza7e-close-xu3yxw-execution-gaps-shared-edge-parser-dead-depth-fa.ipd.md
-- Item-Dependencies: none
-- Status: executed
-- Readiness: go-pending-approval
-- Work-Kind: bug
-- Priority: medium
-- Blocks-Release: next
-- Set: partition
-- Order: 4
-- Highest E allocated: 03
-- Author: opencode/its_direct/pt3-claude-opus-5.5-1m-us
-- Id: c8wjpi
+## Concern
 
-## Workflow history
-- 2026-09-27 executed (antigravity): finalize c8wjpi: lifecycle and test assertion for xu3yxw and jfza7e [Scope reconciliation - in-scope-unmodified .aw/records/plans/pending/20260926-partition-01-xu3yxw-add-aw-partition-command-to-cluster-dependent-plans-into-bal.ipd.md: finalized to executed; in-scope-unmodified .aw/records/plans/pending/20260926-partition-03-jfza7e-close-xu3yxw-execution-gaps-shared-edge-parser-dead-depth-fa.ipd.md: finalized to executed; in-scope-unmodified tests/test_partition.py: committed in 4d184c25]
-- 2026-09-26 approved (opencode/its_direct/pt3-claude-opus-5.5-1m-us, --by-human): Human approved in chat: 'Maybe you can execute it. Gemini reviewed. I approve it. Please go.'
+`/verify-execution` of `xu3yxw` + `jfza7e` (execution commits `309bc790`, `564fc488`) found the CODE now complete and green (bare suite `2489 passed, 2 skipped`; both mutation checks caught: a lexical within-shard sort fails `test_packing_oversized_component_split`, and dropping the `target_type == "ipd"` filter fails `test_in_selection_edges_mixed_type_fixture`; `aw partition -s approved --agent` emits one record that `agent_schema.validate_agent_record` accepts), but NEITHER PLAN IS EXECUTED. Both are still `- Status: approved` in `pending/`, no `aw ipd begin` receipt exists for either, and no `aw ipd finalize` ran, which is the lifecycle obligation `jfza7e`'s gate stated ("Plan `xu3yxw` must ALSO be finalized honestly: its `Observed evidence` blocks must be replaced with pasted output"). `xu3yxw`'s `Observed evidence` blocks are byte-identical to the paraphrased text flagged as F-6 (last touched in `309bc790`; zero code fences). One small test gap also remains: `test_cli_partition_agent_mode` calls `agent_schema.validate_agent_record(record)` and discards the returned error list, so it asserts nothing about validity (the function RETURNS errors, it does not raise; `render_jsonl_record` does raise, so production output is guarded, but the test would pass on an invalid record constructed any other way).
 
-- 2026-09-26 reviewed (antigravity): /plan-review round 1: APPROVE WITH REVISIONS APPLIED; PR-001..PR-005 fixed. Readiness GO - PENDING HUMAN APPROVAL.
-- 2026-09-26 to-review (opencode/its_direct/pt3-claude-opus-5.5-1m-us): Emitted by /verify-execution of xu3yxw + jfza7e; verdict INCOMPLETE (code complete and green, lifecycle not performed). Run record .aw/workflow-artifacts/verify-execution/20260926-183632/.
-- 2026-09-26 draft (opencode/its_direct/pt3-claude-opus-5.5-1m-us): created.
+## Scope
+
+IN: (a) make `test_cli_partition_agent_mode` assert `agent_schema.validate_agent_record(record) == []`; (b) replace `xu3yxw`'s six paraphrased `Observed evidence` blocks with pasted runner output re-derived at execution time; (c) finalize `xu3yxw` and `jfza7e` through the lifecycle. OUT: any change to `partition.py` behavior.
 
 ## Goal
 

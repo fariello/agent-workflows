@@ -1,10 +1,9 @@
+---
+subject: me227c
+subject_type: ipd
+---
+<!-- aw-managed: review metadata lives in .aw/records/meta/me227c.jsonl; use aw show me227c; agents read .aw/AGENT_QUICKSTART.md -->
 # Review: Route the research mutating verbs through the one selector resolver
-
-- Subject-Id: me227c
-- Subject-Type: ipd
-- Reviewed-At: 2026-09-26
-- Reviewer: opencode its_direct/pt3-claude-opus-5-1m-us
-- Verdict: APPROVE WITH REVISIONS APPLIED
 
 ## Round 1
 

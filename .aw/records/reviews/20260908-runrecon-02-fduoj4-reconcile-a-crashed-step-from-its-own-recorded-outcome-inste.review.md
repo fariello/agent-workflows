@@ -1,11 +1,13 @@
+---
+subject: fduoj4
+subject_type: ipd
+---
+<!-- aw-managed: review metadata lives in .aw/records/meta/fduoj4.jsonl; use aw show fduoj4; agents read .aw/AGENT_QUICKSTART.md -->
 # Review: reconcile a crashed step from its own recorded outcome, child fduoj4 (Set runrecon)
 
-- Subject-Id: fduoj4
-- Subject-Type: ipd
-- Reviewed-At: 2026-09-08
-- Reviewer: opencode its_direct/pt3-claude-opus-5-1m-us
-- Verdict: APPROVE WITH REVISIONS APPLIED
-- Readiness: go-pending-approval
+## Readiness
+
+go-pending-approval
 
 ## Round 1
 

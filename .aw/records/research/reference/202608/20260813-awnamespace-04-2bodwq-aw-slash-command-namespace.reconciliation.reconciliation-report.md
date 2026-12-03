@@ -1,23 +1,18 @@
 ---
 id: 2bodwq
-created: 20260813
-set: awnamespace
-order: 04
-topic: [slash-commands, namespace, installer, host-adapters]
-model: reconciliation
-kind: reconciliation-report
 status: reference
-outcome: adopted
-summary: Deciding doc. Adopt a single /aw dispatcher fed by one host-neutral verb registry (public syntax /aw <verb> [args...]); do not install /aw-<verb> flat commands by default, offer them only per selected compatibility-risk host.
-consumed-by: []
 ---
-
+<!-- aw-managed: metadata lives in .aw/records/meta/2bodwq.jsonl; use `aw show 2bodwq`; agents read .aw/AGENT_QUICKSTART.md -->
 # Consolidated research report: namespaced slash commands across AI coding agents
 
 **Prepared:** 2026-08-13
 **Updated decision:** 2026-08-13
 **Inputs consolidated:** `aw-namespace-research-report.gemini31pro.md`, `aw-namespace-research-report.gpt56medium.md`, and `aw-namespace-research-report.sonnet5.md`
 **Scope:** OpenCode, Claude Code, Cursor, GitHub Copilot, Windsurf / Cascade, Gemini CLI and Gemini Code Assist, and Google Antigravity
+
+## Summary
+
+Deciding doc. Adopt a single /aw dispatcher fed by one host-neutral verb registry (public syntax /aw <verb> [args...]); do not install /aw-<verb> flat commands by default, offer them only per selected compatibility-risk host.
 
 ## 1. Executive summary
 

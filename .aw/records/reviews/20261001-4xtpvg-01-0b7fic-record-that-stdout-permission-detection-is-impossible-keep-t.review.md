@@ -1,10 +1,9 @@
+---
+subject: 0b7fic
+subject_type: ipd
+---
+<!-- aw-managed: review metadata lives in .aw/records/meta/0b7fic.jsonl; use aw show 0b7fic; agents read .aw/AGENT_QUICKSTART.md -->
 # Review findings: plan 0b7fic
-
-- Subject-Id: 0b7fic
-- Subject-Type: ipd
-- Reviewed-At: 2026-10-02
-- Reviewer: opencode/its_direct/pt3-claude-opus-5.5-1m-us
-- Verdict: APPROVE WITH REVISIONS APPLIED
 
 ## Round 1
 

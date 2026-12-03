@@ -44,40 +44,26 @@ def _create_minimal_repo(root: Path) -> Path:
         root / ".aw" / "records" / "specs" / "implemented",
     ):
         p.mkdir(parents=True, exist_ok=True)
-    # create planned releases
-    rel_file = (
-        root
-        / ".aw"
-        / "records"
-        / "releases"
-        / "20260901-rel001-01-rel001-v1.release.md"
+    rb = RecordBuilder(root)
+    rb.release(
+        version="1.0.0",
+        id6="rel001",
+        set="rel001",
+        order=1,
+        when="2026-09-01",
+        slug="v1",
+        status="planned",
+        summary="Test release",
     )
-    rel_file.write_text(
-        RecordBuilder().release(
-            version="1.0.0",
-            id6="rel001",
-            status="planned",
-            summary="Test release",
-            text_only=True,
-        ),
-        encoding="utf-8",
-    )
-    rel2_file = (
-        root
-        / ".aw"
-        / "records"
-        / "releases"
-        / "20260901-rel002-01-rel002-v2.release.md"
-    )
-    rel2_file.write_text(
-        RecordBuilder().release(
-            version="2.0.0",
-            id6="rel002",
-            status="planned",
-            summary="Test release 2",
-            text_only=True,
-        ),
-        encoding="utf-8",
+    rb.release(
+        version="2.0.0",
+        id6="rel002",
+        set="rel002",
+        order=1,
+        when="2026-09-01",
+        slug="v2",
+        status="planned",
+        summary="Test release 2",
     )
     return root
 
@@ -122,66 +108,45 @@ class TestGraduatedClosableWarning(unittest.TestCase):
         """Case 1: graduated item + executed plan + implemented spec -> 1 warning."""
         with TemporaryDirectory() as tmp:
             repo = _create_minimal_repo(Path(tmp))
-            item_file = (
-                repo
-                / ".aw"
-                / "records"
-                / "backlog"
-                / "graduated"
-                / "20261012-0001-01-bklg01-test-item.bklg.md"
+            rb = RecordBuilder(repo)
+            item_file = rb.backlog(
+                id6="bklg01",
+                status="graduated",
+                set="bklg01",
+                order=1,
+                when="2026-10-12",
+                slug="test-item",
+                priority="medium",
+                work_kind="followup",
+                summary="Test item 01",
+                history=["- 2026-10-12 graduated (test): graduated."],
             )
-            item_file.write_text(
-                RecordBuilder().backlog(
-                    id6="bklg01",
-                    status="graduated",
-                    set="bklg01",
-                    priority="medium",
-                    work_kind="followup",
-                    summary="Test item 01",
-                    history=["- 2026-10-12 graduated (test): graduated."],
-                    text_only=True,
-                ),
-                encoding="utf-8",
+            plan_file = rb.plan(
+                title="Test plan 01",
+                id6="plan01",
+                status="executed",
+                disposition="executed",
+                set="set01",
+                order=1,
+                when="2026-10-12",
+                slug="test-plan",
+                from_backlog="bklg01",
+                approval="2026-10-12, human: approved",
+                readiness="go-pending-approval",
+                history=["- 2026-10-12 executed (test): done."],
             )
-            plan_file = (
-                repo
-                / ".aw"
-                / "records"
-                / "plans"
-                / "executed"
-                / "20261012-set01-01-plan01-test-plan.ipd.md"
+            rb.spec(
+                title="Test spec 01",
+                id6="spec01",
+                status="implemented",
+                set="spec01",
+                order=1,
+                when="2026-10-12",
+                slug="test-spec",
+                from_backlog="bklg01",
+                history=["- 2026-10-12 implemented (test): done."],
             )
-            plan_file.write_text(
-                RecordBuilder().plan(
-                    title="Test plan 01",
-                    id6="plan01",
-                    status="executed",
-                    set="set01",
-                    from_backlog="bklg01",
-                    history=["- 2026-10-12 executed (test): done."],
-                    text_only=True,
-                ),
-                encoding="utf-8",
-            )
-            spec_file = (
-                repo
-                / ".aw"
-                / "records"
-                / "specs"
-                / "implemented"
-                / "20261012-spec01-01-spec01-test-spec.spec.md"
-            )
-            spec_file.write_text(
-                RecordBuilder().spec(
-                    title="Test spec 01",
-                    id6="spec01",
-                    status="implemented",
-                    from_backlog="bklg01",
-                    history=["- 2026-10-12 implemented (test): done."],
-                    text_only=True,
-                ),
-                encoding="utf-8",
-            )
+            assert isinstance(item_file, Path) and isinstance(plan_file, Path)
 
             warnings = check_engine.graduated_closable_warnings(repo)
             self.assertEqual(len(warnings), 1)
@@ -196,65 +161,43 @@ class TestGraduatedClosableWarning(unittest.TestCase):
         """Case 2: same with spec approved -> zero warnings."""
         with TemporaryDirectory() as tmp:
             repo = _create_minimal_repo(Path(tmp))
-            item_file = (
-                repo
-                / ".aw"
-                / "records"
-                / "backlog"
-                / "graduated"
-                / "20261012-0001-01-bklg01-test-item.bklg.md"
+            rb = RecordBuilder(repo)
+            rb.backlog(
+                id6="bklg01",
+                status="graduated",
+                set="bklg01",
+                order=1,
+                when="2026-10-12",
+                slug="test-item",
+                priority="medium",
+                work_kind="followup",
+                summary="Test item 01",
+                history=["- 2026-10-12 graduated (test): graduated."],
             )
-            item_file.write_text(
-                RecordBuilder().backlog(
-                    id6="bklg01",
-                    status="graduated",
-                    set="bklg01",
-                    priority="medium",
-                    work_kind="followup",
-                    summary="Test item 01",
-                    history=["- 2026-10-12 graduated (test): graduated."],
-                    text_only=True,
-                ),
-                encoding="utf-8",
+            rb.plan(
+                title="Test plan 01",
+                id6="plan01",
+                status="executed",
+                disposition="executed",
+                set="set01",
+                order=1,
+                when="2026-10-12",
+                slug="test-plan",
+                from_backlog="bklg01",
+                approval="2026-10-12, human: approved",
+                readiness="go-pending-approval",
+                history=["- 2026-10-12 executed (test): done."],
             )
-            plan_file = (
-                repo
-                / ".aw"
-                / "records"
-                / "plans"
-                / "executed"
-                / "20261012-set01-01-plan01-test-plan.ipd.md"
-            )
-            plan_file.write_text(
-                RecordBuilder().plan(
-                    title="Test plan 01",
-                    id6="plan01",
-                    status="executed",
-                    set="set01",
-                    from_backlog="bklg01",
-                    history=["- 2026-10-12 executed (test): done."],
-                    text_only=True,
-                ),
-                encoding="utf-8",
-            )
-            spec_file = (
-                repo
-                / ".aw"
-                / "records"
-                / "specs"
-                / "approved"
-                / "20261012-spec01-01-spec01-test-spec.spec.md"
-            )
-            spec_file.write_text(
-                RecordBuilder().spec(
-                    title="Test spec 01",
-                    id6="spec01",
-                    status="approved",
-                    from_backlog="bklg01",
-                    history=["- 2026-10-12 approved (test): approved."],
-                    text_only=True,
-                ),
-                encoding="utf-8",
+            rb.spec(
+                title="Test spec 01",
+                id6="spec01",
+                status="approved",
+                set="spec01",
+                order=1,
+                when="2026-10-12",
+                slug="test-spec",
+                from_backlog="bklg01",
+                history=["- 2026-10-12 approved (test): approved."],
             )
 
             warnings = check_engine.graduated_closable_warnings(repo)
@@ -264,46 +207,32 @@ class TestGraduatedClosableWarning(unittest.TestCase):
         """Case 3: graduated item with pending plan -> zero warnings."""
         with TemporaryDirectory() as tmp:
             repo = _create_minimal_repo(Path(tmp))
-            item_file = (
-                repo
-                / ".aw"
-                / "records"
-                / "backlog"
-                / "graduated"
-                / "20261012-0001-01-bklg01-test-item.bklg.md"
+            rb = RecordBuilder(repo)
+            rb.backlog(
+                id6="bklg01",
+                status="graduated",
+                set="bklg01",
+                order=1,
+                when="2026-10-12",
+                slug="test-item",
+                priority="medium",
+                work_kind="followup",
+                summary="Test item 01",
+                history=["- 2026-10-12 graduated (test): graduated."],
             )
-            item_file.write_text(
-                RecordBuilder().backlog(
-                    id6="bklg01",
-                    status="graduated",
-                    set="bklg01",
-                    priority="medium",
-                    work_kind="followup",
-                    summary="Test item 01",
-                    history=["- 2026-10-12 graduated (test): graduated."],
-                    text_only=True,
-                ),
-                encoding="utf-8",
-            )
-            plan_file = (
-                repo
-                / ".aw"
-                / "records"
-                / "plans"
-                / "pending"
-                / "20261012-set01-01-plan01-test-plan.ipd.md"
-            )
-            plan_file.write_text(
-                RecordBuilder().plan(
-                    title="Test plan 01",
-                    id6="plan01",
-                    status="approved",
-                    set="set01",
-                    from_backlog="bklg01",
-                    history=["- 2026-10-12 approved (test): approved."],
-                    text_only=True,
-                ),
-                encoding="utf-8",
+            rb.plan(
+                title="Test plan 01",
+                id6="plan01",
+                status="approved",
+                disposition="pending",
+                set="set01",
+                order=1,
+                when="2026-10-12",
+                slug="test-plan",
+                from_backlog="bklg01",
+                approval="2026-10-12, human: approved",
+                readiness="go-pending-approval",
+                history=["- 2026-10-12 approved (test): approved."],
             )
 
             warnings = check_engine.graduated_closable_warnings(repo)
@@ -313,47 +242,34 @@ class TestGraduatedClosableWarning(unittest.TestCase):
         """Case 4: graduated IPD-only item whose plan is executed -> one warning."""
         with TemporaryDirectory() as tmp:
             repo = _create_minimal_repo(Path(tmp))
-            item_file = (
-                repo
-                / ".aw"
-                / "records"
-                / "backlog"
-                / "graduated"
-                / "20261012-0001-01-bklg01-test-item.bklg.md"
+            rb = RecordBuilder(repo)
+            item_file = rb.backlog(
+                id6="bklg01",
+                status="graduated",
+                set="bklg01",
+                order=1,
+                when="2026-10-12",
+                slug="test-item",
+                priority="medium",
+                work_kind="followup",
+                summary="Test item 01",
+                history=["- 2026-10-12 graduated (test): graduated."],
             )
-            item_file.write_text(
-                RecordBuilder().backlog(
-                    id6="bklg01",
-                    status="graduated",
-                    set="bklg01",
-                    priority="medium",
-                    work_kind="followup",
-                    summary="Test item 01",
-                    history=["- 2026-10-12 graduated (test): graduated."],
-                    text_only=True,
-                ),
-                encoding="utf-8",
+            rb.plan(
+                title="Test plan 01",
+                id6="plan01",
+                status="executed",
+                disposition="executed",
+                set="set01",
+                order=1,
+                when="2026-10-12",
+                slug="test-plan",
+                from_backlog="bklg01",
+                approval="2026-10-12, human: approved",
+                readiness="go-pending-approval",
+                history=["- 2026-10-12 executed (test): done."],
             )
-            plan_file = (
-                repo
-                / ".aw"
-                / "records"
-                / "plans"
-                / "executed"
-                / "20261012-set01-01-plan01-test-plan.ipd.md"
-            )
-            plan_file.write_text(
-                RecordBuilder().plan(
-                    title="Test plan 01",
-                    id6="plan01",
-                    status="executed",
-                    set="set01",
-                    from_backlog="bklg01",
-                    history=["- 2026-10-12 executed (test): done."],
-                    text_only=True,
-                ),
-                encoding="utf-8",
-            )
+            assert isinstance(item_file, Path)
 
             warnings = check_engine.graduated_closable_warnings(repo)
             self.assertEqual(len(warnings), 1)
@@ -366,87 +282,58 @@ class TestGraduatedClosableWarning(unittest.TestCase):
         """Case 5: an open item and a done item with all-terminal carriers -> zero warnings."""
         with TemporaryDirectory() as tmp:
             repo = _create_minimal_repo(Path(tmp))
-            open_item = (
-                repo
-                / ".aw"
-                / "records"
-                / "backlog"
-                / "open"
-                / "20261012-0001-01-bklg01-open-item.bklg.md"
+            rb = RecordBuilder(repo)
+            rb.backlog(
+                id6="bklg01",
+                status="open",
+                set="bklg01",
+                order=1,
+                when="2026-10-12",
+                slug="open-item",
+                priority="medium",
+                work_kind="followup",
+                summary="Open item 01",
+                history=["- 2026-10-12 open (test): open."],
             )
-            open_item.write_text(
-                RecordBuilder().backlog(
-                    id6="bklg01",
-                    status="open",
-                    set="bklg01",
-                    priority="medium",
-                    work_kind="followup",
-                    summary="Open item 01",
-                    history=["- 2026-10-12 open (test): open."],
-                    text_only=True,
-                ),
-                encoding="utf-8",
+            rb.backlog(
+                id6="bklg02",
+                status="done",
+                set="bklg02",
+                order=1,
+                when="2026-10-12",
+                slug="done-item",
+                priority="medium",
+                work_kind="followup",
+                summary="Done item 02",
+                history=["- 2026-10-12 done (test): done."],
             )
-            done_item = (
-                repo
-                / ".aw"
-                / "records"
-                / "backlog"
-                / "done"
-                / "20261012-0002-01-bklg02-done-item.bklg.md"
+            rb.plan(
+                title="Test plan 01",
+                id6="plan01",
+                status="executed",
+                disposition="executed",
+                set="set01",
+                order=1,
+                when="2026-10-12",
+                slug="test-plan",
+                from_backlog="bklg01",
+                approval="2026-10-12, human: approved",
+                readiness="go-pending-approval",
+                history=["- 2026-10-12 executed (test): done."],
             )
-            done_item.write_text(
-                RecordBuilder().backlog(
-                    id6="bklg02",
-                    status="done",
-                    set="bklg02",
-                    priority="medium",
-                    work_kind="followup",
-                    summary="Done item 02",
-                    history=["- 2026-10-12 done (test): done."],
-                    text_only=True,
-                ),
-                encoding="utf-8",
-            )
-            plan1 = (
-                repo
-                / ".aw"
-                / "records"
-                / "plans"
-                / "executed"
-                / "20261012-set01-01-plan01-test-plan.ipd.md"
-            )
-            plan1.write_text(
-                RecordBuilder().plan(
-                    title="Test plan 01",
-                    id6="plan01",
-                    status="executed",
-                    set="set01",
-                    from_backlog="bklg01",
-                    history=["- 2026-10-12 executed (test): done."],
-                    text_only=True,
-                ),
-                encoding="utf-8",
-            )
-            plan2 = (
-                repo
-                / ".aw"
-                / "records"
-                / "plans"
-                / "executed"
-                / "20261012-set02-01-plan02-test-plan.ipd.md"
-            )
-            plan2.write_text(
-                RecordBuilder().plan(
-                    title="Test plan 02",
-                    id6="plan02",
-                    status="executed",
-                    set="set02",
-                    from_backlog="bklg02",
-                    history=["- 2026-10-12 executed (test): done."],
-                    text_only=True,
-                ),
-                encoding="utf-8",
+            rb.plan(
+                title="Test plan 02",
+                id6="plan02",
+                status="executed",
+                disposition="executed",
+                set="set02",
+                order=1,
+                when="2026-10-12",
+                slug="test-plan",
+                from_backlog="bklg02",
+                approval="2026-10-12, human: approved",
+                readiness="go-pending-approval",
+                history=["- 2026-10-12 executed (test): done."],
             )
 
             warnings = check_engine.graduated_closable_warnings(repo)
@@ -456,26 +343,17 @@ class TestGraduatedClosableWarning(unittest.TestCase):
         """Case 6: a graduated item with no carrier -> zero warnings."""
         with TemporaryDirectory() as tmp:
             repo = _create_minimal_repo(Path(tmp))
-            item_file = (
-                repo
-                / ".aw"
-                / "records"
-                / "backlog"
-                / "graduated"
-                / "20261012-0001-01-bklg01-test-item.bklg.md"
-            )
-            item_file.write_text(
-                RecordBuilder().backlog(
-                    id6="bklg01",
-                    status="graduated",
-                    set="bklg01",
-                    priority="medium",
-                    work_kind="followup",
-                    summary="Test item 01",
-                    history=["- 2026-10-12 graduated (test): graduated."],
-                    text_only=True,
-                ),
-                encoding="utf-8",
+            RecordBuilder(repo).backlog(
+                id6="bklg01",
+                status="graduated",
+                set="bklg01",
+                order=1,
+                when="2026-10-12",
+                slug="test-item",
+                priority="medium",
+                work_kind="followup",
+                summary="Test item 01",
+                history=["- 2026-10-12 graduated (test): graduated."],
             )
 
             warnings = check_engine.graduated_closable_warnings(repo)
@@ -486,67 +364,45 @@ class TestGraduatedClosableWarning(unittest.TestCase):
         # Subcase A: Item and plan carrier share the same Blocks-Release gate
         with TemporaryDirectory() as tmp:
             repo = _create_minimal_repo(Path(tmp))
-            item_file = (
-                repo
-                / ".aw"
-                / "records"
-                / "backlog"
-                / "graduated"
-                / "20261012-0001-01-bklg01-test-item.bklg.md"
+            rb = RecordBuilder(repo)
+            rb.backlog(
+                id6="bklg01",
+                status="graduated",
+                set="bklg01",
+                order=1,
+                when="2026-10-12",
+                slug="test-item",
+                priority="medium",
+                work_kind="followup",
+                blocks_release="rel001",
+                summary="Test item 01",
+                history=["- 2026-10-12 graduated (test): graduated."],
             )
-            item_file.write_text(
-                RecordBuilder().backlog(
-                    id6="bklg01",
-                    status="graduated",
-                    set="bklg01",
-                    priority="medium",
-                    work_kind="followup",
-                    blocks_release="rel001",
-                    summary="Test item 01",
-                    history=["- 2026-10-12 graduated (test): graduated."],
-                    text_only=True,
-                ),
-                encoding="utf-8",
+            rb.plan(
+                title="Test plan 01",
+                id6="plan01",
+                status="executed",
+                disposition="executed",
+                set="set01",
+                order=1,
+                when="2026-10-12",
+                slug="test-plan",
+                blocks_release="rel001",
+                from_backlog="bklg01",
+                approval="2026-10-12, human: approved",
+                readiness="go-pending-approval",
+                history=["- 2026-10-12 executed (test): done."],
             )
-            plan_file = (
-                repo
-                / ".aw"
-                / "records"
-                / "plans"
-                / "executed"
-                / "20261012-set01-01-plan01-test-plan.ipd.md"
-            )
-            plan_file.write_text(
-                RecordBuilder().plan(
-                    title="Test plan 01",
-                    id6="plan01",
-                    status="executed",
-                    set="set01",
-                    blocks_release="rel001",
-                    from_backlog="bklg01",
-                    history=["- 2026-10-12 executed (test): done."],
-                    text_only=True,
-                ),
-                encoding="utf-8",
-            )
-            spec_file = (
-                repo
-                / ".aw"
-                / "records"
-                / "specs"
-                / "implemented"
-                / "20261012-spec01-01-spec01-test-spec.spec.md"
-            )
-            spec_file.write_text(
-                RecordBuilder().spec(
-                    title="Test spec 01",
-                    id6="spec01",
-                    status="implemented",
-                    from_backlog="bklg01",
-                    history=["- 2026-10-12 implemented (test): done."],
-                    text_only=True,
-                ),
-                encoding="utf-8",
+            rb.spec(
+                title="Test spec 01",
+                id6="spec01",
+                status="implemented",
+                set="spec01",
+                order=1,
+                when="2026-10-12",
+                slug="test-spec",
+                from_backlog="bklg01",
+                history=["- 2026-10-12 implemented (test): done."],
             )
 
             warnings = check_engine.graduated_closable_warnings(repo)
@@ -581,67 +437,45 @@ class TestGraduatedClosableWarning(unittest.TestCase):
         # Subcase B: Item and plan carrier carry DIFFERENT Blocks-Release gates
         with TemporaryDirectory() as tmp:
             repo = _create_minimal_repo(Path(tmp))
-            item_file = (
-                repo
-                / ".aw"
-                / "records"
-                / "backlog"
-                / "graduated"
-                / "20261012-0002-01-bklg02-test-item.bklg.md"
+            rb = RecordBuilder(repo)
+            rb.backlog(
+                id6="bklg02",
+                status="graduated",
+                set="bklg02",
+                order=1,
+                when="2026-10-12",
+                slug="test-item",
+                priority="medium",
+                work_kind="followup",
+                blocks_release="rel001",
+                summary="Test item 02",
+                history=["- 2026-10-12 graduated (test): graduated."],
             )
-            item_file.write_text(
-                RecordBuilder().backlog(
-                    id6="bklg02",
-                    status="graduated",
-                    set="bklg02",
-                    priority="medium",
-                    work_kind="followup",
-                    blocks_release="rel001",
-                    summary="Test item 02",
-                    history=["- 2026-10-12 graduated (test): graduated."],
-                    text_only=True,
-                ),
-                encoding="utf-8",
+            rb.plan(
+                title="Test plan 02",
+                id6="plan02",
+                status="executed",
+                disposition="executed",
+                set="set02",
+                order=1,
+                when="2026-10-12",
+                slug="test-plan",
+                blocks_release="rel002",
+                from_backlog="bklg02",
+                approval="2026-10-12, human: approved",
+                readiness="go-pending-approval",
+                history=["- 2026-10-12 executed (test): done."],
             )
-            plan_file = (
-                repo
-                / ".aw"
-                / "records"
-                / "plans"
-                / "executed"
-                / "20261012-set02-01-plan02-test-plan.ipd.md"
-            )
-            plan_file.write_text(
-                RecordBuilder().plan(
-                    title="Test plan 02",
-                    id6="plan02",
-                    status="executed",
-                    set="set02",
-                    blocks_release="rel002",
-                    from_backlog="bklg02",
-                    history=["- 2026-10-12 executed (test): done."],
-                    text_only=True,
-                ),
-                encoding="utf-8",
-            )
-            spec_file = (
-                repo
-                / ".aw"
-                / "records"
-                / "specs"
-                / "implemented"
-                / "20261012-spec02-01-spec02-test-spec.spec.md"
-            )
-            spec_file.write_text(
-                RecordBuilder().spec(
-                    title="Test spec 02",
-                    id6="spec02",
-                    status="implemented",
-                    from_backlog="bklg02",
-                    history=["- 2026-10-12 implemented (test): done."],
-                    text_only=True,
-                ),
-                encoding="utf-8",
+            rb.spec(
+                title="Test spec 02",
+                id6="spec02",
+                status="implemented",
+                set="spec02",
+                order=1,
+                when="2026-10-12",
+                slug="test-spec",
+                from_backlog="bklg02",
+                history=["- 2026-10-12 implemented (test): done."],
             )
 
             warnings = check_engine.graduated_closable_warnings(repo)
@@ -678,122 +512,84 @@ class TestGraduatedClosableWarning(unittest.TestCase):
         with TemporaryDirectory() as tmp1, TemporaryDirectory() as tmp2:
             # Case 1 repo: closable item
             repo1 = _create_minimal_repo(Path(tmp1))
-            (
-                repo1
-                / ".aw"
-                / "records"
-                / "backlog"
-                / "graduated"
-                / "20261012-0001-01-bklg01-test-item.bklg.md"
-            ).write_text(
-                RecordBuilder().backlog(
-                    id6="bklg01",
-                    status="graduated",
-                    set="bklg01",
-                    priority="medium",
-                    work_kind="followup",
-                    summary="Test item 01",
-                    history=["- 2026-10-12 graduated (test): graduated."],
-                    text_only=True,
-                ),
-                encoding="utf-8",
+            rb1 = RecordBuilder(repo1)
+            rb1.backlog(
+                id6="bklg01",
+                status="graduated",
+                set="bklg01",
+                order=1,
+                when="2026-10-12",
+                slug="test-item",
+                priority="medium",
+                work_kind="followup",
+                summary="Test item 01",
+                history=["- 2026-10-12 graduated (test): graduated."],
             )
-            (
-                repo1
-                / ".aw"
-                / "records"
-                / "plans"
-                / "executed"
-                / "20261012-set01-01-plan01-test-plan.ipd.md"
-            ).write_text(
-                RecordBuilder().plan(
-                    title="Test plan 01",
-                    id6="plan01",
-                    status="executed",
-                    set="set01",
-                    from_backlog="bklg01",
-                    history=["- 2026-10-12 executed (test): done."],
-                    text_only=True,
-                ),
-                encoding="utf-8",
+            rb1.plan(
+                title="Test plan 01",
+                id6="plan01",
+                status="executed",
+                disposition="executed",
+                set="set01",
+                order=1,
+                when="2026-10-12",
+                slug="test-plan",
+                from_backlog="bklg01",
+                approval="2026-10-12, human: approved",
+                readiness="go-pending-approval",
+                history=["- 2026-10-12 executed (test): done."],
             )
-            (
-                repo1
-                / ".aw"
-                / "records"
-                / "specs"
-                / "implemented"
-                / "20261012-spec01-01-spec01-test-spec.spec.md"
-            ).write_text(
-                RecordBuilder().spec(
-                    title="Test spec 01",
-                    id6="spec01",
-                    status="implemented",
-                    from_backlog="bklg01",
-                    history=["- 2026-10-12 implemented (test): done."],
-                    text_only=True,
-                ),
-                encoding="utf-8",
+            rb1.spec(
+                title="Test spec 01",
+                id6="spec01",
+                status="implemented",
+                set="spec01",
+                order=1,
+                when="2026-10-12",
+                slug="test-spec",
+                from_backlog="bklg01",
+                history=["- 2026-10-12 implemented (test): done."],
             )
 
             # Case 2 repo: not closable (spec approved)
             repo2 = _create_minimal_repo(Path(tmp2))
-            (
-                repo2
-                / ".aw"
-                / "records"
-                / "backlog"
-                / "graduated"
-                / "20261012-0001-01-bklg01-test-item.bklg.md"
-            ).write_text(
-                RecordBuilder().backlog(
-                    id6="bklg01",
-                    status="graduated",
-                    set="bklg01",
-                    priority="medium",
-                    work_kind="followup",
-                    summary="Test item 01",
-                    history=["- 2026-10-12 graduated (test): graduated."],
-                    text_only=True,
-                ),
-                encoding="utf-8",
+            rb2 = RecordBuilder(repo2)
+            rb2.backlog(
+                id6="bklg01",
+                status="graduated",
+                set="bklg01",
+                order=1,
+                when="2026-10-12",
+                slug="test-item",
+                priority="medium",
+                work_kind="followup",
+                summary="Test item 01",
+                history=["- 2026-10-12 graduated (test): graduated."],
             )
-            (
-                repo2
-                / ".aw"
-                / "records"
-                / "plans"
-                / "executed"
-                / "20261012-set01-01-plan01-test-plan.ipd.md"
-            ).write_text(
-                RecordBuilder().plan(
-                    title="Test plan 01",
-                    id6="plan01",
-                    status="executed",
-                    set="set01",
-                    from_backlog="bklg01",
-                    history=["- 2026-10-12 executed (test): done."],
-                    text_only=True,
-                ),
-                encoding="utf-8",
+            rb2.plan(
+                title="Test plan 01",
+                id6="plan01",
+                status="executed",
+                disposition="executed",
+                set="set01",
+                order=1,
+                when="2026-10-12",
+                slug="test-plan",
+                from_backlog="bklg01",
+                approval="2026-10-12, human: approved",
+                readiness="go-pending-approval",
+                history=["- 2026-10-12 executed (test): done."],
             )
-            (
-                repo2
-                / ".aw"
-                / "records"
-                / "specs"
-                / "approved"
-                / "20261012-spec01-01-spec01-test-spec.spec.md"
-            ).write_text(
-                RecordBuilder().spec(
-                    title="Test spec 01",
-                    id6="spec01",
-                    status="approved",
-                    from_backlog="bklg01",
-                    history=["- 2026-10-12 approved (test): approved."],
-                    text_only=True,
-                ),
-                encoding="utf-8",
+            rb2.spec(
+                title="Test spec 01",
+                id6="spec01",
+                status="approved",
+                set="spec01",
+                order=1,
+                when="2026-10-12",
+                slug="test-spec",
+                from_backlog="bklg01",
+                history=["- 2026-10-12 approved (test): approved."],
             )
 
             # Drive human board on case 1

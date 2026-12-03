@@ -1,10 +1,9 @@
+---
+subject: zub5f1
+subject_type: ipd
+---
+<!-- aw-managed: review metadata lives in .aw/records/meta/zub5f1.jsonl; use aw show zub5f1; agents read .aw/AGENT_QUICKSTART.md -->
 # Review: unverifiable-ok aggregate neutrality within its two spec constraints
-
-- Subject-Id: zub5f1
-- Subject-Type: ipd
-- Reviewed-At: 2026-09-04
-- Reviewer: opencode its_direct/pt3-claude-opus-5-1m-us
-- Verdict: APPROVE WITH REVISIONS APPLIED
 
 ## Round 1
 

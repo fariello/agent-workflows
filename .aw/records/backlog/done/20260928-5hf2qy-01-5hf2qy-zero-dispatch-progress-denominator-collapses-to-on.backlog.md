@@ -1,17 +1,8 @@
-- Id: 5hf2qy
-- Status: done
-- Graduated-To: 5hf2qy
-- Blocks-Release: next
-- Set: 5hf2qy
-- Priority: low
-- Work-Kind: bug
-- Summary: The progress denominator reads 0/1 for a zero-dispatch queue of 8 matched items
-
-## Workflow history
-- 2026-09-30 set (aw backlog): closed by aw oc run: IPD 35mjqc executed (every IPD carrier is executed and this run executed .aw/records/plans/executed/20260929-5hf2qy-01-35mjqc-display-the-matched-artifact-count-in-the-progress-denominat.ipd.md); evidence .aw/records/plans/executed/20260929-5hf2qy-01-35mjqc-display-the-matched-artifact-count-in-the-progress-denominat.ipd.md
-- 2026-09-29 set (aw backlog): graduated by run run-20260929T021205Z-3914774: 35mjqc
-- 2026-09-28 created (aw backlog): Found while authoring plan 4po0sc from backlog b7oicl; measured at HEAD b26cced3.
-
+---
+id: 5hf2qy
+status: done
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/5hf2qy.jsonl; use `aw show 5hf2qy`; agents read .aw/AGENT_QUICKSTART.md -->
 Measured 2026-09-28 at HEAD `b26cced3` while authoring plan `4po0sc` (from backlog `b7oicl`).
 
 Rendering the real `render_stream.render_run_summary_table` with EIGHT matched `reviewed`/zero-attempt
@@ -41,3 +32,7 @@ fraction; or render the fraction as `0/8` with an explicit "none dispatchable" n
 bar entirely for a zero-dispatch run and let the disposition summary carry the count. The choice is a
 judgement about what the fraction MEANS (work this run can do, versus artifacts it matched), which is
 why this is filed rather than decided here.
+
+## Summary
+
+The progress denominator reads 0/1 for a zero-dispatch queue of 8 matched items

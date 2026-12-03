@@ -1,10 +1,9 @@
+---
+subject: ju3rhs
+subject_type: ipd
+---
+<!-- aw-managed: review metadata lives in .aw/records/meta/ju3rhs.jsonl; use aw show ju3rhs; agents read .aw/AGENT_QUICKSTART.md -->
 # Review findings: plan ju3rhs
-
-- Subject-Id: ju3rhs
-- Subject-Type: ipd
-- Reviewed-At: 2026-10-02
-- Reviewer: opencode/its_direct/pt3-claude-opus-5.5-1m-us
-- Verdict: APPROVE WITH REVISIONS APPLIED
 
 ## Round 1
 

@@ -1,10 +1,9 @@
+---
+subject: 9wcei0
+subject_type: ipd
+---
+<!-- aw-managed: review metadata lives in .aw/records/meta/9wcei0.jsonl; use aw show 9wcei0; agents read .aw/AGENT_QUICKSTART.md -->
 # Review: Stamp the scaffold's draft history record from the UTC clock
-
-- Subject-Id: 9wcei0
-- Subject-Type: ipd
-- Reviewed-At: 2026-10-02
-- Reviewer: opencode its_direct/pt3-claude-opus-5.5-1m-us
-- Verdict: REVIEWED - OPEN QUESTIONS
 
 ## Round 1
 

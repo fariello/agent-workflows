@@ -924,64 +924,64 @@ class _DynamicRepoFixture(unittest.TestCase):
         self._tmp = tempfile.TemporaryDirectory()
         self.root = Path(self._tmp.name)
         rec = self.root / ".aw" / "records"
+        rb = RecordBuilder(self.root)
 
         # Two ACTIVE plans (pending) in Set `tabcomp`, one TERMINAL plan (executed) that MUST be
         # excluded by the active-disposition scan-scoping (latency budget).
-        _write(
-            rec / "plans" / "pending" / "20260828-tabcomp-02-4f1j25-child-two.ipd.md",
-            RecordBuilder().plan(
-                title="two",
-                id6="4f1j25",
-                status="approved",
-                set="tabcomp (tabs)",
-                body="## Goal\n\nx",
-                text_only=True,
-            ),
+        rb.plan(
+            title="two",
+            when="2026-08-28",
+            slug="child-two",
+            order=2,
+            id6="4f1j25",
+            status="approved",
+            set="tabcomp (tabs)",
+            body="## Goal\n\nx",
         )
-        _write(
-            rec / "plans" / "pending" / "20260828-tabcomp-01-bja8og-child-one.ipd.md",
-            RecordBuilder().plan(
-                title="one",
-                id6="bja8og",
-                status="to-review",
-                set="tabcomp (tabs)",
-                body="## Goal\n\nx",
-                text_only=True,
-            ),
+        rb.plan(
+            title="one",
+            when="2026-08-28",
+            slug="child-one",
+            order=1,
+            id6="bja8og",
+            status="to-review",
+            set="tabcomp (tabs)",
+            body="## Goal\n\nx",
         )
-        _write(
-            rec / "plans" / "executed" / "20260101-oldset-01-ffffff-terminal.ipd.md",
-            RecordBuilder().plan(
-                title="old",
-                id6="ffffff",
-                status="executed",
-                set="oldset",
-                body="## Goal\n\nx",
-                text_only=True,
-            ),
+        rb.plan(
+            title="old",
+            when="2026-01-01",
+            slug="terminal",
+            order=1,
+            id6="ffffff",
+            status="executed",
+            disposition="executed",
+            set="oldset",
+            body="## Goal\n\nx",
         )
         # A spec and a backlog item, each with a KNOWN id6.
-        _write(
-            rec / "specs" / "20260828-abc123-01-abc123-a-spec.spec.md",
-            RecordBuilder().spec(id6="abc123", status="draft", text_only=True),
+        rb.spec(
+            id6="abc123",
+            when="2026-08-28",
+            slug="a-spec",
+            status="draft",
         )
-        _write(
-            rec / "backlog" / "open" / "20260828-def456-01-def456-a-task.md",
-            RecordBuilder().backlog(
-                id6="def456", status="open", summary="x", text_only=True
-            ),
+        rb.backlog(
+            id6="def456",
+            when="2026-08-28",
+            slug="a-task",
+            status="open",
+            summary="x",
         )
         # A single PLANNED release record with a KNOWN id6 + version, so `aw releases show`
         # completion (IPD w0ln4q E-04) resolves stably and `next` is offered.
-        _write(
-            rec / "releases" / "20260828-rel111-01-rel111-7-0-0.release.md",
-            RecordBuilder().release(
-                version="7.0.0",
-                id6="rel111",
-                status="planned",
-                summary="the completable one",
-                text_only=True,
-            ),
+        rb.release(
+            version="7.0.0",
+            when="2026-08-28",
+            slug="7-0-0",
+            id6="rel111",
+            status="planned",
+            summary="the completable one",
         )
         # A run directory.
         (rec / "runs" / "run-20260829T000000Z-1").mkdir(parents=True)

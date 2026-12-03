@@ -255,25 +255,37 @@ class ReviewEvidenceAndDispositionTests(unittest.TestCase):
             )
             subprocess.run(["git", "config", "user.name", "Test"], cwd=repo, check=True)
             (repo / "README").write_text("test\n", encoding="utf-8")
-            subprocess.run(["git", "add", "README"], cwd=repo, check=True)
+            (repo / ".gitignore").write_text(".aw/state/\n", encoding="utf-8")
+            subprocess.run(["git", "add", "README", ".gitignore"], cwd=repo, check=True)
             subprocess.run(["git", "commit", "-qm", "base"], cwd=repo, check=True)
 
-            plans_dir = repo / ".aw" / "records" / "plans" / "pending"
-            plans_dir.mkdir(parents=True)
+            from agent_workflows.migrations import chain as _chain
+
+            _chain.write_metadata_schema(repo, 2)
+            rb = RecordBuilder(repo)
 
             # Plan 1: to-review
-            p_toreview = plans_dir / "20260928-demo-01-rev001-test.ipd.md"
-            p_toreview.write_text(
-                RecordBuilder().plan(id6="rev001", status="to-review", text_only=True),
-                encoding="utf-8",
+            p_toreview = rb.plan(
+                id6="rev001",
+                when="2026-09-28",
+                set="demo",
+                order=1,
+                slug="test",
+                status="to-review",
             )
+            assert isinstance(p_toreview, Path)
 
             # Plan 2: approved
-            p_approved = plans_dir / "20260928-demo-02-rev002-test.ipd.md"
-            p_approved.write_text(
-                RecordBuilder().plan(id6="rev002", status="approved", text_only=True),
-                encoding="utf-8",
+            p_approved = rb.plan(
+                id6="rev002",
+                when="2026-09-28",
+                set="demo",
+                order=2,
+                slug="test",
+                status="approved",
+                readiness="go-pending-approval",
             )
+            assert isinstance(p_approved, Path)
 
             # Commit the plans so working tree is clean for zero-output test
             subprocess.run(["git", "add", ".aw"], cwd=repo, check=True)
@@ -325,16 +337,29 @@ class ReviewEvidenceAndDispositionTests(unittest.TestCase):
             )
 
             # Completed review of rev001 (Status: reviewed + Readiness + .review.md) passes.
+            from agent_workflows import artifact_meta as _am
             from agent_workflows import review_findings as _rf
 
-            p_toreview.write_text(
-                RecordBuilder().plan(
-                    id6="rev001",
-                    status="reviewed",
-                    readiness="go-pending-approval",
-                    text_only=True,
-                ),
-                encoding="utf-8",
+            _am.append(
+                "rev001",
+                [
+                    {
+                        "op": "review",
+                        "round": 1,
+                        "review_kind": "gate",
+                        "verdict": "APPROVE",
+                        "readiness": "go-pending-approval",
+                    },
+                    {
+                        "op": "transition",
+                        "from": "to-review",
+                        "to": "reviewed",
+                        "message": "/plan-review: APPROVE",
+                    },
+                ],
+                dry_run=False,
+                project_context=_am.legacy_context(repo),
+                actor={"tool": "tester"},
             )
             _rf.write_review(
                 repo

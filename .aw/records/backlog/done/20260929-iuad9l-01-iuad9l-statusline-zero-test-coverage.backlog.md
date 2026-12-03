@@ -1,16 +1,8 @@
-- Id: iuad9l
-- Status: done
-- Graduated-To: statuscov
-- Set: iuad9l
-- Priority: medium
-- Work-Kind: followup
-- Summary: The statusline box renderer has zero test coverage of any kind
-
-## Workflow history
-- 2026-10-01 done (aw backlog): closed by aw agy run: IPD mzrr7x executed (every IPD carrier is executed and this run executed .aw/records/plans/executed/20260930-statuscov-01-mzrr7x-honor-the-ascii-single-byte-guarantee-in-the-runner-statusli.ipd.md); evidence .aw/records/plans/executed/20260930-statuscov-01-mzrr7x-honor-the-ascii-single-byte-guarantee-in-the-runner-statusli.ipd.md
-- 2026-09-30 set (aw backlog): graduated by run run-20260930T053024Z-3198670: 6tjq2j, mzrr7x
-- 2026-09-29 created (aw backlog): Filed at review of plan it6tpj (/plan-review), discharging a Deferred row that instructed the executor to file it.
-
+---
+id: iuad9l
+status: done
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/iuad9l.jsonl; use `aw show iuad9l`; agents read .aw/AGENT_QUICKSTART.md -->
 `render_stream.format_statusline_lines` renders the runner's live 4-line statusline box and NO TEST IN
 THE TREE EXERCISES IT.
 
@@ -52,3 +44,7 @@ removed. Reuse the case matrix `it6tpj` establishes rather than inventing a seco
 
 EVIDENCE TRAIL: plan `it6tpj` findings F-03 (the deletion) and F-08 (the total coverage hole), and its
 Deferred row "RESTORING THE BROADER tests/test_render_stream.py COVERAGE".
+
+## Summary
+
+The statusline box renderer has zero test coverage of any kind

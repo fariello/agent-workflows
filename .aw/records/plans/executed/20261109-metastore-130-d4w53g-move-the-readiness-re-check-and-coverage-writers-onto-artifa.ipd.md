@@ -1,35 +1,19 @@
+---
+id: d4w53g
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/d4w53g.jsonl; use `aw show d4w53g`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Move the readiness re-check and coverage writers onto artifact_meta
-
-- Date: 2026-11-09
-- Kind: child
-- Concern: Spec `4sd62s` 4.4 requires the readiness re-check to write one gate `review` event and the coverage record to write one `op: coverage` event so `readiness` and `coverage` are written only by their owning events (`4sd62s` AC-15, AC-14a). Measured at `3d0ddb845`: 61 history lines contain `readiness re-check` and 39 plans carry `- Coverage:` (`xexn45` F-06). Split 2026-11-09 from `8q27jt` (itself split from `xexn45`) so each item names one writer.
-- Scope: Move `agent_workflows/plan_readiness.py::recheck_readiness` (`8q27jt` E-01) and `agent_workflows/coverage_record.py::write` (`8q27jt` E-02) onto `agent_workflows/artifact_meta.py::append`, decouple `- Coverage-Checked:` model attribution from `LegacyRender.actor_label` in `agent_workflows/artifact_meta.py`, and create `tests/test_writers_obligations.py` with the `4sd62s` AC-15 (1)-(3) and AC-14a (1)-(2) readiness and coverage refusal cases, which `xexn45` E-13 extends. EXCLUDES: finalize scope fields (`9qhtrc`, `1dvb08`), retirement (`8q27jt`), and the `status_set` engine (`2xwb9b`).
-- Scope-Paths: agent_workflows/plan_readiness.py, agent_workflows/readiness_recheck.py, agent_workflows/coverage_record.py, agent_workflows/artifact_meta.py, tests/test_writers_obligations.py, .aw/records/plans/pending/20261109-metastore-130-d4w53g-move-the-readiness-re-check-and-coverage-writers-onto-artifa.ipd.md
-- Scope-Exceeded: tests/test_review_record_classifier.py (Add missing tester actor token to TestTerminalDispositionRefusal fixture history lines so E-02 fail-closed K2 verdict check parses them as review records)
-- Item-Dependencies: executed:tve77h, executed:2xwb9b, executed:7yr827
-- Status: executed
-- Readiness: go-pending-approval
-- Review-Depth: complex
-- From-Spec: 4sd62s
-- Work-Kind: feature
-- Priority: high
-- Blocks-Release: next
-- Set: metastore
-- Order: 130
-- Highest E allocated: 04
-- Author: opencode its_direct/pt3-claude-opus-5.5-1m-us
-- Id: d4w53g
 
 > Write and proofread this plan per the technical writing standard, `.aw/system/workflows/technical-writing/technical-writing.md` (`.agents/workflows/technical-writing/technical-writing.md` in a legacy-layout install), including requirement 12 (diagrams).
 
-## Workflow history
-- 2026-11-17 executed (aw agy run model=Gemini-4-Hydrogen-High): aw agy run self-finalize: d4w53g verified (set metastore, attempt 1). [Scope reconciliation - out-of-scope tests/test_review_record_classifier.py: Add missing (tester) actor token to TestTerminalDispositionRefusal fixture history lines so E-02 fail-closed K2 verdict check parses them as review records; in-scope-unmodified agent_workflows/readiness_recheck.py: declared-but-unmodified (auto-acknowledged by aw agy run)]
-- 2026-11-16 approved (aw set): status set to approved
+## Concern
 
-- 2026-11-13 reviewed (aw set): APPROVE WITH REVISIONS APPLIED; PR-001..PR-006 FIXED
-- 2026-11-13 /plan-review (antigravity/gemini): APPROVE WITH REVISIONS APPLIED; PR-001..PR-006 FIXED; review record .aw/records/reviews/20261109-metastore-130-d4w53g-move-the-readiness-re-check-and-coverage-writers-onto-artifa.review.md
-- 2026-11-09 to-review (opencode its_direct/pt3-claude-opus-5.5-1m-us): split from 8q27jt (round 3, research nj8zdp guidance).
-- 2026-11-09 draft (opencode its_direct/pt3-claude-opus-5.5-1m-us): created.
+Spec `4sd62s` 4.4 requires the readiness re-check to write one gate `review` event and the coverage record to write one `op: coverage` event so `readiness` and `coverage` are written only by their owning events (`4sd62s` AC-15, AC-14a). Measured at `3d0ddb845`: 61 history lines contain `readiness re-check` and 39 plans carry `- Coverage:` (`xexn45` F-06). Split 2026-11-09 from `8q27jt` (itself split from `xexn45`) so each item names one writer.
+
+## Scope
+
+Move `agent_workflows/plan_readiness.py::recheck_readiness` (`8q27jt` E-01) and `agent_workflows/coverage_record.py::write` (`8q27jt` E-02) onto `agent_workflows/artifact_meta.py::append`, decouple `- Coverage-Checked:` model attribution from `LegacyRender.actor_label` in `agent_workflows/artifact_meta.py`, and create `tests/test_writers_obligations.py` with the `4sd62s` AC-15 (1)-(3) and AC-14a (1)-(2) readiness and coverage refusal cases, which `xexn45` E-13 extends. EXCLUDES: finalize scope fields (`9qhtrc`, `1dvb08`), retirement (`8q27jt`), and the `status_set` engine (`2xwb9b`).
 
 ## Goal
 

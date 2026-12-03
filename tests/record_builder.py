@@ -1,27 +1,37 @@
-"""Shared legacy-format test record builder routed through ``artifact_meta``.
+"""Shared log-format test record builder routed through ``artifact_meta``.
 
 All tracked test fixtures for the 8 governed record types are built through
 ``RecordBuilder`` rather than inline header strings. Every write goes through
-``artifact_meta`` (or ``review_findings`` for ``review``), validates fields,
-status values, IDs, and placement rules before writing, uses deterministic
-dates (``DEFAULT_WHEN = "2026-08-24"``), and enforces ``RECORD_FORMAT == "legacy"``.
+``artifact_meta.create`` / ``artifact_meta.append`` (and ``artifact_meta.render_review_mirror``
+plus subject-log ``op: "review"`` events for ``review`` per spec ``4sd62s`` Section 4.1a),
+validates fields, status values, IDs, and placement rules before writing, uses deterministic
+dates (``DEFAULT_WHEN = "2026-08-24"``), and enforces ``RECORD_FORMAT == "log"``.
 
-Golden baseline provenance (``j6o96i`` E-13 / V-16):
-``tests/fixtures/record_builder/ready_plan_text_golden.json`` was generated
-before modifying ``tests/support.py`` or adding this module by executing::
+Contract for ``text_only`` and ``raw_fields`` (IPD ``89mtbl`` F-02):
+- ``text_only=True`` returns the rendered in-file text from
+  ``artifact_meta.create(..., dry_run=True)["text"]`` (in-file mirror, managed banner,
+  and Markdown body) without touching the repository; intended for in-memory readers
+  (``artifact_meta.read_text``, ``ipd_lint.lint_text`` with companion ``State``).
+- Any caller that writes a record to disk must call ``RecordBuilder(repo).<method>(...)``
+  without ``text_only`` (or ``RecordBuilder(repo).materialize(...)``) so the companion
+  ``meta/<id6>.jsonl`` log is created alongside the file.
+- ``raw_fields`` injects negative-input or unvalidated metadata overrides without calling
+  removed legacy bullet writers: in disk mode (``text_only=False``) it mutates mirror keys
+  on disk, handles ``Concern``/``Scope`` body sections on IPDs, and patches event 1 in
+  ``meta/<id6>.jsonl``; in ``text_only=True`` mode it mutates the in-file mirror/body text.
 
-    python3 -m pytest -o addopts="" -m "" -n 0 <16 ready_plan_text caller test modules>
-
-with ``tests.support.ready_plan_text`` instrumented to record unique normalized
-keyword argument dictionaries and their returned strings, producing 64 distinct
-golden parameter sets checked byte-for-byte after the ``ready_plan_text``
-delegation change.
+Golden baseline provenance (``j6o96i`` E-13 / V-16, regenerated for log format in ``89mtbl``):
+``tests/fixtures/record_builder/ready_plan_text_golden.json`` stores 64 distinct
+``tests.support.ready_plan_text`` parameter sets checked byte-for-byte.
 """
 
 from __future__ import annotations
 
+import atexit as _atexit
 import datetime as _dt
 import re as _re
+import shutil as _shutil
+import tempfile as _tempfile
 from collections.abc import Sequence
 from pathlib import Path
 from typing import Any
@@ -62,8 +72,11 @@ from agent_workflows import (
 from agent_workflows import (
     review_findings as _review_findings,
 )
+from agent_workflows.migrations import (
+    m0001_convert as _m0001_convert,
+)
 
-RECORD_FORMAT = "legacy"
+RECORD_FORMAT = "log"
 DEFAULT_WHEN = "2026-08-24"
 DEFAULT_PRIORITY = "medium"
 DEFAULT_WORK_KIND = "chore"
@@ -80,6 +93,8 @@ _PLURAL_FOR_TYPE: dict[str, str] = {
     "walkthrough": "walkthroughs",
     "review": "reviews",
 }
+
+_TYPE_FOR_PLURAL: dict[str, str] = {v: k for k, v in _PLURAL_FOR_TYPE.items()}
 
 _FACET_FOR_TYPE: dict[str, str] = {
     "ipd": "ipd",
@@ -99,68 +114,59 @@ _VALID_STATUSES: dict[str, frozenset[str]] = {
     "prompt": frozenset(_attention._PROMPTS_MAP.keys()),
 }
 
-_BULLET_LABELS: dict[str, str] = {
-    **_meta._LEGACY_BULLET_LABEL,
-    "id": "Id",
-    "status": "Status",
-    "work_kind": "Work-Kind",
-    "priority": "Priority",
-    "from_backlog": "From-Backlog",
-    "from_spec": "From-Spec",
-    "blocks_release": "Blocks-Release",
-    "item_dependencies": "Item-Dependencies",
-    "graduated_to": "Graduated-To",
-    "release_exempt_kind": "Release-Exempt-Kind",
-    "release_exempt_ref": "Release-Exempt-Ref",
-    "close_evidence": "Close-Evidence",
-    "implemented": "Implemented",
-}
+_REVIEW_FIELDS: frozenset[str] = frozenset(
+    (
+        "subject",
+        "subject_id",
+        "subject_type",
+        "ref",
+        "review_ref",
+        "reviewed_at",
+        "observed_day",
+        "reviewer",
+        "verdict",
+        "legacy_verdict",
+        "review_kind",
+        "readiness",
+        "review_depth",
+        "findings_summary",
+        "round",
+    )
+)
 
-_YAML_KEYS: dict[str, str] = {
-    "id": "id",
-    "created": "created",
-    "created_day": "created",
-    "set": "set",
-    "order": "order",
-    "topic": "topic",
-    "model": "model",
-    "research_kind": "kind",
-    "kind": "kind",
-    "status": "status",
-    "outcome": "outcome",
-    "summary": "summary",
-    "consumed_by": "consumed-by",
-    "priority": "priority",
-    "ace": "ace",
-    "short_description": "short-description",
-}
+_SUFFIX_TO_RECORD_TYPE: tuple[tuple[str, str], ...] = (
+    (".ipd.md", "ipd"),
+    (".spec.md", "spec"),
+    (".backlog.md", "backlog"),
+    (".release.md", "release"),
+    (".prompt.md", "prompt"),
+    (".walkthrough.md", "walkthrough"),
+    (".review.md", "review"),
+    (".research-report.md", "research"),
+    (".research-prompt.md", "research"),
+    (".findings.md", "research"),
+    (".survey.md", "research"),
+    (".comparison.md", "research"),
+)
 
-_PROMPT_KEYS: dict[str, str] = {
-    "prompt_kind": "Kind",
-    "kind": "Kind",
-    "id": "Id",
-    "set": "Set",
-    "status": "Status",
-    "created_day": "Created",
-    "author": "Author",
-    "targets": "Targets",
-    "concerns": "Concerns",
-    "results_go_to": "Results-Go-To",
-    "results": "Results",
-    "grounding": "Grounding",
-    "goal": "Goal",
-    "reviews_spec": "Reviews-Spec",
-    "basis": "Basis",
-    "relation": "Relation",
-    "short_description": "Short-Description",
-}
+_DRY_RUN_ROOT: Path | None = None
+
+
+def _get_dry_run_context() -> Any:
+    """Return a process-private ephemeral project context for ``text_only=True`` dry runs."""
+    global _DRY_RUN_ROOT
+    if _DRY_RUN_ROOT is None or not _DRY_RUN_ROOT.is_dir():
+        _DRY_RUN_ROOT = Path(_tempfile.mkdtemp(prefix="aw-rb-dryrun-"))
+        (_DRY_RUN_ROOT / ".aw" / "records").mkdir(parents=True, exist_ok=True)
+        (_DRY_RUN_ROOT / ".aw" / "state").mkdir(parents=True, exist_ok=True)
+        _atexit.register(_shutil.rmtree, _DRY_RUN_ROOT, True)
+    return _meta.legacy_context(_DRY_RUN_ROOT)
 
 
 def _require_legacy_format() -> None:
-    if RECORD_FORMAT != "legacy":
-        raise ValueError(
-            f"unsupported RECORD_FORMAT {RECORD_FORMAT!r}; expected 'legacy'"
-        )
+    """Verify ``RECORD_FORMAT`` is the active log format; refuse unknown values."""
+    if RECORD_FORMAT != "log":
+        raise ValueError(f"unsupported RECORD_FORMAT {RECORD_FORMAT!r}; expected 'log'")
 
 
 def _validate_day(when: str) -> str:
@@ -240,23 +246,6 @@ def _resolve_disposition(
     return chosen
 
 
-def _normalize_history_entry(
-    entry: str | dict[str, Any], default_day: str, default_actor: str
-) -> str:
-    if isinstance(entry, str):
-        stripped = entry.strip()
-        if not stripped:
-            return ""
-        return stripped if stripped.startswith("- ") else f"- {stripped}"
-    if isinstance(entry, dict):
-        day = entry.get("day", default_day)
-        tag = entry.get("tag") or entry.get("status") or "note"
-        actor = entry.get("actor", default_actor)
-        msg = entry.get("message") if "message" in entry else entry.get("note", "")
-        return f"- {day} {tag} ({actor}): {msg}".rstrip()
-    raise TypeError(f"history entry must be str or dict, got {type(entry).__name__}")
-
-
 def _replace_section(text: str, heading_pattern: str, new_body_lines: list[str]) -> str:
     lines = text.splitlines()
     heading_re = _re.compile(heading_pattern)
@@ -284,52 +273,26 @@ def _replace_section(text: str, heading_pattern: str, new_body_lines: list[str])
     return "\n".join(updated).rstrip("\n") + "\n"
 
 
-def _apply_history(
-    text: str,
-    history: Sequence[str | dict[str, Any]] | None,
-    *,
-    default_day: str,
-    default_actor: str,
-) -> str:
-    if history is None:
-        return text
-    entries = [
-        line
-        for line in (
-            _normalize_history_entry(item, default_day, default_actor)
-            for item in history
-        )
-        if line
-    ]
-    if _re.search(r"(?m)^## Workflow history\s*$", text):
-        return _replace_section(text, r"^## Workflow history\s*$", entries)
-    suffix = "## Workflow history\n"
-    if entries:
-        suffix += "\n" + "\n".join(entries) + "\n"
-    return text.rstrip("\n") + "\n\n" + suffix
-
-
-def _apply_plan_body(text: str, body: str | None) -> str:
+def _apply_plan_body(skeleton: str, body: str | None) -> str:
+    """Replace the post-header body of a log-format plan skeleton with ``body``."""
     if body is None:
-        return text
-    lines = text.splitlines()
-    hist_idx: int | None = None
+        return skeleton
+    cleaned = body.strip("\n")
+    if cleaned.startswith("# "):
+        return cleaned + "\n"
+    lines = skeleton.splitlines()
+    goal_idx: int | None = None
     for idx, line in enumerate(lines):
-        if line.strip() == "## Workflow history":
-            hist_idx = idx
+        if line.strip().startswith("## "):
+            goal_idx = idx
             break
-    if hist_idx is None:
-        return text.rstrip("\n") + "\n\n" + body.lstrip("\n").rstrip("\n") + "\n"
-    end_hist = len(lines)
-    for idx in range(hist_idx + 1, len(lines)):
-        if lines[idx].startswith("## "):
-            end_hist = idx
-            break
-    head = "\n".join(lines[:end_hist]).rstrip("\n")
-    cleaned_body = body.strip("\n")
-    if not cleaned_body:
+    if goal_idx is None:
+        head = skeleton.rstrip("\n")
+    else:
+        head = "\n".join(lines[:goal_idx]).rstrip("\n")
+    if not cleaned:
         return head + "\n"
-    return head + "\n\n" + cleaned_body + "\n"
+    return head + "\n\n" + cleaned + "\n"
 
 
 def _apply_open_questions(
@@ -353,31 +316,65 @@ def _apply_open_questions(
     return text.rstrip("\n") + "\n\n## Open questions\n\n" + "\n".join(oq_lines) + "\n"
 
 
-def _insert_unknown_bullet(text: str, label: str, value: str) -> str:
-    region = _meta.metadata_region(text)
-    rest = text[len(region) :]
-    new_line = f"- {label}: {value}\n"
-    anchor = _re.search(r"(?m)^-\s*(?:Status|Id):[^\n]*(?:\n|$)", region)
-    if anchor:
-        idx = anchor.end()
-        if not anchor.group(0).endswith("\n"):
-            return region[:idx] + "\n" + new_line + region[idx:] + rest
-        return region[:idx] + new_line + region[idx:] + rest
-    heading = _re.search(r"(?m)^# [^\n]*\n", region)
-    if heading:
-        idx = heading.end()
-        return region[:idx] + "\n" + new_line + region[idx:] + rest
-    return new_line + text
+def _upsert_body_section_before_goal(text: str, heading: str, value: str | None) -> str:
+    """Insert, replace, or remove a ``## <heading>`` section ahead of ``## Goal``."""
+    pat = rf"^##\s+{_re.escape(heading)}\s*$"
+    if value is None:
+        lines = text.splitlines()
+        heading_re = _re.compile(pat)
+        start_idx: int | None = None
+        for idx, line in enumerate(lines):
+            if heading_re.match(line):
+                start_idx = idx
+                break
+        if start_idx is None:
+            return text
+        end_idx = len(lines)
+        for idx in range(start_idx + 1, len(lines)):
+            if lines[idx].startswith("## "):
+                end_idx = idx
+                break
+        updated = lines[:start_idx] + lines[end_idx:]
+        return "\n".join(updated).rstrip("\n") + "\n"
+
+    val_lines = str(value).strip("\n").splitlines() or [""]
+    if _re.search(rf"(?m){pat}", text):
+        return _replace_section(text, pat, val_lines)
+    section_block = f"## {heading}\n\n" + "\n".join(val_lines) + "\n\n"
+    m_goal = _re.search(r"(?m)^## Goal\s*$", text)
+    if m_goal:
+        return text[: m_goal.start()] + section_block + text[m_goal.start() :]
+    return text.rstrip("\n") + "\n\n" + section_block.rstrip("\n") + "\n"
 
 
-def _apply_raw_yaml_fields(text: str, raw_fields: dict[str, Any]) -> str:
+def _normalize_raw_key(record_type: str, raw_key: str) -> tuple[str, str]:
+    """Map a ``raw_fields`` key to ``(dest_kind, canonical_field)`` via ``m0001_convert.FIELD_DESTINATIONS``."""
+    dest_map = _m0001_convert.FIELD_DESTINATIONS.get(record_type, {})
+    if raw_key in dest_map:
+        d = dest_map[raw_key]
+        return d.kind, d.target
+    low = raw_key.strip().lower()
+    norm = low.replace("-", "_").replace(" ", "_")
+    for k, d in dest_map.items():
+        if k.lower() == low or k.lower().replace("-", "_").replace(" ", "_") == norm:
+            return d.kind, d.target
+    if norm in ("id", "id6"):
+        return "identity", "id"
+    if norm == "status":
+        return "status", "status"
+    return "log_field", norm
+
+
+def _apply_raw_yaml_mirror(text: str, raw_updates: dict[str, Any]) -> str:
+    """Mutate keys inside a leading ``--- ... ---`` YAML mirror block."""
+    if not raw_updates:
+        return text
     match = _re.match(r"^---\n(.*?)\n---\n(.*)$", text, _re.DOTALL)
     if not match:
         return text
     fm_lines = match.group(1).splitlines()
     body = match.group(2)
-    for raw_key, raw_val in raw_fields.items():
-        ykey = _YAML_KEYS.get(raw_key, raw_key)
+    for ykey, raw_val in raw_updates.items():
         pat = _re.compile(r"^" + _re.escape(ykey) + r":.*$")
         if raw_val is None:
             fm_lines = [line for line in fm_lines if not pat.match(line)]
@@ -399,31 +396,34 @@ def _apply_raw_yaml_fields(text: str, raw_fields: dict[str, Any]) -> str:
     return "---\n" + "\n".join(fm_lines) + "\n---\n" + body
 
 
-def _apply_raw_prompt_fields(text: str, raw_fields: dict[str, Any]) -> str:
+def _apply_raw_prompt_mirror(text: str, raw_updates: dict[str, Any]) -> str:
+    """Mutate keys inside a leading ``<!-- aw-managed-prompt: ... -->`` comment mirror."""
+    if not raw_updates:
+        return text
     lines = text.splitlines()
-    if not lines or "<!-- aw-prompt:" not in lines[0]:
+    if not lines:
         return text
     first = lines[0]
     match = _re.match(
-        r"^<!--\s*aw-prompt:\s*(.*?)(?:\s*\.\s*(This HTML comment.*?))?\s*-->$",
+        r"^<!--\s*(aw-managed-prompt|aw-prompt):\s*(.*?)(?:\s*\.\s*(.*?))?\s*-->$",
         first,
     )
     if not match:
         return text
-    meta_part = match.group(1).strip()
-    trailer = match.group(2)
-    segs = [seg.strip() for seg in meta_part.split(" | ") if seg.strip()]
-    for raw_key, raw_val in raw_fields.items():
-        pkey = _PROMPT_KEYS.get(raw_key, raw_key)
-        prefix = f"{pkey}:"
+    tag = match.group(1)
+    meta_part = match.group(2).strip()
+    trailer = match.group(3)
+    segs = [seg.strip() for seg in meta_part.split("|") if seg.strip()]
+    for pkey, raw_val in raw_updates.items():
+        prefix_re = _re.compile(r"^" + _re.escape(pkey) + r"\s*:", _re.IGNORECASE)
         if raw_val is None:
-            segs = [s for s in segs if not s.startswith(prefix)]
+            segs = [s for s in segs if not prefix_re.match(s)]
             continue
         new_seg = f"{pkey}: {raw_val}"
         replaced = False
         new_segs: list[str] = []
         for seg in segs:
-            if seg.startswith(prefix):
+            if prefix_re.match(seg):
                 if not replaced:
                     new_segs.append(new_seg)
                     replaced = True
@@ -434,35 +434,186 @@ def _apply_raw_prompt_fields(text: str, raw_fields: dict[str, Any]) -> str:
         segs = new_segs
     joined = " | ".join(segs)
     if trailer:
-        lines[0] = f"<!-- aw-prompt: {joined} . {trailer} -->"
+        lines[0] = f"<!-- {tag}: {joined} . {trailer} -->"
     else:
-        lines[0] = f"<!-- aw-prompt: {joined} -->"
+        lines[0] = f"<!-- {tag}: {joined} -->"
     return "\n".join(lines) + ("\n" if text.endswith("\n") else "")
 
 
-def _apply_raw_fields(
+def _apply_raw_fields_to_text(
     text: str,
     raw_fields: dict[str, Any] | None,
     *,
     record_type: str,
+    mirror_keys_only: bool,
 ) -> str:
+    """Apply ``raw_fields`` overrides to the rendered text (mirror and optional IPD body sections)."""
     if not raw_fields:
         return text
-    if record_type == "research":
-        return _apply_raw_yaml_fields(text, raw_fields)
-    if record_type == "prompt":
-        return _apply_raw_prompt_fields(text, raw_fields)
     out = text
+    mirror_updates: dict[str, Any] = {}
     for raw_key, raw_val in raw_fields.items():
-        label = _BULLET_LABELS.get(raw_key, raw_key)
-        val_str = None if raw_val is None else str(raw_val)
-        before = out
-        out = _meta.set_legacy_bullet_line(out, label, val_str)
-        if out == before and val_str is not None:
-            pat = _re.compile(r"(?m)^-\s*" + _re.escape(label) + r":")
-            if not pat.search(_meta.metadata_region(out)):
-                out = _insert_unknown_bullet(out, label, val_str)
+        dest_kind, target = _normalize_raw_key(record_type, raw_key)
+        if (
+            record_type == "ipd"
+            and dest_kind == "body_section"
+            and target
+            in (
+                "Concern",
+                "Scope",
+            )
+        ):
+            out = _upsert_body_section_before_goal(
+                out, target, None if raw_val is None else str(raw_val)
+            )
+            continue
+        if dest_kind in ("identity", "status") or target in ("id", "status"):
+            mirror_updates[target] = raw_val
+        elif not mirror_keys_only:
+            # In text_only=True mode, store non-mirror raw_fields in the mirror block so
+            # artifact_meta.read_text sees negative-input overrides without a companion log.
+            yaml_or_comment_key = (
+                raw_key.strip().lower().replace(" ", "-")
+                if record_type != "prompt"
+                else raw_key.strip()
+            )
+            mirror_updates[yaml_or_comment_key] = raw_val
+    if mirror_updates:
+        if record_type == "prompt":
+            out = _apply_raw_prompt_mirror(out, mirror_updates)
+        else:
+            out = _apply_raw_yaml_mirror(out, mirror_updates)
     return out
+
+
+def _patch_log_with_raw_fields(
+    log_path: Path,
+    raw_fields: dict[str, Any],
+    *,
+    record_type: str,
+) -> None:
+    """Patch event 1 in ``meta/<id6>.jsonl`` with ``raw_fields`` overrides for disk fixtures."""
+    if not log_path.is_file():
+        return
+    raw_lines = log_path.read_text(encoding="utf-8").splitlines(keepends=True)
+    if not raw_lines:
+        return
+    ev0 = _meta.decode_line(raw_lines[0])
+    fields = dict(ev0.get("fields") or {})
+    changed = False
+    for raw_key, raw_val in raw_fields.items():
+        dest_kind, target = _normalize_raw_key(record_type, raw_key)
+        if (
+            record_type == "ipd"
+            and dest_kind == "body_section"
+            and target
+            in (
+                "Concern",
+                "Scope",
+            )
+        ):
+            continue
+        if raw_val is None:
+            if target in fields:
+                fields.pop(target, None)
+                changed = True
+        else:
+            fields[target] = raw_val
+            changed = True
+    if not changed:
+        return
+    ev0["fields"] = fields
+    raw_lines[0] = _meta.encode_event(ev0)
+    _core.atomic_write(log_path, "".join(raw_lines))
+
+
+def _history_entries_to_events(
+    history: Sequence[str | dict[str, Any]] | None,
+    *,
+    default_day: str,
+    default_actor: str,
+    default_readiness: str | None = None,
+) -> list[dict[str, Any]]:
+    """Convert ``history`` entries into valid ``artifact_meta`` log events."""
+    if not history:
+        return []
+    events: list[dict[str, Any]] = []
+    round_num = 1
+    for entry in history:
+        if isinstance(entry, dict):
+            if "op" in entry:
+                events.append(dict(entry))
+                if entry.get("op") == "review":
+                    round_num = max(round_num, int(entry.get("round", round_num)) + 1)
+                continue
+            day = str(entry.get("day", default_day))
+            tag = str(entry.get("tag") or entry.get("status") or "note")
+            actor = str(entry.get("actor", default_actor))
+            msg = str(
+                entry.get("message") if "message" in entry else entry.get("note", "")
+            )
+            if "review" in tag.lower():
+                rev_ev: dict[str, Any] = {
+                    "op": "review",
+                    "round": round_num,
+                    "review_kind": "gate",
+                    "observed_day": day,
+                    "reviewer": actor,
+                }
+                if msg in _meta.GATE_VERDICTS:
+                    rev_ev["verdict"] = msg
+                elif msg:
+                    rev_ev["legacy_verdict"] = msg
+                else:
+                    rev_ev["verdict"] = "APPROVE"
+                if default_readiness is not None:
+                    rev_ev["readiness"] = default_readiness
+                events.append(rev_ev)
+                round_num += 1
+            else:
+                events.append(
+                    {
+                        "op": "note",
+                        "message": f"{day} {tag} ({actor}): {msg}".strip(),
+                    }
+                )
+        elif isinstance(entry, str):
+            stripped = entry.strip()
+            if not stripped:
+                continue
+            cleaned = stripped[2:].strip() if stripped.startswith("- ") else stripped
+            m_rev = _re.match(
+                r"^(?P<day>\d{4}-\d{2}-\d{2})\s+(?P<tag>/plan-review|/spec-review|review)\s+"
+                r"\((?P<actor>[^)]+)\):\s*(?P<rest>.*)$",
+                cleaned,
+            )
+            if m_rev:
+                rest = m_rev.group("rest").strip()
+                verdict_token = rest.split(";", 1)[0].strip()
+                rev_ev = {
+                    "op": "review",
+                    "round": round_num,
+                    "review_kind": "gate",
+                    "observed_day": m_rev.group("day"),
+                    "reviewer": m_rev.group("actor").strip(),
+                }
+                if verdict_token in _meta.GATE_VERDICTS:
+                    rev_ev["verdict"] = verdict_token
+                else:
+                    rev_ev["legacy_verdict"] = verdict_token or "APPROVE"
+                if rest:
+                    rev_ev["message"] = rest
+                if default_readiness is not None:
+                    rev_ev["readiness"] = default_readiness
+                events.append(rev_ev)
+                round_num += 1
+            else:
+                events.append({"op": "note", "message": cleaned})
+        else:
+            raise TypeError(
+                f"history entry must be str or dict, got {type(entry).__name__}"
+            )
+    return events
 
 
 def _coerce_finding(
@@ -548,6 +699,67 @@ def _coerce_rounds(
     return tuple(coerced)
 
 
+def _render_review_body_log_format(
+    *,
+    subject_id: str,
+    subject_type: str,
+    rounds: Sequence[_review_findings.Round],
+    review_ref: str | None = None,
+) -> str:
+    """Render a spec ``4sd62s`` Section 4.1a review file (YAML mirror + banner + rounds)."""
+    mirror = _meta.render_review_mirror(subject_id, subject_type, review_ref=review_ref)
+    lines: list[str] = [
+        f"# Review findings: {subject_type} {subject_id}",
+        "",
+    ]
+    for rnd in rounds:
+        lines.append(f"## Round {rnd.number}")
+        lines.append("")
+        lines.append(f"### {_review_findings.H_FINDINGS}")
+        lines.append("")
+        lines.extend(
+            _review_findings._table(
+                _review_findings.FINDING_COLUMNS,
+                [
+                    (
+                        f.id,
+                        f.severity,
+                        f.scope,
+                        f.area,
+                        f.evidence,
+                        f.finding,
+                        f.remediation_risk,
+                        f.decision,
+                        f.resolution,
+                    )
+                    for f in rnd.findings
+                ],
+            )
+        )
+        lines.append("")
+        if rnd.decisions:
+            lines.append(f"### {_review_findings.H_DECISIONS}")
+            lines.append("")
+            lines.extend(
+                _review_findings._table(
+                    _review_findings.DECISION_COLUMNS,
+                    [
+                        (
+                            d.id,
+                            d.question,
+                            d.chosen,
+                            d.alternatives,
+                            d.basis,
+                            d.reversible,
+                        )
+                        for d in rnd.decisions
+                    ],
+                )
+            )
+            lines.append("")
+    return mirror + "\n".join(lines).rstrip("\n") + "\n"
+
+
 class RecordBuilder:
     """Shared deterministic test fixture builder backed by ``artifact_meta``."""
 
@@ -588,6 +800,80 @@ class RecordBuilder:
             dest = records_dir / plural / filename
         return dest, rel_path
 
+    def materialize(
+        self,
+        record_type: str,
+        *,
+        id6: str,
+        fields: dict[str, Any],
+        body: str,
+        destination: str | Path,
+        message: str | None = None,
+        events: Sequence[dict[str, Any]] | None = None,
+        raw_fields: dict[str, Any] | None = None,
+        overwrite: bool = False,
+    ) -> Path:
+        """Write a log-format artifact and its ``meta/<id6>.jsonl`` log at ``destination``."""
+        _require_legacy_format()
+        eff_id = _validate_id(id6)
+        _validate_fields(record_type, fields)
+        repo_root = self._require_repo_root()
+        ctx = _meta.legacy_context(repo_root)
+        records_root = Path(ctx.logical_roots["records"])
+        dest_p = Path(destination)
+        if dest_p.is_absolute():
+            rel_dest = dest_p.resolve().relative_to(records_root.resolve()).as_posix()
+            abs_dest = dest_p
+        else:
+            candidate = (repo_root / dest_p).resolve()
+            try:
+                rel_dest = candidate.relative_to(records_root.resolve()).as_posix()
+            except ValueError:
+                rel_dest = str(destination).replace("\\", "/")
+            abs_dest = records_root / rel_dest
+        abs_dest.parent.mkdir(parents=True, exist_ok=True)
+        create_kwargs: dict[str, Any] = {
+            "destination": rel_dest,
+            "dry_run": False,
+            "project_context": ctx,
+            "actor": _ACTOR,
+            "overwrite": overwrite,
+        }
+        if message is not None:
+            create_kwargs["message"] = message
+        res = _meta.create(
+            eff_id,
+            record_type,
+            fields,
+            body,
+            **create_kwargs,
+        )
+        if not res.get("committed"):
+            raise RuntimeError(f"artifact_meta.create did not commit: {res!r}")
+        if events:
+            app_res = _meta.append(
+                eff_id,
+                list(events),
+                dry_run=False,
+                project_context=ctx,
+                actor=_ACTOR,
+            )
+            if not app_res.get("committed"):
+                raise RuntimeError(f"artifact_meta.append did not commit: {app_res!r}")
+        if raw_fields:
+            current_text = abs_dest.read_text(encoding="utf-8")
+            mutated = _apply_raw_fields_to_text(
+                current_text,
+                raw_fields,
+                record_type=record_type,
+                mirror_keys_only=True,
+            )
+            if mutated != current_text:
+                _core.atomic_write(abs_dest, mutated)
+            log_path = records_root / "meta" / f"{eff_id}.jsonl"
+            _patch_log_with_raw_fields(log_path, raw_fields, record_type=record_type)
+        return abs_dest
+
     def _emit_record(
         self,
         *,
@@ -596,82 +882,85 @@ class RecordBuilder:
         filename: str,
         disposition: str | None,
         fields: dict[str, Any],
-        initial_text: str,
-        render: _meta.LegacyRender,
+        body: str,
         message: str | None = None,
-        followup_event: tuple[dict[str, Any], _meta.LegacyRender] | None = None,
-        post_process: Sequence[Any] | None = None,
+        followup_events: Sequence[dict[str, Any]] | None = None,
+        raw_fields: dict[str, Any] | None = None,
         text_only: bool = False,
     ) -> Path | str:
         plural = _PLURAL_FOR_TYPE[record_type]
         if text_only:
+            dry_ctx = _get_dry_run_context()
             _, rel_path = self._dest_path(plural, disposition, filename)
-            create_ev: dict[str, Any] = {
-                "op": "create",
-                "path": rel_path,
-                "fields": {**fields, "id": id6, "type": record_type},
+            create_kwargs: dict[str, Any] = {
+                "destination": rel_path,
+                "dry_run": True,
+                "project_context": dry_ctx,
+                "actor": _ACTOR,
             }
             if message is not None:
-                create_ev["message"] = message
-            text = _meta.render_legacy_text(
-                initial_text,
-                [create_ev],
-                record_type=record_type,
-                render=render,
-                repo_root=self.repo_root,
+                create_kwargs["message"] = message
+            res = _meta.create(
+                id6,
+                record_type,
+                fields,
+                body,
+                **create_kwargs,
             )
-            if followup_event is not None:
-                ev2, render2 = followup_event
-                text = _meta.render_legacy_text(
-                    text,
-                    [ev2],
+            rendered = str(res["text"])
+            if raw_fields:
+                rendered = _apply_raw_fields_to_text(
+                    rendered,
+                    raw_fields,
                     record_type=record_type,
-                    render=render2,
-                    repo_root=self.repo_root,
+                    mirror_keys_only=False,
                 )
-            for fn in post_process or ():
-                text = fn(text)
-            return text
+            return rendered
 
         repo_root = self._require_repo_root()
         ctx = _meta.legacy_context(repo_root)
-        dest, _ = self._dest_path(plural, disposition, filename, ctx=ctx)
+        dest, rel_path = self._dest_path(plural, disposition, filename, ctx=ctx)
         dest.parent.mkdir(parents=True, exist_ok=True)
-        create_kwargs: dict[str, Any] = {
-            "destination": dest,
+        create_kwargs = {
+            "destination": rel_path,
             "dry_run": False,
             "project_context": ctx,
             "actor": _ACTOR,
-            "legacy_render": render,
-            "repo_root": repo_root,
         }
         if message is not None:
             create_kwargs["message"] = message
-        preview = _meta.create(
+        res = _meta.create(
             id6,
             record_type,
             fields,
-            initial_text,
+            body,
             **create_kwargs,
         )
-        rendered = preview.text
-        if followup_event is not None:
-            ev2, render2 = followup_event
-            append_preview = _meta.append(
-                _meta.LegacyTarget(dest, record_type, id6=id6),
-                [ev2],
+        if not res.get("committed"):
+            raise RuntimeError(f"artifact_meta.create did not commit: {res!r}")
+        if followup_events:
+            app_res = _meta.append(
+                id6,
+                list(followup_events),
                 dry_run=False,
                 project_context=ctx,
                 actor=_ACTOR,
-                legacy_render=render2,
-                repo_root=repo_root,
             )
-            rendered = append_preview.text
-        final_text = rendered
-        for fn in post_process or ():
-            final_text = fn(final_text)
-        if final_text != rendered:
-            _core.atomic_write(dest, final_text)
+            if not app_res.get("committed"):
+                raise RuntimeError(f"artifact_meta.append did not commit: {app_res!r}")
+        if raw_fields:
+            current_text = dest.read_text(encoding="utf-8")
+            mutated = _apply_raw_fields_to_text(
+                current_text,
+                raw_fields,
+                record_type=record_type,
+                mirror_keys_only=True,
+            )
+            if mutated != current_text:
+                _core.atomic_write(dest, mutated)
+            records_root = Path(ctx.logical_roots["records"])
+            log_path = records_root / "meta" / f"{id6}.jsonl"
+            _patch_log_with_raw_fields(log_path, raw_fields, record_type=record_type)
         return dest
 
     def plan(
@@ -703,7 +992,7 @@ class RecordBuilder:
         text_only: bool = False,
         **extra_fields: Any,
     ) -> Path | str:
-        """Build a legacy IPD fixture via ``ipd_authoring.build_skeleton`` + ``artifact_meta``."""
+        """Build a log-format IPD fixture via ``ipd_authoring.build_skeleton`` + ``artifact_meta``."""
         _require_legacy_format()
         eff_id = _validate_id(
             _resolve_alias(
@@ -726,21 +1015,25 @@ class RecordBuilder:
         _validate_status("ipd", status)
         eff_disp = _resolve_disposition("plans", "pending", disposition)
 
-        check_fields: dict[str, Any] = {
+        create_fields: dict[str, Any] = {
             "status": status,
             "plan_role": eff_role,
             "title": title,
             "author": author,
             "set": eff_set,
-            "order": order,
+            "order": int(order),
             "scope_paths": scope_paths,
             "item_dependencies": item_dependencies,
             "priority": priority or DEFAULT_PRIORITY,
             "work_kind": work_kind or DEFAULT_WORK_KIND,
-            **extra_fields,
+            "highest_e_allocated": "01",
         }
         if approval is not None:
-            check_fields["approval"] = approval
+            create_fields["approval"] = approval
+        for fk, fv in extra_fields.items():
+            if fv is not None:
+                create_fields[fk] = fv
+        check_fields = dict(create_fields)
         if readiness is not None:
             check_fields["readiness"] = readiness
         _validate_fields("ipd", check_fields)
@@ -754,25 +1047,35 @@ class RecordBuilder:
             order=order,
             plan_id=eff_id,
         )
-        if readiness is not None and history is None:
-            skeleton = skeleton.replace(
-                "## Workflow history\n\n- ", "## Workflow history\n\n\n- ", 1
-            )
+        plan_body = _apply_plan_body(skeleton, body)
+        plan_body = _apply_open_questions(plan_body, open_questions)
 
-        render_fields: dict[str, Any] = {
-            "status": status,
-            "scope_paths": scope_paths,
-            "item_dependencies": item_dependencies,
-            "priority": priority or DEFAULT_PRIORITY,
-            "work_kind": work_kind or DEFAULT_WORK_KIND,
-        }
-        if readiness is not None:
-            render_fields["readiness"] = readiness
-        if approval is not None:
-            render_fields["approval"] = approval
-        for fk, fv in extra_fields.items():
-            if fv is not None:
-                render_fields[fk] = fv
+        followup_events: list[dict[str, Any]] = []
+        if history is not None:
+            followup_events = _history_entries_to_events(
+                history,
+                default_day=when,
+                default_actor=author,
+                default_readiness=readiness,
+            )
+            if readiness is not None and not any(
+                ev.get("op") == "review" and ev.get("readiness")
+                for ev in followup_events
+            ):
+                create_fields["readiness"] = readiness
+        elif readiness is not None:
+            followup_events = [
+                {
+                    "op": "review",
+                    "round": 1,
+                    "review_kind": "gate",
+                    "verdict": "APPROVE",
+                    "readiness": readiness,
+                    "observed_day": when,
+                    "reviewer": author,
+                    "message": "APPROVE",
+                }
+            ]
 
         eff_slug = _core.kebab(slug or title or eff_set) or "plan"
         filename = _naming.build_clustered_name(
@@ -783,42 +1086,16 @@ class RecordBuilder:
             slug=eff_slug,
             artifact_type="ipd",
         )
-        followup: tuple[dict[str, Any], _meta.LegacyRender] | None = None
-        if readiness is not None and history is None:
-            followup = (
-                {
-                    "op": "review",
-                    "review_kind": "gate",
-                    "verdict": "APPROVE",
-                    "message": "APPROVE",
-                },
-                _meta.LegacyRender(
-                    tag="/plan-review",
-                    day=when,
-                    actor_label=author,
-                    history=True,
-                ),
-            )
-        post_process = [
-            lambda t: _apply_plan_body(t, body),
-            lambda t: _apply_open_questions(t, open_questions),
-            lambda t: _apply_history(
-                t, history, default_day=when, default_actor=author
-            ),
-            lambda t: _apply_raw_fields(t, raw_fields, record_type="ipd"),
-        ]
         return self._emit_record(
             id6=eff_id,
             record_type="ipd",
             filename=filename,
             disposition=eff_disp,
-            fields=render_fields,
-            initial_text=skeleton,
-            render=_meta.LegacyRender(
-                tag="draft", day=when, actor_label=author, history=False
-            ),
-            followup_event=followup,
-            post_process=post_process,
+            fields=create_fields,
+            body=plan_body,
+            message="created.",
+            followup_events=followup_events or None,
+            raw_fields=raw_fields,
             text_only=text_only,
         )
 
@@ -842,7 +1119,7 @@ class RecordBuilder:
         text_only: bool = False,
         **extra_fields: Any,
     ) -> Path | str:
-        """Build a legacy spec fixture via ``artifact_meta``."""
+        """Build a log-format spec fixture via ``artifact_meta``."""
         _require_legacy_format()
         eff_id = _validate_id(id6)
         ymd = _validate_day(when)
@@ -853,27 +1130,24 @@ class RecordBuilder:
         _validate_status("spec", status)
         eff_disp = _resolve_disposition("specs", status, disposition)
 
-        check_fields: dict[str, Any] = {
+        create_fields: dict[str, Any] = {
             "status": status,
             "author": author,
             "title": title,
             "set": eff_set,
-            "order": order,
-            **extra_fields,
+            "order": int(order),
         }
-        _validate_fields("spec", check_fields)
-
-        render_fields: dict[str, Any] = {"status": status, "author": author}
         for fk, fv in extra_fields.items():
             if fv is not None:
-                render_fields[fk] = fv
+                create_fields[fk] = fv
+        _validate_fields("spec", create_fields)
 
         body_prose = (
             body.strip("\n")
             if body is not None
             else (f"## Scope\n\n{summary}" if summary else "## Scope\n\nSpec scope.")
         )
-        initial_text = (
+        spec_body = (
             f"# Spec: {title}\n\n{body_prose}\n" if body_prose else f"# Spec: {title}\n"
         )
         eff_slug = _core.kebab(slug or title or eff_set) or "spec"
@@ -885,24 +1159,19 @@ class RecordBuilder:
             slug=eff_slug,
             artifact_type="spec",
         )
-        post_process = [
-            lambda t: _apply_history(
-                t, history, default_day=when, default_actor=author
-            ),
-            lambda t: _apply_raw_fields(t, raw_fields, record_type="spec"),
-        ]
+        followup_events = _history_entries_to_events(
+            history, default_day=when, default_actor=author
+        )
         return self._emit_record(
             id6=eff_id,
             record_type="spec",
             filename=filename,
             disposition=eff_disp,
-            fields=render_fields,
-            initial_text=initial_text,
-            render=_meta.LegacyRender(
-                tag="created", day=when, actor_label=author, history=True
-            ),
+            fields=create_fields,
+            body=spec_body,
             message="created.",
-            post_process=post_process,
+            followup_events=followup_events or None,
+            raw_fields=raw_fields,
             text_only=text_only,
         )
 
@@ -927,7 +1196,7 @@ class RecordBuilder:
         text_only: bool = False,
         **extra_fields: Any,
     ) -> Path | str:
-        """Build a legacy backlog fixture via ``artifact_meta``."""
+        """Build a log-format backlog fixture via ``artifact_meta``."""
         _require_legacy_format()
         eff_id = _validate_id(id6)
         ymd = _validate_day(when)
@@ -938,7 +1207,7 @@ class RecordBuilder:
         _validate_status("backlog", status)
         eff_disp = _resolve_disposition("backlog", status, disposition)
 
-        render_fields: dict[str, Any] = {
+        create_fields: dict[str, Any] = {
             "status": status,
             "set": eff_set,
             "priority": priority,
@@ -947,8 +1216,8 @@ class RecordBuilder:
         }
         for fk, fv in extra_fields.items():
             if fv is not None:
-                render_fields[fk] = fv
-        _validate_fields("backlog", render_fields)
+                create_fields[fk] = fv
+        _validate_fields("backlog", create_fields)
 
         eff_slug = _core.kebab(slug or summary or eff_set) or "backlog"
         filename = _naming.build_clustered_name(
@@ -959,25 +1228,22 @@ class RecordBuilder:
             slug=eff_slug,
             artifact_type="backlog",
         )
-
-        def _append_backlog_body(text: str) -> str:
-            out = _apply_history(text, history, default_day=when, default_actor=author)
-            if body is not None and body.strip():
-                out = out.rstrip("\n") + "\n\n" + body.strip("\n") + "\n"
-            return _apply_raw_fields(out, raw_fields, record_type="backlog")
-
+        backlog_body = (
+            body.strip("\n") + "\n" if (body is not None and body.strip()) else ""
+        )
+        followup_events = _history_entries_to_events(
+            history, default_day=when, default_actor=author
+        )
         return self._emit_record(
             id6=eff_id,
             record_type="backlog",
             filename=filename,
             disposition=eff_disp,
-            fields=render_fields,
-            initial_text="",
-            render=_meta.LegacyRender(
-                tag="created", day=when, actor_label=author, history=True
-            ),
+            fields=create_fields,
+            body=backlog_body,
             message=summary or "created.",
-            post_process=[_append_backlog_body],
+            followup_events=followup_events or None,
+            raw_fields=raw_fields,
             text_only=text_only,
         )
 
@@ -1004,7 +1270,7 @@ class RecordBuilder:
         text_only: bool = False,
         **extra_fields: Any,
     ) -> Path | str:
-        """Build a legacy research YAML-frontmatter fixture via ``artifact_meta``."""
+        """Build a log-format research fixture via ``artifact_meta``."""
         _require_legacy_format()
         eff_id = _validate_id(id6)
         ymd = _validate_day(when)
@@ -1043,23 +1309,23 @@ class RecordBuilder:
             topic_list = [str(t).strip() for t in topic if str(t).strip()]
             topic_label = ", ".join(topic_list)
 
-        render_fields: dict[str, Any] = {
+        create_fields: dict[str, Any] = {
             "created": ymd,
             "set": eff_set,
-            "order": order,
+            "order": int(order),
             "topic": topic_list,
-            "model": model,
+            "model": model or None,
             "research_kind": eff_kind,
             "outcome": outcome,
             "summary": summary,
             "consumed_by": list(consumed_by) if consumed_by is not None else [],
         }
         if status is not None:
-            render_fields["status"] = status
+            create_fields["status"] = status
         for fk, fv in extra_fields.items():
             if fv is not None:
-                render_fields[fk] = fv
-        _validate_fields("research", render_fields)
+                create_fields[fk] = fv
+        _validate_fields("research", create_fields)
 
         eff_slug = _core.kebab(slug or topic_label or eff_set) or "research"
         filename = _research_contract.format_name(
@@ -1073,7 +1339,7 @@ class RecordBuilder:
                 kind=eff_kind,
             )
         )
-        initial_text = (
+        research_body = (
             body
             if body is not None
             else f"# {topic_label or eff_set}\n\n## Findings\n\nResearch notes.\n"
@@ -1083,18 +1349,9 @@ class RecordBuilder:
             record_type="research",
             filename=filename,
             disposition=eff_disp,
-            fields=render_fields,
-            initial_text=initial_text,
-            render=_meta.LegacyRender(
-                tag="created",
-                day=when,
-                actor_label="human:tester",
-                status=status,
-                history=False,
-            ),
-            post_process=[
-                lambda t: _apply_raw_fields(t, raw_fields, record_type="research")
-            ],
+            fields=create_fields,
+            body=research_body,
+            raw_fields=raw_fields,
             text_only=text_only,
         )
 
@@ -1118,7 +1375,7 @@ class RecordBuilder:
         text_only: bool = False,
         **extra_fields: Any,
     ) -> Path | str:
-        """Build a legacy release fixture via ``artifact_meta``."""
+        """Build a log-format release fixture via ``artifact_meta``."""
         _require_legacy_format()
         eff_id = _validate_id(id6)
         ymd = _validate_day(when)
@@ -1129,16 +1386,19 @@ class RecordBuilder:
         _validate_status("release", status)
         eff_disp = _resolve_disposition("releases", None, disposition)
 
-        render_fields: dict[str, Any] = {
+        create_fields: dict[str, Any] = {
             "status": status,
             "version": version,
+            "set": eff_set,
+            "order": int(order),
+            "title": f"Release: {version}",
         }
         if summary and summary.strip():
-            render_fields["short_description"] = summary
+            create_fields["short_description"] = summary
         for fk, fv in extra_fields.items():
             if fv is not None:
-                render_fields[fk] = fv
-        _validate_fields("release", render_fields)
+                create_fields[fk] = fv
+        _validate_fields("release", create_fields)
 
         eff_slug = _core.kebab(slug or version or eff_set) or "release"
         filename = _naming.build_clustered_name(
@@ -1149,29 +1409,24 @@ class RecordBuilder:
             slug=eff_slug,
             artifact_type="release",
         )
-        initial_text = (
+        release_body = (
             body
             if body is not None
             else f"# Release: {version}\n\n## Summary\n\n{summary}\n"
         )
-        post_process = [
-            lambda t: _apply_history(
-                t, history, default_day=when, default_actor=author
-            ),
-            lambda t: _apply_raw_fields(t, raw_fields, record_type="release"),
-        ]
+        followup_events = _history_entries_to_events(
+            history, default_day=when, default_actor=author
+        )
         return self._emit_record(
             id6=eff_id,
             record_type="release",
             filename=filename,
             disposition=eff_disp,
-            fields=render_fields,
-            initial_text=initial_text,
-            render=_meta.LegacyRender(
-                tag="created", day=when, actor_label=author, history=True
-            ),
+            fields=create_fields,
+            body=release_body,
             message=summary or "created.",
-            post_process=post_process,
+            followup_events=followup_events or None,
+            raw_fields=raw_fields,
             text_only=text_only,
         )
 
@@ -1195,7 +1450,7 @@ class RecordBuilder:
         text_only: bool = False,
         **extra_fields: Any,
     ) -> Path | str:
-        """Build a legacy staged prompt fixture via ``artifact_meta``."""
+        """Build a log-format staged prompt fixture via ``artifact_meta``."""
         _require_legacy_format()
         eff_id = _validate_id(id6)
         ymd = _validate_day(when)
@@ -1218,19 +1473,20 @@ class RecordBuilder:
         _validate_status("prompt", status)
         eff_disp = _resolve_disposition("prompts", _prompts.PENDING_BUCKET, disposition)
 
-        render_fields: dict[str, Any] = {
+        create_fields: dict[str, Any] = {
             "prompt_kind": eff_kind,
             "set": eff_set,
+            "order": int(order),
             "status": status,
             "created_day": when,
             "short_description": short_description,
         }
         if author is not None:
-            render_fields["author"] = author
+            create_fields["author"] = author
         for fk, fv in extra_fields.items():
             if fv is not None:
-                render_fields[fk] = fv
-        _validate_fields("prompt", render_fields)
+                create_fields[fk] = fv
+        _validate_fields("prompt", create_fields)
 
         eff_slug = _core.kebab(slug or short_description or eff_set) or "prompt"
         filename = _naming.build_clustered_name(
@@ -1241,7 +1497,7 @@ class RecordBuilder:
             slug=eff_slug,
             artifact_type="prompt",
         )
-        initial_text = (
+        prompt_body = (
             body
             if body is not None
             else f"# Prompt: {short_description}\n\nPrompt body.\n"
@@ -1251,19 +1507,9 @@ class RecordBuilder:
             record_type="prompt",
             filename=filename,
             disposition=eff_disp,
-            fields=render_fields,
-            initial_text=initial_text,
-            render=_meta.LegacyRender(
-                tag="created",
-                day=when,
-                actor_label=author or "aw prompts new",
-                status=status,
-                history=False,
-                is_prompt=True,
-            ),
-            post_process=[
-                lambda t: _apply_raw_fields(t, raw_fields, record_type="prompt")
-            ],
+            fields=create_fields,
+            body=prompt_body,
+            raw_fields=raw_fields,
             text_only=text_only,
         )
 
@@ -1283,7 +1529,7 @@ class RecordBuilder:
         text_only: bool = False,
         **extra_fields: Any,
     ) -> Path | str:
-        """Build a legacy walkthrough fixture via ``artifact_meta``."""
+        """Build a log-format walkthrough fixture via ``artifact_meta``."""
         _require_legacy_format()
         eff_id = _validate_id(id6)
         _validate_id(target_id)
@@ -1294,15 +1540,15 @@ class RecordBuilder:
         assert eff_set is not None
         eff_disp = _resolve_disposition("walkthroughs", None, disposition)
 
-        render_fields: dict[str, Any] = {
+        create_fields: dict[str, Any] = {
             "set": eff_set,
             "order": int(order),
             "target_id": target_id,
         }
         for fk, fv in extra_fields.items():
             if fv is not None:
-                render_fields[fk] = fv
-        _validate_fields("walkthrough", render_fields)
+                create_fields[fk] = fv
+        _validate_fields("walkthrough", create_fields)
 
         eff_slug = _core.kebab(slug or eff_set) or "walkthrough"
         filename = _naming.build_clustered_name(
@@ -1313,7 +1559,7 @@ class RecordBuilder:
             slug=eff_slug,
             artifact_type="walkthrough",
         )
-        initial_text = (
+        wt_body = (
             body
             if body is not None
             else f"# Walkthrough: {eff_set}\n\n## Summary\n\nWalkthrough notes.\n"
@@ -1323,17 +1569,9 @@ class RecordBuilder:
             record_type="walkthrough",
             filename=filename,
             disposition=eff_disp,
-            fields=render_fields,
-            initial_text=initial_text,
-            render=_meta.LegacyRender(
-                tag="created",
-                day=when,
-                actor_label="aw walkthrough",
-                history=False,
-            ),
-            post_process=[
-                lambda t: _apply_raw_fields(t, raw_fields, record_type="walkthrough")
-            ],
+            fields=create_fields,
+            body=wt_body,
+            raw_fields=raw_fields,
             text_only=text_only,
         )
 
@@ -1352,9 +1590,19 @@ class RecordBuilder:
         order: int = 1,
         disposition: str | None = None,
         slug: str = "review",
+        review_ref: str | None = None,
+        review_kind: str = "gate",
+        readiness: str | None = None,
+        review_depth: str | None = None,
         text_only: bool = False,
     ) -> Path | str:
-        """Build a review findings fixture through ``review_findings``."""
+        """Build a spec ``4sd62s`` Section 4.1a review findings fixture.
+
+        Reviews have no ``meta/<id6>.jsonl`` log of their own. This writes the
+        ``.review.md`` file with ``artifact_meta.render_review_mirror`` plus round
+        tables, and when ``text_only=False`` and ``meta/<subject>.jsonl`` exists,
+        appends one ``op: "review"`` event per round to the subject's log.
+        """
         _require_legacy_format()
         eff_subject = _validate_id(subject)
         eff_day = reviewed_at if reviewed_at is not None else when
@@ -1368,6 +1616,10 @@ class RecordBuilder:
             raise ValueError("reviewer must be a non-empty string")
         if not isinstance(verdict, str) or not verdict.strip():
             raise ValueError("verdict must be a non-empty string")
+        if review_kind not in ("gate", "refinement"):
+            raise ValueError(
+                f"illegal review_kind {review_kind!r}; expected 'gate' or 'refinement'"
+            )
         eff_disp = _resolve_disposition("reviews", None, disposition)
         eff_set = _resolve_alias(
             set,
@@ -1379,15 +1631,14 @@ class RecordBuilder:
         assert eff_set is not None
         coerced_rounds = _coerce_rounds(rounds)
 
+        rendered = _render_review_body_log_format(
+            subject_id=eff_subject,
+            subject_type=subject_type,
+            rounds=coerced_rounds,
+            review_ref=review_ref,
+        )
         if text_only:
-            return _review_findings.render_review(
-                subject_id=eff_subject,
-                subject_type=subject_type,
-                reviewed_at=eff_day,
-                reviewer=reviewer,
-                verdict=verdict,
-                rounds=coerced_rounds,
-            )
+            return rendered
 
         repo_root = self._require_repo_root()
         ctx = _meta.legacy_context(repo_root)
@@ -1400,35 +1651,50 @@ class RecordBuilder:
             slug=eff_slug,
         )
         dest, _ = self._dest_path("reviews", eff_disp, filename, ctx=ctx)
-        return _review_findings.write_review(
-            dest,
-            subject_id=eff_subject,
-            subject_type=subject_type,
-            reviewed_at=eff_day,
-            reviewer=reviewer,
-            verdict=verdict,
-            rounds=coerced_rounds,
-        )
+        dest.parent.mkdir(parents=True, exist_ok=True)
+        _core.atomic_write(dest, rendered)
 
-
-_REVIEW_FIELDS: frozenset[str] = frozenset(
-    ("subject_id", "subject_type", "reviewed_at", "reviewer", "verdict")
-)
-
-_SUFFIX_TO_RECORD_TYPE: tuple[tuple[str, str], ...] = (
-    (".ipd.md", "ipd"),
-    (".spec.md", "spec"),
-    (".backlog.md", "backlog"),
-    (".release.md", "release"),
-    (".prompt.md", "prompt"),
-    (".walkthrough.md", "walkthrough"),
-    (".review.md", "review"),
-    (".research-report.md", "research"),
-    (".research-prompt.md", "research"),
-    (".findings.md", "research"),
-    (".survey.md", "research"),
-    (".comparison.md", "research"),
-)
+        records_root = Path(ctx.logical_roots["records"])
+        subject_log = records_root / "meta" / f"{eff_subject}.jsonl"
+        if subject_log.is_file():
+            review_events: list[dict[str, Any]] = []
+            for rnd in coerced_rounds:
+                ev: dict[str, Any] = {
+                    "op": "review",
+                    "round": rnd.number,
+                    "review_kind": review_kind,
+                    "observed_day": eff_day,
+                    "reviewer": reviewer,
+                }
+                if review_ref is not None and str(review_ref).strip():
+                    ev["review_ref"] = str(review_ref).strip()
+                if review_kind == "gate" and verdict in _meta.GATE_VERDICTS:
+                    ev["verdict"] = verdict
+                elif (
+                    review_kind == "refinement" and verdict in _meta.REFINEMENT_VERDICTS
+                ):
+                    ev["verdict"] = verdict
+                else:
+                    ev["legacy_verdict"] = verdict
+                if readiness is not None and review_kind == "gate":
+                    ev["readiness"] = readiness
+                if review_depth is not None:
+                    ev["review_depth"] = review_depth
+                if rnd.findings:
+                    ev["findings_summary"] = f"{len(rnd.findings)} finding(s)"
+                review_events.append(ev)
+            app_res = _meta.append(
+                eff_subject,
+                review_events,
+                dry_run=False,
+                project_context=ctx,
+                actor=_ACTOR,
+            )
+            if not app_res.get("committed"):
+                raise RuntimeError(
+                    f"artifact_meta.append review events did not commit: {app_res!r}"
+                )
+        return dest
 
 
 def _infer_record_type(
@@ -1437,12 +1703,14 @@ def _infer_record_type(
     record_type: str | None,
 ) -> str:
     if record_type is not None:
-        if record_type in ("review", "reviews"):
+        low = record_type.strip().lower()
+        if low in ("review", "reviews"):
             return "review"
-        resolved, _ = _meta._normalize_legacy_types(
-            record_type, target_path=record_path
-        )
-        return resolved or "ipd"
+        if low in _PLURAL_FOR_TYPE:
+            return low
+        if low in _TYPE_FOR_PLURAL:
+            return _TYPE_FOR_PLURAL[low]
+        raise ValueError(f"unknown record type {record_type!r}")
 
     name = record_path.name
     for suffix, rtype in _SUFFIX_TO_RECORD_TYPE:
@@ -1452,56 +1720,211 @@ def _infer_record_type(
     for part in reversed(record_path.parts[:-1]):
         if part == "reviews":
             return "review"
-        mapped = _meta._LEGACY_PLURAL_TO_TYPE.get(part)
+        mapped = _TYPE_FOR_PLURAL.get(part)
         if mapped is not None:
             return mapped
 
-    if text.startswith("<!--") and _meta.has_prompt_metadata_comment(text):
-        return "prompt"
-    if _meta._YAML_FENCE_OPEN_RE.match(text):
-        return "research"
+    stripped = text.lstrip("\ufeff")
+    if stripped.startswith("<!--"):
+        first_line = stripped.splitlines()[0] if stripped.splitlines() else ""
+        if _re.match(r"\A<!--\s*(?:aw-managed-prompt|aw-prompt):", first_line):
+            return "prompt"
+    if stripped.startswith("---"):
+        try:
+            _meta.parse_review_mirror(stripped)
+            return "review"
+        except ValueError:
+            pass
     return "ipd"
 
 
+def _resolve_context_for_path(record_path: Path) -> tuple[Path, Any]:
+    """Derive ``(records_root, project_context)`` from a record file's on-disk path."""
+    resolved = record_path.resolve()
+    records_root: Path | None = None
+    repo_root: Path | None = None
+    for parent in resolved.parents:
+        if (parent / "meta").is_dir():
+            records_root = parent
+            if parent.name == "records" and parent.parent.name == ".aw":
+                repo_root = parent.parent.parent
+            elif parent.name == ".agents":
+                repo_root = parent.parent
+            else:
+                repo_root = parent.parent
+            break
+        if parent.name == "records" and parent.parent.name == ".aw":
+            records_root = parent
+            repo_root = parent.parent.parent
+            break
+        if parent.name == ".agents":
+            records_root = parent
+            repo_root = parent.parent
+            break
+    if records_root is None:
+        records_root = resolved.parent
+        repo_root = resolved.parent
+    assert repo_root is not None
+    state_root = repo_root / ".aw" / "state"
+    ctx = type(
+        "RecordBuilderContext",
+        (),
+        {
+            "logical_roots": {
+                "records": str(records_root),
+                "state": str(state_root),
+            },
+            "repo_root": repo_root,
+        },
+    )()
+    return records_root, ctx
+
+
 def _read_state_field(state: _meta.State, field: str) -> Any:
-    if field in state.fields:
-        return state.fields[field]
-    if field == "status":
-        return state.status
     if field == "id":
         return state.id6 or None
+    if field == "status":
+        return state.status
     if field == "set":
-        return state.set_id
-    if field == "order" and state.order_nn is not None:
-        return str(state.order_nn)
+        return state.set_id if state.set_id is not None else state.fields.get("set")
+    if field == "order":
+        if state.order_nn is not None:
+            return state.order_nn
+        return state.fields.get("order")
+    if field == "title":
+        return state.title if state.title is not None else state.fields.get("title")
     if field == "short_description":
-        return state.short_description
-    if state.type == "prompt":
-        if field == "prompt_kind":
-            return state.fields.get("plan_role")
-        if field == "created_day":
-            return state.fields.get("created")
+        return (
+            state.short_description
+            if state.short_description is not None
+            else state.fields.get("short_description")
+        )
+    if field == "created_day":
+        return (
+            state.created_day
+            if state.created_day is not None
+            else state.fields.get("created_day")
+        )
+    if field in state.fields:
+        return state.fields[field]
     return None
 
 
-def _bullet_label_for(field: str, record_type: str) -> str:
-    if record_type == "review" and field in _REVIEW_FIELDS:
-        return "-".join(part.capitalize() for part in field.split("_"))
-    label = _BULLET_LABELS.get(field)
-    if label is None:
-        raise ValueError(f"unknown field {field!r} for record type {record_type!r}")
-    return label
+def _values_match(observed: Any, expected: Any) -> bool:
+    if observed is None:
+        return False
+    if observed == expected:
+        return True
+    if isinstance(observed, int) and isinstance(expected, str):
+        return str(observed) == expected
+    if isinstance(observed, str) and isinstance(expected, int):
+        return observed == str(expected)
+    if isinstance(observed, list) and isinstance(expected, str):
+        return ", ".join(str(x) for x in observed) == expected
+    return False
 
 
-def _prompt_comment_segments(text: str) -> list[str]:
-    first_line = text.replace("\r\n", "\n").split("\n", 1)[0]
-    match = _re.match(
-        r"^<!--\s*aw-prompt:\s*(.*?)(?:\s*\.\s*(This HTML comment.*?))?\s*-->$",
-        first_line,
-    )
-    if not match:
-        return []
-    return [seg.strip() for seg in match.group(1).split(" | ") if seg.strip()]
+def _validate_and_parse_mirror(
+    record_path: Path, text: str, record_type: str
+) -> dict[str, Any]:
+    """Strictly parse the on-disk post-cutover mirror for ``record_type``."""
+    stripped = text.lstrip("\ufeff")
+    try:
+        if record_type == "prompt":
+            return _meta.parse_staged_prompt_mirror(stripped)
+        if record_type in ("walkthrough", "roadmap"):
+            return _meta.parse_walkthrough_mirror(stripped)
+        if record_type == "research":
+            return _meta.parse_artifact_mirror(stripped, allow_statusless=True)
+        return _meta.parse_artifact_mirror(stripped, allow_statusless=False)
+    except ValueError as exc:
+        raise AssertionError(
+            f"{record_path}: invalid {record_type} in-file mirror: {exc}"
+        ) from exc
+
+
+def _read_review_observed(
+    record_path: Path,
+    text: str,
+    field: str,
+) -> Any:
+    if field not in _REVIEW_FIELDS:
+        raise ValueError(f"unknown field {field!r} for record type 'review'")
+    try:
+        mirror = _meta.parse_review_mirror(text.lstrip("\ufeff"))
+    except ValueError as exc:
+        raise AssertionError(
+            f"{record_path}: invalid review in-file mirror: {exc}"
+        ) from exc
+    if field in ("subject", "subject_id"):
+        return mirror.get("subject")
+    if field == "subject_type":
+        return mirror.get("subject_type")
+    if field in ("ref", "review_ref"):
+        return mirror.get("ref")
+
+    subject_id = mirror["subject"]
+    records_root, ctx = _resolve_context_for_path(record_path)
+    subject_log = records_root / "meta" / f"{subject_id}.jsonl"
+    if not subject_log.is_file():
+        return None
+    events = [
+        ev
+        for ev in _meta.history(subject_id, project_context=ctx)
+        if ev.get("op") == "review"
+    ]
+    mirror_ref = mirror.get("ref")
+    if mirror_ref is not None:
+        events = [ev for ev in events if ev.get("review_ref") == mirror_ref]
+    if not events:
+        return None
+    latest = events[-1]
+    if field == "verdict":
+        return latest.get("verdict") or latest.get("legacy_verdict")
+    if field in ("reviewed_at", "observed_day"):
+        return latest.get("observed_day")
+    return latest.get(field)
+
+
+def _load_verified_log_state(
+    record_path: Path,
+    text: str,
+    resolved_type: str,
+    field: str,
+) -> _meta.State:
+    allowed = frozenset(_meta.registry_fields(resolved_type)) | {"id", "status"}
+    if field not in allowed:
+        raise ValueError(f"unknown field {field!r} for record type {resolved_type!r}")
+    mirror = _validate_and_parse_mirror(record_path, text, resolved_type)
+    id6 = str(mirror["id"])
+    records_root, ctx = _resolve_context_for_path(record_path)
+    log_path = records_root / "meta" / f"{id6}.jsonl"
+    if not log_path.is_file():
+        raise AssertionError(
+            f"{record_path}: missing companion metadata log {log_path.name} "
+            f"while checking field {field!r}"
+        )
+    try:
+        state = _meta.read(id6, project_context=ctx)
+    except ValueError as exc:
+        raise AssertionError(
+            f"{record_path}: failed reading metadata log for {id6!r} "
+            f"(field {field!r}): {exc}"
+        ) from exc
+    if mirror["id"] != state.id6:
+        raise AssertionError(
+            f"{record_path}: mirror/log id mismatch for field {field!r}: "
+            f"mirror={mirror['id']!r}, log={state.id6!r}"
+        )
+    if resolved_type not in ("walkthrough", "roadmap") and (
+        state.status is not None or mirror.get("status") is not None
+    ):
+        if mirror.get("status") != state.status:
+            raise AssertionError(
+                f"{record_path}: mirror/log status mismatch for field {field!r}: "
+                f"mirror={mirror.get('status')!r}, log={state.status!r}"
+            )
+    return state
 
 
 def assert_field(
@@ -1511,90 +1934,33 @@ def assert_field(
     *,
     record_type: str | None = None,
 ) -> None:
-    """Assert that the record at ``path`` has ``field`` equal to ``value`` in the active format.
+    """Assert that the record at ``path`` has ``field`` equal to ``value`` in log format.
 
-    In the legacy format (``RECORD_FORMAT == "legacy"``), reads the record through
-    ``artifact_meta.read_text`` and also checks the exact on-disk metadata representation
-    (bullet line ``- <Label>: <value>``, YAML ``<key>: <value>``, or prompt comment segment
-    ``<Key>: <value>``), so tests are never weaker than direct substring assertions.
+    For the 7 log-backed artifact types, reads ``artifact_meta.read(id6, project_context=...)``
+    and strictly verifies the on-disk in-file mirror (YAML front matter or managed prompt
+    comment) against the log. For ``review``, reads the Section 4.1a review mirror and
+    (when present) the subject log's ``op: "review"`` events.
     """
     _require_legacy_format()
     record_path = Path(path)
     text = record_path.read_text(encoding="utf-8")
     resolved_type = _infer_record_type(record_path, text, record_type)
-    state = _meta.read_text(text, record_type=resolved_type)
+
+    if resolved_type == "review":
+        observed = _read_review_observed(record_path, text, field)
+        if not _values_match(observed, value):
+            raise AssertionError(
+                f"{record_path}: field {field!r} mismatch: "
+                f"expected {value!r}, observed {observed!r}"
+            )
+        return
+
+    state = _load_verified_log_state(record_path, text, resolved_type, field)
     observed = _read_state_field(state, field)
-
-    region_lines = _meta.metadata_region(text).replace("\r\n", "\n").split("\n")
-
-    if resolved_type == "research" and _meta._YAML_FENCE_OPEN_RE.match(text):
-        yaml_key = _meta._RESEARCH_YAML_KEY.get(field)
-        if yaml_key is None:
-            raise ValueError(
-                f"unknown field {field!r} for record type {resolved_type!r}"
-            )
-        expected_str = _meta._format_yaml_value(value, key=yaml_key)
-        expected_line = f"{yaml_key}: {expected_str}"
-        matching_lines = [
-            ln for ln in region_lines if _re.match(rf"^{_re.escape(yaml_key)}:", ln)
-        ]
-        if observed is None or str(observed) != expected_str:
-            raise AssertionError(
-                f"{record_path}: field {field!r} mismatch: "
-                f"expected {expected_str!r} (exact line {expected_line!r}), "
-                f"observed {observed!r} (lines: {matching_lines!r})"
-            )
-        if expected_line not in region_lines or len(matching_lines) != 1:
-            raise AssertionError(
-                f"{record_path}: field {field!r} exact-line mismatch: "
-                f"expected {expected_line!r} (value {expected_str!r}), "
-                f"observed {observed!r} (lines: {matching_lines!r})"
-            )
-        return
-
-    if resolved_type == "prompt" and _meta.has_prompt_metadata_comment(text):
-        key_label = _meta._PROMPT_COMMENT_KEY.get(field)
-        if key_label is None:
-            raise ValueError(
-                f"unknown field {field!r} for record type {resolved_type!r}"
-            )
-        expected_str = _meta._format_legacy_value(field, value)
-        expected_seg = f"{key_label}: {expected_str}"
-        segments = _prompt_comment_segments(text)
-        matching_segs = [
-            seg for seg in segments if _re.match(rf"^{_re.escape(key_label)}:", seg)
-        ]
-        if observed is None or str(observed) != expected_str:
-            raise AssertionError(
-                f"{record_path}: field {field!r} mismatch: "
-                f"expected {expected_str!r} (exact segment {expected_seg!r}), "
-                f"observed {observed!r} (segments: {matching_segs!r})"
-            )
-        if expected_seg not in segments or len(matching_segs) != 1:
-            raise AssertionError(
-                f"{record_path}: field {field!r} exact-segment mismatch: "
-                f"expected {expected_seg!r} (value {expected_str!r}), "
-                f"observed {observed!r} (segments: {matching_segs!r})"
-            )
-        return
-
-    label = _bullet_label_for(field, resolved_type)
-    expected_str = _meta._format_legacy_value(field, value)
-    expected_line = f"- {label}: {expected_str}"
-    matching_lines = [
-        ln for ln in region_lines if _re.match(rf"^-\s*{_re.escape(label)}:", ln)
-    ]
-    if observed is None or str(observed) != expected_str:
+    if not _values_match(observed, value):
         raise AssertionError(
             f"{record_path}: field {field!r} mismatch: "
-            f"expected {expected_str!r} (exact line {expected_line!r}), "
-            f"observed {observed!r} (lines: {matching_lines!r})"
-        )
-    if expected_line not in region_lines or len(matching_lines) != 1:
-        raise AssertionError(
-            f"{record_path}: field {field!r} exact-line mismatch: "
-            f"expected {expected_line!r} (value {expected_str!r}), "
-            f"observed {observed!r} (lines: {matching_lines!r})"
+            f"expected {value!r}, observed {observed!r}"
         )
 
 
@@ -1604,68 +1970,23 @@ def assert_no_field(
     *,
     record_type: str | None = None,
 ) -> None:
-    """Assert that ``field`` is absent or unset on the record at ``path`` in the active format."""
+    """Assert that ``field`` is absent or unset on the record at ``path`` in log format."""
     _require_legacy_format()
     record_path = Path(path)
     text = record_path.read_text(encoding="utf-8")
     resolved_type = _infer_record_type(record_path, text, record_type)
-    state = _meta.read_text(text, record_type=resolved_type)
+
+    if resolved_type == "review":
+        observed = _read_review_observed(record_path, text, field)
+        if observed is not None and observed != "" and observed != []:
+            raise AssertionError(
+                f"{record_path}: field {field!r} expected absent, observed {observed!r}"
+            )
+        return
+
+    state = _load_verified_log_state(record_path, text, resolved_type, field)
     observed = _read_state_field(state, field)
-
-    region_lines = _meta.metadata_region(text).replace("\r\n", "\n").split("\n")
-
-    if resolved_type == "research" and _meta._YAML_FENCE_OPEN_RE.match(text):
-        yaml_key = _meta._RESEARCH_YAML_KEY.get(field)
-        if yaml_key is None:
-            raise ValueError(
-                f"unknown field {field!r} for record type {resolved_type!r}"
-            )
-        non_empty_lines = [
-            ln
-            for ln in region_lines
-            if _re.match(rf"^{_re.escape(yaml_key)}:\s*\S", ln)
-        ]
-        if (observed is not None and str(observed) != "") or non_empty_lines:
-            raise AssertionError(
-                f"{record_path}: field {field!r} expected absent, "
-                f"observed {observed!r} (lines: {non_empty_lines!r})"
-            )
-        return
-
-    if resolved_type == "prompt" and _meta.has_prompt_metadata_comment(text):
-        key_label = _meta._PROMPT_COMMENT_KEY.get(field)
-        if key_label is None:
-            raise ValueError(
-                f"unknown field {field!r} for record type {resolved_type!r}"
-            )
-        segments = _prompt_comment_segments(text)
-        matching_segs = [
-            seg for seg in segments if _re.match(rf"^{_re.escape(key_label)}:", seg)
-        ]
-        bullet_label = _BULLET_LABELS.get(field)
-        matching_bullets = [
-            ln
-            for ln in region_lines
-            if bullet_label and _re.match(rf"^-\s*{_re.escape(bullet_label)}:", ln)
-        ]
-        if (
-            (observed is not None and str(observed) != "")
-            or matching_segs
-            or matching_bullets
-        ):
-            raise AssertionError(
-                f"{record_path}: field {field!r} expected absent, "
-                f"observed {observed!r} "
-                f"(segments: {matching_segs!r}, lines: {matching_bullets!r})"
-            )
-        return
-
-    label = _bullet_label_for(field, resolved_type)
-    matching_lines = [
-        ln for ln in region_lines if _re.match(rf"^-\s*{_re.escape(label)}:", ln)
-    ]
-    if (observed is not None and str(observed) != "") or matching_lines:
+    if observed is not None and observed != "" and observed != []:
         raise AssertionError(
-            f"{record_path}: field {field!r} expected absent, "
-            f"observed {observed!r} (lines: {matching_lines!r})"
+            f"{record_path}: field {field!r} expected absent, observed {observed!r}"
         )

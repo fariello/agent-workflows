@@ -1,10 +1,9 @@
+---
+subject: 8fo926
+subject_type: ipd
+---
+<!-- aw-managed: review metadata lives in .aw/records/meta/8fo926.jsonl; use aw show 8fo926; agents read .aw/AGENT_QUICKSTART.md -->
 # Review: Close the substantially-complete audit tolerance question on measurement
-
-- Subject-Id: 8fo926
-- Subject-Type: ipd
-- Reviewed-At: 2026-10-02
-- Reviewer: opencode its_direct/pt3-claude-opus-5.5-1m-us
-- Verdict: APPROVE WITH REVISIONS APPLIED
 
 ## Round 1
 

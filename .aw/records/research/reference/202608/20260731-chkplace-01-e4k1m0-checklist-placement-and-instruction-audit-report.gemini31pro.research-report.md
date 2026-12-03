@@ -1,20 +1,16 @@
 ---
 id: e4k1m0
-created: 20260802
-set: chkplace
-order: 01
-topic: []
-model: gemini31pro
-kind: research-report
 status: reference
-outcome: adopted
-summary: Migrated from 20260731-chkplace-01-e4k1m0-checklist-placement-and-instruction-audit-report.gemini31pro.research-report.md.
-consumed-by: []
 ---
+<!-- aw-managed: metadata lives in .aw/records/meta/e4k1m0.jsonl; use `aw show e4k1m0`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD Checklist Placement and Instruction Audit Report
 
 **Date:** July 31, 2026
 **Analyst:** Gemini
+
+## Summary
+
+Migrated from 20260731-chkplace-01-e4k1m0-checklist-placement-and-instruction-audit-report.gemini31pro.research-report.md.
 
 ## 1. Executive Summary
 

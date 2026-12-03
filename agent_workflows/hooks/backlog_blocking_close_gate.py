@@ -19,8 +19,8 @@ Commit-time legitimacy is reconstructed from PERSISTED state only (the predicate
 `evidence=` arg): HANDOFF (a same-gate `From-Backlog` carrier present in the staged tree with the
 same `Blocks-Release` must exist and every `From-Backlog` carrier, gated or not, must be executed or implemented) and DE-GATED (`Blocks-Release` absent from the
 staged item) are decidable from the staged tree. A transient `--evidence` CLI arg is NOT visible to the
-hook, but the setter now durably persists the citation as a `- Close-Evidence:` bullet (gateatrest
-f7igdu, via the `artifact_meta` writer `artifact_meta.append_legacy`), so the SATISFIED path IS
+hook, but the setter now durably persists the citation as the `close_evidence` field (gateatrest
+f7igdu, via the `artifact_meta.append` log writer), so the SATISFIED path IS
 honored from persisted state.
 
 Honest limits (never oversold): git hooks are LOCAL, not cloned by default, and skippable with
@@ -47,21 +47,20 @@ def check(repo_root: Optional[Path] = None) -> Tuple[int, List[str]]:
     the hook and the check never diverge. Fast no-op when no backlog done-close is staged.
     """
     from agent_workflows import check_engine as _ce
+    from agent_workflows.hooks.executed_transition_gate import (
+        _migration_marker_accepts,
+        _repo_root,
+    )
 
     root = Path(repo_root) if repo_root is not None else Path(".")
+    if _migration_marker_accepts(_repo_root(root)):
+        return 0, []
     drift = [
         d
         for d in _ce.check_release_gate_consistency(root, staged_only=True)
         if d.rule == _RULE
     ]
     if not drift:
-        return 0, []
-    from agent_workflows.hooks.executed_transition_gate import (
-        _migration_marker_accepts,
-        _repo_root,
-    )
-
-    if _migration_marker_accepts(_repo_root(root)):
         return 0, []
     return 1, [f"{d.location}: {d.detail}" for d in drift]
 

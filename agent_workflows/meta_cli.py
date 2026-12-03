@@ -912,7 +912,7 @@ def index_alias(
 # aw check meta (spec 4sd62s 4.6)
 # --------------------------------------------------------------------------------------------------
 
-_ROUND_HEADING_RE = re.compile(r"^## Round (\d+)", re.MULTILINE)
+_ROUND_HEADING_RE = re.compile(r"^##\s+Round\s+(\d+)\s*$", re.MULTILINE | re.IGNORECASE)
 _ISO_DAY_RE = re.compile(r"\A(\d{4})-(\d{2})-(\d{2})\Z")
 _COMPACT_DAY_RE = re.compile(r"\A(\d{4})(\d{2})(\d{2})\Z")
 
@@ -1721,6 +1721,45 @@ def _describe_mirror_diff(
     return "; ".join(parts)
 
 
+def _meta_repair_schema_refusal(
+    ctx: MetaContext, tok: str, exc: Exception
+) -> CommandResult:
+    """Return a structured exit-2 CommandResult naming ``aw migrate metadata`` on schema lag."""
+    detail = _safe(str(exc))
+    summary = (
+        detail
+        if "aw migrate metadata" in detail
+        else f"cannot repair {tok} before metadata migration: {detail}; run `aw migrate metadata`"
+    )
+    return CommandResult(
+        command="meta repair",
+        status="cannot-run",
+        exit_code=2,
+        summary=summary,
+        diagnostics=[
+            Diagnostic(
+                location=tok,
+                rule="metadata-schema-mismatch",
+                detail=detail,
+                severity="error",
+                fix="aw migrate metadata",
+            )
+        ],
+        next_actions=[NextAction(command="aw migrate metadata")],
+        data={
+            "id6": tok,
+            "diverged": False,
+            "field_changes": [],
+            "planned_actions": [],
+            "repaired": False,
+        },
+        verified=False,
+        complete=False,
+        applied=False,
+        repo_root=ctx.repo_root,
+    )
+
+
 def meta_repair(
     repo_root: Path,
     id6: str,
@@ -1736,6 +1775,7 @@ def meta_repair(
     record with no log, reports `nothing to repair (legacy format)`.
     """
     from agent_workflows import artifact_core as _core
+    from agent_workflows.migrations.chain import MetadataSchemaError
 
     ctx = meta_context(repo_root)
     tok = str(id6 or "").strip()
@@ -1777,7 +1817,10 @@ def meta_repair(
     j_file = _meta._journal_dir(ctx.state_root) / f"{tok}.json"
 
     if not log_path.is_file() and not j_file.is_file():
-        legacy_hit = _meta.resolve(tok, project_context=ctx)
+        try:
+            legacy_hit = _meta.resolve(tok, project_context=ctx)
+        except MetadataSchemaError as exc:
+            return _meta_repair_schema_refusal(ctx, tok, exc)
         if legacy_hit:
             return CommandResult(
                 command="meta repair",
@@ -1886,7 +1929,10 @@ def meta_repair(
                 applied=False,
                 repo_root=ctx.repo_root,
             )
-        _meta.repair(tok, confirm=confirm, project_context=ctx)
+        try:
+            _meta.repair(tok, confirm=confirm, project_context=ctx)
+        except MetadataSchemaError as exc:
+            return _meta_repair_schema_refusal(ctx, tok, exc)
         return CommandResult(
             command="meta repair",
             status="ok",
@@ -2214,7 +2260,10 @@ def meta_repair(
         dest_p.parent.mkdir(parents=True, exist_ok=True)
         shutil.move(str(src_p), str(dest_p))
 
-    rep = _meta.repair(tok, confirm=confirm, project_context=ctx)
+    try:
+        rep = _meta.repair(tok, confirm=confirm, project_context=ctx)
+    except MetadataSchemaError as exc:
+        return _meta_repair_schema_refusal(ctx, tok, exc)
     applied_changes = [
         Change(kind=c.kind, path=c.path, applied=True) for c in change_objs
     ]

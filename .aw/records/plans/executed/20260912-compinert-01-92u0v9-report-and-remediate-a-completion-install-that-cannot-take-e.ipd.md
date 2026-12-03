@@ -1,37 +1,21 @@
+---
+id: 92u0v9
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/92u0v9.jsonl; use `aw show 92u0v9`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Report and remediate a completion install that cannot take effect
 
-- Date: 2026-09-12
-- Kind: child
-- Concern: `aw completion install` REPORTS SUCCESS INTO A SHELL WHERE COMPLETION CANNOT WORK, and gives the user no way to tell. Reported by the maintainer 2026-09-12: they ran the verb, saw three `OK` lines plus "Next start a new bash shell (or run `exec bash`) to pick it up", did exactly that, and `aw <TAB>` still completed nothing.
-  THE INSTALL WAS CORRECT AND THE DIAGNOSIS IS ENTIRELY OUTSIDE IT. Verified: the three files exist at `~/.local/share/bash-completion/completions/` (`aw` plus `agentwf` and `agent-workflows` symlinks), and sourcing the file by hand registers `complete -F _aw_completion aw`. The lazy loader resolves ALL THREE names correctly once bash-completion is present. Nothing about the generated script or the drop-in layout is wrong.
-  THE ACTUAL CAUSE IS THAT BASH-COMPLETION ITSELF IS NEVER LOADED IN AN INTERACTIVE NON-LOGIN SHELL ON THAT MACHINE. `/usr/share/bash-completion/bash_completion` exists, but the only thing sourcing it is `/etc/profile.d/bash_completion.sh`, which runs for LOGIN shells. Measured: `bash -lic` reports `BASH_COMPLETION_VERSINFO=2` and a `-D` loader installed, while `bash -ic` reports `VERSINFO=unset` and no default completion at all. The user's `~/.bashrc` contains no `bash_completion` reference and there is no `~/.bash_profile` sourcing `.bashrc`. So in a new terminal tab, tmux pane, or plain `bash`, NOTHING is completed, `git` and `ssh` included; `aw` is not special.
-  WHY THIS IS OUR DEFECT ANYWAY, WHICH IS THE POINT THE MAINTAINER MADE. The verb owns a promise it does not verify. It writes into a directory whose whole purpose is AUTO-DISCOVERY BY BASH-COMPLETION, so bash-completion being loadable is a PRECONDITION of the feature working, and the verb checks nothing: `grep -n 'profile.d|BASH_COMPLETION_VERSINFO|bash_completion' agent_workflows/completion.py` returns NOTHING. It then prints an unconditional success line and an instruction ("start a new bash shell") that is precisely the action that does NOT help. A user who trusts the output concludes the tool is broken, which is the outcome measured here.
-  THE HONEST CONSTRAINT THAT MAKES THIS NON-TRIVIAL, and the reason this plan exists rather than a one-line fix: `install_shell_completion`'s docstring states "NO user rc/dotfile is ever read or written", the success message advertises "(no rc/dotfile modified)", and `engine.py`'s module docstring says the installer "Does NOT silently edit user gitignores". That restraint is deliberate and is worth keeping; a `.bashrc` edit is exactly the kind of surprise the project has repeatedly refused. So the fix is DETECTION plus an OFFER, not a silent write.
-- Scope: Detect whether the installed completion can actually take effect, and when it cannot, say so precisely and offer the one-line remediation instead of reporting plain success. Covers the `aw completion install` verb, the `_configure_completion` step in the setup flow, and the success/next-step messages both print. EXCLUDES writing to any user rc/dotfile without explicit consent, changing the generated script (verified correct), changing the drop-in layout or the alias symlinks (verified correct), and any change for zsh/fish beyond the equivalent detection if it is cheap and correct.
-- Scope-Paths: agent_workflows/completion.py, agent_workflows/cli.py, tests/test_completion.py, README.md
-- Item-Dependencies: none
-- Status: executed
-- Readiness: go-pending-approval
-- From-Backlog: lalwnj
-- Priority: medium
-- Work-Kind: bug
-- Blocks-Release: next
-- Set: compinert
-- Order: 1
-- Highest E allocated: 04
-- Author: opencode its_direct/pt3-claude-opus-5-1m-us
-- Id: 92u0v9
+## Concern
 
-## Workflow history
-- 2026-09-22 executed (aw oc run model=uri/its_direct/pt3-claude-opus-5-1m-us variant=high profile=opus): aw oc run self-finalize: 92u0v9 verified (set compinert, attempt 1).
-- 2026-09-13 approved (aw set): status set to approved
-- 2026-09-12 reviewed (opencode its_direct/pt3-claude-opus-5-1m-us): APPROVE WITH REVISIONS APPLIED; PR-001..PR-008 all FIXED, none deferred, no open question added; readiness `go-pending-approval`. Record: `.aw/records/reviews/20260912-compinert-01-92u0v9-report-and-remediate-a-completion-install-that-cannot-take-e.review.md`. `aw ipd lint --phase author` CONFORMING (clean, 0 findings) before semantic review. DISCLOSURE: same agent/model family authored this plan, so this is a near-self-review; its value rests on what was EXECUTED, not re-read. TEN things were run: the F-1 grep was re-run verbatim; both discriminator commands were run bare AND under `env -i` with a fake HOME; `~/.bashrc` was read; its mtime was stat'd; `aw completion install --dry-run` was run to capture the real message; the nine no-rc-write promise sites were enumerated by grep; `_configure_completion` and `_configure_runner_profiles` were read for the `--yes` precedent; `install_wizard`'s `os.replace` shape was located; the README section its own test pins was read; and the probe cost was timed.
-  THE PLAN'S DIAGNOSIS IS CORRECT AND ITS DESIGN IS SOUND, which is why every finding is a correction rather than a rejection. F-1 re-verified exactly (the grep returns only unrelated `generate_bash_completion` hits, so the precondition is checked nowhere), F-2 re-verified at both message sites, and the false pairing is real: `aw completion install --dry-run` prints four green `OK` lines and the useless next step.
-  BUT THE MACHINE THE PLAN WAS MEASURED ON HAS SINCE BEEN FIXED BY HAND, and that invalidates the plan's central measurement rather than its thesis. Measured at review: `bash -ic 'echo ${BASH_COMPLETION_VERSINFO-}'` now returns `2`, NOT empty, because `~/.bashrc` (mtime 2026-09-12 16:46) now contains the remediation stanza this plan proposes to offer, already wrapped in the exact paired fences E-03 prescribes. So an executor following V-01 literally cannot reproduce the stated `-ic` -> empty result, would see its evidence criterion fail, and might "fix" a predicate that is correct. The pre-fix state was reproduced under `env -i HOME=<empty> bash -ic` (unset) versus `bash -lic` (2), which is the durable way to demonstrate the discriminator and is now what the plan requires.
-  THE ONE SUBSTANTIVE GAP was an undercount that would have shipped a self-contradicting tree: the plan names TWO strings to amend for the consented write, and there are NINE promise sites, one of them user-facing README prose (`README.md:76`) pinned by the plan's own test file (`tests/test_completion.py:1098-1103`) and NOT in the declared `Scope-Paths`. Fixed by declaring `README.md` and enumerating all nine.
-- 2026-09-12 to-review (aw set): status set to to-review
+`aw completion install` REPORTS SUCCESS INTO A SHELL WHERE COMPLETION CANNOT WORK, and gives the user no way to tell. Reported by the maintainer 2026-09-12: they ran the verb, saw three `OK` lines plus "Next start a new bash shell (or run `exec bash`) to pick it up", did exactly that, and `aw <TAB>` still completed nothing.
+THE INSTALL WAS CORRECT AND THE DIAGNOSIS IS ENTIRELY OUTSIDE IT. Verified: the three files exist at `~/.local/share/bash-completion/completions/` (`aw` plus `agentwf` and `agent-workflows` symlinks), and sourcing the file by hand registers `complete -F _aw_completion aw`. The lazy loader resolves ALL THREE names correctly once bash-completion is present. Nothing about the generated script or the drop-in layout is wrong.
+THE ACTUAL CAUSE IS THAT BASH-COMPLETION ITSELF IS NEVER LOADED IN AN INTERACTIVE NON-LOGIN SHELL ON THAT MACHINE. `/usr/share/bash-completion/bash_completion` exists, but the only thing sourcing it is `/etc/profile.d/bash_completion.sh`, which runs for LOGIN shells. Measured: `bash -lic` reports `BASH_COMPLETION_VERSINFO=2` and a `-D` loader installed, while `bash -ic` reports `VERSINFO=unset` and no default completion at all. The user's `~/.bashrc` contains no `bash_completion` reference and there is no `~/.bash_profile` sourcing `.bashrc`. So in a new terminal tab, tmux pane, or plain `bash`, NOTHING is completed, `git` and `ssh` included; `aw` is not special.
+WHY THIS IS OUR DEFECT ANYWAY, WHICH IS THE POINT THE MAINTAINER MADE. The verb owns a promise it does not verify. It writes into a directory whose whole purpose is AUTO-DISCOVERY BY BASH-COMPLETION, so bash-completion being loadable is a PRECONDITION of the feature working, and the verb checks nothing: `grep -n 'profile.d|BASH_COMPLETION_VERSINFO|bash_completion' agent_workflows/completion.py` returns NOTHING. It then prints an unconditional success line and an instruction ("start a new bash shell") that is precisely the action that does NOT help. A user who trusts the output concludes the tool is broken, which is the outcome measured here.
+THE HONEST CONSTRAINT THAT MAKES THIS NON-TRIVIAL, and the reason this plan exists rather than a one-line fix: `install_shell_completion`'s docstring states "NO user rc/dotfile is ever read or written", the success message advertises "(no rc/dotfile modified)", and `engine.py`'s module docstring says the installer "Does NOT silently edit user gitignores". That restraint is deliberate and is worth keeping; a `.bashrc` edit is exactly the kind of surprise the project has repeatedly refused. So the fix is DETECTION plus an OFFER, not a silent write.
 
-- 2026-09-12 draft (opencode its_direct/pt3-claude-opus-5-1m-us): created.
+## Scope
+
+Detect whether the installed completion can actually take effect, and when it cannot, say so precisely and offer the one-line remediation instead of reporting plain success. Covers the `aw completion install` verb, the `_configure_completion` step in the setup flow, and the success/next-step messages both print. EXCLUDES writing to any user rc/dotfile without explicit consent, changing the generated script (verified correct), changing the drop-in layout or the alias symlinks (verified correct), and any change for zsh/fish beyond the equivalent detection if it is cheap and correct.
 
 ## Goal
 

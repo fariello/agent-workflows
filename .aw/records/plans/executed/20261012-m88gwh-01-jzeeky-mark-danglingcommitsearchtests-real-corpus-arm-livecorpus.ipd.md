@@ -1,30 +1,17 @@
+---
+id: jzeeky
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/jzeeky.jsonl; use `aw show jzeeky`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Mark DanglingCommitSearchTests real-corpus arm livecorpus
 
-- Date: 2026-10-12
-- Kind: child
-- Concern: `DanglingCommitSearchTests.test_07_real_corpus_arm_conditional` reads THIS repository's live git object store and history (cwd checkout, commit `0abc01d9`, id6 `8u6770`) but carries no `livecorpus` marker, so it runs in the default fast suite and its verdict depends on live repo state rather than on the code under test.
-- Scope: add `@pytest.mark.livecorpus` (and the `import pytest` it needs) to that one test method in `tests/test_runner_shared.py`; no production code changes.
-- Scope-Paths: tests/test_runner_shared.py
-- Item-Dependencies: none
-- Status: executed
-- Readiness: go-pending-approval
-- Work-Kind: bug
-- Priority: medium
-- From-Backlog: m88gwh
-- Blocks-Release: next
-- Set: m88gwh
-- Order: 1
-- Highest E allocated: 02
-- Author: agent
-- Id: jzeeky
+## Concern
 
-## Workflow history
-- 2026-10-13 executed (aw agy run model=Gemini-3.8-Flash-High): aw agy run self-finalize: jzeeky verified (set m88gwh, attempt 1).
-- 2026-10-12 approved (aw set): status set to approved
-- 2026-10-12 reviewed (aw set): /plan-review (opencode/its_direct-pt3-claude-opus-5.5-1m-us): APPROVE WITH REVISIONS APPLIED; PR-001, PR-002, PR-003, PR-004, PR-005. Re-verified at HEAD d795acb85: test body and conditions as F1 states, 0abc01d9 present and not an ancestor of main, test passes, tests 01-06 hermetic, no pytest import in the file.
+`DanglingCommitSearchTests.test_07_real_corpus_arm_conditional` reads THIS repository's live git object store and history (cwd checkout, commit `0abc01d9`, id6 `8u6770`) but carries no `livecorpus` marker, so it runs in the default fast suite and its verdict depends on live repo state rather than on the code under test.
 
-- 2026-10-12 draft (agent): created.
-- 2026-10-12 to-review (agent): authored review-ready from backlog m88gwh.
+## Scope
+
+add `@pytest.mark.livecorpus` (and the `import pytest` it needs) to that one test method in `tests/test_runner_shared.py`; no production code changes.
 
 ## Goal
 

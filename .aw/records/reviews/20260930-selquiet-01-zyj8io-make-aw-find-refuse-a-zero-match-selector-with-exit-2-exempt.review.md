@@ -1,11 +1,9 @@
+---
+subject: zyj8io
+subject_type: ipd
+---
+<!-- aw-managed: review metadata lives in .aw/records/meta/zyj8io.jsonl; use aw show zyj8io; agents read .aw/AGENT_QUICKSTART.md -->
 # Review findings: plan zyj8io
-
-- Subject-Id: zyj8io
-- Subject-Type: ipd
-- Reviewed-At: 2026-09-30
-- Reviewer: opencode/its_direct/pt3-claude-opus-5-1m-us
-- Verdict: REVIEWED - OPEN QUESTIONS
-- Findings: PR-C01 (HIGH, fixed), PR-C02 (MEDIUM, fixed), PR-C03 (MEDIUM, fixed), PR-C04 (MEDIUM, fixed), PR-C05 (MEDIUM, fixed), PR-C06 (HIGH, open, escalated to OQ-02)
 
 ## Round 1
 

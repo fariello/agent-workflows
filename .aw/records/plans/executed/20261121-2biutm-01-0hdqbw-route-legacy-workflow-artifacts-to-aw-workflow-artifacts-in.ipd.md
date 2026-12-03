@@ -1,35 +1,19 @@
+---
+id: 0hdqbw
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/0hdqbw.jsonl; use `aw show 0hdqbw`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Route legacy workflow-artifacts to .aw/workflow-artifacts in layout migration
-
-- Date: 2026-11-21
-- Kind: child
-- Concern: Backlog `2biutm` (`Work-Kind: bug`, `Priority: high`, `Blocks-Release: next`) reports that migrating a legacy 1.2.1 repository containing tracked repo-root `workflow-artifacts/<workflow>/<run-id>/` directories moves those directories directly into `.aw/records/<workflow>/` (for example `.aw/records/assess-bugs`, `.aw/records/advise-architect`, and `.aw/records/plan-review`). Immediately after migration, `aw att` fails with `attention.uninventoried-tree` for every migrated workflow directory under `.aw/records/`. In `agent_workflows/layout_inventory.py::classify_item`, both the root-of-root branch and the descendant branch classify `label == "workflow-artifacts"` as `records`, so `agent_workflows/layout_inventory.py::build_migration_map` routes every file under `records/<relpath>` instead of `workflow-artifacts/<relpath>`. In addition, `agent_workflows/layout_migration.py::MigrationManager` treats every tracked migrated file as a tracked destination (`git mv` plus destination inclusion in `commit_paths`), which would commit run scratch into `.aw/workflow-artifacts/` during `aw migrate metadata --apply` or leave it staged after `aw migrate-layout --no-commit` in violation of the `.aw/workflow-artifacts/` gitignore contract (`DECISIONS.md` D92).
-- Scope: IN: (1) reclassify `label == "workflow-artifacts"` in `agent_workflows/layout_inventory.py` (`classify_item`, `_legacy_class`, and `build_migration_map`) to `ownership: "state-runtime"`, `lifecycle_class: "state-runtime"`, `expected_destination_class: "workflow-artifacts"`, `disposition: "migrate"`, `destination_relpath: "workflow-artifacts"` or `"workflow-artifacts/<source_relpath>"`, and `track_ignore_expectation: "untracked"`; (2) update `agent_workflows/layout_migration.py::MigrationManager` so `destination_root_class == "workflow-artifacts"` files move to `.aw/workflow-artifacts/` as untracked files (removing tracked legacy sources from the git index via `git rm --cached` without staging the destination), omit `destination_untracked` destinations from `commit_paths`, reverse untracked-destination moves cleanly in `rollback_migration` and `rollback_embedded_stage_one`, and track and prune `self.workflow_artifacts_dir` in embedded stage-one `pre_existing_dirs` and `prune_roots`; (3) add behavioral regression tests in `tests/test_layout_inventory.py` covering inventory classification, migration mapping, `aw migrate-layout --yes`, immediate `aw att` / `aw attention --check` validity, git index untracking and `.aw/.gitignore` attribution, pre-existing `.aw/workflow-artifacts/` non-colliding merge and fail-closed non-identical collision refusal, configured `home` backend placement (confirming records move to `AW_HOME` while `workflow-artifacts/` stays repo-local), `--rename-to-grammar`, and `rollback_migration` (including legacy root `.gitignore` fallback); and (4) add behavioral regression tests in `tests/test_m0001_layout_stage.py` covering embedded stage-one planning, scratch projection, `m0001_metadata_v2.run(apply=True, commit=True)`, post-migration `aw attention --check` validity, untracked `.aw/workflow-artifacts/` with clean `git status`, and `stage2-failure` rollback. OUT: changing `agent_workflows/engine.py::migrate_root_workflow_artifacts`, modifying `agent_workflows/attention.py` or `agent_workflows/attention_contract.py`, adding workflow-artifacts cleanup to `agent_workflows/migrations/m0001_discover.py::_compute_layout_stage_needed`, or creating two-commit `git mv` + untrack histories inside `MigrationManager`.
-- Scope-Paths: agent_workflows/layout_inventory.py, agent_workflows/layout_migration.py, tests/test_layout_inventory.py, tests/test_m0001_layout_stage.py
-- Item-Dependencies: none
-- Status: executed
-- Readiness: go-pending-approval
-- Review-Depth: standard
-- Short-Description: Reclassify legacy workflow-artifacts in layout_inventory and untrack-on-relocate into .aw/workflow-artifacts in layout_migration
-- Work-Kind: bug
-- Priority: high
-- From-Backlog: 2biutm
-- Blocks-Release: next
-- Set: 2biutm
-- Order: 1
-- Highest E allocated: 05
-- Author: antigravity/gemini-4-neon-high
-- Id: 0hdqbw
 
 > Write and proofread this plan per the technical writing standard, `.aw/system/workflows/technical-writing/technical-writing.md` (`.agents/workflows/technical-writing/technical-writing.md` in a legacy-layout install), including requirement 12 (diagrams).
 
-## Workflow history
+## Concern
 
-- 2026-11-22 executed (aw agy run model=Gemini-4-Neon-High): aw agy run self-finalize: 0hdqbw verified (set 2biutm, attempt 1).
-- 2026-11-22 approved (aw set): status set to approved
-- 2026-11-22 reviewed (aw set): APPROVE WITH REVISIONS APPLIED; PR-001..PR-005 FIXED
-- 2026-11-21 /plan-review (antigravity/gemini-4-neon-high): APPROVE WITH REVISIONS APPLIED; PR-001, PR-002, PR-003, PR-004, PR-005
-- 2026-11-21 to-review (aw set): Authored review-ready child plan graduated from backlog 2biutm
-- 2026-11-21 draft (antigravity/gemini-4-neon-high): created.
+Backlog `2biutm` (`Work-Kind: bug`, `Priority: high`, `Blocks-Release: next`) reports that migrating a legacy 1.2.1 repository containing tracked repo-root `workflow-artifacts/<workflow>/<run-id>/` directories moves those directories directly into `.aw/records/<workflow>/` (for example `.aw/records/assess-bugs`, `.aw/records/advise-architect`, and `.aw/records/plan-review`). Immediately after migration, `aw att` fails with `attention.uninventoried-tree` for every migrated workflow directory under `.aw/records/`. In `agent_workflows/layout_inventory.py::classify_item`, both the root-of-root branch and the descendant branch classify `label == "workflow-artifacts"` as `records`, so `agent_workflows/layout_inventory.py::build_migration_map` routes every file under `records/<relpath>` instead of `workflow-artifacts/<relpath>`. In addition, `agent_workflows/layout_migration.py::MigrationManager` treats every tracked migrated file as a tracked destination (`git mv` plus destination inclusion in `commit_paths`), which would commit run scratch into `.aw/workflow-artifacts/` during `aw migrate metadata --apply` or leave it staged after `aw migrate-layout --no-commit` in violation of the `.aw/workflow-artifacts/` gitignore contract (`DECISIONS.md` D92).
+
+## Scope
+
+IN: (1) reclassify `label == "workflow-artifacts"` in `agent_workflows/layout_inventory.py` (`classify_item`, `_legacy_class`, and `build_migration_map`) to `ownership: "state-runtime"`, `lifecycle_class: "state-runtime"`, `expected_destination_class: "workflow-artifacts"`, `disposition: "migrate"`, `destination_relpath: "workflow-artifacts"` or `"workflow-artifacts/<source_relpath>"`, and `track_ignore_expectation: "untracked"`; (2) update `agent_workflows/layout_migration.py::MigrationManager` so `destination_root_class == "workflow-artifacts"` files move to `.aw/workflow-artifacts/` as untracked files (removing tracked legacy sources from the git index via `git rm --cached` without staging the destination), omit `destination_untracked` destinations from `commit_paths`, reverse untracked-destination moves cleanly in `rollback_migration` and `rollback_embedded_stage_one`, and track and prune `self.workflow_artifacts_dir` in embedded stage-one `pre_existing_dirs` and `prune_roots`; (3) add behavioral regression tests in `tests/test_layout_inventory.py` covering inventory classification, migration mapping, `aw migrate-layout --yes`, immediate `aw att` / `aw attention --check` validity, git index untracking and `.aw/.gitignore` attribution, pre-existing `.aw/workflow-artifacts/` non-colliding merge and fail-closed non-identical collision refusal, configured `home` backend placement (confirming records move to `AW_HOME` while `workflow-artifacts/` stays repo-local), `--rename-to-grammar`, and `rollback_migration` (including legacy root `.gitignore` fallback); and (4) add behavioral regression tests in `tests/test_m0001_layout_stage.py` covering embedded stage-one planning, scratch projection, `m0001_metadata_v2.run(apply=True, commit=True)`, post-migration `aw attention --check` validity, untracked `.aw/workflow-artifacts/` with clean `git status`, and `stage2-failure` rollback. OUT: changing `agent_workflows/engine.py::migrate_root_workflow_artifacts`, modifying `agent_workflows/attention.py` or `agent_workflows/attention_contract.py`, adding workflow-artifacts cleanup to `agent_workflows/migrations/m0001_discover.py::_compute_layout_stage_needed`, or creating two-commit `git mv` + untrack histories inside `MigrationManager`.
 
 ## Goal
 
@@ -172,7 +156,7 @@ flowchart TD
 
 ## Spec / documentation sync
 
-N/A with reason: this bug fix aligns `agent_workflows/layout_inventory.py` and `agent_workflows/layout_migration.py` with the already-implemented `.aw/workflow-artifacts/` contract in `spec 20260817-2124-01` (Order 07, `u7xtni`), `spec 20260810-1447-01`, `agent_workflows/engine.py::ARTIFACTS_DIR`, and `agent_workflows/record_producers.py`, introducing no new CLI flags, rule identifiers, or specification requirements.
+N/A with reason: this bug fix aligns `agent_workflows/layout_inventory.py` and `agent_workflows/layout_migration.py` with the already-implemented `.aw/workflow-artifacts/` contract in `spec 20260817-3nao8m-01` (Order 07, `u7xtni`), `spec 20260810-hc47zz-01`, `agent_workflows/engine.py::ARTIFACTS_DIR`, and `agent_workflows/record_producers.py`, introducing no new CLI flags, rule identifiers, or specification requirements.
 
 ## Open questions
 

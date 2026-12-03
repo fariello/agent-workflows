@@ -1,31 +1,17 @@
+---
+id: 0yvidi
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/0yvidi.jsonl; use `aw show 0yvidi`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Count an Antigravity subagent step as a delegation so a delegating verifier turn reads indeterminate, not uncorroborated
 
-- Date: 2026-10-12
-- Kind: child
-- Concern: `verifier_corroboration.tool_call_from_event` (the shared primitive `e08ssu` landed, consumed by BOTH `verifier_corroboration.extract_session_commands` and `run_dashboard._agy_line`) returns `None` for every Antigravity `step_update` whose `step_type` is not `"tool"`, so the dedicated `step_type == "subagent"` delegation shape that `agy_runipd.render_agy_event` already renders ("`if step_type == "subagent":`" reading `subagent_info.subagents`) is invisible to analytics. Measured at authoring HEAD `649280be1`: a log holding one non-test `run_command` (`ls -la`) plus one `step_type: "subagent"`, `state: "DONE"` step gives `extract_session_commands` -> `delegation_count=0`, `corroborate_verifier_turn(log, ["python3 -m pytest"])` -> `uncorroborated`/`uncorroborated`, and `run_dashboard.session_stats` -> `tool_calls=1`, `tools={'run_command': 1}`, `categories={'shell': 1}` (no `subagent`). That verdict is published on the attempt and item and rendered by `run_viewer` as `corroboration: <verdict> (reason: <reason>)`, so `aw runs` accuses a verifier that genuinely delegated its test run, contradicting the module's own fail-open contract (indeterminate reason `(d) "delegation-present"`).
-- Scope: IN: add a `step_type == "subagent"` arm to `tool_call_from_event`'s Antigravity branch that returns a delegation `ToolCall` (`tool="subagent"`, `delegation=True`, no command, no path) for the SAME terminal-state tuple the `"tool"` arm accepts (the shared `verifier_corroboration.AGY_TERMINAL_STATES` / `AGY_ERROR_STATES` that sibling `u3enlv` defines, which this plan depends on); document it as a numbered DESIGN DECISION; refresh the module docstring's `delegation-present` description and its `iuhx9d` reference; add a `step_type == "subagent"` branch to `run_dashboard._agy_line` that records the call through the same primitive; bump `run_dashboard.DASHBOARD_SCHEMA_VERSION` by one and rename its version test; add a committed fixture for the shape plus verdict-level and dashboard-level outcome tests; record a `DECISIONS.md` entry and a `CHANGELOG.md` Fixed line. OUT (reasons in Deferred): Antigravity tool-name precedence (`n8we3u` / backlog `1kebul`), any change to what a verdict DOES (D160), and any change to the live renderer.
-- Scope-Paths: agent_workflows/verifier_corroboration.py, agent_workflows/run_dashboard.py, tests/test_verifier_corroboration.py, tests/test_run_dashboard.py, tests/fixtures/verifier_corroboration/agy_session_subagent_step.jsonl, DECISIONS.md, CHANGELOG.md
-- Item-Dependencies: executed:e08ssu, executed:n8we3u, executed:u3enlv
-- Status: executed
-- Readiness: go-pending-approval
-- Work-Kind: bug
-- Priority: medium
-- From-Backlog: iuhx9d
-- Blocks-Release: next
-- Set: runverdict
-- Order: 13
-- Highest E allocated: 07
-- Author: opencode/its_direct/pt3-claude-opus-5.5-1m-us
-- Id: 0yvidi
+## Concern
 
-## Workflow history
-- 2026-10-14 executed (aw agy run model=Gemini-3.8-Flash-High): aw agy run self-finalize: 0yvidi verified (set runverdict, attempt 1).
-- 2026-10-13 approved (aw set): status set to approved
-- 2026-10-13 reviewed (opencode/its_direct/pt3-claude-opus-5.5-1m-us): plan-review: APPROVE WITH REVISIONS APPLIED
-- 2026-10-12 /plan-review (opencode/its_direct/pt3-claude-opus-5.5-1m-us): APPROVE WITH REVISIONS APPLIED; PR-001, PR-002, PR-003, PR-004, PR-005, PR-006. Re-measured at HEAD 3e328494b: F-01 reproduces (MIXED uncorroborated uncorroborated, SUB-ONLY indeterminate missing-command-text, dashboard 1 {'run_command': 1} {'shell': 1}). Added F-07 and edges executed:n8we3u, executed:u3enlv so the subagent arm consumes u3enlv's AGY_TERMINAL_STATES (OQ-01 re-resolved); Deferred rows carry Carrier/Carrier-Declined; version-test rename moved into E-03; stale-cache case specified and revert-proved.
-- 2026-10-12 to-review (aw set): Graduated from backlog iuhx9d. Re-measured at HEAD 649280be1: mixed log (non-test run_command + step_type subagent DONE) gives delegation_count=0 and verdict uncorroborated; dashboard drops the step. Narrow baseline 63 passed.
+`verifier_corroboration.tool_call_from_event` (the shared primitive `e08ssu` landed, consumed by BOTH `verifier_corroboration.extract_session_commands` and `run_dashboard._agy_line`) returns `None` for every Antigravity `step_update` whose `step_type` is not `"tool"`, so the dedicated `step_type == "subagent"` delegation shape that `agy_runipd.render_agy_event` already renders ("`if step_type == "subagent":`" reading `subagent_info.subagents`) is invisible to analytics. Measured at authoring HEAD `649280be1`: a log holding one non-test `run_command` (`ls -la`) plus one `step_type: "subagent"`, `state: "DONE"` step gives `extract_session_commands` -> `delegation_count=0`, `corroborate_verifier_turn(log, ["python3 -m pytest"])` -> `uncorroborated`/`uncorroborated`, and `run_dashboard.session_stats` -> `tool_calls=1`, `tools={'run_command': 1}`, `categories={'shell': 1}` (no `subagent`). That verdict is published on the attempt and item and rendered by `run_viewer` as `corroboration: <verdict> (reason: <reason>)`, so `aw runs` accuses a verifier that genuinely delegated its test run, contradicting the module's own fail-open contract (indeterminate reason `(d) "delegation-present"`).
 
-- 2026-10-12 draft (opencode/its_direct/pt3-claude-opus-5.5-1m-us): created.
+## Scope
+
+IN: add a `step_type == "subagent"` arm to `tool_call_from_event`'s Antigravity branch that returns a delegation `ToolCall` (`tool="subagent"`, `delegation=True`, no command, no path) for the SAME terminal-state tuple the `"tool"` arm accepts (the shared `verifier_corroboration.AGY_TERMINAL_STATES` / `AGY_ERROR_STATES` that sibling `u3enlv` defines, which this plan depends on); document it as a numbered DESIGN DECISION; refresh the module docstring's `delegation-present` description and its `iuhx9d` reference; add a `step_type == "subagent"` branch to `run_dashboard._agy_line` that records the call through the same primitive; bump `run_dashboard.DASHBOARD_SCHEMA_VERSION` by one and rename its version test; add a committed fixture for the shape plus verdict-level and dashboard-level outcome tests; record a `DECISIONS.md` entry and a `CHANGELOG.md` Fixed line. OUT (reasons in Deferred): Antigravity tool-name precedence (`n8we3u` / backlog `1kebul`), any change to what a verdict DOES (D160), and any change to the live renderer.
 
 ## Goal
 

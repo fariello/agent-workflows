@@ -1,11 +1,9 @@
+---
+subject: iocyf3
+subject_type: ipd
+---
+<!-- aw-managed: review metadata lives in .aw/records/meta/iocyf3.jsonl; use aw show iocyf3; agents read .aw/AGENT_QUICKSTART.md -->
 # Review findings: plan iocyf3
-
-- Subject-Id: iocyf3
-- Subject-Type: ipd
-- Reviewed-At: 2026-09-30
-- Reviewer: opencode/its_direct/pt3-claude-opus-5-1m-us
-- Verdict: APPROVE WITH REVISIONS APPLIED
-- Findings: PR-P01 (HIGH, fixed), PR-P02 (HIGH, fixed), PR-P03 (HIGH, fixed), PR-P04 (MEDIUM, fixed), PR-P05 (MEDIUM, fixed), PR-P06 (MEDIUM, fixed), PR-P07 (MEDIUM, fixed), PR-P08 (LOW, fixed), PR-P09 (LOW, fixed)
 
 ## Round 1
 

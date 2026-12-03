@@ -1,10 +1,9 @@
+---
+subject: 639g02
+subject_type: ipd
+---
+<!-- aw-managed: review metadata lives in .aw/records/meta/639g02.jsonl; use aw show 639g02; agents read .aw/AGENT_QUICKSTART.md -->
 # Review findings: ipd 639g02
-
-- Subject-Id: 639g02
-- Subject-Type: ipd
-- Reviewed-At: 2026-11-27
-- Reviewer: antigravity/gemini
-- Verdict: APPROVE WITH REVISIONS APPLIED
 
 ## Round 1
 

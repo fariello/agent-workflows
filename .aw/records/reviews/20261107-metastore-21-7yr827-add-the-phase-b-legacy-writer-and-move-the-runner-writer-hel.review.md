@@ -1,10 +1,9 @@
+---
+subject: 7yr827
+subject_type: ipd
+---
+<!-- aw-managed: review metadata lives in .aw/records/meta/7yr827.jsonl; use aw show 7yr827; agents read .aw/AGENT_QUICKSTART.md -->
 # Review findings: plan 7yr827
-
-- Subject-Id: 7yr827
-- Subject-Type: ipd
-- Reviewed-At: 2026-11-12
-- Reviewer: antigravity/gemini
-- Verdict: APPROVE WITH REVISIONS APPLIED
 
 ## Round 1
 
@@ -57,7 +56,7 @@ AW-TIER: complex
 
 ### Step R3
 
-- Checked: per-record lock discipline (`platform_lock.held` under `.aw/state/locks/meta-<key>.lock`), `artifact_core.atomic_write`, `validate_new_events` descriptive-safety and leak-sanitizer checks (`_writer_ruleset`), path traversal checks (`_check_path_safety`), `rederive_front_matter` allow-list enforcement (`REDERIVABLE_FRONT_MATTER_KEYS`), and prompt purity (`20260808-1958-01-prompt-purity-lint` R1/P4).
+- Checked: per-record lock discipline (`platform_lock.held` under `.aw/state/locks/meta-<key>.lock`), `artifact_core.atomic_write`, `validate_new_events` descriptive-safety and leak-sanitizer checks (`_writer_ruleset`), path traversal checks (`_check_path_safety`), `rederive_front_matter` allow-list enforcement (`REDERIVABLE_FRONT_MATTER_KEYS`), and prompt purity (`20260808-dwlyjq-01-dwlyjq-prompt-purity-lint` R1/P4).
 - Preserving `rederive_front_matter`'s `DriverError` allow-list guard (`PR-004`) prevents an untrusted lane modification outside `Work-Kind`/`Priority` from reaching `render_legacy_text`, and routing `_write_fallback_record` through `render_legacy_text` avoids writing untrusted fallback paths into `.aw/records/` or `.aw/state/journals/`.
 
 ### Step R4

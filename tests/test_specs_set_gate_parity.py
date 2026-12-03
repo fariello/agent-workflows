@@ -39,7 +39,7 @@ from contextlib import redirect_stderr, redirect_stdout
 from pathlib import Path
 
 from agent_workflows import cli
-from tests.record_builder import RecordBuilder, assert_field
+from tests.record_builder import RecordBuilder, assert_field, assert_no_field
 
 
 def _setup_repo(root: Path) -> Path:
@@ -60,22 +60,12 @@ def _setup_repo(root: Path) -> Path:
         (root / ".aw" / "records" / "plans" / sub).mkdir(parents=True, exist_ok=True)
     (root / ".aw" / "records" / "releases").mkdir(parents=True, exist_ok=True)
 
-    rel = (
-        root
-        / ".aw"
-        / "records"
-        / "releases"
-        / "20261001-rel001-01-rel001-v1.release.md"
-    )
-    rel.write_text(
-        RecordBuilder().release(
-            version="1.0.0",
-            id6="rel001",
-            status="planned",
-            summary="Test release",
-            text_only=True,
-        ),
-        encoding="utf-8",
+    RecordBuilder(root).release(
+        version="1.0.0",
+        id6="rel001",
+        when="2026-10-01",
+        status="planned",
+        summary="Test release",
     )
     return root
 
@@ -88,26 +78,16 @@ def _create_spec(
     status: str = "implementing",
 ) -> Path:
     """Create a spec artifact in the appropriate status directory."""
-    path = (
-        repo
-        / ".aw"
-        / "records"
-        / "specs"
-        / status
-        / f"20261002-{set_id}-01-{id6}-test.spec.md"
-    )
-    content = RecordBuilder().spec(
+    return RecordBuilder(repo).spec(
         title=f"Test Spec {id6}",
+        slug="test",
         when="2026-10-02",
         status=status,
         set=set_id,
         id6=id6,
         history=[f"- 2026-10-02 {status} (author): initial spec {status}."],
         body="## Goal\nTest spec goal.",
-        text_only=True,
     )
-    path.write_text(content, encoding="utf-8")
-    return path
 
 
 def _create_executed_plan(
@@ -117,19 +97,13 @@ def _create_executed_plan(
     set_id: str = "setbeta",
 ) -> Path:
     """Create an executed IPD artifact suitable for use as implementation evidence."""
-    path = (
-        repo
-        / ".aw"
-        / "records"
-        / "plans"
-        / "executed"
-        / f"20261002-{set_id}-01-{id6}-test.ipd.md"
-    )
-    content = RecordBuilder().plan(
+    return RecordBuilder(repo).plan(
         title=f"Executed Test Plan {id6}",
+        slug="test",
         when="2026-10-02",
         plan_role="child",
         status="executed",
+        disposition="executed",
         work_kind="chore",
         priority="medium",
         set=set_id,
@@ -137,10 +111,7 @@ def _create_executed_plan(
         id6=id6,
         history=["- 2026-10-02 executed (author): executed plan."],
         body="## Goal\nTest plan goal.",
-        text_only=True,
     )
-    path.write_text(content, encoding="utf-8")
-    return path
 
 
 def _find_spec(repo: Path, id6: str) -> Path | None:
@@ -438,10 +409,9 @@ class TestSpecsSetGateParity(unittest.TestCase):
             self.assertIsNotNone(found)
             self.assertEqual(found.parent.name, "approved")
             self.assertEqual(found.read_bytes(), orig_bytes)
-            text = found.read_text(encoding="utf-8")
-            self.assertNotIn("Gate-Kind", text)
-            self.assertNotIn("Gate-Ref", text)
-            self.assertNotIn("Gate-Summary", text)
+            assert_no_field(found, "gate_kind")
+            assert_no_field(found, "gate_ref")
+            assert_no_field(found, "gate_summary")
 
     def test_deferred_case_g_unsafe_gate_summary_refuses_flag(self) -> None:
         """Case (g): --status spelling with unsafe --gate-summary refuses rc 1, writes nothing."""
@@ -485,10 +455,9 @@ class TestSpecsSetGateParity(unittest.TestCase):
             self.assertIsNotNone(found)
             self.assertEqual(found.parent.name, "approved")
             self.assertEqual(found.read_bytes(), orig_bytes)
-            text = found.read_text(encoding="utf-8")
-            self.assertNotIn("Gate-Kind", text)
-            self.assertNotIn("Gate-Ref", text)
-            self.assertNotIn("Gate-Summary", text)
+            assert_no_field(found, "gate_kind")
+            assert_no_field(found, "gate_ref")
+            assert_no_field(found, "gate_summary")
 
 
 if __name__ == "__main__":

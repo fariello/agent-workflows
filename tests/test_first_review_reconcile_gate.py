@@ -36,7 +36,6 @@ from agent_workflows import (
     agy_runipd,
     engine,
     oc_runipd,
-    review_findings,
     runner_shared,
 )
 from tests.record_builder import RecordBuilder
@@ -55,23 +54,26 @@ def _git(cwd: Path, *args: str) -> str:
 
 
 def _write_gate_review(
-    repo: Path, id6: str, *, setid: str = "fg", order: int = 1
+    repo: Path,
+    id6: str,
+    *,
+    setid: str = "fg",
+    order: int = 1,
+    readiness: str | None = "go-pending-approval",
 ) -> Path:
-    rev_path = (
-        repo
-        / ".aw"
-        / "records"
-        / "reviews"
-        / f"20261129-{setid}-{order:02d}-{id6}-plan.review.md"
-    )
-    return review_findings.write_review(
-        rev_path,
-        subject_id=id6,
-        subject_type="ipd",
-        reviewed_at="2026-11-29",
-        reviewer="test-reviewer",
-        verdict="APPROVE WITH REVISIONS APPLIED",
-        rounds=[review_findings.Round(number=1, findings=(), decisions=())],
+    return Path(
+        RecordBuilder(repo).review(
+            id6,
+            subject_type="ipd",
+            set=setid,
+            order=order,
+            slug="plan",
+            when="2026-11-29",
+            reviewer="test-reviewer",
+            verdict="APPROVE WITH REVISIONS APPLIED",
+            review_kind="gate",
+            readiness=readiness,
+        )
     )
 
 
@@ -85,12 +87,11 @@ def _seed_review_case(
     with_review_record: bool = False,
 ) -> tuple[Path, Path, Path, dict[str, Any]]:
     repo = _create_test_repo(tmp_path)
-    plans_dir = repo / ".aw" / "records" / "plans" / "pending"
-    plan_path = plans_dir / f"20261129-fg-01-{id6}-plan.ipd.md"
-    plan_text = str(
-        RecordBuilder().plan(
+    plan_path = Path(
+        RecordBuilder(repo).plan(
             title=f"Review Gate Plan {id6}",
             when="2026-11-29",
+            slug="plan",
             plan_role="child",
             scope_paths="README.md",
             status=status,
@@ -105,19 +106,18 @@ def _seed_review_case(
             history=history
             if history is not None
             else ["- 2026-11-29 to-review (tester): authored."],
-            text_only=True,
         )
     )
-    plan_path.write_text(plan_text, encoding="utf-8")
-    subprocess.run(["git", "add", str(plan_path)], cwd=repo, check=True)
+    subprocess.run(["git", "add", ".aw/records"], cwd=repo, check=True)
     subprocess.run(["git", "commit", "-qm", f"seed {id6}"], cwd=repo, check=True)
 
     # Simulate a turn that modified the plan (positive evidence) and wrote an outcome file.
+    plan_text = plan_path.read_text(encoding="utf-8")
     plan_path.write_text(
         plan_text + "\n<!-- partial review edit -->\n", encoding="utf-8"
     )
     if with_review_record:
-        _write_gate_review(repo, id6)
+        _write_gate_review(repo, id6, readiness=readiness)
 
     run_dir = tmp_path / f"run-{id6}"
     (run_dir / "outcomes").mkdir(parents=True, exist_ok=True)
@@ -225,7 +225,12 @@ def test_promote_reviewed_plan_succeeds_when_readiness_history_and_record_presen
     )
     disp, _ = runner_shared.reconcile_disposition(repo, item, run_dir, exit_code=0)
     assert disp == "reviewed"
-    assert "- Status: reviewed" in plan_path.read_text(encoding="utf-8")
+    from agent_workflows import artifact_meta
+
+    st = artifact_meta.read(
+        "fg0005", project_context=artifact_meta.legacy_context(repo)
+    )
+    assert st.status == "reviewed"
 
 
 @pytest.mark.core
@@ -242,36 +247,137 @@ def test_agents_template_carves_out_structured_review_workflows(tmp_path: Path) 
     assert "`/spec-review`" in body
 
 
+def _make_metastore_fake_review_agent(tmp_path: Path) -> Path:
+    from tests import support
+
+    return support.make_fake_executable(
+        tmp_path / "fake_ms_review_agent",
+        """#!/usr/bin/env python3
+import json, os, re, subprocess, sys
+from pathlib import Path
+
+if any(a in sys.argv for a in ("--version", "-v", "version", "--help", "-h")):
+    print("1.0.0")
+    sys.exit(0)
+
+print(json.dumps({"event": "init", "conversation_id": "ses-1", "init": {"model": "test-model"}}), flush=True)
+print(json.dumps({"type": "text", "sessionID": "ses-1", "part": {"text": "working"}}), flush=True)
+
+all_text = ""
+for arg in sys.argv[1:]:
+    if "Required JSON outcome:" in arg:
+        all_text = arg
+        break
+    if Path(arg).is_file():
+        try:
+            content = Path(arg).read_text(encoding="utf-8")
+            if "Required JSON outcome:" in content:
+                all_text = content
+                break
+        except Exception:
+            pass
+
+m_req = re.search(r"Required JSON outcome:\\s+(\\S+)", all_text)
+id6 = "unknown"
+if m_req:
+    m_pair = re.search(r"(\\d+)-([a-zA-Z0-9]{6})", m_req.group(1))
+    if m_pair:
+        id6 = m_pair.group(2)
+
+payload_map = json.loads(os.environ.get("FAKE_PAYLOAD_MAP_JSON", "{}"))
+cfg = payload_map.get(id6, {})
+outcome = cfg.get("outcome", {"questions": []})
+
+if cfg.get("dirty_file"):
+    dp = Path(cfg["dirty_file"])
+    dp.parent.mkdir(parents=True, exist_ok=True)
+    dp.write_text(dp.read_text(encoding="utf-8") + "\\n<!-- partial review edit -->\\n", encoding="utf-8")
+
+if cfg.get("complete_review"):
+    from agent_workflows import artifact_meta
+
+    ctx = artifact_meta.legacy_context(Path.cwd())
+    artifact_meta.append(
+        id6,
+        [
+            {
+                "op": "review",
+                "round": 1,
+                "review_kind": "gate",
+                "verdict": "APPROVE WITH REVISIONS APPLIED",
+                "readiness": "go-pending-approval",
+            },
+            {
+                "op": "transition",
+                "from": "to-review",
+                "to": "reviewed",
+                "message": "/plan-review (test): APPROVE WITH REVISIONS APPLIED",
+            },
+        ],
+        dry_run=False,
+        project_context=ctx,
+        actor={"tool": "test-reviewer"},
+    )
+    subprocess.run(["git", "add", ".aw/records"], check=True)
+    subprocess.run(["git", "commit", "-qm", f"review {id6} complete"], check=True)
+
+if m_req:
+    out_p = Path(m_req.group(1))
+    out_p.parent.mkdir(parents=True, exist_ok=True)
+    out_p.write_text(json.dumps(outcome), encoding="utf-8")
+sys.exit(0)
+""",
+    )
+
+
 @pytest.mark.parametrize("runner_name", ["oc", "agy"])
 def test_incomplete_first_review_does_not_land_on_main_and_parks_cleanly(
     tmp_path: Path, runner_name: str
 ) -> None:
     """End-to-end on both hosts: partial-edit first review fails closed, does not touch main,
     parks off the sweep lane, and lets the next valid review integrate to main."""
+    from agent_workflows import artifact_meta
+
     repo = _create_test_repo(tmp_path)
-    fake_bin = _make_fake_agent_script(tmp_path)
+    fake_bin = _make_metastore_fake_review_agent(tmp_path)
     run_id = f"run-incomplete-rev-{runner_name}"
     run_dir = repo / ".aw" / "records" / "runs" / run_id
     (run_dir / "outcomes").mkdir(parents=True, exist_ok=True)
     (run_dir / "prompts").mkdir(parents=True, exist_ok=True)
 
-    p1 = _create_plan_file(
-        repo,
-        "ir0001",
-        setid="revq",
-        order=1,
-        status="to-review",
-        action="review",
-        commit=False,
+    p1 = Path(
+        RecordBuilder(repo).plan(
+            title="Test Plan ir0001",
+            when="2026-10-17",
+            slug="plan",
+            plan_role="child",
+            scope_paths="README.md",
+            status="to-review",
+            set="revq",
+            order=1,
+            author="test",
+            priority="medium",
+            work_kind="feature",
+            id6="ir0001",
+            item_dependencies="none",
+        )
     )
-    p2 = _create_plan_file(
-        repo,
-        "ir0002",
-        setid="revq",
-        order=2,
-        status="to-review",
-        action="review",
-        commit=False,
+    p2 = Path(
+        RecordBuilder(repo).plan(
+            title="Test Plan ir0002",
+            when="2026-10-17",
+            slug="plan",
+            plan_role="child",
+            scope_paths="README.md",
+            status="to-review",
+            set="revq",
+            order=2,
+            author="test",
+            priority="medium",
+            work_kind="feature",
+            id6="ir0002",
+            item_dependencies="none",
+        )
     )
     subprocess.run(["git", "add", "."], cwd=repo, check=True)
     subprocess.run(["git", "commit", "-qm", "add review plans"], cwd=repo, check=True)
@@ -308,15 +414,12 @@ def test_incomplete_first_review_does_not_land_on_main_and_parks_cleanly(
     runner_shared.save_state(run_dir, state)
 
     payload_map = {
-        # Item 1: partial edit to the plan (leaves to-review, no Readiness, no .review.md), exits 0.
         "ir0001": {
             "dirty_file": f".aw/records/plans/pending/{p1.name}",
             "outcome": {"questions": []},
         },
-        # Item 2: genuine complete review (Status: reviewed, Readiness, .review.md).
         "ir0002": {
-            "commit": "review 2 complete",
-            "commit_plan_edit": True,
+            "complete_review": True,
             "outcome": {
                 "disposition": "reviewed",
                 "verdict": "APPROVE WITH REVISIONS APPLIED",
@@ -354,7 +457,10 @@ def test_incomplete_first_review_does_not_land_on_main_and_parks_cleanly(
     assert items[1]["status"] == "reviewed"
     assert _git(repo, "rev-parse", "main") != main_before
     assert p1.read_text(encoding="utf-8") == p1_before
-    assert "- Status: reviewed" in p2.read_text(encoding="utf-8")
+    st2 = artifact_meta.read(
+        "ir0002", project_context=artifact_meta.legacy_context(repo)
+    )
+    assert st2.status == "reviewed"
 
 
 def test_non_isolated_incomplete_first_review_does_not_auto_commit_to_main(

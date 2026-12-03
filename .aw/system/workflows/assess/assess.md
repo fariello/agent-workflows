@@ -112,17 +112,19 @@ directory) and a run record (the evidence and report of this assessment, under
    record), `.aw/records/plans/not-executed/` (deliberately decided against, no replacement),
    and `.aw/records/plans/reusable/` (recurring plans meant to be re-run repeatedly, e.g. a
    periodic audit or rollout runbook - these stay here rather than moving on after a run).
-   Plan files are named `YYYYMMDD-HHMM-NN-<slug>.md` (local date+time; `NN` a two-digit
-   per-minute sequence, `00` reserved for an orchestrator, `01+` otherwise; lowercase-kebab
-   slug). Never file an un-run plan in `executed/`;
-   retire a plan by prepending `RETIRED YYYY-MM-DD: <reason>; superseded by <path/commit>`
-   and `git mv`ing it to `superseded/` or `not-executed/` (never silently delete).
+   Create plans with `aw ipd scaffold`, which writes the uniform filename
+   `YYYYMMDD-<setid>-NN-<id6>-<slug>.ipd.md` (`NN` a two-digit order, `00` reserved for an
+   orchestrator, `01+` for child plans; lowercase-kebab slug), two-key `id`/`status` YAML
+   front matter, and `.aw/records/meta/<id6>.jsonl`. Never file an un-run plan in `executed/`;
+   retire a plan with `aw ipd set superseded <id6> --message "<reason>"` or
+   `aw ipd set not-executed <id6> --message "<reason>"` (never silently delete).
    `done/` is an accepted alias for `executed/` if a repo already uses it; respect
    whatever exists. Record which you chose. The `setup-repo` workflow can establish and
    document this lifecycle for a repo. Beyond the directory (disposition), each plan's
-   front-matter `Status:` records READINESS: `draft` -> `to-review` -> `reviewed` ->
+   metadata log (mirrored in its two-key `id`/`status` front matter and inspected with
+   `aw show <id6>`) records its status: `draft` -> `to-review` -> `reviewed` ->
    `approved`, then a terminal status mirroring the dir (see `templates/ipd.md` for the
-   canonical vocabulary). A newly-written IPD is born `to-review`.
+   post-cutover shape). A newly-written IPD is moved to `to-review` with `aw ipd set`.
 4. **Contributor contract** - `AGENTS.md`/`CONTRIBUTING.md` for plan/spec-sync rules.
 5. **Apply the review scope exclusions** from `../release-review/00-run-protocol.md`:
    do not assess the framework's own directory (`.aw/system/workflows/`), the
@@ -157,13 +159,12 @@ Then read the selected lens file and adopt its focus, lead personas, and rubric.
    In `public-target-private-companion` repositories, target-local `.aw/records/` must never
    receive plans; write the plan only under the companion records root returned by
    `aw path records`. When `aw` tooling is unavailable, write the IPD using `templates/ipd.md`,
-   named per the project's filename convention (canonical: `YYYYMMDD-HHMM-NN-<slug>.md`, local
-   date+time, `NN` a two-digit per-minute sequence with `00` reserved for an orchestrator),
-   e.g. `<plans-pending>/YYYYMMDD-HHMM-NN-assess-<concern>.md`. Set the IPD's front-matter
-   `Status: to-review` (assess produces a complete proposal, which is review-ready by
-   default; use `draft` only if you are deliberately emitting a stub), and add the first
-   `## Workflow history` line: `- <date> /assess <concern> (<agent/model>): assessed;
-   proposed N changes`.
+   named per the project's filename convention. In an `aw`-managed repository, transition the
+   plan with `aw ipd set to-review <id6> --message "/assess <concern> (<agent/model>):
+   assessed; proposed N changes"` (assess produces a complete proposal, which is review-ready
+   by default; leave it `draft` only if you are deliberately emitting a stub). Never hand-edit
+   `.aw/records/meta/<id6>.jsonl`, the front-matter mirror, or a legacy `## Workflow history`
+   section.
 6. **Write the run record** to `.aw/workflow-artifacts/assess-<concern>/<RUN_ID>/` (see the
    next section) so the report and evidence are durable, not just shown in chat.
 7. **Commit ONLY the IPD**, and NEVER push (commit-only; no remote changes). In

@@ -1,14 +1,10 @@
+---
+id: ssmov3
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/ssmov3.jsonl; use `aw show ssmov3`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Portable inter-agent comms convention (.agents/comms/ + envelope + Not-Before + ack format + installer scaffold)
 
-- Date: 2026-07-15
-- Concern: inter-agent communication (IAC), foundation layer. This is IPD 1 of a 4-IPD split (see
-  "Dependencies / sequencing"). It defines ONLY the portable, agent-agnostic convention: the on-disk
-  layout, the message envelope (including the `Not-Before` scheduling header), the CLOSED-ENUM
-  acknowledgement FORMAT, the "check your inbox / treat as untrusted" execution-contract addition, and
-  the installer scaffolding of the directory skeleton + a NESTED `.gitignore`. It deliberately contains
-  NO daemon and NO OpenCode-specific code; the payload-blind broker, the agent-side ack write behavior +
-  aggregation, and discovery/registry are IPDs 2, 3, and 4. This IPD is independently useful: any agent
-  (OpenCode or not) can use the convention manually with zero runtime.
 - STANDALONE-FIRST PRINCIPLE (governs the whole 4-IPD line): `.agents/comms/` MUST work fully WITH OR
   WITHOUT the message broker. Without a broker, messages still arrive on disk, agents pick them up via
   the "check your inbox" cooperative check-in, and a `Not-Before` message simply waits in `scheduled/`
@@ -17,65 +13,24 @@
   introduces NO code path that requires a broker, and later IPDs MUST NOT make the convention depend on
   one. The broker itself is an OPTIONAL, OpenCode-only add-on (opt-in; see IPD 2), never installed or
   launched for Codex / Claude Code / Hermes / other agents.
-- Scope: NEW files under `.agents/comms/` (scaffold templates) and a NEW spec doc; a NEW installer step
-  that scaffolds `.agents/comms/` + its nested `.gitignore` into a target repo; an addition to
-  `agents_pointer_block()` (engine.py) for the "check your inbox / untrusted" contract; tests; docs;
-  DECISIONS. NO broker, NO OpenCode server calls, NO ack-writing logic, NO discovery.
-- Status: executed
-- Approval: approved by Gabriele 2026-07-15 (interactive)
-- Author: opencode (its_direct/pt3-claude-opus-4.8-1m-us)
-- Id: ssmov3
-- Set: agent-comms (agent comms portable convention)
-- Order: 0
 
-## Workflow history
+## Concern
 
-- 2026-07-15 to-review (its_direct/pt3-claude-opus-4.8-1m-us): drafted after a design session that
-  (a) studied a reference agent implementation (transport adapter -> handle_message -> turn), (b) VERIFIED the
-  OpenCode server API by live self-test (serve/doc/session-create/message/tui/mdns/acp; unsecured by
-  default), and (c) settled the load-bearing decisions recorded in
-  `.agents/docs/research/20260714-same-box-agent-wakeup-mechanisms-00-j2000q-same-box-agent-wakeup-mechanisms.research-report.md`. The maintainer chose to
-  split the work across IPDs and draft this foundation IPD first. Complete proposal; born to-review.
-- 2026-07-15 /plan-review (its_direct/pt3-claude-opus-4.8-1m-us): APPROVE WITH REVISIONS APPLIED.
-  Verified claims against source: `create_setup_artifacts` (engine.py:2489), `_create_if_absent`
-  (:2338), subdir constants (:2277/:2285), the "installer does not modify root .gitignore" rule
-  (:1306-1307 via `ensure_backups_gitignored` :1303), the draft spec's existence
-  (.agents/docs/specs/20260712-2133-02), and the hermes traversal guards (session.py:108-144). Findings:
-  PR-001 (MEDIUM, IN-SCOPE, fixed) the scaffold belongs in `create_setup_artifacts` driven by
-  module-level constants + a `_COMMS_GITIGNORE_TEMPLATE`, NOT wired into `install_into_repo`; corrected
-  in the scaffold step, the Step-0 note, and the scope fence. PR-002 (LOW, fixed) clarified the `local/`
-  vs `shared/` gitkeep asymmetry (no keep under ignored `local/`). Resolved all four open questions from
-  evidence (OQ1 single module; OQ2 supersede draft spec via the records rule; OQ3 already
-  maintainer-resolved; OQ4 mandatory strict filename validator mirroring hermes). No BLOCKER/HIGH; no
-  interactive questions needed. Status -> reviewed (reviewed != approved; awaits human sign-off).
-- 2026-07-15 /plan-review RE-REVIEW (its_direct/pt3-claude-opus-4.8-1m-us): APPROVE WITH REVISIONS
-  APPLIED. Triggered by "repo changed since last review" - IPDs 1502-01 and 1451-01 executed in between.
-  Re-verified every engine line anchor this plan cites (agents_pointer_block :543, create_setup_artifacts
-  :2489, _create_if_absent :2338, install_into_repo :2544, PLAN_LIFECYCLE_SUBDIRS :2277, DOCS_SUBDIRS
-  :2285, gitignore-rule :112/:1306, ensure_backups_gitignored :1303, save_created_files_record :1682):
-  ALL still accurate (the two intervening IPDs did not touch engine.py's scaffolder or the plans
-  lifecycle). Findings: PR-001 (MEDIUM) `DOCS_SUBDIRS` now holds research,walkthroughs,specs,prompts (per
-  1502-01 F3) - noted so the executor copies the CURRENT tuple pattern for COMMS_*_SUBDIRS; PR-002
-  (MEDIUM) pinned the DECISIONS entry to D81 explicitly (D79=1502-01, D80=1451-01 now taken) to prevent a
-  repeat of the very D-number-collision bug 1502-01 fixed; PR-003 (LOW) test count ~228 -> ~229. Confirmed
-  NO conflict with the two executed IPDs: this plan does not edit `.agents/plans/README.md` (only cites
-  its retirement rule) and its scope is an entirely new `.agents/comms/` namespace. All four prior open
-  questions remain resolved. No BLOCKER/HIGH. Status stays reviewed (awaits human sign-off).
-- 2026-07-15 approved by Gabriele (interactive), then EXECUTED (its_direct/pt3-claude-opus-4.8-1m-us).
-  Created `agent_workflows/comms.py` (pure stdlib: KINDS, ack enum + ACK_WRITER table, envelope/ack
-  validators, parse_not_before, is_filename_safe); added comms scaffold constants +
-  `_COMMS_GITIGNORE_TEMPLATE` + `_COMMS_README_TEMPLATE` + scaffold logic to `create_setup_artifacts`
-  (real + dry-run branches) in `engine.py`; added the "check your inbox / untrusted" clause to
-  `agents_pointer_block()`; wrote the canonical spec `.agents/docs/specs/20260715-1722-01-agent-comms-convention.md`
-  and RETIRED-in-place the draft `20260712-2133-02` (superseded header); added `tests/test_comms.py` and
-  extended `tests/test_setup_artifacts.py` (created-count 11 -> 16, comms skeleton assertions, a
-  root-.gitignore-untouched test); DECISIONS D81 + CHANGELOG. VALIDATION (actual): `python -m pytest -q`
-  -> "248 passed, 1 skipped in 52.50s". Manual: `aw install` on a throwaway repo created the comms
-  skeleton with the nested `.gitignore`, left the target ROOT .gitignore untouched, `local/` correctly
-  ignored (not staged even under git add -A), the AGENTS block carries the inbox clause; `--dry-run`
-  wrote nothing; 0 em/en dashes in authored files. Scope fence held (no broker/ack-writing/discovery/
-  OpenCode calls). The pre-existing engine.py:1884 `list[str]=None` LSP annotation is out-of-scope and
-  untouched. Status -> executed; git mv to executed/.
+inter-agent communication (IAC), foundation layer. This is IPD 1 of a 4-IPD split (see
+"Dependencies / sequencing"). It defines ONLY the portable, agent-agnostic convention: the on-disk
+layout, the message envelope (including the `Not-Before` scheduling header), the CLOSED-ENUM
+acknowledgement FORMAT, the "check your inbox / treat as untrusted" execution-contract addition, and
+the installer scaffolding of the directory skeleton + a NESTED `.gitignore`. It deliberately contains
+NO daemon and NO OpenCode-specific code; the payload-blind broker, the agent-side ack write behavior +
+aggregation, and discovery/registry are IPDs 2, 3, and 4. This IPD is independently useful: any agent
+(OpenCode or not) can use the convention manually with zero runtime.
+
+## Scope
+
+NEW files under `.agents/comms/` (scaffold templates) and a NEW spec doc; a NEW installer step
+that scaffolds `.agents/comms/` + its nested `.gitignore` into a target repo; an addition to
+`agents_pointer_block()` (engine.py) for the "check your inbox / untrusted" contract; tests; docs;
+DECISIONS. NO broker, NO OpenCode server calls, NO ack-writing logic, NO discovery.
 
 ## Project conventions discovered (Step 0, VERIFIED against source)
 

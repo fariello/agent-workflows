@@ -1,22 +1,17 @@
+---
+id: 94dhrt
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/94dhrt.jsonl; use `aw show 94dhrt`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD (ORCHESTRATOR): attention view + cross-tree status model (Set attnview)
 
-- Date: 2026-08-08
-- Kind: orchestrator
-- Concern: implement the approved spec `.agents/docs/specs/20260808-1945-01-attention-registry-and-cross-tree-status.spec.md`: a read-only `aw attention` command that maps each tree's native status onto a five-value cross-tree attention class and renders an on-demand view (JSON or human board, never committed), per-tree OWNER write verbs (starting `aw specs`) that maintain status + history under a transition/authority table, and a `/whatnext` rewired to consume the view, so a human/agent/CI can answer "what needs attention?" cheaply and deterministically and the specs blind spot is closed.
-- Scope: ORCHESTRATOR for the ordered Set `attnview`. Defines the child sequence, dependencies, whole-Set completion criteria, and cross-IPD validation. It does NOT itself change files (each child does its own edits). v1 covers specs + plans + research (prompts/comms excluded per OQ3; walkthroughs/roadmaps excluded per OQ8); no committed aggregate and no persisted snapshot in v1 (OQ9).
-- Status: executed
-- Set: attnview
-- Order: 0
-- Highest E allocated: 07
-- Author: opencode (its_direct/pt3-claude-opus-4.8-1m-us)
-- Id: 94dhrt
+## Concern
 
-## Workflow history
+implement the approved spec `.agents/docs/specs/20260808-9143a1-01-9143a1-attention-registry-and-cross-tree-status.spec.md`: a read-only `aw attention` command that maps each tree's native status onto a five-value cross-tree attention class and renders an on-demand view (JSON or human board, never committed), per-tree OWNER write verbs (starting `aw specs`) that maintain status + history under a transition/authority table, and a `/whatnext` rewired to consume the view, so a human/agent/CI can answer "what needs attention?" cheaply and deterministically and the specs blind spot is closed.
 
-- 2026-08-08 draft (opencode (its_direct/pt3-claude-opus-4.8-1m-us)): authored from the human-approved spec `20260808-1945-01-attention-registry-and-cross-tree-status.spec.md`. Split into a Set because the work spans a contract/fixture-freezing phase, an owner-write verb (`aw specs`), a read-only cross-tree scanner (`aw attention`), a one-time specs migration, and the `/whatnext` + CI + docs wiring, with a clear dependency chain (contracts -> verbs/scanner -> migration -> consumer).
-- 2026-08-08 reviewed /plan-review (opencode its_direct/pt3-claude-opus-4.8-1m-us): APPROVE WITH REVISIONS APPLIED (parallel audit lanes). Orchestrator findings L0-01 (note Child 03 owns tree classification + the truthful `local/` non-exclusion) and L0-02/L0-04 (name `implementing` as the executor-set path to spec `active`, and research native `active` as the live source of the `active` class in v1) FIXED. Set-wide: 22 findings across the 6 plans, all Low/Low-Medium remediation risk, all FIXED in place; no deferrals, no REPLAN. Structural lint conforming at author + review-finalize. Status draft -> reviewed.
-- 2026-08-08 approved (human maintainer): "Approved all. Go." Status reviewed -> approved; cleared for execution via ipd-lifecycle.
-- 2026-08-08 executed (opencode its_direct/pt3-claude-opus-4.8-1m-us): all five children executed in dependency order 01->02->03->04->05 via the ipd-lifecycle gate, each with its own V-* verified. Cross-IPD validation passed: contracts single-source in attention_contract.py (imported by specs.py+attention.py, no fork); aw attention is read-only (no write/git call); the class mapping is total over specs/plans/research; no per-tree tool regressed; execution order respected the table (transition commits d569304->6e3f1ed->2ae76aa->419fc97->dc51bee); output byte-deterministic + fail-closed. Final dogfood: full suite Ran 716 tests OK (skipped=1); aw attention --check + aw specs check exit 0 on this repo; aw plans/research index --check unregressed; leak-clean; no em/en dashes. The attention view + owner-written spec status ship (D125). The Set is complete.
+## Scope
+
+ORCHESTRATOR for the ordered Set `attnview`. Defines the child sequence, dependencies, whole-Set completion criteria, and cross-IPD validation. It does NOT itself change files (each child does its own edits). v1 covers specs + plans + research (prompts/comms excluded per OQ3; walkthroughs/roadmaps excluded per OQ8); no committed aggregate and no persisted snapshot in v1 (OQ9).
 
 ## Goal
 
@@ -77,7 +72,7 @@ Execution order (dependency-correct): 01 -> 02 -> 03 -> 04 -> 05.
 - The cross-IPD validation below passes.
 - The suite is green after each child and at the end; leak-clean; no em/en dashes in authored Markdown.
 - `aw attention --check` and `aw specs check` pass clean on this repo; `aw plans index --check` and `aw research index --check` are unchanged.
-- After the Set completes, the approved spec `20260808-1945-01` is moved toward its terminal `implemented` state via `aw specs set` (a post-Set action, recorded with implementation evidence, NOT an E-*/V-* item here).
+- After the Set completes, the approved spec `20260808-9143a1-01` is moved toward its terminal `implemented` state via `aw specs set` (a post-Set action, recorded with implementation evidence, NOT an E-*/V-* item here).
 
 ## Cross-IPD validation
 

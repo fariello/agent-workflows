@@ -1,10 +1,9 @@
+---
+subject: 30zur4
+subject_type: ipd
+---
+<!-- aw-managed: review metadata lives in .aw/records/meta/30zur4.jsonl; use aw show 30zur4; agents read .aw/AGENT_QUICKSTART.md -->
 # Review findings: plan 30zur4
-
-- Subject-Id: 30zur4
-- Subject-Type: ipd
-- Reviewed-At: 2026-11-14
-- Reviewer: antigravity/gemini
-- Verdict: APPROVE WITH REVISIONS APPLIED
 
 ## Round 1
 

@@ -1,10 +1,9 @@
+---
+subject: ml7b9e
+subject_type: ipd
+---
+<!-- aw-managed: review metadata lives in .aw/records/meta/ml7b9e.jsonl; use aw show ml7b9e; agents read .aw/AGENT_QUICKSTART.md -->
 # Review: Add an advisory check rule flagging shipped-source comments that cite nonexistent test files
-
-- Subject-Id: ml7b9e
-- Subject-Type: ipd
-- Reviewed-At: 2026-10-12
-- Reviewer: opencode its_direct/pt3-claude-opus-5.5-1m-us
-- Verdict: APPROVE WITH REVISIONS APPLIED
 
 ## Round 1
 

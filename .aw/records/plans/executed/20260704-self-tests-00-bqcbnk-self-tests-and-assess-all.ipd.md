@@ -1,12 +1,22 @@
+---
+id: bqcbnk
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/bqcbnk.jsonl; use `aw show bqcbnk`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Framework self-tests + `assess-all` rollup
 
-- Date: 2026-07-04
-- Concern: meta-hardening (the framework should hold itself to its own standards) and
-- Id: bqcbnk
-  cross-concern orchestration (avoid producing N disconnected IPDs).
-- Scope: two related additions - automated tests for the framework's own Python tools,
-  and an `assess-all` orchestration workflow.
-- Status: EXECUTED 2026-07-04 (both parts A and B). See DECISIONS.md D36.
+## Concern
+
+meta-hardening (the framework should hold itself to its own standards) and
+
+## Scope
+
+two related additions - automated tests for the framework's own Python tools,
+and an `assess-all` orchestration workflow.
+
+## Status-Note
+
+2026-07-04 (both parts A and B). See DECISIONS.md D36.
 
 ## Part A: Framework self-tests
 

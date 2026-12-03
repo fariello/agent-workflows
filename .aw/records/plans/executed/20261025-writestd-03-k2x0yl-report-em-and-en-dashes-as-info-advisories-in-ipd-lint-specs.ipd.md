@@ -1,32 +1,17 @@
+---
+id: k2x0yl
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/k2x0yl.jsonl; use `aw show k2x0yl`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Report em and en dashes as info advisories in ipd lint, specs check, and backlog check
 
-- Date: 2026-10-25
-- Kind: child
-- Concern: Spec `ecmw83` R-07 requires a mechanical check that reports an em dash or en dash in the prose of a plan, spec, or backlog item, as an `info` advisory that never changes an exit status. `aw ipd lint` retired its dash rule `IPD-D701` (comment above `ipd_lint` "Fence-aware structural reader"), and `tests/test_ipd_lint.py` `StructuralRuleTests` pins that a dash plan lints clean. `specs.validate_spec` and `backlog.validate_item` have no prose check, and at least seven callers treat ANY drift they return as a refusal or an invalid view (for example `status_set` `residual = _specs_mod.validate_spec(...)` then `if residual: raise`, `specs.run_migrate`, `set_records.promote_question`, `runner_shared` spec stage check filtering `severity == "error"` on un-enriched drift), so the advisory must NOT be returned from those validators.
-- Scope: Add one shared prose-dash scanner; emit it as advisory `IPD-C802` from `ipd_lint.lint_text` and as `info` rules `spec.prose-dash` and `backlog.prose-dash` from separate advisory functions (`specs.prose_dash_advisories`, `backlog.prose_dash_advisories`) that only the two `run_check` commands and `check_engine.check_content` call, each Drift carrying `severity="info"` and registered in `check_engine.RULE_REGISTRY`; make the two `run_check` agent outputs report each drift's own severity instead of the hard-coded `"error"`; amend the IPD linting spec's Section 10 item 17. EXCLUDES fixing dashes in existing artifacts (Orders 07 to 09) and any blocking severity.
-- Scope-Paths: agent_workflows/prose_dash.py, agent_workflows/ipd_lint.py, agent_workflows/specs.py, agent_workflows/backlog.py, agent_workflows/check_engine.py, tests/test_prose_dash_advisory.py, tests/test_ipd_lint.py, tests/fixtures/review-pilot/, .aw/records/specs/implemented/20260802-1904-01-ipd-structure-and-linting.spec.md, CHANGELOG.md
-- Item-Dependencies: none
-- Status: executed
-- Readiness: go-pending-approval
-- Review-Depth: standard
-- Work-Kind: feature
-- Priority: high
-- From-Backlog: qph7c5
-- From-Spec: ecmw83
-- Set: writestd
-- Order: 3
-- Highest E allocated: 07
-- Author: opencode its_direct/pt3-claude-opus-5.5-1m-us
-- Id: k2x0yl
+## Concern
 
-## Workflow history
-- 2026-11-07 executed (aw agy run model=Gemini-3.8-Flash-High): aw agy run self-finalize: k2x0yl verified (set writestd, attempt 1). [Scope reconciliation - in-scope-unmodified tests/fixtures/review-pilot/: declared-but-unmodified (auto-acknowledged by aw agy run)]
-- 2026-11-07 approved (aw set): status set to approved
-- 2026-11-02 reviewed (aw set): /plan-review round 1: APPROVE WITH REVISIONS APPLIED; PR-001..PR-008 FIXED
-- 2026-11-02 /plan-review (opencode/its_direct/pt3-claude-opus-5.5-1m-us): APPROVE WITH REVISIONS APPLIED; PR-001..PR-008 FIXED; review record .aw/records/reviews/20261025-writestd-03-k2x0yl-report-em-and-en-dashes-as-info-advisories-in-ipd-lint-specs.review.md
-- 2026-10-26 to-review (aw set): authored review-ready from spec ecmw83 / backlog qph7c5
+Spec `ecmw83` R-07 requires a mechanical check that reports an em dash or en dash in the prose of a plan, spec, or backlog item, as an `info` advisory that never changes an exit status. `aw ipd lint` retired its dash rule `IPD-D701` (comment above `ipd_lint` "Fence-aware structural reader"), and `tests/test_ipd_lint.py` `StructuralRuleTests` pins that a dash plan lints clean. `specs.validate_spec` and `backlog.validate_item` have no prose check, and at least seven callers treat ANY drift they return as a refusal or an invalid view (for example `status_set` `residual = _specs_mod.validate_spec(...)` then `if residual: raise`, `specs.run_migrate`, `set_records.promote_question`, `runner_shared` spec stage check filtering `severity == "error"` on un-enriched drift), so the advisory must NOT be returned from those validators.
 
-- 2026-10-26 draft (opencode its_direct/pt3-claude-opus-5.5-1m-us): created.
+## Scope
+
+Add one shared prose-dash scanner; emit it as advisory `IPD-C802` from `ipd_lint.lint_text` and as `info` rules `spec.prose-dash` and `backlog.prose-dash` from separate advisory functions (`specs.prose_dash_advisories`, `backlog.prose_dash_advisories`) that only the two `run_check` commands and `check_engine.check_content` call, each Drift carrying `severity="info"` and registered in `check_engine.RULE_REGISTRY`; make the two `run_check` agent outputs report each drift's own severity instead of the hard-coded `"error"`; amend the IPD linting spec's Section 10 item 17. EXCLUDES fixing dashes in existing artifacts (Orders 07 to 09) and any blocking severity.
 
 ## Goal
 
@@ -65,7 +50,7 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
   - Expected outcome: `tests/test_ipd_lint.py` and every review-pilot fixture test pass.
   - Execution state: performed
 
-- [x] E-05 Amend `.aw/records/specs/implemented/20260802-1904-01-ipd-structure-and-linting.spec.md` Section 10 item 17 and the matching Section 16 acceptance bullet ("the retired no-em/en-dash rule is NOT enforced"): dashes in authored prose are reported as advisory `IPD-C802`, never blocking, with no authoring-date cutover (spec `ecmw83` R-07); `IPD-D701` stays retired. Record the amendment with `aw specs note`. Add a CHANGELOG entry under the topmost pending release heading, with no em or en dash.
+- [x] E-05 Amend `.aw/records/specs/implemented/20260802-wq0s7h-01-wq0s7h-ipd-structure-and-linting.spec.md` Section 10 item 17 and the matching Section 16 acceptance bullet ("the retired no-em/en-dash rule is NOT enforced"): dashes in authored prose are reported as advisory `IPD-C802`, never blocking, with no authoring-date cutover (spec `ecmw83` R-07); `IPD-D701` stays retired. Record the amendment with `aw specs note`. Add a CHANGELOG entry under the topmost pending release heading, with no em or en dash.
   - Depends on: E-02
   - Expected outcome: item 17 and the acceptance bullet name `IPD-C802`, and the history carries the note.
   - Execution state: performed

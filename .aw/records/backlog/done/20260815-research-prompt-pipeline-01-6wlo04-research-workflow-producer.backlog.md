@@ -1,9 +1,8 @@
-- Id: 6wlo04
-- Status: done
-- Set: research-prompt-pipeline
-- Priority: medium
-- Work-Kind: feature
-- Summary: /research [topic] workflow: producer that drafts a house-conformant handoff prompt into prompts/pending
+---
+id: 6wlo04
+status: done
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/6wlo04.jsonl; use `aw show 6wlo04`; agents read .aw/AGENT_QUICKSTART.md -->
+## Summary
 
-## Workflow history
-- 2026-08-20 set (aw backlog): shipped /research-prompt producer workflow
+/research [topic] workflow: producer that drafts a house-conformant handoff prompt into prompts/pending

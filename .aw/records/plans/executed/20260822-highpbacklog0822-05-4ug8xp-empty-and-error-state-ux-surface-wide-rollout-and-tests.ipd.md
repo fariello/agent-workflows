@@ -1,23 +1,17 @@
+---
+id: 4ug8xp
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/4ug8xp.jsonl; use `aw show 4ug8xp`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Empty and Error State UX Surface-Wide Rollout and Tests
 
-- Date: 2026-08-22
-- Kind: child
-- Concern: The empty/loading/error-state convention exists but is applied to only one reference verb; the rest of the ~66 CLI paths still roll their own inconsistent messages.
-- Scope: Migrate every read/list/mutation verb to the Order 04 helper and convention, plus a coverage test preventing new verbs from regressing; NO new UX design and NO domain behavior change.
-- Status: executed
-- Set: highpbacklog0822
-- Order: 5
-- Highest E allocated: 03
-- Author: opencode (its_direct/pt3-claude-opus-4.8-1m-us)
-- Id: 4ug8xp
+## Concern
 
-## Workflow history
+The empty/loading/error-state convention exists but is applied to only one reference verb; the rest of the ~66 CLI paths still roll their own inconsistent messages.
 
-- 2026-08-22 draft (opencode (its_direct/pt3-claude-opus-4.8-1m-us)): created for backlog oijafw (part 2 of 2); consumes the Order 04 helper/convention.
-- 2026-08-22 /plan-review (opencode its_direct/pt3-claude-opus-4.8-1m-us): APPROVE WITH REVISIONS APPLIED; awcliux Order 04 (10jpsa) is now EXECUTED with command_surface.py (CommandDeclaration/COMMAND_INVENTORY) + test_command_surface_declarations.py present, so PR-001 rewrote E-03/V-03/scope to EXTEND that coverage mechanism (no parallel test), PR-002 resolved OQ-01 by evidence (surface already migrated; no double-touch), PR-003 added fact-parity characterization to V-01 for the broad refactor, PR-004 updated the dependency guard, PR-005 Status draft->reviewed.
-- 2026-08-23 approved (Gabriele Fariello, human): explicit human approval of the highpbacklog0822 Set for execution; reviewed -> approved.
-- 2026-08-23 executed (Antigravity): rolled out Term.empty_result across read/list CLI handlers, enforced non-silent mutation feedback, extended CommandDeclaration + COMMAND_INVENTORY + test_command_surface_declarations.py coverage, and added comprehensive UX tests in test_empty_state_ux.py with full test suite passing cleanly.
-- 2026-08-23 executed (opencode (its_direct/pt3-claude-opus-4.8-1m-us)): executed via agy/Gemini (committed 60e7d49 + 427c1c1 + a7b08a8): rolled the shared empty_result/feedback convention (from Order 04) across read + mutation verbs (cli.py, plans_archive/index, research_archive/index); extended command-declaration coverage + empty-state regression suites. Turn-2 audit ran clean. opencode independently verified: pre-transition conforming, full suite 2073 passed 1 skipped (pytest rc=0). Completes backlog oijafw (2/2). Terminal transition to executed/ - final child of highpbacklog0822.
+## Scope
+
+Migrate every read/list/mutation verb to the Order 04 helper and convention, plus a coverage test preventing new verbs from regressing; NO new UX design and NO domain behavior change.
 
 ## Goal
 

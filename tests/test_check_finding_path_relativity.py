@@ -37,6 +37,11 @@ class CheckFindingPathRelativityTests(unittest.TestCase):
         subprocess.run(
             ["git", "init"], cwd=fixture_dir, check=True, capture_output=True
         )
+        cfg_dir = Path(fixture_dir) / ".aw" / "config"
+        cfg_dir.mkdir(parents=True, exist_ok=True)
+        (cfg_dir / "project.json").write_text(
+            '{"metadata_schema": 2}\n', encoding="utf-8"
+        )
         return fixture_dir
 
     def _assert_no_leaks(self, obj: Any, resolved_root: str, path: str = "") -> None:
@@ -66,14 +71,14 @@ class CheckFindingPathRelativityTests(unittest.TestCase):
         fixture_dir = self._create_fixture_repo()
         try:
             resolved_root = str(Path(fixture_dir).resolve())
-            pending = os.path.join(fixture_dir, ".aw/records/plans/pending")
-            executed = os.path.join(fixture_dir, ".aw/records/plans/executed")
-            os.makedirs(pending, exist_ok=True)
-            os.makedirs(executed, exist_ok=True)
+            root = Path(fixture_dir)
+            executed = root / ".aw" / "records" / "plans" / "executed"
+            executed.mkdir(parents=True, exist_ok=True)
 
-            plan_text = RecordBuilder().plan(
+            RecordBuilder(root).plan(
                 title="Placement Test",
                 when="2026-10-01",
+                slug="test",
                 scope_paths="none",
                 item_dependencies="none",
                 work_kind="feature",
@@ -92,10 +97,8 @@ class CheckFindingPathRelativityTests(unittest.TestCase):
                     "Readiness": "ready",
                     "Status": "pending",
                 },
-                text_only=True,
             )
-            p1 = os.path.join(pending, "20261001-testset-01-pln001-test.ipd.md")
-            p2 = os.path.join(executed, "20261001-testset-01-pln001-test.ipd.md")
+            p2 = executed / "20261001-testset-01-pln001-test.ipd.md"
             executed_plan_text = RecordBuilder().plan(
                 title="Placement Test",
                 when="2026-10-01",
@@ -113,13 +116,9 @@ class CheckFindingPathRelativityTests(unittest.TestCase):
                 id6="pln001",
                 approval="none",
                 body="## Detailed Implementation Checklist (TODO)\n- [ ] E-01 Item\n  - Execution state: pending",
-                raw_fields={"Kind": "primary", "Readiness": "ready"},
                 text_only=True,
             )
-            with open(p1, "w", encoding="utf-8") as f:
-                f.write(plan_text)
-            with open(p2, "w", encoding="utf-8") as f:
-                f.write(executed_plan_text)
+            p2.write_text(str(executed_plan_text), encoding="utf-8")
 
             # --agent surface: must exit 1 (not crash), emit 1 valid record, no ValueError on stderr
             proc_agent = subprocess.run(
@@ -225,32 +224,26 @@ class CheckFindingPathRelativityTests(unittest.TestCase):
         fixture_dir = self._create_fixture_repo()
         try:
             resolved_root = str(Path(fixture_dir).resolve())
-            pending = os.path.join(fixture_dir, ".aw/records/plans/pending")
-            executed = os.path.join(fixture_dir, ".aw/records/plans/executed")
-            os.makedirs(pending, exist_ok=True)
-            os.makedirs(executed, exist_ok=True)
+            root = Path(fixture_dir)
+            rb = RecordBuilder(root)
 
             # Site 1: pending plan failing lint (missing Scope, etc.)
-            broken_pending = RecordBuilder().plan(
+            rb.plan(
                 title="Broken Pending",
                 when="2026-10-01",
+                slug="broken",
                 set="setaaa (First Descriptive)",
                 order=1,
                 id6="pln001",
                 raw_fields={"Kind": "primary", "Status": "pending"},
-                text_only=True,
             )
-            with open(
-                os.path.join(pending, "20261001-setaaa-01-pln001-broken.ipd.md"),
-                "w",
-                encoding="utf-8",
-            ) as f:
-                f.write(broken_pending)
 
             # Site 2: terminal plan whose date >= cutover date but status disagrees with path
-            mismatched_executed = RecordBuilder().plan(
+            rb.plan(
                 title="Executed Status Mismatch",
                 when="2026-10-01",
+                slug="two",
+                disposition="executed",
                 scope_paths="none",
                 item_dependencies="none",
                 status="approved",
@@ -266,14 +259,7 @@ class CheckFindingPathRelativityTests(unittest.TestCase):
                 approval="none",
                 body="## Detailed Implementation Checklist (TODO)\n- [ ] E-01 Item\n  - Execution state: pending",
                 raw_fields={"Kind": "primary", "Readiness": "ready"},
-                text_only=True,
             )
-            with open(
-                os.path.join(executed, "20261001-setaaa-02-pln002-two.ipd.md"),
-                "w",
-                encoding="utf-8",
-            ) as f:
-                f.write(mismatched_executed)
 
             proc_json = subprocess.run(
                 [
@@ -307,12 +293,14 @@ class CheckFindingPathRelativityTests(unittest.TestCase):
         fixture_dir = self._create_fixture_repo()
         try:
             resolved_root = str(Path(fixture_dir).resolve())
-            pending = os.path.join(fixture_dir, ".aw/records/plans/pending")
-            os.makedirs(pending, exist_ok=True)
+            root = Path(fixture_dir)
+            rb = RecordBuilder(root)
+            pending = root / ".aw" / "records" / "plans" / "pending"
 
-            plan1 = RecordBuilder().plan(
+            rb.plan(
                 title="Plan One",
                 when="2026-10-01",
+                slug="one",
                 scope_paths="none",
                 item_dependencies="none",
                 work_kind="feature",
@@ -331,13 +319,14 @@ class CheckFindingPathRelativityTests(unittest.TestCase):
                     "Readiness": "ready",
                     "Status": "pending",
                 },
-                text_only=True,
             )
-            plan2 = RecordBuilder().plan(
+            # Duplicate id6 file on disk plus a distinct plan with conflicting descriptive set label
+            plan2_dup = RecordBuilder().plan(
                 title="Plan Two",
                 when="2026-10-01",
                 scope_paths="none",
                 item_dependencies="none",
+                status="draft",
                 work_kind="feature",
                 priority="low",
                 from_backlog="none",
@@ -349,25 +338,34 @@ class CheckFindingPathRelativityTests(unittest.TestCase):
                 id6="dup001",
                 approval="none",
                 body="## Detailed Implementation Checklist (TODO)\n- [ ] E-01 Item\n  - Execution state: pending",
+                text_only=True,
+            )
+            (pending / "20261001-setaaa-02-dup001-two.ipd.md").write_text(
+                str(plan2_dup), encoding="utf-8"
+            )
+            rb.plan(
+                title="Plan Three",
+                when="2026-10-01",
+                slug="three",
+                scope_paths="none",
+                item_dependencies="none",
+                work_kind="feature",
+                priority="low",
+                from_backlog="none",
+                blocks_release="none",
+                set="setaaa (Second Descriptive)",
+                order=3,
+                highest_e_allocated="01",
+                author="test",
+                id6="dup002",
+                approval="none",
+                body="## Detailed Implementation Checklist (TODO)\n- [ ] E-01 Item\n  - Execution state: pending",
                 raw_fields={
                     "Kind": "primary",
                     "Readiness": "ready",
                     "Status": "pending",
                 },
-                text_only=True,
             )
-            with open(
-                os.path.join(pending, "20261001-setaaa-01-dup001-one.ipd.md"),
-                "w",
-                encoding="utf-8",
-            ) as f:
-                f.write(plan1)
-            with open(
-                os.path.join(pending, "20261001-setaaa-02-dup001-two.ipd.md"),
-                "w",
-                encoding="utf-8",
-            ) as f:
-                f.write(plan2)
 
             proc_json = subprocess.run(
                 [

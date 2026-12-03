@@ -1,29 +1,17 @@
+---
+id: ellenm
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/ellenm.jsonl; use `aw show ellenm`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Reconcile the shipped-source dangling census and file the unguarded behavioral claims
 
-- Date: 2026-10-11
-- Kind: child
-- Concern: Orders 01 to 03 retire or repoint 87 residual `19313eed` dangling citations (41 + 19 + 27 at authoring HEAD `8538be828`). Two things no single child can do: (a) prove the WHOLE shipped-source population reached zero once all three have landed, and (b) give every RETIRE-UNGUARDED property (a behavioral guard deleted in `19313eed` that no live test replaces) a tracked carrier, so retiring the citation does not silently abandon the coverage gap. That second point is the backlog item's purpose: "ensure that no dangling test citations are silently abandoned."
-- Scope: IN: (1) whole-population measurement over every tracked `agent_workflows/*.py` and `tools/*.py`; (2) cross-check of the three children's disposition tables against that measurement; (3) filing, with `aw backlog new`, one backlog item per cluster of RETIRE-UNGUARDED properties (grouped by deleted test file), each `Work-Kind: chore` unless the child recorded a user-perceptible defect, citing the child plan and site ids, unless an existing live item already owns the file (then record that owner instead). OUT: writing any test (each filed item's own work); editing production source; the sibling-owned clusters, whose own plans carry them.
-- Scope-Paths: .aw/records/backlog/open/, .aw/records/plans/pending/20261011-iosmvn-04-ellenm-reconcile-the-shipped-source-dangling-census-and-file-the-un.ipd.md
-- Item-Dependencies: executed:yuhl6o, executed:9rthek, executed:ev7t1w
-- Status: executed
-- Readiness: go-pending-approval
-- Work-Kind: chore
-- Priority: low
-- From-Backlog: iosmvn
-- Set: iosmvn
-- Order: 4
-- Highest E allocated: 03
-- Author: opencode its_direct/pt3-claude-opus-5.5-1m-us
-- Id: ellenm
+## Concern
 
-## Workflow history
-- 2026-10-14 executed (aw agy run model=Gemini-3.8-Flash-High): aw agy run self-finalize: ellenm verified (set iosmvn, attempt 1).
-- 2026-10-13 approved (aw set): status set to approved
-- 2026-10-13 reviewed (opencode its_direct/pt3-claude-opus-5.5-1m-us): /plan-review: APPROVE WITH REVISIONS APPLIED; PR-001..PR-006 fixed.
+Orders 01 to 03 retire or repoint 87 residual `19313eed` dangling citations (41 + 19 + 27 at authoring HEAD `8538be828`). Two things no single child can do: (a) prove the WHOLE shipped-source population reached zero once all three have landed, and (b) give every RETIRE-UNGUARDED property (a behavioral guard deleted in `19313eed` that no live test replaces) a tracked carrier, so retiring the citation does not silently abandon the coverage gap. That second point is the backlog item's purpose: "ensure that no dangling test citations are silently abandoned."
 
-- 2026-10-12 draft (opencode its_direct/pt3-claude-opus-5.5-1m-us): created.
-- 2026-10-12 to-review (opencode its_direct/pt3-claude-opus-5.5-1m-us): authored review-ready from backlog `iosmvn`.
+## Scope
+
+IN: (1) whole-population measurement over every tracked `agent_workflows/*.py` and `tools/*.py`; (2) cross-check of the three children's disposition tables against that measurement; (3) filing, with `aw backlog new`, one backlog item per cluster of RETIRE-UNGUARDED properties (grouped by deleted test file), each `Work-Kind: chore` unless the child recorded a user-perceptible defect, citing the child plan and site ids, unless an existing live item already owns the file (then record that owner instead). OUT: writing any test (each filed item's own work); editing production source; the sibling-owned clusters, whose own plans carry them.
 
 ## Goal
 

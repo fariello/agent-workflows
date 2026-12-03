@@ -12,8 +12,9 @@ import io
 import json
 from unittest.mock import patch
 
+from agent_workflows import artifact_meta as _meta
 from agent_workflows import cli
-from tests.record_builder import RecordBuilder, assert_field
+from tests.record_builder import RecordBuilder, assert_field, assert_no_field
 from tests.test_status_set import StatusSetTestBase
 
 
@@ -236,9 +237,7 @@ class TestPlanTransitionGate(StatusSetTestBase):
             / "20260901-testset-01-rt0001-plan.ipd.md"
         )
         self.assertTrue(superseded_path1.exists())
-        self.assertIn(
-            "- Status: superseded", superseded_path1.read_text(encoding="utf-8")
-        )
+        assert_field(superseded_path1, "status", "superseded")
 
         # approved -> not-executed
         self.create_plan(
@@ -268,9 +267,7 @@ class TestPlanTransitionGate(StatusSetTestBase):
             / "20260901-testset-01-rt0002-plan.ipd.md"
         )
         self.assertTrue(not_executed_path2.exists())
-        self.assertIn(
-            "- Status: not-executed", not_executed_path2.read_text(encoding="utf-8")
-        )
+        assert_field(not_executed_path2, "status", "not-executed")
 
     def test_case_f_non_plan_artifacts_are_untouched(self):
         # Spec transition permitted by its own table (draft -> to-review) succeeds
@@ -303,63 +300,58 @@ class TestPlanTransitionGate(StatusSetTestBase):
             "testset",
             status="open",
         )
-        plan_dir = self.repo_root / ".aw" / "records" / "plans" / "pending"
-        plan_dir.mkdir(parents=True, exist_ok=True)
-        (plan_dir / "20260901-testset-01-pl0001-plan.ipd.md").write_text(
-            RecordBuilder().plan(
-                title="Test Plan pl0001",
-                when="2026-09-01",
-                plan_role="child",
-                status="to-review",
-                work_kind="chore",
-                priority="medium",
-                set="testset",
-                order=1,
-                id6="pl0001",
-                from_backlog="bkl001",
-                scope_paths="README.md",
-                highest_e_allocated="01",
-                author="test",
-                item_dependencies="none",
-                history=["- 2026-09-01 to-review (test): created"],
-                raw_fields={"Concern": "Test concern.", "Scope": "Test scope."},
-                body=(
-                    "## Goal\n"
-                    "Goal pl0001.\n\n"
-                    "## Detailed Implementation Checklist (TODO)\n"
-                    "### Task group 1: work\n"
-                    "- [ ] E-01 Work item\n"
-                    "  - Depends on: none\n"
-                    "  - Expected outcome: done\n"
-                    "  - Execution state: pending\n\n"
-                    "## Project conventions discovered (Step 0)\n"
-                    "None.\n\n"
-                    "## Findings\n"
-                    "None.\n\n"
-                    "## Proposed changes (ordered, validatable)\n"
-                    "1. E-01 do work.\n\n"
-                    "## Deferred / out of scope (with reason)\n"
-                    "- None.\n\n"
-                    "## Scope check\n"
-                    "- None.\n\n"
-                    "## Required tests / validation\n"
-                    "- None.\n\n"
-                    "## Spec / documentation sync\n"
-                    "- None.\n\n"
-                    "## Open questions\n"
-                    "- None.\n\n"
-                    "## Validation and cross-check (verify before reporting done)\n"
-                    "- [ ] V-01 validates E-01\n"
-                    "  - Required evidence: check.\n"
-                    "  - Observed evidence:\n"
-                    "  - Result: pending\n\n"
-                    "## Approval and execution gate\n"
-                    "- Size assessment: standard\n"
-                    "- Cohesion rationale: not required\n"
-                ),
-                text_only=True,
+        RecordBuilder(self.repo_root).plan(
+            title="Test Plan pl0001",
+            when="2026-09-01",
+            plan_role="child",
+            status="to-review",
+            work_kind="chore",
+            priority="medium",
+            set="testset",
+            order=1,
+            id6="pl0001",
+            slug="plan",
+            from_backlog="bkl001",
+            scope_paths="README.md",
+            highest_e_allocated="01",
+            author="test",
+            item_dependencies="none",
+            history=["- 2026-09-01 to-review (test): created"],
+            raw_fields={"Concern": "Test concern.", "Scope": "Test scope."},
+            body=(
+                "## Goal\n"
+                "Goal pl0001.\n\n"
+                "## Detailed Implementation Checklist (TODO)\n"
+                "### Task group 1: work\n"
+                "- [ ] E-01 Work item\n"
+                "  - Depends on: none\n"
+                "  - Expected outcome: done\n"
+                "  - Execution state: pending\n\n"
+                "## Project conventions discovered (Step 0)\n"
+                "None.\n\n"
+                "## Findings\n"
+                "None.\n\n"
+                "## Proposed changes (ordered, validatable)\n"
+                "1. E-01 do work.\n\n"
+                "## Deferred / out of scope (with reason)\n"
+                "- None.\n\n"
+                "## Scope check\n"
+                "- None.\n\n"
+                "## Required tests / validation\n"
+                "- None.\n\n"
+                "## Spec / documentation sync\n"
+                "- None.\n\n"
+                "## Open questions\n"
+                "- None.\n\n"
+                "## Validation and cross-check (verify before reporting done)\n"
+                "- [ ] V-01 validates E-01\n"
+                "  - Required evidence: check.\n"
+                "  - Observed evidence:\n"
+                "  - Result: pending\n\n"
+                "## Approval and execution gate\n"
+                "- Size assessment: standard\n"
+                "- Cohesion rationale: not required\n"
             ),
-            encoding="utf-8",
         )
         rc_backlog = cli.main(
             [
@@ -375,9 +367,7 @@ class TestPlanTransitionGate(StatusSetTestBase):
         self.assertEqual(rc_backlog, 0)
         found_backlog = list(self.repo_root.rglob(backlog.name))
         self.assertTrue(found_backlog, f"Expected {backlog.name} to exist in repo")
-        self.assertIn(
-            "- Status: graduated", found_backlog[0].read_text(encoding="utf-8")
-        )
+        assert_field(found_backlog[0], "status", "graduated")
 
     def test_case_g_refusal_reported_in_agent_json_mode(self):
         self.create_plan(
@@ -788,9 +778,14 @@ class TestUnreviewedPlanApprovalGate(StatusSetTestBase):
             )
         self.assertEqual(rc1, 0)
         assert_field(p1, "status", "approved")
-        text1 = p1.read_text(encoding="utf-8")
-        self.assertIn(", --allow-unreviewed)", text1)
-        self.assertNotIn("- Readiness:", text1)
+        events1 = _meta.history(
+            "ov0001", project_context=_meta.legacy_context(self.repo_root)
+        )
+        self.assertTrue(
+            any("allow-unreviewed" in (ev.get("overrides") or []) for ev in events1),
+            events1,
+        )
+        assert_no_field(p1, "readiness")
         combined1 = out1.getvalue() + err1.getvalue()
         self.assertIn("IPD-M113", combined1)
         self.assertIn("ov0001", combined1)
@@ -816,7 +811,13 @@ class TestUnreviewedPlanApprovalGate(StatusSetTestBase):
         )
         self.assertEqual(rc2, 0)
         assert_field(p2, "status", "approved")
-        self.assertIn(", --allow-unreviewed)", p2.read_text(encoding="utf-8"))
+        events2 = _meta.history(
+            "ov0002", project_context=_meta.legacy_context(self.repo_root)
+        )
+        self.assertTrue(
+            any("allow-unreviewed" in (ev.get("overrides") or []) for ev in events2),
+            events2,
+        )
 
         # Structured --json and --agent modes emit valid JSON/JSONL with warning diagnostic and data["warnings"]
         for mode_flag, id6 in (("--json", "ov0003"), ("--agent", "ov0004")):

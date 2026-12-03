@@ -1,24 +1,17 @@
+---
+id: xs19dk
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/xs19dk.jsonl; use `aw show xs19dk`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Compact stream prefixes: merge reason into think, rename subagent to child, and add tool fallback
 
-- Date: 2026-09-07
-- Kind: child
-- Concern: Stream alignment, gutter width efficiency, and elimination of unpadded dynamic tool prefixes.
-- Scope: In `agent_workflows/render_stream.py` and `agent_workflows/agy_runipd.py`, merge the dead `reason` prefix into `think`, rename `subagent` to `child` (`↳ child:`), and introduce a fixed `tool` prefix (`• tool:`) for unmapped tools. Shrink the stream gutter padding from 12 to 9 columns and ensure unmapped tool invocations always start their payload with `<tool_name>:`. Update all tests and golden transcripts across OpenCode and Antigravity runners.
-- Scope-Paths: agent_workflows/render_stream.py, agent_workflows/agy_runipd.py, tests/test_render_stream.py, tools/ipdrunner/test_runagy.py
-- Item-Dependencies: executed:tlou48
-- Status: executed
-- Set: streamfx
-- Order: 2
-- Highest E allocated: 03
-- Author: antigravity/gemini-2.5-pro
-- Id: xs19dk
+## Concern
 
-## Workflow history
-- 2026-09-07 executed (antigravity/gemini-2.5-pro): compact stream prefixes, rename subagent to child, and add tool fallback
-- 2026-09-07 approved (aw set, --by-human): approved by user: I'd go with child I think. Let's make all the changes.
+Stream alignment, gutter width efficiency, and elimination of unpadded dynamic tool prefixes.
 
-- 2026-09-07 to-review (antigravity/gemini-2.5-pro): Completed review-ready IPD for stream prefix compaction and child/tool prefix updates.
-- 2026-09-07 draft (antigravity/gemini-2.5-pro): created.
+## Scope
+
+In `agent_workflows/render_stream.py` and `agent_workflows/agy_runipd.py`, merge the dead `reason` prefix into `think`, rename `subagent` to `child` (`↳ child:`), and introduce a fixed `tool` prefix (`• tool:`) for unmapped tools. Shrink the stream gutter padding from 12 to 9 columns and ensure unmapped tool invocations always start their payload with `<tool_name>:`. Update all tests and golden transcripts across OpenCode and Antigravity runners.
 
 ## Goal
 

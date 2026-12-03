@@ -1,24 +1,17 @@
+---
+id: xwxxo8
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/xwxxo8.jsonl; use `aw show xwxxo8`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: cross-tree id6 and setid collision verifier
 
-- Date: 2026-08-18
-- Kind: child
-- Concern: awcheck Order 02 (spec 20260818-1525-01; TODO item 23). Add a collision verifier so name checks guarantee id6 AND setid UNIQUENESS. Today the only id6 uniqueness check is inside `attention.scan` (attention.py:153-163) and `backlog.run_check` (backlog.py:447-463, backlog-only); there is NO setid collision check anywhere. Add a reusable collision sub-check to the Order-01 check engine that verifies id6 uniqueness across ALL record trees and detects setid inconsistencies.
-- Scope: extend `agent_workflows/check_engine.py` (from Order 01) + its test file. IN: a `check_collisions(repo_root) -> List[Drift]` that scans every record tree for `- Id:` and flags any id6 appearing on more than one file (rule `check.id6-collision`), plus a setid consistency check (rule `check.setid-collision` for the same setid used with conflicting metadata as defined below); wire it into `check_types` when `all` (or a new `collisions` kind). OUT: the engine core (Order 01, done), the `--legacy`/message work (Order 03), CLI wiring (awcmdsurf).
-- Status: executed
-- Set: awcheck
-- Order: 2
-- Highest E allocated: 03
-- Author: opencode Opus 4.8 (its_direct/pt3-claude-opus-4.8-1m-us)
-- Id: xwxxo8
+## Concern
 
-## Workflow history
+awcheck Order 02 (spec 20260818-syhlhc-01; TODO item 23). Add a collision verifier so name checks guarantee id6 AND setid UNIQUENESS. Today the only id6 uniqueness check is inside `attention.scan` (attention.py:153-163) and `backlog.run_check` (backlog.py:447-463, backlog-only); there is NO setid collision check anywhere. Add a reusable collision sub-check to the Order-01 check engine that verifies id6 uniqueness across ALL record trees and detects setid inconsistencies.
 
-- 2026-08-18 draft (opencode Opus 4.8 (its_direct/pt3-claude-opus-4.8-1m-us)): created.
-- 2026-08-18 authored (opencode Opus 4.8): Medium-grade from investigation (attention id6 dedup attention.py:153-163; backlog id dup backlog.py:447-463; is_valid_id6 artifact_core.py:45; no setid check exists).
-- 2026-08-18 /plan-review (Antigravity (Gemini 3.7 Flash High)): APPROVE; verified citations against attention.py:153-163, backlog.py:447-463, and plans_index.py:66; structural lint conforming; no findings; no blocking open questions; GO - PENDING HUMAN APPROVAL.
-- 2026-08-18 /plan-review (opencode Opus 4.8): APPROVE; re-review (opencode): verified attention id6-dedup:153, backlog dup:447, set_terse_id:66; conforming; no findings.
-- 2026-08-18 /plan-review (opencode Opus 4.8, RIGOROUS): APPROVE WITH REVISIONS APPLIED. Ran the live resolver. PR-001 (HIGH): E-01 iterated SUPPORTED and resolved dirs via `resolve_record_read_paths(type)`, which RAISES for `backlog`/`roadmaps` (not RecordClass members) - a guaranteed crash; fixed to use Order 01's `_type_dirs` helper (cross-referenced; the helper is added in awcheck-01). PR-002 (MEDIUM): the id6 scan could self-collide on a file returned in BOTH `.aw/records/<t>` and legacy `.agents/<t>` (prompts does), producing a false `check.id6-collision`; added file de-dup by resolved path. Conforms at review-finalize. GO - PENDING HUMAN APPROVAL.
-- 2026-08-18 executed (opencode Opus 4.8): E-01..E-03 performed, V pass; check_collisions + collisions kwarg committed; 11 module tests pass.
+## Scope
+
+extend `agent_workflows/check_engine.py` (from Order 01) + its test file. IN: a `check_collisions(repo_root) -> List[Drift]` that scans every record tree for `- Id:` and flags any id6 appearing on more than one file (rule `check.id6-collision`), plus a setid consistency check (rule `check.setid-collision` for the same setid used with conflicting metadata as defined below); wire it into `check_types` when `all` (or a new `collisions` kind). OUT: the engine core (Order 01, done), the `--legacy`/message work (Order 03), CLI wiring (awcmdsurf).
 
 ## Goal
 

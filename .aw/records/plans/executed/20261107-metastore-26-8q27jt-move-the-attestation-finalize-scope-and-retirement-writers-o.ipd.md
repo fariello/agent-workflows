@@ -1,35 +1,19 @@
+---
+id: 8q27jt
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/8q27jt.jsonl; use `aw show 8q27jt`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Move the attestation, finalize scope and retirement writers onto artifact_meta
-
-- Date: 2026-11-07
-- Kind: child
-- Concern: Spec `4sd62s` Sections 4.2, 4.4, 7 (step 4), and 9 (`77tr3o` orchestrator retirement) require the retirement writers (`agent_workflows/ipd_lifecycle.py::retire_orchestrator` and `agent_workflows/status_set.py::run_set_command`'s child-retirement note) to commit complete, validated v1 event envelopes through `agent_workflows/artifact_meta.py::append` and refuse unsafe or leaked actor strings before mutating disk (`4sd62s` AC-15, AC-24 (2)). Order 06 (`2xwb9b`, executed) routed `status_set` transitions and the child-retirement `note` onto `artifact_meta.append`, leaving three live gaps at `01c564538`: (1) `status_set._prepare_status_change`, `status_set.apply_status_change`, and child retirement omit `actor` (falling back to `{"tool": "artifact_meta"}`) and `overrides`, child retirement omits `by_human`, and `ipd_lifecycle._finalize_transaction` drops `run_id`; (2) `artifact_meta` skips string-safety checks on `actor` fields, misses `key=/multi/segment` paths, and skips string-safety, absolute-path, and leak-sanitizer refusals on `LegacyRender.actor_label`; and (3) retirement obligations have no Phase-B and log-backed obligations tests. Round-3 split 2026-11-09 from `xexn45` (`nj8zdp`): readiness and coverage live in `d4w53g` (Order 130), finalize path-root rules in `9qhtrc` (Order 131), and finalize scope fields in `1dvb08` (Order 132); this plan finishes the four-plan family.
-- Scope: Enforce writer-side string-safety, absolute-path (`key=/multi/segment` included), and leak-sanitizer refusals on `ev["actor"]` and `LegacyRender` actor labels in `agent_workflows/artifact_meta.py`; wire structured `4sd62s` Section 4.2 `actor`, `overrides`, `by_human`, and `run_id` envelopes through `agent_workflows/status_set.py` and `agent_workflows/ipd_lifecycle.py` while keeping `_insert_rollup_checklist_statement` and hand-retirement `RETIRED <date>: <reason>` banners as body prose (`4sd62s` N3); and extend `tests/test_writers_obligations.py` (`d4w53g`) with Phase-B and log-backed retirement, `unset approval` (`2xwb9b` F-04), and `AC-24 (2)` actor-refusal cases (`xexn45` E-10). EXCLUDES: the `status_set` setter engine (`2xwb9b`), path-bearing transition events (cutover `cxxmyv`), and the `finalize` event payload (`nq1src`).
-- Scope-Paths: agent_workflows/artifact_meta.py, agent_workflows/status_set.py, agent_workflows/ipd_lifecycle.py, tests/test_writers_obligations.py, .aw/records/plans/pending/20261107-metastore-26-8q27jt-move-the-attestation-finalize-scope-and-retirement-writers-o.ipd.md
-- Item-Dependencies: executed:tve77h, executed:2xwb9b, executed:7yr827, executed:d4w53g, executed:9qhtrc, executed:1dvb08
-- Status: executed
-- Readiness: go-pending-approval
-- Review-Depth: complex
-- From-Spec: 4sd62s
-- Work-Kind: feature
-- Priority: high
-- Blocks-Release: next
-- Set: metastore
-- Order: 26
-- Highest E allocated: 06
-- Author: opencode its_direct/pt3-claude-opus-5.5-1m-us
-- Id: 8q27jt
 
 > Write and proofread this plan per the technical writing standard, `.aw/system/workflows/technical-writing/technical-writing.md` (`.agents/workflows/technical-writing/technical-writing.md` in a legacy-layout install), including requirement 12 (diagrams).
 
-## Workflow history
-- 2026-11-17 executed (aw agy run model=Gemini-4-Hydrogen-High): aw agy run self-finalize: 8q27jt verified (set metastore, attempt 1).
-- 2026-11-16 approved (aw set): status set to approved
-- 2026-11-14 reviewed (aw set): APPROVE WITH REVISIONS APPLIED; PR-001..PR-005 FIXED
+## Concern
 
-- 2026-11-13 /plan-review (antigravity/gemini): APPROVE WITH REVISIONS APPLIED; PR-001..PR-005 FIXED; review record .aw/records/reviews/20261107-metastore-26-8q27jt-move-the-attestation-finalize-scope-and-retirement-writers-o.review.md
-- 2026-11-09 note (opencode its_direct/pt3-claude-opus-5.5-1m-us): round-3 split per research nj8zdp; items E-01, E-02, E-03 (split into path rule and finalize fields) moved to d4w53g, 9qhtrc, 1dvb08.
-- 2026-11-07 to-review (opencode its_direct/pt3-claude-opus-5.5-1m-us): split from xexn45 per maintainer step-complexity rule (no single E/V item hides hundreds of steps).
-- 2026-11-07 draft (opencode its_direct/pt3-claude-opus-5.5-1m-us): created.
+Spec `4sd62s` Sections 4.2, 4.4, 7 (step 4), and 9 (`77tr3o` orchestrator retirement) require the retirement writers (`agent_workflows/ipd_lifecycle.py::retire_orchestrator` and `agent_workflows/status_set.py::run_set_command`'s child-retirement note) to commit complete, validated v1 event envelopes through `agent_workflows/artifact_meta.py::append` and refuse unsafe or leaked actor strings before mutating disk (`4sd62s` AC-15, AC-24 (2)). Order 06 (`2xwb9b`, executed) routed `status_set` transitions and the child-retirement `note` onto `artifact_meta.append`, leaving three live gaps at `01c564538`: (1) `status_set._prepare_status_change`, `status_set.apply_status_change`, and child retirement omit `actor` (falling back to `{"tool": "artifact_meta"}`) and `overrides`, child retirement omits `by_human`, and `ipd_lifecycle._finalize_transaction` drops `run_id`; (2) `artifact_meta` skips string-safety checks on `actor` fields, misses `key=/multi/segment` paths, and skips string-safety, absolute-path, and leak-sanitizer refusals on `LegacyRender.actor_label`; and (3) retirement obligations have no Phase-B and log-backed obligations tests. Round-3 split 2026-11-09 from `xexn45` (`nj8zdp`): readiness and coverage live in `d4w53g` (Order 130), finalize path-root rules in `9qhtrc` (Order 131), and finalize scope fields in `1dvb08` (Order 132); this plan finishes the four-plan family.
+
+## Scope
+
+Enforce writer-side string-safety, absolute-path (`key=/multi/segment` included), and leak-sanitizer refusals on `ev["actor"]` and `LegacyRender` actor labels in `agent_workflows/artifact_meta.py`; wire structured `4sd62s` Section 4.2 `actor`, `overrides`, `by_human`, and `run_id` envelopes through `agent_workflows/status_set.py` and `agent_workflows/ipd_lifecycle.py` while keeping `_insert_rollup_checklist_statement` and hand-retirement `RETIRED <date>: <reason>` banners as body prose (`4sd62s` N3); and extend `tests/test_writers_obligations.py` (`d4w53g`) with Phase-B and log-backed retirement, `unset approval` (`2xwb9b` F-04), and `AC-24 (2)` actor-refusal cases (`xexn45` E-10). EXCLUDES: the `status_set` setter engine (`2xwb9b`), path-bearing transition events (cutover `cxxmyv`), and the `finalize` event payload (`nq1src`).
 
 ## Goal
 

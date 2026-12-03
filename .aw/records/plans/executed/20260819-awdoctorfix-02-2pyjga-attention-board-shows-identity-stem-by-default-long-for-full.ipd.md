@@ -1,22 +1,17 @@
+---
+id: 2pyjga
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/2pyjga.jsonl; use `aw show 2pyjga`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: attention board shows identity stem by default, --long for full path
 
-- Date: 2026-08-19
-- Kind: child
-- Concern: The awdoctor-01 board only folds a shared directory prefix into the header when EVERY item in a class group lives under one directory. In a mixed group (backlog + plans + specs + research + actions all in `ready`) the common prefix is empty, so items show their FULL repo-relative path - long and hard to scan. A tree-independent compact form is better.
-- Scope: `agent_workflows/attention.py` render_board + a new `--long` flag on the attention verb; tests. No change to the machine/agent/JSON output, the scan, or the contract.
-- Status: executed
-- Set: awdoctorfix
-- Order: 2
-- Highest E allocated: 03
-- Author: opencode (its_direct/pt3-claude-opus-4.8-1m-us)
-- Id: 2pyjga
+## Concern
 
-## Workflow history
+The awdoctor-01 board only folds a shared directory prefix into the header when EVERY item in a class group lives under one directory. In a mixed group (backlog + plans + specs + research + actions all in `ready`) the common prefix is empty, so items show their FULL repo-relative path - long and hard to scan. A tree-independent compact form is better.
 
-- 2026-08-19 draft (opencode (its_direct/pt3-claude-opus-4.8-1m-us)): created - the awdoctor-01 prefix-folding leaves full paths in mixed-tree class groups; switch the default human line to the compact identity stem, with --long for the full path.
-- 2026-08-19 reviewed (opencode): self-review - verified render_board single call site (738), --long free on the attention parser, _CLUSTERED_RE grammar, plain/JSON-unchanged invariant, and the awdoctor-01 compact-test update.
-- 2026-08-19 approved (opencode, on maintainer instruction): maintainer directly requested stem-by-default + --long.
-- 2026-08-19 executed (opencode Opus 4.8): E-01..E-03 performed, V pass; board shows compact stem by default + --long for full path; full serial suite 1159 passed, 1 skipped.
+## Scope
+
+`agent_workflows/attention.py` render_board + a new `--long` flag on the attention verb; tests. No change to the machine/agent/JSON output, the scan, or the contract.
 
 ## Goal
 

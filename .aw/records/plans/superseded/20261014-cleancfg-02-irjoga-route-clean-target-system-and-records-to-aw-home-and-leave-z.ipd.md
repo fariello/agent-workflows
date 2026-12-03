@@ -1,31 +1,19 @@
+---
+id: irjoga
+status: superseded
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/irjoga.jsonl; use `aw show irjoga`; agents read .aw/AGENT_QUICKSTART.md -->
 RETIRED 2026-10-15: one plan could not reach its goal (review PR-001: records/system paths are hard-wired across ~41 modules); maintainer chose to build it as a Set; superseded by orchestrator ucr3h8 (Set cleantgt).
 
 # IPD: Route clean-target system and records to AW_HOME and leave zero target delta
 
-- Date: 2026-10-14
-- Kind: child
-- Concern: `aw install --preset completely-clean-target` and `--preset local-only` (`delivery_mode: clean-delta`, `records_backend: home`) route `config` and `state` to `AW_HOME/projects/<project_id>/` after `p425hv`, but `engine.install_into_repo` still writes and `git add`-stages 356 files into the target repository (`161` under `.aw/system/`, `41` under `.aw/records/`, and `154` host-adapter/setup files) plus unstaged target artifacts while writing zero `system` or `records` files under `AW_HOME`.
-- Scope: Add pure `project_system_dir` and `project_records_dir` locators in `agent_workflows/project_context.py`, recognize home-configured clean-target repositories in `is_project_dir`, `find_project_root`, `doctor.probe_environment`, and `cli._collect_repo_status_details`, route `system` and `records` installation/readers to their resolved physical classes in `agent_workflows/engine.py` and `agent_workflows/manifest.py`, skip target-repo-only writes/staging/commits when `delivery_mode == "clean-delta"`, extend `aw uninstall` to clean up home `system` and `--deep` home `records`, restore the zero-target-delta pre-write plan line in `agent_workflows/install_wizard.py`, update `.aw/records/specs/implemented/20260810-1447-01-physical-aw-hierarchy-placement-and-migration.spec.md` and `CHANGELOG.md`, and lock the behavior with subprocess tests in `tests/test_clean_target_config_home.py` and `tests/test_install_consent_truth.py`.
-- Scope-Paths: agent_workflows/project_context.py, agent_workflows/engine.py, agent_workflows/manifest.py, agent_workflows/cli.py, agent_workflows/doctor.py, agent_workflows/install_wizard.py, tests/test_clean_target_config_home.py, tests/test_install_consent_truth.py, .aw/records/specs/implemented/20260810-1447-01-physical-aw-hierarchy-placement-and-migration.spec.md, CHANGELOG.md
-- Item-Dependencies: executed:p425hv
-- Status: superseded
-- Readiness: no-go
-- Work-Kind: bug
-- Priority: high
-- From-Backlog: kvwwt0
-- Blocks-Release: next
-- Set: cleancfg
-- Order: 2
-- Highest E allocated: 09
-- Author: antigravity
-- Id: irjoga
+## Concern
 
-## Workflow history
-- 2026-10-15 superseded (aw set): superseded by Set cleantgt (orchestrator ucr3h8, children kfnfji 4gn1ka fnnwj3 qk0ew6 3m8aix xoy5yg nwporz) per maintainer decision 2026-10-15 on OQ-03 (build as a Set)
-- 2026-10-15 /plan-review (opencode/its_direct/pt3-claude-opus-5.5-1m-us): REVIEWED - OPEN QUESTIONS; PR-001, PR-002, PR-003, PR-004, PR-005, PR-006, PR-007, PR-008 (PR-001 and PR-002 OPEN, escalated as blocking OQ-03 and OQ-04; PR-003..PR-008 fixed in place). Reviewed at HEAD `cf0e740fe`; baseline reproduced (rc 0, target HEAD advanced by an auto-commit of 356 files).
-- 2026-10-14 to-review (aw set): ready for review (from backlog kvwwt0)
+`aw install --preset completely-clean-target` and `--preset local-only` (`delivery_mode: clean-delta`, `records_backend: home`) route `config` and `state` to `AW_HOME/projects/<project_id>/` after `p425hv`, but `engine.install_into_repo` still writes and `git add`-stages 356 files into the target repository (`161` under `.aw/system/`, `41` under `.aw/records/`, and `154` host-adapter/setup files) plus unstaged target artifacts while writing zero `system` or `records` files under `AW_HOME`.
 
-- 2026-10-14 draft (antigravity): created from backlog item `kvwwt0`.
+## Scope
+
+Add pure `project_system_dir` and `project_records_dir` locators in `agent_workflows/project_context.py`, recognize home-configured clean-target repositories in `is_project_dir`, `find_project_root`, `doctor.probe_environment`, and `cli._collect_repo_status_details`, route `system` and `records` installation/readers to their resolved physical classes in `agent_workflows/engine.py` and `agent_workflows/manifest.py`, skip target-repo-only writes/staging/commits when `delivery_mode == "clean-delta"`, extend `aw uninstall` to clean up home `system` and `--deep` home `records`, restore the zero-target-delta pre-write plan line in `agent_workflows/install_wizard.py`, update `.aw/records/specs/implemented/20260810-hc47zz-01-hc47zz-physical-aw-hierarchy-placement-and-migration.spec.md` and `CHANGELOG.md`, and lock the behavior with subprocess tests in `tests/test_clean_target_config_home.py` and `tests/test_install_consent_truth.py`.
 
 ## Goal
 
@@ -78,9 +66,9 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
   - Expected outcome: `aw install <target> --preset completely-clean-target --dry-run` prints `Target Delta:     ZERO AW-owned target files created (clean-target).` and does not reference `backlog kvwwt0`, and `tests/test_install_consent_truth.py` verifies that the dry-run claim matches the real install's zero-target-delta outcome.
   - Execution state: pending
 
-- [ ] E-08 Update `.aw/records/specs/implemented/20260810-1447-01-physical-aw-hierarchy-placement-and-migration.spec.md` Section 4 (`"## 4. Normative physical contract"`, replacing the "remain open as Phase 3 work" sentence of the `AMENDED 2026-10-12 (cleancfg p425hv)` paragraph) and Section 5 (the "Per-machine control state ... stays IN the target repository" paragraph, which this plan contradicts for clean-delta; see OQ-04) and append a workflow history note via `aw specs note 20260810-1447-01` recording that `cleancfg` Order 02 (`irjoga`) completes `system` and `records` home routing and zero-target-delta enforcement, and add one `- Fixed:` bullet under the pending release heading `## 2.0.0 (pending)` in `CHANGELOG.md` (the file has no `## [Unreleased]` or `### Fixed` section) with no em or en dashes.
+- [ ] E-08 Update `.aw/records/specs/implemented/20260810-hc47zz-01-hc47zz-physical-aw-hierarchy-placement-and-migration.spec.md` Section 4 (`"## 4. Normative physical contract"`, replacing the "remain open as Phase 3 work" sentence of the `AMENDED 2026-10-12 (cleancfg p425hv)` paragraph) and Section 5 (the "Per-machine control state ... stays IN the target repository" paragraph, which this plan contradicts for clean-delta; see OQ-04) and append a workflow history note via `aw specs note 20260810-hc47zz-01` recording that `cleancfg` Order 02 (`irjoga`) completes `system` and `records` home routing and zero-target-delta enforcement, and add one `- Fixed:` bullet under the pending release heading `## 2.0.0 (pending)` in `CHANGELOG.md` (the file has no `## [Unreleased]` or `### Fixed` section) with no em or en dashes.
   - Depends on: E-05, E-06, E-07
-  - Expected outcome: Spec `20260810-1447-01` Section 4 and `## Workflow history` reflect the completed clean-target `system`/`records` routing and zero-target-delta enforcement (`aw check specs` exits `0`), and `CHANGELOG.md` documents the fix as a `- Fixed:` bullet under `## 2.0.0 (pending)` with zero em or en dashes.
+  - Expected outcome: Spec `20260810-hc47zz-01` Section 4 and `## Workflow history` reflect the completed clean-target `system`/`records` routing and zero-target-delta enforcement (`aw check specs` exits `0`), and `CHANGELOG.md` documents the fix as a `- Fixed:` bullet under `## 2.0.0 (pending)` with zero em or en dashes.
   - Execution state: pending
 
 ### Task group 5: End-to-end tests and mutation proof
@@ -142,10 +130,10 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
      - In `cli._install_one` (`agent_workflows/cli.py:8129`), skip `engine.write_setup_marker(repo_root)` and `engine.prompt_and_run_commit(...)` when `is_clean_delta` is `True` (or make `write_setup_marker` write under `<aw_home>/projects/<project_id>/state/runtime/setup-repo-needed.md` and `prompt_and_run_commit` return immediately when `delivery_mode == "clean-delta"`).
    - In `engine.plan_uninstall` (`agent_workflows/engine.py:5152`), `engine.uninstall_repo` (`agent_workflows/engine.py:5189`), `engine.plan_deep_cleanup` (`agent_workflows/engine.py:5018`), `engine.run_deep_cleanup` (`agent_workflows/engine.py:5058`), and `cli._uninstall_dry_run_report` (`agent_workflows/cli.py:9060`), resolve `.aw/system/...` manifest entries against `project_system_dir(repo_root)`, remove `<aw_home>/projects/<project_id>/system/` (including `layout.json`, `layout.schema.json`, `managed-sections.json`, and empty directories) during normal `aw uninstall`, preserve `<aw_home>/projects/<project_id>/records/` on normal uninstall, and include `<aw_home>/projects/<project_id>/records/` in `plan_deep_cleanup` / `run_deep_cleanup` so `aw uninstall --deep` removes home `records/` and prunes `<aw_home>/projects/<project_id>/` when empty.
 
-4. **Task group 4 (`E-07`, `E-08`) — Pre-write consent truth, spec note, and CHANGELOG (`agent_workflows/install_wizard.py`, `tests/test_install_consent_truth.py`, `.aw/records/specs/implemented/20260810-1447-01-physical-aw-hierarchy-placement-and-migration.spec.md`, `CHANGELOG.md`)**:
+4. **Task group 4 (`E-07`, `E-08`) — Pre-write consent truth, spec note, and CHANGELOG (`agent_workflows/install_wizard.py`, `tests/test_install_consent_truth.py`, `.aw/records/specs/implemented/20260810-hc47zz-01-hc47zz-physical-aw-hierarchy-placement-and-migration.spec.md`, `CHANGELOG.md`)**:
    - Update `install_wizard.render_pre_write_plan` (`agent_workflows/install_wizard.py:461`) so `clean-delta` policies display `"  - None in target repository (clean-delta mode writes no target host adapters)."` under `Host Adapter Exceptions:` and `"  Target Delta:     ZERO AW-owned target files created (clean-target)."` under `Expected Deltas:`.
    - Update `tests/test_install_consent_truth.py` (`test_install_consent_truth.TestInstallConsentTruth`, `tests/test_install_consent_truth.py:21`) to assert the restored zero-target-delta consent line and assert via a live `aw install --preset completely-clean-target -y` subprocess that `git -C <target> status --porcelain --ignored` is empty.
-   - Amend `.aw/records/specs/implemented/20260810-1447-01-physical-aw-hierarchy-placement-and-migration.spec.md` Section 4 (`"## 4. Normative physical contract"`, replacing the "remain open as Phase 3 work" sentence of the `AMENDED 2026-10-12 (cleancfg p425hv)` paragraph) and Section 5 (the "Per-machine control state ... stays IN the target repository" paragraph, which this plan contradicts for clean-delta; see OQ-04), append a workflow history note via `aw specs note 20260810-1447-01`, and add one `- Fixed:` bullet under `## 2.0.0 (pending)` in `CHANGELOG.md`.
+   - Amend `.aw/records/specs/implemented/20260810-hc47zz-01-hc47zz-physical-aw-hierarchy-placement-and-migration.spec.md` Section 4 (`"## 4. Normative physical contract"`, replacing the "remain open as Phase 3 work" sentence of the `AMENDED 2026-10-12 (cleancfg p425hv)` paragraph) and Section 5 (the "Per-machine control state ... stays IN the target repository" paragraph, which this plan contradicts for clean-delta; see OQ-04), append a workflow history note via `aw specs note 20260810-hc47zz-01`, and add one `- Fixed:` bullet under `## 2.0.0 (pending)` in `CHANGELOG.md`.
 
 5. **Task group 5 (`E-09`) — End-to-end tests and mutation proof (`tests/test_clean_target_config_home.py`)**:
    - Expand `tests/test_clean_target_config_home.py` (`test_clean_target_config_home.TestCleanTargetConfigHome`, `tests/test_clean_target_config_home.py:29`) with unit and subprocess tests for `project_system_dir`, `project_records_dir`, `is_project_dir`, `find_project_root`, `aw install --preset completely-clean-target -y`, `aw install --preset local-only -y`, `aw status`, `aw doctor`, `aw uninstall`, and `aw uninstall --deep`, perform the one-line mutation proof, and run `python3 -m pytest`.
@@ -170,7 +158,7 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
 
 ## Spec / documentation sync
 
-- Amend `.aw/records/specs/implemented/20260810-1447-01-physical-aw-hierarchy-placement-and-migration.spec.md` Section 4 (`"## 4. Normative physical contract"`, replacing the "remain open as Phase 3 work" sentence of the `AMENDED 2026-10-12 (cleancfg p425hv)` paragraph) and Section 5 (the "Per-machine control state ... stays IN the target repository" paragraph, which this plan contradicts for clean-delta; see OQ-04) to record that `cleancfg` Order 02 (`irjoga`) completes `system` and `records` home routing and zero-target-delta enforcement for `completely-clean-target` and `local-only`, and append a history entry via `aw specs note 20260810-1447-01`.
+- Amend `.aw/records/specs/implemented/20260810-hc47zz-01-hc47zz-physical-aw-hierarchy-placement-and-migration.spec.md` Section 4 (`"## 4. Normative physical contract"`, replacing the "remain open as Phase 3 work" sentence of the `AMENDED 2026-10-12 (cleancfg p425hv)` paragraph) and Section 5 (the "Per-machine control state ... stays IN the target repository" paragraph, which this plan contradicts for clean-delta; see OQ-04) to record that `cleancfg` Order 02 (`irjoga`) completes `system` and `records` home routing and zero-target-delta enforcement for `completely-clean-target` and `local-only`, and append a history entry via `aw specs note 20260810-hc47zz-01`.
 - Add one `- Fixed:` bullet under `## 2.0.0 (pending)` in `CHANGELOG.md` describing the fix with zero em or en dashes.
 
 ## Open questions
@@ -180,7 +168,7 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
 - Blocking: no
 - Status: resolved
 - Owner: plan author
-- Resolution or deferral rationale: Resolved from repository evidence in `.aw/records/specs/implemented/20260810-1447-01-physical-aw-hierarchy-placement-and-migration.spec.md` Section 4/5 (`"A clean-target policy can therefore leave no target .aw/ while still using the canonical physical shape outside the target"`, `"A custom policy MUST NOT ... claim clean-target while creating any AW-owned target baseline delta"`), `project_context.resolve_project_context` (`agent_workflows/project_context.py:1396`, `product_dest = repo_abs if resolved_delivery_mode == DeliveryMode.TRACKED.value else None`), and `kvwwt0`'s requirement (`"Expected: the target working tree and index are untouched (`git status --short` empty)"`). Under `delivery_mode == "clean-delta"`, `engine.install_into_repo` must not write or stage host adapters or target setup files into the target repository, leaving the target working tree, index, and `HEAD` completely untouched (`E-05`, `E-07`).
+- Resolution or deferral rationale: Resolved from repository evidence in `.aw/records/specs/implemented/20260810-hc47zz-01-hc47zz-physical-aw-hierarchy-placement-and-migration.spec.md` Section 4/5 (`"A clean-target policy can therefore leave no target .aw/ while still using the canonical physical shape outside the target"`, `"A custom policy MUST NOT ... claim clean-target while creating any AW-owned target baseline delta"`), `project_context.resolve_project_context` (`agent_workflows/project_context.py:1396`, `product_dest = repo_abs if resolved_delivery_mode == DeliveryMode.TRACKED.value else None`), and `kvwwt0`'s requirement (`"Expected: the target working tree and index are untouched (`git status --short` empty)"`). Under `delivery_mode == "clean-delta"`, `engine.install_into_repo` must not write or stage host adapters or target setup files into the target repository, leaving the target working tree, index, and `HEAD` completely untouched (`E-05`, `E-07`).
 
 ### OQ-02: How should repo-scoped verbs and status/doctor probes recognize a clean-target repository once `<target>/.aw/` is no longer created on disk?
 
@@ -210,13 +198,13 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
   (C) Take the backlog's other branch: refuse or relabel `completely-clean-target`/`local-only` (for example, keep writing in-tree and keep the honest consent text `p425hv` E-06 already ships), and retire this plan as not-executed.
   RECOMMENDATION: (C) now as the small honest fix, with (A) or (B) as the real feature. Nine items over six modules cannot reach this plan's Goal.
 
-### OQ-04: Spec `20260810-1447-01` Section 5 says per-machine control state (`.aw/state/`, `.aw/workflow-artifacts/`, `.aw/worktrees/`) "stays IN the target repository", as decided by plan `wmuu4k`. Does zero target delta for clean-delta override that decision?
+### OQ-04: Spec `20260810-hc47zz-01` Section 5 says per-machine control state (`.aw/state/`, `.aw/workflow-artifacts/`, `.aw/worktrees/`) "stays IN the target repository", as decided by plan `wmuu4k`. Does zero target delta for clean-delta override that decision?
 
 - Blocking: yes
 - Status: resolved
 - Owner: maintainer
 - Finding: PR-002
-- Resolution or deferral rationale: RESOLVED by the maintainer 2026-10-15 (interactive /askme), after a deeper analysis: in clean-delta mode BOTH per-machine control state (run state, receipts, locks, journals: `ipd_lifecycle.checkout_control_root` / `runner_shared.state_root`) AND isolated worktrees (`worktree_lease.WORKTREES_SUBDIR`) live under `AW_HOME/projects/<project_id>/` (`state/` and `worktrees/<id6>/`), so the target working tree contains nothing from agent-workflows, ignored or not, and no `.git/info/exclude` entry is used. Rationale given by the maintainer: clean-target exists so a person or group can use agent-workflows on a public repository without its presence being visible; an ignored in-repo `.aw/` still visibly pollutes the checkout. Accepted residual trace: git's own `.git/worktrees/<name>` admin entry while a lane exists (never committed, removed on prune) and `git worktree list` showing the external path. `wmuu4k`'s in-repo decision stands for every non-clean-delta mode; spec 20260810-1447-01 Section 5 must be amended to name clean-delta as the exception, and the acceptance bar is `git status --porcelain --ignored` empty with HEAD unchanged. Original review text follows. Raised at review 2026-10-15 as PR-002 (HIGH). The two requirements conflict:
+- Resolution or deferral rationale: RESOLVED by the maintainer 2026-10-15 (interactive /askme), after a deeper analysis: in clean-delta mode BOTH per-machine control state (run state, receipts, locks, journals: `ipd_lifecycle.checkout_control_root` / `runner_shared.state_root`) AND isolated worktrees (`worktree_lease.WORKTREES_SUBDIR`) live under `AW_HOME/projects/<project_id>/` (`state/` and `worktrees/<id6>/`), so the target working tree contains nothing from agent-workflows, ignored or not, and no `.git/info/exclude` entry is used. Rationale given by the maintainer: clean-target exists so a person or group can use agent-workflows on a public repository without its presence being visible; an ignored in-repo `.aw/` still visibly pollutes the checkout. Accepted residual trace: git's own `.git/worktrees/<name>` admin entry while a lane exists (never committed, removed on prune) and `git worktree list` showing the external path. `wmuu4k`'s in-repo decision stands for every non-clean-delta mode; spec 20260810-hc47zz-01 Section 5 must be amended to name clean-delta as the exception, and the acceptance bar is `git status --porcelain --ignored` empty with HEAD unchanged. Original review text follows. Raised at review 2026-10-15 as PR-002 (HIGH). The two requirements conflict:
   - E-05 promises that `git status --porcelain --ignored` is EMPTY after install, and skips `.aw/workflow-artifacts/README.md` and `.aw/.gitignore`.
   - The implemented spec requires that state, and its `.aw/.gitignore` cover, to stay in the target. Section 5: "Per-machine control state ... stays IN the target repository and is covered by the framework-owned `.aw/.gitignore` ... relocation out of the repo (retired `58ha43`) is not pursued", decided by `wmuu4k`.
   Without `.aw/.gitignore`, the first `aw oc run` or `aw ipd begin` in a clean-target repo creates UNIGNORED `.aw/state/` and `.aw/worktrees/` in the target. Because this is a contradiction between two maintainer decisions, a reviewer must not pick one.
@@ -266,7 +254,7 @@ Validation-state rule: inspect evidence in a separate pass. Do not mark a `V-*` 
   - Result: pending
 
 - [ ] V-08 validates E-08
-  - Required evidence: Pasted `git diff -- .aw/records/specs/implemented/20260810-1447-01-physical-aw-hierarchy-placement-and-migration.spec.md CHANGELOG.md`, pasted output of `AW_NO_REEXEC=1 python3 -m agent_workflows.cli check specs`, and pasted output of a check confirming zero em or en dashes in the new `CHANGELOG.md` lines.
+  - Required evidence: Pasted `git diff -- .aw/records/specs/implemented/20260810-hc47zz-01-hc47zz-physical-aw-hierarchy-placement-and-migration.spec.md CHANGELOG.md`, pasted output of `AW_NO_REEXEC=1 python3 -m agent_workflows.cli check specs`, and pasted output of a check confirming zero em or en dashes in the new `CHANGELOG.md` lines.
   - Observed evidence:
   - Result: pending
 

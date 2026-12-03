@@ -1,29 +1,17 @@
+---
+id: dtelfb
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/dtelfb.jsonl; use `aw show dtelfb`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Record retirement of the runner_shared module-level import pin in code comments
 
-- Date: 2026-10-11
-- Kind: child
-- Concern: `agent_workflows/runner_shared.py` and `agent_workflows/ipd_lint.py` cite `tests/test_orchestrator_probe_cache.py::test_no_new_module_level_first_party_import_in_runner_shared` as a LIVE guard that pins `runner_shared`'s module-level first-party imports to exactly `render_stream` + `runner_profiles`. That test was an AST-over-source code pin; it was deleted from the file by `80db6750c` ("test: delete 366 tests that pinned code structure instead of behaviour") and the whole file was deleted by `19313eed7` ("test: trim test suite from 9,136 to under 2,000 tests"). Measured at authoring HEAD `d2a511511`: `rg -n test_no_new_module_level_first_party_import_in_runner_shared agent_workflows/` -> 7 sites in `runner_shared.py` and 1 in `ipd_lint.py`; `ls tests/test_orchestrator_probe_cache.py` -> absent. Six of the seven `runner_shared` sites (and the `ipd_lint` site) still assert the pin enforces, refuses, or "breaks a shipped test", which is false. The seventh (inside `should_color`'s docstring) was already corrected by `x3zno3`/`z8ddk0` but misattributes the deletion to `19313eed` alone.
-- Scope: Comment and docstring prose only, in the two production files that cite the retired pin. Each site is rewritten to state that the pin was a code pin retired under `GUIDING_PRINCIPLES` P16 (`80db6750c`) and will not return, while preserving the import-discipline convention and its real reason (a module-level import changes the import graph for both host drivers). No executable statement, constant, signature, or test changes.
-- Scope-Paths: agent_workflows/runner_shared.py, agent_workflows/ipd_lint.py, .aw/records/plans/pending/20261011-046nys-01-dtelfb-record-retirement-of-the-runner-shared-module-level-import-p.ipd.md
-- Item-Dependencies: none
-- Status: executed
-- Readiness: go-pending-approval
-- Work-Kind: chore
-- Priority: medium
-- From-Backlog: 046nys
-- Set: 046nys
-- Order: 1
-- Highest E allocated: 05
-- Author: opencode
-- Id: dtelfb
+## Concern
 
-## Workflow history
-- 2026-10-13 executed (aw agy run model=Gemini-3.8-Flash-High): aw agy run self-finalize: dtelfb verified (set 046nys, attempt 1).
-- 2026-10-12 approved (aw set): status set to approved
-- 2026-10-12 reviewed (aw set): /plan-review (opencode/its_direct-pt3-claude-opus-5.5-1m-us): APPROVE WITH REVISIONS APPLIED; PR-001, PR-002, PR-003, PR-004. Re-verified at HEAD 63464df34: 7+1 sites, guard absent, 80db6750c retiring commit, AST import set {render_stream, runner_profiles}, RUN_TYPE_CHOICES equality True with no test.
+`agent_workflows/runner_shared.py` and `agent_workflows/ipd_lint.py` cite `tests/test_orchestrator_probe_cache.py::test_no_new_module_level_first_party_import_in_runner_shared` as a LIVE guard that pins `runner_shared`'s module-level first-party imports to exactly `render_stream` + `runner_profiles`. That test was an AST-over-source code pin; it was deleted from the file by `80db6750c` ("test: delete 366 tests that pinned code structure instead of behaviour") and the whole file was deleted by `19313eed7` ("test: trim test suite from 9,136 to under 2,000 tests"). Measured at authoring HEAD `d2a511511`: `rg -n test_no_new_module_level_first_party_import_in_runner_shared agent_workflows/` -> 7 sites in `runner_shared.py` and 1 in `ipd_lint.py`; `ls tests/test_orchestrator_probe_cache.py` -> absent. Six of the seven `runner_shared` sites (and the `ipd_lint` site) still assert the pin enforces, refuses, or "breaks a shipped test", which is false. The seventh (inside `should_color`'s docstring) was already corrected by `x3zno3`/`z8ddk0` but misattributes the deletion to `19313eed` alone.
 
-- 2026-10-12 draft (opencode): created.
-- 2026-10-11 to-review (opencode): authored from backlog `046nys`; sites measured at HEAD `d2a511511`.
+## Scope
+
+Comment and docstring prose only, in the two production files that cite the retired pin. Each site is rewritten to state that the pin was a code pin retired under `GUIDING_PRINCIPLES` P16 (`80db6750c`) and will not return, while preserving the import-discipline convention and its real reason (a module-level import changes the import graph for both host drivers). No executable statement, constant, signature, or test changes.
 
 ## Goal
 

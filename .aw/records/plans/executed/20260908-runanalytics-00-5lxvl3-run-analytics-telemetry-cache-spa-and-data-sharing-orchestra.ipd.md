@@ -1,28 +1,17 @@
+---
+id: 5lxvl3
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/5lxvl3.jsonl; use `aw show 5lxvl3`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Run analytics, telemetry, cache, SPA, and data-sharing orchestration
 
-- Date: 2026-09-08
-- Kind: orchestrator
-- Concern: Coordinate a privacy-safe, incremental, statistically honest analytics system for OpenCode and Agy driver runs from capture through local report, agent query, and explicit sharing.
-- Scope: Sequence Orders 01 through 10, preserve their ownership boundaries, map every prompt requirement to an executable child, and define whole-Set completion evidence.
-- Scope-Paths: .aw/records/plans/pending
-- Item-Dependencies: none
-- Status: executed
-- Readiness: go-pending-approval
-- Set: runanalytics
-- Order: 0
-- Highest E allocated: 01
-- Author: Codex
-- Id: 5lxvl3
+## Concern
 
-## Workflow history
-- 2026-09-19 executed (aw oc run): RETIRED as the orchestrator rollup step of a runner Set completion, not executed by an agent: every child of Set runanalytics reached executed, so the runner (run run-20260918T212013Z-4137362) retired this Order-0 plan as bookkeeping. Its own E-*/V-* items were NOT performed; the runner superseded them by enforcing the ordering, the isolation and the per-child merge gate. Justifying children: xbwq8n, bzz5e6, lhccjf, 5f2h8i, 8hald1, aflsz3, 6eq3oq, mm5p3v, ixis0c, 9xycbh.
-- 2026-09-13 approved (aw set): status set to approved
+Coordinate a privacy-safe, incremental, statistically honest analytics system for OpenCode and Agy driver runs from capture through local report, agent query, and explicit sharing.
 
-- 2026-09-10 readiness re-check (opencode its_direct/pt3-claude-opus-5-1m-us): `- Readiness:` CHANGED `no-go` -> `go-pending-approval`. THIS IS A RE-CHECK, NOT A REVIEW: no finding was re-derived and no plan content was re-critiqued. The three `no-go` conditions were RECOMPUTED with the shipped predicates and each was found clear: `plan_readiness.has_unresolved_blocking_question` -> False; `review_findings.subject_gating_blocks` -> empty; `plan_readiness.newest_verdict` polarity -> neutral (not negative). Specifically, its blocking OQ-01 is moot on re-measurement and the finding it escalated (PR-002) is now closed in review round 2. Performed at HEAD `84111de2` at the maintainer's explicit instruction of 2026-09-10, who was shown that 10 of 15 `no-go` plans were held by stale bookkeeping and chose to have them hand-fixed with evidence recorded rather than re-reviewed. HUMAN APPROVAL IS STILL REQUIRED AND WAS NOT GIVEN: `go-pending-approval` means the plan awaits sign-off, and nothing here approves it or clears it to execute. Only a review may set `go`.
+## Scope
 
-- 2026-09-08 reviewed (opencode/its_direct/pt3-claude-opus-5-1m-us): /plan-review REVIEWED - OPEN QUESTIONS; PR-001..PR-009, eight FIXED and one OPEN; Readiness no-go pending OQ-01. The verdict token is stated explicitly because `plan_readiness.newest_verdict` reads the newest review record's first verdict token and falls back to a negative scan when none is present. THE OPEN ONE IS OQ-01 (`Blocking: yes`, PR-002) and it is a maintainer decision on scope: all ten children carry EXACTLY THREE E-items (31 across the Set) against a pending-corpus range of 3 to 9 and a median of 6, and four of those items each bundle multiple independent deliverables and test surfaces (Order 07 E-02 is the entire SPA; Order 09's three items are three distinct trust surfaces; Order 06 E-02 is pricing plus all statistics; Order 10 E-03 is the whole 33-scenario matrix plus performance, sanitizer, offline, suite, lint and diff). The count-based size lint fires above 18 leaves so three passes by construction and catches none of it. Not resolved unilaterally because re-cutting four children rewrites another agent's Set. THE STRUCTURAL FIX THAT WAS NOT OPTIONAL: this plan's own history was ordered OLDEST-FIRST, which made `check.lifecycle-transition-invalid` read the recorded stream as `to-review -> draft` and refuse it as a backwards transition (verified via `ipd_lifecycle._plan_status_events` + `validate_transition`; all eleven plans in the Set share the defect). CORRECTED MEASUREMENTS, each of which changes what a child must do: this checkout holds 135 runs and ZERO Agy runs (120 `oc_runipd.py`, 13 legacy `runipd.py`, 2 `ipdrunner.py`), so "no live run corpus" as asserted in Orders 01/05/06/10 is FALSE and Agy parity evidence is necessarily synthetic, while the two legacy generations are real unnamed schema drift; every recent `state.json` carries an absolute maintainer home path in BOTH `repo` and `driver.path`, so the forbidden-value canary is in the first field an ingester reads; `resolve_target_runs` given an explicit PATH inside the reserved tree RETURNS it as a run (the scan excludes it only by name-prefix depth), so Order 01's exclusion is specifically a containment test on the explicit-target branch, and `completion.run_id_candidates` is an undeclared THIRD enumerator that will offer `analytics` as a completion candidate; the analytics tree is ALREADY worker-forbidden via `worktree_lease.FORBIDDEN_WORKER_PATH_HINTS`, so no child may weaken that predicate; and spec `25kzda` fixes the `aw runs` leaf table at lines 142-144, so Orders 08 and 09 owe a DECLARED amendment as Order 04 already does. ALSO FIXED: `Scope-Paths` enumerated all ten child files, every one of which is implicitly in scope and would have forced ten `--scope-ack` flags at finalize; the gate carried NO execution contract at all (no scope fence, no paste-actual-output honesty rule, no path-scoped commit/never-push, no lifecycle move); V-01 restated the criteria instead of demanding pasted evidence; E-01 did not forbid the parent performing a child's work; and 16 escaped backticks rendered literally.
-- 2026-09-08 to-review (Codex): decomposed the feature into ten dependency-ordered children and mapped storage, telemetry, analytics, SPA, agent access, sharing, and acceptance requirements.
-- 2026-09-08 draft (Codex): created from the requested implementation prompt.
+Sequence Orders 01 through 10, preserve their ownership boundaries, map every prompt requirement to an executable child, and define whole-Set completion evidence.
 
 ## Goal
 

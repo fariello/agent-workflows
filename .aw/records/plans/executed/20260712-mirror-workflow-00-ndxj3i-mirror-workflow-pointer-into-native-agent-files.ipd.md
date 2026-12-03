@@ -1,39 +1,27 @@
+---
+id: ndxj3i
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/ndxj3i.jsonl; use `aw show ndxj3i`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Mirror the workflow-pointer block into existing CLAUDE.md / GEMINI.md (reach Claude Code + Gemini)
 
-- Date: 2026-07-12
-- Concern: instruction-file reach / correctness. Research
-  (`docs/research/2026-07-12-agent-instruction-file-discovery-survey.md`) established that our
-  `AGENTS.md`-only pointer does NOT reach two of the most-used agents: **Claude Code never auto-reads
-  `AGENTS.md`** (it reads `CLAUDE.md`) and **Gemini CLI defaults to `GEMINI.md`**, not `AGENTS.md`.
-  This is NON-RECOGNITION (the tool never looks at AGENTS.md), not conditional shadowing. So a repo
-  using Claude Code or Gemini never sees our workflow pointer (or, once Theme D lands, the brain-dir
-  mirroring rules). Revises the provisional D59 ("generate neither").
-- Scope: `agent_workflows/engine.py` (generalize the AGENTS pointer write to ALSO refresh the same
-  managed block in an existing `CLAUDE.md`/`GEMINI.md`), the install summary line, tests, docs, and
-  DECISIONS (revise D59; note D21). CORE ONLY: patch native files that ALREADY EXIST; never create
-  them. Detection/adapters/doctor-report/Zed-first-match-shadowing/`.agents/AGENTS.md`-revisit are
-  DEFERRED to a follow-on.
-- Status: executed
-- Author: opencode (its_direct/pt3-claude-opus-4.8-1m-us)
-- Id: ndxj3i
-- Set: mirror-workflow (mirror workflow pointer into native agent files)
-- Order: 0
+## Concern
 
-## Workflow history
+instruction-file reach / correctness. Research
+(`docs/research/2026-07-12-agent-instruction-file-discovery-survey.md`) established that our
+`AGENTS.md`-only pointer does NOT reach two of the most-used agents: **Claude Code never auto-reads
+`AGENTS.md`** (it reads `CLAUDE.md`) and **Gemini CLI defaults to `GEMINI.md`**, not `AGENTS.md`.
+This is NON-RECOGNITION (the tool never looks at AGENTS.md), not conditional shadowing. So a repo
+using Claude Code or Gemini never sees our workflow pointer (or, once Theme D lands, the brain-dir
+mirroring rules). Revises the provisional D59 ("generate neither").
 
-- 2026-07-12 to-review (its_direct/pt3-claude-opus-4.8-1m-us): raised after the GPT-5.6 research
-  survey. Maintainer chose the core (mirror into existing CLAUDE.md/GEMINI.md) + revise D59, deferring
-  the doctor/adapters/shadowing machinery. Complete proposal; born to-review.
-- 2026-07-12 /plan-review (its_direct/pt3-claude-opus-4.8-1m-us): APPROVE WITH REVISIONS APPLIED;
-  PR-B (uninstall already strips the block -> generalize remove_agents_pointer), PR-C (native writes
-  inherit backup+stage+no-commit via the shared helper). No BLOCKER/HIGH. Status -> reviewed.
-- 2026-07-12 hardened for path-only handoff (its_direct/pt3-claude-opus-4.8-1m-us): locked OQ1-3 to
-  RESOLVED (exactly CLAUDE.md+GEMINI.md, repo-root only, default-on for existing files only) and wrote
-  an explicit execution contract into the gate: a strong SCOPE FENCE (this is an engine.py refactor;
-  reuse the write contract verbatim, do not touch block text or unrelated code), no em/en dashes,
-  path-scoped commit, never push, and a hard MUST to paste real test output. Executable from its path
-  alone. Stays reviewed.
-- 2026-07-12 executed (Antigravity/Gemini): Executed changes 1-5 exactly as written. Refactored update_agents_pointer and remove_agents_pointer to mirror pointer block to existing CLAUDE.md/GEMINI.md rules files. Generalised print_summary and prompt_and_run_commit to handle multi-file results. Added end-to-end unit tests. All 208 tests pass.
+## Scope
+
+`agent_workflows/engine.py` (generalize the AGENTS pointer write to ALSO refresh the same
+managed block in an existing `CLAUDE.md`/`GEMINI.md`), the install summary line, tests, docs, and
+DECISIONS (revise D59; note D21). CORE ONLY: patch native files that ALREADY EXIST; never create
+them. Detection/adapters/doctor-report/Zed-first-match-shadowing/`.agents/AGENTS.md`-revisit are
+DEFERRED to a follow-on.
 
 ## Project conventions discovered (Step 0, VERIFIED against source)
 

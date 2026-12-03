@@ -1,10 +1,9 @@
+---
+subject: 5q924d
+subject_type: ipd
+---
+<!-- aw-managed: review metadata lives in .aw/records/meta/5q924d.jsonl; use aw show 5q924d; agents read .aw/AGENT_QUICKSTART.md -->
 # Review: pin and stdin-deny the two nested aw launches in the release-readiness gates, child 5q924d (Set xzdudk)
-
-- Subject-Id: 5q924d
-- Subject-Type: ipd
-- Reviewed-At: 2026-09-28
-- Reviewer: opencode its_direct/pt3-claude-opus-5-1m-us
-- Verdict: APPROVE WITH REVISIONS APPLIED
 
 ## Round 1
 

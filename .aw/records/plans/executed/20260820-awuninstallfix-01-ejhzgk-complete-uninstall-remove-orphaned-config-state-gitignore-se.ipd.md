@@ -1,22 +1,17 @@
+---
+id: ejhzgk
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/ejhzgk.jsonl; use `aw show ejhzgk`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: complete uninstall - remove orphaned config/state/.gitignore/setup-marker so .aw/ can be fully removed; fix file-vs-dir cleanup label
 
-- Date: 2026-08-20
-- Kind: child
-- Concern: uninstall completeness + honesty. On a fresh install then `aw uninstall .` (+ deep cleanup), several AW-owned file classes survive because they are removed by NEITHER the manifest-driven base uninstall NOR the deep cleanup: `.aw/config/{project,local}.json`, `.aw/state/**` (`install.json`, `durable/install.json`, `durable/history/installs.jsonl`, `history/installs.jsonl`), `.aw/.gitignore`, `.aw/setup-repo-needed.md`. So `.aw/` can never be fully removed. Separately, the deep-cleanup announcement mislabels FILE roots as directories.
-- Scope: `agent_workflows/engine.py` (`uninstall_repo` to also remove the deterministic framework lifecycle files config+state+.gitignore + call `remove_setup_marker`; keep `_DEEP_CLEANUP_ROOTS` owning records/; partition the deep-cleanup plan into a records class vs non-records scaffolding) + `agent_workflows/cli.py` (a DEDICATED records keep/remove prompt distinct from the non-records scaffolding prompt; deep-cleanup announcement label: file vs directory) + regression tests. Does NOT change the manifest format or the drift-preservation behavior. Sibling to awinstallfix-01 (install side); this is the uninstall side.
-- Status: executed
-- Set: awuninstallfix
-- Order: 1
-- Highest E allocated: 06
-- Author: opencode (its_direct/pt3-claude-opus-4.8-1m-us)
-- Id: ejhzgk
+## Concern
 
-## Workflow history
+uninstall completeness + honesty. On a fresh install then `aw uninstall .` (+ deep cleanup), several AW-owned file classes survive because they are removed by NEITHER the manifest-driven base uninstall NOR the deep cleanup: `.aw/config/{project,local}.json`, `.aw/state/**` (`install.json`, `durable/install.json`, `durable/history/installs.jsonl`, `history/installs.jsonl`), `.aw/.gitignore`, `.aw/setup-repo-needed.md`. So `.aw/` can never be fully removed. Separately, the deep-cleanup announcement mislabels FILE roots as directories.
 
-- 2026-08-20 draft (opencode (its_direct/pt3-claude-opus-4.8-1m-us)): created.
-- 2026-08-20 /plan-review (opencode its_direct/pt3-claude-opus-4.8-1m-us): APPROVE WITH REVISIONS APPLIED; anchors verified (UN-001..UN-004 confirmed); PR-001 (records-keep data-safety: run_deep_cleanup must not receive records files when kept), PR-002 (setup marker handled once) fixed in place; OQ-01 resolved. review-finalize lint conforming.
-- 2026-08-20 approved (maintainer, human): cleared for execution.
-- 2026-08-20 executed (agy gemini exec + opencode independent validation): E-01..E-06 implemented in commits 7a93ff2 + 53e2751; V-01..V-06 independently verified (base uninstall removes config/state/.gitignore + remove_setup_marker; dedicated records keep/remove prompt; run_deep_cleanup(remove_records=False) preserves records - data-safety; empty-.aw prune; file-vs-dir label; spec 15.4 synced). Full serial suite 1260 passed, 1 skipped; sanitize clean; attention valid.
+## Scope
+
+`agent_workflows/engine.py` (`uninstall_repo` to also remove the deterministic framework lifecycle files config+state+.gitignore + call `remove_setup_marker`; keep `_DEEP_CLEANUP_ROOTS` owning records/; partition the deep-cleanup plan into a records class vs non-records scaffolding) + `agent_workflows/cli.py` (a DEDICATED records keep/remove prompt distinct from the non-records scaffolding prompt; deep-cleanup announcement label: file vs directory) + regression tests. Does NOT change the manifest format or the drift-preservation behavior. Sibling to awinstallfix-01 (install side); this is the uninstall side.
 
 ## Goal
 
@@ -108,7 +103,7 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
 
 ## Spec / documentation sync
 
-The uninstall/rollback behavior is covered by spec `20260809-2211-01` (L40 "safe migration, rollback, uninstall"); if the spec enumerates what uninstall removes, add config/state/.gitignore/marker to that enumeration. Otherwise N/A (behavior conforms to the "safe uninstall" clause). Confirm during execution and update if the spec is specific.
+The uninstall/rollback behavior is covered by spec `20260809-kso0s4-01` (L40 "safe migration, rollback, uninstall"); if the spec enumerates what uninstall removes, add config/state/.gitignore/marker to that enumeration. Otherwise N/A (behavior conforms to the "safe uninstall" clause). Confirm during execution and update if the spec is specific.
 
 ## Open questions
 

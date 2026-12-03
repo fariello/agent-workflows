@@ -1,33 +1,17 @@
+---
+id: 5eygjt
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/5eygjt.jsonl; use `aw show 5eygjt`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Make the outer backlog-close predicate judge spec carriers instead of returning before it sees them
 
-- Date: 2026-10-02
-- Kind: child
-- Concern: `runner_shared.evaluate_backlog_close` partitions carriers into `ipds` and `others` and then returns INSIDE `if ipds:`, so `others` is computed and never read when the item has at least one IPD carrier. An item whose carriers are an executed plan PLUS a same-gate spec still at `approved` therefore gets `close=True`, and because the runner passes that verdict's `evidence` citation to `aw backlog set --evidence`, the inner gate's HANDOFF refusal (which DOES see the spec and names it) is bypassed through its SATISFIED arm. The runner is the stricter predicate everywhere else, and here it is the permissive one.
-- Scope: IN: (a) in `runner_shared.evaluate_backlog_close`, stop returning before non-IPD carriers are judged, so a MIXED carrier set requires every IPD carrier executed AND every spec carrier `implemented`, reusing `check_engine._carrier_is_executed` as the single spec-state authority rather than adding a second status reader; (b) keep the two SHIPPED rules exactly as they are, namely the IPD-only rule (every IPD carrier executed) and the no-IPD rule (artifact existence, spec status deliberately not consulted); (c) tests pinning the mixed refusal, the mixed allowance once the spec is `implemented`, and both unchanged single-kind rules; (d) correct the carrier-kind comment block and `BacklogCloseVerdict.rule`'s docstring, which both describe a partition the fix changes the meaning of; (e) a CHANGELOG entry. OUT: the inner gate `check_engine.evaluate_blocking_close` and its SATISFIED arm (see Deferred: the masking is a CONSEQUENCE here, and narrowing SATISFIED is a separate decision over every hand close); `release_gate_warnings` staying plans-only (`2o5wka` E-05 left it so deliberately); the F-06 ungated-sibling residue that `2o5wka` OQ-02 defers with a trigger; the `rule` string values in the verdict (consumed by recorded run state).
-- Scope-Paths: agent_workflows/runner_shared.py, tests/test_outer_close_spec_carrier.py, CHANGELOG.md
-- Item-Dependencies: none
-- Status: executed
-- Readiness: go-pending-approval
-- Work-Kind: bug
-- Priority: medium
-- From-Backlog: 10w6ww
-- Blocks-Release: next
-- Set: 10w6ww
-- Order: 1
-- Highest E allocated: 05
-- Author: opencode its_direct/pt3-claude-opus-5-1m-us
-- Id: 5eygjt
+## Concern
 
-## Workflow history
-- 2026-10-07 executed (aw agy run model=Gemini-3.8-Flash-High): aw agy run self-finalize: 5eygjt verified (set 10w6ww, attempt 1).
-- 2026-10-07 approved (aw set): status set to approved
-- 2026-10-07 reviewed (aw set): plan-review round 2
+`runner_shared.evaluate_backlog_close` partitions carriers into `ipds` and `others` and then returns INSIDE `if ipds:`, so `others` is computed and never read when the item has at least one IPD carrier. An item whose carriers are an executed plan PLUS a same-gate spec still at `approved` therefore gets `close=True`, and because the runner passes that verdict's `evidence` citation to `aw backlog set --evidence`, the inner gate's HANDOFF refusal (which DOES see the spec and names it) is bypassed through its SATISFIED arm. The runner is the stricter predicate everywhere else, and here it is the permissive one.
 
-- 2026-10-06 /plan-review (opencode its_direct/pt3-claude-opus-5.5-1m-us): APPROVE WITH REVISIONS APPLIED; PR-101, PR-102, PR-103. Round 2 re-review at HEAD `fe2ee961c` in an isolated review-sweep lane; plan committed and byte-identical to the lane input, so no pre-review snapshot. Round 1's `- Readiness:` had been stripped by `8c460a9a1` (plan left at `to-review`); this round sets `reviewed`. PREMISES RE-VERIFIED: F-01 reproduces (scratch fixture from `tests/test_backlog_handoff_close.py` helpers, earned = executed plan: `close=True rule='ipd'` with BOTH carriers discovered, spec `approved`; inner gate without evidence `legitimate=False`); `evaluate_backlog_close` body unchanged in shape (`return` inside `if ipds:`, `others` unread); `IPD carrier(s) not executed: ` prefix still asserted by `tests/test_inlane_retirement_lands.py`; carrier `wfswdb` exists in `backlog/open/`; `tests/test_backlog_handoff_close.py`, `tests/test_inlane_retirement_lands.py`, `tests/test_carrier_scan_single_item_contract.py`, `tests/test_runner_delegation_and_host_independence.py` = `73 passed`. Revisions: E-04 requires a non-empty `earned_paths` in cases (1)-(5), without which case (1) passes pre-fix for the not-earned reason (PR-101); E-02 now depends on E-04 so the mandated test-first order is machine-visible (PR-102); gate gains scope-fence-as-declaration, plan-file commit, OQ statement, conditional finalize ownership (PR-103).
+## Scope
 
-- 2026-10-02 /plan-review (opencode its_direct/pt3-claude-opus-5.5-1m-us): APPROVE WITH REVISIONS APPLIED; PR-001, PR-002, PR-003, PR-004, PR-005. Reviewed at HEAD `2cb41a769` in an isolated review lane; plan committed and byte-identical to the lane input, so no pre-review snapshot. Re-driven on scratch fixtures built from `tests/test_backlog_handoff_close.py`'s helpers (gitignored probes, no production edit): F-01 reproduces verbatim (`close=True, rule='ipd'` on executed plan + `approved` spec, with BOTH carriers discovered; identical with the spec `implemented`); F-02 reproduces (inner gate `False` without evidence naming both carriers, `True SATISFIED` with the outer citation); empty earned set still refuses first; spec-only `draft` closes `rule='other'`; no test calls `evaluate_backlog_close`; both hosts import it from `runner_shared`; `_carrier_is_executed` reads spec `- Status:`. Fixed: E-02 now preserves the `IPD carrier(s) not executed` reason prefix that `tests/test_inlane_retirement_lands.py` asserts (PR-001); added F-10, a Scope-check bound and a Deferred row carried by new backlog `wfswdb` for the missing re-trigger once a spec ships, plus retired-spec carriers that stay unclosable (PR-002); replaced the `git stash`/revert pre-fix instruction with run-before-edit or a `git show HEAD:` scratch import, and corrected E-04's `V-03` self-references to `V-04` (PR-003); E-05 baseline re-derived at execution HEAD rather than the authoring triple, and the CHANGELOG target named as the topmost pending heading since no `Unreleased` heading exists (PR-004); E-01 now performs the F-06 census V-01 (e) demands (PR-005).
-- 2026-10-02 draft (opencode its_direct/pt3-claude-opus-5-1m-us): created.
-- 2026-10-02 to-review (opencode its_direct/pt3-claude-opus-5-1m-us): authored from backlog `10w6ww` (filed by `4nbvfr` E-01 as its F-09). Every finding below was driven at HEAD `ec525cbe46e836af0e9a7350eee7c0055cb0e076` against scratch `git init` fixtures and against the live corpus; the four-cell outer/inner matrix, the real-setter exit codes, the backstop result and the release-blocker before/after are pasted in the Findings section rather than summarized.
+IN: (a) in `runner_shared.evaluate_backlog_close`, stop returning before non-IPD carriers are judged, so a MIXED carrier set requires every IPD carrier executed AND every spec carrier `implemented`, reusing `check_engine._carrier_is_executed` as the single spec-state authority rather than adding a second status reader; (b) keep the two SHIPPED rules exactly as they are, namely the IPD-only rule (every IPD carrier executed) and the no-IPD rule (artifact existence, spec status deliberately not consulted); (c) tests pinning the mixed refusal, the mixed allowance once the spec is `implemented`, and both unchanged single-kind rules; (d) correct the carrier-kind comment block and `BacklogCloseVerdict.rule`'s docstring, which both describe a partition the fix changes the meaning of; (e) a CHANGELOG entry. OUT: the inner gate `check_engine.evaluate_blocking_close` and its SATISFIED arm (see Deferred: the masking is a CONSEQUENCE here, and narrowing SATISFIED is a separate decision over every hand close); `release_gate_warnings` staying plans-only (`2o5wka` E-05 left it so deliberately); the F-06 ungated-sibling residue that `2o5wka` OQ-02 defers with a trigger; the `rule` string values in the verdict (consumed by recorded run state).
 
 ## Goal
 

@@ -1,15 +1,11 @@
-- Id: cjefq5
-- Status: done
-- Blocks-Release: next
-- Set: cjefq5
-- Priority: high
-- Work-Kind: bug
-- Summary: aw oc run on a Set with an already-executed child blocks the entire Set: both hosts' inline queue-status allowlist has no 'executed' arm, so an executed plan's queue entry says 'reviewed' and the cascade treats it as a dead prerequisite
+---
+id: cjefq5
+status: done
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/cjefq5.jsonl; use `aw show cjefq5`; agents read .aw/AGENT_QUICKSTART.md -->
+## Summary
 
-## Workflow history
-- 2026-09-17 done (aw set): Root cause corrected (the Set-expansion/synthesized-entry hypothesis was wrong): one inline allowlist at oc_runipd.py:3515 and its byte-identical twin at agy_runipd.py:2256 had no 'executed' arm, relabeling every executed plan 'reviewed' and making it a dead prerequisite. Fixed in ee99c41d with one shared runner_shared.initial_queue_status; 6 regression tests; 7825 passed.
-- 2026-09-13 open (aw set): Gate on next per the all-bugs-block-release ruling: every bug blocks the next release
-- 2026-09-12 created (aw backlog): aw oc run on a Set with an already-executed child blocks the entire Set: the queue entry gets file=null and status=reviewed instead of the discovered executed status
+aw oc run on a Set with an already-executed child blocks the entire Set: both hosts' inline queue-status allowlist has no 'executed' arm, so an executed plan's queue entry says 'reviewed' and the cascade treats it as a dead prerequisite
 
 ## Observed
 

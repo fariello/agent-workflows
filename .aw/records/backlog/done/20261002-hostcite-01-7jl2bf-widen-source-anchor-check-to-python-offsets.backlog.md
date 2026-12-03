@@ -1,16 +1,8 @@
-- Id: 7jl2bf
-- Status: done
-- Graduated-To: hostcite
-- Set: hostcite
-- Priority: low
-- Work-Kind: chore
-- Summary: Decide whether aw check --source-anchors should resolve <file>.py:<line> offsets in tracked source, not only spec anchors
-
-## Workflow history
-- 2026-10-13 done (aw backlog): closed by aw agy run: IPD jem77o executed (every IPD carrier is executed and this run executed .aw/records/plans/executed/20261012-hostcite-03-jem77o-re-anchor-the-live-stale-python-source-file-line-citations-t.ipd.md); evidence .aw/records/plans/executed/20261012-hostcite-03-jem77o-re-anchor-the-live-stale-python-source-file-line-citations-t.ipd.md
-- 2026-10-12 graduated (aw backlog): graduated by run run-20261012T005650Z-2322198: jem77o, pyuw4v
-- 2026-10-02 created (aw backlog): Filed while authoring plan fnbtta (backlog ma8aig), which carries gyam7x OQ-01 forward. The sample the question asked for is now measured and is recorded in fnbtta F-01/F-05/F-06.
-
+---
+id: 7jl2bf
+status: done
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/7jl2bf.jsonl; use `aw show 7jl2bf`; agents read .aw/AGENT_QUICKSTART.md -->
 THE QUESTION, carried from gyam7x OQ-01 through backlog ma8aig: should a mechanical check refuse a `<file>:<line>` citation that points past end of file in tracked source?
 
 IT IS LARGELY ALREADY ANSWERED AND ALREADY BUILT, which is the finding that reframes this item. `aw check --source-anchors` exists and is backed by `spec_citations.stale_spec_anchors`; its `_resolve_offset` returns FOUR verdicts, `past_eof`, `in_fence`, `blank_line` and `valid`. So it implements BOTH the cheap half (an offset beyond the file's length is wrong) AND the half ma8aig calls 'not mechanically decidable at all' (a citation landing on a blank or meaningless line), the latter via its `blank_line` arm. The sibling `artifact_refs.check_source_citations` separately scans `.py` sources for dangling FILENAME citations and reports 0 at HEAD.
@@ -24,3 +16,7 @@ WHAT THE SAMPLE SUGGESTS, stated as input to the decision rather than as the dec
 WHAT THIS ITEM MUST DECIDE, and why it is not just a code change: (1) the SEVERITY, where the spec-anchor precedent is `info`/advisory (`check.spec-anchor-stale`) and the citation-form precedent IPD-C801 is advisory-and-date-gated precisely because any check over prose false-positives, and spec ipd-structure-and-linting Section 10.2 warns that 'a gate that false-positives trains authors to bypass it'; (2) whether a HISTORICAL citation is exempt, which matters because a legitimate comment may cite a construct as it stood at a named commit, where no current offset can be correct and a past-EOF verdict would be a false positive; (3) whether the rule reports at all on an offset the repository's own policy says should not be there, since Section 10.2 form (c) permits a trailing offset appended to a symbol; (4) whether a CUTOVER date gates it, as IPD-C801's does, so it reports on code being edited rather than on a corpus nobody is touching.
 
 RELATED, same defect class, each with its own carrier: plan fnbtta fixes the 8 sites in runner_shared.py only (comments, no behavior). 3tov52 owns deleted-TEST citations in runner_shared.py and agy_runipd.py. rdl9lh (bug, Blocks-Release: next) owns a docstring citing a guard test deleted in 19313eed and records this as 'a KNOWN CLASS rather than an isolated instance'. nzqj6m owns a dangling-citation sweep in the uonrjg criteria. A widened checker is the only one of these that would prevent recurrence rather than fix an instance.
+
+## Summary
+
+Decide whether aw check --source-anchors should resolve <file>.py:<line> offsets in tracked source, not only spec anchors

@@ -1,30 +1,17 @@
+---
+id: ozcfjr
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/ozcfjr.jsonl; use `aw show ozcfjr`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Agent-side comms ack writing and per-message status aggregation
 
-- Date: 2026-09-24
-- Kind: child
-- Concern: The ack FORMAT exists (`comms.ACK_STATES`, `comms.AGENT_ACK_STATES`, `comms.ACK_WRITER`, `comms.validate_ack`, `comms.ack_filename`) but nothing writes an agent ack and nothing answers "what is the state of message X?". `comms.validate_ack` says so itself: it "does NOT enforce authorized-writer (that needs the caller's identity, which the broker/agent supply in IPDs 2/3)". Backlog `0gd5w6` ("agent-comms IPD 3: agent-side ack writing + per-message status aggregation (depends on the broker)") is that half. Child 01 (`nomhl1`) writes the broker-side acks this plan aggregates.
-- Scope: IN: a new stdlib-only module `agent_workflows/comms_acks.py`, agent-agnostic (usable by any agent, not only OpenCode), run as `python3 -m agent_workflows.comms_acks ack <msg-id> <state> --by <proj.agent>` and `python3 -m agent_workflows.comms_acks status [<msg-id>] [--format json]`; a one-paragraph addition to the installed comms README telling a target agent how to acknowledge; correcting the spec's stale ack path. OUT: any broker change, an `aw comms` CLI verb, surfacing comms in `aw attention`, and treating any ack as proof (the spec forbids it).
-- Scope-Paths: agent_workflows/comms_acks.py, tests/test_comms_acks.py, agent_workflows/engine.py, .aw/records/comms/README.md, .aw/records/specs/implemented/20260715-1722-01-agent-comms-convention.spec.md
-- Item-Dependencies: executed:nomhl1
-- Status: executed
-- Readiness: go-pending-approval
-- Work-Kind: feature
-- Priority: low
-- From-Backlog: 0gd5w6
-- Set: commsbroker
-- Order: 3
-- Highest E allocated: 07
-- Author: opencode/its_direct/pt3-claude-opus-5.5-1m-us
-- Id: ozcfjr
+## Concern
 
-## Workflow history
-- 2026-09-26 executed (aw agy run model=Gemini-3.8-Flash-High): aw agy run self-finalize: ozcfjr verified (set commsbroker, recovered after the parenthesized-actor refusal fixed in b47d7816).
-- 2026-09-25 approved (aw set): status set to approved
-- 2026-09-25 reviewed (aw set): plan-review round 1: APPROVE WITH REVISIONS APPLIED; PR-001..PR-008 all FIXED (PR-002 BLOCKER: mixed-offset ack at raises TypeError); review record written
+The ack FORMAT exists (`comms.ACK_STATES`, `comms.AGENT_ACK_STATES`, `comms.ACK_WRITER`, `comms.validate_ack`, `comms.ack_filename`) but nothing writes an agent ack and nothing answers "what is the state of message X?". `comms.validate_ack` says so itself: it "does NOT enforce authorized-writer (that needs the caller's identity, which the broker/agent supply in IPDs 2/3)". Backlog `0gd5w6` ("agent-comms IPD 3: agent-side ack writing + per-message status aggregation (depends on the broker)") is that half. Child 01 (`nomhl1`) writes the broker-side acks this plan aggregates.
 
-- 2026-09-25 /plan-review (opencode/its_direct/pt3-claude-opus-5-1m-us): APPROVE WITH REVISIONS APPLIED. PR-001 (uncarriered OQ, `check.ipd-uncarried-obligation` at `error`), PR-002 (BLOCKER: measured that `comms.validate_ack` accepts BOTH an offset-aware and an offset-naive `at`, so "newest by `at`" raises `TypeError` on a legitimately mixed acks dir and the status view crashes), PR-003 (an ack filename is not re-splittable - `ack_filename("m.a","b",s)` and `ack_filename("m","a.b",s)` collide - and `is_filename_safe` permits glob metachars, so acks must be selected by the `re` field), PR-004 (claimed to detect a forged broker-written `read`, impossible with one shared `acks/` lane and a self-asserted `by`), PR-005 (`read`-or-later not derivable: `AGENT_ACK_STATES` index puts `not-done` below `executed` and no ordering constant exists), PR-006 (a SECOND stale `local/inbox/` in the spec that `grep local/acks` misses, plus a forbidden hand-edit of spec history), PR-007 (crash on a fresh clone with no `untracked/` lane), PR-008 (gate carried almost no execution contract) all FIXED. Findings in `.aw/records/reviews/20260924-commsbroker-03-ozcfjr-agent-side-comms-ack-writing-and-per-message-status-aggregat.review.md`. Readiness go-pending-approval.
+## Scope
 
-- 2026-09-24 to-review (opencode/its_direct/pt3-claude-opus-5.5-1m-us): Graduated from backlog 0gd5w6; re-measured that `comms.py` ships the ack enum, writer table and validator with no writer or reader anywhere in `agent_workflows/` or `tests/`, and that the spec still names the pre-rename `local/acks/` path.
+IN: a new stdlib-only module `agent_workflows/comms_acks.py`, agent-agnostic (usable by any agent, not only OpenCode), run as `python3 -m agent_workflows.comms_acks ack <msg-id> <state> --by <proj.agent>` and `python3 -m agent_workflows.comms_acks status [<msg-id>] [--format json]`; a one-paragraph addition to the installed comms README telling a target agent how to acknowledge; correcting the spec's stale ack path. OUT: any broker change, an `aw comms` CLI verb, surfacing comms in `aw attention`, and treating any ack as proof (the spec forbids it).
 
 ## Goal
 
@@ -113,7 +100,7 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
 - An `aw comms` CLI family: would require `command_surface` declarations and conformance-matrix coverage.
   - Carrier-Declined: Surface choice, not an obligation; the module entry points keep this opt-in and small.
 - Authenticating the `by` field: it is self-asserted, exactly as the comms sender identity is.
-  - Carrier-Evidence: .aw/records/specs/implemented/20260715-1722-01-agent-comms-convention.spec.md
+  - Carrier-Evidence: .aw/records/specs/implemented/20260715-4qkg03-01-4qkg03-agent-comms-convention.spec.md
 
 ## Scope check
 
@@ -130,7 +117,7 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
 
 ## Spec / documentation sync
 
-- Amends `.aw/records/specs/implemented/20260715-1722-01-agent-comms-convention.spec.md` (declared in `- Scope-Paths:`): the stale `local/acks/` path is a live contract error (F-2), the "Cooperative check-in" section carries a SECOND stale `local/inbox/` that contradicts the installed AGENTS.md block (F-9), and the Deferred list would otherwise still name shipped work. The amendment also records the unverifiable-ack-writer limit (F-8), since the spec's authorized-writer table is what a reader would otherwise take as enforced.
+- Amends `.aw/records/specs/implemented/20260715-4qkg03-01-4qkg03-agent-comms-convention.spec.md` (declared in `- Scope-Paths:`): the stale `local/acks/` path is a live contract error (F-2), the "Cooperative check-in" section carries a SECOND stale `local/inbox/` that contradicts the installed AGENTS.md block (F-9), and the Deferred list would otherwise still name shipped work. The amendment also records the unverifiable-ack-writer limit (F-8), since the spec's authorized-writer table is what a reader would otherwise take as enforced.
 - The spec stays `- Status: implemented` and its `## Workflow history` is written by `aw specs note`, never by hand (`.aw/records/specs/README.md`).
 - Note child 02 (`ex539u`) ALSO declares this spec in its `- Scope-Paths:` and amends a different section (a broker target registry subsection). The two amendments do not overlap, and the runner isolates each item in its own worktree and merges through the revalidation gate, so no ordering is owed; if this plan runs second, re-read the spec before editing rather than assuming the section offsets.
 - Updates the installed comms README template and this repo's copy (E-04), keeping their two deliberate layout substitutions intact (F-10).
@@ -292,7 +279,7 @@ Validation-state rule: inspect evidence in a separate pass. Do not mark a `V-*` 
     ```
   - Result: pass
 - [x] V-06 validates E-06
-  - Required evidence: paste `grep -n "local/" .aw/records/specs/implemented/20260715-1722-01-agent-comms-convention.spec.md` (NOT `local/acks`, which would miss the second stale reference this review found) returning EXACTLY ONE line, the layout block's historical "(was `local/`)". Plus the spec diff showing the new subsection, and `aw specs check .aw/records/specs/implemented/20260715-1722-01-agent-comms-convention.spec.md` conforming. The history line must appear as an `aw specs note` record; paste the command you ran, since a hand-written history block is forbidden by `.aw/records/specs/README.md`.
+  - Required evidence: paste `grep -n "local/" .aw/records/specs/implemented/20260715-4qkg03-01-4qkg03-agent-comms-convention.spec.md` (NOT `local/acks`, which would miss the second stale reference this review found) returning EXACTLY ONE line, the layout block's historical "(was `local/`)". Plus the spec diff showing the new subsection, and `aw specs check .aw/records/specs/implemented/20260715-4qkg03-01-4qkg03-agent-comms-convention.spec.md` conforming. The history line must appear as an `aw specs note` record; paste the command you ran, since a hand-written history block is forbidden by `.aw/records/specs/README.md`.
   - Observed evidence: grep local/ returned exactly one historical line; aw specs note appended history record; aw specs check passed; spec diff verified.
     ```text
     $ grep -n "local/" .aw/records/specs/implemented/20260715-1722-01-agent-comms-convention.spec.md

@@ -1,7 +1,7 @@
 """Deterministic, side-effect-free AW project context resolver (IPD 20260809-awlayout-01).
 
 This module implements the canonical context and logical-root resolver specified by
-``.agents/docs/specs/20260809-2211-01-aw-project-layout-storage-wizard-and-state.spec.md`` Section 9 & 17.
+``.agents/docs/specs/20260809-kso0s4-01-kso0s4-aw-project-layout-storage-wizard-and-state.spec.md`` Section 9 & 17.
 
 Invariants:
 - PURE: ZERO filesystem writes, directory creation, or Git mutation.
@@ -1154,7 +1154,7 @@ def project_config_dir(
 ) -> Path:
     """Return the configuration directory for a repository.
 
-    Pure and side-effect free (spec 20260810-1447-01 Section 7).
+    Pure and side-effect free (spec 20260810-hc47zz-01 Section 7).
 
     Rules, in order:
     1. If <repo>/.aw/config/project.json or <repo>/.aw/config/local.json
@@ -1409,7 +1409,7 @@ def project_records_dir(
 ) -> Path:
     """Return the records directory for a repository.
 
-    Pure and side-effect free (spec 20260810-1447-01 Section 4 & 7).
+    Pure and side-effect free (spec 20260810-hc47zz-01 Section 4 & 7).
     """
     return project_records_dir_and_stored(repo_root, aw_home=aw_home)[0]
 
@@ -1710,7 +1710,7 @@ def project_system_dir(
 ) -> Path:
     """Return the system directory for a repository.
 
-    Pure and side-effect free (spec 20260810-1447-01 Section 4 & 7).
+    Pure and side-effect free (spec 20260810-hc47zz-01 Section 4 & 7).
     """
     repo = Path(repo_root)
     stored = _stored_physical_classes(

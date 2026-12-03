@@ -1,17 +1,8 @@
-- Id: pn7rw3
-- Status: done
-- Graduated-To: pn7rw3
-- Set: pn7rw3
-- Priority: low
-- Work-Kind: chore
-- Summary: test_runner_shared.py's SUPERSEDED_SINCE_MOVE comment cites two deleted guard files as shipped guards
-
-## Workflow history
-- 2026-10-08 done (aw backlog): closed by aw agy run: IPD x3zno3 executed (every IPD carrier is executed and this run executed .aw/records/plans/executed/20260930-pn7rw3-01-x3zno3-correct-the-should-color-guard-citation-block-so-every-guard.ipd.md); evidence .aw/records/plans/executed/20260930-pn7rw3-01-x3zno3-correct-the-should-color-guard-citation-block-so-every-guard.ipd.md
-- 2026-09-30 set (aw backlog): graduated by run run-20260930T053024Z-3198670: x3zno3
-- 2026-09-28 note (aw backlog): Maintainer ruling: Code-pinning guards (refork tables/module ownership pins) were deleted in the suite trim and will not be restored. Stale comments should simply remove references to them without seeking to restore code pins.
-- 2026-09-28 created (aw backlog): test_runner_shared.py's SUPERSEDED_SINCE_MOVE comment cites two deleted guard files as shipped guards
-
+---
+id: pn7rw3
+status: done
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/pn7rw3.jsonl; use `aw show pn7rw3`; agents read .aw/AGENT_QUICKSTART.md -->
 Found while authoring plan t0ovw6 (backlog xw4rb7), measured at HEAD 98e3ea9a.
 
 WHAT IS WRONG. The `should_color` exemption note inside `tests/test_runner_shared.py`'s `SUPERSEDED_SINCE_MOVE` comment block justifies keeping a delegating `def` by naming "three shipped guards" that assert `runner_shared` DEFINES the symbol. TWO of the three do not exist:
@@ -26,3 +17,7 @@ WHY IT MATTERS. The comment's whole job is to stop a future author replacing the
 WHY IT IS FILED SEPARATELY. Plan t0ovw6 edits this same file and could correct the citation incidentally, but the comment's SUBJECT is `should_color`, a symbol that plan does not touch, and deciding what (if anything) now guards the single-definition property of `should_color` is a real question rather than a text fix.
 
 FILED chore, NOT bug: no user-perceptible behavior is wrong. The cost is to a future maintainer, not to an operator.
+
+## Summary
+
+test_runner_shared.py's SUPERSEDED_SINCE_MOVE comment cites two deleted guard files as shipped guards

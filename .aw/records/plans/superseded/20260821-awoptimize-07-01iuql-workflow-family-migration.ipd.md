@@ -1,22 +1,19 @@
+---
+id: 01iuql
+status: superseded
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/01iuql.jsonl; use `aw show 01iuql`; agents read .aw/AGENT_QUICKSTART.md -->
 RETIRED 2026-08-21: superseded by the awoptimize re-scope (right-sizing into smaller child IPDs; see the re-scope proposal and DECISIONS). This old Order is resplit into new Orders 14, 15, 16.
 
 # IPD: Workflow Family Migration
 
-- Date: 2026-08-21
-- Kind: child
-- Concern: Migrate every workflow catalog entry to the appropriate canonical, deterministic, skill, or orchestrated form without semantic loss.
-- Scope: Complete manifest disposition, canonical package migration, generated adapters, workflow-specific tests, and deprecation aliases. No compatibility removal or release.
-- Status: superseded
-- Set: awoptimize
-- Order: 7
-- Highest E allocated: 10
-- Author: Codex GPT-5.6 Sol
-- Id: 01iuql
+## Concern
 
-## Workflow history
+Migrate every workflow catalog entry to the appropriate canonical, deterministic, skill, or orchestrated form without semantic loss.
 
-- 2026-08-21 draft (Codex GPT-5.6 Sol): created from the complete 151-file workflow inventory and family analysis.
-- 2026-08-21 /plan-review (opencode (its_direct/pt3-claude-opus-4.8-1m-us)): APPROVE WITH REVISIONS APPLIED; GO - PENDING HUMAN APPROVAL. Broadest-scope child (migrates all 60 manifest rows + 38 lenses + 7 personas) but appropriately staged (shared families -> complex orchestrated -> compact) with per-family benchmark promotion gates and explicit legacy fallback. PR-A size assessment corrected exception->standard (10 leaves/3 groups, neither threshold exceeded); the per-stage independent-review-checkpoint requirement was moved from the cohesion field into the gate prose so it is preserved as an execution rule. E-01 completeness tooling guarantees zero unassigned rows. OQ-01 (which compact workflows auto-activate as skills) is non-blocking, correctly deferred to activation-precision evidence. This Order sequences after Orders 01-06.
+## Scope
+
+Complete manifest disposition, canonical package migration, generated adapters, workflow-specific tests, and deprecation aliases. No compatibility removal or release.
 
 ## Goal
 

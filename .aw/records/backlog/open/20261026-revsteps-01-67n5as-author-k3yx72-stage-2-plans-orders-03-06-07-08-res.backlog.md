@@ -1,14 +1,11 @@
-- Id: 67n5as
-- Status: open
-- Blocks-Release: next
-- Set: revsteps
-- Priority: high
-- Work-Kind: feature
-- Summary: author k3yx72 Stage 2 plans (Orders 03, 06, 07, 08, rest of 05)
+---
+id: 67n5as
+status: open
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/67n5as.jsonl; use `aw show 67n5as`; agents read .aw/AGENT_QUICKSTART.md -->
+## Summary
 
-## Workflow history
-- 2026-11-09 note (aw backlog): proofread per the technical writing standard (spec ecmw83 R-08); meaning unchanged
-- 2026-10-26 created (aw backlog): author k3yx72 Stage 2 plans (Orders 03, 06, 07, 08, rest of 05)
+author k3yx72 Stage 2 plans (Orders 03, 06, 07, 08, rest of 05)
 
 ### Problem Statement
 

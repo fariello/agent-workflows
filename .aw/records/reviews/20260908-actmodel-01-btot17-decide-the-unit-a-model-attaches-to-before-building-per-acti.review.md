@@ -1,11 +1,13 @@
+---
+subject: btot17
+subject_type: ipd
+---
+<!-- aw-managed: review metadata lives in .aw/records/meta/btot17.jsonl; use aw show btot17; agents read .aw/AGENT_QUICKSTART.md -->
 # Review: decide the unit a model attaches to, child btot17 (Set actmodel)
 
-- Subject-Id: btot17
-- Subject-Type: ipd
-- Reviewed-At: 2026-09-08
-- Reviewer: opencode its_direct/pt3-claude-opus-5-1m-us
-- Verdict: APPROVE WITH REVISIONS APPLIED
-- Readiness: go-pending-approval
+## Readiness
+
+go-pending-approval
 
 ## Round 1
 

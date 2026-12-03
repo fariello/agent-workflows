@@ -41,7 +41,7 @@ restores legacy shapes under `--agent`.
 > Historical rationale (retracted):
 > "`agent-workflows` is pre-wide-adoption, and the maintainer chose one clean machine convention
 > over carrying legacy wire forms forever (recorded in the awcliux program open question OQ-01 and
-> consistent with the command-surface spec `20260818-1525-01`). One format, validated by a schema,
+> consistent with the command-surface spec `20260818-syhlhc-01`). One format, validated by a schema,
 > is cheaper to consume and impossible to silently diverge from."
 
 This policy was retracted on 2026-09-10 (maintainer ruling, ttyflags `yaxr4i` OQ-01) because the

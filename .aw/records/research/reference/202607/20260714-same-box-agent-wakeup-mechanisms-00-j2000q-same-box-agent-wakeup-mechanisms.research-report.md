@@ -1,22 +1,18 @@
 ---
 id: j2000q
-created: 20260714
-set: same-box-agent-wakeup-mechanisms
-order: 00
-topic: []
-model:
-kind: research-report
 status: reference
-outcome: informational
-summary: Migrated from 20260714-same-box-agent-wakeup-mechanisms-00-j2000q-same-box-agent-wakeup-mechanisms.research-report.md.
-consumed-by: []
 ---
+<!-- aw-managed: metadata lives in .aw/records/meta/j2000q.jsonl; use `aw show j2000q`; agents read .aw/AGENT_QUICKSTART.md -->
 # Same-box agent wake-up mechanisms (research and verification)
 
 Status: research note (authored analysis, verified against source and a live process on this host)
 Date: 2026-07-14
 Author: agent-workflows session (opencode)
 Scope: how a same-physical-box agent can "know" a comm arrived and "wake up" to deal with it, for the agent-workflows filesystem inter-agent comms line of work. Cross-box is explicitly out of scope here.
+
+## Summary
+
+Migrated from 20260714-same-box-agent-wakeup-mechanisms-00-j2000q-same-box-agent-wakeup-mechanisms.research-report.md.
 
 ## Why this note exists
 

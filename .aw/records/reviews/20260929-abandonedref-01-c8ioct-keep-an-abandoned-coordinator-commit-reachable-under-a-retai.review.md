@@ -1,10 +1,9 @@
+---
+subject: c8ioct
+subject_type: ipd
+---
+<!-- aw-managed: review metadata lives in .aw/records/meta/c8ioct.jsonl; use aw show c8ioct; agents read .aw/AGENT_QUICKSTART.md -->
 # Review findings: plan c8ioct
-
-- Subject-Id: c8ioct
-- Subject-Type: ipd
-- Reviewed-At: 2026-09-30
-- Reviewer: opencode/its_direct/pt3-claude-opus-5-1m-us
-- Verdict: APPROVE WITH REVISIONS APPLIED
 
 ## Round 1
 

@@ -1,11 +1,13 @@
+---
+subject: 7ewc74
+subject_type: ipd
+---
+<!-- aw-managed: review metadata lives in .aw/records/meta/7ewc74.jsonl; use aw show 7ewc74; agents read .aw/AGENT_QUICKSTART.md -->
 # Review: report every matched artifact's disposition, orchestrator 7ewc74 (Set runnoop)
 
-- Subject-Id: 7ewc74
-- Subject-Type: ipd
-- Reviewed-At: 2026-09-08
-- Reviewer: opencode its_direct/pt3-claude-opus-5-1m-us
-- Verdict: APPROVE WITH REVISIONS APPLIED
-- Readiness: go-pending-approval
+## Readiness
+
+go-pending-approval
 
 ## Round 1
 

@@ -1,15 +1,8 @@
-- Id: 6h7y2y
-- Status: done
-- Set: graduate
-- Priority: medium
-- Work-Kind: feature
-- Summary: no way to turn a spec or backlog item into an IPD through the runner, and no check that the work was not already done: needs both the verb and a duplicate/already-implemented guard
-
-## Workflow history
-- 2026-10-11 done (aw set): status set to done
-- 2026-09-08 graduated (aw set): PARTIALLY graduated to the graduate Set: orchestrator y9s4vm, child 01 jxxec8 (the read-only advisory pre-graduation view, this item's own 'minimum useful version', stating its limits in its OUTPUT), child 02 iuxtjy (make a spec selector reachable for the plan action by CONSUMING the existing discover_specs, and call the view there). Guard is Order 01 per this item's sequencing note. See the PARTIAL OBSOLESCENCE section appended. HALF 2 graduated whole. HALF 1 NARROWED: two of its three premises are overtaken by shipped work, one of which landed the day BEFORE this item was filed. FIRST, --action plan no longer misroutes; it FAILS CLOSED with a named refusal that starts no run (ACTION_IMPLEMENTED is frozenset({'review'})), landed a3bb14bf on 2026-09-05 against this item's 2026-09-06 filing. SECOND, 'no selector reaches a spec however it is spelled' is FALSE for specs: runner_shared.discover_specs exists, adds no path literal, and finds 9 specs including 25kzda; executed plan 5slbpi E-05 shipped it. WHAT SURVIVES: discover_specs has ONE consumer (the review sweep) so a spec cannot be the SUBJECT of a plan action, and there is no discover_backlog at all. THIS ITEM IS ITS OWN BEST ARGUMENT FOR HALF 2: spec 6m4kow already has THREE executed plans, so the view it asks for would have prevented two of its own stale premises. Numbers updated: 125 source-linked plans (was 71) across 72 sources, 17 with more than one. If iuxtjy OQ-01 defers the backlog half, this item stays graduated rather than going done.
-- 2026-09-06 created (aw backlog): no way to turn a spec or backlog item into an IPD through the runner, and no check that the work was not already done: needs both the verb and a duplicate/already-implemented guard
-
+---
+id: 6h7y2y
+status: done
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/6h7y2y.jsonl; use `aw show 6h7y2y`; agents read .aw/AGENT_QUICKSTART.md -->
 TWO HALVES, AND THE SECOND IS THE ONE THAT MATTERS. The maintainer's framing (2026-09-05): "We
 need backlogs for turning backlogs and specs into IPDs/IPD sets - HOWEVER, we need a way to make sure
 that the spec / backlog items have not already been addressed. We don't want multiple IPDs for the
@@ -73,6 +66,10 @@ should say honestly which of the three cases above it can and cannot detect.
 
 SEQUENCING NOTE: build the guard BEFORE or WITH the verb, not after. A working `--action plan` with
 no duplicate check is a machine for generating redundant plans faster than a human can.
+
+## Summary
+
+no way to turn a spec or backlog item into an IPD through the runner, and no check that the work was not already done: needs both the verb and a duplicate/already-implemented guard
 
 ## PARTIAL OBSOLESCENCE OF HALF 1, measured 2026-09-08 at HEAD a2e0438a during graduation
 

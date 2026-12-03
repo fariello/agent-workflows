@@ -1,10 +1,9 @@
+---
+subject: x19law
+subject_type: ipd
+---
+<!-- aw-managed: review metadata lives in .aw/records/meta/x19law.jsonl; use aw show x19law; agents read .aw/AGENT_QUICKSTART.md -->
 # Review findings: plan x19law
-
-- Subject-Id: x19law
-- Subject-Type: ipd
-- Reviewed-At: 2026-09-29
-- Reviewer: opencode/its_direct/pt3-claude-opus-5-1m-us
-- Verdict: APPROVE WITH REVISIONS APPLIED
 
 ## Round 1
 

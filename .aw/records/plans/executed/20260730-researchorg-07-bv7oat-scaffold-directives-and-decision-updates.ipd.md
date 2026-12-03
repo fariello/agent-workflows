@@ -1,23 +1,17 @@
+---
+id: bv7oat
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/bv7oat.jsonl; use `aw show bv7oat`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: research scaffold, directives, and prior-decision updates (Set `research-org`, Order 7)
 
-- Date: 2026-07-30
-- Kind: child
-- Concern: wire the convention into the framework: installer scaffold (dir shape + generated READMEs), the thin always-loaded AGENTS.md pointer (F6 token economy), the P5 revision (cite-by-id replaces never-move-research), a DECISIONS pointer entry, and a TODO future-work note naming `plans/executed/` as the next adopter.
-- Scope: scaffold + directives + prior-decision edits, consuming Orders 01/03/05. No new tool behavior. Requires Orders 01, 03, 05 executed; if their symbols/paths are absent, STOP.
-- Status: executed
-- Set: researchorg (research-org)
-- Order: 7
-- Highest E allocated: 07
-- Author: opencode (its_direct/pt3-claude-opus-4.8-1m-us)
-- Id: bv7oat
+## Concern
 
-## Workflow history
+wire the convention into the framework: installer scaffold (dir shape + generated READMEs), the thin always-loaded AGENTS.md pointer (F6 token economy), the P5 revision (cite-by-id replaces never-move-research), a DECISIONS pointer entry, and a TODO future-work note naming `plans/executed/` as the next adopter.
 
-- 2026-07-30 to-review (opencode its_direct/pt3-claude-opus-4.8-1m-us): child of Set `research-org`; the framework wiring + the recorded unwinding of the prior non-canon decisions.
-- 2026-08-03 quarantined (opencode its_direct/pt3-claude-opus-4.8-1m-us): deferred by the maintainer's IPD-system-first sequencing; quarantined pending re-authoring to the new E-*/V-* shape.
-- 2026-08-03 re-authored (opencode its_direct/pt3-claude-opus-4.8-1m-us): lifted out of quarantine and converted to the new IPD shape (Kind + E-*/V-* bijection + Execution state / Result fields + allocation watermark + OQ-* grammar + Size assessment) per DECISIONS D122; content preserved. Conforms to `aw ipd lint --phase author`.
-- 2026-08-07 reviewed (opencode its_direct/pt3-claude-opus-4.8-1m-us): APPROVE WITH REVISIONS APPLIED; PR-001 (pytest->unittest), PR-C07-3 (scaffold only the NEW reference/archive dirs + convention README; research/ already scaffolded), PR-C07-4 (created-count assertion + real/dry-run parity), PR-C07-6 (P5 revised against the ACTUAL bullet text, narrowed to keep specs path-stable), PR-C07-5 (DECISIONS entry cites D88), PR-C07-7/8 (pointer is a short section; E-01 gates on symbols not populated shards).
-- 2026-08-07 executed (opencode its_direct/pt3-claude-opus-4.8-1m-us): scaffolded `research/reference`+`research/archive` shard parents (`RESEARCH_SHARD_SUBDIRS`) + updated the shipped README template + count assertion (24) + parity test; updated `agents_pointer_prose` to the `aw research`/`aw archive` verbs (AGENTS.md regenerated via installer, commit 4fd2921, empty-diff invariant + AGENT-PLANS byte-identical); narrowed GUIDING_PRINCIPLES P5; added DECISIONS D123 (cites D88); added the TODO plans/executed/ next-adopter note. Product commit 94c4f49 (source) + 4fd2921/fa6ad21 (installer-authored AGENTS.md + manifest sync). A prompts-loop bug I nearly introduced was caught by the scaffold tests and fixed. Full suite green (Ran 628 tests OK, skipped=1); leak-clean; no em/en dashes. All E-01..E-07 performed and V-01..V-07 pass.
+## Scope
+
+scaffold + directives + prior-decision edits, consuming Orders 01/03/05. No new tool behavior. Requires Orders 01, 03, 05 executed; if their symbols/paths are absent, STOP.
 
 ## Goal
 
@@ -137,7 +131,7 @@ Validation-state rule: inspect evidence in a separate pass. Do not mark a `V-*` 
   - Result: pass
 - [x] V-05 validates E-05
   - Required evidence: confirm the DECISIONS entry (D123) exists, points to the spec, and lists the revised decisions INCLUDING D88.
-  - Observed evidence: `DECISIONS.md` D123 "Research artifacts are organized by a machine-checkable convention" points to spec `20260730-2152-01-agents-artifact-organization.spec.md` and explicitly lists the revised decisions: the `YYYYMMDD-HHMM-NN` grouping theory (D48/D50/D55), GUIDING_PRINCIPLES P5's carve-out established by **D88** (named), and the founding free-form-research stance.
+  - Observed evidence: `DECISIONS.md` D123 "Research artifacts are organized by a machine-checkable convention" points to spec `20260730-oho30q-01-oho30q-agents-artifact-organization.spec.md` and explicitly lists the revised decisions: the `YYYYMMDD-HHMM-NN` grouping theory (D48/D50/D55), GUIDING_PRINCIPLES P5's carve-out established by **D88** (named), and the founding free-form-research stance.
   - Result: pass
 - [x] V-06 validates E-06
   - Required evidence: confirm the TODO note names plans/executed/ with the measured rationale.

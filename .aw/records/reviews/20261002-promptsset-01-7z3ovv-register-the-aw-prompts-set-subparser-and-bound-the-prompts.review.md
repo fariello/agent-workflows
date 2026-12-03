@@ -1,10 +1,9 @@
+---
+subject: 7z3ovv
+subject_type: ipd
+---
+<!-- aw-managed: review metadata lives in .aw/records/meta/7z3ovv.jsonl; use aw show 7z3ovv; agents read .aw/AGENT_QUICKSTART.md -->
 # Review: Register the aw prompts set subparser and bound the prompts status vocabulary to its five buckets
-
-- Subject-Id: 7z3ovv
-- Subject-Type: ipd
-- Reviewed-At: 2026-10-02
-- Reviewer: opencode its_direct/pt3-claude-opus-5.5-1m-us
-- Verdict: APPROVE WITH REVISIONS APPLIED
 
 ## Round 1
 

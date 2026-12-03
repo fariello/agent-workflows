@@ -1,11 +1,9 @@
+---
+subject: wn956n
+subject_type: ipd
+---
+<!-- aw-managed: review metadata lives in .aw/records/meta/wn956n.jsonl; use aw show wn956n; agents read .aw/AGENT_QUICKSTART.md -->
 # Review findings: plan wn956n
-
-- Subject-Id: wn956n
-- Subject-Type: ipd
-- Reviewed-At: 2026-10-11
-- Reviewer: opencode/its_direct/pt3-claude-opus-5.5-1m-us
-- Verdict: APPROVE WITH REVISIONS APPLIED
-- Findings: PR-1001 (MEDIUM, fixed), PR-1002 (MEDIUM, fixed), PR-1003 (HIGH, fixed), PR-1004 (HIGH, fixed), PR-1005 (MEDIUM, fixed), PR-1006 (LOW, fixed)
 
 ## Round 1
 

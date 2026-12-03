@@ -1,30 +1,17 @@
+---
+id: k6twdf
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/k6twdf.jsonl; use `aw show k6twdf`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Restore behavioral pty coverage of pwatch --no-color suppression
 
-- Date: 2026-10-14
-- Kind: child
-- Concern: The `--no-color` flag of `aw pwatch` has no live behavioral guard on a real terminal since `tests/test_pwatch.py` was deleted in `19313eed`; the only remaining `--no-color` exercises run through a pipe, where color is off regardless of the flag.
-- Scope: Add one new behavioral test module that runs the packaged `agent_workflows.pwatch` on a real pty and asserts on emitted bytes: `--no-color` suppresses ANSI, a control case without the flag emits ANSI, and `TERM=dumb` stays plain. The only production edit is a comment-only update to the now-stale "no live guard" note in `pwatch.main` (E-04); no behavior change.
-- Scope-Paths: tests/test_pwatch_tty_color.py, agent_workflows/pwatch.py
-- Item-Dependencies: none
-- Status: executed
-- Readiness: go-pending-approval
-- Work-Kind: chore
-- Priority: low
-- From-Backlog: 081smx
-- Set: 081smx
-- Order: 1
-- Highest E allocated: 04
-- Author: OpenCode Claude Opus
-- Id: k6twdf
+## Concern
 
-## Workflow history
-- 2026-10-16 executed (aw agy run model=Gemini-3.8-Flash-High): aw agy run self-finalize: k6twdf verified (set 081smx, attempt 1).
-- 2026-10-15 approved (aw set): status set to approved
-- 2026-10-15 reviewed (aw set): plan-review applied revisions
+The `--no-color` flag of `aw pwatch` has no live behavioral guard on a real terminal since `tests/test_pwatch.py` was deleted in `19313eed`; the only remaining `--no-color` exercises run through a pipe, where color is off regardless of the flag.
 
-- 2026-10-15 /plan-review (opencode/its_direct/pt3-claude-opus-5.5-1m-us): APPROVE WITH REVISIONS APPLIED; PR-001, PR-002, PR-003, PR-004, PR-005
-- 2026-10-14 draft (OpenCode Claude Opus): created.
-- 2026-10-14 to-review (OpenCode Claude Opus): authored review-ready from backlog `081smx`.
+## Scope
+
+Add one new behavioral test module that runs the packaged `agent_workflows.pwatch` on a real pty and asserts on emitted bytes: `--no-color` suppresses ANSI, a control case without the flag emits ANSI, and `TERM=dumb` stays plain. The only production edit is a comment-only update to the now-stale "no live guard" note in `pwatch.main` (E-04); no behavior change.
 
 ## Goal
 

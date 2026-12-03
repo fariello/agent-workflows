@@ -1,11 +1,9 @@
+---
+subject: xvon5j
+subject_type: ipd
+---
+<!-- aw-managed: review metadata lives in .aw/records/meta/xvon5j.jsonl; use aw show xvon5j; agents read .aw/AGENT_QUICKSTART.md -->
 # Review findings: plan xvon5j
-
-- Subject-Id: xvon5j
-- Subject-Type: ipd
-- Reviewed-At: 2026-09-30
-- Reviewer: opencode/its_direct/pt3-claude-opus-5-1m-us
-- Verdict: APPROVE WITH REVISIONS APPLIED
-- Findings: PR-Y01 (HIGH, fixed), PR-Y02 (HIGH, fixed), PR-Y03 (MEDIUM, fixed), PR-Y04 (MEDIUM, fixed), PR-Y05 (LOW, fixed)
 
 ## Round 1
 

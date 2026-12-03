@@ -1,30 +1,17 @@
+---
+id: yx9xsa
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/yx9xsa.jsonl; use `aw show yx9xsa`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Declare the execution role in the undeclared lifecycle test classes (test_ipd_lifecycle_cli.py and test_orchestrator_retirement.py)
 
-- Date: 2026-09-26
-- Kind: child
-- Concern: `tests/test_ipd_lifecycle_cli.py` has 11 `TestCase` classes and only `BeginCliTests` declares its execution role (`support.declare_execution_role(self)` first in `setUp`). The other ten inherit the ambient `AW_EXECUTION_ROLE`. The root `conftest.py` pops that variable at import, which masks the defect under pytest, but any process that re-asserts `AW_EXECUTION_ROLE=worker` after conftest (a runner lane turn whose environment is re-applied, a plugin, an in-test leak) turns lifecycle tests red with `AW-LIFECYCLE-ROLE-001`. Measured at review HEAD `de9b241c` with a throwaway plugin re-asserting the marker in `pytest_runtest_setup`: `22 failed, 16 passed`. THE SCRUB IS NOT THE ONLY MASK, AND `make test-serial` IS NOT MASKED AT ALL (review F-5): the scrub lives in the pytest root `conftest.py`, which `python3 -m unittest` never loads, so the repository's own documented serial fallback (`Makefile` target `test-serial`, `python3 -m unittest discover -s tests -t .`) is red TODAY on any shell exporting the marker, with no plugin involved. Measured: `AW_EXECUTION_ROLE=worker python3 -m unittest tests.test_ipd_lifecycle_cli` -> `Ran 38 tests ... FAILED (failures=27)` (27 failure records over the same 22 distinct test methods, since a `subTest` reports per sub-case). The conftest comment explaining all of this cites a deleted test file and a stale count.
-- Scope: IN: declare the role first in `setUp` of the ten undeclared classes of `tests/test_ipd_lifecycle_cli.py` (adding a `setUp` to the one that has none); declare it once in `tests/test_orchestrator_retirement.py`'s shared `RollupTransitionCase.setUp`, which review measured as the ONE remaining suite-wide failure of exactly this defect class (review F-6); correct the stale `conftest.py` comment. OUT: a permanent guard test (maintainer declined structural guards); any OTHER test file, and any change to an assertion body in either declared test file.
-- Scope-Paths: tests/test_ipd_lifecycle_cli.py, tests/test_orchestrator_retirement.py, conftest.py
-- Item-Dependencies: none
-- Status: executed
-- Readiness: go-pending-approval
-- Work-Kind: bug
-- Priority: high
-- From-Backlog: owi0no
-- Blocks-Release: next
-- Set: testhyg
-- Order: 1
-- Highest E allocated: 04
-- Author: opencode/its_direct/pt3-claude-opus-5.5-1m-us
-- Id: yx9xsa
+## Concern
 
-## Workflow history
-- 2026-09-27 executed (aw agy run model=Gemini-3.8-Flash-High): aw agy run self-finalize: yx9xsa verified (set testhyg, attempt 1).
-- 2026-09-27 approved (aw set): status set to approved
-- 2026-09-27 reviewed (opencode/its_direct/pt3-claude-opus-5-1m-us): APPROVE WITH REVISIONS APPLIED; PR-901..PR-908; added tests/test_orchestrator_retirement.py (one base-class declaration closing the suite's only other instance) and the unittest/test-serial verification path; corrected a third dead reference in the conftest comment
-- 2026-09-26 to-review (opencode/its_direct/pt3-claude-opus-5.5-1m-us): Graduated from backlog owi0no: declare the execution role in the ten undeclared classes of test_ipd_lifecycle_cli.py; re-measured 22 failures under a re-asserted worker marker at HEAD 61ef21d8.
+`tests/test_ipd_lifecycle_cli.py` has 11 `TestCase` classes and only `BeginCliTests` declares its execution role (`support.declare_execution_role(self)` first in `setUp`). The other ten inherit the ambient `AW_EXECUTION_ROLE`. The root `conftest.py` pops that variable at import, which masks the defect under pytest, but any process that re-asserts `AW_EXECUTION_ROLE=worker` after conftest (a runner lane turn whose environment is re-applied, a plugin, an in-test leak) turns lifecycle tests red with `AW-LIFECYCLE-ROLE-001`. Measured at review HEAD `de9b241c` with a throwaway plugin re-asserting the marker in `pytest_runtest_setup`: `22 failed, 16 passed`. THE SCRUB IS NOT THE ONLY MASK, AND `make test-serial` IS NOT MASKED AT ALL (review F-5): the scrub lives in the pytest root `conftest.py`, which `python3 -m unittest` never loads, so the repository's own documented serial fallback (`Makefile` target `test-serial`, `python3 -m unittest discover -s tests -t .`) is red TODAY on any shell exporting the marker, with no plugin involved. Measured: `AW_EXECUTION_ROLE=worker python3 -m unittest tests.test_ipd_lifecycle_cli` -> `Ran 38 tests ... FAILED (failures=27)` (27 failure records over the same 22 distinct test methods, since a `subTest` reports per sub-case). The conftest comment explaining all of this cites a deleted test file and a stale count.
 
-- 2026-09-26 draft (opencode/its_direct/pt3-claude-opus-5.5-1m-us): created.
+## Scope
+
+IN: declare the role first in `setUp` of the ten undeclared classes of `tests/test_ipd_lifecycle_cli.py` (adding a `setUp` to the one that has none); declare it once in `tests/test_orchestrator_retirement.py`'s shared `RollupTransitionCase.setUp`, which review measured as the ONE remaining suite-wide failure of exactly this defect class (review F-6); correct the stale `conftest.py` comment. OUT: a permanent guard test (maintainer declined structural guards); any OTHER test file, and any change to an assertion body in either declared test file.
 
 ## Goal
 

@@ -1,28 +1,18 @@
+---
+id: z7nbn1
+status: implemented
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/z7nbn1.jsonl; use `aw show z7nbn1`; agents read .aw/AGENT_QUICKSTART.md -->
 # Spec: Universal artifact dispatch: one selector, one action table, one conformance gate for every runner and reader
 
-- Date: 2026-09-16
-- Status: implemented
-- Graduated-To: artdispatch
-- Blocks-Release: next
-- Id: z7nbn1
-- Author: opencode/its_direct-pt3-claude-opus-5 (dictated by the maintainer 2026-09-16)
-- Work-Kind: feature
-- Scope: Every tool that looks at or acts on artifacts resolves them through one selector, decides what to do through one action table, and refuses clearly on anything it cannot classify; executing a spec or backlog item PRODUCES plans or backlog items rather than doing work itself.
+## Graduated-To
 
-## Workflow history
-- 2026-10-25 implemented (aw set): Audit 2026-10-25: all criteria 5.1-5.9 verified at HEAD 5db4791c1 (artdispatch 01-06 + mxzogk executed; 115 targeted tests passed; full core suite 1834 passed).
+artdispatch
 
-- 2026-10-13 note (aw specs): CORRECTION (79d4ix / o58r3r): the 2026-09-25 statusvocab note's 'no longer written by the runner' does not hold for failed-safely, which the runner still writes for contained host/driver failures by design; see spec 25kzda Section 5.5 'Live legacy-spelled token: failed-safely'.
-- 2026-09-27 note (aw specs): 5.6 wording amended by artdispatch 7icz68: AST/grep check replaced by behavioral runner-vs-table equality (maintainer ruling 2026-09-26, no structure tests)
-- 2026-09-26 implementing (aw set): Graduated 2026-09-26 into Set artdispatch (7icz68, 8l8dgb, jdn790, 2ptgds, aeq7f8, y3p3p5; every plan carries From-Spec z7nbn1 and Blocks-Release next; 5.7 owned by mxzogk).
-- 2026-09-26 approved (aw set, --by-human): Maintainer approved 2026-09-26 in chat ('Yes, approve and graduate') after /spec-review APPROVE WITH REVISIONS APPLIED
+## Scope
 
-- 2026-09-26 note (aw specs): /spec-review (opencode/its_direct/pt3-claude-opus-5.5-1m-us): APPROVE WITH REVISIONS APPLIED; SR-001..SR-010 FIXED; review record .aw/records/reviews/20260916-z7nbn1-01-z7nbn1-universal-artifact-dispatch.review.md; ready for human approval
-- 2026-09-26 reviewed (aw set): /spec-review round 1: APPROVE WITH REVISIONS APPLIED; SR-001..SR-010 all FIXED; maintainer rulings 2026-09-26 recorded as OQ-04 (split refusal by when known; amends 25kzda), OQ-02 revised (SPEC-PLAN-TRACE deferred to backlog vy20et), OQ-05 (backlog production + BACKLOG-* codes in scope)
-- 2026-09-25 note (aw specs): AMENDED 2026-09-25 (statusvocab 9x7otz / cyamvi): canonical terminal status vocabulary updated (fail-depend, fail-merge, fail-gate, fail-verify, fail-begin, fail-lane, not-run, interrupted). Legacy terminal status tokens (including dependency-blocked, integration-blocked, merge-needs-human, merge-conflict, merge-refused, substantially-complete, failed-safely, not-attempted) remain readable forever for backward compatibility on historical run records (via TERMINAL_STATUS_ALIASES), but are no longer written by the runner.
-- 2026-09-18 to-review (aw set): Carry forward Blocks-Release: next from superseded plan mng63x per maintainer ruling
+Every tool that looks at or acts on artifacts resolves them through one selector, decides what to do through one action table, and refuses clearly on anything it cannot classify; executing a spec or backlog item PRODUCES plans or backlog items rather than doing work itself.
 
-- 2026-09-16 to-review (aw specs): MAINTAINER RULINGS RECORDED 2026-09-16, all three open questions resolved. OQ-01: NO FOLLOW for now; a production action REPORTS the artifacts it created and does not enqueue them, with --follow-generated becoming the opt-in same-run mechanism once implemented (the safe default, because the frozen queue is what resume reads). OQ-02: PARTIALLY IN SCOPE, the four SPEC-PLAN-* codes only, because they verify Section 3's production actions; also CORRECTED this spec's own 4.4, there are THIRTEEN such codes not eleven and they are declared in approved spec 25kzda 4.8, so they are agreed requirements never implemented rather than speculative work. OQ-03: SUPERSEDE mng63x, and its Blocks-Release: next carries forward to whatever plan graduates from this spec. Added acceptance criteria 5.5a (report-only proven by comparing the queue id set before and after) and 5.5b (gate carry tested in both directions).
 ## 0. Why this spec exists
 
 `aw oc run reviews --type spec` can SELECT the specs awaiting review. Nothing can then RUN one. Plan

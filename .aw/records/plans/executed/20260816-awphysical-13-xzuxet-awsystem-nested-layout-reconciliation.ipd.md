@@ -1,24 +1,17 @@
+---
+id: xzuxet
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/xzuxet.jsonl; use `aw show xzuxet`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Resolve the .aw/system/ layout contradiction: canonical nested system/workflows/
 
-- Date: 2026-08-16
-- Kind: child
-- Concern: Two executed awphysical Orders shipped contradictory assumptions about the physical shape of `.aw/system/`: Order 04 (resolver + packaging + installer tests) assumed FLAT (workflow bundle directly at `.aw/system/`), while Order 09 (`clean_delta` pointers) and the controlling spec S4.1 assume NESTED (`.aw/system/workflows/`). Order 11's self-migration is the first consumer forced to pick, and the mismatch broke source resolution (E-05: `FileNotFoundError .aw/system/index.md`). Settle the canonical layout as NESTED and reconcile the Order-04 side.
-- Scope: `engine.resolve_source_root` source descent, the classifier's `agents:workflows` disposition, packaging force-include for `.aw/system`, and the focused resolver/classifier/migration tests. Does NOT change workflow bodies, records, or the migration transaction engine.
-- Status: executed
-- Set: awphysical
-- Order: 13
-- Highest E allocated: 04
-- Author: opencode Opus 4.8 (its_direct/pt3-claude-opus-4.8-1m-us)
-- Id: xzuxet
+## Concern
 
-## Workflow history
+Two executed awphysical Orders shipped contradictory assumptions about the physical shape of `.aw/system/`: Order 04 (resolver + packaging + installer tests) assumed FLAT (workflow bundle directly at `.aw/system/`), while Order 09 (`clean_delta` pointers) and the controlling spec S4.1 assume NESTED (`.aw/system/workflows/`). Order 11's self-migration is the first consumer forced to pick, and the mismatch broke source resolution (E-05: `FileNotFoundError .aw/system/index.md`). Settle the canonical layout as NESTED and reconcile the Order-04 side.
 
-- 2026-08-16 draft (opencode Opus 4.8 (its_direct/pt3-claude-opus-4.8-1m-us)): created as a corrective IPD after the Order 11 (g5zl1u) Stage 3 E-05 verification exposed a cross-Order contradiction in the canonical `.aw/system/` shape. Maintainer ruled NESTED (spec-aligned, marginally better for agents: agents reach workflows by explicit path from shims + index.md, so depth is discovery-neutral and token-neutral; nested gives a clean invokable namespace separated from system metadata).
-- 2026-08-16 /plan-review (opencode Opus 4.8 its_direct/pt3-claude-opus-4.8-1m-us): REVIEWED - OPEN QUESTIONS. A full flat/nested census (PR-002) found the contradiction is broader than the initial Order-04 scope: `agent_workflows/__init__.py` self-version, `project_context.py:704`, `project_layout.install_system_tree` (FLAT candidate build vs NESTED read), and `is_source_checkout` VERSION level are all involved, on both sides. Added E-04 + V-04 to cover the full surface (UNDER-SCOPE fix). Surfaced a BLOCKING underspecified sub-question OQ-02 (do VERSION + manifest live at `.aw/system/` root [spec S4.1 sibling] or inside `.aw/system/workflows/` [legacy co-location]?), which must be decided before the reconciliation can be internally consistent. E-01 (resolver descent + classifier) already implemented and full suite green; E-02/E-03/E-04 pending. NO-GO pending OQ-02 + human approval. Status draft -> to-review.
-- 2026-08-16 reviewed + approved (human maintainer via chat, recorded by opencode Opus 4.8): OQ-02 resolved as SIBLING (VERSION + manifest at `.aw/system/` root; only the workflow bundle nests under `.aw/system/workflows/`). All review findings resolved; no open questions remain. Status to-review -> reviewed -> approved; cleared to execute.
-- 2026-08-16 E-04 executed + V-04 validated (opencode Opus 4.8 its_direct/pt3-claude-opus-4.8-1m-us): implemented the Finding-1b installer VERSION-shipping reconciliation in `engine.py` (helpers `_nested_bundle_version_path`/`_member_source_path`; applied in `read_version`/`collect_source_members`/`install_all`/`show_install_diffs`) + a mutation-probed `NestedSourceSiblingVersionTests`. Verified RED-then-GREEN both synthetically and on a real `aw migrate-layout apply` re-cutover of a disposable clone (full serial suite 943 green with `.aw/` present; sanitizer clean). E-04/V-04 marked done. E-02 (packaging force-include) + E-03 (already-green resolver/classifier tests, now joined by the full-suite-with-`.aw/` evidence) proceed with the Order-11 cutover. Not yet committed at time of this note.
-- 2026-08-17 E-01/E-02/E-03 executed + validated + terminal transition (opencode Opus 4.8 orchestrator): E-01 resolver descent + classifier (565a46e) proven by the real cutover; E-02 pyproject `.aw/system` force-include + sdist (be25c66) verified by a wheel build shipping the nested bundle + sibling VERSION once (no double-ship/leak); E-03 tests updated + full suite 969 green with `.aw/` present + resolver-descent mutation probe. All E-01..E-04 performed, V-01..V-04 pass.
-- 2026-08-17 executed (opencode Opus 4.8 orchestrator, ipd-lifecycle terminal transition): Status approved -> executed; git mv pending/ -> executed/ after `aw ipd lint --phase pre-transition` conformed and all V verified. Committed path-scoped; not pushed.
+## Scope
+
+`engine.resolve_source_root` source descent, the classifier's `agents:workflows` disposition, packaging force-include for `.aw/system`, and the focused resolver/classifier/migration tests. Does NOT change workflow bodies, records, or the migration transaction engine.
 
 ## Goal
 

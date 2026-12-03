@@ -1,30 +1,17 @@
+---
+id: ygzq71
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/ygzq71.jsonl; use `aw show ygzq71`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: host-neutral run-as dispatch and default runner routing
 
-- Date: 2026-08-29
-- Kind: child
-- Concern: The desired concise surface is aw run as gem, but aw run already owns a substantial fixed run-ledger command family. Treating profile names as dynamic top-level or run subcommands would collide with status/report/current commands and future syntax; treating unknown run tokens as selectors would make future command additions silently reinterpret existing invocations. A generic route also needs a defined default runner and must delegate without changing host-runner semantics.
-- Scope: Add fixed, collision-safe aw run as PROFILE SELECTOR and aw run ipd SELECTOR subcommands. Resolve a named profile or configured default runner/profile through the shared domain, dispatch only to registered host adapters, forward selectors/direct structured overrides exactly once, retain all existing aw run ledger commands, and fail closed with actionable configuration help.
-- Scope-Paths: agent_workflows/run_dispatch.py, agent_workflows/cli.py, tests/test_run_dispatch.py, tests/test_cli.py
-- Item-Dependencies: executed:3cm15q
-- Status: executed
-- Readiness: go-pending-approval
-- Set: runprofile
-- Order: 4
-- Highest E allocated: 04
-- Author: codex gpt-5.6
-- Id: ygzq71
+## Concern
 
-## Workflow history
-- 2026-09-06 executed (aw oc run): aw oc run self-finalize: ygzq71 verified (set runprofile, attempt 1). [Scope reconciliation - out-of-scope agent_workflows/command_surface.py: changed by the plan's approved execution (auto-reconciled by aw oc run); out-of-scope tests/test_completion.py: changed by the plan's approved execution (auto-reconciled by aw oc run); out-of-scope tests/test_run_noun_split.py: changed by the plan's approved execution (auto-reconciled by aw oc run)]
-- 2026-09-05 approved (aw set): status set to approved
-- 2026-09-04 /plan-review (opencode its_direct/pt3-claude-opus-5-1m-us): READINESS BOOKKEEPING, no scope or content change. Added the `- Readiness:` front-matter field, which postdates this plan (the field is a later addition to the review contract, `plan-review.md:377-398`, and automation FAILS CLOSED when it is absent, so a clean plan without it is simply never picked up). Value `go-pending-approval`.
-  AND SUPERSEDED THE STALE `REVIEWED - OPEN QUESTIONS` VERDICT, which is the substantive half. That verdict was correct when written on 2026-09-01: the Set carried ONE blocking question, OQ-01, asking whether approved `runnamecollapse-01` (`0soncw`) had to land first, and the maintainer answered ORDER: `0soncw` FIRST, which made the Set depend on `0soncw` reaching `executed` AND inherited `0soncw`'s own unresolved blocking question. BOTH CONDITIONS ARE NOW DISCHARGED, verified rather than assumed: `0soncw` is in `.aw/records/plans/executed/` with `Status: executed`, and its three open questions (OQ-01 permanence, OQ-02 noun placement, OQ-03 subcommand-versus-viewer disambiguation, the one that gated this Set) are all `Status: resolved`. This plan's own OQ-01 is `Status: resolved`, and `aw ipd lint` reports no unresolved blocking question. So the verdict is stated here as APPROVE WITH REVISIONS APPLIED, superseding the neutral one, on the maintainer's 2026-09-04 reading that the outstanding record was bookkeeping rather than an unanswered question. NO re-review of the plan's technical content was performed in this pass and none is claimed: round 1's findings and their fixes stand as recorded.
+The desired concise surface is aw run as gem, but aw run already owns a substantial fixed run-ledger command family. Treating profile names as dynamic top-level or run subcommands would collide with status/report/current commands and future syntax; treating unknown run tokens as selectors would make future command additions silently reinterpret existing invocations. A generic route also needs a defined default runner and must delegate without changing host-runner semantics.
 
-- 2026-09-01 reviewed (aw set): plan-review round 1 (whole Set): REVIEWED - OPEN QUESTIONS. Blocking OQ on the aw run noun retirement by approved 0soncw; f2mrsw additionally APPROVE WITH REVISIONS APPLIED for the two maintainer-directed validate findings. See .aw/records/reviews/.
-- 2026-08-31 reviewed (opencode/its_direct/pt3-claude-opus-5-1m-us): plan-review round 1 (whole `runprofile` Set, 6 plans, reviewed together at HEAD 6a29f9c0): REVIEWED - OPEN QUESTIONS. BLOCKER PR-001, escalated ONCE as blocking OQ-01 on the orchestrator 3m0urk: this Set builds its entire grammar on the `aw run` noun (measured: `aw run as` x16, `aw run ipd` x12) that APPROVED 0soncw is RETIRING behind a nonzero-exit deprecation stub, and NO plan in the Set mentions 0soncw even once. They are COMPLEMENTARY not contradictory (0soncw frees the name "for a future driver verb", which is this Set), so the fix is ORDER: 0soncw first, then this Set. Reversed, `aw run as gem` would start exiting nonzero. Not agent-resolvable: a cross-Set order decision, and 0soncw itself still carries an unresolved blocking OQ-03. PR-002 MEDIUM, fixed: the Set carries ZERO file:line citations across all six plans (versus 9/4/5 in the comparable 6lu3rq/m73aet/wlxkoz); spot-checked claims were TRUE so this is evidence discipline, and each plan now requires measuring and citing every "already" claim. Worth recording precisely: this plan is NOT naive about collisions, it defends correctly against a profile name shadowing a ledger subcommand and solves it with a fixed grammar. But its E-01 registers `as`/`ipd` "under the existing run family", and that family is exactly what 0soncw empties, so fixed-versus-dynamic does not address the noun being retired. Review artifact: .aw/records/reviews/20260831-runprofile-*-ygzq71-*.review.md
+## Scope
 
-- 2026-08-30 to-review (codex gpt-5.6): authored to add the fixed as namespace without dynamic-command collisions.
-- 2026-08-29 draft (codex gpt-5.6): created.
+Add fixed, collision-safe aw run as PROFILE SELECTOR and aw run ipd SELECTOR subcommands. Resolve a named profile or configured default runner/profile through the shared domain, dispatch only to registered host adapters, forward selectors/direct structured overrides exactly once, retain all existing aw run ledger commands, and fail closed with actionable configuration help.
 
 ## Goal
 

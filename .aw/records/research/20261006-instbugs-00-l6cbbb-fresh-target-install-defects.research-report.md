@@ -1,17 +1,8 @@
 ---
 id: l6cbbb
-created: 20261006
-set: instbugs
-order: 00
-topic: []
-model: 
-kind: research-report
 status: todo
-outcome: none-yet
-summary: Install and research-tooling defects found during a fresh target install into a downstream repository
-consumed-by: []
 ---
-
+<!-- aw-managed: metadata lives in .aw/records/meta/l6cbbb.jsonl; use `aw show l6cbbb`; agents read .aw/AGENT_QUICKSTART.md -->
 <!-- aw-adopt: provenance -->
 > EXTERNAL PROVENANCE. This document was adopted from the gitignored `.aw/inbox/` raw-drop
 > lane on 20261006 by `aw adopt`. Original filename: `bugs-to-contend-with.md`.
@@ -29,6 +20,10 @@ consumed-by: []
 > The matched TEXT is deliberately NOT reproduced here: recording it would copy the leak
 > into a tracked artifact, which would then fail `aw sanitize` on every later sweep.
 # Fix agent-workflows install and research-tooling defects found in a fresh target install
+
+## Summary
+
+Install and research-tooling defects found during a fresh target install into a downstream repository
 
 ## Context
 
@@ -127,7 +122,7 @@ Observed in the target's `.aw/records/research/README.md` (and still present at 
 - The states table lists `intake | landed, not yet triaged | hot root`, and the prose says "Hot states (`intake`/`active`)" and "`INDEX.md` shows the most-recent-N plus intake".
 - HEAD's `agent_workflows/research_contract.py` (lines ~152 to 165, rstodo Order `p3o9je`) renamed the canonical status to `todo`; `intake` survives only as a normalization alias. `aw research new` already writes `status: todo`, and `INDEX.md` titles the section "Needs addressing (todo)".
 - The README never says that `intake`/`todo` is a status in the flat hot root rather than a directory. (The raw-drop directory the user was actually looking for is `.aw/inbox/`; see D14.)
-- Lines 8 to 9 and 63 cite the spec `.aw/records/specs/20260730-2152-01-agents-artifact-organization.spec.md`. That file does not exist in the target (no specs are installed), and in the AW repo it has moved to `.aw/records/specs/implemented/20260730-2152-01-agents-artifact-organization.spec.md`, so the path is wrong even in the source repo.
+- Lines 8 to 9 and 63 cite the spec `.aw/records/specs/20260730-oho30q-01-oho30q-agents-artifact-organization.spec.md`. That file does not exist in the target (no specs are installed), and in the AW repo it has moved to `.aw/records/specs/implemented/20260730-oho30q-01-oho30q-agents-artifact-organization.spec.md`, so the path is wrong even in the source repo.
 
 Expected: the template uses `todo`, explicitly explains that the hot states are statuses in the flat root (not directories), and either ships the cited spec with the install or replaces the citation with something resolvable in a target. Add a test that every status token mentioned in installed READMEs is a member of `research_contract.STATUSES` (or explicitly labeled as a legacy alias).
 

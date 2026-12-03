@@ -1,11 +1,9 @@
+---
+subject: 75ic2f
+subject_type: ipd
+---
+<!-- aw-managed: review metadata lives in .aw/records/meta/75ic2f.jsonl; use aw show 75ic2f; agents read .aw/AGENT_QUICKSTART.md -->
 # Review findings: plan 75ic2f
-
-- Subject-Id: 75ic2f
-- Subject-Type: ipd
-- Reviewed-At: 2026-09-29
-- Reviewer: opencode/its_direct/pt3-claude-opus-5-1m-us
-- Verdict: APPROVE WITH REVISIONS APPLIED
-- Findings: PR-201, PR-202 (HIGH, fixed), PR-203 (MEDIUM, fixed), PR-204, PR-205, PR-206 (LOW, fixed)
 
 ## Round 1
 

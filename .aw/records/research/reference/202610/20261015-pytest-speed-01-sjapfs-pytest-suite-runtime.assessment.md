@@ -1,16 +1,11 @@
 ---
 id: sjapfs
-created: 20261015
-set: pytest-speed
-order: 01
-topic: []
-model: 
-kind: assessment
 status: reference
-outcome: informational
-summary: Pytest runtime and test selection on a 12-CPU host
-consumed-by: []
 ---
+<!-- aw-managed: metadata lives in .aw/records/meta/sjapfs.jsonl; use `aw show sjapfs`; agents read .aw/AGENT_QUICKSTART.md -->
+## Summary
+
+Pytest runtime and test selection on a 12-CPU host
 
 ## Measurement
 

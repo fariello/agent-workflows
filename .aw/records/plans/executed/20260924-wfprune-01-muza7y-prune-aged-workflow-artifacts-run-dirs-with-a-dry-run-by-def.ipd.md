@@ -1,29 +1,17 @@
+---
+id: muza7y
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/muza7y.jsonl; use `aw show muza7y`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Prune aged workflow-artifacts run dirs with a dry-run-by-default archive route
 
-- Date: 2026-09-24
-- Kind: child
-- Concern: Nothing reclaims `.aw/workflow-artifacts/<workflow>/<run-id>/`. The tree is gitignored (`.aw/.gitignore` pattern `/workflow-artifacts/`, confirmed with `git check-ignore -v`), so growth is invisible. Re-measured in the main checkout: 972K, 20 run dirs across 10 workflows. Two things make a naive prune unsafe. FIRST, readers exist: `run_cli._run_decisions` and `run_cli._run_questions` (`aw runs decisions|questions`) resolve `set_records.run_artifacts_dir(repo_root, workflow, run_id)` and exit 2 when the projection is gone, and `set_records.promote_local_checkpoints` reads the same dir on recovery to promote unflushed decisions/questions into a tracked walkthrough "so a crash never loses a recorded decision". The release-review protocol also says a run "may read prior `.aw/workflow-artifacts/release-review/<RUN_ID>/` records as input". SECOND, mtime is not a trustworthy age: every run dir in the main checkout has mtime 2026-08-16 (the day `engine.migrate_root_workflow_artifacts` moved the tree), while the run ids themselves date from 20260703 to 20260818. An mtime-based age would call all 20 runs the same age.
-- Scope: IN: a pure planner plus a thin CLI route, `aw archive workflow-artifacts`, that previews by default and deletes only under `--apply`; retention is "keep the newest N runs per workflow AND anything younger than D days" (a run is deleted only when it is BOTH outside the newest N AND older than D); age comes from the run id's leading `YYYYMMDD` and falls back to the newest mtime inside the dir; a run is ALWAYS kept when it carries unresolved questions in EITHER projection shape (the `open-questions.md` marker OR an `assess`-style `decisions.md`, which is the only shape present in the measured tree), when it looks like an unfinished `release-review` run, when it is an `assess` run whose `ipd-link.md` records that no IPD was written, or when pinned with `--keep <run-id>`; the tree's README and non-directory entries are never touched; tests on a temp tree. OUT: un-ignoring the tree; moving runs anywhere (this reclaims disk, it does not shelve); any automatic or install-time prune; making `aw archive all` include this tree.
-- Scope-Paths: agent_workflows/workflow_artifacts_prune.py, agent_workflows/cli.py, agent_workflows/command_surface.py, .aw/system/workflows/templates/workflow-artifacts-README.md, tests/test_workflow_artifacts_prune.py
-- Item-Dependencies: none
-- Status: executed
-- Readiness: go-pending-approval
-- Work-Kind: chore
-- Priority: low
-- Set: wfprune
-- Order: 1
-- Highest E allocated: 10
-- Author: opencode/its_direct/pt3-claude-opus-5.5-1m-us
-- Id: muza7y
-- From-Backlog: zzsaq2
+## Concern
 
-## Workflow history
-- 2026-09-26 executed (aw agy run model=Gemini-3.8-Flash-High): aw agy run self-finalize: muza7y verified (set wfprune, attempt 1).
-- 2026-09-25 approved (aw set): status set to approved
-- 2026-09-25 reviewed (aw set): plan-review complete: PR-701..PR-708 all fixed. BLOCKER PR-701: the only reader-safety rule could not fire on any run in the plan's own measured tree (E-02 keys on open-questions.md; the measured population is assess runs that write none). Added E-03/E-04 for the assess and unfinished-release-review shapes, E-07 to name every keep; 10 items, 10:10 E/V bijection; OQ-01/OQ-02 resolved from evidence. Findings and 4 decisions in .aw/records/reviews/20260924-wfprune-01-muza7y-...review.md
+Nothing reclaims `.aw/workflow-artifacts/<workflow>/<run-id>/`. The tree is gitignored (`.aw/.gitignore` pattern `/workflow-artifacts/`, confirmed with `git check-ignore -v`), so growth is invisible. Re-measured in the main checkout: 972K, 20 run dirs across 10 workflows. Two things make a naive prune unsafe. FIRST, readers exist: `run_cli._run_decisions` and `run_cli._run_questions` (`aw runs decisions|questions`) resolve `set_records.run_artifacts_dir(repo_root, workflow, run_id)` and exit 2 when the projection is gone, and `set_records.promote_local_checkpoints` reads the same dir on recovery to promote unflushed decisions/questions into a tracked walkthrough "so a crash never loses a recorded decision". The release-review protocol also says a run "may read prior `.aw/workflow-artifacts/release-review/<RUN_ID>/` records as input". SECOND, mtime is not a trustworthy age: every run dir in the main checkout has mtime 2026-08-16 (the day `engine.migrate_root_workflow_artifacts` moved the tree), while the run ids themselves date from 20260703 to 20260818. An mtime-based age would call all 20 runs the same age.
 
-- 2026-09-25 /plan-review (opencode/its_direct/pt3-claude-opus-5-1m-us): APPROVE WITH REVISIONS APPLIED; PR-701..PR-708, all FIXED. Verified every author claim (the misroute reproduces verbatim; `normalize_type` raises; `--keep` is already `action="append"`; `args.age` defaults to `None` so a route-local 30d default is clean; the keep rule deletes exactly one run on the measured tree; depth-2 plus `is_symlink` skipping behaves as designed). THE DOMINANT FINDING: E-02's reader-safety rule keys ONLY on `open-questions.md`, but that file does not exist in the measured population - `write_local_projections` always writes all three projections together, whereas the `assess` workflow hand-authors a `decisions.md` that holds "any open questions for the user" IN PROSE with NO `open-questions.md` at all, which is exactly the 10-decisions-zero-questions asymmetry the plan's own F-5 measured. So the safety rule cannot fire on the only runs that actually exist. Added E-03 (assess-shape questions), E-04 (unfinished `release-review` and no-IPD `assess` runs, both of which the workflows call authoritative or sole-durable output), and E-09 (exit contract plus conformance). Split the overloaded E-06 into E-08/E-09. Corrected F-5, resolved OQ-01 and OQ-02 from evidence with carriers, clearing an error-severity `check.ipd-uncarried-obligation`.
-- 2026-09-24 to-review (opencode/its_direct/pt3-claude-opus-5.5-1m-us): Graduated from backlog zzsaq2; re-measured the tree size and run count, the readers of the per-run dir, and found every run dir's mtime flattened to the 2026-08-16 migration date.
+## Scope
+
+IN: a pure planner plus a thin CLI route, `aw archive workflow-artifacts`, that previews by default and deletes only under `--apply`; retention is "keep the newest N runs per workflow AND anything younger than D days" (a run is deleted only when it is BOTH outside the newest N AND older than D); age comes from the run id's leading `YYYYMMDD` and falls back to the newest mtime inside the dir; a run is ALWAYS kept when it carries unresolved questions in EITHER projection shape (the `open-questions.md` marker OR an `assess`-style `decisions.md`, which is the only shape present in the measured tree), when it looks like an unfinished `release-review` run, when it is an `assess` run whose `ipd-link.md` records that no IPD was written, or when pinned with `--keep <run-id>`; the tree's README and non-directory entries are never touched; tests on a temp tree. OUT: un-ignoring the tree; moving runs anywhere (this reclaims disk, it does not shelve); any automatic or install-time prune; making `aw archive all` include this tree.
 
 ## Goal
 

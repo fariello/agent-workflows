@@ -76,7 +76,7 @@ import dataclasses
 import re
 import subprocess
 from pathlib import Path
-from typing import Dict, List, NamedTuple, Optional, Sequence, Tuple
+from typing import Any, Dict, List, Mapping, NamedTuple, Optional, Sequence, Tuple
 
 from agent_workflows import ipd_schema as _schema
 
@@ -273,10 +273,10 @@ def readiness_field_present(text: str) -> bool:
 
 
 def _declared_id6(text: str) -> Optional[str]:
-    """The plan's own `- Id:` id6 from its metadata block via ``artifact_meta``, or None."""
+    """The artifact's own id6 from its YAML mirror or `- Id:` bullet via ``artifact_meta``, or None."""
     from agent_workflows import artifact_meta as _meta
 
-    return _meta.read_loose_id(text or "")
+    return _meta.read_mirror_id6(text or "") or _meta.read_loose_id(text or "")
 
 
 _OQ_HEADING_RE = _schema.OQ_HEADING_RE
@@ -406,6 +406,96 @@ def has_unresolved_blocking_question(text: str) -> bool:
     return False
 
 
+def _is_gate_review_log_event(ev: Mapping[str, Any]) -> bool:
+    """Whether a log event from `artifact_meta.history` provides gate review provenance."""
+    op = ev.get("op")
+    if op == "review":
+        if ev.get("source") == "review-file":
+            return False
+        if ev.get("review_kind") != "gate":
+            return False
+        actor = ev.get("actor")
+        tool = (
+            str(actor.get("tool") or "").strip() if isinstance(actor, Mapping) else ""
+        )
+        if (
+            tool == "aw ipd recheck-readiness"
+            or str(ev.get("actor_id") or "").strip() == "aw ipd recheck-readiness"
+        ):
+            return False
+        return True
+    if op in ("transition", "status"):
+        to_val = str(ev.get("to") or ev.get("to_status") or "").strip().lower()
+        if to_val != "reviewed":
+            return False
+        msg = str(ev.get("message") or "").strip()
+        if _LEADING_VERDICT_RE.search(msg):
+            return True
+        first_clause = re.split(r"[:;]", msg, maxsplit=1)[0]
+        if _WORKFLOW_NAME_CLAUSE_RE.search(first_clause):
+            return True
+        return False
+    if op == "legacy":
+        line = ev.get("line")
+        return isinstance(line, str) and is_review_history_entry(line)
+    return False
+
+
+def _log_event_verdict_approves(ev: Mapping[str, Any]) -> bool:
+    """Whether a gate-review log event states an approving verdict (fallback path)."""
+    op = ev.get("op")
+    if op == "review":
+        verdict = ev.get("verdict")
+        if isinstance(verdict, str) and verdict.strip():
+            return history_verdict_approves(verdict)
+        leg_verdict = ev.get("legacy_verdict")
+        if isinstance(leg_verdict, str) and leg_verdict.strip():
+            return history_verdict_approves(leg_verdict)
+        return history_verdict_approves(str(ev.get("message") or "").strip())
+    if op in ("transition", "status"):
+        return history_verdict_approves(str(ev.get("message") or "").strip())
+    if op == "legacy":
+        return history_verdict_approves(str(ev.get("line") or "").strip())
+    return False
+
+
+def _load_plan_log_state_and_history(
+    plan_path: Path, text: str
+) -> Tuple[bool, Optional[Any], Sequence[Mapping[str, Any]]]:
+    """Resolve companion log `(has_log, state, events)` for `plan_path`."""
+    from agent_workflows import artifact_core as _core
+    from agent_workflows import artifact_meta as _meta
+    from agent_workflows import artifact_naming as _naming
+    from agent_workflows import project_context as _proj_ctx
+
+    resolved = Path(plan_path).resolve()
+    owner_root = _proj_ctx.record_owner_root(resolved)
+    if owner_root is None:
+        cand = _core.repo_root_of(resolved)
+        owner_root = resolved.parent if cand == resolved else cand
+
+    cand_id6 = _meta.read_mirror_id6(text) or _meta.read_loose_id(text)
+    if not cand_id6:
+        parts = _naming.identity_parts(resolved.name)
+        if parts and parts[3]:
+            cand_id6 = parts[3]
+    if not cand_id6:
+        return False, None, ()
+
+    ctx = _meta.legacy_context(owner_root)
+    log_path = Path(ctx.logical_roots["records"]) / "meta" / f"{cand_id6}.jsonl"
+    if not log_path.is_file():
+        return False, None, ()
+
+    try:
+        with _meta.ephemeral_if_uninitialized():
+            st = _meta.read(cand_id6, project_context=ctx)
+            evts = _meta.history(cand_id6, project_context=ctx)
+        return True, st, evts
+    except Exception:
+        return True, None, ()
+
+
 def is_plan_review_approved(plan_path: Path) -> bool:
     """Whether REVIEW has cleared this plan for automated approval. FAILS CLOSED.
 
@@ -446,10 +536,34 @@ def is_plan_review_approved(plan_path: Path) -> bool:
     This function does NOT read ``- Status:``. The caller must independently require
     ``Status: reviewed`` before acting, which is what keeps this from widening the gate.
     """
+    path = Path(plan_path)
     try:
-        text = plan_path.read_text(encoding="utf-8")
+        text = path.read_text(encoding="utf-8")
     except OSError:
         return False
+
+    has_log, log_state, log_events = _load_plan_log_state_and_history(path, text)
+    if has_log:
+        if log_state is None:
+            return False
+        fields = getattr(log_state, "fields", None) or {}
+        if "readiness" in fields and fields["readiness"] is not None:
+            val = str(fields["readiness"]).strip().lower()
+            if val not in _schema.READINESS_VALUES:
+                return False
+            if not any(_is_gate_review_log_event(ev) for ev in log_events):
+                return False
+            return val in _schema.READINESS_APPROVABLE
+        if not log_events:
+            return False
+        newest_ev = log_events[-1]
+        if not _is_gate_review_log_event(newest_ev):
+            return False
+        if not _log_event_verdict_approves(newest_ev):
+            return False
+        if has_unresolved_blocking_question(text):
+            return False
+        return True
 
     readiness = _schema.read_readiness(text)
     if readiness is not None:
@@ -651,6 +765,174 @@ def newest_verdict(text: str) -> Tuple[Optional[str], str]:
     return None, ""
 
 
+class _ReadinessReviewSnapshot(NamedTuple):
+    """Shared log-aware snapshot of readiness and newest genuine review verdict."""
+
+    id6: Optional[str]
+    has_log: bool
+    readiness: Optional[str]
+    readiness_present: bool
+    verdict_polarity: Optional[str]
+    verdict_token: Optional[str]
+    reviewed_entry: str
+
+
+def _format_log_review_citation_entry(ev: Mapping[str, Any]) -> str:
+    """Format a review log event as `- YYYY-MM-DD <mid> (<actor>): <msg>` for citations/refusals."""
+    op = ev.get("op")
+    if op == "legacy":
+        return str(ev.get("line") or "").strip()
+    raw_date = str(ev.get("observed_day") or ev.get("at") or "").strip()
+    date_part = (
+        raw_date[:10] if re.match(r"^\d{4}-\d{2}-\d{2}", raw_date) else "0000-00-00"
+    )
+    actor_obj = ev.get("actor")
+    if isinstance(actor_obj, Mapping):
+        actor_part = str(
+            actor_obj.get("tool")
+            or actor_obj.get("id")
+            or actor_obj.get("model")
+            or "review"
+        ).strip()
+    else:
+        actor_part = str(ev.get("actor_id") or "review").strip()
+    if not actor_part:
+        actor_part = "review"
+    mid = "/plan-review" if op == "review" else "reviewed"
+    verdict = str(ev.get("verdict") or ev.get("legacy_verdict") or "").strip()
+    msg = str(ev.get("message") or "").strip()
+    findings_summary = str(ev.get("findings_summary") or "").strip()
+    parts: List[str] = []
+    if verdict and msg:
+        if verdict.upper() in msg.upper():
+            parts.append(msg)
+        else:
+            parts.append(f"{verdict}; {msg}")
+    elif verdict:
+        parts.append(verdict)
+    elif msg:
+        parts.append(msg)
+    if findings_summary and findings_summary not in " ".join(parts):
+        parts.append(findings_summary)
+    return f"- {date_part} {mid} ({actor_part}): {'; '.join(parts)}"
+
+
+def _newest_log_review_verdict(
+    events: Sequence[Mapping[str, Any]],
+) -> Tuple[Optional[str], Optional[str], str]:
+    """Return `(polarity, verdict_token, citation_entry)` from the newest genuine review event."""
+    for ev in reversed(events):
+        if not _is_gate_review_log_event(ev):
+            continue
+        entry = _format_log_review_citation_entry(ev)
+        op = ev.get("op")
+        token: Optional[str] = None
+        polarity: Optional[str] = None
+        if op == "review":
+            verdict = ev.get("verdict")
+            if isinstance(verdict, str) and verdict.strip():
+                token, polarity = classify_verdict(verdict)
+            else:
+                leg_verdict = ev.get("legacy_verdict")
+                if isinstance(leg_verdict, str) and leg_verdict.strip():
+                    token, polarity = classify_verdict(leg_verdict)
+                else:
+                    token, polarity = classify_verdict(
+                        str(ev.get("message") or "").strip()
+                    )
+        elif op in ("transition", "status"):
+            token, polarity = classify_verdict(str(ev.get("message") or "").strip())
+        elif op == "legacy":
+            m = _HISTORY_RECORD_PARTS_RE.match(entry)
+            token, polarity = classify_verdict(m.group("msg") if m else entry)
+        return polarity, token, entry
+    return None, None, ""
+
+
+def _read_readiness_and_review(
+    repo_root: Any,
+    plan_path: Any,
+    plan_text: str,
+) -> _ReadinessReviewSnapshot:
+    """Shared log-aware reader for `readiness` and newest genuine review verdict.
+
+    Loads companion log `State` and `history` (`artifact_meta.read` and `artifact_meta.history`
+    via `artifact_meta.legacy_context(repo_root)` inside `ephemeral_if_uninitialized()`) when a
+    companion log exists for `declared_id6`, falling back to inline text parsing for unlogged
+    legacy files.
+    """
+    from agent_workflows import artifact_meta as _meta
+
+    declared_id6 = _declared_id6(plan_text)
+    if declared_id6 and repo_root is not None:
+        ctx = None
+        log_path: Optional[Path] = None
+        try:
+            ctx = _meta.legacy_context(Path(repo_root))
+            log_path = (
+                Path(ctx.logical_roots["records"]) / "meta" / f"{declared_id6}.jsonl"
+            )
+        except Exception:
+            ctx = None
+            log_path = None
+        if ctx is not None and log_path is not None and log_path.is_file():
+            try:
+                with _meta.ephemeral_if_uninitialized():
+                    st = _meta.read(declared_id6, project_context=ctx)
+                    evts = _meta.history(declared_id6, project_context=ctx)
+            except Exception:
+                # Fail closed when a companion log exists on disk but cannot be read/replayed:
+                # `readiness=None` with `readiness_present=True` causes both `approval_refusals`
+                # and `recheck_conditions` to refuse rather than approving a corrupt log.
+                return _ReadinessReviewSnapshot(
+                    id6=declared_id6,
+                    has_log=True,
+                    readiness=None,
+                    readiness_present=True,
+                    verdict_polarity=None,
+                    verdict_token=None,
+                    reviewed_entry="",
+                )
+            fields = getattr(st, "fields", None) or {}
+            raw_readiness = fields.get("readiness")
+            if raw_readiness is not None and str(raw_readiness).strip() != "":
+                norm_r = str(raw_readiness).strip().lower()
+                if norm_r in _schema.READINESS_VALUES:
+                    readiness: Optional[str] = norm_r
+                    readiness_present = True
+                else:
+                    readiness = None
+                    readiness_present = True
+            else:
+                readiness = None
+                readiness_present = False
+            polarity, verdict_token, reviewed_entry = _newest_log_review_verdict(evts)
+            return _ReadinessReviewSnapshot(
+                id6=declared_id6,
+                has_log=True,
+                readiness=readiness,
+                readiness_present=readiness_present,
+                verdict_polarity=polarity,
+                verdict_token=verdict_token,
+                reviewed_entry=reviewed_entry,
+            )
+
+    # Unlogged legacy fallback: inline text parsing.
+    readiness = _schema.read_readiness(plan_text)
+    readiness_present = (readiness is not None) or readiness_field_present(plan_text)
+    polarity, reviewed_entry = newest_verdict(plan_text)
+    verdict_token = _extract_verdict_token(reviewed_entry)
+    return _ReadinessReviewSnapshot(
+        id6=declared_id6,
+        has_log=False,
+        readiness=readiness,
+        readiness_present=readiness_present,
+        verdict_polarity=polarity,
+        verdict_token=verdict_token,
+        reviewed_entry=reviewed_entry,
+    )
+
+
 def approval_refusals(
     repo_root,
     plan_path,
@@ -667,11 +949,12 @@ def approval_refusals(
 
     It COMPOSES three shipped sources and reimplements none of them:
 
-    1. THE PROSE VERDICT, via :func:`newest_verdict`, but only after the structured
-       ``- Readiness:`` field has been consulted, in the SAME three-way order
+    1. THE PROSE VERDICT, via :func:`newest_verdict` (or companion log `history`), but only after
+       the structured ``readiness`` field has been consulted, in the SAME three-way order
        :func:`is_plan_review_approved` uses: a valid field is authoritative and prose is never read;
-       an ABSENT field falls back to prose; an OUT-OF-VOCAB field refuses outright with no fallback,
-       because absence means "no signal recorded" while a bad value means "the signal is corrupt".
+       an ABSENT field falls back to review verdict; an OUT-OF-VOCAB field refuses outright with no
+       fallback, because absence means "no signal recorded" while a bad value means "the signal is
+       corrupt".
        THIS GATE DOES NOT ADD THE PROVENANCE REQUIREMENT the auto-approve predicate now applies
        (rdattest ``8v5pwa``): an unattested field there refuses UNATTENDED promotion, which costs one
        deferral, while refusing it here would be an un-overridable lockout on a human's own approval.
@@ -705,19 +988,19 @@ def approval_refusals(
             return []
 
     refusals: List[str] = []
+    snap = _read_readiness_and_review(repo_root, path, plan_text)
 
-    # (1) Structured field FIRST, prose only as a bounded fallback.
-    readiness = _schema.read_readiness(plan_text)
-    if readiness is not None:
-        if readiness not in _schema.READINESS_APPROVABLE:
+    # (1) Structured field FIRST, newest genuine review verdict only as a bounded fallback.
+    if snap.readiness is not None:
+        if snap.readiness not in _schema.READINESS_APPROVABLE:
             refusals.append(
                 "review recorded `- Readiness: {0}`, which does not clear this plan for "
                 "execution. This refusal has NO override: get the review's readiness changed "
                 "(re-run /plan-review) rather than forcing the approval.".format(
-                    readiness
+                    snap.readiness
                 )
             )
-    elif readiness_field_present(plan_text):
+    elif snap.readiness_present:
         refusals.append(
             "a `- Readiness:` field is present but its value is not one of {0}. A CORRUPT "
             "readiness is not treated as an absent one: the review tried to record a readiness "
@@ -726,16 +1009,17 @@ def approval_refusals(
             )
         )
     else:
-        polarity, entry = newest_verdict(plan_text)
-        if polarity == NEGATIVE:
+        if snap.verdict_polarity == NEGATIVE:
             refusals.append(
                 "the newest review record states a verdict that does not clear this plan, so "
                 "approving it would license execution of a plan its own review rejected. This "
-                "refusal has NO override. Record: {0}".format(_one_line(entry))
+                "refusal has NO override. Record: {0}".format(
+                    _one_line(snap.reviewed_entry)
+                )
             )
 
     # (2) The TYPED review artifact, reused unchanged. Absent artifact -> silent, by contract.
-    declared_id6 = _declared_id6(plan_text)
+    declared_id6 = snap.id6
     if declared_id6 is not None:
         try:
             from agent_workflows import review_findings as _rf
@@ -925,7 +1209,8 @@ def recheck_conditions(
                 ),
             )
 
-    id6 = _declared_id6(plan_text) or ""
+    snap = _read_readiness_and_review(repo_root, path, plan_text)
+    id6 = snap.id6 or ""
 
     # ---- Condition 1: an unresolved BLOCKING open question (the shipped, blocking-only predicate).
     blocking = has_unresolved_blocking_question(plan_text)
@@ -995,8 +1280,9 @@ def recheck_conditions(
         )
 
     # ---- Condition 3: a NEGATIVE, ABSENT, or UNRECOGNIZED verdict in the newest REVIEW history record.
-    polarity, entry = newest_verdict(plan_text)
-    verdict_token = _extract_verdict_token(entry)
+    polarity = snap.verdict_polarity
+    entry = snap.reviewed_entry
+    verdict_token = snap.verdict_token
     if polarity == NEGATIVE:
         c3 = ConditionResult(
             C_NEGATIVE_VERDICT,
@@ -1028,8 +1314,8 @@ def recheck_conditions(
     # ---- Preconditions on the FIELD ITSELF and DISPOSITION. These are refusals, not conditions:
     # they are reasons the re-check may not act at all, as distinct from reasons the plan is not ready.
     refusals: List[str] = []
-    readiness = _schema.read_readiness(plan_text)
-    present = readiness_field_present(plan_text)
+    readiness = snap.readiness
+    present = snap.readiness_present
     if readiness is None and not present:
         # ABSENT. Refuse rather than mint: absence means NO REVIEW RECORDED A SIGNAL, and writing one
         # here would be exactly the forgery `AGENTS.md` forbids. Absence is also a LEGITIMATE state
@@ -1290,8 +1576,9 @@ def recheck_readiness(
     except OSError:  # pragma: no cover - recheck_conditions already read it
         return result, None
 
-    _, reviewed_entry = newest_verdict(text)
-    verdict_token = _extract_verdict_token(reviewed_entry)
+    snap = _read_readiness_and_review(repo_root_path, path, text)
+    reviewed_entry = snap.reviewed_entry
+    verdict_token = snap.verdict_token
     resolved_date = (date or "").strip() or _core.utc_history_date()
     msg_body = _format_recheck_history_message(
         result, reviewed_entry=reviewed_entry, head=head
@@ -1338,25 +1625,32 @@ def recheck_readiness(
     if review_ref is not None:
         event["review_ref"] = review_ref
 
-    render = _meta.LegacyRender(
-        tag="readiness re-check",
-        day=resolved_date,
-        actor_label=actor,
-        history=True,
-    )
+    meta_ctx = _meta.legacy_context(repo_root_path)
+    target_id6 = _meta.file_id6(path, id6)
     write_res = _meta.append(
-        _meta.LegacyTarget(path, "plans", id6),
+        target_id6,
         [event],
         actor={"tool": "aw ipd recheck-readiness"},
-        legacy_render=render,
-        repo_root=repo_root_path,
-        project_context=_meta.legacy_context(repo_root_path),
+        project_context=meta_ctx,
         dry_run=not apply,
     )
-    new_text = write_res.text
-    # Guard the WRITE TARGET. Re-read the amended text through the same reader every consumer uses,
-    # so the assertion tests the OBSERVABLE value rather than the string we intended to write.
-    written = _schema.read_readiness(new_text)
+    if apply and not write_res.get("committed"):
+        raise RuntimeError(
+            str(write_res.get("error") or f"{path}: readiness re-check write failed")
+        )
+    if not apply:
+        write_state = write_res.get("state")
+    else:
+        with _meta.ephemeral_if_uninitialized():
+            write_state = _meta.read(
+                target_id6,
+                project_context=meta_ctx,
+            )
+    new_text = path.read_text(encoding="utf-8")
+    # Guard the WRITE TARGET. Re-read the replayed state the log produces (the file carries only the
+    # in-file mirror), so the assertion tests the OBSERVABLE value rather than the one we intended.
+    _raw_written = (getattr(write_state, "fields", None) or {}).get("readiness")
+    written = str(_raw_written).strip().lower() if _raw_written else None
     assert (
         written == target_readiness
     ), "the re-check may write ONLY {0}; refusing to write {1!r}".format(
@@ -1377,19 +1671,50 @@ class ReviewStaleness:
     question_ids: Tuple[str, ...] = ()
 
 
+def _normalize_scope_paths_for_staleness(raw: Any) -> Tuple[bool, Tuple[str, ...]]:
+    """Normalize a log or inline `scope_paths` value to `(is_grandfathered, sorted_paths)`."""
+    if raw is None:
+        return False, ()
+    if isinstance(raw, str):
+        joined = raw.strip()
+    elif isinstance(raw, Sequence):
+        joined = ", ".join(str(x).strip() for x in raw if str(x).strip())
+    else:
+        joined = str(raw).strip()
+    if not joined:
+        return False, ()
+    paths, is_grandfathered, _errs = _schema.parse_scope_paths(joined)
+    if is_grandfathered:
+        return True, ()
+    return False, tuple(sorted(paths))
+
+
 def review_staleness_from_texts(
-    reviewed_text: str, current_text: str, reviewed_commit: str
+    reviewed_text: str,
+    current_text: str,
+    reviewed_commit: str,
+    *,
+    reviewed_scope_paths: Any = None,
+    current_scope_paths: Any = None,
 ) -> Optional[ReviewStaleness]:
     """Determine whether review may be stale by comparing reviewed blob to current text.
 
     Pure. Evaluates:
     (a) answered-blocking-question: any ### OQ-NN block that read `Blocking: yes` and `Status: open`
         in reviewed_text and reads `Status: resolved` in current_text;
-    (b) substantive-edit: `ipd_lifecycle.frozen_region_digest` differs between reviewed and current.
+    (b) substantive-edit: `ipd_lifecycle.frozen_region_digest` differs between reviewed and current,
+        or normalized non-grandfathered `reviewed_scope_paths` and `current_scope_paths` differ.
 
     Returns None when neither reason holds.
     """
-    if reviewed_text == current_text:
+    scope_paths_differ = False
+    if reviewed_scope_paths is not None or current_scope_paths is not None:
+        rev_gf, rev_norm = _normalize_scope_paths_for_staleness(reviewed_scope_paths)
+        cur_gf, cur_norm = _normalize_scope_paths_for_staleness(current_scope_paths)
+        if not rev_gf and not cur_gf and rev_norm != cur_norm:
+            scope_paths_differ = True
+
+    if reviewed_text == current_text and not scope_paths_differ:
         return None
     reviewed_oqs: Dict[str, Tuple[Optional[str], Optional[str]]] = {}
     for block in _open_question_blocks(reviewed_text):
@@ -1440,14 +1765,15 @@ def review_staleness_from_texts(
 
     from agent_workflows import ipd_lifecycle as _lifecycle
 
-    substantive_edit = False
-    try:
-        if _lifecycle.frozen_region_digest(
-            reviewed_text
-        ) != _lifecycle.frozen_region_digest(current_text):
-            substantive_edit = True
-    except Exception:
-        pass
+    substantive_edit = scope_paths_differ
+    if not substantive_edit and reviewed_text != current_text:
+        try:
+            if _lifecycle.frozen_region_digest(
+                reviewed_text
+            ) != _lifecycle.frozen_region_digest(current_text):
+                substantive_edit = True
+        except Exception:
+            pass
 
     reasons: List[str] = []
     if answered_blocking_oqs:
@@ -1465,7 +1791,7 @@ def review_staleness_from_texts(
     )
 
 
-_STALENESS_CACHE: Dict[Tuple[Path, str, int], Optional[ReviewStaleness]] = {}
+_STALENESS_CACHE: Dict[Tuple[Any, ...], Optional[ReviewStaleness]] = {}
 
 
 def clear_review_staleness_cache() -> None:
@@ -1479,142 +1805,262 @@ def review_staleness_index(
     """Bulk-resolve review staleness for candidates among ``plan_paths``.
 
     Filters ``plan_paths`` to plans whose metadata Status is reviewed, approved, or auto-approved.
-    Runs one git log call to locate the latest `plan-review:` commit per candidate path, and reads
-    all reviewed blobs in one `git cat-file --batch` call.
+    Runs one git log call to locate the latest `plan-review:` commit per candidate path (including
+    companion `meta/<id6>.jsonl` logs), reads all reviewed blobs in one `git cat-file --batch`
+    call, and compares reviewed vs. current log `scope_paths` via `artifact_meta.read_at`.
 
     Returns a dict mapping repo-relative POSIX paths to ReviewStaleness.
     Never raises: any git error or non-git environment yields an empty dict.
     """
     try:
         from agent_workflows import artifact_meta as _meta
+        from agent_workflows import artifact_naming as _naming
         from agent_workflows import check_engine as _ce
 
         repo_root_path = Path(repo_root).resolve()
+        ctx = _meta.legacy_context(repo_root_path)
+        records_root = Path(ctx.logical_roots["records"])
         results: Dict[str, ReviewStaleness] = {}
-        candidate_map: Dict[str, Tuple[Path, str, Tuple[Path, str, int]]] = {}
-        for raw_path in plan_paths:
-            p = Path(raw_path)
-            abs_path = (
-                p.resolve() if p.is_absolute() else (repo_root_path / p).resolve()
+        candidate_map: Dict[
+            str,
+            Tuple[
+                Path,
+                str,
+                Tuple[Any, ...],
+                Optional[str],
+                Optional[Any],
+                Optional[str],
+            ],
+        ] = {}
+        log_rel_to_plan: Dict[str, str] = {}
+
+        with _meta.scan_once(), _meta.ephemeral_if_uninitialized():
+            for raw_path in plan_paths:
+                p = Path(raw_path)
+                abs_path = (
+                    p.resolve() if p.is_absolute() else (repo_root_path / p).resolve()
+                )
+                try:
+                    rel_posix = abs_path.relative_to(repo_root_path).as_posix()
+                except ValueError:
+                    rel_posix = p.as_posix()
+                try:
+                    st = abs_path.stat()
+                except OSError:
+                    continue
+
+                cand_id6: Optional[str] = None
+                parts = _naming.identity_parts(abs_path.name)
+                if parts and parts[3]:
+                    cand_id6 = parts[3]
+
+                log_path = (
+                    (records_root / "meta" / f"{cand_id6}.jsonl") if cand_id6 else None
+                )
+                if log_path is not None:
+                    try:
+                        lst = log_path.stat()
+                        log_sig = (lst.st_mtime_ns, lst.st_size)
+                        has_log = True
+                    except OSError:
+                        log_sig = (0, 0)
+                        has_log = False
+                else:
+                    log_sig = (0, 0)
+                    has_log = False
+
+                cache_key: Tuple[Any, ...] = (
+                    repo_root_path,
+                    rel_posix,
+                    st.st_mtime_ns,
+                    st.st_size,
+                    log_sig[0],
+                    log_sig[1],
+                )
+                if cache_key in _STALENESS_CACHE:
+                    cached = _STALENESS_CACHE[cache_key]
+                    if cached is not None:
+                        results[rel_posix] = cached
+                    continue
+
+                try:
+                    text = abs_path.read_text(encoding="utf-8")
+                except OSError:
+                    continue
+
+                if not cand_id6:
+                    cand_id6 = _meta.read_mirror_id6(text) or _meta.read_loose_id(text)
+                    if cand_id6:
+                        log_path = records_root / "meta" / f"{cand_id6}.jsonl"
+                        try:
+                            lst = log_path.stat()
+                            log_sig = (lst.st_mtime_ns, lst.st_size)
+                            has_log = True
+                        except OSError:
+                            log_sig = (0, 0)
+                            has_log = False
+                        cache_key = (
+                            repo_root_path,
+                            rel_posix,
+                            st.st_mtime_ns,
+                            st.st_size,
+                            log_sig[0],
+                            log_sig[1],
+                        )
+                        if cache_key in _STALENESS_CACHE:
+                            cached = _STALENESS_CACHE[cache_key]
+                            if cached is not None:
+                                results[rel_posix] = cached
+                            continue
+
+                cur_state: Any = None
+                log_state_ok = False
+                if has_log and cand_id6:
+                    try:
+                        cur_state = _meta.read(cand_id6, project_context=ctx)
+                        log_state_ok = True
+                    except Exception:
+                        cur_state = None
+                        log_state_ok = False
+                if cur_state is None:
+                    cur_state = _meta.read_text(text, record_type="ipd")
+
+                status = _ce._plan_status_from_state(cur_state)
+                if status in ("reviewed", "approved", "auto-approved"):
+                    log_rel: Optional[str] = None
+                    if log_state_ok and log_path is not None:
+                        try:
+                            log_rel = (
+                                log_path.resolve()
+                                .relative_to(repo_root_path)
+                                .as_posix()
+                            )
+                        except ValueError:
+                            log_rel = None
+                    candidate_map[rel_posix] = (
+                        abs_path,
+                        text,
+                        cache_key,
+                        cand_id6 if log_state_ok else None,
+                        cur_state if log_state_ok else None,
+                        log_rel,
+                    )
+                    if log_rel:
+                        log_rel_to_plan[log_rel] = rel_posix
+                else:
+                    _STALENESS_CACHE[cache_key] = None
+
+            if not candidate_map:
+                return results
+
+            git_query_paths = list(candidate_map.keys()) + [
+                lr for lr in log_rel_to_plan if lr not in candidate_map
+            ]
+            cmd = [
+                "git",
+                "log",
+                "--grep=^plan-review:",
+                "--format=%x01%H%x00%s",
+                "--name-only",
+                "--",
+            ] + git_query_paths
+            proc = subprocess.run(
+                cmd,
+                cwd=repo_root_path,
+                stdout=subprocess.PIPE,
+                stderr=subprocess.PIPE,
+                text=True,
+                check=False,
             )
-            try:
-                rel_posix = abs_path.relative_to(repo_root_path).as_posix()
-            except ValueError:
-                rel_posix = p.as_posix()
-            try:
-                st = abs_path.stat()
-            except OSError:
-                continue
+            if proc.returncode != 0:
+                return results
 
-            cache_key = (repo_root_path, rel_posix, st.st_mtime_ns)
-            if cache_key in _STALENESS_CACHE:
-                cached = _STALENESS_CACHE[cache_key]
-                if cached is not None:
-                    results[rel_posix] = cached
-                continue
+            candidate_reviewed_commits: Dict[str, str] = {}
+            for section in proc.stdout.split("\x01")[1:]:
+                lines = section.splitlines()
+                if not lines:
+                    continue
+                header = lines[0]
+                if "\x00" not in header:
+                    continue
+                sha, subject = header.split("\x00", 1)
+                if not subject.startswith("plan-review:"):
+                    continue
+                for f in lines[1:]:
+                    f = f.strip()
+                    target_rel = f if f in candidate_map else log_rel_to_plan.get(f)
+                    if target_rel and target_rel not in candidate_reviewed_commits:
+                        candidate_reviewed_commits[target_rel] = sha
+                if len(candidate_reviewed_commits) == len(candidate_map):
+                    break
 
-            try:
-                text = abs_path.read_text(encoding="utf-8")
-            except OSError:
-                continue
-            cur_state = _meta.read_text(text, record_type="ipd")
-            status = _ce._plan_status_from_state(cur_state)
-            if status in ("reviewed", "approved", "auto-approved"):
-                candidate_map[rel_posix] = (abs_path, text, cache_key)
-            else:
-                _STALENESS_CACHE[cache_key] = None
+            for rel, (_, _, cache_key, _, _, _) in candidate_map.items():
+                if rel not in candidate_reviewed_commits:
+                    _STALENESS_CACHE[cache_key] = None
 
-        if not candidate_map:
-            return results
+            if not candidate_reviewed_commits:
+                return results
 
-        cmd = [
-            "git",
-            "log",
-            "--grep=^plan-review:",
-            "--format=%x01%H%x00%s",
-            "--name-only",
-            "--",
-        ] + list(candidate_map.keys())
-        proc = subprocess.run(
-            cmd,
-            cwd=repo_root_path,
-            stdout=subprocess.PIPE,
-            stderr=subprocess.PIPE,
-            text=True,
-            check=False,
-        )
-        if proc.returncode != 0:
-            return results
+            batch_input_str = "".join(
+                f"{sha}:{rel}\n" for rel, sha in candidate_reviewed_commits.items()
+            )
+            p = subprocess.Popen(
+                ["git", "cat-file", "--batch"],
+                cwd=repo_root_path,
+                stdin=subprocess.PIPE,
+                stdout=subprocess.PIPE,
+                stderr=subprocess.PIPE,
+            )
+            stdout_bytes, _ = p.communicate(batch_input_str.encode("utf-8"))
+            if p.returncode != 0:
+                return results
 
-        candidate_reviewed_commits: Dict[str, str] = {}
-        for section in proc.stdout.split("\x01")[1:]:
-            lines = section.splitlines()
-            if not lines:
-                continue
-            header = lines[0]
-            if "\x00" not in header:
-                continue
-            sha, subject = header.split("\x00", 1)
-            if not subject.startswith("plan-review:"):
-                continue
-            for f in lines[1:]:
-                f = f.strip()
-                if f in candidate_map and f not in candidate_reviewed_commits:
-                    candidate_reviewed_commits[f] = sha
-            if len(candidate_reviewed_commits) == len(candidate_map):
-                break
-
-        for rel, (_, _, cache_key) in candidate_map.items():
-            if rel not in candidate_reviewed_commits:
-                _STALENESS_CACHE[cache_key] = None
-
-        if not candidate_reviewed_commits:
-            return results
-
-        # Current plan status was read through `artifact_meta.read_text` above (spec 4sd62s 4.4 /
-        # D-3); the batched `git cat-file --batch` below reads body prose only for open-question
-        # blocks and `frozen_region_digest` (N3), never record metadata at the review commit.
-        batch_input_str = "".join(
-            f"{sha}:{rel}\n" for rel, sha in candidate_reviewed_commits.items()
-        )
-        p = subprocess.Popen(
-            ["git", "cat-file", "--batch"],
-            cwd=repo_root_path,
-            stdin=subprocess.PIPE,
-            stdout=subprocess.PIPE,
-            stderr=subprocess.PIPE,
-        )
-        stdout_bytes, _ = p.communicate(batch_input_str.encode("utf-8"))
-        if p.returncode != 0:
-            return results
-
-        stream = stdout_bytes
-        idx = 0
-        for rel, sha in candidate_reviewed_commits.items():
-            abs_p, current_text, cache_key = candidate_map[rel]
-            newline_pos = stream.find(b"\n", idx)
-            if newline_pos == -1:
-                _STALENESS_CACHE[cache_key] = None
-                break
-            header_line = stream[idx:newline_pos].decode("utf-8", errors="replace")
-            idx = newline_pos + 1
-            if header_line.endswith(" missing"):
-                _STALENESS_CACHE[cache_key] = None
-                continue
-            parts = header_line.split()
-            if len(parts) >= 3 and parts[1] == "blob":
-                size = int(parts[2])
-                blob_bytes = stream[idx : idx + size]
-                idx += size
-                if idx < len(stream) and stream[idx : idx + 1] == b"\n":
-                    idx += 1
-                reviewed_text = blob_bytes.decode("utf-8", errors="replace")
-                stale = review_staleness_from_texts(reviewed_text, current_text, sha)
-                _STALENESS_CACHE[cache_key] = stale
-                if stale is not None:
-                    results[rel] = stale
-            else:
-                _STALENESS_CACHE[cache_key] = None
+            stream = stdout_bytes
+            idx = 0
+            for rel, sha in candidate_reviewed_commits.items():
+                abs_p, current_text, cache_key, log_id6, cur_log_state, _ = (
+                    candidate_map[rel]
+                )
+                newline_pos = stream.find(b"\n", idx)
+                if newline_pos == -1:
+                    _STALENESS_CACHE[cache_key] = None
+                    break
+                header_line = stream[idx:newline_pos].decode("utf-8", errors="replace")
+                idx = newline_pos + 1
+                if header_line.endswith(" missing"):
+                    _STALENESS_CACHE[cache_key] = None
+                    continue
+                parts = header_line.split()
+                if len(parts) >= 3 and parts[1] == "blob":
+                    size = int(parts[2])
+                    blob_bytes = stream[idx : idx + size]
+                    idx += size
+                    if idx < len(stream) and stream[idx : idx + 1] == b"\n":
+                        idx += 1
+                    reviewed_text = blob_bytes.decode("utf-8", errors="replace")
+                    rev_sp: Any = None
+                    cur_sp: Any = None
+                    if log_id6 is not None and cur_log_state is not None:
+                        try:
+                            rev_res = _meta.read_at(log_id6, sha, project_context=ctx)
+                            if rev_res.kind == "ok" and rev_res.state is not None:
+                                rev_sp = (rev_res.state.fields or {}).get("scope_paths")
+                                cur_sp = (cur_log_state.fields or {}).get("scope_paths")
+                        except Exception:
+                            rev_sp = None
+                            cur_sp = None
+                    stale = review_staleness_from_texts(
+                        reviewed_text,
+                        current_text,
+                        sha,
+                        reviewed_scope_paths=rev_sp,
+                        current_scope_paths=cur_sp,
+                    )
+                    _STALENESS_CACHE[cache_key] = stale
+                    if stale is not None:
+                        results[rel] = stale
+                else:
+                    _STALENESS_CACHE[cache_key] = None
         return results
     except Exception:
         return {}

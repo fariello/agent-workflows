@@ -1,34 +1,19 @@
+---
+id: i16on1
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/i16on1.jsonl; use `aw show i16on1`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Add the one record skip list in layout and use it in check_engine, selectors and artifact_refs
-
-- Date: 2026-11-09
-- Kind: child
-- Concern: Split from `ebrc4t` (Order 32) in round 3 of the metastore re-split, per research `nj8zdp` guidance: `ebrc4t` declared 11 work Scope-Paths and its skip-list item E-03 named 10 units across seven modules. Spec `4sd62s` 4.4 (last bullet) asks for ONE record exclusion list. Today `_SKIP_NAMES = {"README.md", "INDEX.md", "STATUS.md"}` is defined identically in `check_engine`, `selectors` and `artifact_refs`, with further inline copies in `specs`, `releases` and `ipd_lint` (F-09), and no walker skips a future `records/meta/` directory.
-- Scope: The first part of `ebrc4t` E-03, its site list partitioned by module: add `layout.RECORD_SCAN_SKIP_NAMES` and `layout.RECORD_SCAN_EXCLUDED_DIRS`, make the three `_SKIP_NAMES` copies (`check_engine`, `selectors`, `artifact_refs`) aliases of the `layout` constant and their walkers consult both constants (E-01), and make `artifact_core.iter_scan_files` consult only the excluded-directory constant, with the behavioral fixture test (E-02). EXCLUDES: the inline copies in `specs`, `releases` and `ipd_lint` (kept in `ebrc4t` E-03), the `check_engine` graduation readers (`dbq57g`), and retiring the aliases (Order 11).
-- Scope-Paths: agent_workflows/layout.py, agent_workflows/check_engine.py, agent_workflows/selectors.py, agent_workflows/artifact_refs.py, agent_workflows/artifact_core.py, tests/test_readers_check_engine.py, .aw/records/plans/pending/20261109-metastore-144-i16on1-add-the-one-record-skip-list-in-layout-and-use-it-in-check-e.ipd.md
-- Item-Dependencies: executed:g5hpbb, executed:tve77h, executed:xexn45, executed:w1cs3p, executed:na188y, executed:i3b5zu, executed:dbq57g
-- Status: executed
-- Readiness: go-pending-approval
-- Review-Depth: complex
-- From-Spec: 4sd62s
-- Work-Kind: feature
-- Priority: high
-- Blocks-Release: next
-- Set: metastore
-- Order: 144
-- Highest E allocated: 02
-- Author: opencode its_direct/pt3-claude-opus-5.5-1m-us
-- Id: i16on1
 
 > Write and proofread this plan per the technical writing standard, `.aw/system/workflows/technical-writing/technical-writing.md` (`.agents/workflows/technical-writing/technical-writing.md` in a legacy-layout install), including requirement 12 (diagrams).
 
-## Workflow history
-- 2026-11-18 executed (aw agy run model=Gemini-4-Hydrogen-High): aw agy run self-finalize: i16on1 verified (set metastore, attempt 1).
-- 2026-11-16 approved (aw set): status set to approved
-- 2026-11-14 reviewed (aw set): APPROVE WITH REVISIONS APPLIED; PR-001..PR-003 FIXED
+## Concern
 
-- 2026-11-14 /plan-review (antigravity/gemini): APPROVE WITH REVISIONS APPLIED; PR-001..PR-003 FIXED; review record .aw/records/reviews/20261109-metastore-144-i16on1-add-the-one-record-skip-list-in-layout-and-use-it-in-check-e.review.md
-- 2026-11-09 to-review (opencode its_direct/pt3-claude-opus-5.5-1m-us): split from ebrc4t (round 3, research nj8zdp guidance).
-- 2026-11-09 draft (opencode its_direct/pt3-claude-opus-5.5-1m-us): created.
+Split from `ebrc4t` (Order 32) in round 3 of the metastore re-split, per research `nj8zdp` guidance: `ebrc4t` declared 11 work Scope-Paths and its skip-list item E-03 named 10 units across seven modules. Spec `4sd62s` 4.4 (last bullet) asks for ONE record exclusion list. Today `_SKIP_NAMES = {"README.md", "INDEX.md", "STATUS.md"}` is defined identically in `check_engine`, `selectors` and `artifact_refs`, with further inline copies in `specs`, `releases` and `ipd_lint` (F-09), and no walker skips a future `records/meta/` directory.
+
+## Scope
+
+The first part of `ebrc4t` E-03, its site list partitioned by module: add `layout.RECORD_SCAN_SKIP_NAMES` and `layout.RECORD_SCAN_EXCLUDED_DIRS`, make the three `_SKIP_NAMES` copies (`check_engine`, `selectors`, `artifact_refs`) aliases of the `layout` constant and their walkers consult both constants (E-01), and make `artifact_core.iter_scan_files` consult only the excluded-directory constant, with the behavioral fixture test (E-02). EXCLUDES: the inline copies in `specs`, `releases` and `ipd_lint` (kept in `ebrc4t` E-03), the `check_engine` graduation readers (`dbq57g`), and retiring the aliases (Order 11).
 
 ## Goal
 

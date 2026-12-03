@@ -1,46 +1,19 @@
+---
+id: psm9ac
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/psm9ac.jsonl; use `aw show psm9ac`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Convert test batch B (backlog_handoff_close through ipd_dependency_statement_gate) in the cutover code patch
-
-- Date: 2026-11-25
-- Kind: child
-- Concern: Backlog `ldfefd`: on the switched tree (HEAD plus both cutover patches), these 18 test modules (batch B, alphabetical slice from `test_backlog_handoff_close` to `test_ipd_dependency_statement_gate`) fail due to legacy bullet/YAML fixtures (`MetadataSchemaError` or orphan errors), calls to removed legacy API symbols (`LegacyRender`, `LegacyTarget`, `render_legacy_text`), removed Phase-B and sidecar behaviors, and inline-metadata `.read_text()` assertions (the six unpatched production cutover gaps documented in F-05 are fixed ahead of this plan by `fljn9b` for the `backlog.run_new` writing-standard pointer and prerequisite Order 315 `szykgd` for specs, releases, spec-link, search, and dep-gate log-awareness per OQ-01). Historical attempt-1 core census provenance (`x1mmdp` attempt-1, 2026-11-25) counted 70 failing core tests across these 18 modules; execution starts from `89mtbl` F-04 after the builder switch.
-- Scope: In an isolated scratch worktree with both cutover patches applied (including `hdwqex`, `89mtbl`, `nv3upa`, `fljn9b`, `cugg3w`, `szykgd`, `otin36`, `p109wy`, `q6fiws`, `j1f454`, `lec341`, and `3e0vfy`), convert the 18 batch B test modules under the shared conversion rules and per-module rules in E-02 through E-04 (localizing the two imported fixture helpers in `tests/test_inlane_retirement_lands.py`), run them on both tiers, record deleted legacy-behavior tests in F-02 and any remaining refusal of this repository's own unmigrated records in F-03, and regenerate `.aw/system/cutover/metastore-code.cutover.patch`. No live code changes outside the cutover code patch.
-- Scope-Paths: .aw/records/plans/pending/20261125-metastore-309-psm9ac-convert-test-batch-b-backlog-handoff-close-through-ipd-depen.ipd.md, .aw/system/cutover/metastore-code.cutover.patch
-- Item-Dependencies: executed:639g02
-- Status: executed
-- Review-Depth: standard
-- Readiness: go-pending-approval
-- From-Spec: 4sd62s
-- Work-Kind: followup
-- Priority: high
-- From-Backlog: ldfefd
-- Blocks-Release: next
-- Set: metastore
-- Order: 309
-- Highest E allocated: 05
-- Author: opencode its_direct/pt3-claude-opus-5.5-1m-us
-- Id: psm9ac
 
 > Write and proofread this plan per the technical writing standard, `.aw/system/workflows/technical-writing/technical-writing.md` (`.agents/workflows/technical-writing/technical-writing.md` in a legacy-layout install), including requirement 12 (diagrams).
 
-## Workflow history
+## Concern
 
-- 2026-11-28 executed (aw agy run model=Gemini-4-Neon-High): aw agy run self-finalize: psm9ac verified (set metastore, attempt 1).
-- 2026-11-27 same-status (aw set): Wait on Order 323 (ztvubn) and Order 324 (639g02) fixing 8 batch B prod bugs; preserved batch B WIP patch at .aw/state/lane-submissions/run-20261127T195325Z-3081649/03-psm9ac/attempt-1/batch-b-tests-wip.patch
-- 2026-11-27 same-status (aw set): Option 2 re-chain (igbr4f): chain batch B after batch A (cugg3w)
-- 2026-11-27 approved (aw set): status set to approved
-- 2026-11-27 /plan-review (antigravity/gemini): APPROVE WITH REVISIONS APPLIED; PR-009, PR-010, PR-011, PR-012; review record .aw/records/reviews/20261125-metastore-309-psm9ac-convert-test-batch-b-backlog-handoff-close-through-ipd-depen.review.md
-- 2026-11-27 to-review (aw set): demoted reviewed -> to-review: re-review requested via agy review
-- 2026-11-26 reviewed (aw set): APPROVE WITH REVISIONS APPLIED; PR-006 FIXED (OQ-02 resolved via maintainer Option 1)
-- 2026-11-26 same-status (aw set): OQ-02 Option 1: re-chain production-fix plans otin36..3e0vfy ahead of test batches psm9ac..x3mig6
-- 2026-11-26 /plan-review (antigravity/gemini): APPROVE WITH REVISIONS APPLIED; PR-006 (FIXED, OQ-02 resolved via maintainer Option 1: re-chained otin36..3e0vfy ahead of psm9ac..x3mig6 and localized helpers in test_inlane_retirement_lands.py); review record .aw/records/reviews/20261125-metastore-309-psm9ac-convert-test-batch-b-backlog-handoff-close-through-ipd-depen.review.md
-- 2026-11-26 /plan-review (antigravity/gemini): REVIEWED - OPEN QUESTIONS; PR-006 (OPEN, OQ-02), PR-007, PR-008; review record .aw/records/reviews/20261125-metastore-309-psm9ac-convert-test-batch-b-backlog-handoff-close-through-ipd-depen.review.md
-- 2026-11-26 to-review (aw set): demoted reviewed -> to-review: These were flagged as '[stale-review]'
-- 2026-11-26 reviewed (aw set): APPROVE WITH REVISIONS APPLIED; PR-001 FIXED (OQ-01 resolved via fljn9b and Order 315 szykgd)
-- 2026-11-26 /plan-review (antigravity/gemini): APPROVE WITH REVISIONS APPLIED; PR-001 (FIXED, OQ-01 resolved); review record .aw/records/reviews/20261125-metastore-309-psm9ac-convert-test-batch-b-backlog-handoff-close-through-ipd-depen.review.md
-- 2026-11-26 reviewed (aw set): REVIEWED - OPEN QUESTIONS; PR-001 OPEN (OQ-01), PR-002..PR-005 FIXED
-- 2026-11-26 /plan-review (antigravity/gemini): REVIEWED - OPEN QUESTIONS; PR-001 (OPEN, OQ-01), PR-002, PR-003, PR-004, PR-005; review record .aw/records/reviews/20261125-metastore-309-psm9ac-convert-test-batch-b-backlog-handoff-close-through-ipd-depen.review.md
-- 2026-11-26 to-review (aw set): authored as part of the x1mmdp split per maintainer answer to run-20261125T162650Z-1337442 question 06-x1mmdp-a1-Q-01 (Split into new children; fix jycxw8 first)
-- 2026-11-26 draft (opencode its_direct/pt3-claude-opus-5.5-1m-us): created.
+Backlog `ldfefd`: on the switched tree (HEAD plus both cutover patches), these 18 test modules (batch B, alphabetical slice from `test_backlog_handoff_close` to `test_ipd_dependency_statement_gate`) fail due to legacy bullet/YAML fixtures (`MetadataSchemaError` or orphan errors), calls to removed legacy API symbols (`LegacyRender`, `LegacyTarget`, `render_legacy_text`), removed Phase-B and sidecar behaviors, and inline-metadata `.read_text()` assertions (the six unpatched production cutover gaps documented in F-05 are fixed ahead of this plan by `fljn9b` for the `backlog.run_new` writing-standard pointer and prerequisite Order 315 `szykgd` for specs, releases, spec-link, search, and dep-gate log-awareness per OQ-01). Historical attempt-1 core census provenance (`x1mmdp` attempt-1, 2026-11-25) counted 70 failing core tests across these 18 modules; execution starts from `89mtbl` F-04 after the builder switch.
+
+## Scope
+
+In an isolated scratch worktree with both cutover patches applied (including `hdwqex`, `89mtbl`, `nv3upa`, `fljn9b`, `cugg3w`, `szykgd`, `otin36`, `p109wy`, `q6fiws`, `j1f454`, `lec341`, and `3e0vfy`), convert the 18 batch B test modules under the shared conversion rules and per-module rules in E-02 through E-04 (localizing the two imported fixture helpers in `tests/test_inlane_retirement_lands.py`), run them on both tiers, record deleted legacy-behavior tests in F-02 and any remaining refusal of this repository's own unmigrated records in F-03, and regenerate `.aw/system/cutover/metastore-code.cutover.patch`. No live code changes outside the cutover code patch.
 
 ## Goal
 

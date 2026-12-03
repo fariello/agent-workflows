@@ -1,28 +1,17 @@
+---
+id: 7g4o5c
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/7g4o5c.jsonl; use `aw show 7g4o5c`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Sterilize stdin in CliNeverLeaksTheInteractivityOverrideTests to prevent captured stdin prompting under xdist
 
-- Date: 2026-10-17
-- Kind: child
-- Concern: In `tests/test_term.py`, `CliNeverLeaksTheInteractivityOverrideTests.test_early_exit_paths_and_nested_invocations` drives `cli.main(["--interactive"])` (case "--interactive with no verb at all") with stdout and stderr redirected but `sys.stdin` left as whatever the process inherited. In an unconfigured test home, `--interactive` forces `_term_mod.is_interactive()` True, so `cli._dispatch` enters `_run_setup(...)`, which calls `input("  root> ")` on the ambient `sys.stdin`. The test was quarantined in commit `f762cafce` with `@pytest.mark.xfail(strict=False, reason="flaky: aenl8o - prompts on captured stdin during concurrent CLI execution")`. Measured at review (2026-10-18, lane HEAD `08fa69666`): the ambient stdin in a pytest worker is `/dev/null` (`tests/__init__.py` reopens fd 0 and `sys.stdin` on `os.devnull`), so `input()` raises `EOFError`, `cli.main` returns 130, and the test currently XPASSes (3 of 3 runs under `-n 4`). The exact mechanism of the recorded flake is therefore NOT reproduced (cause unknown); the test's correctness still depends on an ambient stdin it does not control, which is the defect this plan removes.
-- Scope: In `tests/test_term.py`, patch `sys.stdin` to an empty `io.StringIO("")` around every `cli.main` call in `CliNeverLeaksTheInteractivityOverrideTests.test_early_exit_paths_and_nested_invocations`, remove the quarantine `xfail` mark (and the then-unused `import pytest`), and assert the bare `--interactive` invocation's observable outcome (returns 130 at EOF) plus override restoration around it. OUT: changing `_run_setup` or `cli.py` interactive dispatch logic (which correctly prompts when interactivity is forced).
-- Scope-Paths: tests/test_term.py
-- Item-Dependencies: none
-- Status: executed
-- Readiness: go-pending-approval
-- Work-Kind: chore
-- Priority: low
-- From-Backlog: aenl8o
-- Set: aenl8o
-- Order: 1
-- Highest E allocated: 03
-- Author: antigravity
-- Id: 7g4o5c
+## Concern
 
-## Workflow history
-- 2026-10-18 executed (aw agy run model=Gemini-3.8-Flash-High): aw agy run self-finalize: 7g4o5c verified (set aenl8o, attempt 1).
-- 2026-10-18 approved (aw set): status set to approved
-- 2026-10-18 reviewed (opencode/its_direct/pt3-claude-opus-5.5-1m-us): /plan-review: APPROVE WITH REVISIONS APPLIED; PR-001..PR-006
-- 2026-10-17 to-review (antigravity): authored review-ready from backlog aenl8o.
-- 2026-10-17 draft (antigravity): created.
+In `tests/test_term.py`, `CliNeverLeaksTheInteractivityOverrideTests.test_early_exit_paths_and_nested_invocations` drives `cli.main(["--interactive"])` (case "--interactive with no verb at all") with stdout and stderr redirected but `sys.stdin` left as whatever the process inherited. In an unconfigured test home, `--interactive` forces `_term_mod.is_interactive()` True, so `cli._dispatch` enters `_run_setup(...)`, which calls `input("  root> ")` on the ambient `sys.stdin`. The test was quarantined in commit `f762cafce` with `@pytest.mark.xfail(strict=False, reason="flaky: aenl8o - prompts on captured stdin during concurrent CLI execution")`. Measured at review (2026-10-18, lane HEAD `08fa69666`): the ambient stdin in a pytest worker is `/dev/null` (`tests/__init__.py` reopens fd 0 and `sys.stdin` on `os.devnull`), so `input()` raises `EOFError`, `cli.main` returns 130, and the test currently XPASSes (3 of 3 runs under `-n 4`). The exact mechanism of the recorded flake is therefore NOT reproduced (cause unknown); the test's correctness still depends on an ambient stdin it does not control, which is the defect this plan removes.
+
+## Scope
+
+In `tests/test_term.py`, patch `sys.stdin` to an empty `io.StringIO("")` around every `cli.main` call in `CliNeverLeaksTheInteractivityOverrideTests.test_early_exit_paths_and_nested_invocations`, remove the quarantine `xfail` mark (and the then-unused `import pytest`), and assert the bare `--interactive` invocation's observable outcome (returns 130 at EOF) plus override restoration around it. OUT: changing `_run_setup` or `cli.py` interactive dispatch logic (which correctly prompts when interactivity is forced).
 
 ## Goal
 

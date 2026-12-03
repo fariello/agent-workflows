@@ -9,10 +9,14 @@ reads production source.
 
 from __future__ import annotations
 
+from collections.abc import Callable, Sequence
+import json
 from pathlib import Path
+from typing import Any
 
 import pytest
 
+from agent_workflows import artifact_meta as _meta
 from agent_workflows import ipd_lint as L
 from agent_workflows import ipd_schema as S
 from agent_workflows import plans as P
@@ -21,15 +25,8 @@ from tests.record_builder import RecordBuilder
 pytestmark = pytest.mark.core
 
 
-def _build_plan_text(
+def _plan_body(
     *,
-    id6: str = "pin001",
-    date: str = "2026-10-01",
-    status: str = "to-review",
-    readiness: str | None = None,
-    approval: str | None = None,
-    raw_fields: dict[str, object] | None = None,
-    history_lines: tuple[str, ...] = ("- 2026-10-01 to-review (tester): created.",),
     e_checked: bool = False,
     e_state: str = "pending",
     v_checked: bool = False,
@@ -39,18 +36,7 @@ def _build_plan_text(
     e_mark = "x" if e_checked else " "
     v_mark = "x" if v_checked else " "
     v_obs = f" {v_evidence}" if v_evidence else ""
-    eff_raw: dict[str, object] = {
-        "Concern": "pin ipd_lint metadata and history readers.",
-        "Scope": "pin fixture verdicts for 1suzlp.",
-        "Scope-Paths": None,
-        "Item-Dependencies": None,
-    }
-    if raw_fields:
-        eff_raw.update(raw_fields)
-    valid_status = status if status in P.RECOGNIZED else "executed"
-    if valid_status != status:
-        eff_raw["Status"] = status
-    body = (
+    return (
         "## Goal\n\nPin linter verdicts.\n\n"
         "## Detailed Implementation Checklist (TODO)\n\n"
         "Execution-state rule: mark performed only after doing it.\n\n"
@@ -83,8 +69,48 @@ def _build_plan_text(
         "- Cohesion rationale: not required\n\n"
         "Gate prose."
     )
-    return str(
-        RecordBuilder().plan(
+
+
+def _write_tracked_plan(
+    tmp_path: Path,
+    *,
+    subdir: str,
+    id6: str,
+    slug: str,
+    date: str = "2026-10-01",
+    status: str = "to-review",
+    readiness: str | None = None,
+    approval: str | None = None,
+    raw_fields: dict[str, Any] | None = None,
+    history_events: Sequence[dict[str, Any]] = (),
+    e_checked: bool = False,
+    e_state: str = "pending",
+    v_checked: bool = False,
+    v_evidence: str = "",
+    v_result: str = "pending",
+    stamp_v2: bool = False,
+) -> tuple[Path, str, _meta.State, Callable[[], list[dict[str, Any]]]]:
+    repo = tmp_path / "repo"
+    (repo / ".aw" / "state").mkdir(parents=True, exist_ok=True)
+    if stamp_v2:
+        cfg = repo / ".aw" / "config"
+        cfg.mkdir(parents=True, exist_ok=True)
+        (cfg / "project.json").write_text(
+            json.dumps({"metadata_schema": 2}), encoding="utf-8"
+        )
+    eff_raw: dict[str, Any] = {
+        "Concern": "pin ipd_lint metadata and history readers.",
+        "Scope": "pin fixture verdicts for 1suzlp.",
+        "Scope-Paths": None,
+        "Item-Dependencies": None,
+    }
+    if raw_fields:
+        eff_raw.update(raw_fields)
+    valid_status = status if status in P.RECOGNIZED else "executed"
+    if valid_status != status:
+        eff_raw["Status"] = status
+    plan_path = Path(
+        RecordBuilder(repo).plan(
             title=f"sample plan {id6}",
             when=date,
             plan_role="child",
@@ -96,32 +122,29 @@ def _build_plan_text(
             highest_e_allocated="01",
             author="tester",
             id6=id6,
+            slug=slug,
+            disposition=subdir,
             readiness=readiness,
             approval=approval,
-            history=list(history_lines),
-            body=body,
+            history=list(history_events),
+            body=_plan_body(
+                e_checked=e_checked,
+                e_state=e_state,
+                v_checked=v_checked,
+                v_evidence=v_evidence,
+                v_result=v_result,
+            ),
             raw_fields=eff_raw,
-            text_only=True,
         )
     )
+    text = plan_path.read_text(encoding="utf-8")
+    ctx = _meta.legacy_context(repo)
+    state = _meta.read(id6, project_context=ctx)
 
+    def history_loader():
+        return _meta.history(id6, project_context=ctx)
 
-def _write_tracked_plan(
-    tmp_path: Path,
-    *,
-    subdir: str,
-    id6: str,
-    slug: str,
-    text: str,
-    date_prefix: str = "20261001",
-) -> Path:
-    repo = tmp_path / "repo"
-    (repo / ".aw" / "state").mkdir(parents=True, exist_ok=True)
-    plan_dir = repo / ".aw" / "records" / "plans" / subdir
-    plan_dir.mkdir(parents=True, exist_ok=True)
-    plan_path = plan_dir / f"{date_prefix}-pinset-01-{id6}-{slug}.ipd.md"
-    plan_path.write_text(text, encoding="utf-8")
-    return plan_path
+    return plan_path, text, state, history_loader
 
 
 def _codes(res: L.LintResult) -> list[str]:
@@ -130,12 +153,20 @@ def _codes(res: L.LintResult) -> list[str]:
 
 def test_ipd_s405_conforming(tmp_path: Path) -> None:
     """IPD-S405 conforming: executed plan with matching executed history passes post-transition."""
-    text = _build_plan_text(
+    plan_path, text, state, history_loader = _write_tracked_plan(
+        tmp_path,
+        subdir="executed",
         id6="s405ok",
-        status="executed",
-        history_lines=(
-            "- 2026-10-02 executed (tester/model): completed sample step.",
-            "- 2026-10-01 to-review (tester): created.",
+        slug="s405-ok",
+        status="approved",
+        history_events=(
+            {
+                "op": "transition",
+                "from": "approved",
+                "to": "executed",
+                "actor": {"tool": "tester", "model": "model"},
+                "message": "completed sample step.",
+            },
         ),
         e_checked=True,
         e_state="performed",
@@ -143,12 +174,15 @@ def test_ipd_s405_conforming(tmp_path: Path) -> None:
         v_evidence="verified sample output.",
         v_result="pass",
     )
-    plan_path = _write_tracked_plan(
-        tmp_path, subdir="executed", id6="s405ok", slug="s405-ok", text=text
-    )
 
     res_file = L.lint_file(plan_path, checkpoint="post-transition")
-    res_text = L.lint_text(text, checkpoint="post-transition", directory="executed")
+    res_text = L.lint_text(
+        text,
+        checkpoint="post-transition",
+        directory="executed",
+        state=state,
+        _history_loader=history_loader,
+    )
 
     assert res_file.disposition == S.DISPOSITION_CONFORMING
     assert L.C_EXEC_HISTORY not in _codes(res_file)
@@ -158,22 +192,28 @@ def test_ipd_s405_conforming(tmp_path: Path) -> None:
 
 def test_ipd_s405_refused(tmp_path: Path) -> None:
     """IPD-S405 refused: executed plan lacking an executed history entry fails post-transition."""
-    text = _build_plan_text(
+    plan_path, text, state, history_loader = _write_tracked_plan(
+        tmp_path,
+        subdir="executed",
         id6="s405no",
+        slug="s405-no",
         status="executed",
-        history_lines=("- 2026-10-01 to-review (tester): created.",),
+        history_events=(),
         e_checked=True,
         e_state="performed",
         v_checked=True,
         v_evidence="verified sample output.",
         v_result="pass",
     )
-    plan_path = _write_tracked_plan(
-        tmp_path, subdir="executed", id6="s405no", slug="s405-no", text=text
-    )
 
     res_file = L.lint_file(plan_path, checkpoint="post-transition")
-    res_text = L.lint_text(text, checkpoint="post-transition", directory="executed")
+    res_text = L.lint_text(
+        text,
+        checkpoint="post-transition",
+        directory="executed",
+        state=state,
+        _history_loader=history_loader,
+    )
 
     assert res_file.disposition == S.DISPOSITION_ERROR
     assert L.C_EXEC_HISTORY in _codes(res_file)
@@ -183,21 +223,35 @@ def test_ipd_s405_refused(tmp_path: Path) -> None:
 
 def test_ipd_m107_conforming(tmp_path: Path) -> None:
     """IPD-M107 conforming: Readiness present with a review verdict in workflow history."""
-    text = _build_plan_text(
+    plan_path, text, state, history_loader = _write_tracked_plan(
+        tmp_path,
+        subdir="pending",
         id6="m107ok",
+        slug="m107-ok",
         status="reviewed",
         readiness="go-pending-approval",
-        history_lines=(
-            "- 2026-10-02 reviewed (reviewer): /plan-review: APPROVE WITH REVISIONS APPLIED.",
-            "- 2026-10-01 to-review (tester): created.",
+        history_events=(
+            {
+                "op": "review",
+                "round": 1,
+                "review_kind": "gate",
+                "verdict": "APPROVE WITH REVISIONS APPLIED",
+                "readiness": "go-pending-approval",
+                "observed_day": "2026-10-02",
+                "reviewer": "reviewer",
+                "message": "APPROVE WITH REVISIONS APPLIED.",
+            },
         ),
-    )
-    plan_path = _write_tracked_plan(
-        tmp_path, subdir="pending", id6="m107ok", slug="m107-ok", text=text
     )
 
     res_file = L.lint_file(plan_path, checkpoint="author")
-    res_text = L.lint_text(text, checkpoint="author", directory="pending")
+    res_text = L.lint_text(
+        text,
+        checkpoint="author",
+        directory="pending",
+        state=state,
+        _history_loader=history_loader,
+    )
 
     assert res_file.disposition == S.DISPOSITION_CONFORMING
     assert L.C_READINESS_UNATTESTED not in _codes(res_file)
@@ -207,18 +261,24 @@ def test_ipd_m107_conforming(tmp_path: Path) -> None:
 
 def test_ipd_m107_refused(tmp_path: Path) -> None:
     """IPD-M107 refused: hand-written Readiness without any review entry in workflow history."""
-    text = _build_plan_text(
+    plan_path, text, state, history_loader = _write_tracked_plan(
+        tmp_path,
+        subdir="pending",
         id6="m107no",
+        slug="m107-no",
         status="to-review",
         readiness="go-pending-approval",
-        history_lines=("- 2026-10-01 to-review (tester): created.",),
-    )
-    plan_path = _write_tracked_plan(
-        tmp_path, subdir="pending", id6="m107no", slug="m107-no", text=text
+        history_events=(),
     )
 
     res_file = L.lint_file(plan_path, checkpoint="author")
-    res_text = L.lint_text(text, checkpoint="author", directory="pending")
+    res_text = L.lint_text(
+        text,
+        checkpoint="author",
+        directory="pending",
+        state=state,
+        _history_loader=history_loader,
+    )
 
     assert res_file.disposition == S.DISPOSITION_ERROR
     assert L.C_READINESS_UNATTESTED in _codes(res_file)
@@ -229,25 +289,30 @@ def test_ipd_m107_refused(tmp_path: Path) -> None:
 def test_ipd_m112_conforming(tmp_path: Path) -> None:
     """IPD-M112 conforming: complete coverage trio attested by matching coverage history line."""
     fp = "deadbeef1234567890abcdef1234567890abcdef"
-    text = _build_plan_text(
+    plan_path, text, state, history_loader = _write_tracked_plan(
+        tmp_path,
+        subdir="pending",
         id6="m112ok",
+        slug="m112-ok",
         status="to-review",
-        raw_fields={
-            "Coverage": "pass",
-            "Coverage-Fingerprint": fp,
-            "Coverage-Checked": "2026-10-02 by tester/model",
-        },
-        history_lines=(
-            f"- 2026-10-02 coverage pass (aw oc run): fingerprint {fp[:12]}, model tester/model",
-            "- 2026-10-01 to-review (tester): created.",
+        history_events=(
+            {
+                "op": "coverage",
+                "coverage": "pass",
+                "coverage_fingerprint": fp,
+                "message": f"fingerprint {fp[:12]}, model tester/model",
+            },
         ),
-    )
-    plan_path = _write_tracked_plan(
-        tmp_path, subdir="pending", id6="m112ok", slug="m112-ok", text=text
     )
 
     res_file = L.lint_file(plan_path, checkpoint="author")
-    res_text = L.lint_text(text, checkpoint="author", directory="pending")
+    res_text = L.lint_text(
+        text,
+        checkpoint="author",
+        directory="pending",
+        state=state,
+        _history_loader=history_loader,
+    )
 
     assert res_file.disposition == S.DISPOSITION_CONFORMING
     assert L.C_COVERAGE_RECORD not in _codes(res_file)
@@ -258,22 +323,28 @@ def test_ipd_m112_conforming(tmp_path: Path) -> None:
 def test_ipd_m112_refused(tmp_path: Path) -> None:
     """IPD-M112 refused: coverage trio without matching coverage line in workflow history."""
     fp = "deadbeef1234567890abcdef1234567890abcdef"
-    text = _build_plan_text(
+    plan_path, text, state, history_loader = _write_tracked_plan(
+        tmp_path,
+        subdir="pending",
         id6="m112no",
+        slug="m112-no",
         status="to-review",
         raw_fields={
             "Coverage": "pass",
             "Coverage-Fingerprint": fp,
             "Coverage-Checked": "2026-10-02 by tester/model",
         },
-        history_lines=("- 2026-10-01 to-review (tester): created.",),
-    )
-    plan_path = _write_tracked_plan(
-        tmp_path, subdir="pending", id6="m112no", slug="m112-no", text=text
+        history_events=(),
     )
 
     res_file = L.lint_file(plan_path, checkpoint="author")
-    res_text = L.lint_text(text, checkpoint="author", directory="pending")
+    res_text = L.lint_text(
+        text,
+        checkpoint="author",
+        directory="pending",
+        state=state,
+        _history_loader=history_loader,
+    )
 
     assert res_file.disposition == S.DISPOSITION_ERROR
     assert L.C_COVERAGE_RECORD in _codes(res_file)
@@ -283,21 +354,35 @@ def test_ipd_m112_refused(tmp_path: Path) -> None:
 
 def test_ipd_m113_conforming(tmp_path: Path) -> None:
     """IPD-M113 conforming: reviewed plan carrying structured Readiness passes."""
-    text = _build_plan_text(
+    plan_path, text, state, history_loader = _write_tracked_plan(
+        tmp_path,
+        subdir="pending",
         id6="m113ok",
+        slug="m113-ok",
         status="reviewed",
         readiness="go-pending-approval",
-        history_lines=(
-            "- 2026-10-02 reviewed (reviewer): /plan-review: APPROVE.",
-            "- 2026-10-01 to-review (tester): created.",
+        history_events=(
+            {
+                "op": "review",
+                "round": 1,
+                "review_kind": "gate",
+                "verdict": "APPROVE",
+                "readiness": "go-pending-approval",
+                "observed_day": "2026-10-02",
+                "reviewer": "reviewer",
+                "message": "APPROVE.",
+            },
         ),
-    )
-    plan_path = _write_tracked_plan(
-        tmp_path, subdir="pending", id6="m113ok", slug="m113-ok", text=text
     )
 
     res_file = L.lint_file(plan_path, checkpoint="author")
-    res_text = L.lint_text(text, checkpoint="author", directory="pending")
+    res_text = L.lint_text(
+        text,
+        checkpoint="author",
+        directory="pending",
+        state=state,
+        _history_loader=history_loader,
+    )
 
     assert res_file.disposition == S.DISPOSITION_CONFORMING
     assert L.C_READINESS_REQUIRED not in _codes(res_file)
@@ -307,20 +392,33 @@ def test_ipd_m113_conforming(tmp_path: Path) -> None:
 
 def test_ipd_m113_refused(tmp_path: Path) -> None:
     """IPD-M113 refused: reviewed plan lacking structured Readiness is refused."""
-    text = _build_plan_text(
+    plan_path, text, state, history_loader = _write_tracked_plan(
+        tmp_path,
+        subdir="pending",
         id6="m113no",
+        slug="m113-no",
         status="reviewed",
-        history_lines=(
-            "- 2026-10-02 reviewed (reviewer): /plan-review: APPROVE.",
-            "- 2026-10-01 to-review (tester): created.",
+        history_events=(
+            {
+                "op": "review",
+                "round": 1,
+                "review_kind": "gate",
+                "verdict": "APPROVE",
+                "observed_day": "2026-10-02",
+                "reviewer": "reviewer",
+                "message": "APPROVE.",
+            },
         ),
-    )
-    plan_path = _write_tracked_plan(
-        tmp_path, subdir="pending", id6="m113no", slug="m113-no", text=text
     )
 
     res_file = L.lint_file(plan_path, checkpoint="author")
-    res_text = L.lint_text(text, checkpoint="author", directory="pending")
+    res_text = L.lint_text(
+        text,
+        checkpoint="author",
+        directory="pending",
+        state=state,
+        _history_loader=history_loader,
+    )
 
     assert res_file.disposition == S.DISPOSITION_ERROR
     assert L.C_READINESS_REQUIRED in _codes(res_file)
@@ -330,37 +428,55 @@ def test_ipd_m113_refused(tmp_path: Path) -> None:
 
 def test_ipd_m105_conforming(tmp_path: Path) -> None:
     """IPD-M105 conforming: post-cutover executed plan in executed/ (including multi-word EXECUTED)."""
-    text = _build_plan_text(
+    plan_path, text, state, history_loader = _write_tracked_plan(
+        tmp_path,
+        subdir="executed",
         id6="m105ok",
+        slug="m105-ok",
         date="2026-10-01",
-        status="executed",
-        history_lines=(
-            "- 2026-10-02 executed (tester/model): done.",
-            "- 2026-10-01 to-review (tester): created.",
+        status="approved",
+        history_events=(
+            {
+                "op": "transition",
+                "from": "approved",
+                "to": "executed",
+                "actor": {"tool": "tester", "model": "model"},
+                "message": "done.",
+            },
         ),
     )
-    plan_path = _write_tracked_plan(
-        tmp_path, subdir="executed", id6="m105ok", slug="m105-ok", text=text
-    )
     res_file = L.lint_file(plan_path, checkpoint="author")
-    res_text = L.lint_text(text, checkpoint="author", directory="executed")
+    res_text = L.lint_text(
+        text,
+        checkpoint="author",
+        directory="executed",
+        state=state,
+        _history_loader=history_loader,
+    )
 
     assert res_file.disposition == S.DISPOSITION_LEGACY
     assert L.C_META_PATH not in _codes(res_file)
     assert res_text.disposition == S.DISPOSITION_LEGACY
     assert L.C_META_PATH not in _codes(res_text)
 
-    # Also verify D-1 normalized multi-word EXECUTED via artifact_meta.read_text
-    multi_text = _build_plan_text(
+    # Also verify D-1 normalized multi-word EXECUTED through artifact_meta log state
+    multi_path, multi_text, multi_state, multi_history_loader = _write_tracked_plan(
+        tmp_path,
+        subdir="executed",
         id6="m105mw",
+        slug="m105-mw",
         date="2026-10-01",
         status="EXECUTED (approved 2026-10-02)",
-    )
-    multi_path = _write_tracked_plan(
-        tmp_path, subdir="executed", id6="m105mw", slug="m105-mw", text=multi_text
+        stamp_v2=True,
     )
     res_multi_file = L.lint_file(multi_path, checkpoint="author")
-    res_multi_text = L.lint_text(multi_text, checkpoint="author", directory="executed")
+    res_multi_text = L.lint_text(
+        multi_text,
+        checkpoint="author",
+        directory="executed",
+        state=multi_state,
+        _history_loader=multi_history_loader,
+    )
     assert res_multi_file.disposition == S.DISPOSITION_LEGACY
     assert L.C_META_PATH not in _codes(res_multi_file)
     assert res_multi_text.disposition == S.DISPOSITION_LEGACY
@@ -369,23 +485,37 @@ def test_ipd_m105_conforming(tmp_path: Path) -> None:
 
 def test_ipd_m105_refused(tmp_path: Path) -> None:
     """IPD-M105 refused: post-cutover plan with pre-terminal status sitting in executed/."""
-    text = _build_plan_text(
+    plan_path, text, state, history_loader = _write_tracked_plan(
+        tmp_path,
+        subdir="executed",
         id6="m105no",
+        slug="m105-no",
         date="2026-10-01",
         status="approved",
         readiness="go-pending-approval",
         approval="2026-10-01, recorded via aw ipd set: approved",
-        history_lines=(
-            "- 2026-10-01 reviewed (reviewer): /plan-review: APPROVE.",
-            "- 2026-10-01 to-review (tester): created.",
+        history_events=(
+            {
+                "op": "review",
+                "round": 1,
+                "review_kind": "gate",
+                "verdict": "APPROVE",
+                "readiness": "go-pending-approval",
+                "observed_day": "2026-10-01",
+                "reviewer": "reviewer",
+                "message": "APPROVE.",
+            },
         ),
-    )
-    plan_path = _write_tracked_plan(
-        tmp_path, subdir="executed", id6="m105no", slug="m105-no", text=text
     )
 
     res_file = L.lint_file(plan_path, checkpoint="author")
-    res_text = L.lint_text(text, checkpoint="author", directory="executed")
+    res_text = L.lint_text(
+        text,
+        checkpoint="author",
+        directory="executed",
+        state=state,
+        _history_loader=history_loader,
+    )
 
     assert res_file.disposition == S.DISPOSITION_ERROR
     assert L.C_META_PATH in _codes(res_file)
@@ -398,23 +528,19 @@ def test_run_lint_reuses_single_metadata_scan_across_multiple_paths(
 ) -> None:
     """run_lint over explicit/default paths must share one artifact_meta scan, not N per file."""
     import argparse
-    from agent_workflows import artifact_meta as _meta
 
     paths = []
     for idx in range(5):
         id6 = f"scn00{idx}"
-        text = _build_plan_text(id6=id6, date="2026-10-01", status="to-review")
-        paths.append(
-            str(
-                _write_tracked_plan(
-                    tmp_path,
-                    subdir="pending",
-                    id6=id6,
-                    slug=f"scan-{idx}",
-                    text=text,
-                )
-            )
+        plan_path, _text, _state, _loader = _write_tracked_plan(
+            tmp_path,
+            subdir="pending",
+            id6=id6,
+            slug=f"scan-{idx}",
+            date="2026-10-01",
+            status="to-review",
         )
+        paths.append(str(plan_path))
 
     orig_query = _meta.query
     query_calls = 0

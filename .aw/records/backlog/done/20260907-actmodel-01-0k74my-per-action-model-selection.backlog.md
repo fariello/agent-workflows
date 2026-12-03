@@ -1,13 +1,8 @@
-- Id: 0k74my
-- Status: done
-- Set: actmodel
-- Priority: medium
-- Work-Kind: feature
-- Summary: no per-action model selection: the runner resolves ONE model identity for a whole run, so a cheap action like the orchestrator probe cannot choose a cheap model, and kgpptv covers only the verifier role
-
-## Workflow history
-- 2026-09-12 set (aw backlog): closed by aw oc run: IPD btot17 executed (every IPD carrier is executed and this run executed .aw/records/plans/executed/20260908-actmodel-01-btot17-decide-the-unit-a-model-attaches-to-before-building-per-acti.ipd.md); evidence .aw/records/plans/executed/20260908-actmodel-01-btot17-decide-the-unit-a-model-attaches-to-before-building-per-acti.ipd.md
-
+---
+id: 0k74my
+status: done
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/0k74my.jsonl; use `aw show 0k74my`; agents read .aw/AGENT_QUICKSTART.md -->
 GRADUATED 2026-09-08 to plan `btot17` (`actmodel-01`), authored as a DECISION plan because that is what
 this item asks for. NOTHING IS OBSOLETE; the gap is real and was re-verified by symbol. But TWO things moved.
 
@@ -82,3 +77,7 @@ change, not by how often runs happen. That is why this is filed rather than buil
 
 RELATED: `kgpptv` (verifier-specific profile, approved and unexecuted), `f2mrsw` (per-profile
 `validate` tri-state, executed), `m7gvuz` (the probe whose OQ-01 raised this).
+
+## Summary
+
+no per-action model selection: the runner resolves ONE model identity for a whole run, so a cheap action like the orchestrator probe cannot choose a cheap model, and kgpptv covers only the verifier role

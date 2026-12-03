@@ -1,10 +1,9 @@
+---
+subject: ld8lb3
+subject_type: ipd
+---
+<!-- aw-managed: review metadata lives in .aw/records/meta/ld8lb3.jsonl; use aw show ld8lb3; agents read .aw/AGENT_QUICKSTART.md -->
 # Review: make the driver finalize idempotent and tell a consumed receipt from a never-issued one
-
-- Subject-Id: ld8lb3
-- Subject-Type: ipd
-- Reviewed-At: 2026-09-17
-- Reviewer: opencode/its_direct-pt3-claude-opus-5-1m-us
-- Verdict: APPROVE WITH REVISIONS APPLIED
 
 ## Round 1
 

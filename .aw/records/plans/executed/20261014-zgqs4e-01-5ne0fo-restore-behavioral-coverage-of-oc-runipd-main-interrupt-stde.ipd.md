@@ -1,29 +1,17 @@
+---
+id: 5ne0fo
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/5ne0fo.jsonl; use `aw show 5ne0fo`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Restore behavioral coverage of oc_runipd.main interrupt stderr preservation notice
 
-- Date: 2026-10-14
-- Kind: child
-- Concern: The `KeyboardInterrupt` handler in `agent_workflows.oc_runipd.main` prints the operator-facing exit notice ("Interrupted; durable run state was preserved.", the SIGTERM variant, and the no-cleanup variant) and returns 130/143, but no live test exercises it since `tests/test_interrupt_menu.py` was deleted in `19313eed`.
-- Scope: Add one new behavioral test module that drives the real `oc_runipd.main` into its `KeyboardInterrupt` handler and asserts on captured stderr and the exit code; repoint the now-stale "no live guard currently asserts this" comment in `oc_runipd.main` at the new test.
-- Scope-Paths: tests/test_oc_runipd_main_interrupt.py, agent_workflows/oc_runipd.py, .aw/records/plans/pending/20261014-zgqs4e-01-5ne0fo-restore-behavioral-coverage-of-oc-runipd-main-interrupt-stde.ipd.md
-- Item-Dependencies: none
-- Status: executed
-- Readiness: go-pending-approval
-- Work-Kind: chore
-- Priority: low
-- From-Backlog: zgqs4e
-- Set: zgqs4e
-- Order: 1
-- Highest E allocated: 02
-- Author: opencode
-- Id: 5ne0fo
+## Concern
 
-## Workflow history
-- 2026-10-16 executed (aw agy run model=Gemini-3.8-Flash-High): aw agy run self-finalize: 5ne0fo verified (set zgqs4e, attempt 1).
-- 2026-10-15 approved (aw set): status set to approved
-- 2026-10-15 reviewed (aw set): /plan-review: APPROVE WITH REVISIONS APPLIED; PR-001..PR-004
-- 2026-10-15 /plan-review (opencode its_direct/pt3-claude-opus-5.5-1m-us): APPROVE WITH REVISIONS APPLIED; PR-001..PR-004 fixed (review record 20261014-zgqs4e-01-5ne0fo)
-- 2026-10-15 draft (opencode): created.
-- 2026-10-15 to-review (opencode): authored from backlog `zgqs4e`; prototype of the test approach run against the current tree.
+The `KeyboardInterrupt` handler in `agent_workflows.oc_runipd.main` prints the operator-facing exit notice ("Interrupted; durable run state was preserved.", the SIGTERM variant, and the no-cleanup variant) and returns 130/143, but no live test exercises it since `tests/test_interrupt_menu.py` was deleted in `19313eed`.
+
+## Scope
+
+Add one new behavioral test module that drives the real `oc_runipd.main` into its `KeyboardInterrupt` handler and asserts on captured stderr and the exit code; repoint the now-stale "no live guard currently asserts this" comment in `oc_runipd.main` at the new test.
 
 ## Goal
 

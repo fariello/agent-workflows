@@ -1,23 +1,17 @@
+---
+id: yndh7k
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/yndh7k.jsonl; use `aw show yndh7k`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Evidence Capture Validators Completion Predicates and Run Inspection CLI
 
-- Date: 2026-08-21
-- Kind: child
-- Concern: Turn captured evidence into a deterministic completion predicate so completion is COMPUTED, not claimed by a model.
-- Scope: Evidence capture (provenance envelopes bound to command/cwd/HEAD/exit/hash/worktree/actor), evidence validators (one per false-completion class), completion predicates, read-only aw run show|evidence|verify-ledger CLI, and the evidence-layer adversarial fixtures.
-- Status: executed
-- Set: awoptimize
-- Order: 4
-- Highest E allocated: 05
-- Author: opencode (its_direct/pt3-claude-opus-4.8-1m-us)
-- Id: yndh7k
+## Concern
 
-## Workflow history
+Turn captured evidence into a deterministic completion predicate so completion is COMPUTED, not claimed by a model.
 
-- 2026-08-21 draft (opencode (its_direct/pt3-claude-opus-4.8-1m-us)): created.
-- 2026-08-21 authored (opencode (its_direct/pt3-claude-opus-4.8-1m-us)): body carved from superseded old-Order-02 E-04..E-08 into 5 right-sized E-items (evidence capture, per-class validators, completion predicate, aw run inspection CLI, adversarial suite) + the evidence-sufficiency matrix.
-- 2026-08-21 /plan-review (opencode (its_direct/pt3-claude-opus-4.8-1m-us)): APPROVE WITH REVISIONS APPLIED; GO - PENDING HUMAN APPROVAL. This is the completion-as-predicate core; E-03 correctly requires an INDEPENDENT verifier-authored decision (Order-02 RL-E032). PR-001 (MEDIUM, cross-plan): both this Order (E-04) and Order 07 (E-03) create the `aw run` command group + wire run_cli.py, an ownership ambiguity that could collide at execution. FIXED in place: E-04 now OWNS the `aw run` parser-group registration; Order 07's E-03 was cross-referenced to EXTEND (not re-register) the group (disjoint read-only vs lifecycle subcommand sets). V-01..V-05 map 1:1 with falsifiable evidence; adversarial suite mandated before completion. OQ-01 resolved.
-- 2026-08-22 approved (Gabriele Fariello, human): explicit human approval of the awoptimize Set after /plan-review; reviewed -> approved.
-- 2026-08-22 executed (opencode (its_direct/pt3-claude-opus-4.8-1m-us)): E-01..E-05 executed via agy/Gemini (committed a7ce5ce: run_evidence.py, run_cli.py, cli.py aw run group, tests); independently verified by opencode - `aw run` group wired (show/evidence/verify-ledger), 44 module tests pass, full suite 1408 passed 1 skipped (pytest rc=0) WITH a concurrent agent's aw-set changes integrated cleanly. V-01..V-05 evidence real. Terminal transition to executed/.
+## Scope
+
+Evidence capture (provenance envelopes bound to command/cwd/HEAD/exit/hash/worktree/actor), evidence validators (one per false-completion class), completion predicates, read-only aw run show|evidence|verify-ledger CLI, and the evidence-layer adversarial fixtures.
 
 ## Goal
 

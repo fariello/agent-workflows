@@ -1,29 +1,17 @@
+---
+id: 9wqjac
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/9wqjac.jsonl; use `aw show 9wqjac`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Restore behavioral coverage of evaluate_clean_base identical tracked scope on shared and isolated paths
 
-- Date: 2026-10-14
-- Kind: child
-- Concern: The property "`lane_containment.evaluate_clean_base` classifies a checkout identically (`clean`, `dirty_paths`) whether `shared_tree` is True or False; only the message and the `refuses` consequence differ" lost its only behavioral guard when `tests/test_dirty_base_gate.py` was deleted in `19313eed`.
-- Scope: Add one new behavioral test module that calls `evaluate_clean_base` (pure) and `runner_shared.evaluate_clean_base_for_launch` (against a throwaway git repository) on both paths and asserts the classification is identical while the consequence differs; repoint the stale "no live guard currently asserts this" citation in the `evaluate_clean_base` docstring at the new test.
-- Scope-Paths: tests/test_clean_base_tracked_scope.py, agent_workflows/lane_containment.py
-- Item-Dependencies: none
-- Status: executed
-- Readiness: go-pending-approval
-- Work-Kind: chore
-- Priority: low
-- From-Backlog: x6trbp
-- Set: x6trbp
-- Order: 1
-- Highest E allocated: 03
-- Author: opencode
-- Id: 9wqjac
+## Concern
 
-## Workflow history
-- 2026-10-16 executed (aw agy run model=Gemini-3.8-Flash-High): aw agy run self-finalize: 9wqjac verified (set x6trbp, attempt 1).
-- 2026-10-15 approved (aw set): status set to approved
-- 2026-10-15 reviewed (aw set): /plan-review (opencode/its_direct/pt3-claude-opus-5.5-1m-us): APPROVE WITH REVISIONS APPLIED; PR-001, PR-002, PR-003, PR-004
+The property "`lane_containment.evaluate_clean_base` classifies a checkout identically (`clean`, `dirty_paths`) whether `shared_tree` is True or False; only the message and the `refuses` consequence differ" lost its only behavioral guard when `tests/test_dirty_base_gate.py` was deleted in `19313eed`.
 
-- 2026-10-15 draft (opencode): created.
-- 2026-10-15 to-review (opencode): authored from backlog `x6trbp`; findings from `19313eed^:tests/test_dirty_base_gate.py`, `lane_containment.evaluate_clean_base`, `runner_shared.evaluate_clean_base_for_launch`, and executed plan `ev7t1w` site S-16.
+## Scope
+
+Add one new behavioral test module that calls `evaluate_clean_base` (pure) and `runner_shared.evaluate_clean_base_for_launch` (against a throwaway git repository) on both paths and asserts the classification is identical while the consequence differs; repoint the stale "no live guard currently asserts this" citation in the `evaluate_clean_base` docstring at the new test.
 
 ## Goal
 

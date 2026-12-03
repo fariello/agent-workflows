@@ -152,9 +152,7 @@ def _run_stale_findings(
         text = path.read_text(encoding="utf-8")
     except OSError as exc:
         return (), False, "unreadable: {0}".format(exc), []
-    from agent_workflows import artifact_meta as _meta
-
-    declared_id6 = _meta.read_loose_id(text)
+    declared_id6 = PR._declared_id6(text)
     if not declared_id6:
         return (), False, "no `- Id:` bullet, so no review record can be matched", []
     stale = RF.stale_escalated_findings(repo_root, declared_id6, text)

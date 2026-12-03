@@ -1,34 +1,17 @@
+---
+id: ayhveg
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/ayhveg.jsonl; use `aw show ayhveg`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Give the UTC history-date ruling a durable cross-spelling guard that covers every artifact family, not just backlog
 
-- Date: 2026-10-01
-- Kind: child
-- Concern: Spec `2vev8j` Section 4.4 rules that every history writer records UTC, and the repository violates it on TWO artifact families, not the one the eight filed items describe. Measured live in this lane inside the skew window (local `2026-10-01`, UTC `2026-10-02`): `aw backlog set <path> --status open` wrote `- 2026-10-01 same-status (aw backlog): m` while `aw backlog set open <id6>` wrote `- 2026-10-02 same-status (aw set): m`; AND `aw specs set <path> --status to-review` wrote `- 2026-10-01 to-review (aw specs): m` while `aw set to-review <id6>` wrote `- 2026-10-02 to-review (aw set): m`. The SPEC divergence is in none of the eight items and in no plan's `Scope-Paths`. Worse, the suite CANNOT see any of it: `tests/test_history_label_parity.py` and `tests/test_backlog.py` both substitute the date away before comparing, zero test in `tests/` calls `time.tzset()` or sets `TZ`, and both files measured `51 passed` at HEAD `0c8ba47ed` while the defect was live on two families. So the behavioral fix plan `5ivkdh` can land, be validated against a green suite, and silently regress with nothing to catch it. UPDATE AT REVIEW 2026-10-07: `5ivkdh` HAS EXECUTED and itself removed those two masks and shipped a hand-listed TZ guard (F-10); what remains for this plan is the DERIVED-surface guard, the cross-spelling agreement assertion, and a third mask (F-11).
-- Scope: IN: one timezone-parameterized differential guard that derives the history-writing surface from `command_surface.COMMAND_INVENTORY` rather than hand-listing it, drives every derived spelling under a timezone east AND west of UTC, and asserts the recorded history date equals the UTC date; plus removal of the date MASK from the two tests that hide this today. OUT, each with a reason recorded under "Deferred": the production clock fix itself (owned by `5ivkdh`, which this plan takes a hard dependency on); filename dates, which `DECISIONS.md` D55 rules LOCAL; the actor asymmetry; the dispatch unification; closing the seven sibling items.
-- Scope-Paths: tests/test_history_date_clock_parity.py, tests/test_history_label_parity.py, tests/test_backlog_history_dedup_parity.py
-- Item-Dependencies: executed:5ivkdh
-- Status: executed
-- Readiness: go-pending-approval
-- From-Spec: 2vev8j
-- Work-Kind: bug
-- Priority: medium
-- From-Backlog: a2zpzq
-- Blocks-Release: next
-- Set: a2zpzq
-- Order: 1
-- Highest E allocated: 04
-- Author: opencode/its_direct/pt3-claude-opus-5-1m-us
-- Id: ayhveg
+## Concern
 
-## Workflow history
-- 2026-10-07 executed (aw agy run model=Gemini-3.8-Flash-High): aw agy run self-finalize: ayhveg verified (set a2zpzq, attempt 1).
-- 2026-10-07 approved (aw set): status set to approved
+Spec `2vev8j` Section 4.4 rules that every history writer records UTC, and the repository violates it on TWO artifact families, not the one the eight filed items describe. Measured live in this lane inside the skew window (local `2026-10-01`, UTC `2026-10-02`): `aw backlog set <path> --status open` wrote `- 2026-10-01 same-status (aw backlog): m` while `aw backlog set open <id6>` wrote `- 2026-10-02 same-status (aw set): m`; AND `aw specs set <path> --status to-review` wrote `- 2026-10-01 to-review (aw specs): m` while `aw set to-review <id6>` wrote `- 2026-10-02 to-review (aw set): m`. The SPEC divergence is in none of the eight items and in no plan's `Scope-Paths`. Worse, the suite CANNOT see any of it: `tests/test_history_label_parity.py` and `tests/test_backlog.py` both substitute the date away before comparing, zero test in `tests/` calls `time.tzset()` or sets `TZ`, and both files measured `51 passed` at HEAD `0c8ba47ed` while the defect was live on two families. So the behavioral fix plan `5ivkdh` can land, be validated against a green suite, and silently regress with nothing to catch it. UPDATE AT REVIEW 2026-10-07: `5ivkdh` HAS EXECUTED and itself removed those two masks and shipped a hand-listed TZ guard (F-10); what remains for this plan is the DERIVED-surface guard, the cross-spelling agreement assertion, and a third mask (F-11).
 
-- 2026-10-07 /plan-review (opencode its_direct/pt3-claude-opus-5.5-1m-us): APPROVE WITH REVISIONS APPLIED; PR-100, PR-101, PR-102, PR-103, PR-104. Reviewed at HEAD `fe2ee961c` in an isolated review lane; plan committed and byte-identical to the lane input, so no pre-review snapshot. The hard dependency `5ivkdh` is EXECUTED (`3c55295a3`) and had already removed both masks E-04 targeted and shipped a hand-listed TZ guard `tests/test_history_date_clock.py`; `57 passed` over that file plus the two former masked files. Re-scoped: E-04 now removes the THIRD mask in `tests/test_backlog_history_dedup_parity.py` (measured green with the mask disabled inside a live skew window) and fixes one stale comment; `tests/test_backlog.py` dropped from Scope-Paths (PR-100). E-03 now extends rather than duplicates the shipped guard (PR-101). E-01 prefers subprocess `env=` TZ as both shipped TZ suites do (PR-102). RED-AT-BASE re-specified as a detached scratch worktree at `3c55295a3^` instead of stash/revert in a shared checkout, demonstrated by running the shipped guard there (fails `'2026-10-06' not found in {'2026-10-07'}`) (PR-103). Carrier-Evidence added for finished carrier `7qvs1c` (PR-104). Also measured: `backlog note`, `specs note` and the positional `aw set` for specs already record UTC under Honolulu.
-- 2026-10-07 reviewed (aw set): plan-review: re-scoped after 5ivkdh executed; PR-100..PR-103
-- 2026-10-02 same-status (aw set): Record the From-Spec link to 2vev8j, whose Section 4.4 this plan enforces (closes the check.plan-spec-link-missing advisory).
+## Scope
 
-- 2026-10-01 to-review (opencode/its_direct/pt3-claude-opus-5-1m-us): authored from backlog `a2zpzq`. The clock question was RESOLVED from repository evidence (spec `2vev8j` 4.4, approved and human-attested, rules history dates UTC; `DECISIONS.md` D55 rules filename dates LOCAL), so no maintainer decision is required to proceed. Both the backlog AND the previously-unreported spec divergence were reproduced end to end in this lane at HEAD `0c8ba47ed` inside a live skew window; `tests/test_history_label_parity.py` plus `tests/test_backlog.py` measured `51 passed` at the same instant, which is the finding that motivates this plan.
-- 2026-10-01 draft (opencode/its_direct/pt3-claude-opus-5-1m-us): created.
+IN: one timezone-parameterized differential guard that derives the history-writing surface from `command_surface.COMMAND_INVENTORY` rather than hand-listing it, drives every derived spelling under a timezone east AND west of UTC, and asserts the recorded history date equals the UTC date; plus removal of the date MASK from the two tests that hide this today. OUT, each with a reason recorded under "Deferred": the production clock fix itself (owned by `5ivkdh`, which this plan takes a hard dependency on); filename dates, which `DECISIONS.md` D55 rules LOCAL; the actor asymmetry; the dispatch unification; closing the seven sibling items.
 
 ## Goal
 

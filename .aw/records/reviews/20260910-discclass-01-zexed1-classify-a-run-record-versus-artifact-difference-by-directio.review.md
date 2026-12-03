@@ -1,11 +1,13 @@
+---
+subject: zexed1
+subject_type: ipd
+---
+<!-- aw-managed: review metadata lives in .aw/records/meta/zexed1.jsonl; use aw show zexed1; agents read .aw/AGENT_QUICKSTART.md -->
 # Review: classify a run-record versus artifact difference by direction with read git evidence, child zexed1 (Set discclass)
 
-- Subject-Id: zexed1
-- Subject-Type: ipd
-- Reviewed-At: 2026-09-10
-- Reviewer: opencode its_direct/pt3-claude-opus-5-1m-us
-- Verdict: REVIEWED - OPEN QUESTIONS
-- Readiness: no-go
+## Readiness
+
+no-go
 
 ## Round 1
 

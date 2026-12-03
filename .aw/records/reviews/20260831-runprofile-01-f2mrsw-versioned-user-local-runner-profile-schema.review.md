@@ -1,10 +1,9 @@
+---
+subject: f2mrsw
+subject_type: ipd
+---
+<!-- aw-managed: review metadata lives in .aw/records/meta/f2mrsw.jsonl; use aw show f2mrsw; agents read .aw/AGENT_QUICKSTART.md -->
 # Review: Versioned user-local runner profile schema and resolution
-
-- Subject-Id: f2mrsw
-- Subject-Type: ipd
-- Reviewed-At: 2026-08-31
-- Reviewer: opencode/its_direct/pt3-claude-opus-5-1m-us
-- Verdict: APPROVE WITH REVISIONS APPLIED
 
 ## Round 1
 

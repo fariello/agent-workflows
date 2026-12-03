@@ -1,24 +1,17 @@
+---
+id: bds6nd
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/bds6nd.jsonl; use `aw show bds6nd`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Formatted exit summary table for runner with metrics and signal safety
 
-- Date: 2026-08-30
-- Kind: child
-- Concern: Runners currently lack a structured, visually compelling summary table at exit that reports statusbar metrics (duration, spend, tokens breakdown), per-item results, and diagnostic details across all termination pathways including SIGINT (Ctrl-C), SIGTERM, and errors.
-- Scope: Implement `format_duration` and `render_run_summary_table` in `agent_workflows/render_stream.py`, wire exit table rendering into `agent_workflows/oc_runipd.py` and `agent_workflows/agy_runipd.py` across all completion and interrupt/signal pathways, install SIGTERM signal handling for clean exit, and add unit tests in `tests/test_run_summary_table.py`.
-- Scope-Paths: agent_workflows/render_stream.py, agent_workflows/oc_runipd.py, agent_workflows/agy_runipd.py, tests/test_run_summary_table.py
-- Item-Dependencies: none
-- Status: executed
-- Set: exittbl
-- Order: 1
-- Highest E allocated: 04
-- Author: antigravity
-- Id: bds6nd
+## Concern
 
-## Workflow history
-- 2026-08-30 executed (antigravity): Implemented formatted exit summary table for runner with metrics and signal safety [Scope reconciliation - in-scope-unmodified agent_workflows/agy_runipd.py: acknowledged; in-scope-unmodified agent_workflows/oc_runipd.py: acknowledged; in-scope-unmodified agent_workflows/render_stream.py: acknowledged; in-scope-unmodified tests/test_run_summary_table.py: acknowledged]
+Runners currently lack a structured, visually compelling summary table at exit that reports statusbar metrics (duration, spend, tokens breakdown), per-item results, and diagnostic details across all termination pathways including SIGINT (Ctrl-C), SIGTERM, and errors.
 
-- 2026-08-30 draft (antigravity): created.
-- 2026-08-30 to-review (antigravity): authored complete spec with visual layout, box drawing art, and signal safety.
-- 2026-08-30 approved (antigravity): human approval attested per user directive.
+## Scope
+
+Implement `format_duration` and `render_run_summary_table` in `agent_workflows/render_stream.py`, wire exit table rendering into `agent_workflows/oc_runipd.py` and `agent_workflows/agy_runipd.py` across all completion and interrupt/signal pathways, install SIGTERM signal handling for clean exit, and add unit tests in `tests/test_run_summary_table.py`.
 
 ## Goal
 

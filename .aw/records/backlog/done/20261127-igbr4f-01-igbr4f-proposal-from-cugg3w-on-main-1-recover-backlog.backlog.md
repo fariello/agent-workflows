@@ -1,16 +1,13 @@
-- Id: igbr4f
-- Status: done
-- Set: igbr4f
-- Work-Kind: followup
-- Priority: high
-- Summary: Proposal from cugg3w: On main: (1) recover backlog item 3pxjya from aw/lane/cugg3w
-- Short-Description: Proposal from cugg3w: On main: (1) recover backlog item 3pxjya from aw/lane/cugg3w
-
+---
+id: igbr4f
+status: done
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/igbr4f.jsonl; use `aw show igbr4f`; agents read .aw/AGENT_QUICKSTART.md -->
 > Write and proofread this backlog item per the technical writing standard, `.aw/system/workflows/technical-writing/technical-writing.md` (`.agents/workflows/technical-writing/technical-writing.md` in a legacy-layout install), including requirement 12 (diagrams).
 
-## Workflow history
-- 2026-11-27 done (aw set): Applied Option 2 re-wiring (szykgd -> fljn9b, 6cltab -> 3e0vfy, cugg3w -> 6cltab, psm9ac -> cugg3w), expanded 6cltab with 3pxjya, refreshed 63ib9r coverage; release gate stays enforced by 6cltab, 3pxjya, and cugg3w.
-- 2026-11-27 created (aw backlog): Proposal from cugg3w: On main: (1) recover backlog item 3pxjya from aw/lane/cugg3w
+## Summary
+
+Proposal from cugg3w: On main: (1) recover backlog item 3pxjya from aw/lane/cugg3w
 
 ## Agent Proposal from cugg3w
 

@@ -1,34 +1,17 @@
+---
+id: 2xz59a
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/2xz59a.jsonl; use `aw show 2xz59a`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Cross-artifact lifecycle symbols and ANSI status styling: one resolver, one palette, every human view
 
-- Date: 2026-09-19
-- Kind: orchestrator
-- Concern: Spec `uonrjg` (`approved`, `Blocks-Release: next`, 882 lines) requires one shared lifecycle presentation system across every human terminal view, and today the repository has four independent and disagreeing palettes. The work is too large for one plan and has a hard ordering: a re-review gate the spec imposes on itself, then a semantic resolver, then the depth ladder, then the rendering boundary, then four conversion steps that must not delete the old tables until the last one, then the mandatory spec amendment. This orchestrator sequences those eight children so the Set executes completely and in order when an agent is told "execute lifeglyph" with no runner involved.
-- Scope: IN: ordering, dependency edges, and whole-Set completion criteria for children 01 through 08. OUT: every unit of implementation work, each of which belongs to exactly one child; this plan performs none of it.
-- Scope-Paths: none
-- Item-Dependencies: executed:yaxr4i
-- Status: executed
-- Work-Kind: feature
-- Priority: medium
-- Blocks-Release: next
-- Readiness: go-pending-approval
-- Set: lifeglyph
-- Order: 0
-- Highest E allocated: 09
-- Author: opencode its_direct/pt3-claude-opus-5-1m-us
-- Id: 2xz59a
-- From-Spec: uonrjg
+## Concern
 
-## Workflow history
-- 2026-09-24 executed (aw agy run model=gemini-3.7-flash-high): RETIRED as the orchestrator rollup step of a runner Set completion, not executed by an agent: every child of Set lifeglyph reached executed, so the runner (run run-20260924T202425Z-1606683) retired this Order-0 plan as bookkeeping. Its own E-*/V-* items were NOT performed; the runner superseded them by enforcing the ordering, the isolation and the per-child merge gate. Justifying children: n4xq3l, udgilu, pow5sj, bn026f, f9t5hz, 9zvl2w, qdd5jq, 7p3tt8, z8ddk0.
-- 2026-09-24 migrated (orchtyped/68uhp0): checklist migrated to typed child-tracking rows per spec r07vma.
-- 2026-09-24 approved (aw set): backfill: Priority/Work-Kind per planprio-03 lc4unl maintainer decision on OQ-05 (lifeglyph: medium/feature)
-- 2026-09-19 approved (aw set): status set to approved
-- 2026-09-19 readiness re-check (opencode its_direct/pt3-claude-opus-5-1m-us): `- Readiness:` CHANGED `no-go` -> `go-pending-approval`. THIS IS A RE-CHECK, NOT A REVIEW: no finding was re-derived and no plan content was re-critiqued. The three `no-go` conditions were RECOMPUTED with the shipped predicates at HEAD `f12390d7` and each was found clear: `plan_readiness.has_unresolved_blocking_question` -> False (the round-1 blocker OQ-02 is now `Status: resolved`); `review_findings.subject_gating_blocks` -> empty (the round-1 BLOCKER finding is now `FIXED` in the review record, with its resolution recorded there); and `plan_readiness.newest_verdict` polarity -> neutral, not negative. HUMAN APPROVAL IS STILL REQUIRED AND WAS NOT GIVEN: `go-pending-approval` means the plan awaits sign-off, and nothing here approves it or clears it to execute. Only a review may set `go`.
-- 2026-09-19 reviewed (aw set): plan-review round 1: REVIEWED - OPEN QUESTIONS. PR-002..PR-006 fixed in place; PR-001 (BLOCKER) escalated as OQ-02 Blocking: yes. Readiness no-go.
+Spec `uonrjg` (`approved`, `Blocks-Release: next`, 882 lines) requires one shared lifecycle presentation system across every human terminal view, and today the repository has four independent and disagreeing palettes. The work is too large for one plan and has a hard ordering: a re-review gate the spec imposes on itself, then a semantic resolver, then the depth ladder, then the rendering boundary, then four conversion steps that must not delete the old tables until the last one, then the mandatory spec amendment. This orchestrator sequences those eight children so the Set executes completely and in order when an agent is told "execute lifeglyph" with no runner involved.
 
-- 2026-09-19 /plan-review (opencode its_direct/pt3-claude-opus-5-1m-us): REVIEWED - OPEN QUESTIONS; PR-001 (BLOCKER, escalated as OQ-02), PR-002, PR-003, PR-004, PR-005, PR-006 fixed in place. Reviewed at HEAD `f3da906e`; `aw ipd lint --phase author --agent` reported clean, exit 0, before and after. The blocking finding is a criterion-coverage gap: six of spec `uonrjg`'s acceptance criteria (A1, A4, A6, A12, A19, A21) are claimed by this parent's coverage map and demanded by no child, and the fix belongs in the child plans rather than on this parent because a runner retires an orchestrator without running its E/V checkpoint.
-- 2026-09-19 to-review (opencode its_direct/pt3-claude-opus-5-1m-us): authored as the Order-0 orchestrator for spec uonrjg's implementation, sequencing eight children per spec Section 12 plus the Section 12a upstream dependency and re-review gate. Carries the spec's `Blocks-Release: next` gate.
-- 2026-09-19 draft (opencode its_direct/pt3-claude-opus-5-1m-us): created.
+## Scope
+
+IN: ordering, dependency edges, and whole-Set completion criteria for children 01 through 08. OUT: every unit of implementation work, each of which belongs to exactly one child; this plan performs none of it.
 
 ## Goal
 

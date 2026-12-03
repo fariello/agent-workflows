@@ -1,10 +1,9 @@
+---
+subject: 80p88l
+subject_type: ipd
+---
+<!-- aw-managed: review metadata lives in .aw/records/meta/80p88l.jsonl; use aw show 80p88l; agents read .aw/AGENT_QUICKSTART.md -->
 # Review findings: plan 80p88l
-
-- Subject-Id: 80p88l
-- Subject-Type: ipd
-- Reviewed-At: 2026-11-14
-- Reviewer: antigravity/gemini
-- Verdict: APPROVE WITH REVISIONS APPLIED
 
 ## Round 1
 

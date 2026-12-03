@@ -1,16 +1,8 @@
-- Id: mjrac4
-- Status: done
-- Graduated-To: mjrac4
-- Set: mjrac4
-- Priority: low
-- Work-Kind: chore
-- Summary: The two dependency-blocked writers record unsatisfied_dependencies in DIFFERENT shapes, so every consumer needs a special case
-
-## Workflow history
-- 2026-10-01 set (aw backlog): closed by aw oc run: IPD 8eei5p executed (every IPD carrier is executed and this run executed .aw/records/plans/executed/20260929-mjrac4-01-8eei5p-give-every-dependency-block-producer-the-recovery-hint-by-th.ipd.md); evidence .aw/records/plans/executed/20260929-mjrac4-01-8eei5p-give-every-dependency-block-producer-the-recovery-hint-by-th.ipd.md
-- 2026-09-29 set (aw backlog): graduated by run run-20260928T235941Z-1396311: 8eei5p
-- 2026-09-21 created (aw backlog): Found while executing akzy45.
-
+---
+id: mjrac4
+status: done
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/mjrac4.jsonl; use `aw show mjrac4`; agents read .aw/AGENT_QUICKSTART.md -->
 MEASURED at HEAD `6466cd33` while executing plan `akzy45`.
 
 Two code paths write `dependency-blocked`, and they record the SAME fact in two incompatible shapes:
@@ -39,3 +31,7 @@ be unified deliberately rather than discovered again.
 SUGGESTED FIX: have the cascade write a bare token plus a reasons map (the drain shape), then delete the
 special cases in `derive_item_disposition` and `render_stream`. Needs a migration thought for run
 records already on disk carrying the inline-reason spelling.
+
+## Summary
+
+The two dependency-blocked writers record unsatisfied_dependencies in DIFFERENT shapes, so every consumer needs a special case

@@ -27,7 +27,7 @@ been wrong twice. What keeps the claim honest is containment: every write lands 
 gitignored `analytics/` tree, and Order 07's `publish_bundle` REFUSES a target outside it.
 
 CONSENT IS AN ATTESTATION, NOT A PROMPT, AND NO CODE PATH HERE READS A TTY. Implemented spec
-`20260815-0151-01-honest-human-approval-attestation` replaced a `sys.stdin.isatty()` requirement plus
+`20260815-52ajew-01-52ajew-honest-human-approval-attestation` replaced a `sys.stdin.isatty()` requirement plus
 a typed confirmation with `--by-human`, reasoning that "an executing agent has no TTY, so it can
 NEVER record an approval, even one the human explicitly gave in chat". `--yes` is NOT consent here
 and is not even accepted by these two leaves: it preauthorizes expected mutations, and treating it as

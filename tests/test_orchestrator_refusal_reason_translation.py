@@ -35,8 +35,9 @@ class TestOrchestratorRefusalReasonTranslation(unittest.TestCase):
     ) -> Path:
         """Create a minimal repo holding an orchestrator and child plans."""
         repo = Path(temp)
-        pending = repo / ".aw" / "records" / "plans" / "pending"
-        pending.mkdir(parents=True, exist_ok=True)
+        cfg = repo / ".aw" / "config" / "project.json"
+        cfg.parent.mkdir(parents=True, exist_ok=True)
+        cfg.write_text('{"metadata_schema": 2}\n', encoding="utf-8")
         if include_orchestrator:
             if table_orders is not None:
                 table_lines = [
@@ -52,8 +53,10 @@ class TestOrchestratorRefusalReasonTranslation(unittest.TestCase):
                 orch_body = "\n".join(table_lines)
             else:
                 orch_body = ""
-            orch_content = RecordBuilder().plan(
+            RecordBuilder(repo).plan(
                 title="orch",
+                slug="orch",
+                when="2026-10-14",
                 id6=orchestrator_id,
                 set=setid,
                 order=0,
@@ -61,25 +64,21 @@ class TestOrchestratorRefusalReasonTranslation(unittest.TestCase):
                 status="approved",
                 body=orch_body,
                 raw_fields={"Status": orchestrator_status},
-                text_only=True,
-            )
-            (pending / f"20261014-{setid}-00-{orchestrator_id}-orch.ipd.md").write_text(
-                orch_content, encoding="utf-8"
             )
         if children:
             for cid, order_num, st in children:
-                child_content = RecordBuilder().plan(
+                disp = "executed" if st == "executed" else "pending"
+                RecordBuilder(repo).plan(
                     title="child",
+                    slug="child",
+                    when="2026-10-14",
                     id6=cid,
                     set=setid,
                     order=order_num,
                     plan_role="child",
                     status=st,
-                    text_only=True,
+                    disposition=disp,
                 )
-                (
-                    pending / f"20261014-{setid}-{order_num:02d}-{cid}-child.ipd.md"
-                ).write_text(child_content, encoding="utf-8")
         return repo
 
     def test_case_01_translation_at_dispatch_decision(self):

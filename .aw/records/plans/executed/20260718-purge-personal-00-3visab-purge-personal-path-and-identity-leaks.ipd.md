@@ -1,19 +1,17 @@
+---
+id: 3visab
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/3visab.jsonl; use `aw show 3visab`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Purge personal-path / identity leaks from tracked files, published packages, and git history
 
-- Date: 2026-07-18
-- Concern: privacy / data leak (maintainer PII) + release correctness
-- Scope: every TRACKED file that references the maintainer's local filesystem, usernames, or private repo names; the shipped package surface; the three published PyPI releases; the full git history; and a durable anti-regression guard. Excludes gitignored `local/` comms and the intentional public author email.
-- Status: executed
-- Approval: approved by the human (repo maintainer) 2026-07-19
-- Author: opencode (its_direct/pt3-claude-opus-4.8-1m-us)
-- Id: 3visab
-- Set: purge-personal (purge personal path and identity leaks)
-- Order: 0
+## Concern
 
-## Workflow history
+privacy / data leak (maintainer PII) + release correctness
 
-- 2026-07-18 created (opencode its_direct/pt3-claude-opus-4.8-1m-us): authored after an inbox task (untrusted, verified independently via `git grep`) and the human confirmed a leak concern. Human decisions captured: fix-forward + YANK v1.0.0/1.1.0/1.2.0; full git history rewrite replacing personal tokens everywhere; write-review-execute. Full verified enumeration produced (see Findings; a copy of the raw sweep was written OUTSIDE the repo at /tmp/opencode/agent-workflows-leak-report.txt and is not tracked). This plan is kept OUT of the repo (at /tmp/opencode/aw-privacy-cleanup/) because it necessarily quotes the leaked tokens; it is committed only as a redacted executed record at the end (per the agreed write-review-execute-redact-commit process).
-- 2026-07-19 /plan-review (opencode its_direct/pt3-claude-opus-4.8-1m-us): APPROVE WITH REVISIONS APPLIED; PR-001..PR-005 fixed. Verified L1/L2 against source and re-swept broadly, surfacing an EXPANDED token set (L8 second account a second local account + a second-account home path + uid 1002 + real `ses_` ids; L9 the maintainer handle handle/remote). Hardened Step 7 guard (tracked-only scan, runtime-synthesized fixture, allowlist incl. remote URL), Step 9 (reviewed `--replace-text` map, preserve package name, yank-immutability honesty note), Step 4 scrub scope. Resolved OQ1-OQ6 with the human. `git-filter-repo` v2.47.0 install confirmed. Status -> reviewed. NOTE: this review made NO in-repo commit (the plan is deliberately out-of-repo); pre-review snapshot and hardened-result commits are Not Applicable for this plan.
+## Scope
+
+every TRACKED file that references the maintainer's local filesystem, usernames, or private repo names; the shipped package surface; the three published PyPI releases; the full git history; and a durable anti-regression guard. Excludes gitignored `local/` comms and the intentional public author email.
 
 ## Goal
 

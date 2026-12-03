@@ -272,7 +272,7 @@ class InventoryTests(unittest.TestCase):
 
     def test_host_adapters_preserved_in_place_not_relocated(self) -> None:
         """Host-required discovery files (.claude/, .opencode/, AGENTS.md/CLAUDE.md/GEMINI.md)
-        are PRESERVED IN PLACE, not relocated under .aw/adapters/ (spec 20260810-1447-01
+        are PRESERVED IN PLACE, not relocated under .aw/adapters/ (spec 20260810-hc47zz-01
         S3.1/S9). Two hosts carrying identically-named command shims must NOT collide, and each
         adapter's destination equals its source path. (Order 11 rehearsal finding.)
         """

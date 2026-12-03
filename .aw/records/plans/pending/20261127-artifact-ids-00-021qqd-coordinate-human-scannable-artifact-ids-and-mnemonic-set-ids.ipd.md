@@ -1,32 +1,19 @@
+---
+id: 021qqd
+status: to-review
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/021qqd.jsonl; use `aw show 021qqd`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Coordinate human-scannable artifact IDs and mnemonic set IDs
-
-- Date: 2026-11-27
-- Kind: orchestrator
-- Concern: Coordinate the phased transition from six-character base36 artifact IDs and ID-shaped set IDs to human-scannable `MNCuVCu-CuVCuMN` artifact IDs and letter-first mnemonic set IDs without breaking any existing artifact, history log, or concurrent infrastructure cutover.
-- Scope: Orchestrate four sequential child plans (`k4c3jb`, `cjq541`, `k6s16e`, `1k9mzr`) implementing spec `2aqq1c` after `metastore` (`63ib9r`), `selectors` (`3xwbvs`), and `comphome` (`92ujfc`) have executed. Performs zero direct code or documentation edits itself.
-- Scope-Paths: .aw/records/plans/pending/20261127-artifact-ids-00-021qqd-coordinate-human-scannable-artifact-ids-and-mnemonic-set-ids.ipd.md
-- Item-Dependencies: executed:63ib9r, executed:3xwbvs, executed:92ujfc
-- From-Spec: 2aqq1c
-- Status: to-review
-- Coverage: pass
-- Coverage-Fingerprint: 29e3fb99b6429d85cce616168bdf0d389933d8124280aaea9a7e2c53e1595c4d
-- Coverage-Checked: 2026-11-28 by uri/its_direct/pt3-claude-opus-5.5-1m-us
-- Short-Description: Orchestrate dual-format MNCuVCu-CuVCuMN artifact IDs, mnemonic set IDs, and opt-in repository rollout
-- Work-Kind: feature
-- Priority: medium
-- Set: artifact-ids
-- Order: 0
-- Highest E allocated: 04
-- Author: antigravity
-- Id: 021qqd
 
 > Write and proofread this plan per the technical writing standard, `.aw/system/workflows/technical-writing/technical-writing.md` (`.agents/workflows/technical-writing/technical-writing.md` in a legacy-layout install), including requirement 12 (diagrams).
 
-## Workflow history
+## Concern
 
-- 2026-11-28 to-review (aw set): status set to to-review
-- 2026-11-28 coverage pass (aw oc run): fingerprint 29e3fb99b642, model uri/its_direct/pt3-claude-opus-5.5-1m-us
-- 2026-11-28 draft (antigravity): created and populated child coordination table for spec `2aqq1c`.
+Coordinate the phased transition from six-character base36 artifact IDs and ID-shaped set IDs to human-scannable `MNCuVCu-CuVCuMN` artifact IDs and letter-first mnemonic set IDs without breaking any existing artifact, history log, or concurrent infrastructure cutover.
+
+## Scope
+
+Orchestrate four sequential child plans (`k4c3jb`, `cjq541`, `k6s16e`, `1k9mzr`) implementing spec `2aqq1c` after `metastore` (`63ib9r`), `selectors` (`3xwbvs`), and `comphome` (`92ujfc`) have executed. Performs zero direct code or documentation edits itself.
 
 ## Goal
 

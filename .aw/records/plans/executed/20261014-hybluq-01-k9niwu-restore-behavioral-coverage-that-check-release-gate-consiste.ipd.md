@@ -1,30 +1,17 @@
+---
+id: k9niwu
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/k9niwu.jsonl; use `aw show k9niwu`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Restore behavioral coverage that check_release_gate_consistency reports zero findings for a gated carrier under an ungated item
 
-- Date: 2026-10-14
-- Kind: child
-- Concern: `check_engine.check_release_gate_consistency` Rule 2 (`check.from-backlog-gate-mismatch`) is deliberately ONE-WAY: a LIVE gated carrier (plan or spec) whose `From-Backlog` item carries NO `- Blocks-Release:` must produce ZERO findings (maintainer ruling on `qmgn12` OQ-03, 2026-09-12). The only test asserting that direction, the "a GATED carrier under an UNGATED item" row of `test_the_mismatch_rule_fires_only_for_a_live_carrier`, was deleted with `tests/test_bug_gate_check.py` in `19313eed` (`ev7t1w` site S-07, RETIRE-UNGUARDED), so a refactor making the rule symmetric would now go undetected.
-- Scope: Add one new behavioral test module that builds isolated tmp repos and calls `check_engine.check_release_gate_consistency` directly, asserting zero `check.from-backlog-gate-mismatch` findings for a live gated plan carrier and a live gated spec carrier under an ungated item, plus anti-vacuity rows proving the rule still fires for a gated item with a live ungated or differently-gated carrier on the same fixture shape; then update the stale "no live guard currently asserts this directly" remark in the `check_release_gate_consistency` docstring to name the new module.
-- Scope-Paths: tests/test_release_gate_one_way_mismatch.py, agent_workflows/check_engine.py
-- Item-Dependencies: none
-- Status: executed
-- Readiness: go-pending-approval
-- Work-Kind: chore
-- Priority: low
-- From-Backlog: hybluq
-- Set: hybluq
-- Order: 1
-- Highest E allocated: 03
-- Author: opencode
-- Id: k9niwu
+## Concern
 
-## Workflow history
-- 2026-10-16 executed (aw agy run model=Gemini-3.8-Flash-High): aw agy run self-finalize: k9niwu verified (set hybluq, attempt 1).
-- 2026-10-15 approved (aw set): status set to approved
-- 2026-10-15 reviewed (aw set): plan-review applied revisions
+`check_engine.check_release_gate_consistency` Rule 2 (`check.from-backlog-gate-mismatch`) is deliberately ONE-WAY: a LIVE gated carrier (plan or spec) whose `From-Backlog` item carries NO `- Blocks-Release:` must produce ZERO findings (maintainer ruling on `qmgn12` OQ-03, 2026-09-12). The only test asserting that direction, the "a GATED carrier under an UNGATED item" row of `test_the_mismatch_rule_fires_only_for_a_live_carrier`, was deleted with `tests/test_bug_gate_check.py` in `19313eed` (`ev7t1w` site S-07, RETIRE-UNGUARDED), so a refactor making the rule symmetric would now go undetected.
 
-- 2026-10-15 /plan-review (opencode/its_direct/pt3-claude-opus-5.5-1m-us): APPROVE WITH REVISIONS APPLIED; PR-001, PR-002, PR-003
-- 2026-10-14 draft (opencode): created.
-- 2026-10-14 to-review (opencode): authored from backlog hybluq; review-ready.
+## Scope
+
+Add one new behavioral test module that builds isolated tmp repos and calls `check_engine.check_release_gate_consistency` directly, asserting zero `check.from-backlog-gate-mismatch` findings for a live gated plan carrier and a live gated spec carrier under an ungated item, plus anti-vacuity rows proving the rule still fires for a gated item with a live ungated or differently-gated carrier on the same fixture shape; then update the stale "no live guard currently asserts this directly" remark in the `check_release_gate_consistency` docstring to name the new module.
 
 ## Goal
 

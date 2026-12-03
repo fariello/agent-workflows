@@ -1,11 +1,9 @@
+---
+subject: k81fqx
+subject_type: ipd
+---
+<!-- aw-managed: review metadata lives in .aw/records/meta/k81fqx.jsonl; use aw show k81fqx; agents read .aw/AGENT_QUICKSTART.md -->
 # Review findings: plan k81fqx
-
-- Subject-Id: k81fqx
-- Subject-Type: ipd
-- Reviewed-At: 2026-10-13
-- Reviewer: opencode/its_direct/pt3-claude-opus-5.5-1m-us
-- Verdict: APPROVE WITH REVISIONS APPLIED
-- Findings: PR-001 (MEDIUM, fixed), PR-002 (MEDIUM, fixed), PR-003 (MEDIUM, fixed)
 
 ## Round 1
 

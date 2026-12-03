@@ -1,14 +1,22 @@
+---
+id: ge2a5r
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/ge2a5r.jsonl; use `aw show ge2a5r`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Assess documentation - bring ARCHITECTURE.md and contributor docs current with D31-D37
 
-- Date: 2026-07-04
-- Concern: documentation
-- Scope: whole repository documentation (root docs + the manifest/prose that documents
-  usage). Emphasis fell on ARCHITECTURE.md, which drifted most.
-- Status: EXECUTED 2026-07-04 (approved after plan-review). All 7 steps applied and validated.
-- Author: assess/documentation harness
-- Id: ge2a5r
-- Set: assess-documentation (assess documentation)
-- Order: 0
+## Concern
+
+documentation
+
+## Scope
+
+whole repository documentation (root docs + the manifest/prose that documents
+usage). Emphasis fell on ARCHITECTURE.md, which drifted most.
+
+## Status-Note
+
+2026-07-04 (approved after plan-review). All 7 steps applied and validated.
 
 ## Goal
 

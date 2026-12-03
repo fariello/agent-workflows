@@ -1,29 +1,17 @@
+---
+id: 3nczai
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/3nczai.jsonl; use `aw show 3nczai`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Derive the private-target install commit expectation instead of hard-coding a file count
 
-- Date: 2026-10-17
-- Kind: child
-- Concern: `tests/test_clean_target_config_home.py` method `test_case_l_tracked_install_still_writes_target` asserts a literal file count (`self.assertIn("358 files changed", tail)`) on the commit a `private-target -y` install makes. The count is the size of the shipped payload, so every added or removed workflow asset breaks the test with no behavior change. It has already been bumped once (commit a75488af5 changed "357" to "358"), backlog `6i9viq` and the duplicate backlog `ioegmo` were both filed for the same breakage, and it will recur on the next payload change.
-- Scope: IN: the literal count assertion in `test_case_l_tracked_install_still_writes_target` was ALREADY replaced, outside this plan, by commit 84cba788c ("fix(ci): derive test_case_l expectation ..."), with exactly the derived assertions this plan specified (install commit path set equals tracked installed path set, non-empty, contains `AGENTS.md` and `.aw/.gitignore`, clean `git status --porcelain`). This plan therefore (1) confirms the landed assertions match the specification and pass, and (2) performs the sensitivity proof that commit did not record (a deliberately partial commit and a stray untracked file each make the test fail), so the release-gated backlog item `6i9viq` closes on verified evidence. OUT: any further edit to the test (unless E-01 finds a divergence), any change to the installer, the payload, or other test cases; closing backlog `ioegmo` or its plan `im4afa` (a separate item; noted below).
-- Scope-Paths: tests/test_clean_target_config_home.py
-- Item-Dependencies: none
-- Status: executed
-- Readiness: go-pending-approval
-- Work-Kind: bug
-- Priority: medium
-- From-Backlog: 6i9viq
-- Blocks-Release: next
-- Set: 6i9viq
-- Order: 1
-- Highest E allocated: 02
-- Author: opencode
-- Id: 3nczai
+## Concern
 
-## Workflow history
-- 2026-10-17 executed (aw agy run model=Gemini-3.8-Flash-High): aw agy run self-finalize: 3nczai verified (set 6i9viq, attempt 1).
-- 2026-10-17 approved (aw set): status set to approved
-- 2026-10-17 reviewed (aw set): /plan-review (opencode/its_direct/pt3-claude-opus-5.5-1m-us): APPROVE WITH REVISIONS APPLIED; PR-001..PR-004 fixed
-- 2026-10-17 draft (opencode): created.
-- 2026-10-17 to-review (opencode): authored review-ready from backlog 6i9viq.
+`tests/test_clean_target_config_home.py` method `test_case_l_tracked_install_still_writes_target` asserts a literal file count (`self.assertIn("358 files changed", tail)`) on the commit a `private-target -y` install makes. The count is the size of the shipped payload, so every added or removed workflow asset breaks the test with no behavior change. It has already been bumped once (commit a75488af5 changed "357" to "358"), backlog `6i9viq` and the duplicate backlog `ioegmo` were both filed for the same breakage, and it will recur on the next payload change.
+
+## Scope
+
+IN: the literal count assertion in `test_case_l_tracked_install_still_writes_target` was ALREADY replaced, outside this plan, by commit 84cba788c ("fix(ci): derive test_case_l expectation ..."), with exactly the derived assertions this plan specified (install commit path set equals tracked installed path set, non-empty, contains `AGENTS.md` and `.aw/.gitignore`, clean `git status --porcelain`). This plan therefore (1) confirms the landed assertions match the specification and pass, and (2) performs the sensitivity proof that commit did not record (a deliberately partial commit and a stray untracked file each make the test fail), so the release-gated backlog item `6i9viq` closes on verified evidence. OUT: any further edit to the test (unless E-01 finds a divergence), any change to the installer, the payload, or other test cases; closing backlog `ioegmo` or its plan `im4afa` (a separate item; noted below).
 
 ## Goal
 

@@ -1,10 +1,9 @@
+---
+subject: mozn7l
+subject_type: ipd
+---
+<!-- aw-managed: review metadata lives in .aw/records/meta/mozn7l.jsonl; use aw show mozn7l; agents read .aw/AGENT_QUICKSTART.md -->
 # Review findings: ipd mozn7l
-
-- Subject-Id: mozn7l
-- Subject-Type: ipd
-- Reviewed-At: 2026-12-03
-- Reviewer: antigravity/gemini
-- Verdict: APPROVE WITH REVISIONS APPLIED
 
 ## Round 1
 

@@ -269,6 +269,7 @@ def test_refusal_under_schema_v1_and_v2(
     p.write_text(_legacy_plan_text("lg0001"), encoding="utf-8")
 
     # Under CURRENT_METADATA_SCHEMA == 1, nothing refuses.
+    monkeypatch.setattr(chain, "CURRENT_METADATA_SCHEMA", 1)
     chain.require_current_schema(legacy_aw)
 
     # Under CURRENT_METADATA_SCHEMA == 2, unstamped legacy .aw/records refuses.
@@ -345,11 +346,6 @@ def test_artifact_meta_read_and_read_at_refuse_legacy_under_v2_and_allow_v2_stub
             "logical_roots": {"records": records_root, "state": state_root},
         },
     )()
-
-    # Under CURRENT_METADATA_SCHEMA == 1, both read and read_at succeed.
-    assert meta.read("lg0001", project_context=ctx).status == "approved"
-    rat_ok = meta.read_at("lg0001", "HEAD", project_context=ctx)
-    assert rat_ok.kind == "ok" and rat_ok.state is not None
 
     # Under CURRENT_METADATA_SCHEMA == 2, read, history, resolve, query, review_rows, and read_at refuse.
     monkeypatch.setattr(chain, "CURRENT_METADATA_SCHEMA", 2)

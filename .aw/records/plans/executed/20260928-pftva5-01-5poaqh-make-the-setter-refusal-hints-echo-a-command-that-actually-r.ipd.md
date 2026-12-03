@@ -1,31 +1,17 @@
+---
+id: 5poaqh
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/5poaqh.jsonl; use `aw show 5poaqh`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Make the setter refusal hints echo a command that actually reproduces the caller's request
 
-- Date: 2026-09-28
-- Kind: child
-- Concern: Every refusal hint on the `aw set` family builds its suggested retry command from `raw_args` alone, so it DROPS every flag the caller passed and REWRITES the invoked verb as the untyped `aw set`. A caller who copy-pastes the hint performs a different transition from the one they asked for, and on a cross-type setid the hint is not merely under-specified but REFUSES.
-- Scope: Introduce one shared, echo-safe retry-command builder in `status_set` that reconstructs the INVOKED VERB from the parsed namespace's routing dest and appends the caller's DECLARED flags from that same namespace; route all three hint sites in `status_set` through it (the confirmation refusal, the terminal-reopen override hint, and the missing-`--actor` hint); replace the missing-`--actor` hint's `repr()` quoting with `shlex.quote`; deliberately OMIT `--dir` from the echo because echoing it crashes the `--agent` renderer; and pin all of it with behavioral tests that assert the emitted command is both runnable and equivalent to the caller's request.
-- Scope-Paths: agent_workflows/status_set.py, tests/test_status_set.py
-- Item-Dependencies: none
-- Status: executed
-- Readiness: go-pending-approval
-- Work-Kind: bug
-- Priority: medium
-- From-Backlog: pftva5
-- Blocks-Release: next
-- Set: pftva5
-- Order: 1
-- Highest E allocated: 06
-- Author: opencode model=its_direct/pt3-claude-opus-5-1m-us
-- Id: 5poaqh
+## Concern
 
-## Workflow history
-- 2026-10-03 executed (antigravity): Make setter refusal hints echo command that reproduces caller request [Scope reconciliation - out-of-scope .aw/records/backlog/open/20260930-auf552-01-auf552-backlog-and-status-set-history-dates-desync-across.backlog.md: filed defect for backlog and status-set history date desync across UTC midnight] [Scope attribution - 29 changed path(s) OUTSIDE Scope-Paths were DISREGARDED as not attributable to this execution (evidence: run-record-exact), so no --scope-reason was demanded for them: .aw/records/backlog/done/20260921-19lmbe-01-19lmbe-backlog-set-status-ignores-dry-run.backlog.md, .aw/records/backlog/graduated/20260922-runverdict-01-ildjse-wire-run-state-machine-into-the-host-runners.backlog.md, .aw/records/backlog/graduated/20260929-denypush-01-sv9ce4-host-granular-network-filtering.backlog.md, .aw/records/backlog/graduated/20260929-fcnz1r-01-fcnz1r-unify-backlog-set-dispatch-paths.backlog.md, .aw/records/backlog/graduated/20260930-dirsilent-01-rgl2d4-silent-resolver-callers-under-report.backlog.md (... and 24 more; see disregarded_no_evidence_paths in the finalize evidence)]
-- 2026-09-30 approved (aw set): status set to approved
-- 2026-09-29 reviewed (opencode model=its_direct/pt3-claude-opus-5-1m-us): /plan-review: APPROVE WITH REVISIONS APPLIED; PR-001..PR-006 all fixed
+Every refusal hint on the `aw set` family builds its suggested retry command from `raw_args` alone, so it DROPS every flag the caller passed and REWRITES the invoked verb as the untyped `aw set`. A caller who copy-pastes the hint performs a different transition from the one they asked for, and on a cross-type setid the hint is not merely under-specified but REFUSES.
 
-- 2026-09-29 /plan-review (opencode model=its_direct/pt3-claude-opus-5-1m-us): APPROVE WITH REVISIONS APPLIED; PR-001, PR-002, PR-003, PR-004, PR-005, PR-006. Revisions committed here; the `- Status: reviewed` transition is applied immediately after through `aw ipd set reviewed 5poaqh`, which is why this line precedes it. Reviewed at HEAD `9504c522`. `aw ipd lint --phase author` reported `conforming` before review. ALL SIXTEEN authored findings were independently re-measured and ALL SIXTEEN REPRODUCE, including F-04's anonymous terminal-reopen history line, F-05's `shlex.split`-raising `repr()` hint, F-07's `--agent` `ValueError`, F-09's five routing dests, F-13's differing `--message` defaults, and F-15's three test baselines (`3246 passed, 2 skipped`; `95 passed`; `79 passed`). SIX findings were raised and all six FIXED in place. TWO WOULD EACH HAVE SHIPPED AN UNRUNNABLE COMMAND: PR-001/F-17, that `-m` is not declared on `aw specs set` or `aw backlog set` so the prescribed `--message/-m` echo exits 2 with `unrecognized arguments: -m` on two of the four reconstructed verbs (the same failure mode the plan's own F-06 names for `--priority`, arriving by a different door); and PR-002/F-19, that the agent-record home-path validator keys on the VALUE not the flag name, so E-02's echo list including `--evidence` and `--gate-dir` would have reintroduced the exact `ValueError` OQ-01 was resolved to prevent, on a reachable `aw backlog set` path. PR-003/F-18 corrected an UNSATISFIABLE acceptance bar (V-05 demanded `bash -c` exit 0 from a hint whose deliberate `<agent/model>` placeholder is a bash redirect, so a correct implementation reaches exit 1). PR-004/F-20 records a pre-existing `--agent` crash on an absolute-path SELECTOR that this plan does not close, bounding what E-06(g) may claim. PR-005 added the missing scope fence and the conditional finalize-ownership statement to the gate. PR-006 added E-06(h) and OQ-05. No production file or test was modified by this review; every measurement was a read or an in-process probe against fixtures under a gitignored `tmp/` path, removed afterwards.
-- 2026-09-28 to-review (opencode model=its_direct/pt3-claude-opus-5-1m-us): authored from backlog item `pftva5`, graduating it. Every claim below was re-measured at HEAD `bbb3a7a0` in this lane worktree against purpose-built fixture repositories under `tmp/` (gitignored). The item's core defect REPRODUCES EXACTLY. FIVE things the item did not know are recorded here because each changes the shape of the fix. FIRST, the item's stated motive is STALE: it says plan `4bc1nd` extended the refusal to every flagless caller, but the maintainer REVERTED that in `fcf76812` (2026-09-27), so the confirmation refusal is once again reachable only by an `--agent`/`--json` caller. The defect survives the revert; its blast radius does not. SECOND, there are THREE hint sites carrying this defect, not one. THIRD, one of them quotes with `repr()`, which emits a Python escape that bash CANNOT PARSE, so that hint is not merely wrong but unrunnable. FOURTH, the item's suggested fix, echoing the flags onto the printed command, produces an UNPARSEABLE command for three real flags, because the untyped `aw set` does not declare `--priority`, `--work-kind` or `--from-backlog` at all; reconstructing the VERB is therefore not optional polish but a prerequisite for echoing flags at all. FIFTH, and decisively for the echo-safety question the item asks to be decided explicitly, echoing `--dir` VERBATIM raises `ValueError` inside the `--agent` renderer, because `to_agent_record` calls `assert_valid_agent_record` and the schema rejects a home path in the `next` field.
-- 2026-09-28 draft (opencode model=its_direct/pt3-claude-opus-5-1m-us): created.
+## Scope
+
+Introduce one shared, echo-safe retry-command builder in `status_set` that reconstructs the INVOKED VERB from the parsed namespace's routing dest and appends the caller's DECLARED flags from that same namespace; route all three hint sites in `status_set` through it (the confirmation refusal, the terminal-reopen override hint, and the missing-`--actor` hint); replace the missing-`--actor` hint's `repr()` quoting with `shlex.quote`; deliberately OMIT `--dir` from the echo because echoing it crashes the `--agent` renderer; and pin all of it with behavioral tests that assert the emitted command is both runnable and equivalent to the caller's request.
 
 ## Goal
 

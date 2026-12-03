@@ -1,10 +1,9 @@
+---
+subject: 63h054
+subject_type: ipd
+---
+<!-- aw-managed: review metadata lives in .aw/records/meta/63h054.jsonl; use aw show 63h054; agents read .aw/AGENT_QUICKSTART.md -->
 # Review: Stop inferring workflow-history order from line position in the lifecycle-transition check
-
-- Subject-Id: 63h054
-- Subject-Type: ipd
-- Reviewed-At: 2026-09-25
-- Reviewer: opencode its_direct/pt3-claude-opus-5-1m-us
-- Verdict: APPROVE WITH REVISIONS APPLIED
 
 ## Round 1
 

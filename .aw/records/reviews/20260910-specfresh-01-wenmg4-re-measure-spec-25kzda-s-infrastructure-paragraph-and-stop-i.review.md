@@ -1,11 +1,13 @@
+---
+subject: wenmg4
+subject_type: ipd
+---
+<!-- aw-managed: review metadata lives in .aw/records/meta/wenmg4.jsonl; use aw show wenmg4; agents read .aw/AGENT_QUICKSTART.md -->
 # Review: re-measure spec 25kzda's infrastructure paragraph and stop it going stale a third time, child wenmg4 (Set specfresh)
 
-- Subject-Id: wenmg4
-- Subject-Type: ipd
-- Reviewed-At: 2026-09-10
-- Reviewer: opencode its_direct/pt3-claude-opus-5-1m-us
-- Verdict: APPROVE WITH REVISIONS APPLIED
-- Readiness: go-pending-approval
+## Readiness
+
+go-pending-approval
 
 ## Round 1
 

@@ -50,57 +50,35 @@ class GraduationForwardLinksTests(unittest.TestCase):
         plans as forward artifacts, and human output does NOT contain 'Proceed' and DOES
         name 'fwdset'.
         """
-        b_file = (
-            self.root
-            / ".aw"
-            / "records"
-            / "backlog"
-            / "graduated"
-            / "20260927-fwdonly-01-fwd001-item.backlog.md"
+        rb = RecordBuilder(self.root)
+        rb.backlog(
+            id6="fwd001",
+            set="fwdonly",
+            order=1,
+            when="2026-09-27",
+            slug="item",
+            status="graduated",
+            graduated_to="fwdset",
         )
-        b_file.write_text(
-            RecordBuilder().backlog(
-                id6="fwd001", status="graduated", graduated_to="fwdset", text_only=True
-            ),
-            encoding="utf-8",
+        rb.plan(
+            title="First",
+            id6="plan01",
+            set="fwdset",
+            order=1,
+            when="2026-09-27",
+            slug="first",
+            status="draft",
+            disposition="pending",
         )
-        p1 = (
-            self.root
-            / ".aw"
-            / "records"
-            / "plans"
-            / "pending"
-            / "20260927-fwdset-01-plan01-first.ipd.md"
-        )
-        p1.write_text(
-            RecordBuilder().plan(
-                title="First",
-                id6="plan01",
-                set="fwdset (First)",
-                order=1,
-                raw_fields={"Status": "pending"},
-                text_only=True,
-            ),
-            encoding="utf-8",
-        )
-        p2 = (
-            self.root
-            / ".aw"
-            / "records"
-            / "plans"
-            / "pending"
-            / "20260927-fwdset-02-plan02-second.ipd.md"
-        )
-        p2.write_text(
-            RecordBuilder().plan(
-                title="Second",
-                id6="plan02",
-                set="fwdset (Second)",
-                order=2,
-                raw_fields={"Status": "pending"},
-                text_only=True,
-            ),
-            encoding="utf-8",
+        rb.plan(
+            title="Second",
+            id6="plan02",
+            set="fwdset",
+            order=2,
+            when="2026-09-27",
+            slug="second",
+            status="draft",
+            disposition="pending",
         )
 
         cluster = check_engine.graduation_cluster(self.root, "fwd001")
@@ -123,37 +101,25 @@ class GraduationForwardLinksTests(unittest.TestCase):
 
         Reverse artifacts as before, forward empty, output unchanged in shape.
         """
-        b_file = (
-            self.root
-            / ".aw"
-            / "records"
-            / "backlog"
-            / "graduated"
-            / "20260927-revonly-01-rev001-item.backlog.md"
+        rb = RecordBuilder(self.root)
+        rb.backlog(
+            id6="rev001",
+            set="revonly",
+            order=1,
+            when="2026-09-27",
+            slug="item",
+            status="graduated",
         )
-        b_file.write_text(
-            RecordBuilder().backlog(id6="rev001", status="graduated", text_only=True),
-            encoding="utf-8",
-        )
-        p_file = (
-            self.root
-            / ".aw"
-            / "records"
-            / "plans"
-            / "pending"
-            / "20260927-revset-01-plan03-rev.ipd.md"
-        )
-        p_file.write_text(
-            RecordBuilder().plan(
-                title="Rev",
-                id6="plan03",
-                set="revset",
-                order=1,
-                from_backlog="rev001",
-                raw_fields={"Status": "pending"},
-                text_only=True,
-            ),
-            encoding="utf-8",
+        rb.plan(
+            title="Rev",
+            id6="plan03",
+            set="revset",
+            order=1,
+            when="2026-09-27",
+            slug="rev",
+            status="draft",
+            disposition="pending",
+            from_backlog="rev001",
         )
 
         cluster = check_engine.graduation_cluster(self.root, "rev001")
@@ -177,39 +143,26 @@ class GraduationForwardLinksTests(unittest.TestCase):
         bothset carrying From-Backlog: <source>. The plan appears in BOTH artifacts and
         forward_artifacts, and set(cluster.setids) == set(cluster.forward_setids).
         """
-        b_file = (
-            self.root
-            / ".aw"
-            / "records"
-            / "backlog"
-            / "graduated"
-            / "20260927-both-01-bth001-item.backlog.md"
+        rb = RecordBuilder(self.root)
+        rb.backlog(
+            id6="bth001",
+            set="both",
+            order=1,
+            when="2026-09-27",
+            slug="item",
+            status="graduated",
+            graduated_to="bothset",
         )
-        b_file.write_text(
-            RecordBuilder().backlog(
-                id6="bth001", status="graduated", graduated_to="bothset", text_only=True
-            ),
-            encoding="utf-8",
-        )
-        p_file = (
-            self.root
-            / ".aw"
-            / "records"
-            / "plans"
-            / "pending"
-            / "20260927-bothset-01-plan04-both.ipd.md"
-        )
-        p_file.write_text(
-            RecordBuilder().plan(
-                title="Both",
-                id6="plan04",
-                set="bothset",
-                order=1,
-                from_backlog="bth001",
-                raw_fields={"Status": "pending"},
-                text_only=True,
-            ),
-            encoding="utf-8",
+        rb.plan(
+            title="Both",
+            id6="plan04",
+            set="bothset",
+            order=1,
+            when="2026-09-27",
+            slug="both",
+            status="draft",
+            disposition="pending",
+            from_backlog="bth001",
         )
 
         cluster = check_engine.graduation_cluster(self.root, "bth001")
@@ -226,42 +179,26 @@ class GraduationForwardLinksTests(unittest.TestCase):
         and printed as naming no plan Set, and check_graduated_to on the same fixture reports
         check.graduated-to-dangling.
         """
-        b_file = (
-            self.root
-            / ".aw"
-            / "records"
-            / "backlog"
-            / "graduated"
-            / "20260927-dangle-01-dng001-item.backlog.md"
-        )
-        b_file.write_text(
-            RecordBuilder().backlog(
-                id6="dng001",
-                status="graduated",
-                graduated_to="nosuchset",
-                text_only=True,
-            ),
-            encoding="utf-8",
+        rb = RecordBuilder(self.root)
+        rb.backlog(
+            id6="dng001",
+            set="dangle",
+            order=1,
+            when="2026-09-27",
+            slug="item",
+            status="graduated",
+            graduated_to="nosuchset",
         )
         # Create at least one valid plan so the corpus is not considered empty by check_graduated_to
-        p_file = (
-            self.root
-            / ".aw"
-            / "records"
-            / "plans"
-            / "pending"
-            / "20260927-restr-01-plan05-other.ipd.md"
-        )
-        p_file.write_text(
-            RecordBuilder().plan(
-                title="Other",
-                id6="plan05",
-                set="realset",
-                order=1,
-                raw_fields={"Status": "pending"},
-                text_only=True,
-            ),
-            encoding="utf-8",
+        rb.plan(
+            title="Other",
+            id6="plan05",
+            set="realset",
+            order=1,
+            when="2026-09-27",
+            slug="other",
+            status="draft",
+            disposition="pending",
         )
 
         cluster = check_engine.graduation_cluster(self.root, "dng001")
@@ -284,57 +221,37 @@ class GraduationForwardLinksTests(unittest.TestCase):
         plans, including one in executed/, and check_graduated_to does NOT flag a link to a Set
         whose only plan is executed.
         """
-        p1 = (
-            self.root
-            / ".aw"
-            / "records"
-            / "plans"
-            / "pending"
-            / "20260927-setone-01-plan10-live.ipd.md"
+        rb = RecordBuilder(self.root)
+        rb.plan(
+            title="Live",
+            id6="plan10",
+            set="setone",
+            order=1,
+            when="2026-09-27",
+            slug="live",
+            status="draft",
+            disposition="pending",
         )
-        p1.write_text(
-            RecordBuilder().plan(
-                title="Live",
-                id6="plan10",
-                set="setone",
-                order=1,
-                raw_fields={"Status": "pending"},
-                text_only=True,
-            ),
-            encoding="utf-8",
+        rb.plan(
+            title="Exec",
+            id6="plan11",
+            status="executed",
+            disposition="executed",
+            set="execset",
+            order=1,
+            when="2026-09-27",
+            slug="done",
+            approval="2026-09-27, human: approved",
+            readiness="go-pending-approval",
         )
-        p2 = (
-            self.root
-            / ".aw"
-            / "records"
-            / "plans"
-            / "executed"
-            / "20260927-execset-01-plan11-done.ipd.md"
-        )
-        p2.write_text(
-            RecordBuilder().plan(
-                title="Exec",
-                id6="plan11",
-                status="executed",
-                set="execset",
-                order=1,
-                text_only=True,
-            ),
-            encoding="utf-8",
-        )
-        b_file = (
-            self.root
-            / ".aw"
-            / "records"
-            / "backlog"
-            / "graduated"
-            / "20260927-swp-01-swp001-item.backlog.md"
-        )
-        b_file.write_text(
-            RecordBuilder().backlog(
-                id6="swp001", status="graduated", graduated_to="execset", text_only=True
-            ),
-            encoding="utf-8",
+        rb.backlog(
+            id6="swp001",
+            set="swp",
+            order=1,
+            when="2026-09-27",
+            slug="item",
+            status="graduated",
+            graduated_to="execset",
         )
 
         index = check_engine.build_plan_setid_index(self.root)
@@ -345,18 +262,13 @@ class GraduationForwardLinksTests(unittest.TestCase):
 
     def test_case_6_no_source_at_all(self) -> None:
         """(6) No source at all: 'nothing yet ... Proceed.' still printed (affirmative zero answer)."""
-        b_file = (
-            self.root
-            / ".aw"
-            / "records"
-            / "backlog"
-            / "graduated"
-            / "20260927-none-01-none01-item.backlog.md"
-        )
-        b_file.parent.mkdir(parents=True, exist_ok=True)
-        b_file.write_text(
-            RecordBuilder().backlog(id6="none01", status="graduated", text_only=True),
-            encoding="utf-8",
+        RecordBuilder(self.root).backlog(
+            id6="none01",
+            set="none",
+            order=1,
+            when="2026-09-27",
+            slug="item",
+            status="graduated",
         )
 
         cluster = check_engine.graduation_cluster(self.root, "none01")
@@ -377,38 +289,25 @@ class GraduationForwardLinksTests(unittest.TestCase):
 
         and the compacted item startswith 'graduation-forward:' AND contains the setid.
         """
-        b_file = (
-            self.root
-            / ".aw"
-            / "records"
-            / "backlog"
-            / "graduated"
-            / "20260927-agnt-01-agnt01-item.backlog.md"
+        rb = RecordBuilder(self.root)
+        rb.backlog(
+            id6="agnt01",
+            set="agnt",
+            order=1,
+            when="2026-09-27",
+            slug="item",
+            status="graduated",
+            graduated_to="fwdset",
         )
-        b_file.write_text(
-            RecordBuilder().backlog(
-                id6="agnt01", status="graduated", graduated_to="fwdset", text_only=True
-            ),
-            encoding="utf-8",
-        )
-        p_file = (
-            self.root
-            / ".aw"
-            / "records"
-            / "plans"
-            / "pending"
-            / "20260927-fwdset-01-plan20-p.ipd.md"
-        )
-        p_file.write_text(
-            RecordBuilder().plan(
-                title="P",
-                id6="plan20",
-                set="fwdset",
-                order=1,
-                raw_fields={"Status": "pending"},
-                text_only=True,
-            ),
-            encoding="utf-8",
+        rb.plan(
+            title="P",
+            id6="plan20",
+            set="fwdset",
+            order=1,
+            when="2026-09-27",
+            slug="p",
+            status="draft",
+            disposition="pending",
         )
 
         rc, out, _ = _capture_cli(
@@ -441,42 +340,27 @@ class GraduationForwardLinksTests(unittest.TestCase):
         a plan in specset, asserting its forward links resolve. Driven BOTH with
         source_kind=None and with source_kind="spec".
         """
-        s_file = (
-            self.root
-            / ".aw"
-            / "records"
-            / "specs"
-            / "approved"
-            / "20260927-spec01-01-spec01-universal.spec.md"
+        rb = RecordBuilder(self.root)
+        spec_path = rb.spec(
+            title="Spec",
+            id6="spec01",
+            set="spec01",
+            order=1,
+            when="2026-09-27",
+            slug="universal",
+            status="approved",
+            graduated_to="specset",
         )
-        s_file.write_text(
-            RecordBuilder().spec(
-                title="Spec",
-                id6="spec01",
-                status="approved",
-                raw_fields={"Graduated-To": "specset"},
-                text_only=True,
-            ),
-            encoding="utf-8",
-        )
-        p_file = (
-            self.root
-            / ".aw"
-            / "records"
-            / "plans"
-            / "pending"
-            / "20260927-specset-01-plan30-specplan.ipd.md"
-        )
-        p_file.write_text(
-            RecordBuilder().plan(
-                title="Specplan",
-                id6="plan30",
-                set="specset",
-                order=1,
-                raw_fields={"Status": "pending"},
-                text_only=True,
-            ),
-            encoding="utf-8",
+        assert isinstance(spec_path, Path)
+        rb.plan(
+            title="Specplan",
+            id6="plan30",
+            set="specset",
+            order=1,
+            when="2026-09-27",
+            slug="specplan",
+            status="draft",
+            disposition="pending",
         )
 
         # Drive with source_kind=None

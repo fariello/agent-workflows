@@ -1,24 +1,17 @@
+---
+id: jb6vys
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/jb6vys.jsonl; use `aw show jb6vys`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Rotate sessions after max items per session to prevent context bloat and timeouts
 
-- Date: 2026-08-30
-- Kind: child
-- Concern: Non-isolated turns (such as plan reviews) within the same Set currently share an unbounded single session, leading to context window explosion (e.g. 280k tokens) and upstream API timeouts on large review batches.
-- Scope: Implement `--max-items-per-session <N>` (default 4) across `agent_workflows/oc_runipd.py` and `agent_workflows/agy_runipd.py`, tracking per-session turn counts in state, rotating to a fresh session when the threshold is reached, and adding comprehensive regression tests.
-- Scope-Paths: agent_workflows/oc_runipd.py, agent_workflows/agy_runipd.py, tests/test_session_rotation.py, tests/test_oc_runipd.py
-- Item-Dependencies: none
-- Status: executed
-- Set: sessrot
-- Order: 1
-- Highest E allocated: 04
-- Author: antigravity
-- Id: jb6vys
+## Concern
 
-## Workflow history
-- 2026-08-30 executed (antigravity): Implemented and verified --max-items-per-session (default 4) for oc and agy [Scope reconciliation - in-scope-unmodified agent_workflows/agy_runipd.py: acknowledged; in-scope-unmodified agent_workflows/oc_runipd.py: acknowledged; in-scope-unmodified tests/test_oc_runipd.py: acknowledged; in-scope-unmodified tests/test_session_rotation.py: acknowledged]
+Non-isolated turns (such as plan reviews) within the same Set currently share an unbounded single session, leading to context window explosion (e.g. 280k tokens) and upstream API timeouts on large review batches.
 
-- 2026-08-30 draft (antigravity): created.
-- 2026-08-30 to-review (antigravity): authored with 4-item default turn limit and symmetric driver support.
-- 2026-08-30 approved (antigravity): human approval attested per user directive.
+## Scope
+
+Implement `--max-items-per-session <N>` (default 4) across `agent_workflows/oc_runipd.py` and `agent_workflows/agy_runipd.py`, tracking per-session turn counts in state, rotating to a fresh session when the threshold is reached, and adding comprehensive regression tests.
 
 ## Goal
 

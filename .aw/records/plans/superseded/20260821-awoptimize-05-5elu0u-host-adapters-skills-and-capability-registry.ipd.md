@@ -1,22 +1,19 @@
+---
+id: 5elu0u
+status: superseded
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/5elu0u.jsonl; use `aw show 5elu0u`; agents read .aw/AGENT_QUICKSTART.md -->
 RETIRED 2026-08-21: superseded by the awoptimize re-scope (right-sizing into smaller child IPDs; see the re-scope proposal and DECISIONS). This old Order is resplit into new Orders 10, 11.
 
 # IPD: Host Adapters Skills and Capability Registry
 
-- Date: 2026-08-21
-- Kind: child
-- Concern: Deliver canonical workflows through native host mechanisms without inventing unsupported commands or duplicating semantics.
-- Scope: Versioned capability evidence registry, probe harness upgrades, adapter generators and thin skill packages for Codex CLI, OpenCode, Kiro CLI, Gemini CLI, Claude Code, and repository `agy` integration; compatibility shims and focused tests. No live benchmark scoring.
-- Status: superseded
-- Set: awoptimize
-- Order: 5
-- Highest E allocated: 08
-- Author: Codex GPT-5.6 Sol
-- Id: 5elu0u
+## Concern
 
-## Workflow history
+Deliver canonical workflows through native host mechanisms without inventing unsupported commands or duplicating semantics.
 
-- 2026-08-21 draft (Codex GPT-5.6 Sol): created after comparing repository claims with current official host documentation.
-- 2026-08-21 /plan-review (opencode (its_direct/pt3-claude-opus-4.8-1m-us)): APPROVE WITH REVISIONS APPLIED; GO - PENDING HUMAN APPROVAL. Design is sound and honest: evidence-keyed capability registry replacing boolean claims, fail-closed 'unverified' default, positive-and-negative isolated host probes, thin generated skills with no runtime semantics in SKILL.md, and the agy fresh-verifier correction. Size assessment standard (correct). Both BLOCKING open questions resolved with the maintainer as SCOPING decisions that preserve the fail-closed probe gate: OQ-01 -> target OpenCode + Codex first via shared `.agents/skills/`, others deferred, nothing marked 'supported' without a live probe; OQ-02 -> installed `agy --version` is 1.1.17, recorded as the TENTATIVE target, still `unverified` until an isolated live probe on that exact version. The live host/agy probes are operator-run (maintainer pastes evidence); the executor generates adapters/skills for the scoped hosts and leaves probe cells unverified/pending. This Order sequences after Orders 01/03/04.
+## Scope
+
+Versioned capability evidence registry, probe harness upgrades, adapter generators and thin skill packages for Codex CLI, OpenCode, Kiro CLI, Gemini CLI, Claude Code, and repository `agy` integration; compatibility shims and focused tests. No live benchmark scoring.
 
 ## Goal
 

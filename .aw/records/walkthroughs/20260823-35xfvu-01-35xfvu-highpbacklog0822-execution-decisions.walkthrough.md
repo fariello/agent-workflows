@@ -1,3 +1,7 @@
+---
+id: 35xfvu
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/35xfvu.jsonl; use `aw show 35xfvu`; agents read .aw/AGENT_QUICKSTART.md -->
 # highpbacklog0822 Set — execution decision log
 
 Author: opencode (its_direct/pt3-claude-opus-4.8-1m-us)

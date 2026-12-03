@@ -1,30 +1,17 @@
+---
+id: mtdxiu
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/mtdxiu.jsonl; use `aw show mtdxiu`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Give research documents a companion directory that index, mv, set-assign, promote and archive carry along
 
-- Date: 2026-10-12
-- Kind: child
-- Concern: Backlog `bh1cy5` (research report `l6cbbb` defect D13, second half). The research tree has no convention for non-Markdown companions (CSV ledgers, a zip) of a research document. The observed workaround, a sibling directory `<report-stem>.data/`, is invisible to `aw research index`, is orphaned by `aw research mv` / `set-assign` (which rename only the `.md`), is left behind by `aw research promote` / `aw archive` (which move only the `.md`), and its files surface as `attention.missing-status` violations, so `aw attention` reports `valid: false`. A `.md` file placed inside it is additionally scanned as a malformed research document and makes `aw research index` exit 1.
-- Scope: IN: define the companion convention (a sibling directory `<doc-stem>.data/`, where `<doc-stem>` is the document's filename minus `.md`, so it carries the doc's `<id6>` and sorts beside it); one shared contract helper; every research `*.md` walk skips companion contents; `aw research index` lists a doc's companion in `INDEX.json` and `--check` flags an orphaned companion with a registered rule; `mv`/`set-assign` rename the companion with the doc and refuse a colliding destination; `promote`/`archive` move the companion with the doc; `aw attention` does not treat companion files as artifacts; README (template and this repo's copy), installer retired-hash census, spec amendment, CHANGELOG; behavior tests. OUT: an adopt verb for companions (`aw adopt` already covers the Markdown half per the backlog item; companion adoption was not requested); migrating any existing directory (none exists in this repo: `find .aw/records/research -type d -name '*.data'` prints nothing).
-- Scope-Paths: agent_workflows/research_contract.py, agent_workflows/selectors.py, agent_workflows/completion.py, agent_workflows/artifact_refs.py, agent_workflows/research_index.py, agent_workflows/research_refs.py, agent_workflows/research_archive.py, agent_workflows/research_cmd.py, agent_workflows/artifact_adopt.py, agent_workflows/attention.py, agent_workflows/check_engine.py, agent_workflows/engine.py, .aw/system/workflows/templates/agents-docs-research-README.md, .aw/records/research/README.md, .aw/records/specs/implemented/20260730-2152-01-agents-artifact-organization.spec.md, CHANGELOG.md, tests/test_research_companion.py, tests/test_installed_text_current.py
-- Scope-Exceeded: agent_workflows/cli.py (type-agnostic search walk over record_dirs must skip companion files E-10); agent_workflows/status_set.py (type-agnostic artifact walk must skip companion files E-10)
-- Item-Dependencies: none
-- Status: executed
-- Readiness: go-pending-approval
-- Work-Kind: feature
-- Priority: low
-- From-Backlog: bh1cy5
-- Set: rescomp
-- Order: 1
-- Highest E allocated: 10
-- Author: opencode/claude-opus-5.5
-- Id: mtdxiu
+## Concern
 
-## Workflow history
-- 2026-10-13 executed (aw agy run model=Gemini-3.8-Flash-High): aw agy run self-finalize: mtdxiu verified (set rescomp, attempt 1). [Scope reconciliation - out-of-scope agent_workflows/cli.py: type-agnostic search walk over record_dirs must skip companion files (E-10); out-of-scope agent_workflows/status_set.py: type-agnostic artifact walk must skip companion files (E-10); in-scope-unmodified tests/test_installed_text_current.py: declared-but-unmodified (auto-acknowledged by aw agy run)]
-- 2026-10-12 approved (aw set): status set to approved
-- 2026-10-12 reviewed (aw set): /plan-review (opencode model=its_direct/pt3-claude-opus-5.5-1m-us): APPROVE WITH REVISIONS APPLIED; PR-001..PR-005. Record: .aw/records/reviews/20261012-rescomp-01-mtdxiu-give-research-documents-a-companion-directory-that-index-mv.review.md Round 1
-- 2026-10-12 to-review (aw set): authored from backlog bh1cy5 after reproducing F-01..F-04 in a scratch target at HEAD ad4a07f9f
+Backlog `bh1cy5` (research report `l6cbbb` defect D13, second half). The research tree has no convention for non-Markdown companions (CSV ledgers, a zip) of a research document. The observed workaround, a sibling directory `<report-stem>.data/`, is invisible to `aw research index`, is orphaned by `aw research mv` / `set-assign` (which rename only the `.md`), is left behind by `aw research promote` / `aw archive` (which move only the `.md`), and its files surface as `attention.missing-status` violations, so `aw attention` reports `valid: false`. A `.md` file placed inside it is additionally scanned as a malformed research document and makes `aw research index` exit 1.
 
-- 2026-10-12 draft (opencode/claude-opus-5.5): created.
+## Scope
+
+IN: define the companion convention (a sibling directory `<doc-stem>.data/`, where `<doc-stem>` is the document's filename minus `.md`, so it carries the doc's `<id6>` and sorts beside it); one shared contract helper; every research `*.md` walk skips companion contents; `aw research index` lists a doc's companion in `INDEX.json` and `--check` flags an orphaned companion with a registered rule; `mv`/`set-assign` rename the companion with the doc and refuse a colliding destination; `promote`/`archive` move the companion with the doc; `aw attention` does not treat companion files as artifacts; README (template and this repo's copy), installer retired-hash census, spec amendment, CHANGELOG; behavior tests. OUT: an adopt verb for companions (`aw adopt` already covers the Markdown half per the backlog item; companion adoption was not requested); migrating any existing directory (none exists in this repo: `find .aw/records/research -type d -name '*.data'` prints nothing).
 
 ## Goal
 
@@ -84,7 +71,7 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
   - Expected outcome: both READMEs describe the convention; upgrading a target whose research README is the pre-edit template reports `[overwrite]` and installs the new text; a customized README is still `[preserved]`.
   - Execution state: performed
 
-- [x] E-08 Amend implemented spec `20260730-2152-01`: add a dated `AMENDED 2026-10-12 (rescomp mtdxiu)` paragraph to Section 5.2 (index lists companions, `--check` flags `check.research-companion-orphaned`), Section 5.6 (`set-assign`/`mv` rename the companion and refuse a collision) and Section 5.7 (archive/promote carry it), stating the `<doc-stem>.data/` convention once in 5.2 and pointing to it from the others; record it with `aw specs note .aw/records/specs/implemented/20260730-2152-01-agents-artifact-organization.spec.md --message "..."` citing this plan and backlog `bh1cy5`.
+- [x] E-08 Amend implemented spec `20260730-oho30q-01`: add a dated `AMENDED 2026-10-12 (rescomp mtdxiu)` paragraph to Section 5.2 (index lists companions, `--check` flags `check.research-companion-orphaned`), Section 5.6 (`set-assign`/`mv` rename the companion and refuse a collision) and Section 5.7 (archive/promote carry it), stating the `<doc-stem>.data/` convention once in 5.2 and pointing to it from the others; record it with `aw specs note .aw/records/specs/implemented/20260730-oho30q-01-oho30q-agents-artifact-organization.spec.md --message "..."` citing this plan and backlog `bh1cy5`.
   - Depends on: E-07
   - Expected outcome: the three sections agree with the shipped behavior; the spec's workflow history carries the note; `aw specs check` reports no new finding on the spec.
   - Execution state: performed
@@ -151,7 +138,7 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
 
 ## Spec / documentation sync
 
-- Spec `20260730-2152-01` Sections 5.2, 5.6, 5.7 amended and noted (E-08). WHY a plan edits an implemented spec: those sections define what `index --check`, `set-assign`/`mv` and archive do, and this plan changes all three; leaving them unedited would make the spec silently contradict the shipped behavior.
+- Spec `20260730-oho30q-01` Sections 5.2, 5.6, 5.7 amended and noted (E-08). WHY a plan edits an implemented spec: those sections define what `index --check`, `set-assign`/`mv` and archive do, and this plan changes all three; leaving them unedited would make the spec silently contradict the shipped behavior.
 - Research README template and this repo's research README gain a companion section; the installer census gains the old template hash; CHANGELOG entry (E-07).
 
 ## Open questions
@@ -161,7 +148,7 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
 - Blocking: no
 - Status: resolved
 - Owner: plan author
-- Resolution or deferral rationale: RESOLVED from repository evidence: a sibling directory `<doc-stem>.data/`. It is exactly the workaround already used in the field (backlog `bh1cy5`), so such a target needs no migration; it contains the doc's `<id6>`, satisfying the backlog's "sharing the doc's id6"; and it sorts directly beside its doc in a name-sorted tree, the clustering property spec `20260730-2152-01` is built around. The alternative `<id6>.data/` would survive renames without moving but would sort away from its doc and break the field workaround. Reversible: the shape lives in one constant and helper (E-02).
+- Resolution or deferral rationale: RESOLVED from repository evidence: a sibling directory `<doc-stem>.data/`. It is exactly the workaround already used in the field (backlog `bh1cy5`), so such a target needs no migration; it contains the doc's `<id6>`, satisfying the backlog's "sharing the doc's id6"; and it sorts directly beside its doc in a name-sorted tree, the clustering property spec `20260730-oho30q-01` is built around. The alternative `<id6>.data/` would survive renames without moving but would sort away from its doc and break the field workaround. Reversible: the shape lives in one constant and helper (E-02).
 
 ### OQ-02: Should an orphaned companion fail `--check` or only advise?
 
@@ -625,4 +612,4 @@ Validation-state rule: inspect evidence in a separate pass. Do not mark a `V-*` 
 - Size assessment: standard
 - Cohesion rationale: one convention, defined once and honored by every verb that walks or moves research documents; splitting the carry from the definition would ship a convention the tools break.
 
-EXECUTION CONTRACT. Execute only after explicit human approval. OQ-01 and OQ-02 are resolved from repository evidence; no question is open. Execute E-items in dependency order (E-10 after E-02). Commit only files changed for this plan through `aw commit mtdxiu -- <paths>`, never `git add -A`, never push; verify the staged set with `git diff --cached --name-only` first, since this is a shared checkout. HONESTY RULE (hard MUST): every `V-*` demands PASTED actual output; run the suite BARE as `python3 -m pytest` and paste the actual summary line; a claim without pasted output satisfies no item. Run every scratch install and `aw` subprocess with `AW_NO_REEXEC=1` and `HOME` pointed at a temp dir. SPEC EDIT: this plan amends implemented spec `20260730-2152-01` (declared in `- Scope-Paths:`, reason in the spec-sync section). SCOPE FENCE: `- Scope-Paths:` is a DECLARATION; an out-of-scope edit (for example another test found pinning the `INDEX.json` key set) is made and then justified at finalize with `--scope-reason`, and a declared path left unmodified is acknowledged with `--scope-ack`. LIFECYCLE, CONDITIONAL OWNERSHIP: under `aw oc run` / `aw agy run` the runner finalizes this plan after its merge-and-revalidate gate, so the executor does not; in a hand execution, the executor fills every `V-*`, confirms `aw ipd lint --phase pre-transition` conforms, and transitions with `aw ipd finalize mtdxiu`, never by a hand `git mv`.
+EXECUTION CONTRACT. Execute only after explicit human approval. OQ-01 and OQ-02 are resolved from repository evidence; no question is open. Execute E-items in dependency order (E-10 after E-02). Commit only files changed for this plan through `aw commit mtdxiu -- <paths>`, never `git add -A`, never push; verify the staged set with `git diff --cached --name-only` first, since this is a shared checkout. HONESTY RULE (hard MUST): every `V-*` demands PASTED actual output; run the suite BARE as `python3 -m pytest` and paste the actual summary line; a claim without pasted output satisfies no item. Run every scratch install and `aw` subprocess with `AW_NO_REEXEC=1` and `HOME` pointed at a temp dir. SPEC EDIT: this plan amends implemented spec `20260730-oho30q-01` (declared in `- Scope-Paths:`, reason in the spec-sync section). SCOPE FENCE: `- Scope-Paths:` is a DECLARATION; an out-of-scope edit (for example another test found pinning the `INDEX.json` key set) is made and then justified at finalize with `--scope-reason`, and a declared path left unmodified is acknowledged with `--scope-ack`. LIFECYCLE, CONDITIONAL OWNERSHIP: under `aw oc run` / `aw agy run` the runner finalizes this plan after its merge-and-revalidate gate, so the executor does not; in a hand execution, the executor fills every `V-*`, confirms `aw ipd lint --phase pre-transition` conforms, and transitions with `aw ipd finalize mtdxiu`, never by a hand `git mv`.

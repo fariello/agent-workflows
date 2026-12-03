@@ -1,17 +1,13 @@
 ---
 id: 6vrdww
-created: 20260712
-set: planrev
-order: 07
-topic: []
-model: gpt56
-kind: notes
 status: archive
-outcome: rejected
-summary: Migrated from 20260712-planrev-07-6vrdww-chatgpt-tightening-notes.gpt56.notes.md.
-consumed-by: []
 ---
+<!-- aw-managed: metadata lives in .aw/records/meta/6vrdww.jsonl; use `aw show 6vrdww`; agents read .aw/AGENT_QUICKSTART.md -->
 # Plan Review Tightening and Modularization Notes
+
+## Summary
+
+Migrated from 20260712-planrev-07-6vrdww-chatgpt-tightening-notes.gpt56.notes.md.
 
 ## Result
 

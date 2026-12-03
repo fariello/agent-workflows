@@ -23,10 +23,6 @@ from agent_workflows import attention_contract as A
 from agent_workflows import research_contract as R
 from agent_workflows import research_refs as RF
 
-# No INDEX file is written (spec 4sd62s 4.5); the name is kept because `research_archive` and
-# `_doc_entry` still skip a leftover `INDEX.md` in an unmigrated repository (cutover, `cxxmyv`).
-INDEX_MD = "INDEX.md"
-
 
 class DocEntry(NamedTuple):
     """One indexed research doc (derived purely from its filename + frontmatter)."""
@@ -349,8 +345,7 @@ def _doc_entry(
     """
 
     if (
-        p.name in (INDEX_MD,)
-        or p.name == "README.md"
+        p.name == "README.md"
         or _core.is_ignored_path(p, research_root, ignored_dirs)
         or R.companion_owner_stem(p, research_root) is not None
     ):

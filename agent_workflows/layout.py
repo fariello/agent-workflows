@@ -119,11 +119,9 @@ TRAVERSAL_EXCLUSIONS: Tuple[str, ...] = (
 
 # Non-record markdown filenames skipped by record walkers (spec `4sd62s` 4.4, D-3).
 # Citation scans via `artifact_core.iter_scan_files` intentionally keep scanning `README.md`.
-RECORD_SCAN_SKIP_NAMES = (
-    "README.md",
-    "INDEX.md",
-    "STATUS.md",
-)
+# The INDEX and STATUS entries were removed by the metadata cutover (plan `g45vyv`): migration
+# step 5 deletes those files, so no scan meets one.
+RECORD_SCAN_SKIP_NAMES = ("README.md",)
 
 # Record-tree subdirectories excluded from record and citation scans (e.g. `.aw/records/meta/`).
 RECORD_SCAN_EXCLUDED_DIRS = ("meta",)

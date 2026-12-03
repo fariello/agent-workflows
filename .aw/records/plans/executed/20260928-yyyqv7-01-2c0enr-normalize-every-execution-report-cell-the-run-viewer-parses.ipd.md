@@ -1,37 +1,17 @@
+---
+id: 2c0enr
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/2c0enr.jsonl; use `aw show 2c0enr`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Normalize every execution-report cell the run viewer parses, so a backticked verify cell cannot silently lose the [verified] badge
 
-- Date: 2026-09-28
-- Kind: child
-- Concern: `run_viewer.load_run_summary`'s report-table fallback parse strips backticks for FOUR of the eight columns it reads (id6, Set, Action, Last session) and takes the other four verbatim, then compares the verify cell to the bare string `verified` in `run_viewer.format_step_line` and `run_viewer.render_steps_table`. A producer that backticks column 5 therefore loses the `[verified]` badge silently. That producer existed: the Antigravity runner emitted `` `verified` `` until `tx6q0h` repaired it, so no `aw agy run` ever rendered the badge. `tx6q0h` fixed the PRODUCER and left the consumer asymmetry in place, and the single test that pinned the producer was deleted by the suite trim `19313eed`, so today NOTHING guards the coupling in either direction.
-- Scope: Normalize markup ONCE at the parse boundary: read every cell of the report table through one helper that strips backticks, so all eight columns are treated alike instead of four. Pin the repair with tests that a fully backticked report row parses field-identically to its bare twin and still renders `[verified]`, and that the fallback parse agrees with the `state.json` parse for the same run. Correct the four stale offset citations in the two host comments that describe this defect, since they now point at unrelated code and assert a premise this plan changes.
-- Scope-Paths: agent_workflows/run_viewer.py, tests/test_run_viewer.py, agent_workflows/runner_shared.py, agent_workflows/agy_runipd.py
-- Item-Dependencies: none
-- Status: executed
-- Readiness: go-pending-approval
-- Work-Kind: bug
-- Priority: medium
-- From-Backlog: yyyqv7
-- Blocks-Release: next
-- Set: yyyqv7
-- Order: 1
-- Highest E allocated: 04
-- Author: opencode
-- Id: 2c0enr
+## Concern
 
-## Workflow history
-- 2026-09-29 executed (aw agy run model=Gemini-3.8-Flash-High): aw agy run self-finalize: 2c0enr verified (set yyyqv7, attempt 1).
-- 2026-09-29 approved (aw set): status set to approved
-- 2026-09-28 reviewed (aw set): /plan-review round 1 complete: APPROVE WITH REVISIONS APPLIED; PR-701 through PR-706 all FIXED; review record written; review-finalize lint conforming.
+`run_viewer.load_run_summary`'s report-table fallback parse strips backticks for FOUR of the eight columns it reads (id6, Set, Action, Last session) and takes the other four verbatim, then compares the verify cell to the bare string `verified` in `run_viewer.format_step_line` and `run_viewer.render_steps_table`. A producer that backticks column 5 therefore loses the `[verified]` badge silently. That producer existed: the Antigravity runner emitted `` `verified` `` until `tx6q0h` repaired it, so no `aw agy run` ever rendered the badge. `tx6q0h` fixed the PRODUCER and left the consumer asymmetry in place, and the single test that pinned the producer was deleted by the suite trim `19313eed`, so today NOTHING guards the coupling in either direction.
 
-- 2026-09-28 /plan-review (opencode its_direct/pt3-claude-opus-5-1m-us): APPROVE WITH REVISIONS APPLIED; PR-701 through PR-706 all FIXED. Review record `.aw/records/reviews/20260928-yyyqv7-01-2c0enr-normalize-every-execution-report-cell-the-run-viewer-parses.review.md` Round 1.
-  THE DIAGNOSIS IS CORRECT AND REPRODUCES IN FULL. F-01 (four of eight columns stripped: 1, 2, 3, 7 yes; 0, 4, 5, 6 no), F-03 (the `[verified]` badge present for the bare row and ABSENT for the backticked twin), F-04 (position 3 -> 1, attempts 4 -> 1, status `` `executed` ``, and `counts` keyed `` {'`executed`': 1} ``), F-05 (one search hit, a bare fixture header), F-06, F-07 (both hosts emit the cell bare), F-09 and F-11 were all re-driven at review and hold exactly as written.
-  THE FINDING THAT WOULD HAVE BROKEN A SHIPPED RUN (PR-701, HIGH, F-12): the `Verify` and `Last session` columns want OPPOSITE empty-cell answers and both are live. For a real `write_report` row whose item has `verification_status=""` and `attempts=[]`, the producer writes cell 5 EMPTY and cell 7 as `` `` ``, and today's parse yields `verification_status=None` but `session_id=''`. The natural single helper (`v = c.replace("`","").strip(); return v if v else None`) therefore changes `session_id` from `''` to `None` for EVERY shipped run with an unrun item. Nothing would have caught it: no test asserts that value, E-02's parity fixture uses a populated session, and the byte-identity check inspects the producer rather than the parse. E-01 now mandates a `str`-returning helper with the `None`-folding kept at the `Verify` call site, and V-01 demands the driven probe.
-  THE FINDING THAT WOULD HAVE FAILED ON ARRIVAL (PR-702, HIGH, F-13): E-03 asserts the two readers agree on all eight fields, but they ALREADY DISAGREE on two for the empty-verify / no-attempts shape. Driven: `verification_status state='' report=None EQ=False`, `session_id state=None report='' EQ=False`. The cause is not markup and E-01 does not fix it (the state branch takes the value verbatim and initializes `session_id = None`). F-06 did not see it only because it chose a fully-populated state. Worse, the most natural repair for the resulting failure is exactly the helper change PR-701 forbids. E-03 is now bounded to a fully-populated row with the divergence named in its docstring, and new OQ-03 plus a Deferred row record why reconciling it here would be an unmeasured semantic change in a plan claiming none.
-  THE FINDING THAT DEFEATED THIS ITEM'S OWN GATE (PR-703, MEDIUM): E-04's verification command `rg -n "run_viewer\.py:[0-9]" agent_workflows/` cannot match the SIXTH citation, a bare `` `:1370` `` continuation line in `agy_runipd.py`, so the gate could return nothing while that file still tells the next reader the cell is compared to `verified`. The count is six across three blocks, not four across two, and a second pattern is now required. F-02's own targets had also drifted again (1008 is now `except OSError:` inside `load_run_summary`, not `if setid:`; 1370 is docstring prose inside `_state_setids`), so E-04 must re-derive rather than quote them, which is the very discipline this plan exists to enforce.
-  TWO STALE BASELINES CORRECTED. F-08's "one pre-existing failure" is SPENT: `f1b5b9ff` repaired it, and a bare run reports `3109 passed, 2 skipped` with zero failures, so an executor matching one failure against that row would have excused a real regression (PR-704). F-10's two named co-edit plans (`mlhryi`, `otr54d`) are both `executed`; the one genuine live overlap is `t0ovw6`, which shares `agy_runipd.py` but edits anti-re-fork citations rather than the `write_report` comment (PR-705).
-  NO BLOCKING QUESTION REMAINS and no finding is left OPEN or DEFERRED, so nothing is escalated. OQ-01 and OQ-02 were re-verified and both survive: the three comparison sites are confirmed at `format_step_line` (two) and `render_steps_table` (one), and the producer's eight cell values remain pipe-free.
-- 2026-09-28 to-review (opencode): authored from backlog item `yyyqv7`. Every measurement in Findings was taken against the working tree at HEAD `37123458`. The item's own citations are bare offsets into `agent_workflows/run_viewer.py` and have all drifted; each is re-derived here by SYMBOL instead (see F-02).
-- 2026-09-28 draft (opencode): created.
+## Scope
+
+Normalize markup ONCE at the parse boundary: read every cell of the report table through one helper that strips backticks, so all eight columns are treated alike instead of four. Pin the repair with tests that a fully backticked report row parses field-identically to its bare twin and still renders `[verified]`, and that the fallback parse agrees with the `state.json` parse for the same run. Correct the four stale offset citations in the two host comments that describe this defect, since they now point at unrelated code and assert a premise this plan changes.
 
 ## Goal
 

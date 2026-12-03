@@ -1,15 +1,8 @@
-- Id: 6kq1lj
-- Status: done
-- Blocks-Release: next
-- Set: runsverify
-- Priority: high
-- Work-Kind: bug
-- Summary: aw runs with an unrecognized leaf name silently degrades into a run-id search and exits 0: a mistyped or not-yet-built subcommand reports success having done nothing
-
-## Workflow history
-- 2026-09-07 done (aw set): Handed off to plan 7wei1o (approved, carries the same Blocks-Release: next), which refuses an unresolvable aw runs target instead of silently degrading into a run-id search and exiting 0. Closing per maintainer decision 2026-09-07: the release gate is PRESERVED via the From-Backlog handoff, so nothing is dropped by closing the item. Clears check.orphaned-live-blocker.
-- 2026-09-06 created (aw backlog): aw runs with an unrecognized leaf name silently degrades into a run-id search and exits 0: a mistyped or not-yet-built subcommand reports success having done nothing
-
+---
+id: 6kq1lj
+status: done
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/6kq1lj.jsonl; use `aw show 6kq1lj`; agents read .aw/AGENT_QUICKSTART.md -->
 THE DEFECT. `aw runs` supports two shapes at once: `aw runs <leaf> <target>` (nine read-only
 leaves) and `aw runs [<target> ...]` (the bare viewer). Plain argparse cannot express that, so
 `_ViewerOrLeafSubParsersAction` (`cli.py:623-653`) disambiguates by hand with ONE rule: if the
@@ -58,3 +51,7 @@ than today's silent success and is a reasonable first step on its own.
 WHILE FIXING, ALSO AUDIT the other leaves for the same shape: any command whose failure path prints a
 message and returns 0 has this defect. `verify-ledger`'s missing-ledger path is one confirmed
 instance.
+
+## Summary
+
+aw runs with an unrecognized leaf name silently degrades into a run-id search and exits 0: a mistyped or not-yet-built subcommand reports success having done nothing

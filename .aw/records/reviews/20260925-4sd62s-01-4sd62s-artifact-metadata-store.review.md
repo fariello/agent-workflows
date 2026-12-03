@@ -1,10 +1,9 @@
+---
+subject: 4sd62s
+subject_type: spec
+---
+<!-- aw-managed: review metadata lives in .aw/records/meta/4sd62s.jsonl; use aw show 4sd62s; agents read .aw/AGENT_QUICKSTART.md -->
 # Review findings: spec 4sd62s
-
-- Subject-Id: 4sd62s
-- Subject-Type: spec
-- Reviewed-At: 2026-10-31
-- Reviewer: antigravity/unknown
-- Verdict: APPROVE WITH REVISIONS APPLIED
 
 ## Round 1
 
@@ -673,7 +672,7 @@ aw sanitize --agent: clean
 
 | ID | Severity | Scope | Area | Evidence | Finding | Remediation Risk | Decision | Resolution |
 | --- | -------- | ----- | ---- | -------- | ------- | ---------------- | -------- | ---------- |
-| SR-931 | high | IN-SCOPE | A/D: wrong order for plan wvlk84 | `plans/executed/20260817-1357-01-assess-bugs-leftover-remove-dataloss.ipd.md` has `- Set: awphysical`, `- Order: 17`; `awphysical-01` is plan `cwjnj0` | 5.2 step 3 and OQ-26 kept filename NN `01`, a legacy per-minute sequence, which collides with `cwjnj0` and fails the 4.6 order mirror. | C:Low; U:Low; S:Low; F:Medium; Overall:Low | fixed | Maintainer correction to OQ-26: renamed records use the logged `- Order:` when present; `wvlk84` becomes `awphysical-17`. 5.2 step 3 and AC-41 aligned. |
+| SR-931 | high | IN-SCOPE | A/D: wrong order for plan wvlk84 | `plans/executed/20260817-awphysical-17-wvlk84-assess-bugs-leftover-remove-dataloss.ipd.md` has `- Set: awphysical`, `- Order: 17`; `awphysical-01` is plan `cwjnj0` | 5.2 step 3 and OQ-26 kept filename NN `01`, a legacy per-minute sequence, which collides with `cwjnj0` and fails the 4.6 order mirror. | C:Low; U:Low; S:Low; F:Medium; Overall:Low | fixed | Maintainer correction to OQ-26: renamed records use the logged `- Order:` when present; `wvlk84` becomes `awphysical-17`. 5.2 step 3 and AC-41 aligned. |
 | SR-932 | high | IN-SCOPE | D/F: citation rewrite vs byte-for-byte import | `artifact_refs.plan_reference_rewrites_with_warnings`: 1,940 hits in 419 files, 402 in history lines of 217 records; scan roots omit `agent_workflows/`, `docs/`, `.aw/system/`, `CHANGELOG.md` | The rewrite ran before the import, so imported history would not match its original bytes (AC-10), and 37 non-record citing files were outside the scan. | C:Low; U:Low; S:Low; F:High; Overall:Medium | fixed | Maintainer decision OQ-27: rewrite everywhere with widened scan roots; import history from pre-rewrite bytes; display resolves old names; deliberate legacy examples listed. 5.2 steps 3 and 4, AC-41. |
 | SR-933 | high | UNDER-SCOPE | D: old path of renamed records lost | 4.2 PATH HISTORY; 5.2 steps 3 and 4 | The cutover rename preceded the checkpoint, so path history never held the old name. | C:Low; U:Low; S:Low; F:Medium; Overall:Low | fixed | Maintainer decision OQ-28 (the maintainer's own design): checkpoint at the old path, then a `rename` event by `aw migrate metadata` in the same append. 4.2, 5.2, AC-34. |
 | SR-934 | high | IN-SCOPE | B/D: finalize scope | 4.2 `op: finalize` "only on a `plan_role: child`"; 97 executed orchestrators (65 rollup, about 14 hand-finalized); 102 plans without `Kind`; `ipd_lifecycle.retire_orchestrator` orchestrator rule | Hand-finalized orchestrators and role-less plans had no rule; AC-16 would refuse rollup retirement. | C:Low; U:Low; S:Low; F:Medium; Overall:Low | fixed | Maintainer decision OQ-29: finalize event for every finalized plan; only rollup retirement omits it, identified by `actor.tool`; orchestrator rule stated. 4.2, 4.3, 4.8, AC-16, AC-35, section 9. |

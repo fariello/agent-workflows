@@ -1,33 +1,17 @@
+---
+id: hauwqh
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/hauwqh.jsonl; use `aw show hauwqh`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Install-time layout.json and schema emission in engine.py
 
-- Date: 2026-09-01
-- Kind: child
-- Concern: Non-Python tools require a machine-readable `.aw/system/layout.json` and `.aw/system/layout.schema.json` in the target repository. Emitting them during repository installation ensures zero git drift and version alignment with `.aw/system/VERSION`.
-- Scope: Update `agent_workflows/engine.py` to write `.aw/system/layout.json` and `.aw/system/layout.schema.json` during `engine.install_into_repo()` (the only emission site; `/aw setup-repo` inherits it transitively), gitignore them via the framework-owned `.aw/.gitignore`, and add integration test coverage in `tests/test_engine_install.py`.
-- Scope-Paths: agent_workflows/engine.py, .aw/.gitignore, tests/test_engine_install.py
-- Item-Dependencies: executed:wpu5zu
-- Status: executed
-- Readiness: go-pending-approval
-- Set: wslayout
-- Order: 4
-- Highest E allocated: 03
-- Author: antigravity
-- Id: hauwqh
-- From-Spec: kw5y2s
+## Concern
 
-## Workflow history
-- 2026-09-05 executed (aw oc run): aw oc run self-finalize: hauwqh verified (set wslayout, attempt 1).
-- 2026-09-05 approved (aw set): status set to approved
-- 2026-09-04 reviewed (opencode its_direct/pt3-claude-opus-5-1m-us): /plan-review round 6: APPROVE WITH REVISIONS APPLIED; no new findings; GO - PENDING HUMAN APPROVAL. Verified at HEAD `16777ccc`, tree clean, plan committed and unchanged. Lint conforming at both checkpoints. THIS PLAN IS THE BEST-EVIDENCED OF THE FOUR and I could not falsify any load-bearing claim: `install_into_repo` is at `engine.py:5420` as stated; `_AW_GITIGNORE_TEMPLATE` at `:4207` and `_ensure_aw_gitignore` at `:5236`, so PR-027's two-places-in-engine.py instruction (template for a FRESH install, `additions` back-fill for an EXISTING one) is correct and is the part a naive executor would get wrong; `cli.py` really does reach `install_into_repo` directly (`cli.py:4226`), confirming PR-026's finding that wiring emission into `engine.run()` would leave `aw setup` silently emitting nothing; `tests/test_engine_install.py` genuinely does not exist, so E-03 is correctly a CREATE; `.aw/.gitignore` is tracked here, consistent with the plan's own point that a TARGET's copy is GENERATED rather than copied; and `agent_workflows/engine.py` is declared by only ONE other pending plan (its own orchestrator), so F-5's no-current-conflict measurement still holds. The scope fence, the eleven-clause contract, and the root-`.gitignore` precision ("carries no layout entry", NOT "has no diff") are all sound as written. Reviewed with no revisions required.
-- 2026-09-04 to-review (aw set): Applied deterministic plan-review repairs; controlling spec kw5y2s awaits renewed human approval.
+Non-Python tools require a machine-readable `.aw/system/layout.json` and `.aw/system/layout.schema.json` in the target repository. Emitting them during repository installation ensures zero git drift and version alignment with `.aw/system/VERSION`.
 
-- 2026-09-04 reviewed (antigravity): /aw plan-review-long: APPROVE WITH REVISIONS APPLIED; PR-019, PR-021, PR-022, PR-023 fixed (corrected engine function name to install_into_repo, added eleven-clause execution contract, structured findings evidence table, conventions, bare-suite validation with baseline re-measurement, and readiness).
-- 2026-09-01 draft (antigravity): created child plan.
-- 2026-09-01 to-review (antigravity): authored complete plan.
-- 2026-09-01 /plan-review (opencode/its_direct/pt3-claude-opus-5-1m-us): REJECT - NEEDS REPLAN (Set-level); see orchestrator rh5tt6 OQ-1/OQ-2 and review record 20260901-wslayout-00-rh5tt6-...review.md
-  - PR-002 (tests/test_engine_install.py and tests/test_setup_repo_cli.py do not exist), PR-003 (`aw setup-repo` is not a CLI verb), PR-004 (trackedness of emitted layout.json unstated), PR-007.
-- 2026-09-01 /plan-review revisions applied (opencode/its_direct/pt3-claude-opus-5-1m-us): verdict revised REJECT -> APPROVE WITH REVISIONS APPLIED after the maintainer challenged the REPLAN call; all findings FIXED in place (no rewrite needed). review-finalize lint conforming; bare suite 4004 passed. Execution still gated on maintainer approval of spec kw5y2s (ipd-lifecycle.md:16).
-- 2026-09-01 to-review (aw set): plan-review PR-007: metadata now matches the orchestrator sequence table
+## Scope
+
+Update `agent_workflows/engine.py` to write `.aw/system/layout.json` and `.aw/system/layout.schema.json` during `engine.install_into_repo()` (the only emission site; `/aw setup-repo` inherits it transitively), gitignore them via the framework-owned `.aw/.gitignore`, and add integration test coverage in `tests/test_engine_install.py`.
 
 ## Goal
 

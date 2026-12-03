@@ -1,31 +1,17 @@
+---
+id: whz0oi
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/whz0oi.jsonl; use `aw show whz0oi`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Report the version of the build that is actually executing, and warn when an installed build is stale
 
-- Date: 2026-10-06
-- Kind: child
-- Concern: Defect D01 of research report `l6cbbb`, reproduced at HEAD `474b037a9`: a wheel built from HEAD into a throwaway venv reports `pip show agent-workflows` -> `Version: 1.3.0rc2.dev8193+g474b037a9` while `aw --version` (run from `/tmp` with `AW_NO_REEXEC=1`) prints `agent-workflows 1.2.1`, and the installer writes `1.2.1` into the target's `.aw/system/VERSION` (scratch target: `cat .aw/system/VERSION` -> `1.2.1`). The wheel METADATA version comes from `hatch_build.VERSION` (git-resolved), but `[tool.hatch.build.targets.wheel.force-include]` copies the COMMITTED `.aw/system/VERSION` verbatim into `agent_workflows/_data/.aw/system/VERSION`, and `agent_workflows/__init__._resolve_own_version` reads that bundled file for any installed package. So every installed build reports whatever version string was last committed, and a user running August code is told they run 1.2.1. Nothing tells a user that a local-directory build is behind the checkout it came from.
-- Scope: IN: (1) bake the build-time resolved version into the wheel's bundled `VERSION` so the bundled file, the dist METADATA and the version an install writes into a target all agree; (2) make `_resolve_own_version` prefer the installed distribution's own metadata version when the package runs from an installed distribution, keeping the bundled file as fallback; (3) an `aw doctor` signal that warns when the installed distribution was built from a local directory (`direct_url.json` with a `file://` url and no `editable` flag) whose git HEAD differs from the build's `+g<sha>`, naming the rebuild command. OUT: changing the git-tag-driven version scheme (D44); a warning on every `aw` invocation (see Scope check); registry or editable installs (both run the code they report).
-- Scope-Paths: hatch_build.py, pyproject.toml, agent_workflows/__init__.py, agent_workflows/versioning.py, agent_workflows/doctor.py, agent_workflows/cli.py, tests/test_installed_version_reporting.py
-- Item-Dependencies: none
-- Status: executed
-- Readiness: go-pending-approval
-- Work-Kind: bug
-- Priority: high
-- Blocks-Release: f33nrj
-- Set: instbugs
-- Order: 1
-- Highest E allocated: 06
-- Author: antigravity/claude-opus-5.5
-- Id: whz0oi
+## Concern
 
-## Workflow history
-- 2026-10-08 executed (aw agy run model=Gemini-3.8-Flash-High): aw agy run self-finalize: whz0oi verified (set instbugs, attempt 1).
-- 2026-10-07 approved (aw set): status set to approved
-- 2026-10-07 same-status (aw set): gate on release 2.0.0 (f33nrj) at the maintainer's instruction 2026-10-06: all instbugs plans block 2.0.0
-- 2026-10-07 reviewed (aw set): plan-review
+Defect D01 of research report `l6cbbb`, reproduced at HEAD `474b037a9`: a wheel built from HEAD into a throwaway venv reports `pip show agent-workflows` -> `Version: 1.3.0rc2.dev8193+g474b037a9` while `aw --version` (run from `/tmp` with `AW_NO_REEXEC=1`) prints `agent-workflows 1.2.1`, and the installer writes `1.2.1` into the target's `.aw/system/VERSION` (scratch target: `cat .aw/system/VERSION` -> `1.2.1`). The wheel METADATA version comes from `hatch_build.VERSION` (git-resolved), but `[tool.hatch.build.targets.wheel.force-include]` copies the COMMITTED `.aw/system/VERSION` verbatim into `agent_workflows/_data/.aw/system/VERSION`, and `agent_workflows/__init__._resolve_own_version` reads that bundled file for any installed package. So every installed build reports whatever version string was last committed, and a user running August code is told they run 1.2.1. Nothing tells a user that a local-directory build is behind the checkout it came from.
 
-- 2026-10-07 /plan-review (opencode its_direct/pt3-claude-opus-5.5-1m-us): APPROVE WITH REVISIONS APPLIED; PR-001, PR-002, PR-003, PR-004, PR-005, PR-006, PR-007. Reviewed at HEAD `aa139e584` in an isolated review-sweep lane; plan committed and byte-identical to the lane input, so no pre-review snapshot. Demonstrated with hatchling 1.32.4 that a hook `force_include` file entry overrides the directory force-include (F-06) and that an sdist-built wheel's `metadata.version` comes from `PKG-INFO` while the `code` source falls back to the stale file (F-05). Fixed: hook bakes `self.metadata.version`, not `hatch_build.VERSION` (PR-001); E-03 resolves the sibling dist-info, not first-on-`sys.path` (PR-002); `--version` note split to E-06 with `cli.py` in Scope-Paths and V-06 (PR-003); E-04 failure and edge cases, git timeout, Drift plus remediation surface (PR-004); `- Blocks-Release: next` added per the live-bug rule (PR-005); gate gains honesty rule, scope fence, conditional finalize ownership, and V-02/V-04 gain sdist and re-exec evidence (PR-006); deferred row `Carrier: none (...)` was malformed and failed `check.ipd-uncarried-obligation` at error, replaced with `Carrier-Declined:` (PR-007).
-- 2026-10-07 draft (antigravity/claude-opus-5.5): created.
-- 2026-10-07 to-review (antigravity/claude-opus-5.5): authored as Order 01 of Set `instbugs` after reproducing D01 at HEAD `474b037a9`; the cause is a stale bundled VERSION file, not the git-at-runtime cause the report guessed.
+## Scope
+
+IN: (1) bake the build-time resolved version into the wheel's bundled `VERSION` so the bundled file, the dist METADATA and the version an install writes into a target all agree; (2) make `_resolve_own_version` prefer the installed distribution's own metadata version when the package runs from an installed distribution, keeping the bundled file as fallback; (3) an `aw doctor` signal that warns when the installed distribution was built from a local directory (`direct_url.json` with a `file://` url and no `editable` flag) whose git HEAD differs from the build's `+g<sha>`, naming the rebuild command. OUT: changing the git-tag-driven version scheme (D44); a warning on every `aw` invocation (see Scope check); registry or editable installs (both run the code they report).
 
 ## Goal
 

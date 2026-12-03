@@ -1,31 +1,17 @@
+---
+id: vzk1iw
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/vzk1iw.jsonl; use `aw show vzk1iw`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Justify agy_runipd re-exports by its same-name idiom and record the module export rule
 
-- Date: 2026-10-11
-- Kind: child
-- Concern: Backlog `fh8x8k`: `agent_workflows/oc_runipd.py` declares an `__all__` and `agent_workflows/agy_runipd.py` declares none, so `agy_runipd`'s deliberate re-exports can only be kept alive by `# noqa: F401` plus prose, and that prose is exactly what decayed to produce backlog `s4jctz`. Executed plan `h0zk2g` left `agy_runipd` on a re-justified `noqa` and recorded the residual asymmetry as its OQ-02 (Carrier `fh8x8k`). The item also asks for a decision on the shim asymmetry (`tools/ipdrunner/runagy.py` copies `vars(agy_runipd)` wholesale while `tools/ipdrunner/runipd.py` assigns five names) and for a stated RULE, since `runner_shared` also has no `__all__`.
-- Scope: Remove BOTH `# noqa: F401` directives from `agy_runipd` by moving each re-export onto a form ruff recognizes without a suppression, WITHOUT adding an `__all__`: the `_read_id` binding becomes a plain module-level assignment from `selectors.read_front_matter_id`, and the `assert_child_tool_identity as assert_child_tool_identity` import (already the same-name idiom) loses its now-unused `noqa`. Rewrite the comments that describe the old mechanism (in `agy_runipd` and the one `oc_runipd` sentence that describes `agy_runipd`). Pin the shim's live consumer of `_read_id` with an outcome test inside `tests/`. Record the export rule and the shim decision as a `DECISIONS.md` entry. DOES NOT add `__all__` to `agy_runipd` or `runner_shared`, DOES NOT change `oc_runipd.__all__`, DOES NOT change either shim, and DOES NOT change which reader `_read_id` binds to.
-- Scope-Paths: agent_workflows/agy_runipd.py, agent_workflows/oc_runipd.py, tests/test_runner_shared.py, DECISIONS.md
-- Item-Dependencies: none
-- From-Spec: none
-- Status: executed
-- Readiness: go-pending-approval
-- Work-Kind: chore
-- Priority: low
-- From-Backlog: fh8x8k
-- Set: fh8x8k
-- Order: 1
-- Highest E allocated: 05
-- Author: opencode its_direct/pt3-claude-opus-5.5-1m-us
-- Id: vzk1iw
+## Concern
 
-## Workflow history
-- 2026-10-15 executed (aw agy run model=Gemini-3.8-Flash-High): aw agy run self-finalize: vzk1iw verified (set fh8x8k, attempt 1).
-- 2026-10-12 approved (aw set): status set to approved
-- 2026-10-12 reviewed (aw set): /plan-review: APPROVE WITH REVISIONS APPLIED; PR-001..PR-007
+Backlog `fh8x8k`: `agent_workflows/oc_runipd.py` declares an `__all__` and `agent_workflows/agy_runipd.py` declares none, so `agy_runipd`'s deliberate re-exports can only be kept alive by `# noqa: F401` plus prose, and that prose is exactly what decayed to produce backlog `s4jctz`. Executed plan `h0zk2g` left `agy_runipd` on a re-justified `noqa` and recorded the residual asymmetry as its OQ-02 (Carrier `fh8x8k`). The item also asks for a decision on the shim asymmetry (`tools/ipdrunner/runagy.py` copies `vars(agy_runipd)` wholesale while `tools/ipdrunner/runipd.py` assigns five names) and for a stated RULE, since `runner_shared` also has no `__all__`.
 
-- 2026-10-12 /plan-review (opencode model=its_direct/pt3-claude-opus-5.5-1m-us): APPROVE WITH REVISIONS APPLIED; PR-001..PR-007 fixed (review record 20261011-fh8x8k-01-vzk1iw)
-- 2026-10-12 draft (opencode its_direct/pt3-claude-opus-5.5-1m-us): created.
-- 2026-10-12 to-review (opencode its_direct/pt3-claude-opus-5.5-1m-us): authored from backlog `fh8x8k` at HEAD `d74169f1b`; resolves `h0zk2g` OQ-02 without an `__all__`, measured under ruff `0.16.3` and hook-pinned `0.4.4`.
+## Scope
+
+Remove BOTH `# noqa: F401` directives from `agy_runipd` by moving each re-export onto a form ruff recognizes without a suppression, WITHOUT adding an `__all__`: the `_read_id` binding becomes a plain module-level assignment from `selectors.read_front_matter_id`, and the `assert_child_tool_identity as assert_child_tool_identity` import (already the same-name idiom) loses its now-unused `noqa`. Rewrite the comments that describe the old mechanism (in `agy_runipd` and the one `oc_runipd` sentence that describes `agy_runipd`). Pin the shim's live consumer of `_read_id` with an outcome test inside `tests/`. Record the export rule and the shim decision as a `DECISIONS.md` entry. DOES NOT add `__all__` to `agy_runipd` or `runner_shared`, DOES NOT change `oc_runipd.__all__`, DOES NOT change either shim, and DOES NOT change which reader `_read_id` binds to.
 
 ## Goal
 

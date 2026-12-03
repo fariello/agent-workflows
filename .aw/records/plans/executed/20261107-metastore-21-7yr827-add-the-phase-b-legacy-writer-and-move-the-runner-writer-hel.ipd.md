@@ -1,35 +1,19 @@
+---
+id: 7yr827
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/7yr827.jsonl; use `aw show 7yr827`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Add the phase-B legacy writer and move the runner writer helpers onto it
-
-- Date: 2026-11-07
-- Kind: child
-- Concern: Spec `4sd62s` section 7 step 4 requires every metadata writer to write through `artifact_meta` in phase B, while `artifact_meta` still writes today's bullets and history lines (C1, C10a). Every other writer move of plan `xexn45` needs ONE named legacy renderer to target first, and the four runner writer helpers that `t4gl15` handed to `xexn45` need the same renderer over in-memory text. This plan is the first part of `xexn45`, split 2026-11-07 because `xexn45` as one plan hid several hundred units of work in single items.
-- Scope: Extract the phase-B legacy renderer that `2xwb9b` built inside `agent_workflows/artifact_meta.py::append_legacy` into one named function, `agent_workflows/artifact_meta.py::write_legacy`, extend it to the phase-B branch of `artifact_meta.create`, the `aw-prompt` comment and YAML front-matter forms, and the note, transition, review, coverage, and legacy-history events, and add its in-memory text helpers `artifact_meta.render_legacy_text` and `artifact_meta.restore_legacy_snapshot` (`xexn45` E-01, E-11). Add the core test module `tests/test_artifact_meta_legacy_writer.py`. Move the write halves of the runner helpers `agent_workflows/runner_shared.py::mark_plan_attended`, `agent_workflows/runner_shared.py::rederive_front_matter`, `agent_workflows/runner_shared.py::perform_coordinator_proposal_file`, and `agent_workflows/review_sequence.py::restore_pre_s7_plan` onto those helpers (`xexn45` E-11). Capture the `.aw/state/xexn45/` baselines and record their commit SHA and summary in `F-04` for `xexn45` E-17, because every later part depends on this one and this is the first writer edit of the move. EXCLUDES: every other writer (parts `g6tw94`, `n5sxxk`, `6e93gt`, `bsl45u`, `8q27jt`) and the finishing work (`xexn45`).
-- Scope-Paths: agent_workflows/artifact_meta.py, agent_workflows/runner_shared.py, agent_workflows/review_sequence.py, tests/test_artifact_meta_legacy_writer.py, .aw/records/plans/pending/20261107-metastore-21-7yr827-add-the-phase-b-legacy-writer-and-move-the-runner-writer-hel.ipd.md
-- Item-Dependencies: executed:tve77h, executed:2xwb9b
-- Status: executed
-- Readiness: go-pending-approval
-- Review-Depth: complex
-- From-Spec: 4sd62s
-- Work-Kind: feature
-- Priority: high
-- Blocks-Release: next
-- Set: metastore
-- Order: 21
-- Highest E allocated: 04
-- Author: opencode its_direct/pt3-claude-opus-5.5-1m-us
-- Id: 7yr827
 
 > Write and proofread this plan per the technical writing standard, `.aw/system/workflows/technical-writing/technical-writing.md` (`.agents/workflows/technical-writing/technical-writing.md` in a legacy-layout install), including requirement 12 (diagrams).
 
-## Workflow history
-- 2026-11-17 executed (aw agy run model=Gemini-4-Hydrogen-High): aw agy run self-finalize: 7yr827 verified (set metastore, attempt 1).
-- 2026-11-16 approved (aw set): status set to approved
-- 2026-11-12 reviewed (aw set): APPROVE WITH REVISIONS APPLIED; PR-001..PR-007 FIXED
+## Concern
 
-- 2026-11-12 /plan-review (antigravity/gemini): APPROVE WITH REVISIONS APPLIED; PR-001..PR-007 FIXED; review record .aw/records/reviews/20261107-metastore-21-7yr827-add-the-phase-b-legacy-writer-and-move-the-runner-writer-hel.review.md
-- 2026-11-09 note (opencode its_direct/pt3-claude-opus-5.5-1m-us): round-3 check per research nj8zdp: within the guidance, not split; V-02 evidence rewritten to name each pinned test.
-- 2026-11-07 to-review (opencode its_direct/pt3-claude-opus-5.5-1m-us): split from xexn45 per maintainer step-complexity rule (no single E/V item hides hundreds of steps).
-- 2026-11-07 draft (opencode its_direct/pt3-claude-opus-5.5-1m-us): created.
+Spec `4sd62s` section 7 step 4 requires every metadata writer to write through `artifact_meta` in phase B, while `artifact_meta` still writes today's bullets and history lines (C1, C10a). Every other writer move of plan `xexn45` needs ONE named legacy renderer to target first, and the four runner writer helpers that `t4gl15` handed to `xexn45` need the same renderer over in-memory text. This plan is the first part of `xexn45`, split 2026-11-07 because `xexn45` as one plan hid several hundred units of work in single items.
+
+## Scope
+
+Extract the phase-B legacy renderer that `2xwb9b` built inside `agent_workflows/artifact_meta.py::append_legacy` into one named function, `agent_workflows/artifact_meta.py::write_legacy`, extend it to the phase-B branch of `artifact_meta.create`, the `aw-prompt` comment and YAML front-matter forms, and the note, transition, review, coverage, and legacy-history events, and add its in-memory text helpers `artifact_meta.render_legacy_text` and `artifact_meta.restore_legacy_snapshot` (`xexn45` E-01, E-11). Add the core test module `tests/test_artifact_meta_legacy_writer.py`. Move the write halves of the runner helpers `agent_workflows/runner_shared.py::mark_plan_attended`, `agent_workflows/runner_shared.py::rederive_front_matter`, `agent_workflows/runner_shared.py::perform_coordinator_proposal_file`, and `agent_workflows/review_sequence.py::restore_pre_s7_plan` onto those helpers (`xexn45` E-11). Capture the `.aw/state/xexn45/` baselines and record their commit SHA and summary in `F-04` for `xexn45` E-17, because every later part depends on this one and this is the first writer edit of the move. EXCLUDES: every other writer (parts `g6tw94`, `n5sxxk`, `6e93gt`, `bsl45u`, `8q27jt`) and the finishing work (`xexn45`).
 
 ## Goal
 
@@ -75,7 +59,7 @@ Add further leaves as `- [ ] E-NEW <action>` and run `aw ipd sync` to assign ids
 - The newest-history reader is `attention_contract.newest_history_record` over `attention_contract.history_block`, which drops blank lines; so the blank-line difference changes no reader result.
 - Descriptive refusals: `attention_contract.refuse_unsafe_descriptive` with `MAX_DESCRIPTIVE_LEN` 300 and `MAX_PROSE_DESCRIPTIVE_LEN` 4300; `specs._refuse_unsafe_descriptive(..., prose=True)` is the spec `--summary` path.
 - Recognized plan bullets are `ipd_schema.META_RECOGNIZED`; an unrecognized bullet is lint error `IPD-M103` (`ipd_lint.C_META_UNKNOWN`). Backlog keeps unknown bullets in order (`backlog._render_item`, rendrop `2yqt0a`).
-- The prompt mirror is the single `aw-prompt` comment (`prompts.render_metadata_comment`, `prompts.inject_metadata_id6`, `prompts.update_metadata_status`); nothing visible may precede the prompt body (spec `20260808-1958-01-prompt-purity-lint` R1/P4).
+- The prompt mirror is the single `aw-prompt` comment (`prompts.render_metadata_comment`, `prompts.inject_metadata_id6`, `prompts.update_metadata_status`); nothing visible may precede the prompt body (spec `20260808-dwlyjq-01-dwlyjq-prompt-purity-lint` R1/P4).
 - Finalize scope evidence is `evidence["scope_reconciliation"]` with `reasons` and `widened_paths` (`ipd_lifecycle._finalize_transaction`, `runner_shared.compute_scope_reconciliation`).
 - Rollup retirement is `ipd_lifecycle.retire_orchestrator` -> `_finalize_transaction` with `evidence["transition"] == "orchestrator-rollup"`.
 - The rename ledger is `record_history.record_rename`, written by `artifact_rename` and `plans_refs`; the sidecar is gitignored (`.aw/.gitignore` `records/history.jsonl`).

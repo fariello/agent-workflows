@@ -1,31 +1,17 @@
+---
+id: 6ye76g
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/6ye76g.jsonl; use `aw show 6ye76g`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Make the per-test hang guard measure CPU time so machine load cannot fail a correct test
 
-- Date: 2026-10-02
-- Kind: child
-- Concern: The per-test hang guard in `conftest.py` arms `ITIMER_REAL`, a WALL-CLOCK timer, so a test's measured duration includes time it spent descheduled waiting for a CPU it was not given. Under the suite's own `-n auto` parallelism the same correct test inflates from 29.53s isolated to 66.53s in-suite while consuming the SAME 28s of CPU, so the budget is spent on contention rather than on work. `tests/test_statusline_behavior.py::TestStatuslineBoxInvariants::test_box_renderer_invariants_across_swept_inputs` is the test this surfaces on, and the guard has reported it red across at least 12 separate executed plans (15 executed plan files name the nodeid at review).
-- Scope: Change the hang guard's cost dimension from wall clock alone to a DUAL budget: a load-invariant CPU budget (`ITIMER_PROF`, counting user+sys) that measures the work a test actually does, plus a generous wall ceiling retained because a zero-CPU deadlock is provably invisible to a CPU timer. Add the first tests the guard has ever had. No production module is touched.
-- Scope-Paths: conftest.py, tests/test_hang_guard_budget.py
-- Item-Dependencies: none
-- Status: executed
-- Readiness: go-pending-approval
-- Work-Kind: bug
-- Priority: medium
-- From-Backlog: mu4k1g
-- Blocks-Release: next
-- Set: hangcpu
-- Order: 1
-- Highest E allocated: 07
-- Author: opencode/its_direct/pt3-claude-opus-5-1m-us
-- Id: 6ye76g
+## Concern
 
-## Workflow history
-- 2026-10-03 executed (aw agy run model=Gemini-3.8-Flash-High): aw agy run self-finalize: 6ye76g verified (set hangcpu, attempt 1).
-- 2026-10-03 approved (aw set): status set to approved
-- 2026-10-02 reviewed (aw set): plan-review revisions applied; see review record
+The per-test hang guard in `conftest.py` arms `ITIMER_REAL`, a WALL-CLOCK timer, so a test's measured duration includes time it spent descheduled waiting for a CPU it was not given. Under the suite's own `-n auto` parallelism the same correct test inflates from 29.53s isolated to 66.53s in-suite while consuming the SAME 28s of CPU, so the budget is spent on contention rather than on work. `tests/test_statusline_behavior.py::TestStatuslineBoxInvariants::test_box_renderer_invariants_across_swept_inputs` is the test this surfaces on, and the guard has reported it red across at least 12 separate executed plans (15 executed plan files name the nodeid at review).
 
-- 2026-10-02 /plan-review (opencode/its_direct/pt3-claude-opus-5.5-1m-us): APPROVE WITH REVISIONS APPLIED; PR-001, PR-002, PR-003, PR-004, PR-005, PR-006, PR-007, PR-008 (review record 20261002-hangcpu-01-6ye76g-...review.md).
-- 2026-10-02 draft (opencode/its_direct/pt3-claude-opus-5-1m-us): created.
-- 2026-10-02 to-review (opencode/its_direct/pt3-claude-opus-5-1m-us): authored from backlog item `mu4k1g`. Every premise measured at HEAD `3127e3f00` rather than assumed: the wall-versus-CPU divergence, the whole-suite CPU census, the dual-timer coexistence probe, the deadlock blind spot that forces the wall ceiling to stay, and the `ITIMER_VIRTUAL`-versus-`ITIMER_PROF` choice. A competing pending plan (`mat9bt`) was found and is reconciled in F-09 rather than duplicated.
+## Scope
+
+Change the hang guard's cost dimension from wall clock alone to a DUAL budget: a load-invariant CPU budget (`ITIMER_PROF`, counting user+sys) that measures the work a test actually does, plus a generous wall ceiling retained because a zero-CPU deadlock is provably invisible to a CPU timer. Add the first tests the guard has ever had. No production module is touched.
 
 ## Goal
 

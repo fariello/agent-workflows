@@ -195,15 +195,6 @@ def _rules(drift: List[Any]) -> List[str]:
     return [d.rule for d in drift]
 
 
-def _legacy_plan_text(id6: str, status: str) -> str:
-    return (
-        "# IPD: legacy sample\n\n"
-        f"- Date: 2026-11-09\n- Status: {status}\n- Set: demo\n- Order: 1\n- Id: {id6}\n\n"
-        "## Workflow history\n"
-        f"- 2026-11-09 {status} (aw set): status set to {status}\n"
-    )
-
-
 # --------------------------------------------------------------------------------------
 # E-02 / V-02: the two check_engine rules
 # --------------------------------------------------------------------------------------
@@ -285,29 +276,6 @@ def test_check_engine_terminal_append_violation_is_reported(tmp_path, monkeypatc
     assert "blocks_release" in drift[0].detail
     rc, msgs = meta_log_append_gate.check(repo)
     assert rc == 1 and [m.split(": ", 1)[1] for m in msgs] == [drift[0].detail]
-
-
-def test_check_engine_legacy_status_change_is_unchanged(tmp_path, monkeypatch):
-    """Legacy format: neither new rule fires, and `check.status-untooled` still does."""
-    repo = _init_repo(tmp_path, monkeypatch, schema=None)
-    rel = _write(
-        repo, _PENDING.format(id6="ab12ci"), _legacy_plan_text("ab12ci", "reviewed")
-    )
-    _commit(repo, rel)
-    text = (
-        (repo / rel)
-        .read_text(encoding="utf-8")
-        .replace("- Status: reviewed", "- Status: approved")
-    )
-    (repo / rel).write_text(text, encoding="utf-8")
-    _git(repo, "add", "--", rel)
-
-    assert check_engine.check_staged_meta_mirror_drift(repo) == []
-    assert check_engine.check_staged_meta_log_append(repo) == []
-    rules = _rules(check_engine.check_commit_invariants(repo))
-    assert "check.status-untooled" in rules
-    assert "check.meta-mirror-drift" not in rules
-    assert "check.meta-log-append" not in rules
 
 
 def test_check_engine_rules_are_registered_errors():
@@ -402,28 +370,6 @@ def test_executed_edit_of_already_executed_log_format_plan_passes(
     _git(repo, "add", "--", _write_log(repo, log))
 
     assert executed_transition_gate.check(repo) == (0, [])
-
-
-def test_executed_legacy_raw_transition_keeps_todays_rule(tmp_path, monkeypatch):
-    """Legacy format: a hand move into executed/ gets today's journal-based refusal, unchanged."""
-    repo = _init_repo(tmp_path, monkeypatch, schema=None)
-    pend = _write(
-        repo, _PENDING.format(id6="cd12ai"), _legacy_plan_text("cd12ai", "approved")
-    )
-    _commit(repo, pend)
-    dest = f".aw/records/{_EXECUTED.format(id6='cd12ai')}"
-    _git(repo, "mv", pend, dest)
-    (repo / dest).write_text(_legacy_plan_text("cd12ai", "executed"), encoding="utf-8")
-    _git(repo, "add", "--", dest)
-
-    rc, msgs = executed_transition_gate.check(repo)
-    assert rc == 1
-    assert msgs == [
-        f"{dest} (cd12ai): raw plan->executed transition (moved into executed/) with NO matching "
-        "finalize evidence in .aw/state/. Do not hand-edit/`git mv` a plan to executed; run "
-        "`aw ipd finalize cd12ai --actor <agent/model> --message <summary> --apply` "
-        "(which runs the receipt/scope/attribution gates and makes the lifecycle commit)."
-    ]
 
 
 # --------------------------------------------------------------------------------------
@@ -601,20 +547,3 @@ def test_terminal_rules_skip_non_terminal_log(tmp_path, monkeypatch):
     _git(repo, "add", "--", _write_log(repo, log))
 
     assert meta_log_append_gate.check(repo) == (0, [])
-
-
-def test_terminal_rules_dormant_on_legacy_format(tmp_path, monkeypatch):
-    """Legacy format: an edit to an executed plan stages no log, so the hook is a no-op."""
-    repo = _init_repo(tmp_path, monkeypatch, schema=None)
-    rel = _write(
-        repo, _EXECUTED.format(id6="ef12ao"), _legacy_plan_text("ef12ao", "executed")
-    )
-    _commit(repo, rel)
-    (repo / rel).write_text(
-        _legacy_plan_text("ef12ao", "executed") + "- 2026-11-10 note: x\n",
-        encoding="utf-8",
-    )
-    _git(repo, "add", "--", rel)
-
-    assert meta_log_append_gate.check(repo) == (0, [])
-    assert check_engine.check_staged_meta_log_append(repo) == []

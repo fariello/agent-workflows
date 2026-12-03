@@ -1,17 +1,8 @@
-- Id: 71wqol
-- Status: done
-- Graduated-To: relwriteempty
-- Blocks-Release: next
-- Set: 71wqol
-- Priority: medium
-- Work-Kind: bug
-- Summary: releases.set_from_backlog_line and set_blocks_release_line duplicate their field when an empty-valued line exists, because their \S+ value regex cannot match it; and aw ipd set --from-backlog writes any value unvalidated, so it can mint the dangling link check.from-backlog-dangling then errors on
-
-## Workflow history
-- 2026-10-01 done (aw backlog): closed by aw oc run: IPD izh17y executed (every IPD carrier is executed and this run executed .aw/records/plans/executed/20260930-relwriteempty-01-izh17y-make-the-releases-metadata-line-writers-tolerate-an-empty-va.ipd.md); evidence .aw/records/plans/executed/20260930-relwriteempty-01-izh17y-make-the-releases-metadata-line-writers-tolerate-an-empty-va.ipd.md
-- 2026-09-30 set (aw backlog): graduated by run run-20260930T053053Z-3200037: izh17y
-- 2026-09-28 created (aw backlog): releases.set_from_backlog_line and set_blocks_release_line duplicate their field when an empty-valued line exists, because their \S+ value regex cannot match it; and aw ipd set --from-backlog writes any value unvalidated, so it can mint the dangling link check.from-backlog-dangling then errors on
-
+---
+id: 71wqol
+status: done
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/71wqol.jsonl; use `aw show 71wqol`; agents read .aw/AGENT_QUICKSTART.md -->
 MEASURED 2026-09-28 at HEAD `b471551a` during `/plan-review` of plan `0ykozn`, which found this while
 being told to mirror `set_from_backlog_line` and correctly declined to inherit it.
 
@@ -61,3 +52,7 @@ hand-edit or a cleared value away, and because plan `0ykozn` had to route around
 
 RELATED. Plan `0ykozn` (`From-Spec` detector plus `--from-spec` setter) measured both defects, declined
 to fix either as out of its declared scope, and carries this id6 in its `## Deferred` rows.
+
+## Summary
+
+releases.set_from_backlog_line and set_blocks_release_line duplicate their field when an empty-valued line exists, because their \S+ value regex cannot match it; and aw ipd set --from-backlog writes any value unvalidated, so it can mint the dangling link check.from-backlog-dangling then errors on

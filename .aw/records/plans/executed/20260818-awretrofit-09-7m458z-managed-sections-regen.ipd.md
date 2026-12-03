@@ -1,26 +1,17 @@
+---
+id: 7m458z
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/7m458z.jsonl; use `aw show 7m458z`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Regenerate self-install managed-sections.json to .aw/system keys (via aw install)
 
-- Date: 2026-08-18
-- Kind: child
-- Concern: Release-review 20260817-153418 finding S5-K01 (split out of Order 05, 2026-08-17): the self-install manifest `.aw/system/managed-sections.json` is keyed entirely on legacy `.agents/workflows/*` (150 keys, 0 `.aw/`) - it was `git mv`'d into `.aw/system/` in the Order-11 migration without rekeying. On the next `aw install`/update ON THIS repo, the installer may treat every `.agents/workflows/*` entry as a vanished managed file, disturbing prune/diff.
-- Scope: Regenerate `.aw/system/managed-sections.json` so its keys are `.aw/system/workflows/...`, via the manifest machinery / a controlled `aw install .` self-update (NOT a hand-edit). Verify install/update prune/diff behaves + the rekeyed manifest stays sanitize-clean. This is a self-install-only concern (running `aw install` ON this framework repo), NOT a shipped-artifact defect. OUT: prose/dead-code (Order 05, done).
-- Status: executed
-- Set: awretrofit
-- Order: 9
-- Highest E allocated: 02
-- Author: opencode Opus 4.8 (its_direct/pt3-claude-opus-4.8-1m-us)
-- Id: 7m458z
+## Concern
 
-## Workflow history
+Release-review 20260817-153418 finding S5-K01 (split out of Order 05, 2026-08-17): the self-install manifest `.aw/system/managed-sections.json` is keyed entirely on legacy `.agents/workflows/*` (150 keys, 0 `.aw/`) - it was `git mv`'d into `.aw/system/` in the Order-11 migration without rekeying. On the next `aw install`/update ON THIS repo, the installer may treat every `.agents/workflows/*` entry as a vanished managed file, disturbing prune/diff.
 
-- 2026-08-18 draft (opencode Opus 4.8 (its_direct/pt3-claude-opus-4.8-1m-us)): created.
-- 2026-08-18 authored (opencode Opus 4.8): split out of Order 05 (carries finding K01 + the sanitize-after-regen check PR-002). Ready for /plan-review.
-- 2026-08-18 /plan-review (opencode Opus 4.8 its_direct/pt3-claude-opus-4.8-1m-us): APPROVE (no revisions). Structural preflight conforming. Verified: managed-sections.json still 150 legacy `.agents/workflows/*` keys, 0 `.aw/`; no standalone manifest-rebuild function exists, so the full `aw install .` regeneration path (with OQ-01's commit-only-managed-sections.json scoping) is correct. E-01/E-02 sound; OQ-01 resolved. No findings, no open questions. GO - PENDING HUMAN APPROVAL.
-- 2026-08-18 BLOCKED (opencode Opus 4.8): approved + attempted, but `aw install .` FAILS before reaching the manifest - `ensure_workflow_artifacts_readme` (engine.py:4082) tries to `git add workflow-artifacts/README.md` which is gitignored ("paths are ignored... Use -f"). It also regenerates 42 stale `.claude/commands/*` (+ `.opencode/commands/*`) shims still pointing at `.agents/workflows/` and creates `.aw/config/project.json` - beyond this Order's manifest scope. Partial install reset cleanly (manifest still 150/0, nothing committed). This Order is BLOCKED on a new Order 10 (fix the install `git add` gitignore bug + regenerate the stale host shims); once `aw install .` runs cleanly, the manifest rekey follows. Reverted Status to `reviewed` (needs re-approval after Order 10).
-- 2026-08-18 UNBLOCKED + FINDING (opencode Opus 4.8): Order 10 executed (commit 8ab840d) - `aw install .` now completes. BUT executing it revealed the E-01 assumption is WRONG: `aw install .` ACCUMULATES manifest keys - it ADDS the current `.aw/system/*` keys but does NOT PRUNE the stale `.agents/workflows/*` keys (observed 150 legacy + 150 aw = 346 after a full install). So a bare `aw install .` does NOT reach the "0 legacy keys" goal; E-01 needs a purge/rebuild step (drop keys whose path no longer exists in the tree, or rebuild the manifest fresh from the installed `.aw/system/` members), not just `aw install .`. This Order needs a re-plan-review of E-01 with that mechanism before re-approval.
-- 2026-08-18 REWORKED (opencode Opus 4.8): rewrote E-01 to the FRESH-REBUILD mechanism (DELETE the manifest first, then `aw install .` rebuilds it empty->current-only, since the install records every member it writes). Traced the root cause to `install_into_repo` load+append with no stale-key prune (engine.py:4405); confirmed a fresh rebuild captures all three entry classes (file/shim/section). Added finding K01b + convention notes. Re-review next; Status remains `to-review` (needs a fresh /plan-review + human approval).
-- 2026-08-18 /plan-review [re-review after rework] (opencode Opus 4.8 its_direct/pt3-claude-opus-4.8-1m-us): APPROVE (no further revisions). Verified the reworked mechanism against real code (empty-load, record-all). GO - PENDING HUMAN APPROVAL.
-- 2026-08-18 executed (opencode Opus 4.8 its_direct/pt3-claude-opus-4.8-1m-us): human approved. E-01: deleted managed-sections.json + `aw install .` rebuilt it fresh -> 0 legacy `.agents/workflows/*` keys (196 entries: 150 .aw/system file + 44 shim + 2 section); committed 6115148 (ONLY managed-sections.json, path-scoped: soft-reset the installer's broad auto-commit, dropped the redundant backlog/roadmaps .gitkeep + project.json side-effects). E-02: sanitize clean, attention valid, full serial suite 1011 passed / 1 skipped; repeat installs byte-stable (no accumulation). V-01/V-02 verified. pre-transition lint conforming; moved pending -> executed/.
+## Scope
+
+Regenerate `.aw/system/managed-sections.json` so its keys are `.aw/system/workflows/...`, via the manifest machinery / a controlled `aw install .` self-update (NOT a hand-edit). Verify install/update prune/diff behaves + the rekeyed manifest stays sanitize-clean. This is a self-install-only concern (running `aw install` ON this framework repo), NOT a shipped-artifact defect. OUT: prose/dead-code (Order 05, done).
 
 ## Goal
 

@@ -1,25 +1,17 @@
+---
+id: y7xygb
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/y7xygb.jsonl; use `aw show y7xygb`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Live sticky statusline for runner terminal streaming
 
-- Date: 2026-08-29
-- Kind: child
-- Concern: Live runner terminal streaming UX with persistent sticky statusline.
-- Scope: Add Statusline renderer and timer in agent_workflows/render_stream.py, integrating clock, elapsed, idle activity, block progress bar [NN/MM], target setid:id6, cumulative cost, and formatted token metrics into runner terminal execution in oc_runipd.py and agy_runipd.py with clean non-TTY fallback and unit tests in tests/test_render_stream.py.
-- Scope-Paths: agent_workflows/render_stream.py, agent_workflows/oc_runipd.py, agent_workflows/agy_runipd.py, tests/test_render_stream.py
-- Item-Dependencies: none
-- Status: executed
-- Set: runstatus
-- Order: 1
-- Highest E allocated: 03
-- Author: antigravity
-- Id: y7xygb
+## Concern
 
-## Workflow history
-- 2026-08-30 executed (antigravity): Implement live sticky statusline for runner terminal streaming [Scope reconciliation - in-scope-unmodified agent_workflows/agy_runipd.py: committed-in-b62e763; in-scope-unmodified agent_workflows/oc_runipd.py: committed-in-b62e763; in-scope-unmodified agent_workflows/render_stream.py: committed-in-b62e763; in-scope-unmodified tests/test_render_stream.py: committed-in-b62e763]
-- 2026-08-30 approved (antigravity): Approved for implementation per maintainer instruction
-- 2026-08-30 reviewed (antigravity): Plan review completed: verified exact statusline format, non-TTY fallback, and thread safety
+Live runner terminal streaming UX with persistent sticky statusline.
 
-- 2026-08-29 draft (antigravity): created.
-- 2026-08-29 to-review (antigravity): authored complete plan.
+## Scope
+
+Add Statusline renderer and timer in agent_workflows/render_stream.py, integrating clock, elapsed, idle activity, block progress bar [NN/MM], target setid:id6, cumulative cost, and formatted token metrics into runner terminal execution in oc_runipd.py and agy_runipd.py with clean non-TTY fallback and unit tests in tests/test_render_stream.py.
 
 ## Goal
 

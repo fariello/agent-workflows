@@ -1,34 +1,17 @@
+---
+id: rs03r2
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/rs03r2.jsonl; use `aw show rs03r2`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Coerce --source to Path so aw install/setup --source cannot crash
 
-- Date: 2026-09-28
-- Kind: child
-- Concern: `engine.resolve_source_root` does `provided.expanduser().resolve()`, assuming `provided` is a `pathlib.Path`. The `aw install` and `aw setup` argparse options both declare `--source` with `dest="source_root"` and NO `type=Path`, so the parsed value is a plain `str`. On the `cli._run_install` -> `cli._diagnostics_ok` -> `engine.build_install_plan` -> `engine.resolve_source_root` path that `str` is passed through UNCOERCED, and a real `aw install --source <path> <target>` dies with an unhandled `AttributeError: 'str' object has no attribute 'expanduser'` before performing any work. Two of the three `resolve_source_root` call sites in `cli.py` coerce defensively with `Path(args.source_root).expanduser()`; the fourth path through `build_install_plan` does not, and that asymmetry is the defect. No test anywhere in the tree passes `--source` through the CLI parser, so nothing catches it.
-- Scope: Make a string `--source` work everywhere it is accepted, and add the CLI-level regression coverage whose absence let this ship. IN: coercing inside `engine.resolve_source_root` so every caller (CLI, library, future) is hardened at the boundary, widening its annotation to `Path | str | None` to match, adding `type=Path` to both `--source` argparse declarations (`install` and `setup`) so the namespace carries the declared type, and a new regression test driving `--source` as a string through the real CLI parser to a real target repo. OUT: any change to resolution ORDER or validation semantics inside `resolve_source_root`, any change to what `--source` accepts or means, the `--dry-run` early-return ordering that happens to mask this (see Deferred), and the redundant `Path(...)` coercions already at the three other call sites.
-- Scope-Paths: agent_workflows/engine.py, agent_workflows/cli.py, tests/test_install_source_option.py
-- Item-Dependencies: none
-- Status: executed
-- Readiness: go-pending-approval
-- Work-Kind: bug
-- Priority: medium
-- From-Backlog: os1b9j
-- Blocks-Release: next
-- Set: os1b9j
-- Order: 1
-- Highest E allocated: 03
-- Author: opencode its_direct/pt3-claude-opus-5-1m-us
-- Id: rs03r2
+## Concern
 
-## Workflow history
-- 2026-09-30 executed (aw agy run model=Gemini-3.8-Flash-High): aw agy run self-finalize: rs03r2 verified (set os1b9j, attempt 1).
-- 2026-09-30 approved (aw set): status set to approved
-- 2026-09-29 reviewed (opencode its_direct/pt3-claude-opus-5-1m-us): /plan-review round 1: APPROVE WITH REVISIONS APPLIED; PR-901..PR-906 all FIXED; Readiness go-pending-approval
+`engine.resolve_source_root` does `provided.expanduser().resolve()`, assuming `provided` is a `pathlib.Path`. The `aw install` and `aw setup` argparse options both declare `--source` with `dest="source_root"` and NO `type=Path`, so the parsed value is a plain `str`. On the `cli._run_install` -> `cli._diagnostics_ok` -> `engine.build_install_plan` -> `engine.resolve_source_root` path that `str` is passed through UNCOERCED, and a real `aw install --source <path> <target>` dies with an unhandled `AttributeError: 'str' object has no attribute 'expanduser'` before performing any work. Two of the three `resolve_source_root` call sites in `cli.py` coerce defensively with `Path(args.source_root).expanduser()`; the fourth path through `build_install_plan` does not, and that asymmetry is the defect. No test anywhere in the tree passes `--source` through the CLI parser, so nothing catches it.
 
-- 2026-09-28 /plan-review (opencode its_direct/pt3-claude-opus-5-1m-us): APPROVE WITH REVISIONS APPLIED; PR-901..PR-906 all FIXED. Reviewed at HEAD `da816198`. THE PLAN'S DIAGNOSIS AND FIX ARE CORRECT AND WERE INDEPENDENTLY RE-MEASURED: the crash reproduces through exactly the named frame chain, `--dry-run` masks it, and with E-01's coercion staged in memory the crashing install completes and commits while the bare suite reports `3202 passed, 2 skipped` unchanged from baseline (F-13). Findings are all in the EVIDENCE the plan hands its executor. PR-901: F-10's three-flag reproducer prescription is overstated, `-y` alone reaches the crash because `--yes` auto-supplies the default preset, so the test need not couple to three unrelated policy surfaces (F-12). PR-902: both suite figures had drifted 93 tests (`3109` -> `3202`) while the plan instructed the executor to REPORT a differing count as a finding (F-14). PR-903: `test_doctor.py` passes `None` and never reaches the changed branch, so the plan's stated reason for running it is wrong (F-15). PR-904: a real `aw setup` run scans the user's filesystem and writes a user-level config, which is a stronger reason than cost to keep E-03's setup coverage at the parser level (F-16). PR-905: F-09's count of 18 is actually 13, and `engine.py` has zero such annotations rather than "already uses" them (F-17). PR-906: the gate carried no scope fence and no approval-summary paragraph; both added. No production code was modified by this review; every measurement was staged in memory or in throwaway repos, since removed.
-- 2026-09-28 to-review (opencode its_direct/pt3-claude-opus-5-1m-us): Authored from backlog item `os1b9j`. GATE NOTE: item `os1b9j` carries `- Blocks-Release: next`, which this plan INHERITS; it is a `bug` and the every-live-bug-gates-the-release rule applies.
-  THE ITEM'S CENTRAL CLAIM REPRODUCES EXACTLY, INCLUDING THE CALL CHAIN IT NAMES, and was re-measured at authoring HEAD `36904869` rather than taken on trust: `aw install --source <path> <target>` dies with the named `AttributeError` in `resolve_source_root`, reached through `_run_install` -> `_diagnostics_ok` -> `build_install_plan`. See F-01.
-  THE ITEM IS INCOMPLETE IN ONE WAY THAT MATTERS TO A REPRODUCER AND TO THE TEST. `--dry-run` DOES NOT CRASH: `_run_install` returns at its dry-run `continue` BEFORE reaching `_diagnostics_ok`, so the first and most cautious thing anyone would try to verify the bug with passes cleanly and looks like a refutation. The crash needs a real install. This cost measurable time during authoring and is why E-03's test must not use `--dry-run`. See F-02.
-  THE ITEM UNDERSTATES THE BLAST RADIUS BY ONE VERB: `aw setup --source` (cli.py:9016) reaches the same `_diagnostics_ok` and carries the same un-typed `--source`, so it crashes identically. `aw install all` (cli.py:7375) is a third entry. See F-04.
-  BOTH OF THE ITEM'S PROPOSED FIXES WERE APPLIED AND MEASURED TOGETHER BEFORE PROPOSING THEM, not reasoned about: the end-to-end install then SUCCEEDS and commits, and a bare `python3 -m pytest` reports `3109 passed, 2 skipped`. The probe was reverted and this turn commits no source change. See F-06, F-07.
+## Scope
+
+Make a string `--source` work everywhere it is accepted, and add the CLI-level regression coverage whose absence let this ship. IN: coercing inside `engine.resolve_source_root` so every caller (CLI, library, future) is hardened at the boundary, widening its annotation to `Path | str | None` to match, adding `type=Path` to both `--source` argparse declarations (`install` and `setup`) so the namespace carries the declared type, and a new regression test driving `--source` as a string through the real CLI parser to a real target repo. OUT: any change to resolution ORDER or validation semantics inside `resolve_source_root`, any change to what `--source` accepts or means, the `--dry-run` early-return ordering that happens to mask this (see Deferred), and the redundant `Path(...)` coercions already at the three other call sites.
 
 ## Goal
 

@@ -1,30 +1,17 @@
+---
+id: t5txjk
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/t5txjk.jsonl; use `aw show t5txjk`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Give row-level test evidence a sound repeatable driver, and fix the accumulate-style tables whose per-row verdicts are currently false
 
-- Date: 2026-09-29
-- Kind: child
-- Concern: The obvious way to obtain the per-row test verdicts that tabulated-suite evidence needs reports PASS for a FAILING row in four of this repository's table tests, so row-level evidence is not merely unsupported by tooling, it is currently forgeable by accident.
-- Scope: Make per-row verdicts truthful in the four affected `subTest` blocks, and ship one sound reusable driver so row-level evidence is a repeatable paste rather than a per-plan ad-hoc script.
-- Scope-Paths: tests/test_executed_transition_gate_e2e.py, tests/test_subtest_row_verdicts.py, agent_workflows/subtest_rows.py, docs/row-level-test-evidence.md
-- Item-Dependencies: none
-- Status: executed
-- Readiness: go-pending-approval
-- Work-Kind: followup
-- Priority: medium
-- From-Backlog: nos070
-- Set: nos070
-- Order: 2
-- Highest E allocated: 05
-- Author: opencode/its_direct/pt3-claude-opus-5-1m-us
-- Id: t5txjk
+## Concern
 
-## Workflow history
-- 2026-10-08 executed (aw agy run model=Gemini-3.8-Flash-High): aw agy run self-finalize: t5txjk verified (set nos070, attempt 1).
-- 2026-10-03 approved (aw set): status set to approved
+The obvious way to obtain the per-row test verdicts that tabulated-suite evidence needs reports PASS for a FAILING row in four of this repository's table tests, so row-level evidence is not merely unsupported by tooling, it is currently forgeable by accident.
 
-- 2026-10-02 readiness re-check (agent (aw ipd recheck-readiness)): `- Readiness:` CHANGED `no-go` -> `go-pending-approval`. THIS IS A RE-CHECK, NOT A REVIEW: no finding was re-derived and no plan content was re-critiqued. The three `no-go` conditions were RECOMPUTED with the shipped predicates and each was found clear: unresolved-blocking-question -> clear (no unresolved BLOCKING open question; `has_unresolved_blocking_question` -> False (a NON-blocking open question is deliberately not counted, per the maintainer's 2026-09-10 ruling on qhy3i3 OQ-01)); unresolved-gating-finding -> clear (no unresolved gating finding; `review_findings.subject_gating_blocks` -> empty (an ABSENT review artifact is silent by that predicate's documented contract)); negative-review-verdict -> clear (the newest review record's verdict is not negative; `newest_verdict` -> neutral). RE-CHECKED REVIEW: the review of 2026-09-29, findings PR-001..OQ-01. Recomputed at HEAD `22d50ce93`. HUMAN APPROVAL IS STILL REQUIRED AND WAS NOT GIVEN: `go-pending-approval` means the plan awaits sign-off, and nothing here approves it or clears it to execute. Only a review may set `go`.
-- 2026-09-29 draft (opencode/its_direct/pt3-claude-opus-5-1m-us): created.
-- 2026-09-29 to-review (opencode/its_direct/pt3-claude-opus-5-1m-us): authored in full from backlog `nos070`; ready for `/plan-review`.
-- 2026-09-29 reviewed (opencode/its_direct/pt3-claude-opus-5-1m-us): REVIEWED - OPEN QUESTIONS; PR-001..PR-007 recorded, six FIXED and one escalated. Every one of F-01 through F-07 was independently re-measured at review HEAD `1aaa74e4` and ALL REPRODUCE, including F-01 empirically and F-06's 33-row census exactly (15+4+7+4+3). BUT E-01's PRESCRIBED FIX WAS MEASURED TO DESTROY THE VERY DIAGNOSTIC CHANNEL THE PLAN'S OWN FENCE SAYS MUST BE PRESERVED: under this repository's real runner (no `pytest-subtests`), a `self.fail` inside the subtest context makes pytest report ONLY THE FIRST failing row and NEVER REACH the trailing aggregate assertion, so the maintainer's diagnostic prose and the full list of wrong rows both vanish from a normal `python3 -m pytest` run. The plan's F-04 is not wrong, it measured `unittest`; pytest differs, and pytest is what this repository runs. A mechanism satisfying BOTH properties was found and demonstrated at review (opt-in strict mode, default off), so E-01 is rewritten around it rather than the plan being replanned. OQ-01 remains OPEN and is now escalated as BLOCKING per the release-gate contract, which is why readiness is `no-go`.
+## Scope
+
+Make per-row verdicts truthful in the four affected `subTest` blocks, and ship one sound reusable driver so row-level evidence is a repeatable paste rather than a per-plan ad-hoc script.
 
 ## Goal
 
@@ -135,7 +122,7 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
 
 ## Spec / documentation sync
 
-- No spec is amended by this plan, and none is listed in `- Scope-Paths:`. The evidence CONTRACT lives in `.aw/records/specs/implemented/20260802-1904-01-ipd-structure-and-linting.spec.md` Section 5.4 and is amended by sibling plan `vtup6x`; this plan changes only test-harness behaviour and adds tooling, which no spec governs.
+- No spec is amended by this plan, and none is listed in `- Scope-Paths:`. The evidence CONTRACT lives in `.aw/records/specs/implemented/20260802-wq0s7h-01-wq0s7h-ipd-structure-and-linting.spec.md` Section 5.4 and is amended by sibling plan `vtup6x`; this plan changes only test-harness behaviour and adds tooling, which no spec governs.
 - `docs/row-level-test-evidence.md` is new documentation added by E-04. Sibling `vtup6x` amends the workflow bodies that will point at it; if `vtup6x` has not executed when this plan runs, E-04 still lands the page and the pointer is added by that plan, so neither plan blocks the other.
 
 ## Open questions

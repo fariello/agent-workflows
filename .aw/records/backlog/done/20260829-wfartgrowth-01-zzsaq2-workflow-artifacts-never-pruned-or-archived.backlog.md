@@ -1,16 +1,8 @@
-- Id: zzsaq2
-- Status: done
-- Graduated-To: wfprune
-- Set: wfartgrowth
-- Priority: low
-- Work-Kind: chore
-- Summary: Nothing prunes or archives .aw/workflow-artifacts/, so per-run workflow dirs accumulate unbounded in a gitignored tree
-
-## Workflow history
-- 2026-09-26 set (aw backlog): closed by aw oc run: IPD muza7y executed (every IPD carrier is executed and this run executed .aw/records/plans/executed/20260924-wfprune-01-muza7y-prune-aged-workflow-artifacts-run-dirs-with-a-dry-run-by-def.ipd.md); evidence .aw/records/plans/executed/20260924-wfprune-01-muza7y-prune-aged-workflow-artifacts-run-dirs-with-a-dry-run-by-def.ipd.md
-- 2026-09-25 graduated (aw set): graduated into wfprune plan muza7y (to-review)
-- 2026-08-29 created (aw backlog): Nothing prunes or archives .aw/workflow-artifacts/, so per-run workflow dirs accumulate unbounded in a gitignored tree
-
+---
+id: zzsaq2
+status: done
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/zzsaq2.jsonl; use `aw show zzsaq2`; agents read .aw/AGENT_QUICKSTART.md -->
 Found incidentally while designing the revgate Set (2026-08-29); NOT caused by that work.
 
 .aw/workflow-artifacts/ accumulates one directory per workflow run (assess-*, advise-*, release-review,
@@ -36,3 +28,7 @@ un-ignore the tree; it holds run noise and would create churn and leak-surface.
 Confirm before acting that no workflow depends on an OLD run's artifacts dir still existing (the run-record
 readers resolve .aw/workflow-artifacts/<workflow>/<run-id>/, e.g. run_cli's decisions/questions
 inspectors), so a retention policy must not break inspection of a run a human may still want to read.
+
+## Summary
+
+Nothing prunes or archives .aw/workflow-artifacts/, so per-run workflow dirs accumulate unbounded in a gitignored tree

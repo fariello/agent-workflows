@@ -1,36 +1,19 @@
+---
+id: epsj2v
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/epsj2v.jsonl; use `aw show epsj2v`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Skip legacy .agents non-record directories in attention fallback discovery
-
-- Date: 2026-11-21
-- Kind: child
-- Concern: Backlog `dswbr8` (`Work-Kind: bug`, `Priority: high`, `Blocks-Release: next`) reports that running `aw att` (agent-workflows 1.3.0rc2) on a target repository still on the legacy 1.2.1 `.agents/` layout fails with `VIEW INVALID` and reports `.agents/workflows: attention.uninventoried-tree: tree directory under records root matching no policy`. In `agent_workflows/attention.py::scan`, shallow uninventoried-tree discovery falls back from `project_records_dir(repo_root)` to `repo_root / ".agents"` when `.aw/records` does not exist and checks every immediate subdirectory against `agent_workflows/attention_contract.py::TREE_POLICY`. Because `TREE_POLICY` inventories records trees only, the fallback flags `.agents/workflows` and five sibling non-record legacy directories (`skills`, `agent-workflows`, `inbox`, `runs`, and `state`) as uninventoried records trees.
-- Scope: IN: (1) define `_LEGACY_AGENTS_NON_RECORD_DIRS` in `agent_workflows/attention.py` containing the six framework-owned non-record top-level `.agents/` directories (`workflows`, `skills`, `agent-workflows`, `inbox`, `runs`, `state`), and update `agent_workflows/attention.py::scan` so shallow tree discovery skips entries in `_LEGACY_AGENTS_NON_RECORD_DIRS` only when `records_dir` fell back to `repo_root / ".agents"`; and (2) add behavioral regression tests in `tests/test_attention_blind_spot.py` verifying legacy `.agents/` fallback acceptance of those six directories (including `aw att` and `aw attention --check` via `agent_workflows/cli.py::main`), continued detection of unknown directories under `.agents/`, continued detection of those directory names under modern `.aw/records/`, and clean scans on modern installs carrying `.agents/skills/` before `.aw/records/` exists. OUT: adding non-record system or runtime directories to `agent_workflows/attention_contract.py::TREE_POLICY`, changing `agent_workflows/artifact_core.py::SCAN_ROOTS` or `agent_workflows/artifact_core.py::DEFAULT_IGNORED_DIR_NAMES`, or deduplicating `agent_workflows/migrations/chain.py::_AGENTS_NON_RECORD_TOP_DIRS` and `agent_workflows/migrations/m0001_discover.py::AGENTS_NON_RECORD_TOP_DIRS`.
-- Scope-Paths: agent_workflows/attention.py, tests/test_attention_blind_spot.py
-- Scope-Exceeded: .aw/records/backlog/open/20261121-07w6g0-01-07w6g0-test-plan-transition-gate-passes-5-char-id6-p0000.backlog.md (Mandatory defect-report backlog carrier for pre-existing test_plan_transition_gate failure introduced by commit 96a280911 observed during epsj2v validation); .aw/records/backlog/open/20261121-6zbk36-01-6zbk36-oc-runipd-execute-item-re-review-tests-end-in-fail.backlog.md (Mandatory defect-report backlog carrier for pre-existing test_rereview_reviewed_plan failures observed during epsj2v validation); .aw/records/backlog/open/20261121-e4q2ug-01-e4q2ug-runs-cli-flag-no-bell-fails-position-parity-on-run.backlog.md (Mandatory defect-report backlog carrier for pre-existing test_runs_leaf_flag_position_parity failure observed during epsj2v validation); .aw/records/backlog/open/20261121-scipi3-01-scipi3-test-ac42-this-repository-clone-migration-drops-13.backlog.md (Mandatory defect-report backlog carrier for pre-existing test_ac42_this_repository_clone_migration aw find parity failure observed during epsj2v validation)
-- Item-Dependencies: none
-- Status: executed
-- Readiness: go-pending-approval
-- Review-Depth: standard
-- Short-Description: Skip .agents/workflows and sibling legacy non-record directories when attention.py falls back to .agents/
-- Work-Kind: bug
-- Priority: high
-- From-Backlog: dswbr8
-- Blocks-Release: next
-- Set: dswbr8
-- Order: 1
-- Highest E allocated: 03
-- Author: antigravity/gemini-4-neon-high
-- Id: epsj2v
 
 > Write and proofread this plan per the technical writing standard, `.aw/system/workflows/technical-writing/technical-writing.md` (`.agents/workflows/technical-writing/technical-writing.md` in a legacy-layout install), including requirement 12 (diagrams).
 
-## Workflow history
+## Concern
 
-- 2026-11-22 executed (aw agy run model=Gemini-4-Neon-High): aw agy run self-finalize: epsj2v verified (set dswbr8, attempt 2). [Scope reconciliation - out-of-scope .aw/records/backlog/open/20261121-07w6g0-01-07w6g0-test-plan-transition-gate-passes-5-char-id6-p0000.backlog.md: Mandatory defect-report backlog carrier for pre-existing test_plan_transition_gate failure introduced by commit 96a280911 observed during epsj2v validation; out-of-scope .aw/records/backlog/open/20261121-6zbk36-01-6zbk36-oc-runipd-execute-item-re-review-tests-end-in-fail.backlog.md: Mandatory defect-report backlog carrier for pre-existing test_rereview_reviewed_plan failures observed during epsj2v validation; out-of-scope .aw/records/backlog/open/20261121-e4q2ug-01-e4q2ug-runs-cli-flag-no-bell-fails-position-parity-on-run.backlog.md: Mandatory defect-report backlog carrier for pre-existing test_runs_leaf_flag_position_parity failure observed during epsj2v validation; out-of-scope .aw/records/backlog/open/20261121-scipi3-01-scipi3-test-ac42-this-repository-clone-migration-drops-13.backlog.md: Mandatory defect-report backlog carrier for pre-existing test_ac42_this_repository_clone_migration aw find parity failure observed during epsj2v validation]
-- 2026-11-22 approved (aw set): status set to approved
-- 2026-11-22 reviewed (aw set): APPROVE WITH REVISIONS APPLIED; PR-001..PR-002 FIXED
-- 2026-11-21 /plan-review (antigravity/gemini-4-neon-high): APPROVE WITH REVISIONS APPLIED; PR-001, PR-002
-- 2026-11-21 to-review (aw set): Authored review-ready child plan graduated from backlog dswbr8
-- 2026-11-21 draft (antigravity/gemini-4-neon-high): created.
+Backlog `dswbr8` (`Work-Kind: bug`, `Priority: high`, `Blocks-Release: next`) reports that running `aw att` (agent-workflows 1.3.0rc2) on a target repository still on the legacy 1.2.1 `.agents/` layout fails with `VIEW INVALID` and reports `.agents/workflows: attention.uninventoried-tree: tree directory under records root matching no policy`. In `agent_workflows/attention.py::scan`, shallow uninventoried-tree discovery falls back from `project_records_dir(repo_root)` to `repo_root / ".agents"` when `.aw/records` does not exist and checks every immediate subdirectory against `agent_workflows/attention_contract.py::TREE_POLICY`. Because `TREE_POLICY` inventories records trees only, the fallback flags `.agents/workflows` and five sibling non-record legacy directories (`skills`, `agent-workflows`, `inbox`, `runs`, and `state`) as uninventoried records trees.
+
+## Scope
+
+IN: (1) define `_LEGACY_AGENTS_NON_RECORD_DIRS` in `agent_workflows/attention.py` containing the six framework-owned non-record top-level `.agents/` directories (`workflows`, `skills`, `agent-workflows`, `inbox`, `runs`, `state`), and update `agent_workflows/attention.py::scan` so shallow tree discovery skips entries in `_LEGACY_AGENTS_NON_RECORD_DIRS` only when `records_dir` fell back to `repo_root / ".agents"`; and (2) add behavioral regression tests in `tests/test_attention_blind_spot.py` verifying legacy `.agents/` fallback acceptance of those six directories (including `aw att` and `aw attention --check` via `agent_workflows/cli.py::main`), continued detection of unknown directories under `.agents/`, continued detection of those directory names under modern `.aw/records/`, and clean scans on modern installs carrying `.agents/skills/` before `.aw/records/` exists. OUT: adding non-record system or runtime directories to `agent_workflows/attention_contract.py::TREE_POLICY`, changing `agent_workflows/artifact_core.py::SCAN_ROOTS` or `agent_workflows/artifact_core.py::DEFAULT_IGNORED_DIR_NAMES`, or deduplicating `agent_workflows/migrations/chain.py::_AGENTS_NON_RECORD_TOP_DIRS` and `agent_workflows/migrations/m0001_discover.py::AGENTS_NON_RECORD_TOP_DIRS`.
 
 ## Goal
 

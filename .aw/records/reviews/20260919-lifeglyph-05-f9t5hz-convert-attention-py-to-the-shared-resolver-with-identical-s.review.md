@@ -1,11 +1,13 @@
+---
+subject: f9t5hz
+subject_type: ipd
+---
+<!-- aw-managed: review metadata lives in .aw/records/meta/f9t5hz.jsonl; use aw show f9t5hz; agents read .aw/AGENT_QUICKSTART.md -->
 # Review findings: plan f9t5hz
 
-- Subject-Id: f9t5hz
-- Subject-Type: ipd
-- Reviewed-At: 2026-09-19
-- Reviewer: opencode/its_direct-pt3-claude-opus-5-1m-us
-- Verdict: APPROVE WITH REVISIONS APPLIED
-- Readiness: go-pending-approval
+## Readiness
+
+go-pending-approval
 
 ## Round 1
 

@@ -164,6 +164,13 @@ def _seed_installed_legacy_repo(repo: Path, *, aw_home: Path) -> None:
     status = _git(repo, "status", "--porcelain").stdout.strip()
     if status:
         _commit_all(repo, "commit install leftovers")
+    # A pre-cutover install wrote this ignore line; the installer no longer does (plan `g45vyv`), so
+    # the legacy fixture carries it itself and the migration's step 5 still has a line to clean.
+    gi = repo / ".aw" / ".gitignore"
+    gi_text = gi.read_text(encoding="utf-8") if gi.is_file() else ""
+    if "records/history.jsonl" not in gi_text.splitlines():
+        gi.write_text(gi_text + "records/history.jsonl\n", encoding="utf-8")
+        _commit_all(repo, "legacy sidecar ignore line")
     (repo / ".aw" / "records" / "history.jsonl").write_text(
         json.dumps(
             {

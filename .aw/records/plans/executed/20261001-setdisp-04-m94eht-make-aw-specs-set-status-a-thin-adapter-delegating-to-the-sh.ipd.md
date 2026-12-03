@@ -1,34 +1,17 @@
+---
+id: m94eht
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/m94eht.jsonl; use `aw show m94eht`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Make aw specs set status a thin adapter delegating to the shared status set engine
 
-- Date: 2026-10-01
-- Kind: child
-- Concern: `aw specs set` has two spellings reaching two separate implementations, and `specs.run_set` is the smaller of the two at roughly 330 lines against the shared engine's 1480. It re-implements status validation, the status write, relocation, history assembly and the self-commit offer, and it carries behaviors the shared engine lacks (a post-write `validate_spec` conformance refusal, a `--date` override, a sidecar append) while LACKING capabilities the shared engine has (selector resolution beyond a bare path, multi-selector batch, `--force`, the confirmation gate, structured agent/JSON output, auto-indexing). Spec `wy9aru` Section 4.1 rules the shared engine canonical and these per-verb functions thin adapters. Until that happens, every future gate on `aw specs set` must be written twice or it is bypassable, which is the recurring class backlog `fcnz1r` documents five instances of.
-- Scope: IN: reduce `specs.run_set` to an argument-normalizing adapter that delegates to `status_set.run_set_command`, preserving its name and callable signature; carry its three genuinely-own behaviors into the shared engine as explicitly type-scoped parameters (the post-write `validate_spec` refusal, the `--date` override, the sidecar append); inherit the shared engine's selector vocabulary per `wy9aru` 4.5 and OQ-2; keep every refusal from both sides per `wy9aru` 4.7. OUT, each with a reason recorded under "Deferred": the backlog path (child 05); the two gate bypasses (child 03, which must land first); every axis `wy9aru` Section 7 assigns elsewhere; any change to what a spec status MEANS or to the transition table.
-- Scope-Paths: agent_workflows/specs.py, agent_workflows/status_set.py, agent_workflows/cli.py, tests/test_specs_set_adapter.py, .aw/records/specs/implemented/20260818-1525-02-sidecar-metadata-and-history.spec.md, CHANGELOG.md
-- Scope-Exceeded: tests/test_set_dispatch_parity.py (E-05 flipped expected-difference assertion for specs selector widening); tests/test_specs_releases_descriptive_safety.py (E-07 b updated assertions for changed refusal rows on specs set delegation); tests/test_specs_set_gate_parity.py (E-07 b updated assertion for changed refusal row on gate-summary parity)
-- Item-Dependencies: executed:m1jlwm, executed:ulepef, state:spec:approved:wy9aru
-- Status: executed
-- Readiness: go-pending-approval
-- Work-Kind: chore
-- Priority: medium
-- From-Backlog: fcnz1r
-- From-Spec: wy9aru
-- Set: setdisp
-- Order: 4
-- Highest E allocated: 07
-- Author: opencode/its_direct/pt3-claude-opus-5-1m-us
-- Id: m94eht
+## Concern
 
-## Workflow history
-- 2026-10-09 executed (aw agy run model=Gemini-3.8-Flash-High): aw agy run self-finalize: m94eht verified (set setdisp, attempt 1). [Scope reconciliation - out-of-scope tests/test_set_dispatch_parity.py: E-05 flipped expected-difference assertion for specs selector widening; out-of-scope tests/test_specs_releases_descriptive_safety.py: E-07 (b) updated assertions for changed refusal rows on specs set delegation; out-of-scope tests/test_specs_set_gate_parity.py: E-07 (b) updated assertion for changed refusal row on gate-summary parity]
-- 2026-10-08 approved (aw set): status set to approved
-- 2026-10-07 reviewed (aw set): /plan-review (opencode/uri/its_direct/pt3-claude-opus-5.5-1m-us): APPROVE WITH REVISIONS APPLIED; PR-001..PR-006 fixed
-- 2026-10-07 /plan-review (opencode/uri/its_direct/pt3-claude-opus-5.5-1m-us): APPROVE WITH REVISIONS APPLIED; PR-001, PR-002, PR-003, PR-004, PR-005, PR-006 (all fixed; record `.aw/records/reviews/20261001-setdisp-04-m94eht-make-aw-specs-set-status-a-thin-adapter-delegating-to-the-sh.review.md`). Execution remains gated on `wy9aru` reaching `approved` (its OQ-1 is BLOCKING on the maintainer) and on `ulepef` executing.
-- 2026-10-07 to-review (aw set): returned to review: Set-level checks now owned by new Order 06 7zb4ny; coverage pass recorded; open questions are non-blocking executor measurements
-- 2026-10-06 draft (aw set): demoted to-review -> draft: returned to authoring by gradcover 52opph: uncovered obligation: The bare suite pytest after the final child compared by name against baseline
+`aw specs set` has two spellings reaching two separate implementations, and `specs.run_set` is the smaller of the two at roughly 330 lines against the shared engine's 1480. It re-implements status validation, the status write, relocation, history assembly and the self-commit offer, and it carries behaviors the shared engine lacks (a post-write `validate_spec` conformance refusal, a `--date` override, a sidecar append) while LACKING capabilities the shared engine has (selector resolution beyond a bare path, multi-selector batch, `--force`, the confirmation gate, structured agent/JSON output, auto-indexing). Spec `wy9aru` Section 4.1 rules the shared engine canonical and these per-verb functions thin adapters. Until that happens, every future gate on `aw specs set` must be written twice or it is bypassable, which is the recurring class backlog `fcnz1r` documents five instances of.
 
-- 2026-10-01 to-review (opencode/its_direct/pt3-claude-opus-5-1m-us): authored from backlog `fcnz1r` under spec `wy9aru`. THIS PLAN IS GATED ON `wy9aru` OQ-1 (the sidecar ruling), which is BLOCKING on a maintainer call, and E-03 cannot be authored until that call is made: it implements whichever answer the maintainer gives. The two engines were read in full at HEAD `ec857565a` and the base suite measured bare (`3512 passed, 2 skipped`). This plan declares a SPEC EDIT (`1525-02`), announced per `AGENTS.md` because the sidecar's writer SITE moves.
-- 2026-10-01 draft (opencode/its_direct/pt3-claude-opus-5-1m-us): created.
+## Scope
+
+IN: reduce `specs.run_set` to an argument-normalizing adapter that delegates to `status_set.run_set_command`, preserving its name and callable signature; carry its three genuinely-own behaviors into the shared engine as explicitly type-scoped parameters (the post-write `validate_spec` refusal, the `--date` override, the sidecar append); inherit the shared engine's selector vocabulary per `wy9aru` 4.5 and OQ-2; keep every refusal from both sides per `wy9aru` 4.7. OUT, each with a reason recorded under "Deferred": the backlog path (child 05); the two gate bypasses (child 03, which must land first); every axis `wy9aru` Section 7 assigns elsewhere; any change to what a spec status MEANS or to the transition table.
 
 ## Goal
 
@@ -148,7 +131,7 @@ Established by reading `specs.run_set` and the shared engine in full at HEAD `ec
 
 1. `agent_workflows/status_set.py`: the post-write `validate_spec` conformance refusal, type-scoped to specs (E-01).
 2. `agent_workflows/status_set.py`: the `--date` override, type-scoped to specs, UTC default preserved (E-02).
-3. `agent_workflows/status_set.py` + `.aw/records/specs/implemented/20260818-1525-02-sidecar-metadata-and-history.spec.md`: whichever sidecar behavior `wy9aru` OQ-1 selects, with the matching R2 amendment in the SAME change (E-03).
+3. `agent_workflows/status_set.py` + `.aw/records/specs/implemented/20260818-68ifnu-02-68ifnu-sidecar-metadata-and-history.spec.md`: whichever sidecar behavior `wy9aru` OQ-1 selects, with the matching R2 amendment in the SAME change (E-03).
 3a. No production file: the E-07 spike measures fixture-shape reachability, the refusal table and the recorded actor on both spellings and decides each row before any adapter edit (E-07).
 4. `agent_workflows/specs.py` + `agent_workflows/cli.py`: `specs.run_set` becomes an argument-normalizing adapter delegating to the shared engine; `cli.main`'s `args` mutation is reconciled with it (E-04).
 5. `tests/test_specs_set_adapter.py`: the adapter's own cases; plus the child 02 harness re-run with its flipped expected-difference assertions named (E-05).
@@ -194,7 +177,7 @@ Established by reading `specs.run_set` and the shared engine in full at HEAD `ec
 THIS PLAN AMENDS AN `implemented` SPEC AND THE AMENDMENT IS DECLARED IN `Scope-Paths`, so both runners
 announce it before the run starts and reconcile it at finalize (`AGENTS.md`).
 
-`.aw/records/specs/implemented/20260818-1525-02-sidecar-metadata-and-history.spec.md` R2 is a MUST that
+`.aw/records/specs/implemented/20260818-68ifnu-02-68ifnu-sidecar-metadata-and-history.spec.md` R2 is a MUST that
 routes "the specs + backlog status-transition writers (`specs set`, `specs note`, `backlog set`,
 `backlog note`)" to append a sidecar record. After E-03 and E-04 the WRITER IS THE SHARED ENGINE,
 conditioned on record type, so the requirement's SITE moves while (under the KEEP branch) the

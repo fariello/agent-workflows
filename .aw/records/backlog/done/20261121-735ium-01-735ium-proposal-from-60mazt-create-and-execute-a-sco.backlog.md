@@ -1,18 +1,13 @@
-- Id: 735ium
-- Status: done
-- Close-Evidence: .aw/records/plans/executed/20261117-mzw0kk-01-60mazt-verify-ac-42-aw-find-aw-attention-parity-and-clone-migration.ipd.md
-- Set: 735ium
-- Work-Kind: followup
-- Priority: high
-- Summary: Proposal from 60mazt: Create and execute a sco
-- Short-Description: Proposal from 60mazt: Create and execute a sco
-- Blocks-Release: next
-
+---
+id: 735ium
+status: done
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/735ium.jsonl; use `aw show 735ium`; agents read .aw/AGENT_QUICKSTART.md -->
 > Write and proofread this backlog item per the technical writing standard, `.aw/system/workflows/technical-writing/technical-writing.md` (`.agents/workflows/technical-writing/technical-writing.md` in a legacy-layout install), including requirement 12 (diagrams).
 
-## Workflow history
-- 2026-11-21 done (aw set): Resolved by executed defect carriers zgxig2 (0dsjzl), s4utmv (fnabjy), dd48b5 (xl9xrm), vvxbbl (7mmhlp) and executed plan 60mazt (592445def)
-- 2026-11-21 created (aw backlog): Proposal from 60mazt: Create and execute a sco
+## Summary
+
+Proposal from 60mazt: Create and execute a sco
 
 ## Agent Proposal from 60mazt
 

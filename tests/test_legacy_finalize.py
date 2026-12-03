@@ -17,12 +17,14 @@ import unittest
 from contextlib import redirect_stderr, redirect_stdout
 from pathlib import Path
 
+from agent_workflows import artifact_meta as _meta
 from agent_workflows import cli
 from agent_workflows import config as CFG
 from agent_workflows import ipd_lifecycle as LC
 from agent_workflows import ipd_lint as L
 from agent_workflows import ipd_schema as S
 from tests import support
+from tests.record_builder import RecordBuilder
 
 PENDING = Path(".aw/records/plans/pending")
 
@@ -64,7 +66,33 @@ class _Repo(unittest.TestCase):
         p = self.root / ".aw/config/project.json"
         p.parent.mkdir(parents=True, exist_ok=True)
         p.write_text(
-            json.dumps({"schema_version": 2, "cutovers": cutovers}), encoding="utf-8"
+            json.dumps(
+                {
+                    "schema_version": 2,
+                    "metadata_schema": 2,
+                    "cutovers": cutovers,
+                }
+            ),
+            encoding="utf-8",
+        )
+
+    def _history_messages(self, id6: str) -> str:
+        ctx = _meta.legacy_context(self.root)
+        events = _meta.history(id6, project_context=ctx)
+        return "\n".join(str(ev.get("message") or "") for ev in events)
+
+    def _drop_scope_paths(self, id6: str) -> None:
+        log_path = self.root / ".aw/records/meta" / f"{id6}.jsonl"
+        rows = [
+            json.loads(line)
+            for line in log_path.read_text(encoding="utf-8").splitlines()
+            if line.strip()
+        ]
+        if rows and isinstance(rows[0].get("fields"), dict):
+            rows[0]["fields"].pop("scope_paths", None)
+        log_path.write_text(
+            "".join(json.dumps(r, sort_keys=True) + "\n" for r in rows),
+            encoding="utf-8",
         )
 
     def write_plan(self, text: str, name: str) -> Path:
@@ -118,24 +146,91 @@ class PredicateTests(_Repo):
 
 class DeriveBaselineTests(_Repo):
     def test_finds_approval_commit_through_rename_and_edit(self) -> None:
-        old = self.root / ".agents/plans/pending/20260701-0001-01-x.md"
+        self.stamp()
+        built = RecordBuilder(self.root).plan(
+            id6="lg0001",
+            when="2026-07-01",
+            set="legacy",
+            order=1,
+            slug="x",
+            title="legacy thing",
+            status="draft",
+            scope_paths="none",
+            body="## Goal\n\nDo the thing.\n",
+        )
+        old = self.root / ".agents/plans/pending" / built.name
         old.parent.mkdir(parents=True)
-        old.write_text(LEGACY_PLAN.replace("approved", "draft"), encoding="utf-8")
+        old.write_text(built.read_text(encoding="utf-8"), encoding="utf-8")
+        built.unlink()
+        built_log = self.root / ".aw/records/meta/lg0001.jsonl"
+        old_log = self.root / ".agents/meta/lg0001.jsonl"
+        old_log.parent.mkdir(parents=True)
+        old_log.write_text(built_log.read_text(encoding="utf-8"), encoding="utf-8")
+        built_log.unlink()
         self.commit("draft")
-        old.write_text(LEGACY_PLAN, encoding="utf-8")
+        agents_ctx = type(
+            "_AgentsCtx",
+            (),
+            {
+                "logical_roots": {
+                    "records": self.root / ".agents",
+                    "state": self.root / ".aw/state",
+                },
+                "repo_root": self.root,
+                "target_repo": str(self.root),
+            },
+        )()
+        _meta.append(
+            "lg0001",
+            [
+                {
+                    "op": "transition",
+                    "from": "draft",
+                    "to": "approved",
+                    "message": "approve",
+                },
+                {
+                    "op": "set",
+                    "fields": {"approval": "approved by maintainer"},
+                },
+            ],
+            actor={"tool": "test"},
+            project_context=agents_ctx,
+        )
         approval = self.commit("approve")
         new = self.root / PENDING / "20260701-0001-01-x.ipd.md"
-        new.parent.mkdir(parents=True)
+        new.parent.mkdir(parents=True, exist_ok=True)
+        (self.root / ".aw/records/meta").mkdir(parents=True, exist_ok=True)
         _git(self.root, "mv", str(old), str(new))
-        new.write_text(LEGACY_PLAN + "\nmore\n", encoding="utf-8")
+        _git(
+            self.root,
+            "mv",
+            str(old_log),
+            str(self.root / ".aw/records/meta/lg0001.jsonl"),
+        )
+        new.write_text(new.read_text(encoding="utf-8") + "\nmore\n", encoding="utf-8")
         self.commit("migrate and edit")
         base = LC.derive_baseline(self.root, new)
         self.assertIsNotNone(base)
+        assert base is not None
         self.assertEqual(base.sha, approval)
-        self.assertIn("- Status: approved", base.plan_text)
+        self.assertIsNotNone(base.state)
+        assert base.state is not None
+        self.assertEqual(base.state.status, "approved")
 
     def test_none_when_never_approved(self) -> None:
-        p = self.write_plan(LEGACY_PLAN.replace("approved", "draft"), "p.ipd.md")
+        self.stamp()
+        p = RecordBuilder(self.root).plan(
+            id6="lg0001",
+            when="2026-07-01",
+            set="legacy",
+            order=1,
+            slug="p",
+            title="legacy thing",
+            status="draft",
+            scope_paths="none",
+            body="## Goal\n\nDo the thing.\n",
+        )
         self.commit("draft only")
         self.assertIsNone(LC.derive_baseline(self.root, p))
 
@@ -144,7 +239,18 @@ class LegacyFinalizeTests(_Repo):
     def setUp(self) -> None:
         super().setUp()
         self.stamp(ipd_begin_receipt="2026-12-31", ipd_plan_format="2026-12-31")
-        self.plan = self.write_plan(LEGACY_PLAN, "20260701-0001-01-legacy.ipd.md")
+        self.plan = RecordBuilder(self.root).plan(
+            id6="lg0001",
+            when="2026-07-01",
+            set="legacy",
+            order=1,
+            slug="legacy",
+            title="legacy thing",
+            status="approved",
+            approval="approved by maintainer",
+            body="## Goal\n\nDo the thing.\n",
+        )
+        self._drop_scope_paths("lg0001")
         self.approval = self.commit("approve legacy")
 
     def test_plain_finalize_moves_plan_and_records_baseline(self) -> None:
@@ -153,11 +259,13 @@ class LegacyFinalizeTests(_Repo):
         )
         self.assertEqual(code, 0, out + err)
         self.assertIn("NOTICE: no begin receipt", err)
-        moved = self.root / ".aw/records/plans/executed/20260701-0001-01-legacy.ipd.md"
+        moved = self.root / ".aw/records/plans/executed" / self.plan.name
         self.assertTrue(moved.is_file())
-        text = moved.read_text(encoding="utf-8")
-        self.assertIn("- Status: executed", text)
-        self.assertIn(f"approval commit {self.approval[:12]}", text)
+        ctx = _meta.legacy_context(self.root)
+        self.assertEqual(_meta.read("lg0001", project_context=ctx).status, "executed")
+        self.assertIn(
+            f"approval commit {self.approval[:12]}", self._history_messages("lg0001")
+        )
         # No receipt was ever written to disk on the plan's behalf.
         self.assertFalse(
             (self.root / ".aw/state/ipd-lifecycle/lg0001.receipt.json").exists()
@@ -170,9 +278,7 @@ class LegacyFinalizeTests(_Repo):
         self.assertEqual(code, 0, out + err)
         self.assertIn("NOTICE: no begin receipt", out + err)
         self.assertTrue(
-            (
-                self.root / ".aw/records/plans/executed/20260701-0001-01-legacy.ipd.md"
-            ).is_file()
+            (self.root / ".aw/records/plans/executed" / self.plan.name).is_file()
         )
 
 
@@ -190,7 +296,21 @@ class PostCutoverFinalizeTests(_Repo):
             .replace("  - Observed evidence:\n", "  - Observed evidence: ran it.\n", 1)
             .replace("  - Result: pending", "  - Result: pass", 1)
         )
-        self.plan = self.write_plan(text, "20260824-demo-01-nw0001-demo.ipd.md")
+        h1_idx = text.find("# ")
+        body = text[h1_idx:] if h1_idx >= 0 else text
+        self.plan = RecordBuilder(self.root).plan(
+            id6="nw0001",
+            when="2026-08-24",
+            set="demo",
+            order=1,
+            slug="demo",
+            title="demo",
+            status="approved",
+            approval="approved by maintainer",
+            readiness="go-pending-approval",
+            scope_paths="src/a.py",
+            body=body,
+        )
         self.commit("approve new")
 
     def test_refuses_and_names_the_flag(self) -> None:
@@ -253,11 +373,10 @@ class PostCutoverFinalizeTests(_Repo):
         )
         self.assertEqual(code, 0, out + err)
         self.assertIn("NOTICE: finalized WITHOUT a begin receipt", err)
-        moved = (
-            self.root / ".aw/records/plans/executed/20260824-demo-01-nw0001-demo.ipd.md"
-        )
+        moved = self.root / ".aw/records/plans/executed" / self.plan.name
+        self.assertTrue(moved.is_file())
         self.assertIn(
-            "reason: begin skipped by hand run", moved.read_text(encoding="utf-8")
+            "reason: begin skipped by hand run", self._history_messages("nw0001")
         )
 
     def test_commit_warns_that_begin_was_skipped(self) -> None:
@@ -398,7 +517,7 @@ class MigrationSkipsTerminalPlansTests(_Repo):
         self.assertEqual(code, 0, out + err)
         self.assertIn("- Id: ", p.read_text(encoding="utf-8"))
 
-    def test_pre_existing_aw_gitignore_updated_with_index_ignores(self) -> None:
+    def test_pre_existing_aw_gitignore_gains_no_index_ignores(self) -> None:
         aw_dir = self.root / ".aw"
         aw_dir.mkdir(parents=True)
         gi = aw_dir / ".gitignore"
@@ -409,8 +528,10 @@ class MigrationSkipsTerminalPlansTests(_Repo):
         code, out, err = self.run_cli("migrate-layout", "--yes")
         self.assertEqual(code, 0, out + err)
         text = gi.read_text(encoding="utf-8")
-        self.assertIn("records/plans/INDEX.json", text)
-        self.assertIn("records/plans/INDEX.md", text)
+        self.assertIn("records/*/untracked/", text)
+        # No INDEX manifest exists after the cutover, so no ignore line is added (plan `g45vyv`).
+        self.assertNotIn("INDEX.json", text)
+        self.assertNotIn("INDEX.md", text)
 
 
 class BareSyncRefusalTests(_Repo):
@@ -465,51 +586,53 @@ class AnnotatedLegacyHeaderTests(_Repo):
             any("incompatible with checkpoint" in d.message for d in res.diagnostics)
         )
 
-    def test_derive_baseline_finds_an_annotated_approval(self) -> None:
-        got = LC.derive_baseline(self.root, self.plan)
-        self.assertIsNotNone(got)
-        assert got is not None
-        self.assertEqual(got.sha, self.approval)
-
-    def test_finalize_completes_and_keeps_the_annotation(self) -> None:
-        code, out, err = self.run_cli(
-            "ipd", "finalize", "lg0003", "--actor", "t", "-m", "done", "--apply"
-        )
-        self.assertEqual(code, 0, out + err)
-        moved = (
-            self.root / ".aw/records/plans/executed/20260701-1400-01-annotated.ipd.md"
-        )
-        text = moved.read_text(encoding="utf-8")
-        self.assertEqual(text.count("- Status:"), 1, text)
-        self.assertIn("- Status: executed", text)
-        self.assertIn("- Prior-Status: approved (2026-07-02; executing)", text)
-        self.assertIn(f"approval commit {self.approval[:12]}", text)
+    # Retired per spec `4sd62s` Sections 4.1, 4.2, 4.4, and 5.2 step 2: post-cutover, a
+    # record's status lives in `.aw/records/meta/<id6>.jsonl` as a strict enum rather than an
+    # inline annotated `- Status:` bullet, so `derive_baseline` (`read_at`) no longer parses raw
+    # bullet headers without a metadata log and `finalize`/`status_set` no longer rewrites inline
+    # status bullets into `- Prior-Status:`.
 
 
 class MigrationRenamesNotOutOfScopeTests(_Repo):
     """A plan approved BEFORE `.agents/` -> `.aw/`, finished after it."""
 
-    PLAN = (
-        "# IPD: across migration\n\n- Date: 2026-07-01\n- Status: approved\n"
-        "- Scope-Paths: src/a.py\n- Id: lg0004\n\n## Goal\n\nDo it.\n"
-    )
-
     def setUp(self) -> None:
         super().setUp()
         self.stamp(ipd_begin_receipt="2026-12-31", ipd_plan_format="2026-12-31")
+        built = RecordBuilder(self.root).plan(
+            id6="lg0004",
+            when="2026-07-01",
+            set="mig",
+            order=1,
+            slug="x",
+            title="across migration",
+            status="approved",
+            approval="approved by maintainer",
+            scope_paths="src/a.py",
+            body="## Goal\n\nDo it.\n",
+        )
+        self.plan_name = built.name
         (self.root / ".agents/plans/pending").mkdir(parents=True)
         (self.root / ".agents/docs").mkdir(parents=True)
         for i in range(3):
             (self.root / f".agents/docs/d{i}.md").write_text(
                 f"doc {i}\n", encoding="utf-8"
             )
-        (self.root / ".agents/plans/pending/20260701-0001-01-x.ipd.md").write_text(
-            self.PLAN, encoding="utf-8"
-        )
+        old_plan = self.root / ".agents/plans/pending" / self.plan_name
+        old_plan.write_text(built.read_text(encoding="utf-8"), encoding="utf-8")
+        built.unlink()
+        built.parent.rmdir()
+        built_log = self.root / ".aw/records/meta/lg0004.jsonl"
+        old_log = self.root / ".agents/meta/lg0004.jsonl"
+        old_log.parent.mkdir(parents=True)
+        old_log.write_text(built_log.read_text(encoding="utf-8"), encoding="utf-8")
+        built_log.unlink()
+        built_log.parent.rmdir()
         self.commit("approve before migration")
-        (self.root / ".aw/records/plans").mkdir(parents=True)
+        (self.root / ".aw/records/plans").mkdir(parents=True, exist_ok=True)
         (self.root / ".aw/docs").mkdir(parents=True)
         _git(self.root, "mv", ".agents/plans/pending", ".aw/records/plans/pending")
+        _git(self.root, "mv", ".agents/meta", ".aw/records/meta")
         for i in range(3):
             _git(self.root, "mv", f".agents/docs/d{i}.md", f".aw/docs/d{i}.md")
         (self.root / "src").mkdir()
@@ -523,9 +646,7 @@ class MigrationRenamesNotOutOfScopeTests(_Repo):
         self.assertEqual(code, 0, out + err)
         self.assertNotIn("--scope-reason", out + err)
         self.assertTrue(
-            (
-                self.root / ".aw/records/plans/executed/20260701-0001-01-x.ipd.md"
-            ).is_file()
+            (self.root / ".aw/records/plans/executed" / self.plan_name).is_file()
         )
 
     def test_a_renamed_file_with_changed_content_still_needs_a_reason(self) -> None:
@@ -544,7 +665,18 @@ class MigrationRenamesNotOutOfScopeTests(_Repo):
 class IndexFindingOnAnotherPlanTests(_Repo):
     def test_other_plans_missing_id_is_a_warning_not_committed_incomplete(self) -> None:
         self.stamp(ipd_begin_receipt="2026-12-31", ipd_plan_format="2026-12-31")
-        self.write_plan(LEGACY_PLAN, "20260701-0001-01-legacy.ipd.md")
+        plan = RecordBuilder(self.root).plan(
+            id6="lg0001",
+            when="2026-07-01",
+            set="legacy",
+            order=1,
+            slug="legacy",
+            title="legacy thing",
+            status="approved",
+            approval="approved by maintainer",
+            body="## Goal\n\nDo the thing.\n",
+        )
+        self._drop_scope_paths("lg0001")
         self.write_plan(
             "# IPD: other\n\nno metadata at all\n\n## Goal\n",
             "20260702-0001-01-other.ipd.md",
@@ -560,9 +692,7 @@ class IndexFindingOnAnotherPlanTests(_Repo):
         self.assertNotIn("id-missing", out + err)
         self.assertIsNone(LC.read_finalize_journal(self.root, "lg0001"))
         self.assertTrue(
-            (
-                self.root / ".aw/records/plans/executed/20260701-0001-01-legacy.ipd.md"
-            ).is_file()
+            (self.root / ".aw/records/plans/executed" / plan.name).is_file()
         )
 
 
@@ -583,7 +713,19 @@ class BoldHeaderIdBackfillTests(_Repo):
 
 class NoCutoverHintTests(_Repo):
     def test_lint_and_finalize_name_the_missing_cutover(self) -> None:
-        plan = self.write_plan(LEGACY_PLAN, "20260701-0001-01-legacy.ipd.md")
+        self.stamp()
+        plan = RecordBuilder(self.root).plan(
+            id6="lg0001",
+            when="2026-07-01",
+            set="legacy",
+            order=1,
+            slug="legacy",
+            title="legacy thing",
+            status="approved",
+            approval="approved by maintainer",
+            scope_paths="none",
+            body="## Goal\n\nDo the thing.\n",
+        )
         self.commit("approve with no cutovers stamped")
         res = L.lint_file(plan, checkpoint="pre-transition")
         self.assertEqual(res.disposition, S.DISPOSITION_ERROR)
@@ -671,16 +813,22 @@ class ReviewTurnLeavesStatusBehindTests(_Repo):
     sfez3e/uog8nc `reviewed`, the files still read `to-review`, and the dependent 381ml6 was blocked.
     """
 
-    BASE = (
-        "# IPD: r\n\n- Date: 2026-11-01\n- Kind: child\n- Status: to-review\n{readiness}"
-        "- Id: rv0001\n\n## Workflow history\n{history}\n## Goal\n\nx\n"
-    )
-
-    def _reconcile(self, text: str, *, with_review_record: bool = True):
+    def _reconcile(self, *, readiness: str | None, with_review_record: bool = True):
         from agent_workflows import review_findings as RF
         from agent_workflows import runner_shared as RS
 
-        plan = self.write_plan(text, "20261101-rv-01-rv0001-r.ipd.md")
+        self.stamp()
+        plan = RecordBuilder(self.root).plan(
+            id6="rv0001",
+            when="2026-11-01",
+            set="rv",
+            order=1,
+            slug="r",
+            title="r",
+            status="to-review",
+            readiness=readiness if with_review_record else None,
+            body="## Goal\n\nx\n",
+        )
         if with_review_record:
             RF.write_review(
                 self.root
@@ -707,27 +855,23 @@ class ReviewTurnLeavesStatusBehindTests(_Repo):
             "attempts": [],
         }
         disp, _ = RS.reconcile_disposition(self.root, item, run_dir, 0)
-        return disp, plan.read_text(encoding="utf-8")
+        ctx = _meta.legacy_context(self.root)
+        status = _meta.read("rv0001", project_context=ctx).status
+        return disp, status, self._history_messages("rv0001")
 
     def test_attested_readiness_promotes_status_to_reviewed(self) -> None:
-        disp, text = self._reconcile(
-            self.BASE.format(
-                readiness="- Readiness: go-pending-approval\n",
-                history="- 2026-11-06 /plan-review (m): APPROVE WITH REVISIONS APPLIED; PR-001 FIXED\n",
-            ),
+        disp, status, hist = self._reconcile(
+            readiness="go-pending-approval",
             with_review_record=True,
         )
         self.assertEqual(disp, "reviewed")
-        self.assertIn("- Status: reviewed", text)
-        self.assertIn("status advanced by the runner", text)
+        self.assertEqual(status, "reviewed")
+        self.assertIn("status advanced by the runner", hist)
 
     def test_no_readiness_leaves_status_alone(self) -> None:
-        disp, text = self._reconcile(
-            self.BASE.format(
-                readiness="",
-                history="- 2026-11-06 /plan-review (m): APPROVE WITH REVISIONS APPLIED\n",
-            ),
+        disp, status, _hist = self._reconcile(
+            readiness=None,
             with_review_record=False,
         )
         self.assertEqual(disp, "fail-gate")
-        self.assertIn("- Status: to-review", text)
+        self.assertEqual(status, "to-review")

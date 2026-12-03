@@ -1,9 +1,8 @@
-- Id: 7vd36f
-- Status: done
-- Set: 7vd36f
-- Priority: medium
-- Work-Kind: chore
-- Summary: aw ipd scaffold should enforce the clustering filename grammar + require Set metadata (authoring gap)
+---
+id: 7vd36f
+status: done
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/7vd36f.jsonl; use `aw show 7vd36f`; agents read .aw/AGENT_QUICKSTART.md -->
+## Summary
 
-## Workflow history
-- 2026-08-19 set (aw backlog): scaffold enforces Set metadata + clustering grammar
+aw ipd scaffold should enforce the clustering filename grammar + require Set metadata (authoring gap)

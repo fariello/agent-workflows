@@ -1,16 +1,13 @@
-- Id: 6lz1yw
-- Status: done
-- Set: 6lz1yw
-- Work-Kind: feature
-- Priority: high
-- Summary: Proposal from 5qyba0: Graduate and execute the 4 newly filed high-priority backlog
-- Short-Description: Proposal from 5qyba0: Graduate and execute the 4 newly filed high-priority backlog
-
+---
+id: 6lz1yw
+status: done
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/6lz1yw.jsonl; use `aw show 6lz1yw`; agents read .aw/AGENT_QUICKSTART.md -->
 > Write and proofread this backlog item per the technical writing standard, `.aw/system/workflows/technical-writing/technical-writing.md` (`.agents/workflows/technical-writing/technical-writing.md` in a legacy-layout install), including requirement 12 (diagrams).
 
-## Workflow history
-- 2026-12-03 done (aw set): All 4 concrete blocker items (4t4kjv, wi0btu, g2x1a4, lern3a) carry Blocks-Release: next and graduated into metastore Orders 349, 352, 353, 354
-- 2026-12-03 created (aw backlog): Proposal from 5qyba0: Graduate and execute the 4 newly filed high-priority backlog
+## Summary
+
+Proposal from 5qyba0: Graduate and execute the 4 newly filed high-priority backlog
 
 ## Agent Proposal from 5qyba0
 

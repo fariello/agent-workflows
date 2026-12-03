@@ -17,6 +17,7 @@ from pathlib import Path
 
 import pytest
 
+from agent_workflows import artifact_meta as _meta
 from agent_workflows import plan_readiness, readiness_recheck
 from agent_workflows import review_findings as RF
 from tests.record_builder import RecordBuilder, assert_field
@@ -27,16 +28,17 @@ REPO_ROOT = Path(__file__).resolve().parent.parent
 def _make_plan_text(history_lines: list[str], *, id6: str = "fixt01") -> str:
     valid_id = id6 if (len(id6) == 6 and id6.isalnum()) else "fixt01"
     raw_fields = {"Id": id6} if valid_id != id6 else None
-    return str(
+    base = str(
         RecordBuilder().plan(
             title="Fixture Plan",
             id6=valid_id,
             status="reviewed",
-            history=history_lines,
             raw_fields=raw_fields,
             text_only=True,
         )
     )
+    history_block = "\n## Workflow history\n" + "\n".join(history_lines) + "\n"
+    return base.rstrip("\n") + "\n" + history_block
 
 
 class TestPerItemRegression(unittest.TestCase):
@@ -58,9 +60,10 @@ class TestPerItemRegression(unittest.TestCase):
             f"expected polarity NEGATIVE, got {polarity!r}",
         )
         self.assertIn("REJECT", entry)
-        refusals = plan_readiness.approval_refusals(
-            REPO_ROOT, "fixture.ipd.md", plan_text=text
-        )
+        with tempfile.TemporaryDirectory() as td:
+            refusals = plan_readiness.approval_refusals(
+                Path(td), "fixture.ipd.md", plan_text=text
+            )
         verdict_refusals = [
             r for r in refusals if "states a verdict that does not clear this plan" in r
         ]
@@ -88,9 +91,10 @@ class TestPerItemRegression(unittest.TestCase):
             f"expected polarity POSITIVE, got {polarity!r}",
         )
         self.assertIn("APPROVE WITH REVISIONS APPLIED", entry)
-        refusals = plan_readiness.approval_refusals(
-            REPO_ROOT, "fixture.ipd.md", plan_text=text
-        )
+        with tempfile.TemporaryDirectory() as td:
+            refusals = plan_readiness.approval_refusals(
+                Path(td), "fixture.ipd.md", plan_text=text
+            )
         verdict_refusals = [
             r for r in refusals if "states a verdict that does not clear this plan" in r
         ]
@@ -115,9 +119,10 @@ class TestPerItemRegression(unittest.TestCase):
             f"expected polarity None (unknown), got {polarity!r}",
         )
         self.assertIn("REVIEWED - REVISIONS APPLIED", entry)
-        refusals = plan_readiness.approval_refusals(
-            REPO_ROOT, "fixture.ipd.md", plan_text=text
-        )
+        with tempfile.TemporaryDirectory() as td:
+            refusals = plan_readiness.approval_refusals(
+                Path(td), "fixture.ipd.md", plan_text=text
+            )
         verdict_refusals = [
             r for r in refusals if "states a verdict that does not clear this plan" in r
         ]
@@ -219,36 +224,38 @@ class TestA3ugp1IncidentAndClearedShapes(unittest.TestCase):
     def test_a3ugp1_and_sibling_shapes_approval_refusals(self) -> None:
         """Every cleared shape must be refusal-free; the REJECT control must refuse."""
         wrong = []
-        for (
-            name,
-            history_lines,
-            expected_polarity,
-            expected_refusal_count,
-        ) in self.SHAPES:
-            text = _make_plan_text(history_lines, id6=name[:6])
-            polarity, entry = plan_readiness.newest_verdict(text)
-            refusals = plan_readiness.approval_refusals(
-                REPO_ROOT, f"{name}.ipd.md", plan_text=text
-            )
-            v_refusals = [
-                r
-                for r in refusals
-                if "states a verdict that does not clear this plan" in r
-            ]
-            if name == "a3ugp1_incident_askme_cleared_with_older_review":
-                if "REVIEWED - OPEN QUESTIONS" not in entry:
-                    wrong.append(
-                        f"  {name}: expected newest_verdict sourced from older review record "
-                        f"containing 'REVIEWED - OPEN QUESTIONS', got {entry!r}"
-                    )
-            if (polarity, len(v_refusals)) != (
+        with tempfile.TemporaryDirectory() as td:
+            empty_root = Path(td)
+            for (
+                name,
+                history_lines,
                 expected_polarity,
                 expected_refusal_count,
-            ):
-                wrong.append(
-                    f"  {name}: expected (polarity={expected_polarity!r}, verdict_refusals={expected_refusal_count}), "
-                    f"got (polarity={polarity!r}, verdict_refusals={len(v_refusals)})"
+            ) in self.SHAPES:
+                text = _make_plan_text(history_lines, id6=name[:6])
+                polarity, entry = plan_readiness.newest_verdict(text)
+                refusals = plan_readiness.approval_refusals(
+                    empty_root, f"{name}.ipd.md", plan_text=text
                 )
+                v_refusals = [
+                    r
+                    for r in refusals
+                    if "states a verdict that does not clear this plan" in r
+                ]
+                if name == "a3ugp1_incident_askme_cleared_with_older_review":
+                    if "REVIEWED - OPEN QUESTIONS" not in entry:
+                        wrong.append(
+                            f"  {name}: expected newest_verdict sourced from older review record "
+                            f"containing 'REVIEWED - OPEN QUESTIONS', got {entry!r}"
+                        )
+                if (polarity, len(v_refusals)) != (
+                    expected_polarity,
+                    expected_refusal_count,
+                ):
+                    wrong.append(
+                        f"  {name}: expected (polarity={expected_polarity!r}, verdict_refusals={expected_refusal_count}), "
+                        f"got (polarity={polarity!r}, verdict_refusals={len(v_refusals)})"
+                    )
         self.assertEqual(
             wrong,
             [],
@@ -333,27 +340,25 @@ class TestTerminalDispositionRefusal(unittest.TestCase):
         with tempfile.TemporaryDirectory() as td:
             root = Path(td) / "repo"
             root.mkdir()
+            ids = {
+                "executed": "exe001",
+                "superseded": "sup001",
+                "not-executed": "nex001",
+            }
             for disp in ("executed", "superseded", "not-executed"):
-                disp_dir = root / ".aw" / "records" / "plans" / disp
-                disp_dir.mkdir(parents=True, exist_ok=True)
-                p = disp_dir / f"20260901-test-01-{disp[:6]}-test.ipd.md"
-                raw_id = disp[:6]
-                valid_id = disp.replace("-", "")[:6]
-                p.write_text(
-                    str(
-                        RecordBuilder().plan(
-                            title=f"Test {disp}",
-                            id6=valid_id,
-                            status=disp,
-                            readiness="no-go",
-                            history=[
-                                "- 2026-09-01 /plan-review (tester): APPROVE; PR-001"
-                            ],
-                            raw_fields={"Id": raw_id} if valid_id != raw_id else None,
-                            text_only=True,
-                        )
-                    ),
-                    encoding="utf-8",
+                p = Path(
+                    RecordBuilder(root).plan(
+                        title=f"Test {disp}",
+                        id6=ids[disp],
+                        when="2026-09-01",
+                        set="test",
+                        order=1,
+                        slug="test",
+                        status=disp,
+                        disposition=disp,
+                        readiness="no-go",
+                        history=["- 2026-09-01 /plan-review (tester): APPROVE; PR-001"],
+                    )
                 )
                 res = plan_readiness.recheck_conditions(root, p)
                 self.assertFalse(res.may_write, f"{disp} plan must not be writable")
@@ -387,19 +392,20 @@ class TestTerminalDispositionRefusal(unittest.TestCase):
         """Case (2): a no-go plan under pending/ is still updated."""
         with tempfile.TemporaryDirectory() as td:
             root = Path(td) / "repo"
-            pend_dir = root / ".aw" / "records" / "plans" / "pending"
-            pend_dir.mkdir(parents=True, exist_ok=True)
-            p = pend_dir / "20260901-test-01-pnd001-test.ipd.md"
-            p.write_text(
-                RecordBuilder().plan(
+            root.mkdir()
+            p = Path(
+                RecordBuilder(root).plan(
                     title="Pending Test",
                     id6="pnd001",
+                    when="2026-09-01",
+                    set="test",
+                    order=1,
+                    slug="test",
                     status="to-review",
+                    disposition="pending",
                     readiness="no-go",
                     history=["- 2026-09-01 /plan-review (tester): APPROVE; PR-001"],
-                    text_only=True,
-                ),
-                encoding="utf-8",
+                )
             )
             res = plan_readiness.recheck_conditions(root, p)
             self.assertTrue(res.may_write, "Pending plan should be writable")
@@ -417,8 +423,11 @@ class TestTerminalDispositionRefusal(unittest.TestCase):
             rc = readiness_recheck.run_recheck_readiness(args)
             self.assertEqual(rc, 0)
             assert_field(p, "readiness", "go-pending-approval")
-            text = p.read_text(encoding="utf-8")
-            self.assertIn("readiness re-check", text)
+            log_text = (root / ".aw" / "records" / "meta" / "pnd001.jsonl").read_text(
+                encoding="utf-8"
+            )
+            self.assertIn("aw ipd recheck-readiness", log_text)
+            self.assertIn("THIS IS A RE-CHECK, NOT A REVIEW", log_text)
 
     def test_case_3_terminal_plan_stale_escalation_review_amended_plan_unchanged(
         self,
@@ -426,51 +435,53 @@ class TestTerminalDispositionRefusal(unittest.TestCase):
         """Case (3): a terminal plan carrying stale escalation has review amended while plan bytes unchanged."""
         with tempfile.TemporaryDirectory() as td:
             root = Path(td) / "repo"
-            plans_dir = root / ".aw" / "records" / "plans" / "superseded"
             rev_dir = root / ".aw" / "records" / "reviews"
-            plans_dir.mkdir(parents=True, exist_ok=True)
             rev_dir.mkdir(parents=True, exist_ok=True)
 
-            p = plans_dir / "20260901-test-01-stale1-test.ipd.md"
-            p.write_text(
-                RecordBuilder().plan(
+            p = Path(
+                RecordBuilder(root).plan(
                     title="Stale Test",
                     id6="stale1",
+                    when="2026-09-01",
+                    set="test",
+                    order=1,
+                    slug="test",
                     status="superseded",
-                    readiness="no-go",
-                    history=["- 2026-09-01 /plan-review (tester): APPROVE; PR-001"],
+                    disposition="superseded",
                     open_questions="### OQ-01: Question\n- Blocking: no\n- Status: resolved\n- Finding: PR-001",
-                    text_only=True,
-                ),
-                encoding="utf-8",
+                )
             )
-            r_file = rev_dir / "20260901-test-01-stale1-test.review.md"
-            RF.write_review(
-                r_file,
-                subject_id="stale1",
-                subject_type="ipd",
-                reviewed_at="2026-09-01",
-                reviewer="test-reviewer",
-                verdict="APPROVE",
-                rounds=[
-                    RF.Round(
-                        number=1,
-                        findings=(
-                            RF.Finding(
-                                id="PR-001",
-                                severity="blocker",
-                                scope="plan",
-                                area="clarity",
-                                evidence="text",
-                                finding="Finding text",
-                                remediation_risk="low",
-                                decision="open",
-                                resolution="escalated as OQ-01",
+            r_file = Path(
+                RecordBuilder(root).review(
+                    "stale1",
+                    subject_type="ipd",
+                    when="2026-09-01",
+                    set="test",
+                    order=1,
+                    slug="test",
+                    reviewer="test-reviewer",
+                    verdict="APPROVE",
+                    readiness="no-go",
+                    rounds=[
+                        RF.Round(
+                            number=1,
+                            findings=(
+                                RF.Finding(
+                                    id="PR-001",
+                                    severity="blocker",
+                                    scope="plan",
+                                    area="clarity",
+                                    evidence="text",
+                                    finding="Finding text",
+                                    remediation_risk="low",
+                                    decision="open",
+                                    resolution="escalated as OQ-01",
+                                ),
                             ),
+                            decisions=(),
                         ),
-                        decisions=(),
-                    ),
-                ],
+                    ],
+                )
             )
             h_before = hashlib.sha256(p.read_bytes()).hexdigest()
             args = argparse.Namespace(
@@ -503,16 +514,41 @@ class TestTerminalDispositionRefusal(unittest.TestCase):
             shard_dir = root / ".aw" / "records" / "plans" / "executed" / "202609"
             shard_dir.mkdir(parents=True, exist_ok=True)
             p = shard_dir / "20260901-test-01-shrd01-test.ipd.md"
-            p.write_text(
-                RecordBuilder().plan(
-                    title="Shard Test",
-                    id6="shrd01",
-                    status="executed",
-                    readiness="no-go",
-                    history=["- 2026-09-01 /plan-review (tester): APPROVE; PR-001"],
-                    text_only=True,
-                ),
-                encoding="utf-8",
+            RecordBuilder(root).materialize(
+                "ipd",
+                id6="shrd01",
+                fields={
+                    "title": "Shard Test",
+                    "status": "executed",
+                    "plan_role": "child",
+                    "set": "test",
+                    "order": 1,
+                    "scope_paths": "README.md",
+                    "item_dependencies": "none",
+                    "priority": "medium",
+                    "work_kind": "chore",
+                    "highest_e_allocated": "01",
+                },
+                body="# Implementation Plan: Shard Test\n",
+                destination=p,
+            )
+            _meta.append(
+                "shrd01",
+                [
+                    {
+                        "op": "review",
+                        "round": 1,
+                        "review_kind": "gate",
+                        "observed_day": "2026-09-01",
+                        "reviewer": "tester",
+                        "verdict": "APPROVE",
+                        "readiness": "no-go",
+                        "message": "APPROVE; PR-001",
+                    }
+                ],
+                dry_run=False,
+                project_context=_meta.legacy_context(root),
+                actor={"tool": "test"},
             )
             res = plan_readiness.recheck_conditions(root, p)
             self.assertFalse(
@@ -529,21 +565,31 @@ class TestTerminalDispositionRefusal(unittest.TestCase):
             root = Path(td) / "repo"
             root.mkdir()
             p = root / "outside_plan.ipd.md"
-            p.write_text(
-                RecordBuilder().plan(
+            in_tree = Path(
+                RecordBuilder(root).plan(
                     title="Out of Tree",
                     id6="oot001",
+                    when="2026-09-01",
+                    set="test",
+                    order=1,
+                    slug="oot",
                     status="to-review",
+                    disposition="pending",
                     readiness="no-go",
                     history=["- 2026-09-01 /plan-review (tester): APPROVE; PR-001"],
-                    text_only=True,
-                ),
-                encoding="utf-8",
+                )
             )
+            in_tree.rename(p)
+            log_path = root / ".aw" / "records" / "meta" / "oot001.jsonl"
+            lines = log_path.read_text(encoding="utf-8").splitlines(keepends=True)
+            ev0 = _meta.decode_line(lines[0])
+            ev0["path"] = _meta.stored_path(p, root / ".aw" / "records", root)
+            lines[0] = _meta.encode_event(ev0)
+            log_path.write_text("".join(lines), encoding="utf-8")
             res = plan_readiness.recheck_conditions(root, p)
             self.assertTrue(
                 res.may_write,
-                "Out-of-tree plan should be writable when conditions clear",
+                f"Out-of-tree plan should be writable when conditions clear; refusals={res.refusals}",
             )
             self.assertFalse(
                 any("terminal disposition" in r for r in res.refusals),
@@ -558,23 +604,22 @@ class TestTerminalDispositionRefusal(unittest.TestCase):
             cfg_dir = comp_root / ".aw" / "config"
             cfg_dir.mkdir(parents=True)
             (cfg_dir / "project.json").write_text(
-                json.dumps({"records_backend": "companion"}), encoding="utf-8"
+                json.dumps({"records_backend": "companion", "metadata_schema": 2}),
+                encoding="utf-8",
             )
-            comp_plans = (
-                Path(td) / f"{comp_root.name}.aw" / "records" / "plans" / "not-executed"
-            )
-            comp_plans.mkdir(parents=True)
-            p = comp_plans / "20260901-test-01-cmp001-test.ipd.md"
-            p.write_text(
-                RecordBuilder().plan(
+            p = Path(
+                RecordBuilder(comp_root).plan(
                     title="Companion Test",
                     id6="cmp001",
+                    when="2026-09-01",
+                    set="test",
+                    order=1,
+                    slug="test",
                     status="not-executed",
+                    disposition="not-executed",
                     readiness="no-go",
                     history=["- 2026-09-01 /plan-review (tester): APPROVE; PR-001"],
-                    text_only=True,
-                ),
-                encoding="utf-8",
+                )
             )
             res = plan_readiness.recheck_conditions(comp_root, p)
             self.assertFalse(

@@ -1,16 +1,13 @@
-- Id: mt4ddz
-- Status: open
-- Set: metastore
-- Work-Kind: feature
-- Priority: high
-- Summary: Push attention selection and filtering into SQLite before body reads and scope staleness and research passes (< 50 ms budget)
-- Short-Description: Push attention selection and filtering into SQLite before body reads and scope staleness and research passes (< 50 ms budget)
-- Blocks-Release: next
-
+---
+id: mt4ddz
+status: open
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/mt4ddz.jsonl; use `aw show mt4ddz`; agents read .aw/AGENT_QUICKSTART.md -->
 > Write and proofread this backlog item per the technical writing standard, `.aw/system/workflows/technical-writing/technical-writing.md` (`.agents/workflows/technical-writing/technical-writing.md` in a legacy-layout install), including requirement 12 (diagrams).
 
-## Workflow history
-- 2026-12-03 created (aw backlog): Push attention selection and filtering into SQLite before body reads and scope staleness and research passes (< 50 ms budget)
+## Summary
+
+Push attention selection and filtering into SQLite before body reads and scope staleness and research passes (< 50 ms budget)
 
 ## Hard performance mandate (< 50 ms)
 

@@ -1,11 +1,9 @@
+---
+subject: ytas91
+subject_type: ipd
+---
+<!-- aw-managed: review metadata lives in .aw/records/meta/ytas91.jsonl; use aw show ytas91; agents read .aw/AGENT_QUICKSTART.md -->
 # Review findings: plan ytas91
-
-- Subject-Id: ytas91
-- Subject-Type: ipd
-- Reviewed-At: 2026-10-08
-- Reviewer: opencode/its_direct/pt3-claude-opus-5.5-1m-us
-- Verdict: APPROVE WITH REVISIONS APPLIED
-- Findings: PR-001 (HIGH, fixed), PR-002 (HIGH, fixed), PR-003 (HIGH, fixed), PR-004 (HIGH, fixed), PR-005 (MEDIUM, fixed), PR-006 (MEDIUM, fixed), PR-007 (MEDIUM, fixed), PR-008 (MEDIUM, fixed), PR-009 (LOW, fixed), PR-010 (LOW, fixed)
 
 ## Round 1
 

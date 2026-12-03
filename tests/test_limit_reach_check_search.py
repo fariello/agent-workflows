@@ -50,22 +50,18 @@ class FixtureRepoBase(unittest.TestCase):
         # - exactly 5 findings under `aw check release-gates` (rule: check.live-bug-ungated)
         # - exactly 5 hits under `aw search backlog SEARCH_HIT_TOKEN`
         self.backlog_open = self.repo / ".aw" / "records" / "backlog" / "open"
+        rb = RecordBuilder(self.repo)
         for i in range(self.FIXTURE_FINDINGS_COUNT):
-            item_file = (
-                self.backlog_open
-                / f"20261001-bkl00{i}-01-bkl00{i}-defect-{i}.backlog.md"
-            )
-            item_file.write_text(
-                RecordBuilder().backlog(
-                    id6=f"bkl00{i}",
-                    status="open",
-                    set=f"bkl00{i}",
-                    priority="medium",
-                    work_kind="bug",
-                    summary=f"Live ungated bug {i} {self.SEARCH_QUERY}",
-                    text_only=True,
-                ),
-                encoding="utf-8",
+            rb.backlog(
+                id6=f"bkl00{i}",
+                status="open",
+                set=f"bkl00{i}",
+                slug=f"defect-{i}",
+                when="2026-10-01",
+                priority="medium",
+                work_kind="bug",
+                summary=f"Live ungated bug {i} {self.SEARCH_QUERY}",
+                body=f"Live ungated bug {i} {self.SEARCH_QUERY}\n",
             )
 
     def tearDown(self) -> None:

@@ -1,13 +1,8 @@
-- Id: 754txs
-- Status: done
-- Set: rdattest
-- Priority: high
-- Work-Kind: security
-- Summary: the auto-approve predicate trusts a Readiness field without verifying a review produced it, so IPD-M107 is detection at the lint layer while the --full-auto promotion path remains credulous
-
-## Workflow history
-- 2026-09-20 set (aw backlog): closed by aw oc run: IPD 8v5pwa executed (every IPD carrier is executed and this run executed .aw/records/plans/executed/20260908-rdattest-02-8v5pwa-make-the-auto-approve-predicate-require-the-review-evidence.ipd.md); evidence .aw/records/plans/executed/20260908-rdattest-02-8v5pwa-make-the-auto-approve-predicate-require-the-review-evidence.ipd.md
-
+---
+id: 754txs
+status: done
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/754txs.jsonl; use `aw show 754txs`; agents read .aw/AGENT_QUICKSTART.md -->
 Found 2026-09-06 while fixing the fabricated-`Readiness` incident (`IPD-M107`, same Set).
 
 THE RESIDUAL GAP. `IPD-M107` makes an unattested `- Readiness:` a BLOCKING lint finding, which does
@@ -47,3 +42,7 @@ boundary (`aw ipd begin`), and a corpus test scans all 488 tracked plans, so a f
 reach execution or survive in the tree unnoticed. What remains reachable is the narrower window where
 the predicate is consulted directly on a plan that has not yet been linted, and any future caller of
 the predicate that does not lint first.
+
+## Summary
+
+the auto-approve predicate trusts a Readiness field without verifying a review produced it, so IPD-M107 is detection at the lint layer while the --full-auto promotion path remains credulous

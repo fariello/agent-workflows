@@ -1,50 +1,33 @@
+---
+id: n267bi
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/n267bi.jsonl; use `aw show n267bi`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Release-review pre-flight gate - fire only on a real signal, and frame it verdict-free
 
-- Date: 2026-07-12
-- Concern: workflow correctness / review integrity. During a live release-review of this repo, the
-  Section 1 pre-flight gate produced a badly-framed question: on a CLEAN repo (nothing found) it still
-  fired an ask, and the agent, needing a reason to recommend "proceed", asserted "no blockers to
-  discuss first" and pre-classified the one release signal as "not a pre-flight blocker". That LEAKED a
-  readiness verdict before any audit ran, breaching the gate's own "cursory look, not a triage" /
-  "zero residue, cannot bias the review" intent (00-run-protocol.md:201,204) and risking confirmation
-  bias across Sections 2-8. Root cause (verified against source): the gate has (a) NO verdict-free
-  framing rule anywhere; (b) NO guidance for the found-NOTHING case (it is written entirely around
-  "if anything looks worth handling first"); and (c) example phrasing that primes a release-readiness
-  framing ("these look like they might need attention before release ... or proceed?").
-- Scope: `.agents/workflows/release-review/00-run-protocol.md` (the pre-flight gate definition,
-  :197-205), `.agents/workflows/release-review/01-current-state.md` (the pointer to it, :40 + exit
-  gate :102), and `.agents/workflows/release-review/README.md:68` (the runbook's own pre-flight summary,
-  which also says "ask ONCE" and must not contradict the new conditional behavior; added by
-  /plan-review-long PB-1); and, per OQ2 (hoist), the plan-review Memory kernels
-  (`plan-review/plan-review.md`, `plan-review-long/plan-review-long.md`) gain the one-line no-verdict-leak
-  principle. Docs/DECISIONS. Prose-only workflow change; the Section 8 terminal GO/NO-GO gate + 3-rung
-  consent tree is UNCHANGED (it stays an unconditional interactive ask on every run).
-- Status: executed
-- Author: opencode (its_direct/pt3-claude-opus-4.8-1m-us)
-- Id: n267bi
-- Set: preflight-gate (preflight gate verdict free and conditional)
-- Order: 0
+## Concern
 
-## Workflow history
+workflow correctness / review integrity. During a live release-review of this repo, the
+Section 1 pre-flight gate produced a badly-framed question: on a CLEAN repo (nothing found) it still
+fired an ask, and the agent, needing a reason to recommend "proceed", asserted "no blockers to
+discuss first" and pre-classified the one release signal as "not a pre-flight blocker". That LEAKED a
+readiness verdict before any audit ran, breaching the gate's own "cursory look, not a triage" /
+"zero residue, cannot bias the review" intent (00-run-protocol.md:201,204) and risking confirmation
+bias across Sections 2-8. Root cause (verified against source): the gate has (a) NO verdict-free
+framing rule anywhere; (b) NO guidance for the found-NOTHING case (it is written entirely around
+"if anything looks worth handling first"); and (c) example phrasing that primes a release-readiness
+framing ("these look like they might need attention before release ... or proceed?").
 
-- 2026-07-12 to-review (its_direct/pt3-claude-opus-4.8-1m-us): raised immediately after the defect was
-  hit live (the aborted run 20260712-143730, deleted). Maintainer chose: pre-flight fires ONLY when a
-  real signal exists (pending plans/prompts, status/location mismatch, obvious blocker), skips silently
-  when clean, and is always verdict-free; the END gate stays an unconditional interactive ask. Complete
-  proposal; born to-review.
-- 2026-07-12 /plan-review-long (its_direct/pt3-claude-opus-4.8-1m-us): APPROVE WITH REVISIONS APPLIED.
-  PB-1 (MEDIUM, internal-consistency): `README.md:68` also summarizes the gate as an unconditional "ask
-  ONCE" and was MISSING from the original 2-file scope; leaving it would drift out of sync. Added to
-  scope + change #5. OQ2 resolved (maintainer): HOIST the no-verdict-leak principle repo-wide (new
-  change #6; plan-review Memory kernels added to scope). All cited path:line claims verified accurate.
-  No BLOCKER/HIGH. Status -> reviewed.
+## Scope
 
-- 2026-07-12 executed (its_direct/pt3-claude-opus-4.8-1m-us): implemented changes 1-7. Pre-flight gate
-  reworded in `00-run-protocol.md` (conditional-on-signal, verdict-free framing rule, found-nothing
-  skip); `01-current-state.md` pointer + exit gate updated; `README.md:68` summary synced; the
-  no-verdict-leak principle hoisted into both plan-review Memory kernels (item 9); DECISIONS D72.
-  Validated: full suite `212 passed in 44.34s`; `aw plan-names` clean; em/en-dash sweep 0. Committed
-  path-scoped `3250c98` (never pushed). Section 8 terminal gate + 3-rung tree untouched, as scoped.
+`.agents/workflows/release-review/00-run-protocol.md` (the pre-flight gate definition,
+:197-205), `.agents/workflows/release-review/01-current-state.md` (the pointer to it, :40 + exit
+gate :102), and `.agents/workflows/release-review/README.md:68` (the runbook's own pre-flight summary,
+which also says "ask ONCE" and must not contradict the new conditional behavior; added by
+/plan-review-long PB-1); and, per OQ2 (hoist), the plan-review Memory kernels
+(`plan-review/plan-review.md`, `plan-review-long/plan-review-long.md`) gain the one-line no-verdict-leak
+principle. Docs/DECISIONS. Prose-only workflow change; the Section 8 terminal GO/NO-GO gate + 3-rung
+consent tree is UNCHANGED (it stays an unconditional interactive ask on every run).
 
 ## Plan-review record (2026-07-12)
 

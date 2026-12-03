@@ -54,13 +54,14 @@ def _make_test_repo(path: Path) -> Path:
     (path / ".gitignore").write_text(
         ".aw/records/runs/\n.aw/worktrees/\n.aw/state/\n", encoding="utf-8"
     )
-    rel_dir = path / ".aw" / "records" / "releases"
-    rel_dir.mkdir(parents=True, exist_ok=True)
-    (rel_dir / "20260901-rel001-01-rel001-v1.release.md").write_text(
-        RecordBuilder().release(
-            version="1.0.0", id6="rel001", status="planned", text_only=True
-        ),
-        encoding="utf-8",
+    RecordBuilder(path).release(
+        version="1.0.0",
+        id6="rel001",
+        status="planned",
+        when="2026-09-01",
+        set="rel001",
+        order=1,
+        slug="v1",
     )
     (path / ".aw" / "records" / "plans" / "pending").mkdir(parents=True, exist_ok=True)
     subprocess.run(["git", "add", "."], cwd=path, check=True)
@@ -68,19 +69,15 @@ def _make_test_repo(path: Path) -> Path:
     return path
 
 
-def _orchestrator_template(
+def _orchestrator_body(
     *,
-    id6: str,
     setid: str,
-    backlog_id6: str,
     child1_id6: str = "chd001",
     child2_id6: str = "chd002",
     completion_line: str = f"- {UNOWNED_LINE}",
-    status: str = "to-review",
-    gate: str = "rel001",
 ) -> str:
-    """Render an orchestrator document that lints conforming at author."""
-    body = f"""## Goal
+    """Render an orchestrator body that lints conforming at author."""
+    return f"""## Goal
 Test orchestrator goal.
 
 ## Detailed Implementation Checklist (TODO)
@@ -137,46 +134,11 @@ Validation-state rule: inspect evidence.
 
 ## Approval and execution gate
 - None."""
-    return str(
-        RecordBuilder().plan(
-            id6=id6,
-            plan_role="orchestrator",
-            title=f"Test Orchestrator {id6}",
-            when="2026-10-04",
-            set=setid,
-            order=0,
-            status=status,
-            from_backlog=backlog_id6,
-            blocks_release=gate,
-            priority="high",
-            work_kind="bug",
-            author="test",
-            scope_paths="tests/test_gradcover_end_to_end.py",
-            item_dependencies="none",
-            history=[f"- 2026-10-04 {status} (test): created."],
-            raw_fields={
-                "Concern": "Test orchestrator concern.",
-                "Scope": "Test orchestrator scope.",
-                "Highest E allocated": "02",
-            },
-            body=body,
-            text_only=True,
-        )
-    )
 
 
-def _child_template(
-    *,
-    id6: str,
-    setid: str,
-    order: int,
-    backlog_id6: str,
-    deps: str = "none",
-    status: str = "to-review",
-    gate: str = "rel001",
-) -> str:
-    """Render a child document that lints conforming at author."""
-    body = f"""## Goal
+def _child_body(*, id6: str) -> str:
+    """Render a child body that lints conforming at author."""
+    return f"""## Goal
 Test child {id6} goal.
 
 ## Detailed Implementation Checklist (TODO)
@@ -221,32 +183,6 @@ Validation-state rule: inspect evidence.
 
 ## Approval and execution gate
 - None."""
-    return str(
-        RecordBuilder().plan(
-            id6=id6,
-            plan_role="child",
-            title=f"Test Child Plan {id6}",
-            when="2026-10-04",
-            set=setid,
-            order=order,
-            status=status,
-            from_backlog=backlog_id6,
-            blocks_release=gate,
-            priority="high",
-            work_kind="bug",
-            author="test",
-            scope_paths="tests/test_gradcover_end_to_end.py",
-            item_dependencies=deps,
-            history=[f"- 2026-10-04 {status} (test): created."],
-            raw_fields={
-                "Concern": f"Test child {id6} concern.",
-                "Scope": f"Test child {id6} scope.",
-                "Highest E allocated": "01",
-            },
-            body=body,
-            text_only=True,
-        )
-    )
 
 
 def _write_orchestrator_plan(
@@ -261,21 +197,33 @@ def _write_orchestrator_plan(
     status: str = "to-review",
     gate: str = "rel001",
 ) -> Path:
-    p_dir = repo / ".aw" / "records" / "plans" / "pending"
-    p_dir.mkdir(parents=True, exist_ok=True)
-    file_path = p_dir / f"20261004-{setid}-00-{id6}-test-orch.ipd.md"
-    content = _orchestrator_template(
-        id6=id6,
-        setid=setid,
-        backlog_id6=backlog_id6,
-        child1_id6=child1_id6,
-        child2_id6=child2_id6,
-        completion_line=completion_line,
-        status=status,
-        gate=gate,
+    return Path(
+        RecordBuilder(repo).plan(
+            id6=id6,
+            plan_role="orchestrator",
+            title=f"Test Orchestrator {id6}",
+            when="2026-10-04",
+            set=setid,
+            order=0,
+            slug="test-orch",
+            status=status,
+            disposition="pending",
+            from_backlog=backlog_id6,
+            blocks_release=gate,
+            priority="high",
+            work_kind="bug",
+            author="test",
+            scope_paths="tests/test_gradcover_end_to_end.py",
+            item_dependencies="none",
+            highest_e_allocated="02",
+            body=_orchestrator_body(
+                setid=setid,
+                child1_id6=child1_id6,
+                child2_id6=child2_id6,
+                completion_line=completion_line,
+            ),
+        )
     )
-    file_path.write_text(content, encoding="utf-8")
-    return file_path
 
 
 def _write_child_plan(
@@ -290,20 +238,28 @@ def _write_child_plan(
     gate: str = "rel001",
     disposition: str = "pending",
 ) -> Path:
-    p_dir = repo / ".aw" / "records" / "plans" / disposition
-    p_dir.mkdir(parents=True, exist_ok=True)
-    file_path = p_dir / f"20261004-{setid}-{order:02d}-{id6}-test-child-{order}.ipd.md"
-    content = _child_template(
-        id6=id6,
-        setid=setid,
-        order=order,
-        backlog_id6=backlog_id6,
-        deps=deps,
-        status=status,
-        gate=gate,
+    return Path(
+        RecordBuilder(repo).plan(
+            id6=id6,
+            plan_role="child",
+            title=f"Test Child Plan {id6}",
+            when="2026-10-04",
+            set=setid,
+            order=order,
+            slug=f"test-child-{order}",
+            status=status,
+            disposition=disposition,
+            from_backlog=backlog_id6,
+            blocks_release=gate,
+            priority="high",
+            work_kind="bug",
+            author="test",
+            scope_paths="tests/test_gradcover_end_to_end.py",
+            item_dependencies=deps,
+            highest_e_allocated="01",
+            body=_child_body(id6=id6),
+        )
     )
-    file_path.write_text(content, encoding="utf-8")
-    return file_path
 
 
 def _patch_host_agent(module: Any, agent_fn: Any) -> Any:
@@ -346,28 +302,41 @@ class TestGradcoverEndToEnd(unittest.TestCase):
 
     def test_fixture_templates_conform_at_author(self) -> None:
         """Verify fixture templates lint conforming at author checkpoint."""
-        orch_txt = _orchestrator_template(
-            id6="orc001", setid="set001", backlog_id6="bkl001"
-        )
-        chd1_txt = _child_template(
-            id6="chd001", setid="set001", order=1, backlog_id6="bkl001"
-        )
-        chd2_txt = _child_template(
-            id6="chd002", setid="set001", order=2, backlog_id6="bkl001", deps="none"
-        )
+        with tempfile.TemporaryDirectory() as td:
+            repo = _make_test_repo(Path(td))
+            orch_p = _write_orchestrator_plan(
+                repo, id6="orc001", setid="set001", backlog_id6="bkl001"
+            )
+            chd1_p = _write_child_plan(
+                repo, id6="chd001", setid="set001", order=1, backlog_id6="bkl001"
+            )
+            chd2_p = _write_child_plan(
+                repo,
+                id6="chd002",
+                setid="set001",
+                order=2,
+                backlog_id6="bkl001",
+                deps="none",
+            )
 
-        res_orch = ipd_lint.lint_text(orch_txt, checkpoint="author")
-        self.assertEqual(
-            res_orch.disposition, "conforming", [d.code for d in res_orch.diagnostics]
-        )
-        res_chd1 = ipd_lint.lint_text(chd1_txt, checkpoint="author")
-        self.assertEqual(
-            res_chd1.disposition, "conforming", [d.code for d in res_chd1.diagnostics]
-        )
-        res_chd2 = ipd_lint.lint_text(chd2_txt, checkpoint="author")
-        self.assertEqual(
-            res_chd2.disposition, "conforming", [d.code for d in res_chd2.diagnostics]
-        )
+            res_orch = ipd_lint.lint_file(orch_p, checkpoint="author")
+            self.assertEqual(
+                res_orch.disposition,
+                "conforming",
+                [d.code for d in res_orch.diagnostics],
+            )
+            res_chd1 = ipd_lint.lint_file(chd1_p, checkpoint="author")
+            self.assertEqual(
+                res_chd1.disposition,
+                "conforming",
+                [d.code for d in res_chd1.diagnostics],
+            )
+            res_chd2 = ipd_lint.lint_file(chd2_p, checkpoint="author")
+            self.assertEqual(
+                res_chd2.disposition,
+                "conforming",
+                [d.code for d in res_chd2.diagnostics],
+            )
 
     def test_e01_e06_e07_success_path_graduate_review_orchestrate(self) -> None:
         """Task group 1: success scenario across graduation (Run A), review (Run B), and orchestrate (Run C)."""
@@ -542,10 +511,25 @@ class TestGradcoverEndToEnd(unittest.TestCase):
                     )
                     self.assertEqual(len(orch_files_a), 1)
                     orch_txt_a = orch_files_a[0].read_text(encoding="utf-8")
-                    self.assertIn("- Coverage: pass", orch_txt_a)
-                    self.assertIn("- Coverage-Fingerprint:", orch_txt_a)
-                    self.assertTrue(coverage_record.is_current(orch_txt_a))
-                    self.assertIn("coverage pass", orch_txt_a)
+                    repo_ctx_a = artifact_meta.legacy_context(repo)
+                    orch_st_a = artifact_meta.read("orc001", project_context=repo_ctx_a)
+                    self.assertEqual(orch_st_a.fields.get("coverage"), "pass")
+                    self.assertTrue(orch_st_a.fields.get("coverage_fingerprint"))
+                    self.assertTrue(
+                        coverage_record.is_current(
+                            orch_txt_a, plan_path=orch_files_a[0], repo=repo
+                        )
+                    )
+                    orch_hist_a = artifact_meta.history(
+                        "orc001", project_context=repo_ctx_a
+                    )
+                    self.assertTrue(
+                        any(
+                            ev.get("op") == "coverage" and ev.get("coverage") == "pass"
+                            for ev in orch_hist_a
+                        ),
+                        f"Expected coverage pass event in log history: {orch_hist_a}",
+                    )
 
                     # Git status on main is clean
                     st_a = subprocess.run(
@@ -610,15 +594,11 @@ class TestGradcoverEndToEnd(unittest.TestCase):
                             w_dir.glob(f".aw/records/plans/pending/*-{t_id6}-*.ipd.md")
                         )
                         if p_files:
-                            st = artifact_meta.read_text(
-                                p_files[0].read_text(encoding="utf-8"),
-                                record_type="ipd",
-                            )
+                            w_ctx = artifact_meta.legacy_context(w_dir)
+                            st = artifact_meta.read(t_id6, project_context=w_ctx)
                             if not st.fields.get("readiness"):
                                 artifact_meta.append(
-                                    artifact_meta.LegacyTarget(
-                                        p_files[0], "ipd", id6=t_id6
-                                    ),
+                                    t_id6,
                                     [
                                         {
                                             "op": "review",
@@ -629,15 +609,8 @@ class TestGradcoverEndToEnd(unittest.TestCase):
                                         }
                                     ],
                                     dry_run=False,
-                                    project_context=artifact_meta.legacy_context(w_dir),
+                                    project_context=w_ctx,
                                     actor={"tool": "test"},
-                                    legacy_render=artifact_meta.LegacyRender(
-                                        tag="/plan-review",
-                                        day="2026-10-04",
-                                        actor_label="test",
-                                        history=False,
-                                    ),
-                                    repo_root=w_dir,
                                 )
                         buf_cli = io.StringIO()
                         with contextlib.redirect_stdout(
@@ -704,20 +677,32 @@ class TestGradcoverEndToEnd(unittest.TestCase):
                     # RUN C (E-07): Orchestrate run after children executed
                     # -------------------------------------------------------------
                     # Move children to executed/ with executed status
-                    for idx, c_id in enumerate(("chd001", "chd002"), start=1):
+                    repo_ctx_c = artifact_meta.legacy_context(repo)
+                    for c_id in ("chd001", "chd002"):
                         c_p = list(
                             repo.glob(f".aw/records/plans/pending/*-{c_id}-*.ipd.md")
                         )[0]
-                        _write_child_plan(
-                            repo,
-                            id6=c_id,
-                            setid="set001",
-                            order=idx,
-                            backlog_id6="bkl001",
-                            status="executed",
-                            disposition="executed",
+                        artifact_meta.append(
+                            c_id,
+                            [
+                                {
+                                    "op": "transition",
+                                    "from": "reviewed",
+                                    "to": "approved",
+                                    "by_human": True,
+                                    "message": "approved for test",
+                                },
+                                {
+                                    "op": "transition",
+                                    "from": "approved",
+                                    "to": "executed",
+                                    "path": f"plans/executed/{c_p.name}",
+                                    "message": "executed for test",
+                                },
+                            ],
+                            project_context=repo_ctx_c,
+                            actor={"tool": "aw ipd finalize"},
                         )
-                        c_p.unlink()
 
                     subprocess.run(["git", "add", "."], cwd=repo, check=True)
                     subprocess.run(
@@ -987,13 +972,16 @@ class TestGradcoverEndToEnd(unittest.TestCase):
                         )
                     )
 
-                    # Preserved orchestrator has committed - Coverage: fail quoting line
+                    # Preserved orchestrator has committed coverage=fail quoting line
                     orch_pw_files = list(
                         pw.glob(".aw/records/plans/pending/*-orc002-*.ipd.md")
                     )
                     self.assertEqual(len(orch_pw_files), 1)
                     orch_pw_txt = orch_pw_files[0].read_text(encoding="utf-8")
-                    self.assertIn("- Coverage: fail", orch_pw_txt)
+                    orch_pw_st = artifact_meta.read(
+                        "orc002", project_context=artifact_meta.legacy_context(pw)
+                    )
+                    self.assertEqual(orch_pw_st.fields.get("coverage"), "fail")
                     self.assertIn("## Coverage findings", orch_pw_txt)
                     self.assertIn(UNOWNED_LINE, orch_pw_txt)
 
@@ -1284,20 +1272,19 @@ class TestGradcoverEndToEnd(unittest.TestCase):
                     )
 
                     # Exactly one Set among active plans whose From-Backlog names bkl003
+                    repo_ctx_res = artifact_meta.legacy_context(repo)
                     active_plans = list(repo.glob(".aw/records/plans/pending/*.ipd.md"))
-                    linked_states = [
-                        st
-                        for p in active_plans
-                        if (
-                            st := artifact_meta.read_text(
-                                p.read_text(encoding="utf-8"), record_type="ipd"
-                            )
-                        ).fields.get("from_backlog")
-                        == "bkl003"
-                    ]
+                    linked_states = []
+                    for p in active_plans:
+                        p_id6 = artifact_meta.file_id6(p)
+                        if not p_id6:
+                            continue
+                        st = artifact_meta.read(p_id6, project_context=repo_ctx_res)
+                        if st.fields.get("from_backlog") == "bkl003":
+                            linked_states.append(st)
                     sets = {st.fields.get("set") for st in linked_states}
                     self.assertEqual(sets, {"set003"})
-                    ids = {st.fields.get("id") for st in linked_states}
+                    ids = {st.id6 for st in linked_states}
                     self.assertEqual(ids, {"orc003", "chd001", "chd002"})
 
                     self.assertEqual(len(probe_calls_res), 1)
@@ -1314,8 +1301,15 @@ class TestGradcoverEndToEnd(unittest.TestCase):
                         repo.glob(".aw/records/plans/pending/*-orc003-*.ipd.md")
                     )[0]
                     orch_txt_post = orch_main_post.read_text(encoding="utf-8")
-                    self.assertIn("- Coverage: pass", orch_txt_post)
-                    self.assertTrue(coverage_record.is_current(orch_txt_post))
+                    orch_st_post = artifact_meta.read(
+                        "orc003", project_context=repo_ctx_res
+                    )
+                    self.assertEqual(orch_st_post.fields.get("coverage"), "pass")
+                    self.assertTrue(
+                        coverage_record.is_current(
+                            orch_txt_post, plan_path=orch_main_post, repo=repo
+                        )
+                    )
 
     def test_e05_one_predicate_parity(self) -> None:
         """Task group 3: cross-surface parity of the one readiness predicate across five surfaces."""

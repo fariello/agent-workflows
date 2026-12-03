@@ -1,11 +1,9 @@
+---
+subject: 9mi8eg
+subject_type: ipd
+---
+<!-- aw-managed: review metadata lives in .aw/records/meta/9mi8eg.jsonl; use aw show 9mi8eg; agents read .aw/AGENT_QUICKSTART.md -->
 # Review findings: plan 9mi8eg
-
-- Subject-Id: 9mi8eg
-- Subject-Type: ipd
-- Reviewed-At: 2026-09-30
-- Reviewer: opencode/its_direct/pt3-claude-opus-5-1m-us
-- Verdict: APPROVE WITH REVISIONS APPLIED
-- Findings: PR-R01 (HIGH, fixed), PR-R02 (HIGH, fixed), PR-R03 (MEDIUM, fixed), PR-R04 (MEDIUM, fixed), PR-R05 (MEDIUM, fixed), PR-R06 (LOW, fixed), PR-R07 (LOW, fixed)
 
 ## Round 1
 

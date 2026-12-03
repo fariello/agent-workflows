@@ -17,13 +17,14 @@ from unittest import mock
 import pytest
 
 from agent_workflows import (
+    artifact_meta,
     ipd_lint,
-    ipd_schema,
     oc_runipd,
     plan_readiness,
     review_findings,
     review_rereview,
 )
+from tests.record_builder import assert_field, assert_no_field
 from tests.test_review_sequence_runner import (
     _DEFAULT_PLAN_HISTORY,
     _HOSTS,
@@ -66,7 +67,32 @@ def _sample_plan(**overrides: object) -> str:
     return str(RecordBuilder().plan(**kwargs))  # type: ignore[arg-type]
 
 
+def _sample_state(**overrides: object) -> artifact_meta.State:
+    fields: dict[str, object] = {
+        "plan_role": overrides.get("plan_role", "child"),
+        "scope_paths": overrides.get("scope_paths", "none"),
+        "item_dependencies": overrides.get("item_dependencies", "none"),
+        "priority": overrides.get("priority", "medium"),
+        "work_kind": overrides.get("work_kind", "feature"),
+        "author": overrides.get("author", "test"),
+        "highest_e_allocated": overrides.get("highest_e_allocated", "01"),
+    }
+    if overrides.get("readiness") is not None:
+        fields["readiness"] = overrides["readiness"]
+    return artifact_meta.State(
+        id6=str(overrides.get("id6", "spl001")),
+        type="ipd",
+        status=str(overrides.get("status", "to-review")),
+        title=str(overrides.get("title", "Sample Test Plan")),
+        set_id=str(overrides.get("set", "sample")),
+        order_nn=int(overrides.get("order", 1)),  # type: ignore[arg-type]
+        created_day=str(overrides.get("when", "2026-10-25")),
+        fields=fields,
+    )
+
+
 SAMPLE_PLAN_BASE = _sample_plan()
+SAMPLE_STATE_BASE = _sample_state()
 
 
 # ==============================================================================
@@ -120,6 +146,7 @@ def test_marker_parsing() -> None:
 def test_triggers() -> None:
     """E-02 & spec Section 8.2: test runner triggers."""
     base = SAMPLE_PLAN_BASE
+    base_state = SAMPLE_STATE_BASE
 
     # (a) E/V added: adding one E/V pair yields one reason
     added_ev = base.replace(
@@ -130,20 +157,34 @@ def test_triggers() -> None:
         "  - Execution state: pending\n\n"
         "- [ ] E-02 Additional task",
     )
-    reasons = review_rereview.rereview_triggers(base, added_ev, after_r_text=None)
+    reasons = review_rereview.rereview_triggers(
+        base, added_ev, after_r_text=None, state_start=base_state, state_now=base_state
+    )
     assert len(reasons) == 1
     assert "E/V items changed: added E-02" in reasons[0]
 
     # (b) Scope-Paths changed -> 1 reason
     changed_sp = _sample_plan(scope_paths="src/file.py")
-    reasons_sp = review_rereview.rereview_triggers(base, changed_sp, after_r_text=None)
+    changed_sp_state = _sample_state(scope_paths="src/file.py")
+    reasons_sp = review_rereview.rereview_triggers(
+        base,
+        changed_sp,
+        after_r_text=None,
+        state_start=base_state,
+        state_now=changed_sp_state,
+    )
     assert len(reasons_sp) == 1
     assert "Scope-Paths changed" in reasons_sp[0]
 
     # (c) Item-Dependencies changed -> 1 reason
     changed_dep = _sample_plan(item_dependencies="executed:uiyoax")
+    changed_dep_state = _sample_state(item_dependencies="executed:uiyoax")
     reasons_dep = review_rereview.rereview_triggers(
-        base, changed_dep, after_r_text=None
+        base,
+        changed_dep,
+        after_r_text=None,
+        state_start=base_state,
+        state_now=changed_dep_state,
     )
     assert len(reasons_dep) == 1
     assert "Item-Dependencies changed" in reasons_dep[0]
@@ -152,19 +193,33 @@ def test_triggers() -> None:
     changed_eo = base.replace("feature is working", "feature is fully working")
     # with after_r_text given -> 1 reason
     reasons_eo_with = review_rereview.rereview_triggers(
-        base, changed_eo, after_r_text=base
+        base,
+        changed_eo,
+        after_r_text=base,
+        state_start=base_state,
+        state_now=base_state,
+        state_after_r=base_state,
     )
     assert len(reasons_eo_with) == 1
     assert "Confirm-listed items changed" in reasons_eo_with[0]
 
     # with after_r_text=None -> 0 reasons
     reasons_eo_without = review_rereview.rereview_triggers(
-        base, changed_eo, after_r_text=None
+        base,
+        changed_eo,
+        after_r_text=None,
+        state_start=base_state,
+        state_now=base_state,
     )
     assert len(reasons_eo_without) == 0
 
     # Nothing changed -> empty list
-    assert review_rereview.rereview_triggers(base, base, after_r_text=None) == []
+    assert (
+        review_rereview.rereview_triggers(
+            base, base, after_r_text=None, state_start=base_state, state_now=base_state
+        )
+        == []
+    )
 
 
 @pytest.mark.core
@@ -184,7 +239,12 @@ def test_check_limit_s7() -> None:
             "- Rationale: E-02 was modified after pass 2.",
         ],
     )
-    assert review_rereview.check_limit_s7(before, after_pass) is None
+    assert (
+        review_rereview.check_limit_s7(
+            before, after_pass, state_after=_sample_state(readiness="no-go")
+        )
+        is None
+    )
 
     # Fail case 1: Readiness is go instead of no-go
     after_fail_1 = _sample_plan(
@@ -195,13 +255,17 @@ def test_check_limit_s7() -> None:
             "### OQ-02: Question\n- Blocking: yes\n- Status: open\n- Rationale: note",
         ],
     )
-    err1 = review_rereview.check_limit_s7(before, after_fail_1)
+    err1 = review_rereview.check_limit_s7(
+        before, after_fail_1, state_after=_sample_state(readiness="go")
+    )
     assert err1 is not None
     assert "- Readiness: no-go" in err1
 
     # Fail case 2: Readiness is no-go, but no new Blocking: yes question
     after_fail_2 = _sample_plan(readiness="no-go")
-    err2 = review_rereview.check_limit_s7(before, after_fail_2)
+    err2 = review_rereview.check_limit_s7(
+        before, after_fail_2, state_after=_sample_state(readiness="no-go")
+    )
     assert err2 is not None
     assert "Blocking: yes" in err2
 
@@ -321,12 +385,9 @@ class TestReviewRereviewRunner(unittest.TestCase):
                     self.assertEqual(item["status"], "fail-gate")
 
                     # Plan stays at to-review and no - Readiness: written
-                    cur_plan = (repo / item["configured_file"]).read_text(
-                        encoding="utf-8"
-                    )
-                    doc = ipd_lint.parse(cur_plan)
-                    self.assertEqual(doc.meta_fields.get("Status"), "to-review")
-                    self.assertIsNone(ipd_schema.read_readiness(cur_plan))
+                    cur_plan_path = repo / item["configured_file"]
+                    assert_field(cur_plan_path, "status", "to-review")
+                    assert_no_field(cur_plan_path, "readiness")
 
     def test_ac04_two_pass_completed_pass(self) -> None:
         """AC-04: Pass 1 adds E/V, pass 2 changes nothing -> completed-pass."""
@@ -559,10 +620,9 @@ class TestReviewRereviewRunner(unittest.TestCase):
                     self.assertEqual(item["status"], "reviewed")
 
                     # Verify plan has - Readiness: no-go and Blocking: yes question
-                    final_plan = (repo / item["configured_file"]).read_text(
-                        encoding="utf-8"
-                    )
-                    self.assertEqual(ipd_schema.read_readiness(final_plan), "no-go")
+                    final_plan_path = repo / item["configured_file"]
+                    assert_field(final_plan_path, "readiness", "no-go")
+                    final_plan = final_plan_path.read_text(encoding="utf-8")
                     doc = ipd_lint.parse(final_plan)
                     has_blk = any(
                         q.get("Blocking") == "yes" and q.get("Status") == "open"
@@ -614,17 +674,26 @@ class TestReviewRereviewRunner(unittest.TestCase):
             )
 
             # Commit
-            subprocess.run(["git", "add", str(plan_path)], cwd=repo, check=True)
+            subprocess.run(
+                [
+                    "git",
+                    "add",
+                    str(plan_path),
+                    str(repo / ".aw" / "records" / "meta" / "ac6com.jsonl"),
+                ],
+                cwd=repo,
+                check=True,
+            )
             subprocess.run(
                 ["git", "commit", "-qm", "plan-review: test plan ac6com"],
                 cwd=repo,
                 check=True,
             )
 
-            # Check that newest_verdict ignores progress line
-            verdict_tok, raw_entry = plan_readiness.newest_verdict(cur)
-            self.assertEqual(verdict_tok, "positive")
-            self.assertIn("/plan-review (test): APPROVE", raw_entry)
+            # Check that log-backed review verdict ignores progress note
+            snap = plan_readiness._read_readiness_and_review(repo, plan_path, cur)
+            self.assertEqual(snap.verdict_polarity, "positive")
+            self.assertEqual(snap.readiness, "go-pending-approval")
 
             # Check exactly 1 plan-review commit
             res = subprocess.run(
@@ -646,22 +715,20 @@ class TestReviewRereviewRunner(unittest.TestCase):
         with tempfile.TemporaryDirectory() as td:
             repo = _make_test_repo(Path(td))
             plan_path = _write_plan(repo, id6="ac7int", setid="revsteps")
-            cur = plan_path.read_text(encoding="utf-8")
-            doc = ipd_lint.parse(cur)
-            self.assertEqual(doc.meta_fields.get("Status"), "to-review")
-            self.assertIsNone(ipd_schema.read_readiness(cur))
+            assert_field(plan_path, "status", "to-review")
+            assert_no_field(plan_path, "readiness")
 
     def test_verdict_guard_revert_in_pass2_prompt(self) -> None:
         """AC-07 first half & E-05: Fixture that writes Readiness: in pass 2 prompt is reverted and re-asked."""
         with tempfile.TemporaryDirectory() as td:
             repo = _make_test_repo(Path(td))
-            plan_path = _write_plan(repo, id6="vg001", setid="revsteps")
+            plan_path = _write_plan(repo, id6="vg0001", setid="revsteps")
             run_dir = repo / ".aw" / "records" / "runs" / "run-test-vg"
             run_dir.mkdir(parents=True)
 
             item = {
                 "position": 1,
-                "id6": "vg001",
+                "id6": "vg0001",
                 "setid": "revsteps",
                 "configured_file": str(plan_path.relative_to(repo)),
                 "artifact_type": "ipd",
@@ -695,7 +762,7 @@ class TestReviewRereviewRunner(unittest.TestCase):
 
                 _write_review_record(
                     repo,
-                    "vg001",
+                    "vg0001",
                     proofreading=True,
                     step_t=True,
                     steps=["R1", "R2", "R3", "R4"],
@@ -722,7 +789,7 @@ class TestReviewRereviewRunner(unittest.TestCase):
                     # Illegal write of Readiness in pass 2 prompt
                     _rewrite_plan_via_builder(
                         curr_plan,
-                        id6="vg001",
+                        id6="vg0001",
                         setid="revsteps",
                         status="to-review",
                         readiness="go",
@@ -733,7 +800,7 @@ class TestReviewRereviewRunner(unittest.TestCase):
                 elif "s7-finalize.md" in p_text:
                     _rewrite_plan_via_builder(
                         curr_plan,
-                        id6="vg001",
+                        id6="vg0001",
                         setid="revsteps",
                         status="reviewed",
                         readiness="go-pending-approval",
@@ -759,8 +826,8 @@ class TestReviewRereviewRunner(unittest.TestCase):
         """AC-14 within pass & E-06: Interrupted inside pass 2 resumes at next prompt with pass-start text rebuilt."""
         with tempfile.TemporaryDirectory() as td:
             repo = _make_test_repo(Path(td))
-            plan_path = _write_plan(repo, id6="respass2", setid="revsteps")
-            run_dir = repo / ".aw" / "records" / "runs" / "run-test-respass2"
+            plan_path = _write_plan(repo, id6="resp02", setid="revsteps")
+            run_dir = repo / ".aw" / "records" / "runs" / "run-test-resp02"
             run_dir.mkdir(parents=True)
             snap_dir = run_dir / "snapshots"
             snap_dir.mkdir(parents=True)
@@ -810,7 +877,7 @@ class TestReviewRereviewRunner(unittest.TestCase):
 
             item = {
                 "position": 1,
-                "id6": "respass2",
+                "id6": "resp02",
                 "setid": "revsteps",
                 "configured_file": str(plan_path.relative_to(repo)),
                 "artifact_type": "ipd",
@@ -833,7 +900,7 @@ class TestReviewRereviewRunner(unittest.TestCase):
                 ],
             }
             state = {
-                "run_id": "run-test-respass2",
+                "run_id": "run-test-resp02",
                 "repo": str(repo),
                 "options": {
                     "action": "review",
@@ -859,7 +926,7 @@ class TestReviewRereviewRunner(unittest.TestCase):
 
                 _write_review_record(
                     repo,
-                    "respass2",
+                    "resp02",
                     proofreading=True,
                     step_t=True,
                     steps=["R1", "R2", "R3", "R4"],
@@ -876,7 +943,7 @@ class TestReviewRereviewRunner(unittest.TestCase):
                 elif "s7-finalize.md" in p_text:
                     _rewrite_plan_via_builder(
                         curr_plan,
-                        id6="respass2",
+                        id6="resp02",
                         setid="revsteps",
                         status="reviewed",
                         readiness="go-pending-approval",

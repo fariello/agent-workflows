@@ -49,7 +49,7 @@ class ReleasesClassTests(unittest.TestCase):
         self.assertTrue(p.name.endswith(".release.md"))
         text = p.read_text(encoding="utf-8")
         assert_field(p, "status", "planned")
-        self.assertIn("- Version: 2.0.0", text)
+        assert_field(p, "version", "2.0.0")
         self.assertEqual(releases.validate_release(p, text), [])
         # a bad status is flagged
         parsed = releases.parse_release(p, text)
@@ -79,10 +79,7 @@ class ReleasesClassTests(unittest.TestCase):
         id6, version = desc
         self.assertEqual(version, "2.0.0")
         # id6 is the release record's own Id
-        import re as _re
-
-        m = _re.search(r"(?m)^- Id:\s*([0-9a-z]{6})\s*$", p.read_text(encoding="utf-8"))
-        self.assertEqual(id6, m.group(1))
+        assert_field(p, "id", id6)
 
     def test_load_active_release(self) -> None:
         # None when none planned; the ActiveRelease (id6/version/path) when exactly one.
@@ -149,81 +146,69 @@ class ReleaseQueryPrimitiveTests(unittest.TestCase):
         self._tmp = tempfile.TemporaryDirectory()
         self.root = Path(self._tmp.name).resolve()
         self.rec = self.root / ".aw" / "records"
+        cfg = self.root / ".aw" / "config"
+        cfg.mkdir(parents=True, exist_ok=True)
+        (cfg / "project.json").write_text('{"metadata_schema": 2}\n', encoding="utf-8")
+        rb = RecordBuilder(self.root)
         # Two release records: ONE planned (so `next` resolves) and one shipped.
-        _write(
-            self.rec / "releases" / "20260101-aaaaaa-01-aaaaaa-2-0-0.release.md",
-            RecordBuilder().release(
-                version="2.0.0",
-                id6="aaaaaa",
-                status="planned",
-                summary="the planned one",
-                history=["- 2026-01-01 created (aw releases): x"],
-                text_only=True,
-            ),
+        rb.release(
+            version="2.0.0",
+            id6="aaaaaa",
+            when="2026-01-01",
+            slug="2-0-0",
+            status="planned",
+            summary="the planned one",
         )
-        _write(
-            self.rec / "releases" / "20251201-bbbbbb-01-bbbbbb-1-0-0.release.md",
-            RecordBuilder().release(
-                version="1.0.0",
-                id6="bbbbbb",
-                status="shipped",
-                summary="the shipped one",
-                text_only=True,
-            ),
+        rb.release(
+            version="1.0.0",
+            id6="bbbbbb",
+            when="2025-12-01",
+            slug="1-0-0",
+            status="shipped",
+            summary="the shipped one",
         )
         # Items that GATE the planned release, across three trees + one that gates nothing.
-        _write(
-            self.rec / "backlog" / "open" / "20260102-g-01-gate01-blocker.backlog.md",
-            RecordBuilder().backlog(
-                id6="gate01",
-                status="open",
-                set="g",
-                priority="high",
-                work_kind="bug",
-                summary="gates the release",
-                blocks_release="next",
-                when="2026-01-02",
-                text_only=True,
-            ),
+        rb.backlog(
+            id6="gate01",
+            status="open",
+            set="g",
+            when="2026-01-02",
+            slug="blocker",
+            priority="high",
+            work_kind="bug",
+            summary="gates the release",
+            blocks_release="next",
         )
-        _write(
-            self.rec / "backlog" / "open" / "20260102-g-01-gate02-byid.backlog.md",
-            RecordBuilder().backlog(
-                id6="gate02",
-                status="open",
-                set="g",
-                priority="low",
-                work_kind="chore",
-                summary="gates by id6",
-                blocks_release="aaaaaa",
-                when="2026-01-02",
-                text_only=True,
-            ),
+        rb.backlog(
+            id6="gate02",
+            status="open",
+            set="g",
+            when="2026-01-02",
+            slug="byid",
+            priority="low",
+            work_kind="chore",
+            summary="gates by id6",
+            blocks_release="aaaaaa",
         )
-        _write(
-            self.rec / "backlog" / "open" / "20260102-g-01-free01-nogate.backlog.md",
-            RecordBuilder().backlog(
-                id6="free01",
-                status="open",
-                set="g",
-                priority="low",
-                work_kind="chore",
-                summary="gates nothing",
-                when="2026-01-02",
-                text_only=True,
-            ),
+        rb.backlog(
+            id6="free01",
+            status="open",
+            set="g",
+            when="2026-01-02",
+            slug="nogate",
+            priority="low",
+            work_kind="chore",
+            summary="gates nothing",
         )
-        _write(
-            self.rec / "plans" / "pending" / "20260102-g-01-gate03-a-plan.ipd.md",
-            RecordBuilder().plan(
-                title="p",
-                id6="gate03",
-                status="approved",
-                set="g (g)",
-                blocks_release="next",
-                body="## Goal\n\nx",
-                text_only=True,
-            ),
+        rb.plan(
+            title="p",
+            id6="gate03",
+            status="approved",
+            set="g (g)",
+            when="2026-01-02",
+            slug="a-plan",
+            blocks_release="next",
+            body="## Goal\n\nx",
         )
 
     def tearDown(self) -> None:
@@ -357,16 +342,14 @@ class ReleaseQueryPrimitiveTests(unittest.TestCase):
 
     def test_parse_release_reads_prose_summary_section(self) -> None:
         # The live 2.0.0 record uses a `## Summary` section, not a `- Summary:` bullet; both parse.
-        p = self.rec / "releases" / "20260103-cccccc-01-cccccc-9-9-9.release.md"
-        _write(
-            p,
-            RecordBuilder().release(
-                version="9.9.9",
-                id6="cccccc",
-                status="blocked",
-                body="# Release: 9.9.9\n\n## Summary\n\nprose summary line one\nline two\n\n## Blockers\n\nignored",
-                text_only=True,
-            ),
+        p = RecordBuilder(self.root).release(
+            version="9.9.9",
+            id6="cccccc",
+            when="2026-01-03",
+            slug="9-9-9",
+            status="blocked",
+            summary="",
+            body="# Release: 9.9.9\n\n## Summary\n\nprose summary line one\nline two\n\n## Blockers\n\nignored",
         )
         rec = releases.parse_release(p, p.read_text(encoding="utf-8"))
         self.assertEqual(rec.id6, "cccccc")

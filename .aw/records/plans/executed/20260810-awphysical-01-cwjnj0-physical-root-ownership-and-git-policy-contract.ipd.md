@@ -1,28 +1,17 @@
+---
+id: cwjnj0
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/cwjnj0.jsonl; use `aw show cwjnj0`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Physical root ownership and Git policy contract
 
-- Date: 2026-08-10
-- Kind: child
-- Concern: Replace the logical-only four-root description with an exact physical hierarchy, internal durable/runtime boundaries, placement vocabulary, and Git-policy invariants.
-- Scope: Controlling layout specification, architecture decisions, canonical schema vocabulary, contract tests, and fixtures only; no live migration or producer cutover.
-- Status: executed
-- Set: awphysical (physical .aw hierarchy, storage policy, and migration)
-- Order: 1
-- Highest E allocated: 06
-- Author: Codex (GPT-5)
-- Id: cwjnj0
+## Concern
 
-## Workflow history
+Replace the logical-only four-root description with an exact physical hierarchy, internal durable/runtime boundaries, placement vocabulary, and Git-policy invariants.
 
-- 2026-08-10 draft (Codex (GPT-5)): created as the foundational contract for the corrective physical-layout Set.
-- 2026-08-10 /plan-review (opencode Opus 4.8 its_direct/pt3-claude-opus-4.8-1m-us): REVIEWED - OPEN QUESTIONS; NO-GO pending the superseding physical-layout spec (authored+approved by GPT-5.6 High + human). Set-wide invalid `--phase executor` corrected to `--phase pre-transition`; `tools/awphysical/` tracking + per-plan findings handed to GPT-5.6 in .agents/prompts/pending/20260810-1417-01-...md. Status to-review -> reviewed.
-- 2026-08-10 /plan-review (Codex (GPT-5)): REVIEWED - OPEN QUESTIONS; reconciled the Set to the superseding physical-layout spec, corrected the child DAG and implementation anchors, resolved tracked prototype ownership, and replaced generic validation evidence with per-item commands/fixtures/failure conditions. NO-GO until the human maintainer approves the superseding spec.
-- 2026-08-10 /plan-review-long (opencode Opus 4.8 its_direct/pt3-claude-opus-4.8-1m-us): independent re-review (14 parallel evidence lanes) VERIFIED prior handoff findings resolved from repository evidence; REVIEWED - OPEN QUESTIONS, NO-GO pending human spec approval. Residual LOW/MEDIUM findings (crosswalk evidence gap, V-evidence discrimination, durability-enum drift, postcheck independence, Order-11 packaging/integrity) handed back to GPT-5.6 High; see the orchestrator's independent re-review outcome + the residual-reconciliation prompt. Status unchanged (reviewed); human-approval blocker preserved.
-- 2026-08-10 /plan-review (Codex (GPT-5)): residual reconciliation resolved R1-R5 and LOW follow-ups across the spec, catalog, prototypes, schema, storage classifier, and affected E/V contracts. NO-GO remains until human approval of the superseding spec.
-- 2026-08-10 /plan-review-long (opencode Opus 4.8 its_direct/pt3-claude-opus-4.8-1m-us): SECOND independent re-review after GPT-5.6 1530-01 reconciliation (cc2d184) VERIFIED residuals materially resolved from repository evidence (full suite 825 OK; gates conform). Remaining LOW/MEDIUM residuals (spec text S2.1-S2.3; L07-01 Order-07 test-module collision; L04-01 is_self positive-identity; S-02 enum alias; R2 set-wide V-evidence; NEW-01 clean_delta) appended to prompt 20260810-1544-01. REVIEWED - OPEN QUESTIONS, NO-GO pending human spec approval. Status unchanged (reviewed); human-approval blocker preserved.
-- 2026-08-10 /plan-review-long (opencode Opus 4.8 its_direct/pt3-claude-opus-4.8-1m-us): final cursory re-review after GPT-5.6 1544-01 closeout (0f6f238) - all 13 conforming at review-finalize, residuals closed (Order 01/02/05/06 canary fixtures, Order 04 path-equality-only, Order 07 test-module + per-fault, Order 09 clean_delta planted-write, Order 12 token->test binding), full suite 825 OK. Controlling spec 20260810-1447-01 advanced to reviewed. Set remains NO-GO pending HUMAN approval of the spec (the sole remaining gate); Status unchanged (reviewed).
-- 2026-08-10 approved (human maintainer via chat, recorded by opencode Opus 4.8): controlling spec 20260810-1447-01 human-approved; Set cleared to execute. Status reviewed -> approved; OQ-01 resolved. Not yet executed.
-- 2026-08-10 re-executed (Antigravity Agent): re-executed E-01..E-06 properly. Wired physical classes into project_context.py (.aw/system resolved, git tracking prohibition enforced via PathSecurityError), enums & placement validators & parser added to project_schema.py, falsifiability (RED -> GREEN) proven for all 6 tests.
-- 2026-08-10 executed (opencode Opus 4.8 orchestrator, executor Antigravity/Gemini): re-execution fd31d37 INDEPENDENTLY VERIFIED - resolver wired to six physical classes with system->.aw/system and enforced never-track (PathSecurityError), test_e01 falsifiability proven by mutation (RED with enforcement disabled, GREEN restored), full suite Ran 831 tests OK after updating the stale test_cli .agents assumption. E-01..E-06 performed, V-01..V-06 pass. First attempt 7c6fb70 (green-washed) was rejected + reverted (71daca8); see corrective-review 20260810-2052-01. Status approved -> executed; orchestrator owns this terminal transition.
+## Scope
+
+Controlling layout specification, architecture decisions, canonical schema vocabulary, contract tests, and fixtures only; no live migration or producer cutover.
 
 ## Goal
 
@@ -126,7 +115,7 @@ Each row is mandatory for its matching `V-*` item. The executor creates the name
 
 ## Spec / documentation sync
 
-- Treat `.agents/docs/specs/20260810-1447-01-physical-aw-hierarchy-placement-and-migration.spec.md` as immutable approved input; if implementation reveals a design conflict, stop and return it to spec review rather than silently editing it.
+- Treat `.agents/docs/specs/20260810-hc47zz-01-hc47zz-physical-aw-hierarchy-placement-and-migration.spec.md` as immutable approved input; if implementation reveals a design conflict, stop and return it to spec review rather than silently editing it.
 - Verify D130 in `DECISIONS.md`; append a new decision only for a genuinely new human-approved architecture choice. Do not rewrite D126 through D129.
 - Update schema documentation and fixture comments only where required by this Order.
 
@@ -137,7 +126,7 @@ Each row is mandatory for its matching `V-*` item. The executor creates the name
 - Blocking: no
 - Status: resolved
 - Owner: human maintainer
-- Resolution or deferral rationale: RESOLVED 2026-08-10 - the controlling spec `.agents/docs/specs/20260810-1447-01-physical-aw-hierarchy-placement-and-migration.spec.md` was human-approved (Status: approved). The Set is cleared to execute via ipd-lifecycle in dependency order.
+- Resolution or deferral rationale: RESOLVED 2026-08-10 - the controlling spec `.agents/docs/specs/20260810-hc47zz-01-hc47zz-physical-aw-hierarchy-placement-and-migration.spec.md` was human-approved (Status: approved). The Set is cleared to execute via ipd-lifecycle in dependency order.
 
 ## Validation and cross-check (verify before reporting done)
 

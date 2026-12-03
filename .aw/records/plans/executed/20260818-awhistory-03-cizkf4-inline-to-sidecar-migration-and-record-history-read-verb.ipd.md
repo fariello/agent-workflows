@@ -1,23 +1,17 @@
+---
+id: cizkf4
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/cizkf4.jsonl; use `aw show cizkf4`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: migrate inline history into the sidecar and history read verb
 
-- Date: 2026-08-18
-- Kind: child
-- Concern: awhistory Order 03 (spec 20260818-1525-02; RELEASE BLOCKER; requirements R3, R4; acceptance AC2, AC3). Two closely-related pieces close the sidecar story: (a) a one-time, IDEMPOTENT migration that folds EVERY existing inline `## Workflow history` block across all record trees into the ONE GLOBAL `.aw/records/history.jsonl` (Order 01 store), preserving each record's date/actor/message, then slims each file's inline history down to the latest ONE line (spec Section 3 + OQ-2); and (b) a READ verb that prints a record's full chronological history from the sidecar by id6. Both consume the Order 01 module (`agent_workflows/record_history.py`) and assume Order 02 has already routed NEW writes to the sidecar; this Order handles the LEGACY backfill + the reader.
-- Scope: EDIT two existing modules + ONE test file. IN: (1) a `migrate_inline_history(repo_root, apply=False) -> int` function ADDED to `agent_workflows/record_history.py` (the Order 01 module) that walks every record tree EXCEPT `plans` (plans/IPDs are DELIBERATELY excluded - see the critical guard below), parses each file's inline `## Workflow history` records (grammar per `attention_contract.HISTORY_RECORD_RE`, attention_contract.py:431), appends each as a sidecar record (id6 from the file's `- Id:`, tree from its path) via the Order 01 writer, skips any record already present (idempotent, keyed on id6+date+message), then slims the inline block to its latest one line; (2) a `record-history <id6>` CLI verb ADDED to `agent_workflows/cli.py` (a parser + dispatch + a `_run_record_history` handler) that prints `read_for(repo_root, id6)` chronologically; (3) `tests/test_record_history_migrate.py`. OUT: the store/append/read_for writer (Order 01), routing NEW writes (Order 02), the `- Managed-by:` directive + templates (spec R5, separate work), any manifest/index/attention change (spec R6 leaves those reading inline state unchanged); and CRITICALLY the `plans` tree - IPDs are NEVER folded/slimmed because `ipd_lint` IPD-S405 (ipd_lint.py:666) requires the inline `executed` history entry at post-transition, so slimming plan history would break every executed plan's lint (a silent invariant violation across the whole plans tree). Plans keep their full inline history; the IPD lifecycle owns it.
-- Status: executed
-- Set: awhistory
-- Order: 3
-- Highest E allocated: 05
-- Author: opencode Opus 4.8 (its_direct/pt3-claude-opus-4.8-1m-us)
-- Id: cizkf4
+## Concern
 
-## Workflow history
+awhistory Order 03 (spec 20260818-68ifnu-02; RELEASE BLOCKER; requirements R3, R4; acceptance AC2, AC3). Two closely-related pieces close the sidecar story: (a) a one-time, IDEMPOTENT migration that folds EVERY existing inline `## Workflow history` block across all record trees into the ONE GLOBAL `.aw/records/history.jsonl` (Order 01 store), preserving each record's date/actor/message, then slims each file's inline history down to the latest ONE line (spec Section 3 + OQ-2); and (b) a READ verb that prints a record's full chronological history from the sidecar by id6. Both consume the Order 01 module (`agent_workflows/record_history.py`) and assume Order 02 has already routed NEW writes to the sidecar; this Order handles the LEGACY backfill + the reader.
 
-- 2026-08-18 draft (opencode Opus 4.8 (its_direct/pt3-claude-opus-4.8-1m-us)): created.
-- 2026-08-18 authored (opencode Opus 4.8): Medium-grade from spec 20260818-1525-02; idempotent inline->sidecar migration + aw history read verb.
-- 2026-08-18 to-review (opencode Opus 4.8): authored + lint-conforming; advanced draft->to-review (readiness, not a review).
-- 2026-08-18 /plan-review (opencode Opus 4.8, RIGOROUS): APPROVE WITH REVISIONS APPLIED. PR-003 (BLOCKER): `migrate_inline_history` walked `_RECORD_TREES` INCLUDING `plans` and slimmed each file's inline history to latest-one - which would DELETE the `executed` `## Workflow history` entry that ipd_lint IPD-S405 (ipd_lint.py:666) requires on all ~184 executed plans, silently breaking the whole plans tree's post-transition lint (irreversible content loss). Fixed: removed `plans` from `_RECORD_TREES` with a critical guard comment; plans keep full inline history (the IPD lifecycle owns it). Conforms at review-finalize. GO - PENDING HUMAN APPROVAL.
-- 2026-08-18 executed (opencode Opus 4.8): E-01..E-05 performed, V pass; migrate_inline_history (plans EXCLUDED per IPD-S405) + aw record-history verb; full serial suite 1079 passed 1 skipped.
+## Scope
+
+EDIT two existing modules + ONE test file. IN: (1) a `migrate_inline_history(repo_root, apply=False) -> int` function ADDED to `agent_workflows/record_history.py` (the Order 01 module) that walks every record tree EXCEPT `plans` (plans/IPDs are DELIBERATELY excluded - see the critical guard below), parses each file's inline `## Workflow history` records (grammar per `attention_contract.HISTORY_RECORD_RE`, attention_contract.py:431), appends each as a sidecar record (id6 from the file's `- Id:`, tree from its path) via the Order 01 writer, skips any record already present (idempotent, keyed on id6+date+message), then slims the inline block to its latest one line; (2) a `record-history <id6>` CLI verb ADDED to `agent_workflows/cli.py` (a parser + dispatch + a `_run_record_history` handler) that prints `read_for(repo_root, id6)` chronologically; (3) `tests/test_record_history_migrate.py`. OUT: the store/append/read_for writer (Order 01), routing NEW writes (Order 02), the `- Managed-by:` directive + templates (spec R5, separate work), any manifest/index/attention change (spec R6 leaves those reading inline state unchanged); and CRITICALLY the `plans` tree - IPDs are NEVER folded/slimmed because `ipd_lint` IPD-S405 (ipd_lint.py:666) requires the inline `executed` history entry at post-transition, so slimming plan history would break every executed plan's lint (a silent invariant violation across the whole plans tree). Plans keep their full inline history; the IPD lifecycle owns it.
 
 ## Goal
 
@@ -316,7 +310,7 @@ If any Order-01 symbol name differs at execution time, adapt the CALL SITES (not
 
 ## Spec / documentation sync
 
-No `AGENTS.md`/README grammar change here (the `- Managed-by:` directive + user-facing docs are spec R5, separate work). No spec transition in this Order: awhistory is a multi-Order Set and the orchestrator (Order 00) advances spec `20260818-1525-02` (draft -> implemented) only on Set completion, after this terminal Order lands. This Order does add the `record-history` verb, which the orchestrator's doc-sync step will surface when the Set closes.
+No `AGENTS.md`/README grammar change here (the `- Managed-by:` directive + user-facing docs are spec R5, separate work). No spec transition in this Order: awhistory is a multi-Order Set and the orchestrator (Order 00) advances spec `20260818-68ifnu-02` (draft -> implemented) only on Set completion, after this terminal Order lands. This Order does add the `record-history` verb, which the orchestrator's doc-sync step will surface when the Set closes.
 
 ## Open questions
 
@@ -361,8 +355,8 @@ Execution requires human approval (`Status: approved` + an attributed `- Approva
 (Gemini 3.7 Flash Medium via `agy`, with opencode Opus 4.8 owning verification + path-scoped commits)
 performs each E exactly as written, verifies each V with pasted evidence, commits ONLY the three touched
 files path-scoped (`git commit -- agent_workflows/record_history.py agent_workflows/cli.py tests/test_record_history_migrate.py`;
-never `git add -A`), and NEVER pushes. This is a RELEASE BLOCKER (spec 20260818-1525-02, OQ-3) and the
+never `git add -A`), and NEVER pushes. This is a RELEASE BLOCKER (spec 20260818-68ifnu-02, OQ-3) and the
 TERMINAL Order of the awhistory Set: it depends on Order 01 (the `record_history` store/writer) and Order 02
 (NEW writes routed + slim-on-write). The plan moves to `.aw/records/plans/executed/` only after
 `aw ipd lint --phase pre-transition` conforms and every V-item is `pass`; on Set completion the orchestrator
-(awhistory Order 00) advances spec `20260818-1525-02` (draft -> implemented) with cited evidence.
+(awhistory Order 00) advances spec `20260818-68ifnu-02` (draft -> implemented) with cited evidence.

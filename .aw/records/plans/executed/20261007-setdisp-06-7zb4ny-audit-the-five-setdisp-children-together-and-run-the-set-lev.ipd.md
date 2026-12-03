@@ -1,32 +1,17 @@
+---
+id: 7zb4ny
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/7zb4ny.jsonl; use `aw show 7zb4ny`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Audit the five setdisp children together and run the Set-level checks
 
-- Date: 2026-10-07
-- Kind: child
-- Concern: Orchestrator `63zo2f` (Set `setdisp`) lists Set-level checks that no single child can make: that each expected-difference assertion child 02 (`afdmn6`) records is flipped by exactly one later child; that no backlog carrier closed by children 03 and 05 was closed on a partial fix; that child 04's spec amendment landed in the same commit as its behavior; that the three retrospective parity files passed after every child; that no added test reads production source; the bare-suite failure set compared by name with the pre-Set baseline; and `aw check release-gates`. On 2026-10-06 the coverage probe refused `63zo2f` (sent back to `draft` by `gradcover` `52opph`) because those checks sat on the orchestrator, where a runner retirement marks them complete without anyone performing them. This plan performs them, after the last child.
-- Scope: Measurement and reporting only. IN: run and record each Set-level check named in `63zo2f`'s Completion criteria and Cross-IPD validation, against the tree after children 01 to 05 have executed; report any failure plainly and stop the Set from being reported complete. OUT: fixing anything a check finds (a failure is reported, and the fix is a new plan); closing or editing any backlog item; editing any child plan.
-- Scope-Paths: .aw/records/plans/pending/20261007-setdisp-06-7zb4ny-audit-the-five-setdisp-children-together-and-run-the-set-lev.ipd.md
-- Item-Dependencies: executed:afdmn6, executed:m1jlwm, executed:m94eht, executed:vhiqo6
-- Status: executed
-- Readiness: go-pending-approval
-- From-Spec: none
-- Work-Kind: chore
-- Priority: medium
-- From-Backlog: fcnz1r
-- Set: setdisp
-- Order: 6
-- Highest E allocated: 07
-- Author: opencode its_direct/pt3-claude-opus-5.5-1m-us
-- Id: 7zb4ny
+## Concern
 
-## Workflow history
-- 2026-10-09 executed (aw agy run model=Gemini-3.8-Flash-High): aw agy run self-finalize: 7zb4ny verified (set setdisp, attempt 1).
-- 2026-10-08 approved (aw set): status set to approved
-- 2026-10-07 reviewed (aw set): /plan-review (opencode/uri/its_direct/pt3-claude-opus-5.5-1m-us): APPROVE WITH REVISIONS APPLIED; PR-001..PR-005 fixed
-- 2026-10-07 /plan-review (opencode/uri/its_direct/pt3-claude-opus-5.5-1m-us): APPROVE WITH REVISIONS APPLIED; PR-001, PR-002, PR-003, PR-004, PR-005 (all fixed; E-07 added; record `.aw/records/reviews/20261007-setdisp-06-7zb4ny-audit-the-five-setdisp-children-together-and-run-the-set-lev.review.md`).
-- 2026-10-07 to-review (aw set): returned to review: Set-level checks now owned by new Order 06 7zb4ny; coverage pass recorded; open questions are non-blocking executor measurements
+Orchestrator `63zo2f` (Set `setdisp`) lists Set-level checks that no single child can make: that each expected-difference assertion child 02 (`afdmn6`) records is flipped by exactly one later child; that no backlog carrier closed by children 03 and 05 was closed on a partial fix; that child 04's spec amendment landed in the same commit as its behavior; that the three retrospective parity files passed after every child; that no added test reads production source; the bare-suite failure set compared by name with the pre-Set baseline; and `aw check release-gates`. On 2026-10-06 the coverage probe refused `63zo2f` (sent back to `draft` by `gradcover` `52opph`) because those checks sat on the orchestrator, where a runner retirement marks them complete without anyone performing them. This plan performs them, after the last child.
 
-- 2026-10-07 note (opencode its_direct/pt3-claude-opus-5.5-1m-us): authored so the Set-level checks orchestrator `63zo2f` carried have an owner; the coverage probe quoted each of them as work no child covers.
-- 2026-10-07 draft (opencode its_direct/pt3-claude-opus-5.5-1m-us): created.
+## Scope
+
+Measurement and reporting only. IN: run and record each Set-level check named in `63zo2f`'s Completion criteria and Cross-IPD validation, against the tree after children 01 to 05 have executed; report any failure plainly and stop the Set from being reported complete. OUT: fixing anything a check finds (a failure is reported, and the fix is a new plan); closing or editing any backlog item; editing any child plan.
 
 ## Goal
 
@@ -55,7 +40,7 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
   - Expected outcome: per closed item, its scope quoted beside the evidence covering it and its close route; `h4fiwa` and `fv4b6s` each with status, route and gate line; `2wae2x`/`fnb8pl`/`lq2w86` status unchanged by any Set commit. Any partial close is reported as a failure.
   - Execution state: performed
 
-- [x] E-04 THE SPEC AMENDMENT TRAVELLED WITH ITS BEHAVIOR, AND NO TEST READS SOURCE. Show that child 04's amendment to spec `1525-02` R2 and its sidecar behavior change are in the same commit (`git show --stat <commit>` listing both `.aw/records/specs/implemented/20260818-1525-02-sidecar-metadata-and-history.spec.md` and `agent_workflows/status_set.py`), using the execution commit E-01 recorded; and that child 05's commits touch no `.spec.md`. List the test files the five children ADDED (`git diff --name-only --diff-filter=A <base>..HEAD -- tests/`, filtered to the children's commits), then search each for `import inspect`, `inspect.`, `ast.parse`, `read_text` or `open(` on a path under `agent_workflows/`, and caller-count or symbol-census assertions. Each hit is read and judged (a fixture file read is fine; a production-source read is a failure), not counted.
+- [x] E-04 THE SPEC AMENDMENT TRAVELLED WITH ITS BEHAVIOR, AND NO TEST READS SOURCE. Show that child 04's amendment to spec `1525-02` R2 and its sidecar behavior change are in the same commit (`git show --stat <commit>` listing both `.aw/records/specs/implemented/20260818-68ifnu-02-68ifnu-sidecar-metadata-and-history.spec.md` and `agent_workflows/status_set.py`), using the execution commit E-01 recorded; and that child 05's commits touch no `.spec.md`. List the test files the five children ADDED (`git diff --name-only --diff-filter=A <base>..HEAD -- tests/`, filtered to the children's commits), then search each for `import inspect`, `inspect.`, `ast.parse`, `read_text` or `open(` on a path under `agent_workflows/`, and caller-count or symbol-census assertions. Each hit is read and judged (a fixture file read is fine; a production-source read is a failure), not counted.
   - Depends on: E-03
   - Expected outcome: one commit listing both the spec and the behavior file; no `.spec.md` in child 05's commits; the added-test list, the search output, and a judgement per hit, with no production-source read.
   - Execution state: performed
@@ -316,7 +301,7 @@ Validation-state rule: inspect evidence in a separate pass. Do not mark a `V-*` 
      tests/test_specs_set_gate_parity.py                |  11 +-
      10 files changed, 768 insertions(+), 626 deletions(-)
     ```
-    Commit `e3e04da90` touches both `.aw/records/specs/implemented/20260818-1525-02-sidecar-metadata-and-history.spec.md` and `agent_workflows/status_set.py` in the same commit.
+    Commit `e3e04da90` touches both `.aw/records/specs/implemented/20260818-68ifnu-02-68ifnu-sidecar-metadata-and-history.spec.md` and `agent_workflows/status_set.py` in the same commit.
 
     Child 05 commits and paths:
     ```

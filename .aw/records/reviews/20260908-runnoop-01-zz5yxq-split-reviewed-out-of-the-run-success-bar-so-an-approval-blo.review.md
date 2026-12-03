@@ -1,11 +1,13 @@
+---
+subject: zz5yxq
+subject_type: ipd
+---
+<!-- aw-managed: review metadata lives in .aw/records/meta/zz5yxq.jsonl; use aw show zz5yxq; agents read .aw/AGENT_QUICKSTART.md -->
 # Review: split reviewed out of the run success bar, child zz5yxq (Set runnoop)
 
-- Subject-Id: zz5yxq
-- Subject-Type: ipd
-- Reviewed-At: 2026-09-08
-- Reviewer: opencode its_direct/pt3-claude-opus-5-1m-us
-- Verdict: APPROVE WITH REVISIONS APPLIED
-- Readiness: go-pending-approval
+## Readiness
+
+go-pending-approval
 
 ## Round 1
 

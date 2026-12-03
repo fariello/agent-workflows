@@ -25,7 +25,6 @@ from typing import Dict, List, NamedTuple, Optional, Tuple
 from agent_workflows import artifact_core as _core
 from agent_workflows import artifact_meta
 from agent_workflows import artifact_refs as _refs
-from agent_workflows import record_history as _rh
 from agent_workflows import research_cmd as _rcmd
 from agent_workflows import research_contract as R
 from agent_workflows.plans_refs import (
@@ -363,21 +362,6 @@ def _planned_frontmatter_updates(parsed: R.ResearchName) -> Dict[str, str]:
     return updates
 
 
-def _first_frontmatter_keys(text: str) -> set[str]:
-    """Return YAML keys present in the first ``---`` frontmatter block (D-5)."""
-    lines = text.splitlines()
-    if not lines or lines[0].strip() != "---":
-        return set()
-    keys: set[str] = set()
-    for line in lines[1:]:
-        stripped = line.strip()
-        if stripped == "---":
-            return keys
-        if ":" in stripped and not stripped.startswith("#"):
-            keys.add(stripped.split(":", 1)[0].strip())
-    return set()
-
-
 def _refuse_uncontained_destination(
     repo_root: Path, plans: List[RenamePlan]
 ) -> Optional[str]:
@@ -554,41 +538,138 @@ def _apply_renames(
         except ValueError:
             return path.as_posix()
 
+    def _rel_in_repo(path: Path) -> Optional[str]:
+        try:
+            return path.resolve().relative_to(repo_root.resolve()).as_posix()
+        except ValueError:
+            return None
+
+    meta_ctx = artifact_meta.legacy_context(repo_root)
+    meta_records = Path(meta_ctx.logical_roots["records"])
+
+    # Pre-validate every plan in a first pass (while old_path still exists on disk) so a
+    # multi-id set-assign batch never half-applies (aligned with plans_refs.apply_renames).
+    prepared: List[
+        Tuple[
+            RenamePlan,
+            str,
+            Optional[R.ResearchName],
+            Optional[str],
+            List[dict],
+            bool,
+        ]
+    ] = []
     for p in plans:
-        src_rel = p.old_path.relative_to(repo_root).as_posix()
-        dst_rel = p.new_path.relative_to(repo_root).as_posix()
-        _git_mv(repo_root, src_rel, dst_rel)
-        if emit_human:
-            print(f"renamed {src_rel} -> {dst_rel}")
         parsed, parse_err = R.parse_name(p.new_path.name)
         target_id6 = parsed.id6 if parsed else ""
-        targets_applied.append(
-            MutationTarget(
-                old_path=src_rel,
-                new_path=dst_rel,
-                id6=target_id6,
-                kind="rename",
-                detail=f"-> {p.new_path.name}",
-            )
+        meta_id6 = artifact_meta.file_id6(p.old_path, target_id6 or None)
+        path_changed = (
+            p.old_path != p.new_path and p.old_path.resolve() != p.new_path.resolve()
         )
+        events: List[dict] = []
+        if path_changed:
+            # Spec 4.2/4.3: record path changes with `op: "rename"` and let `append`
+            # Step 2/Step 3 update the mirror and execute the tracked git_mv.
+            events.append(
+                {
+                    "op": "rename",
+                    "verb": verb,
+                    "path": artifact_meta.stored_path(
+                        p.new_path, meta_records, repo_root
+                    ),
+                }
+            )
+        if parsed is not None:
+            updates = _planned_frontmatter_updates(parsed)
+            cur = artifact_meta.read(meta_id6, project_context=meta_ctx).fields or {}
+            event_fields: Dict[str, object] = {}
+            for u_key, f_key in (
+                ("set", "set"),
+                ("order", "order"),
+                ("model", "model"),
+                ("kind", "research_kind"),
+            ):
+                if u_key not in updates:
+                    continue
+                val: object = (
+                    int(updates[u_key]) if u_key == "order" else updates[u_key]
+                )
+                if cur.get(f_key) != val:
+                    event_fields[f_key] = val
+            if event_fields:
+                events.append({"op": "set", "fields": event_fields})
+        if events:
+            artifact_meta.append(
+                meta_id6,
+                events,
+                dry_run=True,
+                project_context=meta_ctx,
+                actor={"tool": f"aw {verb}"},
+            )
+        prepared.append((p, meta_id6, parsed, parse_err, events, path_changed))
+
+    for p, meta_id6, parsed, parse_err, events, path_changed in prepared:
+        src_rel = _rel(p.old_path)
+        dst_rel = _rel(p.new_path)
+        target_id6 = parsed.id6 if parsed else ""
         old_comp = R.companion_dir_for(p.old_path)
         has_comp = old_comp.is_dir()
-        if has_comp:
-            new_comp = R.companion_dir_for(p.new_path)
-            src_comp_rel = old_comp.relative_to(repo_root).as_posix()
-            dst_comp_rel = new_comp.relative_to(repo_root).as_posix()
-            _git_mv(repo_root, src_comp_rel, dst_comp_rel)
+        new_comp = R.companion_dir_for(p.new_path) if has_comp else None
+
+        if events:
+            res = artifact_meta.append(
+                meta_id6,
+                events,
+                project_context=meta_ctx,
+                actor={"tool": f"aw {verb}"},
+            )
+            if not res.get("committed") or res.get("warning"):
+                raise RuntimeError(
+                    str(
+                        res.get("error")
+                        or res.get("warning")
+                        or f"log append for {meta_id6} failed"
+                    )
+                )
+            log_rel = _rel_in_repo(meta_records / "meta" / f"{meta_id6}.jsonl")
+            if log_rel is not None:
+                touched.append(log_rel)
+
+        if path_changed:
             if emit_human:
-                print(f"renamed {src_comp_rel} -> {dst_comp_rel}")
+                print(f"renamed {src_rel} -> {dst_rel}")
             targets_applied.append(
                 MutationTarget(
-                    old_path=src_comp_rel,
-                    new_path=dst_comp_rel,
+                    old_path=src_rel,
+                    new_path=dst_rel,
                     id6=target_id6,
                     kind="rename",
-                    detail=f"-> {new_comp.name}",
+                    detail=f"-> {p.new_path.name}",
                 )
             )
+            touched.append(src_rel)
+            touched.append(dst_rel)
+            if has_comp and new_comp is not None:
+                src_comp_rel = _rel(old_comp)
+                dst_comp_rel = _rel(new_comp)
+                _git_mv(repo_root, src_comp_rel, dst_comp_rel)
+                if emit_human:
+                    print(f"renamed {src_comp_rel} -> {dst_comp_rel}")
+                targets_applied.append(
+                    MutationTarget(
+                        old_path=src_comp_rel,
+                        new_path=dst_comp_rel,
+                        id6=target_id6,
+                        kind="rename",
+                        detail=f"-> {new_comp.name}",
+                    )
+                )
+                for f in new_comp.rglob("*"):
+                    if f.is_file():
+                        sub = f.relative_to(new_comp).as_posix()
+                        touched.append(f"{src_comp_rel}/{sub}")
+                        touched.append(f"{dst_comp_rel}/{sub}")
+
         if parsed is None:
             msg = f"warning: destination '{p.new_path.name}' is not a conformant research document: {parse_err}"
             if emit_human:
@@ -596,65 +677,17 @@ def _apply_renames(
             notes_list.append(msg)
         else:
             updates = _planned_frontmatter_updates(parsed)
-            try:
-                old_text = p.new_path.read_text(encoding="utf-8")
-                present_keys = _first_frontmatter_keys(old_text)
-                event_fields: Dict[str, object] = {}
-                if "set" in updates and "set" in present_keys:
-                    event_fields["set"] = updates["set"]
-                if "order" in updates and "order" in present_keys:
-                    event_fields["order"] = int(updates["order"])
-                if "model" in updates and "model" in present_keys:
-                    event_fields["model"] = updates["model"]
-                if "kind" in updates and "kind" in present_keys:
-                    event_fields["research_kind"] = updates["kind"]
-                if event_fields:
-                    artifact_meta.append(
-                        artifact_meta.LegacyTarget(
-                            p.new_path, "research", target_id6 or None
-                        ),
-                        [{"op": "set", "fields": event_fields}],
-                        legacy_render=artifact_meta.LegacyRender(
-                            tag=verb,
-                            day=_core.utc_history_date(),
-                            actor_label="aw",
-                            history=False,
-                        ),
-                        repo_root=repo_root,
-                    )
-                if emit_human:
-                    print(f"set metadata {'/'.join(updates.keys())} in {dst_rel}")
-                targets_applied.append(
-                    MutationTarget(
-                        old_path=dst_rel,
-                        new_path=dst_rel,
-                        id6=target_id6,
-                        kind="update",
-                        detail=f"set metadata {'/'.join(updates.keys())}",
-                    )
+            if emit_human:
+                print(f"set metadata {'/'.join(updates.keys())} in {dst_rel}")
+            targets_applied.append(
+                MutationTarget(
+                    old_path=dst_rel,
+                    new_path=dst_rel,
+                    id6=target_id6,
+                    kind="update" if events else "noop",
+                    detail=f"set metadata {'/'.join(updates.keys())}",
                 )
-            except Exception as e:
-                msg = f"warning: could not update frontmatter in '{dst_rel}': {e}"
-                if emit_human:
-                    print(msg)
-                notes_list.append(msg)
-        # IPD 52zgqr: additive, failure-isolated rename ledger record (never breaks the rename).
-        _rh.record_rename(
-            repo_root,
-            tree="research",
-            verb=verb,
-            actor="aw",
-            from_name=p.old_path.name,
-            to_name=p.new_path.name,
-        )
-        touched.append(src_rel)
-        touched.append(dst_rel)
-        if has_comp:
-            for f in new_comp.rglob("*"):
-                if f.is_file():
-                    sub = f.relative_to(new_comp).as_posix()
-                    touched.append(f"{src_comp_rel}/{sub}")
-                    touched.append(f"{dst_comp_rel}/{sub}")
+            )
     for w in warnings:
         if emit_human:
             print(w)
@@ -788,14 +821,30 @@ def run_set_assign(
                 ),
             ),
         )
-    res = _apply_renames(
-        repo_root,
-        plans or [],
-        getattr(args, "apply", False),
-        yes=bool(getattr(args, "yes", False)),
-        notes=tuple(notes_from_run),
-        emit_human=emit_human,
-    )
+    try:
+        res = _apply_renames(
+            repo_root,
+            plans or [],
+            getattr(args, "apply", False),
+            yes=bool(getattr(args, "yes", False)),
+            notes=tuple(notes_from_run),
+            emit_human=emit_human,
+        )
+    except (RuntimeError, ValueError) as exc:
+        msg = f"error: {exc}"
+        if emit_human:
+            print(msg)
+        return MutationResult(
+            2,
+            diagnostics=(
+                MutationDiagnostic(
+                    location="metadata",
+                    rule="metadata-write-error",
+                    detail=msg,
+                    severity="error",
+                ),
+            ),
+        )
     if res is None:
         containment_err = _refuse_uncontained_destination(repo_root, plans or [])
         collision_err = _refuse_destination_companion_collision(repo_root, plans or [])
@@ -855,11 +904,14 @@ def run_mv(
                 print(msg)
             notes_from_run.append(msg)
 
+    kind_arg = getattr(args, "research_kind", None)
+    if kind_arg is None:
+        kind_arg = getattr(args, "kind", None)
     plan, err = plan_mv(
         research_root,
         getattr(args, "id", "") or "",
         slug=getattr(args, "slug", None),
-        kind=getattr(args, "kind", None),
+        kind=kind_arg,
         model=getattr(args, "model", None),
         set_id=set_arg,
         order=getattr(args, "order", None),
@@ -881,15 +933,31 @@ def run_mv(
                 ),
             ),
         )
-    res = _apply_renames(
-        repo_root,
-        [plan] if plan else [],
-        getattr(args, "apply", False),
-        verb="rename",
-        yes=bool(getattr(args, "yes", False)),
-        notes=tuple(notes_from_run),
-        emit_human=emit_human,
-    )
+    try:
+        res = _apply_renames(
+            repo_root,
+            [plan] if plan else [],
+            getattr(args, "apply", False),
+            verb="rename",
+            yes=bool(getattr(args, "yes", False)),
+            notes=tuple(notes_from_run),
+            emit_human=emit_human,
+        )
+    except (RuntimeError, ValueError) as exc:
+        msg = f"error: {exc}"
+        if emit_human:
+            print(msg)
+        return MutationResult(
+            2,
+            diagnostics=(
+                MutationDiagnostic(
+                    location="metadata",
+                    rule="metadata-write-error",
+                    detail=msg,
+                    severity="error",
+                ),
+            ),
+        )
     if res is None:
         containment_err = _refuse_uncontained_destination(
             repo_root, [plan] if plan else []

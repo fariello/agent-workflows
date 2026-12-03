@@ -1,10 +1,9 @@
+---
+subject: eyh1fu
+subject_type: ipd
+---
+<!-- aw-managed: review metadata lives in .aw/records/meta/eyh1fu.jsonl; use aw show eyh1fu; agents read .aw/AGENT_QUICKSTART.md -->
 # Review: make the review record artifact-neutral with Subject-Id and Subject-Type
-
-- Subject-Id: eyh1fu
-- Subject-Type: ipd
-- Reviewed-At: 2026-09-04
-- Reviewer: opencode its_direct/pt3-claude-opus-5-1m-us
-- Verdict: APPROVE WITH REVISIONS APPLIED
 
 ## Round 1
 

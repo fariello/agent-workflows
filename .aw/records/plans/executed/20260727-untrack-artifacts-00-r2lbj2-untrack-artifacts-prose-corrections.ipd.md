@@ -1,21 +1,18 @@
+---
+id: r2lbj2
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/r2lbj2.jsonl; use `aw show r2lbj2`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: correct residual prose defects from the untrack-workflow-artifacts Set execution
 
-- Date: 2026-07-27
-- Concern: honest guidance / correctness - the executed untrack-workflow-artifacts Set left five prose defects: two wrong DECISIONS cross-references (D114 instead of D117) and three un-flipped "committed deliverable" assertions (two of which make `00-run-protocol.md` self-contradictory)
-- Scope: fix the five residual prose items in `agent_workflows/engine.py` (a docstring line), `ARCHITECTURE.md`, `.agents/workflows/release-review/00-run-protocol.md`, and `.agents/workflows/benchmark/benchmark.md`. Prose-only (one engine docstring, no code logic). Post-execution corrective; the executed Set plans are NOT edited.
-- Status: executed
-- Author: opencode (its_direct/pt3-claude-opus-4.8-1m-us)
-- Id: r2lbj2
-- Set: untrack-artifacts (untrack artifacts prose corrections)
-- Order: 0
-- Approval: 2026-07-27, human ("execute ...; make the instructions as effective as possible for any agent") after /plan-review (APPROVE). Prose-only; executing, with attention to instruction clarity.
+## Concern
 
-## Workflow history
+honest guidance / correctness - the executed untrack-workflow-artifacts Set left five prose defects: two wrong DECISIONS cross-references (D114 instead of D117) and three un-flipped "committed deliverable" assertions (two of which make `00-run-protocol.md` self-contradictory)
 
-- 2026-07-27 created (opencode its_direct/pt3-claude-opus-4.8-1m-us): authored from a maintainer-requested verification of the executed `untrack-workflow-artifacts` Set (children `20260727-untrackwf-01-0pf3pn-untrack-policy-code-and-docs/02/03`, in `.agents/plans/executed/`). The verification found the code + migration tool correct but five prose defects in the runbook/doc flip (Child 02) and cross-references (Child 01). Per the execution contract, an executed plan is not re-opened; this new corrective IPD closes the gap (an in-place corrective, not an edit to the executed plans).
+## Scope
 
-- 2026-07-27 /plan-review (opencode its_direct/pt3-claude-opus-4.8-1m-us): APPROVE; no defects, no revisions required. Re-verified all five defect claims at the cited lines (P1 00-run-protocol.md:248, P2 :260 both contradict the correct :285; P3 benchmark.md:167; P4 engine.py:36 and P5 ARCHITECTURE.md:177 cite D114 for the workflow-artifacts policy where D117 is meant) and the not-a-defect ARCHITECTURE.md:183 (legacy-migration history, correct). COMPLETENESS confirmed by grep: the only 'committed deliverable' occurrences in shipped workflows are the three P1-P3 targets plus the already-correct :285, and the only D114 refs are the two P4/P5 targets - so this corrective catches everything. Prose-only, <=5 steps, no code logic, no executed-plan edits, both dual checklists present (D115 duty satisfied). No open questions; no unfixed BLOCKER/HIGH. Readiness: GO - PENDING HUMAN APPROVAL.
-- 2026-07-27 executed (opencode its_direct/pt3-claude-opus-4.8-1m-us): fixed all five prose defects. 00-run-protocol.md :248/:260 flipped AND the surrounding commit-between-phases + planning-only guidance reframed so run records are LOCAL-ONLY (write-not-commit) and section commits are for tracked PRODUCT changes - the whole file is now self-consistent with :285/:427 (per the maintainer's charge to make the instructions unambiguous for any agent). benchmark.md:167 -> local-only. engine.py:36 + ARCHITECTURE.md:177 D114 -> D117. ARCHITECTURE.md:183 verified correct (legacy-migration history) and left intact. Added DECISIONS D120 (CHANGELOG omitted per OQ1 - consistency correction, policy unchanged). Verified: no residual 'committed deliverable' instruction (only :285's negation), no stray D114; full suite 445 passed, 1 skipped; leak-clean; no em/en dashes. Path-scoped commit 4ee1e29. Status: approved -> executed; moved to executed/.
+fix the five residual prose items in `agent_workflows/engine.py` (a docstring line), `ARCHITECTURE.md`, `.agents/workflows/release-review/00-run-protocol.md`, and `.agents/workflows/benchmark/benchmark.md`. Prose-only (one engine docstring, no code logic). Post-execution corrective; the executed Set plans are NOT edited.
+
 ## Goal
 
 Make the workflow-artifacts guidance fully consistent by fixing the five residual prose defects the Set execution left: (1-2) correct two DECISIONS cross-references that cite D114 (the dual-checklist decision) where they mean D117 (the workflow-artifacts inversion); (3-4) flip the two remaining `00-run-protocol.md` assertions that still call run artifacts "committed deliverables" and instruct committing them (they currently CONTRADICT the same file's `:285` local-only statement); (5) flip the one remaining `benchmark.md` "committed deliverable" line (which D118 claimed to have flipped but did not).

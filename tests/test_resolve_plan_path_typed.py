@@ -70,7 +70,7 @@ class ResolvePlanPathTypedTests(unittest.TestCase):
                     repo, ".aw/records/plans/README.md", "zzzzzz"
                 )
             msg = str(cm.exception)
-            self.assertIn("a plans index file", msg)
+            self.assertIn("a plans README", msg)
             self.assertIn("not an IPD plan", msg)
 
     def test_02_configured_spec_path_raises_spec_type(self):

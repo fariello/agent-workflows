@@ -240,7 +240,7 @@ def resolve_all_set_memberships(repo: Path | str) -> dict[str, Any]:
             path = _am.source_path(st.path, records_root, scan_repo)
         except ValueError:
             continue
-        if path.name in ("README.md", "INDEX.md", "STATUS.md"):
+        if path.name == "README.md":
             continue
         resolved_entries.append((path, st))
 
@@ -359,7 +359,7 @@ def review_readiness(
             applies=False, ready=True, findings=(), id6=id6, setid=setid
         )
 
-    doc = _ipd_lint.parse(text)
+    doc = _ipd_lint.parse(text, state=plan_state)
 
     findings: list[Finding] = []
 
@@ -521,8 +521,8 @@ def review_readiness(
             )
 
     # Condition 4: coverage record
-    rec = _cr.read(text)
-    is_curr = _cr.is_current(text)
+    rec = _cr.read(text, state=plan_state, plan_path=path, repo=repo_path)
+    is_curr = _cr.is_current(text, state=plan_state, plan_path=path, repo=repo_path)
     cached = False
     calls = 0
     written = False
@@ -845,16 +845,28 @@ def run_coverage(
 
     from agent_workflows import project_context
 
-    for t in raw_targets:
-        try:
-            cand_p = Path(t)
-            if cand_p.exists():
-                owner = project_context.record_owner_root(cand_p)
-                if owner is not None:
-                    repo_root = owner
-                    break
-        except Exception:
-            pass
+    explicit_dir = getattr(args, "dir", None)
+    if explicit_dir:
+        repo_root = Path(explicit_dir).resolve()
+
+    if repo_root is None:
+        for t in raw_targets:
+            try:
+                cand_p = Path(t)
+                if cand_p.exists():
+                    owner = project_context.record_owner_root(cand_p)
+                    if owner is not None:
+                        repo_root = owner
+                        break
+                    resolved_cand = cand_p.resolve()
+                    for anc in resolved_cand.parents:
+                        if (anc / ".aw" / "records").is_dir():
+                            repo_root = anc
+                            break
+                    if repo_root is not None:
+                        break
+            except Exception:
+                pass
 
     if repo_root is None:
         repo_root = project_context.find_project_root(cwd)

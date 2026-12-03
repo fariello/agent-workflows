@@ -1,30 +1,17 @@
+---
+id: gbnrdf
+status: executed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/gbnrdf.jsonl; use `aw show gbnrdf`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Make the install wizard write project.json and local.json with a trailing newline so a no-change reinstall is byte-stable
 
-- Date: 2026-10-17
-- Kind: child
-- Concern: A second `aw install . --preset private-target -y` with nothing changed still makes an installer commit, so `tests/test_install_report_truth.py::TestInstallReportTruth::test_second_install_nochange_leaves_clean_status_and_no_false_lines` fails on `assertNotIn("Changes committed:", res2.stdout)`. Root cause: `install_wizard.persist_project_policy` writes `.aw/config/project.json` (and `local.json`) with `json.dump(..., indent=2)` and NO trailing newline. On a fresh install, `config.sync_cutovers_on_install` stamps the missing cutovers and rewrites the file WITH `"\n"`, so the committed copy ends in a newline. On a reinstall every cutover already exists, so nothing is stamped and the newline-less wizard output survives. The result is a one-byte diff (`\ No newline at end of file`) that the installer then commits.
-- Scope: IN: make `persist_project_policy` write both `project.json` and `local.json` with a trailing newline, matching `sync_cutovers_on_install`'s format; add a fast, non-slow regression test showing a repeated `persist_project_policy` plus `sync_cutovers_on_install` round leaves `project.json` byte-identical. OUT: changing the JSON layout (key order, indent) or any other installer writer; the install-history snapshot writer in `install_history.py` (not part of the committed diff measured below); the existing slow test's assertions (they are correct and are the acceptance check).
-- Scope-Paths: agent_workflows/install_wizard.py, tests/test_reinstall_preserves_config.py
-- Item-Dependencies: none
-- Status: executed
-- Readiness: go-pending-approval
-- Work-Kind: bug
-- Priority: medium
-- From-Backlog: denczr
-- Blocks-Release: next
-- Set: denczr
-- Order: 1
-- Highest E allocated: 03
-- Author: opencode
-- Id: gbnrdf
+## Concern
 
-## Workflow history
-- 2026-10-17 executed (aw agy run model=Gemini-3.8-Flash-High): aw agy run self-finalize: gbnrdf verified (set denczr, attempt 1).
-- 2026-10-17 approved (aw set): status set to approved
-- 2026-10-17 reviewed (opencode its_direct/pt3-claude-opus-5.5-1m-us): /plan-review: APPROVE WITH REVISIONS APPLIED; PR-001..PR-003 fixed (review record `.aw/records/reviews/20261017-denczr-01-gbnrdf-make-the-install-wizard-write-project-json-and-local-json-wi.review.md`)
+A second `aw install . --preset private-target -y` with nothing changed still makes an installer commit, so `tests/test_install_report_truth.py::TestInstallReportTruth::test_second_install_nochange_leaves_clean_status_and_no_false_lines` fails on `assertNotIn("Changes committed:", res2.stdout)`. Root cause: `install_wizard.persist_project_policy` writes `.aw/config/project.json` (and `local.json`) with `json.dump(..., indent=2)` and NO trailing newline. On a fresh install, `config.sync_cutovers_on_install` stamps the missing cutovers and rewrites the file WITH `"\n"`, so the committed copy ends in a newline. On a reinstall every cutover already exists, so nothing is stamped and the newline-less wizard output survives. The result is a one-byte diff (`\ No newline at end of file`) that the installer then commits.
 
-- 2026-10-17 draft (opencode): created.
-- 2026-10-17 to-review (opencode): authored review-ready from backlog denczr.
+## Scope
+
+IN: make `persist_project_policy` write both `project.json` and `local.json` with a trailing newline, matching `sync_cutovers_on_install`'s format; add a fast, non-slow regression test showing a repeated `persist_project_policy` plus `sync_cutovers_on_install` round leaves `project.json` byte-identical. OUT: changing the JSON layout (key order, indent) or any other installer writer; the install-history snapshot writer in `install_history.py` (not part of the committed diff measured below); the existing slow test's assertions (they are correct and are the acceptance check).
 
 ## Goal
 
